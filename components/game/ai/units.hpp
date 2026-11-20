@@ -514,13 +514,21 @@ struct Monster {
         const auto& type_info = game_data.monsters.types[std::size_t(type)];
         return !type_info.al_sel && (type_info.no_sel || align == 2);
     }
+    // Its chance to block a blow (FUN_00622720, a monster defender): stat 20 (MonStats ToBlock of the difficulty), at most 75, when
+    // the row blocks without a shield (MonStats NoShldBlock) or its look holds a shield on layer 7 (FUN_006225f0: the code of its
+    // MonStats2 SHv entry, monster data +0xb, is a shield item); else 0. MonStats2 mBL, the block animation, does not enter.
+    [[nodiscard]] int block_chance(const GameData& game_data) const {
+        const auto& type_info = game_data.monsters.types[std::size_t(type)];
+        if (!type_info.no_shield_block && !game_data.shield_code(npc.comp[7])) return 0;
+        return std::min(type_info.diff[std::size_t(difficulty)].to_block, 75);
+    }
     // As a target for the player's (or the merc's) hits.
     [[nodiscard]] d2d::rules::Target target(const GameData& game_data) const {
         const auto& type_info = game_data.monsters.types[std::size_t(type)];
         const auto& per_difficulty = type_info.diff[std::size_t(difficulty)];
         auto res = per_difficulty.res;
         for (std::size_t i = 0; i < 6; ++i) res[i] += boss_res[i] + gear_res[i];
-        d2d::rules::Target built{ hit_points, stats.hit_points, stats.armor_class, stats.level, type_info.can_block ? per_difficulty.to_block : 0, res, per_difficulty.drain,
+        d2d::rules::Target built{ hit_points, stats.hit_points, stats.armor_class, stats.level, block_chance(game_data), res, per_difficulty.drain,
                                   crush_divisor(game_data), type_info.undead, type_info.demon, life_fine(),
                                   game_data.life_steal_divisor[std::size_t(difficulty)], game_data.mana_steal_divisor[std::size_t(difficulty)] };
         built.special = boss != d2d::rules::Boss::none && boss != d2d::rules::Boss::minion;

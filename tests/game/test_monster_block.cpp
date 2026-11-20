@@ -23,6 +23,7 @@
 #include <sstream>
 #include <string>
 #include <string_view>
+#include <utility>
 
 using namespace d2d::game;
 namespace fs = std::filesystem;
@@ -44,6 +45,46 @@ int block_of(GameData& data, const std::string& name, int difficulty, int varian
     if (std::size_t(variant) < info.parts[7].size()) monster.npc.comp[7] = info.parts[7][std::size_t(variant)];
     return monster.target(data).block;
 }
+
+// game.exe's chance for pinned monsters (monster_block.py game on these cases: FUN_00622720 natively on spawned units whose shield
+// variant byte (monster data +0x0b) is set; V run). A row blocks only through NoShldBlock (Mephisto, Diablo, the Baal crab, the
+// Doom Knight, Andariel with a ToBlock of 0 ...) or with a shield (MonStats2 SHv: buckler, large, kite and small shield codes; a
+// skeleton's `nil` and a Fallen's torch do not count), by ToBlock of the difficulty; mBL, the block animation, plays no part.
+struct Pin { const char* name; int difficulty, variant, chance; };
+constexpr std::array<Pin, 32> kPins{ {
+    { "skeleton1", 0, 0, 0 },       // `nil`: no shield
+    { "skeleton1", 0, 1, 10 },      // buckler
+    { "skeleton1", 0, 4, 10 },      // small shield
+    { "skeleton1", 1, 1, 10 },
+    { "skeleton1", 2, 3, 10 },
+    { "skeleton5", 0, 2, 30 },
+    { "skeleton6", 0, 1, 30 },
+    { "skeleton8", 0, 0, 0 },       // by its own row (by_id lands one row early after a repeated Id)
+    { "skeleton8", 0, 1, 30 },
+    { "necroskeleton", 0, 0, 0 },
+    { "necroskeleton", 0, 1, 3 },
+    { "fallen1", 0, 0, 0 },
+    { "fallen1", 0, 1, 9 },         // small shield
+    { "fallen1", 0, 2, 9 },         // buckler
+    { "fallen1", 0, 3, 0 },         // a torch is not a shield
+    { "fallen3", 1, 2, 25 },
+    { "fallen3", 1, 3, 0 },
+    { "corruptrogue1", 0, 0, 0 },
+    { "corruptrogue1", 0, 2, 12 },
+    { "pantherwoman1", 0, 0, 15 },  // a one-entry list: a buckler
+    { "slinger1", 2, 0, 15 },
+    { "minion1", 0, 1, 0 },         // medium / heavy armour tiers are not shields
+    { "zombie1", 0, 0, 0 },
+    { "mephisto", 0, 0, 20 },       // NoShldBlock; mBL is 0
+    { "mephisto", 1, 0, 40 },
+    { "mephisto", 2, 0, 50 },
+    { "diablo", 0, 0, 25 },
+    { "diabloclone", 2, 0, 50 },
+    { "baalcrab", 0, 0, 40 },
+    { "doomknight1", 0, 0, 24 },
+    { "andariel", 0, 0, 0 },        // NoShldBlock with a ToBlock of 0
+    { "unraveler1", 1, 0, 15 },
+} };
 
 }   // namespace
 
@@ -78,6 +119,14 @@ int main(int argc, char** argv) try {
             std::printf("%ld %d\n", id, block_of(*data, name, int(difficulty), int(variant)));
         }
         return 0;
+    }
+    for (const auto& pin : kPins) assert(block_of(*data, pin.name, pin.difficulty, pin.variant) == pin.chance);
+    // The cap of 75 (0x62280e), game.exe with Mephisto's stat 20 set to each value (monster_block.py cap; V run).
+    const auto mephisto = data->monsters.by_id.find("mephisto");
+    assert(mephisto != data->monsters.by_id.end());
+    for (const auto& [value, chance] : std::array<std::pair<int, int>, 7>{ { { 0, 0 }, { 1, 1 }, { 74, 74 }, { 75, 75 }, { 76, 75 }, { 90, 75 }, { 200, 75 } } }) {
+        data->monsters.types[mephisto->second].diff[0].to_block = value;
+        assert(block_of(*data, "mephisto", 0, 0) == chance);
     }
     std::printf("ok\n");
     return 0;

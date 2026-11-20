@@ -103,6 +103,12 @@ struct GameData {
     std::unordered_map<std::string, d2d::compcode::Piece> item_pieces;
     d2d::compcode::Colours item_colours;
     std::optional<d2d::compcode::Types> item_types;    // ItemTypes' hierarchy (a state's itemtype)
+    // A component code that is a shield: FUN_006225f0 asks FUN_00633640 for the code's item record and takes its type word
+    // (+0x11e) equal to 2, ItemTypes' row `shie` itself (not Any Shield), over every item code of the tables.
+    [[nodiscard]] bool shield_code(std::string_view code) const {
+        const auto piece = item_pieces.find(std::string(code));
+        return piece != item_pieces.end() && piece->second.type == "shie";
+    }
     // Overlay.txt (FUN_00470390; record 0x84): the DCC in
     // data\global\overlays, its frames, drawn before the unit (PreDraw), the
     // offset, the height by the unit's class (Height1..4; class -1: +75),
