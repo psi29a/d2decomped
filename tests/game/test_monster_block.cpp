@@ -9,10 +9,12 @@
 //   no argument: game.exe's chance for pinned monsters (see kPins).
 
 #include <ai.hpp>
+#include <ai/units.hpp>
 #include <gamedata.hpp>
 #include <gamedata_load.hpp>
 #include <rules.hpp>
 
+#include <algorithm>
 #include <array>
 #include <cassert>
 #include <cstdio>
@@ -86,6 +88,14 @@ constexpr std::array<Pin, 32> kPins{ {
     { "unraveler1", 1, 0, 15 },
 } };
 
+// The one place a missing data set turns into a skip, in every mode: a green run must not
+// pass for a check that never ran (ctest lists exit D2D_TEST_SKIPPED as skipped).
+int exit_without_data(const fs::path& data_dir, bool say = true) {
+    if (fs::exists(data_dir / "d2data.mpq")) return 0;
+    if (say) std::printf("SKIP: no d2data.mpq in %s\n", data_dir.string().c_str());
+    return D2D_TEST_SKIPPED;
+}
+
 }   // namespace
 
 int main(int argc, char** argv) try {
@@ -95,14 +105,16 @@ int main(int argc, char** argv) try {
         std::printf("SKIP: an oracle mode, `test_monster_block --monster-block CASES`\n");
         return D2D_TEST_SKIPPED;
     }
+    // Runs without any data: the no-data exit is the skip code, never 0.
+    if (!oracle) assert(exit_without_data(fs::path("no/such/data/dir"), false) == D2D_TEST_SKIPPED);
     const char* mpq_dir = std::getenv("D2_MPQ_DIR");
     const char* home = std::getenv("HOME");
     const fs::path data_dir = mpq_dir ? fs::path(mpq_dir) : fs::path(home ? home : "") / "Workspace/private/diablo2";
-    if (!fs::exists(data_dir / "d2data.mpq")) { std::printf("SKIP: no d2data.mpq in %s\n", data_dir.string().c_str()); return oracle ? D2D_TEST_SKIPPED : 0; }
+    if (const int no_data = exit_without_data(data_dir)) return no_data;
     const char* patch = std::getenv("D2_PATCH_INSTALLER");
     auto data = load_game_data(data_dir, patch ? fs::path(patch) : fs::path{}, 0x1234);
     assert(data);
-    if (!data->patched) { std::printf("SKIP: 1.14d's tables: set D2_PATCH_INSTALLER\n"); return oracle ? D2D_TEST_SKIPPED : 0; }
+    if (!data->patched) { std::printf("SKIP: 1.14d's tables: set D2_PATCH_INSTALLER\n"); return D2D_TEST_SKIPPED; }
     if (oracle) {
         std::ifstream cases(argv[2]);
         if (!cases) { std::fprintf(stderr, "FAIL: cannot open %s\n", argv[2]); return 1; }

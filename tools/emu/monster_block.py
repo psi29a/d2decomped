@@ -23,6 +23,8 @@ must be 2 (ItemTypes row `shie`). A gate open: stat 20 (MonStats ToBlock of the 
 """
 import csv
 import io
+import os
+import re
 import sys
 
 COLS = "id name difficulty variant".split()
@@ -76,7 +78,7 @@ def game(path, exe=None):
     if not cases:
         raise SystemExit(f"{path}: no cases: an empty file is not a pass")
     index = {r['Id']: int(r['hcIdx']) for r in table('monstats')}
-    games, units, bad = {}, {}, 0
+    games, units = {}, {}
     for c in cases:
         if c['name'] not in index:
             raise SystemExit(f"{path}: unknown monster {c['name']}")
@@ -87,7 +89,7 @@ def game(path, exe=None):
         key = (d, c['name'])
         if key not in units:
             try:
-                u, _, _ = g.unit(index[c['name']], index[c['name']])
+                u, _, _ = g.unit(index[c['name']], index[c['name']] + int(os.environ.get('MB_SPOT', '0')))   # MB_SPOT: another room, the control
             except Exception:
                 u = 0
             units[key] = u
@@ -114,7 +116,9 @@ def load(path, cases, name):
         if line.startswith("#") or not line.strip():
             continue
         try:
-            row = [int(v) for v in line.split()]
+            row = [int(v) for v in line.split() if re.fullmatch(r'-?[0-9]+', v)]
+            if len(row) != len(line.split()):
+                row = []
         except ValueError:
             row = []
         if len(row) != 2:
