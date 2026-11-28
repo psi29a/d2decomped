@@ -1673,12 +1673,20 @@ start and end a tick), `Fight::breath_again` (a held cast while
 frames in `cast_missile`, and the command's re-route in `World::apply`.
 Test: `tests/game/test_inferno_channel.cpp`.
 
-Not traced: what ends a released player's channel in game.exe. The
-player branch re-files the do with no end of its own, and the removal
-callback ends no mode. d2d stops the dos when the list runs out and
-lets the sequence's frames after the do play out (a `ponytail:` in
-`Fight::breath_do`). Also not traced: how often the client re-sends a held
-repeat skill.
+What ends a released player's channel: the removal callback's flag 0x40
+(`0x5c8bf0`). The do is filed as an event of the mode, and the mode's
+action (`FUN_00580460`, the 0x732c10 entry of modes 7, 8, 10..16 and 18)
+runs the do runner (`FUN_0056fc50`, 0x5804e2) for an event 1 or 2 only
+while unit flag 0x40 is clear (0x5804c2): once the list ends, the
+re-filed do runs nothing and files nothing, and the sequence's frames
+after it play out. A fresh start clears the flag (`FUN_0057fef0`). d2d:
+the dos stop once `Hero::burning` runs out.
+
+How often the client sends a held one: the seqinput gate (`FUN_00464600`
+-> `FUN_004645b0`, 10 for both) on the client's sequence position, which
+each renewal's client start (cltstfunc 15) puts at row 8
+(`FUN_006212c0`, 0x4e314c): a held cast goes once that position is back
+at row 10, two rows on (`Fight::press_open`, `inferno_client_start`).
 
 ### Pets (phase 6, part 2)
 - **FUN_005c4470** is how the masteries reach pets: the summoning skill's

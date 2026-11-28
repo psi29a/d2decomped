@@ -776,10 +776,12 @@ auto Fight::player_shots(std::uint32_t now_ms) -> void {
 // the target point once the skill entry's +0x18 is set; the first do after a fresh start only sets it. A
 // player's then files the next do a tick on (FUN_00553c70(game, unit, 1): the mode's start, so its end
 // too, one tick later, its events filed again from there; tools/emu run: the do's marker a tick on, the
-// end event pushed with it), so the cast stands on its do frame and flames each tick.
-// ponytail: game.exe's player branch re-files the do with no end of its own; what stops a released
-// channel there isn't traced. d2d stops the dos when the state's list (Hero::burning) runs out, and the
-// sequence's frames after the do then play out.
+// end event pushed with it), so the cast stands on its do frame and flames each tick. The re-filed do
+// has no end of its own: the server start's list (FUN_005c8e30, state 0xc, 6 frames a renewal) ends
+// through LAB_005c8bf0, which turns the state off and sets unit flag 0x40 (+0xc4); the mode's action
+// (FUN_00580460, modes 7, 8, 10..16 and 18) then skips the do runner (FUN_0056fc50 at 0x5804e2) for an
+// event 1 / 2 with that flag set (0x5804c2), so no do re-files it and the sequence's frames after the
+// do play out. d2d: the dos stop once Hero::burning runs out (player_shots).
 auto Fight::breath_do(const d2d::rules::Skill& skill, std::uint32_t now_ms) -> void {
         actor->last_frame = int(now_ms / 40);          // this tick's do: no second one from player_shots
         actor->player.mode_ms += 40;                   // FUN_00553c70(.., 1)
