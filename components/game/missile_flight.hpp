@@ -260,6 +260,36 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
                 missile.retarget = std::pair{ (float(at_x + missile.way_x) + 0.5f) / 5, (float(at_y + missile.way_y) + 0.5f) / 5 };   // FUN_00648ad0, FUN_00649970
             }
         }
+        // The client's do 51 (FUN_004d5dd0, table 0x72a398: the recycler delays). At its age (FUN_0064a3b0)
+        // CltParam1 (row +0x58) its CltSubMissile1 (+0x1e, the recycler vine, flags 0x2001) where it is, then
+        // CltParam3 (+0x60) more each at x / y less CltParam4 (+0x64) plus a draw below 2 x CltParam4 + 1 (x's
+        // first) on its client seed (+0x20, FUN_0045c390); at age CltParam2 (+0x5c) its CltSubMissile2 (+0x20,
+        // recycler explosion, flags 0x2000 on its unit) with its own ProgSound (+0x34) on that, and that
+        // unit's +0xc8 gains 0x40000: the corpse hidden (Monster::corpse_hide_at, set as the cast makes it).
+        if (missile.info && missile.info->clt_do == 51 && missile.frame != frame) {
+            missile.frame = frame;
+            const int age = int(now_ms - missile.born) / 40;
+            if (const auto* vine = missile.info->clt_sub_info; vine && age == missile.info->clt_params[0]) {
+                Missile first = missile_from(missile, *vine, missile.x, missile.y, 0, 0, now_ms);
+                first.visual_only = true;
+                laid.push_back(std::move(first));
+                const int spread = missile.info->clt_params[3];
+                const int from_x = int(std::floor(missile.x * 5)) - spread, from_y = int(std::floor(missile.y * 5)) - spread;
+                for (int more = 0; more < missile.info->clt_params[2]; ++more) {
+                    auto& seed = client_seed();
+                    const int at_x = from_x + int(seed(2 * spread + 1)), at_y = from_y + int(seed(2 * spread + 1));
+                    Missile next = missile_from(missile, *vine, (float(at_x) + 0.5f) / 5, (float(at_y) + 0.5f) / 5, 0, 0, now_ms);
+                    next.visual_only = true;
+                    laid.push_back(std::move(next));
+                }
+            }
+            if (const auto* blast = missile.info->clt_sub2_info; blast && age == missile.info->clt_params[1]) {
+                Missile guts = missile_from(missile, *blast, missile.x, missile.y, 0, 0, now_ms);
+                guts.visual_only = true;
+                guts.birth_sound = missile.info->prog_sound;
+                laid.push_back(std::move(guts));
+            }
+        }
         if (missile.visual_only || (missile.info && int(now_ms - missile.born) < missile.info->activate * 40)) return false;
         if (missile.friendly) return hits_monster(missile);
         // A monster's guided one (missile do 7, FUN_005ae780: Bone Spirit)

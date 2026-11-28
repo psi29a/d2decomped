@@ -266,6 +266,7 @@ struct Monster {
     int path_steps = 5;
     int chase = -1;
     bool corpse_used = false;                 // raised (Raise Skeleton): its corpse is gone
+    std::uint32_t corpse_hide_at = 0;         // a used corpse drawn till then (a recycler delay's explosion: client do 51); 0 at once
     // Unit flags a skill's young carry (+0xc4): 0x4000000 no experience for
     // its kill (FUN_005a4ef0 skips FUN_0057e990), 0x20000 no drop
     // (FUN_005a6830 returns at once).
@@ -623,6 +624,7 @@ struct Missile {
     bool by_merc = false;                     // a merc's skill: its weapon damage, attack rating and level, no synergies
     int striker = -1;                         // a summon's (a Shadow's): its Monster::id, whom its hits are struck by
     bool visual_only = false;                          // only a sight (a death blast's guts): hits nothing
+    int birth_sound = 0;                               // a Sounds.txt row cued on it as it's made (client do 51's ProgSound)
     bool healed = false;                               // a recycler delay's heal given (missile do 29 / 33)
     // Its unit seed (+0x20): {a game seed step, 666}, as FUN_0059fa30 makes it
     // (FUN_00555230 type 3 -> FUN_00552df0 -> FUN_00650e40). Fight::missile_tick

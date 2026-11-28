@@ -263,7 +263,7 @@ void view_units(const Scene& scene, const View& view, float camera_x, float came
     for (const auto& shot_state : effects) shot(shot_state);                 // the client's own (the Den's light beams)
     for (std::size_t i = 0; i < view.monsters.size(); ++i) {
         const auto& monster = view.monsters[i];
-        if (monster.corpse_used || !in_view(monster.unit.x, monster.unit.y)) continue;
+        if ((monster.corpse_used && now_ms >= monster.corpse_hide_at) || !in_view(monster.unit.x, monster.unit.y)) continue;
         // A buried maggot: S1 backwards (seq_maggotdown's rows), then held on its first frame; not hovered.
         // unverified (source: MonSeq seq_maggotdown): how game.exe's client draws one under the sand.
         const bool down = monster.buried, row = !down && monster.seq_frame >= 0;   // a sequence: its row's mode and frame
