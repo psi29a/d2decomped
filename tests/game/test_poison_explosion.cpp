@@ -17,6 +17,7 @@
 #include <rules.hpp>
 #include <world.hpp>
 
+#include <algorithm>
 #include <cassert>
 #include <cmath>
 #include <cstddef>
@@ -73,7 +74,7 @@ int main() try {
         corpse.hit_points = 0;
         corpse.mode = "DD";
         fight.monsters.push_back(corpse);
-        fight.skill_level = [&](int id) { return id == skill.id ? level : 0; };
+        fight.skill_level = [&, level](int id) { return id == skill.id ? level : 0; };
         world->actor->cast_x = corpse.unit.x;
         world->actor->cast_y = corpse.unit.y;
         fight.spot(skill, now, fight.player_caster(skill.id));
@@ -93,6 +94,24 @@ int main() try {
         }
         assert(next == 8 && next == fight.pending.size());
     }
+    // They fly out each its own way (flag 2: aimed at the way off the start), not one diagonal.
+    std::ranges::fill(open.walk, std::uint16_t(0));
+    const float start_x = (std::floor(30.1f * 5) + 0.5f) / 5, start_y = (std::floor(40.7f * 5) + 0.5f) / 5;
+    std::uint32_t flying = now;
+    for (int frame = 0; frame < 6; ++frame) {
+        flying += kTickMs;
+        world->tick({}, flying, flying - kTickMs);
+    }
+    int ways = 0;
+    for (const auto& ring : kMade) {
+        if (ring.skill != skill.id || ring.level != 20 || ring.unit != 2) continue;
+        const auto out = std::ranges::find_if(fight.missiles, [&](const Missile& missile) {
+            const float dx = missile.x - start_x, dy = missile.y - start_y, moved = std::hypot(dx, dy), span = std::hypot(float(ring.way_x), float(ring.way_y));
+            return missile.info == &cloud && moved > 0.01f && std::abs(dx / moved - float(ring.way_x) / span) < 0.05f && std::abs(dy / moved - float(ring.way_y) / span) < 0.05f;
+        });
+        ways += out != fight.missiles.end();
+    }
+    assert(ways == 8);
     std::printf("OK: Poison Explosion sends 8 clouds out from the corpse as game.exe's (FUN_005c5e60 -> FUN_005a9370)\n");
     return 0;
 } catch (const std::exception& error) {

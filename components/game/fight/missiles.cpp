@@ -1361,7 +1361,7 @@ auto Fight::stand(std::size_t monster_index, const d2d::rules::Freeze& frozen, s
     }
 
 // FUN_005a9370: `sub` from the centre of the subtile at x, y every `even`'th of the 16 ways (at least 1) at its
-// Param1 << 7, then with `odd` every `odd`'th of ways 1..15 at its Param2 << 7 (flags 0x17: x 75 / 100), each
+// Param1 << 7, then with `odd` every `odd`'th of ways 1..15 at its Param2 << 7 (flags 0x17: 2 aims each its way off the start, 0x10 x 75 / 100), each
 // `frames` long.
 auto Fight::ring(const GameData::MissileInfo& sub, const d2d::rules::Skill& skill, int lvl, float x, float y, int odd, int even, int frames,
                  std::uint32_t now_ms) -> void {
@@ -1371,6 +1371,7 @@ auto Fight::ring(const GameData::MissileInfo& sub, const d2d::rules::Skill& skil
                 const float dx = float(kRingWayX[std::size_t(way)]), dy = float(kRingWayY[std::size_t(way)]), span = std::hypot(dx, dy);
                 const float speed = missile_speed((velocity << 7) * 75 / 100);
                 auto& made = launch(sub, skill, lvl, centre(x), centre(y), dx, dy, frames, now_ms);
+                made.aim_at = std::pair{ centre(x) + dx / 5, centre(y) + dy / 5 };   // flag 2: the way off its start
                 made.velocity_x = dx / span * speed; made.velocity_y = dy / span * speed;
             }
         };
