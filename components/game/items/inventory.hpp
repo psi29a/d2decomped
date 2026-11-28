@@ -43,6 +43,7 @@ inline void settle_requirements(const GameData& game_data, Character& character)
     const int cls = character.header.cls;
     d2d::rules::settle_requirements(game_data.rules, character.items, [&] { return wearer(game_data, cls, character.items, character.stats); },
                                     [&](const d2d::d2s::Item& item) { return required_level(game_data, item, cls); });
+    refresh_set_lists(game_data, character.items);   // its last loop: each worn set piece's lists (FUN_0055c730 / FUN_0055c2c0)
 }
 
 // Puts a held item back when the game is left: the first free inventory

@@ -108,6 +108,7 @@ struct Item {
     int id = -1;                       // the game's unit id while it's in play (not saved)
     bool wielded = false;              // the inventory's wielded id (+0x1c) is this item's (not saved)
     bool charm_short = false;          // an inventory charm short of its requirements at the last settle (not saved)
+    int set_on = 0;                    // its set lists switched on (bit = list), as FUN_00663a20 last set them while worn; 0 as made or loaded (not saved)
     bool fresh = false;                // made this game, not loaded since: a low weapon's base damage is FUN_005c2d40's (not saved)
     std::uint32_t set_stamp = 0;       // the order its stats last went on, its set's list rebuilt with it (rules::stats_on; not saved)
     bool set_list_freed = false;       // its set's list freed by a piece's break, till a piece's stats go on again (rules::free_set_list; not saved)

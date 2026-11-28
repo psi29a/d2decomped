@@ -42,32 +42,57 @@ std::vector<d2d::d2s::ItemProp> socket_props(const GameData& game_data, const d2
 // FUN_006279a0 (flag 0x2000 = off). FUN_00663cc0 runs it on stats on, and
 // FUN_0055dbc0 redoes every worn set piece, so a worn piece's lists follow
 // what's worn (combat.md "A set item's own lists"; tools/emu/set_item_lists.py).
-// ponytail: a piece taken off keeps its lists as last set (FUN_00663cc0
-// (.., 1, 0) skips FUN_00663a20); d2d recomputes them from the others worn,
-// which only the tooltip of an unworn piece shows. Not traced client-side.
-std::vector<d2d::d2s::ItemProp> set_bonus_props(const GameData& game_data, const std::vector<d2d::d2s::Item>& items,
-                                                const d2d::d2s::Item& item) {
-    std::vector<d2d::d2s::ItemProp> out;
+// A piece taken off keeps its lists as last set: FUN_00663cc0 (.., 1, 0) skips
+// FUN_00663a20 (0x663d1b), and the client's equip handlers (FUN_004c3380,
+// FUN_004c3760, FUN_004c23e0) run it (1, 1) on the pieces going on or still
+// worn, never the one coming off; a new piece's lists are made off (flags
+// 0x2040). So a piece not worn shows Item::set_on (refresh_set_lists).
+namespace {
+
+// The lists on for `item` from the members worn (bit = list), or -1 when it isn't a worn set piece.
+int lists_on(const GameData& game_data, const std::vector<d2d::d2s::Item>& items, const d2d::d2s::Item& item) {
     const auto& sets = game_data.rules.sets;
     auto set_of = [&](const d2d::d2s::Item& piece) {
         return piece.quality == 5 && piece.set_id >= 0 && std::size_t(piece.set_id) < sets.size() ? sets[std::size_t(piece.set_id)].set : -1;
     };
+    const auto body = [](const d2d::d2s::Item& piece) {   // in a body grid (FUN_0063e020 3)
+        return piece.location == d2d::d2s::item_location::kEquipped && piece.slot >= d2d::d2s::body_location::kFirst && piece.slot <= d2d::d2s::body_location::kLast;
+    };
     const int set = set_of(item);
-    if (set < 0 || item.set_props.empty()) return out;
-    unsigned worn = 0;                                   // members worn, by place (flags 0x4000 / 0x100 left out)
+    if (set < 0 || !body(item)) return -1;
+    unsigned worn = 0;                                   // members worn, by place (FUN_0062a370: flags 0x4000 / 0x100 left out)
     for (const auto& piece : items)
-        if (piece.location == d2d::d2s::item_location::kEquipped && piece.slot >= d2d::d2s::body_location::kFirst && piece.slot <= d2d::d2s::body_location::kLast
-            && set_of(piece) == set && (piece.flags & 0x4100u) == 0 && sets[std::size_t(piece.set_id)].member >= 0)
+        if (body(piece) && (piece.flags & 0x4100u) == 0 && set_of(piece) == set && sets[std::size_t(piece.set_id)].member >= 0)
             worn |= 1u << sets[std::size_t(piece.set_id)].member;
     const auto& row = sets[std::size_t(item.set_id)];
     const unsigned others = row.member >= 0 ? worn & ~(1u << row.member) : worn;
+    int on = 0;
+    for (int bit = 0; bit < 5; ++bit) {
+        const int place = bit < row.member ? bit : bit + 1;
+        const bool active = row.add_func == 1 ? (others >> place & 1) != 0 : row.add_func == 2 && std::popcount(worn) >= bit + 2;
+        if (active) on |= 1 << bit;
+    }
+    return on;
+}
+
+}  // namespace
+
+void refresh_set_lists(const GameData& game_data, std::vector<d2d::d2s::Item>& items) {
+    for (auto& item : items)
+        if (const int on = lists_on(game_data, items, item); on >= 0) item.set_on = on;
+}
+
+std::vector<d2d::d2s::ItemProp> set_bonus_props(const GameData& game_data, const std::vector<d2d::d2s::Item>& items,
+                                                const d2d::d2s::Item& item) {
+    std::vector<d2d::d2s::ItemProp> out;
+    if (item.quality != 5 || item.set_props.empty()) return out;
+    const int worn_on = lists_on(game_data, items, item);
+    const int on = worn_on >= 0 ? worn_on : item.set_on;    // a piece not worn: its lists as last set
     std::size_t offset = 0, list = 0;
     for (int bit = 0; bit < 5; ++bit) {
         if (!(item.set_lists >> bit & 1) || list >= item.set_list_sizes.size()) continue;
         const std::size_t size = std::min(item.set_list_sizes[list++], item.set_props.size() - offset);
-        const int place = bit < row.member ? bit : bit + 1;
-        const bool active = row.add_func == 1 ? (others >> place & 1) != 0 : row.add_func == 2 && std::popcount(worn) >= bit + 2;
-        if (active) out.insert(out.end(), item.set_props.begin() + std::ptrdiff_t(offset), item.set_props.begin() + std::ptrdiff_t(offset + size));
+        if (on >> bit & 1) out.insert(out.end(), item.set_props.begin() + std::ptrdiff_t(offset), item.set_props.begin() + std::ptrdiff_t(offset + size));
         offset += size;
     }
     return out;

@@ -72,6 +72,27 @@ int main() try {
         return 1;
     }
     std::printf("OK: %zu FUN_00663a20 cases (a set item's own lists by add func and worn members)\n", std::size(kCases));
+    // A piece taken off keeps its lists as last set (FUN_00663cc0 (.., 1, 0) skips FUN_00663a20); one never worn
+    // has them made off (flags 0x2040): refresh_set_lists (FUN_0055dbc0's loop) records them while it's worn.
+    d2d::game::GameData game_data;
+    game_data.rules.sets.resize(2);
+    for (int row = 0; row < 2; ++row) {
+        auto& special = game_data.rules.sets[std::size_t(row)];
+        special.set = 0; special.member = row; special.add_func = 1; special.bonus_apart = true;
+    }
+    std::vector<d2d::d2s::Item> items{ worn(0), worn(1) };
+    auto& own = items.front();
+    own.set_lists = 0x1; own.set_list_sizes = { 1 }; own.set_props = { { .stat = 1, .value = 1 } };
+    auto fresh = own;                                                       // never worn: off
+    fresh.location = d2d::d2s::item_location::kStored;
+    if (!d2d::game::set_bonus_props(game_data, items, fresh).empty()) { std::puts("FAIL: a new piece's lists are on"); return 1; }
+    d2d::game::refresh_set_lists(game_data, items);                        // worn with member 1: list 0 on
+    if (own.set_on != 1 || d2d::game::set_bonus_props(game_data, items, own).size() != 1) { std::puts("FAIL: the worn lists"); return 1; }
+    own.location = d2d::d2s::item_location::kStored;                        // taken off: kept
+    items.erase(items.begin() + 1);                                         // even with the other member gone
+    d2d::game::refresh_set_lists(game_data, items);
+    if (d2d::game::set_bonus_props(game_data, items, own).size() != 1) { std::puts("FAIL: a piece taken off lost its lists"); return 1; }
+    std::puts("OK: a set piece taken off keeps its lists as last set, a new one's are off");
     return 0;
 } catch (const std::exception& error) {
     std::fprintf(stderr, "test_set_item_lists: %s\n", error.what());
