@@ -134,6 +134,11 @@ auto World::view() const -> View {
                                         player->ghost ? -1 : player->pmode, running(*player), std::move(states), player->ghost, false, false, walk_percent(*player, now),
                                         player->one_shots });
             }
+        // FUN_0047a560: any roster record whose relation to the local player has bit 8 (FUN_004dc440(record, local, 8)),
+        // wherever that player is.
+        view.hostile_to_us = std::ranges::any_of(players, [&](const auto& player) {
+            return player.get() != actor && player->relations.get(player->id, actor->id, d2d::rules::kRelationHostile) != 0;
+        });
         for (const auto& player : players)
             if (player->body && player->body->level == level)
                 view.bodies.push_back({ player->body->x, player->body->y, player->body->dir, player->body->gfx, player->id, std::max(player->character.character_class, 0),

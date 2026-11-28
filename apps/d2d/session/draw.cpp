@@ -370,9 +370,8 @@ auto ClientSession::draw_view(std::vector<std::uint8_t>& framebuffer, std::vecto
             holy_shield = d2d::game::skill_level(*scene, character, skill->second, {});
         // The worn items' durability alerts (FUN_00497fe0): not with the
         // inventory (UI 1), a store (0xc) or an NPC's item panel (0xe) up.
-        // ponytail: with the automap up, FUN_0047a560 (a player hostile to
-        // us) moves them 0x2b lower; d2d keeps only our own relation flags
-        // toward others (netgame's 0x8c), so `hostile` is always false.
+        // With the automap up, FUN_0047a560 (a player hostile to us: the
+        // View's hostile_to_us, from the host's relations) moves them 0x2b lower.
         std::vector<d2d::rules::DurabilityIcon> durability_icons;
         if (!inv_open && store.npc < 0 && !use_item.open()) {
             std::array<d2d::rules::DurabilitySlot, 7> slots{};
@@ -382,7 +381,7 @@ auto ClientSession::draw_view(std::vector<std::uint8_t>& framebuffer, std::vecto
                 });
                 slots[index] = d2d::rules::durability_slot(scene->rules, worn != character.items.end() ? &*worn : nullptr);
             }
-            durability_icons = d2d::rules::durability_icons(slots, int(kScreenWidth), automap.open, false);
+            durability_icons = d2d::rules::durability_icons(slots, int(kScreenWidth), automap.open, view.hostile_to_us);
         }
         render_ingame(framebuffer, *scene, *view.level, ui_cls,
                       view.gfx,
