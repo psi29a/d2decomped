@@ -64,6 +64,18 @@ int main() try {
     blow = landed(owner, {}, swing, roll);
     assert(blow.poison == 50 && blow.poison_ticks == 100);
     std::puts("OK: the poison a frame takes the SrcDamage, its length doesn't");
+    // Two poison mods (stat 326, the record's +0x40, scaled with the rest): the hit's length over that count when
+    // it is over 1 (FUN_005a89a0; tools/emu/missile_poison_len.py). At SrcDamage 128 a count of 2 halves 100 to 50;
+    // at 64 the count is scaled to 1 and the length stays.
+    owner.record_poison_count = 2;
+    swing.srcdam = 128;
+    blow = landed(owner, {}, swing, roll);
+    assert(blow.poison_ticks == 50 && blow.poison == 256 * 50 >> 8);
+    swing.srcdam = 64;
+    blow = landed(owner, {}, swing, roll);
+    assert(blow.poison_ticks == 100);
+    owner.record_poison_count = 0;
+    std::puts("OK: a missile's poison length over the owner's poison_count");
 
     // The pierce comes off the resistance: 8 points of fire against 50 % less 25 = 6.
     owner.elem_stats[3] = {};

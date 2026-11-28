@@ -198,7 +198,13 @@ poison length, and FUN_0064aa60 (ECX the record, ESI the SrcDamage)
 scales all but the poison length toward zero. So the skill's element is
 scaled with the owner's (Lightning Bolt's at 96 / 128) and each element is
 one roll of the sum. The other path (0x64bef5: `[ebp-0x1c]` and the unit)
-adds the stats with BL 0, not traced further. d2d: `rules::missile_record`,
+adds the stats with BL 0, not traced further. FUN_0064a930 also adds stat 0x146 (poison_count)
+to +0x40 when 0x65 isn't over 0 (scaled with the rest), and FUN_0064ac60
+puts +0x3c / +0x40 on the missile as stats 0x3b / 0x146; the hit
+(FUN_005a89a0, 0x5a8a7d..) divides the length by that count when it is
+over 1, toward zero: `tools/emu/missile_poison_len.py`. Its +0x60 / +0x64
+/ +0x68 (stats 0x13c / 0x13d / 0x13b, burningmin / max, firelength) are
+named by ItemStatCost alone: no 1.14d table sets them, so a hit's burn is 0. d2d: `rules::missile_record`,
 rolled in `player_blow`'s missile path in 256ths, the pierce on the
 resistance, a burst's rolls shared (`MissileRoll::record`;
 `test_missile_elements`).

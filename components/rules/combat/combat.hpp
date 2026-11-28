@@ -69,6 +69,7 @@ struct Fighter {
     // takes them (missile_record), with stat 101 else 59 as its poison length (record_poison_len).
     std::array<std::pair<int, int>, 5> elem_stats{};
     int record_poison_len = 0;
+    int record_poison_count = 0;               // stat 326 (poison_count) when stat 101 isn't over 0 (the record's +0x40)
     int poison_mastery = 0;                         // stat 332, the % on the poison's total
     int stun_len = 0;                               // stat 66 (gear), ticks
     int crushing = 0, deadly = 0, critical = 0, open_wounds = 0;   // chances, %
@@ -461,7 +462,7 @@ struct MissileRoll { int phys = -1, element = -1; std::array<int, 5> record{ -1,
 // element stats added (FUN_0064a930: whole points << 8, the poison a frame as it is), the whole
 // scaled by the SrcDamage / 128 but the poison length (FUN_0064aa60). In 256ths, by element:
 // fire, lightning, cold, poison (a frame), magic.
-struct MissileRecord { std::array<std::pair<int, int>, 5> fine{}; int cold_len = 0, poison_len = 0; };
+struct MissileRecord { std::array<std::pair<int, int>, 5> fine{}; int cold_len = 0, poison_len = 0, poison_count = 0; };
 MissileRecord missile_record(const MissileDamage& skill, const Fighter& owner, int srcdam);
 
 // An aura's stat list on a unit it reaches (FUN_005cedc0): its aurastats' values set in order, a stat

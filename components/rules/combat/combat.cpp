@@ -856,7 +856,6 @@ MissilePhysical missile_physical(const Fighter& fighter, const Target& target, c
 // stat 0x146 (+0x40), life and mana drain (+0x44, +0x4c) and +0x60..+0x68; poison length (+0x3c) isn't.
 // tools/emu/missile_owner_share.py runs it. The elements and lengths go through missile_record (its
 // 256ths, the poison a frame); the share keeps the leech.
-// ponytail: +0x40 and +0x60..+0x68 have no Fighter field.
 Fighter missile_owner_share(const Fighter& fighter, const Swing& swing) {
     Fighter share = fighter;
     const int srcdam = missile_srcdam(fighter, swing);
@@ -875,8 +874,10 @@ Fighter missile_owner_share(const Fighter& fighter, const Swing& swing) {
 // FUN_0064b860's switch on the skill's EType puts its element in the record's field (fire +0xc / +0x10,
 // lightning +0x18 / +0x1c, magic +0x20 / +0x24, cold +0x28 / +0x2c and length +0x30, poison +0x34 /
 // +0x38 and length +0x3c); FUN_0064a930 adds the owner's stats 0x30..0x37 << 8, 0x38 cold length, 0x39 /
-// 0x3a as they are, and 0x65 when over 0 else 0x3b to the poison length; FUN_0064aa60 (SrcDamage not 128)
-// takes each but the poison length x SrcDamage / 128 toward zero.
+// 0x3a as they are, and 0x65 when over 0 else 0x3b to the poison length and 0x146 (poison_count) to +0x40;
+// FUN_0064aa60 (SrcDamage not 128) takes each but the poison length x SrcDamage / 128 toward zero. The
+// record's +0x60 / +0x64 / +0x68 take stats 0x13c / 0x13d / 0x13b (burningmin / max, firelength): no 1.14d
+// table sets them (ItemStatCost alone names them), so the hit's burn ([5], [6]) is always 0.
 MissileRecord missile_record(const MissileDamage& skill, const Fighter& owner, int srcdam) {
     MissileRecord record;
     for (std::size_t element = 0; element < record.fine.size(); ++element) {
@@ -885,6 +886,7 @@ MissileRecord missile_record(const MissileDamage& skill, const Fighter& owner, i
     }
     record.cold_len = owner.cold_len;
     record.poison_len = owner.record_poison_len;
+    record.poison_count = owner.record_poison_count;
     if (skill.etype >= 0 && skill.etype < 5) {
         record.fine[std::size_t(skill.etype)].first += skill.elo;
         record.fine[std::size_t(skill.etype)].second += skill.ehi;
@@ -895,6 +897,7 @@ MissileRecord missile_record(const MissileDamage& skill, const Fighter& owner, i
         const auto scale = [srcdam](int value) { return int(std::int64_t(value) * srcdam / 128); };
         for (auto& [low, high] : record.fine) { low = scale(low); high = scale(high); }
         record.cold_len = scale(record.cold_len);
+        record.poison_count = scale(record.poison_count);   // +0x40 is in FUN_0064aa60's list (missile_owner_share.py)
     }
     return record;
 }
@@ -1064,7 +1067,10 @@ Blow player_blow(const Fighter& attacker, const Target& struck, int clvl, Rng& r
             if (shared_roll) *shared_roll = element_roll;
             const int element_fine = int(target.paired(element_roll));
             if (element == 3) {
-                const int ticks = std::max(record.poison_len, 1);
+                // The hit's length (FUN_005a89a0, 0x5a8a7d..): the missile's stat 0x3b over its 0x146 when that is
+                // over 1 (FUN_0064ac60 put +0x3c / +0x40 there), toward zero. tools/emu/missile_poison_len.py.
+                const int length = record.poison_count > 1 ? record.poison_len / record.poison_count : record.poison_len;
+                const int ticks = std::max(length, 1);
                 blow.poison += resisted(int(std::int64_t(element_fine) * ticks >> 8), res);
                 blow.poison_ticks = std::max(blow.poison_ticks, ticks);
                 if (resisted_fine(element_fine, res) > 0) ++marking;   // the record's poison field (a frame, 256ths) marks as the others
