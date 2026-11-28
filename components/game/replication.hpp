@@ -82,7 +82,7 @@ inline void items(Out& out, const std::vector<d2d::d2s::Item>& list, const d2d::
     for (const auto& item : list) d2d::d2s::detail::write_item(writer, item, item_tables);
     out.u16(int(list.size())).u32(std::uint32_t(writer.out.size()));
     for (const auto byte : writer.out) out.u8(int(byte));
-    for (const auto& item : list) out.i32(item.id).u8((item.wielded ? 1 : 0) | (item.charm_short ? 2 : 0));
+    for (const auto& item : list) out.i32(item.id).u8((item.wielded ? 1 : 0) | (item.charm_short ? 2 : 0) | (item.fresh ? 4 : 0));
 }
 inline std::vector<d2d::d2s::Item> items(In& input, const d2d::d2s::ItemTables& item_tables) {
     const int count = input.get<std::uint16_t>();
@@ -99,6 +99,7 @@ inline std::vector<d2d::d2s::Item> items(In& input, const d2d::d2s::ItemTables& 
         const auto transient = input.get<std::uint8_t>();
         item.wielded = (transient & 1) != 0;
         item.charm_short = (transient & 2) != 0;
+        item.fresh = (transient & 4) != 0;
     }
     return out;
 }

@@ -8,6 +8,7 @@
 #include <d2s_items.hpp>
 #include <rules.hpp>
 
+#include <cassert>
 #include <cstdio>
 #include <exception>
 #include <utility>
@@ -67,6 +68,20 @@ int main() try {
         }
     }
     std::printf("OK: %d FUN_0062cbe0 base damage cases, make_fighter on low and ethereal\n", index);
+    // A new one (made this game, not loaded since: FUN_005c2d40, tools/emu/low_weapon.py): a low weapon's melee pair
+    // x 75 / 100 at least 1 / 2 from a 0 byte too, a throwable's throw pair at least 2 / 1 (a loaded one's 1 / 2,
+    // only with a max byte); an ethereal one x 3 / 2 after. Other qualities and non-throwables keep the bytes.
+    using d2d::rules::weapon_base_damage;
+    assert((weapon_base_damage(0, 0, true, false, false, true) == std::pair{ 1, 2 }));            // a one-hander's empty pair: 1-2
+    assert((weapon_base_damage(0, 0, true, false, false, false) == std::pair{ 0, 0 }));           // loaded: none
+    assert((weapon_base_damage(8, 20, true, false, false, true) == std::pair{ 6, 15 }));          // the load's too
+    assert((weapon_base_damage(2, 3, true, false, true, true, true) == std::pair{ 2, 2 }));       // throw: min at least 2, max at least 1
+    assert((weapon_base_damage(2, 3, true, false, true, false, true) == std::pair{ 1, 2 }));      // loaded: min at least 1, max 2
+    assert((weapon_base_damage(0, 0, true, false, true, true, true) == std::pair{ 2, 1 }));       // a 0 pair still floored
+    assert((weapon_base_damage(4, 9, true, false, true, true, false) == std::pair{ 4, 9 }));      // not a throwable: as made
+    assert((weapon_base_damage(0, 0, true, true, false, true) == std::pair{ 1, 3 }));             // ethereal after the floors
+    assert((weapon_base_damage(8, 20, false, false, false, true) == std::pair{ 8, 20 }));         // not low: the bytes
+    std::puts("OK: a new low weapon's base damage is FUN_005c2d40's till a save and load");
     return 0;
 } catch (const std::exception& error) {
     std::printf("FAIL: %s\n", error.what());

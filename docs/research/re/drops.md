@@ -232,6 +232,11 @@ FUN_00557ab0 (ECX game, EDX &item; struct, do quality) off the unit seed:
   `+0xec`), or max(min, max) when it's 0 or under min.
 - Then rand(VarInvGfx) (ItemTypes `+0x23`) for its picture, then quality
   (FUN_00557450) when asked.
+  d2d: `Item::fresh` (set by `rules::roll_item`, left off by a load, on the
+  wire's transient byte) picks the new rule in `rules::weapon_base_damage`.
+  The throw floors are 2 for 0x9f and 1 for 0xa0 (ESI at 0x5c2f0c / 0x5c2f33),
+  the melee pair's the other way round; `tools/emu/low_weapon.py` runs the
+  weapon branch (2 000 cases), `test_weapon_base_damage`.
 
 FUN_00557450: a drop's quality is forced (struct +0x30; FUN_00556f60
 draws nothing at version != 0). The unique (FUN_005566b0) and set

@@ -41,8 +41,22 @@ int hit_chance(int attack_rating, int def, int alvl, int dlvl) {
 // byte; any other quality takes the bytes as they are (the throw pair again
 // only with a max). Ethereal (FUN_0062a8d0) then takes each x 3 / 2, as
 // FUN_0065e4d0 does on a new one.
-std::pair<int, int> weapon_base_damage(int min_byte, int max_byte, bool low, bool ethereal, bool thrown) {
+// A new one (`fresh`, not loaded since it was made) holds what FUN_005563d0 and the low step FUN_005c2d40
+// gave it: the bytes (each only when not 0; the throw pair only with a max byte), then for a low weapon each
+// melee stat x 75 / 100 at least 1 (min) or 2 (max), a 0 too (0x5c2e8a..0x5c2ee4); a throwable's
+// (FUN_0062ba80: its ItemTypes Throwable) throw pair through FUN_005c0d40 the same, its min at least 2 and
+// its max at least 1 (ESI at 0x5c2f0c / 0x5c2f33), a 0 too; ethereal x 3 / 2 after. x 75 / 100 is the load's
+// x 3 >> 2 for any value from 0 up: they differ only in those floors.
+std::pair<int, int> weapon_base_damage(int min_byte, int max_byte, bool low, bool ethereal, bool thrown, bool fresh, bool throwable) {
     int low_end = 0, high_end = 0;
+    if (fresh && low) {
+        const int set_min = !thrown || max_byte != 0 ? min_byte : 0, set_max = !thrown || max_byte != 0 ? max_byte : 0;
+        if (!thrown) { low_end = std::max(set_min * 75 / 100, 1); high_end = std::max(set_max * 75 / 100, 2); }
+        else if (throwable) { low_end = std::max(set_min * 75 / 100, 2); high_end = std::max(set_max * 75 / 100, 1); }
+        else { low_end = set_min; high_end = set_max; }
+        if (ethereal) { low_end = low_end * 3 / 2; high_end = high_end * 3 / 2; }
+        return { low_end, high_end };
+    }
     if (thrown && max_byte == 0) return { 0, 0 };
     if (low) {
         if (min_byte != 0 || thrown) low_end = std::max(min_byte * 3 >> 2, 1);
@@ -122,9 +136,12 @@ Fighter make_fighter(const Tables& tables, const d2d::d2s::Item* weapon, const d
     // In 256ths, as game.exe keeps them.
     // `thrown`: the weapon's throw damage (FUN_0064b860: stats 0x9f / 0xa0, minmisdam / maxmisdam).
     // The record's bytes through low quality and ethereal (weapon_base_damage), as the weapon's stats hold them.
-    const bool low_quality = weapon && weapon->quality == 1, ethereal = weapon && weapon->ethereal;
-    const auto [melee_min, melee_max] = weapon_base ? weapon_base_damage(weapon_base->mindam, weapon_base->maxdam, low_quality, ethereal, false) : std::pair{ 0, 0 };
-    const auto [throw_min, throw_max] = weapon_base ? weapon_base_damage(weapon_base->min_misdam, weapon_base->max_misdam, low_quality, ethereal, true) : std::pair{ 0, 0 };
+    const bool low_quality = weapon && weapon->quality == 1, ethereal = weapon && weapon->ethereal, fresh = weapon && weapon->fresh;
+    const auto* weapon_info = weapon ? info_of(tables, *weapon) : nullptr;
+    const auto weapon_type = weapon_info ? tables.types.find(weapon_info->type) : tables.types.end();
+    const bool throws = weapon_type != tables.types.end() && weapon_type->second.throwable;   // FUN_0062ba80
+    const auto [melee_min, melee_max] = weapon_base ? weapon_base_damage(weapon_base->mindam, weapon_base->maxdam, low_quality, ethereal, false, fresh, throws) : std::pair{ 0, 0 };
+    const auto [throw_min, throw_max] = weapon_base ? weapon_base_damage(weapon_base->min_misdam, weapon_base->max_misdam, low_quality, ethereal, true, fresh, throws) : std::pair{ 0, 0 };
     const int base_min = thrown ? throw_min : melee_min, base_max = thrown ? throw_max : melee_max;
     std::int64_t low = (weapon_base ? base_min * (100 + weapon_stat(kMinDamagePercent)) / 100 : 1) + stat(kMinDamage) + stat(kNormalDamage),
                  high = (weapon_base ? base_max * (100 + weapon_stat(kMaxDamagePercent) + weapon_stat(kMaxDamagePercentPerLevel) * clvl / 8) / 100 : 2) + stat(kMaxDamage) + stat(kMaxDamagePerLevel) * clvl / 8 + stat(kNormalDamage);
