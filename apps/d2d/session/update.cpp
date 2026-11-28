@@ -148,13 +148,17 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
         // An NPC's item panel (UI 0xe) takes the clicks and Esc first (session/use_item.cpp).
         if (!gold_box && !game_menu.open) drive_use_item(mouse, keys_this_frame, audio);
         // The Party screen's clicks (FUN_0049bb60 / FUN_0049bdd0).
+        const auto in_party_window = [&] { return party.open && mouse.x >= 80 && mouse.x < 400 && mouse.y >= 60 && mouse.y < 492; };
         if (party.open && (net_game || lan_game() || coop_hud_hidden() || (pad_playing && pad_config.skill_buttons)) && !help.open && !controls.open && !game_menu.open) {
             const auto click = party.input(mouse, party_rows(), party_own());
             if (lan_game()) lan_party_click(click);
             if (net_game && click.kind == PartyPanel::Click::kButton) net_game->party_button(click.player);
             if (net_game && click.kind == PartyPanel::Click::kFlag) net_game->relation(click.player, click.flag);
             if (net_game && click.kind == PartyPanel::Click::kLeave) net_game->leave_party();
-            if (mouse.x >= 80 && mouse.x < 400 && mouse.y >= 60 && mouse.y < 492) mouse.press_this_frame = mouse.release_this_frame = mouse.rpress_this_frame = false;
+            if (in_party_window()) {   // the window's: a held press walks no one
+                if (mouse.press_this_frame) press_on_ui = true;
+                mouse.press_this_frame = mouse.release_this_frame = mouse.rpress_this_frame = false;
+            }
         }
         if (party.open && !net_game && !lan_game() && !coop_hud_hidden() && party_preview.empty() && !(pad_playing && pad_config.skill_buttons)) party.open = false;
         // The merc's portrait (FUN_00493760 / FUN_004936e0 / FUN_004938e0): 700 ms
@@ -1128,7 +1132,7 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
             && npc_menu.npc < 0 && speech.npc < 0 && store.npc < 0 && have_world)
             net.send(cmd::Drop{ held->id });
         const bool over_ui = over_panel || over_belt || menu_click || npc_menu.npc >= 0 || item_click || held || bar_click || level_click || run_click || globe != 0
-                          || hud_click || game_menu.open;
+                          || hud_click || game_menu.open || in_party_window();
         // A press on the UI stays the UI's while the button is held: no walk
         // starts under a menu that just closed.
         if (mouse.press_this_frame) press_on_ui = over_ui;
