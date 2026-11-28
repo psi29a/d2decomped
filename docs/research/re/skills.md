@@ -1399,8 +1399,20 @@ hooked: `tools/emu/skills_combat_helpers.py`. No d2d comparison.
   predicates hooked) and `test_aura_filter` matches each; the old
   `aura_filter_takes` got 23,340 wrong (dying taken by 0x1000, npcs taken
   by 0x10000, the unit-flag, town, melee, state and line bits unread).
-  d2d has no player / object / item / missile branches (an aura only ever
-  strikes a `Monster` here), and no missile caster.
+  **Verified for a player** too: `aura_filter.py --player` (unit type 0,
+  modes 1 / 0 / 0x11; 2,000 cases, `tests/aura_filter_player_cases.inc`)
+  and `AuraFilterMonster::player`: 0x1 for 0x2, no undead, boss, prime-evil
+  or npc test, the same tail. d2d asks it for a friendly aura's state on
+  another player (`World::view`'s `states_over`, FUN_00554de0's side: the
+  same player or one party). No object / item / missile branches (no aura
+  here strikes one), and no missile caster.
+  The friendly auras' states on every unit drawn (`World::view`): each
+  player here is a source (`Fight::auras_of`: its own aura at its own
+  levels, `hero_level`; its merc's; its totems'), and each unit asked as
+  its owner's side: a pet or merc by `aura_takes` (FUN_00554de0 stands it
+  for its owner), a player by `player_takes`. 1.14d's hireling and summon
+  MonStats rows have no npc bit, so Might's 0x12003 takes them all
+  (`test_aura_states`).
 - A monster's curse or enemy-aura lowering of a resistance whose base is
   100 or more counts a fifth, truncated toward 0 (FUN_005c3540, from the
   callbacks of do 30, 65 and 66): `apply_target_stats` takes the base.

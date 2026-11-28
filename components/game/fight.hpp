@@ -398,6 +398,7 @@ struct Fight {
     // The acting player's level in a skill: points, and with item bonuses
     // (ClientSession points these at its SkillBar).
     std::function<int(int)> skill_base, skill_level;
+    std::function<int(const Hero&, int)> hero_level;   // any hero's skill level, as skill_level for the actor (World binds both)
     // Chill's -50 attackrate / velocitypercent (FUN_0057af80 -> FUN_00623f50).
     [[nodiscard]] int chill_rate(std::uint32_t now_ms) const { return now_ms < actor->chilled ? -50 : 0; }
     // A healer's and a well's cure.
@@ -722,10 +723,18 @@ struct Fight {
     // merc's and a totem's, each while (x, y) is within its aurarangecalc
     // subtiles of its holder, at the holder's level and calc env.
     struct AuraOn { const d2d::rules::Skill* skill = nullptr; int level = 0; d2d::rules::CalcEnv env; };
-    [[nodiscard]] std::vector<AuraOn> friendly_auras(float x, float y) const;
+    [[nodiscard]] std::vector<AuraOn> friendly_auras(float x, float y, const Monster* taker = nullptr) const;
     // The aura states on a unit at (x, y) whose own aura is `own_aura` (0 none), by
     // States.txt name, for its look: its own aura's, then the friendly auras it stands in.
-    [[nodiscard]] std::vector<std::string_view> aura_states_on(float x, float y, int own_aura) const;
+    [[nodiscard]] std::vector<std::string_view> aura_states_on(float x, float y, int own_aura, const Monster* taker = nullptr) const;
+    // The same names from a list of auras (auras_of's, several heroes' joined).
+    [[nodiscard]] std::vector<std::string_view> aura_states_of(int own_aura, const std::vector<AuraOn>& auras) const;
+    // Whether an aura's filter takes the unit asked about, from its holder's spot (from_x, from_y).
+    using AuraFilter = std::function<bool(const d2d::rules::Skill&, float from_x, float from_y)>;
+    // `from`'s auras (its own, its merc's, its totems') covering (x, y) that `takes` passes, one of each state.
+    [[nodiscard]] std::vector<AuraOn> auras_of(const Hero& from, float x, float y, bool enemy, const AuraFilter& takes) const;
+    // A player at (x, y) by FUN_0056b3e0's type 0 (`ally`: FUN_00554de0 to the aura's holder; `dead`: a ghost).
+    [[nodiscard]] bool player_takes(std::uint32_t filter, float x, float y, bool dead, bool ally, float from_x, float from_y) const;
     // Concentration's share at (x, y) of a skill with that Param1, %: Blessed Hammer's.
     [[nodiscard]] int concentration_share(float x, float y, int param1) const;
     // The enemy auras (do 66, Holy Freeze's 81) over the monster the same way.
@@ -878,13 +887,14 @@ struct Fight {
     // perdelay frames, on the player and the merc within its aurarange.
     void prayer_pulse(const d2d::rules::Skill& skill, int lvl, const d2d::rules::CalcEnv& env, float from_x, float from_y, bool player_cast = false);
     // Whether the skill's aurafilter takes the monster (aura_filter.hpp).
-    [[nodiscard]] bool aura_takes(const d2d::rules::Skill& skill, const Monster& monster, float from_x, float from_y) const;
+    [[nodiscard]] bool aura_takes(const d2d::rules::Skill& skill, const Monster& monster, float from_x, float from_y, bool ally = false) const;
     // Whether FUN_0056b7e0's walk with a FUN_0056b3e0 filter, centred on a
     // unit at (from_x, from_y), takes the monster (aura_filter.hpp): its
     // mode (DD a corpse, any other without life dying), MonStats npc, unit
     // flags 4 and 8 as `targetable` (flags 0xe), the level a town, and a
     // clear line, mask 4, when the filter asks.
-    [[nodiscard]] bool filter_takes(std::uint32_t filter, const Monster& monster, float from_x, float from_y) const;
+    [[nodiscard]] bool filter_takes(std::uint32_t filter, const Monster& monster, float from_x, float from_y, bool ally = false) const;
+    [[nodiscard]] bool filter_line(std::uint32_t filter, float from_x, float from_y, float to_x, float to_y) const;
     // The player's aura over the monster: in range and taken by its filter,
     // so its auratargetstate shows (Conviction's; never Might's).
     [[nodiscard]] bool in_aura(const Monster& monster);

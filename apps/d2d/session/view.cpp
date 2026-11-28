@@ -225,13 +225,17 @@ void view_units(const Scene& scene, const View& view, float camera_x, float came
         dress(scene, out.back(), kMercStateKey, view.merc->states, clk);
         flash(scene, out.back(), view.merc->one_shots);
     }
-    // A party member's merc (party_pets, "hireable") gets hit at its own FHR, as ours.
+    // A party member's merc (party_pets, "hireable") gets hit at its own FHR, as ours. Each wears its aura
+    // states (its totem's own, the auras it stands in), keyed by its Monster id; a merc with none below ours.
+    int unkeyed = 0;
     for (const auto* pets : { &view.pets, &view.party_pets })
         for (const auto& pet : *pets) {
             out.push_back({ pet.unit.x, pet.unit.y, &scene.npc_anim(pet.npc, pet.mode), pet.unit.dir, nullptr, pet.unit.mode_ms, -3 });
             out.back().hold = pet.mode == "DT";
             if (pets == &view.party_pets && pet.pettype == "hireable" && pet.mode == "GH")
                 out.back().get_hit_rate = std::uint16_t(d2d::rules::get_hit_rate(int(out.back().anim->speed ? out.back().anim->speed : out.back().anim->cof_speed), pet.fhr));
+            constexpr int kMercStateKey = -0x2000000;
+            dress(scene, out.back(), pet.id >= 0 ? pet.id : kMercStateKey - 1 - unkeyed++, pet.states, clk);
             flash(scene, out.back(), pet.one_shots);
         }
     // A joined game's other players, in what they wear (0x9d), walking,
