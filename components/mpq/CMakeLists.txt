@@ -65,6 +65,11 @@ else()
         target_compile_options(storm PRIVATE /W0)
     else()
         target_compile_options(storm PRIVATE -w)
+        # StormLib v9.30's Huffman decoder (huffman/huff.cpp) leans on
+        # pointer tricks that clang 23 optimises into failed reads: a third of
+        # d2sfx/d2speech/d2xtalk's WAVs came back "file corrupt" and d2d died
+        # on the first ambient sound. GCC was unaffected; either flag fixes it.
+        target_compile_options(storm PRIVATE -fno-strict-aliasing -fno-delete-null-pointer-checks)
     endif()
     # Optimised in every build: a Debug d2d spent ~1 s of its start in StormLib
     # at -O0 (listfiles, decompression). (MSVC's Debug /RTC1 refuses /O2.)
