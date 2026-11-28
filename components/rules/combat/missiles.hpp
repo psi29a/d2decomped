@@ -73,6 +73,10 @@ int missile_velocity(int vel, int vel_lev, int level, int slow_pct = -1);
 // Its life in frames, Range + LevRange x lvl.
 int missile_range(int range, int lev_range, int level);
 
+// A guided missile's frame (pSrvDoFunc 7: Guided Arrow, Bone Spirit): it ends, turns to its target, or flies on.
+enum class GuidedFrame { ends, turns, flies };
+GuidedFrame guided_frame(bool owner_alive, bool town, bool target_foe, int param1, int frames_left, int apart);
+
 // FUN_0059f940: a Pierce row's charges as FUN_0059fa30 makes it (its stat
 // 0x148).
 int pierce_charges(int chance, std::uint32_t seed);

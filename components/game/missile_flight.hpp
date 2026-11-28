@@ -7,7 +7,9 @@
 #include "ai.hpp"
 #include "level.hpp"
 
+#include <level_ids.hpp>
 #include <missiles.hpp>
+#include <monsters.hpp>
 #include <rules.hpp>
 
 #include <algorithm>
@@ -262,31 +264,29 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
         }
         if (missile.visual_only || (missile.info && int(now_ms - missile.born) < missile.info->activate * 40)) return false;
         if (missile.friendly) return hits_monster(missile);
-        // A monster's guided one (missile do 7, FUN_005ae780: Bone Spirit)
-        // turns to its foe every Param1 frames (0: 5) while that's 4..24 off
-        // (FUN_006416d0: each axis less half the sizes, (short + 2 long) / 2);
-        // its owner dead (FUN_005541b0), FUN_005ae780 returns 2 and FUN_005adbb0
-        // frees it (FUN_00555600): no hit function (FUN_005adf10 isn't run), no
-        // HitSubMissile, and no remove packet (S->C 0x0a, FUN_0053bda0, sends
-        // nothing for a missile), so the client's copy flies on to its own end:
-        // here the server half goes, the drawn half stays.
-        if (missile.info && missile.info->srv_do == 7 && !owner_alive(missile.owner)) {
-            missile.visual_only = true;
-            return false;
-        }
+        // A monster's guided one (missile do 7, FUN_005ae780: Bone Spirit): rules::guided_frame, its foe's
+        // distance FUN_006416d0's (each axis less half the sizes, (short + 2 long) / 2; the missile's Size 1 halves to 0).
+        // When it ends, FUN_005adbb0 frees it (FUN_00555600): no hit function (FUN_005adf10 isn't run), no
+        // HitSubMissile, and no remove packet (S->C 0x0a, FUN_0053bda0, sends nothing for a missile), so the
+        // client's copy flies on to its own end: here the server half goes, the drawn half stays.
         if (missile.info && missile.info->srv_do == 7 && missile.target >= 2) {          // past the player and merc: found again by id, or lost
             const auto found = std::ranges::find(foes, missile.target_id, &Foe::id);
             missile.target = found == foes.end() ? -1 : int(found - foes.begin());
         }
-        if (missile.info && missile.info->srv_do == 7 && missile.target >= 0 && std::size_t(missile.target) < foes.size()
-            && (int(now_ms - missile.born) / 40) % (missile.info->param1 < 1 ? 5 : missile.info->param1) == 0) {
-            const auto& foe = foes[std::size_t(missile.target)];
-            const float dx = foe.x - missile.x, dy = foe.y - missile.y;
-            const int across = std::max(int(std::abs(dx) * 5) - foe.size / 2, 0), down = std::max(int(std::abs(dy) * 5) - foe.size / 2, 0);
-            if (const int apart = (std::min(across, down) + 2 * std::max(across, down)) / 2; foe.alive && apart >= 4 && apart <= 24) {
-                const float speed = std::hypot(missile.velocity_x, missile.velocity_y), length = std::max(std::hypot(dx, dy), 0.01f);
-                missile.velocity_x = dx / length * speed; missile.velocity_y = dy / length * speed; missile.dir = missile_facing(missile.x, missile.y, dx, dy);
-                missile.retarget = std::pair{ foe.x, foe.y };   // FUN_00649970 at it
+        if (missile.info && missile.info->srv_do == 7) {
+            const Foe* foe = missile.target >= 0 && std::size_t(missile.target) < foes.size() ? &foes[std::size_t(missile.target)] : nullptr;
+            const float dx = foe ? foe->x - missile.x : 0, dy = foe ? foe->y - missile.y : 0;
+            const int apart = foe ? d2d::rules::unit_range(int(std::floor(foe->x * 5)) - int(std::floor(missile.x * 5)), int(std::floor(foe->y * 5)) - int(std::floor(missile.y * 5)), 0, foe->size) : 0;
+            const int frames_left = int(missile.dies - missile.born) / 40 - int(now_ms - missile.born) / 40;   // first run at age 0: all its frames left
+            switch (d2d::rules::guided_frame(owner_alive(missile.owner), d2d::rules::level_ids::is_town(level.id), foe && foe->alive, missile.info->param1, frames_left, apart)) {
+                case d2d::rules::GuidedFrame::ends: missile.visual_only = true; return false;
+                case d2d::rules::GuidedFrame::turns: {
+                    const float speed = std::hypot(missile.velocity_x, missile.velocity_y), length = std::max(std::hypot(dx, dy), 0.01f);
+                    missile.velocity_x = dx / length * speed; missile.velocity_y = dy / length * speed; missile.dir = missile_facing(missile.x, missile.y, dx, dy);
+                    missile.retarget = std::pair{ foe->x, foe->y };   // FUN_00649970 at it
+                    break;
+                }
+                case d2d::rules::GuidedFrame::flies: break;
             }
         }
         // A monster's fire wall: the maker (do 6) lays SubMissile1 where it

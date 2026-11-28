@@ -736,8 +736,8 @@ auto Fight::land_range(const GameData::MissileInfo& missile_info, float dx, floa
     }
 
 // Once a frame for the player's skill missiles (their pSrvDoFunc):
-// 7 (FUN_005ae780) turns a guided one to its target every Param1
-// frames; 6 (FUN_005ae680, Fire Wall's maker) and 23 (FUN_005af790,
+// 7 (FUN_005ae780) turns a guided one to its target on its frames
+// left's multiples of Param1, 4..24 off; 6 (FUN_005ae680, Fire Wall's maker) and 23 (FUN_005af790,
 // Firestorm) leave SubMissile1 at their subtile on a frame they entered
 // a new one (FUN_006505c0); 10 / 25 (FUN_005aea60 / FUN_005af880 -> FUN_005a9820:
 // Blizzard, Eruption) every calc2 frames drop SubMissile1 at a random
@@ -885,12 +885,22 @@ auto Fight::missile_tick(std::uint32_t now_ms) -> void {
                     if (const int overlay = game_data->overlay_row(missile_info.prog_overlay); overlay > 0) d2d::rules::add_one_shot(actor->one_shots, overlay, now_ms);
                 }
             }
-            if (missile_info.srv_do == 7 && age % std::max(missile_info.param1, 1) == 0) {
-                if (missile.target >= 0 && monsters[std::size_t(missile.target)].alive()) {
-                    const auto& target = monsters[std::size_t(missile.target)];
-                    const float speed = std::hypot(missile.velocity_x, missile.velocity_y), dx = target.unit.x - missile.x, dy = target.unit.y - missile.y, distance = std::max(std::hypot(dx, dy), 0.01f);
+            // 7 (FUN_005ae780, Guided Arrow / Bone Spirit): rules::guided_frame, at its target's FUN_006416d0
+            // distance (the missile's Size 1 halves to 0); when it ends, the server half goes and the drawn half flies on.
+            if (missile_info.srv_do == 7) {
+                const Monster* target = missile.target >= 0 && std::size_t(missile.target) < monsters.size() ? &monsters[std::size_t(missile.target)] : nullptr;
+                const int size = target && target->type >= 0 ? game_data->monsters.types[std::size_t(target->type)].size : 0;
+                const int apart = target ? d2d::rules::unit_range(int(std::floor(target->unit.x * 5)) - int(std::floor(missile.x * 5)),
+                                                                  int(std::floor(target->unit.y * 5)) - int(std::floor(missile.y * 5)), 0, size) : 0;
+                // Made on frame N, game.exe first runs it on N + 1 with all its frames left; d2d's first run is at age 1.
+                const int frames_left = int(missile.dies - missile.born) / 40 - age + 1;
+                const bool owner_alive = missile.by_merc ? actor->merc && actor->merc->alive() : !dead();
+                const auto guided = d2d::rules::guided_frame(owner_alive, d2d::rules::level_ids::is_town(level->id), target && target->alive(), missile_info.param1, frames_left, apart);
+                if (guided == d2d::rules::GuidedFrame::ends) { missile.visual_only = true; continue; }
+                if (guided == d2d::rules::GuidedFrame::turns) {
+                    const float speed = std::hypot(missile.velocity_x, missile.velocity_y), dx = target->unit.x - missile.x, dy = target->unit.y - missile.y, distance = std::max(std::hypot(dx, dy), 0.01f);
                     missile.velocity_x = dx / distance * speed; missile.velocity_y = dy / distance * speed; missile.dir = missile_facing(missile.x, missile.y, dx, dy);
-                    missile.retarget = std::pair{ target.unit.x, target.unit.y };
+                    missile.retarget = std::pair{ target->unit.x, target->unit.y };
                 }
             }
             const auto sub = missile_info.sub.empty() ? game_data->missiles.end() : game_data->missiles.find(missile_info.sub);

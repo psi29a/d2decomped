@@ -33,6 +33,16 @@ int missile_range(int range, int lev_range, int level) {
     return std::clamp(range + lev_range * level, -0x8000, 0x7fff);
 }
 
+// FUN_005ae780: none with no owner, its owner dead (FUN_005541b0) or its room a town's (FUN_0061ab00): it returns 2
+// before the step. Else, with a target (data +0x28 bit 1) alive and the owner's foe (FUN_00554200), it turns to it
+// (FUN_00649970) when its frames left (FUN_0064a380, data +0x10; the step FUN_005ae1f0 ticks it down after) are a
+// multiple of Param1 (at most 0: 5) and it's 4..24 off (FUN_006416d0, 0x5ae86a); then it steps (tools/emu/guided.py).
+GuidedFrame guided_frame(bool owner_alive, bool town, bool target_foe, int param1, int frames_left, int apart) {
+    if (!owner_alive || town) return GuidedFrame::ends;
+    const int every = param1 > 0 ? param1 : 5;
+    return target_foe && frames_left % every == 0 && apart >= 4 && apart <= 24 ? GuidedFrame::turns : GuidedFrame::flies;
+}
+
 // Draws on {the owner's stat 0x148 (pierce_idx), 666} count while each
 // lands under `chance` (skill_pierce + item_pierce), 4 at most.
 int pierce_charges(int chance, std::uint32_t seed) {
