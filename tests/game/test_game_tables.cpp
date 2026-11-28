@@ -170,8 +170,10 @@ int main() try {
         assert(data->states.at("amplifydamage").on_sound == data->sound_index.at("necromancer_amplifydamage") && data->states.at("wolf").off_sound > 0);
         // Bone Armor's overlay1..4 and castoverlay as Overlay.txt rows, its "null" delays too (FUN_004d8b90's row),
         // and their Frames / AnimRate / 1ofN (rules::ArmorOverlays).
-        assert((data->states.at("bonearmor").rows == std::array{ 0x8d, 0x8e, 0x8f, 0x90, 0x8c }) && data->states.at("bonearmor").set_func == 6);
-        assert((data->overlay_timing.at(0x8f) == std::array{ 2, 4, 1 }) && (data->overlay_timing.at(0x8c) == std::array{ 12, 16, 1 }));
+        if (data->patched) {                                      // 1.14d's Overlay.txt rows
+            assert((data->states.at("bonearmor").rows == std::array{ 0x8d, 0x8e, 0x8f, 0x90, 0x8c }) && data->states.at("bonearmor").set_func == 6);
+            assert((data->overlay_timing.at(0x8f) == std::array{ 2, 4, 1 }) && (data->overlay_timing.at(0x8c) == std::array{ 12, 16, 1 }));
+        }
         assert(bolt.travel_sound == data->sound_index.at("sorceress_firebolt_1") && bolt.hit_sound == data->sound_index.at("sorceress_firebolt_impact_1"));
     }
     // Collision shapes (FUN_006484e0): the Rogue merc stamps 0x2000 and
