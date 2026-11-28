@@ -2,7 +2,9 @@
 // test-links: game
 // Who a kill's reward reaches by party. A killer in no party takes the experience however far off
 // (FUN_0057e990: FUN_00554630 -1 goes to FUN_0057e510, no distance check), and a player near the dead
-// but in no party with them takes none. Made-up rows (test_data.hpp): the rule, not the game's numbers.
+// but in no party with them takes none. The Countess's quest reaches her killer's party anywhere in Act 1
+// (LAB_005953d0 -> LAB_00595370), a partner in camp on another level's turn too. Made-up rows
+// (test_data.hpp): the rule, not the game's numbers.
 
 #include <ai/units.hpp>
 #include <character.hpp>
@@ -11,13 +13,17 @@
 #include <fight.hpp>
 #include <gamedata.hpp>
 #include <level.hpp>
+#include <level_ids.hpp>
+#include <quests.hpp>
 #include <test_data.hpp>
 #include <world.hpp>
 
 #include <cassert>
+#include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <exception>
+#include <utility>
 
 using namespace d2d::game;
 
@@ -58,6 +64,30 @@ int main() try {
         assert(exp_of(lead) > lead_before && exp_of(second) == second_before);
         std::printf("the killer in no party: +%lld experience from 40 tiles off, none to the player beside it\n",
                     static_cast<long long>(exp_of(lead) - lead_before));
+    }
+    {   // The Countess: her killer in the cellar, the partner in camp (split levels, another level's turn).
+        World world(&test.data, -1, -1);
+        Level cellar, camp;
+        cellar.id = d2d::rules::TowerQuest::kCellar;
+        camp.id = d2d::rules::level_ids::kRogueEncampment;
+        cellar.ds1 = camp.ds1 = d2d::ds1::Map(8, 8, 1, 1);
+        world.level = &cellar;
+        world.actor->character = character;
+        auto& partner = world.join(character, true);                     // a joiner: in the lead's party
+        assert(partner.party >= 0 && partner.party == world.lead().party);
+        world.split_levels = true;
+        world.lead().on_level = &cellar;
+        partner.on_level = &camp;
+        auto away = std::move(world.players.back());
+        world.players.pop_back();
+        world.elsewhere.push_back(away.get());
+        world.act_as(world.lead());
+        world.countess_died(0);
+        world.elsewhere.clear();
+        world.players.push_back(std::move(away));
+        const auto& theirs = partner.character.header.quests[std::size_t(partner.character.header.active_difficulty())];
+        assert(d2d::rules::quest::bit(theirs, d2d::rules::TowerQuest::kQuest, 13) && d2d::rules::quest::bit(theirs, d2d::rules::TowerQuest::kQuest, 0));
+        std::puts("the Countess: her killer's partner in camp takes bits 13 and 0");
     }
     std::puts("test_party_rewards: ok");
     return 0;
