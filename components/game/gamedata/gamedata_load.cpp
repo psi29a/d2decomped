@@ -48,6 +48,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <tuple>
 #include <unordered_map>
 #include <unordered_set>
@@ -1868,6 +1869,58 @@ void check_patch_layer(const d2d::mpq::Stack& mpqs) {
 
 }  // namespace
 
+namespace {
+std::vector<fs::path>& mod_list() {
+    static std::vector<fs::path> list;
+    return list;
+}
+
+// One mod's layers, highest first: its loose files, then its .mpq files
+// (alphabetical, so a mod can order them by name). Logged; a layer that
+// won't open is skipped with a warning, the rest of the game still loads.
+void push_mod(d2d::mpq::Stack& mpqs, const fs::path& path) {
+    std::error_code error;
+    auto lower = [](std::string text) {
+        for (auto& letter : text) letter = char(std::tolower(static_cast<unsigned char>(letter)));
+        return text;
+    };
+    try {
+        if (!fs::is_directory(path, error)) {
+            if (lower(path.extension().string()) != ".mpq")
+                throw std::runtime_error("not an .mpq or a folder (install the mod unpacked)");
+            mpqs.push(path);
+            d2d::log::info("  Mod: {} ({} bytes)", path.string(), fs::file_size(path, error));
+            return;
+        }
+        std::vector<fs::path> archives;
+        bool loose = false;
+        for (const auto& entry : fs::directory_iterator(path, error)) {
+            const auto name = lower(entry.path().filename().string());
+            if (entry.is_directory(error) && name == "data") loose = true;
+            else if (entry.is_regular_file(error) && lower(entry.path().extension().string()) == ".mpq")
+                archives.push_back(entry.path());
+        }
+        std::ranges::sort(archives);
+        if (loose) {
+            mpqs.push_directory(path);
+            d2d::log::info("  Mod: {} (loose files under data)", path.string());
+        }
+        for (const auto& archive : archives) {
+            try {
+                mpqs.push(archive);
+                d2d::log::info("  Mod: {}", archive.string());
+            } catch (const std::exception& failure) { d2d::log::warn("mod {}: {}", archive.string(), failure.what()); }
+        }
+        if (!loose && archives.empty()) d2d::log::warn("mod {}: no data folder and no .mpq in it, nothing to load", path.string());
+    } catch (const std::exception& failure) {
+        d2d::log::warn("mod {}: {}", path.string(), failure.what());
+    }
+}
+}  // namespace
+
+void set_mods(std::vector<fs::path> mods) { mod_list() = std::move(mods); }
+const std::vector<fs::path>& mods() { return mod_list(); }
+
 std::optional<GameData> open_game_data(const fs::path& data_dir, const fs::path& patch_installer, bool tile_pixels) {
     // MPQ names match case-insensitively (D2DATA.MPQ in Wine prefixes and
     // Linux copies); the install is read in place, never renamed.
@@ -1885,6 +1938,9 @@ std::optional<GameData> open_game_data(const fs::path& data_dir, const fs::path&
             mpqs.push(path);
             d2d::log::info("  Loading: {} {} bytes", path.filename().string(), fs::file_size(path));
         };
+        // data mods rank above even the patch, the last in
+        // load order highest (it was loaded last, so it overrides).
+        for (auto mod = mod_list().rbegin(); mod != mod_list().rend(); ++mod) push_mod(mpqs, *mod);
         // 1.14d's patch layer ranks above everything (game.exe opens
         // patch_d2.mpq first). An explicit patch (d2d.cfg `patch =`, which
         // the launcher sets for a non-1.14d install) wins over the install's

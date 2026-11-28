@@ -10,6 +10,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <optional>
+#include <vector>
 
 namespace d2d::game {
 
@@ -25,6 +26,13 @@ std::optional<GameData> load_game_data(const fs::path& data_dir, const fs::path&
 // monsters and skills (after the tables: a save's seed needs them read).
 std::optional<GameData> open_game_data(const fs::path& data_dir, const fs::path& patch_installer, bool tile_pixels = false);
 void load_game_tables(GameData& data, const d2d::mpq::Stack& mpqs);
+
+// data mods open_game_data puts above the 1.14d patch, in load
+// order (a later one wins where two have the same file). Each is an .mpq, or
+// a folder holding .mpq files and/or loose files under data\ (game.exe's
+// -direct -txt layout: data/global/excel/*.txt). Set before open_game_data.
+void set_mods(std::vector<fs::path> mods);
+[[nodiscard]] const std::vector<fs::path>& mods();
 void load_game_world(GameData& data, d2d::mpq::Stack& mpqs, std::uint32_t map_seed);
 
 // A game on another map seed: act 1 laid out again, the camp rebuilt with

@@ -175,6 +175,11 @@ while preserving the familiar 800×600 HUD and panel layout in the centre.
 Menus and cinematics stay 800×600. The launcher has a Widescreen checkbox for
 this setting. `--view-width N` pins the width (for scripts).
 
+Data mods load with `--mod`, without touching the game files: an `.mpq`, or a
+folder with `.mpq` files and/or loose files under `data/` (such as
+`data/global/excel/*.txt`). Repeat it for several; the last one wins, and all
+rank above the 1.14d patch.
+
 d2d looks for the game data in this order, and the first hit wins:
 1. `--data` (or `$D2_MPQ_DIR`).
 2. A `d2data.mpq` beside the binary or in the working directory.

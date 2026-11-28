@@ -16,6 +16,7 @@ struct Options {
     bool seed_given = false;              // --seed: a fixed map seed
     std::string devctl_path;
     std::string data_dir;
+    std::vector<std::string> mod_args;    // --mod, data mods in load order (gamedata_load.hpp set_mods)
     int scale = 1;
     int view_width = 0;
     bool widescreen = false;

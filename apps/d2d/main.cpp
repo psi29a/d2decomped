@@ -2260,6 +2260,12 @@ int main(int argc, char** argv) {
 
     std::vector<std::uint8_t> framebuffer(std::size_t(kScreenWidth) * kScreenHeight * 4, 0);
     for (std::size_t i = 3; i < framebuffer.size(); i += 4) framebuffer[i] = 0xFF;
+    {
+        std::vector<fs::path> mods;
+        for (const auto& mod : options.mod_args) mods.push_back(fs::path(std::u8string(mod.begin(), mod.end())));
+        if (!mods.empty()) d2d::log::info("  Mods: {}", mods.size());
+        d2d::game::set_mods(std::move(mods));
+    }
     auto scene = load_scene(data_dir, patch_layer);   // the menus' part; nullopt if the MPQs won't load
     // Nothing to run without them: say so (the log has which MPQ and why)
     // rather than go on to a game with no data.
