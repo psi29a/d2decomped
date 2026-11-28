@@ -258,7 +258,7 @@ enum StatId { kStr = 0, kEne = 1, kDex = 2, kVit = 3, kStatPts = 4, kSkillPts = 
               kUndeadDamagePercent = 122,           // item_undeaddamage_percent
               kDemonToHit = 123, kUndeadToHit = 124,   // item_demon_tohit, item_undead_tohit
               kAllSkills = 127, kAttackerTakesLightningDamage = 128, kThornsPercent = 131,
-              kBoneArmor = 132,
+              kBoneArmor = 132, kBoneArmorMax = 133,
               kOpenWounds = 135, kCrushingBlow = 136, kKickDamage = 137, kDeadlyStrike = 141,
               kAbsorbFirePercent = 142, kAbsorbFire = 143, kAbsorbLightningPercent = 144, kAbsorbLightning = 145,
               kAbsorbMagicPercent = 146, kAbsorbMagic = 147, kAbsorbColdPercent = 148, kAbsorbCold = 149,

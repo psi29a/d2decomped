@@ -290,7 +290,7 @@ auto ClientSession::draw_view(std::vector<std::uint8_t>& framebuffer, std::vecto
         if (net_game)
             for (const int row : net_game->self_states) if (std::size_t(row) < scene->state_names.size()) look_states.emplace_back(scene->state_names[std::size_t(row)]);
         player_look.x = view.player.x; player_look.y = view.player.y;
-        dress(*scene, player_look, -1, look_states, &state_clock);
+        dress(*scene, player_look, -1, look_states, &state_clock, { view.armor_pool, view.armor_max });
         // Setfunc 7 (FUN_004d9090: Hurricane's) plays the prgsound of the state's skill (its stat 0x15e)
         // on the unit as it comes on; remfunc 4 (FUN_004d90f0) stops it as it goes (stop_owners).
         // Remfunc 4 alone stops it, so a state without one plays it unowned.

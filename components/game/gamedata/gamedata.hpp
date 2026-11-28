@@ -115,6 +115,7 @@ struct GameData {
     };
     std::unordered_map<std::string, OverlayInfo> overlays;
     std::vector<const OverlayInfo*> overlay_rows;      // by Overlay.txt row (the id a one-shot overlay names); null: no file
+    std::vector<std::array<int, 3>> overlay_timing;    // by Overlay.txt row, "null" files too: Frames, AnimRate, 1ofN (+0x4c)
     // The Overlay.txt row of `name`, -1 for none or no file.
     [[nodiscard]] int overlay_row(std::string_view name) const {
         if (name.empty()) return -1;
@@ -138,6 +139,7 @@ struct GameData {
         std::string item_type;
         std::array<const OverlayInfo*, 4> over{};
         const OverlayInfo* cast = nullptr;
+        std::array<int, 5> rows{ -1, -1, -1, -1, -1 };   // overlay1..4 and castoverlay as Overlay.txt rows, "null" files too (+2..+0xa)
         int gfx_type = 0, gfx_class = 0;   // gfxtype / gfxclass (+0x2d / +0x2e): 2 looks and moves as that player class (FUN_00645270)
         int on_sound = 0, off_sound = 0;   // onsound / offsound (+0x26 / +0x28): on the unit as it comes on (FUN_004d9b20) / goes (FUN_004d9c30)
         int set_func = 0, rem_func = 0;    // setfunc / remfunc: the client's as it comes on (table 0x72a690) / goes (0x72a710)

@@ -100,8 +100,38 @@ struct StateClock {
     std::vector<Sound> sounds;             // its states' onsound as they come (ClientSession::frame plays them, and the offsounds)
     struct Auras { std::vector<d2d::rules::AuraOverlay> list; std::uint32_t ticked = 0; };
     std::map<int, Auras> auras;            // a unit's kind-8 overlays (row: overlay1 0, overlay2 1), by unit key
+    // Bone / Cyclone Armor's layers (States setfunc 6 / 8), by (unit key, state row): staged as the pool changes.
+    struct Armor { d2d::rules::ArmorOverlays layers; int pool = -1, max = 0; std::uint32_t ticked = 0, last = 0; };
+    std::map<std::pair<int, int>, Armor> armors;
 };
-inline void dress(const Scene& scene, Unit& unit, int key, std::span<const std::string_view> names, StateClock* clk) {
+// A Bone / Cyclone Armor state's layers on the unit (FUN_004d8b90 / FUN_004d8e60 as the pool changes, FUN_00470c30
+// ticks, rules::ArmorOverlays); true when it drew them. `armor`: the unit's pool and its max (256ths), -1 none.
+inline bool dress_armor(const Scene& scene, Unit& unit, int key, const GameData::StateInfo& state, std::pair<int, int> armor, StateClock& clk) {
+    if ((state.set_func != 6 && state.set_func != 8) || armor.first < 0) return false;
+    const auto timing = [&](int row) {
+        if (row < 0 || std::size_t(row) >= scene.overlay_timing.size()) return d2d::rules::OverlayTiming{};
+        const auto& [frames, rate, one_of_n] = scene.overlay_timing[std::size_t(row)];
+        return d2d::rules::OverlayTiming{ frames, rate, one_of_n };
+    };
+    auto [found, fresh] = clk.armors.try_emplace({ key, state.row }, StateClock::Armor{ {}, -1, 0, clk.now, clk.now });
+    auto& armor_state = found->second;
+    if (!fresh && clk.now - armor_state.last > 200) armor_state = { {}, -1, 0, clk.now, clk.now };   // gone a while: a new state list, tier 0
+    armor_state.last = clk.now;
+    for (; clk.now - armor_state.ticked >= 40; armor_state.ticked += 40) armor_state.layers.tick(timing);
+    if (armor.first != armor_state.pool || armor.second != armor_state.max) {
+        armor_state.layers.stage(state.set_func == 6, state.rows, armor.first, armor.second, timing);
+        armor_state.pool = armor.first; armor_state.max = armor.second;
+    }
+    for (const auto& node : armor_state.layers.nodes) {
+        const auto* info = node.row >= 0 && std::size_t(node.row) < scene.overlay_rows.size() ? scene.overlay_rows[std::size_t(node.row)] : nullptr;
+        if (!info) continue;                                   // the delays' "null" rows draw nothing
+        const int rate = std::max(timing(node.row).rate, 1);
+        const int ticks = ((node.counter >> 8) * 16 + rate - 1) / rate;   // the frame the counter is on (overlay_frame)
+        unit.overs.push_back({ info, clk.now - std::uint32_t(ticks) * 40, false });
+    }
+    return true;
+}
+inline void dress(const Scene& scene, Unit& unit, int key, std::span<const std::string_view> names, StateClock* clk, std::pair<int, int> armor = { -1, 0 }) {
     StateClock::Auras* auras = nullptr;
     if (clk) {
         auto [found, fresh] = clk->auras.try_emplace(key, StateClock::Auras{ {}, clk->now });
@@ -137,6 +167,7 @@ inline void dress(const Scene& scene, Unit& unit, int key, std::span<const std::
             seen->second.x = unit.x; seen->second.y = unit.y; seen->second.off = false;
             start = seen->second.start;
         }
+        if (clk && dress_armor(scene, unit, key, state, armor, *clk)) continue;
         for (std::size_t row = 0; row < state.over.size(); ++row) {
             const bool kind8 = auras && state.aura && row < 2;   // shown only while its state's turn
             if (state.over[row] && (!kind8 || std::ranges::any_of(auras->list, [&](const auto& made) { return made.state == state.row && made.row == int(row) && made.shown; })))

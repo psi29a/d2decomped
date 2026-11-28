@@ -283,6 +283,7 @@ struct Fight {
         struct BuiltBlow { d2d::rules::Blow blow; int freeze_len = 0; };
         d2d::rules::HitRecords<BuiltBlow> hit_records;
         int absorb_pool = 0, absorb_skill = -1;        // Bone / Cyclone Armor's damage left to absorb, whole points
+        int absorb_max = 0;                            // its bonearmormax (stat 0x85), 256ths: the client's layers go by the pool against it
         int absorb_frac = 0;                           // and the 256ths of a point the pool holds beyond them
         std::pair<int, int> blaze_subtile{ -1, -1 };   // the subtile the player stood in at the last Blaze check
         std::uint32_t storm_next = 0;                  // Thunder Storm's next bolt
