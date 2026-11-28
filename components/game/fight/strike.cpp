@@ -705,9 +705,10 @@ auto Fight::cut_sequence(std::uint32_t now_ms) -> void {
 // sequence (d2d's mode with frames in Hero::seq) is SQ, its frame (unit
 // +0x38) in 256ths from the mode's start (Hero::seq_since: a
 // breath's do re-filed, FUN_00553c70, moves +0x44, not +0x38), round again
-// when it loops.
-// ponytail: whether a held breath's next cast, a new mode over SQ
-// (FUN_0057edd0), sets +0x38 back isn't traced: here its frame runs on.
+// when it loops. A held breath's next cast is the same mode, so FUN_00624690
+// doesn't restart the sequence (FUN_00621260 runs only on a change, through
+// FUN_00624390); its client start puts the position at row 8 instead
+// (cltstfunc 15, FUN_006212c0: inferno_client_start).
 auto Fight::press_open(std::uint32_t now_ms) const -> bool {
         const auto* skill = game_data->skills.get(actor->swing_skill);
         // The item in hand isn't asked here: d2d's own drop takes that click (FUN_004629a0's 0 branch).

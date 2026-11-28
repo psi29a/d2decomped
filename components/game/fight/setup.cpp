@@ -744,8 +744,9 @@ auto Fight::set_pmode(int mode, std::uint32_t now_ms) -> void {
             // The server never sends state 0xc (States.txt inferno is nosend: FUN_005711d0 skips +0x10 bit 0 at
             // 0x5712f0), so the client's unit has no server list or bit for it: only its own (Hero::inferno_list;
             // the server's Hero::burning doesn't count). tools/emu/state_nosend.py.
-            // With the list there it puts the sequence at frame 8 (FUN_006212c0) with 0x500 to run (+0x48,
-            // 0x4e3154): not ported, start_sequence sets the frames after this.
+            // With the list there it puts the sequence at row 8 (FUN_006212c0: +0x38 = 8 << 8, its low byte kept)
+            // with 0x500 to run (+0x48, 0x4e3154): inferno_client_start, on a held cast's renewal (breath_again);
+            // a fresh one's start_sequence sets the frames after this.
             if (skill->clt_st_func == 15) inferno_client_start(*skill, now_ms);
         }
     }
@@ -760,6 +761,15 @@ auto Fight::inferno_client_start(const d2d::rules::Skill& skill, std::uint32_t n
             d2d::rules::add_one_shot(actor->one_shots, row, now_ms);
         if (!state_on) cues.cue_on(0, skill.prg_sound, now_ms, actor->player.x, actor->player.y);
         actor->inferno_list = now_ms + std::uint32_t(state_on ? 7 : 0x15) * 40;
+        // The list there: the sequence's position back to row 8, its fraction kept (FUN_006212c0, 0x4e314c), so the
+        // seqinput gate (press_open, 10 for both) opens again two rows on. Its +0x48 = 0x500 (five rows to run) is the
+        // client's own unit's draw; d2d draws the host's mode, which the breath's do holds (breath_do).
+        if (state_on && !actor->seq.empty()) {
+            const std::uint32_t row_ms = std::max<std::uint32_t>(actor->seq_frame_ms, 1);
+            const auto fine = std::uint64_t(now_ms - std::min(now_ms, actor->seq_since)) * 256 / row_ms;
+            const auto at = (std::uint64_t(8) << 8) | (fine & 0xff);
+            actor->seq_since = now_ms - std::uint32_t(std::min<std::uint64_t>(at * row_ms / 256, now_ms));
+        }
     }
 
 // The skill's do (FUN_004c6680, its client do-function done): dosound on the
