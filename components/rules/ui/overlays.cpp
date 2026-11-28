@@ -124,9 +124,9 @@ void ArmorOverlays::stage(bool bone, const std::array<int, 5>& rows, int pool, i
 void ArmorOverlays::tick(const OverlayTimings& timing) {
     std::vector<bool> ticked(nodes.size(), false);
     while (true) {
-        const auto at = std::ranges::find(ticked, false);
-        if (at == ticked.end()) return;
-        const auto index = std::size_t(at - ticked.begin());
+        const auto first = std::ranges::find(ticked, false);
+        if (first == ticked.end()) return;
+        const auto index = std::size_t(first - ticked.begin());
         ticked[index] = true;
         auto& node = nodes[index];
         const auto row = timing(node.row);

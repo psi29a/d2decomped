@@ -19,6 +19,7 @@
 #include <outdoor_data.hpp>
 #include <quests.hpp>
 #include <rules.hpp>
+#include <tuple>
 #include <utility>
 #include <vector>
 

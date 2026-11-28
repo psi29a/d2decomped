@@ -5,6 +5,7 @@
 #include "character.hpp"
 #include "gamedata.hpp"
 
+#include <combat.hpp>
 #include <d2s.hpp>
 #include <d2s_items.hpp>
 #include <drink.hpp>

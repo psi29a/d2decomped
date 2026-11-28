@@ -20,6 +20,7 @@
 #include <quests_act3.hpp>
 #include <rules.hpp>
 #include <shrines.hpp>
+#include <tuple>
 #include <uniques.hpp>
 #include <utility>
 #include <vector>

@@ -767,8 +767,8 @@ auto Fight::inferno_client_start(const d2d::rules::Skill& skill, std::uint32_t n
         if (state_on && !actor->seq.empty()) {
             const std::uint32_t row_ms = std::max<std::uint32_t>(actor->seq_frame_ms, 1);
             const auto fine = std::uint64_t(now_ms - std::min(now_ms, actor->seq_since)) * 256 / row_ms;
-            const auto at = (std::uint64_t(8) << 8) | (fine & 0xff);
-            actor->seq_since = now_ms - std::uint32_t(std::min<std::uint64_t>(at * row_ms / 256, now_ms));
+            const auto frame_at = (std::uint64_t(8) << 8) | (fine & 0xff);
+            actor->seq_since = now_ms - std::uint32_t(std::min<std::uint64_t>(frame_at * row_ms / 256, now_ms));
         }
     }
 

@@ -66,20 +66,20 @@ int lists_on(const GameData& game_data, const std::vector<d2d::d2s::Item>& items
             worn |= 1u << sets[std::size_t(piece.set_id)].member;
     const auto& row = sets[std::size_t(item.set_id)];
     const unsigned others = row.member >= 0 ? worn & ~(1u << row.member) : worn;
-    int on = 0;
+    int lists = 0;
     for (int bit = 0; bit < 5; ++bit) {
         const int place = bit < row.member ? bit : bit + 1;
         const bool active = row.add_func == 1 ? (others >> place & 1) != 0 : row.add_func == 2 && std::popcount(worn) >= bit + 2;
-        if (active) on |= 1 << bit;
+        if (active) lists |= 1 << bit;
     }
-    return on;
+    return lists;
 }
 
 }  // namespace
 
 void refresh_set_lists(const GameData& game_data, std::vector<d2d::d2s::Item>& items) {
     for (auto& item : items)
-        if (const int on = lists_on(game_data, items, item); on >= 0) item.set_on = on;
+        if (const int lists = lists_on(game_data, items, item); lists >= 0) item.set_on = lists;
 }
 
 std::vector<d2d::d2s::ItemProp> set_bonus_props(const GameData& game_data, const std::vector<d2d::d2s::Item>& items,
@@ -87,12 +87,12 @@ std::vector<d2d::d2s::ItemProp> set_bonus_props(const GameData& game_data, const
     std::vector<d2d::d2s::ItemProp> out;
     if (item.quality != 5 || item.set_props.empty()) return out;
     const int worn_on = lists_on(game_data, items, item);
-    const int on = worn_on >= 0 ? worn_on : item.set_on;    // a piece not worn: its lists as last set
+    const int lists = worn_on >= 0 ? worn_on : item.set_on;    // a piece not worn: its lists as last set
     std::size_t offset = 0, list = 0;
     for (int bit = 0; bit < 5; ++bit) {
         if (!(item.set_lists >> bit & 1) || list >= item.set_list_sizes.size()) continue;
         const std::size_t size = std::min(item.set_list_sizes[list++], item.set_props.size() - offset);
-        if (on >> bit & 1) out.insert(out.end(), item.set_props.begin() + std::ptrdiff_t(offset), item.set_props.begin() + std::ptrdiff_t(offset + size));
+        if (lists >> bit & 1) out.insert(out.end(), item.set_props.begin() + std::ptrdiff_t(offset), item.set_props.begin() + std::ptrdiff_t(offset + size));
         offset += size;
     }
     return out;

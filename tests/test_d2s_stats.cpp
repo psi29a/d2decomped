@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// test-links: d2s mpq compcode
+// test-links: d2s
 // A save's character stats after "gf" (d2s::detail::write_stat_list,
 // FUN_00569540): game.exe's bytes for random ItemStatCost CSv widths, params
 // and signs and random stat lists (tests/d2s_stats_cases.inc, by

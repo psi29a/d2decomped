@@ -4,6 +4,7 @@
 #include "world.hpp"
 
 #include "ai.hpp"
+#include "ai/units.hpp"
 #include "character.hpp"
 #include "effect_policy.hpp"
 #include "fight.hpp"
@@ -21,6 +22,7 @@
 #include <light.hpp>
 #include <merc.hpp>
 #include <monsters.hpp>
+#include <player_relations.hpp>
 #include <quests.hpp>
 #include <rules.hpp>
 #include <skills.hpp>
@@ -35,6 +37,7 @@
 #include <exception>
 #include <expected>
 #include <format>
+#include <iterator>
 #include <memory>
 #include <optional>
 #include <span>

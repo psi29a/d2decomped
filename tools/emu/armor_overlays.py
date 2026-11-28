@@ -223,7 +223,7 @@ def tick_model(start, ticks, mutation=None):
                 continue
             nodes.remove(node)
             stamp = ("t", now) if mutation == "no-same-pass" else 0
-            fresh = lambda kind, row, a=-1, b=-1: {"kind": kind, "row": row, "p5": a, "p6": b, "counter": 0, "stamp": stamp}
+            fresh = lambda kind, row, a=-1, b=-1, stamp=stamp: {"kind": kind, "row": row, "p5": a, "p6": b, "counter": 0, "stamp": stamp}
             if node["kind"] == 4:
                 order = (node["p6"], node["p5"]) if mutation == "kind4-back-first" else (node["p5"], node["p6"])
                 for row in order:
