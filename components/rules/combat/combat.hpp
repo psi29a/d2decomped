@@ -464,6 +464,11 @@ struct MissileRoll { int phys = -1, element = -1; std::array<int, 5> record{ -1,
 struct MissileRecord { std::array<std::pair<int, int>, 5> fine{}; int cold_len = 0, poison_len = 0; };
 MissileRecord missile_record(const MissileDamage& skill, const Fighter& owner, int srcdam);
 
+// An aura's stat list on a unit it reaches (FUN_005cedc0): its aurastats' values set in order, a stat
+// written twice keeping the later; velocitypercent and attackrate no lower than `cold_floor` (the
+// unit's cold effect, FUN_0057af30: -50 for a player), attackrate also as other_animrate.
+std::vector<std::pair<int, int>> aura_list(std::span<const int> stats, std::span<const int> values, int cold_floor);
+
 // A skill's missile striking `t` (on top of `b`, the weapon's share when
 // it has one): the physical and the element, each rolled between its min
 // and max and less the monster's resistance; the element's resistance

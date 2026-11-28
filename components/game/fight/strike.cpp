@@ -212,11 +212,10 @@ auto Fight::player_fighter(d2d::rules::Fighter* kick ,
 // getters in game.exe) but lifedrainmaxdam (61: no reader in game.exe), bonearmormax (133: only the
 // client's FUN_004d8b90 / FUN_004d8e60, which stage the state's overlays 1..3 by bonearmor against its thirds,
 // stat 0x163) and the player's other_animrate.
-// The player's other_animrate (69): 100 (FUN_00460bf0) plus the self states' and friendly auras'
-// (FUN_005c6cc0 and FUN_005cedc0 write a 68 as 69 too) and chill's -50 (FUN_0057af80), its stance's
-// pace (FUN_00623f50: NU, TN reach its last branch, 15..175 %); a curse's 68 is 68's alone.
-// ponytail: those overlay stages aren't drawn; a boss's enemy aura on the player (its 68) isn't
-// read for 69.
+// The player's other_animrate (69): 100 (FUN_00460bf0) plus the self states', the friendly auras' and a
+// boss's enemy aura's (FUN_005c6cc0 and FUN_005cedc0 write a 68 as 69 too) and chill's -50 (FUN_0057af80),
+// its stance's pace (FUN_00623f50: NU, TN reach its last branch, 15..175 %); a curse's 68 is 68's alone.
+// ponytail: those overlay stages aren't drawn.
 auto Fight::update_fighters(std::uint32_t now_ms) -> void {
         using namespace d2d::d2s;
         std::erase_if(actor->self_states, [&](const SelfState& state) { return now_ms >= state.until; });
@@ -235,25 +234,28 @@ auto Fight::update_fighters(std::uint32_t now_ms) -> void {
                     if (id == kAttackRate) st_sum[kOtherAnimRate] += value;   // FUN_005c6cc0: 0x44 also as 0x45
                 }
         }
-        // A boss's enemy aura over the player (Aura Enchanted's Holy Freeze):
-        // its velocitypercent and attackrate as stats; resists and defense go
-        // on the foe (monster_auras).
+        // An aura's list on the player (FUN_005cedc0, rules::aura_list): its stats set, velocitypercent and
+        // attackrate no lower than a player's cold effect (FUN_0057af30: -50), attackrate as other_animrate too.
+        constexpr int kPlayerColdFloor = -50;
+        const auto aura_values = [&](const d2d::rules::Skill& skill, const d2d::rules::CalcEnv& aura_env, int lvl) {
+            std::array<int, 6> values{};
+            for (std::size_t i = 0; i < skill.aurastat.size(); ++i) values[i] = d2d::rules::eval_calc(game_data->skills, skill.aura_calc[i], aura_env, skill.id, lvl);
+            return d2d::rules::aura_list(skill.aurastat, values, kPlayerColdFloor);
+        };
+        // A boss's enemy aura over the player (Aura Enchanted's Holy Freeze, do 66's FUN_005cf2a0 and Holy
+        // Freeze's FUN_005d07c0 run FUN_005cedc0 on it): its velocitypercent, attackrate and other_animrate as
+        // stats; resists and defense go on the foe (monster_auras).
         for (const auto& aura_monster : monsters) {
             const auto* skill = aura_monster.alive() && aura_monster.aura ? game_data->skills.get(aura_monster.aura) : nullptr;
             if (!skill || (skill->srvdofunc != ServerDoFunction::kEnemyAura && skill->srvdofunc != ServerDoFunction::kHolyFreeze)) continue;
             const d2d::rules::CalcEnv boss_env{ [](int) { return 0; }, [](int) { return 0; }, [](int) { return 0; }, aura_monster.stats.level, nullptr };
             if (std::hypot(aura_monster.unit.x - actor->player.x, aura_monster.unit.y - actor->player.y) * 5 > float(d2d::rules::eval_calc(game_data->skills, skill->aurarange, boss_env, skill->id, aura_monster.aura_lvl))) continue;
-            for (std::size_t i = 0; i < skill->aurastat.size(); ++i)
-                if (const int id = skill->aurastat[i]; id == kVelocityPercent || id == kAttackRate)
-                    st_sum[std::size_t(id)] += d2d::rules::eval_calc(game_data->skills, skill->aura_calc[i], boss_env, skill->id, aura_monster.aura_lvl);
+            for (const auto& [id, value] : aura_values(*skill, boss_env, aura_monster.aura_lvl))
+                if (id == kVelocityPercent || id == kAttackRate || id == kOtherAnimRate) st_sum[std::size_t(id)] += value;
         }
         for (const auto& aura : friendly_auras(actor->player.x, actor->player.y))
-            for (std::size_t i = 0; i < aura.skill->aurastat.size(); ++i)
-                if (const int id = aura.skill->aurastat[i]; id >= 0 && id != kLife && std::size_t(id) < st_sum.size()) {
-                    const auto value = d2d::rules::eval_calc(game_data->skills, aura.skill->aura_calc[i], aura.env, aura.skill->id, aura.level);
-                    st_sum[std::size_t(id)] += value;
-                    if (id == kAttackRate) st_sum[kOtherAnimRate] += value;   // FUN_005cedc0: 0x44 also as 0x45
-                }
+            for (const auto& [id, value] : aura_values(*aura.skill, aura.env, aura.level))
+                if (id != kLife && std::size_t(id) < st_sum.size()) st_sum[std::size_t(id)] += value;
         if (now_ms < actor->curses[0].until)                    // a monster's curse on the player
             for (const auto& [id, value] : curse_stats(actor->curses[0], env))
                 if (id != kLife && std::size_t(id) < st_sum.size()) st_sum[std::size_t(id)] += value;

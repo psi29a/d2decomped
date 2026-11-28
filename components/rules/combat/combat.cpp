@@ -899,6 +899,29 @@ MissileRecord missile_record(const MissileDamage& skill, const Fighter& owner, i
     return record;
 }
 
+// FUN_005cedc0's loop over the six aurastats (0x5cee60..0x5cef8d): a zero value or a stat id not over 0
+// is skipped; a stat goes on the state's list by FUN_00627150 (a set: the later of two writes stays), 0x43
+// and 0x44 first raised to FUN_0057af30's cold effect (0x5cef02..0x5cef16), 0x44 written as 0x45 too
+// (0x5cef31). tools/emu/aura_list.py runs it. Its stat 0x6e (FUN_005cec90) and an ItemStatCost flag 0x10
+// stat (the unit's own stat, to its max: Prayer's life, Fight::aura_pulse) take their own paths.
+std::vector<std::pair<int, int>> aura_list(std::span<const int> stats, std::span<const int> values, int cold_floor) {
+    std::vector<std::pair<int, int>> list;
+    const auto put = [&](int stat, int value) {
+        const auto found = std::ranges::find(list, stat, &std::pair<int, int>::first);
+        if (found == list.end()) list.emplace_back(stat, value);
+        else found->second = value;
+    };
+    for (std::size_t slot = 0; slot < std::min(stats.size(), values.size()); ++slot) {
+        const int stat = stats[slot];
+        int value = values[slot];
+        if (value == 0 || stat <= 0) continue;
+        if (stat == 0x43 || stat == 0x44) value = std::max(value, cold_floor);
+        put(stat, value);
+        if (stat == 0x44) put(0x45, value);
+    }
+    return list;
+}
+
 // FUN_005a89a0 (0x5a8be3..0x5a8bff): the roll x the hit's % / 100 toward zero, + the roll; a crit doubles it after.
 std::int64_t missile_scaled(std::int64_t roll, int pct) {
     return roll * pct / 100 + roll;

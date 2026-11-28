@@ -500,14 +500,18 @@ auto Fight::monster_states(std::uint32_t now_ms) -> void {
                 monster.attack_pct -= monster.slow_rate;
             }
             // The enemy auras over it (the player's, the merc's): Holy Freeze's
-            // velocitypercent, attackrate and other_animrate, -dm34 each.
+            // velocitypercent, attackrate and other_animrate, -dm34 each, as its
+            // list holds them (FUN_005cedc0, rules::aura_list): 67 and 68 no lower
+            // than its MonStats coldeffect (FUN_0057af30), 68 written as 69 too.
             if (monster.alive())
                 for (const auto& aura : enemy_auras(monster)) {
-                    for (std::size_t aura_stat = 0; aura_stat < aura.skill->aurastat.size(); ++aura_stat) {
-                        const int value = d2d::rules::eval_calc(game_data->skills, aura.skill->aura_calc[aura_stat], aura.env, aura.skill->id, aura.level);
-                        if (aura.skill->aurastat[aura_stat] == 67) monster.speed_pct += value;
-                        if (aura.skill->aurastat[aura_stat] == 68) monster.attack_pct += value;
-                        if (aura.skill->aurastat[aura_stat] == 69) monster.anim_pct += value;
+                    std::array<int, 6> values{};
+                    for (std::size_t aura_stat = 0; aura_stat < aura.skill->aurastat.size(); ++aura_stat)
+                        values[aura_stat] = d2d::rules::eval_calc(game_data->skills, aura.skill->aura_calc[aura_stat], aura.env, aura.skill->id, aura.level);
+                    for (const auto& [stat, value] : d2d::rules::aura_list(aura.skill->aurastat, values, chill_pct(*game_data, monster))) {
+                        if (stat == 67) monster.speed_pct += value;
+                        if (stat == 68) monster.attack_pct += value;
+                        if (stat == 69) monster.anim_pct += value;
                     }
                 }
             // The chill's end (LAB_0057ad80) takes shatter (107) off only while

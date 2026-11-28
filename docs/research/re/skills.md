@@ -1274,7 +1274,15 @@ hooked: `tools/emu/skills_combat_helpers.py`. No d2d comparison.
   unit holds one list per state: a second source of the same aura fails
   under a higher stored level and only extends an equal one, and the
   higher level's stands (Blessed Hammer reads Concentration's that way,
-  FUN_006461d0 -> FUN_006256b0). **66** (FUN_005cf3a0: Holy Fire, Holy Shock, Sanctuary,
+  FUN_006461d0 -> FUN_006256b0). Its loop (0x5cee60..0x5cef8d) takes the
+  six aurastats in order: a zero value or an id not over 0 is skipped;
+  each is set on the list (FUN_00627150: a later write of the same stat
+  stays), 0x43 / 0x44 first raised to the unit's cold effect
+  (FUN_0057af30: -50 for a player, else its MonStats coldeffect), and 0x44
+  written as 0x45 too. `rules::aura_list`; `tools/emu/aura_list.py` runs
+  it (3 000 cases, 6 mutations caught; `test_aura_list`). d2d: the
+  player's friendly auras and a boss's enemy aura on the player, the
+  player's and merc's enemy auras on a monster. **66** (FUN_005cf3a0: Holy Fire, Holy Shock, Sanctuary,
   Conviction) and **81** (FUN_005d0920, Holy Freeze): the caster's
   aurastate gets the skill's **passive** stats (+0x98 / +0xa4) — Holy
   Fire's weapon fire — and every enemy in range gets the target state
