@@ -142,7 +142,7 @@ struct Item {
 struct ItemTables {
     // save_bits_109 / save_add_109: the "1.09-Save Bits" / "1.09-Save Add"
     // columns (record +0x1a / +0x20), what a save below version 0x5d reads.
-    struct Stat { int save_bits = 0, save_add = 0, param_bits = 0, csv_bits = 0, save_bits_109 = 0, save_add_109 = 0; };
+    struct Stat { int save_bits = 0, save_add = 0, param_bits = 0, csv_bits = 0, save_bits_109 = 0, save_add_109 = 0, csv_param = 0; bool csv_signed = false; };
     std::vector<Stat> stats;                        // by ItemStatCost ID
     std::unordered_set<std::string> armor, weapons, stackable;
     std::unordered_set<std::string> compact;        // misc.txt compactsave: written short (simple)
@@ -185,7 +185,8 @@ struct ItemTables {
         };
         const auto c_id = isc.col("ID"), c_b = isc.col("Save Bits"),
                    c_a = isc.col("Save Add"), c_p = isc.col("Save Param Bits"),
-                   c_c = isc.col("CSvBits"), c_old_bits = isc.col("1.09-Save Bits"), c_old_add = isc.col("1.09-Save Add");
+                   c_c = isc.col("CSvBits"), c_old_bits = isc.col("1.09-Save Bits"), c_old_add = isc.col("1.09-Save Add"),
+                   c_csv_param = isc.col("CSvParam"), c_csv_signed = isc.col("CSvSigned");
         auto num = [](std::string_view text) { return text.empty() ? 0 : std::stoi(std::string(text)); };
         for (std::size_t row = 0; row < isc.size(); ++row) {
             const auto id = isc.get(row, c_id);
@@ -193,7 +194,8 @@ struct ItemTables {
             const auto stat_id = std::size_t(num(id));
             if (stat_id >= item_tables.stats.size()) item_tables.stats.resize(stat_id + 1);
             item_tables.stats[stat_id] = { num(isc.get(row, c_b)), num(isc.get(row, c_a)), num(isc.get(row, c_p)),
-                           num(isc.get(row, c_c)), num(isc.get(row, c_old_bits)), num(isc.get(row, c_old_add)) };
+                           num(isc.get(row, c_c)), num(isc.get(row, c_old_bits)), num(isc.get(row, c_old_add)),
+                           num(isc.get(row, c_csv_param)), num(isc.get(row, c_csv_signed)) != 0 };
         }
         auto codes = [&](const txt::Table& tab, auto& into) {
             for (std::size_t row = 0; row < tab.size(); ++row) {
