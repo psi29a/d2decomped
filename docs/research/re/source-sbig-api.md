@@ -7,11 +7,15 @@ stdcall wrappers between the cited `SBigFromBinary` (`FUN_00423850`),
 [source-frontier.md](source-frontier.md). Each takes numbers made by
 `SBigNew`, puts the first in `ESI` or `EDI` and calls an internal
 routine; the result goes to the first number. Read from the disassembly;
-each row except `FUN_00422120` is run by `tools/emu/sbig_api.py` (its
-`gaps-runs` line) on random values up to 320 bits against Python's
-integers, with `--mutation-check`. `FUN_00422120` (`sbig_set_reserved`)
-is a thiscall helper next to `sbig_reserve` and is run by
-`tools/emu/sbig_helpers.py` with `--mutation-check`. Re-check with
+each row except `FUN_00422120` and `FUN_00423890` is run by
+`tools/emu/sbig_api.py` (its `gaps-runs` line) on random values up to
+320 bits against Python's integers, with `--mutation-check`.
+`FUN_00422120` (`sbig_set_reserved`) is a thiscall helper next to
+`sbig_reserve` and is run by `tools/emu/sbig_helpers.py` with
+`--mutation-check`. `FUN_00423890` (`sbig_from_bytes`) is a forwarder to
+`FUN_004234f0` and is run by `tools/emu/sbig_from_bytes.py` with
+`--mutation-check`, which checks its argument reordering with the core
+hooked. Re-check with
 `tools/ghidra/fn.py <address>`. The
 **d2d** column is as in [game-frontier.md](game-frontier.md): d2d has no
 SRP or Warden big numbers, so no row has a counterpart.

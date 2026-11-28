@@ -6,7 +6,9 @@ the rest of the SLog functions on 2026-11-23. The
 module's cited functions are in [source-module.md](source-module.md).
 Read from the decompile; no oracle was run for these rows but
 `FUN_0041fba0` (`tools/emu/slog_stamp.py`), `FUN_0041fb80` and
-`FUN_0041fce0` (`tools/emu/slog_helpers.py`), and the SLog calls
+`FUN_0041fce0` (`tools/emu/slog_helpers.py`), `FUN_00422050`
+(`tools/emu/sbig_reserve_digit.py`), `FUN_004255c0`
+(`tools/emu/sbig_pow_mod.py`), and the SLog calls
 `tools/emu/slog_api.py` lists in its `gaps-runs` line. Re-check with
 `tools/ghidra/fn.py <address>`. The **d2d** column is as in
 [game-frontier.md](game-frontier.md). d2d reads MPQs through StormLib and
