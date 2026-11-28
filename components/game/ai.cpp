@@ -115,9 +115,11 @@ bool on_door(const Level& level, const UnitState& unit, bool moving) {
 // frames (turn_frame: the client's FUN_00463390 -> FUN_00648640 each frame).
 // An NPC, a pet and the merc are monster units too: theirs goes on the same way.
 // An action's facing outside a walk turns the same way (turn_to: FUN_006485f0).
-// ponytail: the client's turn of a town NPC toward the local player within 7
-// (FUN_004b13a0's FUN_00649ef0 call) isn't ported; a player's facing is still
-// set at once (FUN_006485f0 turns a type-0 path too; its callers not traced).
+// A standing town NPC's turn toward the local player is npc_patrol's (FUN_004b13a0).
+// ponytail: a player's facing is set at once (Player::dir, 17 sites); game.exe's
+// FUN_006485f0 gives a type-0 path a goal and a step too, and the client's player tick
+// (FUN_00463390) turns it with FUN_00648640 a step a frame; its callers on a player
+// path aren't traced.
 bool path_frame(const Level& level, UnitState& unit, std::span<const std::pair<int, int>> points, std::size_t& point, int velocity,
                 const Crowd& crowd, bool* hit = nullptr) {
     auto centre = [](int coord) { return (float(coord) + 0.5f) / 5; };
@@ -469,15 +471,29 @@ void file_first_think(UnitState& state, std::uint32_t now_ms) {
     state.wait_until = now_ms + 2 * kFrameMs;                 // NU: event 2 at frame + 2 (FUN_00573780, 0x5737c0)
 }
 
+// The client's look (FUN_004b13a0, 0x4b1464..0x4b150a, each client frame): a monster whose MonStats
+// interact is set (+0xd & 2) and MonStats2 critter isn't (FUN_004638a0(class, 0xd)), standing (mode 1), its
+// +0xc4 bit 0x200 clear (no code seen setting it: scans of or / and on +0xc4 and +0xc5 find none), not class
+// 0x219..0x21b, within 7 of the local player (FUN_00641530: rules::unit_distance): rand(100) < 10 on its
+// client unit seed (+0x20) aims it at the player (FUN_00649ef0, last argument 0 -> FUN_006485f0: turn_to);
+// FUN_00648640 turns it a step a frame (turn_frame).
 void npc_patrol(const GameData& game_data, const Level& level, std::vector<UnitState>& npcs, std::array<int, 3> busy,
                 std::uint32_t now_ms, float /* elapsed: a call is a frame */, const Crowd& crowd, std::span<const UnitState* const> visitors, bool guard_aside,
-                std::span<const Monster> monsters) {
+                std::span<const Monster> monsters, const UnitState* viewer) {
     constexpr std::uint32_t kFrameMs = 40;
     for (std::size_t i = 0; i < npcs.size() && i < level.npcs.size(); ++i) {
         const auto& npc = level.npcs[i];
         if (npc.town_ai == TownAi::none || ((npc.town_ai == TownAi::npc || npc.town_ai == TownAi::towner) && npc.path.empty())) continue;
         auto& state = npcs[i];
         state.turns_on = true;                                      // a monster unit's turn, a step a frame (turn_frame)
+        if (viewer && npc.interact && !state.walking && state.mode.empty() && !state.hidden && (npc.hc_idx < 0x219 || npc.hc_idx > 0x21b)) {
+            const auto sub = [](float cells) { return int(std::floor(cells * 5)); };
+            const int at_x = sub(state.x), at_y = sub(state.y), to_x = sub(viewer->x), to_y = sub(viewer->y);
+            if (d2d::rules::unit_distance(at_x - to_x, at_y - to_y, npc.size_x, 2) < 7) {
+                if (!state.client_seeded) { state.client_seed = client_unit_seed(level, room_of(level, state.x, state.y)); state.client_seeded = true; }
+                if (state.client_seed(100) < 10) turn_to(state, to_x, to_y);
+            }
+        }
         if (!state.walking) turn_frame(state);
         if (!state.filed) file_first_think(state, now_ms);
         // A talk starting (FUN_00548b00): its path stopped, AI control +0x14

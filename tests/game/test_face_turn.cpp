@@ -128,6 +128,37 @@ int main() try {
     assert(diablo.diab_run == 1 && diablo.unit.walking);                           // still in the wind-up
     assert(diablo.unit.facing.now != before);                                      // turned a step, not held
     std::printf("OK: %zu FUN_00649ef0 turns as game.exe's; Charsi turns to 0x38 a step a frame; Diablo turns while he winds up\n", std::size(kFaceTurnCases));
+    // The client's look (FUN_004b13a0): a standing interact NPC within 7 of the local player, rand(100) < 10 a frame on
+    // its client seed, aims at the player (FUN_00649ef0 -> turn_to) and turns there; none farther off or with no player.
+    {
+        Level town{};
+        Npc kashya;
+        kashya.town_ai = TownAi::npc;
+        kashya.interact = true;
+        kashya.hc_idx = 0x96;
+        kashya.x = kashya.y = 20.1f;
+        kashya.path = { { 20.1f, 20.1f } };
+        town.npcs.push_back(std::move(kashya));
+        auto looks = npc_start(town);
+        auto& looker = looks[0];
+        looker.filed = true;
+        looker.wait_until = ~0u;                                                   // no think: its look alone
+        looker.facing = { 8, 8, 0 };                                              // as its patrol holds it
+        UnitState close_by;
+        close_by.x = Fine(20.1f + 0.8f); close_by.y = Fine(20.1f);                         // 4 subtiles east
+        UnitState far_off = close_by;
+        far_off.x = Fine(20.1f + 6.f);
+        for (int frame = 0; frame < 300; ++frame) npc_patrol(game_data, town, looks, { -1, -1, -1 }, 2000 + std::uint32_t(frame) * 40, 0.04f, {}, {}, false, {}, &far_off);
+        assert(looker.facing.now == 8 && looker.facing.goal == 8);
+        for (int frame = 0; frame < 300; ++frame) npc_patrol(game_data, town, looks, { -1, -1, -1 }, 20000 + std::uint32_t(frame) * 40, 0.04f);
+        assert(looker.facing.now == 8 && looker.facing.goal == 8);
+        UnitState aimed = looker;
+        turn_to(aimed, close_by.x.subtile(), close_by.y.subtile());
+        for (int frame = 0; frame < 300 && looker.facing.goal != aimed.facing.goal; ++frame)
+            npc_patrol(game_data, town, looks, { -1, -1, -1 }, 40000 + std::uint32_t(frame) * 40, 0.04f, {}, {}, false, {}, &close_by);
+        assert(looker.facing.goal == aimed.facing.goal && aimed.facing.goal != 8);
+        std::puts("OK: a standing NPC looks at the player within 7 (a draw of 10 in 100 a frame), not farther off");
+    }
     return 0;
 } catch (const std::exception& error) {
     std::fprintf(stderr, "test_face_turn: %s\n", error.what());

@@ -1481,7 +1481,13 @@ unit, no stack arguments, in the order `FUN_00480810` calls them:
   (`d2d_monsters_unit_distance`) and some further gates
   (`FUN_0045c390() < 10`, a path present) — plays something through
   `FUN_00649ef0` with two values from `FUN_0045ae20`/`FUN_0045adf0`,
-  `0`. After that: `FUN_004b1280()` and a second switch on `piVar2[2]`
+  `0`. Read in full (0x4b1464..0x4b150a): MonStats +0xd & 2 (`interact`,
+  the mask byte at 0x6ce26c), MonStats2 flag 13 (`critter`) clear, mode 1,
+  unit flag 0x200 clear, the local player within 7 by `FUN_00641530`, then
+  rand(100) < 10 on the unit's seed (+0x20) and a path: it aims the path at
+  the local player (x, y, flag 0: `FUN_006485f0`'s goal and step), which
+  `FUN_00648640` below turns a step a frame. `tools/emu/npc_look.py` runs it
+  (3 000 cases, 7 mutations); d2d: `npc_patrol`'s look (`test_face_turn`). After that: `FUN_004b1280()` and a second switch on `piVar2[2]`
   (1: keep the earlier `FUN_004807c0` result, 2/3: this new result, 4: 1
   only when both are non-zero and `FUN_006217c0(unit)` is also non-zero),
   then `FUN_004af2e0()`, `FUN_004ade60()`, `FUN_00648640(path)` when there's

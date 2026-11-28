@@ -846,7 +846,7 @@ auto World::tick_level(std::span<const Order> orders, std::uint32_t now_ms, std:
                 if (const int pick = d2d::rules::npc_visitor_pick(int(std::floor(npc_states[i].x * 5)), int(std::floor(npc_states[i].y * 5)), candidates[i]); pick >= 0)
                     visitors[i] = &players[std::size_t(pick)]->player;
         }
-        npc_patrol(*game_data, *level, npc_states, talking, now_ms, elapsed, crowd, visitors, arcane.guard_state == 2, fight.monsters);
+        npc_patrol(*game_data, *level, npc_states, talking, now_ms, elapsed, crowd, visitors, arcane.guard_state == 2, fight.monsters, &lead().player);
         for (std::size_t i = 0; i < npc_states.size() && i < level->npcs.size(); ++i)
             if (std::exchange(npc_states[i].greets, false)) {   // unit sound 0x12 to the visitor, at its spot
                 const UnitState& heard = visitors[i] ? *visitors[i] : lead().player;
