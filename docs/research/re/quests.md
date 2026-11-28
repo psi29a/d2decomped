@@ -900,9 +900,10 @@ other data effect. `tools/emu/khalim_pickup_news.py` runs both functions over
 330 gate, bit and carried-part combinations and captures that final packet.
 d2d ports the branch matrix as `KhalimQuest::pickup_log_state` and raises
 `ev::QuestNews` only on the acting player's queue in `World::item_event`.
-The event type still carries only the quest word, not the stock packet's
-chosen state byte; the View supplies its computed state, so that remaining
-representation gap stays marked at `ClientSession::take_view`.
+`ev::QuestNews` carries the packet's state byte (the record's log, the
+pickup matrix's choice), which the client keeps as its own log state
+(`QuestLog::shown`, game.exe's 0x7bf380, written by `FUN_004a2cb0`); a2q2's
+is the View's working-out of record 9's log at the pickup.
 
 | call site | record | log | flag | when | d2d |
 |---|---|---|---|---|---|
@@ -914,7 +915,7 @@ representation gap stays marked at `ClientSession::take_view`.
 | 0x5b7b71 | a3q1 | 1 | 0 | the stand drops the tome, log not 1 (`FUN_005b7a60`) | `LamEsenQuest::take` |
 | 0x5b7bb1 | a3q1 | 8 | 1 | the last carrier leaves, one taken, state up to 3 (`LAB_005b7b80`, +0xc4; data +5) | not ported (d2d's log goes by what each player holds) |
 | 0x5b7c05 | a3q1 | 2 | 1 | a joiner brings the first tome back with data +5 (`LAB_005b7bc0`, +0xd8) | not ported (data +5 comes only from 0x5b7bb1) |
-| 0x5b804b | a3q2 | 1 | 1 | Cain's talk closes after 543 (`LAB_005b8020`, data +1) | not ported (a3q2 stays on the View's change) |
+| 0x5b804b | a3q2 | 1 | 1 | Cain's talk closes after 543 (`LAB_005b8020`, data +1) | `KhalimQuest::talk_closed` |
 | 0x5b8c84 | a3q3 | 2 | 1 | Hratli's talk closes after 571 (`LAB_005b8c50`, data +1) | `BladeQuest::talk_closed` |
 | 0x5b934b | a3q3 | 0xd | 0 | Ormus's 587 (`FUN_005b9240`) | `BladeQuest::said` |
 | 0x5b9581 | a3q3 | 4 | 1 | the Gidbinn into an inventory, open (`FUN_005b9520`) | `BladeQuest::picked_up` |
@@ -1007,7 +1008,7 @@ Act 5's `FUN_00544300` calls, from the linear sweep of 0x586b50 .. 0x58e990
 | 0x58ba3a | a5q4 | 2 | 1 | a join with bit 3 (`FUN_0058b990`) | `BetrayalQuest::join` |
 | 0x58ba86 | a5q4 | 1 | 1 | a join with bit 2 | `BetrayalQuest::join` |
 | 0x58bb09 | a5q4 | 2 | 1 | into Nihlathak's Temple with log 1 (`LAB_0058bab0`) | `BetrayalQuest::enter` |
-| 0x58bc6d | a5q4 | 3 | 1 | Nihlathak's first think under log 3 (`FUN_0058bc40`) | not ported (AI site) |
+| 0x58bc6d | a5q4 | 3 | 1 | Nihlathak's think while the log is under 3 (`FUN_0058bc40`, from `FUN_005ee5d0` each think) | `BetrayalQuest::nihlathak_think` (`Monster::quest_think`) |
 | 0x58bea9 | a5q5 | 1 | 1 | Qual-Kehk's talk closes after 20153 (`LAB_0058be80`, data +1) | `RiteQuest::talk_closed` |
 | 0x58c2f2 | a5q5 | 1 | 1 | Qual-Kehk's 20153, log not 1 (`FUN_0058c290`) | `RiteQuest::said` |
 | 0x58c33d | a5q5 | 3 | 1 | the Ancients' 20002, log not 3 | `RiteQuest::said` |

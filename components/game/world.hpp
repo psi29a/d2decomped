@@ -93,7 +93,7 @@ struct OpenUI { enum Kind { stash, waypoint, talk, trade, hire } kind = stash; i
 // 127): the speech box plays it, and the client answers it heard.
 struct Speech { int npc = -1; int string = 0; };
 // A quest's log state sent again (S->C 0x5d, no flags): the Quest Log button.
-struct QuestNews { int quest = 0; };
+struct QuestNews { int quest = 0; int state = -1; };   // S->C 0x5d's quest and state byte (the record's log); -1 the View's
 // A quest's music sequence (rules::QuestMusic): the level's song fades out
 // now, `sound` plays `jingle_ms` on, the song comes back `back_ms` on (from
 // its Block 1 cue with `from_block`); 0 / 0: the sound at once, the song on.

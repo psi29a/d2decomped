@@ -69,6 +69,7 @@ struct Act5Ai : ThinkCtx {
     // Nihlathak's Corpse Explosion (FUN_0056e390): the first unused,
     // corpseSel DD corpse within 10, squared subtile distance <= 100.
     void nihlathak() {
+        monster.quest_think = true;                       // FUN_005ee5d0's first call: FUN_0058bc40 (World::act5_update)
         minion_search(0, 0x271);
         corpse = first_near([&](const Monster& other) {
             const int off_x = subtile(other.unit.x) - x, off_y = subtile(other.unit.y) - y;

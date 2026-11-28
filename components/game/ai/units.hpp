@@ -135,6 +135,7 @@ struct Monster {
     // Its mods in the fight (uniques.hpp): event 4 since the last tick (it
     // sets off Lightning Enchanted's bolts, at most every 10 frames), when
     // its death effect is due, its mana burn per hit.
+    bool quest_think = false;                 // its think ran since the World last looked (Nihlathak's quest step, FUN_0058bc40)
     bool struck_event = false;                // FUN_0057cee0's event 4 out of GH: a landed hit with no get-hit (Fight::land), a burner's soft hit (Fight::burn)
     std::uint32_t bolts_at = 0, fx_at = 0;
     std::uint32_t bolts_due = 0;              // Lightning Enchanted's event 7, queued going into GH (0 none)

@@ -579,8 +579,10 @@ struct KhalimQuest {
         if (parts.will && !quest::bit(quest_bits, kQuest, 7) && orb_whole) return true;
         return parts.flail && parts.eye && parts.heart && parts.brain && !quest::bit(quest_bits, kQuest, 5);
     }
-    // The talk closed (LAB_005b8020): the told marks.
-    void talk_closed(int npc) { if (npc == kCain) told_pending = false; }
+    bool news = false;             // a log to send (FUN_00544300 flag 1: World::act3_update)
+    // The talk closed (LAB_005b8020): after 543 (data +1), the log 1 sent through FUN_005b7f90's filter
+    // (0x5b804b; rules::quest_log_goes_to's 0x12 case).
+    void talk_closed(int npc) { if (npc == kCain && std::exchange(told_pending, false)) { log = 1; news = true; } }
     // Returns an item event's direct 0x5d state byte, or none when it sends nothing.
     [[nodiscard]] std::optional<int> pickup_log_state(QuestBits const& quest_bits, std::string_view code, const Parts& parts);
     // The lever pulled (FUN_005b8530): the stairs open.

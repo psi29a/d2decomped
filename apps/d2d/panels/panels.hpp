@@ -443,6 +443,9 @@ struct QuestLog {
     bool button = false, button_down = false, notified = false;
     d2d::rules::QuestLogStates sent{};       // the log states last told, to spot a new one (S->C 0x5d)
     bool sent_known = false;
+    // The client's log state by quest as its 0x5d's set it (FUN_004a2cb0): an event's state byte (ev::QuestNews), a
+    // View change for the quests not sent by event, the first View all of them. The log draws these.
+    d2d::rules::QuestLogStates shown{};
 };
 
 // What the log says about a quest (d2d::rules::quest_text, FUN_004a1950).
