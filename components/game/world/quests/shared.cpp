@@ -511,8 +511,13 @@ auto World::tower_treasure(std::uint32_t now_ms) -> void {
 // footprint and leaves a 3x3 0x8000 corpse-grid stamp; the same think's
 // NU start stamps the ordinary footprint again, so both remain. The
 // normal portal-entry branch also takes life and starts DD, without NU.
-// ponytail: the death start's +0xc4 flags and FUN_00639fb0 state-list
-// move have no counterpart on a world NPC. Cain carries no d2d states.
+// The death steps' unit changes (FUN_005a6520), each with nothing to change
+// on d2d's Cain: his chat node (+0xa4, an overhead line: none on a world NPC)
+// freed with flag 0x100; flags 0x4, 0x8 and 0x8000 cleared (0x4 / 0x8 are what
+// a missile's unit filter FUN_005a8730 asks for: world NPCs are no missile's
+// units here, so he's never hit before or after); 0x2 cleared only under a
+// hide state (FUN_0063a320) and the state lists moved (FUN_00639fb0): he holds
+// none.
 auto World::cain_step(std::uint32_t now_ms, float /* elapsed: a step is a frame */) -> void {
         if (cain_walk.npc < 0 || level->id != d2d::rules::CainQuest::kTristram || std::size_t(cain_walk.npc) >= npc_states.size()) return;
         const auto& npc = level->npcs[std::size_t(cain_walk.npc)];
