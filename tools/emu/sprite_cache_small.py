@@ -3,7 +3,7 @@
 
 Run: cd tools/emu && .venv/bin/python sprite_cache_small.py --exe <game.exe> [--mutation-check]
 
-Two neighbouring no-argument getters in SpriteCache.cpp, over the same state block:
+Neighbouring no-argument getters in SpriteCache.cpp:
   - FUN_005fee10 reads the global 0x0089db68 under the block's section lock.
     The disassembly (PUSH ESI; PUSH 0x89db90; CALL [0x6cc218]; MOV ESI,[0x89db68];
     PUSH 0x89db90; CALL [0x6cc214]; MOV EAX,ESI; POP ESI; RET) enters the critical
@@ -14,13 +14,16 @@ Two neighbouring no-argument getters in SpriteCache.cpp, over the same state blo
   - FUN_005fee40 reads the neighbouring global 0x0089db64 with no lock:
     the disassembly (MOV EAX,[0x0089db64]; RET) reads 0x0089db64 (the +0x04 of that
     block) and returns it, the same read without the section.
+  - FUN_005fee60 reads the neighbouring global 0x0088db28 with no lock:
+    the disassembly (MOV EAX,[0x0088db28]; RET) reads 0x0088db28 and returns it, the
+    same read without the section.
 
 The claim, run against game.exe's own code over many values, per getter:
   - the return is whatever dword the getter's global holds (a fresh value shows up at
     once, so the read is live, not a cached copy);
   - the locked getter's read is bracketed by one EnterCriticalSection and one
     LeaveCriticalSection on 0x0089db90, in that order, and nothing else runs; the
-    lockless getter runs no section at all.
+    lockless getters run no section at all.
 Enter/LeaveCriticalSection are logged (the default stubs are no-ops), so the oracle
 sees the lock and the global but the run stays deterministic.
 """
@@ -36,12 +39,14 @@ import emu
 GAME_SHA256 = "631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf"
 LOCK = 0x89DB90
 # name, function, its global, a decoy global it does not read, locked.
-# Each getter's decoy is the neighbour's global; the sweeps are independent, so within
-# one sweep only the getter's own global and its decoy are written and only that
-# getter is called. LOCK is the section the locked getter brackets with.
+# Each getter's decoy is the address of a different getter, so wrong_global is
+# caught; the sweeps are independent, so within one sweep only the getter's own
+# global and its decoy are written and only that getter is called. LOCK is the
+# section the locked getter brackets with.
 GETTERS = [
     ("locked", 0x5FEE10, 0x89DB68, 0x89DB64, True),
-    ("plain", 0x5FEE40, 0x89DB64, 0x89DB68, False),
+    ("plain", 0x5FEE40, 0x89DB64, 0x88DB28, False),
+    ("plain", 0x5FEE60, 0x88DB28, 0x89DB68, False),
 ]
 CASES = 30000
 FIXED = [0, 1, -1, 0x7FFFFFFF, 0x80000000, 0xFFFFFFFF, 0x100000000]
