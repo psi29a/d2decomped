@@ -6,9 +6,6 @@
 // it. This is not game.exe's struct: no offsets, no ini defaults.
 #include "switches.hpp"
 
-#include <CLI/CLI.hpp>
-
-#include <algorithm>
 #include <cstddef>
 #include <format>
 #include <span>
@@ -165,7 +162,7 @@ std::string ignored_line(std::string_view typed, std::string_view token_name) {
 }  // namespace
 
 // Rewrite game.exe's one-dash switches and drop its mode words (switches.hpp).
-Translated translate(std::span<const std::string_view> arguments, const CLI::App& app) {
+Translated translate(std::span<const std::string_view> arguments, const ValuesTaken& values_taken) {
     Translated result;
     if (arguments.empty()) return result;
     result.argv.emplace_back(arguments[0]);
@@ -179,12 +176,11 @@ Translated translate(std::span<const std::string_view> arguments, const CLI::App
         if (argument.starts_with("--")) {
             result.argv.emplace_back(argument);
             const auto equals = argument.find('=');
-            const auto* option = app.get_option_no_throw(std::string(argument.substr(0, equals)));
             // All current d2d value options are scalar. Use the parser's
             // registered arity, not a second list of names or value types.
             // CLI11 also takes the next word for an empty --option=.
-            if (option && (equals == std::string_view::npos || equals + 1 == argument.size())) {
-                const int required = std::min(option->get_type_size_min(), option->get_items_expected_min());
+            if (equals == std::string_view::npos || equals + 1 == argument.size()) {
+                const int required = values_taken(argument.substr(0, equals));
                 for (int count = 0; count < required && index + 1 < arguments.size(); ++count)
                     result.argv.emplace_back(arguments[++index]);
             }
