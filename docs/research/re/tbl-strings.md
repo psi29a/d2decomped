@@ -83,7 +83,7 @@ the map.
   does, since no entry has a code above 0xff, so that high byte is 0);
   others one byte; a missing unit nothing. The room test (output <
   count) is made once a unit, so a two-byte code at count − 1 writes one
-  byte past it. A 0 byte ends it when there is room. With no entries it
+  byte past it (bugs.md #142). A 0 byte ends it when there is room. With no entries it
   is `FUN_00526f70` (the narrowing).
 - `FUN_00527ca0` (ECX units, EDX count): the bytes `FUN_00527be0` would
   write for at most count units up to the first 0 (2 for a code with a
