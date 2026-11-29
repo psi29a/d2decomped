@@ -16,8 +16,10 @@
 #include <d2s_items.hpp>
 #include <dc6.hpp>
 #include <dcc.hpp>
+#include <font.hpp>
 #include <gamedata.hpp>
 #include <gamedata_load.hpp>
+#include <language.hpp>
 #include <level.hpp>
 #include <level_ids.hpp>
 #include <log.hpp>
@@ -125,6 +127,35 @@ Scene::PlayerAnim load_npc_composite(const d2d::mpq::Stack& mpqs, const Npc& npc
 
 namespace {
 
+// data\local\FONT\<folder>\<name> (FUN_00502c60, FUN_005013a0) and
+// data\local\UI\<code>\ (FUN_00525260 mode 0), for the install's language.
+// ponytail: only the Latin folder's glyph finder (LAB_00501650: a code up to
+// 0xff indexes the records) is d2d's; LATIN2, CYR, JPN, KOR and CHI use
+// FUN_00501690 (a binary search over the records' u16 codes) on u16 text,
+// and d2d's text is Latin-1 bytes (u16_to_latin1), so their letters past
+// 0x7f don't show.
+std::string font_path(const Scene& scene, std::string_view name, std::string_view ext) {
+    const auto folder = name == "fontingamechat" ? game::language_chat_font_folder(scene.language)
+                                                 : game::language_font_folder(scene.language);
+    return std::format(R"(data\local\FONT\{}\{}.{})", folder, name, ext);
+}
+
+std::string ui_path(const Scene& scene, std::string_view rest) {
+    return std::format(R"(data\local\UI\{}\{})", game::language_code(scene.language), rest);
+}
+
+d2d::font::Font read_font(const Scene& scene, const d2d::mpq::Stack& mpqs, std::string_view name) {
+    return d2d::font::Font(mpqs.read(font_path(scene, name, "tbl")), d2d::dc6::Sprite(mpqs.read(font_path(scene, name, "dc6"))));
+}
+
+std::optional<d2d::font::Font> try_font(const Scene& scene, const d2d::mpq::Stack& mpqs, std::string_view name) {
+    auto bytes = mpqs.try_read(font_path(scene, name, "tbl"));
+    if (!bytes) return std::nullopt;
+    auto sheet_bytes = mpqs.try_read(font_path(scene, name, "dc6"));
+    if (!sheet_bytes) return std::nullopt;
+    return d2d::font::Font(*bytes, d2d::dc6::Sprite(*sheet_bytes));
+}
+
 // Stock's individual UI loads use FUN_004520c0: prefix DATA\\GLOBAL\\UI\\,
 // then FUN_004788b0 appends .dc6. This port names the complete MPQ members.
 void load_ui_sprites(Scene& scene, const d2d::mpq::Stack& mpqs) {
@@ -207,23 +238,15 @@ void load_ui_sprites(Scene& scene, const d2d::mpq::Stack& mpqs) {
     sprite(R"(data\global\ui\menu\waygateicons.dc6)", scene.wp_icons);
     sprite(R"(data\global\ui\menu\waygatetabs.dc6)", scene.wp_tabs[0]);
     sprite(R"(data\global\ui\menu\expwaygatetabs.dc6)", scene.wp_tabs[1]);
-    if (auto bytes = mpqs.try_read(R"(data\local\FONT\LATIN\fontformal10.tbl)"))
-        if (auto sheet_bytes = mpqs.try_read(R"(data\local\FONT\LATIN\fontformal10.dc6)"))
-            scene.font_formal10 = d2d::font::Font(*bytes, d2d::dc6::Sprite(*sheet_bytes));
-    if (auto bytes = mpqs.try_read(R"(data\local\FONT\LATIN\fontformal11.tbl)"))
-        if (auto sheet_bytes = mpqs.try_read(R"(data\local\FONT\LATIN\fontformal11.dc6)"))
-            scene.font_formal11 = d2d::font::Font(*bytes, d2d::dc6::Sprite(*sheet_bytes));
-    if (auto bytes = mpqs.try_read(R"(data\local\FONT\LATIN\fontingamechat.tbl)"))
-        if (auto sheet_bytes = mpqs.try_read(R"(data\local\FONT\LATIN\fontingamechat.dc6)"))
-            scene.font_chat = d2d::font::Font(*bytes, d2d::dc6::Sprite(*sheet_bytes));
-    if (auto bytes = mpqs.try_read(R"(data\local\FONT\LATIN\font30.tbl)"))
-        if (auto sheet_bytes = mpqs.try_read(R"(data\local\FONT\LATIN\font30.dc6)"))
-            scene.font30 = d2d::font::Font(*bytes, d2d::dc6::Sprite(*sheet_bytes));
-    sprite(R"(data\local\UI\ENG\youdiedhardcore.dc6)", scene.you_died);
-    sprite(R"(data\local\UI\ENG\youdiedinst.dc6)", scene.you_died_inst);
+    if (auto loaded = try_font(scene, mpqs, "fontformal10")) scene.font_formal10 = std::move(*loaded);
+    if (auto loaded = try_font(scene, mpqs, "fontformal11")) scene.font_formal11 = std::move(*loaded);
+    if (auto loaded = try_font(scene, mpqs, "fontingamechat")) scene.font_chat = std::move(*loaded);
+    if (auto loaded = try_font(scene, mpqs, "font30")) scene.font30 = std::move(*loaded);
+    sprite(ui_path(scene, "youdiedhardcore.dc6"), scene.you_died);
+    sprite(ui_path(scene, "youdiedinst.dc6"), scene.you_died_inst);
     for (const auto name : game_menu_images())
         if (!scene.menu_text.contains(std::string(name)))
-            if (auto bytes = mpqs.try_read(std::string(R"(data\local\UI\ENG\)") + std::string(name) + ".dc6"))
+            if (auto bytes = mpqs.try_read(ui_path(scene, std::string(name) + ".dc6")))
                 scene.menu_text.emplace(std::string(name), d2d::dc6::Sprite(*bytes));
     sprite(R"(data\global\ui\CURSOR\pentspin.dc6)", scene.pentspin);
     sprite(R"(data\global\ui\menu\boxpieces.dc6)", scene.boxpieces);
@@ -252,9 +275,7 @@ void load_ui_sprites(Scene& scene, const d2d::mpq::Stack& mpqs) {
     scene.unique_inv = keys("UniqueItems", "invfile", false);
     scene.set_inv    = keys("SetItems", "invfile", false);
     auto font = [&](const char* name, auto& into) {
-        if (auto bytes = mpqs.try_read(std::string(R"(data\local\FONT\LATIN\)") + name + ".tbl"))
-            if (auto sheet_bytes = mpqs.try_read(std::string(R"(data\local\FONT\LATIN\)") + name + ".dc6"))
-                into = d2d::font::Font(*bytes, d2d::dc6::Sprite(*sheet_bytes));
+        if (auto loaded = try_font(scene, mpqs, name)) into = std::move(*loaded);
     };
     font("font8", scene.font_small);
     font("font6", scene.font_tiny);
@@ -274,7 +295,7 @@ void load_ui_sprites(Scene& scene, const d2d::mpq::Stack& mpqs) {
         auto entry = [&](int level, const std::string& file) {
             if (file.empty() || file == "0") return std::string();
             const std::string act = level >= 0x6d ? "EXPANSION" : "ACT" + std::to_string(act_of[level] + 1);
-            std::string path = R"(data\local\UI\ENG\)" + act + "\\" + file + ".dc6";
+            std::string path = ui_path(scene, act + "\\" + file + ".dc6");
             if (scene.entry_art.contains(path)) return path;
             auto bytes = mpqs.try_read(path);
             if (!bytes) return std::string();
@@ -532,10 +553,7 @@ std::optional<Scene> load_scene(const fs::path& data_dir, const fs::path& patch_
         scene.cancel_button = d2d::dc6::Sprite(mpqs.read(R"(data\global\ui\FrontEnd\CancelButtonBlank.dc6)"));
         scene.difficulty_levels = d2d::dc6::Sprite(mpqs.read(R"(data\global\ui\CharSelect\DifficultyLevels.dc6)"));
         scene.popup_ok = d2d::dc6::Sprite(mpqs.read(R"(data\global\ui\FrontEnd\PopUpOK.dc6)"));
-        auto font = [&](const char* name) {
-            return d2d::font::Font(mpqs.read(std::string(R"(data\local\FONT\LATIN\)") + name + ".tbl"),
-                                   d2d::dc6::Sprite(mpqs.read(std::string(R"(data\local\FONT\LATIN\)") + name + ".dc6")));
-        };
+        auto font = [&](const char* name) { return read_font(scene, mpqs, name); };
         scene.font42 = font("font42");
         scene.font_formal12 = font("fontformal12");
         scene.font24 = font("font24");
@@ -571,12 +589,10 @@ std::optional<Scene> load_scene(const fs::path& data_dir, const fs::path& patch_
                 }
                 return out;
             }();
-        scene.font = d2d::font::Font(
-                             mpqs.read(R"(data\local\FONT\LATIN\font16.tbl)"),
-                             d2d::dc6::Sprite(mpqs.read(R"(data\local\FONT\LATIN\font16.dc6)")));
+        scene.font = read_font(scene, mpqs, "font16");
         scene.credits = [&] {
-                auto bytes = mpqs.try_read(R"(data\local\UI\ENG\ExpansionCredits.txt)");
-                if (!bytes) bytes = mpqs.try_read(R"(data\local\ui\eng\Credits.txt)");
+                auto bytes = mpqs.try_read(ui_path(scene, "ExpansionCredits.txt"));       // FUN_00430cd0: Expansion, else Credits
+                if (!bytes) bytes = mpqs.try_read(ui_path(scene, "Credits.txt"));
                 return bytes ? parse_credits_utf16(*bytes) : std::vector<std::string>{};
             }();
         // Rogue-camp world data — separate call so a DS1/DT1 miss doesn't

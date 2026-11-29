@@ -51,6 +51,7 @@
 #include <install.hpp>
 #include <join.hpp>
 #include <lan.hpp>
+#include <language.hpp>
 #include <log.hpp>
 #include <log_file.hpp>
 #include <mpq.hpp>
@@ -407,6 +408,16 @@ struct SentryFrameAttachment {
 // through without threading extra parameters everywhere.
 static std::string g_start_screen;
 static bool        g_video = true;          // startup cinematics (--no-video / cfg video = 0)
+
+// A localized video (FUN_0042fd10, d2d_endgame_archive_open):
+// data\local\video\<code>\<file>, else the fallback folder's (ENG, or
+// CHI for English); the last one tried when neither is there.
+static std::string localized_video(const d2d::mpq::Stack& mpqs, int language, std::string_view file) {
+    std::string path = std::format(R"(data\local\video\{}\{})", d2d::game::language_code(language), file);
+    if (mpqs.contains(path)) return path;
+    return std::format(R"(data\local\video\{}\{})", d2d::game::language_fallback_code(language), file);
+}
+
 static fs::path    g_user_dir;
 static pad::Config g_pad_config;          // d2d.cfg pad_* (gamepad_map.hpp load_config)
 static std::array<int, 6> g_automap_options{ 0, 0, 1, 1, 1, 0 };   // d2d.cfg automap_mode/fade/center/party/names/left (game.exe's registry)
@@ -657,12 +668,15 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                 catch (const std::exception& error) { d2d::log::warn("{}; its videos are skipped", error.what()); }
             }
     }
+    std::array<std::string, kCinematicVideo.size()> cinematic_video;
+    for (std::size_t movie = 0; movie < cinematic_video.size(); ++movie)
+        cinematic_video[movie] = localized_video(video_mpqs, scene ? scene->language : 0, kCinematicVideo[movie]);
     if (scene && !video_mpqs.empty() && g_video && (g_start_screen.empty() || g_start_screen == "video")) {
         video_queue = { R"(Data\Local\Video\New_BLIZ640x480.bik)", R"(Data\Local\Video\BlizNorth640x480.bik)" };
         std::string seen;
         if (std::ifstream file(g_user_dir / "cinematics_seen"); file) std::getline(file, seen, '\0');
-        const char* intro = R"(data\local\video\ENG\d2intro640x292.bik)";
-        const char* xintro = R"(data\local\video\ENG\D2x_Intro_640x292.bik)";
+        const std::string& intro = cinematic_video[0];
+        const std::string& xintro = cinematic_video[5];
         std::string mark;
         if (seen.find("d2intro") == std::string::npos) {     // FUN_0042fa40 marks it, played or not
             if (video_mpqs.contains(intro)) video_queue.push_back(intro);
@@ -1421,8 +1435,8 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                     if (i >= cin_ui.unlocked) { entry.hovered = entry.pressed = false; continue; }
                     Screen dummy = screen;
                     update_button(entry, mouse, dummy, quit);
-                    if (entry.clicked && video_mpqs.contains(kCinematicVideo[std::size_t(i)])) {
-                        video_queue = { kCinematicVideo[std::size_t(i)] };
+                    if (entry.clicked && video_mpqs.contains(cinematic_video[std::size_t(i)])) {
+                        video_queue = { cinematic_video[std::size_t(i)] };
                         video_return = Screen::Cinematics;
                         audio.stop(audio.music);
                         screen = Screen::Video;
@@ -1848,17 +1862,17 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                 // S->C 0x61 (FUN_00482ef0): a cinematic now (its table 0x721d9c: 1..7 the
                 // Cinematics menu's videos), seen from then on; back into the game after.
                 if (const int movie = std::exchange(session.world.movie, -1); movie >= 1 && movie <= int(kCinematicVideo.size()) && g_video
-                    && video_mpqs.contains(kCinematicVideo[std::size_t(movie - 1)])) {
+                    && video_mpqs.contains(cinematic_video[std::size_t(movie - 1)])) {
                     static constexpr std::array<const char*, 7> kSeen{ "d2intro", "act2start", "act3start", "act4start", "act4end", "d2xintro", "d2xout" };
                     if (read_seen().find(kSeen[std::size_t(movie - 1)]) == std::string::npos) {
                         std::error_code error;
                         fs::create_directories(g_user_dir, error);
                         std::ofstream(g_user_dir / "cinematics_seen", std::ios::app) << kSeen[std::size_t(movie - 1)] << '\n';
                     }
-                    video_queue = { kCinematicVideo[std::size_t(movie - 1)] };
+                    video_queue = { cinematic_video[std::size_t(movie - 1)] };
                     // LoD's 5 (DAT_007bc9d8): ACT04END, then D2X_INTRO.
-                    if (movie == 5 && session.hero.character.header.expansion() && video_mpqs.contains(kCinematicVideo[5])) {
-                        video_queue.emplace_back(kCinematicVideo[5]);
+                    if (movie == 5 && session.hero.character.header.expansion() && video_mpqs.contains(cinematic_video[5])) {
+                        video_queue.emplace_back(cinematic_video[5]);
                         if (read_seen().find(kSeen[5]) == std::string::npos) std::ofstream(g_user_dir / "cinematics_seen", std::ios::app) << kSeen[5] << '\n';
                     }
                     video_return = Screen::InGame;
@@ -1904,7 +1918,7 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                 // ACT04END, then the endgame screen (FUN_0044f360 -> FUN_00482ef0);
                 // after the leave and the roster reload above, so neither is skipped.
                 if (screen != Screen::InGame && std::exchange(session.world.end_movie, false)) {
-                    video_queue = { kCinematicVideo[4] };
+                    video_queue = { cinematic_video[4] };
                     video_return = Screen::Endgame;
                     screen = Screen::Video;
                 }
