@@ -9,8 +9,10 @@
 #include "render/world_view.hpp"
 
 #include <cassert>
+#include <cstdio>
+#include <exception>
 
-int main() {
+int main() try {
     struct Case { int effect, kind, percent; };
     constexpr Case cases[]{
 #include "cof_effect_cases.inc"
@@ -27,4 +29,7 @@ int main() {
         }
     }
     return 0;
+} catch (const std::exception& error) {
+    std::fprintf(stderr, "test_cof_effects: %s\n", error.what());
+    return 1;
 }

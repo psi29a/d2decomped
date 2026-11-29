@@ -21,6 +21,9 @@ Usage: tools/pr_guard.py [BASE [HEAD]]   (default origin/main HEAD; reads the di
         (AGENTS.md 7: add where it sorts, not at the end)
   FAIL  an added line naming a tools/ script that isn't in the PR's head tree (the
         PR may add it): a citation nobody can re-run (AGENTS.md "Evidence")
+  FAIL  a test the branch touches whose `int main(...)` isn't a function-try-block
+        (`int main() try { ... } catch (const std::exception& error)`): Coverity's
+        uncaught exception, which clang-tidy can't see through another file
   WARN  docs/PLAN.md changed: the maintainer's, updated after a merge
 
 With --sorted, only the order check: what .githooks/pre-push runs.
@@ -146,6 +149,23 @@ def unsorted(base, head):
     return found
 
 
+MAIN = re.compile(r"^int main\(([^)]*)\)\s*(try\s*)?\{")
+
+
+def uncaught_mains(base, head):
+    """Each test the branch adds or changes whose main doesn't catch (tests/README.md)."""
+    found = []
+    for path in git("diff", "--name-only", "--no-renames", "--diff-filter=d", f"{base}...{head}").splitlines():
+        if not (path.startswith("tests/") and path.endswith(".cpp")):
+            continue
+        for number, line in enumerate(git("show", f"{head}:{path}").splitlines(), 1):
+            match = MAIN.match(line)
+            if match and not match.group(2):
+                found.append(f"{path}:{number}: main doesn't catch: `int main({match.group(1)}) try {{ ... }} "
+                             "catch (const std::exception& error) { ... }` (tests/README.md)")
+    return found
+
+
 def in_ranges(address, ranges):
     return any(low <= address < high for low, high in ranges)
 
@@ -181,6 +201,7 @@ def check(base, labels, entries, head="HEAD"):
                 if pattern.search(text):
                     risky.append(f"{where}: {what}: {text.strip()[:100]}")
     fails += unsorted(base, head)
+    fails += uncaught_mains(base, head)
     if risky and REVIEW_LABEL not in labels:
         fails += [f"needs the `{REVIEW_LABEL}` label (a maintainer reads these first): {r}" for r in risky]
     return fails, warns, risky

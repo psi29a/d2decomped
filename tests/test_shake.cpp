@@ -5,8 +5,10 @@
 
 #include <cassert>
 #include <cstdint>
+#include <cstdio>
+#include <exception>
 
-int main() {
+int main() try {
     struct Case { int strength; std::uint32_t ramp, hold, fade, elapsed; int envelope, volume; };
     constexpr Case cases[]{
 #include "shake_cases.inc"
@@ -63,4 +65,7 @@ int main() {
     assert(control.step(3740, shake, taunt) && taunts == 1 && shake.envelope(5700) == 8);
     shake = {};
     assert(shake.envelope(5700) == 0);
+} catch (const std::exception& error) {
+    std::fprintf(stderr, "test_shake: %s\n", error.what());
+    return 1;
 }

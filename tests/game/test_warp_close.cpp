@@ -10,10 +10,11 @@
 
 #include <cassert>
 #include <cstdio>
+#include <exception>
 
 using namespace d2d::game;
 
-int main() {
+int main() try {
     Level::Warp warp{};
     warp.x = 20; warp.y = 20;                        // its cell, far from its unit
     warp.unit_x = 10.1f; warp.unit_y = 10.1f;        // subtile (50, 50)
@@ -26,4 +27,7 @@ int main() {
     assert(!World::warp_close(warp, 20.5f, 20.5f));      // on the warp's cell, the unit far off
     std::printf("OK: warp_close\n");
     return 0;
+} catch (const std::exception& error) {
+    std::fprintf(stderr, "test_warp_close: %s\n", error.what());
+    return 1;
 }

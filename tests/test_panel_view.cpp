@@ -7,8 +7,9 @@
 
 #include <cassert>
 #include <cstdio>
+#include <exception>
 
-int main() {
+int main() try {
     using namespace d2d::rules;
     // FUN_00455f20: the inventory or tree alone 1, a left panel alone 2,
     // both 3; a store, the stash or the cube 3 whatever else is open.
@@ -48,4 +49,7 @@ int main() {
     static_assert(panel_view_cursor_x(panel_view::kCovered, panel_view::kWhole, 500, kWidth) == 300);
     std::printf("OK: the cursor follows the view\n");
     return 0;
+} catch (const std::exception& error) {
+    std::fprintf(stderr, "test_panel_view: %s\n", error.what());
+    return 1;
 }

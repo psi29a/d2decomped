@@ -8,10 +8,11 @@
 
 #include <cassert>
 #include <cstdio>
+#include <exception>
 #include <optional>
 #include <utility>
 
-int main() {
+int main() try {
     using Spot = std::optional<std::pair<int, int>>;
     const auto as_is = [](int at_x, int at_y) -> Spot { return std::pair{ at_x, at_y }; };
     const auto open = [](int, int) { return true; };
@@ -44,4 +45,7 @@ int main() {
     assert(!d2d::rules::leap_landing(5, 5, 5, 5, 10, as_is, [](int, int) { return false; }));
     std::printf("leap landing: ok\n");
     return 0;
+} catch (const std::exception& error) {
+    std::fprintf(stderr, "test_leap_landing: %s\n", error.what());
+    return 1;
 }

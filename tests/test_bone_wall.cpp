@@ -7,6 +7,7 @@
 #include <pets.hpp>
 
 #include <cstdio>
+#include <exception>
 #include <iterator>
 #include <utility>
 
@@ -19,7 +20,7 @@ constexpr Case kCases[] = {
 
 }   // namespace
 
-int main() {
+int main() try {
     int bad = 0;
     for (const auto& one : kCases) {
         const auto makers = d2d::rules::bone_wall_makers(one.caster_x, one.caster_y, one.piece_x, one.piece_y, one.calc2, one.town != 0);
@@ -33,4 +34,7 @@ int main() {
     if (bad) { std::printf("%d of %zu differ\n", bad, std::size(kCases)); return 1; }
     std::printf("OK: %zu Bone Wall casts as FUN_005c58b0 launches them\n", std::size(kCases));
     return 0;
+} catch (const std::exception& error) {
+    std::fprintf(stderr, "test_bone_wall: %s\n", error.what());
+    return 1;
 }

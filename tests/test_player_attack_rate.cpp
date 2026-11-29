@@ -8,6 +8,7 @@
 #include <combat.hpp>
 
 #include <cstdio>
+#include <exception>
 #include <iterator>
 #include <string_view>
 
@@ -20,7 +21,7 @@ constexpr Case kCases[] = {
 
 }   // namespace
 
-int main() {
+int main() try {
     int bad = 0;
     for (const auto& one : kCases) {
         const int rate = d2d::rules::attack_speed(one.speed, one.ias, 0, one.rate68 - 100 - (one.mode == "SQ" ? 30 : 0));
@@ -30,4 +31,7 @@ int main() {
     if (bad) { std::printf("%d of %zu differ\n", bad, std::size(kCases)); return 1; }
     std::printf("OK: %zu player attack rates as FUN_00623f50 sets them\n", std::size(kCases));
     return 0;
+} catch (const std::exception& error) {
+    std::fprintf(stderr, "test_player_attack_rate: %s\n", error.what());
+    return 1;
 }

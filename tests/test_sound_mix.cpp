@@ -7,9 +7,10 @@
 #include <cassert>
 #include <cmath>
 #include <cstdio>
+#include <exception>
 
 // Check the original falloff bounds and the world-mix oracle cases.
-int main() {
+int main() try {
     // FUN_004825b0 / FUN_00482610: tools/emu/sound_hdr_ranges.py.
     constexpr d2d::rules::Falloff kBounds[] = { { 60.f, 400.f }, { 60.f, 700.f }, { 200.f, 1000.f },
                                                 { 400.f, 1500.f }, { 2000.f, 2000.f }, { 60.f, 700.f } };
@@ -46,4 +47,7 @@ int main() {
     assert(left_quiet.left == 51.f / 255.f && std::fabs(left_quiet.right - 51.f / 255.f * 13.f / 127.f) < 1e-6f);
     std::puts("test_sound_mix: ok");
     return 0;
+} catch (const std::exception& error) {
+    std::fprintf(stderr, "test_sound_mix: %s\n", error.what());
+    return 1;
 }

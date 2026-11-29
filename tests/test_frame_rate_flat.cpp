@@ -8,6 +8,7 @@
 
 #include <cassert>
 #include <cstdio>
+#include <exception>
 #include <iterator>
 
 namespace {
@@ -19,7 +20,7 @@ constexpr Case kCases[] = {
 
 }   // namespace
 
-int main() {
+int main() try {
     namespace rules = d2d::rules;
     int bad = 0;
     for (const auto& one : kCases) {
@@ -34,4 +35,7 @@ int main() {
     if (bad) { std::printf("%d of %zu differ\n", bad, std::size(kCases)); return 1; }
     std::printf("OK: %zu records as FUN_0057c1e0 leaves them\n", std::size(kCases));
     return 0;
+} catch (const std::exception& error) {
+    std::fprintf(stderr, "test_frame_rate_flat: %s\n", error.what());
+    return 1;
 }

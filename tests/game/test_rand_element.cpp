@@ -7,10 +7,12 @@
 #include <ai/units.hpp>
 
 #include <cassert>
+#include <cstdio>
+#include <exception>
 
 using namespace d2d::game;
 
-int main() {
+int main() try {
     Monster monster;
     monster.stats.elements[0] = { -3, 50, 5, 7, 0, "A1" };
     monster.swing_mode = "A1";
@@ -25,4 +27,7 @@ int main() {
     monster.element_on[0] = false;
     assert(monster.swing_stats().elements[0].type == -1);      // not rolled in: left out
     return 0;
+} catch (const std::exception& error) {
+    std::fprintf(stderr, "test_rand_element: %s\n", error.what());
+    return 1;
 }

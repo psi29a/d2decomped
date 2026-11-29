@@ -113,6 +113,14 @@ class GuardTests(unittest.TestCase):
         self.assertEqual(len(fails), 1)
         self.assertIn("tools/emu/gone.py", fails[0])
 
+    def test_a_test_main_must_catch(self):
+        fails, _ = self.run_guard({"tests/test_a.cpp": b"int main() {\n    return 0;\n}\n"})
+        self.assertEqual(len(fails), 1)
+        self.assertIn("main doesn't catch", fails[0])
+        caught = b"int main(int argc, char** argv) try {\n    return 0;\n} catch (const std::exception& error) {\n    return 1;\n}\n"
+        fails, _ = self.run_guard({"tests/game/test_b.cpp": caught, "components/x.cpp": b"int main() {\n}\n"})
+        self.assertEqual(fails, [])
+
     def test_risky_code_needs_the_label(self):
         files = {"components/x.cpp": b'auto h = InternetOpen("x");\n', ".github/workflows/w.yml": b"on: push\n"}
         fails, _ = self.run_guard(files)

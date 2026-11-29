@@ -11,6 +11,7 @@
 #include <array>
 #include <cassert>
 #include <cstdio>
+#include <exception>
 #include <iterator>
 #include <span>
 
@@ -23,7 +24,7 @@ constexpr Case kCases[] = {
 
 }   // namespace
 
-int main() {
+int main() try {
     namespace rules = d2d::rules;
     int bad = 0;
     for (const auto& one : kCases) {
@@ -53,4 +54,7 @@ int main() {
     assert(taken == 15 * 256 && pool == 256 && blow.elemental == 0 && !blow.marked && blow.damage == 0 && blow.frac == 0);
     std::printf("OK: %zu records as FUN_0057c1e0 / FUN_005c87a0 leave them\n", std::size(kCases));
     return 0;
+} catch (const std::exception& error) {
+    std::fprintf(stderr, "test_cyclone_armor: %s\n", error.what());
+    return 1;
 }

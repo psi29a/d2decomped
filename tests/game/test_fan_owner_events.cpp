@@ -7,6 +7,7 @@
 
 #include <cassert>
 #include <cstdio>
+#include <exception>
 
 namespace d2d::game {
 
@@ -15,7 +16,7 @@ auto missile_owner_event_fighter(d2d::rules::Fighter fighter, int event_tag) -> 
 
 }  // namespace d2d::game
 
-int main() {
+int main() try {
     d2d::rules::Fighter fighter;
     fighter.crushing = 100;
     fighter.open_wounds = 100;
@@ -38,4 +39,7 @@ int main() {
     assert(side.life_steal == fighter.life_steal && side.elem == fighter.elem);
 
     std::puts("OK: a fan side missile skips the shooter's event-6 item effects");
+} catch (const std::exception& error) {
+    std::fprintf(stderr, "test_fan_owner_events: %s\n", error.what());
+    return 1;
 }

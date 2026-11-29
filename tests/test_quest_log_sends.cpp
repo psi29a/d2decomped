@@ -9,12 +9,13 @@
 
 #include <cassert>
 #include <cstdio>
+#include <exception>
 #include <utility>
 
 using namespace d2d::rules;
 
 // Checks which quest records the World sends by event, so the View-change stand-in skips them, and whom a send reaches (FUN_00544190).
-int main() {
+int main() try {
     {   // Which players a send reaches, by their bits: the oracle's cases (tools/emu/quest_log_sends.py).
         struct OracleCase { int quest; bool bit0, bit13, bit14, bit15, sent; };
         static constexpr OracleCase oracle_cases[]{
@@ -83,4 +84,7 @@ int main() {
     }
     std::puts("ok");
     return 0;
+} catch (const std::exception& error) {
+    std::fprintf(stderr, "test_quest_log_sends: %s\n", error.what());
+    return 1;
 }

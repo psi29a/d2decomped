@@ -18,6 +18,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
+#include <exception>
 
 using d2d::game::Foe;
 using gear_absorb::Case;
@@ -50,7 +51,7 @@ std::int64_t life_sim(const Case& one) {
 
 }   // namespace
 
-int main() {
+int main() try {
     for (const auto& [line, life] : gear_absorb::kPins) {
         Case one;
         const bool ok = parse(line, one);
@@ -78,4 +79,7 @@ int main() {
     }
     std::printf("ok\n");
     return 0;
+} catch (const std::exception& error) {
+    std::fprintf(stderr, "test_gear_absorb_rules: %s\n", error.what());
+    return 1;
 }

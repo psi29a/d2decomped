@@ -10,12 +10,13 @@
 #include <cassert>
 #include <cstdint>
 #include <cstdio>
+#include <exception>
 #include <span>
 #include <vector>
 
 using namespace d2d::game;
 
-int main() {
+int main() try {
     std::vector<Fight::Pet> pets(3);
     for (int k = 0; k < 3; ++k) { pets[std::size_t(k)].monster.id = 10 + k; pets[std::size_t(k)].monster.seed = d2d::rules::Rng{ std::uint32_t(100 + k) }; }
     std::vector<Foe> foes(4);
@@ -28,4 +29,7 @@ int main() {
     assert(foes[3].seed == &pets[1].monster.seed && foes[3].seed->low == 102 && foes[3].alive);
     std::puts("test_rebind_pet_foes: ok");
     return 0;
+} catch (const std::exception& error) {
+    std::fprintf(stderr, "test_rebind_pet_foes: %s\n", error.what());
+    return 1;
 }

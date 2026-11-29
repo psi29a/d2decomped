@@ -10,6 +10,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
+#include <exception>
 
 using namespace d2d::game;
 
@@ -19,7 +20,7 @@ void apply_monster_foe_poison(Monster& target, int poison, int poison_ticks, std
 
 }  // namespace d2d::game
 
-int main() {
+int main() try {
     Monster monster;
     monster.hit_points = monster.stats.hit_points = 100;
 
@@ -37,4 +38,7 @@ int main() {
 
     std::printf("test_monster_foe_poison: ok\n");
     return 0;
+} catch (const std::exception& error) {
+    std::fprintf(stderr, "test_monster_foe_poison: %s\n", error.what());
+    return 1;
 }

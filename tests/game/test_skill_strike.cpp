@@ -10,10 +10,12 @@
 #include <skills.hpp>
 
 #include <cassert>
+#include <cstdio>
+#include <exception>
 
 using namespace d2d::game;
 
-int main() {
+int main() try {
     const GameData game_data;
     Monster monster;
     monster.stats.to_hit = 200;
@@ -21,4 +23,7 @@ int main() {
     skill.tohit = 30; skill.levtohit = 10;
     assert(skill_strike(game_data, monster, skill, 3).to_hit == 200 + 30 + 2 * 10);   // not 200 x 1.5
     return 0;
+} catch (const std::exception& error) {
+    std::fprintf(stderr, "test_skill_strike: %s\n", error.what());
+    return 1;
 }

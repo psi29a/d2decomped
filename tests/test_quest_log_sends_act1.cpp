@@ -9,6 +9,7 @@
 
 #include <cassert>
 #include <cstdio>
+#include <exception>
 #include <utility>
 
 using namespace d2d::rules;
@@ -169,7 +170,7 @@ void andy() {
 }  // namespace
 
 // Each act 1 record's flag-1 sites raise news; its flag-0 sites and joins don't.
-int main() {
+int main() try {
     den();
     burial();
     tools();
@@ -177,4 +178,7 @@ int main() {
     andy();
     std::puts("ok");
     return 0;
+} catch (const std::exception& error) {
+    std::fprintf(stderr, "test_quest_log_sends_act1: %s\n", error.what());
+    return 1;
 }

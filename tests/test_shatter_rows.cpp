@@ -7,8 +7,9 @@
 
 #include <cassert>
 #include <cstdio>
+#include <exception>
 
-int main() {
+int main() try {
     using d2d::rules::shatter_rows;
     using d2d::rules::shatter_row_made;
     using d2d::rules::shatter_row_name;
@@ -35,4 +36,7 @@ int main() {
     assert(shatter_row_made(0, 7) && !shatter_row_made(0, 8));
     std::printf("OK: shattered deaths as game.exe's\n");
     return 0;
+} catch (const std::exception& error) {
+    std::fprintf(stderr, "test_shatter_rows: %s\n", error.what());
+    return 1;
 }

@@ -7,6 +7,7 @@
 
 #include <cstdint>
 #include <cstdio>
+#include <exception>
 #include <vector>
 
 using Words = std::vector<std::uint32_t>;
@@ -24,7 +25,7 @@ const Case kCases[] = {
 
 }   // namespace
 
-int main() {
+int main() try {
     int failed = 0;
     for (const auto& one : kCases) {
         // FUN_00639fb0: +0x108 for a boss flag, else +0x104 for a monster-side unit, else +0x100 for a player.
@@ -36,4 +37,7 @@ int main() {
     if (failed) { std::fprintf(stderr, "%d of %zu cases differ\n", failed, sizeof(kCases) / sizeof(kCases[0])); return 1; }
     std::printf("OK: %zu death state moves match game.exe (FUN_00639fb0)\n", sizeof(kCases) / sizeof(kCases[0]));
     return 0;
+} catch (const std::exception& error) {
+    std::fprintf(stderr, "test_state_death: %s\n", error.what());
+    return 1;
 }
