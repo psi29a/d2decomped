@@ -29,10 +29,12 @@ font's `default.map`.
 `default.map` (`FUN_00527790`, `.\Unicode\UNISYS.CPP`): `"KAMAP\n"`, a
 version line ended by 0x1a within 40 bytes (the free at line 0x79 otherwise;
 0x65 for another magic), four bytes, a u16 entry count, a u8 range count,
-that many (first, last) byte ranges, the entries as u16 pairs and a u16 code
+that many (first, last) byte ranges, the entries as u16 pairs and a u16
 per entry. It keeps the ranges (`0x882b28`), the entries with only each
-u16's low byte (`0x882b24`, `movzx` at `0x527953` / `0x52795a`), the codes
-whole (`0x882b2c`), the two counts (`0x882b20`, `0x882b22`) and the version
+u16's low byte (`0x882b24`, `movzx` at `0x527953` / `0x52795a`), the u16s
+whole (`0x882b2c`, `0x5279e0`: entry indexes in code order, which
+`FUN_00527a50` searches; see the converters below), the two counts
+(`0x882b20`, `0x882b22`) and the version
 up to its newline (`0x882af8`); each old table is freed just
 before its replacement is allocated.
 `FUN_005276e0` (byte in DL) is 1, a lead byte, for a byte from 0x20 outside
