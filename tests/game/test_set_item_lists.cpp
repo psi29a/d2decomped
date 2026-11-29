@@ -8,6 +8,7 @@
 #include <d2s_items.hpp>
 #include <gamedata.hpp>
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdio>
 #include <exception>
@@ -31,9 +32,11 @@ d2d::d2s::Item worn(int row) {
     return piece;
 }
 
-// d2d's lists on for one case: the item with all five lists (list i holds
-// stat i + 1), the other members in the mask worn; its own bit clear means
-// it isn't counted (flag 0x4000, as FUN_0062a370 leaves it out).
+// d2d's lists on for one case (set_lists_worn, FUN_00663a20's rule): the
+// item with all five lists, the other members in the mask worn; its own bit
+// clear means it isn't counted (flag 0x4000, as FUN_0062a370 leaves it out).
+// The rule is asked directly: set_bonus_props shows a flagged worn piece's
+// kept lists (FUN_0055dbc0 skips it), not this.
 int lists_on(const Case& one) {
     d2d::game::GameData game_data;
     game_data.rules.sets.resize(6);
@@ -52,9 +55,7 @@ int lists_on(const Case& one) {
     if (!(one.mask >> one.own & 1)) own.flags |= 0x4000u;
     for (int row = 0; row < 6; ++row)
         if (row != one.own && (one.mask >> row & 1)) items.push_back(worn(row));
-    int out = 0;
-    for (const auto& prop : d2d::game::set_bonus_props(game_data, items, items.front())) out |= 1 << (prop.stat - 1);
-    return out;
+    return std::max(d2d::game::set_lists_worn(game_data, items, items.front()), 0) & own.set_lists;
 }
 
 }   // namespace
@@ -99,11 +100,22 @@ int main() try {
     items.front().flags |= 0x4000;
     items.erase(items.begin() + 1);                                         // its partner off
     d2d::game::refresh_set_lists(game_data, items);
-    if (items.front().set_on != 1) { std::puts("FAIL: a flagged piece's lists were redone"); return 1; }
+    if (items.front().set_on != 1 || d2d::game::set_bonus_props(game_data, items, items.front()).size() != 1) { std::puts("FAIL: a flagged piece's lists were redone"); return 1; }
     items.front().flags &= ~0x4000u;
     d2d::game::refresh_set_lists(game_data, items);                        // unflagged: redone, alone now
     if (items.front().set_on != 0) { std::puts("FAIL: an unflagged piece's lists weren't redone"); return 1; }
-    std::puts("OK: a set piece taken off keeps its lists as last set, a new one's are off; a flagged one's aren't redone");
+    // A piece going on gets its lists from what's worn then (FUN_00663cc0 (.., 1, 1), no flag test), however the
+    // pass flags it after: worn beside its partner, flagged, its lists are those.
+    items = { worn(0), worn(1) };
+    items.front().set_lists = 0x1; items.front().set_list_sizes = { 1 }; items.front().set_props = { { .stat = 1, .value = 1 } };
+    items.back().lists_worn = true;                                          // the partner was on already
+    d2d::game::set_lists_going_on(game_data, items);
+    items.front().flags |= 0x4000;                                           // the pass flags it
+    d2d::game::refresh_set_lists(game_data, items);
+    if (items.front().set_on != 1 || !items.front().lists_worn || d2d::game::set_bonus_props(game_data, items, items.front()).size() != 1) {
+        std::puts("FAIL: a piece going on flagged lost its lists"); return 1;
+    }
+    std::puts("OK: a set piece taken off keeps its lists as last set, a new one's are off; a flagged one's aren't redone; one going on gets them");
     return 0;
 } catch (const std::exception& error) {
     std::fprintf(stderr, "test_set_item_lists: %s\n", error.what());

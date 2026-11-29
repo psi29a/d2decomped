@@ -44,13 +44,14 @@ std::vector<d2d::d2s::ItemProp> socket_props(const GameData& game_data, const d2
 // what's worn (combat.md "A set item's own lists"; tools/emu/set_item_lists.py).
 // A piece taken off keeps its lists as last set: FUN_00663cc0 (.., 1, 0) skips
 // FUN_00663a20 (0x663d1b), and the client's equip handlers (FUN_004c3380,
-// FUN_004c3760, FUN_004c23e0) run it (1, 1) on the pieces going on or still
-// worn, never the one coming off; a new piece's lists are made off (flags
-// 0x2040). So a piece not worn shows Item::set_on (refresh_set_lists).
-namespace {
-
-// The lists on for `item` from the members worn (bit = list), or -1 when it isn't a worn set piece.
-int lists_on(const GameData& game_data, const std::vector<d2d::d2s::Item>& items, const d2d::d2s::Item& item) {
+// FUN_004c3760, FUN_004c23e0, FUN_004c4740, FUN_004c4c70) run it (1, 1) on the
+// piece they put on alone, never one coming off; a new piece's lists are made
+// off (flags 0x2040). FUN_00663cc0 tests no flag of its own (only its mask,
+// FUN_0062a370, leaves flagged members out), so a piece going on gets its lists
+// however the requirements pass then flags it; that pass's last loop leaves a
+// piece flagged 0x100 / 0x4000 alone. So a piece not worn, or worn and flagged,
+// shows Item::set_on.
+int set_lists_worn(const GameData& game_data, const std::vector<d2d::d2s::Item>& items, const d2d::d2s::Item& item) {
     const auto& sets = game_data.rules.sets;
     auto set_of = [&](const d2d::d2s::Item& piece) {
         return piece.quality == 5 && piece.set_id >= 0 && std::size_t(piece.set_id) < sets.size() ? sets[std::size_t(piece.set_id)].set : -1;
@@ -75,13 +76,26 @@ int lists_on(const GameData& game_data, const std::vector<d2d::d2s::Item>& items
     return lists;
 }
 
+namespace {
+
+bool body_worn(const d2d::d2s::Item& item) {
+    return item.location == d2d::d2s::item_location::kEquipped && item.slot >= d2d::d2s::body_location::kFirst && item.slot <= d2d::d2s::body_location::kLast;
+}
+
 }  // namespace
+
+void set_lists_going_on(const GameData& game_data, std::vector<d2d::d2s::Item>& items) {
+    for (auto& item : items)
+        if (body_worn(item) && !item.lists_worn)
+            if (const int lists = set_lists_worn(game_data, items, item); lists >= 0) item.set_on = lists;
+}
 
 // FUN_0055dbc0's last loop leaves a piece with flags 0x100 / 0x4000 alone: its lists stay as last set.
 void refresh_set_lists(const GameData& game_data, std::vector<d2d::d2s::Item>& items) {
     for (auto& item : items) {
+        item.lists_worn = body_worn(item);
         if ((item.flags & 0x4100u) != 0) continue;
-        if (const int lists = lists_on(game_data, items, item); lists >= 0) item.set_on = lists;
+        if (const int lists = set_lists_worn(game_data, items, item); lists >= 0) item.set_on = lists;
     }
 }
 
@@ -89,8 +103,8 @@ std::vector<d2d::d2s::ItemProp> set_bonus_props(const GameData& game_data, const
                                                 const d2d::d2s::Item& item) {
     std::vector<d2d::d2s::ItemProp> out;
     if (item.quality != 5 || item.set_props.empty()) return out;
-    const int worn_on = lists_on(game_data, items, item);
-    const int lists = worn_on >= 0 ? worn_on : item.set_on;    // a piece not worn: its lists as last set
+    const int worn_on = (item.flags & 0x4100u) == 0 ? set_lists_worn(game_data, items, item) : -1;
+    const int lists = worn_on >= 0 ? worn_on : item.set_on;    // a piece not worn, or flagged: its lists as last set
     std::size_t offset = 0, list = 0;
     for (int bit = 0; bit < 5; ++bit) {
         if (!(item.set_lists >> bit & 1) || list >= item.set_list_sizes.size()) continue;

@@ -592,8 +592,13 @@ gives at most 6 members (0..5), so its mask stays below 0x40.
 A piece taken off keeps its lists as last set: FUN_00663cc0 (.., 1, 0)
 skips FUN_00663a20. The client's copy does the same: its equip handlers
 (`FUN_004c3380`, `FUN_004c3760`, `FUN_004c23e0`, `FUN_004c4740`,
-`FUN_004c4c70`) call FUN_00663cc0 (1, 1) on the pieces going on or still
-worn, never the one coming off; `FUN_004c0d20`'s (0, 0) and
+`FUN_004c4c70`) call FUN_00663cc0 (1, 1) on the piece each puts on, and
+on nothing else, never the one coming off. FUN_00663cc0 tests no flag of
+the piece's own (only FUN_0062a370's mask leaves flagged members out), so
+a piece going on gets its lists however the pass then flags it; the pass's
+last loop skips a piece flagged 0x100 / 0x4000, which keeps its lists worn
+or not (`set_lists_going_on`, `Item::lists_worn`). FUN_004c3380 also clears
+0x4000 on a piece it takes to the cursor (Item.cpp line 0x69c); `FUN_004c0d20`'s (0, 0) and
 `FUN_004c2270`'s (S->C 0x7d, item flag 0x100) re-run it on the item
 they update. d2d: `Item::set_on` (not saved; made off, flags 0x2040),
 written for each worn piece by `game::refresh_set_lists` after a move
