@@ -75,12 +75,14 @@ n bytes from the 20 at `+0x34`, `+0x48` counting what is left; when they
 run out, `+0x34` = SHA-1(`+0xc`, `+0x34`, `+0x20`) and the count 20.
 
 **The context** (`0x88273c`, a pointer to {set, g, N}).
-`FUN_00521b50` (no caller in game-calls.tsv) sets g and N from
+`FUN_00521b50` (called at `0x51d229` by the Battle.net connect `FUN_0051d1c0`,
+after its "Connecting to Battle.net..." log) sets g and N from
 `0x730164` / `0x73016c` (lengths `[0x730168]`, `[0x73018c]`) with
 `FUN_005285a0` (ECX &context, g length, g, N length, N; `ret 0x10`:
 frees old ones, set = 1, returns it) and seeds the pool with
 `GetTickCount` (`FUN_00528620` → `FUN_00527dd0`). `FUN_00521b90` frees
-them (`FUN_00528630`: both numbers, set = 0). `FUN_005284f0`: the set
+them (`FUN_00528630`: both numbers, set = 0; called at `0x51c487`).
+`FUN_005284f0`: the set
 flag. `FUN_00528550` (ECX &context; g length out, g out, N length out, N
 out): exports both, 32 bytes each, 0 when not set; no caller.
 
