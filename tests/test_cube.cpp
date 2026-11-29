@@ -138,6 +138,28 @@ int main() try {
     assert(cube_recipe(tables, safety_recipes, { &helm }, 0, true, 0, match) == 0);
     const auto lifted = cube_make(tables, safety, match, { &helm }, 30, true, 0, game, nullptr);
     assert(lifted.items[0].defense == 21);
+    // A base upgrade (useitem,mod,exc): the copy's unit seed restarts from
+    // the fingerprint; durability then defence redrawn from the new base,
+    // the ethereal flag kept without its x1.5 defence or halved durability;
+    // the same input redraws the same.
+    tables.item_base["xap"] = { .minac = 45, .maxac = 53, .durability = 50 };
+    tables.item_info["xap"] = { .width = 2, .height = 2, .type = "helm", .kind = 1 };
+    tables.item_base["uap"].ubercode = "xap";
+    CubeRecipe upgrade{ .enabled = true, .numinputs = 1 };
+    upgrade.inputs[0] = compile_cube_input(tables, "uap");
+    upgrade.outputs[0] = compile_cube_output(tables, "\"useitem,mod,exc\"");
+    const std::vector<CubeRecipe> upgrade_recipes{ upgrade };
+    for (std::uint32_t uid = 1; uid <= 50; ++uid) {
+        d2d::d2s::Item old{ .code = "uap", .ilvl = 30, .defense = 22, .durability = 9, .max_durability = 16, .uid = uid * 0x9E3779B1u };
+        old.ethereal = true;
+        assert(cube_recipe(tables, upgrade_recipes, { &old }, 0, true, 0, match) == 0);
+        const auto upgraded = cube_make(tables, upgrade, match, { &old }, 30, true, 0, game, nullptr);
+        assert(upgraded.made && upgraded.items[0].code == "xap" && upgraded.items[0].ethereal);
+        const auto& result = upgraded.items[0];
+        assert(result.defense >= 45 && result.defense <= 53 && result.max_durability == 50 && result.durability >= 25 && result.durability <= 49);
+        const auto twice = cube_make(tables, upgrade, match, { &old }, 30, true, 0, game, nullptr);
+        assert(twice.items[0].defense == result.defense && twice.items[0].durability == result.durability);
+    }
     std::puts("test_cube: ok");
 } catch (const std::exception& error) {
     std::fprintf(stderr, "test_cube: %s\n", error.what());

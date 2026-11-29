@@ -282,7 +282,11 @@ CubeMade cube_make(const Tables& tables, const CubeRecipe& recipe, const CubeMat
             made = std::move(item);
         } else if (source) {
             auto item = *source;
-            if (output.kind != kUseItem) if (const std::string code = code_of(); !code.empty()) item.code = code;
+            if (output.kind == kUseItem) {                 // useitem,mod,exc / eli: the class becomes the tier's (0x565e09)
+                if (!match.base[slot].empty()) item.code = match.base[slot];
+            } else if (const std::string code = code_of(); !code.empty()) {
+                item.code = code;
+            }
             made = std::move(item);
         }
         if (!made) continue;
@@ -298,6 +302,31 @@ CubeMade cube_make(const Tables& tables, const CubeRecipe& recipe, const CubeMat
                 if (copies == 0) own = fresh_own;
             }
             unit = Rng{ item.uid };
+            // With mod the new base's stats are set (FUN_00557ab0 without
+            // the quality step) off that stream: a stack's quantity, then
+            // armor durability (max the base's, current dur/2 + rand(dur/2),
+            // at most 255) and defence (minac + rand(maxac - minac + 1)), a
+            // weapon's durability. The ethereal flag stays; its x1.5 defence
+            // and halved durability were written at creation only, so
+            // they're gone.
+            if (output.flags & kMod) {
+                const auto new_base = tables.item_base.find(item.code);
+                const auto* new_info = info_of(tables, item);
+                if (new_base != tables.item_base.end() && new_info) {
+                    const auto& tier_base = new_base->second;
+                    auto durability = [&] {
+                        item.durability = std::min(unit(tier_base.durability >> 1) + (tier_base.durability >> 1), 255);
+                        item.max_durability = std::min(tier_base.durability, 255);
+                    };
+                    if (new_info->kind == 1) {
+                        durability();
+                        item.defense = tier_base.minac + unit(tier_base.maxac - tier_base.minac + 1);
+                    } else if (new_info->kind == 2) {
+                        if (tier_base.stackable) item.quantity = std::max(tier_base.min_stack + unit(tier_base.max_stack - tier_base.min_stack), 1);
+                        durability();
+                    }
+                }
+            }
         }
         if (output.flags & (kUnsocket | kRemove)) {
             if (output.flags & kRemove)
