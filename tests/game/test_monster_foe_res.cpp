@@ -74,6 +74,9 @@ int main() try {
     const auto cursed_res = fight.monster_foe(fight.monsters.back(), 1000).fighter.res;
     std::printf("cursed fire %d\n", cursed_res[0]);
     assert(cursed_res[0] == 25);
+    // A curse ended by the frame (now >= until) counts no more, though monster_states takes it off later that frame.
+    fight.monsters.back().curse.until = 1000;
+    assert(fight.monster_foe(fight.monsters.back(), 1000).fighter.res[0] == 75);
     // The player's enemy aura over a monster counts too, but not over one on the player's side (a converted one, alignment
     // 2: Conviction's aurafilter has the enemies-only 0x8000): a made-up enemy aura, fire -50, round the player.
     constexpr int kConviction = 123;

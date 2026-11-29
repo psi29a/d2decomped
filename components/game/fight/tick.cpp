@@ -792,7 +792,7 @@ auto Fight::monster_foe(Monster& monster, std::uint32_t now_ms) -> Foe {
         // player's own enemy auras don't reach one on the player's side (alignment 2).
         const std::less<const Monster*> before;
         const bool held = !monsters.empty() && !before(&monster, monsters.data()) && before(&monster, monsters.data() + monsters.size());
-        const auto target = held ? target_of(std::size_t(&monster - monsters.data()), monster.align != 2) : monster.target(*game_data);
+        const auto target = held ? target_of(std::size_t(&monster - monsters.data()), monster.align != 2, now_ms) : monster.target(*game_data);
         auto fighter = d2d::rules::simple_fighter(monster.stats.a1_min, monster.stats.a1_max, monster.stats.to_hit, target.armor_class);
         fighter.block = target.block;
         fighter.dr_pct = target.res[0];       // its physical resistance (FUN_0057bf80's percent, as player_blow's res[0])
