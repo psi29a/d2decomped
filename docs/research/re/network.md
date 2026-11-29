@@ -82,7 +82,7 @@ Names: the community's (d2-clientless, D2MOO) — unverified labels
 | 13 | 9 | 0x54aa90 ✓ | interact with unit (type ≤ 5, id) |
 | 14 | var | 0x54a290 ✓ | overhead message (4..0x113 bytes): the unit's hover text, language code |
 | 15 | var | 0x54a5d0 ✓ | chat message: copied, sent on to the clients (`FUN_0052ded0`) |
-| 16 | 13 | 0x54aad0 ✓ | pick up item (type, id, action) |
+| 16 | 13 | 0x54aad0 ✓ | pick up item / unit interact (type ≤ 5, refuses self-player, `FUN_00548b00`; verified `plrmsg_party_unit.py`) |
 | 17 | 5 | 0x54ab40 ✓ | drop item: the cursor's item (its id at +1) at the nearest free spot to the player (`FUN_00563c00` → `FUN_00555da0`); refused while dead or trading. d2d: `cmd::Drop` |
 | 18 | 17 | 0x54abb0 ✓ | cursor item to a buffer (page < 5; `FUN_00560200`) |
 | 19..1f | | 0x54acd0.. | item to cursor / body / swap / switch (net-packets.md "Items") |
@@ -90,7 +90,7 @@ Names: the community's (d2-clientless, D2MOO) — unverified labels
 | 21..26 | | | stack; belt: to, remove, switch, use |
 | 27 | 9 | 0x54b280 | identify item |
 | 28 | 9 | 0x54b650 | socket an item |
-| 29, 2a | 9 | 0x54b710, 0x54b790 | scroll to book; item to cube |
+| 29, 2a | 9 | 0x54b710, 0x54b790 ✓ | scroll to book; item to cube (`FUN_00549350`, `FUN_00549150`, `FUN_005628c0`; verified `plrmsg_party_unit.py`) |
 | 2f, 30 | 9 | 0x54b930, 0x54b9f0 ✓ | start / end NPC chat |
 | 31 | 9 | 0x54ba90 ✓ | quest message to an NPC (`FUN_005443b0`) |
 | 32, 33 | 17 | 0x54bac0, 0x54bb20 | buy / sell |
@@ -109,7 +109,7 @@ Names: the community's (d2-clientless, D2MOO) — unverified labels
 | 44..47 | | | staff in orifice; merc interact / move |
 | 48 | 1 | 0x54c590 | busy state off |
 | 49 | 9 | 0x54c5d0 | waypoint |
-| 4b | 9 | 0x54c6d0 | request unit update |
+| 4b | 9 | 0x54c6d0 ✓ | request unit update (type ≤ 5, player self-only, `FUN_0065a590` near check, `FUN_0064c040`, sets `0x10000` at `+0xc8`; verified `plrmsg_party_unit.py`) |
 | 4c | 5 | 0x54c760 ✓ | transmogrify reply (`FUN_00552f60` item lookup allowing `-1` cancel, then `FUN_0056c6a0`; verified `plrmsg_actions.py`) |
 | 4f | 7 | 0x54c7c0 | click button (trade, stash, ...) |
 | 50 | 9 | 0x54c800 | drop gold |
@@ -118,8 +118,8 @@ Names: the community's (d2-clientless, D2MOO) — unverified labels
 | 54 | 1 | 0x54c990 ✓ | run off: a running player walks (update flag 2) |
 | 58 | 3 | 0x54c9c0 | quest completed |
 | 59 | 17 | 0x54ca10 | move unit |
-| 5d | 7 | 0x54c2a0 ✓ | party screen action ≤ 10 with a player id and a byte (`FUN_005a6000`; refused when `FUN_0053fd10` says so: bit 16 of `*(*(game+0x1d28)+8)`, fatal abort on null `game+0x1d28`, oracle `tools/emu/server_loop_helpers.py`) |
-| 5e | 6 | 0x54c300 ✓ | party screen action ≤ 10 with a player id (`FUN_005a6000`) |
+| 5d | 7 | 0x54c2a0 ✓ | party screen action ≤ 10 with a player id and a byte (`FUN_005a6000`, returns its status; refused when `FUN_0053fd10` says so: bit 16 of `*(*(game+0x1d28)+8)`, fatal abort on null `game+0x1d28`; verified `server_loop_helpers.py`, `plrmsg_party_unit.py`) |
+| 5e | 6 | 0x54c300 ✓ | party screen action ≤ 10 with a player id (`FUN_005a6000` with flag 0, returns 0; also refused when `FUN_0053fd10` says so; verified `plrmsg_party_unit.py`) |
 | 5f | 5 | 0x54cd50 | update player position |
 | 60 | 1 | 0x54ce70 | swap weapons |
 | 61, 62 | 3, 5 | 0x54d430, 0x54bc00 | merc item; resurrect merc |
