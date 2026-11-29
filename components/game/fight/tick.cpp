@@ -552,7 +552,9 @@ auto Fight::world(bool in_moor, std::uint32_t now_ms, float elapsed, const Crowd
                 const bool collide_friend = for_missiles && std::ranges::any_of(missiles, [](const Missile& missile) {
                     return missile.owner >= 0 && !missile.friendly && missile.info && missile.info->collide_friend;
                 });
-                if (collide_friend || std::ranges::any_of(monsters, [](const Monster& monster) { return monster.align || monster.set_kind; }))
+                // A shot of a monster on the players' side (a revived pet's: alignment 2) strikes the monsters hostile to it.
+                const bool sided_shot = for_missiles && std::ranges::any_of(missiles, [](const Missile& missile) { return missile.owner >= 0 && !missile.friendly && missile.owner_align != 0; });
+                if (collide_friend || sided_shot || std::ranges::any_of(monsters, [](const Monster& monster) { return monster.align || monster.set_kind; }))
                     for (auto& monster : monsters) foes.push_back(monster_foe(monster, now_ms));
             };
             monster_foes(false);
@@ -698,7 +700,12 @@ auto Fight::world(bool in_moor, std::uint32_t now_ms, float elapsed, const Crowd
                     return plain_missile_hits(missile, i, now_ms);
                 }
                 return false;
-            }, [&](int owner) { const int index = monster_index(owner); return index >= 0 && monsters[std::size_t(index)].alive(); },
+            }, [&](int owner) {
+                const int index = monster_index(owner);
+                if (index >= 0) return monsters[std::size_t(index)].alive();
+                const auto* pet = pet_monster(owner);            // a revived pet's shot (FUN_005ae780's owner test)
+                return pet && pet->alive();
+            },
             [&](Missile& missile) {                       // its flight over: the hit with no unit, as where its Range runs out
                 if (missile.skill < 0 || !missile.info || !std::ranges::contains(kNoUnitHit, missile.info->hit_func)) return;
                 if (Hero* caster = hero_of(missile.caster)) act_as(*caster);
@@ -706,7 +713,9 @@ auto Fight::world(bool in_moor, std::uint32_t now_ms, float elapsed, const Crowd
                 burst(missile, now_ms);
             }, [&](int owner) -> d2d::rules::Rng* {                     // a monster shooter not among the foes: its own seed
                 const int index = monster_index(owner);
-                return index >= 0 ? &monsters[std::size_t(index)].seed : nullptr;
+                if (index >= 0) return &monsters[std::size_t(index)].seed;
+                auto* pet = pet_monster(owner);
+                return pet ? &pet->seed : nullptr;
             });
             war_cry_reach(*game_data, *level, missiles, monsters, now_ms);   // a monster's nova on its allies (hit 18): the subtiles it just crossed
             merc_blow = casting_merc = false;
@@ -794,11 +803,20 @@ auto Fight::monster_foe(Monster& monster, std::uint32_t now_ms) const -> Foe {
         return foe;
     }
 
+// A pet's monster by its unit id, any hero's (a revived pet's shot names it as its owner), or none.
+auto Fight::pet_monster(int id) -> Monster* {
+        for (auto* hero : heroes)
+            for (auto& pet : hero->pets)
+                if (pet.monster.id == id) return &pet.monster;
+        return nullptr;
+    }
+
 // The blows a monster foe took landing on its monster: one damage record a landed blow (FUN_0057c6c0 then
 // FUN_0057cee0's monster branch, which a pet or a hireling takes too: its own armor pool, then its get-hit on its
 // own class and mark), its Crushing Blows after the hits, less its own damageresist (FUN_005bffc0), and a knockback
-// as the player's (knock_back); a kill is credited when it or a melee striker of it is cursed.
-auto Fight::land_on_monster(std::size_t monster_index, const Foe& foe, std::uint32_t now_ms) -> void {
+// as the player's (knock_back); a kill is credited when it or a melee striker of it is cursed, or a pet's,
+// its blow or its shot (its owner's: FUN_0057e7b0 takes a monster killer's owner, FUN_0058f0d0).
+auto Fight::land_on_monster(std::size_t monster_index, const Foe& foe, std::uint32_t now_ms, bool by_pet) -> void {
         const auto cursed = [&](const Monster& monster) { return monster.curse.skill >= 0 && now_ms < monster.curse.until; };
         auto& struck = monsters[monster_index];
         const bool was_alive = struck.alive();
@@ -806,8 +824,15 @@ auto Fight::land_on_monster(std::size_t monster_index, const Foe& foe, std::uint
         for (const int divisor : foe.crushed)
             if (!dead && struck.alive()) dead = hurt(*game_data, struck, int(crushing_blow(struck.hit_points, divisor, struck.target(*game_data).res[0])), now_ms);
         if (!dead && was_alive && struck.alive() && foe.knocked_from) knock_back(struck, foe.knocked_from->first, foe.knocked_from->second, now_ms);
+        // A revived pet's shot: its owner's kill, credited as that hero (the missiles' blows land under the last to act).
+        Hero* shot_owner = nullptr;
+        for (const int shooter : foe.shot_by)
+            if (const auto found = std::ranges::find(revived_ids, shooter, &std::pair<int, int>::first); found != revived_ids.end() && !shot_owner) shot_owner = hero_of(found->second);
+        Hero* const acting = actor;
+        if (dead && shot_owner) act_as(*shot_owner);
         if (dead)
-            killed(monster_index, now_ms, cursed(struck) || std::ranges::any_of(foe.melee_by, [&](int striker) { const int at_index = this->monster_index(striker); return at_index >= 0 && cursed(monsters[std::size_t(at_index)]); }));
+            killed(monster_index, now_ms, by_pet || shot_owner || cursed(struck) || std::ranges::any_of(foe.melee_by, [&](int striker) { const int at_index = this->monster_index(striker); return at_index >= 0 && cursed(monsters[std::size_t(at_index)]); }));
+        if (dead && shot_owner) act_as(*acting);
     }
 
 // What the monsters did to the acting player (`side` [0]) and their merc ([1])

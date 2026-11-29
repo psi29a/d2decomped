@@ -366,6 +366,12 @@ int anim_speed(const GameData& game_data, const Monster& monster, std::string_vi
     return int(anim.speed ? anim.speed : anim.cof_speed ? anim.cof_speed : 256);
 }
 
+// The monster's index in its pack, or pack.size() for one not in it (a revived pet: it lives in its owner's pets).
+std::size_t pack_index(std::span<const Monster> pack, const Monster& monster) {
+    const std::less<const Monster*> before;
+    return pack.empty() || before(&monster, pack.data()) || !before(&monster, pack.data() + pack.size()) ? pack.size() : std::size_t(&monster - pack.data());
+}
+
 bool npc_row(const GameData& game_data, const Monster& monster) {
     return monster.type >= 0 && std::size_t(monster.type) < game_data.mon_is_npc.size() && game_data.mon_is_npc[std::size_t(monster.type)];
 }
@@ -1225,7 +1231,7 @@ bool think(const GameData& game_data, const Level& level, Monster& monster, std:
     d2d::rules::Think act;
     int corpse = -1, kin = -1, aid = -1, imp_found = -1, lay_x = 0, lay_y = 0;
     std::vector<int> wisp_finds;
-    const auto self = pack.empty() ? pack.size() : std::size_t(&monster - pack.data());
+    const auto self = pack_index(pack, monster);
     const int frame = int(now_ms / 40);
     ThinkCtx ctx{ game_data, level, monster, type_info, per_difficulty, foes, pack, crowd, rooms_in_play, now_ms, rng, has_run, frame, self, unit, input,
                   x, y, target, best, targeted, target_x, target_y, dx, dy, act, second, corpse, kin, aid, imp_found, lay_x, lay_y, wisp_finds, spawning };
@@ -1288,6 +1294,7 @@ bool think(const GameData& game_data, const Level& level, Monster& monster, std:
     target = searched.target; best = searched.best; nearest = searched.nearest;
     monster.aware = target != nullptr;
     if (row && row->search) row->search(ctx);                    // its own pick (game.exe's row +0)
+    monster.searched = target ? int(target - foes.data()) : -1;   // the pick (a revived pet's target)
     // A think the game runs itself (the prisoners', Baal's throne and stairs).
     if (row && row->think) return row->think(ctx);
     // Search types 2 and 5 (FUN_005b1650 cases 2 and 5; the MonAI table
@@ -1522,7 +1529,7 @@ bool think(const GameData& game_data, const Level& level, Monster& monster, std:
         // target, 0xe at the corpse it raises).
         if (effect.kind == d2d::rules::ThinkEffect::rally && (effect.id == 1 || (effect.id == 14 && corpse >= 0)))
             for (auto& other : pack)
-                if (&other != &monster && other.alive() && other.leader == int(&monster - pack.data())) {
+                if (&other != &monster && other.alive() && other.leader == int(pack_index(pack, monster))) {
                     other.ai_command = effect.id;
                     if (effect.id == 14) other.command_corpse = pack[std::size_t(corpse)].id;
                 }
@@ -2493,7 +2500,7 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
                 // else its srvmissile at the target.
                 using d2d::rules::ServerDoFunction;
                 const int lvl = skill_level(game_data, monster, monster.skill);
-                const auto self_index = std::size_t(&monster - pack.data());
+                const auto self_index = pack_index(pack, monster);
                 if (cast->srvdofunc == ServerDoFunction::kCryHelp) {
                     // Cry Help (do 128, FUN_005d1800): its group (FUN_0058f730: its
                     // leader's members) gets AI command 1 at the unit it's at till
@@ -2839,7 +2846,7 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
                         } else ai_toggle(game_data, monster, 0);
                     } else if (mount && mount->alive() && mount->bound < 0 && type_info.base == 0x1ec && (mount_base == 0x1b3 || mount_base == 0x1b9)) {
                         unit.x = mount->unit.x; unit.y = mount->unit.y;
-                        mount->bound = int(&monster - pack.data()); monster.bound = monster.skill_unit;
+                        mount->bound = pack_index(pack, monster) < pack.size() ? int(pack_index(pack, monster)) : -1; monster.bound = monster.skill_unit;
                         monster.riding = true;
                         ai_toggle(game_data, monster, 16);
                         monster.ai_state2 = d2d::rules::imp_ride_pick(monster.seed, !type_info.skill[2].empty(), !type_info.skill[4].empty());
@@ -3188,22 +3195,6 @@ std::string merc_name(const GameData& game_data, const GameData::Merc& merc, int
     return found ? u16_to_latin1(*found) : key;
 }
 
-void pet_follow(const Level& level, UnitState& unit, float player_x, float player_y, float speed, std::uint32_t now_ms, float elapsed,
-                 const Crowd& crowd) {
-    auto& path = unit.path;
-    const float dist = std::hypot(player_x - unit.x, player_y - unit.y);
-    if (dist > 12) { unit.x = player_x + 1; unit.y = player_y + 1; unit.walking = false; path.clear(); return; }
-    const bool moving = unit.walking ? dist > 1.5f : dist > 3;
-    if (moving != unit.walking) { unit.walking = moving; unit.mode_ms = now_ms; }
-    if (!moving) { path.clear(); return; }
-    // Re-plan when the player has moved a cell from where it was planned.
-    if (path.empty() || std::hypot(unit.goal_x - player_x, unit.goal_y - player_y) > 1.f) set_off(level, unit, player_x, player_y, true, crowd);
-    const float old_x = unit.x, old_y = unit.y;
-    (void)walk_on(level, unit, int(std::lround(speed * elapsed * 5 * 4096)), crowd);   // still walking or not: the follow decides by distance, above
-    if (std::hypot(unit.x - old_x, unit.y - old_y) > speed * elapsed * 0.3f) unit.stuck_since = 0;
-    else if (!unit.stuck_since) unit.stuck_since = now_ms;
-    else if (now_ms - unit.stuck_since > 1500) { unit.x = player_x + 1; unit.y = player_y + 1; unit.walking = false; unit.stuck_since = 0; path.clear(); }
-}
 
 int players_in(std::span<const Foe> foes) {
     return int(std::ranges::count_if(foes, [](const Foe& foe) { return !foe.pet && !foe.monster; }));

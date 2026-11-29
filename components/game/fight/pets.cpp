@@ -426,7 +426,6 @@ auto Fight::pets_turn(std::uint32_t now_ms, float elapsed, const Crowd& crowd) -
             if (pet.until && now_ms >= pet.until && pet.monster.alive()) { pet.monster.hit_points = 0; set_mode(*game_data, pet.monster, "DT", now_ms); }
         prison_falls(actor->pets, *game_data, now_ms);
         std::erase_if(actor->pets, [&](const Pet& pet) { return !pet.monster.alive() && pet.monster.mode == "DT" && now_ms >= pet.monster.mode_until && !blast_due(pet.monster); });
-        const auto save_class = std::size_t(std::max(actor->character.character_class, 0));
         for (const auto& made : std::exchange(actor->pet_summons, {}))            // a Shadow's traps and Blade Sentinel from last turn
             if (const auto* skill = game_data->skills.get(made.skill)) {
                 if (skill->srvdofunc == ServerDoFunction::kBladeSentinel) blade_sentinel(*skill, made.level, made.from_x, made.from_y, made.x, made.y, made.caster_level, now_ms);
@@ -457,6 +456,7 @@ auto Fight::pets_turn(std::uint32_t now_ms, float elapsed, const Crowd& crowd) -
             if (monster.breath >= 0) continue;
             const auto& ai_name = game_data->monsters.types[std::size_t(monster.type)].ai_name;
             const bool traced = d2d::rules::traced_pet_ai(ai_name);
+            const bool revived = !traced && ai_name != "NecroPet";       // a revived monster: its own think runs its modes (monster_update)
             if (pet.aura >= 0) pet_aura(pet, now_ms);
             if (pet.idle) continue;                            // Decoy stands where it was cast
             if (pet.seq && (monster.mode == "GH" || monster.mode == "KB" || monster.mode == "DT")) pet.seq = nullptr;   // struck: the sequence is cut
@@ -473,7 +473,7 @@ auto Fight::pets_turn(std::uint32_t now_ms, float elapsed, const Crowd& crowd) -
                 pet.cast = -1;
                 set_mode(*game_data, monster, "NU", now_ms);
             }
-            if (monster.mode != "NU" && monster.mode != "WL" && monster.mode != "RN" && monster.mode != "GH" && monster.mode != "DT") {
+            if (!revived && monster.mode != "NU" && monster.mode != "WL" && monster.mode != "RN" && monster.mode != "GH" && monster.mode != "DT") {
                 if (!monster.struck && (pet.target >= 0 || pet.cast >= 0) && now_ms >= unit.mode_ms + action_due_ms(*game_data, monster, monster.mode)) {   // FUN_005539b0's tick at its mode rate
                     monster.struck = true;
                     const auto monster_index = std::size_t(std::max(pet.target, 0));
@@ -504,8 +504,8 @@ auto Fight::pets_turn(std::uint32_t now_ms, float elapsed, const Crowd& crowd) -
                 pet.cast = -1;
                 set_mode(*game_data, monster, "NU", now_ms);
             }
-            if (monster.mode == "GH" && now_ms < monster.mode_until) continue;
-            if (monster.mode == "GH") {   // its end (FUN_005a8030) goes to NU, whose start (FUN_005a73e0) files the think aidel on
+            if (!revived && monster.mode == "GH" && now_ms < monster.mode_until) continue;
+            if (!revived && monster.mode == "GH") {   // its end (FUN_005a8030) goes to NU, whose start (FUN_005a73e0) files the think aidel on
                 set_mode(*game_data, monster, "NU", now_ms);
                 if (monster.next_act <= now_ms) {
                     const int aidel = game_data->monsters.types[std::size_t(monster.type)].diff[std::size_t(monster.difficulty)].aidel;
@@ -524,9 +524,6 @@ auto Fight::pets_turn(std::uint32_t now_ms, float elapsed, const Crowd& crowd) -
             // (its own size off) a walk to a spot 0x13 about the owner (FUN_005df530); within 1 a back-off 0x13
             // (FUN_005defe0), failing that the walk; the owner dead, never again.
             // Past that step it searches as its monster (below).
-            // ponytail: its think isn't: a stand-in chases the pick in WL and swings A1 (or shoots
-            // its pet missile), else follows at the owner's RunVelocity x 1.1; its MonStats think and skills, and
-            // a monster's missiles hitting monsters, aren't ported for a pet.
             {
                 const auto& kind = game_data->monsters.types[std::size_t(monster.type)];
                 const auto sub = [](float cells) { return int(std::floor(cells * 5)); };
@@ -534,42 +531,51 @@ auto Fight::pets_turn(std::uint32_t now_ms, float elapsed, const Crowd& crowd) -
                 const int gap = d2d::rules::near_distance(owner_x - own_x, owner_y - own_y, kind.size);
                 const auto walk_speed = cells_per_sec(float(kind.velocity)) * float(std::max(kMonsterVelocityPct + pet.speed_pct, 25)) / 100;   // its walk %: 75 + its stats' (FUN_00573cb0)
                 const int stride = int(std::lround(walk_speed * elapsed * 5 * 4096));
+                const int aidel = kind.diff[std::size_t(monster.difficulty)].aidel;
+                const auto walk_ends = [&] {                  // NU: FUN_005a73e0 files its think AIDel frames on (0: 15)
+                    set_mode(*game_data, monster, "NU", now_ms);
+                    if (!monster.think_pending() || monster.next_act <= now_ms) monster.next_act = now_ms + std::uint32_t(aidel > 0 ? aidel : 15) * 40;
+                };
                 if (pet.homing && !unit.path.empty()) {       // the walk the step set going: on to its end
-                    if (!walk_on(*level, unit, stride, crowd)) pet.homing = false;
-                    if (monster.mode != "WL") set_mode(*game_data, monster, "WL", now_ms);
+                    if (!walk_on(*level, unit, stride, crowd)) { pet.homing = false; walk_ends(); }
+                    else if (monster.mode != "WL") set_mode(*game_data, monster, "WL", now_ms);
                     continue;
                 }
                 pet.homing = false;
+                // The step is its think's first (FUN_005b1740 -> FUN_005b10e0): it runs when a think is due.
+                const bool due = monster.think_pending() && now_ms >= monster.next_act && !monster.uninterruptable() && now_ms >= monster.frozen_until
+                                 && now_ms >= monster.stunned_until;   // stunned, FUN_005b10e0 stands it 3 first (monster_update)
                 bool backed = false;
-                if (!monster.leader_lost && kind.can_walk && !dead() && gap <= 1) {   // FUN_005defe0: 0x13 off on each axis, away
+                if (due && !monster.leader_lost && kind.can_walk && !dead() && gap <= 1) {   // FUN_005defe0: 0x13 off on each axis, away
                     const int away_x = own_x < owner_x ? -1 : owner_x < own_x ? 1 : 0, away_y = own_y < owner_y ? -1 : owner_y < own_y ? 1 : 0;
                     backed = set_off(*level, unit, (float(own_x + 0x13 * away_x) + 0.5f) / 5, (float(own_y + 0x13 * away_y) + 0.5f) / 5, false, crowd);
                 }
-                const auto step = d2d::rules::leader_follow(monster.leader_lost ? -1 : 0, 0, kind.can_walk, true, dead(), gap, backed);
-                if (step.cleared) monster.leader_lost = true;
-                if (step.walk) {
-                    const auto [spot_x, spot_y] = d2d::rules::spot_about(monster.seed, owner_x, owner_y, 0x13);
-                    set_off(*level, unit, (float(spot_x) + 0.5f) / 5, (float(spot_y) + 0.5f) / 5, false, crowd);
-                }
-                if (step.acted) {
-                    pet.target = -1;
-                    pet.homing = !unit.path.empty() && walk_on(*level, unit, stride, crowd);
-                    if (monster.mode != (pet.homing ? "WL" : "NU")) set_mode(*game_data, monster, pet.homing ? "WL" : "NU", now_ms);
-                    continue;
+                if (due) {
+                    const auto step = d2d::rules::leader_follow(monster.leader_lost ? -1 : 0, 0, kind.can_walk, true, dead(), gap, backed);
+                    if (step.cleared) monster.leader_lost = true;
+                    if (step.walk) {
+                        const auto [spot_x, spot_y] = d2d::rules::spot_about(monster.seed, owner_x, owner_y, 0x13);
+                        set_off(*level, unit, (float(spot_x) + 0.5f) / 5, (float(spot_y) + 0.5f) / 5, false, crowd);
+                    }
+                    if (step.acted) {
+                        pet.target = -1;
+                        monster.thought_ms = now_ms;              // this think spent on the step
+                        pet.homing = !unit.path.empty() && walk_on(*level, unit, stride, crowd);
+                        if (pet.homing) { if (monster.mode != "WL") set_mode(*game_data, monster, "WL", now_ms); }
+                        else walk_ends();
+                        continue;
+                    }
                 }
             }
             if (pet.target >= 0 && !monsters[std::size_t(pet.target)].alive()) pet.target = -1;
             // Its search is its monster's (FUN_005dd7f0): alignment 2 (FUN_005c55c0's FUN_005543b0), so
-            // FUN_005dd0b0 mode 5 over the monsters about it (search_foe), the player's side its friends.
-            // A revived one keeps its corpse's sighted flag (8: no sight test once it has found one).
-            // It searches on each think, a target or not (its pick replaces the last), the next think
-            // AIDel frames on (FUN_005a73e0's filing, as the get-hit's end above). One that can't walk
-            // (Velocity 0) times its shots by that clock below: it searches when it has no target.
+            // FUN_005dd0b0 mode 5 over the monsters about it, the player's side its friends; a revived one keeps
+            // its corpse's sighted flag (8: no sight test once it has found one). Its think does it (below), on
+            // each think, a target or not. One that can't walk (Velocity 0) searches here when it has no target
+            // and times its shots by its own clock.
             const auto& type_info = game_data->monsters.types[std::size_t(monster.type)];
             const bool standing = type_info.velocity <= 0;
-            if (standing ? pet.target < 0 : now_ms >= monster.next_act) {
-                const int aidel = type_info.diff[std::size_t(monster.difficulty)].aidel;
-                if (!standing) monster.next_act = now_ms + std::uint32_t(aidel > 0 ? aidel : 15) * 40;
+            if (standing && pet.target < 0) {
                 restamp();                                    // the room lists as they stand now
                 std::vector<Foe> foes;
                 foes.reserve(monsters.size());
@@ -583,9 +589,6 @@ auto Fight::pets_turn(std::uint32_t now_ms, float elapsed, const Crowd& crowd) -
                 }
                 pet.target = search_foe(*game_data, *level, monster, foes, crowd);
             }
-            // The chase goes in WL: MonStats Velocity (FUN_00621360 mode 1, +0x32) at the walk % from 75
-            // (FUN_00573cb0, 0x573f16) + its velocitypercent, as pet_walking's.
-            const int stride = path_velocity(type_info.velocity, std::max(kMonsterVelocityPct + pet.speed_pct, 25));
             if (standing) {                                  // a Hydra: it stands and shoots what comes in range
                 if (pet.target >= 0 && std::hypot(monsters[std::size_t(pet.target)].unit.x - unit.x, monsters[std::size_t(pet.target)].unit.y - unit.y) > 6.f) pet.target = -1;
                 for (std::size_t i = 0; pet.target < 0 && i < monsters.size(); ++i)
@@ -599,25 +602,34 @@ auto Fight::pets_turn(std::uint32_t now_ms, float elapsed, const Crowd& crowd) -
                 }
                 continue;
             }
-            if (pet.target >= 0) {
-                const auto& target = monsters[std::size_t(pet.target)];
-                const float dx = target.unit.x - unit.x, dy = target.unit.y - unit.y;
-                if (std::hypot(dx, dy) <= (pet.ranged >= 0 ? 6.f : kMeleeReach)) {
-                    turn_to(unit, target.unit.x.subtile(), target.unit.y.subtile());
-                    unit.path.clear(); unit.walking = false;
-                    set_mode(*game_data, monster, "A1", now_ms);
-                    monster.struck = false;
-                    continue;
-                }
-                if (unit.path.empty() || std::hypot(unit.goal_x - target.unit.x, unit.goal_y - target.unit.y) > 1.f)
-                    set_off(*level, unit, target.unit.x, target.unit.y, true, crowd);
-                unit.walking = walk_on(*level, unit, stride, crowd);
-                if (!unit.walking) pet.target = -1;
-            } else {
-                pet_follow(*level, unit, actor->player.x, actor->player.y, cells_per_sec(float(game_data->run_velocity[save_class])) * 1.1f, now_ms, elapsed, crowd);
+            // Past its owner step, its own MonStats think (FUN_005c55c0 swaps no AI): the monster's update, as a
+            // converted monster's, over the monsters as foes (its search mode 5 there, its pick its target); the
+            // blows it lands go on them, a kill its owner's (FUN_0057e7b0).
+            // ponytail: with no monster about (a town, a cleared level) it stands; its think's missed search
+            // (a wander, a stand) isn't run on an empty foe list.
+            // ponytail: its update has no born / seen / open_door / rooms_in_play (a revived shaman's
+            // Resurrect raises nothing, no door, no teleport rooms), no group (FUN_0058f030 makes the player
+            // its owner; d2d's leader is a pack index, -1), and its event 7 at frame + calc1 (FUN_005c55c0,
+            // 0x5c569b..0x5c56ae: MonUMod 0x15) isn't filed.
+            if (monsters.empty()) {
+                if (monster.mode != "NU" && monster.mode != "DT") set_mode(*game_data, monster, "NU", now_ms);
+                pet.target = -1;
+                continue;
             }
-            const std::string_view want = unit.walking ? "WL" : "NU";
-            if (monster.mode != want) set_mode(*game_data, monster, want, now_ms);
+            restamp();                                                  // the room lists as they stand now
+            std::vector<Foe> foes;
+            foes.reserve(monsters.size());
+            for (auto& other : monsters) foes.push_back(monster_foe(other, now_ms));
+            monster.leader = -1;                                        // its leader is its owner (the step above), no pack
+            // Its velocitypercent (Revive's, its buffs') and a curse's damage % on it as a monster's own (the walk %,
+            // the swing); its damagepercent and to-hit % are in its stats already (summon_one).
+            monster.speed_pct = pet.speed_pct;
+            monster.dmg_pct = std::max(pet_buff_stat(pet, d2d::d2s::kDamagePercent), -90);
+            (void)monster_update(*game_data, *level, monster, foes, rng, now_ms, elapsed, crowd, missiles, monsters, nullptr, nullptr, nullptr, nullptr,
+                                 game_players(), &spawning);
+            pet.target = monster.searched;                          // its think's search pick
+            for (std::size_t i = 0; i < foes.size(); ++i)
+                if (!foes[i].blows.empty() || !foes[i].crushed.empty() || foes[i].knocked_from) land_on_monster(i, foes[i], now_ms, true);
         }
     }
 

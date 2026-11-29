@@ -515,7 +515,10 @@ auto Fight::summon_one(const d2d::rules::Skill& skill, int type, int lvl, const 
         pet.level = lvl;
         pet.where = level;
         switch (skill.srvdofunc) {
-            case ServerDoFunction::kRevive: pet.until = now_ms + std::uint32_t(std::max(calc(skill, skill.calc[1], lvl), 1)) * 40; break;   // Revive: calc2 frames
+            case ServerDoFunction::kRevive:                                 // Revive: calc2 frames; its think (event 2) 15 frames on
+                pet.until = now_ms + std::uint32_t(std::max(calc(skill, skill.calc[1], lvl), 1)) * 40;
+                monster.next_act = now_ms + 0xf * 40;                       // FUN_005c55c0: FUN_005417d0(2, frame + 0xf), 0x5c562d..0x5c5641
+                break;
             case ServerDoFunction::kHydra:   // Hydra: FUN_004e6ca0's Param1 + (lvl - 1) x Param2 frames (Param2 0), it stands
                 pet.until = now_ms + std::uint32_t(std::max(skill.par[0], 1)) * 40;
                 if (const auto* hydra = skill_named("HydraMissile")) { pet.ranged = hydra->id; pet.ranged_level = lvl; }
@@ -589,6 +592,7 @@ auto Fight::summon_one(const d2d::rules::Skill& skill, int type, int lvl, const 
         if (skill.sumumod > 0 && skill.sumumod < 0x2b) monster.mods.push_back(skill.sumumod);
         set_mode(*game_data, monster, "NU", now_ms);
         pet.monster.id = next_id++;                              // a unit id as a monster's (a guided missile's hold on it)
+        if (skill.srvdofunc == ServerDoFunction::kRevive) revived_ids.emplace_back(pet.monster.id, actor->id);
         pet.listed = ++actor->list_serial;
         actor->pets.push_back(std::move(pet));
         return actor->pets.back().monster.id;

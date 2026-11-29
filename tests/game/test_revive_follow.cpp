@@ -5,7 +5,7 @@
 // back to a spot 0x13 about him, not at the monster; 2 cells off, the step
 // doesn't act and it takes the monster, by its own search (mode 5: an unaware
 // one 6 cells off too) and chases it in WL at its Velocity from 75%,
-// searching again on each think; a subtile off him, it backs off. Needs the
+// searching again on its own thinks; a subtile off him, it backs off. Needs the
 // game data; SKIPs without it.
 
 #include <ai/units.hpp>
@@ -107,8 +107,9 @@ int main() try {
     nearer.unit.x = chasing.monster.unit.x - 0.4f; nearer.unit.y = chasing.monster.unit.y;
     world->fight.pets_turn(200080, 0.04f, crowd);
     assert(chasing.target == 1);
-    world->fight.pets_turn(chasing.monster.next_act, 0.04f, crowd);
-    std::printf("at its next think it took monster %d\n", chasing.target);
+    // Its own think (Zombie) searches at each of its thinks; it takes the nearer one at a think, not between them.
+    for (std::uint32_t at = 200120; at < 200120 + 400 * 40 && chasing.target != 2; at += 40) world->fight.pets_turn(at, 0.04f, crowd);
+    std::printf("at a later think it took monster %d\n", chasing.target);
     assert(chasing.target == 2);
     // A subtile east of its owner: within 1, it backs off 0x13 east (FUN_005defe0: away on each axis, none on y).
     auto& touching = revived_at(0.2f);
