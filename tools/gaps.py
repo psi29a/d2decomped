@@ -485,9 +485,11 @@ def merge_people(people):
     def plain(name):
         return re.sub(r"\s+", "", name).casefold()
     group_of = {}                                      # plain name or login -> group
+    for counts in people.values():                     # logins first: an author name can't take one
+        if counts["login"]:
+            group_of[plain(counts["login"])] = plain(counts["login"])
     for name, counts in people.items():
         if counts["login"]:
-            group_of.setdefault(plain(counts["login"]), plain(counts["login"]))
             group_of.setdefault(plain(name), plain(counts["login"]))
     merged = {}
     for name, counts in sorted(people.items(), key=lambda item: -item[1]["commits"]):

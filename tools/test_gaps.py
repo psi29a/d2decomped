@@ -32,6 +32,15 @@ class GapsTests(unittest.TestCase):
                          [("Bret Curtis", "psi29a", 31, 0), ("CascaMori", "CascaMori", 47, 3), ("Chuck", None, 4, 0),
                           ("DK", "dvkorolev", 7, 14), ("Dravis", None, 5, 0)])
 
+    def test_credits_a_login_beats_an_author_name_spelled_like_it(self):
+        def row(login, commits=0, reported=0):
+            return {"login": login, "commits": commits, "reported": reported, "traced": 0}
+        # Author "bob" is alice's account; a later person's login is bob; "Reported-by: bob" is that person.
+        people = {"bob": row("alice", 5), "Robert": row("bob", 1), "Bob": row(None, reported=2)}
+        merged = {person["login"]: person for person in gaps.merge_people(people).values()}
+        self.assertEqual((merged["alice"]["commits"], merged["alice"]["reported"]), (5, 0))
+        self.assertEqual((merged["bob"]["commits"], merged["bob"]["reported"]), (1, 2))
+
     def test_holding_maps_an_address_inside_a_body(self):
         funcs = gaps.Functions([(0x401000, "FUN_00401000", 0x20), (0x401040, "FUN_00401040", 0x10)])
         self.assertEqual(funcs.holding(0x401000), 0x401000)
