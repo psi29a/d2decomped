@@ -174,16 +174,21 @@ inline void write_item(BitWriter& writer, const Item& original, const ItemTables
             if (item.runeword) { writer.write(std::uint32_t(item.runeword_id), 12); writer.write(std::uint32_t(item.rw_extra), 4); }
             if (item.personalized) { for (const char letter : item.owner) writer.write(std::uint8_t(letter), 7); writer.write(0, 7); }
             write_realm(writer, item, file_version);
-            if (item_tables.armor.contains(item.code)) writer.write(std::uint32_t(item.defense + 10), 11);
+            // The widths the parser reads them with (detail::field_width).
+            if (item_tables.armor.contains(item.code)) {
+                const auto width = detail::field_width(item_tables, kArmorClass, file_version);
+                writer.write(std::uint32_t(item.defense + width.add), width.bits);
+            }
             if (item_tables.armor.contains(item.code) || item_tables.weapons.contains(item.code)) {
-                writer.write(std::uint32_t(item.max_durability), 8);
+                const auto max_width = detail::field_width(item_tables, kMaxDurability, file_version);
+                writer.write(std::uint32_t(item.max_durability + max_width.add), max_width.bits);
                 if (item.max_durability) {
-                    writer.write(std::uint32_t(item.durability), 8);
-                    if (file_version > 0x5f) writer.write(std::uint32_t(item.dur_extra), 1);   // 9 bits from 0x60, as the parser reads it
+                    const auto width = detail::field_width(item_tables, kDurability, file_version);
+                    writer.write(std::uint32_t(item.durability + width.add), width.bits);
                 }
             }
             if (item_tables.stackable.contains(item.code)) writer.write(std::uint32_t(std::max(item.quantity, 0)), 9);
-            if (item.socketed) writer.write(std::uint32_t(item.sockets), 4);
+            if (item.socketed) writer.write(std::uint32_t(item.sockets), detail::field_width(item_tables, detail::kNumSocketsRow, file_version).bits);
             if (item.quality == 5) writer.write(std::uint32_t(item.set_lists), 5);
             // Items made in d2d have no runeword list: all of props is the main one.
             const std::size_t main = item.runeword ? std::min(item.main_props, item.props.size()) : item.props.size();

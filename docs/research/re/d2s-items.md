@@ -79,8 +79,13 @@ has a 1.09 width of its own (10 bits less 10, not 11); rows 70, 73 and
 - A tome's 5 bits belong to normal quality and come before the runeword.
   Normal tomes are never runewords or personalized, so the bits on disk
   are the same.
-- Durability is one 9-bit value from save version 0x60 (8 bits before);
-  d2d keeps it as 8 + 1 (`dur_extra`), the extra bit only from 0x60.
+- Defence, max durability, durability and the socket count go by their
+  rows' Save Bits and Save Add (31, 73, 72, 194; durability 8 bits before
+  version 0x60, the socket count no add), read and written alike
+  (`detail::field_width`). d2d had them fixed at 1.14d's numbers (11 less
+  10, 8, 8 + 1, 4), and its writer wrote defence so even where the
+  reader took the row's: a row 31 wider than 11 bits misread an armour
+  and the bits after it in the View codec.
 - Saves before 0x5d take a second set of Save Bits (ItemStatCost's
   older column) for defence, durability, sockets and properties; d2d
   reads 1.14d's only (`ponytail:` in `detail::item`).
