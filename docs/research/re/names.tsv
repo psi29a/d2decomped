@@ -899,7 +899,7 @@ address	name	evidence
 004df6c0	sound_env_set	Fastcall: a new environment (≠ DAT_0072ade4): FUN_00481920; in sound mode 2 (FUN_00514c90) or for 0, with FUN_00513b70, FUN_00513c50; kept in DAT_0072ade4. Callers FUN_004e42e0 and one more (unnamed-frontier.md)
 004dfa40	sample_busy	Fastcall: FUN_00515740 for a sample with a buffer, else 0. Only caller FUN_004b95c0 (unnamed-frontier.md)
 004dfa60	samples_free_all	With samples allocated (DAT_007c8c78): FUN_004df800, each of the 16 slots 0x7c8a78.. freed (FUN_005160d0) and cleared. Callers FUN_004dfaa0, FUN_004e0000, FUN_004e0050 (unnamed-frontier.md)
-004dfb50	sample_slot_pick	(From its calls and data:) the 16 slots at 0x7c8a78: a free one, else one to stop (sample_stop) by stream_samples_left / FUN_00515710. Only caller FUN_004e01b0 (unnamed-frontier.md)
+004dfb50	sample_slot_pick	The 16 slots at 0x7c8a78: a free one (no sound, the key, FUN_00515710 0), else the lowest-ranked sound's slot by FUN_004b9da0 when the new sound ranks above it; stream_samples_left saved on the bumped sound, then sample_stop (unit-sounds.md). Only caller FUN_004e01b0 (unnamed-frontier.md)
 004e06a0	pe_image_free	ECX record: unmaps the image of a module record (from the disassembly; hooked in warden_client.py, never run)
 004e0700	pe_image_export_by_ordinal	ECX record, stack ordinal: export address, 0 when out of range (from the disassembly; hooked in warden_client.py, never run)
 004e0730	pe_image_load	ECX record, stack image, size: maps an in-memory PE (hooked in warden_client.py, never run)
