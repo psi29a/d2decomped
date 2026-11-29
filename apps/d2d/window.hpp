@@ -75,6 +75,9 @@ struct Window {
         fullscreen = true;
         SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
 #endif
+#if defined(SDL_PLATFORM_IOS)
+        SDL_SetHint(SDL_HINT_IOS_HIDE_HOME_INDICATOR, "1");   // fullscreen alone only dims it
+#endif
         view_w = width_;
         window = SDL_CreateWindow("d2d", (window_width > 0 ? window_width : width_) * scale, height_ * scale,
                                   SDL_WINDOW_HIGH_PIXEL_DENSITY | (fullscreen ? SDL_WINDOW_FULLSCREEN : 0) | (resizable ? SDL_WINDOW_RESIZABLE : 0));
