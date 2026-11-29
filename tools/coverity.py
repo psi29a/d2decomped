@@ -3,7 +3,8 @@
 """List, read and triage Coverity Scan issues through Coverity Connect's REST v2.
 
   tools/coverity.py list [--impact High|Medium|Low] [--all]   CID, impact, type, file:line, function
-  tools/coverity.py show CID [CID ...]                         each issue's columns, and its source line
+  tools/coverity.py show CID [CID ...]                         each issue's columns, and its line as the scan read it
+  tools/coverity.py history                                    every issue the project has had: by checker, place, week
   tools/coverity.py triage CID [CID ...] --as fp|intentional|bug --comment TEXT
 
 Auth, first that's set:
@@ -18,6 +19,8 @@ COVERITY_HOST (scan8.scan.coverity.com) and COVERITY_PROJECT (psi29a-d2decomped)
 """
 import argparse
 import base64
+import collections
+import datetime
 import json
 import os
 import pathlib
@@ -31,7 +34,10 @@ import urllib.request
 HOST = os.environ.get("COVERITY_HOST", "scan8.scan.coverity.com")
 PROJECT = os.environ.get("COVERITY_PROJECT", "psi29a-d2decomped")
 REPO = pathlib.Path(__file__).resolve().parent.parent
-COLUMNS = ["cid", "displayImpact", "displayType", "displayFile", "lineNumber", "displayFunction", "status", "classification"]
+COLUMNS = ["cid", "displayImpact", "displayType", "displayFile", "lineNumber", "displayFunction", "status", "classification",
+           "lastDetectedId"]
+HISTORY_COLUMNS = ["cid", "checker", "displayType", "displayFile", "classification", "firstDetected", "lastDetected", "lastDetectedId"]
+THIRD_PARTY = ("/build/", "/usr/")                              # FetchContent and FFmpeg's build, the system's headers
 CLASSIFICATIONS = {"fp": "False Positive", "intentional": "Intentional", "bug": "Bug"}
 
 
@@ -74,17 +80,21 @@ def call(method: str, path: str, params: dict | None = None, body: dict | None =
     return json.loads(text) if text.strip() else {}
 
 
-def search(cids: list[int] | None = None) -> list[dict[str, str]]:
+def search(cids: list[int] | None = None, every: bool = False) -> list[dict[str, str]]:
+    """The last snapshot's issues, or with every, each one the project has had (fixed ones too)."""
     filters = [{"columnKey": "project", "matchMode": "oneOrMoreMatch",
                 "matchers": [{"class": "Project", "name": PROJECT, "type": "nameMatcher"}]}]
     if cids:
         filters.append({"columnKey": "cid", "matchMode": "oneOrMoreMatch",
                         "matchers": [{"type": "idMatcher", "id": str(cid)} for cid in cids]})
+    body = {"filters": filters, "columns": HISTORY_COLUMNS if every else COLUMNS}
+    if not every:
+        body["snapshotScope"] = {"show": {"scope": "last()", "includeOutdatedSnapshots": False}}
     rows, offset = [], 0
     while True:
         page = call("POST", "/api/v2/issues/search",
-                    {"locale": "en_us", "offset": offset, "rowCount": 200, "includeColumnLabels": "true", "queryType": "bySnapshot"},
-                    {"filters": filters, "columns": COLUMNS, "snapshotScope": {"show": {"scope": "last()", "includeOutdatedSnapshots": False}}})
+                    {"locale": "en_us", "offset": offset, "rowCount": 200, "includeColumnLabels": "true",
+                     "queryType": "byProject" if every else "bySnapshot"}, body)
         rows += [{cell["key"]: cell["value"] for cell in row} for row in page.get("rows", [])]
         offset += 200
         if offset >= page.get("totalRows", 0):
@@ -98,11 +108,69 @@ def triage_store() -> str:
     return streams["streams"][0]["triageStoreName"]
 
 
-def source_line(file: str, line: str) -> str:
+SNAPSHOTS: dict[str, dict] = {}
+
+
+def snapshot(snapshot_id: str) -> dict:
+    """A snapshot's record: sourceVersion is the commit the scan built (the workflow's GITHUB_SHA)."""
+    if snapshot_id not in SNAPSHOTS:
+        found = call("GET", f"/api/v2/snapshots/{snapshot_id}", {"locale": "en_us"})
+        SNAPSHOTS[snapshot_id] = found.get("snapshots", [found])[0]          # the record itself, or wrapped in a list
+    return SNAPSHOTS[snapshot_id]
+
+
+def source_line(file: str, line: str, commit: str = "") -> str:
+    """The line as the scanned commit had it (main moves between scans), else as the checkout has it."""
+    path = file.lstrip("/")
     try:
-        return (REPO / file.lstrip("/")).read_text().splitlines()[int(line) - 1].strip()
-    except (OSError, ValueError, IndexError):
+        number = int(line)
+    except ValueError:
+        return "(no line)"
+    if commit:
+        scanned = subprocess.run(["git", "-C", str(REPO), "show", f"{commit}:{path}"], capture_output=True, text=True, check=False)
+        if scanned.returncode == 0 and number <= len(scanned.stdout.splitlines()):
+            return f"at {commit[:9]}: " + scanned.stdout.splitlines()[number - 1].strip()
+    try:
+        current = (REPO / path).read_text().splitlines()[number - 1].strip()
+    except (OSError, IndexError):
         return "(not in this checkout)"
+    return f"in this checkout ({commit[:9] or 'the scanned commit'} not fetched): {current}"
+
+
+def history() -> None:
+    """Every first-party issue: open, fixed or triaged, by checker, by place, by the week it arrived."""
+    rows = [row for row in search(every=True) if not row["displayFile"].startswith(THIRD_PARTY)]
+    if not rows:
+        sys.exit("no issues")
+    def day(text: str) -> datetime.date:
+        return datetime.datetime.strptime(text, "%m/%d/%y").date()
+    latest = max(day(row["lastDetected"]) for row in rows)
+    def state(row: dict[str, str]) -> str:
+        if row.get("classification") not in (None, "", "Unclassified"):
+            return "triaged"
+        return "open" if day(row["lastDetected"]) == latest else "fixed"
+    states = collections.Counter(state(row) for row in rows)
+    print(f"{len(rows)} first-party issues, {day(min(r['firstDetected'] for r in rows))}..{latest}: "
+          + ", ".join(f"{count} {name}" for name, count in states.most_common()))
+    print("\nchecker                          all  tests  open  triaged")
+    by_checker = collections.defaultdict(list)
+    for row in rows:
+        by_checker[row["checker"]].append(row)
+    for checker, found in sorted(by_checker.items(), key=lambda item: -len(item[1])):
+        tests = sum(row["displayFile"].startswith("/tests/") for row in found)
+        print(f"{checker:<32} {len(found):>4} {tests:>6} {sum(state(r) == 'open' for r in found):>5} "
+              f"{sum(state(r) == 'triaged' for r in found):>8}")
+    print("\narrived (week of)   new  top checkers")
+    weeks = collections.defaultdict(collections.Counter)
+    for row in rows:
+        first = day(row["firstDetected"])
+        weeks[first - datetime.timedelta(days=first.weekday())][row["checker"]] += 1
+    for week, checkers in sorted(weeks.items()):
+        print(f"{week}  {sum(checkers.values()):>6}  " + ", ".join(f"{name} {count}" for name, count in checkers.most_common(3)))
+    last = snapshot(max((row["lastDetectedId"] for row in rows if row.get("lastDetectedId")), key=int))
+    # Files cov-build couldn't compile aren't analyzed at all: the workflow's coverity-build-log names them.
+    print(f"\nlast scan: {str(last.get('sourceVersion', '?'))[:9]} ({last.get('codeVersionDate', '?')}), "
+          f"{last.get('buildSuccessCount', '?')} files built, {last.get('buildFailureCount', '?')} failed")
 
 
 def main() -> None:
@@ -111,6 +179,7 @@ def main() -> None:
     listing = commands.add_parser("list")
     listing.add_argument("--impact")
     listing.add_argument("--all", action="store_true", help="triaged ones too")
+    commands.add_parser("history")
     show = commands.add_parser("show")
     show.add_argument("cids", type=int, nargs="+")
     triage = commands.add_parser("triage")
@@ -127,7 +196,10 @@ def main() -> None:
     elif args.command == "show":
         for row in search(args.cids):
             print(json.dumps(row, indent=2))
-            print("   ", source_line(row["displayFile"], row["lineNumber"]))
+            commit = snapshot(row["lastDetectedId"]).get("sourceVersion", "") if row.get("lastDetectedId") else ""
+            print("   ", source_line(row["displayFile"], row.get("lineNumber", ""), commit))
+    elif args.command == "history":
+        history()
     else:
         call("PUT", "/api/v2/issues/triage", {"triageStoreName": triage_store()},
              {"cids": args.cids, "attributeValuesList": [{"attributeName": "Classification", "attributeValue": CLASSIFICATIONS[args.classification]},
