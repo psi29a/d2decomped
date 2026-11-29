@@ -274,7 +274,13 @@ CubeMade cube_make(const Tables& tables, const CubeRecipe& recipe, const CubeMat
             // FUN_00557450 rolls the quality first: a classic item's roll draws even when it's asked.
             const int rolled = quality && expansion ? 0 : stand_quality(tables, code, level, own, !expansion);
             quality = quality ? made_quality(tables, code, quality) : rolled;
-            auto item = generate_item(tables, code, level, quality, own, &unit, found_uniques, false, difficulty, 0, !expansion, record_flags);
+            // The forced rows (args +0x68 / +0x74): the output's pre= / suf=.
+            ForcedAffixes forced;
+            for (std::size_t k = 0; k < 3; ++k) {
+                if (k < output.prefixes.size()) forced.prefixes[k] = output.prefixes[k];
+                if (k < output.suffixes.size()) forced.suffixes[k] = output.suffixes[k];
+            }
+            auto item = generate_item(tables, code, level, quality, own, &unit, found_uniques, false, difficulty, 0, !expansion, record_flags, &forced);
             if (named && quality == 7) item.unique_id = named - 1;
             if (named && quality == 5) item.set_id = named - 1;
             replenish_arm(tables, item);   // FUN_00558d90's end (0x559117, 0x559120)

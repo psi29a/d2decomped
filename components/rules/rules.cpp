@@ -1606,7 +1606,7 @@ int classic_set_pick(const Tables& tables, const std::string& code, Rng& rng, in
 // gets stand-in affix counts: game.exe has no such item to make.
 d2d::d2s::Item roll_item(const Tables& tables, const std::string& code, int ilvl, int quality, Rng& rng,
                          Rng* unit_seed, std::vector<bool>* found_uniques, bool bovine,
-                         int difficulty, int special_wanted, bool classic, int record_flags) {
+                         int difficulty, int special_wanted, bool classic, int record_flags, const ForcedAffixes* forced) {
     d2d::d2s::Item item;
     item.code = code;
     item.fresh = true;                                     // its stats are the make's till a save and load (weapon_base_damage)
@@ -1936,20 +1936,29 @@ d2d::d2s::Item roll_item(const Tables& tables, const std::string& code, int ilvl
         const auto property = tables.properties.find(lower_case(affix.mods.front().code));
         return property != tables.properties.end() && !property->second.empty() && property->second.front().stat == 0xc2;
     };
-    auto choose = [&](const std::vector<Affix>& list, bool forced) {
+    // A forced row (`wanted`, counted from 1) skips the level window and is
+    // taken at once, with no draw, when it passes the rest; one that fails is
+    // passed over and the pick goes on as usual (FUN_005c1560).
+    auto choose = [&](const std::vector<Affix>& list, bool must, int wanted = 0) {
         const auto coin = rng.next();
-        if (!(coin & 1) && !forced) return 0;
+        if (!(coin & 1) && !must) return 0;
         std::vector<std::pair<int, int>> fits;
         int total = 0;
         for (std::size_t row = 0; row < list.size(); ++row) {
             const auto& affix = list[row];
-            if (!affix.spawnable || affix.frequency <= 0 || affix.level > magic_alvl || (affix.max_level > 0 && affix.max_level < magic_alvl)) continue;
+            const bool is_wanted = wanted > 0 && int(row) == wanted;
+            if (!affix.spawnable || affix.frequency <= 0) continue;
+            if (!is_wanted && (affix.level > magic_alvl || (affix.max_level > 0 && affix.max_level < magic_alvl))) continue;
             if (!affix.rare && (item.quality == 6 || item.quality == 8 || item.quality == 9)) continue;
             if (affix.class_specific >= 0 && item_class != 7 && affix.class_specific != item_class) continue;
             if (std::ranges::none_of(affix.itypes, [&](const auto& wanted_type) { return type_is(tables, type, wanted_type); })) continue;
             if (std::ranges::any_of(affix.etypes, [&](const auto& excluded_type) { return type_is(tables, type, excluded_type); })) continue;
             if (std::ranges::find(groups, affix.group) != groups.end()) continue;
             if (!socketable && sockets_mod(affix)) continue;
+            if (is_wanted) {
+                groups.push_back(affix.group);
+                return int(row);
+            }
             const int weight = base && base->magic_lvl ? affix.frequency * affix.level : affix.frequency;
             fits.push_back({ int(row), weight });
             total += weight;
@@ -1966,9 +1975,9 @@ d2d::d2s::Item roll_item(const Tables& tables, const std::string& code, int ilvl
     // item: none on a stackable or throwable one), at most 0x1ff of them;
     // rand(count) over them, no weights, no max level, rare column, class
     // or group test.
-    auto choose_classic = [&](const std::vector<Affix>& list, bool forced) {
+    auto choose_classic = [&](const std::vector<Affix>& list, bool must) {
         const auto coin = rng.next();
-        if (!(coin & 1) && !forced) return 0;
+        if (!(coin & 1) && !must) return 0;
         const int most = std::min(item.ilvl + 2, 99);
         const bool takes_none = (base && base->stackable) || (item_type && item_type->throwable);
         std::vector<int> fits;
@@ -1982,7 +1991,6 @@ d2d::d2s::Item roll_item(const Tables& tables, const std::string& code, int ilvl
         }
         return fits.empty() ? 0 : fits[std::size_t(rng(int(fits.size())))];
     };
-    auto pick = [&](const std::vector<Affix>& list, bool forced) { return classic ? choose_classic(list, forced) : choose(list, forced); };
     auto apply_affix = [&](const std::vector<Affix>& list, int row) {   // FUN_0065fec0 with the item, as a unique's
         const ModItem target{ &item, base, kind, item_type && item_type->throwable, false };
         for (const auto& mod : list[std::size_t(row)].mods) apply_mod(tables, mod, item.props, rng, &target);
@@ -2024,12 +2032,13 @@ d2d::d2s::Item roll_item(const Tables& tables, const std::string& code, int ilvl
                 const bool suffix = filled[0] == 3 || (filled[1] != 3 && odd);
                 int& done = filled[suffix ? 1 : 0];
                 const auto& list = suffix ? tables.suffixes : tables.prefixes;
+                const int wanted = forced ? (suffix ? forced->suffixes : forced->prefixes)[std::size_t(done)] : 0;
                 for (int clashes = 0;; ++clashes) {
                     groups.clear();
                     for (const int side : { 0, 1 })
                         for (std::size_t slot = 0; slot < 3 && item.affixes[2 * slot + std::size_t(side)]; ++slot)
                             groups.push_back((side ? tables.suffixes : tables.prefixes)[std::size_t(item.affixes[2 * slot + std::size_t(side)])].group);
-                    const int row = choose(list, true);
+                    const int row = choose(list, true, wanted);
                     bool clash = false;
                     for (std::size_t slot = 0; slot < 3 && row > 0; ++slot) {
                         const int have = item.affixes[2 * slot + (suffix ? 1 : 0)];
@@ -2107,9 +2116,10 @@ d2d::d2s::Item roll_item(const Tables& tables, const std::string& code, int ilvl
             for (int slot = 0; slot < count; ++slot) {
                 if (prefixes_full && suffixes_full) break;
                 const bool suffix = prefixes_full || (!suffixes_full && (rng.next() & 1) != 0);
-                const int row = choose(suffix ? tables.suffixes : tables.prefixes, true);
-                if (!row) { (suffix ? suffixes_full : prefixes_full) = true; --slot; continue; }
                 int& taken = suffix ? suffixes : prefixes;
+                const int wanted = forced ? (suffix ? forced->suffixes : forced->prefixes)[std::size_t(taken)] : 0;
+                const int row = choose(suffix ? tables.suffixes : tables.prefixes, true, wanted);
+                if (!row) { (suffix ? suffixes_full : prefixes_full) = true; --slot; continue; }
                 item.affixes[std::size_t(taken * 2 + (suffix ? 1 : 0))] = row;
                 if (++taken > 2) (suffix ? suffixes_full : prefixes_full) = true;
             }
@@ -2145,9 +2155,13 @@ d2d::d2s::Item roll_item(const Tables& tables, const std::string& code, int ilvl
         // suffix (one at least: the suffix is forced when no prefix came),
         // each FUN_005c1560 (choose) with its mods at once. Then the staff
         // mods (FUN_005c1260) and the tail.
+        // A forced prefix or suffix (the cube's pre= / suf=) makes its pick a
+        // must (FUN_005565e0). A classic item takes no forced row.
         item.quality = 4;
-        if ((item.prefix = pick(tables.prefixes, false))) apply_affix(tables.prefixes, item.prefix);
-        if ((item.suffix = pick(tables.suffixes, item.prefix == 0))) apply_affix(tables.suffixes, item.suffix);
+        const int forced_prefix = forced && !classic ? forced->prefixes[0] : 0, forced_suffix = forced && !classic ? forced->suffixes[0] : 0;
+        auto magic_pick = [&](const std::vector<Affix>& list, bool must, int wanted) { return classic ? choose_classic(list, must) : choose(list, must, wanted); };
+        if ((item.prefix = magic_pick(tables.prefixes, forced_prefix > 0, forced_prefix))) apply_affix(tables.prefixes, item.prefix);
+        if ((item.suffix = magic_pick(tables.suffixes, item.prefix == 0 || forced_suffix > 0, forced_suffix))) apply_affix(tables.suffixes, item.suffix);
         // Neither (FUN_00557320): the affixes cleared, the own seed back to
         // its start, remade superior (and normal when that doesn't take).
         if (!item.prefix && !item.suffix) { rng = Rng(start); return plain(3); }
@@ -2160,7 +2174,7 @@ d2d::d2s::Item roll_item(const Tables& tables, const std::string& code, int ilvl
     const int shape = rng(4);                              // 0 prefix, 1 suffix, 2-3 both
     if (shape != 1) item.prefix = add(true);
     if (shape != 0) item.suffix = add(false);
-    if (!item.prefix && !item.suffix) return roll_item(tables, code, ilvl, 3, rng, unit_seed, found_uniques, bovine, difficulty, 0, classic, record_flags);
+    if (!item.prefix && !item.suffix) return roll_item(tables, code, ilvl, 3, rng, unit_seed, found_uniques, bovine, difficulty, 0, classic, record_flags, forced);
     return item;
 }
 
@@ -2170,9 +2184,9 @@ d2d::d2s::Item roll_item(const Tables& tables, const std::string& code, int ilvl
 // the seed goes on from where the making left it (Item::seed_kept).
 d2d::d2s::Item generate_item(const Tables& tables, const std::string& code, int ilvl, int quality, Rng& rng,
                              Rng* unit_seed, std::vector<bool>* found_uniques, bool bovine,
-                             int difficulty, int special_wanted, bool classic, int record_flags) {
+                             int difficulty, int special_wanted, bool classic, int record_flags, const ForcedAffixes* forced) {
     const std::uint32_t fingerprint = unit_seed ? unit_seed->low : 0;
-    auto item = roll_item(tables, code, ilvl, quality, rng, unit_seed, found_uniques, bovine, difficulty, special_wanted, classic, record_flags);
+    auto item = roll_item(tables, code, ilvl, quality, rng, unit_seed, found_uniques, bovine, difficulty, special_wanted, classic, record_flags, forced);
     if (unit_seed) {
         item.uid = fingerprint;
         item.seed_low = unit_seed->low;

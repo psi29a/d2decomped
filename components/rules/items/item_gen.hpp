@@ -88,9 +88,14 @@ int books_row(const Tables& tables, const std::string& code, bool scroll);
 // kSockets (bit 0x10): a normal or superior item's socket roll (still drawn) counts as a hit, as the cube's
 // `sock` output without a count asks (FUN_00565ab0).
 inline constexpr int kNoEthereal = 0x2, kForceEthereal = 0x4, kNoSockets = 0x8, kSockets = 0x10;
+// The create record's forced affix rows (+0x68 prefixes, +0x74 suffixes, a slot each; the cube's pre= / suf=):
+// a row of its list counted from 1, 0 none. FUN_005c1560 takes a forced row past its level window when the
+// item passes the row's other tests; one it doesn't is passed over. Magic reads slot 0 of each.
+struct ForcedAffixes { std::array<int, 3> prefixes{}, suffixes{}; };
 d2d::d2s::Item roll_item(const Tables& tables, const std::string& code, int ilvl, int quality, Rng& rng,
                          Rng* unit_seed = nullptr, std::vector<bool>* found_uniques = nullptr, bool bovine = false,
-                         int difficulty = 0, int special_wanted = 0, bool classic = false, int record_flags = 0);
+                         int difficulty = 0, int special_wanted = 0, bool classic = false, int record_flags = 0,
+                         const ForcedAffixes* forced = nullptr);
 
 // A classic item's set pick (FUN_005c2740): durabilities x2, rand(n) start, the SetItems row or -1 (the seed reset on none).
 int classic_set_pick(const Tables& tables, const std::string& code, Rng& rng, int& durability, int& max_durability);
@@ -98,7 +103,8 @@ int classic_set_pick(const Tables& tables, const std::string& code, Rng& rng, in
 // The item as roll_item makes it, with its unit's seed.
 d2d::d2s::Item generate_item(const Tables& tables, const std::string& code, int ilvl, int quality, Rng& rng,
                              Rng* unit_seed = nullptr, std::vector<bool>* found_uniques = nullptr, bool bovine = false,
-                             int difficulty = 0, int special_wanted = 0, bool classic = false, int record_flags = 0);
+                             int difficulty = 0, int special_wanted = 0, bool classic = false, int record_flags = 0,
+                             const ForcedAffixes* forced = nullptr);
 
 // The item's unit seed: where the making left it while it's in play, else fresh from its fingerprint, as a
 // loaded item's.

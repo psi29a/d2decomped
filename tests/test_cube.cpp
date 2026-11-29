@@ -200,6 +200,20 @@ int main() try {
     Rng own_amulet{ 3 }, unit_amulet{ 4 };
     const auto nameless = generate_item(tables, "amu", 40, 8, own_amulet, &unit_amulet);
     assert(nameless.quality == 2 && !nameless.rare1 && !nameless.rare2);
+    // A forced row (pre= / suf=, FUN_005c1560): taken past its level window
+    // (row 8 is level 90 on an item level 30 ring); one the base can't take
+    // (row 7, armor only) leaves an ordinary pick.
+    ForcedAffixes forced;
+    forced.prefixes[0] = 8;
+    forced.suffixes[0] = 7;
+    for (std::uint32_t seed = 1; seed <= 200; ++seed) {
+        Rng own{ seed * 0x9E3779B1u }, unit{ seed };
+        const auto ring = generate_item(tables, "rin", 30, 4, own, &unit, nullptr, false, 0, 0, false, 0, &forced);
+        assert(ring.prefix == 8 && ring.suffix != 7);
+        Rng own2{ seed * 0x9E3779B1u }, unit2{ seed };
+        const auto armor = generate_item(tables, "aar", 30, 4, own2, &unit2, nullptr, false, 0, 0, false, 0, &forced);
+        assert(armor.prefix == 8 && armor.suffix == 7);
+    }
     std::puts("test_cube: ok");
 } catch (const std::exception& error) {
     std::fprintf(stderr, "test_cube: %s\n", error.what());
