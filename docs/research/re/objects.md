@@ -93,6 +93,20 @@ shrine object's own icon overlays (Overlay.txt 0x3b..0x44 and a shimmer,
 0x39 / 0x3a) on it at init (`FUN_004bd6b0`) and event 3. The player's look
 is the state's (overlay1 shrine_*, overlay2 shrine_shimmer00 / 01).
 
+fnB runs as `fnB(ECX object, EDX the player the event names,
+FUN_00463990(id, 0); the stack argument the object's data)`. Three
+rows make client missiles (`FUN_004cd540`, a zeroed 0x5c-byte block),
+each at the level stat (12) of that player / 5, clamped 1..8, at the
+object's spot (`FUN_006488c0` / `FUN_00648900`, or the static path's
+`+0xc` / `+0x10` for types 2, 4 and 5):
+
+- storm 19, `FUN_004bd0c0`: 16 of Missiles.txt row 62 (fireball),
+  flags 3, owner the player, offsets x and y each from 5, −10, 15, −20.
+- exploding 21, `FUN_004bd220`: 6 of row 45 (explosivepotion), flags
+  0x520, owner the player, the object as `[2]`, `[9]` = 1, targets the
+  spot + (−6, 6), (−6, −6), (0, 6), (0, −6), (6, 6), (6, −6).
+- poison 22, `FUN_004bd360`: the same with row 48 (chokinggaspoition).
+
 d2d: `rules::shrine_boost` / `shrine_recharge` / `shrine_sound` /
 `shrine_state` / `shrine_reset_frames` (shrines.hpp), `World::operate` and
 its frame (the state's end, the reset, `UnitState::says`), the state's
@@ -662,6 +676,27 @@ the counter at Start2 (+0x12b), OrderFlag2 (+0x133) 1 → unit flag
 from Selectable2 and its light at Lit2 (`FUN_004bc580`, Red/Green/Blue),
 and its footprint off (`FUN_00623830`) when HasCollision1 is set and
 HasCollision2 isn't. Object 0xbd steps 2 → 3 → 4 the same way.
+
+A door's end is `FUN_004bca90` (ESI the object; called at `0x4bcb44`):
+mode 1 (opening) → 2, its footprint off (`FUN_00623830`), the counter at
+Start2 (+0x12b); mode 3 (closing) → 0, the counter at Start0 (+0x129);
+then `FUN_00470610(object, 0)`, the mode set `FUN_00624390` and the
+selectable bit (+0xc4 bit 1) from Selectable[mode] (+0xc4 + mode). Any
+other mode is the internal error, line 0x11f.
+
+A new mode from the server (S->C object mode, `FUN_004bcf60` →
+`FUN_004bcde0`, EDI the mode, below 8 or line 0x210; ESI the object; a
+stack flag): 0 while in mode 2 with FrameCnt3 (+0xe4) not 0x100 plays the
+close instead (mode 3, `FUN_00624690(object, 3)`, counter at Start0, not
+selectable, footprint back on through `FUN_00620bb0` / `FUN_00620a70` at
+its x, y); 2 while in mode 0 with FrameCnt1 (+0xdc) not 0x100 plays the
+open (mode 1, not selectable, counter at Start2). Any other: the
+selectable bit from the flag; when the mode changes, entering 2, 4 or 5
+from a mode not among them takes the footprint off and entering 0 from
+another puts it back; `FUN_00624690(object, mode)`, `FUN_00470610`, the
+counter at Start[mode]. Last, unit flag 0x20 (+0xc4) is set when
+BlocksLight[mode] (+0x118 + mode, field table in `FUN_0063f690`) is 0,
+cleared otherwise.
 
 d2d: `Npc::frame_delta`, `object_elapsed` (world_view.cpp) runs the
 counter; `World`'s operated objects go ON at the earlier applicable client

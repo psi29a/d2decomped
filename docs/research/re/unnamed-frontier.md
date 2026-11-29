@@ -149,7 +149,7 @@ A caller list gives the count and the callers d2d ports.
 | `FUN_004df6c0` | `sound_env_set` | Fastcall: a new environment (≠ `DAT_0072ade4`): `FUN_00481920`; in sound mode 2 (`FUN_00514c90`) or for 0, with `FUN_00513b70`, `FUN_00513c50`; kept in `DAT_0072ade4`. Callers `FUN_004e42e0` and one more | not compared |
 | `FUN_004dfa40` | `sample_busy` | Fastcall: `FUN_00515740` for a sample with a buffer, else 0. Only caller `FUN_004b95c0` | not compared |
 | `FUN_004dfa60` | `samples_free_all` | With samples allocated (`DAT_007c8c78`): `FUN_004df800`, each of the 16 slots `0x7c8a78..` freed (`FUN_005160d0`) and cleared. Callers `FUN_004dfaa0`, `FUN_004e0000`, `FUN_004e0050` | not compared |
-| `FUN_004dfb50` | `sample_slot_pick` | (From its calls and data:) the 16 slots at `0x7c8a78`: a free one, else one to stop (`sample_stop`) by `stream_samples_left` / `FUN_00515710`. Only caller `FUN_004e01b0` | not compared |
+| `FUN_004dfb50` | `sample_slot_pick` | The 16 slots at `0x7c8a78`: a free one (no sound, the key, `FUN_00515710` 0), else the lowest-ranked sound's slot by `FUN_004b9da0` when the new sound ranks above it; `stream_samples_left` is saved on the bumped sound and `sample_stop` run (unit-sounds.md "Distance"). Only caller `FUN_004e01b0` | not compared |
 | `FUN_004e4020` | `stub_4e4020` | Returns. Callers `FUN_00480e30`, `FUN_00480e70`, `FUN_00480ec0` | no counterpart (empty) |
 | `FUN_004e4100` | `now_plus` | Fastcall n: `FUN_004e40a0()` + n. 4 callers, ported: `FUN_004ba020`, `FUN_004cb460`, `FUN_004cc380` | not compared |
 | `FUN_004e4120` | `now_minus` | `FUN_004e40a0()` − n. Only caller `FUN_004e42e0` | not compared |

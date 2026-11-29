@@ -674,6 +674,10 @@ ids).
   trade close drops the client out of the game after 30 s; until then the throttle refuses
   actions (`FUN_00486d10` returns 0 and calls `FUN_004b90b0` whenever `FUN_004b9180` is
   non-zero and the game type, `FUN_0044db30`, is neither 0 nor 1; those two types return 1 at once). d2d: not ported.
+  `FUN_004b9070` (called at `0x489641`, from the release handler `FUN_00489580` while
+  `0x7bcbf0` is 0xb, when the point test at `0x489624` (EAX x, EDX y) answers and `0x7bce18` and `0x7bce20` are set) sends C->S 0x4f 4 (`FUN_00478600`, CL 0x4f, EDX 4,
+  the words at `0x7c0e6a` then `0x7c0e68` as its stack arguments), sets the state to 7 and
+  the tick to −1: it waits for the answer with no 30 s limit.
 - **0x78 trade with** (21; `FUN_004b9010`): +1 char[16] name, +0x11 u32
   player id. Sent as the window opens.
 - **0x79 trade gold** (6; `FUN_004b90d0`): +1 u8 (1 ours, 0 theirs), +2 u32.
