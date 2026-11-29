@@ -174,7 +174,8 @@ test is stored only by `FUN_0052c0e0` (x; `ret 4`: the pointer = x and the flag 
 `0x52c0ec`, `0x52c0ff`, `0x52c0f1`, `0x52c105`), and nothing calls, jumps to or points at `FUN_0052c0e0`. A scan of
 every store encoding (`A3`, `89 /r`, `C7 05`, `87 /r`) to the four bytes finds only those, nothing takes its
 address, and it is zero in the image (`.data` past its raw end). So in game.exe it stays 0: every "with a GS
-interface" branch is dead, the TCP host among them. `FUN_0052c3e0` (x; `ret 4`) is the same for
+interface" branch is dead. The TCP host itself runs, always on the path without one: stage 1 of the
+join, the `[02]` send and no idle timeout (below). `FUN_0052c3e0` (x; `ret 4`) is the same for
 `DAT_00883d3c` (= x) and `DAT_00883d40` (= 0), also with no caller; nothing reads those two (the immediate
 0x883d3c at `0x52c025` and `0x52db75` is the end of a 16-byte-record array in two loops).
 
