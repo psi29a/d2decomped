@@ -111,6 +111,7 @@ int main(int argc, char** argv) try {
             if (!(fields >> id >> name >> row >> difficulty >> seed)) continue;
             if (!known(row, name)) { std::printf("%s | no-type\n", id.c_str()); continue; }
             if (fields >> others >> present >> sets_seed) {
+                if (others < 0 || std::size_t(others) > data->monsters.types.size()) { std::printf("%s | bad-others\n", id.c_str()); continue; }
                 auto region = region_of(*data, row, others, present != 0, std::uint32_t(sets_seed));
                 const auto out = made(*data, row, difficulty, std::uint32_t(seed), &region);
                 std::printf("%s | %d %d %u %u %d %s\n", id.c_str(), out.count, out.sets, out.low, out.high, out.life_fine, out.look.c_str());

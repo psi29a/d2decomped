@@ -12,6 +12,7 @@
 #include <array>
 #include <cassert>
 #include <cstdio>
+#include <exception>
 #include <string_view>
 #include <variant>
 
@@ -44,7 +45,7 @@ Khalim::Parts parts_of(int mask) {
 
 // Replays every frozen stock branch through the rules helper and the World's
 // one-player event path. Without the port, the World raises no a3q2 news.
-int main() {
+int main() try {
     static constexpr OracleCase oracle_cases[]{
 #include "khalim_pickup_news_cases.inc"
     };
@@ -80,4 +81,8 @@ int main() {
         assert(world.khalim.log == sample.record_log);
     }
     std::printf("OK: %zu a3q2 pickup sends match FUN_005b8210 -> FUN_005b81c0\n", std::size(oracle_cases));
+    return 0;
+} catch (const std::exception& error) {
+    std::fprintf(stderr, "test_khalim_pickup_news: %s\n", error.what());
+    return 1;
 }
