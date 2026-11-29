@@ -38,3 +38,97 @@ The executable oracle in `tools/emu/srp_sha.py` compares the output with
 Python's SHA-1 implementation over boundary lengths and zero-prefix cases.
 This establishes the helper behavior on this binary; it does not establish
 SRP session compatibility or network-interaction parity.
+
+## The rest of SRP.cpp and SHA.cpp
+
+Read from the disassembly (capstone over game.exe); no oracle was run for
+this section. Big numbers are Storm SBig handles (source-module.md,
+source-sbig-api.md); bytes go in and out little-endian, 32 at a time.
+This is the NLS exchange battlenet.md describes (0x52..0x58), with no
+multiplier on the verifier: B = v + g^b.
+
+**The SBig wrappers** (fastcall, ECX first, EDX second, then the stack).
+`FUN_0052a240` (u): a new number set to u. `FUN_0052a270` (bytes, n): a
+new number from n bytes. `FUN_0052a2a0` (number, out, n): exports at most
+n bytes and zero-fills the rest, returning the count written.
+`FUN_0052a2e0` (a, b): `sbig_compare`. `FUN_0052a2f0` (a, u): a compared
+with u (a temporary). `FUN_0052a330` (out, a, n): a << n. `FUN_0052a350`,
+`FUN_0052a3b0`, `FUN_0052a410`, `FUN_0052a4b0` (out, a, b): a + b, a − b,
+a × b, a mod b; `FUN_0052a370`, `FUN_0052a3d0`, `FUN_0052a430`,
+`FUN_0052a470` (out, a, u): a + u, a − u, a × u, a ÷ u. `FUN_0052a4d0`
+(a, u): a mod u as a dword (four bytes exported). `FUN_0052a560` (out, a,
+b, m): a × b mod m. `FUN_0052a590` (out, base, exp, m) and
+`FUN_0052a5b0` (out, base, u, m): `FUN_00425330`'s power. `FUN_0052a600`:
+`sbig_delete`.
+
+**SHA-1.** `FUN_00528c90` (ECX the five-word state, EAX a 64-byte block)
+is the compression, unrolled: big-endian words, the constants
+0x5a827999, 0x6ed9eba1, 0x8f1bbcdc and 0xca62c1d6, twenty rounds each.
+Its callers are `FUN_00529f80` (`0x529fda`, `0x529ffc`), the update
+`sha1_final_b` names.
+
+**The random pool** (the 0x4c-byte state `FUN_00528500` allocates).
+`FUN_00527dd0` (ECX state, stack seed): `+0xc` = SHA-1 of {`_time32`,
+the seed, `rand()` after `srand(seed)`} (12 bytes), copied to `+0x20`;
+`+0x34`..`+0x48` = 0. `FUN_00527e70` (ECX &state, out, n; `ret 8`):
+n bytes from the 20 at `+0x34`, `+0x48` counting what is left; when they
+run out, `+0x34` = SHA-1(`+0xc`, `+0x34`, `+0x20`) and the count 20.
+
+**The context** (`0x88273c`, a pointer to {set, g, N}).
+`FUN_00521b50` (called at `0x51d229` by the Battle.net connect `FUN_0051d1c0`,
+after its "Connecting to Battle.net..." log) sets g and N from
+`0x730164` / `0x73016c` (lengths `[0x730168]`, `[0x73018c]`) with
+`FUN_005285a0` (ECX &context, g length, g, N length, N; `ret 0x10`:
+frees old ones, set = 1, returns it) and seeds the pool with
+`GetTickCount` (`FUN_00528620` → `FUN_00527dd0`). `FUN_00521b90` frees
+them (`FUN_00528630`: both numbers, set = 0; called at `0x51c487`).
+`FUN_005284f0`: the set
+flag. `FUN_00528550` (ECX &context; g length out, g out, N length out, N
+out): exports both, 32 bytes each, 0 when not set; no caller.
+
+**The math** (ECX the context unless noted):
+
+- `FUN_00527f40` (salt[32], user, password, out; `ret 0x10`): x =
+  SHA-1(salt, SHA-1(user ":" password)) as a number (the separator is
+  the string at `[0x730adc]`).
+- `FUN_00528010` (out, e): g^e mod N.
+- `FUN_00528030` (&number, out; `ret 8`): u = the first four bytes of
+  SHA-1 of the number's 32 bytes, big-endian.
+- `FUN_005280c0` (&a, &B, &x, &S; `ret 0x10`), the client's S: 0 when
+  B ≥ N, B = 0 or u = 0; else (B − g^x, adding N first when B < g^x)
+  ^ (a + u × x) mod N, and 1.
+- `FUN_005281d0` (&A, &B, &b, &v, &S; `ret 0x14`), the server's S: u
+  from B; t = v^u × A mod N; 0 when t ≤ 1 or t + 1 = N; else S = t^b mod N
+  and 1.
+- `FUN_005282a0` (user, salt, A, B, K[40], out; `ret 0x18`): M1 =
+  SHA-1(SHA-1(N) xor SHA-1(g), SHA-1(user), salt, A, B, K), with N and g
+  as 32 bytes each.
+- `FUN_00528480` (A, M1, K, out; `ret 0x10`): M2 = SHA-1(A, M1, K).
+- K is `FUN_0052a120` (above) of S's 32 bytes.
+
+**The client** (a record: user `+0`, password `+0x20`, a `+0x40`, A
+`+0x60`, K `+0x80`, M1 `+0xa8`):
+
+- `FUN_00528660` (user, password, salt out, verifier out; `ret 0x10`):
+  32 random bytes of salt, v = g^x mod N exported. Called by the account create,
+  change and upgrade (`0x5221a6`, `0x52229d`, `0x5223d2`).
+- `FUN_005286d0` (record, user, password): both copied in, 32 random
+  bytes of a, A = g^a mod N. Called at `0x521ff6` (0x53 logon) and
+  `0x5222ba`.
+- `FUN_00528760` (record, salt, B): 0 for B = 0; else x, S, K and M1
+  into the record (cited above).
+- `FUN_00528890` (record, M2 from the server): 1 when it equals
+  SHA-1(A, M1, K). Called at `0x5224cb`, the 0x54 check.
+
+**The server** (a record: salt `+0`, v `+0x20`, user `+0x40`, A `+0x60`,
+b `+0x80`, B `+0xa0`, K `+0xc0`, M1 `+0xe8`, M2 `+0xfc`). No call, jump
+or pointer reaches its four entries (byte scan), so only a server build
+would use them:
+
+- `FUN_00528970` (record, user, salt, v, A): copies them in; 1 when A is
+  not 0.
+- `FUN_005289f0` (record): 32 random bytes of b; B = g^b + v, minus N
+  while above N (so B = N stays N).
+- `FUN_00528ac0` (record, M1 from the client): S (`FUN_005281d0`, its
+  only caller), K, M1; 1 when the client's M1 equals it.
+- `FUN_00528c60` (record): M2 into `+0xfc`.
