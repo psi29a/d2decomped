@@ -133,7 +133,8 @@ auto Fight::player_fighter(d2d::rules::Fighter* kick ,
             for (const auto& item : weapon->socketed_items) add(weapon_sum, socket_props(*game_data, *weapon, item));
         }
         if (sum_out) *sum_out = sum;
-        const auto fighter_stats = [](d2d::rules::StatSum stats) {
+        const auto fighter_stats = [](const d2d::rules::StatSum& gear) {
+            d2d::rules::StatSum stats = gear;                // the record's own copy, adjusted
             // FUN_0057b7d0 reads stat 101 before stat 59: Venom's override
             // is the duration of all poison on the player's melee record.
             // Without it, stat 59 over poison_count (326: one a poison mod)

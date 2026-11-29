@@ -51,6 +51,7 @@ int main() try {
     auto* actor = world->actor;
     fight.skill_level = [](int) { return 10; };
     const auto fallen = data->monsters.by_id.find("fallen1");
+    if (fallen == data->monsters.by_id.end()) { std::puts("FAIL: no fallen1 in MonStats"); return 1; }
     fight.monsters.clear();
     fight.monsters.push_back(make_monster(*data, fallen->second, actor->player.x + 0.4f, actor->player.y, rng, 0, true, 1, open.id));
     auto& struck = fight.monsters.back();

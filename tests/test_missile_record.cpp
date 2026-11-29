@@ -68,7 +68,8 @@ int missile_phys(const Fighter& fighter, const Target& target, const Swing& swin
 
 // A SrcDamage skill missile's blow as Fight::strike lands it: its own physical into the record (row_into_record),
 // player_blow, then missile_blow for the rest; the first that lands, on the same draws each time.
-int skill_missile_phys(const Fighter& fighter, const Target& target, MissileDamage damage, Swing swing) {
+int skill_missile_phys(const Fighter& fighter, const Target& target, MissileDamage damage, const Swing& shot) {
+    Swing swing = shot;                                       // row_into_record fills this one
     row_into_record(damage, swing);
     Rng roll{ 3 };
     auto landed = player_blow(fighter, target, 2, roll, swing);
