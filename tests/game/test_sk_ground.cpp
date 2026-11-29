@@ -25,6 +25,7 @@
 
 #include <ai.hpp>
 #include <ai/units.hpp>
+#include <case_input.hpp>
 #include <character.hpp>
 #include <character_store.hpp>
 #include <combat.hpp>
@@ -187,8 +188,8 @@ int main(int argc, char** argv) try {
 
     if (mode == "--hit") {
         const std::string row_name = argc > 2 ? argv[2] : "blizzard1";
-        const int frames = argc > 3 ? std::atoi(argv[3]) : 9;
-        const int per = argc > 4 ? std::atoi(argv[4]) : 2;
+        const int frames = argc > 3 ? d2d::test::arg_in(argv[3], 1, 1000) : 9;
+        const int per = argc > 4 ? d2d::test::arg_in(argv[4], 0, 1000) : 2;
         std::array<int, 4> taken{};
         for (std::size_t row = 0; row < data->monsters.types.size(); ++row) {
             const int size = data->monsters.types[row].size;
@@ -205,7 +206,7 @@ int main(int argc, char** argv) try {
 
     if (mode == "--burst-roll") {
         const std::string name = argc > 2 ? argv[2] : "fireball";
-        const int trials = argc > 3 ? std::atoi(argv[3]) : 100;
+        const int trials = argc > 3 ? d2d::test::arg_in(argv[3], 0, d2d::test::kMaxCases) : 100;
         for (int trial = 0; trial < trials; ++trial) {
             const auto lost = burst_losses(name, first_of[2]);
             assert(lost[0] > 0 && lost[1] > 0 && lost[2] > 0);   // a zero loss would pass for an equal roll in cmp
@@ -215,10 +216,10 @@ int main(int argc, char** argv) try {
     }
 
     if (mode == "--blizz") {
-        std::uint32_t state = std::uint32_t(argc > 2 ? std::atoi(argv[2]) : 1);
+        std::uint32_t state = argc > 2 ? d2d::test::arg_in<std::uint32_t>(argv[2]) : 1;
         if (state == 0) state = 1;
         const auto next = [&state] { state ^= state << 13; state ^= state >> 17; state ^= state << 5; return state; };
-        const int cases = argc > 3 ? std::atoi(argv[3]) : 100;
+        const int cases = argc > 3 ? d2d::test::arg_in(argv[3], 0, d2d::test::kMaxCases) : 100;
         for (std::uint32_t skip = (state * 2654435761u) % 9973; skip > 0; --skip) world.fight.rng(2);   // the fight's own generator: another stream per SEED
         long shards = 0;
         for (int i = 0; i < cases; ++i) {

@@ -15,11 +15,13 @@
 
 #include <ai.hpp>
 #include <ai/units.hpp>
+#include <case_input.hpp>
 #include <character.hpp>
 #include <character_store.hpp>
 #include <gamedata.hpp>
 #include <gamedata_load.hpp>
 #include <level.hpp>
+#include <level_ids.hpp>
 #include <monsters.hpp>
 #include <protocol.hpp>
 #include <rules.hpp>
@@ -182,8 +184,7 @@ int main(int argc, char** argv) try {
     int next = 2;
     if (sweep) {
         if (argc < 3 + (options.dump ? 1 : 0)) { std::fprintf(stderr, "test_warp_walk: %s SEEDS%s [--levels MIN MAX] [--dists C1,C2] [--dirs N]\n", argv[1], options.dump ? " FILE" : ""); return 1; }
-        options.seeds = std::atoi(argv[next++]);
-        if (options.seeds < 1 || options.seeds > 10000) { std::fprintf(stderr, "test_warp_walk: SEEDS is 1..10000\n"); return 1; }
+        options.seeds = d2d::test::arg_in(argv[next++], 1, 10000);
     }
     if (options.dump) {
         // The data loader logs on stdout, so a dump goes to its own file (W, G, D, F, E, T and S lines all go there).
@@ -192,8 +193,12 @@ int main(int argc, char** argv) try {
     }
     for (; sweep && next < argc; ++next) {
         const std::string option = argv[next];
-        if (option == "--levels" && next + 2 < argc) { options.level_min = std::atoi(argv[next + 1]); options.level_max = std::atoi(argv[next + 2]); next += 2; }
-        else if (option == "--dirs" && next + 1 < argc) options.dirs = std::max(std::atoi(argv[++next]), 1);
+        if (option == "--levels" && next + 2 < argc) {
+            options.level_min = d2d::test::arg_in(argv[next + 1], 0, d2d::rules::level_ids::kUberTristram);
+            options.level_max = d2d::test::arg_in(argv[next + 2], options.level_min, d2d::rules::level_ids::kUberTristram);
+            next += 2;
+        }
+        else if (option == "--dirs" && next + 1 < argc) options.dirs = d2d::test::arg_in(argv[++next], 1, 360);
         else if (option == "--dists" && next + 1 < argc) {
             options.dists.clear();
             for (const char* at = argv[++next]; *at;) { char* end = nullptr; options.dists.push_back(std::strtof(at, &end)); at = *end ? end + 1 : end; }
