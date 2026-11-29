@@ -99,14 +99,6 @@ void face(UnitState& unit, int dir);
 // An action's facing at subtile (to_x, to_y): a new goal, turned toward a step a frame (turn_frame).
 void turn_to(UnitState& unit, int to_x, int to_y);
 
-// A pet follows the player about camp: it sets off when more than 3 cells
-// behind and stops within 1.5, at `speed` cells/s on a monster's walk;
-// more than 12 behind (a warp), or stuck for 1.5 s (no route), it's put
-// next to the player.
-// The traced pet AIs (rules::traced_pet_ai, NecroPet's necropet_think)
-// think for themselves; this is the follow the untraced ones fall back on.
-void pet_follow(const Level& level, UnitState& unit, float player_x, float player_y, float speed, std::uint32_t now_ms, float elapsed,
-                 const Crowd& crowd = {});
 
 // A monster's mode rate over its AnimData speed, % more.
 std::uint32_t get_hit_ms(const GameData::AnimTiming& timing, int fhr);

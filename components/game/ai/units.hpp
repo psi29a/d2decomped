@@ -268,6 +268,7 @@ struct Monster {
     // FUN_005a6290); a charge's run 0x14 (FUN_005cf6b0). Other moves keep it.
     int path_steps = 5;
     int chase = -1;
+    int searched = -1;                        // its last think's search pick (a foe index, -1 none): a revived pet's target
     bool corpse_used = false;                 // raised (Raise Skeleton): its corpse is gone
     std::uint32_t corpse_hide_at = 0;         // a used corpse drawn till then (a recycler delay's explosion: client do 51); 0 at once
     // Unit flags a skill's young carry (+0xc4): 0x4000000 no experience for

@@ -36,7 +36,10 @@ and goes, stopping at the first step that acts:
 
 1. FUN_005b10e0: state 0x15 stands 3; FUN_005b0f50; FUN_005b0ff0, the walk back to the unit AI control +0x0c / +0x10 names
    (FUN_005dd330 sets it: a unique's minions their leader, FUN_005a0c00 0x5a0cb9; a revived monster its owner, FUN_005c55c0;
-   item_reanimate's monster its player, FUN_005c07a0 0x5c08ca). Taunt (FUN_005d8570) sets none: FUN_005dd330(ECX the taunted
+   item_reanimate's monster its player, FUN_005c07a0 0x5c08ca). A revived monster's steps past this one are its own
+   MonStats AI's: FUN_005c55c0 (game EDI, the unit ESI; it returns at once for skill 0, 0x5c55ed, and files event 7 only for calc1 > 0) swaps no AI (no FUN_005b0e00), files its
+   think (event 2) at frame + 0xf (0x5c562d..0x5c5641) and sets alignment 2 (FUN_005543b0); d2d: Fight::pets_turn runs
+   monster_update on it (`test_revive_think`). Taunt (FUN_005d8570) sets none: FUN_005dd330(ECX the taunted
    monster, EDX 0) at 0x5d8718, -1 and 1, after its state put (FUN_005c35c0, its return unread), so its monster no longer walks
    back, the put taken or refused (d2d: `put_state` on a Taunt, `tools/emu/taunt_leader.py`, `test_taunt_leader`). Without WL (FUN_0046c140(row, 2)), the unit not found or dead or dying: +0xc cleared.
    Within 1 of a player (+0x10 0): a back-off 0x13 from it (FUN_005defe0), failing that the walk. Over 0x14 (FUN_005dc380,

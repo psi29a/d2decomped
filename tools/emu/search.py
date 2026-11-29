@@ -4,7 +4,7 @@
 pets (the merc, summons) in the player lists at game +0x10f8, monsters in
 lists 8 (good) and 9 (neutral) and evil ones besides, all in random rooms
 (near, town, unsearched, none), acts, deaths, distances, sizes, threats and
-walls. The searcher is evil or neutral, with no skill-set target, Attract's
+walls. The searcher is evil, neutral or good (alignment 2: a revived pet, which sets no sight flag or area on a find, 0x5ddbec), with no skill-set target, Attract's
 (kind 2: a monster by id, maybe gone) or Confuse's (kind 3), a random seed;
 the AI flags (0x40, 8), outdoor rooms and the spawn area's flag are random.
 
@@ -165,7 +165,7 @@ def main():
         mon = unit(1, mx, my, act)
         e.w32(mon + 0x14, data); e.w32(data, row); e.w32(data + 0x28, control)
         rooms[mon] = near_room[0]; room_list[near_room[0]].append(mon)
-        my_align = rng.choice((0, 0, 0, 1, 1))
+        my_align = rng.choice((0, 0, 0, 1, 1, 2, 2))   # 2: a good one (a revived pet, FUN_005c55c0)
         align[mon] = my_align
         seed = (rng.getrandbits(32), rng.getrandbits(32))
         e.w32(mon + 0x20, seed[0]); e.w32(mon + 0x24, seed[1])
@@ -283,8 +283,10 @@ def main():
             p = search_near(nears, my_align, need_sight)
             i, best = (p[0], p[1]) if p[0] >= 0 else (p[2], p[3])
             want = near_units[i] if i >= 0 else 0
-        want_flags = 8 if (sighted or want) else 0
-        want_area = int(not (not sighted and area_flag)) if want and has_area and not force and not outdoor[0] else int(area_flag)
+        # A good searcher (alignment 2: a revived pet) sets neither (FUN_006259b0 == 2 at 0x5ddbec; ai.cpp's align != 2).
+        marks = want and my_align != 2
+        want_flags = 8 if (sighted or marks) else 0
+        want_area = int(not (not sighted and area_flag)) if marks and has_area and not force and not outdoor[0] else int(area_flag)
         found += bool(want); kinds[(kind, my_align)] = kinds.get((kind, my_align), 0) + bool(want)
         have = (got, e.s32(out_dist), e.r32(control + 8), e.r32(spawn + 0x24), e.r32(data + 0x38), align[mon])
         need = (want, best if want else nearest, want_flags, want_area, setk, my_align)

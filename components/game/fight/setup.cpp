@@ -157,6 +157,7 @@ auto Fight::new_game(int difficulty) -> void {
         kept.clear();
         kept_missiles.clear();
         next_id = 1;
+        revived_ids.clear();                                   // the ids start over
         missiles.clear();
         actor->regen.clear();
         actor->merc_hurt = 0; actor->merc_poison_rate = actor->merc_poison_acc = 0; actor->merc_poison_until = 0; actor->merc_heal_rate = actor->merc_heal_acc = 0; actor->merc_heal_until = 0; actor->merc_potion_states = {};
