@@ -93,6 +93,14 @@ config +0x19) is the only write to the word in the code.
   a single `send`. **C->S traffic has no length header and is not compressed.** The server
   frames it by id and size.
 - **Close** (`FUN_0052a7e0`) sets `DAT_00882d00`, waits 6 s for the thread, frees the queues and closes the socket.
+- **Queue free** (`FUN_0052b8b0`, ECX a lock, EDX the list head; called twice by `FUN_0052a7e0`, `0x52a840` and
+  `0x52a84f`): under the lock, frees each node (next at +0x20c; `.\SRC\D2Net.cpp` line 0x5d); returns 1.
+- **A checked local send** (`FUN_0052adc0`, DX the length, one stack argument): the length above 0x204 is the internal
+  error (line 0x1c6); else `FUN_0052b690` with the stack argument in ECX. No call, jump or pointer reaches it.
+- **Its own address** (`FUN_0052afe0`, the output; `ret 4`): `getsockname` (ws2_32 ordinal 6) on the socket
+  `DAT_00730ae0`, `inet_ntoa` (ordinal 12) of it, copied to the output (`FUN_004135d0`, no limit). No caller.
+- `FUN_0052a610` (ECX a value): outside the local modes (`FUN_0052b7e0` 0), sets `DAT_00882d04` (the connected flag
+  the connect wait sets) to it under the lock `0x882ce8`. No caller.
 
 ### Server side
 
@@ -139,6 +147,41 @@ config +0x19) is the only write to the word in the code.
   node**, so one frame usually holds several S->C packets. In an open game (game +0x6a
   = 1 or 2) the flush sends at most 3 nodes per client per pass. It runs every 40 ms or more (`FUN_0052fd90`).
   Three send failures in a row drop the client (`FUN_0052caf0`).
+- **QServer forwarders.** Each passes the server `DAT_00882d08` and its own arguments on (qserver.md):
+
+  | Function | Calls | Reached from |
+  |---|---|---|
+  | `FUN_0052b1f0` (x) | `qs_wait_event` | none |
+  | `FUN_0052b210` (a, b) | `FUN_006be390`: returns the dword at server +0xba8 + a × 4 and stores b there when b ≠ 0 | none |
+  | `FUN_0052b230` (a, b) | `qs_exempt_add` (ECX the server, EDX b, a on the stack) | none |
+  | `FUN_0052b2a0` | `qs_shutdown(server, [B0], 1)`, then `DAT_00882d08` = 0 | `0x44bdc2` |
+  | `FUN_0052b2d0`, `FUN_0052b2f0`, `FUN_0052b310` (a, b) | `qs_queue_pop` for class 1, 0 and 2 | the pump `FUN_0052cfe0` (`0x52d02c`, `0x52cfff`, `0x52d05c`) |
+  | `FUN_0052b490` (a, b, c) | `qs_client_ip_text` | `FUN_0052cc20` (three calls) |
+  | `FUN_0052b4b0`, `FUN_0052b4d0` (a) | `qs_client_ip`, `qs_client_socket` | none |
+  | `FUN_0052b510`, `FUN_0052b530`, `FUN_0052b550` (a, b, c) | `qs_hack_list_ip`, `qs_hack_unlist_ip`, `qs_disconnect_ip` | none |
+  | `FUN_0052b5a0` (x) | `qs_set_hack_callback`, only with a server | none |
+  | `FUN_0052b5e0` (client, v) | `qs_client_set_value`; for client 0 it keeps v at `DAT_00882d0c` instead | `0x52fad1`, `0x530dac` |
+  | `FUN_0052b610` (client) | `qs_client_value`; for client 0, `DAT_00882d0c` | six handlers (`0x52fee5` .. `0x5303e8`) |
+  | `FUN_0052b640` (ECX data, DX length, client) | `qs_inject`; a length above 0x204 is the internal error (line 0x209) | none |
+  | `FUN_0052b6d0`, `FUN_0052b700` (x) | `qs_wait`, `qs_stub_6bf600` | none |
+
+  "None" is no call, jump or pointer (byte scan).
+
+### The GS interface is never set
+
+The game-server interface `DAT_00883d50` (with its flag `DAT_00883d54`) that combat.md, party.md and this page
+test is stored only by `FUN_0052c0e0` (x; `ret 4`: the pointer = x and the flag 1, or both 0 for a null x;
+`0x52c0ec`, `0x52c0ff`, `0x52c0f1`, `0x52c105`), and nothing calls, jumps to or points at `FUN_0052c0e0`. A scan of
+every store encoding (`A3`, `89 /r`, `C7 05`, `87 /r`) to the four bytes finds only those, nothing takes its
+address, and it is zero in the image (`.data` past its raw end). So in game.exe it stays 0: every "with a GS
+interface" branch is dead. The TCP host itself runs, always on the path without one: stage 1 of the
+join, the `[02]` send and no idle timeout (below). `FUN_0052c3e0` (x; `ret 4`) is the same for
+`DAT_00883d3c` (= x) and `DAT_00883d40` (= 0), also with no caller; nothing reads those two (the immediate
+0x883d3c at `0x52c025` and `0x52db75` is the end of a 16-byte-record array in two loops).
+
+The client module's start `FUN_0044b400` (ECX kept at `DAT_007a0318`; returns `0x70ee0c`) calls `FUN_0052bda0`
+after the call at `0x44b403`, and its stop at `0x44b420` (no entry in `game-functions.tsv`) calls `FUN_0052bdb0`
+before its tail jump: both are a bare `ret`.
 
 ## Client record accessors
 

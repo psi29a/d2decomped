@@ -716,11 +716,12 @@ std::pair<int, int> corpse_blast_split(int fine, int element_pct, bool elemental
     return { mul_div(fine, 100 - element_pct, 100), mul_div(fine, element_pct, 100) };
 }
 
-MonStats corpse_blast_record(MonStats caster, int phys_fine, int fire_fine, bool in_reach) {
-    caster.a1_min = caster.a1_max = in_reach ? phys_fine >> 8 : 0;
-    for (auto& element : caster.elements) element = {};
-    caster.elements[0] = { 0, 100, fire_fine >> 8, fire_fine >> 8, 0, "A1" };   // El type 0: fire
-    return caster;
+MonStats corpse_blast_record(const MonStats& caster, int phys_fine, int fire_fine, bool in_reach) {
+    MonStats record = caster;
+    record.a1_min = record.a1_max = in_reach ? phys_fine >> 8 : 0;
+    for (auto& element : record.elements) element = {};
+    record.elements[0] = { 0, 100, fire_fine >> 8, fire_fine >> 8, 0, "A1" };   // El type 0: fire
+    return record;
 }
 
 MissileDamage influenced(MissileDamage damage, int influence) {

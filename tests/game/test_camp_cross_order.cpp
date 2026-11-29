@@ -66,11 +66,13 @@ int main(int argc, char** argv) try {
     const bool oracle = argc == 4 && std::string_view(argv[1]) == "--oracle";
     const int first = oracle ? std::atoi(argv[2]) : 3;
     const int last = oracle ? std::atoi(argv[3]) : first;
-    if (first < 0 || last < first || last - first > 100000) {   // a bounded run of seeds
+    const std::int64_t span = std::int64_t{ last } - first;        // the run's length, bounded itself
+    if (first < 0 || span < 0 || span > 100000) {
         std::fprintf(stderr, "test_camp_cross_order: --oracle FIRST LAST: 0 <= FIRST <= LAST, at most 100000 seeds\n");
         return 1;
     }
-    for (int seed = first; seed <= last; ++seed) {
+    for (int step = 0; step <= int(span); ++step) {
+        const int seed = first + step;
         const auto result = camp_after_moor(data_dir, patch, std::uint32_t(seed));
         if (!result) { std::puts("SKIP: these checks need 1.14d (set D2_PATCH_INSTALLER)"); return D2D_TEST_SKIPPED; }
         const auto& answers = *result;

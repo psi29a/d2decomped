@@ -13,6 +13,7 @@
 #include <fight.hpp>
 #include <gamedata.hpp>
 #include <level.hpp>
+#include <skills.hpp>
 #include <test_data.hpp>
 #include <world.hpp>
 
@@ -60,7 +61,44 @@ int main() try {
     assert(pet_fighter.dr_pct == 60);
     pet.buff_stats[d2d::d2s::kDamageResist] = -200;              // a deep curse: the floor
     assert(fight.pet_foe(pet).fighter.dr_pct == -100);
-    std::puts("OK: a monster foe and a pet keep their own resistances, -100 the least, no cap below immunity (FUN_0057be00)");
+    // A curse on the struck monster counts whoever strikes it (its stats on the unit: Fight::target_of): fire resist
+    // -50 (a Lower Resist row's aurastat 39) on a 75-fire monster, held in fight.monsters.
+    constexpr int kLowerResist = 91;
+    auto& lower = test.skill(kLowerResist, "Lower Resist");
+    lower.aurastat[0] = 39;
+    lower.aura_calc[0].code = { { d2d::rules::Calc::Const, -50 } };
+    auto& cursed = fight.monsters.emplace_back();
+    cursed.type = kImmune; cursed.id = 600; cursed.stats.hit_points = cursed.hit_points = 100; cursed.mode = "NU";
+    test.monster(kImmune, "immune").diff[0].res[2] = 75;
+    cursed.curse = { kLowerResist, 1, 0xffffffffu };
+    const auto cursed_res = fight.monster_foe(fight.monsters.back(), 1000).fighter.res;
+    std::printf("cursed fire %d\n", cursed_res[0]);
+    assert(cursed_res[0] == 25);
+    // The player's enemy aura over a monster counts too, but not over one on the player's side (a converted one, alignment
+    // 2: Conviction's aurafilter has the enemies-only 0x8000): a made-up enemy aura, fire -50, round the player.
+    constexpr int kConviction = 123;
+    auto& conviction = test.skill(kConviction, "Conviction");
+    conviction.srvdofunc = d2d::rules::ServerDoFunction::kEnemyAura;
+    conviction.aura = true;
+    conviction.aurarange.code = { { d2d::rules::Calc::Const, 40 } };
+    conviction.aurastat[0] = 39;
+    conviction.aura_calc[0].code = { { d2d::rules::Calc::Const, -50 } };
+    fight.skill_level = [](int id) { return id == kConviction ? 1 : 0; };
+    fight.skill_base = fight.skill_level;
+    auto& hero = *world.actor;
+    hero.aura = kConviction;
+    hero.player.x = hero.player.y = 8;
+    fight.monsters.clear();
+    for (const int align : { 0, 2 }) {
+        auto& close = fight.monsters.emplace_back();
+        close.type = kImmune; close.id = 700 + align; close.stats.hit_points = close.hit_points = 100; close.mode = "NU"; close.align = align;
+        close.unit.x = 9; close.unit.y = 8;
+    }
+    const int evil_fire = fight.monster_foe(fight.monsters[0], 1000).fighter.res[0], good_fire = fight.monster_foe(fight.monsters[1], 1000).fighter.res[0];
+    std::printf("under the aura: evil fire %d, converted fire %d\n", evil_fire, good_fire);
+    assert(evil_fire == 25 && good_fire == 75);
+    std::puts("OK: a monster foe and a pet keep their own resistances, -100 the least, no cap below immunity, a curse on it and the "
+              "player's enemy aura counted, not over one on the player's side (FUN_0057be00)");
     return 0;
 } catch (const std::exception& error) {
     std::printf("test_monster_foe_res: %s\n", error.what());

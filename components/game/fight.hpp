@@ -705,7 +705,7 @@ struct Fight {
     // experience, its pack may scatter, it drops its loot.
     void killed(std::size_t monster_index, std::uint32_t now_ms, bool credit = true);
     // A monster as a foe of the monsters' side (a converted one's, a revived pet's), and those blows landing on it.
-    [[nodiscard]] auto monster_foe(Monster& monster, std::uint32_t now_ms) const -> Foe;
+    [[nodiscard]] auto monster_foe(Monster& monster, std::uint32_t now_ms) -> Foe;
     void land_on_monster(std::size_t monster_index, const Foe& foe, std::uint32_t now_ms, bool by_pet = false);
     [[nodiscard]] Monster* pet_monster(int id);
     // Every revived pet's unit id and its owner (Hero::id), this game: a kill by its shot is that hero's after the
@@ -910,7 +910,7 @@ struct Fight {
     // so its auratargetstate shows (Conviction's; never Might's).
     [[nodiscard]] bool in_aura(const Monster& monster);
     // Monster i as the player's blows see it.
-    [[nodiscard]] d2d::rules::Target target_of(std::size_t monster_index);
+    [[nodiscard]] d2d::rules::Target target_of(std::size_t monster_index, bool enemy_auras_over = true);
     // The same under the merc's blow: a MonStats boss takes the game's HireableBossDamagePercent.
     [[nodiscard]] d2d::rules::Target merc_target(std::size_t monster_index);
     void apply_target_stats(const d2d::rules::Skill& skill_row, int lvl, d2d::rules::Target& target, const std::array<int, 6>& base, const d2d::rules::CalcEnv* env = nullptr);
