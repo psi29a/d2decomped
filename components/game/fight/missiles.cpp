@@ -1281,7 +1281,7 @@ auto Fight::strike(Missile& missile, std::size_t monster_index, std::uint32_t no
         const int clvl = missile.by_merc ? actor->merc_st.level : int(actor->character.stats.get(d2d::d2s::kLevel));
         const auto merc = missile.by_merc ? merc_fighter() : d2d::rules::Fighter{};
         const auto fighter = missile_owner_event_fighter(missile.by_merc ? merc : actor->player_combat, missile.target_id);
-        const auto env = missile.by_merc ? merc_calc_env() : calc_env();
+        const d2d::rules::CalcEnv env = missile.by_merc ? merc_calc_env() : calc_env();
         const auto* hurts_by = damage_skill(missile);
         auto damage = missile.fixed >= 0 ? d2d::rules::MissileDamage{ .etype = missile.info->etype < 0 ? 0 : missile.info->etype, .elo = missile.fixed, .ehi = missile.fixed }
                 : !hurts_by ? row_damage(*missile.info, missile.level, env, missile.skill)
