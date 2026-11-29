@@ -1,0 +1,52 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#pragma once
+
+#include <array>
+#include <cstddef>
+#include <optional>
+#include <string_view>
+
+namespace d2d::game {
+
+// The install's language id (FUN_00525150): data\local\use's first byte,
+// 0 when there's no file or the byte is 14 or more.
+inline constexpr int language_id(std::optional<std::byte> first) {
+    if (!first) return 0;
+    const int id = int(*first);
+    return id < 14 ? id : 0;
+}
+
+// The folder code of data\local\LNG\, UI\, video\ (FUN_00525260 mode 0,
+// table 0x7303dc). Id 13 has no row: game.exe faults (bugs.md 141); ENG here.
+inline constexpr std::string_view language_code(int id) {
+    constexpr std::array<std::string_view, 13> kCodes{
+        "ENG", "ESP", "DEU", "FRA", "POR", "ITA", "JPN", "KOR", "SIN", "CHI", "POL", "RUS", "ENG" };
+    return id >= 0 && id < int(kCodes.size()) ? kCodes[std::size_t(id)] : kCodes[0];
+}
+
+// The folder of data\local\FONT\ (FUN_00502c60's DAT_00841d8c).
+inline constexpr std::string_view language_font_folder(int id) {
+    switch (id) {
+    case 6: return "JPN";
+    case 7: return "KOR";
+    case 8:
+    case 9: return "CHI";
+    case 10: return "LATIN2";
+    case 11: return "CYR";
+    case 12: return "LATIN";
+    default: return "Latin";
+    }
+}
+
+// FontInGameChat's folder: id 12 takes it from KOR (FUN_00502c60 sets
+// DAT_00841ec6; FUN_005013a0 then names DAT_006dc9d8, "KOR\\").
+inline constexpr std::string_view language_chat_font_folder(int id) {
+    return id == 12 ? "KOR" : language_font_folder(id);
+}
+
+// Where FUN_0042fd10 looks when the language's own folder lacks a file.
+inline constexpr std::string_view language_fallback_code(int id) {
+    return id == 0 ? "CHI" : "ENG";
+}
+
+}  // namespace d2d::game

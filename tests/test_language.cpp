@@ -1,0 +1,45 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// test-links:
+// test-includes: components/game/gamedata
+// The install's language (FUN_00525150, FUN_00525260, FUN_00502c60,
+// FUN_0042fd10); tools/emu/language.py checks game.exe's side.
+#include <language.hpp>
+
+#include <cassert>
+#include <cstddef>
+#include <cstdio>
+#include <exception>
+#include <optional>
+#include <string_view>
+
+using namespace d2d::game;
+
+int main() try {
+    // FUN_00525150: no file is 0; 14 or more is 0.
+    assert(language_id(std::nullopt) == 0);
+    for (int byte = 0; byte < 256; ++byte)
+        assert(language_id(std::byte(byte)) == (byte < 14 ? byte : 0));
+
+    // FUN_00525260 mode 0, table 0x7303dc; 13 has no row (game.exe faults).
+    constexpr std::string_view kCodes[13] = { "ENG", "ESP", "DEU", "FRA", "POR", "ITA", "JPN",
+                                              "KOR", "SIN", "CHI", "POL", "RUS", "ENG" };
+    for (int id = 0; id < 13; ++id) assert(language_code(id) == kCodes[id]);
+    assert(language_code(13) == "ENG");
+
+    // FUN_00502c60's font folder, and FontInGameChat from KOR for 12.
+    constexpr std::string_view kFonts[14] = { "Latin", "Latin", "Latin", "Latin", "Latin", "Latin", "JPN",
+                                              "KOR", "CHI", "CHI", "LATIN2", "CYR", "LATIN", "Latin" };
+    for (int id = 0; id < 14; ++id) {
+        assert(language_font_folder(id) == kFonts[id]);
+        assert(language_chat_font_folder(id) == (id == 12 ? "KOR" : kFonts[id]));
+    }
+
+    // FUN_0042fd10's second folder.
+    assert(language_fallback_code(0) == "CHI");
+    for (int id = 1; id < 14; ++id) assert(language_fallback_code(id) == "ENG");
+    std::puts("ok");
+    return 0;
+} catch (const std::exception& error) {
+    std::fprintf(stderr, "%s\n", error.what());
+    return 1;
+}

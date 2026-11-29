@@ -172,12 +172,11 @@ struct CinematicsUI {
     std::string cancel_label, heading;
     int unlocked = 1;
 };
-// The videos behind the seven entries, in order (handlers 0x434320..).
+// The videos behind the seven entries, in order (handlers 0x434320..):
+// files in data\local\video\<language code>\ (main.cpp's localized_video).
 constexpr std::array<const char*, 7> kCinematicVideo = {
-    R"(data\local\video\ENG\d2intro640x292.bik)",   R"(data\local\video\ENG\Act02start640x292.bik)",
-    R"(data\local\video\ENG\Act03start640x292.bik)", R"(data\local\video\ENG\Act04start640x292.bik)",
-    R"(data\local\video\ENG\Act04end640x292.bik)",   R"(data\local\video\ENG\D2x_Intro_640x292.bik)",
-    R"(data\local\video\ENG\D2x_Out_640x292.bik)" };
+    "d2intro640x292.bik",   "Act02start640x292.bik", "Act03start640x292.bik", "Act04start640x292.bik",
+    "Act04end640x292.bik",  "D2x_Intro_640x292.bik", "D2x_Out_640x292.bik" };
 
 // The classic endgame screen (FUN_0044e770), after ACT04END on leaving the
 // game Diablo died in: ui\menu\endgame on its own palette, two 320x480

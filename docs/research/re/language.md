@@ -1,0 +1,89 @@
+# Language and font folders — game.exe 1.14d
+
+How game.exe picks the folder of its localized files (string tables, UI
+art, videos, key defaults) and its font folder. `tools/emu/language.py`
+runs the four functions below on each id (and each `use` byte) and checks them; d2d's copy is
+`components/game/gamedata/language.hpp` (tests/test_language.cpp).
+
+## The language id (`FUN_00525150`)
+
+Read once (`DAT_008829f0`): the first byte of `data\local\use`, through
+`FUN_00517079` (StrTable\strtable.cpp). 14 or more becomes 0. With no file,
+the id stays `DAT_008829ec`, in BSS, so 0. The English 1.14d install's
+`use` is the one byte 00.
+
+## The folder code (`FUN_00525260`)
+
+Table `0x7303dc`: 13 rows of 0x18 bytes, the id at +0x10 (the scan stops at
+`0x730524`). Mode 0 copies +0 (the folder code), 1 copies +4, 2 copies +8,
+3 the 4 bytes at +0xc.
+
+| id | +0 (mode 0) | +4 | +8 |
+|---|---|---|---|
+| 0 | ENG | ENG | USA |
+| 1 | ESP | ESP | ESP |
+| 2 | DEU | DEU | DEU |
+| 3 | FRA | FRA | FRA |
+| 4 | POR | POR | BRA |
+| 5 | ITA | ITA | ITA |
+| 6 | JPN | ENG | JPN |
+| 7 | KOR | ENG | HAN |
+| 8 | SIN | ENG | SIN |
+| 9 | CHI | ENG | CHI |
+| 10 | POL | POL | POL |
+| 11 | RUS | RUS | RUS |
+| 12 | ENG | ENG | HAN |
+
+Id 13 passes `FUN_00525150` but has no row: the scan leaves the index at
+13, past the table, and the copy reads a code pointer of 0x4d and faults
+(bugs.md 141).
+
+Mode 0 names `data\local\lng\<code>\string.tbl`, `patchstring.tbl` and
+`expansionstring.tbl` (`FUN_005259c0`, no other folder tried),
+`DATA\LOCAL\UI\<code>\` (`youdiedhardcore`, `youdiedinst`, the level
+entry art `ACT<n>` / `EXPANSION`, `Credits.txt` / `ExpansionCredits.txt`
+in `FUN_00430cd0`, the menu text images) and `DATA\LOCAL\CMD\<code>\default.key`.
+
+## Videos (`FUN_0042fd10`, `d2d_endgame_archive_open`)
+
+The two are copies: `DATA\LOCAL\video\<code>\<file>`; if Storm can't open
+it, the same name in ENG, or in CHI when the id is 0. The startup D2 intro,
+the Cinematics menu and the in-game cinematics (`FUN_00482ef0`) go through
+them. `FUN_004334e0` (the startup LoD intro) has its own fallback: ENG with
+`D2x_Intro%s.bik`, no underscore.
+
+## The font folder (`FUN_00502c60`)
+
+`DAT_00841d8c` (`DATA\LOCAL\Font\<folder>\<font>`, `FUN_005013a0`) and the
+glyph finder `DAT_00841da0`:
+
+| id | folder | finder |
+|---|---|---|
+| 0..5 | Latin | `LAB_00501650` |
+| 6 | JPN | `FUN_00501690` |
+| 7 | KOR | `FUN_00501690` |
+| 8, 9 | CHI | `FUN_00501690` |
+| 10 | LATIN2 | `FUN_00501690` |
+| 11 | CYR | `FUN_00501690` |
+| 12 | LATIN | `LAB_00501650`; FontInGameChat from KOR (`DAT_00841ec6`, `DAT_006dc9d8`) |
+| 13 | Latin | `FUN_00501690` |
+
+`LAB_00501650`: a code up to 0xff indexes the glyph records directly
+(0xe bytes each); a higher code gets record 0. `FUN_00501690`: a binary
+search of the records by their u16 code (frontier-ring.md). It also sets
+three per-language font numbers (`DAT_0072e000`, `DAT_0072e004`,
+`DAT_0072e008`), not traced.
+
+`FUN_005259c0` picks a second folder for `data\local\font\<folder>\default.map`
+(`FUN_00527790`, a "KAMAP" table, not traced): JPN, KOR, LATIN2 for POL,
+CYR for RUS, else LATIN.
+
+## d2d
+
+- `GameData::language` is `FUN_00525150`'s id; the string tables, UI art,
+  credits, fonts and videos use its folders.
+- Not ported: text past Latin-1. d2d's text is Latin-1 bytes indexed as
+  `LAB_00501650` does, so LATIN2, CYR, JPN, KOR and CHI letters past 0x7f
+  don't show (the ponytail in apps/d2d/load.cpp). `default.map`, the font
+  numbers and `CMD\<code>\default.key` (d2d keeps its own defaults) aren't
+  either.

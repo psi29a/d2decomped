@@ -20,6 +20,27 @@ class GapsTests(unittest.TestCase):
         text = "FUN_005005b0, LAB_00589aa0, 0x4b35b0, 0x0045c3e0, 00675360; not 0x10, 12345678 or 0x6e55a01"
         self.assertEqual(gaps.addresses(text), [0x5005b0, 0x589aa0, 0x4b35b0, 0x45c3e0, 0x675360])
 
+    def test_credits_merge_one_person_under_several_names(self):
+        def row(login, commits=0, reported=0, traced=0):
+            return {"login": login, "commits": commits, "reported": reported, "traced": traced}
+        people = {"Bret Curtis": row("psi29a", 30), "psi29a": row("psi29a", 1),            # one login
+                  "DK": row("dvkorolev", 7), "dvkorolev": row(None, reported=14),          # trailer = login
+                  "CascaMori": row("CascaMori", 47), "Casca Mori": row(None, reported=3),  # spaces, case
+                  "Dravis": row(None, 5), "Chuck": row(None, 4)}                           # no match: kept
+        merged = sorted(gaps.merge_people(people).values(), key=lambda person: person["name"])
+        self.assertEqual([(person["name"], person["login"], person["commits"], person["reported"]) for person in merged],
+                         [("Bret Curtis", "psi29a", 31, 0), ("CascaMori", "CascaMori", 47, 3), ("Chuck", None, 4, 0),
+                          ("DK", "dvkorolev", 7, 14), ("Dravis", None, 5, 0)])
+
+    def test_credits_a_login_beats_an_author_name_spelled_like_it(self):
+        def row(login, commits=0, reported=0):
+            return {"login": login, "commits": commits, "reported": reported, "traced": 0}
+        # Author "bob" is alice's account; a later person's login is bob; "Reported-by: bob" is that person.
+        people = {"bob": row("alice", 5), "Robert": row("bob", 1), "Bob": row(None, reported=2)}
+        merged = {person["login"]: person for person in gaps.merge_people(people).values()}
+        self.assertEqual((merged["alice"]["commits"], merged["alice"]["reported"]), (5, 0))
+        self.assertEqual((merged["bob"]["commits"], merged["bob"]["reported"]), (1, 2))
+
     def test_holding_maps_an_address_inside_a_body(self):
         funcs = gaps.Functions([(0x401000, "FUN_00401000", 0x20), (0x401040, "FUN_00401040", 0x10)])
         self.assertEqual(funcs.holding(0x401000), 0x401000)

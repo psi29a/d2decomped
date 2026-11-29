@@ -13,12 +13,19 @@ video-drivers.md):
 1. `Data\Local\Video\New_BLIZ640x480.bik`, then `BlizNorth640x480.bik`.
    The 640x240 versions play in "interlaced" video mode
    (`FUN_0040eb10`), which uses mode 2.
-2. With d2video.mpq, if the D2 intro hasn't been seen (`FUN_0042fa40`):
+2. With no "Diablo II\Aux Battle.net" registry value (`FUN_0042fa40`,
+   which then writes `216.148.246.34`, n = 0x22), with d2video.mpq:
    `%s\video\%s\d2intro%s.bik` (`FUN_00433640`, e.g.
-   `ENG\d2intro640x292.bik`).
-3. Otherwise, for LoD, if its intro hasn't been seen (`FUN_0042fab0`):
-   `D2x_Intro_%s.bik` (`FUN_004334e0`). "Seen" lives in the registry;
-   the code sets a bit in "Diablo II\Aux Battle.net".
+   `ENG\d2intro640x292.bik`). So the D2 intro plays on the first run only.
+3. Otherwise, for LoD (`FUN_00408f20`: d2exp.mpq is there), when the
+   value's n has 0x10 set and 0x80 clear (`FUN_0042fab0`):
+   `D2x_Intro_%s.bik` (`FUN_004334e0`, which then ORs 0x80 into n,
+   0x4335e9). game.exe's own writes never leave n that way:
+   `FUN_00482ca0` (a cinematic seen) writes 0x26 / 0x62 / 0x2a / 0xb2 /
+   0x23 per level, Terror's End and Search for Baal both 0xb2. So the LoD
+   intro plays at startup only after a writer outside game.exe (not
+   traced) sets n. `tools/emu/aux_bnet_bits.py` checks all three
+   functions over every n and the bytes they reach.
 4. Then the frontend.
 
 Playback goes through the renderer's vtable (`+0x38`,
@@ -48,7 +55,9 @@ Cinematics menu (`CinematicsSelection[EXP]` panels).
 ## d2d
 
 - The startup sequence is the one above. "Seen" is kept in
-  `<user dir>/cinematics_seen`.
+  `<user dir>/cinematics_seen`; the byte game.exe would hold for it is
+  `cinematics_bits` (apps/d2d/frontend/cinematics_rules.hpp), so the LoD
+  intro doesn't play at startup.
 - Frames: the 640x480 video mode is shown at 800x600, with the 640x292
   intros letterboxed at 800x365.
 - Audio: an OpenAL streaming source (8 × 4096-frame buffers).
