@@ -33,7 +33,9 @@ but no tile-selection or gameplay result depends on those cache details. There
 is no behaviour to port for this lookup.
 
 Re-check the body and its call paths with
-`python3 tools/ghidra/fn.py 00600710 00600760 00600790 00604a40 0061fae0 0066f240`.
+`python3 tools/ghidra/fn.py 00600710 00600760 00600790 00604a40 0061fae0 0066f240`,
+and run `cd tools/emu && uv run python dt1_cache_helpers.py --exe /path/to/Game.exe --mutation-check`
+(`FUN_00600710` and `FUN_00600760`, 9 + 4 synthetic cases).
 
 ### Header-prefix size
 
@@ -80,8 +82,10 @@ code reports or terminates), but that is damaged-data handling rather than a
 missing stock gameplay rule, and it is not changed here.
 
 Re-check with `python3 tools/ghidra/fn.py 005fdf80 00516e46 00516f85
-00516e84 00600790 0060a390 0060a440` and inspect `FUN_005fdf80`'s return
-arithmetic in the disassembly.
+00516e84 00600790 0060a390 0060a440`, inspect `FUN_005fdf80`'s return
+arithmetic in the disassembly, and run
+`cd tools/emu && uv run python dt1_cache_helpers.py --exe /path/to/Game.exe --mutation-check`
+(`FUN_005fdf80` and `FUN_0060a4c0`, 7 + 4 synthetic cases).
 
 ## Loading and block fixup
 
