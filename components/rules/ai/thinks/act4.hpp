@@ -458,7 +458,7 @@ struct Act4Thinks : Thinker {
     }
 };
 
-inline constexpr auto kAct4Thinks = std::to_array<ThinkRow>({
+inline constexpr ThinkRow kAct4Thinks[] = {
     { "VileMother", &think_as<Act4Thinks, &Act4Thinks::vile_mother> },
     { "VileDog", &think_as<Act4Thinks, &Act4Thinks::vile_dog> },
     { "DoomKnight", &think_as<Act4Thinks, &Act4Thinks::doom_knight> },
@@ -476,6 +476,6 @@ inline constexpr auto kAct4Thinks = std::to_array<ThinkRow>({
     { "UberMephisto", &think_as<Act4Thinks, &Act4Thinks::ubers> },
     { "UberDiablo", &think_as<Act4Thinks, &Act4Thinks::ubers> },
     { "UberBaal", &think_as<Act4Thinks, &Act4Thinks::ubers> },
-});
+};
 
 }  // namespace d2d::rules
