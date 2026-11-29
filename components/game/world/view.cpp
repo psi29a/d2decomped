@@ -48,8 +48,8 @@
 
 namespace d2d::game {
 
-// What a client draws this frame. Another local player is never hostile:
-// no hosted World keeps FUN_004dc440's relation nodes yet.
+// What a client draws this frame. Another player is hostile as our relation
+// flag 8 toward them says (FUN_004dc440).
 auto World::view() const -> View {
         View view;
         view.level = level;
@@ -156,7 +156,8 @@ auto World::view() const -> View {
                         states.push_back(skill->aurastate);
                 view.others.push_back({ player->player, cls, player->character.name, std::uint32_t(player->id),
                                         player->character.appearance ? *player->character.appearance : game_data->starting_gear[std::size_t(cls)],
-                                        player->ghost ? -1 : player->pmode, running(*player), std::move(states), player->ghost, false, false, walk_percent(*player, now),
+                                        player->ghost ? -1 : player->pmode, running(*player), std::move(states), player->ghost,
+                                        actor->relations.get(actor->id, player->id, d2d::rules::kRelationHostile) != 0, false, walk_percent(*player, now),
                                         player->one_shots });
             }
         // FUN_0047a560: any roster record whose relation to the local player has bit 8 (FUN_004dc440(record, local, 8)),
@@ -168,6 +169,21 @@ auto World::view() const -> View {
             if (player->body && player->body->level == level)
                 view.bodies.push_back({ player->body->x, player->body->y, player->body->dir, player->body->gfx, player->id, std::max(player->character.character_class, 0),
                                         player->body->raised, player->body->raisers });
+        const auto roster_row = [&](const Player& player) {
+            if (&player == actor) return;
+            const Level* theirs = level_of(player);
+            // 0x7f's life % (FUN_0053cdf0's FUN_00621f20): stat 6's and the
+            // maximum's whole points, 0 with no whole maximum.
+            const auto& values = player.character.stats.values;
+            const auto most = values[d2d::d2s::kMaxLife] >> 8;
+            const int life = most != 0 ? int((values[d2d::d2s::kLife] >> 8) * 100 / most) : 0;
+            view.roster.push_back({ std::uint32_t(player.id), player.character.name, std::max(player.character.character_class, 0), int(player.character.stats.get(d2d::d2s::kLevel)),
+                                    player.party, same_party(player, *actor) && theirs ? theirs->id : 0, actor->relations.party_state(actor->id, player.id), life,
+                                    actor->relations.get(actor->id, player.id, 0xffff) });
+        };
+        for (const auto& player : players) roster_row(*player);
+        for (const Player* player : elsewhere) roster_row(*player);
+        view.party = actor->party;
         view.ghost = actor->ghost;
         view.all_dead = shared_screen() && !anyone_alive();
         if (level == fight.mon_level) {
