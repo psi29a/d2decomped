@@ -5,6 +5,7 @@
   tools/coverity.py list [--impact High|Medium|Low] [--all]   CID, impact, type, file:line, function
   tools/coverity.py show CID [CID ...]                         each issue's columns, and its line as the scan read it
   tools/coverity.py history                                    every issue the project has had: by checker, place, week
+  tools/coverity.py build-log FILE                             what a scan couldn't read: crashed files, functions dropped
   tools/coverity.py triage CID [CID ...] --as fp|intentional|bug --comment TEXT
 
 Auth, first that's set:
@@ -137,6 +138,30 @@ def source_line(file: str, line: str, commit: str = "") -> str:
     return f"in this checkout ({commit[:9] or 'the scanned commit'} not fetched): {current}"
 
 
+SCAN_ROOT = "/home/runner/work/d2decomped/d2decomped/"         # the workflow's checkout, in the log's paths
+CRASHED = re.compile(r"cov-emit returned with signal \d+ \((\w+)\) for file (\S+)")
+NOT_EMITTED = re.compile(r'"([^"]+)",\s+line\s+(\d+):\s+warning #1563:\s+function\s+"([^"]+)"\s+not\s+emitted')
+FRONT_END = re.compile(r"warning #(\d+)(?:-D)?: ([^\n]+)")
+
+
+def build_log(path: str) -> None:
+    """The coverity-build-log artifact's cov-build log, summed up: a file that crashed the front end
+    isn't analyzed at all, a function it couldn't parse isn't either (the rest of its file is)."""
+    text = pathlib.Path(path).read_text(errors="replace")
+    crashed = sorted({(signal, file.replace(SCAN_ROOT, "")) for signal, file in CRASHED.findall(text)})
+    print(f"{len(crashed)} files the front end crashed on (none of each analyzed):")
+    for signal, file in crashed:
+        print(f"  {file}  ({signal})")
+    dropped = collections.Counter((" ".join(function.split()), "".join(file.split()).replace(SCAN_ROOT, ""), line)
+                                  for file, line, function in NOT_EMITTED.findall(text))   # the log wraps long names
+    print(f"\n{len(dropped)} functions not emitted (each skipped where it was compiled; times seen):")
+    for (function, file, line), seen in dropped.most_common():
+        print(f"  {function}  {file}:{line}  x{seen}")
+    print("\nfront-end warnings, commonest first:")
+    for (number, message), seen in collections.Counter(FRONT_END.findall(text)).most_common(8):
+        print(f"  {seen:>6}  #{number}: {message.strip()[:90]}")
+
+
 def history() -> None:
     """Every first-party issue: open, fixed or triaged, by checker, by place, by the week it arrived."""
     rows = [row for row in search(every=True) if not row["displayFile"].startswith(THIRD_PARTY)]
@@ -180,6 +205,8 @@ def main() -> None:
     listing.add_argument("--impact")
     listing.add_argument("--all", action="store_true", help="triaged ones too")
     commands.add_parser("history")
+    log = commands.add_parser("build-log")
+    log.add_argument("path")
     show = commands.add_parser("show")
     show.add_argument("cids", type=int, nargs="+")
     triage = commands.add_parser("triage")
@@ -200,6 +227,8 @@ def main() -> None:
             print("   ", source_line(row["displayFile"], row.get("lineNumber", ""), commit))
     elif args.command == "history":
         history()
+    elif args.command == "build-log":
+        build_log(args.path)
     else:
         call("PUT", "/api/v2/issues/triage", {"triageStoreName": triage_store()},
              {"cids": args.cids, "attributeValuesList": [{"attributeName": "Classification", "attributeValue": CLASSIFICATIONS[args.classification]},

@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Run with: python3 -m unittest tools/test_coverity.py (no Coverity credentials needed)"""
+import contextlib
 import importlib.util
+import io
 import subprocess
 import tempfile
 import unittest
@@ -33,6 +35,23 @@ class SourceLineTests(unittest.TestCase):
                 self.assertEqual(coverity.source_line("/tests/gone.cpp", "1"), "(not in this checkout)")
             finally:
                 coverity.REPO = saved
+
+
+class BuildLogTests(unittest.TestCase):
+    def test_crashes_and_dropped_functions(self):
+        log = ('WARNING: cov-emit returned with signal 11 (SIGSEGV) for file /home/runner/work/d2decomped/d2decomped/apps/d2d/main.cpp (TU 154)\n'
+               '"/home/runner/work/d2decomped/d2decomped/components/rules/ai/thinks.cpp",\n'
+               '          line 22: warning #1563: function "d2d::rules::think_row" not emitted,\n'
+               '          consider modeling it\n')
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory, "build-log.txt")
+            path.write_text(log)
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                coverity.build_log(str(path))
+        self.assertIn("1 files the front end crashed on", out.getvalue())
+        self.assertIn("  apps/d2d/main.cpp  (SIGSEGV)", out.getvalue())
+        self.assertIn("  d2d::rules::think_row  components/rules/ai/thinks.cpp:22  x1", out.getvalue())
 
 
 if __name__ == "__main__":
