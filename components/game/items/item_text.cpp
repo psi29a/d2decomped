@@ -5,6 +5,7 @@
 #include "character.hpp"
 #include "gamedata.hpp"
 
+#include <combat.hpp>
 #include <d2s.hpp>
 #include <d2s_items.hpp>
 #include <drink.hpp>
@@ -478,11 +479,10 @@ std::vector<TextLine> item_lines(const GameData& game_data, const d2d::d2s::Item
             out.push_back({ head + numbers, kTxtWhite, head.size(), missile.etype >= 0 && missile.etype < 5 ? kElementColour[std::size_t(missile.etype)] : kTxtWhite });
         }
     } else if (weapon) {
-        auto base_damage = [&](std::size_t index) {
-            int value = desc.dam[index];
-            if (item.quality == 1 && value) value = std::max(value * 3 / 4, index % 2 ? 2 : 1);
-            if (item.ethereal) value = value * 3 / 2;
-            return value;
+        auto base_damage = [&](std::size_t index) {   // the weapon's stats as it holds them (rules::weapon_base_damage)
+            const std::size_t pair = index / 2;
+            const auto [low_end, high_end] = d2d::rules::weapon_base_damage(desc.dam[pair * 2], desc.dam[pair * 2 + 1], item.quality == 1, item.ethereal, pair == 2, item.fresh, throwable);
+            return index % 2 ? high_end : low_end;
         };
         auto damage = [&](int kind, bool max_over_min, int label, bool blue_mods) {
             static constexpr int kStat[3][2] = { { d2d::d2s::kMinDamage, d2d::d2s::kMaxDamage },

@@ -776,10 +776,12 @@ auto Fight::player_shots(std::uint32_t now_ms) -> void {
 // the target point once the skill entry's +0x18 is set; the first do after a fresh start only sets it. A
 // player's then files the next do a tick on (FUN_00553c70(game, unit, 1): the mode's start, so its end
 // too, one tick later, its events filed again from there; tools/emu run: the do's marker a tick on, the
-// end event pushed with it), so the cast stands on its do frame and flames each tick.
-// ponytail: game.exe's player branch re-files the do with no end of its own; what stops a released
-// channel there isn't traced. d2d stops the dos when the state's list (Hero::burning) runs out, and the
-// sequence's frames after the do then play out.
+// end event pushed with it), so the cast stands on its do frame and flames each tick. The re-filed do
+// has no end of its own: the server start's list (FUN_005c8e30, state 0xc, 6 frames a renewal) ends
+// through LAB_005c8bf0, which turns the state off and sets unit flag 0x40 (+0xc4); the mode's action
+// (FUN_00580460, modes 7, 8, 10..16 and 18) then skips the do runner (FUN_0056fc50 at 0x5804e2) for an
+// event 1 / 2 with that flag set (0x5804c2), so no do re-files it and the sequence's frames after the
+// do play out. d2d: the dos stop once Hero::burning runs out (player_shots).
 auto Fight::breath_do(const d2d::rules::Skill& skill, std::uint32_t now_ms) -> void {
         actor->last_frame = int(now_ms / 40);          // this tick's do: no second one from player_shots
         actor->player.mode_ms += 40;                   // FUN_00553c70(.., 1)
@@ -1674,29 +1676,35 @@ auto Fight::enemy_pulse(const d2d::rules::Skill& skill, int lvl, const d2d::rule
 // A monster here is no side of the player's, so a friendly aura's never
 // does (0x12003 needs an ally: FUN_00554de0). (from_x, from_y): the
 // walk's own unit, where the line (0x200) starts.
-auto Fight::aura_takes(const d2d::rules::Skill& skill, const Monster& monster, float from_x, float from_y) const -> bool {
-        return filter_takes(skill.aura_filter, monster, from_x, from_y);
+auto Fight::aura_takes(const d2d::rules::Skill& skill, const Monster& monster, float from_x, float from_y, bool ally) const -> bool {
+        return filter_takes(skill.aura_filter, monster, from_x, from_y, ally);
     }
 
 // 0x20000 (in melee, FUN_00622c40) and 0x80000 (not in state 0x56)
 // aren't filled in: none of 1.14d's 357 Skills.txt rows has either in
 // its aurafilter, nor do the two filters written out here (0xa783,
 // 0x8783).
-auto Fight::filter_takes(std::uint32_t filter, const Monster& monster, float from_x, float from_y) const -> bool {
+// `ally`: the monster is the caster's side (FUN_00554de0 stands a monster for its owner: a pet of the party).
+auto Fight::filter_takes(std::uint32_t filter, const Monster& monster, float from_x, float from_y, bool ally) const -> bool {
         if (monster.type < 0 || std::size_t(monster.type) >= game_data->monsters.types.size()) return false;
         const auto& type_info = game_data->monsters.types[std::size_t(monster.type)];
         const bool npc = std::size_t(monster.type) < game_data->mon_is_npc.size() && game_data->mon_is_npc[std::size_t(monster.type)];
-        // The line (0x200) only when asked: FUN_0064e260 from the walk's unit to it, mask 4, as in_reach's.
-        auto clear_line = [&] {
-            if ((filter & d2d::rules::aura_filter::kClearLine) == 0 || !level) return true;
-            auto sub = [](float cells) { return int(std::floor(cells * 5)); };
-            const auto wall = [this](int at_x, int at_y) { return level->blocked((float(at_x) + 0.5f) / 5, (float(at_y) + 0.5f) / 5, 0x04); };
-            return !d2d::rules::sight_blocked(sub(from_x), sub(from_y), 0, sub(monster.unit.x), sub(monster.unit.y), 0, wall);
-        };
         return d2d::rules::aura_walk_takes(filter, { .dead = !monster.alive() && monster.mode == "DD", .dying = !monster.alive() && monster.mode != "DD",
                                                      .undead = type_info.undead, .boss = type_info.boss_column, .prime_evil = type_info.prime_evil,
-                                                     .ally = false, .npc = npc, .unit_flag_4 = monster.targetable(), .unit_flag_8 = monster.targetable(),
-                                                     .in_town = in_town(level), .clear_line = clear_line() });
+                                                     .ally = ally, .npc = npc, .unit_flag_4 = monster.targetable(), .unit_flag_8 = monster.targetable(),
+                                                     .in_town = in_town(level), .clear_line = filter_line(filter, from_x, from_y, monster.unit.x, monster.unit.y) });
+    }
+
+auto Fight::player_takes(std::uint32_t filter, float x, float y, bool dead, bool ally, float from_x, float from_y) const -> bool {
+        return d2d::rules::aura_walk_takes(filter, { .player = true, .dead = dead, .ally = ally, .in_town = in_town(level), .clear_line = filter_line(filter, from_x, from_y, x, y) });
+    }
+
+// The line (0x200) only when asked: FUN_0064e260 from the walk's unit to it, mask 4, as in_reach's.
+auto Fight::filter_line(std::uint32_t filter, float from_x, float from_y, float to_x, float to_y) const -> bool {
+        if ((filter & d2d::rules::aura_filter::kClearLine) == 0 || !level) return true;
+        auto sub = [](float cells) { return int(std::floor(cells * 5)); };
+        const auto wall = [this](int at_x, int at_y) { return level->blocked((float(at_x) + 0.5f) / 5, (float(at_y) + 0.5f) / 5, 0x04); };
+        return !d2d::rules::sight_blocked(sub(from_x), sub(from_y), 0, sub(to_x), sub(to_y), 0, wall);
     }
 
 auto Fight::in_aura(const Monster& monster) -> bool {

@@ -4,6 +4,7 @@
 #include "world.hpp"
 
 #include "ai.hpp"
+#include "ai/units.hpp"
 #include "character.hpp"
 #include "effect_policy.hpp"
 #include "fight.hpp"
@@ -21,6 +22,7 @@
 #include <light.hpp>
 #include <merc.hpp>
 #include <monsters.hpp>
+#include <player_relations.hpp>
 #include <quests.hpp>
 #include <rules.hpp>
 #include <skills.hpp>
@@ -35,6 +37,7 @@
 #include <exception>
 #include <expected>
 #include <format>
+#include <iterator>
 #include <memory>
 #include <optional>
 #include <span>
@@ -75,12 +78,29 @@ auto World::view() const -> View {
         view.pmode_until = actor->pmode_until; view.knocked = actor->knock.has_value(); view.fhr = actor->player_combat.fhr;
         view.walk_percent = walk_percent(*actor, now);
         view.stance_rate = std::clamp(actor->other_rate, 15, 175);
+        view.armor_pool = actor->absorb_pool * 256 + actor->absorb_frac; view.armor_max = actor->absorb_max;
         view.seq.assign(actor->seq.begin(), actor->seq.end()); view.seq_frame_ms = actor->seq_frame_ms; view.seq_loop = actor->seq_loop;
         view.gfx = fight.gfx();
+        // The friendly auras over a unit (do 65, FUN_005cf010) from every player here: its own, its merc's and its
+        // totems', each its aurafilter takes on that unit (FUN_0056b7e0 -> FUN_0056b3e0) as `owner`'s side. FUN_00554de0
+        // stands a pet or merc for its owner; two players are one side when the same or in one party.
+        const auto allied = [](const Player& one, const Player& other) { return &one == &other || (one.party >= 0 && one.party == other.party); };
+        const auto states_over = [&](float x, float y, int own_aura, const Player& owner, const Monster* pet, bool dead) {
+            std::vector<Fight::AuraOn> auras;
+            for (const auto& source : players)
+                if (here(*source)) {
+                    const bool ally = allied(*source, owner);
+                    auto found = fight.auras_of(*source, x, y, false, [&](const d2d::rules::Skill& skill, float from_x, float from_y) {
+                        return pet ? fight.aura_takes(skill, *pet, from_x, from_y, ally) : fight.player_takes(skill.aura_filter, x, y, dead, ally, from_x, from_y);
+                    });
+                    std::ranges::move(found, std::back_inserter(auras));
+                }
+            return fight.aura_states_of(own_aura, auras);
+        };
         if (actor->merc && actor->merc_npc) {
             view.merc = View::Merc{ actor->merc->unit, actor->merc_npc, actor->merc->mode, 0, actor->merc->one_shots, {} };
             if (actor->merc->alive() && actor->merc->mode != "DT")   // its own aura runs while it lives (Fight::auras_at)
-                view.merc->states = fight.aura_states_on(actor->merc->unit.x, actor->merc->unit.y, actor->merc_aura);
+                view.merc->states = states_over(actor->merc->unit.x, actor->merc->unit.y, actor->merc_aura, *actor, &*actor->merc, false);
             const auto fighter = fight.merc_fighter();
             view.merc->fhr = fighter.fhr;
             const auto gear = fight.merc_gear();
@@ -103,21 +123,26 @@ auto World::view() const -> View {
                 const auto* skill = game_data->skills.get(pet.skill);
                 view.pets.push_back({ pet.monster.npc, pet.monster.unit, pet.monster.mode, skill ? std::string_view(skill->pettype) : std::string_view{},
                                       std::clamp(pet.monster.hit_points * 100 / std::max(pet.monster.stats.hit_points, 1), 0, 100),
-                                      pet.monster.one_shots });
+                                      pet.monster.one_shots, 0,
+                                      pet.monster.alive() ? states_over(pet.monster.unit.x, pet.monster.unit.y, pet.aura, *actor, &pet.monster, false) : std::vector<std::string_view>{},
+                                      pet.monster.id });
             }
         for (const auto& player : players) {                  // the party's mercs and summons, as ours
             if (player.get() == actor || !here(*player)) continue;   // split levels: this level's party
-            // ponytail: a party merc's aura states (and the other players' in View::others) aren't
-            // worked out: Fight::aura_states_on reads the acting player's auras alone. Nor are
-            // the summons' (View::pets): a skeleton in the player's Might wears no state.
-            if (player->merc && player->merc_npc)                  // its life isn't shown (our own pets' portraits only)
+            if (player->merc && player->merc_npc) {                // its life isn't shown (our own pets' portraits only)
+                const bool live = player->merc->alive() && player->merc->mode != "DT";
                 view.party_pets.push_back({ player->merc->npc, player->merc->unit, player->merc->mode, "hireable", 100, {},
-                                            int(fight.merc_gear(*player).sum[std::size_t(d2d::d2s::kFasterGetHitRate)]) });
+                                            int(fight.merc_gear(*player).sum[std::size_t(d2d::d2s::kFasterGetHitRate)]),
+                                            live ? states_over(player->merc->unit.x, player->merc->unit.y, player->merc_aura, *player, &*player->merc, false) : std::vector<std::string_view>{},
+                                            player->merc->id });
+            }
             for (const auto& pet : player->pets)
                 if (pet.where == level) {
                     const auto* skill = game_data->skills.get(pet.skill);
                     view.party_pets.push_back({ pet.monster.npc, pet.monster.unit, pet.monster.mode, skill ? std::string_view(skill->pettype) : std::string_view{},
-                                                std::clamp(pet.monster.hit_points * 100 / std::max(pet.monster.stats.hit_points, 1), 0, 100) });
+                                                std::clamp(pet.monster.hit_points * 100 / std::max(pet.monster.stats.hit_points, 1), 0, 100), pet.monster.one_shots, 0,
+                                                pet.monster.alive() ? states_over(pet.monster.unit.x, pet.monster.unit.y, pet.aura, *player, &pet.monster, false) : std::vector<std::string_view>{},
+                                                pet.monster.id });
                 }
         }
         // Run on draws RN only while they walk and have stamina (FUN_0057f090), as our own player.
@@ -125,14 +150,20 @@ auto World::view() const -> View {
         for (const auto& player : players)                    // the others in the game, as their client draws them
             if (player.get() != actor && here(*player)) {
                 const int cls = std::max(player->character.character_class, 0);
-                std::vector<std::string_view> states;
+                auto states = states_over(player->player.x, player->player.y, player->aura, *player, nullptr, player->ghost);
                 for (const auto& state : player->self_states)
-                    if (const auto* skill = now < state.until ? game_data->skills.get(state.skill) : nullptr) states.push_back(skill->aurastate);
+                    if (const auto* skill = now < state.until ? game_data->skills.get(state.skill) : nullptr; skill && !std::ranges::contains(states, std::string_view(skill->aurastate)))
+                        states.push_back(skill->aurastate);
                 view.others.push_back({ player->player, cls, player->character.name, std::uint32_t(player->id),
                                         player->character.appearance ? *player->character.appearance : game_data->starting_gear[std::size_t(cls)],
                                         player->ghost ? -1 : player->pmode, running(*player), std::move(states), player->ghost, false, false, walk_percent(*player, now),
                                         player->one_shots });
             }
+        // FUN_0047a560: any roster record whose relation to the local player has bit 8 (FUN_004dc440(record, local, 8)),
+        // wherever that player is.
+        view.hostile_to_us = std::ranges::any_of(players, [&](const auto& player) {
+            return player.get() != actor && player->relations.get(player->id, actor->id, d2d::rules::kRelationHostile) != 0;
+        });
         for (const auto& player : players)
             if (player->body && player->body->level == level)
                 view.bodies.push_back({ player->body->x, player->body->y, player->body->dir, player->body->gfx, player->id, std::max(player->character.character_class, 0),
@@ -201,7 +232,7 @@ auto World::view() const -> View {
                                      dismiss_effects && state.instance != 0 && skill && dismissible_self_effect(skill->name) });
         }
         view.aura = actor->aura;
-        view.aura_states = fight.aura_states_on(actor->player.x, actor->player.y, actor->aura);
+        view.aura_states = states_over(actor->player.x, actor->player.y, actor->aura, *actor, nullptr, actor->ghost);
         view.gold_lost = int(actor->gold_lost);
         view.hand_status = actor->hand_status;
         for (const auto& state : actor->self_states) view.buffs.push_back(state.skill);

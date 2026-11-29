@@ -5,9 +5,11 @@
 // a monster that isn't the caster's, nor an npc; Holy Fire (0xa783) takes
 // the living in a clear line; Sanctuary (0xe786) undead that aren't
 // bosses; Holy Freeze (0x4a283) no prime evil. Then game.exe's answers
-// (tests/aura_filter_cases.inc, tools/emu/aura_filter.py).
+// (tests/aura_filter_cases.inc, tools/emu/aura_filter.py), and on a player
+// (tests/aura_filter_player_cases.inc, its --player run): 0x1 for 0x2, mode
+// 0x11 dead, no monster tests.
 //
-//   test_aura_filter [cases.tsv]   with a case file, prints each case and d2d's answer
+//   test_aura_filter [--player] [cases.tsv]   with a case file, prints each case and d2d's answer
 #include <aura_filter.hpp>
 
 #include <cassert>
@@ -18,6 +20,7 @@
 #include <initializer_list>
 #include <sstream>
 #include <string>
+#include <string_view>
 
 using d2d::rules::aura_filter_takes;
 using d2d::rules::aura_walk_takes;
@@ -31,13 +34,17 @@ const Case kCases[] = {
 #include "aura_filter_cases.inc"
 };
 
-AuraFilterMonster monster_of(const Case& one) {
-    return { .dead = one.mode == 2, .dying = one.mode == 1, .undead = one.undead != 0, .boss = one.boss != 0, .prime_evil = one.prime != 0,
+const Case kPlayerCases[] = {
+#include "aura_filter_player_cases.inc"
+};
+
+AuraFilterMonster monster_of(const Case& one, bool player = false) {
+    return { .player = player, .dead = one.mode == 2, .dying = one.mode == 1, .undead = one.undead != 0, .boss = one.boss != 0, .prime_evil = one.prime != 0,
              .ally = one.ally != 0, .npc = one.npc != 0, .unit_flag_4 = one.flag4 != 0, .unit_flag_8 = one.flag8 != 0, .in_town = one.town != 0,
              .in_melee = one.melee != 0, .just_hit = one.just_hit != 0, .clear_line = one.line != 0 };
 }
 
-int print_cases(const char* path) {
+int print_cases(const char* path, bool player) {
     std::ifstream input(path);
     if (!input) {
         std::fprintf(stderr, "test_aura_filter: can't read %s\n", path);
@@ -58,7 +65,7 @@ int print_cases(const char* path) {
         }
         one.filter = std::uint32_t(filter);
         std::printf("%lld %lld %d %d %d %d %d %d %d %d %d %d %d %d %d\n", seq, filter, one.mode, one.undead, one.boss, one.prime, one.ally, one.npc,
-                    one.flag4, one.flag8, one.town, one.melee, one.just_hit, one.line, int(aura_filter_takes(one.filter, monster_of(one))));
+                    one.flag4, one.flag8, one.town, one.melee, one.just_hit, one.line, int(aura_filter_takes(one.filter, monster_of(one, player))));
     }
     if (input.bad() || !input.eof()) {
         std::fprintf(stderr, "test_aura_filter: %s: read error after line %d\n", path, line_number);
@@ -70,7 +77,8 @@ int print_cases(const char* path) {
 }  // namespace
 
 int main(int argc, char** argv) try {
-    if (argc > 1) return print_cases(argv[1]);
+    if (argc > 2 && std::string_view(argv[1]) == "--player") return print_cases(argv[2], true);
+    if (argc > 1) return print_cases(argv[1], false);
     constexpr std::uint32_t kMight = 0x12003, kMeditation = 0x12001, kHolyFire = 0xa783, kConviction = 0xa583, kHolyFreeze = 0x4a283, kSanctuary = 0xe786;
     constexpr std::uint32_t kRedemption = 0x1102, kStaticField = 0x8783;
     const AuraFilterMonster zombie{ .undead = true };
@@ -125,6 +133,19 @@ int main(int argc, char** argv) try {
         }
         ++checked;
     }
+    for (const auto& one : kPlayerCases) {
+        if (aura_filter_takes(one.filter, monster_of(one, true)) != (one.taken != 0)) {
+            std::fprintf(stderr, "test_aura_filter: a player, filter %#x mode %d: game.exe %d\n", one.filter, one.mode, one.taken);
+            return 1;
+        }
+        ++checked;
+    }
+    // A player: Might (0x12003) takes an ally, living; Holy Fire (0xa783 has 0x1) a hostile one; an npc byte isn't read.
+    assert(aura_filter_takes(kMight, AuraFilterMonster{ .player = true, .ally = true, .npc = true }));
+    assert(!aura_filter_takes(kMight, AuraFilterMonster{ .player = true }) && aura_filter_takes(kHolyFire, AuraFilterMonster{ .player = true }));
+    assert(!aura_filter_takes(kHolyFire, AuraFilterMonster{ .player = true, .ally = true }) && !aura_filter_takes(kSanctuary, AuraFilterMonster{ .player = true }));
+    assert(!aura_filter_takes(kMight, AuraFilterMonster{ .player = true, .dead = true, .ally = true }));
+    assert(aura_filter_takes(0x12003, AuraFilterMonster{ .player = true, .undead = true, .boss = true, .ally = true }));
     std::printf("ok: %d cases from game.exe\n", checked);
     return 0;
 } catch (const std::exception& error) {

@@ -650,6 +650,9 @@ auto World::act5_quest_step() -> void {
     }
 
 auto World::act5_update(std::uint32_t now_ms) -> void {
+        // Nihlathak's think's quest step (FUN_0058bc40): any of his units that thought since.
+        for (auto& monster : fight.monsters)
+            if (std::exchange(monster.quest_think, false) && !hosted_quests) betrayal.nihlathak_think();
         if (hosted_quests) return;
         rescue_update(now_ms);
         prison_update(now_ms);
@@ -657,13 +660,13 @@ auto World::act5_update(std::uint32_t now_ms) -> void {
         eve_update(now_ms);
         // A log moved with flag 1 (FUN_00544300): sent again (S->C 0x5d) to each player its record's callback
         // passes (FUN_00586c80, FUN_005879d0, FUN_00588eb0, FUN_0058aea0, FUN_0058be20, FUN_0058d770).
-        for (auto [news, quest] : { std::pair{ &siege.news, d2d::rules::SiegeQuest::kQuest }, { &rescue.news, d2d::rules::RescueQuest::kQuest },
-                                    { &prison.news, d2d::rules::PrisonQuest::kQuest }, { &betrayal.news, d2d::rules::BetrayalQuest::kQuest },
-                                    { &rite.news, d2d::rules::RiteQuest::kQuest }, { &eve.news, d2d::rules::EveQuest::kQuest } })
+        for (auto [news, quest, log] : { std::tuple{ &siege.news, d2d::rules::SiegeQuest::kQuest, &siege.log }, { &rescue.news, d2d::rules::RescueQuest::kQuest, &rescue.log },
+                                    { &prison.news, d2d::rules::PrisonQuest::kQuest, &prison.log }, { &betrayal.news, d2d::rules::BetrayalQuest::kQuest, &betrayal.log },
+                                    { &rite.news, d2d::rules::RiteQuest::kQuest, &rite.log }, { &eve.news, d2d::rules::EveQuest::kQuest, &eve.log } })
             if (std::exchange(*news, false))
                 for (auto& player : players) {
                     const auto difficulty = std::size_t(std::clamp(player->character.header.active_difficulty(), 0, 2));
-                    if (d2d::rules::quest_log_goes_to(player->character.header.quests[difficulty], quest)) player->events.push_back(ev::QuestNews{ quest });
+                    if (d2d::rules::quest_log_goes_to(player->character.header.quests[difficulty], quest)) player->events.push_back(ev::QuestNews{ quest, *log });
                 }
     }
 

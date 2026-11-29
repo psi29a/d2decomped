@@ -388,6 +388,10 @@ struct BetrayalQuest {
     static constexpr int kLogTicks = 8;
     bool killed(QuestBits& quest_bits, bool about);
     void log_timer() { if (log != 4) { log = 4; news = true; } }
+    // Nihlathak's think (FUN_005ee5d0 -> FUN_0058bc40, each think): open and the log under 3, the log 3 sent
+    // (0x58bc6d, FUN_00544300 flag 1; FUN_0058aea0 is quest_log_goes_to's filter). Its record +0x14 cleared there,
+    // as at every send of this record, has no field here.
+    void nihlathak_think() { if (open && log < 3) { log = 3; news = true; } }
     bool timer_set = false;        // data +0x85
     // Anya's talk closes: the log 1 after 20137; true when her portal to the temple is to open.
     bool talk_closed(int npc);

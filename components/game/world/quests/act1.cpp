@@ -21,6 +21,7 @@
 #include <quests_act5.hpp>
 #include <rules.hpp>
 #include <string_view>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -210,14 +211,14 @@ auto World::act1_quest_step() -> void {
 // A log moved with flag 1 (FUN_00544300): sent (S->C 0x5d) to each player its record's callback passes
 // (rules::quest_log_goes_to: each player's own bits, not the lead's alone), for each of act 1's six records.
 auto World::act1_update() -> void {
-        const std::pair<int, bool*> records[] = { { d2d::rules::DenQuest::kQuest, &den.news }, { d2d::rules::BurialQuest::kQuest, &burial.news },
-                                                  { d2d::rules::ToolsQuest::kQuest, &tools.news }, { d2d::rules::CainQuest::kQuest, &cain.news },
-                                                  { d2d::rules::TowerQuest::kQuest, &tower.news }, { d2d::rules::AndyQuest::kQuest, &andy.news } };
-        for (const auto& [quest, news] : records) {
+        const std::tuple<int, bool*, const int*> records[] = { { d2d::rules::DenQuest::kQuest, &den.news, &den.log }, { d2d::rules::BurialQuest::kQuest, &burial.news, &burial.log },
+                                                  { d2d::rules::ToolsQuest::kQuest, &tools.news, &tools.log }, { d2d::rules::CainQuest::kQuest, &cain.news, &cain.log },
+                                                  { d2d::rules::TowerQuest::kQuest, &tower.news, &tower.log }, { d2d::rules::AndyQuest::kQuest, &andy.news, &andy.log } };
+        for (const auto& [quest, news, log] : records) {
             if (!std::exchange(*news, false)) continue;
             for (auto& player : players) {
                 const auto difficulty = std::size_t(std::clamp(player->character.header.active_difficulty(), 0, 2));
-                if (d2d::rules::quest_log_goes_to(player->character.header.quests[difficulty], quest)) player->events.push_back(ev::QuestNews{ quest });
+                if (d2d::rules::quest_log_goes_to(player->character.header.quests[difficulty], quest)) player->events.push_back(ev::QuestNews{ quest, *log });
             }
         }
     }

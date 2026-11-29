@@ -522,8 +522,9 @@ the automap up (UI 10, `FUN_004538d0`) at bottom 0x8c, or 0xb7 when
 d2d: `rules::durability_slot` / `durability_icons`
 (durability_alert.hpp), built each frame in `ClientSession::draw` and
 drawn by `draw_durability_icons` (panels.cpp) before the automap. The
-hostile shift isn't ported: d2d keeps only the local player's relation
-flags toward others (netgame's 0x8c), not theirs toward us.
+hostile shift reads `View::hostile_to_us`: the host's relations, any
+player's bit 8 toward ours (`FUN_0047a560`'s `FUN_004dc440(record, local,
+8)`), on the wire with the View (`test_hostility_world`).
 
 **Stamina** (server). Regen `FUN_00580500` each frame (`FUN_00580810`
 event 3, after life `FUN_00580610` and mana `FUN_005806f0`): by mode

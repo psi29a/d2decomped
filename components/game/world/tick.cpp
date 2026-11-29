@@ -328,6 +328,9 @@ auto World::stamina_frame() -> void {
 
 // Runs one game frame with these orders; it also steps the day and the environment's
 // intensity for the player's act and level (FUN_0061bb80).
+// The client runs the look for its own player's level only (split levels: a lead elsewhere looks at nothing here).
+auto World::look_viewer() const -> const UnitState* { return here(lead()) ? &lead().player : nullptr; }
+
 auto World::tick(std::span<const Order> orders, std::uint32_t now_ms, std::uint32_t last_ms) -> void {
         // The day moves a frame a tick (40 ms); a stall doesn't fast-forward it.
         if (now_ms - day_at > 1000) day_at = now_ms;
@@ -622,9 +625,9 @@ auto World::tick_level(std::span<const Order> orders, std::uint32_t now_ms, std:
                 // ItemMode.cpp's server moves end with FUN_0055dbc0: a hand's or body
                 // slot's item off (FUN_00560cd0) or on (FUN_005606b0 ..), into the
                 // inventory (FUN_00560200), the weapon switch (FUN_005616a0), a mend
-                // (FUN_0055f900).
-                if (std::holds_alternative<cmd::ToBody>(command) || std::holds_alternative<cmd::ToCursor>(command) || std::holds_alternative<cmd::ToGrid>(command)
-                    || std::holds_alternative<cmd::SwapWeapons>(command) || std::holds_alternative<cmd::Buy>(command) || std::holds_alternative<cmd::Sell>(command)
+                // (FUN_0055f900); d2d's EquipFromBag is a body slot's item on.
+                if (std::holds_alternative<cmd::ToBody>(command) || std::holds_alternative<cmd::EquipFromBag>(command) || std::holds_alternative<cmd::ToCursor>(command)
+                    || std::holds_alternative<cmd::ToGrid>(command) || std::holds_alternative<cmd::SwapWeapons>(command) || std::holds_alternative<cmd::Buy>(command) || std::holds_alternative<cmd::Sell>(command)
                     || std::holds_alternative<cmd::Repair>(command))
                     settle_requirements(*game_data, actor->character);
                 // A body slot's item off or on and the weapon switch then run the hand-skill
@@ -846,7 +849,7 @@ auto World::tick_level(std::span<const Order> orders, std::uint32_t now_ms, std:
                 if (const int pick = d2d::rules::npc_visitor_pick(int(std::floor(npc_states[i].x * 5)), int(std::floor(npc_states[i].y * 5)), candidates[i]); pick >= 0)
                     visitors[i] = &players[std::size_t(pick)]->player;
         }
-        npc_patrol(*game_data, *level, npc_states, talking, now_ms, elapsed, crowd, visitors, arcane.guard_state == 2, fight.monsters);
+        npc_patrol(*game_data, *level, npc_states, talking, now_ms, elapsed, crowd, visitors, arcane.guard_state == 2, fight.monsters, look_viewer());
         for (std::size_t i = 0; i < npc_states.size() && i < level->npcs.size(); ++i)
             if (std::exchange(npc_states[i].greets, false)) {   // unit sound 0x12 to the visitor, at its spot
                 const UnitState& heard = visitors[i] ? *visitors[i] : lead().player;

@@ -60,6 +60,12 @@ int main() try {
     assert(declarer.relations.get(declarer.id, target.id, d2d::rules::kRelationHostile) == 0);
     assert(target.relations.get(target.id, declarer.id, d2d::rules::kRelationHostile) == 8);
     assert(declarer.hostile_at == now_ms + 1);
+    // The declarer's View: a player hostile to us (FUN_0047a560: the target's bit 8 toward the declarer), till it's cleared.
+    assert(world.view().hostile_to_us);
+    target.relations.set(target.id, declarer.id, d2d::rules::kRelationHostile, false);
+    assert(world.view().hostile_to_us);                               // the target's party member still is
+    member.relations.set(member.id, declarer.id, d2d::rules::kRelationHostile, false);
+    assert(!world.view().hostile_to_us);
     std::puts("OK: hosted hostility reaches relation nodes, target party and portal closure");
     return 0;
 } catch (const std::exception& error) {

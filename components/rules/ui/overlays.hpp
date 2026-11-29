@@ -2,7 +2,9 @@
 #pragma once
 
 #include <algorithm>
+#include <array>
 #include <cstdint>
+#include <functional>
 #include <span>
 #include <vector>
 
@@ -80,6 +82,35 @@ template <class Active> void aura_overlays_tick(std::vector<AuraOverlay>& list, 
         ++index;
     }
 }
+
+// Bone Armor's and Cyclone Armor's layers: their States setfunc (6: FUN_004d8b90, 8: FUN_004d8e60) runs
+// as the pool (stat 0x84) changes, a tier 1..3 of it against its max (0x85) kept as stat 0x163, and
+// adds or removes overlays by it; FUN_00470c30 then ticks them (kinds 3 loop, 4 a cast that turns into its
+// two rows, 7 a delay that adds Bone Armor's cast again). tools/emu/armor_overlays.py runs both.
+int armor_tier(int pool, int max);
+// A set function's calls in order, as the oracle records them: the tier written, a row removed (the
+// unit's first overlay of it, FUN_004d8660 / FUN_0046f0c0), an overlay added (FUN_00470390).
+struct ArmorCall {
+    enum class Kind : std::uint8_t { kTier, kRemove, kAdd } what = Kind::kTier;
+    int kind = 0, row = -1, p5 = -1, p6 = -1;   // kTier: row is the tier
+    bool operator==(const ArmorCall&) const = default;
+};
+// `rows`: the state's overlay1..4 and castoverlay as Overlay.txt rows (-1 none); `old_tier` its 0x163.
+std::vector<ArmorCall> armor_calls(bool bone, const std::array<int, 5>& rows, int pool, int max, int old_tier);
+// A unit's overlay nodes of these kinds, newest first (its list at +0x2c): counter in 256ths of a frame.
+struct OverlayNode { int kind = 0, row = -1, p5 = -1, p6 = -1, counter = 0; };
+struct OverlayTiming { int frames = 1, rate = 16, one_of_n = 1; };   // Overlay.txt Frames, AnimRate, 1ofN
+using OverlayTimings = std::function<OverlayTiming(int row)>;
+// A removal (FUN_004d8660): for each of `one_of_n` rows from `row` on, the first node from the head of that row, or
+// a kind 4 / 9 naming it; row -1 none. Newest first in `nodes`.
+void remove_overlay(std::vector<OverlayNode>& nodes, int row, int one_of_n);
+struct ArmorOverlays {
+    int tier = 0;                           // stat 0x163 (0 on a new state list)
+    std::vector<OverlayNode> nodes;
+    // The set function on a pool change, then one client tick.
+    void stage(bool bone, const std::array<int, 5>& rows, int pool, int max, const OverlayTimings& timing);
+    void tick(const OverlayTimings& timing);
+};
 
 // A quest balloon begins when its alert appears, independent of the NPC's
 // current animation and the other NPCs' balloons.

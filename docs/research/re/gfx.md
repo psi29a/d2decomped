@@ -258,6 +258,21 @@ Changelog of what the checks changed in the rows above (each is also applied to 
 - `FUN_0046ee80` is `FUN_0046e300`'s caller for items: the overlays are drawn at the cel centre (half its width and height) with match 0 and mode 0xff; a failed request or load, or an off-screen cel, returns 0 before anything is drawn.
 - `FUN_004db7b0` returns 0 for a type above 6 and for type 5 (warp), and for the player / monster / object layer scan stops at the first layer value of 16 or more; the item class out pointer is written -1 first and set only when `FUN_00633640` finds the armour code.
 
+Overlay kinds at their wrap in `FUN_00470c30` (the counter `+0x18` past the frames `+0x1c`, the jump table at
+0x470e9c by kind - 1): 1, 3 and 8 loop (0x470e2a); 2 ends a tick on; 4 is removed for kind 3 overlays of its `+8`
+then its `+0xc` (0x470d7a); 5 holds its last frame; 6 loops after its wait; 7 is removed for a kind 4 of row 0x8c
+with 0x8d / 0x8e (Bone Armor's cast, front and back, 0x470e4e); 9 is removed for kind 8 overlays of its `+8` /
+`+0xc` while its state `+0x10` is on. Each node is ticked once a tick, the pass starting from the head after each,
+so one made in the pass (stamp `+0x2c` 0) is ticked in it too. `tools/emu/armor_overlays.py` runs kinds 3, 4 and 7
+(`rules::ArmorOverlays::tick`).
+
+A removal (`FUN_004d8660`, EBX the row; the unit on the stack) calls `FUN_0046f0c0` for each row of the row's
+1ofN (`FUN_00664740`): the first node from the head of that row, or a kind 4 / 9 naming it at `+8` / `+0xc`, is
+unlinked (`FUN_0046e040`). So Bone Armor losing a tier while a cast's kind 4 is up loses that cast to the front's
+removal and an older layer's back to the back's: from 300 / 300, a hit to 150 / 300 16 ticks in settles on two
+fronts and one back. `armor_overlays.py` runs it for real (1,500 lists, `inc-remove`); d2d's
+`rules::remove_overlay` (`test_armor_overlays`).
+
 Not checked: the transform-state branch of `FUN_0046da60` / `FUN_0046d9f0` (unit
 `+0xc8` bit 3 set) and the three Gfx.cpp functions that d2d already ports,
 `FUN_00470390`, `FUN_00471620` and `FUN_00471ec0` (17 to 44

@@ -50,7 +50,7 @@ std::vector<std::uint8_t> encode_view(const GameData& game_data, const View& vie
         wire::Out chunk;
         wire::unit(chunk, view.player);
         chunk.f32(view.path_target_x).f32(view.path_target_y);
-        chunk.u8(view.running).u8(view.dead).u8(view.poisoned).u8(view.chilled).u8(view.stamina_blue).u8(view.stamina_shrine).i32(view.life_preview).i32(view.mana_preview).i32(view.curse).u8(view.stunned).i32(view.pmode).f32(view.prate).i32(view.walk_percent).i32(view.stance_rate).u32(view.seq_frame_ms).u8(view.seq_loop).u8(view.uninterruptable);
+        chunk.u8(view.running).u8(view.dead).u8(view.poisoned).u8(view.chilled).u8(view.stamina_blue).u8(view.stamina_shrine).i32(view.life_preview).i32(view.mana_preview).i32(view.curse).u8(view.stunned).i32(view.pmode).f32(view.prate).i32(view.walk_percent).i32(view.stance_rate).i32(view.armor_pool).i32(view.armor_max).u8(view.hostile_to_us).u32(view.seq_frame_ms).u8(view.seq_loop).u8(view.uninterruptable);
         wire::one_shots(chunk, view.one_shots);   // its one-shot overlays (its casts': FUN_004c6140)
         chunk.u32(view.pmode_until).u8(view.knocked).i32(view.fhr);   // its get-hit's drawn frame (session/draw.cpp, FUN_00463390)
         chunk.u16(int(view.seq.size()));
@@ -106,7 +106,11 @@ std::vector<std::uint8_t> encode_view(const GameData& game_data, const View& vie
         wire::Out chunk;
         for (const auto* pets : { &view.pets, &view.party_pets }) {
             chunk.u16(int(pets->size()));
-            for (const auto& pet : *pets) { wire::npc(chunk, pet.npc); wire::unit(chunk, pet.unit); chunk.str(pet.mode).str(pet.pettype).u8(pet.life); wire::one_shots(chunk, pet.one_shots); }
+            for (const auto& pet : *pets) {
+                wire::npc(chunk, pet.npc); wire::unit(chunk, pet.unit); chunk.str(pet.mode).str(pet.pettype).u8(pet.life); wire::one_shots(chunk, pet.one_shots);
+                chunk.i32(pet.fhr).i32(pet.id).u16(int(pet.states.size()));
+                for (const auto state : pet.states) chunk.str(state);
+            }
         }
         chunk.u16(int(view.others.size()));
         for (const auto& other : view.others) {
@@ -246,7 +250,7 @@ std::vector<std::uint8_t> encode_view(const GameData& game_data, const View& vie
     for (const auto& event : view.events) {
         if (const auto* level_changed = std::get_if<ev::LevelChanged>(&event)) out.u8(0).i32(level_changed->from ? level_changed->from->id : -1).u8(level_changed->keep_map);
         else if (const auto* speech = std::get_if<ev::Speech>(&event)) out.u8(2).i32(speech->npc).i32(speech->string);
-        else if (const auto* news = std::get_if<ev::QuestNews>(&event)) out.u8(3).i32(news->quest);
+        else if (const auto* news = std::get_if<ev::QuestNews>(&event)) out.u8(3).i32(news->quest).i32(news->state);
         else if (const auto* music = std::get_if<ev::MusicCue>(&event)) out.u8(4).i32(music->sound).i32(music->jingle_ms).i32(music->back_ms).u8(music->from_block ? 1 : 0);
         else if (std::holds_alternative<ev::Reassigned>(event)) out.u8(5);
         else if (std::holds_alternative<ev::Lightning>(event)) out.u8(6);
@@ -290,7 +294,7 @@ bool apply_view(const GameData& game_data, std::span<const std::uint8_t> bytes, 
     body([&] {
         view.player = wire::unit(input);
         view.path_target_x = f32(); view.path_target_y = f32();
-        view.running = byte(); view.dead = byte(); view.poisoned = byte(); view.chilled = byte(); view.stamina_blue = byte(); view.stamina_shrine = byte(); view.life_preview = i32(); view.mana_preview = i32(); view.curse = i32(); view.stunned = byte(); view.pmode = i32(); view.prate = f32(); view.walk_percent = i32(); view.stance_rate = i32(); view.seq_frame_ms = u32(); view.seq_loop = byte(); view.uninterruptable = byte();
+        view.running = byte(); view.dead = byte(); view.poisoned = byte(); view.chilled = byte(); view.stamina_blue = byte(); view.stamina_shrine = byte(); view.life_preview = i32(); view.mana_preview = i32(); view.curse = i32(); view.stunned = byte(); view.pmode = i32(); view.prate = f32(); view.walk_percent = i32(); view.stance_rate = i32(); view.armor_pool = i32(); view.armor_max = i32(); view.hostile_to_us = byte() != 0; view.seq_frame_ms = u32(); view.seq_loop = byte(); view.uninterruptable = byte();
         view.one_shots = wire::one_shots(input);
         view.pmode_until = u32(); view.knocked = byte() != 0; view.fhr = i32();
         view.seq.clear();
@@ -367,7 +371,11 @@ bool apply_view(const GameData& game_data, std::span<const std::uint8_t> bytes, 
                 const auto pettype = wire::intern(input.str());
                 const int life = input.get<std::uint8_t>();
                 auto shots = wire::one_shots(input);
-                pets->push_back({ std::move(npc), unit, mode, pettype, life, std::move(shots) });
+                const int fhr = i32();
+                const int id = i32();
+                std::vector<std::string_view> states;
+                for (int states_left = u16(); states_left > 0 && input.ok; --states_left) states.push_back(wire::intern(input.str()));
+                pets->push_back({ std::move(npc), unit, mode, pettype, life, std::move(shots), fhr, std::move(states), id });
             }
         }
         view.others.clear();
@@ -513,7 +521,8 @@ bool apply_view(const GameData& game_data, std::span<const std::uint8_t> bytes, 
             const int npc = i32();
             view.events.push_back(ev::Speech{ npc, i32() });
         } else if (kind_byte == 3) {
-            view.events.push_back(ev::QuestNews{ i32() });
+            const int quest = i32();
+            view.events.push_back(ev::QuestNews{ quest, i32() });
         } else if (kind_byte == 4) {
             ev::MusicCue music{ .sound = i32() };
             music.jingle_ms = i32(); music.back_ms = i32(); music.from_block = byte() != 0;

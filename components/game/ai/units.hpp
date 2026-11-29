@@ -95,6 +95,8 @@ struct UnitState {
     std::uint16_t path_word = 0;      // path +0x54: the door bit (0x800) its steps met since its path was made (path_frame)
     bool to_unit = false;             // walking up to a unit (near 1, the wall pather's 0x28 steps)
     bool hidden = false;              // a quest-gated NPC who isn't here (yet)
+    d2d::rules::Rng client_seed;      // the client unit's seed (+0x20: client_unit_seed), once client_seeded: its look's draw
+    bool client_seeded = false;
     bool alert = false;               // has something new to say on a quest: the balloon over its head
     std::string_view mode;            // an object's mode now, "" = its start mode (Npc::mode)
     std::uint16_t says = 0;           // string id over its head (a shrine's message), 0 none
@@ -135,6 +137,7 @@ struct Monster {
     // Its mods in the fight (uniques.hpp): event 4 since the last tick (it
     // sets off Lightning Enchanted's bolts, at most every 10 frames), when
     // its death effect is due, its mana burn per hit.
+    bool quest_think = false;                 // its think ran since the World last looked (Nihlathak's quest step, FUN_0058bc40)
     bool struck_event = false;                // FUN_0057cee0's event 4 out of GH: a landed hit with no get-hit (Fight::land), a burner's soft hit (Fight::burn)
     std::uint32_t bolts_at = 0, fx_at = 0;
     std::uint32_t bolts_due = 0;              // Lightning Enchanted's event 7, queued going into GH (0 none)
@@ -266,6 +269,7 @@ struct Monster {
     int path_steps = 5;
     int chase = -1;
     bool corpse_used = false;                 // raised (Raise Skeleton): its corpse is gone
+    std::uint32_t corpse_hide_at = 0;         // a used corpse drawn till then (a recycler delay's explosion: client do 51); 0 at once
     // Unit flags a skill's young carry (+0xc4): 0x4000000 no experience for
     // its kill (FUN_005a4ef0 skips FUN_0057e990), 0x20000 no drop
     // (FUN_005a6830 returns at once).
@@ -623,6 +627,7 @@ struct Missile {
     bool by_merc = false;                     // a merc's skill: its weapon damage, attack rating and level, no synergies
     int striker = -1;                         // a summon's (a Shadow's): its Monster::id, whom its hits are struck by
     bool visual_only = false;                          // only a sight (a death blast's guts): hits nothing
+    int birth_sound = 0;                               // a Sounds.txt row cued on it as it's made (client do 51's ProgSound)
     bool healed = false;                               // a recycler delay's heal given (missile do 29 / 33)
     // Its unit seed (+0x20): {a game seed step, 666}, as FUN_0059fa30 makes it
     // (FUN_00555230 type 3 -> FUN_00552df0 -> FUN_00650e40). Fight::missile_tick

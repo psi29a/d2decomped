@@ -155,8 +155,8 @@ int main() try {
         std::printf("held: %d casts paid, the channel over 6 frames after the last\n", recasts);
     }
     // Held through the World's command path (World::apply): the sequence's seqinput gate (Fight::press_open, FUN_00464600)
-    // reads the frame from the mode's start, which the re-filed do (FUN_00553c70: +0x44) doesn't move, so a held cast
-    // every tick renews the channel past 20 frames, each one paid.
+    // reads the position the re-filed do (FUN_00553c70: +0x44) doesn't move; each renewal's client start puts it at row 8
+    // (FUN_006212c0), so a cast held every tick goes about every other one and keeps the channel past 20 frames.
     {
         Rig rig(*data);
         const auto start = rig.now;
@@ -168,10 +168,15 @@ int main() try {
             rig.step();
             const auto mana_before = rig.mana();
             rig.world->apply(cmd::UseSkill{ .skill = kInferno, .x = actor->player.x + 3, .y = actor->player.y, .left = true }, rig.now);
-            if (rig.mana() < mana_before) ++renewed;
+            if (rig.mana() < mana_before) {
+                ++renewed;
+                // The client start's FUN_006212c0: the sequence at row 8 (its fraction kept).
+                assert((rig.now - actor->seq_since) * 256 / actor->seq_frame_ms >> 8 == 8);
+            }
             assert(actor->pmode >= 0 && rig.now < actor->burning);
         }
-        assert(renewed == 40 && rig.now > start + 20 * kTickMs);
+        // Two rows from row 8 to the seqinput (10) at 37 ms a row: about every other tick.
+        assert(actor->seq_frame_ms == 37 && renewed >= 20 && renewed <= 24 && rig.now > start + 20 * kTickMs);
         std::printf("held through World::apply: %d casts renewed the channel\n", renewed);
     }
     // A held cast with too little mana is refused (the client's ask): no flame, no cost; the channel runs out.

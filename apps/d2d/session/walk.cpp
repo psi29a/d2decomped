@@ -565,7 +565,11 @@ auto ClientSession::handle(const Event& event, Audio& audio, std::uint32_t frame
             return;
         }
         if (const auto* news = std::get_if<ev::QuestNews>(&event)) {
-            if (d2d::rules::quest_log_send_in_act(news->quest, view_act())) quest_log_notify(quest_log, news->quest);
+            if (d2d::rules::quest_log_send_in_act(news->quest, view_act())) {
+                if (news->quest > 0 && std::size_t(news->quest) < quest_log.shown.size())   // FUN_004a2cb0: the state byte into 0x7bf380
+                    quest_log.shown[std::size_t(news->quest)] = std::uint8_t(news->state >= 0 ? news->state : view.quest_log[std::size_t(news->quest)]);
+                quest_log_notify(quest_log, news->quest);
+            }
             return;
         }
         if (const auto* music = std::get_if<ev::MusicCue>(&event)) { audio.quest_music(*scene, music->sound, frame_ms, music->jingle_ms, music->back_ms, music->from_block); return; }

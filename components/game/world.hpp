@@ -93,7 +93,7 @@ struct OpenUI { enum Kind { stash, waypoint, talk, trade, hire } kind = stash; i
 // 127): the speech box plays it, and the client answers it heard.
 struct Speech { int npc = -1; int string = 0; };
 // A quest's log state sent again (S->C 0x5d, no flags): the Quest Log button.
-struct QuestNews { int quest = 0; };
+struct QuestNews { int quest = 0; int state = -1; };   // S->C 0x5d's quest and state byte (the record's log); -1 the View's
 // A quest's music sequence (rules::QuestMusic): the level's song fades out
 // now, `sound` plays `jingle_ms` on, the song comes back `back_ms` on (from
 // its Block 1 cue with `from_block`); 0 / 0: the sound at once, the song on.
@@ -154,6 +154,8 @@ struct View {
     bool knocked = false;
     int fhr = 0;
     int walk_percent = 100;                // a walk's / run's % (World::walk_percent): its animation's rate
+    bool hostile_to_us = false;            // a player in the game hostile to ours (relation bit 8 their way: FUN_0047a560's roster walk)
+    int armor_pool = 0, armor_max = 0;    // Bone / Cyclone Armor's stats 0x84 / 0x85 (256ths): its layers' tier (rules::ArmorOverlays)
     int stance_rate = 100;                 // a stand's (NU, TN) animation %: Hero::other_rate, 15..175 (FUN_00623f50)
     std::vector<d2d::rules::SeqFrame> seq;   // an SQ skill's frames while it plays
     std::uint32_t seq_frame_ms = 40;
@@ -172,7 +174,8 @@ struct View {
     };
     std::optional<MercSheet> merc_sheet;
     // pettype: its skill's Skills.txt pettype (PetType.txt row); life: percent.
-    struct Pet { Npc npc; UnitState unit; std::string_view mode; std::string_view pettype; int life = 100; d2d::rules::OneShots one_shots; int fhr = 0; };   // fhr: a party merc's (its items', merc_gear), for its get-hit
+    struct Pet { Npc npc; UnitState unit; std::string_view mode; std::string_view pettype; int life = 100; d2d::rules::OneShots one_shots; int fhr = 0;
+                 std::vector<std::string_view> states; int id = -1; };   // fhr: a party merc's (its items', merc_gear), for its get-hit; states: its own aura's and the friendly auras' over it; id: its Monster::id (a merc's may be -1)
     std::vector<Pet> pets;                 // the player's summons on this level
     std::vector<Pet> party_pets;           // the other players' mercs ("hireable") and summons on it (local co-op; life unused)
     std::vector<Monster> monsters;         // the level's
@@ -1024,6 +1027,8 @@ struct World {
     void swap_to(const Level* destination);
     void go_alone(const Level* destination, float arrive_x, float arrive_y, const char* how);
     [[nodiscard]] bool here(const Player& player) const { return !split_levels || !player.on_level || player.on_level == level; }
+    // The local player a town NPC looks at on this level's turn (FUN_004b13a0's): the lead, or none when it's elsewhere.
+    [[nodiscard]] const UnitState* look_viewer() const;
     void tick_level(std::span<const Order> orders, std::uint32_t now_ms, std::uint32_t last_ms);
     std::vector<std::uint32_t> day_frames;           // this tick's day frames, for every turn's players (the day steps once)
     bool first_turn = true;

@@ -108,6 +108,9 @@ struct Item {
     int id = -1;                       // the game's unit id while it's in play (not saved)
     bool wielded = false;              // the inventory's wielded id (+0x1c) is this item's (not saved)
     bool charm_short = false;          // an inventory charm short of its requirements at the last settle (not saved)
+    int set_on = 0;                    // its set lists switched on (bit = list), as FUN_00663a20 last set them while worn; 0 as made or loaded (not saved)
+    bool lists_worn = false;           // worn at the last requirements pass: a piece not is going on (set_lists_going_on; not saved)
+    bool fresh = false;                // made this game, not loaded since: a low weapon's base damage is FUN_005c2d40's (not saved)
     std::uint32_t set_stamp = 0;       // the order its stats last went on, its set's list rebuilt with it (rules::stats_on; not saved)
     bool set_list_freed = false;       // its set's list freed by a piece's break, till a piece's stats go on again (rules::free_set_list; not saved)
     int  replenish_in = 0;             // frames to its timer 3 (FUN_00562d30: a replenishing item's next point), 0 none (not saved)
@@ -140,7 +143,7 @@ struct Item {
 struct ItemTables {
     // save_bits_109 / save_add_109: the "1.09-Save Bits" / "1.09-Save Add"
     // columns (record +0x1a / +0x20), what a save below version 0x5d reads.
-    struct Stat { int save_bits = 0, save_add = 0, param_bits = 0, csv_bits = 0, save_bits_109 = 0, save_add_109 = 0; };
+    struct Stat { int save_bits = 0, save_add = 0, param_bits = 0, csv_bits = 0, save_bits_109 = 0, save_add_109 = 0, csv_param = 0; bool csv_signed = false; };
     std::vector<Stat> stats;                        // by ItemStatCost ID
     std::unordered_set<std::string> armor, weapons, stackable;
     std::unordered_set<std::string> compact;        // misc.txt compactsave: written short (simple)
@@ -183,7 +186,8 @@ struct ItemTables {
         };
         const auto c_id = isc.col("ID"), c_b = isc.col("Save Bits"),
                    c_a = isc.col("Save Add"), c_p = isc.col("Save Param Bits"),
-                   c_c = isc.col("CSvBits"), c_old_bits = isc.col("1.09-Save Bits"), c_old_add = isc.col("1.09-Save Add");
+                   c_c = isc.col("CSvBits"), c_old_bits = isc.col("1.09-Save Bits"), c_old_add = isc.col("1.09-Save Add"),
+                   c_csv_param = isc.col("CSvParam"), c_csv_signed = isc.col("CSvSigned");
         auto num = [](std::string_view text) { return text.empty() ? 0 : std::stoi(std::string(text)); };
         for (std::size_t row = 0; row < isc.size(); ++row) {
             const auto id = isc.get(row, c_id);
@@ -191,7 +195,8 @@ struct ItemTables {
             const auto stat_id = std::size_t(num(id));
             if (stat_id >= item_tables.stats.size()) item_tables.stats.resize(stat_id + 1);
             item_tables.stats[stat_id] = { num(isc.get(row, c_b)), num(isc.get(row, c_a)), num(isc.get(row, c_p)),
-                           num(isc.get(row, c_c)), num(isc.get(row, c_old_bits)), num(isc.get(row, c_old_add)) };
+                           num(isc.get(row, c_c)), num(isc.get(row, c_old_bits)), num(isc.get(row, c_old_add)),
+                           num(isc.get(row, c_csv_param)), num(isc.get(row, c_csv_signed)) != 0 };
         }
         auto codes = [&](const txt::Table& tab, auto& into) {
             for (std::size_t row = 0; row < tab.size(); ++row) {
@@ -258,7 +263,7 @@ enum StatId { kStr = 0, kEne = 1, kDex = 2, kVit = 3, kStatPts = 4, kSkillPts = 
               kUndeadDamagePercent = 122,           // item_undeaddamage_percent
               kDemonToHit = 123, kUndeadToHit = 124,   // item_demon_tohit, item_undead_tohit
               kAllSkills = 127, kAttackerTakesLightningDamage = 128, kThornsPercent = 131,
-              kBoneArmor = 132,
+              kBoneArmor = 132, kBoneArmorMax = 133,
               kOpenWounds = 135, kCrushingBlow = 136, kKickDamage = 137, kDeadlyStrike = 141,
               kAbsorbFirePercent = 142, kAbsorbFire = 143, kAbsorbLightningPercent = 144, kAbsorbLightning = 145,
               kAbsorbMagicPercent = 146, kAbsorbMagic = 147, kAbsorbColdPercent = 148, kAbsorbCold = 149,

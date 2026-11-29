@@ -1274,7 +1274,15 @@ hooked: `tools/emu/skills_combat_helpers.py`. No d2d comparison.
   unit holds one list per state: a second source of the same aura fails
   under a higher stored level and only extends an equal one, and the
   higher level's stands (Blessed Hammer reads Concentration's that way,
-  FUN_006461d0 -> FUN_006256b0). **66** (FUN_005cf3a0: Holy Fire, Holy Shock, Sanctuary,
+  FUN_006461d0 -> FUN_006256b0). Its loop (0x5cee60..0x5cef8d) takes the
+  six aurastats in order: a zero value or an id not over 0 is skipped;
+  each is set on the list (FUN_00627150: a later write of the same stat
+  stays), 0x43 / 0x44 first raised to the unit's cold effect
+  (FUN_0057af30: -50 for a player, else its MonStats coldeffect), and 0x44
+  written as 0x45 too. `rules::aura_list`; `tools/emu/aura_list.py` runs
+  it (3 000 cases, 6 mutations caught; `test_aura_list`). d2d: the
+  player's friendly auras and a boss's enemy aura on the player, the
+  player's and merc's enemy auras on a monster. **66** (FUN_005cf3a0: Holy Fire, Holy Shock, Sanctuary,
   Conviction) and **81** (FUN_005d0920, Holy Freeze): the caster's
   aurastate gets the skill's **passive** stats (+0x98 / +0xa4) — Holy
   Fire's weapon fire — and every enemy in range gets the target state
@@ -1391,8 +1399,20 @@ hooked: `tools/emu/skills_combat_helpers.py`. No d2d comparison.
   predicates hooked) and `test_aura_filter` matches each; the old
   `aura_filter_takes` got 23,340 wrong (dying taken by 0x1000, npcs taken
   by 0x10000, the unit-flag, town, melee, state and line bits unread).
-  d2d has no player / object / item / missile branches (an aura only ever
-  strikes a `Monster` here), and no missile caster.
+  **Verified for a player** too: `aura_filter.py --player` (unit type 0,
+  modes 1 / 0 / 0x11; 2,000 cases, `tests/aura_filter_player_cases.inc`)
+  and `AuraFilterMonster::player`: 0x1 for 0x2, no undead, boss, prime-evil
+  or npc test, the same tail. d2d asks it for a friendly aura's state on
+  another player (`World::view`'s `states_over`, FUN_00554de0's side: the
+  same player or one party). No object / item / missile branches (no aura
+  here strikes one), and no missile caster.
+  The friendly auras' states on every unit drawn (`World::view`): each
+  player here is a source (`Fight::auras_of`: its own aura at its own
+  levels, `hero_level`; its merc's; its totems'), and each unit asked as
+  its owner's side: a pet or merc by `aura_takes` (FUN_00554de0 stands it
+  for its owner), a player by `player_takes`. 1.14d's hireling and summon
+  MonStats rows have no npc bit, so Might's 0x12003 takes them all
+  (`test_aura_states`).
 - A monster's curse or enemy-aura lowering of a resistance whose base is
   100 or more counts a fifth, truncated toward 0 (FUN_005c3540, from the
   callbacks of do 30, 65 and 66): `apply_target_stats` takes the base.
@@ -1665,12 +1685,20 @@ start and end a tick), `Fight::breath_again` (a held cast while
 frames in `cast_missile`, and the command's re-route in `World::apply`.
 Test: `tests/game/test_inferno_channel.cpp`.
 
-Not traced: what ends a released player's channel in game.exe. The
-player branch re-files the do with no end of its own, and the removal
-callback ends no mode. d2d stops the dos when the list runs out and
-lets the sequence's frames after the do play out (a `ponytail:` in
-`Fight::breath_do`). Also not traced: how often the client re-sends a held
-repeat skill.
+What ends a released player's channel: the removal callback's flag 0x40
+(`0x5c8bf0`). The do is filed as an event of the mode, and the mode's
+action (`FUN_00580460`, the 0x732c10 entry of modes 7, 8, 10..16 and 18)
+runs the do runner (`FUN_0056fc50`, 0x5804e2) for an event 1 or 2 only
+while unit flag 0x40 is clear (0x5804c2): once the list ends, the
+re-filed do runs nothing and files nothing, and the sequence's frames
+after it play out. A fresh start clears the flag (`FUN_0057fef0`). d2d:
+the dos stop once `Hero::burning` runs out.
+
+How often the client sends a held one: the seqinput gate (`FUN_00464600`
+-> `FUN_004645b0`, 10 for both) on the client's sequence position, which
+each renewal's client start (cltstfunc 15) puts at row 8
+(`FUN_006212c0`, 0x4e314c): a held cast goes once that position is back
+at row 10, two rows on (`Fight::press_open`, `inferno_client_start`).
 
 ### Pets (phase 6, part 2)
 - **FUN_005c4470** is how the masteries reach pets: the summoning skill's
@@ -3401,10 +3429,10 @@ parity is claimed. Recheck the bodies with
 | Address | Observed operation |
 | --- | --- |
 | `FUN_004d8a60` | Bounds-checks a skill-tree index against the global tree-row count, reads five signed 16-bit values from the row at stride `0x3c`, and calls `FUN_004d8660` three times for nonnegative fields at offsets `+0x0a`, `+2`, and `+4`, then once for nonnegative fields at `+6` and `+8`. The helper removes overlay rows; exact meaning of the five fields is not established here. |
-| `FUN_004d8b90` | Looks up the unit's stat list, reads stats `0x84` and `0x85`, computes a value from their ratio in thirds (1–3), and stores it as stat `0x163`. When that value rises, it clears old overlay ranges with `FUN_004d8a60` and emits stat events for newly reached row fields; when it falls, it calls `FUN_004d8660` twice per removed tier. The row fields are signed shorts at offsets `+2..+10`. |
+| `FUN_004d8b90` | Bone Armor's client setfunc (States setfunc 6; the row in the States table at `0x744304 +0xbc`, 0x3c bytes: overlay1..4 at `+2..+8`, castoverlay `+0xa`). Reads stats `0x84` / `0x85` (the pool, its max) and the old tier `0x163` off the state's list; the tier is 3, one less under (max / 3) x 2, one less again under max / 3 (signed division), written as `0x163`. A higher tier clears (`FUN_004d8a60`), adds overlay3 at tier 3 and overlay4 at tier 2 or more as kind 7, then castoverlay as kind 4 with overlay1 / overlay2; a lower one removes one overlay1 and one overlay2 per tier lost (`FUN_004d8660`: 1ofN rows, `FUN_0046f0c0`); equal, nothing. `rules::armor_calls`, `tools/emu/armor_overlays.py` (`test_armor_overlays`). |
 | `FUN_004d8d60` | Computes the same three-tier result from two values: starts at 3, drops to 2 when the second value is below one third of the first, and drops again below two thirds. The decompiler's register recovery leaves one input in ESI, so its full calling convention needs disassembly before reuse. |
 | `FUN_004d8d90` | For a validated skill-tree row, invokes overlay cleanup twice for each nonnegative field at offsets `+2`, `+4`, and `+6`. |
-| `FUN_004d8e60` | Recomputes stat `0x163` from stats `0x84` / `0x85`. On an increase, clears prior overlays and emits stat events for newly enabled signed-short fields; on a decrease, removes the paired overlay rows for the fields whose thresholds are no longer reached. |
+| `FUN_004d8e60` | Cyclone Armor's (setfunc 8): the same tier. A higher one clears (`FUN_004d8d90`: each of overlay1..3 and the row after it) and adds overlay3's pair at tier 3, overlay2's at 2 or more, overlay1's always, kind 3. An equal or lower one (`jle` at 0x4d8f5b) removes overlay3's pair under tier 3 and overlay2's under 2; each row is tested against 0, not -1 (0x4d9028), so a missing one removes row 0; overlay1's test compares its row, not the tier, with 1 (0x4d906e). `rules::armor_calls`. |
 | `FUN_004d90f0` | Reads stat `0x15e` from the unit's stat list, validates it as a skill-row index, checks the row's signed field at `+0x10e`, then calls `FUN_004ba790(1)` only if `FUN_004ca900` also succeeds. The purpose of that row field and gate is not identified by this trace. |
 | `FUN_004d93b0` | Selects a unit's path coordinates (for path types 2 and 4–5, the stored target at path `+0xc/+0x10`; otherwise the path's current x/y), passes them to `FUN_00480c10`, then calls `d2d_ai_facing16` on the unit's path. |
 | `FUN_004d9480` | Validates a skill-tree row and skill index, calculates the effective skill level, then walks the row's two signed-short overlay intervals. In each interval it keeps a regular stride of rows based on the skill level and stat `0xa9`, adding a missing overlay or removing the others. |

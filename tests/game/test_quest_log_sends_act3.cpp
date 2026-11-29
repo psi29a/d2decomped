@@ -3,7 +3,7 @@
 // Act 3's records send their log (S->C 0x5d as ev::QuestNews, World::act3_update) at their own FUN_00544300
 // flag-1 sites, to each player their callback passes, and not at the flag-0 ones: Lam Esen's Tome
 // (FUN_005b7340), the Blade (FUN_005b8bf0), the Golden Bird (FUN_005b9e70) and the Blackened Temple
-// (FUN_005baf70). a3q2 (Khalim's Will) keeps the View's change: its pickups send straight (FUN_005b81c0).
+// (FUN_005baf70), and Khalim's Will's talk close after 543 (0x5b804b; its pickups send straight, FUN_005b81c0).
 // No game data.
 #include <ai/units.hpp>
 #include <gamedata.hpp>
@@ -14,6 +14,7 @@
 #include <quests_act3.hpp>
 #include <world.hpp>
 
+#include <algorithm>
 #include <cassert>
 #include <cstdio>
 #include <exception>
@@ -139,7 +140,19 @@ int main() try {
         world->act3_talk_closed(monster_ids::kHratli);
         assert(sent(*world) == std::vector{ BladeQuest::kQuest });
     }
-    assert(!quest_log_sent_by_event(KhalimQuest::kQuest));
+    {   // Khalim's Will (LAB_005b8020): Cain's talk closing after 543 sends the log 1, through FUN_005b7f90's filter.
+        auto world = docks_world(data);
+        world->khalim.told_pending = true;
+        world->act3_talk_closed(KhalimQuest::kCain);
+        assert(world->khalim.log == 1 && sent(*world) == std::vector{ KhalimQuest::kQuest });
+        const auto news = std::ranges::find_if(world->actor->events, [](const auto& event) { return std::holds_alternative<ev::QuestNews>(event); });
+        assert(std::get<ev::QuestNews>(*news).state == 1);                       // the 0x5d's state byte: the record's log
+        quest::set(world->quests(), KhalimQuest::kQuest, 0);                    // done: shut (bit 0), no 13 / 14 for 0x12
+        world->khalim.told_pending = true;
+        world->act3_talk_closed(KhalimQuest::kCain);
+        assert(sent(*world).empty());
+    }
+    assert(quest_log_sent_by_event(KhalimQuest::kQuest));
     std::puts("OK: act 3's records send their log at their own flag-1 sites");
     return 0;
 } catch (const std::exception& error) {

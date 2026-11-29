@@ -911,6 +911,7 @@ void load_tables(GameData& game_data, const d2d::mpq::Stack& mpqs) {
             game_data.colormaps[std::size_t(transform++)].assign(colormap, colormap + 21 * 256);
         } else ++transform;
     game_data.item_types.emplace(types);
+    std::unordered_map<std::string, int> overlay_by_name;   // the first row of each name, "null" files too
     if (const auto overlay_table = txt("Overlay"); overlay_table.size() > 0)
         for (std::size_t row = 0; row < overlay_table.size(); ++row) {
             auto number = [&](const char* column) { return std::atoi(std::string(overlay_table.get(row, column)).c_str()); };
@@ -921,6 +922,8 @@ void load_tables(GameData& game_data, const d2d::mpq::Stack& mpqs) {
             overlay.height = { number("Height1"), number("Height2"), number("Height3"), number("Height4") };
             const auto [kept, fresh] = game_data.overlays.emplace(std::string(overlay_table.get(row, "overlay")), std::move(overlay));
             game_data.overlay_rows.push_back(!fresh || kept->second.file.empty() || kept->second.file == "null" ? nullptr : &kept->second);
+            game_data.overlay_timing.push_back({ std::max(number("Frames"), 1), number("AnimRate"), number("1ofN") });
+            if (fresh) overlay_by_name.emplace(kept->first, int(row));
         }
     auto overlay = [&](std::string_view name) -> const GameData::OverlayInfo* {
         const auto found = game_data.overlays.find(std::string(name));
@@ -944,6 +947,10 @@ void load_tables(GameData& game_data, const d2d::mpq::Stack& mpqs) {
             state.boss_stay_death = states_table.get(row, "bossstaydeath") == "1";
             for (int k = 0; k < 4; ++k) state.over[std::size_t(k)] = overlay(states_table.get(row, ("overlay" + std::to_string(k + 1)).c_str()));
             state.cast = overlay(states_table.get(row, "castoverlay"));
+            for (int k = 0; k < 5; ++k)
+                if (const auto found = overlay_by_name.find(std::string(states_table.get(row, k < 4 ? ("overlay" + std::to_string(k + 1)).c_str() : "castoverlay")));
+                    found != overlay_by_name.end())
+                    state.rows[std::size_t(k)] = found->second;
             state.gfx_type = std::atoi(std::string(states_table.get(row, "gfxtype")).c_str());
             state.set_func = std::atoi(std::string(states_table.get(row, "setfunc")).c_str());
             state.rem_func = std::atoi(std::string(states_table.get(row, "remfunc")).c_str());

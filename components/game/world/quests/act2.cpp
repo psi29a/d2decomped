@@ -19,6 +19,7 @@
 #include <outdoor_data.hpp>
 #include <quests.hpp>
 #include <rules.hpp>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -191,14 +192,14 @@ auto World::act2_update() -> void {
                     each_player([&](Player&) { summoner.mark(quests()); });   // every player's bit 2 (FUN_0059c330's mark)
                     break;
                 }
-        const std::pair<int, bool*> records[] = { { d2d::rules::RadamentQuest::kQuest, &radament.news }, { d2d::rules::TaintedSunQuest::kQuest, &tainted.news },
-                                                  { d2d::rules::ArcaneQuest::kQuest, &arcane.news }, { d2d::rules::SummonerQuest::kQuest, &summoner.news },
-                                                  { d2d::rules::SevenTombsQuest::kQuest, &tombs.news } };
-        for (const auto& [quest, news] : records) {
+        const std::tuple<int, bool*, const int*> records[] = { { d2d::rules::RadamentQuest::kQuest, &radament.news, &radament.log }, { d2d::rules::TaintedSunQuest::kQuest, &tainted.news, &tainted.log },
+                                                  { d2d::rules::ArcaneQuest::kQuest, &arcane.news, &arcane.log }, { d2d::rules::SummonerQuest::kQuest, &summoner.news, &summoner.log },
+                                                  { d2d::rules::SevenTombsQuest::kQuest, &tombs.news, &tombs.log } };
+        for (const auto& [quest, news, log] : records) {
             if (!std::exchange(*news, false)) continue;
             for (auto& player : players) {
                 const auto difficulty = std::size_t(std::clamp(player->character.header.active_difficulty(), 0, 2));
-                if (d2d::rules::quest_log_goes_to(player->character.header.quests[difficulty], quest)) player->events.push_back(ev::QuestNews{ quest });
+                if (d2d::rules::quest_log_goes_to(player->character.header.quests[difficulty], quest)) player->events.push_back(ev::QuestNews{ quest, *log });
             }
         }
     }

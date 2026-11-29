@@ -1598,15 +1598,16 @@ int classic_set_pick(const Tables& tables, const std::string& code, Rng& rng, in
 // Without a unit seed none of the other rolls above is made: only tests and
 // new_character (whose items its first game makes again, World::start_items)
 // call it so. `record_flags` are the create record's +0x80 bits 2 and 8.
-// ponytail: a new low weapon's stats keep FUN_005c2d40's rule until a save and
-// load (1 / 2 from a 0 byte, its throw pair through FUN_005c0d40), where d2d
-// uses the load's throughout. A code with no ItemBase row still gets the
-// old stand-in affix counts (game.exe has no such item).
+// A new low weapon's stats keep FUN_005c2d40's rule until a save and load (1 / 2
+// from a 0 byte, its throw pair through FUN_005c0d40): Item::fresh, set here and
+// left off by a load, picks it in weapon_base_damage. A code with no ItemBase row
+// gets stand-in affix counts: game.exe has no such item to make.
 d2d::d2s::Item roll_item(const Tables& tables, const std::string& code, int ilvl, int quality, Rng& rng,
                          Rng* unit_seed, std::vector<bool>* found_uniques, bool bovine,
                          int difficulty, int special_wanted, bool classic, int record_flags) {
     d2d::d2s::Item item;
     item.code = code;
+    item.fresh = true;                                     // its stats are the make's till a save and load (weapon_base_damage)
     item.version = classic ? 0 : 101;                      // item data +0x30 (FUN_0055a550: game +0x78)
     item.identified = true;
     item.ilvl = std::max(ilvl, 1);                         // FUN_00628220: at least 1, no cap (Uber Diablo's are 110)

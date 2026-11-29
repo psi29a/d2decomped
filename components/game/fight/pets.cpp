@@ -1311,7 +1311,7 @@ auto Fight::pet_think_turn(Pet& pet, std::uint32_t now_ms, float elapsed, const 
 // (missile_tick, missile do 29 / 33).
 // Vine Attack (do 130): its plague vines from the target's spot, laying a
 // trail every Param1 frames (missile do 26) that poisons who stands in it.
-// ponytail: the recycler's client vines aren't drawn.
+// Its client draws the vines: the delay's client do 51 (missiles_update).
 // Blade Shield's strike (do 54, a periodic skill every perdelay frames:
 // FUN_005d7e10 -> FUN_005d7ce0, each unit by FUN_005d7c40): every monster
 // within aurarange of (x, y), a hit at the skill's to-hit (FUN_006449f0),
@@ -1532,6 +1532,9 @@ auto Fight::pet_cast(Pet& pet, std::uint32_t now_ms, const Crowd& crowd) -> void
                     if (given_id == skill->id) cast_level = given_level;
                 const auto& corpse = monsters[std::size_t(target)].unit;
                 launch(recycler->second, *skill, cast_level, corpse.x, corpse.y, 0, 0, recycler->second.range, now_ms);
+                // Its client do 51 hides the corpse with the explosion at age CltParam2 (FUN_004d5dd0, 0x4d5f02).
+                if (recycler->second.clt_do == 51 && recycler->second.clt_sub2_info)
+                    monsters[std::size_t(target)].corpse_hide_at = now_ms + std::uint32_t(std::max(recycler->second.clt_params[1], 0)) * 40;
             }
             return;
         }

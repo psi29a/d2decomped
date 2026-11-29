@@ -41,8 +41,22 @@ int hit_chance(int attack_rating, int def, int alvl, int dlvl) {
 // byte; any other quality takes the bytes as they are (the throw pair again
 // only with a max). Ethereal (FUN_0062a8d0) then takes each x 3 / 2, as
 // FUN_0065e4d0 does on a new one.
-std::pair<int, int> weapon_base_damage(int min_byte, int max_byte, bool low, bool ethereal, bool thrown) {
+// A new one (`fresh`, not loaded since it was made) holds what FUN_005563d0 and the low step FUN_005c2d40
+// gave it: the bytes (each only when not 0; the throw pair only with a max byte), then for a low weapon each
+// melee stat x 75 / 100 at least 1 (min) or 2 (max), a 0 too (0x5c2e8a..0x5c2ee4); a throwable's
+// (FUN_0062ba80: its ItemTypes Throwable) throw pair through FUN_005c0d40 the same, its min at least 2 and
+// its max at least 1 (ESI at 0x5c2f0c / 0x5c2f33), a 0 too; ethereal x 3 / 2 after. x 75 / 100 is the load's
+// x 3 >> 2 for any value from 0 up: they differ only in those floors.
+std::pair<int, int> weapon_base_damage(int min_byte, int max_byte, bool low, bool ethereal, bool thrown, bool fresh, bool throwable) {
     int low_end = 0, high_end = 0;
+    if (fresh && low) {
+        const int set_min = !thrown || max_byte != 0 ? min_byte : 0, set_max = !thrown || max_byte != 0 ? max_byte : 0;
+        if (!thrown) { low_end = std::max(set_min * 75 / 100, 1); high_end = std::max(set_max * 75 / 100, 2); }
+        else if (throwable) { low_end = std::max(set_min * 75 / 100, 2); high_end = std::max(set_max * 75 / 100, 1); }
+        else { low_end = set_min; high_end = set_max; }
+        if (ethereal) { low_end = low_end * 3 / 2; high_end = high_end * 3 / 2; }
+        return { low_end, high_end };
+    }
     if (thrown && max_byte == 0) return { 0, 0 };
     if (low) {
         if (min_byte != 0 || thrown) low_end = std::max(min_byte * 3 >> 2, 1);
@@ -122,9 +136,12 @@ Fighter make_fighter(const Tables& tables, const d2d::d2s::Item* weapon, const d
     // In 256ths, as game.exe keeps them.
     // `thrown`: the weapon's throw damage (FUN_0064b860: stats 0x9f / 0xa0, minmisdam / maxmisdam).
     // The record's bytes through low quality and ethereal (weapon_base_damage), as the weapon's stats hold them.
-    const bool low_quality = weapon && weapon->quality == 1, ethereal = weapon && weapon->ethereal;
-    const auto [melee_min, melee_max] = weapon_base ? weapon_base_damage(weapon_base->mindam, weapon_base->maxdam, low_quality, ethereal, false) : std::pair{ 0, 0 };
-    const auto [throw_min, throw_max] = weapon_base ? weapon_base_damage(weapon_base->min_misdam, weapon_base->max_misdam, low_quality, ethereal, true) : std::pair{ 0, 0 };
+    const bool low_quality = weapon && weapon->quality == 1, ethereal = weapon && weapon->ethereal, fresh = weapon && weapon->fresh;
+    const auto* weapon_info = weapon ? info_of(tables, *weapon) : nullptr;
+    const auto weapon_type = weapon_info ? tables.types.find(weapon_info->type) : tables.types.end();
+    const bool throws = weapon_type != tables.types.end() && weapon_type->second.throwable;   // FUN_0062ba80
+    const auto [melee_min, melee_max] = weapon_base ? weapon_base_damage(weapon_base->mindam, weapon_base->maxdam, low_quality, ethereal, false, fresh, throws) : std::pair{ 0, 0 };
+    const auto [throw_min, throw_max] = weapon_base ? weapon_base_damage(weapon_base->min_misdam, weapon_base->max_misdam, low_quality, ethereal, true, fresh, throws) : std::pair{ 0, 0 };
     const int base_min = thrown ? throw_min : melee_min, base_max = thrown ? throw_max : melee_max;
     std::int64_t low = (weapon_base ? base_min * (100 + weapon_stat(kMinDamagePercent)) / 100 : 1) + stat(kMinDamage) + stat(kNormalDamage),
                  high = (weapon_base ? base_max * (100 + weapon_stat(kMaxDamagePercent) + weapon_stat(kMaxDamagePercentPerLevel) * clvl / 8) / 100 : 2) + stat(kMaxDamage) + stat(kMaxDamagePerLevel) * clvl / 8 + stat(kNormalDamage);
@@ -856,7 +873,6 @@ MissilePhysical missile_physical(const Fighter& fighter, const Target& target, c
 // stat 0x146 (+0x40), life and mana drain (+0x44, +0x4c) and +0x60..+0x68; poison length (+0x3c) isn't.
 // tools/emu/missile_owner_share.py runs it. The elements and lengths go through missile_record (its
 // 256ths, the poison a frame); the share keeps the leech.
-// ponytail: +0x40 and +0x60..+0x68 have no Fighter field.
 Fighter missile_owner_share(const Fighter& fighter, const Swing& swing) {
     Fighter share = fighter;
     const int srcdam = missile_srcdam(fighter, swing);
@@ -875,8 +891,10 @@ Fighter missile_owner_share(const Fighter& fighter, const Swing& swing) {
 // FUN_0064b860's switch on the skill's EType puts its element in the record's field (fire +0xc / +0x10,
 // lightning +0x18 / +0x1c, magic +0x20 / +0x24, cold +0x28 / +0x2c and length +0x30, poison +0x34 /
 // +0x38 and length +0x3c); FUN_0064a930 adds the owner's stats 0x30..0x37 << 8, 0x38 cold length, 0x39 /
-// 0x3a as they are, and 0x65 when over 0 else 0x3b to the poison length; FUN_0064aa60 (SrcDamage not 128)
-// takes each but the poison length x SrcDamage / 128 toward zero.
+// 0x3a as they are, and 0x65 when over 0 else 0x3b to the poison length and 0x146 (poison_count) to +0x40;
+// FUN_0064aa60 (SrcDamage not 128) takes each but the poison length x SrcDamage / 128 toward zero. The
+// record's +0x60 / +0x64 / +0x68 take stats 0x13c / 0x13d / 0x13b (burningmin / max, firelength): no 1.14d
+// table sets them (ItemStatCost alone names them), so the hit's burn ([5], [6]) is always 0.
 MissileRecord missile_record(const MissileDamage& skill, const Fighter& owner, int srcdam) {
     MissileRecord record;
     for (std::size_t element = 0; element < record.fine.size(); ++element) {
@@ -885,6 +903,7 @@ MissileRecord missile_record(const MissileDamage& skill, const Fighter& owner, i
     }
     record.cold_len = owner.cold_len;
     record.poison_len = owner.record_poison_len;
+    record.poison_count = owner.record_poison_count;
     if (skill.etype >= 0 && skill.etype < 5) {
         record.fine[std::size_t(skill.etype)].first += skill.elo;
         record.fine[std::size_t(skill.etype)].second += skill.ehi;
@@ -895,8 +914,32 @@ MissileRecord missile_record(const MissileDamage& skill, const Fighter& owner, i
         const auto scale = [srcdam](int value) { return int(std::int64_t(value) * srcdam / 128); };
         for (auto& [low, high] : record.fine) { low = scale(low); high = scale(high); }
         record.cold_len = scale(record.cold_len);
+        record.poison_count = scale(record.poison_count);   // +0x40 is in FUN_0064aa60's list (missile_owner_share.py)
     }
     return record;
+}
+
+// FUN_005cedc0's loop over the six aurastats (0x5cee60..0x5cef8d): a zero value or a stat id not over 0
+// is skipped; a stat goes on the state's list by FUN_00627150 (a set: the later of two writes stays), 0x43
+// and 0x44 first raised to FUN_0057af30's cold effect (0x5cef02..0x5cef16), 0x44 written as 0x45 too
+// (0x5cef31). tools/emu/aura_list.py runs it. Its stat 0x6e (FUN_005cec90) and an ItemStatCost flag 0x10
+// stat (the unit's own stat, to its max: Prayer's life, Fight::aura_pulse) take their own paths.
+std::vector<std::pair<int, int>> aura_list(std::span<const int> stats, std::span<const int> values, int cold_floor) {
+    std::vector<std::pair<int, int>> list;
+    const auto put = [&](int stat, int value) {
+        const auto found = std::ranges::find(list, stat, &std::pair<int, int>::first);
+        if (found == list.end()) list.emplace_back(stat, value);
+        else found->second = value;
+    };
+    for (std::size_t slot = 0; slot < std::min(stats.size(), values.size()); ++slot) {
+        const int stat = stats[slot];
+        int value = values[slot];
+        if (value == 0 || stat <= 0) continue;
+        if (stat == 0x43 || stat == 0x44) value = std::max(value, cold_floor);
+        put(stat, value);
+        if (stat == 0x44) put(0x45, value);
+    }
+    return list;
 }
 
 // FUN_005a89a0 (0x5a8be3..0x5a8bff): the roll x the hit's % / 100 toward zero, + the roll; a crit doubles it after.
@@ -1041,7 +1084,10 @@ Blow player_blow(const Fighter& attacker, const Target& struck, int clvl, Rng& r
             if (shared_roll) *shared_roll = element_roll;
             const int element_fine = int(target.paired(element_roll));
             if (element == 3) {
-                const int ticks = std::max(record.poison_len, 1);
+                // The hit's length (FUN_005a89a0, 0x5a8a7d..): the missile's stat 0x3b over its 0x146 when that is
+                // over 1 (FUN_0064ac60 put +0x3c / +0x40 there), toward zero. tools/emu/missile_poison_len.py.
+                const int length = record.poison_count > 1 ? record.poison_len / record.poison_count : record.poison_len;
+                const int ticks = std::max(length, 1);
                 blow.poison += resisted(int(std::int64_t(element_fine) * ticks >> 8), res);
                 blow.poison_ticks = std::max(blow.poison_ticks, ticks);
                 if (resisted_fine(element_fine, res) > 0) ++marking;   // the record's poison field (a frame, 256ths) marks as the others

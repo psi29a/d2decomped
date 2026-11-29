@@ -53,10 +53,11 @@ void file_first_think(UnitState& state, std::uint32_t now_ms);
 // FUN_005e7e20's 25-unit-distance limit.
 // The walk is a monster's (set_off / walk_on: toward 0xd, wall 0xf) at
 // Velocity. Its first think comes 2 frames after the first call that
-// meets it, unless file_first_think filed it already.
+// meets it, unless file_first_think filed it already. `viewer`: the local
+// player, whom a standing NPC turns to look at now and then (the client's).
 void npc_patrol(const GameData& game_data, const Level& level, std::vector<UnitState>& npcs, std::array<int, 3> busy,
                 std::uint32_t now_ms, float elapsed, const Crowd& crowd = {}, std::span<const UnitState* const> visitors = {}, bool guard_aside = false,
-                std::span<const Monster> monsters = {});
+                std::span<const Monster> monsters = {}, const UnitState* viewer = nullptr);
 
 // A player's walk from (x, y) to (gx, gy), in cells: game.exe's path type 7
 // (rules::player_path: the toward pather, the search when close) over

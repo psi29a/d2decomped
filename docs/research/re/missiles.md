@@ -198,7 +198,13 @@ poison length, and FUN_0064aa60 (ECX the record, ESI the SrcDamage)
 scales all but the poison length toward zero. So the skill's element is
 scaled with the owner's (Lightning Bolt's at 96 / 128) and each element is
 one roll of the sum. The other path (0x64bef5: `[ebp-0x1c]` and the unit)
-adds the stats with BL 0, not traced further. d2d: `rules::missile_record`,
+adds the stats with BL 0, not traced further. FUN_0064a930 also adds stat 0x146 (poison_count)
+to +0x40 when 0x65 isn't over 0 (scaled with the rest), and FUN_0064ac60
+puts +0x3c / +0x40 on the missile as stats 0x3b / 0x146; the hit
+(FUN_005a89a0, 0x5a8a7d..) divides the length by that count when it is
+over 1, toward zero: `tools/emu/missile_poison_len.py`. Its +0x60 / +0x64
+/ +0x68 (stats 0x13c / 0x13d / 0x13b, burningmin / max, firelength) are
+named by ItemStatCost alone: no 1.14d table sets them, so a hit's burn is 0. d2d: `rules::missile_record`,
 rolled in `player_blow`'s missile path in 256ths, the pierce on the
 resistance, a burst's rolls shared (`MissileRoll::record`;
 `test_missile_elements`).
@@ -1563,7 +1569,7 @@ Recheck:
 | `FUN_004d59e0` | At a skill-scaled interval, chooses a seeded collision-valid point near the owner, creates the row's primary missile there, and calls `d2d_unit_set_dead_flag` if creation succeeds; optionally creates a second row missile. The decompiler does not expose which object that no-argument helper mutates. |
 | `FUN_004d5ba0` | Calls `FUN_004ced20` on row-period intervals and then performs the ordinary missile step. |
 | `FUN_004d5c10` | Uses two skill calculations to choose count and period; between configured frame limits it makes a seeded child-spawn call to `FUN_004cdc30`, passing the owner, skill and row id, then advances the ordinary step. |
-| `FUN_004d5dd0` | At configured frames creates a type-`0x2001` row missile, then creates the row count of seeded nearby children. At a second configured frame it sets owner flag `0x40000`, creates another missile, and may play a sound. |
+| `FUN_004d5dd0` | Client do 51 (the recycler delays). At age (`FUN_0064a3b0`) CltParam1 (`+0x58`): a 0x2001 of CltSubMissile1 (`+0x1e`, recycler vine) at its spot, then CltParam3 (`+0x60`) more at spot − CltParam4 (`+0x64`) + rand(2 CltParam4 + 1), x then y, on its seed (`+0x20`). At age CltParam2 (`+0x5c`), with its unit (`FUN_004639d0`): that unit's `+0xc8` gains 0x40000 (the corpse hidden), a 0x2000 of CltSubMissile2 (`+0x20`, recycler explosion), and its ProgSound (`+0x34`) on that one when over 0. `tools/emu/recycler_delay.py` (2 000 cases, 5 mutations); d2d: `missiles_update`'s do 51, `Monster::corpse_hide_at`, `test_recycler_vines`. |
 | `FUN_004d5f80` | If path flag 8 is set, creates two type-2 records from missile data and the negated x/y vector, then advances the missile step. |
 | `FUN_004d6080` | Creates a row missile when path flag 8 is set, then calls `FUN_004d37f0` to perform target movement / ordinary missile update. |
 | `FUN_004d6130` | Counts enabled missile ids from three adjacent row fields, selects one with the missile seed, and at/after row threshold `+0x58` creates that child on a cadence stored beside its id; with no enabled ids it calls the generic end handler. |

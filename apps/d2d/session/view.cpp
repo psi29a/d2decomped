@@ -225,13 +225,17 @@ void view_units(const Scene& scene, const View& view, float camera_x, float came
         dress(scene, out.back(), kMercStateKey, view.merc->states, clk);
         flash(scene, out.back(), view.merc->one_shots);
     }
-    // A party member's merc (party_pets, "hireable") gets hit at its own FHR, as ours.
+    // A party member's merc (party_pets, "hireable") gets hit at its own FHR, as ours. Each wears its aura
+    // states (its totem's own, the auras it stands in), keyed by its Monster id; a merc with none below ours.
+    int unkeyed = 0;
     for (const auto* pets : { &view.pets, &view.party_pets })
         for (const auto& pet : *pets) {
             out.push_back({ pet.unit.x, pet.unit.y, &scene.npc_anim(pet.npc, pet.mode), pet.unit.dir, nullptr, pet.unit.mode_ms, -3 });
             out.back().hold = pet.mode == "DT";
             if (pets == &view.party_pets && pet.pettype == "hireable" && pet.mode == "GH")
                 out.back().get_hit_rate = std::uint16_t(d2d::rules::get_hit_rate(int(out.back().anim->speed ? out.back().anim->speed : out.back().anim->cof_speed), pet.fhr));
+            constexpr int kMercStateKey = -0x2000000;
+            dress(scene, out.back(), pet.id >= 0 ? pet.id : kMercStateKey - 1 - unkeyed++, pet.states, clk);
             flash(scene, out.back(), pet.one_shots);
         }
     // A joined game's other players, in what they wear (0x9d), walking,
@@ -263,7 +267,7 @@ void view_units(const Scene& scene, const View& view, float camera_x, float came
     for (const auto& shot_state : effects) shot(shot_state);                 // the client's own (the Den's light beams)
     for (std::size_t i = 0; i < view.monsters.size(); ++i) {
         const auto& monster = view.monsters[i];
-        if (monster.corpse_used || !in_view(monster.unit.x, monster.unit.y)) continue;
+        if ((monster.corpse_used && now_ms >= monster.corpse_hide_at) || !in_view(monster.unit.x, monster.unit.y)) continue;
         // A buried maggot: S1 backwards (seq_maggotdown's rows), then held on its first frame; not hovered.
         // unverified (source: MonSeq seq_maggotdown): how game.exe's client draws one under the sand.
         const bool down = monster.buried, row = !down && monster.seq_frame >= 0;   // a sequence: its row's mode and frame

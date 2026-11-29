@@ -32,17 +32,34 @@ int main() {
     // The records whose `news` the World turns into an event (world/quests/act1.cpp, act2.cpp, act3.cpp, act4.cpp, act5.cpp).
     for (const int quest : { DenQuest::kQuest, BurialQuest::kQuest, ToolsQuest::kQuest, CainQuest::kQuest, TowerQuest::kQuest, AndyQuest::kQuest,
                              RadamentQuest::kQuest, HoradricStaffQuest::kQuest, TaintedSunQuest::kQuest, ArcaneQuest::kQuest, SummonerQuest::kQuest, SevenTombsQuest::kQuest,
-                             LamEsenQuest::kQuest, BladeQuest::kQuest, GoldenBirdQuest::kQuest, BlackenedTempleQuest::kQuest,
+                             LamEsenQuest::kQuest, KhalimQuest::kQuest, BladeQuest::kQuest, GoldenBirdQuest::kQuest, BlackenedTempleQuest::kQuest,
                              GuardianQuest::kQuest, IzualQuest::kQuest, HellforgeQuest::kQuest, TerrorQuest::kQuest, SiegeQuest::kQuest, RescueQuest::kQuest,
                              PrisonQuest::kQuest, BetrayalQuest::kQuest, EveQuest::kQuest, RiteQuest::kQuest })
         assert(quest_log_sent_by_event(quest));
     int count = 0;
     for (int quest = 0; quest < 0x30; ++quest) count += quest_log_sent_by_event(quest) ? 1 : 0;
-    assert(count == 26);
-    // Since 9817e18b, a2q2's pickup-only send is an event. a3q2's own pickup is now a separate
-    // World::item_event too, but its talk-close log 1 (LAB_005b804b) still reads the View's change,
-    // so its generic log send stays with the View, as does a4q1's 0x18 and the words with no shown slot.
-    for (const int quest : { 7, 8, 0xf, 0x10, KhalimQuest::kQuest }) assert(!quest_log_sent_by_event(quest));
+    assert(count == 27);
+    // Since 9817e18b, a2q2's pickup-only send is an event; a3q2's pickups (World::item_event) and its talk-close log 1
+    // (0x5b804b, KhalimQuest::talk_closed) are too. A4q1's 0x18 and the words with no shown slot read the View's change.
+    for (const int quest : { 7, 8, 0xf, 0x10 }) assert(!quest_log_sent_by_event(quest));
+    {   // a3q2: Cain's talk closing after 543 (data +1) sends log 1 once; a5q4: Nihlathak's think while the log is under 3.
+        QuestBits bits{};
+        KhalimQuest khalim;
+        khalim.talk_closed(KhalimQuest::kCain);
+        assert(!khalim.news);                                                  // nothing told yet
+        khalim.said(bits, KhalimQuest::kCain, KhalimQuest::kTells);
+        khalim.talk_closed(KhalimQuest::kCain);
+        assert(khalim.log == 1 && khalim.news && !khalim.told_pending);
+        BetrayalQuest betrayal;
+        betrayal.nihlathak_think();
+        assert(betrayal.log == 3 && betrayal.news);
+        betrayal.news = false;
+        betrayal.nihlathak_think();
+        assert(!betrayal.news);                                                // once the log is 3
+        betrayal.log = 4;
+        betrayal.nihlathak_think();
+        assert(betrayal.log == 4 && !betrayal.news);
+    }
     assert(!quest_log_sent_by_event(0) && !quest_log_sent_by_event(0x17) && !quest_log_sent_by_event(0x18));
     {   // The Forgotten Tower's flag-1 sites (FUN_00594960, FUN_00595010, Q05_TimerNotifyCompletion) raise news; its join doesn't.
         QuestBits bits{};

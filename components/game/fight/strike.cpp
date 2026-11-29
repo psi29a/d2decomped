@@ -150,6 +150,7 @@ auto Fight::player_fighter(d2d::rules::Fighter* kick ,
         // A missile's record (FUN_0064a930) takes stat 101 when over 0, else stat 59 as it is: no poison_count.
         const auto record_length = [](const d2d::rules::StatSum& stats) { return int(stats[kPoisonOverrideLength] > 0 ? stats[kPoisonOverrideLength] : stats[kPoisonLength]); };
         fighter.record_poison_len = record_length(sum);
+        fighter.record_poison_count = sum[kPoisonOverrideLength] > 0 ? 0 : int(sum[kPoisonCount]);
         {   // The swing starts by the weapon in hand: slot 4 else slot 5, a weapon, not broken and its requirements met (FUN_0063c9b0 -> FUN_0062a4e0,
             // the `weapon` chosen above), else nothing.
             const auto base = weapon ? game_data->rules.item_base.find(weapon->code) : game_data->rules.item_base.end();
@@ -182,6 +183,7 @@ auto Fight::player_fighter(d2d::rules::Fighter* kick ,
             *kick = d2d::rules::make_fighter(game_data->rules, nullptr, shield, fighter_stats(bare), {}, actor->character.stats, gains,
                                              int(actor->character.panel.defense), res, boots);
             kick->record_poison_len = record_length(bare);
+            kick->record_poison_count = bare[kPoisonOverrideLength] > 0 ? 0 : int(bare[kPoisonCount]);
             // The panel's base (descatt 5): only the wielded weapon's stats off (FUN_00627910 in FUN_004e9040),
             // so the other hand's to-hit stays in it; the kick itself has both off.
             fighter.ar_base_bare = d2d::rules::make_fighter(game_data->rules, nullptr, shield, fighter_stats(weapon_off), {}, actor->character.stats, gains,
@@ -209,14 +211,12 @@ auto Fight::player_fighter(d2d::rules::Fighter* kick ,
 // Venom's skill_poison_override_length (101) replaces poisonlength (59)
 // before make_fighter, as FUN_0057b7d0 reads it for a nonzero poison field.
 // Every aurastat and passivestat of the class skills is read (checked 2026-11-28 against Skills.txt and the
-// getters in game.exe) but lifedrainmaxdam (61: no reader in game.exe), bonearmormax (133: only the
-// client's FUN_004d8b90 / FUN_004d8e60, which stage the state's overlays 1..3 by bonearmor against its thirds,
-// stat 0x163) and the player's other_animrate.
-// The player's other_animrate (69): 100 (FUN_00460bf0) plus the self states' and friendly auras'
-// (FUN_005c6cc0 and FUN_005cedc0 write a 68 as 69 too) and chill's -50 (FUN_0057af80), its stance's
-// pace (FUN_00623f50: NU, TN reach its last branch, 15..175 %); a curse's 68 is 68's alone.
-// ponytail: those overlay stages aren't drawn; a boss's enemy aura on the player (its 68) isn't
-// read for 69.
+// getters in game.exe) but lifedrainmaxdam (61: no reader in game.exe) and bonearmormax (133: only the
+// client's FUN_004d8b90 / FUN_004d8e60, which stage the state's overlays by bonearmor against its thirds,
+// stat 0x163: Hero::absorb_max, the View's armor_max, rules::ArmorOverlays).
+// The player's other_animrate (69): 100 (FUN_00460bf0) plus the self states', the friendly auras' and a
+// boss's enemy aura's (FUN_005c6cc0 and FUN_005cedc0 write a 68 as 69 too) and chill's -50 (FUN_0057af80),
+// its stance's pace (FUN_00623f50: NU, TN reach its last branch, 15..175 %); a curse's 68 is 68's alone.
 auto Fight::update_fighters(std::uint32_t now_ms) -> void {
         using namespace d2d::d2s;
         std::erase_if(actor->self_states, [&](const SelfState& state) { return now_ms >= state.until; });
@@ -235,25 +235,28 @@ auto Fight::update_fighters(std::uint32_t now_ms) -> void {
                     if (id == kAttackRate) st_sum[kOtherAnimRate] += value;   // FUN_005c6cc0: 0x44 also as 0x45
                 }
         }
-        // A boss's enemy aura over the player (Aura Enchanted's Holy Freeze):
-        // its velocitypercent and attackrate as stats; resists and defense go
-        // on the foe (monster_auras).
+        // An aura's list on the player (FUN_005cedc0, rules::aura_list): its stats set, velocitypercent and
+        // attackrate no lower than a player's cold effect (FUN_0057af30: -50), attackrate as other_animrate too.
+        constexpr int kPlayerColdFloor = -50;
+        const auto aura_values = [&](const d2d::rules::Skill& skill, const d2d::rules::CalcEnv& aura_env, int lvl) {
+            std::array<int, 6> values{};
+            for (std::size_t i = 0; i < skill.aurastat.size(); ++i) values[i] = d2d::rules::eval_calc(game_data->skills, skill.aura_calc[i], aura_env, skill.id, lvl);
+            return d2d::rules::aura_list(skill.aurastat, values, kPlayerColdFloor);
+        };
+        // A boss's enemy aura over the player (Aura Enchanted's Holy Freeze, do 66's FUN_005cf2a0 and Holy
+        // Freeze's FUN_005d07c0 run FUN_005cedc0 on it): its velocitypercent, attackrate and other_animrate as
+        // stats; resists and defense go on the foe (monster_auras).
         for (const auto& aura_monster : monsters) {
             const auto* skill = aura_monster.alive() && aura_monster.aura ? game_data->skills.get(aura_monster.aura) : nullptr;
             if (!skill || (skill->srvdofunc != ServerDoFunction::kEnemyAura && skill->srvdofunc != ServerDoFunction::kHolyFreeze)) continue;
             const d2d::rules::CalcEnv boss_env{ [](int) { return 0; }, [](int) { return 0; }, [](int) { return 0; }, aura_monster.stats.level, nullptr };
             if (std::hypot(aura_monster.unit.x - actor->player.x, aura_monster.unit.y - actor->player.y) * 5 > float(d2d::rules::eval_calc(game_data->skills, skill->aurarange, boss_env, skill->id, aura_monster.aura_lvl))) continue;
-            for (std::size_t i = 0; i < skill->aurastat.size(); ++i)
-                if (const int id = skill->aurastat[i]; id == kVelocityPercent || id == kAttackRate)
-                    st_sum[std::size_t(id)] += d2d::rules::eval_calc(game_data->skills, skill->aura_calc[i], boss_env, skill->id, aura_monster.aura_lvl);
+            for (const auto& [id, value] : aura_values(*skill, boss_env, aura_monster.aura_lvl))
+                if (id == kVelocityPercent || id == kAttackRate || id == kOtherAnimRate) st_sum[std::size_t(id)] += value;
         }
         for (const auto& aura : friendly_auras(actor->player.x, actor->player.y))
-            for (std::size_t i = 0; i < aura.skill->aurastat.size(); ++i)
-                if (const int id = aura.skill->aurastat[i]; id >= 0 && id != kLife && std::size_t(id) < st_sum.size()) {
-                    const auto value = d2d::rules::eval_calc(game_data->skills, aura.skill->aura_calc[i], aura.env, aura.skill->id, aura.level);
-                    st_sum[std::size_t(id)] += value;
-                    if (id == kAttackRate) st_sum[kOtherAnimRate] += value;   // FUN_005cedc0: 0x44 also as 0x45
-                }
+            for (const auto& [id, value] : aura_values(*aura.skill, aura.env, aura.level))
+                if (id != kLife && std::size_t(id) < st_sum.size()) st_sum[std::size_t(id)] += value;
         if (now_ms < actor->curses[0].until)                    // a monster's curse on the player
             for (const auto& [id, value] : curse_stats(actor->curses[0], env))
                 if (id != kLife && std::size_t(id) < st_sum.size()) st_sum[std::size_t(id)] += value;
@@ -450,7 +453,7 @@ auto Fight::calc_env() -> d2d::rules::CalcEnv {
                  int(actor->character.stats.get(d2d::d2s::kLevel)), &rng };
     }
 
-auto Fight::friendly_auras(float x, float y) const -> std::vector<AuraOn> { return auras_at(x, y, false); }
+auto Fight::friendly_auras(float x, float y, const Monster* taker) const -> std::vector<AuraOn> { return auras_at(x, y, false, taker); }
 
 // Do 65 (FUN_005cf010) puts aurastate (+0x80) on the caster (FUN_0056b740 ->
 // FUN_005cedc0) and auratargetstate (+0x82) on each ally in range its
@@ -461,11 +464,17 @@ auto Fight::friendly_auras(float x, float y) const -> std::vector<AuraOn> { retu
 // aura's target state (aurastate when it has none), one of each name.
 // In 1.14d every Paladin aura's two states are one; a totem's differ
 // (oaksagecontrol on the totem, oaksage on its allies).
-auto Fight::aura_states_on(float x, float y, int own_aura) const -> std::vector<std::string_view> {
+// A pet (`taker`) takes a friendly aura only past its aurafilter as an ally (FUN_0056b3e0's 0x10000 with
+// FUN_00554de0: Might's 0x12003 takes a summon, an npc row's never).
+auto Fight::aura_states_on(float x, float y, int own_aura, const Monster* taker) const -> std::vector<std::string_view> {
+        return aura_states_of(own_aura, friendly_auras(x, y, taker));
+    }
+
+auto Fight::aura_states_of(int own_aura, const std::vector<AuraOn>& auras) const -> std::vector<std::string_view> {
         std::vector<std::string_view> out;
         const auto add = [&](std::string_view state) { if (!state.empty() && !std::ranges::contains(out, state)) out.push_back(state); };
         if (const auto* own = own_aura > 0 ? game_data->skills.get(own_aura) : nullptr) add(own->aurastate);
-        for (const auto& aura : friendly_auras(x, y))
+        for (const auto& aura : auras)
             if (aura.skill->id != own_aura) add(!aura.skill->auratarget.empty() ? aura.skill->auratarget : aura.skill->aurastate);
         return out;
     }
@@ -478,30 +487,41 @@ auto Fight::aura_states_on(float x, float y, int own_aura) const -> std::vector<
 auto Fight::enemy_auras(const Monster& monster) const -> std::vector<AuraOn> { return auras_at(monster.unit.x, monster.unit.y, true, &monster); }
 
 auto Fight::auras_at(float x, float y, bool enemy, const Monster* taker) const -> std::vector<AuraOn> {
+        return auras_of(*actor, x, y, enemy, [&](const d2d::rules::Skill& skill, float from_x, float from_y) {
+            return !taker || aura_takes(skill, *taker, from_x, from_y, !enemy);   // a friendly one on a pet: as an ally
+        });
+    }
+
+// Another hero's auras go at its own levels (hero_level: its +skills, shrine and self states) and calc env.
+auto Fight::auras_of(const Hero& from, float x, float y, bool enemy, const AuraFilter& takes) const -> std::vector<AuraOn> {
         using namespace d2d::d2s;
         std::vector<AuraOn> out;
+        const bool acting = &from == actor;
+        const std::function<int(int)> base = acting ? skill_base : std::function<int(int)>([this, &from](int id) { return skill_base_level(*game_data, from.character, id); });
+        const std::function<int(int)> levels = acting ? skill_level
+                                                      : std::function<int(int)>([this, &from](int id) { return hero_level ? hero_level(from, id) : skill_base_level(*game_data, from.character, id); });
         const auto add = [&](int skill_id, int lvl, d2d::rules::CalcEnv&& env, float from_x, float from_y) {
             const auto* skill = game_data->skills.get(skill_id);
             const bool kind = enemy ? skill && skill->aura && (skill->srvdofunc == ServerDoFunction::kEnemyAura || skill->srvdofunc == ServerDoFunction::kHolyFreeze)
                                     : skill && skill->srvdofunc == ServerDoFunction::kFriendlyAura;
             if (!kind || lvl < 1) return;
             if (std::hypot(from_x - x, from_y - y) * 5 > float(d2d::rules::eval_calc(game_data->skills, skill->aurarange, env, skill->id, lvl))) return;
-            if (enemy && taker && !aura_takes(*skill, *taker, from_x, from_y)) return;
+            if (!takes(*skill, from_x, from_y)) return;
             out.push_back({ skill, lvl, std::move(env) });
         };
         const auto no_skills = [](int) { return 0; };
-        add(actor->aura, skill_level ? skill_level(actor->aura) : 1,
-            { skill_base, skill_level, [this](int id) { return id >= 0 && std::size_t(id) < actor->psum.size() ? int(actor->psum[std::size_t(id)]) : 0; }, int(actor->character.stats.get(kLevel)), nullptr },
-            actor->player.x, actor->player.y);
+        add(from.aura, levels ? levels(from.aura) : 1,
+            { base, levels, [&from](int id) { return id >= 0 && std::size_t(id) < from.psum.size() ? int(from.psum[std::size_t(id)]) : 0; }, int(from.character.stats.get(kLevel)), nullptr },
+            from.player.x, from.player.y);
         // The merc's (its AI's pick, merc_turn), at its level for that skill (mercs have no synergies).
-        if (actor->merc && actor->merc->alive() && actor->merc->mode != "DT")
-            for (std::size_t k = 0; k < actor->merc_ids.size(); ++k)
-                if (actor->merc_ids[k] == actor->merc_aura && actor->merc_aura > 0)
-                    add(actor->merc_aura, actor->merc_levels[k], { no_skills, no_skills, no_skills, actor->merc_st.level, nullptr }, actor->merc->unit.x, actor->merc->unit.y);
+        if (from.merc && from.merc->alive() && from.merc->mode != "DT")
+            for (std::size_t k = 0; k < from.merc_ids.size(); ++k)
+                if (from.merc_ids[k] == from.merc_aura && from.merc_aura > 0)
+                    add(from.merc_aura, from.merc_levels[k], { no_skills, no_skills, no_skills, from.merc_st.level, nullptr }, from.merc->unit.x, from.merc->unit.y);
         // A totem's (Oak Sage, Heart of Wolverine, Spirit of Barbs).
-        for (const auto& pet : actor->pets)
+        for (const auto& pet : from.pets)
             if (pet.monster.alive() && pet.where == level)
-                add(pet.aura, pet.aura_level, { skill_base, skill_level, no_skills, int(actor->character.stats.get(kLevel)), nullptr }, pet.monster.unit.x, pet.monster.unit.y);
+                add(pet.aura, pet.aura_level, { base, levels, no_skills, int(from.character.stats.get(kLevel)), nullptr }, pet.monster.unit.x, pet.monster.unit.y);
         // FUN_005cedc0 puts an aura's state through FUN_0056e970 (do 65 on allies; do 66's FUN_005cf2a0, 0x5cf349, and Holy
         // Freeze's FUN_005d07c0, 0x5d0885, on enemies): a unit holds one list per state, a second source failing under a
         // higher stored level and only extending an equal one. So of two sources of one aura (the player's and the merc's
@@ -704,9 +724,10 @@ auto Fight::cut_sequence(std::uint32_t now_ms) -> void {
 // sequence (d2d's mode with frames in Hero::seq) is SQ, its frame (unit
 // +0x38) in 256ths from the mode's start (Hero::seq_since: a
 // breath's do re-filed, FUN_00553c70, moves +0x44, not +0x38), round again
-// when it loops.
-// ponytail: whether a held breath's next cast, a new mode over SQ
-// (FUN_0057edd0), sets +0x38 back isn't traced: here its frame runs on.
+// when it loops. A held breath's next cast is the same mode, so FUN_00624690
+// doesn't restart the sequence (FUN_00621260 runs only on a change, through
+// FUN_00624390); its client start puts the position at row 8 instead
+// (cltstfunc 15, FUN_006212c0: inferno_client_start).
 auto Fight::press_open(std::uint32_t now_ms) const -> bool {
         const auto* skill = game_data->skills.get(actor->swing_skill);
         // The item in hand isn't asked here: d2d's own drop takes that click (FUN_004629a0's 0 branch).

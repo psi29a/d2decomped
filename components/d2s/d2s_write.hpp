@@ -39,6 +39,10 @@ struct BitWriter {
             if (value >> i & 1) out[pos >> 3] |= std::byte(1 << (pos & 7));
         }
     }
+    // FUN_00410eb0's: the value an int shifted down arithmetically, so past 32 bits its sign repeats.
+    void write_signed(std::int32_t value, int count) {
+        for (int i = 0; i < count; ++i) write(std::uint32_t(value >> std::min(i, 31)) & 1, 1);
+    }
     void align() {
         pos = (pos + 7) & ~std::size_t(7);
         out.resize(pos >> 3);
@@ -53,6 +57,33 @@ inline void write_realm(BitWriter& writer, const Item& item, std::uint32_t file_
     writer.write(!item.realm.empty(), 1);
     if (!item.realm.empty())
         for (std::size_t word = 0; word < (file_version > 93 ? 3u : 2u); ++word) writer.write(word < item.realm.size() ? item.realm[word] : 0, 32);
+}
+
+// One entry of a unit's stat list, as FUN_00625c90 copies it out.
+struct StatEntry { int stat = 0, param = 0; std::int32_t value = 0; };
+
+// A save's stats after "gf" (FUN_00569540): each entry, in the list's order,
+// whose ItemStatCost row has a CSvBits width (+0xa): its 9-bit id, the param
+// in CSvParam (+0xb) bits when that's set, the value in CSvBits bits, held
+// under 32 bits to 0 .. 2^w - 1, or -2^(w-1) .. 2^(w-1) - 1 with CSvSigned
+// (+5 & 0x20; FUN_00637a00's column table); then 0x1ff.
+inline void write_stat_list(BitWriter& writer, const ItemTables& item_tables, std::span<const StatEntry> entries) {
+    for (const auto& entry : entries) {
+        if (entry.stat < 0 || std::size_t(entry.stat) >= item_tables.stats.size()) continue;
+        const auto& row = item_tables.stats[std::size_t(entry.stat)];
+        const int width = row.csv_bits;
+        if (width == 0) continue;
+        std::int64_t value = entry.value;
+        if (width < 32) {
+            const std::int64_t low = row.csv_signed ? -(std::int64_t{ 1 } << (width - 1)) : 0;
+            const std::int64_t high = row.csv_signed ? (std::int64_t{ 1 } << (width - 1)) - 1 : (std::int64_t{ 1 } << width) - 1;
+            value = std::clamp(value, low, high);
+        }
+        writer.write(std::uint32_t(entry.stat), 9);
+        if (row.csv_param != 0) writer.write(std::uint32_t(entry.param & 0xffff), row.csv_param);
+        writer.write_signed(std::int32_t(value), width);
+    }
+    writer.write(0x1ff, 9);
 }
 
 // `file_version`: the save's; below 0x5d the 1.09 widths, as the reader takes them (detail::width).
@@ -253,17 +284,15 @@ inline std::vector<std::byte> write_save(std::span<const std::byte> original, co
         std::memcpy(bytes.data() + 0x2E5 + difficulty * 8, &header.congrats[difficulty], 8);
     }
 
-    // Stats: those that aren't zero, by id, in their CSvBits widths; the
-    // level always.
+    // Stats: the unit's list holds those that aren't zero, by id, the level
+    // always; FUN_00569540 writes them (write_stat_list). Experience (32 bits)
+    // goes as its i32's bits.
     detail::BitWriter writer;
     writer.write('g', 8); writer.write('f', 8);
-    for (int id = 0; id < 16; ++id) {
-        if (stats.values[std::size_t(id)] == 0 && id != kLevel) continue;
-        if (std::size_t(id) >= item_tables.stats.size() || !item_tables.stats[std::size_t(id)].csv_bits) continue;
-        writer.write(std::uint32_t(id), 9);
-        writer.write(std::uint32_t(stats.values[std::size_t(id)]), item_tables.stats[std::size_t(id)].csv_bits);
-    }
-    writer.write(0x1ff, 9);
+    std::vector<detail::StatEntry> listed;
+    for (int id = 0; id < 16; ++id)
+        if (stats.values[std::size_t(id)] != 0 || id == kLevel) listed.push_back({ id, 0, std::int32_t(std::uint32_t(stats.values[std::size_t(id)])) });
+    detail::write_stat_list(writer, item_tables, listed);
     writer.align();
     bytes.insert(bytes.end(), writer.out.begin(), writer.out.end());
     bytes.push_back(std::byte{ 'i' }); bytes.push_back(std::byte{ 'f' });

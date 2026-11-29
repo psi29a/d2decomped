@@ -69,6 +69,7 @@ struct Fighter {
     // takes them (missile_record), with stat 101 else 59 as its poison length (record_poison_len).
     std::array<std::pair<int, int>, 5> elem_stats{};
     int record_poison_len = 0;
+    int record_poison_count = 0;               // stat 326 (poison_count) when stat 101 isn't over 0 (the record's +0x40)
     int poison_mastery = 0;                         // stat 332, the % on the poison's total
     int stun_len = 0;                               // stat 66 (gear), ticks
     int crushing = 0, deadly = 0, critical = 0, open_wounds = 0;   // chances, %
@@ -102,7 +103,8 @@ struct Fighter {
 
 // A weapon's base damage pair as its stats hold it: the record's min / max
 // bytes, low quality's 3/4 and ethereal's 3/2 (`thrown`: the throw pair).
-std::pair<int, int> weapon_base_damage(int min_byte, int max_byte, bool low, bool ethereal, bool thrown);
+// `fresh`: made this game, not loaded since (FUN_005c2d40's rule for a low one); `throwable` its ItemTypes Throwable.
+std::pair<int, int> weapon_base_damage(int min_byte, int max_byte, bool low, bool ethereal, bool thrown, bool fresh = false, bool throwable = false);
 
 // Builds the Fighter from the worn weapon / shield, the summed item stats (`sum`.
 Fighter make_fighter(const Tables& tables, const d2d::d2s::Item* weapon, const d2d::d2s::Item* shield,
@@ -461,8 +463,13 @@ struct MissileRoll { int phys = -1, element = -1; std::array<int, 5> record{ -1,
 // element stats added (FUN_0064a930: whole points << 8, the poison a frame as it is), the whole
 // scaled by the SrcDamage / 128 but the poison length (FUN_0064aa60). In 256ths, by element:
 // fire, lightning, cold, poison (a frame), magic.
-struct MissileRecord { std::array<std::pair<int, int>, 5> fine{}; int cold_len = 0, poison_len = 0; };
+struct MissileRecord { std::array<std::pair<int, int>, 5> fine{}; int cold_len = 0, poison_len = 0, poison_count = 0; };
 MissileRecord missile_record(const MissileDamage& skill, const Fighter& owner, int srcdam);
+
+// An aura's stat list on a unit it reaches (FUN_005cedc0): its aurastats' values set in order, a stat
+// written twice keeping the later; velocitypercent and attackrate no lower than `cold_floor` (the
+// unit's cold effect, FUN_0057af30: -50 for a player), attackrate also as other_animrate.
+std::vector<std::pair<int, int>> aura_list(std::span<const int> stats, std::span<const int> values, int cold_floor);
 
 // A skill's missile striking `t` (on top of `b`, the weapon's share when
 // it has one): the physical and the element, each rolled between its min

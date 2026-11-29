@@ -290,7 +290,7 @@ auto ClientSession::draw_view(std::vector<std::uint8_t>& framebuffer, std::vecto
         if (net_game)
             for (const int row : net_game->self_states) if (std::size_t(row) < scene->state_names.size()) look_states.emplace_back(scene->state_names[std::size_t(row)]);
         player_look.x = view.player.x; player_look.y = view.player.y;
-        dress(*scene, player_look, -1, look_states, &state_clock);
+        dress(*scene, player_look, -1, look_states, &state_clock, { view.armor_pool, view.armor_max });
         // Setfunc 7 (FUN_004d9090: Hurricane's) plays the prgsound of the state's skill (its stat 0x15e)
         // on the unit as it comes on; remfunc 4 (FUN_004d90f0) stops it as it goes (stop_owners).
         // Remfunc 4 alone stops it, so a state without one plays it unowned.
@@ -370,9 +370,8 @@ auto ClientSession::draw_view(std::vector<std::uint8_t>& framebuffer, std::vecto
             holy_shield = d2d::game::skill_level(*scene, character, skill->second, {});
         // The worn items' durability alerts (FUN_00497fe0): not with the
         // inventory (UI 1), a store (0xc) or an NPC's item panel (0xe) up.
-        // ponytail: with the automap up, FUN_0047a560 (a player hostile to
-        // us) moves them 0x2b lower; d2d keeps only our own relation flags
-        // toward others (netgame's 0x8c), so `hostile` is always false.
+        // With the automap up, FUN_0047a560 (a player hostile to us: the
+        // View's hostile_to_us, from the host's relations) moves them 0x2b lower.
         std::vector<d2d::rules::DurabilityIcon> durability_icons;
         if (!inv_open && store.npc < 0 && !use_item.open()) {
             std::array<d2d::rules::DurabilitySlot, 7> slots{};
@@ -382,7 +381,7 @@ auto ClientSession::draw_view(std::vector<std::uint8_t>& framebuffer, std::vecto
                 });
                 slots[index] = d2d::rules::durability_slot(scene->rules, worn != character.items.end() ? &*worn : nullptr);
             }
-            durability_icons = d2d::rules::durability_icons(slots, int(kScreenWidth), automap.open, false);
+            durability_icons = d2d::rules::durability_icons(slots, int(kScreenWidth), automap.open, view.hostile_to_us);
         }
         render_ingame(framebuffer, *scene, *view.level, ui_cls,
                       view.gfx,

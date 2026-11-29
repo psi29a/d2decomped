@@ -6,7 +6,9 @@
 // caster. So the merc in the player's Might shows Might, besides its own
 // aura (an enemy one: Holy Freeze); the player in a totem's range shows the
 // totem's target state, not its caster's; one of each name; none on a dead
-// merc. The view's states cross the LAN wire (encode_view / apply_view).
+// merc. A summon in the player's Might wears it; another player only in
+// the player's party (FUN_00554de0). The view's states cross the LAN wire
+// (encode_view / apply_view).
 // Made-up rows (test_data.hpp): the rule, not the game's numbers.
 
 #include <ai/units.hpp>
@@ -68,6 +70,8 @@ int main() try {
     actor.player.x = 8; actor.player.y = 8;
     actor.aura = kMight;                                      // the Paladin's Might
     Monster merc;
+    test.monster(1, "act2hire");
+    merc.type = 1;                                            // its MonStats row (no npc bit: the aurafilter's ally takes it)
     merc.hit_points = merc.stats.hit_points = 100;
     merc.unit.x = 9; merc.unit.y = 8;                         // 1 cell off: in Might's 2
     actor.merc = merc;
@@ -93,12 +97,47 @@ int main() try {
     assert(view.merc && same(view.merc->states, { "holywindcold", "might" }));
     assert(same(view.aura_states, { "might", "oaksage" }));
 
+    // A summon in the player's Might wears it (FUN_0056b3e0's ally, 0x10000, by its owner); the totem its own state, then Might.
+    Fight::Pet skeleton;
+    test.monster(3, "necroskeleton");
+    skeleton.monster.type = 3; skeleton.monster.id = 77;
+    skeleton.monster.hit_points = skeleton.monster.stats.hit_points = 100;
+    skeleton.monster.unit.x = 8; skeleton.monster.unit.y = 9;
+    skeleton.where = &open;
+    actor.pets.push_back(std::move(skeleton));
+    test.skill(kMight, "Might").aura_filter = 0x12003;        // 1.14d's: players and monsters, allies only
+    test.skill(kOakSage, "Oak Sage Aura").aura_filter = 0x10103;   // the totems': players and monsters, allies, out of town
+    view = world.view();
+    assert(view.pets.size() == 2 && same(view.pets[0].states, { "oaksagecontrol", "might" }) && same(view.pets[1].states, { "might", "oaksage" }));
+    assert(view.pets[1].id == 77 && view.merc && same(view.merc->states, { "holywindcold", "might" }));
+
+    // Another player beside us: our Might reaches it only in our party (FUN_00554de0: two players one side
+    // when the same or in one party); its own aura's state it wears anyway.
+    auto& beside = world.add_player();
+    beside.player.x = 8.5f; beside.player.y = 8;
+    world.act_as(actor);
+    view = world.view();
+    assert(view.others.size() == 1 && view.others[0].states.empty());
+    actor.party = beside.party = 3;
+    view = world.view();
+    assert(same(view.others[0].states, { "might", "oaksage" }));
+    beside.aura = kMight;                                    // its own Might too: one of each
+    assert(same(world.view().others[0].states, { "might", "oaksage" }));
+    beside.aura = 0;
+    actor.party = beside.party = -1;
+    std::erase(fight.heroes, static_cast<Fight::Hero*>(&beside));           // as World::leave, without its save
+    world.players.pop_back();
+    world.act_as(actor);
+    actor.pets.pop_back();
+    view = world.view();
+
     // Over the LAN wire, as a joiner's client gets them.
     ViewEncoder encoder;
     const auto bytes = encode_view(test.data, view, encoder);
     View joined;
     assert(apply_view(test.data, bytes, joined));
     assert(joined.merc && same(joined.merc->states, { "holywindcold", "might" }) && same(joined.aura_states, { "might", "oaksage" }));
+    assert(joined.pets.size() == 1 && same(joined.pets[0].states, { "oaksagecontrol", "might" }) && joined.pets[0].id == view.pets[0].id);
 
     // The merc running Might too: one Might on it and on the player.
     actor.merc_ids[0] = kMight;

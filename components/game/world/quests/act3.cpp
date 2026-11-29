@@ -20,6 +20,7 @@
 #include <quests_act3.hpp>
 #include <rules.hpp>
 #include <shrines.hpp>
+#include <tuple>
 #include <uniques.hpp>
 #include <utility>
 #include <vector>
@@ -278,14 +279,14 @@ auto World::act3_update(std::uint32_t now_ms) -> void {
             if (gidbinn && !actor->had_gidbinn && blade.picked_up(quests())) d2d::log::info("The Blade of the Old Religion: the Gidbinn (FUN_00553380)");
             actor->had_gidbinn = gidbinn;
         }
-        const std::pair<int, bool*> records[] = { { d2d::rules::LamEsenQuest::kQuest, &lam_esen.news }, { d2d::rules::BladeQuest::kQuest, &blade.news },
-                                                  { d2d::rules::GoldenBirdQuest::kQuest, &golden_bird.news }, { d2d::rules::BlackenedTempleQuest::kQuest, &temple.news },
-                                                  { d2d::rules::GuardianQuest::kQuest, &guardian.news } };
-        for (const auto& [quest, news] : records) {
+        const std::tuple<int, bool*, const int*> records[] = { { d2d::rules::LamEsenQuest::kQuest, &lam_esen.news, &lam_esen.log }, { d2d::rules::BladeQuest::kQuest, &blade.news, &blade.log },
+                                                  { d2d::rules::GoldenBirdQuest::kQuest, &golden_bird.news, &golden_bird.log }, { d2d::rules::BlackenedTempleQuest::kQuest, &temple.news, &temple.log },
+                                                  { d2d::rules::GuardianQuest::kQuest, &guardian.news, &guardian.log }, { d2d::rules::KhalimQuest::kQuest, &khalim.news, &khalim.log } };
+        for (const auto& [quest, news, log] : records) {
             if (!std::exchange(*news, false)) continue;
             for (auto& player : players) {
                 const auto difficulty = std::size_t(std::clamp(player->character.header.active_difficulty(), 0, 2));
-                if (d2d::rules::quest_log_goes_to(player->character.header.quests[difficulty], quest)) player->events.push_back(ev::QuestNews{ quest });
+                if (d2d::rules::quest_log_goes_to(player->character.header.quests[difficulty], quest)) player->events.push_back(ev::QuestNews{ quest, *log });
             }
         }
     }
