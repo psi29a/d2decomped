@@ -8,6 +8,7 @@
 
 #include <ai/units.hpp>
 #include <combat.hpp>
+#include <d2s_items.hpp>
 #include <ds1.hpp>
 #include <fight.hpp>
 #include <gamedata.hpp>
@@ -25,7 +26,7 @@ int main() try {
     d2d::test::TestData test;
     constexpr int kImmune = 1, kNinetySeven = 2, kLow = 3;
     // Fire, lightning, cold, poison resistances (ResFi..ResPo) on normal.
-    test.monster(kImmune, "immune").diff[0].res = { 0, 0, 100, 120, 75, 0 };
+    test.monster(kImmune, "immune").diff[0].res = { 60, 0, 100, 120, 75, 0 };
     test.monster(kNinetySeven, "ninetyseven").diff[0].res = { 0, 0, 97, 99, 96, 95 };
     test.monster(kLow, "low").diff[0].res = { 0, 0, -150, 0, 0, 0 };   // below the floor (its own row; curses aren't in Monster::target)
     World world(&test.data, -1, -1);
@@ -51,9 +52,14 @@ int main() try {
     Fight::Pet pet;
     pet.monster.type = kImmune; pet.monster.stats.hit_points = pet.monster.hit_points = 100; pet.monster.mode = "NU";
     pet.res = { 100, 97, -150, 0 };
-    const auto pet_res = fight.pet_foe(pet).fighter.res;
-    std::printf("pet %d %d %d %d\n", pet_res[0], pet_res[1], pet_res[2], pet_res[3]);
+    const auto pet_fighter = fight.pet_foe(pet).fighter;
+    const auto pet_res = pet_fighter.res;
+    std::printf("pet %d %d %d %d, physical %d\n", pet_res[0], pet_res[1], pet_res[2], pet_res[3], pet_fighter.dr_pct);
     assert(pet_res[0] == 100 && pet_res[1] == 97 && pet_res[2] == -100 && pet_res[3] == 0);
+    // Its physical: its own ResDm (60 here, over a player's 50 cap) plus a curse's, the same floor.
+    assert(pet_fighter.dr_pct == 60);
+    pet.buff_stats[d2d::d2s::kDamageResist] = -200;              // a deep curse: the floor
+    assert(fight.pet_foe(pet).fighter.dr_pct == -100);
     std::puts("OK: a monster foe and a pet keep their own resistances, -100 the least, no cap below immunity (FUN_0057be00)");
     return 0;
 } catch (const std::exception& error) {
