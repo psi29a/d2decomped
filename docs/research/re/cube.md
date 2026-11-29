@@ -143,8 +143,7 @@ counts, quest 10 bit 11); Khalim's Will ("qf2") `FUN_005b86e0`.
 ## Gaps
 
 d2d makes the items through `generate_item` (its rare roll isn't game.exe's
-yet), so: crafted (`crf`) is made rare and then called crafted; forced
-`pre=` / `suf=` aren't applied; op 28's
+yet), so: forced `pre=` / `suf=` aren't applied; op 28's
 difficulty stat isn't checked; the auto placement is d2d's first fit. A
 valid recipes play `cursor_convert_ready`, then a successful transmute plays
 `cursor_convert_item`. Checked live (devctl, 2026-10-11): the Horadric Staff (bit 11) and

@@ -1985,6 +1985,72 @@ d2d::d2s::Item roll_item(const Tables& tables, const std::string& code, int ilvl
         const ModItem target{ &item, base, kind, item_type && item_type->throwable, false };
         for (const auto& mod : list[std::size_t(row)].mods) apply_mod(tables, mod, item.props, rng, &target);
     };
+    // Crafted (FUN_00557450 case 8 -> FUN_005c21d0, an expansion item): the
+    // two rare names (none: no crafted, made normal off the saved own seed,
+    // FUN_005572a0); the count rand(5) on one step, raised to 1 / 2 / 3 / 4
+    // above ilvl 30 / 50 / 70; per pick a coin (one step, drawn every time):
+    // a suffix when the prefixes are full (3), a prefix when the suffixes
+    // are, else odd a suffix; FUN_005c1560 forced on (mods held back). A
+    // pick that repeats a row or a group of its side's filled slots is
+    // redrawn, up to 251 times, then the slot is left empty and the count
+    // spent; a pick that finds nothing (0) takes its slot too. The item's
+    // groups for the pick (FUN_005c1500) are each side's slots up to the
+    // first empty one. Then the mods slot by slot (prefix 1, suffix 1, ...),
+    // the staff mods and the tail.
+    // ponytail: a 0 pick next to a filled slot dereferences no row in
+    // game.exe (never seen); here it just takes the slot.
+    if (quality == 8 && classic) quality = 6;              // no classic crafted (cubemain's crafted rows are version 100)
+    if (quality == 8 && base) {
+        item.quality = 8;
+        auto crafted_name = [&](const std::vector<Tables::RareName>& names, int first) {
+            std::vector<int> fits;
+            for (std::size_t row = 0; row < names.size(); ++row) {
+                const auto& name = names[row];
+                if (std::ranges::any_of(name.etypes, [&](const auto& excluded_type) { return type_is(tables, type, excluded_type); })) continue;
+                if (std::ranges::any_of(name.itypes, [&](const auto& wanted_type) { return type_is(tables, type, wanted_type); })) fits.push_back(int(row));
+            }
+            return fits.empty() ? 0 : first + fits[std::size_t(rng(int(fits.size())))] + 1;
+        };
+        item.rare1 = crafted_name(tables.rare_prefix_names, int(tables.rare_suffix_names.size()));
+        item.rare2 = crafted_name(tables.rare_suffix_names, 0);
+        if (item.rare1 && item.rare2) {
+            const int floor = item.ilvl > 70 ? 4 : item.ilvl > 50 ? 3 : item.ilvl > 30 ? 2 : 1;
+            const int count = std::max(int(rng.next() % 5u), floor);
+            std::array<int, 2> filled{};                   // prefixes, suffixes
+            for (int k = 0; k < count; ++k) {
+                const bool odd = (rng.next() & 1) != 0;
+                const bool suffix = filled[0] == 3 || (filled[1] != 3 && odd);
+                int& done = filled[suffix ? 1 : 0];
+                const auto& list = suffix ? tables.suffixes : tables.prefixes;
+                for (int clashes = 0;; ++clashes) {
+                    groups.clear();
+                    for (const int side : { 0, 1 })
+                        for (std::size_t slot = 0; slot < 3 && item.affixes[2 * slot + std::size_t(side)]; ++slot)
+                            groups.push_back((side ? tables.suffixes : tables.prefixes)[std::size_t(item.affixes[2 * slot + std::size_t(side)])].group);
+                    const int row = choose(list, true);
+                    bool clash = false;
+                    for (std::size_t slot = 0; slot < 3 && row > 0; ++slot) {
+                        const int have = item.affixes[2 * slot + (suffix ? 1 : 0)];
+                        if (have > 0 && (have == row || list[std::size_t(have)].group == list[std::size_t(row)].group)) clash = true;
+                    }
+                    if (!clash) { item.affixes[std::size_t(done * 2 + (suffix ? 1 : 0))] = row; ++done; break; }
+                    if (clashes > 250) { item.affixes[std::size_t(done * 2 + (suffix ? 1 : 0))] = 0; break; }
+                }
+            }
+            for (std::size_t slot = 0; slot < item.affixes.size(); ++slot)
+                if (item.affixes[slot]) apply_affix(slot % 2 ? tables.suffixes : tables.prefixes, item.affixes[slot]);
+            staff_mods();
+            return finish();
+        }
+        // No names (FUN_00557250, FUN_005572a0): cleared, normal off the saved own seed.
+        item.rare1 = item.rare2 = 0;
+        item.affixes = {};
+        groups.clear();
+        rng = Rng(start);
+        item.qsub = -1;
+        return plain(2);
+    }
+    if (quality == 8) quality = 6;                         // a code with no ItemBase row: the stand-in rare below
     if (quality == 6 && base) {
         // Rare (FUN_00557450 case 6 -> FUN_005c21a0 -> FUN_005c1bf0): two
         // names, a RarePrefix then a RareSuffix row (FUN_005c1ab0: rand over

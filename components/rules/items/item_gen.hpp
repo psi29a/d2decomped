@@ -80,7 +80,7 @@ int pick_affix(const Tables& tables, const std::vector<Affix>& list, const std::
 // A scroll's or tome's Books.txt row.
 int books_row(const Tables& tables, const std::string& code, bool scroll);
 
-// A new item of `code` at level ilvl and quality (4 magic, 5 set, 6 rare, 7 unique; a set / unique none fits is
+// A new item of `code` at level ilvl and quality (4 magic, 5 set, 6 rare, 7 unique, 8 crafted; a set / unique none fits is
 // remade, below), identified, with its defence and durability rolled. `classic`: a classic game's
 // (version 0) item, by the classic rules. `record_flags`: the create record's +0x80 bits it reads,
 // kNoEthereal and kNoSockets (a new character's start items have both).
