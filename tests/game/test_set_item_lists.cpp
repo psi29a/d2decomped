@@ -55,7 +55,7 @@ int lists_on(const Case& one) {
     if (!(one.mask >> one.own & 1)) own.flags |= 0x4000u;
     for (int row = 0; row < 6; ++row)
         if (row != one.own && (one.mask >> row & 1)) items.push_back(worn(row));
-    return std::max(d2d::game::set_lists_worn(game_data, items, items.front()), 0) & own.set_lists;
+    return std::max(d2d::game::set_lists_worn(game_data, items, items.front()), 0) & items.front().set_lists;   // `own` may dangle past the appends
 }
 
 }   // namespace
