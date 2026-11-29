@@ -19,6 +19,8 @@
 //   d2proxy --host 192.168.50.7 [--port 4000] [--listen 4000] [--level info]
 //           [--bind 0.0.0.0] [--allow 192.168.50.0/24,...] [--idle 600]
 //           [--game-exe PATH] [--log-dir DIR | --log FILE]
+#include "options.hpp"
+
 #include <allow.hpp>
 #include <d2gs/c2s_names.hpp>
 #include <d2gs/exe_tables.hpp>
@@ -30,8 +32,6 @@
 #include <log_file.hpp>
 #include <net_log.hpp>
 #include <tcp.hpp>
-
-#include <CLI/CLI.hpp>
 
 #include <array>
 #include <bitset>
@@ -45,6 +45,7 @@
 #include <string>
 #include <string_view>
 #include <system_error>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -154,21 +155,13 @@ auto relay(d2d::net::TcpConnection& client, const std::string& host, std::uint16
 } // namespace
 
 int main(int argc, char** argv) {
-    CLI::App app{ "d2proxy: a network debug proxy between a Diablo II client and a game.exe TCP/IP host" };
-    std::string host, level_name = "info", game_exe, log_path, log_dir, bind_address = "0.0.0.0";
-    std::string allow_list = "10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,127.0.0.0/8";
-    int port = 4000, listen_port = 4000, idle_seconds = 600;
-    app.add_option("--host", host, "The game.exe host to relay to (your own network only)")->required();
-    app.add_option("--port", port, "Its port")->check(CLI::Range(1, 65535));
-    app.add_option("--listen", listen_port, "Where the client connects")->check(CLI::Range(1, 65535));
-    app.add_option("--level", level_name, "error, warning, info, debug or trace");
-    app.add_option("--bind", bind_address, "The IPv4 address to listen on (0.0.0.0: every one)");
-    app.add_option("--allow", allow_list, "Clients let in: addresses or ranges (a.b.c.d/bits), comma separated (default: private and loopback)");
-    app.add_option("--idle", idle_seconds, "Drop a session after this many seconds without traffic")->check(CLI::Range(5, 86400));
-    app.add_option("--game-exe", game_exe, "Your 1.14d game.exe, for its tables (else $D2_GAME_EXE)");
-    auto* dir_option = app.add_option("--log-dir", log_dir, "Where the logs go: a net log a session and d2proxy.log (else here)");
-    app.add_option("--log", log_path, "One net log file for every session, appended to")->excludes(dir_option);
-    CLI11_PARSE(app, argc, argv);
+    // The command line (options.cpp: CLI11 kept out of this file, for Coverity).
+    d2d::proxy::Options options;
+    if (const auto exit_code = d2d::proxy::parse_options(argc, argv, options)) return *exit_code;
+    const std::string host = std::move(options.host), level_name = std::move(options.level_name), log_path = std::move(options.log_path);
+    const std::string bind_address = std::move(options.bind_address), allow_list = std::move(options.allow_list);
+    std::string game_exe = std::move(options.game_exe), log_dir = std::move(options.log_dir);
+    const int port = options.port, listen_port = options.listen_port, idle_seconds = options.idle_seconds;
     if (log_path.empty()) {
         std::error_code error;
         if (log_dir.empty()) log_dir = ".";
