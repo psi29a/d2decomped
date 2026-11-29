@@ -729,7 +729,7 @@ auto ClientSession::draw_pad_hint(std::vector<std::uint8_t>& framebuffer) -> voi
 // %u); 0x12 is 0x2afd as is (its eclipse, quake and sound: update.cpp's
 // event loop).
 // A party line (0x5a event 7, FUN_0049e8f0): `sub` 1..11 by its table, naming `who`; "" else.
-auto ClientSession::party_text(int sub, std::string who) const -> std::string {
+auto ClientSession::party_text(int sub, const std::string& who) const -> std::string {
     static constexpr std::array<std::uint16_t, 11> kParty{ 0x277a, 0x277b, 0xfba, 0xfbb, 0xfbc, 0xfbd, 0xfbe, 0xfbf, 0xfc0, 0x277c, 0x277d };
     if (sub < 1 || sub > 11 || who.empty()) return {};
     auto line = string_id(*scene, kParty[std::size_t(sub - 1)]);
@@ -784,7 +784,7 @@ auto ClientSession::event_text(const NetGame::Event& event) const -> std::string
         std::string who;
         if (net_game)
             if (const auto found = net_game->units.find(std::uint64_t(event.argument)); found != net_game->units.end()) who = found->second.name;
-        return party_text(event.sub, std::move(who));
+        return party_text(event.sub, who);
     }
     case 8: return event.name + text(0xfcc);                   // " is busy"
     case 9: return text(0xfcf);

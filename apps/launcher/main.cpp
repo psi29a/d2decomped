@@ -281,7 +281,7 @@ private:
 // ---------------------------------------------------------------------------
 class DestPage : public QWizardPage {
 public:
-    explicit DestPage(QString initial) {
+    explicit DestPage(const QString& initial) {
         setTitle(tr("Choose install location"));
         setSubTitle(tr("MPQs will be written here. About 2 GB free needed "
                        "for a full install. Re-running is safe — MPQs "

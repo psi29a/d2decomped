@@ -196,7 +196,8 @@ std::string clean_windows_path(std::string_view value) {
 }
 
 std::string pretty(const fs::path& path, const fs::path& home) {
-    const auto text = path_utf8(path), home_text = path_utf8(home);
+    auto text = path_utf8(path);                                    // returned: moves
+    const auto home_text = path_utf8(home);
     if (!home_text.empty() && text.starts_with(home_text) && (text.size() == home_text.size() || text[home_text.size()] == '/'))
         return "~" + text.substr(home_text.size());
     return text;
@@ -314,7 +315,7 @@ std::vector<std::string> windows_subkeys(Hive hive, std::string_view key) {
 
 auto find_file(const fs::path& dir, std::string_view name) -> std::optional<fs::path> {
     std::error_code error;
-    const auto exact = dir / utf8_path(name);
+    auto exact = dir / utf8_path(name);                             // returned: moves
     if (fs::exists(exact, error)) return exact;
     for (const auto& entry : entries(dir))
         if (iequals(path_utf8(entry.filename()), name)) return entry;

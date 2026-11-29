@@ -149,7 +149,7 @@ std::vector<std::string> prop_lines(const GameData& game_data, std::vector<d2d::
         if (stat_desc->operation >= 2 && stat_desc->operation <= 5 && stat_desc->op_param > 0) value = value * clvl >> stat_desc->op_param;
         const std::string first = str(value < 0 ? stat_desc->neg : stat_desc->pos), second = str(stat_desc->str2);
         auto place = [&](const std::string& num) {
-            if (stat_desc->val == 0) return first;
+            if (stat_desc->val == 0) return std::string{ first };   // each line its own copy
             return stat_desc->val == 2 ? first + " " + num : num + " " + first;
         };
         auto with2 = [&](const std::string& line_text) { return second.empty() ? line_text : line_text + " " + second; };

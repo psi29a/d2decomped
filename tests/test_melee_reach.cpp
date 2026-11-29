@@ -30,8 +30,8 @@ int main() try {
     assert(!melee_reach(8, 0, true, 0, clear));
     // The line is only asked within reach.
     bool asked = false;
-    assert(!melee_reach(5, 0, false, 0, [&] { asked = true; return false; }));
-    assert(!asked);
+    const bool reached = melee_reach(5, 0, false, 0, [&] { asked = true; return false; });
+    assert(!reached && !asked);
     // A walk to an NPC that used to stop at the server's 6 now goes on.
     assert(!melee_reach(6, 0, false, 0, clear));
 
