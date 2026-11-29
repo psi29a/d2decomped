@@ -8,7 +8,8 @@ their mouse and key messages from one table of window-message handlers.
 id, 3 a key down, 2 a key up). The handlers are in `.\Src\D2WinMain.cpp` by
 `game-srcfiles.tsv`. Read from the Ghidra decompile
 (`python3 tools/ghidra/fn.py <addr>`) with the register arguments checked in
-the asm. No oracle ran: all of it is **cited**.
+the asm. No oracle ran for the handlers, which are **cited**; only the
+window-procedure getter at the end has one.
 
 d2d ports none of these handlers: its front end reads SDL events itself
 (apps/d2d/frontend). The one thing a player would notice is missing: d2d
@@ -248,6 +249,24 @@ row 0 and cleared by rows 1 and 2):
 `FUN_004fa490(p)` returns `*p`, or 0 for a null `p`. Its two calls are at
 0x430458 and 0x4304c8, in code after `0x430400` that `game-functions.tsv`
 does not list as a function.
+
+## The window-procedure getter (`FUN_00420d50`, `wndproc_factory`)
+
+A small stdcall function (`ret 4`, one stack argument) that hands out the
+window procedure `FUN_00420cf0`. The argument must be 0: with 0 it returns the
+procedure's address (`mov eax, 0x420cf0`); with any nonzero value it calls the
+error reporter `FUN_0041c340(0x57)` (invalid parameter: stores the code at
+`0x7790f4` and calls KERNEL32 `SetLastError`) and returns 0. What the argument
+stands for is not known: the function is an orphan (no in-image caller, no data
+reference), so nothing shows a window handle or any other meaning. The
+procedure `FUN_00420cf0` takes `(hwnd, msg, wParam, lParam)` (`ret 0x10`) and
+calls the message dispatcher `FUN_00420b00` above with those four and two out
+pointers: when the dispatcher returns nonzero and its first out value is
+nonzero, it returns the second out value; otherwise it calls USER32
+`DefWindowProcA` with the same four. Traced from
+the disassembly (37 bytes) and checked against game.exe with
+`tools/emu/wndproc_factory.py`; only the getter has the oracle, the procedure
+is read from the disassembly.
 
 ## Re-check
 
