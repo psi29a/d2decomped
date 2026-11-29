@@ -145,9 +145,11 @@ def game(path, exe=None, player=False):
         e.w32(unit + 0xC4, (now["flag4"] << 2) | (now["flag8"] << 3))
         e.mu.mem_write(row + 0xD, bytes((now["npc"],)))
         took = e.call(FILTER, flt & 0xFFFFFFFF, ecx=caster, edx=unit) & 0xFFFFFFFF
-        wrong += not player and old_d2d(flt, now) != bool(took)
+        if not player:
+            wrong += old_d2d(flt, now) != bool(took)
         print(seq, flt, *values, int(bool(took)))
-    print(f"aura_filter: the old aura_filter_takes gets {wrong} cases wrong", file=sys.stderr)
+    if not player:                                                # the old filter had no player branch to compare
+        print(f"aura_filter: the old aura_filter_takes gets {wrong} cases wrong", file=sys.stderr)
 
 
 def old_d2d(flt, case):
