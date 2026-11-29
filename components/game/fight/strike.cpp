@@ -1464,10 +1464,13 @@ auto Fight::spot(const d2d::rules::Skill& skill, std::uint32_t now_ms, const Cas
                 const int pct = calc(skill, skill.calc[0], lvl), low = calc(skill, skill.calc[1], lvl);
                 const int floor_pct = actor->character.header.expansion() ? game_data->static_field_min[std::size_t(std::clamp(game_difficulty, 0, 2))] : 0;
                 const int ltng_pierce = pierce()[1];
-                const float radius = float(calc(skill, skill.aurarange, lvl));
-                for (std::size_t monster_index = 0; monster_index < monsters.size(); ++monster_index) {
+                // The walk takes each unit by its whole subtile (rules::area_reach) and none for a radius <= 0 (0x56b80d).
+                const int radius = calc(skill, skill.aurarange, lvl);
+                const int centre_x = int(std::floor(caster.x * 5)), centre_y = int(std::floor(caster.y * 5));
+                for (std::size_t monster_index = 0; radius > 0 && monster_index < monsters.size(); ++monster_index) {
                     const auto& struck = monsters[monster_index];
-                    if (std::hypot(struck.unit.x - caster.x, struck.unit.y - caster.y) * 5 > radius || !filter_takes(skill.aura_filter, struck, caster.x, caster.y)) continue;
+                    if (!d2d::rules::area_reach(struck.unit.x.subtile() - centre_x, struck.unit.y.subtile() - centre_y, radius)
+                        || !filter_takes(skill.aura_filter, struck, caster.x, caster.y)) continue;
                     const int res = target_of(monster_index).res[3];
                     const int fine = d2d::rules::static_field_fine(struck.life_fine(), struck.max_life_fine(), pct, low, floor_pct, res);
                     if (fine < 0) continue;

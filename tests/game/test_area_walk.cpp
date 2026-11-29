@@ -2,39 +2,31 @@
 // test-links: game
 // A skill's area walk (FUN_0056e780: the curses' do 30, Confuse, Attract), as tools/emu/area_walk.py runs game.exe's:
 // `--area-walk` reads its cases (`px py r n (ux uy) x n`, subtiles) and prints each with the units in reach, in order
-// (rules::area_reach: dx^2 + dy^2 <= r^2 on whole subtiles, radius 0 included). Without arguments, and with the MPQs
-// (D2_MPQ_DIR), Amplify Damage through the real Fight::spot: a monster takes the curse by its subtile, not its exact
+// (rules::area_reach: dx^2 + dy^2 <= r^2 on whole subtiles, radius 0 included). Without arguments, on made-up rows
+// (no game data): a curse and Static Field through the real Fight::spot take a monster by its subtile, not its exact
 // spot.
 
 #include <ai/units.hpp>
-#include <character.hpp>
-#include <character_store.hpp>
-#include <d2s.hpp>
+#include <ds1.hpp>
 #include <fight.hpp>
 #include <gamedata.hpp>
-#include <gamedata_load.hpp>
 #include <level.hpp>
-#include <level_ids.hpp>
 #include <monsters.hpp>
-#include <rules.hpp>
+#include <skills.hpp>
+#include <test_data.hpp>
 #include <world.hpp>
 
 #include <cassert>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
-#include <cstdlib>
 #include <exception>
-#include <filesystem>
 #include <iostream>
-#include <memory>
 #include <sstream>
 #include <string>
 #include <string_view>
-#include <vector>
 
 using namespace d2d::game;
-namespace fs = std::filesystem;
 
 namespace {
 
@@ -62,52 +54,56 @@ int main(int argc, char** argv) try {
     if (argc > 1 && std::string_view(argv[1]) == "--area-walk") return area_cases();
     using d2d::rules::area_reach;
     assert(area_reach(3, 4, 5) && !area_reach(4, 4, 5) && area_reach(0, 0, 0) && !area_reach(1, 0, 0));
-    const char* mpq_dir = std::getenv("D2_MPQ_DIR");
-    const char* home = std::getenv("HOME");
-    const fs::path data_dir = mpq_dir ? fs::path(mpq_dir) : fs::path(home ? home : "") / "Workspace/private/diablo2";
-    if (!fs::exists(data_dir / "d2data.mpq")) { std::printf("SKIP: the cast: no d2data.mpq in %s\n", data_dir.string().c_str()); return 0; }
-    const char* patch = std::getenv("D2_PATCH_INSTALLER");
-    auto data = load_game_data(data_dir, patch ? fs::path(patch) : fs::path{}, 0x1234);
-    assert(data);
-    if (!data->patched) { std::printf("SKIP: the cast: needs the 1.14d data (D2_PATCH_INSTALLER)\n"); return 0; }
-    d2d::rules::Rng rng{ 7 };
-    Character character;
-    auto made = new_character(*data, d2d::d2s::kNecromancer, "Curser", false, true, rng);
-    character.character_class = d2d::d2s::kNecromancer;
-    character.name = "Curser";
-    character.header = made.header;
-    character.stats = made.stats;
-    character.items = made.items;
-    character.panel = panel_stats(*data, character.header, character.items, character.stats);
-    auto world = std::make_unique<World>(&*data, -1, -1);
-    world->enter(character);
-    Level open = *data->level(d2d::rules::level_ids::kBloodMoor);
-    world->level = &open;
-    world->fight.enter(&open);
-    auto& fight = world->fight;
-    const auto& amplify = *data->skills.get(data->skills.by_name.at("Amplify Damage"));
-    fight.skill_level = [&](int id) { return id == amplify.id ? 1 : 0; };
-    const int radius = fight.calc(amplify, amplify.aurarange, 1);
-    // The point at subtile 1000's west edge; a monster `radius` subtiles east at its subtile's east edge: by their exact
-    // spots more than the radius apart, by their subtiles exactly the radius (in); one a subtile further (out).
-    const float point_x = (1000 + 0.01f) / 5, point_y = (1000 + 0.5f) / 5;
-    const float edge_x = (float(1000 + radius) + 0.99f) / 5, beyond_x = (float(1000 + radius + 1) + 0.01f) / 5;
-    fight.monsters.clear();
-    const int zombie = data->monsters.row("zombie1");
-    for (const float x : { edge_x, beyond_x }) {
+    // Made-up rows (test_data.hpp): a curse of radius 3 and Static Field of radius 5 through the real Fight::spot; a
+    // monster at the radius subtile's far edge (out by its exact spot, in by its subtile) and one a subtile further.
+    d2d::test::TestData test;
+    constexpr int kCurse = 66, kStaticField = 42, kZombie = 1;
+    auto& curse = test.skill(kCurse, "Amplify Damage");
+    curse.srvdofunc = d2d::rules::ServerDoFunction::kCurse;
+    curse.auratarget = "amplifydamage";
+    curse.aurarange.code = { { d2d::rules::Calc::Const, 3 } };
+    curse.auralen.code = { { d2d::rules::Calc::Const, 100 } };
+    test.state("amplifydamage", true);
+    auto& field = test.skill(kStaticField, "Static Field");
+    field.srvdofunc = d2d::rules::ServerDoFunction::kStaticField;
+    field.aurarange.code = { { d2d::rules::Calc::Const, 5 } };
+    field.calc[0].code = { { d2d::rules::Calc::Const, 25 } };
+    test.monster(kZombie, "zombie1");
+    World world(&test.data, -1, -1);
+    Level open;
+    open.ds1 = d2d::ds1::Map(16, 16, 1, 1);                   // 80 x 80 subtiles, nothing blocked
+    open.walk.assign(80 * 80, 0);
+    world.level = &open;
+    auto& fight = world.fight;
+    fight.enter(&open);
+    auto& actor = *world.actor;
+    const auto place = [&](float x, float y, int id) {
         auto& foe = fight.monsters.emplace_back();
-        foe.type = zombie; foe.id = 900 + int(fight.monsters.size()); foe.stats.hit_points = foe.hit_points = 100; foe.mode = "NU";
-        foe.unit.x = x; foe.unit.y = point_y;
-    }
-    assert(std::hypot(edge_x - point_x, 0.f) * 5 > float(radius));       // out by the exact spots
-    world->actor->cast_x = point_x;
-    world->actor->cast_y = point_y;
+        foe.type = kZombie; foe.id = id; foe.stats.hit_points = foe.hit_points = 100; foe.mode = "NU";
+        foe.unit.x = x; foe.unit.y = y;
+    };
+    // The curse round the cast point at subtile (20, 20)'s west edge.
+    fight.skill_level = [](int id) { return id == kCurse ? 1 : 0; };
+    const float point_x = (20 + 0.01f) / 5, point_y = (20 + 0.5f) / 5;
+    place((20 + 3 + 0.99f) / 5, point_y, 901);
+    place((20 + 4 + 0.01f) / 5, point_y, 902);
+    assert(std::hypot(fight.monsters[0].unit.x - point_x, 0.f) * 5 > 3.f);   // out by the exact spots
+    actor.cast_x = point_x; actor.cast_y = point_y;
     const std::uint32_t now = 400000;
-    fight.spot(amplify, now, fight.player_caster(amplify.id));
-    const auto cursed = [&](std::size_t index) { return fight.monsters[index].curse.skill == amplify.id && now < fight.monsters[index].curse.until; };
-    std::printf("radius %d: edge cursed %d, beyond cursed %d\n", radius, int(cursed(0)), int(cursed(1)));
+    fight.spot(curse, now, fight.player_caster(kCurse));
+    const auto cursed = [&](std::size_t index) { return fight.monsters[index].curse.skill == kCurse && now < fight.monsters[index].curse.until; };
+    std::printf("curse radius 3: edge cursed %d, beyond cursed %d\n", int(cursed(0)), int(cursed(1)));
     assert(cursed(0) && !cursed(1));
-    std::puts("OK: a curse's walk takes each unit by its subtile, dx^2 + dy^2 <= r^2 (FUN_0056e780)");
+    // Static Field round the caster (FUN_0056b7e0), the caster at subtile (40, 40)'s west edge.
+    fight.monsters.clear();
+    fight.skill_level = [](int id) { return id == kStaticField ? 1 : 0; };
+    actor.player.x = (40 + 0.01f) / 5; actor.player.y = (40 + 0.5f) / 5;
+    place((40 + 5 + 0.99f) / 5, actor.player.y, 951);
+    place((40 + 6 + 0.01f) / 5, actor.player.y, 952);
+    fight.spot(field, now + 40, fight.player_caster(kStaticField));
+    std::printf("Static Field radius 5: edge life %d, beyond life %d\n", fight.monsters[0].hit_points, fight.monsters[1].hit_points);
+    assert(fight.monsters[0].hit_points < 100 && fight.monsters[1].hit_points == 100);
+    std::puts("OK: a curse's walk and Static Field's take each unit by its subtile, dx^2 + dy^2 <= r^2 (FUN_0056e780, FUN_0056b7e0)");
     return 0;
 } catch (const std::exception& error) {
     std::printf("test_area_walk: %s\n", error.what());
