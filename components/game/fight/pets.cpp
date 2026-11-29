@@ -147,7 +147,8 @@ auto Fight::pet_foe(Pet& pet) const -> Foe {
         auto fighter = d2d::rules::simple_fighter(swung.a1_min, swung.a1_max, swung.to_hit,
                                                   pet.monster.stats.armor_class * (100 + pet_buff_stat(pet, d2d::d2s::kSkillArmorPercent)) / 100);   // Shout's
         static constexpr std::array<int, 4> kResists{ d2d::d2s::kFireResist, d2d::d2s::kLightningResist, d2d::d2s::kColdResist, d2d::d2s::kPoisonResist };
-        for (std::size_t k = 0; k < 4; ++k) fighter.res[k] = std::min(pet.res[k] + pet_buff_stat(pet, kResists[k]), 95);   // Fade's on a Shadow
+        // Fade's on a Shadow; a monster's: -100 the least, no cap below immunity (FUN_0057be00, as monster_foe's).
+        for (std::size_t k = 0; k < 4; ++k) fighter.res[k] = std::max(pet.res[k] + pet_buff_stat(pet, kResists[k]), -100);
         fighter.thorns_pct = pet.thorns;                             // Iron Golem's thorns
         fighter.dr_pct = std::min(pet_buff_stat(pet, d2d::d2s::kDamageResist), 50);   // a curse's (Amplify Damage)
         fighter.prime_evil_pct = 400;                                // a player's pet, not a hireling, under a prime evil's blow (FUN_0057c060)
