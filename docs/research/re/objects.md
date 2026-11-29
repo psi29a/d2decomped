@@ -677,6 +677,27 @@ from Selectable2 and its light at Lit2 (`FUN_004bc580`, Red/Green/Blue),
 and its footprint off (`FUN_00623830`) when HasCollision1 is set and
 HasCollision2 isn't. Object 0xbd steps 2 → 3 → 4 the same way.
 
+A door's end is `FUN_004bca90` (ESI the object; called at `0x4bcb44`):
+mode 1 (opening) → 2, its footprint off (`FUN_00623830`), the counter at
+Start2 (+0x12b); mode 3 (closing) → 0, the counter at Start0 (+0x129);
+then `FUN_00470610(object, 0)`, the mode set `FUN_00624390` and the
+selectable bit (+0xc4 bit 1) from Selectable[mode] (+0xc4 + mode). Any
+other mode is the internal error, line 0x11f.
+
+A new mode from the server (S->C object mode, `FUN_004bcf60` →
+`FUN_004bcde0`, EDI the mode, below 8 or line 0x210; ESI the object; a
+stack flag): 0 while in mode 2 with FrameCnt3 (+0xe4) not 0x100 plays the
+close instead (mode 3, `FUN_00624690(object, 3)`, counter at Start0, not
+selectable, footprint back on through `FUN_00620bb0` / `FUN_00620a70` at
+its x, y); 2 while in mode 0 with FrameCnt1 (+0xdc) not 0x100 plays the
+open (mode 1, not selectable, counter at Start2). Any other: the
+selectable bit from the flag; when the mode changes, entering 2, 4 or 5
+from a mode not among them takes the footprint off and entering 0 from
+another puts it back; `FUN_00624690(object, mode)`, `FUN_00470610`, the
+counter at Start[mode]. Last, unit flag 0x20 (+0xc4) is set when
+BlocksLight[mode] (+0x118 + mode, field table in `FUN_0063f690`) is 0,
+cleared otherwise.
+
 d2d: `Npc::frame_delta`, `object_elapsed` (world_view.cpp) runs the
 counter; `World`'s operated objects go ON at the earlier applicable client
 counter or operate-function-specific server event (`object_op_ticks`, world/tick.cpp; the quest portals their
