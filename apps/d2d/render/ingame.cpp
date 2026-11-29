@@ -361,13 +361,16 @@ void render_ingame(std::vector<std::uint8_t>& framebuffer,
             hover_blue = { chosen.r, chosen.g, chosen.b };
             std::erase_if(items, [](const auto& entry) { return entry.first->label_rank < 0 || !entry.first->name || entry.first->name->empty(); });
             std::ranges::sort(items, {}, [](const auto& entry) { return entry.first->label_rank; });
-            const int line_height = scene.font.line_height();
+            // h, the name's height (FUN_00502520 -> FUN_005019c0): the font's
+            // .tbl byte 10 times DAT_0072e004 / 10 a line, DAT_0072e004 being
+            // 0x10 for the Latin languages (FUN_00502c60): 16 for Font16.
+            const int text_h = scene.font.tbl_height() * 0x10 / 10;
             std::vector<d2d::rules::LabelItem> walk;
             std::ptrdiff_t cursor_item = -1;
             for (const auto& [unit, feet] : items) {
                 // Its spot: where the item stands, 16 up (rules::label_item); its height h as top = y - h + 4 has it.
                 if (hovered.first == unit) cursor_item = std::ptrdiff_t(walk.size());
-                walk.push_back(d2d::rules::label_item(feet[0], feet[1], scene.font.measure(*unit->name), line_height + 6));
+                walk.push_back(d2d::rules::label_item(feet[0], feet[1], scene.font.measure(*unit->name), text_h));
             }
             // The columns: the screen, its left half less 0x20 with a right
             // panel open (FUN_0045ae90 1), its right half with a left one (2).
@@ -375,10 +378,19 @@ void render_ingame(std::vector<std::uint8_t>& framebuffer,
             bool label_hovered = false;
             for (const auto& label : d2d::rules::show_items(walk, world_w, int(kScreenHeight), open_side, world_mouse_x, mouse_y, cursor_item)) {
                 const Unit* unit = items[label.item].first;
-                const std::array<int, 4> rect{ label.rect.left, label.rect.top, label.rect.right, label.rect.bottom };
-                fill(rect, label.lit ? 5 : 1, label.lit ? hover_blue : std::array<std::uint8_t, 3>{});
+                // FUN_005023b0 (text, left, bottom, colour, mode, kind; the
+                // call at 0x4c0c8e) sizes its own box: w + 8 wide, h high, its
+                // bottom 2 under the label's (kept at least h and at most the
+                // screen's height - 0x1f), its left kept on screen; the text
+                // centred in it (4 in) on a baseline the font's byte 10 * 3 /
+                // 10 over the box's bottom (FUN_00501a80).
+                const int box_w = walk[label.item].text_w + 8;
+                const int box_left = std::clamp(label.rect.left, 0, std::max(world_w - box_w, 0));
+                const int box_bottom = std::min(std::max(label.rect.bottom + 2, text_h), int(kScreenHeight) - 0x1f);
+                fill({ box_left, box_bottom - text_h, box_left + box_w, box_bottom }, label.lit ? 5 : 1, label.lit ? hover_blue : std::array<std::uint8_t, 3>{});
                 const auto& colour = label.lit ? std::array<std::uint8_t, 3>{ 255, 255, 255 } : unit->rgb;
-                scene.font.draw_tinted(world, std::uint32_t(world_w), kScreenHeight, pal, rect[0] + 4, rect[1] + 1, *unit->name, colour[0], colour[1], colour[2]);
+                scene.font.draw_tinted_baseline(world, std::uint32_t(world_w), kScreenHeight, pal, box_left + 4, box_bottom - scene.font.tbl_height() * 3 / 10,
+                                                *unit->name, colour[0], colour[1], colour[2]);
                 if (label.lit) {
                     label_hovered = true;
                     if (hovered_npc) *hovered_npc = unit->npc;
