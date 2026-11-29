@@ -95,6 +95,49 @@ int main() try {
             if (eth) assert(made_armor.defense >= 45 && made_armor.defense <= 60);
         }
     }
+    // Output mods land on the item (FUN_00660240 with the item): `sock`
+    // (func 14) opens sockets in its range, capped by the base; ac% lifts
+    // an armor's defence to maxac + 1 first. A copied input's range rolls
+    // on a fresh own seed off the game seed: the same input and game seed
+    // give the same count, different ones spread over the range. An
+    // ethereal armor gains its x1.5 defence again per mod.
+    tables.properties["sock"] = { { .func = 14, .stat = 194 } };
+    tables.properties["ac%"] = { { .func = 2, .stat = 16 } };
+    tables.item_base["uap"] = { .minac = 10, .maxac = 20, .durability = 30, .gem_sockets = 4, .has_inv = true };
+    tables.item_info["uap"] = { .width = 2, .height = 2, .type = "helm", .kind = 1 };
+    tables.types["helm"] = { .max_sock = { 6, 6, 6 } };
+    CubeRecipe sockets{ .enabled = true, .numinputs = 1 };
+    sockets.inputs[0] = compile_cube_input(tables, "uap");
+    sockets.outputs[0] = compile_cube_output(tables, "useitem");
+    sockets.outputs[0].mods.push_back({ .mod = { .code = "sock", .min = 1, .max = 6 } });
+    const std::vector<CubeRecipe> socket_recipes{ sockets };
+    std::vector<int> counts(7, 0);
+    for (std::uint32_t uid = 1; uid <= 200; ++uid) {
+        d2d::d2s::Item cap{ .code = "uap", .ilvl = 30, .defense = 15, .durability = 30, .max_durability = 30, .uid = uid * 0x9E3779B1u };
+        assert(cube_recipe(tables, socket_recipes, { &cap }, 0, true, 0, match) == 0);
+        Rng replay = game;
+        const auto out = cube_make(tables, sockets, match, { &cap }, 30, true, 0, game, nullptr);
+        assert(out.made && out.items.size() == 1);
+        const auto& made_cap = out.items[0];
+        assert(made_cap.socketed && made_cap.sockets >= 1 && made_cap.sockets <= 4);
+        ++counts[std::size_t(made_cap.sockets)];
+        const auto again = cube_make(tables, sockets, match, { &cap }, 30, true, 0, replay, nullptr);
+        assert(again.items[0].sockets == made_cap.sockets && replay.low == game.low);
+    }
+    for (int count = 1; count <= 4; ++count) assert(counts[std::size_t(count)] > 10);
+    d2d::d2s::Item ghost{ .code = "uap", .ilvl = 30, .defense = 20, .durability = 16, .max_durability = 16, .uid = 5 };
+    ghost.ethereal = true;
+    assert(cube_recipe(tables, socket_recipes, { &ghost }, 0, true, 0, match) == 0);
+    assert(cube_make(tables, sockets, match, { &ghost }, 30, true, 0, game, nullptr).items[0].defense == 30);
+    CubeRecipe safety{ .enabled = true, .numinputs = 1 };
+    safety.inputs[0] = compile_cube_input(tables, "uap");
+    safety.outputs[0] = compile_cube_output(tables, "useitem");
+    safety.outputs[0].mods.push_back({ .mod = { .code = "ac%", .min = 10, .max = 10 } });
+    const std::vector<CubeRecipe> safety_recipes{ safety };
+    d2d::d2s::Item helm{ .code = "uap", .ilvl = 30, .defense = 12, .durability = 30, .max_durability = 30, .uid = 7 };
+    assert(cube_recipe(tables, safety_recipes, { &helm }, 0, true, 0, match) == 0);
+    const auto lifted = cube_make(tables, safety, match, { &helm }, 30, true, 0, game, nullptr);
+    assert(lifted.items[0].defense == 21);
     std::puts("test_cube: ok");
 } catch (const std::exception& error) {
     std::fprintf(stderr, "test_cube: %s\n", error.what());
