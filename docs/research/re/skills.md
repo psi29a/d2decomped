@@ -1569,9 +1569,11 @@ hooked: `tools/emu/skills_combat_helpers.py`. No d2d comparison.
   range the frames to the point, so it ends there; nothing seeks one, do 7
   steering only at the unit it was given; `test_guided_no_target`); calc1 through the callback
   **0x5db6a0**, which adds it to the missile's stat 25 (damage %). Missile
-  do **7** (FUN_005ae780) re-aims at the target every Param1 (0: 5) frames
-  while it's 4..24 off (FUN_006416d0), a live hostile unit, the owner alive
-  (else the missile ends) and its room not a town's; hit
+  do **7** (FUN_005ae780) ends (returns 2, no step) with its owner gone or
+  dead or its room a town's; else it re-aims at a live hostile target when
+  its frames left (FUN_0064a380, ticked down after by the step
+  FUN_005ae1f0) are a multiple of Param1 (at most 0: 5) and it's 4..24 off
+  (FUN_006416d0; `rules::guided_frame`, `tools/emu/guided.py`); hit
   **10** (FUN_005aa650) lets a guided one pass all but its target.
 - **St 8** (FUN_005dacd0, Strafe): n = the monsters within aurarange,
   clamped to [min(calc3, calc1), calc1]; **do 12** (FUN_005dba40) shoots one
@@ -1911,7 +1913,11 @@ at row 10, two rows on (`Fight::press_open`, `inferno_client_start`).
   rolled on the corpse's seed, cut above the caster's level; calc3 % of it
   fire, the rest physical; the walk within (aurarange + 1) / 2, the
   physical within aurarange / 2 (`tools/emu/corpse_explosion.py`). **63**
-  (FUN_005c5e60, Poison Explosion): srvmissilea clouds on the corpse. **27**
+  (FUN_005c5e60, Poison Explosion): on a corpse (FUN_00553540, FUN_00645680)
+  state 0x76, then FUN_005a9370(corpse, srvmissilea, skill, level, odd 0,
+  even 2, life 0): poisonexplosioncloud the 8 even ways from the corpse's
+  subtile at its Param1 (2) << 7, flags 0x17 (`Fight::ring`,
+  `tools/emu/poison_explosion.py`). **27**
   (FUN_005ca360, Teleport): to the point if it's open and not in town.
   It returns 0 on a refusal (no room, the level's Teleport 0, Teleport
   2's line not clear, FUN_00554ea0 finding no spot) and FUN_0056f7f0,

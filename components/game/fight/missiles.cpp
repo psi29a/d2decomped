@@ -736,8 +736,8 @@ auto Fight::land_range(const GameData::MissileInfo& missile_info, float dx, floa
     }
 
 // Once a frame for the player's skill missiles (their pSrvDoFunc):
-// 7 (FUN_005ae780) turns a guided one to its target every Param1
-// frames; 6 (FUN_005ae680, Fire Wall's maker) and 23 (FUN_005af790,
+// 7 (FUN_005ae780) turns a guided one to its target on its frames
+// left's multiples of Param1, 4..24 off; 6 (FUN_005ae680, Fire Wall's maker) and 23 (FUN_005af790,
 // Firestorm) leave SubMissile1 at their subtile on a frame they entered
 // a new one (FUN_006505c0); 10 / 25 (FUN_005aea60 / FUN_005af880 -> FUN_005a9820:
 // Blizzard, Eruption) every calc2 frames drop SubMissile1 at a random
@@ -887,12 +887,22 @@ auto Fight::missile_tick(std::uint32_t now_ms) -> void {
                     if (const int overlay = game_data->overlay_row(missile_info.prog_overlay); overlay > 0) d2d::rules::add_one_shot(actor->one_shots, overlay, now_ms);
                 }
             }
-            if (missile_info.srv_do == 7 && age % std::max(missile_info.param1, 1) == 0) {
-                if (missile.target >= 0 && monsters[std::size_t(missile.target)].alive()) {
-                    const auto& target = monsters[std::size_t(missile.target)];
-                    const float speed = std::hypot(missile.velocity_x, missile.velocity_y), dx = target.unit.x - missile.x, dy = target.unit.y - missile.y, distance = std::max(std::hypot(dx, dy), 0.01f);
+            // 7 (FUN_005ae780, Guided Arrow / Bone Spirit): rules::guided_frame, at its target's FUN_006416d0
+            // distance (the missile's Size 1 halves to 0); when it ends, the server half goes and the drawn half flies on.
+            if (missile_info.srv_do == 7) {
+                const Monster* target = missile.target >= 0 && std::size_t(missile.target) < monsters.size() ? &monsters[std::size_t(missile.target)] : nullptr;
+                const int size = target && target->type >= 0 ? game_data->monsters.types[std::size_t(target->type)].size : 0;
+                const int apart = target ? d2d::rules::unit_range(int(std::floor(target->unit.x * 5)) - int(std::floor(missile.x * 5)),
+                                                                  int(std::floor(target->unit.y * 5)) - int(std::floor(missile.y * 5)), 0, size) : 0;
+                // Made on frame N, game.exe first runs it on N + 1 with all its frames left; d2d's first run is at age 1.
+                const int frames_left = int(missile.dies - missile.born) / 40 - age + 1;
+                const bool owner_alive = missile.by_merc ? actor->merc && actor->merc->alive() : !dead();
+                const auto guided = d2d::rules::guided_frame(owner_alive, d2d::rules::level_ids::is_town(level->id), target && target->alive(), missile_info.param1, frames_left, apart);
+                if (guided == d2d::rules::GuidedFrame::ends) { missile.visual_only = true; continue; }
+                if (guided == d2d::rules::GuidedFrame::turns) {
+                    const float speed = std::hypot(missile.velocity_x, missile.velocity_y), dx = target->unit.x - missile.x, dy = target->unit.y - missile.y, distance = std::max(std::hypot(dx, dy), 0.01f);
                     missile.velocity_x = dx / distance * speed; missile.velocity_y = dy / distance * speed; missile.dir = missile_facing(missile.x, missile.y, dx, dy);
-                    missile.retarget = std::pair{ target.unit.x, target.unit.y };
+                    missile.retarget = std::pair{ target->unit.x, target->unit.y };
                 }
             }
             const auto sub = missile_info.sub.empty() ? game_data->missiles.end() : game_data->missiles.find(missile_info.sub);
@@ -1352,6 +1362,25 @@ auto Fight::stand(std::size_t monster_index, const d2d::rules::Freeze& frozen, s
         if (frozen.freeze_ticks > 0) freeze(monsters[monster_index], now_ms + std::uint32_t(frozen.freeze_ticks) * 40);
     }
 
+// FUN_005a9370: `sub` from the centre of the subtile at x, y every `even`'th of the 16 ways (at least 1) at its
+// Param1 << 7, then with `odd` every `odd`'th of ways 1..15 at its Param2 << 7 (flags 0x17: 2 aims each its way off the start, 0x10 x 75 / 100), each
+// `frames` long.
+auto Fight::ring(const GameData::MissileInfo& sub, const d2d::rules::Skill& skill, int lvl, float x, float y, int odd, int even, int frames,
+                 std::uint32_t now_ms) -> void {
+        const auto centre = [](float cells) { return (std::floor(cells * 5) + 0.5f) / 5; };
+        const auto ways = [&](int first, int step, int velocity) {
+            for (int way = first; way < 16; way += step) {
+                const float dx = float(kRingWayX[std::size_t(way)]), dy = float(kRingWayY[std::size_t(way)]), span = std::hypot(dx, dy);
+                const float speed = missile_speed((velocity << 7) * 75 / 100);
+                auto& made = launch(sub, skill, lvl, centre(x), centre(y), dx, dy, frames, now_ms);
+                made.aim_at = std::pair{ centre(x) + dx / 5, centre(y) + dy / 5 };   // flag 2: the way off its start
+                made.velocity_x = dx / span * speed; made.velocity_y = dy / span * speed;
+            }
+        };
+        ways(0, std::max(even, 1), sub.param1);
+        if (odd > 0) ways(1, odd, sub.param2);
+    }
+
 auto Fight::area(Missile& missile, float x, float y, int radius, std::uint32_t now_ms, int freeze, bool one_roll) -> void {
         d2d::rules::MissileRoll roll;
         for (std::size_t j = 0; j < monsters.size(); ++j)
@@ -1418,21 +1447,9 @@ auto Fight::burst(Missile& missile, std::uint32_t now_ms, int struck) -> void {
                 if (!sub) break;
                 const auto& ring_sub = hit_sub->second;
                 const bool on_unit = struck >= 0 && std::size_t(struck) < monsters.size();
-                const auto centre = [](float cells) { return (std::floor(cells * 5) + 0.5f) / 5; };
-                const float from_x = centre(on_unit ? monsters[std::size_t(struck)].unit.x : missile.x);
-                const float from_y = centre(on_unit ? monsters[std::size_t(struck)].unit.y : missile.y);
                 const int loops = missile_info.hit_par3 > 0 && ring_sub.sub_loop ? (ring_sub.sub_stop - ring_sub.sub_start) * missile_info.hit_par3 : 0;
-                const int frames = ring_sub.range + ring_sub.lev_range * missile.level + loops;
-                const auto ring = [&](int first, int step, int velocity) {
-                    for (int way = first; way < 16; way += step) {
-                        const float dx = float(kRingWayX[std::size_t(way)]), dy = float(kRingWayY[std::size_t(way)]), span = std::hypot(dx, dy);
-                        const float speed = missile_speed((velocity << 7) * 75 / 100);
-                        auto& made = sub_at(from_x, from_y, dx, dy, frames);
-                        made.velocity_x = dx / span * speed; made.velocity_y = dy / span * speed;
-                    }
-                };
-                ring(0, std::max(missile_info.hit_par2, 1), ring_sub.param1);
-                if (missile_info.hit_par1 > 0) ring(1, missile_info.hit_par1, ring_sub.param2);
+                ring(ring_sub, *skill, missile.level, on_unit ? monsters[std::size_t(struck)].unit.x : missile.x, on_unit ? monsters[std::size_t(struck)].unit.y : missile.y,
+                     missile_info.hit_par1, missile_info.hit_par2, ring_sub.range + ring_sub.lev_range * missile.level + loops, now_ms);
                 break;
             }
             case 9: {
