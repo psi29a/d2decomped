@@ -20,7 +20,7 @@ From `load_game_data` (the loader, today):
 | File | Need | Why |
 |---|---|---|
 | `d2data.mpq` | **required** | no game data without it (falls back to a test pattern) |
-| 1.14d patch layer: `patch_d2.mpq`, else `LODPatch_114d.exe` (d2d.cfg `patch =`, or next to the MPQs) | **required for correct tables** | without it the loader warns and uses CD-era tables and strings |
+| 1.14d patch layer: d2d.cfg `patch =`, else `LODPatch_114d.exe` next to the MPQs, else `patch_d2.mpq` | **required for correct tables** | without it the loader warns and uses CD-era tables and strings |
 | `d2exp.mpq` | needed for LoD | expansion data; the classic-only path is untested in d2d |
 | `d2char.mpq` | strongly wanted | character animations (a miss is skipped silently) |
 | `d2sfx`, `d2speech`, `d2xtalk`, `d2music`/`d2xmusic`, `d2video`/`d2xvideo` | optional | sound, music, cinematics |
@@ -31,10 +31,11 @@ and MPQs open with `MPQ_OPEN_READ_ONLY | STREAM_FLAG_READ_ONLY`
 what's missing is finding it.
 
 Two loader gaps that detection exposes (follow-ups, not part of the detector):
-1. **A stale `patch_d2.mpq` wins.** On a 1.13c or 1.14b install the loader
-   picks that install's `patch_d2.mpq` over a supplied `LODPatch_114d.exe`,
-   which gives the wrong tables. Fix: an explicit `patch =` outranks
-   `patch_d2.mpq`, and the launcher sets it when the install isn't 1.14d.
+1. **A stale `patch_d2.mpq` won** (resolved). On a 1.13c or 1.14b install
+   the loader picked that install's `patch_d2.mpq` over a supplied
+   `LODPatch_114d.exe`, which gave the wrong tables. Now an explicit
+   `patch =` and a `LODPatch_114d.exe` next to the MPQs both outrank
+   `patch_d2.mpq`; the launcher sets `patch =` when the install isn't 1.14d.
 2. **Case.** The loader looks for lowercase `d2data.mpq` etc. On Linux and
    in Wine prefixes the names can be `D2DATA.MPQ` or `D2Data.mpq`.
    (The launcher's `game_dir_valid` already accepts two spellings.) Since
@@ -388,8 +389,8 @@ Blizzard code or data. Avoid:
 - **Modded installs** look like 1.14d (see Mods); the tables are wrong and
   the cause is hard to see. A visible "patch layer: patch_d2.mpq / installer"
   line in the launcher status helps.
-- **Stale `patch_d2.mpq` on older installs** gives silently wrong tables until loader gap 1
-  is fixed. Ship that fix with the detector.
+- **Stale `patch_d2.mpq` on older installs** gives silently wrong tables when
+  no 1.14d patch is supplied (loader gap 1 is fixed: a supplied one wins).
 - **Case and non-ASCII paths:** `fs::path` from UTF-8 on POSIX and wide APIs on
   Windows. Wine `\x` escapes are unverified.
 - **macOS TCC prompts** for container paths. Gated behind "Search more places".
