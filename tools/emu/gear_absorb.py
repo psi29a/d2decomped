@@ -7,10 +7,10 @@
     <d2d side: test_gear_absorb --life cases.tsv | grep -E '^[0-9]+ -?[0-9]+$' > d.tsv>   # the real monster_blow, Foe::take and Fight::hurt_side (it also logs)
     uv run python gear_absorb.py compare cases.tsv g.tsv d.tsv   # exit 1 on a difference, a parent-equal file, an empty or malformed file
 
-A case line: `id life max mdr res_fire res_light res_cold pct_fire pct_light pct_cold pct_magic flat_fire flat_light flat_cold
+A case line: `id life max mdr res_fire res_light res_cold res_magic pct_fire pct_light pct_cold pct_magic flat_fire flat_light flat_cold
 flat_magic pool nblows` and then, per blow, `n` and n pairs `type field`. `life` is the player's life in 256ths, `max` the max
 life in whole points; `pool` a Cyclone Armor pool in 256ths (0: none); `mdr` the magic damage reduction (stat 35); `res_*` the resistances after the cap (-100..75: a classic
-Normal game has no penalty; magic has none on a monster blow); `pct_*` / `flat_*` the gear's absorb percent and flat (fire
+Normal game has no penalty; magic, stat 0x25, takes none in any game, FUN_0057be00); `pct_*` / `flat_*` the gear's absorb percent and flat (fire
 142 / 143, lightning 144 / 145, magic 146 / 147, cold 148 / 149, as the stat ids); `type` is d2d's element index (0 fire,
 1 lightning, 2 cold, 4 magic) and `field` the blow's damage in whole points. `game` prints `id life_after`, in 256ths:
 game.exe's FUN_0057c6c0 run for real on a player defender, once per blow, in order: FUN_0057c1e0 (every field through the
@@ -28,7 +28,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 ROWS = {0: (0x10, 0x27, 0x8E, 0x8F), 1: (0x1C, 0x29, 0x90, 0x91), 2: (0x24, 0x2B, 0x94, 0x95), 4: (0x20, 0x25, 0x92, 0x93)}
 MDR_STAT = 35
 CYCLONE = 0x5C87A0   # Cyclone Armor's absorb event handler (FUN_005c87a0)
-HEAD = 17   # the fixed words before the blows
+HEAD = 18   # the fixed words before the blows
 
 
 def gen(count, seed):
@@ -40,7 +40,7 @@ def gen(count, seed):
         life = min(life, max_life * 256)
         life = max(life, 0x100)
         mdr = rng.choice((0, 0, rng.randint(1, 20)))
-        res = [rng.choice((0, rng.randint(-100, 75), rng.randint(0, 75))) for _ in range(3)]
+        res = [rng.choice((0, rng.randint(-100, 75), rng.randint(0, 75))) for _ in range(4)]
         pct = [rng.choice((0, 0, rng.randint(1, 60), rng.randint(1, 45), 40, 41)) for _ in range(4)]
         flat = [rng.choice((0, 0, rng.randint(1, 30), rng.randint(1, 80))) for _ in range(4)]
         blows = []
@@ -49,7 +49,7 @@ def gen(count, seed):
             types = rng.sample((0, 1, 2, 4), rng.choice((1, 1, 2, 3)))
             blows.append(" ".join(f"{t} {rng.choice((1, 2, 5, 20, rng.randint(1, 60), rng.randint(1, 400)))}" for t in types))
         body = " ".join(f"{len(b.split()) // 2} {b}" for b in blows)
-        lines.append(f"{index} {life} {max_life} {mdr} {res[0]} {res[1]} {res[2]} {' '.join(map(str, pct))} {' '.join(map(str, flat))} {pool} {len(blows)} {body}")
+        lines.append(f"{index} {life} {max_life} {mdr} {res[0]} {res[1]} {res[2]} {res[3]} {' '.join(map(str, pct))} {' '.join(map(str, flat))} {pool} {len(blows)} {body}")
     return lines
 
 
@@ -97,7 +97,7 @@ def game(path):
     game_view.difficulty, game_view.expansion = 0, 0   # a classic Normal game: no resistance penalty
     for line in read(path):
         head, blows = parse(line)
-        index, life, max_life, mdr, res_fire, res_light, res_cold, p_fire, p_light, p_cold, p_magic, f_fire, f_light, f_cold, f_magic, pool, _ = head
+        index, life, max_life, mdr, res_fire, res_light, res_cold, res_magic, p_fire, p_light, p_cold, p_magic, f_fire, f_light, f_cold, f_magic, pool, _ = head
         unit_addr = e.alloc(0x200)
         unit = e.view("unit", unit_addr)
         unit.type, unit["class"], unit.mode = 0, 0x10, 1   # a player
@@ -108,7 +108,7 @@ def game(path):
         oracle.stats[(unit_addr, 6)] = life
         oracle.stats[(unit_addr, 7)] = max_life << 8
         oracle.stats[(unit_addr, MDR_STAT)] = mdr
-        for type_, res, pct, flat in ((0, res_fire, p_fire, f_fire), (1, res_light, p_light, f_light), (2, res_cold, p_cold, f_cold), (4, 0, p_magic, f_magic)):
+        for type_, res, pct, flat in ((0, res_fire, p_fire, f_fire), (1, res_light, p_light, f_light), (2, res_cold, p_cold, f_cold), (4, res_magic, p_magic, f_magic)):
             _, res_stat, pct_stat, flat_stat = ROWS[type_]
             oracle.stats[(unit_addr, res_stat)] = res
             oracle.stats[(unit_addr, pct_stat)] = pct
@@ -148,8 +148,8 @@ def compare(cases, gfile, dfile):
         if len(g) != 2 or len(d) != 2 or g[0] != d[0] or g[0] != str(head[0]) or not (g[1].lstrip("-").isdigit() and d[1].lstrip("-").isdigit()):
             raise SystemExit(f"compare: malformed or out-of-step line near id {head[0]}")
         differ = g[1] != d[1]
-        absorbing = any(head[7 + k] > 0 or head[11 + k] > 0 for k in range(4))
-        armored = head[15] > 0
+        absorbing = any(head[8 + k] > 0 or head[12 + k] > 0 for k in range(4))
+        armored = head[16] > 0
         kind = ("absorb" if absorbing else "plain") + (" + Cyclone pool" if armored else "")
         row = by_kind.setdefault(kind, [0, 0])
         row[0] += 1
