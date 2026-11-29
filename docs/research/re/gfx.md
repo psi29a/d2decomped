@@ -266,6 +266,13 @@ with 0x8d / 0x8e (Bone Armor's cast, front and back, 0x470e4e); 9 is removed for
 so one made in the pass (stamp `+0x2c` 0) is ticked in it too. `tools/emu/armor_overlays.py` runs kinds 3, 4 and 7
 (`rules::ArmorOverlays::tick`).
 
+A removal (`FUN_004d8660`, EBX the row; the unit on the stack) calls `FUN_0046f0c0` for each row of the row's
+1ofN (`FUN_00664740`): the first node from the head of that row, or a kind 4 / 9 naming it at `+8` / `+0xc`, is
+unlinked (`FUN_0046e040`). So Bone Armor losing a tier while a cast's kind 4 is up loses that cast to the front's
+removal and an older layer's back to the back's: from 300 / 300, a hit to 150 / 300 16 ticks in settles on two
+fronts and one back. `armor_overlays.py` runs it for real (1,500 lists, `inc-remove`); d2d's
+`rules::remove_overlay` (`test_armor_overlays`).
+
 Not checked: the transform-state branch of `FUN_0046da60` / `FUN_0046d9f0` (unit
 `+0xc8` bit 3 set) and the three Gfx.cpp functions that d2d already ports,
 `FUN_00470390`, `FUN_00471620` and `FUN_00471ec0` (17 to 44

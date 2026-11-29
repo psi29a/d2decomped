@@ -75,7 +75,36 @@ int main() try {
     for (const auto& node : bone.nodes) fronts += node.row == 0x8d;
     assert(bone.tier == 1 && fronts == 1);
     std::puts("OK: a full Bone Armor shows three layers, one under a third of its pool");
-    assert(differ == 0 && tick_differ == 0);
+    // The removal itself (FUN_004d8660 -> FUN_0046f0c0), game.exe's lists after it.
+    struct Removal { std::array<int, 24> start; int row, one_of_n; std::array<int, 12> after; };
+    static const Removal removals[]{
+#include "armor_remove_cases.inc"
+    };
+    int remove_differ = 0;
+    for (const auto& sample : removals) {
+        std::vector<OverlayNode> nodes;
+        for (std::size_t k = 0; k < 24; k += 4)
+            if (sample.start[k] != 0) nodes.push_back({ sample.start[k], sample.start[k + 1], sample.start[k + 2], sample.start[k + 3], 0 });
+        remove_overlay(nodes, sample.row, sample.one_of_n);
+        std::vector<std::array<int, 2>> want, got;
+        for (std::size_t k = 0; k < 12 && sample.after[k] != 0; k += 2) want.push_back({ sample.after[k], sample.after[k + 1] });
+        for (const auto& node : nodes) got.push_back({ node.kind, node.row });
+        if (got != want && ++remove_differ <= 5) std::printf("remove differ: row %#x, %zu nodes from game.exe, %zu from d2d\n", sample.row, want.size(), got.size());
+    }
+    std::printf("%zu removals, %d differ\n", sizeof(removals) / sizeof(removals[0]), remove_differ);
+    // A hit mid-cast (300 / 300, 16 ticks in, then 150 / 300: tier 2): the front's removal takes the newest cast
+    // (a kind 4 naming 0x8d) and the back's an older layer's back, as game.exe's walk does, so the list holds two
+    // fronts and one back while a cast is still up to add a layer, not the tier's two of each.
+    ArmorOverlays hit;
+    hit.stage(true, { 0x8d, 0x8e, 0x8f, 0x90, 0x8c }, 300, 300, timing);
+    for (int tick = 0; tick < 16; ++tick) hit.tick(timing);
+    hit.stage(true, { 0x8d, 0x8e, 0x8f, 0x90, 0x8c }, 150, 300, timing);
+    const auto count = [&](int kind, int row) { return std::ranges::count_if(hit.nodes, [&](const OverlayNode& node) { return node.kind == kind && node.row == row; }); };
+    assert(hit.tier == 2 && count(3, 0x8d) == 1 && count(3, 0x8e) == 0 && count(4, 0x8c) == 1);
+    for (int tick = 0; tick < 60; ++tick) hit.tick(timing);
+    assert(count(3, 0x8d) == 2 && count(3, 0x8e) == 1 && count(4, 0x8c) == 0);
+    std::puts("OK: game.exe's removals; a hit mid-cast leaves two fronts and one back, as its walk does");
+    assert(differ == 0 && tick_differ == 0 && remove_differ == 0);
     return 0;
 } catch (const std::exception& error) {
     std::fprintf(stderr, "test_armor_overlays: %s\n", error.what());

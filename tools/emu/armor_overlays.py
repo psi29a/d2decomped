@@ -4,8 +4,9 @@
     uv run python armor_overlays.py [--mutation-check]
     uv run python armor_overlays.py inc > armor_overlays_cases.inc.new && mv armor_overlays_cases.inc.new ../../tests/armor_overlays_cases.inc
     uv run python armor_overlays.py inc-tick > armor_tick_cases.inc.new && mv armor_tick_cases.inc.new ../../tests/armor_tick_cases.inc
+    uv run python armor_overlays.py inc-remove > armor_remove_cases.inc.new && mv armor_remove_cases.inc.new ../../tests/armor_remove_cases.inc
 
-Two claims, each with its own run:
+Three claims, each with its own run:
 
 `stage`: the client's state functions FUN_004d8b90 (Bone Armor, States setfunc 6) and
 FUN_004d8e60 (Cyclone Armor, setfunc 8), ECX the unit and EDX the state. They read stats
@@ -23,7 +24,15 @@ row 0x8c with 0x8d / 0x8e. FUN_00470390 is a hook that puts the new node at the 
 does (kind, row, +8..+0x10, rate << 4, frames x 256), so a node made in a pass is ticked in
 it too (its stamp +0x2c, 0, isn't the tick's).
 
-The rules d2d ports: rules::armor_stage and rules::ArmorOverlays (components/rules/ui/overlays.hpp).
+`remove`: FUN_004d8660 (EBX the row, the unit on the stack), the removal both set functions call, over a
+list of kind 3 / 4 / 7 / 9 nodes: FUN_00664740 (the row's 1ofN: scripted) and, for each of the rows from
+the row on, FUN_0046f0c0 for real, which unlinks (FUN_0046e040, as `tick`'s) the first node from the head
+of that row, or a kind 4 / 9 naming it at +8 / +0xc; the Overlay.txt count at [0x744304]+0xbc0 and its
+table +0xbbc are faked so its row check passes. So a drop in tier while a cast's kind 4 is up takes that
+cast for its front and an older layer's back: the counts then needn't match the tier.
+
+The rules d2d ports (components/rules/ui/overlays.hpp): rules::armor_calls, the ordered calls, and
+rules::ArmorOverlays::stage / ::tick, which apply them to the list and tick it.
 
 `--mutation-check` breaks the models one defect at a time and requires each to differ.
 """
@@ -40,7 +49,7 @@ ROWS = {0x8C: (12, 16), 0x8D: (24, 16), 0x8E: (24, 16), 0x8F: (2, 4), 0x90: (2, 
         0xCF: (11, 16), 0xD0: (11, 16), 0xD1: (11, 16), 0xD2: (11, 16), 0xD3: (11, 16), 0xD4: (11, 16)}   # frames, AnimRate
 BONE_ROW = (0x8D, 0x8E, 0x8F, 0x90, 0x8C)      # overlay1..4, castoverlay (States bonearmor)
 CYCLONE_ROW = (0xCF, 0xD1, 0xD3, -1, -1)       # cyclonearmor1..3front
-MUTATIONS = ("tier-round", "no-clear", "null-tiers", "fall-one", "cyclone-order", "no-same-pass", "kind4-back-first")
+MUTATIONS = ("tier-round", "no-clear", "null-tiers", "fall-one", "cyclone-order", "no-same-pass", "kind4-back-first", "remove-no-named", "remove-one-row")
 
 
 def tier(pool, top):
@@ -267,8 +276,63 @@ def tick_cases(count, seed):
         yield start, rng.randint(1, 40)
 
 
-def check(stage, tick, mutation=None):
+class RemoveRig(TickRig):
+    """FUN_004d8660 over a node list: FUN_0046f0c0 for real, FUN_00664740 the case's 1ofN."""
+
+    def __init__(self):
+        super().__init__()
+        m = self.e
+        data = m.alloc(0x1000)
+        m.w32(data + 0xBC0, 0x400)                        # Overlay.txt rows
+        m.w32(data + 0xBBC, m.alloc(0x84 * 0x400))
+        m.w32(0x744304, data)
+        self.one_of_n = 1
+        m.hook(0x664740, lambda _: self.one_of_n, 1)
+
+    def remove(self, start, row, one_of_n):
+        """The list (kind, row) newest first after FUN_004d8660(row) on `start` [(kind, row, p5, p6)]."""
+        self.e.w32(self.record + 0x2C, 0)
+        for kind, node_row, p5, p6 in reversed(start):
+            self.make(kind, node_row, p5, p6)
+        self.one_of_n = one_of_n
+        self.e.call(0x4D8660, self.unit, regs={"ebx": row & 0xFFFFFFFF})
+        return [(kind, node_row) for kind, node_row, _ in self.nodes()]
+
+
+def remove_model(start, row, one_of_n, mutation=None):
+    """d2d's ArmorOverlays removal (remove_first per row of the 1ofN)."""
+    nodes = list(start)
+    if row == -1:
+        return [(kind, node_row) for kind, node_row, _, _ in nodes]
+    for offset in range(max(one_of_n, 0)):
+        want = row + offset
+        for at, (kind, node_row, p5, p6) in enumerate(nodes):
+            named = kind in (4, 9) and mutation != "remove-no-named" and (p5 == want or p6 == want)
+            if node_row == want or named:
+                del nodes[at]
+                break
+        if mutation == "remove-one-row":
+            break
+    return [(kind, node_row) for kind, node_row, _, _ in nodes]
+
+
+def remove_cases(count, seed):
+    rng = random.Random(seed)
+    rows = (0x8C, 0x8D, 0x8E, 0x8F, 0x90, 0xCF, 0xD0)
+    for _ in range(count):
+        start = []
+        for _ in range(rng.randrange(7)):
+            kind = rng.choice((3, 3, 4, 7, 9))
+            p5, p6 = (rng.choice(rows), rng.choice(rows)) if kind in (4, 9) else (-1, -1)
+            start.append((kind, rng.choice(rows), p5, p6))
+        yield start, rng.choice(rows + (-1,)), rng.choice((1, 1, 1, 2, 0))
+
+
+def check(stage, tick, mutation=None, remover=None):
     wrong = []
+    for case in remove_cases(1500, 5) if remover else ():
+        if (got := remover.remove(*case)) != remove_model(*case, mutation):
+            wrong.append(("remove", case, got))
     for case in stage_cases(3000, 1):
         if (got := stage.run(*case)) != stage_model(*case, mutation):
             wrong.append(("stage", case, got))
@@ -280,10 +344,19 @@ def check(stage, tick, mutation=None):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("mode", nargs="?", default="check", choices=("check", "inc", "inc-tick"))
+    parser.add_argument("mode", nargs="?", default="check", choices=("check", "inc", "inc-tick", "inc-remove"))
     parser.add_argument("--mutation-check", action="store_true")
     args = parser.parse_args()
-    stage, tick = StageRig(), TickRig()
+    stage, tick, remover = StageRig(), TickRig(), RemoveRig()
+    if args.mode == "inc-remove":
+        print("// Stock game.exe 1.14d, FUN_004d8660 -> FUN_0046f0c0; generated by tools/emu/armor_overlays.py inc-remove.")
+        print("// up to 6 nodes (kind row p5 p6, kind 0 none), the row, its 1ofN, then the list after (kind row, kind 0 ends)")
+        for start, row, one_of_n in remove_cases(600, 6):
+            got = remover.remove(start, row, one_of_n)
+            first = [x for node in start for x in node] + [0, -1, -1, -1] * (6 - len(start))
+            after = [x for node in got for x in node] + [0, -1] * (6 - len(got))
+            print(f"    {{ {{ {', '.join(map(str, first))} }}, {row}, {one_of_n}, {{ {', '.join(map(str, after))} }} }},")
+        return 0
     if args.mode == "inc-tick":
         print("// Stock game.exe 1.14d, FUN_00470c30 on kinds 3 / 4 / 7; generated by tools/emu/armor_overlays.py inc-tick.")
         print("// up to 3 nodes (kind row p5 p6 counter, kind 0 none), the ticks, then the list after (kind row counter, kind 0 ends)")
@@ -304,15 +377,15 @@ def main():
             flat += [-1] * (5 * 20 - len(flat))
             print(f"    {{ {int(bone)}, {{ {', '.join(map(str, rows))} }}, {pool}, {top}, {old}, {{ {', '.join(map(str, flat))} }} }},")
         return 0
-    wrong = check(stage, tick)
+    wrong = check(stage, tick, remover=remover)
     if wrong:
         for kind, case, got in wrong[:8]:
             print(f"differ {kind} {case}: game.exe {got}")
         sys.exit(f"{len(wrong)} cases differ")
-    print("ok: 3000 set-function cases and 400 tick runs, no difference")
+    print("ok: 3000 set-function cases, 400 tick runs and 1500 removals, no difference")
     if args.mutation_check:
         for name in MUTATIONS:
-            if not check(stage, tick, name):
+            if not check(stage, tick, name, remover):
                 sys.exit(f"mutation {name} was not caught")
             print(f"mutation {name}: failed as required")
     return 0

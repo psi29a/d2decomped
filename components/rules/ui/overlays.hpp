@@ -101,6 +101,9 @@ std::vector<ArmorCall> armor_calls(bool bone, const std::array<int, 5>& rows, in
 struct OverlayNode { int kind = 0, row = -1, p5 = -1, p6 = -1, counter = 0; };
 struct OverlayTiming { int frames = 1, rate = 16, one_of_n = 1; };   // Overlay.txt Frames, AnimRate, 1ofN
 using OverlayTimings = std::function<OverlayTiming(int row)>;
+// A removal (FUN_004d8660): for each of `one_of_n` rows from `row` on, the first node from the head of that row, or
+// a kind 4 / 9 naming it; row -1 none. Newest first in `nodes`.
+void remove_overlay(std::vector<OverlayNode>& nodes, int row, int one_of_n);
 struct ArmorOverlays {
     int tier = 0;                           // stat 0x163 (0 on a new state list)
     std::vector<OverlayNode> nodes;

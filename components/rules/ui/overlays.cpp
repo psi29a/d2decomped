@@ -95,17 +95,19 @@ std::vector<ArmorCall> armor_calls(bool bone, const std::array<int, 5>& rows, in
     return calls;
 }
 
-namespace {
-
-// FUN_0046f0c0: the first node of the row from the head, or a kind 4 / 9 naming it at +8 / +0xc.
-void remove_first(std::vector<OverlayNode>& nodes, int row) {
-    const auto found = std::ranges::find_if(nodes, [&](const OverlayNode& node) {
-        return node.row == row || ((node.kind == 4 || node.kind == 9) && (node.p5 == row || node.p6 == row));
-    });
-    if (found != nodes.end()) nodes.erase(found);
+// FUN_004d8660 -> FUN_0046f0c0 for each row of the 1ofN (FUN_00664740): the first node of the row from the head,
+// or a kind 4 / 9 naming it at +8 / +0xc. So a tier lost while a cast's kind 4 is up takes the cast for the
+// front and an older layer's back (tools/emu/armor_overlays.py `remove` runs it).
+void remove_overlay(std::vector<OverlayNode>& nodes, int row, int one_of_n) {
+    if (row == -1) return;
+    for (int offset = 0; offset < one_of_n; ++offset) {
+        const int want = row + offset;
+        const auto found = std::ranges::find_if(nodes, [&](const OverlayNode& node) {
+            return node.row == want || ((node.kind == 4 || node.kind == 9) && (node.p5 == want || node.p6 == want));
+        });
+        if (found != nodes.end()) nodes.erase(found);
+    }
 }
-
-}  // namespace
 
 // The calls on the unit's list: a removal by FUN_004d8660 takes 1ofN rows from it (FUN_00664740, row +0x4c),
 // an add goes at the head (FUN_00470390: counter 0, no random start for these).
@@ -113,7 +115,7 @@ void ArmorOverlays::stage(bool bone, const std::array<int, 5>& rows, int pool, i
     for (const auto& call : armor_calls(bone, rows, pool, max, tier)) {
         if (call.what == ArmorCall::Kind::kTier) tier = call.row;
         else if (call.what == ArmorCall::Kind::kRemove)
-            for (int offset = 0; offset < std::max(timing(call.row).one_of_n, 0); ++offset) remove_first(nodes, call.row + offset);
+            remove_overlay(nodes, call.row, timing(call.row).one_of_n);
         else nodes.insert(nodes.begin(), { call.kind, call.row, call.kind == 4 ? call.p5 : -1, call.kind == 4 ? call.p6 : -1, 0 });
     }
 }
