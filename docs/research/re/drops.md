@@ -529,6 +529,31 @@ FUN_00557450's tail need the unit seed. Before, a rare with no unit seed was
 column, a magic item 1/4 prefix, 1/4 suffix, 1/2 both. The ponytail note
 that tied this to FUN_0065e8e0 was wrong: that is an elixir's base roll.
 
+## Crafted — FUN_005c21d0
+
+FUN_00557450 case 8 (an expansion item; cubemain's crafted rows are
+version 100) calls FUN_005c21d0, all on the item's own seed:
+
+- the two names as a rare's (FUN_005c1ab0, ECX 1 then 0); no pair: the
+  roll fails and FUN_00557250 / FUN_005572a0 clear it and remake it normal
+  from the saved own seed;
+- the count: one step, low % 5, raised to 1 / 2 / 3 / 4 when the item
+  level is above 0 / 30 / 50 / 70;
+- each pick: one step (drawn every time), a suffix when the prefixes have
+  3, a prefix when the suffixes have, else odd a suffix; FUN_005c1560
+  forced (mods held back) with the slot's `+0x68` / `+0x74` row; the
+  item's groups for the pick are each side's slots up to the first empty
+  one (FUN_005c1500). A pick that repeats a row or a group of its side is
+  redrawn, up to 251 times, then the slot stays empty and the count is
+  spent; a pick that finds no row takes its slot too;
+- the mods slot by slot (prefix 1, suffix 1, ...), the staff mods and
+  FUN_00557450's tail.
+
+d2d: `roll_item` quality 8; `cube_make` asks 8 directly (`made_quality`).
+`tools/emu/drops.py igo <codes> 8 <ilvl>` and `drops.py cube <64..99>`
+run game.exe's. Not seen: a pick of no row next to a filled slot (d2d
+takes the slot).
+
 ## Chests — FUN_00585b90
 
 The act's chest class by tier (area level against the act's two marker

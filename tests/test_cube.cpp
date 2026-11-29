@@ -6,12 +6,15 @@
 #include <item_gen.hpp>
 #include <rules.hpp>
 
+#include <algorithm>
+#include <array>
 #include <cassert>
 #include <cstdint>
 #include <cstdio>
 #include <exception>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 int main() try {
@@ -160,6 +163,43 @@ int main() try {
         const auto twice = cube_make(tables, upgrade, match, { &old }, 30, true, 0, game, nullptr);
         assert(twice.items[0].defense == result.defense && twice.items[0].durability == result.durability);
     }
+    // Crafted (FUN_005c21d0), on a ring and a body armor: two rare names,
+    // rand(5) affixes raised to 1 / 2 / 3 / 4 above ilvl 30 / 50 / 70, no
+    // repeated group on a side; with no name pair that fits, a normal item.
+    tables.types["ring"] = {};
+    tables.item_base["rin"] = { .level = 1 };
+    tables.item_info["rin"] = { .type = "ring" };
+    tables.rare_prefix_names.assign(4, { .itypes = { "ring", "tors" } });
+    tables.rare_suffix_names.assign(4, { .itypes = { "ring", "tors" } });
+    for (auto* list : { &tables.prefixes, &tables.suffixes }) {
+        list->assign(1, Affix{});
+        for (int row = 1; row <= 8; ++row)
+            list->push_back({ .level = row == 8 ? 90 : 1, .group = row, .frequency = 10, .spawnable = true, .rare = true,
+                              .itypes = { row == 7 ? "tors" : "ring", "tors" } });
+    }
+    for (const char* code : { "rin", "aar" }) {
+        for (const auto& [ilvl, floor] : { std::pair{ 20, 1 }, { 40, 2 }, { 60, 3 }, { 80, 4 } }) {
+            std::array<int, 5> crafted_counts{};
+            for (std::uint32_t seed = 1; seed <= 400; ++seed) {
+                Rng own{ seed * 0x9E3779B1u }, unit{ seed };
+                const auto item = generate_item(tables, code, ilvl, 8, own, &unit);
+                assert(item.quality == 8 && item.rare1 && item.rare2);
+                const int count = int(std::ranges::count_if(item.affixes, [](int row) { return row > 0; }));
+                assert(count >= floor && count <= 4);
+                for (std::size_t lhs = 0; lhs < item.affixes.size(); ++lhs)
+                    for (std::size_t rhs = lhs + 2; rhs < item.affixes.size(); rhs += 2)
+                        assert(!item.affixes[lhs] || item.affixes[lhs] != item.affixes[rhs]);
+                ++crafted_counts[std::size_t(count)];
+            }
+            for (int count = floor; count <= 4; ++count) assert(crafted_counts[std::size_t(count)] > 0);
+        }
+    }
+    tables.item_info["amu"] = { .type = "amul" };
+    tables.item_base["amu"] = { .level = 1 };
+    tables.types["amul"] = {};
+    Rng own_amulet{ 3 }, unit_amulet{ 4 };
+    const auto nameless = generate_item(tables, "amu", 40, 8, own_amulet, &unit_amulet);
+    assert(nameless.quality == 2 && !nameless.rare1 && !nameless.rare2);
     std::puts("test_cube: ok");
 } catch (const std::exception& error) {
     std::fprintf(stderr, "test_cube: %s\n", error.what());
