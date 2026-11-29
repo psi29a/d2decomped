@@ -238,6 +238,52 @@ Checked: `tools/emu/hire.py` — 720 offers (seeds × acts 1–2 × difficulties
 (entries_dump, 41 and 21 names) against `drlg-dump ... hirelist`: all
 identical, the game seed after too.
 
+**The hire's send** (`FUN_004b1e80`, called at `0x4b2e92` and `0x4b36e7`,
+code with no entry in `game-functions.tsv`): C->S 0x36 through
+`FUN_004786a0` (CL 0x36, EDX the NPC `0x7c0c64`, the pushed u16 the
+name of offer `[0x7c0c60]`, `0x7c0c85` + 16 × it); then the hire window
+`0x7c0d77` goes (`FUN_004b8020`) with its list box `0x7c0d83` (slot
+`+0x00` with 1), the dialog state `0x7c0c6b` = 0xa, and a wait window
+(`FUN_004b7eb0`, callback `0x4b1dc0`, kept at `0x7c0d67`) in menu mode
+0 with string 0xd19 as its line (`FUN_004b85f0`); `0x7c0d53` = the tick
++ 60000, `0x7c0d57` = 0. Who reads the 60 s was not traced.
+
+## The dialog's handlers (UI/dialog.cpp)
+
+`dialog_open` (`FUN_004b7cd0`) registers two handler tables on the
+window (`window_handle_get`, `FUN_00451db0`, 12-byte rows {type,
+message, handler}): 14 rows from `0x7273f0` (0x4b7e63..0x4b7e71) and
+the one row at `0x7273e4` (0x4b7e76..0x4b7e83). Type 3 rows are key
+downs. The keys of the first two rows (`0x7273f4`, `0x727400`) are
+rewritten from Clear Screen's two keys (key function 0x26, controls.md;
+`dialog_keys_cache`). Every handler works on the newest dialog
+(`0x7c0e54`) and, unless noted, takes the message (`+0x18` = 1, `+0x1c`
+= 0, `FUN_00420290`). For 80 ms after opening (the tick at `+0` +
+0x50) a press is taken and does nothing else, and a move does nothing.
+"Each widget's slot" walks the dialog's widget list (`+0xb08`, next
+`+4`) and stops at the first that returns 1 (ui-widgets.md).
+
+| Message | Handler | What it does |
+|---|---|---|
+| 0x20a wheel | `FUN_004b7610` | notches = the event's s16 `+0xa` / 120. None: taken. Else each widget's `+0x08` (one taking it ends the handler, the message left as it is); with none, the line selection moves (`FUN_004b7100`) one up a notch up, one down a notch down |
+| keys `[0x7273f4]`, `[0x727400]` | `FUN_004b75d0` | while `+0x20` is 0 and the chat box (UI 5, `FUN_004538d0(5)`) is up, nothing (the chat keeps the key); else `FUN_004b7570` with 1 when `+0x1c` is 0 |
+| 0x201 / 0x204 press | `FUN_004b73e0` | each widget's `+0x0c`; with none, `+0x10` = 1 and the line under the mouse (`FUN_004b7200`): a new line takes the message, and so does a press within 4 px of the box (`+0x2c` .. `+0x30` by `+0x34` × `+0x38`, edges in). Outside: on the mini-panel row (UI 0x15 up and `FUN_0047f190(x, y)`: W / 2 − 0x4a < x < W / 2 + 0x47 and H − 0x45 < y < H − 0x32, W and H at `0x71146c` / `0x711470`) not taken; with an outside callback `+0x64`, its 0 leaves the message, else it is taken only when UI 6 or UI 7 is up and `FUN_004a6580` / `FUN_004a6630` (on `FUN_0045ae90(y)` and x) answer; with no `+0x64`, the close callback `+0x60` (internal error line 0x1aa when none) |
+| 0x202 / 0x205 release | `FUN_004b72e0` | on the mini-panel row, nothing but `+0x10` = 0 when it was 1. Else taken; with no press in the box (`+0x10` not 1), each widget's `+0x10`. After a press: past the 80 ms, the line under the mouse (`FUN_004b7180`); when it is the line `+0x48` (in range), the callback (`+0x170` of line `+0x44`, lines `0x110` apart) runs, and `+0x10` stays 1 only when it returns non-zero; every other case past the 80 ms sets `+0x10` = 0 |
+| 0x26, 0x28, 0x27, 0x25, 0xd, 0x1b | (above, "The list box") | |
+| 0x102 character | `FUN_004b7a90` | (above) |
+| 0x200 move | `FUN_004b7270` | past the 80 ms: each widget's `+0x14`; a widget taking it takes the message, none moves the hovered line (`FUN_004b7200`, the message left) |
+
+- `FUN_004b7570` (EAX the message, one stack flag): takes it; with the
+  flag, once the dialog has been drawn 5 times (`+0x54` ≥ 5, as Esc's
+  `FUN_004b76d0`), the close callback `+0x60` and `FUN_00453ae0`.
+- `FUN_004b7100` (EDI dialog, ECX the step): with more than one at
+  `+0x4c`, from line `+0x44` it steps (wrapping at `+0x50` lines) to the
+  next selectable line (`+0x174`), plays Sounds.txt row 1 (cursor_pass,
+  `FUN_004b9a00` ECX 1) and keeps it at `+0x44`. The arrow keys' handlers
+  call it with −1 (`FUN_004b7870`) and 1.
+- `FUN_004b8580` (ECX dialog): its line `+0x44`, −1 for no dialog.
+  Called at `0x4b1a87` and `0x4b1ad8`.
+
 ## Resurrect (FUN_004b1dd0, server FUN_00579c00)
 
 - Text (FUN_004b4830): entry 0x1507 isn't drawn from its id (string.tbl's
