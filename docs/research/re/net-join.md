@@ -167,6 +167,21 @@ config +0x19) is the only write to the word in the code.
 
   "None" is no call, jump or pointer (byte scan).
 
+### The GS interface is never set
+
+The game-server interface `DAT_00883d50` (with its flag `DAT_00883d54`) that combat.md, party.md and this page
+test is stored only by `FUN_0052c0e0` (x; `ret 4`: the pointer = x and the flag 1, or both 0 for a null x;
+`0x52c0ec`, `0x52c0ff`, `0x52c0f1`, `0x52c105`), and nothing calls, jumps to or points at `FUN_0052c0e0`. A scan of
+every store encoding (`A3`, `89 /r`, `C7 05`, `87 /r`) to the four bytes finds only those, nothing takes its
+address, and it is zero in the image (`.data` past its raw end). So in game.exe it stays 0: every "with a GS
+interface" branch is dead, the TCP host among them. `FUN_0052c3e0` (x; `ret 4`) is the same for
+`DAT_00883d3c` (= x) and `DAT_00883d40` (= 0), also with no caller; nothing reads those two (the immediate
+0x883d3c at `0x52c025` and `0x52db75` is the end of a 16-byte-record array in two loops).
+
+The client module's start `FUN_0044b400` (ECX kept at `DAT_007a0318`; returns `0x70ee0c`) calls `FUN_0052bda0`
+after the call at `0x44b403`, and its stop at `0x44b420` (no entry in `game-functions.tsv`) calls `FUN_0052bdb0`
+before its tail jump: both are a bare `ret`.
+
 ## Client record accessors
 
 These small GAME functions define the corresponding parts of a server client
