@@ -910,7 +910,7 @@ struct Fight {
     // so its auratargetstate shows (Conviction's; never Might's).
     [[nodiscard]] bool in_aura(const Monster& monster);
     // Monster i as the player's blows see it.
-    [[nodiscard]] d2d::rules::Target target_of(std::size_t monster_index, bool enemy_auras_over = true);
+    [[nodiscard]] d2d::rules::Target target_of(std::size_t monster_index, bool enemy_auras_over = true, std::uint32_t now_ms = 0);
     // The same under the merc's blow: a MonStats boss takes the game's HireableBossDamagePercent.
     [[nodiscard]] d2d::rules::Target merc_target(std::size_t monster_index);
     void apply_target_stats(const d2d::rules::Skill& skill_row, int lvl, d2d::rules::Target& target, const std::array<int, 6>& base, const d2d::rules::CalcEnv* env = nullptr);
