@@ -249,7 +249,7 @@ CubeMade cube_make(const Tables& tables, const CubeRecipe& recipe, const CubeMat
         level = std::clamp(level, 1, 99);
         if (output.kind >= kCowPortal && output.kind <= kFinale) continue;    // World::transmute's
         std::optional<d2d::d2s::Item> made;
-        Rng own{ 0 };
+        Rng own{ 0 }, unit{ 0 };
         auto code_of = [&]() -> std::string {
             if (output.kind == kUseType) return match.base[slot];
             if (output.kind == kCode) return output.code;
@@ -265,12 +265,12 @@ CubeMade cube_make(const Tables& tables, const CubeRecipe& recipe, const CubeMat
             int quality = output.quality;
             int named = output.named;
             if ((output.flags & kRegular) && source) { quality = source->quality; named = (source->quality == 5 ? source->set_id : source->unique_id) + 1; }
-            Rng unit_seed{ game_seed.next() };
+            unit = Rng{ game_seed.next() };
             own = Rng{ game_seed.next() };
             // FUN_00557450 rolls the quality first: a classic item's roll draws even when it's asked.
             const int rolled = quality && expansion ? 0 : stand_quality(tables, code, level, own, !expansion);
             if (!quality) quality = rolled;
-            auto item = generate_item(tables, code, level, quality == 8 ? 6 : quality, own, &unit_seed, found_uniques, false, difficulty, 0, !expansion);
+            auto item = generate_item(tables, code, level, quality == 8 ? 6 : quality, own, &unit, found_uniques, false, difficulty, 0, !expansion);
             if (quality == 8) item.quality = 8;
             if (named && quality == 7) item.unique_id = named - 1;
             if (named && quality == 5) item.set_id = named - 1;
@@ -310,6 +310,7 @@ CubeMade cube_make(const Tables& tables, const CubeRecipe& recipe, const CubeMat
             if (sockets > 0) { item.socketed = true; item.sockets = sockets; }
         }
         out.items.push_back(std::move(item));
+        out.seeds.push_back({ own.low, unit.low });
         out.made = true;
     }
     return out;

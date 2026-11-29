@@ -16,6 +16,7 @@
 #include <array>
 #include <cctype>
 #include <cstddef>
+#include <cstdint>
 #include <cstdlib>
 #include <optional>
 #include <string>
@@ -117,7 +118,9 @@ std::string cube_type_item(const Tables& tables, const std::string& type, int il
 // ponytail (cube.md "Gaps"): forced pre= /
 // suf=, crafted (made rare, then called crafted), mod's new base stats
 // and the transmute's sound aren't game.exe's yet.
-struct CubeMade { std::vector<d2d::d2s::Item> items; bool made = false; };
+// `seeds`: each item's own and unit seed lows after (tools/drop-dump's cube
+// twin prints them).
+struct CubeMade { std::vector<d2d::d2s::Item> items; std::vector<std::array<std::uint32_t, 2>> seeds; bool made = false; };
 CubeMade cube_make(const Tables& tables, const CubeRecipe& recipe, const CubeMatch& match, const std::vector<const d2d::d2s::Item*>& cube, int clvl,
                    bool expansion, int difficulty, Rng& game_seed, std::vector<bool>* found_uniques);
 
