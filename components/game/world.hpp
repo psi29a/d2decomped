@@ -1027,6 +1027,8 @@ struct World {
     void swap_to(const Level* destination);
     void go_alone(const Level* destination, float arrive_x, float arrive_y, const char* how);
     [[nodiscard]] bool here(const Player& player) const { return !split_levels || !player.on_level || player.on_level == level; }
+    // The local player a town NPC looks at on this level's turn (FUN_004b13a0's): the lead, or none when it's elsewhere.
+    [[nodiscard]] const UnitState* look_viewer() const;
     void tick_level(std::span<const Order> orders, std::uint32_t now_ms, std::uint32_t last_ms);
     std::vector<std::uint32_t> day_frames;           // this tick's day frames, for every turn's players (the day steps once)
     bool first_turn = true;
