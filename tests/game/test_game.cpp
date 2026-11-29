@@ -970,8 +970,8 @@ int main(int argc, char** argv) try {
             hands.actor->character.stats.values[d2d::d2s::kStr] = 200;
             const d2d::game::Order equip{ hands.actor->id, d2d::game::cmd::EquipFromBag{ 9302 } };   // through the tick's command loop, as a click
             hands.tick({ &equip, 1 }, 28 * kTickMs, 27 * kTickMs);
-            const auto on = std::ranges::find(items, 9302, &d2d::d2s::Item::id);
-            assert(on != items.end() && on->location == d2d::d2s::item_location::kEquipped);
+            const auto equipped = std::ranges::find(items, 9302, &d2d::d2s::Item::id);
+            assert(equipped != items.end() && equipped->location == d2d::d2s::item_location::kEquipped);
             assert(std::ranges::find(items, 9301, &d2d::d2s::Item::id)->set_on != 0);
             std::printf("OK: a set piece put on from the bag redoes the worn pieces' lists\n");
         }

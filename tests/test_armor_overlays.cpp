@@ -5,6 +5,7 @@
 // max, the overlays removed and added) and the overlay tick FUN_00470c30 on kinds 3 / 4 / 7 (ArmorOverlays::tick).
 #include <overlays.hpp>
 
+#include <algorithm>
 #include <array>
 #include <cassert>
 #include <cstdio>
