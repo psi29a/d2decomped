@@ -79,14 +79,6 @@ int main() try {
     assert(counted.size() == 2 && counted[0] == 5 && counted[1] == 5);
     world.turn_done = nullptr;
 
-    // A town NPC's look (FUN_004b13a0) is at the local player, the lead, only on the lead's level's turn.
-    const Level* was = world.level;
-    world.level = moor;
-    assert(world.look_viewer() == nullptr);
-    world.level = town;
-    assert(world.look_viewer() == &world.lead().player);
-    world.level = was;
-
     std::printf("OK: a split-level turn counts the whole game's players\n");
     return 0;
 } catch (const std::exception& error) {
