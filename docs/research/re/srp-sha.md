@@ -118,3 +118,15 @@ out): exports both, 32 bytes each, 0 when not set; no caller.
 - `FUN_00528890` (record, M2 from the server): 1 when it equals
   SHA-1(A, M1, K). Called at `0x5224cb`, the 0x54 check.
 
+**The server** (a record: salt `+0`, v `+0x20`, user `+0x40`, A `+0x60`,
+b `+0x80`, B `+0xa0`, K `+0xc0`, M1 `+0xe8`, M2 `+0xfc`). No call, jump
+or pointer reaches its four entries (byte scan), so only a server build
+would use them:
+
+- `FUN_00528970` (record, user, salt, v, A): copies them in; 1 when A is
+  not 0.
+- `FUN_005289f0` (record): 32 random bytes of b; B = g^b + v, minus N
+  while above N (so B = N stays N).
+- `FUN_00528ac0` (record, M1 from the client): S (`FUN_005281d0`, its
+  only caller), K, M1; 1 when the client's M1 equals it.
+- `FUN_00528c60` (record): M2 into `+0xfc`.
