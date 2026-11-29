@@ -1698,8 +1698,9 @@ d2d::d2s::Item roll_item(const Tables& tables, const std::string& code, int ilvl
         const int most = std::min(base->gem_sockets, by_ilvl);                             // FUN_0062bc20
         const int capped = std::min(most, std::array{ 3, 4, 6 }[std::size_t(std::clamp(difficulty, 0, 2))]);
         if (capped <= 0 || (classic && type_is(tables, type, "tors"))) return;
-        // FUN_00556b60 draws, then a record with no sockets (+0x80 bit 8) stops there: the draw is spent.
-        if (const bool under = rng(100) < 33; (record_flags & kNoSockets) || !under) return;
+        // FUN_00556b60 draws, then a record with no sockets (+0x80 bit 8) stops there: the draw is spent;
+        // one with sockets for sure (bit 0x10) takes the draw as a hit.
+        if (const bool under = rng(100) < 33; (record_flags & kNoSockets) || (!under && !(record_flags & kSockets))) return;
         const int count = !classic ? int(start % std::uint32_t(capped)) + 1 : std::min(capped, type_is(tables, type, "helm") ? 2 : 3);
         item.socketed = true;                              // FUN_0062bcb0: at most the grid, 6
         item.sockets = std::min({ count, info->width * info->height, 6 });

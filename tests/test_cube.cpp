@@ -3,11 +3,15 @@
 // The Cube's recipes (rules/cube.hpp): compiled, matched, made.
 #include <cube.hpp>
 #include <d2s_items.hpp>
+#include <item_gen.hpp>
 #include <rules.hpp>
 
 #include <cassert>
+#include <cstdint>
 #include <cstdio>
 #include <exception>
+#include <string>
+#include <string_view>
 #include <vector>
 
 int main() try {
@@ -55,6 +59,42 @@ int main() try {
     assert(socketed.kind == cube_out::kUseItem && (socketed.flags & cube_out::kSock) && socketed.qty == 1);
     const auto crafted = compile_cube_output(tables, "\"usetype,crf,pre=5,rep\"");
     assert(crafted.kind == cube_out::kUseType && crafted.quality == 8 && crafted.prefixes.size() == 1 && (crafted.flags & cube_out::kRepair));
+    // A new item's creation flags (FUN_00565ab0 -> FUN_00558d90): a plain
+    // output is never ethereal and gets no drop sockets; `eth` makes it
+    // ethereal with the maker's x1.5 defence; `sock` without a count gives
+    // it sockets for sure.
+    tables.types["tors"] = { .max_sock = { 3, 3, 3 } };
+    tables.item_base["aar"] = { .minac = 30, .maxac = 40, .level = 1, .durability = 50, .gem_sockets = 3, .has_inv = true };
+    tables.item_info["aar"] = { .width = 2, .height = 3, .type = "tors", .kind = 1 };
+    int ethereals = 0, with_sockets = 0;
+    for (std::uint32_t seed = 1; seed <= 400; ++seed) {
+        auto roll = [&](int flags) {
+            Rng own{ seed * 0x9E3779B1u }, unit{ seed };
+            return generate_item(tables, "aar", 30, 2, own, &unit, nullptr, false, 0, 0, false, flags);
+        };
+        assert(!roll(kNoEthereal | kNoSockets).ethereal && !roll(kNoSockets).socketed);
+        assert(roll(kForceEthereal).ethereal && roll(kSockets).socketed);
+        ethereals += roll(0).ethereal;
+        with_sockets += roll(0).socketed;
+    }
+    assert(ethereals > 0 && ethereals < 60 && with_sockets > 60 && with_sockets < 200);   // a drop's 5% and 33%
+    d2d::d2s::Item plate{ .code = "aar", .ilvl = 30 };
+    for (const std::string_view words : { "\"aar,nor\"", "\"aar,nor,eth\"", "\"aar,nor,sock\"" }) {
+        CubeRecipe armor{ .enabled = true, .numinputs = 1 };
+        armor.inputs[0] = compile_cube_input(tables, "aar");
+        armor.outputs[0] = compile_cube_output(tables, std::string(words));
+        const std::vector<CubeRecipe> armor_recipes{ armor };
+        for (std::uint32_t seed = 1; seed <= 200; ++seed) {
+            assert(cube_recipe(tables, armor_recipes, { &plate }, 0, true, 0, match) == 0);
+            Rng transmute{ seed * 0x85EBCA6Bu };
+            const auto out = cube_make(tables, armor, match, { &plate }, 30, true, 0, transmute, nullptr);
+            assert(out.made && out.items.size() == 1);
+            const auto& made_armor = out.items[0];
+            const bool eth = words.find("eth") != words.npos, sock = words.find("sock") != words.npos;
+            assert(made_armor.ethereal == eth && made_armor.socketed == sock);
+            if (eth) assert(made_armor.defense >= 45 && made_armor.defense <= 60);
+        }
+    }
     std::puts("test_cube: ok");
 } catch (const std::exception& error) {
     std::fprintf(stderr, "test_cube: %s\n", error.what());

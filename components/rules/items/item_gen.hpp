@@ -85,7 +85,9 @@ int books_row(const Tables& tables, const std::string& code, bool scroll);
 // (version 0) item, by the classic rules. `record_flags`: the create record's +0x80 bits it reads,
 // kNoEthereal and kNoSockets (a new character's start items have both).
 // kForceEthereal (bit 4): ethereal whatever the draw (the draw still spent), as an imbue of an ethereal item.
-inline constexpr int kNoEthereal = 0x2, kForceEthereal = 0x4, kNoSockets = 0x8;
+// kSockets (bit 0x10): a normal or superior item's socket roll (still drawn) counts as a hit, as the cube's
+// `sock` output without a count asks (FUN_00565ab0).
+inline constexpr int kNoEthereal = 0x2, kForceEthereal = 0x4, kNoSockets = 0x8, kSockets = 0x10;
 d2d::d2s::Item roll_item(const Tables& tables, const std::string& code, int ilvl, int quality, Rng& rng,
                          Rng* unit_seed = nullptr, std::vector<bool>* found_uniques = nullptr, bool bovine = false,
                          int difficulty = 0, int special_wanted = 0, bool classic = false, int record_flags = 0);
