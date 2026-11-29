@@ -622,9 +622,9 @@ auto World::tick_level(std::span<const Order> orders, std::uint32_t now_ms, std:
                 // ItemMode.cpp's server moves end with FUN_0055dbc0: a hand's or body
                 // slot's item off (FUN_00560cd0) or on (FUN_005606b0 ..), into the
                 // inventory (FUN_00560200), the weapon switch (FUN_005616a0), a mend
-                // (FUN_0055f900).
-                if (std::holds_alternative<cmd::ToBody>(command) || std::holds_alternative<cmd::ToCursor>(command) || std::holds_alternative<cmd::ToGrid>(command)
-                    || std::holds_alternative<cmd::SwapWeapons>(command) || std::holds_alternative<cmd::Buy>(command) || std::holds_alternative<cmd::Sell>(command)
+                // (FUN_0055f900); d2d's EquipFromBag is a body slot's item on.
+                if (std::holds_alternative<cmd::ToBody>(command) || std::holds_alternative<cmd::EquipFromBag>(command) || std::holds_alternative<cmd::ToCursor>(command)
+                    || std::holds_alternative<cmd::ToGrid>(command) || std::holds_alternative<cmd::SwapWeapons>(command) || std::holds_alternative<cmd::Buy>(command) || std::holds_alternative<cmd::Sell>(command)
                     || std::holds_alternative<cmd::Repair>(command))
                     settle_requirements(*game_data, actor->character);
                 // A body slot's item off or on and the weapon switch then run the hand-skill

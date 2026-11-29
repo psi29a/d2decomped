@@ -952,6 +952,29 @@ int main(int argc, char** argv) try {
         const auto voice = data->sound_index.find(std::format("{}_impossible_1", kClassNames[std::size_t(std::clamp(hands.actor->character.character_class, 0, 6))]));
         assert(voice != data->sound_index.end() && std::ranges::count(hands.cues.due, voice->second, &Cues::Cue::sound) == 1);
         std::printf("OK: a two-hander into a full hand puts the shield in the inventory; no room: impossible\n");
+        // A set piece put on from the bag (d2d's EquipFromBag, a body slot's item on) redoes the worn
+        // pieces' lists as ToBody does (FUN_0055dbc0's last loop: refresh_set_lists).
+        const auto& sets = data->rules.sets;
+        const auto row_of = [&](std::string_view code) {
+            return int(std::ranges::find_if(sets, [&](const d2d::rules::Special& row) { return row.code == code && row.index.starts_with("Sigon"); }) - sets.begin());
+        };
+        const int visor = row_of("ghm"), shelter = row_of("gth");
+        if (visor < int(sets.size()) && shelter < int(sets.size()) && sets[std::size_t(visor)].add_func != 0) {
+            items.clear();
+            hands.actor->held.reset();
+            give("ghm", d2d::d2s::item_location::kEquipped, 0, 0, 0, d2d::d2s::body_location::kHead, 9301);
+            give("gth", d2d::d2s::item_location::kStored, d2d::d2s::item_panel::kInventory, 0, 0, 0, 9302);
+            for (auto& piece : items) piece.quality = 5;
+            items[0].set_id = visor; items[1].set_id = shelter;
+            hands.actor->character.stats.values[d2d::d2s::kLevel] = 40;
+            hands.actor->character.stats.values[d2d::d2s::kStr] = 200;
+            const d2d::game::Order equip{ hands.actor->id, d2d::game::cmd::EquipFromBag{ 9302 } };   // through the tick's command loop, as a click
+            hands.tick({ &equip, 1 }, 28 * kTickMs, 27 * kTickMs);
+            const auto on = std::ranges::find(items, 9302, &d2d::d2s::Item::id);
+            assert(on != items.end() && on->location == d2d::d2s::item_location::kEquipped);
+            assert(std::ranges::find(items, 9301, &d2d::d2s::Item::id)->set_on != 0);
+            std::printf("OK: a set piece put on from the bag redoes the worn pieces' lists\n");
+        }
     }
     {   // A vendor's stock and Kashya's hire list last the game, not one opening.
         const auto& npcs = world.level->npcs;
