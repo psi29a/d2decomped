@@ -553,21 +553,7 @@ auto Fight::world(bool in_moor, std::uint32_t now_ms, float elapsed, const Crowd
                     return missile.owner >= 0 && !missile.friendly && missile.info && missile.info->collide_friend;
                 });
                 if (collide_friend || std::ranges::any_of(monsters, [](const Monster& monster) { return monster.align || monster.set_kind; }))
-                    for (auto& monster : monsters) {
-                        const auto target = monster.target(*game_data);
-                        auto fighter = d2d::rules::simple_fighter(monster.stats.a1_min, monster.stats.a1_max, monster.stats.to_hit, target.armor_class);
-                        fighter.block = target.block;
-                        fighter.dr_pct = target.res[0];       // its physical resistance (FUN_0057bf80's percent, as player_blow's res[0])
-                        for (std::size_t k = 0; k < 4; ++k) fighter.res[k] = std::min(target.res[2 + k], 95);
-                        const auto& type_info = game_data->monsters.types[std::size_t(monster.type)];
-                        Foe& foe = foes.emplace_back(Foe{ monster.unit.x, monster.unit.y, monster.stats.level, monster.targetable() && monster.mode != "DT", monster.unit.walking, fighter });
-                        foe.size = type_info.size; foe.threat = type_info.threat; foe.monster = &monster; foe.id = monster.id; foe.room_stamp = monster.unit.room_stamp;
-                        foe.seed = &monster.seed;
-                        monster_foe_props(*game_data, monster, foe);
-                        foe.pick = unit_pick(*game_data, { target.res[0], target.res[1], target.res[2], target.res[3], target.res[4] }, monster.aura, monster.aura_lvl,
-                                             d2d::rules::swing_max_damage(monster.swing_stats(), monster.swing_mode));
-                        foe.pick.state_b = now_ms < monster.chill_until;   // state 0xb, cold
-                    }
+                    for (auto& monster : monsters) foes.push_back(monster_foe(monster, now_ms));
             };
             monster_foes(false);
             std::vector<Monster> born;
@@ -584,23 +570,8 @@ auto Fight::world(bool in_moor, std::uint32_t now_ms, float elapsed, const Crowd
                 seed_missiles(made_from);
                 if (thorns_kill) killed(i, now_ms);              // on a player's thorns
             }
-            const auto cursed = [&](const Monster& monster) { return monster.curse.skill >= 0 && now_ms < monster.curse.until; };
             const auto monster_blows = [&] {
-                for (std::size_t i = allies; i < foes.size(); ++i) {
-                    const auto monster_index = i - allies;
-                    auto& struck = monsters[monster_index];
-                    const bool was_alive = struck.alive();
-                    // One damage record a landed blow (FUN_0057c6c0 then FUN_0057cee0's monster branch, which a
-                    // pet or a hireling takes too): its own armor pool, then its get-hit on its own class and mark.
-                    bool dead = was_alive && take_blows(struck, foes[i], now_ms);
-                    // Its Crushing Blows after the hits, less its own damageresist
-                    // (FUN_005bffc0), and a knockback as the player's (knock_back).
-                    for (const int divisor : foes[i].crushed)
-                        if (!dead && struck.alive()) dead = hurt(*game_data, struck, int(crushing_blow(struck.hit_points, divisor, struck.target(*game_data).res[0])), now_ms);
-                    if (!dead && was_alive && struck.alive() && foes[i].knocked_from) knock_back(struck, foes[i].knocked_from->first, foes[i].knocked_from->second, now_ms);
-                    if (dead)
-                        killed(monster_index, now_ms, cursed(struck) || std::ranges::any_of(foes[i].melee_by, [&](int striker) { const int at_index = this->monster_index(striker); return at_index >= 0 && cursed(monsters[std::size_t(at_index)]); }));
-                }
+                for (std::size_t i = allies; i < foes.size(); ++i) land_on_monster(i - allies, foes[i], now_ms);
             };
             monster_blows();
             for (const auto& side : sides)
@@ -802,6 +773,41 @@ auto Fight::world(bool in_moor, std::uint32_t now_ms, float elapsed, const Crowd
             if (actor->merc && actor->merc_npc) merc_turn(now_ms, elapsed, crowd, !in_moor);
         }
         act_as(acting);
+    }
+
+// A monster as a foe of the monsters' side's blows and shots (a converted or confused one's, a revived pet's): its
+// swing, armor, block and resistances, its unit pick (Diablo's), its cold (state 0xb).
+auto Fight::monster_foe(Monster& monster, std::uint32_t now_ms) const -> Foe {
+        const auto target = monster.target(*game_data);
+        auto fighter = d2d::rules::simple_fighter(monster.stats.a1_min, monster.stats.a1_max, monster.stats.to_hit, target.armor_class);
+        fighter.block = target.block;
+        fighter.dr_pct = target.res[0];       // its physical resistance (FUN_0057bf80's percent, as player_blow's res[0])
+        for (std::size_t k = 0; k < 4; ++k) fighter.res[k] = std::min(target.res[2 + k], 95);
+        const auto& type_info = game_data->monsters.types[std::size_t(monster.type)];
+        Foe foe{ monster.unit.x, monster.unit.y, monster.stats.level, monster.targetable() && monster.mode != "DT", monster.unit.walking, fighter };
+        foe.size = type_info.size; foe.threat = type_info.threat; foe.monster = &monster; foe.id = monster.id; foe.room_stamp = monster.unit.room_stamp;
+        foe.seed = &monster.seed;
+        monster_foe_props(*game_data, monster, foe);
+        foe.pick = unit_pick(*game_data, { target.res[0], target.res[1], target.res[2], target.res[3], target.res[4] }, monster.aura, monster.aura_lvl,
+                             d2d::rules::swing_max_damage(monster.swing_stats(), monster.swing_mode));
+        foe.pick.state_b = now_ms < monster.chill_until;   // state 0xb, cold
+        return foe;
+    }
+
+// The blows a monster foe took landing on its monster: one damage record a landed blow (FUN_0057c6c0 then
+// FUN_0057cee0's monster branch, which a pet or a hireling takes too: its own armor pool, then its get-hit on its
+// own class and mark), its Crushing Blows after the hits, less its own damageresist (FUN_005bffc0), and a knockback
+// as the player's (knock_back); a kill is credited when it or a melee striker of it is cursed.
+auto Fight::land_on_monster(std::size_t monster_index, const Foe& foe, std::uint32_t now_ms) -> void {
+        const auto cursed = [&](const Monster& monster) { return monster.curse.skill >= 0 && now_ms < monster.curse.until; };
+        auto& struck = monsters[monster_index];
+        const bool was_alive = struck.alive();
+        bool dead = was_alive && take_blows(struck, foe, now_ms);
+        for (const int divisor : foe.crushed)
+            if (!dead && struck.alive()) dead = hurt(*game_data, struck, int(crushing_blow(struck.hit_points, divisor, struck.target(*game_data).res[0])), now_ms);
+        if (!dead && was_alive && struck.alive() && foe.knocked_from) knock_back(struck, foe.knocked_from->first, foe.knocked_from->second, now_ms);
+        if (dead)
+            killed(monster_index, now_ms, cursed(struck) || std::ranges::any_of(foe.melee_by, [&](int striker) { const int at_index = this->monster_index(striker); return at_index >= 0 && cursed(monsters[std::size_t(at_index)]); }));
     }
 
 // What the monsters did to the acting player (`side` [0]) and their merc ([1])

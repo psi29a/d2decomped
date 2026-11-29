@@ -704,6 +704,9 @@ struct Fight {
     // Monster i died (the player's or the merc's doing): the player gets the
     // experience, its pack may scatter, it drops its loot.
     void killed(std::size_t monster_index, std::uint32_t now_ms, bool credit = true);
+    // A monster as a foe of the monsters' side (a converted one's, a revived pet's), and those blows landing on it.
+    [[nodiscard]] auto monster_foe(Monster& monster, std::uint32_t now_ms) const -> Foe;
+    void land_on_monster(std::size_t monster_index, const Foe& foe, std::uint32_t now_ms);
     // The killer's merc's share of it (rules::merc_kill_exp) and its level; the owner's
     // unit event 0x5b on a level-up (FUN_00553380) isn't traced or played.
     void merc_share(const Monster& monster);
