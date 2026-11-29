@@ -786,8 +786,13 @@ auto Fight::world(bool in_moor, std::uint32_t now_ms, float elapsed, const Crowd
 
 // A monster as a foe of the monsters' side's blows and shots (a converted or confused one's, a revived pet's): its
 // swing, armor, block and resistances, its unit pick (Diablo's), its cold (state 0xb).
-auto Fight::monster_foe(Monster& monster, std::uint32_t now_ms) const -> Foe {
-        const auto target = monster.target(*game_data);
+auto Fight::monster_foe(Monster& monster, std::uint32_t now_ms) -> Foe {
+        // Its curse, cries and the auras over it count whoever strikes it: stats on the unit, which FUN_0057be00 reads
+        // as the defender's total (FUN_00625480, 0x57be11); a curse's value as FUN_005c3540 stored it (target_of). The
+        // player's own enemy auras don't reach one on the player's side (alignment 2).
+        const std::less<const Monster*> before;
+        const bool held = !monsters.empty() && !before(&monster, monsters.data()) && before(&monster, monsters.data() + monsters.size());
+        const auto target = held ? target_of(std::size_t(&monster - monsters.data()), monster.align != 2) : monster.target(*game_data);
         auto fighter = d2d::rules::simple_fighter(monster.stats.a1_min, monster.stats.a1_max, monster.stats.to_hit, target.armor_class);
         fighter.block = target.block;
         fighter.dr_pct = target.res[0];       // its physical resistance (FUN_0057bf80's percent, as player_blow's res[0])
