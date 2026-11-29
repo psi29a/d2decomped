@@ -9,6 +9,7 @@
     uv run python drops.py rare 1-20000     # a rare asked for, FUN_00557450 whole
     uv run python drops.py objects 1-20000  # containers opened (chests, caskets, urns, barrels, corpses, bookshelves) vs ours
     uv run python drops.py stands 1-20000   # armor stands' / weapon racks' items vs ours
+    uv run python drops.py igo rin,amu,jew 6 40 1-10000   # the item oracle: codes, asked quality, ilvl, seeds vs ours
 
 A job is (seed, class, level, ilvl, players, mf): FUN_00654e00 moves the
 class on by level (as FUN_0055afa0 does past normal), then FUN_0055a6d0
@@ -233,6 +234,37 @@ class Oracle:
         return (f"{seed:08x} {code} i{ilvl} q{quality}{' cow' if bovine else ''}: seeds {unit_seed:08x} {own_seed:08x} gold {st.get(0xe, 0)}"
                 f" qty {st.get(0x46, 0)} dur {st.get(0x48, 0)}/{st.get(0x49, 0)} def {st.get(0x1f, 0)} pick {pick}{made} -> {e.r32(gs):08x}")
 
+    def igo(self, seed, code, ilvl, quality, diff=0):
+        """The item oracle: FUN_00557ab0 with its quality step on, any asked quality (magic, rare, crafted), read back
+        as `drop-dump igo` prints ours: rare names (data +0x32 / +0x34), the class affix (+0x36), the prefix / suffix
+        ids (+0x38 / +0x3e, three words each), ethereal, sockets, defence, durability, the mods, the own seed after."""
+        e = self.e
+        item, data, args, gs = self.item, self.data, self.args, self.seed
+        for a, n in ((item, 0x200), (data, 0x200), (args, 0x100)): e.mu.mem_write(a, b"\0" * n)
+        e.w32(item, 4)
+        e.w32(item + 4, self.codes.index(code))
+        e.w32(item + 0x14, data)
+        e.w32(gs, seed)
+        e.w32(gs + 4, 666)
+        e.call(0x552df0, ecx=item, edx=gs)
+        e.call(0x552e90, ecx=item, edx=gs)
+        unit_seed, own_seed = e.r32(item + 0x20), e.r32(data + 4)
+        e.call(0x62a6c0, item, 101)
+        e.call(0x628220, item, ilvl)
+        e.w32(args + 0xc, ilvl)
+        e.w32(args + 0x30, quality)
+        e.w32(args + 0xfc, item)
+        self.stats, self.mods, self.sets = {}, {}, {}
+        e.mu.mem_write(self.game + 0x6d, bytes([diff]))
+        e.call(0x557ab0, args, 1, ecx=self.game, edx=args + 0xfc)
+        st = self.stats
+        props = ",".join(f"{s}:{p}={((v & 0xffffffff ^ 0x80000000) - 0x80000000) >> self.shift.get(s, 0)}" for (s, p), v in sorted(self.mods.items()) if v)
+        w = [e.r16(data + off) for off in (0x32, 0x34, 0x36, 0x38, 0x3a, 0x3c, 0x3e, 0x40, 0x42)]
+        return (f"{seed:08x} {code} i{ilvl} q{quality}: seeds {unit_seed:08x} {own_seed:08x} | q{e.r32(data)}"
+                f" rare {w[0]}/{w[1]} auto {max(w[2] - self.auto0, 0)} pre {w[3]},{w[4]},{w[5]} suf {w[6]},{w[7]},{w[8]}"
+                f" eth {int(bool(e.r32(data + 0x18) & 0x400000))} sock {st.get(0xc2, 0)} def {st.get(0x1f, 0)}"
+                f" dur {st.get(0x48, 0)}/{st.get(0x49, 0)} [{props}] -> {e.r32(data + 4):08x}")
+
     def entries(self, i):
         """Class i as `name:prob` over its entries (the expansion cumulative, +0xc total)."""
         e = self.e
@@ -318,6 +350,108 @@ class Objects:
         return f"{seed:08x} {'w' if weapon else 'a'} i{ilvl}: {code}:{quality} -> {after:08x}"
 
 
+class Cube:
+    """The cube oracle: FUN_00565ab0 (what a cubemain row makes) on game.exe's own compiled row (FUN_0066a1b0), a
+    fake game (+0xd0 its seed {seed, 666}) and player (stat 0xc its level), one input whose class / ilvl feed the
+    three outputs (the match array: {item, class, ilvl} each). Run natively: the level (lvl, plvl% + ilvl%), the
+    type's random base (FUN_00565930), the creation args and flags, FUN_00558d90 and FUN_00557ab0 with its quality
+    step, the five mods (FUN_00660240, chance on the unit seed), rep / rch / sock= / qty=. Hooked: the unit
+    (FUN_00555230: a fresh item whose unit and own seeds come off the game seed as FUN_00552df0 / FUN_00552e90 do)
+    and the copy (FUN_0055a2a0: a save and reload, docs/research/re/cube.md "Base upgrade": two game-seed draws a
+    unit, the unit seed restarted from the fingerprint), the Cube's and the player's inventory (FUN_00564f30,
+    FUN_00560200: placed), the event. useitem / mod rows copy an input made first as a normal item (no sockets)
+    off its own game seed {src, 666}."""
+    def __init__(self, oracle):
+        self.o = o = oracle
+        e = o.e
+        self.player, self.match = e.alloc(0x200), e.alloc(0x24)
+        self.src, self.srcdata, self.out, self.outdata = e.alloc(0x200), e.alloc(0x200), e.alloc(0x200), e.alloc(0x200)
+        self.clvl, self.made = 1, []
+        total = e.slots[next(a for a, (n, _) in e.slots.items() if n == "hook_625480")][1]
+        e.hook(0x625480, lambda e: self.clvl if e.arg(0) == self.player and e.arg(1) == 0xc else total(e)[0], 3)
+        def step(gs):
+            v = e.r32(gs) * 0x6ac690c5 + e.r32(gs + 4)
+            e.w32(gs, v); e.w32(gs + 4, v >> 32)
+            return v & 0xFFFFFFFF
+        def unit(e):                                   # FUN_00555230(ecx type, edx class; ...): a fresh item off the game seed
+            item, data, gs = self.out, self.outdata, o.game + 0xd0
+            for a in (item, data): e.mu.mem_write(a, b"\0" * 0x200)
+            e.w32(item, 4); e.w32(item + 4, e.mu.reg_read(UC_X86_REG_EDX)); e.w32(item + 0x14, data)
+            fp = step(gs)
+            e.w32(item + 0x20, fp); e.w32(item + 0x24, 666); e.w32(item + 0x28, fp)
+            own = step(gs)
+            e.w32(data + 0x10, own); e.w32(data + 4, own); e.w32(data + 8, 666)
+            o.stats, o.mods, o.sets = {}, {}, {}
+            self.made.append(item)
+            return item
+        def copy(e):                                   # FUN_0055a2a0(ecx game, edx item; 0, flag): a save and reload
+            src, gs = e.mu.reg_read(UC_X86_REG_EDX), o.game + 0xd0
+            item, data = self.out, self.outdata
+            e.mu.mem_write(item, e.read(src, 0x200)); e.mu.mem_write(data, e.read(e.r32(src + 0x14), 0x200))
+            e.w32(item + 0x14, data)
+            step(gs); own = step(gs)                   # the fresh unit's seeds (no socketed items here)
+            e.w32(data + 4, own); e.w32(data + 8, 666)
+            e.w32(item + 0x20, e.r32(item + 0x28)); e.w32(item + 0x24, 666)   # FUN_00650e40 off the fingerprint
+            self.made.append(item)
+            return item
+        e.hook(0x555230, unit, 7)
+        e.hook(0x55a2a0, copy, 2)
+        for addr, n, ret in ((0x558530, 0, 0), (0x558580, 0, 0), (0x5531c0, 1, 0), (0x564f30, 2, 0), (0x553380, 1, 0),
+                             (0x560200, 8, 1), (0x555600, 0, 0), (0x624690, 2, 0), (0x628280, 2, 0)):
+            e.hook(addr, lambda e, ret=ret: ret, n)
+
+    def row_kind(self, row):
+        e = self.o.e
+        r = e.call(0x66a1b0, row)
+        return e.read(r + 0x4c + 8, 1)[0], e.r16(r + 0x4c)
+
+    def make(self, seed, row, clvl, code, ilvl, src_seed):
+        """`code` IN>TIER (e.g. cap>xap): the input's class and the class the match array names for the outputs, as
+        cube_match gives a useitem,mod,exc / eli row its tier's base; plain IN for both."""
+        o, e = self.o, self.o.e
+        code, _, tier = code.partition(">")
+        cls = o.codes.index(code)
+        out_cls = o.codes.index(tier) if tier else cls
+        kind, flags = self.row_kind(row)
+        src = 0
+        if kind == 0xfe or flags & 1:                  # useitem / mod: the input, a normal item without sockets
+            src, data, args, gs = self.src, self.srcdata, o.args, o.seed
+            for a, n in ((src, 0x200), (data, 0x200), (args, 0x100)): e.mu.mem_write(a, b"\0" * n)
+            e.w32(src, 4); e.w32(src + 4, cls); e.w32(src + 0x14, data)
+            e.w32(gs, src_seed); e.w32(gs + 4, 666)
+            e.call(0x552df0, ecx=src, edx=gs)
+            e.call(0x552e90, ecx=src, edx=gs)
+            e.call(0x62a6c0, src, 101)
+            e.call(0x628220, src, ilvl)
+            e.w32(args + 0xc, ilvl); e.w32(args + 0x30, 2); e.w32(args + 0x80, 8); e.w32(args + 0xfc, src)
+            o.stats, o.mods, o.sets = {}, {}, {}
+            e.mu.mem_write(o.game + 0x6d, bytes([0]))
+            e.call(0x557ab0, args, 1, ecx=o.game, edx=args + 0xfc)
+        e.w32(o.game + 0xd0, seed); e.w32(o.game + 0xd4, 666)
+        e.mu.mem_write(o.game + 0x6d, bytes([0]))
+        e.mu.mem_write(o.game + 0x1b24, b"\0" * 0x100)
+        e.mu.mem_write(self.player, b"\0" * 0x200)
+        for k in range(3):
+            e.w32(self.match + 12 * k, src); e.w32(self.match + 12 * k + 4, out_cls); e.w32(self.match + 12 * k + 8, ilvl)
+        self.clvl, self.made = clvl, []
+        made = e.call(0x565ab0, e.call(0x66a1b0, row), self.match, 0, ecx=o.game, edx=self.player)
+        head = f"{seed:08x} r{row} c{clvl} {code}{'>' + tier if tier else ''} i{ilvl} s{src_seed:08x}:"
+        if not made: return f"{head} none -> {e.r32(o.game + 0xd0):08x}"
+        data, st = e.r32(made + 0x14), o.stats
+        props = ",".join(f"{s}:{p}={((v & 0xffffffff ^ 0x80000000) - 0x80000000) >> o.shift.get(s, 0)}" for (s, p), v in sorted(o.mods.items()) if v)
+        w = [e.r16(data + off) for off in (0x32, 0x34, 0x36, 0x38, 0x3a, 0x3c, 0x3e, 0x40, 0x42)]
+        return (f"{head} {o.codes[e.r32(made + 4)]} q{e.r32(data)} i{e.call(0x6281e0, made)} rare {w[0]}/{w[1]} auto {max(w[2] - o.auto0, 0)} pre {w[3]},{w[4]},{w[5]} suf {w[6]},{w[7]},{w[8]}"
+                f" eth {int(bool(e.r32(data + 0x18) & 0x400000))} sock {st.get(0xc2, 0)} def {st.get(0x1f, 0)}"
+                f" dur {st.get(0x48, 0)}/{st.get(0x49, 0)} [{props}] -> {e.r32(data + 4):08x} {e.r32(made + 0x20):08x} {e.r32(o.game + 0xd0):08x}")
+
+
+def cube_jobs(rows, clvl, codes, ilvl, first, last):
+    for s in range(first, last + 1):
+        for row in rows:
+            for code in codes:
+                yield (s * 0x9E3779B1) & 0xFFFFFFFF, row, clvl, code, ilvl, (s * 0x85EBCA6B + 7) & 0xFFFFFFFF
+
+
 def object_jobs(e, first, last):
     """Every container class in turn, at varied levels, difficulties, locks and sparkle; seeds spread."""
     rows = [r for r in txt_rows(e, "objects") if r.get("OperateFn") in ("1", "3", "4", "5", "14", "26")]
@@ -399,6 +533,36 @@ def main():
         bad = [(g, u) for g, u in zip(game, ours) if g != u]
         for g, u in bad[:5]: print(f"game: {g}\nours: {u}")
         print(f"{len(game) - len(bad)}/{len(game)} {sys.argv[1]} match game.exe")
+        sys.exit(1 if bad or len(game) != len(ours) else 0)
+    if sys.argv[1] == "igo":                         # igo CODES QUALITY ILVL FIRST-LAST [diff] [print]
+        o = Oracle(items=True)
+        codes, quality, ilvl = sys.argv[2].split(","), int(sys.argv[3]), int(sys.argv[4])
+        first, last = (int(v, 0) for v in sys.argv[5].split("-"))
+        diff = int(sys.argv[6]) if len(sys.argv) > 6 and sys.argv[6].isdigit() else 0
+        todo = [((s * 0x9E3779B1) & 0xFFFFFFFF, c, ilvl, quality, diff) for s in range(first, last + 1) for c in codes]
+        game = [o.igo(*j) for j in todo]
+        if sys.argv[-1] == "print":
+            print("\n".join(game))
+            return
+        ours = run_ours(["igo"], "".join("\t".join(map(str, j)) + "\n" for j in todo))
+        bad = [(g, u) for g, u in zip(game, ours) if g != u]
+        for g, u in bad[:5]: print(f"game: {g}\nours: {u}")
+        print(f"{len(game) - len(bad)}/{len(game)} igo items match game.exe")
+        sys.exit(1 if bad or len(game) != len(ours) else 0)
+    if sys.argv[1] == "cube":                        # cube ROWS CLVL CODES ILVL FIRST-LAST [print]; a code IN>TIER: a base upgrade
+        o = Oracle(items=True)
+        c = Cube(o)
+        rows, clvl, codes, ilvl = [int(r) for r in sys.argv[2].split(",")], int(sys.argv[3]), sys.argv[4].split(","), int(sys.argv[5])
+        first, last = (int(v, 0) for v in sys.argv[6].split("-"))
+        todo = list(cube_jobs(rows, clvl, codes, ilvl, first, last))
+        game = [c.make(*j) for j in todo]
+        if sys.argv[-1] == "print":
+            print("\n".join(game))
+            return
+        ours = run_ours(["cube"], "".join("\t".join(map(str, j)) + "\n" for j in todo))
+        bad = [(g, u) for g, u in zip(game, ours) if g != u]
+        for g, u in bad[:5]: print(f"game: {g}\nours: {u}")
+        print(f"{len(game) - len(bad)}/{len(game)} cube outputs match game.exe")
         sys.exit(1 if bad or len(game) != len(ours) else 0)
     if sys.argv[1] in ("items", "remade", "rare"):
         o = Oracle(items=True)

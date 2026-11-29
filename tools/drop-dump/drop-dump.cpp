@@ -15,6 +15,21 @@
 // N dur N/N def N | qquality sub N flags (0x800 socketed, 0x400000
 // ethereal) sock N pic N auto N [stat:param=value,...] -> game, unit, own
 // seed lows after".
+// drop-dump <mpq dir> igo — the item oracle's twin (drops.py igo): "seed<TAB>
+// code<TAB>ilvl<TAB>quality[<TAB>diff]" a line, made as `items` makes it
+// (FUN_00557450's type flags first), printed as the oracle prints game.exe's:
+// "seed code iilvl qasked: seeds unit own | qmade rare RP/RS auto A pre
+// P1,P2,P3 suf S1,S2,S3 eth E sock N def D dur C/M [stat:param=value,...] ->
+// own seed low after". Affix ids as game.exe keeps them (item data +0x38 /
+// +0x3e), rare names as +0x32 / +0x34.
+// drop-dump <mpq dir> cube — the cube oracle's twin (drops.py cube): "seed<TAB>
+// row<TAB>clvl<TAB>code<TAB>ilvl<TAB>src" a line: cubemain row `row` made
+// (rules::cube_make) off game seed {seed, 666} by a player of level clvl,
+// its one input of `code` at `ilvl` (useitem / mod: a normal item without
+// sockets made off {src, 666}, its fingerprint the unit seed's first low),
+// printed as drops.py prints game.exe's: "seed rROW cCLVL code iILVL sSRC:
+// code qQ iILVL rare RP/RS auto A pre .. suf .. eth E sock N def D dur C/M
+// [stat:param=value,...] -> own, unit, game seed lows after", or "none".
 // drop-dump <mpq dir> objects — containers opened, "objseed<TAB>unitseed<TAB>
 // op<TAB>class<TAB>level<TAB>difficulty<TAB>locked<TAB>sparkle" a line, off
 // object seed {objseed, 666} and unit seed {unitseed, 666} (World::operate):
@@ -24,6 +39,7 @@
 // base off room seed {seed, 666}, then its unit and own seeds off that, the
 // quality off its own: "seed w|a iilvl: code:quality -> room seed low after
 // the pick".
+#include <cube.hpp>
 #include <d2s_items.hpp>
 #include <drops.hpp>
 #include <gamedata.hpp>
@@ -46,6 +62,31 @@
 #include <utility>
 #include <vector>
 
+namespace {
+
+// An item's three prefix and three suffix ids as game.exe keeps them (item
+// data +0x38 / +0x3e, FUN_00627ec0 / FUN_00627f80): an index into its one
+// affix list (FUN_00633ed0: MagicSuffix, then MagicPrefix, then AutoMagic),
+// 0 for none: a suffix's is our row, a prefix's our row + suffix rows - 1.
+// Magic fills slot 0, rare and crafted the slots in turn.
+std::pair<std::array<int, 3>, std::array<int, 3>> affix_ids(const d2d::rules::Tables& tables, const d2d::d2s::Item& item) {
+    std::array<int, 3> pre{}, suf{};
+    auto suffix_id = [&](int row) { return row > 0 ? row : 0; };
+    auto prefix_id = [&](int row) { return row > 0 ? int(tables.suffixes.size()) + row - 1 : 0; };
+    if (item.quality == 4) {
+        pre[0] = prefix_id(item.prefix);
+        suf[0] = suffix_id(item.suffix);
+    } else if (item.quality == 6 || item.quality == 8) {
+        for (std::size_t k = 0; k < 3; ++k) {
+            pre[k] = prefix_id(item.affixes[2 * k]);
+            suf[k] = suffix_id(item.affixes[2 * k + 1]);
+        }
+    }
+    return { pre, suf };
+}
+
+}  // namespace
+
 int main(int argc, char** argv) try {
     if (argc < 2) { std::fprintf(stderr, "usage: drop-dump <mpq dir> [tables|items|objects|stands] < jobs\n"); return 2; }
     const char* patch = std::getenv("D2_PATCH_INSTALLER");
@@ -56,6 +97,8 @@ int main(int argc, char** argv) try {
     const bool items = argc > 2 && std::string(argv[2]) == "items";
     const bool objects = argc > 2 && std::string(argv[2]) == "objects";
     const bool stands = argc > 2 && std::string(argv[2]) == "stands";
+    const bool igo = argc > 2 && std::string(argv[2]) == "igo";
+    const bool cube = argc > 2 && std::string(argv[2]) == "cube";
     std::vector<bool> found_uniques;
     for (std::string line; std::getline(std::cin, line);) {
         std::vector<int> job;
@@ -88,6 +131,75 @@ int main(int argc, char** argv) try {
             d2d::rules::Rng unit{ room.next() }, own{ room.next() };
             const int quality = code.empty() ? 0 : d2d::rules::stand_quality(rules, code, job[2], own);
             std::printf("%08x %s i%d: %s:%d -> %08x\n", unsigned(job[0]), job[1] ? "w" : "a", job[2], code.c_str(), quality, after);
+            continue;
+        }
+        if (cube) {
+            using namespace d2d::rules;
+            std::istringstream fields(line);
+            std::string seed, row, clvl, code, ilvl, src;
+            for (auto* field : { &seed, &row, &clvl, &code, &ilvl, &src }) std::getline(fields, *field, '\t');
+            std::string tier;                              // IN>TIER: the tier base cube_match gives a useitem,mod,exc / eli row
+            if (const auto arrow = code.find('>'); arrow != std::string::npos) { tier = code.substr(arrow + 1); code.resize(arrow); }
+            const auto& recipe = data->cube_recipes.at(std::size_t(std::stoi(row)));
+            const auto& first = recipe.outputs[0];
+            const bool copies = first.kind == cube_out::kUseItem || (first.flags & cube_out::kMod);
+            d2d::d2s::Item input;
+            std::vector<bool> found;
+            if (copies) {
+                Rng made{ std::uint32_t(std::stoul(src)) };
+                Rng unit{ made.next() }, own{ made.next() };
+                const auto fingerprint = unit.low;
+                input = generate_item(rules, code, std::stoi(ilvl), 2, own, &unit, &found, false, 0, 0, false, kNoSockets);
+                input.uid = fingerprint;
+            } else {
+                input.code = code;
+                input.ilvl = std::stoi(ilvl);
+            }
+            const std::vector<const d2d::d2s::Item*> inputs{ &input };
+            CubeMatch match;
+            for (std::size_t k = 0; k < 3; ++k) {
+                match.ilvl[k] = input.ilvl;
+                if (copies || first.kind == cube_out::kUseType) match.source[k] = 0;
+                if (first.kind == cube_out::kUseType) match.base[k] = code;
+                if (copies && !tier.empty()) match.base[k] = tier;
+            }
+            Rng game{ std::uint32_t(std::stoul(seed)) };
+            const auto made = cube_make(rules, recipe, match, inputs, std::stoi(clvl), true, 0, game, &found);
+            std::printf("%08x r%s c%s %s%s i%s s%08x:", unsigned(std::stoul(seed)), row.c_str(), clvl.c_str(), code.c_str(), tier.empty() ? "" : (">" + tier).c_str(),
+                        ilvl.c_str(), unsigned(std::stoul(src)));
+            if (!made.made || made.items.empty()) { std::printf(" none -> %08x\n", game.low); continue; }
+            const auto& item = made.items[0];
+            std::map<std::pair<int, int>, int> props;
+            for (const auto& prop : item.props) props[{ prop.stat, prop.param }] += prop.value;
+            std::string list;
+            for (const auto& [key, value] : props)
+                if (value) list += (list.empty() ? "" : ",") + std::to_string(key.first) + ":" + std::to_string(key.second) + "=" + std::to_string(value);
+            const auto [pre, suf] = affix_ids(rules, item);
+            std::printf(" %s q%d i%d rare %d/%d auto %d pre %d,%d,%d suf %d,%d,%d eth %d sock %d def %d dur %d/%d [%s] -> %08x %08x %08x\n", item.code.c_str(), item.quality,
+                        item.ilvl, item.rare1, item.rare2, item.class_affix < 0 ? 0 : item.class_affix, pre[0], pre[1], pre[2], suf[0], suf[1], suf[2], item.ethereal ? 1 : 0,
+                        item.sockets, std::max(item.defense, 0), item.durability, item.max_durability, list.c_str(), made.seeds[0][0], made.seeds[0][1], game.low);
+            continue;
+        }
+        if (igo) {
+            std::istringstream fields(line);
+            std::string seed, code, ilvl, quality, diff;
+            for (auto* field : { &seed, &code, &ilvl, &quality, &diff }) std::getline(fields, *field, '\t');
+            const int level = std::stoi(ilvl), wanted = std::stoi(quality);
+            d2d::rules::Rng game{ std::uint32_t(std::stoul(seed)) };
+            d2d::rules::Rng unit{ game.next() }, own{ game.next() };
+            const auto unit_low = unit.low, own_low = own.low;
+            const auto item = d2d::rules::generate_item(rules, code, level, d2d::rules::made_quality(rules, code, wanted), own, &unit, &found_uniques, false,
+                                                        diff.empty() ? 0 : std::stoi(diff));
+            std::map<std::pair<int, int>, int> props;
+            for (const auto& prop : item.props) props[{ prop.stat, prop.param }] += prop.value;
+            std::string list;
+            for (const auto& [key, value] : props)
+                if (value) list += (list.empty() ? "" : ",") + std::to_string(key.first) + ":" + std::to_string(key.second) + "=" + std::to_string(value);
+            const auto [pre, suf] = affix_ids(rules, item);
+            std::printf("%08x %s i%d q%d: seeds %08x %08x | q%d rare %d/%d auto %d pre %d,%d,%d suf %d,%d,%d eth %d sock %d def %d dur %d/%d [%s] -> %08x\n",
+                        unsigned(std::stoul(seed)), code.c_str(), level, wanted, unit_low, own_low, item.quality, item.rare1, item.rare2,
+                        item.class_affix < 0 ? 0 : item.class_affix, pre[0], pre[1], pre[2], suf[0], suf[1], suf[2], item.ethereal ? 1 : 0, item.sockets,
+                        std::max(item.defense, 0), item.durability, item.max_durability, list.c_str(), own.low);
             continue;
         }
         if (items) {
