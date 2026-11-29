@@ -26,6 +26,7 @@ The rest are rendered from it (rsvg-convert, ImageMagick, macOS iconutil):
 | `d2d.ico` + `d2d.rc` | d2d-launcher.exe, d2d.exe (Windows) |
 | `d2d.png` (256) | the launcher's window icon (Qt resource) |
 | `d2d.bmp` (64, BMP4 with alpha) | d2d's window/dock icon (SDL_LoadBMP, embedded at configure) |
+| `android/` (res tree: `mipmap-*`, `values`) from `d2d.icns` (`android-icon.py`) | the Android APK's adaptive launcher icon: foreground, monochrome (themed icons), background `#1e1b1b` |
 | `hero.png` (1120 wide) from `hero.svg` | the launcher's banner, 2x its 560 px width |
 | `steam-*.png` from `steam-*.svg` (`steam-render.sh`) | Steam library art for the Deck's Non-Steam Game: capsule 600x900, wide 920x430, hero 1920x620, logo (the wordmark, transparent) |
 

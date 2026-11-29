@@ -157,6 +157,7 @@ android)
     "$qt_host/bin/androiddeployqt" --aux-mode --input "$build/d2d/apps/launcher/android-d2d-launcher-deployment-settings.json" \
         --output "$apk/qt" >/dev/null
     cp assets/icon/d2d.png "$apk/res/mipmap/ic_launcher.png"
+    cp -R assets/icon/android/. "$apk/res/"   # the adaptive icon (API 26+)
     "$tools/aapt2" compile --dir "$apk/res" -o "$apk/res.zip"
     cp -R "$qt/src/android/java/res/." "$apk/qt/res/"   # Qt's Java's strings, beside libs.xml
     "$tools/aapt2" compile --dir "$apk/qt/res" -o "$apk/qt-res.zip"
