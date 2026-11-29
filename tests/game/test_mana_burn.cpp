@@ -134,7 +134,7 @@ int main(int argc, char** argv) try {
     if (!oracle) {
         // FUN_0057aa60: the player's mana (256ths) less the burn; a burn over the pool leaves 0.
         auto& mana = world.actor->character.stats.values[d2d::d2s::kMana];
-        for (const auto& [before, burn, after] : { std::array<std::int64_t, 3>{ 2000 << 8, 271795, (2000 << 8) - 271795 }, { 1000 << 8, 6825395, 0 } }) {
+        for (const auto& [before, burn, after] : { std::array<std::int64_t, 3>{ 2000 << 8, 271795, (2000 << 8) - 271795 }, std::array<std::int64_t, 3>{ 1000 << 8, 6825395, 0 } }) {
             mana = before;
             std::array<Foe, 2> side{};
             side[0].mana_burn = int(burn);

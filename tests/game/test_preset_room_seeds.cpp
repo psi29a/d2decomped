@@ -48,7 +48,7 @@ int main() try {
     assert(!rooms.empty());
     // game.exe's floors (test_camp_tile_picks): floor.dt1, the camp's first DT1.
     struct Expected { int x, y, index; };
-    for (const Expected expected : { Expected{ 0, 0, 32 }, { 1, 0, 34 }, { 0, 1, 28 }, { 0, 10, 34 } }) {
+    for (const Expected expected : { Expected{ 0, 0, 32 }, Expected{ 1, 0, 34 }, Expected{ 0, 1, 28 }, Expected{ 0, 10, 34 } }) {
         bool found = false;
         for (const auto& room : rooms)
             for (const auto& tile : room.tiles)

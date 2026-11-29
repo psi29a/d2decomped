@@ -31,7 +31,7 @@ int main() try {
     // The first DT1 of the camp's list is floor.dt1: a floor's index in it, as game.exe picked it.
     const auto floor_tiles = town.dt1s[0].tiles();
     struct Expected { int x, y; long index; };
-    for (const Expected expected : { Expected{ 0, 0, 32 }, { 1, 0, 34 }, { 0, 1, 28 }, { 0, 10, 34 } }) {
+    for (const Expected expected : { Expected{ 0, 0, 32 }, Expected{ 1, 0, 34 }, Expected{ 0, 1, 28 }, Expected{ 0, 10, 34 } }) {
         const auto& cell = town.picks[std::size_t(expected.y) * std::size_t(town.ds1.width()) + std::size_t(expected.x)];
         bool found = false;
         for (const auto& pick : cell)

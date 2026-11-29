@@ -25,7 +25,7 @@ Usage: tools/pr_guard.py [BASE [HEAD]]   (default origin/main HEAD; reads the di
         (`int main() try { ... } catch (const std::exception& error)`): Coverity's
         uncaught exception, which clang-tidy can't see through another file
   FAIL  an added range-for over a braced list whose later elements name no type
-        (`: { std::pair{ 0, 1 }, { 1, 0 } }`): GCC deduces it, Coverity's front end
+        (`: { std::pair{ 0, 1 }, { 1, 0 } }`, `{ Expected{ ... }, { ... } }`): GCC deduces it, Coverity's front end
         can't and drops the whole function from its analysis (AGENTS.md 7)
   WARN  docs/PLAN.md changed: the maintainer's, updated after a merge
 
@@ -152,7 +152,7 @@ def unsorted(base, head):
     return found
 
 
-TYPED_LIST = re.compile(r"for \([^;{}]*?:\s*\{\s*std::(?:pair|tuple|array)\{")
+TYPED_LIST = re.compile(r"for \([^;{}]*?:\s*\{\s*[A-Za-z_][\w:]*(?:<[^{};()]*>)?\{")   # std::pair{, Expected{, ...
 
 
 def untyped_list(text):
@@ -220,8 +220,8 @@ def check(base, labels, entries, head="HEAD"):
                 if not git("ls-tree", "--name-only", head, "--", tool).strip():   # the PR head, not the base checkout CI runs from
                     fails.append(f"{where}: {tool} isn't in the tree: commit it, or say the check can't be re-run")
         if path.endswith((".cpp", ".hpp")) and untyped_list(text):
-            fails.append(f"{where}: a braced list's later elements name no type: write `std::pair{{...}}` "
-                         "(or tuple, array) on each, or Coverity skips the function (AGENTS.md 7)")
+            fails.append(f"{where}: a braced list's later elements name no type: write its type "
+                         "(`std::pair{{...}}`, `Expected{{...}}`) on each, or Coverity skips the function (AGENTS.md 7)")
         if not path.endswith(".md"):
             for what, pattern in RISKY_CODE:
                 if pattern.search(text):
