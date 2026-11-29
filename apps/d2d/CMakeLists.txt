@@ -314,6 +314,7 @@ target_sources(d2d PRIVATE
     items/items.cpp
     items/use_item.cpp
     load.cpp
+    lockstep.cpp
     main.cpp
     netgame.cpp
     panels/automap_reveal.cpp

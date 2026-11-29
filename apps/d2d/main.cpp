@@ -34,6 +34,7 @@
 #include "input/touch/input.hpp"
 #include "items/cursor.hpp"
 #include "load.hpp"
+#include "lockstep.hpp"
 #include "panels/controls.hpp"
 #include "platform.hpp"
 #include "render/world_view.hpp"
@@ -916,6 +917,7 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
 
     // Input, debug and state verbs for scripted tests (devctl/verbs.hpp).
     register_game_verbs(channel, win, screen, csu, character, session, scene, audio);
+    d2d::lockstep::register_verbs(channel);
 
     while (!quit) {
         // Signal-driven quit — Ctrl-C / SIGTERM. The atomic write from
@@ -1362,7 +1364,8 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
         const std::uint32_t t_after_input = std::uint32_t(SDL_GetTicks());
         current_phase.store(std::uint32_t(MainPhase::Render),
                             std::memory_order_relaxed);
-        const auto now_ms = std::uint32_t(SDL_GetTicks() - start_ticks);
+        const auto now_ms = d2d::lockstep::advance(std::uint32_t(SDL_GetTicks() - start_ticks));   // real time unless --lockstep / --time-scale
+        session.skip_draw = d2d::lockstep::skip_draw();
         // Level music and ambience belong to the game screen.
         if (screen != Screen::InGame && (audio.music.sound > 0 || audio.music_old.src)) {
             audio.stop(audio.music);
@@ -2028,7 +2031,7 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
         // is the classic macOS beachball trigger for SDL apps that
         // don't gate render on window visibility.
         const auto wflags = SDL_GetWindowFlags(win.window);
-        if (!(wflags & SDL_WINDOW_MINIMIZED)) {
+        if (!(wflags & SDL_WINDOW_MINIMIZED) && !d2d::lockstep::skip_draw()) {
             current_phase.store(std::uint32_t(MainPhase::Upload),
                                 std::memory_order_relaxed);
             SDL_UpdateTexture(win.texture, nullptr, shown_frame(framebuffer).data(), fb_width(framebuffer) * 4);
@@ -2038,6 +2041,11 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                                 std::memory_order_relaxed);
             SDL_RenderPresent(win.renderer);
             crash_frame.update(framebuffer);
+        }
+        if (d2d::lockstep::clock().shot_fn && !d2d::lockstep::skip_draw()) {   // a lockstep screenshot: this frame was drawn for it
+            auto shoot = std::move(d2d::lockstep::clock().shot_fn);
+            d2d::lockstep::clock().shot_fn = nullptr;
+            channel.reply(shoot());
         }
         const std::uint32_t t_after_present = std::uint32_t(SDL_GetTicks());
         if (++frame_count == 1) d2d::log::info("First frame presented at {} ms after launch.", d2d::log::ms());
@@ -2085,7 +2093,13 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
         }
         current_phase.store(std::uint32_t(MainPhase::PaceDelay),
                             std::memory_order_relaxed);
-        pace_frame(frame_start_ns, frame_budget(win.window));
+        if (d2d::lockstep::pace()) {
+            // A lockstep frame with no step to run: time is virtual, so there is nothing to pace; wait on the
+            // control socket instead, so a command is answered at once.
+            if (d2d::lockstep::clock().lockstep) channel.wait(5);
+            else pace_frame(frame_start_ns, frame_budget(win.window));
+        }
+        d2d::lockstep::after_frame(channel);
     }
     if (screen == Screen::InGame) session.save();   // quitting from the game saves it
     if (session.net_game) { session.net_game->leave(); write_save_back(); }   // a joined game: leave the host (0x69), don't just drop it
@@ -2250,6 +2264,11 @@ int main(int argc, char** argv) {
     int fps_cap = cfg.contains("fps_cap") ? std::atoi(cfg["fps_cap"].c_str()) : 0;
     app.add_option("--fps-cap", fps_cap, "Frames a second at most, 0 = the display's refresh (also `fps_cap =` in d2d.cfg)")
         ->check(CLI::Range(0, 1000));
+    bool lockstep = false;
+    double time_scale = 1.0;
+    app.add_flag  ("--lockstep", lockstep, "Game time moves only by the devctl `step <n>` verb (scripted runs)");
+    app.add_option("--time-scale", time_scale, "Game time runs this many times as fast as real time (no frame pacing above 1)")
+        ->check(CLI::Range(0.001, 1000.0));
     std::string join_host, game_exe, log_level = "info";
     app.add_option("--log-level", log_level, "error, warning, info, debug or trace");
     app.add_option("--join", join_host, "Join a game.exe TCP/IP game at this address (your own network only)");
@@ -2342,8 +2361,16 @@ int main(int argc, char** argv) {
         // Relative paths land in the user screenshots dir.
         const fs::path out = fs::path(args[1]).is_relative() ? shot_dir / args[1]
                                                              : fs::path(args[1]);
-        const auto written = d2d::screenshot::save_png(out, shown_frame(framebuffer), std::uint32_t(fb_width(framebuffer)), kScreenHeight);   // as shown: ramped
-        return "ok " + std::to_string(written) + "\n";
+        const auto shoot = [&framebuffer, out] {
+            const auto written = d2d::screenshot::save_png(out, shown_frame(framebuffer), std::uint32_t(fb_width(framebuffer)), kScreenHeight);   // as shown: ramped
+            return "ok " + std::to_string(written) + "\n";
+        };
+        if (d2d::lockstep::clock().lockstep) {   // the framebuffer is stale: draw the next frame, then answer
+            d2d::lockstep::clock().shot_fn = shoot;
+            channel.defer();
+            return std::string();
+        }
+        return shoot();
     });
     channel.on("quit", [&](const std::vector<std::string>&) {
         quit = true;
@@ -2425,6 +2452,9 @@ int main(int argc, char** argv) {
     g_start_cam_y    = start_cam_y;
     g_scale          = std::clamp(scale, 1, 8);   // cfg value isn't CLI-checked
     g_fps_cap        = std::clamp(fps_cap, 0, 1000);
+    d2d::lockstep::clock().lockstep = lockstep;
+    d2d::lockstep::clock().scale = time_scale;
+    d2d::game::wait_for_level_builds = lockstep;
     g_fullscreen     = cfg["fullscreen"] == "1";
     g_widescreen     = cfg["widescreen"] == "1" || cli_widescreen || view_width > 0;
 #if defined(SDL_PLATFORM_ANDROID) || defined(SDL_PLATFORM_IOS)

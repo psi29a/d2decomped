@@ -23,6 +23,7 @@
 #include <uniques.hpp>
 
 #include <array>
+#include <atomic>
 #include <bitset>
 #include <cmath>
 #include <cstddef>
@@ -45,6 +46,11 @@
 namespace d2d::mpq { class Stack; }
 
 namespace d2d::game {
+
+// Set by d2d's --lockstep (apps/d2d/lockstep.hpp): poll_levels waits for a
+// pending level build instead of installing it when it's ready, so a wanted
+// level comes in on the next tick whatever the wall time.
+inline std::atomic<bool> wait_for_level_builds{ false };
 
 struct ActLayouts;
 struct Level;
