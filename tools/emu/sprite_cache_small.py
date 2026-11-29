@@ -29,7 +29,11 @@ The claim, run against game.exe's own code over many values, per getter:
     LeaveCriticalSection on 0x0089db90, in that order, and nothing else runs; the
     lockless getters run no section at all.
 Enter/LeaveCriticalSection are logged (the default stubs are no-ops), so the oracle
-sees the lock and the global but the run stays deterministic.
+sees the lock and the global but the run stays deterministic. For the locked getter the
+global holds a decoy value outside the section: EnterCriticalSection writes the real value
+and LeaveCriticalSection restores the decoy, so a read outside the section returns the
+decoy and fails. The mutants read_before_lock and read_after_unlock patch the getter's own
+bytes (the same 33 bytes with the read moved outside the section) and must be caught.
 """
 import argparse
 import hashlib
@@ -42,6 +46,7 @@ import emu
 
 GAME_SHA256 = "631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf"
 LOCK = 0x89DB90
+IAT_ENTER, IAT_LEAVE = 0x6CC218, 0x6CC214   # KERNEL32 Enter/LeaveCriticalSection
 # name, function, its global, a decoy global it does not read, locked.
 # Each getter's decoy is the address of a different getter, so wrong_global is
 # caught; the sweeps are independent, so within one sweep only the getter's own
@@ -65,7 +70,8 @@ def model(g, locked, decoy):
     enter/leave on LOCK, the lockless getter runs no section. A planted bug must
     disagree on at least one case: wrong_global reads the decoy (set to differ),
     return_zero yields 0, no_lock/enter_only/wrong_lock mangle the lock bracket
-    (the locked getter only).
+    (the locked getter only). read_before_lock/read_after_unlock leave the model
+    unchanged: they patch the getter's code in run().
     """
     val = decoy if "wrong_global" in MUT else g
     if "return_zero" in MUT:
@@ -84,6 +90,19 @@ def model(g, locked, decoy):
     return val, log
 
 
+def locked_code(order, gaddr):
+    """FUN_005fee10's 33 bytes with the read of gaddr placed per `order`: the stock
+    code (PUSH ESI; enter; MOV ESI,[g]; leave; MOV EAX,ESI; POP ESI; RET), the read
+    before the enter, or the read after the leave."""
+    push_esi, pop_ret = b"\x56", b"\x8b\xc6\x5e\xc3"
+    enter = b"\x68" + LOCK.to_bytes(4, "little") + b"\xff\x15" + IAT_ENTER.to_bytes(4, "little")
+    leave = b"\x68" + LOCK.to_bytes(4, "little") + b"\xff\x15" + IAT_LEAVE.to_bytes(4, "little")
+    read = b"\x8b\x35" + gaddr.to_bytes(4, "little")
+    parts = {"stock": (enter, read, leave), "before": (read, enter, leave),
+             "after": (enter, leave, read)}[order]
+    return push_esi + b"".join(parts) + pop_ret
+
+
 def run(exe, getter, mutation):
     """Run one getter over the value sweep; return (mismatch count, buckets)."""
     path = Path(exe)
@@ -94,14 +113,27 @@ def run(exe, getter, mutation):
     MUT.update(mutation)
     machine = emu.Emu(str(path))
     log = []
+    cur = {"g": 0, "dec": 0}   # this case's real value and decoy
 
     def enter(m):
         log.append(("enter", m.arg(0)))
+        if locked:
+            machine.w32(gaddr, cur["g"])    # the real value is visible only inside the section
         return (0, 1)
 
     def leave(m):
         log.append(("leave", m.arg(0)))
+        if locked:
+            machine.w32(gaddr, cur["dec"])
         return (0, 1)
+
+    if locked:
+        stock = locked_code("stock", gaddr)
+        if bytes(machine.mu.mem_read(func, len(stock))) != stock:
+            raise SystemExit(f"FUN_{func:08x} is not the stock 33 bytes the oracle rebuilds")
+        for order, mut in (("before", "read_before_lock"), ("after", "read_after_unlock")):
+            if mut in MUT:
+                machine.mu.mem_write(func, locked_code(order, gaddr))
 
     for slot, (imp, _) in list(machine.slots.items()):
         if imp == "EnterCriticalSection":
@@ -113,7 +145,8 @@ def run(exe, getter, mutation):
     bad, buckets = 0, {}
     for g in values:
         dec = (g + 1) & 0xFFFFFFFF                      # differs from g, so wrong_global is caught
-        machine.w32(gaddr, g)
+        cur["g"], cur["dec"] = g, dec
+        machine.w32(gaddr, dec if locked else g)    # locked: g appears only inside the section
         machine.w32(decoy, dec)
         log.clear()
         got = machine.call(func)
@@ -148,7 +181,8 @@ def main():
         for getter in GETTERS:
             name, _, _, _, locked = getter
             muts = ["wrong_global", "return_zero"] + (
-                ["no_lock", "enter_only", "wrong_lock"] if locked else [])
+                ["no_lock", "enter_only", "wrong_lock", "read_before_lock", "read_after_unlock"]
+                if locked else [])
             for mut in muts:
                 bad, _ = run(args.exe, getter, (mut,))
                 print(f"mutant {name}.{mut}: {'caught' if bad else 'NOT CAUGHT'} ({bad})")
