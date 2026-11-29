@@ -7,11 +7,15 @@ stdcall wrappers between the cited `SBigFromBinary` (`FUN_00423850`),
 [source-frontier.md](source-frontier.md). Each takes numbers made by
 `SBigNew`, puts the first in `ESI` or `EDI` and calls an internal
 routine; the result goes to the first number. Read from the disassembly;
-each row except `FUN_00422120` is run by `tools/emu/sbig_api.py` (its
-`gaps-runs` line) on random values up to 320 bits against Python's
-integers, with `--mutation-check`. `FUN_00422120` (`sbig_set_reserved`)
-is a thiscall helper next to `sbig_reserve` and is run by
-`tools/emu/sbig_helpers.py` with `--mutation-check`. Re-check with
+each row except `FUN_00422120` and `FUN_00423890` is run by
+`tools/emu/sbig_api.py` (its `gaps-runs` line) on random values up to
+320 bits against Python's integers, with `--mutation-check`.
+`FUN_00422120` (`sbig_set_reserved`) is a thiscall helper next to
+`sbig_reserve` and is run by `tools/emu/sbig_helpers.py` with
+`--mutation-check`. `FUN_00423890` (`sbig_from_bytes`) is a forwarder to
+`FUN_004234f0` and is run by `tools/emu/sbig_from_bytes.py` with
+`--mutation-check`, which checks its argument reordering with the core
+hooked. Re-check with
 `tools/ghidra/fn.py <address>`. The
 **d2d** column is as in [game-frontier.md](game-frontier.md): d2d has no
 SRP or Warden big numbers, so no row has a counterpart.
@@ -26,6 +30,7 @@ SRP or Warden big numbers, so no row has a counterpart.
 | `FUN_004237d0` | `sbig_copy` | dst, src (`RET 8`): unless dst is src, the digits via `sbig_set_digits` (`FUN_004215c0`, src `+4`, `+8`); then `+0xc` and `+0x10` copied; dst = src | no counterpart (as `sbig_pow_mod`) |
 | `FUN_00423800` | `sbig_dec` | dst, a (`RET 8`): `ESI` = dst, `EAX` = 1, then `FUN_00422fc0(a)`; dst = a − 1 (run for a ≥ 1) | no counterpart (as `sbig_pow_mod`) |
 | `FUN_00423870` | `sbig_from_str` | dst, text (`RET 8`): `ECX` = dst, `EAX` = text, then `FUN_004234b0`: dst = 0 (`FUN_00422cc0`), then per byte up to the NUL, dst × 10 + (byte − `'0'`); no digit check, so `"1a"` gives 59 (run on bytes `'0'`..`'~'`) | no counterpart (as `sbig_pow_mod`) |
+| `FUN_00423890` | `sbig_from_bytes` | a0, a1, a2, a3 (`RET 0x10`): forwards to the SBig count-reader/importer `FUN_004234f0` with EAX = a1, ECX = a2, stack[0] = a0, stack[1] = a3; returns the callee's EAX unchanged (run by `tools/emu/sbig_from_bytes.py`) | no counterpart (as `sbig_pow_mod`) |
 | `FUN_004238b0` | `sbig_from_unsigned` | dst, u (`RET 8`): `ESI` = dst, then `FUN_00423540(u)`; dst = the 32-bit u | no counterpart (as `sbig_pow_mod`) |
 | `FUN_004238d0` | `sbig_inc` | dst, a (`RET 8`): `ESI` = dst, `ECX` = 1, then `FUN_004221f0(a)`; dst = a + 1 | no counterpart (as `sbig_pow_mod`) |
 | `FUN_004238f0` | `sbig_is_odd` | a (`RET 4`): `ESI` = a, then `FUN_00422710`; returns 1 for an odd a, else 0 | no counterpart (as `sbig_pow_mod`) |
