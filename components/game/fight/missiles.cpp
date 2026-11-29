@@ -1740,7 +1740,7 @@ auto Fight::in_aura(const Monster& monster) -> bool {
 // A cut to a resistance of 100 or more counts a fifth
 // (FUN_005c3540, apply_target_stats); Holy Freeze's slow is the
 // monster's (monster_states).
-auto Fight::target_of(std::size_t monster_index) -> d2d::rules::Target {
+auto Fight::target_of(std::size_t monster_index, bool enemy_auras_over) -> d2d::rules::Target {
         auto target = monsters[monster_index].target(*game_data);
         const auto base = target.res;
         // Its curse and cry (Amplify Damage, Lower Resist, Decrepify, Battle
@@ -1752,8 +1752,10 @@ auto Fight::target_of(std::size_t monster_index) -> d2d::rules::Target {
         for (const auto* effect : effects)
             if (const auto* skill = effect->skill >= 0 ? game_data->skills.get(effect->skill) : nullptr)
                 apply_target_stats(*skill, effect->level, target, base);
-        // The enemy auras over it (the player's, the merc's).
-        for (const auto& aura : enemy_auras(monsters[monster_index])) apply_target_stats(*aura.skill, aura.level, target, base, &aura.env);
+        // The enemy auras over it (the player's, the merc's): not over one on the player's side (Conviction's
+        // aurafilter 0xa583 has the enemies-only 0x8000).
+        if (enemy_auras_over)
+            for (const auto& aura : enemy_auras(monsters[monster_index])) apply_target_stats(*aura.skill, aura.level, target, base, &aura.env);
         return target;
     }
 
