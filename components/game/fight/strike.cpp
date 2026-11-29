@@ -1407,9 +1407,14 @@ auto Fight::spot(const d2d::rules::Skill& skill, std::uint32_t now_ms, const Cas
         auto& seed = caster_seed(caster);
         const auto env = calc_env();
         const auto damage = d2d::rules::missile_damage(game_data->skills, skill, env, lvl);
-        auto within = [&](float x, float y, int radius, auto&& each) {
+        // The area walks (FUN_0056e780: the curses, Confuse, Attract; FUN_0056b7e0 round a unit: Mind Blast, the states
+        // round the caster): each unit's subtile against the centre's, rules::area_reach (tools/emu/area_walk.py).
+        // FUN_0056b7e0 (`round_unit`) walks nothing for a radius <= 0 (0x56b80d); FUN_0056e780 takes the centre's subtile.
+        auto within = [&](float x, float y, int radius, auto&& each, bool round_unit = false) {
+            if (round_unit && radius <= 0) return;
+            const int centre_x = int(std::floor(x * 5)), centre_y = int(std::floor(y * 5));
             for (std::size_t j = 0; j < monsters.size(); ++j)
-                if (monsters[j].targetable() && std::hypot(monsters[j].unit.x - x, monsters[j].unit.y - y) * 5 <= float(radius)) each(j);
+                if (monsters[j].targetable() && d2d::rules::area_reach(monsters[j].unit.x.subtile() - centre_x, monsters[j].unit.y.subtile() - centre_y, radius)) each(j);
         };
         switch (skill.srvdofunc) {
             case ServerDoFunction::kPsychicHammer:
@@ -1446,7 +1451,7 @@ auto Fight::spot(const d2d::rules::Skill& skill, std::uint32_t now_ms, const Cas
                         return;
                     }
                     land(monster_index, d2d::rules::missile_blow(damage, target_of(monster_index), pierce(), seed), true, now_ms, striker_of(caster));
-                });
+                }, true);                                          // FUN_005d76e0 -> FUN_0056b7e0
                 break;
             }
             case ServerDoFunction::kStaticField: {
@@ -1459,10 +1464,13 @@ auto Fight::spot(const d2d::rules::Skill& skill, std::uint32_t now_ms, const Cas
                 const int pct = calc(skill, skill.calc[0], lvl), low = calc(skill, skill.calc[1], lvl);
                 const int floor_pct = actor->character.header.expansion() ? game_data->static_field_min[std::size_t(std::clamp(game_difficulty, 0, 2))] : 0;
                 const int ltng_pierce = pierce()[1];
-                const float radius = float(calc(skill, skill.aurarange, lvl));
-                for (std::size_t monster_index = 0; monster_index < monsters.size(); ++monster_index) {
+                // The walk takes each unit by its whole subtile (rules::area_reach) and none for a radius <= 0 (0x56b80d).
+                const int radius = calc(skill, skill.aurarange, lvl);
+                const int centre_x = int(std::floor(caster.x * 5)), centre_y = int(std::floor(caster.y * 5));
+                for (std::size_t monster_index = 0; radius > 0 && monster_index < monsters.size(); ++monster_index) {
                     const auto& struck = monsters[monster_index];
-                    if (std::hypot(struck.unit.x - caster.x, struck.unit.y - caster.y) * 5 > radius || !filter_takes(skill.aura_filter, struck, caster.x, caster.y)) continue;
+                    if (!d2d::rules::area_reach(struck.unit.x.subtile() - centre_x, struck.unit.y.subtile() - centre_y, radius)
+                        || !filter_takes(skill.aura_filter, struck, caster.x, caster.y)) continue;
                     const int res = target_of(monster_index).res[3];
                     const int fine = d2d::rules::static_field_fine(struck.life_fine(), struck.max_life_fine(), pct, low, floor_pct, res);
                     if (fine < 0) continue;
@@ -1630,7 +1638,8 @@ auto Fight::spot(const d2d::rules::Skill& skill, std::uint32_t now_ms, const Cas
                         within(lure.unit.x, lure.unit.y, calc(skill, skill.aurarange, lvl), [&](std::size_t index) { if (!monsters[index].align) set(monsters[index], 2, lure.id); });
                     }
                 } else {
-                    within(skill.srvdofunc == ServerDoFunction::kStateAroundCaster ? caster.x : caster.to_x, skill.srvdofunc == ServerDoFunction::kStateAroundCaster ? caster.y : caster.to_y, calc(skill, skill.aurarange, lvl), put);
+                    within(skill.srvdofunc == ServerDoFunction::kStateAroundCaster ? caster.x : caster.to_x, skill.srvdofunc == ServerDoFunction::kStateAroundCaster ? caster.y : caster.to_y, calc(skill, skill.aurarange, lvl), put,
+                           skill.srvdofunc == ServerDoFunction::kStateAroundCaster);   // do 6: FUN_005db1c0 -> FUN_0056b7e0
                 }
                 break;
             }

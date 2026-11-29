@@ -381,6 +381,13 @@ int unit_distance(int dx, int dy, int size_a, int size_b) {
     return down < across ? down + across * 2 : across + down * 2;
 }
 
+// A skill's area walk (FUN_0056e780 round the cast point, FUN_0056b7e0 round a unit): each unit at its whole subtile
+// (its path's), in when dx^2 + dy^2 <= radius^2 (FUN_006492a0). Radius 0 takes the centre's own subtile here and in
+// FUN_0056e780; FUN_0056b7e0 returns before its walk for a radius <= 0 (0x56b80d), its callers' test.
+bool area_reach(int dx, int dy, int radius) {
+    return std::int64_t(dx) * dx + std::int64_t(dy) * dy <= std::int64_t(radius) * radius;
+}
+
 // The plain distance (FUN_006416d0, the client's object call): the deltas in
 // subtiles less both half sizes (FUN_00620510: a player 2, an object its
 // objects.txt SizeX), then the smaller plus twice the larger, halved.
