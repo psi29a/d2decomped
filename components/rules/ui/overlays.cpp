@@ -63,6 +63,7 @@ int armor_tier(int pool, int max) {
 // the tier), which no Overlay.txt row it names is. FUN_004d8660 skips row -1.
 std::vector<ArmorCall> armor_calls(bool bone, const std::array<int, 5>& rows, int pool, int max, int old_tier) {
     std::vector<ArmorCall> calls;
+    calls.reserve(16);                                   // at most 15 (Bone Armor's raise); MinGW's -O3 warns on the growth otherwise
     const int tier = armor_tier(pool, max);
     calls.push_back({ ArmorCall::Kind::kTier, 0, tier });
     const auto remove = [&](int row) { if (row != -1) calls.push_back({ ArmorCall::Kind::kRemove, 0, row }); };
