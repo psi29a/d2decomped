@@ -668,7 +668,13 @@ when a's byte `+0x3c` is above b's, 0 below; equal, with the first flag,
 a's u32 `+0x34` above b's gives 1 and below 0; else 1 when b's address is
 below a's (1: a ranks above b). The slot loop (flags 1, 1, `0x4dfba6`)
 keeps the lowest-ranked sound; the new sound (flags 0, 0, `0x4dfbcb`)
-takes its slot only when it ranks above it.
+takes its slot only when it ranks above it. Then, with a sample in the
+slot (`+0`), the bumped sound's `+0x41` = `stream_samples_left` of it
+(`0x4dfbdf`, only when the slot has a sound) and `sample_stop` on it
+(`0x4dfbec`); the bumped sound goes to state 2 (`+0x30`), its `+0x2c`
+and the slot's `+8` = 0, and the slot is returned to `FUN_004e01b0`
+(not read here). No candidate, or a new sound that doesn't rank above
+it, returns 0. `FUN_00515710` takes part only in the first pass.
 
 No call, jump or pointer reaches four helpers here (byte scan for the
 address and E8 / E9):
