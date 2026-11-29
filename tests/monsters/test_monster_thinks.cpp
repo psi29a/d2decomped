@@ -122,7 +122,7 @@ int main() try {
         // Brute out of melee walks in at pace 100 less its life %, the life % held to 40..100 (0x5efcbf): 0 at full life, 60 at 40 or less.
         int brute_pace = 0;
         think_in = { .aip = { 0, 0, 100, 45 }, .state = &state, .pace = &brute_pace };
-        for (const auto& [life, want] : { std::pair{ 100, 0 }, { 70, 30 }, { 40, 60 }, { 10, 60 } }) {
+        for (const auto& [life, want] : { std::pair{ 100, 0 }, std::pair{ 70, 30 }, std::pair{ 40, 60 }, std::pair{ 10, 60 } }) {
             think_in.life_pct = life; brute_pace = -1; roll = Rng{ 6 };
             assert(mon_think("Brute", think_in, roll, no_away).act == MonAct::walk && brute_pace == want && steps(6, roll) == 0);
         }

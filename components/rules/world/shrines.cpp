@@ -174,7 +174,7 @@ std::string stand_item(const Tables& tables, bool weapon, int ilvl, Rng& room) {
 // The poison / freeze / curse cures and the merc's drink are Fight::cure.
 bool well_drink(std::int64_t& life, std::int64_t max_life, std::int64_t& mana, std::int64_t max_mana, std::int64_t& stamina, std::int64_t max_stamina) {
     bool drank = false;
-    for (auto [value, max] : { std::pair{ &life, max_life }, { &mana, max_mana }, { &stamina, max_stamina } })
+    for (auto [value, max] : { std::pair{ &life, max_life }, std::pair{ &mana, max_mana }, std::pair{ &stamina, max_stamina } })
         if (*value < max) { *value = std::min(*value + (128 * max >> 8), max); drank = true; }
     return drank;
 }

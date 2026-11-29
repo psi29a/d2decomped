@@ -104,8 +104,8 @@ int main(int argc, char** argv) try {
         return D2D_TEST_SKIPPED;
     }
     if (!oracle) {   // game.exe's own amounts (mana_burn.py game): `least << 16` up to `most << 16` in 256ths, a power-of-two bound masked
-        for (const auto& [least, most, seed, fine] : { std::array{ 1, 3, 7, 75187 }, { 4, 7, 7, 271795 }, { 10, 10, 7, 655360 }, { 100, 150, 7, 6825395 },
-                                                  { 1, 2, 5007, 70177 }, { 0, 5, 5007, 70177 }, { 60, 111, 5007, 7213601 }, { 0, 0, 7, 0 } })
+        for (const auto& [least, most, seed, fine] : { std::array{ 1, 3, 7, 75187 }, std::array{ 4, 7, 7, 271795 }, std::array{ 10, 10, 7, 655360 }, std::array{ 100, 150, 7, 6825395 },
+                                                  std::array{ 1, 2, 5007, 70177 }, std::array{ 0, 5, 5007, 70177 }, std::array{ 60, 111, 5007, 7213601 }, std::array{ 0, 0, 7, 0 } })
             assert(roll(least, most, unsigned(seed)) == fine);
     }
     const char* mpq_dir = std::getenv("D2_MPQ_DIR");

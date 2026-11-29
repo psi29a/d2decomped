@@ -201,7 +201,7 @@ static std::string dump(const OutdoorAssets& assets, std::uint32_t seed, int id,
     const auto outdoor = generate_outdoor(assets.data, level, level_seed(seed, id));
     pf("level %d at %d,%d size %dx%d\n", id, level.rect.x, level.rect.y, level.rect.width, level.rect.height);
     pf("flags %x\n", outdoor.flags);
-    for (auto [name, grid] : { std::pair{ "g04", &outdoor.g04 }, { "g18", &outdoor.g18 }, { "g2c", &outdoor.g2c } }) {
+    for (auto [name, grid] : { std::pair{ "g04", &outdoor.g04 }, std::pair{ "g18", &outdoor.g18 }, std::pair{ "g2c", &outdoor.g2c } }) {
         pf("%s %dx%d\n", name, outdoor.cells_wide, outdoor.cells_high);
         for (int y = 0; y < outdoor.cells_high; ++y)
             for (int x = 0; x < outdoor.cells_wide; ++x) pf("%x%c", (*grid)[std::size_t(y * outdoor.cells_wide + x)], x + 1 < outdoor.cells_wide ? ' ' : '\n');

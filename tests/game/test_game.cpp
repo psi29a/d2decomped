@@ -736,7 +736,7 @@ int main(int argc, char** argv) try {
         knocked[0].hit_class = arrow;
         knocked[0].melee_by.push_back(world.fight.monsters.back().id);
         knocked[0].damage = knocked[0].physical = 1;
-        for (const auto& [step_x, step_y] : { std::pair{ 1.f, 0.f }, { -1.f, 0.f }, { 0.f, 1.f }, { 0.f, -1.f } })
+        for (const auto& [step_x, step_y] : { std::pair{ 1.f, 0.f }, std::pair{ -1.f, 0.f }, std::pair{ 0.f, 1.f }, std::pair{ 0.f, -1.f } })
             if (!world.level->unit_blocked(hero.player.x + step_x, hero.player.y + step_y, hero.player.shape)) {
                 knocked[0].knocked_from = std::pair{ hero.player.x - step_x, hero.player.y - step_y };
                 break;
