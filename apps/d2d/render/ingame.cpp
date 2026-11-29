@@ -325,17 +325,43 @@ void render_ingame(std::vector<std::uint8_t>& framebuffer,
                 chat_font.draw_tinted(world, std::uint32_t(world_w), kScreenHeight, says_pal, left + 10,
                                       glyph_top(chat_font, top + 0x12 + 15 * (line + count - shown)), lines[std::size_t(line)], 255, 255, 255);
         }
-        // A box under a label (FUN_004f6300): `rgb` at draw mode 1 (half,
-        // over black), 2 (a quarter of the colour kept) or 5 (solid).
-        auto fill = [&](const std::array<int, 4>& rect, int mode, std::array<std::uint8_t, 3> rgb) {
-            for (int y = std::max(rect[1], 0); y < std::min(rect[3], int(kScreenHeight)); ++y)
-                for (int x = std::max(rect[0], 0); x < std::min(rect[2], world_w); ++x) {
-                    auto* pixel = &world[(std::size_t(y) * std::size_t(world_w) + std::size_t(x)) * 4];
-                    const d2d::palette::Rgba under{ pixel[0], pixel[1], pixel[2], 0xFF }, over{ rgb[0], rgb[1], rgb[2], 0xFF };
-                    const auto mixed = mode == 5 ? over : mode == 1 ? d2d::palette::blend(d2d::palette::Blend::kAlpha50, under, over)
-                                                                    : d2d::palette::blend(d2d::palette::Blend::kAlpha75, under, { 0, 0, 0, 0xFF });
-                    pixel[0] = mixed.r; pixel[1] = mixed.g; pixel[2] = mixed.b;
-                }
+        // The ground items' names (Alt's labels, the hover name) are painted
+        // after the automap and the side panels' border: FUN_00456ee0 draws
+        // the automap (FUN_0045ad60) near its start and the border
+        // (FUN_00499450) in the middle, then FUN_004c0810 and FUN_00503000
+        // near its end. Each is a box (FUN_004f6300: `box_rgb` at draw mode 1,
+        // half over black; 2, a quarter of the colour kept; 5, solid) and its
+        // text, in the world buffer's pixels.
+        struct NameBox {
+            std::array<int, 4> rect{};
+            int mode = 0;
+            std::array<std::uint8_t, 3> box_rgb{}, text_rgb{};
+            const std::string* text = nullptr;
+            int text_x = 0, text_y = 0;
+            bool baseline = false;   // text_y is the baseline (FUN_00501a80), not the glyphs' top
+        };
+        std::vector<NameBox> name_boxes;
+        const auto& names_pal = scene.act_pal.entries().empty() ? scene.pal : scene.act_pal;
+        // Paints them on `target`, whose left edge is the world buffer's x `shift`.
+        auto paint_names = [&](std::vector<std::uint8_t>& target, int shift) {
+            const int target_w = fb_width(target);
+            for (const auto& name_box : name_boxes) {
+                for (int y = std::max(name_box.rect[1], 0); y < std::min(name_box.rect[3], int(kScreenHeight)); ++y)
+                    for (int x = std::max(name_box.rect[0] - shift, 0); x < std::min(name_box.rect[2] - shift, target_w); ++x) {
+                        auto* pixel = &target[(std::size_t(y) * std::size_t(target_w) + std::size_t(x)) * 4];
+                        const d2d::palette::Rgba under{ pixel[0], pixel[1], pixel[2], 0xFF }, over{ name_box.box_rgb[0], name_box.box_rgb[1], name_box.box_rgb[2], 0xFF };
+                        const auto mixed = name_box.mode == 5 ? over : name_box.mode == 1 ? d2d::palette::blend(d2d::palette::Blend::kAlpha50, under, over)
+                                                                                  : d2d::palette::blend(d2d::palette::Blend::kAlpha75, under, { 0, 0, 0, 0xFF });
+                        pixel[0] = mixed.r; pixel[1] = mixed.g; pixel[2] = mixed.b;
+                    }
+                const auto& colour = name_box.text_rgb;
+                if (name_box.baseline)
+                    scene.font.draw_tinted_baseline(target, std::uint32_t(target_w), kScreenHeight, names_pal, name_box.text_x - shift, name_box.text_y, *name_box.text,
+                                                    colour[0], colour[1], colour[2]);
+                else
+                    scene.font.draw_tinted(target, std::uint32_t(target_w), kScreenHeight, names_pal, name_box.text_x - shift, name_box.text_y, *name_box.text,
+                                           colour[0], colour[1], colour[2]);
+            }
         };
         // Alt ("Show Items", UI\showitems.cpp FUN_004c0810): the drawn
         // ground items of the player's near rooms in their walk
@@ -387,10 +413,10 @@ void render_ingame(std::vector<std::uint8_t>& framebuffer,
                 const int box_w = walk[label.item].text_w + 8;
                 const int box_left = std::clamp(label.rect.left, 0, std::max(world_w - box_w, 0));
                 const int box_bottom = std::min(std::max(label.rect.bottom + 2, text_h), int(kScreenHeight) - 0x1f);
-                fill({ box_left, box_bottom - text_h, box_left + box_w, box_bottom }, label.lit ? 5 : 1, label.lit ? hover_blue : std::array<std::uint8_t, 3>{});
-                const auto& colour = label.lit ? std::array<std::uint8_t, 3>{ 255, 255, 255 } : unit->rgb;
-                scene.font.draw_tinted_baseline(world, std::uint32_t(world_w), kScreenHeight, pal, box_left + 4, box_bottom - scene.font.tbl_height() * 3 / 10,
-                                                *unit->name, colour[0], colour[1], colour[2]);
+                name_boxes.push_back({ { box_left, box_bottom - text_h, box_left + box_w, box_bottom }, label.lit ? 5 : 1,
+                                       label.lit ? hover_blue : std::array<std::uint8_t, 3>{},
+                                       label.lit ? std::array<std::uint8_t, 3>{ 255, 255, 255 } : unit->rgb, &*unit->name,
+                                       box_left + 4, box_bottom - scene.font.tbl_height() * 3 / 10, true });
                 if (label.lit) {
                     label_hovered = true;
                     if (hovered_npc) *hovered_npc = unit->npc;
@@ -403,12 +429,9 @@ void render_ingame(std::vector<std::uint8_t>& framebuffer,
         if (hovered.first && (hovered.first->npc > -10 || hovered.first->npc <= -1000)) {   // monsters: their bar at the top
             const auto& hovered_name = *hovered.first->name;
             const auto& box  = hovered.second;
-            const auto& colour  = hovered.first->rgb;
-            const auto& pal = scene.act_pal.entries().empty() ? scene.pal : scene.act_pal;
             const int width = scene.font.measure(hovered_name) + 8, top = box[1] - scene.font.line_height() - 2;
-            fill({ (box[0] + box[2]) / 2 - width / 2, top, (box[0] + box[2]) / 2 - width / 2 + width, top + scene.font.line_height() + 2 }, 2, {});
-            scene.font.draw_tinted(world, std::uint32_t(world_w), kScreenHeight, pal, (box[0] + box[2]) / 2 - scene.font.measure(hovered_name) / 2,
-                               top, hovered_name, colour[0], colour[1], colour[2]);
+            name_boxes.push_back({ { (box[0] + box[2]) / 2 - width / 2, top, (box[0] + box[2]) / 2 - width / 2 + width, top + scene.font.line_height() + 2 }, 2, {},
+                                   hovered.first->rgb, &hovered_name, (box[0] + box[2]) / 2 - scene.font.measure(hovered_name) / 2, top, false });
         }
         const bool dim_automap = automap && !automap->covered && hud.touch_compact && automap->open;
         if (dim_automap && wide)
@@ -456,6 +479,10 @@ void render_ingame(std::vector<std::uint8_t>& framebuffer,
                 if (frame < 5 ? hud.left_open : hud.right_open)
                     blit_at_anchor(framebuffer, scene.border_frame.frame(0, std::uint32_t(frame)), scene.act_pal.entries().empty() ? scene.pal : scene.act_pal, kSpots[frame][0], kSpots[frame][1]);
         }
+        // The ground items' names, over the automap and the border. Widescreen:
+        // the margins on the world buffer (its centre is this frame's copy).
+        if (wide) paint_names(world, 0);
+        paint_names(framebuffer, wide ? off : 0);
         // With a store open, your items show what the vendor pays ("Sell value: ", 0xd03):
         // the inventory's and the belt's (FUN_0048dd90, FUN_00497a40).
         std::function<std::string(const d2d::d2s::Item&)> sell_price;
