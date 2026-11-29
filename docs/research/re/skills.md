@@ -1954,7 +1954,13 @@ at row 10, two rows on (`Fight::press_open`, `inferno_client_start`).
 - Curses: do **30** (FUN_005c37c0) and **61** (FUN_005c3f20, Confuse):
   auratargetstate (+0x82) with its aurastats for auralen frames on every
   unit within aurarange of the target (FUN_0056e780 -> FUN_005c35c0 /
-  FUN_005c3de0). Dim Vision and Terror swap the monster's AI (special 10 / 11)
+  FUN_005c3de0). FUN_0056e780's walk: each unit of the near rooms at its
+  whole subtile (its path's), in when dx^2 + dy^2 <= radius^2
+  (FUN_006492a0; radius 0 takes the point's own subtile), past
+  FUN_0056b3e0's filter; FUN_0056b7e0 (round a unit: Inner Sight, Mind
+  Blast, Static Field) the same, returning for a radius <= 0
+  (`rules::area_reach`, `tools/emu/area_walk.py`). Dim Vision and Terror
+  swap the monster's AI (special 10 / 11)
   and land only where FUN_0056e2f0 lets (monster-ai.md "Curse thinks"). **59** (FUN_005c3b90, Attract) on the one unit. **6**
   (FUN_005db1c0, Inner Sight / Slow Missiles) round the caster. **71**
   (FUN_005d8570, Taunt) on the monster (or the nearest within 20); after
