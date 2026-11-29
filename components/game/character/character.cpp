@@ -77,9 +77,12 @@ int lists_on(const GameData& game_data, const std::vector<d2d::d2s::Item>& items
 
 }  // namespace
 
+// FUN_0055dbc0's last loop leaves a piece with flags 0x100 / 0x4000 alone: its lists stay as last set.
 void refresh_set_lists(const GameData& game_data, std::vector<d2d::d2s::Item>& items) {
-    for (auto& item : items)
+    for (auto& item : items) {
+        if ((item.flags & 0x4100u) != 0) continue;
         if (const int lists = lists_on(game_data, items, item); lists >= 0) item.set_on = lists;
+    }
 }
 
 std::vector<d2d::d2s::ItemProp> set_bonus_props(const GameData& game_data, const std::vector<d2d::d2s::Item>& items,

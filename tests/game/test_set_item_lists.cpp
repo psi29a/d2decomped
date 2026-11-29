@@ -92,7 +92,18 @@ int main() try {
     items.erase(items.begin() + 1);                                         // even with the other member gone
     d2d::game::refresh_set_lists(game_data, items);
     if (d2d::game::set_bonus_props(game_data, items, own).size() != 1) { std::puts("FAIL: a piece taken off lost its lists"); return 1; }
-    std::puts("OK: a set piece taken off keeps its lists as last set, a new one's are off");
+    // FUN_0055dbc0's loop skips a piece with flags 0x100 / 0x4000: its stored lists stay as last set.
+    items = { worn(0), worn(1) };
+    items.front().set_lists = 0x1; items.front().set_list_sizes = { 1 }; items.front().set_props = { { .stat = 1, .value = 1 } };
+    d2d::game::refresh_set_lists(game_data, items);
+    items.front().flags |= 0x4000;
+    items.erase(items.begin() + 1);                                         // its partner off
+    d2d::game::refresh_set_lists(game_data, items);
+    if (items.front().set_on != 1) { std::puts("FAIL: a flagged piece's lists were redone"); return 1; }
+    items.front().flags &= ~0x4000u;
+    d2d::game::refresh_set_lists(game_data, items);                        // unflagged: redone, alone now
+    if (items.front().set_on != 0) { std::puts("FAIL: an unflagged piece's lists weren't redone"); return 1; }
+    std::puts("OK: a set piece taken off keeps its lists as last set, a new one's are off; a flagged one's aren't redone");
     return 0;
 } catch (const std::exception& error) {
     std::fprintf(stderr, "test_set_item_lists: %s\n", error.what());
