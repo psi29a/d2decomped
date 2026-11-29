@@ -26,6 +26,25 @@ class PresubmitTests(unittest.TestCase):
     def levels(self, check):
         return [level for level, name, _ in presubmit.results if name == check]
 
+    def test_last_use_copies(self):
+        lines = ["int main() try {",
+                 "    Npc flavie;",
+                 "    level.npcs.push_back(flavie);",                 # 3: never read again
+                 "    Monster enemy;",
+                 "    std::array<Monster, 1> monsters{ enemy };",     # 5
+                 "    Missile shot;",
+                 "    missiles.push_back(shot);",                     # 7: read on line 8
+                 "    assert(shot.x == 0);",
+                 "    Item start;",
+                 "    for (int i = 0; i < 3; ++i) {",
+                 "        *world.actor = start;",                     # 11: another block (a loop)
+                 "    }",
+                 "    Npc kept;",
+                 "    npcs.push_back(std::move(kept));",              # 14: moved
+                 "}"]
+        self.assertEqual(presubmit.last_use_copies(lines, set(range(1, 16))), [(3, "flavie"), (5, "enemy")])
+        self.assertEqual(presubmit.last_use_copies(lines, {5}), [(5, "enemy")])   # added lines only
+
     def test_unsorted_runs(self):
         lines = ["#include <b.hpp>", "#include <a.hpp>", "", "#include \"z.hpp\"", "int x;"]
         self.assertEqual(presubmit.unsorted_runs("a.cpp", lines), [(1, "#include <b.hpp>")])

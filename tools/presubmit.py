@@ -609,6 +609,37 @@ RISKY = [   # error paths CodeRabbit kept finding (unchecked-error 12, leaks 9, 
 STATE = re.compile(r"^\s+(?:bool|int|unsigned|float|double|std::\w+(?:<[^;]*>)?|[A-Z]\w*\*?)\s+(\w+)\s*(?:=[^;]*|\{[^;]*\})?;")
 
 
+# A local handed on by copy where it could move (Coverity's COPY_INSTEAD_OF_MOVE, 256 of its 541
+# findings here, 199 in tests): declared in the same block as the line that copies it, never named after.
+LOCAL = re.compile(r"^(\s*)(?:const\s+)?(?:[A-Z]\w*(?:::\w+)*(?:<[^;=]*>)?|d2d::[\w:]+(?:<[^;=]*>)?"
+                   r"|std::(?:string|vector<[^;=]*>|array<[^;=]*>|map<[^;=]*>))\s+([a-z_]\w*)\s*(?:;|\{|=)")
+HANDED = re.compile(r"\.(?:push_back|insert|push)\(\s*([a-z_]\w*)\s*\)|=\s*([a-z_]\w*)\s*;|\{\s*([a-z_]\w*)\s*\}")
+
+
+def last_use_copies(lines, added):
+    """(line, name) for each added line copying a local of its block that nothing reads after it."""
+    found, scope = [], {}
+    for index, text in enumerate(lines):
+        if text[:1] not in ("", " ", "\t", "#"):
+            scope = {}                                              # a top-level line: the next function
+        indent = len(text) - len(text.lstrip())
+        local = LOCAL.match(text)
+        head = text.split("=")[0]
+        if local and "&" not in head and "*" not in head and not text.lstrip().startswith(("return", "//")):
+            scope[local.group(2)] = indent
+        if index + 1 not in added or "std::move" in text:
+            continue
+        for match in HANDED.finditer(text):
+            name = next(group for group in match.groups() if group)
+            if scope.get(name) != indent:                           # another block's: a loop may read it again
+                continue
+            end = next((k for k in range(index + 1, len(lines)) if lines[k].startswith("}")), len(lines))
+            word = re.compile(rf"\b{name}\b")
+            if len(word.findall(text)) == 1 and not any(word.search(line) for line in lines[index + 1:end]):
+                found.append((index + 1, name))
+    return found
+
+
 def check_review(tree, base, changed, texts):
     code = {path: rows for path, rows in texts.items() if path.endswith((".cpp", ".hpp"))}
     # siblings from the change itself, not its tests (#90: a test's `std::vector<Missile>` read as a missile path),
@@ -645,6 +676,11 @@ def check_review(tree, base, changed, texts):
     tests = [path for path in changed if path.startswith("tests/") or "/test_" in path]
     if src and not tests:
         report("WARN", "test-gap", f"{len(src)} source files changed, no test changed (86 of 189 findings a test would have caught)")
+    for path, rows in texts.items():
+        if path.startswith("tests/") and path.endswith(".cpp") and (tree / path).is_file():
+            for num, name in last_use_copies((tree / path).read_text().splitlines(), {num for num, _ in rows}):
+                report("WARN", "last-use-copy", f"{path}:{num}: `{name}` isn't read after this: std::move it, or build it "
+                                                "in place (tests/README.md \"Moves, a caught main, bounded input\")")
     for path, rows in texts.items():
         if path.startswith("tests/"):
             for num, text in rows:
