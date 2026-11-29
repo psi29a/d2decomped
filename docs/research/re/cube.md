@@ -111,7 +111,12 @@ Each output:
    level, ≤ 256, one of them on the game seed); the quality, the level,
    the named row, the forced prefixes / suffixes, `sock` without a count /
    with one (creation flags 0x10 / 8), `eth` (4, else 2). With `mod`: the
-   input copied, its class changed to the kind's, re-made (`FUN_00557ab0`).
+   input copied, its class changed to the kind's, re-made (`FUN_00557ab0`
+   without its quality step): off the copy's unit seed a stack's quantity,
+   armor durability (max the base's, current dur/2 + rand(dur/2), at most
+   255) then defence (minac + rand(maxac - minac + 1)), a weapon's
+   durability; quality, affixes, sockets and mods kept, the ethereal flag
+   kept without the x1.5 and halved durability written at creation.
 3. `rem`: the socketed items come out as their own items (`uns` drops them).
 4. **Mods** 1..5 (a property ≥ 0): a chance 1..99 rolls rand(100) on the
    item's unit seed (+0x20 / +0x24, at 0x566204; applied when the roll ≤
@@ -139,8 +144,7 @@ counts, quest 10 bit 11); Khalim's Will ("qf2") `FUN_005b86e0`.
 
 d2d makes the items through `generate_item` (its rare roll isn't game.exe's
 yet), so: crafted (`crf`) is made rare and then called crafted; forced
-`pre=` / `suf=` aren't applied; `mod`'s new base doesn't recompute its
-stats; op 28's
+`pre=` / `suf=` aren't applied; op 28's
 difficulty stat isn't checked; the auto placement is d2d's first fit. A
 valid recipes play `cursor_convert_ready`, then a successful transmute plays
 `cursor_convert_item`. Checked live (devctl, 2026-10-11): the Horadric Staff (bit 11) and
