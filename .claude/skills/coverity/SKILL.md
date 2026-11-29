@@ -74,7 +74,33 @@ python3 tools/coverity.py history    # d2d's own issues, fixed ones too: by chec
 
 A checker that keeps arriving is a rule to add, not a sweep to repeat: a
 line in tests/README.md or AGENTS.md §7, a check in `.clang-tidy`, or a
-`tools/pr_guard.py` check if it can be decided from the text. The last
-line of `history` gives the last scan's build: a file that failed to
-compile under `cov-build` isn't analyzed at all, and the workflow's
-`coverity-build-log` artifact names it.
+`tools/pr_guard.py` check if it can be decided from the text.
+
+## 6. What the scan couldn't read
+
+No finding in a file doesn't mean the file was read. The last line of
+`history` counts the files the last scan failed to build, and the
+workflow keeps the whole build log as its `coverity-build-log` artifact
+(14 days). Fetching it is a download: ask first.
+
+```sh
+gh run list --workflow coverity.yml --branch main -L 1     # the last scan's run id
+gh run download <run> -n coverity-build-log -D <a new, empty folder>
+python3 tools/coverity.py build-log <that folder>/build-log.txt
+```
+
+`build-log` lists the files the front end crashed on (nothing in them
+analyzed) and the functions it couldn't parse (each one skipped, the
+rest of its file read). The causes found in scan 10cc53438's log, and
+the way round each:
+
+| The front end can't read | Write instead |
+|---|---|
+| CLI11 (`CLI/CLI.hpp`): a crash, the whole file lost | CLI11 only in `apps/d2d/options.cpp`, `apps/d2proxy/options.cpp` and `tests/test_switches.cpp`; `switches::values_taken_by` is a template, so switches.cpp needn't include it |
+| A range-for over `{ T{ ... }, { ... } }` | `T{ ... }` on every element (`tools/pr_guard.py` fails the bare ones) |
+| `inline constexpr auto rows = std::to_array<T>({ ... })` in a header | A plain array: `inline constexpr T rows[] = { ... };` |
+| C++20 aggregate init through `emplace` / `construct_at` | A constructor (`Scene(GameData&&)`) |
+| GCC 15 `<format>`'s `format_kind` static assertion | Nothing: a warning in most files, no function lost |
+
+A new cause goes in this table and, if it can be read from the text, in
+`tools/pr_guard.py`.

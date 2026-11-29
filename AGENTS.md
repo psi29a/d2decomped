@@ -263,6 +263,13 @@ The same bar for everyone, people and agents alike.
   input". These are most of what Coverity Scan finds after a merge; the
   maintainer's sweep of it is
   [.claude/skills/coverity/SKILL.md](.claude/skills/coverity/SKILL.md).
+- **Code Coverity can read.** Its front end skips what it can't parse,
+  the whole function, without a word. A range-for's braced list names
+  each element's type (`{ std::pair{ 0, 1 }, std::pair{ 1, 0 } }`;
+  `tools/pr_guard.py` checks), a header's constexpr table is a plain
+  array rather than `std::to_array`, and CLI11 stays in the
+  `options.cpp` files (it crashes the front end). The coverity skill's
+  section 6 has the rest.
 - **Headers stay lean.** An edit to a header recompiles every file that
   includes it; an edit to a .cpp, that file. A declaration's comment says
   in a line or two what a caller needs; the research behind it (addresses,
