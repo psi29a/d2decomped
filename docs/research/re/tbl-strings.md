@@ -55,7 +55,8 @@ hooked).
 ## The code-page converters (`.\Unicode\UNISYS.CPP`)
 
 The rest of UNISYS.CPP converts between the map's codes and 16-bit units.
-An entry at `0x882b24` is {u16 code, u16 unit} (4 bytes); `0x882b2c`
+An entry at `0x882b24` is {u16 code, u16 unit} (4 bytes), each a byte
+of the file zero-extended, so no entry has a code above 0xff; `0x882b2c`
 holds one u16 entry index per entry, read as the entries in code order;
 `0x882b20` is the count. Below 0x20 every value maps to itself. Read from
 the disassembly; no oracle was run. Of these only `FUN_00527a50` has a
@@ -72,26 +73,29 @@ the map.
   bytes to units, at most count. A lead byte (`FUN_005276e0`) and the
   byte after it make one code (lead × 0x100 + next), any other byte is a
   code alone; each goes through `FUN_00527a50`, and a code it lacks
-  writes nothing. Stops at the source's NUL and writes a 0 unit when
-  there is room. With no index list it is `FUN_00526f20` (the widening,
-  cursor-units.md). Returns the output.
+  writes nothing (a two-byte code always: no entry has one). Stops at
+  the source's NUL and writes a 0 unit when there is room. With no index
+  list it is `FUN_00526f20` (the widening, cursor-units.md). Returns the
+  output.
 - `FUN_00527be0` (ECX bytes out, EDX units in, stack count; `ret 4`):
   units to bytes, the same `bsearch` inline. A code with a high byte, or
-  a lead byte, writes the high byte, then the low byte; others one byte;
-  a missing unit nothing. The room test (output < count) is made once a
-  unit, so a two-byte code at count − 1 writes one byte past it. A 0
-  byte ends it when there is room. With no entries it is
-  `FUN_00526f70` (the narrowing).
+  a lead byte, writes the high byte, then the low byte (only a lead byte
+  does, since no entry has a code above 0xff, so that high byte is 0);
+  others one byte; a missing unit nothing. The room test (output <
+  count) is made once a unit, so a two-byte code at count − 1 writes one
+  byte past it. A 0 byte ends it when there is room. With no entries it
+  is `FUN_00526f70` (the narrowing).
 - `FUN_00527ca0` (ECX units, EDX count): the bytes `FUN_00527be0` would
   write for at most count units up to the first 0 (2 for a code with a
   high byte or a lead byte, 1 otherwise, 0 for a missing unit); with no
   entries, the unit length (`FUN_00526800`).
 - `FUN_00527660` / `FUN_00527680`: `delete[]` / `new[]` through the
   allocator (`"delete[]"`, `"new[]"`, line −1), as the loader does
-  inline. `FUN_005276a0` (ECX entry out, stack 4 bytes in): the two u16s
-  from bytes 0 and 2, the loader's own copy of an entry
-  (`0x527953`..`0x52795e`). `FUN_005276c0` (ECX a {first, last} range,
-  stack byte): 1 when first ≤ byte ≤ last.
+  inline. `FUN_005276a0` (ECX entry out, stack 4 bytes in): bytes 0 and 2
+  zero-extended into the two u16s (`0x5276a6`, `0x5276ad`), the same
+  low-byte copy the loader makes inline (`0x527953`..`0x52795e`).
+  `FUN_005276c0` (ECX a {first, last} range, stack byte): 1 when first ≤
+  byte ≤ last.
 
 Beside them, in `.\StrTable\` code with no source string:
 
