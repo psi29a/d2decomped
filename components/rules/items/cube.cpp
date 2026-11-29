@@ -267,14 +267,16 @@ CubeMade cube_make(const Tables& tables, const CubeRecipe& recipe, const CubeMat
             if ((output.flags & kRegular) && source) { quality = source->quality; named = (source->quality == 5 ? source->set_id : source->unique_id) + 1; }
             unit = Rng{ game_seed.next() };
             own = Rng{ game_seed.next() };
+            // The creation record's flags (FUN_00565ab0, 0x565fee..0x5660c0): `sock` without a count
+            // sockets for sure, else no drop sockets; `eth` always ethereal, else never.
+            const int record_flags = ((output.flags & kSock) && !output.qty ? kSockets : kNoSockets) | ((output.flags & kEthereal) ? kForceEthereal : kNoEthereal);
             // FUN_00557450 rolls the quality first: a classic item's roll draws even when it's asked.
             const int rolled = quality && expansion ? 0 : stand_quality(tables, code, level, own, !expansion);
             if (!quality) quality = rolled;
-            auto item = generate_item(tables, code, level, quality == 8 ? 6 : quality, own, &unit, found_uniques, false, difficulty, 0, !expansion);
+            auto item = generate_item(tables, code, level, quality == 8 ? 6 : quality, own, &unit, found_uniques, false, difficulty, 0, !expansion, record_flags);
             if (quality == 8) item.quality = 8;
             if (named && quality == 7) item.unique_id = named - 1;
             if (named && quality == 5) item.set_id = named - 1;
-            if (output.flags & kEthereal) item.ethereal = true;
             replenish_arm(tables, item);   // FUN_00558d90's end (0x559117, 0x559120)
             made = std::move(item);
         } else if (source) {
