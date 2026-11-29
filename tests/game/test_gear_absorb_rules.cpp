@@ -31,6 +31,7 @@ std::int64_t life_sim(const Case& one) {
     Foe foe;
     foe.fighter.mdr = int(one.mdr);
     for (std::size_t k = 0; k < 3; ++k) foe.fighter.res[k] = int(one.res[k]);
+    foe.fighter.res_magic = int(one.res[3]);
     constexpr std::array<std::size_t, 4> kTypes{ 0, 1, 2, 4 };
     for (std::size_t k = 0; k < 4; ++k) { foe.fighter.absorb_pct[kTypes[k]] = int(one.pct[k]); foe.fighter.absorb_flat[kTypes[k]] = int(one.flat[k]); }
     for (const auto& blow : one.blows) {

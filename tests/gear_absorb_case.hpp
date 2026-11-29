@@ -52,7 +52,8 @@ inline bool parse(const std::string& line, Case& out) {
 // a flat absorb (5); the order resistance, percent, flat, with the heal (6); a negative field heals nothing (7); three fields at once (8);
 // the percent stopping at 40, the heal capped at max life (9); a life above max is brought down to it by a heal (10: 120 -> 100, minus 40)
 // and kept without one (11: 110 minus 10); a blow the flat absorb takes whole heals and subtracts nothing (12: 1 point -> 11);
-// a blow after a killing one heals nothing (13: the oracle stops at the death, as FUN_0057c6c0 skips a dead unit).
+// a blow after a killing one heals nothing (13: the oracle stops at the death, as FUN_0057c6c0 skips a dead unit);
+// a 40-point magic blow at magic resist 50 takes 20 (14), at -50 takes 60 (15): FUN_0057be00's row 4 (stat 0x25).
 inline const std::vector<std::pair<std::string, std::int64_t>> kPins = {
     { "0 23040 100 0 0 0 0 0 0 0 20 0 0 0 0 0 0 1 1 2 100", 5120 },
     { "1 23040 100 0 0 0 0 0 0 0 20 0 0 0 0 0 7680 1 1 2 100", 11264 },
@@ -68,6 +69,8 @@ inline const std::vector<std::pair<std::string, std::int64_t>> kPins = {
     { "11 28160 100 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 1 2 10", 25600 },
     { "12 256 100 0 0 0 0 0 0 0 0 0 0 0 20 0 0 1 1 2 10", 2816 },
     { "13 2600 100 0 0 0 0 0 0 0 0 0 0 0 20 0 0 2 1 0 10 1 2 10", 0 },
+    { "14 25600 200 0 0 0 0 50 0 0 0 0 0 0 0 0 0 1 1 4 40", 20480 },
+    { "15 25600 200 0 0 0 0 -50 0 0 0 0 0 0 0 0 0 1 1 4 40", 10240 },
 };
 
 }   // namespace gear_absorb

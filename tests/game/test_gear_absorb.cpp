@@ -59,6 +59,7 @@ std::int64_t life_after(World& world, int cyclone, const Case& one, std::uint32_
     auto& fighter = side[0].fighter;
     fighter.mdr = int(one.mdr);
     for (std::size_t k = 0; k < 3; ++k) fighter.res[k] = int(one.res[k]);
+    fighter.res_magic = int(one.res[3]);
     constexpr std::array<std::size_t, 4> kTypes{ 0, 1, 2, 4 };   // the case's columns are fire, lightning, cold, magic
     for (std::size_t k = 0; k < 4; ++k) { fighter.absorb_pct[kTypes[k]] = int(one.pct[k]); fighter.absorb_flat[kTypes[k]] = int(one.flat[k]); }
     for (const auto& blow : one.blows) {
@@ -118,7 +119,7 @@ int main(int argc, char** argv) try {
         return 0;
     }
     // game.exe's lives for these case lines (tools/emu/gear_absorb.py game, FUN_0057c6c0 on a player), 256ths.
-    // Columns: id life max mdr res x 3, absorb percent x 4, flat x 4 (fire, lightning, cold, magic), Cyclone pool, blows.
+    // Columns: id life max mdr res x 4 (fire, lightning, cold, magic), absorb percent x 4, flat x 4 (fire, lightning, cold, magic), Cyclone pool, blows.
     const auto run = [&](const std::string& line) { Case one; const bool ok = parse(line, one); assert(ok); return life_after(world, cyclone, one, now); };
     for (const auto& [line, life] : gear_absorb::kPins) {
         Case one;

@@ -799,6 +799,7 @@ auto Fight::monster_foe(Monster& monster, std::uint32_t now_ms) -> Foe {
         // Its elements' resistances as they are: FUN_0057be00 floors a monster's at -100 with no upper cap (a player's is
         // capped at 75 + its max, 95 at most), 100 or more immune (combat.md "Resists", tools/emu/sk_resist.py).
         for (std::size_t k = 0; k < 4; ++k) fighter.res[k] = std::max(target.res[2 + k], -100);
+        fighter.res_magic = std::max(target.res[1], -100);               // magic: the same, no cap
         const auto& type_info = game_data->monsters.types[std::size_t(monster.type)];
         Foe foe{ monster.unit.x, monster.unit.y, monster.stats.level, monster.targetable() && monster.mode != "DT", monster.unit.walking, fighter };
         foe.size = type_info.size; foe.threat = type_info.threat; foe.monster = &monster; foe.id = monster.id; foe.room_stamp = monster.unit.room_stamp;

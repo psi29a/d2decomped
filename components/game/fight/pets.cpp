@@ -149,6 +149,8 @@ auto Fight::pet_foe(Pet& pet) const -> Foe {
         static constexpr std::array<int, 4> kResists{ d2d::d2s::kFireResist, d2d::d2s::kLightningResist, d2d::d2s::kColdResist, d2d::d2s::kPoisonResist };
         // Fade's on a Shadow; a monster's: -100 the least, no cap below immunity (FUN_0057be00, as monster_foe's).
         for (std::size_t k = 0; k < 4; ++k) fighter.res[k] = std::max(pet.res[k] + pet_buff_stat(pet, kResists[k]), -100);
+        fighter.res_magic = std::max(game_data->monsters.types[std::size_t(pet.monster.type)].diff[std::size_t(pet.monster.difficulty)].res[1]
+                                     + pet_buff_stat(pet, d2d::d2s::kMagicResist), -100);   // its ResMa, the same
         fighter.thorns_pct = pet.thorns;                             // Iron Golem's thorns
         // Its physical resistance: its own ResDm plus its buffs' and a curse's (Fade, Amplify Damage), -100 the least, no cap
         // (FUN_0057be00; the 50 cap is a player's).
