@@ -14,6 +14,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <exception>
+#include <utility>
 
 using namespace d2d::game;
 
@@ -26,7 +27,7 @@ int main() try {
     flavie.town_ai = TownAi::navi;
     flavie.x = flavie.y = 10.f;
     flavie.shape.size = 2;
-    level.npcs.push_back(flavie);
+    level.npcs.push_back(std::move(flavie));
 
     auto states = npc_start(level);
     states[0].filed = true;
@@ -36,7 +37,7 @@ int main() try {
     enemy.unit.x = 12.f;
     enemy.unit.y = 10.f;
     enemy.unit.shape.size = 2;
-    std::array<Monster, 1> monsters{ enemy };
+    std::array<Monster, 1> monsters{ std::move(enemy) };
     npc_patrol(game_data, level, states, { -1, -1, -1 }, kNow, 0.04f, {}, {}, false, monsters);
     assert(states[0].mode == "A1");
 

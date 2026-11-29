@@ -26,6 +26,7 @@
 #include <sstream>
 #include <string>
 #include <string_view>
+#include <utility>
 
 using namespace d2d::game;
 
@@ -62,7 +63,7 @@ Made made(const GameData& data, int row, int difficulty, std::uint32_t seed, d2d
         look += kHex[pick & 0xf];
         if (parts_ok && pick < type_info.parts[layer].size() && monster.npc.comp[layer] != type_info.parts[layer][pick]) *parts_ok = false;
     }
-    Made out{ 0, 0, monster.seed.low, monster.seed.high, monster.lifeless ? 0 : monster.stats.hit_points * 256, look };
+    Made out{ 0, 0, monster.seed.low, monster.seed.high, monster.lifeless ? 0 : monster.stats.hit_points * 256, std::move(look) };
     if (region) {
         out.count = int(region->types.size());
         for (std::size_t i = 0; i < region->types.size(); ++i)
