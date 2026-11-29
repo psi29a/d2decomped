@@ -67,6 +67,14 @@ struct Window {
         // window appearing to freeze right after launch. Also request
         // high-DPI so the renderer picks up the true screen scale.
         SDL_SetHint(SDL_HINT_VIDEO_MAC_FULLSCREEN_SPACES, "0");
+#if defined(SDL_PLATFORM_ANDROID) || defined(SDL_PLATFORM_IOS)
+        // A phone or tablet: the whole screen, no system bars (SDL's immersive
+        // mode is its fullscreen), and landscape either way up. Without the
+        // hint SDL lets a resizable (widescreen) window turn to portrait,
+        // whatever the manifest says.
+        fullscreen = true;
+        SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
+#endif
         view_w = width_;
         window = SDL_CreateWindow("d2d", (window_width > 0 ? window_width : width_) * scale, height_ * scale,
                                   SDL_WINDOW_HIGH_PIXEL_DENSITY | (fullscreen ? SDL_WINDOW_FULLSCREEN : 0) | (resizable ? SDL_WINDOW_RESIZABLE : 0));

@@ -2408,6 +2408,11 @@ int main(int argc, char** argv) {
     g_fps_cap        = std::clamp(fps_cap, 0, 1000);
     g_fullscreen     = cfg["fullscreen"] == "1";
     g_widescreen     = cfg["widescreen"] == "1" || cli_widescreen || view_width > 0;
+#if defined(SDL_PLATFORM_ANDROID) || defined(SDL_PLATFORM_IOS)
+    // A phone or tablet is wider than 4:3: the game view fills it, the touch
+    // controls at its edges, unless d2d.cfg says `widescreen = 0`.
+    if (cfg["widescreen"] != "0") g_widescreen = true;
+#endif
     g_forced_view_w  = std::clamp(view_width, 0, kMaxViewWidth);
     if (cfg.contains("master_volume")) g_master_volume = std::clamp(std::atoi(cfg["master_volume"].c_str()), 0, 100);
     {
