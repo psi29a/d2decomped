@@ -17,6 +17,10 @@ Neighbouring no-argument getters in SpriteCache.cpp:
   - FUN_005fee60 reads the neighbouring global 0x0088db28 with no lock:
     the disassembly (MOV EAX,[0x0088db28]; RET) reads 0x0088db28 and returns it, the
     same read without the section.
+  - FUN_005fee70 reads the neighbouring global 0x0088db24 with no lock:
+    the disassembly (MOV EAX,[0x0088db24]; RET) reads 0x0088db24 (the +0x04 of the
+    0x88db20 block that the SpriteCache reset zeroes, 0x34 bytes) and returns it, the
+    same read without the section.
 
 The claim, run against game.exe's own code over many values, per getter:
   - the return is whatever dword the getter's global holds (a fresh value shows up at
@@ -47,6 +51,7 @@ GETTERS = [
     ("locked", 0x5FEE10, 0x89DB68, 0x89DB64, True),
     ("plain", 0x5FEE40, 0x89DB64, 0x88DB28, False),
     ("plain", 0x5FEE60, 0x88DB28, 0x89DB68, False),
+    ("plain", 0x5FEE70, 0x88DB24, 0x88DB28, False),
 ]
 CASES = 30000
 FIXED = [0, 1, -1, 0x7FFFFFFF, 0x80000000, 0xFFFFFFFF, 0x100000000]
