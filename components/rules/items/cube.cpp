@@ -7,6 +7,7 @@
 #include "item_price.hpp"
 #include "replenish.hpp"
 #include "rules.hpp"
+#include "wear.hpp"
 
 #include <d2s_items.hpp>
 
@@ -286,17 +287,42 @@ CubeMade cube_make(const Tables& tables, const CubeRecipe& recipe, const CubeMat
         }
         if (!made) continue;
         auto& item = *made;
+        // A copied input (useitem, mod: FUN_0055a2a0, a save and reload): a
+        // fresh item unit, its unit and own seeds off the game seed
+        // (FUN_00555230), each socketed item's too; the load restarts the
+        // unit seed from the fingerprint (FUN_00650e40 on unit+0x20).
+        if (source && (output.kind == kUseItem || (output.flags & kMod))) {
+            for (std::size_t copies = 0; copies <= source->socketed_items.size(); ++copies) {
+                game_seed.next();
+                const Rng fresh_own{ game_seed.next() };
+                if (copies == 0) own = fresh_own;
+            }
+            unit = Rng{ item.uid };
+        }
         if (output.flags & (kUnsocket | kRemove)) {
             if (output.flags & kRemove)
                 for (auto gem : item.socketed_items) { gem.location = d2d::d2s::item_location::kStored; out.items.push_back(std::move(gem)); }
             item.socketed_items.clear();
         }
+        // The mods land on the item (FUN_00660240 with the item: sock opens
+        // sockets, ac% lifts an armor's defence). A chance 1..99 draws
+        // rand(100) on the unit seed (FUN_00565ab0 0x566204: unit+0x20 /
+        // +0x24), taken when the roll <= it; values draw on the own seed
+        // (FUN_0065e9e0 -> FUN_00627d90).
+        const auto base = tables.item_base.find(item.code);
+        const auto* info = info_of(tables, item);
+        const auto type_found = info ? tables.types.find(info->type) : tables.types.end();
+        const ModItem target{ &item, base != tables.item_base.end() ? &base->second : nullptr, info ? info->kind : 0,
+                              type_found != tables.types.end() && type_found->second.throwable, false };
         for (const auto& [mod, chance] : output.mods) {
             if (mod.code.empty()) continue;
-            if (chance > 0 && chance < 100 && int(own(100)) > chance) continue;
-            apply_mod(tables, mod, item.props, own);
+            if (chance > 0 && chance < 100 && int(unit(100)) > chance) continue;
+            apply_mod(tables, mod, item.props, own, target.base ? &target : nullptr);
+            // FUN_00660240 then runs FUN_0065e4d0 on an ethereal item: its
+            // x1.5 again, per mod (a weapon's on its base damage, which the
+            // item doesn't keep; an armor's on its defence).
+            if (item.ethereal && !(info && info->kind == 2)) item.defense = item.defense * 3 / 2;
         }
-        const auto base = tables.item_base.find(item.code);
         const bool stackable = base != tables.item_base.end() && base->second.stackable;
         if (output.flags & kRepair) {
             if (stackable && output.qty) item.quantity = std::min(output.qty, base->second.max_stack);

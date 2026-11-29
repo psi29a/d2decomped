@@ -114,7 +114,13 @@ Each output:
    input copied, its class changed to the kind's, re-made (`FUN_00557ab0`).
 3. `rem`: the socketed items come out as their own items (`uns` drops them).
 4. **Mods** 1..5 (a property ≥ 0): a chance 1..99 rolls rand(100) on the
-   item's own seed (applied when the roll ≤ the chance); `FUN_00660240`.
+   item's unit seed (+0x20 / +0x24, at 0x566204; applied when the roll ≤
+   the chance), the values on its own seed (`FUN_0065e9e0`); each goes
+   through `FUN_00660240` with the item (so `sock` opens sockets), which
+   then re-applies an ethereal item's x1.5 (`FUN_0065e4d0`). A copied
+   input (`useitem`, `mod`: `FUN_0055a2a0`, a save and reload) is a fresh
+   unit: two game-seed draws (unit, own) for it and for each socketed
+   item, its unit seed restarted from the fingerprint.
 5. `rep`: a stack refilled to min(qty, its max); durability to its max
    (stat 0x48), or the broken flag cleared (`FUN_0055f900`). `rch`: charges
    (`FUN_0055fe80`).
@@ -134,8 +140,7 @@ counts, quest 10 bit 11); Khalim's Will ("qf2") `FUN_005b86e0`.
 d2d makes the items through `generate_item` (its rare roll isn't game.exe's
 yet), so: crafted (`crf`) is made rare and then called crafted; forced
 `pre=` / `suf=` aren't applied; `mod`'s new base doesn't recompute its
-stats; useitem / mod outputs roll their mods
-off a fresh seed, not the item's own; op 28's
+stats; op 28's
 difficulty stat isn't checked; the auto placement is d2d's first fit. A
 valid recipes play `cursor_convert_ready`, then a successful transmute plays
 `cursor_convert_item`. Checked live (devctl, 2026-10-11): the Horadric Staff (bit 11) and
