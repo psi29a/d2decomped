@@ -19,6 +19,7 @@
 #include "build_info.hpp"
 #include "common.hpp"
 #include "devctl/verbs.hpp"
+#include "frontend/cinematics_rules.hpp"
 #include "frontend/frontend.hpp"
 #include "frontend/lobby.hpp"
 #include "frontend/roster.hpp"
@@ -639,8 +640,10 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
     Screen screen = g_start_screen.empty() ? Screen::Title
                                             : parse_screen(g_start_screen);
     // Startup cinematics, as FUN_00435230 plays them: the Blizzard and
-    // Blizzard North logos, then the D2 intro if it hasn't been seen, else
-    // (LoD) the expansion intro if that hasn't. game.exe keeps "seen" in
+    // Blizzard North logos, then the D2 intro on the first run
+    // (FUN_0042fa40), else (LoD, which d2d always has) the expansion intro
+    // when FUN_0042fab0 says so, which game.exe's own bits never do
+    // (cinematics_rules.hpp). game.exe keeps "seen" in
     // the registry; we keep it in <user dir>/cinematics_seen. The files are
     // 640x480 (logos) and 640x292 (intros, letterboxed); shown at 800x600
     // like D2 does in its 640x480 video mode, scaled up.
@@ -661,10 +664,12 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
         const char* intro = R"(data\local\video\ENG\d2intro640x292.bik)";
         const char* xintro = R"(data\local\video\ENG\D2x_Intro_640x292.bik)";
         std::string mark;
-        if (seen.find("d2intro") == std::string::npos && video_mpqs.contains(intro)) {
-            video_queue.push_back(intro); mark = "d2intro";
-        } else if (seen.find("d2xintro") == std::string::npos && video_mpqs.contains(xintro)) {
-            video_queue.push_back(xintro); mark = "d2xintro";
+        if (seen.find("d2intro") == std::string::npos) {     // FUN_0042fa40 marks it, played or not
+            if (video_mpqs.contains(intro)) video_queue.push_back(intro);
+            mark = "d2intro";
+        } else if (d2d::client::startup_lod_intro_due(d2d::client::cinematics_bits(cinematics_unlocked(seen)))
+                   && video_mpqs.contains(xintro)) {
+            video_queue.push_back(xintro); mark = "d2xintro";    // FUN_004334e0: | 0x80
         }
         if (!mark.empty()) {
             std::error_code error;
