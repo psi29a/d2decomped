@@ -4,6 +4,7 @@
 
 #include "cof_anim.hpp"
 #include "gamedata.hpp"
+#include "language.hpp"
 #include "level.hpp"
 #include "log.hpp"
 
@@ -28,6 +29,7 @@
 #include <shrines.hpp>
 #include <skills.hpp>
 #include <sound_ids.hpp>
+#include <tbl.hpp>
 #include <txt.hpp>
 #include <wear.hpp>
 
@@ -1940,25 +1942,22 @@ std::optional<GameData> open_game_data(const fs::path& data_dir, const fs::path&
 
         GameData game_data;
         game_data.tile_pixels = tile_pixels;
-        // Frontend button labels (IDs 0x13f2..0x13f7) live in the base
-        // string.tbl per probe. patchstring.tbl (826 entries) overrides
-        // specific IDs when Blizzard shipped patches; expansionstring.tbl
-        // (2788 entries) carries LoD-specific additions. For MVP we use
-        // string.tbl directly; when a subsystem needs a patch-shifted
-        // entry, load all three and query in order (patch → expansion →
-        // base).
-        game_data.strings = [&] {
-                auto bytes = mpqs.try_read(R"(data\local\LNG\ENG\string.tbl)");
-                return bytes ? d2d::tbl::Table(*bytes) : d2d::tbl::Table{};
-            }();
-        game_data.patch_strings = [&] {
-                auto bytes = mpqs.try_read(R"(data\local\LNG\ENG\patchstring.tbl)");
-                return bytes ? d2d::tbl::Table(*bytes) : d2d::tbl::Table{};
-            }();
-        game_data.exp_strings = [&] {
-                auto bytes = mpqs.try_read(R"(data\local\LNG\ENG\expansionstring.tbl)");
-                return bytes ? d2d::tbl::Table(*bytes) : d2d::tbl::Table{};
-            }();
+        {
+            const auto use = mpqs.try_read(R"(data\local\use)");
+            game_data.language = language_id(use && !use->empty() ? std::optional((*use)[0]) : std::nullopt);
+        }
+        // FUN_005259c0: string.tbl, patchstring.tbl and expansionstring.tbl
+        // from data\local\lng\<code>\ (no fallback folder). Lookups go
+        // patch → expansion → base.
+        const auto strings = [&](std::string_view file) {
+            auto bytes = mpqs.try_read(std::format(R"(data\local\LNG\{}\{})", language_code(game_data.language), file));
+            return bytes ? d2d::tbl::Table(*bytes) : d2d::tbl::Table{};
+        };
+        game_data.strings = strings("string.tbl");
+        game_data.patch_strings = strings("patchstring.tbl");
+        game_data.exp_strings = strings("expansionstring.tbl");
+        d2d::log::info("Language {} ({}), font folder {}", game_data.language,
+                       language_code(game_data.language), language_font_folder(game_data.language));
         d2d::log::info("Opened the MPQs and strings ({} ms)", d2d::log::ms() - start_ms);
         game_data.patched = patched;
         game_data.data_dir = data_dir;

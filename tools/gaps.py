@@ -474,8 +474,31 @@ def credits(with_github):
             people[author]["login"] = subprocess.run(
                 ["gh", "api", f"repos/{{owner}}/{{repo}}/commits/{commit}", "--jq", ".author.login // empty"],
                 capture_output=True, text=True).stdout.strip() or None   # not a GitHub account: the name stays
-    return sorted(({"name": n, **c} for n, c in people.items()),
+    return sorted(merge_people(people).values(),
                   key=lambda p: (-(p["commits"] + p["reported"] + p["traced"]), p["name"]))
+
+
+def merge_people(people):
+    """One row per person: names sharing a GitHub login are one, and a name with no login joins the
+    login or author name it matches ignoring case and spaces ("Casca Mori" is CascaMori). The row
+    keeps the name with the most commits."""
+    def plain(name):
+        return re.sub(r"\s+", "", name).casefold()
+    group_of = {}                                      # plain name or login -> group
+    for counts in people.values():                     # logins first: an author name can't take one
+        if counts["login"]:
+            group_of[plain(counts["login"])] = plain(counts["login"])
+    for name, counts in people.items():
+        if counts["login"]:
+            group_of.setdefault(plain(name), plain(counts["login"]))
+    merged = {}
+    for name, counts in sorted(people.items(), key=lambda item: -item[1]["commits"]):
+        group = plain(counts["login"]) if counts["login"] else group_of.get(plain(name), plain(name))
+        row = merged.setdefault(group, {"name": name, "login": None, "commits": 0, "reported": 0, "traced": 0})
+        row["login"] = row["login"] or counts["login"]
+        for key in ("commits", "reported", "traced"):
+            row[key] += counts[key]
+    return merged
 
 
 def shade(pct):

@@ -335,6 +335,9 @@ int unit_distance(int dx, int dy, int size_a, int size_b);
 // The plain distance.
 int unit_range(int dx, int dy, int size_a, int size_b);
 
+// A skill's area walk: a unit dx, dy whole subtiles off its centre is in when dx^2 + dy^2 <= radius^2.
+bool area_reach(int dx, int dy, int radius);
+
 // A monster's door.
 int door_pick(std::span<const std::pair<int, int>> spots);
 

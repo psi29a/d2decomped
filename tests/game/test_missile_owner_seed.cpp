@@ -13,6 +13,7 @@
 #include <array>
 #include <cassert>
 #include <cstdio>
+#include <utility>
 #include <vector>
 
 using namespace d2d::game;
@@ -31,7 +32,7 @@ int main() {
     shot.src.a2_min = shot.src.a2_max = 5; shot.src.to_hit = 50; shot.src.level = 5;
     shot.owner = 7; shot.owner_align = 0;
     shot.seed = d2d::rules::Rng{ 99 };
-    std::vector<Missile> missiles{ shot };
+    std::vector<Missile> missiles{ std::move(shot) };
     std::array<Foe, 1> foes{};                                    // the player alone: the shooter isn't a foe
     foes[0].x = foes[0].y = 4.1f; foes[0].alive = true; foes[0].level = 1;
     d2d::rules::Rng rng(7), shooter(1234);

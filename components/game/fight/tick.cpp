@@ -623,7 +623,7 @@ auto Fight::world(bool in_moor, std::uint32_t now_ms, float elapsed, const Crowd
                 // and this side's auras; two sides' Convictions are one state, so the deepest cut stands.
                 for (std::size_t i = 0; i < monsters.size(); ++i)
                     if (auto& monster = monsters[i]; monster.alive() && (monster.in_aura || monster.curse.skill >= 0 || !monster.states.empty() || monster.self_state.skill >= 0)) {
-                        const auto base = monster.target(*game_data).res, now = target_of(i).res;
+                        const auto base = monster.target(*game_data).res, now = target_of(i, monster.align != 2).res;   // none on its side
                         for (std::size_t k = 0; k < 6; ++k) monster.res_cut[k] = std::min(monster.res_cut[k], now[k] - base[k]);
                     }
                 for (std::size_t k = 0; k < actor->pets.size(); ++k) {
@@ -786,12 +786,19 @@ auto Fight::world(bool in_moor, std::uint32_t now_ms, float elapsed, const Crowd
 
 // A monster as a foe of the monsters' side's blows and shots (a converted or confused one's, a revived pet's): its
 // swing, armor, block and resistances, its unit pick (Diablo's), its cold (state 0xb).
-auto Fight::monster_foe(Monster& monster, std::uint32_t now_ms) const -> Foe {
-        const auto target = monster.target(*game_data);
+auto Fight::monster_foe(Monster& monster, std::uint32_t now_ms) -> Foe {
+        // Its curse, cries and the auras over it count whoever strikes it: stats on the unit, which FUN_0057be00 reads
+        // as the defender's total (FUN_00625480, 0x57be11); a curse's value as FUN_005c3540 stored it (target_of). The
+        // player's own enemy auras don't reach one on the player's side (alignment 2).
+        const std::less<const Monster*> before;
+        const bool held = !monsters.empty() && !before(&monster, monsters.data()) && before(&monster, monsters.data() + monsters.size());
+        const auto target = held ? target_of(std::size_t(&monster - monsters.data()), monster.align != 2, now_ms) : monster.target(*game_data);
         auto fighter = d2d::rules::simple_fighter(monster.stats.a1_min, monster.stats.a1_max, monster.stats.to_hit, target.armor_class);
         fighter.block = target.block;
         fighter.dr_pct = target.res[0];       // its physical resistance (FUN_0057bf80's percent, as player_blow's res[0])
-        for (std::size_t k = 0; k < 4; ++k) fighter.res[k] = std::min(target.res[2 + k], 95);
+        // Its elements' resistances as they are: FUN_0057be00 floors a monster's at -100 with no upper cap (a player's is
+        // capped at 75 + its max, 95 at most), 100 or more immune (combat.md "Resists", tools/emu/sk_resist.py).
+        for (std::size_t k = 0; k < 4; ++k) fighter.res[k] = std::max(target.res[2 + k], -100);
         const auto& type_info = game_data->monsters.types[std::size_t(monster.type)];
         Foe foe{ monster.unit.x, monster.unit.y, monster.stats.level, monster.targetable() && monster.mode != "DT", monster.unit.walking, fighter };
         foe.size = type_info.size; foe.threat = type_info.threat; foe.monster = &monster; foe.id = monster.id; foe.room_stamp = monster.unit.room_stamp;

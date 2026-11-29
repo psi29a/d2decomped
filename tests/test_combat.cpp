@@ -635,7 +635,7 @@ int main(int argc, char** argv) try {
     for (int i = 0; i < 20; ++i) blocked += player_blow(hit, target, 99, rng).blocked;
     assert(blocked >= 15);                                            // every blow that connects
     {   // The physical keeps its 256ths through the resistance (FUN_0057bf80 on the record's fine value; the life stat takes it as is, 0057c852).
-        const auto land_blow = [](const Fighter& attacker, const Target& defender, Rng& dice, Swing with = {}) {
+        const auto land_blow = [](const Fighter& attacker, const Target& defender, Rng& dice, const Swing& with = {}) {
             auto struck = player_blow(attacker, defender, 99, dice, with);
             for (int i = 0; i < 40 && !struck.hit; ++i) struck = player_blow(attacker, defender, 99, dice, with);   // 95 % to hit
             assert(struck.hit);
@@ -678,7 +678,7 @@ int main(int argc, char** argv) try {
 
     {   // Against an undead monster a Blunt weapon adds 50 % and stat 122 its own to the enhanced damage, only
         // when that sum is over 0 (FUN_0057b660, called from FUN_0057b7d0 for a player attacker).
-        const auto land_blow = [](const Fighter& attacker, const Target& defender, Rng& dice, Swing with = {}) {
+        const auto land_blow = [](const Fighter& attacker, const Target& defender, Rng& dice, const Swing& with = {}) {
             auto struck = player_blow(attacker, defender, 99, dice, with);
             for (int i = 0; i < 40 && !struck.hit; ++i) struck = player_blow(attacker, defender, 99, dice, with);
             assert(struck.hit);

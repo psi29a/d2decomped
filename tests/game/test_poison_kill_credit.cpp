@@ -19,6 +19,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <exception>
+#include <utility>
 
 using namespace d2d::game;
 
@@ -51,7 +52,7 @@ int main() try {
         rotter.unit.x = 60.5f; rotter.unit.y = 60.f;
         rotter.hit_points = 1; rotter.stats.hit_points = 100; rotter.stats.level = 1; rotter.stats.exp = 100;
         rotter.poison_rate = 1.0; rotter.poison_until = now + 4000; rotter.poison_owner = owner;
-        world.fight.monsters.push_back(rotter);
+        world.fight.monsters.push_back(std::move(rotter));
         return world.fight.monsters.size() - 1;
     };
     const auto exp_of = [](const Fight::Hero& hero) { return hero.character.stats.values[d2d::d2s::kExp]; };

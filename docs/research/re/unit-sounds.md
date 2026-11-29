@@ -658,6 +658,37 @@ Compound +0x45, Falloff +0x47.) A local game paused under the game menu
 keeps playing sounds: `FUN_0044efa0` still runs the sound tick
 `FUN_00482c20`.
 
+`sample_slot_pick` (`FUN_004dfb50`, the 16 sample slots at `0x7c8a78`,
+0x20 bytes each) first takes a slot with no sound (`+8`), the key at
+`+4` equal to EBX and `FUN_00515710` 0. Failing that, it ranks the
+sounds in the slots with that key with
+`FUN_004b9da0` (ECX sound a, EDX sound b, two stack flags; `ret 8`): 1
+when a's byte `+0x3c` is above b's, 0 below; equal, with the first flag,
+1 when b's float `+0x18` is above a's and 0 below; then, with the second,
+a's u32 `+0x34` above b's gives 1 and below 0; else 1 when b's address is
+below a's (1: a ranks above b). The slot loop (flags 1, 1, `0x4dfba6`)
+keeps the lowest-ranked sound; the new sound (flags 0, 0, `0x4dfbcb`)
+takes its slot only when it ranks above it. Then, with a sample in the
+slot (`+0`), the bumped sound's `+0x41` = `stream_samples_left` of it
+(`0x4dfbdf`, only when the slot has a sound) and `sample_stop` on it
+(`0x4dfbec`); the bumped sound goes to state 2 (`+0x30`), its `+0x2c`
+and the slot's `+8` = 0, and the slot is returned to `FUN_004e01b0`
+(not read here). No candidate, or a new sound that doesn't rank above
+it, returns 0. `FUN_00515710` takes part only in the first pass.
+
+No call, jump or pointer reaches four helpers here (byte scan for the
+address and E8 / E9):
+
+- `FUN_004b9340` (a, b floats, `ret 8`): b when b ≥ a (or unordered),
+  else a: the larger. `FUN_004b9370`: b when b ≤ a, else a: the smaller.
+  `float_clamp` (`FUN_004b93a0`) does both inline.
+- `FUN_004b9640` (ECX id): how many sounds in the `0x7c5458` list are
+  playing (state `+0x30` 1) with that id at `+0x60` of their Sounds.txt
+  record (`sound_row` of the sound's `+4`).
+- `FUN_004b9b80` (ECX a 0x59-byte sound slot, EDX, two stack values;
+  `ret 8`): `+0x49` = its `+0x1c`, `+0x4d` = EDX, `+0x51` = the first
+  value, `+0x55` = their sum, `+0x45` = 1. Nothing traced reads them.
+
 ## In d2d
 
 `tools/sound_coverage.py` lists the base install's sounds d2d can't play yet

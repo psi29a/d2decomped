@@ -293,6 +293,21 @@ writes the core's return back into *edx, and propagates it unchanged
 | `FUN_0041e400` | (thiscall, edx, a0, a1, a2; `ret 0xc`): the variant-2 forwarder to the word-copy core `FUN_0041dce0` (pushes constant 2). 30 bytes. No in-image CALL (data ref in the dispatch table at `0x6cfed0`). |
 
 
+## SCOMP.CPP: the dispatcher forwarder
+
+A stdcall forwarder to the SCOMP.CPP dispatcher core `FUN_0041e720`, which walks
+the same dispatch table (`0x6cfee0`..`0x6cfee4`) as the unpacker and word-copy
+forwarders above. It takes four stack args (a0, a1, a2, a3), loads a0 into EAX
+and a2 into ECX, pushes the five callee slots 0, a3, a2, a1, a0 (the callee sees
+stack[0]=a0, stack[1]=a1, stack[2]=a2, stack[3]=a3, stack[4]=0), calls `FUN_0041e720`
+and propagates its EAX unchanged (`RET 0x10`). 30 bytes. No in-image CALL or data
+ref (XrefsTo: 0).
+
+| Function | What |
+|---|---|
+| `FUN_0041ea20` | (a0, a1, a2, a3; `ret 0x10`): a stdcall forwarder to the SCOMP.CPP dispatcher core `FUN_0041e720`. EAX = a0, ECX = a2, callee stack[0..4] = a0, a1, a2, a3, 0; propagates the core's EAX unchanged. 30 bytes. No in-image CALL or data ref (XrefsTo: 0). |
+
+
 ## PKWARE implode and explode (`0x6b01b0..0x6b1290`)
 
 The library behind `FUN_00415240`'s sector decompression above: its

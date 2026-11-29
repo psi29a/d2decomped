@@ -191,6 +191,9 @@ struct GameData {
     // Decode the levels' tile pixels (the client draws them); a headless
     // server keeps only the tiles' headers and walk flags.
     bool tile_pixels = false;
+    // The install's language id (language.hpp: data\local\use), which names
+    // the LNG, UI and video folders and the font folder.
+    int language = 0;
     std::vector<std::int64_t> exp_next;          // experience.txt: exp for level+1, by level
     std::vector<int> exp_ratio;                  // experience.txt ExpRatio, by level (rules::kill_award)
     int exp_ratio_shift = 10, max_level = 99;    // the MaxLvl row's ExpRatio and Amazon
