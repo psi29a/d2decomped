@@ -252,6 +252,17 @@ The same bar for everyone, people and agents alike.
 - Code: C++ in `components/<name>` (engine and rules) and `apps/` (d2d, the
   launcher), with tests in `tests/`. No one- or two-letter names (clang-tidy
   checks). A known gap gets a `// ponytail:` note saying what's missing.
+- **Move, don't copy.** Zero copies is the aim. A value's last use is a
+  `std::move`, whatever its type. Build an object where it lives
+  (`emplace_back()`, then its fields) instead of copying a finished local
+  in. A record bigger than a few words (`StatSum`, `MonStats`, `Swing`,
+  `Fighter`) comes in by `const&`, and a function that changes it copies
+  it once, inside. A returned local isn't `const` (it couldn't move), a
+  range-for takes `const auto&`, and a ternary names its type instead of
+  `auto`. Tests too: tests/README.md "Moves, a caught main, bounded
+  input". These are most of what Coverity Scan finds after a merge; the
+  maintainer's sweep of it is
+  [.claude/skills/coverity/SKILL.md](.claude/skills/coverity/SKILL.md).
 - **Headers stay lean.** An edit to a header recompiles every file that
   includes it; an edit to a .cpp, that file. A declaration's comment says
   in a line or two what a caller needs; the research behind it (addresses,
