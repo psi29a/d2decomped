@@ -1217,12 +1217,13 @@ auto Fight::monster_auras(std::vector<Foe>& foes, std::uint32_t now_ms) -> void 
             }
             if (skill->etype < 0 || skill->etype > 2 || now_ms < aura_monster.aura_next) continue;
             aura_monster.aura_next = aura_due(*skill, aura_monster.aura_lvl, now_ms);
-            const int low = d2d::rules::elem_damage(game_data->skills, *skill, env, aura_monster.aura_lvl, false) >> 8;
-            const int high = std::max(d2d::rules::elem_damage(game_data->skills, *skill, env, aura_monster.aura_lvl, true) >> 8, low);
+            // FUN_0056e0c0 once a pulse (256ths, on the aura's monster's seed), before the walk:
+            // every player struck takes that roll.
+            const int rolled = d2d::rules::aura_element_roll(d2d::rules::elem_damage(game_data->skills, *skill, env, aura_monster.aura_lvl, false),
+                                                             d2d::rules::elem_damage(game_data->skills, *skill, env, aura_monster.aura_lvl, true), aura_monster.seed);
             for (auto& foe : foes)
                 if (foe.alive && in_range(foe.x, foe.y)) {
-                    // FUN_0056e0c0: low + rand(high - low) on the aura's monster's seed.
-                    const int dealt = std::max(d2d::rules::resisted(low + aura_monster.seed(high - low), foe.fighter.res[std::size_t(skill->etype)]) - foe.fighter.mdr, 0);
+                    const int dealt = std::max(d2d::rules::resisted(rolled >> 8, foe.fighter.res[std::size_t(skill->etype)]) - foe.fighter.mdr, 0);
                     foe.damage += dealt; foe.elemental += dealt;
                     foe.blows.push_back({ dealt, 0, true, 0, dealt });
                     foe.blows.back().striker = aura_monster.id;

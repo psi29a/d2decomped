@@ -1294,7 +1294,11 @@ hooked: `tools/emu/skills_combat_helpers.py`. No d2d comparison.
   Fire's weapon fire — and every enemy in range gets the target state
   with the aurastats (Conviction's resistances and defense) and a hit of
   the skill's element (FUN_0056e0c0 with the mastery; flags 0xd,
-  HitClass +0x134, ResultFlags / HitFlags). **82** Redemption.
+  HitClass +0x134, ResultFlags / HitFlags). The element is rolled once a
+  pulse, before the walk (0x5cf5d5 then 0x5cf64e; do 81 0x5d0b5b then
+  0x5d0bd4), even with no unit in range: min + FUN_0045c3e0(owner +0x20,
+  max - min) in 256ths, and every unit struck takes that roll
+  (`rules::aura_element_roll`, `tools/emu/aura_roll.py`). **82** Redemption.
 - An aura's mana (FUN_00644b10, skill and level on the stack): Skills.txt
   +0x18a mana plus +0x18c lvlmana x (lvl - 1), shifted by +0x188
   manashift, in 256ths; no minmana floor (`rules::mana_formula`). In 1.14d

@@ -335,6 +335,13 @@ int knockback_calc(bool player_or_hireling, bool boss, bool champion_or_unique) 
 // above 0 (0x5d327b, 0x5d5b7b JLE); below it knocks back.
 bool knockback_roll(int chance, Rng& seed) { return chance > 0 && int(seed(100)) < chance; }
 
+// FUN_0056e0c0: the element's min (FUN_00644d50) and max (FUN_00644e40),
+// 256ths with the mastery, then min + FUN_0045c3e0(owner +0x20, max - min)
+// (0x56e12a..0x56e148). Do 66 (FUN_005cf3a0) and do 81 (FUN_005d0920) call
+// it once a pulse, before their walk over the units in range (0x5cf5d5 /
+// 0x5cf64e, 0x5d0b5b / 0x5d0bd4), even with none in range. tools/emu/aura_roll.py.
+int aura_element_roll(int elo, int ehi, Rng& seed) { return elo + seed(ehi - elo); }
+
 // FUN_0056e520 (Skills.cpp line 0x12ab): a stat list with flags 4 hung on the
 // unit, its attackrate (0x44) the value, then the unit re-rated
 // (FUN_00623f50). SetMode (FUN_00624690 -> FUN_006272e0) frees flags-4 lists

@@ -497,6 +497,10 @@ int skill_tohit(const SkillTables& skill_tables, const Skill& skill, const CalcE
 int knockback_calc(bool player_or_hireling, bool boss, bool champion_or_unique);
 // A knockback at `chance` %: rand(100) on the caster's seed below it; no draw at 0 or less.
 bool knockback_roll(int chance, Rng& seed);
+// An enemy aura's element for one pulse, in 256ths: min + rand(max - min)
+// on the aura's owner's seed (no draw when max <= min). Every unit the
+// pulse strikes takes this one roll.
+int aura_element_roll(int elo, int ehi, Rng& seed);
 // The attackrate (stat 68) a skill's server start puts on its user until the next mode change: Dragon
 // Tail's Param4 (-40), the Bash family's calc3 (empty in the shipped rows); 0 for any other start.
 int start_attack_rate(const SkillTables& skill_tables, const Skill& skill, const CalcEnv& env, int lvl);
