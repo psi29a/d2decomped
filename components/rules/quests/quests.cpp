@@ -23,6 +23,18 @@ namespace d2d::rules {
 // player's seed +0x20, 0x596b23); otherwise block Step % 3 + 2, inline on
 // the same seed (0x596b48). tools/emu/flavie_talk.py.
 int flavie_block(bool warn, Rng& player_seed) { return warn ? player_seed(2) : 2 + int(player_seed.next() % 3); }
+
+// The save loader (FUN_00532be0, after "Woo!" version 6) copies each
+// difficulty's 96 bytes with FUN_0065c4d0(dst, src, 0x60, 1): for bit k =
+// 14, 30, .. while k < 0x2ae (quest words 0..41) it clears bits k - 1 and k
+// (13, 14) and sets k + 1 (15) when bit k - 13 (1) is set. tools/emu/quest_load.py.
+void quest_bits_loaded(QuestBits& quest_bits) {
+    for (int word = 0; 14 + 16 * word < 0x2ae; ++word) {
+        quest::set(quest_bits, word, 13, false);
+        quest::set(quest_bits, word, 14, false);
+        if (quest::bit(quest_bits, word, 1)) quest::set(quest_bits, word, 15);
+    }
+}
 namespace quest {
 
 bool bit(const QuestBits& quest_bits, int quest, int bit) {

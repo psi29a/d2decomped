@@ -33,6 +33,9 @@ inline constexpr std::size_t kQuestLogCount = 41;
 inline constexpr std::size_t kQuestFlagCount = QuestBits{}.size() / 2;
 using QuestLogStates = std::array<std::uint8_t, kQuestLogCount>;
 using QuestGameFlags = std::array<std::uint16_t, kQuestFlagCount>;
+// A difficulty's quest words as a game takes them from the save: quests
+// 0..41 lose bits 13 and 14 and take bit 15 where bit 1 is set.
+void quest_bits_loaded(QuestBits& quest_bits);
 // Quest word `quest`'s flag `bit`: tested, set or cleared.
 namespace quest {
 [[nodiscard]] bool bit(const QuestBits& quest_bits, int quest, int bit);
