@@ -12,7 +12,9 @@
 #include <world.hpp>
 
 #include <algorithm>
+#include <array>
 #include <cassert>
+#include <cstddef>
 #include <cstdio>
 #include <cstdlib>
 #include <exception>
@@ -69,7 +71,79 @@ int main() try {
             return 1;
         }
     }
-    std::printf("OK: %zu rooms past the near list, made depth first one each 5 frames (FUN_0061b390, FUN_0061b920)\n", ring.size());
+
+    // Per-act rings (FUN_0044c790 -> FUN_0061b920 on each act): arriving in Act 2
+    // Rocky Waste keeps Act 1's ring, countdown and made count untouched, and both
+    // acts step independently.
+    {
+        auto multi_data = load_game_data(mpq_dir, patch ? fs::path(patch) : fs::path{}, 0x1234);
+        assert(multi_data && multi_data->patched);
+        const auto* act1_level = multi_data->level(d2d::rules::level_ids::kBloodMoor);
+        const auto* act2_level = multi_data->level(d2d::rules::level_ids::kRockyWaste);
+        assert(act1_level && !act1_level->rooms.empty() && act2_level && !act2_level->rooms.empty());
+        const auto [act1_x, act1_y] = act1_level->nearest_free(float(act1_level->ds1.width()) / 2, float(act1_level->ds1.height()) / 2);
+        const auto [act2_x, act2_y] = act2_level->nearest_free(float(act2_level->ds1.width()) / 2, float(act2_level->ds1.height()) / 2);
+        Spawning multi = start_spawning(*multi_data, 0);
+        player_moved(*multi_data, multi, *act1_level, act1_x, act1_y, true);
+        const auto act1_list = multi.client_rings[0].list;
+        assert(!act1_list.empty() && multi.client_rings[1].list.empty());
+        const std::array<RoomPosition, 1> act1_only{ RoomPosition{ act1_level, act1_x, act1_y } };
+        for (int step = 0; step < 3; ++step) step_client_ring(*multi_data, multi, act1_only);
+        assert(multi.client_rings[0].made == 0 && multi.client_rings[0].countdown == 3);
+        // Second player arrives in Act 2: Act 1's ring and countdown stay untouched.
+        player_moved(*multi_data, multi, *act2_level, act2_x, act2_y, true);
+        assert(multi.client_rings[0].list == act1_list && multi.client_rings[0].made == 0 && multi.client_rings[0].countdown == 3);
+        const auto act2_list = multi.client_rings[1].list;
+        assert(!act2_list.empty() && multi.client_rings[1].made >= 2 && multi.client_rings[1].countdown == 5);
+        const std::array<RoomPosition, 2> both_acts{ RoomPosition{ act1_level, act1_x, act1_y }, RoomPosition{ act2_level, act2_x, act2_y } };
+        const auto act_made = [&](const std::pair<const Level*, std::size_t>& entry) {
+            const auto found = multi.levels.find(entry.first);
+            return found != multi.levels.end() && std::ranges::contains(found->second.client_order, entry.second);
+        };
+        int act1_first = -1, act2_first = -1;
+        for (int frame = 1; frame <= 8; ++frame) {
+            step_client_ring(*multi_data, multi, both_acts);
+            if (act1_first < 0 && act_made(act1_list.front())) act1_first = frame;
+            if (act2_first < 0 && act_made(act2_list.front())) act2_first = frame;
+        }
+        assert(act1_first == 3 && act2_first == 6);
+    }
+
+    // Two players in the same act: the second player's player_moved does not wipe
+    // the first player's depth-2 rooms, and step_client_ring retains their union
+    // and prunes rooms that fall past depth 2 when a player leaves.
+    {
+        auto same_data = load_game_data(mpq_dir, patch ? fs::path(patch) : fs::path{}, 0x1234);
+        assert(same_data && same_data->patched);
+        const auto* moor_level = same_data->level(d2d::rules::level_ids::kBloodMoor);
+        const auto* plains_level = same_data->level(d2d::rules::level_ids::kColdPlains);
+        assert(moor_level && !moor_level->rooms.empty() && plains_level && !plains_level->rooms.empty());
+        const auto [moor_x, moor_y] = moor_level->nearest_free(float(moor_level->ds1.width()) / 2, float(moor_level->ds1.height()) / 2);
+        const auto [plains_x, plains_y] = plains_level->nearest_free(float(plains_level->ds1.width()) / 2, float(plains_level->ds1.height()) / 2);
+        Spawning same_act = start_spawning(*same_data, 0);
+        player_moved(*same_data, same_act, *moor_level, moor_x, moor_y, true);
+        const auto moor_ring = same_act.client_rings[0].list;
+        assert(!moor_ring.empty());
+        player_moved(*same_data, same_act, *plains_level, plains_x, plains_y, true);
+        const auto plains_first = near_rooms(*same_data, *plains_level, plains_x, plains_y);
+        for (const auto& entry : moor_ring) {
+            const bool in_plains_depth1 = std::ranges::contains(plains_first, std::pair{ entry.first, int(entry.second) });
+            assert(in_plains_depth1 || std::ranges::contains(same_act.client_rings[0].list, entry));
+        }
+        const std::array<RoomPosition, 2> both_in_act1{ RoomPosition{ moor_level, moor_x, moor_y }, RoomPosition{ plains_level, plains_x, plains_y } };
+        step_client_ring(*same_data, same_act, both_in_act1);
+        assert(same_act.client_rings[0].list.size() >= moor_ring.size());
+        // Leaving Blood Moor prunes rooms that are no longer depth 2 for Cold Plains.
+        const std::array<RoomPosition, 1> plains_only{ RoomPosition{ plains_level, plains_x, plains_y } };
+        step_client_ring(*same_data, same_act, plains_only);
+        assert(std::ranges::any_of(moor_ring, [&](const auto& entry) {
+            return !std::ranges::contains(same_act.client_rings[0].list, entry);
+        }));
+        for (const auto& entry : same_act.client_rings[0].list)
+            assert(!std::ranges::contains(plains_first, std::pair{ entry.first, int(entry.second) }));
+    }
+
+    std::printf("OK: %zu rooms past the near list, per-act and multi-player rings (FUN_0061b390, FUN_0061b920)\n", ring.size());
     return 0;
 } catch (const std::exception& error) {
     std::printf("FAIL: %s\n", error.what());

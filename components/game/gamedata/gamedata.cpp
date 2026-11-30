@@ -608,6 +608,9 @@ std::vector<std::pair<const Level*, std::size_t>> player_moved(const GameData& g
     // shared edge depend on which rooms are up already (relevel).
     std::vector<const Level*> moved;
     std::vector<std::pair<const Level*, std::size_t>> batch_from;   // where this move's batch starts in client_order
+    auto ring_act = [](int level_id) {
+        return std::size_t(std::clamp(d2d::rules::level_ids::act_of(level_id), 0, 4));
+    };
     auto bring_up = [&](const Level* which, std::size_t index) {
         auto& state = spawning.levels[which];
         if (state.live.size() != room_count(*which)) state.live.resize(room_count(*which));
@@ -620,8 +623,9 @@ std::vector<std::pair<const Level*, std::size_t>> player_moved(const GameData& g
         spawning.room_order.push_back({ which, index });
         auto& client = state.client_order;
         if (!std::ranges::contains(client, index)) {      // FUN_0061b2d0 makes the client's room1: +0x98 counts it, +0x45c back to 5
-            ++spawning.client_made;
-            spawning.client_ring_countdown = 5;
+            auto& act_ring = spawning.client_rings[ring_act(which->id)];
+            ++act_ring.made;
+            act_ring.countdown = 5;
         }
         auto from = std::ranges::find(batch_from, which, &std::pair<const Level*, std::size_t>::first);
         if (from == batch_from.end()) from = batch_from.insert(batch_from.end(), { which, client.size() });
@@ -657,9 +661,8 @@ std::vector<std::pair<const Level*, std::size_t>> player_moved(const GameData& g
     // The client draws further out (drlg.md "Entering a room"): FUN_0061b390 walks the near list three deep, and
     // every room first reached at depth 2 (a near room's near list, whichever level it's of) goes on the act's
     // status-2 list at its tail (FUN_0061bb10 -> FUN_0061b210); the depth-1 rooms leave it for status 1, and a room
-    // past depth 2 for status 3. The client's frame brings them up (step_client_ring), the list from its head in
-    // that depth-first order (live Lut Gholein: the 5x5 block).
-    // ponytail: one list for the game (game.exe keeps one per act), filled by whichever player moved last.
+    // past depth 2 for status 3. Kept per act (Spawning::client_rings); step_client_ring prunes rooms past depth 2
+    // across all players in each active act so one player's move never wipes another's depth-2 rooms.
     {
         const auto first = near_list(game_data, level, room);
         const auto known = [](const std::vector<NearRoom>& rooms, const NearRoom& candidate) {
@@ -669,8 +672,8 @@ std::vector<std::pair<const Level*, std::size_t>> player_moved(const GameData& g
         for (const auto& near_room : first)
             for (const auto& further : near_list(game_data, *near_room.level, near_room.room))
                 if (!known(first, further) && !known(ring, further)) ring.push_back(further);
-        auto& list = spawning.client_ring;
-        std::erase_if(list, [&](const auto& entry) { return !known(ring, NearRoom{ entry.first, int(entry.second), {} }); });
+        auto& list = spawning.client_rings[ring_act(level.id)].list;
+        std::erase_if(list, [&](const auto& entry) { return known(first, NearRoom{ entry.first, int(entry.second), {} }); });
         for (const auto& further : ring) {
             const std::pair entry{ further.level, std::size_t(further.room) };
             if (!std::ranges::contains(list, entry)) list.push_back(entry);
@@ -685,36 +688,70 @@ std::vector<std::pair<const Level*, std::size_t>> player_moved(const GameData& g
     return grown;
 }
 
-// FUN_0061b920, once a client frame (FUN_0044c790): with two or more room1s
-// made since the last frame (+0x98) it only clears the count. Else, each 5th
-// frame (+0x45c, 5 on the client), it walks the status-2 list from the
-// cursor (+0x460; the head when that room left status 2) and makes the
-// first room without a room1 (FUN_0061b190, which counts +0x98); the walk
-// stops once +0x98 is 1, so with one made already only the cursor's room is
-// tried. The cursor stays on the room after the last one looked at (past
-// the tail: the list's own node at act +0x278, which walks as the head).
-void step_client_ring(const GameData& game_data, Spawning& spawning) {
-    if (spawning.client_made >= 2) { spawning.client_made = 0; return; }
-    if (--spawning.client_ring_countdown != 0) return;
-    spawning.client_ring_countdown = 5;
-    auto& list = spawning.client_ring;
-    if (list.empty()) { spawning.client_made = 0; return; }   // the walk meets only the list's own node (act +0x278)
-    std::size_t start = 0;
-    if (spawning.client_ring_cursor)
-        if (const auto found = std::ranges::find(list, *spawning.client_ring_cursor); found != list.end()) start = std::size_t(found - list.begin());
-    std::size_t walk = start;
-    do {
-        const auto [level, room] = list[walk];
-        auto& state = spawning.levels[level];
-        if (!std::ranges::contains(state.client_order, room)) {
-            state.client_order.push_back(room);
-            ++spawning.client_made;
-            relevel(const_cast<Level&>(*level), state.order, &game_data, &spawning);   // GameData owns its levels mutable
+// FUN_0061b920, once a client frame per active act (FUN_0044c790 -> FUN_0061aa90 -> FUN_0061b920):
+// with two or more room1s made since the last frame (+0x98) it only clears the count. Else, each 5th
+// frame (+0x45c, 5 on the client), it walks the status-2 list from the cursor (+0x460; the head when
+// that room left status 2) and makes the first room without a room1 (FUN_0061b190, which counts +0x98);
+// the walk stops once +0x98 is 1, so with one made already only the cursor's room is tried. The cursor
+// stays on the room after the last one looked at (past the tail: the list's own node at act +0x278,
+// which walks as the head).
+void step_client_ring(const GameData& game_data, Spawning& spawning, std::span<const RoomPosition> players) {
+    auto step_one = [&](Spawning::ClientRing& ring) {
+        if (ring.made >= 2) { ring.made = 0; return; }
+        if (--ring.countdown != 0) return;
+        ring.countdown = 5;
+        auto& list = ring.list;
+        if (list.empty()) { ring.made = 0; return; }   // the walk meets only the list's own node (act +0x278)
+        std::size_t start = 0;
+        if (ring.cursor)
+            if (const auto found = std::ranges::find(list, *ring.cursor); found != list.end()) start = std::size_t(found - list.begin());
+        std::size_t walk = start;
+        do {
+            const auto [level, room] = list[walk];
+            auto& state = spawning.levels[level];
+            if (!std::ranges::contains(state.client_order, room)) {
+                state.client_order.push_back(room);
+                ++ring.made;
+                relevel(const_cast<Level&>(*level), state.order, &game_data, &spawning);   // GameData owns its levels mutable
+            }
+            walk = (walk + 1) % list.size();
+        } while (walk != start && ring.made < 1);
+        ring.cursor = list[walk];
+        ring.made = 0;
+    };
+    if (players.empty()) {
+        for (auto& ring : spawning.client_rings)
+            if (!ring.list.empty() || ring.made > 0) step_one(ring);
+        return;
+    }
+    const auto known = [](const std::vector<NearRoom>& rooms, const NearRoom& candidate) {
+        return std::ranges::any_of(rooms, [&](const NearRoom& other) { return other.level == candidate.level && other.room == candidate.room; });
+    };
+    std::array<bool, 5> active{};
+    std::array<std::vector<NearRoom>, 5> depth1;
+    for (const auto& player : players) {
+        if (!player.level) continue;
+        const int room = room_holding(room_rects(*player.level), *player.level, player.cell_x, player.cell_y);
+        if (room < 0) continue;
+        const auto act = std::size_t(std::clamp(d2d::rules::level_ids::act_of(player.level->id), 0, 4));
+        active[act] = true;
+        for (const auto& near_room : near_list(game_data, *player.level, room))
+            if (!known(depth1[act], near_room)) depth1[act].push_back(near_room);
+    }
+    for (std::size_t act = 0; act < active.size(); ++act) {
+        if (!active[act]) continue;
+        std::vector<NearRoom> depth2;
+        for (const auto& near_room : depth1[act])
+            for (const auto& further : near_list(game_data, *near_room.level, near_room.room))
+                if (!known(depth1[act], further) && !known(depth2, further)) depth2.push_back(further);
+        auto& ring = spawning.client_rings[act];
+        std::erase_if(ring.list, [&](const auto& entry) { return !known(depth2, NearRoom{ entry.first, int(entry.second), {} }); });
+        for (const auto& further : depth2) {
+            const std::pair entry{ further.level, std::size_t(further.room) };
+            if (!std::ranges::contains(ring.list, entry)) ring.list.push_back(entry);
         }
-        walk = (walk + 1) % list.size();
-    } while (walk != start && spawning.client_made < 1);
-    spawning.client_ring_cursor = list[walk];
-    spawning.client_made = 0;
+        step_one(ring);
+    }
 }
 
 std::vector<std::pair<const Level*, std::size_t>> sweep_idle_rooms(const GameData& game_data, Spawning& spawning,
