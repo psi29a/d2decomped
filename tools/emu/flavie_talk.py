@@ -39,11 +39,11 @@ class Harness:
         self.record, self.den, self.args = e.alloc(0x100), e.alloc(0x40), e.alloc(0x40)
         self.game, self.npc, self.player = e.alloc(0x100), e.alloc(0x40), e.alloc(0x100)
         self.data, self.words = e.alloc(0x40), e.alloc(0x80)
-        e.w32(self.npc + 4, 0x10A)
+        e.view("unit", self.npc)["class"] = 0x10A
         e.w32(self.args, self.game)
         e.w32(self.args + 8, self.npc)
         e.w32(self.args + 0xC, self.player)
-        e.mu.mem_write(self.game + 0x6D, bytes([1]))
+        e.view("game", self.game).difficulty = 1
         e.w32(self.data + 0x10 + 4, self.words)
         self.sent = []
         e.hook(0x543640, lambda _e: self.den, 0)
