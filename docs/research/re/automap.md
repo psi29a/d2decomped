@@ -275,9 +275,10 @@ the three pushed arguments for the draw `FUN_00502320`, `ret 0xc`) less 0x10;
 `FUN_0045a190` draws nothing for difficulty 0 and for 1 / 2 formats 0x1057
 with 0x1423 / 0x1422 (`FUN_00526800` its lengths, 299 or more is the assert
 at 0xb2a). The string table, the difficulty read and the two text calls are
-stubbed; d2d's lines (`session/view.cpp`) agree. `FUN_0045a050` (the level
-name) and `FUN_0045a120` (the host's IP) are not traced beyond the callees
-above.
+stubbed; d2d's lines (`session/view.cpp`) agree. `tools/emu/automap_hud_helpers.py
+--exe /path/to/Game.exe --mutation-check` checks `FUN_0044b7c0`, `FUN_0044b7f0`,
+`FUN_00453e70`, `FUN_00459150`, `FUN_0045a050` and `FUN_0045a120` on synthetic
+state with callees hooked (20 cases, 14 mutations; no d2d parity claim).
 
 ## Saved maps (`Name.map`, `Name.ma0`..`ma3`)
 
