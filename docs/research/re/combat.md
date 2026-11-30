@@ -1040,17 +1040,26 @@ of life) / length, [0xc] cold length, [0xd] freeze length.
   and its requirements are met, else to the inventory; the corpse goes
   when nothing's left on it.
   The worn pass (`FUN_00562f30`): body locations 1..12 of the corpse, in
-  order, passes repeated while one moved something. An item whose
-  requirements pass (`FUN_0062eaf0`) goes to `FUN_0055f2d0(player, item,
-  &A, &B, &loc)`, A the player's item at its location, B the one at the
-  other side's (`FUN_0055f240`: 4 <-> 5, 6 <-> 7 the rings, 0xb <-> 0xc).
-  Both free: it fits. Both taken: no. A taken, B free (0x55f32f..): it
-  goes to the other side instead, with A as its pair. For a hand the pair
-  is then checked (a bow with what it Shoots, a quiver only with its bow,
-  two weapons only for a Barbarian (class 4) or an Assassin with two claws
-  (type 0x43), else one weapon; a monster unit (the merc) any two); a ring
-  needs nothing more. No: to the inventory now (`FUN_005600a0`); fits:
-  worn (event 4, `FUN_00543d80`).
+  order, passes repeated while one moved something (`0x562f70..0x563179`;
+  `tools/emu/corpse_pickup_passes.py`). An item short of its requirements
+  (`FUN_0062eaf0`) stays on the corpse for the next pass so a later slot's
+  `+Str`/`+Dex` can unlock it; one whose requirements pass goes to
+  `FUN_0055f2d0(player, item, &A, &B, &loc)`, A the player's item at its
+  location, B the one at the other side's (`FUN_0055f240`: 4 <-> 5,
+  6 <-> 7 the rings, 0xb <-> 0xc). Both free: it fits. Both taken: no.
+  A taken, B free (0x55f32f..): it goes to the other side instead, with A
+  as its pair. For a hand the pair is then checked (a bow with what it
+  Shoots, a quiver only with its bow, two weapons only for a Barbarian
+  (class 4) or an Assassin with two claws (type 0x43), else one weapon;
+  a monster unit (the merc) any two); a ring needs nothing more. Active
+  slots 1..10 (`mode 3`) run `FUN_0063d1d0` and apply item stats
+  (`FUN_0055c2c0`); weapon-switch slots 11..12 (`mode 4`, `0x5630fa`)
+  skip both. Blocked: to the inventory now (`FUN_005600a0`); fits: worn
+  (event 4, `FUN_00543d80`). Phase 2 (`0x56319d..0x563335`) then walks
+  whatever remains (still-unwearable worn gear and any held cursor item),
+  first trying auto-equip (`FUN_00562e00`) and belt (`FUN_0062bad0` /
+  `FUN_0063c790`) while one moved, then the inventory grid
+  (`FUN_005600a0`), and ends with `FUN_0055dbc0`.
 - **Saving:** the d2s keeps a corpse list after the player's items ("JM",
   count, then 12 bytes and an item list each; `FUN_00533850` makes them
   again on joining).
@@ -1084,9 +1093,8 @@ of life) / length, [0xc] cold length, [0xd] freeze length.
 d2d: `World::death_penalty` / `make_corpse` / `take_corpse_items`
 (server.hpp), the View's `corpses` (drawn lying, clickable as -3000 - k),
 d2s `parse_corpse` / `write_save(..., corpse)`.
-ponytail: the gold pile isn't split; requirements aren't checked when
-items go back; a saved corpse lies by the camp's start (the save's x / y
-aren't read); goldlost isn't kept.
+ponytail: the gold pile isn't split; a saved corpse lies by the camp's
+start (the save's x / y aren't read); goldlost isn't kept.
 
 ## A unit's hit records — unit +0xac (SUnitDmg.cpp)
 
