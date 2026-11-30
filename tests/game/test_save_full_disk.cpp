@@ -32,10 +32,12 @@
 namespace fs = std::filesystem;
 using namespace d2d::game;
 
+#ifndef _WIN32
 static std::vector<char> read_all(const fs::path& path) {
     std::ifstream stream(path, std::ios::binary);
     return { std::istreambuf_iterator<char>(stream), {} };
 }
+#endif
 
 int main() try {
 #ifdef _WIN32
