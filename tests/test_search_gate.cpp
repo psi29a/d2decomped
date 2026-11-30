@@ -2,7 +2,8 @@
 // test-links: rules
 // When a click's own target search runs: rules::skill_search_goes against game.exe's
 // FUN_00467880 run by its own code (tools/emu/search_gate.py writes the cases): a held
-// frame of the left button without shift while the player walks runs no search.
+// frame of the left button without shift while the player walks runs no search. SearchEnemyXY's `near`
+// (rules::search_near): shift, or the right button with no target.
 #include <click_spot.hpp>
 
 #include <cassert>
@@ -27,6 +28,11 @@ int main() try {
     }
     std::printf("%zu cases, %d differ\n", sizeof(cases) / sizeof(cases[0]), differ);
     assert(differ == 0);
+    // FUN_004621d0's `near` (read at its FUN_00467880 call): shift, or the right button (flag 2) with no target.
+    assert(search_near(kClickPress | kClickLeft | kClickShift, false) && search_near(kClickPress | kClickShift, true));
+    assert(!search_near(kClickPress | kClickLeft, false) && !search_near(kClickHeld | kClickLeft, false));
+    assert(search_near(kClickPress, false) && search_near(kClickHeld, false));   // the right button's press and held frame
+    assert(!search_near(kClickPress, true));                                      // with a target: none
     return differ == 0 ? 0 : 1;
 } catch (const std::exception& error) {
     std::fprintf(stderr, "test_search_gate: %s\n", error.what());
