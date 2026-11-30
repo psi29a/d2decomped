@@ -2592,11 +2592,14 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
                 } else if (cast->srvdofunc == ServerDoFunction::kCurse) {
                     // do 30 (FUN_005c37c0) from a monster: its curse on each of
                     // the player's side within aurarangecalc subtiles of the
-                    // target's spot (FUN_0056e780, enemies only), the newest in
-                    // place of the last (Fight::curses, a pet's Pet::curse).
+                    // target's spot (FUN_0056e780, enemies only: each unit's
+                    // subtile against the spot's, rules::area_reach), the newest
+                    // in place of the last (Fight::curses, a pet's Pet::curse).
                     const int radius = d2d::rules::eval_calc(game_data.skills, cast->aurarange, {}, monster.skill, lvl);
+                    const auto subtile = [](float cells) { return int(std::floor(cells * 5)); };
                     for (auto& near_foe : foes)
-                        if (near_foe.alive && !near_foe.monster && !foe.monster && std::hypot(near_foe.x - foe.x, near_foe.y - foe.y) * 5 <= float(radius))
+                        if (near_foe.alive && !near_foe.monster && !foe.monster
+                            && d2d::rules::area_reach(subtile(near_foe.x) - subtile(foe.x), subtile(near_foe.y) - subtile(foe.y), radius))
                             near_foe.cursed = { monster.skill, lvl };
                 } else if (cast->srvdofunc == ServerDoFunction::kNova) {
                     const auto ring = game_data.missiles.find(cast->srvmissilea);
@@ -2626,9 +2629,12 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
                     const int curse_index = monster.seed(5);
                     const int curse = d2d::rules::kMonsterCurses[std::size_t(curse_index)];
                     const auto* cursed = game_data.skills.get(curse);
+                    // FUN_0056e780 too (0x5ce4c1): by subtiles round the target's.
                     const int radius = cursed ? d2d::rules::eval_calc(game_data.skills, cursed->aurarange, {}, curse, lvl) : 0;
+                    const auto subtile = [](float cells) { return int(std::floor(cells * 5)); };
                     for (auto& near_foe : foes)
-                        if (near_foe.alive && !near_foe.monster && !foe.monster && std::hypot(near_foe.x - foe.x, near_foe.y - foe.y) * 5 <= float(radius))
+                        if (near_foe.alive && !near_foe.monster && !foe.monster
+                            && d2d::rules::area_reach(subtile(near_foe.x) - subtile(foe.x), subtile(near_foe.y) - subtile(foe.y), radius))
                             near_foe.cursed = { curse, lvl, curse_index };
                 } else if (cast->srvdofunc == ServerDoFunction::kCorpseExplosion) {
                     // do 55 (FUN_005c4df0, the Necromancer's too) at the corpse its
