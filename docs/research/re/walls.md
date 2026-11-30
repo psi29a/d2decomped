@@ -42,8 +42,20 @@ flag 4 as it makes the tile (`FUN_0066dc50`): the DS1 word's bit 3
 (0x8), its bit 26 (0x4000000, which sets 0x20c), or the DT1 tile's
 material flags (+6, `FUN_00604bc0`) bit 0.
 
+The draw (`FUN_004df1c0`) steps the alpha as (to − from) × (t − end + 500)
+/ 500 + from, flags an alpha of 0 0x400 (not drawn), and hands an alpha of
+0xff to driver +0x9c, any other to +0xa0 with it. That driver's block
+callback (`FUN_004f84f0`, table 0x72da60 +0x18) lights each pixel and blends
+it as T[screen][lit] through the PL2 alpha table the alpha picks: 0xc0 up
+table 0 (three quarters of the tile), 0x80 up table 1 (half), 0x40 up table
+2 (a quarter), nothing under 0x40. So a fading wall shows three quarters,
+then half: two steps, not a smooth blend. The area tested is that of the
+room whose wall list holds the tile (`FUN_004dd180`'s room argument to
+`FUN_004dd060`).
+
 d2d: `wall_alpha` in `render_world`, over `Level::room_areas`
-(drlg `logic_areas`).
+(drlg `logic_areas`), the room from `Level::room_tiles`; the blend in
+`tile_blit.cpp` (`test_tile_blit`).
 
 ## Roofs
 
