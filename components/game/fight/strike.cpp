@@ -454,6 +454,38 @@ auto Fight::update_fighters(std::uint32_t now_ms) -> void {
                                                           skill_status(skill->id, now_ms), panel_unit);   // FUN_004d9fc0: 0, 1, 6, 8 draw
             }
         }
+        pets_recap();
+    }
+
+// The player's pet caps (FUN_00575900): each pet type a skill of the player's
+// names takes the highest petmax (at least 1) of those skills at their
+// levels (FUN_00646ca0), and FUN_00575850 cuts the type's list to it, the
+// first (oldest, FUN_005747b0) going first (FUN_005750e0); the hireling's row
+// (7) is never cut. game.exe runs it as the skills change (a skill point, a state's
+// expiry, FUN_0056bd90's gear and passives pass); a cap depends on the levels
+// alone, so once a frame gives the same pets. tools/emu has no oracle for it:
+// Redivivus's byte-matched source (PlayerPets.cpp, MATCH at 0x575900) read.
+// ponytail: a type no skill of the player's names takes PetType basemax there
+// (0 for the summons); d2d leaves those pets, as a spent item charge's skill
+// reads level 0 here while game.exe keeps the charged skill in the list.
+auto Fight::pets_recap() -> void {
+        if (actor->pets.empty() || !skill_level) return;
+        std::vector<std::pair<std::string, int>> caps;
+        const auto env = calc_env();
+        for (const auto& pet : actor->pets) {
+            const auto* summoned_by = game_data->skills.get(pet.skill);
+            if (!summoned_by || summoned_by->pettype.empty() || summoned_by->pettype == "none" || summoned_by->pettype == "hireable"
+                || std::ranges::contains(caps, summoned_by->pettype, &std::pair<std::string, int>::first)) continue;
+            int cap = 0;
+            for (const auto& row : game_data->skills.rows)
+                if (row.pettype == summoned_by->pettype)
+                    if (const int lvl = skill_level(row.id); lvl > 0) cap = std::max(cap, std::max(d2d::rules::eval_calc(game_data->skills, row.petmax, env, row.id, lvl), 1));
+            if (cap > 0) caps.emplace_back(summoned_by->pettype, cap);
+        }
+        for (const auto& [type, cap] : caps) {
+            auto same = [&](const Pet& pet) { const auto* row = game_data->skills.get(pet.skill); return row && row->pettype == type; };
+            while (std::ranges::count_if(actor->pets, same) > cap) actor->pets.erase(std::ranges::find_if(actor->pets, same));
+        }
     }
 
 auto Fight::calc_env() -> d2d::rules::CalcEnv {
