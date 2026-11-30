@@ -8,7 +8,7 @@ Read from the decompile; no oracle was run for these rows but
 `FUN_0041fba0` (`tools/emu/slog_stamp.py`), `FUN_0041fb80` and
 `FUN_0041fce0` (`tools/emu/slog_helpers.py`), `FUN_00422050`
 (`tools/emu/sbig_reserve_digit.py`), `FUN_004255c0`
-(`tools/emu/sbig_pow_mod.py`), the SHA-1 round steps `FUN_004257f0` (`tools/emu/sha1_round_steps.py`), and the SLog calls
+(`tools/emu/sbig_pow_mod.py`), the SHA-1 round steps `FUN_004257f0`, `FUN_00425770` (`tools/emu/sha1_round_steps.py`), and the SLog calls
 `tools/emu/slog_api.py` lists in its `gaps-runs` line. Re-check with
 `tools/ghidra/fn.py <address>`. The **d2d** column is as in
 [game-frontier.md](game-frontier.md). d2d reads MPQs through StormLib and
@@ -47,6 +47,7 @@ uses the standard library for the rest, so most rows have no counterpart.
 | `FUN_00424e40` | `sbig_delete` | Non-null: `FUN_00421d80`, then freed ("delete"). Callers `FUN_0041d300`, `FUN_00425330`, `d2d_warden_verify_signature`, `FUN_0052a120` | no counterpart (as `sbig_grow_step`) |
 | `FUN_00425150` | `sbig_pow_mod` | base^exp mod m with 2-bit windows: temporaries from the `EAX` pool (`+0x140` its top), the base and its square and cube, then two squarings and a multiply-reduce (`FUN_00424b00`, `FUN_00423dc0`) per two exponent bits. Only caller `FUN_00425330` | no counterpart (as `sbig_grow_step`) |
 | `FUN_004255c0` | `sbig_pow_mod_forward` | stdcall forwarder to the modular-exponentiation core `FUN_00425350` (`sbig_pow_mod`): reads its single stack argument (a number pointer), adds 0x14, pushes it as the core's sole stack argument, and returns the core's EAX unchanged (`RET 0x4`). No callers found in the image (XrefsTo: 0) | no counterpart (as `sbig_pow_mod`) |
+| `FUN_00425770` | `sha1_round_parity_20_39` | SHA-1 round step, rounds 20..39 (c, d on the stack, `e` pointer, `W` pointer, `ecx` = a, `edx` -> b, `RET 0x10`): `*e += rol5(a) + (b ^ c ^ d) + *W + 0x6ed9eba1`; `*b = rol(*b, 30)`, `*W = 0`; returns the W pointer. No callers; the block function `FUN_00425850` has the same constants inline. Run: `cd tools/emu && .venv/bin/python sha1_round_steps.py --exe /path/to/game.exe --mutation-check` | no counterpart (as `sha1_init`) |
 | `FUN_004257f0` | `sha1_round_parity_60_79` | SHA-1 round step, rounds 60..79 (c, d on the stack, `e` pointer, `W` pointer, `ecx` = a, `edx` -> b, `RET 0x10`): `*e += rol5(a) + (b ^ c ^ d) + *W + 0xca62c1d6` (written `− 0x359d3e2a` in the decompile); `*b = rol(*b, 30)`, `*W = 0`; returns the W pointer. No callers; the block function `FUN_00425850` has the same constants inline. Run: `cd tools/emu && .venv/bin/python sha1_round_steps.py --exe /path/to/game.exe --mutation-check` | no counterpart (as `sha1_init`) |
 | `FUN_00425d90` | `sha1_init` | Count 0, state 0x67452301, 0xefcdab89, 0x98badcfe, 0x10325476, 0xc3d2e1f0 (SHA-1). Callers `FUN_0041d300`, `d2d_warden_digest`, `FUN_0051dbf0` | no counterpart: d2d has no Battle.net or Warden client |
 | `FUN_00425dd0` | `sha1_update` | Adds n × 8 to the 64-bit bit count, buffers to 64 bytes at `+0x1c` and runs the block function (`FUN_00425850`) per full block | no counterpart (as `sha1_init`) |
