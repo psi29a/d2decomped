@@ -140,6 +140,27 @@ the cursor's unit (`FUN_00467a10`). Lit: colour the palette's nearest to
 1, the kind by quality (`FUN_00627e70`). The labels are drawn
 (`FUN_005023b0`) after the walk, in placing order.
 
+**The draw** (`FUN_005023b0`, read from the decompile and the call at
+0x4c0c8e: ECX the text, EDX the label's left, then its bottom, colour,
+mode, kind). It sizes its own box from the text, not from the placed
+rect: w = the text's width (`FUN_00501840`) + 8, h = `FUN_005019c0` (the
+font's .tbl byte 10 × `DAT_0072e004` / 10 a line; `FUN_00502c60` sets
+`DAT_0072e004` to 0x10 for the Latin languages, so 16 for Font16, whose
+byte 10 is 10). Its bottom is the label's + 2, kept at least h and at
+most the screen height (`FUN_004f59b0`) − 0x1f; its left is kept in
+0..W − w. The box (`FUN_004f6300`) is left, bottom − h, left + w,
+bottom; the text (`FUN_00501a80`, centred in w, so 4 in) sits on a
+baseline byte 10 × 3 / 10 over the box's bottom. So the drawn box runs
+2 above and 2 below the placed rect.
+
+**When in the frame.** `FUN_00456ee0` calls `FUN_004c0810` near its end
+(while `DAT_007a27f4` is set and `FUN_0045ae90` isn't 3), after the
+automap (`FUN_0045ad60`), the side panels' border (`FUN_00499450`) and
+the panels, and before the hover name (`FUN_00503000`). Both names draw
+over the automap. d2d: `render/ingame.cpp` (`paint_names`) paints them
+after the automap and the border but before its panels; the labels stay
+out of an open panel's columns either way.
+
 Oracle: `tools/emu/show_items_walk.py` runs `FUN_004c0810` itself (the
 walk, `FUN_004c0640`, the hover test) on generated rooms and units;
 `test_show_items_walk` gives d2d's `rules::show_items` the same cases
