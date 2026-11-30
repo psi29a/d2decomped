@@ -29,6 +29,10 @@ namespace {
 // and `rows` once up front: each non-transparent pixel (index 0 is
 // see-through) takes colour_at(x, y, index), x and y in the tile's buffer,
 // blended at alpha_all (or the hole's alpha there). Opaque draws skip the blend.
+// A wall's own alpha under 0xff (a see-through wall's fade: FUN_004df1c0 hands it to driver +0xa0, whose block
+// callback FUN_004f84f0 blends T[screen][lit]): under 0x40 nothing is drawn, else the PL2 alpha table it picks,
+// 0xc0 up three quarters of the tile (table 0, +0x3500), 0x80 up half (table 1), else a quarter (table 2).
+// The roof's hole (d2d's) blends in RGB.
 template <class ColourAt>
 void blit_tile_pixels(std::vector<std::uint8_t>& framebuffer, const d2d::dt1::Tile& tile,
                       int screen_x, int screen_y, int alpha_all, const Hole* hole, Rows rows, ColourAt colour_at) {
@@ -37,6 +41,8 @@ void blit_tile_pixels(std::vector<std::uint8_t>& framebuffer, const d2d::dt1::Ti
     const int y_begin = std::max(0, rows.begin - screen_y), y_end = std::min(std::abs(tile.height), std::min(int(kScreenHeight), rows.end) - screen_y);
     if (x_begin >= x_end) return;
     const bool opaque = !hole && alpha_all >= 255;
+    if (!hole && alpha_all < 0x40) return;
+    const auto table = alpha_all >= 0xc0 ? d2d::palette::Blend::kAlpha75 : alpha_all >= 0x80 ? d2d::palette::Blend::kAlpha50 : d2d::palette::Blend::kAlpha25;
     for (int y = y_begin; y < y_end; ++y) {
         const int pixel_y = screen_y + y;
         const auto* row = tile.pixels.data() + std::size_t(y) * std::size_t(tile.width);
@@ -58,7 +64,10 @@ void blit_tile_pixels(std::vector<std::uint8_t>& framebuffer, const d2d::dt1::Ti
             auto* pixel = line + std::size_t(screen_x + x) * 4;
             const int alpha = hole ? hole->alpha(screen_x + x, pixel_y, alpha_all) : alpha_all;
             if (alpha >= 255) { pixel[0] = colour.r; pixel[1] = colour.g; pixel[2] = colour.b; }
-            else { pixel[0] = std::uint8_t((pixel[0] * (255 - alpha) + colour.r * alpha) / 255); pixel[1] = std::uint8_t((pixel[1] * (255 - alpha) + colour.g * alpha) / 255); pixel[2] = std::uint8_t((pixel[2] * (255 - alpha) + colour.b * alpha) / 255); }
+            else if (!hole) {
+                const auto mixed = d2d::palette::blend(table, d2d::palette::Rgba{ pixel[0], pixel[1], pixel[2], 0xFF }, colour);
+                pixel[0] = mixed.r; pixel[1] = mixed.g; pixel[2] = mixed.b;
+            } else { pixel[0] = std::uint8_t((pixel[0] * (255 - alpha) + colour.r * alpha) / 255); pixel[1] = std::uint8_t((pixel[1] * (255 - alpha) + colour.g * alpha) / 255); pixel[2] = std::uint8_t((pixel[2] * (255 - alpha) + colour.b * alpha) / 255); }
             pixel[3] = 0xFF;
         }
     }

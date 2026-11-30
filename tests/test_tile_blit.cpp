@@ -8,12 +8,14 @@
 #include "common.hpp"
 #include "render/tile_blit.hpp"
 
+#include <blend.hpp>
 #include <dt1.hpp>
 #include <light.hpp>
 #include <palette.hpp>
 
 #include <algorithm>
 #include <array>
+#include <cassert>
 #include <chrono>
 #include <cmath>
 #include <cstddef>
@@ -27,6 +29,18 @@
 #include <vector>
 
 namespace d2d::client::reference {
+
+// A wall's own alpha under 0xff (FUN_004f84f0): none under 0x40, else the PL2 alpha table it picks; a hole's in RGB.
+void mix(std::uint8_t* pixel, d2d::palette::Rgba colour, int alpha, bool holed) {
+    if (alpha >= 255) { pixel[0] = colour.r; pixel[1] = colour.g; pixel[2] = colour.b; return; }
+    if (!holed) {
+        const auto table = alpha >= 0xc0 ? d2d::palette::Blend::kAlpha75 : alpha >= 0x80 ? d2d::palette::Blend::kAlpha50 : d2d::palette::Blend::kAlpha25;
+        const auto mixed = d2d::palette::blend(table, { pixel[0], pixel[1], pixel[2], 0xFF }, colour);
+        pixel[0] = mixed.r; pixel[1] = mixed.g; pixel[2] = mixed.b;
+        return;
+    }
+    pixel[0] = std::uint8_t((pixel[0] * (255 - alpha) + colour.r * alpha) / 255); pixel[1] = std::uint8_t((pixel[1] * (255 - alpha) + colour.g * alpha) / 255); pixel[2] = std::uint8_t((pixel[2] * (255 - alpha) + colour.b * alpha) / 255);
+}
 
 void blit_dt1_tile(std::vector<std::uint8_t>& framebuffer,
                    const d2d::dt1::Tile& tile,
@@ -46,8 +60,8 @@ void blit_dt1_tile(std::vector<std::uint8_t>& framebuffer,
             const auto colour = pal[idx];
             auto* pixel = framebuffer.data() + (std::size_t(pixel_y) * std::size_t(screen_w) + std::size_t(pixel_x)) * 4;
             const int alpha = hole ? hole->alpha(pixel_x, pixel_y, alpha_all) : alpha_all;
-            if (alpha >= 255) { pixel[0] = colour.r; pixel[1] = colour.g; pixel[2] = colour.b; }
-            else { pixel[0] = std::uint8_t((pixel[0] * (255 - alpha) + colour.r * alpha) / 255); pixel[1] = std::uint8_t((pixel[1] * (255 - alpha) + colour.g * alpha) / 255); pixel[2] = std::uint8_t((pixel[2] * (255 - alpha) + colour.b * alpha) / 255); }
+            if (!hole && alpha < 0x40) continue;
+            mix(pixel, colour, alpha, hole != nullptr);
             pixel[3] = 0xFF;
         }
     }
@@ -140,8 +154,8 @@ void blit_dt1_tile_lit(std::vector<std::uint8_t>& framebuffer, const d2d::dt1::T
             const auto col = pals[lvl][idx];
             auto* pixel = framebuffer.data() + (std::size_t(pixel_y) * std::size_t(screen_w) + std::size_t(pixel_x)) * 4;
             const int alpha = hole ? hole->alpha(pixel_x, pixel_y, alpha_all) : alpha_all;
-            if (alpha >= 255) { pixel[0] = col.r; pixel[1] = col.g; pixel[2] = col.b; }
-            else { pixel[0] = std::uint8_t((pixel[0] * (255 - alpha) + col.r * alpha) / 255); pixel[1] = std::uint8_t((pixel[1] * (255 - alpha) + col.g * alpha) / 255); pixel[2] = std::uint8_t((pixel[2] * (255 - alpha) + col.b * alpha) / 255); }
+            if (!hole && alpha < 0x40) continue;
+            mix(pixel, col, alpha, hole != nullptr);
             pixel[3] = 0xFF;
         }
     }
@@ -195,8 +209,8 @@ void blit_dt1_wall_lit(std::vector<std::uint8_t>& framebuffer, const d2d::dt1::T
             const auto col = pals[std::size_t(lvl)][idx];
             auto* pixel = framebuffer.data() + (std::size_t(pixel_y) * std::size_t(screen_w) + std::size_t(pixel_x)) * 4;
             const int alpha = hole ? hole->alpha(pixel_x, pixel_y, alpha_all) : alpha_all;
-            if (alpha >= 255) { pixel[0] = col.r; pixel[1] = col.g; pixel[2] = col.b; }
-            else { pixel[0] = std::uint8_t((pixel[0] * (255 - alpha) + col.r * alpha) / 255); pixel[1] = std::uint8_t((pixel[1] * (255 - alpha) + col.g * alpha) / 255); pixel[2] = std::uint8_t((pixel[2] * (255 - alpha) + col.b * alpha) / 255); }
+            if (!hole && alpha < 0x40) continue;
+            mix(pixel, col, alpha, hole != nullptr);
             pixel[3] = 0xFF;
         }
     }
@@ -264,6 +278,27 @@ int main(int argc, char** argv) try {
     static_assert(wall_in_front(0x80) && !wall_in_front(0xff));
     Random random{ 12345 };
     const auto pals = make_palettes(random);
+    // A see-through wall's alpha picks a PL2 table (FUN_004f84f0): 0xc0 up three quarters of the tile, 0x80 up
+    // half, 0x40 up a quarter, none under 0x40 (no tables installed: the formulas they're built from).
+    {
+        Random fixed{ 7 };
+        const auto tile = make_tile(fixed, 160, -80, 0);
+        const auto& pal = pals[31];
+        const auto first = std::ranges::find_if(tile.pixels, [](std::uint8_t index) { return index != 0; });
+        assert(first != tile.pixels.end());
+        const auto at = std::size_t(first - tile.pixels.begin());
+        const int pixel_x = int(at % std::size_t(tile.width)) + 100, pixel_y = int(at / std::size_t(tile.width)) + 100;
+        const auto pixel_of = [&](int alpha) {
+            std::vector<std::uint8_t> framebuffer(std::size_t(kScreenWidth) * kScreenHeight * 4, 0x40);
+            blit_dt1_tile(framebuffer, tile, pal, 100, 100, alpha);
+            const auto* pixel = framebuffer.data() + (std::size_t(pixel_y) * kScreenWidth + std::size_t(pixel_x)) * 4;
+            return d2d::palette::Rgba{ pixel[0], pixel[1], pixel[2], 0xFF };
+        };
+        assert(pixel_of(0x3f).r == 0x40 && pixel_of(0x3f).g == 0x40);
+        assert(pixel_of(0x40) == d2d::palette::blend(d2d::palette::Blend::kAlpha25, { 0x40, 0x40, 0x40, 0xFF }, pal[*first]));
+        assert(pixel_of(0xa0) == pixel_of(0x80) && pixel_of(0x80) == d2d::palette::blend(d2d::palette::Blend::kAlpha50, { 0x40, 0x40, 0x40, 0xFF }, pal[*first]));
+        assert(pixel_of(0xfe) == d2d::palette::blend(d2d::palette::Blend::kAlpha75, { 0x40, 0x40, 0x40, 0xFF }, pal[*first]));
+    }
     int cases = 0;
     for (int round = 0; round < 3000; ++round) {
         const int width = round % 3 == 0 ? 1068 : int(kScreenWidth);
@@ -278,7 +313,7 @@ int main(int argc, char** argv) try {
         tile.material_flags = random.range(0, 9) == 0 ? 0x100 : 0;
         tile.direction = random.range(0, 5);
         const int screen_x = random.range(-220, width + 20), screen_y = random.range(-300, int(kScreenHeight) + 20);
-        const int alpha = std::array{ 255, 255, 128, 0, 300, 200 }[std::size_t(random.range(0, 5))];
+        const int alpha = std::array{ 255, 96, 128, 0, 300, 200 }[std::size_t(random.range(0, 5))];
         Hole hole;
         for (int count = random.range(1, 2); count > 0; --count) hole.centres.emplace_back(random.range(0, width), random.range(0, int(kScreenHeight)));
         hole.radius = random.range(20, 120);
