@@ -94,6 +94,10 @@ struct Fighter {
     std::array<int, 5> absorb_pct{}, absorb_flat{};
     std::array<int, 4> res{};                       // fire, lightning, cold, poison, %
     int res_magic = 0;                              // magic resist (stat 37), % (a player's capped: make_fighter)
+    // Each one's total (the penalty in) before the -100 floor and the cap, and the cap: FUN_0057be00 floors and caps the
+    // unit's total stat, so a curse's or aura's lowering counts before the cap (add_resist). make_fighter: `res`, no cap.
+    static constexpr int kNoResCap = 1 << 20;
+    std::array<int, 4> res_total{}, res_max{ kNoResCap, kNoResCap, kNoResCap, kNoResCap };
     int plr = 0;                                    // poison length reduced, % (stat 110 + the difficulty's penalty, at most 75)
     bool half_freeze = false, cannot_freeze = false; // stats 118 / 153
     int thorns = 0, thorns_light = 0;               // attackers take (melee)
@@ -106,6 +110,9 @@ struct Fighter {
 // bytes, low quality's 3/4 and ethereal's 3/2 (`thrown`: the throw pair).
 // `fresh`: made this game, not loaded since (FUN_005c2d40's rule for a low one); `throwable` its ItemTypes Throwable.
 std::pair<int, int> weapon_base_damage(int min_byte, int max_byte, bool low, bool ethereal, bool thrown, bool fresh = false, bool throwable = false);
+
+// A state's resistance stat on the fighter (a curse, an aura, a shrine): onto the total, then the floor and the cap.
+void add_resist(Fighter& fighter, std::size_t element, int value);
 
 // Builds the Fighter from the worn weapon / shield, the summed item stats (`sum`.
 Fighter make_fighter(const Tables& tables, const d2d::d2s::Item* weapon, const d2d::d2s::Item* shield,

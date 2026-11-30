@@ -95,6 +95,14 @@ std::pair<int, int> player_to_hit(const Fighter& fighter, const Target& target, 
     return { std::max(int(std::int64_t(attack) * (100 + fighter.ar_pct + swing_ar_pct) / 100), 1), defense };
 }
 
+// FUN_005c3540 stores a player's (and a hireling's) curse or aura value whole; FUN_0057be00 then takes the unit's total
+// stat (FUN_00625480: every state's list in it), adds the penalty, floors at -100 and caps at 75 + the max (95 at most):
+// the lowering counts before the cap.
+void add_resist(Fighter& fighter, std::size_t element, int value) {
+    fighter.res_total[element] += value;
+    fighter.res[element] = std::clamp(fighter.res_total[element], -100, fighter.res_max[element]);
+}
+
 // Builds the Fighter from the worn weapon / shield, the summed item stats
 // (`sum`: everything worn and carried; `weapon_sum`: the weapon and what's
 // socketed in it), the character's stats and class; defense and
@@ -215,7 +223,7 @@ Fighter make_fighter(const Tables& tables, const d2d::d2s::Item* weapon, const d
     fighter.def_melee = int(stat(kArmorClassVsHandToHand)); fighter.def_missile = int(stat(kArmorClassVsMissile));
     fighter.dodge = int(stat(kPassiveDodge)); fighter.avoid = int(stat(kPassiveAvoid)); fighter.evade = int(stat(kPassiveEvade));
     fighter.dr_pct = int(std::min<std::int64_t>(stat(kDamageResist), 50)); fighter.dr_flat = int(stat(kNormalDamageReduction)); fighter.mdr = int(stat(kMagicDamageReduction));
-    fighter.res = res;
+    fighter.res = fighter.res_total = res;
     // Magic (the resist table 0x732980's row 4: stat 37, its max 38, no pierce): FUN_0057be00 gives a player no
     // difficulty penalty on it and caps it at 75 + its max (95 at most), -100 the least.
     fighter.res_magic = int(std::clamp<std::int64_t>(stat(kMagicResist), -100, std::min<std::int64_t>(75 + stat(kMaxMagicResist), 95)));

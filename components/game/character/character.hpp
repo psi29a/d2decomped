@@ -101,6 +101,7 @@ struct PanelStats {
     std::int64_t next = -1, defense = 0;
     std::array<std::int64_t, 4> res{};           // fire, cold, lightning, poison
     std::array<std::int64_t, 4> res_cap{ 75, 75, 75, 75 };   // 75 + max resist, at most 95: gold at it
+    std::array<std::int64_t, 4> res_raw{};       // the total with the penalty, before the -100 floor and the cap (Fighter::res_total)
     // What items and passives add to the character's own stats 0..11
     // (strength .. max stamina, whole points): the panel shows the sum,
     // blue when it's more, red when less (FUN_004a7d00).

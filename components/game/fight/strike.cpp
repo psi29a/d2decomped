@@ -148,6 +148,11 @@ auto Fight::player_fighter(d2d::rules::Fighter* kick ,
         const std::array<int, 4> res{ int(resistances[0]), int(resistances[2]), int(resistances[1]), int(resistances[3]) };
         auto fighter = d2d::rules::make_fighter(game_data->rules, weapon, shield, fighter_stats(sum), weapon_sum, actor->character.stats, gains,
                                           int(actor->character.panel.defense), res, boots, throwing);
+        constexpr std::array<std::size_t, 4> kFromPanel{ 0, 2, 1, 3 };   // the panel's order: fire, cold, lightning, poison
+        for (std::size_t k = 0; k < 4; ++k) {                              // the totals and caps for a state's lowering (add_resist)
+            fighter.res_total[k] = int(actor->character.panel.res_raw[kFromPanel[k]]);
+            fighter.res_max[k] = int(actor->character.panel.res_cap[kFromPanel[k]]);
+        }
         // A missile's record (FUN_0064a930) takes stat 101 when over 0, else stat 59 as it is: no poison_count.
         const auto record_length = [](const d2d::rules::StatSum& stats) { return int(stats[kPoisonOverrideLength] > 0 ? stats[kPoisonOverrideLength] : stats[kPoisonLength]); };
         fighter.record_poison_len = record_length(sum);
@@ -330,12 +335,14 @@ auto Fight::update_fighters(std::uint32_t now_ms) -> void {
         }
         constexpr int kRes[4] = { kFireResist, kLightningResist, kColdResist, kPoisonResist };          // Fighter::res order: fire, lightning, cold, poison
         constexpr std::size_t kPanelRes[4] = { 0, 2, 1, 3 };  // PanelStats::res_cap order: fire, cold, lightning, poison
-        // A resist aura's, shrine's or potion's on top of the panel's (Salvation,
-        // Resist Fire, an antidote, ...), to its cap: 75 + every max resist (the
-        // stat after each), at most 95.
+        // A resist aura's, shrine's, potion's or curse's on the total (Salvation, Resist Fire, an antidote, a
+        // monster's Lower Resist), then the floor and the cap: 75 + every max resist (the stat after each), at
+        // most 95 (FUN_0057be00 caps the total, so gear over the cap holds off a lowering).
         for (std::size_t k = 0; k < 4; ++k)
-            if (const auto value = st_sum[std::size_t(kRes[k])], more = st_sum[std::size_t(kRes[k] + 1)]; value != 0 || more != 0)
-                actor->player_combat.res[k] = int(std::min<std::int64_t>(actor->player_combat.res[k] + value, std::min<std::int64_t>(actor->character.panel.res_cap[kPanelRes[k]] + more, 95)));
+            if (const auto value = st_sum[std::size_t(kRes[k])], more = st_sum[std::size_t(kRes[k] + 1)]; value != 0 || more != 0) {
+                actor->player_combat.res_max[k] = int(std::min<std::int64_t>(actor->character.panel.res_cap[kPanelRes[k]] + more, 95));
+                d2d::rules::add_resist(actor->player_combat, k, int(value));
+            }
         actor->player_combat.sias += int(st_sum[kAttackRate]);   // SIAS, raw (FUN_00623f50 adds stat 68 as it is)
         actor->other_rate = 100 + int(st_sum[kOtherAnimRate]) + chill_rate(now_ms);   // FUN_00460bf0's 100, the lists', chill's -50 (FUN_0057af80)
         actor->player_combat.velocity_pct += int(st_sum[kVelocityPercent]);

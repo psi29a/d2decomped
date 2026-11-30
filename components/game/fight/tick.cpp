@@ -798,7 +798,7 @@ auto Fight::monster_foe(Monster& monster, std::uint32_t now_ms) -> Foe {
         fighter.dr_pct = target.res[0];       // its physical resistance (FUN_0057bf80's percent, as player_blow's res[0])
         // Its elements' resistances as they are: FUN_0057be00 floors a monster's at -100 with no upper cap (a player's is
         // capped at 75 + its max, 95 at most), 100 or more immune (combat.md "Resists", tools/emu/sk_resist.py).
-        for (std::size_t k = 0; k < 4; ++k) fighter.res[k] = std::max(target.res[2 + k], -100);
+        for (std::size_t k = 0; k < 4; ++k) { fighter.res_total[k] = target.res[2 + k]; fighter.res[k] = std::max(fighter.res_total[k], -100); }
         fighter.res_magic = std::max(target.res[1], -100);               // magic: the same, no cap
         const auto& type_info = game_data->monsters.types[std::size_t(monster.type)];
         Foe foe{ monster.unit.x, monster.unit.y, monster.stats.level, monster.targetable() && monster.mode != "DT", monster.unit.walking, fighter };
@@ -1177,9 +1177,9 @@ auto Fight::monster_auras(std::vector<Foe>& foes, std::uint32_t now_ms) -> void 
                 for (std::size_t i = 0; i < skill->aurastat.size(); ++i) {
                     const int value = val(skill->aura_calc[i]);
                     switch (skill->aurastat[i]) {
-                        case 39: foe.fighter.res[0] += value; break;                         // fireresist
-                        case 41: foe.fighter.res[1] += value; break;                         // lightresist
-                        case 43: foe.fighter.res[2] += value; break;                         // coldresist
+                        case 39: d2d::rules::add_resist(foe.fighter, 0, value); break;       // fireresist: on the total, then the cap
+                        case 41: d2d::rules::add_resist(foe.fighter, 1, value); break;       // lightresist
+                        case 43: d2d::rules::add_resist(foe.fighter, 2, value); break;       // coldresist
                         case 171: foe.fighter.defense += foe.fighter.defense * value / 100; break;   // skill_armor_percent
                         default: break;
                     }
