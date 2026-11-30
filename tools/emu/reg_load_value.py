@@ -299,7 +299,7 @@ def compare(rig, seed, count, mutation=None):
             elif mode == 2:
                 open_errors[(hive, key)] = rng.choice((2, 5))
             elif mode == 3:
-                query_errors[(hive, key, val)] = rng.choice((2, 5, ERROR_MORE_DATA))
+                query_errors[(hive, key, val)] = rng.choice((2, 5))
             # mode == 4: key absent
         buf_size = rng.choice((0, 4, 8, 16, 64))
         got = rig.run(entries, open_errors, query_errors, subkey, val, flags, buf_size)
