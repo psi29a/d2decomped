@@ -94,14 +94,20 @@ auto Fight::add_monster(Monster monster, const Level* where) -> int {
 // crosses together). Its spawn area goes, as FUN_00554670 clears monster
 // data +0x50 on a room change. Only from the level the player walks out
 // of: after a town portal `monsters` is still the wild level left (enter).
-// ponytail: only the walk over an edge with one screen (World::cross_level):
-// stage 9's split levels keep each level's own monsters.
-auto Fight::monsters_cross(const Level* destination, float dx, float dy) -> void {
+// Stage 9's split levels (World::cross_level, `movers`): a player crossing
+// alone takes the monsters near them that no player staying is near; those
+// go to the next level's list, run on its own turn (take_turn).
+auto Fight::monsters_cross(const Level* destination, float dx, float dy, std::span<const UnitState* const> movers) -> void {
         if (remote_monsters || !mon_level || mon_level != level || destination == mon_level || in_town(mon_level) || in_town(destination)) return;
         std::vector<bool> carried(monsters.size(), false);
         for (std::size_t index = 0; index < monsters.size(); ++index) {
             const auto& monster = monsters[index];
-            if (!monster.alive() || !near_players(float(monster.unit.x) - dx, float(monster.unit.y) - dy)) continue;
+            const float at_x = float(monster.unit.x), at_y = float(monster.unit.y);
+            const auto close_to = [](const UnitState& unit, float x, float y) { return std::abs(x - unit.x) < 30 && std::abs(y - unit.y) < 30; };
+            const bool comes = movers.empty() ? near_players(at_x - dx, at_y - dy)
+                : std::ranges::any_of(movers, [&](const UnitState* mover) { return close_to(*mover, at_x - dx, at_y - dy); })
+                    && std::ranges::none_of(heroes, [&](const Hero* hero) { return !std::ranges::contains(movers, &hero->player) && close_to(hero->player, at_x, at_y); });
+            if (!monster.alive() || !comes) continue;
             carried[index] = true;
             if (monster.bound >= 0 && std::size_t(monster.bound) < monsters.size() && monsters[std::size_t(monster.bound)].alive()) carried[std::size_t(monster.bound)] = true;
         }
