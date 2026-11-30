@@ -211,9 +211,9 @@ auto Fight::pet_poisoned(Pet& pet, const Foe& foe, std::uint32_t now_ms) -> void
         apply_monster_foe_poison(monster, foe.poison, foe.poison_ticks, now_ms);
     }
 
-auto Fight::pets_cross(const Level* from, const Level* destination, float dx, float dy) -> void {
+auto Fight::pets_cross(const Level* from, const Level* destination, float dx, float dy, bool listed_only) -> void {
         for (auto& pet : actor->pets)
-            if (pet.where == from && pet.shot_skill < 0 && pet.monster.alive()) {
+            if (pet.where == from && pet.shot_skill < 0 && pet.monster.alive() && !(listed_only && pet.unlisted)) {
                 pet.where = destination; pet.target = -1;
                 pet.monster.unit.x -= dx; pet.monster.unit.y -= dy; pet.monster.unit.goal_x -= dx; pet.monster.unit.goal_y -= dy;
                 for (auto& [step_x, step_y] : pet.monster.unit.path) { step_x -= dx; step_y -= dy; }
@@ -230,7 +230,7 @@ auto Fight::pets_relocate(const Level* from, const Level* destination, float dx,
             const std::int64_t off_x = sub(pet.monster.unit.x) - sub(x), off_y = sub(pet.monster.unit.y) - sub(y);
             return d2d::rules::relocated_pet(type->warp, type->range, pet.where == destination, off_x * off_x + off_y * off_y) == d2d::rules::PetMove::drop;
         });
-        pets_cross(from, destination, dx, dy);
+        pets_cross(from, destination, dx, dy, true);   // FUN_005754b0 walks the lists: one in none stays where it was
     }
 
 auto Fight::pet_aura(Pet& pet, std::uint32_t now_ms) -> void {
@@ -454,8 +454,7 @@ auto Fight::pets_turn(std::uint32_t now_ms, float elapsed, const Crowd& crowd) -
         // A pet whose time is up dies now (mode 0), so a Bone Prison piece's partydead takes the rest this frame.
         for (auto& pet : actor->pets)
             if (pet.until && now_ms >= pet.until && pet.monster.alive()) {
-                const auto* summoned_by = game_data->skills.get(pet.skill);
-                if (summoned_by && summoned_by->srvdofunc == ServerDoFunction::kRevive && pet.monster.uninterruptable()) { pet.until = now_ms + 3 * 40; continue; }   // killself's retry, below
+                if (pet.killself && pet.monster.uninterruptable()) { pet.until = now_ms + 3 * 40; continue; }   // killself's retry, below
                 pet.monster.hit_points = 0;
                 set_mode(*game_data, pet.monster, "DT", now_ms);
             }
@@ -486,10 +485,10 @@ auto Fight::pets_turn(std::uint32_t now_ms, float elapsed, const Crowd& crowd) -
                     blade_shield(*skill, buff.level, unit.x, unit.y, actor->player_combat, false, monster.id, monster.seed, now_ms);
                 }
             if (pet.until && now_ms >= pet.until) {
-                // Revive's end is its event 7 under MonUMod 21 (killself, FUN_005a3aa0): in state 0x36 it comes
-                // again 3 frames on; else its owner drops it (FUN_005750e0(id, 1) -> FUN_00574450: mode 0).
-                const auto* summoned_by = game_data->skills.get(pet.skill);
-                if (summoned_by && summoned_by->srvdofunc == ServerDoFunction::kRevive && monster.uninterruptable()) pet.until = now_ms + 3 * 40;
+                // A killself end (Revive's, an item's reanimate) is its event 7 under MonUMod 21 (FUN_005a3aa0): in
+                // state 0x36 it comes again 3 frames on; else its owner drops it (FUN_005750e0(id, 1) -> FUN_00574450:
+                // mode 0).
+                if (pet.killself && monster.uninterruptable()) pet.until = now_ms + 3 * 40;
                 else { monster.hit_points = 0; set_mode(*game_data, monster, "DT", now_ms); continue; }
             }
             if (monster.mode == "KB") { if (d2d::game::knock_slide(monster, now_ms)) continue; set_mode(*game_data, monster, "GH", now_ms); }   // knocked back, then its get-hit

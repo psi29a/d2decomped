@@ -774,6 +774,8 @@ auto Fight::world(bool in_moor, std::uint32_t now_ms, float elapsed, const Crowd
                 }
             }
         }
+        // An item's reanimate rises once this frame's foes, which list each side's pets, are done with.
+        if (in_moor) reanimate_rise(now_ms, crowd);
         for (Hero* hero : heroes) {
             act_as(*hero);
             // In town each pet runs its own think as out of it: the AI driver
