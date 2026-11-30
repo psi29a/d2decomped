@@ -97,7 +97,7 @@ auto ClientSession::input(const Mouse& mouse, bool over_ui) const -> std::vector
         // FUN_00462ba0 (right), and a held frame's FUN_00462a20 / FUN_00462c20, all into FUN_004625b0.
         // The skill's own search may name one first (FUN_004621d0 -> FUN_00467880): SearchEnemyNear
         // on any click, and it alone (near_pick); else with no unit there and shift (stand still)
-        // held SearchEnemyXY (shift_pick), then SearchOpenXY. The command says shift was held.
+        // held, or for the right button, SearchEnemyXY (shift_pick), then SearchOpenXY. The command says shift was held.
         // None of them runs unless the skill can go now (FUN_004d9fc0 0: View::hand_status), nor on a
         // held frame of the left hand without shift while the player walks (FUN_00467880's first
         // gate: flags 8 and 1, FUN_00622d00; rules::skill_search_goes).
@@ -108,7 +108,7 @@ auto ClientSession::input(const Mouse& mouse, bool over_ui) const -> std::vector
             float at_x = world_x, at_y = world_y;
             const std::uint32_t flags = (held_frame ? d2d::rules::kClickHeld : d2d::rules::kClickPress) | (left ? d2d::rules::kClickLeft : 0) | (stand ? d2d::rules::kClickShift : 0);
             if (d2d::rules::skill_search_goes(flags, view.player.walking) && view.hand_status[left ? 0 : 1] == 0 && !near_pick(skill, unit, unit_type, at_x, at_y)) {
-                if (unit < 0 && stand) unit = shift_pick(skill);
+                if (unit < 0 && d2d::rules::search_near(flags, false)) unit = shift_pick(skill);   // shift, or the right button
                 if (const auto spot = open_spot(skill, unit, world_x, world_y)) {   // off a wall, at the ground
                     std::tie(at_x, at_y) = *spot;
                     unit = -1;
@@ -182,7 +182,7 @@ auto ClientSession::input(const Mouse& mouse, bool over_ui) const -> std::vector
 // The facing is FUN_006238c0's (rules::search_facing), the units go in the near rooms' list order
 // (FUN_00641cb0, rules::search_enemy_xy_walk: each room's units by their room stamp).
 // ponytail: pets aren't among the units (view.monsters); the stamps are the ones the last
-// Fight::restamp left; and the press flag 2 that also asks for the search isn't made.
+// Fight::restamp left. It runs with shift, or for the right button with no target (rules::search_near).
 auto ClientSession::shift_pick(int skill) const -> int {
         const auto* info = scene ? scene->skills.get(skill) : nullptr;
         if (!info || !info->search_enemy_xy) return -1;

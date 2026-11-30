@@ -72,6 +72,14 @@ inline constexpr int kUnitWarp = 5;
     return !((flags & kClickHeld) && (flags & kClickLeft) && !(flags & kClickShift) && moving);
 }
 
+// FUN_004621d0's `near` for FUN_00467880 (0x4621d0 .. its call): shift (flag
+// 0x20), or the right button's click (flag 2: its press 6, its held frame
+// 0xa; d2d's flags carry the left button alone) with no target (+8 null).
+// With it, SearchEnemyXY looks for a monster about the player.
+[[nodiscard]] constexpr bool search_near(std::uint32_t flags, bool has_target) noexcept {
+    return (flags & kClickShift) != 0 || ((flags & kClickLeft) == 0 && (flags & (kClickPress | kClickHeld)) != 0 && !has_target);
+}
+
 // FUN_00464600 (the local player, its skill): may a press or a held frame send
 // its skill now (FUN_004629a0 / FUN_00462a20 / FUN_00462ba0 / FUN_00462c20 drop
 // the click on false)? Not with an item in hand or for a non-player; else by the
