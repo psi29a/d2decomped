@@ -6,6 +6,7 @@
 
 #include <character.hpp>
 #include <character_store.hpp>
+#include <d2s.hpp>
 #include <fight.hpp>
 #include <gamedata.hpp>
 #include <gamedata_load.hpp>
@@ -21,6 +22,7 @@
 #include <exception>
 #include <filesystem>
 #include <memory>
+#include <utility>
 
 namespace fs = std::filesystem;
 using namespace d2d::game;
@@ -42,7 +44,7 @@ int main() try {
     character.panel = panel_stats(data, character.header, character.items, character.stats);
     auto world = std::make_unique<World>(&data, -1, -1);
     world->enter(character);
-    auto companion_character = character;
+    auto companion_character = std::move(character);
     companion_character.name = "Companion";
     auto& companion = world->join(companion_character);
     const auto* moor = data.level(d2d::rules::level_ids::kBloodMoor);
