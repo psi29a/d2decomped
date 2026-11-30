@@ -203,8 +203,10 @@ void render_world(std::vector<std::uint8_t>& framebuffer,
     // +0x10 stays 0), so no town's do. Roofs (15) and lower walls (16..19)
     // never fade.
     // A tile with flag 4 (Level::never_fades) never fades (FUN_004dd180).
-    // ponytail: the blend is linear in RGB, not the driver's alpha table;
-    // a wall on a room's far edge takes the room it opens (room_of).
+    // The area is that of the room whose wall list holds the tile
+    // (FUN_004dd180's room, Level::room_tiles: the first room listing a shared
+    // edge tile), not the room the cell opens onto; a DS1-only wall, its cell's.
+    // The fade's blend is the driver's (tile_blit.cpp: FUN_004f84f0's tables).
     struct Fade { int from = 255, target = 255; std::uint32_t changed_at = 0; };
     static std::unordered_map<std::uint64_t, Fade> fades;
     // The players (a player's Height2 units; the camera's point without one):
@@ -219,8 +221,8 @@ void render_world(std::vector<std::uint8_t>& framebuffer,
     }
     // The area record at a cell (FUN_0066ce30's grid): null in a room
     // without Logicals (its one area has no rect).
-    auto area_at = [](const Level& holder, int x, int y) -> const d2d::drlg::Area* {
-        const int room = d2d::game::room_of(holder, float(x) + 0.5f, float(y) + 0.5f);
+    auto area_at = [](const Level& holder, int x, int y, int room = -1) -> const d2d::drlg::Area* {
+        if (room < 0) room = d2d::game::room_of(holder, float(x) + 0.5f, float(y) + 0.5f);
         if (room < 0 || std::size_t(room) >= holder.room_areas.size()) return nullptr;
         for (const auto& area : holder.room_areas[std::size_t(room)])
             if (x >= area.full_left && y >= area.full_top && x < area.full_right && y < area.full_bottom) return &area;
@@ -233,14 +235,31 @@ void render_world(std::vector<std::uint8_t>& framebuffer,
         const auto* area = area_at(level, pcx, pcy);
         standing.push_back({ pcx, pcy, area ? area->id : 1u });
     }
+    // The room whose wall list holds a pick (cell offset, its index in the cell), by level; rebuilt when the
+    // lists change (a relevel).
+    struct WallRooms { std::size_t count = 0; std::unordered_map<std::uint64_t, int> rooms; };
+    static std::unordered_map<const Level*, WallRooms> wall_rooms;
+    auto wall_room = [&](const Level& holder, std::size_t off, std::size_t pick) {
+        std::size_t count = 0;
+        for (const auto& lists : holder.room_tiles) count += lists[1].size();
+        auto& known = wall_rooms[&holder];
+        if (known.count != count || (count && known.rooms.empty())) {
+            known.count = count;
+            known.rooms.clear();
+            for (std::size_t room = holder.room_tiles.size(); room-- > 0;)          // the first room listing it stands
+                for (const auto& listed : holder.room_tiles[room][1]) known.rooms[std::uint64_t(listed.cell) << 16 | listed.pick] = int(room);
+        }
+        const auto found = known.rooms.find(std::uint64_t(off) << 16 | pick);
+        return found == known.rooms.end() ? -1 : found->second;
+    };
     // A wall's alpha now and the target it fades to (Fade::target).
     struct WallFade { int alpha = 255, target = 255; };
-    auto wall_alpha = [&](const Level* wall_level, int off, int type, int wall_index, int cell_x, int cell_y) -> WallFade {
+    auto wall_alpha = [&](const Level* wall_level, int off, int type, int wall_index, int cell_x, int cell_y, int room) -> WallFade {
         const void* level_key = wall_level;
         int shift_x = 0, shift_y = 0;                     // a neighbour level's cells from this one's
         for (const auto& neighbour : level.nearby)
             if (neighbour.level == wall_level) { shift_x = neighbour.dx; shift_y = neighbour.dy; }
-        const auto* area = type < 16 ? area_at(*wall_level, cell_x - shift_x, cell_y - shift_y) : nullptr;
+        const auto* area = type < 16 ? area_at(*wall_level, cell_x - shift_x, cell_y - shift_y, room) : nullptr;
         const bool see = area && std::ranges::any_of(standing, [&](const Standing& player) {
             return area->id != player.id && (player.x < area->full_left + shift_x || player.y < area->full_top + shift_y);
         });
@@ -588,9 +607,9 @@ void render_world(std::vector<std::uint8_t>& framebuffer,
             const auto [cell_level, off] = cell_at(cell_x, cell_y);
             if (!cell_level) continue;
             const auto& cell_map = cell_level->ds1;
-            auto draw_wall = [&](int type, const d2d::dt1::Tile& tile, int wall_index, const void* source, bool no_fade) {
+            auto draw_wall = [&](int type, const d2d::dt1::Tile& tile, int wall_index, const void* source, bool no_fade, int room = -1) {
                 if (type != 15) {
-                    const WallFade wall_fade = no_fade ? WallFade{} : wall_alpha(cell_level, int(off), type, wall_index, cell_x, cell_y);
+                    const WallFade wall_fade = no_fade ? WallFade{} : wall_alpha(cell_level, int(off), type, wall_index, cell_x, cell_y, room);
                     blit_cell(cell_x, cell_y, tile, 0, source, wall_fade.alpha, wall_in_front(wall_fade.target));
                     return;
                 }
@@ -602,7 +621,8 @@ void render_world(std::vector<std::uint8_t>& framebuffer,
                 for (std::size_t index = 0; index < cell_picks.size(); ++index) {
                     const auto& pick = cell_picks[index];
                     if (pick.layer == 0 && pick.orient != 13 && pick.orient < 16 && !pick.hidden)
-                        if (const auto* tile = game::animated_tile(cell_picks, index, elapsed_ms)) draw_wall(pick.orient, *tile, wall_index++, &pick, pick.no_fade);
+                        if (const auto* tile = game::animated_tile(cell_picks, index, elapsed_ms))
+                            draw_wall(pick.orient, *tile, wall_index++, &pick, pick.no_fade, wall_room(*cell_level, std::size_t(off), index));
                 }
                 draw_units_through({ dy, dx });
                 continue;
