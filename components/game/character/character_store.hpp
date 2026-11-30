@@ -3,7 +3,8 @@
 // server loads characters from and writes them to, kept apart from the live
 // game. Locally, the .d2s files in the save directory (d2s_write.hpp).
 // A save is written only when the new bytes parse back as the same
-// character; into a temp file renamed over the old one; and the first time
+// character; into a temp file renamed over the old one only when the whole
+// file reached the disk (save_file.hpp); and the first time
 // d2d writes over a save it didn't make, the original is kept as .d2s.bak.
 #pragma once
 
@@ -13,6 +14,7 @@
 #include <d2s_items.hpp>
 #include <d2s_write.hpp>
 #include <rules.hpp>
+#include <save_file.hpp>
 
 #include <algorithm>
 #include <cctype>
@@ -84,22 +86,18 @@ struct CharacterStore {
     }
 
 private:
-    // `out` over `file` (whose bytes were `raw`): the first .bak, a temp
-    // file, a rename.
+    // `out` over `file` (whose bytes were `raw`): the first .bak, then
+    // save_file.hpp's checked temp file and rename, so a failed write (a
+    // full disk) leaves `file` as it was.
     std::string replace(const std::filesystem::path& file, const std::vector<char>& raw, const std::vector<std::byte>& out) const {
         namespace fs = std::filesystem;
         std::error_code error;
         fs::create_directories(dir, error);
-        fs::path bak = file, tmp = file;
-        bak.replace_extension(".d2s.bak"); tmp.replace_extension(".d2s.tmp");
+        fs::path bak = file;
+        bak.replace_extension(".d2s.bak");
         if (!raw.empty() && !fs::exists(bak)) fs::copy_file(file, bak, error);
-        {
-            std::ofstream file_out(tmp, std::ios::binary | std::ios::trunc);
-            file_out.write(reinterpret_cast<const char*>(out.data()), std::streamsize(out.size()));
-            if (!file_out) return "couldn't write " + tmp.string();
-        }
-        fs::rename(tmp, file, error);
-        return error ? "couldn't replace " + file.string() + ": " + error.message() : std::string{};
+        if (const auto why = d2d::d2s::write_file_atomic(file, out); !why.empty()) return "couldn't replace " + file.string() + ": " + why;
+        return {};
     }
 };
 

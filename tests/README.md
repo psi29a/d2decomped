@@ -133,6 +133,11 @@ character and actual save/reload to check initialization, excluded skills,
 cleared slots, preset toggling, legacy preservation and skill-tree close input.
 It also captures the open shortcut strip with controller input active.
 
+`test_save_file` covers `d2s::write_file_atomic` (components/d2s/save_file.hpp):
+a first save, a save over it (no temp file left), and a write that fails
+(file size limit) leaving the live file byte-identical. `test_save_full_disk` (needs the 1.14d data) lowers the file size
+limit and checks a save that can't be written whole keeps the old one.
+
 `test_retail_keyboard` compares the close rectangle against frozen retail
 output for every class/tab and checks 0x51 hotkey packet bytes.
 `keyboard_bindings_d2d` uses actual picker clicks and F-keys to check binding
