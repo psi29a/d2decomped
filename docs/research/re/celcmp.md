@@ -11,7 +11,10 @@ code sit there:
   `CELLIST` records (tag `.?AUCELLIST@@`, `0x741f2c`) and their
   `TCELENTRY` records (tag `.?AUTCELENTRY@@`, `0x741f14`).
 
-Read from the decompile and the disassembly; no oracle was run. A
+Read from the decompile and the disassembly; `FUN_00601a30`, `FUN_00601a40`,
+`FUN_00601b10`, `FUN_00601e20`, `FUN_006030e0` and `FUN_00603280` are also
+checked by `tools/emu/celcmp_helpers.py --mutation-check` (35 synthetic cases,
+13 mutations; no d2d parity claim). A
 function is **reached** when a pointer to it is in the image or a call
 or jump to it comes from code outside the dead set below. The dead set
 is the functions with no pointer and no call or jump from anything but
