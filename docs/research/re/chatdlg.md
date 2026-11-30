@@ -2,7 +2,10 @@
 
 Traced from game.exe 1.14d: each function's disassembly and decompile,
 callers from `game-calls.tsv` and a byte scan of game.exe for rel32 calls
-and raw pointers. Not run in `tools/emu`. The functions use the assert
+and raw pointers. `FUN_0043e310`, `FUN_0043e5f0`, `FUN_0043e610`,
+`FUN_0043e630` and `FUN_0043e660` are checked by `tools/emu/chatdlg_helpers.py
+--exe /path/to/Game.exe --mutation-check` (12 synthetic cases, 11 mutations,
+callees hooked; the rest is not run in `tools/emu`). The functions use the assert
 path `.\Src\ChatDlg.cpp` (`0x6d5460`). d2d has no Battle.net screens, so
 none of this has a counterpart in d2d. frontier-ring.md already has
 `chatdlg_close_all` (`FUN_0043f8c0`) and `chatdlg_reopen` (`FUN_0043fb50`).
