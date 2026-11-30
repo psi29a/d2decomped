@@ -50,7 +50,7 @@ Monster make_radament(float pos_x, float pos_y) {
 
 int main() try {
     GameData data;
-    data.mon_bin.resize(0x100, -1);
+    data.mon_bin.resize(0x100, std::size_t{ 999 });
     data.monsters.types.resize(std::size_t(d2d::rules::monster_ids::kRadament) + 1);
     auto& rad_type = data.monsters.types[d2d::rules::monster_ids::kRadament];
     rad_type.ai_name = "GreaterMummy";
