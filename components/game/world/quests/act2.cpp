@@ -22,6 +22,7 @@
 #include <tuple>
 #include <utility>
 #include <vector>
+#include <vendor.hpp>
 
 namespace d2d::game {
 
@@ -62,7 +63,8 @@ auto World::act2_enter(const Level& from) -> void {
         if (level->id == tombs.true_tomb)   // the orifice's InitFn 21 (FUN_0059db50): the level's rooms all come up
             for (std::size_t index = 0; index < level->npcs.size(); ++index)
                 if (level->npcs[index].operate_fn == d2d::rules::operate_fn::kOrifice && tombs.orifice_seen()) operated.try_emplace({ level, int(index) }, now);
-        if (tainted.enter(from.id, level->id, actor->id)) tainted.dark_in = int(fight.spawning.quests(17));
+        if (tainted.enter(from.id, level->id, actor->id))   // FUN_0059edc0: FUN_004bc500(quest seed, 15, 17)
+            tainted.dark_in = d2d::rules::store_range(fight.spawning.quests, d2d::rules::TaintedSunQuest::kDarkLow, d2d::rules::TaintedSunQuest::kDarkHigh);
         if (level->id == d2d::rules::TaintedSunQuest::kTemple)   // the altar's InitFn 20 (FUN_0059a3f0): the level's rooms all come up
             for (const auto& object : level->npcs) if (object.root == "objects" && object.object_id == d2d::rules::TaintedSunQuest::kAltar) tainted.altar_seen();
     }

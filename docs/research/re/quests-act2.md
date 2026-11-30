@@ -171,7 +171,7 @@ told, 4 in the temple, 13 took part, 14 done by someone else, 15 closed.
 | field | function | when |
 |---|---|---|
 | +0xa0 | `FUN_0059a270` | bit 1 → block 3; bit 14 → none; rewarded → 4; else open, state 1..3, no bit 0 → state − 1 |
-| +0xac | `FUN_0059ee00` | into 44 / 45, state 0: the darkness timer (`FUN_0059edc0`: rand(17) ticks on the quest seed, once); into 40 with the dark pending: dark; out of 40: off the rewarded list, state 2 → 3 |
+| +0xac | `FUN_0059ee00` | into 44 / 45, state 0: the darkness timer (`FUN_0059edc0`: `FUN_004bc500(seed, 15, 17)`, 15 or 16 ticks on the quest seed, once; `tools/emu/eclipse_period.py`); into 40 with the dark pending: dark; out of 40: off the rewarded list, state 2 → 3 |
 | +0xcc | `LAB_0059ebe0` | 348 from Drognan (177): log 1 → 2, state 1 → 2 + mark; 362..372 from anyone: bit 13 and not done → log 0xd, state 5, the chain; bit 1 → bit 0, rewarded (closed: the game's bit 13) |
 | +0xd4 | `FUN_0059a5d0` | bit 0 / 1: the game's bit 13; bit 2: dark for them (`FUN_0059a570`), then bit 4 → log 2 state 3, bit 3 → log 2 state 2, else log 1 state 1 |
 | +0xec | `FUN_0059a1c0` | the "!": no bit 0, and bit 1 over Atma, Warriv, Greiz, Elzix, Drognan, Lysander, Cain, Meshif, Geglash, Jerhyn; or Drognan in state 1 |
