@@ -316,6 +316,25 @@ int skill_tohit(const SkillTables& skill_tables, const Skill& skill, const CalcE
     return skill.tohit + skill.levtohit * (lvl - 1);
 }
 
+// Psychic Hammer's do (FUN_005d3140, 0x5d31d9..0x5d3272) and Dragon Talon's
+// (FUN_005d5a30, 0x5d5aeb..0x5d5b71) read the target's level twice
+// (FUN_00625480 stat 0xc at both), so the level they clamp and ask the calc
+// at is the skill's own. The column: record +0x144 (calc4) for a player or
+// FUN_0063ee90's hireling classes, +0x140 (calc3) for FUN_0063e9f0 (MonStats
+// +0xc & 0x40), +0x13c (calc2) for FUN_005a0180 mask 8 (a champion's 1 | 4 |
+// 8, a plain unique's 1 | 8; a superunique is only 2), else +0x138 (calc1),
+// where Talon keeps 100. tools/emu/knockback_chance.py.
+int knockback_calc(bool player_or_hireling, bool boss, bool champion_or_unique) {
+    if (player_or_hireling) return 3;
+    if (boss) return 2;
+    return champion_or_unique ? 1 : 0;
+}
+
+// The chance's draw: inline at 0x5d327d (Psychic Hammer), FUN_0045c390 at
+// 0x5d5b85 (Talon), both on the caster's seed (+0x20) and only for a chance
+// above 0 (0x5d327b, 0x5d5b7b JLE); below it knocks back.
+bool knockback_roll(int chance, Rng& seed) { return chance > 0 && int(seed(100)) < chance; }
+
 // FUN_0056e520 (Skills.cpp line 0x12ab): a stat list with flags 4 hung on the
 // unit, its attackrate (0x44) the value, then the unit re-rated
 // (FUN_00623f50). SetMode (FUN_00624690 -> FUN_006272e0) frees flags-4 lists

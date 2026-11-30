@@ -490,6 +490,13 @@ MissileDamage row_damage(int etype, int emin, int emax, const std::array<int, 5>
 MissileDamage missile_damage(const SkillTables& skill_tables, const Skill& skill, const CalcEnv& env, int lvl);
 // Attack rating bonus %: ToHitCalc, else ToHit + LevToHit x (lvl - 1).
 int skill_tohit(const SkillTables& skill_tables, const Skill& skill, const CalcEnv& env, int lvl, int depth = 0);
+// The calc (0-based) a knockback's chance reads at its target, for Psychic
+// Hammer and Dragon Talon's last kick: calc4 a player or a hireling, calc3
+// a MonStats boss, calc2 a champion or a plain unique (monster data +0x16 &
+// 8), else calc1 (Talon: none, 100). Asked at the skill's level.
+int knockback_calc(bool player_or_hireling, bool boss, bool champion_or_unique);
+// A knockback at `chance` %: rand(100) on the caster's seed below it; no draw at 0 or less.
+bool knockback_roll(int chance, Rng& seed);
 // The attackrate (stat 68) a skill's server start puts on its user until the next mode change: Dragon
 // Tail's Param4 (-40), the Bash family's calc3 (empty in the shipped rows); 0 for any other start.
 int start_attack_rate(const SkillTables& skill_tables, const Skill& skill, const CalcEnv& env, int lvl);
