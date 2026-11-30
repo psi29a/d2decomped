@@ -3305,9 +3305,19 @@ void cursed_hit(const GameData& game_data, Monster& monster, std::span<Foe> foes
 
 // rules::ai_swappable (FUN_005dd480): a champion is refused too (+0x16 & 0xa, its 0xd).
 bool swaps_ai(const GameData& game_data, const Monster& monster) {
-    const d2d::rules::CorpseState unit{ .mode = monster.alive() ? 1 : 0xc, .flags = d2d::rules::monster_data_flags(monster.boss), .targetable = monster.targetable(),
-                                        .uninterruptable = monster.uninterruptable(), .attached = monster.riding };
+    if (monster.type < 0 || std::size_t(monster.type) >= game_data.monsters.types.size()) return false;
+    const bool possessed = std::ranges::contains(monster.mods, d2d::rules::umod::possessed);
+    const d2d::rules::CorpseState unit{ .mode = monster.alive() ? 1 : 0xc, .flags = d2d::rules::monster_data_flags(monster.boss, possessed),
+                                        .targetable = monster.targetable(), .uninterruptable = monster.uninterruptable(), .attached = monster.riding };
     return d2d::rules::ai_swappable(game_data.monsters.types[std::size_t(monster.type)], unit);
+}
+
+bool curse_takes(const GameData& game_data, const Monster& monster) {
+    if (monster.type < 0 || std::size_t(monster.type) >= game_data.monsters.types.size()) return false;
+    const bool possessed = std::ranges::contains(monster.mods, d2d::rules::umod::possessed);
+    const d2d::rules::CorpseState unit{ .mode = monster.alive() ? 1 : 0xc, .flags = d2d::rules::monster_data_flags(monster.boss, possessed),
+                                        .targetable = monster.targetable(), .uninterruptable = monster.uninterruptable(), .attached = monster.riding };
+    return d2d::rules::curse_takes(game_data.monsters.types[std::size_t(monster.type)], unit);
 }
 
 void ai_toggle(const GameData& game_data, Monster& monster, int special) {

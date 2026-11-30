@@ -117,12 +117,22 @@ bool ai_swappable(const MonType& type, const CorpseState& unit) {
         && (unit.targetable || dying) && (unit.flags & 0xa) == 0;
 }
 
+// FUN_005c3420 (called by FUN_005c35c0 for curses and Taunt, and FUN_005ce670):
+// a monster target requires MonStats2 mWL (FUN_0046c140 bit 2), monster data
+// +0x16 bit 0x20 clear (FUN_005a0180: not a Possessed champion, FUN_005a1230),
+// unit +0xc4 targetable bits (1, 2, 3), and alive (FUN_005541b0 == 0).
+bool curse_takes(const MonType& type, const CorpseState& unit) {
+    const bool dying = unit.dying || unit.mode == 0 || unit.mode == 0xc;
+    return type.can_walk && (unit.flags & 0x20) == 0 && unit.targetable && !dying;
+}
+
 // FUN_005a48c0 makes a champion: FUN_005a0320 sets 8 (0x5a0375), then | 5
 // (0x5a4905); FUN_005a4940 a unique: | 1 (0x5a4967), then FUN_005a0320. A
-// superunique carries 2 (FUN_005a0180's other tests). Bits 1 / 4 / 0x10.. aren't
-// read here.
-int monster_data_flags(Boss boss) {
-    return boss == Boss::champion ? 0xd : boss == Boss::unique ? 9 : boss == Boss::superunique ? 0xb : 0;
+// superunique carries 2 (FUN_005a0180's other tests). FUN_005a1230 (umod 38,
+// Possessed) sets bit 0x20 at 0x5a1258.
+int monster_data_flags(Boss boss, bool possessed) {
+    const int base = boss == Boss::champion ? 0xd : boss == Boss::unique ? 9 : boss == Boss::superunique ? 0xb : 0;
+    return base | (possessed ? 0x20 : 0);
 }
 
 BoneWallMakers bone_wall_makers(int caster_x, int caster_y, int piece_x, int piece_y, int calc2, bool town) {

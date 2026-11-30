@@ -1682,6 +1682,11 @@ auto Fight::spot(const d2d::rules::Skill& skill, std::uint32_t now_ms, const Cas
                 const int special = skill.srvdofunc != ServerDoFunction::kCurse ? 0 : skill.auratarget == "dimvision" ? 10 : skill.auratarget == "terror" ? 11 : 0;
                 auto put = [&](std::size_t monster_index) {
                     auto& monster = monsters[monster_index];
+                    // FUN_005c35c0 -> FUN_005c3420 (curses and Taunt): requires MonStats2 mWL (can_walk), not Possessed (bit 0x20), targetable, alive.
+                    if ((skill.srvdofunc == ServerDoFunction::kCurse || skill.srvdofunc == ServerDoFunction::kTaunt)
+                        && !curse_takes(*game_data, monster)) return;
+                    // Taunt (FUN_005d8510 -> FUN_0056e2f0(0xc), FUN_005c35c0): not neutral and swaps_ai lets.
+                    if (skill.srvdofunc == ServerDoFunction::kTaunt && (monster.align == 1 || !swaps_ai(*game_data, monster))) return;
                     // Confuse (FUN_005c3d50): evil, hostile, alive, and FUN_0056e2f0's test.
                     if (skill.srvdofunc == ServerDoFunction::kConfuse && (monster.align || !monster.alive() || !swaps_ai(*game_data, monster))) return;
                     if (special && (monster.align == 1 || !swaps_ai(*game_data, monster))) return;
@@ -1690,12 +1695,16 @@ auto Fight::spot(const d2d::rules::Skill& skill, std::uint32_t now_ms, const Cas
                     if (skill.srvdofunc == ServerDoFunction::kConfuse) { monster.align = 1; set(monster, 3, 0); }
                 };
                 if (skill.srvdofunc == ServerDoFunction::kAttract || skill.srvdofunc == ServerDoFunction::kTaunt) {
-                    const bool lured = actor->attack_mon >= 0 && monsters[std::size_t(actor->attack_mon)].alive() && (skill.srvdofunc == ServerDoFunction::kTaunt || !monsters[std::size_t(actor->attack_mon)].align);
-                    if (lured) put(std::size_t(actor->attack_mon));
-                    if (lured && skill.srvdofunc == ServerDoFunction::kAttract) {
+                    if (actor->attack_mon >= 0 && std::size_t(actor->attack_mon) < monsters.size()) {
                         auto& lure = monsters[std::size_t(actor->attack_mon)];
-                        lure.align = 1;
-                        within(lure.unit.x, lure.unit.y, calc(skill, skill.aurarange, lvl), [&](std::size_t index) { if (!monsters[index].align) set(monsters[index], 2, lure.id); });
+                        if (skill.srvdofunc == ServerDoFunction::kTaunt) {
+                            if (lure.alive()) put(std::size_t(actor->attack_mon));
+                        } else if (lure.alive() && !lure.align && swaps_ai(*game_data, lure)) {
+                            // Attract (FUN_005c3b90 -> FUN_005c31f0): evil, FUN_0056e2f0(0x13), alive.
+                            put(std::size_t(actor->attack_mon));
+                            lure.align = 1;
+                            within(lure.unit.x, lure.unit.y, calc(skill, skill.aurarange, lvl), [&](std::size_t index) { if (!monsters[index].align) set(monsters[index], 2, lure.id); });
+                        }
                     }
                 } else {
                     within(skill.srvdofunc == ServerDoFunction::kStateAroundCaster ? caster.x : caster.to_x, skill.srvdofunc == ServerDoFunction::kStateAroundCaster ? caster.y : caster.to_y, calc(skill, skill.aurarange, lvl), put,

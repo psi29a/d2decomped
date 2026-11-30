@@ -241,6 +241,7 @@ void poison_hit(const GameData& game_data, Monster& monster, int difficulty, boo
 // (FUN_005da540), Nest (FUN_005cbd10) and Jump (FUN_005cb730, no monster's),
 // each clearing it at its end (Monster::uninterruptable).
 bool swaps_ai(const GameData& game_data, const Monster& monster);
+bool curse_takes(const GameData& game_data, const Monster& monster);
 // The AI search's pick for `monster` among `foes`: its index, or -1.
 int search_foe(const GameData& game_data, const Level& level, Monster& monster, std::span<Foe> foes, const Crowd& crowd);
 // The Cursed umod's hit hook, on a melee or missile hit that lands.
