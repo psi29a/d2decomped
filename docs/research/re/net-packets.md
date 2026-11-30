@@ -1459,6 +1459,13 @@ return address), then `exit(-1)` (`FUN_00681e09`): `FUN_0053b4b0` 0x53b4f5,
 `FUN_0053b570` 0x53b5bf, `FUN_0053be40` 0x53be5a, `FUN_0053bee0` 0x53befe,
 `FUN_0053bfd0` 0x53bff0.
 
+**d2d's port**: `components/net/d2gs/scmd.{hpp,cpp}` builds the same packets
+(one function per builder, the id first where the caller passes it; a fatal
+report is `std::nullopt`) and `scmd::PacketQueue` bundles them as the queue
+does. `tests/test_scmd_builders.cpp` checks them against game.exe's own
+output, which `scmd_senders.py inc 80` records in
+`tests/scmd_builders_cases.inc`.
+
 Not claimed: what the hooked `FUN_0053fd40` returns (see net-join.md), the
 unit-reading builders (`FUN_0053b5f0`, `FUN_0053b710`, `FUN_0053b7f0`,
 `FUN_0053d530`, the skill list `FUN_0053c5d0` and others) and the remaining
