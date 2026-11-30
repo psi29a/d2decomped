@@ -145,7 +145,11 @@ counts, quest 10 bit 11); Khalim's Will ("qf2") `FUN_005b86e0`.
 
 ## Gaps
 
-Op 28's difficulty stat isn't checked; the auto placement is d2d's first fit. A
-valid recipes play `cursor_convert_ready`, then a successful transmute plays
-`cursor_convert_item`. Checked live (devctl, 2026-10-11): the Horadric Staff (bit 11) and
+Op 28's difficulty stat isn't checked; the auto placement is d2d's first fit.
+Anything made (the Cow Portal too) ends in the player's unit event 4
+(`FUN_00553380` at `0x566439`), which the client's class voice
+(`FUN_004cb9c0`, jump table `0x4cbd7c`) plays as sound 0xb,
+`cursor_convert_item`, with no unit; a recipe found plays nothing (no
+server call sends event 3, `cursor_convert_ready`, and the button's
+release `FUN_0048a190` plays none). Checked live (devctl, 2026-10-11): the Horadric Staff (bit 11) and
 three chipped rubies → a flawed ruby.
