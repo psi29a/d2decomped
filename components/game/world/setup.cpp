@@ -232,7 +232,8 @@ auto World::bring_party(const Level* from, const Level* destination, float x, fl
         if (&player == mover) return;
         const auto [spot_x, spot_y] = destination->nearest_free(x + kAround[around % 4].first, y + kAround[around % 4].second);
         ++around;
-        fight.pets_cross(from, destination, player.player.x - spot_x, player.player.y - spot_y);
+        // Its pets by their PetType as the mover's (FUN_005754b0 for each player moved), from its own landing spot.
+        fight.pets_relocate(from, destination, player.player.x - spot_x, player.player.y - spot_y, spot_x, spot_y);
         if (tell) player.events.push_back(ev::LevelChanged{ from, keep_map });
         player.player.x = spot_x; player.player.y = spot_y;
         player.player.walking = false; player.player.path.clear();
