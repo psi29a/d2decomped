@@ -8,8 +8,8 @@ wrappers after the cited `sbig_delete` (`FUN_00424e40`) of
 pool (`+0x14`, top `+0x154`) serves the internal routine. Read from the
 disassembly; each row is run by `tools/emu/sbig_math.py` (its `gaps-runs`
 line) on random values up to 320 bits against Python's integers, with
-`--mutation-check`, except the power row which is checked by its own oracle
-with the core hooked (forwarding only). Re-check with `tools/ghidra/fn.py
+`--mutation-check`, except the power rows, which are checked by their own oracles
+(`sbig_pow.py`, `sbig_pow_2.py`) with the core hooked (forwarding only). Re-check with `tools/ghidra/fn.py
 <address>`. The
 **d2d** column is as in [game-frontier.md](game-frontier.md): d2d has no
 SRP or Warden big numbers, so no row has a counterpart.
@@ -22,4 +22,5 @@ SRP or Warden big numbers, so no row has a counterpart.
 | `FUN_00424f10` | `sbig_mul` | dst, a, b (`RET 0xc`): `FUN_004242c0(dst, a, b, pool)`; dst = a × b | no counterpart (as `sbig_pow_mod`) |
 | `FUN_00424f30` | `sbig_mul_mod` | dst, a, b, c (`RET 0x10`): `ESI` = pool, `EDX` = b, `FUN_004245f0(dst, a, c)`; dst = a × b mod c (run for c ≠ 0) | no counterpart (as `sbig_pow_mod`) |
 | `FUN_00424f50` | `sbig_pow` | dst, a, b (`RET 0xc`): `EBX` = pool (dst + 0x14), `FUN_00424640(dst, a, b)`; dst = a ** b, exponentiation by squaring. Run: `cd tools/emu && .venv/bin/python sbig_pow.py --exe /path/to/game.exe --mutation-check` (core hooked, forwarding only) | no counterpart (as `sbig_pow_mod`) |
+| `FUN_00424f70` | `sbig_pow_2` | dst, a, b (`RET 0xc`): pool = dst + 0x14 as the fourth stack arg, `FUN_00424700(dst, a, b, pool)`; dst = a ** b, exponentiation by squaring. Run: `cd tools/emu && .venv/bin/python sbig_pow_2.py --exe /path/to/game.exe --mutation-check` (core hooked, forwarding only) | no counterpart (as `sbig_pow_mod`) |
 | `FUN_00424f90` | `sbig_square` | dst, a (`RET 8`): `FUN_00424b00(dst, a, pool)`; dst = a² | no counterpart (as `sbig_pow_mod`) |
