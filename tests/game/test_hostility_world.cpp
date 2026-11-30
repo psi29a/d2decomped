@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // test-links: game
-// FUN_005a5e50, FUN_005a5dc0 and FUN_005a5d20: a declaration reaches
-// Player::declare_hostile, closes the declarer's portal, applies bit 8 both
-// ways to the target's eligible party, removes a declarer in that party,
-// and on cooldown cues the declarer's impossible voice (event 0x13,
-// FUN_00553380 at 0x5a5f2c) and sends 0x5a 0x10 (FUN_00566d90 at 0x5a5f37).
+// FUN_005a5e50, FUN_005a5dc0, FUN_005a5d20 and FUN_0054c5d0: a declaration
+// reaches Player::declare_hostile, closes the declarer's portal, applies bit 8
+// both ways to the target's eligible party, removes a declarer in that party,
+// cues the declarer's impossible voice (event 0x13, FUN_00553380) and sends
+// 0x5a 0x10 (FUN_00566d90) on cooldown, and refuses cmd::Waypoint with event
+// 0x13 during the 10 s hostility window before checking the target waypoint.
 #include <cues.hpp>
 #include <d2s.hpp>
 #include <d2s_items.hpp>
@@ -12,6 +13,8 @@
 #include <gamedata.hpp>
 #include <hostile_toggle.hpp>
 #include <level.hpp>
+#include <level_ids.hpp>
+#include <object_ids.hpp>
 #include <player_relations.hpp>
 #include <protocol.hpp>
 #include <replication.hpp>
@@ -21,6 +24,8 @@
 #include <cstdint>
 #include <cstdio>
 #include <exception>
+#include <memory>
+#include <utility>
 #include <variant>
 
 using namespace d2d::game;
@@ -125,7 +130,52 @@ int main() try {
     assert(world.view().hostile_to_us);                               // the target's party member still is
     member.relations.set(member.id, declarer.id, d2d::rules::kRelationHostile, false);
     assert(!world.view().hostile_to_us);
-    std::puts("OK: hosted hostility reaches relation nodes, target party, portal closure and cooldown feedback");
+
+    // FUN_0054c5d0: within 10 s of the last hostile declaration (pair_stamp),
+    // cmd::Waypoint refuses travel and cues event 0x13 (FUN_00553380 at 0x54c61c)
+    // before testing the target waypoint; after 10 s, inactive/same-level/active
+    // waypoints emit no impossible voice and an active waypoint travels.
+    {
+        auto& stone = town.npcs.emplace_back();
+        stone.operate_fn = d2d::rules::operate_fn::kWaypoint;
+        auto plains = std::make_unique<Level>();
+        plains->id = d2d::rules::level_ids::kColdPlains;
+        plains->ds1 = d2d::ds1::Map(8, 8, 1, 1);
+        const Level* plains_ptr = plains.get();
+        data.levels.emplace(plains->id, std::move(plains));
+        data.waypoint_levels[0].push_back({ 0, town.id, "Camp" });
+        data.waypoint_levels[0].push_back({ 1, d2d::rules::level_ids::kColdPlains, "Cold Plains" });
+
+        // Still inside the 10 s window with Cold Plains inactive: refused AND speaks 0x13.
+        world.cues.due.clear();
+        world.apply(cmd::Waypoint{ 0, d2d::rules::level_ids::kColdPlains }, pair_stamp + 9'999);
+        assert(world.level == &town);
+        assert(world.cues.due.size() == 1);
+        assert(world.cues.due[0].sound == kPaladinImpossibleSound
+               && world.cues.due[0].when_ms == pair_stamp + 9'999
+               && world.cues.due[0].unit == unit_key(kSoundOnPlayer, declarer.id)
+               && world.cues.due[0].hush == Cues::kClassLine);
+
+        // At +10 s (jbe at 0x54c612) with Cold Plains still inactive: silent refusal.
+        world.cues.due.clear();
+        world.apply(cmd::Waypoint{ 0, d2d::rules::level_ids::kColdPlains }, pair_stamp + 10'000);
+        assert(world.level == &town && world.cues.due.empty());
+
+        // Activate Cold Plains: inside the 10 s window it still refuses with 0x13.
+        world.set_waypoint(1);
+        world.cues.due.clear();
+        world.apply(cmd::Waypoint{ 0, d2d::rules::level_ids::kColdPlains }, pair_stamp + 5'000);
+        assert(world.level == &town);
+        assert(world.cues.due.size() == 1 && world.cues.due[0].sound == kPaladinImpossibleSound);
+
+        // At +10 s: same level stays silently; active destination travels silently.
+        world.cues.due.clear();
+        world.apply(cmd::Waypoint{ 0, town.id }, pair_stamp + 10'000);
+        assert(world.level == &town && world.cues.due.empty());
+        world.apply(cmd::Waypoint{ 0, d2d::rules::level_ids::kColdPlains }, pair_stamp + 10'000);
+        assert(world.level == plains_ptr && world.cues.due.empty());
+    }
+    std::puts("OK: hosted hostility reaches relation nodes, target party, portal closure, cooldown and waypoint refusal feedback");
     return 0;
 } catch (const std::exception& error) {
     std::fprintf(stderr, "test_hostility_world: %s\n", error.what());
