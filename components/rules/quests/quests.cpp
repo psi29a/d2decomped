@@ -1018,8 +1018,8 @@ auto TaintedSunQuest::join(const QuestBits& quest_bits, QuestBits& game_bits) ->
 }
 
 // The player went from level `from` to `dest` (FUN_0059ee00). True:
-// the desert's far end starts the darkness's timer, rand(17) ticks on
-// the quest seed (FUN_0059edc0), which the caller rolls into dark_in.
+// the desert's far end starts the darkness's timer, kDarkLow..kDarkHigh - 1
+// ticks on the quest seed (FUN_0059edc0), which the caller rolls into dark_in.
 auto TaintedSunQuest::enter(int from, int dest, int player) -> bool {
     const bool starts = (dest == kLostCity || dest == kValley) && state == 0 && open && dark_in < 0 && !dark;
     if (from == level_ids::kLutGholein) {

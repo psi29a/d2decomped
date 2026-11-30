@@ -619,7 +619,9 @@ struct TaintedSunQuest {
     bool open = true;   // +9
     int state = 0;      // +0xc: 0 not yet, 1 dark, 2 Drognan told, 3 in the temple, 4 the altar used, 5 done
     int log = 0;        // +0xb
-    int dark_in = -1;   // data+1: ticks to the darkness (rand(17) on the quest seed), -1 not running
+    // The darkness's ticks (FUN_0059edc0): FUN_004bc500(quest seed, 15, 17), 15 + rand(2).
+    static constexpr int kDarkLow = 15, kDarkHigh = 17;
+    int dark_in = -1;   // data+1: ticks to the darkness (kDarkLow..kDarkHigh - 1), -1 not running
     bool dark = false;  // data+2: the sun's out (FUN_0061c450 .. FUN_0061c4d0)
     bool used = false;  // data+4: the altar's been used (data+8 its mode 2)
     int log_in = 0;     // the altar's timer (10 ticks, LAB_0059a700): log 3; in quest steps
