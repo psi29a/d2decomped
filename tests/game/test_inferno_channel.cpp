@@ -103,6 +103,7 @@ int main() try {
         const auto start = rig.now;
         const auto before = rig.mana();
         assert(rig.cast());
+        assert(rig.world->actor->pmode == kModeSQ);   // an SQ skill plays mode 0x12 (FUN_0064f5b0's GH look)
         assert(before - rig.mana() == cost);                         // paid at the start (srvstfunc 11)
         int first_do = -1;
         for (int tick = 1; tick < 60 && first_do < 0; ++tick) {

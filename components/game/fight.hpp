@@ -65,7 +65,7 @@ bool hand_fits(const GameData& game_data, const d2d::d2s::Item* item, const d2d:
 bool weapon_gate(const GameData& game_data, const Character& character, const d2d::rules::Skill& skill);
 // A known skill the character can't use now: drawn greyed, and a cast stops with impossible_1.
 bool skill_refused(const GameData& game_data, const Character& character, int id);
-inline bool attack_mode(int mode) { return mode == kModeA1 || mode == kModeKK || mode == kModeS1 || mode == kModeS3 || mode == kModeS4; }
+inline bool attack_mode(int mode) { return mode == kModeA1 || mode == kModeKK || mode == kModeS1 || mode == kModeS3 || mode == kModeS4 || mode == kModeSQ; }
 // A finishing move, which releases the charge-ups' charges: Attack, Dragon Talon, Dragon Tail, Dragon Claw.
 bool finisher(const d2d::rules::Skill* skill);
 

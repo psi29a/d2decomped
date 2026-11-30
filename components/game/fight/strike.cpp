@@ -809,12 +809,13 @@ auto Fight::press_open(std::uint32_t now_ms) const -> bool {
     }
 
 // The swing's animation: KK for kicks, S1 for Smite, else A1. An SQ
-// skill is drawn by its sequence's frames (view_seq, draw.cpp).
-// ponytail: an SQ skill's mode is A1 here, game.exe's sequence mode 0x12
-// (skills.md, Whirlwind's start).
+// skill plays mode 0x12 (its start sets it: skills.md, Whirlwind's start)
+// and is drawn by its sequence's frames (view_seq, draw.cpp); with no
+// frames for the weapon it swings once, A1.
 auto Fight::swing_mode() const -> int {
         const auto* skill = game_data->skills.get(actor->swing_skill);
         if (!skill || actor->swing_skill == 0) return kModeA1;
+        if (skill->anim == "SQ" && !skill_sequence().empty()) return kModeSQ;
         // FUN_004cc5b0 dispatches S3 / S4 player attacks too (Barbarian / Assassin);
         // Skills.txt also uses S3 for the Druid's Rabies and Hunger attacks.
         return skill->anim == "KK" ? kModeKK : skill->anim == "S1" ? kModeS1 : skill->anim == "S3" ? kModeS3 : skill->anim == "S4" ? kModeS4 : kModeA1;

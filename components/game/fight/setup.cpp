@@ -643,12 +643,14 @@ auto Fight::action_at() const -> std::uint32_t {
 auto Fight::set_pmode(int mode, std::uint32_t now_ms) -> void {
         actor->pmode = mode;
         actor->seq = {};                                           // a new mode's frames: start_sequence's, or a cast sequence's below
-        if (mode != kModeSC && mode != kModeA1) actor->owed = {};   // a cast cut off before its action frame pays nothing
+        if (mode != kModeSC && mode != kModeA1 && mode != kModeSQ) actor->owed = {};   // a cast cut off before its action frame pays nothing
         actor->player.mode_ms = now_ms;
         actor->seq_since = now_ms;
         actor->player.walking = false;
         actor->player.path.clear();
-        const auto& anim = player_anim(mode);
+        // SQ (0x12): the swing's numbers below stay the A1 record's, as before the mode had its own number;
+        // the sequence's rows and rate are start_sequence's.
+        const auto& anim = player_anim(mode == kModeSQ ? kModeA1 : mode);
         std::uint32_t len = anim.length_ms();
         std::optional<std::uint32_t> strike;   // an attack's action tick in ms
         if (attack_mode(mode) && anim.frames) {

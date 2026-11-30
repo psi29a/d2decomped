@@ -466,7 +466,8 @@ auto Fight::cast_missile(int skill, float target_x, float target_y, std::uint32_
         // rate, rules::sequence_sias) and its do on each event (player_modes). One whose sequence counts as a
         // cast (seqtrans SC: Lightning, Chain Lightning; FUN_006216e0) stays on the cast's FCR timing.
         const bool attack_sequence = skill_row->anim == "SQ" && skill_row->seqtrans != "SC";
-        set_pmode(skill_row->anim == "A1" || skill_row->anim == "TH" || attack_sequence ? kModeA1 : kModeSC, now_ms);
+        const int mode = attack_sequence && !skill_sequence().empty() ? kModeSQ : skill_row->anim == "A1" || skill_row->anim == "TH" || attack_sequence ? kModeA1 : kModeSC;
+        set_pmode(mode, now_ms);
         if (attack_sequence) start_sequence(now_ms);
         actor->pstruck = false;
         return true;
@@ -759,7 +760,7 @@ auto Fight::player_shots(std::uint32_t now_ms) -> void {
         actor->last_frame = frame;
         if (actor->channel >= 0) {
             const auto* skill = game_data->skills.get(actor->channel);
-            if (!skill || (actor->pmode != kModeSC && !attack_mode(actor->pmode)) || actor->swing_skill != actor->channel) actor->channel = -1;   // Inferno's sequence plays as A1
+            if (!skill || (actor->pmode != kModeSC && !attack_mode(actor->pmode)) || actor->swing_skill != actor->channel) actor->channel = -1;   // Inferno's sequence plays as SQ (an attack mode)
             else {
                 const int lvl = skill_level ? skill_level(skill->id) : 1;
                 const auto& missile_info = *skill_missile(*skill);
