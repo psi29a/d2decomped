@@ -5,9 +5,11 @@
 // frozen from tools/emu/quest_load.py. With a file of the oracle's `game`
 // lines (two hex blocks each), checks those instead.
 
+#include <case_input.hpp>
 #include <quests.hpp>
 
 #include <cassert>
+#include <charconv>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
@@ -17,6 +19,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <system_error>
 
 namespace {
 
@@ -29,7 +32,13 @@ constexpr Case kCases[] = {
 d2d::rules::QuestBits from_hex(std::string_view hex) {
     if (hex.size() != 2 * d2d::rules::QuestBits{}.size()) throw std::runtime_error("a block is not 96 bytes");
     d2d::rules::QuestBits bits{};
-    for (std::size_t index = 0; index < bits.size(); ++index) bits[index] = std::uint8_t(std::stoi(std::string(hex.substr(2 * index, 2)), nullptr, 16));
+    for (std::size_t index = 0; index < bits.size(); ++index) {
+        const auto pair = hex.substr(2 * index, 2);
+        unsigned value = 0;
+        const auto [end, error] = std::from_chars(pair.data(), pair.data() + pair.size(), value, 16);
+        if (error != std::errc{} || end != pair.data() + pair.size()) throw std::runtime_error("a byte is not two hex digits: " + std::string(pair));
+        bits[index] = std::uint8_t(value);
+    }
     return bits;
 }
 
@@ -47,10 +56,11 @@ int main(int argc, char** argv) try {
         std::ifstream file(argv[1]);
         if (!file) throw std::runtime_error("cannot read the case file");
         std::string saved, taken;
-        while (file >> saved >> taken) {
+        while (d2d::test::read_case(file, saved, taken)) {
             if (!matches(saved, taken)) throw std::runtime_error("a block differs from game.exe");
             ++count;
         }
+        if (count == 0) throw std::runtime_error("the case file has no case");
     } else {
         for (const auto& test : kCases) assert(matches(test.saved, test.taken));
         count = std::size(kCases);
