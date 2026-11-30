@@ -1460,11 +1460,15 @@ return address), then `exit(-1)` (`FUN_00681e09`): `FUN_0053b4b0` 0x53b4f5,
 `FUN_0053bfd0` 0x53bff0.
 
 **d2d's port**: `components/net/d2gs/scmd.{hpp,cpp}` builds the same packets
-(one function per builder, the id first where the caller passes it; a fatal
-report is `std::nullopt`) and `scmd::PacketQueue` bundles them as the queue
-does. `tests/test_scmd_builders.cpp` checks them against game.exe's own
-output, which `scmd_senders.py inc 80` records in
-`tests/scmd_builders_cases.inc`.
+(one function per fixed-layout builder, the id first where the caller passes
+it; a fatal report is `std::nullopt`; the seven record copies share
+`scmd::record(bytes, size)`) and `scmd::PacketQueue` bundles them as the
+queue does, except that a packet over 0x200 bytes gets a block of its own
+instead of overrunning one (bugs.md 93, deviations.md improvement 24).
+`tests/test_scmd_builders.cpp` checks them against game.exe's own output,
+which `scmd_senders.py inc 80` records in `tests/scmd_builders_cases.inc`;
+for the queue it compares where the packet goes and the block's length, not
+the stock code's memory past the block.
 
 Not claimed: what the hooked `FUN_0053fd40` returns (see net-join.md), the
 unit-reading builders (`FUN_0053b5f0`, `FUN_0053b710`, `FUN_0053b7f0`,
