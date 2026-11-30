@@ -1179,10 +1179,14 @@ FUN_00577010(rec)   // if no valid unhired offers remain: free the list, rec+0x2
 ## Flavie
 
 Flavie (hcIdx 266, `navi`) has no talk topics (her talk-table record has
-0). Her chat is quest record 0x1d's hook (`FUN_00596a90`): with the Den
-not cleared in the game (game bit 1/13), its record active (+9) and the
-player's Den bits 0, 13 and 1 clear, block rand(2), else rand(3) + 2,
-on the record's seed. `FUN_00543790` sends block n of the record's table
+0). Her chat is the talk hook (+0xa0, `FUN_00596a90`) that `FUN_00596c40`
+puts on quest records 7 and 25 (its two references in the record table,
+0x7315b8 and 0x7317c8), so one talk runs it twice: with the Den not
+cleared in the game (game bit 1/13), its record active (+9) and the
+player's Den bits 0, 13 and 1 clear, block Range(2) (`FUN_0045c390`,
+0x596b23), else Step % 3 + 2 (inline, 0x596b48), each on the player's
+unit seed (+0x20); the second run's block is the one left
+(`rules::flavie_block`, `tools/emu/flavie_talk.py`). `FUN_00543790` sends block n of the record's table
 (+0xdc = 0x738778; `tools/emu/quest_msgs.py 0x738778`): Flavie's (266)
 message 59 + n, kind 1 (sent as 0, a greeting). The client's speech box
 (`FUN_004a10e0`, 0x4a124e) looks the message up as a string id, so it

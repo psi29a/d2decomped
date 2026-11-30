@@ -18,6 +18,12 @@
 
 namespace d2d::rules {
 
+struct Rng;
+
+// Flavie's chat block (one run of her talk hook): a warning (0, 1) or a
+// beware (2..4), on the player's seed. A talk runs the hook twice.
+int flavie_block(bool warn, Rng& player_seed);
+
 // A difficulty's quest flags (the d2s block's 96 bytes): quest q's bit b
 // is bit q * 16 + b (FUN_0065c310 / 0065c360 / 0065c3a0).
 using QuestBits = std::array<std::uint8_t, 96>;
