@@ -844,6 +844,12 @@ auto Fight::missile_tick(std::uint32_t now_ms) -> void {
         seed_missiles(0);
         for (std::size_t k = 0; k < missiles.size(); ++k) {
             auto& missile = missiles[k];
+            // A shrine's potion (AlwaysExplode): its hit function where the Range runs out, as a skill missile's below.
+            if (missile.friendly && missile.row && !missile.row_cloud && missile.frame < 0 && now_ms + 40 >= missile.dies) {
+                if (Hero* caster = hero_of(missile.caster)) act_as(*caster);
+                shrine_potion_burst(missiles[k], now_ms);
+                continue;
+            }
             if (!missile.friendly || missile.skill < 0 || !missile.info) continue;   // the player's side's (a monster's carries its skill too)
             if (Hero* caster = hero_of(missile.caster)) act_as(*caster);              // its caster's skills, credit and leech
             merc_blow = casting_merc = missile.by_merc;                              // a merc's burst kills and fires as the merc's

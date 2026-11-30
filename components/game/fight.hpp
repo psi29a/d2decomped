@@ -1080,6 +1080,8 @@ struct Fight {
     void monster_auras(std::vector<Foe>& foes, std::uint32_t now_ms);
     // A magic shrine's missiles from (x, y), at level clvl / 5 (1..8).
     void shrine_missiles(int code, float x, float y, int clvl, std::uint32_t now_ms);
+    // A shrine's potion going off, on a monster or where its Range runs out (AlwaysExplode).
+    void shrine_potion_burst(Missile& missile, std::uint32_t now_ms);
     // The player went to `to`: an outdoor level's monsters come back, the last one's are kept as they were;
     // nothing in flight follows.
     void enter(const Level* destination);

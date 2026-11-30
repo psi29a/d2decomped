@@ -684,10 +684,14 @@ auto Fight::world(bool in_moor, std::uint32_t now_ms, float elapsed, const Crowd
                     if (d2d::rules::friends(2, monster.align) && !(missile.info && missile.info->collide_friend)) continue;
                     if (const int size = game_data->monsters.types[std::size_t(monster.type)].size;
                         moving ? !missile_struck(*level, missile, monster.unit.x, monster.unit.y, size) : !standing_struck(missile, monster.unit.x, monster.unit.y, size)) continue;
-                    if (missile.row) {                             // a shrine's potion: everyone in its burst
-                        for (std::size_t j = 0; j < monsters.size(); ++j)
-                            if (monsters[j].targetable() && std::hypot(monsters[j].unit.x - missile.x, monsters[j].unit.y - missile.y) * 5 <= float(std::max(missile.burst, 1)))
-                                land(j, d2d::rules::missile_blow(*missile.row, target_of(j), {}, rng), true, now_ms, -1);   // a shrine's: no unit of the foes
+                    if (missile.row_cloud) {                       // a shrine's gas cloud: its poison on each monster it reaches, once
+                        if (std::ranges::contains(*missile.struck, int(i))) continue;
+                        missile.struck->push_back(int(i));
+                        land(i, d2d::rules::missile_blow(*missile.row, target_of(i), {}, rng), true, now_ms, -1);
+                        continue;
+                    }
+                    if (missile.row) {                             // a shrine's potion: its hit function (shrine_potion_burst)
+                        shrine_potion_burst(missile, now_ms);
                         return true;
                     }
                     if (missile.skill >= 0) {
@@ -709,6 +713,7 @@ auto Fight::world(bool in_moor, std::uint32_t now_ms, float elapsed, const Crowd
                 return pet && pet->alive();
             },
             [&](Missile& missile) {                       // its flight over: the hit with no unit, as where its Range runs out
+                if (missile.row && !missile.row_cloud) { shrine_potion_burst(missile, now_ms); return; }   // AlwaysExplode
                 if (missile.skill < 0 || !missile.info || !std::ranges::contains(kNoUnitHit, missile.info->hit_func)) return;
                 if (Hero* caster = hero_of(missile.caster)) act_as(*caster);
                 merc_blow = casting_merc = missile.by_merc;
@@ -1239,9 +1244,9 @@ auto Fight::monster_auras(std::vector<Foe>& foes, std::uint32_t now_ms) -> void 
 // Poison Shrines' 6 potions (FUN_005830e0 / FUN_00583410, missiles 45 /
 // 48) toward (-6, 6), (-6, -6), (0, 6), (0, -6), (6, 6), (6, -6).
 
-// ponytail: they hit monsters only (game.exe's are the shrine's own and
-// may hit players too: other players wait for networking); the poison
-// potion's cloud is a burst of its row's poison.
+// Each is the operator's (the maker's params +4, param_1[2]: FUN_0059fa30
+// takes only a player or monster there; +8, the shrine, is where it starts),
+// so it strikes what that player's missiles strike: monsters (no PvP here).
 auto Fight::shrine_missiles(int code, float x, float y, int clvl, std::uint32_t now_ms) -> void {
         const int lvl = std::clamp(clvl / 5, 1, 8);
         if (code == 19) {
@@ -1263,10 +1268,54 @@ auto Fight::shrine_missiles(int code, float x, float y, int clvl, std::uint32_t 
         for (const auto& [dx, dy] : kBurst) {
             const float dir_x = float(dx) / 5, dir_y = float(dy) / 5, speed = missile_speed(missile_info, lvl), distance = std::hypot(dir_x, dir_y);
             Missile missile{ &missile_info, x, y, dir_x / distance * speed, dir_y / distance * speed, missile_heading(dir_x, dir_y), now_ms, now_ms + std::uint32_t(std::max(missile_info.range, 1)) * 40, {} };
-            missile.friendly = true; missile.caster = actor->id; missile.row = damage; missile.burst = missile_info.hit_par1;
+            missile.friendly = true; missile.caster = actor->id; missile.row = damage; missile.burst = missile_info.hit_par1; missile.level = lvl;
             seed_made(missile);
             pending.push_back(std::move(missile));
         }
+    }
+
+// The potions' hit functions (both rows AlwaysExplode: on a monster or where
+// the Range runs out, once): 3 (explosivepotion) the row's damage on every
+// monster within sHitPar1 subtiles; 2 (chokinggaspoition, FUN_005a9d80 ->
+// FUN_005a9370) a ring of HitSubMissile1, chokinggascloud, as burst's case
+// 2 makes them: every sHitPar2'th of the 16 ways at its Param1 << 7, every
+// sHitPar1'th of the odd ones at its Param2 << 7 (x 75 / 100), each its
+// Range plus sHitPar3 x (SubStop - SubStart) frames; a cloud's own row (its
+// poison, at the potion's level) on each monster it reaches, once
+// (LastCollide).
+auto Fight::shrine_potion_burst(Missile& missile, std::uint32_t now_ms) -> void {
+        if (!missile.info || !missile.row || missile.frame >= 0) return;
+        missile.frame = int(now_ms / 40);
+        const auto& potion = *missile.info;
+        if (potion.hit_func != 2) {
+            for (std::size_t j = 0; j < monsters.size(); ++j)
+                if (monsters[j].targetable() && std::hypot(monsters[j].unit.x - missile.x, monsters[j].unit.y - missile.y) * 5 <= float(std::max(missile.burst, 1)))
+                    land(j, d2d::rules::missile_blow(*missile.row, target_of(j), {}, rng), true, now_ms, -1);   // a shrine's: no unit of the foes
+            return;
+        }
+        const auto found = potion.hit_sub.empty() ? game_data->missiles.end() : game_data->missiles.find(potion.hit_sub);
+        if (found == game_data->missiles.end()) return;
+        const auto& cloud_info = found->second;
+        const int loops = potion.hit_par3 > 0 && cloud_info.sub_loop ? (cloud_info.sub_stop - cloud_info.sub_start) * potion.hit_par3 : 0;
+        const int frames = cloud_info.range + cloud_info.lev_range * missile.level + loops;
+        const auto cloud_row = d2d::rules::row_damage(cloud_info.etype, cloud_info.emin, cloud_info.emax, cloud_info.emin_lev, cloud_info.emax_lev, cloud_info.hitshift,
+                                                     cloud_info.elen, cloud_info.elen_lev, missile.level);
+        const auto centre = [](float cells) { return (std::floor(cells * 5) + 0.5f) / 5; };
+        const auto ways = [&](int first, int step, int velocity) {
+            for (int way = first; way < 16; way += step) {
+                const float dx = float(kRingWayX[std::size_t(way)]), dy = float(kRingWayY[std::size_t(way)]), span = std::hypot(dx, dy);
+                const float speed = missile_speed((velocity << 7) * 75 / 100);
+                Missile cloud{ &cloud_info, centre(missile.x), centre(missile.y), dx / span * speed, dy / span * speed, missile_heading(dx, dy), now_ms,
+                               now_ms + std::uint32_t(std::max(frames, 1)) * 40, {} };
+                cloud.friendly = true; cloud.caster = missile.caster; cloud.level = missile.level;
+                cloud.row = cloud_row; cloud.row_cloud = true;
+                cloud.aim_at = std::pair{ cloud.x + dx / 5, cloud.y + dy / 5 };
+                seed_made(cloud);
+                pending.push_back(std::move(cloud));
+            }
+        };
+        ways(0, std::max(potion.hit_par2, 1), cloud_info.param1);
+        if (potion.hit_par1 > 0) ways(1, potion.hit_par1, cloud_info.param2);
     }
 
 // The player went to `to`: an outdoor level's monsters come back, the
