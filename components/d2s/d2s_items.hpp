@@ -103,7 +103,7 @@ struct Item {
     // What the writer needs to put the item back bit for bit (d2s_write.hpp):
     // the flag word as read (the named flags above win over it), the item
     // version, the class-specific affix (-1 none), the runeword's 4 extra
-    // bits, a tome's 5 bits (-1 none), durability's top bit, the set's list flags, where the runeword list starts in
+    // bits, a tome's 5 bits (-1 none), the set's list flags, where the runeword list starts in
     // `props` and how long each set list is; an ear's class, level and name.
     int id = -1;                       // the game's unit id while it's in play (not saved)
     bool wielded = false;              // the inventory's wielded id (+0x1c) is this item's (not saved)
@@ -119,7 +119,7 @@ struct Item {
     std::uint32_t seed_low = 0, seed_high = 0;
     bool seed_kept = false;
     std::uint32_t flags = 0;
-    int version = 101, class_affix = -1, rw_extra = 0, tome = -1, dur_extra = 0, set_lists = 0;
+    int version = 101, class_affix = -1, rw_extra = 0, tome = -1, set_lists = 0;
     bool charm_prefix = false;         // a normal charm's 1 bit: its 11 are the prefix (set) or the suffix
     std::size_t main_props = 0;
     std::vector<std::size_t> set_list_sizes;
@@ -312,6 +312,20 @@ struct Width { int bits = 0, add = 0, param = 0; };
     if (file_version < 0x5d) return { stat.save_bits_109, stat.save_add_109, 0 };
     return { stat.save_bits, stat.save_add, stat.param_bits };
 }
+// The item fields FUN_0062cbe0 reads with a stat row's widths, not a fixed
+// count: defence (row 31), max durability (73), durability (72, 8 bits
+// below version 0x60, its add still the row's) and the socket count (194,
+// no add). 1.14d's rows give 11 less 10, 8, 9 and 4.
+// A row the table lacks, or with no Save Bits, falls back to 1.14d's.
+inline constexpr int kNumSocketsRow = 194;   // item_numsockets
+[[nodiscard]] inline Width field_width(const ItemTables& item_tables, int row, std::uint32_t file_version) {
+    const Width vanilla = row == kArmorClass ? Width{ file_version < 0x5d ? 10 : 11, 10 } : row == kMaxDurability ? Width{ 8, 0 } : row == kDurability ? Width{ 9, 0 } : Width{ 4, 0 };
+    Width read = std::size_t(row) < item_tables.stats.size() ? width(item_tables.stats[std::size_t(row)], file_version) : Width{};
+    if (!read.bits) read = vanilla;
+    if (row == kDurability && file_version < 0x60) read.bits = 8;
+    if (row == kNumSocketsRow) read.add = 0;
+    return read;
+}
 // FUN_0062ac80 below version 0x5d: a stat read under its own record's widths
 // is kept as its 1.10 neighbour (0x5c / 0x5e as 0x5d, 0x5f / 0x61 as 0x60,
 // 0x62 / 100 as 99, 0x65 / 0x67 as 0x66, 0x68 / 0x6a as 0x69). Its
@@ -431,19 +445,20 @@ inline Item item(Bits& bits, const ItemTables& item_tables, NetPlace* net = null
             if (parsed.runeword) { parsed.runeword_id = int(bits.read(12)); parsed.rw_extra = int(bits.read(4)); }
             if (parsed.personalized) while (const auto letter = bits.read(7)) parsed.owner.push_back(char(letter));
             if (!net) realm(bits, parsed);
-            // Defence is ItemStatCost row 31's widths (11 less 10; 10 less 10 below 0x5d), max durability
-            // row 73's, the socket count row 194's: the 1.09 columns give the others the same as 1.14d's.
+            // Defence, max durability, durability, socket count: the rows' widths (field_width).
             if (item_tables.armor.contains(parsed.code)) {
-                const auto read = item_tables.stats.size() > kArmorClass ? width(item_tables.stats[kArmorClass], bits.file_version) : Width{ 11, 10 };
-                parsed.defense = int(bits.read(read.bits ? read.bits : 11)) - (read.bits ? read.add : 10);
+                const auto read = field_width(item_tables, kArmorClass, bits.file_version);
+                parsed.defense = int(bits.read(read.bits)) - read.add;
             }
-            if (item_tables.armor.contains(parsed.code) || item_tables.weapons.contains(parsed.code))
-                if ((parsed.max_durability = int(bits.read(8)))) {   // max, then current (ItemStatCost row 72's 9 bits; 8 up to save version 0x5f)
-                    parsed.durability = int(bits.read(8));
-                    if (bits.file_version > 0x5f) parsed.dur_extra = int(bits.read(1));
+            if (item_tables.armor.contains(parsed.code) || item_tables.weapons.contains(parsed.code)) {
+                const auto max_read = field_width(item_tables, kMaxDurability, bits.file_version);
+                if ((parsed.max_durability = int(bits.read(max_read.bits)) - max_read.add)) {   // max, then current when max isn't 0
+                    const auto read = field_width(item_tables, kDurability, bits.file_version);
+                    parsed.durability = int(bits.read(read.bits)) - read.add;
                 }
+            }
             if (item_tables.stackable.contains(parsed.code)) parsed.quantity = int(bits.read(9));
-            if (parsed.socketed) parsed.sockets = int(bits.read(4));
+            if (parsed.socketed) parsed.sockets = int(bits.read(field_width(item_tables, kNumSocketsRow, bits.file_version).bits));
             if (net && !parsed.identified) return parsed;            // no stat lists
             int lists = 0;
             if (parsed.quality == 5) { parsed.set_lists = int(bits.read(5)); for (auto set_list = parsed.set_lists; set_list; set_list &= set_list - 1) ++lists; }
