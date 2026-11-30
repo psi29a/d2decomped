@@ -520,6 +520,7 @@ auto Fight::summon_one(const d2d::rules::Skill& skill, int type, int lvl, const 
                 // event 7 that many frames on (pets_turn); none at 0 or under, and it stays.
                 const int frames = calc(skill, skill.calc[1], lvl);
                 pet.until = frames > 0 ? now_ms + std::uint32_t(frames) * 40 : 0;
+                pet.killself = true;
                 monster.next_act = now_ms + 0xf * 40;                       // FUN_005c55c0: FUN_005417d0(2, frame + 0xf), 0x5c562d..0x5c5641
                 break;
             }

@@ -476,11 +476,63 @@ auto Fight::killed(std::size_t monster_index, std::uint32_t now_ms, bool credit)
             }
             act_as(killer);
         }
+        if (!merc_blow) reanimate_roll(monster);
         if (!monster.no_drop) {
             const auto merc_sum = merc_blow ? merc_gear().sum : d2d::rules::StatSum{};
             loot.drop(monster, spawning.game, now_ms, players, nearby, int(merc_sum[std::size_t(d2d::d2s::kMagicFind)]), int(merc_sum[std::size_t(d2d::d2s::kGoldFind)]));
         }
         kills.push_back({ monster.type, monster.unit.x, monster.unit.y, monster.stats.level, monster.super, monster.id, killer.id });
+    }
+
+// An item's reanimate (stat 155, item event 31 on a kill: FUN_005c09e0): the
+// victim a monster but no champion or unique (FUN_005a0180 mask 0xc), a draw
+// of rand(100) on the wearer's seed (FUN_0045c3e0) under the value; it then
+// hooks event 0xd on the victim (FUN_005c0ad0) for the player, its MonStats
+// row the stat's param. Each stat entry rolls in turn; the first to rise
+// uses the corpse (state 0xad), so the first passing row is the one.
+// ponytail: a merc's gear runs it too (the owner chain up to the player:
+// FUN_0058f0d0); d2d asks the player's gear alone.
+auto Fight::reanimate_roll(Monster& monster) -> void {
+        if (monster.boss == d2d::rules::Boss::champion || monster.boss == d2d::rules::Boss::unique) return;
+        for (const auto& prop : gear_props(*game_data, actor->character.items)) {
+            if (prop.stat != d2d::d2s::kReanimate || prop.value < 1) continue;
+            if (actor->seed(100) >= prop.value || monster.reanimate_row >= 0) continue;
+            monster.reanimate_row = prop.param;
+            monster.reanimate_for = actor->id;
+        }
+    }
+
+// Event 0xd as the death ends (mode 0's end, 0x5a72b0: into DD) runs
+// FUN_005c07a0: on a corpse still usable (FUN_00645510) the row is made at
+// it (FUN_005b2f20 radius -1, flags 0x4a: none where it won't fit), the
+// player its owner (FUN_0058f030: no PetType list node), alignment 2, its
+// think 25 frames on, MonUMod 21 with event 7 1500 frames on; the corpse
+// used (state 0xad). States 96 (revive) and 118 on it are their looks.
+auto Fight::reanimate_rise(std::uint32_t now_ms, const Crowd& crowd) -> void {
+        for (auto& corpse : monsters) {
+            if (corpse.reanimate_row < 0 || corpse.mode != "DD") continue;
+            const int row = std::exchange(corpse.reanimate_row, -1);
+            Hero* owner = hero_of(corpse.reanimate_for);
+            if (!owner || !corpse.usable_corpse() || row < 0 || std::size_t(row) >= game_data->monsters.types.size()) continue;
+            const int from_x = int(std::floor(corpse.unit.x * 5)), from_y = int(std::floor(corpse.unit.y * 5));
+            int at_x = 0, at_y = 0;
+            if (!spawn_spot(*game_data, *level, crowd, &spawning.levels[level], row, from_x, from_y, -1, room_of(*level, corpse.unit.x, corpse.unit.y), at_x, at_y))
+                continue;
+            corpse.corpse_used = true;
+            Pet& pet = owner->pets.emplace_back();
+            pet.monster = make_monster(*game_data, row, (float(at_x) + 0.5f) / 5, (float(at_y) + 0.5f) / 5, rng, corpse.difficulty, true, game_players(), level->id,
+                                       d2d::rules::Rng{ spawning.game.next() }, spawning.region(level->id));
+            pet.monster.id = next_id++;
+            pet.monster.align = 2;
+            pet.monster.aware = true;
+            pet.monster.next_act = now_ms + 25 * 40;
+            pet.skill = -1;
+            pet.where = level;
+            pet.until = now_ms + 1500 * 40;
+            pet.killself = true;
+            pet.unlisted = true;
+            d2d::log::info("{} rises for {}", pet.monster.npc.name, owner->character.name);
+        }
     }
 
 auto Fight::merc_share(const Monster& monster) -> void {

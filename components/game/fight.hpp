@@ -205,6 +205,8 @@ struct Fight {
             bool lined = false;
             std::uint32_t until = 0;                   // it goes then (Decoy, Revive, Hydra; 0 never)
             bool homing = false;                       // a revived monster on its walk back to its owner (FUN_005b0ff0)
+            bool killself = false;                     // its end is MonUMod 21's event 7 (FUN_005a3aa0): Revive, an item's reanimate
+            bool unlisted = false;                     // in no PetType list (an item's reanimate): no cap, left behind by a warp
             int variant = 0;                           // a skeletal mage's element (its +0xf, FUN_005ce0b0)
             int hits = 0;                              // a Raven's attacks left (0: no count)
             bool idle = false, mirror = false;         // Decoy stands; a Shadow Warrior swings the owner's blow
@@ -956,7 +958,10 @@ struct Fight {
     void pet_poisoned(Pet& pet, const Foe& foe, std::uint32_t now_ms);
     // The player crossed from `from` to `to` (shifted by dx, dy): the pets
     // with them come along, traps stay where they were set.
-    void pets_cross(const Level* from, const Level* destination, float dx, float dy);
+    void pets_cross(const Level* from, const Level* destination, float dx, float dy, bool listed_only = false);
+    // An item's reanimate: rolled on the actor's kill, risen as its corpse settles in DD.
+    void reanimate_roll(Monster& monster);
+    void reanimate_rise(std::uint32_t now_ms, const Crowd& crowd);
     // The player moved from `from` to (x, y) on `destination` (a warp, a portal, a waypoint): each pet by
     // its PetType (rules::relocated_pet); those that come along cross as pets_cross.
     void pets_relocate(const Level* from, const Level* destination, float dx, float dy, float x, float y);

@@ -269,6 +269,7 @@ enum StatId { kStr = 0, kEne = 1, kDex = 2, kVit = 3, kStatPts = 4, kSkillPts = 
               kAbsorbMagicPercent = 146, kAbsorbMagic = 147, kAbsorbColdPercent = 148, kAbsorbCold = 149,
               kItemSlow = 150,                      // item_slow: a slow on the unit it strikes or that strikes it (aura event 19 / 27)
               kIndestructible = 152, kCannotBeFrozen = 153, kStaminaDrainPercent = 154,
+              kReanimate = 155,                     // item_reanimate: param the MonStats row a kill rises as, value its chance
               kItemPierce = 156, kItemMagicArrow = 157, kItemExplosiveArrow = 158,
               kThrowMinDamage = 159, kThrowMaxDamage = 160, kHandOfAthena = 161,   // skill_handofathena: Slow Missiles' % of a CanSlow missile's velocity
               kSkillStaminaPercent = 162, kPassiveStaminaPercent = 163,   // skill_staminapercent (a state's), skill_passive_staminapercent: op 1 onto maxstamina

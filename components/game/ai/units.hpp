@@ -270,6 +270,9 @@ struct Monster {
     int chase = -1;
     int searched = -1;                        // its last think's search pick (a foe index, -1 none): a revived pet's target
     bool corpse_used = false;                 // raised (Raise Skeleton): its corpse is gone
+    // An item's reanimate rolled on its kill (FUN_005c09e0): the MonStats row it rises as at its death's end, and
+    // the player (Hero::id) it rises for; -1 none.
+    int reanimate_row = -1, reanimate_for = -1;
     std::uint32_t corpse_hide_at = 0;         // a used corpse drawn till then (a recycler delay's explosion: client do 51); 0 at once
     // Unit flags a skill's young carry (+0xc4): 0x4000000 no experience for
     // its kill (FUN_005a4ef0 skips FUN_0057e990), 0x20000 no drop

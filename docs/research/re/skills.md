@@ -2100,7 +2100,8 @@ at row 10, two rows on (`Fight::press_open`, `inferno_client_start`).
     0x55b8b9). Each item handler below reads its value with
     FUN_00625500(unit, key >> 16, key) and gives 0 for a value under 1
     unless noted. "Wearer" is the first stack argument, "other" the second.
-    None of them is ported in d2d (only the item text names these stats).
+    Of the item events d2d ports only 31 (item_reanimate, below); the
+    rest are named by the item text alone.
   - **8** item_howl (stat 112, FUN_005bfa10, domeleedamage /
     domissiledamage): other must be a monster (type 1) and not champion or
     unique (FUN_005a0180 mask 0xc); a roll FUN_00472210 (ECX wearer +0x20,
@@ -2238,7 +2239,10 @@ at row 10, two rows on (`Fight::press_open`, `inferno_client_start`).
     that row at the corpse's spot (FUN_005b2f20(x, y, row, 1, -1, 0x4a)),
     gives it the player as owner (FUN_0058f030), state 96 (revive) and 118
     (corpse_noselect), an event 7 at frame +1500 (FUN_005417d0), and puts
-    state 173 on the corpse.
+    state 173 on the corpse. d2d: `Fight::reanimate_roll` (the player's
+    gear; a merc's not) and `Fight::reanimate_rise`: a pet in no PetType
+    list (`Pet::unlisted`: no cap, a warp leaves it), killself at 1500
+    frames (`test_item_reanimate`).
   d2d: `buff_events` (Foe::fired_by, damaged_by), `absorb` (Taken::physical
   / elemental).
 - Built: `self_cast` (all of the above), `start_state`, `state_of`,
