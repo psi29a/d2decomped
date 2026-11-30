@@ -124,7 +124,10 @@ int chill_pct(const GameData& game_data, const Monster& monster);
 // get_hit_ms / get_hit_rate).
 int anim_rate_pct(const GameData& game_data, const Monster& monster, std::string_view mode);
 // The ms from a mode's start to its action event (the strike, the shot): the tick game.exe files it on, at the
-// mode's rate (mode_rate); halfway through a mode with no event frame.
+// mode's rate (mode_rate). Only for a mode with an event frame (mode_has_action).
+// Whether `mode` files an action at all: its AnimData record has an event
+// frame (FUN_005539b0 files none without one).
+bool mode_has_action(const GameData& game_data, const Monster& monster, std::string_view mode);
 std::uint32_t action_due_ms(const GameData& game_data, const Monster& monster, std::string_view mode);
 
 // A knockback's pace: FUN_00623f50 gives a player in KB (mode 0x13) or a
