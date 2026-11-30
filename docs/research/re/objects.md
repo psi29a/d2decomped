@@ -75,12 +75,21 @@ state}; then, with a Reset (row +0x10), timer 5 at frame + Reset x 1200 + 1
 | 14 | 0x583a70 | 0xa2/0x88 | stamina to max, then 10 = 2 x value, 28 = 1000; its end (`FUN_00583a40`) stamina to max again |
 | 16..22 | 0x582a00 .. 0x583410 | | magic shrines |
 
-A booster's state goes on through `FUN_00582800` -> `FUN_0056e970`: the
-shrine states 128..137 are States.txt curse = 1, which first removes any
-state list flagged 0x20, so one shrine state at a time; the same state again
-only moves its expiry (and `FUN_006270b0` sets, not adds, its stats).
-Curse resistance (stat 109) and state 57 would shorten / block it (not on
-players in Act 1).
+A booster's state goes on through `FUN_00582800` -> `FUN_0056e970` (skill
+shrine `FUN_00583bf0` calls `FUN_0056e970` directly with callback
+`FUN_00583bd0`): the shrine states 128..137 are States.txt curse = 1, so
+`FUN_0056e970` checks curse resistance (stat 109: `>= 100` refuses the
+state before touching any existing 0x20 list; non-zero shortens its
+duration by `FUN_00483360`) and first removes any state list flagged 0x20
+(`FUN_00625760` -> `FUN_006277e0` -> `FUN_006269f0`, invoking its removal
+callback, e.g. `FUN_00583a40` refilling stamina when a stamina shrine is
+evicted by another shrine or a monster curse), so a booster shrine and a
+monster curse are mutually exclusive on the player; the same state again
+only moves its expiry (and `FUN_006270b0` sets, not adds, its stats). For
+a stamina shrine (`FUN_00583a70`), the initial stamina refill at `0x583ac9`
+runs before `FUN_00582800`, so stamina still fills even when curse
+resistance `>= 100` refuses the boost state. Verified by
+`tools/emu/shrine_curse_slot.py` (`--mutation-check`).
 
 The client (table 0x6da8c0, 20-byte rows {fnA, fnB, overlay, overlay,
 sound}, by Code): object event 0x15 (`FUN_004bd6d0` from `FUN_00480c10`)

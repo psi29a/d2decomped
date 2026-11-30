@@ -869,9 +869,9 @@ auto Fight::monster_curse(const Foe::Cast& cursed, std::uint32_t now_ms, int cur
         if (const int divisor = game_data->curse_divisor[std::size_t(std::clamp(game_difficulty, 0, 2))]; divisor != 0 && (skill->auratarget == "dimvision" || skill->auratarget == "terror"))
             length /= divisor;
         length = std::max(length, 25);
-        if (curse_resistance > 99) return {};
-        if (curse_resistance != 0) length -= int(std::int64_t(length) * curse_resistance / 100);
-        return { skill->id, cursed.level, now_ms + std::uint32_t(std::max(length, 0)) * 40, cursed.pick };
+        const auto frames = d2d::rules::curse_duration(length, curse_resistance);
+        if (!frames) return {};
+        return { skill->id, cursed.level, now_ms + std::uint32_t(*frames) * 40, cursed.pick };
     }
 
 auto Fight::curse_stats(const Hero::Curse& curse, const d2d::rules::CalcEnv& env) const -> std::vector<std::pair<int, int>> {
@@ -1048,6 +1048,15 @@ auto Fight::hurt_side(std::span<Foe> side, std::uint32_t now_ms) -> void {
         }
         for (std::size_t k = 0; k < 2; ++k)
             if (const auto curse = monster_curse(side[k].cursed, now_ms, k == 0 ? int(actor->psum[d2d::d2s::kCurseResistance]) : 0); curse.skill >= 0) {
+                if (k == 0) {
+                    // A player's shrine booster shares the 0x20 curse slot (FUN_0056e970):
+                    // a landing monster curse removes it and runs a stamina shrine's
+                    // removal callback (FUN_00583a40, stamina to max).
+                    if (const int row = actor->boost.shrine; row > 0 && std::size_t(row) < game_data->shrines.size()
+                        && game_data->shrines[std::size_t(row)].code == 14)
+                        actor->character.stats.values[d2d::d2s::kStamina] = actor->character.stats.values[d2d::d2s::kMaxStamina];
+                    actor->boost = {};
+                }
                 actor->curses[k] = curse;
                 d2d::log::info("{} cursed: skill {} level {}", k ? "the merc" : "the player", curse.skill, curse.level);
             }
