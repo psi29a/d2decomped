@@ -77,8 +77,9 @@ void right_skill_set(Fight::Hero& hero, int skill) {
 // declarer when both players were in that party (its members told, type 9).
 // FUN_00535430 closes the declarer's town-portal pair before the party
 // comparison. The notices are 0x5a event 7: type 3 to each one made hostile
-// (FUN_005a5dc0, 0x5a5e0a), type 4 to the other when cleared.
-// ponytail: the cooldown's voice line (event 0x13) and 0x5a 0x10 aren't sent.
+// (FUN_005a5dc0, 0x5a5e0a), type 4 to the other when cleared; on cooldown,
+// voice event 0x13 (FUN_00553380, 0x5a5f2c) and 0x5a 0x10 (FUN_00566d90,
+// 0x5a5f37) to the declarer.
 auto World::toggle_hostility(Player& other, std::uint32_t requested, std::uint32_t now_ms) -> d2d::rules::HostileToggle {
     const Level* const actor_level = level_of(*actor);
     const int self_level = int(actor->character.stats.get(d2d::d2s::kLevel));
@@ -101,6 +102,11 @@ auto World::toggle_hostility(Player& other, std::uint32_t requested, std::uint32
     if (result == d2d::rules::HostileToggle::kCleared) {
         actor->relations.set(actor->id, other.id, d2d::rules::kRelationHostile, false);
         other.events.push_back(ev::Message{ ev::Message::party, actor->character.name, {}, 4 });   // FUN_005a5690 type 4, to the other
+        return result;
+    }
+    if (result == d2d::rules::HostileToggle::kCoolingDown) {
+        fight.impossible(now_ms);                                                                  // FUN_00553380(declarer, 0x13, declarer)
+        actor->events.push_back(ev::Message{ ev::Message::hostile_cooldown });                     // FUN_00566d90(declarer, 0x10, nullptr)
         return result;
     }
     if (result != d2d::rules::HostileToggle::kDeclared) return result;
