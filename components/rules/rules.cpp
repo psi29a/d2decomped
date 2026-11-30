@@ -1350,7 +1350,9 @@ void apply_mod(const Tables& tables, const Mod& mod, std::vector<d2d::d2s::ItemP
     if (found == tables.properties.end()) return;
     auto skill = [&](const std::string& name) {
         if (!name.empty() && name[0] >= '0' && name[0] <= '9') return std::atoi(name.c_str());
-        const auto skill_found = tables.skill_id.find(name);
+        auto skill_found = tables.skill_id.find(name);
+        if (skill_found == tables.skill_id.end())   // UniqueItems writes `feral rage` for Skills.txt's `Feral Rage`
+            skill_found = std::ranges::find_if(tables.skill_id, [&](const auto& row) { return lower_case(row.first) == lower_case(name); });
         return skill_found != tables.skill_id.end() ? skill_found->second : 0;
     };
     const int par = mod.param.empty() ? 0 : (mod.param[0] >= '0' && mod.param[0] <= '9') || mod.param[0] == '-'
@@ -1814,7 +1816,7 @@ d2d::d2s::Item roll_item(const Tables& tables, const std::string& code, int ilvl
     };
     if (quality <= 3) return plain(quality);
     auto special = [&](const std::vector<Special>& list) {
-        auto fits = [&](const Special& row) { return row.enabled && !row.ladder && row.code == code && row.level <= item.ilvl && (row.set != 29 || bovine); };
+        auto fits = [&](const Special& row) { return row.enabled && row.code == code && row.level <= item.ilvl && (row.set != 29 || bovine); };
         int total = 0, pick = -1;
         for (const auto& row : list) if (fits(row)) total += std::max(1, row.rarity);
         if (total == 0) return -1;
@@ -1830,8 +1832,7 @@ d2d::d2s::Item roll_item(const Tables& tables, const std::string& code, int ilvl
     };
     // A classic item's (version 0) unique (FUN_005566b0's branch): its
     // durability x5 first, then the first row of version < 100, enabled,
-    // of its code, not ladder (outside a ladder game) and not found yet
-    // (but for a quest item), no draw and no level test; none marks it
+    // of its code, not found yet (a ladder row too, see Special) (but for a quest item), no draw and no level test; none marks it
     // found. Its set (d2d_set_pick_old, 0x5c2740): durability x2, then
     // rand(n) over the n leading Sets rows of version < 100, and from that
     // set on, round all n, each set's first member of the item's code: the
@@ -1847,7 +1848,7 @@ d2d::d2s::Item roll_item(const Tables& tables, const std::string& code, int ilvl
             for (std::size_t row = 0; row < tables.uniques.size(); ++row) {
                 const auto& unique = tables.uniques[row];
                 const bool found_already = found_uniques && row < found_uniques->size() && (*found_uniques)[row];
-                if (unique.enabled && unique.version < 100 && !unique.ladder && unique.code == code && (!found_already || (base && base->quest))) return int(row);
+                if (unique.enabled && unique.version < 100 && unique.code == code && (!found_already || (base && base->quest))) return int(row);
             }
             return -1;
         }
