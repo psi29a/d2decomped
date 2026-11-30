@@ -94,6 +94,12 @@ struct CubeMatch {
 // the game's, for op 28 (a quest item from that difficulty on).
 std::optional<CubeMatch> cube_match(const Tables& tables, const CubeRecipe& recipe, const std::vector<const d2d::d2s::Item*>& cube, int difficulty, bool expansion);
 
+// A cubemain row FUN_005665f0 tries for the Cube's `inputs` items (before
+// its op and its inputs): enabled, a classic game's rows under version 100,
+// its min diff at most the game's, its class any or the player's, its
+// numinputs the count; a ladder row only where `ladder_allowed` (game +0x6a
+// or +0x74 set: single player, a TCP/IP host; not Battle.net).
+bool cube_row_open(const CubeRecipe& recipe, int difficulty, bool expansion, int cls, int inputs, bool ladder_allowed);
 // The first row that takes the Cube's contents (FUN_005665f0): enabled,
 // ladder rows too (only a Battle.net game refuses them), the expansion's in an expansion
 // game, its difficulty, class and input count, then its inputs. Rows with
