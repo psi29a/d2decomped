@@ -43,8 +43,10 @@ void handle_sdl_events(SDL_Event& event, Mouse& mouse, Screen& current_screen,
     // Alt+Enter: borderless fullscreen <-> window, kept in d2d.cfg once the
     // window manager has made the switch (the request is asynchronous and
     // can be denied). Only a switch asked for here is kept: one the system
-    // makes (Gamescope) leaves the setting alone.
+    // makes (Gamescope) leaves the setting alone. A phone or tablet stays
+    // fullscreen (Window::open): no toggle there.
     static bool toggled = false;
+#if !defined(SDL_PLATFORM_ANDROID) && !defined(SDL_PLATFORM_IOS)
     if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat &&
         (event.key.key == SDLK_RETURN || event.key.key == SDLK_KP_ENTER) && (event.key.mod & SDL_KMOD_ALT)) {
         if (SDL_Window* window = SDL_GetWindowFromEvent(&event)) {
@@ -54,6 +56,7 @@ void handle_sdl_events(SDL_Event& event, Mouse& mouse, Screen& current_screen,
         }
         return;
     }
+#endif
     if (toggled && (event.type == SDL_EVENT_WINDOW_ENTER_FULLSCREEN || event.type == SDL_EVENT_WINDOW_LEAVE_FULLSCREEN)) {
         toggled = false;
         if (!d2d::userdir::save_cfg(d2d::userdir::user_dir("d2d") / "d2d.cfg", { { "fullscreen", event.type == SDL_EVENT_WINDOW_ENTER_FULLSCREEN ? "1" : "0" } }))
