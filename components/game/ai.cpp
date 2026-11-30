@@ -487,7 +487,7 @@ void file_first_think(UnitState& state, std::uint32_t now_ms) {
 // FUN_00648640 turns it a step a frame (turn_frame).
 void npc_patrol(const GameData& game_data, const Level& level, std::vector<UnitState>& npcs, std::array<int, 3> busy,
                 std::uint32_t now_ms, float /* elapsed: a call is a frame */, const Crowd& crowd, std::span<const UnitState* const> visitors, bool guard_aside,
-                std::span<const Monster> monsters, const UnitState* viewer) {
+                std::span<const Monster> monsters, const UnitState* viewer, std::vector<NpcShot>* shots) {
     constexpr std::uint32_t kFrameMs = 40;
     for (std::size_t i = 0; i < npcs.size() && i < level.npcs.size(); ++i) {
         const auto& npc = level.npcs[i];
@@ -520,6 +520,17 @@ void npc_patrol(const GameData& game_data, const Level& level, std::vector<UnitS
             continue;
         }
         if (!state.mode.empty()) {                              // a special: NU at its end, the think aidel on
+            // A1's action frame (FUN_005a7670 -> FUN_005a6d50, no skill set): MissA1 at the mode's target.
+            if (state.mode == "A1" && state.shot_at >= 0) {
+                const auto& timing = game_data.npc_timing(npc, "A1");
+                const std::uint32_t due = timing.action < 0 ? timing.action_ms()
+                    : std::uint32_t(d2d::rules::frame_tick(timing.action, 0, int(std::max(timing.speed ? timing.speed : timing.cof_speed, 1u)))) * kFrameMs;
+                if (now_ms >= state.mode_ms + due) {
+                    const auto target = std::ranges::find(monsters, state.shot_at, &Monster::id);
+                    if (shots && target != monsters.end()) shots->push_back({ i, state.shot_at, target->unit.x, target->unit.y });
+                    state.shot_at = -1;
+                }
+            }
             if (now_ms < state.wait_until) continue;
             state.mode = {}; state.mode_ms = now_ms; state.wait_until = now_ms + 15 * kFrameMs;
             continue;
@@ -538,12 +549,17 @@ void npc_patrol(const GameData& game_data, const Level& level, std::vector<UnitS
         }
         // The palace guard (JarJar): aside as record 0xb's data+0x40 is 2 (rules::ArcaneQuest::guard_state).
         // Flavie (Navi): her search's flag word as set (under 4; town-npcs.md "Flavie"), the visitor busy as its talking above.
-        // FUN_005e7e20 -> FUN_005ddc30: A1 when its hostile monster pick is under 25 unit-distance.
-        const bool navi_enemy = npc.town_ai == TownAi::navi && std::ranges::any_of(monsters, [&](const Monster& monster) {
-            return monster.align != 2 && monster.targetable()
-                && d2d::rules::unit_distance(subtile(monster.unit.x) - x, subtile(monster.unit.y) - y, npc.shape.size, monster.unit.shape.size) < 25;
-        });
-        // ponytail: this existence test does not rank FUN_005ddc30's primary / secondary picks, and the town-NPC path does not file Flavie's action-frame arrow.
+        // FUN_005e7e20 -> FUN_005ddc30 (second_target): A1 when its pick is under 25 unit-distance (FUN_00622c40).
+        int navi_target = -1;
+        if (npc.town_ai == TownAi::navi && !monsters.empty()) {
+            int gap = 0;
+            const int pick = second_target(game_data, level, crowd, state, std::max(int(npc.shape.size), 1), monsters, false, gap);
+            if (pick >= 0) {
+                const auto& foe = monsters[std::size_t(pick)];
+                if (d2d::rules::unit_distance(subtile(foe.unit.x) - x, subtile(foe.unit.y) - y, npc.shape.size, foe.unit.shape.size) < 25) navi_target = pick;
+            }
+        }
+        const bool navi_enemy = navi_target >= 0;
         const auto act = npc.town_ai == TownAi::jarjar ? d2d::rules::jarjar_think(state.brain, x, y, int(now_ms / kFrameMs), guard_aside, guard_aside, visitor)
                        : npc.town_ai == TownAi::vendor ? d2d::rules::vendor_think(npc.seed)
                        : npc.town_ai == TownAi::navi   ? d2d::rules::navi_think(state.brain, npc.seed, listed, visitor, visitor.present && busy[0] >= 0,
@@ -565,8 +581,10 @@ void npc_patrol(const GameData& game_data, const Level& level, std::vector<UnitS
             state.mode_ms = now_ms;
             state.wait_until = now_ms + game_data.npc_timing(npc, state.mode).length_ms();
             break;
-        case d2d::rules::NpcAct::Kind::attack:                  // A1; its action-frame arrow is not ported
+        case d2d::rules::NpcAct::Kind::attack:                  // A1 at the target (FUN_005ddf90(4, target)); its arrow above
             state.mode = "A1";
+            state.shot_at = navi_target >= 0 ? monsters[std::size_t(navi_target)].id : -1;
+            if (navi_target >= 0) turn_to(state, subtile(monsters[std::size_t(navi_target)].unit.x), subtile(monsters[std::size_t(navi_target)].unit.y));
             state.mode_ms = now_ms;
             state.wait_until = now_ms + game_data.npc_timing(npc, state.mode).length_ms();
             break;

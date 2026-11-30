@@ -49,15 +49,22 @@ void file_first_think(UnitState& state, std::uint32_t now_ms);
 // (by its index in `visitors`: rules::npc_visitor_pick, a player within 16
 // with a "!" for them) walks up to it and greets it; one in `busy` (menu, speech or
 // store open on it) stops and stands (rules::npc_think's visitor).
-// Flavie starts A1 when `monsters` has a targetable hostile unit within
-// FUN_005e7e20's 25-unit-distance limit.
+// Flavie starts A1 at her second target (FUN_005ddc30, second_target) when
+// it's within FUN_005e7e20's 25 unit-distance; at A1's action frame her
+// MissA1 is due at it (`shots`: World fires it, Fight::npc_shot).
 // The walk is a monster's (set_off / walk_on: toward 0xd, wall 0xf) at
 // Velocity. Its first think comes 2 frames after the first call that
 // meets it, unless file_first_think filed it already. `viewer`: the local
 // player, whom a standing NPC turns to look at now and then (the client's).
+struct NpcShot { std::size_t npc = 0; int target = -1; float x = 0, y = 0; };   // its index, the target's id and spot
 void npc_patrol(const GameData& game_data, const Level& level, std::vector<UnitState>& npcs, std::array<int, 3> busy,
                 std::uint32_t now_ms, float elapsed, const Crowd& crowd = {}, std::span<const UnitState* const> visitors = {}, bool guard_aside = false,
-                std::span<const Monster> monsters = {}, const UnitState* viewer = nullptr);
+                std::span<const Monster> monsters = {}, const UnitState* viewer = nullptr, std::vector<NpcShot>* shots = nullptr);
+
+// A good unit's second target (FUN_005ddc30: the merc's, Flavie's): an index into `monsters`, -1 none;
+// `gap` its distance (0x7fffffff none). `size` the searcher's, `town` its level a town (ai/search.cpp).
+int second_target(const GameData& game_data, const Level& level, const Crowd& crowd, const UnitState& unit, int size, std::span<const Monster> monsters,
+                  bool town, int& gap);
 
 // A player's walk from (x, y) to (gx, gy), in cells: game.exe's path type 7
 // (rules::player_path: the toward pather, the search when close) over

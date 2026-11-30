@@ -331,14 +331,19 @@ control is block [0].
   driver's earlier calls at that depth). A bug, confidence high for the
   read, the effect unknown; not yet in bugs.md. d2d takes the evident
   intent: the flag only under 4.
-- **d2d:** `rules::navi_think`, `TownAi::navi`. `World::tick` already owns
-  the current level's `Fight::monsters` at the `npc_patrol` call. The patrol
-  now passes the stock branch when a targetable hostile monster's
-  `unit_distance` is below 25, so Flavie's A1 plays. It does not yet rank
-  `FUN_005ddc30`'s primary and secondary picks, and the town-NPC path has no
-  action-frame arrow. Those remaining gaps are narrowed at the call in
-  `ai.cpp` rather than inventing a target or missile without tracing the
-  event.
+- **Her A1** (`FUN_005a7670`, the A1 mode's server function): with no skill
+  set, `FUN_005a6d50` fires her MonStats MissA1 (`rogue1`) at the mode's
+  target through `FUN_0056ecb0`, skill 0 at MonsterSkillBonus + 1, as any
+  monster's MissA1; nothing there tests for an NPC. The arrow is hers
+  (alignment 2, MonStats Align 1), so it strikes the monsters hostile to her,
+  and a kill by it is no player's (`FUN_0057e7b0`): no experience. Its blow is
+  rogue1's own 1 plus her A1 damage (0) at SrcDamage 128 / 128.
+- **d2d:** `rules::navi_think`, `TownAi::navi`. `npc_patrol` asks
+  `second_target` (`ai/search.cpp`, the merc's `FUN_005ddc30` search) for her
+  pick and starts A1 when its unit distance is below 25. A nearer secondary
+  doesn't stand in for a primary out of reach. At A1's action frame the
+  arrow is due (`NpcShot`), and `World::tick` fires it before the fight's
+  frame (`Fight::npc_shot`).
 - **Checked:** `tools/emu/navi.py` runs FUN_005e7e20 natively on 3000
   random scenes, the stale flag word a scene input written at [ebp-4]
   before the call; `--dump tests/navi_cases.inc` is replayed by

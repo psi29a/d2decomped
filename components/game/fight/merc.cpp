@@ -392,39 +392,9 @@ auto Fight::merc_turn(std::uint32_t now_ms, float /* elapsed: a turn is a frame 
         auto sub = [](float cells) { return int(std::floor(cells * 5)); };
         auto centre = [](int subtile) { return (float(subtile) + 0.5f) / 5; };
         const int merc_x = sub(unit.x), merc_y = sub(unit.y), size = actor->merc_npc->size_x > 0 ? actor->merc_npc->size_x : 1;
-        // The foe (FUN_005ddc30 -> rules::search_sight / sight_choice): the
-        // near rooms' monsters (FUN_005dce60: the merc's room's near list,
-        // each room's units newest first), not good, alive, out of town,
-        // their MonStats threat; sight from them to it; FUN_005dd510's path
-        // test a type 2 (toward) path to the primary.
-        // Their state 0x92 (invis) skip needs no test: only Baal into the stairs
-        // (FUN_005ef620: gone, so not alive) and the Ancients' statues (FUN_0063efa0
-        // case 0x219: objects here) take it.
-        std::vector<d2d::rules::SightFoe> sight_foes;
-        std::vector<int> sight_index;
-        const auto wall = [&](int at_x, int at_y) { return level->blocked(centre(at_x), centre(at_y), 0x04); };
-        for (const auto& [room_level, room] : near_rooms(*game_data, *level, unit.x, unit.y)) {
-            if (room_level != level) continue;
-            for (std::size_t i = monsters.size(); i-- > 0;) {
-                const auto& monster = monsters[i];
-                if (room_of(*level, monster.unit.x, monster.unit.y) != room) continue;
-                const auto& foe_type = game_data->monsters.types[std::size_t(monster.type)];
-                const int foe_x = sub(monster.unit.x), foe_y = sub(monster.unit.y);
-                auto& entry = sight_foes.emplace_back(d2d::rules::SightFoe{ d2d::rules::near_distance(foe_x - merc_x, foe_y - merc_y, foe_type.size), foe_type.threat,
-                                                                            monster.targetable() && !town && !d2d::rules::friends(2, monster.align) });
-                entry.blocked = entry.enemy && entry.distance < 0x31 && d2d::rules::sight_blocked(foe_x, foe_y, foe_type.size, merc_x, merc_y, size, wall);
-                sight_index.push_back(int(i));
-            }
-        }
+        // The foe (FUN_005ddc30, second_target).
         int target_gap = 0x7fffffff;
-        const auto path_to_primary = [&](int pick) {
-            const auto& foe = monsters[std::size_t(sight_index[std::size_t(pick)])];
-            return d2d::rules::path_found(merc_x, merc_y, sub(foe.unit.x), sub(foe.unit.y), 5, [&](int at_x, int at_y) {
-                return level->unit_blocked(centre(at_x), centre(at_y), unit.shape) || crowd.at(centre(at_x), centre(at_y), &unit);
-            });
-        };
-        const int chosen = d2d::rules::sight_choice(sight_foes, d2d::rules::search_sight(sight_foes), path_to_primary, target_gap);
-        actor->merc_target = chosen >= 0 ? sight_index[std::size_t(chosen)] : -1;
+        actor->merc_target = second_target(*game_data, *level, crowd, unit, size, monsters, town, target_gap);
         if (actor->merc_target < 0) target_gap = -1;
         // State 0x3c is decrepify: a monster's curse on the merc (actor->curses[1]).
         const auto* curse = game_data->skills.get(actor->curses[1].skill);
