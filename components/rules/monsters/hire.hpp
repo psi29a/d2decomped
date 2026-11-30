@@ -44,8 +44,8 @@ struct HireEntry { int name = 0; std::uint32_t seed = 0; bool offered = false, h
 // each moving on past a taken entry (wrapping; back at its start the picking ends).
 std::vector<HireEntry> hire_entries(int names, Rng& game);
 
-// The seller's names for act (0-based), difficulty and version.
-[[nodiscard]] int hire_names(const Tables& tables, bool expansion, int act, int diff);
+// The seller's names for act (0-based) and version: the Normal row's in every difficulty.
+[[nodiscard]] int hire_names(const Tables& tables, bool expansion, int act);
 
 // An entry still for hire (FUN_00577010 counts them: none left, the list's rolled anew).
 [[nodiscard]] inline bool for_hire(const HireEntry& entry) { return entry.offered && !entry.hired; }

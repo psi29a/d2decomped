@@ -2460,10 +2460,12 @@ std::vector<HireEntry> hire_entries(int names, Rng& game) {
 }
 
 // The seller's names (FUN_00575ff0: its first row's NameFirst..NameLast)
-// for act (0-based), difficulty and version.
-int hire_names(const Tables& tables, bool expansion, int act, int diff) {
+// for act (0-based) and version. FUN_00575ff0 asks FUN_006564d0 for the
+// row with difficulty 0 (0x575ff6 push 0): the Normal row's names in a
+// Nightmare or Hell game too; only the entries' types read the game's.
+int hire_names(const Tables& tables, bool expansion, int act) {
     for (const auto& hireling : tables.hirelings)
-        if (hireling.act == act + 1 && hireling.difficulty == diff + 1 && hireling.version == (expansion ? 100 : 0)) return hireling.names;
+        if (hireling.act == act + 1 && hireling.difficulty == 1 && hireling.version == (expansion ? 100 : 0)) return hireling.names;
     return 0;
 }
 
