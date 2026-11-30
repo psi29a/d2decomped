@@ -3,7 +3,7 @@
 // A revived monster runs its own MonStats think (FUN_005c55c0 swaps no AI: no FUN_005b0e00), past its owner step
 // (FUN_005b0ff0): a revived Fallen Shaman (AI FallenShaman, Skill2 ShamanFire) shoots its fire at an evil monster
 // in reach, the shot its own (owner the shaman, alignment 2), and it lands on that monster, not on its owner; a
-// revived monster's kill is its owner's experience; with no monster about it stands. Needs the game data; SKIPs
+// revived monster's kill is its owner's experience; with no monster about its think still runs (a stand). Needs the game data; SKIPs
 // without it.
 
 #include <ai.hpp>
@@ -152,10 +152,20 @@ int main() try {
     for (int frame = 0; frame < 600 && fight.monsters[1].alive(); ++frame, now += 40) world->tick({}, now, now - 40);
     assert(!fight.monsters[1].alive() && actor->character.stats.values[d2d::d2s::kExp] > exp_before);
 
-    // No monster about (a town, a cleared level): it stands, no think to run.
+    // No monster about (a town, a cleared level): its think runs all the same, its search finds none, and its AI's
+    // missed search goes on (the zombie's: it walks a little now and then), never further than its owner step lets it.
     fight.monsters.clear();
-    for (int frame = 0; frame < 50; ++frame, now += 40) fight.pets_turn(now, 0.04f, crowd);
-    assert(actor->pets.back().monster.mode == "NU");
+    int walked = 0, thinks = 0;
+    std::uint32_t last_act = actor->pets.back().monster.next_act;
+    for (int frame = 0; frame < 600; ++frame, now += 40) {
+        fight.pets_turn(now, 0.04f, crowd);
+        const auto& lone = actor->pets.back().monster;
+        walked += lone.mode == "WL";
+        if (lone.next_act != last_act) { ++thinks; last_act = lone.next_act; }
+        assert(actor->pets.back().target < 0);
+    }
+    std::printf("no monster about: %d thinks, %d frames walking\n", thinks, walked);
+    assert(thinks > 10 && walked == 0);   // the zombie's miss: a stand (think: 10 frames, then its AIDel)
     std::puts("OK: a revived Fallen Shaman shoots its own fire at a monster (its MonStats think, FUN_005c55c0)");
     return 0;
 } catch (const std::exception& error) {

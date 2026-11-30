@@ -49,6 +49,9 @@ void apply_monster_foe_poison(Monster& target, int poison, int poison_ticks, std
 
 namespace {
 
+// How far off (cells) the dead foe a revived pet's think holds with no monster about.
+constexpr float kNoFoeOff = 1000.f;
+
 // FUN_00645460: a skill's kind, Skills.txt range — none 0, h2h 1, rng 2,
 // both 1, 2 when the unit's composite holds a bow or crossbow
 // (FUN_0064f460: weapon class 1 / 7). A Shadow wears its owner's gear
@@ -631,22 +634,23 @@ auto Fight::pets_turn(std::uint32_t now_ms, float elapsed, const Crowd& crowd) -
             }
             // Past its owner step, its own MonStats think (FUN_005c55c0 swaps no AI): the monster's update, as a
             // converted monster's, over the monsters as foes (its search mode 5 there, its pick its target); the
-            // blows it lands go on them, a kill its owner's (FUN_0057e7b0).
-            // ponytail: with no monster about (a town, a cleared level) it stands; its think's missed search
-            // (a wander, a stand) isn't run on an empty foe list.
+            // blows it lands go on them, a kill its owner's (FUN_0057e7b0). With no monster about (a town, a
+            // cleared level) its think runs all the same and its search finds none: its AI's missed search (a
+            // stand, a wander) as on a level where every foe is dead. monster_update wants a foe to hold, so it
+            // gets one dead and out of reach there.
             // ponytail: its update has no born / seen / open_door / rooms_in_play (a revived shaman's
             // Resurrect raises nothing, no door, no teleport rooms), no group (FUN_0058f030 makes the player
             // its owner; d2d's leader is a pack index, -1), and its event 7 at frame + calc1 (FUN_005c55c0,
             // 0x5c569b..0x5c56ae: MonUMod 0x15) isn't filed.
-            if (monsters.empty()) {
-                if (monster.mode != "NU" && monster.mode != "DT") set_mode(*game_data, monster, "NU", now_ms);
-                pet.target = -1;
-                continue;
-            }
             restamp();                                                  // the room lists as they stand now
             std::vector<Foe> foes;
-            foes.reserve(monsters.size());
+            foes.reserve(monsters.size() + 1);
             for (auto& other : monsters) foes.push_back(monster_foe(other, now_ms));
+            if (foes.empty()) {
+                Foe& none = foes.emplace_back();
+                none.alive = false;
+                none.x = float(unit.x) + kNoFoeOff; none.y = float(unit.y) + kNoFoeOff;
+            }
             monster.leader = -1;                                        // its leader is its owner (the step above), no pack
             // Its velocitypercent (Revive's, its buffs') and a curse's damage % on it as a monster's own (the walk %,
             // the swing); its damagepercent and to-hit % are in its stats already (summon_one).
@@ -654,8 +658,8 @@ auto Fight::pets_turn(std::uint32_t now_ms, float elapsed, const Crowd& crowd) -
             monster.dmg_pct = std::max(pet_buff_stat(pet, d2d::d2s::kDamagePercent), -90);
             (void)monster_update(*game_data, *level, monster, foes, rng, now_ms, elapsed, crowd, missiles, monsters, nullptr, nullptr, nullptr, nullptr,
                                  game_players(), &spawning);
-            pet.target = monster.searched;                          // its think's search pick
-            for (std::size_t i = 0; i < foes.size(); ++i)
+            pet.target = monsters.empty() ? -1 : monster.searched;   // its think's search pick
+            for (std::size_t i = 0; i < monsters.size(); ++i)
                 if (!foes[i].blows.empty() || !foes[i].crushed.empty() || foes[i].knocked_from) land_on_monster(i, foes[i], now_ms, true);
         }
     }
