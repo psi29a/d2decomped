@@ -539,7 +539,8 @@ inline std::string string_id(const GameData& game_data, std::uint16_t id) {
 // dev codename), D2 mode ids we use, and layer names by COF type.
 constexpr const char* kCharCode[7] = { "AM", "SO", "NE", "PA", "BA", "DZ", "AI" };
 constexpr int kModeDT = 0, kModeNU = 1, kModeWL = 2, kModeRN = 3, kModeGH = 4, kModeTN = 5, kModeTW = 6,
-              kModeA1 = 7, kModeA2 = 8, kModeBL = 9, kModeSC = 10, kModeKK = 12, kModeS1 = 13, kModeS3 = 15, kModeS4 = 16, kModeDD = 17;
+              kModeA1 = 7, kModeA2 = 8, kModeBL = 9, kModeSC = 10, kModeKK = 12, kModeS1 = 13, kModeS3 = 15, kModeS4 = 16, kModeDD = 17,
+              kModeSQ = 0x12;   // a skill's sequence (Skills.txt anim SQ)
 
 // Movement speed from a unit's velocity (CharStats Walk/RunVelocity,
 // MonStats Velocity): the path velocity is velocity << 8 (scaled by
@@ -564,8 +565,10 @@ int direction16(float dx, float dy);
 // A composite's direction for a 16-direction facing.
 std::uint8_t cof_direction(int dir16, int dirs);
 std::uint8_t missile_direction(int dir64, int dirs);
-constexpr const char* kModeCode[18] = { "DT", "NU", "WL", "RN", "GH", "TN", "TW", "A1", "A2", "BL", "SC",
-                                        "TH", "KK", "S1", "S2", "S3", "S4", "DD" };
+// 0x12 (SQ, a skill's sequence) and 0x13 take GH's COF: the override table
+// at 0x745900 (FUN_0064f5b0; compcode.md).
+constexpr const char* kModeCode[20] = { "DT", "NU", "WL", "RN", "GH", "TN", "TW", "A1", "A2", "BL", "SC",
+                                        "TH", "KK", "S1", "S2", "S3", "S4", "DD", "GH", "GH" };
 constexpr const char* kLayerCode[16] = {
     "HD", "TR", "LG", "RA", "LA", "RH", "LH", "SH",
     "S1", "S2", "S3", "S4", "S5", "S6", "S7", "S8",
