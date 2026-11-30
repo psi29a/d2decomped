@@ -1,0 +1,420 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// GAME/SCmd.cpp's S->C builders and their queue (net-packets.md "Verified in
+// the emulator: server packet builders"). Each game.exe builder takes the
+// client in ECX, the id (or a pointer) in EDX and the rest on the stack, and
+// hands one stack buffer to the queue FUN_0053b280. tools/emu/scmd_senders.py
+// runs every one of them; tests/test_scmd_builders.cpp checks these against
+// its recorded game.exe output.
+#include <d2gs/scmd.hpp>
+
+#include <d2gs/bit_buffer.hpp>
+#include <d2gs/wire.hpp>
+
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <initializer_list>
+#include <optional>
+#include <span>
+#include <utility>
+
+namespace d2d::net::d2gs::scmd {
+
+// FUN_0053b280(buffer, size), client in EDI: the client keeps a list of
+// 0x208-byte blocks (u32 length, 0x200 data bytes, u32 next) at +0x1b8 head,
+// +0x1bc tail, +0x1c0 free list. A packet goes on the tail block when length
+// + size is at most 0x200; otherwise on a fresh block (from the free list, or
+// the pool, ".\GAME\SCmd.cpp" line 0xa0) linked after the tail. A null client
+// queues nothing.
+// Deviation: game.exe has no size check, so a packet over 0x200 bytes runs
+// past the block's data, over its next link (bugs.md 93); here it gets a
+// block of its own, whole.
+void PacketQueue::push(std::span<const std::uint8_t> packet) {
+    if (queued.empty() || queued.back().size() + packet.size() > kQueueBlock) queued.emplace_back();
+    put_bytes(queued.back(), packet);
+}
+
+// FUN_0053b320: the id (DL) alone.
+auto id_only(std::uint8_t id) -> Bytes { return { id }; }
+
+// FUN_0053b340 (`a0` the game): +1 game +0x6d, +2 the game's flags dword
+// (its getter isn't ported here), +6 game +0x70 != 0, +7 game +0x74 != 0
+// (net-join.md "[01]").
+auto game_flags(std::uint8_t id, std::uint8_t difficulty, std::uint32_t flags, bool expansion, bool ladder) -> Bytes {
+    Bytes out{ id, difficulty };
+    put_u32(out, flags);
+    put_u8(out, expansion ? 1 : 0);
+    put_u8(out, ladder ? 1 : 0);
+    return out;
+}
+
+// FUN_0053b390: u8 a0, u32 a1 (+2), u32 a2 (+8), u16 a3 (+6).
+auto load_act(std::uint8_t id, std::uint8_t act, std::uint32_t map_seed, std::uint32_t game_80, std::uint16_t area) -> Bytes {
+    Bytes out{ id, act };
+    put_u32(out, map_seed);
+    put_u16(out, area);
+    put_u32(out, game_80);
+    return out;
+}
+
+// FUN_0053b430: u8 a0, u32 a1, u8 a2, a3, a4.
+auto unit_hit(std::uint8_t id, std::uint8_t unit_type, std::uint32_t unit_id, std::uint8_t command, std::uint8_t hit_class,
+              std::uint8_t life) -> Bytes {
+    Bytes out{ id, unit_type };
+    put_u32(out, unit_id);
+    out.insert(out.end(), { command, hit_class, life });
+    return out;
+}
+
+// FUN_0053b4b0: a unit type of 6 or more is fatal (the report from 0x53b4f5,
+// then exit). u8 a0, u32 a1, u8 a2, u16 a3 (+7), u16 a4 (+9), u8 a5, u8 a6.
+auto unit_stop(std::uint8_t id, std::uint8_t unit_type, std::uint32_t unit_id, std::uint8_t command, std::uint16_t x,
+               std::uint16_t y, std::uint8_t flag, std::uint8_t life) -> std::optional<Bytes> {
+    if (unit_type >= kUnitTypes) return std::nullopt;
+    Bytes out{ id, unit_type };
+    put_u32(out, unit_id);
+    put_u8(out, command);
+    put_u16(out, x);
+    put_u16(out, y);
+    put_u8(out, flag);
+    put_u8(out, life);
+    return out;
+}
+
+// FUN_0053b520: u8 a0, u32 a1, u8 a2, u8 a3, u32 a4 (+8), u16 a5, u16 a6.
+auto move_to_unit(std::uint8_t id, std::uint8_t unit_type, std::uint32_t unit_id, std::uint8_t command,
+                  std::uint8_t target_type, std::uint32_t target_id, std::uint16_t x, std::uint16_t y) -> Bytes {
+    Bytes out{ id, unit_type };
+    put_u32(out, unit_id);
+    put_u8(out, command);
+    put_u8(out, target_type);
+    put_u32(out, target_id);
+    put_u16(out, x);
+    put_u16(out, y);
+    return out;
+}
+
+// FUN_0053b570: as FUN_0053b4b0 (fatal from 0x53b5bf) with u16 a6, a7 at
+// +0xc, +0xe.
+auto move_to_xy(std::uint8_t id, std::uint8_t unit_type, std::uint32_t unit_id, std::uint8_t command, std::uint16_t target_x,
+                std::uint16_t target_y, std::uint8_t flag, std::uint16_t x, std::uint16_t y) -> std::optional<Bytes> {
+    if (unit_type >= kUnitTypes) return std::nullopt;
+    Bytes out{ id, unit_type };
+    put_u32(out, unit_id);
+    put_u8(out, command);
+    put_u16(out, target_x);
+    put_u16(out, target_y);
+    put_u8(out, flag);
+    put_u16(out, x);
+    put_u16(out, y);
+    return out;
+}
+
+// FUN_0053b9f0: u32 a0, u8 a1, u8 a2, u32 a3 (+7), u8 a4: the layout the
+// client reads for 0x6a (0x45cef0).
+auto act_on_unit(std::uint8_t id, std::uint32_t unit_id, std::uint8_t mode, std::uint8_t target_type, std::uint32_t target_id,
+                 std::uint8_t flag) -> Bytes {
+    Bytes out{ id };
+    put_u32(out, unit_id);
+    put_u8(out, mode);
+    put_u8(out, target_type);
+    put_u32(out, target_id);
+    put_u8(out, flag);
+    return out;
+}
+
+// FUN_0053ba40: u32 a0, u8 a1, u16 a2, u16 a3, u8 a4, u8 a5: 0x69's layout
+// (0x45cea0).
+auto act_at_xy(std::uint8_t id, std::uint32_t unit_id, std::uint8_t mode, std::uint16_t x, std::uint16_t y, std::uint8_t flag,
+               std::uint8_t extra) -> Bytes {
+    Bytes out{ id };
+    put_u32(out, unit_id);
+    put_u8(out, mode);
+    put_u16(out, x);
+    put_u16(out, y);
+    put_u8(out, flag);
+    put_u8(out, extra);
+    return out;
+}
+
+// FUN_0053baa0: FUN_0053b9f0's fields, then u16 a5, a6: 0x6c's (0x45cfb0).
+auto act_on_unit_from(std::uint8_t id, std::uint32_t unit_id, std::uint8_t mode, std::uint8_t target_type,
+                      std::uint32_t target_id, std::uint8_t flag, std::uint16_t x, std::uint16_t y) -> Bytes {
+    Bytes out = act_on_unit(id, unit_id, mode, target_type, target_id, flag);
+    put_u16(out, x);
+    put_u16(out, y);
+    return out;
+}
+
+// FUN_0053bb00: FUN_0053ba40's fields, then u16 a6, a7: 0x6b's (0x45cf40).
+auto act_at_xy_from(std::uint8_t id, std::uint32_t unit_id, std::uint8_t mode, std::uint16_t target_x, std::uint16_t target_y,
+                    std::uint8_t flag, std::uint8_t extra, std::uint16_t x, std::uint16_t y) -> Bytes {
+    Bytes out = act_at_xy(id, unit_id, mode, target_x, target_y, flag, extra);
+    put_u16(out, x);
+    put_u16(out, y);
+    return out;
+}
+
+// FUN_0053bb70: 0x6d, u32 EDX, u16 a0, u16 a1, u8 a2.
+auto monster_stop(std::uint32_t unit_id, std::uint16_t x, std::uint16_t y, std::uint8_t life) -> Bytes {
+    Bytes out{ 0x6d };
+    put_u32(out, unit_id);
+    put_u16(out, x);
+    put_u16(out, y);
+    put_u8(out, life);
+    return out;
+}
+
+// FUN_0053bc10: u8 a0, u32 a1, u16 a2, u16 a3, u8 a4.
+auto reassign(std::uint8_t id, std::uint8_t unit_type, std::uint32_t unit_id, std::uint16_t x, std::uint16_t y,
+              std::uint8_t flag) -> Bytes {
+    Bytes out{ id, unit_type };
+    put_u32(out, unit_id);
+    put_u16(out, x);
+    put_u16(out, y);
+    put_u8(out, flag);
+    return out;
+}
+
+// FUN_0053bdd0 (EDX now, a0 before): d = now - before, compared unsigned
+// first, so a loss is a set: above 0xfffe 0x1c with now, below 0xff 0x1a d
+// byte, else 0x1b d word.
+auto experience(std::uint32_t now, std::uint32_t before) -> Bytes {
+    const std::uint32_t delta = now - before;
+    Bytes out;
+    if (delta > 0xfffe) {
+        put_u8(out, 0x1c);
+        put_u32(out, now);
+    } else if (delta < 0xff) {
+        out = { 0x1a, static_cast<std::uint8_t>(delta) };
+    } else {
+        put_u8(out, 0x1b);
+        put_u16(out, static_cast<std::uint16_t>(delta));
+    }
+    return out;
+}
+
+// FUN_0053e9b0 (EDX now, a0 before): a gain of 1..0xfe is 0x19 d; anything
+// else sets stat 0x0e (gold) by now's size, as FUN_0053be40's tiers.
+auto gold(std::uint32_t now, std::uint32_t before) -> Bytes {
+    const std::uint32_t delta = now - before;
+    if (delta - 1 < 0xfe) return { 0x19, static_cast<std::uint8_t>(delta) };
+    return *stat(0x0e, now);
+}
+
+// FUN_0053be40: u16 DX the stat (fatal at 0xff or more, from 0x53be5a), a0
+// the value: below 0xff 0x1d with a byte, below 0xffff 0x1e a word, else
+// 0x1f a dword.
+auto stat(std::uint16_t stat, std::uint32_t value) -> std::optional<Bytes> {
+    if (stat >= kStatLimit) return std::nullopt;
+    Bytes out;
+    if (value < 0xff) {
+        out = { 0x1d, static_cast<std::uint8_t>(stat), static_cast<std::uint8_t>(value) };
+    } else if (value < 0xffff) {
+        out = { 0x1e, static_cast<std::uint8_t>(stat) };
+        put_u16(out, static_cast<std::uint16_t>(value));
+    } else {
+        out = { 0x1f, static_cast<std::uint8_t>(stat) };
+        put_u32(out, value);
+    }
+    return out;
+}
+
+namespace {
+
+auto unit_stat_head(std::uint8_t id, std::uint16_t stat, std::uint32_t unit_id) -> Bytes {
+    Bytes out{ id, static_cast<std::uint8_t>(stat) };
+    put_u32(out, unit_id);
+    return out;
+}
+
+} // namespace
+
+// FUN_0053bee0: EDX the unit (its id at +0xc, 0xffffffff for none), a0 the
+// stat (fatal at 0xff or more, from 0x53befe), a1 the value: 0x9e byte, 0x9f
+// word, 0xa0 dword by the same tiers as FUN_0053be40.
+auto unit_stat(std::uint32_t unit_id, std::uint16_t stat, std::uint32_t value) -> std::optional<Bytes> {
+    if (stat >= kStatLimit) return std::nullopt;
+    if (value < 0xff) {
+        Bytes out = unit_stat_head(0x9e, stat, unit_id);
+        put_u8(out, static_cast<std::uint8_t>(value));
+        return out;
+    }
+    if (value < 0xffff) {
+        Bytes out = unit_stat_head(0x9f, stat, unit_id);
+        put_u16(out, static_cast<std::uint16_t>(value));
+        return out;
+    }
+    Bytes out = unit_stat_head(0xa0, stat, unit_id);
+    put_u32(out, value);
+    return out;
+}
+
+// FUN_0053bfd0: as FUN_0053bee0 (fatal from 0x53bff0) with a1 before and a2
+// now, d = now - before unsigned: below 0xff 0xa1 d byte, above 0xfffe 0xa0
+// with **before** (bugs.md 94: a loss or a big gain sends the old value; the
+// client is game.exe, so d2d sends what it does), else 0xa2 d word.
+auto unit_stat_change(std::uint32_t unit_id, std::uint16_t stat, std::uint32_t before, std::uint32_t now)
+    -> std::optional<Bytes> {
+    if (stat >= kStatLimit) return std::nullopt;
+    const std::uint32_t delta = now - before;
+    if (delta < 0xff) {
+        Bytes out = unit_stat_head(0xa1, stat, unit_id);
+        put_u8(out, static_cast<std::uint8_t>(delta));
+        return out;
+    }
+    if (delta > 0xfffe) {
+        Bytes out = unit_stat_head(0xa0, stat, unit_id);
+        put_u32(out, before);
+        return out;
+    }
+    Bytes out = unit_stat_head(0xa2, stat, unit_id);
+    put_u16(out, static_cast<std::uint16_t>(delta));
+    return out;
+}
+
+// FUN_0053c0e0: 0xa3, DL, u16 a0, u16 a1, u8 a2, u32 a3, u8 a4, u32 a5, a6,
+// a7. Its caller FUN_00571cd0 passes the 0xa3 record's byte +8, the
+// Skills.txt row, the level, source type / id, target type / id (-1 for
+// none) and two more words (net-packets.md, the 0xa3 row of "The server's
+// per-unit outbound queue").
+auto skill_effect(std::uint8_t flag, std::uint16_t skill, std::uint16_t level, std::uint8_t source_type, std::uint32_t source_id,
+                  std::uint8_t target_type, std::uint32_t target_id, std::uint32_t word_10, std::uint32_t word_14) -> Bytes {
+    Bytes out{ 0xa3, flag };
+    put_u16(out, skill);
+    put_u16(out, level);
+    put_u8(out, source_type);
+    put_u32(out, source_id);
+    put_u8(out, target_type);
+    put_u32(out, target_id);
+    put_u32(out, word_10);
+    put_u32(out, word_14);
+    return out;
+}
+
+// FUN_0053c150: 0xab, DL, u32 a0, u8 a1.
+auto heal(std::uint8_t unit_type, std::uint32_t unit_id, std::uint8_t life) -> Bytes {
+    Bytes out{ 0xab, unit_type };
+    put_u32(out, unit_id);
+    put_u8(out, life);
+    return out;
+}
+
+// FUN_0053c190: 0xa5, DL, u32 a0, u16 a1.
+auto skill_move_stop(std::uint8_t unit_type, std::uint32_t unit_id, std::uint16_t skill) -> Bytes {
+    Bytes out{ 0xa5, unit_type };
+    put_u32(out, unit_id);
+    put_u16(out, skill);
+    return out;
+}
+
+// FUN_0053e1a0: 0xa4, u16 DX.
+auto packet_a4(std::uint16_t value) -> Bytes {
+    Bytes out{ 0xa4 };
+    put_u16(out, value);
+    return out;
+}
+
+namespace {
+
+// The bit-packed builders: game.exe's bit buffer (FUN_00410e40 on a stack
+// buffer, FUN_00410eb0 per field LSB-first, FUN_00410e90 the bytes used).
+template <std::size_t Size>
+auto pack_bits(std::initializer_list<std::pair<std::uint32_t, int>> fields) -> Bytes {
+    std::array<std::uint8_t, Size> buffer{};
+    BitWriter writer(buffer);
+    for (const auto& [value, bits] : fields) writer.write(static_cast<std::int32_t>(value), bits);
+    const auto used = static_cast<std::size_t>(writer.cursor().bytes_used());
+    return { buffer.begin(), buffer.begin() + static_cast<std::ptrdiff_t>(used) };
+}
+
+} // namespace
+
+// FUN_0053c320: 0x95 in 13 bytes: 8 id, 15 DX, 15 a0, 15 a1, 16 a2, 16 a3,
+// 8 a4, 8 a5; a value past its width is cut to it.
+auto life_mana(std::uint16_t life, std::uint16_t mana, std::uint16_t stamina, std::uint16_t x, std::uint16_t y,
+               std::uint8_t delta_x, std::uint8_t delta_y) -> Bytes {
+    return pack_bits<0xd>({ { 0x95, 8 }, { life, 15 }, { mana, 15 }, { stamina, 15 }, { x, 16 }, { y, 16 }, { delta_x, 8 },
+                            { delta_y, 8 } });
+}
+
+// FUN_0053c3f0: 0x96 in 9 bytes: 8 id, 15 DX, 16 a0, 16 a1, 8 a2, 8 a3.
+auto walk_verify(std::uint16_t stamina, std::uint16_t x, std::uint16_t y, std::uint8_t delta_x, std::uint8_t delta_y) -> Bytes {
+    return pack_bits<9>({ { 0x96, 8 }, { stamina, 15 }, { x, 16 }, { y, 16 }, { delta_x, 8 }, { delta_y, 8 } });
+}
+
+// FUN_0053c590: 0x23, DL, u32 a0, u8 a1, u16 a2, u32 a3.
+auto set_skill(std::uint8_t unit_type, std::uint32_t unit_id, std::uint8_t slot, std::uint16_t skill, std::uint32_t owner)
+    -> Bytes {
+    Bytes out{ 0x23, unit_type };
+    put_u32(out, unit_id);
+    put_u8(out, slot);
+    put_u16(out, skill);
+    put_u32(out, owner);
+    return out;
+}
+
+// FUN_0053cb30: 0x7a, DL, u8 a0 (PetType row), u16 a3 (+3, MonStats class),
+// u32 a2 (+5, the owner), u32 a1 (+9, the pet) (pet-ai.md).
+auto pet_list(std::uint8_t added, std::uint8_t row, std::uint32_t pet_id, std::uint32_t owner_id, std::uint16_t monster_class)
+    -> Bytes {
+    Bytes out{ 0x7a, added, row };
+    put_u16(out, monster_class);
+    put_u32(out, owner_id);
+    put_u32(out, pet_id);
+    return out;
+}
+
+// FUN_0053cb80: 0x81, u8 a0, u16 a3 (+2), u32 a2 (+4, the owner), u32 a1
+// (+8, the merc), u32 a4, u32 a5 (pet-ai.md).
+auto assign_merc(std::uint8_t row, std::uint32_t merc_id, std::uint32_t owner_id, std::uint16_t monster_class,
+                 std::uint32_t word_c, std::uint32_t word_10) -> Bytes {
+    Bytes out{ 0x81, row };
+    put_u16(out, monster_class);
+    put_u32(out, owner_id);
+    put_u32(out, merc_id);
+    put_u32(out, word_c);
+    put_u32(out, word_10);
+    return out;
+}
+
+// FUN_0053d2e0: 0x42, the byte at EDX+0 and the u32 at EDX+0xc (6 and
+// 0xffffffff when EDX is null).
+auto clear_cursor(std::uint8_t unit_type, std::uint32_t unit_id) -> Bytes {
+    Bytes out{ 0x42, unit_type };
+    put_u32(out, unit_id);
+    return out;
+}
+
+// FUN_0053d4d0: 0x4d, or 0x9a when a6 != 0; DL, u32 a0, u32 a3 (+6), u8 a5
+// (+0xa), u16 a1 (+0xb), u16 a2 (+0xd), u16 a4 (+0xf): the client's 0x4d
+// caster type, caster id, skill, level, x, y (net-packets.md "0x4d").
+auto skill_at_xy(std::uint8_t caster_type, std::uint32_t caster_id, std::uint16_t x, std::uint16_t y, std::uint32_t skill,
+                 std::uint16_t word_f, std::uint8_t level, bool alternate) -> Bytes {
+    Bytes out{ static_cast<std::uint8_t>(alternate ? 0x9a : 0x4d), caster_type };
+    put_u32(out, caster_id);
+    put_u32(out, skill);
+    put_u8(out, level);
+    put_u16(out, x);
+    put_u16(out, y);
+    put_u16(out, word_f);
+    return out;
+}
+
+// FUN_0053e020: 0x8f and 32 zero bytes.
+auto pong() -> Bytes {
+    Bytes out(0x21, 0);
+    out[0] = 0x8f;
+    return out;
+}
+
+// FUN_0053c900 (10), 0053d710 (6), 0053d780 (8), 0053d7e0 (15), 0053d8d0
+// (7), 0053d960 (0x15), 0053e060 (0x1a): the first n bytes of the structure
+// at EDX, whose first byte the caller set to the id.
+auto record(std::span<const std::uint8_t> filled, std::size_t size) -> Bytes {
+    const auto kept = filled.first(std::min(size, filled.size()));
+    return { kept.begin(), kept.end() };
+}
+
+} // namespace d2d::net::d2gs::scmd
