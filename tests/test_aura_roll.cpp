@@ -5,6 +5,7 @@
 // and the owner's seed after. With a file of the oracle's `game` lines,
 // checks those instead.
 
+#include <case_input.hpp>
 #include <rules.hpp>
 #include <skills.hpp>
 
@@ -39,10 +40,11 @@ int main(int argc, char** argv) try {
         std::ifstream file(argv[1]);
         if (!file) throw std::runtime_error("cannot read the case file");
         Case test{};
-        while (file >> test.elo >> test.ehi >> test.low >> test.high >> test.roll >> test.low_after >> test.high_after) {
+        while (d2d::test::read_case(file, test.elo, test.ehi, test.low, test.high, test.roll, test.low_after, test.high_after)) {
             if (!matches(test)) throw std::runtime_error("a case differs from game.exe");
             ++count;
         }
+        if (count == 0) throw std::runtime_error("the case file has no case");
     } else {
         for (const auto& test : kCases) assert(matches(test));
         count = std::size(kCases);

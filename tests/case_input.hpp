@@ -8,6 +8,7 @@
 #include <charconv>
 #include <istream>
 #include <limits>
+#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -45,6 +46,22 @@ bool read_in(std::istream& fields, Number& value, Number low, Number high) {
     if (!(fields >> read) || read < low || read > high) return false;
     value = read;
     return true;
+}
+
+// One case line into `fields`, blank lines skipped: false at the input's
+// end; a line with a field missing or unreadable, or one too many, throws
+// std::invalid_argument (a truncated oracle file is no pass).
+template <class... Fields>
+bool read_case(std::istream& input, Fields&... fields) {
+    std::string line;
+    while (std::getline(input, line)) {
+        if (line.find_first_not_of(" \t\r") == std::string::npos) continue;
+        std::istringstream row(line);
+        if (!(row >> ... >> fields) || !(row >> std::ws).eof()) throw std::invalid_argument("a malformed case line: " + line);
+        return true;
+    }
+    if (input.bad()) throw std::runtime_error("the case file can't be read");
+    return false;
 }
 
 }  // namespace d2d::test

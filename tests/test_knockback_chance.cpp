@@ -6,6 +6,7 @@
 // the knockback and the caster's seed after. With a file of the oracle's
 // `game` lines, checks those instead.
 
+#include <case_input.hpp>
 #include <rules.hpp>
 #include <skills.hpp>
 
@@ -59,13 +60,15 @@ int main(int argc, char** argv) try {
         std::ifstream file(argv[1]);
         if (!file) throw std::runtime_error("cannot read the case file");
         Case test{};
-        auto read_side = [&](Side& side) { return static_cast<bool>(file >> side.calc >> side.level >> side.knockback >> side.low_after >> side.high_after); };
-        while (file >> test.kind >> test.cls >> test.boss >> test.flags >> test.slvl >> test.level >> test.kicks >> test.low >> test.high >> test.chances[0]
-               >> test.chances[1] >> test.chances[2] >> test.chances[3]
-               && read_side(test.hammer) && read_side(test.talon)) {
+        auto& hammer = test.hammer;
+        auto& talon = test.talon;
+        while (d2d::test::read_case(file, test.kind, test.cls, test.boss, test.flags, test.slvl, test.level, test.kicks, test.low, test.high, test.chances[0],
+                                    test.chances[1], test.chances[2], test.chances[3], hammer.calc, hammer.level, hammer.knockback, hammer.low_after,
+                                    hammer.high_after, talon.calc, talon.level, talon.knockback, talon.low_after, talon.high_after)) {
             if (!matches(test)) throw std::runtime_error("a case differs from game.exe");
             ++count;
         }
+        if (count == 0) throw std::runtime_error("the case file has no case");
     } else {
         for (const auto& test : kCases) assert(matches(test));
         count = std::size(kCases);
