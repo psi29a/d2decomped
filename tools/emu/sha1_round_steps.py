@@ -4,7 +4,7 @@
 Run: cd tools/emu && .venv/bin/python sha1_round_steps.py --exe /path/to/game.exe --mutation-check
 (no shebang; the sha256 of the exe is checked)
 
-# gaps-runs: FUN_004257f0 FUN_00425770 FUN_00425730
+# gaps-runs: FUN_004257f0 FUN_00425770 FUN_00425730 FUN_004257b0
 
 Each function is one SHA-1 round step for one group of 20 rounds; they differ in f and K (and in the shape of the code), not in the step.
 
@@ -64,6 +64,7 @@ STEPS = {
     0x4257F0: (parity, K_PARITY_2, ch, K_CH),
     0x425770: (parity, K_PARITY_1, maj, K_MAJ),
     0x425730: (ch, K_CH, parity, K_PARITY_1),
+    0x4257B0: (maj, K_MAJ, parity, K_PARITY_2),
 }
 
 # Addresses the oracle runs (kept in sync with the `# gaps-runs:` line above).
