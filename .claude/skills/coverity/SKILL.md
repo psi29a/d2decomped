@@ -40,7 +40,7 @@ lambda shows up twice (`operator ()` and `_FUN`): one fix closes both.
 | ASSERT_SIDE_EFFECT | Call first, assert after: `const bool sent = host->send(...); assert(sent);`. |
 | COPY_PASTE_ERROR, IDENTICAL_BRANCHES, DEADCODE, OVERRUN, UNINIT | Often a real bug. In ported code, check game.exe before changing what d2d does: that's a port (AGENTS.md "Fix or port": a test, the address). |
 
-AGENTS.md §7 "Move, don't copy" and tests/README.md "Moves, a caught main,
+AGENTS.md §7 "C++ house rules" and tests/README.md "Moves, a caught main,
 bounded input" are the same rules written for new code.
 
 ## 3. Triage, only with the maintainer's OK
@@ -73,7 +73,7 @@ python3 tools/coverity.py history    # d2d's own issues, fixed ones too: by chec
 ```
 
 A checker that keeps arriving is a rule to add, not a sweep to repeat: a
-line in tests/README.md or AGENTS.md §7, a check in `.clang-tidy`, or a
+line in tests/README.md or a row in AGENTS.md's "C++ house rules", a check in `.clang-tidy`, or a
 `tools/pr_guard.py` check if it can be decided from the text.
 
 ## 6. What the scan couldn't read

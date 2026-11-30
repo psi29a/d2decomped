@@ -5,7 +5,7 @@
 # a reference, a parameter only read comes by const&, a returned local isn't
 # const (it couldn't move), a range-for doesn't copy each element, and an
 # assert has no side effect: the copy and move findings Coverity kept making
-# (AGENTS.md 7 "Move, don't copy"). CI runs this on Linux.
+# (AGENTS.md 7 "C++ house rules"). CI runs this on Linux.
 Checks: '-*,readability-identifier-length,misc-include-cleaner,bugprone-assert-side-effect,bugprone-use-after-move,performance-for-range-copy,performance-move-const-arg,performance-no-automatic-move,performance-unnecessary-copy-initialization,performance-unnecessary-value-param'
 WarningsAsErrors: '*'
 HeaderFilterRegex: '(apps|components|tests|tools)/'
