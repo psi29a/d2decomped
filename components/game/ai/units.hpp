@@ -643,6 +643,7 @@ struct Missile {
     // `burst` subtiles where it lands (sHitPar1).
     std::optional<d2d::rules::MissileDamage> row;
     int burst = 0;
+    bool row_cloud = false;                   // a gas potion's cloud: its row's poison on each monster it reaches, once
     // Monsters a flying-on missile already hit; a nova's missiles share
     // theirs (one hit a monster). -1: an explosion is under way.
     std::shared_ptr<std::vector<int>> struck = std::make_shared<std::vector<int>>();

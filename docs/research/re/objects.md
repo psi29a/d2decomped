@@ -387,10 +387,17 @@ indexed by Shrines.txt Code, run from `FUN_00583c70`.
   - Arg0 + rand(Arg1 − Arg0) potions (`opm` exploding / `gpm` choking gas), each with quantity 1 (stat 70), drop at the operator.
   - Then 6 missiles, 45 explosivepotion / 48 chokinggaspoition, fly at offsets (±6 / 0, ±6) at level clvl / 5.
 
-d2d: `World::operate` and `Fight::shrine_missiles`. The potions are
-friendly missiles that burst their row damage over sHitPar1 subtiles.
-ponytail: the missiles hit monsters only, the poison cloud is a single
-burst, and "everyone" means everyone within 30 cells.
+Every one of them is the operator's (the maker's params +4, `param_1[2]`:
+`FUN_0059fa30` takes only a player or monster there; +8, the shrine, is
+where it starts), so it strikes what that player's missiles strike.
+Both potion rows AlwaysExplode: their hit function runs on a monster or
+where the Range runs out. 3 (explosivepotion): the row's damage over
+sHitPar1 subtiles; 2 (chokinggaspoition, `FUN_005a9d80`): a ring of
+chokinggascloud, 16 a potion, each poisoning a monster it reaches once.
+
+d2d: `World::operate`, `Fight::shrine_missiles`, `Fight::shrine_potion_burst`
+(`test_shrine_potions`). ponytail: "everyone" means everyone within 30
+cells.
 
 ## Town portals
 
