@@ -30,7 +30,11 @@ blocks. A node is 0x30 bytes: `+0` event id, `+2` flags (1 running, 2
 free, 4 untimed, 8 removed while running), `+4` frame (-1 untimed),
 `+0x14`/`+0x18` arguments, `+0x1c`/`+0x20` next / previous, `+0x2c` a
 callback (null: the class's table). `FUN_005414d0` runs, per class 2, 0,
-1, 3, 4, the untimed list then this bucket's timed list.
+1, 3, 4, the untimed list then this bucket's timed list. The classes by unit
+type (`0x6e0b9c`): player 0, monster 1, object 3, missile 2, item 4, so a
+missile's events run before a monster's. A timed node goes at its bucket's
+tail (`FUN_005416b0`: `+0x20` the old tail), so a bucket runs in filing
+order. d2d: a pet's regeneration after the frame's hits (`Fight::pets_regen`).
 
 ## Rows in address order
 
