@@ -79,8 +79,9 @@ A booster's state goes on through `FUN_00582800` -> `FUN_0056e970` (skill
 shrine `FUN_00583bf0` calls `FUN_0056e970` directly with callback
 `FUN_00583bd0`): the shrine states 128..137 are States.txt curse = 1, so
 `FUN_0056e970` checks curse resistance (stat 109: `>= 100` refuses the
-state before touching any existing 0x20 list; non-zero shortens its
-duration by `FUN_00483360`) and first removes any state list flagged 0x20
+state before touching any existing 0x20 list; positive values below 100
+shorten its duration by `FUN_00483360`, while negative values lengthen
+it) and first removes any state list flagged 0x20
 (`FUN_00625760` -> `FUN_006277e0` -> `FUN_006269f0`, invoking its removal
 callback, e.g. `FUN_00583a40` refilling stamina when a stamina shrine is
 evicted by another shrine or a monster curse), so a booster shrine and a
