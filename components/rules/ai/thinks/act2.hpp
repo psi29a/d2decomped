@@ -7,7 +7,6 @@
 #include "thinker.hpp"
 
 #include <algorithm>
-#include <array>
 #include <tuple>
 
 namespace d2d::rules {
@@ -458,7 +457,7 @@ struct Act2Thinks : Thinker {
     }
 };
 
-inline constexpr auto kAct2Thinks = std::to_array<ThinkRow>({
+inline constexpr ThinkRow kAct2Thinks[] = {
     { "Duriel", &think_as<Act2Thinks, &Act2Thinks::duriel> },
     { "Swarm", &think_as<Act2Thinks, &Act2Thinks::swarm> },
     { "PinHead", &think_as<Act2Thinks, &Act2Thinks::pin_head> },
@@ -478,6 +477,6 @@ inline constexpr auto kAct2Thinks = std::to_array<ThinkRow>({
     { "SandMaggotQueen", &think_as<Act2Thinks, &Act2Thinks::sand_maggot_queen> },
     { "MaggotEgg", &think_as<Act2Thinks, &Act2Thinks::maggot_egg> },
     { "MaggotLarva", &think_as<Act2Thinks, &Act2Thinks::maggot_larva> },
-});
+};
 
 }  // namespace d2d::rules

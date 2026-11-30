@@ -21,6 +21,12 @@ Usage: tools/pr_guard.py [BASE [HEAD]]   (default origin/main HEAD; reads the di
         (AGENTS.md 7: add where it sorts, not at the end)
   FAIL  an added line naming a tools/ script that isn't in the PR's head tree (the
         PR may add it): a citation nobody can re-run (AGENTS.md "Evidence")
+  FAIL  a test the branch touches whose `int main(...)` isn't a function-try-block
+        (`int main() try { ... } catch (const std::exception& error)`): Coverity's
+        uncaught exception, which clang-tidy can't see through another file
+  FAIL  an added range-for over a braced list whose later elements name no type
+        (`: { std::pair{ 0, 1 }, { 1, 0 } }`, `{ Expected{ ... }, { ... } }`): GCC deduces it, Coverity's front end
+        can't and drops the whole function from its analysis (AGENTS.md 7)
   WARN  docs/PLAN.md changed: the maintainer's, updated after a merge
 
 With --sorted, only the order check: what .githooks/pre-push runs.
@@ -146,6 +152,43 @@ def unsorted(base, head):
     return found
 
 
+TYPED_LIST = re.compile(r"for \([^;{}]*?:\s*\{\s*[A-Za-z_][\w:]*(?:<[^{};()]*>)?\{")   # std::pair{, Expected{, ...
+
+
+def untyped_list(text):
+    """True when a range-for's braced list on this line has a later element that's a bare `{`."""
+    for match in TYPED_LIST.finditer(text):
+        depth = 0
+        for index in range(text.index("{", text.index(":", match.start())), len(text)):
+            char = text[index]
+            if char == "{":
+                depth += 1
+            elif char == "}":
+                depth -= 1
+                if depth == 0:
+                    break
+            elif char == "," and depth == 1 and text[index + 1:].lstrip().startswith("{"):
+                return True
+    return False
+
+
+MAIN = re.compile(r"^int main\(([^)]*)\)\s*(try\s*)?\{")
+
+
+def uncaught_mains(base, head):
+    """Each test the branch adds or changes whose main doesn't catch (tests/README.md)."""
+    found = []
+    for path in git("diff", "--name-only", "--no-renames", "--diff-filter=d", f"{base}...{head}").splitlines():
+        if not (path.startswith("tests/") and path.endswith(".cpp")):
+            continue
+        for number, line in enumerate(git("show", f"{head}:{path}").splitlines(), 1):
+            match = MAIN.match(line)
+            if match and not match.group(2):
+                found.append(f"{path}:{number}: main doesn't catch: `int main({match.group(1)}) try {{ ... }} "
+                             "catch (const std::exception& error) { ... }` (tests/README.md)")
+    return found
+
+
 def in_ranges(address, ranges):
     return any(low <= address < high for low, high in ranges)
 
@@ -176,11 +219,15 @@ def check(base, labels, entries, head="HEAD"):
             for tool in TOOL_PATH.findall(text):
                 if not git("ls-tree", "--name-only", head, "--", tool).strip():   # the PR head, not the base checkout CI runs from
                     fails.append(f"{where}: {tool} isn't in the tree: commit it, or say the check can't be re-run")
+        if path.endswith((".cpp", ".hpp")) and untyped_list(text):
+            fails.append(f"{where}: a braced list's later elements name no type: write its type "
+                         "(`std::pair{{...}}`, `Expected{{...}}`) on each, or Coverity skips the function (AGENTS.md 7)")
         if not path.endswith(".md"):
             for what, pattern in RISKY_CODE:
                 if pattern.search(text):
                     risky.append(f"{where}: {what}: {text.strip()[:100]}")
     fails += unsorted(base, head)
+    fails += uncaught_mains(base, head)
     if risky and REVIEW_LABEL not in labels:
         fails += [f"needs the `{REVIEW_LABEL}` label (a maintainer reads these first): {r}" for r in risky]
     return fails, warns, risky

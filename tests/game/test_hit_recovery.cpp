@@ -81,9 +81,9 @@ int main(int argc, char** argv) try {
         using d2d::rules::block_rate;
         using d2d::rules::block_ticks;
         assert(block_rate(256, 0, false) == 128 && block_rate(256, 0, true) == 256 && block_rate(1, 0, false) == 1 && block_rate(0, 0, false) == 1);
-        for (const auto& [fbr, ticks] : { std::pair{ 0, 6 }, { 12, 6 }, { 13, 5 }, { 31, 5 }, { 32, 4 }, { 85, 4 }, { 86, 3 }, { 300, 3 } })
+        for (const auto& [fbr, ticks] : { std::pair{ 0, 6 }, std::pair{ 12, 6 }, std::pair{ 13, 5 }, std::pair{ 31, 5 }, std::pair{ 32, 4 }, std::pair{ 85, 4 }, std::pair{ 86, 3 }, std::pair{ 300, 3 } })
             assert(block_ticks(3, 256, fbr, false) == ticks);
-        for (const auto& [fbr, ticks] : { std::pair{ 0, 3 }, { 85, 3 }, { 86, 2 }, { 300, 2 } })
+        for (const auto& [fbr, ticks] : { std::pair{ 0, 3 }, std::pair{ 85, 3 }, std::pair{ 86, 2 }, std::pair{ 300, 2 } })
             assert(block_ticks(3, 256, fbr, true) == ticks);
         assert(block_ticks(0, 256, 0, false) == 2 && block_ticks(5, 256, 0, false) == 10);   // no frames: the end event's floor of 2 ticks
     }
@@ -331,7 +331,7 @@ int main(int argc, char** argv) try {
     // go to a get-hit and lose the repeats, the sequence and the movement of the swing.
     {
         const auto id_of = [&](const char* name) { for (int id = 0; id < 400; ++id) if (const auto* row = data->skills.get(id); row && row->name == name) return id; return -1; };
-        for (const auto& [name, interrupted] : { std::pair{ "Attack", true }, { "Sacrifice", true }, { "Zeal", false }, { "Smite", false } }) {
+        for (const auto& [name, interrupted] : { std::pair{ "Attack", true }, std::pair{ "Sacrifice", true }, std::pair{ "Zeal", false }, std::pair{ "Smite", false } }) {
             const int id = id_of(name);
             assert(id >= 0);
             auto hero = make_hero(*data, d2d::d2s::kPaladin, "ssd");

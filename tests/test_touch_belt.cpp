@@ -5,8 +5,10 @@
 
 #include <cassert>
 #include <cstddef>
+#include <cstdio>
+#include <exception>
 
-int main() {
+int main() try {
     using d2d::client::touch::BeltStock;
     BeltStock stock;
     for (std::size_t column = 0; column < 4; ++column) assert(stock.count(column) == 0);
@@ -35,4 +37,7 @@ int main() {
     BeltStock full;
     for (int box = 15; box >= 0; --box) full.add(box);
     for (std::size_t column = 0; column < 4; ++column) assert(full.count(column) == 4);
+} catch (const std::exception& error) {
+    std::fprintf(stderr, "test_touch_belt: %s\n", error.what());
+    return 1;
 }

@@ -7,8 +7,9 @@
 
 #include <cassert>
 #include <cstdio>
+#include <exception>
 
-int main() {
+int main() try {
     const auto sky = d2d::client::connecting_screen(false);
     assert(sky.box_record == 0xde && sky.cancel_record == 0xdf && sky.text_record == 0xe0);
     assert(sky.box_x == 268 && sky.box_bottom == 350 && sky.box_width == 264 && sky.box_height == 176);
@@ -21,4 +22,7 @@ int main() {
     assert(character.text_x == 268 && character.text_bottom == 320 && character.text_width == 264 && character.text_height == 120);
     assert(character.font == 24 && character.alignment == 2 && character.string_id == 0x147b);
     std::puts("connecting screen: ok");
+} catch (const std::exception& error) {
+    std::fprintf(stderr, "test_connecting_screen: %s\n", error.what());
+    return 1;
 }

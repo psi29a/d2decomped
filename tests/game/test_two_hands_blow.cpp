@@ -169,7 +169,9 @@ int main() try {
             if (now_thrown > thrown) {
                 assert(now_thrown == thrown + 1);                          // one hand an event
                 const bool left_hand = (now_thrown % 2) == 0;
-                assert(quantity(left_hand ? d2d::d2s::body_location::kLeftArm : d2d::d2s::body_location::kRightArm) == (left_hand ? --left_before : --right_before));
+                int& hand_before = left_hand ? left_before : right_before;
+                --hand_before;
+                assert(quantity(left_hand ? d2d::d2s::body_location::kLeftArm : d2d::d2s::body_location::kRightArm) == hand_before);
                 thrown = now_thrown;
             }
         }

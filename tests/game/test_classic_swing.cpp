@@ -8,10 +8,12 @@
 #include <monsters.hpp>
 
 #include <cassert>
+#include <cstdio>
+#include <exception>
 
 using namespace d2d::game;
 
-int main() {
+int main() try {
     Monster monster;
     monster.stats.a1_min = 100; monster.stats.a1_max = 200; monster.stats.a2_min = 7; monster.stats.to_hit = 64;
     monster.stats.elements[0] = { 0, 100, 32, 64, 0, "A1" };
@@ -29,4 +31,7 @@ int main() {
     monster.classic = false; monster.row_align = 0;
     assert(monster.swing_stats().a1_min == 112);                // expansion: the player growth instead
     return 0;
+} catch (const std::exception& error) {
+    std::fprintf(stderr, "test_classic_swing: %s\n", error.what());
+    return 1;
 }

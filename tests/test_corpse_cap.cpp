@@ -7,6 +7,7 @@
 
 #include <cassert>
 #include <cstdio>
+#include <exception>
 #include <iterator>
 
 namespace {
@@ -19,7 +20,10 @@ constexpr Case kCases[] = {
 
 }  // namespace
 
-int main() {
+int main() try {
     for (const auto& test : kCases) assert(d2d::rules::death_makes_corpse(test.corpses) == (test.made != 0));
     std::printf("OK: %zu corpse-count cases match game.exe\n", std::size(kCases));
+} catch (const std::exception& error) {
+    std::fprintf(stderr, "test_corpse_cap: %s\n", error.what());
+    return 1;
 }

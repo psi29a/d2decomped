@@ -8,6 +8,7 @@
 
 #include <cassert>
 #include <cstdio>
+#include <exception>
 #include <iterator>
 #include <optional>
 #include <utility>
@@ -25,7 +26,7 @@ constexpr Case kCases[] = {
 
 }  // namespace
 
-int main() {
+int main() try {
     for (const auto& test : kCases) {
         const auto stone = test.stone ? std::optional{ std::pair{ test.stone_x, test.stone_y } }
                                       : std::optional<std::pair<int, int>>{};
@@ -38,4 +39,7 @@ int main() {
         assert(got->frames == test.frames);
     }
     std::printf("OK: %zu Cairn client-event cases match game.exe\n", std::size(kCases));
+} catch (const std::exception& error) {
+    std::fprintf(stderr, "test_cairn_client_event: %s\n", error.what());
+    return 1;
 }

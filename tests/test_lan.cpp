@@ -99,15 +99,19 @@ int main() try {
     std::vector<net::lan::Host::Event> host_events;
     std::vector<std::vector<net::lan::Client::Event>> client_events;
     std::vector<net::lan::Client*> all{ &clients[0], &clients[1], &clients[2] };
-    assert(pump(*host, all, host_events, client_events, [&] { return count(host_events, net::lan::Host::Event::Type::Joined) == 3; }));
+    const bool three_joined = pump(*host, all, host_events, client_events, [&] { return count(host_events, net::lan::Host::Event::Type::Joined) == 3; });
+    assert(three_joined);
     assert(host->clients().size() == 3);
     for (const auto& event : host_events)
         if (event.type == net::lan::Host::Event::Type::Joined) assert(event.hello.save.size() == 900 && !event.hello.name.empty());
 
     constexpr int kCommands = 1000;
-    for (int step = 0; step < kCommands; ++step)
-        assert(clients[1].send_command(game::encode(game::cmd::Move{ float(step), float(step) * 0.5f, step % 2 == 0 })));
-    assert(pump(*host, all, host_events, client_events, [&] { return count(host_events, net::lan::Host::Event::Type::Command) == kCommands; }));
+    for (int step = 0; step < kCommands; ++step) {
+        const bool sent = clients[1].send_command(game::encode(game::cmd::Move{ float(step), float(step) * 0.5f, step % 2 == 0 }));
+        assert(sent);
+    }
+    const bool commands_arrived = pump(*host, all, host_events, client_events, [&] { return count(host_events, net::lan::Host::Event::Type::Command) == kCommands; });
+    assert(commands_arrived);
     int expected = 0;
     for (const auto& event : host_events) {
         if (event.type != net::lan::Host::Event::Type::Command) continue;
@@ -116,12 +120,16 @@ int main() try {
         assert(std::get<game::cmd::Move>(*command).x == float(expected));   // in order, none lost
         ++expected;
     }
-    for (const int client : host->clients()) assert(host->send_view(client, Bytes(1500, std::uint8_t(client))));
-    assert(pump(*host, all, host_events, client_events, [&] {
+    for (const int client : host->clients()) {
+        const bool sent = host->send_view(client, Bytes(1500, std::uint8_t(client)));
+        assert(sent);
+    }
+    const bool views_arrived = pump(*host, all, host_events, client_events, [&] {
         int views = 0;
         for (const auto& events : client_events) for (const auto& event : events) views += event.type == net::lan::Client::Event::Type::View;
         return views == 3;
-    }));
+    });
+    assert(views_arrived);
     for (const auto& events : client_events) {
         int player = -1;
         for (const auto& event : events) {
@@ -135,18 +143,21 @@ int main() try {
         assert(fourth);
         std::vector<net::lan::Client*> just{ &*fourth };
         std::vector<std::vector<net::lan::Client::Event>> fourth_events;
-        assert(pump(*host, just, host_events, fourth_events, [&] {
+        const bool fourth_refused = pump(*host, just, host_events, fourth_events, [&] {
             return !fourth_events[0].empty() && fourth_events[0].back().type == net::lan::Client::Event::Type::Refused;
-        }));
+        });
+        assert(fourth_refused);
     }
     // 5. A wrong version is refused with a reason (a raw socket: Client::join always sends the right one).
     {
         clients[2].leave();   // make room, so the refusal is about the version
-        assert(pump(*host, all, host_events, client_events, [&] { return host->clients().size() == 2; }));
+        const bool one_left = pump(*host, all, host_events, client_events, [&] { return host->clients().size() == 2; });
+        assert(one_left);
         auto raw = net::TcpConnection::connect("127.0.0.1", port, 2000);
         assert(raw);
         const auto hello = net::lan::encode_hello({ .version = 99, .name = "Old" });
-        assert(raw->send(net::lan::encode_frame(net::lan::Kind::Hello, hello)));
+        const bool hello_sent = raw->send(net::lan::encode_frame(net::lan::Kind::Hello, hello)).has_value();
+        assert(hello_sent);
         net::lan::FrameReader reader;
         std::optional<net::lan::Frame> answer;
         for (int round = 0; round < 600 && !answer; ++round) {
@@ -165,37 +176,43 @@ int main() try {
         std::vector<net::lan::Client*> just{ &*leaver };
         std::vector<std::vector<net::lan::Client::Event>> leaver_events;
         int purple = -1;
-        assert(pump(*host, just, host_events, leaver_events, [&] {
+        const bool purple_joined = pump(*host, just, host_events, leaver_events, [&] {
             for (const auto& event : host_events) if (event.type == net::lan::Host::Event::Type::Joined && event.hello.name == "Purple") purple = event.client;
             return purple > 0;
-        }));
+        });
+        assert(purple_joined);
         leaver->leave();
         bool goodbye = false;
-        assert(pump(*host, just, host_events, leaver_events, [&] {
+        const bool save_sent = pump(*host, just, host_events, leaver_events, [&] {
             for (const auto& event : host_events)
                 if (event.type == net::lan::Host::Event::Type::Left && event.client == purple && event.goodbye && !goodbye) {
                     goodbye = true;
-                    assert(host->send_save(purple, Bytes(2048, 0x5a)));   // still connected for this
+                    const bool sent = host->send_save(purple, Bytes(2048, 0x5a));   // still connected for this
+                    assert(sent);
                     host->close(purple);
                 }
             for (const auto& event : leaver_events[0]) if (event.type == net::lan::Client::Event::Type::Save) return true;
             return false;
-        }));
+        });
+        assert(save_sent);
         bool saved = false;
         for (const auto& event : leaver_events[0]) if (event.type == net::lan::Client::Event::Type::Save) saved = event.view.size() == 2048;
         assert(saved);
     }
     // 7. A client that lost track asks for a whole View.
     host_events.clear();
-    assert(clients[0].send_resync());
+    const bool resync_sent = clients[0].send_resync();
+    assert(resync_sent);
     std::vector<net::lan::Client*> first{ &clients[0] };
-    assert(pump(*host, first, host_events, client_events, [&] { return count(host_events, net::lan::Host::Event::Type::Resync) == 1; }));
+    const bool resynced = pump(*host, first, host_events, client_events, [&] { return count(host_events, net::lan::Host::Event::Type::Resync) == 1; });
+    assert(resynced);
     // 8. Leaving on purpose and dropping both show on the host.
     host_events.clear();
     clients[0].leave();
     { auto gone = std::move(clients[1]); }   // the socket closes without a goodbye
     std::vector<net::lan::Client*> none;
-    assert(pump(*host, none, host_events, client_events, [&] { return count(host_events, net::lan::Host::Event::Type::Left) >= 2; }));
+    const bool two_left = pump(*host, none, host_events, client_events, [&] { return count(host_events, net::lan::Host::Event::Type::Left) >= 2; });
+    assert(two_left);
     // 9. A joiner that stops reading never holds the host up: its Views queue, then it's dropped.
     {
         auto stuck = net::TcpConnection::connect("127.0.0.1", port, 2000);
@@ -203,10 +220,11 @@ int main() try {
         assert(stuck->send(net::lan::encode_frame(net::lan::Kind::Hello, net::lan::encode_hello({ .name = "Stuck" }))));
         host_events.clear();
         int number = -1;
-        assert(pump(*host, none, host_events, client_events, [&] {
+        const bool stuck_joined = pump(*host, none, host_events, client_events, [&] {
             for (const auto& event : host_events) if (event.type == net::lan::Host::Event::Type::Joined && event.hello.name == "Stuck") number = event.client;
             return number > 0;
-        }));
+        });
+        assert(stuck_joined);
         const Bytes view(64 * 1024, 0x11);
         std::chrono::milliseconds longest{ 0 };
         bool dropped = false;
@@ -228,7 +246,8 @@ int main() try {
         std::vector<net::lan::Client*> just{ &*last };
         std::vector<std::vector<net::lan::Client::Event>> last_events;
         host_events.clear();
-        assert(pump(*host, just, host_events, last_events, [&] { return count(host_events, net::lan::Host::Event::Type::Joined) == 1; }));
+        const bool last_joined = pump(*host, just, host_events, last_events, [&] { return count(host_events, net::lan::Host::Event::Type::Joined) == 1; });
+        assert(last_joined);
         host = std::unexpected(std::string("gone"));
         std::string lost;
         for (int round = 0; round < 200 && lost.empty(); ++round) {

@@ -69,7 +69,7 @@ int main() try {
     relevel(town, came_up, &*data);
     assert(town.lays == lays + 1);
     struct Expected { int x, y; long index; };
-    for (const Expected expected : { Expected{ 0, 1, 29 }, { 0, 2, 34 }, { 0, 11, 34 }, { 0, 13, 31 }, { 0, 14, 32 } }) {
+    for (const Expected expected : { Expected{ 0, 1, 29 }, Expected{ 0, 2, 34 }, Expected{ 0, 11, 34 }, Expected{ 0, 13, 31 }, Expected{ 0, 14, 32 } }) {
         if (floor_at(town, expected.x, expected.y) != expected.index)
             std::fprintf(stderr, "floor %d,%d: %ld, game.exe %ld\n", expected.x, expected.y, floor_at(town, expected.x, expected.y), expected.index);
         assert(floor_at(town, expected.x, expected.y) == expected.index);

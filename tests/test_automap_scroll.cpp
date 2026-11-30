@@ -8,10 +8,11 @@
 #include <array>
 #include <cassert>
 #include <cstdio>
+#include <exception>
 #include <iterator>
 #include <utility>
 
-int main() {
+int main() try {
     struct Case { int client_x, client_y, mini, on_left, portraits, side, scroll_x, scroll_y; };
     constexpr Case kOracle[] = {
 #include "automap_scroll_cases.inc"
@@ -51,4 +52,7 @@ int main() {
         for (int cell_x = -3; cell_x <= 300; cell_x += 11) assert((d2d::rules::wall_slot(cell_x, cell_y) == std::array<int, 2>{ cell_x, cell_y }));
     std::printf("automap unit grid: game.exe's tiles and bounds\n");
     return 0;
+} catch (const std::exception& error) {
+    std::fprintf(stderr, "test_automap_scroll: %s\n", error.what());
+    return 1;
 }

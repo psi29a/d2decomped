@@ -7,8 +7,9 @@
 
 #include <cassert>
 #include <cstdio>
+#include <exception>
 
-int main() {
+int main() try {
     using d2d::client::spinner_step;
     assert(spinner_step(0, 0) == 1 && spinner_step(1000, 60) == 1);   // the first second: 1
     assert(spinner_step(1001, 64) == 2 && spinner_step(2001, 64) == 4 && spinner_step(3001, 64) == 16);
@@ -16,4 +17,7 @@ int main() {
     assert(spinner_step(2500, 150) == 9 && spinner_step(2500, 60) == 3);     // a faster draw rate steps faster
     std::puts("OK: the spinner's step by its draws");
     return 0;
+} catch (const std::exception& error) {
+    std::fprintf(stderr, "test_spinner_step: %s\n", error.what());
+    return 1;
 }

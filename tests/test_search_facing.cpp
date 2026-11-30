@@ -6,10 +6,11 @@
 
 #include <cassert>
 #include <cstdio>
+#include <exception>
 
 using namespace d2d::rules;
 
-int main() {
+int main() try {
     struct Case { int x, y, target_x, target_y, new_dir, facing; };
     static const Case cases[]{
 #include "search_facing_cases.inc"
@@ -29,4 +30,7 @@ int main() {
     // On it, only +0x65 does.
     assert(search_facing(100, 100, 100, 100, 17) == 17);
     return differ == 0 ? 0 : 1;
+} catch (const std::exception& error) {
+    std::fprintf(stderr, "test_search_facing: %s\n", error.what());
+    return 1;
 }

@@ -8,10 +8,11 @@
 #include <cassert>
 #include <cstdint>
 #include <cstdio>
+#include <exception>
 
 using namespace d2d::rules;
 
-int main() {
+int main() try {
     struct Case { int delta_x, delta_y; std::uint32_t flags; int sent, spot_x, spot_y; };
     constexpr Case cases[]{
 #include "click_spot_cases.inc"
@@ -34,4 +35,7 @@ int main() {
     assert(click_least_distance(kClickPress) == 3 && click_least_distance(kClickPress | kClickRun) == 5);
     assert(click_least_distance(kClickHeld) == 4 && click_least_distance(kClickHeld | kClickRun) == 5);
     return differ == 0 ? 0 : 1;
+} catch (const std::exception& error) {
+    std::fprintf(stderr, "test_click_spot: %s\n", error.what());
+    return 1;
 }

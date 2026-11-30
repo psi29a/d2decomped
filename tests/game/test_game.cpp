@@ -8,6 +8,7 @@
 
 #include <ai.hpp>
 #include <ai/units.hpp>
+#include <case_input.hpp>
 #include <character.hpp>
 #include <character_store.hpp>
 #include <combat.hpp>
@@ -83,7 +84,8 @@ int main(int argc, char** argv) try {
     // monster's life, the cases of tools/emu/life_apply.py (game.exe's own
     // FUN_0057c6c0 / FUN_0057c1e0 / FUN_0057a980), one line each, to diff.
     if (argc > 3 && std::string_view(argv[1]) == "--life-apply") {
-        std::uint32_t state = std::uint32_t(std::atoi(argv[2]));
+        std::uint32_t state = d2d::test::arg_in<std::uint32_t>(argv[2]);
+        const int cases = d2d::test::arg_in(argv[3], 0, d2d::test::kMaxCases);
         if (state == 0) state = 1;
         const auto next = [&state] { state ^= state << 13; state ^= state >> 17; state ^= state << 5; return state; };
         d2d::rules::Rng rng{ 3 };
@@ -114,7 +116,7 @@ int main(int argc, char** argv) try {
             for (const int roll : { 0x100000 - 1, 0x100000, 0x100000 + 1, 0x100000 + 99, 0x100000 + 100, 0x100000 + 101, 0x200000, 0x7fff00, 0, -1, -256, 0x7fffffff })
                 run("M", 0x7fffff >> 8, res, 0, { { 'h', roll } });
         }
-        for (int i = 0; i < std::atoi(argv[3]); ++i) {
+        for (int i = 0; i < cases; ++i) {
             const int max_hp = 1 + int(next() % 300);
             const std::uint32_t bucket = next() % 100;
             int res;
@@ -272,14 +274,15 @@ int main(int argc, char** argv) try {
     // `--skill-tips N [difficulty]`: every SkillDesc line at levels 1..N with
     // no unit, as tools/emu/skill_tips.py prints game.exe's (FUN_004edea0).
     if (argc > 2 && std::string_view(argv[1]) == "--skill-tips") {
-        data->difficulty = argc > 3 ? std::atoi(argv[3]) : 0;
+        data->difficulty = argc > 3 ? d2d::test::arg_in(argv[3], 0, 2) : 0;
+        const int top_level = d2d::test::arg_in(argv[2], 1, 255);   // a skill level
         d2d::rules::CalcEnv env;
         env.clvl = 0;
         const auto line_env = skill_text::with_missiles(*data, env);
         for (const auto& skill : data->skills.rows) {
             if (skill.id < 0 || skill.desc.empty()) continue;
             for (std::size_t line = 0; line < skill.desc_lines.size(); ++line)
-                for (int level = 1; level <= std::atoi(argv[2]); ++level) {
+                for (int level = 1; level <= top_level; ++level) {
                     skill_text::Builder out{ *data, {}, {} };
                     const bool wrote = skill_text::desc_line(out, data->skills, skill, line_env, level, skill.desc_lines[line], 0);
                     std::ranges::replace(out.text, '\n', '|');
@@ -733,7 +736,7 @@ int main(int argc, char** argv) try {
         knocked[0].hit_class = arrow;
         knocked[0].melee_by.push_back(world.fight.monsters.back().id);
         knocked[0].damage = knocked[0].physical = 1;
-        for (const auto& [step_x, step_y] : { std::pair{ 1.f, 0.f }, { -1.f, 0.f }, { 0.f, 1.f }, { 0.f, -1.f } })
+        for (const auto& [step_x, step_y] : { std::pair{ 1.f, 0.f }, std::pair{ -1.f, 0.f }, std::pair{ 0.f, 1.f }, std::pair{ 0.f, -1.f } })
             if (!world.level->unit_blocked(hero.player.x + step_x, hero.player.y + step_y, hero.player.shape)) {
                 knocked[0].knocked_from = std::pair{ hero.player.x - step_x, hero.player.y - step_y };
                 break;

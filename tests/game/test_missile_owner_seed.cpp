@@ -13,12 +13,13 @@
 #include <array>
 #include <cassert>
 #include <cstdio>
+#include <exception>
 #include <utility>
 #include <vector>
 
 using namespace d2d::game;
 
-int main() {
+int main() try {
     Level open;
     open.ds1 = d2d::ds1::Map(9, 9, 1, 1);
     open.walk.assign(45 * 45, 0);
@@ -44,4 +45,7 @@ int main() {
     assert(rng.low == rng_before.low && rng.high == rng_before.high);   // the shared rng untouched
     std::puts("test_missile_owner_seed: ok");
     return 0;
+} catch (const std::exception& error) {
+    std::fprintf(stderr, "test_missile_owner_seed: %s\n", error.what());
+    return 1;
 }

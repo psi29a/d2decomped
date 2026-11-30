@@ -8,8 +8,9 @@
 #include <cassert>
 #include <cstdint>
 #include <cstdio>
+#include <exception>
 
-int main() {
+int main() try {
     struct Case { int raw, transform, colour; };   // transform 0: no colormap
     const Case cases[] = {
 #include "tint_of_cases.inc"
@@ -25,4 +26,7 @@ int main() {
     assert(count == 256);
     std::printf("ok: %d tint bytes\n", count);
     return 0;
+} catch (const std::exception& error) {
+    std::fprintf(stderr, "test_compcode_tint: %s\n", error.what());
+    return 1;
 }

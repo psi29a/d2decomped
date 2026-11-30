@@ -36,7 +36,7 @@ int main() try {
     for (int tries = 0; tries < 200 && !(kept = keep_camp_seeds(*data, data->town, camp)); ++tries) std::this_thread::sleep_for(std::chrono::milliseconds(10));
     assert(kept);
     struct Expected { int x, y; std::uint32_t seed; };
-    for (const Expected expected : { Expected{ 0, 0, 0xba3a6a69 }, { 8, 0, 0x7459545f }, { 8, 16, 0x8e270d24 }, { 48, 32, 0x55f76344 } }) {
+    for (const Expected expected : { Expected{ 0, 0, 0xba3a6a69 }, Expected{ 8, 0, 0x7459545f }, Expected{ 8, 16, 0x8e270d24 }, Expected{ 48, 32, 0x55f76344 } }) {
         bool found = false;
         for (std::size_t index = 0; index < camp.room_seeds.size(); ++index) {
             const auto rect = level_room(data->town, index);

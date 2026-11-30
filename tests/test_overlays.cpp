@@ -7,9 +7,10 @@
 #include <cassert>
 #include <cstdint>
 #include <cstdio>
+#include <exception>
 #include <vector>
 
-int main() {
+int main() try {
     struct Case { std::uint32_t elapsed; int rate, frames, kind, frame; };
     const Case cases[] = {
 #include "overlay_cases.inc"
@@ -61,4 +62,7 @@ int main() {
     d2d::rules::aura_overlay_made(auras, { .state = 33, .row = 1 });
     assert(auras[0].shown && auras[0].count == 1);
     std::puts("overlay frames and independent alert clocks: ok");
+} catch (const std::exception& error) {
+    std::fprintf(stderr, "test_overlays: %s\n", error.what());
+    return 1;
 }

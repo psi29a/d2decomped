@@ -89,7 +89,7 @@ int main(int argc, char** argv) try {
     auto& hero = *world.actor;
     // A way one cell clear of the hero: the knockback's direction.
     std::pair<float, float> away{};
-    for (const auto& [step_x, step_y] : { std::pair{ 1.f, 0.f }, { -1.f, 0.f }, { 0.f, 1.f }, { 0.f, -1.f } })
+    for (const auto& [step_x, step_y] : { std::pair{ 1.f, 0.f }, std::pair{ -1.f, 0.f }, std::pair{ 0.f, 1.f }, std::pair{ 0.f, -1.f } })
         if (!world.level->unit_blocked(hero.player.x + step_x, hero.player.y + step_y, hero.player.shape)
             && !world.level->unit_blocked(hero.player.x + 2 * step_x, hero.player.y + 2 * step_y, hero.player.shape)) { away = { step_x, step_y }; break; }
     assert(away.first != 0 || away.second != 0);

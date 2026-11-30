@@ -6,13 +6,17 @@
 #include <monsters.hpp>
 
 #include <cstdio>
+#include <exception>
 
 using namespace d2d::rules;
 
 static_assert(unit_alignment(1) == 2 && unit_alignment(2) == 1 && unit_alignment(0) == 0);
 
-int main() {
+int main() try {
     if (friends(unit_alignment(1), unit_alignment(0)) || !friends(unit_alignment(1), 2) || !friends(unit_alignment(0), 0)) return 1;
     std::puts("OK: a monster's own alignment by its MonStats Align");
     return 0;
+} catch (const std::exception& error) {
+    std::fprintf(stderr, "test_unit_alignment: %s\n", error.what());
+    return 1;
 }

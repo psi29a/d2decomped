@@ -6,10 +6,12 @@
 #include <unit_size.hpp>
 
 #include <cassert>
+#include <cstdio>
+#include <exception>
 
 using namespace d2d::rules;
 
-int main() {
+int main() try {
     const auto clear = [] { return false; };
     const auto cut = [] { return true; };
     // Bare hands (range 0): reach 1, 2 when the target walks; a wall between stops it.
@@ -28,8 +30,8 @@ int main() {
     assert(!melee_reach(8, 0, true, 0, clear));
     // The line is only asked within reach.
     bool asked = false;
-    assert(!melee_reach(5, 0, false, 0, [&] { asked = true; return false; }));
-    assert(!asked);
+    const bool reached = melee_reach(5, 0, false, 0, [&] { asked = true; return false; });
+    assert(!reached && !asked);
     // A walk to an NPC that used to stop at the server's 6 now goes on.
     assert(!melee_reach(6, 0, false, 0, clear));
 
@@ -41,4 +43,7 @@ int main() {
     assert(!unit_moving(UnitType::kMonster, 8, 0x6d) && !unit_moving(UnitType::kMonster, 10, 0x6e) && !unit_moving(UnitType::kMonster, 4, 0x6e));
     assert(!unit_moving(UnitType::kObject, 2, 0) && !unit_moving(UnitType::kItem, 2, 0));
     return 0;
+} catch (const std::exception& error) {
+    std::fprintf(stderr, "test_melee_reach: %s\n", error.what());
+    return 1;
 }

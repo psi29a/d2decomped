@@ -660,9 +660,9 @@ auto World::act5_update(std::uint32_t now_ms) -> void {
         eve_update(now_ms);
         // A log moved with flag 1 (FUN_00544300): sent again (S->C 0x5d) to each player its record's callback
         // passes (FUN_00586c80, FUN_005879d0, FUN_00588eb0, FUN_0058aea0, FUN_0058be20, FUN_0058d770).
-        for (auto [news, quest, log] : { std::tuple{ &siege.news, d2d::rules::SiegeQuest::kQuest, &siege.log }, { &rescue.news, d2d::rules::RescueQuest::kQuest, &rescue.log },
-                                    { &prison.news, d2d::rules::PrisonQuest::kQuest, &prison.log }, { &betrayal.news, d2d::rules::BetrayalQuest::kQuest, &betrayal.log },
-                                    { &rite.news, d2d::rules::RiteQuest::kQuest, &rite.log }, { &eve.news, d2d::rules::EveQuest::kQuest, &eve.log } })
+        for (auto [news, quest, log] : { std::tuple{ &siege.news, d2d::rules::SiegeQuest::kQuest, &siege.log }, std::tuple{ &rescue.news, d2d::rules::RescueQuest::kQuest, &rescue.log },
+                                    std::tuple{ &prison.news, d2d::rules::PrisonQuest::kQuest, &prison.log }, std::tuple{ &betrayal.news, d2d::rules::BetrayalQuest::kQuest, &betrayal.log },
+                                    std::tuple{ &rite.news, d2d::rules::RiteQuest::kQuest, &rite.log }, std::tuple{ &eve.news, d2d::rules::EveQuest::kQuest, &eve.log } })
             if (std::exchange(*news, false))
                 for (auto& player : players) {
                     const auto difficulty = std::size_t(std::clamp(player->character.header.active_difficulty(), 0, 2));

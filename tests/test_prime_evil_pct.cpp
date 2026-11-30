@@ -9,8 +9,9 @@
 
 #include <cassert>
 #include <cstdio>
+#include <exception>
 
-int main() {
+int main() try {
     d2d::rules::MonStats attacker;
     attacker.a1_min = attacker.a1_max = 10;
     attacker.elements[0] = { 0, 100, 5, 5, 0, "A1" };      // 5 fire
@@ -31,4 +32,7 @@ int main() {
     assert(blow(true, 400, 50).damage == 40 + 10);          // the resistance after the scaling
     std::printf("prime evil pair percent: ok\n");
     return 0;
+} catch (const std::exception& error) {
+    std::fprintf(stderr, "test_prime_evil_pct: %s\n", error.what());
+    return 1;
 }

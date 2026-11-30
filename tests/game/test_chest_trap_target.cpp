@@ -9,8 +9,9 @@
 #include <array>
 #include <cassert>
 #include <cstdio>
+#include <exception>
 
-int main() {
+int main() try {
     using d2d::rules::SearchFoe;
     using d2d::rules::trap_target;
 
@@ -29,4 +30,7 @@ int main() {
 
     std::puts("OK: chest trap target search and aip1 gate");
     return 0;
+} catch (const std::exception& error) {
+    std::fprintf(stderr, "test_chest_trap_target: %s\n", error.what());
+    return 1;
 }

@@ -54,7 +54,7 @@ constexpr std::pair<float, float> kCompass[] = { { 0.f, -1.f }, { 1.f, 0.f }, { 
 // unit's stamp (one plus-shaped crowd test at the corpse's subtile, as the grid holds every unit's stamp).
 bool rise_spot_blocked(const Level* level, const Crowd& crowd, std::span<const Foe> foes, const UnitState& self) {
     const int sub_x = int(std::floor(self.x * 5)), sub_y = int(std::floor(self.y * 5));
-    for (const auto& [off_x, off_y] : { std::pair{ 0, 0 }, { -1, 0 }, { 1, 0 }, { 0, -1 }, { 0, 1 } })
+    for (const auto& [off_x, off_y] : { std::pair{ 0, 0 }, std::pair{ -1, 0 }, std::pair{ 1, 0 }, std::pair{ 0, -1 }, std::pair{ 0, 1 } })
         if (level && level->blocked((float(sub_x + off_x) + 0.5f) / 5, (float(sub_y + off_y) + 0.5f) / 5, 0x0c01)) return true;
     constexpr UnitShape kPlus{ 1, 2, 0x3c01 };
     if (crowd.at((float(sub_x) + 0.5f) / 5, (float(sub_y) + 0.5f) / 5, kPlus, &self)) return true;

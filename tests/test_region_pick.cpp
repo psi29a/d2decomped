@@ -9,8 +9,9 @@
 
 #include <cassert>
 #include <cstdio>
+#include <exception>
 
-int main() {
+int main() try {
     d2d::rules::Region joined_only;
     joined_only.types = { { 77, 0 } };                            // a row region_sets joined: rarity 0, not a spawn
     d2d::rules::Rng seed{ 9 };
@@ -27,4 +28,7 @@ int main() {
     assert(fives > 1000);                                          // 3 in 4
     std::puts("test_region_pick: ok");
     return 0;
+} catch (const std::exception& error) {
+    std::fprintf(stderr, "test_region_pick: %s\n", error.what());
+    return 1;
 }

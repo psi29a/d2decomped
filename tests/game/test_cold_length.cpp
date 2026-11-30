@@ -8,6 +8,7 @@
 
 #include <ai.hpp>
 #include <ai/units.hpp>
+#include <case_input.hpp>
 #include <character.hpp>
 #include <character_store.hpp>
 #include <combat.hpp>
@@ -57,7 +58,8 @@ int main(int argc, char** argv) try {
     character.items = made.items;
     character.panel = panel_stats(*data, character.header, character.items, character.stats);
 
-    std::uint32_t state = std::uint32_t(std::atoi(argv[2]));
+    std::uint32_t state = d2d::test::arg_in<std::uint32_t>(argv[2]);
+    const int cases = d2d::test::arg_in(argv[3], 0, d2d::test::kMaxCases);
     if (state == 0) state = 1;
     const auto next = [&state] { state ^= state << 13; state ^= state >> 17; state ^= state << 5; return state; };
     const auto fallen = data->monsters.by_id.find("fallen1");
@@ -108,7 +110,7 @@ int main(int argc, char** argv) try {
                     for (const int length : { 50, 150 }) run("B" + std::to_string(id++), roll, length, res, pierce, -50, difficulty, 0);
     }
     constexpr int kEffects[8] = { -50, -50, -50, -33, -25, 0, 10, -100 };
-    for (int i = 0; i < std::atoi(argv[3]); ++i) {
+    for (int i = 0; i < cases; ++i) {
         const std::uint32_t wide = next(), which = next();
         const int roll = 1 + int(wide % (which % 2 ? 0x800u : 0x4000u));
         const int length = next() % 10 == 0 ? 0 : 1 + int(next() % 500);

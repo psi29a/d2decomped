@@ -34,6 +34,7 @@
 #include "input/touch/input.hpp"
 #include "items/cursor.hpp"
 #include "load.hpp"
+#include "options.hpp"
 #include "panels/controls.hpp"
 #include "platform.hpp"
 #include "render/world_view.hpp"
@@ -61,11 +62,8 @@
 #include <sentry.h>
 #endif
 #include <sound_ids.hpp>
-#include <switches.hpp>
 #include <tcp.hpp>
 #include <userdir.hpp>
-
-#include <CLI/CLI.hpp>
 
 #include <algorithm>
 #include <array>
@@ -2190,104 +2188,52 @@ int main(int argc, char** argv) {
             d2d::log::info("  Config: {}", (dir / "d2d.cfg").string());
         }
 
-    std::string devctl_path;
+    // The command line over d2d.cfg's defaults (options.cpp: the one file that includes CLI11).
+    Options options;
+    options.map_seed = std::random_device{}();   // --seed fixes it (3 puts the Blood Moor east, townE1)
+    options.scale = cfg.contains("scale") ? std::atoi(cfg["scale"].c_str()) : 1;
+    options.fps_cap = cfg.contains("fps_cap") ? std::atoi(cfg["fps_cap"].c_str()) : 0;
+    options.touch_controls = g_touch_controls;
+    if (const auto exit_code = parse_options(argc, argv, options)) return *exit_code;
+    g_touch_controls = options.touch_controls;
+    std::string devctl_path = std::move(options.devctl_path);
     fs::path    data_dir;
-    bool        headless = false;
-    bool        send_crash_reports = false;
-    bool        enable_crash_test = false;
-    std::string start_screen;   // "title" | "credits" | "charcreate" | "ingame"
-    int         start_class = -1;
-    std::string start_name;
-    bool        start_hardcore = false;
-    bool        start_classic = false;
-    bool        no_save = false;
-    std::uint32_t map_seed = std::random_device{}();   // --seed fixes it (3 puts the Blood Moor east, townE1)
-
-    CLI::App app{"d2d — Diablo II re-implementation"};
-    app.add_option("--seed", map_seed, "Map seed (act 1 layout and the Blood Moor)");
-    app.add_option("--devctl", devctl_path,
-                   "Unix-socket dev-control channel path");
-    std::string data_dir_str;
-    int scale = cfg.contains("scale") ? std::atoi(cfg["scale"].c_str()) : 1;
-    int view_width = 0;
-    bool cli_widescreen = false;
-    app.add_option("--scale", scale, "Window scale (game renders at 800x600)")
-        ->check(CLI::Range(1, 8));
-    app.add_option("--view-width", view_width,
-                   "Widescreen game view's width, 800.." + std::to_string(kMaxViewWidth) + " (else it follows the window's aspect; also `widescreen = 1` in d2d.cfg)")
-        ->check(CLI::Range(int(kScreenWidth), kMaxViewWidth));
-    app.add_flag  ("--widescreen", cli_widescreen,
-                   "Widen the in-game view to the window's aspect (menus stay 800x600)");
-    app.add_option("--data", data_dir_str,
-                   "D2 MPQ directory (else $D2_MPQ_DIR, d2data.mpq beside d2d or in ./, d2d.cfg data =)");
-    auto* touch_flag = app.add_flag("--touch-controls", g_touch_controls, "Show the touch control prototype");
-    app.add_flag  ("--headless", headless,
-                   "Run without opening a window");
-    app.add_flag  ("--send-crash-reports", send_crash_reports,
-                   "Enable crash reporting (launcher opt-in)");
-    app.add_flag  ("--enable-crash-test", enable_crash_test,
-                   "Enable the devctl crash-test command (requires crash reporting)");
-    app.add_option("--start-screen", start_screen,
-                   "Jump directly to a screen at startup")
-        ->check(CLI::IsMember({"title", "credits", "charselect", "charcreate", "ingame", "video", "othermultiplayer", "tcpip", "endgame"}));
-    app.add_option("--start-class", start_class,
-                   "Preselect a class index (0..6)")
-        ->check(CLI::Range(0, 6));
-    app.add_option("--start-name", start_name,
-                   "Preload character name; on charselect, pick that save");
-    app.add_flag  ("--start-hardcore", start_hardcore,
-                   "Preload the Hardcore checkbox");
-    app.add_flag  ("--start-classic", start_classic,
-                   "Preload a classic (not Expansion) character");
-    app.add_flag  ("--no-save", no_save,
-                   "Never write character saves (scripted tests)");
-    bool no_video = false;
-    // d2d's own changes to game.exe (deviations.md), each on by default:
-    // --toggle trans_roof=off,... Names in kToggles.
-    std::string toggles;
-    app.add_option("--toggle", toggles, "Turn d2d's deviations on/off: name=on|off[,...] (trans_roof, autoloot, autoparty, pad_controls, click_keys, coop_lobby, light_grid, splash_centre, unit_slide, hwcursor, direct_casts, dismiss_effects, touch_classic_hud); scalemode=pixelart|nearest|linear");
-    app.add_flag  ("--no-video", no_video, "Skip the startup cinematics");
-    int fps_cap = cfg.contains("fps_cap") ? std::atoi(cfg["fps_cap"].c_str()) : 0;
-    app.add_option("--fps-cap", fps_cap, "Frames a second at most, 0 = the display's refresh (also `fps_cap =` in d2d.cfg)")
-        ->check(CLI::Range(0, 1000));
-    std::string join_host, game_exe, log_level = "info";
-    app.add_option("--log-level", log_level, "error, warning, info, debug or trace");
-    app.add_option("--join", join_host, "Join a game.exe TCP/IP game at this address (your own network only)");
-    int lan_host_port = 0;
-    std::string lan_connect;
-    app.add_option("--connect", lan_connect, "Join a d2d game hosted with --host at this address (your LAN)");
-    app.add_option("--host", lan_host_port, "Host this game for d2d players on your LAN, on this port (6113 is the usual)")->check(CLI::Range(1, 65535));
-    app.add_option("--game-exe", game_exe, "Your 1.14d game.exe, for --join (else $D2_GAME_EXE, game.exe or bin/game.exe beside the MPQs)");
-    int start_cam_x = -1, start_cam_y = -1;
-    app.add_option("--start-cam-x", start_cam_x,
-                   "InGame camera x (grid cell)");
-    app.add_option("--start-cam-y", start_cam_y,
-                   "InGame camera y (grid cell)");
-    // game.exe's one-dash switches, before CLI11. Two-dash options pass through.
-    const std::vector<std::string_view> arguments(argv, argv + argc);
-    d2d::switches::Translated switched = d2d::switches::translate(arguments, app);
-    std::vector<char*> switched_argv;
-    switched_argv.reserve(switched.argv.size());
-    for (std::string& argument : switched.argv) switched_argv.push_back(argument.data());
-    try {
-        app.parse(static_cast<int>(switched_argv.size()), switched_argv.data());
-    } catch (const CLI::ParseError& error) {
-        return app.exit(error);
-    }
+    const std::string data_dir_str = std::move(options.data_dir);
+    const bool  headless = options.headless;
+    const bool  send_crash_reports = options.send_crash_reports;
+    const bool  enable_crash_test = options.enable_crash_test;
+    std::string start_screen = std::move(options.start_screen);
+    int         start_class = options.start_class;
+    std::string start_name = std::move(options.start_name);
+    bool        start_hardcore = options.start_hardcore;
+    bool        start_classic = options.start_classic;
+    const bool  no_save = options.no_save;
+    const std::uint32_t map_seed = options.map_seed;
+    int scale = options.scale;
+    const int view_width = options.view_width;
+    const bool cli_widescreen = options.widescreen;
+    const bool no_video = options.no_video;
+    const std::string toggles = std::move(options.toggles);
+    int fps_cap = options.fps_cap;
+    std::string join_host = std::move(options.join_host), game_exe = std::move(options.game_exe);
+    const std::string log_level = std::move(options.log_level);
+    const int lan_host_port = options.lan_host_port;
+    std::string lan_connect = std::move(options.lan_connect);
+    const int start_cam_x = options.start_cam_x, start_cam_y = options.start_cam_y;
     if (enable_crash_test && (!send_crash_reports || devctl_path.empty())) {
         d2d::log::error("--enable-crash-test requires --send-crash-reports and --devctl <path>");
         return 2;
     }
     if (const auto level = d2d::log::parse_level(log_level)) d2d::log::set_level(*level);
     else { d2d::log::error("--log-level {}: one of error, warning, info, debug, trace", log_level); return 2; }
-    for (const std::string& line : switched.ignored) d2d::log::warn("{}", line);
+    for (const std::string& line : options.ignored) d2d::log::warn("{}", line);
     const auto crash_notes = crash_notes_from_environment();
     SentrySession sentry(send_crash_reports, user_dir, d2d::build::kVersion, crash_notes);
     if (enable_crash_test && !sentry.enabled()) {
         d2d::log::error("--enable-crash-test requires a successful Sentry initialization");
         return 2;
     }
-    g_seed_fixed = app.count("--seed") > 0;
+    g_seed_fixed = options.seed_given;
     g_map_seed = map_seed;
     // The MPQs: first hit wins, each a hard stop (install-detect.md,
     // decision 5). No guessing: the launcher writes `data =` into d2d.cfg.
@@ -2420,7 +2366,7 @@ int main(int argc, char** argv) {
     g_start_classic  = start_classic;
     g_no_save        = no_save;
     if (cfg["touch_controls"] == "1") g_touch_controls = true;
-    else if (cfg["touch_controls"] == "0" && touch_flag->count() == 0) g_touch_controls = false;
+    else if (cfg["touch_controls"] == "0" && !options.touch_given) g_touch_controls = false;
     g_start_cam_x    = start_cam_x;
     g_start_cam_y    = start_cam_y;
     g_scale          = std::clamp(scale, 1, 8);   // cfg value isn't CLI-checked

@@ -442,7 +442,7 @@ void load_monsters(GameData& game_data, const d2d::mpq::Stack& mpqs) {
 
     // Random unique names: UniquePrefix / Suffix / Appellation (Name: a
     // string key) and the two formats the client builds them with.
-    for (auto [file, index] : { std::pair{ "UniquePrefix", 0 }, { "UniqueSuffix", 1 }, { "UniqueAppellation", 2 } }) {
+    for (auto [file, index] : { std::pair{ "UniquePrefix", 0 }, std::pair{ "UniqueSuffix", 1 }, std::pair{ "UniqueAppellation", 2 } }) {
         const auto table = txt(file);
         for (std::size_t row_index = 0; row_index < table.size(); ++row_index) {
             const std::string key(table.get(row_index, "Name"));
@@ -958,10 +958,10 @@ void load_tables(GameData& game_data, const d2d::mpq::Stack& mpqs) {
             state.rem_func = std::atoi(std::string(states_table.get(row, "remfunc")).c_str());
             state.gfx_class = std::atoi(std::string(states_table.get(row, "gfxclass")).c_str());
             state_sounds.push_back({ std::string(states_table.get(row, "state")), std::string(states_table.get(row, "onsound")), std::string(states_table.get(row, "offsound")) });
-            for (const auto& [bit, blue, red] : { std::tuple{ d2d::rules::kPanelDefense, "armblue", "armred" }, { d2d::rules::kPanelFire, "rfblue", "rfred" },
-                                                  { d2d::rules::kPanelCold, "rcblue", "rcred" }, { d2d::rules::kPanelLightning, "rlblue", "rlred" },
-                                                  { d2d::rules::kPanelPoison, "rpblue", "rpred" }, { d2d::rules::kPanelAttack, "attblue", "attred" },
-                                                  { d2d::rules::kPanelDamage, "damblue", "damred" } }) {
+            for (const auto& [bit, blue, red] : { std::tuple{ d2d::rules::kPanelDefense, "armblue", "armred" }, std::tuple{ d2d::rules::kPanelFire, "rfblue", "rfred" },
+                                                  std::tuple{ d2d::rules::kPanelCold, "rcblue", "rcred" }, std::tuple{ d2d::rules::kPanelLightning, "rlblue", "rlred" },
+                                                  std::tuple{ d2d::rules::kPanelPoison, "rpblue", "rpred" }, std::tuple{ d2d::rules::kPanelAttack, "attblue", "attred" },
+                                                  std::tuple{ d2d::rules::kPanelDamage, "damblue", "damred" } }) {
                 if (states_table.get(row, blue) == "1") state.panel_blue |= bit;
                 if (states_table.get(row, red) == "1") state.panel_red |= bit;
             }
@@ -1446,13 +1446,13 @@ void load_tables(GameData& game_data, const d2d::mpq::Stack& mpqs) {
         game_data.rules.unique_cost = pairs("UniqueItems", "cost mult", "cost add", false);
         game_data.rules.set_cost    = pairs("SetItems", "cost mult", "cost add", false);
         for (const auto& [target, file_name, column, all] : { std::tuple{ &game_data.prefix_req, "MagicPrefix", "levelreq", true },
-                                                          { &game_data.suffix_req, "MagicSuffix", "levelreq", true },
-                                                          { &game_data.automagic_req, "AutoMagic", "levelreq", true },
-                                                          { &game_data.unique_req, "UniqueItems", "lvl req", false },
-                                                          { &game_data.set_req, "SetItems", "lvl req", false } })
+                                                          std::tuple{ &game_data.suffix_req, "MagicSuffix", "levelreq", true },
+                                                          std::tuple{ &game_data.automagic_req, "AutoMagic", "levelreq", true },
+                                                          std::tuple{ &game_data.unique_req, "UniqueItems", "lvl req", false },
+                                                          std::tuple{ &game_data.set_req, "SetItems", "lvl req", false } })
             for (const auto& level : pairs(file_name, column, column, all)) target->push_back(level.first);
-        for (const auto& [target, file_name] : { std::pair{ &game_data.prefix_class_req, "MagicPrefix" }, { &game_data.suffix_class_req, "MagicSuffix" },
-                                                   { &game_data.automagic_class_req, "AutoMagic" } })
+        for (const auto& [target, file_name] : { std::pair{ &game_data.prefix_class_req, "MagicPrefix" }, std::pair{ &game_data.suffix_class_req, "MagicSuffix" },
+                                                   std::pair{ &game_data.automagic_class_req, "AutoMagic" } })
             if (auto bytes = mpqs.try_read(std::string(R"(data\global\excel\)") + file_name + ".txt")) {
                 static constexpr std::array<std::string_view, 7> kClassCodes = { "ama", "sor", "nec", "pal", "bar", "dru", "ass" };
                 const d2d::txt::Table table(*bytes, true);
@@ -1461,7 +1461,7 @@ void load_tables(GameData& game_data, const d2d::mpq::Stack& mpqs) {
                     target->emplace_back(found == kClassCodes.end() ? -1 : int(found - kClassCodes.begin()), std::atoi(std::string(table.get(row, "classlevelreq")).c_str()));
                 }
             }
-        for (const auto& [target, file_name] : { std::pair{ &game_data.unique_sounds, "UniqueItems" }, { &game_data.set_sounds, "SetItems" } })
+        for (const auto& [target, file_name] : { std::pair{ &game_data.unique_sounds, "UniqueItems" }, std::pair{ &game_data.set_sounds, "SetItems" } })
             if (auto bytes = mpqs.try_read(std::string(R"(data\global\excel\)") + file_name + ".txt")) {
                 const d2d::txt::Table table(*bytes, false);
                 for (std::size_t row = 0; row < table.size(); ++row)

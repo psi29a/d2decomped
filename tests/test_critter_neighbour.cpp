@@ -8,12 +8,14 @@
 #include <monsters.hpp>
 
 #include <cassert>
+#include <cstdio>
+#include <exception>
 #include <utility>
 #include <vector>
 
 using namespace d2d::rules;
 
-int main() {
+int main() try {
     constexpr int kZombie = 2;
     // A live critter: any player and any monster but a chicken or bunny, live or
     // dead, since game.exe's dead test reads the critter (bugs.md row 110).
@@ -62,4 +64,7 @@ int main() {
     view.drop_unseen();
     assert(unit_a > unit_b && view.file(1, 2, 3).stamp == unit_b);             // B, filed each frame, keeps its stamp
     return 0;
+} catch (const std::exception& error) {
+    std::fprintf(stderr, "test_critter_neighbour: %s\n", error.what());
+    return 1;
 }

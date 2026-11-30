@@ -13,8 +13,9 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
+#include <exception>
 
-int main() {
+int main() try {
     d2d::d2s::Header header;
     header.difficulty[1] = 0x80;                     // Nightmare
     const auto set = [&](int quest, int bit, bool enabled) {
@@ -40,4 +41,7 @@ int main() {
     assert(quest_item_held_back("ass", header));     // Normal's word doesn't count in Nightmare
     std::printf("quest_item_held_back: ok\n");
     return 0;
+} catch (const std::exception& error) {
+    std::fprintf(stderr, "test_quest_item_held_back: %s\n", error.what());
+    return 1;
 }

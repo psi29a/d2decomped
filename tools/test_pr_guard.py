@@ -113,6 +113,23 @@ class GuardTests(unittest.TestCase):
         self.assertEqual(len(fails), 1)
         self.assertIn("tools/emu/gone.py", fails[0])
 
+    def test_a_test_main_must_catch(self):
+        fails, _ = self.run_guard({"tests/test_a.cpp": b"int main() {\n    return 0;\n}\n"})
+        self.assertEqual(len(fails), 1)
+        self.assertIn("main doesn't catch", fails[0])
+        caught = b"int main(int argc, char** argv) try {\n    return 0;\n} catch (const std::exception& error) {\n    return 1;\n}\n"
+        fails, _ = self.run_guard({"tests/game/test_b.cpp": caught, "components/x.cpp": b"int main() {\n}\n"})
+        self.assertEqual(fails, [])
+
+    def test_a_range_list_names_each_element_type(self):
+        bare = b"for (auto [x, y] : { std::pair{ 0, 1 }, { 1, 0 } }) {}\n"
+        fails, _ = self.run_guard({"components/a.cpp": bare, "tests/b.cpp": b"for (const Expected one : { Expected{ 0, 1 }, { 2, 3 } }) {}\n"})
+        self.assertEqual(len(fails), 2)
+        typed = (b"for (auto [x, y] : { std::pair{ 0, 1 }, std::pair{ 1, 0 } }) {}\n"
+                 b"for (auto [act, checks] : { std::pair{ 1, Checks{ { { 2, 3 } } } }, std::pair{ 2, Checks{} } }) {}\n")
+        fails, _ = self.run_guard({"components/a.cpp": typed, "docs/a.md": bare})
+        self.assertEqual(fails, [])
+
     def test_risky_code_needs_the_label(self):
         files = {"components/x.cpp": b'auto h = InternetOpen("x");\n', ".github/workflows/w.yml": b"on: push\n"}
         fails, _ = self.run_guard(files)

@@ -7,12 +7,14 @@
 
 #include <cassert>
 #include <cstddef>
+#include <cstdio>
+#include <exception>
 #include <vector>
 
 using namespace d2d::game;
 
 // Ages two live rooms through the sweeps and checks the release and the repopulation.
-int main() {
+int main() try {
     Spawning::LevelState state;
     state.rooms_up = { true, true };
     state.live = { true, true };
@@ -30,4 +32,7 @@ int main() {
     // the population bit; this is what prevents preset units rolling twice.
     assert(state.rooms_up[1] && !age_live_room(state, 1, false));
     return 0;
+} catch (const std::exception& error) {
+    std::fprintf(stderr, "test_room_idle: %s\n", error.what());
+    return 1;
 }

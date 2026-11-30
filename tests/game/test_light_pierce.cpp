@@ -6,6 +6,7 @@
 
 #include <ai.hpp>
 #include <ai/units.hpp>
+#include <case_input.hpp>
 #include <character.hpp>
 #include <character_store.hpp>
 #include <d2s_items.hpp>
@@ -160,7 +161,8 @@ int main(int argc, char** argv) try {
         std::printf("\n");
         now += 100 * kTickMs;
     };
-    std::uint32_t state = std::uint32_t(std::atoi(argv[2]));
+    std::uint32_t state = d2d::test::arg_in<std::uint32_t>(argv[2]);
+    const int cases = d2d::test::arg_in(argv[3], 0, d2d::test::kMaxCases);
     if (state == 0) state = 1;
     const auto next = [&state] { state ^= state << 13; state ^= state >> 17; state ^= state << 5; return state; };
     constexpr std::array<std::pair<int, int>, 8> kHeads{ { { 1, 0 }, { 1, 1 }, { 0, 1 }, { -1, 1 }, { -1, 0 }, { -1, -1 }, { 0, -1 }, { 1, -1 } } };
@@ -178,7 +180,7 @@ int main(int argc, char** argv) try {
                 }
     }
     // Random packs: 1..6 monsters in a band 0..24 ahead and -3..3 across, level 1..20, a random heading.
-    for (int i = 0; i < std::atoi(argv[3]); ++i) {
+    for (int i = 0; i < cases; ++i) {
         const int lvl = 1 + int(next() % 20);
         const int count = 1 + int(next() % 6);
         const int heading = int(next() % 8);

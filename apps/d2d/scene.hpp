@@ -26,6 +26,7 @@
 #include <string>
 #include <string_view>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 namespace d2d::client {
@@ -37,6 +38,10 @@ d2d::dcc::Sprite dc6_as_dcc(std::span<const std::byte> bytes);
 // palettes. The frontend's come from FUN_0042e6d0 (main-menu loader) —
 // see docs/research/re/frontend-menu-table.md.
 struct Scene : GameData {
+    Scene() = default;
+    // load_scene builds one in place from the tables (emplace): a constructor,
+    // as Coverity's front end can't parse aggregate init through construct_at.
+    explicit Scene(GameData&& tables) : GameData(std::move(tables)) {}
     d2d::palette::Palette pal;                // Sky — title/credits palette
     d2d::palette::Palette charselect_pal;     // fechar — char-select/create palette
     d2d::palette::Pl2     sky_pl2;            // Sky PL2 (title logo additive)

@@ -196,7 +196,7 @@ struct Level {
         if (!unit_blocked(x, y)) return { x, y };
         for (int ring = 1; ring < 200; ++ring)
             for (int i = -ring; i <= ring; ++i)
-                for (auto [offset_x, offset_y] : { std::pair{ i, -ring }, { i, ring }, { -ring, i }, { ring, i } })
+                for (auto [offset_x, offset_y] : { std::pair{ i, -ring }, std::pair{ i, ring }, std::pair{ -ring, i }, std::pair{ ring, i } })
                     if (!unit_blocked(x + float(offset_x) * 0.2f, y + float(offset_y) * 0.2f))
                         return { x + float(offset_x) * 0.2f, y + float(offset_y) * 0.2f };
         return { x, y };

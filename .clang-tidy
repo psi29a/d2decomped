@@ -1,9 +1,12 @@
 # Names say what they hold (docs/PLAN.md "Code style"): no one- or two-letter
 # variables or parameters beyond the conventional few. Every file includes
 # the headers it uses, no more (misc-include-cleaner). A moved-from object
-# isn't used again, a const isn't "moved" (a copy), and a copy nobody
-# changes is a reference: the move bugs Coverity kept finding. CI runs this on Linux.
-Checks: '-*,readability-identifier-length,misc-include-cleaner,bugprone-use-after-move,performance-move-const-arg,performance-unnecessary-copy-initialization'
+# isn't used again, a const isn't "moved" (a copy), a copy nobody changes is
+# a reference, a parameter only read comes by const&, a returned local isn't
+# const (it couldn't move), a range-for doesn't copy each element, and an
+# assert has no side effect: the copy and move findings Coverity kept making
+# (AGENTS.md 7 "Move, don't copy"). CI runs this on Linux.
+Checks: '-*,readability-identifier-length,misc-include-cleaner,bugprone-assert-side-effect,bugprone-use-after-move,performance-for-range-copy,performance-move-const-arg,performance-no-automatic-move,performance-unnecessary-copy-initialization,performance-unnecessary-value-param'
 WarningsAsErrors: '*'
 HeaderFilterRegex: '(apps|components|tests|tools)/'
 CheckOptions:

@@ -104,8 +104,8 @@ int main(int argc, char** argv) try {
         return D2D_TEST_SKIPPED;
     }
     if (!oracle) {   // game.exe's own amounts (mana_burn.py game): `least << 16` up to `most << 16` in 256ths, a power-of-two bound masked
-        for (const auto& [least, most, seed, fine] : { std::array{ 1, 3, 7, 75187 }, { 4, 7, 7, 271795 }, { 10, 10, 7, 655360 }, { 100, 150, 7, 6825395 },
-                                                  { 1, 2, 5007, 70177 }, { 0, 5, 5007, 70177 }, { 60, 111, 5007, 7213601 }, { 0, 0, 7, 0 } })
+        for (const auto& [least, most, seed, fine] : { std::array{ 1, 3, 7, 75187 }, std::array{ 4, 7, 7, 271795 }, std::array{ 10, 10, 7, 655360 }, std::array{ 100, 150, 7, 6825395 },
+                                                  std::array{ 1, 2, 5007, 70177 }, std::array{ 0, 5, 5007, 70177 }, std::array{ 60, 111, 5007, 7213601 }, std::array{ 0, 0, 7, 0 } })
             assert(roll(least, most, unsigned(seed)) == fine);
     }
     const char* mpq_dir = std::getenv("D2_MPQ_DIR");
@@ -134,7 +134,7 @@ int main(int argc, char** argv) try {
     if (!oracle) {
         // FUN_0057aa60: the player's mana (256ths) less the burn; a burn over the pool leaves 0.
         auto& mana = world.actor->character.stats.values[d2d::d2s::kMana];
-        for (const auto& [before, burn, after] : { std::array<std::int64_t, 3>{ 2000 << 8, 271795, (2000 << 8) - 271795 }, { 1000 << 8, 6825395, 0 } }) {
+        for (const auto& [before, burn, after] : { std::array<std::int64_t, 3>{ 2000 << 8, 271795, (2000 << 8) - 271795 }, std::array<std::int64_t, 3>{ 1000 << 8, 6825395, 0 } }) {
             mana = before;
             std::array<Foe, 2> side{};
             side[0].mana_burn = int(burn);

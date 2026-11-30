@@ -9,10 +9,41 @@ one touches no shared file. No fixtures, no
 framework — a `main()` that returns 0 on success, checking with plain
 `assert` (CMakeLists.txt keeps NDEBUG off for this directory, so asserts
 stay on in Release builds); nothing fancier is warranted yet.
-`main` is `int main() try { ... } catch (const std::exception& error)`
-(tests/.clang-tidy checks it). A `mon_think` test points the `ThinkIn`
-scratch with `ThinkScratch` (think_scratch.hpp), or a checker reads a
-null write in another AI.
+A `mon_think` test points the `ThinkIn` scratch with `ThinkScratch`
+(think_scratch.hpp), or a checker reads a null write in another AI.
+
+## Moves, a caught main, bounded input
+
+Coverity Scan reads the tests on main too, and most of what it finds in
+tests is one of these rules broken (`tools/coverity.py history` counts
+them). Zero copies is the aim:
+
+- **Build it where it lives, or move it there.** A fixture goes in built
+  in place, `auto& rotter = world.fight.monsters.emplace_back();` and then
+  its fields, or, filled as a local, by move on its last use:
+  `push_back(std::move(rotter))`, `std::vector<Missile> missiles{ std::move(shot) };`,
+  `data.builder = std::move(builder);`. Not a copy of a local that's never
+  read again (presubmit's `last-use-copy` warns on one). A reference from
+  `emplace_back` dangles once the container grows: add the next element
+  only when you're done with it, or keep its index.
+- **Big records by `const&`.** A helper or lambda takes `Swing`, `Fighter`,
+  `StatSum` or `MonStats` as `const&` (`const Swing& with = {}` works) and
+  copies it once, inside, only to change it (clang-tidy flags one only
+  read). A ternary names its type
+  (`const CalcEnv env = by_merc ? merc_calc_env() : calc_env();`), not `auto`.
+- **An assert only checks.** Call first, then assert the result:
+  `const bool sent = host->send_view(client, view); assert(sent);`
+  (clang-tidy's `bugprone-assert-side-effect`).
+- **`main` catches.** `int main() try { ... } catch (const std::exception& error)`,
+  even when nothing in the test seems to throw: what it calls may start
+  to. `tools/pr_guard.py` fails a test without it (clang-tidy's
+  `bugprone-exception-escape` can't see a throw from another file).
+- **Bounded input.** An oracle mode reads `argv` and case lines with
+  `case_input.hpp` (`d2d::test::arg_in`, `d2d::test::read_in`), each value
+  checked against its range before it sizes a loop or indexes anything.
+  Bound the value the loop runs to, not a difference of two values.
+- **Look a key up before using it.** A `find` is checked against `end()`,
+  an optional or a pointer before its `->`.
 
 A test of a rule rather than of the game's numbers builds its data with
 `test_data.hpp` (`d2d::test::TestData`: made-up MonStats, MonLvl, Levels,

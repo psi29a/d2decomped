@@ -7,6 +7,7 @@
 // `--near SEED LEVEL...`: each room's near list as tools/emu/near_rooms.py
 // prints game.exe's (level id and rect off the level's origin, sorted), to diff.
 
+#include <case_input.hpp>
 #include <gamedata.hpp>
 #include <gamedata_load.hpp>
 #include <level.hpp>
@@ -79,8 +80,8 @@ int main(int argc, char** argv) try {
     const char* patch = std::getenv("D2_PATCH_INSTALLER");
     if (argc >= 4 && std::string_view(argv[1]) == "--near") {
         std::vector<int> wanted;
-        for (int arg = 3; arg < argc; ++arg) wanted.push_back(std::atoi(argv[arg]));
-        return dump_near(data_dir, patch, std::uint32_t(std::stoul(argv[2], nullptr, 0)), wanted, std::getenv("NEAR_VIS") != nullptr);
+        for (int arg = 3; arg < argc; ++arg) wanted.push_back(d2d::test::arg_in(argv[arg], 0, d2d::rules::level_ids::kUberTristram));
+        return dump_near(data_dir, patch, d2d::test::arg_in<std::uint32_t>(argv[2]), wanted, std::getenv("NEAR_VIS") != nullptr);
     }
     auto data = load_game_data(data_dir, patch ? fs::path(patch) : fs::path{}, 0x1234);
     assert(data && data->town.id == 1);

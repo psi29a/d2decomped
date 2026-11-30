@@ -8,12 +8,14 @@
 
 #include <cassert>
 #include <cstdint>
+#include <cstdio>
+#include <exception>
 #include <utility>
 
 using namespace d2d::game;
 
 // Checks the Sync, roll and per-unit cache rules of the frame rate, and the peek.
-int main() {
+int main() try {
     assert(object_frame_delta(256, true, d2d::rules::Rng{ 7 }) == 256);
     d2d::rules::Rng seed{ 7 };
     auto roll = seed;
@@ -52,4 +54,7 @@ int main() {
     (void)object_frame_delta_peek(timed, 2);
     assert(timed.client_mode == 1 && timed.client_seed.low == seed_after);
     return 0;
+} catch (const std::exception& error) {
+    std::fprintf(stderr, "test_object_frames: %s\n", error.what());
+    return 1;
 }

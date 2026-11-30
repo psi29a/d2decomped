@@ -352,11 +352,9 @@ int run() {
 }
 
 // An uncaught filesystem_error is a silent abort on Windows; say what it was.
-int main() {
-    try {
-        return run();
-    } catch (const std::exception& error) {
-        std::fprintf(stderr, "test_install: %s\n", error.what());
-        return 1;
-    }
+int main() try {
+    return run();
+} catch (const std::exception& error) {
+    std::fprintf(stderr, "test_install: %s\n", error.what());
+    return 1;
 }

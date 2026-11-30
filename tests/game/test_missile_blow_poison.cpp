@@ -14,10 +14,12 @@
 #include <rules.hpp>
 
 #include <cassert>
+#include <cstdio>
+#include <exception>
 
 using namespace d2d::game;
 
-int main() {
+int main() try {
     const GameData::MissileInfo info;
     const auto stats = missile_blow(info, d2d::rules::MissileDamage{ .etype = 3, .elo = 32, .ehi = 64, .elen = 800 }, 30);
     assert(stats.poison_min == 32 && stats.poison_max == 64 && stats.poison_len == 800);
@@ -39,4 +41,7 @@ int main() {
     put_missile_element(trap, d2d::rules::MissileDamage{ .etype = 1, .elo = 3 << 8, .ehi = 4 << 8, .elen = 0 });
     assert(trap.elements[0].type == 1 && trap.elements[0].min == 3 && trap.elements[0].max == 4);
     return 0;
+} catch (const std::exception& error) {
+    std::fprintf(stderr, "test_missile_blow_poison: %s\n", error.what());
+    return 1;
 }

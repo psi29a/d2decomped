@@ -9,8 +9,9 @@
 
 #include <cassert>
 #include <cstdio>
+#include <exception>
 
-int main() {
+int main() try {
     assert(d2d::client::near_player_hit(false, true));
     assert(!d2d::client::near_player_hit(false, false));
     const d2d::rules::NearUnit allied{
@@ -27,4 +28,7 @@ int main() {
     assert(d2d::client::skill_cursor_exception(false, true, 202, 101, true));
     assert(!d2d::client::skill_cursor_exception(false, true, 202, 101, false));
     std::puts("OK: TargetAlly and TargetPet exceptions match FUN_00464f70 / FUN_00464ec0");
+} catch (const std::exception& error) {
+    std::fprintf(stderr, "test_near_player_exceptions: %s\n", error.what());
+    return 1;
 }

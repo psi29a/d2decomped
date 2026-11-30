@@ -8,8 +8,9 @@
 
 #include <cassert>
 #include <cstdio>
+#include <exception>
 
-int main() {
+int main() try {
     d2d::rules::MarkerRecords game_records;
     int makes = 0;
     const auto free_spot = [](int&, int&, int&) { return true; };
@@ -25,4 +26,7 @@ int main() {
     assert(makes == 1);
 
     std::printf("OK: Larzuk's made byte survives a replacement level state\n");
+} catch (const std::exception& error) {
+    std::fprintf(stderr, "test_larzuk_record_lifetime: %s\n", error.what());
+    return 1;
 }

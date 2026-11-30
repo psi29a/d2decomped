@@ -281,8 +281,8 @@ auto World::act4_update(std::uint32_t now_ms) -> void {
         }
         // A log moved with flag 1 (FUN_00544300): sent again (S->C 0x5d) to
         // each player its record's callback passes (FUN_005b3940, FUN_005b4e40, FUN_005b59c0).
-        for (auto [news, quest, log] : { std::tuple{ &izual.news, d2d::rules::IzualQuest::kQuest, &izual.log }, { &hellforge.news, d2d::rules::HellforgeQuest::kQuest, &hellforge.log },
-                                    { &terror.news, d2d::rules::TerrorQuest::kQuest, &terror.log } })
+        for (auto [news, quest, log] : { std::tuple{ &izual.news, d2d::rules::IzualQuest::kQuest, &izual.log }, std::tuple{ &hellforge.news, d2d::rules::HellforgeQuest::kQuest, &hellforge.log },
+                                    std::tuple{ &terror.news, d2d::rules::TerrorQuest::kQuest, &terror.log } })
             if (std::exchange(*news, false))
                 for (auto& player : players) {
                     const auto difficulty = std::size_t(std::clamp(player->character.header.active_difficulty(), 0, 2));

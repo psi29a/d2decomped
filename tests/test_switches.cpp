@@ -25,7 +25,7 @@ d2d::switches::Translated run(std::initializer_list<std::string_view> arguments)
     app.add_option("--start-name");
     app.add_flag("--headless");
     app.add_flag("--no-save");
-    return d2d::switches::translate(list, app);
+    return d2d::switches::translate(list, d2d::switches::values_taken_by(app));
 }
 
 void expect_argv(const d2d::switches::Translated& translated, std::initializer_list<std::string_view> expected) {
@@ -91,7 +91,7 @@ int main() try {
         app.add_option("--scale", scale)->check(CLI::Range(1, 8));
         for (const auto value : {"-5", "-nosave", "9"}) {
             const std::vector<std::string_view> raw{"d2d", "--scale", value};
-            auto translated = d2d::switches::translate(raw, app);
+            auto translated = d2d::switches::translate(raw, d2d::switches::values_taken_by(app));
             expect_argv(translated, {"d2d", "--scale", value});
             expect_ignored(translated, {});
             std::vector<char*> arguments;

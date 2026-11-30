@@ -12,10 +12,11 @@
 
 #include <cassert>
 #include <cstdio>
+#include <exception>
 
 using namespace d2d::game;
 
-int main() {
+int main() try {
     Monster monster;
     monster.anim_pct = monster.attack_pct = 200;     // Fanaticism-like
     assert(anim_rate_pct(monster, "A1") == 75);      // capped at 175
@@ -30,4 +31,7 @@ int main() {
     assert(anim_rate_pct(monster, "SC") <= 75);
     std::printf("monster mode rate: ok\n");
     return 0;
+} catch (const std::exception& error) {
+    std::fprintf(stderr, "test_monster_mode_rate: %s\n", error.what());
+    return 1;
 }
