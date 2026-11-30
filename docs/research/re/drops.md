@@ -245,7 +245,8 @@ seed (FUN_00650e50 before them only reads it):
 
 - Unique: UniqueItems rows (`+0xc24`, stride 0x14c) with version < 100
   (or an expansion item), enabled (flag 1), not ladder (flag 8) outside a
-  ladder game (`game+0x6a` / `+0x74`), the item's code and lvl <= ilvl;
+  ladder game (`game+0x6a` / `+0x74`: refused only when both are 0, a closed realm
+  game; d2d takes ladder rows, a single player game's type being not 0, S), the item's code and lvl <= ilvl;
   weight rarity, at least 1. A forced index among them wins with no draw;
   else rand(total) (d2d: `generate_item`'s `special_wanted`). One found already (bit set in `game+0x1b24`) fails
   but for a quest item (Items `+0x12a`); FUN_00556530 sets the bit unless

@@ -148,8 +148,9 @@ struct Affix {
     int version = 0;                            // version (row +0x22): 100 an expansion affix
 };
 // UniqueItems / SetItems row (without separators, as the save's IDs).
-// UniqueItems / SetItems row: ladder (flag 8) never drops outside a ladder
-// game, nolimit (flag 2) isn't one per game; set: its Sets.txt row.
+// UniqueItems / SetItems row: ladder (flag 8) drops in single player too; game.exe
+// refuses it only when its game type and ladder fields are both 0 (a closed realm
+// game). nolimit (flag 2) isn't one per game; set: its Sets.txt row.
 struct Special {
     std::string code; int level = 0, rarity = 1; bool enabled = true; std::vector<Mod> mods; bool ladder = false, nolimit = false; int set = -1;
     std::string index;                                     // its "index" name (cubemain's names, FUN_006bd3c0)
