@@ -182,19 +182,24 @@ void run_case(const Case& test_case) {
     character.stats.values[d2d::d2s::kStr] = test_case.base_str;
     character.stats.values[d2d::d2s::kDex] = test_case.base_dex;
 
-    // Pre-fill inventory columns [inv_cap .. 9] so exactly inv_cap cells (0..inv_cap-1) remain free.
-    for (int col = test_case.inv_cap; col < 10; ++col) {
+    // Size the single-row inventory to inv_cap (or 1x1 with one filler when inv_cap == 0)
+    // so free_spot packs columns 0..inv_cap-1 in order with no touching neighbor bias.
+    for (auto& layout : data.inv_layout) {
+        layout.cols = std::max(1, test_case.inv_cap);
+        layout.rows = 1;
+    }
+    if (test_case.inv_cap == 0) {
         d2d::d2s::Item filler;
-        filler.id = 9000 + col;
+        filler.id = 9000;
         filler.code = "fil";
         filler.identified = true;
         filler.location = d2d::d2s::item_location::kStored;
         filler.panel = d2d::d2s::item_panel::kInventory;
-        filler.column = col;
+        filler.column = 0;
         filler.row = 0;
         character.items.push_back(std::move(filler));
     }
-    // Pre-fill belt boxes [belt_cap .. 3] so exactly belt_cap boxes remain free.
+    // Pre-fill belt boxes [belt_cap .. 3] so exactly belt_cap boxes (0..belt_cap-1) remain free.
     for (int box = test_case.belt_cap; box < 4; ++box) {
         d2d::d2s::Item pot;
         pot.id = 8000 + box;
@@ -219,33 +224,33 @@ void run_case(const Case& test_case) {
         assert(false);
     }
 
-    std::vector<int> inv_order;
-    std::vector<int> belt_order;
-    for (const auto& item : character.items) {
-        if (item.id >= 8000) continue;
-        if (item.location == d2d::d2s::item_location::kStored && item.panel == d2d::d2s::item_panel::kInventory) inv_order.push_back(item.id);
-        if (item.location == d2d::d2s::item_location::kBelt) belt_order.push_back(item.id);
-    }
-
     for (const auto& exp : test_case.expected) {
+        const auto player_count = std::ranges::count(character.items, exp.id, &d2d::d2s::Item::id);
+        const auto corpse_count = world.actor->corpses.empty()
+            ? 0
+            : std::ranges::count(world.actor->corpses.front().items, exp.id, &d2d::d2s::Item::id);
+        if (player_count + corpse_count != 1) {
+            std::fprintf(stderr, "FAIL %s item %d: player_count=%td corpse_count=%td (expected total 1)\n", test_case.name, exp.id, player_count, corpse_count);
+            assert(false);
+        }
         const auto on_player = std::ranges::find(character.items, exp.id, &d2d::d2s::Item::id);
-        const bool on_corpse = !world.actor->corpses.empty()
-            && std::ranges::any_of(world.actor->corpses.front().items, [&](const auto& item) { return item.id == exp.id; });
         int got_dest = -1;
         int got_val = 0;
-        if (on_player != character.items.end()) {
+        if (player_count == 1) {
             if (on_player->location == d2d::d2s::item_location::kEquipped) {
                 got_dest = kEquipped;
                 got_val = on_player->slot;
             } else if (on_player->location == d2d::d2s::item_location::kBelt) {
                 got_dest = kBelt;
-                got_val = int(std::ranges::find(belt_order, exp.id) - belt_order.begin());
+                got_val = on_player->column;
             } else if (on_player->location == d2d::d2s::item_location::kStored
                        && on_player->panel == d2d::d2s::item_panel::kInventory) {
+                // free_spot packs 1x1 player inventory items right-to-left (cols - 1 .. 0, FUN_0063b340).
+                assert(on_player->row == 0 && on_player->column >= 0 && on_player->column < test_case.inv_cap);
                 got_dest = kInventory;
-                got_val = int(std::ranges::find(inv_order, exp.id) - inv_order.begin());
+                got_val = (test_case.inv_cap - 1) - on_player->column;
             }
-        } else if (on_corpse) {
+        } else {
             got_dest = kCorpse;
             got_val = 0;
         }

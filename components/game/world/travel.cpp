@@ -494,7 +494,7 @@ auto World::take_corpse_items(std::size_t corpse_index, std::uint32_t now_ms) ->
                     item_it->column = 0;
                     item_it->row = 0;
                     actor->character.items.push_back(std::move(*item_it));
-                    d2d::rules::wield_enters(game_data->rules, actor->character.items, actor->character.items.back());   // FUN_00562e00 -> FUN_0063d1d0
+                    d2d::rules::wield_enters(game_data->rules, actor->character.items, actor->character.items.back());   // FUN_00562e00 -> FUN_0063d1d0 (no FUN_00543d80 in Phase 2)
                     item_it = corpse.items.erase(item_it);
                     moved = true;
                     continue;

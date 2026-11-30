@@ -1036,9 +1036,11 @@ of life) / length, [0xc] cold length, [0xd] freeze length.
   otherwise life, mana and stamina full, and the player goes to the act's
   town at its start.
 - **Taking one's corpse** (`FUN_0057fb70`): its experience back to the
-  player; each item (`FUN_00562f30`) to its body location when that's free
-  and its requirements are met, else to the inventory; the corpse goes
-  when nothing's left on it.
+  player; `FUN_00562f30` then runs two phases — Phase 1 repeats body
+  locations 1..12, deferring gear short of its requirements for a later
+  pass while sending wearable gear whose slot is blocked straight to the
+  inventory, and Phase 2 auto-equips/belts then stows whatever remains;
+  the corpse goes when nothing's left on it.
   The worn pass (`FUN_00562f30`): body locations 1..12 of the corpse, in
   order, passes repeated while one moved something (`0x562f70..0x563179`;
   `tools/emu/corpse_pickup_passes.py`). An item short of its requirements
