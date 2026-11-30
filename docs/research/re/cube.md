@@ -66,7 +66,10 @@ Jordan", an input).
 
 ## Which row (FUN_005665f0)
 
-Rows in order: enabled (or the debug flag), ladder only in a ladder game,
+Rows in order: enabled (or the debug flag), a ladder row (+1) unless the
+game's type (+0x6a) and its ladder flag (+0x74) are both 0 (a Battle.net
+game; single player is type 3 and a TCP/IP host 2, so offline the 21
+stock ladder rows, the rune upgrades from rune 14 on, take),
 version < 100 or an expansion game, min diff ≤ the game's, class −1 or the
 player's, numinputs == the items in the Cube (`FUN_00564fd0`: location 3),
 the row op 1..14 (the date: day of month in param..value, day of week;
