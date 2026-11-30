@@ -957,6 +957,9 @@ struct Fight {
     // The player crossed from `from` to `to` (shifted by dx, dy): the pets
     // with them come along, traps stay where they were set.
     void pets_cross(const Level* from, const Level* destination, float dx, float dy);
+    // The player moved from `from` to (x, y) on `destination` (a warp, a portal, a waypoint): each pet by
+    // its PetType (rules::relocated_pet); those that come along cross as pets_cross.
+    void pets_relocate(const Level* from, const Level* destination, float dx, float dy, float x, float y);
     // Walking over an edge into `destination` (shifted by dx, dy): the monsters
     // near the players come along, as game.exe's walk from room to room does.
     void monsters_cross(const Level* destination, float dx, float dy);

@@ -497,6 +497,11 @@ int skill_tohit(const SkillTables& skill_tables, const Skill& skill, const CalcE
 int knockback_calc(bool player_or_hireling, bool boss, bool champion_or_unique);
 // A knockback at `chance` %: rand(100) on the caster's seed below it; no draw at 0 or less.
 bool knockback_roll(int chance, Rng& seed);
+// A pet when its owner is moved (a warp, a portal, a waypoint), by its
+// PetType row: `warp` comes along; `range` stays on the owner's level
+// within 40 subtiles (squared subtile distance at most 0x640); any other goes.
+enum class PetMove : std::uint8_t { follow, stay, drop };
+PetMove relocated_pet(bool warp, bool range, bool same_level, std::int64_t distance_squared);
 // An enemy aura's element for one pulse, in 256ths: min + rand(max - min)
 // on the aura's owner's seed (no draw when max <= min). Every unit the
 // pulse strikes takes this one roll.

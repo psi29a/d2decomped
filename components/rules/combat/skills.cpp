@@ -342,6 +342,18 @@ bool knockback_roll(int chance, Rng& seed) { return chance > 0 && int(seed(100))
 // 0x5cf64e, 0x5d0b5b / 0x5d0bd4), even with none in range. tools/emu/aura_roll.py.
 int aura_element_roll(int elo, int ehi, Rng& seed) { return elo + seed(ehi - elo); }
 
+// FUN_005754b0 (PlayerPets.cpp), on the owner's relocation (its calls:
+// FUN_00554ea0's new room 0x555057, FUN_0053acc0 0x53aea6, FUN_005773d0 and
+// FUN_00579aa0; walking over a level's edge isn't one): for each PetType row from 1,
+// the row's flag byte (+4) bit 0 (warp) brings its pets to the owner's spot
+// (FUN_00574d90); else bit 1 (range) removes each one further than 0x640
+// squared subtiles from the owner (FUN_00575380, the 2D distance
+// FUN_006492a0); else every pet of the type is freed (FUN_00574c60).
+PetMove relocated_pet(bool warp, bool range, bool same_level, std::int64_t distance_squared) {
+    if (warp) return PetMove::follow;
+    return range && same_level && distance_squared <= 0x640 ? PetMove::stay : PetMove::drop;
+}
+
 // FUN_0056e520 (Skills.cpp line 0x12ab): a stat list with flags 4 hung on the
 // unit, its attackrate (0x44) the value, then the unit re-rated
 // (FUN_00623f50). SetMode (FUN_00624690 -> FUN_006272e0) frees flags-4 lists

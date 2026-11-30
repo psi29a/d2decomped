@@ -130,7 +130,7 @@ auto World::go_alone(const Level* destination, float arrive_x, float arrive_y, c
             const auto [near_x, near_y] = traveller == mover ? std::pair{ arrive_x, arrive_y } : std::pair{ arrive_x + kAround[around % 4].first, arrive_y + kAround[around % 4].second };
             if (traveller != mover) ++around;
             const auto [free_x, free_y] = destination->nearest_free(near_x, near_y);
-            fight.pets_cross(from, destination, actor->player.x - free_x, actor->player.y - free_y);
+            fight.pets_relocate(from, destination, actor->player.x - free_x, actor->player.y - free_y, free_x, free_y);
             actor->events.push_back(ev::LevelChanged{ from, true });
             act1_enter(*from); act2_enter(*from); act3_enter(*from); act4_enter(*from); act5_enter(*from);   // swap_npcs' hooks, theirs alone
             if (const int to_act = d2d::rules::level_ids::act_of(destination->id); to_act != d2d::rules::level_ids::act_of(from->id)) set_act(to_act);
@@ -255,7 +255,7 @@ auto World::arrive(const Level* destination, float arrive_x, float arrive_y, con
         if (split_levels) { go_alone(destination, arrive_x, arrive_y, how); return; }
         const auto [free_x, free_y] = destination->nearest_free(arrive_x, arrive_y);
         const float dx = actor->player.x - free_x, dy = actor->player.y - free_y;
-        fight.pets_cross(level, destination, dx, dy);
+        fight.pets_relocate(level, destination, dx, dy, free_x, free_y);
         actor->events.push_back(ev::LevelChanged{ level, true });
         const Level* from = level;
         const int from_act = act();
