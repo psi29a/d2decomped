@@ -186,6 +186,14 @@ auto World::act2_kill(const Fight::Kill& kill, std::uint32_t now_ms) -> void {
 // (S->C 0x5d) to each player its record's callback passes (rules::quest_log_goes_to: FUN_005988b0,
 // FUN_00599f50, FUN_0059ad50, FUN_0059bcb0, FUN_0059c650), for act 2's records but a2q2's.
 auto World::act2_update() -> void {
+        // Radament's GreaterMummy think past A1/A2 (FUN_005f2b10 at 0x5f2c47 -> FUN_00599420):
+        // in Sewers Level 3, raises state to 3, sends log 2 (flag 1 once) and marks every player.
+        for (auto& monster : fight.monsters)
+            if (monster.type == d2d::rules::monster_ids::kRadament && std::exchange(monster.greeted, false)
+                && !hosted_quests && radament.engaged(level->id)) {
+                each_player([&](Player&) { radament.mark(quests()); });
+                d2d::log::info("Radament's Lair: Radament thinks, the log at {}", radament.log);
+            }
         // His first think (FUN_005f85c0: AI control +0x14 0 -> 1) opens it (FUN_0059c330).
         if (!summoner.started && !hosted_quests && level->id == d2d::rules::SummonerQuest::kSanctuary)
             for (const auto& monster : fight.monsters)

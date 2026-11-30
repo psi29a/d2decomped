@@ -577,6 +577,24 @@ auto RadamentQuest::enter(QuestBits& quest_bits, int from, int player) -> void {
     if (state == 2 && !quest::bit(quest_bits, kQuest, 0) && !quest::bit(quest_bits, kQuest, 1)) { state = 3; mark(quest_bits); }
 }
 
+// Radament's GreaterMummy think (FUN_005f2b10 at 0x5f2c47 -> FUN_00599420):
+// in Sewers Level 3 (0x31), while open and state < 3 or log < 2, clears the
+// pending talk-closed callback (+0xa8 = 0), raises state to 3, sets log 2
+// (news flag 1 the first time via data+9, then 0), and requests 0x5989e0
+// (`mark`) whenever log moved to 2 or state moved to 3.
+auto RadamentQuest::engaged(int level_id) -> bool {
+    if (!open || (state >= 3 && log >= 2) || level_id != kLair) return false;
+    pending = false;
+    bool changed = false;
+    if (state < 3) { state = 3; changed = true; }
+    if (log < 2) {
+        log = 2;
+        if (!notified) { notified = true; news = true; }
+        return true;
+    }
+    return changed;
+}
+
 auto RadamentQuest::killed(QuestBits& quest_bits, QuestBits& game_bits, bool nearby, bool has_book) -> Kill {
     if (!open) return {};
     state = 4;

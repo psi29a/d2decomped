@@ -293,6 +293,7 @@ struct RadamentQuest {
     int log = 0;        // +0xb
     int log_in = 0;     // quest steps to the kill's "return to Atma" (timer 0xc, LAB_00598f70)
     bool pending = false;          // data+8: Atma spoke, the log waits for the talk to close
+    bool notified = false;         // data+9: FUN_00599420 sent log 2 with flag 1 once
     quest::Players rewarded;         // in the +0x1c list
     bool reward_closed = false;    // data+0x10: joined closed with the reward due
     bool news = false;             // the log sent to each player (FUN_00544300 flag 1, FUN_005988b0) since the World last took it
@@ -333,6 +334,11 @@ struct RadamentQuest {
     void talk_closed(QuestBits& quest_bits, int npc);
     // The player went from level `from`: out of town.
     void enter(QuestBits& quest_bits, int from, int player);
+    // Radament thinks in Sewers Level 3 (FUN_00599420, from FUN_005f2b10 at
+    // 0x5f2c47): while open and state < 3 or log < 2, clears pending (+0xa8),
+    // raises state to 3, sets log 2 (flag 1 the first time, data+9, then 0),
+    // and returns true when each player's bits must be marked (0x5989e0).
+    bool engaged(int level_id);
     // Radament died (FUN_00599020). The books to drop at him (one each for a
     // player due one without one, LAB_00598fa0); `took_part` (FUN_00598e20:
     // the player's room is the killer's or next to it) also plays the

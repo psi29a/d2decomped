@@ -842,7 +842,7 @@ order:
 | 0x5989bc | a2q1 | 1 | 1 | Atma's talk closes after 304 (`LAB_00598990`, data +8) | `RadamentQuest::talk_closed` |
 | 0x598b42 | a2q1 | 0xd | 1 | Atma's 334 with bits 1 and 13, state not 5 (`FUN_00598a70`) | `RadamentQuest::said` |
 | 0x598f8e | a2q1 | 3 | 1 | the kill's 12-tick timer, state 4 (`LAB_00598f70`) | `RadamentQuest::tick` |
-| 0x5994c1 | a2q1 | 2 | 1 the first time (data +9), then 0 | Radament thinks in Sewers 3 under state 3 or log 2 (`FUN_00599420`, from `FUN_005f2b10`) | not ported (d2d's Radament think calls no quest hook) |
+| 0x5994c1 | a2q1 | 2 | 1 the first time (data +9), then 0 | Radament thinks in Sewers 3 under state 3 or log 2 (`FUN_00599420`, from `FUN_005f2b10` at `0x5f2c47`) | `RadamentQuest::engaged` (`World::act2_update`; verified by `tools/emu/radament_think_quest.py`) |
 | 0x59a364 | a2q3 | 1 | 1 | the sun goes out (`FUN_0059a350`): its timer (`LAB_0059ed80`), the altar's room, the join, into town with it pending | `TaintedSunQuest::tick`, `TaintedSunQuest::altar_seen`; the join's (`FUN_0059a5d0` -> `FUN_0059a570`) not ported (whether the joining player is on the list then isn't traced); the pending one (data +3, the act not loaded, `FUN_0059ee00`) d2d doesn't hold |
 | 0x59a455 | a2q3 | 2 | 1 | the altar's room comes up at log 0 (`FUN_0059a3f0`) | `TaintedSunQuest::altar_seen` |
 | 0x59a71e | a2q3 | 3 | 1 | the altar's 10-tick timer, state 4 (`LAB_0059a700`) | `TaintedSunQuest::tick` |

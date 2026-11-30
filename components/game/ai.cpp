@@ -1516,6 +1516,11 @@ bool think(const GameData& game_data, const Level& level, Monster& monster, std:
         act = d2d::rules::countess_think(input, where, monster.path, monster.seed);
     } else {
         act = d2d::rules::mon_think(type_info.ai_name, input, monster.seed, away);
+        // Radament's GreaterMummy think (FUN_005f2b10 at 0x5f2c47): past the A1/A2
+        // melee branches it calls FUN_00599420 (a2q1), which World::act2_update takes.
+        if (monster.type == d2d::rules::monster_ids::kRadament && type_info.ai_name == "GreaterMummy"
+            && act.act != MonAct::a1 && act.act != MonAct::a2)
+            monster.greeted = true;
     }
     monster.move_pct = pace;                                       // the next mode takes it (FUN_005a63f0)
     int strike_delay = 0;

@@ -262,7 +262,7 @@ auto World::act4_update(std::uint32_t now_ms) -> void {
         if (hosted_quests) return;
         // Izual's first think (FUN_005b4390): the Fallen Angel's log sent again.
         for (auto& monster : fight.monsters)
-            if (std::exchange(monster.greeted, false)) {
+            if (monster.type == d2d::rules::IzualQuest::kIzual && std::exchange(monster.greeted, false)) {
                 izual.greet();
                 d2d::log::info("The Fallen Angel: Izual's first think, the log at {}", izual.log);
             }
