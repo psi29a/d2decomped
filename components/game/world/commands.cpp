@@ -516,9 +516,13 @@ auto World::deal(const Command& command, std::uint32_t now_ms) -> bool {
         // relation notices are not emitted. The server relation and party branches are ported;
         // an act change still arrives at once (game.exe's load not traced).
         if (const auto* travel = std::get_if<cmd::Waypoint>(&command)) {
-            // FUN_0054c5d0 tests the clock before the target (FUN_00549570); it also speaks (FUN_00553380)
-            // and ends the interaction (FUN_00554190): the voice and that end aren't ported.
-            if (d2d::rules::waypoint_refused(actor->hostile_at, now_ms)) return true;
+            // FUN_0054c5d0 tests the clock before the target (FUN_00549570), speaking
+            // event 0x13 (FUN_00553380 at 0x54c61c) and ending interaction (FUN_00554190);
+            // server-side interaction teardown isn't ported (the client closes its panel on click).
+            if (d2d::rules::waypoint_refused(actor->hostile_at, now_ms)) {
+                fight.impossible(now_ms);                                      // FUN_00553380(player, 0x13, player)
+                return true;
+            }
             const int index = waypoint_index(*game_data, travel->level);
             if (std::size_t(travel->npc) >= level->npcs.size() || level->npcs[std::size_t(travel->npc)].operate_fn != d2d::rules::operate_fn::kWaypoint
                 || travel->level == level->id || !actor->character.header.waypoint(actor->character.header.active_difficulty(), index)) return true;
