@@ -710,12 +710,15 @@ array of one 0xc-byte slot per PetType.txt row (the row count is
   `FUN_005750e0(id, 1)` drops it). So a lowered limit sheds the oldest
   pets at once, except the merc. Callers: `FUN_00575d90` (the cast skill's
   petmax), `FUN_00575900` (rebuild from the skills, below), `FUN_00575a80`,
-  `FUN_0056bd90`. d2d: **not ported**: it has no per-row limit; the
-  `Fight::summon_one` loop (summons.cpp:154) trims at the cast, to the
-  cast skill's petmax, which reads the same as the value game.exe stores at
-  a cast (cited from the decompile, no oracle run).
-  What d2d lacks is the trim when a skill point is removed or a limit
-  drops outside a cast (`// ponytail:` candidate).
+  `FUN_0056bd90`. d2d: the `Fight::summon_one` loop (summons.cpp:154)
+  trims at the cast, to the cast skill's petmax, which reads the same as
+  the value game.exe stores at a cast (cited from the decompile, no oracle
+  run); outside a cast `Fight::pets_recap` (strike.cpp) runs
+  `FUN_00575900`'s rebuild once a frame: each type's highest petmax over
+  the skill list's nodes (the skills, and each active item's charged entry
+  with charges left: the stat hook at 0x55b800 drops it at 0 or with the
+  item), else the type's PetType basemax (0 for the summons), the oldest
+  cut first (`test_pet_caps`).
 - **`FUN_00575c70`** (`pet_list_add`, slot in ESI, then the pet unit and a
   pointer to three words on the stack, `PlayerPets.cpp`): appends a pet to
   a slot. A slot's fields: `+0` head node, `+4` count, `+8` max.
