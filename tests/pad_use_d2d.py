@@ -601,6 +601,18 @@ if touch_ux:
         finger(2, "up", pixel_x, pixel_y)
         assert int(state()["items"]) == before, "closing the shop committed a held sale"
         tap(768, 30)
+    # Android's Back: Esc, it closes the game menu and opens it again; the touch controls stay.
+    frames(5)
+    assert state()["touch_last"] == "1", "touch was not the last device before Back"
+    if not state()["gamemenu"].startswith("0:"):
+        cmd("key AC_Back"); frames(5)
+        assert state()["gamemenu"].startswith("0:"), "Back did not close the game menu"
+    cmd("key AC_Back"); frames(5)
+    assert not state()["gamemenu"].startswith("0:"), "Back did not open the game menu"
+    assert state()["touch_last"] == "1", "Back switched the touch controls off"
+    screenshot("touch-back-menu.png")
+    cmd("key AC_Back"); frames(5)
+    assert state()["gamemenu"].startswith("0:"), "Back did not close the game menu"
     print("ok: touch assignment, independent page/movement, aim/cancel, actual cast, tomes and separate buy/sell where applicable")
     sys.exit(0)
 

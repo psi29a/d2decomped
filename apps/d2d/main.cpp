@@ -968,6 +968,11 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
             // SDL3 doesn't rescale event coords under logical presentation;
             // convert so the mouse lands in 800x600 game pixels.
             SDL_ConvertEventToRenderCoordinates(win.renderer, &event);
+            // Android's Back (key or gesture) is Esc: in game the open panel closes, else
+            // the game menu opens; in the menus one screen back. It is no keyboard: the
+            // touch controls stay (no last_device change below).
+            const bool back_key = (event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_KEY_UP) && event.key.key == SDLK_AC_BACK;
+            if (back_key) { event.key.key = SDLK_ESCAPE; event.key.scancode = SDL_SCANCODE_ESCAPE; }
             // Widescreen: mouse x counts from the centre 800x600, where the UI is.
             const float view_off = float((win.view_w - int(kScreenWidth)) / 2);
             if (event.type == SDL_EVENT_MOUSE_MOTION) {
@@ -1023,7 +1028,7 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                 pad_in_use = false; mouse_took_over = true;
                 session.last_device = touch::LastDevice::MouseKeyboard;
             }
-            if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat) {
+            if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat && !back_key) {
                 pad_in_use = false;
                 session.last_device = touch::LastDevice::MouseKeyboard;
             }
@@ -1847,10 +1852,11 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                     load_act_palettes(*scene, scene->mpqs, act);
                 session.update(framebuffer, mouse, keys_this_frame, screen, audio, now_ms, last_ms);
                 // A panel key moved the cursor with the view (FUN_00468770's SetCursorPos):
-                // the game's copy, and the OS cursor unless a pad drives it.
+                // the game's copy, and the OS cursor unless a pad or touch drives it (a warp's
+                // motion event would hand the seat to the mouse and hide the touch controls).
                 if (const auto moved = std::exchange(session.cursor_move, std::nullopt)) {
                     mouse.x = moved->first; mouse.y = moved->second;
-                    if (!pad_in_use) {
+                    if (!pad_in_use && session.last_device != touch::LastDevice::Touch) {
                         float window_x = 0, window_y = 0;
                         SDL_RenderCoordinatesToWindow(win.renderer, float(mouse.x) + float(win.view_w - int(kScreenWidth)) / 2, float(mouse.y), &window_x, &window_y);
                         SDL_WarpMouseInWindow(win.window, window_x, window_y);
