@@ -1,14 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // test-links: game
-// The player's pet caps follow its skill levels (FUN_00575900 ->
+// The player's pet caps follow its skill list (FUN_00575900 ->
 // FUN_00575850): a lower Raise Skeleton level lowers the skeletons' cap
-// (its petmax) and the oldest go first; no skill naming the type leaves
-// them (a ponytail: game.exe takes PetType basemax there). Needs the 1.14d
-// game data.
+// (its petmax) and the oldest go first; a worn item's Raise Skeleton
+// charges with charges left are a node too, at their own level, and one
+// with none left is gone (the stat hook at 0x55b800); no node naming the
+// type cuts them to PetType basemax (0 for skeleton). Needs the 1.14d game
+// data.
 
 #include <character.hpp>
 #include <character_store.hpp>
 #include <d2s.hpp>
+#include <d2s_items.hpp>
 #include <fight.hpp>
 #include <gamedata.hpp>
 #include <gamedata_load.hpp>
@@ -64,10 +67,31 @@ int main() try {
     assert(int(actor.pets.size()) == cap_at(4));
     for (std::size_t kept = 0; kept < actor.pets.size(); ++kept)   // the oldest went
         assert(actor.pets[kept].monster.id == ids[ids.size() - actor.pets.size() + kept]);
+    // No skill point left, but a worn wand's level-2 Raise Skeleton charges (charges left): its entry is the
+    // node, at its own level.
+    namespace loc = d2d::d2s::item_location;
+    namespace body = d2d::d2s::body_location;
+    d2d::d2s::Item& wand = actor.character.items.emplace_back();
+    wand.code = "wnd"; wand.location = loc::kEquipped; wand.slot = body::kRightArm; wand.id = 9001;
+    wand.props = { d2d::d2s::ItemProp{ .stat = d2d::d2s::kChargedSkill, .param = raise.id << 6 | 2, .value = 5 << 8 | 3 } };
     level = 0;
     world.fight.pets_recap();
+    std::printf("on the wand's charges (level 2): %zu skeletons, cap %d\n", actor.pets.size(), cap_at(2));
+    assert(int(actor.pets.size()) == std::min(cap_at(4), cap_at(2)));
+    // A cast from those charges reads level 2 through skill_level; the skill's own node is still level 4's.
+    level = 4;
+    actor.item_charge = charged_skills(actor.character.items).front();
+    for (int tries = 0; int(actor.pets.size()) < cap_at(4) && tries < 50; ++tries) world.fight.summon_one(raise, type, 4, env, actor.player.x, actor.player.y, 40000);
     assert(int(actor.pets.size()) == cap_at(4));
-    std::printf("OK: skeletons cut from %d to %d as Raise Skeleton drops from 10 to 4\n", cap_at(10), cap_at(4));
+    world.fight.pets_recap();
+    assert(int(actor.pets.size()) == cap_at(4));
+    actor.item_charge = {};
+    level = 0;
+    // The last charge spent: the entry's gone, no node names skeleton, and they go to its basemax (0).
+    actor.character.items.back().props.front().value = 5 << 8 | 0;
+    world.fight.pets_recap();
+    assert(actor.pets.empty() && data->pet_type("skeleton") && data->pet_type("skeleton")->base_max == 0);
+    std::printf("OK: skeletons cut from %d to %d as Raise Skeleton drops from 10 to 4, to none with no node\n", cap_at(10), cap_at(4));
 } catch (const std::exception& error) {
     std::fprintf(stderr, "test_pet_caps: %s\n", error.what());
     return 1;

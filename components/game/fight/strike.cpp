@@ -457,19 +457,34 @@ auto Fight::update_fighters(std::uint32_t now_ms) -> void {
         pets_recap();
     }
 
-// The player's pet caps (FUN_00575900): each pet type a skill of the player's
-// names takes the highest petmax (at least 1) of those skills at their
-// levels (FUN_00646ca0), and FUN_00575850 cuts the type's list to it, the
-// first (oldest, FUN_005747b0) going first (FUN_005750e0); the hireling's row
-// (7) is never cut. game.exe runs it as the skills change (a skill point, a state's
-// expiry, FUN_0056bd90's gear and passives pass); a cap depends on the levels
-// alone, so once a frame gives the same pets. tools/emu has no oracle for it:
-// Redivivus's byte-matched source (PlayerPets.cpp, MATCH at 0x575900) read.
-// ponytail: a type no skill of the player's names takes PetType basemax there
-// (0 for the summons); d2d leaves those pets, as a spent item charge's skill
-// reads level 0 here while game.exe keeps the charged skill in the list.
+// The player's pet caps (FUN_00575900): each pet type a node of the player's
+// skill list names takes the highest petmax (at least 1) of those nodes at
+// their levels (FUN_00646ca0); a type none names takes its PetType basemax
+// (0 for every summon type, 1 for single and hireable). FUN_00575850 cuts
+// the type's list to it, the first (oldest, FUN_005747b0) going first
+// (FUN_005750e0); the hireling's row (7) is never cut, and row 1 (single)
+// takes no cap but 1. The list's nodes are the skills themselves and an
+// entry per active item's charged skill with charges left: the stat hook
+// (0x55b800, stat 0xcc) adds it and takes it off at 0 charges or with the
+// item (FUN_00647320's last argument), so a Valkyrie from charges is cut
+// once its entry goes (a weapon swap, the last charge). game.exe runs it as
+// the skills change (a skill point, a state's expiry, FUN_0056bd90's gear
+// and passives pass, that hook); a cap depends on the list alone, so once
+// a frame gives the same pets. tools/emu has no oracle for it: Redivivus's
+// byte-matched source (PlayerPets.cpp, MATCH at 0x575900) read.
 auto Fight::pets_recap() -> void {
         if (actor->pets.empty() || !skill_level) return;
+        // A cast from a charge reads its entry's level through skill_level: the skill's own node is asked with that
+        // entry set aside (its own node is in charged_skills).
+        std::vector<std::pair<int, int>> nodes;                          // skill id, level
+        {
+            const ChargedSkill casting = std::exchange(actor->item_charge, ChargedSkill{});
+            for (const auto& row : game_data->skills.rows)
+                if (!row.pettype.empty())
+                    if (const int lvl = skill_level(row.id); lvl > 0) nodes.emplace_back(row.id, lvl);
+            actor->item_charge = casting;
+        }
+        for (const auto& entry : charged_skills(actor->character.items)) nodes.emplace_back(entry.skill, entry.level);
         std::vector<std::pair<std::string, int>> caps;
         const auto env = calc_env();
         for (const auto& pet : actor->pets) {
@@ -477,10 +492,13 @@ auto Fight::pets_recap() -> void {
             if (!summoned_by || summoned_by->pettype.empty() || summoned_by->pettype == "none" || summoned_by->pettype == "hireable"
                 || std::ranges::contains(caps, summoned_by->pettype, &std::pair<std::string, int>::first)) continue;
             int cap = 0;
-            for (const auto& row : game_data->skills.rows)
-                if (row.pettype == summoned_by->pettype)
-                    if (const int lvl = skill_level(row.id); lvl > 0) cap = std::max(cap, std::max(d2d::rules::eval_calc(game_data->skills, row.petmax, env, row.id, lvl), 1));
-            if (cap > 0) caps.emplace_back(summoned_by->pettype, cap);
+            for (const auto& [id, lvl] : nodes)
+                if (const auto* row = game_data->skills.get(id); row && row->pettype == summoned_by->pettype)
+                    cap = std::max(cap, std::max(d2d::rules::eval_calc(game_data->skills, row->petmax, env, id, lvl), 1));
+            if (cap < 1)
+                if (const auto* pet_type = game_data->pet_type(summoned_by->pettype)) cap = pet_type->base_max;
+            if (summoned_by->pettype == "single" && cap != 1) continue;
+            caps.emplace_back(summoned_by->pettype, cap);
         }
         std::vector<std::string_view> types;
         types.reserve(actor->pets.size());
