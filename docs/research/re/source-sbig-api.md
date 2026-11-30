@@ -7,7 +7,7 @@ stdcall wrappers between the cited `SBigFromBinary` (`FUN_00423850`),
 [source-frontier.md](source-frontier.md). Each takes numbers made by
 `SBigNew`, puts the first in `ESI` or `EDI` and calls an internal
 routine; the result goes to the first number. Read from the disassembly;
-each row except `FUN_00422120` and `FUN_00423890` is run by
+each row except `FUN_00422120`, `FUN_00423890` and `FUN_004221b0` is run by
 `tools/emu/sbig_api.py` (its `gaps-runs` line) on random values up to
 320 bits against Python's integers, with `--mutation-check`.
 `FUN_00422120` (`sbig_set_reserved`) is a thiscall helper next to
@@ -15,7 +15,9 @@ each row except `FUN_00422120` and `FUN_00423890` is run by
 `--mutation-check`. `FUN_00423890` (`sbig_from_bytes`) is a forwarder to
 `FUN_004234f0` and is run by `tools/emu/sbig_from_bytes.py` with
 `--mutation-check`, which checks its argument reordering with the core
-hooked. Re-check with
+hooked. `FUN_004221b0` (`sbig_assign`) is a thiscall copy that is not in
+`sbig_api.py`; `tools/emu/sbig_assign.py` runs it with `--mutation-check`, with
+its core `FUN_004215c0` hooked. Re-check with
 `tools/ghidra/fn.py <address>`. The
 **d2d** column is as in [game-frontier.md](game-frontier.md): d2d has no
 SRP or Warden big numbers, so no row has a counterpart.
@@ -24,6 +26,7 @@ SRP or Warden big numbers, so no row has a counterpart.
 |---|---|---|---|
 | `FUN_0041d320` | `sbig_new_forward` | thiscall: `SBigNew` (`FUN_00423950`) with the `ECX` output handle as its sole stack arg; ignores the constructor's return, returns the handle in EAX (`RET 0`) | no counterpart (as `sbig_pow_mod`) |
 | `FUN_00422120` | `sbig_set_reserved` | `ECX` number, n (`RET 4`): `+0x10` = n; if n != 0, `FUN_00421fe0` (sbig_reserve) with `0xFFFFFFFF`. Run by `tools/emu/sbig_helpers.py` | no counterpart (as `sbig_pow_mod`) |
+| `FUN_004221b0` | `sbig_assign` | `ECX` dst, src (`RET 4`): thiscall form of `sbig_copy` — unless dst is src, the digits via `FUN_004215c0` (src `+4`, `+8`); then `+0xc` and `+0x10` copied; returns dst. Run: `cd tools/emu && .venv/bin/python sbig_assign.py --exe /path/to/game.exe --mutation-check` (core hooked) | no counterpart (as `sbig_pow_mod`) |
 | `FUN_00422780` | `sbig_is_zero_fast` | `ESI` number (`RET 0`): normalizes (`FUN_00422140`), then 1 when the number is 0, else 0; the fastcall internal behind `sbig_is_zero` | no counterpart (as `sbig_pow_mod`) |
 | `FUN_00423790` | `sbig_add` | dst, a, b (`RET 0xc`): `ESI` = dst, then `FUN_00422300(a, b)`; dst = a + b | no counterpart (as `sbig_pow_mod`) |
 | `FUN_004237b0` | `sbig_and` | dst, a, b (`RET 0xc`): `ESI` = dst, then `FUN_00422440(a, b)`; dst = a AND b | no counterpart (as `sbig_pow_mod`) |
