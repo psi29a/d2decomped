@@ -1,0 +1,118 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// S->C packets as the host's GAME/SCmd.cpp builds them, and the per-client
+// queue that bundles them (docs/research/re/net-packets.md "Verified in the
+// emulator: server packet builders"). Sans-IO: each builder returns the
+// packet's bytes. Where a builder takes the id from its caller, the first
+// parameter is that id.
+#pragma once
+
+#include <d2gs/wire.hpp>
+
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <span>
+#include <vector>
+
+namespace d2d::net::d2gs::scmd {
+
+// A unit type at or past this makes the stop / move builders fatal.
+inline constexpr std::uint8_t kUnitTypes = 6;
+// A stat index at or past this makes the stat builders fatal.
+inline constexpr std::uint16_t kStatLimit = 0xff;
+// What 0x42 sends when it has no unit.
+inline constexpr std::uint8_t kNoUnitType = 6;
+inline constexpr std::uint32_t kNoUnitId = 0xffffffff;
+
+// The per-client queue's block: packets go out bundled a block at a time.
+inline constexpr std::size_t kQueueBlock = 0x200;
+
+// The packets queued for one client, in blocks of at most kQueueBlock bytes.
+class PacketQueue {
+public:
+    // Appends to the last block when it still fits, else starts a new one.
+    void push(std::span<const std::uint8_t> packet);
+    [[nodiscard]] auto blocks() const -> const std::vector<Bytes>& { return queued; }
+    void clear() { queued.clear(); }
+
+private:
+    std::vector<Bytes> queued;
+};
+
+// The id alone: 0x00 loading, 0x02, 0x04, 0x05, 0x06 ...
+auto id_only(std::uint8_t id) -> Bytes;
+// 0x01 game flags.
+auto game_flags(std::uint8_t id, std::uint8_t difficulty, std::uint32_t flags, bool expansion, bool ladder) -> Bytes;
+// 0x03 load act.
+auto load_act(std::uint8_t id, std::uint8_t act, std::uint32_t map_seed, std::uint32_t game_80, std::uint16_t area) -> Bytes;
+// 0x0c hit.
+auto unit_hit(std::uint8_t id, std::uint8_t unit_type, std::uint32_t unit_id, std::uint8_t command, std::uint8_t hit_class,
+              std::uint8_t life) -> Bytes;
+// 0x0d stop; nullopt where game.exe stops on a fatal error (unit type >= kUnitTypes).
+auto unit_stop(std::uint8_t id, std::uint8_t unit_type, std::uint32_t unit_id, std::uint8_t command, std::uint16_t x,
+               std::uint16_t y, std::uint8_t flag, std::uint8_t life) -> std::optional<Bytes>;
+// 0x10 move to a unit.
+auto move_to_unit(std::uint8_t id, std::uint8_t unit_type, std::uint32_t unit_id, std::uint8_t command,
+                  std::uint8_t target_type, std::uint32_t target_id, std::uint16_t x, std::uint16_t y) -> Bytes;
+// 0x0f move to x, y; nullopt as unit_stop.
+auto move_to_xy(std::uint8_t id, std::uint8_t unit_type, std::uint32_t unit_id, std::uint8_t command, std::uint16_t target_x,
+                std::uint16_t target_y, std::uint8_t flag, std::uint16_t x, std::uint16_t y) -> std::optional<Bytes>;
+// The monster-act shapes the client reads as 0x6a, 0x69, 0x6c and 0x6b.
+auto act_on_unit(std::uint8_t id, std::uint32_t unit_id, std::uint8_t mode, std::uint8_t target_type, std::uint32_t target_id,
+                 std::uint8_t flag) -> Bytes;
+auto act_at_xy(std::uint8_t id, std::uint32_t unit_id, std::uint8_t mode, std::uint16_t x, std::uint16_t y, std::uint8_t flag,
+               std::uint8_t extra) -> Bytes;
+auto act_on_unit_from(std::uint8_t id, std::uint32_t unit_id, std::uint8_t mode, std::uint8_t target_type,
+                      std::uint32_t target_id, std::uint8_t flag, std::uint16_t x, std::uint16_t y) -> Bytes;
+auto act_at_xy_from(std::uint8_t id, std::uint32_t unit_id, std::uint8_t mode, std::uint16_t target_x, std::uint16_t target_y,
+                    std::uint8_t flag, std::uint8_t extra, std::uint16_t x, std::uint16_t y) -> Bytes;
+// 0x6d monster stop.
+auto monster_stop(std::uint32_t unit_id, std::uint16_t x, std::uint16_t y, std::uint8_t life) -> Bytes;
+// 0x15 reassign.
+auto reassign(std::uint8_t id, std::uint8_t unit_type, std::uint32_t unit_id, std::uint16_t x, std::uint16_t y,
+              std::uint8_t flag) -> Bytes;
+// 0x1a / 0x1b / 0x1c: experience from `before` to `now`.
+auto experience(std::uint32_t now, std::uint32_t before) -> Bytes;
+// 0x19 gold +=, or the gold stat set (0x1d / 0x1e / 0x1f, stat 0x0e).
+auto gold(std::uint32_t now, std::uint32_t before) -> Bytes;
+// 0x1d / 0x1e / 0x1f: the player's stat; nullopt at stat >= kStatLimit.
+auto stat(std::uint16_t stat, std::uint32_t value) -> std::optional<Bytes>;
+// 0x9e / 0x9f / 0xa0: another unit's stat; nullopt as stat().
+auto unit_stat(std::uint32_t unit_id, std::uint16_t stat, std::uint32_t value) -> std::optional<Bytes>;
+// 0xa1 / 0xa2 / 0xa0: another unit's stat change; nullopt as stat().
+auto unit_stat_change(std::uint32_t unit_id, std::uint16_t stat, std::uint32_t before, std::uint32_t now)
+    -> std::optional<Bytes>;
+// 0xa3 a skill's effect.
+auto skill_effect(std::uint8_t flag, std::uint16_t skill, std::uint16_t level, std::uint8_t source_type, std::uint32_t source_id,
+                  std::uint8_t target_type, std::uint32_t target_id, std::uint32_t word_10, std::uint32_t word_14) -> Bytes;
+// 0xab heal.
+auto heal(std::uint8_t unit_type, std::uint32_t unit_id, std::uint8_t life) -> Bytes;
+// 0xa5 stop a skill's move.
+auto skill_move_stop(std::uint8_t unit_type, std::uint32_t unit_id, std::uint16_t skill) -> Bytes;
+// 0xa4.
+auto packet_a4(std::uint16_t value) -> Bytes;
+// 0x95 life, mana, stamina and position (bit-packed).
+auto life_mana(std::uint16_t life, std::uint16_t mana, std::uint16_t stamina, std::uint16_t x, std::uint16_t y,
+               std::uint8_t delta_x, std::uint8_t delta_y) -> Bytes;
+// 0x96 walk verify (bit-packed).
+auto walk_verify(std::uint16_t stamina, std::uint16_t x, std::uint16_t y, std::uint8_t delta_x, std::uint8_t delta_y) -> Bytes;
+// 0x23 set skill.
+auto set_skill(std::uint8_t unit_type, std::uint32_t unit_id, std::uint8_t slot, std::uint16_t skill, std::uint32_t owner)
+    -> Bytes;
+// 0x7a pet list: a pet added (1) or removed (0).
+auto pet_list(std::uint8_t added,std::uint8_t row, std::uint32_t pet_id, std::uint32_t owner_id, std::uint16_t monster_class) -> Bytes;
+// 0x81 assign merc.
+auto assign_merc(std::uint8_t row, std::uint32_t merc_id, std::uint32_t owner_id, std::uint16_t monster_class,
+                 std::uint32_t word_c, std::uint32_t word_10) -> Bytes;
+// 0x42 clear cursor (kNoUnitType / kNoUnitId for none).
+auto clear_cursor(std::uint8_t unit_type, std::uint32_t unit_id) -> Bytes;
+// 0x4d skill at x, y, or 0x9a when `alternate`.
+auto skill_at_xy(std::uint8_t caster_type, std::uint32_t caster_id, std::uint16_t x, std::uint16_t y, std::uint32_t skill,
+                 std::uint16_t word_f, std::uint8_t level, bool alternate) -> Bytes;
+// 0x8f pong.
+auto pong() -> Bytes;
+// The builders that send the first `size` bytes of a record the caller filled
+// (its first byte is the id): 0x53 act data, 0x2c, 0x50, 0x58, 0x63 ...
+auto record(std::span<const std::uint8_t> filled, std::size_t size) -> Bytes;
+
+} // namespace d2d::net::d2gs::scmd

@@ -1,0 +1,201 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// test-links: d2gs
+// GAME/SCmd.cpp's S->C builders and their queue FUN_0053b280 against stock
+// game.exe 1.14d's own output, recorded by tools/emu/scmd_senders.py inc:
+// d2d::net::d2gs::scmd. No game data needed at runtime.
+#include <d2gs/scmd.hpp>
+#include <d2gs/wire.hpp>
+
+#include <cstddef>
+#include <cstdint>
+#include <cstdio>
+#include <exception>
+#include <functional>
+#include <map>
+#include <optional>
+#include <sstream>
+#include <string>
+#include <vector>
+
+namespace {
+
+namespace scmd = d2d::net::d2gs::scmd;
+using d2d::net::d2gs::Bytes;
+using Words = std::vector<std::uint32_t>;
+
+constexpr const char* kFixture[] = {
+#include "scmd_builders_cases.inc"
+};
+
+auto to_hex(const Bytes& bytes) -> std::string {
+    std::string text;
+    char pair[3] = {};
+    for (const std::uint8_t byte : bytes) {
+        std::snprintf(pair, sizeof pair, "%02x", unsigned(byte));
+        text += pair;
+    }
+    return text;
+}
+
+auto from_hex(const std::string& text) -> Bytes {
+    Bytes bytes;
+    for (std::size_t at = 0; at + 1 < text.size(); at += 2) bytes.push_back(std::uint8_t(std::stoul(text.substr(at, 2), nullptr, 16)));
+    return bytes;
+}
+
+// What the test answers for a builder: the packet's hex, or "fatal <site>" where game.exe exits.
+auto said(const std::optional<Bytes>& packet, unsigned site) -> std::string {
+    if (packet) return to_hex(*packet);
+    char text[24] = {};
+    std::snprintf(text, sizeof text, "fatal %x", site);
+    return text;
+}
+
+auto u8(std::uint32_t word) -> std::uint8_t { return static_cast<std::uint8_t>(word); }
+auto u16(std::uint32_t word) -> std::uint16_t { return static_cast<std::uint16_t>(word); }
+
+// EDX first, then the stack words; each builder reads them at its own widths.
+const std::map<unsigned, std::function<std::string(const Words&)>> kBuilders = {
+    { 0x53b320, [](const Words& arg) { return to_hex(scmd::id_only(u8(arg[0]))); } },
+    { 0x53b340, [](const Words& arg) { return to_hex(scmd::game_flags(u8(arg[0]), u8(arg[1]), arg[2], arg[3] != 0, arg[4] != 0)); } },
+    { 0x53b390, [](const Words& arg) { return to_hex(scmd::load_act(u8(arg[0]), u8(arg[1]), arg[2], arg[3], u16(arg[4]))); } },
+    { 0x53b430,
+      [](const Words& arg) { return to_hex(scmd::unit_hit(u8(arg[0]), u8(arg[1]), arg[2], u8(arg[3]), u8(arg[4]), u8(arg[5]))); } },
+    { 0x53b4b0,
+      [](const Words& arg) {
+          return said(scmd::unit_stop(u8(arg[0]), u8(arg[1]), arg[2], u8(arg[3]), u16(arg[4]), u16(arg[5]), u8(arg[6]), u8(arg[7])),
+                      0x53b4f5);
+      } },
+    { 0x53b520,
+      [](const Words& arg) {
+          return to_hex(scmd::move_to_unit(u8(arg[0]), u8(arg[1]), arg[2], u8(arg[3]), u8(arg[4]), arg[5], u16(arg[6]), u16(arg[7])));
+      } },
+    { 0x53b570,
+      [](const Words& arg) {
+          return said(scmd::move_to_xy(u8(arg[0]), u8(arg[1]), arg[2], u8(arg[3]), u16(arg[4]), u16(arg[5]), u8(arg[6]), u16(arg[7]),
+                                       u16(arg[8])),
+                      0x53b5bf);
+      } },
+    { 0x53b9f0,
+      [](const Words& arg) { return to_hex(scmd::act_on_unit(u8(arg[0]), arg[1], u8(arg[2]), u8(arg[3]), arg[4], u8(arg[5]))); } },
+    { 0x53ba40,
+      [](const Words& arg) {
+          return to_hex(scmd::act_at_xy(u8(arg[0]), arg[1], u8(arg[2]), u16(arg[3]), u16(arg[4]), u8(arg[5]), u8(arg[6])));
+      } },
+    { 0x53baa0,
+      [](const Words& arg) {
+          return to_hex(
+              scmd::act_on_unit_from(u8(arg[0]), arg[1], u8(arg[2]), u8(arg[3]), arg[4], u8(arg[5]), u16(arg[6]), u16(arg[7])));
+      } },
+    { 0x53bb00,
+      [](const Words& arg) {
+          return to_hex(scmd::act_at_xy_from(u8(arg[0]), arg[1], u8(arg[2]), u16(arg[3]), u16(arg[4]), u8(arg[5]), u8(arg[6]),
+                                             u16(arg[7]), u16(arg[8])));
+      } },
+    { 0x53bb70, [](const Words& arg) { return to_hex(scmd::monster_stop(arg[0], u16(arg[1]), u16(arg[2]), u8(arg[3]))); } },
+    { 0x53bc10,
+      [](const Words& arg) { return to_hex(scmd::reassign(u8(arg[0]), u8(arg[1]), arg[2], u16(arg[3]), u16(arg[4]), u8(arg[5]))); } },
+    { 0x53bdd0, [](const Words& arg) { return to_hex(scmd::experience(arg[0], arg[1])); } },
+    { 0x53e9b0, [](const Words& arg) { return to_hex(scmd::gold(arg[0], arg[1])); } },
+    { 0x53be40, [](const Words& arg) { return said(scmd::stat(u16(arg[0]), arg[1]), 0x53be5a); } },
+    // present, the unit's id, then the stack words
+    { 0x53bee0,
+      [](const Words& arg) {
+          return said(scmd::unit_stat(arg[0] != 0 ? arg[1] : scmd::kNoUnitId, u16(arg[2]), arg[3]), 0x53befe);
+      } },
+    { 0x53bfd0,
+      [](const Words& arg) {
+          return said(scmd::unit_stat_change(arg[0] != 0 ? arg[1] : scmd::kNoUnitId, u16(arg[2]), arg[3], arg[4]), 0x53bff0);
+      } },
+    { 0x53c0e0,
+      [](const Words& arg) {
+          return to_hex(scmd::skill_effect(u8(arg[0]), u16(arg[1]), u16(arg[2]), u8(arg[3]), arg[4], u8(arg[5]), arg[6], arg[7], arg[8]));
+      } },
+    { 0x53c150, [](const Words& arg) { return to_hex(scmd::heal(u8(arg[0]), arg[1], u8(arg[2]))); } },
+    { 0x53c190, [](const Words& arg) { return to_hex(scmd::skill_move_stop(u8(arg[0]), arg[1], u16(arg[2]))); } },
+    { 0x53e1a0, [](const Words& arg) { return to_hex(scmd::packet_a4(u16(arg[0]))); } },
+    { 0x53c320,
+      [](const Words& arg) {
+          return to_hex(scmd::life_mana(u16(arg[0]), u16(arg[1]), u16(arg[2]), u16(arg[3]), u16(arg[4]), u8(arg[5]), u8(arg[6])));
+      } },
+    { 0x53c3f0,
+      [](const Words& arg) { return to_hex(scmd::walk_verify(u16(arg[0]), u16(arg[1]), u16(arg[2]), u8(arg[3]), u8(arg[4]))); } },
+    { 0x53c590,
+      [](const Words& arg) { return to_hex(scmd::set_skill(u8(arg[0]), arg[1], u8(arg[2]), u16(arg[3]), arg[4])); } },
+    { 0x53cb30, [](const Words& arg) { return to_hex(scmd::pet_list(u8(arg[0]), u8(arg[1]), arg[2], arg[3], u16(arg[4]))); } },
+    // 0x81 takes no EDX: arg[0] is unused
+    { 0x53cb80,
+      [](const Words& arg) { return to_hex(scmd::assign_merc(u8(arg[1]), arg[2], arg[3], u16(arg[4]), arg[5], arg[6])); } },
+    // present, the record's byte +0, its u32 +0xc
+    { 0x53d2e0,
+      [](const Words& arg) {
+          return to_hex(arg[0] != 0 ? scmd::clear_cursor(u8(arg[1]), arg[2]) : scmd::clear_cursor(scmd::kNoUnitType, scmd::kNoUnitId));
+      } },
+    { 0x53d4d0,
+      [](const Words& arg) {
+          return to_hex(
+              scmd::skill_at_xy(u8(arg[0]), arg[1], u16(arg[2]), u16(arg[3]), arg[4], u16(arg[5]), u8(arg[6]), arg[7] != 0));
+      } },
+    { 0x53e020, [](const Words&) { return to_hex(scmd::pong()); } },
+};
+
+// The copy builders: how many bytes of the caller's record each sends.
+const std::map<unsigned, std::size_t> kRecords = {
+    { 0x53c900, 10 }, { 0x53d710, 6 }, { 0x53d780, 8 }, { 0x53d7e0, 15 }, { 0x53d8d0, 7 }, { 0x53d960, 0x15 }, { 0x53e060, 0x1a },
+};
+
+// FUN_0053b280 on a client whose tail block holds `before` bytes (-1: no block): where the packet went and the
+// block's length after.
+auto queue_answer(const std::vector<std::string>& args) -> std::string {
+    const long before = std::stol(args[0], nullptr, 16);
+    const auto size = std::stoul(args[1], nullptr, 16);
+    scmd::PacketQueue queue;
+    if (before >= 0) queue.push(Bytes(std::size_t(before), 0));
+    const std::size_t blocks = queue.blocks().size();
+    queue.push(Bytes(size, 0x5a));
+    char text[32] = {};
+    std::snprintf(text, sizeof text, "%s %zx", queue.blocks().size() == blocks && blocks != 0 ? "append" : "new",
+                  queue.blocks().back().size());
+    return text;
+}
+
+auto check_line(const std::string& line) -> bool {
+    const auto bar = line.find(" | ");
+    std::stringstream stream(line.substr(0, bar));
+    const std::string want = line.substr(bar + 3);
+    std::string token;
+    stream >> token;
+    const auto address = unsigned(std::stoul(token, nullptr, 16));
+    std::vector<std::string> args;
+    while (stream >> token) args.push_back(token);
+    std::string got;
+    if (address == 0x53b280) {
+        got = queue_answer(args);
+    } else if (const auto copy = kRecords.find(address); copy != kRecords.end()) {
+        got = to_hex(scmd::record(from_hex(args.at(0)), copy->second));
+    } else {
+        const auto builder = kBuilders.find(address);
+        if (builder == kBuilders.end()) {
+            std::fprintf(stderr, "no builder for %x\n", address);
+            return false;
+        }
+        Words words;
+        for (const auto& arg : args) words.push_back(std::uint32_t(std::stoul(arg, nullptr, 16)));
+        got = builder->second(words);
+    }
+    if (got == want) return true;
+    std::fprintf(stderr, "mismatch: %s\n  d2d: %s\n", line.c_str(), got.c_str());
+    return false;
+}
+
+} // namespace
+
+int main() try {
+    int failed = 0;
+    for (const char* line : kFixture) failed += check_line(line) ? 0 : 1;
+    std::printf("%zu cases, %d mismatches\n", std::size(kFixture), failed);
+    return failed == 0 ? 0 : 1;
+} catch (const std::exception& error) {
+    std::fprintf(stderr, "error: %s\n", error.what());
+    return 1;
+}
