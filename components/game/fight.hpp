@@ -971,7 +971,9 @@ struct Fight {
     void pets_recap();
     // Walking over an edge into `destination` (shifted by dx, dy): the monsters
     // near the players come along, as game.exe's walk from room to room does.
-    void monsters_cross(const Level* destination, float dx, float dy);
+    // `movers` (stage 9: the players who crossed, already shifted): those near
+    // them and near none of the players staying.
+    void monsters_cross(const Level* destination, float dx, float dy, std::span<const UnitState* const> movers = {});
     // A pet's enemy aura (Fire Golem's Holy Fire: srvdofunc 66) pulses
     // round the pet, as the player's does round the player (aura_pulse).
     void pet_aura(Pet& pet, std::uint32_t now_ms);

@@ -73,9 +73,11 @@ auto World::cross_level() -> void {
             };
             if (split_levels) {                          // stage 9: this player crosses (with the host's screen's party, if theirs); that level has its own turn
                 Player* const mover = actor;
+                std::vector<const UnitState*> movers;
                 each_player([&](Player& player) {
                     if (&player != mover && (mover->own_screen || player.own_screen)) return;
                     shift(player.player);
+                    movers.push_back(&player.player);
                     player.target_x -= dx; player.target_y -= dy;
                     if (player.merc) shift(player.merc->unit);
                     fight.pets_cross(level, neighbour.level, dx, dy);
@@ -88,6 +90,7 @@ auto World::cross_level() -> void {
                     owe_returns(*neighbour.level);
                     d2d::log::info("{}: level {} at ({:.1f}, {:.1f})", player.character.name, level_name(*neighbour.level), player.player.x, player.player.y);
                 });
+                fight.monsters_cross(neighbour.level, dx, dy, movers);   // those after them come along, to its turn
                 return;
             }
             each_player([&](Player& player) {            // the party crosses together (one screen, one level)
