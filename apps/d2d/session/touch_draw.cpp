@@ -149,9 +149,11 @@ void ClientSession::draw_touch(std::vector<std::uint8_t>& framebuffer) {
             touch::glyph_shape(touch::Glyph::Belt)
         };
         const auto& shape = glyphs[std::size_t(glyph)];
-        const float icon_size = std::min(box.width, box.height) * .58f;
+        // Icon and caption both inside the ring: the caption sits where the
+        // circle is wide, just below its middle, the icon at its earlier size above it.
+        const float icon_size = std::min(box.width, box.height) * .52f;
         const float icon_x = box.x + (box.width - icon_size) * .5f;
-        const float icon_y = box.y + 2.f;
+        const float icon_y = box.y + box.height * .08f;
         const auto pixel = [&](int x, int y) {
             if (x < 0 || x >= screen_w || y < 0 || y >= int(kScreenHeight) ||
                 !touch::inside_icon_circle(x, y, box.x, box.y, box.width, box.height)) return;
@@ -189,7 +191,7 @@ void ClientSession::draw_touch(std::vector<std::uint8_t>& framebuffer) {
         if (!caption.empty()) {
             const int caption_width = font.measure(caption);
             font.draw_tinted(framebuffer, screen_w, kScreenHeight, palette,
-                             int(box.x + (box.width - float(caption_width)) * .5f), int(box.y + box.height * .70f), caption,
+                             int(box.x + (box.width - float(caption_width)) * .5f), int(box.y + box.height * .50f), caption,
                              std::uint8_t(notice ? notice_colour[0] : active ? 255 : 199),
                              std::uint8_t(notice ? notice_colour[1] : active ? 220 : 179),
                              std::uint8_t(notice ? notice_colour[2] : active ? 100 : 119));
