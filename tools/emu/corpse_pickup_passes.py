@@ -22,7 +22,12 @@ from unicorn.x86_const import UC_X86_REG_EDX, UC_X86_REG_ESI
 from emu import Emu
 
 FN_TAKE_CORPSE_ITEMS = 0x562F30
-# FUN_0055f240 runs natively inside FUN_00562f30 (no hook).
+FN_OTHER_SIDE = 0x55F240
+# Both FUN_00562f30 and FUN_0055f240 run natively in Game.exe (no hook on FUN_0055f240).
+# Hooks for FUN_0062eaf0, FUN_0055f2d0, FUN_00562e00, FUN_0062bad0, FUN_0063c790, and
+# FUN_005600a0 supply simulated inventory/placement rules; agreement therefore validates
+# FUN_00562f30's two-phase pass structure, deferral, and switch-slot mode-4 stat skip
+# (plus FUN_0055f240's slot mapping, also verified directly), not the hooked callees.
 
 # Item kinds for compatibility / slot rules.
 KIND_ARMOR = 0   # single fixed body slot (head 1, neck 2, torso 3, belt 8, feet 9, gloves 10)
@@ -93,7 +98,7 @@ def auto_equip_slot(player_body, item, cur_str, cur_dex):
 
 
 def model_take_corpse(base_str, base_dex, inv_cap, belt_cap, player_worn, corpse_items, bug=None):
-    """Exact Python model of FUN_00562f30 (and optional mutated variants)."""
+    """Python model of FUN_00562f30's pass control flow (sharing the hooks' simulated callee rules)."""
     player_body = {slot: item for slot, item in player_worn}
     cur_str = base_str + sum(it[6] for s, it in player_body.items() if 1 <= s <= 10)
     cur_dex = base_dex + sum(it[7] for s, it in player_body.items() if 1 <= s <= 10)
@@ -207,17 +212,20 @@ def model_take_corpse(base_str, base_dex, inv_cap, belt_cap, player_worn, corpse
             if not corpse_list:
                 break
 
-    # Record final placement of each corpse item:
-    # ("eq", slot) | ("belt", idx) | ("inv", idx) | ("corpse", 0)
+    # Record final placement of each corpse item, checking every item lands in exactly one place.
     inv_pos = {iid: idx for idx, iid in enumerate(inv_items)}
     belt_pos = {iid: idx for idx, iid in enumerate(belt_items)}
+    corpse_ids = {item[0] for item in corpse_list}
     eq_slot = {}
     for slot, item in player_body.items():
         if any(c[0] == item[0] for c in corpse_items):
+            assert item[0] not in eq_slot, f"duplicate equipped item {item[0]}"
             eq_slot[item[0]] = slot
     placements = []
     for item in corpse_items:
         iid = item[0]
+        where = (iid in eq_slot) + (iid in belt_pos) + (iid in inv_pos) + (iid in corpse_ids)
+        assert where == 1, f"model item {iid} in {where} destinations"
         if iid in eq_slot:
             placements.append((iid, "eq", eq_slot[iid]))
         elif iid in belt_pos:
@@ -432,11 +440,13 @@ class CorpseOracle:
             items_by_ptr[ptr] = item
             player_body[slot] = ptr
 
+        corpse_ptrs = {}
         for item in corpse_items:
             ptr = self.item_pool[pool_idx]
             pool_idx += 1
             e.w32(ptr + 0xC4, 0)
             items_by_ptr[ptr] = item
+            corpse_ptrs[item[0]] = ptr
             corpse_list.append(ptr)
             if 1 <= item[1] <= 12:
                 corpse_body[item[1]] = ptr
@@ -462,14 +472,20 @@ class CorpseOracle:
 
         inv_pos = {iid: idx for idx, iid in enumerate(self.state["inv"])}
         belt_pos = {iid: idx for idx, iid in enumerate(self.state["belt"])}
+        remaining_corpse = set(self.state["corpse_list"])
         eq_slot = {}
         for slot, ptr in self.state["player_body"].items():
             item = items_by_ptr[ptr]
-            if any(c[0] == item[0] for c in corpse_items):
+            if item[0] in corpse_ptrs:
+                assert item[0] not in eq_slot, f"duplicate equipped item {item[0]}"
                 eq_slot[item[0]] = slot
         placements = []
         for item in corpse_items:
             iid = item[0]
+            ptr = corpse_ptrs[iid]
+            in_corpse = ptr in remaining_corpse
+            where = (iid in eq_slot) + (iid in belt_pos) + (iid in inv_pos) + int(in_corpse)
+            assert where == 1, f"item {iid} (ptr {ptr:#x}) in {where} destinations (eq={iid in eq_slot}, belt={iid in belt_pos}, inv={iid in inv_pos}, corpse={in_corpse})"
             if iid in eq_slot:
                 placements.append((iid, "eq", eq_slot[iid]))
             elif iid in belt_pos:
@@ -479,6 +495,13 @@ class CorpseOracle:
             else:
                 placements.append((iid, "corpse", 0))
         return (ret, tuple(placements), tuple(self.state["wield_enters"]))
+
+    def verify_other_side(self):
+        """Independently exercise Game.exe FUN_0055f240(ecx=slot) across slots 0..15."""
+        for slot in range(16):
+            got = self.e.call(FN_OTHER_SIDE, ecx=slot, limit=1000)
+            exp = other_side(slot)
+            assert got == exp, f"FUN_0055f240({slot}): game={got} model={exp}"
 
 
 def curated_cases():
@@ -756,6 +779,7 @@ def main():
     args = ap.parse_args()
 
     oracle = CorpseOracle()
+    oracle.verify_other_side()
     if args.inc:
         emit_inc(oracle)
         return
@@ -770,7 +794,11 @@ def main():
             print(f"FAIL {name}: game={got} model={exp}", file=sys.stderr)
             sys.exit(1)
         game_results.append((case, got))
-    print(f"PASS {len(game_results)}/{len(game_results)} cases (FUN_00562f30 + FUN_0055f240)")
+    print(
+        f"PASS {len(game_results)}/{len(game_results)} cases "
+        "(native: FUN_00562f30 + FUN_0055f240 [16/16 direct]; "
+        "simulated hooks: FUN_0062eaf0/0055f2d0/00562e00/0062bad0/0063c790/005600a0)"
+    )
 
     if args.mutation_check:
         mutations = [
