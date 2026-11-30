@@ -38,6 +38,7 @@
 #include <format>
 #include <functional>
 #include <iterator>
+#include <map>
 #include <optional>
 #include <span>
 #include <string>
@@ -1155,14 +1156,40 @@ auto Fight::hurt_side(std::span<Foe> side, std::uint32_t now_ms) -> void {
 // Holy Freeze's slow is the player's stats (update_fighters).
 auto Fight::monster_auras(std::vector<Foe>& foes, std::uint32_t now_ms) -> void {
         for (auto& monster : monsters) monster.aura_dmg = monster.aura_th = monster.aura_rate = 0;
-        for (auto& aura_monster : monsters) {
+        // Each aura's reach (its aurarange, subtiles -> cells), worked out once.
+        std::vector<float> reach(monsters.size(), -1.0f);
+        for (std::size_t index = 0; index < monsters.size(); ++index) {
+            const auto& aura_monster = monsters[index];
             if (!aura_monster.alive() || !aura_monster.aura || !near_players(aura_monster.unit.x, aura_monster.unit.y)) continue;
+            if (const auto* skill = game_data->skills.get(aura_monster.aura)) {
+                const d2d::rules::CalcEnv env{ [](int) { return 0; }, [](int) { return 0; }, [](int) { return 0; }, aura_monster.stats.level, &rng };
+                reach[index] = float(d2d::rules::eval_calc(game_data->skills, skill->aurarange, env, skill->id, aura_monster.aura_lvl)) / 5;
+            }
+        }
+        const auto reaches = [&](std::size_t index, float x, float y) {
+            return reach[index] >= 0 && std::hypot(x - monsters[index].unit.x, y - monsters[index].unit.y) <= reach[index];
+        };
+        // A unit holds one stat list per aura state (FUN_005cedc0 -> FUN_0056e970): a higher level replaces it, an equal
+        // one renews it, a lower one is refused, so of two bosses' same enemy aura over a foe only the highest (the
+        // first at a tie: the same values) counts. The pulses stay each caster's own.
+        std::vector<std::map<std::string, std::pair<int, std::size_t>>> holder(foes.size());
+        for (std::size_t index = 0; index < monsters.size(); ++index) {
+            const auto* skill = reach[index] >= 0 ? game_data->skills.get(monsters[index].aura) : nullptr;
+            if (!skill || skill->srvdofunc == ServerDoFunction::kFriendlyAura) continue;
+            const std::string state = skill->auratarget.empty() ? std::to_string(skill->id) : skill->auratarget;
+            for (std::size_t at = 0; at < foes.size(); ++at) {
+                if (!foes[at].alive || !reaches(index, foes[at].x, foes[at].y)) continue;
+                const auto [held, fresh] = holder[at].try_emplace(state, monsters[index].aura_lvl, index);
+                if (!fresh && monsters[index].aura_lvl > held->second.first) held->second = { monsters[index].aura_lvl, index };
+            }
+        }
+        for (std::size_t index = 0; index < monsters.size(); ++index) {
+            auto& aura_monster = monsters[index];
+            if (reach[index] < 0) continue;
             const auto* skill = game_data->skills.get(aura_monster.aura);
-            if (!skill) continue;
             const d2d::rules::CalcEnv env{ [](int) { return 0; }, [](int) { return 0; }, [](int) { return 0; }, aura_monster.stats.level, &rng };
             auto val = [&](const d2d::rules::Calc& calc_row) { return d2d::rules::eval_calc(game_data->skills, calc_row, env, skill->id, aura_monster.aura_lvl); };
-            const float radius = float(val(skill->aurarange)) / 5;                     // subtiles -> cells
-            auto in_range = [&](float x, float y) { return std::hypot(x - aura_monster.unit.x, y - aura_monster.unit.y) <= radius; };
+            auto in_range = [&](float x, float y) { return reaches(index, x, y); };
             if (skill->srvdofunc == ServerDoFunction::kFriendlyAura) {
                 for (auto& monster : monsters)
                     if (monster.alive() && in_range(monster.unit.x, monster.unit.y))
@@ -1173,8 +1200,10 @@ auto Fight::monster_auras(std::vector<Foe>& foes, std::uint32_t now_ms) -> void 
                         }
                 continue;
             }
-            for (auto& foe : foes) {
-                if (!foe.alive || !in_range(foe.x, foe.y)) continue;
+            const std::string state = skill->auratarget.empty() ? std::to_string(skill->id) : skill->auratarget;
+            for (std::size_t at = 0; at < foes.size(); ++at) {
+                auto& foe = foes[at];
+                if (const auto held = holder[at].find(state); held == holder[at].end() || held->second.second != index) continue;
                 for (std::size_t i = 0; i < skill->aurastat.size(); ++i) {
                     const int value = val(skill->aura_calc[i]);
                     switch (skill->aurastat[i]) {

@@ -150,6 +150,33 @@ int main(int argc, char** argv) try {
     std::printf("pet after the frame: %d of 1000\n", hero.pets.empty() ? -1 : hero.pets[0].monster.hit_points);
     assert(!hero.pets.empty() && hero.pets[0].monster.hit_points < 1000);
     std::puts("ok: the frame's aura takes the pets");
+
+    // Two bosses' same enemy aura over one foe: one stat list per aura state on a unit (FUN_005cedc0 -> FUN_0056e970), the
+    // higher level's (the first's at a tie), not both. A made-up fire cut of 10 per level, on a foe at 60 (cap 75).
+    conviction.etype = -1;
+    conviction.aurastat[1] = -1;
+    conviction.aura_calc[0].code = { { d2d::rules::Calc::Operand, 16 }, { d2d::rules::Calc::Const, -10 }, { d2d::rules::Calc::Mul } };
+    hero.pets.clear();
+    fight.monsters.clear();
+    for (const int lvl : { 3, 5 }) {
+        auto& caster = fight.monsters.emplace_back();
+        caster.type = kZombie; caster.id = 600 + lvl; caster.stats.hit_points = caster.hit_points = 100; caster.mode = "NU";
+        caster.unit.x = 9; caster.unit.y = 8; caster.aura = kConviction; caster.aura_lvl = lvl;
+    }
+    const auto fire_under = [&] {
+        std::vector<Foe> one(1);
+        one[0].x = one[0].y = 8; one[0].alive = true;
+        one[0].fighter.res_total[0] = one[0].fighter.res[0] = 60;
+        one[0].fighter.res_max[0] = 75;
+        fight.monster_auras(one, 3000);
+        return one[0].fighter.res[0];
+    };
+    const int higher = fire_under();
+    fight.monsters[1].aura_lvl = 3;
+    const int tie = fire_under();
+    std::printf("two bosses' aura: levels 3 and 5 -> fire %d, both 3 -> %d\n", higher, tie);
+    assert(higher == 10 && tie == 30);   // 60 - 50 (not 60 - 30 - 50), 60 - 30 (not -60 together)
+    std::puts("ok: one list per aura state on a foe, the higher level's");
     return 0;
 } catch (const std::exception& error) {
     std::printf("test_aura_resist: %s\n", error.what());
