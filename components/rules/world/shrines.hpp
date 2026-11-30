@@ -5,6 +5,7 @@
 
 #include "object_ids.hpp"
 #include "object_sounds.hpp"
+#include "points.hpp"
 #include "rules.hpp"
 
 #include <d2s_items.hpp>
@@ -14,6 +15,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <format>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -42,6 +44,16 @@ int preset_shrine(int id, Rng& unit_seed);
 // and Arg1 damagepercent (25); stamina FUN_00583a70: its stamina filled,
 // staminarecoverybonus (28) 1000), by Code. `ar`: the player's rating.
 std::vector<std::pair<int, int>> shrine_boost(const ShrineRow& shrine, int attack_rating);
+
+// FUN_0056e970 (0x56ea17..0x56ea3a): a curse state's duration (States.txt
+// curse = 1: booster shrines 6..15 and monster curses) against
+// curse_resistance (stat 109): >= 100 refuses the state (nullopt), else
+// length - mul_div(length, curse_resistance, 100) (FUN_00483360).
+inline std::optional<int> curse_duration(int frames, int curse_resistance) {
+    if (curse_resistance >= 100) return std::nullopt;
+    if (curse_resistance != 0) frames = int(std::uint32_t(frames) - std::uint32_t(mul_div(frames, curse_resistance, 100)));
+    return std::max(frames, 0);
+}
 
 // The recharges (FUN_005828e0 .. FUN_005829a0) on life / mana / their
 // maxima, any fixed point: 1 both set to max, 2 life, 3 mana (set, not
