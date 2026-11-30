@@ -19,7 +19,6 @@
 #include <object_ids.hpp>
 #include <quests.hpp>
 #include <quests_act5.hpp>
-#include <rules.hpp>
 #include <string_view>
 #include <tuple>
 #include <utility>
@@ -109,15 +108,18 @@ auto World::init_new_objects() -> void {
 
 auto World::act1_talk(std::vector<d2d::rules::QuestMsg>& out, int hc_idx, bool fresh) -> void {
         if (hc_idx == d2d::rules::monster_ids::kFlavie) {
-            // Flavie's chat (quest record 0x1d's hook, FUN_00596a90): with the
-            // Den not cleared in this game and the player's not done (bits 0,
-            // 13, 1), "Turn back" / "Halt" (rand 2), else a "Beware" (rand 3 + 2).
+            // Flavie's chat (FUN_00596a90: the talk hook FUN_00596c40 puts on
+            // quest records 7 and 25, so a talk runs it twice, each a roll on the
+            // player's seed; the second's line is the one left): with the Den not
+            // cleared in this game and the player's not done (bits 0, 13, 1),
+            // "Turn back" / "Halt" (rand 2), else a "Beware" (rand 3 + 2).
             // Block n of the record's table (0x738778) is message 59 + n for
             // Flavie, and the client's speech box (FUN_004a10e0) shows message m
             // as string m: RogueSignpostGossip1..5.
             namespace quest = d2d::rules::quest;
             const bool warn = !quest::bit(game_bits, 1, 13) && den.active && !quest::bit(quests(), 1, 0) && !quest::bit(quests(), 1, 13) && !quest::bit(quests(), 1, 1);
-            if (fresh) flavie_line = 59 + (warn ? int(fight.spawning.quests.next() % 2) : 2 + int(fight.spawning.quests.next() % 3));
+            if (fresh)
+                for (int run = 0; run < 2; ++run) flavie_line = 59 + d2d::rules::flavie_block(warn, actor->seed);
             out.push_back({ flavie_line, true });
         }
         std::ranges::copy(den.talk(quests(), hc_idx), std::back_inserter(out));

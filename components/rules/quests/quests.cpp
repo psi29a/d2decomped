@@ -5,6 +5,7 @@
 #include "level_ids.hpp"
 #include "monster_ids.hpp"
 #include "quest_clock.hpp"
+#include "rules.hpp"
 
 #include <algorithm>
 #include <array>
@@ -15,6 +16,13 @@
 #include <vector>
 
 namespace d2d::rules {
+
+// FUN_00596a90 (the talk hook +0xa0 FUN_00596c40 puts on quest records 7
+// and 25): with the Den's game bit 13 clear, its record open and none of
+// the player's quest 1 bits 0, 13, 1, block Range(2) (FUN_0045c390 on the
+// player's seed +0x20, 0x596b23); otherwise block Step % 3 + 2, inline on
+// the same seed (0x596b48). tools/emu/flavie_talk.py.
+int flavie_block(bool warn, Rng& player_seed) { return warn ? player_seed(2) : 2 + int(player_seed.next() % 3); }
 namespace quest {
 
 bool bit(const QuestBits& quest_bits, int quest, int bit) {
