@@ -5,7 +5,6 @@
 // revived Sand Maggot's egg (its MonStats spawn, MagottLay FUN_005cb3c0) is evil. Its end is killself's event 7
 // (FUN_005a3aa0): in state 0x36 (a nest being laid) it comes again 3 frames on. Needs the game data; SKIPs without it.
 
-#include <ai.hpp>
 #include <ai/units.hpp>
 #include <character.hpp>
 #include <character_store.hpp>
