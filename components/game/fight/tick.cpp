@@ -1223,7 +1223,8 @@ auto Fight::monster_auras(std::vector<Foe>& foes, std::uint32_t now_ms) -> void 
                                                              d2d::rules::elem_damage(game_data->skills, *skill, env, aura_monster.aura_lvl, true), aura_monster.seed);
             for (auto& foe : foes)
                 if (foe.alive && in_range(foe.x, foe.y)) {
-                    const int dealt = std::max(d2d::rules::resisted(rolled >> 8, foe.fighter.res[std::size_t(skill->etype)]) - foe.fighter.mdr, 0);
+                    // The resistance on the roll's 256ths (FUN_0057bf80), then whole points, as an element hit's (combat.cpp).
+                    const int dealt = std::max((d2d::rules::resisted_fine(rolled, foe.fighter.res[std::size_t(skill->etype)]) >> 8) - foe.fighter.mdr, 0);
                     foe.damage += dealt; foe.elemental += dealt;
                     foe.blows.push_back({ dealt, 0, true, 0, dealt });
                     foe.blows.back().striker = aura_monster.id;
