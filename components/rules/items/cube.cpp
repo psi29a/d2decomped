@@ -216,7 +216,9 @@ int cube_recipe(const Tables& tables, const std::vector<CubeRecipe>& recipes, co
     if (cube.empty()) return -1;
     for (std::size_t row = 0; row < recipes.size(); ++row) {
         const auto& recipe = recipes[row];
-        if (!recipe.enabled || recipe.ladder || (!expansion && recipe.version >= 100) || recipe.min_diff > difficulty) continue;
+        // A ladder row (+1) is refused only when the game's type (+0x6a) and ladder flag (+0x74) are both 0
+        // (FUN_005665f0): a Battle.net game. Single player and a TCP/IP host take it.
+        if (!recipe.enabled || (!expansion && recipe.version >= 100) || recipe.min_diff > difficulty) continue;
         if ((recipe.cls >= 0 && recipe.cls != cls) || recipe.numinputs != int(cube.size()) || (recipe.op >= 1 && recipe.op <= 14)) continue;
         if (auto found = cube_match(tables, recipe, cube, difficulty, expansion)) { match = *found; return int(row); }
     }

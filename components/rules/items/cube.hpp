@@ -95,7 +95,7 @@ struct CubeMatch {
 std::optional<CubeMatch> cube_match(const Tables& tables, const CubeRecipe& recipe, const std::vector<const d2d::d2s::Item*>& cube, int difficulty, bool expansion);
 
 // The first row that takes the Cube's contents (FUN_005665f0): enabled,
-// not ladder-only (d2d's games aren't), the expansion's in an expansion
+// ladder rows too (only a Battle.net game refuses them), the expansion's in an expansion
 // game, its difficulty, class and input count, then its inputs. Rows with
 // a date or stat test (op 1..14) don't take: none are enabled in 1.14d.
 int cube_recipe(const Tables& tables, const std::vector<CubeRecipe>& recipes, const std::vector<const d2d::d2s::Item*>& cube, int difficulty,

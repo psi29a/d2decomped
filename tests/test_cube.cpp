@@ -40,6 +40,10 @@ int main() try {
     assert(cube_recipe(tables, recipes, { &shaft, &amulet }, 0, true, 0, match) == 0);
     assert(cube_recipe(tables, recipes, { &shaft, &amulet, &ruby }, 0, true, 0, match) < 0);
     assert(cube_recipe(tables, recipes, { &shaft, &ruby }, 0, true, 0, match) < 0);
+    // A ladder row takes in single player (FUN_005665f0: game +0x6a, the type, is not 0): the high rune upgrades.
+    std::vector<CubeRecipe> ladder_rows{ staff };
+    ladder_rows[0].ladder = true;
+    assert(cube_recipe(tables, ladder_rows, { &shaft, &amulet }, 0, true, 0, match) == 0);
     cube_recipe(tables, recipes, { &shaft, &amulet }, 0, true, 0, match);
     Rng game{ 1 };
     const auto made = cube_make(tables, staff, match, { &shaft, &amulet }, 10, true, 0, game, nullptr);
