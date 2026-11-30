@@ -511,10 +511,10 @@ auto World::deal(const Command& command, std::uint32_t now_ms) -> bool {
         // FUN_005a5e50), not from a level change: FUN_0054c5d0 refuses while
         // GetTickCount is under that stamp + 10000 (32-bit, so it wraps), ends the
         // interaction and goes no further. A level change writes nothing.
-        // ponytail: a hosted client's C->S 0x5d is not decoded into
-        // World::toggle_hostility (protocol.* and apps/ own that wiring), and S->C 0x8c / 0x5a
-        // relation notices are not emitted. The server relation and party branches are ported;
-        // an act change still arrives at once (game.exe's load not traced).
+        // A hosted client's C->S 0x5d (cmd::PartyScreen action 4) reaches toggle_hostility
+        // through party_action; its 0x5a lines go out as ev::Message, and each View carries
+        // the relation words S->C 0x8c sends (view.cpp's player rows).
+        // ponytail: an act change still arrives at once (game.exe's load not traced).
         if (const auto* travel = std::get_if<cmd::Waypoint>(&command)) {
             // FUN_0054c5d0 tests the clock before the target (FUN_00549570); it also speaks (FUN_00553380)
             // and ends the interaction (FUN_00554190): the voice and that end aren't ported.
