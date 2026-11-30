@@ -13,8 +13,8 @@
 
 namespace d2d::game {
 
-// The MPQs in data_dir (the 1.14d patch: patch_d2.mpq, else the
-// LODPatch_114d.exe installer at patch_installer or next to the MPQs),
+// The MPQs in data_dir (the 1.14d patch: the LODPatch_114d.exe installer at
+// patch_installer or next to the MPQs, else patch_d2.mpq),
 // every table and string, and Act 1 for map_seed. nullopt: no d2data.mpq
 // there, or a file failed to load (logged).
 // tile_pixels: decode the levels' tile graphics (GameData::tile_pixels).

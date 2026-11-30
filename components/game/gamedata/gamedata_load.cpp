@@ -1889,7 +1889,7 @@ std::optional<GameData> open_game_data(const fs::path& data_dir, const fs::path&
         // patch_d2.mpq first). An explicit patch (d2d.cfg `patch =`, which
         // the launcher sets for a non-1.14d install) wins over the install's
         // own patch_d2.mpq, which may be stale (1.13c, 1.14b). Then
-        // patch_d2.mpq, then LODPatch_114d.exe dropped next to the MPQs.
+        // LODPatch_114d.exe dropped next to the MPQs, then patch_d2.mpq.
         // A `.mpq` patch is a plain archive (a VirtualStore patch_d2.mpq),
         // anything else Blizzard's installer.
         bool patched = false;
@@ -1910,10 +1910,12 @@ std::optional<GameData> open_game_data(const fs::path& data_dir, const fs::path&
             if (fs::exists(patch_installer)) push_patch(patch_installer);
             else d2d::log::warn("patch {} not found", patch_installer.string());
         }
-        if (!patched)
-            if (const auto patch = find("patch_d2.mpq")) push_patch(*patch);
+        // On a 1.14d install both are 1.14d; an older one (1.13 and earlier)
+        // keeps a stale patch_d2.mpq that the installer is meant to replace.
         if (!patched)
             if (const auto installer = find("LODPatch_114d.exe")) push_patch(*installer);
+        if (!patched)
+            if (const auto patch = find("patch_d2.mpq")) push_patch(*patch);
         if (!patched)
             d2d::log::warn("no 1.14d patch data (patch_d2.mpq or LODPatch_114d.exe): "
                            "using CD-era tables and strings");
