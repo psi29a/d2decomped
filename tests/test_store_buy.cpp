@@ -3,8 +3,8 @@
 // A bought item (FUN_00577830) goes to the belt first, as a pickup does
 // (FUN_0055e9b0 -> FUN_0063c790: rules::belt_box), then, given a wearer, to
 // a body slot (FUN_00562e00), and only then to the inventory's first free
-// spot (FUN_00560200); nowhere for it, nothing is paid. No game data: a
-// potion, an axe and a cap typed in.
+// spot (FUN_00560200), in the buyer's grid; nowhere for it, nothing is paid.
+// No game data: a potion, an axe and a cap typed in.
 
 #include <d2s.hpp>
 #include <d2s_items.hpp>
@@ -77,6 +77,13 @@ int main() try {
     std::vector<Item> packed = { std::move(big) };
     const auto gold = stats.get(d2d::d2s::kGold);
     assert(store_buy(tables, shop, 0, packed, stats) == Trade::no_room && stats.get(d2d::d2s::kGold) == gold && shop.tabs[1].size() == 1);
+    // A class row with a taller grid (FUN_00621050's page 0): the rows below
+    // the first 4 take it, and a gamble's buy the same.
+    assert(store_buy(tables, shop, 0, packed, stats, 4, false, nullptr, -1, 10, 7) == Trade::done && packed[1].row == 4);
+    Store gamble;
+    gamble.tabs[0] = { axe };
+    assert(store_gamble(tables, gamble, 0, packed, stats, 10, 4) == Trade::no_room);
+    assert(store_gamble(tables, gamble, 0, packed, stats, 10, 7) == Trade::done && packed[2].row == 4 && packed[2].column == 2);
 
     // Given a wearer, a body slot first (FUN_00562e00 -> FUN_0055d710 mode
     // 0): a cap to the empty head, an axe to the empty hand. With an axe in

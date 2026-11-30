@@ -116,8 +116,9 @@ std::optional<int> store_repair_all(const Tables& tables, const Store& store, st
 // The vendor's perm items: its PermStoreItems, and in an expansion game greater and super potions.
 bool store_perm(const Store& store, const std::string& code);
 
+// `cols` x `rows`: the buyer's inventory grid (its class's Inventory.txt row).
 Trade store_buy(const Tables& tables, Store& store, int index, std::vector<d2d::d2s::Item>& items, d2d::d2s::Stats& stats, int boxes = 4,
-                bool fill = false, const Wearer* wearer = nullptr, int required_level = -1);
+                bool fill = false, const Wearer* wearer = nullptr, int required_level = -1, int cols = 10, int rows = 4);
 
 // Sells item i: gold up by the sell value, what passes the carried cap (clvl x 10000) returned to drop at the
 // player's feet.
@@ -189,6 +190,7 @@ Store open_gamble(const Tables& tables, std::string npc_id, int clvl, int diffic
                   std::vector<bool>* found_uniques = nullptr);
 
 // Gambles on stock item i of the open tab: pays its gamble price and takes it into the inventory, identified.
-Trade store_gamble(const Tables& tables, Store& store, int index, std::vector<d2d::d2s::Item>& items, d2d::d2s::Stats& stats);
+Trade store_gamble(const Tables& tables, Store& store, int index, std::vector<d2d::d2s::Item>& items, d2d::d2s::Stats& stats, int cols = 10,
+                   int rows = 4);
 
 }  // namespace d2d::rules

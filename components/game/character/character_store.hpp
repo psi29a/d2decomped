@@ -105,8 +105,9 @@ private:
 
 // A character made in d2d (the char-create screen): CharStats.txt's start
 // (stats, life = vit + hpadd, mana = int, stamina; the start skill at 1;
-// its items: rarm / larm in the hands, potions in the belt, the rest in
-// the inventory), level 1, normal difficulty, no hotkeys. A stack comes
+// its items, each count of them: beltable ones in the belt, one with a loc
+// on that body slot, the rest and those that can't in the class's inventory
+// grid, as game.exe places them), level 1, normal difficulty, no hotkeys. A stack comes
 // full (javelins: 60), a quiver with 250 in a hand or 100 elsewhere.
 // Each item of the first slot gets +1 to StartSkill (FUN_00534c70: stat
 // 0x6b, item_singleskill, param the skill: Fire Bolt on the Sorceress's

@@ -47,15 +47,17 @@ inline void settle_requirements(const GameData& game_data, Character& character)
     refresh_set_lists(game_data, character.items);   // its last loop: each worn set piece's lists (FUN_0055c730 / FUN_0055c2c0)
 }
 
-// Puts a held item back when the game is left: the first free inventory
-// spot, else it's kept as d2s location 4 (on the cursor) so it isn't lost.
-inline void stow_held(const GameData& game_data, std::vector<d2d::d2s::Item>& items, std::optional<d2d::d2s::Item>& held) {
+// Puts a held item back when the game is left: the first free spot of the
+// class's inventory grid, else it's kept as d2s location 4 (on the cursor) so it isn't lost.
+inline void stow_held(const GameData& game_data, int cls, std::vector<d2d::d2s::Item>& items, std::optional<d2d::d2s::Item>& held) {
     if (!held) return;
     std::vector<const d2d::d2s::Item*> inv;
     for (const auto& item : items) if (item.location == d2d::d2s::item_location::kStored && item.panel == d2d::d2s::item_panel::kInventory) inv.push_back(&item);
     const auto [width, height] = d2d::rules::item_size(game_data.rules, held->code);
-    if (const auto [column, row] = d2d::rules::free_spot(game_data.rules, inv, 10, 4, width, height, true);
-        column >= 0 && d2d::rules::put_in_grid(game_data.rules, items, held, d2d::d2s::item_panel::kInventory, 10, 4, column, row))
+    const auto& grid = game_data.inv_layout[std::size_t(cls % 7)];
+    const int cols = grid.cols > 0 ? grid.cols : 10, rows = grid.rows > 0 ? grid.rows : 4;
+    if (const auto [column, row] = d2d::rules::free_spot(game_data.rules, inv, cols, rows, width, height, true);
+        column >= 0 && d2d::rules::put_in_grid(game_data.rules, items, held, d2d::d2s::item_panel::kInventory, cols, rows, column, row))
         return;
     held->location = d2d::d2s::item_location::kCursor;
     items.push_back(std::move(*held));

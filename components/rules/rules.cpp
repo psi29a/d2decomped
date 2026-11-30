@@ -627,8 +627,10 @@ bool store_perm(const Store& store, const std::string& code) {
     return std::ranges::find(store.perm, code) != store.perm.end() || (store.header.expansion() && std::ranges::find(kStrongPotions, code) != kStrongPotions.end());
 }
 
+// What goes in the inventory takes the buyer's grid (FUN_00577830 -> FUN_00560200 -> FUN_0063b950: the
+// class's Inventory.txt row, FUN_00621050's page 0), not a fixed 10 x 4.
 Trade store_buy(const Tables& tables, Store& store, int index, std::vector<d2d::d2s::Item>& items, d2d::d2s::Stats& stats, int boxes,
-                bool fill, const Wearer* wearer, int required_level) {
+                bool fill, const Wearer* wearer, int required_level, int cols, int rows) {
     using d2d::d2s::Item;
     auto& tab = store.tabs[std::size_t(store.tab)];
     const Item item = tab[std::size_t(index)];   // a copy: the loop below erases tab[index], then reads it again
@@ -709,7 +711,7 @@ Trade store_buy(const Tables& tables, Store& store, int index, std::vector<d2d::
             std::vector<const Item*> inv;
             for (const auto& carried : items) if (in_inventory(carried)) inv.push_back(&carried);
             const auto [width, height] = item_size(tables, item.code);
-            const auto [column, row] = free_spot(tables, inv, 10, 4, width, height, true);
+            const auto [column, row] = free_spot(tables, inv, cols, rows, width, height, true);
             if (column < 0) return Trade::no_room;
             copy.column = column; copy.row = row; copy.location = d2d::d2s::item_location::kStored; copy.panel = d2d::d2s::item_panel::kInventory;
         }
@@ -2338,7 +2340,7 @@ Store open_gamble(const Tables& tables, std::string npc_id, int clvl, int diffic
 // (FUN_00629370 on its code; carried gold, then the stash) and takes it
 // into the inventory, identified (C->S 37 -> FUN_00578640). False if it
 // can't be paid for or doesn't fit.
-Trade store_gamble(const Tables& tables, Store& store, int index, std::vector<d2d::d2s::Item>& items, d2d::d2s::Stats& stats) {
+Trade store_gamble(const Tables& tables, Store& store, int index, std::vector<d2d::d2s::Item>& items, d2d::d2s::Stats& stats, int cols, int rows) {
     auto& tab = store.tabs[std::size_t(store.tab)];
     auto item = tab[std::size_t(index)];
     const int price = gamble_price(tables, item.code, int(stats.get(d2d::d2s::kLevel)), store.reduced);
@@ -2346,7 +2348,7 @@ Trade store_gamble(const Tables& tables, Store& store, int index, std::vector<d2
     std::vector<const d2d::d2s::Item*> inv;
     for (const auto& x : items) if (x.location == d2d::d2s::item_location::kStored && x.panel == d2d::d2s::item_panel::kInventory) inv.push_back(&x);
     const auto [width, height] = item_size(tables, item.code);
-    const auto [column, row] = free_spot(tables, inv, 10, 4, width, height, true);
+    const auto [column, row] = free_spot(tables, inv, cols, rows, width, height, true);   // the buy's grid (store_buy)
     if (column < 0) return Trade::no_room;
     item.identified = true;
     item.location = d2d::d2s::item_location::kStored; item.panel = d2d::d2s::item_panel::kInventory; item.column = column; item.row = row;

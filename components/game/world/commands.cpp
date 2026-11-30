@@ -238,9 +238,11 @@ auto World::deal(const Command& command, std::uint32_t now_ms) -> bool {
             const auto& belt = game_data->belts[std::size_t(belt_index(*game_data, actor->character.items))];
             const auto worn_by = wearer(*game_data, actor->character.header.cls, actor->character.items, actor->character.stats);
             const auto& stocked = actor->store.tabs[std::size_t(actor->store.tab)][std::size_t(stock)];
-            const auto result = actor->store.gamble ? d2d::rules::store_gamble(item_rules, actor->store, stock, actor->character.items, actor->character.stats)
+            const auto& grid = game_data->inv_layout[std::size_t(actor->character.header.cls % 7)];
+            const int cols = grid.cols > 0 ? grid.cols : 10, rows = grid.rows > 0 ? grid.rows : 4;
+            const auto result = actor->store.gamble ? d2d::rules::store_gamble(item_rules, actor->store, stock, actor->character.items, actor->character.stats, cols, rows)
                                                     : d2d::rules::store_buy(item_rules, actor->store, stock, actor->character.items, actor->character.stats, belt.boxes, buy->fill,
-                                                                            &worn_by, required_level(*game_data, stocked, worn_by.cls));
+                                                                            &worn_by, required_level(*game_data, stocked, worn_by.cls), cols, rows);
             if (result != d2d::rules::Trade::done) actor->events.push_back(ev::TradeResult{ result });   // a gamble's buy is a buy (C->S 0x32, FUN_00577830)
             item_ids();
             store_ids();
