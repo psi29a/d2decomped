@@ -766,8 +766,7 @@ auto Fight::swing_mode() const -> int {
 // What the swing's skill adds to the blow: the Bash family's toht,
 // calc1 damage %, calc2 damage after, SrcDam, ResultFlags' knockback;
 // a Dragon Talon kick: toht, ln12 damage % (FUN_005d5880), the skill's
-// physical damage, the last kick knocking back (100% on normal
-// monsters, FUN_005d5a30).
+// physical damage (the last kick's knockback: knockback_on, FUN_005d5a30).
 
 // A finisher's charges add their stat 325 to-hit (add_charges), Dragon
 // Flight's too (progressive_tohit). Their states and conversion come
@@ -783,8 +782,7 @@ auto Fight::swing() -> d2d::rules::Swing {
     }
 
 // A melee skill's hit at `lvl` with `env`'s calcs: swing()'s, and the
-// merc's (Jab, Bash, Stun). `by_player`: Smite's Holy Shield damage and
-// Dragon Talon's last-kick knockback read the player's state.
+// merc's (Jab, Bash, Stun). `by_player`: Smite's Holy Shield damage reads the player's state.
 auto Fight::skill_swing(const d2d::rules::Skill& skill_row, int lvl, const d2d::rules::CalcEnv& env, bool by_player) -> d2d::rules::Swing {
         d2d::rules::Swing swing;
         const auto* skill = &skill_row;
@@ -803,7 +801,7 @@ auto Fight::skill_swing(const d2d::rules::Skill& skill_row, int lvl, const d2d::
             swing.ed_pct = d2d::rules::calc_ln(skill->par[0], skill->par[1], lvl);
             swing.skill_lo = d2d::rules::skill_phys(skill_tables, *skill, env, lvl, false);
             swing.skill_hi = d2d::rules::skill_phys(skill_tables, *skill, env, lvl, true);
-            swing.knockback = skill->srvdofunc != ServerDoFunction::kDragonFlight && (!by_player || actor->kicks_left == 0);
+            // Talon's last kick rolls its knockback as it lands (knockback_on, build_blow / pet_strike's callers).
         } else if (skill->srvdofunc == ServerDoFunction::kSmite) {                    // Smite (FUN_005ce9f0): calc1 ED, calc2 stun
             swing.ar_pct = 0;
             swing.smite = true;
@@ -1253,9 +1251,24 @@ auto Fight::hit(std::uint32_t now_ms, float reach ) -> void {
         if (!monsters[target].alive()) actor->attack_mon = -1;
     }
 
+// The knockback's chance by the target (rules::knockback_calc): the
+// calc's column at the skill's level, Talon's 100 in calc1's place; a
+// hireling target is FUN_0063ee90's class, a champion or a plain unique
+// FUN_005a0180's mask 8.
+auto Fight::knockback_on(const d2d::rules::Skill& skill, int lvl, std::size_t index, bool talon, d2d::rules::Rng& seed) -> bool {
+        const auto target = monsters[index].target(*game_data);
+        const auto boss = monsters[index].boss;
+        const int column = d2d::rules::knockback_calc(target.hireling, target.boss, boss == d2d::rules::Boss::champion || boss == d2d::rules::Boss::unique);
+        const int chance = talon && column == 0 ? 100 : calc(skill, skill.calc[std::size_t(column)], lvl);
+        return d2d::rules::knockback_roll(chance, seed);
+    }
+
 auto Fight::build_blow(std::size_t monster_index) -> Hero::BuiltBlow {
         auto current_swing = swing();
         const auto* skill = game_data->skills.get(actor->swing_skill);
+        // Talon's last kick (FUN_005d5a30, param1 down to 0) rolls its knockback before the kick's own draws (FUN_005d5880).
+        if (skill && skill->srvdofunc == ServerDoFunction::kDragonTalon && actor->kicks_left == 0)
+            current_swing.knockback = knockback_on(*skill, skill_level ? skill_level(skill->id) : 1, monster_index, true, actor->seed);
         auto fighter = current_swing.kick ? actor->pf_kick : blow_fighter(skill);
         if (finisher(skill)) add_charges(fighter, current_swing);
         if (skill && skill->srvstfunc != ServerStartFunction::kVengeance && std::ranges::contains(std::array{ ServerDoFunction::kResolveHit, ServerDoFunction::kRepeatedHit, ServerDoFunction::kSacrifice, ServerDoFunction::kJab, ServerDoFunction::kDragonClaw,
@@ -1364,8 +1377,8 @@ auto Fight::corpse_blast(const d2d::rules::Skill& skill, int lvl, std::size_t co
 
 // Skills that act where they're cast, with no missile of their own:
 // Psychic Hammer (do 33, FUN_005d3140: the skill's damage on the
-// monster, knocked back at calc1 % — calc2 / 3 / 4 for champions,
-// uniques, bosses), Mind Blast (51, FUN_005d76e0: the skill's physical
+// monster, knocked back at calc1 % — calc2 for champions and uniques,
+// calc3 for bosses, calc4 for hirelings: knockback_on), Mind Blast (51, FUN_005d76e0: the skill's physical
 // and stun within aurarange of the point, or a conversion instead),
 // Static Field (20, FUN_005c9800 -> FUN_005c96a0: calc1 % of each monster's life within
 // aurarange of the caster, as lightning), Corpse Explosion (55,
@@ -1429,7 +1442,7 @@ auto Fight::spot(const d2d::rules::Skill& skill, std::uint32_t now_ms, const Cas
                 if (caster.target >= 0 && monsters[std::size_t(caster.target)].alive()) {
                     const auto monster_index = std::size_t(caster.target);
                     auto blow = d2d::rules::missile_blow(damage, target_of(monster_index), pierce(), seed);   // FUN_005d3140: the record, then
-                    blow.knockback = int(seed(100)) < calc(skill, skill.calc[0], lvl);                          // the knockback (0x5d327d)
+                    blow.knockback = knockback_on(skill, lvl, monster_index, false, seed);                       // the knockback (0x5d327d)
                     land(monster_index, blow, true, now_ms, striker_of(caster));
                 }
                 break;

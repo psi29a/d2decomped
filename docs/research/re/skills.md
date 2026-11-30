@@ -353,8 +353,14 @@ flag 0x2000, set by what isn't traced.
   d2d: `Fight::pf_kick`), and the record is marked built (flags | 3), so
   FUN_0057b7d0 skips the weapon damage and the crit / deadly doubling but
   still adds the rest of the gear's elemental damage and leech.
-- The last kick's knockback (FUN_005d5a30): 100 % on normal monsters,
-  calc2 / calc3 on special ones, calc4 on players.
+- The last kick's knockback (FUN_005d5a30, 0x5d5aeb..0x5d5b8f): the
+  chance is 100, or the calc `rules::knockback_calc` picks (calc4 a player
+  or a hireling, calc3 a MonStats boss, calc2 monster data +0x16 & 8: a
+  champion or a plain unique, not a superunique) at the skill's level (the
+  target's level is read twice and cancels); above 0 it draws rand(100)
+  on the kicker's seed (FUN_0045c390, +0x20) before the kick's own draws
+  (FUN_005d5880) and knocks back below it. Kicks before the last decide
+  nothing and draw nothing. `tools/emu/knockback_chance.py`.
 - The generic `Kick` skill (FUN_00647bc0's flagged branch): players
   (str + dex − 20) / 4, monsters clvl × 3 / 4.
 
@@ -1885,7 +1891,9 @@ at row 10, two rows on (`Fight::press_open`, `inferno_client_start`).
   Web): prgcalc of them scattered within aurarange. **48** (FUN_005d68a0,
   Blade Fury): one per attack frame while it's held. **33**
   (FUN_005d3140, Psychic Hammer): the skill's damage on the unit, knockback
-  at calc1 % (calc2 champion, calc3 unique, calc4 boss). **51**
+  at calc1 % (calc2 a champion or a plain unique, calc3 a MonStats boss,
+  calc4 a player or a hireling: as Talon's last kick), its rand(100) on
+  the caster's seed after the damage record, only for a chance above 0. **51**
   (FUN_005d76e0, Mind Blast): physical and stun within aurarange (or
   prgcalc), conversion through FUN_005d7680: FUN_005d7430 first, and a
   unit it turns takes no blow. FUN_005d72b0 lets a monster (type 1) that

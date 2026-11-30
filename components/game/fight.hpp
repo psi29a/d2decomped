@@ -833,6 +833,8 @@ struct Fight {
     void ring(const GameData::MissileInfo& sub, const d2d::rules::Skill& skill, int lvl, float x, float y, int odd, int even, int frames,
               std::uint32_t now_ms);
     [[nodiscard]] int calc(const d2d::rules::Skill& skill, const d2d::rules::Calc& calc_row, int lvl);
+    // Psychic Hammer's knockback on monster `index`, or Dragon Talon's last kick's (`talon`), rolled on `seed`.
+    [[nodiscard]] bool knockback_on(const d2d::rules::Skill& skill, int lvl, std::size_t index, bool talon, d2d::rules::Rng& seed);
     // The skill's missiles from the caster: toward the cast point, across its line, all round, at a monster;
     // the player's spends its ammo first.
     void fire(const d2d::rules::Skill& skill, std::uint32_t now_ms) {   // the player's: its ammo spent first
