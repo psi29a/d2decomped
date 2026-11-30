@@ -126,6 +126,10 @@ class Oracle:
         self.game, self.unit = e.alloc(0x2000), e.alloc(0x200)
         e.w32(self.game + 0x70, 1)                     # expansion
         e.w32(self.game + 0x78, 101)                   # the item version (expansion)
+        # D2_GAME_TYPE=n sets the game type byte (+0x6a): 0 is a closed realm game's (the default here), 3 a single player
+        # game's. game.exe refuses a ladder unique (UniqueItems ladder=1) only when this and the ladder field (+0x74) are both 0.
+        if os.environ.get("D2_GAME_TYPE"):
+            e.mu.mem_write(self.game + 0x6a, bytes([int(os.environ["D2_GAME_TYPE"]) & 0xFF]))
         e.w32(self.unit, 1)                            # a monster
         self.made, self.players, self.mf = [], 1, 0
         if items:
