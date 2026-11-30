@@ -204,6 +204,7 @@ struct GameData {
     struct PetType {
         std::string type;                                // its "pet type"
         bool automap = false, draw_life = false;
+        bool warp = false, range = false;                // what a relocation of its owner does with it (rules::relocated_pet)
         int icon_type = 0;
         std::string name, base_icon;
         std::array<std::pair<int, std::string>, 4> class_icons{};   // mclass1..4 -> micon1..4

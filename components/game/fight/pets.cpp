@@ -218,6 +218,18 @@ auto Fight::pets_cross(const Level* from, const Level* destination, float dx, fl
             }
     }
 
+auto Fight::pets_relocate(const Level* from, const Level* destination, float dx, float dy, float x, float y) -> void {
+        std::erase_if(actor->pets, [&](const Pet& pet) {
+            const auto* skill = game_data->skills.get(pet.skill);
+            const auto* type = skill ? game_data->pet_type(skill->pettype) : nullptr;
+            if (!type || type == game_data->pet_types.data()) return false;          // no row, or row 0 ("none"): not walked
+            const auto sub = [](float cells) { return std::int64_t(std::floor(cells * 5)); };
+            const std::int64_t off_x = sub(pet.monster.unit.x) - sub(x), off_y = sub(pet.monster.unit.y) - sub(y);
+            return d2d::rules::relocated_pet(type->warp, type->range, pet.where == destination, off_x * off_x + off_y * off_y) == d2d::rules::PetMove::drop;
+        });
+        pets_cross(from, destination, dx, dy);
+    }
+
 auto Fight::pet_aura(Pet& pet, std::uint32_t now_ms) -> void {
         const auto* skill = game_data->skills.get(pet.aura);
         if (!skill || skill->srvdofunc != ServerDoFunction::kEnemyAura || now_ms < pet.aura_next || skill->etype < 0 || skill->etype > 4) return;
