@@ -2007,8 +2007,9 @@ d2d::d2s::Item roll_item(const Tables& tables, const std::string& code, int ilvl
     // groups for the pick (FUN_005c1500) are each side's slots up to the
     // first empty one. Then the mods slot by slot (prefix 1, suffix 1, ...),
     // the staff mods and the tail.
-    // ponytail: a 0 pick next to a filled slot dereferences no row in
-    // game.exe (never seen); here it just takes the slot.
+    // A 0 pick next to a filled slot of its side reads a null record in
+    // game.exe (FUN_00633ee0(0) + 0x5c: bugs.md #143); here it takes the
+    // slot as with the side empty (deviations.md #22).
     if (quality == 8 && classic) quality = 6;              // no classic crafted (cubemain's crafted rows are version 100)
     if (quality == 8 && base) {
         item.quality = 8;
