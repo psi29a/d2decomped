@@ -294,6 +294,7 @@ auto World::take_character(const Character& entering) -> void {
         actor->character.appearance = entering.appearance; actor->character.items = entering.items; actor->character.stats = entering.stats; actor->character.panel = entering.panel;
         actor->character.expansion = entering.expansion; actor->character.header = entering.header; actor->character.merc_items = entering.merc_items;
         actor->character.fresh = entering.fresh;
+        for (auto& quest_bits : actor->character.header.quests) d2d::rules::quest_bits_loaded(quest_bits);   // the save loader's FUN_0065c4d0(.., 1)
         for (auto& item : actor->character.items) item.id = -1;   // made anew in this game, each a new unit (FUN_00558cb0)
         const int kept = d2d::rules::wield_settle(game_data->rules, actor->character.items);
         item_ids();                                    // the kept weapon is its unit id (FUN_006233a0)

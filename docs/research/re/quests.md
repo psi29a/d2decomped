@@ -11,6 +11,14 @@ Each difficulty has 96 bytes of quest flags in the save (d2s +0x159), 16
 bits per quest. `FUN_0065c310` tests bit `q*16 + b`, `FUN_0065c360` sets
 it and `FUN_0065c3a0` clears it. `FUN_0065c3e0` clears bits 2..11.
 
+The save loader (`FUN_00532be0`, after "Woo!" version 6) copies each
+difficulty's block with `FUN_0065c4d0(dst, src, 0x60, 1)`: quest words
+0..41 (bit k = 14, 30, .. while k < 0x2ae) lose bits 13 and 14 and take
+bit 15 where bit 1 is set, so a game starts with no word's bit 13 or 14
+(`rules::quest_bits_loaded`, at `World::take_character`;
+`tools/emu/quest_load.py`). The client's copy of the packet (0x28, 0x29)
+passes 0 and takes the bytes as sent.
+
 Bit use in a1q1:
 
 | bit | meaning |
