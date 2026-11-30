@@ -8,7 +8,10 @@ the 3D drivers fill (the "3D only" features). Re-check:
 
 - `cd tools/emu && uv run python video_drivers.py` prints the mode table and
   all 54 slots of the four drivers; `... video_drivers.py gamma` runs the
-  Gamma / Contrast functions below.
+  Gamma / Contrast functions below; `... video_driver_helpers.py --exe
+  /path/to/Game.exe --mutation-check` checks `FUN_004f5570`, `FUN_004f5190`,
+  `FUN_004f5230`, `FUN_004f5d60`, `FUN_004f5d90` and `FUN_004f5dd0` (22
+  synthetic cases, 13 mutations; no d2d parity claim).
 - `tools/ghidra/fn.py <address>` for a thunk or a driver function. 26 of
   GDI's 54 entries, 22 of DirectDraw's, 18 of Glide's and 21 of
   Direct3D's are only ever reached through the table, so Ghidra made no
