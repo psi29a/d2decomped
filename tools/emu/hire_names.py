@@ -47,8 +47,9 @@ def run():
         for act in (1, 2, 3, 4):
             counts = set()
             for difficulty in (0, 1, 2):
-                machine.w32(game + 0x70, expansion)
-                machine.mu.mem_write(game + 0x6d, bytes([difficulty]))
+                fields = machine.view("game", game)
+                fields.expansion = expansion
+                fields.difficulty = difficulty
                 got = machine.call(0x575ff0, out, out + 4, out + 8, ecx=game, edx=act, limit=100000)
                 counts.add(got if got < 0x80000000 else got - (1 << 32))
             if len(counts) != 1:
