@@ -226,9 +226,12 @@ auto Fight::pet_aura(Pet& pet, std::uint32_t now_ms) -> void {
         const auto damage = d2d::rules::MissileDamage{ .etype = skill->etype,
                                                    .elo = d2d::rules::elem_damage(game_data->skills, *skill, calc_env(), pet.aura_level, false),
                                                    .ehi = d2d::rules::elem_damage(game_data->skills, *skill, calc_env(), pet.aura_level, true) };
+        // FUN_0056e0c0 once a pulse, on the aura's owner's seed: every monster struck takes that roll.
+        d2d::rules::MissileRoll roll;
+        roll.element = d2d::rules::aura_element_roll(damage.elo, damage.ehi, pet.monster.seed);
         for (std::size_t i = 0; i < monsters.size(); ++i)
             if (monsters[i].targetable() && std::hypot(monsters[i].unit.x - pet.monster.unit.x, monsters[i].unit.y - pet.monster.unit.y) * 5 <= float(radius))
-                land(i, d2d::rules::missile_blow(damage, target_of(i), {}, pet.monster.seed), false, now_ms, pet.monster.id);   // the aura's owner's seed
+                land(i, d2d::rules::missile_blow(damage, target_of(i), {}, pet.monster.seed, { .hit = true }, &roll), false, now_ms, pet.monster.id);
     }
 
 // The Fire Golem's death blast (MonUMod 31 goboom, FUN_005a2840) and a
