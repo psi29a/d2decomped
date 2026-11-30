@@ -68,7 +68,7 @@ int main(int argc, char** argv) try {
     field.srvdofunc = d2d::rules::ServerDoFunction::kStaticField;
     field.aurarange.code = { { d2d::rules::Calc::Const, 5 } };
     field.calc[0].code = { { d2d::rules::Calc::Const, 25 } };
-    test.monster(kZombie, "zombie1");
+    test.monster(kZombie, "zombie1").can_walk = true;
     World world(&test.data, -1, -1);
     Level open;
     open.ds1 = d2d::ds1::Map(16, 16, 1, 1);                   // 80 x 80 subtiles, nothing blocked

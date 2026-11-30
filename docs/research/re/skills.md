@@ -1971,13 +1971,21 @@ at row 10, two rows on (`Fight::press_open`, `inferno_client_start`).
   (FUN_006492a0; radius 0 takes the point's own subtile), past
   FUN_0056b3e0's filter; FUN_0056b7e0 (round a unit: Inner Sight, Mind
   Blast, Static Field) the same, returning for a radius <= 0
-  (`rules::area_reach`, `tools/emu/area_walk.py`). Dim Vision and Terror
+  (`rules::area_reach`, `tools/emu/area_walk.py`). `FUN_005c35c0` gates
+  targets with `FUN_005c3420` (for monsters: MonStats2 `mWL` via
+  `FUN_0046c140(class, 2)`, not Possessed via `FUN_005a0180(unit, 0x20)`
+  from `FUN_005a1230`, targetable bits 1..3, alive, hostile; d2d:
+  `rules::curse_takes`, `curse_takes`). Dim Vision and Terror
   swap the monster's AI (special 10 / 11)
-  and land only where FUN_0056e2f0 lets (monster-ai.md "Curse thinks"). **59** (FUN_005c3b90, Attract) on the one unit. **6**
-  (FUN_005db1c0, Inner Sight / Slow Missiles) round the caster. **71**
-  (FUN_005d8570, Taunt) on the monster (or the nearest within 20); after
-  the put, taken or not, FUN_005dd330(monster, 0) at 0x5d8718 clears its
-  leader (monster-ai.md, `tools/emu/taunt_leader.py`).
+  and land only where FUN_0056e2f0 lets (monster-ai.md "Curse thinks"). **59**
+  (FUN_005c3b90, Attract) on one target past `FUN_005c31f0` (evil,
+  `FUN_0056e2f0(unit, 0x13)`, alive, out of town, hostile; d2d: `swaps_ai`).
+  **6** (FUN_005db1c0, Inner Sight / Slow Missiles) round the caster. **71**
+  (FUN_005d8570, Taunt) on a monster past `FUN_005d8510` (`FUN_0056e2f0(unit,
+  0xc)`, alive, not player-owned) and `FUN_005c35c0` / `FUN_005c3420` (or the
+  nearest within 20); after the put, taken or not, FUN_005dd330(monster, 0) at
+  0x5d8718 clears its leader (monster-ai.md, `tools/emu/taunt_leader.py`,
+  `tools/emu/curse_gates.py`, `test_curse_gates`).
 - War cries: do **68** (FUN_005d83e0): a nova of srvmissilea (FUN_0056d400)
   and the state on the caster (FUN_005d8290). Hit **18** (FUN_005ab0b0):
   the state on an ally it reaches. **21** (FUN_005ab500, Battle Cry): the
