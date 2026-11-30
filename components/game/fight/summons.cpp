@@ -515,10 +515,14 @@ auto Fight::summon_one(const d2d::rules::Skill& skill, int type, int lvl, const 
         pet.level = lvl;
         pet.where = level;
         switch (skill.srvdofunc) {
-            case ServerDoFunction::kRevive:                                 // Revive: calc2 frames; its think (event 2) 15 frames on
-                pet.until = now_ms + std::uint32_t(std::max(calc(skill, skill.calc[1], lvl), 1)) * 40;
+            case ServerDoFunction::kRevive: {                               // Revive: calc2 frames; its think (event 2) 15 frames on
+                // FUN_005c55c0 (0x5c569b..0x5c56ae): calc2 (record +0x13c) above 0 gives it MonUMod 21 (killself) and
+                // event 7 that many frames on (pets_turn); none at 0 or under, and it stays.
+                const int frames = calc(skill, skill.calc[1], lvl);
+                pet.until = frames > 0 ? now_ms + std::uint32_t(frames) * 40 : 0;
                 monster.next_act = now_ms + 0xf * 40;                       // FUN_005c55c0: FUN_005417d0(2, frame + 0xf), 0x5c562d..0x5c5641
                 break;
+            }
             case ServerDoFunction::kHydra:   // Hydra: FUN_004e6ca0's Param1 + (lvl - 1) x Param2 frames (Param2 0), it stands
                 pet.until = now_ms + std::uint32_t(std::max(skill.par[0], 1)) * 40;
                 if (const auto* hydra = skill_named("HydraMissile")) { pet.ranged = hydra->id; pet.ranged_level = lvl; }

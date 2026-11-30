@@ -453,7 +453,12 @@ auto Fight::pets_turn(std::uint32_t now_ms, float elapsed, const Crowd& crowd) -
         for (auto& pet : actor->pets) (void)golem_blast(pet, now_ms);
         // A pet whose time is up dies now (mode 0), so a Bone Prison piece's partydead takes the rest this frame.
         for (auto& pet : actor->pets)
-            if (pet.until && now_ms >= pet.until && pet.monster.alive()) { pet.monster.hit_points = 0; set_mode(*game_data, pet.monster, "DT", now_ms); }
+            if (pet.until && now_ms >= pet.until && pet.monster.alive()) {
+                const auto* summoned_by = game_data->skills.get(pet.skill);
+                if (summoned_by && summoned_by->srvdofunc == ServerDoFunction::kRevive && pet.monster.uninterruptable()) { pet.until = now_ms + 3 * 40; continue; }   // killself's retry, below
+                pet.monster.hit_points = 0;
+                set_mode(*game_data, pet.monster, "DT", now_ms);
+            }
         prison_falls(actor->pets, *game_data, now_ms);
         std::erase_if(actor->pets, [&](const Pet& pet) { return !pet.monster.alive() && pet.monster.mode == "DT" && now_ms >= pet.monster.mode_until && !blast_due(pet.monster); });
         for (const auto& made : std::exchange(actor->pet_summons, {}))            // a Shadow's traps and Blade Sentinel from last turn
@@ -463,6 +468,7 @@ auto Fight::pets_turn(std::uint32_t now_ms, float elapsed, const Crowd& crowd) -
             }
         for (auto& pet : actor->pets)   // the pet's own room (FUN_00620bb0 on the unit, FUN_0061ab00): one left behind keeps its level's
             pet_regen(*game_data, pet.monster, !pet.where || d2d::rules::level_ids::is_town(pet.where->id), now_ms);
+        std::vector<Monster> born;                                         // what the revived ones' thinks make (a nest's young)
         for (auto& pet : actor->pets) {
             auto& monster = pet.monster;
             auto& unit = monster.unit;
@@ -479,7 +485,13 @@ auto Fight::pets_turn(std::uint32_t now_ms, float elapsed, const Crowd& crowd) -
                     pet.blade_next = now_ms + std::uint32_t(std::max(calc(*skill, skill->perdelay_calc, buff.level), 1)) * 40;
                     blade_shield(*skill, buff.level, unit.x, unit.y, actor->player_combat, false, monster.id, monster.seed, now_ms);
                 }
-            if (pet.until && now_ms >= pet.until) { monster.hit_points = 0; set_mode(*game_data, monster, "DT", now_ms); continue; }
+            if (pet.until && now_ms >= pet.until) {
+                // Revive's end is its event 7 under MonUMod 21 (killself, FUN_005a3aa0): in state 0x36 it comes
+                // again 3 frames on; else its owner drops it (FUN_005750e0(id, 1) -> FUN_00574450: mode 0).
+                const auto* summoned_by = game_data->skills.get(pet.skill);
+                if (summoned_by && summoned_by->srvdofunc == ServerDoFunction::kRevive && monster.uninterruptable()) pet.until = now_ms + 3 * 40;
+                else { monster.hit_points = 0; set_mode(*game_data, monster, "DT", now_ms); continue; }
+            }
             if (monster.mode == "KB") { if (d2d::game::knock_slide(monster, now_ms)) continue; set_mode(*game_data, monster, "GH", now_ms); }   // knocked back, then its get-hit
             // An Inferno Sentry's breath holds its skill's mode (FUN_005cc240 / do 95), and a monster thinks only once
             // its mode ends: no shot is spent before the breath is over.
@@ -638,10 +650,13 @@ auto Fight::pets_turn(std::uint32_t now_ms, float elapsed, const Crowd& crowd) -
             // cleared level) its think runs all the same and its search finds none: its AI's missed search (a
             // stand, a wander) as on a level where every foe is dead. monster_update wants a foe to hold, so it
             // gets one dead and out of reach there.
-            // ponytail: its update has no born / seen / open_door / rooms_in_play (a revived shaman's
-            // Resurrect raises nothing, no door, no teleport rooms), no group (FUN_0058f030 makes the player
-            // its owner; d2d's leader is a pack index, -1), and its event 7 at frame + calc1 (FUN_005c55c0,
-            // 0x5c569b..0x5c56ae: MonUMod 0x15) isn't filed.
+            // Its update has the level's doors, its spawn area's seen flags and the rooms in play (a door
+            // opened at a think, a teleport's spot). What its think makes (a nest's young, FUN_005b2a00) takes
+            // its own MonStats Align (FUN_005543b0 there), not its maker's: a plain monster of the level, added
+            // once the pets have run. Its group is its owner (FUN_0058f030 at FUN_005c55c0's
+            // d2d_ai_minion_attach): the owner step above, its pack leader none (-1).
+            // ponytail: in a town (no monster list there: `monsters` is the wild level's, held aside) what it
+            // makes is dropped.
             restamp();                                                  // the room lists as they stand now
             std::vector<Foe> foes;
             foes.reserve(monsters.size() + 1);
@@ -656,11 +671,18 @@ auto Fight::pets_turn(std::uint32_t now_ms, float elapsed, const Crowd& crowd) -
             // the swing); its damagepercent and to-hit % are in its stats already (summon_one).
             monster.speed_pct = pet.speed_pct;
             monster.dmg_pct = std::max(pet_buff_stat(pet, d2d::d2s::kDamagePercent), -90);
-            (void)monster_update(*game_data, *level, monster, foes, rng, now_ms, elapsed, crowd, missiles, monsters, nullptr, nullptr, nullptr, nullptr,
-                                 game_players(), &spawning);
+            (void)monster_update(*game_data, *level, monster, foes, rng, now_ms, elapsed, crowd, missiles, monsters, &born, &area_seen, &open_door,
+                                 &spawning.levels[level], game_players(), &spawning);
             pet.target = monsters.empty() ? -1 : monster.searched;   // its think's search pick
             for (std::size_t i = 0; i < monsters.size(); ++i)
                 if (!foes[i].blows.empty() || !foes[i].crushed.empty() || foes[i].knocked_from) land_on_monster(i, foes[i], now_ms, true);
+        }
+        if (in_town(level)) return;
+        std::vector<int> born_ids;                                         // as the monsters' own (Fight::world): a minion's owner by its place
+        for (auto& young : born) {
+            if (young.owner_born >= 0 && std::size_t(young.owner_born) < born_ids.size()) young.party_owner = born_ids[std::size_t(young.owner_born)];
+            add_monster(std::move(young));
+            born_ids.push_back(next_id - 1);
         }
     }
 
