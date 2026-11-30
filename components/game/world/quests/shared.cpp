@@ -225,8 +225,13 @@ auto World::blood_raven_died(std::uint32_t now_ms) -> void {
 // first recipe the Cube's items answer; what it makes; every item in the
 // Cube gone (FUN_00564f30); the new ones into the Cube (FUN_00560200:
 // rules::free_spot, a player's best fit), else at the feet. The Horadric
-// Staff made: its quest's bit 11 (FUN_0059e5c0). A recipe found plays
-// cursor_convert_ready, the items made cursor_convert_item (cube.md).
+// Staff made: its quest's bit 11 (FUN_0059e5c0). Anything made, the Cow
+// Portal too, ends in the player's unit event 4 (FUN_00553380 at
+// 0x566439, after FUN_00564f30): the client's class voice (FUN_004cb9c0,
+// table 0x4cbd7c) plays sound 0xb, cursor_convert_item, with no unit.
+// Nothing plays at a recipe found: no server call sends event 3 (sound 0xa,
+// cursor_convert_ready), and the Transmute button's release (FUN_0048a190)
+// plays none.
 auto World::transmute(std::uint32_t now_ms) -> void {
         using d2d::d2s::Item;
         std::vector<const Item*> cube;
@@ -236,7 +241,6 @@ auto World::transmute(std::uint32_t now_ms) -> void {
         const int diff = actor->character.header.active_difficulty();
         const int row = d2d::rules::cube_recipe(game_data->rules, game_data->cube_recipes, cube, diff, actor->character.expansion, actor->character.header.cls, match);
         if (row < 0) { d2d::log::info("transmute: nothing ({} items)", cube.size()); return; }
-        cues.cue(d2d::rules::sound_ids::kCursorConvertReady, now_ms, actor->player.x, actor->player.y);
         const auto& recipe = game_data->cube_recipes[std::size_t(row)];
         // A portal (output kind 1..3, FUN_00565ab0's table 0x6e11c8): made, the
         // inputs go; refused, they stay (rules::CainQuest::cow_portal_opens).
@@ -261,6 +265,7 @@ auto World::transmute(std::uint32_t now_ms) -> void {
                                                                   : farm->nearest_free(float(farm->ds1.width()) / 2, float(farm->ds1.height()) / 2);
             portal[kCowPortal + 1] = { farm, to_x, to_y, now_ms };
             std::erase_if(actor->character.items, [](const Item& item) { return item.location == d2d::d2s::item_location::kStored && item.panel == d2d::d2s::item_panel::kCube; });
+            cues.cue(d2d::rules::sound_ids::kCursorConvertItem, now_ms, actor->player.x, actor->player.y);
             cues.cue("object_townportal", now_ms, spot_x, spot_y);
             d2d::log::info("transmute: the Cow Portal opens");
             return;

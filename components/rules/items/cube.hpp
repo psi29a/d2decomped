@@ -121,8 +121,8 @@ std::string cube_type_item(const Tables& tables, const std::string& type, int il
 // sockets (magic up to 3; set, rare, unique, crafted 1); qty= a stack.
 // `uns` / `rem` items come back out of their sockets (rem only: as items).
 // The portals (kinds 1..3) are World::transmute's (rules::CainQuest::cow_portal_opens).
-// ponytail (cube.md "Gaps"): the transmute's sound isn't game.exe's yet; mod's new block and speed and a weapon's base
-// damage aren't kept on the item.
+// ponytail: (cube.md "Gaps"): mod's new block and speed (FUN_00557ab0's stats 0x14, 0x43, 0x44) and a weapon's base
+// damage aren't kept on the item, so an ethereal weapon's per-mod x1.5 (FUN_0065e4d0) has nothing to take.
 // `seeds`: each item's own and unit seed lows after (tools/drop-dump's cube
 // twin prints them).
 struct CubeMade { std::vector<d2d::d2s::Item> items; std::vector<std::array<std::uint32_t, 2>> seeds; bool made = false; };
