@@ -612,13 +612,19 @@ bytes 3..6 the other player's id; `FUN_005a6000` looks the other unit up
 
 `tools/emu/hostile_party.py` runs all three party functions for real and
 checks the directions, party walks, level gate and removal. d2d's
-`World::toggle_hostility` ports the relation, stamp, portal and party data
-effects; `rules::hostile_toggle` supplies branches 1 and 3..7. Not ported:
-the state-7 add gate, voice line, and the S→C 0x8c / 0x5a / 0x8d notices.
-The notices are now sent as party lines: type 3 to each one made hostile
-(`FUN_005a5dc0` at `0x5a5e0a`, `FUN_005a5d50` at `0x5a5d9f`), type 4 to the
-other when cleared. A d2d LAN game sends the click as `cmd::PartyScreen`
-(below).
+`World::toggle_hostility` ports the relation, stamp, portal, party and
+cooldown data effects; `rules::hostile_toggle` supplies branches 1 and 3..7.
+On cooldown (`kCoolingDown`), `World::toggle_hostility` cues the declarer's
+`impossible` class voice (`Fight::impossible`, event `0x13` at `0x5a5f2c`)
+and queues `ev::Message::hostile_cooldown` (S→C `0x5a 0x10` at `0x5a5f37`,
+colour 0, string `0x2a38` in `ClientSession::handle`); `tools/emu/hostile_toggle.py`
+runs `FUN_00566d90` for real and checks both calls on every cooldown case,
+and `tests/game/test_hostility_world.cpp` checks d2d's voice cue, notice and
+wire round-trip. Not ported: the state-7 add gate, and the raw S→C 0x8c / 0x8d
+packets. The notices are sent as party lines (type 3 to each one made hostile,
+`FUN_005a5dc0` at `0x5a5e0a`, `FUN_005a5d50` at `0x5a5d9f`; type 4 to the
+other when cleared) and `ev::Message::hostile_cooldown` (0x5a 0x10). A d2d LAN
+game sends the click as `cmd::PartyScreen` (below).
 
 ## The party buttons on the host
 
