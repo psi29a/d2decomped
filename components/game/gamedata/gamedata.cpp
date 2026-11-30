@@ -1828,53 +1828,23 @@ std::unique_ptr<Level> build_level(const GameData& game_data, GameData::LevelBui
         level->npcs.push_back(std::move(npc));
     }
     // Lut Gholein's palace (rules::palace_spots, a2q4.cpp): Jerhyn by object
-    // 121, Jerhyn in the palace and the gate guard by object 122, each made
-    // here and shown by the World as the quests stand (World::show_palace).
-    // Jerhyn's spots are FUN_00545340's search (Level::free_area) round them:
-    // size 2 by object 121 (FUN_0059f380), size 3 in the palace (FUN_0059ef70),
-    // mask 0x100, 100 rings; FUN_005b2f20 then makes him on that subtile
-    // (mode 1, radius -1); no spot found keeps the one asked.
-    // The guard (object 122, FUN_0059f440): FUN_005b3090(x + 1, y, 0x14b, 1, 0)
-    // -> FUN_005b2a00 (spawn_spot, radius -1: the spot alone). A miss keeps
-    // the one asked.
-    // No spot here depends on the seed: FUN_00545340 draws nothing, and at
-    // radius -1 FUN_005b2a00's one pass steps the room1 seed (+0x6c) three
-    // times for an offset of 0 (rand_below(0), its signs), the asked spot.
-    // ponytail: game.exe makes them as the room comes up (the objects'
-    // inits, gated by a2q4's state), so each make's three steps go on the
-    // room's seed then and units there count; d2d leaves the steps off the
-    // camp room's seed and tests the spot with no crowd.
+    // 121, Jerhyn in the palace and the gate guard by object 122, each here
+    // at its asked spot (Jerhyn's FUN_00545340 spot round it: size 2 by object
+    // 121, size 3 in the palace, mask 0x100, 100 rings) and shown by the World
+    // as the quests stand (World::show_palace). Their makes, as the room comes
+    // up and the quest allows, are the objects' inits (objgroups.cpp
+    // palace_init): the spot tried on the room's seed with the units there,
+    // the unit's draws on the game seed.
     for (const auto& unit : level->units) {
         if (id != d2d::rules::level_ids::kLutGholein || unit.type != d2d::rules::unit_type::kObject || (unit.id != 121 && unit.id != 122)) continue;
         auto add = [&](int hc_idx, int at_x, int at_y, int palace, int size) {
             if (std::size_t(hc_idx) >= game_data.mon_bin.size()) return;
             auto npc = game_data.mon_npc[game_data.mon_bin[std::size_t(hc_idx)]];
             if (npc.code.empty()) return;
-            if (size > 0) {
+            if (size > 0)
                 if (const auto spot = level->free_area(at_x, at_y, size, 0x100, 100)) std::tie(at_x, at_y) = *spot;
-                npc.x = (float(at_x) + 0.5f) / 5;
-                npc.y = (float(at_y) + 0.5f) / 5;
-            } else {
-                const int guard_row = int(game_data.mon_bin[std::size_t(hc_idx)]);
-                const int guard_room = room_of(*level, (float(at_x) + 0.5f) / 5, (float(at_y) + 0.5f) / 5);
-                if (guard_room >= 0 && std::size_t(guard_room) < level->rooms.size()) {
-                    Spawning::LevelState rooms_in_play;
-                    rooms_in_play.rooms_up.assign(level->rooms.size(), false);
-                    rooms_in_play.rooms_up[std::size_t(guard_room)] = true;
-                    rooms_in_play.room_seeds.assign(level->rooms.size(), d2d::rules::Rng{});
-                    const std::uint32_t room_seed = std::size_t(guard_room) < level->room1_seeds.size() ? level->room1_seeds[std::size_t(guard_room)]
-                                                                                                        : level->rooms[std::size_t(guard_room)].seed;
-                    rooms_in_play.room_seeds[std::size_t(guard_room)] = d2d::rules::Rng{ room_seed };
-                    const Crowd crowd;
-                    int spot_x = at_x, spot_y = at_y;
-                    if (spawn_spot(game_data, *level, crowd, &rooms_in_play, guard_row, at_x, at_y, -1, guard_room, spot_x, spot_y)) {
-                        at_x = spot_x;
-                        at_y = spot_y;
-                    }
-                }
-                npc.x = (float(at_x) + 0.5f) / 5;
-                npc.y = (float(at_y) + 0.5f) / 5;
-            }
+            npc.x = (float(at_x) + 0.5f) / 5;
+            npc.y = (float(at_y) + 0.5f) / 5;
             npc.palace = palace;
             level->npcs.push_back(std::move(npc));
         };

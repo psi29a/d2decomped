@@ -15,6 +15,7 @@
 #include <drops.hpp>
 #include <level_ids.hpp>
 #include <mon_equip.hpp>
+#include <monster_ids.hpp>
 #include <monsters.hpp>
 #include <montypes.hpp>
 #include <object_ids.hpp>
@@ -71,6 +72,8 @@ struct ObjectRooms {
     d2d::rules::Rng seed;                               // the room's (room1 +0x6c)
     d2d::rules::Rng game;                               // the game seed (game +0xd0): a step per unit made
     std::array<std::uint8_t, 96> game_quests{};         // Spawning's
+    bool tombs_open = false;                             // Spawning's
+    int tombs_state = 0;                                 // Spawning's
     bool orb_smashed = false;                            // Spawning's
     bool wanderer_seen = false;                          // Spawning's
     std::bitset<128> superuniques;                      // made (game +0x1d30)
@@ -990,6 +993,40 @@ struct ObjectRooms {
         npc_from(row, unit, walks);
     }
     // The NPC of MonStats `row` where monster() made it last, else at the unit's spot.
+    // a2q4's palace objects in Lut Gholein as their room comes up (quests-act2.md "Jerhyn and the palace gate",
+    // rules::palace_spots for the gates). InitFn 18 (object 121, FUN_0059f380): Jerhyn (201) by it, its
+    // FUN_00545340 spot (size 2, mask 0x100, 100 rings) then FUN_005b2f20 radius -1. InitFn 19 (object 122,
+    // FUN_0059f440): the guard (331) a subtile east (FUN_005b3090 -> FUN_005b2a00, radius -1), then Jerhyn in the
+    // palace (FUN_0059ef70: x - 10 or x + 15, y - 3; FUN_00545340 size 3; FUN_005b2f20 radius -1, else radius 2).
+    // Each make is a unit's (made(): its footprint, a game seed step, its look's draws), its spot try on the seed
+    // of the room holding it (put: three steps at radius -1). The NPC is the one the level holds for that spot
+    // (Npc::palace, World::show_palace shows it as the quest goes on); a miss keeps its asked spot unmade.
+    void palace_init(int init, const d2d::drlg::Unit& unit) {
+        const auto spots = d2d::rules::palace_spots(game_quests, tombs_open, tombs_state);
+        const auto make = [&](int hc_idx, int palace, int at_x, int at_y, int size, bool retry) {
+            if (std::size_t(hc_idx) >= game_data.mon_bin.size()) return;
+            const int row = int(game_data.mon_bin[std::size_t(hc_idx)]);
+            if (size > 0)
+                if (const auto spot = level.free_area(at_x, at_y, size, 0x100, 100)) std::tie(at_x, at_y) = *spot;
+            for (std::size_t holder = 0; holder < level.rooms.size(); ++holder)
+                if (const auto& held = level.rooms[holder]; at_x >= held.x * 5 && at_x < (held.x + held.width) * 5 && at_y >= held.y * 5 && at_y < (held.y + held.height) * 5) hand_room = holder;
+            int spot_x = 0, spot_y = 0;
+            const bool placed = put(row, at_x, at_y, -1, false, spot_x, spot_y) || (retry && put(row, at_x, at_y, 2, false, spot_x, spot_y));
+            hand_room.reset();
+            if (!placed) return;
+            auto own = made(row, spot_x, spot_y);
+            for (auto& npc : level.npcs)
+                if (npc.palace == palace) {
+                    npc.x = (float(spot_x) + 0.5f) / 5;
+                    npc.y = (float(spot_y) + 0.5f) / 5;
+                    npc.seed = own;
+                }
+        };
+        if (init == 18 && spots.outside) make(d2d::rules::monster_ids::kJerhyn, 1, unit.x, unit.y, 2, false);
+        if (init != 19) return;
+        if (spots.guard) make(d2d::rules::monster_ids::kPalaceGuard, 4, unit.x + 1, unit.y, 0, false);
+        if (spots.palace) make(d2d::rules::monster_ids::kJerhyn, spots.palace_west ? 2 : 3, unit.x + (spots.palace_west ? -10 : 15), unit.y - 3, 3, true);
+    }
     void npc_from(std::size_t row, const d2d::drlg::Unit& unit, bool walks) {
         if (!game_data.mon_is_npc[row] || game_data.mon_npc[row].code.empty()) return;
         auto npc = game_data.mon_npc[row];
@@ -1052,6 +1089,7 @@ struct ObjectRooms {
                 // when the game's first player has seen him (Spawning::wanderer_seen).
                 // His walk: ai/act3.cpp's DarkWanderer.
                 if (init == 43 && !wanderer_seen) { auto east = unit; east.x += 7; monster_or_npc(0x170, east, 0, false); }
+                if (init == 18 || init == 19) palace_init(init, unit);
                 // Harrogath's markers (a new game's quest records): InitFn 71 (FUN_00587840,
                 // object 543, record 0x1f) Larzuk (0x1ff), rules::larzuk_marker: FUN_00545340's
                 // spot round it (size 2, mask 0x100, 100 rings; none: no Larzuk), then once,
@@ -1317,6 +1355,8 @@ void ObjectRooms::load(Spawning& spawning, std::size_t room_index) {
     rescue_cages = spawning.rescue_cages;
     tomb_symbols = spawning.tomb_symbols;
     game_quests = spawning.game_quests;
+    tombs_open = spawning.tombs_open;
+    tombs_state = spawning.tombs_state;
     orb_smashed = spawning.orb_smashed;
     wanderer_seen = spawning.wanderer_seen;
     larzuk_made = spawning.marker_records.larzuk_made;

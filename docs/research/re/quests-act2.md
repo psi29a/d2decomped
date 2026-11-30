@@ -79,7 +79,12 @@ d2d: `rules::palace_spots` (quests.hpp, tests/test_quests.cpp); Lut
 Gholein builds every candidate (`Npc::palace` 1..4) and
 `World::show_palace` shows them as the quest bits stand.
 It reads the game's flags (`World::game_bits`) and record 13's state
-(`tombs.state`). Ponytail: FUN_00545340's spot search is the nearest free
+(`tombs.state`). The makes themselves are the objects' inits as their room
+comes up (`objgroups.cpp` `palace_init`, gated by `Spawning::game_quests`,
+`tombs_open`, `tombs_state`). Each spot is tried on the seed of the room
+holding it, with that room's units (`FUN_005b2a00`: three steps at radius -1;
+Jerhyn in the palace again at radius 2), and the unit is made off the game
+seed (`tests/game/test_palace_makes.cpp`). Ponytail: FUN_00545340's spot search is the nearest free
 spot.
 
 ## Act 2's opening (a2q0.cpp, record 7, quest 8)
