@@ -772,6 +772,7 @@ struct ClientSession {
     int   panel_tohit_class = 0x13, panel_behit_class = 0x13;
     std::uint32_t now_ms = 0;              // this frame's ms (devctl)   // shrines / chests used: when
     bool  player_walked = false;           // `walking` as of the last frame
+    bool skip_draw = false;                // a lockstep step frame: run it, don't draw it (lockstep.hpp)
     bool alt_held = false;                 // devctl `debug alt on`: "Show Items" held
     bool pad_show_items = false;           // a skill slot bound to Show Items is held this frame
     StateClock state_clock;                // when each unit's states were first seen (their cast overlays)

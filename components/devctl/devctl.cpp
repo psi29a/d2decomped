@@ -108,6 +108,7 @@ struct Channel::Impl {
     Native       client_fd = kNone;
     std::string  rx_buf;
     std::string  path;
+    bool         deferred = false;
     std::unordered_map<std::string, Handler> verbs;
 
     void close_client() {
@@ -116,6 +117,7 @@ struct Channel::Impl {
             client_fd = kNone;
         }
         rx_buf.clear();
+        deferred = false;
     }
 };
 
@@ -134,7 +136,15 @@ void Channel::on(std::string verb, Handler handler) {
     impl_->verbs[std::move(verb)] = std::move(handler);
 }
 
+void Channel::defer() { impl_->deferred = true; }
+
 bool Channel::active() const noexcept { return impl_->listen_fd != kNone; }
+
+void Channel::reply(const std::string& text) {
+    if (!impl_->deferred) return;
+    impl_->deferred = false;
+    if (impl_->client_fd != kNone) write_all(impl_->client_fd, text);
+}
 
 void Channel::listen(const std::string& path) {
     if (path.empty()) return;
@@ -205,7 +215,7 @@ void Channel::pump() {
         // (SHUT_WR) after sending a batch, they still expect replies before
         // the server tears the fd down.
         std::size_t newline;
-        while (impl_->client_fd != kNone &&
+        while (impl_->client_fd != kNone && !impl_->deferred &&
                (newline = impl_->rx_buf.find('\n')) != std::string::npos) {
             std::string line = impl_->rx_buf.substr(0, newline);
             impl_->rx_buf.erase(0, newline + 1);
@@ -228,7 +238,7 @@ void Channel::pump() {
                     if (reply.empty() || reply.back() != '\n') reply += '\n';
                 }
             }
-            write_all(impl_->client_fd, reply);
+            if (!impl_->deferred) write_all(impl_->client_fd, reply);
         }
         // 64 KB is generous for a text protocol; anything larger is a bug.
         if (impl_->client_fd != kNone && impl_->rx_buf.size() > 64 * 1024) {
@@ -237,7 +247,7 @@ void Channel::pump() {
         }
         // Only tear the fd down AFTER the buffered lines have been dispatched
         // and their replies flushed — the client already stopped writing.
-        if (remote_eof && impl_->client_fd != kNone) {
+        if (remote_eof && impl_->client_fd != kNone && !impl_->deferred) {
             impl_->close_client();
         }
     }
@@ -259,6 +269,24 @@ void Channel::pump() {
             impl_->client_fd = client;
         }
     }
+}
+
+// Lockstep idle: sleep until the listener or the client has input, or timeout_ms pass.
+void Channel::wait(int timeout_ms) {
+#ifdef _WIN32
+    WSAPOLLFD fds[2];
+    ULONG count = 0;
+#else
+    pollfd fds[2];
+    nfds_t count = 0;
+#endif
+    if (impl_->listen_fd != kNone) fds[count++] = {impl_->listen_fd, POLLIN, 0};
+    if (impl_->client_fd != kNone) fds[count++] = {impl_->client_fd, POLLIN, 0};
+#ifdef _WIN32
+    if (count) (void)::WSAPoll(fds, count, timeout_ms);
+#else
+    if (count) (void)::poll(fds, count, timeout_ms);
+#endif
 }
 
 void Channel::close() {
