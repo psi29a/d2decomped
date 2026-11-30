@@ -13,6 +13,7 @@
 #include <fight.hpp>
 #include <gamedata.hpp>
 #include <level.hpp>
+#include <rules.hpp>
 #include <skills.hpp>
 #include <test_data.hpp>
 #include <world.hpp>
@@ -43,6 +44,21 @@ int main() try {
         return fight.monster_foe(monster, 1000).fighter.res;
     };
     const auto immune = foe_res(kImmune), high = foe_res(kNinetySeven), low = foe_res(kLow);
+    // Its magic resistance (ResMa: FUN_0057be00's row 4, stat 0x25) the same, and a monster's magic blow takes it:
+    // 95 lets 5 % of a 100-point magic field through.
+    {
+        test.monster(kNinetySeven, "ninetyseven").diff[0].res[1] = 95;
+        Monster struck;
+        struck.type = kNinetySeven; struck.stats.hit_points = struck.hit_points = 1000; struck.mode = "NU";
+        const auto defender = fight.monster_foe(struck, 1000).fighter;
+        assert(defender.res_magic == 95);
+        d2d::rules::MonStats attacker;
+        attacker.elements[0] = { 4, 100, 100, 100, 0, "A1" };
+        d2d::rules::Rng rng{ 1 };
+        const auto taken = d2d::rules::monster_blow(defender, 1, d2d::rules::Motion::standing, attacker, false, rng, false, true, true);
+        std::printf("magic 95: %d of 100 through\n", taken.element_dealt[4]);
+        assert(taken.element_dealt[4] == 5);
+    }
     std::printf("immune %d %d %d %d, high %d %d %d %d, low fire %d\n", immune[0], immune[1], immune[2], immune[3], high[0], high[1], high[2], high[3], low[0]);
     assert(immune[0] == 100 && immune[1] == 120 && immune[2] == 75 && immune[3] == 0);
     assert(high[0] == 97 && high[1] == 99 && high[2] == 96 && high[3] == 95);

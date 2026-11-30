@@ -233,7 +233,7 @@ enum StatId { kStr = 0, kEne = 1, kDex = 2, kVit = 3, kStatPts = 4, kSkillPts = 
               kDamagePercent = 25, kManaRecovery = 26,
               kManaRecoveryBonus = 27, kStaminaRecoveryBonus = 28, kLastExperience = 29, kNextExperience = 30,
               kArmorClass = 31, kArmorClassVsMissile = 32, kArmorClassVsHandToHand = 33,
-              kNormalDamageReduction = 34, kMagicDamageReduction = 35, kDamageResist = 36, kMagicResist = 37,
+              kNormalDamageReduction = 34, kMagicDamageReduction = 35, kDamageResist = 36, kMagicResist = 37, kMaxMagicResist = 38,
               kFireResist = 39, kLightningResist = 41, kColdResist = 43, kPoisonResist = 45,
               kFireMinDamage = 48, kFireMaxDamage = 49, kLightningMinDamage = 50, kLightningMaxDamage = 51,
               kMagicMinDamage = 52, kMagicMaxDamage = 53, kColdMinDamage = 54, kColdMaxDamage = 55, kColdLength = 56,

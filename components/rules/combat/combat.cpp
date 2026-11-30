@@ -95,6 +95,15 @@ std::pair<int, int> player_to_hit(const Fighter& fighter, const Target& target, 
     return { std::max(int(std::int64_t(attack) * (100 + fighter.ar_pct + swing_ar_pct) / 100), 1), defense };
 }
 
+// FUN_005c3540 stores a player's (and a hireling's) curse or aura value whole; FUN_0057be00 then takes the unit's total
+// stat (FUN_00625480: every state's list in it), adds the penalty, floors at -100 and caps at 75 + the max (95 at most):
+// the lowering counts before the cap.
+void add_resist(Fighter& fighter, std::size_t element, int value) {
+    if (fighter.res_monster && value < 0 && fighter.res_base[element] >= 100) value /= 5;
+    fighter.res_total[element] += value;
+    fighter.res[element] = std::clamp(fighter.res_total[element], -100, fighter.res_max[element]);
+}
+
 // Builds the Fighter from the worn weapon / shield, the summed item stats
 // (`sum`: everything worn and carried; `weapon_sum`: the weapon and what's
 // socketed in it), the character's stats and class; defense and
@@ -215,7 +224,10 @@ Fighter make_fighter(const Tables& tables, const d2d::d2s::Item* weapon, const d
     fighter.def_melee = int(stat(kArmorClassVsHandToHand)); fighter.def_missile = int(stat(kArmorClassVsMissile));
     fighter.dodge = int(stat(kPassiveDodge)); fighter.avoid = int(stat(kPassiveAvoid)); fighter.evade = int(stat(kPassiveEvade));
     fighter.dr_pct = int(std::min<std::int64_t>(stat(kDamageResist), 50)); fighter.dr_flat = int(stat(kNormalDamageReduction)); fighter.mdr = int(stat(kMagicDamageReduction));
-    fighter.res = res;
+    fighter.res = fighter.res_total = res;
+    // Magic (the resist table 0x732980's row 4: stat 37, its max 38, no pierce): FUN_0057be00 gives a player no
+    // difficulty penalty on it and caps it at 75 + its max (95 at most), -100 the least.
+    fighter.res_magic = int(std::clamp<std::int64_t>(stat(kMagicResist), -100, std::min<std::int64_t>(75 + stat(kMaxMagicResist), 95)));
     fighter.absorb_pct = { int(stat(kAbsorbFirePercent)), int(stat(kAbsorbLightningPercent)), int(stat(kAbsorbColdPercent)), 0, int(stat(kAbsorbMagicPercent)) };
     fighter.absorb_flat = { int(stat(kAbsorbFire)), int(stat(kAbsorbLightning)), int(stat(kAbsorbCold)), 0, int(stat(kAbsorbMagic)) };
     fighter.thorns = int(stat(kAttackerTakesDamage)); fighter.thorns_light = int(stat(kAttackerTakesLightningDamage)); fighter.thorns_pct = int(stat(kThornsPercent));
@@ -625,9 +637,9 @@ int open_wounds_fine(int clvl, bool special) {
 // from is put back through them: the flat reduction first, then the resistance, a field under 0
 // kept and summed (0057bf80). What a blow carries that no field accounts for (a record built
 // without them: Corpse Explosion, a Fire Golem's burn) is taken from as it stands, as the shield
-// used to take everything. The state cast later runs first (FUN_005c0ad0: Fight::absorb). Magic has
-// no percent resistance on a monster blow here (monster_blow), so its field goes through the flat
-// reduction only. A field the shield did not touch keeps monster_blow's value, which has the same
+// used to take everything. The state cast later runs first (FUN_005c0ad0: Fight::absorb). Magic goes
+// through the flat reduction and its own resistance (stat 0x25, FUN_0057be00's row 4) as the elements
+// do. A field the shield did not touch keeps monster_blow's value, which has the same
 // order (reduction, resistance, a negative kept in the total).
 void energy_shield_blows(std::span<StruckBlow> blows, EnergyShield& shield) {
     constexpr std::array<int, 4> kElementOrder{ 0, 1, 2, 4 };
@@ -650,8 +662,8 @@ void energy_shield_blows(std::span<StruckBlow> blows, EnergyShield& shield) {
             const int field = part.raw * 256;
             const int cut = shield.take(field);
             if (cut <= 0) continue;
-            const int fine = elemental_fine(field - cut, blow.mdr * 256, part.res, type != 4, part.abs_pct, part.abs_flat);
-            part.took = elemental_took(field - cut, blow.mdr * 256, part.res, type != 4, part.abs_pct, part.abs_flat);
+            const int fine = elemental_fine(field - cut, blow.mdr * 256, part.res, true, part.abs_pct, part.abs_flat);
+            part.took = elemental_took(field - cut, blow.mdr * 256, part.res, true, part.abs_pct, part.abs_flat);
             total += fine - part_fine(part);
             if (type != 4) {
                 blow.elemental = std::max(blow.elemental + (std::max(fine, 0) >> 8) - part.dealt, 0);
@@ -1244,10 +1256,10 @@ Taken monster_blow(const Fighter& defender, int dlvl, Motion motion, const MonSt
         if (pair_pct != 100) taken.element_raw[std::size_t(type)] = pair_scaled(taken.element_raw[std::size_t(type)] * 256) >> 8;   // 200 / 400: whole points stay whole
         const int roll = taken.element_raw[std::size_t(type)];
         if (roll <= 0) continue;
-        const int fine = elemental_fine(roll * 256, defender.mdr * 256, type != 4 ? defender.res[std::size_t(type)] : 0, type != 4,
+        const int fine = elemental_fine(roll * 256, defender.mdr * 256, type != 4 ? defender.res[std::size_t(type)] : defender.res_magic, true,
                                         defender.absorb_pct[std::size_t(type)], defender.absorb_flat[std::size_t(type)]);
         taken.element_fine[std::size_t(type)] = fine;
-        taken.element_took[std::size_t(type)] = elemental_took(roll * 256, defender.mdr * 256, type != 4 ? defender.res[std::size_t(type)] : 0, type != 4,
+        taken.element_took[std::size_t(type)] = elemental_took(roll * 256, defender.mdr * 256, type != 4 ? defender.res[std::size_t(type)] : defender.res_magic, true,
                                                                defender.absorb_pct[std::size_t(type)], defender.absorb_flat[std::size_t(type)]);
         taken.element_dealt[std::size_t(type)] = std::max(fine, 0) >> 8;
         if (type != 4) taken.elemental += taken.element_dealt[std::size_t(type)];

@@ -38,6 +38,7 @@
 #include <format>
 #include <functional>
 #include <iterator>
+#include <map>
 #include <optional>
 #include <span>
 #include <string>
@@ -527,13 +528,14 @@ auto Fight::world(bool in_moor, std::uint32_t now_ms, float elapsed, const Crowd
                 foes.push_back(player_foe(now_ms));
                 foes.push_back(merc_foe(now_ms));
             }
-            monster_auras(foes, now_ms);
             for (auto& side : sides) {
                 act_as(*side.hero);
                 side.pets = foes.size();
                 for (auto& pet : actor->pets) foes.push_back(pet_foe(pet));
                 for (std::size_t k = side.pets; k < foes.size(); ++k) foes[k].a3q5_done = zealots_spare();
             }
+            // A boss's enemy aura takes the pets too: FUN_00554200 puts a summon on its owner's side (FUN_0058f0d0).
+            monster_auras(foes, now_ms);
             // With Confuse or Attract about, every monster is a foe too, after
             // the players' lists (lists 8 / 9, FUN_005dd0b0 mode 5's units),
             // hit as a player is (combat.md). Its death drops; the player
@@ -798,7 +800,8 @@ auto Fight::monster_foe(Monster& monster, std::uint32_t now_ms) -> Foe {
         fighter.dr_pct = target.res[0];       // its physical resistance (FUN_0057bf80's percent, as player_blow's res[0])
         // Its elements' resistances as they are: FUN_0057be00 floors a monster's at -100 with no upper cap (a player's is
         // capped at 75 + its max, 95 at most), 100 or more immune (combat.md "Resists", tools/emu/sk_resist.py).
-        for (std::size_t k = 0; k < 4; ++k) fighter.res[k] = std::max(target.res[2 + k], -100);
+        for (std::size_t k = 0; k < 4; ++k) { fighter.res_total[k] = target.res[2 + k]; fighter.res[k] = std::max(fighter.res_total[k], -100); }
+        fighter.res_magic = std::max(target.res[1], -100);               // magic: the same, no cap
         const auto& type_info = game_data->monsters.types[std::size_t(monster.type)];
         Foe foe{ monster.unit.x, monster.unit.y, monster.stats.level, monster.targetable() && monster.mode != "DT", monster.unit.walking, fighter };
         foe.size = type_info.size; foe.threat = type_info.threat; foe.monster = &monster; foe.id = monster.id; foe.room_stamp = monster.unit.room_stamp;
@@ -1153,14 +1156,40 @@ auto Fight::hurt_side(std::span<Foe> side, std::uint32_t now_ms) -> void {
 // Holy Freeze's slow is the player's stats (update_fighters).
 auto Fight::monster_auras(std::vector<Foe>& foes, std::uint32_t now_ms) -> void {
         for (auto& monster : monsters) monster.aura_dmg = monster.aura_th = monster.aura_rate = 0;
-        for (auto& aura_monster : monsters) {
+        // Each aura's reach (its aurarange, subtiles -> cells), worked out once.
+        std::vector<float> reach(monsters.size(), -1.0f);
+        for (std::size_t index = 0; index < monsters.size(); ++index) {
+            const auto& aura_monster = monsters[index];
             if (!aura_monster.alive() || !aura_monster.aura || !near_players(aura_monster.unit.x, aura_monster.unit.y)) continue;
+            if (const auto* skill = game_data->skills.get(aura_monster.aura)) {
+                const d2d::rules::CalcEnv env{ [](int) { return 0; }, [](int) { return 0; }, [](int) { return 0; }, aura_monster.stats.level, &rng };
+                reach[index] = float(d2d::rules::eval_calc(game_data->skills, skill->aurarange, env, skill->id, aura_monster.aura_lvl)) / 5;
+            }
+        }
+        const auto reaches = [&](std::size_t index, float x, float y) {
+            return reach[index] >= 0 && std::hypot(x - monsters[index].unit.x, y - monsters[index].unit.y) <= reach[index];
+        };
+        // A unit holds one stat list per aura state (FUN_005cedc0 -> FUN_0056e970): a higher level replaces it, an equal
+        // one renews it, a lower one is refused, so of two bosses' same enemy aura over a foe only the highest (the
+        // first at a tie: the same values) counts. The pulses stay each caster's own.
+        std::vector<std::map<std::string, std::pair<int, std::size_t>>> holder(foes.size());
+        for (std::size_t index = 0; index < monsters.size(); ++index) {
+            const auto* skill = reach[index] >= 0 ? game_data->skills.get(monsters[index].aura) : nullptr;
+            if (!skill || skill->srvdofunc == ServerDoFunction::kFriendlyAura) continue;
+            const std::string state = skill->auratarget.empty() ? std::to_string(skill->id) : skill->auratarget;
+            for (std::size_t at = 0; at < foes.size(); ++at) {
+                if (!foes[at].alive || !reaches(index, foes[at].x, foes[at].y)) continue;
+                const auto [held, fresh] = holder[at].try_emplace(state, monsters[index].aura_lvl, index);
+                if (!fresh && monsters[index].aura_lvl > held->second.first) held->second = { monsters[index].aura_lvl, index };
+            }
+        }
+        for (std::size_t index = 0; index < monsters.size(); ++index) {
+            auto& aura_monster = monsters[index];
+            if (reach[index] < 0) continue;
             const auto* skill = game_data->skills.get(aura_monster.aura);
-            if (!skill) continue;
             const d2d::rules::CalcEnv env{ [](int) { return 0; }, [](int) { return 0; }, [](int) { return 0; }, aura_monster.stats.level, &rng };
             auto val = [&](const d2d::rules::Calc& calc_row) { return d2d::rules::eval_calc(game_data->skills, calc_row, env, skill->id, aura_monster.aura_lvl); };
-            const float radius = float(val(skill->aurarange)) / 5;                     // subtiles -> cells
-            auto in_range = [&](float x, float y) { return std::hypot(x - aura_monster.unit.x, y - aura_monster.unit.y) <= radius; };
+            auto in_range = [&](float x, float y) { return reaches(index, x, y); };
             if (skill->srvdofunc == ServerDoFunction::kFriendlyAura) {
                 for (auto& monster : monsters)
                     if (monster.alive() && in_range(monster.unit.x, monster.unit.y))
@@ -1171,14 +1200,16 @@ auto Fight::monster_auras(std::vector<Foe>& foes, std::uint32_t now_ms) -> void 
                         }
                 continue;
             }
-            for (auto& foe : foes) {
-                if (!foe.alive || !in_range(foe.x, foe.y)) continue;
+            const std::string state = skill->auratarget.empty() ? std::to_string(skill->id) : skill->auratarget;
+            for (std::size_t at = 0; at < foes.size(); ++at) {
+                auto& foe = foes[at];
+                if (const auto held = holder[at].find(state); held == holder[at].end() || held->second.second != index) continue;
                 for (std::size_t i = 0; i < skill->aurastat.size(); ++i) {
                     const int value = val(skill->aura_calc[i]);
                     switch (skill->aurastat[i]) {
-                        case 39: foe.fighter.res[0] += value; break;                         // fireresist
-                        case 41: foe.fighter.res[1] += value; break;                         // lightresist
-                        case 43: foe.fighter.res[2] += value; break;                         // coldresist
+                        case 39: d2d::rules::add_resist(foe.fighter, 0, value); break;       // fireresist: on the total, then the cap
+                        case 41: d2d::rules::add_resist(foe.fighter, 1, value); break;       // lightresist
+                        case 43: d2d::rules::add_resist(foe.fighter, 2, value); break;       // coldresist
                         case 171: foe.fighter.defense += foe.fighter.defense * value / 100; break;   // skill_armor_percent
                         default: break;
                     }

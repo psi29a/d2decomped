@@ -61,6 +61,7 @@ std::int64_t life_after(World& world, const Case& one, std::uint32_t now, int ge
     armor.slot = s::body_location::kTorso;
     constexpr std::array<int, 3> kResistStats{ 39, 41, 43 };   // fire, lightning, cold (the stat after each: its maximum)
     for (std::size_t k = 0; k < 3; ++k) armor.props.push_back({ .stat = kResistStats[k], .value = int(one.res[k]) });
+    armor.props.push_back({ .stat = s::kMagicResist, .value = int(one.res[3]) });
     armor.props.push_back({ .stat = s::kMagicDamageReduction, .value = int(one.mdr) });
     if (gear_life > 0) armor.props.push_back({ .stat = s::kMaxLife, .value = gear_life });
     constexpr std::array<int, 4> kPercent{ s::kAbsorbFirePercent, s::kAbsorbLightningPercent, s::kAbsorbColdPercent, s::kAbsorbMagicPercent };
@@ -93,18 +94,19 @@ std::int64_t life_after(World& world, const Case& one, std::uint32_t now, int ge
 // the max (120 of 100) brought down to it by a heal (100 minus 40 = 60); 8: three fields at once, the percent stopping at 40 (an
 // Iron Wolf's class); 9: a 60 % absorb stopping at 40, max life 50, dead; 10: a one-point life, a flat absorb heals a blow it takes whole; 11: a life with a fraction (90.5) that the heal does not cap keeps it (90.5 + 2 - 8 = 84.5).
 const std::vector<std::pair<std::string, std::int64_t>> kPins = {
-    { "0 23040 100 0 0 0 0 0 0 20 0 0 0 0 0 338 1 1 2 100", 5120 },
-    { "1 15360 100 0 0 0 0 40 0 0 0 10 0 0 0 271 1 1 0 40", 18432 },
-    { "2 15360 100 0 50 0 0 30 0 0 0 20 0 0 0 359 1 1 0 100", 20480 },
-    { "3 12800 100 0 0 0 0 0 0 20 0 0 0 0 0 338 1 1 2 100", 0 },
-    { "4 25600 100 0 0 0 0 0 0 20 0 0 0 0 0 561 2 1 2 50 1 2 50", 7680 },
-    { "5 10240 100 3 0 0 0 0 0 0 36 0 0 0 0 560 1 1 4 2", 10240 },
-    { "6 23168 100 0 0 0 0 0 0 20 0 0 0 0 0 338 1 1 2 100", 5120 },
-    { "7 30720 100 0 0 0 0 0 0 20 0 0 0 0 0 359 1 1 2 50", 15360 },
-    { "8 17920 100 0 0 0 0 40 40 40 40 5 5 5 5 271 1 3 0 30 1 30 2 30", 15616 },
-    { "9 7680 50 0 0 0 0 0 0 60 0 0 0 0 0 561 1 1 2 100", 0 },
-    { "10 256 100 0 0 0 0 0 0 0 0 0 0 20 0 560 1 1 2 10", 2816 },
-    { "11 23168 100 0 0 0 0 0 0 20 0 0 0 0 0 338 1 1 2 10", 21632 },
+    { "0 23040 100 0 0 0 0 0 0 0 20 0 0 0 0 0 338 1 1 2 100", 5120 },
+    { "1 15360 100 0 0 0 0 0 40 0 0 0 10 0 0 0 271 1 1 0 40", 18432 },
+    { "2 15360 100 0 50 0 0 0 30 0 0 0 20 0 0 0 359 1 1 0 100", 20480 },
+    { "3 12800 100 0 0 0 0 0 0 0 20 0 0 0 0 0 338 1 1 2 100", 0 },
+    { "4 25600 100 0 0 0 0 0 0 0 20 0 0 0 0 0 561 2 1 2 50 1 2 50", 7680 },
+    { "5 10240 100 3 0 0 0 0 0 0 0 36 0 0 0 0 560 1 1 4 2", 10240 },
+    { "6 23168 100 0 0 0 0 0 0 0 20 0 0 0 0 0 338 1 1 2 100", 5120 },
+    { "7 30720 100 0 0 0 0 0 0 0 20 0 0 0 0 0 359 1 1 2 50", 15360 },
+    { "8 17920 100 0 0 0 0 0 40 40 40 40 5 5 5 5 271 1 3 0 30 1 30 2 30", 15616 },
+    { "9 7680 50 0 0 0 0 0 0 0 60 0 0 0 0 0 561 1 1 2 100", 0 },
+    { "10 256 100 0 0 0 0 0 0 0 0 0 0 0 20 0 560 1 1 2 10", 2816 },
+    { "11 23168 100 0 0 0 0 0 0 0 20 0 0 0 0 0 338 1 1 2 10", 21632 },
+    { "12 25600 200 0 0 0 0 90 0 0 0 0 0 0 0 0 338 1 1 4 40", 23040 },   // magic resist 90 capped at 75, as a player's (FUN_0057be00)
 };
 
 }   // namespace

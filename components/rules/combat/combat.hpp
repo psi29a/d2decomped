@@ -93,6 +93,15 @@ struct Fighter {
     // The gear's absorb by element type (0 fire, 1 lightning, 2 cold, 4 magic; stats 142..149): percent, and flat in whole points.
     std::array<int, 5> absorb_pct{}, absorb_flat{};
     std::array<int, 4> res{};                       // fire, lightning, cold, poison, %
+    int res_magic = 0;                              // magic resist (stat 37), % (a player's capped: make_fighter)
+    // Each one's total (the penalty in) before the -100 floor and the cap, and the cap: FUN_0057be00 floors and caps the
+    // unit's total stat, so a curse's or aura's lowering counts before the cap (add_resist). make_fighter: `res`, no cap.
+    static constexpr int kNoResCap = 1 << 20;
+    std::array<int, 4> res_total{}, res_max{ kNoResCap, kNoResCap, kNoResCap, kNoResCap };
+    // A monster (a pet, a monster foe): FUN_005c3540 takes a fifth of a lowering (toward 0) of a resistance whose base
+    // (`res_base`: no state in it) is 100 or more; a player or a hireling keeps it whole.
+    bool res_monster = false;
+    std::array<int, 4> res_base{};
     int plr = 0;                                    // poison length reduced, % (stat 110 + the difficulty's penalty, at most 75)
     bool half_freeze = false, cannot_freeze = false; // stats 118 / 153
     int thorns = 0, thorns_light = 0;               // attackers take (melee)
@@ -105,6 +114,9 @@ struct Fighter {
 // bytes, low quality's 3/4 and ethereal's 3/2 (`thrown`: the throw pair).
 // `fresh`: made this game, not loaded since (FUN_005c2d40's rule for a low one); `throwable` its ItemTypes Throwable.
 std::pair<int, int> weapon_base_damage(int min_byte, int max_byte, bool low, bool ethereal, bool thrown, bool fresh = false, bool throwable = false);
+
+// A state's resistance stat on the fighter (a curse, an aura, a shrine): onto the total, then the floor and the cap.
+void add_resist(Fighter& fighter, std::size_t element, int value);
 
 // Builds the Fighter from the worn weapon / shield, the summed item stats (`sum`.
 Fighter make_fighter(const Tables& tables, const d2d::d2s::Item* weapon, const d2d::d2s::Item* shield,
@@ -255,7 +267,7 @@ int cyclone_take(int& pool, int field);
 int absorbed_fine(int field, int pct, int flat);
 // FUN_0057bf80 on an elemental or magic field in 256ths after the absorb: one at or under 0 is stored as 0; else the flat magic
 // reduction comes off FIRST (and may leave it under 0, which is stored and summed), then the resistance on what is still above 0
-// (magic has none on a monster blow here: `resist` false).
+// (magic's own too, stat 0x25: FUN_0057be00's row 4; `resist` false skips it, as a caller with no resistance may).
 int elemental_fine(int field, int mdr_fine, int res, bool resist, int abs_pct = 0, int abs_flat = 0);
 // What the absorb took off that same field (elemental_fine without it less elemental_fine with it), in 256ths, signed.
 int elemental_took(int field, int mdr_fine, int res, bool resist, int abs_pct, int abs_flat);

@@ -260,6 +260,7 @@ PanelStats panel_stats(const GameData& game_data, const d2d::d2s::Header& header
         const auto cap = std::min<std::int64_t>(75 + sum[std::size_t(kRes[i] + 1)], 95);
         panel.res[std::size_t(i)] = std::clamp<std::int64_t>(sum[std::size_t(kRes[i])] + penalty, -100, cap);
         panel.res_cap[std::size_t(i)] = cap;
+        panel.res_raw[std::size_t(i)] = sum[std::size_t(kRes[i])] + penalty;
     }
     return panel;
 }

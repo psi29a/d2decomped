@@ -107,6 +107,10 @@ auto Fight::merc_fighter() const -> d2d::rules::Fighter {
         for (std::size_t k = 0; k < 4; ++k)
             res[k] = int(std::clamp<std::int64_t>(actor->merc_st.resist + sum[std::size_t(kResStat[k])] + penalty, -100, std::min<std::int64_t>(75 + sum[std::size_t(kResStat[k] + 1)], 95)));
         auto fighter = d2d::rules::make_fighter(game_data->rules, weapon, shield, sum, weapon_sum, stats, gains, int(defense), res);
+        for (std::size_t k = 0; k < 4; ++k) {                              // its totals and caps, for a monster's aura (monster_auras)
+            fighter.res_total[k] = int(actor->merc_st.resist + sum[std::size_t(kResStat[k])] + penalty);
+            fighter.res_max[k] = int(std::min<std::int64_t>(75 + sum[std::size_t(kResStat[k] + 1)], 95));
+        }
         // The merc's gear absorb (stats 142 to 149) is read like its resistances: FUN_0057bf10 and the heal-back FUN_0057a980 read the
         // struck unit's stats whatever its type (FUN_0057c6c0's type-1 test is a MonStats flag the hireling rows pass), so a
         // hireling's absorb gear lowers an elemental or magic blow and heals it by what it took (Fight::hurt_side).
