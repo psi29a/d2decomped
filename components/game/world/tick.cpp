@@ -400,8 +400,11 @@ auto World::tick(std::span<const Order> orders, std::uint32_t now_ms, std::uint3
 // listener's flag 4 toward the speaker) and one the speaker set "not
 // heard" (the speaker's flag 2 toward the listener): C->S 0x15's callback
 // FUN_0054a470 (FUN_0055b300 at 0x54a4bc and 0x54a4cb), before S->C 0x26.
-// ponytail: its FUN_0054a420 skip (either one interacting with a third
-// unit) isn't modelled.
+// Its third skip (FUN_0054a420, asked of both: interacting with a player
+// other than the one asked, FUN_00554100's type 0) never comes in d2d: a
+// type-0 interaction is only FUN_00566e60's (two players in town, from
+// FUN_00548b00 case 0), the start of a trade, and d2d has no trade between
+// players (player-frontier.md, FUN_00566b30).
 auto World::hand_out_announced() -> void {
         if (announced.empty()) return;
         for (auto& player : players)
