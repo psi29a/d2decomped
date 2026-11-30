@@ -1701,9 +1701,9 @@ auto Fight::spot(const d2d::rules::Skill& skill, std::uint32_t now_ms, const Cas
                 const int special = skill.srvdofunc != ServerDoFunction::kCurse ? 0 : skill.auratarget == "dimvision" ? 10 : skill.auratarget == "terror" ? 11 : 0;
                 auto put = [&](std::size_t monster_index) {
                     auto& monster = monsters[monster_index];
-                    // FUN_005c35c0 -> FUN_005c3420 (curses and Taunt): requires MonStats2 mWL (can_walk), not Possessed (bit 0x20), targetable, alive.
+                    // FUN_005c35c0 -> FUN_005c3420 (curses and Taunt): requires MonStats2 mWL (can_walk), not Possessed (bit 0x20), targetable, alive, hostile (not converted).
                     if ((skill.srvdofunc == ServerDoFunction::kCurse || skill.srvdofunc == ServerDoFunction::kTaunt)
-                        && !curse_takes(*game_data, monster)) return;
+                        && (!curse_takes(*game_data, monster) || monster.align == 2)) return;
                     // Taunt (FUN_005d8510 -> FUN_0056e2f0(0xc), FUN_005c35c0): not neutral and swaps_ai lets.
                     if (skill.srvdofunc == ServerDoFunction::kTaunt && (monster.align == 1 || !swaps_ai(*game_data, monster))) return;
                     // Confuse (FUN_005c3d50): evil, hostile, alive, and FUN_0056e2f0's test.
