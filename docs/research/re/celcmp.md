@@ -101,6 +101,7 @@ them); the rest have none. The cel file ones assert with `.\SRC\CelCmp.cpp`.
 
 | Address | What it does |
 |---|---|
+| `FUN_00600c70` | (row, direction count; `ret 0x8`): row is a 32-step direction (0..31), the second argument a direction-count mask; `col = FUN_00517abb(mask)` (0 when the mask is 0, else `bsf(mask) + 1`: the index of the lowest set bit, other bits ignored); the table `0x6e3a20` at `col*32 + row` (32 dwords per column). The 32-step sibling of `FUN_00600c90` (`SHL 0x6`, table `0x6e45a0`, the 64-step table d2d's `missile_direction` uses). No callers. Run `cd tools/emu && .venv/bin/python d2comp_col_lookup.py --exe /path/to/game.exe --mutation-check`; not compared |
 | `FUN_00600f10` | (file, out, a3, a4; `ret 0x10`): needs bit 2 (line 0x2ad). A new version-6 header (line 0x2b1) with the old flags less bits 0..2, the same directions and frames, kind 0; then `0x6e3690[kind]` with ECX = the old file, EDX = the new one. `*out` = the new one; 1 |
 | `FUN_00600fb0` | (file, out, size; `ret 0xc`): needs bit 0 (0x2cb) and version 5 (0x2cc). Makes the frame offsets pointers, sets bit 1, then builds a version-6 copy (line 0x2e3) frame by frame; writes it and its size |
 | `FUN_00601180` | (file, a2; `ret 8`): needs bit 2 (0x322); `FUN_0060d110` for each frame (ECX = the frame, EDX = a2) |
