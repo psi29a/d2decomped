@@ -482,10 +482,17 @@ auto Fight::pets_recap() -> void {
                     if (const int lvl = skill_level(row.id); lvl > 0) cap = std::max(cap, std::max(d2d::rules::eval_calc(game_data->skills, row.petmax, env, row.id, lvl), 1));
             if (cap > 0) caps.emplace_back(summoned_by->pettype, cap);
         }
-        for (const auto& [type, cap] : caps) {
-            auto same = [&](const Pet& pet) { const auto* row = game_data->skills.get(pet.skill); return row && row->pettype == type; };
-            while (std::ranges::count_if(actor->pets, same) > cap) actor->pets.erase(std::ranges::find_if(actor->pets, same));
+        std::vector<std::string_view> types;
+        types.reserve(actor->pets.size());
+        for (const auto& pet : actor->pets) {
+            const auto* row = game_data->skills.get(pet.skill);
+            types.emplace_back(row ? std::string_view(row->pettype) : std::string_view{});
         }
+        std::vector<std::pair<std::string_view, int>> capped;
+        capped.reserve(caps.size());
+        for (const auto& [type, cap] : caps) capped.emplace_back(type, cap);
+        const auto cut = d2d::rules::pets_over_caps(types, capped);
+        for (auto index = cut.rbegin(); index != cut.rend(); ++index) actor->pets.erase(actor->pets.begin() + std::ptrdiff_t(*index));
     }
 
 auto Fight::calc_env() -> d2d::rules::CalcEnv {

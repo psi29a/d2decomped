@@ -354,6 +354,20 @@ PetMove relocated_pet(bool warp, bool range, bool same_level, std::int64_t dista
     return range && same_level && distance_squared <= 0x640 ? PetMove::stay : PetMove::drop;
 }
 
+// FUN_00575850: while a type's count is over its max, its list's head (the
+// oldest, FUN_005747b0) goes (FUN_005750e0(id, 1)).
+std::vector<std::size_t> pets_over_caps(std::span<const std::string_view> types, std::span<const std::pair<std::string_view, int>> caps) {
+    std::vector<std::size_t> out;
+    for (const auto& [type, cap] : caps) {
+        const auto count = std::ranges::count(types, type);
+        auto over = count - std::max(cap, 0);
+        for (std::size_t index = 0; index < types.size() && over > 0; ++index)
+            if (types[index] == type) { out.push_back(index); --over; }
+    }
+    std::ranges::sort(out);
+    return out;
+}
+
 // FUN_0056e520 (Skills.cpp line 0x12ab): a stat list with flags 4 hung on the
 // unit, its attackrate (0x44) the value, then the unit re-rated
 // (FUN_00623f50). SetMode (FUN_00624690 -> FUN_006272e0) frees flags-4 lists

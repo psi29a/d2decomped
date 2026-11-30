@@ -502,6 +502,10 @@ bool knockback_roll(int chance, Rng& seed);
 // within 40 subtiles (squared subtile distance at most 0x640); any other goes.
 enum class PetMove : std::uint8_t { follow, stay, drop };
 PetMove relocated_pet(bool warp, bool range, bool same_level, std::int64_t distance_squared);
+// The pets a cap cuts (FUN_00575850 for each capped type): `types` the
+// pets' PetTypes in list order (oldest first), `caps` each capped type's
+// cap. The indices that go, ascending: a type's oldest past its cap.
+std::vector<std::size_t> pets_over_caps(std::span<const std::string_view> types, std::span<const std::pair<std::string_view, int>> caps);
 // An enemy aura's element for one pulse, in 256ths: min + rand(max - min)
 // on the aura's owner's seed (no draw when max <= min). Every unit the
 // pulse strikes takes this one roll.
