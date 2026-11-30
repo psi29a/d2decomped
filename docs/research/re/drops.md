@@ -338,9 +338,24 @@ the count:
   rolls its stack (above); a new character's comes full, so the Amazon's
   javelins (Weapons.txt maxstack 60) come as 60.
 - A belt item (ItemTypes Beltable, `+0x19`, FUN_0062bad0) goes to the belt
-  (FUN_0055e9b0).
-- Else one with a loc is put there (FUN_00534bb0), or in the inventory
-  when that fails (FUN_00534b30). One with no loc goes to the inventory.
+  (FUN_0055e9b0 with its 5th argument 1, `0x534e17` -> FUN_0063c790 ->
+  FUN_0063c600: a box over a bottom item it matches, else, autobelt, the
+  first empty bottom box, within the worn belt's boxes; none worn, belts
+  row 2), or to the inventory when there's no box (FUN_00534b30,
+  `0x534e31`). Its loc isn't looked at.
+- Else one with a loc is put there (FUN_00534bb0 -> FUN_005606b0 with its
+  5th argument 1, requirements skipped -> FUN_0063de60: its type's
+  BodyLoc1 / 2 is the slot (FUN_0062ed50), nothing is worn there, and a
+  hand's item pairs with the other hand's (FUN_0063dd90 -> FUN_0063dbc0)),
+  or in the inventory when that fails (FUN_00534b30). One with no loc goes
+  to the inventory.
+- The inventory (FUN_00534b30 -> FUN_00560200 in its auto-place mode ->
+  FUN_0063b950): the best free spot of page 0's grid, the class's
+  Inventory.txt row (FUN_00621050 -> the class table at 0x744544), by the
+  search every player's grid uses (FUN_0063b850). Each item is placed
+  before the next is made, so a 1-high one starts from the bottom right
+  (1.14d's scrolls: `tsc` at column 9 row 3, `isc` above it). No room:
+  the item isn't placed (FUN_00534b30's result isn't read).
 - Then an arrow quiver (ItemTypes row 5, `bowq`, FUN_00629bb0) gets
   quantity 250 (`0x534e6b`), or 100 when it has no loc (250 at `0x534e98`,
   then 100 at `0x534ebe`). Any other item gets stat 0x48 (durability) set
@@ -349,7 +364,12 @@ the count:
 
 d2d: `new_character` (components/game/character/character_store.hpp) gives
 a stackable start item its maxstack and a `bowq` 250 / 100, after
-`generate_item`'s roll; `World::start_items` makes them again in the first
+`generate_item`'s roll, and places each as above (`place_start_item`:
+`rules::belt_box`, the slot check, `rules::free_spot` on the class's
+`inv_layout`; `tests/game/test_new_character_places.cpp`). It used to put
+every hp / mp code in the belt (one box each), only `rarm` / `larm` on the
+body and the rest across row 0 one column apiece, and to make one of a
+count of 0; `World::start_items` makes them again in the first
 game, on the game seed with those two record bits
 (`tests/game/test_start_items.cpp`); and each item of the first slot item_singleskill
 at 1 with the start skill as its param: FUN_00534c70 calls FUN_00627150
