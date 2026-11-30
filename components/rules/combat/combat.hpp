@@ -98,6 +98,10 @@ struct Fighter {
     // unit's total stat, so a curse's or aura's lowering counts before the cap (add_resist). make_fighter: `res`, no cap.
     static constexpr int kNoResCap = 1 << 20;
     std::array<int, 4> res_total{}, res_max{ kNoResCap, kNoResCap, kNoResCap, kNoResCap };
+    // A monster (a pet, a monster foe): FUN_005c3540 takes a fifth of a lowering (toward 0) of a resistance whose base
+    // (`res_base`: no state in it) is 100 or more; a player or a hireling keeps it whole.
+    bool res_monster = false;
+    std::array<int, 4> res_base{};
     int plr = 0;                                    // poison length reduced, % (stat 110 + the difficulty's penalty, at most 75)
     bool half_freeze = false, cannot_freeze = false; // stats 118 / 153
     int thorns = 0, thorns_light = 0;               // attackers take (melee)

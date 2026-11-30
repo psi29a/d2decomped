@@ -99,6 +99,7 @@ std::pair<int, int> player_to_hit(const Fighter& fighter, const Target& target, 
 // stat (FUN_00625480: every state's list in it), adds the penalty, floors at -100 and caps at 75 + the max (95 at most):
 // the lowering counts before the cap.
 void add_resist(Fighter& fighter, std::size_t element, int value) {
+    if (fighter.res_monster && value < 0 && fighter.res_base[element] >= 100) value /= 5;
     fighter.res_total[element] += value;
     fighter.res[element] = std::clamp(fighter.res_total[element], -100, fighter.res_max[element]);
 }

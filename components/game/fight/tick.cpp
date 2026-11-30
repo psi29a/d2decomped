@@ -527,13 +527,14 @@ auto Fight::world(bool in_moor, std::uint32_t now_ms, float elapsed, const Crowd
                 foes.push_back(player_foe(now_ms));
                 foes.push_back(merc_foe(now_ms));
             }
-            monster_auras(foes, now_ms);
             for (auto& side : sides) {
                 act_as(*side.hero);
                 side.pets = foes.size();
                 for (auto& pet : actor->pets) foes.push_back(pet_foe(pet));
                 for (std::size_t k = side.pets; k < foes.size(); ++k) foes[k].a3q5_done = zealots_spare();
             }
+            // A boss's enemy aura takes the pets too: FUN_00554200 puts a summon on its owner's side (FUN_0058f0d0).
+            monster_auras(foes, now_ms);
             // With Confuse or Attract about, every monster is a foe too, after
             // the players' lists (lists 8 / 9, FUN_005dd0b0 mode 5's units),
             // hit as a player is (combat.md). Its death drops; the player

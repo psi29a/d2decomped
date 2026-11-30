@@ -121,6 +121,35 @@ int main(int argc, char** argv) try {
     std::printf("under the aura: fire %d\n", player.fighter.res[0]);
     assert(player.fighter.res[0] == 65);
     std::puts("ok: a monster's enemy aura lowers a player foe's fire total, then the cap");
+
+    // A pet is on its owner's side (FUN_00554200 resolves a summon to its owner, FUN_0058f0d0), so the boss's aura
+    // takes it too, as a monster: no cap, and a lowering of a base (its MonStats row's) of 100 or more counts a fifth
+    // (FUN_005c3540). Fire: a base of 50 plus Summon Resist's 50 (not base) takes the whole cut; lightning: a base of 120.
+    test.monster(kZombie, "zombie").diff[0].res = { 0, 0, 50, 120, 0, 0 };
+    Fight::Pet golem;
+    golem.where = &open;
+    golem.monster.type = kZombie; golem.monster.id = 900; golem.monster.stats.hit_points = golem.monster.hit_points = 100;
+    golem.monster.mode = "NU"; golem.monster.unit.x = 8; golem.monster.unit.y = 9;
+    golem.res = { 100, 120, 0, 0 };
+    conviction.aurastat[1] = 41;
+    conviction.aura_calc[1].code = { { d2d::rules::Calc::Const, -85 } };
+    std::vector<Foe> pet_foes{ fight.pet_foe(golem) };
+    fight.monster_auras(pet_foes, 1000);
+    std::printf("pet under the aura: fire %d, lightning %d\n", pet_foes[0].fighter.res[0], pet_foes[0].fighter.res[1]);
+    assert(pet_foes[0].fighter.res[0] == 15 && pet_foes[0].fighter.res[1] == 103);   // 100 - 85; 120 - 85 / 5 (-17)
+    std::puts("ok: a monster's enemy aura on a pet: no cap, a fifth on a base of 100 or more");
+
+    // In the frame: the boss's aura runs over the pet foes as well (a made-up damage pulse, 40 fire, on the pet at fire 100
+    // less the aura's 85: it takes some of it). Before, the pets were added after the aura ran and took none.
+    conviction.etype = 0;
+    conviction.emin = conviction.emax = 40;
+    boss.aura_next = 0;
+    auto& pet = hero.pets.emplace_back(golem);
+    pet.monster.hit_points = pet.monster.stats.hit_points = 1000;
+    fight.world(true, 2000, 0.04f, Crowd{});
+    std::printf("pet after the frame: %d of 1000\n", hero.pets.empty() ? -1 : hero.pets[0].monster.hit_points);
+    assert(!hero.pets.empty() && hero.pets[0].monster.hit_points < 1000);
+    std::puts("ok: the frame's aura takes the pets");
     return 0;
 } catch (const std::exception& error) {
     std::printf("test_aura_resist: %s\n", error.what());
