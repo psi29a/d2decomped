@@ -24,13 +24,13 @@
 
 #include <algorithm>
 #include <cassert>
-#include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <exception>
 #include <filesystem>
 #include <memory>
+#include <span>
 #include <stdexcept>
 #include <vector>
 
@@ -119,7 +119,7 @@ int main() try {
     character.items = made.items;
     character.panel = panel_stats(data, character.header, character.items, character.stats);
     auto world = std::make_unique<World>(&data, -1, -1);
-    world->enter(std::move(character));
+    world->enter(character);
     world->level = &open;
     world->fight.enter(&open);
     world->npc_states = npc_start(open);

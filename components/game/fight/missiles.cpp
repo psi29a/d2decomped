@@ -10,6 +10,7 @@
 #include "inventory.hpp"
 #include "item_text.hpp"
 #include "level.hpp"
+#include "npc.hpp"
 
 #include <ammo.hpp>
 #include <aura_filter.hpp>

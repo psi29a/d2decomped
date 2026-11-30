@@ -286,8 +286,8 @@ int main(int argc, char** argv) try {
         const auto& pal = pals[31];
         const auto first = std::ranges::find_if(tile.pixels, [](std::uint8_t index) { return index != 0; });
         assert(first != tile.pixels.end());
-        const auto at = std::size_t(first - tile.pixels.begin());
-        const int pixel_x = int(at % std::size_t(tile.width)) + 100, pixel_y = int(at / std::size_t(tile.width)) + 100;
+        const auto offset = std::size_t(first - tile.pixels.begin());
+        const int pixel_x = int(offset % std::size_t(tile.width)) + 100, pixel_y = int(offset / std::size_t(tile.width)) + 100;
         const auto pixel_of = [&](int alpha) {
             std::vector<std::uint8_t> framebuffer(std::size_t(kScreenWidth) * kScreenHeight * 4, 0x40);
             blit_dt1_tile(framebuffer, tile, pal, 100, 100, alpha);
