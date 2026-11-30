@@ -294,7 +294,7 @@ auto World::view() const -> View {
     }
 
 auto World::save_header() -> d2d::d2s::Header {
-        stow_held(*game_data, actor->character.items, actor->held);                  // the item in hand goes back first
+        stow_held(*game_data, actor->character.header.cls, actor->character.items, actor->held);                  // the item in hand goes back first
         auto header = actor->character.header;
         if (header.right_skill == std::uint32_t(kResurrectSkill)) header.right_skill = actor->right_before;   // co-op's only: never in a save
         if (header.right_swap == std::uint32_t(kResurrectSkill)) header.right_swap = 0;
