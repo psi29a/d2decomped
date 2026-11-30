@@ -62,6 +62,8 @@ int main() try {
     amp.name = "Amplify Damage";
     amp.auratarget = "amplifydamage";
     amp.auralen.code.push_back({ d2d::rules::Calc::Const, 500 });
+    amp.aurastat[0] = d2d::d2s::kDamageResist;
+    amp.aura_calc[0].code.push_back({ d2d::rules::Calc::Const, -100 });
     data.skills.by_name[amp.name] = kAmp;
 
     Level moor;
@@ -142,6 +144,22 @@ int main() try {
         assert(got_frames == row.want_frames);
         assert(got_refilled == row.want_refilled);
     }
+
+    // Immediate fighter/psum refresh on accepted booster (clears curse penalty before next tick).
+    world.operated.clear();
+    world.actor->boost = {};
+    world.actor->curses[0] = { kAmp, 5, kActionMs + 1000 };
+    world.fight.update_fighters(kStartMs);
+    assert(world.actor->psum[d2d::d2s::kDamageResist] == -100);
+    world.actor->psum[d2d::d2s::kCurseResistance] = 100;
+    world.operate(0, kActionMs, 8);                                     // refused: curse stays, no refresh
+    assert(world.actor->curses[0].skill == kAmp && world.actor->psum[d2d::d2s::kDamageResist] == -100);
+    world.operated.clear();
+    world.actor->psum[d2d::d2s::kCurseResistance] = 0;
+    world.operate(0, kActionMs, 8);                                     // accepted: curse cleared & fighters refreshed
+    assert(world.actor->curses[0].skill < 0);
+    assert(world.actor->psum[d2d::d2s::kDamageResist] == 0);
+    assert(world.actor->psum[d2d::d2s::kFireResist] == 100);
 
     std::printf("shrine curse slot: ok\n");
     return 0;

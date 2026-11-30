@@ -536,15 +536,17 @@ auto World::operate(int npc_index, std::uint32_t now_ms, int force ) -> void {  
         // A booster's state shares the player's 0x20 curse slot (States.txt curse = 1,
         // FUN_0056e970): Stamina Shrine refills stamina before FUN_00582800 (FUN_00583a70,
         // 0x583ac9); then curse_resistance (stat 109) >= 100 refuses the state without
-        // disturbing an existing curse or shrine, else shortens its duration, removes any
-        // prior 0x20 state (calling FUN_00583a40's stamina refill when a stamina shrine
-        // comes off) and installs the new boost.
+        // disturbing an existing curse or shrine, else positive values below 100 shorten
+        // its duration while negative values lengthen it, any prior 0x20 state is removed
+        // (calling FUN_00583a40's stamina refill when a stamina shrine comes off) and the
+        // new boost is installed.
         if (auto boost = d2d::rules::shrine_boost(shrine, actor->player_combat.attack_rating); !boost.empty()) {
             if (shrine.code == 14) stat_values[kStamina] = stat_values[kMaxStamina];
             if (const auto frames = d2d::rules::curse_duration(shrine.duration, int(actor->psum[kCurseResistance]))) {
                 if (shrine_code(actor->boost.shrine) == 14) stat_values[kStamina] = stat_values[kMaxStamina];
                 actor->curses[0] = {};
                 actor->boost = { row, std::move(boost), now_ms + std::uint32_t(*frames) * 40u, actor->next_effect_instance() };
+                fight.update_fighters(now_ms);
             }
         }
         if (const auto sound = d2d::rules::shrine_sound(shrine.code); !sound.empty()) cues.cue(sound, now_ms, object.x, object.y);
