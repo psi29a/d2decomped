@@ -17,6 +17,7 @@
 #include <level.hpp>
 #include <level_ids.hpp>
 #include <rules.hpp>
+#include <uniques.hpp>
 #include <world.hpp>
 
 #include <algorithm>

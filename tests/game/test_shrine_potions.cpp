@@ -18,8 +18,8 @@
 #include <world.hpp>
 
 #include <algorithm>
-#include <cmath>
 #include <cassert>
+#include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -27,7 +27,6 @@
 #include <filesystem>
 #include <memory>
 #include <stdexcept>
-#include <utility>
 
 namespace fs = std::filesystem;
 using namespace d2d::game;
@@ -39,10 +38,10 @@ struct Run {
     Level open;
 };
 
-std::unique_ptr<Run> start(const GameData& data, Character character) {
+std::unique_ptr<Run> start(const GameData& data, const Character& character) {
     auto run = std::make_unique<Run>();
     run->world = std::make_unique<World>(&data, -1, -1);
-    run->world->enter(std::move(character));
+    run->world->enter(character);
     run->open = *data.level(d2d::rules::level_ids::kBloodMoor);
     std::ranges::fill(run->open.walk, std::uint16_t(0));
     run->world->level = &run->open;

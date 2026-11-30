@@ -25,7 +25,6 @@
 #include <exception>
 #include <filesystem>
 #include <stdexcept>
-#include <utility>
 
 namespace fs = std::filesystem;
 using namespace d2d::game;
@@ -46,7 +45,7 @@ int main() try {
     character.items = made.items;
     character.panel = panel_stats(*data, character.header, character.items, character.stats);
     World world(&*data, -1, -1);
-    world.enter(std::move(character));
+    world.enter(character);
     Level open = *data->level(d2d::rules::level_ids::kBloodMoor);
     std::ranges::fill(open.walk, std::uint16_t(0));
     world.level = &open;

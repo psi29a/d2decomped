@@ -4,8 +4,6 @@
 // of its own; load.hpp fills GameData at start.
 #include "gamedata.hpp"
 
-#include "ai.hpp"
-#include "ai/units.hpp"
 #include "cof_anim.hpp"
 #include "game.hpp"
 #include "level.hpp"
