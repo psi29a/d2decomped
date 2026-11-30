@@ -643,7 +643,7 @@ auto Fight::world(bool in_moor, std::uint32_t now_ms, float elapsed, const Crowd
                     foes[side.pets + k].poison = foes[side.pets + k].poison_ticks = 0;   // taken: what's left after the missiles is theirs
                     foes[side.pets + k].knocked_from.reset();
                 }
-                pets_turn(now_ms, elapsed, crowd);
+                pets_turn(now_ms, elapsed, crowd, false);     // their regeneration after the missiles' blows, below
                 // pets_turn may drop pets (and shift the rest): each pet foe's seed back on its own pet, found by
                 // id; one gone is no longer there to strike (CodeRabbit on #815).
                 rebind_pet_foes(std::span(foes).subspan(side.pets), actor->pets);
@@ -772,6 +772,7 @@ auto Fight::world(bool in_moor, std::uint32_t now_ms, float elapsed, const Crowd
                     pet_poisoned(*pet, foe, now_ms);
                     if (foe.knocked_from && pet->monster.alive()) knock_back(pet->monster, foe.knocked_from->first, foe.knocked_from->second, now_ms);
                 }
+                pets_regen(now_ms);                              // after every hit this frame (pets.cpp, FUN_005414d0's order)
             }
         }
         // An item's reanimate rises once this frame's foes, which list each side's pets, are done with.

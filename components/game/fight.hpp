@@ -978,7 +978,9 @@ struct Fight {
     // round the pet, as the player's does round the player (aura_pulse).
     void pet_aura(Pet& pet, std::uint32_t now_ms);
     // The pets' turn, the merc's way.
-    void pets_turn(std::uint32_t now_ms, float elapsed, const Crowd& crowd);
+    void pets_turn(std::uint32_t now_ms, float elapsed, const Crowd& crowd, bool regen = true);
+    // Each pet's own regeneration this frame (its unit event 3), after every hit on it (pets.cpp).
+    void pets_regen(std::uint32_t now_ms);
     // A SkillDamage pet's swing damage and to-hit at its owner's level in the summoning skill now, run each
     // frame before it acts.
     void pet_skill_damage(Pet& pet);

@@ -81,7 +81,12 @@ int skill_class(const d2d::rules::Skill& skill) {
 // next frame), FUN_0063a750 takes the base regeneration off: the rate is the poison's alone, and state 0x34 doesn't
 // stop a falling rate (0x5a695c). A rate of 0 ends the event; life stays 0..max, and at 0 the pet dies. Under a point
 // of life the poison takes nothing in a town or out of a room (`town`: FUN_0061ab00, tools/emu/pet_poison_town.py).
-// ponytail: which runs first in a frame, a pet's hits or its event 3, isn't traced: here the hits (tick.cpp).
+// A hit on it comes first in a frame: FUN_005414d0 runs the event classes 2 (missiles), 0 (players), 1 (monsters)
+// by unit type (0x6e0b9c: player 0, monster 1, object 3, missile 2, item 4), each class's untimed list then its
+// timed bucket, where a node goes at the tail (FUN_005416b0), so in filing order. A missile's hit is a class 2
+// event, ahead of the pet's; a monster's swing was filed at its mode's start, before the pet's event 3 (refiled
+// each frame for the next), unless its action frame is the frame after. The hit refiles event 3 a frame on
+// (pet_hurt), so a pet hit this frame gains nothing (pets_regen runs after the missiles' blows: tick.cpp).
 // Preventheal and open wounds (state 0x34 by stat 117, 0x3e by stat 135) come only from a player's hits
 // (FUN_0057d810, FUN_005bfe60), and a pet's foes in d2d's games are monsters (no hostile players): it keeps neither.
 void pet_regen(const GameData& game_data, Monster& monster, bool town, std::uint32_t now_ms) {
@@ -449,7 +454,13 @@ auto Fight::pet_skill_damage(Pet& pet) -> void {
 // think (its own MonStats AI): every other summon's AI is traced, and
 // Decoy's (Idle, 0x5b0cd0) and Bone Wall's / Prison's (BoneWall,
 // FUN_005e0400) only stand (pet.idle).
-auto Fight::pets_turn(std::uint32_t now_ms, float elapsed, const Crowd& crowd) -> void {
+auto Fight::pets_regen(std::uint32_t now_ms) -> void {
+        for (auto& pet : actor->pets)   // the pet's own room (FUN_00620bb0 on the unit, FUN_0061ab00): one left behind keeps its level's
+            pet_regen(*game_data, pet.monster, !pet.where || d2d::rules::level_ids::is_town(pet.where->id), now_ms);
+    }
+
+// `regen`: each pet's regeneration now (in town, where nothing strikes it); else the caller's, after the missiles.
+auto Fight::pets_turn(std::uint32_t now_ms, float elapsed, const Crowd& crowd, bool regen) -> void {
         for (auto& pet : actor->pets) (void)golem_blast(pet, now_ms);
         // A pet whose time is up dies now (mode 0), so a Bone Prison piece's partydead takes the rest this frame.
         for (auto& pet : actor->pets)
@@ -465,8 +476,7 @@ auto Fight::pets_turn(std::uint32_t now_ms, float elapsed, const Crowd& crowd) -
                 if (skill->srvdofunc == ServerDoFunction::kBladeSentinel) blade_sentinel(*skill, made.level, made.from_x, made.from_y, made.x, made.y, made.caster_level, now_ms);
                 else summon(*skill, made.level, made.x, made.y, now_ms);
             }
-        for (auto& pet : actor->pets)   // the pet's own room (FUN_00620bb0 on the unit, FUN_0061ab00): one left behind keeps its level's
-            pet_regen(*game_data, pet.monster, !pet.where || d2d::rules::level_ids::is_town(pet.where->id), now_ms);
+        if (regen) pets_regen(now_ms);
         std::vector<Monster> born;                                         // what the revived ones' thinks make (a nest's young)
         for (auto& pet : actor->pets) {
             auto& monster = pet.monster;
