@@ -14,6 +14,7 @@ add_library(game STATIC
     ai/act3.cpp
     ai/act4.cpp
     ai/act5.cpp
+    ai/search.cpp
     character/character.cpp
     character/character_store.cpp
     client_ask.cpp

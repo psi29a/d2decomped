@@ -516,6 +516,34 @@ auto Fight::seed_missiles(std::size_t from) -> void {
         for (std::size_t k = from; k < missiles.size(); ++k) seed_made(missiles[k]);
     }
 
+// A town NPC's A1 at its action frame (FUN_005a7670 -> FUN_005a6d50: no skill set, so its MonStats MissA1,
+// FUN_0063e6b0) through FUN_0056ecb0 with skill 0 at level MonsterSkillBonus + 1, as a monster's MissA1 (ai.cpp
+// monster_update): Flavie's rogue1 (MonStats 266). It's hers (alignment 2: MonStats Align 1), so it strikes the
+// monsters hostile to her (missiles_update), and a kill is no player's (Fight::killed with no credit: FUN_0057e7b0).
+// Its blow carries her A1 damage at SrcDamage / 128 (0 on stock data: the row's own 1) as her stats make it.
+// Her unit id stands apart from the monsters' (kNpcOwner + her index).
+auto Fight::npc_shot(const Npc& npc, int npc_index, float x, float y, float to_x, float to_y, std::uint32_t now_ms) -> void {
+        constexpr int kNpcOwner = 0x40000000;
+        const auto& types = game_data->monsters.types;
+        if (npc.hc_idx < 0 || std::size_t(npc.hc_idx) >= types.size()) return;
+        const auto& type_info = types[std::size_t(npc.hc_idx)];
+        const auto fired = type_info.miss_a1.empty() ? game_data->missiles.end() : game_data->missiles.find(type_info.miss_a1);
+        if (fired == game_data->missiles.end()) return;
+        const auto& missile_info = fired->second;
+        const int lvl = d2d::rules::monster_skill_level(1, game_difficulty);
+        d2d::rules::Rng scratch = npc.seed;                 // her stats were made with her: the roll here moves no seed
+        const auto stats = d2d::rules::monster_stats(game_data->monsters, npc.hc_idx, game_difficulty, scratch);
+        const float aim_x = to_x - x, aim_y = to_y - y, distance = std::max(std::hypot(aim_x, aim_y), 0.01f);
+        const float speed = missile_speed(missile_info, lvl);
+        auto& shot = missiles.emplace_back();
+        shot.info = &missile_info; shot.x = x; shot.y = y; shot.velocity_x = aim_x / distance * speed; shot.velocity_y = aim_y / distance * speed;
+        shot.dir = missile_facing(x, y, aim_x, aim_y); shot.born = now_ms; shot.dies = now_ms + std::uint32_t(missile_info.range) * 40;
+        shot.level = lvl; shot.aim_at = { to_x, to_y }; shot.owner = kNpcOwner + npc_index;
+        shot.owner_align = d2d::rules::unit_alignment(type_info.align);
+        shot.src = monster_shot_stats(missile_info, stats, true, false, false, lvl);
+        seed_missiles(missiles.size() - 1);
+    }
+
 // The record FUN_0064b860 makes as the missile is (FUN_0064ac60 puts it on): a row taking the weapon's
 // damage (SrcDamage, +0x12d, over 0) rolls its crit on the caster's seed (0x64bad3) with the weapon's
 // mastery; the row's +0x12e owner branch (0x64bd15, no mastery) isn't d2d's.

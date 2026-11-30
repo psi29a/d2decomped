@@ -102,6 +102,7 @@ struct UnitState {
     std::uint16_t says = 0;           // string id over its head (a shrine's message), 0 none
     std::vector<std::pair<float, float>> path;   // the route being followed, cells
     d2d::rules::NpcBrain brain;       // a town NPC's AI commands (town_npcs.hpp)
+    int shot_at = -1;                 // a town NPC's A1 target (a monster id) till its action frame shoots: Flavie's arrow
 };
 
 // The units (the player, the merc, NPCs, monsters near) as game.exe's
