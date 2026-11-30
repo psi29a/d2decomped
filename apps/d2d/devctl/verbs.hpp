@@ -135,7 +135,9 @@ void register_game_verbs(d2d::devctl::Channel& channel, Window& win, Screen& scr
     });
     channel.on("key", [&](const std::vector<std::string>& args) {
         if (args.size() < 2) return std::string("err key <name>\n");
-        const SDL_Keycode key = SDL_GetKeyFromName(args[1].c_str());
+        SDL_Keycode key = SDL_GetKeyFromName(args[1].c_str());
+        // A name with a space as underscores (`key AC_Back`, Android's Back).
+        if (key == SDLK_UNKNOWN) { std::string spaced = args[1]; std::ranges::replace(spaced, '_', ' '); key = SDL_GetKeyFromName(spaced.c_str()); }
         if (key == SDLK_UNKNOWN) return std::string("err unknown key\n");
         for (auto type : { SDL_EVENT_KEY_DOWN, SDL_EVENT_KEY_UP }) {
             SDL_Event event{};
@@ -356,6 +358,7 @@ void register_game_verbs(d2d::devctl::Channel& channel, Window& win, Screen& scr
              + " character_panel=" + std::to_string(session.char_open)
              + " quests=" + std::to_string(session.quest_log.open)
              + " touch_page=" + std::to_string(session.touch_input.alternate)
+             + " touch_last=" + (session.last_device == touch::LastDevice::Touch ? "1" : "0")
              + " touch_aiming=" + std::to_string(session.touch_input.aiming)
              + " touch_item_finger=" + std::to_string(session.touch_item_finger)
              + " touch_skill=" + std::to_string(session.touch_input.preview.skill)
