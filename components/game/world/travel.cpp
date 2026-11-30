@@ -404,57 +404,124 @@ auto World::make_corpse(std::uint32_t now_ms) -> void {
         actor->corpses.push_back(std::move(corpse));
     }
 
-// Taking one's corpse (FUN_0057fb70): its experience back, each item to
-// its slot when that's free (FUN_00562f30), its requirements met
-// (FUN_0062eaf0: rules::can_wear) and held with the other hand's
-// (FUN_0055f2d0: its own slot taken and the other side free, it goes
-// there, rules::corpse_slot), else to the inventory; what doesn't fit
-// stays on it.
-
-// The body slots in order, 1..12 (FUN_00562f30's walk). It goes once
-// it's empty.
+// Taking one's corpse (FUN_0057fb70): its experience back, then FUN_00562f30
+// in two phases. Phase 1 repeats body slots 1..12 while one moved: an item
+// short of its requirements (FUN_0062eaf0: rules::can_wear) stays on the corpse
+// for the next pass so a later slot's +Str/+Dex can unlock it; one whose
+// requirements pass goes to its slot (or the other side's, rules::corpse_slot,
+// paired with the other hand's: FUN_0055f2d0), else straight to the inventory
+// (FUN_005600a0). Phase 2 walks whatever remains (still-unwearable worn items
+// and any cursor item): auto-equip (FUN_00562e00) and belt (FUN_0062bad0 /
+// FUN_0063c790) first while one moved, then the inventory grid; what doesn't
+// fit stays on the corpse. The corpse goes once it's empty.
 auto World::take_corpse_items(std::size_t corpse_index, std::uint32_t now_ms) -> void {
         using namespace d2d::d2s;
+        namespace body = d2d::d2s::body_location;
         auto& corpse = actor->corpses[corpse_index];
         actor->character.stats.values[kExp] += corpse.exp;
         corpse.exp = 0;
         const auto& layout = game_data->inv_layout[std::size_t(actor->character.header.cls % 7)];
-        std::ranges::stable_sort(corpse.items, {}, [](const Item& item) { return item.location == d2d::d2s::item_location::kEquipped ? item.slot : 100; });
-        for (auto item_it = corpse.items.begin(); item_it != corpse.items.end();) {
-            namespace body = d2d::d2s::body_location;
-            const auto worn_in = [&](int slot) { return std::ranges::find_if(actor->character.items, [&](const Item& worn_item) { return worn_item.location == d2d::d2s::item_location::kEquipped && worn_item.slot == slot; }); };
-            const int slot = item_it->slot, base_slot = slot >= body::kRightArmSwitch ? slot - (body::kRightArmSwitch - body::kRightArm) : slot;
-            const auto worn_by = wearer(*game_data, actor->character.header.cls, actor->character.items, actor->character.stats);
-            // FUN_00562f30: its requirements (FUN_0062eaf0), then FUN_0055f2d0: its slot,
-            // or the other side's when only its own is taken, paired with the other hand's.
-            const auto other = d2d::rules::other_side(slot);
-            const bool taken = worn_in(slot) != actor->character.items.end(), other_taken = other && worn_in(other) != actor->character.items.end();
-            const int to_slot = d2d::rules::corpse_slot(slot, taken, other_taken);
-            bool fits = slot >= body::kFirst && slot <= body::kLeftArmSwitch && to_slot > 0
-                        && d2d::rules::can_wear(game_data->rules, *item_it, base_slot, worn_by, required_level(*game_data, *item_it, worn_by.cls));
-            if (fits && (base_slot == body::kRightArm || base_slot == body::kLeftArm))
-                if (const auto paired = worn_in(d2d::rules::other_side(to_slot)); paired != actor->character.items.end()) fits = d2d::rules::hands_ok(game_data->rules, *item_it, *paired, worn_by);
-            if (fits) {
-                item_it->slot = to_slot;
-                actor->character.items.push_back(std::move(*item_it));
-                d2d::rules::wield_enters(game_data->rules, actor->character.items, actor->character.items.back());   // FUN_00562f30 -> FUN_0063d1d0
-                d2d::rules::replenish_arm(game_data->rules, actor->character.items.back());   // 0x563139 / 0x563142
-                item_it = corpse.items.erase(item_it);
-                continue;
-            }
-            std::optional<Item> held_item = *item_it;
-            held_item->location = d2d::d2s::item_location::kStored;
-            d2d::rules::replenish_arm(game_data->rules, *held_item);   // 0x563018 / 0x563022, once FUN_005600a0 has placed it
+        const auto worn_in = [&](int slot) {
+            return std::ranges::find_if(actor->character.items, [&](const Item& worn_item) {
+                return worn_item.location == item_location::kEquipped && worn_item.slot == slot;
+            });
+        };
+        const auto put_inventory = [&](const Item& src, bool replenish) -> bool {
+            std::optional<Item> held_item = src;
+            held_item->location = item_location::kStored;
+            held_item->slot = 0;
+            if (replenish) d2d::rules::replenish_arm(game_data->rules, *held_item);   // 0x563018 / 0x563022, once FUN_005600a0 has placed it
             std::vector<const Item*> inv;
-            for (const auto& x : actor->character.items) if (x.location == d2d::d2s::item_location::kStored && x.panel == d2d::d2s::item_panel::kInventory) inv.push_back(&x);
+            for (const auto& carried : actor->character.items)
+                if (carried.location == item_location::kStored && carried.panel == item_panel::kInventory) inv.push_back(&carried);
             const auto [width, height] = d2d::rules::item_size(game_data->rules, held_item->code);
-            if (const auto [column, row] = d2d::rules::free_spot(game_data->rules, inv, layout.cols, layout.rows, width, height, true); column >= 0
-                && d2d::rules::put_in_grid(game_data->rules, actor->character.items, held_item, d2d::d2s::item_panel::kInventory, layout.cols, layout.rows, column, row)) {
-                item_event(item_it->code, now_ms);                                                                     // FUN_005600a0's event 4
-                item_it = corpse.items.erase(item_it);
-                continue;
+            if (const auto [column, row] = d2d::rules::free_spot(game_data->rules, inv, layout.cols, layout.rows, width, height, true);
+                column >= 0
+                && d2d::rules::put_in_grid(game_data->rules, actor->character.items, held_item, item_panel::kInventory, layout.cols, layout.rows, column, row)) {
+                item_event(src.code, now_ms);                                          // FUN_005600a0's event 4
+                return true;
             }
-            ++item_it;
+            return false;
+        };
+        // Phase 1 (0x562f70..0x563179): body slots 1..12, repeated while one moved.
+        for (bool moved = true; moved;) {
+            moved = false;
+            for (int slot = body::kFirst; slot <= body::kLeftArmSwitch; ++slot) {
+                const auto item_it = std::ranges::find_if(corpse.items, [&](const Item& item) {
+                    return item.location == item_location::kEquipped && item.slot == slot;
+                });
+                if (item_it == corpse.items.end()) continue;
+                const int base_slot = slot >= body::kRightArmSwitch ? slot - (body::kRightArmSwitch - body::kRightArm) : slot;
+                const auto worn_by = wearer(*game_data, actor->character.header.cls, actor->character.items, actor->character.stats);
+                // 0x562fa5 (FUN_0062eaf0): defer unwearable items to the next pass instead of dumping them into inventory.
+                if (!d2d::rules::can_wear(game_data->rules, *item_it, base_slot, worn_by, required_level(*game_data, *item_it, worn_by.cls))) continue;
+                // 0x562fed (FUN_0055f2d0): its slot, or the other side's when only its own is taken, paired with the other hand's.
+                const auto other = d2d::rules::other_side(slot);
+                const bool taken = worn_in(slot) != actor->character.items.end();
+                const bool other_taken = other && worn_in(other) != actor->character.items.end();
+                const int to_slot = d2d::rules::corpse_slot(slot, taken, other_taken);
+                bool fits = to_slot > 0;
+                if (fits && (base_slot == body::kRightArm || base_slot == body::kLeftArm))
+                    if (const auto paired = worn_in(d2d::rules::other_side(to_slot)); paired != actor->character.items.end())
+                        fits = d2d::rules::hands_ok(game_data->rules, *item_it, *paired, worn_by);
+                if (fits) {
+                    item_it->slot = to_slot;
+                    const std::string code = item_it->code;
+                    actor->character.items.push_back(std::move(*item_it));
+                    if (to_slot <= body::kLast) d2d::rules::wield_enters(game_data->rules, actor->character.items, actor->character.items.back());   // 0x5630fa -> FUN_0063d1d0 (active gear only)
+                    item_event(code, now_ms);                                                                                                       // 0x563130: FUN_00543d80
+                    d2d::rules::replenish_arm(game_data->rules, actor->character.items.back());                                                     // 0x563139 / 0x563142
+                    corpse.items.erase(item_it);
+                    moved = true;
+                    continue;
+                }
+                if (put_inventory(*item_it, true)) {
+                    corpse.items.erase(item_it);
+                    moved = true;
+                }
+            }
+        }
+        // Phase 2 (0x56319d..0x563335): remaining items (still-unwearable worn gear and
+        // any cursor item) try auto-equip (FUN_00562e00) and belt (FUN_0062bad0 /
+        // FUN_0063c790) while one moves, then the inventory grid (FUN_005600a0).
+        for (int inv_phase = 0; inv_phase <= 1 && !corpse.items.empty();) {
+            bool moved = false;
+            for (auto item_it = corpse.items.begin(); item_it != corpse.items.end();) {
+                const auto worn_by = wearer(*game_data, actor->character.header.cls, actor->character.items, actor->character.stats);
+                if (const int slot = d2d::rules::auto_equip_slot(game_data->rules, actor->character.items, *item_it, worn_by,
+                                                                 required_level(*game_data, *item_it, worn_by.cls));
+                    slot > 0) {
+                    item_it->location = item_location::kEquipped;
+                    item_it->panel = 0;
+                    item_it->slot = slot;
+                    item_it->column = 0;
+                    item_it->row = 0;
+                    actor->character.items.push_back(std::move(*item_it));
+                    d2d::rules::wield_enters(game_data->rules, actor->character.items, actor->character.items.back());   // FUN_00562e00 -> FUN_0063d1d0
+                    item_it = corpse.items.erase(item_it);
+                    moved = true;
+                    continue;
+                }
+                const int boxes = game_data->belts[std::size_t(belt_index(*game_data, actor->character.items))].boxes;
+                if (const int box = d2d::rules::belt_box(game_data->rules, actor->character.items, *item_it, boxes); box >= 0) {
+                    item_it->location = item_location::kBelt;
+                    item_it->panel = 0;
+                    item_it->slot = 0;
+                    item_it->column = box;
+                    item_it->row = 0;
+                    actor->character.items.push_back(std::move(*item_it));
+                    item_it = corpse.items.erase(item_it);
+                    moved = true;
+                    continue;
+                }
+                if (inv_phase != 0 && put_inventory(*item_it, false)) {
+                    item_it = corpse.items.erase(item_it);
+                    moved = true;
+                    continue;
+                }
+                ++item_it;
+            }
+            if (!moved) ++inv_phase;
         }
         settle_requirements(*game_data, actor->character);   // FUN_00562f30 -> FUN_0055dbc0
         if (corpse.items.empty()) actor->corpses.erase(actor->corpses.begin() + std::ptrdiff_t(corpse_index));
