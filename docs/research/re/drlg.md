@@ -1541,8 +1541,8 @@ status, links +0x1c / +0xe8; FUN_0061b210 moves it).
   room is tried); the cursor stays on the room after the last one looked
   at and `+0x98` goes to 0 (`0x61b9c0..0x61b9fa`). After an arrival's
   room1s the first status-2 room comes up on the 6th client frame, then
-  one each 5 (d2d: `player_moved` fills `Spawning::client_ring`,
-  `step_client_ring` each frame, `test_client_ring`; an empty list still
+  one each 5 (d2d: `player_moved` fills each act's `Spawning::client_rings`,
+  `step_client_ring` syncs and steps each active act each frame, `test_client_ring`; an empty list still
   clears `+0x98`, as the walk meets only the list's own node at act
   `+0x278`; `tools/emu/client_ring.py --mutation-check` runs FUN_0061b920
   on made-up lists against a copy of `step_client_ring`). The server never does: its room1s
