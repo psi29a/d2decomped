@@ -593,12 +593,13 @@ void draw_level_buttons(std::vector<std::uint8_t>& framebuffer, const Scene& sce
     button(buttons.skills_x, 0xf93, buttons.skills_down && over_skills_button(buttons.skills_x, mouse_x, mouse_y));
 }
 
-// FUN_00497cf0: FUN_004f6480(cel, x, bottom, -1, 1, 0), in the act's palette.
+// FUN_00497cf0: FUN_004f6480(cel, x, bottom, -1, 1, 0), in the act's palette:
+// draw mode 1, half over what's there (the PL2 50 % table).
 void draw_durability_icons(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const std::vector<d2d::rules::DurabilityIcon>& icons) {
     const auto& pal = scene.act_pal.entries().empty() ? scene.pal : scene.act_pal;
     for (const auto& icon : icons)
         if (icon.frame >= 0 && icon.frame < int(scene.duro_icon.frames_per_direction()))
-            blit_at_anchor(framebuffer, scene.duro_icon.frame(0, std::uint32_t(icon.frame)), pal, icon.x, icon.bottom);
+            blit_half_at_anchor(framebuffer, scene.duro_icon.frame(0, std::uint32_t(icon.frame)), pal, icon.x, icon.bottom);
 }
 
 // FUN_00497c50: FUN_004f6480(cel, x, bottom, -1, 5, 0), drawn as it is.

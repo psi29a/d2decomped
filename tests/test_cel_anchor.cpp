@@ -7,6 +7,7 @@
 // y + offset_y - height + 1. Cases from tools/emu/cel_anchor.py.
 #include "common.hpp"
 
+#include <blend.hpp>
 #include <dc6.hpp>
 #include <palette.hpp>
 
@@ -44,6 +45,27 @@ int main() try {
         assert(top == sample.top && bottom == sample.bottom);
         assert(top < 0 || left == sample.left);
     }
+
+    // blit_half_at_anchor (draw mode 1): the same spot, half over the screen's colour, index 0 left as it is.
+    d2d::dc6::Frame frame;
+    frame.width = 2;
+    frame.height = 3;
+    frame.offset_x = 5;
+    frame.offset_y = -4;
+    frame.pixels = { 1, 0, 1, 1, 1, 1 };
+    std::vector<std::uint8_t> framebuffer(std::size_t(screen_w) * d2d::client::kScreenHeight * 4, 0x40);
+    d2d::client::blit_half_at_anchor(framebuffer, frame, pal, 100, 200);
+    const auto half = d2d::palette::blend(d2d::palette::Blend::kAlpha50, { 0x40, 0x40, 0x40, 0xFF }, pal[1]);
+    assert(half.r > 0x40 && half.r < pal[1].r);
+    std::size_t mixed = 0;
+    for (int row = 0; row < int(d2d::client::kScreenHeight); ++row)
+        for (int column = 0; column < screen_w; ++column) {
+            const auto* pixel = &framebuffer[(std::size_t(row) * std::size_t(screen_w) + std::size_t(column)) * 4];
+            const bool drawn = row >= 194 && row <= 196 && (column == 105 || (column == 106 && row != 194));
+            assert(pixel[0] == (drawn ? half.r : 0x40) && pixel[1] == (drawn ? half.g : 0x40) && pixel[2] == (drawn ? half.b : 0x40));
+            mixed += drawn ? 1 : 0;
+        }
+    assert(mixed == 5);
     return 0;
 } catch (const std::exception& error) {
     std::fprintf(stderr, "%s\n", error.what());

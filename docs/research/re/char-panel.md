@@ -513,7 +513,8 @@ type 0x33 (`FUN_00629bb0`; ItemTypes row 51 is `shld`), and state 2 at
 head 1, torso 4, belt 2, feet 3, gloves 0; right hand 10 with a quiver,
 else 7 with a shield, else 6; left hand 9, 5, 8 the same way. Quivers
 have no durability in 1.14d's tables, so 9 and 10 never draw: a quiver
-in the left hand shows frame 8. Drawn (`FUN_004f6480`, colour -1, mode 1)
+in the left hand shows frame 8. Drawn (`FUN_004f6480`, colour -1, mode 1:
+half over what's there, `blit_half_at_anchor`)
 by the bottom-left at x = width − 0x3c (`0x71146c`), bottom 0x6e; with
 the automap up (UI 10, `FUN_004538d0`) at bottom 0x8c, or 0xb7 when
 `FUN_0047a560` finds a player hostile to us. Checked against game.exe by

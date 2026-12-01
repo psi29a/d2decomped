@@ -2,6 +2,7 @@
 // Definitions for common.hpp: sprite blits, the test pattern.
 #include "common.hpp"
 
+#include <blend.hpp>
 #include <dc6.hpp>
 #include <palette.hpp>
 
@@ -46,6 +47,24 @@ void blit_at_anchor(std::vector<std::uint8_t>& framebuffer,
     const int x = anchor_x + frame.offset_x;
     const int y = anchor_y + frame.offset_y - int(frame.height) + 1;
     blit_sprite(framebuffer, frame, pal, x, y);
+}
+
+void blit_half_at_anchor(std::vector<std::uint8_t>& framebuffer,
+                         const d2d::dc6::Frame& frame,
+                         const d2d::palette::Palette& pal,
+                         int anchor_x, int anchor_y) {
+    const int left = anchor_x + frame.offset_x;
+    const int top = anchor_y + frame.offset_y - int(frame.height) + 1;
+    const int screen_w = fb_width(framebuffer);
+    for (int row = 0; row < int(frame.height); ++row)
+        for (int column = 0; column < int(frame.width); ++column) {
+            const int pixel_x = left + column, pixel_y = top + row;
+            const auto index = frame.pixels[std::size_t(row) * frame.width + std::size_t(column)];
+            if (index == 0 || pixel_x < 0 || pixel_x >= screen_w || pixel_y < 0 || pixel_y >= int(kScreenHeight)) continue;
+            auto* pixel = &framebuffer[(std::size_t(pixel_y) * std::size_t(screen_w) + std::size_t(pixel_x)) * 4];
+            const auto mixed = d2d::palette::blend(d2d::palette::Blend::kAlpha50, { pixel[0], pixel[1], pixel[2], 0xFF }, pal[index]);
+            pixel[0] = mixed.r; pixel[1] = mixed.g; pixel[2] = mixed.b;
+        }
 }
 
 void blit_additive(std::vector<std::uint8_t>& framebuffer,

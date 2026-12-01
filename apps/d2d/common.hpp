@@ -94,6 +94,12 @@ void blit_at_anchor(std::vector<std::uint8_t>& framebuffer,
                     const d2d::palette::Palette& pal,
                     int anchor_x, int anchor_y);
 
+// The same, half over what's there (draw mode 1: the PL2 50 % table).
+void blit_half_at_anchor(std::vector<std::uint8_t>& framebuffer,
+                         const d2d::dc6::Frame& frame,
+                         const d2d::palette::Palette& pal,
+                         int anchor_x, int anchor_y);
+
 // Additive blit — D2's fire assets are drawn with TRANS_ADDITIVE. When a
 // PL2 is available we resolve through Blizzard's authored
 // MaxComponentBlend[fg][bg] table, which returns the palette index
