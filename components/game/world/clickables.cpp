@@ -95,13 +95,21 @@ auto World::object_events_frame(std::uint32_t now_ms) -> void {
         object_events.erase(object_events.begin() + std::ptrdiff_t(index));
         const auto& object = level->npcs[std::size_t(event.npc)];
         const std::uint32_t at_ms = now_ms - event.due < kTickMs ? event.due : now_ms;
+        // Its drops land round who stands here (Loot::standing; the tick sets its own later).
+        const auto timed_round = [&] {
+            const Crowd crowd = crowd_now();
+            const auto* was_standing = std::exchange(loot.standing, &crowd);
+            const bool made = object_round(object, at_ms);
+            loot.standing = was_standing;
+            return made;
+        };
         if (object.operate_fn != d2d::rules::operate_fn::kBurningSoul) {
-            if (!fight.remote_monsters) object_round(object, at_ms);
+            if (!fight.remote_monsters) timed_round();
             continue;
         }
         const auto state = doors.find({ level, event.npc });
         const auto step = d2d::rules::soul_event(state == doors.end() ? 0 : state->second.mode, event.count, int(object.frames[3]),
-                                                 [&] { soul_burn(object); }, [&] { return object_round(object, at_ms); });
+                                                 [&] { soul_burn(object); }, [&] { return timed_round(); });
         if (step.mode >= 0) set_door_mode(event.npc, step.mode, at_ms);
         if (step.next_frames) {
             event.due = at_ms + std::uint32_t(step.next_frames) * kTickMs;

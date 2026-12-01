@@ -26,6 +26,8 @@
 #include <cstdlib>
 #include <exception>
 #include <filesystem>
+#include <tuple>
+#include <utility>
 
 namespace fs = std::filesystem;
 using namespace d2d::game;
@@ -100,6 +102,27 @@ int main() try {
         most = ground.size();
     }
     assert(most > 0);
+    // Someone on its first landing spot: the same round lands beside them.
+    const auto drop_spot = [&](std::uint32_t seed, const std::pair<float, float>* stood) {
+        stand_by(one_stash, stash);
+        if (stood) std::tie(world.actor->player.x, world.actor->player.y) = *stood;
+        stash.seed = d2d::rules::Rng{ seed };
+        world.operate(0, start);
+        world.object_events_frame(start + 35 * kTickMs);
+        assert(!ground.empty() && !world.loot.standing);
+        return std::pair{ ground[0].x, ground[0].y };
+    };
+    std::uint32_t dropping = 0;
+    do {
+        stand_by(one_stash, stash);
+        stash.seed = d2d::rules::Rng{ ++dropping };
+        world.operate(0, start);
+        world.object_events_frame(start + 35 * kTickMs);
+    } while (ground.empty());
+    const std::pair<float, float> away{ stash.x + 4.f, stash.y };
+    const auto free_spot = drop_spot(dropping, &away);
+    const auto taken_spot = drop_spot(dropping, &free_spot);
+    assert(taken_spot != free_spot);
     std::printf("OK: a stash drops 35 frames after it's opened\n");
 
     // A soul: 90 in 100 its round and mode 5 (shut still when nothing drops), else it burns.
