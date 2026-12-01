@@ -2768,16 +2768,27 @@ bool auto_belt(const Tables& tables, std::vector<d2d::d2s::Item>& items, int id,
 }
 
 bool stacks_with(const d2d::d2s::Item& one, const d2d::d2s::Item& other) {
+    using namespace d2d::d2s;
     const auto plain = [](int quality) { return quality != 0 && (quality < 4 || quality > 9); };
-    return one.code == other.code && one.quality == other.quality && one.qsub == other.qsub && one.ethereal == other.ethereal &&
-           plain(one.quality) && one.sockets == 0 && other.sockets == 0;
+    if (one.code != other.code || one.quality != other.quality || one.qsub != other.qsub || one.ethereal != other.ethereal
+        || !plain(one.quality) || one.sockets != 0 || other.sockets != 0)
+        return false;
+    const auto stat_sum = [](const Item& item, int stat) {
+        int sum = 0;
+        for (const auto& prop : item.props)
+            if (prop.stat == stat) sum += prop.value;
+        return sum;
+    };
+    // FUN_0062c850 (0x62c916..0x62c9c5): compare damage stats 0x15..0x18 and 0x9f..0xa0.
+    for (const int stat : { kMinDamage, kMaxDamage, kSecondaryMinDamage, kSecondaryMaxDamage, kThrowMinDamage, kThrowMaxDamage })
+        if (stat_sum(one, stat) != stat_sum(other, stat)) return false;
+    return true;
 }
 
 Pickup pick_up(const Tables& tables, std::vector<d2d::d2s::Item>& items, d2d::d2s::Item& item, int cols, int rows, int boxes,
                const Wearer* wearer, int required_level) {
     using d2d::d2s::Item;
     const auto in_inventory = [](const Item& carried) { return carried.location == d2d::d2s::item_location::kStored && carried.panel == d2d::d2s::item_panel::kInventory; };
-    const auto max_stack = [&](const std::string& code) { const auto found = tables.item_base.find(code); return found != tables.item_base.end() ? found->second.max_stack : 0; };
     const auto* info = info_of(tables, item);
     const std::string type = info ? info->type : std::string{};
     const auto type_row = tables.types.find(type);
@@ -2785,21 +2796,37 @@ Pickup pick_up(const Tables& tables, std::vector<d2d::d2s::Item>& items, d2d::d2
     const bool scroll = type_is(tables, type, "scro");
     if (scroll || type_is(tables, type, "book")) {
         const std::string tome = !scroll ? item.code : item.code == "tsc" ? "tbk" : item.code == "isc" ? "ibk" : "";
-        const auto book = std::ranges::find_if(items, [&](const Item& carried) { return in_inventory(carried) && carried.code == tome && carried.quantity < max_stack(tome); });
+        const auto book = std::ranges::find_if(items, [&](const Item& carried) { return in_inventory(carried) && carried.code == tome && carried.quantity < stack_most(tables, carried); });
         if (book != items.end()) {
             if (scroll) { ++book->quantity; return Pickup::kGone; }
-            const int total = book->quantity + item.quantity, cap = max_stack(tome);
+            const int total = book->quantity + item.quantity, cap = stack_most(tables, *book);
             if (total <= cap) { book->quantity = total; return Pickup::kGone; }
             book->quantity = cap; item.quantity = total - cap;
             return Pickup::kStays;
         }
     } else if (base != tables.item_base.end() && base->second.stackable && type_row != tables.types.end() && type_row->second.autostack) {
-        for (auto& stack : items) {
-            if (!in_inventory(stack) || !stacks_with(stack, item) || stack.quantity >= max_stack(stack.code)) continue;
-            const int moved = std::min(max_stack(stack.code) - stack.quantity, item.quantity);
-            stack.quantity += moved; item.quantity -= moved;
-            if (item.quantity <= 0) return Pickup::kGone;
-        }
+        const auto absorb = [&](Item& stack) -> bool {
+            const int cap = stack_most(tables, stack);
+            if (!stacks_with(stack, item) || stack.quantity >= cap) return false;
+            const int total = stack.quantity + item.quantity;
+            if (total > cap) {
+                item.quantity = total - cap;
+                stack.quantity = cap;
+                return false;
+            }
+            // FUN_0055d0d0 (0x55d257..0x55d281): full absorb carries the lower durability (stat 0x48).
+            if (has_durability(tables, item) && item.durability < stack.durability) stack.durability = item.durability;
+            stack.quantity = total;
+            item.quantity = 0;
+            return true;
+        };
+        // FUN_0055d0d0 (0x55d10e..0x55d12e): quivers (FUN_0062e740) refill equipped body
+        // stacks first (FUN_0063c2f0, grid 0 = slots 1..12), then inventory (FUN_0063c200).
+        if (!type_row->second.quiver.empty())
+            for (auto& stack : items)
+                if (stack.location == d2d::d2s::item_location::kEquipped && absorb(stack)) return Pickup::kGone;
+        for (auto& stack : items)
+            if (in_inventory(stack) && absorb(stack)) return Pickup::kGone;
     }
     if (const int slot = wearer ? auto_equip_slot(tables, items, item, *wearer, required_level) : -1; slot > 0) {
         item.location = d2d::d2s::item_location::kEquipped; item.slot = slot; item.panel = 0; item.column = 0; item.row = 0;
