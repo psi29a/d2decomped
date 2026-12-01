@@ -158,6 +158,7 @@ struct Fight {
         float prate = 1.f;                     // the mode's animation rate (attack speed, FHR, FBR)
         d2d::rules::Fighter player_combat;                // the player in a fight, as of this frame
         d2d::rules::Fighter pf_kick;           // the same without the weapon (kicks: FUN_00646280 takes it off)
+        int attack_ar_pct = 0;                 // Attack's own to-hit %: the melee masteries even after a throw (a shrine's, FUN_00583840)
         // A Barbarian's or Assassin's two weapons, each alone (the other's stats off, FUN_00623c80): [0]
         // the right hand's, [1] the left's; `two_hands` while both hold a usable weapon.
         std::array<d2d::rules::Fighter, 2> hand_combat{};
@@ -1028,6 +1029,9 @@ struct Fight {
     // The end of the swing skill's do: its delay (Skills.txt `delay`, frames) above 0 puts the player in
     // skilldelay till now plus it.
     void start_delay(std::uint32_t now_ms);
+    // A joined game's cast at the ground, which plays no mode here: the end of the client's own skill guard
+    // (FUN_004c6680) had its do run, from `now_ms`; 0 for a skill with no delay.
+    [[nodiscard]] std::uint32_t ground_cast_guard(int skill, std::uint32_t now_ms);
     void pay(const d2d::rules::Skill& skill, int lvl);
     void owe(const d2d::rules::Skill& skill, int lvl);
     void settle_cast();

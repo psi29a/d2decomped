@@ -264,6 +264,8 @@ auto ClientSession::send(const Command& command) -> void {
             }
             net_attack = -1;
             net_game->skill_at(use->skill, use->left, subtile_x(use->x), subtile_y(use->y), item);
+            // No mode plays here for it, so no local do: the client's guard as its do would have set it.
+            if (const auto guard = world.fight.ground_cast_guard(use->skill, world_ms); guard > net_skill_guard) net_skill_guard = guard;
             // At the ground nothing is cast here, so the charge is spent here (the monster path's
             // local UseSkill spends it): the shown count drops and the picker drops the entry at 0.
             if (use->item >= 0)
@@ -594,10 +596,13 @@ auto ClientSession::net_overlay() -> void {
         if (!level || !scene) return;
         // The World's do for our player set its skilldelay (Fight::start_delay, the action frame): the client's own
         // guard runs from here min(delay, 12) frames (FUN_004c6680, 0x4c68b8..0x4c68da), any skill's status 0 an 8.
-        // ponytail: a cast at the ground plays no mode here (send: only the host casts it), so no local do starts the guard.
+        // A cast at the ground plays no mode here (only the host casts it): its send starts the guard
+        // (Fight::ground_cast_guard).
         if (hero.skill_delay != net_seen_delay) {
             net_seen_delay = hero.skill_delay;
-            if (hero.skill_delay > world_ms) net_skill_guard = d2d::game::client_skill_guard(hero.skill_delay, world_ms);
+            // The larger stays: a ground cast's guard (no mode here) isn't cut short by a local do after it.
+            if (hero.skill_delay > world_ms)
+                if (const auto guard = d2d::game::client_skill_guard(hero.skill_delay, world_ms); guard > net_skill_guard) net_skill_guard = guard;
         }
         if (net_missile_level != level) {
             net_missile_level = level;

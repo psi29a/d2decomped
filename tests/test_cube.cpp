@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // test-links: rules
 // The Cube's recipes (rules/cube.hpp): compiled, matched, made.
+#include <combat.hpp>
 #include <cube.hpp>
 #include <d2s_items.hpp>
 #include <item_gen.hpp>
@@ -136,6 +137,31 @@ int main() try {
     ghost.ethereal = true;
     assert(cube_recipe(tables, socket_recipes, { &ghost }, 0, true, 0, match) == 0);
     assert(cube_make(tables, sockets, match, { &ghost }, 30, true, 0, game, nullptr).items[0].defense == 30);
+    // An ethereal weapon's x1.5 again per mod goes on its base damage (ItemTypes 0x2d in FUN_0065e4d0), which
+    // d2d makes as it's read: Item::ethereal_mods counts them, weapon_base_damage takes each on the last.
+    tables.item_base["axe"] = { .mindam = 10, .maxdam = 20, .durability = 24, .gem_sockets = 4, .has_inv = true };
+    tables.item_info["axe"] = { .width = 2, .height = 3, .type = "axe", .kind = 2 };
+    tables.types["axe"] = { .max_sock = { 6, 6, 6 } };
+    CubeRecipe two_mods{ .enabled = true, .numinputs = 1 };
+    two_mods.inputs[0] = compile_cube_input(tables, "axe");
+    two_mods.outputs[0] = compile_cube_output(tables, "useitem");
+    two_mods.outputs[0].mods.push_back({ .mod = { .code = "sock", .min = 1, .max = 2 } });
+    two_mods.outputs[0].mods.push_back({ .mod = { .code = "sock", .min = 1, .max = 2 } });
+    const std::vector<CubeRecipe> two_mod_recipes{ two_mods };
+    d2d::d2s::Item ghost_axe{ .code = "axe", .ilvl = 30, .durability = 12, .max_durability = 12, .uid = 9 };
+    ghost_axe.ethereal = true;
+    assert(cube_recipe(tables, two_mod_recipes, { &ghost_axe }, 0, true, 0, match) == 0);
+    const auto modded_axe = cube_make(tables, two_mods, match, { &ghost_axe }, 30, true, 0, game, nullptr).items[0];
+    assert(modded_axe.ethereal_mods == 2 && modded_axe.defense == ghost_axe.defense);   // not on a defence
+    assert((d2d::rules::weapon_base_damage(10, 20, false, true, false, false, false, modded_axe.ethereal_mods) == std::pair{ 33, 67 }));   // 15-30, 22-45, 33-67
+    assert((d2d::rules::weapon_base_damage(10, 20, false, false, false, false, false, 2) == std::pair{ 10, 20 }));   // not ethereal: none
+    // A copied input is a save and reload (FUN_0055a2a0): its stats made anew, the input's x1.5s gone.
+    CubeRecipe plain_copy{ .enabled = true, .numinputs = 1 };
+    plain_copy.inputs[0] = compile_cube_input(tables, "axe");
+    plain_copy.outputs[0] = compile_cube_output(tables, "useitem");
+    const std::vector<CubeRecipe> plain_copy_recipes{ plain_copy };
+    assert(cube_recipe(tables, plain_copy_recipes, { &modded_axe }, 0, true, 0, match) == 0);
+    assert(cube_make(tables, plain_copy, match, { &modded_axe }, 30, true, 0, game, nullptr).items[0].ethereal_mods == 0);
     CubeRecipe safety{ .enabled = true, .numinputs = 1 };
     safety.inputs[0] = compile_cube_input(tables, "uap");
     safety.outputs[0] = compile_cube_output(tables, "useitem");

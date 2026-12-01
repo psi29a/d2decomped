@@ -111,6 +111,7 @@ struct Item {
     int set_on = 0;                    // its set lists switched on (bit = list), as FUN_00663a20 last set them while worn; 0 as made or loaded (not saved)
     bool lists_worn = false;           // worn at the last requirements pass: a piece not is going on (set_lists_going_on; not saved)
     bool fresh = false;                // made this game, not loaded since: a low weapon's base damage is FUN_005c2d40's (not saved)
+    int ethereal_mods = 0;             // an ethereal weapon's extra x1.5s, one per cube mod (FUN_00660240 -> FUN_0065e4d0; not saved)
     std::uint32_t set_stamp = 0;       // the order its stats last went on, its set's list rebuilt with it (rules::stats_on; not saved)
     bool set_list_freed = false;       // its set's list freed by a piece's break, till a piece's stats go on again (rules::free_set_list; not saved)
     int  replenish_in = 0;             // frames to its timer 3 (FUN_00562d30: a replenishing item's next point), 0 none (not saved)

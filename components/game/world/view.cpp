@@ -206,7 +206,9 @@ auto World::view() const -> View {
                     view.monsters.back().npc.colour = monster_colour(monster);
                 }
             for (const auto& missile : fight.missiles)
-                if (missile.info) view.missiles.push_back({ missile.info, missile.x, missile.y, missile.dir, missile.born, missile.sound, missile.anim_rate, 0, missile.dies });
+                if (missile.info)
+                    view.missiles.push_back({ missile.info, missile.x, missile.y, missile.dir, missile.born, missile.sound, missile.anim_rate, 0, missile.dies,
+                                              missile.client_seeded ? std::optional{ missile.client_seed } : std::nullopt });
         }
         if (actor->attack_mon >= 0 && std::size_t(actor->attack_mon) < fight.monsters.size()) view.attack = fight.monsters[std::size_t(actor->attack_mon)].id;
         view.attack_skill = actor->attack_skill;
