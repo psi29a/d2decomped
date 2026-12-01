@@ -454,13 +454,29 @@ flag 0x2000, set by what isn't traced.
   swing) and 60 for Fend. No target in reach: no FUN_0056e210, the swing
   plays out and the hits left are lost. d2d: `Fight::repeat_hit`,
   `test_zeal_chain`.
-- **Sacrifice**, start 29 (FUN_005ce790): hit check with toht; on a hit
-  the physical from FUN_0057b420 with ED = **calc1**, calc4, the element,
-  ResultFlags, flags | 1 (the physical is built: FUN_0057b7d0 skips its
-  weapon roll but still does crit, gear elements, leech). Do 64
-  (FUN_005ce8e0): the hit's physical (record +8, after the hit), capped at
-  the target's life (stat 6), × **calc2** (par3 = 8) / 100 as damage to the
-  player (record flags 0x1000, FUN_0057c6c0).
+- **Sacrifice**, start 29 (FUN_005ce790): requires a weapon (`FUN_00620250`),
+  a live target (`FUN_00553540`), and melee reach at swing start
+  (`FUN_00622c40(caster, target, 0)`, 0x5ce7ec; out of reach returns 0 without
+  storing a hit record). Hit check with toht (`FUN_0057ec10`); on a hit, the
+  physical from `FUN_0057b420` with ED = **calc1**, calc4, the element,
+  ResultFlags, flags | 1 (the physical is built: `FUN_0057b7d0` skips its
+  weapon roll but still does crit, gear elements, leech), then stored on
+  caster `+0xac` (`FUN_0057dbf0 -> FUN_0057ca80`). Do 64 (`FUN_005ce8e0`):
+  looks up the pre-built hit record (`FUN_0057d690`, 0x5ce934; none returns 1
+  with no self-damage or blow), caps the record's resisted physical (`+8`,
+  256ths) at the target's life (stat 6, 256ths), multiplies by **calc2**
+  (par3 = 8) / 100 via `FUN_00483360` (`MulDiv`), and applies that damage
+  directly to the caster (`flags 0x1000`, `result_flags 0`, `reduce 0`:
+  `FUN_0057c6c0` at 0x5ce9bc + `FUN_0057cee0` at 0x5ce9ca) **before** calling
+  `FUN_0057d4f0` (0x5ce9d6) to resolve the target hit. Thus self-damage runs
+  even if the target moved out of reach mid-swing (while `FUN_0057d4f0` then
+  drops the record without hitting the target), life leech heals from
+  post-Sacrifice life when the player survives, and lethal self-damage (life
+  `< 0x100` -> mode 0 `DT`) causes `FUN_0057d4f0` (0x57d5a8) to abort an
+  in-reach landed hit without damaging the target, leeching life, or dropping
+  the record. Verified by `tools/emu/sacrifice_do.py` (15/15, 9 native
+  functions, 5/5 mutations killed) and `tests/game/test_sacrifice_do.cpp`
+  (`tests/sacrifice_do_cases.inc`). d2d: `Fight::start_swing` / `Fight::hit`.
 - **Smite**, no start, do 150 (FUN_005ce9f0), players: the shield's damage
   (the item record's +0xfe / +0xff: armor.txt mindam / maxdam, << 8), plus
   Holy Shield's own damage (FUN_00647bc0 / 00647d00) while state 0x65
