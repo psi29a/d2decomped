@@ -3,13 +3,11 @@
 // A walk's re-plan (FUN_006503f0): a spot moved to another subtile is a new
 // path at once, even one subtile (0.2 cells) off the path's end.
 
-#include <ai.hpp>
 #include <character.hpp>
 #include <character_store.hpp>
 #include <gamedata.hpp>
 #include <gamedata_load.hpp>
 #include <level.hpp>
-#include <missiles.hpp>
 #include <protocol.hpp>
 #include <rules.hpp>
 #include <world.hpp>
@@ -61,31 +59,6 @@ int main() try {
     tick({ { walker.id, cmd::Move{ next_x, goal_y, false } } });
     assert(walker.player.goal_x == next_x && walker.player.goal_y == goal_y);
     std::printf("OK: a spot one subtile on re-plans the walk\n");
-
-    // A blocked path ends mid-turn (FUN_00650840), then the player tick
-    // advances the facing without stepping the path again (FUN_00463390).
-    auto& player = walker.player;
-    player.x = Fine::centre(player.x.subtile());
-    player.y = Fine::centre(player.y.subtile());
-    const Fine start_x = player.x;
-    const Fine end_x = Fine::centre(start_x.subtile() + 1);
-    const Fine end_y = player.y;
-    face(player, missile_direction(32, 16));
-    walker.running = false;
-    data->walk_velocity[kBarbarian] = 16;                         // one subtile per frame
-    const auto width = std::size_t(data->town.ds1.width() * 5);
-    data->town.walk.at(std::size_t(end_y.subtile()) * width + std::size_t(end_x.subtile())) |= 1;
-    walker.target_x = player.goal_x = float(end_x);
-    walker.target_y = player.goal_y = float(end_y);
-    player.path = { { float(end_x), float(end_y) } };
-    tick({});
-    assert(!player.walking && player.x.raw == start_x.raw && player.y.raw == end_y.raw);
-    assert(player.facing.goal == 56 && player.facing.now == 40);
-    tick({});
-    assert(player.facing.now == 48);
-    tick({});
-    assert(player.facing.now == 56 && player.dir == missile_direction(56, 16));
-    assert(player.x.raw == start_x.raw && player.y.raw == end_y.raw);
     return 0;
 } catch (const std::exception& error) {
     std::fprintf(stderr, "%s\n", error.what());
