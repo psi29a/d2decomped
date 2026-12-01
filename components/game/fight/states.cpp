@@ -660,12 +660,29 @@ auto Fight::prg(const d2d::rules::Skill& skill, ServerDoFunction func, int count
         int radius = d2d::rules::eval_calc(game_data->skills, skill.prgcalc[std::size_t(count - 1)], env, skill.id, lvl);
         if (radius == 0) radius = d2d::rules::eval_calc(game_data->skills, skill.prgcalc[0], env, skill.id, lvl);
         if (func == ServerDoFunction::kReleaseAreaHit) {
+            // Do 38 (FUN_005d3e80 -> FUN_005d3da0 -> FUN_0056b7e0 -> FUN_005d3cb0):
+            // radius is prgcalc[charge - 1] (falling back to aurarangecalc at 0x5d3efd);
+            // builds ONE 0x70-byte damage record on caster->seed (FUN_0056e170 then
+            // FUN_0056e0c0) before the walk, then walks units within integer-subtile
+            // area_reach of (target_x, target_y) (none when <= 0) passing skill.aura_filter
+            // (0 -> 0x583, kClearLine traced from caster at 0x56b65b) and FUN_0057c6c0's
+            // hostility check (align != 2).
+            int area_radius = d2d::rules::eval_calc(game_data->skills, skill.prgcalc[std::size_t(std::clamp(count, 1, 3) - 1)], env, skill.id, lvl);
+            if (area_radius == 0) area_radius = d2d::rules::eval_calc(game_data->skills, skill.aurarange, env, skill.id, lvl);
             d2d::rules::MissileDamage damage = d2d::rules::missile_damage(game_data->skills, skill, env, lvl);
             damage.srcdam = 0;
+            d2d::rules::MissileRoll roll;
+            if (damage.phys_hi > 0) roll.phys = damage.phys_lo + seed(damage.phys_hi - damage.phys_lo);
+            if (damage.etype >= 0 && damage.etype <= 4 && damage.ehi > 0)
+                roll.element = d2d::rules::aura_element_roll(damage.elo, damage.ehi, seed);
+            if (area_radius <= 0) return;
             const std::array<int, 4> pierce{ int(actor->psum[d2d::d2s::kPassiveFirePierce]), int(actor->psum[d2d::d2s::kPassiveLightningPierce]), int(actor->psum[d2d::d2s::kPassiveColdPierce]), int(actor->psum[d2d::d2s::kPassivePoisonPierce]) };
+            const int center_x = int(std::floor(target_x * 5)), center_y = int(std::floor(target_y * 5));
             for (std::size_t i = 0; i < monsters.size(); ++i)
-                if (monsters[i].targetable() && std::hypot(monsters[i].unit.x - target_x, monsters[i].unit.y - target_y) * 5 <= float(std::max(radius, 1)))
-                    land(i, d2d::rules::missile_blow(damage, target_of(i), pierce, seed), true, now_ms, player_foe_id());   // FUN_005d3e80's record on the caster's seed
+                if (monsters[i].align != 2
+                    && d2d::rules::area_reach(monsters[i].unit.x.subtile() - center_x, monsters[i].unit.y.subtile() - center_y, area_radius)
+                    && aura_takes(skill, monsters[i], actor->player.x, actor->player.y, false))
+                    land(i, d2d::rules::missile_blow(damage, target_of(i, true, now_ms), pierce, seed, { .hit = true }, &roll), true, now_ms, player_foe_id());
             return;
         }
         // Do 39 (FUN_005d3f90) steps the caster's seed first thing and draws its tries on {that low, 666}.
