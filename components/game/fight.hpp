@@ -894,7 +894,7 @@ struct Fight {
     // A missile's hit function where it is.
     // `struck`: the monster the missile struck, -1 none.
     void burst(Missile& missile, std::uint32_t now_ms, int struck = -1);
-    static constexpr std::array<int, 15> kNoUnitHit{ 1, 2, 3, 4, 9, 13, 14, 20, 22, 26, 29, 36, 48, 51, 56 };
+    static constexpr std::array<int, 16> kNoUnitHit{ 1, 2, 3, 4, 9, 13, 14, 20, 22, 26, 29, 36, 47, 48, 51, 56 };
     // The aura's pulse, every perdelay ticks while it's on.
     void aura_pulse(std::uint32_t now_ms);
     // When an aura pulsing now (at level `lvl`) pulses next, ms (FUN_0056cda0).

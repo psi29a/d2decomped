@@ -1861,8 +1861,10 @@ at row 10, two rows on (`Fight::press_open`, `inferno_client_start`).
   holy bolts at the undead in it (FUN_005ab630). **29** (FUN_005abb00,
   Frozen Orb): HitSubMissile1 toward every sHitPar1th of 64 directions
   (0x6e2738 / 0x6e2638: a circle of radius 30). **47** (FUN_005ac550,
-  Molten Boulder): the damage within sHitPar1 (else aurarange), fire at
-  0x6e2550's offsets; it rolls on. **48** (FUN_005ac6d0): HitSubMissile1
+  Molten Boulder): with no unit (a wall, its Range over) or on a large
+  monster (MonStats2 flag 11, 0x5ac5a9..0x5ac5c1) the damage within sHitPar1 (else
+  aurarange), fire at 0x6e2550's offsets, and it ends (returns 1: no blow of its
+  own); any other unit it strikes and rolls through (returns 2). **48** (FUN_005ac6d0): HitSubMissile1
   on toward the target.
 - **19** (FUN_005ab110, FingerMageSpider): the missile's skill's
   auratargetstate (+0x82) on the unit struck for auralen (+0x60) frames,

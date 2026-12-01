@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // test-links: game
 // The shipped rows' damage functions (pSrvDmgFunc, FUN_005adf10) through the fight: Ice Blast and Ice Arrow
-// freeze, War Cry, Shock Wave and Twister stun, Fire Arrow's and Lightning Bolt's physical turns. The functions
-// themselves are test_missile_damage's, against game.exe. Needs the 1.14d data.
+// freeze, War Cry, Shock Wave and Twister stun, Fire Arrow's and Lightning Bolt's physical turns, and Molten
+// Boulder's hit 47 (FUN_005ac550) bursts on a large monster alone. The functions themselves are
+// test_missile_damage's, against game.exe. Needs the 1.14d data.
 
 #include <ai/units.hpp>
 #include <character.hpp>
@@ -115,6 +116,30 @@ void move_checks(const Range& range) {
     std::puts("OK: the arrows' shares by level, Lightning Bolt's whole physical");
 }
 
+// Molten Boulder: the burst's fires on a large monster, none on another, which it may knock back.
+void boulder_checks(Range& range) {
+    auto& types = range.world.fight.game_data->monsters.types;
+    const auto large = std::ranges::find_if(types, [](const auto& type) { return type.large && type.can_get_hit && !type.id.empty(); });
+    const auto plain = std::ranges::find_if(types, [](const auto& type) { return !type.large && !type.small && type.can_get_hit && type.can_knock_back; });
+    assert(large != types.end() && plain != types.end());
+    auto& fight = range.world.fight;
+    fight.pending.clear();
+    range.target(large->id);
+    assert(range.hit("moltenboulder", "Molten Boulder", 2));
+    assert(!fight.pending.empty());
+    fight.pending.clear();
+    int knocked = 0;
+    for (std::uint32_t seed = 1; seed <= 100; ++seed) {
+        const auto& struck = range.target(plain->id);
+        assert(!range.hit("moltenboulder", "Molten Boulder", 2, seed * 7919));
+        assert(struck.hit_points < 30000);
+        knocked += int(struck.mode == "KB");
+    }
+    assert(fight.pending.empty());
+    assert(knocked > 25 && knocked < 75);                           // dParam2 50 %
+    std::printf("OK: Molten Boulder bursts on a large monster, rolls through others (%d of 100 knocked back)\n", knocked);
+}
+
 }  // namespace
 
 int main() try {
@@ -144,6 +169,7 @@ int main() try {
     cold_checks(range);
     stun_checks(range);
     move_checks(range);
+    boulder_checks(range);
     return 0;
 } catch (const std::exception& error) {
     std::fprintf(stderr, "test_missile_damage_hits: %s\n", error.what());
