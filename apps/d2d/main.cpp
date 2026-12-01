@@ -921,6 +921,12 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
             }
         }
     });
+    // An exception out of here (main's catch) mustn't meet a joinable thread: std::terminate.
+    struct StopWatchdog {
+        std::atomic<bool>& stop;
+        std::thread& thread;
+        ~StopWatchdog() { stop.store(true, std::memory_order_relaxed); if (thread.joinable()) thread.join(); }
+    } stop_watchdog{ watchdog_stop, watchdog };
 
     // Input, debug and state verbs for scripted tests (devctl/verbs.hpp).
     register_game_verbs(channel, win, screen, csu, character, session, scene, audio);
