@@ -1733,20 +1733,23 @@ auto Fight::aura_pulse(std::uint32_t now_ms) -> void {
             return;
         }
         const std::array<int, 4> pierce{ int(actor->psum[d2d::d2s::kPassiveFirePierce]), int(actor->psum[d2d::d2s::kPassiveLightningPierce]), int(actor->psum[d2d::d2s::kPassiveColdPierce]), int(actor->psum[d2d::d2s::kPassivePoisonPierce]) };
-        // FUN_005cf3a0's cost (FUN_00644b10: Sanctuary's one point): the target
-        // state's aurastats are made only with the mana in hand, and the cost is
-        // paid (FUN_0056c110) with nomanaregen (0x55) on only when the pulse put
-        // that state on a unit (FUN_005cedc0's count, +0x40); else 0x55 goes off.
-        // Sanctuary has no target state (+0x82 -1), so it never pays.
-        if (const int cost = cost_of(*skill, lvl); cost > 0 && skill->srvdofunc == ServerDoFunction::kEnemyAura) {
+        // FUN_005cf3a0's cost (FUN_00644b10: Sanctuary's one point): skipped in town
+        // (0x5cf4fa..0x5cf508); out of town the target state's aurastats are made only
+        // with the mana in hand, and the cost is paid (FUN_0056c110) with nomanaregen
+        // (0x55) on only when the pulse put that state on a unit (FUN_005cedc0's count,
+        // +0x40); else 0x55 goes off. Sanctuary has no target state (+0x82 -1), so it
+        // never pays.
+        if (const int cost = cost_of(*skill, lvl); cost > 0 && skill->srvdofunc == ServerDoFunction::kEnemyAura && !in_town(level)) {
             auto& values = actor->character.stats.values;
             const bool afford = (blood_mana() ? values[d2d::d2s::kLife] : values[d2d::d2s::kMana]) >= cost;
             const bool target_stats = !skill->auratarget.empty() && std::ranges::any_of(std::views::iota(std::size_t(0), skill->aurastat.size()), [&](std::size_t slot) {
                 return skill->aurastat[slot] >= 0 && calc(*skill, skill->aura_calc[slot], lvl) != 0;
             });
-            const float reach = float(calc(*skill, skill->aurarange, lvl));
-            const bool took = afford && target_stats && std::ranges::any_of(monsters, [&](const Monster& monster) {
-                return std::hypot(monster.unit.x - actor->player.x, monster.unit.y - actor->player.y) * 5 <= reach && aura_takes(*skill, monster, actor->player.x, actor->player.y);
+            const int reach = calc(*skill, skill->aurarange, lvl);
+            const int origin_x = actor->player.x.subtile(), origin_y = actor->player.y.subtile();
+            const bool took = afford && target_stats && reach > 0 && std::ranges::any_of(monsters, [&](const Monster& monster) {
+                return d2d::rules::area_reach(monster.unit.x.subtile() - origin_x, monster.unit.y.subtile() - origin_y, reach)
+                    && aura_takes(*skill, monster, actor->player.x, actor->player.y, monster.align == 2);
             });
             if (took) {
                 if (blood_mana()) (void)blood_pay(cost);
@@ -1759,27 +1762,36 @@ auto Fight::aura_pulse(std::uint32_t now_ms) -> void {
 
 auto Fight::enemy_pulse(const d2d::rules::Skill& skill, int lvl, const d2d::rules::CalcEnv& env, float x, float y, const std::array<int, 4>& pierce, int striker, std::uint32_t now_ms) -> void {
         if ((skill.srvdofunc != ServerDoFunction::kEnemyAura && skill.srvdofunc != ServerDoFunction::kHolyFreeze) || skill.etype < 0 || skill.etype > 4) return;
+        // FUN_005cf3a0 (0x5cf4fa..0x5cf508) and FUN_005d0920 (0x5d0a80..0x5d0a8e):
+        // in town, return before FUN_0056e0c0 rolls caster->seed or FUN_0056b7e0 walks.
+        if (in_town(level)) return;
         const auto damage = d2d::rules::MissileDamage{ .etype = skill.etype,
                                                    .elo = d2d::rules::elem_damage(game_data->skills, skill, env, lvl, false, 0, true),
                                                    .ehi = d2d::rules::elem_damage(game_data->skills, skill, env, lvl, true, 0, true),
                                                    .elen = d2d::rules::elem_length(game_data->skills, skill, env, lvl) };
-        // Holy Freeze's callback (FUN_005d07c0) then rolls shatter (state 107) itself on
-        // each one's seed, rand % 100 < 20, deadCol or not (the chill's roll came first).
-        // Its element is FUN_0056e0c0's on the aura's owner's seed (FUN_005d0920: the caster's),
-        // once a pulse before the walk, in range or not: every unit struck takes that roll.
+        // Holy Freeze's callback (FUN_005d07c0) gates on MonStats.coldeffect[difficulty] < 0
+        // (0x5d0811..0x5d081d) before applying damage or rolling shatter (state 107) on the
+        // monster's seed (rand % 100 < 20, deadCol or not). Its element is FUN_0056e0c0's on
+        // the aura's owner's seed (FUN_005d0920: the caster's), once a pulse before the walk,
+        // in range or not: every unit struck takes that roll.
         auto& seed = striker == merc_foe_id() && actor->merc ? actor->merc->seed : actor->seed;
         d2d::rules::MissileRoll roll;
         roll.element = d2d::rules::aura_element_roll(damage.elo, damage.ehi, seed);
-        const auto radius = std::int64_t(d2d::rules::eval_calc(game_data->skills, skill.aurarange, env, skill.id, lvl));
+        const int radius = d2d::rules::eval_calc(game_data->skills, skill.aurarange, env, skill.id, lvl);
         if (radius <= 0) return;
         // FUN_0056b7e0 compares squared integer-subtile distance (FUN_006492a0).
-        const auto subtile = [](float cells) { return std::int64_t(std::floor(cells * 5)); };
-        const auto origin_x = subtile(x), origin_y = subtile(y);
+        const int origin_x = int(std::floor(x * 5)), origin_y = int(std::floor(y * 5));
         for (std::size_t i = 0; i < monsters.size(); ++i) {
-            const auto& unit = monsters[i].unit;
-            const auto offset_x = subtile(unit.x) - origin_x, offset_y = subtile(unit.y) - origin_y;
-            if (offset_x * offset_x + offset_y * offset_y <= radius * radius && aura_takes(skill, monsters[i], x, y)) {
-                land(i, d2d::rules::missile_blow(damage, target_of(i), pierce, seed, { .hit = true }, &roll), true, now_ms, striker);
+            const auto& monster = monsters[i];
+            if (monster.align == 2) continue;   // FUN_0057c6c0 0x57c6d5 hostility gate
+            if (monster.type < 0 || std::size_t(monster.type) >= game_data->monsters.types.size()) continue;
+            if (skill.srvdofunc == ServerDoFunction::kHolyFreeze) {
+                const auto& type_info = game_data->monsters.types[std::size_t(monster.type)];
+                if (type_info.diff[std::size_t(std::clamp(monster.difficulty, 0, 2))].cold_effect >= 0) continue;
+            }
+            if (d2d::rules::area_reach(monster.unit.x.subtile() - origin_x, monster.unit.y.subtile() - origin_y, radius)
+                && aura_takes(skill, monster, x, y, false)) {
+                land(i, d2d::rules::missile_blow(damage, target_of(i, true, now_ms), pierce, seed, { .hit = true }, &roll), true, now_ms, striker);
                 if (skill.srvdofunc == ServerDoFunction::kHolyFreeze) monsters[i].shatter = monsters[i].seed.next() % 100 < 20;
             }
         }
