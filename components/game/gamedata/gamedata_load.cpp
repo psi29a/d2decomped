@@ -1003,8 +1003,11 @@ void load_tables(GameData& game_data, const d2d::mpq::Stack& mpqs) {
                 if (level >= game_data.exp_ratio.size()) game_data.exp_ratio.resize(level + 1, 0);
                 game_data.exp_ratio[level] = int(whole(experience_table.get(row, "ExpRatio")));
             } else if (level_text == "MaxLvl") {
-                game_data.exp_ratio_shift = int(whole(experience_table.get(row, "ExpRatio")));
-                game_data.max_level = int(whole(experience_table.get(row, "Amazon")));
+                // Only a positive one: a blank or text cell's 0 would award no kill experience.
+                if (const auto shift = whole(experience_table.get(row, "ExpRatio")); shift > 0) game_data.exp_ratio_shift = int(shift);
+                else d2d::log::warn("Experience.txt MaxLvl: ExpRatio isn't a positive number; using {}", game_data.exp_ratio_shift);
+                if (const auto most = whole(experience_table.get(row, "Amazon")); most > 0) game_data.max_level = int(std::min<long long>(most, kMaxExperienceRow));
+                else d2d::log::warn("Experience.txt MaxLvl: Amazon isn't a positive level; using {}", game_data.max_level);
             }
         }
     }
