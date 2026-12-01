@@ -17,9 +17,23 @@ descriptive, chosen by the agent that traced them, not game symbols.
 
 | Address | Name | Reading | d2d |
 |---|---|---|---|
+| `FUN_00426ae0` | `sevt_arg_or_ecx4` | stdcall `ret 0x4`: one stack argument and a register in ECX; returns the argument when it is non-zero, else ECX + 4 (`MOV EAX,[EBP+0x8]`; `TEST EAX,EAX`; `JNE` over `LEA EAX,[ECX+0x4]`). No callers in the image (XrefsTo: 0) | no counterpart |
 | `FUN_0042e600` | `sevt_word_store` | stdcall `ret 0x4`: one stack argument and a pointer in ECX; stores the low 16 bits of the argument into `*ECX` (`MOV CX,word ptr [EBP+0x8]`; `MOV word ptr [EAX],CX`). The return value is not set. No callers in the image (XrefsTo: 0) | no counterpart |
 | `FUN_0042fa20` | `sevt_connect_aborted_set` | No arguments, no frame, no lock: `MOV dword ptr [0x0077932c],0; RET`; zeroes the global that `FUN_0042fa30` reads. One call site: `0x43bfb0` inside `FUN_0043bf60` | no counterpart |
 | `FUN_0042fa30` | `sevt_connect_aborted_get` | No arguments, no frame, no lock: `MOV EAX,[0x0077932c]; RET`; returns the dword at `0x77932c`. Two call sites: `0x43b85f` (the `ret 4` routine at `0x43b850`, which tests the result with `TEST EAX,EAX; JNE`) and `0x43c053` (inside `FUN_0043bf60`) | no counterpart |
+
+## `FUN_00426ae0` (`sevt_arg_or_ecx4`)
+
+Eight instructions: `PUSH EBP; MOV EBP,ESP; MOV EAX,[EBP+0x8]; TEST EAX,EAX;
+JNE 0x426aed; LEA EAX,[ECX+0x4]; POP EBP; RET 0x4`.  If the first stack
+argument is non-zero it is returned unchanged; otherwise ECX + 4 is returned.
+No side effects.  No callers in the image (XrefsTo: 0).
+
+The oracle runs it with a random argument and a random ECX and compares EAX with
+`arg if arg != 0 else ecx + 4`.  A random 32-bit argument is rarely zero,
+so a few fixed cases (argument 0 with several ECX values, argument 1) come
+first; they are what make the `always_arg`, `always_ecx4`, `wrong_offset` and
+`wrong_test` mutants catchable.
 
 ## `FUN_0042e600` (`sevt_word_store`)
 

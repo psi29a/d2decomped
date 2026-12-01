@@ -217,6 +217,7 @@ address	name	evidence
 00425dd0	sha1_update	Adds n × 8 to the 64-bit bit count, buffers to 64 bytes at +0x1c and runs the block function (FUN_00425850) per full block (source-frontier.md)
 00425f00	sha1_final	Pads (0x708890) to 56 mod 64, appends the count, writes the five state words big-endian (20 bytes) (source-frontier.md)
 00426420	storm_event_register	(tag, window, code, flags, handler) ret 0x14: SEVT.CPP; one function to 0x42670e, LAB_0042644a is inside it; adds a handler record to the (tag, window) node's table, growing both hashes (storm-file.md "SEVT.CPP: the handler register")
+00426ae0	sevt_arg_or_ecx4	stdcall ret 0x4: one stack argument and a register in ECX; returns the argument when it is non-zero, else ECX + 4 (MOV EAX,[EBP+0x8]; TEST EAX,EAX; JNE over LEA EAX,[ECX+0x4]). No callers in the image (XrefsTo: 0) (sevt-cpp.md)
 00426e80	break_cmd_add	Under 0x77930c: a 12-byte AUBREAKCMD node holding the argument pushed on the list 0x7088ec. Only caller FUN_00420290 (unnamed-frontier.md)
 0042e5d0	words_byteswap	ECX words, EDX count: swaps the two bytes of each word (ROL 8) (frontier-ring.md)
 0042e600	sevt_word_store	stdcall ret 0x4: one stack argument and a pointer in ECX; stores the low 16 bits of the argument into *ECX (MOV CX,word ptr [EBP+0x8]; MOV word ptr [EAX],CX). The return value is not set. No callers in the image (XrefsTo: 0) (sevt-cpp.md)

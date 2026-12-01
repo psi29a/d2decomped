@@ -4,7 +4,7 @@
 Run: cd tools/emu && .venv/bin/python sevt_small.py --exe /path/to/game.exe --mutation-check
 (no shebang; the sha256 of the exe is checked)
 
-# gaps-runs: FUN_0042fa30 FUN_0042fa20 FUN_0042e600
+# gaps-runs: FUN_0042fa30 FUN_0042fa20 FUN_0042e600 FUN_00426ae0
 
 Tiny `SOURCE/SEVT.CPP` functions, read from the disassembly and run on
 game.exe's own code:
@@ -20,6 +20,10 @@ game.exe's own code:
     pointer in ECX.  It stores the low 16 bits of the argument into `*ECX`
     (`MOV CX,word ptr [EBP+0x8]`; `MOV word ptr [EAX],CX`); the return value
     is not set.  No callers in the image (XrefsTo: 0).
+  * FUN_00426ae0 sevt_arg_or_ecx4: stdcall `ret 0x4`; one stack argument and
+    a register in ECX.  Returns the argument when it is non-zero, else ECX + 4
+    (`MOV EAX,[EBP+0x8]`; `TEST EAX,EAX`; `JNE` over `LEA EAX,[ECX+0x4]`).  No
+    callers in the image (XrefsTo: 0).
 
 Every case uses fresh random values (a few fixed edge cases come first where a
 random value would almost never reach a branch).  The function runs on game.exe
@@ -50,11 +54,13 @@ ROWS = [
     ("connect_aborted_get", 0x42FA30, "get", 0, 0x77932C, 0x7792F8),
     ("connect_aborted_set", 0x42FA20, "set", 0, 0x77932C, 0x7792F8),
     ("word_store", 0x42E600, "ptr_set", 0, 0, 0),
+    ("arg_or_ecx4", 0x426AE0, "cond", 0, 0, 0),
 ]
 MUTS = {
     "get": ("wrong_global", "return_zero"),
     "set": ("nonzero", "wrong_global"),
     "ptr_set": ("wrong_ptr", "zero", "high_word"),
+    "cond": ("always_arg", "always_ecx4", "wrong_offset", "wrong_test"),
 }
 
 
@@ -166,10 +172,38 @@ def run_ptr_set(rig, row, inputs, mutation):
     return got, want
 
 
+def fixed_cond():
+    # (arg, ecx): the zero branch needs fixed cases; a random word is never 0.
+    return [(0, 0), (0, 1), (0, M32), (0, 0x1000), (1, 0), (M32, 0),
+            (M32, M32), (0x80000000, 0)]
+
+
+def random_cond(rng):
+    return (rng.getrandbits(32), rng.getrandbits(32))
+
+
+def run_cond(rig, row, inputs, mutation):
+    name, func, kind, pops, global_addr, decoy_addr = row
+    arg, ecx = inputs
+    got = rig.run(func, pops, ecx, arg)
+    if mutation == "always_arg":
+        want = arg
+    elif mutation == "always_ecx4":
+        want = (ecx + 4) & M32
+    elif mutation == "wrong_offset":
+        want = arg if arg else (ecx + 8) & M32
+    elif mutation == "wrong_test":
+        want = 0 if arg == 0 else (ecx + 4) & M32
+    else:
+        want = arg if arg else (ecx + 4) & M32
+    return got, want
+
+
 KINDS = {
     "get": (fixed_get, random_get, run_get),
     "set": (fixed_set, random_set, run_set),
     "ptr_set": (fixed_ptr_set, random_ptr_set, run_ptr_set),
+    "cond": (fixed_cond, random_cond, run_cond),
 }
 
 
