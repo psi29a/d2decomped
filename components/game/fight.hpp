@@ -1063,7 +1063,7 @@ struct Fight {
     std::optional<std::pair<float, float>> engage(std::uint32_t now_ms);
     // The monster is in the player's melee reach, as the walk's end has it (`blow` false) or as the blow's
     // to-hit test does (true).
-    [[nodiscard]] bool melee_reach_to(const Monster& target, bool blow) const;
+    [[nodiscard]] bool melee_reach_to(const Monster& target, bool blow, bool allow_moving = true) const;
     // The monsters around the player, in the crowd that blocks walkers.
     void crowd(Crowd& crowd_out);
     // The same about (x, y): the monsters within 12 of it and every hero's pets on the level.

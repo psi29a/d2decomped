@@ -663,17 +663,21 @@ auto Fight::start_swing(std::uint32_t now_ms, bool shown) -> bool {
         const auto* used = game_data->skills.get(actor->swing_skill);
         set_pmode(swing_mode(), now_ms);
         start_sequence(now_ms);
-        // A start-32 skill's start builds its blow now (FUN_005d7ea0 -> FUN_0057dbf0: the do-2 Bash family and
-        // do-79 Conversion) and keeps it for its do (FUN_0056f1f0 / FUN_005d0350): a miss with no roll when the
-        // monster is no foe (FUN_00554200) or out of reach (FUN_0057ec10 returns 0 before its to-hit draw); before
-        // the self state goes on.
+        // A start-32 (FUN_005d7ea0: do-2 Bash family, do-79 Conversion) or start-29 (FUN_005ce790: do-64 Sacrifice)
+        // skill builds its blow now (FUN_0057dbf0 -> FUN_0057ca80) and keeps it for its do (FUN_0056f1f0 /
+        // FUN_005d0350 / FUN_005ce8e0). FUN_005ce790 checks melee reach at start (FUN_00622c40 extra 0, 0x5ce7ec)
+        // and stores no record when out of reach; FUN_005d7ea0 stores a miss with no roll when the monster is no
+        // foe (FUN_00554200) or out of reach (FUN_0057ec10 returns 0 before its to-hit draw); before the self state.
         if (used && actor->swing_skill != 0
-            && (used->srvdofunc == ServerDoFunction::kResolveHit || used->srvdofunc == ServerDoFunction::kConversion)
+            && (used->srvdofunc == ServerDoFunction::kResolveHit || used->srvdofunc == ServerDoFunction::kConversion
+                || used->srvdofunc == ServerDoFunction::kSacrifice)
             && !shown && actor->attack_mon >= 0 && std::size_t(actor->attack_mon) < monsters.size()) {
             const auto struck = std::size_t(actor->attack_mon);
             const auto& target = monsters[struck];
-            const bool foe = target.targetable() && target.align != 2 && melee_reach_to(target, true);
-            actor->hit_records.add(player_key(), { 1, target.id }, foe ? build_blow(struck) : Hero::BuiltBlow{});
+            if (used->srvdofunc != ServerDoFunction::kSacrifice || melee_reach_to(target, false, false)) {
+                const bool foe = target.targetable() && target.align != 2 && melee_reach_to(target, true);
+                actor->hit_records.add(player_key(), { 1, target.id }, foe ? build_blow(struck) : Hero::BuiltBlow{});
+            }
         }
         if (used && actor->swing_skill != 0 && used->srvdofunc == ServerDoFunction::kResolveHit && used->aurastat[0] >= 0) self_state(*used, now_ms);
         actor->pstruck = false;
@@ -1299,6 +1303,45 @@ auto Fight::hit(std::uint32_t now_ms, float reach ) -> void {
             }
             built = *record;
             actor->hit_records.drop(player_key(), struck);
+        } else if (skill && actor->swing_skill != 0 && skill->srvdofunc == ServerDoFunction::kSacrifice) {
+            // Sacrifice (do 64, FUN_005ce8e0): looks up the pre-built hit record (FUN_0057d690,
+            // 0x5ce934); with no record (or dead target, FUN_00553540) neither self-damage nor
+            // the blow runs. Otherwise computes MulDiv(min(record->physical, target->life), calc2, 100)
+            // in 256ths (0x5ce95b..0x5ce9a3) and applies it directly to the player's life (flags
+            // 0x1000, reduce 0: FUN_0057c6c0 + FUN_0057cee0 at 0x5ce9bc / 0x5ce9ca) BEFORE
+            // FUN_0057d4f0 resolves the target blow (0x5ce9d6).
+            // Inside FUN_0057d4f0: an out-of-reach target drops the record (0x57d58b -> 0x57d678)
+            // after self-damage was paid; an in-reach landed record when the player just died
+            // (caster->mode == 0, 0x57d5a8) aborts without hitting the target, leeching life, or
+            // dropping the record.
+            const d2d::rules::UnitKey struck{ 1, target_monster.id };
+            if (!target_monster.alive()) return;
+            const auto* record = actor->hit_records.find(player_key(), struck);
+            if (!record) return;
+            const int lvl = skill_level ? skill_level(skill->id) : 1;
+            const int phys_fine = record->blow.hit ? record->blow.phys_fine : 0;
+            const int capped_fine = std::min(phys_fine, target_monster.life_fine());
+            const int self_dmg = capped_fine > 0 ? d2d::rules::mul_div(capped_fine, calc(*skill, skill->calc[1], lvl), 100) : 0;
+            if (self_dmg > 0 && !dead()) {
+                auto& life = actor->character.stats.values[d2d::d2s::kLife];
+                life -= self_dmg;
+                if (life < 0x100) {
+                    actor->struck_by = {};
+                    die(now_ms);
+                }
+            }
+            const bool in_reach = reach < 0.f ? melee_reach_to(target_monster, true)
+                                              : std::hypot(target_monster.unit.x - actor->player.x, target_monster.unit.y - actor->player.y) <= reach;
+            if (!in_reach) {
+                actor->hit_records.drop(player_key(), struck);
+                return;
+            }
+            if (dead()) {
+                if (!record->blow.hit) actor->hit_records.drop(player_key(), struck);
+                return;
+            }
+            built = *record;
+            actor->hit_records.drop(player_key(), struck);
         }
         // Converted while the swing was on: no foe of the player's side (FUN_00554200, as land),
         // so no blow, and no charge, Frenzy or wear off it.
@@ -1307,7 +1350,6 @@ auto Fight::hit(std::uint32_t now_ms, float reach ) -> void {
                             : std::hypot(target_monster.unit.x - actor->player.x, target_monster.unit.y - actor->player.y) > reach)) return;
         const bool charging = skill && skill->srvstfunc == ServerStartFunction::kChargeUp, finishing = finisher(skill);
         std::erase_if(actor->charges, [&](const Charge& charge) { return now_ms >= charge.until; });
-        const int hp_before = target_monster.hit_points;
         const auto target = std::size_t(actor->attack_mon);
         auto made = built ? *built : build_blow(target);
         auto& blow = made.blow;
@@ -1322,14 +1364,6 @@ auto Fight::hit(std::uint32_t now_ms, float reach ) -> void {
         if (blow.hit && skill && skill->srvstfunc == ServerStartFunction::kImpale) impale_wear(*skill, now_ms);
         if (blow.hit) wear_weapon(now_ms);
         if (blow.hit && skill && (skill->srvdofunc == ServerDoFunction::kChargedStrike || skill->srvdofunc == ServerDoFunction::kLightningStrike)) strike_bolts(*skill, target, now_ms);
-        // Sacrifice's price (FUN_005ce8e0): calc2 % of the physical dealt,
-        // no more than the target had left, off the player's life.
-        if (blow.hit && skill && skill->srvdofunc == ServerDoFunction::kSacrifice) {
-            const int dealt = std::min(d2d::rules::resisted(blow.phys, target_of(target).res[0]), std::max(hp_before, 0));
-            const auto env = calc_env();
-            actor->self_hurt += (std::int64_t(dealt) << 8) * d2d::rules::eval_calc(game_data->skills, skill->calc[1], env, skill->id,
-                                                                            skill_level ? skill_level(skill->id) : 1) / 100;
-        }
         if (!monsters[target].alive()) actor->attack_mon = -1;
     }
 

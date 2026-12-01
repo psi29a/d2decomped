@@ -22,6 +22,7 @@ ai_think	0x08	ptr	target	target passed to a think's skill action	docs/research/r
 ai_think	0x14	u32	distance	initial distance for target search	docs/research/re/ai-control.md:72
 ai_think	0x18	u32	melee	initial melee flag for target search	docs/research/re/ai-control.md:72
 ai_think	0x1c	ptr	monstats	monster row used for think parameters	docs/research/re/ai-control.md:35
+damage	0x00	u32	dmg_flags	damage record flags (0x1000 bypasses hostile check for self-damage)	docs/research/re/skills.md:461
 damage	0x04	u32	flags	which fields the record carries (1 | 4 as FUN_0057b420's callers set it)	tools/emu/monster_damage.py:165
 damage	0x08	i32	physical	the physical field, in 256ths (what Bone Armor takes from)	docs/research/re/combat.md:274
 damage	0x4c	i32	total	the record's total after the absorb and the reduction, in 256ths	docs/research/re/combat.md:274
@@ -175,6 +176,7 @@ skill	0x60	u32	auralencalc	compiled auralencalc expression id	docs/research/re/m
 skill	0x80	u16	state	the state the skill turns on	tools/emu/monster_damage.py:128
 skill	0x82	u16	auratargetstate	States.txt row put on the target (-1 none)	docs/research/re/monster-ai.md:1263
 skill	0x138	u32	calc1	compiled calc1 expression id	docs/research/re/monster-ai.md:1263
+skill	0x13c	u32	calc2	compiled calc2 expression id	docs/research/re/skills.md:461
 skill	0x184	u16	startmana	Skills.txt startmana	tools/emu/sk_mana.py:86
 skill	0x186	u16	minmana	Skills.txt minmana (in points: the payment's floor is minmana x 256)	tools/emu/sk_mana.py:86
 skill	0x188	u8	manashift	Skills.txt manashift: the price is shifted left by it	tools/emu/sk_mana.py:86
