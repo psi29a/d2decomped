@@ -67,12 +67,21 @@ std::vector<std::pair<int, int>> shrine_boost(const ShrineRow& shrine, int attac
     }
 }
 
+// FUN_00583740, as FUN_00583840's stat 0x13 calls it at level 1: Attack's own
+// ToHit and LevToHit (+0x198, +0x19c) are 0. tools/emu/shrine_stats.py.
+int shrine_rating(int base, int percent, int to_hit_factor, bool potion) {
+    const int rating = potion ? 0 : base;
+    const auto raise = std::int32_t(std::uint32_t(percent) * std::uint32_t(rating));   // imul: 32 bits
+    return rating + raise / 100 + to_hit_factor;
+}
+
+// The exchanges (FUN_00582940, FUN_005829a0): life goes in whole points, mana in 256ths.
 void shrine_recharge(const ShrineRow& shrine, std::int64_t& life, std::int64_t max_life, std::int64_t& mana, std::int64_t max_mana) {
     switch (shrine.code) {
     case 1: life = max_life; mana = max_mana; break;
     case 2: life = max_life; break;
     case 3: mana = max_mana; break;
-    case 4: { const auto moved = life * shrine.arg0 / 100; life -= moved; mana += moved * shrine.arg1 / 100; break; }
+    case 4: { const auto moved = (shrine.arg0 * (life >> 8) / 100) << 8; life -= moved; mana += moved * shrine.arg1 / 100; break; }
     case 5: { const auto moved = mana * shrine.arg0 / 100; mana -= moved; life += moved * shrine.arg1 / 100; break; }
     default: break;
     }

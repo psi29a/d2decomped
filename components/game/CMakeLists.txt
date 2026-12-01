@@ -39,6 +39,7 @@ add_library(game STATIC
     protocol.cpp
     replication.cpp
     skill_text.cpp
+    world/clickables.cpp
     world/commands.cpp
     world/objects.cpp
     world/party.cpp

@@ -521,6 +521,10 @@ struct World {
     struct Fissure { std::uint32_t next_ms = 0, on_ms = 0; bool stopped = false; };
     std::map<std::pair<const Level*, int>, Fissure> fissures;
     void fissure_frame(std::uint32_t now_ms);
+    // Event 9 of a trapped soul, event 10 of a stash; `count` the soul's burns.
+    struct ObjectEvent { const Level* level = nullptr; int npc = -1; std::uint32_t due = 0; std::uint8_t count = 0; };
+    std::vector<ObjectEvent> object_events;
+    void object_events_frame(std::uint32_t now_ms);
     struct Door { int mode = 0; std::uint32_t when = 0; };
     std::map<std::pair<const Level*, int>, Door> doors;   // doors used: their mode (0..7), when it changed
     // The orb's mist lands on the Durance's stairs then (hit 35, FUN_005abee0): they go to mode 1.
@@ -785,7 +789,7 @@ struct World {
         using namespace d2d::rules::operate_fn;
         return std::ranges::contains(std::array{ kCasket, kShrine, kUrn, kChest, kBarrel, kExplodingBarrel, kCorpse, kArmorStand, kWeaponRack, kWell, kBookshelf, kTrapObject, kWirtBody,
                                                  kCubeChest, kScrollChest, kShaftChest, kTeleportPad, kLamTome, kHellgate, kGidbinnAltar, kKhalimHeart, kKhalimEye, kKhalimBrain,
-                                                 kSewerLever, kSewerStairs, kStairs, kDuranceStairs, kCompellingOrb, kHellforge, kSeal, kSealInfector, kSealDeSeis, kSealVizier, kLastPortal }, operate_fn)
+                                                 kSewerLever, kSewerStairs, kStairs, kDuranceStairs, kCompellingOrb, kHellforge, kSeal, kSealInfector, kSealDeSeis, kSealVizier, kLastPortal, kBurningSoul, kJungleStash, kEvilUrn }, operate_fn)
             || is_door(operate_fn);
     }
     // The quests' objects a click walks up to and operates (the quest says
@@ -821,6 +825,14 @@ struct World {
     // An exploding barrel: open, it hurts whoever's within 3 subtiles and sets off the unopened ones nearer than
     // 3.
     void explode(int npc_index, std::uint32_t now_ms);
+    // A trapped soul, a stash or an evil urn operated.
+    void operate_clickable(int npc_index, std::uint32_t now_ms);
+    // A chest round at an object here; true when it dropped anything.
+    bool object_round(const Npc& object, std::uint32_t now_ms);
+    // A trapped soul's fire blast on the players about it.
+    void soul_burn(const Npc& soul);
+    // An evil urn's champion or unique pack, in its room.
+    void raise_pack(const Npc& urn);
     // An object's blast on a unit at (x, y) of `size` (rules::object_blast
     // on the object's unit seed): none in town nor through a wall. 256ths.
     int blast(const Npc& object, float x, float y, int size, std::int64_t life, int unit_level, int dexterity, int defense);

@@ -84,7 +84,7 @@ int object_op_ticks(const Npc& npc) {
     int server = 0;
     switch (npc.operate_fn) {
     case kCasket: case kShrine: case kUrn: case kChest: case kBarrel: case kExplodingBarrel: case kCorpse: case kPortal: case kSecretDoor:
-    case kWaypoint: case kSlimeDoor: case kTrapObject: case kWirtBody: case kSanctuaryPortal: case kStairs: case kBurningSoul: case kGate: case kEvilUrn:
+    case kWaypoint: case kSlimeDoor: case kTrapObject: case kWirtBody: case kSanctuaryPortal: case kStairs: case kBurningSoul: case kGate: case kEvilUrn: case kJungleStash:
         server = npc.op_frames + 1;
         break;
     case kMoldyTome: case kGibbet: case kGidbinnAltar: case kJournal: case kSewerLever: case kHellforge: case kCompellingOrb: case kAncientsDoor:
@@ -549,6 +549,7 @@ auto World::tick_level(std::span<const Order> orders, std::uint32_t now_ms, std:
             entry = back ? operated.erase(entry) : std::next(entry);
         }
         fissure_frame(now_ms);
+        object_events_frame(now_ms);
         slime_doors_on(now_ms);
         for (const auto& [key, door] : doors)                  // doors in the mode they were left in
             if (key.first == level && std::size_t(key.second) < npc_states.size())

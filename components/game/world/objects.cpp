@@ -9,6 +9,7 @@
 #include "cues.hpp"
 #include "fight.hpp"
 #include "gamedata.hpp"
+#include "internal.hpp"
 #include "level.hpp"
 #include "log.hpp"
 
@@ -31,6 +32,7 @@
 #include <town_npcs.hpp>
 #include <uniques.hpp>
 #include <units.hpp>
+#include <wear.hpp>
 
 #include <algorithm>
 #include <array>
@@ -53,7 +55,7 @@
 namespace d2d::game {
 
 // A blast's damage taken (FUN_0057c6c0): life under one point after it is 0.
-static void take_blast(std::int64_t& life, int taken) {
+void take_blast(std::int64_t& life, int taken) {
     if (taken <= 0) return;
     life -= taken;
     if (life < 256) life = 0;
@@ -136,6 +138,11 @@ auto World::operate(int npc_index, std::uint32_t now_ms, int force ) -> void {  
             loot.put({ .code = "leg" }, object.x, object.y, here, fight.spawning.game, now_ms);
             to_mode(1);
             wirt_gold.emplace(std::pair{ level, npc_index }, WirtGold{ now_ms + 10 * kTickMs, 0, here });
+            return;
+        }
+        if (const int operate_id = object.operate_fn; operate_id == d2d::rules::operate_fn::kBurningSoul || operate_id == d2d::rules::operate_fn::kJungleStash
+                                                       || operate_id == d2d::rules::operate_fn::kEvilUrn) {
+            operate_clickable(npc_index, now_ms);
             return;
         }
         // A trap object (30: "a trap", the exploding chest; FUN_00581cd0), in
@@ -540,7 +547,14 @@ auto World::operate(int npc_index, std::uint32_t now_ms, int force ) -> void {  
         // its duration while negative values lengthen it, any prior 0x20 state is removed
         // (calling FUN_00583a40's stamina refill when a stamina shrine comes off) and the
         // new boost is installed.
-        if (auto boost = d2d::rules::shrine_boost(shrine, actor->player_combat.attack_rating); !boost.empty()) {
+        // ponytail: after a throw `ar_pct` still holds the throw mastery; FUN_00583840 hands Attack's node, so the melee one.
+        const auto& fighter = actor->player_combat;
+        const auto* held = d2d::rules::wielded_weapon(game_data->rules, actor->character.items);
+        const auto& item_info = game_data->rules.item_info;
+        const bool potion = held && item_info.contains(held->code) && item_info.at(held->code).type == "tpot";
+        const int class_index = std::clamp(actor->character.character_class, 0, 6);
+        const int rating = d2d::rules::shrine_rating(fighter.ar_base, fighter.ar_pct, game_data->class_gains[std::size_t(class_index)].to_hit, potion);
+        if (auto boost = d2d::rules::shrine_boost(shrine, rating); !boost.empty()) {
             if (shrine.code == 14) stat_values[kStamina] = stat_values[kMaxStamina];
             if (const auto frames = d2d::rules::curse_duration(shrine.duration, int(actor->psum[kCurseResistance]))) {
                 if (shrine_code(actor->boost.shrine) == 14) stat_values[kStamina] = stat_values[kMaxStamina];
@@ -797,7 +811,7 @@ auto World::slime_doors_on(std::uint32_t now_ms) -> void {
             using namespace d2d::rules::operate_fn;
             const bool quest_portal = std::ranges::contains(std::array{ d2d::rules::object_ids::kLastPortal, d2d::rules::EveQuest::kChamberPortal, d2d::rules::EveQuest::kThronePortal,
                                                                         d2d::rules::EveQuest::kLastPortal }, door.object_id);
-            if ((!quest_portal && !std::ranges::contains(std::array{ kSlimeDoor, kGate, kStairs, kDuranceStairs }, door.operate_fn)) || !fight.near_players(door.x, door.y)) continue;
+            if ((!quest_portal && !std::ranges::contains(std::array{ kSlimeDoor, kGate, kStairs, kDuranceStairs, kBurningSoul }, door.operate_fn)) || !fight.near_players(door.x, door.y)) continue;
             const int on_ticks = object_op_ticks(door);
             if (on_ticks < 0) continue;
             const std::uint32_t on_ms = state.when + std::uint32_t(on_ticks) * kTickMs;

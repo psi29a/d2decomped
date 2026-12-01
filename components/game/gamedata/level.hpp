@@ -432,6 +432,10 @@ std::optional<std::vector<std::uint32_t>> camp_room1_seeds(const GameData& game_
 void place_objects(const GameData& game_data, GameData::LevelBuilder& builder, Level& level);
 // Room `index` of `level` coming into play.
 d2d::rules::Rng room_objects(const GameData& game_data, Spawning& spawning, const Level& level, std::size_t index);
+// A champion, or a unique and its minions, of MonStats row `row` at a random spot of room `index`, where `fits`
+// (type, level subtile) says a monster can stand now. In none of the level's spawns: the caller makes them.
+std::vector<d2d::rules::Spawn> room_pack(const GameData& game_data, Spawning& spawning, const Level& level, std::size_t index, int row,
+                                         const std::function<bool(int, int, int)>& fits);
 // The level's collision as room_objects sees it, level subtiles row-major: drlg-dump drops.
 std::vector<std::uint16_t> object_collision(const Spawning& spawning, const Level& level);
 // Every room of the level that populates has (the objrgn record's +4 reaching it).

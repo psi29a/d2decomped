@@ -117,7 +117,18 @@ object's spot (`FUN_006488c0` / `FUN_00648900`, or the static path's
   spot + (−6, 6), (−6, −6), (0, 6), (0, −6), (6, 6), (6, −6).
 - poison 22, `FUN_004bd360`: the same with row 48 (chokinggaspoition).
 
-d2d: `rules::shrine_boost` / `shrine_recharge` / `shrine_sound` /
+**The combat shrine's rating** (`FUN_005839b0` -> `FUN_00583840` with
+stat 0x13 -> `FUN_00583740`), not the panel's: `FUN_00622560` (tohit +
+(dexterity - 7) x 5 + the class's ToHitFactor, CharStats +0x3c), 0 when the
+weapon in hand (`FUN_0063bef0`) is a throwing potion (ItemTypes row 0x26);
+plus that times (the weapon's mastery for Attack, `FUN_00645830`, + stat
+0x77 + Attack's ToHit, 0) / 100; plus the ToHitFactor **again** (0x583823;
+bugs.md #145). The boost's tohit is Arg0 % of that. The exchanges move
+life in whole points (`FUN_00582940`: stat 6 >> 8) and mana in 256ths
+(`FUN_005829a0`). `tools/emu/shrine_stats.py` runs all three on 2,000 cases
+(2026-11-30); `tests/test_shrine_stats.cpp` checks d2d on the same.
+
+d2d: `rules::shrine_boost` / `shrine_rating` / `shrine_recharge` / `shrine_sound` /
 `shrine_state` / `shrine_reset_frames` (shrines.hpp), `World::operate` and
 its frame (the state's end, the reset, `UnitState::says`), the state's
 overlays through `player_states`, the message drawn in ingame.cpp.
@@ -190,7 +201,8 @@ the object's flag byte:
     (`FUN_00584330` 0x58438c), 15 (`FUN_00584870` 0x584c79), 18
     (`FUN_00583ff0` 0x58403e), 29 (`FUN_005821a0` 0x58223c), 33
     (`FUN_00583e70` 0x583edb), 34 (`FUN_005846b0` 0x5846ff), 47
-    (`FUN_00581f60` 0x582068), 48 (`FUN_005869f0` 0x586a9d), 61
+    (`FUN_00581f60` 0x582068), 48 (`FUN_005869f0` 0x586a9d), 51
+    (LAB_00583f10 0x583f65), 61
     (`FUN_00582080` 0x58216c), 68 (`FUN_00586520` 0x5865a1);
   - FrameCnt1: 6, 31 (above) and 10 (`FUN_00593480` 0x593535), 42
     (`FUN_0059b970` 0x59b9ad), 45 (`FUN_005b8530` 0x5b85a3), 49
@@ -383,6 +395,51 @@ In d2d: `components/rules/world/shrines.hpp`, `ClientSession::operate`.
 - Traced but not emulator-checked: everything under "Trap monsters" and
   "Trap 8". Open: unit flag 0x200's source, `FUN_006510c0`'s variant step,
   the AI's target pick.
+
+## Trapped souls, stashes, evil urns (2026-11-30)
+
+Three objects a click sets off in mode 0 only, by the tables at 0x732d18
+(OperateFn) and 0x6e19b0 (the objects' events). A round is `FUN_00585b90`
+with EDX 0 (nothing forced) off the object's unit seed, at the area level.
+
+- **Trapped soul** (objects 380 / 381, OperateFn 48, `FUN_005869f0`;
+  ObjGroups 47 and 77, the Outer Steppes to the City of the Damned). One
+  step of the object seed % 100: under 90 a round, and mode 5 if it dropped
+  anything (else it stays in mode 0, to try again). Else mode 1, event 1 at
+  FrameCnt1 + 1 (to mode 2) and event 9 at 20 frames.
+  - Event 9 (`FUN_00585ce0`): in mode 1 again in 10 frames. In mode 2 its
+    data's byte +4 counts up: the first time (<= 1) `FUN_00581680` burns and
+    the event comes again in 25 frames; the next time a round, and if it
+    dropped anything mode 3 and the event at FrameCnt3 + 1. In mode 3, mode 4.
+    A round that drops nothing queues no more: it burns on in mode 2.
+  - The burn: every player of the soul's room (room +0x74's list) not in
+    mode 0x11, within Parm0 + 1 (2) subtiles (`FUN_006416d0`), takes a fire
+    blast (`FUN_005dfa00` type 1, "Blasts" above) on the soul's seed.
+  - InitFn 51 (LAB_005501f0) queues event 9 at 35 frames for one made in
+    mode 1 or 2; a soul has no PreOperate, so d2d makes none so.
+- **Stash** (objects 185..188, OperateFn 51, LAB_00583f10; ObjGroups 40,
+  42, 52, 64 and 69: Act 3's wilds, Travincal, sewers and dungeons). Mode 1,
+  event 1 at FrameCnt1 + 1, event 10 at Parm1 + 1 (Parm1 11, 34, 13, 33),
+  the InitFn 2 trap armed (`FUN_00582510`). Event 10 (LAB_00586850): a
+  round for whoever opened it (`FUN_00552af0` / `FUN_00552b10` keep their id).
+- **Evil urn** (object 466, OperateFn 68, `FUN_00586520`; ObjGroup 107, the
+  ice caves 113..116, 118, 119). A round first: nothing dropped, nothing
+  else happens. Else mode 1, event 1 at FrameCnt1 + 1; a step of the object
+  seed % 255 not over Parm7 (255: always) raises a pack; then its trap
+  (InitFn 3). The pack: the first of the level's region types
+  (`FUN_00547bb0`: +0x10 of them, 0x34 bytes each from +0x14) that walks
+  (`FUN_0046c140`, mode 2), through `FUN_005a43e0` with champions allowed, no
+  unit and no spot: a random spot of the urn's room (`FUN_0054dc40`), a
+  champion alone or a unique with its 3..6 minions (monsters.md).
+
+`tools/emu/clickables.py` runs the five handlers with their callees hooked,
+1,400 cases; `tests/test_clickables.cpp` checks `rules/world/clickables.hpp`
+on the same.
+
+d2d: `World::operate_clickable`, `object_events_frame`, `soul_burn`,
+`raise_pack` (world/clickables.cpp), `room_pack` (objgroups.cpp). Not ported: the obelisks (objects 80 / 90, OperateFn
+17, `FUN_00582610`), in no object group and no row of the preset tables
+(components/drlg/obj_preset.hpp).
 
 ## Magic shrines (2026-09-27)
 
