@@ -2139,7 +2139,7 @@ extern "C" void d2d_sigint_handler(int) {
  * Parse launcher/config options and start the game with the selected local data and input settings.
  * Touch controls are opt-in through the flag or saved configuration, on by default on Android and iOS.
  */
-int main(int argc, char** argv) {
+int main(int argc, char** argv) try {
 #ifdef __ANDROID__
     // SDL calls this on its Java thread, with Android's 1 MB stack; this
     // frame and load_scene's take 1.1 MB. Run again on a thread of 16 MB.
@@ -2428,4 +2428,7 @@ int main(int argc, char** argv) {
         if (!std::getenv("ALSOFT_DRIVERS")) SDL_setenv_unsafe("ALSOFT_DRIVERS", "null", 1);   // openal-soft's silent backend
     }
     return run_windowed(framebuffer, scene, loading, save_dir, channel, frame_count, quit);
+} catch (const std::exception& error) {   // logged, not a crash: what escapes is reported, then a plain exit
+    d2d::log::error("d2d: {}", error.what());
+    return 1;
 }

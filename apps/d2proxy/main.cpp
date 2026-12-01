@@ -38,6 +38,7 @@
 #include <chrono>
 #include <cstdint>
 #include <cstdlib>
+#include <exception>
 #include <filesystem>
 #include <format>
 #include <optional>
@@ -154,7 +155,7 @@ auto relay(d2d::net::TcpConnection& client, const std::string& host, std::uint16
 
 } // namespace
 
-int main(int argc, char** argv) {
+int main(int argc, char** argv) try {
     // The command line (options.cpp: CLI11 kept out of this file, for Coverity).
     d2d::proxy::Options options;
     if (const auto exit_code = d2d::proxy::parse_options(argc, argv, options)) return *exit_code;
@@ -202,4 +203,7 @@ int main(int argc, char** argv) {
             : std::filesystem::path(log_dir) / std::format("d2proxy-{:%Y%m%dT%H%M%SZ}-{}.log", std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now()), from);
         relay(**client, host, std::uint16_t(port), *tables, *huffman, session_log, !log_path.empty(), idle_seconds);
     }
+} catch (const std::exception& error) {   // logged, not a crash: what escapes is reported, then a plain exit
+    d2d::log::error("d2proxy: {}", error.what());
+    return 1;
 }
