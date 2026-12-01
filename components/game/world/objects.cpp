@@ -140,7 +140,8 @@ auto World::operate(int npc_index, std::uint32_t now_ms, int force ) -> void {  
             wirt_gold.emplace(std::pair{ level, npc_index }, WirtGold{ now_ms + 10 * kTickMs, 0, here });
             return;
         }
-        if (const int operate_id = object.operate_fn; operate_id == d2d::rules::operate_fn::kBurningSoul || operate_id == d2d::rules::operate_fn::kJungleStash) {
+        if (const int operate_id = object.operate_fn; operate_id == d2d::rules::operate_fn::kBurningSoul || operate_id == d2d::rules::operate_fn::kJungleStash
+                                                       || operate_id == d2d::rules::operate_fn::kEvilUrn) {
             operate_clickable(npc_index, now_ms);
             return;
         }

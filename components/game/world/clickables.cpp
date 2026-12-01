@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The World (world.hpp): the objects a click sets off that go on by
-// themselves, trapped souls and stashes. The rest is in this
+// themselves, trapped souls, stashes and evil urns. The rest is in this
 // directory.
 #include "world.hpp"
 
+#include "ai.hpp"
 #include "ai/units.hpp"
 #include "character.hpp"
 #include "fight.hpp"
@@ -25,6 +26,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <span>
 #include <utility>
 #include <vector>
 
@@ -44,9 +46,9 @@ auto World::object_round(const Npc& object, std::uint32_t now_ms) -> bool {
                                    object.seed, drops, 0, chest_place(object, here, now_ms)) != 0;
 }
 
-// Trapped soul (OperateFn 48, FUN_005869f0), stash (51, LAB_00583f10),
-// each in mode 0 only. A stash's trap is armed as a container's
-// (FUN_00582510); it goes OP, then ON by event 1
+// Trapped soul (OperateFn 48, FUN_005869f0), stash (51, LAB_00583f10), evil
+// urn (68, FUN_00586520), each in mode 0 only. A stash's and an urn's trap
+// are armed as a container's (FUN_00582510); both go OP, then ON by event 1
 // (World::operated).
 auto World::operate_clickable(int npc_index, std::uint32_t now_ms) -> void {
     const auto& object = level->npcs[std::size_t(npc_index)];
@@ -60,10 +62,16 @@ auto World::operate_clickable(int npc_index, std::uint32_t now_ms) -> void {
         return;
     }
     if (operated.contains(key)) return;
+    const bool stash = object.operate_fn == d2d::rules::operate_fn::kJungleStash;
+    if (!stash && !object_round(object, now_ms)) return;                 // an urn stays shut when its round drops nothing
     operated[key] = now_ms;
     set_footprint(*level, object, object.collision >> 1 & 1);
-    const auto step = d2d::rules::stash_opened(op_ticks, object.parm[1]);
-    object_events.push_back({ level, npc_index, now_ms + std::uint32_t(step.next_frames) * kTickMs });
+    if (stash) {
+        const auto step = d2d::rules::stash_opened(op_ticks, object.parm[1]);
+        object_events.push_back({ level, npc_index, now_ms + std::uint32_t(step.next_frames) * kTickMs });
+    } else if (!fight.remote_monsters && d2d::rules::urn_raises(fight.spawning.objects, object.parm[7])) {
+        raise_pack(object);
+    }
     if (object.trap) {
         const auto& area_levels = game_data->area_level;
         const int difficulty = std::clamp(actor->character.header.active_difficulty(), 0, 2);
@@ -130,6 +138,33 @@ auto World::soul_burn(const Npc& soul) -> void {
         take_blast(life, d2d::rules::blast_taken(damage, fighter.mdr, fighter.res[0]));
         player.struck_by = { 2, soul.object_id };
     }
+}
+
+// An urn's pack (FUN_00586520, FUN_005a43e0 with champions allowed): the first
+// of the level's region types that walks (MonStats2 mWL, FUN_0046c140), a
+// champion alone or a unique with 3..6 minions, at a random spot of its room.
+auto World::raise_pack(const Npc& urn) -> void {
+    auto* region = fight.spawning.region(level->id);
+    const int room = room_of(*level, urn.x, urn.y);
+    if (!region || room < 0 || fight.mon_level != level) return;
+    int row = -1;
+    for (std::size_t index = 0; index < region->spawns && index < region->types.size() && row < 0; ++index)
+        if (const int type = region->types[index].first; game_data->monsters.types[std::size_t(type)].can_walk) row = type;
+    if (row < 0) return;
+    const Crowd crowd = crowd_now();
+    const auto spawns = room_pack(*game_data, fight.spawning, *level, std::size_t(room), row, [&](int type, int at_x, int at_y) {
+        const UnitState probe{ .x = Fine::centre(at_x), .y = Fine::centre(at_y), .shape = game_data->mon_npc[std::size_t(type)].shape };
+        return !level->unit_blocked(probe.x, probe.y, probe.shape) && !crowd.at(probe.x, probe.y, &probe);
+    });
+    const int difficulty = std::clamp(actor->character.header.active_difficulty(), 0, 2);
+    auto made = spawn_monsters(*game_data, std::span{ spawns }, *region, rng, difficulty, fight.game_players(), level->id);
+    int leader = -1;
+    for (auto& monster : made) {
+        monster.leader = leader;
+        const int slot = fight.add_monster(std::move(monster));
+        if (leader < 0) leader = slot;
+    }
+    d2d::log::info("evil urn: {} x{}", game_data->monsters.types[std::size_t(row)].id, made.size());
 }
 
 }  // namespace d2d::game

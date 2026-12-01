@@ -35,6 +35,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -461,6 +462,7 @@ struct ObjectRooms {
     std::size_t index = 0;
     std::vector<d2d::rules::Spawn>* spawns = nullptr;
     bool presetting = false;                         // within presets(): its monsters are the room's preset units
+    const std::function<bool(int, int, int)>* live = nullptr;   // room_pack: a spot's units as they stand, `stamps` only what it made
     Spawning::LevelState* level_state = nullptr;
     Spawning* spawning_now = nullptr;                 // every level's rooms up (missile_rooms), the neighbours' ObjectRooms
     int leader = 0;
@@ -480,6 +482,7 @@ struct ObjectRooms {
     // FUN_005b2a00's test (FUN_0064d9b0): the type's shape (MonStats2 SizeX:
     // 1 a subtile, 2 a plus, 3 a box, more never fits) against its spawnCol's mask.
     [[nodiscard]] bool fits(int type, int x, int y) const {
+        if (live && !(*live)(type, x, y)) return false;
         static constexpr int kMask[4] = { 0x3c01, 0x1c0, 0x3f11, 0 };
         const auto* info = type_at(type);
         const int col = info ? info->spawn_col : 0;
@@ -781,6 +784,30 @@ struct ObjectRooms {
                     party(row, next, at_x, at_y);
                 }
         }
+    }
+
+    // FUN_005a43e0 with champions allowed and no spot (an evil urn's, FUN_00586520):
+    // a random spot of the room, else radius 5 round it (FUN_005a09e0), counted, champion
+    // or unique on its own seed; a champion comes alone, a unique with 3..6 minions at radius 3.
+    void lone_pack(int row) {
+        using d2d::rules::Boss;
+        if (!type_at(row)) return;
+        area = {};
+        hand_room.reset();
+        int x, y;
+        if (!spot(row, true, x, y) || (!put(row, x, y, -1, false, x, y) && !put(row, x, y, 5, false, x, y))) return;
+        const auto first = spawns->size();
+        auto own = made(row, x, y);
+        ++pop.uniques;
+        auto boss = d2d::rules::roll_boss(game_data.umods, *type_at(row), pop.difficulty, true, own, false);
+        if (boss.kind == Boss::champion) {
+            tag(first, Boss::champion, std::move(boss.mods), boss.name_seed);
+            return;
+        }
+        const int minion = type_at(row)->minion[0] >= 0 ? type_at(row)->minion[0] : row;   // FUN_005a0bb0
+        for (int count = own(4) + 3; count > 0; --count)
+            if (int at_x, at_y; put(minion, x, y, 3, false, at_x, at_y)) { made(minion, at_x, at_y); tag(spawns->size() - 1, Boss::minion, boss.mods); }
+        tag(first, Boss::unique, std::move(boss.mods), int(own.next() & 0xffff));
     }
 
     // FUN_0054ec90 (FUN_0054ebc0 counting the room first): per area of the
@@ -1464,6 +1491,32 @@ d2d::rules::Rng room_objects(const GameData& game_data, Spawning& spawning, cons
     spawning.levels[&level].room_seeds[index] = pop.seed;
     pop.save(spawning);
     return pop.seed;
+}
+
+// ObjectRooms::lone_pack on room `index`, up already: its seed and the game's
+// as they stand. The stamps are the units' as they were made, so `fits` stands
+// in for them; what's made here is stamped among itself.
+std::vector<d2d::rules::Spawn> room_pack(const GameData& game_data, Spawning& spawning, const Level& level, std::size_t index, int row,
+                                         const std::function<bool(int, int, int)>& fits) {
+    std::vector<d2d::rules::Spawn> out;
+    if (index >= level.rooms.size() || !game_data.builder) return out;
+    auto& pop = rooms_of(game_data, spawning, level);
+    auto& state = spawning.levels[&level];
+    if (index >= state.rooms_up.size() || !state.rooms_up[index]) return out;
+    pop.load(spawning, index);
+    pop.seed = state.room_seeds[index];
+    auto stamps = pop.stamps;
+    std::ranges::fill(pop.stamps, std::uint16_t{ 0 });
+    pop.spawns = &out;
+    pop.live = &fits;
+    pop.lone_pack(row);
+    pop.live = nullptr;
+    pop.spawns = &state.spawns;
+    for (std::size_t cell = 0; cell < stamps.size(); ++cell) stamps[cell] = std::uint16_t(stamps[cell] | pop.stamps[cell]);
+    pop.stamps = std::move(stamps);
+    state.room_seeds[index] = pop.seed;
+    pop.save(spawning);
+    return out;
 }
 
 // Every room of the level that populates (FUN_00642be0's count: not

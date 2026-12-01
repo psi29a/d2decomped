@@ -436,8 +436,8 @@ with EDX 0 (nothing forced) off the object's unit seed, at the area level.
 1,400 cases; `tests/test_clickables.cpp` checks `rules/world/clickables.hpp`
 on the same.
 
-d2d: `World::operate_clickable`, `object_events_frame`, `soul_burn`
-(world/clickables.cpp). Not ported: the obelisks (objects 80 / 90, OperateFn
+d2d: `World::operate_clickable`, `object_events_frame`, `soul_burn`,
+`raise_pack` (world/clickables.cpp), `room_pack` (objgroups.cpp). Not ported: the obelisks (objects 80 / 90, OperateFn
 17, `FUN_00582610`), in no object group and no row of the preset tables
 (components/drlg/obj_preset.hpp).
 

@@ -789,7 +789,7 @@ struct World {
         using namespace d2d::rules::operate_fn;
         return std::ranges::contains(std::array{ kCasket, kShrine, kUrn, kChest, kBarrel, kExplodingBarrel, kCorpse, kArmorStand, kWeaponRack, kWell, kBookshelf, kTrapObject, kWirtBody,
                                                  kCubeChest, kScrollChest, kShaftChest, kTeleportPad, kLamTome, kHellgate, kGidbinnAltar, kKhalimHeart, kKhalimEye, kKhalimBrain,
-                                                 kSewerLever, kSewerStairs, kStairs, kDuranceStairs, kCompellingOrb, kHellforge, kSeal, kSealInfector, kSealDeSeis, kSealVizier, kLastPortal, kBurningSoul, kJungleStash }, operate_fn)
+                                                 kSewerLever, kSewerStairs, kStairs, kDuranceStairs, kCompellingOrb, kHellforge, kSeal, kSealInfector, kSealDeSeis, kSealVizier, kLastPortal, kBurningSoul, kJungleStash, kEvilUrn }, operate_fn)
             || is_door(operate_fn);
     }
     // The quests' objects a click walks up to and operates (the quest says
@@ -825,12 +825,14 @@ struct World {
     // An exploding barrel: open, it hurts whoever's within 3 subtiles and sets off the unopened ones nearer than
     // 3.
     void explode(int npc_index, std::uint32_t now_ms);
-    // A trapped soul or a stash operated.
+    // A trapped soul, a stash or an evil urn operated.
     void operate_clickable(int npc_index, std::uint32_t now_ms);
     // A chest round at an object here; true when it dropped anything.
     bool object_round(const Npc& object, std::uint32_t now_ms);
     // A trapped soul's fire blast on the players about it.
     void soul_burn(const Npc& soul);
+    // An evil urn's champion or unique pack, in its room.
+    void raise_pack(const Npc& urn);
     // An object's blast on a unit at (x, y) of `size` (rules::object_blast
     // on the object's unit seed): none in town nor through a wall. 256ths.
     int blast(const Npc& object, float x, float y, int size, std::int64_t life, int unit_level, int dexterity, int defense);
