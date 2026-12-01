@@ -1345,6 +1345,7 @@ auto Fight::enter(const Level* destination) -> void {
         missiles.clear();
         kept_missiles.erase(destination);   // what a turn of its own left in flight (take_turn): nothing follows here either
         actor->attack_mon = actor->merc_target = -1;
+        actor->hit_records.drop_self(player_key());   // FUN_00553570 -> FUN_0057c980: drop records on area change
         for (auto& pet : actor->pets) pet.target = -1;
     }
 

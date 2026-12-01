@@ -596,10 +596,10 @@ def emit_inc(cases: list[Case], results: list[Outcome]) -> None:
     print("    int has_record, record_hit, target_align, swaps_ai, valid_state;")
     print("    int chance, auralen, frame;")
     print("    unsigned seed_low, seed_high;")
-    print("    int already_state, caster_level, target_level, target_life, target_max;")
+    print("    int already_state, caster_level, target_level, target_life_fine, target_max_fine;")
     print("    int want_converted, want_dmg_called, want_records_left;")
     print("    unsigned want_seed_low, want_seed_high;")
-    print("    int want_expiry_frames;")
+    print("    int want_expiry_frames, want_level, want_life_fine, want_max_fine;")
     print("};")
     print("inline constexpr ConversionDoCase kConversionDoCases[] = {")
     for c, o in zip(cases, results, strict=True):
@@ -613,9 +613,10 @@ def emit_inc(cases: list[Case], results: list[Outcome]) -> None:
             f'    {{ "{c.name}", {c.has_record}, {c.record_hit}, {c.target_align}, {c.swaps_ai}, '
             f'{valid_state}, {c.chance}, {c.auralen}, {c.frame}, {c.seed_low}u, {c.seed_high}u, '
             f'{c.already_conv_state}, {c.caster_level}, {c.target_level}, '
-            f'{c.target_life_fine >> 8}, {c.target_max_fine >> 8}, '
+            f'{c.target_life_fine}, {c.target_max_fine}, '
             f'{o.converted}, {o.dmg_called}, {o.records_left}, '
-            f'{o.seed_low}u, {o.seed_high}u, {exp_frames} }},'
+            f'{o.seed_low}u, {o.seed_high}u, {exp_frames}, '
+            f'{o.new_level}, {o.new_life_fine}, {o.new_max_fine} }},'
         )
     print("};")
 

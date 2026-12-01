@@ -31,15 +31,14 @@
 #include <gamedata.hpp>
 #include <hit_records.hpp>
 #include <level.hpp>
-#include <points.hpp>
 #include <rules.hpp>
 #include <skills.hpp>
 #include <test_data.hpp>
 #include <uniques.hpp>
 #include <world.hpp>
 
-#include <algorithm>
 #include <cassert>
+#include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <exception>
@@ -68,7 +67,7 @@ void configure_conversion(d2d::test::TestData& test, int chance, int auralen, bo
     conv.range = "h2h";
 }
 
-Monster make_target(int row, int id, int align, int level, int life, int max_hp, float pos_x, float pos_y, bool swappable = true) {
+Monster make_target(int row, int id, int align, int level, int life_fine, int max_fine, float pos_x, float pos_y, bool swappable = true) {
     Monster monster;
     monster.type = row;
     monster.id = id;
@@ -76,8 +75,9 @@ Monster make_target(int row, int id, int align, int level, int life, int max_hp,
     monster.align = align;
     monster.boss = swappable ? d2d::rules::Boss::none : d2d::rules::Boss::unique;
     monster.stats.level = level;
-    monster.stats.hit_points = max_hp;
-    monster.hit_points = life;
+    monster.stats.hit_points = int((std::int64_t(max_fine) + 255) >> 8);
+    monster.max_life_frac = int(std::int64_t(monster.stats.hit_points) * 256 - max_fine);
+    monster.set_life_fine(life_fine);
     monster.unit.x = pos_x;
     monster.unit.y = pos_y;
     monster.npc.size_x = 1;
@@ -89,7 +89,7 @@ Monster make_target(int row, int id, int align, int level, int life, int max_hp,
 
 int main() try {
     d2d::test::TestData test;
-    test.data.mon_bin.assign(0x200, -1);
+    test.data.mon_bin.assign(0x200, std::size_t{ 0 });
     test.state("conversion", false);
     {
         auto& fallen = test.monster(kFallenRow, "fallen1");
@@ -143,7 +143,7 @@ int main() try {
 
         const int row = entry.swaps_ai ? kFallenRow : kBossRow;
         fight.monsters.clear();
-        Monster target = make_target(row, 42, entry.target_align, entry.target_level, entry.target_life, entry.target_max, 5.5f, 5.0f, entry.swaps_ai != 0);
+        Monster target = make_target(row, 42, entry.target_align, entry.target_level, entry.target_life_fine, entry.target_max_fine, 5.5f, 5.0f, entry.swaps_ai != 0);
         if (entry.already_state) {
             // Store existing state at a higher level (20 > 5) to verify FUN_005d0350 updates
             // expiry in place (FUN_006260b0) rather than rejecting like put_state.
@@ -181,30 +181,30 @@ int main() try {
             assert(after.states[0].skill == kConversionId);
             assert(after.states[0].until == now_ms + std::uint32_t(entry.want_expiry_frames) * 40);
             if (entry.already_state) assert(after.states[0].level == 20);
-            // Verify pre-hit life was NOT reduced by the 50-damage blow before scaling.
-            if (entry.target_level > entry.caster_level) {
-                const int want_max = std::max(d2d::rules::mul_div(entry.target_max, entry.caster_level, entry.target_level), 1);
-                const int want_hp = std::clamp(d2d::rules::mul_div(entry.target_life, entry.caster_level, entry.target_level), 1, want_max);
-                assert(after.stats.hit_points == want_max);
-                assert(after.hit_points == want_hp);
-                assert(after.stats.level == entry.caster_level);
-                assert(after.own_level == entry.target_level);
+            assert(after.stats.level == entry.want_level);
+            if (entry.target_level > entry.caster_level) assert(after.own_level == entry.target_level);
+            // Compare directly against game.exe's frozen fine-life outputs (256ths); when game.exe
+            // clamps below one whole point (1/256th, 0x5d060f/0x5d0629), d2d's documented floor in
+            // Fight::turn_good (strike.cpp) holds one whole point (256) so Monster::alive() stays true.
+            if (entry.want_max_fine < 256) {
+                assert(entry.want_life_fine == 1 && entry.want_max_fine == 1);
+                assert(after.life_fine() == 256 && after.max_life_fine() == 256);
             } else {
-                assert(after.hit_points == entry.target_life);
-                assert(after.stats.hit_points == entry.target_max);
-                assert(after.stats.level == entry.target_level);
+                assert(after.life_fine() == entry.want_life_fine);
+                assert(after.max_life_fine() == entry.want_max_fine);
             }
         } else {
             // Conversion did not happen: if a landed record existed and target is a foe, damage dealt.
             const bool expect_damage = entry.has_record && entry.record_hit && entry.target_align != 2;
-            assert(after.hit_points == (expect_damage ? entry.target_life - 50 : entry.target_life));
+            const int want_life = expect_damage ? entry.target_life_fine - (50 << 8) : entry.target_life_fine;
+            assert(after.life_fine() == want_life);
             assert(after.align == entry.target_align);
         }
     }
 
     // 2. End-to-end Fight::start_swing -> Fight::hit with Conversion:
     //    start_swing pre-builds the hit record, and a lethal 9999-damage blow on a 1 HP monster
-    //    converts it at 1 HP instead of killing it (and leaves weapon durability untouched).
+    //    converts it at 1 HP instead of killing it (and Fight::enter clears retained records).
     {
         configure_conversion(test, 100, 400, true);
         actor.character.stats.values[d2d::d2s::kLevel] = 40;
@@ -217,7 +217,7 @@ int main() try {
         actor.hit_records.nodes.clear();
 
         fight.monsters.clear();
-        fight.add_monster(make_target(kFallenRow, 77, 0, 20, 1, 10, 5.5f, 5.0f));
+        fight.add_monster(make_target(kFallenRow, 77, 0, 20, 1 << 8, 10 << 8, 5.5f, 5.0f));
         const int mon_id = fight.monsters[0].id;
         assert(fight.start_swing(40000));
         assert(actor.swing_skill == kConversionId);
@@ -234,6 +234,16 @@ int main() try {
         assert(survivor.align == 2);
         assert(actor.attack_mon == -1);
         assert(actor.hit_records.find({ 0, actor.id }, { 1, mon_id }) != nullptr);
+
+        // Changing areas invokes HitRecords::drop_self (FUN_00553570 -> FUN_0057c980),
+        // releasing any records retained across successful Conversions.
+        Level other;
+        other.id = 2;
+        other.ds1 = d2d::ds1::Map(16, 16, 1, 1);
+        other.walk.assign(80 * 80, 0);
+        fight.enter(&other);
+        assert(actor.hit_records.nodes.empty());
+        fight.enter(&open);
     }
 
     // 3. Target walks out of melee reach between start_swing and hit:
@@ -251,7 +261,7 @@ int main() try {
         actor.hit_records.nodes.clear();
 
         fight.monsters.clear();
-        fight.add_monster(make_target(kFallenRow, 88, 0, 20, 100, 100, 5.5f, 5.0f));
+        fight.add_monster(make_target(kFallenRow, 88, 0, 20, 100 << 8, 100 << 8, 5.5f, 5.0f));
         assert(fight.start_swing(50000));
         fight.monsters[0].unit.x = 14.0f;
         fight.hit(50200);
@@ -264,7 +274,7 @@ int main() try {
         actor.pmode = -1;
         actor.hit_records.nodes.clear();
         fight.monsters.clear();
-        fight.add_monster(make_target(kFallenRow, 89, 0, 20, 100, 100, 5.5f, 5.0f));
+        fight.add_monster(make_target(kFallenRow, 89, 0, 20, 100 << 8, 100 << 8, 5.5f, 5.0f));
         const int mon_id = fight.monsters[0].id;
         assert(fight.start_swing(60000));
         auto* rec = actor.hit_records.find({ 0, actor.id }, { 1, mon_id });
@@ -284,7 +294,7 @@ int main() try {
         actor.pmode = -1;
         actor.hit_records.nodes.clear();
         fight.monsters.clear();
-        fight.add_monster(make_target(kFallenRow, 90, 0, 20, 100, 100, 5.5f, 5.0f));
+        fight.add_monster(make_target(kFallenRow, 90, 0, 20, 100 << 8, 100 << 8, 5.5f, 5.0f));
         assert(fight.start_swing(70000));
         fight.monsters[0].hit_points = 0;
         fight.monsters[0].mode = "DD";
