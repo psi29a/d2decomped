@@ -17,7 +17,20 @@ descriptive, chosen by the agent that traced them, not game symbols.
 
 | Address | Name | Reading | d2d |
 |---|---|---|---|
+| `FUN_0042fa20` | `sevt_connect_aborted_set` | No arguments, no frame, no lock: `MOV dword ptr [0x0077932c],0; RET`; zeroes the global that `FUN_0042fa30` reads. One call site: `0x43bfb0` inside `FUN_0043bf60` | no counterpart |
 | `FUN_0042fa30` | `sevt_connect_aborted_get` | No arguments, no frame, no lock: `MOV EAX,[0x0077932c]; RET`; returns the dword at `0x77932c`. Two call sites: `0x43b85f` (the `ret 4` routine at `0x43b850`, which tests the result with `TEST EAX,EAX; JNE`) and `0x43c053` (inside `FUN_0043bf60`) | no counterpart |
+
+## `FUN_0042fa20` (`sevt_connect_aborted_set`)
+
+Two instructions: `MOV dword ptr [0x0077932c],0` then `RET`.  No arguments, no
+frame, no lock.  Whatever the dword held, it is zero after the call.  The one
+call site is `0x43bfb0`, inside `FUN_0043bf60` (which also calls the connecting
+box `FUN_00437550`, `frontend-mainmenus.md`).  As for the getter above, the
+meaning of the flag was not traced, so the name is the agent's reading.
+
+The oracle writes a fresh random value to the global and checks that the call
+leaves it zero.  Its decoy is `0x7792f8`, so a model that zeroes another dword
+instead is caught.
 
 ## `FUN_0042fa30` (`sevt_connect_aborted_get`)
 

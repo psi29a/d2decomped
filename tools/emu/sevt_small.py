@@ -4,7 +4,7 @@
 Run: cd tools/emu && .venv/bin/python sevt_small.py --exe /path/to/game.exe --mutation-check
 (no shebang; the sha256 of the exe is checked)
 
-# gaps-runs: FUN_0042fa30
+# gaps-runs: FUN_0042fa30 FUN_0042fa20
 
 Tiny `SOURCE/SEVT.CPP` functions, read from the disassembly and run on
 game.exe's own code:
@@ -13,6 +13,9 @@ game.exe's own code:
     `MOV EAX,[0x0077932c]; RET` returns the dword at `0x77932c`.  Two call
     sites: `0x43b85f` (the `ret 4` routine at `0x43b850`, which tests the
     result with `TEST EAX,EAX; JNE`) and `0x43c053` (inside `FUN_0043bf60`).
+  * FUN_0042fa20 sevt_connect_aborted_set: no arguments, no frame, no lock;
+    `MOV dword ptr [0x0077932c],0; RET` zeroes the same global.  One call
+    site: `0x43bfb0` inside `FUN_0043bf60`.
 
 Every case uses fresh random values (a few fixed edge cases come first where a
 random value would almost never reach a branch).  The function runs on game.exe
@@ -41,9 +44,11 @@ M32 = 0xFFFFFFFF
 # for the get/set rows and 0 otherwise.
 ROWS = [
     ("connect_aborted_get", 0x42FA30, "get", 0, 0x77932C, 0x7792F8),
+    ("connect_aborted_set", 0x42FA20, "set", 0, 0x77932C, 0x7792F8),
 ]
 MUTS = {
     "get": ("wrong_global", "return_zero"),
+    "set": ("nonzero", "wrong_global"),
 }
 
 
@@ -98,8 +103,35 @@ def run_get(rig, row, inputs, mutation):
     return got, want
 
 
+def fixed_set():
+    return [(0,), (1,), (M32,), (0x80000000,)]
+
+
+def random_set(rng):
+    return (rng.getrandbits(32),)
+
+
+def run_set(rig, row, inputs, mutation):
+    """Write a random value to the global, call the setter, and return the
+    global's content afterwards with what it should hold."""
+    name, func, kind, pops, global_addr, decoy_addr = row
+    value = inputs[0]
+    rig.machine.w32(global_addr, value)
+    rig.machine.w32(decoy_addr, (value + 1) & M32)
+    rig.run(func, pops)
+    got = rig.machine.r32(global_addr)
+    if mutation == "nonzero":
+        want = 1                           # bug: leaves a non-zero value
+    elif mutation == "wrong_global":
+        want = value                       # bug: zeroes the decoy, own global untouched
+    else:
+        want = 0
+    return got, want
+
+
 KINDS = {
     "get": (fixed_get, random_get, run_get),
+    "set": (fixed_set, random_set, run_set),
 }
 
 
