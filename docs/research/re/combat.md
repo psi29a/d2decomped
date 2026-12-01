@@ -187,10 +187,14 @@ FUN_00563560:
 3. stacking, FUN_00560020: a scroll (0x16) into an inventory tome of its
    Books kind with room (FUN_0063c3b0, FUN_0055ffa0 / FUN_0055ef20); a tome
    (0x12) into one (FUN_0055d370): past its maxstack the picked one keeps
-   the rest on the ground; a stackable AutoStack type into the inventory's
-   matching stacks (FUN_0055d0d0, FUN_0063c200, the match FUN_0062c850:
-   class, quality, flags, stats 0x15–0x18, 0x9f, 0xa0; max FUN_006295b0:
-   maxstack + stat 254, ≤ 511), the rest placed on.
+   the rest on the ground; a stackable AutoStack type into matching stacks
+   (FUN_0055d0d0: for a quiver, FUN_0062e740, equipped body stacks first via
+   FUN_0063c2f0 — grid 0, slots 1..12 — then inventory stacks via FUN_0063c200;
+   other AutoStack types inventory only; the match FUN_0062c850: class,
+   quality, qsub, stackable, ethereal, plain quality, stats 0x15–0x18, 0x9f,
+   0xa0, and 0 sockets; max FUN_006295b0: maxstack + stat 254, ≤ 511; full
+   absorb carries lower durability stat 0x48; oracle:
+   `tools/emu/pickup_autostack.py`), the rest placed on.
 4. FUN_0055d710 (mode 0): into a free body location. Only an identified
    item the player can use (FUN_0062eaf0), of a type with BodyLoc1/2 and
    Body (FUN_0062fdf0), not broken (0x100) or flagged 0x4000
@@ -226,9 +230,9 @@ LAB_00461101) swings Attack instead, silently (skills.md "Can the skill
 go now"; `tools/emu/skill_status.py client`). The
 server (FUN_0056f640) just drops a skill it can't pay for. d2d:
 `Fight::need_mana`.
-d2d: rules::pick_up, Loot::take. ponytail: no step 4; stacks match by
-code; the voice's repeat guard; the doubling rolls d2d's rng; no
-shift-click to the hireling.
+d2d: rules::pick_up (`test_pickup_autostack`), Loot::take. ponytail: the
+voice's repeat guard; the doubling rolls d2d's rng; no shift-click to the
+hireling.
 
 ## Regeneration — who can die to poison
 
