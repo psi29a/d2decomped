@@ -699,7 +699,7 @@ int main(int argc, char** argv) try {
         const std::uint32_t hit_ms = 26 * kTickMs;
         auto& hero = *world.actor;
         const auto life = hero.character.stats.values[d2d::d2s::kLife];
-        const auto items = hero.character.items;
+        const std::vector<d2d::d2s::Item> items = hero.character.items;   // kept to put back
         const auto count = [&](int sound, std::uint32_t when_ms) {
             return std::ranges::count_if(world.cues.due, [&](const Cues::Cue& cue) { return cue.sound == sound && cue.when_ms == when_ms; });
         };
@@ -785,7 +785,7 @@ int main(int argc, char** argv) try {
         auto& hero = *world.actor;
         const auto life = hero.character.stats.values[d2d::d2s::kLife];
         const auto pool = std::tuple{ hero.absorb_pool, hero.absorb_frac, hero.absorb_skill };
-        const auto states = hero.self_states;
+        const std::vector<Fight::Hero::SelfState> states = hero.self_states;   // kept to put back
         const std::uint32_t when_ms = 40 * kTickMs;
         const std::int64_t start = std::int64_t(50) << 8;
         auto hit = [&](int whole, int frac) {
@@ -1009,14 +1009,14 @@ int main(int argc, char** argv) try {
         assert(std::ranges::adjacent_find(stock_ids) == stock_ids.end());
         const auto last_tab = std::ranges::find_if(store.tabs.rbegin(), store.tabs.rend(), [](const auto& tab) { return !tab.empty(); });
         assert(last_tab != store.tabs.rend());
-        const auto wanted = *std::ranges::find_if(*last_tab, [&](const auto& item) { return !d2d::rules::store_perm(store, item.code); });
+        const int wanted = std::ranges::find_if(*last_tab, [&](const auto& item) { return !d2d::rules::store_perm(store, item.code); })->id;
         store.tab = 0;
         world.actor->character.stats.values[d2d::d2s::kGold] = 1'000'000;
-        world.apply(d2d::game::cmd::Buy{ wanted.id }, 27 * kTickMs);
-        assert(std::ranges::find(world.actor->character.items, wanted.id, &d2d::d2s::Item::id) != world.actor->character.items.end());
-        for (const auto& tab : world.actor->store.tabs) assert(std::ranges::find(tab, wanted.id, &d2d::d2s::Item::id) == tab.end());
+        world.apply(d2d::game::cmd::Buy{ wanted }, 27 * kTickMs);
+        assert(std::ranges::find(world.actor->character.items, wanted, &d2d::d2s::Item::id) != world.actor->character.items.end());
+        for (const auto& tab : world.actor->store.tabs) assert(std::ranges::find(tab, wanted, &d2d::d2s::Item::id) == tab.end());
         world.actor->events.clear();
-        world.apply(d2d::game::cmd::Buy{ wanted.id }, 27 * kTickMs);
+        world.apply(d2d::game::cmd::Buy{ wanted }, 27 * kTickMs);
         assert(std::ranges::any_of(world.actor->events, [](const auto& event) { return std::holds_alternative<d2d::game::ev::TradeResult>(event); }));
         world.apply(d2d::game::cmd::CloseTrade{}, 27 * kTickMs);
         world.apply(d2d::game::cmd::OpenHire{ kashya }, 27 * kTickMs);
@@ -1063,7 +1063,7 @@ int main(int argc, char** argv) try {
         for (const auto& act_levels : data->waypoint_levels)
             for (const auto& row : act_levels) if (row.level == d2d::rules::level_ids::kColdPlains) vendors.set_waypoint(row.waypoint);
         vendors.apply(d2d::game::cmd::OpenTrade{ charsi, false }, 27 * kTickMs);
-        const auto open = vendors.actor->store.tabs;
+        const std::array<std::vector<d2d::d2s::Item>, 4> open = vendors.actor->store.tabs;   // the list before the restock
         vendors.apply(d2d::game::cmd::Waypoint{ int(stone - camp->npcs.begin()), d2d::rules::level_ids::kColdPlains }, 27 * kTickMs);
         assert(vendors.level == data->level(d2d::rules::level_ids::kColdPlains));
         vendors.arrive(camp, camp->start.first, camp->start.second, "a test");
@@ -1329,7 +1329,7 @@ int main(int argc, char** argv) try {
         // Taking a corpse (FUN_00562f30): a bow doesn't go on beside a
         // worn shield (FUN_0055f2d0) but into the inventory; a free hand takes it.
         {
-            const auto kept_items = world.actor->character.items;
+            const std::vector<d2d::d2s::Item> kept_items = world.actor->character.items;   // kept to put back
             const auto kept_str = world.actor->character.stats.values[d2d::d2s::kStr], kept_dex = world.actor->character.stats.values[d2d::d2s::kDex];
             auto& items = world.actor->character.items;
             std::erase_if(items, [](const d2d::d2s::Item& item) { return item.location == d2d::d2s::item_location::kEquipped; });
@@ -1363,7 +1363,7 @@ int main(int argc, char** argv) try {
         const auto look = hero.character.appearance;
         hero.character.character_class = d2d::d2s::kAmazon;      // her starting javelin: 1ht, which has Jab's sequence
         hero.character.appearance.reset();
-        const auto kept_items = hero.character.items;             // without a spear Jab swings Attack (FUN_004610c0)
+        const std::vector<d2d::d2s::Item> kept_items = hero.character.items;   // kept to put back; without a spear Jab swings Attack (FUN_004610c0)
         std::erase_if(hero.character.items, [](const d2d::d2s::Item& item) { return item.location == d2d::d2s::item_location::kEquipped && item.slot == d2d::d2s::body_location::kRightArm; });
         hero.character.items.push_back({ .code = "jav", .location = d2d::d2s::item_location::kEquipped, .slot = d2d::d2s::body_location::kRightArm, .identified = true, .quantity = 5 });
         auto levels = std::move(fight.skill_level);
@@ -1435,8 +1435,8 @@ int main(int argc, char** argv) try {
     // A saved character keeps its life and mana on entering a game, exactly
     // (game.exe's FUN_0056b180 -> FUN_0056af80), and starts with full stamina.
     {
-        const auto before = hero.character;
-        auto saved = before;
+        const Character before = hero.character;   // kept to put back
+        Character saved = before;
         using namespace d2d::d2s;
         saved.stats.values[kMaxLife] = 91 * 256; saved.stats.values[kLife] = 89 * 256 + 138;   // 89.54
         saved.stats.values[kMaxMana] = 4992;      saved.stats.values[kMana] = 4992;             // 19.5 of 19.5
@@ -1656,7 +1656,7 @@ int main(int argc, char** argv) try {
         paladin.holy_shield = 6;
         const auto block_up = line_starting(paladin, "Chance to Block:");
         const auto smite_up = line_starting(paladin, "Smite Damage:");
-        const auto base = data->rules.item_base.at("buc");
+        const auto& base = data->rules.item_base.at("buc");
         const int column = base.block + data->class_gains[std::size_t(d2d::d2s::kPaladin)].block;
         const int capped = std::min(column + added_block, 75);
         assert(block_plain.ends_with(std::to_string(std::min(column, 75)) + "%"));

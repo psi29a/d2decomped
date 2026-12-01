@@ -608,7 +608,7 @@ std::optional<Scene> load_scene(const fs::path& data_dir, const fs::path& patch_
     }
 }
 
-void finish_scene(Scene& scene, const fs::path& save_dir, std::uint32_t map_seed,
+std::string finish_scene(Scene& scene, const fs::path& save_dir, std::uint32_t map_seed,
                   std::uint32_t (*save_seed)(const d2d::d2s::Header&)) {
     const auto start_ms = d2d::log::ms();
     try {
@@ -633,8 +633,10 @@ void finish_scene(Scene& scene, const fs::path& save_dir, std::uint32_t map_seed
         load_act_palettes(scene, mpqs, 0);
         want_nearby(scene, scene.town);         // the town's neighbours build while the menus run (deviations.md improvement 8)
         d2d::log::info("Scene loaded in {} ms.", d2d::log::ms() - start_ms);
+        return {};
     } catch (const std::exception& error) {
         d2d::log::error("finish_scene: {}", error.what());
+        return error.what();
     }
 }
 

@@ -36,6 +36,8 @@
 #include <algorithm>
 #include <array>
 #include <cctype>
+#include <charconv>
+#include <climits>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
@@ -48,6 +50,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <tuple>
 #include <unordered_map>
 #include <unordered_set>
@@ -434,7 +437,7 @@ void load_monsters(GameData& game_data, const d2d::mpq::Stack& mpqs) {
             std::vector<int> mods;
             for (const char* column : { "Mod1", "Mod2", "Mod3" }) if (const int mod = num(superuniques_table.get(row_index, column)); mod > 0) mods.push_back(mod);
             game_data.superuniques.push_back({ found ? u16_to_latin1(*found) : key, row(superuniques_table.get(row_index, "Class")), num(superuniques_table.get(row_index, "MinGrp")),
-                                           num(superuniques_table.get(row_index, "MaxGrp")), mods,
+                                           num(superuniques_table.get(row_index, "MaxGrp")), std::move(mods),
                                            { std::string(superuniques_table.get(row_index, "TC")), std::string(superuniques_table.get(row_index, "TC(N)")), std::string(superuniques_table.get(row_index, "TC(H)")) },
                                            { num(superuniques_table.get(row_index, "Utrans")), num(superuniques_table.get(row_index, "Utrans(N)")), num(superuniques_table.get(row_index, "Utrans(H)")) },
                                            num(superuniques_table.get(row_index, "AutoPos")) != 0, num(superuniques_table.get(row_index, "Stacks")) != 0,
@@ -493,7 +496,7 @@ void load_monsters(GameData& game_data, const d2d::mpq::Stack& mpqs) {
         }
     }
 
-    game_data.mon_bin = ms_bin;
+    game_data.mon_bin = std::move(ms_bin);
     game_data.mon_is_npc.resize(monstats.size());
     for (std::size_t row_index = 0; row_index < monstats.size(); ++row_index) game_data.mon_is_npc[row_index] = monstats.get(row_index, "npc") == "1";
     // FUN_00659e60: a row's monster by Id (-1 unknown), a blank code "    ",
@@ -987,17 +990,40 @@ void load_tables(GameData& game_data, const d2d::mpq::Stack& mpqs) {
 
     // Char panel: next-level experience (row "<level>", same for every
     // class) and the expansion's resistance penalty per difficulty.
+    // A cell that isn't a number reads as 0, as every other table's here (std::atoi), rather than
+    // throwing out of the whole load: a modded table's blank or text cell stopped it before the
+    // monsters loaded, and the game ran on with half its data (Sentry issue 164755631).
+    // A level past kMaxExperienceRow, or one that isn't a number in range, is skipped, so a bad one can't size
+    // the tables. `whole` says whether the cell held a number (std::from_chars: an overflow is no number, not UB).
+    constexpr std::size_t kMaxExperienceRow = 255;
+    auto whole = [](std::string_view text) -> std::optional<long long> {
+        while (!text.empty() && (text.front() == ' ' || text.front() == '\t')) text.remove_prefix(1);
+        if (text.starts_with('+')) text.remove_prefix(1);
+        long long value = 0;
+        if (std::from_chars(text.data(), text.data() + text.size(), value).ec != std::errc{}) return std::nullopt;
+        return value;
+    };
+    auto cell = [&](std::string_view text) { return whole(text).value_or(0); };
+    auto int_cell = [&](std::string_view text) { return int(std::clamp<long long>(cell(text), INT_MIN, INT_MAX)); };
     if (const auto experience_table = txt("experience"); experience_table.size() > 0) {
         for (std::size_t row = 0; row < experience_table.size(); ++row) {
             if (const auto level_text = experience_table.get(row, "Level"); !level_text.empty() && level_text[0] >= '0' && level_text[0] <= '9') {
-                const auto level = std::size_t(std::stoi(std::string(level_text)));
+                const auto parsed = whole(level_text);
+                if (!parsed || *parsed > std::int64_t(kMaxExperienceRow)) continue;
+                const auto level = std::size_t(*parsed);
                 if (level >= game_data.exp_next.size()) game_data.exp_next.resize(level + 1, -1);
-                game_data.exp_next[level] = std::stoll(std::string(experience_table.get(row, "Amazon")));
+                game_data.exp_next[level] = cell(experience_table.get(row, "Amazon"));
                 if (level >= game_data.exp_ratio.size()) game_data.exp_ratio.resize(level + 1, 0);
-                game_data.exp_ratio[level] = std::stoi(std::string(experience_table.get(row, "ExpRatio")));
+                game_data.exp_ratio[level] = int_cell(experience_table.get(row, "ExpRatio"));
             } else if (level_text == "MaxLvl") {
-                game_data.exp_ratio_shift = std::stoi(std::string(experience_table.get(row, "ExpRatio")));
-                game_data.max_level = std::stoi(std::string(experience_table.get(row, "Amazon")));
+                // ExpRatio: any number (0, or one past 31, doesn't scale: rules::exp_ratio_apply); the level only a
+                // positive one, as its 0 would award no kill experience. Else the default stays.
+                if (const auto shift = whole(experience_table.get(row, "ExpRatio")))
+                    game_data.exp_ratio_shift = int(std::clamp<long long>(*shift, INT_MIN, INT_MAX));
+                else d2d::log::warn("Experience.txt MaxLvl: ExpRatio isn't a number; using {}", game_data.exp_ratio_shift);
+                if (const auto most = whole(experience_table.get(row, "Amazon")); most && *most > 0)
+                    game_data.max_level = int(std::min<long long>(*most, kMaxExperienceRow));
+                else d2d::log::warn("Experience.txt MaxLvl: Amazon isn't a positive level; using {}", game_data.max_level);
             }
         }
     }
@@ -1022,7 +1048,7 @@ void load_tables(GameData& game_data, const d2d::mpq::Stack& mpqs) {
         }
     if (const auto difficulty_table = txt("DifficultyLevels"); difficulty_table.size() >= 3)
         for (std::size_t row = 0; row < 3; ++row) {
-            game_data.resist_penalty[row] = std::stoll(std::string(difficulty_table.get(row, "ResistPenalty")));
+            game_data.resist_penalty[row] = cell(difficulty_table.get(row, "ResistPenalty"));
             game_data.cold_divisor[row] = std::atoi(std::string(difficulty_table.get(row, "MonsterColdDivisor")).c_str());
             game_data.static_field_min[row] = std::atoi(std::string(difficulty_table.get(row, "StaticFieldMin")).c_str());
             game_data.curse_divisor[row] = std::atoi(std::string(difficulty_table.get(row, "AiCurseDivisor")).c_str());
@@ -1964,9 +1990,10 @@ std::optional<GameData> open_game_data(const fs::path& data_dir, const fs::path&
         // FUN_005259c0: string.tbl, patchstring.tbl and expansionstring.tbl
         // from data\local\lng\<code>\ (no fallback folder). Lookups go
         // patch → expansion → base.
-        const auto strings = [&](std::string_view file) {
-            auto bytes = mpqs.try_read(std::format(R"(data\local\LNG\{}\{})", language_code(game_data.language), file));
-            return bytes ? d2d::tbl::Table(*bytes) : d2d::tbl::Table{};
+        const auto strings = [&](std::string_view file) -> d2d::tbl::Table {
+            const auto bytes = mpqs.try_read(std::format(R"(data\local\LNG\{}\{})", language_code(game_data.language), file));
+            if (!bytes) return {};
+            return d2d::tbl::Table(*bytes);
         };
         game_data.strings = strings("string.tbl");
         game_data.patch_strings = strings("patchstring.tbl");

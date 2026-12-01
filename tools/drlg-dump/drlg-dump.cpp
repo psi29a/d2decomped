@@ -150,7 +150,7 @@ static std::string dump(const OutdoorAssets& assets, std::uint32_t seed, int id,
         if (id == level_ids::kRiverOfFlame)                  // FUN_00673320 hangs it under the Chaos Sanctuary
             for (const auto& placement : act4_layout(level_defs(assets.levels), act_seed(seed)))
                 if (placement.level == level_ids::kChaosSanctuary) rect = { placement.x, placement.y, placement.width, placement.height };
-        auto rooms = preset_level ? generate_preset(assets.data, id, width, height, level_seed(seed, id), notes, court_file)
+        std::vector<Outdoor::RoomSeed> rooms = preset_level ? generate_preset(assets.data, id, width, height, level_seed(seed, id), notes, court_file)
                                   : generate_maze(assets.data, maze, id, width, height, level_seed(seed, id), dump_difficulty(), notes, court_file, &rect);
         pf("level %d at %d,%d size %dx%d\n", id, rect[0], rect[1], rect[2], rect[3]);
         auto sorted = rooms;
@@ -191,13 +191,13 @@ static std::string dump(const OutdoorAssets& assets, std::uint32_t seed, int id,
         return out.str();
     }
     const auto act3 = act3_layout(level_defs(assets.levels), act_seed(seed));
-    const auto layout = id >= level_ids::kHarrogath ? act5_layout(level_defs(assets.levels), act_seed(seed))
+    const std::vector<Placed> layout = id >= level_ids::kHarrogath ? act5_layout(level_defs(assets.levels), act_seed(seed))
                       : id >= level_ids::kPandemoniumFortress ? act4_layout(level_defs(assets.levels), act_seed(seed))
                       : id >= level_ids::kKurastDocks ? act3.levels
                       : id >= level_ids::kLutGholein ? act2_layout(level_defs(assets.levels), act_seed(seed)) : act1_from_map_seed(level_defs(assets.levels), seed);
     if (std::getenv("DRLG_LAYOUT"))
         for (const auto& placement : layout) std::fprintf(stderr, "layout %d at %d,%d %dx%d dir %d flip %d flags %x\n", placement.level, placement.x, placement.y, placement.width, placement.height, placement.dir, placement.flip, placement.flags);
-    const auto level = level_ids::act_of(id) == 2 ? act3_outdoor_level(assets.levels, act3, id) : outdoor_level(assets.levels, layout, id);
+    const OutdoorLevel level = level_ids::act_of(id) == 2 ? act3_outdoor_level(assets.levels, act3, id) : outdoor_level(assets.levels, layout, id);
     const auto outdoor = generate_outdoor(assets.data, level, level_seed(seed, id));
     pf("level %d at %d,%d size %dx%d\n", id, level.rect.x, level.rect.y, level.rect.width, level.rect.height);
     pf("flags %x\n", outdoor.flags);

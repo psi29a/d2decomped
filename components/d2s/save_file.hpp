@@ -84,7 +84,7 @@ inline std::string write_file_atomic(const std::filesystem::path& file, std::spa
 #ifndef D2D_SAVE_FILE_STDIO
     // The rename itself reaches the disk with the folder's sync; a folder
     // that can't be synced (some filesystems) still has the whole file.
-    const auto folder = file.has_parent_path() ? file.parent_path() : fs::path(".");
+    const fs::path folder = file.has_parent_path() ? file.parent_path() : fs::path(".");
     if (const int dir = ::open(folder.c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC); dir >= 0) {
         ::fsync(dir);
         ::close(dir);

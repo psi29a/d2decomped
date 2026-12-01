@@ -560,7 +560,7 @@ void apply_safe_inset(const Window& win) {
  */
 int run_windowed(std::vector<std::uint8_t>& framebuffer,
                  std::optional<Scene>& scene,
-                 std::future<void>& loading,
+                 std::future<std::string>& loading,
                  const fs::path& save_dir,
                  d2d::devctl::Channel& channel,
                  std::atomic<std::uint64_t>& frame_count,
@@ -636,7 +636,17 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
         if (++frame_count == 1) d2d::log::info("First frame presented at {} ms after launch.", d2d::log::ms());
         SDL_Delay(10);
     }
-    if (loading.valid()) loading.get();
+    // A table that didn't load leaves the rest of GameData empty (its monsters, the
+    // saves' items): say so and stop, rather than crash on the first read of it.
+    if (const std::string load_error = loading.valid() ? loading.get() : std::string{}; !load_error.empty()) {
+        const auto message = std::format("Couldn't load the Diablo II game tables:\n{}\n\n"
+                                         "d2d needs Diablo II with the 1.14d patch; a modded install's tables may not load. "
+                                         "The log has the details.",
+                                         load_error);
+        if (std::string_view(SDL_GetCurrentVideoDriver() ? SDL_GetCurrentVideoDriver() : "") != "dummy")   // --headless: the log only
+            SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "d2d", message.c_str(), win.window);
+        return 1;
+    }
     Audio audio;
     audio.init();
     audio.master_volume = g_master_volume;
@@ -911,6 +921,12 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
             }
         }
     });
+    // An exception out of here (main's catch) mustn't meet a joinable thread: std::terminate.
+    struct StopWatchdog {
+        std::atomic<bool>& stop;
+        std::thread& thread;
+        ~StopWatchdog() { stop.store(true, std::memory_order_relaxed); if (thread.joinable()) thread.join(); }
+    } stop_watchdog{ watchdog_stop, watchdog };
 
     // Input, debug and state verbs for scripted tests (devctl/verbs.hpp).
     register_game_verbs(channel, win, screen, csu, character, session, scene, audio);
@@ -974,7 +990,8 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
             const bool back_key = (event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_KEY_UP) && event.key.key == SDLK_AC_BACK;
             if (back_key) { event.key.key = SDLK_ESCAPE; event.key.scancode = SDL_SCANCODE_ESCAPE; }
             // Widescreen: mouse x counts from the centre 800x600, where the UI is.
-            const float view_off = float((win.view_w - int(kScreenWidth)) / 2);
+            const int view_off_pixels = (win.view_w - int(kScreenWidth)) / 2;   // whole pixels, as the view's own offset
+            const auto view_off = float(view_off_pixels);
             if (event.type == SDL_EVENT_MOUSE_MOTION) {
                 event.motion.x -= view_off;
                 if (event.motion.xrel != 0 || event.motion.yrel != 0) roster_navigation = false;
@@ -1289,7 +1306,7 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                 // Char select's d-pad steps its roster by key instead.
                 // Char select's d-pad steps its roster by key instead, as Configure Controls' steps its rows.
                 const bool by_key = (screen == Screen::CharSelect && !csu.confirm_delete && !csu.confirm_convert && !csu.pick_difficulty) || (screen == Screen::InGame && session.controls.open);
-                const auto points = by_key ? std::vector<pad::Point>{} : screen == Screen::InGame ? session.pad_snap_points() : menu_buttons();
+                const std::vector<pad::Point> points = by_key ? std::vector<pad::Point>{} : screen == Screen::InGame ? session.pad_snap_points() : menu_buttons();
                 if (const int pick = (session.tree_open && screen == Screen::InGame ? pad::tree_pick : pad::snap_pick)(mouse.x, mouse.y, pad_actions.snap_x, pad_actions.snap_y, points); pick >= 0) {
                     mouse.x = points[std::size_t(pick)].x; mouse.y = points[std::size_t(pick)].y;
                 }
@@ -1846,7 +1863,7 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                     session.coop_text(text_this_frame, backspace_this_frame);
                     text_this_frame.clear();
                 }
-                session.typed = text_this_frame;
+                session.typed = std::move(text_this_frame);   // read no more this frame
                 // The act palette follows the player's level: its Levels.txt Pal (Level::palette_act).
                 if (const int act = session.view.level ? session.view.level->palette_act() : session.view_act(); act != scene->palette_act)
                     load_act_palettes(*scene, scene->mpqs, act);
@@ -2128,7 +2145,7 @@ extern "C" void d2d_sigint_handler(int) {
  * Parse launcher/config options and start the game with the selected local data and input settings.
  * Touch controls are opt-in through the flag or saved configuration, on by default on Android and iOS.
  */
-int main(int argc, char** argv) {
+int main(int argc, char** argv) try {
 #ifdef __ANDROID__
     // SDL calls this on its Java thread, with Android's 1 MB stack; this
     // frame and load_scene's take 1.1 MB. Run again on a thread of 16 MB.
@@ -2278,8 +2295,8 @@ int main(int argc, char** argv) {
         return 1;
     }
     // The rest loads while the title shows (run_windowed waits before the menus).
-    std::future<void> loading;
-    if (scene) loading = std::async(std::launch::async, [&scene, save_dir, map_seed] { finish_scene(*scene, save_dir, map_seed, game_seed); });
+    std::future<std::string> loading;
+    if (scene) loading = std::async(std::launch::async, [&scene, save_dir, map_seed] { return finish_scene(*scene, save_dir, map_seed, game_seed); });
 
     std::atomic<std::uint64_t> frame_count{0};
     std::atomic<bool>          quit{false};
@@ -2315,7 +2332,7 @@ int main(int argc, char** argv) {
     });
     channel.listen(devctl_path);
 
-    g_start_screen   = start_screen;
+    g_start_screen   = std::move(start_screen);
     g_video          = !no_video && cfg["video"] != "0";
     {
         static const std::pair<std::string_view, bool*> kToggles[] = {
@@ -2356,18 +2373,18 @@ int main(int argc, char** argv) {
     }
     g_user_dir       = user_dir;
     g_join_host      = join_host;
-    g_cli_join       = join_host;
+    g_cli_join       = std::move(join_host);
     g_last_tcp_ip    = cfg["last_tcp_ip"];
     g_lan_connect = lan_connect;
     g_lan_host_port = lan_host_port;
-    g_cli_lan_connect = lan_connect;
+    g_cli_lan_connect = std::move(lan_connect);
     g_cli_lan_host_port = lan_host_port;
     if (!game_exe.empty()) g_game_exe = game_exe;
     else if (const char* env = std::getenv("D2_GAME_EXE")) g_game_exe = env;
     else g_game_exe = fs::exists(data_dir / "game.exe") ? data_dir / "game.exe" : data_dir / "bin" / "game.exe";
     // Straight into a game needs a class: the Barbarian unless one's given.
     g_start_class    = start_class >= 0 ? start_class : g_start_screen == "ingame" ? 0 : -1;
-    g_start_name     = start_name;
+    g_start_name     = std::move(start_name);
     g_start_hardcore = start_hardcore;
     g_start_classic  = start_classic;
     g_no_save        = no_save;
@@ -2417,4 +2434,7 @@ int main(int argc, char** argv) {
         if (!std::getenv("ALSOFT_DRIVERS")) SDL_setenv_unsafe("ALSOFT_DRIVERS", "null", 1);   // openal-soft's silent backend
     }
     return run_windowed(framebuffer, scene, loading, save_dir, channel, frame_count, quit);
+} catch (const std::exception& error) {   // logged, not a crash: what escapes is reported, then a plain exit
+    d2d::log::error("d2d: {}", error.what());
+    return 1;
 }

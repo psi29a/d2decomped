@@ -22,6 +22,7 @@
 #include <cstdio>
 #include <exception>
 #include <limits>
+#include <utility>
 
 namespace {
 using namespace d2d::game;
@@ -127,7 +128,7 @@ int main() try {
         assert(hero.attack_mon == 0 && hero.player.walking && !hero.direct_swing);
         Fixture stale;
         auto& shooter = *stale.world.actor;
-        stale.world.fight.monsters.push_back(foe);
+        stale.world.fight.monsters.push_back(std::move(foe));
         shooter.attack_mon = 0;
         stale.cast(kMissile, shooter.player.x + 3, shooter.player.y, direct);
         assert(shooter.attack_mon == (direct ? -1 : 0));

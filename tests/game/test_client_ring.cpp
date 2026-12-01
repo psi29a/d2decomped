@@ -85,7 +85,7 @@ int main() try {
         const auto [act2_x, act2_y] = act2_level->nearest_free(float(act2_level->ds1.width()) / 2, float(act2_level->ds1.height()) / 2);
         Spawning multi = start_spawning(*multi_data, 0);
         player_moved(*multi_data, multi, *act1_level, act1_x, act1_y, true);
-        const auto act1_list = multi.client_rings[0].list;
+        const std::vector<std::pair<const Level*, std::size_t>> act1_list = multi.client_rings[0].list;   // Act 1's ring before Act 2's arrival
         assert(!act1_list.empty() && multi.client_rings[1].list.empty());
         const std::array<RoomPosition, 1> act1_only{ RoomPosition{ act1_level, act1_x, act1_y } };
         for (int step = 0; step < 3; ++step) step_client_ring(*multi_data, multi, act1_only);
@@ -93,7 +93,7 @@ int main() try {
         // Second player arrives in Act 2: Act 1's ring and countdown stay untouched.
         player_moved(*multi_data, multi, *act2_level, act2_x, act2_y, true);
         assert(multi.client_rings[0].list == act1_list && multi.client_rings[0].made == 0 && multi.client_rings[0].countdown == 3);
-        const auto act2_list = multi.client_rings[1].list;
+        const std::vector<std::pair<const Level*, std::size_t>> act2_list = multi.client_rings[1].list;   // a copy: the steps below change the ring
         assert(!act2_list.empty() && multi.client_rings[1].made >= 2 && multi.client_rings[1].countdown == 5);
         const std::array<RoomPosition, 2> both_acts{ RoomPosition{ act1_level, act1_x, act1_y }, RoomPosition{ act2_level, act2_x, act2_y } };
         const auto act_made = [&](const std::pair<const Level*, std::size_t>& entry) {
@@ -122,7 +122,7 @@ int main() try {
         const auto [plains_x, plains_y] = plains_level->nearest_free(float(plains_level->ds1.width()) / 2, float(plains_level->ds1.height()) / 2);
         Spawning same_act = start_spawning(*same_data, 0);
         player_moved(*same_data, same_act, *moor_level, moor_x, moor_y, true);
-        const auto moor_ring = same_act.client_rings[0].list;
+        const std::vector<std::pair<const Level*, std::size_t>> moor_ring = same_act.client_rings[0].list;   // the moor's ring before the second player's move
         assert(!moor_ring.empty());
         player_moved(*same_data, same_act, *plains_level, plains_x, plains_y, true);
         const auto plains_first = near_rooms(*same_data, *plains_level, plains_x, plains_y);

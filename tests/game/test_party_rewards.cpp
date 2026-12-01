@@ -54,7 +54,7 @@ int main() try {
         rotter.type = 1; rotter.id = 0x700;
         rotter.unit.x = 20.f; rotter.unit.y = 20.f;
         rotter.hit_points = 0; rotter.stats.hit_points = 100; rotter.stats.level = 1; rotter.stats.exp = 100;
-        world.fight.monsters.push_back(rotter);
+        world.fight.monsters.push_back(std::move(rotter));
         lead.player.x = 60; lead.player.y = 20;                          // 40 tiles: past the party's 80 subtiles
         second.player.x = 20.5f; second.player.y = 20;
         const auto exp_of = [](const Fight::Hero& hero) { return hero.character.stats.values[d2d::d2s::kExp]; };
