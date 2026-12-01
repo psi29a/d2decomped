@@ -129,11 +129,10 @@ namespace {
 
 // data\local\FONT\<folder>\<name> (FUN_00502c60, FUN_005013a0) and
 // data\local\UI\<code>\ (FUN_00525260 mode 0), for the install's language.
-// ponytail: only the Latin folder's glyph finder (LAB_00501650: a code up to
-// 0xff indexes the records) is d2d's; LATIN2, CYR, JPN, KOR and CHI use
-// FUN_00501690 (a binary search over the records' u16 codes) on u16 text,
-// and d2d's text is Latin-1 bytes (u16_to_latin1), so their letters past
-// 0x7f don't show.
+// ponytail: a font finds a glyph by its code (d2d's text is UTF-8 of the
+// 16-bit units, tbl text_units.hpp) and skips a code it lacks; game.exe's
+// finders draw a record there: LAB_00501650 (Latin) record 0 for a code
+// over 0xff, FUN_00501690 (the binary search) record 31.
 std::string font_path(const Scene& scene, std::string_view name, std::string_view ext) {
     const auto folder = name == "fontingamechat" ? game::language_chat_font_folder(scene.language)
                                                  : game::language_font_folder(scene.language);

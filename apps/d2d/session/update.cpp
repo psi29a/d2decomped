@@ -48,6 +48,7 @@
 #include <shop_action.hpp>
 #include <sound_ids.hpp>
 #include <stone_scroll.hpp>
+#include <text_units.hpp>
 #include <userdir.hpp>
 #include <weather.hpp>
 
@@ -229,10 +230,11 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
         // the first choosable line stays lit (FUN_004b85f0, FUN_004b82f0).
         if (npc_menu.npc >= 0) npc_menu.track_mouse(mouse.x, mouse.y, touch_enabled ? touch::kNpcLinePad : 0);
         if (!gold_box && !game_menu.open) {
-            if (chat_typing) chat_typing->append(typed.substr(0, 255 - std::min<std::size_t>(chat_typing->size(), 255)));
+            // At most 255 units (the edit box's wchar buffer), d2d's UTF-8 (tbl text_units.hpp).
+            if (chat_typing) chat_typing->append(d2d::tbl::first_units(typed, 255 - std::min<std::size_t>(d2d::tbl::unit_count(*chat_typing), 255)));
             bool box_took_enter = false;
             for (const auto key : keys_this_frame) {
-                if (chat_typing && key == SDLK_BACKSPACE && !chat_typing->empty()) chat_typing->pop_back();
+                if (chat_typing && key == SDLK_BACKSPACE && !chat_typing->empty()) d2d::tbl::pop_unit(*chat_typing);
                 // The hire list's box takes Enter (FUN_004bebc0, its break queued before
                 // the draw count's test): the selected row is hired, as a release over it would.
                 // It's the menu's WM_CHAR row (table 0x7273e4: FUN_004b7a90 asks each widget first), so

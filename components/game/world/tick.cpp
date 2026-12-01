@@ -108,7 +108,7 @@ auto World::killer_name(const Fight::Hero::Striker& killer) const -> std::string
         if (found->type < 0 || std::size_t(found->type) >= game_data->monsters.types.size()) return {};
         const auto& key = game_data->monsters.types[std::size_t(found->type)].name_key;
         const auto text = lookup_string(*game_data, key);
-        return text ? u16_to_latin1(*text) : key;
+        return text ? u16_to_utf8(*text) : key;
     }
     if (killer.kind == 2 && game_data->builder) {
         if (killer.id == d2d::rules::object_ids::kExplodingBarrel) return string_id(*game_data, 0xc98);
@@ -116,7 +116,7 @@ auto World::killer_name(const Fight::Hero::Striker& killer) const -> std::string
         if (const auto row = builder.obj_row.find(std::to_string(killer.id)); row != builder.obj_row.end()) {
             const std::string key(builder.objects.get(row->second, "Name"));
             const auto text = lookup_string(*game_data, key);
-            return text ? u16_to_latin1(*text) : key;
+            return text ? u16_to_utf8(*text) : key;
         }
     }
     return {};

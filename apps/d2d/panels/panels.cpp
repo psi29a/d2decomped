@@ -250,7 +250,7 @@ void draw_char_panel(std::vector<std::uint8_t>& framebuffer, const Scene& scene,
     for (const auto& label : kCharLabels) {
         const auto found = lookup_string(scene, std::uint16_t(label.id));
         if (!found) continue;
-        const auto txt = u16_to_latin1(*found);
+        const auto txt = u16_to_utf8(*found);
         if (const auto newline = txt.find('\n'); newline != txt.npos) {
             text(font6, label.left, label.right, label.y - 4, txt.substr(0, newline));
             text(font6, label.left, label.right, label.y + 4, txt.substr(newline + 1));
@@ -308,12 +308,12 @@ void draw_char_panel(std::vector<std::uint8_t>& framebuffer, const Scene& scene,
         if (!skill) continue;
         const auto* rec = &kAttackBlock[block * 6];
         std::string skill_name;
-        if (auto found = lookup_string(scene, skill->str_alt)) skill_name = u16_to_latin1(*found);
-        else if (auto fallback = lookup_string(scene, std::uint16_t(0x1506))) skill_name = u16_to_latin1(*fallback);
+        if (auto found = lookup_string(scene, skill->str_alt)) skill_name = u16_to_utf8(*found);
+        else if (auto fallback = lookup_string(scene, std::uint16_t(0x1506))) skill_name = u16_to_utf8(*fallback);
         for (auto& letter : skill_name) letter = char(std::toupper(static_cast<unsigned char>(letter)));
         text(font6, rec[0].left, rec[0].right, rec[0].y, skill_name);
         if (line.damage) {
-            if (auto found = lookup_string(scene, std::uint16_t(0xfdd))) text(font6, rec[1].left, rec[1].right, rec[1].y, u16_to_latin1(*found));
+            if (auto found = lookup_string(scene, std::uint16_t(0xfdd))) text(font6, rec[1].left, rec[1].right, rec[1].y, u16_to_utf8(*found));
             // FUN_004e96e0: "%d-%d", and past 9999 "%s%d-%dK" (max only) or
             // "%s%dK-%dK" (min too). The figure before K is (value + 500) /
             // 1000; the %s is 0x6cc837, an empty string.
@@ -333,7 +333,7 @@ void draw_char_panel(std::vector<std::uint8_t>& framebuffer, const Scene& scene,
         }
         if (line.attack_rating != 0 || line.attack_rating2 != 0) {
             if (auto found = lookup_string(scene, std::uint16_t(line.skill == 0 ? 0xfe1 : 0xfdf))) {
-                auto label = u16_to_latin1(*found);
+                auto label = u16_to_utf8(*found);
                 if (const auto placeholder = label.find("%s"); placeholder != label.npos) label.replace(placeholder, 2, skill_name);
                 const auto newline = label.find('\n');
                 text(font6, rec[3].left, rec[3].right, rec[3].y - 4, label.substr(0, newline));
@@ -349,7 +349,7 @@ void draw_char_panel(std::vector<std::uint8_t>& framebuffer, const Scene& scene,
         }
     }
     std::string cls = class_idx >= 0 && class_idx < 7 ? kClassKey[class_idx] : "";
-    if (auto found = lookup_string(scene, cls)) cls = u16_to_latin1(*found);
+    if (auto found = lookup_string(scene, cls)) cls = u16_to_utf8(*found);
     const auto& fname = name.size() + 1 <= 11 ? f16 : name.size() + 1 < 14 ? font8 : font6;
     text(fname, 13, 13 + 0xa1 - 0xd - 1, 25, std::string(name));
     text(f16, 0xc1, 0x137 - 1, 25, cls);
@@ -367,7 +367,7 @@ void draw_char_panel(std::vector<std::uint8_t>& framebuffer, const Scene& scene,
         dc6(scene.points_box, 0, 3, 364);
         static constexpr std::pair<int, int> kPointLabels[] = { { 0xfeb, 355 }, { 0xfec, 363 } };    // string id, y
         for (auto [id, label_y] : kPointLabels)
-            if (auto found = lookup_string(scene, std::uint16_t(id))) text(font6, 11, 0x59 - 1, label_y, u16_to_latin1(*found));
+            if (auto found = lookup_string(scene, std::uint16_t(id))) text(font6, 11, 0x59 - 1, label_y, u16_to_utf8(*found));
         text(f16, 0x5c, 0x80 - 1, 360, std::to_string(pts));
         for (int i = 0; i < 4; ++i) {
             const auto& button = kStatButtons[i];
@@ -432,7 +432,7 @@ void draw_hud(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const 
     at_bottom(scene.globe_glass, 1, width - 0x6e, height - 9);
     auto str = [&](int id) {
         const auto found = lookup_string(scene, std::uint16_t(id));
-        return found ? u16_to_latin1(*found) : std::string{};
+        return found ? u16_to_utf8(*found) : std::string{};
     };
     auto put = [&](int x, int y, std::uint8_t red, std::uint8_t green, std::uint8_t blue) {
         if (x < 0 || y < 0 || x >= width || y >= height) return;
@@ -581,7 +581,7 @@ void draw_level_buttons(std::vector<std::uint8_t>& framebuffer, const Scene& sce
     auto button = [&](int x, int label_id, bool pressed) {
         if (x < 0 || scene.level_socket.frames_per_direction() == 0) return;
         if (const auto found = lookup_string(scene, std::uint16_t(label_id))) {
-            const auto label = u16_to_latin1(*found);
+            const auto label = u16_to_utf8(*found);
             const int socket_w = int(scene.level_socket.frame(0, 0).width);
             const int text_y = height - 0x8e - int(scene.font.sheet().frame(0, 0).height) + 1;
             scene.font.draw(framebuffer, kScreenWidth, kScreenHeight, pal, x + 1 + socket_w / 2 - scene.font.measure(label) / 2, text_y, label);
@@ -1116,7 +1116,7 @@ void draw_waypoints(std::vector<std::uint8_t>& framebuffer, const Scene& scene, 
             blit_sprite(framebuffer, frame, pal, kCharPanelX + 17, 60 + kWpIconBottom[i] - int(frame.height) + 1);
         }
         const auto name = lookup_string(scene, std::string_view(rows[i].name));
-        text(kCharPanelX + 80, 60 + kWpTextBase[i], name ? u16_to_latin1(*name) : rows[i].name,
+        text(kCharPanelX + 80, 60 + kWpTextBase[i], name ? u16_to_utf8(*name) : rows[i].name,
              !active ? kTxtGrey : here || hover == int(i) ? kTxtBlue : kTxtWhite);
     }
     const auto title = string_id(scene, others ? 0xf96 : 0xf97);

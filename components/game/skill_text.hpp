@@ -11,6 +11,7 @@
 #include "item_text.hpp"
 
 #include <skills.hpp>
+#include <text_units.hpp>
 
 #include <algorithm>
 #include <array>
@@ -34,7 +35,7 @@ inline constexpr std::uint16_t kPercentWord = 0x10b3, kAverage = 0x10e2, kOver =
 inline std::string key_text(const GameData& game_data, std::string_view key) {
     if (key.empty()) return {};
     const auto found = lookup_string(game_data, key);
-    return found ? u16_to_latin1(*found) : std::string{};
+    return found ? u16_to_utf8(*found) : std::string{};
 }
 
 inline std::string signed_number(int value, bool plus) { return (plus && value >= 0 ? "+" : "") + std::to_string(value); }
@@ -61,7 +62,7 @@ struct Builder {
     void id(std::uint16_t string) { text += string_id(game_data, string); }
     void key(std::string_view name) { text += key_text(game_data, name); }
     void newline() { id(kNewline); }
-    void colour(int code) { text += "\xff" "c"; text += char('0' + code); }
+    void colour(int code) { text += d2d::tbl::kColourLead; text += 'c'; text += char('0' + code); }
 
     // FUN_004edb30: frames as seconds, "<label>N[.N] second(s)".
     bool seconds(int frames, const std::string& label, bool plus) {
@@ -228,7 +229,7 @@ inline bool desc_line(Builder& out, const d2d::rules::SkillTables& skill_tables,
     };
     // case 18 / 25 / 40: a block of text in colour calc a, then a newline in the line's own colour.
     const auto coloured = [&](std::string block) {
-        if (calc_a > 0) block = "\xff" "c" + std::string(1, char('0' + calc_a)) + block;
+        if (calc_a > 0) block = std::string(d2d::tbl::kColourLead) + 'c' + char('0' + calc_a) + block;
         out.add(block);
         out.colour(line_colour); out.newline();
     };
@@ -462,11 +463,14 @@ inline std::vector<TextLine> to_lines(const std::string& text) {
     TextLine line{ {}, colour };
     bool started = false;
     for (std::size_t at = 0; at < text.size(); ++at) {
-        if (text[at] == '\xff' && at + 2 < text.size() && text[at + 1] == 'c' && text[at + 2] >= '0' && text[at + 2] <= '9') {
-            colour = kColour[std::size_t(text[at + 2] - '0')];
+        // The colour lead, unit 0xff (two bytes in d2d's UTF-8, tbl text_units.hpp), 'c', a digit.
+        const auto [unit, lead] = d2d::tbl::unit_at(text, at);
+        if (unit == 0xff && at + lead + 1 < text.size() && text[at + lead] == 'c'
+            && text[at + lead + 1] >= '0' && text[at + lead + 1] <= '9') {
+            colour = kColour[std::size_t(text[at + lead + 1] - '0')];
             if (!started) line.rgb = colour;
             else if (line.split == std::string::npos) { line.split = line.text.size(); line.tail = colour; }
-            at += 2;
+            at += lead + 1;
             continue;
         }
         if (text[at] == '\n') { lines.push_back(std::move(line)); line = TextLine{ {}, colour }; started = false; continue; }

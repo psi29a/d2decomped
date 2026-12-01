@@ -16,14 +16,15 @@
 //   u16 frame           DC6 frame index
 //   4   unknown3        (usually 1, 0, 0, char_code_repeated | 0)
 //
-// D2 encodes each char code as itself (ASCII/Latin-1), except NUL and a few
-// control codes which show up as zero-width placeholders. Non-Latin fonts
-// (JPN/KOR/CYR) use the same layout with different codepoints.
+// Each record's code is a 16-bit unit of game.exe's text; d2d's text is
+// UTF-8 of those units (tbl's text_units.hpp). The Latin fonts hold codes 0..0xff,
+// the others (LATIN2, CYR, JPN, KOR, CHI) their own units, sorted.
 #pragma once
 
 #include <blend.hpp>
 #include <dc6.hpp>
 #include <palette.hpp>
+#include <text_units.hpp>
 
 #include <cstddef>
 #include <cstdint>
@@ -72,7 +73,7 @@ public:
     // Total advance width of `text` (single-line — no newline handling yet).
     [[nodiscard]] int measure(std::string_view text) const {
         int width = 0;
-        for (unsigned char letter : text) if (auto* glyph = find(letter)) width += glyph->width;
+        d2d::tbl::for_each_unit(text, [&](char16_t unit) { if (const auto* glyph = find(unit)) width += glyph->width; });
         return width;
     }
 
@@ -99,13 +100,13 @@ public:
                     int x, int y, std::string_view text,
                     std::uint8_t tint_red, std::uint8_t tint_green, std::uint8_t tint_blue,
                     int clip_y0 = 0, int clip_y1 = 1 << 30) const {
-        for (unsigned char letter : text) {
-            const auto* glyph = find(letter);
-            if (!glyph) continue;
+        d2d::tbl::for_each_unit(text, [&](char16_t unit) {
+            const auto* glyph = find(unit);
+            if (!glyph) return;
             const auto& frame = sheet_.frame(0, glyph->frame);
             blit_glyph_tinted(framebuffer, fbW, fbH, pal, frame, x, y, tint_red, tint_green, tint_blue, clip_y0, clip_y1);
             x += glyph->width;
-        }
+        });
         return x;
     }
 
@@ -120,15 +121,15 @@ public:
                              std::string_view text, std::uint8_t tint_red,
                              std::uint8_t tint_green, std::uint8_t tint_blue,
                              bool multiply = false) const {
-        for (unsigned char letter : text) {
-            const auto* glyph = find(letter);
-            if (!glyph) continue;
+        d2d::tbl::for_each_unit(text, [&](char16_t unit) {
+            const auto* glyph = find(unit);
+            if (!glyph) return;
             const auto& frame = sheet_.frame(0, glyph->frame);
             blit_glyph_tinted(framebuffer, framebuffer_width, framebuffer_height, palette, frame,
                              x + frame.offset_x, baseline + frame.offset_y - int(frame.height) + 1,
                              tint_red, tint_green, tint_blue, 0, 1 << 30, multiply);
             x += glyph->width;
-        }
+        });
         return x;
     }
 
@@ -202,8 +203,8 @@ private:
     int         tbl_height_ = 0;
 };
 
-// The edit box's wrap (FUN_00502970, Src/D2WinFont.cpp). One byte is one
-// code unit, which is the Latin wchar the box copies. `glyph_width` is
+// The edit box's wrap (FUN_00502970, Src/D2WinFont.cpp), over the text's
+// 16-bit units (tbl's text_units.hpp), as the box copies them. `glyph_width` is
 // the font record's byte +3 (FUN_00501730 via DAT_00841da0). A line feed
 // adds no width. 0xff, 'c', and '0'..'6' add no width when three count
 // slots remain (the measure's EBX starts at 3). A prefix fits when its
@@ -218,16 +219,21 @@ private:
 // longest prefix that fits, and one glyph if even that is over.
 // FUN_00526d30 also returns 0 there for the 16-bit units 0x2026, 0x3001,
 // 0x3002, 0xff01, 0xff0c, 0xff0e, 0xff1f, 0xff61, 0xff64, 0xff10..0xff19,
-// 0xff21..0xff3a and 0xff41..0xff5a; a byte unit never holds them, so the
-// byte test above is the whole of it here.
+// 0xff21..0xff3a and 0xff41..0xff5a (wrap_keeps_with_next).
+constexpr bool wrap_keeps_with_next(char16_t unit) {
+    return unit == 0x2026 || unit == 0x3001 || unit == 0x3002 || unit == 0xff01 || unit == 0xff0c || unit == 0xff0e
+        || unit == 0xff1f || unit == 0xff61 || unit == 0xff64 || (unit >= 0xff10 && unit <= 0xff19)
+        || (unit >= 0xff21 && unit <= 0xff3a) || (unit >= 0xff41 && unit <= 0xff5a);
+}
 template <class GlyphWidth>
-auto wrap_edit_box(std::string_view text, int box_width, GlyphWidth glyph_width, int language_id = 0) -> std::vector<std::string> {
-    auto space_unit = [](unsigned char code) {
+auto wrap_edit_box(std::string_view utf8, int box_width, GlyphWidth glyph_width, int language_id = 0) -> std::vector<std::string> {
+    const std::u16string text = d2d::tbl::text_units(utf8);
+    auto space_unit = [](char16_t code) {
         return code == ' ' || (code >= 9 && code <= 13);
     };
-    auto unit_at = [&](int pos) -> unsigned char {
+    auto unit_at = [&](int pos) -> char16_t {
         if (pos < 0 || pos >= int(text.size())) return 0;
-        return static_cast<unsigned char>(text[std::size_t(pos)]);
+        return text[std::size_t(pos)];
     };
     auto measured = [&](int origin, int count) {
         if (origin >= int(text.size()) || unit_at(origin) == 0) return 0;
@@ -266,7 +272,7 @@ auto wrap_edit_box(std::string_view text, int box_width, GlyphWidth glyph_width,
         if (other_break) {
             const bool letter = (unit >= 'A' && unit <= 'Z') || (unit >= 'a' && unit <= 'z');
             const bool digit = unit >= '0' && unit <= '9';
-            return !letter && !digit;
+            return !letter && !digit && !wrap_keeps_with_next(unit);
         }
         if (space_unit(unit)) return false;
         return space_unit(unit_at(origin + index - 1));
@@ -279,12 +285,12 @@ auto wrap_edit_box(std::string_view text, int box_width, GlyphWidth glyph_width,
         if (origin >= int(text.size()) || count <= 0) return std::string{};
         const auto available = int(text.size()) - origin;
         const int take = count < available ? count : available;
-        auto slice = text.substr(std::size_t(origin), std::size_t(take));
-        const auto end = slice.find('\0');
-        if (end != std::string_view::npos) slice = slice.substr(0, end);
-        return std::string(slice);
+        auto slice = std::u16string_view(text).substr(std::size_t(origin), std::size_t(take));
+        const auto end = slice.find(u'\0');
+        if (end != std::u16string_view::npos) slice = slice.substr(0, end);
+        return d2d::tbl::units_text(slice);
     };
-    if (measured(0, int(text.size())) <= box_width) return { std::string(text) };
+    if (measured(0, int(text.size())) <= box_width) return { std::string(utf8) };
 
     std::vector<std::string> lines;
     const int length = int(text.size());

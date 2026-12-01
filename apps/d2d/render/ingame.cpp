@@ -22,6 +22,7 @@
 #include <palette.hpp>
 #include <panel_view.hpp>
 #include <show_items.hpp>
+#include <text_units.hpp>
 #include <vendor.hpp>
 #include <wear.hpp>
 #include <weather.hpp>
@@ -300,10 +301,10 @@ void render_ingame(std::vector<std::uint8_t>& framebuffer,
             const int point_x = world_w / 2 + int(std::lround(((unit.x - cam_x) - (unit.y - cam_y)) * (kIsoW / 2)));
             const int point_y = kFloorViewY + int(std::lround(((unit.x - cam_x) + (unit.y - cam_y)) * (kIsoH / 2))) - (player ? 0x1e : 10);
             if (point_y <= 0 || point_y >= int(kScreenHeight) || point_x <= -100 || point_x >= world_w + 100) continue;
-            const auto lines = d2d::font::wrap_edit_box((unit.says ? string_id(scene, unit.says) : unit.said).substr(0, 199), 0xb4, [&chat_font](unsigned char code) {
+            const auto lines = d2d::font::wrap_edit_box(d2d::tbl::first_units(unit.says ? string_id(scene, unit.says) : unit.said, 199), 0xb4, [&chat_font](char16_t code) {
                 if (const auto* glyph = chat_font.find(code)) return int(glyph->width);
                 return 0;
-            });
+            }, scene.language);
             if (lines.empty()) continue;
             int widest = 0;
             for (const auto& line : lines) widest = std::max(widest, chat_font.measure(line));

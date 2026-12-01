@@ -27,6 +27,7 @@
 #include <rules.hpp>
 #include <shrines.hpp>
 #include <skills.hpp>
+#include <text_units.hpp>
 #include <tile_pick.hpp>
 #include <txt.hpp>
 #include <unit_size.hpp>
@@ -225,7 +226,7 @@ Npc monster_npc(const GameData& game_data, const d2d::txt::Table& monstats, cons
         std::string key(monstats.get(row, "NameStr"));        // 1.14d; "namco" on the CD
         if (key.empty()) key = std::string(monstats.get(row, "namco"));
         auto name = lookup_string(game_data, key);
-        npc.title = name ? u16_to_latin1(*name) : std::move(key);
+        npc.title = name ? u16_to_utf8(*name) : std::move(key);
         if (ms2.get(row2, "isSel") == "1") npc.name = npc.title;
     }
     if (npc.code.empty()) return npc;
@@ -886,7 +887,7 @@ void add_object(const GameData& game_data, const d2d::txt::Table& objects, const
         const auto chest = d2d::rules::roll_chest(mlvl1, objects.get(row, "Lockable") == "1", rgn);
         npc.trap = chest.trap; npc.locked = chest.locked; npc.seed = d2d::rules::Rng{ chest.seed };
         npc.sparkle = objects.get(row, "InitFn") == "57";
-        if (npc.locked) if (auto locked_name = lookup_string(game_data, "lockedchest")) npc.name = u16_to_latin1(*locked_name);
+        if (npc.locked) if (auto locked_name = lookup_string(game_data, "lockedchest")) npc.name = u16_to_utf8(*locked_name);
     }
     if (objects.get(row, "InitFn") == "2") {      // a trap alone (FUN_0054fbb0)
         const auto& area_levels = game_data.area_level;
@@ -956,7 +957,7 @@ void add_object(const GameData& game_data, const d2d::txt::Table& objects, const
     if (npc.selectable != 0) {
         const std::string key(objects.get(row, "Name"));
         auto name_found = lookup_string(game_data, key);
-        npc.name = name_found ? u16_to_latin1(*name_found) : key;
+        npc.name = name_found ? u16_to_utf8(*name_found) : key;
     }
     npc.sync = objects.get(row, "Sync") == "1";
     npc.size_x = std::atoi(std::string(objects.get(row, "SizeX")).c_str());
@@ -1982,16 +1983,14 @@ void want_nearby(const GameData& game_data, const Level& level) {
 }
 
 
-// D2 TBL values are UTF-16; our font is Latin-1. Downcast char by char.
-std::string u16_to_latin1(std::u16string_view text) {
+// A table's 16-bit units as d2d's UTF-8 text (tbl's text_units.hpp): line
+// breaks (two-line labels like "Fire\nResistance") and everything from 0x20
+// up; the other control units dropped.
+std::string u16_to_utf8(std::u16string_view text) {
     std::string out;
     out.reserve(text.size());
-    for (char16_t code_unit : text) {
-        // Keep printable Latin-1 (0x20..0xFF) and line breaks (two-line
-        // labels like "Fire\nResistance"), drop the rest — D2 UI strings
-        // are ASCII with occasional accented chars, all inside Latin-1.
-        if ((code_unit >= 0x20 && code_unit <= 0xFF) || code_unit == '\n') out.push_back(char(code_unit));
-    }
+    for (const char16_t code_unit : text)
+        if (code_unit >= 0x20 || code_unit == '\n') d2d::tbl::append_unit(out, code_unit);
     return out;
 }
 

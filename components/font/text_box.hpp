@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include <text_units.hpp>
+
 #include <algorithm>
 #include <cstddef>
 #include <string>
@@ -40,16 +42,19 @@ auto text_box_rows(const std::vector<std::string_view>& texts, int x, int bottom
         if ((flags & kTextBoxNoWrap) == 0 && measure(line) >= available_width && !line.empty()) {
             std::size_t last_space = std::string_view::npos;
             std::size_t cut = line.size();
-            for (std::size_t index = 0; index < line.size(); ++index) {
+            // Unit by unit (tbl text_units.hpp): a cut never splits one.
+            for (std::size_t index = 0; index < line.size();) {
+                const std::size_t next = index + d2d::tbl::unit_at(line, index).length;
                 if (line[index] == ' ') last_space = index;
-                if (measure(line.substr(0, index + 1)) >= available_width) {
+                if (measure(line.substr(0, next)) >= available_width) {
                     cut = last_space == std::string_view::npos ? index : last_space;
                     break;
                 }
+                index = next;
             }
             // The original recurses without progress if even the first glyph
             // cannot fit. Keep one glyph in that case instead of hanging.
-            cut = std::max(std::size_t{1}, cut);
+            if (cut == 0) cut = d2d::tbl::unit_at(line, 0).length;
             if (cut < line.size()) {
                 pending.push_back(line.substr(cut));
                 pending.push_back(line.substr(0, cut));

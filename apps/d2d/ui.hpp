@@ -390,7 +390,7 @@ struct CharCreateUI : Character {
     std::string cancel_label;
     std::string hardcore_label;
     std::string expansion_label;   // 0x58cb "Expansion Character"
-    // Selected-class name from string.tbl (u16 → Latin-1). Empty when
+    // Selected-class name from string.tbl (u16 → UTF-8). Empty when
     // no class is picked yet.
     std::string selected_name;
 };
@@ -429,7 +429,7 @@ inline void disarm(Button& button) {
     button.clicked = false;
 }
 
-// Parse D2's UTF-16LE-with-BOM credits.txt into Latin-1 lines. The file's
+// Parse D2's UTF-16LE-with-BOM credits.txt into UTF-8 lines (tbl text_units.hpp). The file's
 // section headers use a '*' prefix. Skips empty lines but keeps '*' lines
 // as-is (renderer decides whether to style them).
 std::vector<std::string> parse_credits_utf16(std::span<const std::byte> bytes);

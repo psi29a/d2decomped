@@ -3221,7 +3221,7 @@ std::string merc_name(const GameData& game_data, const GameData::Merc& merc, int
     const int first = std::atoi(first_name.substr(first_name.size() - 2).c_str());
     const auto key = first_name.substr(0, first_name.size() - 2) + std::format("{:02}", first + index);
     const auto found = lookup_string(game_data, key);
-    return found ? u16_to_latin1(*found) : key;
+    return found ? u16_to_utf8(*found) : key;
 }
 
 

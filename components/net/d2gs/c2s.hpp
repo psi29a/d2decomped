@@ -95,6 +95,10 @@ inline auto update_quests() -> Bytes { return { 0x40 }; }
 // filled in.
 // A whisper (`target` named, "@name message" typed: FUN_0047bad0's
 // table at 0x712f7c) goes as type 2.
+// ponytail: the message goes as d2d's text, UTF-8 (tbl text_units.hpp),
+// its first 255 bytes; game.exe's are narrow bytes a receiver widens as
+// ANSI (FUN_0049e280), so a letter past 0x7f reads differently on a
+// game.exe client. How game.exe narrows its typed wchar text isn't traced.
 inline auto chat(std::string_view message, std::string_view target = {}) -> Bytes {
     Bytes out{ 0x15, std::uint8_t(target.empty() ? 1 : 2), 0x00 };
     for (const char letter : message.substr(0, 255)) put_u8(out, std::uint8_t(letter));

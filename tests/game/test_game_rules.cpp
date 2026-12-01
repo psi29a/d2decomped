@@ -41,8 +41,9 @@ using namespace d2d::game;
 // One block per rule: a failed assert aborts, an exception returns 1.
 int main() try {
     {
-        // Skill tooltips: game.exe's string is built bottom line first, colour codes carrying on.
-        const auto lines = d2d::game::skill_text::to_lines("Mana Cost: 2\n\nFire: 3-6\n\xff" "c2Fire Bolt\n\n\xff" "c1Not learned");
+        // Skill tooltips: game.exe's string is built bottom line first, colour codes carrying on. The lead is
+        // unit 0xff: UTF-8's C3 BF in d2d's text, a raw byte read as one too.
+        const auto lines = d2d::game::skill_text::to_lines("Mana Cost: 2\n\nFire: 3-6\n\xc3\xbf" "c2Fire Bolt\n\n\xff" "c1Not learned");
         assert(lines.size() == 6 && lines[0].text == "Not learned" && lines[0].rgb == d2d::game::kTxtRed);
         assert(lines[2].text == "Fire Bolt" && lines[2].rgb == d2d::game::kTxtGreen && lines[1].text.empty());
         assert(lines[3].text == "Fire: 3-6" && lines[4].text.empty() && lines[5].text == "Mana Cost: 2" && lines[5].rgb == d2d::game::kTxtWhite);
