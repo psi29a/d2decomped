@@ -11,6 +11,7 @@
 #include "item_text.hpp"
 #include "level.hpp"
 #include "npc.hpp"
+#include "skill_text.hpp"
 
 #include <ammo.hpp>
 #include <aura_filter.hpp>
@@ -18,6 +19,7 @@
 #include <d2s_items.hpp>
 #include <item_price.hpp>
 #include <level_ids.hpp>
+#include <missile_damage.hpp>
 #include <missiles.hpp>
 #include <monsters.hpp>
 #include <overlays.hpp>
@@ -1307,7 +1309,7 @@ auto Fight::skill_missile_hits(Missile& missile, std::size_t monster_index, std:
 
 // A missile's hit on a monster (FUN_0064b860's record, FUN_005a89a0's hit): its swing
 // (SrcDamage, Half2HSrc, the row's physical), the blow and what follows it.
-auto Fight::strike(Missile& missile, std::size_t monster_index, std::uint32_t now_ms, int freeze, d2d::rules::MissileRoll* roll) -> void {
+auto Fight::strike(Missile& missile, std::size_t monster_index, std::uint32_t now_ms, int freeze, d2d::rules::MissileRoll* roll, bool direct) -> void {
         const auto* skill = game_data->skills.get(missile.skill);
         if (!skill || !monsters[monster_index].alive()) return;
         const auto target = missile.by_merc ? merc_target(monster_index) : target_of(monster_index);
@@ -1325,6 +1327,21 @@ auto Fight::strike(Missile& missile, std::size_t monster_index, std::uint32_t no
         if (missile.info->dmg_func == 5) {                  // FUN_005ad2f0: Blessed Hammer's bonus against the undead and the demons
             damage.undead_pct = missile.info->dmg_par1;
             damage.demon_pct = missile.info->dmg_par2;
+        }
+        // The row's damage function on the record (FUN_005adf10, table 0x73c960): 1 / 12 move physical
+        // to its EType, 2 / 4 / 10 turn the cold length (FUN_005ad1b0, FUN_005ad290, FUN_005ad2b0),
+        // 7 / 8 / 9 / 14 below.
+        // ponytail: 11 (Rabies' contagion) waits for the disease's spread; a monster's Fire / Cold
+        // Arrow (skills 340, 341: cr_archer6..8) moves no physical at a player or pet.
+        d2d::rules::MissileFunction function;
+        if (direct && missile.info->dmg_func > 0) {
+            function = { missile.info->dmg_func, missile.info->dmg_par1, 0, missile.info->etype };
+            if (missile.info->dmg_calc >= 0) function.pct = skill_text::miss_operand(*game_data, env, missile.skill, missile.info->id, missile.info->dmg_calc, missile.level);
+            if (damage.etype == 2 && damage.srcdam <= 0) {
+                const auto cold = d2d::rules::missile_cold_lengths(function.func, function.par1, damage.elen);
+                freeze = std::max(freeze, cold.freeze);
+                damage.elen = cold.chill;
+            }
         }
         // The to-hit (FUN_005adf10 -> FUN_0057d9b0, ECX the owner) and the owner's events roll on the
         // owner's seed, the physical and the elements on the missile's (FUN_005a89a0, ESI the missile),
@@ -1356,6 +1373,7 @@ auto Fight::strike(Missile& missile, std::size_t monster_index, std::uint32_t no
             }
             swing.pierce = pierce();
             swing.shared = roll;
+            swing.function = function;
             swing.sure_hit = !missile.info->to_hit;
             blow = d2d::rules::player_blow(fighter, target, clvl, owner, swing, &own_seed, &monsters[monster_index].seed);
         } else if (missile.info->to_hit) {
@@ -1367,7 +1385,24 @@ auto Fight::strike(Missile& missile, std::size_t monster_index, std::uint32_t no
         // field in FUN_0057c1e0, the skill's elements as the weapon's.
         if (blow.hit) blow = d2d::rules::missile_blow(damage, damage.srcdam > 0 ? d2d::rules::bypassed(target, fighter.bypass) : target, pierce(), own_seed, blow, roll);
         blow.hit_class = missile.info->hit_class | skill->hit_class;
-        const auto frozen = freeze_on(monster_index, target, blow, freeze);
+        if (direct && blow.hit) {
+            auto& struck = monsters[monster_index];
+            const auto* struck_type = struck.type >= 0 ? &game_data->monsters.types[std::size_t(struck.type)] : nullptr;
+            // FUN_005ad3e0 / FUN_005ad4a0: the stun replaces the record's.
+            if (const auto stun = d2d::rules::missile_stun(function.func, function.par1, missile.level, skill->par[0], skill->par[1])) {
+                blow.stun_ticks = *stun;
+                blow.hit_class |= d2d::rules::kMissileStunHitClass;
+            }
+            // FUN_005ad450: ProgOverlay on the unit.
+            if (function.func == int(d2d::rules::MissileDamageFunction::kOverlay))
+                if (const int overlay = game_data->overlay_row(missile.info->prog_overlay); overlay > 0) d2d::rules::add_one_shot(struck.one_shots, overlay, now_ms);
+            // FUN_005ad630.
+            if (function.func == int(d2d::rules::MissileDamageFunction::kKnockback) && struck_type) {
+                const int chance = d2d::rules::missile_knock_chance(missile.info->dmg_par1, missile.info->dmg_par2, false, struck_type->small, struck_type->large);
+                blow.knockback = d2d::rules::missile_knock(chance, own_seed) || blow.knockback;
+            }
+        }
+        const auto frozen = freeze_on(monster_index, target, blow, std::max(freeze, blow.freeze_ticks));
         land(monster_index, blow, true, now_ms, missile.striker >= 0 ? missile.striker : missile.by_merc ? merc_foe_id() : player_foe_id());
         if (missile.striker < 0) monster_return_fire(monster_index, missile, missile.by_merc, now_ms);
         stand(monster_index, frozen, now_ms);
@@ -1420,7 +1455,7 @@ auto Fight::ring(const GameData::MissileInfo& sub, const d2d::rules::Skill& skil
 auto Fight::area(Missile& missile, float x, float y, int radius, std::uint32_t now_ms, int freeze, bool one_roll) -> void {
         d2d::rules::MissileRoll roll;
         for (std::size_t j = 0; j < monsters.size(); ++j)
-            if (monsters[j].targetable() && std::hypot(monsters[j].unit.x - x, monsters[j].unit.y - y) * 5 <= float(std::max(radius, 1))) strike(missile, j, now_ms, freeze, one_roll ? &roll : nullptr);
+            if (monsters[j].targetable() && std::hypot(monsters[j].unit.x - x, monsters[j].unit.y - y) * 5 <= float(std::max(radius, 1))) strike(missile, j, now_ms, freeze, one_roll ? &roll : nullptr, false);
     }
 
 // A missile's hit function where it is — with the unit it struck, or
