@@ -32,7 +32,9 @@ using Bytes = std::vector<std::uint8_t>;
 // 13: the View carries the player's path target (SP1).
 // 16: UseSkill carries opt-in touch/controller direct casting.
 // 17: the Party screen: its roster in the View, its clicks (C->S 0x5d / 0x5e), party lines.
-inline constexpr std::uint32_t kProtocolVersion = 18;   // hostility cooldown notice (ev::Message::hostile_cooldown, S->C 0x5a 0x10)
+// 18: hostility cooldown notice (ev::Message::hostile_cooldown, S->C 0x5a 0x10).
+// 19: a unit carries its attack or cast rate (UnitState::rate_pct).
+inline constexpr std::uint32_t kProtocolVersion = 19;
 inline constexpr std::uint16_t kDefaultPort = 6113;      // game.exe hosts on 4000; this is a different protocol
 inline constexpr std::size_t kMaxPayload = 8u << 20;     // a View or a save is far smaller
 inline constexpr int kMaxClients = 3;                    // the host plays too: four players

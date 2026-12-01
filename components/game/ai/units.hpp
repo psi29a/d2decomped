@@ -81,6 +81,7 @@ struct UnitState {
     std::uint32_t wait_until = 0;     // ms; idle until then
     bool filed = false;               // a town NPC's first think is filed (npc_patrol: 2 frames after it's met)
     std::uint32_t mode_ms = 0;        // when the current mode (walk/idle) started
+    int rate_pct = 0;                 // a merc's attack or cast: how much faster than its AnimData it plays, %
     std::uint32_t stuck_since = 0;    // ms the merc last got blocked, 0 = moving
     float goal_x = 0, goal_y = 0;     // where the route was planned to
     // Its place in its room's unit list (room +0x74, next +0xe8): FUN_0064c2c0 puts a
