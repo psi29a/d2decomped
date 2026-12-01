@@ -1705,21 +1705,31 @@ auto Fight::aura_pulse(std::uint32_t now_ms) -> void {
             prayer_pulse(*skill, lvl, env, actor->player.x, actor->player.y, true);
             return;
         }
-        // Redemption (do 82, FUN_005d0e90): FUN_0056b7e0 runs FUN_005d0d70 on
-        // every unit within aurarange, so each corpse there rolls calc1 % on its
-        // own and each one redeemed gives calc2 life and calc3 mana back.
+        // Redemption (do 82, FUN_005d0e90 -> FUN_0056b7e0 -> FUN_005d0d70):
+        // skipped in town (0x5d0fd9); FUN_0056b7e0 walks units within integer-subtile
+        // aurarange (none when radius <= 0) passing aurafilter (0x1102, 0 -> 0x583)
+        // and !no_aura (check_no_aura = 1 at 0x5d1004); FUN_005d0d70 gates on
+        // FUN_006456d0 (usable, unshattered corpse with MonStats2 corpseSel) before
+        // rolling calc1 % on caster->seed and restoring calc2 life and calc3 mana.
         if (skill->srvdofunc == ServerDoFunction::kRedemption) {
             using namespace d2d::d2s;
+            if (in_town(level)) return;
             const int radius = calc(*skill, skill->aurarange, lvl);
-            for (auto& monster : monsters)
-                if (!monster.alive() && !monster.corpse_used && monster.mode == "DD" && std::hypot(monster.unit.x - actor->player.x, monster.unit.y - actor->player.y) * 5 <= float(radius)) {
-                    if (int(actor->seed(100)) < calc(*skill, skill->calc[0], lvl)) {   // FUN_005d0d70: the caster's seed
-                        monster.corpse_used = true;
-                        const std::int64_t life = std::int64_t(calc(*skill, skill->calc[1], lvl)) << 8, mana = std::int64_t(calc(*skill, skill->calc[2], lvl)) << 8;
-                        actor->character.stats.values[kLife] = std::min(actor->character.stats.values[kMaxLife], actor->character.stats.values[kLife] + life);
-                        actor->character.stats.values[kMana] = std::min(actor->character.stats.values[kMaxMana], actor->character.stats.values[kMana] + mana);
-                    }
+            if (radius <= 0) return;
+            const int origin_x = actor->player.x.subtile(), origin_y = actor->player.y.subtile();
+            for (auto& monster : monsters) {
+                if (monster.type < 0 || std::size_t(monster.type) >= game_data->monsters.types.size()) continue;
+                const auto& type_info = game_data->monsters.types[std::size_t(monster.type)];
+                if (type_info.no_aura || monster.alive() || monster.mode != "DD" || !type_info.corpse_sel || monster.corpse_used || monster.shatter) continue;
+                if (!d2d::rules::area_reach(monster.unit.x.subtile() - origin_x, monster.unit.y.subtile() - origin_y, radius)
+                    || !aura_takes(*skill, monster, actor->player.x, actor->player.y, monster.align == 2)) continue;
+                if (int(actor->seed(100)) < calc(*skill, skill->calc[0], lvl)) {   // FUN_005d0d70: the caster's seed
+                    monster.corpse_used = true;
+                    const std::int64_t life = std::int64_t(calc(*skill, skill->calc[1], lvl)) << 8, mana = std::int64_t(calc(*skill, skill->calc[2], lvl)) << 8;
+                    actor->character.stats.values[kLife] = std::min(actor->character.stats.values[kMaxLife], actor->character.stats.values[kLife] + life);
+                    actor->character.stats.values[kMana] = std::min(actor->character.stats.values[kMaxMana], actor->character.stats.values[kMana] + mana);
                 }
+            }
             return;
         }
         const std::array<int, 4> pierce{ int(actor->psum[d2d::d2s::kPassiveFirePierce]), int(actor->psum[d2d::d2s::kPassiveLightningPierce]), int(actor->psum[d2d::d2s::kPassiveColdPierce]), int(actor->psum[d2d::d2s::kPassivePoisonPierce]) };
