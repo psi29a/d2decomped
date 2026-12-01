@@ -245,8 +245,14 @@ path test (`rules::path_found`) as the merc does.
   in `pet_think_turn`; `tests/game/test_blade_sentinel.cpp` runs the cast in a game,
   `tests/test_blade_sentinel_init.cpp` holds the three values.
 - **Raven** (`0x5ecc10`, init `0x5ecb70`: +0x14 -1, +0x18 aip3 + 1, +0x1c
-  a seed step's low bit): +0x14 its hits (-1 at first: Skill1's
-  `FUN_004efcb0`, else 3); 0 and it dies (`FUN_0057ccb0`). Over 50 from the
+  a seed step's low bit): +0x14 its hits (-1 at first: owner's current Skill1
+  level through `FUN_004efcb0`, `Param5 + (lvl - 1) * Param6` or 0 at
+  `lvl <= 0`, else 3 without Skill1); 0 on a later think and it dies
+  (`FUN_0057ccb0`). Its summon do (`FUN_005c6910`, srvdofunc 114) clears
+  unit `+0xc4` bit 2 (`0x5c6a06`, untargetable) and zeroes stat `0x4a`
+  hpregen (`0x5c6a0d..0x5c6a14`) before forcing `max(calc2, 1)` (`0x5c6a29`);
+  `tools/emu/raven_summon.py` traces `FUN_005c6910`, `FUN_005ecb70`,
+  `FUN_005ecc10` and `FUN_004efcb0` natively. Over 50 from the
   owner mode 3, over 28 mode 0. The driver's target past the +0x18 frame,
   rand(100) under aip4 and under aip5 off: in melee a swing (a hit spent,
   +0x18 = frame + aip3 × 10), else a walk at it. Between aip2 and aip1 off

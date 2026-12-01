@@ -173,7 +173,8 @@ auto Fight::pet_foe(Pet& pet) const -> Foe {
         fighter.prime_evil_pct = 400;                                // a player's pet, not a hireling, under a prime evil's blow (FUN_0057c060)
         const auto& type_info = game_data->monsters.types[std::size_t(pet.monster.type)];
         const bool still = type_info.velocity == 0 && type_info.run == 0 && pet.ranged >= 0;   // a Hydra, like a trap, isn't there to hit
-        Foe foe{ pet.monster.unit.x, pet.monster.unit.y, pet.monster.stats.level, pet.monster.alive() && pet.monster.mode != "DT" && pet.shot_skill < 0 && !still && pet.where == level,
+        Foe foe{ pet.monster.unit.x, pet.monster.unit.y, pet.monster.stats.level,
+                 pet.monster.alive() && pet.monster.mode != "DT" && pet.shot_skill < 0 && !still && !pet.untargetable && pet.where == level,
                  pet.monster.unit.walking, fighter };
         foe.pet = true; foe.size = type_info.size; foe.threat = type_info.threat; foe.id = pet.monster.id; foe.listed = pet.listed; foe.room_stamp = pet.monster.unit.room_stamp;
         foe.seed = &pet.monster.seed;
@@ -1056,6 +1057,11 @@ auto Fight::pet_think_turn(Pet& pet, std::uint32_t now_ms, float elapsed, const 
         // calc4 (row +0x144) at its level in it (the cast's, FUN_005d5e10 gives it).
         scene.ends = pet.lined; scene.end = pet.line;
         if (type_info.ai_name == "BladeCreeper" && skill1) scene.skill_calc = calc(*skill1, skill1->calc[3], std::max(pet.level, 1));
+        else if (type_info.ai_name == "Raven" && skill1) {
+            // FUN_005ecc10 (0x5ecc65..0x5ecc98): owner's current Skill1 level into FUN_004efcb0 (Param5 + (lvl - 1) * Param6).
+            const int owner_lvl = skill_level ? skill_level(skill1->id) : pet.level;
+            scene.skill_calc = d2d::rules::raven_hits(skill1->par[4], skill1->par[5], owner_lvl);
+        }
         // How it follows: PetFollow on its PetView (as NecroPet's).
         d2d::rules::PetView view{ .x = pet_x, .y = pet_y, .size = size, .owner_x = sub(actor->player.x), .owner_y = sub(actor->player.y), .owner_mode = actor->owner_mode,
                                   .cur_x = sub(actor->target_x), .cur_y = sub(actor->target_y),

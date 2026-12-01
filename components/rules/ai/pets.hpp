@@ -659,6 +659,10 @@ void fenris_think(PetBrain<World>& brain) {
 // a seed step's low bit (the side it circles the owner first).
 inline std::array<int, 3> raven_init(int aip3, Rng& seed) { return { -1, aip3 + 1, int(seed.next() & 1) }; }
 
+// FUN_004efcb0: linear Param5 / Param6 value at a skill level (0 at level <= 0),
+// read by FUN_005ecc10 on the Raven's first think for MonStats Skill1.
+inline int raven_hits(int param5, int param6, int level) { return level > 0 ? param5 + (level - 1) * param6 : 0; }
+
 // MonAI 107 Raven (FUN_005ecc10). +0x14: hits left (Skill1's calc at the
 // first think, 3 without a Skill1); none left, it dies. Over 50 from the
 // owner a teleport, over 28 after it. The driver's target, past the +0x18

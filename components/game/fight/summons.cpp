@@ -552,7 +552,11 @@ auto Fight::summon_one(const d2d::rules::Skill& skill, int type, int lvl, const 
                 pet.idle = true;
                 break;
             case ServerDoFunction::kMirrorImage: pet.mirror = true; break;          // Shadow Warrior / Master (FUN_005d6e70): the owner's level and gear
-            case ServerDoFunction::kRaven: pet.hits = std::max(skill.par[4], 1); break;   // Raven: its attacks
+            case ServerDoFunction::kRaven:
+                // FUN_005c6910: clears +0xc4 bit 2 (0x5c6a06, untargetable) and zeroes stat 0x4a hpregen (0x5c6a0d..0x5c6a14).
+                pet.untargetable = true;
+                monster.stats.regen = 0;
+                break;
             case ServerDoFunction::kBoneWall: case ServerDoFunction::kBonePrison: {
                 // It stands. BoneWall's init (FUN_005e0390) keeps the frame + its Skill1's Param2 (Bone Wall's 600; both
                 // skills' Param2 is 600); its first think past that (25 frames after it's made, then every 15: FUN_005e0400)
@@ -574,13 +578,10 @@ auto Fight::summon_one(const d2d::rules::Skill& skill, int type, int lvl, const 
             pet.shots = calc4 > 0 ? calc4 : std::max(skill.par[0], 1);
         }
         // The AI control a traced think starts from (the AIs' inits, the
-        // MonAI rows' second word at 0x73ca18; the Hydra's last frame, the
-        // Raven's hits, a trap's shots as d2d counts them).
+        // MonAI rows' second word at 0x73ca18; the Hydra's last frame, a trap's
+        // shots as d2d counts them).
         if (const auto& ai_name = game_data->monsters.types[std::size_t(monster.type)].ai_name; ai_name == "Hydra") pet.ctrl[0] = int(pet.until / 40);
-        else if (ai_name == "Raven") {
-            pet.ctrl = d2d::rules::raven_init(type_info.diff[std::size_t(monster.difficulty)].aip[2], monster.seed);
-            pet.ctrl[0] = pet.hits;                                        // its first think's hits, here at once
-        }
+        else if (ai_name == "Raven") pet.ctrl = d2d::rules::raven_init(type_info.diff[std::size_t(monster.difficulty)].aip[2], monster.seed);
         // The sentries' init (FUN_005ea290, MonAI 101 / 104, run as the pet
         // is made: FUN_0056d940 -> FUN_005b0e00): +0x14 the game frame (the
         // DeathSentry's last corpse, so a corpse whose id is that frame is
