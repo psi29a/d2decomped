@@ -246,7 +246,7 @@ auto ClientSession::draw_view(std::vector<std::uint8_t>& framebuffer, std::vecto
             for (const auto& said : std::exchange(net_game->overheads, {})) {
                 const auto number = overhead_string(said.type, said.text);
                 const auto unit_key = std::uint64_t(said.type) << 32 | said.id;
-                const bool own_text = !number && said.type == 0 && overhead_text_shown(said.language, said.text);
+                const bool own_text = !number && said.type == 0 && overhead_text_shown(said.language, said.text, scene->language);
                 if (said.text.empty() || (!number && !own_text)) { net_said.erase(unit_key); continue; }   // a new message replaces the old, shown or not
                 net_said[unit_key] = { number.value_or(0), frame_ms + std::uint32_t(overhead_frames(said.text.size())) * kTickMs, own_text ? said.text : std::string{} };
             }

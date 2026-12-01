@@ -89,15 +89,17 @@ NetGame::NetGame(d2d::net::JoinSession joined, d2d::net::TcpConnection socket, c
 
 auto NetGame::join(const std::string& host, const std::filesystem::path& game_exe, std::vector<std::uint8_t> save,
                    const std::filesystem::path& log_path, int timeout_ms, const d2d::d2s::ItemTables* item_tables, bool auto_party,
-                   std::vector<std::pair<int, int>> send_bits, std::vector<std::array<std::uint8_t, 16>> monster_parts)
+                   std::vector<std::pair<int, int>> send_bits, std::vector<std::array<std::uint8_t, 16>> monster_parts,
+                   std::uint8_t language)
     -> std::expected<std::unique_ptr<NetGame>, JoinError> {
     const auto tables = d2d::net::d2gs::load_exe_tables(game_exe);
     if (!tables) return std::unexpected(JoinError{ tables.error() });
-    auto session = d2d::net::JoinSession::create(*tables, std::move(save));
+    auto session = d2d::net::JoinSession::create(*tables, std::move(save), language);
     if (!session) return std::unexpected(JoinError{ session.error() });
     auto connection = d2d::net::TcpConnection::connect(host, 4000, 5000);
     if (!connection) return std::unexpected(JoinError{ connection.error(), true });
     std::unique_ptr<NetGame> game(new NetGame(std::move(*session), std::move(*connection), log_path));
+    game->language = language;
     game->item_tables = item_tables;
     game->auto_party = auto_party;
     game->stat_send_bits = std::move(send_bits);   // before the first 0xaa: join pumps the world in
@@ -144,7 +146,7 @@ auto NetGame::trade_accept() -> void {
     trade.state = 7;
 }
 
-auto NetGame::say(std::string_view message, std::string_view target) -> void { send({ d2d::net::d2gs::c2s::chat(message, target) }); }
+auto NetGame::say(std::string_view message, std::string_view target) -> void { send({ d2d::net::d2gs::c2s::chat(message, target, language) }); }
 auto NetGame::phrase(std::uint16_t which) -> void { send({ d2d::net::d2gs::c2s::phrase(which) }); }
 auto NetGame::merc_item(std::uint16_t slot) -> void { send({ d2d::net::d2gs::c2s::merc_item(slot) }); }
 

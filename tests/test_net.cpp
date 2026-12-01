@@ -264,6 +264,17 @@ int main() try {
         assert(session->state() == JoinState::Closed);
     }
     {
+        // The install's language (FUN_00525150) goes in the 0x68 at +0x14 (0x477fab) and each chat's +2
+        // (0x7bb5dc, FUN_0047b090).
+        auto session = JoinSession::create(tables, save_of(600), 10);
+        assert(session);
+        const auto step = session->receive(Bytes{ 0xaf, 0x01 }, 0);
+        assert(step.to_send[0].size() == d2gs::c2s::kJoinSize && step.to_send[0][0x14] == 10);
+        assert(JoinSession::create(tables, save_of(600))->receive(Bytes{ 0xaf, 0x01 }, 0).to_send[0][0x14] == 0);
+        const auto said = d2gs::c2s::chat("hi", {}, 10);
+        assert(said[0] == 0x15 && said[1] == 1 && said[2] == 10 && said[3] == 'h');
+    }
+    {
         // Refused: B4, then the 01 00 02 the host still flushes gets no 6b.
         auto session = JoinSession::create(tables, save_of(600));
         session->receive(Bytes{ 0xaf, 0x01 }, 0);

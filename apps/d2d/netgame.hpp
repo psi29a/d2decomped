@@ -99,7 +99,8 @@ struct NetGame {
     // has put the player in the world (0x04). The log goes to `log_path`.
     static auto join(const std::string& host, const std::filesystem::path& game_exe, std::vector<std::uint8_t> save,
                      const std::filesystem::path& log_path, int timeout_ms, const d2d::d2s::ItemTables* item_tables, bool auto_party = true,
-                     std::vector<std::pair<int, int>> send_bits = {}, std::vector<std::array<std::uint8_t, 16>> monster_parts = {})
+                     std::vector<std::pair<int, int>> send_bits = {}, std::vector<std::array<std::uint8_t, 16>> monster_parts = {},
+                     std::uint8_t language = 0)
         -> std::expected<std::unique_ptr<NetGame>, JoinError>;
 
     // What arrived, the ping when due, units walked on by `elapsed_ms`.
@@ -144,6 +145,7 @@ struct NetGame {
     static auto steady_now() -> std::uint32_t;   // the clock unit.mode_ms is on
 
     d2d::net::JoinSession session;
+    std::uint8_t language = 0;        // the install's (FUN_00525150): the join's and each chat's
     d2d::net::TcpConnection connection;
     d2d::net::NetLog log;
     std::uint32_t map_seed = 0;       // 0x03
