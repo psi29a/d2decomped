@@ -412,12 +412,35 @@ auto Fight::buff_tick(std::uint32_t now_ms) -> void {
         }
         if (const auto* state = state_of("hurricane"); state && now_ms >= actor->hurricane_next) {
             const auto* skill = game_data->skills.get(state->skill);
-            actor->hurricane_next = now_ms + std::uint32_t(std::max(skill->par[3], 1)) * 40;
-            const auto damage = d2d::rules::missile_damage(game_data->skills, *skill, calc_env(), state->level);
-            const int radius = std::max(calc(*skill, skill->aurarange, state->level), 1);
-            for (std::size_t j = 0; j < monsters.size(); ++j)
-                if (monsters[j].targetable() && std::hypot(monsters[j].unit.x - actor->player.x, monsters[j].unit.y - actor->player.y) * 5 <= float(radius))
-                    land(j, d2d::rules::missile_blow(damage, target_of(j), pierce(), actor->seed), true, now_ms, player_foe_id());   // FUN_005c8380's record, the caster's seed
+            if (!skill) {
+                actor->hurricane_next = ~0u;
+            } else if (!skill->in_town && in_town(level)) {
+                // FUN_005c8380 0x5c83e3..0x5c843e: without InTown, a pulse in town strips the state and cancels event 5.
+                const int skill_id = skill->id;
+                std::erase_if(actor->self_states, [skill_id](const SelfState& held) { return held.skill == skill_id; });
+                actor->hurricane_next = ~0u;
+            } else if (const int radius = calc(*skill, skill->aurarange, state->level); radius <= 0) {
+                // FUN_005c8380 0x5c8458..0x5c8462: aurarange <= 0 cancels event 5 without rolling or striking.
+                actor->hurricane_next = ~0u;
+            } else {
+                actor->hurricane_next = now_ms + std::uint32_t(std::max(skill->par[3], 1)) * 40;
+                if (!in_town(level)) {
+                    const auto damage = d2d::rules::missile_damage(game_data->skills, *skill, calc_env(), state->level);
+                    // FUN_005c8380 builds one 0x70-byte damage record on the caster's seed (FUN_0056e170 then FUN_0056e0c0)
+                    // before FUN_0056bad0 -> FUN_0056b7e0 walks the area; FUN_0056ba90 copies that record per target.
+                    d2d::rules::MissileRoll roll;
+                    if (damage.phys_hi > 0) roll.phys = damage.phys_lo + actor->seed(damage.phys_hi - damage.phys_lo);
+                    if (damage.etype >= 0 && damage.etype <= 4 && damage.ehi > 0)
+                        roll.element = d2d::rules::aura_element_roll(damage.elo, damage.ehi, actor->seed);
+                    // FUN_0056bad0 defaults a 0 aurafilter to 0x8583; FUN_0056b7e0 compares integer-subtile distance.
+                    const std::uint32_t filter = skill->aura_filter != 0 ? skill->aura_filter : 0x8583u;
+                    const int origin_x = int(std::floor(actor->player.x * 5)), origin_y = int(std::floor(actor->player.y * 5));
+                    for (std::size_t j = 0; j < monsters.size(); ++j)
+                        if (d2d::rules::area_reach(monsters[j].unit.x.subtile() - origin_x, monsters[j].unit.y.subtile() - origin_y, radius)
+                            && filter_takes(filter, monsters[j], actor->player.x, actor->player.y, monsters[j].align == 2))
+                            land(j, d2d::rules::missile_blow(damage, target_of(j), pierce(), actor->seed, { .hit = true }, &roll), true, now_ms, player_foe_id());
+                }
+            }
         }
         if (const auto* state = state_of("bladeshield"); state && now_ms >= actor->blade_next) {
             const auto* skill = game_data->skills.get(state->skill);
