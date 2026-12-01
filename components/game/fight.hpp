@@ -878,11 +878,12 @@ struct Fight {
     bool plain_missile_hits(Missile& missile, std::size_t monster_index, std::uint32_t now_ms);
     // A skill missile's damage on monster i: with a weapon share (the
     // skill's SrcDam, or a row with no Skill its SrcDamage) the weapon's
-    // blow at that share, attack rating rolled; else a sure hit (ToHit rows
-    // roll the attack rating); then the skill's damage (missile_blow).
+    // blow at that share; only a ToHit row rolls the attack rating; then
+    // the skill's damage (missile_blow).
     // `freeze`: a Glacial Spike's freeze, frames. `roll`: the burst's one
-    // record, drawn by the first blow and resisted by each unit.
-    void strike(Missile& missile, std::size_t monster_index, std::uint32_t now_ms, int freeze = 0, d2d::rules::MissileRoll* roll = nullptr);
+    // record, drawn by the first blow and resisted by each unit. `direct`:
+    // the missile's own hit, which runs the row's damage function (a burst's doesn't).
+    void strike(Missile& missile, std::size_t monster_index, std::uint32_t now_ms, int freeze = 0, d2d::rules::MissileRoll* roll = nullptr, bool direct = true);
     // A blow's freeze length on monster i: its chill goes on the blow; stand() then stands it for the freeze,
     // after the blow lands.
     [[nodiscard]] d2d::rules::Freeze freeze_on(std::size_t monster_index, const d2d::rules::Target& target, d2d::rules::Blow& blow, int freeze);
@@ -893,7 +894,7 @@ struct Fight {
     // A missile's hit function where it is.
     // `struck`: the monster the missile struck, -1 none.
     void burst(Missile& missile, std::uint32_t now_ms, int struck = -1);
-    static constexpr std::array<int, 15> kNoUnitHit{ 1, 2, 3, 4, 9, 13, 14, 20, 22, 26, 29, 36, 48, 51, 56 };
+    static constexpr std::array<int, 16> kNoUnitHit{ 1, 2, 3, 4, 9, 13, 14, 20, 22, 26, 29, 36, 47, 48, 51, 56 };
     // The aura's pulse, every perdelay ticks while it's on.
     void aura_pulse(std::uint32_t now_ms);
     // When an aura pulsing now (at level `lvl`) pulses next, ms (FUN_0056cda0).

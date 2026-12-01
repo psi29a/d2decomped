@@ -396,7 +396,7 @@ struct Blow {
     int phys_fine = 0;                   // the physical after resistance, in 256ths (the record's +8 field)
     int crush_fine = 0;                  // the Crushing Blow's share of `damage` and `frac`, 256ths: not in the record's total (+0x4c), so not in the get-hit's size
     int frac = 0;                        // 256ths of a point the physical (a blow's fine value after resistance) and a missile's element dealt beyond `damage`; may pass 255 (game.exe keeps life in 256ths)
-    int stun_ticks = 0;
+    int stun_ticks = 0, freeze_ticks = 0;   // freeze_ticks: the record's freeze length (+0x34) by a missile's damage function
     int hit_class = 0;                   // what the struck unit's impact sound is (sound_ids::impact)
     bool elemental = false;              // fire, lightning, cold or poison got through (not magic): the get-hit divides by 16 (get_hit)
     bool prevent_heal = false;           // the to-hit roll passed with stat 117 (FUN_0057d9b0 -> FUN_0057d810), blocked or not
@@ -510,6 +510,10 @@ Blow missile_blow(const MissileDamage& damage, const Target& target, const std::
 struct Freeze { int freeze_ticks = 0, chill_ticks = 0; };
 Freeze monster_freeze(int length, const Target& target, int cold_pierce, bool special, int cold_effect, int divisor);
 
+// A missile's damage function on its record (missile_damage.hpp): 1 and 12 move `pct` of the
+// physical to the row's EType (`type`, Skill::etype order; -1 none), 2, 4 and 10 freeze.
+struct MissileFunction { int func = 0, par1 = 0, pct = 0, type = -1; };
+
 // What a skill adds to a blow (docs/research/re/skills.md, "Melee skills"):
 // its attack-rating bonus % (toht) and enhanced damage % (calc1) joining
 // the gear's percentages, damage added after the build (calc2), the share
@@ -543,6 +547,8 @@ struct Swing {
     MissileDamage element{};
     std::array<int, 4> pierce{};
     MissileRoll* shared = nullptr;
+    MissileFunction function{};
+    bool sure_hit = false;                // a missile row without ToHit: no to-hit roll (FUN_005adf10 0x5ae04c)
 };
 
 // A missile's record's crit (FUN_0064b860 -> FUN_0064a850), rolled as it is made on the caster's seed:

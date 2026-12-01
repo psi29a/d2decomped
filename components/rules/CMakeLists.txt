@@ -13,6 +13,7 @@ add_library(rules STATIC
     combat/aura_filter.cpp
     combat/combat.cpp
     combat/melee_reach.cpp
+    combat/missile_damage.cpp
     combat/missiles.cpp
     combat/sequences.cpp
     combat/shatter.cpp

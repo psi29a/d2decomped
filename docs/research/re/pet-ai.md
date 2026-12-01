@@ -689,16 +689,21 @@ array of one 0xc-byte slot per PetType.txt row (the row count is
   stack): the pets of the other rows that share this row's group word go
   before a pet of this row arrives. Guards: owner is a player (`*unit ==
   0`), row in `0..count`, the row (`[0x744304]+0xbe8`, 0xe0 bytes each)
-  has a short at `+8` above 0. For every other row whose short at `+8` is
-  equal, it takes that row's first live pet (`FUN_00574ec0(row, 1)`, the
-  unit found by id with `FUN_00552f60`) and removes it with
-  `FUN_005750e0(pet id, 1)`, going on while that row's slot still has a
-  head node. So summoning into a row empties the other rows that carry the
-  same group value. The short's column name is not in the repo (the PetType.txt
-  header was not read; no MPQ here), and which rows share a value is
-  data. d2d: **not ported**: `Fight::summon_one` trims only the cast
-  skill's own `pettype` (summons.cpp:154), and `GameData::PetType` has no
-  group (gamedata_load.cpp:847).
+  has a signed 16-bit `group` at `+8` above 0 (`FUN_00618d90` loads
+  `PetType.txt`'s `group` column at `+8`; in stock 1.14d, rows 11
+  `spiritwolf`, 12 `fenris` and 15 `grizzly` share `group = 1` and every
+  other row is 0). For every other row whose short at `+8` is equal, it
+  takes that row's first live pet (`FUN_00574ec0(row, 1)`, the unit found
+  by id with `FUN_00552f60`) and removes it with `FUN_005750e0(pet id, 1)`,
+  going on while that row's slot still has a head node. So summoning into
+  a row empties the other rows that carry the same positive group value,
+  leaving its own row for the cap step and ignoring rows with `group <= 0`.
+  Oracle: `tools/emu/pet_group_release.py` (135 cases across all 11 native
+  `PlayerPets` helpers, `MUTATION PASS 6/6`; 12 cases frozen in
+  `tests/pet_group_release_cases.inc`). d2d: `GameData::PetType::group`
+  (`gamedata_load.cpp`), `Fight::summon_one` (`summons.cpp`),
+  `tests/game/test_pet_group_release.cpp` (zero-MPQ differential against
+  the frozen oracle cases).
 - **`FUN_00575850`** (`pet_set_max`, owner in EDX, then row and max on the
   stack): sets a row's limit. The player data is fetched with
   `FUN_006221a0` (a 0 result would assert, line 0x200: dead). It acts
@@ -710,10 +715,10 @@ array of one 0xc-byte slot per PetType.txt row (the row count is
   `FUN_005750e0(id, 1)` drops it). So a lowered limit sheds the oldest
   pets at once, except the merc. Callers: `FUN_00575d90` (the cast skill's
   petmax), `FUN_00575900` (rebuild from the skills, below), `FUN_00575a80`,
-  `FUN_0056bd90`. d2d: the `Fight::summon_one` loop (summons.cpp:154)
-  trims at the cast, to the cast skill's petmax, which reads the same as
-  the value game.exe stores at a cast (cited from the decompile, no oracle
-  run); outside a cast `Fight::pets_recap` (strike.cpp) runs
+  `FUN_0056bd90`. d2d: `Fight::summon_one` (`summons.cpp`) trims at the
+  cast to the cast skill's petmax (verified natively by
+  `tools/emu/pet_group_release.py` and `tests/game/test_pet_group_release.cpp`);
+  outside a cast `Fight::pets_recap` (strike.cpp) runs
   `FUN_00575900`'s rebuild once a frame: each type's highest petmax over
   the skill list's nodes (the skills, and each active item's charged entry
   with charges left: the stat hook at 0x55b800 drops it at 0 or with the
@@ -727,9 +732,9 @@ array of one 0xc-byte slot per PetType.txt row (the row count is
      (flags it `+0xc4 |= 0x4000000` and releases it; not traced here) and
      return 0. The two branches (pet null or not) are the same call.
   2. Count equals max: an empty list asserts (line 0x312); else
-     `FUN_00574850(slot, 1)` removes one node (its ECX, hidden, is the
-     node's pet id: the head's, read from the callers, not the asm), then
-     count still equal to max asserts (line 0x316).
+     `FUN_00574850(slot, 1)` removes the head node (`0x575cdd`: `mov ecx,
+     [eax+4]` passes the head node's pet id in ECX), then count still
+     equal to max asserts (line 0x316).
   3. A node of six words (0x18 bytes, line 0x322) is zeroed: `+4` = the
      pet's id (`unit +0xc`; -1 for no unit), `+8 / +0xc / +0x10` = the
      three words given (all zero from `FUN_00575d90`), `+0x14` next. It is
@@ -737,8 +742,8 @@ array of one 0xc-byte slot per PetType.txt row (the row count is
      Count + 1; above max asserts (line 0x330). Returns 1.
   So the list is oldest first and a full list loses its head: d2d's
   `std::ranges::find_if` + `erase` of the first same-pettype pet in
-  `Fight::summon_one` (summons.cpp:155) reads the same, cited from the
-  decompile, no oracle run (and ECX = the head's id is a reading). Caller `FUN_00575d90`
+  `Fight::summon_one` (`summons.cpp`) matches (verified natively by
+  `tools/emu/pet_group_release.py` and `tests/game/test_pet_group_release.cpp`). Caller `FUN_00575d90`
   and `FUN_00575e90`.
 - **`FUN_00575d90`** (`pet_add`, owner in EDX; stack: the pet unit, the
   PetType row, the limit): the entry that records a new pet. The reading
@@ -760,10 +765,13 @@ array of one 0xc-byte slot per PetType.txt row (the row count is
      (the callback is `FUN_00574930`; it skips a client for which
      `FUN_00639df0(client, 7)` is not 0), so those clients' pet lists get
      a 0x7a entry. A refusal sends nothing.
-  d2d: **partly ported**. `Fight::summon_one` (summons.cpp:154) keeps the
-  pets of the cast skill's pettype within petmax, dropping the oldest
-  (reads the same, cited from the decompile, no oracle run); the group release (`FUN_00575720`) is **not ported**, nor are
-  the broadcast and the limit shed outside a cast. One possible
+  d2d: **partly ported**. `Fight::summon_one` (`summons.cpp`) runs the
+  group release (`FUN_00575720` via `GameData::PetType::group`) and keeps
+  the pets of the cast skill's pettype within petmax, dropping the oldest
+  (verified against `FUN_00575d90`..`FUN_00575c70` by
+  `tools/emu/pet_group_release.py` and `tests/game/test_pet_group_release.cpp`);
+  the 0x7a client broadcast is not ported, and outside a cast
+  `Fight::pets_recap` handles the `FUN_00575900` limit rebuild. One possible
   difference: d2d clamps petmax to at least 1 in `summon_one`, Revive
   included, while game.exe clamps it only on `FUN_0056d8d0`'s path. A
   Revive petmax calc of 0 would store limit 0 only for a row other than
