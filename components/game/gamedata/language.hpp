@@ -53,6 +53,28 @@ inline constexpr bool language_glyph_search(int id, bool chat_font) {
     return id >= 6;
 }
 
+// FUN_00502c60's three font numbers, in tenths of a font's height (.tbl
+// byte 10): a line break's drop in FUN_00501a80 (DAT_0072e000), a line of
+// FUN_005019c0's text height (DAT_0072e004), the hover box's baseline
+// over its bottom in FUN_00503000 (DAT_0072e008).
+struct LanguageFontScales {
+    int pitch{};
+    int line{};
+    int lift{};
+};
+
+inline constexpr LanguageFontScales language_font_scales(int id) {
+    if (id < 6) return { 16, 16, 3 };
+    switch (id) {
+    case 6: return { 14, 15, 5 };
+    case 7: return { 16, 17, 5 };
+    case 8:
+    case 9: return { 14, 14, 2 };
+    case 10: return { 13, 13, 3 };
+    default: return { 16, 17, 3 };
+    }
+}
+
 // Where FUN_0042fd10 looks when the language's own folder lacks a file.
 inline constexpr std::string_view language_fallback_code(int id) {
     return id == 0 ? "CHI" : "ENG";

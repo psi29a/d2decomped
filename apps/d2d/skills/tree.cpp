@@ -10,6 +10,7 @@
 #include <dc6.hpp>
 #include <font.hpp>
 #include <hover_box.hpp>
+#include <language.hpp>
 #include <points.hpp>
 #include <rules.hpp>
 #include <skill_text.hpp>
@@ -121,7 +122,9 @@ void draw_skill_tree(std::vector<std::uint8_t>& framebuffer, const Scene& scene,
         const auto lines = d2d::game::skill_tree_tip(scene, env, skill, lvl, points >= list[std::size_t(hover)].max_level, points == 0 && lvl > 0, learned);
         int text_w = 0;
         for (const auto& line : lines) text_w = std::max(text_w, scene.font.measure(line.text));
-        draw_hover_lines(framebuffer, scene, lines, d2d::rules::skill_tree_tip_box(icon_x, icon_y, text_w, 16 * int(lines.size()), int(kScreenWidth), int(kScreenHeight)));
+        // FUN_005019c0: the font's height x DAT_0072e004 x the lines / 10, 16 a line for Font16 in the Latin languages.
+        const int tip_height = scene.font.tbl_height() * d2d::game::language_font_scales(scene.language).line * int(lines.size()) / 10;
+        draw_hover_lines(framebuffer, scene, lines, d2d::rules::skill_tree_tip_box(icon_x, icon_y, text_w, tip_height, int(kScreenWidth), int(kScreenHeight)));
     }
 }
 

@@ -41,6 +41,19 @@ int main() try {
         assert(language_glyph_search(id, true) == (id >= 6));
     }
 
+    // FUN_00502c60's font numbers (DAT_0072e000 / 0072e004 / 0072e008).
+    for (int id = 0; id < 6; ++id) {
+        const auto scales = language_font_scales(id);
+        assert(scales.pitch == 16 && scales.line == 16 && scales.lift == 3);
+    }
+    constexpr int kScales[8][3] = { { 14, 15, 5 }, { 16, 17, 5 }, { 14, 14, 2 }, { 14, 14, 2 },
+                                    { 13, 13, 3 }, { 16, 17, 3 }, { 16, 17, 3 }, { 16, 17, 3 } };
+    for (int id = 6; id < 14; ++id) {
+        const auto scales = language_font_scales(id);
+        const auto& want = kScales[id - 6];
+        assert(scales.pitch == want[0] && scales.line == want[1] && scales.lift == want[2]);
+    }
+
     // FUN_0042fd10's second folder.
     assert(language_fallback_code(0) == "CHI");
     for (int id = 1; id < 14; ++id) assert(language_fallback_code(id) == "ENG");
