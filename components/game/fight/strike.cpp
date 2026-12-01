@@ -663,11 +663,13 @@ auto Fight::start_swing(std::uint32_t now_ms, bool shown) -> bool {
         const auto* used = game_data->skills.get(actor->swing_skill);
         set_pmode(swing_mode(), now_ms);
         start_sequence(now_ms);
-        // A do-2 skill's start builds its blow now (the Bash family's FUN_005d7ea0 -> FUN_0057dbf0) and keeps it
-        // for its do (FUN_0057ca80, hit): a miss with no roll when the monster is no foe (FUN_00554200) or out of
-        // reach (FUN_0057ec10 returns 0 before its to-hit draw); before the self state goes on.
-        if (used && actor->swing_skill != 0 && used->srvdofunc == ServerDoFunction::kResolveHit && !shown && actor->attack_mon >= 0
-            && std::size_t(actor->attack_mon) < monsters.size()) {
+        // A start-32 skill's start builds its blow now (FUN_005d7ea0 -> FUN_0057dbf0: the do-2 Bash family and
+        // do-79 Conversion) and keeps it for its do (FUN_0056f1f0 / FUN_005d0350): a miss with no roll when the
+        // monster is no foe (FUN_00554200) or out of reach (FUN_0057ec10 returns 0 before its to-hit draw); before
+        // the self state goes on.
+        if (used && actor->swing_skill != 0
+            && (used->srvdofunc == ServerDoFunction::kResolveHit || used->srvdofunc == ServerDoFunction::kConversion)
+            && !shown && actor->attack_mon >= 0 && std::size_t(actor->attack_mon) < monsters.size()) {
             const auto struck = std::size_t(actor->attack_mon);
             const auto& target = monsters[struck];
             const bool foe = target.targetable() && target.align != 2 && melee_reach_to(target, true);
@@ -1264,6 +1266,39 @@ auto Fight::hit(std::uint32_t now_ms, float reach ) -> void {
             built = *record;
             actor->hit_records.drop(player_key(), struck);
             if (const int overlay = game_data->overlay_row(skill->srvoverlay); built->blow.hit && overlay > 0) d2d::rules::add_one_shot(target_monster.one_shots, overlay, now_ms);
+        } else if (skill && actor->swing_skill != 0 && skill->srvdofunc == ServerDoFunction::kConversion) {
+            // Conversion (do 79, FUN_005d0350): looks up the pre-built hit record (FUN_0057d690,
+            // 0x5d03b4) without testing record->flags & 1 (hit bit). When a record exists,
+            // FUN_005d02b0 tests an evil monster swaps_ai lets and rolls rand(100) < calc1 on the
+            // caster's seed (0x5d0326). When that succeeds and auratargetstate is valid
+            // (0x5d03d1..0x5d03f0), it jumps to 0x5d040d and skips FUN_0057d4f0 completely: zero
+            // damage, no hit-record drop, caster target cleared (FUN_00620c10), existing state
+            // expiry updated in place (FUN_006260b0). Otherwise it falls through to FUN_0057d4f0
+            // to resolve and drop the pre-built blow.
+            const d2d::rules::UnitKey struck{ 1, target_monster.id };
+            if (!target_monster.alive()) return;
+            const auto* record = actor->hit_records.find(player_key(), struck);
+            if (!record) return;
+            const int lvl = skill_level ? skill_level(skill->id) : 1;
+            const bool rolled = target_monster.align == 0 && swaps_ai(*game_data, target_monster)
+                                && int(actor->seed(100)) < calc(*skill, skill->calc[0], lvl);
+            const bool valid_state = !skill->auratarget.empty()
+                                     && (game_data->states.empty() || game_data->states.contains(skill->auratarget));
+            if (rolled && valid_state) {
+                const auto until = now_ms + std::uint32_t(std::max(calc(*skill, skill->auralen, lvl), 1)) * 40;
+                const auto held = std::ranges::find_if(target_monster.states, [&](const Monster::SkillState& state) {
+                    if (state.skill == skill->id) return true;
+                    const auto* other = game_data->skills.get(state.skill);
+                    return other && other->auratarget == skill->auratarget;
+                });
+                if (held != target_monster.states.end()) held->until = until;
+                else target_monster.states.push_back({ skill->id, lvl, until });
+                turn_good(target_monster, int(actor->character.stats.get(d2d::d2s::kLevel)));
+                actor->attack_mon = -1;
+                return;
+            }
+            built = *record;
+            actor->hit_records.drop(player_key(), struck);
         }
         // Converted while the swing was on: no foe of the player's side (FUN_00554200, as land),
         // so no blow, and no charge, Frenzy or wear off it.
@@ -1287,17 +1322,6 @@ auto Fight::hit(std::uint32_t now_ms, float reach ) -> void {
         if (blow.hit && skill && skill->srvstfunc == ServerStartFunction::kImpale) impale_wear(*skill, now_ms);
         if (blow.hit) wear_weapon(now_ms);
         if (blow.hit && skill && (skill->srvdofunc == ServerDoFunction::kChargedStrike || skill->srvdofunc == ServerDoFunction::kLightningStrike)) strike_bolts(*skill, target, now_ms);
-        // Conversion (do 79, FUN_005d0350): on a hit, an evil monster no one
-        // owns that swaps_ai lets (FUN_005d02b0: FUN_006259b0, FUN_0056e2f0)
-        // turns at calc1 % for auralen frames (turn_good).
-        if (blow.hit && skill && skill->srvdofunc == ServerDoFunction::kConversion && monsters[target].alive() && monsters[target].align == 0
-            && swaps_ai(*game_data, monsters[target])) {
-            const int lvl = skill_level ? skill_level(skill->id) : 1;
-            auto& turned = monsters[target];
-            if (int(actor->seed(100)) < calc(*skill, skill->calc[0], lvl)          // FUN_005d02b0: on the caster's seed (0x5d0326)
-                && put_state(*game_data, turned, { skill->id, lvl, now_ms + std::uint32_t(std::max(calc(*skill, skill->auralen, lvl), 1)) * 40 }, now_ms))
-                turn_good(turned, int(actor->character.stats.get(d2d::d2s::kLevel)));
-        }
         // Sacrifice's price (FUN_005ce8e0): calc2 % of the physical dealt,
         // no more than the target had left, off the player's life.
         if (blow.hit && skill && skill->srvdofunc == ServerDoFunction::kSacrifice) {
