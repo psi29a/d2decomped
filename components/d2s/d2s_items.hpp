@@ -408,35 +408,37 @@ inline Item item(Bits& bits, const ItemTables& item_tables, NetPlace* net = null
             const char letter = char(bits.read(8));
             if (letter != ' ' && letter != '\0') parsed.code.push_back(letter);
         }
-        // A compact item (FUN_0062a970) has no socket count: gold's amount
-        // follows its code (1 bit: 32 or 12), then a questdiffcheck quest
-        // item's difficulty (save version > 92), then the realm data.
-        if (parsed.simple) {
-            if (net && parsed.code == "gld") net->gold = int(bits.read(bits.read(1) ? 32 : 12));
-            if (bits.file_version > 92 && item_tables.quest_difficulty.contains(parsed.code) && item_tables.stats.size() > kQuestItemDifficulty) {
-                const auto& stat = item_tables.stats[kQuestItemDifficulty];
-                parsed.quest_difficulty = int(bits.read(stat.save_bits)) - stat.save_add;
-            }
-            if (!net) realm(bits, parsed);
-        } else filled = int(bits.read(3));
-        if (!parsed.simple) {
-            if (!net) parsed.uid = bits.read(32);
-            parsed.ilvl = int(bits.read(7)); parsed.quality = int(bits.read(4));
-            if (bits.read(1)) parsed.picture = int(bits.read(3));
-            if (bits.read(1)) parsed.class_affix = int(bits.read(11));   // class-specific auto affix
-            switch (parsed.quality) {
-                case 1: case 3: parsed.qsub = int(bits.read(3)); break;
-                case 4: parsed.prefix = int(bits.read(11)); parsed.suffix = int(bits.read(11)); break;
-                case 5: parsed.set_id = int(bits.read(12)); break;
-                case 7: parsed.unique_id = int(bits.read(12)); break;
-                case 6: case 8:
-                    parsed.rare1 = int(bits.read(8)); parsed.rare2 = int(bits.read(8));
-                    for (auto& affix : parsed.affixes) affix = bits.read(1) ? int(bits.read(11)) : 0;
-                    break;
-                case 2:   // a charm (identified, or a save's): 1 bit, then 11; a body part not a player's: 10; a book or scroll: 5
-                    if (item_tables.charms.contains(parsed.code) && (!net || parsed.identified)) {
-                        parsed.charm_prefix = bits.read(1) != 0;
-                        (parsed.charm_prefix ? parsed.prefix : parsed.suffix) = int(bits.read(11));
+        if (parsed.simple && net && parsed.code == "gld") net->gold = int(bits.read(bits.read(1) ? 32 : 12));
+    }
+    // A compact item (FUN_0062a970, ears included) has no socket count:
+    // after the ear fields or 4-byte code (+ net gold), a questdiffcheck
+    // quest item carries its difficulty (save version > 92), then the
+    // realm data (is_save and save version > 86).
+    if (parsed.simple || ear) {
+        if (bits.file_version > 92 && item_tables.quest_difficulty.contains(parsed.code) && item_tables.stats.size() > kQuestItemDifficulty) {
+            const auto& stat = item_tables.stats[kQuestItemDifficulty];
+            parsed.quest_difficulty = int(bits.read(stat.save_bits)) - stat.save_add;
+        }
+        if (!net) realm(bits, parsed);
+    } else {
+        filled = int(bits.read(3));
+        if (!net) parsed.uid = bits.read(32);
+        parsed.ilvl = int(bits.read(7)); parsed.quality = int(bits.read(4));
+        if (bits.read(1)) parsed.picture = int(bits.read(3));
+        if (bits.read(1)) parsed.class_affix = int(bits.read(11));   // class-specific auto affix
+        switch (parsed.quality) {
+            case 1: case 3: parsed.qsub = int(bits.read(3)); break;
+            case 4: parsed.prefix = int(bits.read(11)); parsed.suffix = int(bits.read(11)); break;
+            case 5: parsed.set_id = int(bits.read(12)); break;
+            case 7: parsed.unique_id = int(bits.read(12)); break;
+            case 6: case 8:
+                parsed.rare1 = int(bits.read(8)); parsed.rare2 = int(bits.read(8));
+                for (auto& affix : parsed.affixes) affix = bits.read(1) ? int(bits.read(11)) : 0;
+                break;
+            case 2:   // a charm (identified, or a save's): 1 bit, then 11; a body part not a player's: 10; a book or scroll: 5
+                if (item_tables.charms.contains(parsed.code) && (!net || parsed.identified)) {
+                    parsed.charm_prefix = bits.read(1) != 0;
+                    (parsed.charm_prefix ? parsed.prefix : parsed.suffix) = int(bits.read(11));
                     }
                     if (item_tables.body_parts.contains(parsed.code)) parsed.qsub = int(bits.read(10));
                     if (item_tables.books.contains(parsed.code)) parsed.tome = int(bits.read(5));
@@ -471,7 +473,6 @@ inline Item item(Bits& bits, const ItemTables& item_tables, NetPlace* net = null
                 parsed.set_list_sizes.push_back(parsed.set_props.size() - props_before);
             }
             if (parsed.runeword) props(bits, item_tables, parsed.props);
-        }
     }
     if (net) return parsed;                                         // its sockets' items come apart
     bits.pos = (bits.pos + 7) & ~std::size_t(7);

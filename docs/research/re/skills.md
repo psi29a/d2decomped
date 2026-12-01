@@ -1200,8 +1200,9 @@ Not traced here: Fade's stat 109 (`curse_resistance`) and stat 162
   right) or on open ground (right); SC with FCR as a rate bonus, A1 for the
   bow skills; missiles fly as game.exe (missiles.md: mask 0x184, 0x04 stops)
   rather than walk collision; CollideKill 0 flies through (Lightning, Bone
-  Spear), Pierce rows fly on at stat 328 %; ToHit rows and weapon-share
-  skills roll the attack rating. Pierce stats (333..336, Cold Mastery)
+  Spear), Pierce rows fly on at stat 328 %; ToHit rows (+0x18b,
+  FUN_005adf10 0x5ae04c) roll the attack rating, weapon-share or not: Guided Arrow,
+  Lightning Bolt and Lightning Fury have no ToHit and never miss. Pierce stats (333..336, Cold Mastery)
   cut the monster's resistance unless it's immune, to −100 at the least
   (the published rule; not traced). Not yet: srvdofunc missile skills
   (Charged Bolt 17, Teeth 8, Multiple Shot, Guided Arrow, ...), srvstfunc 4
@@ -1860,8 +1861,10 @@ at row 10, two rows on (`Fight::press_open`, `inferno_client_start`).
   holy bolts at the undead in it (FUN_005ab630). **29** (FUN_005abb00,
   Frozen Orb): HitSubMissile1 toward every sHitPar1th of 64 directions
   (0x6e2738 / 0x6e2638: a circle of radius 30). **47** (FUN_005ac550,
-  Molten Boulder): the damage within sHitPar1 (else aurarange), fire at
-  0x6e2550's offsets; it rolls on. **48** (FUN_005ac6d0): HitSubMissile1
+  Molten Boulder): with no unit (a wall, its Range over) or on a large
+  monster (MonStats2 flag 11, 0x5ac5a9..0x5ac5c1) the damage within sHitPar1 (else
+  aurarange), fire at 0x6e2550's offsets, and it ends (returns 1: no blow of its
+  own); any other unit it strikes and rolls through (returns 2). **48** (FUN_005ac6d0): HitSubMissile1
   on toward the target.
 - **19** (FUN_005ab110, FingerMageSpider): the missile's skill's
   auratargetstate (+0x82) on the unit struck for auralen (+0x60) frames,
@@ -2247,10 +2250,14 @@ at row 10, two rows on (`Fight::press_open`, `inferno_client_start`).
     that row at the corpse's spot (FUN_005b2f20(x, y, row, 1, -1, 0x4a)),
     gives it the player as owner (FUN_0058f030), state 96 (revive) and 118
     (corpse_noselect), an event 7 at frame +1500 (FUN_005417d0), and puts
-    state 173 on the corpse. d2d: `Fight::reanimate_roll` (the player's
-    gear; a merc's not) and `Fight::reanimate_rise`: a pet in no PetType
-    list (`Pet::unlisted`: no cap, a warp leaves it), killself at 1500
-    frames (`test_item_reanimate`).
+    state 173 on the corpse. Oracle: `tools/emu/item_reanimate_kill.py`
+    (natively runs `FUN_005c09e0`, `FUN_005a0180`, `FUN_0045c3e0`,
+    `FUN_005c0ad0`). d2d: `Fight::reanimate_roll` (player and merc gear,
+    excluding champion/unique/superunique, summing stat 155 per MonStats
+    row on the killer's own seed, attributing merc kills to the player) and
+    `Fight::reanimate_rise`: a pet in no PetType list (`Pet::unlisted`: no
+    cap, a warp leaves it), killself at 1500 frames (`test_item_reanimate`,
+    `test_item_reanimate_kill`).
   d2d: `buff_events` (Foe::fired_by, damaged_by), `absorb` (Taken::physical
   / elemental).
 - Built: `self_cast` (all of the above), `start_state`, `state_of`,

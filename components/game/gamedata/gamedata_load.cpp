@@ -382,6 +382,7 @@ void load_monsters(GameData& game_data, const d2d::mpq::Stack& mpqs) {
         missile_info.to_hit = number("ToHit") == 1; missile_info.collide_kill = number("CollideKill") == 1; missile_info.pierce = number("Pierce") == 1; missile_info.return_fire = number("ReturnFire") == 1;
         missile_info.collide_friend = number("CollideFriend") == 1; missile_info.src_miss_dmg = number("SrcMissDmg"); missile_info.can_slow = number("CanSlow") == 1; missile_info.client_col = number("ClientCol") == 1;
         missile_info.clt_do = number("pCltDoFunc"); missile_info.srv_do = number("pSrvDoFunc"); missile_info.param1 = number("Param1"); missile_info.param2 = number("Param2"); missile_info.param3 = number("Param3"); missile_info.param4 = number("Param4"); missile_info.hit_par2 = number("sHitPar2"); missile_info.dmg_func = number("pSrvDmgFunc"); missile_info.dmg_par1 = number("dParam1"); missile_info.dmg_par2 = number("dParam2");
+        missile_info.dmg_calc_text = missiles_table.get(row_index, "DmgCalc1");
         missile_info.damage_rate = number("DamageRate");
         missile_info.hit_par3 = number("sHitPar3");
         missile_info.param5 = number("Param5");
@@ -729,6 +730,14 @@ void load_skills(GameData& game_data, const d2d::mpq::Stack& mpqs) {
             ++calcs;
             if (!err.empty()) bad.push_back(name + " SrvCalc1: " + err);
         }
+    for (auto& [name, missile_info] : game_data.missiles)
+        if (!missile_info.dmg_calc_text.empty()) {
+            const auto& operands = skill_tables.names.miss_operands;
+            const auto operand = std::ranges::find(operands, missile_info.dmg_calc_text);
+            ++calcs;
+            if (operand != operands.end()) missile_info.dmg_calc = int(operand - operands.begin());
+            else bad.push_back(name + " DmgCalc1: " + missile_info.dmg_calc_text);
+        }
     d2d::log::info("  Skills: {} rows, {} calcs, {} unreadable", skill_tables.rows.size(), calcs, bad.size());
     for (const auto& failed : bad) d2d::log::info("  not implemented: calc {}", failed);
 }
@@ -1000,6 +1009,7 @@ void load_tables(GameData& game_data, const d2d::mpq::Stack& mpqs) {
             pet.automap = get("automap") == "1";
             pet.warp = get("warp") == "1";
             pet.range = get("range") == "1";
+            pet.group = std::atoi(get("group").c_str());
             pet.base_max = std::atoi(get("basemax").c_str());
             pet.draw_life = get("drawhp") == "1";
             pet.icon_type = std::atoi(get("icontype").c_str());

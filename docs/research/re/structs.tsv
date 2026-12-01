@@ -29,6 +29,8 @@ data_tables	0xc4	u32	state_count	number of States.txt rows	docs/research/re/mons
 data_tables	0xa80	u32	spawn_class_count	bound for the AI spawner's class selection	docs/research/re/ai-control.md:41
 data_tables	0xb98	ptr	skills	Skills.txt table pointer, stride 0x23c	docs/research/re/monster-ai.md:1263
 data_tables	0xba0	u32	skill_count	number of Skills.txt rows	docs/research/re/monster-ai.md:1263
+data_tables	0xbe8	ptr	pet_types	the PetType.txt records, with stride 0xe0	docs/research/re/pet-ai.md:691
+data_tables	0xbf0	u32	pet_type_count	the number of PetType.txt records	docs/research/re/pet-ai.md:691
 data_tables	0xbf8	ptr	item_types	the ItemTypes records, with stride 0xe4	docs/research/re/items.md:53
 data_tables	0xbfc	u32	item_type_count	the number of ItemTypes records	docs/research/re/items.md:53
 drlg_astar_cell	0x00	u32	cost	visited grid entry	docs/research/re/drlg.md:2338
@@ -86,12 +88,23 @@ grid	0x14	u32	y_copy	see x_copy	tools/emu/sk_tele_spot.py:65
 grid	0x18	u32	w_copy	see x_copy	tools/emu/sk_tele_spot.py:65
 grid	0x1c	u32	h_copy	see x_copy	tools/emu/sk_tele_spot.py:65
 grid	0x20	ptr	cells	the u16 collision words, row-major (docs/research/re/collision.md)	docs/research/re/collision.md:20
+item_data	0x18	u32	flags	item flags bitfield (0x10000 ear, 0x200000 compact)	docs/research/re/items.md:455
+item_data	0x1c	u32	realm0	first realm dword stored by FUN_00629ea0	docs/research/re/items.md:460
+item_data	0x20	u32	realm1	second realm dword stored by FUN_00629ea0	docs/research/re/items.md:460
+item_data	0x28	u32	sub	ear class or unique/set index (FUN_00629da0 / FUN_00629df0)	docs/research/re/items.md:455
+item_data	0x30	u32	version	item format version (FUN_0062a670 / FUN_0062a6c0)	docs/research/re/items.md:454
+item_data	0x44	u8	body_loc	equipped body slot	docs/research/re/items.md:454
+item_data	0x45	u8	page	storage page minus one	docs/research/re/items.md:454
+item_data	0x48	u8	ear_level	ear victim level	docs/research/re/items.md:455
 item_record	0x80	u32	code	the item's 4-character code	docs/research/re/items.md:46
 item_record	0x84	u32	normcode	the normal item code returned instead of code when nonzero	docs/research/re/items.md:51
 item_record	0xc0	u32	field_c0	the value returned by FUN_00628500	docs/research/re/items.md:45
 item_record	0xfd	u8	level	the base item level	docs/research/re/items.md:48
 item_record	0x10f	u8	field_10f	the first byte returned by FUN_006286c0	docs/research/re/items.md:47
 item_record	0x110	u8	field_110	the second byte returned by FUN_006286c0	docs/research/re/items.md:47
+item_record	0x12a	u8	quest	quest item id (nonzero for quest items)	docs/research/re/items.md:459
+item_record	0x12b	u8	quest_diff	questdiffcheck flag (nonzero when quest difficulty is saved)	docs/research/re/items.md:459
+item_record	0x143	u8	compact_save	compactsave column (sets item flag 0x200000 in FUN_006312b0)	docs/research/re/items.md:454
 item_type	0x10	u8	field_10	the byte returned by FUN_00628860	docs/research/re/items.md:53
 levels	0x04	u8	teleport	the Levels row's Teleport column (0 none, 1 and 2 allowed)	tools/emu/sk_tele_spot.py:124
 missiles_txt	0x18a	u8	size	the collision size FUN_006205a0 returns for a missile unit (zero-extended)	tools/emu/units_small.py:938
@@ -137,6 +150,16 @@ path	0x7c	u32	velocity	a missile's velocity, 0 standing (FUN_006486c0)	docs/rese
 path	0x9c	u32	point_list	the path points inline, {u16 x, u16 y} each, 78 of them	docs/research/re/path.md:41
 path	0x1d4	u32	step_count	subtiles entered this move (FUN_00648f40)	docs/research/re/missiles.md:402
 path	0x1d8	ptr	step_list	{short x, short y} each, inline (FUN_00648f40)	docs/research/re/missiles.md:402
+pet_list_table	0x00	ptr	slots	array of 12-byte pet_slot entries indexed by PetType row	docs/research/re/pet-ai.md:724
+pet_node	0x00	u32	flags	bit 0: dead merc node skipped by FUN_00574ec0(row, 0)	docs/research/re/pet-ai.md:798
+pet_node	0x04	u32	pet_id	pet unit id (+0xc)	docs/research/re/pet-ai.md:734
+pet_node	0x14	ptr	next	next node in the pet slot list	docs/research/re/pet-ai.md:735
+pet_slot	0x00	ptr	head	first (oldest) pet_node in the slot	docs/research/re/pet-ai.md:724
+pet_slot	0x04	u32	count	number of pet_node entries in the slot	docs/research/re/pet-ai.md:724
+pet_slot	0x08	i32	max	maximum pets kept in the slot	docs/research/re/pet-ai.md:724
+pet_type	0x08	u16	group	signed i16 PetType.txt group (> 0: mutually exclusive, FUN_00575720)	docs/research/re/pet-ai.md:691
+pet_type	0x0a	u16	base_max	signed i16 PetType.txt basemax fallback cap	docs/research/re/pet-ai.md:720
+player_data	0x44	ptr	pet_lists	player pet_list_table pointer	docs/research/re/pet-ai.md:705
 room	0x4c	u32	x	the room's first subtile column	docs/research/re/act1-end.md:737
 room	0x50	u32	y	its first subtile row	docs/research/re/act1-end.md:737
 room	0x54	u32	w	its width in subtiles	docs/research/re/act1-end.md:737

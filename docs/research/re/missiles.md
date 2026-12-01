@@ -465,9 +465,10 @@ handles one case only: `srv_do == 14` with Param2 = the curse function
 
 These four sit in the **pSrvDmgFunc** table 0x73c960 (`+ slot × 4`: 0x73c964
 = 1, 0x73c968 = 2, 0x73c970 = 4, 0x73c990 = 12), not the hit table. They run
-with ECX game, EDX the missile, then a unit and the damage record. Cited from
-the decompile, no oracle run; the decompile drops ECX / EDX, so which operand FUN_00483360
-(a × b / c, here c = 100) got is a reading, not proof.
+with ECX game, EDX the missile, then a unit and the damage record. Read from
+the disassembly; FUN_00483360 (a × b / c, c = 100) gets the physical in ECX and
+the percentage in EDX for 1 and 12 (0x5ad0b4, 0x5ad160), the cold length in ECX and
+dParam1 in EDX for 2 (0x5ad1e7..0x5ad1f8). `tools/emu/missile_dmg.py` runs them.
 
 - **1, FUN_005ad050**: class gate, then FUN_0064b7c0(missile, owner, record
   +0x90 calc, -1, -1) > 0. Then the physical (damage +8) loses
@@ -484,9 +485,22 @@ the decompile, no oracle run; the decompile drops ECX / EDX, so which operand FU
   after FUN_00625480(missile, 0x38, 0) (stat 0x38 of the missile).
 - **4, FUN_005ad290**: no gate: damage +0x34 = +0x30, then +0x30 = 0.
 
-d2d: pSrvDmgFunc is read only for 5 (`dmg_func` in gamedata.hpp); 1, 2, 4
-and 12 are **not ported**. Which Missiles.txt rows use them needs the game's
-table, not read here.
+12's clear (FUN_005a91c0) also drops the bypass flags 0x700 and, but for a cold
+row (EType 4 keeps +0x30 / +0x34, 0x5a9234), the cold lengths. With no physical
+left, FUN_005ad730 passes FUN_0057dfb0 a can-block of 0: such a hit is never
+blocked.
+
+FUN_005adf10 calls the slot (0x5ae158..0x5ae17f) after FUN_005a89a0, on the
+missile's own hit alone: the bursts (FUN_0056bad0) hand out their record without it.
+Rows: 1 firearrow, magicarrow, coldarrow (DmgCalc1 `dl12`: dParam1 + (level − 1) ×
+dParam2); 2 icearrow, royalstrikechaosice; 4 iceblast; 7 warcry, shockwave; 8
+erruption crack 1 and 2; 9 twister; 10 bladesoficecubes; 11 rabiescontagion; 12
+lightningjavelin; 14 moltenboulder. 6 and 13 have no row that is made.
+
+d2d: 1, 2, 4, 7, 8, 9, 10, 12 and 14 in `rules/combat/missile_damage.hpp`,
+`player_blow` and `Fight::strike` (`test_missile_damage`, `test_missile_damage_hits`),
+for the player's and the merc's missiles. Not ported: 11, and 1 on a monster's
+Fire / Cold Arrow (skills 340 and 341, cr_archer6..8).
 
 ## Server damage function 3 — FUN_005ad220 (flag 0x4000 roll)
 
@@ -533,7 +547,7 @@ Slot 10 of pSrvDmgFunc (`0x73c988`). Cited from the decompile, no oracle run.
 - Then damage record +0x34 = +0x30. Unlike slot 4 (FUN_005ad290) it does
   **not** clear +0x30, and unlike slot 2 it calls nothing.
 
-d2d: **not ported**.
+d2d: `rules::missile_cold_lengths`.
 
 ## Server damage function 5 — FUN_005ad2f0 (Blessed Hammer)
 

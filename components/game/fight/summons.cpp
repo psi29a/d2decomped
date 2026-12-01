@@ -283,8 +283,27 @@ auto Fight::blade_sentinel(const d2d::rules::Skill& skill, int lvl, float from_x
 // starts as the AI's init does (the traced inits in the body), returns its id.
 auto Fight::summon_one(const d2d::rules::Skill& skill, int type, int lvl, const d2d::rules::CalcEnv& env, float x, float y, std::uint32_t now_ms, int corpse) -> int {
         const int max = std::max(d2d::rules::eval_calc(game_data->skills, skill.petmax, env, skill.id, lvl), 1);
-        auto same = [&](const Pet& pet) { return game_data->skills.get(pet.skill) && game_data->skills.get(pet.skill)->pettype == skill.pettype; };
-        while (skill.pettype != "none" && std::ranges::count_if(actor->pets, same) >= max) actor->pets.erase(std::ranges::find_if(actor->pets, same));
+        // FUN_00575d90 skips row 0 ("none") and out-of-range rows; otherwise it
+        // releases every other PetType row sharing a positive group (FUN_00575720)
+        // before capping this row to max (FUN_00575850 / FUN_00575c70, oldest first).
+        const auto* new_pet_type = skill.pettype.empty() ? nullptr : game_data->pet_type(skill.pettype);
+        const bool tracked = !skill.pettype.empty() && skill.pettype != "none"
+                          && (game_data->pet_types.empty() || (new_pet_type && new_pet_type != game_data->pet_types.data()));
+        if (tracked) {
+            if (new_pet_type && new_pet_type->group > 0) {
+                std::erase_if(actor->pets, [&](const Pet& pet) {
+                    if (pet.unlisted) return false;
+                    const auto* pet_skill = game_data->skills.get(pet.skill);
+                    if (!pet_skill || pet_skill->pettype == skill.pettype) return false;
+                    const auto* pet_type = game_data->pet_type(pet_skill->pettype);
+                    return pet_type && pet_type != game_data->pet_types.data() && pet_type->group == new_pet_type->group;
+                });
+            }
+            auto same = [&](const Pet& pet) {
+                return !pet.unlisted && game_data->skills.get(pet.skill) && game_data->skills.get(pet.skill)->pettype == skill.pettype;
+            };
+            while (std::ranges::count_if(actor->pets, same) >= max) actor->pets.erase(std::ranges::find_if(actor->pets, same));
+        }
         const int clvl = int(actor->character.stats.get(d2d::d2s::kLevel));
         // FUN_005c49e0 (the level, then MonLvl's defense and attack rating added): Raise (0x5c4c5e), the golems
         // (FUN_005c50c0), the Decoy (0x5dc149), the Valkyrie (0x5dc2c9) and the traps (FUN_005d5e10 0x5d5fc1) pass
