@@ -987,17 +987,24 @@ void load_tables(GameData& game_data, const d2d::mpq::Stack& mpqs) {
 
     // Char panel: next-level experience (row "<level>", same for every
     // class) and the expansion's resistance penalty per difficulty.
+    // A cell that isn't a number reads as 0, as every other table's here (std::atoi), rather than
+    // throwing out of the whole load: a modded table's blank or text cell stopped it before the
+    // monsters loaded, and the game ran on with half its data (Sentry issue 164755631).
+    // A level past kMaxExperienceRow is skipped, so a bad one can't size the tables.
+    constexpr std::size_t kMaxExperienceRow = 255;
+    auto whole = [](std::string_view text) { return std::atoll(std::string(text).c_str()); };
     if (const auto experience_table = txt("experience"); experience_table.size() > 0) {
         for (std::size_t row = 0; row < experience_table.size(); ++row) {
             if (const auto level_text = experience_table.get(row, "Level"); !level_text.empty() && level_text[0] >= '0' && level_text[0] <= '9') {
-                const auto level = std::size_t(std::stoi(std::string(level_text)));
+                const auto level = std::size_t(whole(level_text));
+                if (level > kMaxExperienceRow) continue;
                 if (level >= game_data.exp_next.size()) game_data.exp_next.resize(level + 1, -1);
-                game_data.exp_next[level] = std::stoll(std::string(experience_table.get(row, "Amazon")));
+                game_data.exp_next[level] = whole(experience_table.get(row, "Amazon"));
                 if (level >= game_data.exp_ratio.size()) game_data.exp_ratio.resize(level + 1, 0);
-                game_data.exp_ratio[level] = std::stoi(std::string(experience_table.get(row, "ExpRatio")));
+                game_data.exp_ratio[level] = int(whole(experience_table.get(row, "ExpRatio")));
             } else if (level_text == "MaxLvl") {
-                game_data.exp_ratio_shift = std::stoi(std::string(experience_table.get(row, "ExpRatio")));
-                game_data.max_level = std::stoi(std::string(experience_table.get(row, "Amazon")));
+                game_data.exp_ratio_shift = int(whole(experience_table.get(row, "ExpRatio")));
+                game_data.max_level = int(whole(experience_table.get(row, "Amazon")));
             }
         }
     }
@@ -1022,7 +1029,7 @@ void load_tables(GameData& game_data, const d2d::mpq::Stack& mpqs) {
         }
     if (const auto difficulty_table = txt("DifficultyLevels"); difficulty_table.size() >= 3)
         for (std::size_t row = 0; row < 3; ++row) {
-            game_data.resist_penalty[row] = std::stoll(std::string(difficulty_table.get(row, "ResistPenalty")));
+            game_data.resist_penalty[row] = whole(difficulty_table.get(row, "ResistPenalty"));
             game_data.cold_divisor[row] = std::atoi(std::string(difficulty_table.get(row, "MonsterColdDivisor")).c_str());
             game_data.static_field_min[row] = std::atoi(std::string(difficulty_table.get(row, "StaticFieldMin")).c_str());
             game_data.curse_divisor[row] = std::atoi(std::string(difficulty_table.get(row, "AiCurseDivisor")).c_str());
