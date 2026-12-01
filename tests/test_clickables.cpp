@@ -18,12 +18,12 @@ namespace {
 
 int main() try {
     using namespace d2d::rules;
-    for (const auto& [low, frames_op, dropped, mode, on, next, rounds, after] : kOpenCases) {
+    for (const auto& [low, frames_op, dropped, mode, on_frames, next, rounds, after] : kOpenCases) {
         Rng objects{ std::uint32_t(low) };
         int asked = 0;
         const bool made = dropped != 0;
         const auto step = soul_opened(objects, int(frames_op), [&] { ++asked; return made; });
-        assert(step.mode == mode && step.on_frames == on && step.next_frames == next && asked == rounds && objects.low == std::uint32_t(after));
+        assert(step.mode == mode && step.on_frames == on_frames && step.next_frames == next && asked == rounds && objects.low == std::uint32_t(after));
     }
     for (const auto& [mode, burns, frames_s1, dropped, to_mode, next, burned, rounds, after] : kEventCases) {
         auto count = std::uint8_t(burns);
@@ -32,9 +32,9 @@ int main() try {
         const auto step = soul_event(int(mode), count, int(frames_s1), [&] { ++fires; }, [&] { ++asked; return made; });
         assert(step.mode == to_mode && step.next_frames == next && fires == burned && asked == rounds && count == after);
     }
-    for (const auto& [frames_op, parm1, mode, on, next] : kStashCases) {
+    for (const auto& [frames_op, parm1, mode, on_frames, next] : kStashCases) {
         const auto step = stash_opened(int(frames_op), int(parm1));
-        assert(step.mode == mode && step.on_frames == on && step.next_frames == next);
+        assert(step.mode == mode && step.on_frames == on_frames && step.next_frames == next);
     }
     for (const auto& [low, parm7, raised, after] : kUrnCases) {
         Rng objects{ std::uint32_t(low) };
