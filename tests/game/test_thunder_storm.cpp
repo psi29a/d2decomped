@@ -138,38 +138,22 @@ int main() try {
     auto& actor = *world.actor;
     fight.skill_level = [](int) { return 1; };
 
-    int full_checked = 0;
-    int cross_room_checked = 0;
+    // Single-level Fight models town per-level (in_town(level)) rather than per-room;
+    // verify the 0xa783 town-room predicate directly via rules::aura_walk_takes.
+    assert(!d2d::rules::aura_walk_takes(0xa783u, { .in_town = true }));
+    assert(d2d::rules::aura_walk_takes(0xa783u, { .in_town = false }));
+
+    int matched = 0;
+    int unsupported_cross_room = 0;
     for (const auto& row : kCases) {
         bool cross_room = false;
         for (int idx = 0; idx < row.target_count; ++idx) {
             if (row.targets[idx].in_town != row.caster_in_town) cross_room = true;
         }
         if (cross_room) {
-            // Single-level Fight shares in_town(level) across the whole level; verify
-            // the 0xa783 room-town predicate directly and confirm Fight's level-level behavior.
-            assert(!d2d::rules::aura_walk_takes(0xa783u, { .in_town = true }));
-            assert(d2d::rules::aura_walk_takes(0xa783u, { .in_town = false }));
-            if (row.caster_in_town != 0) {
-                configure_thunder_storm(test, row.radius);
-                Level town = make_level(d2d::rules::level_ids::kRogueEncampment);
-                world.level = &town;
-                fight.enter(&town);
-                fight.monsters.clear();
-                actor.self_states = { { kThunderStormId, 1, ~0u } };
-                actor.storm_next = 0;
-                actor.storm_last = row.last_id;
-                actor.storm_struck = false;
-                actor.player.x = (float(kOriginSubtile) + 0.5f) / 5.f;
-                actor.player.y = (float(kOriginSubtile) + 0.5f) / 5.f;
-                fight.add_monster(make_monster((float(kOriginSubtile + 3) + 0.5f) / 5.f,
-                                               (float(kOriginSubtile) + 0.5f) / 5.f, row.targets[0]));
-                fight.monsters.back().id = row.targets[0].id;
-                fight.buff_tick(1000);
-                assert(!actor.storm_struck);
-                assert(fight.monsters[0].hit_points == kStartHp);
-            }
-            ++cross_room_checked;
+            // Single-level Fight cannot place a caster and target in different town states on one
+            // Level, so report cross-room oracle cases as unsupported rather than matched.
+            ++unsupported_cross_room;
             continue;
         }
 
@@ -210,8 +194,9 @@ int main() try {
         assert(struck_id == row.want_struck_id);
         assert(actor.storm_struck == (row.want_struck_id >= 0));
         assert(actor.storm_last == row.want_last_id_after);
-        ++full_checked;
+        ++matched;
     }
+    assert(matched == 10 && unsupported_cross_room == 2);
 
     // Verify integer-subtile area_reach vs float std::hypot in both directions (radius = 17):
     // 1. Caster (50.05) -> monster (67.95): float dx = 17.9 > 17.0, integer dx = 17 <= 17 -> struck.
@@ -300,8 +285,8 @@ int main() try {
         assert(actor.storm_last == 10);
     }
 
-    std::printf("OK: Thunder Storm pulse matches Game.exe FUN_005ca4d0/56bd10/5ca470 (%d full + %d cross-room frozen cases + subtile/reset)\n",
-                full_checked, cross_room_checked);
+    std::printf("OK: Thunder Storm pulse matches Game.exe FUN_005ca4d0/56bd10/5ca470 (%d matched, %d unsupported cross-room skipped + subtile/reset)\n",
+                matched, unsupported_cross_room);
     return 0;
 } catch (const std::exception& error) {
     std::fprintf(stderr, "FAIL: %s\n", error.what());
