@@ -448,28 +448,40 @@ auto Fight::buff_tick(std::uint32_t now_ms) -> void {
             blade_shield(*skill, state->level, actor->player.x, actor->player.y, actor->player_combat, true, player_foe_id(), actor->seed, now_ms);
         }
         // Thunder Storm (do 29, FUN_005ca4d0): a periodic skill (stats 0x15e /
-        // 0x15f), every perdelay frames while its state lasts. The bolt
-        // (srvmissilea, hit at once: FUN_005adf10) goes at the monster within
-        // Param7 subtiles (FUN_005c8bc0, record +0x160) whose unit id comes
-        // next after the last one struck, round to the lowest (FUN_0056bd10's
-        // callback 0x56bcd0): it takes them in turn.
+        // 0x15f), every perdelay frames while its state lasts. FUN_0056bd10
+        // walks units within integer-subtile Param7 (FUN_005c8bc0, none when
+        // <= 0) passing filter 0xa783 (enemies, clear line, not in town) and
+        // picks the lowest unsigned id above storm_last, wrapping to the lowest
+        // (callback 0x56bcd0, rules::ring_pick). On miss FUN_005ca4d0 resets
+        // storm_last to -1 (0x5ca60a); on hit FUN_005ca470 skips in town and
+        // FUN_005adf10 lands the srvmissilea bolt on the game seed.
         if (const auto* thunderstorm = state_of("thunderstorm"); thunderstorm && now_ms >= actor->storm_next) {
             const auto* skill = game_data->skills.get(thunderstorm->skill);
-            actor->storm_next = now_ms + std::uint32_t(std::max(calc(*skill, skill->perdelay_calc, thunderstorm->level), 1)) * 40;
-            int best = -1, lowest = -1;
-            for (std::size_t j = 0; j < monsters.size(); ++j) {
-                const auto& monster = monsters[j];
-                if (!monster.targetable() || monster.align == 2 || std::hypot(monster.unit.x - actor->player.x, monster.unit.y - actor->player.y) * 5 > float(skill->par[6])) continue;
-                if (lowest < 0 || monster.id < monsters[std::size_t(lowest)].id) lowest = int(j);
-                if (monster.id > actor->storm_last && (best < 0 || monster.id < monsters[std::size_t(best)].id)) best = int(j);
-            }
-            if (best < 0) best = lowest;
-            if (best >= 0) { actor->storm_last = monsters[std::size_t(best)].id; actor->storm_struck = true; }
-            if (best >= 0) {
-                // The bolt is a missile (srvmissilea): its unit seed a game seed step as it's made, its damage on that (FUN_005a89a0).
-                d2d::rules::Rng bolt{ spawning.game.next() };
-                land(std::size_t(best), d2d::rules::missile_blow(d2d::rules::missile_damage(game_data->skills, *skill, calc_env(), thunderstorm->level),
-                                                                 target_of(std::size_t(best)), pierce(), bolt), true, now_ms, player_foe_id());
+            if (!skill) {
+                actor->storm_next = ~0u;
+            } else {
+                actor->storm_next = now_ms + std::uint32_t(std::max(calc(*skill, skill->perdelay_calc, thunderstorm->level), 1)) * 40;
+                const int radius = skill->par[6];
+                std::vector<int> eligible;
+                if (radius > 0 && !in_town(level)) {
+                    const int origin_x = actor->player.x.subtile(), origin_y = actor->player.y.subtile();
+                    for (const auto& monster : monsters) {
+                        if (d2d::rules::area_reach(monster.unit.x.subtile() - origin_x, monster.unit.y.subtile() - origin_y, radius)
+                            && filter_takes(0xa783u, monster, actor->player.x, actor->player.y, monster.align == 2))
+                            eligible.push_back(monster.id);
+                    }
+                }
+                const int picked_id = d2d::rules::ring_pick(eligible, actor->storm_last);
+                if (picked_id < 0) {
+                    actor->storm_last = -1;
+                } else if (const int best = monster_index(picked_id); best >= 0) {
+                    actor->storm_last = picked_id;
+                    actor->storm_struck = true;
+                    // The bolt is a missile (srvmissilea): its unit seed a game seed step as it's made, its damage on that (FUN_005a89a0).
+                    d2d::rules::Rng bolt{ spawning.game.next() };
+                    land(std::size_t(best), d2d::rules::missile_blow(d2d::rules::missile_damage(game_data->skills, *skill, calc_env(), thunderstorm->level),
+                                                                     target_of(std::size_t(best)), pierce(), bolt), true, now_ms, player_foe_id());
+                }
             }
         }
     }

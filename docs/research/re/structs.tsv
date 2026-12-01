@@ -28,6 +28,7 @@ damage	0x08	i32	physical	the physical field, in 256ths (what Bone Armor takes fr
 damage	0x4c	i32	total	the record's total after the absorb and the reduction, in 256ths	docs/research/re/combat.md:274
 data_tables	0xc4	u32	state_count	number of States.txt rows	docs/research/re/monster-ai.md:1263
 data_tables	0xa80	u32	spawn_class_count	bound for the AI spawner's class selection	docs/research/re/ai-control.md:41
+data_tables	0xb6c	u32	missile_count	number of Missiles.txt rows	tools/emu/thunder_storm.py:11
 data_tables	0xb98	ptr	skills	Skills.txt table pointer, stride 0x23c	docs/research/re/monster-ai.md:1263
 data_tables	0xba0	u32	skill_count	number of Skills.txt rows	docs/research/re/monster-ai.md:1263
 data_tables	0xbe8	ptr	pet_types	the PetType.txt records, with stride 0xe0	docs/research/re/pet-ai.md:691
@@ -165,11 +166,13 @@ room	0x4c	u32	x	the room's first subtile column	docs/research/re/act1-end.md:737
 room	0x50	u32	y	its first subtile row	docs/research/re/act1-end.md:737
 room	0x54	u32	w	its width in subtiles	docs/research/re/act1-end.md:737
 room	0x58	u32	h	its height in subtiles	docs/research/re/act1-end.md:737
+room	0x74	ptr	units	head of the room's unit list (FUN_0056b7e0)	tools/emu/thunder_storm.py:16
 seed	0x00	u32	low	low word of the random seed	docs/research/re/drlg.md:2347
 seed	0x04	u32	high	high word of the random seed	docs/research/re/drlg.md:2347
 skill	0x08	u8	flags	0x20: usemanaondo	tools/emu/sk_mana.py:88
 skill	0x2c	u16	srvst	the server start function id (srvstfunc)	tools/emu/sk_mana.py:87
 skill	0x2e	u16	srvdo	the server do function id (srvdofunc)	tools/emu/sk_mana.py:88
+skill	0x48	u16	srvmissilea	Missiles.txt row for srvmissilea	tools/emu/thunder_storm.py:11
 skill	0x54	u16	pool_stat	the stat that holds an absorb state's pool	tools/emu/monster_damage.py:128
 skill	0x56	u16	max_stat	the stat that holds its maximum	tools/emu/monster_damage.py:128
 skill	0x60	u32	auralencalc	compiled auralencalc expression id	docs/research/re/monster-ai.md:1263
@@ -177,6 +180,7 @@ skill	0x80	u16	state	the state the skill turns on	tools/emu/monster_damage.py:12
 skill	0x82	u16	auratargetstate	States.txt row put on the target (-1 none)	docs/research/re/monster-ai.md:1263
 skill	0x138	u32	calc1	compiled calc1 expression id	docs/research/re/monster-ai.md:1263
 skill	0x13c	u32	calc2	compiled calc2 expression id	docs/research/re/skills.md:461
+skill	0x160	i32	param7	Skills.txt Param7 (FUN_005c8bc0)	tools/emu/thunder_storm.py:13
 skill	0x184	u16	startmana	Skills.txt startmana	tools/emu/sk_mana.py:86
 skill	0x186	u16	minmana	Skills.txt minmana (in points: the payment's floor is minmana x 256)	tools/emu/sk_mana.py:86
 skill	0x188	u8	manashift	Skills.txt manashift: the price is shifted left by it	tools/emu/sk_mana.py:86
@@ -251,3 +255,4 @@ unit	0xc4	u32	flags	0x400: a sound event queued	docs/research/re/char-panel.md:1
 unit	0xc8	u32	flags_ex	0x80: an object drawn; 0x2000000: classic	docs/research/re/lighting.md:186
 unit	0xd0	u32	unit_list	which of game +0x10f8's lists holds it, 0xb none	docs/research/re/monster-ai.md:57
 unit	0xd4	u32	operate_time	an object's last change, ms	components/rules/world/shrines.hpp:157
+unit	0xe8	ptr	room_next	next unit in the room's unit list (FUN_0056b7e0)	tools/emu/thunder_storm.py:16

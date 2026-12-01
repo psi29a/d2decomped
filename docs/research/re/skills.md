@@ -2286,10 +2286,19 @@ at row 10, two rows on (`Fight::press_open`, `inferno_client_start`).
   `debug states`.
 - **Thunder Storm** (do 29, FUN_005ca4d0): the cast puts the state on with
   the skill and level in stats 0x15e / 0x15f, a periodic skill run every
-  perdelay frames while it lasts; each run strikes (srvmissilea, hit at once,
-  FUN_005adf10) the monster within Param7 subtiles (FUN_005c8bc0, record
-  +0x160; 17) whose unit id is next after the last struck (FUN_006444a0 /
-  FUN_00644560), round to the lowest (FUN_0056bd10 with callback 0x56bcd0).
+  perdelay frames while it lasts; each periodic run reads `last_id`
+  (`FUN_006444a0`) and `Param7` (`FUN_005c8bc0`, record `+0x160`; 17) and
+  calls `FUN_0056bd10(..., 0, 0, Param7, 3, last_id, 0)` which ORs filter
+  `0xa783` (`kEnemies | kSkipTownRooms | kUnitFlag8 | kClearLine | kNotInTown | kUnitFlag4 | kMonsters | kPlayers`)
+  and walks integer-subtile `Param7` (skipping all when `<= 0`, `0x56b80d`)
+  via callback `0x56bcd0` (lowest unsigned unit id above `last_id`, wrapping
+  to lowest). On a miss `FUN_005ca4d0` resets `last_id` to `-1` (`0x5ca60a`);
+  on a hit `FUN_005ca470` rejects caster-in-town (`0x5ca482`) and
+  target-in-town (`0x5ca492`) before spawning `srvmissilea` at the target's
+  subtile and landing it immediately (`FUN_005adf10`), then stores
+  `target->id` (`FUN_00644560`, `0x5ca5fd`). Oracle: `tools/emu/thunder_storm.py`
+  (`tests/thunder_storm_cases.inc`); d2d: `Fight::buff_tick` (`states.cpp`),
+  `tests/game/test_thunder_storm.cpp`.
 - **Battle Command**'s aurastat1 item_allskills (1) adds to every skill
   while its state is on (World's `skill_level`).
 - **War cries on allies** (hit 18, FUN_005ab0b0): the nova's missile
