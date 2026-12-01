@@ -24,7 +24,7 @@ FUN_0040b3c0, Storm's open FUN_004192f0 (logs the path, answers from the
 script) and close FUN_004198d0, and the font loads FUN_00502c60 skips when
 DAT_00841dbc / DAT_00841da4 are set (set here); its two FUN_00526320 calls
 are hooked. Not covered: the string tables and the fonts themselves, the
-glyph finders (LAB_00501650 and FUN_00501690, read from the disassembly),
+glyph finders (LAB_00501650 and FUN_00501690: font_glyph_find.py),
 default.map (FUN_00527790), d2d's port (tests/test_language.cpp holds the
 same tables).
 

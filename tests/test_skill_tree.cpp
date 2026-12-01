@@ -57,13 +57,16 @@ d2d::font::Font digit_font(std::uint8_t index) {
     metrics[2] = std::byte{'o'};
     metrics[3] = std::byte{'!'};
     metrics[4] = std::byte{1};
+    metrics[8] = std::byte{10};   // found by FUN_00501690's search (the Latin finder indexes 0..0xff)
     for (int digit = 0; digit < 10; ++digit) {
         const std::size_t offset = 12 + std::size_t(digit) * 14;
         metrics[offset] = std::byte(std::uint8_t('0' + digit));
         metrics[offset + 3] = std::byte{1};
         metrics[offset + 4] = std::byte{1};
     }
-    return d2d::font::Font(metrics, d2d::dc6::Sprite(glyph_sheet(index)));
+    d2d::font::Font font(metrics, d2d::dc6::Sprite(glyph_sheet(index)));
+    font.search_glyphs(true);
+    return font;
 }
 
 struct Swatch {

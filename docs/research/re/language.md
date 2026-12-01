@@ -70,7 +70,11 @@ glyph finder `DAT_00841da0`:
 
 `LAB_00501650`: a code up to 0xff indexes the glyph records directly
 (0xe bytes each); a higher code gets record 0. `FUN_00501690`: a binary
-search of the records by their u16 code (frontier-ring.md). It also sets
+search of the records by their u16 code over the .tbl's count (+8), at
+most 1001 steps; a miss gets record 31 (frontier-ring.md). With id 12,
+`d2d_set_font` (`FUN_00502ef0`) gives font 0xd (FontInGameChat) the search
+and the rest the index. `tools/emu/font_glyph_find.py` runs both finders
+on typed-in fonts against d2d's (`Font::find`). `FUN_00502c60` also sets
 three per-language font numbers (`DAT_0072e000`, `DAT_0072e004`,
 `DAT_0072e008`), not traced.
 
@@ -87,7 +91,7 @@ CYR for RUS, else LATIN.
   measures, draws and wraps by unit (`FUN_00502970`'s break set past 0xff
   included), so a LATIN2, CYR, JPN, KOR or CHI font's records are found by
   their codes. A byte that starts no UTF-8 sequence reads as its own unit.
-- Not ported: the glyph finders' miss records (d2d skips a code the font
-  lacks; the ponytail in apps/d2d/load.cpp), `default.map`, the font
-  numbers and `CMD\<code>\default.key` (d2d keeps its own defaults).
+- A font takes the language's finder (`language_glyph_search`,
+  `Font::search_glyphs`).
+- Not ported: `default.map`, the font numbers and `CMD\<code>\default.key` (d2d keeps its own defaults).
   Chat goes as UTF-8 bytes (the ponytail at `d2d::net::d2gs::c2s::chat`).

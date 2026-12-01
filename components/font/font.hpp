@@ -26,13 +26,13 @@
 #include <palette.hpp>
 #include <text_units.hpp>
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
-#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -61,13 +61,32 @@ public:
     // Byte 10 of the .tbl, the height game.exe centres a button label by
     // (FUN_00501a40).
     [[nodiscard]] int tbl_height() const noexcept { return tbl_height_; }
-    [[nodiscard]] std::size_t glyph_count() const noexcept { return glyphs_.size(); }
+    [[nodiscard]] std::size_t glyph_count() const noexcept { return records_.size(); }
 
-    // Nullptr when the char isn't in the font — caller decides whether to
-    // skip, substitute, or throw.
+    // The glyph finder (FUN_00502c60's DAT_00841da0): off, LAB_00501650,
+    // the Latin languages'; on, FUN_00501690, the others'
+    // (game::language_glyph_search).
+    void search_glyphs(bool search) noexcept { search_ = search; }
+
+    // The record drawn for `code`, as game.exe's finder picks it; nullptr
+    // only when the font hasn't that record.
     [[nodiscard]] const Glyph* find(std::uint16_t code) const {
-        auto found = glyphs_.find(code);
-        return found == glyphs_.end() ? nullptr : &found->second;
+        if (!search_) {
+            // LAB_00501650: a code up to 0xff indexes the records, any other record 0.
+            const std::size_t index = code <= 0xff ? code : 0;
+            return index < records_.size() ? &records_[index] : nullptr;
+        }
+        // FUN_00501690: a binary search over the header's count (+8) of records by
+        // code, at most 1001 steps; a miss gives record 31 (records + 0x1b2).
+        int low = 0, high = int(std::min<std::size_t>(count_, records_.size())) - 1;
+        for (int steps = 1; low <= high && steps <= 0x3e9; ++steps) {
+            const int middle = (low + high) / 2;
+            const auto middle_code = records_[std::size_t(middle)].code;
+            if (code == middle_code) return &records_[std::size_t(middle)];
+            if (code < middle_code) high = middle - 1;
+            else low = middle + 1;
+        }
+        return records_.size() > 31 ? &records_[31] : nullptr;
     }
 
     // Total advance width of `text` (single-line — no newline handling yet).
@@ -177,7 +196,9 @@ private:
             || bytes[2] != std::byte{0x6f} || bytes[3] != std::byte{0x21}
             || bytes[4] != std::byte{0x01})
             throw std::runtime_error("font: bad magic");
-        // 7 header bytes follow (byte 10 the font's height), then 256 * 14 records.
+        // 7 header bytes follow (+8 the record count, byte 10 the font's
+        // height), then the 14-byte records.
+        count_ = std::size_t(std::uint8_t(bytes[8]) | (std::uint8_t(bytes[9]) << 8));
         tbl_height_ = std::uint8_t(bytes[10]);
         std::size_t offset = kHdr;
         while (offset + kRec <= bytes.size()) {
@@ -191,13 +212,15 @@ private:
             glyph.frame  = std::uint16_t(std::uint8_t(bytes[offset + 8])
                                     | (std::uint8_t(bytes[offset + 9]) << 8));
             // p + 10..13: unknown3
-            glyphs_.emplace(glyph.code, glyph);
+            records_.push_back(glyph);
             if (glyph.height > line_height_) line_height_ = glyph.height;
             offset += kRec;
         }
     }
 
-    std::unordered_map<std::uint16_t, Glyph> glyphs_;
+    std::vector<Glyph> records_;   // in the file's order
+    std::size_t count_ = 0;
+    bool search_ = false;
     dc6::Sprite sheet_;
     int         line_height_ = 0;
     int         tbl_height_ = 0;
