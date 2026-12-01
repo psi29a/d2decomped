@@ -54,7 +54,7 @@ std::vector<std::string> prop_lines(const GameData& game_data, std::vector<d2d::
     auto str = [&](std::string_view key) {
         if (key.empty()) return std::string{};
         const std::optional<std::u16string_view> found = lookup_string(game_data, key);
-        std::string text = found ? u16_to_latin1(*found) : std::string(key);
+        std::string text = found ? u16_to_utf8(*found) : std::string(key);
         while (!text.empty() && (text.back() == '\n' || text.back() == ' ')) text.pop_back();
         return text;
     };
@@ -300,7 +300,7 @@ std::vector<TextLine> item_lines(const GameData& game_data, const d2d::d2s::Item
     auto str = [&](std::string_view key) -> std::string {
         if (key.empty()) return std::string{};
         const std::optional<std::u16string_view> found = lookup_string(game_data, key);
-        return found ? u16_to_latin1(*found) : std::string(key);
+        return found ? u16_to_utf8(*found) : std::string(key);
     };
     auto name_at = [](const std::vector<std::string>& names, int index) -> std::string_view {
         return index >= 0 && std::size_t(index) < names.size() ? std::string_view(names[std::size_t(index)]) : std::string_view{};

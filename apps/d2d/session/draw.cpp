@@ -586,10 +586,10 @@ auto ClientSession::draw_view(std::vector<std::uint8_t>& framebuffer, std::vecto
 // calls it on the message after setting the font, as the edit box does.
 auto ClientSession::wrap_chat(const std::string& text, int width) const -> std::vector<std::string> {
     const auto& font = scene->font_chat.line_height() > 0 ? scene->font_chat : scene->font;
-    return d2d::font::wrap_edit_box(text, width, [&](unsigned char code) {
+    return d2d::font::wrap_edit_box(text, width, [&](char16_t code) {
         if (const auto* glyph = font.find(code)) return int(glyph->width);
         return 0;
-    });
+    }, scene->language);
 }
 
 // A chat line (FUN_0049e3a0): it stays 10 s, wrapped to the screen's width
@@ -647,14 +647,13 @@ auto ClientSession::draw_chat(std::vector<std::uint8_t>& framebuffer, bool left_
     // FUN_00502970, width W - 0x109. A trailing space stays when it fits
     // and the next word does not (FUN_00526d30). Language ids 6, 8 and 9
     // (JPN, SIN, CHI: rows of the language table at 0x7303d8) break on that
-    // function's other rule (wrap_edit_box's language_id). d2d reads only
-    // LNG\ENG's tables (gamedata_load.cpp), the language of id 0 (row 0,
-    // which 0x525260 halts unless its id is 0), so it passes 0.
+    // function's other rule (wrap_edit_box's language_id): the install's
+    // (FUN_00525150, Scene::language).
     const std::vector<std::string> lines = chat_typing->empty() ? std::vector<std::string>{ std::string{} }
-        : d2d::font::wrap_edit_box(*chat_typing, kWidth - 0x109, [&](unsigned char code) {
+        : d2d::font::wrap_edit_box(*chat_typing, kWidth - 0x109, [&](char16_t code) {
               if (const auto* glyph = font.find(code)) return int(glyph->width);
               return 0;
-          });
+          }, scene->language);
     const auto shown = std::min<std::size_t>(lines.size(), 3);
     for (std::size_t i = 0; i < shown; ++i)
         font.draw_tinted(framebuffer, kScreenWidth, kScreenHeight, pal, 0x83, kHeight - 0x58 + 15 * int(i) - font.line_height() + 1, lines[i], 255, 255, 255);
@@ -772,7 +771,7 @@ auto ClientSession::event_text(const NetGame::Event& event) const -> std::string
         else if (event.sub == 1 && event.second.empty() && event.argument < scene->monsters.types.size()) {
             const auto& key = scene->monsters.types[event.argument].name_key;
             const auto found = lookup_string(*scene, key);
-            killer = found ? u16_to_latin1(*found) : key;
+            killer = found ? u16_to_utf8(*found) : key;
         } else if (event.sub == 1 && !event.second.empty() && event.second_id < scene->superuniques.size()) {
             killer = scene->superuniques[event.second_id].name;
             slain_by = 0xe40;
@@ -783,7 +782,7 @@ auto ClientSession::event_text(const NetGame::Event& event) const -> std::string
                 else {
                     const std::string key(builder.objects.get(row->second, "Name"));
                     const auto found = lookup_string(*scene, key);
-                    killer = found ? u16_to_latin1(*found) : key;
+                    killer = found ? u16_to_utf8(*found) : key;
                 }
             }
         }
@@ -946,7 +945,7 @@ auto ClientSession::draw_portraits(std::vector<std::uint8_t>& framebuffer, bool 
         if (count == 0) continue;
         auto name = lookup_string(*scene, std::string_view(type.name));
         portrait(icon_of(type, first_class), type.icon_type != 2 || (count == 1 && type.draw_life) ? first_life : -1,
-                 name ? u16_to_latin1(*name) : std::string{}, type.icon_type == 2 ? count : 0);
+                 name ? u16_to_utf8(*name) : std::string{}, type.icon_type == 2 ? count : 0);
     }
     if (hireling_hint && character.expansion && !hireling.open) {
         hireling_hint = false;

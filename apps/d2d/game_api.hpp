@@ -93,6 +93,6 @@ using game::self_cast;
 using game::skill_built;
 using game::split_variants;
 using game::tile_key;
-using game::u16_to_latin1;
+using game::u16_to_utf8;
 
 }  // namespace d2d::client

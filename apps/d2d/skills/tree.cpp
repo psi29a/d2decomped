@@ -84,7 +84,7 @@ void draw_skill_tree(std::vector<std::uint8_t>& framebuffer, const Scene& scene,
     for (const auto& list : { std::vector<TreeLabel>(std::begin(kTreeHeader), std::end(kTreeHeader)),
                               kTreeTabs[std::size_t(cls)] })
         for (const auto& label : list)
-            if (auto found = lookup_string(scene, label.id)) centred(scene.font, panel_right - 0x5a, panel_right, label.y, u16_to_latin1(*found));
+            if (auto found = lookup_string(scene, label.id)) centred(scene.font, panel_right - 0x5a, panel_right, label.y, u16_to_utf8(*found));
     const auto pts = stats.get(d2d::d2s::kSkillPts);
     centred(scene.font, panel_right - 0x41, panel_right - 0x19, 140, std::to_string(pts));
     const auto& list = scene.rules.class_skills[std::size_t(cls)];

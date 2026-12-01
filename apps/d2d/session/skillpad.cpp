@@ -215,7 +215,7 @@ auto ClientSession::pick_label(const PadPick& pick) const -> std::string {
         if (scene && found != view.monsters.end() && found->type >= 0 && std::size_t(found->type) < scene->monsters.types.size()) {
             const auto& key = scene->monsters.types[std::size_t(found->type)].name_key;
             const auto text = lookup_string(*scene, key);
-            return "Attack " + (text ? u16_to_latin1(*text) : key);
+            return "Attack " + (text ? u16_to_utf8(*text) : key);
         }
         return "Attack";
     }

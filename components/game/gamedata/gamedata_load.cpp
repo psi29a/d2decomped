@@ -436,7 +436,7 @@ void load_monsters(GameData& game_data, const d2d::mpq::Stack& mpqs) {
             const auto found = lookup_string(game_data, key);
             std::vector<int> mods;
             for (const char* column : { "Mod1", "Mod2", "Mod3" }) if (const int mod = num(superuniques_table.get(row_index, column)); mod > 0) mods.push_back(mod);
-            game_data.superuniques.push_back({ found ? u16_to_latin1(*found) : key, row(superuniques_table.get(row_index, "Class")), num(superuniques_table.get(row_index, "MinGrp")),
+            game_data.superuniques.push_back({ found ? u16_to_utf8(*found) : key, row(superuniques_table.get(row_index, "Class")), num(superuniques_table.get(row_index, "MinGrp")),
                                            num(superuniques_table.get(row_index, "MaxGrp")), std::move(mods),
                                            { std::string(superuniques_table.get(row_index, "TC")), std::string(superuniques_table.get(row_index, "TC(N)")), std::string(superuniques_table.get(row_index, "TC(H)")) },
                                            { num(superuniques_table.get(row_index, "Utrans")), num(superuniques_table.get(row_index, "Utrans(N)")), num(superuniques_table.get(row_index, "Utrans(H)")) },
@@ -452,11 +452,11 @@ void load_monsters(GameData& game_data, const d2d::mpq::Stack& mpqs) {
             const std::string key(table.get(row_index, "Name"));
             if (key.empty() || key == "Expansion") continue;
             const auto found = lookup_string(game_data, key);
-            game_data.unique_names[std::size_t(index)].push_back(found ? u16_to_latin1(*found) : key);
+            game_data.unique_names[std::size_t(index)].push_back(found ? u16_to_utf8(*found) : key);
         }
     }
     for (int i = 0; i < 2; ++i)
-        if (const auto found = lookup_string(game_data, std::uint16_t(0x6b9 + i))) game_data.unique_formats[std::size_t(i)] = u16_to_latin1(*found);
+        if (const auto found = lookup_string(game_data, std::uint16_t(0x6b9 + i))) game_data.unique_formats[std::size_t(i)] = u16_to_utf8(*found);
 
     // MonUMod.txt: champion / unique mods and the constants column.
     if (const auto umod_table = txt("MonUMod"); umod_table.size() > 0)

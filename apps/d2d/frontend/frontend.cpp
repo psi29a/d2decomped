@@ -154,14 +154,14 @@ int charselect_max_scroll(int count) {
 
 std::string class_name(const Scene& scene, int save_cls) {
     const int class_index = kSaveClassToUi[std::clamp(save_cls, 0, 6)];
-    if (auto found = lookup_string(scene, kClassKey[class_index])) return u16_to_latin1(*found);
+    if (auto found = lookup_string(scene, kClassKey[class_index])) return u16_to_utf8(*found);
     return kClassKey[class_index];
 }
 
 std::string level_class_line(const Scene& scene, const d2d::d2s::Header& header) {
     const std::string cls = class_name(scene, header.cls);
     std::string level = "Level";
-    if (auto found = lookup_string(scene, std::uint16_t(0xfd9))) level = u16_to_latin1(*found);
+    if (auto found = lookup_string(scene, std::uint16_t(0xfd9))) level = u16_to_utf8(*found);
     return level + " " + std::to_string(header.level) + " " + cls;
 }
 
@@ -237,14 +237,14 @@ void render_charselect(std::vector<std::uint8_t>& framebuffer,
         // line, colour 0; 0x58cb, colour 2. FUN_004fcff0 reads its text as
         // UTF-8 into 0x400 units (FUN_00526e40).
         const auto& name_rgb = header.hardcore() ? kTextRed : kTextGold;
-        const auto as_utf8 = [](std::string_view text) { return u16_to_latin1(tbl::copy_utf8(text, 0x400)); };
+        const auto as_utf8 = [](std::string_view text) { return u16_to_utf8(tbl::copy_utf8(text, 0x400)); };
         std::vector<std::pair<std::string, const std::uint8_t*>> lines;
         lines.emplace_back(as_utf8(char_title(header)), name_rgb);
         lines.emplace_back(as_utf8(header.name), name_rgb);
         lines.emplace_back(level_class_line(scene, header), nullptr);
         if (header.expansion()) {
             std::string exp = "EXPANSION CHARACTER";
-            if (auto found = lookup_string(scene, std::uint16_t(0x58cb))) exp = u16_to_latin1(*found);
+            if (auto found = lookup_string(scene, std::uint16_t(0x58cb))) exp = u16_to_utf8(*found);
             lines.emplace_back(std::move(exp), kTextGreen);
         }
         std::vector<std::string_view> texts;
@@ -551,7 +551,7 @@ void render_charcreate(std::vector<std::uint8_t>& framebuffer,
     std::string caption;
     if (create_ui.selected >= 0) {
         if (auto found = lookup_string(scene, kClassKey[create_ui.selected]))
-            caption = u16_to_latin1(*found);
+            caption = u16_to_utf8(*found);
         else
             caption = kClassKey[create_ui.selected];
     } else {
@@ -580,11 +580,11 @@ void render_charcreate(std::vector<std::uint8_t>& framebuffer,
         const auto hovered = std::size_t(create_ui.hovered);
         const auto& name_font = scene.font30.line_height() > 0 ? scene.font30 : scene.font;
         if (const auto name = lookup_string(scene, kName[hovered])) {
-            const auto text = u16_to_latin1(*name);
+            const auto text = u16_to_utf8(*name);
             name_font.draw(framebuffer, kScreenWidth, kScreenHeight, pal, int(kScreenWidth) / 2 - name_font.measure(text) / 2, 80, text);
         }
         if (const auto desc = lookup_string(scene, kDesc[hovered])) {
-            const auto text = u16_to_latin1(*desc);
+            const auto text = u16_to_utf8(*desc);
             std::vector<std::string> lines(1);
             std::size_t word_start = 0;
             while (word_start < text.size()) {
@@ -613,7 +613,7 @@ void render_charcreate(std::vector<std::uint8_t>& framebuffer,
         std::string np_owned;
         const char* nprompt = "CHARACTER NAME";
         if (auto found = lookup_string(scene, std::uint16_t(0x1405))) {
-            np_owned = u16_to_latin1(*found);
+            np_owned = u16_to_utf8(*found);
             if (!np_owned.empty()) nprompt = np_owned.c_str();
         }
         const int npw = scene.font.measure(nprompt);
@@ -697,7 +697,7 @@ CinematicsUI cinematics_ui(const Scene& scene, int unlocked) {
     cinematics.unlocked = unlocked;
     auto str = [&](std::uint16_t id, const char* fallback) {
         const auto found = lookup_string(scene, id);
-        return found ? u16_to_latin1(*found) : std::string(fallback);
+        return found ? u16_to_utf8(*found) : std::string(fallback);
     };
     static constexpr int kBottom[7] = { 181, 224, 268, 310, 353, 396, 439 };
     for (int i = 0; i < 7; ++i) {
@@ -750,7 +750,7 @@ EndgameUI endgame_ui(const Scene& scene, const d2d::d2s::Header& header) {
     endgame.pal = d2d::palette::Palette(scene.mpqs.read(R"(data\global\palette\endgame\pal.dat)"));
     auto str = [&](std::uint16_t id) {
         const auto found = lookup_string(scene, id);
-        return found ? u16_to_latin1(*found) : std::string{};
+        return found ? u16_to_utf8(*found) : std::string{};
     };
     endgame.lines = { str(0x13ea), str(0x13eb), str(0x13ec) };
     endgame.ok_label = str(0x13ee);
@@ -806,7 +806,7 @@ TitleUI other_multiplayer_ui(const Scene& scene) {
                                           { 568, 0x13ef, "CANCEL", Screen::Title } };
     for (const auto& [top, tbl_id, fallback, target] : kEntries) {
         const auto found = lookup_string(scene, std::uint16_t(tbl_id));
-        menu.labels.push_back(found ? u16_to_latin1(*found) : std::string(fallback));
+        menu.labels.push_back(found ? u16_to_utf8(*found) : std::string(fallback));
         menu.buttons.push_back(Button{ 264, rec_top(top, 35), 272, 35, menu.labels.back().c_str(), &scene.btn_wide,
                                        target, target != Screen::OtherMultiplayer });
     }
@@ -816,7 +816,7 @@ TitleUI other_multiplayer_ui(const Scene& scene) {
 TcpIpUI tcpip_ui(const Scene& scene, const std::string& own_ip) {
     auto str = [&](std::uint16_t id, const char* fallback) {
         const auto found = lookup_string(scene, id);
-        return found ? u16_to_latin1(*found) : std::string(fallback);
+        return found ? u16_to_utf8(*found) : std::string(fallback);
     };
     TcpIpUI tcpip;
     tcpip.heading = str(0x13fd, "TCP/IP Options");
@@ -895,7 +895,7 @@ void render_connecting(std::vector<std::uint8_t>& framebuffer, const Scene& scen
     blit_dc6_grid(framebuffer, scene.popup_ok, scene.pal, layout.box_x,
                   rec_top(layout.box_bottom, layout.box_height), 2);
     const auto found = lookup_string(scene, layout.string_id);
-    const std::string text = found ? u16_to_latin1(*found) : "PLEASE WAIT";
+    const std::string text = found ? u16_to_utf8(*found) : "PLEASE WAIT";
     draw_text_box(framebuffer, scene, scene.font24, text, layout.text_x,
                   layout.text_bottom, layout.text_width, layout.text_height,
                   255, 10, 8);
@@ -934,7 +934,7 @@ TitleUI title_ui(const Scene& scene, bool coop) {
     for (const auto& spec : specs) {
         std::string label;
         if (spec.tbl_id) {
-            if (auto found = lookup_string(scene, spec.tbl_id)) label = u16_to_latin1(*found);
+            if (auto found = lookup_string(scene, spec.tbl_id)) label = u16_to_utf8(*found);
         }
         if (label.empty() && spec.fallback) label = spec.fallback;
         if (coop && spec.tbl_id == 0x13f2) label += " / COOP";   // d2d: local co-op starts here too (deviations.md)

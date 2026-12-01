@@ -197,7 +197,7 @@ auto ClientSession::party_rows() const -> std::vector<PartyPanel::Row> {
             const auto found = scene->level_names.find(area);
             if (found == scene->level_names.end()) return {};
             const auto text = lookup_string(*scene, std::string_view(found->second));
-            return text ? u16_to_latin1(*text) : found->second;
+            return text ? u16_to_utf8(*text) : found->second;
         };
         if (lan_game()) {                             // a d2d LAN game: the host's roster (local partners and joiners alike)
             for (const auto& member : view.roster)

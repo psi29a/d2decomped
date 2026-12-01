@@ -506,8 +506,8 @@ struct GameData {
     std::shared_ptr<LevelBuilder> builder;
 };
 
-// D2 TBL values are UTF-16; our font is Latin-1.
-std::string u16_to_latin1(std::u16string_view text);
+// A table's 16-bit units as d2d's text, UTF-8 (tbl text_units.hpp).
+std::string u16_to_utf8(std::u16string_view text);
 
 // TBL lookup with D2's precedence: patch → expansion → base. First-hit wins,
 // matching how the game resolves any string ID/key at runtime.
@@ -534,7 +534,7 @@ lookup_string(const GameData& game_data, std::uint16_t id) {
 
 inline std::string string_id(const GameData& game_data, std::uint16_t id) {
     const auto found = lookup_string(game_data, id);
-    return found ? u16_to_latin1(*found) : std::string{};
+    return found ? u16_to_utf8(*found) : std::string{};
 }
 
 // Composite tokens: d2s class id -> CHARS folder (Assassin is "AI", its

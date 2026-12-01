@@ -9,10 +9,13 @@
 #include "ui.hpp"
 
 #include <log.hpp>
+#include <text_units.hpp>
 #include <userdir.hpp>
 
 #include <atomic>
+#include <cstddef>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace d2d::client {
@@ -88,10 +91,13 @@ void handle_sdl_events(SDL_Event& event, Mouse& mouse, Screen& current_screen,
             keys.push_back(event.key.key);   // per-screen key handling
         }
     } else if (event.type == SDL_EVENT_TEXT_INPUT) {
-        // ev.text.text is UTF-8; keep the printable Latin-1 subset.
-        for (const char* cursor = event.text.text; *cursor; ++cursor) {
-            const auto letter = static_cast<unsigned char>(*cursor);
-            if (letter >= 0x20 && letter <= 0x7e) text_input.push_back(char(letter));
+        // ev.text.text is UTF-8, as d2d's text (tbl text_units.hpp): keep each printable 16-bit unit; a
+        // character past 0xffff (4 bytes) has none, game.exe's text being wchar.
+        const std::string_view typed = event.text.text;
+        for (std::size_t at = 0; at < typed.size();) {
+            const auto [unit, length] = d2d::tbl::unit_at(typed, at);
+            if (unit >= 0x20 && unit != 0x7f && (length > 1 || unit < 0x80)) text_input.append(typed.substr(at, length));
+            at += length;
         }
     } else if (event.type == SDL_EVENT_MOUSE_MOTION) {
         mouse.x = int(event.motion.x);

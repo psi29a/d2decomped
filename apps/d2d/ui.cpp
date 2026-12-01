@@ -15,6 +15,7 @@
 #include <quests.hpp>
 #include <quests_act5.hpp>
 #include <rules.hpp>
+#include <text_units.hpp>
 
 #include <algorithm>
 #include <cstddef>
@@ -329,8 +330,8 @@ std::vector<std::string> parse_credits_utf16(std::span<const std::byte> bytes) {
         index += 2;
         if (high == 0 && low == '\r') continue;         // ignore CR
         if (high == 0 && low == '\n') { out.push_back(std::move(cur)); cur.clear(); continue; }
-        // Latin-1 subset: keep low byte, drop chars we can't render.
-        if (high == 0 && low >= 32) cur.push_back(char(low));
+        // Every unit from 0x20 up, as d2d's UTF-8 (tbl text_units.hpp).
+        if (const auto unit = char16_t(low | high << 8); unit >= 32) d2d::tbl::append_unit(cur, unit);
     }
     if (!cur.empty()) out.push_back(std::move(cur));
     return out;

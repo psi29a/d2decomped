@@ -479,7 +479,7 @@ static std::string join_error_text(const Scene& scene, const NetGame::JoinError&
         id = expansion && reason == 0x14 ? 0x5522 : expansion && reason == 0x15 ? 0x5521 : kRefused[reason];
     }
     const auto found = id ? lookup_string(scene, id) : std::nullopt;
-    return found ? u16_to_latin1(*found) : error.what;
+    return found ? u16_to_utf8(*found) : error.what;
 }
 
 static Screen parse_screen(std::string_view text) {
@@ -746,7 +746,7 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
     CharCreateUI character;
     if (scene) {
         auto tbl_label = [&](std::uint16_t id, const char* fallback) {
-            if (auto found = lookup_string(*scene, id)) return u16_to_latin1(*found);
+            if (auto found = lookup_string(*scene, id)) return u16_to_utf8(*found);
             return std::string(fallback);
         };
         character.cancel_label   = tbl_label(0x13ed, "EXIT");
@@ -785,7 +785,7 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
             }
     if (scene) {
         auto tbl_label = [&](std::uint16_t id, const char* fallback) {
-            if (auto found = lookup_string(*scene, id)) return u16_to_latin1(*found);
+            if (auto found = lookup_string(*scene, id)) return u16_to_utf8(*found);
             return std::string(fallback);
         };
         csu.create_label   = tbl_label(0x2a50, "CREATE NEW");
@@ -1612,7 +1612,7 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                             csu.selected = std::min(kept, int(scene->saves.size()) - 1);
                         } else {
                             const auto text = lookup_string(*scene, 0x5570);
-                            csu.popup = text ? u16_to_latin1(*text) : "Unable to access file. Cannot convert character.";
+                            csu.popup = text ? u16_to_utf8(*text) : "Unable to access file. Cannot convert character.";
                             csu.popup_return = Screen::CharSelect;
                         }
                         d2d::log::info("charselect: convert {} to expansion: {}", path.filename().string(), done ? "done" : "failed");
@@ -1730,7 +1730,7 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                     screen = Screen::CharSelect;
                     chosen_difficulty = -1;
                     const auto text = lookup_string(*scene, 0x14b8);
-                    csu.popup = text ? u16_to_latin1(*text) : "You cannot create or join games with a dead hardcore character.";
+                    csu.popup = text ? u16_to_utf8(*text) : "You cannot create or join games with a dead hardcore character.";
                     csu.popup_return = Screen::CharSelect;
                     d2d::log::info("charselect: {}", csu.popup);
                 }

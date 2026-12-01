@@ -123,7 +123,7 @@ struct Scene : GameData {
     d2d::font::Font       font;
     d2d::font::Font       font_small;         // font8 — long panel values
     d2d::font::Font       font_tiny;          // font6 — panel labels
-    // Credits.txt / ExpansionCredits.txt parsed to plain Latin-1 lines.
+    // Credits.txt / ExpansionCredits.txt parsed to UTF-8 lines.
     // A '*' prefix on a line marks a section header in D2's format.
     std::vector<std::string> credits;
     // Character saves from <user dir>/save/*.d2s, most recently played first,

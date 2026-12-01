@@ -82,8 +82,12 @@ CYR for RUS, else LATIN.
 
 - `GameData::language` is `FUN_00525150`'s id; the string tables, UI art,
   credits, fonts and videos use its folders.
-- Not ported: text past Latin-1. d2d's text is Latin-1 bytes indexed as
-  `LAB_00501650` does, so LATIN2, CYR, JPN, KOR and CHI letters past 0x7f
-  don't show (the ponytail in apps/d2d/load.cpp). `default.map`, the font
-  numbers and `CMD\<code>\default.key` (d2d keeps its own defaults) aren't
-  either.
+- d2d's text is UTF-8 of game.exe's 16-bit units (`components/tbl/text_units.hpp`):
+  the tables, the credits and typed text keep each unit, and a font
+  measures, draws and wraps by unit (`FUN_00502970`'s break set past 0xff
+  included), so a LATIN2, CYR, JPN, KOR or CHI font's records are found by
+  their codes. A byte that starts no UTF-8 sequence reads as its own unit.
+- Not ported: the glyph finders' miss records (d2d skips a code the font
+  lacks; the ponytail in apps/d2d/load.cpp), `default.map`, the font
+  numbers and `CMD\<code>\default.key` (d2d keeps its own defaults).
+  Chat goes as UTF-8 bytes (the ponytail at `d2d::net::d2gs::c2s::chat`).
