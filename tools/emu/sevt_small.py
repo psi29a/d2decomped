@@ -4,7 +4,7 @@
 Run: cd tools/emu && .venv/bin/python sevt_small.py --exe /path/to/game.exe --mutation-check
 (no shebang; the sha256 of the exe is checked)
 
-# gaps-runs: FUN_0042fa30 FUN_0042fa20 FUN_0042e600 FUN_00426ae0
+# gaps-runs: FUN_0042fa30 FUN_0042fa20 FUN_0042e600 FUN_00426ae0 FUN_004303e0
 
 Tiny `SOURCE/SEVT.CPP` functions, read from the disassembly and run on
 game.exe's own code:
@@ -24,6 +24,12 @@ game.exe's own code:
     a register in ECX.  Returns the argument when it is non-zero, else ECX + 4
     (`MOV EAX,[EBP+0x8]`; `TEST EAX,EAX`; `JNE` over `LEA EAX,[ECX+0x4]`).  No
     callers in the image (XrefsTo: 0).
+  * FUN_004303e0 sevt_is_cr_lf: stdcall `ret 0x4`; one stack argument read as
+    a 16-bit word (`MOV AX,[EBP+0x8]`).  Returns 1 when the word is 0x0d or
+    0x0a (`CMP AX,0xd; JE`; `CMP AX,0xa; JE`; the targets do `MOV AL,1`),
+    else `XOR AL,AL`.  Only AL is written, so on the fail path the rest of EAX
+    is what `MOV AX` left: the input's bits 8..15 in AH, and whatever EAX held
+    in bits 16..31.  No callers in the image (XrefsTo: 0).
 
 Every case uses fresh random values (a few fixed edge cases come first where a
 random value would almost never reach a branch).  The function runs on game.exe
@@ -55,12 +61,14 @@ ROWS = [
     ("connect_aborted_set", 0x42FA20, "set", 0, 0x77932C, 0x7792F8),
     ("word_store", 0x42E600, "ptr_set", 0, 0, 0),
     ("arg_or_ecx4", 0x426AE0, "cond", 0, 0, 0),
+    ("is_cr_lf", 0x4303E0, "flag", 0, 0, 0),
 ]
 MUTS = {
     "get": ("wrong_global", "return_zero"),
     "set": ("nonzero", "wrong_global"),
     "ptr_set": ("wrong_ptr", "zero", "high_word"),
     "cond": ("always_arg", "always_ecx4", "wrong_offset", "wrong_test"),
+    "flag": ("wrong_cr", "wrong_lf", "always_one", "always_zero"),
 }
 
 
@@ -199,11 +207,48 @@ def run_cond(rig, row, inputs, mutation):
     return got, want
 
 
+def fixed_flag():
+    # (arg,): CR and LF, their neighbours, and the same with high bits set.
+    return [(0x0d,), (0x0a,), (0x0c,), (0x0e,), (0x09,), (0x0b,), (0x0d00,),
+            (0x0a00,), (0,), (1,), (M32,), (0x8000000d,), (0x8000000a,),
+            (0x1234000d,), (0x1234000a,)]
+
+
+def random_flag(rng):
+    return (rng.getrandbits(32),)
+
+
+def run_flag(rig, row, inputs, mutation):
+    """Only AL is written, so EAX bits 0..15 are checked against the model and
+    bits 16..31 must keep the random value the harness put in EAX."""
+    name, func, kind, pops, global_addr, decoy_addr = row
+    arg = inputs[0]
+    eax_in = rig.rng.getrandbits(32)
+    got = rig.run(func, pops, 0, arg, eax=eax_in)
+    word = arg & 0xFFFF
+    cr, lf = 0x0d, 0x0a
+    if mutation == "wrong_cr":
+        cr = 0x0e
+    elif mutation == "wrong_lf":
+        lf = 0x0b
+    if mutation == "always_one":
+        low = 0x0001
+    elif mutation == "always_zero":
+        low = 0
+    elif word in (cr, lf):
+        low = 0x0001                       # MOV AL,1 after MOV AX: AH is 0 from the word
+    else:
+        low = word & 0xFF00                # XOR AL,AL: AH keeps the word's high byte
+    want = (eax_in & 0xFFFF0000) | low
+    return got, want
+
+
 KINDS = {
     "get": (fixed_get, random_get, run_get),
     "set": (fixed_set, random_set, run_set),
     "ptr_set": (fixed_ptr_set, random_ptr_set, run_ptr_set),
     "cond": (fixed_cond, random_cond, run_cond),
+    "flag": (fixed_flag, random_flag, run_flag),
 }
 
 

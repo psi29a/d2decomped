@@ -21,6 +21,7 @@ descriptive, chosen by the agent that traced them, not game symbols.
 | `FUN_0042e600` | `sevt_word_store` | stdcall `ret 0x4`: one stack argument and a pointer in ECX; stores the low 16 bits of the argument into `*ECX` (`MOV CX,word ptr [EBP+0x8]`; `MOV word ptr [EAX],CX`). The return value is not set. No callers in the image (XrefsTo: 0) | no counterpart |
 | `FUN_0042fa20` | `sevt_connect_aborted_set` | No arguments, no frame, no lock: `MOV dword ptr [0x0077932c],0; RET`; zeroes the global that `FUN_0042fa30` reads. One call site: `0x43bfb0` inside `FUN_0043bf60` | no counterpart |
 | `FUN_0042fa30` | `sevt_connect_aborted_get` | No arguments, no frame, no lock: `MOV EAX,[0x0077932c]; RET`; returns the dword at `0x77932c`. Two call sites: `0x43b85f` (the `ret 4` routine at `0x43b850`, which tests the result with `TEST EAX,EAX; JNE`) and `0x43c053` (inside `FUN_0043bf60`) | no counterpart |
+| `FUN_004303e0` | `sevt_is_cr_lf` | stdcall `ret 0x4`: one stack argument read as a 16-bit word (`MOV AX,[EBP+0x8]`); returns 1 when it is 0x0d or 0x0a (`CMP AX,0xd; JE`; `CMP AX,0xa; JE`; the targets do `MOV AL,1`), else `XOR AL,AL`. Only AL is written, so the rest of EAX is not defined by the function. No callers in the image (XrefsTo: 0) | no counterpart |
 
 ## `FUN_00426ae0` (`sevt_arg_or_ecx4`)
 
@@ -78,3 +79,20 @@ agent's reading, not a proven one.
 The oracle writes a fresh random value to the global and checks that the getter
 returns exactly that value.  Its decoy is `0x7792f8`, another dword that
 SEVT.CPP code writes, so a model that reads the wrong global is caught.
+
+## `FUN_004303e0` (`sevt_is_cr_lf`)
+
+Thirteen instructions: `PUSH EBP; MOV EBP,ESP; MOV AX,word ptr [EBP+0x8];
+CMP AX,0xd; JE 0x4303f9; CMP AX,0xa; JE 0x4303f9; XOR AL,AL; POP EBP; RET 0x4`,
+and at `0x4303f9` `MOV AL,1; POP EBP; RET 0x4`.  The first stack argument is read
+as a 16-bit word.  The function writes only AL (1 for CR or LF, 0 otherwise);
+AH is whatever `MOV AX` loaded, that is the input's bits 8..15, and bits
+16..31 of EAX are left as they were on entry.  A caller that wants a boolean
+reads AL.  No callers in the image (XrefsTo: 0).
+
+The oracle compares AL and AH (EAX bits 0..15) with the model, and checks that
+bits 16..31 of EAX are unchanged from the value the harness put there (a random
+value per case).  The fixed cases (0x0d, 0x0a and their neighbours, with and
+without high bits) are what make the `wrong_cr`, `wrong_lf`, `always_one` and
+`always_zero` mutants catchable, since those constants are rare in random
+words.
