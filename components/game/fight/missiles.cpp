@@ -1254,6 +1254,18 @@ auto Fight::skill_missile_hits(Missile& missile, std::size_t monster_index, std:
             missile.last_hit = int(monster_index);
             missile.last_hit_ms = now_ms;
         }
+        // 47 (FUN_005ac550, Molten Boulder): on a large monster (MonStats2 flag 11) it goes off and ends with no
+        // blow of its own (returns 1); any other it strikes and rolls on through, no burst (returns 2).
+        if (missile_info.hit_func == 47) {
+            const int type = monsters[monster_index].type;
+            if (type >= 0 && game_data->monsters.types[std::size_t(type)].large) {
+                burst(missile, now_ms, int(monster_index));
+                return true;
+            }
+            strike(missile, monster_index, now_ms);
+            if (!missile_info.next_hit && !missile_info.last_unit_rule()) missile.struck->push_back(int(monster_index));
+            return false;
+        }
         // 1 (FUN_005a9a70) and 13 (FUN_005aa8b0) go off here, the area taking in the unit.
         if (missile_info.hit_func == 1 || missile_info.hit_func == 13) { burst(missile, now_ms); return true; }
         strike(missile, monster_index, now_ms);
@@ -1292,10 +1304,9 @@ auto Fight::skill_missile_hits(Missile& missile, std::size_t monster_index, std:
                 hop.aim_at = { next_target.unit.x, next_target.unit.y };
             }
         }
-        if (missile_info.hit_func == 2 || missile_info.hit_func == 4 || missile_info.hit_func == 9 || missile_info.hit_func == 20 || missile_info.hit_func == 47) {
+        if (missile_info.hit_func == 2 || missile_info.hit_func == 4 || missile_info.hit_func == 9 || missile_info.hit_func == 20) {
             missile.target = int(monster_index);
             burst(missile, now_ms, int(monster_index));
-            if (missile_info.hit_func == 47) return false;             // the boulder rolls on (FUN_005ac550 returns 1)
             return true;
         }
         // FUN_005adf10 -> FUN_005ada80: a charge left flies on, one fewer, while the owner has
