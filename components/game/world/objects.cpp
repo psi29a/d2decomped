@@ -9,6 +9,7 @@
 #include "cues.hpp"
 #include "fight.hpp"
 #include "gamedata.hpp"
+#include "internal.hpp"
 #include "level.hpp"
 #include "log.hpp"
 
@@ -54,7 +55,7 @@
 namespace d2d::game {
 
 // A blast's damage taken (FUN_0057c6c0): life under one point after it is 0.
-static void take_blast(std::int64_t& life, int taken) {
+void take_blast(std::int64_t& life, int taken) {
     if (taken <= 0) return;
     life -= taken;
     if (life < 256) life = 0;
@@ -137,6 +138,10 @@ auto World::operate(int npc_index, std::uint32_t now_ms, int force ) -> void {  
             loot.put({ .code = "leg" }, object.x, object.y, here, fight.spawning.game, now_ms);
             to_mode(1);
             wirt_gold.emplace(std::pair{ level, npc_index }, WirtGold{ now_ms + 10 * kTickMs, 0, here });
+            return;
+        }
+        if (const int operate_id = object.operate_fn; operate_id == d2d::rules::operate_fn::kBurningSoul || operate_id == d2d::rules::operate_fn::kJungleStash) {
+            operate_clickable(npc_index, now_ms);
             return;
         }
         // A trap object (30: "a trap", the exploding chest; FUN_00581cd0), in
@@ -805,7 +810,7 @@ auto World::slime_doors_on(std::uint32_t now_ms) -> void {
             using namespace d2d::rules::operate_fn;
             const bool quest_portal = std::ranges::contains(std::array{ d2d::rules::object_ids::kLastPortal, d2d::rules::EveQuest::kChamberPortal, d2d::rules::EveQuest::kThronePortal,
                                                                         d2d::rules::EveQuest::kLastPortal }, door.object_id);
-            if ((!quest_portal && !std::ranges::contains(std::array{ kSlimeDoor, kGate, kStairs, kDuranceStairs }, door.operate_fn)) || !fight.near_players(door.x, door.y)) continue;
+            if ((!quest_portal && !std::ranges::contains(std::array{ kSlimeDoor, kGate, kStairs, kDuranceStairs, kBurningSoul }, door.operate_fn)) || !fight.near_players(door.x, door.y)) continue;
             const int on_ticks = object_op_ticks(door);
             if (on_ticks < 0) continue;
             const std::uint32_t on_ms = state.when + std::uint32_t(on_ticks) * kTickMs;

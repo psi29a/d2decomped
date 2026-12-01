@@ -99,6 +99,7 @@ struct Npc {
     bool locked = false;                 // a locked chest: takes a key
     bool sparkle = false;                // a sparkling chest (InitFn 57: unit +0x78 & 1)
     bool env_effect = false;             // objects.txt EnvEffect (+0x139): NU by day, OP at dusk, night and dawn (the client's FUN_004bc5e0)
+    std::array<int, 8> parm{};           // objects.txt Parm0..7 (+0x178 ..)
     int erupts = -1;                     // a fissure's first eruption (event 8), frames from its init (InitFn 58); -1 not one
     // An object's unit seed (+0x20, FUN_00555230; a chest's InitFn re-seeds
     // it, roll_chest): what its rounds (FUN_00585b90) roll on. Its room
