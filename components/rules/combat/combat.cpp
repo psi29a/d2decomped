@@ -3,6 +3,7 @@
 #include "combat.hpp"
 
 #include "item_price.hpp"
+#include "missile_damage.hpp"
 #include "monsters.hpp"
 #include "montypes.hpp"
 #include "points.hpp"
@@ -996,12 +997,13 @@ Blow player_blow(const Fighter& attacker, const Target& struck, int clvl, Rng& r
     std::optional<Fighter> shared;
     if (swing.missile) shared = missile_owner_share(attacker, swing);
     const Fighter& fighter = shared ? *shared : attacker;
-    const Target target = bypassed(struck, fighter.bypass);
+    const bool moves_all = swing.function.func == int(MissileDamageFunction::kMoveAll) && swing.function.pct > 0 && swing.function.type >= 0;
+    const Target target = bypassed(struck, moves_all ? 0 : fighter.bypass);   // FUN_005a91c0 clears the record's 0x700 flags
     Blow blow{ .hit_class = fighter.hit_class | swing.hit_class };
     const auto [attack_rating, defense] = player_to_hit(fighter, target, swing.ar_pct);
     if (!swing.smite && !swing.sure_hit && rng(100) >= hit_chance(attack_rating, defense, clvl, target.level)) return blow;
     blow.prevent_heal = !swing.smite && !swing.sure_hit && fighter.prevent_heal;
-    if (target.block > 0 && (defender_rng ? *defender_rng : rng)(100) < target.block) {
+    if (target.block > 0 && !moves_all && (defender_rng ? *defender_rng : rng)(100) < target.block) {
         blow.blocked = true;
         if (!swing.smite) return blow;      // FUN_005ce9f0 sets the hit bit again after the block check (0x5cebb0): Smite lands
     }
@@ -1054,6 +1056,10 @@ Blow player_blow(const Fighter& attacker, const Target& struck, int clvl, Rng& r
     // it a tick (record [10], 256ths).
     const std::int64_t conv = swing.conv_type >= 0 && swing.conv_type < 5 ? damage * std::clamp(swing.conv_pct, 0, 100) / 100 : 0;
     damage -= conv;
+    // A missile's damage function 1 (FUN_005ad050) or 12 (FUN_005ad0f0): the moved part joins the row's element
+    // below; 12 drops the rest of the physical too (FUN_005a91c0).
+    const int moved = swing.missile && swing.function.type >= 0 ? moved_physical(int(damage), swing.function.pct) : 0;
+    damage = moves_all ? 0 : damage - moved;
     // The physical stays in 256ths through the resistance (FUN_0057bf80 on the record's fine value) and
     // the life stat takes it as is (0057c852): the whole points go in `damage`, the part under a point in `frac`.
     const std::int64_t rolled_fine = target.paired(std::max<std::int64_t>(damage, 0) + std::int64_t(swing.flat) * 256);
@@ -1083,19 +1089,34 @@ Blow player_blow(const Fighter& attacker, const Target& struck, int clvl, Rng& r
     // pierce (FUN_0057be00, at least -100) on the fine value: the part under a point goes in `frac`.
     if (swing.missile) {
         const auto record = missile_record(swing.element, attacker, missile_srcdam(attacker, swing));
-        for (std::size_t element = 0; element < record.fine.size(); ++element) {
+        const auto draw = [&](std::size_t element, int* shared_roll) {
             const int end_low = std::min(record.fine[element].first, record.fine[element].second);
+            const int end_high = std::max(record.fine[element].first, record.fine[element].second);
+            if (end_low <= 0) return 0;
+            const int element_roll = shared_roll && *shared_roll >= 0 ? *shared_roll : end_low + physical_rng(end_high - end_low);
+            if (shared_roll) *shared_roll = element_roll;
+            return element_roll;
+        };
+        std::array<int, 5> rolls{};
+        for (std::size_t element = 0; element < rolls.size(); ++element) rolls[element] = draw(element, swing.shared ? &swing.shared->record[element] : nullptr);
+        // 12 rolls its element again (FUN_005a8c70) and clears every other field, and the cold lengths of a row not cold; 1 keeps them.
+        if (moves_all) {
+            const int again = draw(std::size_t(swing.function.type), nullptr);
+            rolls.fill(0);
+            rolls[std::size_t(swing.function.type)] = again;
+        }
+        if (moved > 0) rolls[std::size_t(swing.function.type)] += moved;
+        const auto cold = moves_all && swing.function.type != 2 ? ColdLengths{} : missile_cold_lengths(swing.function.func, swing.function.par1, record.cold_len);
+        blow.freeze_ticks = cold.freeze;
+        for (std::size_t element = 0; element < rolls.size(); ++element) {
             const int end_high = std::max(record.fine[element].first, record.fine[element].second);
             int res = target.res[std::size_t(kRes[element])];
             if (element < 4 && res < 100) res -= swing.pierce[element];
             res = std::max(res, -100);
             // The cold's length chills with a cold field there, a roll of it or not (missile_blow's, a 0 low end too).
-            if (element == 2 && end_high > 0) blow.chill_ticks = std::max(blow.chill_ticks, resisted(record.cold_len, res));
-            if (end_low <= 0) continue;
-            int* const shared_roll = swing.shared ? &swing.shared->record[element] : nullptr;
-            const int element_roll = shared_roll && *shared_roll >= 0 ? *shared_roll : end_low + physical_rng(end_high - end_low);
-            if (shared_roll) *shared_roll = element_roll;
-            const int element_fine = int(target.paired(element_roll));
+            if (element == 2 && end_high > 0) blow.chill_ticks = std::max(blow.chill_ticks, resisted(cold.chill, res));
+            if (rolls[element] <= 0) continue;
+            const int element_fine = int(target.paired(rolls[element]));
             if (element == 3) {
                 // The hit's length (FUN_005a89a0, 0x5a8a7d..): the missile's stat 0x3b over its 0x146 when that is
                 // over 1 (FUN_0064ac60 put +0x3c / +0x40 there), toward zero. tools/emu/missile_poison_len.py.

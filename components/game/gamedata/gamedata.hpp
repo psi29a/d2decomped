@@ -459,7 +459,8 @@ struct GameData {
                          // SubStart..SubStop wrap needs it with SubLoop (FUN_004d30c0).
                          int sub_loop = 0, sub_start = 0, sub_stop = 0, loop_anim = 0;
                          int damage_rate = 0;   // DamageRate (+0x19c, stat 327 damage_framerate on the missile): a burner's flat DR / MDR x it / 1024 (rules::frame_rate_flat)
-                         int dmg_func = 0, dmg_par1 = 0, dmg_par2 = 0;   // pSrvDmgFunc (5: Blessed Hammer's bonus, FUN_005ad2f0), dParam1 (undead %) and dParam2 (demon %)
+                         int dmg_func = 0, dmg_par1 = 0, dmg_par2 = 0;   // pSrvDmgFunc (rules::MissileDamageFunction; 5: Blessed Hammer's bonus, FUN_005ad2f0), dParam1 (undead %) and dParam2 (demon %)
+                         std::string dmg_calc_text; int dmg_calc = -1;   // DmgCalc1 (+0x90): its misscalc operand, -1 none (each shipped row is one operand)
                          bool next_hit = false; int next_delay = 0;   // NextHit: its hit puts state 0x56 on the unit for NextDelay frames
                          bool last_collide = false;                   // LastCollide (+4 bit 0): it passes the unit it last struck by
                          bool missile_skill = false;                  // MissileSkill (+5 bit 7): its damage is the missile's own skill's, over 0 (Fight::damage_skill)
