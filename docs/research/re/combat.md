@@ -52,8 +52,10 @@ heals what it took, capped at max life, one record at a time: a 100-point cold b
 at 90 of 100 life with 20 percent cold absorb leaves 20 (heal to 100, then 80), and a blow that
 would kill can be survived because the heal comes first. `rules::absorbed_fine`,
 `rules::elemental_took`, `rules::absorb_heal`, `Fighter::absorb_pct` / `absorb_flat`,
-`StruckBlow::Part::took`; used by `monster_blow`, the armors' recompute (`elemental_fine`) and
-`Fight::hurt_side`. Oracle: `tools/emu/gear_absorb.py` (the player's life after one to three blows,
+`StruckBlow::Part::took`; used by `monster_blow`, `Fight::monster_auras` (Aura Enchanted pulses
+through `FUN_0056b7e0` walk/LOS/town filter and `FUN_0056c8e0` → `FUN_0057c1e0` MDR-before-resist
+plus gear absorb; oracle `tools/emu/monster_aura_pulse.py`, `test_monster_aura_pulse`), the armors'
+recompute (`elemental_fine`) and `Fight::hurt_side`. Oracle: `tools/emu/gear_absorb.py` (the player's life after one to three blows,
 FUN_0057c6c0 run for real) against `test_gear_absorb --life`. game.exe's functions test no unit
 type (FUN_0057c6c0's own type-1 test is a MonStats flag of the class row, 0x57c76a, which the
 hirelings' rows pass), so a mercenary whose stats carry absorb takes it the same:
