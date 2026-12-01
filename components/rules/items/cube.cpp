@@ -315,6 +315,7 @@ CubeMade cube_make(const Tables& tables, const CubeRecipe& recipe, const CubeMat
                 if (copies == 0) own = fresh_own;
             }
             unit = Rng{ item.uid };
+            item.ethereal_mods = 0;   // the reload makes its stats anew: the input's x1.5s go
             // With mod the new base's stats are set (FUN_00557ab0 without
             // the quality step) off that stream: a stack's quantity, then
             // armor durability (max the base's, current dur/2 + rand(dur/2),
@@ -361,9 +362,10 @@ CubeMade cube_make(const Tables& tables, const CubeRecipe& recipe, const CubeMat
             if (chance > 0 && chance < 100 && int(unit(100)) > chance) continue;
             apply_mod(tables, mod, item.props, own, target.base ? &target : nullptr);
             // FUN_00660240 then runs FUN_0065e4d0 on an ethereal item: its
-            // x1.5 again, per mod (a weapon's on its base damage, which the
-            // item doesn't keep; an armor's on its defence).
-            if (item.ethereal && !(info && info->kind == 2)) item.defense = item.defense * 3 / 2;
+            // x1.5 again, per mod: an armor's on its defence, a weapon's (ItemTypes
+            // 0x2d) on its base damage, which d2d makes as it's read (weapon_base_damage).
+            if (item.ethereal && info && info->kind == 2) ++item.ethereal_mods;
+            else if (item.ethereal) item.defense = item.defense * 3 / 2;
         }
         const bool stackable = base != tables.item_base.end() && base->second.stackable;
         if (output.flags & kRepair) {

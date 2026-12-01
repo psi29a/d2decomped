@@ -481,7 +481,7 @@ std::vector<TextLine> item_lines(const GameData& game_data, const d2d::d2s::Item
     } else if (weapon) {
         auto base_damage = [&](std::size_t index) {   // the weapon's stats as it holds them (rules::weapon_base_damage)
             const std::size_t pair = index / 2;
-            const auto [low_end, high_end] = d2d::rules::weapon_base_damage(desc.dam[pair * 2], desc.dam[pair * 2 + 1], item.quality == 1, item.ethereal, pair == 2, item.fresh, throwable);
+            const auto [low_end, high_end] = d2d::rules::weapon_base_damage(desc.dam[pair * 2], desc.dam[pair * 2 + 1], item.quality == 1, item.ethereal, pair == 2, item.fresh, throwable, item.ethereal_mods);
             return index % 2 ? high_end : low_end;
         };
         auto damage = [&](int kind, bool max_over_min, int label, bool blue_mods) {

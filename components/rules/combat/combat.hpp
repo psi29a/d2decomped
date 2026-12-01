@@ -113,7 +113,8 @@ struct Fighter {
 // A weapon's base damage pair as its stats hold it: the record's min / max
 // bytes, low quality's 3/4 and ethereal's 3/2 (`thrown`: the throw pair).
 // `fresh`: made this game, not loaded since (FUN_005c2d40's rule for a low one); `throwable` its ItemTypes Throwable.
-std::pair<int, int> weapon_base_damage(int min_byte, int max_byte, bool low, bool ethereal, bool thrown, bool fresh = false, bool throwable = false);
+std::pair<int, int> weapon_base_damage(int min_byte, int max_byte, bool low, bool ethereal, bool thrown, bool fresh = false, bool throwable = false,
+                                       int ethereal_mods = 0);
 
 // A state's resistance stat on the fighter (a curse, an aura, a shrine): onto the total, then the floor and the cap.
 void add_resist(Fighter& fighter, std::size_t element, int value);
