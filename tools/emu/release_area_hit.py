@@ -5,7 +5,8 @@ FUN_0056e170 -> FUN_0056e0c0 -> FUN_0056b7e0 -> FUN_005d3cb0 -> FUN_0056b9c0
 
     uv run python release_area_hit.py                  # run cases and print summary
     uv run python release_area_hit.py --mutation-check # verify assertions fail on mutations
-    uv run python release_area_hit.py --inc > ../../tests/release_area_hit_cases.inc
+    uv run python release_area_hit.py --inc > ../../tests/release_area_hit_cases.inc.tmp && \
+        mv ../../tests/release_area_hit_cases.inc.tmp ../../tests/release_area_hit_cases.inc
 
 Native Game.exe functions run unhooked:
 - FUN_005d3e80: kReleaseAreaHit (srvdofunc 38, Fists of Fire / Blades of Ice charge 2):
@@ -87,6 +88,10 @@ class CaseSpec:
     seed_lo: int
     seed_hi: int
     targets: tuple[TargetSpec, ...]
+
+
+class OracleMismatch(Exception):
+    """Raised when emulated Game.exe output diverges from the expected model."""
 
 
 @dataclass(frozen=True)
@@ -578,7 +583,11 @@ class ReleaseAreaHitHarness:
             raise AssertionError(f"{case.name}: FUN_005d3e80 returned {ret}")
 
         # Verify native FUN_0057c6c0 hostility gate on any ally passed by a non-kEnemies filter (e.g. 0 -> 0x583).
+        ally_sink_mask = 0
         for target_ptr, dmg_flags, flags, idx, elem, cold_len in self.ally_check_records:
+            if ally_sink_mask & (1 << idx):
+                raise OracleMismatch(f"{case.name}: duplicate ally delivery to target {idx}")
+            ally_sink_mask |= 1 << idx
             e.mu.mem_write(self.hostility_scratch, b"\x00" * 0x70)
             dv = e.view("damage", self.hostility_scratch)
             dv.dmg_flags = dmg_flags
@@ -592,14 +601,22 @@ class ReleaseAreaHitHarness:
                 if dv.flags & 1:
                     self.hits.append((idx, dmg_flags, dv.flags & 0xFFFF, elem, cold_len))
 
+        want_ally_sink_mask = expected_ally_sink_mask(case)
+        if ally_sink_mask != want_ally_sink_mask:
+            raise OracleMismatch(
+                f"{case.name}: ally sink mask {ally_sink_mask:#x} != expected {want_ally_sink_mask:#x}"
+            )
+
         hit_mask = 0
         elem_dmg = 0
         cold_len = 0
         for idx, dmg_flags, flags, elem, clen in self.hits:
             if (dmg_flags & 1) == 0 or (flags & 1) == 0:
-                raise AssertionError(f"{case.name}: target {idx} missing hit flags ({dmg_flags:#x}, {flags:#x})")
+                raise OracleMismatch(f"{case.name}: target {idx} missing hit flags ({dmg_flags:#x}, {flags:#x})")
+            if hit_mask & (1 << idx):
+                raise OracleMismatch(f"{case.name}: duplicate delivery to target {idx}")
             if hit_mask != 0 and (elem != elem_dmg or clen != cold_len):
-                raise AssertionError(f"{case.name}: non-shared roll on target {idx}: {elem} vs {elem_dmg}")
+                raise OracleMismatch(f"{case.name}: non-shared roll on target {idx}: {elem} vs {elem_dmg}")
             hit_mask |= 1 << idx
             elem_dmg = elem
             cold_len = clen
@@ -611,6 +628,32 @@ class ReleaseAreaHitHarness:
             seed_lo=caster.seed_low,
             seed_hi=caster.seed_high,
         )
+
+
+def expected_ally_sink_mask(case: CaseSpec) -> int:
+    prgs = (case.prgcalc1, case.prgcalc2, case.prgcalc3)
+    radius = prgs[max(1, min(3, case.charge)) - 1]
+    if radius == 0:
+        radius = case.aurarange
+    flt = case.aurafilter if case.aurafilter != 0 else 0x583
+    if radius <= 0 or (flt & 0x8000) != 0:
+        return 0
+    mask = 0
+    for idx, spec in enumerate(case.targets):
+        if spec.enemy != 0 or spec.mode in (0, 0xC):
+            continue
+        if (flt & 0x80) and (spec.flags & 0x4) == 0:
+            continue
+        if (flt & 0x400) and (spec.flags & 0x8) == 0:
+            continue
+        if (flt & 0x100) and spec.in_town:
+            continue
+        if (flt & 0x200) and not spec.line:
+            continue
+        if spec.dx * spec.dx + spec.dy * spec.dy > radius * radius:
+            continue
+        mask |= 1 << idx
+    return mask
 
 
 def expected_for(case: CaseSpec) -> CaseResult:
@@ -697,7 +740,7 @@ def run_all(
         got = harness.run(case)
         want = expected_for(case)
         if got != want:
-            raise AssertionError(f"{case.name}: got {got}, want {want}")
+            raise OracleMismatch(f"{case.name}: got {got}, want {want}")
         rows.append((case, got))
     return rows
 
@@ -720,7 +763,7 @@ def main() -> int:
         for mut in mutations:
             try:
                 run_all(harness, mutation=mut)
-            except AssertionError:
+            except OracleMismatch:
                 continue
             raise AssertionError(f"mutation {mut!r} was not caught!")
         print(f"MUTATION PASS {len(mutations)}/{len(mutations)}")
