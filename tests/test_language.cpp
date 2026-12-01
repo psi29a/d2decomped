@@ -54,6 +54,9 @@ int main() try {
         assert(scales.pitch == want[0] && scales.line == want[1] && scales.lift == want[2]);
     }
 
+    // Ids 6..9 set some text a pixel higher (FUN_004eda20, FUN_004e9870).
+    for (int id = 0; id < 14; ++id) assert(language_raises_text(id) == (id >= 6 && id <= 9));
+
     // FUN_0042fd10's second folder.
     assert(language_fallback_code(0) == "CHI");
     for (int id = 1; id < 14; ++id) assert(language_fallback_code(id) == "ENG");

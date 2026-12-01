@@ -83,7 +83,8 @@ six per block, panel coordinates with the same y base as the values:
 | +4 | 162, 163, 270 | 162, 187, 270 | unused |
 | +5 | 270, 160, 310 | 270, 184, 310 | attack rating value |
 
-Languages 6..9 move records 0 and 6 up a pixel once (0x72d844 / 0x72d88c).
+Languages 6..9 move records 0 and 6 up a pixel once (0x72d844 / 0x72d88c;
+d2d: `language_raises_text`).
 
 - **Name**: SkillDesc `str alt` (FUN_004e6e30: +0xe; 0x1506 "an evil
   force" if missing), upper-cased through the table at 0x730578

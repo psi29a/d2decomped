@@ -75,6 +75,13 @@ inline constexpr LanguageFontScales language_font_scales(int id) {
     }
 }
 
+// Ids 6..9 (JPN, KOR, SIN, CHI), which some screens set a pixel higher:
+// the char panel's skill names (FUN_004eda20 on records 0 and 6, 0x72d844 /
+// 0x72d88c) and FUN_004e9870's first of two values (y-7, else y-6).
+inline constexpr bool language_raises_text(int id) {
+    return id >= 6 && id <= 9;
+}
+
 // Where FUN_0042fd10 looks when the language's own folder lacks a file.
 inline constexpr std::string_view language_fallback_code(int id) {
     return id == 0 ? "CHI" : "ENG";

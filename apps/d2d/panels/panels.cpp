@@ -23,6 +23,7 @@
 #include <hud_glide.hpp>
 #include <hud_globe.hpp>
 #include <item_text.hpp>
+#include <language.hpp>
 #include <level_ids.hpp>
 #include <object_ids.hpp>
 #include <palette.hpp>
@@ -296,11 +297,13 @@ void draw_char_panel(std::vector<std::uint8_t>& framebuffer, const Scene& scene,
     // font16, font8 from 1000 (FUN_004e9940). The numbers come from the
     // server (rules::attack_line).
     // FUN_004eda20's y-1 (records 0 and 6, 0x72d844 / 0x72d88c) is for
-    // languages 6..9 (FUN_00525150); d2d reads LNG\ENG only, language 0.
+    // languages 6..9 (FUN_00525150, language_raises_text).
     // Two values (FUN_004e9870, from FUN_004e99f0 and the handlers like
     // it): each "%d" when its ends are equal, else as above with no min + 1;
-    // font6, the first at y-6 (y-7 for languages 6..9), the second at y+2
-    // (0x72d8d0), each in its own colour.
+    // font6, the first at y-6 (y-7 for languages 6..9, 0x72d8d4), the second
+    // at y+2 (0x72d8d0), each in its own colour.
+    const bool raised = d2d::game::language_raises_text(scene.language);
+    const int first_of_two = raised ? -7 : -6;
     // The hover tooltips (FUN_004a7340..): draw_char_tooltips, after the panel.
     for (std::size_t block = 0; block < 2; ++block) {
         const auto& line = panel.attack[block];
@@ -311,7 +314,7 @@ void draw_char_panel(std::vector<std::uint8_t>& framebuffer, const Scene& scene,
         if (auto found = lookup_string(scene, skill->str_alt)) skill_name = u16_to_utf8(*found);
         else if (auto fallback = lookup_string(scene, std::uint16_t(0x1506))) skill_name = u16_to_utf8(*fallback);
         for (auto& letter : skill_name) letter = char(std::toupper(static_cast<unsigned char>(letter)));
-        text(font6, rec[0].left, rec[0].right, rec[0].y, skill_name);
+        text(font6, rec[0].left, rec[0].right, rec[0].y - (raised ? 1 : 0), skill_name);
         if (line.damage) {
             if (auto found = lookup_string(scene, std::uint16_t(0xfdd))) text(font6, rec[1].left, rec[1].right, rec[1].y, u16_to_utf8(*found));
             // FUN_004e96e0: "%d-%d", and past 9999 "%s%d-%dK" (max only) or
@@ -323,7 +326,7 @@ void draw_char_panel(std::vector<std::uint8_t>& framebuffer, const Scene& scene,
                 return std::to_string(low) + "-" + std::to_string(high);
             };
             if (line.two) {
-                text(font6, rec[2].left, rec[2].right, rec[2].y - 6, line.min == line.max ? std::to_string(line.min) : range_of(line.min, line.max), line.damage_colour);
+                text(font6, rec[2].left, rec[2].right, rec[2].y + first_of_two, line.min == line.max ? std::to_string(line.min) : range_of(line.min, line.max), line.damage_colour);
                 text(font6, rec[2].left, rec[2].right, rec[2].y + 2, line.min2 == line.max2 ? std::to_string(line.min2) : range_of(line.min2, line.max2), line.colour2);
             } else {
                 const auto range = range_of(line.min, std::max(line.max, line.min + 1));
@@ -341,7 +344,7 @@ void draw_char_panel(std::vector<std::uint8_t>& framebuffer, const Scene& scene,
             }
             // FUN_004ed570: a second rating (dual wield) draws both, "%d" each, as FUN_004e9870 does.
             if (line.attack_rating2 != 0) {
-                text(font6, rec[5].left, rec[5].right, rec[5].y - 6, std::to_string(line.attack_rating), line.ar_colour);
+                text(font6, rec[5].left, rec[5].right, rec[5].y + first_of_two, std::to_string(line.attack_rating), line.ar_colour);
                 text(font6, rec[5].left, rec[5].right, rec[5].y + 2, std::to_string(line.attack_rating2), line.ar_colour2);
             } else {
                 text(line.attack_rating < 1000 ? f16 : font8, rec[5].left, rec[5].right, rec[5].y, std::to_string(line.attack_rating), line.ar_colour);
