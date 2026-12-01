@@ -95,9 +95,12 @@ void configure_skill(d2d::test::TestData& test, const ReleaseAreaCase& row) {
     skill.hitshift = 8;
 }
 
-Monster make_monster(float pos_x, float pos_y, const TargetRow& spec) {
+Monster make_monster(float pos_x, float pos_y, const TargetRow& spec, std::uint32_t aurafilter) {
     Monster monster;
-    const bool targetable = (spec.flags & 0xC) == 0xC;
+    const std::uint32_t flt = aurafilter != 0 ? aurafilter : 0x583u;
+    const bool need4 = (flt & 0x80u) != 0;
+    const bool need8 = (flt & 0x400u) != 0;
+    const bool targetable = (!need4 || (spec.flags & 0x4) != 0) && (!need8 || (spec.flags & 0x8) != 0);
     monster.type = kRowTarget;
     monster.align = spec.enemy != 0 ? 0 : 2;
     monster.mode = spec.mode == 12 ? "DD" : spec.mode == 0 ? "DT" : "NU";
@@ -180,9 +183,13 @@ int main() try {
             const int target_x = kCenterSubtileX + spec.dx;
             const int target_y = kCenterSubtileY + spec.dy;
             if (spec.line == 0) {
-                block_sight_at(level, (kCasterSubtileX + target_x) / 2, (kCasterSubtileY + target_y) / 2);
+                // Place the wall at (49, 50) between caster (48, 50) and blast center (50, 50) so
+                // the caster ray to (54, 50) is blocked while blast-center LOS and (48, 50)->(50, 54) stay clear.
+                const int wall_x = spec.dy == 0 && target_x > kCenterSubtileX ? kCasterSubtileX + 1 : (kCasterSubtileX + target_x) / 2;
+                const int wall_y = spec.dy == 0 && target_x > kCenterSubtileX ? kCasterSubtileY : (kCasterSubtileY + target_y) / 2;
+                block_sight_at(level, wall_x, wall_y);
             }
-            fight.add_monster(make_monster((float(target_x) + 0.5f) / 5.f, (float(target_y) + 0.5f) / 5.f, spec));
+            fight.add_monster(make_monster((float(target_x) + 0.5f) / 5.f, (float(target_y) + 0.5f) / 5.f, spec, row.aurafilter));
         }
 
         const auto* skill = test.data.skills.get(kSkillId);
@@ -195,14 +202,14 @@ int main() try {
         std::uint32_t got_mask = 0;
         for (int idx = 0; idx < row.target_count; ++idx) {
             const auto& monster = fight.monsters[std::size_t(idx)];
+            const bool want_hit = (row.want_hit_mask & (1u << idx)) != 0;
             const int lost_fine = (row.targets[idx].mode == 1 ? kStartHp * 256 : 0) - monster.life_fine();
             if (lost_fine > 0) {
                 got_mask |= 1u << idx;
                 assert(lost_fine == row.want_elem_dmg);
-                if (row.want_cold_len > 0) {
-                    assert(monster.chill_until == now_ms + std::uint32_t(row.want_cold_len) * kTickMs);
-                }
             }
+            const std::uint32_t want_chill = want_hit && row.want_cold_len > 0 ? now_ms + std::uint32_t(row.want_cold_len) * kTickMs : 0u;
+            assert(monster.chill_until == want_chill);
         }
         assert(got_mask == row.want_hit_mask);
         assert(actor.seed.low == row.want_seed_lo);
@@ -232,19 +239,20 @@ int main() try {
         const TargetRow foe{ 0, 0, 1, 12, 1, 1, 0 };
 
         fight.monsters.clear();
-        fight.add_monster(make_monster(56.95f / 5.f, 50.05f / 5.f, foe));
+        fight.add_monster(make_monster(56.95f / 5.f, 50.05f / 5.f, foe, base.aurafilter));
         fight.prg(*skill, d2d::rules::ServerDoFunction::kReleaseAreaHit, 2, 1, 50.05f / 5.f, 50.05f / 5.f, 1000, actor.seed);
         assert(kStartHp * 256 - fight.monsters[0].life_fine() == (20 << 8));
 
         fight.monsters.clear();
-        fight.add_monster(make_monster(54.05f / 5.f, 55.05f / 5.f, foe));
+        fight.add_monster(make_monster(54.05f / 5.f, 55.05f / 5.f, foe, base.aurafilter));
         fight.prg(*skill, d2d::rules::ServerDoFunction::kReleaseAreaHit, 2, 1, 50.95f / 5.f, 50.95f / 5.f, 1000, actor.seed);
         assert(fight.monsters[0].life_fine() == kStartHp * 256);
+        assert(fight.monsters[0].chill_until == 0);
 
         fight.monsters.clear();
-        fight.add_monster(make_monster(50.5f / 5.f, 50.5f / 5.f, foe));
+        fight.add_monster(make_monster(50.5f / 5.f, 50.5f / 5.f, foe, base.aurafilter));
         fight.monsters[0].curse = { kLowerResistId, 1, 1000 };  // expired at now_ms = 1000
-        fight.add_monster(make_monster(52.5f / 5.f, 50.5f / 5.f, foe));
+        fight.add_monster(make_monster(52.5f / 5.f, 50.5f / 5.f, foe, base.aurafilter));
         fight.monsters[1].curse = { kLowerResistId, 1, 2000 };  // active at now_ms = 1000
         fight.prg(*skill, d2d::rules::ServerDoFunction::kReleaseAreaHit, 2, 1, 50.5f / 5.f, 50.5f / 5.f, 1000, actor.seed);
         assert(kStartHp * 256 - fight.monsters[0].life_fine() == (20 << 8));
