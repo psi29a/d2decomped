@@ -1029,6 +1029,9 @@ struct Fight {
     // The end of the swing skill's do: its delay (Skills.txt `delay`, frames) above 0 puts the player in
     // skilldelay till now plus it.
     void start_delay(std::uint32_t now_ms);
+    // A joined game's cast at the ground, which plays no mode here: the end of the client's own skill guard
+    // (FUN_004c6680) had its do run, from `now_ms`; 0 for a skill with no delay.
+    [[nodiscard]] std::uint32_t ground_cast_guard(int skill, std::uint32_t now_ms);
     void pay(const d2d::rules::Skill& skill, int lvl);
     void owe(const d2d::rules::Skill& skill, int lvl);
     void settle_cast();
