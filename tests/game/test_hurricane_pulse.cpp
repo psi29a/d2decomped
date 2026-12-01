@@ -161,7 +161,8 @@ int main() try {
     auto& actor = *world.actor;
     fight.skill_level = [](int) { return 1; };
 
-    int checked = 0;
+    int pulse_checked = 0;
+    int partial_checked = 0;
     for (const auto& row : kCases) {
         configure_hurricane(test, row);
         Level level = make_level(row.caster_in_town != 0 ? d2d::rules::level_ids::kRogueEncampment
@@ -212,7 +213,7 @@ int main() try {
             assert(actor.seed.low == row.want_seed_lo);
             assert(actor.seed.high == row.want_seed_hi);
             assert(before_outdoor - fight.monsters[0].life_fine() == row.want_phys_fine + row.want_cold_fine);
-            ++checked;
+            ++partial_checked;
             continue;
         }
 
@@ -256,7 +257,7 @@ int main() try {
             }
         }
         assert(got_mask == row.want_hit_mask);
-        ++checked;
+        ++pulse_checked;
     }
 
     // Verify Fight::world applies the exact same town policy during normal gameplay:
@@ -352,7 +353,9 @@ int main() try {
         assert(fight.monsters[0].life_fine() == before_diag);
     }
 
-    std::printf("OK: Hurricane pulse matches Game.exe FUN_005c8380 across %d frozen cases + subtile boundaries\n", checked);
+    std::printf(
+        "OK: Hurricane pulse matches Game.exe FUN_005c8380 across %d full pulse cases + %d partial cross-room town-filter case + Fight::world town policy + subtile boundaries\n",
+        pulse_checked, partial_checked);
     return 0;
 } catch (const std::exception& error) {
     std::fprintf(stderr, "FAIL: %s\n", error.what());
