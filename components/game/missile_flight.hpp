@@ -339,6 +339,7 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
                 missile.frame = frame;
                 Missile trail = missile;
                 trail.info = missile.sub; trail.sub = nullptr; trail.born = now_ms;
+                trail.client_seeded = false;   // a new client unit: its own seed as made
                 trail.dies = now_ms + std::uint32_t(std::max(missile.sub->range, 1)) * 40;
                 laid.push_back(std::move(trail));
             }
@@ -367,6 +368,7 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
             if (missile.sub) {
                 Missile fire = missile;
                 fire.info = missile.sub; fire.sub = nullptr; fire.velocity_x = fire.velocity_y = 0; fire.born = now_ms;
+                fire.client_seeded = false;   // a new client unit: its own seed as made
                 fire.dies = now_ms + std::uint32_t(std::max(missile.sub->range + missile.sub->lev_range * missile.level, 1)) * 40;
                 fire.struck = std::make_shared<std::vector<int>>();   // each flame its own (FUN_005ae1f0 keeps nothing across missiles)
                 laid.push_back(std::move(fire));
@@ -550,6 +552,12 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
         }
     };
     std::erase_if(ms_, [&](Missile& missile) {
+        // Each client unit takes its seed as it's made (FUN_00465fd0 via FUN_00466730): the room's stream
+        // steps once a missile, in the order they come, whether its do draws from it or not.
+        if (!missile.client_seeded) {
+            missile.client_seed = client_unit_seed(level, room_of(level, missile.x, missile.y));
+            missile.client_seeded = true;
+        }
         if (!spent(missile)) return false;
         if (now_ms >= missile.dies || missile.flight_over) hit_spawn(missile);
         if (now_ms < missile.dies || (missile.info && missile.info->always_explode)) rock_shards(missile);
