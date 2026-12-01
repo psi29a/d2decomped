@@ -1305,6 +1305,37 @@ Taken monster_blow(const Fighter& defender, int dlvl, Motion motion, const MonSt
     return taken;
 }
 
+Taken blast_damage(const Fighter& defender, int phys_fine, int elem_type, int elem_fine, int chill_frames, bool prime_evil) {
+    Taken taken;
+    taken.hit = true;
+    const int pair_pct = prime_evil ? defender.prime_evil_pct : 100;
+    const auto pair_scaled = [&](int fine) { return pair_pct != 100 && fine > 0 ? mul_div(fine, pair_pct, 100) : fine; };
+    taken.raw = pair_scaled(phys_fine);
+    const int physical_fine = reduce_fine_signed(taken.raw, defender.dr_pct, defender.dr_flat);
+    taken.physical = std::max(physical_fine, 0) >> 8;
+    taken.physical_fine = physical_fine;
+    std::int64_t total = physical_fine;
+    if (elem_type >= 0 && elem_type < 5 && elem_type != 3 && elem_fine > 0) {
+        const auto slot = std::size_t(elem_type);
+        const int raw_elem = pair_scaled(elem_fine);
+        const int res = elem_type != 4 ? defender.res[slot] : defender.res_magic;
+        const int fine = elemental_fine(raw_elem, defender.mdr * 256, res, true, defender.absorb_pct[slot], defender.absorb_flat[slot]);
+        const int took = elemental_took(raw_elem, defender.mdr * 256, res, true, defender.absorb_pct[slot], defender.absorb_flat[slot]);
+        taken.element_raw[slot] = raw_elem >> 8;
+        taken.element_fine[slot] = fine;
+        taken.element_took[slot] = took;
+        taken.element_dealt[slot] = std::max(fine, 0) >> 8;
+        if (elem_type != 4) taken.elemental += taken.element_dealt[slot];
+        total += fine;
+    }
+    if (elem_type == 2 && chill_frames > 0) taken.chill_ticks = chill_length(defender, chill_frames);
+    taken.sum = int(total);
+    total = std::max(total, std::int64_t(0));
+    taken.damage = int(total >> 8);
+    taken.frac = int(total & 255);
+    return taken;
+}
+
 // A kill's experience by the level difference (FUN_0057e2f0), in 256ths:
 // the character above the monster by 6..10+ 207 / 159 / 110 / 61 / 13
 // (0x6e1668); the monster above by 6..10+ 225 / 174 / 92 / 38 / 5
