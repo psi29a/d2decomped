@@ -1,0 +1,157 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Small SEVT.CPP functions on game.exe 1.14d, against a model.
+
+Run: cd tools/emu && .venv/bin/python sevt_small.py --exe /path/to/game.exe --mutation-check
+(no shebang; the sha256 of the exe is checked)
+
+# gaps-runs: FUN_0042fa30
+
+Tiny `SOURCE/SEVT.CPP` functions, read from the disassembly and run on
+game.exe's own code:
+
+  * FUN_0042fa30 sevt_connect_aborted_get: no arguments, no frame, no lock;
+    `MOV EAX,[0x0077932c]; RET` returns the dword at `0x77932c`.  Two call
+    sites: `0x43b85f` (the `ret 4` routine at `0x43b850`, which tests the
+    result with `TEST EAX,EAX; JNE`) and `0x43c053` (inside `FUN_0043bf60`).
+
+Every case uses fresh random values (a few fixed edge cases come first where a
+random value would almost never reach a branch).  The function runs on game.exe
+and its observable result is compared with a model written from the disassembly.
+`--mutation-check` plants one defect at a time in the model of each function
+and requires each of them to be caught.  No callee is simulated.  Checks game.exe
+only: d2d has no port of these SEVT.CPP helpers.
+
+The rows are table-driven: a row names the function and its kind, and the kind
+decides the cases, the run and the mutants.
+"""
+import argparse
+import hashlib
+import os
+import random
+from pathlib import Path
+
+from unicorn.x86_const import UC_X86_REG_EIP, UC_X86_REG_ESP
+
+import emu
+
+SHA256 = "631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf"
+M32 = 0xFFFFFFFF
+
+# (name, func, kind, pops, global, decoy): `global` and `decoy` are real dwords
+# for the get/set rows and 0 otherwise.
+ROWS = [
+    ("connect_aborted_get", 0x42FA30, "get", 0, 0x77932C, 0x7792F8),
+]
+MUTS = {
+    "get": ("wrong_global", "return_zero"),
+}
+
+
+class Rig:
+    """An emulator that calls one SEVT function and requires a clean return."""
+
+    def __init__(self, exe, seed):
+        self.machine = emu.Emu(exe)
+        self.base = emu.STACK + emu.STACK_SIZE - 0x1000
+        self.rng = random.Random(seed ^ 0x5EED)   # per-case values the kinds draw
+
+    def run(self, address, pops, ecx=0, *args, eax=None):
+        """Call the function; require EIP at the return sentinel and the stack
+        popped by `pops` words.  `eax` is the value EAX holds on entry."""
+        machine = self.machine
+        if eax is None:
+            result = machine.call(address, *args, ecx=ecx, limit=100_000)
+        else:
+            result = machine.call(address, *args, ecx=ecx, regs={"eax": eax}, limit=100_000)
+        if machine.mu.reg_read(UC_X86_REG_EIP) != emu.RET_MAGIC:
+            raise SystemExit(f"FUN_{address:08x} did not return within the budget")
+        esp = machine.mu.reg_read(UC_X86_REG_ESP)
+        expected = self.base - 4 * pops
+        if esp != expected:
+            raise SystemExit(
+                f"FUN_{address:08x} left the stack dirty: {esp:08x} (want {expected:08x})")
+        return result
+
+def fixed_get():
+    return [(0,), (1,), (M32,), (0x80000000,)]
+
+
+def random_get(rng):
+    return (rng.getrandbits(32),)
+
+
+def run_get(rig, row, inputs, mutation):
+    """Write a random value to the global and a distinct one to the decoy, call
+    the getter, and return (got, want)."""
+    name, func, kind, pops, global_addr, decoy_addr = row
+    value = inputs[0]
+    decoy_val = (value + 1) & M32          # distinct from value
+    rig.machine.w32(global_addr, value)
+    rig.machine.w32(decoy_addr, decoy_val)
+    got = rig.run(func, pops)
+    if mutation == "wrong_global":
+        want = decoy_val                   # bug: reads the decoy
+    elif mutation == "return_zero":
+        want = 0                           # bug: ignores the global
+    else:
+        want = value
+    return got, want
+
+
+KINDS = {
+    "get": (fixed_get, random_get, run_get),
+}
+
+
+def check_row(rig, seed, count, row, mutation=None):
+    """Run one row over its fixed and random cases, with an optional planted
+    mutation.  Returns None when every case matches, else a message."""
+    name, func, kind = row[0], row[1], row[2]
+    fixed, rand, run = KINDS[kind]
+    rng = random.Random(seed)
+    rig.rng.seed(seed ^ 0x5EED)
+    cases = fixed()
+    while len(cases) < count:
+        cases.append(rand(rng))
+    for number, inputs in enumerate(cases):
+        got, want = run(rig, row, inputs, mutation)
+        if got != want:
+            return (f"case {number} FUN_{func:08x} ({name}) inputs={inputs!r} "
+                    f"got={got:#010x} want={want:#010x}")
+    return None
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--exe", type=Path, help="game.exe 1.14d")
+    parser.add_argument("--seed", type=int, default=1)
+    parser.add_argument("--count", type=int, default=1000)
+    parser.add_argument("--mutation-check", action="store_true")
+    args = parser.parse_args()
+    if args.count <= 0:
+        raise SystemExit("--count must be greater than 0")
+    exe = args.exe
+    if exe is None:
+        env = os.environ.get("D2_GAME_EXE")
+        exe = Path(env) if env else Path(emu.data_path()) / "bin" / "game.exe"
+    if hashlib.sha256(exe.read_bytes()).hexdigest() != SHA256:
+        raise SystemExit(f"{exe} is not game.exe 1.14d")
+    rig = Rig(str(exe), args.seed)
+    for row in ROWS:
+        difference = check_row(rig, args.seed, args.count, row)
+        if difference:
+            raise SystemExit(f"FAIL {difference}")
+    print(f"ok: {args.count} cases for each of {len(ROWS)} SEVT.CPP "
+          f"function{'s' if len(ROWS) != 1 else ''}")
+    if args.mutation_check:
+        for row in ROWS:
+            name, func, kind = row[0], row[1], row[2]
+            for mutation in MUTS[kind]:
+                caught = check_row(rig, args.seed, args.count, row, mutation)
+                if not caught:
+                    raise SystemExit(f"FAIL mutation {mutation} (FUN_{func:08x}) not caught")
+                print(f"caught {name}.{mutation}: {caught[:140]}")
+
+
+if __name__ == "__main__":
+    main()

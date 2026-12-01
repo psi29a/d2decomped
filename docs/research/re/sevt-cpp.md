@@ -1,0 +1,40 @@
+# SEVT.CPP small functions
+
+Small `SOURCE/SEVT.CPP` functions (`game-srcfiles.tsv`; `build/gaps/functions.tsv`)
+in the 0x426xxx-0x430xxx range, read from the disassembly of game.exe 1.14d
+(SHA-256 `631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf`).  d2d has no counterpart of any of them.  The oracle is
+`tools/emu/sevt_small.py`; it runs game.exe's own code (no MPQs, no files):
+
+```sh
+cd tools/emu && .venv/bin/python sevt_small.py --exe /path/to/game.exe --mutation-check
+```
+
+It checks the executable hash, requires EIP at the return sentinel and the
+stack popped by the function's `ret` size, and runs each function over 1000
+cases of random values plus a few fixed edge cases, then plants mutants in the
+model of each function and requires each of them to be caught.  The names are
+descriptive, chosen by the agent that traced them, not game symbols.
+
+| Address | Name | Reading | d2d |
+|---|---|---|---|
+| `FUN_0042fa30` | `sevt_connect_aborted_get` | No arguments, no frame, no lock: `MOV EAX,[0x0077932c]; RET`; returns the dword at `0x77932c`. Two call sites: `0x43b85f` (the `ret 4` routine at `0x43b850`, which tests the result with `TEST EAX,EAX; JNE`) and `0x43c053` (inside `FUN_0043bf60`) | no counterpart |
+
+## `FUN_0042fa30` (`sevt_connect_aborted_get`)
+
+Two instructions: `MOV EAX,[0x0077932c]` then `RET`.  No arguments, no frame,
+no lock.  It returns whatever dword `0x77932c` holds at call time, so the read
+is live: a value written before the call shows up in EAX.
+
+What was checked in the disassembly: there are two call sites.  One is
+`0x43b85f`, in the `ret 4` routine that starts at `0x43b850` (it has no entry
+in `game-functions.tsv`); it tests the result with `TEST EAX,EAX; JNE`.  The
+other is `0x43c053`, inside `FUN_0043bf60`.  The global `0x77932c` is also
+touched elsewhere: `FUN_0042fa20` and `FUN_00433810` (`0x43381c`, with EBX = 0)
+write zero, `FUN_00435180` (`0x43520a`) writes 1, and the code at `0x4338a9` (in
+`FUN_00433810`) and at `0x43040f` (in the routine at `0x430400`) compare it.  What the
+flag means was not traced, so the name `sevt_connect_aborted_get` is the
+agent's reading, not a proven one.
+
+The oracle writes a fresh random value to the global and checks that the getter
+returns exactly that value.  Its decoy is `0x7792f8`, another dword that
+SEVT.CPP code writes, so a model that reads the wrong global is caught.
