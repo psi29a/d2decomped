@@ -25,12 +25,16 @@ ai_think	0x1c	ptr	monstats	monster row used for think parameters	docs/research/r
 damage	0x00	u32	dmg_flags	damage record flags (0x1000 bypasses hostile check for self-damage)	docs/research/re/skills.md:461
 damage	0x04	u32	flags	which fields the record carries (1 | 4 as FUN_0057b420's callers set it)	tools/emu/monster_damage.py:165
 damage	0x08	i32	physical	the physical field, in 256ths (what Bone Armor takes from)	docs/research/re/combat.md:274
+damage	0x10	i32	fire	fire damage in 256ths (FUN_0056e0c0)	tools/emu/release_area_hit.py:13
+damage	0x24	i32	cold	cold damage in 256ths (FUN_0056e0c0)	tools/emu/release_area_hit.py:13
+damage	0x30	i32	cold_len	cold chill length in frames (FUN_0056e0c0)	tools/emu/release_area_hit.py:13
 damage	0x4c	i32	total	the record's total after the absorb and the reduction, in 256ths	docs/research/re/combat.md:274
 data_tables	0xc4	u32	state_count	number of States.txt rows	docs/research/re/monster-ai.md:1263
 data_tables	0xa80	u32	spawn_class_count	bound for the AI spawner's class selection	docs/research/re/ai-control.md:41
 data_tables	0xb6c	u32	missile_count	number of Missiles.txt rows	tools/emu/thunder_storm.py:11
 data_tables	0xb98	ptr	skills	Skills.txt table pointer, stride 0x23c	docs/research/re/monster-ai.md:1263
 data_tables	0xba0	u32	skill_count	number of Skills.txt rows	docs/research/re/monster-ai.md:1263
+data_tables	0xbd4	u32	stat_count	number of ItemStatCost.txt rows (FUN_005d3da0)	tools/emu/release_area_hit.py:11
 data_tables	0xbe8	ptr	pet_types	the PetType.txt records, with stride 0xe0	docs/research/re/pet-ai.md:691
 data_tables	0xbf0	u32	pet_type_count	the number of PetType.txt records	docs/research/re/pet-ai.md:691
 data_tables	0xbf8	ptr	item_types	the ItemTypes records, with stride 0xe4	docs/research/re/items.md:53
@@ -169,13 +173,19 @@ room	0x58	u32	h	its height in subtiles	docs/research/re/act1-end.md:737
 room	0x74	ptr	units	head of the room's unit list (FUN_0056b7e0)	tools/emu/thunder_storm.py:16
 seed	0x00	u32	low	low word of the random seed	docs/research/re/drlg.md:2347
 seed	0x04	u32	high	high word of the random seed	docs/research/re/drlg.md:2347
+skill	0x04	u8	flags4	0x04: progressive charge-up skill (FUN_005d3da0)	tools/emu/release_area_hit.py:11
 skill	0x08	u8	flags	0x20: usemanaondo	tools/emu/sk_mana.py:88
 skill	0x2c	u16	srvst	the server start function id (srvstfunc)	tools/emu/sk_mana.py:87
 skill	0x2e	u16	srvdo	the server do function id (srvdofunc)	tools/emu/sk_mana.py:88
+skill	0x38	u32	prgcalc1	compiled prgcalc1 expression id (FUN_005d3da0)	tools/emu/release_area_hit.py:11
+skill	0x3c	u32	prgcalc2	compiled prgcalc2 expression id (FUN_005d3da0)	tools/emu/release_area_hit.py:11
+skill	0x40	u32	prgcalc3	compiled prgcalc3 expression id (FUN_005d3da0)	tools/emu/release_area_hit.py:11
 skill	0x48	u16	srvmissilea	Missiles.txt row for srvmissilea	tools/emu/thunder_storm.py:11
+skill	0x50	u32	aurafilter	Skills.txt aurafilter bitmask (FUN_005d3e80)	tools/emu/release_area_hit.py:10
 skill	0x54	u16	pool_stat	the stat that holds an absorb state's pool	tools/emu/monster_damage.py:128
 skill	0x56	u16	max_stat	the stat that holds its maximum	tools/emu/monster_damage.py:128
 skill	0x60	u32	auralencalc	compiled auralencalc expression id	docs/research/re/monster-ai.md:1263
+skill	0x64	u32	aurarangecalc	compiled aurarangecalc expression id (FUN_005d3e80)	tools/emu/release_area_hit.py:10
 skill	0x80	u16	state	the state the skill turns on	tools/emu/monster_damage.py:128
 skill	0x82	u16	auratargetstate	States.txt row put on the target (-1 none)	docs/research/re/monster-ai.md:1263
 skill	0x138	u32	calc1	compiled calc1 expression id	docs/research/re/monster-ai.md:1263
@@ -186,6 +196,7 @@ skill	0x186	u16	minmana	Skills.txt minmana (in points: the payment's floor is mi
 skill	0x188	u8	manashift	Skills.txt manashift: the price is shifted left by it	tools/emu/sk_mana.py:86
 skill	0x18a	u16	mana	Skills.txt mana (the level 1 price)	tools/emu/sk_mana.py:87
 skill	0x18c	u16	lvlmana	Skills.txt lvlmana (added per level above 1)	tools/emu/sk_mana.py:87
+skill	0x1dc	u8	etype	ElemTypes.txt row id (1 fire, 4 cold; FUN_0056e0c0)	tools/emu/release_area_hit.py:13
 skill_entry	0x00	ptr	row	its Skills.txt record (FUN_00647960 reads +4 / +5 off it)	tools/emu/skill_status.py:117
 skill_entry	0x28	u32	level	the stored base level (FUN_006442a0, FUN_00647540)	tools/emu/skill_status.py:118
 skill_entry	0x30	u32	quantity	a scroll or tome's count (FUN_00647640: usable above 0)	tools/emu/skill_status.py:119
