@@ -674,7 +674,7 @@ auto Fight::start_swing(std::uint32_t now_ms, bool shown) -> bool {
             && !shown && actor->attack_mon >= 0 && std::size_t(actor->attack_mon) < monsters.size()) {
             const auto struck = std::size_t(actor->attack_mon);
             const auto& target = monsters[struck];
-            if (used->srvdofunc != ServerDoFunction::kSacrifice || melee_reach_to(target, false)) {
+            if (used->srvdofunc != ServerDoFunction::kSacrifice || melee_reach_to(target, false, false)) {
                 const bool foe = target.targetable() && target.align != 2 && melee_reach_to(target, true);
                 actor->hit_records.add(player_key(), { 1, target.id }, foe ? build_blow(struck) : Hero::BuiltBlow{});
             }

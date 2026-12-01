@@ -179,7 +179,8 @@ int main() try {
         fight.monsters.clear();
         fight.add_monster(make_target(77, 1000 << 8, 1000 << 8, 5.5f, 5.0f));
         const int mon_id = fight.monsters[0].id;
-        assert(fight.start_swing(20000));
+        const bool started = fight.start_swing(20000);
+        assert(started);
         auto* rec = actor.hit_records.find({ 0, actor.id }, { 1, mon_id });
         assert(rec != nullptr);
         rec->blow.hit = true;
@@ -211,7 +212,8 @@ int main() try {
         fight.monsters.clear();
         fight.add_monster(make_target(78, 1000 << 8, 1000 << 8, 5.5f, 5.0f));
         const int mon_id = fight.monsters[0].id;
-        assert(fight.start_swing(30000));
+        const bool started = fight.start_swing(30000);
+        assert(started);
         auto* rec = actor.hit_records.find({ 0, actor.id }, { 1, mon_id });
         assert(rec != nullptr);
         rec->blow.hit = true;
@@ -230,6 +232,8 @@ int main() try {
 
     // 4. Out of melee reach at start_swing: FUN_005ce790 (0x5ce7ec, FUN_00622c40 extra 0)
     //    stores NO hit record, so hit() deals neither self-damage nor target damage.
+    //    This holds even for a walking monster at the extra-1 boundary (dx=4, dy=2 subtiles
+    //    for size-2 units with weapon range 1: extra 1 accepts, extra 0 rejects).
     {
         configure_sacrifice(test, 8);
         actor.player.x = 5.0f;
@@ -242,13 +246,30 @@ int main() try {
 
         fight.monsters.clear();
         fight.add_monster(make_target(79, 1000 << 8, 1000 << 8, 14.0f, 5.0f));
-        const int mon_id = fight.monsters[0].id;
-        assert(fight.start_swing(40000));
-        assert(actor.hit_records.find({ 0, actor.id }, { 1, mon_id }) == nullptr);
+        const int far_id = fight.monsters[0].id;
+        const bool far_started = fight.start_swing(40000);
+        assert(far_started);
+        assert(actor.hit_records.find({ 0, actor.id }, { 1, far_id }) == nullptr);
         fight.monsters[0].unit.x = 5.5f;  // even if monster walks into reach before hit()
         fight.hit(40200);
         assert(actor.character.stats.values[d2d::d2s::kLife] == (500 << 8));
         assert(fight.monsters[0].life_fine() == (1000 << 8));
+
+        // Walking monster at the extra-1 boundary (dx=4, dy=0 subtiles -> apart=2, unarmed range=0):
+        // melee_reach_to(target, false) accepts (extra 1: 2 <= 0+1+1), melee_reach_to(target, false, false) rejects (extra 0: 2 > 0+0+1).
+        actor.pmode = -1;
+        actor.attack_mon = 0;
+        actor.hit_records.nodes.clear();
+        fight.monsters.clear();
+        Monster walking = make_target(80, 1000 << 8, 1000 << 8, 5.8f, 5.0f);
+        walking.unit.walking = true;
+        fight.add_monster(walking);
+        const int walk_id = fight.monsters[0].id;
+        assert(fight.melee_reach_to(fight.monsters[0], false));
+        assert(!fight.melee_reach_to(fight.monsters[0], false, false));
+        const bool walk_started = fight.start_swing(50000);
+        assert(walk_started);
+        assert(actor.hit_records.find({ 0, actor.id }, { 1, walk_id }) == nullptr);
     }
 
     std::printf("OK: Sacrifice do-64 matches game.exe 1.14d across %zu frozen cases + 3 end-to-end checks\n",
