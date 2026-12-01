@@ -1388,22 +1388,36 @@ auto Fight::pet_think_turn(Pet& pet, std::uint32_t now_ms, float elapsed, const 
 // trail every Param1 frames (missile do 26) that poisons who stands in it.
 // Its client draws the vines: the delay's client do 51 (missiles_update).
 // Blade Shield's strike (do 54, a periodic skill every perdelay frames:
-// FUN_005d7e10 -> FUN_005d7ce0, each unit by FUN_005d7c40): every monster
-// within aurarange of (x, y), a hit at the skill's to-hit (FUN_006449f0),
-// its own damage (FUN_0056e170, MinDam..MaxDam by level) and the weapon's
-// at SrcDam (FUN_0057b7d0, 32 / 128).
+// FUN_005d7e10 -> FUN_005d7ce0 -> FUN_0056b7e0, each unit by FUN_005d7c40):
+// skipped in town (FUN_0061ab00) without rolling caster->seed; radius is
+// prgcalc1 (FUN_005d3da0) or aurarange when 0; one FUN_0056e170 physical roll
+// on caster->seed before FUN_0056b7e0 checks radius <= 0, integer-subtile
+// area_reach, and aurafilter (defaulting 0 to 0x583; Blade Shield's 0x8383
+// enforces kEnemies, kClearLine, kNotInTown, kUnitFlag4); each struck unit
+// takes a copy of that record plus weapon SrcDam (32 / 128) and HitClass (3).
 auto Fight::blade_shield(const d2d::rules::Skill& skill, int lvl, float x, float y, const d2d::rules::Fighter& fighter, bool by_player, int striker, d2d::rules::Rng& seed,
                          std::uint32_t now_ms) -> void {
+        if (in_town(level)) return;
         const auto env = calc_env();
+        int radius = d2d::rules::eval_calc(game_data->skills, skill.prgcalc[0], env, skill.id, lvl);
+        if (radius == 0) radius = calc(skill, skill.aurarange, lvl);
+        const int skill_lo = d2d::rules::skill_phys(game_data->skills, skill, env, lvl, false);
+        const int skill_hi = d2d::rules::skill_phys(game_data->skills, skill, env, lvl, true);
+        const int skill_roll = skill_lo + seed(skill_hi - skill_lo);
+        if (radius <= 0) return;
         d2d::rules::Swing swing;
-        swing.ar_pct = d2d::rules::skill_tohit(game_data->skills, skill, env, lvl);
+        swing.sure_hit = (skill.result_flags & 1) != 0;
+        if (!swing.sure_hit) swing.ar_pct = d2d::rules::skill_tohit(game_data->skills, skill, env, lvl);
+        swing.knockback = (skill.result_flags & 8) != 0;
+        swing.hit_class = skill.hit_class;
         swing.srcdam = skill.srcdam;
-        swing.skill_lo = d2d::rules::skill_phys(game_data->skills, skill, env, lvl, false);
-        swing.skill_hi = d2d::rules::skill_phys(game_data->skills, skill, env, lvl, true);
-        const int radius = std::max(calc(skill, skill.aurarange, lvl), 1);
+        swing.skill_lo = swing.skill_hi = skill_roll;
+        const std::uint32_t filter = skill.aura_filter != 0 ? skill.aura_filter : 0x583u;
+        const int origin_x = int(std::floor(x * 5)), origin_y = int(std::floor(y * 5));
         for (std::size_t j = 0; j < monsters.size(); ++j)
-            if (monsters[j].targetable() && std::hypot(monsters[j].unit.x - x, monsters[j].unit.y - y) * 5 <= float(radius))
-                land(j, d2d::rules::player_blow(fighter, target_of(j), int(actor->character.stats.get(d2d::d2s::kLevel)), seed, swing, nullptr, &monsters[j].seed), by_player, now_ms, striker);
+            if (d2d::rules::area_reach(monsters[j].unit.x.subtile() - origin_x, monsters[j].unit.y.subtile() - origin_y, radius)
+                && filter_takes(filter, monsters[j], x, y, monsters[j].align == 2))
+                land(j, d2d::rules::player_blow(fighter, target_of(j, true, now_ms), int(actor->character.stats.get(d2d::d2s::kLevel)), seed, swing, nullptr, &monsters[j].seed), by_player, now_ms, striker);
     }
 
 // What a Shadow's self states give it: their aurastats at their levels,
