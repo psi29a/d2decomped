@@ -58,8 +58,9 @@ void load_act_palettes(Scene& scene, const d2d::mpq::Stack& mpqs, int act);
 std::optional<Scene> load_scene(const fs::path& data_dir, const fs::path& patch_installer);
 // The rest, off the main thread while the title shows: every table, the
 // saves, Act 1 on the first save's map (save_seed) else map_seed, the game's
-// sprites and palettes. Nothing may read those until it returns.
-void finish_scene(Scene& scene, const fs::path& save_dir, std::uint32_t map_seed,
+// sprites and palettes. Nothing may read those until it returns. Returns the
+// error that stopped it (logged), empty when all loaded: the game can't run on a part.
+std::string finish_scene(Scene& scene, const fs::path& save_dir, std::uint32_t map_seed,
                   std::uint32_t (*save_seed)(const d2d::d2s::Header&));
 
 }  // namespace d2d::client

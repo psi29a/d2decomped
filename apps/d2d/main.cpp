@@ -560,7 +560,7 @@ void apply_safe_inset(const Window& win) {
  */
 int run_windowed(std::vector<std::uint8_t>& framebuffer,
                  std::optional<Scene>& scene,
-                 std::future<void>& loading,
+                 std::future<std::string>& loading,
                  const fs::path& save_dir,
                  d2d::devctl::Channel& channel,
                  std::atomic<std::uint64_t>& frame_count,
@@ -636,7 +636,17 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
         if (++frame_count == 1) d2d::log::info("First frame presented at {} ms after launch.", d2d::log::ms());
         SDL_Delay(10);
     }
-    if (loading.valid()) loading.get();
+    // A table that didn't load leaves the rest of GameData empty (its monsters, the
+    // saves' items): say so and stop, rather than crash on the first read of it.
+    if (const std::string load_error = loading.valid() ? loading.get() : std::string{}; !load_error.empty()) {
+        const auto message = std::format("Couldn't load the Diablo II game tables:\n{}\n\n"
+                                         "d2d needs Diablo II with the 1.14d patch; a modded install's tables may not load. "
+                                         "The log has the details.",
+                                         load_error);
+        if (std::string_view(SDL_GetCurrentVideoDriver() ? SDL_GetCurrentVideoDriver() : "") != "dummy")   // --headless: the log only
+            SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "d2d", message.c_str(), win.window);
+        return 1;
+    }
     Audio audio;
     audio.init();
     audio.master_volume = g_master_volume;
@@ -2278,8 +2288,8 @@ int main(int argc, char** argv) {
         return 1;
     }
     // The rest loads while the title shows (run_windowed waits before the menus).
-    std::future<void> loading;
-    if (scene) loading = std::async(std::launch::async, [&scene, save_dir, map_seed] { finish_scene(*scene, save_dir, map_seed, game_seed); });
+    std::future<std::string> loading;
+    if (scene) loading = std::async(std::launch::async, [&scene, save_dir, map_seed] { return finish_scene(*scene, save_dir, map_seed, game_seed); });
 
     std::atomic<std::uint64_t> frame_count{0};
     std::atomic<bool>          quit{false};
