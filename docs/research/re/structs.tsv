@@ -30,6 +30,7 @@ damage	0x24	i32	cold	cold damage in 256ths (FUN_0056e0c0)	tools/emu/release_area
 damage	0x30	i32	cold_len	cold chill length in frames (FUN_0056e0c0)	tools/emu/release_area_hit.py:13
 damage	0x4c	i32	total	the record's total after the absorb and the reduction, in 256ths	docs/research/re/combat.md:274
 data_tables	0xc4	u32	state_count	number of States.txt rows	docs/research/re/monster-ai.md:1263
+data_tables	0xa78	ptr	monstats	MonStats.txt table pointer, stride 0x1a8	tools/emu/enemy_aura_pulse.py:14
 data_tables	0xa80	u32	spawn_class_count	bound for the AI spawner's class selection	docs/research/re/ai-control.md:41
 data_tables	0xb6c	u32	missile_count	number of Missiles.txt rows	tools/emu/thunder_storm.py:11
 data_tables	0xb98	ptr	skills	Skills.txt table pointer, stride 0x23c	docs/research/re/monster-ai.md:1263
@@ -133,6 +134,9 @@ monstats_spawn	0x5c	u16	range	activation range for normal difficulty	docs/resear
 monstats_spawn	0x62	u16	delay	spawn delay for normal difficulty	docs/research/re/ai-control.md:43
 monstats_spawn	0x68	u16	aip4	aip4 for normal difficulty (FUN_005ecc10)	tools/emu/raven_summon.py:13
 monstats_spawn	0x6e	u16	aip5	aip5 for normal difficulty (FUN_005ecc10)	tools/emu/raven_summon.py:13
+monstats_spawn	0x168	u8	coldeffect_n	signed coldeffect byte for Normal difficulty (FUN_005d07c0)	tools/emu/enemy_aura_pulse.py:14
+monstats_spawn	0x169	u8	coldeffect_nm	signed coldeffect byte for Nightmare difficulty (FUN_005d07c0)	tools/emu/enemy_aura_pulse.py:14
+monstats_spawn	0x16a	u8	coldeffect_h	signed coldeffect byte for Hell difficulty (FUN_005d07c0)	tools/emu/enemy_aura_pulse.py:14
 monstats_spawn	0x170	u16	skill	first monster skill ID	docs/research/re/ai-control.md:122
 monstats_spawn	0x180	u8	skill_mode	mode for the first monster skill	docs/research/re/ai-control.md:122
 monstats2_txt	0x09	u8	size_y	the collision size FUN_006205a0 returns for a monster unit, sign-extended (the field is a signed char)	tools/emu/units_small.py:938
@@ -186,10 +190,19 @@ skill	0x48	u16	srvmissilea	Missiles.txt row for srvmissilea	tools/emu/thunder_st
 skill	0x50	u32	aurafilter	Skills.txt aurafilter bitmask (FUN_005d3e80)	tools/emu/release_area_hit.py:10
 skill	0x54	u16	pool_stat	the stat that holds an absorb state's pool	tools/emu/monster_damage.py:128
 skill	0x56	u16	max_stat	the stat that holds its maximum	tools/emu/monster_damage.py:128
+skill	0x58	u16	aurastat3	Skills.txt aurastat3 (-1 none; FUN_005d0920)	tools/emu/enemy_aura_pulse.py:12
+skill	0x5a	u16	aurastat4	Skills.txt aurastat4 (-1 none; FUN_005d0920)	tools/emu/enemy_aura_pulse.py:12
+skill	0x5c	u16	aurastat5	Skills.txt aurastat5 (-1 none; FUN_005d0920)	tools/emu/enemy_aura_pulse.py:12
+skill	0x5e	u16	aurastat6	Skills.txt aurastat6 (-1 none; FUN_005d0920)	tools/emu/enemy_aura_pulse.py:12
 skill	0x60	u32	auralencalc	compiled auralencalc expression id	docs/research/re/monster-ai.md:1263
 skill	0x64	u32	aurarangecalc	compiled aurarangecalc expression id (FUN_005d3e80)	tools/emu/release_area_hit.py:10
 skill	0x80	u16	state	the state the skill turns on	tools/emu/monster_damage.py:128
 skill	0x82	u16	auratargetstate	States.txt row put on the target (-1 none)	docs/research/re/monster-ai.md:1263
+skill	0x98	u16	passivestat1	Skills.txt passivestat1 (-1 none; FUN_005d0920)	tools/emu/enemy_aura_pulse.py:12
+skill	0x9a	u16	passivestat2	Skills.txt passivestat2 (-1 none; FUN_005d0920)	tools/emu/enemy_aura_pulse.py:12
+skill	0x9c	u16	passivestat3	Skills.txt passivestat3 (-1 none; FUN_005d0920)	tools/emu/enemy_aura_pulse.py:12
+skill	0x9e	u16	passivestat4	Skills.txt passivestat4 (-1 none; FUN_005d0920)	tools/emu/enemy_aura_pulse.py:12
+skill	0xa0	u16	passivestat5	Skills.txt passivestat5 (-1 none; FUN_005d0920)	tools/emu/enemy_aura_pulse.py:12
 skill	0xbe	u8	pettype	signed PetType.txt row index (FUN_005c6910)	tools/emu/raven_summon.py:11
 skill	0xc0	u32	petmax	compiled petmax calc expression id (FUN_005c6910)	tools/emu/raven_summon.py:11
 skill	0x138	u32	calc1	compiled calc1 expression id	docs/research/re/monster-ai.md:1263

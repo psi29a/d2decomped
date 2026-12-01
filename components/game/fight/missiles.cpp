@@ -1783,15 +1783,15 @@ auto Fight::enemy_pulse(const d2d::rules::Skill& skill, int lvl, const d2d::rule
         const int origin_x = int(std::floor(x * 5)), origin_y = int(std::floor(y * 5));
         for (std::size_t i = 0; i < monsters.size(); ++i) {
             const auto& monster = monsters[i];
-            if (monster.align == 2) continue;   // FUN_0057c6c0 0x57c6d5 hostility gate
             if (monster.type < 0 || std::size_t(monster.type) >= game_data->monsters.types.size()) continue;
             if (skill.srvdofunc == ServerDoFunction::kHolyFreeze) {
                 const auto& type_info = game_data->monsters.types[std::size_t(monster.type)];
                 if (type_info.diff[std::size_t(std::clamp(monster.difficulty, 0, 2))].cold_effect >= 0) continue;
             }
             if (d2d::rules::area_reach(monster.unit.x.subtile() - origin_x, monster.unit.y.subtile() - origin_y, radius)
-                && aura_takes(skill, monster, x, y, false)) {
-                land(i, d2d::rules::missile_blow(damage, target_of(i, true, now_ms), pierce, seed, { .hit = true }, &roll), true, now_ms, striker);
+                && aura_takes(skill, monster, x, y, monster.align == 2)) {
+                if (monster.align != 2)   // FUN_0057c6c0 0x57c6d5 hostility gate
+                    land(i, d2d::rules::missile_blow(damage, target_of(i, true, now_ms), pierce, seed, { .hit = true }, &roll), true, now_ms, striker);
                 if (skill.srvdofunc == ServerDoFunction::kHolyFreeze) monsters[i].shatter = monsters[i].seed.next() % 100 < 20;
             }
         }

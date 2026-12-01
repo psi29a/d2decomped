@@ -44,7 +44,6 @@ HOSTILITY_DAMAGE = 0x57C6C0
 SKILL_ID = 114
 SKILL_STRIDE = 0x23C
 MONSTATS_STRIDE = 0x1A8
-MONSTATS_COLDEFFECT_OFF = 0x168
 AURA_STATE = 105
 TARGET_STATE = 106
 SHATTER_STATE = 0x6B
@@ -331,6 +330,24 @@ CASES: tuple[CaseSpec, ...] = (
             TargetSpec(dx=0, dy=5, seed_lo=SEED_SHATTER),
         ),
     ),
+    CaseSpec(
+        name="holy_freeze_zero_filter_ally_no_dmg_rolls_shatter",
+        holy_freeze=1,
+        difficulty=0,
+        radius=10,
+        aurafilter=0,
+        caster_in_town=0,
+        etype=ETYPE_COLD,
+        elem_lo=10 << 8,
+        elem_hi=20 << 8,
+        elem_len=0,
+        seed_lo=0xDDDDDDDD,
+        seed_hi=666,
+        targets=(
+            TargetSpec(dx=2, dy=0, enemy=0, seed_lo=SEED_SHATTER),
+            TargetSpec(dx=4, dy=0, enemy=1, seed_lo=SEED_NO_SHATTER),
+        ),
+    ),
 )
 
 
@@ -365,10 +382,10 @@ class EnemyAuraPulseHarness:
 
         dt = e.view("data_tables", self.dt)
         dt.state_count = 200
+        dt.monstats = self.monstats_tbl
         dt.spawn_class_count = 8
         dt.skills = self.skills_tbl
         dt.skill_count = SKILL_ID + 2
-        e.w32(self.dt + 0xA78, self.monstats_tbl)
         e.w32(0x744304, self.dt)
 
         for room_ptr in (self.wild_room, self.town_room):
@@ -452,7 +469,7 @@ class EnemyAuraPulseHarness:
             dv = em.view("damage", dmg_ptr)
             dmg_flags = dv.dmg_flags
             flags = dv.flags & 0xFFFF
-            elem = em.r32(dmg_ptr + (0x10 if self.case.etype == ETYPE_FIRE else 0x24))
+            elem = dv.fire if self.case.etype == ETYPE_FIRE else dv.cold
             if spec.enemy == 0:
                 self.ally_records.append((target, dmg_flags, flags, idx, elem))
                 return 0
@@ -518,16 +535,22 @@ class EnemyAuraPulseHarness:
         sk_addr = self.skills_tbl + SKILL_ID * SKILL_STRIDE
         e.mu.mem_write(sk_addr, b"\x00" * SKILL_STRIDE)
         sk = e.view("skill", sk_addr)
+        sk.aurafilter = case.aurafilter
+        sk.pool_stat = 0xFFFF
+        sk.max_stat = 0xFFFF
+        sk.aurastat3 = 0xFFFF
+        sk.aurastat4 = 0xFFFF
+        sk.aurastat5 = 0xFFFF
+        sk.aurastat6 = 0xFFFF
+        sk.aurarangecalc = 1
         sk.state = AURA_STATE
         sk.auratargetstate = TARGET_STATE
-        e.w32(sk_addr + 0x50, case.aurafilter)
-        e.w32(sk_addr + 0x64, 1)  # aurarangecalc
-        e.mu.mem_write(sk_addr + 0x1DC, bytes([case.etype]))
-        # Empty passivestat/aurastat slots (-1 = 0xFFFF) so no stat-eval loop runs
-        for off in range(0x54, 0x60, 2):
-            e.mu.mem_write(sk_addr + off, b"\xff\xff")
-        for off in range(0x98, 0xA2, 2):
-            e.mu.mem_write(sk_addr + off, b"\xff\xff")
+        sk.passivestat1 = 0xFFFF
+        sk.passivestat2 = 0xFFFF
+        sk.passivestat3 = 0xFFFF
+        sk.passivestat4 = 0xFFFF
+        sk.passivestat5 = 0xFFFF
+        sk.etype = case.etype
 
         e.mu.mem_write(self.caster, b"\x00" * 0x100)
         caster = e.view("unit", self.caster)
@@ -550,8 +573,10 @@ class EnemyAuraPulseHarness:
             ms_addr = self.monstats_tbl + cls_id * MONSTATS_STRIDE
             e.mu.mem_write(ms_addr, b"\x00" * MONSTATS_STRIDE)
             effs = (-50, -50, -50) if self.mutation == "ignore_coldeffect" else spec.cold_eff
-            for d_idx, ce in enumerate(effs):
-                e.mu.mem_write(ms_addr + MONSTATS_COLDEFFECT_OFF + d_idx, bytes([ce & 0xFF]))
+            ms = e.view("monstats_spawn", ms_addr)
+            ms.coldeffect_n = effs[0] & 0xFF
+            ms.coldeffect_nm = effs[1] & 0xFF
+            ms.coldeffect_h = effs[2] & 0xFF
 
             u_ptr = self.targets[idx]
             p_ptr = self.target_paths[idx]
