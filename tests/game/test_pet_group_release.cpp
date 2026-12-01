@@ -150,13 +150,15 @@ auto check_unlisted_reanimate_preserved() -> void {
         { .type = "spiritwolf", .group = 1 },
         { .type = "grizzly", .group = 1 },
     };
-    auto& wolf_skill = fixture.skill(1, "Summon Spirit Wolf");
+    fixture.skill(1, "Summon Spirit Wolf");
+    fixture.skill(2, "Summon Grizzly");
+    auto& wolf_skill = data.skills.rows[1];
     wolf_skill.srvdofunc = d2d::rules::ServerDoFunction::kDruidSummon;
     wolf_skill.summon = "summon_mon";
     wolf_skill.pettype = "spiritwolf";
     wolf_skill.petmax.code = { { d2d::rules::Calc::Const, 2 } };
 
-    auto& bear_skill = fixture.skill(2, "Summon Grizzly");
+    auto& bear_skill = data.skills.rows[2];
     bear_skill.srvdofunc = d2d::rules::ServerDoFunction::kDruidSummon;
     bear_skill.summon = "summon_mon";
     bear_skill.pettype = "grizzly";
@@ -184,8 +186,18 @@ auto check_unlisted_reanimate_preserved() -> void {
     reanimated.unlisted = true;
     hero.pets.push_back(std::move(reanimated));
 
-    const int wolf_id = fight.summon_one(wolf_skill, 0, 1, fight.calc_env(), 12, 12, 1000);
-    assert(wolf_id >= 0 && hero.pets.size() == 2);
+    const int wolf_one = fight.summon_one(wolf_skill, 0, 1, fight.calc_env(), 12, 12, 1000);
+    const int wolf_two = fight.summon_one(wolf_skill, 0, 1, fight.calc_env(), 12, 12, 1000);
+    assert(wolf_one >= 0 && wolf_two >= 0 && hero.pets.size() == 3);
+    assert(hero.pets[0].monster.id == 777 && hero.pets[1].monster.id == wolf_one && hero.pets[2].monster.id == wolf_two);
+
+    // Exceeding wolf cap (2) must evict the oldest listed wolf, leaving unlisted pet 777 intact.
+    const int wolf_three = fight.summon_one(wolf_skill, 0, 1, fight.calc_env(), 12, 12, 1000);
+    assert(wolf_three >= 0 && hero.pets.size() == 3);
+    assert(hero.pets[0].monster.id == 777 && hero.pets[0].unlisted);
+    assert(hero.pets[1].monster.id == wolf_two && hero.pets[2].monster.id == wolf_three);
+
+    // Group release (grizzly, group 1) must evict both listed wolves while preserving unlisted pet 777.
     const int bear_id = fight.summon_one(bear_skill, 0, 1, fight.calc_env(), 12, 12, 1000);
     assert(bear_id >= 0 && hero.pets.size() == 2);
     assert(hero.pets[0].monster.id == 777 && hero.pets[0].unlisted);
