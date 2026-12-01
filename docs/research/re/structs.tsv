@@ -127,6 +127,8 @@ monster_data	0x30	ptr	state_gate	pointer passed to FUN_00572dc0	docs/research/re
 monstats_spawn	0x56	u16	count	spawn count for normal difficulty	docs/research/re/ai-control.md:37
 monstats_spawn	0x5c	u16	range	activation range for normal difficulty	docs/research/re/ai-control.md:38
 monstats_spawn	0x62	u16	delay	spawn delay for normal difficulty	docs/research/re/ai-control.md:43
+monstats_spawn	0x68	u16	aip4	aip4 for normal difficulty (FUN_005ecc10)	tools/emu/raven_summon.py:13
+monstats_spawn	0x6e	u16	aip5	aip5 for normal difficulty (FUN_005ecc10)	tools/emu/raven_summon.py:13
 monstats_spawn	0x170	u16	skill	first monster skill ID	docs/research/re/ai-control.md:122
 monstats_spawn	0x180	u8	skill_mode	mode for the first monster skill	docs/research/re/ai-control.md:122
 monstats2_txt	0x09	u8	size_y	the collision size FUN_006205a0 returns for a monster unit, sign-extended (the field is a signed char)	tools/emu/units_small.py:938
@@ -178,8 +180,12 @@ skill	0x56	u16	max_stat	the stat that holds its maximum	tools/emu/monster_damage
 skill	0x60	u32	auralencalc	compiled auralencalc expression id	docs/research/re/monster-ai.md:1263
 skill	0x80	u16	state	the state the skill turns on	tools/emu/monster_damage.py:128
 skill	0x82	u16	auratargetstate	States.txt row put on the target (-1 none)	docs/research/re/monster-ai.md:1263
+skill	0xbe	u8	pettype	signed PetType.txt row index (FUN_005c6910)	tools/emu/raven_summon.py:11
+skill	0xc0	u32	petmax	compiled petmax calc expression id (FUN_005c6910)	tools/emu/raven_summon.py:11
 skill	0x138	u32	calc1	compiled calc1 expression id	docs/research/re/monster-ai.md:1263
 skill	0x13c	u32	calc2	compiled calc2 expression id	docs/research/re/skills.md:461
+skill	0x158	i32	param5	Skills.txt Param5 (FUN_004efcb0)	tools/emu/raven_summon.py:12
+skill	0x15c	i32	param6	Skills.txt Param6 (FUN_004efcb0)	tools/emu/raven_summon.py:12
 skill	0x160	i32	param7	Skills.txt Param7 (FUN_005c8bc0)	tools/emu/thunder_storm.py:13
 skill	0x184	u16	startmana	Skills.txt startmana	tools/emu/sk_mana.py:86
 skill	0x186	u16	minmana	Skills.txt minmana (in points: the payment's floor is minmana x 256)	tools/emu/sk_mana.py:86
