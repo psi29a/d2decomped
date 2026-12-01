@@ -5,6 +5,8 @@
 #include "common.hpp"
 #include "scene.hpp"
 
+#include <language.hpp>
+
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -51,6 +53,8 @@ void draw_hover_lines(std::vector<std::uint8_t>& framebuffer, const Scene& scene
             auto* pixel = &framebuffer[(std::size_t(y) * kScreenWidth + std::size_t(x)) * 4];
             pixel[0] = std::uint8_t(pixel[0] / 4); pixel[1] = std::uint8_t(pixel[1] / 4); pixel[2] = std::uint8_t(pixel[2] / 4);
         }
+    // A line break drops the font's height x DAT_0072e000 / 10 (FUN_00501a80): 16 for Font16 in the Latin languages.
+    const int pitch = scene.font.tbl_height() * d2d::game::language_font_scales(scene.language).pitch / 10;
     int y = top;
     for (const auto& line : lines) {
         const int x = left + (right - left - scene.font.measure(line.text)) / 2;
@@ -59,7 +63,7 @@ void draw_hover_lines(std::vector<std::uint8_t>& framebuffer, const Scene& scene
         if (line.split < line.text.size())
             scene.font.draw_tinted(framebuffer, kScreenWidth, kScreenHeight, pal, x + scene.font.measure(head), y, line.text.substr(line.split),
                                    line.tail[0], line.tail[1], line.tail[2]);
-        y += 16;                                                  // font16 cell height
+        y += pitch;
     }
 }
 

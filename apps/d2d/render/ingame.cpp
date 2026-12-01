@@ -19,6 +19,7 @@
 #include <d2s_items.hpp>
 #include <font.hpp>
 #include <item_price.hpp>
+#include <language.hpp>
 #include <palette.hpp>
 #include <panel_view.hpp>
 #include <show_items.hpp>
@@ -389,9 +390,9 @@ void render_ingame(std::vector<std::uint8_t>& framebuffer,
             std::erase_if(items, [](const auto& entry) { return entry.first->label_rank < 0 || !entry.first->name || entry.first->name->empty(); });
             std::ranges::sort(items, {}, [](const auto& entry) { return entry.first->label_rank; });
             // h, the name's height (FUN_00502520 -> FUN_005019c0): the font's
-            // .tbl byte 10 times DAT_0072e004 / 10 a line, DAT_0072e004 being
-            // 0x10 for the Latin languages (FUN_00502c60): 16 for Font16.
-            const int text_h = scene.font.tbl_height() * 0x10 / 10;
+            // .tbl byte 10 times DAT_0072e004 / 10 a line, DAT_0072e004 the
+            // language's (FUN_00502c60): 0x10 for the Latin ones, 16 for Font16.
+            const int text_h = scene.font.tbl_height() * d2d::game::language_font_scales(scene.language).line / 10;
             std::vector<d2d::rules::LabelItem> walk;
             std::ptrdiff_t cursor_item = -1;
             for (const auto& [unit, feet] : items) {

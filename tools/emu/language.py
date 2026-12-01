@@ -14,8 +14,9 @@ components/game/gamedata/language.hpp holds:
   bytes, the id at +0x10): ids 0..12. Id 13 passes FUN_00525150 but has no
   row; the scan ends on row 13, past the table, whose code pointer is 0x4d,
   so the copy faults (checked).
-- FUN_00502c60 (the font folder DAT_00841d8c, the glyph finder DAT_00841da0
-  and the FontInGameChat-from-KOR flag DAT_00841ec6): ids 0..13.
+- FUN_00502c60 (the font folder DAT_00841d8c, the glyph finder DAT_00841da0,
+  the FontInGameChat-from-KOR flag DAT_00841ec6 and the three font numbers
+  DAT_0072e000 / 0072e004 / 0072e008, language_font_scales): ids 0..13.
 - FUN_0042fd10 (a localized path's fallback): the code's folder, then ENG,
   or CHI when the id is 0. Every id, with each of the three present.
 
@@ -53,9 +54,11 @@ READ_ONCE, CACHED_ID = 0x8829F0, 0x8829EC
 FONT_DIR, FINDER, CHAT_FROM_KOR = 0x841D8C, 0x841DA0, 0x841EC6
 FONT_LOADED, INDICATORS_LOADED = 0x841DBC, 0x841DA4
 LATIN_FINDER, SEARCH_FINDER = 0x501650, 0x501690
+FONT_NUMBERS = 0x72E000   # three u32: pitch, line, lift
 
 CODES = ["ENG", "ESP", "DEU", "FRA", "POR", "ITA", "JPN", "KOR", "SIN", "CHI", "POL", "RUS", "ENG"]
 FONTS = {6: "JPN", 7: "KOR", 8: "CHI", 9: "CHI", 10: "LATIN2", 11: "CYR", 12: "LATIN"}
+SCALES = {6: (14, 15, 5), 7: (16, 17, 5), 8: (14, 14, 2), 9: (14, 14, 2), 10: (13, 13, 3)}
 
 mutation = None
 
@@ -92,7 +95,7 @@ def model_code(language):
 
 
 def model_font(language):
-    """FUN_00502c60: (folder, finder, chat font from KOR)."""
+    """FUN_00502c60: (folder, finder, chat font from KOR, (pitch, line, lift))."""
     fonts = dict(FONTS)
     if broken("font_rus_latin"):
         fonts[11] = "Latin"
@@ -100,7 +103,10 @@ def model_font(language):
     finder = LATIN_FINDER if language < 6 or language == 12 else SEARCH_FINDER
     if broken("finder_pol_latin") and language == 10:
         finder = LATIN_FINDER
-    return folder, finder, language == 12
+    scales = (16, 16, 3) if language < 6 else SCALES.get(language, (16, 17, 3))
+    if broken("scales_rus_latin") and language == 11:
+        scales = (16, 16, 3)
+    return folder, finder, language == 12, scales
 
 
 def model_fallback(language, present):
@@ -185,10 +191,13 @@ def check_fonts(engine):
         engine.w32(INDICATORS_LOADED, 1)
         engine.mu.mem_write(FONT_DIR, b"\0" * 8)
         engine.w32(FINDER, 0)
+        for slot in range(3):
+            engine.w32(FONT_NUMBERS + 4 * slot, 0xDEAD)
         engine.call(FONT_SETUP, limit=CALL_LIMIT)
         folder = engine.cstr(FONT_DIR)
         require(folder.endswith("\\"), f"FUN_00502c60 id {language}: folder {folder!r} has no backslash")
-        got = (folder[:-1], engine.r32(FINDER), engine.read(CHAT_FROM_KOR, 1) == b"\x01")
+        got = (folder[:-1], engine.r32(FINDER), engine.read(CHAT_FROM_KOR, 1) == b"\x01",
+               tuple(engine.r32(FONT_NUMBERS + 4 * slot) for slot in range(3)))
         want = model_font(language)
         require(got == want, f"FUN_00502c60 id {language}: game {got} model {want}")
         cases += 1
@@ -231,7 +240,7 @@ def run(exe):
     return check_ids(engine) + check_codes(engine) + check_fonts(engine) + check_fallback(engine)
 
 
-MUTATIONS = ("id_limit_13", "code_pol_is_plk", "font_rus_latin", "finder_pol_latin", "fallback_always_eng")
+MUTATIONS = ("id_limit_13", "code_pol_is_plk", "font_rus_latin", "finder_pol_latin", "scales_rus_latin", "fallback_always_eng")
 
 
 def main():

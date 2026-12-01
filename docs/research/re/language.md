@@ -74,9 +74,22 @@ search of the records by their u16 code over the .tbl's count (+8), at
 most 1001 steps; a miss gets record 31 (frontier-ring.md). With id 12,
 `d2d_set_font` (`FUN_00502ef0`) gives font 0xd (FontInGameChat) the search
 and the rest the index. `tools/emu/font_glyph_find.py` runs both finders
-on typed-in fonts against d2d's (`Font::find`). `FUN_00502c60` also sets
-three per-language font numbers (`DAT_0072e000`, `DAT_0072e004`,
-`DAT_0072e008`), not traced.
+on typed-in fonts against d2d's (`Font::find`).
+
+`FUN_00502c60` also sets three font numbers, tenths of a font's height
+(.tbl byte 10): `DAT_0072e000` a line break's drop in `FUN_00501a80`,
+`DAT_0072e004` a line of `FUN_005019c0`'s text height, `DAT_0072e008` the
+hover box's baseline over its bottom in `FUN_00503000`
+(`language_font_scales`; `tools/emu/language.py` checks them):
+
+| id | e000 | e004 | e008 |
+|---|---|---|---|
+| 0..5 | 16 | 16 | 3 |
+| 6 | 14 | 15 | 5 |
+| 7 | 16 | 17 | 5 |
+| 8, 9 | 14 | 14 | 2 |
+| 10 | 13 | 13 | 3 |
+| 11..13 | 16 | 17 | 3 |
 
 `FUN_005259c0` picks a second folder for `data\local\font\<folder>\default.map`
 (`FUN_00527790`, a "KAMAP" table, not traced): JPN, KOR, LATIN2 for POL,
@@ -93,5 +106,8 @@ CYR for RUS, else LATIN.
   their codes. A byte that starts no UTF-8 sequence reads as its own unit.
 - A font takes the language's finder (`language_glyph_search`,
   `Font::search_glyphs`).
-- Not ported: `default.map`, the font numbers and `CMD\<code>\default.key` (d2d keeps its own defaults).
+- The font numbers set the item labels' height, a hover text's line drop
+  and the skill tree tip's height; d2d's other hover boxes take the
+  glyphs' height, and the lift (`DAT_0072e008`) isn't used.
+- Not ported: `default.map` and `CMD\<code>\default.key` (d2d keeps its own defaults).
   Chat goes as UTF-8 bytes (the ponytail at `d2d::net::d2gs::c2s::chat`).
