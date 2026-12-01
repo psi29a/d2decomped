@@ -60,6 +60,10 @@ int main() try {
     assert(client_skill_guard(1000 + 30 * 40, 1000) == 1000 + 12 * 40);
     assert(client_skill_guard(1000 + 5 * 40, 1000) == 1000 + 5 * 40);
     assert(client_skill_guard(900, 1000) == 0);
+    // A cast at the ground plays no mode on a joined client: its send takes the guard its do would have set, from
+    // the SC mode's action frame (none drawn on these made-up rows: at once).
+    assert(world.fight.ground_cast_guard(56, 1000) == 1000 + 12 * 40);
+    assert(world.fight.ground_cast_guard(36, 1000) == 0);   // Fire Bolt: no delay, no guard
     std::puts("OK: the client asks with the host's skilldelay, its own 12-frame guard and AttackNoMana (FUN_004610c0, FUN_004c6680)");
     return 0;
 } catch (const std::exception& error) {
