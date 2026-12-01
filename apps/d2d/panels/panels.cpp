@@ -9,6 +9,7 @@
 #include "ui.hpp"
 
 #include <ai/units.hpp>
+#include <ammo_alert.hpp>
 #include <automap_cells.hpp>
 #include <automap_miniature.hpp>
 #include <automap_scroll.hpp>
@@ -598,6 +599,14 @@ void draw_durability_icons(std::vector<std::uint8_t>& framebuffer, const Scene& 
     for (const auto& icon : icons)
         if (icon.frame >= 0 && icon.frame < int(scene.duro_icon.frames_per_direction()))
             blit_at_anchor(framebuffer, scene.duro_icon.frame(0, std::uint32_t(icon.frame)), pal, icon.x, icon.bottom);
+}
+
+// FUN_00497c50: FUN_004f6480(cel, x, bottom, -1, 5, 0), drawn as it is.
+void draw_ammo_icons(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const std::vector<d2d::rules::AmmoIcon>& icons) {
+    const auto& pal = scene.act_pal.entries().empty() ? scene.pal : scene.act_pal;
+    for (const auto& icon : icons)
+        if (icon.frame >= 0 && icon.frame < int(scene.ammo_icon.frames_per_direction()))
+            blit_at_anchor(framebuffer, scene.ammo_icon.frame(0, std::uint32_t(icon.frame)), pal, icon.x, icon.bottom);
 }
 
 std::array<int, 4> grid_rect(const Scene& scene, const Scene::InvLayout& layout, const d2d::d2s::Item& item) {
