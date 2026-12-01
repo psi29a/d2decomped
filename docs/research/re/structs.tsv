@@ -25,7 +25,10 @@ ai_think	0x1c	ptr	monstats	monster row used for think parameters	docs/research/r
 damage	0x04	u32	flags	which fields the record carries (1 | 4 as FUN_0057b420's callers set it)	tools/emu/monster_damage.py:165
 damage	0x08	i32	physical	the physical field, in 256ths (what Bone Armor takes from)	docs/research/re/combat.md:274
 damage	0x4c	i32	total	the record's total after the absorb and the reduction, in 256ths	docs/research/re/combat.md:274
+data_tables	0xc4	u32	state_count	number of States.txt rows	docs/research/re/monster-ai.md:1263
 data_tables	0xa80	u32	spawn_class_count	bound for the AI spawner's class selection	docs/research/re/ai-control.md:41
+data_tables	0xb98	ptr	skills	Skills.txt table pointer, stride 0x23c	docs/research/re/monster-ai.md:1263
+data_tables	0xba0	u32	skill_count	number of Skills.txt rows	docs/research/re/monster-ai.md:1263
 data_tables	0xbf8	ptr	item_types	the ItemTypes records, with stride 0xe4	docs/research/re/items.md:53
 data_tables	0xbfc	u32	item_type_count	the number of ItemTypes records	docs/research/re/items.md:53
 drlg_astar_cell	0x00	u32	cost	visited grid entry	docs/research/re/drlg.md:2338
@@ -145,7 +148,10 @@ skill	0x2c	u16	srvst	the server start function id (srvstfunc)	tools/emu/sk_mana.
 skill	0x2e	u16	srvdo	the server do function id (srvdofunc)	tools/emu/sk_mana.py:88
 skill	0x54	u16	pool_stat	the stat that holds an absorb state's pool	tools/emu/monster_damage.py:128
 skill	0x56	u16	max_stat	the stat that holds its maximum	tools/emu/monster_damage.py:128
+skill	0x60	u32	auralencalc	compiled auralencalc expression id	docs/research/re/monster-ai.md:1263
 skill	0x80	u16	state	the state the skill turns on	tools/emu/monster_damage.py:128
+skill	0x82	u16	auratargetstate	States.txt row put on the target (-1 none)	docs/research/re/monster-ai.md:1263
+skill	0x138	u32	calc1	compiled calc1 expression id	docs/research/re/monster-ai.md:1263
 skill	0x184	u16	startmana	Skills.txt startmana	tools/emu/sk_mana.py:86
 skill	0x186	u16	minmana	Skills.txt minmana (in points: the payment's floor is minmana x 256)	tools/emu/sk_mana.py:86
 skill	0x188	u8	manashift	Skills.txt manashift: the price is shifted left by it	tools/emu/sk_mana.py:86
@@ -214,6 +220,7 @@ unit	0x88	u32	ambient_reserved	sign-edge toggle reserving its ambient sounds' gr
 unit	0x90	ptr	events	the head of its event list (FUN_005c0c30)	docs/research/re/combat.md:402
 unit	0xa0	u32	struck_by	who last struck it (FUN_00621d50 from FUN_0057c6c0)	components/game/ai/units.hpp:228
 unit	0xa4	ptr	chat_node	current chatter record	docs/research/re/ai-control.md:153
+unit	0xac	ptr	hit_records	head of the unit's pre-built melee hit-record list (FUN_0057ca80 / FUN_0057d690)	docs/research/re/combat.md:1142
 unit	0xb0	u32	hit_class	the last hit's class: the impact its GH / KB / DT plays	components/game/ai/units.hpp:227
 unit	0xc4	u32	flags	0x400: a sound event queued	docs/research/re/char-panel.md:182
 unit	0xc8	u32	flags_ex	0x80: an object drawn; 0x2000000: classic	docs/research/re/lighting.md:186
