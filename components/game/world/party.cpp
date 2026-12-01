@@ -157,10 +157,8 @@ auto World::party_action(Player& other, int action, std::uint32_t bits, std::uin
 // any id a party has; the counter left one past it. 16 bits, as game.exe's.
 auto World::new_party() -> int {
     std::uint16_t id = std::max<std::uint16_t>(party_counter, 3);
-    while (std::ranges::contains(parties, int(id), &Party::id)) {
-        ++id;
-        if (id < 3) id = 3;
-    }
+    while (std::ranges::contains(parties, int(id), &Party::id))
+        id = id == 0xffff ? std::uint16_t(3) : std::uint16_t(id + 1);   // a wrap goes back to 3
     party_counter = std::uint16_t(id + 1);
     parties.insert(parties.begin(), Party{ id, {} });
     return id;

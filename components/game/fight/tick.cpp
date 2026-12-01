@@ -846,11 +846,13 @@ auto Fight::land_on_monster(std::size_t monster_index, const Foe& foe, std::uint
         Hero* shot_owner = nullptr;
         for (const int shooter : foe.shot_by)
             if (const auto found = std::ranges::find(revived_ids, shooter, &std::pair<int, int>::first); found != revived_ids.end() && !shot_owner) shot_owner = hero_of(found->second);
-        Hero* const acting = actor;
-        if (dead && shot_owner) act_as(*shot_owner);
-        if (dead)
-            killed(monster_index, now_ms, by_pet || shot_owner || cursed(struck) || std::ranges::any_of(foe.melee_by, [&](int striker) { const int at_index = this->monster_index(striker); return at_index >= 0 && cursed(monsters[std::size_t(at_index)]); }));
-        if (dead && shot_owner) act_as(*acting);
+        if (!dead) return;
+        const auto kill = [&] { killed(monster_index, now_ms, by_pet || shot_owner || cursed(struck) || std::ranges::any_of(foe.melee_by, [&](int striker) { const int at_index = this->monster_index(striker); return at_index >= 0 && cursed(monsters[std::size_t(at_index)]); })); };
+        if (!shot_owner) { kill(); return; }
+        Hero& acting = *actor;
+        act_as(*shot_owner);
+        kill();
+        act_as(acting);   // back to the hero who was acting
     }
 
 // What the monsters did to the acting player (`side` [0]) and their merc ([1])
