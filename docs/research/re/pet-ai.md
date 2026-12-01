@@ -490,7 +490,7 @@ after the pets' turn (`Fight::pet_summons`).
 `FUN_0063a2b0` (`charged`) is "in a state of the data +0xdc mask": States
 pgsv, the six progressive_* states, so the Shadow holds charges. A
 monster's states for the AIs are its curse / cry (their auratargetstate).
-Blade Shield strikes as skills.md do 54 says, from the Shadow.
+Blade Shield strikes via `FUN_005d7e10` (skips `FUN_005d7ce0` in town without rolling `caster->seed`), `FUN_005d7ce0` (`FUN_005d3da0` `prgcalc1` else `aurarangecalc`, one `FUN_0056e170` physical roll on `caster->seed`, `HitClass` `+0x134`, `ResultFlags` `+0x12e`, `SrcDam` `+0x1a5`, `FUN_0056b7e0` with `aurafilter` defaulting `0` to `0x583` — Blade Shield's `33667 = 0x8383` enforces `kEnemies`, `kClearLine` LOS mask 4, `kNotInTown`, `kUnitFlag4` — and integer-subtile squared distance, returning immediately on `radius <= 0`), and `FUN_005d7c40` (copies that pre-rolled record per target, `FUN_0056e6f0` to-hit skipping `FUN_0057ec10` when `ResultFlags & 1`, `FUN_0057b7d0` weapon `SrcDam`). Oracle: `tools/emu/blade_shield.py` (`tests/blade_shield_cases.inc`); d2d: `Fight::blade_shield` (`components/game/fight/pets.cpp`, `test_blade_shield`).
 
 ### A pet's physical roll
 
