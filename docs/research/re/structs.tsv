@@ -28,6 +28,7 @@ damage	0x08	i32	physical	the physical field, in 256ths (what Bone Armor takes fr
 damage	0x10	i32	fire	fire damage in 256ths (FUN_0056e0c0)	tools/emu/release_area_hit.py:13
 damage	0x24	i32	cold	cold damage in 256ths (FUN_0056e0c0)	tools/emu/release_area_hit.py:13
 damage	0x30	i32	cold_len	cold chill length in frames (FUN_0056e0c0)	tools/emu/release_area_hit.py:13
+damage	0x48	i32	absorbed	gear absorb heal total, in 256ths (FUN_0057bf10)	tools/emu/death_blast_thorns.py:14
 damage	0x4c	i32	total	the record's total after the absorb and the reduction, in 256ths	docs/research/re/combat.md:274
 data_tables	0xc4	u32	state_count	number of States.txt rows	docs/research/re/monster-ai.md:1263
 data_tables	0xa80	u32	spawn_class_count	bound for the AI spawner's class selection	docs/research/re/ai-control.md:41
