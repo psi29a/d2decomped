@@ -325,6 +325,8 @@ struct ClientSession {
     static constexpr int kCoopPortraitX = 6, kCoopPortraitWidth = 0x42;   // the column, from the frame's left edge
     struct Said { std::uint16_t string = 0; std::uint32_t until = 0; std::string text; };   // `text`: a player's own, when `string` is 0
     std::map<std::uint64_t, Said> net_said;                 // the host's overhead messages by unit key (0x26 type 5)
+    std::map<std::uint64_t, Said> subtitles;                // voice lines' string ids by game::unit_key (rules::voice_subtitle)
+    auto take_heard_sounds(Audio& audio, std::uint32_t frame_ms) -> void;
     bool portraits_shown = false;                           // last frame drew party portraits (the chat moves down)
     int merc_portrait_x = -1, merc_portrait_y = 0;          // where last frame drew the merc's (DAT_007beed4 / beed8), -1 none
     std::uint32_t merc_hover_at = 0;                        // since when the cursor's been on it (DAT_007beee8), 0 not

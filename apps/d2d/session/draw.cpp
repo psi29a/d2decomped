@@ -308,6 +308,21 @@ auto ClientSession::draw_view(std::vector<std::uint8_t>& framebuffer, std::vecto
         flash(*scene, player_look, view.one_shots);
         if (net_game)   // our own overhead text: the host sends it on our unit like another player's
             if (const auto own = net_said.find(net_game->self_id); own != net_said.end()) { player_look.says = own->second.string; player_look.said = own->second.text; }
+        // A voice line's subtitle (languages 6, 7, 9: rules::voice_subtitle) replaces the unit's message, as
+        // FUN_0049f410 frees the old node.
+        std::erase_if(subtitles, [&](const auto& entry) { return frame_ms >= entry.second.until; });
+        if (const auto own = subtitles.find(d2d::game::unit_key(d2d::game::kSoundOnPlayer, hero.id)); own != subtitles.end()) {
+            player_look.says = own->second.string;
+            player_look.said.clear();
+        }
+        for (auto& drawn : extra) {
+            std::uint64_t key = 0;
+            if (drawn.npc <= -4000 && std::size_t(-4000 - drawn.npc) < view.others.size())
+                key = d2d::game::unit_key(d2d::game::kSoundOnPlayer, int(view.others[std::size_t(-4000 - drawn.npc)].id));
+            else if (drawn.npc <= -10 && drawn.npc > -4000 && std::size_t(-10 - drawn.npc) < view.monsters.size())
+                key = d2d::game::unit_key(d2d::game::kSoundOnMonster, int(view.monsters[std::size_t(-10 - drawn.npc)].id));
+            if (const auto said = key ? subtitles.find(key) : subtitles.end(); said != subtitles.end()) { drawn.says = said->second.string; drawn.said.clear(); }
+        }
         // A state gone plays its offsound once, where it was; one leaving the
         // view with its unit (the in_view box, 14 cells) hasn't ended.
         for (auto& [key, seen] : state_clock.seen)

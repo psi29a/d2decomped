@@ -23,6 +23,7 @@
 #include "panels/store.hpp"
 #include "platform.hpp"
 #include "render/ingame.hpp"
+#include "render/overhead.hpp"
 #include "scene.hpp"
 #include "skills/pad.hpp"
 #include "skills/tree.hpp"
@@ -50,6 +51,7 @@
 #include <stone_scroll.hpp>
 #include <text_units.hpp>
 #include <userdir.hpp>
+#include <voice_subtitle.hpp>
 #include <weather.hpp>
 
 #include <algorithm>
@@ -1175,6 +1177,7 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
         audio.quake(*scene, shake.step(frame_ms, shake_rng));
         play_cues(cues, audio, view.player.x, view.player.y, rng, frame_ms);
         object_sounds(audio, frame_ms, view.player.x, view.player.y);
+        take_heard_sounds(audio, frame_ms);
         audio.stop_owners([&](int owner) { return owner > 0 ? std::ranges::contains(view.missiles, owner, &d2d::game::View::Shot::sound) : std::ranges::contains(object_loops, owner) || std::ranges::contains(state_loops, owner); });
         audio.track(view.player.x, view.player.y, [&](int owner) -> std::optional<std::pair<float, float>> {
             if (const auto shot = std::ranges::find(view.missiles, owner, &d2d::game::View::Shot::sound); owner > 0 && shot != view.missiles.end()) return std::pair{ shot->x, shot->y };
@@ -1201,5 +1204,26 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
             }
         }
     }
+
+// FUN_004a0200 after a voice line on a unit: in languages 6, 7 and 9 its
+// string id goes over the unit for min(length, 254) x 8 + 125 frames
+// (FUN_0049f410 -> FUN_00661110), its text "\xff\xff%d" for a player,
+// "%d" for a monster (rules::voice_subtitle).
+auto ClientSession::take_heard_sounds(Audio& audio, std::uint32_t frame_ms) -> void {
+    for (const auto& [unit, sound] : std::exchange(audio.heard, {})) {
+        if (!scene) continue;
+        const int type = int(unit >> 32) - 1;
+        const auto id = std::uint32_t(unit);
+        int cls = -1;
+        if (type == d2d::game::kSoundOnPlayer) {
+            if (id == std::uint32_t(hero.id)) cls = int(character.header.cls);
+            else if (const auto other = std::ranges::find(view.others, id, &d2d::game::View::OtherPlayer::id); other != view.others.end()) cls = other->cls;
+        }
+        const auto string = d2d::rules::voice_subtitle(scene->language, type, cls, sound);
+        if (!string) continue;
+        const auto length = std::to_string(*string).size() + (type == d2d::game::kSoundOnPlayer ? 2 : 0);
+        subtitles[unit] = { std::uint16_t(*string), frame_ms + std::uint32_t(overhead_frames(length)) * kTickMs, {} };
+    }
+}
 
 }  // namespace d2d::client
