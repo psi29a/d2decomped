@@ -1165,6 +1165,7 @@ void load_tables(GameData& game_data, const d2d::mpq::Stack& mpqs) {
                 base.nameable = table->get(row, "Nameable") == "1";
                 base.version = number("version");
                 base.type2 = std::string(table->get(row, "type2"));
+                base.qnt_warning = number("qntwarning");
                 game_data.rules.item_order.push_back(code);
                 if (table != &misc && table->get(row, "spawnable") == "1" && number("quest") == 0)
                     game_data.rules.stand_bases[table == &weapons ? 1 : 0].push_back(code);
