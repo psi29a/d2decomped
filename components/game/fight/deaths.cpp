@@ -20,6 +20,7 @@
 #include <missiles.hpp>
 #include <monsters.hpp>
 #include <pets.hpp>
+#include <points.hpp>
 #include <rules.hpp>
 #include <shatter.hpp>
 #include <skills.hpp>
@@ -34,6 +35,7 @@
 #include <cstdlib>
 #include <format>
 #include <functional>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <span>
@@ -65,24 +67,34 @@ bool rise_spot_blocked(const Level* level, const Crowd& crowd, std::span<const F
 
 }  // namespace
 
-// Dragon Tail's kick hit: fire, (calc1 + fire mastery) % of the kick's
-// physical damage, on every monster within aurarangecalc subtiles of
-// the target, less fire resistance (FUN_005d7180 -> FUN_0056bad0); the
-// mastery is the player's stat 329 (psum: items, passives).
-
-// The blast is centred on the unit kicked (FUN_00553540's, esi at
-// 0x5d71f7), so it's in it.
+// Dragon Tail's kick blast (FUN_005d7180 -> FUN_0056bad0 -> FUN_0056b7e0):
+// if the caster is still alive (FUN_005541b0), fire = mul_div(phys << 8,
+// calc1 + passive_fire_mastery, 100) (FUN_00483360, stat 0x149), record
+// flags = 9 (hit | knockback), on every unit within aurarangecalc subtiles
+// of the kicked target (integer-subtile area_reach) passing FUN_0056bad0's
+// default 0x8583 aurafilter (enemies, living, targetable, not in town),
+// through fire resistance (with fire pierce on non-immunes and -100 floor).
 auto Fight::dragon_tail(const d2d::rules::Skill& skill, std::size_t target, int phys, std::uint32_t now_ms) -> void {
+        if (target >= monsters.size() || dead()) return;
         const int lvl = skill_level ? skill_level(skill.id) : 1;
         const auto env = calc_env();
+        const int radius = d2d::rules::eval_calc(game_data->skills, skill.aurarange, env, skill.id, lvl);
+        if (radius <= 0) return;
         const int mastery = env.stat ? env.stat(d2d::d2s::kPassiveFireMastery) : 0;   // stat 0x149 (FUN_005d7180)
-        const int fire = phys * (d2d::rules::eval_calc(game_data->skills, skill.calc[0], env, skill.id, lvl) + mastery) / 100;
-        const float radius = float(d2d::rules::eval_calc(game_data->skills, skill.aurarange, env, skill.id, lvl));
-        const float center_x = monsters[target].unit.x, center_y = monsters[target].unit.y;
-        for (std::size_t i = 0; i < monsters.size() && fire > 0; ++i) {
-            auto& monster = monsters[i];
-            if (!monster.targetable() || std::hypot(monster.unit.x - center_x, monster.unit.y - center_y) > radius) continue;
-            if (hurt(*game_data, monster, d2d::rules::resisted(fire, target_of(i).res[2]), now_ms)) killed(i, now_ms);
+        const int pct = d2d::rules::eval_calc(game_data->skills, skill.calc[0], env, skill.id, lvl) + mastery;
+        const int phys_fine = phys > 0 ? int(std::min<std::int64_t>(std::int64_t(phys) * 256, std::numeric_limits<int>::max())) : 0;
+        const int fire_fine = phys_fine > 0 ? d2d::rules::mul_div(phys_fine, pct, 100) : 0;
+        const int fire_pierce = pierce()[0];
+        const int center_x = monsters[target].unit.x.subtile(), center_y = monsters[target].unit.y.subtile();
+        const float origin_x = monsters[target].unit.x, origin_y = monsters[target].unit.y;
+        for (std::size_t i = 0; i < monsters.size(); ++i) {
+            if (!d2d::rules::area_reach(monsters[i].unit.x.subtile() - center_x, monsters[i].unit.y.subtile() - center_y, radius)
+                || !filter_takes(0x8583u, monsters[i], origin_x, origin_y, monsters[i].align == 2)) continue;
+            int fire_res = target_of(i).res[2];
+            if (fire_res < 100) fire_res -= fire_pierce;
+            fire_res = std::max(fire_res, -100);
+            const int fine = fire_fine > 0 ? d2d::rules::resisted_fine(fire_fine, fire_res) : 0;
+            land(i, { .hit = true, .knockback = true, .damage = fine >> 8, .frac = fine & 255, .elemental = fine > 0 }, true, now_ms, player_foe_id());
         }
     }
 
