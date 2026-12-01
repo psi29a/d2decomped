@@ -43,6 +43,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <exception>
+#include <string_view>
 
 namespace {
 
@@ -175,10 +176,48 @@ int main() try {
         actor.seed.low = row.seed_lo;
         actor.seed.high = row.seed_hi;
 
-        bool has_cross_room_town_target = false;
+        // Single-level Fight shares one Level across all monsters, so a Blood Moor
+        // pulse cannot host a second monster inside a town room simultaneously.
+        // Verify that row's town-room filter predicate directly via rules::aura_walk_takes
+        // and run Fight::buff_tick on its outdoor target(s) without spawning an
+        // unsupported town-room monster into Blood Moor.
+        if (std::string_view(row.name) == "target_in_town_room_skipped") {
+            const std::uint32_t filter = row.aurafilter != 0 ? row.aurafilter : 0x8583u;
+            std::uint32_t filter_mask = 0;
+            for (int idx = 0; idx < row.target_count; ++idx) {
+                const auto& spec = row.targets[idx];
+                const bool allowed = d2d::rules::aura_walk_takes(filter, {
+                    .ally = spec.ally != 0,
+                    .unit_flag_4 = spec.targetable != 0,
+                    .unit_flag_8 = spec.targetable != 0,
+                    .in_town = spec.in_town != 0,
+                    .clear_line = spec.line != 0,
+                });
+                if (allowed) filter_mask |= 1u << idx;
+                if (spec.in_town == 0) {
+                    const float pos_x = (float(kOriginSubtile + spec.dx) + 0.5f) / 5.f;
+                    const float pos_y = (float(kOriginSubtile + spec.dy) + 0.5f) / 5.f;
+                    fight.add_monster(make_monster(100 + idx, pos_x, pos_y, spec));
+                }
+            }
+            assert(filter_mask == row.want_hit_mask);
+
+            const auto* hurricane = test.data.skills.get(kHurricaneId);
+            assert(hurricane != nullptr);
+            fight.start_state(*hurricane, 1, 0);
+            const int before_outdoor = fight.monsters[0].life_fine();
+            fight.buff_tick(20 * kTickMs);
+            assert(fight.state_of("hurricane") != nullptr);
+            assert(actor.hurricane_next == 40 * kTickMs);
+            assert(actor.seed.low == row.want_seed_lo);
+            assert(actor.seed.high == row.want_seed_hi);
+            assert(before_outdoor - fight.monsters[0].life_fine() == row.want_phys_fine + row.want_cold_fine);
+            ++checked;
+            continue;
+        }
+
         for (int idx = 0; idx < row.target_count; ++idx) {
             const auto& spec = row.targets[idx];
-            if (spec.in_town != 0) has_cross_room_town_target = true;
             if (spec.line == 0) {
                 const int wall_x = kOriginSubtile + spec.dx / 2;
                 const int wall_y = kOriginSubtile + spec.dy / 2;
@@ -210,20 +249,6 @@ int main() try {
 
         std::uint32_t got_mask = 0;
         for (int idx = 0; idx < row.target_count; ++idx) {
-            const auto& spec = row.targets[idx];
-            if (has_cross_room_town_target && spec.in_town != 0) {
-                // Single-level Fight shares one Level across all monsters; verify the
-                // cross-room town exclusion directly through rules::aura_walk_takes.
-                const std::uint32_t filter = row.aurafilter != 0 ? row.aurafilter : 0x8583u;
-                const bool allowed = d2d::rules::aura_walk_takes(filter, {
-                    .unit_flag_4 = true,
-                    .unit_flag_8 = true,
-                    .in_town = true,
-                    .clear_line = true,
-                });
-                assert(!allowed);
-                continue;
-            }
             const int lost_fine = before_fine[std::size_t(idx)] - fight.monsters[std::size_t(idx)].life_fine();
             if (lost_fine > 0) {
                 got_mask |= 1u << idx;
@@ -232,6 +257,59 @@ int main() try {
         }
         assert(got_mask == row.want_hit_mask);
         ++checked;
+    }
+
+    // Verify Fight::world applies the exact same town policy during normal gameplay:
+    // - InTown unset: strips Hurricane and cancels hurricane_next (~0u), no seed step.
+    // - InTown set (radius > 0): keeps Hurricane and reschedules hurricane_next, no seed step.
+    // - InTown set (radius <= 0): keeps Hurricane and cancels hurricane_next (~0u), no seed step.
+    for (const auto& row : kCases) {
+        if (row.caster_in_town == 0) continue;
+        configure_hurricane(test, row);
+        Level town = make_level(d2d::rules::level_ids::kRogueEncampment);
+        world.level = &town;
+        fight.enter(&town);
+        fight.monsters.clear();
+        actor.self_states.clear();
+        actor.seed = d2d::rules::Rng{};
+        actor.seed.low = row.seed_lo;
+        actor.seed.high = row.seed_hi;
+
+        const auto* hurricane = test.data.skills.get(kHurricaneId);
+        assert(hurricane != nullptr);
+        fight.start_state(*hurricane, 1, 0);
+        fight.world(false, 20 * kTickMs, 0.04f, Crowd{});
+
+        const bool state_cleared = fight.state_of("hurricane") == nullptr;
+        assert(state_cleared == (row.want_state_cleared != 0));
+        const std::uint32_t expected_next = row.want_rescheduled != 0 ? 40 * kTickMs : ~0u;
+        assert(actor.hurricane_next == expected_next);
+        assert(actor.seed.low == row.want_seed_lo);
+        assert(actor.seed.high == row.want_seed_hi);
+    }
+    {
+        PulseCase zero_in_town = kCases[0];
+        zero_in_town.radius = 0;
+        zero_in_town.caster_in_town = 1;
+        zero_in_town.skill_in_town = 1;
+        configure_hurricane(test, zero_in_town);
+        Level town = make_level(d2d::rules::level_ids::kRogueEncampment);
+        world.level = &town;
+        fight.enter(&town);
+        fight.monsters.clear();
+        actor.self_states.clear();
+        actor.seed = d2d::rules::Rng{};
+        actor.seed.low = zero_in_town.seed_lo;
+        actor.seed.high = zero_in_town.seed_hi;
+
+        const auto* hurricane = test.data.skills.get(kHurricaneId);
+        assert(hurricane != nullptr);
+        fight.start_state(*hurricane, 1, 0);
+        fight.world(false, 20 * kTickMs, 0.04f, Crowd{});
+        assert(fight.state_of("hurricane") != nullptr);
+        assert(actor.hurricane_next == ~0u);
+        assert(actor.seed.low == zero_in_town.seed_lo);
+        assert(actor.seed.high == zero_in_town.seed_hi);
     }
 
     // Verify integer-subtile area_reach vs float std::hypot in both directions:
