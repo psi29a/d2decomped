@@ -209,7 +209,7 @@ struct Fight {
             bool killself = false;                     // its end is MonUMod 21's event 7 (FUN_005a3aa0): Revive, an item's reanimate
             bool unlisted = false;                     // in no PetType list (an item's reanimate): no cap, left behind by a warp
             int variant = 0;                           // a skeletal mage's element (its +0xf, FUN_005ce0b0)
-            int hits = 0;                              // a Raven's attacks left (0: no count)
+            bool untargetable = false;                 // unit +0xc4 bit 2 cleared (FUN_005c6910 0x5c6a06: Raven)
             bool idle = false, mirror = false;         // Decoy stands; a Shadow Warrior swings the owner's blow
             bool chase = false;                        // walking at its target (FUN_005ded40)
             bool to_owner = false;                     // walking at its owner (PetFollow)
