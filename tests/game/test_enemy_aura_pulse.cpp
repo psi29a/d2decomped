@@ -203,7 +203,7 @@ int main() try {
         assert(actor.seed.high == row.want_seed_hi);
         ++checked;
     }
-    assert(checked == 12);
+    assert(checked == 13);
 
     // Verify expired vs active Lower Resist curse (target_of(i, true, now_ms)) on enemy_pulse.
     {
