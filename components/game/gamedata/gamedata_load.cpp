@@ -434,7 +434,7 @@ void load_monsters(GameData& game_data, const d2d::mpq::Stack& mpqs) {
             std::vector<int> mods;
             for (const char* column : { "Mod1", "Mod2", "Mod3" }) if (const int mod = num(superuniques_table.get(row_index, column)); mod > 0) mods.push_back(mod);
             game_data.superuniques.push_back({ found ? u16_to_latin1(*found) : key, row(superuniques_table.get(row_index, "Class")), num(superuniques_table.get(row_index, "MinGrp")),
-                                           num(superuniques_table.get(row_index, "MaxGrp")), mods,
+                                           num(superuniques_table.get(row_index, "MaxGrp")), std::move(mods),
                                            { std::string(superuniques_table.get(row_index, "TC")), std::string(superuniques_table.get(row_index, "TC(N)")), std::string(superuniques_table.get(row_index, "TC(H)")) },
                                            { num(superuniques_table.get(row_index, "Utrans")), num(superuniques_table.get(row_index, "Utrans(N)")), num(superuniques_table.get(row_index, "Utrans(H)")) },
                                            num(superuniques_table.get(row_index, "AutoPos")) != 0, num(superuniques_table.get(row_index, "Stacks")) != 0,
@@ -493,7 +493,7 @@ void load_monsters(GameData& game_data, const d2d::mpq::Stack& mpqs) {
         }
     }
 
-    game_data.mon_bin = ms_bin;
+    game_data.mon_bin = std::move(ms_bin);
     game_data.mon_is_npc.resize(monstats.size());
     for (std::size_t row_index = 0; row_index < monstats.size(); ++row_index) game_data.mon_is_npc[row_index] = monstats.get(row_index, "npc") == "1";
     // FUN_00659e60: a row's monster by Id (-1 unknown), a blank code "    ",
@@ -1971,9 +1971,10 @@ std::optional<GameData> open_game_data(const fs::path& data_dir, const fs::path&
         // FUN_005259c0: string.tbl, patchstring.tbl and expansionstring.tbl
         // from data\local\lng\<code>\ (no fallback folder). Lookups go
         // patch → expansion → base.
-        const auto strings = [&](std::string_view file) {
-            auto bytes = mpqs.try_read(std::format(R"(data\local\LNG\{}\{})", language_code(game_data.language), file));
-            return bytes ? d2d::tbl::Table(*bytes) : d2d::tbl::Table{};
+        const auto strings = [&](std::string_view file) -> d2d::tbl::Table {
+            const auto bytes = mpqs.try_read(std::format(R"(data\local\LNG\{}\{})", language_code(game_data.language), file));
+            if (!bytes) return {};
+            return d2d::tbl::Table(*bytes);
         };
         game_data.strings = strings("string.tbl");
         game_data.patch_strings = strings("patchstring.tbl");

@@ -198,7 +198,7 @@ int main(int argc, char** argv) {
         if (!*client) continue;
         if (!d2d::net::allowed(ranges, from)) { d2d::log::warn("client {} refused: not in --allow", from); continue; }   // closed as it goes out of scope
         d2d::log::info("client {} connected", from);
-        const auto session_log = !log_path.empty() ? std::filesystem::path(log_path)
+        const std::filesystem::path session_log = !log_path.empty() ? std::filesystem::path(log_path)
             : std::filesystem::path(log_dir) / std::format("d2proxy-{:%Y%m%dT%H%M%SZ}-{}.log", std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now()), from);
         relay(**client, host, std::uint16_t(port), *tables, *huffman, session_log, !log_path.empty(), idle_seconds);
     }

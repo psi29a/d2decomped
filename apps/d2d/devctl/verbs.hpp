@@ -92,10 +92,11 @@ void register_game_verbs(d2d::devctl::Channel& channel, Window& win, Screen& scr
     channel.on("click", [click_verb](const std::vector<std::string>& verb_args) { return click_verb(verb_args, SDL_BUTTON_LEFT); });
     channel.on("rclick", [click_verb](const std::vector<std::string>& verb_args) { return click_verb(verb_args, SDL_BUTTON_RIGHT); });
     // Save the character now (character_store.hpp), as leaving the game does.
-    channel.on("save", [&](const std::vector<std::string>&) {
-        if (screen != Screen::InGame) return std::string("err not in a game\n");
-        const auto err = session.save();
-        return err.empty() ? std::string("ok\n") : "err " + err + "\n";
+    channel.on("save", [&](const std::vector<std::string>&) -> std::string {
+        if (screen != Screen::InGame) return "err not in a game\n";
+        const std::string err = session.save();
+        if (err.empty()) return "ok\n";
+        return "err " + err + "\n";
     });
     // A command straight to the World, as a client sends one (protocol.hpp);
     // applied at its next tick.
@@ -388,15 +389,16 @@ void register_game_verbs(d2d::devctl::Channel& channel, Window& win, Screen& scr
              + " level=" + std::to_string(character.stats.get(d2d::d2s::kLevel)) + " exp=" + std::to_string(character.stats.get(d2d::d2s::kExp))
              + " pmode=" + (session.hero.pmode >= 0 ? kModeCode[session.hero.pmode] : "-")
              + " missiles=" + std::to_string(session.fight.missiles.size())
-             + " pets=" + [&] { std::string list; for (const auto& pet : session.hero.pets) list += (list.empty() ? "" : ",") + std::to_string(pet.monster.hit_points) + "/" + std::to_string(pet.monster.stats.hit_points) + ":" + std::string(pet.monster.mode); return list.empty() ? std::string("-") : list; }()
+             + " pets=" + [&]() -> std::string { std::string list; for (const auto& pet : session.hero.pets) list += (list.empty() ? "" : ",") + std::to_string(pet.monster.hit_points) + "/" + std::to_string(pet.monster.stats.hit_points) + ":" + std::string(pet.monster.mode); if (list.empty()) return "-"; return list; }()
              + " lskill=" + std::to_string(session.skillbar.left) + " rskill=" + std::to_string(session.skillbar.right)
              + " picker=" + std::to_string(session.skillbar.picking) + " hover=" + std::to_string(session.hovered_npc) + " hireling=" + std::to_string(int(session.hireling.open)) + " help=" + std::to_string(int(session.help.open)) + " wset=" + std::to_string(character.header.weapon_set)
              + " gamemenu=" + std::to_string(session.game_menu.open ? session.game_menu.menu + 1 : 0) + ":" + std::to_string(session.game_menu.sel)
              + " mini=" + (session.mini.open ? "1" : "0") + " volume=" + std::to_string(audio.master_volume) + "," + std::to_string(audio.music_volume)
-             + " charges=" + [&] {
+             + " charges=" + [&]() -> std::string {
                    std::string charges;
                    for (const auto& charge : session.hero.charges) charges += std::format("{}{}:{}", charges.empty() ? "" : ",", charge.skill, charge.count);
-                   return charges.empty() ? std::string("-") : charges;
+                   if (charges.empty()) return "-";
+                   return charges;
                }()
              + " skillpts=" + std::to_string(character.stats.get(d2d::d2s::kSkillPts))
              + " tree=" + (session.tree_open ? std::to_string(session.tree_tab) : "0")
@@ -414,7 +416,7 @@ void register_game_verbs(d2d::devctl::Channel& channel, Window& win, Screen& scr
              + " music_old=" + std::to_string(audio.music_old.sound)
              + " quake=" + std::format("{},{},{},{},{}", session.shake.envelope(session.now_ms), session.shake.offset.first, session.shake.offset.second,
                                          audio.quake_loop.sound, audio.quake_level)
-             + " sfx=" + [&] {   // world sounds on: Sounds.txt index:owner:gain (left/right when split), p = paused
+             + " sfx=" + [&]() -> std::string {   // world sounds on: Sounds.txt index:owner:gain (left/right when split), p = paused
                    std::string playing;
                    for (const auto& sfx_channel : audio.sfx) {
                        ALint source_state = AL_STOPPED;
@@ -425,7 +427,8 @@ void register_game_verbs(d2d::devctl::Channel& channel, Window& win, Screen& scr
                            playing += std::format("{}{}:{}:{:.2f}{}{}", playing.empty() ? "" : ",", sfx_channel.sound, sfx_channel.owner, gain,
                                                   sfx_channel.right_src ? std::format("/{:.2f}", right_gain) : std::string(), source_state == AL_PAUSED ? "p" : "");
                    }
-                   return playing.empty() ? std::string("-") : playing;
+                   if (playing.empty()) return "-";
+                   return playing;
                }()
              + "\nok\n";
     });

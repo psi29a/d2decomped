@@ -1300,7 +1300,7 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                 // Char select's d-pad steps its roster by key instead.
                 // Char select's d-pad steps its roster by key instead, as Configure Controls' steps its rows.
                 const bool by_key = (screen == Screen::CharSelect && !csu.confirm_delete && !csu.confirm_convert && !csu.pick_difficulty) || (screen == Screen::InGame && session.controls.open);
-                const auto points = by_key ? std::vector<pad::Point>{} : screen == Screen::InGame ? session.pad_snap_points() : menu_buttons();
+                const std::vector<pad::Point> points = by_key ? std::vector<pad::Point>{} : screen == Screen::InGame ? session.pad_snap_points() : menu_buttons();
                 if (const int pick = (session.tree_open && screen == Screen::InGame ? pad::tree_pick : pad::snap_pick)(mouse.x, mouse.y, pad_actions.snap_x, pad_actions.snap_y, points); pick >= 0) {
                     mouse.x = points[std::size_t(pick)].x; mouse.y = points[std::size_t(pick)].y;
                 }
@@ -1857,7 +1857,7 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                     session.coop_text(text_this_frame, backspace_this_frame);
                     text_this_frame.clear();
                 }
-                session.typed = text_this_frame;
+                session.typed = std::move(text_this_frame);   // read no more this frame
                 // The act palette follows the player's level: its Levels.txt Pal (Level::palette_act).
                 if (const int act = session.view.level ? session.view.level->palette_act() : session.view_act(); act != scene->palette_act)
                     load_act_palettes(*scene, scene->mpqs, act);
@@ -2326,7 +2326,7 @@ int main(int argc, char** argv) {
     });
     channel.listen(devctl_path);
 
-    g_start_screen   = start_screen;
+    g_start_screen   = std::move(start_screen);
     g_video          = !no_video && cfg["video"] != "0";
     {
         static const std::pair<std::string_view, bool*> kToggles[] = {
@@ -2367,18 +2367,18 @@ int main(int argc, char** argv) {
     }
     g_user_dir       = user_dir;
     g_join_host      = join_host;
-    g_cli_join       = join_host;
+    g_cli_join       = std::move(join_host);
     g_last_tcp_ip    = cfg["last_tcp_ip"];
     g_lan_connect = lan_connect;
     g_lan_host_port = lan_host_port;
-    g_cli_lan_connect = lan_connect;
+    g_cli_lan_connect = std::move(lan_connect);
     g_cli_lan_host_port = lan_host_port;
     if (!game_exe.empty()) g_game_exe = game_exe;
     else if (const char* env = std::getenv("D2_GAME_EXE")) g_game_exe = env;
     else g_game_exe = fs::exists(data_dir / "game.exe") ? data_dir / "game.exe" : data_dir / "bin" / "game.exe";
     // Straight into a game needs a class: the Barbarian unless one's given.
     g_start_class    = start_class >= 0 ? start_class : g_start_screen == "ingame" ? 0 : -1;
-    g_start_name     = start_name;
+    g_start_name     = std::move(start_name);
     g_start_hardcore = start_hardcore;
     g_start_classic  = start_classic;
     g_no_save        = no_save;
