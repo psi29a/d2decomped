@@ -91,6 +91,14 @@ int main() try {
     actor.character.items.back().props.front().value = 5 << 8 | 0;
     world.fight.pets_recap();
     assert(actor.pets.empty() && data->pet_type("skeleton") && data->pet_type("skeleton")->base_max == 0);
+    // Stock 1.14d PetType.txt group column (FUN_00618d90 +0x8, FUN_00575720):
+    // spiritwolf, fenris, and grizzly share group 1; other summons are 0.
+    assert(data->pet_type("spiritwolf") && data->pet_type("spiritwolf")->group == 1);
+    assert(data->pet_type("fenris") && data->pet_type("fenris")->group == 1);
+    assert(data->pet_type("grizzly") && data->pet_type("grizzly")->group == 1);
+    assert(data->pet_type("totem") && data->pet_type("totem")->group == 0);
+    assert(data->pet_type("raven") && data->pet_type("raven")->group == 0);
+    assert(data->pet_type("vine") && data->pet_type("vine")->group == 0);
     std::printf("OK: skeletons cut from %d to %d as Raise Skeleton drops from 10 to 4, to none with no node\n", cap_at(10), cap_at(4));
 } catch (const std::exception& error) {
     std::fprintf(stderr, "test_pet_caps: %s\n", error.what());

@@ -1009,6 +1009,7 @@ void load_tables(GameData& game_data, const d2d::mpq::Stack& mpqs) {
             pet.automap = get("automap") == "1";
             pet.warp = get("warp") == "1";
             pet.range = get("range") == "1";
+            pet.group = std::atoi(get("group").c_str());
             pet.base_max = std::atoi(get("basemax").c_str());
             pet.draw_life = get("drawhp") == "1";
             pet.icon_type = std::atoi(get("icontype").c_str());
