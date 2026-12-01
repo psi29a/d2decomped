@@ -1214,3 +1214,15 @@ nothing was found reading or writing this field outside that same
 cluster.
 Re-check: `python3 tools/ghidra/fn.py 00553980`.
 
+## Hurricane active pulse — FUN_005c8380 (`srvactivefunc` 145)
+
+- **`FUN_005c8380`** (`__fastcall`, ECX the game, EDX the caster, stack `(skill_id, level)`, `RET 8`):
+  1. Validates `skill_id`, `level > 0`, valid `aurastate` (`+0x80`), and active state (`FUN_00639df0`); on failure cancels event 5 (`FUN_00540e60`) and returns 0.
+  2. In-town gate (`0x5c83e3..0x5c8436`): if `!(skill->flags[+5] & byte[0x6ce268])` (`InTown` bit 0) and `FUN_0061ab00(FUN_00620bb0(caster))` is nonzero, frees the state's stat list, clears the state (`FUN_00639db0(..., 0)`), cancels event 5, and returns 0 without rolling RNG.
+  3. Radius check (`0x5c844e..0x5c8462`): evaluates `aurarangecalc` (`+0x64`) via `FUN_00646ca0`; if `radius <= 0`, cancels event 5 and returns 0 without rescheduling or rolling RNG.
+  4. Reschedules event 5 for `game->frame (+0xa8) + FUN_004efc80(skill_id)` (`Param4`, `+0x154`), then checks `FUN_0061ab00(room)` a second time (`0x5c8496..0x5c84a8`): in town even with `InTown` set it keeps the state and timer but returns 0 without rolling or striking.
+  5. Zeroes one `0x70`-byte stack damage record, rolls physical (`FUN_0056e170`) then elemental (`FUN_0056e0c0`) ONCE on `caster->seed` before the area walk, ORs `ResultFlags` (`+0x12e`) into `+0x04` and `HitFlags` (`+0x130`) into `+0x00`, and calls `FUN_0056bad0(game, caster, 0, 0, radius, &dmg, skill->aurafilter (+0x50))`.
+- **`FUN_0056bad0`** defaults a 0 `aurafilter` to `0x8583` (`0x56bada`) and calls `FUN_0056b7e0` with callback `FUN_0056ba90` and `check_no_aura = 0`: `FUN_0056b7e0` tests integer-subtile squared distance (`FUN_006492a0 <= radius^2`) and `FUN_0056b3e0` (`aurafilter`; Hurricane's `42883 = 0xA783` enforces `kClearLine 0x200`, `kEnemies 0x8000`, `kSkipTownRooms 0x2000`, `kNotInTown 0x100`, `kUnitFlag4 0x80`, `kUnitFlag8 0x400`); `FUN_0056ba90` copies the single pre-rolled `0x70`-byte record (`rep movsd`) for each target and passes it to `FUN_0056b9c0`.
+
+Oracle: `tools/emu/hurricane_pulse.py` (`PASS 15/15`, `MUTATION PASS 5/5`, frozen into `tests/hurricane_pulse_cases.inc`).
+d2d: `Fight::buff_tick` (`components/game/fight/states.cpp`), verified by `tests/game/test_hurricane_pulse.cpp`.
