@@ -476,7 +476,7 @@ auto Fight::killed(std::size_t monster_index, std::uint32_t now_ms, bool credit)
             }
             act_as(killer);
         }
-        if (!merc_blow) reanimate_roll(monster);
+        reanimate_roll(monster);
         if (!monster.no_drop) {
             const auto merc_sum = merc_blow ? merc_gear().sum : d2d::rules::StatSum{};
             loot.drop(monster, spawning.game, now_ms, players, nearby, int(merc_sum[std::size_t(d2d::d2s::kMagicFind)]), int(merc_sum[std::size_t(d2d::d2s::kGoldFind)]));
@@ -485,19 +485,31 @@ auto Fight::killed(std::size_t monster_index, std::uint32_t now_ms, bool credit)
     }
 
 // An item's reanimate (stat 155, item event 31 on a kill: FUN_005c09e0): the
-// victim a monster but no champion or unique (FUN_005a0180 mask 0xc), a draw
-// of rand(100) on the wearer's seed (FUN_0045c3e0) under the value; it then
-// hooks event 0xd on the victim (FUN_005c0ad0) for the player, its MonStats
-// row the stat's param. Each stat entry rolls in turn; the first to rise
-// uses the corpse (state 0xad), so the first passing row is the one.
-// ponytail: a merc's gear runs it too (the owner chain up to the player:
-// FUN_0058f0d0); d2d asks the player's gear alone.
+// victim a monster but no champion, unique or superunique (FUN_005a0180 mask
+// 0xc), summed by MonStats row across the killer's worn gear (FUN_0055b800's
+// dedup + FUN_00625500), a draw of rand(100) on the killer's own unit seed
+// (FUN_0045c3e0) under that sum; walks FUN_0058f0d0 up the owner chain to the
+// owning player (so a merc's gear raises the kill for its player) and hooks
+// event 0xd on the victim (FUN_005c0ad0). Each distinct row rolls in turn; the
+// first passing row is the one that rises and marks the corpse used (state 0xad).
 auto Fight::reanimate_roll(Monster& monster) -> void {
-        if (monster.boss == d2d::rules::Boss::champion || monster.boss == d2d::rules::Boss::unique) return;
-        for (const auto& prop : gear_props(*game_data, actor->character.items)) {
-            if (prop.stat != d2d::d2s::kReanimate || prop.value < 1) continue;
-            if (actor->seed(100) >= prop.value || monster.reanimate_row >= 0) continue;
-            monster.reanimate_row = prop.param;
+        if (monster.boss == d2d::rules::Boss::champion || monster.boss == d2d::rules::Boss::unique
+            || monster.boss == d2d::rules::Boss::superunique)
+            return;
+        if (merc_blow && !actor->merc) return;
+        const auto& items = merc_blow ? actor->character.merc_items : actor->character.items;
+        auto& killer_seed = merc_blow ? actor->merc->seed : actor->seed;
+        std::vector<std::pair<int, int>> by_row;
+        for (const auto& prop : gear_props(*game_data, items)) {
+            if (prop.stat != d2d::d2s::kReanimate) continue;
+            const auto found = std::ranges::find(by_row, prop.param, &std::pair<int, int>::first);
+            if (found != by_row.end()) found->second += prop.value;
+            else by_row.emplace_back(prop.param, prop.value);
+        }
+        for (const auto& [row, chance] : by_row) {
+            if (chance < 1) continue;
+            if (killer_seed(100) >= chance || monster.reanimate_row >= 0) continue;
+            monster.reanimate_row = row;
             monster.reanimate_for = actor->id;
         }
     }

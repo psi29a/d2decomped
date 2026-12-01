@@ -2247,10 +2247,14 @@ at row 10, two rows on (`Fight::press_open`, `inferno_client_start`).
     that row at the corpse's spot (FUN_005b2f20(x, y, row, 1, -1, 0x4a)),
     gives it the player as owner (FUN_0058f030), state 96 (revive) and 118
     (corpse_noselect), an event 7 at frame +1500 (FUN_005417d0), and puts
-    state 173 on the corpse. d2d: `Fight::reanimate_roll` (the player's
-    gear; a merc's not) and `Fight::reanimate_rise`: a pet in no PetType
-    list (`Pet::unlisted`: no cap, a warp leaves it), killself at 1500
-    frames (`test_item_reanimate`).
+    state 173 on the corpse. Oracle: `tools/emu/item_reanimate_kill.py`
+    (natively runs `FUN_005c09e0`, `FUN_005a0180`, `FUN_0045c3e0`,
+    `FUN_005c0ad0`). d2d: `Fight::reanimate_roll` (player and merc gear,
+    excluding champion/unique/superunique, summing stat 155 per MonStats
+    row on the killer's own seed, attributing merc kills to the player) and
+    `Fight::reanimate_rise`: a pet in no PetType list (`Pet::unlisted`: no
+    cap, a warp leaves it), killself at 1500 frames (`test_item_reanimate`,
+    `test_item_reanimate_kill`).
   d2d: `buff_events` (Foe::fired_by, damaged_by), `absorb` (Taken::physical
   / elemental).
 - Built: `self_cast` (all of the above), `start_state`, `state_of`,
