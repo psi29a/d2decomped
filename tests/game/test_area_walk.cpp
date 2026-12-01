@@ -7,6 +7,7 @@
 // spot.
 
 #include <ai/units.hpp>
+#include <case_input.hpp>
 #include <ds1.hpp>
 #include <fight.hpp>
 #include <gamedata.hpp>
@@ -36,7 +37,8 @@ int area_cases() {
         if (line.empty()) continue;
         std::istringstream fields(line);
         int point_x = 0, point_y = 0, radius = 0, count = 0;
-        if (!(fields >> point_x >> point_y >> radius >> count) || count < 0) { std::fprintf(stderr, "malformed case: %s\n", line.c_str()); return 1; }
+        constexpr int kMaxUnits = 256;   // area_walk.py's lines hold 1..8
+        if (!(fields >> point_x >> point_y >> radius) || !d2d::test::read_in(fields, count, 0, kMaxUnits)) { std::fprintf(stderr, "malformed case: %s\n", line.c_str()); return 1; }
         std::string out;
         for (int k = 0; k < count; ++k) {
             int unit_x = 0, unit_y = 0;
