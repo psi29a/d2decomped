@@ -984,7 +984,8 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
             const bool back_key = (event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_KEY_UP) && event.key.key == SDLK_AC_BACK;
             if (back_key) { event.key.key = SDLK_ESCAPE; event.key.scancode = SDL_SCANCODE_ESCAPE; }
             // Widescreen: mouse x counts from the centre 800x600, where the UI is.
-            const float view_off = float((win.view_w - int(kScreenWidth)) / 2);
+            const int view_off_pixels = (win.view_w - int(kScreenWidth)) / 2;   // whole pixels, as the view's own offset
+            const auto view_off = float(view_off_pixels);
             if (event.type == SDL_EVENT_MOUSE_MOTION) {
                 event.motion.x -= view_off;
                 if (event.motion.xrel != 0 || event.motion.yrel != 0) roster_navigation = false;
