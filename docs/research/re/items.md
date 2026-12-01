@@ -467,15 +467,18 @@ d2d: `d2s::item`'s simple branch (`components/d2s/d2s_items.hpp`) and
 version gates (> 92 quest difficulty, > 86 realm, > 93 third word), the
 32/12 gold read for a non-ear item, the ear's own fields (class, level,
 name), and the shared compact tail after both ears and non-ear items
-(verified byte-for-byte against native `FUN_006312b0`/`FUN_0062af80` and
-`FUN_0062e430`/`FUN_0062a970` by `tools/emu/d2s_ear_bitstream.py` and
-`tests/test_d2s_ear_bitstream.cpp`). Two minor differences remain, neither
-one a save bug: d2d reads gold only on the wire (`net`) and only for code
-`gld`, where the game tests the item type (a save is not expected to hold
-gold; unchecked), and d2d applies no `<< (row +0x18)` shift to the quest
-difficulty, which is right only while that column of row 0x164 is 0 (not
-checked here; needs Itemstatcost.txt). The `tsc ` / `isc ` fix-ups are not
-ported.
+(`tools/emu/d2s_ear_bitstream.py`, `tests/test_d2s_ear_bitstream.cpp`:
+native `FUN_006312b0`/`FUN_0062af80` encoder bytes and
+`FUN_0062e430`/`FUN_0062a970` decoding verified byte-for-byte for save
+version 96 (`0x60`) and net wire format; save versions 86 (`0x56`) and 93
+(`0x5d`) verify native `FUN_0062e430`/`FUN_0062a970` decoding against
+`model_encode_ear` bytes, since `FUN_0062af80` writes v96 only). Two minor
+differences remain, neither one a save bug: d2d reads gold only on the wire
+(`net`) and only for code `gld`, where the game tests the item type (a save
+is not expected to hold gold; unchecked), and d2d applies no `<< (row +0x18)`
+shift to the quest difficulty, which is right only while that column of row
+0x164 is 0 (not checked here; needs Itemstatcost.txt). The `tsc ` / `isc `
+fix-ups are not ported.
 
 ### Recharging charged skills (`FUN_0055fe80`)
 
