@@ -1412,6 +1412,14 @@ Cited from the decompile and `tools/emu/disasm.py` (no oracle run); re-check wit
   ported as a function; the per-type dispatch is `World`'s own per-unit
   tick (`world/tick.cpp`), no disagreement found on the player arm
   (`FUN_00463390` below).
+- **Player path turning.** Run `tools/emu/facing.py 400 --player` and compare
+  its output with `tools/emu/facing.py 400`. With path flags clear, the
+  type-0 player and type-1 monster produce the same current and goal
+  directions for 400 cases of 12 frames each, including mid-turn aim changes.
+  For a player starting at direction 0, aiming at direction 16 leaves the
+  current direction at 0. The next four calls to `FUN_00648640` yield
+  4, 8, 12 and 16. The oracle calls the path routines directly and does not
+  exercise action-specific callers or the client tick.
 - **`FUN_00463390`** (fastcall ECX unit; the only caller is `FUN_00480810`): the client's
   per-frame step for a player, driven by a table of 12-byte rows indexed by the unit's mode
   (`+0x10`): `[0x711e00 + mode*12]` (a class: 1 = a walk-like mode, 2 = a mode with a

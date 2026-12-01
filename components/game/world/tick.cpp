@@ -802,6 +802,7 @@ auto World::tick_level(std::span<const Order> orders, std::uint32_t now_ms, std:
                 const int walk = std::max(game_data->walk_velocity[save_class], 1);
                 const float before_x = actor->player.x, before_y = actor->player.y;
                 bool blocked = false;
+                actor->player.turns_on = true;
                 actor->player.walking = follow_path(*level, actor->player, path_velocity(walk, walk_percent(*actor, now_ms)), walk_crowd, &blocked);
                 // The merc's think reads the player's footsteps (FUN_00580c20): walking or
                 // running, 25 ms on from the last, over 45 (squared) from it.
@@ -831,6 +832,10 @@ auto World::tick_level(std::span<const Order> orders, std::uint32_t now_ms, std:
                         else actor->pick_item = actor->take_warp = -1;
                     }
                 }
+            } else if (actor->player.turns_on && actor->player.facing.now != actor->player.facing.goal) {
+                // FUN_00463390 advances the turn a step per frame after the walk ends.
+                if (actor->pmode < 0) turn_frame(actor->player);
+                else face(actor->player, actor->player.dir);
             }
             }
         });
