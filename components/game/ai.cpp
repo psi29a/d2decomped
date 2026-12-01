@@ -116,10 +116,8 @@ bool on_door(const Level& level, const UnitState& unit, bool moving) {
 // An NPC, a pet and the merc are monster units too: theirs goes on the same way.
 // An action's facing outside a walk turns the same way (turn_to: FUN_006485f0).
 // A standing town NPC's turn toward the local player is npc_patrol's (FUN_004b13a0).
-// ponytail: a player's facing is set at once (Player::dir, 17 sites); game.exe's
-// FUN_006485f0 gives a type-0 path a goal and a step too, and the client's player tick
-// (FUN_00463390) turns it with FUN_00648640 a step a frame; its callers on a player
-// path aren't traced.
+// A player's turn also continues beyond the end of a walk (World::tick).
+// ponytail: player actions outside a walk still set the facing at once.
 bool path_frame(const Level& level, UnitState& unit, std::span<const std::pair<int, int>> points, std::size_t& point, int velocity,
                 const Crowd& crowd, bool* hit = nullptr) {
     auto centre = [](int coord) { return (float(coord) + 0.5f) / 5; };

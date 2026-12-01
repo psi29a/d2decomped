@@ -9,9 +9,10 @@ tests/test_facing.cpp replays through rules::missile_aim, rules::aim_direction
 and rules::Facing:
 
   uv run facing.py [cases] > ../../tests/facing_cases.inc
+  uv run facing.py 400 --player
 """
+import argparse
 import random
-import sys
 
 import emu
 
@@ -21,7 +22,11 @@ def s32(value):
 
 
 def main():
-    cases = int(sys.argv[1]) if len(sys.argv) > 1 else 400
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("cases", nargs="?", type=int, default=400)
+    parser.add_argument("--player", action="store_true", help="run the turn cases with a type-0 player path owner")
+    args = parser.parse_args()
+    cases = args.cases
     rng = random.Random(0x6485f0)
     e = emu.Emu()
     out = e.alloc(16)
@@ -46,8 +51,8 @@ def main():
     print("};")
     unit_at, path_at = e.alloc(0x100), e.alloc(0x200)
     path = e.view("path", path_at)
-    e.view("unit", unit_at).type = 1
-    path.owner, path.flags = unit_at, 0                                         # a monster's path: it turns
+    e.view("unit", unit_at).type = 0 if args.player else 1
+    path.owner, path.flags = unit_at, 0
     diff = [e.r32(0x6eb548 + 4 * i) & 0xff for i in range(64)]
     print("// kTurnCases: the facing's now and goal, then per frame a new goal (-1 none) and now / goal after the turn.")
     print("inline constexpr TurnCase kTurnCases[] = {")
