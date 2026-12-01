@@ -1620,3 +1620,12 @@ Recheck:
 
 Oracle: `tools/emu/redemption.py` (`PASS 12/12`, `MUTATION PASS 5/5`, frozen into `tests/redemption_cases.inc`).
 d2d: `Fight::aura_pulse` (`components/game/fight/missiles.cpp`), verified by `tests/game/test_redemption_pulse.cpp` and `tests/game/test_redemption.cpp`.
+
+## Enemy aura & Holy Freeze pulse — FUN_005cf3a0 / FUN_005cf2a0 / FUN_005d0920 / FUN_005d07c0
+
+- **`FUN_005cf3a0`** (`srvdofunc` 66: Holy Fire, Holy Shock, Sanctuary) and **`FUN_005d0920`** (`srvdofunc` 81: Holy Freeze): after updating the caster's aura state (`FUN_0056b740`), both check `FUN_0061ab00(FUN_00620bb0(caster))` (`0x5cf4fa..0x5cf508`, `0x5d0a80..0x5d0a8e`). In town they return `1` immediately before `FUN_0056e0c0` rolls `caster->seed`, before `FUN_0056b7e0` walks, and before touching `nomanaregen` (`0x55`) or mana cost.
+- **`FUN_005d07c0`** (Holy Freeze callback): reads `MonStats.coldeffect[game->difficulty]` (`+0x168 + diff`) as a signed byte (`0x5d0811..0x5d081d`) and returns `0` immediately when `>= 0` (no slow, no pulse damage, and no shatter roll — `monster->seed` stays untouched). On chillable targets (`coldeffect < 0`) it applies the copied damage record through `FUN_0057c6c0` / `FUN_0057cee0` and then rolls `monster->seed.next() % 100 < 20` to set or clear state `0x6b` (`shatter`).
+- Both callbacks route damage through `FUN_0057c6c0` (hostility check `0x57c6d5` rejects non-enemies even when `aurafilter == 0 -> 0x583`).
+
+Oracle: `tools/emu/enemy_aura_pulse.py` (`PASS 12/12`, `MUTATION PASS 5/5`, frozen into `tests/enemy_aura_pulse_cases.inc`).
+d2d: `Fight::enemy_pulse` / `Fight::aura_pulse` (`components/game/fight/missiles.cpp`), verified by `tests/game/test_enemy_aura_pulse.cpp` and `tests/game/test_aura_pulse_radius.cpp`.

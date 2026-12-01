@@ -23,7 +23,8 @@ using namespace d2d::game;
 
 int main() try {
     d2d::test::TestData fixture;
-    fixture.monster(0, "living");
+    // FUN_005d07c0 (0x5d0811..0x5d081d) skips Holy Freeze on monsters with coldeffect >= 0.
+    for (auto& diff : fixture.monster(0, "living").diff) diff.cold_effect = -50;
     fixture.monster(1, "undead").undead = true;
     auto& data = fixture.data;
     for (int index = 0; index < 4; ++index) {
