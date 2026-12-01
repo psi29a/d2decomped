@@ -176,7 +176,8 @@ A local game pauses while UI 0xb is up (menu.md).
     client plays the class's voice (`FUN_004cb9c0`): the class sound
     table at `0x72a008`, +0x20 (amazon_chat_a_1, 2937), `- 0x32 +
     phrase * 2`, one of its group's two takes. English shows no text
-    (`FUN_004a0200` only does for languages 6, 7 and 9).
+    (`FUN_004a0200` only does for languages 6, 7 and 9; language.md
+    "Voice subtitles").
 - Default is the static table. game.exe's is whatever `0x712220`
   holds, which the save dir's default.key overwrites when a character's
   own file was refused (`FUN_004698d0(1)`).

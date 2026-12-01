@@ -45,6 +45,7 @@ add_library(rules STATIC
     sound/sound_ids.cpp
     sound/sound_mix.cpp
     sound/sound_start.cpp
+    sound/voice_subtitle.cpp
     ui/automap_cells.cpp
     ui/automap_miniature.cpp
     ui/chat_commands.cpp

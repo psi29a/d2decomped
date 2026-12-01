@@ -95,6 +95,20 @@ hover box's baseline over its bottom in `FUN_00503000`
 (`FUN_00527790`, a "KAMAP" table, not traced): JPN, KOR, LATIN2 for POL,
 CYR for RUS, else LATIN.
 
+## Voice subtitles (`FUN_004a0200`)
+
+Called with the unit and the sound after a class line plays
+(`FUN_004cb9c0`) and after `FUN_004cbde0`'s monster lines (0x1204..0x1211,
+by the unit's class 0x10f). In ids 6, 7 and 9, for a sound in
+0xb76..0x1230: a player (unit +0 == 0) looks the sound up among its
+class's (+4) 0x4a (sound, string id) u16 pairs (`0x722f1c` points to one
+table a class), a monster (+0 == 1) among the six at `0x723750`. A match
+goes over the unit through `FUN_0049f410` with the language: `"\xff\xff%d"`
+for a player, `"%d"` for a monster, which the overhead draw shows as that
+string (chat.md). `tools/emu/voice_subtitle.py` runs it for each class
+and each sound 0xb70..0x123f against d2d's copy of the tables
+(`components/rules/sound/voice_subtitle.cpp`).
+
 ## d2d
 
 - `GameData::language` is `FUN_00525150`'s id; the string tables, UI art,
@@ -109,6 +123,9 @@ CYR for RUS, else LATIN.
 - The font numbers set the item labels' height, a hover text's line drop
   and the skill tree tip's height; d2d's other hover boxes take the
   glyphs' height, and the lift (`DAT_0072e008`) isn't used.
+- Each sound asked for on a unit (`Audio::heard`) goes through
+  `rules::voice_subtitle`; a match shows over the hero, another player or
+  a monster for `overhead_frames` of its text, replacing its message.
 - Not ported: `default.map` and `CMD\<code>\default.key` (d2d keeps its own defaults).
   Chat goes as UTF-8 bytes (the ponytail at `d2d::net::d2gs::c2s::chat`).
 - The id goes in the join's 0x68 (+0x14, `0x477fab`) and each chat's 0x15

@@ -96,6 +96,10 @@ struct Audio {
     };
     static constexpr std::uint64_t kTickMs = 40;   // a sound tick (FUN_00482c20, 25 Hz)
     bool ok = false;
+    // Each sound asked for on a unit (unit key, Sounds.txt row), audible or not, as game.exe calls
+    // FUN_004a0200 after FUN_004b9a00 whatever it played: the session takes them each frame (subtitles).
+    std::vector<std::pair<std::uint64_t, int>> heard;
+    static constexpr std::size_t kHeardMost = 256;   // kept while nothing takes them (a menu)
     ALCdevice* dev = nullptr;
     ALCcontext* ctx = nullptr;
     Channel voice, music, ambience, ui_sounds, rain, quake_loop;
@@ -251,7 +255,9 @@ struct Audio {
     // at `gain`, a random one of its group, `pan` -1 (left) .. 1 (right).
     // World sounds go through play_world.
     void play_sfx(const GameData& game_data, int index, float gain, int variant, float pan = 0.f, int owner = 0, std::uint64_t unit = 0) {
-        if (!ok || index <= 0 || std::size_t(index) >= game_data.sounds.size() || gain <= 0.01f) return;
+        if (index <= 0 || std::size_t(index) >= game_data.sounds.size()) return;
+        if (unit && heard.size() < kHeardMost) heard.emplace_back(unit, index);
+        if (!ok || gain <= 0.01f) return;
         if (!may_start(game_data, index, unit, false)) return;
         const int group = game_data.sounds[std::size_t(index)].group;
         auto& channel = free_channel();
@@ -268,6 +274,7 @@ struct Audio {
                     std::uint64_t unit = 0) {
         const auto* snd = variant_row(game_data, index, variant);
         if (!snd) return;
+        if (unit && heard.size() < kHeardMost) heard.emplace_back(unit, index);
         const auto [screen_x, screen_y2] = d2d::rules::screen_offset(x - listener_x, y - listener_y);
         const auto mix = d2d::rules::sound_mix_pixels(std::clamp(snd->volume, 0, 255), snd->falloff, screen_x, screen_y2);
         if (!ok || !mix.audible || mix.volume <= 0 || !may_start(game_data, index, unit, true)) return;
