@@ -43,7 +43,13 @@ int preset_shrine(int id, Rng& unit_seed);
 // its stat; combat FUN_005839b0: Arg0 % of the attack rating as tohit (19)
 // and Arg1 damagepercent (25); stamina FUN_00583a70: its stamina filled,
 // staminarecoverybonus (28) 1000), by Code. `ar`: the player's rating.
+// The rating is shrine_rating's, not the panel's.
 std::vector<std::pair<int, int>> shrine_boost(const ShrineRow& shrine, int attack_rating);
+
+// The attack rating a combat shrine takes its percent of: the rating's base
+// (dexterity, the class's ToHitFactor and the flat stats), 0 with a throwing
+// potion in hand, `percent` more, and the ToHitFactor once more.
+int shrine_rating(int base, int percent, int to_hit_factor, bool potion);
 
 // FUN_0056e970 (0x56ea17..0x56ea3a): a curse state's duration (States.txt
 // curse = 1: booster shrines 6..15 and monster curses) against

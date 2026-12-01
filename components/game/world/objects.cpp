@@ -31,6 +31,7 @@
 #include <town_npcs.hpp>
 #include <uniques.hpp>
 #include <units.hpp>
+#include <wear.hpp>
 
 #include <algorithm>
 #include <array>
@@ -540,7 +541,14 @@ auto World::operate(int npc_index, std::uint32_t now_ms, int force ) -> void {  
         // its duration while negative values lengthen it, any prior 0x20 state is removed
         // (calling FUN_00583a40's stamina refill when a stamina shrine comes off) and the
         // new boost is installed.
-        if (auto boost = d2d::rules::shrine_boost(shrine, actor->player_combat.attack_rating); !boost.empty()) {
+        // ponytail: after a throw `ar_pct` still holds the throw mastery; FUN_00583840 hands Attack's node, so the melee one.
+        const auto& fighter = actor->player_combat;
+        const auto* held = d2d::rules::wielded_weapon(game_data->rules, actor->character.items);
+        const auto& item_info = game_data->rules.item_info;
+        const bool potion = held && item_info.contains(held->code) && item_info.at(held->code).type == "tpot";
+        const int class_index = std::clamp(actor->character.character_class, 0, 6);
+        const int rating = d2d::rules::shrine_rating(fighter.ar_base, fighter.ar_pct, game_data->class_gains[std::size_t(class_index)].to_hit, potion);
+        if (auto boost = d2d::rules::shrine_boost(shrine, rating); !boost.empty()) {
             if (shrine.code == 14) stat_values[kStamina] = stat_values[kMaxStamina];
             if (const auto frames = d2d::rules::curse_duration(shrine.duration, int(actor->psum[kCurseResistance]))) {
                 if (shrine_code(actor->boost.shrine) == 14) stat_values[kStamina] = stat_values[kMaxStamina];

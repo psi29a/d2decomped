@@ -117,7 +117,18 @@ object's spot (`FUN_006488c0` / `FUN_00648900`, or the static path's
   spot + (−6, 6), (−6, −6), (0, 6), (0, −6), (6, 6), (6, −6).
 - poison 22, `FUN_004bd360`: the same with row 48 (chokinggaspoition).
 
-d2d: `rules::shrine_boost` / `shrine_recharge` / `shrine_sound` /
+**The combat shrine's rating** (`FUN_005839b0` -> `FUN_00583840` with
+stat 0x13 -> `FUN_00583740`), not the panel's: `FUN_00622560` (tohit +
+(dexterity - 7) x 5 + the class's ToHitFactor, CharStats +0x3c), 0 when the
+weapon in hand (`FUN_0063bef0`) is a throwing potion (ItemTypes row 0x26);
+plus that times (the weapon's mastery for Attack, `FUN_00645830`, + stat
+0x77 + Attack's ToHit, 0) / 100; plus the ToHitFactor **again** (0x583823;
+bugs.md #145). The boost's tohit is Arg0 % of that. The exchanges move
+life in whole points (`FUN_00582940`: stat 6 >> 8) and mana in 256ths
+(`FUN_005829a0`). `tools/emu/shrine_stats.py` runs all three on 2,000 cases
+(2026-11-30); `tests/test_shrine_stats.cpp` checks d2d on the same.
+
+d2d: `rules::shrine_boost` / `shrine_rating` / `shrine_recharge` / `shrine_sound` /
 `shrine_state` / `shrine_reset_frames` (shrines.hpp), `World::operate` and
 its frame (the state's end, the reset, `UnitState::says`), the state's
 overlays through `player_states`, the message drawn in ingame.cpp.
