@@ -125,13 +125,15 @@ void boulder_checks(Range& range) {
     auto& fight = range.world.fight;
     fight.pending.clear();
     range.target(large->id);
-    assert(range.hit("moltenboulder", "Molten Boulder", 2));
+    const bool ended = range.hit("moltenboulder", "Molten Boulder", 2);
+    assert(ended);
     assert(!fight.pending.empty());
     fight.pending.clear();
     int knocked = 0;
     for (std::uint32_t seed = 1; seed <= 100; ++seed) {
         const auto& struck = range.target(plain->id);
-        assert(!range.hit("moltenboulder", "Molten Boulder", 2, seed * 7919));
+        const bool stopped = range.hit("moltenboulder", "Molten Boulder", 2, seed * 7919);
+        assert(!stopped);
         assert(struck.hit_points < 30000);
         knocked += int(struck.mode == "KB");
     }
