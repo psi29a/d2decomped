@@ -12,6 +12,7 @@
 #include <fight.hpp>
 #include <gamedata.hpp>
 #include <gamedata_load.hpp>
+#include <level_ids.hpp>
 #include <rules.hpp>
 #include <world.hpp>
 
@@ -45,6 +46,9 @@ int main() try {
     character.panel = panel_stats(*data, character.header, character.items, character.stats);
     World world(&*data, -1, -1);
     world.enter(character);
+    // FUN_005d0e90 skips FUN_0056b7e0 in town (0x5d0fd9): test outdoors in Blood Moor.
+    world.level = data->level(d2d::rules::level_ids::kBloodMoor);
+    world.fight.enter(world.level);
     d2d::rules::Rng rng{ 3 };
     const auto fallen = data->monsters.by_id.find("fallen1");
     assert(fallen != data->monsters.by_id.end());

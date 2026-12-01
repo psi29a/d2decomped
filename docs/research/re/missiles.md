@@ -1612,3 +1612,11 @@ Recheck:
 | `FUN_004d7fc0` | Keeps the missile only while its z lies between negative missile height and target-y; otherwise calls the missile remove helper. |
 | `FUN_004d8000` | During the first `0x6e` frames emits type-1 id-`0x255` children at the current point plus `(2,2)`, with count 8 before frame `0x32`, 5 through frame `0x4f`, and 1 thereafter. At frame 5 it calls `FUN_00476a80(4000,3000)`; every seventh frame calls `004d2990` for two additional effects. |
 | `FUN_004d8400` | On every other frame, computes a point by combining path coordinates, missile height and target-y, redirects the route to it, then advances the standard step. |
+
+## Redemption aura pulse — FUN_005d0e90 / FUN_005d0d70 / FUN_006456d0
+
+- **`FUN_005d0e90`** (`srvdofunc` 82): applies the `redemption` aura state on the caster (`FUN_0056b740`), then checks `FUN_0061ab00(FUN_00620bb0(caster))` (`0x5d0fd2..0x5d0fe0`): in town it returns 1 without walking or stepping `caster->seed`. Out of town it evaluates `aurarangecalc` (`+0x64`) and calls `FUN_0056b7e0` with `skill->aurafilter` (`+0x50`, Redemption = `4354 = 0x1102`: `kCorpses | kNotInTown | kMonsters`; `0` defaults to `0x583`), callback `FUN_005d0d70`, and **`check_no_aura = 1`** (`0x5d1004`), so monsters with MonStats `noAura` (`FUN_00457490(class, 0x1b)`) and any walk with `radius <= 0` (`0x56b80d`) are skipped before the callback runs.
+- **`FUN_005d0d70`** -> **`FUN_006456d0`**: checks `type == 1`, `mode == 0xC` (`DD`), `FUN_0063a770 == 0` (not already redeemed/used/shattered), and `FUN_004638a0(class, 7) != 0` (MonStats2 `corpseSel`). Only corpses passing all checks roll `FUN_0045c390(caster->seed, 100) < calc1`; on success restores `calc2 << 8` life and `calc3 << 8` mana (clamped to max), sets state `0x63` (`redeemed`), and clears unit flags `0x6`.
+
+Oracle: `tools/emu/redemption.py` (`PASS 12/12`, `MUTATION PASS 5/5`, frozen into `tests/redemption_cases.inc`).
+d2d: `Fight::aura_pulse` (`components/game/fight/missiles.cpp`), verified by `tests/game/test_redemption_pulse.cpp` and `tests/game/test_redemption.cpp`.
