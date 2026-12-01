@@ -417,6 +417,7 @@ auto Fight::update_fighters(std::uint32_t now_ms) -> void {
         // throw's line takes the throw mastery itself (PanelUnit::Thrown). Its stats are the same frame's.
         d2d::rules::Fighter panel_kick;
         auto panel_fighter = player_fighter(&panel_kick, &st_sum, &passives, nullptr, nullptr, true);
+        actor->attack_ar_pct = panel_fighter.ar_pct;
         panel_fighter.ar_base_bare = actor->player_combat.ar_base_bare;
         panel_unit.kick = &panel_kick;
         panel_unit.progressive_tohit = progressive_tohit();
