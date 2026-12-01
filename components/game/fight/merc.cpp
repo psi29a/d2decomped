@@ -380,6 +380,9 @@ auto Fight::merc_turn(std::uint32_t now_ms, float /* elapsed: a turn is a frame 
                 const d2d::rules::CalcEnv curse_env{ [](int) { return 0; }, [](int) { return 0; }, [](int) { return 0; }, actor->merc_st.level, nullptr };
                 for (const auto& [id, value] : curse_stats(actor->curses[1], curse_env)) if (id == d2d::d2s::kVelocityPercent) states_pct += value;
             }
+            // Its armor's and shield's own velocitypercent, as the player's (FUN_00557ab0; a monster unit wears it the same: tools/emu/item_speed.py).
+            for (const auto& item : actor->character.merc_items)
+                if (item.location == d2d::d2s::item_location::kEquipped) states_pct -= armor_speed(*game_data, item);
             const int velocity = type_info ? type_info->velocity : 6;
             const UnitState* foe = actor->merc_chase && actor->merc_target >= 0 ? &monsters[std::size_t(actor->merc_target)].unit : nullptr;
             const int frw = d2d::rules::effective_speed(int(merc_gear().sum[d2d::d2s::kFasterMoveVelocity]), 150);

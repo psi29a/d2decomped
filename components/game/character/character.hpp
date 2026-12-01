@@ -62,6 +62,8 @@ std::vector<d2d::d2s::ItemProp> set_props(const GameData& game_data, const std::
 // settle (FUN_0062ff70: `charm_short`), and usable: not broken (0x100) nor
 // short of its requirements (0x4000, rules::settle_requirements).
 bool gear_active(const d2d::d2s::Item& item);
+// How much an armor or shield slows its wearer (armor.txt speed: 0, 5 or 10); 0 for anything else.
+int armor_speed(const GameData& game_data, const d2d::d2s::Item& item);
 
 // Everything the character's gear gives: worn items (slots 1..10), what's
 // socketed in them, their set bonuses on, inventory charms.

@@ -346,6 +346,10 @@ auto Fight::update_fighters(std::uint32_t now_ms) -> void {
         actor->player_combat.sias += int(st_sum[kAttackRate]);   // SIAS, raw (FUN_00623f50 adds stat 68 as it is)
         actor->other_rate = 100 + int(st_sum[kOtherAnimRate]) + chill_rate(now_ms);   // FUN_00460bf0's 100, the lists', chill's -50 (FUN_0057af80)
         actor->player_combat.velocity_pct += int(st_sum[kVelocityPercent]);
+        // Each armor's and shield's own velocitypercent: minus its armor.txt speed (FUN_00557ab0, 0x557c18), on its wearer as
+        // a weapon's attackrate is (tools/emu/item_speed.py).
+        for (const auto& item : actor->character.items)
+            if (item.location == item_location::kEquipped && gear_active(item)) actor->player_combat.velocity_pct -= armor_speed(*game_data, item);
         for (const auto& passive : passives) if (passive.stat == kVelocityPercent && passive.itype.empty()) actor->player_combat.velocity_pct += passive.value;   // Increased Speed
         actor->player_combat.defense += int(actor->player_combat.defense * st_sum[kSkillArmorPercent] / 100);
         actor->player_combat.defense = std::max(int(actor->player_combat.defense + actor->player_combat.defense * st_sum[kArmorOverridePercent] / 100), 0);
