@@ -2114,17 +2114,18 @@ int main(int argc, char** argv) try {
             assert(!coop.fight.land(prey_index, { .hit = false }, true, now_ms, -4));
             assert(coop.fight.monsters[prey_index].struck_by == -4);
             // And on the player's melee blow (the strike's and Dragon
-            // Flight's kick), through damage reduction %, then flat: the
+            // Flight's kick), through flat DR then % DR in 256ths (FUN_0057c1e0): the
             // whole hero's, a weapon's DR too, even for a kick (pf_kick has
             // the weapon's stats off; FUN_0057c1e0 reads the unit's).
             const auto combat = coop.fight.actor->player_combat, kick = coop.fight.actor->pf_kick;
             coop.fight.actor->player_combat.dr_pct = 20; coop.fight.actor->player_combat.dr_flat = 3;
             coop.fight.actor->pf_kick.dr_pct = 0; coop.fight.actor->pf_kick.dr_flat = 0;
             const auto hurt = coop.fight.actor->self_hurt;
+            const auto want_thorns = std::int64_t(d2d::rules::reduce_fine(40 << 8, 20, 3));
             coop.fight.player_thorns(prey_index, { .hit = false });
             assert(coop.fight.actor->self_hurt == hurt);
             coop.fight.player_thorns(prey_index, { .hit = true });
-            assert(coop.fight.actor->self_hurt == hurt + (std::int64_t(40 * 80 / 100 - 3) << 8));
+            assert(coop.fight.actor->self_hurt == hurt + want_thorns);
             coop.fight.actor->self_hurt = hurt;
             // Dragon Flight through Fight::spot: beside the prey, the kick, and on
             // a landed kick the thorns through the whole hero's DR. The kick rolls
@@ -2141,7 +2142,7 @@ int main(int argc, char** argv) try {
                 const auto before = coop.fight.actor->self_hurt;
                 coop.fight.spot(*flight, now_ms, { .level = 1, .target = int(prey_index) });
                 const auto taken = coop.fight.actor->self_hurt - before;
-                assert(taken == 0 || taken == (std::int64_t(40 * 80 / 100 - 3) << 8));
+                assert(taken == 0 || taken == want_thorns);
                 landed += taken != 0;
             }
             assert(landed > 0);

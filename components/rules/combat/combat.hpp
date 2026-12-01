@@ -604,6 +604,11 @@ enum class Motion : std::uint8_t { standing, walking, running };
 // FUN_005a89a0); either missing rolls on `rng`.
 Taken monster_blow(const Fighter& defender, int dlvl, Motion motion, const MonStats& attacker, bool second_attack, Rng& rng,
                    bool missile = false, bool sure = false, bool exact = false, Rng* defender_rng = nullptr, Rng* damage_rng = nullptr);
+// Physical + optional single-element death blast (FUN_005a2620 Fire Enchanted,
+// FUN_005a3ef0 Suicide Minion) through FUN_0057c1e0: flat DR before % DR, MDR
+// before elemental resist and gear absorb, signed cross-field sum clamped once
+// at 0, and chill_length on chill_frames (FUN_0057c140 + FUN_0057bf80).
+Taken blast_damage(const Fighter& defender, int phys_fine, int elem_type, int elem_fine, int chill_frames = 0, bool prime_evil = false);
 
 
 // A kill's experience by the level difference, in 256ths.

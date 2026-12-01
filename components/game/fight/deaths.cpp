@@ -393,18 +393,12 @@ auto Fight::suicide_blast(Monster& monster, std::span<Foe> foes, std::uint32_t n
         const int low = monster.stats.a1_min, high = monster.stats.a1_max;
         const int pts = high > low ? low + monster.seed(high - low) : low;
         const int element = aip[0];
+        const int elem_type = element == 1 ? 0 : element >= 2 ? 2 : -1;
+        const int elem_fine = elem_type >= 0 ? pts << 8 : 0;
+        const int chill = element >= 2 ? element : 0;
         for (auto& foe : foes) {
             if (!blast_reaches(monster, foe, aip[3])) continue;
-            d2d::rules::Taken taken;
-            taken.hit = true;
-            taken.damage = std::max(pts * (100 - foe.fighter.dr_pct) / 100 - foe.fighter.dr_flat, 0);
-            if (element == 1) taken.damage += d2d::rules::resisted(pts, foe.fighter.res[0]);
-            else if (element >= 2) {
-                const int cold = d2d::rules::resisted(pts, foe.fighter.res[2]);
-                taken.damage += cold;
-                if (cold > 0) taken.chill_ticks = d2d::rules::resisted(element, foe.fighter.res[2]);
-            }
-            foe.take(taken, monster.id);
+            foe.take(d2d::rules::blast_damage(foe.fighter, pts << 8, elem_type, elem_fine, chill, monster.stats.prime_evil), monster.id);
         }
         const char* const look = element == 1 ? "suicidefireexplode" : element >= 2 ? "suicideiceexplode" : "suicidecorpseexplode";
         if (const auto found = game_data->missiles.find(look); found != game_data->missiles.end()) {
@@ -433,20 +427,17 @@ auto Fight::blast_reaches(const Monster& monster, const Foe& foe, int radius) co
 // difficulty + 4 subtiles; the corpse's guts (monstercorpseexplode).
 auto Fight::fire_blast(Monster& monster, std::span<Foe> foes, std::uint32_t now_ms) -> void {
         const auto [low, high] = d2d::rules::fire_blast(monster.stats.hit_points, monster.difficulty);
-        const int pts = (low + monster.seed(high - low)) * 64 / 256;   // FUN_005a2620: rand(high - low) on its seed (0x5a27d6)
+        const int fine = (low + monster.seed(high - low)) << 6;   // FUN_005a2620: rand(high - low) on its seed (0x5a27d6), << 6 at 0x5a2819
         for (auto& foe : foes) {
             if (!blast_reaches(monster, foe, monster.difficulty + 4)) continue;
-            d2d::rules::Taken taken;
-            taken.hit = true;
-            taken.damage = std::max(pts * (100 - foe.fighter.dr_pct) / 100 - foe.fighter.dr_flat, 0) + d2d::rules::resisted(pts, foe.fighter.res[0]);
-            foe.take(taken, monster.id);
+            foe.take(d2d::rules::blast_damage(foe.fighter, fine, 0, fine, 0, monster.stats.prime_evil), monster.id);
         }
         if (const auto found = game_data->missiles.find("monstercorpseexplode"); found != game_data->missiles.end()) {
             Missile x{ &found->second, monster.unit.x, monster.unit.y, 0, 0, 0, now_ms, now_ms + std::uint32_t(std::max(found->second.range, 1)) * 40, {} };
             x.visual_only = true;
             pending.push_back(std::move(x));
         }
-        d2d::log::info("{} explodes ({} fire, {} physical)", monster.npc.name, pts, pts);
+        d2d::log::info("{} explodes ({} fire, {} physical)", monster.npc.name, fine >> 8, fine >> 8);
     }
 
 auto Fight::killed(std::size_t monster_index, std::uint32_t now_ms, bool credit) -> void {
@@ -625,20 +616,20 @@ auto Fight::merc_strike(std::size_t target, const d2d::rules::Swing& swing, std:
         const bool landed = land(target, blow, false, now_ms, merc_foe_id());
         merc_blow = false;
         // A MonProp thorns monster's flat value back on the merc, a melee
-        // striker as the player is (FUN_005bf670), through its damage reduction.
-        if (landed && thorns > 0) actor->merc_hurt += std::max(thorns * (100 - fighter.dr_pct) / 100 - fighter.dr_flat, 0);
+        // striker as the player is (FUN_005bf670 -> FUN_0057c1e0: flat DR before % DR).
+        if (landed && thorns > 0) actor->merc_hurt += d2d::rules::reduce_fine(thorns << 8, fighter.dr_pct, fighter.dr_flat) >> 8;
     }
 
 // A MonProp thorns monster (stat 78, damagedinmelee func 6, FUN_005bf670):
 // its flat value back on the player's melee blow as physical damage, through
-// the striker's damage reduction (FUN_0057c6c0 -> FUN_0057c1e0, as a
-// monster's blow). The main strike and Dragon Flight's kick. FUN_0057c1e0
+// the striker's damage reduction (FUN_0057c6c0 -> FUN_0057c1e0: flat DR before
+// % DR, in 256ths). The main strike and Dragon Flight's kick. FUN_0057c1e0
 // reads the unit's full stats, so a kick's thorns go through the weapon's
 // damage reduction too: player_combat, not pf_kick.
 auto Fight::player_thorns(std::size_t target, const d2d::rules::Blow& blow) -> void {
         const auto& hero = actor->player_combat;
         if (const int thorns = monsters[target].props.thorns; blow.hit && thorns > 0)
-            actor->self_hurt += std::int64_t(std::max(thorns * (100 - hero.dr_pct) / 100 - hero.dr_flat, 0)) << 8;
+            actor->self_hurt += d2d::rules::reduce_fine(thorns << 8, hero.dr_pct, hero.dr_flat);
 }
 
 // A curse's damagepercent (Weaken) is in the blow before its roll: pet_swing's, or a Shadow's shadow_fighter.
@@ -670,9 +661,13 @@ auto Fight::pet_strike(Pet& pet, std::size_t target, const d2d::rules::Blow& blo
             if (const int slow = d2d::rules::item_slow(pet.slow, 1, victim.target(*game_data).special, boss, false, victim.boss == d2d::rules::Boss::superunique))
                 put_slow(*game_data, victim, slow, now_ms);
         }
-        // A MonProp thorns monster's flat value back on the pet (FUN_005bf670),
-        // a monster striker: through its own damage resist, as a monster's hit on a monster.
-        if (landed && thorns > 0) pet_hurt(pet, d2d::rules::resisted(thorns, pet.monster.target(*game_data).res[0]), now_ms);
+        // A MonProp thorns monster's flat value back on the pet (FUN_005bf670 -> FUN_0057c1e0),
+        // through its physical resistance including active buffs/curses (Fade, Amplify Damage, Decrepify).
+        if (landed && thorns > 0) {
+            const int dr_pct = std::max(pet.monster.target(*game_data).res[0] + pet_buff_stat(pet, d2d::d2s::kDamageResist), -100);
+            const int fine = d2d::rules::reduce_fine(thorns << 8, dr_pct, 0);
+            pet_hurt(pet, fine >> 8, now_ms, 0, false, fine & 255);
+        }
     }
 
 }  // namespace d2d::game
