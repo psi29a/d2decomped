@@ -44,6 +44,15 @@ inline constexpr std::string_view language_chat_font_folder(int id) {
     return id == 12 ? "KOR" : language_font_folder(id);
 }
 
+// Whether a font finds its glyphs by FUN_00501690's binary search (true)
+// or LAB_00501650's index (false): FUN_00502c60 gives ids 0..5 and 12 the
+// index, the rest the search; with id 12 (DAT_00841ec6) d2d_set_font
+// (FUN_00502ef0) gives font 0xd, FontInGameChat (from KOR), the search.
+inline constexpr bool language_glyph_search(int id, bool chat_font) {
+    if (id == 12) return chat_font;
+    return id >= 6;
+}
+
 // Where FUN_0042fd10 looks when the language's own folder lacks a file.
 inline constexpr std::string_view language_fallback_code(int id) {
     return id == 0 ? "CHI" : "ENG";

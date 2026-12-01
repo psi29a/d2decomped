@@ -20,10 +20,12 @@
 
 namespace {
 
-// A .tbl: "Woo!\x01", 7 header bytes, then 14-byte records {code, _, width, height, ...}.
-auto font_with(const std::vector<std::pair<std::uint16_t, std::uint8_t>>& glyphs) -> d2d::font::Font {
+// A .tbl: "Woo!\x01", 7 header bytes (+8 the record count), then 14-byte records {code, _, width, height, ...}.
+auto font_with(const std::vector<std::pair<std::uint16_t, std::uint8_t>>& glyphs, bool search) -> d2d::font::Font {
     std::vector<std::byte> bytes{ std::byte{ 'W' }, std::byte{ 'o' }, std::byte{ 'o' }, std::byte{ '!' }, std::byte{ 1 } };
     bytes.resize(12);
+    bytes[8] = std::byte(glyphs.size() & 0xff);
+    bytes[9] = std::byte(glyphs.size() >> 8);
     for (const auto& [code, width] : glyphs) {
         const std::size_t offset = bytes.size();
         bytes.resize(offset + 14);
@@ -32,7 +34,9 @@ auto font_with(const std::vector<std::pair<std::uint16_t, std::uint8_t>>& glyphs
         bytes[offset + 3] = std::byte(width);
         bytes[offset + 4] = std::byte{ 10 };
     }
-    return d2d::font::Font(bytes, d2d::dc6::Sprite{});
+    d2d::font::Font font(bytes, d2d::dc6::Sprite{});
+    font.search_glyphs(search);
+    return font;
 }
 
 }  // namespace
@@ -66,7 +70,7 @@ int main() try {
     assert(unit_at(d2d::tbl::kColourLead, 0).unit == 0xff && unit_at(d2d::tbl::kColourLead, 0).length == 2);
 
     // A font measures by unit: Polish U+0105 and Cyrillic U+0416 find their records; é (0xe9) the Latin one.
-    const auto font = font_with({ { 'a', 3 }, { 0xe9, 4 }, { 0x105, 5 }, { 0x416, 7 } });
+    const auto font = font_with({ { 'a', 3 }, { 0xe9, 4 }, { 0x105, 5 }, { 0x416, 7 } }, true);
     assert(font.measure("a\xc4\x85") == 8);
     assert(font.measure("\xd0\x96\xd0\x96") == 14);
     assert(font.measure("\xc3\xa9") == 4 && font.measure("\xe9") == 4);   // UTF-8 or a raw byte, one glyph
@@ -75,6 +79,22 @@ int main() try {
     const auto rows = d2d::font::text_box_rows("\xd0\x96\xd0\x96\xd0\x96\xd0\x96", 0, 100, 20, 200, 10,
                                                [&](std::string_view line) { return font.measure(line); }, 0, 0, 4, 0);
     assert(rows.size() == 2 && rows[0].text == "\xd0\x96\xd0\x96" && rows[1].text == "\xd0\x96\xd0\x96");
+
+    // The finders. LAB_00501650 (Latin): a code up to 0xff is the record at that index, any other record 0.
+    std::vector<std::pair<std::uint16_t, std::uint8_t>> latin_records;
+    for (int code = 0; code < 256; ++code) latin_records.emplace_back(std::uint16_t(code), std::uint8_t(code % 7 + 1));
+    const auto latin = font_with(latin_records, false);
+    assert(latin.find('A') == latin.find(0x41) && latin.find('A')->code == 'A');
+    assert(latin.find(0x105)->code == 0 && latin.find(0xffff)->code == 0);
+    // FUN_00501690: a binary search by code over the header's count; a miss is record 31.
+    std::vector<std::pair<std::uint16_t, std::uint8_t>> wide_records;
+    for (int index = 0; index < 40; ++index) wide_records.emplace_back(std::uint16_t(0x400 + index * 3), std::uint8_t(index + 1));
+    const auto wide = font_with(wide_records, true);
+    assert(wide.find(0x400)->code == 0x400 && wide.find(0x400 + 39 * 3)->code == 0x400 + 39 * 3 && wide.find(0x41b)->code == 0x41b);
+    assert(wide.find(0x401)->code == 0x400 + 31 * 3 && wide.find('a')->code == 0x400 + 31 * 3);
+    // Fewer than 32 records: a miss has no record 31.
+    const auto short_font = font_with({ { 0x400, 2 } }, true);
+    assert(short_font.find(0x401) == nullptr && short_font.find(0x400)->code == 0x400);
 
     std::printf("test_text_units: ok\n");
     return 0;

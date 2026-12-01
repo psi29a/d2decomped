@@ -34,6 +34,13 @@ int main() try {
         assert(language_chat_font_folder(id) == (id == 12 ? "KOR" : kFonts[id]));
     }
 
+    // The glyph finder: LAB_00501650's index for 0..5 and 12 (but 12's FontInGameChat), FUN_00501690's
+    // search for the rest (FUN_00502c60, d2d_set_font).
+    for (int id = 0; id < 14; ++id) {
+        assert(language_glyph_search(id, false) == (id >= 6 && id != 12));
+        assert(language_glyph_search(id, true) == (id >= 6));
+    }
+
     // FUN_0042fd10's second folder.
     assert(language_fallback_code(0) == "CHI");
     for (int id = 1; id < 14; ++id) assert(language_fallback_code(id) == "ENG");

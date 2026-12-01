@@ -129,10 +129,6 @@ namespace {
 
 // data\local\FONT\<folder>\<name> (FUN_00502c60, FUN_005013a0) and
 // data\local\UI\<code>\ (FUN_00525260 mode 0), for the install's language.
-// ponytail: a font finds a glyph by its code (d2d's text is UTF-8 of the
-// 16-bit units, tbl text_units.hpp) and skips a code it lacks; game.exe's
-// finders draw a record there: LAB_00501650 (Latin) record 0 for a code
-// over 0xff, FUN_00501690 (the binary search) record 31.
 std::string font_path(const Scene& scene, std::string_view name, std::string_view ext) {
     const auto folder = name == "fontingamechat" ? game::language_chat_font_folder(scene.language)
                                                  : game::language_font_folder(scene.language);
@@ -143,8 +139,11 @@ std::string ui_path(const Scene& scene, std::string_view rest) {
     return std::format(R"(data\local\UI\{}\{})", game::language_code(scene.language), rest);
 }
 
+// Each with the language's glyph finder (FUN_00502c60, d2d_set_font).
 d2d::font::Font read_font(const Scene& scene, const d2d::mpq::Stack& mpqs, std::string_view name) {
-    return d2d::font::Font(mpqs.read(font_path(scene, name, "tbl")), d2d::dc6::Sprite(mpqs.read(font_path(scene, name, "dc6"))));
+    d2d::font::Font font(mpqs.read(font_path(scene, name, "tbl")), d2d::dc6::Sprite(mpqs.read(font_path(scene, name, "dc6"))));
+    font.search_glyphs(game::language_glyph_search(scene.language, name == "fontingamechat"));
+    return font;
 }
 
 std::optional<d2d::font::Font> try_font(const Scene& scene, const d2d::mpq::Stack& mpqs, std::string_view name) {
@@ -152,7 +151,9 @@ std::optional<d2d::font::Font> try_font(const Scene& scene, const d2d::mpq::Stac
     if (!bytes) return std::nullopt;
     auto sheet_bytes = mpqs.try_read(font_path(scene, name, "dc6"));
     if (!sheet_bytes) return std::nullopt;
-    return d2d::font::Font(*bytes, d2d::dc6::Sprite(*sheet_bytes));
+    d2d::font::Font font(*bytes, d2d::dc6::Sprite(*sheet_bytes));
+    font.search_glyphs(game::language_glyph_search(scene.language, name == "fontingamechat"));
+    return font;
 }
 
 // Stock's individual UI loads use FUN_004520c0: prefix DATA\\GLOBAL\\UI\\,

@@ -64,8 +64,8 @@ int main() try {
 
     std::printf("measure(\"Hello\") = %d px\n", width);
 
-    // A missing code returns nullptr.
-    assert(font.find(0xFFFF) == nullptr);
+    // A code over 0xff draws record 0 (the Latin finder, LAB_00501650).
+    assert(font.find(0xFFFF) == font.find(0) && font.find(0)->code == 0);
 
     // The button label fonts' .tbl heights (byte 10, FUN_00501a40), and
     // their multiply draw (mode 4): onto white it is the plain draw, onto

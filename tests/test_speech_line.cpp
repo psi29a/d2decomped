@@ -37,9 +37,12 @@ d2d::font::Font tall_glyph() {
     std::vector<std::byte> metrics(26);
     metrics[0] = std::byte{'W'}; metrics[1] = std::byte{'o'};
     metrics[2] = std::byte{'o'}; metrics[3] = std::byte{'!'}; metrics[4] = std::byte{1};
+    metrics[8] = std::byte{1};   // found by FUN_00501690's search (the Latin finder indexes 0..0xff)
     metrics[10] = std::byte{2}; metrics[12] = std::byte{'A'};
     metrics[15] = std::byte{2}; metrics[16] = std::byte{2};
-    return d2d::font::Font(metrics, d2d::dc6::Sprite(sprite));
+    d2d::font::Font font(metrics, d2d::dc6::Sprite(sprite));
+    font.search_glyphs(true);
+    return font;
 }
 
 }  // namespace
