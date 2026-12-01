@@ -17,8 +17,21 @@ descriptive, chosen by the agent that traced them, not game symbols.
 
 | Address | Name | Reading | d2d |
 |---|---|---|---|
+| `FUN_0042e600` | `sevt_word_store` | stdcall `ret 0x4`: one stack argument and a pointer in ECX; stores the low 16 bits of the argument into `*ECX` (`MOV CX,word ptr [EBP+0x8]`; `MOV word ptr [EAX],CX`). The return value is not set. No callers in the image (XrefsTo: 0) | no counterpart |
 | `FUN_0042fa20` | `sevt_connect_aborted_set` | No arguments, no frame, no lock: `MOV dword ptr [0x0077932c],0; RET`; zeroes the global that `FUN_0042fa30` reads. One call site: `0x43bfb0` inside `FUN_0043bf60` | no counterpart |
 | `FUN_0042fa30` | `sevt_connect_aborted_get` | No arguments, no frame, no lock: `MOV EAX,[0x0077932c]; RET`; returns the dword at `0x77932c`. Two call sites: `0x43b85f` (the `ret 4` routine at `0x43b850`, which tests the result with `TEST EAX,EAX; JNE`) and `0x43c053` (inside `FUN_0043bf60`) | no counterpart |
+
+## `FUN_0042e600` (`sevt_word_store`)
+
+Seven instructions: `PUSH EBP; MOV EBP,ESP; MOV EAX,ECX; MOV CX,word ptr
+[EBP+0x8]; MOV word ptr [EAX],CX; POP EBP; RET 0x4`.  The pointer is in ECX and
+the value is the first stack argument, read as a 16-bit word.  Only the low
+16 bits are stored; the two bytes after the word are not written.  No callers
+in the image (XrefsTo: 0).
+
+The oracle gives it a fresh heap word and a random 32-bit argument and checks
+that the word equals the low 16 bits of the argument.  A second heap word is the
+decoy, so a model that stores to the wrong pointer is caught.
 
 ## `FUN_0042fa20` (`sevt_connect_aborted_set`)
 

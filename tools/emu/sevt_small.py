@@ -4,7 +4,7 @@
 Run: cd tools/emu && .venv/bin/python sevt_small.py --exe /path/to/game.exe --mutation-check
 (no shebang; the sha256 of the exe is checked)
 
-# gaps-runs: FUN_0042fa30 FUN_0042fa20
+# gaps-runs: FUN_0042fa30 FUN_0042fa20 FUN_0042e600
 
 Tiny `SOURCE/SEVT.CPP` functions, read from the disassembly and run on
 game.exe's own code:
@@ -16,6 +16,10 @@ game.exe's own code:
   * FUN_0042fa20 sevt_connect_aborted_set: no arguments, no frame, no lock;
     `MOV dword ptr [0x0077932c],0; RET` zeroes the same global.  One call
     site: `0x43bfb0` inside `FUN_0043bf60`.
+  * FUN_0042e600 sevt_word_store: stdcall `ret 0x4`; one stack argument and a
+    pointer in ECX.  It stores the low 16 bits of the argument into `*ECX`
+    (`MOV CX,word ptr [EBP+0x8]`; `MOV word ptr [EAX],CX`); the return value
+    is not set.  No callers in the image (XrefsTo: 0).
 
 Every case uses fresh random values (a few fixed edge cases come first where a
 random value would almost never reach a branch).  The function runs on game.exe
@@ -45,10 +49,12 @@ M32 = 0xFFFFFFFF
 ROWS = [
     ("connect_aborted_get", 0x42FA30, "get", 0, 0x77932C, 0x7792F8),
     ("connect_aborted_set", 0x42FA20, "set", 0, 0x77932C, 0x7792F8),
+    ("word_store", 0x42E600, "ptr_set", 0, 0, 0),
 ]
 MUTS = {
     "get": ("wrong_global", "return_zero"),
     "set": ("nonzero", "wrong_global"),
+    "ptr_set": ("wrong_ptr", "zero", "high_word"),
 }
 
 
@@ -129,9 +135,41 @@ def run_set(rig, row, inputs, mutation):
     return got, want
 
 
+def fixed_ptr_set():
+    # (arg, word at the pointer)
+    return [(0, 0), (1, 0), (M32, M32 & 0xFFFF), (0x80000000, 0), (0x12345678, 0xBEEF)]
+
+
+def random_ptr_set(rng):
+    return (rng.getrandbits(32), rng.getrandbits(16))
+
+
+def run_ptr_set(rig, row, inputs, mutation):
+    """Store through a fresh heap word, with a decoy word beside it."""
+    name, func, kind, pops, global_addr, decoy_addr = row
+    arg, ptr_val = inputs
+    machine = rig.machine
+    ptr = machine.alloc(4)
+    decoy = machine.alloc(4)
+    machine.w32(ptr, ptr_val)
+    machine.w32(decoy, (ptr_val + 1) & 0xFFFF)
+    rig.run(func, pops, ptr, arg)
+    got = machine.r16(ptr)
+    if mutation == "wrong_ptr":
+        want = ptr_val                     # bug: the write went to the decoy
+    elif mutation == "zero":
+        want = 0
+    elif mutation == "high_word":
+        want = (arg >> 16) & 0xFFFF        # bug: the high half is stored
+    else:
+        want = arg & 0xFFFF
+    return got, want
+
+
 KINDS = {
     "get": (fixed_get, random_get, run_get),
     "set": (fixed_set, random_set, run_set),
+    "ptr_set": (fixed_ptr_set, random_ptr_set, run_ptr_set),
 }
 
 
