@@ -111,3 +111,7 @@ CYR for RUS, else LATIN.
   glyphs' height, and the lift (`DAT_0072e008`) isn't used.
 - Not ported: `default.map` and `CMD\<code>\default.key` (d2d keeps its own defaults).
   Chat goes as UTF-8 bytes (the ponytail at `d2d::net::d2gs::c2s::chat`).
+- The id goes in the join's 0x68 (+0x14, `0x477fab`) and each chat's 0x15
+  (+2, `0x7bb5dc`, which `FUN_0047b090` sets from `FUN_00525150` as the
+  game starts), and a player's overhead text in language 6, 7, 9 or 0xc
+  is drawn by `FUN_0049e280`'s check against it.

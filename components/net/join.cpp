@@ -48,7 +48,7 @@ auto valid_join_name(std::string_view name) -> bool {
     return true;
 }
 
-auto JoinSession::create(const d2gs::ExeTables& tables, std::vector<std::uint8_t> save) -> std::expected<JoinSession, std::string> {
+auto JoinSession::create(const d2gs::ExeTables& tables, std::vector<std::uint8_t> save, std::uint8_t language) -> std::expected<JoinSession, std::string> {
     if (save.size() < 0x2c || d2gs::read_u32(save, 0) != 0xaa55aa55) return std::unexpected("not a .d2s save");
     if (save.size() > kMaxSave) return std::unexpected("save over 0x1fff bytes: the host can't take it");
     auto huffman = d2gs::Huffman::build(tables.lengths);
@@ -58,6 +58,7 @@ auto JoinSession::create(const d2gs::ExeTables& tables, std::vector<std::uint8_t
     JoinSession session(*huffman, tables.s2c_sizes);
     session.name_ = std::string(name);
     session.character_class_ = save[0x28];
+    session.language_ = language;
     session.save_ = std::move(save);
     return session;
 }
@@ -81,7 +82,7 @@ auto JoinSession::handle(const Bytes& packet, std::vector<Bytes>& to_send) -> vo
     switch (packet[0]) {
     case 0xaf:   // the host's hello, raw: the join and the whole save at once
         if (state_ == JoinState::Connecting) {
-            to_send.push_back(d2gs::c2s::join_request(character_class_, name_));
+            to_send.push_back(d2gs::c2s::join_request(character_class_, name_, language_));
             for (auto& chunk : d2gs::c2s::save_chunks(save_)) to_send.push_back(std::move(chunk));
             state_ = JoinState::Uploading;
         }

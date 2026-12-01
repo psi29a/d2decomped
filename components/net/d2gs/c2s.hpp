@@ -22,7 +22,8 @@ inline constexpr std::size_t kJoinSize = 37;
 inline constexpr std::size_t kSaveChunk = 0xff;      // the bytes of the save in one 0x6c
 
 // 0x68 (FUN_00477f70, layout at 0x477f76). The dword at +1 and the two at
-// +0xc / +0x10 aren't checked by a TCP host, so they go out as 0.
+// +0xc / +0x10 aren't checked by a TCP host, so they go out as 0. +0x14 is
+// the install's language (FUN_00525150, 0x477fab).
 inline auto join_request(int character_class, std::string_view name, std::uint8_t language = 0) -> Bytes {
     Bytes out;
     put_u8(out, 0x68);
@@ -87,7 +88,8 @@ inline auto swap_weapons() -> Bytes { return { 0x60 }; }
 // 0x28 type 6, then 0x29).
 inline auto update_quests() -> Bytes { return { 0x40 }; }
 
-// 0x15: chat (54a5d0): +1 type (1: to all), +2 language, the message,
+// 0x15: chat (54a5d0): +1 type (1: to all), +2 language (0x7bb5dc, which
+// FUN_0047b090 sets from FUN_00525150 as the game starts), the message,
 // NUL, a whisper's target, NUL, then a count byte and that many more
 // (FUN_0052bc20 sizes it so; without the count the host takes the next
 // packet's first byte for it, seen live 2026-10-17). The host sends it on
@@ -99,8 +101,8 @@ inline auto update_quests() -> Bytes { return { 0x40 }; }
 // its first 255 bytes; game.exe's are narrow bytes a receiver widens as
 // ANSI (FUN_0049e280), so a letter past 0x7f reads differently on a
 // game.exe client. How game.exe narrows its typed wchar text isn't traced.
-inline auto chat(std::string_view message, std::string_view target = {}) -> Bytes {
-    Bytes out{ 0x15, std::uint8_t(target.empty() ? 1 : 2), 0x00 };
+inline auto chat(std::string_view message, std::string_view target = {}, std::uint8_t language = 0) -> Bytes {
+    Bytes out{ 0x15, std::uint8_t(target.empty() ? 1 : 2), language };
     for (const char letter : message.substr(0, 255)) put_u8(out, std::uint8_t(letter));
     put_u8(out, 0);   // the message's end
     for (const char letter : target.substr(0, 0x31)) put_u8(out, std::uint8_t(letter));

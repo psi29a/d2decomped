@@ -44,10 +44,11 @@ struct JoinStep {
 
 class JoinSession {
 public:
-    // The character comes from its save (name +0x14, class +0x28).
+    // The character comes from its save (name +0x14, class +0x28);
+    // `language` is the install's (FUN_00525150), the 0x68's +0x14.
     // Refuses a save over 0x1fff bytes: a chunk past the host's buffer
     // kills the host process (net-join.md "Risks").
-    static auto create(const d2gs::ExeTables& tables, std::vector<std::uint8_t> save) -> std::expected<JoinSession, std::string>;
+    static auto create(const d2gs::ExeTables& tables, std::vector<std::uint8_t> save, std::uint8_t language = 0) -> std::expected<JoinSession, std::string>;
 
     auto receive(std::span<const std::uint8_t> received, std::uint32_t now_ms) -> JoinStep;
     // The ping when one is due (InGame, 5 s apart); empty otherwise.
@@ -72,6 +73,7 @@ private:
     Bytes save_;
     std::string name_;
     int character_class_ = 0;
+    std::uint8_t language_ = 0;
     JoinState state_ = JoinState::Connecting;
     std::uint32_t refused_reason_ = 0;
     std::string desync_reason_;

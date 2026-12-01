@@ -1823,7 +1823,8 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                         std::vector<std::array<std::uint8_t, 16>> monster_parts;
                         for (const auto& type_info : scene->monsters.types) monster_parts.push_back(type_info.choices);
                         auto joined = NetGame::join(g_join_host, g_game_exe, std::move(save), log_path, 10000,
-                                                    scene->item_tables ? &*scene->item_tables : nullptr, g_autoparty, std::move(send_bits), std::move(monster_parts));
+                                                    scene->item_tables ? &*scene->item_tables : nullptr, g_autoparty, std::move(send_bits), std::move(monster_parts),
+                                                    std::uint8_t(scene->language));
                         if (!joined) {
                             d2d::log::error("join failed: {}", joined.error().what);
                             csu.popup = join_error_text(*scene, joined.error(), header.expansion());

@@ -774,10 +774,8 @@ ids).
   glyph that fits, one glyph if it is over. A line that ends on the last
   unit (the index walks to the length) is followed by an empty line; a
   remainder that fits, including the early whole-string return, is not.
-  d2d's box does this for bytes and takes the language id (0 when the
-  caller leaves it unset). A byte is below 256, so ids 6, 8 and 9 apply
-  the ASCII letter and digit tests only. The code points above 255 are
-  not applied. The shrink at `0x502b60` repeats that search
+  d2d's box does this over the text's 16-bit units (tbl `text_units.hpp`)
+  with the install's language id, the code points above 255 included. The shrink at `0x502b60` repeats that search
   when the saved width is still over the limit; the first search stores
   a width that already fits before the walk back, so that path is not
   taken.
@@ -1092,7 +1090,7 @@ With the framing right, the host's 0x26 comes back to the sender too.
 | 51 hotkey | 9 | u32 (hotkey << 16, bit 15 left, skill), u32 item id | `54c870` | none |
 | 4f click button | 7 | u16 button, u16, u16 | `54c7c0` | a trade's (`FUN_004b8730`..`FUN_004b9110`): 2 decline / cancel, 3 accept the request, 4 accept (our gold high, low), 7 take it back, 8 our gold |
 | 5d / 5e party | 7 / 6 | | `FUN_005a6000` | none |
-| 14 / 15 overhead / chat | var | u8 type, u8 language, message\0, target\0, u8 n, n bytes | `54a290` / `54a5d0` | d2d's chat line: `c2s::chat`, type 1, n 0 |
+| 14 / 15 overhead / chat | var | u8 type, u8 language, message\0, target\0, u8 n, n bytes | `54a290` / `54a5d0` | d2d's chat line: `c2s::chat`, type 1, the install's language, n 0 |
 | 6d ping | 13 | u32 tick, u32 (`FUN_0044ce70` >> 1), u32 checksum | system | **none** (the host expects it, at most every 5 s) |
 
 ## What the client does itself
