@@ -1334,7 +1334,11 @@ auto Fight::shrine_potion_burst(Missile& missile, std::uint32_t now_ms) -> void 
 // last one's are kept as they were; nothing in flight follows.
 // Its monsters come as its rooms come into play (rooms_up).
 auto Fight::enter(const Level* destination) -> void {
-        if (in_town(destination) || destination == mon_level) return;
+        if (in_town(destination)) {
+            actor->hit_records.drop_self(player_key());   // FUN_00553570 -> FUN_0057c980: drop records on entering town
+            return;
+        }
+        if (destination == mon_level) return;
         if (mon_level) kept[mon_level] = std::move(monsters);
         monsters.clear();
         if (const auto found = kept.find(destination); found != kept.end()) {

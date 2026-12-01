@@ -236,7 +236,20 @@ int main() try {
         assert(actor.hit_records.find({ 0, actor.id }, { 1, mon_id }) != nullptr);
 
         // Changing areas invokes HitRecords::drop_self (FUN_00553570 -> FUN_0057c980),
-        // releasing any records retained across successful Conversions.
+        // releasing any records retained across successful Conversions (both town round-trips
+        // and transitions to another outdoor level).
+        Level town;
+        town.id = 1;                                              // Rogue Encampment (town)
+        town.ds1 = d2d::ds1::Map(16, 16, 1, 1);
+        town.walk.assign(80 * 80, 0);
+        fight.enter(&town);
+        assert(actor.hit_records.nodes.empty());
+        fight.enter(&open);
+        assert(actor.hit_records.nodes.empty());
+
+        // Also verify clearing on transition to another non-town level.
+        actor.hit_records.add({ 0, actor.id }, { 1, mon_id }, Fight::Hero::BuiltBlow{});
+        assert(!actor.hit_records.nodes.empty());
         Level other;
         other.id = 2;
         other.ds1 = d2d::ds1::Map(16, 16, 1, 1);
