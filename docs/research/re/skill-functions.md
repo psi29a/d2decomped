@@ -218,3 +218,12 @@ its cltdofunc is blank. The client's corpse bursts never play (bugs.md 138).
 
 Re-check: `python3 tools/ghidra/fn.py <address>` for any row; the table
 slots and counts with a dword read of game.exe at the addresses above.
+
+## Charge-up area-hit release — FUN_005d3e80 / FUN_005d3da0 / FUN_005d3cb0
+
+- **`FUN_005d3e80`** (`srvdofunc` 38 / `srvprgfunc` 38, Fists of Fire & Blades of Ice charge 2): obtains target subtile `(target_x, target_y)` via `FUN_0056d2c0`, evaluates `prgcalc[clamp(charge, 1, 3) - 1]` via `FUN_005d3da0`, and falls back to `aurarangecalc` (`+0x64`) when `0` (`0x5d3efd..0x5d3f0e`).
+- Builds **one** 0x70-byte damage record on `caster->seed` before the walk (`FUN_00681ef0`, `FUN_0056e170`, `FUN_0056e0c0`, setting `dmg_flags |= 1` and `result_flags |= 1`), even when `radius <= 0`.
+- Calls `FUN_0056b7e0` with `skill->aurafilter` (`+0x50`: Blades of Ice `34571 = 0x870B`, including `kEnemies` and `kClearLine` traced from caster at `0x56b65b`; Fists of Fire `0 -> 0x583` default), integer-subtile `FUN_006492a0` around `(target_x, target_y)` (stopping on `radius <= 0`, `0x56b80d`), and callback **`FUN_005d3cb0`**, which copies that single 0x70-byte record per target into `FUN_0056b9c0` -> `FUN_0057c6c0` (whose hostility check `0x57c6d5` rejects allies when `dmg_flags & 0x1000 == 0`).
+
+Oracle: `tools/emu/release_area_hit.py` (`PASS 12/12`, `MUTATION PASS 5/5`, frozen into `tests/release_area_hit_cases.inc`).
+d2d: `Fight::prg` (`kReleaseAreaHit`, `components/game/fight/states.cpp`), verified by `tests/game/test_release_area_hit.cpp`.
