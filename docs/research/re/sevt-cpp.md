@@ -18,6 +18,7 @@ descriptive, chosen by the agent that traced them, not game symbols.
 | Address | Name | Reading | d2d |
 |---|---|---|---|
 | `FUN_00426ae0` | `sevt_arg_or_ecx4` | stdcall `ret 0x4`: one stack argument and a register in ECX; returns the argument when it is non-zero, else ECX + 4 (`MOV EAX,[EBP+0x8]`; `TEST EAX,EAX`; `JNE` over `LEA EAX,[ECX+0x4]`). No callers in the image (XrefsTo: 0) | no counterpart |
+| `FUN_00426bb0` | `sevt_read_pos` | stdcall `ret 0x4`: one stack argument and a register in ECX; let base be the argument when it is non-zero, else ECX + 4; returns the dword at `base + 4` when it is positive as a signed value, else 0 (`SETLE CL; SUB ECX,1; AND EAX,ECX`). No callers in the image (XrefsTo: 0) | no counterpart |
 | `FUN_0042e600` | `sevt_word_store` | stdcall `ret 0x4`: one stack argument and a pointer in ECX; stores the low 16 bits of the argument into `*ECX` (`MOV CX,word ptr [EBP+0x8]`; `MOV word ptr [EAX],CX`). The return value is not set. No callers in the image (XrefsTo: 0) | no counterpart |
 | `FUN_0042fa20` | `sevt_connect_aborted_set` | No arguments, no frame, no lock: `MOV dword ptr [0x0077932c],0; RET`; zeroes the global that `FUN_0042fa30` reads. One call site: `0x43bfb0` inside `FUN_0043bf60` | no counterpart |
 | `FUN_0042fa30` | `sevt_connect_aborted_get` | No arguments, no frame, no lock: `MOV EAX,[0x0077932c]; RET`; returns the dword at `0x77932c`. Two call sites: `0x43b85f` (the `ret 4` routine at `0x43b850`, which tests the result with `TEST EAX,EAX; JNE`) and `0x43c053` (inside `FUN_0043bf60`) | no counterpart |
@@ -35,6 +36,25 @@ The oracle runs it with a random argument and a random ECX and compares EAX with
 so a few fixed cases (argument 0 with several ECX values, argument 1) come
 first; they are what make the `always_arg`, `always_ecx4`, `wrong_offset` and
 `wrong_test` mutants catchable.
+
+## `FUN_00426bb0` (`sevt_read_pos`)
+
+Fourteen instructions: `PUSH EBP; MOV EBP,ESP; MOV EAX,[EBP+0x8]; TEST EAX,EAX;
+JNE 0x426bbd; LEA EAX,[ECX+0x4]; MOV EAX,[EAX+0x4]; XOR ECX,ECX; TEST EAX,EAX;
+SETLE CL; SUB ECX,1; AND EAX,ECX; POP EBP; RET 0x4`.  The first stack argument is
+the base when it is non-zero, else the base is ECX + 4.  The dword at `base + 4`
+is read into EAX.  `SETLE CL` sets CL to 1 when that value is less than or equal
+to zero (signed) and to 0 otherwise; `SUB ECX,1` then gives 0 or 0xffffffff, and
+`AND EAX,ECX` keeps the value when it is positive and gives 0 otherwise.  So the
+result is the signed value clamped to non-negative (zero stays zero).  No side
+effects.  No callers in the image (XrefsTo: 0).
+
+The oracle builds two heap buffers, runs both base paths (a non-zero argument
+that points at the first buffer, and a zero argument with ECX + 4 pointing at the
+second), and writes random words at `base + 4` and random guard words at
+`base + 0`.  The fixed cases (positive, negative, zero, 0x7fffffff, 0x80000000 on
+both paths) are what make the `wrong_offset`, `no_pos`, `wrong_base` and
+`always_zero` mutants catchable.
 
 ## `FUN_0042e600` (`sevt_word_store`)
 

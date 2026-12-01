@@ -4,7 +4,7 @@
 Run: cd tools/emu && .venv/bin/python sevt_small.py --exe /path/to/game.exe --mutation-check
 (no shebang; the sha256 of the exe is checked)
 
-# gaps-runs: FUN_0042fa30 FUN_0042fa20 FUN_0042e600 FUN_00426ae0 FUN_004303e0
+# gaps-runs: FUN_0042fa30 FUN_0042fa20 FUN_0042e600 FUN_00426ae0 FUN_004303e0 FUN_00426bb0
 
 Tiny `SOURCE/SEVT.CPP` functions, read from the disassembly and run on
 game.exe's own code:
@@ -30,6 +30,11 @@ game.exe's own code:
     else `XOR AL,AL`.  Only AL is written, so on the fail path the rest of EAX
     is what `MOV AX` left: the input's bits 8..15 in AH, and whatever EAX held
     in bits 16..31.  No callers in the image (XrefsTo: 0).
+  * FUN_00426bb0 sevt_read_pos: stdcall `ret 0x4`; one stack argument and a
+    register in ECX.  Let base be the argument when it is non-zero, else
+    ECX + 4; the function reads the dword at `base + 4` and returns it when it
+    is positive (signed), else 0 (`SETLE CL; SUB ECX,1; AND EAX,ECX`).  No
+    callers in the image (XrefsTo: 0).
 
 Every case uses fresh random values (a few fixed edge cases come first where a
 random value would almost never reach a branch).  The function runs on game.exe
@@ -62,6 +67,7 @@ ROWS = [
     ("word_store", 0x42E600, "ptr_set", 0, 0, 0),
     ("arg_or_ecx4", 0x426AE0, "cond", 0, 0, 0),
     ("is_cr_lf", 0x4303E0, "flag", 0, 0, 0),
+    ("read_pos", 0x426BB0, "read_pos", 0, 0, 0),
 ]
 MUTS = {
     "get": ("wrong_global", "return_zero"),
@@ -69,6 +75,7 @@ MUTS = {
     "ptr_set": ("wrong_ptr", "zero", "high_word"),
     "cond": ("always_arg", "always_ecx4", "wrong_offset", "wrong_test"),
     "flag": ("wrong_cr", "wrong_lf", "always_one", "always_zero"),
+    "read_pos": ("wrong_offset", "no_pos", "wrong_base", "always_zero"),
 }
 
 
@@ -243,12 +250,68 @@ def run_flag(rig, row, inputs, mutation):
     return got, want
 
 
+def fixed_read_pos():
+    # (value at base + 4 for the base paths "a" and "b", path)
+    return [(0x1234, 0x5555, "a"), (0x80000000, 0x5555, "a"), (0, 0x5555, "a"),
+            (0x7FFFFFFF, 0x5555, "a"), (0xDEADBEEF, 0x5555, "a"),
+            (0x1234, 0x5555, "b"), (0x80000000, 0x5555, "b"), (0, 0x5555, "b"),
+            (0x7FFFFFFF, 0x5555, "b"), (0xFFFFFFFF, 0x5555, "b")]
+
+
+def random_read_pos(rng):
+    value_a = rng.getrandbits(32)
+    value_b = (value_a + 0x1234) & M32     # distinct from value_a
+    return (value_a, value_b, rng.choice(("a", "b")))
+
+
+def clamp_pos(value):
+    """The signed 32-bit value if positive, else 0 (what SETLE/SUB/AND give)."""
+    if value >= 0x80000000:
+        value -= 0x100000000
+    return value if value > 0 else 0
+
+
+def run_read_pos(rig, row, inputs, mutation):
+    """Path "a": a non-zero argument points at buffer A.  Path "b": the argument
+    is 0 and ECX + 4 points at buffer B.  Each buffer holds a random guard word
+    at +0 and the value at +4."""
+    name, func, kind, pops, global_addr, decoy_addr = row
+    value_a, value_b, path = inputs
+    machine = rig.machine
+    buf_a = machine.alloc(8)
+    buf_b = machine.alloc(8)
+    guard_a = rig.rng.getrandbits(32)
+    guard_b = rig.rng.getrandbits(32)
+    machine.w32(buf_a, guard_a)
+    machine.w32(buf_a + 4, value_a)
+    machine.w32(buf_b, guard_b)
+    machine.w32(buf_b + 4, value_b)
+    if path == "a":
+        got = rig.run(func, pops, buf_b - 4, buf_a)
+        value, guard = value_a, guard_a
+    else:
+        got = rig.run(func, pops, buf_b - 4, 0)
+        value, guard = value_b, guard_b
+    if mutation == "wrong_offset":
+        want = clamp_pos(guard)            # bug: reads base + 0
+    elif mutation == "no_pos":
+        want = value                       # bug: no clamp
+    elif mutation == "wrong_base":
+        want = clamp_pos(value_b)          # bug: always ECX + 4
+    elif mutation == "always_zero":
+        want = 0
+    else:
+        want = clamp_pos(value)
+    return got, want
+
+
 KINDS = {
     "get": (fixed_get, random_get, run_get),
     "set": (fixed_set, random_set, run_set),
     "ptr_set": (fixed_ptr_set, random_ptr_set, run_ptr_set),
     "cond": (fixed_cond, random_cond, run_cond),
     "flag": (fixed_flag, random_flag, run_flag),
+    "read_pos": (fixed_read_pos, random_read_pos, run_read_pos),
 }
 
 
