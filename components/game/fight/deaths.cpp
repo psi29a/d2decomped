@@ -90,7 +90,7 @@ auto Fight::dragon_tail(const d2d::rules::Skill& skill, std::size_t target, int 
         for (std::size_t i = 0; i < monsters.size(); ++i) {
             if (!d2d::rules::area_reach(monsters[i].unit.x.subtile() - center_x, monsters[i].unit.y.subtile() - center_y, radius)
                 || !filter_takes(0x8583u, monsters[i], origin_x, origin_y, monsters[i].align == 2)) continue;
-            int fire_res = target_of(i).res[2];
+            int fire_res = target_of(i, true, now_ms).res[2];
             if (fire_res < 100) fire_res -= fire_pierce;
             fire_res = std::max(fire_res, -100);
             const int fine = fire_fine > 0 ? d2d::rules::resisted_fine(fire_fine, fire_res) : 0;

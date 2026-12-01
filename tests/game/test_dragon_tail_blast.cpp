@@ -39,6 +39,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <exception>
+#include <utility>
 
 namespace {
 
@@ -237,6 +238,29 @@ int main() try {
         fight.dragon_tail(*dtail, 0, 1000, 1000);
         assert(fight.monsters[0].life_fine() == before_immune);
         assert(fight.monsters[0].mode == "KB");
+
+        // Expired resistance-lowering curse (until <= now_ms) must not lower fire resist.
+        test.data.monsters.types[kFallenRow].diff[0].res[2] = 50;
+        actor.psum.fill(0);
+        auto& lower_resist = test.skill(91, "Lower Resist");
+        lower_resist.name = "Lower Resist";
+        lower_resist.aurastat[0] = d2d::d2s::kFireResist;
+        lower_resist.aura_calc[0].code = { { d2d::rules::Calc::Const, -50 } };
+        fight.monsters.clear();
+        Monster expired = make_monster(204, (float(kOriginSubtile) + 0.5f) / 5.f, (float(kOriginSubtile) + 0.5f) / 5.f, living);
+        expired.curse = { 91, 1, 1000 };  // expired at now_ms == 1000
+        fight.add_monster(std::move(expired));
+        const int before_expired = fight.monsters[0].life_fine();
+        fight.dragon_tail(*dtail, 0, 1000, 1000);
+        assert(before_expired - fight.monsters[0].life_fine() == 250 * 256);
+
+        fight.monsters.clear();
+        Monster active = make_monster(205, (float(kOriginSubtile) + 0.5f) / 5.f, (float(kOriginSubtile) + 0.5f) / 5.f, living);
+        active.curse = { 91, 1, 1040 };  // active at now_ms == 1000 -> 0% effective fire res
+        fight.add_monster(std::move(active));
+        const int before_active = fight.monsters[0].life_fine();
+        fight.dragon_tail(*dtail, 0, 1000, 1000);
+        assert(before_active - fight.monsters[0].life_fine() == 500 * 256);
 
         test.data.monsters.types[kFallenRow].diff[0].res[2] = 0;
     }
