@@ -83,12 +83,23 @@ grid	0x14	u32	y_copy	see x_copy	tools/emu/sk_tele_spot.py:65
 grid	0x18	u32	w_copy	see x_copy	tools/emu/sk_tele_spot.py:65
 grid	0x1c	u32	h_copy	see x_copy	tools/emu/sk_tele_spot.py:65
 grid	0x20	ptr	cells	the u16 collision words, row-major (docs/research/re/collision.md)	docs/research/re/collision.md:20
+item_data	0x18	u32	flags	item flags bitfield (0x10000 ear, 0x200000 compact)	docs/research/re/items.md:455
+item_data	0x1c	u32	realm0	first realm dword stored by FUN_00629ea0	docs/research/re/items.md:460
+item_data	0x20	u32	realm1	second realm dword stored by FUN_00629ea0	docs/research/re/items.md:460
+item_data	0x28	u32	sub	ear class or unique/set index (FUN_00629da0 / FUN_00629df0)	docs/research/re/items.md:455
+item_data	0x30	u32	version	item format version (FUN_0062a670 / FUN_0062a6c0)	docs/research/re/items.md:454
+item_data	0x44	u8	body_loc	equipped body slot	docs/research/re/items.md:454
+item_data	0x45	u8	page	storage page minus one	docs/research/re/items.md:454
+item_data	0x48	u8	ear_level	ear victim level	docs/research/re/items.md:455
 item_record	0x80	u32	code	the item's 4-character code	docs/research/re/items.md:46
 item_record	0x84	u32	normcode	the normal item code returned instead of code when nonzero	docs/research/re/items.md:51
 item_record	0xc0	u32	field_c0	the value returned by FUN_00628500	docs/research/re/items.md:45
 item_record	0xfd	u8	level	the base item level	docs/research/re/items.md:48
 item_record	0x10f	u8	field_10f	the first byte returned by FUN_006286c0	docs/research/re/items.md:47
 item_record	0x110	u8	field_110	the second byte returned by FUN_006286c0	docs/research/re/items.md:47
+item_record	0x12a	u8	quest	quest item id (nonzero for quest items)	docs/research/re/items.md:459
+item_record	0x12b	u8	quest_diff	questdiffcheck flag (nonzero when quest difficulty is saved)	docs/research/re/items.md:459
+item_record	0x143	u8	compact_save	compactsave column (sets item flag 0x200000 in FUN_006312b0)	docs/research/re/items.md:454
 item_type	0x10	u8	field_10	the byte returned by FUN_00628860	docs/research/re/items.md:53
 levels	0x04	u8	teleport	the Levels row's Teleport column (0 none, 1 and 2 allowed)	tools/emu/sk_tele_spot.py:124
 missiles_txt	0x18a	u8	size	the collision size FUN_006205a0 returns for a missile unit (zero-extended)	tools/emu/units_small.py:938
