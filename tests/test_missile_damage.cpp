@@ -18,6 +18,8 @@ using namespace d2d::rules;
 
 namespace {
 
+constexpr int kStale = 99999;                                    // missile_dmg.py's STALE: the field 12 must clear
+
 struct Case { int func, first, second, third, fourth; std::uint32_t low, high; int answer; std::uint32_t answer2, answer3; };
 constexpr Case kCases[] = {
 #include "missile_damage_cases.inc"
@@ -42,8 +44,9 @@ bool same(const Case& one) {
         case MissileDamageFunction::kMovePhysical:
         case MissileDamageFunction::kMoveAll: {
             static constexpr int kElement[] = { -1, 0, 1, 4, 2 };   // EType fire, lightning, magic, cold
-            if (one.first <= 0) return moved_physical(one.second, one.first) == 0;
-            const auto [physical, field] = dealt({ one.func, 0, one.first, kElement[one.third] }, one.second, one.fourth);
+            // With no percentage 12 leaves the record alone: the field is the oracle's STALE, not the second roll.
+            const bool kept = one.first <= 0 && one.func == int(MissileDamageFunction::kMoveAll);
+            const auto [physical, field] = dealt({ one.func, 0, one.first, kElement[one.third] }, one.second, kept ? kStale : one.fourth);
             return physical == one.answer && field == int(one.answer2);
         }
         case MissileDamageFunction::kFreezePercent:
