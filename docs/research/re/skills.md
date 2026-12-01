@@ -1200,8 +1200,9 @@ Not traced here: Fade's stat 109 (`curse_resistance`) and stat 162
   right) or on open ground (right); SC with FCR as a rate bonus, A1 for the
   bow skills; missiles fly as game.exe (missiles.md: mask 0x184, 0x04 stops)
   rather than walk collision; CollideKill 0 flies through (Lightning, Bone
-  Spear), Pierce rows fly on at stat 328 %; ToHit rows and weapon-share
-  skills roll the attack rating. Pierce stats (333..336, Cold Mastery)
+  Spear), Pierce rows fly on at stat 328 %; ToHit rows (+0x18b,
+  FUN_005adf10 0x5ae04c) roll the attack rating, weapon-share or not: Guided Arrow,
+  Lightning Bolt and Lightning Fury have no ToHit and never miss. Pierce stats (333..336, Cold Mastery)
   cut the monster's resistance unless it's immune, to −100 at the least
   (the published rule; not traced). Not yet: srvdofunc missile skills
   (Charged Bolt 17, Teeth 8, Multiple Shot, Guided Arrow, ...), srvstfunc 4

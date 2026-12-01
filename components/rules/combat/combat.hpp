@@ -543,6 +543,7 @@ struct Swing {
     MissileDamage element{};
     std::array<int, 4> pierce{};
     MissileRoll* shared = nullptr;
+    bool sure_hit = false;                // a missile row without ToHit: no to-hit roll (FUN_005adf10 0x5ae04c)
 };
 
 // A missile's record's crit (FUN_0064b860 -> FUN_0064a850), rolled as it is made on the caster's seed:

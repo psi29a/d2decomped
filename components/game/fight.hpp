@@ -878,8 +878,8 @@ struct Fight {
     bool plain_missile_hits(Missile& missile, std::size_t monster_index, std::uint32_t now_ms);
     // A skill missile's damage on monster i: with a weapon share (the
     // skill's SrcDam, or a row with no Skill its SrcDamage) the weapon's
-    // blow at that share, attack rating rolled; else a sure hit (ToHit rows
-    // roll the attack rating); then the skill's damage (missile_blow).
+    // blow at that share; only a ToHit row rolls the attack rating; then
+    // the skill's damage (missile_blow).
     // `freeze`: a Glacial Spike's freeze, frames. `roll`: the burst's one
     // record, drawn by the first blow and resisted by each unit.
     void strike(Missile& missile, std::size_t monster_index, std::uint32_t now_ms, int freeze = 0, d2d::rules::MissileRoll* roll = nullptr);

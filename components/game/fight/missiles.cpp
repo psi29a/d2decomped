@@ -1133,9 +1133,8 @@ auto Fight::pierce() const -> std::array<int, 4> { return { int(actor->psum[d2d:
 
 // A skill's missile reaching monster i (FUN_0064b860's record): with a
 // weapon share (the skill's SrcDam, or a row with no Skill its
-// SrcDamage) the weapon's blow at that share, attack rating rolled;
-// else a sure hit (ToHit missiles roll the attack rating); then the
-// skill's damage (missile_blow). With no unit it goes off at a wall or
+// SrcDamage) the weapon's blow at that share; only a ToHit row rolls
+// the attack rating (FUN_005adf10 0x5ae04c); then the skill's damage (missile_blow). With no unit it goes off at a wall or
 // where its Range runs out too (burst, kNoUnitHit).
 
 // True: it's spent — a CollideKill missile is, unless it may pierce
@@ -1357,6 +1356,7 @@ auto Fight::strike(Missile& missile, std::size_t monster_index, std::uint32_t no
             }
             swing.pierce = pierce();
             swing.shared = roll;
+            swing.sure_hit = !missile.info->to_hit;
             blow = d2d::rules::player_blow(fighter, target, clvl, owner, swing, &own_seed, &monsters[monster_index].seed);
         } else if (missile.info->to_hit) {
             const auto [attack_rating, defense] = d2d::rules::player_to_hit(fighter, target, 0);

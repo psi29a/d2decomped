@@ -999,8 +999,8 @@ Blow player_blow(const Fighter& attacker, const Target& struck, int clvl, Rng& r
     const Target target = bypassed(struck, fighter.bypass);
     Blow blow{ .hit_class = fighter.hit_class | swing.hit_class };
     const auto [attack_rating, defense] = player_to_hit(fighter, target, swing.ar_pct);
-    if (!swing.smite && rng(100) >= hit_chance(attack_rating, defense, clvl, target.level)) return blow;
-    blow.prevent_heal = !swing.smite && fighter.prevent_heal;
+    if (!swing.smite && !swing.sure_hit && rng(100) >= hit_chance(attack_rating, defense, clvl, target.level)) return blow;
+    blow.prevent_heal = !swing.smite && !swing.sure_hit && fighter.prevent_heal;
     if (target.block > 0 && (defender_rng ? *defender_rng : rng)(100) < target.block) {
         blow.blocked = true;
         if (!swing.smite) return blow;      // FUN_005ce9f0 sets the hit bit again after the block check (0x5cebb0): Smite lands
