@@ -116,6 +116,33 @@ int main(int argc, char** argv) try {
         swing.fire_pct = 0;
         const auto crushed = d2d::rules::player_blow(attacker, d2d::rules::player_target(defender, 1, 100 << 8, false, false), 1, seed, swing);
         assert(crushed.crushing && crushed.damage == 10 && crushed.frac == 0);
+        assert(crushed.sum && *crushed.sum == -(13 << 8));
+        // A row's physical goes into the same field (missile_blow on a player): 17 + 17 less 30 flat is 4, the record 4.
+        d2d::rules::MissileDamage row;
+        row.phys_lo = 100 << 8;
+        row.phys_hi = (100 << 8) + 1;
+        attacker.crushing = 0;
+        const auto plain = d2d::rules::player_blow(attacker, d2d::rules::player_target(defender, 1, 100 << 8, false, false), 1, seed, swing);
+        const auto shared = d2d::rules::missile_blow(row, d2d::rules::player_target(defender, 1, 100 << 8, false, false), {}, seed, plain, nullptr);
+        assert(shared.damage == 4 && shared.frac == 0 && shared.sum && *shared.sum == 4 << 8 && shared.phys_raw_fine == 34 << 8);
+    }
+    {
+        // A spell's own element on a player (missile_blow, no SrcDamage): FUN_0057c1e0 takes the MDR off it too, 17 - 5 = 12.
+        Fighter defender;
+        defender.mdr = 5;
+        d2d::rules::MissileDamage fire;
+        fire.etype = 0;
+        fire.elo = 100 << 8;
+        fire.ehi = (100 << 8) + 1;
+        Rng seed;
+        const auto spell = d2d::rules::missile_blow(fire, d2d::rules::player_target(defender, 1, 100 << 8, false, false), {}, seed, { .hit = true }, nullptr);
+        assert(spell.damage == 12 && spell.frac == 0 && spell.elemental);
+        // With a physical row against 30 flat: 17 - 30 = -13 summed with the 12 fire, -1, so nothing.
+        defender.dr_flat = 30;
+        fire.phys_lo = 100 << 8;
+        fire.phys_hi = (100 << 8) + 1;
+        const auto under = d2d::rules::missile_blow(fire, d2d::rules::player_target(defender, 1, 100 << 8, false, false), {}, seed, { .hit = true }, nullptr);
+        assert(under.damage == 0 && under.frac == 0 && under.sum && *under.sum == -(1 << 8));
     }
 
     // The defender's rolls: a running player blocks a third (FUN_00622d00), and a swing lands on it unrolled.
