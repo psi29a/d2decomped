@@ -228,7 +228,11 @@ too.
 
 Callers from `game-calls.tsv`; "orphan" means no caller and no pointer
 anywhere in the exe (byte scan), "orphan's callee" a function called only
-by orphans.
+by orphans. The six zero-callee `TSList` helpers (`FUN_006c4040`,
+`FUN_006c4160`, `FUN_006c4230`, `FUN_006c4290`, `FUN_006c4380`, `FUN_006c43f0`)
+are verified natively in `tools/emu/scmd_list_helpers.py` (`cd tools/emu && uv
+run python scmd_list_helpers.py --exe <game.exe> [--mutation-check]`: 25 cases,
+17 target mutations caught; nothing hooked, `d2d` not compared).
 
 | Address | Reading | Callers |
 |---|---|---|
