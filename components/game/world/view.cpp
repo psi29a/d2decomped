@@ -193,12 +193,20 @@ auto World::view() const -> View {
             // (FUN_0053a8e0: 0x07, then FUN_00571f90 per unit in its list) and
             // hides each room that left it (FUN_0053a9b0), so a client has a
             // monster exactly while it stands in one of those rooms. A level
-            // with no rooms (a test's) shows them all.
+            // with no rooms (a test's) shows them all. A room is any of the
+            // act's (FUN_005545c0), so a chaser that came over an outdoor edge
+            // (Fight::monsters_cross) and still stands in the level left is in
+            // that level's room, next door (Level::nearby).
             const auto client_rooms = near_rooms(*game_data, *level, actor->player.x, actor->player.y);
             const auto in_client_rooms = [&](const Monster& monster) {
                 if (level->rooms.empty()) return true;
-                const int room = room_of(*level, monster.unit.x, monster.unit.y);
-                return room >= 0 && std::ranges::contains(client_rooms, std::pair<const Level*, int>{ level, room });
+                const Level* holder = level;
+                int room = room_of(*level, monster.unit.x, monster.unit.y);
+                for (std::size_t next = 0; room < 0 && next < level->nearby.size(); ++next) {
+                    holder = level->nearby[next].level;
+                    room = room_of(*holder, float(monster.unit.x) - float(level->nearby[next].dx), float(monster.unit.y) - float(level->nearby[next].dy));
+                }
+                return room >= 0 && std::ranges::contains(client_rooms, std::pair<const Level*, int>{ holder, room });
             };
             for (const auto& monster : fight.monsters)
                 if (!monster.gone && in_client_rooms(monster)) {
