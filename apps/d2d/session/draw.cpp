@@ -46,6 +46,7 @@
 #include <rules.hpp>
 #include <shake.hpp>
 #include <staff_show.hpp>
+#include <text_units.hpp>
 #include <userdir.hpp>
 #include <wear.hpp>
 
@@ -919,7 +920,7 @@ auto ClientSession::draw_portraits(std::vector<std::uint8_t>& framebuffer, bool 
             while (!text.empty() && font.measure(text) > 0x2e) text.pop_back();
             font.draw(framebuffer, kScreenWidth, kScreenHeight, pal, x + 8, 0x37 - font.line_height() + 1, text);
         }
-        while (!name.empty() && font.measure(name) > 0x42) name.pop_back();
+        while (!name.empty() && font.measure(name) > 0x42) d2d::tbl::pop_unit(name);   // whole units of the UTF-8 name
         font.draw(framebuffer, kScreenWidth, kScreenHeight, pal, std::max(x + 0x16 - font.measure(name) / 2, 0), name_y - font.line_height() + 1, name);
         name_y = name_y == 0x48 ? 0x52 : 0x48;
         x += 0x38;
