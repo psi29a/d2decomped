@@ -1342,8 +1342,19 @@ hooked: `tools/emu/skills_combat_helpers.py`. No d2d comparison.
   when its kept right skill is usable (FUN_005616a0, 0x561aa9). d2d:
   `Fight::prayer_pulse`, `Hero::no_mana_regen`; Sanctuary's (66) side
   isn't built.
-- FUN_00646d60 holds an aura's passive state off while the aura's state
-  (+0x80) is on, so the passive stats hold either way.
+- FUN_00646d60 gates passive stats on `passivestate` (+0x94 > 0, `0x646d9c..0x646da6`):
+  skills without a `passivestate` (Holy Fire, Holy Freeze, Holy Shock, Fanaticism,
+  Cloak of Shadows, Blade Sentinel, Fade, summons) never grant passive stats while
+  inactive. When `aurastate` (+0x80) is already active (`FUN_00639df0 != 0`,
+  `0x646dd4..0x646e19`), FUN_00646d60 removes `passivestate`, so Resist
+  Fire/Cold/Lightning and Blessed Aim do not stack passive and active bonuses.
+  While active on the caster, FUN_005cf010 (`0x5cf152..0x5cf1cc`, `passivestate <= 0`
+  and `mana > cost`) overwrites matching `aurastat` entries with `passivestat1..5`
+  via FUN_00627150 (Fanaticism's `ln56` ED replaces party `ln56/2`), and
+  FUN_005cf3a0 / FUN_005d0920 (`0x5cf46d..0x5cf4f5`, `0x5d0a16..0x5d0a7b`) put
+  `passivestat1..5` (Holy Fire/Freeze/Shock weapon elemental damage) onto the
+  caster's `aurastate` list (`tools/emu/passive_stats_gate.py`,
+  `test_passive_stats_gate`).
 - Operands 49..53 (enma, exma, edma, enms, exms) are the elemental damage
   / length with the mastery flag (FUN_00646460 cases 0x31..0x35).
 - Built: `Fight::aura` (the right skill when it's an aura), its

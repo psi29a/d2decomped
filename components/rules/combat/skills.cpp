@@ -14,6 +14,7 @@
 #include <cctype>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -844,21 +845,20 @@ int calc_operand(const SkillTables& skill_tables, const Skill& skill, const Calc
     }
 }
 
-// Every skill with passive stats the player has a level in (env.level >
-// 0) but a summoner, its stats up to the first empty passivestat: the passives, and the
-// Paladin's auras — theirs sit in the passivestate while the aura is off
-// (the state at +0x80 holds FUN_00646d60 off) and in the aura's own state
-// while it's on (FUN_005cf3a0 fills it from +0x98), so they're always on.
-std::vector<PassiveStat> passive_stats(const SkillTables& skill_tables, const CalcEnv& env) {
+// Every skill with a passivestate (+0x94, FUN_00646d60 0x646d9c..0x646db8) the player has
+// a level in (env.level > 0), up to the first empty passivestat (0x646e70..0x646ed5).
+// Skills without a passivestate (Holy Fire / Freeze / Shock, Fanaticism, Cloak of Shadows,
+// Blade Sentinel, Fade, and summoners) never grant passive stats here: their passivestats
+// are written only when active (FUN_005cf010 / FUN_005cf3a0 / FUN_005d0920 / FUN_005d6630 /
+// FUN_005c4470). When a skill also has an aurastate (+0x80) that is currently active on the
+// unit (Resist Fire / Cold / Lightning, Blessed Aim), FUN_00646d60 (0x646dd4..0x646e19)
+// removes its passivestate so the two do not stack.
+std::vector<PassiveStat> passive_stats(const SkillTables& skill_tables, const CalcEnv& env,
+                                       const std::function<bool(std::string_view)>& has_state) {
     std::vector<PassiveStat> out;
     for (const auto& skill : skill_tables.rows) {
-        if (skill.id < 0 || skill.passive_stat[0] < 0 || !env.level) continue;
-        // A summoner's passive stats are its pet's (FUN_005c4470 puts
-        // them on the pet: Raise Skeleton's maxhp from Skeleton Mastery,
-        // the golems' speed, the spirits' resists), not the player's.
-        // FUN_00646f20 skips them too: it takes only a skill with a
-        // passivestate (+0x94 > 0), and none of these 17 or Revive has one.
-        if (!skill.summon.empty() || skill.srvdofunc == ServerDoFunction::kRevive) continue;
+        if (skill.id < 0 || skill.passive_state.empty() || skill.passive_stat[0] < 0 || !env.level) continue;
+        if (!skill.aurastate.empty() && has_state && has_state(skill.aurastate)) continue;
         const int lvl = env.level(skill.id);
         if (lvl < 1) continue;
         for (std::size_t k = 0; k < 5 && skill.passive_stat[k] >= 0; ++k)
