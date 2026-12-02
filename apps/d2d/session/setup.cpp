@@ -146,6 +146,7 @@ auto ClientSession::enter() -> void {
         spark_trail.clear();                       // ... and the trails were the last game's
         alert_level = nullptr;
         subtitles.clear();                        // the last game's voice lines, keyed by its unit ids
+        cues.due.clear();                         // ... and its sounds still due, which would bring theirs back
         critters.clear();                         // a new game's map: its own critters
         critters_level = -1;
         critter_rooms.clear();
