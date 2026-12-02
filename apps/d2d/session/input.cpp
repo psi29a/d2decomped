@@ -81,6 +81,7 @@ namespace d2d::client {
 // search (FUN_00467880: near_pick, shift_pick, open_spot), its UseSkill naming the target's type.
 auto ClientSession::input(const Mouse& mouse, bool over_ui) const -> std::vector<Command> {
         std::vector<Command> out;
+        if (act_loading) return out;                         // an act's load: no game frame (FUN_0044efa0 skips FUN_00481600 till 0x04)
         if (view.dead && (!view.ghost || view.all_dead)) {   // a click, once the death has played, respawns
             if (mouse.press_this_frame) out.push_back(cmd::Resurrect{});
             return out;

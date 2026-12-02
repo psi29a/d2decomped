@@ -515,7 +515,10 @@ auto World::deal(const Command& command, std::uint32_t now_ms) -> bool {
         // A hosted client's C->S 0x5d (cmd::PartyScreen action 4) reaches toggle_hostility
         // through party_action; its 0x5a lines go out as ev::Message, and each View carries
         // the relation words S->C 0x8c sends (view.cpp's player rows).
-        // ponytail: an act change still arrives at once (game.exe's load not traced).
+        // Another act (FUN_0053aec0 -> FUN_0053acc0): the client goes to state 5 (FUN_005386d0), gets S->C 0x05
+        // and 0x03, and its world updates stop till FUN_0052d440 sends 0x04 once the arrival's rooms are up
+        // (FUN_0061a460). arrive() builds them (rooms_up) in the same frame, so the View goes on; the client
+        // shows its loading screen for the act's load (ClientSession::act_loading).
         if (const auto* travel = std::get_if<cmd::Waypoint>(&command)) {
             // FUN_0054c5d0 tests the clock before the target (FUN_00549570), speaking
             // event 0x13 (FUN_00553380 at 0x54c61c) and ending interaction (FUN_00554190);
