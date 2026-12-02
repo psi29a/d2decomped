@@ -64,8 +64,8 @@ inline void stow_held(const GameData& game_data, int cls, std::vector<d2d::d2s::
     held.reset();
 }
 
-// The equipped belt's belts.txt index (armor.txt `belt`), 2 ("default":
-// one row) without one — as the popup code picks it (0x49906b).
+// The equipped belt's belts.txt index (armor.txt `belt`, FUN_00621ed0), 2
+// ("default": one row) without one — as the popup code picks it (0x49906b).
 inline int belt_index(const GameData& game_data, const std::vector<d2d::d2s::Item>& items) {
     for (const auto& item : items)
         if (item.location == d2d::d2s::item_location::kEquipped && item.slot == d2d::d2s::body_location::kBelt)
