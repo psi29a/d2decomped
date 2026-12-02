@@ -16,4 +16,14 @@ int class_anim_frame(ClassAnimState state, std::uint32_t elapsed_ms, int frames,
     return int(shown % std::uint32_t(frames - 1));
 }
 
+// FUN_00500480 before each draw: idle and hovered follow the mouse (FUN_005003a0's hit test), without a
+// restart; the forward step becomes selected, and the back step hovered, once the frame shown reaches
+// frames - 2, each from frame 0 and the tick now.
+ClassAnimStep class_anim_step(ClassAnimState state, int frame, int frames, bool hovered) {
+    if (state == kClassIdle || state == kClassHovered) return { hovered ? kClassHovered : kClassIdle, false };
+    if (state == kClassForward && frame >= frames - 2) return { kClassSelected, true };
+    if (state == kClassBack && frame >= frames - 2) return { kClassHovered, true };
+    return { state, false };
+}
+
 }  // namespace d2d::rules

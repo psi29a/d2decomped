@@ -34,4 +34,12 @@ inline constexpr ClassAnimEntry kClassAnims[7][kClassAnimStates] = {
 // The frame a state shows `elapsed_ms` after it began, its DC6 `frames` long.
 [[nodiscard]] int class_anim_frame(ClassAnimState state, std::uint32_t elapsed_ms, int frames, int delay);
 
+// A class's state after the frame's step, with `frame` the one it showed: `restart` when its time and frame
+// start over.
+struct ClassAnimStep {
+    ClassAnimState state = kClassIdle;
+    bool restart = false;
+};
+[[nodiscard]] ClassAnimStep class_anim_step(ClassAnimState state, int frame, int frames, bool hovered);
+
 }  // namespace d2d::rules

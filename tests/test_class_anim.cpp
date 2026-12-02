@@ -2,7 +2,8 @@
 // test-links: rules
 // The character-creation screen's classes (rules::kClassAnims, rules::class_anim_frame): each state's entry
 // in the class records at 0x708a00 (tools/emu/class_anims.py prints them from game.exe), and FUN_005005b0's
-// frame: delay x 40 ms, the steps held on their last frame, the loops over all frames but the last.
+// frame: delay x 40 ms, the steps held on their last frame, the loops over all frames but the last; and
+// FUN_00500480's step (rules::class_anim_step): idle and hovered follow the mouse, a step ends at frames - 2.
 #include <class_anim.hpp>
 
 #include <cassert>
@@ -25,6 +26,17 @@ int main() try {
     assert(class_anim_frame(d2d::rules::kClassForward, 80, 10, 1) == 2);
     assert(class_anim_frame(d2d::rules::kClassForward, 4000, 10, 1) == 9);
     assert(class_anim_frame(d2d::rules::kClassSelected, 4000, 1, 2) == 0);
+    using d2d::rules::class_anim_step;
+    // Hover moves idle to nu2 and back, keeping the loop's time; the steps end once frames - 2 has shown.
+    const auto hovered = class_anim_step(d2d::rules::kClassIdle, 3, 10, true);
+    assert(hovered.state == d2d::rules::kClassHovered && !hovered.restart);
+    assert(class_anim_step(d2d::rules::kClassHovered, 3, 10, false).state == d2d::rules::kClassIdle);
+    assert(class_anim_step(d2d::rules::kClassForward, 7, 10, false).state == d2d::rules::kClassForward);
+    const auto selected = class_anim_step(d2d::rules::kClassForward, 8, 10, false);
+    assert(selected.state == d2d::rules::kClassSelected && selected.restart);
+    const auto back = class_anim_step(d2d::rules::kClassBack, 8, 10, false);
+    assert(back.state == d2d::rules::kClassHovered && back.restart);
+    assert(class_anim_step(d2d::rules::kClassSelected, 9, 10, true).state == d2d::rules::kClassSelected);
     std::printf("test_class_anim: ok\n");
     return 0;
 } catch (const std::exception& error) {
