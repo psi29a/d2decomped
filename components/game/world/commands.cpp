@@ -156,7 +156,7 @@ auto World::spill_belt(std::uint32_t now_ms) -> void {
 // (FUN_0055c560: itypea1 a thro, range rng, usable), keeping the old one
 // (FUN_00622f10 / FUN_00622ea0). A hand skill then refused (FUN_00647960
 // status 2 or 7) takes the kept one back when that one isn't refused
-// (FUN_0055c4f0). d2d's hand skills are ids: the kept entry's owner item
+// (FUN_0055c4f0, which reads it with FUN_00623060 right / FUN_006230c0 left). d2d's hand skills are ids: the kept entry's owner item
 // (+0x7c / +0x78) is the charged entry the cast reads (Fight::ask).
 auto World::hand_skills(std::uint32_t now_ms) -> void {
         constexpr int kThrow = 2;

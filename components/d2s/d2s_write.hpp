@@ -268,6 +268,7 @@ inline std::vector<std::byte> write_save(std::span<const std::byte> original, co
     w32(0x30, header.last_played);
     w32(0x34, 0xffffffff);                                   // as FUN_00568f20 writes it
     for (std::size_t i = 0; i < 16; ++i) w32(0x38 + i * 4, header.hotkeys[i]);
+    // FUN_00568f20: the switch's kept pairs, +0x84 (FUN_00623220) at 0x80 and +0x80 (FUN_00623290) at 0x84
     w32(0x78, header.left_skill); w32(0x7C, header.right_skill); w32(0x80, header.left_swap); w32(0x84, header.right_swap);
     std::memcpy(bytes.data() + 0x88, header.appearance.data(), 16);
     std::memcpy(bytes.data() + 0x98, header.tints.data(), 16);
