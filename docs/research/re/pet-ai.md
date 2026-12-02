@@ -865,3 +865,9 @@ python roster_pet_helpers.py --exe <game.exe> [--mutation-check]`: 30 cases,
 | `FUN_00478ab0` | `roster_pets_remove_merc` | `EDX` = pet id (`ret 0`) | `GAME/RosterPets.cpp`. Walks `DAT_007bb5bc` for the first node with PetType `+4 == 7` (merc) and pet id `+8 == EDX`, unlinks it from head or middle, and frees it via `FUN_0040b3c0(ECX=node, EDX=0x6d7250, 0x59, 0)` (line `0x59`). |
 | `FUN_00478e40` | `roster_pet_data_by_id` | `ECX` = pet id (`ret 0`) | Walks `DAT_007bb5bc` and returns `node + 0x24` for the first node with `+8 == ECX`, else `0`. |
 | `FUN_00478f70` | `owner_has_pet` | `ECX` = owner unit (`ret 0`) | Takes `owner_id = -1` when `ECX == 0`, else `[ECX+0xc]`; walks `DAT_007bb5bc` and returns `1` if any node has `+0xc == owner_id`, else `0`. |
+
+## Pet enemy-aura & Holy Freeze pulses — FUN_005cf3a0 / FUN_005d0920
+
+- A summon running an enemy aura (Fire Golem's Holy Fire `do 66`, or Holy Freeze `do 81`) runs `FUN_005cf3a0` / `FUN_005d0920` with the pet monster unit (`type == 1`) as caster: skips in town (`0x5cf4fa`, `0x5d0a80`) before rolling `pet->seed`; passes the pet itself (no owner synergies) to `FUN_00646ca0` and `FUN_0056e0c0` (`FUN_00644d50` / `FUN_00644e40` / `FUN_00644f20`); rolls elemental damage once before walking (even when `radius <= 0`); walks via `FUN_0056b7e0(check_no_aura=0)` (`0x5cf638`, `0x5d0bbe`) enforcing `radius > 0`, integer-subtile `area_reach`, `aurafilter` (`0xa783` LOS/enemies/town, `0x4a283` + `kNoPrimeEvils`, `0 -> 0x583`), `MonStats.coldeffect[difficulty] < 0` + shatter roll on Holy Freeze (`FUN_005d07c0`), and `FUN_0057c6c0`'s hostility gate (`align != 2`).
+- Oracle: `tools/emu/pet_aura_pulse.py` (`PASS 12/12`, `MUTATION PASS 8/8`, frozen into `tests/pet_aura_pulse_cases.inc`).
+- d2d: `Fight::pet_aura` (`components/game/fight/pets.cpp`), verified by `tests/game/test_pet_aura_pulse.cpp`.

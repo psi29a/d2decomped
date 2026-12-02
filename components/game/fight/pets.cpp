@@ -241,18 +241,40 @@ auto Fight::pets_relocate(const Level* from, const Level* destination, float dx,
 
 auto Fight::pet_aura(Pet& pet, std::uint32_t now_ms) -> void {
         const auto* skill = game_data->skills.get(pet.aura);
-        if (!skill || skill->srvdofunc != ServerDoFunction::kEnemyAura || now_ms < pet.aura_next || skill->etype < 0 || skill->etype > 4) return;
+        if (!skill || (skill->srvdofunc != ServerDoFunction::kEnemyAura && skill->srvdofunc != ServerDoFunction::kHolyFreeze)
+            || pet.aura_level < 1 || now_ms < pet.aura_next || skill->etype < 0 || skill->etype > 4)
+            return;
         pet.aura_next = aura_due(*skill, pet.aura_level, now_ms);
-        const int radius = calc(*skill, skill->aurarange, pet.aura_level);
+        // FUN_005cf3a0 (0x5cf4fa..0x5cf508) and FUN_005d0920 (0x5d0a80..0x5d0a8e):
+        // in town, return before FUN_0056e0c0 rolls pet.monster.seed or FUN_0056b7e0 walks.
+        if (in_town(level)) return;
+        // FUN_005cf3a0 / FUN_005d0920 pass the pet monster unit itself (no player synergies)
+        // to FUN_00646ca0 and FUN_0056e0c0 (FUN_00644d50 / FUN_00644e40 / FUN_00644f20).
+        const d2d::rules::CalcEnv pet_env{ [](int) { return 0; }, [](int) { return 0; }, [](int) { return 0; }, pet.monster.stats.level, &pet.monster.seed };
         const auto damage = d2d::rules::MissileDamage{ .etype = skill->etype,
-                                                   .elo = d2d::rules::elem_damage(game_data->skills, *skill, calc_env(), pet.aura_level, false),
-                                                   .ehi = d2d::rules::elem_damage(game_data->skills, *skill, calc_env(), pet.aura_level, true) };
-        // FUN_0056e0c0 once a pulse, on the aura's owner's seed: every monster struck takes that roll.
+                                                   .elo = d2d::rules::elem_damage(game_data->skills, *skill, pet_env, pet.aura_level, false),
+                                                   .ehi = d2d::rules::elem_damage(game_data->skills, *skill, pet_env, pet.aura_level, true),
+                                                   .elen = d2d::rules::elem_length(game_data->skills, *skill, pet_env, pet.aura_level) };
+        // FUN_0056e0c0 rolls once a pulse on pet.monster.seed before FUN_0056b7e0 walks, even when radius <= 0.
         d2d::rules::MissileRoll roll;
         roll.element = d2d::rules::aura_element_roll(damage.elo, damage.ehi, pet.monster.seed);
-        for (std::size_t i = 0; i < monsters.size(); ++i)
-            if (monsters[i].targetable() && std::hypot(monsters[i].unit.x - pet.monster.unit.x, monsters[i].unit.y - pet.monster.unit.y) * 5 <= float(radius))
-                land(i, d2d::rules::missile_blow(damage, target_of(i), {}, pet.monster.seed, { .hit = true }, &roll), false, now_ms, pet.monster.id);
+        const int radius = d2d::rules::eval_calc(game_data->skills, skill->aurarange, pet_env, skill->id, pet.aura_level);
+        if (radius <= 0) return;
+        const int origin_x = pet.monster.unit.x.subtile(), origin_y = pet.monster.unit.y.subtile();
+        for (std::size_t i = 0; i < monsters.size(); ++i) {
+            const auto& monster = monsters[i];
+            if (monster.type < 0 || std::size_t(monster.type) >= game_data->monsters.types.size()) continue;
+            if (skill->srvdofunc == ServerDoFunction::kHolyFreeze) {
+                const auto& type_info = game_data->monsters.types[std::size_t(monster.type)];
+                if (type_info.diff[std::size_t(std::clamp(monster.difficulty, 0, 2))].cold_effect >= 0) continue;
+            }
+            if (d2d::rules::area_reach(monster.unit.x.subtile() - origin_x, monster.unit.y.subtile() - origin_y, radius)
+                && aura_takes(*skill, monster, pet.monster.unit.x, pet.monster.unit.y, monster.align == 2)) {
+                if (monster.align != 2)   // FUN_0057c6c0 0x57c6d5 hostility gate
+                    land(i, d2d::rules::missile_blow(damage, target_of(i, true, now_ms), {}, pet.monster.seed, { .hit = true }, &roll), false, now_ms, pet.monster.id);
+                if (skill->srvdofunc == ServerDoFunction::kHolyFreeze) monsters[i].shatter = monsters[i].seed.next() % 100 < 20;
+            }
+        }
     }
 
 // The Fire Golem's death blast (MonUMod 31 goboom, FUN_005a2840) and a
