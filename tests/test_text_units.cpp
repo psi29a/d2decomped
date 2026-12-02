@@ -15,13 +15,19 @@
 #include <exception>
 #include <string>
 #include <string_view>
-#include <utility>
 #include <vector>
 
 namespace {
 
+// One record of a typed-in font: its code and width (a plain struct: MSVC's /W4 warns at a pair's
+// converting constructor, std::pair<std::uint16_t, std::uint8_t>{ 'a', 3 }).
+struct Record {
+    std::uint16_t code;
+    std::uint8_t width;
+};
+
 // A .tbl: "Woo!\x01", 7 header bytes (+8 the record count), then 14-byte records {code, _, width, height, ...}.
-auto font_with(const std::vector<std::pair<std::uint16_t, std::uint8_t>>& glyphs, bool search) -> d2d::font::Font {
+auto font_with(const std::vector<Record>& glyphs, bool search) -> d2d::font::Font {
     std::vector<std::byte> bytes{ std::byte{ 'W' }, std::byte{ 'o' }, std::byte{ 'o' }, std::byte{ '!' }, std::byte{ 1 } };
     bytes.resize(12);
     bytes[8] = std::byte(glyphs.size() & 0xff);
@@ -90,14 +96,14 @@ int main() try {
     assert(rows.size() == 2 && rows[0].text == "\xd0\x96\xd0\x96" && rows[1].text == "\xd0\x96\xd0\x96");
 
     // The finders. LAB_00501650 (Latin): a code up to 0xff is the record at that index, any other record 0.
-    std::vector<std::pair<std::uint16_t, std::uint8_t>> latin_records;
-    for (int code = 0; code < 256; ++code) latin_records.emplace_back(std::uint16_t(code), std::uint8_t(code % 7 + 1));
+    std::vector<Record> latin_records;
+    for (int code = 0; code < 256; ++code) latin_records.push_back({ std::uint16_t(code), std::uint8_t(code % 7 + 1) });
     const auto latin = font_with(latin_records, false);
     assert(latin.find('A') == latin.find(0x41) && code_of(latin, 'A') == 'A');
     assert(code_of(latin, 0x105) == 0 && code_of(latin, 0xffff) == 0);
     // FUN_00501690: a binary search by code over the header's count; a miss is record 31.
-    std::vector<std::pair<std::uint16_t, std::uint8_t>> wide_records;
-    for (int index = 0; index < 40; ++index) wide_records.emplace_back(std::uint16_t(0x400 + index * 3), std::uint8_t(index + 1));
+    std::vector<Record> wide_records;
+    for (int index = 0; index < 40; ++index) wide_records.push_back({ std::uint16_t(0x400 + index * 3), std::uint8_t(index + 1) });
     const auto wide = font_with(wide_records, true);
     assert(code_of(wide, 0x400) == 0x400 && code_of(wide, 0x400 + 39 * 3) == 0x400 + 39 * 3 && code_of(wide, 0x41b) == 0x41b);
     assert(code_of(wide, 0x401) == 0x400 + 31 * 3 && code_of(wide, 'a') == 0x400 + 31 * 3);
