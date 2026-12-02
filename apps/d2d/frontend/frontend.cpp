@@ -565,10 +565,12 @@ void render_charcreate(std::vector<std::uint8_t>& framebuffer,
 
     // Before a class is picked, the one under the mouse shows its name and
     // what it is (FUN_004307a0 from the classes' hover handlers, e.g.
-    // FUN_00430870): text boxes 0xc5 (0, 80, 800 x 100; font30) and
-    // 0xc6 (250, 110, 300 x 100; font16), both centred, the second
-    // wrapped. Names 0xfa7.. / patchstring 0x2771..; descriptions string.tbl
-    // 0x1408.. / expansionstring 0x57f6 (Druid), 0x57f7 (Assassin).
+    // FUN_00430870): text boxes 0xc5 (0, bottom 180, 800 x 100; font30)
+    // and 0xc6 (250, bottom 210, 300 x 100; font16), records 0x70b200 /
+    // 0x70b230, both centred and wrapped by FUN_004fc9b0 (text_box_rows,
+    // which cuts a spaceless CJK line between units). Names 0xfa7.. /
+    // patchstring 0x2771..; descriptions string.tbl 0x1408.. /
+    // expansionstring 0x57f6 (Druid), 0x57f7 (Assassin).
     // The record's +0x28 pair {font, word} (0x7089b4: 2, 0; 0x7089c4: 1, 0)
     // goes to the box's +0x94 / +0x98 (FUN_004fc7a0); the draw sets font
     // +0x94 (0x4fbfdb) and never reads +0x98. Each line's colour is the
@@ -579,29 +581,10 @@ void render_charcreate(std::vector<std::uint8_t>& framebuffer,
         static constexpr std::uint16_t kDesc[7] = { 0x140a, 0x1409, 0x140c, 0x1408, 0x140b, 0x57f6, 0x57f7 };
         const auto hovered = std::size_t(create_ui.hovered);
         const auto& name_font = scene.font30.line_height() > 0 ? scene.font30 : scene.font;
-        if (const auto name = lookup_string(scene, kName[hovered])) {
-            const auto text = u16_to_utf8(*name);
-            name_font.draw(framebuffer, kScreenWidth, kScreenHeight, pal, int(kScreenWidth) / 2 - name_font.measure(text) / 2, 80, text);
-        }
-        if (const auto desc = lookup_string(scene, kDesc[hovered])) {
-            const auto text = u16_to_utf8(*desc);
-            std::vector<std::string> lines(1);
-            std::size_t word_start = 0;
-            while (word_start < text.size()) {
-                const auto space = text.find(' ', word_start);
-                const auto word = text.substr(word_start, space == std::string::npos ? std::string::npos : space - word_start);
-                const auto joined = lines.back().empty() ? word : lines.back() + ' ' + word;
-                if (!lines.back().empty() && scene.font.measure(joined) > 300) lines.push_back(word);
-                else lines.back() = joined;
-                if (space == std::string::npos) break;
-                word_start = space + 1;
-            }
-            int line_y = 110;
-            for (const auto& line : lines) {
-                scene.font.draw(framebuffer, kScreenWidth, kScreenHeight, pal, 400 - scene.font.measure(line) / 2, line_y, line);
-                line_y += scene.font.line_height();
-            }
-        }
+        if (const auto name = lookup_string(scene, kName[hovered]))
+            draw_text_box(framebuffer, scene, name_font, u16_to_utf8(*name), 0, 180, 800, 100);
+        if (const auto desc = lookup_string(scene, kDesc[hovered]))
+            draw_text_box(framebuffer, scene, scene.font, u16_to_utf8(*desc), 250, 210, 300, 100);
     }
 
     // Name-entry field — per RE record 0x70b290: (319, 519, 169, 26)
