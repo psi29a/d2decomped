@@ -393,6 +393,8 @@ inline Item item(Bits& bits, const ItemTables& item_tables, NetPlace* net = null
     parsed.runeword     = flags >> 26 & 1;
     parsed.version = int(bits.read(10));
     parsed.location = int(bits.read(3));
+    // FUN_0062cbe0 puts either pair on the item's static path: FUN_00620470 x, FUN_006204c0 y
+    // (0x62cc7b / 0x62cc8a for the 16-bit pair, 0x62cc3e / 0x62cc4d for column and row).
     if (net && (parsed.location == 3 || parsed.location == 5)) {
         net->x = int(bits.read(16)); net->y = int(bits.read(16));
     } else {
