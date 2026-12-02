@@ -54,48 +54,70 @@ int field(std::istringstream& fields, int low, int high, const std::string& line
     return value;
 }
 
+// One case line (a `gen` or `game` line, game.exe's draws cut off) with
+// d2d's draws after a bar. A missing, extra or out-of-range field throws.
+std::string draws_of(std::string line) {
+    if (const auto bar = line.find('|'); bar != std::string::npos) line.resize(bar);
+    while (!line.empty() && (line.back() == ' ' || line.back() == '\r')) line.pop_back();
+    // stat 0x46 is a full int: the oracle's totals wrap past it.
+    constexpr int kLow = std::numeric_limits<int>::min(), kHigh = std::numeric_limits<int>::max();
+    std::istringstream fields(line);
+    const int width = field(fields, 0, 0xffff, line);
+    const int automap = field(fields, 0, 1, line);
+    const int hostile = field(fields, 0, 1, line);
+    std::array<AmmoHand, 2> hands{};
+    for (auto& hand : hands) {
+        HandRow row{};
+        row.item = field(fields, 0, 1, line);
+        row.shoots = field(fields, 0, 1, line);
+        row.fits = field(fields, 0, 1, line);
+        row.warning = field(fields, 0, 0xff, line);
+        row.quality = field(fields, 0, 0xff, line);
+        row.quantity = field(fields, kLow, kHigh, line);
+        row.code = field(fields, kLow, kHigh, line);
+        hand = hand_of(row);
+    }
+    const int count = field(fields, 0, kMaxStacks, line);
+    std::vector<AmmoStack> stacks;
+    for (int index = 0; index < count; ++index) {
+        StackRow row{};
+        row.page = field(fields, 0, 0xff, line);
+        row.quantity = field(fields, kLow, kHigh, line);
+        row.code = field(fields, kLow, kHigh, line);
+        stacks.push_back(stack_of(row));
+    }
+    if (!(fields >> std::ws).eof()) throw std::invalid_argument("a malformed case line: " + line);
+    const auto icons = d2d::rules::ammo_icons(hands, stacks, width, automap != 0, hostile != 0);
+    std::string out = line + " | " + std::to_string(icons.size());
+    for (const auto& icon : icons)
+        out += " " + std::to_string(icon.frame) + " " + std::to_string(icon.x) + " " + std::to_string(icon.bottom);
+    return out;
+}
+
 int diff_file(const char* path) {
     std::ifstream input(path);
     if (!input) throw std::runtime_error(std::string("can't open ") + path);
-    constexpr int kAny = std::numeric_limits<int>::max();
     std::string line;
-    while (std::getline(input, line)) {
-        if (const auto bar = line.find('|'); bar != std::string::npos) line.resize(bar);
-        while (!line.empty() && (line.back() == ' ' || line.back() == '\r')) line.pop_back();
-        if (line.empty()) continue;
-        std::istringstream fields(line);
-        const int width = field(fields, 0, 0xffff, line);
-        const int automap = field(fields, 0, 1, line);
-        const int hostile = field(fields, 0, 1, line);
-        std::array<AmmoHand, 2> hands{};
-        for (auto& hand : hands) {
-            HandRow row{};
-            row.item = field(fields, 0, 1, line);
-            row.shoots = field(fields, 0, 1, line);
-            row.fits = field(fields, 0, 1, line);
-            row.warning = field(fields, 0, 0xff, line);
-            row.quality = field(fields, 0, 0xff, line);
-            row.quantity = field(fields, -kAny, kAny, line);
-            row.code = field(fields, -kAny, kAny, line);
-            hand = hand_of(row);
-        }
-        const int count = field(fields, 0, kMaxStacks, line);
-        std::vector<AmmoStack> stacks;
-        for (int index = 0; index < count; ++index) {
-            StackRow row{};
-            row.page = field(fields, 0, 0xff, line);
-            row.quantity = field(fields, -kAny, kAny, line);
-            row.code = field(fields, -kAny, kAny, line);
-            stacks.push_back(stack_of(row));
-        }
-        if (!(fields >> std::ws).eof()) throw std::invalid_argument("a malformed case line: " + line);
-        const auto icons = d2d::rules::ammo_icons(hands, stacks, width, automap != 0, hostile != 0);
-        std::printf("%s | %zu", line.c_str(), icons.size());
-        for (const auto& icon : icons) std::printf(" %d %d %d", icon.frame, icon.x, icon.bottom);
-        std::printf("\n");
-    }
+    while (std::getline(input, line))
+        if (line.find_first_not_of(" \t\r") != std::string::npos) std::printf("%s\n", draws_of(line).c_str());
     if (input.bad()) throw std::runtime_error(std::string("can't read ") + path);
     return 0;
+}
+
+// Quantities of INT_MIN, read whole, and game.exe's draws for them
+// (ammo_alerts.py game): the hand alone is 0x80000000, over every limit;
+// with stacks the unsigned total wraps to 0 and 5, frame 2.
+void check_int_min() {
+    const char* const lines[] = {
+        "800 0 0 1 0 0 1 2 -2147483648 1 0 0 0 0 0 0 0 0 | 0",
+        "800 0 0 1 0 0 1 2 -2147483648 1 0 0 0 0 0 0 0 1 0 -2147483648 1 | 1 2 745 155",
+        "800 0 0 1 0 0 1 2 5 1 0 0 0 0 0 0 0 2 0 -2147483648 1 0 -2147483648 1 | 1 2 745 155",
+    };
+    for (const std::string line : lines) {
+        const bool same = draws_of(line) == line;
+        if (!same) std::fprintf(stderr, "FAIL: %s\n  d2d: %s\n", line.c_str(), draws_of(line).c_str());
+        assert(same);
+    }
 }
 
 struct Case {
@@ -181,6 +203,7 @@ void check_items() {
 int main(int argc, char** argv) try {
     if (argc > 1) return diff_file(argv[1]);
     check_oracle();
+    check_int_min();
     check_items();
     std::printf("OK: %zu alert cases as game.exe's, ammo_hand and ammo_stacks\n", std::size(kCases));
     return 0;
