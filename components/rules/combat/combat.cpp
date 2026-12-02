@@ -16,6 +16,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <optional>
 #include <span>
 #include <tuple>
@@ -1001,6 +1002,30 @@ Target bypassed(const Target& target, int bypass) {
 // A player's blow: melee's record (FUN_0057b7d0 -> FUN_0057b420), a missile's from its record
 // at the hit (FUN_0064b860 -> FUN_005a89a0): the roll, the %, the crit, the blow's events. A missile's
 // gear elements and leech are the owner's share (missile_owner_share).
+Target player_target(const Fighter& defender, int level, std::int64_t life_fine, bool moving, bool running) {
+    Target target;
+    target.unit_type = 0;
+    target.level = std::max(level, 1);
+    target.life_fine = int(std::clamp<std::int64_t>(life_fine, 0, std::numeric_limits<int>::max()));
+    target.hit_points = target.max_hp = std::max(target.life_fine >> 8, 1);
+    target.armor_class = defender.defense;
+    target.block = defender.block;
+    target.res = { defender.dr_pct, defender.res_magic, defender.res[0], defender.res[1], defender.res[2], defender.res[3] };
+    target.crush_divisor = 10;
+    target.pair_pct = 17;
+    target.def_melee = defender.def_melee;
+    target.def_missile = defender.def_missile;
+    target.weapon_block = defender.weapon_block;
+    target.dodge = defender.dodge;
+    target.avoid = defender.avoid;
+    target.evade = defender.evade;
+    target.dr_flat = defender.dr_flat;
+    target.mdr = defender.mdr;
+    target.moving = moving || running;
+    target.running = running;
+    return target;
+}
+
 Blow player_blow(const Fighter& attacker, const Target& struck, int clvl, Rng& rng, const Swing& swing, Rng* damage_rng, Rng* defender_rng) {
     std::optional<Fighter> shared;
     if (swing.missile) shared = missile_owner_share(attacker, swing);
@@ -1008,12 +1033,24 @@ Blow player_blow(const Fighter& attacker, const Target& struck, int clvl, Rng& r
     const bool moves_all = swing.function.func == int(MissileDamageFunction::kMoveAll) && swing.function.pct > 0 && swing.function.type >= 0;
     const Target target = bypassed(struck, moves_all ? 0 : fighter.bypass);   // FUN_005a91c0 clears the record's 0x700 flags
     Blow blow{ .hit_class = fighter.hit_class | swing.hit_class };
-    const auto [attack_rating, defense] = player_to_hit(fighter, target, swing.ar_pct);
-    if (!swing.smite && !swing.sure_hit && rng(100) >= hit_chance(attack_rating, defense, clvl, target.level)) return blow;
+    // A player struck (player_target): its defense with stat 33 / 32, a swing at it running unrolled (FUN_0057ec10).
+    const bool player = target.unit_type == 0;
+    Target aimed = target;
+    if (player) aimed.armor_class += swing.missile ? target.def_missile : target.def_melee;
+    const auto [attack_rating, defense] = player_to_hit(fighter, aimed, swing.ar_pct);
+    const bool runner = player && target.running && !swing.missile;
+    if (!swing.smite && !swing.sure_hit && !runner && rng(100) >= hit_chance(attack_rating, defense, clvl, target.level)) return blow;
     blow.prevent_heal = !swing.smite && !swing.sure_hit && fighter.prevent_heal;
-    if (target.block > 0 && !moves_all && (defender_rng ? *defender_rng : rng)(100) < target.block) {
+    Rng& defence = defender_rng ? *defender_rng : rng;
+    const int block = player && target.running ? target.block / 3 : target.block;   // FUN_00622d00: running, a third
+    if (block > 0 && !moves_all && defence(100) < block) {
         blow.blocked = true;
         if (!swing.smite) return blow;      // FUN_005ce9f0 sets the hit bit again after the block check (0x5cebb0): Smite lands
+    }
+    if (player && !swing.smite) {           // FUN_0057dd60: Weapon Block standing, then dodge / avoid / evade
+        if (!target.moving && target.weapon_block > 0 && defence(100) < target.weapon_block) { blow.blocked = true; return blow; }
+        const int dodge = target.moving ? target.evade : swing.missile ? target.avoid : target.dodge;
+        if (dodge > 0 && defence(100) < dodge) return blow;
     }
     blow.hit = true;
     std::int64_t low, high;                                  // 256ths
@@ -1072,10 +1109,31 @@ Blow player_blow(const Fighter& attacker, const Target& struck, int clvl, Rng& r
     // the life stat takes it as is (0057c852): the whole points go in `damage`, the part under a point in `frac`.
     const std::int64_t rolled_fine = target.paired(std::max<std::int64_t>(damage, 0) + std::int64_t(swing.flat) * 256);
     blow.phys = int(rolled_fine >> 8);
-    const int fine = resisted_fine(int(rolled_fine), target.res[0]);
+    // A player's flat reduction (stat 34) comes off before its percent, a field left under 0 kept (FUN_0057bf80).
+    const int signed_fine = player && target.dr_flat > 0 ? reduce_fine_signed(int(rolled_fine), target.res[0], target.dr_flat)
+                                                          : resisted_fine(int(rolled_fine), target.res[0]);
+    const int fine = std::max(signed_fine, 0);
+    std::int64_t under = std::min(signed_fine, 0);              // the fields left under 0, summed into the total
     const int phys = fine >> 8;
     blow.frac = fine & 255;
-    blow.phys_fine = fine;
+    blow.phys_fine = signed_fine;
+    // A player's magic damage reduction (stat 35) off fire, lightning, cold and magic before their resistance (FUN_0057bf80).
+    const auto elem_res = [&](int whole, int res) {
+        if (!player || target.mdr == 0) return resisted(whole, res);
+        if (whole <= 0) return 0;
+        whole -= target.mdr;
+        if (whole > 0) return resisted(whole, res);
+        under += std::int64_t(whole) << 8;
+        return 0;
+    };
+    const auto elem_res_fine = [&](int element_fine, int res) {
+        if (!player || target.mdr == 0) return resisted_fine(element_fine, res);
+        if (element_fine <= 0) return 0;
+        element_fine -= target.mdr << 8;
+        if (element_fine > 0) return resisted_fine(element_fine, res);
+        under += element_fine;
+        return 0;
+    };
     // The stun: the skill's, else the gear's stat 66 x the share (FUN_0057b7d0: [0x11] when 0).
     const int stun = swing.stun_ticks > 0 ? swing.stun_ticks : fighter.stun_len * swing.srcdam / 128;
     if (swing.smite) {
@@ -1087,11 +1145,12 @@ Blow player_blow(const Fighter& attacker, const Target& struck, int clvl, Rng& r
     }
     static constexpr int kRes[5] = { 2, 3, 4, 5, 1 };             // element -> Target::res index
     const auto share = [&](int pct) { return int(target.paired(rolled * pct / 100)); };
-    int elem = conv > 0 && swing.conv_type != 3 ? resisted(int(target.paired(conv) >> 8), target.res[std::size_t(kRes[swing.conv_type])]) : 0;
+    int elem = conv > 0 && swing.conv_type != 3 ? elem_res(int(target.paired(conv) >> 8), target.res[std::size_t(kRes[swing.conv_type])]) : 0;
     int marking = swing.conv_type != 4 ? elem : 0;                 // what FUN_0057ce30 sees: the record's fire / lightning / cold / poison, not magic (+0x20)
-    elem += resisted(share(swing.fire_pct), target.res[2]) + resisted(share(swing.ltng_pct), target.res[3]);
-    marking += resisted(share(swing.fire_pct), target.res[2]) + resisted(share(swing.ltng_pct), target.res[3]);
-    if (const int cold = resisted(share(swing.cold_pct), target.res[4]); cold > 0) { elem += cold; marking += cold; blow.chill_ticks = resisted(std::max(swing.cold_len, 1), target.res[4]); }
+    const int fire_share = elem_res(share(swing.fire_pct), target.res[2]), ltng_share = elem_res(share(swing.ltng_pct), target.res[3]);
+    elem += fire_share + ltng_share;
+    marking += fire_share + ltng_share;
+    if (const int cold = elem_res(share(swing.cold_pct), target.res[4]); cold > 0) { elem += cold; marking += cold; blow.chill_ticks = resisted(std::max(swing.cold_len, 1), target.res[4]); }
     // A missile's elements are its record's (missile_record), each rolled once in 256ths on the missile's
     // seed (FUN_005a8910: none unless both ends are over 0, low + rand(the gap)), the resistance less the
     // pierce (FUN_0057be00, at least -100) on the fine value: the part under a point goes in `frac`.
@@ -1135,7 +1194,7 @@ Blow player_blow(const Fighter& attacker, const Target& struck, int clvl, Rng& r
                 if (resisted_fine(element_fine, res) > 0) ++marking;   // the record's poison field (a frame, 256ths) marks as the others
                 continue;
             }
-            const int resisted_element = resisted_fine(element_fine, res);
+            const int resisted_element = elem_res_fine(element_fine, res);
             elem += resisted_element >> 8;
             blow.frac += resisted_element & 255;
             if (element != 4 && resisted_element > 0) ++marking;
@@ -1149,9 +1208,17 @@ Blow player_blow(const Fighter& attacker, const Target& struck, int clvl, Rng& r
         // FUN_0057c6c0 chills on it untested: cold resisted under a point
         // still chills; so does a conversion to cold, at least 50 frames (case 4).
         const int element_roll = physical_rng.range(elo, ehi);
+        if (element == 2 && element_roll > 0) blow.chill_ticks = std::max(blow.chill_ticks, resisted(fighter.cold_len, target.res[4]));   // the length less cold resist too (FUN_0057c1e0)
+        // On a player each field stays in 256ths through the pair's 17 % and the reduction (FUN_0057c1e0), the part under a point in `frac`.
+        if (player && element != 3) {
+            const int dealt = elem_res_fine(int(target.paired(std::int64_t(element_roll) << 8)), target.res[std::size_t(kRes[element])]);
+            elem += dealt >> 8;
+            blow.frac += dealt & 255;
+            if (element != 4) marking += dealt;
+            continue;
+        }
         const int element_damage = resisted(int(target.paired(element_roll)), target.res[std::size_t(kRes[element])]);
         if (element == 3) { blow.poison = element_damage; blow.poison_ticks = std::max(fighter.poison_len, 1); continue; }
-        if (element == 2 && element_roll > 0) blow.chill_ticks = std::max(blow.chill_ticks, resisted(fighter.cold_len, target.res[4]));   // the length less cold resist too (FUN_0057c1e0)
         elem += element_damage;
         if (element != 4) marking += element_damage;
     }
@@ -1185,6 +1252,11 @@ Blow player_blow(const Fighter& attacker, const Target& struck, int clvl, Rng& r
     const int fraction = blow.frac + crushing_fine;                // the physical's part under a point and the crush, in 256ths
     blow.damage = phys + elem + (fraction >> 8);
     blow.frac = fraction & 255;
+    if (under < 0) {                                               // a player's fields under 0 lower the total, clamped once (0057c852)
+        const std::int64_t total = std::max<std::int64_t>((std::int64_t(blow.damage) << 8) + blow.frac + under, 0);
+        blow.damage = int(total >> 8);
+        blow.frac = int(total & 255);
+    }
     blow.crush_fine = crushing_fine;
     blow.elemental = marking > 0 || blow.poison > 0;
     return blow;
