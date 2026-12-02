@@ -159,8 +159,13 @@ auto World::greet_sound(const Npc& npc, int kind) -> int {
 // A fissure is made as its room comes up (a preset unit, FUN_005559a0), and
 // its init queues the first eruption then: its clock starts on the first
 // frame its room is up (a level no rooms are kept for: at once).
-// ponytail: the object seed's steps fall in d2d's order of the game's object
-// rolls (levels built on demand).
+// The eruptions due in one frame go in the order they were filed: FUN_005414d0
+// walks the frame's bucket from its head, and FUN_005416b0 puts a timer at
+// the tail (game-frontier.md "The event lists"), so each draw of the object
+// seed falls to the fissure filed first, not the first in the level's list.
+// ponytail: where the frame's object timers fall against the commands, the walks'
+// operates and the rooms coming up (FUN_0052d870's order) isn't matched (d2d:
+// before the commands), and another level's fissures wait for a player there.
 auto World::fissure_frame(std::uint32_t now_ms) -> void {
         const auto in_play = fight.spawning.levels.find(level);
         const auto room_up = [&](const Npc& fissure_npc) {
@@ -169,6 +174,7 @@ auto World::fissure_frame(std::uint32_t now_ms) -> void {
             const int room = room_of(*level, fissure_npc.x, fissure_npc.y);
             return room < 0 || (std::size_t(room) < up_rooms.size() && up_rooms[std::size_t(room)]);
         };
+        std::vector<std::pair<std::uint64_t, std::size_t>> due;   // (filed, its index) of each eruption due now
         for (std::size_t index = 0; index < level->npcs.size() && index < npc_states.size(); ++index) {
             const auto& npc = level->npcs[index];
             if (npc.erupts < 0) continue;
@@ -176,15 +182,25 @@ auto World::fissure_frame(std::uint32_t now_ms) -> void {
             auto [entry, fresh] = fissures.try_emplace({ level, int(index) });
             auto& fissure = entry->second;
             auto& state = npc_states[index];
-            if (fresh) fissure.next_ms = now_ms + std::uint32_t(npc.erupts) * kTickMs;
-            if (fissure.on_ms && now_ms >= fissure.on_ms) {
+            if (fresh) {
+                fissure.next_ms = now_ms + std::uint32_t(npc.erupts) * kTickMs;
+                fissure.filed = ++timers_filed;
+            }
+            if (fissure.on_ms && now_ms >= fissure.on_ms) {   // event 1 before the eruption it was filed before
                 state.mode = "ON";
                 state.mode_ms = std::exchange(fissure.on_ms, 0);
             }
-            if (fissure.stopped || now_ms < fissure.next_ms) continue;
+            if (!fissure.stopped && now_ms >= fissure.next_ms) due.emplace_back(fissure.filed, index);
+        }
+        std::ranges::sort(due);
+        for (const auto& [filed, index] : due) {
+            const auto& npc = level->npcs[index];
+            auto& fissure = fissures[{ level, int(index) }];
+            auto& state = npc_states[index];
             if (state.mode == "OP") { fissure.stopped = true; continue; }
             const std::uint32_t at_ms = fissure.next_ms;
             fissure.next_ms = at_ms + std::uint32_t(fight.spawning.objects.next() % 250 + 25) * kTickMs;
+            fissure.filed = ++timers_filed;
             fissure.on_ms = at_ms + std::uint32_t(npc.op_frames + 1) * kTickMs;
             state.mode = "OP";
             state.mode_ms = at_ms;

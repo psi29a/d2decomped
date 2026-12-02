@@ -34,7 +34,8 @@ callback (null: the class's table). `FUN_005414d0` runs, per class 2, 0,
 type (`0x6e0b9c`): player 0, monster 1, object 3, missile 2, item 4, so a
 missile's events run before a monster's. A timed node goes at its bucket's
 tail (`FUN_005416b0`: `+0x20` the old tail), so a bucket runs in filing
-order. d2d: a pet's regeneration after the frame's hits (`Fight::pets_regen`).
+order. d2d: a pet's regeneration after the frame's hits (`Fight::pets_regen`); a frame's
+fissure eruptions in filing order (`World::fissure_frame`, `tests/game/test_fissure_eruptions.cpp`).
 
 ## Rows in address order
 

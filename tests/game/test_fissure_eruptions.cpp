@@ -118,6 +118,27 @@ int main() try {
         assert(world.fissures.at({ &one, 0 }).next_ms == start + 35 * kTickMs);
         std::printf("OK: its first eruption is timed from its room's coming up\n");
     } else std::printf("SKIP: the fissure's spot is in no room of the River of Flame\n");
+
+    // Two due on one frame: the one filed first draws first (FUN_005416b0 files at the bucket's tail,
+    // FUN_005414d0 walks it from the head), whatever their order in the level's list.
+    Level two = *river;
+    two.npcs.clear();
+    auto two_seed = d2d::rules::Rng(5);
+    add_object(*data, data->builder->objects, data->builder->obj_row, two, 399, 10, 10, two_seed);
+    add_object(*data, data->builder->objects, data->builder->obj_row, two, 399, 20, 10, two_seed);
+    assert(two.npcs.size() == 2);
+    world.level = &two;
+    world.npc_states = npc_start(two);
+    world.fissures.clear();
+    world.fissures[{ &two, 1 }] = { .next_ms = start, .filed = 1 };
+    world.fissures[{ &two, 0 }] = { .next_ms = start, .filed = 2 };
+    auto draws = world.fight.spawning.objects;
+    const auto first_draw = std::uint32_t(draws.next() % 250 + 25), second_draw = std::uint32_t(draws.next() % 250 + 25);
+    world.fissure_frame(start);
+    assert(world.fissures.at({ &two, 1 }).next_ms == start + first_draw * kTickMs);
+    assert(world.fissures.at({ &two, 0 }).next_ms == start + second_draw * kTickMs);
+    assert(world.fissures.at({ &two, 1 }).filed < world.fissures.at({ &two, 0 }).filed);   // refiled in that order
+    std::printf("OK: a frame's eruptions draw in the order they were filed\n");
     return 0;
 } catch (const std::exception& error) {
     std::fprintf(stderr, "test_fissure_eruptions: %s\n", error.what());
