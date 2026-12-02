@@ -35,6 +35,7 @@
 #include <rules.hpp>
 #include <skills.hpp>
 #include <sound_ids.hpp>
+#include <text_units.hpp>
 #include <town_npcs.hpp>
 #include <vendor.hpp>
 #include <waypoint_refusal.hpp>
@@ -603,7 +604,7 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
             return;
         }
         if (const auto* say = std::get_if<cmd::Say>(&command)) {   // typed chat: to everyone in the game
-            if (!say->text.empty()) announce({ ev::Message::chat, actor->character.name, say->text.substr(0, 255), 0, actor->id });
+            if (!say->text.empty()) announce({ ev::Message::chat, actor->character.name, std::string(d2d::tbl::units_within(say->text, 255)), 0, actor->id });
             d2d::log::info("chat: {}: {}", actor->character.name, say->text);
             return;
         }

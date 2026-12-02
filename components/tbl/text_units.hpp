@@ -75,6 +75,18 @@ constexpr std::string_view first_units(std::string_view text, std::size_t count)
     return text.substr(0, offset);
 }
 
+// The bytes of `text`'s first whole units that fit in `bytes`: a cut to a
+// byte budget (a packet's field) that never splits a unit.
+constexpr std::string_view units_within(std::string_view text, std::size_t bytes) {
+    std::size_t offset = 0;
+    while (offset < text.size()) {
+        const std::size_t next = offset + unit_at(text, offset).length;
+        if (next > bytes) break;
+        offset = next;
+    }
+    return text.substr(0, offset);
+}
+
 constexpr std::size_t unit_count(std::string_view text) {
     std::size_t count = 0;
     for_each_unit(text, [&](char16_t) { ++count; });
