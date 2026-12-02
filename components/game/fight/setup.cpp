@@ -174,7 +174,7 @@ auto Fight::new_game(int difficulty) -> void {
         actor->potion_states = {};
         actor->life_sent = {};                    // the join's update is forced (FUN_00539760)
         actor->pets.clear();
-        actor->attack_mon = -1;
+        actor->attack_mon = actor->attack_player = -1;
         actor->item_charge = actor->attack_charge = {};            // no cast from a charged entry carried in
         actor->pmode = -1;
         actor->struck_class = actor->shown_class = 0;   // a new game's unit: no hit class yet
@@ -259,7 +259,7 @@ auto Fight::revive(std::uint32_t now_ms) -> void {
         actor->self_states.clear();
         actor->curses[0] = {}; actor->marks[0] = {};
         actor->stunned = 0;
-        actor->pmode = -1; actor->player.mode_ms = now_ms; actor->attack_mon = -1;
+        actor->pmode = -1; actor->player.mode_ms = now_ms; actor->attack_mon = actor->attack_player = -1;
         if (actor->merc) { actor->merc->unit.x = actor->player.x + 1; actor->merc->unit.y = actor->player.y + 1; actor->merc->unit.path.clear(); actor->merc->mode = "NU"; actor->merc_target = -1; }
     }
 
@@ -799,7 +799,7 @@ auto Fight::die(std::uint32_t now_ms) -> void {
     actor->character.stats.values[d2d::d2s::kLife] = 0;
     actor->killer = std::exchange(actor->struck_by, {});
     set_pmode(kModeDT, now_ms);
-    actor->attack_mon = -1;
+    actor->attack_mon = actor->attack_player = -1;
     actor->smove = {};           // a Whirlwind / Charge / Leap cut short isn't resumed by the next attack mode
     actor->kicks_left = 0;
     // FUN_0057f330 -> FUN_00639fb0 (a player, boss 0): each covered state whose States.txt row does not mark

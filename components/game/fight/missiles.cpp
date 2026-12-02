@@ -1318,12 +1318,55 @@ auto Fight::skill_missile_hits(Missile& missile, std::size_t monster_index, std:
         return missile_info.collide_kill;
     }
 
+// A player's missile on a hostile player (FUN_005a8730 lets a player's missile take a unit of type 0
+// that FUN_00554200 calls its owner's foe): the record and its blow as on a monster (missile_hit_blow,
+// the struck player's Target and seed: FUN_0057c060's 17 %), into their frame. Its struck list holds
+// the player as -2 - 2 x Hero::id, which no monster index is.
+// ponytail: a row whose hit goes off as an area (hit functions 1, 2, 4, 9, 13, 20, 47) strikes the
+// player it touched and ends, its burst reaching monsters only; the support rows (7, 17, 18, 21) and
+// those passing over units pass a player by; a shrine's or the merc's missile strikes no player.
+auto Fight::player_missile_hits(Missile& missile, Hero& struck, std::uint32_t now_ms) -> bool {
+        static constexpr int kPasses[] = { 7, 10, 14, 17, 18, 21, 22, 26, 29, 36, 48 };
+        if (missile.by_merc || missile.row || !missile.info || missile.info->srv_do == 5 || std::ranges::contains(kPasses, missile.info->hit_func)) return false;
+        const int key = -2 - 2 * struck.id;
+        if (std::ranges::contains(*missile.struck, key) || (missile.info->last_unit_rule() && missile.last_hit == key)) return false;
+        const auto target = player_struck(struck);
+        d2d::rules::Blow blow;
+        if (missile.skill >= 0) {
+            if (!game_data->skills.get(missile.skill)) return true;
+            int freeze = 0;
+            d2d::rules::MissileFunction function;
+            blow = missile_hit_blow(missile, target, struck.seed, freeze, nullptr, true, function);
+            blow.chill_ticks = std::max(blow.chill_ticks, freeze);
+        } else {
+            auto& own_seed = missile.seed ? *missile.seed : rng;
+            d2d::rules::Swing flight{ .srcdam = missile.info->src_damage };
+            flight.missile = true;
+            flight.crit = missile.crit;
+            blow = d2d::rules::player_blow(d2d::rules::simple_fighter(missile.min, missile.max, missile.attack_rating), target, missile.level,
+                                           owner_seed(missile), flight, &own_seed, &struck.seed);
+        }
+        land_on_player(struck, blow);
+        missile.last_hit = key;
+        missile.last_hit_ms = now_ms;
+        if (!missile.info->next_hit && !missile.info->last_unit_rule()) missile.struck->push_back(key);
+        static constexpr int kGoesOff[] = { 1, 2, 4, 9, 13, 20, 47 };
+        if (std::ranges::contains(kGoesOff, missile.info->hit_func)) return true;
+        if (missile.info->pierce && missile.pierce > 0 && pierce_armed(false)) {
+            --missile.pierce;
+            return false;
+        }
+        return missile.skill >= 0 ? missile.info->collide_kill : true;
+    }
+
 // A missile's hit on a monster (FUN_0064b860's record, FUN_005a89a0's hit): its swing
 // (SrcDamage, Half2HSrc, the row's physical), the blow and what follows it.
-auto Fight::strike(Missile& missile, std::size_t monster_index, std::uint32_t now_ms, int freeze, d2d::rules::MissileRoll* roll, bool direct) -> void {
+// A missile's blow on `target` (FUN_0064b860's record, FUN_005a89a0's roll): its swing (SrcDamage, Half2HSrc,
+// the row's physical), the to-hit and crits on the owner's seed, the defender's rolls on `struck_seed`. `freeze`
+// takes the row's cold freeze, `function` the row's damage function (FUN_005adf10's table 0x73c960) for a direct hit.
+auto Fight::missile_hit_blow(Missile& missile, const d2d::rules::Target& target, d2d::rules::Rng& struck_seed, int& freeze,
+                             d2d::rules::MissileRoll* roll, bool direct, d2d::rules::MissileFunction& function) -> d2d::rules::Blow {
         const auto* skill = game_data->skills.get(missile.skill);
-        if (!skill || !monsters[monster_index].alive()) return;
-        const auto target = missile.by_merc ? merc_target(monster_index) : target_of(monster_index);
         // A merc's skill missile (Fire Arrow): its weapon, attack rating and
         // level; its skill's calcs see no synergies (mercs have none).
         const int clvl = missile.by_merc ? actor->merc_st.level : int(actor->character.stats.get(d2d::d2s::kLevel));
@@ -1344,7 +1387,6 @@ auto Fight::strike(Missile& missile, std::size_t monster_index, std::uint32_t no
         // 7 / 8 / 9 / 14 below.
         // ponytail: 11 (Rabies' contagion) waits for the disease's spread; a monster's Fire / Cold
         // Arrow (skills 340, 341: cr_archer6..8) moves no physical at a player or pet.
-        d2d::rules::MissileFunction function;
         if (direct && missile.info->dmg_func > 0) {
             function = { missile.info->dmg_func, missile.info->dmg_par1, 0, missile.info->etype };
             if (missile.info->dmg_calc >= 0) function.pct = skill_text::miss_operand(*game_data, env, missile.skill, missile.info->id, missile.info->dmg_calc, missile.level);
@@ -1386,7 +1428,7 @@ auto Fight::strike(Missile& missile, std::size_t monster_index, std::uint32_t no
             swing.shared = roll;
             swing.function = function;
             swing.sure_hit = !missile.info->to_hit;
-            blow = d2d::rules::player_blow(fighter, target, clvl, owner, swing, &own_seed, &monsters[monster_index].seed);
+            blow = d2d::rules::player_blow(fighter, target, clvl, owner, swing, &own_seed, &struck_seed);
         } else if (missile.info->to_hit) {
             const auto [attack_rating, defense] = d2d::rules::player_to_hit(fighter, target, 0);
             blow.hit = int(owner(100)) < d2d::rules::hit_chance(attack_rating, defense, clvl, target.level);
@@ -1396,6 +1438,16 @@ auto Fight::strike(Missile& missile, std::size_t monster_index, std::uint32_t no
         // field in FUN_0057c1e0, the skill's elements as the weapon's.
         if (blow.hit) blow = d2d::rules::missile_blow(damage, damage.srcdam > 0 ? d2d::rules::bypassed(target, fighter.bypass) : target, pierce(), own_seed, blow, roll);
         blow.hit_class = missile.info->hit_class | skill->hit_class;
+        return blow;
+    }
+
+auto Fight::strike(Missile& missile, std::size_t monster_index, std::uint32_t now_ms, int freeze, d2d::rules::MissileRoll* roll, bool direct) -> void {
+        const auto* skill = game_data->skills.get(missile.skill);
+        if (!skill || !monsters[monster_index].alive()) return;
+        const auto target = missile.by_merc ? merc_target(monster_index) : target_of(monster_index);
+        d2d::rules::MissileFunction function;
+        auto blow = missile_hit_blow(missile, target, monsters[monster_index].seed, freeze, roll, direct, function);
+        auto& own_seed = missile.seed ? *missile.seed : rng;
         if (direct && blow.hit) {
             auto& struck = monsters[monster_index];
             const auto* struck_type = struck.type >= 0 ? &game_data->monsters.types[std::size_t(struck.type)] : nullptr;

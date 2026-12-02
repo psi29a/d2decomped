@@ -101,6 +101,10 @@ int object_op_ticks(const Npc& npc) {
 
 // Who killed a player, as the slain message names it (FUN_0049eb10's by +7): "" for none.
 auto World::killer_name(const Fight::Hero::Striker& killer) const -> std::string {
+    if (killer.kind == 0) {                                  // a player: their name (FUN_0054d8a0, 0x54d91f)
+        const auto found = std::ranges::find(players, killer.id, [](const auto& player) { return player->id; });
+        return found != players.end() ? (*found)->character.name : std::string{};
+    }
     if (killer.kind == 1) {
         const auto found = std::ranges::find(fight.monsters, killer.id, &Monster::id);
         if (found == fight.monsters.end()) return {};
@@ -619,8 +623,8 @@ auto World::tick_level(std::span<const Order> orders, std::uint32_t now_ms, std:
                     // name, an object's Objects.txt Name ("an Exploding Barrel", 0xc98, for object 0xb).
                     // The killer is the striker of the record that took the life under one point (Fight::hurt_side
                     // walks the frame's blows in landing order). FUN_0054d8a0 swaps a monster killer for its owner (FUN_0058f0d0)
-                    // only when that owner is a player; no pet or merc strikes a player here (no PvP), and a
-                    // monster's owner (party_owner) is a monster, so the killer stands as it is.
+                    // only when that owner is a player; no pet or merc strikes a player here (a player's own swing
+                    // does: Fight::hit_player), and a monster's owner (party_owner) is a monster, so the killer stands as it is.
                     if (const auto killer = killer_name(actor->killer); split_levels && !killer.empty()) {
                         announce({ ev::Message::slain, actor->character.name, killer });
                         d2d::log::info("{} was slain by {}", actor->character.name, killer);
@@ -776,7 +780,8 @@ auto World::tick_level(std::span<const Order> orders, std::uint32_t now_ms, std:
             const UnitState* walk_target = to_npc && std::size_t(actor->interact_npc) < npc_states.size() ? &npc_states[std::size_t(actor->interact_npc)] : nullptr;
             if (const auto target = fight.engage(now_ms)) {
                 std::tie(actor->target_x, actor->target_y) = *target; actor->player.walking = true; to_unit = true;
-                walk_target = &fight.monsters[std::size_t(actor->attack_mon)].unit;
+                if (actor->attack_mon >= 0) walk_target = &fight.monsters[std::size_t(actor->attack_mon)].unit;
+                else if (const auto* struck = fight.hero_of(actor->attack_player)) walk_target = &struck->player;   // a hostile player (PvP)
             }
             if (actor->player.walking && (actor->pmode < 0 || actor->ghost)) {
                 // A route to the target (path type 7), re-planned as

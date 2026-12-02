@@ -1016,9 +1016,14 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
         }
         if (actor->pmode < 0) actor->item_charge = entry;
         const auto* skill = game_data->skills.get(use_skill.skill);
-        // ponytail: no player strikes another (PvP): a hostile player named (unit_type 0, the client's
-        // SearchEnemyNear) is cast at as its spot, never looked up as a monster's id.
+        // A player named (unit_type 0) is struck when they're the actor's foe (FUN_00554200: two players go to
+        // FUN_0055b300(attacker, struck, 8), the attacker's relation): a melee attack walks up and swings at
+        // them (Fight::engage, Fight::hit_player); a missile or a spot skill goes at their spot, as at a
+        // monster's, and the missile strikes them (Fight::player_missile_hits).
         const int monster_index = use_skill.unit_type == 0 ? -1 : fight.monster_index(use_skill.unit);
+        Fight::Hero* const struck_player = use_skill.unit_type == 0 ? fight.hero_of(use_skill.unit) : nullptr;
+        const bool pvp = struck_player && fight.may_strike(*struck_player);
+        actor->attack_player = -1;
         // A converted monster is the player's side: the cursor never picks it, so no attack.
         // FUN_00467a10 gives a converted monster as a null target, so the click walks (attacks in
         // place with shift) and a held attack never targets it (cursor-units.md "The click's own
@@ -1083,7 +1088,7 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
         }
         // FUN_004610c0 at the click (FUN_004625b0's calls), on the client before it sends; at a unit it
         // asks once in reach (FUN_00461c70, or the walk's end: start_swing). FUN_00467880 only picks the target.
-        const int goes = live ? use_skill.skill : fight.ask(use_skill.skill, now_ms);
+        const int goes = live || (pvp && skill && !fight.missile_skill(*skill) && !fight.spot_skill(*skill)) ? use_skill.skill : fight.ask(use_skill.skill, now_ms);
         // Stat 0x148 + 1 for each skill packet the server takes (FUN_00549d00, 0x549fc0): none for a click
         // the ask refuses (no packet), one for Attack in its place (AttackNoMana) or a skill the server then
         // refuses in town (FUN_0056f640, after the packet).
@@ -1149,6 +1154,14 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
             zeal_spot();
         } else if (skill && !live && use_skill.unit < 0 && skill->srvstfunc == ServerStartFunction::kNone && skill->range == "h2h") {
             none_spot();
+        } else if (pvp && skill && !fight.missile_skill(*skill) && !fight.spot_skill(*skill) && !fight.summon_skill(*skill) && !self_cast(*skill)) {
+            actor->target_x = use_skill.x; actor->target_y = use_skill.y;   // walk up to them, then attack
+            actor->player.walking = true;
+            actor->interact_npc = actor->pick_item = -1;
+            actor->attack_mon = -1;
+            actor->attack_player = struck_player->id;
+            actor->attack_skill = use_skill.skill;
+            actor->attack_charge = entry;
         } else if (live && use_skill.stand && skill && !fight.missile_skill(*skill) && !fight.spot_skill(*skill) && !moving_skill(*skill)
                    && std::hypot(target->unit.x - actor->player.x, target->unit.y - actor->player.y) > kMeleeReach) {
             // Shift held and the unit out of reach: a melee skill (FUN_00645460 1, h2h or a melee weapon's
