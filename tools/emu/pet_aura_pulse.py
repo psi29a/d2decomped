@@ -334,9 +334,8 @@ class PetAuraOracle:
             else:
                 idx = self.st["addr_to_idx"][target]
                 self.st["hit_mask"] |= 1 << idx
-                # Read rolled elemental damage from dmg_rec (+0x10 fire, +0x24 cold)
-                off = 0x24 if self.st["etype"] == ETYPE_COLD else 0x10
-                self.st["rolled_seen"] = em.r32(dmg_rec + off)
+                dv = em.view("damage", dmg_rec)
+                self.st["rolled_seen"] = dv.cold if self.st["etype"] == ETYPE_COLD else dv.fire
             return 1
 
         def hook_set_state(em):
@@ -372,11 +371,12 @@ class PetAuraOracle:
         skill_id = SKILL_HOLY_FREEZE if c.holy_freeze else SKILL_HOLY_FIRE
         srow = self.skills_tbl + skill_id * SKILL_STRIDE
         self._zero(srow, SKILL_STRIDE)
-        e.w32(srow + 0x50, c.aurafilter & 0xFFFFFFFF)
-        e.w32(srow + 0x64, 1)
-        self._w16(srow + 0x80, 105)   # aurastate
-        self._w16(srow + 0x82, 106)   # auratargetstate
-        e.mu.mem_write(srow + 0x1B0, bytes([c.etype]))  # Skills.txt EType
+        sk = e.view("skill", srow)
+        sk.aurafilter = c.aurafilter & 0xFFFFFFFF
+        sk.aurarangecalc = 1
+        sk.state = 105
+        sk.auratargetstate = 106
+        sk.etype = c.etype
 
         # Pet caster (unit type 1 = monster, align = 2 player side)
         pv = e.view("unit", self.pet)
@@ -443,18 +443,22 @@ class PetAuraOracle:
             "wall_by_xy": wall_by_xy,
             "hit_mask": 0,
             "shatter_mask": 0,
-            "rolled_seen": 0,
+            "rolled_seen": None,
         }
 
         entry = ADDR_HOLY_FREEZE if c.holy_freeze else ADDR_ENEMY_AURA
         e.call(entry, skill_id, 6, ecx=self.game, edx=self.pet)
 
         seed_after = e.view("unit", self.pet).seed_low
-        # Compute rolled even when 0 hits (verify seed_after directly!)
+        # Reconstruct from seed only when no damage record was observed (e.g. 0 hits);
+        # preserve an observed 0 damage record directly.
         rolled = self.st["rolled_seen"]
-        if rolled == 0 and not c.in_town:
-            span = c.elem_hi - c.elem_lo
-            rolled = c.elem_lo + (seed_after % span) if span > 0 else c.elem_lo
+        if rolled is None:
+            if c.in_town:
+                rolled = 0
+            else:
+                span = c.elem_hi - c.elem_lo
+                rolled = c.elem_lo + (seed_after % span) if span > 0 else c.elem_lo
         return self.st["hit_mask"], self.st["shatter_mask"], rolled, seed_after
 
 
