@@ -410,6 +410,7 @@ struct Blow {
     int phys_fine = 0;                   // the physical after resistance, in 256ths (the record's +8 field)
     int phys_raw_fine = -1;              // a blow on a player: the record's +8 before FUN_0057bf80's reduction (after the pair's 17 %), 256ths; -1 not kept
     int crush_fine = 0;                  // the Crushing Blow's share of `damage` and `frac`, 256ths: not in the record's total (+0x4c), so not in the get-hit's size
+    std::optional<int> sum;              // a blow on a player: the record's total (+0x4c) in 256ths before the clamp, the crush not in it
     int frac = 0;                        // 256ths of a point the physical (a blow's fine value after resistance) and a missile's element dealt beyond `damage`; may pass 255 (game.exe keeps life in 256ths)
     int stun_ticks = 0, freeze_ticks = 0;   // freeze_ticks: the record's freeze length (+0x34) by a missile's damage function
     int hit_class = 0;                   // what the struck unit's impact sound is (sound_ids::impact)
@@ -611,6 +612,7 @@ int chill_length(const Fighter& defender, int len);
 struct Taken { bool hit = false, blocked = false, dodged = false; int damage = 0, poison = 0, poison_ticks = 0, chill_ticks = 0, physical = 0, elemental = 0, frac = 0, raw = -1;
              int physical_fine = 0;   // the physical after the reduction, 256ths (signed): the record's +8 when no absorb took from it (Frozen Armor's gate, FUN_005cac50 0x5cac80)
              std::array<int, 5> element_raw{}, element_dealt{}, element_fine{}, element_took{};   // element_took: what the gear's absorb took off each field (256ths, signed)
+             int crush_fine = 0;      // a player's Crushing Blow in 256ths: FUN_005bffc0 takes the life itself, no part of `damage` or the record
              std::optional<int> sum; };   // element_fine: each field after the reduction in 256ths, under 0 kept; sum: the record total before the clamp; `damage` / `frac` are it clamped   // by element type: the rolls before the resistance and what they dealt after it (whole points)
 enum class Motion : std::uint8_t { standing, walking, running };
 // `rng` is the attacker's seed (the to-hit, the damage), `defender_rng` the defender's (the block,

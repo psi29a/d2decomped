@@ -1175,6 +1175,13 @@ auto Fight::hurt_side(std::span<Foe> side, std::uint32_t now_ms) -> void {
         // first, before this frame's blows name another striker.
         if (!dead() && actor->struck_by.kind == 2 && actor->character.stats.values[kLife] <= 0) { die(now_ms); died = true; }
         if (foe.striker_id >= 0) actor->struck_by = { 1, foe.striker_id };
+        // A player's Crushing Blows (FUN_005bffc0, its strike event 5 / 6 in FUN_0057c6c0) took the life before 0x57c844's heal.
+        if (foe.crush_fine > 0 && !dead()) {
+            auto& life = actor->character.stats.values[kLife];
+            life -= foe.crush_fine;
+            if (life < 0x100) life = 0;
+            if (life <= 0) { die(now_ms); died = true; }
+        }
         // What the gear's absorb took off the blows is given back as life first, a blow at a time (FUN_0057c6c0 -> FUN_0057a980, 0x57c844),
         // capped at the max life; the blows' totals then come off below.
         if (!foe.blows.empty() && !dead()) {

@@ -554,6 +554,7 @@ struct Foe {
     std::vector<int> fired_by;                // the owners of the ReturnFire missiles that reached it this frame (Chilling Armor)
     std::vector<int> shot_by;                 // the owners of the monster missiles that hit it this frame (their MonProp events)
     std::vector<int> crushed;                 // Crushing Blows this frame, each its life divisor (MonProp crush, FUN_005bffc0)
+    std::int64_t crush_fine = 0;              // a player's Crushing Blows on it this frame, 256ths (Taken::crush_fine): life off before the records'
     int knock_under = 0x40;                   // MonProp knock lands on a draw's low 7 bits under it (FUN_005bf960)
     int crush_divisor = 10;                   // MonProp crush's life divisor, before a missile's doubling (FUN_005bffc0)
     int hits = 0;                             // hits that landed this frame (each wears its armour)
@@ -606,6 +607,7 @@ struct Foe {
             blows.push_back(blow);
         }
         damage += taken.damage; frac += taken.frac; physical += taken.physical; elemental += taken.elemental;
+        crush_fine += taken.crush_fine;
         if (taken.poison > 0 && taken.poison >= poison) { poison = taken.poison; poison_ticks = taken.poison_ticks; }   // the stronger (FUN_0057ac50)
         chill_ticks = std::max(chill_ticks, taken.chill_ticks);
     }

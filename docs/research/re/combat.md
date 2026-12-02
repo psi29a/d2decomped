@@ -427,7 +427,13 @@ the state-list owner needed to credit a later poison kill.
   crush is not in the record's total (above): the total is clamped at 0
   first, the crush's life after it. A player's record keeps its physical
   before the reduction (`Blow::phys_raw_fine`, `Taken::raw`), which Bone
-  Armor and Energy Shield take from first (event 0xb, 0x57c2fc).
+  Armor and Energy Shield take from first (event 0xb, 0x57c2fc), and its
+  total before the clamp (`Blow::sum`, `Taken::sum`), so an absorb that
+  empties a physical left under 0 gives that part back to the total. The
+  crush goes apart (`Taken::crush_fine`, off the life before the records),
+  out of the get-hit's size. A missile's own row on a player is in the same
+  record: `FUN_0057c1e0` takes the flat reduction off its physical and the
+  MDR off its element as off the weapon's (`missile_blow`, `test_pvp`).
   d2d: the prime-evil pairs in `rules::monster_blow`; the hireling on a
   boss as `Target::pair_pct` (`Fight::merc_target`: the merc's swings
   and missiles), DifficultyLevels HireableBossDamagePercent 50 / 35 / 25.

@@ -129,6 +129,28 @@ int main() try {
     assert(arrow_hit && arrow.frame >= 0);
     struck.player_blows.clear();
 
+    // A blow on a player keeps its record's total before the clamp (17 physical less 30 flat is -13, with 17 fire 4) and its
+    // crush apart: FUN_005bffc0 takes the life itself. Bone Armor emptying the physical gives the 13 back (FUN_005c6370): 17.
+    world.act_as(attacker);
+    d2d::rules::Blow pvp_blow{ .hit = true, .damage = 14, .phys_fine = -(13 << 8), .phys_raw_fine = 17 << 8, .crush_fine = 10 << 8, .elemental = true };
+    pvp_blow.sum = 4 << 8;
+    const bool pvp_landed = world.fight.land_on_player(struck, pvp_blow);
+    assert(pvp_landed && struck.player_blows.size() == 1);
+    const auto pvp_taken = struck.player_blows.front().first;
+    assert(pvp_taken.damage == 4 && pvp_taken.crush_fine == 10 << 8 && pvp_taken.sum && *pvp_taken.sum == 4 << 8);
+    Foe bone_side;
+    bone_side.fighter.dr_flat = 30;
+    bone_side.take(pvp_taken);
+    assert(bone_side.crush_fine == 10 << 8 && bone_side.damage == 4);
+    int bone_pool = 17 << 8;
+    const int bone_took = d2d::rules::absorb_blows(bone_side.blows, bone_pool, false);
+    assert(bone_took == 17 << 8 && bone_side.blows.front().damage == 17);
+    // The frame takes the crush off the life with the record: 100 less 10 less 4.
+    world.act_as(struck);
+    struck.character.stats.values[d2d::d2s::kLife] = 100 << 8;
+    std::array<Foe, 2> crush_side{};
+    world.fight.hurt_side(crush_side, 1500);
+    assert(!world.fight.dead() && struck.character.stats.values[d2d::d2s::kLife] == 86 << 8);
 
     // The frame takes it: under a point of life, the struck player dies with the attacker as the killer.
     world.act_as(struck);

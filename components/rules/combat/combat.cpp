@@ -755,6 +755,18 @@ MissileDamage influenced(MissileDamage damage, int influence) {
 
 Blow missile_blow(const MissileDamage& damage, const Target& target, const std::array<int, 4>& pierce, Rng& rng,
                   Blow blow, MissileRoll* shared) {
+    // A player struck: FUN_0057c1e0 reduces each field of the record once (FUN_0057bf80), the flat damage reduction off the
+    // physical and the magic damage reduction off fire, lightning, cold and magic, a field under 0 summed into the total
+    // (`sum`), which is clamped at 0057c852 with the crush (FUN_005bffc0) apart from it.
+    const bool player = target.unit_type == 0;
+    std::int64_t record = blow.sum.value_or((std::int64_t(blow.damage) << 8) + blow.frac - blow.crush_fine);
+    const auto store = [&] {
+        if (!player) return;
+        blow.sum = int(record);
+        const std::int64_t total = std::max<std::int64_t>(record, 0) + blow.crush_fine;
+        blow.damage = int(total >> 8);
+        blow.frac = int(total & 255);
+    };
     if (damage.phys_hi > 0) {
         // FUN_005a89a0 rolls the physical in 256ths and FUN_0057bf80 resists that fine
         // value, the life stat takes it as is: keep the part under a point in Blow::frac
@@ -765,11 +777,22 @@ Blow missile_blow(const MissileDamage& damage, const Target& target, const std::
         const int roll = shared && shared->phys >= 0 ? shared->phys : phys_low + rng(phys_high - phys_low);
         if (shared) shared->phys = roll;
         blow.phys += roll >> 8;
-        // FUN_0057be00 floors a monster's resistance at -100 (no upper cap but the immunity at 100).
-        const int fine = resisted_fine(int(target.paired(roll)), std::max(target.res[0], -100));
-        blow.damage += fine >> 8;
-        blow.frac += fine & 255;
-        blow.phys_fine += fine;
+        if (player) {
+            // One physical field: the weapon's share already in it (player_blow's raw) and the row's, reduced together.
+            const bool shared_field = blow.phys_raw_fine >= 0;
+            const int raw = (shared_field ? blow.phys_raw_fine : 0) + int(target.paired(roll));
+            const int signed_fine = target.dr_flat > 0 ? reduce_fine_signed(raw, target.res[0], target.dr_flat) : resisted_fine(raw, target.res[0]);
+            record += signed_fine - (shared_field ? blow.phys_fine : 0);
+            blow.phys_raw_fine = raw;
+            blow.phys_fine = signed_fine;
+            store();
+        } else {
+            // FUN_0057be00 floors a monster's resistance at -100 (no upper cap but the immunity at 100).
+            const int fine = resisted_fine(int(target.paired(roll)), std::max(target.res[0], -100));
+            blow.damage += fine >> 8;
+            blow.frac += fine & 255;
+            blow.phys_fine += fine;
+        }
     }
     if (damage.etype < 0 || damage.etype > 5 || damage.ehi <= 0) return blow;
     static constexpr int kRes[5] = { 2, 3, 4, 5, 1 };             // element -> Target::res index
@@ -798,11 +821,17 @@ Blow missile_blow(const MissileDamage& damage, const Target& target, const std::
     // FUN_005a89a0 rolls the element in 256ths, the resistance applies to
     // that fine value (FUN_0057bf80) and the life stat (6) takes it as is
     // (0057c852): keep the part under one point in `frac`.
-    const int fine = resisted_fine(rolled, res);
-    const int resisted_damage = fine >> 8;
-    blow.damage += resisted_damage;
+    // ponytail: a player's weapon share of the same element (player_blow's field) is reduced apart from the row's
+    // here; game.exe sums them into one field first, so the magic damage reduction comes off once.
+    const int fine = player ? elemental_fine(rolled, target.mdr << 8, res, true) : resisted_fine(rolled, res);
     blow.elemental = blow.elemental || (fine > 0 && damage.etype != 4);   // the record's element is in 256ths (over 0)
-    blow.frac += fine & 255;
+    if (player) {
+        record += fine;
+        store();
+    } else {
+        blow.damage += fine >> 8;
+        blow.frac += fine & 255;
+    }
     if (damage.etype == 2) blow.chill_ticks = std::max(blow.chill_ticks, resisted(damage.elen, res));
     return blow;
 }
@@ -1274,9 +1303,9 @@ Blow player_blow(const Fighter& attacker, const Target& struck, int clvl, Rng& r
     blow.stun_ticks = std::min(stun, 250);
     // The record's total (the fields, a player's under 0 summed in) is clamped once (0057c852); the crush is no part of it
     // (FUN_005bffc0 takes the life itself), so it comes on after the clamp.
-    std::int64_t total = (std::int64_t(phys + elem) << 8) + blow.frac;
-    if (under < 0) total = std::max<std::int64_t>(total + under, 0);
-    total += crushing_fine;
+    std::int64_t total = (std::int64_t(phys + elem) << 8) + blow.frac + under;
+    if (player) blow.sum = int(total);
+    total = std::max<std::int64_t>(total, 0) + crushing_fine;
     blow.damage = int(total >> 8);
     blow.frac = int(total & 255);
     blow.crush_fine = crushing_fine;

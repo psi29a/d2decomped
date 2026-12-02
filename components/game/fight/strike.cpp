@@ -1439,10 +1439,14 @@ auto Fight::hit_player(std::uint32_t now_ms, float reach) -> void {
 auto Fight::land_on_player(Hero& struck, const d2d::rules::Blow& blow) -> bool {
         if (!blow.hit && !blow.blocked) return false;
         const int physical = std::max(blow.phys_fine, 0) >> 8;
-        d2d::rules::Taken taken{ .hit = blow.hit, .blocked = blow.blocked, .damage = blow.damage, .poison = blow.poison, .poison_ticks = blow.poison_ticks,
+        // The record (its total before the clamp, `sum`, so an absorb that empties a physical under 0 gives it back) and the
+        // crush apart: FUN_005bffc0 takes the life itself, no part of the record's total or its get-hit's size.
+        const std::int64_t record = (std::int64_t(blow.damage) << 8) + blow.frac - blow.crush_fine;
+        const int damage = int(record >> 8);
+        d2d::rules::Taken taken{ .hit = blow.hit, .blocked = blow.blocked, .damage = damage, .poison = blow.poison, .poison_ticks = blow.poison_ticks,
                                  .chill_ticks = blow.chill_ticks, .physical = physical,
-                                 .elemental = blow.elemental ? std::max(blow.damage - physical, 0) : 0, .frac = blow.frac,
-                                 .raw = blow.phys_raw_fine, .physical_fine = blow.phys_fine };
+                                 .elemental = blow.elemental ? std::max(damage - physical, 0) : 0, .frac = int(record & 255),
+                                 .raw = blow.phys_raw_fine, .physical_fine = blow.phys_fine, .crush_fine = blow.crush_fine, .sum = blow.sum };
         struck.player_blows.emplace_back(taken, actor->id);
         if (!blow.hit) return false;
         using namespace d2d::d2s;
