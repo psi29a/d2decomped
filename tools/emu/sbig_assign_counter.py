@@ -54,7 +54,8 @@ class Model:
         self.mutation = mutation
 
     def run(self, dst, src, this, vals, this_val, hook_ret):
-        """Returns (called, core_args, dst_c, dst_10, this_140).
+        """Returns (called, core_args, dst_c, dst_10, this_140); core_args is
+        (ECX, count, buffer) of the core call.
         vals: dict of offset -> value for both dst and src (same layout).
         this: the counter object pointer.
         this_val: the initial value at this[0x140]."""
@@ -68,13 +69,17 @@ class Model:
             should_call = True
         core_args = None
         if should_call:
-            core_args = (vals[4], vals[8])
-            if m == "core_arg0_zero":
-                core_args = (0, vals[8])
+            core_args = (dst, vals[4], vals[8])
+            if m == "core_ecx_src":
+                core_args = (src, vals[4], vals[8])
+            elif m == "core_ecx_zero":
+                core_args = (0, vals[4], vals[8])
+            elif m == "core_arg0_zero":
+                core_args = (dst, 0, vals[8])
             elif m == "core_arg1_zero":
-                core_args = (vals[4], 0)
+                core_args = (dst, vals[4], 0)
             elif m == "core_args_inverted":
-                core_args = (vals[8], vals[4])
+                core_args = (dst, vals[8], vals[4])
         dst_c = vals[0xc]
         dst_10 = vals[0x10]
         if m == "c_not_copied":
@@ -165,7 +170,7 @@ def compare(rig, seed, count, mutation=None):
         ret, called, core_args, dst_c, dst_10, this_140 = rig.run_assign(dst, src, this, this_val)
         want_called, want_core_args, want_c, want_10, want_140 = model.run(dst, src, this, vals, this_val, hook_ret)
         got_called = CORE in called
-        got_core_args = None if not want_called else (core_args[1:] if core_args else None)
+        got_core_args = core_args if want_called else None
         got = (got_called, got_core_args, dst_c, dst_10, this_140)
         want = (want_called, want_core_args, want_c, want_10, want_140)
         if got != want:
@@ -198,6 +203,7 @@ def main():
     print(f"ok: {args.count} cases of the SBig assign-and-decrement helper")
     if args.mutation_check:
         for mutation in ("call_inverted", "call_never", "call_always",
+                        "core_ecx_src", "core_ecx_zero",
                         "core_arg0_zero", "core_arg1_zero",
                         "core_args_inverted",
                         "c_not_copied", "c_plus_one",
