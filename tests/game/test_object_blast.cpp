@@ -229,6 +229,16 @@ void run_cursed_monster_barrel_check() {
     // Under Amplify Damage (-100% physical resist), barrel blast deals 2x rolled damage.
     const int want_life = (kStartHp << 8) - d2d::rules::blast_taken(rolled, 0, -100);
     assert(mon.life_fine() == want_life);
+
+    // An expired curse (now_ms >= until) is ignored by target_of(..., now_ms).
+    mon.hit_points = mon.stats.hit_points = kStartHp;
+    mon.life_frac = 0;
+    mon.curse = { kAmpDamageId, 1, 2000 };
+    area.npcs[0].seed = hit_seed;
+    world.operated.clear();
+    world.explode(0, 2000);
+    const int want_unamplified = (kStartHp << 8) - d2d::rules::blast_taken(rolled, 0, 0);
+    assert(mon.life_fine() == want_unamplified);
 }
 
 }  // namespace
