@@ -20,6 +20,7 @@ descriptive, chosen by the agent that traced them, not game symbols.
 | `FUN_00426ae0` | `sevt_arg_or_ecx4` | stdcall `ret 0x4`: one stack argument and a register in ECX; returns the argument when it is non-zero, else ECX + 4 (`MOV EAX,[EBP+0x8]`; `TEST EAX,EAX`; `JNE` over `LEA EAX,[ECX+0x4]`). No callers in the image (XrefsTo: 0) | no counterpart |
 | `FUN_00426bb0` | `sevt_read_pos` | stdcall `ret 0x4`: one stack argument and a register in ECX; let base be the argument when it is non-zero, else ECX + 4; returns the dword at `base + 4` when it is positive as a signed value, else 0 (`SETLE CL; SUB ECX,1; AND EAX,ECX`). No callers in the image (XrefsTo: 0) | no counterpart |
 | `FUN_0042e600` | `sevt_word_store` | stdcall `ret 0x4`: one stack argument and a pointer in ECX; stores the low 16 bits of the argument into `*ECX` (`MOV CX,word ptr [EBP+0x8]`; `MOV word ptr [EAX],CX`). The return value is not set. No callers in the image (XrefsTo: 0) | no counterpart |
+| `FUN_0042e650` | `sevt_table_store` | stdcall `ret 0x4`: one stack argument (the destination pointer) and a source word at `*ECX`; when that word is below 0x100, stores the table word at `0x730578 + 2 * word` into `*arg`, otherwise stores the source word itself (`CMP AX,0x100; JAE`; `MOVZX EAX,AX` / `MOVZX ECX,[EAX*2+0x730578]`; `MOV EAX,[EBP+0x8]`; `MOV word ptr [EAX],CX`). No callers in the image (XrefsTo: 0) | no counterpart |
 | `FUN_0042fa20` | `sevt_connect_aborted_set` | No arguments, no frame, no lock: `MOV dword ptr [0x0077932c],0; RET`; zeroes the global that `FUN_0042fa30` reads. One call site: `0x43bfb0` inside `FUN_0043bf60` | no counterpart |
 | `FUN_0042fa30` | `sevt_connect_aborted_get` | No arguments, no frame, no lock: `MOV EAX,[0x0077932c]; RET`; returns the dword at `0x77932c`. Two call sites: `0x43b85f` (the `ret 4` routine at `0x43b850`, which tests the result with `TEST EAX,EAX; JNE`) and `0x43c053` (inside `FUN_0043bf60`) | no counterpart |
 | `FUN_004303e0` | `sevt_is_cr_lf` | stdcall `ret 0x4`: one stack argument read as a 16-bit word (`MOV AX,[EBP+0x8]`); returns 1 when it is 0x0d or 0x0a (`CMP AX,0xd; JE`; `CMP AX,0xa; JE`; the targets do `MOV AL,1`), else `XOR AL,AL`. Only AL is written, so the rest of EAX is not defined by the function. No callers in the image (XrefsTo: 0) | no counterpart |
@@ -68,6 +69,27 @@ in the image (XrefsTo: 0).
 The oracle gives it a fresh heap word and a random 32-bit argument and checks
 that the word equals the low 16 bits of the argument.  A second heap word is the
 decoy, so a model that stores to the wrong pointer is caught.
+
+## `FUN_0042e650` (`sevt_table_store`)
+
+The low path is `PUSH EBP; MOV EBP,ESP; MOVZX EAX,word ptr [ECX];
+CMP AX,0x100; JAE 0x42e671; MOVZX EAX,AX; MOVZX ECX,word ptr
+[EAX*2+0x730578]`, then `MOV EAX,dword ptr [EBP+0x8]; MOV word ptr
+[EAX],CX; POP EBP; RET 0x4`; the high path at `0x42e671` is `MOVZX ECX,AX`
+followed by the same store.  The source word is loaded from `*ECX`; the first stack argument is the
+destination pointer.  When the source word is below 0x100 it indexes the
+256-word table at `0x730578` (two bytes per entry) and the table word is
+stored at `*arg`; otherwise the source word itself is stored.  Only the low 16
+bits of the destination are written; the two bytes after the word are not
+written.  No callers in the image (XrefsTo: 0).
+
+The oracle writes the input word at a fresh heap word pointed to by ECX and
+passes a fresh destination pointer on the stack, with a decoy word beside the
+output, and checks that the output word equals `table[word]` when
+`word < 0x100` else `word`.  The fixed cases (0, 1,
+97, 122, 255 for the low path and 256, 300, 65535 for the high path) are what
+make the `wrong_ptr`, `no_table`, `high_path_zero` and `always_zero` mutants
+catchable.
 
 ## `FUN_0042fa20` (`sevt_connect_aborted_set`)
 
