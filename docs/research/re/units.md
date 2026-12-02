@@ -323,6 +323,26 @@ seeded there, in the level's object order as each room's objects are made
 its packets' and holds its monsters, missiles and items too, which d2d's
 streams don't step for.
 
+## An item's speed on its wearer
+
+A made item's base stats (`FUN_00557ab0`, EDX args; the record is its
+Items row): an armor or a shield (ItemTypes 0x32) sets its own stat 0x43
+(velocitypercent) to minus the row's speed (+0xd8; 0x557c18), a weapon
+(0x2d) its own stat 0x44 (attackrate) to minus its speed (0x557d58).
+`FUN_0062cbe0`, which reads an item from a save or a packet, pushes the same
+two stats to `FUN_00627260` (0x62d3ad, 0x62d48d; the values not traced).
+Put on (`FUN_00627910`), an item's list joins its wearer's, so the wearer's
+`FUN_00625480` has both, for a player and a monster unit alike, and
+`FUN_00623f50` reads them: the walk % from stat 0x43, the attack % from
+0x44. An item in the other weapon set (body locations 11 and 12) is off.
+`FUN_00627910` with 0 mutes only the damage-related stats (ItemStatCost
+damagerelated, the row's +4 & 4: attackrate, not velocitypercent).
+An armor.txt row's speed is 0, 5 or 10 (of the shields, the large and tower
+shields' kinds have one). `tools/emu/item_speed.py` runs the chain: 14
+records, 120 wearers (2026-12-01). d2d: `armor_speed` (character.hpp), taken off
+`Fighter::velocity_pct` (update_fighters) and the merc's walk % (merc_turn);
+a weapon's is `Fighter::wsm`.
+
 ## Unit allocation (`FUN_00620290`)
 
 The two stack arguments are the memory-pool pointer and unit type (`ret 8`).

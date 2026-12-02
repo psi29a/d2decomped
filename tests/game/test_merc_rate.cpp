@@ -1,0 +1,139 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// test-links: game
+// A merc attacks and casts at its own gear's rate (FUN_00623f50: stats 93 and 68,
+// its weapon's speed in it, and 105 for a cast). Needs the data.
+
+#include <ai.hpp>
+#include <ai/units.hpp>
+#include <character.hpp>
+#include <character_store.hpp>
+#include <combat.hpp>
+#include <d2s_items.hpp>
+#include <fight.hpp>
+#include <gamedata.hpp>
+#include <gamedata_load.hpp>
+#include <level.hpp>
+#include <level_ids.hpp>
+#include <monsters.hpp>
+#include <rules.hpp>
+#include <world.hpp>
+
+#include <algorithm>
+#include <cassert>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <exception>
+#include <filesystem>
+#include <string_view>
+#include <utility>
+
+namespace fs = std::filesystem;
+using namespace d2d::game;
+
+namespace {
+
+d2d::d2s::Item worn(const char* code, int slot) {
+    d2d::d2s::Item item;
+    item.code = code;
+    item.location = d2d::d2s::item_location::kEquipped;
+    item.slot = std::uint8_t(slot);
+    item.max_durability = item.durability = 50;
+    item.identified = true;
+    return item;
+}
+
+}  // namespace
+
+int main() try {
+    const char* mpq_dir = std::getenv("D2_MPQ_DIR");
+    if (!mpq_dir || !fs::exists(fs::path(mpq_dir) / "d2data.mpq")) { std::puts("SKIP: no d2data.mpq (D2_MPQ_DIR)"); return D2D_TEST_SKIPPED; }
+    const char* patch = std::getenv("D2_PATCH_INSTALLER");
+    auto data = load_game_data(mpq_dir, patch ? fs::path(patch) : fs::path{}, 0x1234);
+    assert(data);
+    if (!data->patched) { std::puts("SKIP: needs the 1.14d data (D2_PATCH_INSTALLER)"); return D2D_TEST_SKIPPED; }
+    namespace slots = d2d::d2s::body_location;
+
+    d2d::rules::Rng rng(7);
+    auto made = new_character(*data, 0, "Archer", false, true, rng);
+    Character character;
+    character.character_class = 0;
+    character.name = "Archer";
+    character.header = made.header;
+    character.stats = made.stats;
+    character.items = made.items;
+    character.panel = panel_stats(*data, character.header, character.items, character.stats);
+    World world(&*data, -1, -1);
+    world.enter(character);
+    auto& fight = world.fight;
+    auto& actor = *world.actor;
+
+    const auto* moor = data->level(d2d::rules::level_ids::kBloodMoor);
+    assert(moor);
+    Level open = *moor;
+    std::ranges::fill(open.walk, std::uint16_t(0));
+    world.level = &open;
+    const Crowd crowd;
+    const auto hire = [&](std::string_view id) {
+        for (const auto& [row, merc] : data->mercs)
+            if (merc.npc.id == id) {
+                actor.character.header.merc_type = std::uint16_t(row);
+                actor.character.header.merc_seed = 7;
+                actor.character.header.merc_dead = false;
+                world.spawn_merc();
+                return actor.merc.has_value();
+            }
+        return false;
+    };
+    // Its shot (A1) at its own rate: the mode's end and the arrow's frame.
+    const auto shot = [&](int ias, int wanted_rate) {
+        actor.character.merc_items.clear();
+        auto bow = worn("lbb", slots::kRightArm);                             // the long battle bow: speed 10
+        if (ias) bow.props.push_back({ .stat = d2d::d2s::kFasterAttackRate, .value = ias });
+        actor.character.merc_items.push_back(std::move(bow));
+        const bool hired = hire("roguehire");
+        assert(hired);
+        auto& merc = *actor.merc;
+        actor.player.x = merc.unit.x = merc.unit.y = 10.5f;
+        actor.player.y = 9.5f;
+        fight.monsters.clear();
+        d2d::rules::Rng make_rng{ 3 };
+        fight.monsters.push_back(make_monster(*data, int(data->monsters.by_id.at("zombie1")), 15.5f, 10.5f, make_rng, 0));
+        fight.monsters.back().stats.hit_points = fight.monsters.back().hit_points = 1000000;
+        for (int frame = 0; frame < 200 && merc.mode != "A1"; ++frame) fight.merc_turn(40000 + std::uint32_t(frame) * 40, 0.04f, crowd, false);
+        assert(merc.mode == "A1");
+        const auto& timing = data->npc_timing(merc.npc, "A1");
+        const int speed = int(timing.speed ? timing.speed : timing.cof_speed), rate = speed * wanted_rate / 100;
+        assert(merc.mode_until - merc.unit.mode_ms == std::uint32_t(d2d::rules::frame_tick(int(timing.frames ? timing.frames : timing.cof_frames), 0, rate)) * 40);
+        assert(merc.scheduled_action_ms && *merc.scheduled_action_ms - merc.unit.mode_ms == std::uint32_t(d2d::rules::frame_tick(timing.action, 0, rate)) * 40);
+        assert(merc.unit.rate_pct == wanted_rate - 100);
+        return merc.mode_until - merc.unit.mode_ms;
+    };
+    const int wsm = data->rules.item_base.at("lbb").speed;
+    assert(wsm == 10);
+    const auto plain = shot(0, 100 - wsm), fast = shot(60, 100 - wsm + 40);       // 60 IAS is 40 effective
+    assert(fast < plain);
+    const auto capped = shot(2000, 175);                                          // 113 effective: 175 at most
+    assert(capped < fast);
+    std::puts("OK: a rogue's shot goes at 100 - its bow's speed + its effective IAS %, 175 at most");
+
+    // A cast (SC) goes by faster cast rate alone: rules::monster_mode_rate's, a monster unit's.
+    actor.character.merc_items.clear();
+    auto shield = worn("buc", slots::kLeftArm);
+    shield.props.push_back({ .stat = d2d::d2s::kFasterCastRate, .value = 60 });
+    actor.character.merc_items.push_back(std::move(shield));
+    actor.character.header.merc_exp = 5000000;                                    // a level with its spells
+    const bool mage = hire("act3hire");
+    assert(mage);
+    const auto fighter = fight.merc_fighter();
+    assert(fighter.fcr == 60);
+    auto& merc = *actor.merc;
+    merc.unit.x = merc.unit.y = 10.5f;
+    for (int frame = 0; frame < 400 && merc.mode != "SC"; ++frame) fight.merc_turn(80000 + std::uint32_t(frame) * 40, 0.04f, crowd, false);
+    assert(merc.mode == "SC" && merc.unit.rate_pct == 40);
+    std::puts("OK: an Iron Wolf's cast goes 40 % faster with 60 FCR");
+    return 0;
+} catch (const std::exception& error) {
+    std::printf("test_merc_rate: %s\n", error.what());
+    return 1;
+}

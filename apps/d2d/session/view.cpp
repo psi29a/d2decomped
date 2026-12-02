@@ -214,10 +214,15 @@ void view_units(const Scene& scene, const View& view, float camera_x, float came
                         mode_ms, -2000 - portal.which });
         out.back().shadow = false;
     }
+    // A merc's attack or cast at its own rate (UnitState::rate_pct); struck, knocked back or dying it plays another.
+    const auto play_rate = [](Unit& drawn, const UnitState& unit, std::string_view mode) {
+        if (unit.rate_pct != 0 && mode != "GH" && mode != "KB" && mode != "DT") drawn.rate = float(100 + unit.rate_pct) / 100.f;
+    };
     if (view.merc) {
         out.push_back({ view.merc->unit.x, view.merc->unit.y, &scene.npc_anim(*view.merc->npc, view.merc->mode), view.merc->unit.dir,
                         view.merc->mode == "DT" ? nullptr : merc_label, view.merc->unit.mode_ms, -2 });
         out.back().hold = view.merc->mode == "DT";
+        play_rate(out.back(), view.merc->unit, view.merc->mode);
         if (view.merc->mode == "GH") out.back().get_hit_rate = std::uint16_t(d2d::rules::get_hit_rate(int(out.back().anim->speed ? out.back().anim->speed : out.back().anim->cof_speed), view.merc->fhr));
         // Its aura states' overlays (its own aura, the player's): its StateClock key below every
         // other's (the player -1, the others -2 - a 24-bit id, monsters their ids).
@@ -232,6 +237,7 @@ void view_units(const Scene& scene, const View& view, float camera_x, float came
         for (const auto& pet : *pets) {
             out.push_back({ pet.unit.x, pet.unit.y, &scene.npc_anim(pet.npc, pet.mode), pet.unit.dir, nullptr, pet.unit.mode_ms, -3 });
             out.back().hold = pet.mode == "DT";
+            play_rate(out.back(), pet.unit, pet.mode);
             if (pets == &view.party_pets && pet.pettype == "hireable" && pet.mode == "GH")
                 out.back().get_hit_rate = std::uint16_t(d2d::rules::get_hit_rate(int(out.back().anim->speed ? out.back().anim->speed : out.back().anim->cof_speed), pet.fhr));
             constexpr int kMercStateKey = -0x2000000;

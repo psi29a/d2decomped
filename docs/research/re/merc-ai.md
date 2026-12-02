@@ -280,8 +280,20 @@ player's: its aurastats (velocitypercent, attackrate / other_animrate at
 (struck by the merc). d2d: `Fight::friendly_auras`, `enemy_auras`,
 `prayer_pulse`, `enemy_pulse`. Vigor's velocitypercent (stat 0x43) adds
 to its walk % beside its gear's FRW, as a curse's (Decrepify) does
-(`merc_turn`). Its attack speed takes no stat yet: neither its gear's IAS
-nor Fanaticism's attackrate (not traced: a monster unit's attack rate).
+(`merc_turn`), and its armor takes its speed off (units.md "An item's speed on
+its wearer").
+
+**Its attack and cast speed** are a monster unit's (`FUN_00623f50`, the
+modes in combat.md "Rates"; `tools/emu/mode_rates.py` runs it on every
+MonStats row): A1 / A2 at stat 0x44 (100, `FUN_00573cb0` 0x573f0c, + its
+weapon's minus its speed, + its gear's, curse's, potions' and auras'
+attackrate, Fanaticism's) + 120 v / (120 + v) of stat 93, 15..175 %; SC at
+100 + the same of stat 105, 175 at most; an SQ skill (Jab) as A1 by its
+UseAttackRate. The action and the mode's end fall on the tick the frame is
+reached (`FUN_005539b0`). d2d: `Fight::merc_turn` through `mode_rate` /
+`action_due_ms`; drawn at `UnitState::rate_pct`. Not traced: the AnimData
+record `FUN_00620f00` gives a hireling's SQ (d2d keeps its first row's).
+Fanaticism's attackrate reaches it as any friendly aura's aurastat.
 
 ## Not built yet
 
