@@ -1442,7 +1442,7 @@ auto Fight::land_on_player(Hero& struck, const d2d::rules::Blow& blow) -> bool {
         d2d::rules::Taken taken{ .hit = blow.hit, .blocked = blow.blocked, .damage = blow.damage, .poison = blow.poison, .poison_ticks = blow.poison_ticks,
                                  .chill_ticks = blow.chill_ticks, .physical = physical,
                                  .elemental = blow.elemental ? std::max(blow.damage - physical, 0) : 0, .frac = blow.frac,
-                                 .physical_fine = blow.phys_fine };
+                                 .raw = blow.phys_raw_fine, .physical_fine = blow.phys_fine };
         struck.player_blows.emplace_back(taken, actor->id);
         if (!blow.hit) return false;
         using namespace d2d::d2s;

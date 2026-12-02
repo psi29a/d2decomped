@@ -207,7 +207,7 @@ auto World::operate(int npc_index, std::uint32_t now_ms, int force ) -> void {  
         if (const int operate_id = object.operate_fn; operate_id == d2d::rules::operate_fn::kCasket || operate_id == d2d::rules::operate_fn::kUrn || operate_id == d2d::rules::operate_fn::kBarrel || operate_id == d2d::rules::operate_fn::kCorpse) {
             if (operate_id == d2d::rules::operate_fn::kBarrel && actor->pmode < 0) {
                 actor->swing_skill = 0;
-                actor->attack_mon = -1;
+                actor->attack_mon = actor->attack_player = -1;
                 actor->seq = {};
                 actor->smove = {};
                 actor->kicks_left = 0;
