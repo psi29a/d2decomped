@@ -247,6 +247,9 @@ auto ClientSession::draw_view(std::vector<std::uint8_t>& framebuffer, std::vecto
                 const auto number = overhead_string(said.type, said.text);
                 const auto unit_key = std::uint64_t(said.type) << 32 | said.id;
                 const bool own_text = !number && said.type == 0 && overhead_text_shown(said.language, said.text, scene->language);
+                // The newer node replaces a voice line's too (ours: the hero's local id, not the host's).
+                const bool on_us = said.type == 0 && said.id == net_game->self_id;
+                subtitles.erase(d2d::game::unit_key(int(said.type), on_us ? hero.id : int(said.id)));
                 if (said.text.empty() || (!number && !own_text)) { net_said.erase(unit_key); continue; }   // a new message replaces the old, shown or not
                 net_said[unit_key] = { number.value_or(0), frame_ms + std::uint32_t(overhead_frames(said.text.size())) * kTickMs, own_text ? said.text : std::string{} };
             }
@@ -308,8 +311,9 @@ auto ClientSession::draw_view(std::vector<std::uint8_t>& framebuffer, std::vecto
         flash(*scene, player_look, view.one_shots);
         if (net_game)   // our own overhead text: the host sends it on our unit like another player's
             if (const auto own = net_said.find(net_game->self_id); own != net_said.end()) { player_look.says = own->second.string; player_look.said = own->second.text; }
-        // A voice line's subtitle (languages 6, 7, 9: rules::voice_subtitle) replaces the unit's message, as
-        // FUN_0049f410 frees the old node.
+        // A voice line's subtitle (languages 6, 7, 9: rules::voice_subtitle). FUN_0049f410 frees a unit's
+        // old node for the new one, so a unit has a subtitle or a host message, whichever came last: each
+        // erases the other where it is set (here, take_heard_sounds).
         std::erase_if(subtitles, [&](const auto& entry) { return frame_ms >= entry.second.until; });
         if (const auto own = subtitles.find(d2d::game::unit_key(d2d::game::kSoundOnPlayer, hero.id)); own != subtitles.end()) {
             player_look.says = own->second.string;
