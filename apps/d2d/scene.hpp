@@ -120,6 +120,8 @@ struct Scene : GameData {
     // our left-to-right visual order (barb/necro/pally/ama/sorc/druid/assn)
     // to match Scene::class positions.
     std::array<std::array<d2d::dc6::Sprite, 5>, 7> class_anims;
+    // Each state's overlay, drawn over its frame (rules::kClassAnims); none: no frames.
+    std::array<std::array<d2d::dc6::Sprite, 5>, 7> class_overlays;
     d2d::font::Font       font;
     d2d::font::Font       font_small;         // font8 — long panel values
     d2d::font::Font       font_tiny;          // font6 — panel labels

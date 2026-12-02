@@ -49,6 +49,7 @@ add_library(rules STATIC
     ui/automap_cells.cpp
     ui/automap_miniature.cpp
     ui/chat_commands.cpp
+    ui/class_anim.cpp
     ui/hire_list.cpp
     ui/hud_glide.cpp
     ui/overlays.cpp
