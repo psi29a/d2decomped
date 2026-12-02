@@ -255,6 +255,11 @@ class FohOracle:
         e.w32(self.tables + 0xA78, self.monstats_tbl)
         e.w32(self.tables + 0xA80, 8)
         e.w32(0x744304, self.tables)
+        # Class 1 row in MonStats.txt carries noAura (flag 0x1b, byte +0x0f bit 3 = 1 << 0x1b at +0x0c);
+        # real FUN_00457490 reads it directly without a hook.
+        e.w32(self.monstats_tbl + 1 * 0x1A8 + 0x0C, 1 << 0x1B)
+        assert e.call(0x457490, ecx=0, edx=0x1B) == 0
+        assert e.call(0x457490, ecx=1, edx=0x1B) != 0
 
         self.game = e.alloc(0x200)
         self.room = e.alloc(0x100)
@@ -331,8 +336,6 @@ class FohOracle:
                                         != self.case_state["align"][em.arg(0)]), 1)
         e.hook(0x64E260, lambda em: self.case_state["wall_by_xy"].get(
             (em.r32(em.arg(2)), em.r32(em.arg(2) + 4)), 0), 4)
-        e.hook(0x457490, lambda em: int(em.mu.reg_read(emu.UC_X86_REG_EDX) == 0x1B
-                                        and em.mu.reg_read(emu.UC_X86_REG_ECX) == 1), 0)
 
         # Sub-missile create hook (FUN_005ab630 -> FUN_0059fa30)
         def hook_create_missile(em):
