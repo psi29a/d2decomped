@@ -308,6 +308,10 @@ struct ClientSession {
     std::uint32_t entry_until = 0;                           // shown till then (2 s from a level change)
     bool net_clicked_walk = false;                           // this walk went to the host as a click (its target): no follow-ups
     std::uint32_t net_clicked_ms = 0;                        // when, steady ms (World starts the walk a tick later)
+    // An act change's load (S->C 0x05 to 0x04): the client builds the act, drawing the loading screen
+    // (FUN_0044e100 -> FUN_004565e0), and runs no game frame (0x7a061c clear: FUN_0044efa0 skips
+    // FUN_00481600). d2d's act is built: one frame of it.
+    bool act_loading = false;
     int net_interact_pending = -1;                           // a level NPC whose host unit we wait for before its 0x13
     int net_trade_pending = -1;                              // the host NPC being walked to for a trade
     // Its C->S 0x38: kind 1 trade, 2 gamble, 0 travel (the extra: the handler's

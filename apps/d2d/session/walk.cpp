@@ -534,6 +534,8 @@ auto ClientSession::handle(const Event& event, Audio& audio, std::uint32_t frame
         }
         if (const auto* level_changed = std::get_if<ev::LevelChanged>(&event)) {
             net_interact_pending = -1;                    // its index was the old level's
+            // Another act: the server's 0x05 and 0x03 (FUN_0053acc0), the loading screen till 0x04.
+            if (d2d::rules::level_ids::act_of(level_changed->from->id) != d2d::rules::level_ids::act_of(level->id)) act_loading = true;
             if (level_changed->from->layer != level->layer) {
                 // A layer change saves the old layer's map and loads the
                 // new one's (FUN_00458d40).

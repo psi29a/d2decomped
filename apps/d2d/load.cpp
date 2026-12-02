@@ -22,6 +22,7 @@
 #include <language.hpp>
 #include <level.hpp>
 #include <level_ids.hpp>
+#include <loading_screen.hpp>
 #include <log.hpp>
 #include <mpq.hpp>
 #include <palette.hpp>
@@ -287,6 +288,7 @@ void load_ui_sprites(Scene& scene, const d2d::mpq::Stack& mpqs) {
         scene.inv_panel = d2d::dc6::Sprite(*bytes);
     sprite(R"(data\global\ui\PANEL\invchar6Tab.dc6)", scene.inv_tab);
     sprite(R"(data\global\ui\PANEL\800BorderFrame.dc6)", scene.border_frame);
+    sprite(d2d::rules::loading_screen_path(scene.language), scene.loading_screen);
     {
         const auto levels = txt("Levels");
         std::unordered_map<int, int> act_of;                  // Id -> Act (rows aren't Ids: LoD's "Expansion" row)
