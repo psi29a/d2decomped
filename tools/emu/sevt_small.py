@@ -4,7 +4,7 @@
 Run: cd tools/emu && .venv/bin/python sevt_small.py --exe /path/to/game.exe --mutation-check
 (no shebang; the sha256 of the exe is checked)
 
-# gaps-runs: FUN_0042fa30 FUN_0042fa20 FUN_0042e600 FUN_00426ae0 FUN_004303e0 FUN_00426bb0
+# gaps-runs: FUN_0042fa30 FUN_0042fa20 FUN_0042e600 FUN_00426ae0 FUN_004303e0 FUN_00426bb0 FUN_0042e650
 
 Tiny `SOURCE/SEVT.CPP` functions, read from the disassembly and run on
 game.exe's own code:
@@ -35,6 +35,12 @@ game.exe's own code:
     ECX + 4; the function reads the dword at `base + 4` and returns it when it
     is positive (signed), else 0 (`SETLE CL; SUB ECX,1; AND EAX,ECX`).  No
     callers in the image (XrefsTo: 0).
+  * FUN_0042e650 sevt_table_store: stdcall `ret 0x4`; one stack argument (the
+    destination pointer) and a source word at `*ECX`.  When that word is below
+    0x100, the table word at `0x730578 + 2 * word` is stored at `*arg`;
+    otherwise the source word itself is stored (`CMP AX,0x100; JAE`;
+    `MOVZX EAX,AX` / `MOVZX ECX,[EAX*2+0x730578]`; `MOV EAX,[EBP+0x8]`;
+    `MOV word ptr [EAX],CX`).  No callers in the image (XrefsTo: 0).
 
 Every case uses fresh random values (a few fixed edge cases come first where a
 random value would almost never reach a branch).  The function runs on game.exe
@@ -65,6 +71,7 @@ ROWS = [
     ("connect_aborted_get", 0x42FA30, "get", 0, 0x77932C, 0x7792F8),
     ("connect_aborted_set", 0x42FA20, "set", 0, 0x77932C, 0x7792F8),
     ("word_store", 0x42E600, "ptr_set", 0, 0, 0),
+    ("table_store", 0x42E650, "table_store", 0, 0, 0),
     ("arg_or_ecx4", 0x426AE0, "cond", 0, 0, 0),
     ("is_cr_lf", 0x4303E0, "flag", 0, 0, 0),
     ("read_pos", 0x426BB0, "read_pos", 0, 0, 0),
@@ -76,6 +83,7 @@ MUTS = {
     "cond": ("always_arg", "always_ecx4", "wrong_offset", "wrong_test"),
     "flag": ("wrong_cr", "wrong_lf", "always_one", "always_zero"),
     "read_pos": ("wrong_offset", "no_pos", "wrong_base", "always_zero"),
+    "table_store": ("wrong_ptr", "no_table", "high_path_zero", "always_zero"),
 }
 
 
@@ -308,6 +316,52 @@ def run_read_pos(rig, row, inputs, mutation):
     return got, want
 
 
+TABLE_ADDR = 0x730578
+
+
+def fixed_table_store():
+    # (word_in,): low identity, low table-different, low zero, high boundary,
+    # high large.  The low cases are what make `no_table` and `always_zero`
+    # catchable; the high cases are what make `high_path_zero` catchable.
+    return [(0x00,), (0x01,), (0x61,), (0x7a,), (0xff,),
+            (0x100,), (0x12c,), (0xffff,)]
+
+
+def random_table_store(rng):
+    return (rng.getrandbits(16),)
+
+
+def run_table_store(rig, row, inputs, mutation):
+    """Store through a fresh heap word, with a decoy word beside it.  The
+    input word lives in the ECX buffer; the output word is written at the
+    stack-argument pointer.  On the low path (word < 0x100) the table word
+    at `TABLE_ADDR + 2 * word` is stored; on the high path the word itself."""
+    name, func, kind, pops, global_addr, decoy_addr = row
+    word_in = inputs[0]
+    machine = rig.machine
+    src = machine.alloc(4)
+    dst = machine.alloc(4)
+    decoy = machine.alloc(4)
+    machine.w32(src, word_in)
+    dst_orig = 0xDEAD                      # pre-call value of the output word
+    machine.w32(dst, dst_orig)
+    machine.w32(decoy, (dst_orig + 1) & 0xFFFF)
+    rig.run(func, pops, src, dst)
+    got = machine.r16(dst)
+    word = word_in & 0xFFFF
+    if mutation == "wrong_ptr":
+        want = dst_orig                     # bug: the write went to the decoy, dst unchanged
+    elif mutation == "no_table":
+        want = word                          # bug: low path uses identity, not the table
+    elif mutation == "always_zero":
+        want = 0
+    elif mutation == "high_path_zero":
+        want = 0 if word >= 0x100 else machine.r16(TABLE_ADDR + 2 * word)
+    else:
+        want = machine.r16(TABLE_ADDR + 2 * word) if word < 0x100 else word
+    return got, want
+
+
 KINDS = {
     "get": (fixed_get, random_get, run_get),
     "set": (fixed_set, random_set, run_set),
@@ -315,6 +369,7 @@ KINDS = {
     "cond": (fixed_cond, random_cond, run_cond),
     "flag": (fixed_flag, random_flag, run_flag),
     "read_pos": (fixed_read_pos, random_read_pos, run_read_pos),
+    "table_store": (fixed_table_store, random_table_store, run_table_store),
 }
 
 
