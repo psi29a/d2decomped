@@ -23,6 +23,7 @@
 #include <merc.hpp>
 #include <monsters.hpp>
 #include <player_relations.hpp>
+#include <quest_log_send.hpp>
 #include <quests.hpp>
 #include <rules.hpp>
 #include <skills.hpp>
@@ -44,6 +45,7 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <variant>
 #include <vector>
 
 namespace d2d::game {
@@ -258,19 +260,29 @@ auto World::view() const -> View {
         view.den_cleared = den.state >= 4;
         view.diablo_red = terror.released && (lead().character.header.expansion() || !terror.dead);   // event 13 only in a classic game (LAB_005b5369)
         {   // FUN_00544190: a record's +0xe8 if it has one (Tools), else FUN_00543f90
-            // ponytail: worked out as the view's built, not sent as it changes;
-            // the send's skip for done quests (bits 0 / 15 without 13 / 14) reads as 0;
-            // waits for networking (deltas).
+            // The log as the client has it: the states the join gave (each record's +0xd4 / +0xd8 and the
+            // join's sends, FUN_00546270), then only what a 0x5d sent (the records' FUN_00544300 flag-1 sends,
+            // ev::QuestNews: rules::quest_log_sent_by_event), each through FUN_00544190's act test. A done quest
+            // (bits 0 / 15 without 13 / 14) isn't sent (the records' per-player callbacks), so it reads as 0.
+            // ponytail: the join's states are the records' working-out sent whole, in every act: which the
+            // join sends (FUN_0053d670, FUN_00544520) isn't traced.
             const auto& quest_bits = actor->character.header.quests[std::size_t(std::clamp(actor->character.header.active_difficulty(), 0, 2))];
-            act1_log(view.quest_log, quest_bits);
-            act2_log(view.quest_log, quest_bits);
-            act3_log(view.quest_log, quest_bits);
-            act4_log(view.quest_log, quest_bits);
-            act5_log(view.quest_log, quest_bits);
-            for (int quest = 1; quest < int(view.quest_log.size()); ++quest) {
+            d2d::rules::QuestLogStates worked_out{};
+            act1_log(worked_out, quest_bits);
+            act2_log(worked_out, quest_bits);
+            act3_log(worked_out, quest_bits);
+            act4_log(worked_out, quest_bits);
+            act5_log(worked_out, quest_bits);
+            for (int quest = 1; quest < int(worked_out.size()); ++quest) {
                 const bool bit0 = d2d::rules::quest::bit(quest_bits, quest, 0) || d2d::rules::quest::bit(quest_bits, quest, 15);
-                if (bit0 && !d2d::rules::quest::bit(quest_bits, quest, 13) && !d2d::rules::quest::bit(quest_bits, quest, 14)) view.quest_log[std::size_t(quest)] = 0;
+                if (bit0 && !d2d::rules::quest::bit(quest_bits, quest, 13) && !d2d::rules::quest::bit(quest_bits, quest, 14)) worked_out[std::size_t(quest)] = 0;
             }
+            if (!std::exchange(actor->sent_log_joined, true)) actor->sent_log = worked_out;
+            for (const auto& event : actor->events)
+                if (const auto* news = std::get_if<ev::QuestNews>(&event);
+                    news && news->quest > 0 && std::size_t(news->quest) < actor->sent_log.size() && d2d::rules::quest_log_send_in_act(news->quest, act()))
+                    actor->sent_log[std::size_t(news->quest)] = news->state >= 0 ? std::uint8_t(news->state) : worked_out[std::size_t(news->quest)];
+            view.quest_log = actor->sent_log;
             for (std::size_t quest = 1; quest < view.game_quests.size(); ++quest)
                 view.game_quests[quest] = std::uint16_t((game_quest_done(quest) ? 1 << 13 : 0)
                                                         | (closed_at_join[quest] ? 1 << 15 : 0));
