@@ -255,8 +255,10 @@ def fixed_read_pos():
     # each path takes its boundary values in the value it reads
     return [(0x1234, 0x5555, "a"), (0x80000000, 0x5555, "a"), (0, 0x5555, "a"),
             (0x7FFFFFFF, 0x5555, "a"), (0xDEADBEEF, 0x5555, "a"),
+            (0xFFFFFFFF, 0x5555, "a"),
             (0x5555, 0x1234, "b"), (0x5555, 0x80000000, "b"), (0x5555, 0, "b"),
-            (0x5555, 0x7FFFFFFF, "b"), (0x5555, 0xFFFFFFFF, "b")]
+            (0x5555, 0x7FFFFFFF, "b"), (0x5555, 0xDEADBEEF, "b"),
+            (0x5555, 0xFFFFFFFF, "b")]
 
 
 def random_read_pos(rng):
