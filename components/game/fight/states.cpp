@@ -170,9 +170,19 @@ auto Fight::self_state(const d2d::rules::Skill& skill, std::uint32_t now_ms) -> 
 // A self cast's state (FUN_005c9480 and kin): auralen frames — none
 // (Bone Armor, Cyclone Armor) lasts until its absorb is spent. Bone /
 // Cyclone Armor fill their pool (stat bonearmor, 256ths); Cloak of
-// Shadows (FUN_005d6630) blinds the monsters within aurarange
-// (auratargetstate cloaked) as long.
-auto Fight::start_state(const d2d::rules::Skill& skill, int lvl, std::uint32_t now_ms) -> void {
+// Shadows (FUN_005d6630) refuses a recast while already active, puts its
+// passivestat (+item_armor_percent) on the caster, and walks enemies via
+// FUN_0056b7e0 (aurafilter 0xE003, area_reach, radius > 0) to apply
+// auratargetstate cloaked (FUN_005d6520).
+auto Fight::start_state(const d2d::rules::Skill& skill, int lvl, std::uint32_t now_ms) -> bool {
+        if (skill.srvdofunc == ServerDoFunction::kCloakOfShadows) {
+            const bool active = std::ranges::any_of(actor->self_states, [&](const SelfState& state) {
+                const auto* row = game_data->skills.get(state.skill);
+                return now_ms < state.until
+                    && (skill.aurastate.empty() ? state.skill == skill.id : (row && row->aurastate == skill.aurastate));
+            });
+            if (active) return false;
+        }
         const int len = calc(skill, skill.auralen, lvl);
         const std::uint32_t until = len > 0 ? now_ms + std::uint32_t(len) * 40 : ~0u;
         add_state(skill, lvl, until);
@@ -185,10 +195,16 @@ auto Fight::start_state(const d2d::rules::Skill& skill, int lvl, std::uint32_t n
             if (skill.aurastat[k] == d2d::d2s::kBoneArmor) actor->absorb_pool = calc(skill, skill.aura_calc[k], lvl) >> 8, actor->absorb_frac = std::max(calc(skill, skill.aura_calc[k], lvl), 0) & 255, actor->absorb_skill = skill.id;
             else if (skill.aurastat[k] == d2d::d2s::kBoneArmorMax) actor->absorb_max = calc(skill, skill.aura_calc[k], lvl);
         if (skill.aurastate == "cloak_of_shadows") cloaks.push_back(len);   // its client setfunc 2 (FUN_004d87e0): the dip
-        if (skill.srvdofunc == ServerDoFunction::kCloakOfShadows)
+        if (skill.srvdofunc == ServerDoFunction::kCloakOfShadows) {
+            const int radius = calc(skill, skill.aurarange, lvl);
+            const int origin_x = actor->player.x.subtile(), origin_y = actor->player.y.subtile();
             for (auto& monster : monsters)
-                if (monster.targetable() && std::hypot(monster.unit.x - actor->player.x, monster.unit.y - actor->player.y) * 5 <= float(calc(skill, skill.aurarange, lvl)))
+                if (radius > 0 && monster.alive()
+                    && d2d::rules::area_reach(monster.unit.x.subtile() - origin_x, monster.unit.y.subtile() - origin_y, radius)
+                    && filter_takes(skill.aura_filter, monster, actor->player.x, actor->player.y, monster.align == 2))
                     cloak(*game_data, monster, skill.id, lvl, until, now_ms);
+        }
+        return true;
     }
 
 auto Fight::state_of(std::string_view name) const -> const SelfState* {

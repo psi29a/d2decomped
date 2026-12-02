@@ -153,7 +153,7 @@ auto Fight::clay_slows(const Pet& pet, const Foe& foe, std::uint32_t now_ms) -> 
 auto Fight::pet_foe(Pet& pet) const -> Foe {
         const auto swung = pet.monster.classic_stats();                 // a revived one's swing in a classic game
         auto fighter = d2d::rules::simple_fighter(swung.a1_min, swung.a1_max, swung.to_hit,
-                                                  pet.monster.stats.armor_class * (100 + pet_buff_stat(pet, d2d::d2s::kSkillArmorPercent)) / 100);   // Shout's
+                                                  pet.monster.stats.armor_class * (100 + pet_buff_stat(pet, d2d::d2s::kSkillArmorPercent) + pet_buff_stat(pet, d2d::d2s::kArmorPercent)) / 100);   // Shout's / Cloak's
         static constexpr std::array<int, 4> kResists{ d2d::d2s::kFireResist, d2d::d2s::kLightningResist, d2d::d2s::kColdResist, d2d::d2s::kPoisonResist };
         // Fade's on a Shadow; a monster's: -100 the least, no cap below immunity (FUN_0057be00, as monster_foe's).
         for (std::size_t k = 0; k < 4; ++k) { fighter.res_total[k] = pet.res[k] + pet_buff_stat(pet, kResists[k]); fighter.res[k] = std::max(fighter.res_total[k], -100); }
@@ -1432,9 +1432,19 @@ auto Fight::pet_buffs(Pet& pet) -> void {
         pet.buff_stats.clear();
         const auto env = calc_env();
         auto add = [&](int skill_id, int lvl) {
-            if (const auto* skill = game_data->skills.get(skill_id))
-                for (std::size_t k = 0; k < skill->aurastat.size(); ++k)
-                    if (skill->aurastat[k] >= 0) pet.buff_stats[skill->aurastat[k]] += d2d::rules::eval_calc(game_data->skills, skill->aura_calc[k], env, skill->id, lvl);
+            const auto* skill = game_data->skills.get(skill_id);
+            if (!skill) return;
+            if (skill->srvdofunc == ServerDoFunction::kCloakOfShadows) {
+                for (std::size_t k = 0; k < skill->passive_stat.size(); ++k) {
+                    if (skill->passive_stat[k] < 0) continue;
+                    const int val = d2d::rules::eval_calc(game_data->skills, skill->passive_calc[k], env, skill->id, lvl);
+                    if (k > 0 && val == 0) continue;
+                    pet.buff_stats[skill->passive_stat[k]] += val;
+                }
+                return;
+            }
+            for (std::size_t k = 0; k < skill->aurastat.size(); ++k)
+                if (skill->aurastat[k] >= 0) pet.buff_stats[skill->aurastat[k]] += d2d::rules::eval_calc(game_data->skills, skill->aura_calc[k], env, skill->id, lvl);
         };
         for (const auto& buff : pet.buffs) add(buff.skill, buff.level);
         for (const auto& [id, value] : curse_stats(pet.curse, env)) if (id >= 0) pet.buff_stats[id] += value;
@@ -1502,16 +1512,29 @@ auto Fight::shadow_cast(Pet& pet, std::uint32_t now_ms, const Crowd& crowd, int 
         // Shadows, 54 Blade Shield): auralen frames on it; Cloak blinds the
         // monsters within its aurarange (their cry, as the player's).
         if (skill->srvdofunc == ServerDoFunction::kSelfState || skill->srvdofunc == ServerDoFunction::kCloakOfShadows || skill->srvdofunc == ServerDoFunction::kBladeShield) {
+            if (skill->srvdofunc == ServerDoFunction::kCloakOfShadows) {
+                const bool active = std::ranges::any_of(pet.buffs, [&](const SelfState& buff) {
+                    const auto* row = game_data->skills.get(buff.skill);
+                    return now_ms < buff.until
+                        && (skill->aurastate.empty() ? buff.skill == skill->id : (row && row->aurastate == skill->aurastate));
+                });
+                if (active) return;
+            }
             const int len = calc(*skill, skill->auralen, lvl);
             const std::uint32_t until = len > 0 ? now_ms + std::uint32_t(len) * 40 : ~0u;
             std::erase_if(pet.buffs, [&](const SelfState& buff) { return buff.skill == skill->id; });
             pet.buffs.push_back({ skill->id, lvl, until });
             pet_buffs(pet);
             if (skill->aurastate == "cloak_of_shadows") cloaks.push_back(len);   // on the Shadow: the client's dip all the same (FUN_004d87e0)
-            if (skill->srvdofunc == ServerDoFunction::kCloakOfShadows)
+            if (skill->srvdofunc == ServerDoFunction::kCloakOfShadows) {
+                const int radius = calc(*skill, skill->aurarange, lvl);
+                const int origin_x = monster.unit.x.subtile(), origin_y = monster.unit.y.subtile();
                 for (auto& other : monsters)
-                    if (other.alive() && std::hypot(other.unit.x - monster.unit.x, other.unit.y - monster.unit.y) * 5 <= float(calc(*skill, skill->aurarange, lvl)))
+                    if (radius > 0 && other.alive()
+                        && d2d::rules::area_reach(other.unit.x.subtile() - origin_x, other.unit.y.subtile() - origin_y, radius)
+                        && filter_takes(skill->aura_filter, other, monster.unit.x, monster.unit.y, other.align == 2))
                         cloak(*game_data, other, skill->id, lvl, until, now_ms);
+            }
             return;
         }
         // Its traps and Blade Sentinel (do 45 / 44): laid at its target (else
