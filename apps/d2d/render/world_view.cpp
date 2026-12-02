@@ -596,7 +596,8 @@ void render_world(std::vector<std::uint8_t>& framebuffer,
                     *hovered = { &unit, bounds };
                 // An object's name doesn't follow its frames (a waypoint's
                 // flames): FUN_00454f30 puts its box's bottom at the feet
-                // + 8 + NameOffset + 2; the label draw takes 2 off box[1].
+                // + 8 + NameOffset (objects.txt +0x168, FUN_00622270) + 2; the label
+                // draw takes 2 off box[1].
                 if (hovered->first == &unit && unit.name_offset) hovered->second[1] = anchor_y + 8 + *unit.name_offset + 2 + 2;
             }
         }
