@@ -28,7 +28,8 @@ import argparse
 import sys
 
 import emu
-from unicorn.x86_const import UC_X86_REG_ECX, UC_X86_REG_EDX
+from unicorn import UC_HOOK_MEM_READ
+from unicorn.x86_const import UC_X86_REG_ECX, UC_X86_REG_EDX, UC_X86_REG_EIP
 
 if not __debug__:
     sys.exit("roster_pet_helpers.py requires assertions; do not use python -O")
@@ -55,6 +56,15 @@ def make_node(engine, pet_type, pet_id, owner_id, next_ptr=0):
     return node
 
 
+def call_native(engine, addr, *args, **kwargs):
+    """Run one native function and require it to reach emu.RET_MAGIC."""
+    got = engine.call(addr, *args, limit=CALL_LIMIT, **kwargs)
+    eip = engine.mu.reg_read(UC_X86_REG_EIP)
+    if eip != emu.RET_MAGIC:
+        raise RuntimeError(f"call {addr:#x} stopped at {eip:#x} before RET_MAGIC")
+    return got
+
+
 def hook_free(engine, log):
     """Hook FUN_0040b3c0(ECX=ptr, EDX=src_file, stack0=line, stack1=flags), ret 8."""
     def on_free(machine):
@@ -79,24 +89,35 @@ def check_pettype_row(engine):
 
     # Empty table: index 0 is out of range.
     engine.w32(tables + PET_TYPE_COUNT_OFF, 0)
-    assert engine.call(0x478A20, ecx=0, limit=CALL_LIMIT) == 0
+    assert call_native(engine, 0x478A20, ecx=0) == 0
     cases += 1
 
     # Populated table (20 rows, matching stock PetType.txt count).
     count = 20
     engine.w32(tables + PET_TYPE_COUNT_OFF, count)
-    for bad in (-1, -17, -0x80000000):
-        got = engine.call(0x478A20, ecx=bad & 0xFFFFFFFF, limit=CALL_LIMIT)
-        assert got == 0, bad
-        cases += 1
+    table_reads = []
+    read_hook = engine.mu.hook_add(
+        UC_HOOK_MEM_READ,
+        lambda _mu, _access, addr, size, _val, _data: table_reads.append((addr, size)),
+        begin=DATA_TABLES_PTR,
+        end=DATA_TABLES_PTR + 3,
+    )
+    try:
+        for bad in (-1, -17, -0x80000000):
+            table_reads.clear()
+            got = call_native(engine, 0x478A20, ecx=bad & 0xFFFFFFFF)
+            assert got == 0 and not table_reads, (bad, hex(got), table_reads)
+            cases += 1
+    finally:
+        engine.mu.hook_del(read_hook)
 
     for idx in (0, 1, 7, 15, count - 1):
-        got = engine.call(0x478A20, ecx=idx, limit=CALL_LIMIT)
+        got = call_native(engine, 0x478A20, ecx=idx)
         assert got == pet_base + idx * PET_TYPE_STRIDE, (idx, hex(got))
         cases += 1
 
     for idx in (count, count + 1, 0x7FFFFFFF):
-        got = engine.call(0x478A20, ecx=idx, limit=CALL_LIMIT)
+        got = call_native(engine, 0x478A20, ecx=idx)
         assert got == 0, (idx, hex(got))
         cases += 1
 
@@ -112,7 +133,7 @@ def check_roster_pets_free_all(engine):
     # 1. Empty list: no frees, head remains 0.
     engine.w32(ROSTER_PETS_HEAD, 0)
     freed.clear()
-    engine.call(0x478A50, limit=CALL_LIMIT)
+    call_native(engine, 0x478A50)
     assert freed == [] and engine.r32(ROSTER_PETS_HEAD) == 0
     cases += 1
 
@@ -120,7 +141,7 @@ def check_roster_pets_free_all(engine):
     node0 = make_node(engine, 7, 101, 1, 0)
     engine.w32(ROSTER_PETS_HEAD, node0)
     freed.clear()
-    engine.call(0x478A50, limit=CALL_LIMIT)
+    call_native(engine, 0x478A50)
     assert freed == [(node0, ROSTER_PETS_SRC_STR, 0x2F, 0)]
     assert engine.r32(ROSTER_PETS_HEAD) == 0
     cases += 1
@@ -131,7 +152,7 @@ def check_roster_pets_free_all(engine):
     node0 = make_node(engine, 11, 201, 1, node1)
     engine.w32(ROSTER_PETS_HEAD, node0)
     freed.clear()
-    engine.call(0x478A50, limit=CALL_LIMIT)
+    call_native(engine, 0x478A50)
     assert freed == [
         (node0, ROSTER_PETS_SRC_STR, 0x2F, 0),
         (node1, ROSTER_PETS_SRC_STR, 0x2F, 0),
@@ -152,7 +173,7 @@ def check_roster_pets_remove_merc(engine):
     # 1. Empty list: no-op.
     engine.w32(ROSTER_PETS_HEAD, 0)
     freed.clear()
-    engine.call(0x478AB0, edx=42, limit=CALL_LIMIT)
+    call_native(engine, 0x478AB0, edx=42)
     assert freed == [] and engine.r32(ROSTER_PETS_HEAD) == 0
     cases += 1
 
@@ -161,7 +182,7 @@ def check_roster_pets_remove_merc(engine):
     node0 = make_node(engine, 6, 42, 1, node1)
     engine.w32(ROSTER_PETS_HEAD, node0)
     freed.clear()
-    engine.call(0x478AB0, edx=42, limit=CALL_LIMIT)
+    call_native(engine, 0x478AB0, edx=42)
     assert freed == [] and engine.r32(ROSTER_PETS_HEAD) == node0
     assert engine.r32(node0 + 0x30) == node1
     cases += 1
@@ -171,7 +192,7 @@ def check_roster_pets_remove_merc(engine):
     node0 = make_node(engine, 7, 55, 1, node1)
     engine.w32(ROSTER_PETS_HEAD, node0)
     freed.clear()
-    engine.call(0x478AB0, edx=55, limit=CALL_LIMIT)
+    call_native(engine, 0x478AB0, edx=55)
     assert freed == [(node0, ROSTER_PETS_SRC_STR, 0x59, 0)]
     assert engine.r32(ROSTER_PETS_HEAD) == node1
     cases += 1
@@ -182,7 +203,7 @@ def check_roster_pets_remove_merc(engine):
     node0 = make_node(engine, 11, 88, 1, node1)
     engine.w32(ROSTER_PETS_HEAD, node0)
     freed.clear()
-    engine.call(0x478AB0, edx=88, limit=CALL_LIMIT)
+    call_native(engine, 0x478AB0, edx=88)
     assert freed == [(node1, ROSTER_PETS_SRC_STR, 0x59, 0)]
     assert engine.r32(ROSTER_PETS_HEAD) == node0
     assert engine.r32(node0 + 0x30) == node2
@@ -198,7 +219,7 @@ def check_roster_pet_data_by_id(engine):
 
     # 1. Empty list.
     engine.w32(ROSTER_PETS_HEAD, 0)
-    assert engine.call(0x478E40, ecx=10, limit=CALL_LIMIT) == 0
+    assert call_native(engine, 0x478E40, ecx=10) == 0
     cases += 1
 
     node2 = make_node(engine, 15, 300, 2, 0)
@@ -208,7 +229,7 @@ def check_roster_pet_data_by_id(engine):
 
     # 2. Miss, head match, middle match, tail match.
     for pet_id, want in ((999, 0), (100, node0 + 0x24), (200, node1 + 0x24), (300, node2 + 0x24)):
-        got = engine.call(0x478E40, ecx=pet_id, limit=CALL_LIMIT)
+        got = call_native(engine, 0x478E40, ecx=pet_id)
         assert got == want, (pet_id, hex(got), hex(want))
         cases += 1
 
@@ -225,23 +246,23 @@ def check_owner_has_pet(engine):
 
     # 1. Empty list with non-null and null units.
     engine.w32(ROSTER_PETS_HEAD, 0)
-    assert engine.call(0x478F70, ecx=unit_a, limit=CALL_LIMIT) == 0
-    assert engine.call(0x478F70, ecx=0, limit=CALL_LIMIT) == 0
+    assert call_native(engine, 0x478F70, ecx=unit_a) == 0
+    assert call_native(engine, 0x478F70, ecx=0) == 0
     cases += 2
 
     # 2. List with owner ids 0 and 50: unit_a matches, unit_b and null unit (-1) miss.
     node1 = make_node(engine, 7, 20, 50, 0)
     node0 = make_node(engine, 3, 10, 0, node1)
     engine.w32(ROSTER_PETS_HEAD, node0)
-    assert engine.call(0x478F70, ecx=unit_a, limit=CALL_LIMIT) == 1
-    assert engine.call(0x478F70, ecx=unit_b, limit=CALL_LIMIT) == 0
-    assert engine.call(0x478F70, ecx=0, limit=CALL_LIMIT) == 0
+    assert call_native(engine, 0x478F70, ecx=unit_a) == 1
+    assert call_native(engine, 0x478F70, ecx=unit_b) == 0
+    assert call_native(engine, 0x478F70, ecx=0) == 0
     cases += 3
 
     # 3. Null unit matches a node whose owner id is -1 (0xffffffff).
     node_neg = make_node(engine, 7, 30, -1, node0)
     engine.w32(ROSTER_PETS_HEAD, node_neg)
-    assert engine.call(0x478F70, ecx=0, limit=CALL_LIMIT) == 1
+    assert call_native(engine, 0x478F70, ecx=0) == 1
     cases += 1
 
     return cases
