@@ -839,7 +839,7 @@ auto World::slime_doors_on(std::uint32_t now_ms) -> void {
     }
 
 // A monster's door at a think (FUN_005b0f50): of the level's closed (mode
-// 0) IsDoor objects, the nearest under 9 subtiles squared (FUN_005dd0b0
+// 0) IsDoor objects (FUN_005dcd50: FUN_00621a70, objects.txt +0x13a), the nearest under 9 subtiles squared (FUN_005dd0b0
 // mode 8, rules::door_pick); with MonsterOK, FUN_00584540 operates it
 // (OperateFn 8) when in reach (FUN_00623660, rules::object_reach). Found,
 // the monster stands 5 either way. The doors come in the search's order:
