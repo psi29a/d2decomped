@@ -50,6 +50,9 @@ int main() try {
     assert(d2d::tbl::text_units(text) == units);
     assert(d2d::tbl::unit_count(text) == 5);
     assert(d2d::tbl::first_units(text, 2) == "a\xc3\xa9" && d2d::tbl::first_units(text, 9) == text);
+    // A byte budget keeps whole units only: 4 bytes end before ą's second byte.
+    assert(d2d::tbl::units_within(text, 4) == "a\xc3\xa9" && d2d::tbl::units_within(text, 5) == "a\xc3\xa9\xc4\x85");
+    assert(d2d::tbl::units_within(text, 0).empty() && d2d::tbl::units_within(text, 99) == text);
     // Lenient: a raw Latin-1 byte, a lead with no continuation, an overlong C0 and a cut three-byte sequence
     // are each one unit, the byte itself.
     assert(unit_at("\xe9", 0).unit == 0xe9 && unit_at("\xe9", 0).length == 1);

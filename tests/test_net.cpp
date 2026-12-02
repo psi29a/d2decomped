@@ -22,6 +22,7 @@
 #include <exception>
 #include <random>
 #include <span>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -276,6 +277,11 @@ int main() try {
         assert(plain_step.to_send[0][0x14] == 0);
         const auto said = d2gs::c2s::chat("hi", {}, 10);
         assert(said[0] == 0x15 && said[1] == 1 && said[2] == 10 && said[3] == 'h');
+        // The message's 255 bytes end on a whole unit: 200 two-byte letters send 127 of them (254 bytes).
+        std::string accents;
+        for (int letter = 0; letter < 200; ++letter) accents += "\xc3\xa9";
+        const auto long_said = d2gs::c2s::chat(accents);
+        assert(long_said.size() == 3 + 254 + 3 && long_said[3 + 253] == 0xa9 && long_said[3 + 254] == 0);
     }
     {
         // Refused: B4, then the 01 00 02 the host still flushes gets no 6b.
