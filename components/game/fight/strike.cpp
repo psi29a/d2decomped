@@ -684,7 +684,7 @@ auto Fight::start_swing(std::uint32_t now_ms, bool shown) -> bool {
         if (skill && actor->attack_skill != 0) {
             // The walk's end asks again (FUN_00461250 commands 0x15 / 0x16 -> FUN_00461180 -> FUN_004610c0).
             const int asked = shown ? actor->attack_skill : ask(actor->attack_skill, now_ms);
-            if (asked < 0) { actor->attack_mon = -1; return false; }
+            if (asked < 0) { actor->attack_mon = actor->attack_player = -1; return false; }
             if (!skill_built(*skill)) {
                 if (std::ranges::find(told, actor->attack_skill) == told.end()) {
                     told.push_back(actor->attack_skill);
@@ -831,7 +831,7 @@ auto Fight::cut_sequence(std::uint32_t now_ms) -> void {
         cancel_swing();
         actor->strafe_left = 0;
         actor->pmode = -1; actor->player.mode_ms = now_ms;
-        actor->attack_mon = -1;
+        actor->attack_mon = actor->attack_player = -1;
     }
 
 // FUN_00464600 for the acting player (rules::press_goes) by its mode; a
@@ -1302,7 +1302,10 @@ auto Fight::restart_swing(int keep, std::uint32_t now_ms) -> void {
 // lands the blow; out of reach it only drops them. Its auratargetstate
 // (+0x82) on a landed record no 1.14d do-2 row has (stubs.md).
 auto Fight::hit(std::uint32_t now_ms, float reach ) -> void {
-        if (actor->attack_mon < 0) return;
+        if (actor->attack_mon < 0) {
+            if (actor->attack_player >= 0) hit_player(now_ms, reach);
+            return;
+        }
         auto& target_monster = monsters[std::size_t(actor->attack_mon)];
         const auto* skill = game_data->skills.get(actor->swing_skill);
         std::optional<Hero::BuiltBlow> built;
@@ -1408,6 +1411,60 @@ auto Fight::hit(std::uint32_t now_ms, float reach ) -> void {
         if (blow.hit) wear_weapon(now_ms);
         if (blow.hit && skill && (skill->srvdofunc == ServerDoFunction::kChargedStrike || skill->srvdofunc == ServerDoFunction::kLightningStrike)) strike_bolts(*skill, target, now_ms);
         if (!monsters[target].alive()) actor->attack_mon = -1;
+    }
+
+// A player's swing at a hostile player (FUN_00554200: two players go to the attacker's relation bit 8):
+// Attack's do (FUN_0056f070) asks FUN_0057ec10 as at a monster, the reach with `extra` 1 for a player,
+// then the blow (rules::player_target: FUN_0057c060's 17 %, the defender's rolls on its own seed). The
+// attacker leeches as on a monster (FUN_0057c420, a player defender's drain 100: 0x57c448) and the blow
+// goes to the struck player's frame (Hero::player_blows, hurt_side), its killer this player.
+// ponytail: a skill's own do (Bash, Zeal, the kicks, Charge...) at a player swings as Attack; the
+// struck player's elemental absorbs, curses and knockback aren't put on it.
+auto Fight::hit_player(std::uint32_t now_ms, float reach) -> void {
+        Hero* struck = hero_of(actor->attack_player);
+        if (!struck || !may_strike(*struck)) { actor->attack_player = -1; return; }
+        const bool in_reach = reach < 0.f ? melee_reach_to(*struck, true)
+                                          : std::hypot(struck->player.x - actor->player.x, struck->player.y - actor->player.y) <= reach;
+        if (!in_reach) return;
+        auto current_swing = swing();
+        const auto* skill = game_data->skills.get(actor->swing_skill);
+        const auto fighter = current_swing.kick ? actor->pf_kick : blow_fighter(skill);
+        const auto blow = d2d::rules::player_blow(fighter, player_struck(*struck), int(actor->character.stats.get(d2d::d2s::kLevel)), actor->seed,
+                                                  current_swing, nullptr, &struck->seed);
+        if (land_on_player(*struck, blow)) wear_weapon(now_ms);
+    }
+
+// The blow, a hit or a block, goes to the struck player's frame (player_blows, hurt_side takes it); a hit
+// leeches for the striker as on a monster (FUN_0057a980, FUN_0057aa00: nothing for points < 1). True: it hit.
+auto Fight::land_on_player(Hero& struck, const d2d::rules::Blow& blow) -> bool {
+        if (!blow.hit && !blow.blocked) return false;
+        const int physical = std::max(blow.phys_fine, 0) >> 8;
+        d2d::rules::Taken taken{ .hit = blow.hit, .blocked = blow.blocked, .damage = blow.damage, .poison = blow.poison, .poison_ticks = blow.poison_ticks,
+                                 .chill_ticks = blow.chill_ticks, .physical = physical,
+                                 .elemental = blow.elemental ? std::max(blow.damage - physical, 0) : 0, .frac = blow.frac,
+                                 .physical_fine = blow.phys_fine };
+        struck.player_blows.emplace_back(taken, actor->id);
+        if (!blow.hit) return false;
+        using namespace d2d::d2s;
+        auto& life = actor->character.stats.values[kLife];
+        auto& mana = actor->character.stats.values[kMana];
+        if (blow.life > 0) life = std::min(actor->character.stats.values[kMaxLife], life + std::int64_t(blow.life));   // FUN_0057a980
+        if (blow.mana > 0) mana = std::min(actor->character.stats.values[kMaxMana], mana + std::int64_t(blow.mana));   // FUN_0057aa00
+        return true;
+    }
+
+auto Fight::player_struck(const Hero& struck) const -> d2d::rules::Target {
+        const bool moving = struck.player.walking || struck.owner_mode == 2 || struck.owner_mode == 3;
+        auto target = d2d::rules::player_target(struck.player_combat, int(struck.character.stats.get(d2d::d2s::kLevel)),
+                                                struck.character.stats.values[d2d::d2s::kLife], moving, struck.owner_mode == 3);
+        const auto difficulty = std::size_t(std::clamp(actor->character.header.active_difficulty(), 0, 2));
+        target.life_steal_divisor = game_data->life_steal_divisor[difficulty];   // the attacker's game's (FUN_0057c420 0x57c4aa)
+        target.mana_steal_divisor = game_data->mana_steal_divisor[difficulty];
+        return target;
+    }
+
+auto Fight::may_strike(const Hero& struck) const -> bool {
+        return &struck != actor && struck.pmode != kModeDT && struck.pmode != kModeDD && players_hostile && players_hostile(*actor, struck);
     }
 
 // The knockback's chance by the target (rules::knockback_calc): the
@@ -1904,7 +1961,7 @@ auto Fight::player_modes(bool held, std::uint32_t now_ms, float elapsed) -> bool
                 actor->seq_loop = false;
                 actor->pmode = -1; actor->player.mode_ms = now_ms;
                 actor->item_charge = {};                            // the swing's over: skill_level is the character's again
-                if (!held) actor->attack_mon = -1;
+                if (!held) actor->attack_mon = actor->attack_player = -1;
             }
         } else if (actor->pmode == kModeSC) {                       // a self cast: its state on the action frame
             if (!actor->pstruck && now_ms >= actor->player.mode_ms + actor->action_ms) {
@@ -1937,7 +1994,7 @@ auto Fight::player_modes(bool held, std::uint32_t now_ms, float elapsed) -> bool
                 }
                 start_delay(now_ms);
             }
-            if (now_ms >= actor->pmode_until) { actor->pmode = -1; actor->player.mode_ms = now_ms; actor->item_charge = {}; if (!held) actor->attack_mon = -1; }
+            if (now_ms >= actor->pmode_until) { actor->pmode = -1; actor->player.mode_ms = now_ms; actor->item_charge = {}; if (!held) actor->attack_mon = actor->attack_player = -1; }
         } else if ((actor->pmode == kModeGH || actor->pmode == kModeBL) && now_ms >= actor->pmode_until) {
             actor->pmode = -1; actor->player.mode_ms = now_ms;
         }

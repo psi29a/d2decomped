@@ -23,6 +23,7 @@
 #include <monster_ids.hpp>
 #include <obj_preset.hpp>
 #include <object_ids.hpp>
+#include <player_relations.hpp>
 #include <quest_clock.hpp>
 #include <quests.hpp>
 #include <replenish.hpp>
@@ -93,6 +94,11 @@ World::World(const GameData* loaded_data, int start_x, int start_y) : game_data(
     // FUN_00644180 adding item_allskills to every skill).
     fight.skill_base = [this](int id) { return skill_base_level(*game_data, actor->character, id); };
     fight.skill_level = [this](int id) { return fight.hero_level(*actor, id); };
+    // FUN_00554200 on two players: FUN_0055b300(attacker, struck, 8), the attacker's own relation (0x55428c).
+    fight.players_hostile = [](const Fight::Hero& attacker, const Fight::Hero& struck) {
+        const auto& player = static_cast<const Player&>(attacker);
+        return player.id != struck.id && player.relations.get(player.id, struck.id, d2d::rules::kRelationHostile) != 0;
+    };
     fight.hero_level = [this](const Fight::Hero& hero, int id) {
         if (hero.item_charge.item >= 0 && hero.item_charge.skill == id) return hero.item_charge.level;   // a charged entry's own level: no +skills (the entry's, SKILLS_AddOrRemoveItemSkill)
         std::vector<d2d::d2s::ItemProp> extra;

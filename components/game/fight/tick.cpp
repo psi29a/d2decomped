@@ -239,7 +239,7 @@ auto Fight::cast(int skill, std::uint32_t now_ms) -> bool {
         const int lvl = cast_level(skill);
         owe(*skill_row, lvl);
         actor->swing_skill = skill;
-        actor->attack_mon = -1;
+        actor->attack_mon = actor->attack_player = -1;
         set_pmode(kModeSC, now_ms);
         actor->pstruck = false;
         return true;
@@ -300,6 +300,16 @@ auto Fight::in_reach() const -> std::vector<int> {
     }
 
 auto Fight::engage(std::uint32_t now_ms) -> std::optional<std::pair<float, float>> {
+        if (actor->attack_mon < 0 && actor->attack_player >= 0 && actor->pmode < 0) {   // a hostile player: up to them, then the swing
+            const Hero* struck = hero_of(actor->attack_player);
+            if (!struck || !may_strike(*struck)) { actor->attack_player = -1; return std::nullopt; }
+            if (melee_reach_to(*struck, false)) {
+                actor->player.dir = direction16(struck->player.x - actor->player.x, struck->player.y - actor->player.y);
+                if (!start_swing(now_ms)) actor->attack_player = -1;
+                return std::nullopt;
+            }
+            return std::pair{ struck->player.x, struck->player.y };
+        }
         if (actor->attack_mon < 0 || actor->pmode >= 0) return std::nullopt;
         const auto& target = monsters[std::size_t(actor->attack_mon)];
         // Dead, or turned to the player's side while the button was held (Conversion): dropped, as
@@ -343,6 +353,16 @@ auto Fight::melee_reach_to(const Monster& target, bool blow, bool allow_moving) 
         const auto wall = [this](int at_x, int at_y) { return level->blocked((float(at_x) + 0.5f) / 5, (float(at_y) + 0.5f) / 5, 0x804); };
         return d2d::rules::melee_reach(d2d::rules::unit_distance(from_x - to_x, from_y - to_y, 2, size), weapon_range(), tentacle, extra,
                                        [&] { return d2d::rules::sight_blocked(from_x, from_y, 2, to_x, to_y, size, wall); });
+    }
+
+// The same for a player (FUN_00622c40 on two players: size 2 each, `extra` 1 while it walks or runs or for the blow).
+auto Fight::melee_reach_to(const Hero& target, bool blow) const -> bool {
+        const auto sub = [](float cells) { return int(std::floor(cells * 5)); };
+        const int from_x = sub(actor->player.x), from_y = sub(actor->player.y), to_x = sub(target.player.x), to_y = sub(target.player.y);
+        const int extra = blow || target.player.walking ? 1 : 0;
+        const auto wall = [this](int at_x, int at_y) { return level->blocked((float(at_x) + 0.5f) / 5, (float(at_y) + 0.5f) / 5, 0x804); };
+        return d2d::rules::melee_reach(d2d::rules::unit_distance(from_x - to_x, from_y - to_y, 2, 2), weapon_range(), false, extra,
+                                       [&] { return d2d::rules::sight_blocked(from_x, from_y, 2, to_x, to_y, 2, wall); });
     }
 
 auto Fight::crowd(Crowd& crowd_out) -> void {
@@ -737,6 +757,12 @@ auto Fight::world(bool in_moor, std::uint32_t now_ms, float elapsed, const Crowd
                     if (std::ranges::contains(*missile.struck, int(i)) || (missile.info && missile.info->last_collide && missile.last_hit == int(i))) continue;
                     return plain_missile_hits(missile, i, now_ms);
                 }
+                if (missile.friendly && !missile.by_merc && missile.owner < 0)   // a player's at a hostile player (player_missile_hits)
+                    for (Hero* struck : heroes) {
+                        if (!may_strike(*struck)) continue;
+                        if (moving ? !missile_struck(*level, missile, struck->player.x, struck->player.y, 2) : !standing_struck(missile, struck->player.x, struck->player.y, 2)) continue;
+                        if (player_missile_hits(missile, *struck, now_ms)) return true;
+                    }
                 return false;
             }, [&](int owner) {
                 const int index = monster_index(owner);
@@ -971,6 +997,12 @@ auto Fight::cancel_swing() -> void {
 // Resolves one side's queued blows on the player and its allies, with the hits sent back (Iron Maiden's
 // record, FUN_005c5f50) and their get-hit gate (FUN_0057cee0).
 auto Fight::hurt_side(std::span<Foe> side, std::uint32_t now_ms) -> void {
+        // Other players' blows on this one (hit_player), as a monster's land in its frame: the striker a player
+        // (Foe's id for a player, -2 - 2 x Hero::id), so a death they cause names them (FUN_0054d8a0).
+        for (const auto& [taken, striker] : std::exchange(actor->player_blows, {})) {
+            side[0].take(taken, -2 - 2 * striker);
+            if (taken.hit) actor->struck_by = { 0, striker };
+        }
         side[1].damage += std::exchange(actor->merc_hurt, 0);      // its swings' thorns (merc_strike), its poison (apply_regen)
         if (side[1].poison > 0 && side[1].poison_ticks > 0) {       // one at a time: a new one at least as strong replaces it (FUN_0057ac50)
             const double rate = side[1].poison / 256.0 / 40.0;      // its life is whole points, the poison 256ths a frame
@@ -1157,7 +1189,11 @@ auto Fight::hurt_side(std::span<Foe> side, std::uint32_t now_ms) -> void {
                 std::int64_t left = life;
                 for (const auto& blow : foe.blows) {
                     left -= (std::int64_t(blow.damage) << 8) + blow.frac;
-                    if (left < 0x100) { if (blow.striker >= 0) actor->struck_by = { 1, blow.striker }; break; }
+                    if (left < 0x100) {
+                        if (blow.striker >= 0) actor->struck_by = { 1, blow.striker };
+                        else if (blow.striker <= -2 && blow.striker % 2 == 0) actor->struck_by = { 0, (-2 - blow.striker) / 2 };   // a player's (hit_player)
+                        break;
+                    }
                 }
             }
             life -= (std::int64_t(foe.damage) << 8) + fine;
@@ -1349,7 +1385,7 @@ auto Fight::monster_auras(std::vector<Foe>& foes, std::uint32_t now_ms) -> void 
 
 // Each is the operator's (the maker's params +4, param_1[2]: FUN_0059fa30
 // takes only a player or monster there; +8, the shrine, is where it starts),
-// so it strikes what that player's missiles strike: monsters (no PvP here).
+// so it strikes what that player's missiles strike: monsters (a shrine's strikes no player: player_missile_hits).
 auto Fight::shrine_missiles(int code, float x, float y, int clvl, std::uint32_t now_ms) -> void {
         const int lvl = std::clamp(clvl / 5, 1, 8);
         if (code == 19) {

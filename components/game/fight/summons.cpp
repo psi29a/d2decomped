@@ -78,7 +78,7 @@ auto Fight::cast_summon(int skill, float target_x, float target_y, std::uint32_t
         pay(*skill_row, lvl);
         actor->swing_skill = skill;
         actor->cast_x = target_x; actor->cast_y = target_y;
-        actor->attack_mon = -1;
+        actor->attack_mon = actor->attack_player = -1;
         actor->player.dir = direction16(target_x - actor->player.x, target_y - actor->player.y);
         set_pmode(kModeSC, now_ms);
         actor->pstruck = false;

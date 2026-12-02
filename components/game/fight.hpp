@@ -144,6 +144,9 @@ struct Fight {
         // non-walking mode (A1 attack, GH get-hit, BL block, DT dying, DD dead;
         // -1 none) and when it ends.
         int   attack_mon = -1;
+        int   attack_player = -1;          // a hostile player being attacked (Hero::id; FUN_00554200), -1 none
+        // The blows other players landed on it since its last frame (their Hero::id): hurt_side takes them.
+        std::vector<std::pair<d2d::rules::Taken, int>> player_blows;
         int   pmode = -1;
         std::uint32_t pmode_until = 0;
         // Knocked back (mode 0x13, drawn as GH: PlrMode.txt): from, to, cells.
@@ -403,6 +406,8 @@ struct Fight {
     // (ClientSession points these at its SkillBar).
     std::function<int(int)> skill_base, skill_level;
     std::function<int(const Hero&, int)> hero_level;   // any hero's skill level, as skill_level for the actor (World binds both)
+    // FUN_00554200 for two players: the attacker's relation toward the struck has bit 8 (World binds it).
+    std::function<bool(const Hero& attacker, const Hero& struck)> players_hostile;
     // Chill's -50 attackrate / velocitypercent (FUN_0057af80 -> FUN_00623f50).
     [[nodiscard]] int chill_rate(std::uint32_t now_ms) const { return now_ms < actor->chilled ? -50 : 0; }
     // A healer's and a well's cure.
@@ -587,6 +592,19 @@ struct Fight {
     // one on the attack's event frame.
     void strike(std::uint32_t now_ms);
     void hit(std::uint32_t now_ms, float reach = -1.f);   // reach < 0: game.exe's (FUN_0057ec10); else the cells
+    // The swing's blow on the hostile player it's at (attack_player), into their player_blows.
+    // A missile's blow on `target` (strike's, the defender's rolls on `struck_seed`); `function`: the row's damage function.
+    d2d::rules::Blow missile_hit_blow(Missile& missile, const d2d::rules::Target& target, d2d::rules::Rng& struck_seed, int& freeze,
+                                      d2d::rules::MissileRoll* roll, bool direct, d2d::rules::MissileFunction& function);
+    void hit_player(std::uint32_t now_ms, float reach);
+    // A blow on a player into their player_blows, the actor's leech with it; true when it hit.
+    bool land_on_player(Hero& struck, const d2d::rules::Blow& blow);
+    // The actor's missile reaching a hostile player (FUN_005a8730's type 0): true, it ends.
+    bool player_missile_hits(Missile& missile, Hero& struck, std::uint32_t now_ms);
+    // `struck` as a player's blow takes it (rules::player_target), the attacker's game's leech divisors.
+    [[nodiscard]] d2d::rules::Target player_struck(const Hero& struck) const;
+    // `struck` is a hostile player the actor can strike: another hero, not dying or dead (FUN_00554200).
+    [[nodiscard]] bool may_strike(const Hero& struck) const;
     // The swing's blow at a monster as it stands now: the to-hit roll, the damage, what it leaves.
     Hero::BuiltBlow build_blow(std::size_t monster_index);
     [[nodiscard]] d2d::rules::UnitKey player_key() const { return { 0, actor->id }; }   // the player as unit lists name it
@@ -1069,6 +1087,7 @@ struct Fight {
     // The monster is in the player's melee reach, as the walk's end has it (`blow` false) or as the blow's
     // to-hit test does (true).
     [[nodiscard]] bool melee_reach_to(const Monster& target, bool blow, bool allow_moving = true) const;
+    [[nodiscard]] bool melee_reach_to(const Hero& target, bool blow) const;   // a player's: size 2, mode 2 while it moves
     // The monsters around the player, in the crowd that blocks walkers.
     void crowd(Crowd& crowd_out);
     // The same about (x, y): the monsters within 12 of it and every hero's pets on the level.

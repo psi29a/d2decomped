@@ -182,7 +182,7 @@ auto World::level_name(const Level& level) -> const char* {
 // hit, the host resolves it (Fight's hits guard on attack_mon < 0).
 auto World::display_swing(int skill, float x, float y, std::uint32_t now_ms) -> void {
         if (actor->pmode >= 0 || fight.dead()) return;
-        actor->attack_mon = -1;
+        actor->attack_mon = actor->attack_player = -1;
         actor->attack_skill = skill;
         actor->attack_charge = {};                    // the host spends the charge; this swing is for show
         actor->interact_npc = actor->pick_item = actor->take_warp = -1;

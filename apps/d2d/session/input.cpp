@@ -101,10 +101,15 @@ auto ClientSession::input(const Mouse& mouse, bool over_ui) const -> std::vector
         // None of them runs unless the skill can go now (FUN_004d9fc0 0: View::hand_status), nor on a
         // held frame of the left hand without shift while the player walks (FUN_00467880's first
         // gate: flags 8 and 1, FUN_00622d00; rules::skill_search_goes).
-        const auto use_hand = [&](bool left, int unit, bool held_frame = false) {
+        // A hostile player under the cursor (View::OtherPlayer::hostile: relation bit 8), alive: the hand's
+        // skill goes at them as at a monster, a unit of type 0 (the World strikes them: Fight::hit_player).
+        const auto* hostile_player = hovered_npc <= -4000 && std::size_t(-4000 - hovered_npc) < view.others.size()
+                                         ? &view.others[std::size_t(-4000 - hovered_npc)] : nullptr;
+        if (hostile_player && (!hostile_player->hostile || hostile_player->dead || hostile_player->ghost)) hostile_player = nullptr;
+        const auto use_hand = [&](bool left, int unit, bool held_frame = false, int unit_kind = 1) {
             const int skill = left ? skillbar.left : skillbar.right;
             const bool stand = function_held(keys::kStandStill);
-            int unit_type = 1;
+            int unit_type = unit_kind;
             float at_x = world_x, at_y = world_y;
             const std::uint32_t flags = (held_frame ? d2d::rules::kClickHeld : d2d::rules::kClickPress) | (left ? d2d::rules::kClickLeft : 0) | (stand ? d2d::rules::kClickShift : 0);
             if (d2d::rules::skill_search_goes(flags, view.player.walking) && view.hand_status[left ? 0 : 1] == 0 && !near_pick(skill, unit, unit_type, at_x, at_y)) {
@@ -128,7 +133,8 @@ auto ClientSession::input(const Mouse& mouse, bool over_ui) const -> std::vector
         };
         // The right press: Resurrect (co-op) takes the body nearest the click; any other skill goes at the cursor.
         const auto right_press = [&] {
-            if (skillbar.right != kResurrectSkill) use_hand(false, live ? view.monsters[std::size_t(hovered_monster_index)].id : -1);
+            if (skillbar.right != kResurrectSkill && !live && hostile_player) use_hand(false, int(hostile_player->id), false, 0);
+            else if (skillbar.right != kResurrectSkill) use_hand(false, live ? view.monsters[std::size_t(hovered_monster_index)].id : -1);
             else if (const auto* body = body_near(world_x, world_y, 1.5f)) out.push_back(cmd::UseSkill{ kResurrectSkill, body->x, body->y, body->id });
         };
         if (touch_enabled && last_device == touch::LastDevice::Touch) {
@@ -158,6 +164,7 @@ auto ClientSession::input(const Mouse& mouse, bool over_ui) const -> std::vector
         }
         if (mouse.press_this_frame) {
             if (live) use_hand(true, view.monsters[std::size_t(hovered_monster_index)].id);
+            else if (hostile_player) use_hand(true, int(hostile_player->id), false, 0);
             else if (hovered_ground() >= 0) out.push_back(cmd::Pickup{ view.ground[std::size_t(hovered_ground())].id });
             else if (hovered_npc >= 0 || (hovered_npc <= -2000 && hovered_npc > -2000 - int(d2d::game::World::kGamePortals)) || (hovered_npc <= -3000 && hovered_npc > -3016)
                      || (hovered_npc <= -4000 && hovered_npc > -4000 - int(view.others.size())))
@@ -242,8 +249,7 @@ auto ClientSession::shift_pick(int skill) const -> int {
 // relation bit 8, or FUN_00464f70's TargetAlly party pass), and one picked goes as a type 0 target.
 // The ground items go by the order they arrived in their room's list (ground_arrival; only Iron
 // Golem's search sees them).
-// ponytail: a hosted World strikes no player (a hostile one named goes as its spot: no PvP);
-// View's local-co-op pets carry no unit id/owner, so the TargetPet / TargetAlly passes cannot put
+// ponytail: View's local-co-op pets carry no unit id/owner, so the TargetPet / TargetAlly passes cannot put
 // them in this search; SelectProcs 4 and 6 also require MonStats2 soft, which the loaded
 // MonType does not retain; the stamps are the ones the last Fight::restamp left; Iron Golem's
 // item goes as its spot, and the World takes the one there (Fight::golem_item_at), not by its id.
