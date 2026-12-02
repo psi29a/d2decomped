@@ -420,32 +420,36 @@ auto ClientSession::walk(const Mouse& mouse, bool over_ui, Audio& audio, std::ui
         }
         if (mouse.press_this_frame || !mouse.down) hold_interact = false;
         if (lan_client) for (const auto& command : net.receive()) send(command);   // the UI's (belt, items, points, waypoints) go to the host, in order
-        for (auto& command : input(mouse, over_ui)) {
-            if (auto* move = std::get_if<cmd::Move>(&command); move && !click_goes(*move, frame_ms)) continue;
-            if (mouse.press_this_frame && std::holds_alternative<cmd::Interact>(command)) hold_interact = true;   // set before the tick applies it
-            send(command);
-        }
-        // The screen's pad plays the screen's player (local co-op: a partner's while they have it).
-        const Send to_world = [this](const Command& command) { send(command); };
-        const bool field = !loot_chooser.open && pad_field() && !game_menu.open && !chat_typing && !gold_box;
-        const bool touch_field_walk = touch_enabled && last_device == touch::LastDevice::Touch && touch_shows_field_controls();
-        if (!touch_field_walk)
-            pad_walk(pad, focused().player, view.dead && !view.ghost, field, to_world);   // a ghost walks
-        else if (pad.walking) {
-            to_world(cmd::Move{ focused().player.x, focused().player.y, true });
-            pad.walking = false;
-        }
-        if (pad_config.skill_buttons) {
-            apply_skill_pad(pad, focused().player, view.dead, !loot_chooser.open && pad_field(), focused().character.name, int(focused().character.header.right_skill),
-                            focused().character.header.expansion(), skill_actions, to_world);
-            if (const int panel = std::exchange(pad.wants_panel, -1); panel >= 0) {
-                skill_strip = panel;
-                pad::Actions open;
-                open.confirm = true;
-                drive_strip(open);
+        // An act's load runs no game frame (FUN_0044efa0 skips FUN_00481600 till 0x04): no input from the mouse,
+        // pad or touch the frame after the change, whichever order the event and this stage came in.
+        if (!act_load.take_input()) {
+            for (auto& command : input(mouse, over_ui)) {
+                if (auto* move = std::get_if<cmd::Move>(&command); move && !click_goes(*move, frame_ms)) continue;
+                if (mouse.press_this_frame && std::holds_alternative<cmd::Interact>(command)) hold_interact = true;   // set before the tick applies it
+                send(command);
             }
-        } else pad_act(pad, focused().player, view.dead, !loot_chooser.open && pad_field(), skillbar.left, skillbar.right, to_world, skillbar.left_item, skillbar.right_item);
-        drive_touch();
+            // The screen's pad plays the screen's player (local co-op: a partner's while they have it).
+            const Send to_world = [this](const Command& command) { send(command); };
+            const bool field = !loot_chooser.open && pad_field() && !game_menu.open && !chat_typing && !gold_box;
+            const bool touch_field_walk = touch_enabled && last_device == touch::LastDevice::Touch && touch_shows_field_controls();
+            if (!touch_field_walk)
+                pad_walk(pad, focused().player, view.dead && !view.ghost, field, to_world);   // a ghost walks
+            else if (pad.walking) {
+                to_world(cmd::Move{ focused().player.x, focused().player.y, true });
+                pad.walking = false;
+            }
+            if (pad_config.skill_buttons) {
+                apply_skill_pad(pad, focused().player, view.dead, !loot_chooser.open && pad_field(), focused().character.name, int(focused().character.header.right_skill),
+                                focused().character.header.expansion(), skill_actions, to_world);
+                if (const int panel = std::exchange(pad.wants_panel, -1); panel >= 0) {
+                    skill_strip = panel;
+                    pad::Actions open;
+                    open.confirm = true;
+                    drive_strip(open);
+                }
+            } else pad_act(pad, focused().player, view.dead, !loot_chooser.open && pad_field(), skillbar.left, skillbar.right, to_world, skillbar.left_item, skillbar.right_item);
+            drive_touch();
+        }
         // Fixed ticks of kTickMs; after a stall, a few to catch up, then the
         // clock skips ahead (game.exe catches up one frame at most).
         if (world_ms == 0 || frame_ms - world_ms > 1000) world_ms = frame_ms - std::min<std::uint32_t>(frame_ms - last_ms, kTickMs);
@@ -535,7 +539,7 @@ auto ClientSession::handle(const Event& event, Audio& audio, std::uint32_t frame
         if (const auto* level_changed = std::get_if<ev::LevelChanged>(&event)) {
             net_interact_pending = -1;                    // its index was the old level's
             // Another act: the server's 0x05 and 0x03 (FUN_0053acc0), the loading screen till 0x04.
-            if (d2d::rules::level_ids::act_of(level_changed->from->id) != d2d::rules::level_ids::act_of(level->id)) act_loading = true;
+            if (d2d::rules::level_ids::act_of(level_changed->from->id) != d2d::rules::level_ids::act_of(level->id)) act_load.changed();
             if (level_changed->from->layer != level->layer) {
                 // A layer change saves the old layer's map and loads the
                 // new one's (FUN_00458d40).

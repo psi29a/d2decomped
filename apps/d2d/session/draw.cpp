@@ -123,7 +123,7 @@ auto ClientSession::trade_result(const ev::TradeResult& result, int mouse_x, int
 auto ClientSession::draw(std::vector<std::uint8_t>& framebuffer, const Mouse& mouse, std::uint32_t frame_ms) -> void {
     present_skill_pad();
     const int screen_w = fb_width(framebuffer);
-    if (std::exchange(act_loading, false)) {
+    if (act_load.take_draw()) {
         // FUN_004565e0: the screen cleared, the loading DC6's frame (0x7a2a6c, 0 at the start: FUN_00456550).
         std::ranges::fill(framebuffer, std::uint8_t(0));
         if (scene && scene->loading_screen.frames_per_direction() > 0) {

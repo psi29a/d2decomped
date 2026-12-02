@@ -48,6 +48,7 @@
 #include <hire.hpp>
 #include <lan.hpp>
 #include <light.hpp>
+#include <loading_screen.hpp>
 #include <npc_alert.hpp>
 #include <overlays.hpp>
 #include <panel_view.hpp>
@@ -310,8 +311,9 @@ struct ClientSession {
     std::uint32_t net_clicked_ms = 0;                        // when, steady ms (World starts the walk a tick later)
     // An act change's load (S->C 0x05 to 0x04): the client builds the act, drawing the loading screen
     // (FUN_0044e100 -> FUN_004565e0), and runs no game frame (0x7a061c clear: FUN_0044efa0 skips
-    // FUN_00481600). d2d's act is built: one frame of it.
-    bool act_loading = false;
+    // FUN_00481600). d2d's act is built: one frame of it drawn, and no input from the mouse, pad or touch
+    // at the next input stage.
+    d2d::rules::ActLoad act_load;
     int net_interact_pending = -1;                           // a level NPC whose host unit we wait for before its 0x13
     int net_trade_pending = -1;                              // the host NPC being walked to for a trade
     // Its C->S 0x38: kind 1 trade, 2 gamble, 0 travel (the extra: the handler's

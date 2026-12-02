@@ -3,6 +3,7 @@
 
 #include <array>
 #include <string_view>
+#include <utility>
 
 namespace d2d::rules {
 
@@ -17,5 +18,16 @@ namespace d2d::rules {
 [[nodiscard]] constexpr std::array<int, 2> loading_screen_spot(int screen_w, int screen_h) {
     return { screen_w / 2 - 0x80, screen_h / 2 + 0x80 };
 }
+
+// An act change's load (S->C 0x05 to 0x04): one frame of the loading screen, and no game frame (FUN_0044efa0
+// skips FUN_00481600 while 0x7a061c is clear), so the next input stage sends nothing. The two are taken
+// apart: the draw may come before the next input stage.
+struct ActLoad {
+    bool draw = false;
+    bool hold_input = false;
+    constexpr void changed() { draw = hold_input = true; }
+    [[nodiscard]] constexpr bool take_draw() { return std::exchange(draw, false); }
+    [[nodiscard]] constexpr bool take_input() { return std::exchange(hold_input, false); }
+};
 
 }  // namespace d2d::rules
