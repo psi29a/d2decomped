@@ -522,9 +522,11 @@ struct World {
     // The fissures' eruptions (object 399, event 8 FUN_00581250): the next
     // one due, and when the one under way goes ON (event 1, FUN_00581490);
     // `stopped` once one fell in OP (bugs.md #52). Started as the player
-    // first ticks on its level, from Npc::erupts.
-    struct Fissure { std::uint32_t next_ms = 0, on_ms = 0; bool stopped = false; };
+    // first ticks on its level, from Npc::erupts. `filed`: when its next
+    // eruption went on the event list (timers_filed's count).
+    struct Fissure { std::uint32_t next_ms = 0, on_ms = 0; bool stopped = false; std::uint64_t filed = 0; };
     std::map<std::pair<const Level*, int>, Fissure> fissures;
+    std::uint64_t timers_filed = 0;        // the object timers filed so far (FUN_005416b0: a bucket's tail)
     void fissure_frame(std::uint32_t now_ms);
     // Event 9 of a trapped soul, event 10 of a stash; `count` the soul's burns.
     struct ObjectEvent { const Level* level = nullptr; int npc = -1; std::uint32_t due = 0; std::uint8_t count = 0; };
