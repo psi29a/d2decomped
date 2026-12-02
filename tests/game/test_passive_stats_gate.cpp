@@ -130,13 +130,11 @@ void run_case(const PassiveGateCase& row) {
 
 }  // namespace
 
-int main() {
-    try {
-        for (const auto& row : kPassiveGateCases) run_case(row);
-        std::printf("test_passive_stats_gate: %zu/%zu cases ok\n", std::size(kPassiveGateCases), std::size(kPassiveGateCases));
-    } catch (const std::exception& err) {
-        std::fprintf(stderr, "test_passive_stats_gate: %s\n", err.what());
-        return 1;
-    }
+int main() try {
+    for (const auto& row : kPassiveGateCases) run_case(row);
+    std::printf("test_passive_stats_gate: %zu/%zu cases ok\n", std::size(kPassiveGateCases), std::size(kPassiveGateCases));
     return 0;
+} catch (const std::exception& err) {
+    std::fprintf(stderr, "test_passive_stats_gate: %s\n", err.what());
+    return 1;
 }
