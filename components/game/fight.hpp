@@ -147,6 +147,7 @@ struct Fight {
         int   attack_player = -1;          // a hostile player being attacked (Hero::id; FUN_00554200), -1 none
         // The blows other players landed on it since its last frame (their Hero::id): hurt_side takes them.
         std::vector<std::pair<d2d::rules::Taken, int>> player_blows;
+        std::uint32_t just_hit_until = 0;  // a NextHit missile's justhit (state 0x56): its missiles pass it by till then
         int   pmode = -1;
         std::uint32_t pmode_until = 0;
         // Knocked back (mode 0x13, drawn as GH: PlrMode.txt): from, to, cells.

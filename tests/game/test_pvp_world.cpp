@@ -5,7 +5,9 @@
 // 17 %) lands in the struck player's frame (Hero::player_blows, Fight::hurt_side) with the attacker
 // as the striker, so the death names them (killer kind 0, FUN_0054d8a0) and FUN_005357d0's PvP
 // branch drops the loss itself and leaves the rest of the purse (World::death_penalty), which 16
-// corpses already then lose (bugs.md 121). Needs the game data.
+// corpses already then lose (bugs.md 121). A NextHit missile's justhit and an area row's burst on a
+// player (FUN_005adb00), shift's stand at a player out of reach and a fresh move dropping the attack.
+// Needs the game data.
 
 #include <ai/units.hpp>
 #include <character.hpp>
@@ -14,7 +16,10 @@
 #include <d2s_items.hpp>
 #include <gamedata.hpp>
 #include <gamedata_load.hpp>
+#include <level.hpp>
+#include <level_ids.hpp>
 #include <player_relations.hpp>
+#include <protocol.hpp>
 #include <rules.hpp>
 #include <world.hpp>
 
@@ -89,6 +94,41 @@ int main() try {
         if (landed == 0) struck.player_blows.clear();
     }
     assert(landed > 0);
+    // A landed blow carries its physical before the reduction (FUN_0057c1e0's absorbs take from it first, event 0xb).
+    assert(std::ranges::any_of(struck.player_blows, [](const auto& blow) { return blow.first.hit && blow.first.raw >= 0; }));
+    struck.player_blows.clear();
+
+    // A NextHit row puts justhit on the struck player (FUN_005adb00) and passes them by till it ends.
+    static constexpr int kPasses[] = { 7, 10, 14, 17, 18, 21, 22, 26, 29, 36, 48 };
+    const auto next_hit_row = std::ranges::find_if(data->missiles, [](const auto& row) {
+        return row.second.next_hit && row.second.next_delay > 0 && row.second.srv_do != 5 && !std::ranges::contains(kPasses, row.second.hit_func);
+    });
+    assert(next_hit_row != data->missiles.end());
+    Missile next_hit;
+    next_hit.info = &next_hit_row->second;
+    next_hit.skill = -1;
+    next_hit.min = next_hit.max = 5;
+    next_hit.attack_rating = 100000;
+    (void)world.fight.player_missile_hits(next_hit, struck, 1000);
+    const auto until = struck.just_hit_until;
+    assert(until >= 1000 + 40);
+    const auto blows = struck.player_blows.size();
+    const bool hit_again = world.fight.player_missile_hits(next_hit, struck, 1040);
+    assert(!hit_again && struck.player_blows.size() == blows && struck.just_hit_until == until);
+    struck.player_blows.clear();
+
+    // An exploding arrow (hit function 4) that strikes a player goes off there, as at a monster (its burst).
+    const auto exploding = data->missiles.find("explodingarrow");
+    const auto exploding_skill = data->skills.by_name.find("Exploding Arrow");
+    assert(exploding != data->missiles.end() && exploding->second.hit_func == 4 && exploding_skill != data->skills.by_name.end());
+    Missile arrow;
+    arrow.info = &exploding->second;
+    arrow.skill = exploding_skill->second;
+    arrow.level = 1;
+    const bool arrow_hit = world.fight.player_missile_hits(arrow, struck, 2000);
+    assert(arrow_hit && arrow.frame >= 0);
+    struck.player_blows.clear();
+
 
     // The frame takes it: under a point of life, the struck player dies with the attacker as the killer.
     world.act_as(struck);
@@ -123,6 +163,26 @@ int main() try {
     world.make_corpse(2000);
     assert(struck.character.stats.values[d2d::d2s::kGold] == 0 && struck.corpses.size() == 16);
     assert(std::ranges::none_of(world.loot.ground.begin() + std::ptrdiff_t(ground_count), world.loot.ground.end(), [](const auto& ground) { return ground.gold > 0; }));
+    // Shift held at a hostile player out of reach: Attack swings where the attacker stands, nothing walks; without it
+    // the attacker walks up. A fresh move drops the attack.
+    // Out of town (Attack isn't used in town): the Blood Moor, the struck player up again.
+    world.act_as(attacker);
+    const auto* moor = data->level(d2d::rules::level_ids::kBloodMoor);
+    assert(moor);
+    const auto [moor_x, moor_y] = moor->nearest_free(float(moor->ds1.width()) / 2, float(moor->ds1.height()) / 2);
+    world.arrive(moor, moor_x, moor_y, "a test");
+    struck.pmode = -1;
+    struck.player.x = attacker.player.x + 6.f;
+    struck.player.y = attacker.player.y;
+    attacker.pmode = -1;
+    world.apply(cmd::UseSkill{ .skill = 0, .x = struck.player.x, .y = struck.player.y, .unit = struck.id, .left = true, .unit_type = 0 }, 3000);
+    assert(attacker.attack_player == struck.id && attacker.player.walking);
+    world.apply(cmd::Move{ attacker.player.x + 1.f, attacker.player.y, true }, 3000);
+    assert(attacker.attack_player == -1);
+    attacker.player.walking = false;
+    attacker.player.path.clear();
+    world.apply(cmd::UseSkill{ .skill = 0, .x = struck.player.x, .y = struck.player.y, .unit = struck.id, .left = true, .stand = true, .unit_type = 0 }, 3000);
+    assert(attacker.attack_player == -1 && !attacker.player.walking);
     std::printf("pvp world: ok\n");
     return 0;
 } catch (const std::exception& error) {

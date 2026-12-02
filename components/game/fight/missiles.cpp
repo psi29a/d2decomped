@@ -1322,14 +1322,21 @@ auto Fight::skill_missile_hits(Missile& missile, std::size_t monster_index, std:
 // that FUN_00554200 calls its owner's foe): the record and its blow as on a monster (missile_hit_blow,
 // the struck player's Target and seed: FUN_0057c060's 17 %), into their frame. Its struck list holds
 // the player as -2 - 2 x Hero::id, which no monster index is.
-// ponytail: a row whose hit goes off as an area (hit functions 1, 2, 4, 9, 13, 20, 47) strikes the
-// player it touched and ends, its burst reaching monsters only; the support rows (7, 17, 18, 21) and
-// those passing over units pass a player by; a shrine's or the merc's missile strikes no player.
+// A NextHit row puts justhit on the player as on a monster (FUN_005adb00, Hero::just_hit_until) and passes
+// them by till it ends. An area row (hit functions 1, 2, 4, 9, 13, 20) strikes the player and goes off
+// where it is, as at a monster; 47 (Molten Boulder) goes off only on a large monster, so it strikes the
+// player and rolls on.
+// ponytail: the burst reaches monsters only, not other hostile players; the support rows (7, 17, 18, 21)
+// and those passing over units pass a player by; a shrine's or the merc's missile strikes no player.
 auto Fight::player_missile_hits(Missile& missile, Hero& struck, std::uint32_t now_ms) -> bool {
         static constexpr int kPasses[] = { 7, 10, 14, 17, 18, 21, 22, 26, 29, 36, 48 };
         if (missile.by_merc || missile.row || !missile.info || missile.info->srv_do == 5 || std::ranges::contains(kPasses, missile.info->hit_func)) return false;
         const int key = -2 - 2 * struck.id;
-        if (std::ranges::contains(*missile.struck, key) || (missile.info->last_unit_rule() && missile.last_hit == key)) return false;
+        if (std::ranges::contains(*missile.struck, key)) return false;
+        if (missile.info->next_hit) {
+            if (now_ms <= struck.just_hit_until || (missile.info->last_collide && missile.last_hit == key)) return false;
+            struck.just_hit_until = now_ms + std::uint32_t(std::max(missile.info->next_delay, 1)) * 40;
+        } else if (missile.info->last_unit_rule() && missile.last_hit == key) return false;
         const auto target = player_struck(struck);
         d2d::rules::Blow blow;
         if (missile.skill >= 0) {
@@ -1350,8 +1357,12 @@ auto Fight::player_missile_hits(Missile& missile, Hero& struck, std::uint32_t no
         missile.last_hit = key;
         missile.last_hit_ms = now_ms;
         if (!missile.info->next_hit && !missile.info->last_unit_rule()) missile.struck->push_back(key);
-        static constexpr int kGoesOff[] = { 1, 2, 4, 9, 13, 20, 47 };
-        if (std::ranges::contains(kGoesOff, missile.info->hit_func)) return true;
+        if (missile.info->hit_func == 47) return false;                     // not a large monster: on through, no burst
+        static constexpr int kGoesOff[] = { 1, 2, 4, 9, 13, 20 };
+        if (std::ranges::contains(kGoesOff, missile.info->hit_func)) {
+            burst(missile, now_ms);
+            return true;
+        }
         if (missile.info->pierce && missile.pierce > 0 && pierce_armed(false)) {
             --missile.pierce;
             return false;
