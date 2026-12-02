@@ -1,4 +1,4 @@
-# Runtime support routines (0x4059d0 .. 0x409490) — game.exe 1.14d
+# Runtime support routines (0x4059d0 .. 0x40ad90) — game.exe 1.14d
 
 Small helpers many modules call: the internal-error path, the error
 box, the logging start-up and the pool-block list. Read from the Ghidra
@@ -184,3 +184,90 @@ decompile shows them; the asm was not read.
   The list is only inserted into and removed from here; who reads it was
   not traced.
 - d2d: not ported (it uses the C++ allocator).
+
+## More helpers (0x405a70 .. 0x40aca0)
+
+In address order. Read the same way (decompile; the date routines and
+`FUN_0040aa80` from the disassembly too). d2d ports none of them.
+
+- **`FUN_00405a70`** (called by the run's set-up `FUN_00405c30`) writes
+  the language code for Blizzard's system survey: the 4-byte code from
+  `FUN_00525260(&code, 3)`, most significant byte first, into
+  `<Local AppData>\Blizzard Entertainment\System Survey\ProductData\D2DV\locale`,
+  and into `...\D2XP\locale` too with the expansion (`FUN_00408f20`).
+  The folder comes from **`FUN_00406c40`** (`SHGetFolderPathA` with
+  CSIDL 0x1c, `"\Blizzard Entertainment"`, a trailing `\`, the folders
+  made by `FUN_00406a10`). Then, after `FUN_00406b60` (not read), it
+  appends `"SystemSurvey.exe"` to a 0x400-byte buffer and, when
+  `FUN_00516de1`'s signature check passes, calls `FUN_00516d8b`
+  (bnclient.md names the check).
+- **`FUN_00406040`** (called by the start-up `FUN_004064c0`): when HKLM
+  `SOFTWARE\Blizzard Entertainment\Diablo II Beta` exists, copies each of
+  its values into `...\Diablo II` (`RegEnumValueA`, `RegSetValueExA`,
+  until one fails) and deletes the Beta key. Then `FUN_00406ba0` fills a
+  0x104-byte path, and when `DAT_0074c720` is set the current directory
+  becomes it.
+- **`FUN_00407370`** (ECX = year, EDX = month, stack: day; `ret 4`) is
+  the Julian day number in the form of Numerical Recipes' `julday`:
+  `floor(365.25 × y) + floor(30.6001 × m) + day + 1720995`, with the
+  Gregorian correction `2 − a + floor(a / 4)` (a = int(0.01 × y)) from
+  15 October 1582 (`(month + 12 × year) × 31 + day >= 0x8fc1d`); year 0
+  gives 0. **`FUN_00407440`** (ECX = the day number; out year, month,
+  day) is the inverse, NR's `caldat` (`0x8fc1c` again, 4716 and 4715 as
+  `0x126b` / `0x126c`).
+- **`FUN_00407f80`** and **`FUN_00407f90`** return at once; QServer's
+  functions call them (qserver.md).
+- **`FUN_004080b0`** (stack: flags; ESI = a format, EDI = its `va_list`):
+  a trace line. Flag 4 puts `"%02d:%02d:%02d.%03d    "` of the local
+  time first; without flag 2 it goes to `OutputDebugStringA`; flag 1
+  adds it to the `LOG` log (`FUN_00410740`); flags 8 and 0x10 read
+  `GetKeyState(VK_CAPITAL)` and drop it. Its only callers are the two
+  orphans below, so it never runs.
+- **`FUN_00409220`** (ECX = a word): the number of 1 bits below its
+  lowest 0 bit (0 for `0xffffffff`); `FUN_00409240` calls it nine times.
+- **`FUN_004098b0`** (ECX = a pool, EDX = a block; stack: the new size)
+  resizes a big block (`FUN_0040a1f0` calls it). Under the pool's lock
+  (+0x4) it finds the block's header (block − 4) in its bucket, address %
+  0x3ff of the 0x3ff lists at +0x7ac, unlinks it, `_realloc`s it to size
+  + 4, links the result into its new bucket and returns result + 4. With
+  the block not found it returns 0; a failed `_realloc` prints `"Unable
+  to allocate free block of %s"` and is the internal error, line 0x421.
+- **`FUN_0040abe0`** returns 0; `FUN_00477980` calls it.
+
+### No caller
+
+No call, jump or pointer reaches these (stubs.md):
+
+- **`FUN_00407310`** (`vsprintf` into a buffer, returned) and
+  **`FUN_00407330`** (`_vsnprintf` with the last byte cleared).
+- **`FUN_00407570`** (ECX = a name) deletes ten old logs, from 5 to 14
+  days before today: `"%s%s%02d%02d%02d.txt"` of the exe's folder
+  (`FUN_0040c220`, with `\`), the name and the date
+  (`FUN_00407370`, `FUN_00407440`). log-manager.md "Old logs" is the
+  cleanup that runs.
+- **`FUN_00407fc0`** (ECX = a log; stack: a flag): with the flag
+  `FUN_004106b0`, else `FUN_00410740(log, "%s", ...)`.
+- **`FUN_004082a0`** (flags, format, ...) and **`FUN_004082c0`**
+  (format, ...; flags 1): the two entries of `FUN_004080b0`.
+- **`FUN_00408a30`**, **`FUN_00408a90`** and **`FUN_00408af0`**:
+  `WSACleanup`, `FUN_00408900(5, "", line, "Unrecoverable internal error
+  %08x", code)` (class 7, or a class argument, for the other two), then
+  the log shutdown (`FUN_0040f960`). **`FUN_00408ac0`** does the same
+  with class 10, line 0x87f and `"Deadlocked in thread %X for %d
+  ticks"`.
+- **`FUN_00409000`** (ECX = a word): its bit length (0 for 0).
+- **`FUN_0040aa80`** (`thiscall`, an AsyncData record; stack: a buffer,
+  its size; `ret 8`): checks the record (null, line 0x27e; its tag at
+  +0x48 masked with `~0xf` must be `0x41737960`, line 0x27f; bit 0 of
+  it set, line 0x281), frees the old buffer at +0x3c from the pool at
+  +0x4 (`FUN_0040b480`, AsyncData.cpp line 0x284) and stores the new one
+  at +0x3c and its size at +0x40.
+- **`FUN_0040abf0`** (ECX = an int array, EDX = its count; stack: an
+  index): moves the element down a max-heap (a sift-down). Its only
+  calls (`0x40ac76`, `0x40ac92`) are in the heap sort at `0x40ac60`
+  (ECX = the array, EDX = the count; no entry in game-functions.tsv),
+  which nothing references either.
+- **`FUN_0040aca0`** (ECX = ascending weights, EDX = their count): turns
+  them, in place, into code lengths for a minimum-redundancy (Huffman)
+  code. Its steps are those of Moffat and Katajainen's published
+  in-place algorithm (1995); a reading, not checked on inputs.
