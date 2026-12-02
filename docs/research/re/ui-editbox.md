@@ -15,8 +15,14 @@ derived from `UIWidget` (RTTI at the vtables' locators):
 `UIWidget`'s own vtable (`0x6da6c0`) has twelve slots, `+0x00` .. `+0x2c`,
 each `0x6877fe` (the pure-call stub). Both classes add seven more, to
 `+0x48`. File string `.\UI\editbox.cpp` at `0x6da760`. Read from the
-disassembly (capstone over game.exe) and the vtables' bytes; no oracle
-was run.
+disassembly (capstone over game.exe) and the vtables' bytes; eight
+`EditBoxImplementation` slots (`FUN_004bb4d0`, `FUN_004bb530`,
+`FUN_004bb560`, `FUN_004bb5b0`, `FUN_004bb5e0`, `FUN_004bb600`,
+`FUN_004bb9b0`, `FUN_004bb9d0`, including `bugs.md` #129) are verified
+natively in `tools/emu/editbox_helpers.py` (`cd tools/emu && uv run python
+editbox_helpers.py --exe <game.exe> [--mutation-check]`: 26 cases, 16 target
+mutations caught; CRT OS-version hooks `0x681b00`/`0x681baf` only, `d2d` not
+compared).
 
 ## The implementation's fields
 
