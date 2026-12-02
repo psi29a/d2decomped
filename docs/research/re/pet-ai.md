@@ -850,3 +850,18 @@ FUN_00555230's type-1 case): velocitypercent starts at 75 (FUN_00573cb0,
 it, and it walks at MonStats Velocity x that % (at least 25, FUN_00623f50).
 d2d: `Fight::pet_walking`'s sum and the revived monster's walk back to its owner
 from `kMonsterVelocityPct`; V: `tools/emu/walk_velocity.py` (pet cases).
+
+## PetType lookup and client RosterPets helpers
+
+Verified natively in `tools/emu/roster_pet_helpers.py` (`cd tools/emu && uv run
+python roster_pet_helpers.py --exe <game.exe> [--mutation-check]`: 30 cases,
+16 target mutations caught; `FUN_0040b3c0` hooked for the two freeing helpers,
+`d2d` not compared). Rows are in address order.
+
+| Address | Name | Calling convention | Reading |
+|---|---|---|---|
+| `FUN_00478a20` | `pettype_row` | `ECX` = row index (`ret 0`) | Signed bounds check `0 <= index < [tables+0xbf0]` (`tables = [0x744304]`); returns `[tables+0xbe8] + index * 0xe0`, else `0` (negative indices return `0` without reading `[0x744304]`). Callers: `FUN_0056bd90`, `FUN_00575900`, `0x56cbdf`. |
+| `FUN_00478a50` | `roster_pets_free_all` | `void` (`ret 0`) | `GAME/RosterPets.cpp`. Walks the client roster-pet list `DAT_007bb5bc` (next `+0x30`), freeing each node via `FUN_0040b3c0(ECX=node, EDX=0x6d7250, 0x2f, 0)` (`.\GAME\RosterPets.cpp`, line `0x2f`), then clears `DAT_007bb5bc = 0`. |
+| `FUN_00478ab0` | `roster_pets_remove_merc` | `EDX` = pet id (`ret 0`) | `GAME/RosterPets.cpp`. Walks `DAT_007bb5bc` for the first node with PetType `+4 == 7` (merc) and pet id `+8 == EDX`, unlinks it from head or middle, and frees it via `FUN_0040b3c0(ECX=node, EDX=0x6d7250, 0x59, 0)` (line `0x59`). |
+| `FUN_00478e40` | `roster_pet_data_by_id` | `ECX` = pet id (`ret 0`) | Walks `DAT_007bb5bc` and returns `node + 0x24` for the first node with `+8 == ECX`, else `0`. |
+| `FUN_00478f70` | `owner_has_pet` | `ECX` = owner unit (`ret 0`) | Takes `owner_id = -1` when `ECX == 0`, else `[ECX+0xc]`; walks `DAT_007bb5bc` and returns `1` if any node has `+0xc == owner_id`, else `0`. |
