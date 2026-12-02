@@ -7,7 +7,7 @@ stdcall wrappers between the cited `SBigFromBinary` (`FUN_00423850`),
 [source-frontier.md](source-frontier.md). Each takes numbers made by
 `SBigNew`, puts the first in `ESI` or `EDI` and calls an internal
 routine; the result goes to the first number. Read from the disassembly;
-each row except `FUN_00422120`, `FUN_00423890`, `FUN_004221b0` and `FUN_00423d30` is run by
+each row except `FUN_00422120`, `FUN_00423890`, `FUN_004221b0`, `FUN_00423d30` and `FUN_00423d80` is run by
 `tools/emu/sbig_api.py` (its `gaps-runs` line) on random values up to
 320 bits against Python's integers, with `--mutation-check`.
 `FUN_00422120` (`sbig_set_reserved`) is a thiscall helper next to
@@ -17,7 +17,7 @@ each row except `FUN_00422120`, `FUN_00423890`, `FUN_004221b0` and `FUN_00423d30
 `--mutation-check`, which checks its argument reordering with the core
 hooked. `FUN_004221b0` (`sbig_assign`) is a thiscall copy that is not in
 `sbig_api.py`; `tools/emu/sbig_assign.py` runs it with `--mutation-check`, with
-its core `FUN_004215c0` hooked. `FUN_00423d30` (`sbig_extract_pair`) is not in `sbig_api.py` either; `tools/emu/sbig_extract_pair.py` runs it with `--mutation-check`, with its core `FUN_00423770` hooked. Re-check with
+its core `FUN_004215c0` hooked. `FUN_00423d30` (`sbig_extract_pair`) is not in `sbig_api.py` either; `tools/emu/sbig_extract_pair.py` runs it with `--mutation-check`, with its core `FUN_00423770` hooked. `FUN_00423d80` (`sbig_assign_counter`) is not in `sbig_api.py` either; `tools/emu/sbig_assign_counter.py` runs it with `--mutation-check`, with its core `FUN_004215c0` hooked. Re-check with
 `tools/ghidra/fn.py <address>`. The
 **d2d** column is as in [game-frontier.md](game-frontier.md): d2d has no
 SRP or Warden big numbers, so no row has a counterpart.
