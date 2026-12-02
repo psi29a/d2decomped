@@ -37,7 +37,8 @@ purse onto the ground unless the killer was a player or a player's pet.
 
 d2d matches: `World::make_corpse` (components/game/world/travel.cpp)
 makes no corpse past 15 (`rules::death_makes_corpse`) and drops the item
-in hand, then the worn items in slot order, at the nearest free spot. The
+in hand, then the worn items in slot order, at the nearest free spot, and
+the purse a PvP death left goes to 0 with nothing dropped (bugs.md 121). The
 branch is checked against game.exe: `cd tools/emu && uv run python
 corpse_cap.py` (counts 0..20, frozen as tests/corpse_cap_cases.inc;
 test_corpse_cap, test_corpse_cap_drop).

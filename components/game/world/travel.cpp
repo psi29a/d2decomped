@@ -355,14 +355,20 @@ auto World::death_penalty(std::uint32_t now_ms) -> void {
         std::int64_t lost = std::min(lvl, 20) * total / 100;
         if (total - lost < std::int64_t(lvl) * 500) lost = std::max<std::int64_t>(0, total - std::int64_t(lvl) * 500);
         lost = std::min(lost, purse);
-        if (purse - lost > 0 && !fight.remote_monsters) {     // a joined game: the host drops it (0x9c)
+        // Killed by a player (the killer of type 0, flag [ebp-8] at 0x535850): the loss itself drops (0x53590d), the
+        // rest of the purse kept (FUN_00535510 takes the piles off it; the purse isn't zeroed: 0x535934 -> 0x5359b4).
+        // Any other death drops what's left after the loss, which is gone, and empties the purse (0x5359a8).
+        // ponytail: a pet whose owner is a player (FUN_0058f0d0, 0x535861) never strikes a player here.
+        const bool by_player = actor->killer.kind == 0 && actor->killer.id != actor->id;
+        const std::int64_t dropped = by_player ? lost : purse - lost;
+        if (dropped > 0 && !fight.remote_monsters) {          // a joined game: the host drops it (0x9c)
             const auto before = loot.ground.size();
-            loot.put({ .code = "gld", .gold = int(purse - lost) }, actor->player.x, actor->player.y, 1, fight.spawning.game, now_ms);
+            loot.put({ .code = "gld", .gold = int(dropped) }, actor->player.x, actor->player.y, 1, fight.spawning.game, now_ms);
             if (loot.ground.size() > before) loot.ground.back().owner = actor->id;   // FUN_00535510: the player's own
         }
-        stat_values[kGold] = 0;
+        stat_values[kGold] = by_player ? purse - lost : 0;
         actor->gold_lost = lost;
-        d2d::log::info("died: {} experience and {} gold lost; {} gold on the ground", actor->exp_lost, lost, purse - lost);
+        d2d::log::info("died: {} experience and {} gold lost; {} gold on the ground", actor->exp_lost, lost, dropped);
     }
 
 // The death played out (mode 0x11; FUN_0057fca0 → FUN_0057f700): a
@@ -375,6 +381,9 @@ auto World::make_corpse(std::uint32_t now_ms) -> void {
         // (FUN_00555da0, FUN_00558aa0). No item event: that is the corpse's
         // (FUN_00543d80). The purse is already empty (death_penalty).
         if (!d2d::rules::death_makes_corpse(int(actor->corpses.size()))) {
+            // 0x57f632..0x57f65f: the gold goes to 0 before its drop, which then refuses it (bugs.md 121): a
+            // PvP death's purse (death_penalty) is lost.
+            actor->character.stats.values[d2d::d2s::kGold] = 0;
             loot.enter(level);
             if (actor->held) { loot.place(std::move(*actor->held), actor->player.x, actor->player.y, now_ms); actor->held.reset(); }
             std::vector<d2d::d2s::Item> worn;

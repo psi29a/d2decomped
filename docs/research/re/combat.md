@@ -994,7 +994,15 @@ of life) / length, [0xc] cold length, [0xd] freeze length.
     together; in single player (game type 3) no more than what leaves level
     × 500, and only from the purse; the rest of the purse falls where the
     player dies (`FUN_00535510`, split into piles by `FUN_0055a090`); the
-    purse goes to 0 and goldlost (stat 175) holds the loss.
+    purse goes to 0 and goldlost (stat 175) holds the loss. Killed by a
+    player (the killer of type 0, or of type 1 whose owner `FUN_0058f0d0`
+    is a player: the flag at `[ebp-8]`, 0x535850 / 0x53586f), the loss
+    itself falls instead (0x53590d), its piles taken off the purse
+    (`FUN_00535510` → `FUN_00530ea0` on stat 0xe), and the rest of the
+    purse stays: the jump to 0x5359b4 skips the zeroing at 0x5359a8.
+    Outside single player a loss over the purse takes the difference from
+    the stash first (0x5358b1..0x535908). d2d: `World::death_penalty`
+    (tests/game/test_pvp_world.cpp).
 - **The slain message** (`FUN_0054d8a0`, from `FUN_00580ec0` only when it has
   a killer, 0x580ff2): a player's death puts it in mode 0 through
   `FUN_0057cee0` (`FUN_00580a70(0, 0, attacker type, attacker id)`), the
