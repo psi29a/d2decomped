@@ -1977,11 +1977,20 @@ at row 10, two rows on (`Fight::press_open`, `inferno_client_start`).
 - Do **18** (FUN_005c9480: Holy Shield, the Sorceress's armors, Bone /
   Cyclone Armor, Burst of Speed, Fade, Venom), **23** (Energy Shield,
   Blaze), **25** (FUN_005ca030, Enchant: on the ally targeted, else the
-  caster), **29** (FUN_005ca4d0, Thunder Storm), **47** (FUN_005d6630,
-  Cloak of Shadows): the aurastate (+0x80) with its aurastats for auralen
-  frames, the aura events (+0x84.., FUN_0056e740 with their function ids
-  +0x8a), the passive part (FUN_005c6dc0). Cloak then puts auratargetstate
-  cloaked on the monsters within aurarange (FUN_005d6520).
+  caster), **29** (FUN_005ca4d0, Thunder Storm): the aurastate (+0x80) with
+  its aurastats for auralen frames, the aura events (+0x84.., FUN_0056e740
+  with their function ids +0x8a), the passive part (FUN_005c6dc0).
+  **47** (FUN_005d6630, Cloak of Shadows): returns 0 without spending mana if
+  the caster already holds aurastate `cloak_of_shadows` (`FUN_00639df0` at
+  `005d6693`, payment skipped at `0056fa3d`); otherwise puts `passivestat1..5`
+  (`item_armor_percent = +ln78`, added alongside `skill_armor_percent` in
+  `FUN_006223f0` `00622425..00622439`) on the caster's `cloak_of_shadows`
+  state for `auralen` frames, then walks enemies via `FUN_0056b7e0` with
+  `aurarange` (`> 0`, integer-subtile `area_reach`) and `aurafilter`
+  (`0xE003`: skips town `0x2000`, MonStats `boss` `0x4000`, and allies
+  `0x8000`) to put `auratargetstate` `cloaked` (`aurastat1..6`,
+  `skill_armor_percent = -min(ln56, 95)`) and AI toggle via `FUN_005d6520`.
+  Oracle: `tools/emu/cloak_of_shadows.py`, `test_cloak_of_shadows`.
 - Curses: do **30** (FUN_005c37c0) and **61** (FUN_005c3f20, Confuse):
   auratargetstate (+0x82) with its aurastats for auralen frames on every
   unit within aurarange of the target (FUN_0056e780 -> FUN_005c35c0 /

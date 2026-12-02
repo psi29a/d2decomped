@@ -234,7 +234,20 @@ auto Fight::update_fighters(std::uint32_t now_ms) -> void {
         if (now_ms < actor->marks[0].until) states.push_back({ actor->marks[0].skill, actor->marks[0].level, actor->marks[0].until });
         for (const auto& state : states) {
             const auto* skill = game_data->skills.get(state.skill);
-            for (std::size_t i = 0; skill && i < skill->aurastat.size(); ++i)
+            if (!skill) continue;
+            if (skill->srvdofunc == ServerDoFunction::kCloakOfShadows) {
+                // FUN_005d6630 puts passivestat1..5 (item_armor_percent = +ln78) on the caster's
+                // cloak_of_shadows state (0x5d66df..0x5d677d); aurastat1..6 (-min(ln56, 95)) goes on cloaked enemies.
+                for (std::size_t i = 0; i < skill->passive_stat.size(); ++i) {
+                    const int id = skill->passive_stat[i];
+                    if (id < 0 || id == kLife || std::size_t(id) >= st_sum.size()) continue;
+                    const auto value = d2d::rules::eval_calc(game_data->skills, skill->passive_calc[i], env, skill->id, state.level);
+                    if (i > 0 && value == 0) continue;
+                    st_sum[std::size_t(id)] += value;
+                }
+                continue;
+            }
+            for (std::size_t i = 0; i < skill->aurastat.size(); ++i)
                 if (const int id = skill->aurastat[i]; id >= 0 && id != kLife && std::size_t(id) < st_sum.size()) {
                     const auto value = d2d::rules::eval_calc(game_data->skills, skill->aura_calc[i], env, skill->id, state.level);
                     st_sum[std::size_t(id)] += value;
@@ -351,7 +364,8 @@ auto Fight::update_fighters(std::uint32_t now_ms) -> void {
         for (const auto& item : actor->character.items)
             if (item.location == item_location::kEquipped && gear_active(item)) actor->player_combat.velocity_pct -= armor_speed(*game_data, item);
         for (const auto& passive : passives) if (passive.stat == kVelocityPercent && passive.itype.empty()) actor->player_combat.velocity_pct += passive.value;   // Increased Speed
-        actor->player_combat.defense += int(actor->player_combat.defense * st_sum[kSkillArmorPercent] / 100);
+        // FUN_006223f0 (0x622425..0x622439) adds both skill_armor_percent (171) and unit item_armor_percent (16) from states.
+        actor->player_combat.defense += int(actor->player_combat.defense * (st_sum[kSkillArmorPercent] + st_sum[kArmorPercent]) / 100);
         actor->player_combat.defense = std::max(int(actor->player_combat.defense + actor->player_combat.defense * st_sum[kArmorOverridePercent] / 100), 0);
         // The char panel shows the unit's full stats (FUN_004a7d00 reads them
         // through FUN_00625480): the states' resistances (to their cap, at
@@ -1893,7 +1907,9 @@ auto Fight::player_modes(bool held, std::uint32_t now_ms, float elapsed) -> bool
                 } else if (skill && summon_skill(*skill)) {
                     summon(*skill, now_ms);
                 } else if (skill) {
-                    start_state(*skill, skill_level ? skill_level(skill->id) : 1, now_ms);
+                    // FUN_005d6630 returns 0 when Cloak of Shadows is already active; FUN_0056f7f0 stops before payment (0x56fa3d).
+                    if (!start_state(*skill, skill_level ? skill_level(skill->id) : 1, now_ms))
+                        actor->character.stats.values[d2d::d2s::kMana] += actor->last_paid;
                 }
                 start_delay(now_ms);
             }

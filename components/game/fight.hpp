@@ -631,7 +631,8 @@ struct Fight {
     [[nodiscard]] int state_group(const std::string& aurastate) const;
 
     // A self cast's state: auralen frames — none (Bone Armor, Cyclone Armor) lasts until its absorb is spent.
-    void start_state(const d2d::rules::Skill& skill, int lvl, std::uint32_t now_ms);
+    // Returns false when the skill refuses the cast (Cloak of Shadows while already active, FUN_005d6630).
+    bool start_state(const d2d::rules::Skill& skill, int lvl, std::uint32_t now_ms);
     [[nodiscard]] const SelfState* state_of(std::string_view name) const;
     // The player's buffs as the fight goes.
     int absorb(Foe& foe, std::uint32_t now_ms);
