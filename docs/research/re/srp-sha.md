@@ -65,7 +65,15 @@ b, m): a × b mod m. `FUN_0052a590` (out, base, exp, m) and
 is the compression, unrolled: big-endian words, the constants
 0x5a827999, 0x6ed9eba1, 0x8f1bbcdc and 0xca62c1d6, twenty rounds each.
 Its callers are `FUN_00529f80` (`0x529fda`, `0x529ffc`), the update
-`sha1_final_b` names.
+`sha1_final_b` (`FUN_0052a040`) names; `FUN_00529f50` (`sha1_init_b`) sets
+the standard IVs and zeroes the 64-bit bit counter.
+
+`tools/emu/sha1_pool_helpers.py` (`cd tools/emu && uv run python
+sha1_pool_helpers.py --exe <game.exe> [--mutation-check]`) runs all seven
+helpers natively with zero hooks (`FUN_00527dc0`, `FUN_00527e70`,
+`FUN_005284f0`, `FUN_00528c90`, `FUN_00529f50`, `FUN_00529f80`,
+`FUN_0052a040`: 29 cases against `hashlib.sha1` and a FIPS 180-4 reference,
+15 target mutations caught; `d2d` not compared).
 
 **The random pool** (the 0x4c-byte state `FUN_00528500` allocates).
 `FUN_00527dd0` (ECX state, stack seed): `+0xc` = SHA-1 of {`_time32`,
