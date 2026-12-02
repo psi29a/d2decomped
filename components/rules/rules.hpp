@@ -116,6 +116,7 @@ struct ItemBase {
     std::string wclass;                                // weapons.txt wclass (the item record's +0xc0 class key): attack_start_frame's row
     int component = 16;                                // component (Items +0x115, FUN_00628660): 5 right hand, 6 left, 7 shield
     int min_misdam = 0, max_misdam = 0;                // weapons.txt minmisdam / maxmisdam: a thrown one's (stats 159 / 160)
+    int qnt_warning = 0;                               // qntwarning (Items +0x136, FUN_00629800): the low stack alert's kind
 };
 // Prices (FUN_0062efb0, docs/research/re/store.md): npc.txt by MonStats Id.
 struct NpcPrice { int buy = 1024, sell = 1024, rep = 1024; std::array<int, 3> qflag{}, qbuy{}, qsell{}, qrep{}, max_buy{}; };

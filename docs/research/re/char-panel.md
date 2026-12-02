@@ -513,7 +513,8 @@ type 0x33 (`FUN_00629bb0`; ItemTypes row 51 is `shld`), and state 2 at
 head 1, torso 4, belt 2, feet 3, gloves 0; right hand 10 with a quiver,
 else 7 with a shield, else 6; left hand 9, 5, 8 the same way. Quivers
 have no durability in 1.14d's tables, so 9 and 10 never draw: a quiver
-in the left hand shows frame 8. Drawn (`FUN_004f6480`, colour -1, mode 1)
+in the left hand shows frame 8. Drawn (`FUN_004f6480`, colour -1, mode 1:
+half over what's there, `blit_half_at_anchor`)
 by the bottom-left at x = width − 0x3c (`0x71146c`), bottom 0x6e; with
 the automap up (UI 10, `FUN_004538d0`) at bottom 0x8c, or 0xb7 when
 `FUN_0047a560` finds a player hostile to us. Checked against game.exe by
@@ -525,6 +526,44 @@ drawn by `draw_durability_icons` (panels.cpp) before the automap. The
 hostile shift reads `View::hostile_to_us`: the host's relations, any
 player's bit 8 toward ours (`FUN_0047a560`'s `FUN_004dc440(record, local,
 8)`), on the wire with the View (`test_hostility_world`).
+
+**Ammunition alerts** (`FUN_00497e00`, from `FUN_00456ee0` right after the
+durability alerts and under the same gate). It clears the six column bytes
+at `0x7befb4`, then:
+
+1. The mismatch, one icon (frame 2): either hand's item (slots 4 and 5,
+   `FUN_0063bde0`) has an ItemTypes Shoots (`FUN_0062e6f0`, `+0xc`) and the
+   other hand is empty or not of that type (`FUN_00629bb0`).
+2. Slots 4 and 5 (`0x722374`, count `0x72237c`), each with an item whose
+   Items qntwarning (`FUN_00629800`, `+0x136`) is not 0: its row of the
+   table at `0x722380` (five rows of five dwords, count `0x7223e4`: the
+   qntwarning, the first frame, three limits). The total is the item's
+   quantity (stat 0x46) and, unless it is magic or better (`FUN_0062a0f0`,
+   quality 4..9), that of every other item in the inventory walk
+   (`FUN_0063b2c0`, `FUN_0063dfa0`) on page 0 (`FUN_00628250`) with the same
+   Items `+0x80` (the code). A worn item's page is 0xff (`FUN_00562a30`), so the
+   other hand's stack and the swap weapons' don't count. The total is compared
+   unsigned: at or under the third limit the frame + 2, the second + 1, the
+   first + 0, above it none.
+
+| qntwarning | items (1.14d's tables) | frame | limits |
+|---|---|---|---|
+| 1 | arrows, bolts | 0 | 50, 25, 10 |
+| 2 | javelins, throwing spears | 3 | 15, 10, 5 |
+| 3 | throwing potions | 6 | 5, 4, 2 |
+| 4 | throwing knives | 9 | 15, 10, 5 |
+| 5 | throwing axes | 12 | 5, 4, 2 |
+
+`FUN_00497c50` draws the frame of `Panel\Invwarn` (`0x6d9f98`, loaded into
+`0x7bef24` by `FUN_004967f0`; 24 frames, 40 × 41) by the bottom-left at
+x = width − 0x37 less 0x28 for each column taken before it, bottom 0x9b;
+with the automap up 0xb9, or 0xe4 when `FUN_0047a560` finds a player
+hostile to us (`FUN_004f6480`, colour -1, mode 5). Checked against game.exe
+by `tools/emu/ammo_alerts.py` (22000 cases, seeds 1 and 7, all match).
+
+d2d: `rules::ammo_hand` / `ammo_stacks` / `ammo_icons` (ammo_alert.hpp),
+built each frame in `ClientSession::draw` and drawn by `draw_ammo_icons`
+(panels.cpp) after the durability alerts.
 
 **Stamina** (server). Regen `FUN_00580500` each frame (`FUN_00580810`
 event 3, after life `FUN_00580610` and mana `FUN_005806f0`): by mode

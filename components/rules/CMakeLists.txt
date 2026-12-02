@@ -20,6 +20,7 @@ add_library(rules STATIC
     combat/skills.cpp
     combat/state_death.cpp
     items/ammo.cpp
+    items/ammo_alert.cpp
     items/classic_mod.cpp
     items/cube.cpp
     items/drops.cpp
