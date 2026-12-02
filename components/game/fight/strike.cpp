@@ -337,12 +337,17 @@ auto Fight::update_fighters(std::uint32_t now_ms) -> void {
         if (own_aura && own_aura_lvl >= 1 && own_aura->passive_state.empty()
             && (own_aura->srvdofunc == ServerDoFunction::kEnemyAura || own_aura->srvdofunc == ServerDoFunction::kHolyFreeze)
             && actor->character.stats.values[kMana] >= d2d::rules::mana_formula(*own_aura, own_aura_lvl)) {
+            std::vector<std::pair<int, int>> entries;
             for (std::size_t k = 0; k < own_aura->passive_stat.size(); ++k) {
                 const int id = own_aura->passive_stat[k];
                 if (id <= 0 || id == kLife || std::size_t(id) >= st_sum.size()) continue;
                 const int value = d2d::rules::eval_calc(game_data->skills, own_aura->passive_calc[k], env, own_aura->id, own_aura_lvl);
-                if (value != 0) st_sum[std::size_t(id)] += value;
+                if (value == 0) continue;
+                const auto existing = std::ranges::find(entries, id, &std::pair<int, int>::first);
+                if (existing != entries.end()) existing->second = value;
+                else entries.emplace_back(id, value);
             }
+            for (const auto& [id, value] : entries) st_sum[std::size_t(id)] += value;
         }
         if (now_ms < actor->curses[0].until)                    // a monster's curse on the player
             for (const auto& [id, value] : curse_stats(actor->curses[0], env))
