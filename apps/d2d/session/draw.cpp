@@ -616,8 +616,12 @@ auto ClientSession::wrap_chat(const std::string& text, int width) const -> std::
 // - 70 (at most 6 lines); past 18 lines on screen the oldest message goes,
 // one message an add, however many lines that leaves.
 auto ClientSession::add_chat(const std::string& text, int colour, std::size_t gold) -> void {
+    // The wrap writes each unit back as UTF-8 (a raw Latin-1 byte becomes two), so the
+    // name's end is counted in units and found again in the wrapped first line.
+    const std::size_t gold_units = d2d::tbl::unit_count(std::string_view(text).substr(0, gold));
     auto wrapped = wrap_chat(text, int(kScreenWidth) - 70);
     wrapped.resize(std::min<std::size_t>(wrapped.size(), 6));
+    if (!wrapped.empty()) gold = d2d::tbl::first_units(wrapped.front(), gold_units).size();
     const std::uint32_t message = chat_lines.empty() ? 0 : chat_lines.back().message + 1;
     for (auto& line : wrapped) {
         chat_lines.push_back({ std::move(line), now_ms + 10000, colour, gold, message });
