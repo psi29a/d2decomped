@@ -1222,6 +1222,9 @@ auto ClientSession::take_heard_sounds(Audio& audio, std::uint32_t frame_ms) -> v
         const auto string = d2d::rules::voice_subtitle(scene->language, type, cls, sound);
         if (!string) continue;
         const auto length = std::to_string(*string).size() + (type == d2d::game::kSoundOnPlayer ? 2 : 0);
+        // The host's older message on it (FUN_0049f410): ours is under the host's id for us.
+        const bool on_us = type == d2d::game::kSoundOnPlayer && id == std::uint32_t(hero.id);
+        net_said.erase(on_us && net_game ? std::uint64_t(net_game->self_id) : std::uint64_t(type) << 32 | id);
         subtitles[unit] = { std::uint16_t(*string), frame_ms + std::uint32_t(overhead_frames(length)) * kTickMs, {} };
     }
 }
