@@ -582,6 +582,7 @@ auto World::operate(int npc_index, std::uint32_t now_ms, int force ) -> void {  
                 fight.update_fighters(now_ms);
             }
         }
+        // The client's FUN_004bd550: the row's Code (FUN_00621b70, object data +8) picks the sound.
         if (const auto sound = d2d::rules::shrine_sound(shrine.code); !sound.empty()) cues.cue(sound, now_ms, object.x, object.y);
         // Portal (FUN_00582a30): the free spot nearest the player for a size
         // 3 (FUN_0064e7b0, mask 0x1c09), then the town portal from 5

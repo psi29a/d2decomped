@@ -1095,7 +1095,7 @@ struct ObjectRooms {
                 const auto before = level.npcs.size();
                 make(unit.id > 0x23d ? special(unit.id) : unit.id, unit.x, unit.y, false);
                 if (unit.id >= 574 && unit.id <= 579 && level.npcs.size() > before)
-                    level.npcs.back().shrine = d2d::rules::preset_shrine(unit.id, level.npcs.back().seed);
+                    level.npcs.back().shrine = d2d::rules::preset_shrine(unit.id, level.npcs.back().seed);   // FUN_0054f0d0 -> FUN_00621bb0
                 // FUN_0054f370: FUN_005540a0(unit, 1); in the Maggot Lair (62-64) only 51 in 100, an object-seed draw after it's made.
                 const bool lair = level.id >= d2d::rules::level_ids::kMaggotLairLevel3 - 2 && level.id <= d2d::rules::level_ids::kMaggotLairLevel3;
                 if (unit.id == 580 && level.npcs.size() > before && (!lair || rgn.next() % 100 <= 50)) level.npcs.back().sparkle = true;

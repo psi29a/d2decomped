@@ -878,7 +878,7 @@ void add_object(const GameData& game_data, const d2d::txt::Table& objects, const
     npc.operate_fn = std::atoi(std::string(objects.get(row, "OperateFn")).c_str());
     npc.mode2 = objects.get(row, "Mode2") == "1";
     if (objects.get(row, "Mode1") == "1") npc.op_frames = std::atoi(std::string(objects.get(row, "FrameCnt1")).c_str());
-    if (objects.get(row, "InitFn") == "1") {      // a shrine: which one (FUN_0054f9d0)
+    if (objects.get(row, "InitFn") == "1") {      // a shrine: which one (FUN_0054f9d0; its row kept at data +8, FUN_00621bb0)
         npc.shrine = d2d::rules::roll_shrine(game_data.shrines, std::atoi(std::string(objects.get(row, "Parm0")).c_str()), into.id, rgn);
     }
     if (objects.get(row, "InitFn") == "3" || objects.get(row, "InitFn") == "57") {      // a chest: its trap and lock (FUN_0054fcb0; 57: FUN_0054fd90)
