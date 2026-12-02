@@ -976,7 +976,7 @@ auto World::explode(int npc_index, std::uint32_t now_ms) -> void {
             case Kind::monster: {
                 auto& monster = fight.monsters[entry.index];
                 if (!monster.alive() || monster.mode == "DD" || !nearby(monster.unit.x, monster.unit.y, 3)) break;
-                const auto target = fight.target_of(entry.index);
+                const auto target = fight.target_of(entry.index, monster.align != 2, now_ms);
                 const int damage = d2d::rules::blast_taken(blast(barrel, monster.unit.x, monster.unit.y, game_data->monsters.types[std::size_t(monster.type)].size,
                                                                  monster.life_fine(), monster.stats.level, 0, target.armor_class), 0, target.res[0]);
                 if (hurt(*game_data, monster, damage >> 8, now_ms, damage & 0xff)) fight.killed(entry.index, now_ms);
