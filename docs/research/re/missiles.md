@@ -1629,3 +1629,13 @@ d2d: `Fight::aura_pulse` (`components/game/fight/missiles.cpp`), verified by `te
 
 Oracle: `tools/emu/enemy_aura_pulse.py` (`PASS 12/12`, `MUTATION PASS 5/5`, frozen into `tests/enemy_aura_pulse_cases.inc`).
 d2d: `Fight::enemy_pulse` / `Fight::aura_pulse` (`components/game/fight/missiles.cpp`), verified by `tests/game/test_enemy_aura_pulse.cpp` and `tests/game/test_aura_pulse_radius.cpp`.
+
+## Fist of the Heavens hit — FUN_005add20 / FUN_005adcd0 / FUN_005ab630
+
+- **`FUN_005add20`** (server hit slot `22`, `fistoftheheavensdelay`): returns `1` immediately with no damage and no sub-missiles when `HitSubMissile1 < 0` (`0x5add6b`), when `FUN_00552fd0` finds no owner (`0x5add79`), or when `FUN_00552f60` finds no target unit for the missile's stored target `(type, id)` (`0x5addd2..0x5adde9`).
+- Applies lightning damage **only** to that single target unit via `FUN_005a89a0` + `FUN_005adcd0` (`0x5ade6c..0x5ade8d`) — not an area blast.
+- Evaluates `radius = sHitPar1 > 0 ? sHitPar1 : max(aurarange, 1)` (`0x5ade0d..0x5ade3b`) and `max_bolts = sHitPar2 > 0 ? sHitPar2 : max(calc4, 1)` (`0x5ade3b..0x5ade6c`; 1.14d FoH `calc4 = ln12 = 6 + (lvl - 1)`), then calls `FUN_0056b7e0(game, owner, missile_x, missile_y, radius, filter, FUN_005ab630, &ctx, check_no_aura=0)` (`0x5ade92..0x5adeea`) centered on the **missile's** subtile (`0x5addf9..0x5ade0a`) with `filter = skill->aurafilter != 0 ? skill->aurafilter : 0xa683` (1.14d FoH: `42375 = 0xa587` = `kPlayers | kMonsters | kUndead | kUnitFlag4 | kNotInTown | kUnitFlag8 | kSkipTownRooms | kEnemies`, no `kClearLine`).
+- **`FUN_005ab630`** stops once `count >= max_bolts` (`0x5ab63d..0x5ab654`) and spawns `HitSubMissile1` (`fistoftheheavensbolt`) with `flags = 0x20` from the missile aimed at each walked unit.
+
+Oracle: `tools/emu/fist_of_heavens.py` (`PASS 15/15`, `MUTATION PASS 10/10`, frozen into `tests/fist_of_heavens_cases.inc`).
+d2d: `Fight::burst` case 22 (`components/game/fight/missiles.cpp`), verified by `tests/game/test_fist_of_heavens.cpp`.
