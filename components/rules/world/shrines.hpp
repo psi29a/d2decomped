@@ -215,10 +215,13 @@ inline constexpr std::array<const char*, 9> kTrapMissile{ "", "chainlightning", 
 int trap_on_level(int trap, int level_id);
 // An object's blast on a unit: the gas / exploding traps, the trap object (30) and the exploding barrel.
 int object_blast(std::int64_t life, int level, int dexterity, int defense, Rng& seed);
-// What a blast's damage comes to (FUN_0057c1e0 -> FUN_0057bf80, the
-// resist table at 0x732980): less the flat reduction (physical stat 34,
-// fire stat 35, x 256), then less the resistance %.
-inline int blast_taken(int damage, int flat, int res) { return std::max(damage - flat * 256, 0) * (100 - std::min(res, 100)) / 100; }
+// What a physical blast's damage comes to (FUN_0057c1e0 -> FUN_0057bf80, the
+// resist table at 0x732980): less the flat reduction (stat 34 << 8), then
+// scaled by (100 - clamp(res, -100, 100)) / 100 via 64-bit MulDiv (FUN_00483360).
+inline int blast_taken(int damage, int flat, int res) {
+    const int after_flat = std::max(damage - flat * 256, 0);
+    return after_flat > 0 ? mul_div(after_flat, 100 - std::clamp(res, -100, 100), 100) : 0;
+}
 // The trap's missile level: DifficultyLevels MonsterSkillBonus (+0x10:
 // 0 / 3 / 7) + 1 — a mode's missile (FUN_005a6d50) and a monster's skills
 // (FUN_00573cb0, Sk1lvl 1) alike.

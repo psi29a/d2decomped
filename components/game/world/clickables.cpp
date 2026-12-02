@@ -143,7 +143,7 @@ auto World::soul_burn(const Npc& soul) -> void {
         const auto& fighter = player.player_combat;
         const int damage = blast(soul, player.player.x, player.player.y, 2, life, int(player.character.stats.get(kLevel)),
                                  int(player.character.stats.get(kDex) + player.psum[kDex]), fighter.defense);
-        take_blast(life, d2d::rules::blast_taken(damage, fighter.mdr, fighter.res[0]));
+        take_fire_blast(life, player.character.stats.values[kMaxLife], damage, fighter.mdr, fighter.res[0], fighter.absorb_pct[0], fighter.absorb_flat[0]);
         player.struck_by = { 2, soul.object_id };
     }
 }

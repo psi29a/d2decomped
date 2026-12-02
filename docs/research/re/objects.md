@@ -324,9 +324,15 @@ preset monsters, and anything that walks in later is newer still).
   capped 50 for a player; fire 39 with the difficulty penalty), then
   absorb (`FUN_0057bf10`: fire 142 % / 143 flat). `FUN_0057c060` gives
   100 % for an object on a player (17 % is player on player).
-- d2d: `rules::object_blast` / `blast_taken`, `World::blast`.
-  `tools/emu/blast.py` runs game.exe's own function (helpers hooked)
-  against the port: 5000 cases, 3525 hits, every damage and seed alike.
+- d2d: `rules::object_blast` / `blast_taken` (clamped `[-100, 100]` resist
+  with 64-bit `mul_div`), `World::blast`, `take_fire_blast` (MDR before fire
+  resist, `%` absorb capped at 40%, flat absorb, heal-before-damage capped at
+  max life for `kTrapObject` and `World::soul_burn`), and `rules::area_reach`
+  (`FUN_00641890`) in `World::explode` (reading cursed monster/pet physical DR
+  and defense via `target_of` / `pet_foe`). `tools/emu/blast.py` runs
+  game.exe's own function (helpers hooked) against the port: 5000 cases, 3525
+  hits, every damage and seed alike; `tools/emu/object_blast.py` +
+  `test_object_blast` verify `FUN_00641890` and `FUN_0057c1e0` → `FUN_0057c6c0`.
 
 `tools/emu/ai_object_blast_damage.py` separately compares FUN_005df990 with
 compiled `object_blast` over 384 rolls at 100 percent damage. The fixture
