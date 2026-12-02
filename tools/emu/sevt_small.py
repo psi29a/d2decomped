@@ -251,11 +251,12 @@ def run_flag(rig, row, inputs, mutation):
 
 
 def fixed_read_pos():
-    # (value at base + 4 for the base paths "a" and "b", path)
+    # (value at base + 4 for path "a", value at base + 4 for path "b", path):
+    # each path takes its boundary values in the value it reads
     return [(0x1234, 0x5555, "a"), (0x80000000, 0x5555, "a"), (0, 0x5555, "a"),
             (0x7FFFFFFF, 0x5555, "a"), (0xDEADBEEF, 0x5555, "a"),
-            (0x1234, 0x5555, "b"), (0x80000000, 0x5555, "b"), (0, 0x5555, "b"),
-            (0x7FFFFFFF, 0x5555, "b"), (0xFFFFFFFF, 0x5555, "b")]
+            (0x5555, 0x1234, "b"), (0x5555, 0x80000000, "b"), (0x5555, 0, "b"),
+            (0x5555, 0x7FFFFFFF, "b"), (0x5555, 0xFFFFFFFF, "b")]
 
 
 def random_read_pos(rng):

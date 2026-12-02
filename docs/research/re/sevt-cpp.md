@@ -53,7 +53,7 @@ The oracle builds two heap buffers, runs both base paths (a non-zero argument
 that points at the first buffer, and a zero argument with ECX + 4 pointing at the
 second), and writes random words at `base + 4` and random guard words at
 `base + 0`.  The fixed cases (positive, negative, zero, 0x7fffffff, 0x80000000 on
-both paths) are what make the `wrong_offset`, `no_pos`, `wrong_base` and
+both paths, each in the value that path reads) are what make the `wrong_offset`, `no_pos`, `wrong_base` and
 `always_zero` mutants catchable.
 
 ## `FUN_0042e600` (`sevt_word_store`)
