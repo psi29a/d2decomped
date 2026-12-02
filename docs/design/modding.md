@@ -23,6 +23,11 @@ until this replaces it, then goes.
    mid-game.
 5. **The engine stays GPL-3.0-or-later.** Content (tables, sprites, mod
    data) can be under any licence.
+6. **Mods are source and data only:** no native code, no precompiled
+   code, no bytecode. So a mod runs on every platform d2d runs on.
+7. **d2d never gives a mod file, OS, network or process access.** Where
+   a mod needs something, d2d provides an interface for it (Phase 2,
+   "What d2d provides").
 
 ## devctl until then
 
@@ -119,6 +124,9 @@ game.exe's ids keep game.exe's code.
   client handlers get the View and UI calls.
 - Plain values and ids, not pointers or engine types, so any language
   can bind to it later.
+- It is a mod's only way out: files, saves, time, randomness, messages
+  to other machines and the log all go through it (Phase 2, "What d2d
+  provides").
 - Done when: a C++ test mod adds a skill function and a missile function
   through this API alone.
 
@@ -196,9 +204,14 @@ Must:
   Linux, macOS, Windows, Android, PS Vita, Switch. No JIT needed (the
   consoles allow none).
 - **Licence** compatible with GPL-3.0-or-later.
-- **Sandbox:** no file, OS, network, process or native code access
-  unless the host grants it. No loading of precompiled bytecode from a
-  mod.
+- **Source only:** a mod ships source text and data, and the language
+  runs it from source. Nothing compiled comes from a mod: no native
+  code, no precompiled code, no bytecode, and no foreign function
+  interface. (An interpreter may compile the source itself at load.)
+- **Sandbox with no way out:** no file, OS, network or process access,
+  ever. The standard library can be cut down to pure computation
+  (strings, maths, tables), and a script loads code only through d2d's
+  loader, from its own mod's files.
 - **Bounded:** the host can cap a script's memory and its time per call,
   and interrupt it. A runaway loop can't stall the 40 ms tick.
 - **Deterministic:** the same inputs give the same results on every
@@ -230,6 +243,15 @@ Should:
 - Fetched and built like the other dependencies (README "Build and
   run"). A new dependency needs `security-reviewed` (AGENTS.md).
 
+What d2d provides, through the host API (1.6), in place of that access:
+
+- The mod's own files, read only, through d2d's file layer (1.1).
+- The mod's saved state, through d2d's saves (1.2), apart from the
+  `.d2s`.
+- Time from the World's tick; randomness from the World's generator.
+- Messages to other machines, over d2d's own protocol (1.10).
+- The log, tagged with the mod's name.
+
 To decide with the language:
 
 - Whether mod scripts that call the host API count as content or as
@@ -237,9 +259,9 @@ To decide with the language:
   mods exist.
 - Scripts load only from a mod's own files; nothing is fetched.
 
-Starting list for the research, not a shortlist: Lua 5.4, Luau, a
-WebAssembly runtime (wasm3, WAMR), AngelScript, Squirrel, Wren, QuickJS,
-mruby.
+Starting list for the research, not a shortlist: Lua 5.4, Luau,
+AngelScript, Squirrel, Wren, QuickJS, mruby. WebAssembly is out: a
+WebAssembly mod is compiled bytecode.
 
 ## Later phases (to fill in)
 
