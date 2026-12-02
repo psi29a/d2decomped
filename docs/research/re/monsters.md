@@ -856,8 +856,11 @@ clients of the old room and of the new one (room +0x48 list, +0x78
 count). d2d runs one level's monsters at a time, so
 `Fight::monsters_cross` (World::cross_level, before `Fight::enter`)
 brings the level's monsters near the player into the next level's list,
-moved by the levels' offset. Not traced: what FUN_00648aa0's next room is
-set from (D2Common's path step).
+moved by the levels' offset. The client keeps such a chaser while its
+room, still the level left's, is in the player's room's near list (an
+act's rooms, any level): `World::view` looks its room up next door
+(Level::nearby) when the level the player is on holds none there. Not
+traced: what FUN_00648aa0's next room is set from (D2Common's path step).
 
 ## Act 4's population (2026-10-16)
 
