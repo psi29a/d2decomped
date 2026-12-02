@@ -10,6 +10,7 @@
 #include "ui.hpp"
 
 #include <blend.hpp>
+#include <class_anim.hpp>
 #include <cof_anim.hpp>
 #include <compcode.hpp>
 #include <d2s.hpp>
@@ -592,6 +593,12 @@ std::optional<Scene> load_scene(const fs::path& data_dir, const fs::path& patch_
                 }
                 return out;
             }();
+        // FUN_004326f0's overlays (0x432dcd..0x432ed5): the Sorceress's and the Necromancer's fws / nu3s / bws, the
+        // Barbarian's and the Paladin's fws; the Amazon's amfws in the MPQ is never loaded.
+        for (std::size_t class_index = 0; class_index < 7; ++class_index)
+            for (std::size_t state_index = 0; state_index < 5; ++state_index)
+                if (const auto overlay = d2d::rules::kClassAnims[class_index][state_index].overlay; !overlay.empty())
+                    scene.class_overlays[class_index][state_index] = d2d::dc6::Sprite(mpqs.read(std::string(R"(data\global\ui\FrontEnd\)") + std::string(overlay) + ".dc6"));
         scene.font = read_font(scene, mpqs, "font16");
         scene.credits = [&] {
                 auto bytes = mpqs.try_read(ui_path(scene, "ExpansionCredits.txt"));       // FUN_00430cd0: Expansion, else Credits

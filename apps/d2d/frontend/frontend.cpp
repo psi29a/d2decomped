@@ -11,6 +11,7 @@
 #include "ui.hpp"
 
 #include <button_label.hpp>
+#include <class_anim.hpp>
 #include <d2s.hpp>
 #include <font.hpp>
 #include <palette.hpp>
@@ -506,33 +507,30 @@ void render_charcreate(std::vector<std::uint8_t>& framebuffer,
         blit_additive(framebuffer, scene.fire.frame(0, fire_frame), pal, &scene.fechar_pl2, 345 - first.offset_x, 470 - first.offset_y);
     }
 
-    // Per-class draw: pick anim + frame based on state, place at the RE'd
-    // rect's centre-bottom (matches D2's per-class positioning).
+    // Per-class draw (FUN_005005b0): the state's frame at the record's (x, y), each frame's own DC6 offset placing
+    // its pixels, then the state's overlay at the same frame in its own draw mode (3 additive: the Sorceress's
+    // and the Necromancer's glow; 5 opaque: the Barbarian's axe, the Paladin's sword). The frame's time is the
+    // state's delay (rules::class_anim_frame).
     for (std::size_t i = 0; i < 7; ++i) {
         const auto& class_ui = create_ui.classes[i];
         const auto position = kClassPos[i];
-        int anim = 0;
-        std::uint32_t elapsed_for_frame = elapsed_ms + std::uint32_t(i) * 7;
-        bool one_shot = false;
+        d2d::rules::ClassAnimState state = d2d::rules::kClassIdle;
         switch (class_ui.state) {
-        case ClassState::Idle:        anim = 0; break;
-        case ClassState::Selecting:   anim = 2; one_shot = true; break;
-        case ClassState::Selected:    anim = 3; break;
-        case ClassState::Deselecting: anim = 4; one_shot = true; break;
+        case ClassState::Idle:        state = d2d::rules::kClassIdle; break;
+        case ClassState::Selecting:   state = d2d::rules::kClassForward; break;
+        case ClassState::Selected:    state = d2d::rules::kClassSelected; break;
+        case ClassState::Deselecting: state = d2d::rules::kClassBack; break;
         }
-        const auto& spr = scene.class_anims[i][anim];
+        const auto& entry = d2d::rules::kClassAnims[i][state];
+        const auto& spr = scene.class_anims[i][state];
         const auto frames = spr.frames_per_direction();
         if (frames == 0) continue;
-        std::uint32_t frame_index;
-        if (one_shot) {
-            const auto elapsed = elapsed_ms - class_ui.state_start_ms;
-            frame_index = std::min<std::uint32_t>(elapsed / kBaseFrameMs, frames - 1);
-        } else {
-            frame_index = std::uint32_t((elapsed_for_frame / kBaseFrameMs) % frames);
-        }
-        // The record's (x, y) is the anchor; each frame's own DC6 offset
-        // places its pixels.
+        const auto frame_index = std::uint32_t(d2d::rules::class_anim_frame(state, elapsed_ms - class_ui.state_start_ms, int(frames), entry.delay));
         blit_at_anchor(framebuffer, spr.frame(0, frame_index), pal, position.x, position.y);
+        const auto& overlay = scene.class_overlays[i][state];
+        if (overlay.frames_per_direction() <= frame_index) continue;
+        if (entry.overlay_mode == 3) blit_additive(framebuffer, overlay.frame(0, frame_index), pal, &scene.fechar_pl2, position.x, position.y);
+        else blit_at_anchor(framebuffer, overlay.frame(0, frame_index), pal, position.x, position.y);
     }
 
     // Selected class name — big warm-gold caption above the panel area.

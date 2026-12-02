@@ -40,11 +40,25 @@ Class directories: `amazon`, `barbarian`, `necromancer`, `paladin`,
 `sorceress`, `druid`, `assassin`. Suffixes (per state): `nu1`, `nu2`,
 `fw`, `nu3`, `bw`. Example: Druid idle-1 = `druid\dznu1.dc6`.
 
-The Sorceress, Necromancer, Paladin and Barbarian additionally load `s`
-variants (`sonu3s`, `sofws`, `sobws`, `nenu3s`, `nefws`, `nebws`,
-`banu3s`? no — just `bafws`, `pafws`) — see the file for the exact
-inventory. These are the “selected” outfits with staff/skull/etc. drawn
-in. We don’t use them yet.
+The Sorceress and the Necromancer also load an overlay for fw, nu3 and bw
+(`sofws`, `sonu3s`, `sobws`, `nefws`, `nenu3s`, `nebws`), the Barbarian
+and the Paladin one for fw (`bafws`, `pafws`; 0x432dcd..0x432ed5). The
+Amazon's `amfws` is in the MPQ but never loaded.
+
+## The class records (0x708a00)
+
+`FUN_005005b0` draws a class from its record: seven, 0x50 apart, in
+game.exe's order (Assassin, Druid, Amazon, Necromancer, Barbarian,
+Sorceress, Paladin), each five 0x10-byte state entries (nu1, nu2, fw, nu3,
+bw): +0 the base DC6's global, +4 the overlay's (0 none), +8 the
+overlay's draw mode (3 additive: the casters' glow; 5 opaque: the
+Barbarian's axe, the Paladin's sword), +0xc the frame delay in 25ths of a
+second. The base frame is drawn, then the overlay at the same frame. A
+frame lasts delay x 40 ms from the state's start tick; fw and bw stop on
+their last frame, the others loop over all but the last (`% (frames -
+1)`). d2d: `rules::kClassAnims`, `rules::class_anim_frame`
+(`test_class_anim`); `tools/emu/class_anims.py` diffs the table with
+game.exe's records.
 
 ## String precedence — patch → expansion → base
 
