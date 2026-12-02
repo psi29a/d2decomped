@@ -8,7 +8,7 @@ Read from the decompile; no oracle was run for these rows but
 `FUN_0041fba0` (`tools/emu/slog_stamp.py`), `FUN_0041fb80` and
 `FUN_0041fce0` (`tools/emu/slog_helpers.py`), `FUN_00422050`
 (`tools/emu/sbig_reserve_digit.py`), `FUN_004255c0`
-(`tools/emu/sbig_pow_mod.py`), the SHA-1 round steps `FUN_004257f0`, `FUN_00425770`, `FUN_00425730`, `FUN_004257b0` (`tools/emu/sha1_round_steps.py`), and the SLog calls
+(`tools/emu/sbig_pow_mod.py`), the SHA-1 round steps `FUN_004257f0`, `FUN_00425770`, `FUN_00425730`, `FUN_004257b0` (`tools/emu/sha1_round_steps.py`), the SBig forwarders `FUN_00426050` (`tools/emu/sbig_from_binary_ptr.py`), and the SLog calls
 `tools/emu/slog_api.py` lists in its `gaps-runs` line. Re-check with
 `tools/ghidra/fn.py <address>`. The **d2d** column is as in
 [game-frontier.md](game-frontier.md). d2d reads MPQs through StormLib and
@@ -54,6 +54,7 @@ uses the standard library for the rest, so most rows have no counterpart.
 | `FUN_00425d90` | `sha1_init` | Count 0, state 0x67452301, 0xefcdab89, 0x98badcfe, 0x10325476, 0xc3d2e1f0 (SHA-1). Callers `FUN_0041d300`, `d2d_warden_digest`, `FUN_0051dbf0` | no counterpart: d2d has no Battle.net or Warden client |
 | `FUN_00425dd0` | `sha1_update` | Adds n × 8 to the 64-bit bit count, buffers to 64 bytes at `+0x1c` and runs the block function (`FUN_00425850`) per full block | no counterpart (as `sha1_init`) |
 | `FUN_00425f00` | `sha1_final` | Pads (`0x708890`) to 56 mod 64, appends the count, writes the five state words big-endian (20 bytes) | no counterpart (as `sha1_init`) |
+| `FUN_00426050` | `sbig_from_binary_ptr` | `ret 8`, two stack arguments (a0, a1) and a pointer p in `ECX`: calls `FUN_00423850` (`SBigFromBinary`, `ret 0xc`) with (`*p`, a0, a1) and leaves the core's `EAX` unchanged. No call or data reference in the image (XrefsTo: 0) | no counterpart (as `sbig_pow_mod`) |
 | `FUN_006c50d0` | `tga_header_ok` | `EAX` header: image type 1, 2, 9 or 10, no interleave bits (`+0x11` & 0xc0); a true-colour image (map type 0) 24-bit with no alpha bits or 32-bit with 8; a mapped one (map type 1) 8-bit with at most 256 entries of 24 or 32 bits. Callers `FUN_006c3b50`, `FUN_006c5730` | no counterpart: d2d loads no TGA |
 | `FUN_006c5150` | `tga_palette_read` | The colour map (first index `+3`, count `+5`, entry bits `+7`) into 256 four-byte entries, B G R swapped to the palette's order, the rest zeroed; 0 when the size doesn't match | no counterpart (as `tga_header_ok`) |
 | `FUN_006c5210` | `tga_pixels_read` | Pixels into the buffer, flipped by the origin bits (`+0x11` bits 4, 5); types 1 and 2 raw, 9 and 10 run-length (a byte with bit 7: a run of (b & 0x7f) + 1 copies, else b + 1 literal pixels); 0 on a short buffer or another type | no counterpart (as `tga_header_ok`) |
