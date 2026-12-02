@@ -35,7 +35,15 @@ right switch pair (player data +0x80 / +0x88) and `FUN_006231a0` the left
 pair (+0x84 / +0x8c). Neither clears the pair it reads; each resets the
 in-use pair of its hand (+0x70 / +0x78 for the right, +0x74 / +0x7c for the
 left) to (0, -1) and sets +0x90 = -1, +0x94 = 0. The ones in use are kept in
-the switch pair (`FUN_00622f80` right, `FUN_00622ff0` left).
+the switch pair (`FUN_00622f80` right, `FUN_00622ff0` left), in that order
+(calls at 0x56174f, 0x56175d, 0x561763, 0x561769), before an item moves.
++0x70 / +0x74 are the skills a throwing potion took the place of
+(`FUN_00622ea0` / `FUN_00622f10`, "Dropping hand skills" below), so a switch
+forgets them; +0x90 is the kept weapon, and ReEquip's `FUN_00552f60` finds
+no item for -1 (`FUN_0057ff70`).
+d2d: `cmd::SwapWeapons` in `World::apply` zeroes `kept_left`,
+`kept_right` and `kept_weapon`, then swaps each skill with its `*_swap`;
+`tests/game/test_switch_kept.cpp`. +0x94 has no d2d field (not traced).
 A kept skill that's no longer usable (`FUN_00647960` says 2 or 7: not
 usable, or not in the skill list) gives way to the skill list's own
 (`FUN_00620190` / `FUN_006201d0` → `FUN_00643930` / `FUN_00643960`,

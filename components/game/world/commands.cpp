@@ -627,7 +627,7 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
         // The weapon switch (C->S 0x60, FUN_0054ce70 -> ItemMode.cpp's
         // FUN_005616a0): an expansion character's hands (body slots 4 / 5)
         // and the switch's (0xb / 0xc) trade places, and the left / right
-        // skills the pair the other set kept (header +0x80 / +0x84); a kept
+        // skills the pair the other set kept (player data +0x80 / +0x84); a kept
         // one no longer usable (FUN_00647960 says 2 or 7) gives way to the
         // skill list's current one (+8 / +0xc: FUN_00620190 / FUN_006201d0),
         // the one before the switch. Not while dying or dead (FUN_005541b0).
@@ -661,6 +661,13 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
                 return skill && !skill->passive && (!left || skill->leftskill) && skill_level(*game_data, actor->character, int(id), {}) > 0
                     && !skill_refused(*game_data, actor->character, int(id));
             };
+            // FUN_006231a0 / FUN_00623120 (0x56174f, 0x56175d) read the left / right pair the other
+            // set kept; FUN_00622f80 / FUN_00622ff0 (0x561763, 0x561769) then keep the ones in use
+            // there. Each reader also resets its hand's throwing-potion kept skill (+0x74 / +0x70)
+            // to Attack and the kept weapon (+0x90) to -1, for which ReEquip (FUN_0057ff70) finds
+            // no item: d2d's 0. ponytail: the readers' +0x94 = 0 has no d2d field (not traced).
+            actor->kept_left = actor->kept_right = 0;
+            actor->kept_weapon = 0;
             std::swap(header.left_skill, header.left_swap);
             std::swap(header.right_skill, header.right_swap);
             header.left_skill = usable(header.left_skill, true) ? header.left_skill : header.left_swap;
