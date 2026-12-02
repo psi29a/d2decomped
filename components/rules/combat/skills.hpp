@@ -349,6 +349,7 @@ struct Skill {
     Calc dmg_sym;                          // DmgSymPerCalc
     std::array<int, 5> passive_stat{ -1, -1, -1, -1, -1 };   // +0x98
     std::array<Calc, 5> passive_calc;      // +0xa4
+    std::string passive_state;             // +0x94: passivestate (States.txt name; empty = none, skipped by FUN_00646d60)
     std::string passive_itype;             // +0x96: the stats' layer, the weapon type they need ("" any)
     std::array<Calc, 6> aura_calc;         // aurastatcalc1..6
     std::array<int, 6> aurastat{ -1, -1, -1, -1, -1, -1 };   // aurastat1..6 (ItemStatCost ids)
@@ -659,9 +660,11 @@ int calc_operand(const SkillTables& skill_tables, const Skill& skill, const Calc
 // changes (FUN_00646f20 walks every skill that has a passivestate).
 struct PassiveStat { int stat = -1, value = 0; std::string itype; };
 
-// Every skill with passive stats the player has a level in (env.level > 0) but a summoner, its stats up to the
-// first empty passivestat.
-std::vector<PassiveStat> passive_stats(const SkillTables& skill_tables, const CalcEnv& env);
+// Every skill with a passivestate (+0x94) the player has a level in (env.level > 0) whose
+// aurastate (+0x80) is not currently active on the unit (FUN_00646d60 0x646d9c..0x646e19),
+// its stats up to the first empty passivestat.
+std::vector<PassiveStat> passive_stats(const SkillTables& skill_tables, const CalcEnv& env,
+                                       const std::function<bool(std::string_view)>& has_state = {});
 
 // ---- a summon's stats (FUN_005c4470: every summoning skill runs it on its pet)
 

@@ -228,7 +228,20 @@ auto Fight::update_fighters(std::uint32_t now_ms) -> void {
         std::erase_if(actor->self_states, [&](const SelfState& state) { return now_ms >= state.until; });
         d2d::rules::StatSum st_sum{};
         const auto env = calc_env();
-        const auto passives = d2d::rules::passive_stats(game_data->skills, env);
+        const auto active_friendly = friendly_auras(actor->player.x, actor->player.y);
+        const auto* own_aura = actor->aura > 0 ? game_data->skills.get(actor->aura) : nullptr;
+        const int own_aura_lvl = own_aura && own_aura->aura ? (skill_level ? skill_level(actor->aura) : 1) : 0;
+        const auto has_active_state = [&](std::string_view name) {
+            if (own_aura && own_aura_lvl >= 1 && own_aura->aurastate == name) return true;
+            for (const auto& aura : active_friendly) {
+                const std::string_view aura_state = !aura.skill->auratarget.empty() ? aura.skill->auratarget : aura.skill->aurastate;
+                if (aura_state == name || aura.skill->aurastate == name) return true;
+            }
+            for (const auto& state : actor->self_states)
+                if (const auto* skill = game_data->skills.get(state.skill); skill && skill->aurastate == name) return true;
+            return false;
+        };
+        const auto passives = d2d::rules::passive_stats(game_data->skills, env, has_active_state);
         actor->character.panel = panel_stats(*game_data, actor->character.header, actor->character.items, actor->character.stats, &passives);
         auto states = actor->self_states;
         if (now_ms < actor->marks[0].until) states.push_back({ actor->marks[0].skill, actor->marks[0].level, actor->marks[0].until });
@@ -297,9 +310,40 @@ auto Fight::update_fighters(std::uint32_t now_ms) -> void {
             for (const auto& [id, value] : aura_values(*aura.skill, boss_env, aura.level))
                 if (id == kVelocityPercent || id == kAttackRate || id == kOtherAnimRate) st_sum[std::size_t(id)] += value;
         }
-        for (const auto& aura : friendly_auras(actor->player.x, actor->player.y))
-            for (const auto& [id, value] : aura_values(*aura.skill, aura.env, aura.level))
+        for (const auto& aura : active_friendly) {
+            auto entries = aura_values(*aura.skill, aura.env, aura.level);
+            // FUN_005cf010 (0x5cf152..0x5cf1cc): when the player's own friendly aura has no
+            // passivestate (Fanaticism) and mana > cost, passivestat1..5 is written onto the
+            // caster's aurastate stat list via FUN_00627150 (overwriting any same aurastat,
+            // e.g. Fanaticism's damagepercent = ln56 replaces party ln56/2).
+            if (aura.skill->id == actor->aura && aura.skill->passive_state.empty()
+                && actor->character.stats.values[kMana] > d2d::rules::mana_formula(*aura.skill, aura.level)) {
+                for (std::size_t k = 0; k < aura.skill->passive_stat.size(); ++k) {
+                    const int id = aura.skill->passive_stat[k];
+                    if (id <= 0 || id == kLife || std::size_t(id) >= st_sum.size()) continue;
+                    const int value = d2d::rules::eval_calc(game_data->skills, aura.skill->passive_calc[k], env, aura.skill->id, aura.level);
+                    if (value == 0) continue;
+                    const auto existing = std::ranges::find(entries, id, &std::pair<int, int>::first);
+                    if (existing != entries.end()) existing->second = value;
+                    else entries.emplace_back(id, value);
+                }
+            }
+            for (const auto& [id, value] : entries)
                 if (id != kLife && std::size_t(id) < st_sum.size()) st_sum[std::size_t(id)] += value;
+        }
+        // FUN_005cf3a0 (0x5cf46d..0x5cf4f5: Holy Fire, Holy Shock) and FUN_005d0920
+        // (0x5d0a16..0x5d0a7b: Holy Freeze) put passivestat1..5 onto the caster's aurastate
+        // list via FUN_0056b740 -> FUN_005cedc0 only while that aura is active (and mana >= cost).
+        if (own_aura && own_aura_lvl >= 1 && own_aura->passive_state.empty()
+            && (own_aura->srvdofunc == ServerDoFunction::kEnemyAura || own_aura->srvdofunc == ServerDoFunction::kHolyFreeze)
+            && actor->character.stats.values[kMana] >= d2d::rules::mana_formula(*own_aura, own_aura_lvl)) {
+            for (std::size_t k = 0; k < own_aura->passive_stat.size(); ++k) {
+                const int id = own_aura->passive_stat[k];
+                if (id <= 0 || id == kLife || std::size_t(id) >= st_sum.size()) continue;
+                const int value = d2d::rules::eval_calc(game_data->skills, own_aura->passive_calc[k], env, own_aura->id, own_aura_lvl);
+                if (value != 0) st_sum[std::size_t(id)] += value;
+            }
+        }
         if (now_ms < actor->curses[0].until)                    // a monster's curse on the player
             for (const auto& [id, value] : curse_stats(actor->curses[0], env))
                 if (id != kLife && std::size_t(id) < st_sum.size()) st_sum[std::size_t(id)] += value;

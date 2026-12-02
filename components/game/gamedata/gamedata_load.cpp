@@ -635,6 +635,7 @@ void load_skills(GameData& game_data, const d2d::mpq::Stack& mpqs) {
                 skill_row.passive_stat[std::size_t(i)] = found->second;
             skill_row.passive_calc[std::size_t(i)] = calc("passivecalc" + suffix);
         }
+        skill_row.passive_state = std::string(text("passivestate"));
         skill_row.passive_itype = std::string(text("passiveitype"));
         for (int i = 0; i < 3; ++i) skill_row.elen_lev[std::size_t(i)] = number("ELevLen" + std::to_string(i + 1));
         for (int i = 0; i < 6; ++i) {

@@ -178,7 +178,8 @@ int main() try {
     {
         SkillTables passive_tables = skill_tables;
         Skill mastery;
-        mastery.id = int(passive_tables.rows.size()); mastery.name = "Sword Mastery"; mastery.passive = true; mastery.passive_itype = "swor";
+        mastery.id = int(passive_tables.rows.size()); mastery.name = "Sword Mastery"; mastery.passive = true;
+        mastery.passive_state = "swordmastery"; mastery.passive_itype = "swor";
         mastery.par = { 28, 7, 30, 5, 1, 1, 0, 0 };
         mastery.passive_stat = { 342, 343, -1, 344, -1 };             // stops at the first empty one
         mastery.passive_calc[0] = compile_calc("ln12", passive_tables.names); mastery.passive_calc[1] = compile_calc("ln34", passive_tables.names);
@@ -189,15 +190,25 @@ int main() try {
         const auto passives = passive_stats(passive_tables, passive_env);
         assert(passives.size() == 2 && passives[0].stat == 342 && passives[0].value == 28 + 14 && passives[0].itype == "swor");
         assert(passives[1].stat == 343 && passives[1].value == 30 + 10);
-        // An aura's passive stats count too (Holy Fire's weapon fire), on
-        // or off (FUN_00646d60 while off, FUN_005cf3a0's state while on).
-        Skill fire_aura = std::move(idle);
+        // An aura without passivestate (Holy Fire / Freeze / Shock, Fanaticism): FUN_00646d60
+        // skips it while off; its passivestats apply only while active (FUN_005cf010 / 005cf3a0 / 005d0920).
+        Skill fire_aura = idle;
         fire_aura.id = int(passive_tables.rows.size()); fire_aura.passive = false; fire_aura.aura = true;
+        fire_aura.passive_state.clear();
         passive_tables.rows.push_back(fire_aura);
         CalcEnv aura_env{ .level = [&](int skill_id) { return skill_id == fire_aura.id ? 2 : 0; } };
-        assert(passive_stats(passive_tables, aura_env).size() == 2);
+        assert(passive_stats(passive_tables, aura_env).empty());
+        // An aura WITH passivestate (Resist Fire / Blessed Aim): active while aurastate is off,
+        // suppressed by FUN_00646d60 (0x646dd4..0x646e19) while aurastate is on.
+        Skill resist_aura = std::move(idle);
+        resist_aura.id = int(passive_tables.rows.size()); resist_aura.passive = false; resist_aura.aura = true;
+        resist_aura.aurastate = "resistfire"; resist_aura.passive_state = "passive_resistfire";
+        passive_tables.rows.push_back(resist_aura);
+        CalcEnv resist_env{ .level = [&](int skill_id) { return skill_id == resist_aura.id ? 2 : 0; } };
+        assert(passive_stats(passive_tables, resist_env).size() == 2);
+        assert(passive_stats(passive_tables, resist_env, [](std::string_view state) { return state == "resistfire"; }).empty());
         // A summoner's passive stats are its pet's (Raise Skeleton's maxhp
-        // from Skeleton Mastery, Revive's speed): none on the player.
+        // from Skeleton Mastery, Revive's speed; no passivestate): none on the player.
         Skill raise = fire_aura;
         raise.id = int(passive_tables.rows.size()); raise.aura = false; raise.summon = "necroskeleton";
         Skill revive = std::move(fire_aura);
