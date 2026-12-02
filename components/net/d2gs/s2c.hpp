@@ -159,7 +159,7 @@ inline auto monster_tail(std::span<const std::uint8_t> packet, const std::array<
         if (reader.cursor().overflow) return std::nullopt;
         out.boss = std::move(boss);
     }
-    if (more() && bits(1)) out.owner = bits(31);
+    if (more() && bits(1)) out.owner = bits(31);   // FUN_00621cc0(unit, 0, id): a player's
     if (reader.cursor().overflow) out.owner = 0;                       // cut short: no owner read
     return out;
 }
