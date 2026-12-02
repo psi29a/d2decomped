@@ -1,0 +1,118 @@
+# SEVT.CPP small functions
+
+Small `SOURCE/SEVT.CPP` functions (`game-srcfiles.tsv`; `build/gaps/functions.tsv`)
+in the 0x426xxx-0x430xxx range, read from the disassembly of game.exe 1.14d
+(SHA-256 `631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf`).  d2d has no counterpart of any of them.  The oracle is
+`tools/emu/sevt_small.py`; it runs game.exe's own code (no MPQs, no files):
+
+```sh
+cd tools/emu && .venv/bin/python sevt_small.py --exe /path/to/game.exe --mutation-check
+```
+
+It checks the executable hash, requires EIP at the return sentinel and the
+stack popped by the function's `ret` size, and runs each function over 1000
+cases of random values plus a few fixed edge cases, then plants mutants in the
+model of each function and requires each of them to be caught.  The names are
+descriptive, chosen by the agent that traced them, not game symbols.
+
+| Address | Name | Reading | d2d |
+|---|---|---|---|
+| `FUN_00426ae0` | `sevt_arg_or_ecx4` | stdcall `ret 0x4`: one stack argument and a register in ECX; returns the argument when it is non-zero, else ECX + 4 (`MOV EAX,[EBP+0x8]`; `TEST EAX,EAX`; `JNE` over `LEA EAX,[ECX+0x4]`). No callers in the image (XrefsTo: 0) | no counterpart |
+| `FUN_00426bb0` | `sevt_read_pos` | stdcall `ret 0x4`: one stack argument and a register in ECX; let base be the argument when it is non-zero, else ECX + 4; returns the dword at `base + 4` when it is positive as a signed value, else 0 (`SETLE CL; SUB ECX,1; AND EAX,ECX`). No callers in the image (XrefsTo: 0) | no counterpart |
+| `FUN_0042e600` | `sevt_word_store` | stdcall `ret 0x4`: one stack argument and a pointer in ECX; stores the low 16 bits of the argument into `*ECX` (`MOV CX,word ptr [EBP+0x8]`; `MOV word ptr [EAX],CX`). The return value is not set. No callers in the image (XrefsTo: 0) | no counterpart |
+| `FUN_0042fa20` | `sevt_connect_aborted_set` | No arguments, no frame, no lock: `MOV dword ptr [0x0077932c],0; RET`; zeroes the global that `FUN_0042fa30` reads. One call site: `0x43bfb0` inside `FUN_0043bf60` | no counterpart |
+| `FUN_0042fa30` | `sevt_connect_aborted_get` | No arguments, no frame, no lock: `MOV EAX,[0x0077932c]; RET`; returns the dword at `0x77932c`. Two call sites: `0x43b85f` (the `ret 4` routine at `0x43b850`, which tests the result with `TEST EAX,EAX; JNE`) and `0x43c053` (inside `FUN_0043bf60`) | no counterpart |
+| `FUN_004303e0` | `sevt_is_cr_lf` | stdcall `ret 0x4`: one stack argument read as a 16-bit word (`MOV AX,[EBP+0x8]`); returns 1 when it is 0x0d or 0x0a (`CMP AX,0xd; JE`; `CMP AX,0xa; JE`; the targets do `MOV AL,1`), else `XOR AL,AL`. Only AL is written, so the rest of EAX is not defined by the function. No callers in the image (XrefsTo: 0) | no counterpart |
+
+## `FUN_00426ae0` (`sevt_arg_or_ecx4`)
+
+Eight instructions: `PUSH EBP; MOV EBP,ESP; MOV EAX,[EBP+0x8]; TEST EAX,EAX;
+JNE 0x426aed; LEA EAX,[ECX+0x4]; POP EBP; RET 0x4`.  If the first stack
+argument is non-zero it is returned unchanged; otherwise ECX + 4 is returned.
+No side effects.  No callers in the image (XrefsTo: 0).
+
+The oracle runs it with a random argument and a random ECX and compares EAX with
+`arg if arg != 0 else ecx + 4`.  A random 32-bit argument is rarely zero,
+so a few fixed cases (argument 0 with several ECX values, argument 1) come
+first; they are what make the `always_arg`, `always_ecx4`, `wrong_offset` and
+`wrong_test` mutants catchable.
+
+## `FUN_00426bb0` (`sevt_read_pos`)
+
+Fourteen instructions: `PUSH EBP; MOV EBP,ESP; MOV EAX,[EBP+0x8]; TEST EAX,EAX;
+JNE 0x426bbd; LEA EAX,[ECX+0x4]; MOV EAX,[EAX+0x4]; XOR ECX,ECX; TEST EAX,EAX;
+SETLE CL; SUB ECX,1; AND EAX,ECX; POP EBP; RET 0x4`.  The first stack argument is
+the base when it is non-zero, else the base is ECX + 4.  The dword at `base + 4`
+is read into EAX.  `SETLE CL` sets CL to 1 when that value is less than or equal
+to zero (signed) and to 0 otherwise; `SUB ECX,1` then gives 0 or 0xffffffff, and
+`AND EAX,ECX` keeps the value when it is positive and gives 0 otherwise.  So the
+result is the signed value clamped to non-negative (zero stays zero).  No side
+effects.  No callers in the image (XrefsTo: 0).
+
+The oracle builds two heap buffers, runs both base paths (a non-zero argument
+that points at the first buffer, and a zero argument with ECX + 4 pointing at the
+second), and writes random words at `base + 4` and random guard words at
+`base + 0`.  The fixed cases (positive, negative, zero, 0x7fffffff, 0x80000000 on
+both paths) are what make the `wrong_offset`, `no_pos`, `wrong_base` and
+`always_zero` mutants catchable.
+
+## `FUN_0042e600` (`sevt_word_store`)
+
+Seven instructions: `PUSH EBP; MOV EBP,ESP; MOV EAX,ECX; MOV CX,word ptr
+[EBP+0x8]; MOV word ptr [EAX],CX; POP EBP; RET 0x4`.  The pointer is in ECX and
+the value is the first stack argument, read as a 16-bit word.  Only the low
+16 bits are stored; the two bytes after the word are not written.  No callers
+in the image (XrefsTo: 0).
+
+The oracle gives it a fresh heap word and a random 32-bit argument and checks
+that the word equals the low 16 bits of the argument.  A second heap word is the
+decoy, so a model that stores to the wrong pointer is caught.
+
+## `FUN_0042fa20` (`sevt_connect_aborted_set`)
+
+Two instructions: `MOV dword ptr [0x0077932c],0` then `RET`.  No arguments, no
+frame, no lock.  Whatever the dword held, it is zero after the call.  The one
+call site is `0x43bfb0`, inside `FUN_0043bf60` (which also calls the connecting
+box `FUN_00437550`, `frontend-mainmenus.md`).  As for the getter above, the
+meaning of the flag was not traced, so the name is the agent's reading.
+
+The oracle writes a fresh random value to the global and checks that the call
+leaves it zero.  Its decoy is `0x7792f8`, so a model that zeroes another dword
+instead is caught.
+
+## `FUN_0042fa30` (`sevt_connect_aborted_get`)
+
+Two instructions: `MOV EAX,[0x0077932c]` then `RET`.  No arguments, no frame,
+no lock.  It returns whatever dword `0x77932c` holds at call time, so the read
+is live: a value written before the call shows up in EAX.
+
+What was checked in the disassembly: there are two call sites.  One is
+`0x43b85f`, in the `ret 4` routine that starts at `0x43b850` (it has no entry
+in `game-functions.tsv`); it tests the result with `TEST EAX,EAX; JNE`.  The
+other is `0x43c053`, inside `FUN_0043bf60`.  The global `0x77932c` is also
+touched elsewhere: `FUN_0042fa20` and `FUN_00433810` (`0x43381c`, with EBX = 0)
+write zero, `FUN_00435180` (`0x43520a`) writes 1, and the code at `0x4338a9` (in
+`FUN_00433810`) and at `0x43040f` (in the routine at `0x430400`) compare it.  What the
+flag means was not traced, so the name `sevt_connect_aborted_get` is the
+agent's reading, not a proven one.
+
+The oracle writes a fresh random value to the global and checks that the getter
+returns exactly that value.  Its decoy is `0x7792f8`, another dword that
+SEVT.CPP code writes, so a model that reads the wrong global is caught.
+
+## `FUN_004303e0` (`sevt_is_cr_lf`)
+
+Thirteen instructions: `PUSH EBP; MOV EBP,ESP; MOV AX,word ptr [EBP+0x8];
+CMP AX,0xd; JE 0x4303f9; CMP AX,0xa; JE 0x4303f9; XOR AL,AL; POP EBP; RET 0x4`,
+and at `0x4303f9` `MOV AL,1; POP EBP; RET 0x4`.  The first stack argument is read
+as a 16-bit word.  The function writes only AL (1 for CR or LF, 0 otherwise);
+AH is whatever `MOV AX` loaded, that is the input's bits 8..15, and bits
+16..31 of EAX are left as they were on entry.  A caller that wants a boolean
+reads AL.  No callers in the image (XrefsTo: 0).
+
+The oracle compares AL and AH (EAX bits 0..15) with the model, and checks that
+bits 16..31 of EAX are unchanged from the value the harness put there (a random
+value per case).  The fixed cases (0x0d, 0x0a and their neighbours, with and
+without high bits) are what make the `wrong_cr`, `wrong_lf`, `always_one` and
+`always_zero` mutants catchable, since those constants are rare in random
+words.

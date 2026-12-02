@@ -1,0 +1,369 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Small SEVT.CPP functions on game.exe 1.14d, against a model.
+
+Run: cd tools/emu && .venv/bin/python sevt_small.py --exe /path/to/game.exe --mutation-check
+(no shebang; the sha256 of the exe is checked)
+
+# gaps-runs: FUN_0042fa30 FUN_0042fa20 FUN_0042e600 FUN_00426ae0 FUN_004303e0 FUN_00426bb0
+
+Tiny `SOURCE/SEVT.CPP` functions, read from the disassembly and run on
+game.exe's own code:
+
+  * FUN_0042fa30 sevt_connect_aborted_get: no arguments, no frame, no lock;
+    `MOV EAX,[0x0077932c]; RET` returns the dword at `0x77932c`.  Two call
+    sites: `0x43b85f` (the `ret 4` routine at `0x43b850`, which tests the
+    result with `TEST EAX,EAX; JNE`) and `0x43c053` (inside `FUN_0043bf60`).
+  * FUN_0042fa20 sevt_connect_aborted_set: no arguments, no frame, no lock;
+    `MOV dword ptr [0x0077932c],0; RET` zeroes the same global.  One call
+    site: `0x43bfb0` inside `FUN_0043bf60`.
+  * FUN_0042e600 sevt_word_store: stdcall `ret 0x4`; one stack argument and a
+    pointer in ECX.  It stores the low 16 bits of the argument into `*ECX`
+    (`MOV CX,word ptr [EBP+0x8]`; `MOV word ptr [EAX],CX`); the return value
+    is not set.  No callers in the image (XrefsTo: 0).
+  * FUN_00426ae0 sevt_arg_or_ecx4: stdcall `ret 0x4`; one stack argument and
+    a register in ECX.  Returns the argument when it is non-zero, else ECX + 4
+    (`MOV EAX,[EBP+0x8]`; `TEST EAX,EAX`; `JNE` over `LEA EAX,[ECX+0x4]`).  No
+    callers in the image (XrefsTo: 0).
+  * FUN_004303e0 sevt_is_cr_lf: stdcall `ret 0x4`; one stack argument read as
+    a 16-bit word (`MOV AX,[EBP+0x8]`).  Returns 1 when the word is 0x0d or
+    0x0a (`CMP AX,0xd; JE`; `CMP AX,0xa; JE`; the targets do `MOV AL,1`),
+    else `XOR AL,AL`.  Only AL is written, so on the fail path the rest of EAX
+    is what `MOV AX` left: the input's bits 8..15 in AH, and whatever EAX held
+    in bits 16..31.  No callers in the image (XrefsTo: 0).
+  * FUN_00426bb0 sevt_read_pos: stdcall `ret 0x4`; one stack argument and a
+    register in ECX.  Let base be the argument when it is non-zero, else
+    ECX + 4; the function reads the dword at `base + 4` and returns it when it
+    is positive (signed), else 0 (`SETLE CL; SUB ECX,1; AND EAX,ECX`).  No
+    callers in the image (XrefsTo: 0).
+
+Every case uses fresh random values (a few fixed edge cases come first where a
+random value would almost never reach a branch).  The function runs on game.exe
+and its observable result is compared with a model written from the disassembly.
+`--mutation-check` plants one defect at a time in the model of each function
+and requires each of them to be caught.  No callee is simulated.  Checks game.exe
+only: d2d has no port of these SEVT.CPP helpers.
+
+The rows are table-driven: a row names the function and its kind, and the kind
+decides the cases, the run and the mutants.
+"""
+import argparse
+import hashlib
+import os
+import random
+from pathlib import Path
+
+from unicorn.x86_const import UC_X86_REG_EIP, UC_X86_REG_ESP
+
+import emu
+
+SHA256 = "631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf"
+M32 = 0xFFFFFFFF
+
+# (name, func, kind, pops, global, decoy): `global` and `decoy` are real dwords
+# for the get/set rows and 0 otherwise.
+ROWS = [
+    ("connect_aborted_get", 0x42FA30, "get", 0, 0x77932C, 0x7792F8),
+    ("connect_aborted_set", 0x42FA20, "set", 0, 0x77932C, 0x7792F8),
+    ("word_store", 0x42E600, "ptr_set", 0, 0, 0),
+    ("arg_or_ecx4", 0x426AE0, "cond", 0, 0, 0),
+    ("is_cr_lf", 0x4303E0, "flag", 0, 0, 0),
+    ("read_pos", 0x426BB0, "read_pos", 0, 0, 0),
+]
+MUTS = {
+    "get": ("wrong_global", "return_zero"),
+    "set": ("nonzero", "wrong_global"),
+    "ptr_set": ("wrong_ptr", "zero", "high_word"),
+    "cond": ("always_arg", "always_ecx4", "wrong_offset", "wrong_test"),
+    "flag": ("wrong_cr", "wrong_lf", "always_one", "always_zero"),
+    "read_pos": ("wrong_offset", "no_pos", "wrong_base", "always_zero"),
+}
+
+
+class Rig:
+    """An emulator that calls one SEVT function and requires a clean return."""
+
+    def __init__(self, exe, seed):
+        self.machine = emu.Emu(exe)
+        self.base = emu.STACK + emu.STACK_SIZE - 0x1000
+        self.rng = random.Random(seed ^ 0x5EED)   # per-case values the kinds draw
+
+    def run(self, address, pops, ecx=0, *args, eax=None):
+        """Call the function; require EIP at the return sentinel and the stack
+        popped by `pops` words.  `eax` is the value EAX holds on entry."""
+        machine = self.machine
+        if eax is None:
+            result = machine.call(address, *args, ecx=ecx, limit=100_000)
+        else:
+            result = machine.call(address, *args, ecx=ecx, regs={"eax": eax}, limit=100_000)
+        if machine.mu.reg_read(UC_X86_REG_EIP) != emu.RET_MAGIC:
+            raise SystemExit(f"FUN_{address:08x} did not return within the budget")
+        esp = machine.mu.reg_read(UC_X86_REG_ESP)
+        expected = self.base - 4 * pops
+        if esp != expected:
+            raise SystemExit(
+                f"FUN_{address:08x} left the stack dirty: {esp:08x} (want {expected:08x})")
+        return result
+
+def fixed_get():
+    return [(0,), (1,), (M32,), (0x80000000,)]
+
+
+def random_get(rng):
+    return (rng.getrandbits(32),)
+
+
+def run_get(rig, row, inputs, mutation):
+    """Write a random value to the global and a distinct one to the decoy, call
+    the getter, and return (got, want)."""
+    name, func, kind, pops, global_addr, decoy_addr = row
+    value = inputs[0]
+    decoy_val = (value + 1) & M32          # distinct from value
+    rig.machine.w32(global_addr, value)
+    rig.machine.w32(decoy_addr, decoy_val)
+    got = rig.run(func, pops)
+    if mutation == "wrong_global":
+        want = decoy_val                   # bug: reads the decoy
+    elif mutation == "return_zero":
+        want = 0                           # bug: ignores the global
+    else:
+        want = value
+    return got, want
+
+
+def fixed_set():
+    return [(0,), (1,), (M32,), (0x80000000,)]
+
+
+def random_set(rng):
+    return (rng.getrandbits(32),)
+
+
+def run_set(rig, row, inputs, mutation):
+    """Write a random value to the global, call the setter, and return the
+    global's content afterwards with what it should hold."""
+    name, func, kind, pops, global_addr, decoy_addr = row
+    value = inputs[0]
+    rig.machine.w32(global_addr, value)
+    rig.machine.w32(decoy_addr, (value + 1) & M32)
+    rig.run(func, pops)
+    got = rig.machine.r32(global_addr)
+    if mutation == "nonzero":
+        want = 1                           # bug: leaves a non-zero value
+    elif mutation == "wrong_global":
+        want = value                       # bug: zeroes the decoy, own global untouched
+    else:
+        want = 0
+    return got, want
+
+
+def fixed_ptr_set():
+    # (arg, word at the pointer)
+    return [(0, 0), (1, 0), (M32, M32 & 0xFFFF), (0x80000000, 0), (0x12345678, 0xBEEF)]
+
+
+def random_ptr_set(rng):
+    return (rng.getrandbits(32), rng.getrandbits(16))
+
+
+def run_ptr_set(rig, row, inputs, mutation):
+    """Store through a fresh heap word, with a decoy word beside it."""
+    name, func, kind, pops, global_addr, decoy_addr = row
+    arg, ptr_val = inputs
+    machine = rig.machine
+    ptr = machine.alloc(4)
+    decoy = machine.alloc(4)
+    machine.w32(ptr, ptr_val)
+    machine.w32(decoy, (ptr_val + 1) & 0xFFFF)
+    rig.run(func, pops, ptr, arg)
+    got = machine.r16(ptr)
+    if mutation == "wrong_ptr":
+        want = ptr_val                     # bug: the write went to the decoy
+    elif mutation == "zero":
+        want = 0
+    elif mutation == "high_word":
+        want = (arg >> 16) & 0xFFFF        # bug: the high half is stored
+    else:
+        want = arg & 0xFFFF
+    return got, want
+
+
+def fixed_cond():
+    # (arg, ecx): the zero branch needs fixed cases; a random word is never 0.
+    return [(0, 0), (0, 1), (0, M32), (0, 0x1000), (1, 0), (M32, 0),
+            (M32, M32), (0x80000000, 0)]
+
+
+def random_cond(rng):
+    return (rng.getrandbits(32), rng.getrandbits(32))
+
+
+def run_cond(rig, row, inputs, mutation):
+    name, func, kind, pops, global_addr, decoy_addr = row
+    arg, ecx = inputs
+    got = rig.run(func, pops, ecx, arg)
+    if mutation == "always_arg":
+        want = arg
+    elif mutation == "always_ecx4":
+        want = (ecx + 4) & M32
+    elif mutation == "wrong_offset":
+        want = arg if arg else (ecx + 8) & M32
+    elif mutation == "wrong_test":
+        want = 0 if arg == 0 else (ecx + 4) & M32
+    else:
+        want = arg if arg else (ecx + 4) & M32
+    return got, want
+
+
+def fixed_flag():
+    # (arg,): CR and LF, their neighbours, and the same with high bits set.
+    return [(0x0d,), (0x0a,), (0x0c,), (0x0e,), (0x09,), (0x0b,), (0x0d00,),
+            (0x0a00,), (0,), (1,), (M32,), (0x8000000d,), (0x8000000a,),
+            (0x1234000d,), (0x1234000a,)]
+
+
+def random_flag(rng):
+    return (rng.getrandbits(32),)
+
+
+def run_flag(rig, row, inputs, mutation):
+    """Only AL is written, so EAX bits 0..15 are checked against the model and
+    bits 16..31 must keep the random value the harness put in EAX."""
+    name, func, kind, pops, global_addr, decoy_addr = row
+    arg = inputs[0]
+    eax_in = rig.rng.getrandbits(32)
+    got = rig.run(func, pops, 0, arg, eax=eax_in)
+    word = arg & 0xFFFF
+    cr, lf = 0x0d, 0x0a
+    if mutation == "wrong_cr":
+        cr = 0x0e
+    elif mutation == "wrong_lf":
+        lf = 0x0b
+    if mutation == "always_one":
+        low = 0x0001
+    elif mutation == "always_zero":
+        low = 0
+    elif word in (cr, lf):
+        low = 0x0001                       # MOV AL,1 after MOV AX: AH is 0 from the word
+    else:
+        low = word & 0xFF00                # XOR AL,AL: AH keeps the word's high byte
+    want = (eax_in & 0xFFFF0000) | low
+    return got, want
+
+
+def fixed_read_pos():
+    # (value at base + 4 for the base paths "a" and "b", path)
+    return [(0x1234, 0x5555, "a"), (0x80000000, 0x5555, "a"), (0, 0x5555, "a"),
+            (0x7FFFFFFF, 0x5555, "a"), (0xDEADBEEF, 0x5555, "a"),
+            (0x1234, 0x5555, "b"), (0x80000000, 0x5555, "b"), (0, 0x5555, "b"),
+            (0x7FFFFFFF, 0x5555, "b"), (0xFFFFFFFF, 0x5555, "b")]
+
+
+def random_read_pos(rng):
+    value_a = rng.getrandbits(32)
+    value_b = (value_a + 0x1234) & M32     # distinct from value_a
+    return (value_a, value_b, rng.choice(("a", "b")))
+
+
+def clamp_pos(value):
+    """The signed 32-bit value if positive, else 0 (what SETLE/SUB/AND give)."""
+    if value >= 0x80000000:
+        value -= 0x100000000
+    return value if value > 0 else 0
+
+
+def run_read_pos(rig, row, inputs, mutation):
+    """Path "a": a non-zero argument points at buffer A.  Path "b": the argument
+    is 0 and ECX + 4 points at buffer B.  Each buffer holds a random guard word
+    at +0 and the value at +4."""
+    name, func, kind, pops, global_addr, decoy_addr = row
+    value_a, value_b, path = inputs
+    machine = rig.machine
+    buf_a = machine.alloc(8)
+    buf_b = machine.alloc(8)
+    guard_a = rig.rng.getrandbits(32)
+    guard_b = rig.rng.getrandbits(32)
+    machine.w32(buf_a, guard_a)
+    machine.w32(buf_a + 4, value_a)
+    machine.w32(buf_b, guard_b)
+    machine.w32(buf_b + 4, value_b)
+    if path == "a":
+        got = rig.run(func, pops, buf_b - 4, buf_a)
+        value, guard = value_a, guard_a
+    else:
+        got = rig.run(func, pops, buf_b - 4, 0)
+        value, guard = value_b, guard_b
+    if mutation == "wrong_offset":
+        want = clamp_pos(guard)            # bug: reads base + 0
+    elif mutation == "no_pos":
+        want = value                       # bug: no clamp
+    elif mutation == "wrong_base":
+        want = clamp_pos(value_b)          # bug: always ECX + 4
+    elif mutation == "always_zero":
+        want = 0
+    else:
+        want = clamp_pos(value)
+    return got, want
+
+
+KINDS = {
+    "get": (fixed_get, random_get, run_get),
+    "set": (fixed_set, random_set, run_set),
+    "ptr_set": (fixed_ptr_set, random_ptr_set, run_ptr_set),
+    "cond": (fixed_cond, random_cond, run_cond),
+    "flag": (fixed_flag, random_flag, run_flag),
+    "read_pos": (fixed_read_pos, random_read_pos, run_read_pos),
+}
+
+
+def check_row(rig, seed, count, row, mutation=None):
+    """Run one row over its fixed and random cases, with an optional planted
+    mutation.  Returns None when every case matches, else a message."""
+    name, func, kind = row[0], row[1], row[2]
+    fixed, rand, run = KINDS[kind]
+    rng = random.Random(seed)
+    rig.rng.seed(seed ^ 0x5EED)
+    cases = fixed()
+    while len(cases) < count:
+        cases.append(rand(rng))
+    for number, inputs in enumerate(cases):
+        got, want = run(rig, row, inputs, mutation)
+        if got != want:
+            return (f"case {number} FUN_{func:08x} ({name}) inputs={inputs!r} "
+                    f"got={got:#010x} want={want:#010x}")
+    return None
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--exe", type=Path, help="game.exe 1.14d")
+    parser.add_argument("--seed", type=int, default=1)
+    parser.add_argument("--count", type=int, default=1000)
+    parser.add_argument("--mutation-check", action="store_true")
+    args = parser.parse_args()
+    if args.count <= 0:
+        raise SystemExit("--count must be greater than 0")
+    exe = args.exe
+    if exe is None:
+        env = os.environ.get("D2_GAME_EXE")
+        exe = Path(env) if env else Path(emu.data_path()) / "bin" / "game.exe"
+    if hashlib.sha256(exe.read_bytes()).hexdigest() != SHA256:
+        raise SystemExit(f"{exe} is not game.exe 1.14d")
+    rig = Rig(str(exe), args.seed)
+    for row in ROWS:
+        difference = check_row(rig, args.seed, args.count, row)
+        if difference:
+            raise SystemExit(f"FAIL {difference}")
+    print(f"ok: {args.count} cases for each of {len(ROWS)} SEVT.CPP "
+          f"function{'s' if len(ROWS) != 1 else ''}")
+    if args.mutation_check:
+        for row in ROWS:
+            name, func, kind = row[0], row[1], row[2]
+            for mutation in MUTS[kind]:
+                caught = check_row(rig, args.seed, args.count, row, mutation)
+                if not caught:
+                    raise SystemExit(f"FAIL mutation {mutation} (FUN_{func:08x}) not caught")
+                print(f"caught {name}.{mutation}: {caught[:140]}")
+
+
+if __name__ == "__main__":
+    main()
