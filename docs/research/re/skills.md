@@ -1303,9 +1303,14 @@ hooked: `tools/emu/skills_combat_helpers.py`. No d2d comparison.
   stays), 0x43 / 0x44 first raised to the unit's cold effect
   (FUN_0057af30: -50 for a player, else its MonStats coldeffect), and 0x44
   written as 0x45 too. `rules::aura_list`; `tools/emu/aura_list.py` runs
-  it (3 000 cases, 6 mutations caught; `test_aura_list`). d2d: the
-  player's friendly auras and a boss's enemy aura on the player, the
-  player's and merc's enemy auras on a monster. **66** (FUN_005cf3a0: Holy Fire, Holy Shock, Sanctuary,
+  it (3 000 cases, 6 mutations caught; `test_aura_list`). `tools/emu/boss_aura_stack.py`
+  runs `FUN_0056b740` + `FUN_0056b7e0` (`-> FUN_0056b3e0`, `check_no_aura=1` at
+  `0x5cf20e`) + `FUN_005cedc0` + `FUN_0056e970` across two-boss enemy-over-player
+  and friendly-over-monster cases (21 cases, 8 mutations caught; `test_boss_aura_stack`).
+  d2d: the player's friendly auras and a boss's enemy aura on the player (`Fight::update_fighters`:
+  one state per aura, `area_reach`, `radius > 0`, `player_takes`), the player's and merc's
+  enemy auras on a monster, and a boss's friendly/enemy auras in `Fight::monster_auras`
+  (one state per friendly aura, `!no_aura` on non-caster allies, `align == 2` hostility gate). **66** (FUN_005cf3a0: Holy Fire, Holy Shock, Sanctuary,
   Conviction) and **81** (FUN_005d0920, Holy Freeze): the caster's
   aurastate gets the skill's **passive** stats (+0x98 / +0xa4) — Holy
   Fire's weapon fire — and every enemy in range gets the target state
