@@ -39,6 +39,12 @@ auto font_with(const std::vector<std::pair<std::uint16_t, std::uint8_t>>& glyphs
     return font;
 }
 
+// The code of the record `font` finds for `code`, -1 when it finds none (checked before it's read).
+auto code_of(const d2d::font::Font& font, std::uint16_t code) -> int {
+    const auto* glyph = font.find(code);
+    return glyph != nullptr ? int(glyph->code) : -1;
+}
+
 }  // namespace
 
 int main() try {
@@ -87,17 +93,17 @@ int main() try {
     std::vector<std::pair<std::uint16_t, std::uint8_t>> latin_records;
     for (int code = 0; code < 256; ++code) latin_records.emplace_back(std::uint16_t(code), std::uint8_t(code % 7 + 1));
     const auto latin = font_with(latin_records, false);
-    assert(latin.find('A') == latin.find(0x41) && latin.find('A')->code == 'A');
-    assert(latin.find(0x105)->code == 0 && latin.find(0xffff)->code == 0);
+    assert(latin.find('A') == latin.find(0x41) && code_of(latin, 'A') == 'A');
+    assert(code_of(latin, 0x105) == 0 && code_of(latin, 0xffff) == 0);
     // FUN_00501690: a binary search by code over the header's count; a miss is record 31.
     std::vector<std::pair<std::uint16_t, std::uint8_t>> wide_records;
     for (int index = 0; index < 40; ++index) wide_records.emplace_back(std::uint16_t(0x400 + index * 3), std::uint8_t(index + 1));
     const auto wide = font_with(wide_records, true);
-    assert(wide.find(0x400)->code == 0x400 && wide.find(0x400 + 39 * 3)->code == 0x400 + 39 * 3 && wide.find(0x41b)->code == 0x41b);
-    assert(wide.find(0x401)->code == 0x400 + 31 * 3 && wide.find('a')->code == 0x400 + 31 * 3);
+    assert(code_of(wide, 0x400) == 0x400 && code_of(wide, 0x400 + 39 * 3) == 0x400 + 39 * 3 && code_of(wide, 0x41b) == 0x41b);
+    assert(code_of(wide, 0x401) == 0x400 + 31 * 3 && code_of(wide, 'a') == 0x400 + 31 * 3);
     // Fewer than 32 records: a miss has no record 31.
     const auto short_font = font_with({ { 0x400, 2 } }, true);
-    assert(short_font.find(0x401) == nullptr && short_font.find(0x400)->code == 0x400);
+    assert(short_font.find(0x401) == nullptr && code_of(short_font, 0x400) == 0x400);
 
     std::printf("test_text_units: ok\n");
     return 0;
