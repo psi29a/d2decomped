@@ -412,6 +412,14 @@ the state-list owner needed to credit a later poison kill.
   lightning +0x1c, cold +0x24, magic +0x20), 8 (poison damage +0x28) and
   9-11 (+0x38, +0x3c, +0x40); not on 5-7 (cold length +0x30, freeze
   length +0x34, poison length +0x2c), read from game.exe's bytes.
+  A player on a player is 17 with no call (`0x57c089` straight to
+  `0x57c0b6`). d2d: `rules::player_target` (a player as a player's blow
+  strikes it: its defense with stat 33 / 32, block a third running, Weapon
+  Block, dodge / avoid / evade, stat 34 off the physical and stat 35 off
+  fire, lightning, cold and magic before the percents, the elements kept in
+  256ths, a field under 0 summed; Crushing Blow's divisor 10, `FUN_005bffc0`
+  0x5c003c) and `rules::player_blow`. V: `tools/emu/pvp_reduce.py`, 4000
+  records, 0 differ (2026-12-02; `test_pvp --reduce`).
   d2d: the prime-evil pairs in `rules::monster_blow`; the hireling on a
   boss as `Target::pair_pct` (`Fight::merc_target`: the merc's swings
   and missiles), DifficultyLevels HireableBossDamagePercent 50 / 35 / 25.

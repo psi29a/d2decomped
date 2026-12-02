@@ -371,8 +371,21 @@ struct Target {
     // FUN_0063e9f0), a superunique (data +0x16 & 2) and a hireling class (FUN_0063ee90).
     int unit_type = 1;
     bool boss = false, superunique = false, hireling = false;
+    // A player struck (unit_type 0, player_target): FUN_0057ec10's to-hit takes its defense plus stat 33
+    // (melee) or 32 (missiles) and lands a swing on it in mode 3 (RN) unrolled; FUN_0057dfb0 / FUN_0057dd60
+    // then roll its block (a third while it runs), Weapon Block standing, and dodge (a swing, standing),
+    // avoid (a missile) or evade (moving); FUN_0057bf80 takes stat 34 off the physical and stat 35 off
+    // fire, lightning, cold and magic before their percents, a field left under 0 summed into the total.
+    int def_melee = 0, def_missile = 0, weapon_block = 0, dodge = 0, avoid = 0, evade = 0;
+    int dr_flat = 0, mdr = 0;                       // whole points
+    bool moving = false, running = false;
     [[nodiscard]] std::int64_t paired(std::int64_t field) const { return field > 0 && pair_pct != 100 ? field * pair_pct / 100 : field; }
 };
+// A player as a player's blow strikes it (FUN_00554200's pair, relation 8): its defense, block, dodges,
+// reductions and resistances (physical: its damage reduction %), at `level` with `life_fine` (256ths),
+// moving / running as its mode is. FUN_0057c060 makes the pair 17 % (a player, hireling or pet on a
+// player) and FUN_005bffc0's Crushing Blow divides its life by 10 (type 0, 0x5c003c).
+[[nodiscard]] Target player_target(const Fighter& defender, int level, std::int64_t life_fine, bool moving, bool running);
 // The target as a blow with `bypass` (Fighter::bypass) strikes it: on an undead (0x100), a demon (0x200), a monster
 // that's neither or a player (0x400), each element's resistance only below 0 (FUN_0057c1e0 -> FUN_0057bf80).
 [[nodiscard]] Target bypassed(const Target& target, int bypass);
