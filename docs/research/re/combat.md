@@ -807,6 +807,18 @@ for seeds 1 and 7. It has no reduction and no resistance on the defender
   used skill), which decides a knock during a swing or cast, nor the
   `unit + 0x60` branch (a player holding a cursor item is refused mode 4 from
   modes 0..20: run; mode 0x13 the same way: read).
+- **Next hit always misses** (bugs.md 146, issue #863). An attack that comes in a get-hit or block
+  starts nothing: `FUN_0057edd0` refuses A1, SC and SQ from GH (4) and BL (9) whether a mode-end
+  event is queued or not (run in the emulator, as `mode_switch.py` with new modes 7, 10 and 0x12),
+  and `FUN_00580a70` returns with nothing sent (0x580ae3 -> 0x580b63). game.exe's client starts the
+  swing on its own player before it sends the click (`FUN_00481030` -> `FUN_00480c10`, then
+  `FUN_00480b40`) and gates the click on its own copy of the mode (`FUN_00464600`: 4 and 9 refuse),
+  so a click between the server's get-hit or block and the client hearing of it is drawn as a swing
+  that never happens. Nothing carries to the next attack: an attack start clears unit +0xc4 bit
+  0x40 (`FUN_0057fe90`, `FUN_0057fef0`, the flag that holds a mode's do) and GH clears the used
+  skill (`FUN_0057fe30`, `FUN_00620210(unit, 0)`). d2d drops a command in GH or BL
+  (`World::apply`, `actor->pmode >= 0`) and its local client draws the World's mode, so it
+  doesn't arise there. Not checked: d2d's net client against a game.exe host.
 - **A hit interrupts a swing or cast only if its skill's `interrupt` is set** (`FUN_005809d0`
   asks `FUN_0057edd0`, then, as its fifth argument is 0, `FUN_0057eec0(unit, new mode, 1,
   used skill 0)`; the call at 0x57d383 is the get-hit). `FUN_0057eec0` refuses mode 4 and 9
