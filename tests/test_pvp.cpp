@@ -2,8 +2,10 @@
 // test-links: rules
 // A player's blow on a player (rules::player_target, rules::player_blow): FUN_0057c060's 17 % pair,
 // FUN_0057bf80's flat reductions before the percents with a field under 0 summed (FUN_0057c1e0),
-// the defender's rolls (FUN_0057ec10, FUN_0057dfb0) and Crushing Blow's 10 (FUN_005bffc0).
+// Vengeance's share and the gear's element as one field, the defender's rolls (FUN_0057ec10, FUN_0057dfb0)
+// and Crushing Blow's 10 (FUN_005bffc0), after the record's total is clamped.
 // `--reduce CASES` runs tools/emu/pvp_reduce.py's cases.
+#include <case_input.hpp>
 #include <combat.hpp>
 #include <rules.hpp>
 
@@ -14,7 +16,7 @@
 #include <cstdio>
 #include <exception>
 #include <fstream>
-#include <sstream>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 
@@ -25,31 +27,42 @@ using d2d::rules::Rng;
 using d2d::rules::Swing;
 
 struct Reduce {
-    long physical = 0;
-    std::array<long, 4> elements{};   // fire, lightning, cold, magic: whole points
-    long dr_pct = 0, dr_flat = 0, mdr = 0;
-    std::array<long, 4> res{};        // fire, lightning, cold, magic
+    int physical = 0;
+    std::array<int, 4> elements{};    // fire, lightning, cold, magic: whole points
+    int dr_pct = 0, dr_flat = 0, mdr = 0;
+    std::array<int, 4> res{};         // fire, lightning, cold, magic
 };
 
+// A case's fields in the ranges pvp_reduce.py's gen writes them (with room): anything else is a broken file.
+auto checked(const Reduce& reduce) -> bool {
+    const auto within = [](int value, int low, int high) { return value >= low && value <= high; };
+    if (!within(reduce.physical, 0, 1000 << 8) || !within(reduce.dr_pct, 0, 100) || !within(reduce.dr_flat, 0, 1000) || !within(reduce.mdr, 0, 1000)) return false;
+    for (const int element : reduce.elements)
+        if (!within(element, 0, 10000)) return false;
+    for (const int resist : reduce.res)
+        if (!within(resist, -100, 100)) return false;
+    return true;
+}
+
 // The record's total in 256ths, clamped at 0, as FUN_0057c1e0 leaves it on a player from a player.
-auto reduced(const Reduce& reduce) -> long {
+auto reduced(const Reduce& reduce) -> std::int64_t {
     Fighter attacker;
     static constexpr std::size_t kElement[4] = { 0, 1, 2, 4 };   // Fighter::elem: fire, lightning, cold, poison, magic
     for (std::size_t field = 0; field < 4; ++field)
-        attacker.elem[kElement[field]] = { int(reduce.elements[field]), int(reduce.elements[field]) };
+        attacker.elem[kElement[field]] = { reduce.elements[field], reduce.elements[field] };
     Fighter defender;
-    defender.dr_pct = int(reduce.dr_pct);
-    defender.dr_flat = int(reduce.dr_flat);
-    defender.mdr = int(reduce.mdr);
-    defender.res = { int(reduce.res[0]), int(reduce.res[1]), int(reduce.res[2]), 0 };
-    defender.res_magic = int(reduce.res[3]);
+    defender.dr_pct = reduce.dr_pct;
+    defender.dr_flat = reduce.dr_flat;
+    defender.mdr = reduce.mdr;
+    defender.res = { reduce.res[0], reduce.res[1], reduce.res[2], 0 };
+    defender.res_magic = reduce.res[3];
     Swing swing;
     swing.sure_hit = true;
     swing.crit = false;
     swing.rolled = reduce.physical;
     Rng seed;
     const auto blow = d2d::rules::player_blow(attacker, d2d::rules::player_target(defender, 1, 1000 << 8, false, false), 1, seed, swing);
-    return long(blow.damage) * 256 + blow.frac;
+    return std::int64_t(blow.damage) * 256 + blow.frac;
 }
 
 }  // namespace
@@ -58,16 +71,13 @@ int main(int argc, char** argv) try {
     if (argc > 2 && std::string_view(argv[1]) == "--reduce") {
         std::ifstream cases(argv[2]);
         if (!cases) return 2;
-        std::string line;
-        while (std::getline(cases, line)) {
-            std::istringstream fields(line);
-            long case_id = 0;
-            Reduce reduce;
-            fields >> case_id >> reduce.physical;
-            for (auto& element : reduce.elements) fields >> element;
-            fields >> reduce.dr_pct >> reduce.dr_flat >> reduce.mdr;
-            for (auto& resist : reduce.res) fields >> resist;
-            std::printf("%ld %ld\n", case_id, reduced(reduce));
+        int case_id = 0;
+        Reduce reduce;
+        int count = 0;
+        while (d2d::test::read_case(cases, case_id, reduce.physical, reduce.elements[0], reduce.elements[1], reduce.elements[2], reduce.elements[3],
+                                    reduce.dr_pct, reduce.dr_flat, reduce.mdr, reduce.res[0], reduce.res[1], reduce.res[2], reduce.res[3])) {
+            if (++count > d2d::test::kMaxCases || case_id < 0 || !checked(reduce)) throw std::invalid_argument("a case out of range: " + std::to_string(case_id));
+            std::printf("%d %lld\n", case_id, static_cast<long long>(reduced(reduce)));
         }
         return 0;
     }
@@ -82,6 +92,31 @@ int main(int argc, char** argv) try {
     assert(reduced({ .physical = 100 << 8, .elements = { 100, 0, 0, 0 }, .dr_flat = 30 }) == 4 << 8);
     // MDR comes off fire before its resistance: 17 - 5 = 12, at 50 % 6.
     assert(reduced({ .elements = { 100, 0, 0, 0 }, .mdr = 5, .res = { 50, 0, 0, 0 } }) == 6 << 8);
+    {
+        // Vengeance's fire share and the gear's fire are one record field (FUN_0057b420, then FUN_0057a8e0 adds the roll to it):
+        // 100 + 100 fire, 17 % is 34, less 5 MDR once is 29; with the 17 physical, 46.
+        Fighter attacker;
+        attacker.elem[0] = { 100, 100 };
+        Fighter defender;
+        defender.mdr = 5;
+        Swing swing;
+        swing.sure_hit = true;
+        swing.crit = false;
+        swing.rolled = 100 << 8;
+        swing.fire_pct = 100;
+        Rng seed;
+        const auto blow = d2d::rules::player_blow(attacker, d2d::rules::player_target(defender, 1, 1000 << 8, false, false), 1, seed, swing);
+        assert(blow.damage == 46 && blow.frac == 0);
+        // The record's total is clamped before the crush (FUN_005bffc0 takes the life apart, 0057c852 the total): 17 physical
+        // less 30 flat is -13, so 0, and a sure crush on 100 life is 10.
+        attacker.elem[0] = {};
+        attacker.crushing = 100;
+        defender = {};
+        defender.dr_flat = 30;
+        swing.fire_pct = 0;
+        const auto crushed = d2d::rules::player_blow(attacker, d2d::rules::player_target(defender, 1, 100 << 8, false, false), 1, seed, swing);
+        assert(crushed.crushing && crushed.damage == 10 && crushed.frac == 0);
+    }
 
     // The defender's rolls: a running player blocks a third (FUN_00622d00), and a swing lands on it unrolled.
     Fighter defender;

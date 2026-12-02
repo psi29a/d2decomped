@@ -408,6 +408,7 @@ struct Blow {
     bool no_get_hit = false;             // the record's result flags lack 4: no get-hit is rolled (record_gets_hit)
     bool soft = false;                   // result flag 0x4000: the struck monster's event 4, as a soft hit (FUN_0057cee0)
     int phys_fine = 0;                   // the physical after resistance, in 256ths (the record's +8 field)
+    int phys_raw_fine = -1;              // a blow on a player: the record's +8 before FUN_0057bf80's reduction (after the pair's 17 %), 256ths; -1 not kept
     int crush_fine = 0;                  // the Crushing Blow's share of `damage` and `frac`, 256ths: not in the record's total (+0x4c), so not in the get-hit's size
     int frac = 0;                        // 256ths of a point the physical (a blow's fine value after resistance) and a missile's element dealt beyond `damage`; may pass 255 (game.exe keeps life in 256ths)
     int stun_ticks = 0, freeze_ticks = 0;   // freeze_ticks: the record's freeze length (+0x34) by a missile's damage function
