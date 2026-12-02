@@ -56,7 +56,7 @@ auto code_of(const d2d::font::Font& font, std::uint16_t code) -> int {
 int main() try {
     using d2d::tbl::unit_at;
     // One, two and three bytes; the units back to text.
-    const std::u16string units = u"aéąЖ一";
+    const std::u16string units = u"a\u00e9\u0105\u0416\u4e00";   // aéąЖ一, escaped: MSVC reads a source in its code page
     const std::string text = d2d::tbl::units_text(units);
     assert(text == "a\xc3\xa9\xc4\x85\xd0\x96\xe4\xb8\x80");
     assert(d2d::tbl::text_units(text) == units);
@@ -70,7 +70,7 @@ int main() try {
     assert(unit_at("\xe9", 0).unit == 0xe9 && unit_at("\xe9", 0).length == 1);
     assert(unit_at("\xc3x", 0).unit == 0xc3 && unit_at("\xc0\x80", 0).unit == 0xc0);
     assert(unit_at("\xe4\xb8", 0).unit == 0xe4 && unit_at("\xe4\xb8", 0).length == 1);
-    assert(d2d::tbl::text_units("\xe9t\xe9") == u"été");
+    assert(d2d::tbl::text_units("\xe9t\xe9") == u"\u00e9t\u00e9");   // été
     // A backspace drops one unit, whatever its bytes.
     std::string typed = text;
     d2d::tbl::pop_unit(typed);
