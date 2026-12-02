@@ -20,9 +20,9 @@ disassembly (capstone over game.exe) and the vtables' bytes; eight
 `FUN_004bb560`, `FUN_004bb5b0`, `FUN_004bb5e0`, `FUN_004bb600`,
 `FUN_004bb9b0`, `FUN_004bb9d0`, including `bugs.md` #129) are verified
 natively in `tools/emu/editbox_helpers.py` (`cd tools/emu && uv run python
-editbox_helpers.py --exe <game.exe> [--mutation-check]`: 26 cases, 16 target
-mutations caught; CRT OS-version hooks `0x681b00`/`0x681baf` only, `d2d` not
-compared).
+editbox_helpers.py --exe <game.exe>` and with `--mutation-check`: 26 cases,
+16 target mutations caught; CRT OS-version hooks `0x681b00`/`0x681baf` only,
+`d2d` not compared).
 
 ## The implementation's fields
 
