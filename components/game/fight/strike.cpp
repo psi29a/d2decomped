@@ -263,14 +263,38 @@ auto Fight::update_fighters(std::uint32_t now_ms) -> void {
             return d2d::rules::aura_list(skill.aurastat, values, kPlayerColdFloor);
         };
         // A boss's enemy aura over the player (Aura Enchanted's Holy Freeze, do 66's FUN_005cf2a0 and Holy
-        // Freeze's FUN_005d07c0 run FUN_005cedc0 on it): its velocitypercent, attackrate and other_animrate as
-        // stats; resists and defense go on the foe (monster_auras).
+        // Freeze's FUN_005d07c0 run FUN_0056b7e0 -> FUN_005cedc0 -> FUN_0056e970): integer-subtile area_reach
+        // (radius <= 0 skips), aurafilter (LOS mask 0x04 for 0x200, town skip 0x2000/0x100, hostile 0x8000),
+        // and one stat list per aura state (highest level wins). Its velocitypercent, attackrate and
+        // other_animrate go on the player's stats; resists and defense go on the foe (monster_auras).
+        struct BossEnemyAura {
+            std::string state;
+            const d2d::rules::Skill* skill = nullptr;
+            int level = 0;
+            int monster_level = 0;
+        };
+        std::vector<BossEnemyAura> boss_enemy;
+        const int player_sub_x = actor->player.x.subtile(), player_sub_y = actor->player.y.subtile();
         for (const auto& aura_monster : monsters) {
-            const auto* skill = aura_monster.alive() && aura_monster.aura ? game_data->skills.get(aura_monster.aura) : nullptr;
+            const auto* skill = aura_monster.alive() && aura_monster.aura && aura_monster.aura_lvl > 0
+                                    ? game_data->skills.get(aura_monster.aura)
+                                    : nullptr;
             if (!skill || (skill->srvdofunc != ServerDoFunction::kEnemyAura && skill->srvdofunc != ServerDoFunction::kHolyFreeze)) continue;
             const d2d::rules::CalcEnv boss_env{ [](int) { return 0; }, [](int) { return 0; }, [](int) { return 0; }, aura_monster.stats.level, nullptr };
-            if (std::hypot(aura_monster.unit.x - actor->player.x, aura_monster.unit.y - actor->player.y) * 5 > float(d2d::rules::eval_calc(game_data->skills, skill->aurarange, boss_env, skill->id, aura_monster.aura_lvl))) continue;
-            for (const auto& [id, value] : aura_values(*skill, boss_env, aura_monster.aura_lvl))
+            const int radius = d2d::rules::eval_calc(game_data->skills, skill->aurarange, boss_env, skill->id, aura_monster.aura_lvl);
+            if (radius <= 0
+                || !d2d::rules::area_reach(player_sub_x - aura_monster.unit.x.subtile(), player_sub_y - aura_monster.unit.y.subtile(), radius)
+                || !player_takes(skill->aura_filter, actor->player.x, actor->player.y, dead(), aura_monster.align == 2, aura_monster.unit.x, aura_monster.unit.y))
+                continue;
+            const std::string state = !skill->auratarget.empty() ? skill->auratarget
+                                                                 : (!skill->aurastate.empty() ? skill->aurastate : std::to_string(skill->id));
+            const auto held = std::ranges::find(boss_enemy, state, &BossEnemyAura::state);
+            if (held == boss_enemy.end()) boss_enemy.push_back({ state, skill, aura_monster.aura_lvl, aura_monster.stats.level });
+            else if (aura_monster.aura_lvl > held->level) *held = { state, skill, aura_monster.aura_lvl, aura_monster.stats.level };
+        }
+        for (const auto& aura : boss_enemy) {
+            const d2d::rules::CalcEnv boss_env{ [](int) { return 0; }, [](int) { return 0; }, [](int) { return 0; }, aura.monster_level, nullptr };
+            for (const auto& [id, value] : aura_values(*aura.skill, boss_env, aura.level))
                 if (id == kVelocityPercent || id == kAttackRate || id == kOtherAnimRate) st_sum[std::size_t(id)] += value;
         }
         for (const auto& aura : friendly_auras(actor->player.x, actor->player.y))

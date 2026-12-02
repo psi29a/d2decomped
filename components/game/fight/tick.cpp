@@ -1213,7 +1213,7 @@ auto Fight::monster_auras(std::vector<Foe>& foes, std::uint32_t now_ms) -> void 
         std::vector<int> reach(monsters.size(), 0);
         for (std::size_t index = 0; index < monsters.size(); ++index) {
             const auto& aura_monster = monsters[index];
-            if (!aura_monster.alive() || !aura_monster.aura || !near_players(aura_monster.unit.x, aura_monster.unit.y)) continue;
+            if (!aura_monster.alive() || !aura_monster.aura || aura_monster.aura_lvl < 1 || !near_players(aura_monster.unit.x, aura_monster.unit.y)) continue;
             if (const auto* skill = game_data->skills.get(aura_monster.aura)) {
                 const d2d::rules::CalcEnv env{ [](int) { return 0; }, [](int) { return 0; }, [](int) { return 0; }, aura_monster.stats.level, &rng };
                 reach[index] = d2d::rules::eval_calc(game_data->skills, skill->aurarange, env, skill->id, aura_monster.aura_lvl);
@@ -1228,27 +1228,53 @@ auto Fight::monster_auras(std::vector<Foe>& foes, std::uint32_t now_ms) -> void 
             if (!foe.alive || !in_radius(index, subtile(foe.x), subtile(foe.y))) return false;
             const auto& aura_monster = monsters[index];
             return d2d::rules::aura_walk_takes(skill.aura_filter, {
-                .player = !foe.pet, .dead = false, .ally = false, .in_town = in_town(level),
+                .player = !foe.pet, .dead = false, .ally = aura_monster.align == 2, .in_town = in_town(level),
                 .clear_line = filter_line(skill.aura_filter, aura_monster.unit.x, aura_monster.unit.y, foe.x, foe.y),
             });
         };
         // A unit holds one stat list per aura state (FUN_005cedc0 -> FUN_0056e970): a higher level replaces it, an equal
-        // one renews it, a lower one is refused, so of two bosses' same enemy aura over a foe only the highest (the
-        // first at a tie: the same values) counts. The pulses stay each caster's own.
+        // one renews it, a lower one is refused, so of two bosses' same enemy aura over a foe (or same friendly aura
+        // over a monster) only the highest (the first at a tie: the same values) counts. The pulses stay each caster's own.
         std::vector<std::map<std::string, std::pair<int, std::size_t>>> holder(foes.size());
+        std::vector<std::map<std::string, std::pair<int, std::size_t>>> friendly_holder(monsters.size());
+        const auto friendly_state = [](const d2d::rules::Skill& skill, bool self) {
+            if (self) return !skill.aurastate.empty() ? skill.aurastate : std::to_string(skill.id);
+            return !skill.auratarget.empty() ? skill.auratarget
+                                             : (!skill.aurastate.empty() ? skill.aurastate : std::to_string(skill.id));
+        };
         for (std::size_t index = 0; index < monsters.size(); ++index) {
-            const auto* skill = reach[index] > 0 ? game_data->skills.get(monsters[index].aura) : nullptr;
-            if (!skill || skill->srvdofunc == ServerDoFunction::kFriendlyAura) continue;
+            const auto& aura_monster = monsters[index];
+            if (!aura_monster.alive() || !aura_monster.aura || aura_monster.aura_lvl < 1 || !near_players(aura_monster.unit.x, aura_monster.unit.y)) continue;
+            const auto* skill = game_data->skills.get(aura_monster.aura);
+            if (!skill) continue;
+            if (skill->srvdofunc == ServerDoFunction::kFriendlyAura) {
+                for (std::size_t target = 0; target < monsters.size(); ++target) {
+                    const auto& monster = monsters[target];
+                    // FUN_005cf010 applies a friendly aura directly to its caster via FUN_0056b740 (0x5cf143)
+                    // before walking allies via FUN_0056b7e0(check_no_aura=1) with skill->aura_filter (0x5cf224).
+                    if (!monster.alive()) continue;
+                    if (target != index
+                        && (!in_radius(index, monster.unit.x.subtile(), monster.unit.y.subtile())
+                            || !filter_takes(skill->aura_filter, monster, aura_monster.unit.x, aura_monster.unit.y, d2d::rules::friends(aura_monster.align, monster.align))
+                            || game_data->monsters.types[std::size_t(monster.type)].no_aura))
+                        continue;
+                    const std::string state = friendly_state(*skill, target == index);
+                    const auto [held, fresh] = friendly_holder[target].try_emplace(state, aura_monster.aura_lvl, index);
+                    if (!fresh && aura_monster.aura_lvl > held->second.first) held->second = { aura_monster.aura_lvl, index };
+                }
+                continue;
+            }
+            if (reach[index] <= 0) continue;
             const std::string state = skill->auratarget.empty() ? std::to_string(skill->id) : skill->auratarget;
             for (std::size_t at = 0; at < foes.size(); ++at) {
                 if (!takes_foe(index, *skill, foes[at])) continue;
-                const auto [held, fresh] = holder[at].try_emplace(state, monsters[index].aura_lvl, index);
-                if (!fresh && monsters[index].aura_lvl > held->second.first) held->second = { monsters[index].aura_lvl, index };
+                const auto [held, fresh] = holder[at].try_emplace(state, aura_monster.aura_lvl, index);
+                if (!fresh && aura_monster.aura_lvl > held->second.first) held->second = { aura_monster.aura_lvl, index };
             }
         }
         for (std::size_t index = 0; index < monsters.size(); ++index) {
             auto& aura_monster = monsters[index];
-            if (!aura_monster.alive() || !aura_monster.aura || !near_players(aura_monster.unit.x, aura_monster.unit.y)) continue;
+            if (!aura_monster.alive() || !aura_monster.aura || aura_monster.aura_lvl < 1 || !near_players(aura_monster.unit.x, aura_monster.unit.y)) continue;
             const auto* skill = game_data->skills.get(aura_monster.aura);
             if (!skill) continue;
             const d2d::rules::CalcEnv env{ [](int) { return 0; }, [](int) { return 0; }, [](int) { return 0; }, aura_monster.stats.level, &rng };
@@ -1256,11 +1282,8 @@ auto Fight::monster_auras(std::vector<Foe>& foes, std::uint32_t now_ms) -> void 
             if (skill->srvdofunc == ServerDoFunction::kFriendlyAura) {
                 for (std::size_t target = 0; target < monsters.size(); ++target) {
                     auto& monster = monsters[target];
-                    // FUN_005cf010 applies a friendly aura directly to its caster via FUN_0056b740 (0x5cf143)
-                    // before walking allies via FUN_0056b7e0 with skill->aura_filter (0x5cf224).
-                    if (!monster.alive()) continue;
-                    if (target != index && (!in_radius(index, monster.unit.x.subtile(), monster.unit.y.subtile())
-                        || !filter_takes(skill->aura_filter, monster, aura_monster.unit.x, aura_monster.unit.y, d2d::rules::friends(aura_monster.align, monster.align)))) continue;
+                    const std::string state = friendly_state(*skill, target == index);
+                    if (const auto held = friendly_holder[target].find(state); held == friendly_holder[target].end() || held->second.second != index) continue;
                     for (std::size_t i = 0; i < skill->aurastat.size(); ++i) {
                         if (skill->aurastat[i] == 25) monster.aura_dmg += val(skill->aura_calc[i]);     // damagepercent
                         if (skill->aurastat[i] == 119) monster.aura_th += val(skill->aura_calc[i]);     // item_tohit_percent

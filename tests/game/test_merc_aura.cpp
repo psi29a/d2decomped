@@ -179,7 +179,8 @@ int main() try {
     assert(actor.merc_poison_until == 0 && fight.merc_fighter().res[3] > poison_res);
     std::printf("OK: the merc's antidote ends its poison and raises its resist\n");
 
-    // A boss's (Aura Enchanted): Holy Freeze slows the player near it, Fanaticism speeds the monsters' attacks.
+    // A boss's (Aura Enchanted): Holy Freeze slows the player near it out of town (0x4a283 skips town
+    // rooms, 0x2000), Fanaticism speeds the monsters' attacks.
     actor.merc.reset();
     fight.monsters.clear();
     fight.update_fighters(4000);
@@ -187,12 +188,15 @@ int main() try {
     fight.monsters.push_back(make_monster(*data, int(zombie), actor.player.x + 1, actor.player.y, make_rng, 0));
     fight.monsters.back().aura = holy_freeze; fight.monsters.back().aura_lvl = 6;
     fight.update_fighters(4000);
+    assert(actor.player_combat.velocity_pct == pace && actor.player_combat.sias == rate);   // in town: skipped
+    world.level = moor;
+    fight.update_fighters(4000);
     assert(actor.player_combat.velocity_pct < pace && actor.player_combat.sias < rate);
     fight.monsters.back().aura = data->skills.by_name.at("Fanaticism");
     std::vector<Foe> foes(1);
     fight.monster_auras(foes, 4000);
     assert(fight.monsters.back().aura_rate > 0 && anim_rate_pct(fight.monsters.back(), "A1") > anim_rate_pct(fight.monsters.back(), "WL"));
-    std::printf("OK: a boss's Holy Freeze slows the player, its Fanaticism speeds the attacks\n");
+    std::printf("OK: a boss's Holy Freeze slows the player out of town, its Fanaticism speeds the attacks\n");
     return 0;
 } catch (const std::exception& error) {
     std::fprintf(stderr, "%s\n", error.what());
