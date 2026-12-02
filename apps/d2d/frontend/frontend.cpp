@@ -280,17 +280,7 @@ void render_charselect(std::vector<std::uint8_t>& framebuffer,
         blit_sprite(framebuffer, sprite.frame(0, 4), pal, kScrollX, rec_top(thumb_bottom, kScrollArrow));
     }
 
-    if (scene.saves.empty()) {
-        // Empty-list placeholder text — centred on the panel.
-        constexpr const char* empty1 = "NO CHARACTERS YET";
-        constexpr const char* empty2 = "click CREATE NEW CHARACTER to start";
-        const int width1 = scene.font.measure(empty1);
-        const int width2 = scene.font.measure(empty2);
-        scene.font.draw_tinted(framebuffer, kScreenWidth, kScreenHeight, pal, int(kScreenWidth)/2 - width1/2, 260,
-                           empty1, 255, 208, 80);
-        scene.font.draw_tinted(framebuffer, kScreenWidth, kScreenHeight, pal, int(kScreenWidth)/2 - width2/2, 280,
-                           empty2, 200, 200, 200);
-    }
+    // No saves: the panel stays empty. FUN_0043ae30 adds no text for an empty list and FUN_004380f0 draws only saves.
 
     // Buttons. TallButtonBlank is single-piece 168x60 (frames 0/1 for
     // normal/pressed); the medium OK/EXIT chrome uses blit_button_chrome.
