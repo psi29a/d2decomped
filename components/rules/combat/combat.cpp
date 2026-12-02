@@ -1109,6 +1109,7 @@ Blow player_blow(const Fighter& attacker, const Target& struck, int clvl, Rng& r
     // the life stat takes it as is (0057c852): the whole points go in `damage`, the part under a point in `frac`.
     const std::int64_t rolled_fine = target.paired(std::max<std::int64_t>(damage, 0) + std::int64_t(swing.flat) * 256);
     blow.phys = int(rolled_fine >> 8);
+    if (player) blow.phys_raw_fine = int(rolled_fine);   // what a state's absorb takes from first (event 0xb, 0x57c2fc), the reduction after
     // A player's flat reduction (stat 34) comes off before its percent, a field left under 0 kept (FUN_0057bf80).
     const int signed_fine = player && target.dr_flat > 0 ? reduce_fine_signed(int(rolled_fine), target.res[0], target.dr_flat)
                                                           : resisted_fine(int(rolled_fine), target.res[0]);
@@ -1147,10 +1148,20 @@ Blow player_blow(const Fighter& attacker, const Target& struck, int clvl, Rng& r
     const auto share = [&](int pct) { return int(target.paired(rolled * pct / 100)); };
     int elem = conv > 0 && swing.conv_type != 3 ? elem_res(int(target.paired(conv) >> 8), target.res[std::size_t(kRes[swing.conv_type])]) : 0;
     int marking = swing.conv_type != 4 ? elem : 0;                 // what FUN_0057ce30 sees: the record's fire / lightning / cold / poison, not magic (+0x20)
-    const int fire_share = elem_res(share(swing.fire_pct), target.res[2]), ltng_share = elem_res(share(swing.ltng_pct), target.res[3]);
-    elem += fire_share + ltng_share;
-    marking += fire_share + ltng_share;
-    if (const int cold = elem_res(share(swing.cold_pct), target.res[4]); cold > 0) { elem += cold; marking += cold; blow.chill_ticks = resisted(std::max(swing.cold_len, 1), target.res[4]); }
+    // On a player the share and the gear's roll are one field: FUN_0057b420 writes the share in the record's fire /
+    // lightning / cold (+0x10 / +0x1c / +0x24), FUN_0057b7d0 adds the gear's roll to it (FUN_0057a8e0 takes the field,
+    // 0x57b940..0x57b9b5), and FUN_0057c1e0 pairs and reduces each field once (MDR, then the resistance).
+    const bool one_field = player && !swing.missile;
+    const std::array<int, 3> share_whole = { rolled * swing.fire_pct / 100, rolled * swing.ltng_pct / 100, rolled * swing.cold_pct / 100 };
+    std::array<std::int64_t, 3> player_field{};                    // fire, lightning, cold before the pair, 256ths
+    if (one_field) {
+        for (std::size_t element = 0; element < player_field.size(); ++element) player_field[element] = std::int64_t(share_whole[element]) << 8;
+    } else {
+        const int fire_share = elem_res(share(swing.fire_pct), target.res[2]), ltng_share = elem_res(share(swing.ltng_pct), target.res[3]);
+        elem += fire_share + ltng_share;
+        marking += fire_share + ltng_share;
+        if (const int cold = elem_res(share(swing.cold_pct), target.res[4]); cold > 0) { elem += cold; marking += cold; blow.chill_ticks = resisted(std::max(swing.cold_len, 1), target.res[4]); }
+    }
     // A missile's elements are its record's (missile_record), each rolled once in 256ths on the missile's
     // seed (FUN_005a8910: none unless both ends are over 0, low + rand(the gap)), the resistance less the
     // pierce (FUN_0057be00, at least -100) on the fine value: the part under a point goes in `frac`.
@@ -1210,6 +1221,10 @@ Blow player_blow(const Fighter& attacker, const Target& struck, int clvl, Rng& r
         const int element_roll = physical_rng.range(elo, ehi);
         if (element == 2 && element_roll > 0) blow.chill_ticks = std::max(blow.chill_ticks, resisted(fighter.cold_len, target.res[4]));   // the length less cold resist too (FUN_0057c1e0)
         // On a player each field stays in 256ths through the pair's 17 % and the reduction (FUN_0057c1e0), the part under a point in `frac`.
+        if (one_field && element < 3) {
+            player_field[std::size_t(element)] += std::int64_t(element_roll) << 8;
+            continue;
+        }
         if (player && element != 3) {
             const int dealt = elem_res_fine(int(target.paired(std::int64_t(element_roll) << 8)), target.res[std::size_t(kRes[element])]);
             elem += dealt >> 8;
@@ -1221,6 +1236,14 @@ Blow player_blow(const Fighter& attacker, const Target& struck, int clvl, Rng& r
         if (element == 3) { blow.poison = element_damage; blow.poison_ticks = std::max(fighter.poison_len, 1); continue; }
         elem += element_damage;
         if (element != 4) marking += element_damage;
+    }
+    for (std::size_t element = 0; element < player_field.size() && one_field; ++element) {
+        if (player_field[element] <= 0) continue;
+        const int dealt = elem_res_fine(int(target.paired(player_field[element])), target.res[std::size_t(kRes[element])]);
+        elem += dealt >> 8;
+        blow.frac += dealt & 255;
+        marking += dealt;
+        if (element == 2 && share_whole[2] > 0 && dealt > 0) blow.chill_ticks = std::max(blow.chill_ticks, resisted(std::max(swing.cold_len, 1), target.res[4]));
     }
     if (conv > 0 && swing.conv_type == 3) {
         const int ticks = std::max(fighter.poison_len, 50);
@@ -1249,14 +1272,13 @@ Blow player_blow(const Fighter& attacker, const Target& struck, int clvl, Rng& r
     if (blow.bleed) blow.bleed_fine = open_wounds_fine(clvl, target.special);
     blow.knockback = fighter.knockback || swing.knockback;
     blow.stun_ticks = std::min(stun, 250);
-    const int fraction = blow.frac + crushing_fine;                // the physical's part under a point and the crush, in 256ths
-    blow.damage = phys + elem + (fraction >> 8);
-    blow.frac = fraction & 255;
-    if (under < 0) {                                               // a player's fields under 0 lower the total, clamped once (0057c852)
-        const std::int64_t total = std::max<std::int64_t>((std::int64_t(blow.damage) << 8) + blow.frac + under, 0);
-        blow.damage = int(total >> 8);
-        blow.frac = int(total & 255);
-    }
+    // The record's total (the fields, a player's under 0 summed in) is clamped once (0057c852); the crush is no part of it
+    // (FUN_005bffc0 takes the life itself), so it comes on after the clamp.
+    std::int64_t total = (std::int64_t(phys + elem) << 8) + blow.frac;
+    if (under < 0) total = std::max<std::int64_t>(total + under, 0);
+    total += crushing_fine;
+    blow.damage = int(total >> 8);
+    blow.frac = int(total & 255);
     blow.crush_fine = crushing_fine;
     blow.elemental = marking > 0 || blow.poison > 0;
     return blow;

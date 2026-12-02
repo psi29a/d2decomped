@@ -419,7 +419,15 @@ the state-list owner needed to credit a later poison kill.
   fire, lightning, cold and magic before the percents, the elements kept in
   256ths, a field under 0 summed; Crushing Blow's divisor 10, `FUN_005bffc0`
   0x5c003c) and `rules::player_blow`. V: `tools/emu/pvp_reduce.py`, 4000
-  records, 0 differ (2026-12-02; `test_pvp --reduce`).
+  records, 0 differ (2026-12-02; `test_pvp --reduce`). Vengeance's share and
+  the gear's element are one field: `FUN_0057b420` writes the share in the
+  record's fire / lightning / cold, and `FUN_0057b7d0` passes that field to
+  `FUN_0057a8e0` (0x57b940..0x57b9b5), which adds the gear's roll to it, so
+  the pair and MDR come off the sum once (`player_blow`, `test_pvp`). The
+  crush is not in the record's total (above): the total is clamped at 0
+  first, the crush's life after it. A player's record keeps its physical
+  before the reduction (`Blow::phys_raw_fine`, `Taken::raw`), which Bone
+  Armor and Energy Shield take from first (event 0xb, 0x57c2fc).
   d2d: the prime-evil pairs in `rules::monster_blow`; the hireling on a
   boss as `Target::pair_pct` (`Fight::merc_target`: the merc's swings
   and missiles), DifficultyLevels HireableBossDamagePercent 50 / 35 / 25.

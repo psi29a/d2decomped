@@ -86,11 +86,16 @@ def read(path):
 
 def compare(cases, game, d2d):
     expected, actual = read(game), read(d2d)
+    for name, results in (("game", expected), ("d2d", actual)):
+        missing, extra = set(cases) - set(results), set(results) - set(cases)
+        if missing or extra or not cases:
+            print(f"{name}: {len(results)} results for {len(cases)} cases ({len(missing)} missing, {len(extra)} not a case)")
+            return 1
     differ = [index for index in expected if expected[index] != actual.get(index)]
     for index in differ[:20]:
         print(f"{index}: case {cases[index]} game {expected[index]} d2d {actual.get(index)}")
     print(f"{len(expected)} cases, {len(differ)} differ")
-    return 1 if differ or len(expected) != len(actual) else 0
+    return 1 if differ else 0
 
 
 def main():
