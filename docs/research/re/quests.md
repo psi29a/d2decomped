@@ -782,8 +782,9 @@ sites, read in game.exe, all pass flag 1: the Moldy Tome's message heard
 (`FUN_00595010`: into level 0x14 log 3 or 4, into 0x19 log 2) and the
 kill's timer (0x5954c0, state 5: log 0xd); the dead `FUN_00595160` isn't
 ported. Each goes to a player unless done (bit 0; bit 15 isn't read) without bit 13 / 14
-(`FUN_00594830`; `tools/emu/quest_log_sends.py`). a2q2, a3q2 and a4q1 are still a change in the View's log state (none
-for a repeat or a flag-0 move that changes it, none at a game's first View).
+(`FUN_00594830`; `tools/emu/quest_log_sends.py`). The View's log is what was sent
+(`World::Player::sent_log`): the join's states at a game's first View, then each `ev::QuestNews` that passes
+the act test; a record's log moving with no send leaves it (`tests/game/test_quest_log_as_sent.cpp`).
 
 Act 1's other records' `FUN_00544300` calls, read at each call site in game.exe (the flag is
 the first push, the log EDX; `tests/test_quest_log_sends_act1.cpp`). Each record's callback
