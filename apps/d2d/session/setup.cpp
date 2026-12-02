@@ -145,6 +145,7 @@ auto ClientSession::enter() -> void {
         alert_clocks.clear();                      // ClientSession is reused when a second game starts on the same level
         spark_trail.clear();                       // ... and the trails were the last game's
         alert_level = nullptr;
+        subtitles.clear();                        // the last game's voice lines, keyed by its unit ids
         critters.clear();                         // a new game's map: its own critters
         critters_level = -1;
         critter_rooms.clear();

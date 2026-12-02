@@ -411,6 +411,7 @@ struct Audio {
         menu_paused = false;                     // left from the game menu: step_ducks fades back up
         quest_jingle = quest_jingle_playing = 0;                        // a quest's jingle and hold end with the game
         quest_jingle_at = music_held_until = 0;
+        heard.clear();                           // a voice line not taken yet ends with its game (subtitles)
     }
     // A cinematic over the game: the world's sounds hold until it ends.
     // (Under the paused game menu they fade out instead: menu_paused.)
