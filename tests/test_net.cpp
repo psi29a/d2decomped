@@ -270,7 +270,10 @@ int main() try {
         assert(session);
         const auto step = session->receive(Bytes{ 0xaf, 0x01 }, 0);
         assert(step.to_send[0].size() == d2gs::c2s::kJoinSize && step.to_send[0][0x14] == 10);
-        assert(JoinSession::create(tables, save_of(600))->receive(Bytes{ 0xaf, 0x01 }, 0).to_send[0][0x14] == 0);
+        auto plain = JoinSession::create(tables, save_of(600));
+        assert(plain);
+        const auto plain_step = plain->receive(Bytes{ 0xaf, 0x01 }, 0);
+        assert(plain_step.to_send[0][0x14] == 0);
         const auto said = d2gs::c2s::chat("hi", {}, 10);
         assert(said[0] == 0x15 && said[1] == 1 && said[2] == 10 && said[3] == 'h');
     }
