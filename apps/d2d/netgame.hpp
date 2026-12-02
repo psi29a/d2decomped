@@ -240,7 +240,7 @@ struct NetGame {
     std::vector<Event> events;
     struct Overhead { int type = 0; std::uint32_t id = 0; std::string text; int language = 0; };   // 0x26 type 5: over a unit; +2 its language
     std::vector<Overhead> overheads;
-    struct Phrase { int cls = 0, phrase = 0; };   // another player's Say (0x2c)
+    struct Phrase { int cls = 0, phrase = 0; std::uint32_t id = 0; };   // another player's Say (0x2c): class, phrase, unit id
     std::vector<Phrase> phrases;
     int movie = -1;                            // the cinematic the host asked for (0x61), -1 none
     std::vector<d2d::rules::QuestQuake::Kind> quest_quakes;

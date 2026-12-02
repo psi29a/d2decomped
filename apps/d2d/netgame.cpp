@@ -784,7 +784,7 @@ auto NetGame::handle(const d2d::net::Bytes& packet) -> void {
         break;
     case 0x2c:   // unit sound: +1 type, +2 u32 id, +6 u16 sound; a player's Say (0x19..0x20) plays its class's voice (FUN_004cb9c0)
         if (size >= 8 && packet[1] == 0 && read_u32(packet, 2) != self_id && unsigned(read_u16(packet, 6) - 0x19) < 8)
-            if (const auto speaker = units.find(key(0, read_u32(packet, 2))); speaker != units.end()) phrases.push_back({ speaker->second.cls, read_u16(packet, 6) - 0x19 });
+            if (const auto speaker = units.find(key(0, read_u32(packet, 2))); speaker != units.end()) phrases.push_back({ speaker->second.cls, read_u16(packet, 6) - 0x19, read_u32(packet, 2) });
         break;
     case 0x26:   // chat / overhead: +1 type (1 to all, 2 a whisper, 5 overhead), +10 name\0, the message\0
         if (size >= 12 && packet[1] == 5) {                   // +3 unit type, +4 id (FUN_0049f410)
