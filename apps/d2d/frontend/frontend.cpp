@@ -544,8 +544,10 @@ void render_charcreate(std::vector<std::uint8_t>& framebuffer,
             caption = u16_to_utf8(*found);
         else
             caption = kClassKey[create_ui.selected];
+    } else if (auto found = lookup_string(scene, std::uint16_t(0x1407))) {   // FUN_00435580 0x4355ed: box 0xae's text
+        caption = u16_to_utf8(*found);
     } else {
-        caption = "SELECT HERO CLASS";
+        caption = "Select Hero Class";
     }
     {
         const int width = scene.font.measure(caption);
