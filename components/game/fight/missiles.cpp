@@ -1484,8 +1484,9 @@ auto Fight::area(Missile& missile, float x, float y, int radius, std::uint32_t n
 // aurarange) and HitSubMissile1 at 0x6e2550's 18 offsets; 20
 // (FUN_005ab370, Lightning Fury) HitSubMissile1 from here at up to
 // calc1 monsters within aurarange; 22 (FUN_005add20, Fist of the Heavens)
-// the damage within aurarange of its target, then HitSubMissile1 at
-// each undead in it; 29 (FUN_005abb00, Frozen Orb) HitSubMissile1 in
+// single-target damage on its target unit, then up to sHitPar2 (else calc4)
+// HitSubMissile1 from the missile within sHitPar1 (else aurarange) passing
+// aurafilter (else 0xa683); 29 (FUN_005abb00, Frozen Orb) HitSubMissile1 in
 // every sHitPar1th of 64 directions; 48 (FUN_005ac6d0) HitSubMissile1
 // on toward where it was sent.
 // Immolation's ground fire burns its own row a frame (FUN_0064b100,
@@ -1606,15 +1607,41 @@ auto Fight::burst(Missile& missile, std::uint32_t now_ms, int struck) -> void {
                 break;
             }
             case 22: {
-                const float x = missile.target >= 0 ? monsters[std::size_t(missile.target)].unit.x : missile.x;
-                const float y = missile.target >= 0 ? monsters[std::size_t(missile.target)].unit.y : missile.y;
+                // FUN_005add20 (Fist of the Heavens): needs HitSubMissile1 (0x5add6b), an owner
+                // (FUN_00552fd0, 0x5add79), and a resolved target unit (FUN_00552f60, 0x5adde4).
+                // Applies single-target damage ONLY to that target (FUN_005a89a0 -> FUN_005adcd0,
+                // 0x5ade6c..0x5ade8d), then walks owner's near rooms around the missile's subtile
+                // (0x5addf9..0x5ade0a) via FUN_0056b7e0(check_no_aura=0) -> FUN_005ab630 with
+                // aurafilter (else 0xa683), radius sHitPar1 (else max(aurarange, 1)), and cap
+                // sHitPar2 (else max(calc4, 1)), spawning HitSubMissile1 from the missile.
+                if (!sub) break;
+                const Hero* owner = hero_of(missile.caster);
+                if (!owner || missile.target < 0 || std::size_t(missile.target) >= monsters.size()) break;
+                if (const auto& target = monsters[std::size_t(missile.target)]; target.targetable() && target.align != 2)
+                    strike(missile, std::size_t(missile.target), now_ms);
+                const UnitState& from = missile.by_merc && owner->merc ? owner->merc->unit : owner->player;
                 const int burst_radius = radius(missile_info.hit_par1, skill->aurarange);
-                area(missile, x, y, burst_radius, now_ms);
-                if (sub)
-                    for (std::size_t j = 0; j < monsters.size(); ++j)
-                        if (monsters[j].targetable() && game_data->monsters.types[std::size_t(monsters[j].type)].undead
-                            && std::hypot(monsters[j].unit.x - x, monsters[j].unit.y - y) * 5 <= float(burst_radius))
-                            sub_at(x, y, monsters[j].unit.x - x, monsters[j].unit.y - y);
+                int count = radius(missile_info.hit_par2, skill->calc[3]);
+                std::vector<int> rooms;
+                std::vector<d2d::rules::RoomUnit> units;
+                if (level) {
+                    for (const auto& [room_level, near_room] : near_rooms(*game_data, *level, from.x, from.y))
+                        if (room_level == level) rooms.push_back(near_room);
+                    restamp();
+                    units.reserve(monsters.size());
+                    for (const auto& monster : monsters) units.push_back({ room_of(*level, monster.unit.x, monster.unit.y), monster.alive(), monster.unit.room_stamp });
+                }
+                const int origin_x = int(std::floor(missile.x * 5)), origin_y = int(std::floor(missile.y * 5));
+                const std::uint32_t filter = skill->aura_filter != 0 ? skill->aura_filter : 0xa683;
+                for (const int index : d2d::rules::room_order(units, rooms)) {
+                    if (count <= 0) break;
+                    const auto& monster = monsters[std::size_t(index)];
+                    if (d2d::rules::area_reach(monster.unit.x.subtile() - origin_x, monster.unit.y.subtile() - origin_y, burst_radius)
+                        && filter_takes(filter, monster, from.x, from.y, monster.align == 2)) {
+                        sub_at(missile.x, missile.y, monster.unit.x - missile.x, monster.unit.y - missile.y);
+                        --count;
+                    }
+                }
                 break;
             }
             case 29:
