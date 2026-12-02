@@ -405,28 +405,24 @@ void render_credits(std::vector<std::uint8_t>& framebuffer,
     }
 }
 
+// Each class's step before its draw (FUN_00500480, rules::class_anim_step) on the frame it showed, then the
+// frame it shows now (FUN_005005b0, rules::class_anim_frame): idle and hovered follow the mouse, a step that
+// reached its frames - 2 goes on to the next state from frame 0.
 void advance_char_states(CharCreateUI& create_ui,
                          const Scene& scene,
                          std::uint32_t elapsed_ms) {
     for (std::size_t i = 0; i < 7; ++i) {
         auto& class_ui = create_ui.classes[i];
-        if (class_ui.state == ClassState::Selecting) {
-            const auto& forward = scene.class_anims[i][2];
-            const auto frames = forward.frames_per_direction();
-            const auto elapsed = elapsed_ms - class_ui.state_start_ms;
-            if (frames == 0 || elapsed / kBaseFrameMs >= frames) {
-                class_ui.state = ClassState::Selected;
-                class_ui.state_start_ms = elapsed_ms;
-            }
-        } else if (class_ui.state == ClassState::Deselecting) {
-            const auto& backward = scene.class_anims[i][4];
-            const auto frames = backward.frames_per_direction();
-            const auto elapsed = elapsed_ms - class_ui.state_start_ms;
-            if (frames == 0 || elapsed / kBaseFrameMs >= frames) {
-                class_ui.state = ClassState::Idle;
-                class_ui.state_start_ms = elapsed_ms;
-            }
+        const auto shown_frames = int(scene.class_anims[i][class_ui.state].frames_per_direction());
+        const auto step = d2d::rules::class_anim_step(class_ui.state, class_ui.frame, shown_frames, create_ui.hovered == int(i));
+        class_ui.state = step.state;
+        if (step.restart) {
+            class_ui.state_start_ms = elapsed_ms;
+            class_ui.frame = 0;
         }
+        class_ui.frame = d2d::rules::class_anim_frame(class_ui.state, elapsed_ms - class_ui.state_start_ms,
+                                                      int(scene.class_anims[i][class_ui.state].frames_per_direction()),
+                                                      d2d::rules::kClassAnims[i][class_ui.state].delay);
     }
 }
 
@@ -437,7 +433,7 @@ static int class_under(const CharCreateUI& create_ui, const Scene& scene, const 
     for (int i = 0; i < 7; ++i) {
         const auto position = kClassPos[i];
         const auto& class_ui = create_ui.classes[std::size_t(i)];
-        const auto& anim = scene.class_anims[std::size_t(i)][class_ui.state == ClassState::Idle ? 0 : class_ui.state == ClassState::Selecting ? 2 : class_ui.state == ClassState::Selected ? 3 : 4];
+        const auto& anim = scene.class_anims[std::size_t(i)][class_ui.state];
         if (anim.frames_per_direction() == 0) continue;
         const auto& frame = anim.frame(0, 0);
         const int left = position.x + frame.offset_x, bottom = position.y + frame.offset_y;
@@ -470,17 +466,31 @@ void handle_charcreate_click(CharCreateUI& create_ui,
         create_ui.hardcore = !create_ui.hardcore;
         return;
     }
+    // A class click (FUN_00433bf0, then the control's push, FUN_00500790): refused while any class steps
+    // (d2d_anim_advance returns 0 for fw and bw); else every selected class steps back, and the clicked one steps
+    // forward from hovered and is picked, or, when it was the one picked, nothing is.
     const int picked = create_ui.hovered;
-    if (picked < 0 || create_ui.selected == picked) return;   // clicked selected class → no-op
-    // Deselect old.
-    if (create_ui.selected >= 0) {
-        auto& prev = create_ui.classes[create_ui.selected];
-        prev.state = ClassState::Deselecting;
-        prev.state_start_ms = elapsed_ms;
+    if (picked < 0) return;
+    if (std::ranges::any_of(create_ui.classes, [](const ClassUI& class_ui) {
+            return class_ui.state == d2d::rules::kClassForward || class_ui.state == d2d::rules::kClassBack;
+        }))
+        return;
+    for (auto& class_ui : create_ui.classes)
+        if (class_ui.state == d2d::rules::kClassSelected) {
+            class_ui.state = d2d::rules::kClassBack;
+            class_ui.state_start_ms = elapsed_ms;
+            class_ui.frame = 0;
+        }
+    if (create_ui.selected == picked) {
+        create_ui.selected = -1;
+        return;
     }
     auto& cur = create_ui.classes[std::size_t(picked)];
-    cur.state = ClassState::Selecting;
-    cur.state_start_ms = elapsed_ms;
+    if (cur.state == d2d::rules::kClassIdle || cur.state == d2d::rules::kClassHovered) {
+        cur.state = d2d::rules::kClassForward;
+        cur.state_start_ms = elapsed_ms;
+        cur.frame = 0;
+    }
     create_ui.selected = picked;
     create_ui.expansion = true;   // each pick ticks it again (status |= 0x20)
 }
@@ -509,28 +519,21 @@ void render_charcreate(std::vector<std::uint8_t>& framebuffer,
 
     // Per-class draw (FUN_005005b0): the state's frame at the record's (x, y), each frame's own DC6 offset placing
     // its pixels, then the state's overlay at the same frame in its own draw mode (3 additive: the Sorceress's
-    // and the Necromancer's glow; 5 opaque: the Barbarian's axe, the Paladin's sword). The frame's time is the
-    // state's delay (rules::class_anim_frame).
+    // and the Necromancer's glow; 5 opaque: the Barbarian's axe, the Paladin's sword). advance_char_states
+    // picked the state and the frame.
     for (std::size_t i = 0; i < 7; ++i) {
         const auto& class_ui = create_ui.classes[i];
         const auto position = kClassPos[i];
-        d2d::rules::ClassAnimState state = d2d::rules::kClassIdle;
-        switch (class_ui.state) {
-        case ClassState::Idle:        state = d2d::rules::kClassIdle; break;
-        case ClassState::Selecting:   state = d2d::rules::kClassForward; break;
-        case ClassState::Selected:    state = d2d::rules::kClassSelected; break;
-        case ClassState::Deselecting: state = d2d::rules::kClassBack; break;
-        }
-        const auto& entry = d2d::rules::kClassAnims[i][state];
-        const auto& spr = scene.class_anims[i][state];
-        const auto frames = spr.frames_per_direction();
-        if (frames == 0) continue;
-        const auto frame_index = std::uint32_t(d2d::rules::class_anim_frame(state, elapsed_ms - class_ui.state_start_ms, int(frames), entry.delay));
+        const auto& spr = scene.class_anims[i][class_ui.state];
+        const auto frame_index = std::uint32_t(class_ui.frame);
+        if (spr.frames_per_direction() <= frame_index) continue;
         blit_at_anchor(framebuffer, spr.frame(0, frame_index), pal, position.x, position.y);
-        const auto& overlay = scene.class_overlays[i][state];
+        const auto& overlay = scene.class_overlays[i][class_ui.state];
         if (overlay.frames_per_direction() <= frame_index) continue;
-        if (entry.overlay_mode == 3) blit_additive(framebuffer, overlay.frame(0, frame_index), pal, &scene.fechar_pl2, position.x, position.y);
-        else blit_at_anchor(framebuffer, overlay.frame(0, frame_index), pal, position.x, position.y);
+        if (d2d::rules::kClassAnims[i][class_ui.state].overlay_mode == 3)
+            blit_additive(framebuffer, overlay.frame(0, frame_index), pal, &scene.fechar_pl2, position.x, position.y);
+        else
+            blit_at_anchor(framebuffer, overlay.frame(0, frame_index), pal, position.x, position.y);
     }
 
     // Selected class name — big warm-gold caption above the panel area.

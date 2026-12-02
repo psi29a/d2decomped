@@ -60,6 +60,16 @@ their last frame, the others loop over all but the last (`% (frames -
 (`test_class_anim`); `tools/emu/class_anims.py` diffs the table with
 game.exe's records.
 
+Before each draw `FUN_00500480` steps the state on the frame last shown:
+idle (0) and hovered (1, nu2) follow the hit test (`FUN_005003a0`) with
+no restart; fw (2) becomes nu3 (3), and bw (4) hovered, once that frame
+reaches frames - 2, from frame 0 and the tick now. A click
+(`FUN_00433bf0`) is refused while any class is in fw or bw
+(`d2d_anim_advance` returns 0); otherwise every nu3 class goes to bw, and
+the push (`FUN_00500790`) takes the clicked class from hovered to fw; a
+click on the picked class leaves none picked (`DAT_0070cb80` -1). d2d:
+`rules::class_anim_step`, `advance_char_states`, `handle_charcreate_click`.
+
 ## String precedence — patch → expansion → base
 
 D2 resolves any TBL key (or ID) through three files in strict order:
