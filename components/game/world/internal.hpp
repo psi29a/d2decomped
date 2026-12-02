@@ -16,4 +16,8 @@ void grow_states(std::vector<UnitState>& states, const Level& level);
 // A blast's damage taken: life under one point after it is 0.
 void take_blast(std::int64_t& life, int taken);
 
+// A fire blast's damage and gear fire absorb (FUN_005dfa00 type 1 -> FUN_0057c1e0 -> FUN_0057c6c0):
+// MDR before fire resist, % absorb (capped at 40%) and flat absorb, heal-before-damage capped at max_life.
+void take_fire_blast(std::int64_t& life, std::int64_t max_life, int damage, int mdr, int fire_res, int abs_pct, int abs_flat);
+
 }  // namespace d2d::game

@@ -61,6 +61,22 @@ void take_blast(std::int64_t& life, int taken) {
     if (life < 256) life = 0;
 }
 
+// A fire blast's damage and gear fire absorb (FUN_005dfa00 type 1 -> FUN_0057c1e0 -> FUN_0057c6c0):
+// MDR (stat 35 << 8) before fire resist (stat 39, clamped to [-100, 100]), then % absorb (capped at 40%)
+// and flat absorb (FUN_0057bf10); FUN_0057a980 heals the absorbed total capped at max_life BEFORE
+// subtracting the damage total from life, and life under one point after it is 0.
+void take_fire_blast(std::int64_t& life, std::int64_t max_life, int damage, int mdr, int fire_res, int abs_pct, int abs_flat) {
+    if (life < 256 || damage <= 0) return;
+    const int clamped_res = std::clamp(fire_res, -100, 100);
+    const int fine = d2d::rules::elemental_fine(damage, mdr << 8, clamped_res, true, abs_pct, abs_flat);
+    const int took = d2d::rules::elemental_took(damage, mdr << 8, clamped_res, true, abs_pct, abs_flat);
+    if (took > 0) life = std::min(life + std::int64_t(took), max_life);
+    if (fine > 0) {
+        life -= fine;
+        if (life < 256) life = 0;
+    }
+}
+
 // Operating a shrine (FUN_00583c70: its Shrines.txt effect) or a chest
 // (FUN_00585f60 / FUN_00585b90: it opens, its act's chest treasure class
 // drops at the area level).
@@ -153,10 +169,12 @@ auto World::operate(int npc_index, std::uint32_t now_ms, int force ) -> void {  
             if (operated.contains({ level, npc_index })) return;
             const auto& fighter = actor->player_combat;
             auto& life = actor->character.stats.values[d2d::d2s::kLife];
+            const auto max_life = actor->character.stats.values[d2d::d2s::kMaxLife];
             for (int kind = 0; kind < 2; ++kind) {
                 const int damage = blast(object, actor->player.x, actor->player.y, 2, life, int(actor->character.stats.get(kLevel)),
                                          int(actor->character.stats.get(kDex) + actor->psum[kDex]), fighter.defense);
-                take_blast(life, kind ? d2d::rules::blast_taken(damage, fighter.mdr, fighter.res[0]) : d2d::rules::blast_taken(damage, fighter.dr_flat, fighter.dr_pct));
+                if (kind != 0) take_fire_blast(life, max_life, damage, fighter.mdr, fighter.res[0], fighter.absorb_pct[0], fighter.absorb_flat[0]);
+                else take_blast(life, d2d::rules::blast_taken(damage, fighter.dr_flat, fighter.dr_pct));
                 actor->struck_by = { 2, object.object_id };
             }
             operated[{ level, npc_index }] = now_ms;
@@ -876,7 +894,10 @@ auto World::explode(int npc_index, std::uint32_t now_ms) -> void {
         // anyone come in since is ahead of all. Keys: a unit's room_stamp x 2; a group barrel one
         // past its room's newest preset monster still there (else one short of its oldest
         // populate monster); a preset barrel 0.
-        auto nearby = [&](float x, float y, float subtiles) { return std::hypot(x - barrel.x, y - barrel.y) * 5 <= subtiles; };
+        // FUN_00584240 tests each player/monster with FUN_00641890(unit, &barrel_pos, 3): integer-subtile dx^2 + dy^2 <= 9.
+        const auto subtile = [](float cells) { return int(std::floor(cells * 5)); };
+        const int barrel_x = subtile(barrel.x), barrel_y = subtile(barrel.y);
+        auto nearby = [&](float x, float y, int subtiles) { return d2d::rules::area_reach(subtile(x) - barrel_x, subtile(y) - barrel_y, subtiles); };
         const int room = room_of(*level, barrel.x, barrel.y);
         const auto in_room = [&](float x, float y) { return level->rooms.empty() || room_of(*level, x, y) == room; };
         enum class Kind { player, merc, pet, monster, other_barrel };
@@ -945,9 +966,9 @@ auto World::explode(int npc_index, std::uint32_t now_ms) -> void {
                 if (!pet.monster.alive() || pet.monster.mode == "DD" || !nearby(pet.monster.unit.x, pet.monster.unit.y, 3)) break;
                 Player* const was = actor;
                 act_as(*entry.player);
-                const auto target = pet.monster.target(*game_data);
+                const auto pet_fighter = fight.pet_foe(pet).fighter;
                 const int damage = d2d::rules::blast_taken(blast(barrel, pet.monster.unit.x, pet.monster.unit.y, game_data->monsters.types[std::size_t(pet.monster.type)].size,
-                                                                 pet.monster.life_fine(), pet.monster.stats.level, 0, pet.monster.stats.armor_class), 0, target.res[0]);
+                                                                 pet.monster.life_fine(), pet.monster.stats.level, 0, pet_fighter.defense), 0, pet_fighter.dr_pct);
                 fight.pet_hurt(pet, damage >> 8, now_ms, 0, false, damage & 0xff);
                 act_as(*was);
                 break;
@@ -955,9 +976,9 @@ auto World::explode(int npc_index, std::uint32_t now_ms) -> void {
             case Kind::monster: {
                 auto& monster = fight.monsters[entry.index];
                 if (!monster.alive() || monster.mode == "DD" || !nearby(monster.unit.x, monster.unit.y, 3)) break;
-                const auto target = monster.target(*game_data);
+                const auto target = fight.target_of(entry.index);
                 const int damage = d2d::rules::blast_taken(blast(barrel, monster.unit.x, monster.unit.y, game_data->monsters.types[std::size_t(monster.type)].size,
-                                                                 monster.life_fine(), monster.stats.level, 0, monster.stats.armor_class), 0, target.res[0]);
+                                                                 monster.life_fine(), monster.stats.level, 0, target.armor_class), 0, target.res[0]);
                 if (hurt(*game_data, monster, damage >> 8, now_ms, damage & 0xff)) fight.killed(entry.index, now_ms);
                 break;
             }
