@@ -1324,7 +1324,7 @@ auto Fight::skill_missile_hits(Missile& missile, std::size_t monster_index, std:
 // the player as -2 - 2 x Hero::id, which no monster index is.
 // A NextHit row puts justhit on the player as on a monster (FUN_005adb00, Hero::just_hit_until) and passes
 // them by till it ends. An area row (hit functions 1, 2, 4, 9, 13, 20) strikes the player and goes off
-// where it is, as at a monster; 47 (Molten Boulder) goes off only on a large monster, so it strikes the
+// where it is, as at a monster (1 and 13 with no blow of their own: the area takes the player in); 47 (Molten Boulder) goes off only on a large monster, so it strikes the
 // player and rolls on. The burst's walk takes hostile players too (area).
 // ponytail: the support rows (7, 17, 18, 21) and those passing over units pass a player by; a shrine's or
 // the merc's missile strikes no player.
@@ -1338,6 +1338,13 @@ auto Fight::player_missile_hits(Missile& missile, Hero& struck, std::uint32_t no
             struck.just_hit_until = now_ms + std::uint32_t(std::max(missile.info->next_delay, 1)) * 40;
         } else if (missile.info->last_unit_rule() && missile.last_hit == key) return false;
         if (missile.skill >= 0 && !game_data->skills.get(missile.skill)) return true;
+        // 1 (FUN_005a9a70) and 13 (FUN_005aa8b0) go off here, the area taking in the player, as on a monster.
+        if (missile.info->hit_func == 1 || missile.info->hit_func == 13) {
+            missile.last_hit = key;
+            missile.last_hit_ms = now_ms;
+            burst(missile, now_ms);
+            return true;
+        }
         missile_on_player(missile, struck, now_ms, 0, nullptr, true);
         missile.last_hit = key;
         missile.last_hit_ms = now_ms;
