@@ -3,7 +3,7 @@
 
 Run: cd tools/emu && .venv/bin/python sbmp_table_call.py --exe /path/to/game.exe --mutation-check
 
-# gaps-runs: FUN_006c7900 FUN_006c7920
+# gaps-runs: FUN_006c7900 FUN_006c7920 FUN_006c7940
 
 Each twin (T45–T47) is a stdcall wrapper, `ret 0xc`, with three stack
 arguments (a0, a1, a2).  It reads a0 = [ebp+8], a1 = [ebp+0xc], a2 =
@@ -39,6 +39,7 @@ M32 = 0xFFFFFFFF
 TWINS = [
     (0x6C7900, "sbmp_table_call_1", 0x6FCDC0),
     (0x6C7920, "sbmp_table_call_2", 0x6FCFC0),
+    (0x6C7940, "sbmp_table_call_3", 0x6FD1C0),
 ]
 
 
