@@ -34,26 +34,44 @@ caller" rows were byte-scanned and are in [stubs.md](stubs.md).
 item's footprint covers at the hover cell (`FUN_0063b9d0`; the cell in
 `DAT_00721e4c` / `DAT_00721e50`), then (each send also checks
 `FUN_004c2240` and `FUN_00486d10`; the senders are `FUN_004786a0` and
-`FUN_00478700`, opcode in CL):
+`FUN_00478700`, opcode in CL).
+
+`FUN_0063b9d0` reads the footprint only from a cell not left of or above
+the grid, row by row: a cell past the right edge ends that row, one past
+the bottom ends the read (`0x63ba98`, `0x63bab6`). An item counts when it
+isn't the one counted last, and one that is ends that row's read
+(`0x63bad3`): an item two rows tall hides what lies right of it on its
+second row. It returns whether the footprint fits: in the grid, no item.
+`FUN_0063bb20` passes only a footprint wholly in the grid (its row and column
+sums against the grid), reads its cells row by row (with flag 1 the first
+`box ` ends the read), and refuses more than one item.
 
 | Covers | Test | Sends | Where |
 |---|---|---|---|
 | two or more | one is a cube: `FUN_0063bb20` with flag 1 stops at the first `box ` (0x20786f62), row by row | the cube's row below | `0x4903c2` |
 | one | `FUN_0062c850` (it stacks) | 0x21 {held, target} | `0x490439` |
 | one | `FUN_004843e0` (a free socket) | 0x28 | `0x4904a7` |
-| one | held type 0x16 and target type 0x12 (`FUN_00629bb0`), one book kind (`FUN_00627f80`) | 0x29 | `0x49054d` |
+| one | held type 0x16 and target type 0x12 (`FUN_00629bb0`), one book kind (`FUN_00627f80`); not the tome's room, so a full one is asked and the host refuses | 0x29 | `0x49054d` |
 | one | the target is a cube, and `FUN_0063b850` finds the held item room on page 3 | 0x2a {held, cube} | `0x4905f2` |
 | one | the target is a cube without room | nothing; `FUN_004cb9c0` with 0x13 (the class's "impossible") | `0x490608` |
-| one | anything else | 0x1f {held, target, x, y} | `0x490693` |
+| one | anything else, `FUN_0063bb20` with flag 0 passing | 0x1f {held, target, x, y} | `0x490693` |
+| one | anything else, `FUN_0063bb20` refusing | nothing | `0x49064b` |
 | none (or two or more, no cube) | a cube held over the cube's grid (page 3) | nothing | `0x4906cb` |
-| none (or two or more, no cube) | else | 0x18 at the cell `FUN_00486bd0` gives | `0x49073e` |
+| none (or two or more, no cube) | `FUN_0063b9d0` again at the cell `FUN_00486bd0` gives: it fits | 0x18 | `0x49073e` |
+| none (or two or more, no cube) | it doesn't fit | nothing | `0x49071d` |
 
 After a send the client plays a dropsound through `FUN_004c1d60`, which
 reads the Items row's `+0x124` (a unique's UniqueItems `+0x84` or a set
 item's SetItems `+0x82` instead, when above 0) of the item in ECX: the held item's after 0x18, 0x1f and 0x21 (`0x490750`),
 the target's after 0x28, 0x29 and 0x2a (`0x4904b5`, `0x49055b`,
 `0x490600`; for 0x2a the cube's). d2d: `rules::held_on_grid` (the
-table), `apps/d2d/items/cursor.cpp` (the commands), `tests/test_held_drop.cpp`.
+table, `FUN_0063b9d0` and `FUN_0063bb20` as above), `apps/d2d/items/cursor.cpp`
+(the commands), `tests/test_held_drop.cpp`. **Verified** against game.exe:
+`tools/emu/held_drop.py` runs `FUN_0048ffe0` with those two, the grid ids and
+the cube's room search for real (20000 cases, 0 differences, 2026-12-03;
+1000 frozen in `tests/held_drop_cases.inc`); its `cursor` mode shows
+`FUN_004c2650` (S->C 0x9c action 1) setting the cursor whether it held an
+item or not (`FUN_0063c180`, `0x4c26cc`).
 
 ## ItemMode.cpp
 

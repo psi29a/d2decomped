@@ -49,7 +49,10 @@ constexpr bool death_makes_corpse(int corpses) { return unsigned(corpses) <= 15;
 int corpse_to_save(const Tables& tables, const std::vector<const std::vector<d2d::d2s::Item>*>& corpses, const std::string& npc_id,
                    const d2d::d2s::Header& header, int reduced);
 
-// A scroll's tome (Books.txt pairs tsc / tbk, isc / ibk) for `scroll`: true when `book` is one with room.
+// A scroll's tome (Books.txt pairs tsc / tbk, isc / ibk): `book` is the one for `scroll`.
+bool tome_of(const d2d::d2s::Item& scroll, const d2d::d2s::Item& book);
+
+// tome_of, and `book` stored with room.
 bool tome_takes(const Tables& tables, const d2d::d2s::Item& scroll, const d2d::d2s::Item& book);
 
 int belt_box(const Tables& tables, const std::vector<d2d::d2s::Item>& items, const d2d::d2s::Item& item, int boxes);
@@ -155,16 +158,17 @@ bool put_in_cube(const Tables& tables, std::vector<d2d::d2s::Item>& items, std::
 // its own). Nothing in the hand: nothing happens.
 void put_back_held(std::vector<d2d::d2s::Item>& items, std::optional<d2d::d2s::Item>& held, const d2d::d2s::Item* host_copy);
 
-// A left click with `held` on grid `panel`, its top-left cell at (col,
-// row): what the client asks for, by the stored items its footprint covers
-// there. `target` the item it goes onto or into (kPlace, kNone: -1);
+// A left click with `held` on grid `panel` (cols x rows), its top-left cell
+// at (col, row): what the client asks for, by the stored items its footprint
+// covers there. `target` the item it goes onto or into, for kPlace the one a swap
+// picks up (-1: none, and for kNone);
 // kCubeFull is a cube without room (the hero's "impossible").
 struct HeldDrop {
     enum Kind { kPlace, kStack, kSocket, kTome, kCube, kCubeFull, kNone } kind = kPlace;
     int target = -1;
 };
 HeldDrop held_on_grid(const Tables& tables, const std::vector<d2d::d2s::Item>& items, const d2d::d2s::Item& held,
-                      int panel, int col, int row, int cube_cols, int cube_rows);
+                      int panel, int cols, int rows, int col, int row, int cube_cols, int cube_rows);
 
 // Does the held stack join `target` (a Stackable base and stacks_with)?
 bool stack_takes(const Tables& tables, const d2d::d2s::Item& held, const d2d::d2s::Item& target);

@@ -39,7 +39,7 @@ CursorClick item_cursor_command(const Scene& scene, const std::vector<d2d::d2s::
             const int col = int(std::floor((float(mouse_x - layout->grid_x) - float((width - 1) * layout->box_w) / 2.f) / float(layout->box_w)));
             const int row = int(std::floor((float(mouse_y - layout->grid_y) - float((height - 1) * layout->box_h) / 2.f) / float(layout->box_h)));
             using Drop = d2d::rules::HeldDrop;
-            const auto drop = d2d::rules::held_on_grid(tables, items, *held, panel, col, row, scene.cube_layout.cols, scene.cube_layout.rows);
+            const auto drop = d2d::rules::held_on_grid(tables, items, *held, panel, layout->cols, layout->rows, col, row, scene.cube_layout.cols, scene.cube_layout.rows);
             switch (drop.kind) {
                 case Drop::kPlace: return { true, cmd::ToGrid{ panel, col, row } };
                 case Drop::kStack: return { true, cmd::Stack{ drop.target } };
