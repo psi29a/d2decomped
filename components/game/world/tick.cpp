@@ -165,25 +165,28 @@ auto World::greet_sound(const Npc& npc, int kind) -> int {
 // walks the frame's bucket from its head, and FUN_005416b0 puts a timer at
 // the tail (game-frontier.md "The event lists"), so each draw of the object
 // seed falls to the fissure filed first, not the first in the level's list.
-// ponytail: where the frame's object timers fall against the commands, the walks'
-// operates and the rooms coming up (FUN_0052d870's order) isn't matched (d2d:
-// before the commands), and another level's fissures wait for a player there.
-auto World::fissure_frame(std::uint32_t now_ms) -> void {
-        const auto in_play = fight.spawning.levels.find(level);
+// They come after the frame's commands and the players' and monsters' turns:
+// the server loop dispatches every queued packet (FUN_0052cfe0 -> FUN_0053f3d0
+// -> FUN_0054d750) before the frame (FUN_0052fc20 -> FUN_0052d870), whose
+// FUN_005414d0 runs the objects' class (3) after the players' (0) and the
+// monsters' (1), so an operate's draw of the object seed (a walk's arrival, a
+// click) goes first. A level over the edge with rooms in play runs its own.
+auto World::fissure_frame(const Level& fissure_level, std::vector<UnitState>& states, bool kept, std::uint32_t now_ms) -> void {
+        const auto in_play = fight.spawning.levels.find(&fissure_level);
         const auto room_up = [&](const Npc& fissure_npc) {
-            if (in_play == fight.spawning.levels.end()) return true;
+            if (in_play == fight.spawning.levels.end()) return kept;
             const auto& up_rooms = in_play->second.rooms_up;
-            const int room = room_of(*level, fissure_npc.x, fissure_npc.y);
+            const int room = room_of(fissure_level, fissure_npc.x, fissure_npc.y);
             return room < 0 || (std::size_t(room) < up_rooms.size() && up_rooms[std::size_t(room)]);
         };
         std::vector<std::pair<std::uint64_t, std::size_t>> due;   // (filed, its index) of each eruption due now
-        for (std::size_t index = 0; index < level->npcs.size() && index < npc_states.size(); ++index) {
-            const auto& npc = level->npcs[index];
+        for (std::size_t index = 0; index < fissure_level.npcs.size() && index < states.size(); ++index) {
+            const auto& npc = fissure_level.npcs[index];
             if (npc.erupts < 0) continue;
-            if (!fissures.contains(std::pair{ level, int(index) }) && !room_up(npc)) continue;
-            auto [entry, fresh] = fissures.try_emplace({ level, int(index) });
+            if (!fissures.contains(std::pair{ &fissure_level, int(index) }) && !room_up(npc)) continue;
+            auto [entry, fresh] = fissures.try_emplace({ &fissure_level, int(index) });
             auto& fissure = entry->second;
-            auto& state = npc_states[index];
+            auto& state = states[index];
             if (fresh) {
                 fissure.next_ms = now_ms + std::uint32_t(npc.erupts) * kTickMs;
                 fissure.filed = ++timers_filed;
@@ -196,9 +199,9 @@ auto World::fissure_frame(std::uint32_t now_ms) -> void {
         }
         std::ranges::sort(due);
         for (const auto& [filed, index] : due) {
-            const auto& npc = level->npcs[index];
-            auto& fissure = fissures[{ level, int(index) }];
-            auto& state = npc_states[index];
+            const auto& npc = fissure_level.npcs[index];
+            auto& fissure = fissures[{ &fissure_level, int(index) }];
+            auto& state = states[index];
             if (state.mode == "OP") { fissure.stopped = true; continue; }
             const std::uint32_t at_ms = fissure.next_ms;
             fissure.next_ms = at_ms + std::uint32_t(fight.spawning.objects.next() % 250 + 25) * kTickMs;
@@ -570,7 +573,6 @@ auto World::tick_level(std::span<const Order> orders, std::uint32_t now_ms, std:
             }
             entry = back ? operated.erase(entry) : std::next(entry);
         }
-        fissure_frame(now_ms);
         object_events_frame(now_ms);
         slime_doors_on(now_ms);
         for (const auto& [key, door] : doors)                  // doors in the mode they were left in
@@ -925,6 +927,9 @@ auto World::tick_level(std::span<const Order> orders, std::uint32_t now_ms, std:
         for (const auto& player : players) before_fight.emplace_back(player->player.x, player->player.y);
         fight.world(in_moor, now_ms, elapsed, crowd);
         leash(before_fight);
+        fissure_frame(*level, npc_states, true, now_ms);         // the objects' timers after the commands and the fight
+        for (const auto& neighbour : level->nearby)
+            if (const auto found = other_npcs.find(neighbour.level); found != other_npcs.end()) fissure_frame(*neighbour.level, found->second, false, now_ms);
         open_barricades();                                       // the fight's kills, before a warp or portal below moves `level`
         den_count(now_ms);                                       // the killers' credit, then their party's (den_count)
         each_player([&](Player& player) {

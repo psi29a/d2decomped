@@ -35,7 +35,10 @@ type (`0x6e0b9c`): player 0, monster 1, object 3, missile 2, item 4, so a
 missile's events run before a monster's. A timed node goes at its bucket's
 tail (`FUN_005416b0`: `+0x20` the old tail), so a bucket runs in filing
 order. d2d: a pet's regeneration after the frame's hits (`Fight::pets_regen`); a frame's
-fissure eruptions in filing order (`World::fissure_frame`, `tests/game/test_fissure_eruptions.cpp`).
+fissure eruptions in filing order, after the frame's commands (the server loop's `FUN_0052cfe0` dispatches
+every queued packet before `FUN_0052fc20` runs the frame) and the players' and monsters' turns (classes 0
+and 1 before 3), so an operate's draw of the object seed comes first (`World::fissure_frame`,
+`tests/game/test_fissure_eruptions.cpp`).
 
 ## Rows in address order
 
