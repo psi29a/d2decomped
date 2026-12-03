@@ -6,6 +6,7 @@
 #include "scene.hpp"
 
 #include <colour_text.hpp>
+#include <font.hpp>
 #include <language.hpp>
 
 #include <algorithm>
@@ -18,7 +19,8 @@
 namespace d2d::client {
 
 int draw_colour_text(std::vector<std::uint8_t>& target, int target_width, const Scene& scene, int x, int y, std::string_view text, int colour,
-                     bool baseline, const std::array<std::uint8_t, 3>* lead_tint) {
+                     bool baseline, const std::array<std::uint8_t, 3>* lead_tint, const d2d::font::Font* font) {
+    const auto& glyphs = font ? *font : scene.font;
     const auto& pal = scene.act_pal.entries().empty() ? scene.pal : scene.act_pal;
     bool lead = true;
     for (const auto& line : d2d::tbl::colour_lines(text, colour))
@@ -31,8 +33,8 @@ int draw_colour_text(std::vector<std::uint8_t>& target, int target_width, const 
                               && !scene.act_colours[index].entries().empty();
             const auto& run_pal = shifted ? scene.act_colours[index] : pal;
             const auto tint = tinted ? *lead_tint : shifted ? std::array<std::uint8_t, 3>{ 255, 255, 255 } : d2d::game::text_rgb(run.colour);
-            x = baseline ? scene.font.draw_tinted_baseline(target, std::uint32_t(target_width), kScreenHeight, run_pal, x, y, run.text, tint[0], tint[1], tint[2])
-                         : scene.font.draw_tinted(target, std::uint32_t(target_width), kScreenHeight, run_pal, x, y, run.text, tint[0], tint[1], tint[2]);
+            x = baseline ? glyphs.draw_tinted_baseline(target, std::uint32_t(target_width), kScreenHeight, run_pal, x, y, run.text, tint[0], tint[1], tint[2])
+                         : glyphs.draw_tinted(target, std::uint32_t(target_width), kScreenHeight, run_pal, x, y, run.text, tint[0], tint[1], tint[2]);
         }
     return x;
 }
@@ -40,10 +42,19 @@ int draw_colour_text(std::vector<std::uint8_t>& target, int target_width, const 
 void draw_hover_text(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const std::vector<TextLine>& lines,
                      int left, int right, int top, int bottom) {
     if (lines.empty()) return;
-    const int line_height = 16;                                   // font16 cell height
+    // FUN_00503000: while the text is taller than the screen less 10
+    // (FUN_005019c0: the font's byte 10 x DAT_0072e004 / 10 a line), Font16
+    // gives way to Font8 (font 0), and that to Font6 (font 6).
+    const auto line_height = [&](const d2d::font::Font& font) {
+        return font.tbl_height() * d2d::game::language_font_scales(scene.language).line / 10;
+    };
+    const d2d::font::Font* font = &scene.font;
+    for (const d2d::font::Font* smaller : { &scene.font_small, &scene.font_tiny })
+        if (line_height(*font) * int(lines.size()) > int(kScreenHeight) - 10 && smaller->tbl_height() > 0) font = smaller;
+    const int pitch = line_height(*font);
     int width = 0;
-    for (const auto& line : lines) width = std::max(width, scene.font.measure(line.text));
-    const int height = line_height * int(lines.size());
+    for (const auto& line : lines) width = std::max(width, font->measure(line.text));
+    const int height = pitch * int(lines.size());
     int box_x = std::clamp((left + right) / 2 - width / 2 - 2, 0, std::max(0, int(kScreenWidth) - width - 4));
     int box_y = bottom - height - 2;
     if (box_y < 0) box_y = std::min(top, int(kScreenHeight) - height - 4);
@@ -54,10 +65,10 @@ void draw_hover_text(std::vector<std::uint8_t>& framebuffer, const Scene& scene,
         }
     int y = box_y + 2;
     for (const auto& line : lines) {
-        const int line_width = scene.font.measure(line.text);
+        const int line_width = font->measure(line.text);
         const int x = box_x + 2 + (width - line_width) / 2;
-        draw_colour_text(framebuffer, int(kScreenWidth), scene, x, y, line.text, line.colour);
-        y += line_height;
+        draw_colour_text(framebuffer, int(kScreenWidth), scene, x, y, line.text, line.colour, false, nullptr, font);
+        y += pitch;
     }
 }
 
