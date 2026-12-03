@@ -16,6 +16,7 @@
 #include <item_gen.hpp>
 #include <leap_wait.hpp>
 #include <level_ids.hpp>
+#include <melee_reach.hpp>
 #include <merc.hpp>
 #include <missiles.hpp>
 #include <mon_equip.hpp>
@@ -1236,13 +1237,13 @@ const AiRow* ai_row(std::string_view ai_name) {
 // run at it) or to a spot (a wander, back-off, keep-off, circle). At a
 // think it takes search_target's foe; with none it stands (10 frames,
 // the nearest - 10 from 25 subtiles off, 25 from 35), or wanders 5 when
-// hit. In melee is unit_distance within
-// MeleeRng + 1. A walk with flags 2 that can't set off: 70 % a random
+// hit. In melee is FUN_00622c40(monster, target, 0): unit_distance within
+// MeleeRng + 1 and a clear line (FUN_00622aa0, mask 0x804). A walk with flags 2 that can't set off: 70 % a random
 // walk of 4 subtiles (FUN_005de200), else stand 10. Returns false for an
 // AI whose think isn't traced. A special AI (the Countess's) thinks in
 // place of its MonAI's (FUN_005b15d0). Thinks draw the unit's own seed, as
 // the stat init left it (make_monster; tools/emu/unit_seed_init.py).
-// ponytail: in melee skips the path test (FUN_00622aa0, mask 0x804); the path types a think
+// ponytail: the path types a think
 // gives its next move (FUN_005de190's EDX: 48 of its 103 calls, 1 / 2 /
 // 7 / 0xd / 0xf) taken only for the Dark Wanderer's (Monster::path_type),
 // the rest as path_to's; a circle as a walk to the point n
@@ -1409,7 +1410,15 @@ bool think(const GameData& game_data, const Level& level, Monster& monster, std:
     input = d2d::rules::ThinkIn{ .aip = per_difficulty.aip, .dist = best, .difficulty = monster.difficulty, .level = level.id, .state = &monster.ai_state };
     input.target = targeted;
     input.self_x = x; input.self_y = y;
-    input.in_melee = targeted && d2d::rules::unit_distance(target_x - x, target_y - y, type_info.size, target->size) <= type_info.melee_rng + 1;
+    // FUN_00622c40(monster, target, 0), the thinks' in melee: within MeleeRng + 1 (FUN_00641530; at 0 or less always, a
+    // tentacle or its head within MeleeRng + 8) with no wall of mask 0x804 on the line to it (FUN_00622aa0).
+    {
+        const bool tentacle = target && target->monster
+                              && (target->monster->type == int(game_data.mon_bin[0x102]) || target->monster->type == int(game_data.mon_bin[0x105]));
+        const auto wall804 = [&](int at_x, int at_y) { return level.blocked((float(at_x) + 0.5f) / 5, (float(at_y) + 0.5f) / 5, 0x804); };
+        input.in_melee = targeted && d2d::rules::melee_reach(d2d::rules::unit_distance(target_x - x, target_y - y, type_info.size, target->size), type_info.melee_rng, tentacle, 0,
+                                                             [&] { return d2d::rules::sight_blocked(x, y, type_info.size, target_x, target_y, target->size, wall804); });
+    }
     input.got_hit = monster.got_hit();
     input.life_pct = int(std::int64_t(monster.hit_points) * 100 / std::max(monster.stats.hit_points, 1));   // FUN_00621f20
     for (std::size_t skill = 0; skill < 3; ++skill) input.skill[skill] = !type_info.skill[skill].empty();
