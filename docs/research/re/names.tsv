@@ -1192,6 +1192,7 @@ address	name	evidence
 00516760	wav_header_parse	A buffer of 0x20 bytes or more starting RIFF…WAVE: the fmt  chunk (16 bytes or more, FUN_005166d0) copied into a WAVEFORMATEX (cbSize 0), then the data chunk: its pointer, its size out; 0 otherwise. Only caller ... (src-frontier.md)
 00516eab	file_open_error_name	A failed open's path for the message: the archive's (FUN_00416230, 0x104 characters) unless FUN_00406930. Callers FUN_00516e84, FUN_00517079 (src-frontier.md)
 00516f85	file_read_error_name	After a short read (FUN_00406900 below the size asked): the path as file_open_error_name. Callers FUN_00476d40, FUN_00516e84, FUN_00517079 (src-frontier.md)
+0051752f	list_node_ptr	thiscall ret 0x4; this = ECX, one stack argument arg. When arg is 0 it returns the address 4 bytes past the node (this + 4); otherwise it returns the node's first dword plus arg (*this + arg). Reads only the node's first dword, no side effects. Callers FUN_0051755c, FUN_005175cb, FUN_005175f1, FUN_00517607 (archive-list.md)
 00518c10	bnclient_api	returns 0x72faa0, the Bnclient API table (+0xc8 free, +0xcc cache read, +0xd0 cache write)
 00518de0	bncache_crc32	table 0x72fb80, ~ on both ends; EAX data, ECX length
 00518e60	bncache_decrypt	MPQ key schedule: seed 0xeeeeeeee, crypt table +0x1000, key >> 11 | ~key << 21 + 0x11111111
