@@ -444,7 +444,7 @@ struct ArcaneQuest {
         mark(quest_bits);
     }
     // The chain reached it (LAB_0059b500): open; it passes on (+0x10 13).
-    bool chain() { if (state == 0 && open) state = 1; return true; }
+    bool chain() { if (state == 0 && open) quest::state_to(state, 1); return true; }
     // The Horadric Staff made.
     void staff_made(QuestBits& quest_bits);
     // The player joins.
@@ -578,7 +578,7 @@ struct SevenTombsQuest {
     void mark(QuestBits& quest_bits) const {    // FUN_0059c6c0
         if (!quest::bit(quest_bits, kQuest, 0) && state > 1) quest::set(quest_bits, kQuest, 2);
     }
-    bool chain() { if (state == 0 && open) state = 1; return true; }   // FUN_0059d450, on to +0x10's
+    bool chain() { if (state == 0 && open) quest::state_to(state, 1); return true; }   // FUN_0059d450, on to +0x10's
     // A later player joins (+0xd8, LAB_0059d4d0): their word 10 bit 9 cleared.
     static void join_more(QuestBits& quest_bits) { quest::set(quest_bits, 10, 9, false); }
     void join(QuestBits& quest_bits);
@@ -658,7 +658,7 @@ struct TaintedSunQuest {
     // is flag 1 (0x59a364): the callers raise news, but for the join's.
     void darken() {
         log = 1;
-        if (state == 0) state = 1;
+        if (state == 0) quest::state_to(state, 1);
         dark = true;
     }
     // The player joins; done or closed: shut for the game.
