@@ -17,6 +17,7 @@
 #include "ui.hpp"
 #include "window.hpp"
 
+#include <colour_text.hpp>
 #include <d2s_items.hpp>
 #include <devctl.hpp>
 #include <hire_list.hpp>
@@ -256,7 +257,7 @@ void register_game_verbs(d2d::devctl::Channel& channel, Window& win, Screen& scr
                  + std::format(" size={}x{}", d2d::rules::item_size(scene->rules, item.code).first, d2d::rules::item_size(scene->rules, item.code).second)
                  + " at=" + std::to_string(item.column) + "," + std::to_string(item.row) + "]\n";
             for (const auto& line : item_lines(*scene, item, hover_wearer.lvl, &hover_wearer))
-                out += "  " + line.text + "\n";
+                out += "  " + d2d::tbl::plain_text(line.text) + "\n";
         }
         return out + "ok\n";
     });
@@ -304,7 +305,7 @@ void register_game_verbs(d2d::devctl::Channel& channel, Window& win, Screen& scr
         std::string out;
         for (const auto& ground_item : session.net_game ? session.view.ground : session.loot.ground) {   // a joined game: the host's
             const float dx = ground_item.x - session.player.x, dy = ground_item.y - session.player.y;
-            out += std::format("{}\t{}\t{}\t{}\t#{}\t{:.1f}\t{:.1f}\n", ground_item.item.code, ground_item.label,
+            out += std::format("{}\t{}\t{}\t{}\t#{}\t{:.1f}\t{:.1f}\n", ground_item.item.code, d2d::tbl::plain_text(ground_item.label),
                                int(kScreenWidth) / 2 + int(std::lround((dx - dy) * (kIsoW / 2))),
                                kViewY + int(std::lround((dx + dy) * (kIsoH / 2))), ground_item.id, ground_item.x, ground_item.y);
         }

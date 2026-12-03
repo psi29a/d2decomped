@@ -6,6 +6,7 @@
 // game.exe's own (tools/emu/throw_potion_text.py on the same tables). Needs
 // the game data.
 
+#include <colour_text.hpp>
 #include <d2s_items.hpp>
 #include <gamedata.hpp>
 #include <gamedata_load.hpp>
@@ -40,17 +41,18 @@ int main() try {
             return line.text.starts_with(string_id(*data, 3465)) || line.text.starts_with(string_id(*data, 3466));
         }));
         const auto found = std::ranges::find_if(lines, [&](const TextLine& line) { return line.text.starts_with(throw_label); });
-        assert(found != lines.end() && found->rgb == kTxtWhite && found->split == throw_label.size());
+        assert(found != lines.end() && found->colour == kTextWhite);
         return *found;
     };
+    using d2d::tbl::colour_code;   // the numbers after EType's colour's code
     const auto gas = damage_line("gpl");                // Strangling Gas Potion: poison over 2 seconds
-    assert(gas.text == throw_label + "24" && gas.tail == kTxtGreen);
+    assert(gas.text == throw_label + colour_code(kTextGreen) + "24");
     const auto rancid = damage_line("gps");
-    assert(rancid.text == throw_label + "96" && rancid.tail == kTxtGreen);
+    assert(rancid.text == throw_label + colour_code(kTextGreen) + "96");
     const auto oil = damage_line("opl");                // Fulminating Potion: fire, element + physical
-    assert(oil.text == throw_label + "5" + to_text + "15" && oil.tail == kTxtRed);
+    assert(oil.text == throw_label + colour_code(kTextRed) + "5" + to_text + "15");
     const auto exploding = damage_line("opm");
-    assert(exploding.text == throw_label + "16" + to_text + "30" && exploding.tail == kTxtRed);
+    assert(exploding.text == throw_label + colour_code(kTextRed) + "16" + to_text + "30");
     std::printf("throw potion text: ok\n");
     return 0;
 } catch (const std::exception& error) {

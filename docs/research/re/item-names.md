@@ -67,7 +67,7 @@ below it, so the call order is bottom to top. Top line first (d2d
 | Required Level: N | `FUN_00484ff0`, `FUN_0062b5b0` | 3469 | identified, > 1: affix/set/unique levelreq (crafted +10+3/affix, ≤ 98), base, sockets, + stat 92 |
 | Class - Speed | `FUN_004861d0`, `FUN_0062a710` | class table 0x721eb0, " - " 3996, 4088 + band | weapons with a player: frames<<8 / ((100+IAS−WSM)·animspeed/100) of the class's A1 anim, banded by DAT_00721f10 (rows 10..27) and column 0x722078; speed blue with stat 93 |
 | Unidentified | — | 3455 | red |
-| properties | `FUN_004e6410` | | blue |
+| properties | `FUN_004e6410` | | blue: one block, code 3 in front only (`FUN_004e60a0` joins the lines with separators, no code each), so a code in one line's string carries on to the lines above it |
 | Ethereal (Cannot be Repaired), Socketed (N) | `FUN_00484b10` | 22745, 3453 | blue |
 
 Not yet: charged skill details.
@@ -112,6 +112,43 @@ d2d: `item_lines`' `owner_items` (test_set_tooltip). Cited from the asm
 Properties `*/time`) are on no 1.14d item: no UniqueItems, SetItems, Sets,
 Runes, CubeMain, Automagic, Gems or QualityItems row names one, and the
 MagicSuffix rows that do (of Dawn, of Sunlight) have spawnable 0.
+
+## Text: colour codes, line breaks, widths
+
+The tooltip's string is read by `FUN_00501a80` (Src\D2WinFont.cpp;
+`FUN_00503000` draws the kept tooltip with it, centred, flag 1; its other
+callers are `FUN_00502320`, `FUN_005023b0`, `FUN_00502480`, `FUN_005025c0`
+and `FUN_00502750`):
+
+- A unit 0xff (below 0x100) followed by 'c' (`FUN_00526540`, case-sensitive,
+  against 0x8426e0 "c", set at 0x502ea2) is a colour code: the unit after it
+  minus '0' is the new colour (0x501b37). The compare at 0x501b40 is signed
+  (`CMP EAX, 0xd` / `JL`): 13 and up is 0, below 0 is kept, so `/` is -1.
+  With no unit after the 'c', the colour is 0 and the draw stops (0x501b25).
+  Any other 0xff is drawn as a glyph. Codes come anywhere, any number of them.
+- A line feed starts the next line above (y less the font's byte 10 ×
+  `DAT_0072e000` / 10), at the box's left again (centred by `FUN_00501910`);
+  the colour carries on.
+- The widths (`FUN_00501840` the widest line, `FUN_00501910` up to the first
+  line feed) take a unit 0xff and the two after it as no width, unless the
+  one after it is 'm' or 'M' (`FUN_00526610`, through the upper-case table
+  0x730578, against 0x8426dc "m", set at 0x502eb7), which adds an 'm'.
+  `FUN_005019c0`: lines × the font's byte 10 × `DAT_0072e004` / 10.
+- `FUN_00503000` draws the tooltip in font 1 (Font16); while its height is
+  over the screen's less 10 it moves to font 0 (Font8), then from 0 to 6
+  (Font6).
+
+A colour reaches the renderer's slot 0x88 (`FUN_004f64b0`). DirectDraw
+(`FUN_005120a0`) takes the colour table at `FUN_004fb010`'s list + 0xd0 +
+colour × 4 (none for 0): the list holds 49 shift tables at +0x0c (PL2 +0x400,
+copied by `FUN_004fb1e0` to 0x81ea68: 32 light levels and 17 more, the last at
+PL2 +0x3400) and the 13 text shifts at +0xd0 (PL2 +0x6b627), so colour -1 is
+the 49th table (PL2 +0x3400) and -47 (unit 1) the 3rd. Direct3D
+(`FUN_006b63f0`) tints the glyph by the RGB at the list's +0x114 (0x7d563c,
+PL2 +0x6b600, 3 bytes a colour); colour 0 is untinted. d2d: tbl
+`colour_lines` / `line_width` / `text_width`, `Font::measure` and its draws
+(codes draw nothing), the hover through `Pl2::colour_palette`
+(test_colour_text, test_hover_codes).
 
 ## Sockets
 

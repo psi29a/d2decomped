@@ -244,6 +244,10 @@ public:
     // to 0x7d5668 and hands it to the driver: a glyph's index i draws as
     // shift[colour][i]); their RGBs at +0x6b600 (0x7d563c).
     static constexpr std::size_t kTextShiftOff    = 0x6b627;
+    // The 49 shifts FUN_004fb1e0 copies from PL2 +0x400 (0x3100 bytes) to
+    // 0x81ea68; FUN_004fb010 lists them just before the text shifts.
+    static constexpr std::size_t kShiftOff        = 0x400;
+    static constexpr std::size_t kShiftTables     = 49;
 
     Pl2() = default;
 
@@ -271,6 +275,24 @@ public:
             }
         if (bytes.size() >= kTextShiftOff + 13u * 256u)
             for (std::size_t i = 0; i < 13u * 256u; ++i) text_shift_[i] = std::uint8_t(bytes[kTextShiftOff + i]);
+        if (bytes.size() >= kShiftOff + kShiftTables * 256u)
+            for (std::size_t i = 0; i < kShiftTables * 256u; ++i) shift_[i] = std::uint8_t(bytes[kShiftOff + i]);
+    }
+    // `pal` as a colour code's colour draws it (FUN_005120a0, DirectDraw's
+    // slot 0x88): the table at FUN_004fb010's list +0xd0 + colour * 4. 0 is
+    // none (`pal` itself), 1..12 the text shifts, below 0 the 49 shifts
+    // before them (list +0x0c.., PL2 +0x400: shift 49 + colour). Any other
+    // colour is `pal` too.
+    [[nodiscard]] Palette colour_palette(const Palette& pal, int colour) const {
+        if (colour >= 1 && colour <= 12) return text_palette(pal, colour);
+        if (colour >= -int(kShiftTables) && colour < 0) {
+            std::array<Rgba, 256> entries{};
+            const std::size_t table = std::size_t(int(kShiftTables) + colour) * 256;
+            for (std::size_t i = 0; i < 256; ++i) entries[i] = pal.entries()[shift_[table + i]];
+            entries[0].a = 0;
+            return Palette(entries);
+        }
+        return pal;
     }
     // `pal` as text colour `colour` (0..12) draws it: each index through its shift.
     [[nodiscard]] Palette text_palette(const Palette& pal, int colour) const {
@@ -322,6 +344,7 @@ private:
     std::vector<std::uint8_t>  alpha25_   = std::vector<std::uint8_t>(65536);
     std::vector<std::uint8_t>  multiply_  = std::vector<std::uint8_t>(65536);
     std::array<std::uint8_t, 13 * 256> text_shift_{};
+    std::vector<std::uint8_t>  shift_     = std::vector<std::uint8_t>(kShiftTables * 256);
 };
 
 }  // namespace d2d::palette

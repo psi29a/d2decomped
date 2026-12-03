@@ -81,6 +81,7 @@ using game::kModeTW;
 using game::kModeWL;
 using game::kNpcMenus;
 using game::kNpcTalk;
+using game::kTextWhite;
 using game::kTickMs;
 using game::make_monster;
 using game::kTxtBlue;

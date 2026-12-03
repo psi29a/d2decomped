@@ -1,25 +1,45 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Definitions for items/items.hpp: the hover text of items.
+// Definitions for items/items.hpp: the hover text of items, game.exe's coloured text.
 #include "items/items.hpp"
 
 #include "common.hpp"
 #include "scene.hpp"
 
+#include <colour_text.hpp>
 #include <language.hpp>
 
 #include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <string>
+#include <string_view>
 #include <vector>
 
 namespace d2d::client {
 
+int draw_colour_text(std::vector<std::uint8_t>& target, int target_width, const Scene& scene, int x, int y, std::string_view text, int colour,
+                     bool baseline, const std::array<std::uint8_t, 3>* lead_tint) {
+    const auto& pal = scene.act_pal.entries().empty() ? scene.pal : scene.act_pal;
+    bool lead = true;
+    for (const auto& line : d2d::tbl::colour_lines(text, colour))
+        for (const auto& run : line) {
+            const bool tinted = lead && lead_tint;
+            lead = false;
+            if (run.text.empty()) continue;
+            const std::size_t index = std::size_t(run.colour - d2d::tbl::kLowestColour);
+            const bool shifted = !tinted && run.colour >= d2d::tbl::kLowestColour && run.colour <= d2d::tbl::kHighestColour
+                              && !scene.act_colours[index].entries().empty();
+            const auto& run_pal = shifted ? scene.act_colours[index] : pal;
+            const auto tint = tinted ? *lead_tint : shifted ? std::array<std::uint8_t, 3>{ 255, 255, 255 } : d2d::game::text_rgb(run.colour);
+            x = baseline ? scene.font.draw_tinted_baseline(target, std::uint32_t(target_width), kScreenHeight, run_pal, x, y, run.text, tint[0], tint[1], tint[2])
+                         : scene.font.draw_tinted(target, std::uint32_t(target_width), kScreenHeight, run_pal, x, y, run.text, tint[0], tint[1], tint[2]);
+        }
+    return x;
+}
+
 void draw_hover_text(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const std::vector<TextLine>& lines,
                      int left, int right, int top, int bottom) {
     if (lines.empty()) return;
-    const auto& pal = scene.act_pal.entries().empty() ? scene.pal : scene.act_pal;
     const int line_height = 16;                                   // font16 cell height
     int width = 0;
     for (const auto& line : lines) width = std::max(width, scene.font.measure(line.text));
@@ -36,17 +56,12 @@ void draw_hover_text(std::vector<std::uint8_t>& framebuffer, const Scene& scene,
     for (const auto& line : lines) {
         const int line_width = scene.font.measure(line.text);
         const int x = box_x + 2 + (width - line_width) / 2;
-        const std::string head = line.text.substr(0, line.split);
-        scene.font.draw_tinted(framebuffer, kScreenWidth, kScreenHeight, pal, x, y, head, line.rgb[0], line.rgb[1], line.rgb[2]);
-        if (line.split < line.text.size())
-            scene.font.draw_tinted(framebuffer, kScreenWidth, kScreenHeight, pal, x + scene.font.measure(head), y, line.text.substr(line.split),
-                                   line.tail[0], line.tail[1], line.tail[2]);
+        draw_colour_text(framebuffer, int(kScreenWidth), scene, x, y, line.text, line.colour);
         y += line_height;
     }
 }
 
 void draw_hover_lines(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const std::vector<TextLine>& lines, const std::array<int, 4>& box) {
-    const auto& pal = scene.act_pal.entries().empty() ? scene.pal : scene.act_pal;
     const auto [left, top, right, bottom] = box;
     for (int y = std::max(0, top); y < std::min(int(kScreenHeight), bottom); ++y)
         for (int x = std::max(0, left); x < std::min(int(kScreenWidth), right); ++x) {
@@ -58,11 +73,7 @@ void draw_hover_lines(std::vector<std::uint8_t>& framebuffer, const Scene& scene
     int y = top;
     for (const auto& line : lines) {
         const int x = left + (right - left - scene.font.measure(line.text)) / 2;
-        const std::string head = line.text.substr(0, line.split);
-        scene.font.draw_tinted(framebuffer, kScreenWidth, kScreenHeight, pal, x, y, head, line.rgb[0], line.rgb[1], line.rgb[2]);
-        if (line.split < line.text.size())
-            scene.font.draw_tinted(framebuffer, kScreenWidth, kScreenHeight, pal, x + scene.font.measure(head), y, line.text.substr(line.split),
-                                   line.tail[0], line.tail[1], line.tail[2]);
+        draw_colour_text(framebuffer, int(kScreenWidth), scene, x, y, line.text, line.colour);
         y += pitch;
     }
 }

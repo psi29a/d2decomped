@@ -11,9 +11,7 @@
 #include <gamedata_load.hpp>
 #include <item_text.hpp>
 
-#include <array>
 #include <cassert>
-#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <exception>
@@ -24,13 +22,13 @@ using namespace d2d::game;
 
 namespace {
 
-std::array<std::uint8_t, 3> name_rgb(const GameData& data, const std::string& code) {
+int name_colour(const GameData& data, const std::string& code) {
     d2d::d2s::Item item;
     item.code = code;
     item.identified = true; item.quality = 2; item.defense = -1;
     const auto lines = item_lines(data, item, 1);
     assert(!lines.empty());
-    return lines.front().rgb;
+    return lines.front().colour;
 }
 
 }  // namespace
@@ -45,9 +43,9 @@ int main() try {
     assert(data);
     if (!data->patched) { std::printf("SKIP: 1.14d's tables: set D2_PATCH_INSTALLER\n"); return D2D_TEST_SKIPPED; }
     for (const char* code : { "ceh", "bet", "tes", "fed", "toa", "dhn", "bey", "mbr", "pk1", "pk2", "pk3" })
-        assert(name_rgb(*data, code) == kTxtOrange);
-    for (const char* rune : { "r01", "r15", "r33" }) assert(name_rgb(*data, rune) == kTxtOrange);
-    for (const char* plain : { "hp1", "key", "isc", "gsr" }) assert(name_rgb(*data, plain) == kTxtWhite);
+        assert(name_colour(*data, code) == kTextOrange);
+    for (const char* rune : { "r01", "r15", "r33" }) assert(name_colour(*data, rune) == kTextOrange);
+    for (const char* plain : { "hp1", "key", "isc", "gsr" }) assert(name_colour(*data, plain) == kTextWhite);
     std::printf("orange names: ok\n");
     return 0;
 } catch (const std::exception& error) {

@@ -12,6 +12,7 @@
 #include <blend.hpp>
 #include <class_anim.hpp>
 #include <cof_anim.hpp>
+#include <colour_text.hpp>
 #include <compcode.hpp>
 #include <d2s.hpp>
 #include <d2s_items.hpp>
@@ -660,6 +661,7 @@ void load_act_palettes(Scene& scene, const d2d::mpq::Stack& mpqs, int act) {
     scene.act_text_red = {};
     scene.act_text_blue = {};
     scene.act_text_grey = {};
+    scene.act_colours = {};
     d2d::palette::installed_blender() = nullptr;
     scene.act_blender.reset();
     scene.act_pl2.reset();
@@ -671,6 +673,8 @@ void load_act_palettes(Scene& scene, const d2d::mpq::Stack& mpqs, int act) {
         scene.act_pl2 = std::make_shared<const d2d::palette::Pl2>(std::span<const std::byte>(*bytes));
         scene.act_blender = std::make_shared<d2d::palette::Blender>(*scene.act_pl2);
         d2d::palette::installed_blender() = scene.act_blender.get();
+        for (int colour = d2d::tbl::kLowestColour; colour <= d2d::tbl::kHighestColour; ++colour)
+            scene.act_colours[std::size_t(colour - d2d::tbl::kLowestColour)] = scene.act_pl2->colour_palette(scene.act_pal, colour);
     }
     if (auto bytes = mpqs.try_read(dir + "Pal.pl2"); bytes && bytes->size() >= 0x400 + 32 * 256)
         for (std::size_t level = 0; level < 32; ++level) {

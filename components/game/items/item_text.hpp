@@ -35,14 +35,27 @@ namespace d2d::game {
 // prefix/suffix ID = MagicPrefix/MagicSuffix raw data row (row 0 is the
 // blank "none"); rare names = RarePrefix row (id - 156) + RareSuffix row
 // (id - 1); runeword ID = rank of its RunewordN + 27.
-// A line can change colour once, at `split` (game.exe's mid-line "\xffc3"
-// before a modified number): text[split..] is drawn in `tail`.
+// A line is game.exe's text for it, its colour codes kept (tbl colour_text),
+// and the colour it starts in: the codes in it change that, as many as it
+// has.
 struct TextLine {
     std::string text;
-    std::array<std::uint8_t, 3> rgb;
-    std::size_t split = std::string::npos;
-    std::array<std::uint8_t, 3> tail{};
+    int colour = 0;
 };
+
+// The text colours by their code (the PL2's text colours, FUN_004f64b0).
+inline constexpr int kTextWhite = 0, kTextRed = 1, kTextGreen = 2, kTextBlue = 3, kTextGold = 4, kTextGrey = 5,
+                     kTextOrange = 8, kTextYellow = 9;
+
+// game.exe's text (each line above the last, FUN_00501a80) as lines, top
+// first, starting in `colour`; a colour carries on to the line above.
+std::vector<TextLine> text_lines(std::string_view text, int colour);
+
+// The colour `line` ends in.
+int end_colour(const TextLine& line);
+
+// A colour's rough RGB (the kTxt tints), for what draws by tint.
+std::array<std::uint8_t, 3> text_rgb(int colour);
 
 // D2's printf subset in its strings: %d, %+d, %s, %%. Args in order.
 std::string d2_format(std::string_view format, std::initializer_list<std::variant<std::int64_t, std::string>> args);
@@ -138,7 +151,8 @@ std::pair<std::string, int> flippy_sound(const GameData& game_data, const d2d::d
 // name through "%0", 0x2769), green when the owner has an identified piece
 // of that row worn or in the inventory, cube or stash (FUN_00486770), else
 // red. `owner_items`: the hovering unit's items (the player's, the merc's);
-// none, every member is red and no bonus shows.
+// none, every member is red and no bonus shows. The strings' own colour
+// codes and line breaks read as game.exe's do.
 std::vector<TextLine> item_lines(const GameData& game_data, const d2d::d2s::Item& item, int clvl,
                                         const d2d::rules::Wearer* wearer = nullptr, const std::vector<d2d::d2s::Item>* owner_items = nullptr);
 }  // namespace d2d::game
