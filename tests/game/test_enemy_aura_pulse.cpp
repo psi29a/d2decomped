@@ -34,6 +34,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <exception>
+#include <utility>
 
 namespace {
 
@@ -180,7 +181,7 @@ int main() try {
             monster.unit.y = (float(target_y) + 0.5f) / 5.f;
             monster.npc.size_x = 1;
             monster.npc.size_y = 1;
-            fight.add_monster(monster);
+            fight.add_monster(std::move(monster));
         }
 
         fight.aura_pulse(1000);

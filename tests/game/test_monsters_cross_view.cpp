@@ -20,6 +20,7 @@
 #include <cassert>
 #include <cstdio>
 #include <exception>
+#include <utility>
 
 using namespace d2d::game;
 
@@ -58,7 +59,7 @@ int main() try {
     chaser.stats.hit_points = chaser.hit_points = 100;
     chaser.unit.x = 57; chaser.unit.y = 30;
     chaser.unit.goal_x = 61; chaser.unit.goal_y = 30;
-    fight.monsters.push_back(chaser);
+    fight.monsters.push_back(std::move(chaser));
 
     world.cross_level();
     assert(world.level == &plains && fight.mon_level == &plains);

@@ -31,6 +31,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <exception>
+#include <utility>
 
 namespace {
 
@@ -156,7 +157,7 @@ void check_fight_thorns() {
     enemy.set_life_fine(500 * 256);
     enemy.unit.x = kOriginX + 0.5f;
     enemy.unit.y = kOriginY;
-    fixture.world.fight.add_monster(enemy);
+    fixture.world.fight.add_monster(std::move(enemy));
 
     for (const auto& row : kThornsCases) {
         if (row.expected_called == 0) continue;
@@ -192,7 +193,7 @@ void check_fight_thorns() {
     armor.slot = d2d::d2s::body_location::kTorso;
     armor.props.push_back({ d2d::d2s::kDamageResist, 0, 50 });
     armor.props.push_back({ d2d::d2s::kNormalDamageReduction, 0, 20 });
-    fixture.world.actor->character.merc_items.push_back(armor);
+    fixture.world.actor->character.merc_items.push_back(std::move(armor));
     fixture.world.fight.monsters[0].props.thorns = 100;
     fixture.world.fight.monsters[0].set_life_fine(500 * 256);
     fixture.world.actor->merc_hurt = 0;
