@@ -46,6 +46,8 @@ std::vector<std::uint8_t> encode(const Command& command) {
         else if constexpr (std::is_same_v<T, cmd::DismissEffect>) out.u8(opcode::kDismissEffect).u8(message.kind).u32(std::uint32_t(message.instance)).u32(std::uint32_t(message.instance >> 32));
         else if constexpr (std::is_same_v<T, cmd::Socket>) out.u8(opcode::kSocket).i32(message.item);
         else if constexpr (std::is_same_v<T, cmd::ScrollToBook>) out.u8(opcode::kScrollToBook).i32(message.book);
+        else if constexpr (std::is_same_v<T, cmd::Stack>) out.u8(opcode::kStack).i32(message.item);
+        else if constexpr (std::is_same_v<T, cmd::ToCube>) out.u8(opcode::kToCube).i32(message.cube);
         else if constexpr (std::is_same_v<T, cmd::OpenTrade>) out.u8(opcode::kNpcDeal).u8(message.gamble ? npc_deal::kGamble : npc_deal::kTrade).i32(message.npc);
         else if constexpr (std::is_same_v<T, cmd::OpenHire>) out.u8(opcode::kNpcDeal).u8(npc_deal::kHire).i32(message.npc);
         else if constexpr (std::is_same_v<T, cmd::Respec>) out.u8(opcode::kNpcDeal).u8(npc_deal::kRespec).i32(message.npc);
@@ -114,6 +116,8 @@ std::optional<Command> decode(std::span<const std::uint8_t> bytes) {
         case opcode::kDropGold: command = cmd::DropGold{ i32() }; break;
         case opcode::kSocket: command = cmd::Socket{ i32() }; break;
         case opcode::kScrollToBook: command = cmd::ScrollToBook{ i32() }; break;
+        case opcode::kStack: command = cmd::Stack{ i32() }; break;
+        case opcode::kToCube: command = cmd::ToCube{ i32() }; break;
         case opcode::kNpcDeal: {
             const int kind = byte(), npc = i32();
             // Assigned per arm. A ternary of Command temporaries makes GCC 15

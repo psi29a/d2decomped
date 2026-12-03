@@ -283,6 +283,13 @@ inline auto scroll_to_book(std::uint32_t id, std::uint32_t book) -> Bytes {
     put_u8(out, 0x29); put_u32(out, id); put_u32(out, book);
     return out;
 }
+// 0x2a: the held item into stored Horadric Cube `cube` (FUN_0048ffe0,
+// 0x4905f2; FUN_0054b790).
+inline auto to_cube(std::uint32_t id, std::uint32_t cube) -> Bytes {
+    Bytes out;
+    put_u8(out, 0x2a); put_u32(out, id); put_u32(out, cube);
+    return out;
+}
 inline auto swap_grid(std::uint32_t id, std::uint32_t target, std::uint32_t x, std::uint32_t y) -> Bytes {
     Bytes out;
     put_u8(out, 0x1f); put_u32(out, id); put_u32(out, target); put_u32(out, x); put_u32(out, y);

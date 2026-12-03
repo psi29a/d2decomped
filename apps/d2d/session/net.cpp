@@ -375,7 +375,8 @@ auto ClientSession::send(const Command& command) -> void {
         } else if (std::holds_alternative<cmd::UseItem>(command) || std::holds_alternative<cmd::UseBelt>(command) || std::holds_alternative<cmd::ToCursor>(command)
                    || std::holds_alternative<cmd::ToGrid>(command) || std::holds_alternative<cmd::ToBody>(command) || std::holds_alternative<cmd::ToBelt>(command)
                    || std::holds_alternative<cmd::AutoBelt>(command)
-                   || std::holds_alternative<cmd::Drop>(command) || std::holds_alternative<cmd::Socket>(command) || std::holds_alternative<cmd::ScrollToBook>(command)) {
+                   || std::holds_alternative<cmd::Drop>(command) || std::holds_alternative<cmd::Socket>(command) || std::holds_alternative<cmd::ScrollToBook>(command)
+                   || std::holds_alternative<cmd::Stack>(command) || std::holds_alternative<cmd::ToCube>(command)) {
             if (!net_items(command)) return;                  // the host can't make it: nor does the local World
         } else if (const auto* interact = std::get_if<cmd::Interact>(&command); interact && interact->npc >= 0 && std::size_t(interact->npc) < level->npcs.size()) {
             const auto& npc = level->npcs[std::size_t(interact->npc)];
@@ -578,6 +579,20 @@ auto ClientSession::net_items(const Command& command) -> bool {
             const auto target = host(local(socket->item));
             if (!target) return false;
             net_game->send_items({ c2s::insert_socket(held_id, target) });
+            net_cursor = 0;
+        } else if (const auto* stack = std::get_if<cmd::Stack>(&command); stack && held_id) {
+            const auto* onto = local(stack->item);
+            const auto target = host(onto);
+            if (!target) return false;
+            net_game->send_items({ c2s::stack(held_id, target) });
+            auto trial_target = *onto;                      // past the target's most, the rest stays held
+            auto trial_held = hero.held;
+            d2d::rules::stack_onto(scene->rules, trial_target, trial_held);
+            net_cursor = trial_held ? held_id : 0;
+        } else if (const auto* to_cube = std::get_if<cmd::ToCube>(&command); to_cube && held_id) {
+            const auto target = host(local(to_cube->cube));
+            if (!target) return false;
+            net_game->send_items({ c2s::to_cube(held_id, target) });
             net_cursor = 0;
         } else if (std::holds_alternative<cmd::Drop>(command) && held_id) {
             net_game->send_items({ c2s::item_id_packet(0x17, held_id) });

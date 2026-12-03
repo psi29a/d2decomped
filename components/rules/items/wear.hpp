@@ -144,6 +144,26 @@ int corpse_slot(int slot, bool taken, bool other_taken);
 bool put_in_grid(const Tables& tables, std::vector<d2d::d2s::Item>& items, std::optional<d2d::d2s::Item>& held,
                  int panel, int cols, int rows, int col, int row);
 
+// Put `held` into stored Horadric Cube `cube` (an item id): the cube
+// grid's best fit (cols x rows). False, nothing moved, without a stored
+// cube of that id or room in it.
+bool put_in_cube(const Tables& tables, std::vector<d2d::d2s::Item>& items, std::optional<d2d::d2s::Item>& held,
+                 int cube, int cols, int rows);
+
+// A left click with `held` on grid `panel`, its top-left cell at (col,
+// row): what the client asks for, by the stored items its footprint covers
+// there. `target` the item it goes onto or into (kPlace, kNone: -1);
+// kCubeFull is a cube without room (the hero's "impossible").
+struct HeldDrop {
+    enum Kind { kPlace, kStack, kSocket, kTome, kCube, kCubeFull, kNone } kind = kPlace;
+    int target = -1;
+};
+HeldDrop held_on_grid(const Tables& tables, const std::vector<d2d::d2s::Item>& items, const d2d::d2s::Item& held,
+                      int panel, int col, int row, int cube_cols, int cube_rows);
+
+// Does the held stack join `target` (a Stackable base and stacks_with)?
+bool stack_takes(const Tables& tables, const d2d::d2s::Item& held, const d2d::d2s::Item& target);
+
 // A hand's stack `held` joins: its index in `items`, -1 none.
 int hand_stack(const Tables& tables, const std::vector<d2d::d2s::Item>& items, const d2d::d2s::Item& held, int slot);
 

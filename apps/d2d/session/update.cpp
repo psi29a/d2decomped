@@ -644,7 +644,7 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
                     if (std::holds_alternative<cmd::Sell>(*click.cmd)) send(*click.cmd);
                     else net.send(*click.cmd);
                 }
-                if (click.refused)                           // a Ctrl sale no vendor takes (ctrl_click.hpp)
+                if (click.refused)                           // a Ctrl sale no vendor takes (ctrl_click.hpp), a full cube (FUN_0048ffe0)
                     if (const auto found = scene->sound_index.find(std::string(ctrl_click::impossible_voice(int(character.header.cls)))); found != scene->sound_index.end()) audio_say = found->second;
                 item_click = click.consumed;
             }

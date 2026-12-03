@@ -22,8 +22,9 @@ inline auto c2s_name(std::uint8_t id) -> std::string_view {
         names[0x15] = "overhead";           names[0x16] = "pick up";           names[0x17] = "drop the cursor's";
         names[0x18] = "cursor -> grid";     names[0x19] = "grid -> cursor";    names[0x1a] = "equip";
         names[0x1c] = "body -> cursor";     names[0x1d] = "swap cursor <-> body"; names[0x1f] = "swap cursor <-> grid";
-        names[0x20] = "use item";           names[0x23] = "cursor -> belt";    names[0x24] = "belt -> cursor";
-        names[0x26] = "use belt";           names[0x27] = "identify with a scroll"; names[0x2f] = "start NPC chat";
+        names[0x20] = "use item";           names[0x21] = "stack onto an item"; names[0x23] = "cursor -> belt";
+        names[0x24] = "belt -> cursor";     names[0x26] = "use belt";          names[0x27] = "identify with a scroll";
+        names[0x2a] = "into the cube";      names[0x2f] = "start NPC chat";
         names[0x30] = "end NPC chat";       names[0x31] = "quest message heard"; names[0x32] = "buy";
         names[0x33] = "sell";               names[0x34] = "Cain identifies";   names[0x35] = "repair";
         names[0x36] = "hire";               names[0x37] = "gamble confirm";    names[0x38] = "NPC action";

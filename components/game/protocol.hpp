@@ -81,6 +81,12 @@ struct Socket { int item = -1; };
 // 0x29 (FUN_0054b710 -> FUN_0055ef20): the held scroll into tome `book`
 // (stored; its quantity under the max).
 struct ScrollToBook { int book = -1; };
+// 0x21 (FUN_0054b300 -> FUN_0055e7c0): the held stack onto the player's
+// item `item` of its kind (rules::stack_takes), stored or worn.
+struct Stack { int item = -1; };
+// 0x2a (FUN_0054b790 -> FUN_005628c0): the held item into stored Horadric
+// Cube `cube`, where the cube's grid has room (rules::put_in_cube).
+struct ToCube { int cube = -1; };
 // NPC deals: 0x38 an NPC's trade / gamble window or hire list (the server
 // rolls the stock / offers); 0x32 buy the stock item of unit id `item` (a
 // gamble too: +5, FUN_0054bac0 -> FUN_00577830, found by FUN_00552f60 on any
@@ -147,7 +153,7 @@ struct PartyScreen { int action = 0; int player = -1; std::uint32_t bits = 0; };
 
 using Command = std::variant<cmd::Move, cmd::UseSkill, cmd::Interact, cmd::Pickup, cmd::Resurrect,
                              cmd::StatPoint, cmd::SkillPoint, cmd::SelectSkill, cmd::UseBelt, cmd::UseItem, cmd::ReadScroll,
-                             cmd::ToCursor, cmd::Drop, cmd::ToGrid, cmd::ToBody, cmd::ToBelt, cmd::Socket, cmd::ScrollToBook,
+                             cmd::ToCursor, cmd::Drop, cmd::ToGrid, cmd::ToBody, cmd::ToBelt, cmd::Socket, cmd::ScrollToBook, cmd::Stack, cmd::ToCube,
                              cmd::OpenTrade, cmd::OpenHire, cmd::Buy, cmd::Sell, cmd::Repair, cmd::Identify, cmd::IdentifyWith, cmd::Hire, cmd::ResurrectMerc, cmd::CloseTrade, cmd::Respec,
                              cmd::Run, cmd::Chat, cmd::QuestMessage, cmd::Waypoint, cmd::Caravan, cmd::Imbue, cmd::ObjectItem, cmd::Transmute, cmd::StashGold, cmd::DropGold, cmd::SwapWeapons, cmd::MercItem, cmd::AutoBelt, cmd::EquipFromBag, cmd::DismissEffect, cmd::Say, cmd::PartyScreen>;
 
@@ -212,10 +218,12 @@ inline constexpr std::uint8_t kToGrid = 0x18;
 inline constexpr std::uint8_t kToCursor = 0x19;
 inline constexpr std::uint8_t kToBody = 0x1a;
 inline constexpr std::uint8_t kUseItem = 0x20;
+inline constexpr std::uint8_t kStack = 0x21;
 inline constexpr std::uint8_t kToBelt = 0x23;
 inline constexpr std::uint8_t kUseBelt = 0x26;
 inline constexpr std::uint8_t kSocket = 0x28;
 inline constexpr std::uint8_t kScrollToBook = 0x29;
+inline constexpr std::uint8_t kToCube = 0x2a;
 inline constexpr std::uint8_t kChat = 0x2f;
 inline constexpr std::uint8_t kCloseTrade = 0x30;
 inline constexpr std::uint8_t kQuestMessage = 0x31;
