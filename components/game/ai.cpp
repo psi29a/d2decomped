@@ -1738,7 +1738,7 @@ bool think(const GameData& game_data, const Level& level, Monster& monster, std:
                 const SeqRows* seq = skill_seq(game_data, type_info, lay);
                 const std::string_view played = seq ? std::string_view(seq->front().mode) : std::string_view(type_info.sk_mode[0]);
                 ctx.use(played, lay);
-                if (seq) monster.mode_until = now_ms + std::uint32_t(seq->size()) * game_data.npc_timing(monster.npc, played).ms_per_frame() * 100 / std::uint32_t(100 + anim_rate_pct(game_data, monster, "SQ"));
+                if (seq) monster.mode_until = now_ms + std::uint32_t(seq->size()) * sequence_step_ms(anim_rate_pct(game_data, monster, "SQ"));
                 monster.skill_x = lay_x; monster.skill_y = lay_y;
                 monster.nesting = true;
                 return true;
@@ -1917,7 +1917,7 @@ bool think(const GameData& game_data, const Level& level, Monster& monster, std:
                 const auto steps = std::uint32_t(seq->size());
                 monster.mode_until = now_ms + (start_skill && start_skill->srvdofunc == d2d::rules::ServerDoFunction::kDeathMaul
                     ? steps * 40
-                    : steps * game_data.npc_timing(monster.npc, played).ms_per_frame() * 100 / std::uint32_t(100 + anim_rate_pct(game_data, monster, "SQ")));
+                    : steps * sequence_step_ms(anim_rate_pct(game_data, monster, "SQ")));
             }
             // The leap's flight: from its takeoff row to its landing row (do 77
             // / 78 on the sequence's event-1 rows), Leap Attack's strike on the
@@ -1946,7 +1946,7 @@ bool think(const GameData& game_data, const Level& level, Monster& monster, std:
             // The do (77 Leap, 78 Leap Attack) runs on the sequence's event-1 rows: the first the takeoff (FUN_005d9f70),
             // the second the landing (FUN_005da120): seq_leaperleap's 1 and 9, seq_ancientleap's 5 and 11.
             if (landing && seq) {
-                const auto row_ms = game_data.npc_timing(monster.npc, played).ms_per_frame() * 100 / std::uint32_t(100 + anim_rate_pct(game_data, monster, "SQ"));
+                const auto row_ms = sequence_step_ms(anim_rate_pct(game_data, monster, "SQ"));
                 int takeoff = -1, lands = -1;
                 for (std::size_t seq_row = 0; seq_row < seq->size(); ++seq_row)
                     if ((*seq)[seq_row].event == 1) { if (takeoff < 0) takeoff = int(seq_row); else if (lands < 0) lands = int(seq_row); }
@@ -2228,7 +2228,7 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
         const int frames = monster.diab_run >= 2
             ? int(std::int64_t((now_ms - monster.diab_run_ms) / 40) * std::max(mode_rate(game_data, monster, "SQ"), 1) / 256)
             : int((now_ms - monster.diab_run_ms)
-                  / std::max<std::uint32_t>(game_data.npc_timing(monster.npc, "RN").ms_per_frame() * 100 / std::uint32_t(100 + anim_rate_pct(game_data, monster, "SQ")), 1));
+                  / sequence_step_ms(anim_rate_pct(game_data, monster, "SQ")));
         const auto contact = [&] {
             if (!foe.alive || d2d::rules::unit_distance(subtile(foe.x) - subtile(unit.x), subtile(foe.y) - subtile(unit.y), type_info.size, foe.size) > type_info.melee_rng + 1) return;
             auto stats = monster.swing_stats();
@@ -2337,7 +2337,6 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
     // event rows), a young one coming out (spawnmode S1), a skill cast in S3
     // (Diablo's Wall, Prison and Prime Firewall: Sk*mode S3).
     if (casting && !(monster.mode == "SC" && monster.skill == d2d::rules::kAndrialSpray)) {
-        const auto& timing = game_data.npc_timing(monster.npc, monster.mode);
         const SeqRows* seq = skill_seq(game_data, type_info, monster.skill);
         if (seq && seq->front().mode == "WL") seq = nullptr;               // a charge's swing: one hit (its flag 0x40 after the first)
         const auto skill = [&](const char* name) { return seq && monster.skill == skill_id(game_data, name); };
@@ -2348,7 +2347,7 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
         const auto* active_skill = seq ? game_data.skills.get(monster.skill) : nullptr;
         if (seq) {
             const auto step_ms = active_skill && active_skill->srvdofunc == d2d::rules::ServerDoFunction::kDeathMaul
-                ? 40u : std::max<std::uint32_t>(timing.ms_per_frame() * 100 / std::uint32_t(100 + anim_rate_pct(game_data, monster, "SQ")), 1);
+                ? 40u : sequence_step_ms(anim_rate_pct(game_data, monster, "SQ"));
             // Waiting at a leap's landing (FUN_005da120) it shows the row it rewinds to and steps back on; landed, the rows run on from there.
             const int played = monster.leap_hold_row >= 0 ? monster.leap_hold_row * int(step_ms) : std::max(int(now_ms - unit.mode_ms) - monster.seq_shift_ms, 0);
             const int reached = std::min(played / int(step_ms), int(seq->size()) - 1);
@@ -3164,7 +3163,7 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
             unit.y = monster.leap_from_y + (monster.leap_to_y - monster.leap_from_y) * done;
         }
         // FUN_005da120: the landing event with the unit not on the landing yet waits there a tick at a time.
-        const auto leap_step = std::max<std::uint32_t>(game_data.npc_timing(monster.npc, monster.mode).ms_per_frame() * 100 / std::uint32_t(100 + anim_rate_pct(game_data, monster, "SQ")), 1);
+        const auto leap_step = sequence_step_ms(anim_rate_pct(game_data, monster, "SQ"));
         while (monster.leaping && monster.leap_until && now_ms >= monster.leap_until && leap_hold(monster, type_info.base, leap_step)) {}
         if (monster.leaping && monster.leap_until && now_ms >= monster.leap_until) {   // Leap Attack down at row 11
             if (monster.leap_hold_row >= 0) {                          // the rows go on from the row it landed on

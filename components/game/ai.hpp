@@ -111,6 +111,9 @@ void face(UnitState& unit, int dir);
 void turn_to(UnitState& unit, int to_x, int to_y);
 
 
+// One sequence row's ms at an SQ rate % more: SQ (mode 14) plays game.exe's default AnimData record,
+// speed 256, a frame a tick at 100 % (MonMode's SQ token "xx" names no record).
+inline std::uint32_t sequence_step_ms(int rate_pct) { return std::max<std::uint32_t>(40u * 100u / std::uint32_t(100 + rate_pct), 1); }
 // A monster's mode rate over its AnimData speed, % more.
 std::uint32_t get_hit_ms(const GameData::AnimTiming& timing, int fhr);
 
