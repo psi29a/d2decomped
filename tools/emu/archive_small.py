@@ -5,7 +5,7 @@ against a model.
 Run: cd tools/emu && .venv/bin/python archive_small.py --exe /path/to/game.exe --mutation-check
 (no shebang; the sha256 of the exe is checked)
 
-# gaps-runs: FUN_0045bb50
+# gaps-runs: FUN_0045bb50 FUN_0045bc90
 
 Small `SOURCE` functions in the 0x45b000 cluster, read from the disassembly
 and run on game.exe's own code:
@@ -16,6 +16,10 @@ and run on game.exe's own code:
     is positive (signed), else 0 (`SETLE CL; SUB ECX,1; AND EAX,ECX`).  The
     32 bytes are identical to `FUN_00426bb0` (`sevt_read_pos`).  No callers
     in the image (XrefsTo: 0).
+  * FUN_0045bc90 ptr_read: stdcall `ret 0x4`; one stack argument and a
+    register in ECX.  If the argument is non-zero it returns the dword at
+    `arg + 4`, else the dword at `ecx + 8`.  There is no clamp, so a
+    negative value is returned as is.  No callers in the image (XrefsTo: 0).
 
 Every case uses fresh random values (a few fixed edge cases come first where a
 random value would almost never reach a branch).  The function runs on game.exe
@@ -43,9 +47,12 @@ M32 = 0xFFFFFFFF
 # (name, func, kind, pops)
 ROWS = [
     ("archive_read_pos", 0x45BB50, "read_pos", 0),
+    ("ptr_read", 0x45BC90, "ptr_read", 0),
 ]
 MUTS = {
     "read_pos": ("wrong_offset", "no_pos", "wrong_base", "always_zero"),
+    "ptr_read": ("wrong_offset_a", "wrong_offset_b", "always_a",
+                 "always_b", "wrong_base_a", "wrong_base_b"),
 }
 
 
@@ -130,8 +137,68 @@ def run_read_pos(rig, row, inputs, mutation):
     return got, want
 
 
+
+
+def fixed_ptr_read():
+    # (value_a, value_b, path): path "a" reads *(arg+4)=value_a, path "b"
+    # reads *(ecx+8)=value_b.  On path b, value_a is an unused decoy so
+    # always_a / wrong_base_b are caught without reading emulator address 0.
+    return [(0x1234, 0x5555, "a"), (0x80000000, 0x5555, "a"), (0, 0x5555, "a"),
+            (0x7FFFFFFF, 0x5555, "a"), (0xDEADBEEF, 0x5555, "a"),
+            (0xFFFFFFFF, 0x5555, "a"),
+            (0x5555, 0x1234, "b"), (0x5555, 0x80000000, "b"), (0x5555, 0, "b"),
+            (0x5555, 0x7FFFFFFF, "b"), (0x5555, 0xDEADBEEF, "b"),
+            (0x5555, 0xFFFFFFFF, "b")]
+
+
+def random_ptr_read(rng):
+    value_a = rng.getrandbits(32)
+    value_b = (value_a + 0x1234) & M32
+    return (value_a, value_b, rng.choice(("a", "b")))
+
+
+def run_ptr_read(rig, row, inputs, mutation):
+    """Path "a": a non-zero argument (buf_a) points at value_a at +4; ECX =
+    buf_b - 4 so ecx+8 is value_b.  Path "b": the argument is 0 and ECX + 8
+    is value_b.  Guards sit at +0.  On path b, value_a is the unused buffer
+    and is the decoy for always_a and wrong_base_b."""
+    name, func, kind, pops = row
+    value_a, value_b, path = inputs
+    machine = rig.machine
+    buf_a = machine.alloc(12)
+    buf_b = machine.alloc(12)
+    guard_a = rig.rng.getrandbits(32)
+    guard_b = rig.rng.getrandbits(32)
+    machine.w32(buf_a, guard_a)
+    machine.w32(buf_a + 4, value_a)
+    machine.w32(buf_b, guard_b)
+    machine.w32(buf_b + 4, value_b)
+    if path == "a":
+        got = rig.run(func, pops, buf_b - 4, buf_a)
+        correct = value_a
+    else:
+        got = rig.run(func, pops, buf_b - 4, 0)
+        correct = value_b
+    if mutation == "wrong_offset_a":
+        want = guard_a if path == "a" else correct   # bug: reads arg + 0
+    elif mutation == "wrong_offset_b":
+        want = guard_b if path == "b" else correct   # bug: reads ecx + 4
+    elif mutation == "always_a":
+        want = value_a                               # bug: always arg + 4; path b uses the decoy buffer
+    elif mutation == "always_b":
+        want = value_b                               # bug: always ecx + 8
+    elif mutation == "wrong_base_a":
+        want = guard_b if path == "a" else correct   # bug: path a uses ecx + 4
+    elif mutation == "wrong_base_b":
+        want = value_a if path == "b" else correct   # bug: path b uses the other buffer
+    else:
+        want = correct
+    return got, want
+
+
 KINDS = {
     "read_pos": (fixed_read_pos, random_read_pos, run_read_pos),
+    "ptr_read": (fixed_ptr_read, random_ptr_read, run_ptr_read),
 }
 
 
