@@ -88,7 +88,8 @@ int skill_class(const d2d::rules::Skill& skill) {
 // each frame for the next), unless its action frame is the frame after. The hit refiles event 3 a frame on
 // (pet_hurt), so a pet hit this frame gains nothing (pets_regen runs after the missiles' blows: tick.cpp).
 // Preventheal and open wounds (state 0x34 by stat 117, 0x3e by stat 135) come only from a player's hits
-// (FUN_0057d810, FUN_005bfe60), and a pet's foes in d2d's games are monsters (no hostile players): it keeps neither.
+// (FUN_0057d810, FUN_005bfe60), and a pet's strikers in d2d's games are monsters (a player strikes only players and
+// monsters): it keeps neither.
 void pet_regen(const GameData& game_data, Monster& monster, bool town, std::uint32_t now_ms) {
     if (monster.regen_from == 0 || now_ms < monster.regen_from || !monster.alive()) return;
     const bool poisoned = now_ms < monster.poison_until && monster.poison_rate > 0;
@@ -694,6 +695,19 @@ auto Fight::pets_turn(std::uint32_t now_ms, float elapsed, const Crowd& crowd, b
             std::vector<Foe> foes;
             foes.reserve(monsters.size() + 1);
             for (auto& other : monsters) foes.push_back(monster_foe(other, now_ms));
+            // A player its owner is hostile to is its foe too, after the monsters: its search's enemy test
+            // (FUN_005dca70 -> FUN_00554200) takes the pet to its owner, and two players are enemies by the
+            // owner's relation bit 8 (may_strike). What it lands goes to that player's frame (Hero::pet_hits).
+            std::vector<Hero*> struck_players;
+            Hero* const owner = actor;
+            for (Hero* other : heroes) {
+                if (!may_strike(*other)) continue;
+                act_as(*other);
+                foes.push_back(player_foe(now_ms));
+                act_as(*owner);
+                foes.back().hostile = true;
+                struck_players.push_back(other);
+            }
             if (foes.empty()) {
                 Foe& none = foes.emplace_back();
                 none.alive = false;
@@ -706,9 +720,12 @@ auto Fight::pets_turn(std::uint32_t now_ms, float elapsed, const Crowd& crowd, b
             monster.dmg_pct = std::max(pet_buff_stat(pet, d2d::d2s::kDamagePercent), -90);
             (void)monster_update(*game_data, *level, monster, foes, rng, now_ms, elapsed, crowd, missiles, monsters, &born, &area_seen, &open_door,
                                  &spawning.levels[level], game_players(), &spawning);
-            pet.target = monsters.empty() ? -1 : monster.searched;   // its think's search pick
+            pet.target = monster.searched >= 0 && std::size_t(monster.searched) < monsters.size() ? monster.searched : -1;   // its think's search pick, a monster
             for (std::size_t i = 0; i < monsters.size(); ++i)
                 if (!foes[i].blows.empty() || !foes[i].crushed.empty() || foes[i].knocked_from) land_on_monster(i, foes[i], now_ms, true);
+            for (std::size_t k = 0; k < struck_players.size(); ++k)
+                if (auto& struck = foes[monsters.size() + k]; struck.hits > 0 || struck.soft_hits > 0 || struck.blocked || struck.knocked_from)
+                    struck_players[k]->pet_hits.push_back(std::move(struck));
         }
         if (in_town(level)) return;
         std::vector<int> born_ids;                                         // as the monsters' own (Fight::world): a minion's owner by its place
@@ -800,6 +817,9 @@ auto Fight::pet_crowd(const Pet& pet) const -> int {
 // The crowd is pet_crowd's. The search walks the near rooms' units in their
 // lists' order (room_order); the owner's path target and planned target
 // (+0x10 / +0x18, SP1 / SP3) are Hero::target_x and player.goal_x.
+// ponytail: its search and pet_think_turn's take monsters only (Pet::target is a monster's index), so a player
+// its owner is hostile to (FUN_00554200) is no foe of theirs, and a pet's missiles and auras pass players by;
+// only a revived pet's think (pets_turn) goes at one.
 auto Fight::necropet_turn(Pet& pet, std::uint32_t now_ms, float elapsed, const Crowd& crowd) -> void {
         auto& monster = pet.monster;
         auto& unit = monster.unit;

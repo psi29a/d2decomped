@@ -519,7 +519,7 @@ NearPick search_near(std::span<const NearFoe> foes, int align, bool need_sight) 
     for (std::size_t i = 0; i < foes.size(); ++i) {
         const auto& foe = foes[i];
         if (foe.skip) continue;
-        if (!foe.self && !foe.dead && !friends(align, foe.align)) {
+        if (!foe.self && !foe.dead && (foe.hostile || !friends(align, foe.align))) {
             const bool first = foe.threat >= 2;
             if (foe.distance > 0x23 || foe.distance >= (first ? pick.best : pick.second_best) || (need_sight && foe.blocked)) continue;
             (first ? pick.target : pick.second) = int(i);

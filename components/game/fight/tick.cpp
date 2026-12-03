@@ -887,6 +887,12 @@ auto Fight::pet_monster(int id) -> Monster* {
         return nullptr;
     }
 
+auto Fight::pet_owner(int id) const -> Hero* {
+        for (auto* hero : heroes)
+            if (std::ranges::contains(hero->pets, id, [](const Pet& pet) { return pet.monster.id; })) return hero;
+        return nullptr;
+    }
+
 // The blows a monster foe took landing on its monster: one damage record a landed blow (FUN_0057c6c0 then
 // FUN_0057cee0's monster branch, which a pet or a hireling takes too: its own armor pool, then its get-hit on its
 // own class and mark), its Crushing Blows after the hits, less its own damageresist (FUN_005bffc0), and a knockback
@@ -1002,6 +1008,12 @@ auto Fight::hurt_side(std::span<Foe> side, std::uint32_t now_ms) -> void {
         for (const auto& [taken, striker] : std::exchange(actor->player_blows, {})) {
             side[0].take(taken, -2 - 2 * striker);
             if (taken.hit) actor->struck_by = { 0, striker };
+        }
+        // Another player's pets' swings (their owner hostile to this one: pets_turn), as a monster's: the striker
+        // the pet (its Monster::id), whom FUN_0058f0d0 takes to its owner at the death.
+        for (const auto& hits : std::exchange(actor->pet_hits, {})) {
+            side[0].take_from(hits);
+            if (hits.striker_id >= 0) actor->struck_by = { 1, hits.striker_id };
         }
         side[1].damage += std::exchange(actor->merc_hurt, 0);      // its swings' thorns (merc_strike), its poison (apply_regen)
         if (side[1].poison > 0 && side[1].poison_ticks > 0) {       // one at a time: a new one at least as strong replaces it (FUN_0057ac50)

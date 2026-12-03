@@ -61,7 +61,7 @@ struct Act5Ai : ThinkCtx {
     void overseer() {
         minion_search(0x240, 0x190);
         const auto struck = std::ranges::find(foes, monster.struck_by, &Foe::id);
-        if (monster.struck_by != -1 && struck != foes.end() && struck->alive && !d2d::rules::friends(monster.align, struck->monster ? struck->monster->align : 2)) {
+        if (monster.struck_by != -1 && struck != foes.end() && struck->alive && !struck->friend_of(monster.align)) {
             input.attacker = true;
             second = &*struck;
         }

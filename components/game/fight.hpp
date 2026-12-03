@@ -147,6 +147,9 @@ struct Fight {
         int   attack_player = -1;          // a hostile player being attacked (Hero::id; FUN_00554200), -1 none
         // The blows other players landed on it since its last frame (their Hero::id): hurt_side takes them.
         std::vector<std::pair<d2d::rules::Taken, int>> player_blows;
+        // What another player's pets did to it since its last frame, their owner hostile to it (pets_turn): each pet's
+        // foe for it in that pet's own list. hurt_side takes them.
+        std::vector<Foe> pet_hits;
         std::uint32_t just_hit_until = 0;  // a NextHit missile's justhit (state 0x56): its missiles pass it by till then
         int   pmode = -1;
         std::uint32_t pmode_until = 0;
@@ -731,6 +734,8 @@ struct Fight {
     [[nodiscard]] auto monster_foe(Monster& monster, std::uint32_t now_ms) -> Foe;
     void land_on_monster(std::size_t monster_index, const Foe& foe, std::uint32_t now_ms, bool by_pet = false);
     [[nodiscard]] Monster* pet_monster(int id);
+    // The player whose pet has that Monster::id, or null (FUN_0058f0d0's owner, a player).
+    [[nodiscard]] Hero* pet_owner(int id) const;
     // Every revived pet's unit id and its owner (Hero::id), this game: a kill by its shot is that hero's after the
     // pet is gone too (game.exe's unit outlives it).
     std::vector<std::pair<int, int>> revived_ids;

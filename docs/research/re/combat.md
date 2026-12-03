@@ -1027,13 +1027,14 @@ of life) / length, [0xc] cold length, [0xd] freeze length.
     (`FUN_00535510` → `FUN_00530ea0` on stat 0xe), and the rest of the
     purse stays: the jump to 0x5359b4 skips the zeroing at 0x5359a8.
     Outside single player a loss over the purse takes the difference from
-    the stash first (0x5358b1..0x535908). d2d: `World::death_penalty`
-    (tests/game/test_pvp_world.cpp).
+    the stash first (0x5358b1..0x535908). d2d: `World::death_penalty`, a
+    pet's owner by `Fight::pet_owner` (tests/game/test_pvp_world.cpp,
+    tests/game/test_pet_strikes_player.cpp).
 - **The slain message** (`FUN_0054d8a0`, from `FUN_00580ec0` only when it has
   a killer, 0x580ff2): a player's death puts it in mode 0 through
   `FUN_0057cee0` (`FUN_00580a70(0, 0, attacker type, attacker id)`), the
   attacker that dealt the record, so the death mode's unit is the killer; a
-  monster owned by a player (`FUN_0058f0d0` returns a type-0 unit; a monster owner stays as it is, 0x54d8a0..0x54d8d6) is put on that player. A player's own blow names that player (killer type 0: `Fight::hit_player`, `Fight::player_missile_hits`, `World::killer_name`); d2d has no pet or merc blow on a player and its minions' owners are monsters, so nothing reaches the swap: not ported, no test can fail on old code. The
+  monster owned by a player (`FUN_0058f0d0` returns a type-0 unit; a monster owner stays as it is, 0x54d8a0..0x54d8d6) is put on that player. A player's own blow names that player (killer type 0: `Fight::hit_player`, `Fight::player_missile_hits`, `World::killer_name`); a revived pet's swing at a player its owner is hostile to (its search's enemy test `FUN_005dca70` → `FUN_00554200` takes both to their owners: `Foe::hostile`, `Fight::pets_turn`, `Hero::pet_hits`) names its owner (`Fight::pet_owner`, tests/game/test_pet_strikes_player.cpp). The other pets' searches take monsters only (the ponytail at `Fight::necropet_turn`), d2d has no merc blow on a player, and its minions' owners are monsters. The
   builder fills S->C 0x5a at 0x54d91f: event 6, colour 4, +3 the killer's
   class (unit +4, -1 none), +7 its unit type (6 none), the dead player's
   name, and the killer's name (a player) or SuperUnique row (+0x18, a
