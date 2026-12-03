@@ -9,6 +9,7 @@
 #include "monsters.hpp"
 #include "rules.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <functional>
@@ -17,7 +18,8 @@
 namespace d2d::rules {
 
 // `away(n, run)` backs off n subtiles from the target (FUN_005defe0 walking,
-// FUN_005df140 running) and says whether it set off.
+// FUN_005df140 running) and says whether it set off. One that can't drops
+// the think it filed (its flags 4: FUN_00540e60(2, 0)).
 using ThinkAway = std::function<bool(int, bool)>;
 
 struct Thinker {
@@ -40,13 +42,35 @@ struct Thinker {
         if (input.away_from) *input.away_from = ThinkUnit::target;
         return set_off;
     }
+    // A back-off whose last argument is 0 (no flags): one that can't set off
+    // keeps the think FUN_005a73e0 filed, aidel on.
+    bool away_keep(int subtiles, bool running) {
+        if (input.away_keeps) *input.away_keeps = true;
+        const bool set_off = away(subtiles, running);
+        if (input.away_keeps) *input.away_keeps = false;
+        return set_off;
+    }
+    // Whether a walk to (x, y) sets off (ThinkIn::reaches; with none to ask, it does).
+    bool reaches(int to_x, int to_y) const { return !input.reaches || (*input.reaches)(to_x, to_y); }
     void effect(ThinkEffect::Kind kind, int id = 0, int value = 0) { if (input.effects) input.effects->push_back({ kind, id, value }); }
-    void set_pace(int pct, int steps) { if (pct) *input.pace = pct; if (steps && input.steps) *input.steps = steps; }
+    // FUN_005de190(type, pct, steps) -> FUN_005a6260: each set when not 0, type 1 as 7, steps at most 0x4d.
+    void set_pace(int pct, int steps, int type = 0) {
+        if (pct) *input.pace = pct;
+        if (steps && input.steps) *input.steps = std::min(steps, 0x4d);
+        if (type && input.path) *input.path = type == 1 ? 7 : type;
+    }
     bool skill_set(int slot) { return slot < 3 ? input.skill[std::size_t(slot)] : input.skill45[std::size_t(slot - 3)]; }
     static Think cast(int slot, ThinkUnit unit = ThinkUnit::target) { Think out{ MonAct::skill, slot }; out.unit = unit; return out; }
     static Think aimed(Think out, ThinkUnit unit) { out.unit = unit; return out; }
-    // A circle (FUN_005df7d0) says whether it set off, as `away` does.
-    Think circle(int count, int flag, bool& set_off) { auto out = think_circle(rng, count); out.y = flag; set_off = away(count, false); return out; }
+    // A circle (FUN_005df7d0): its type by a seed step (think_circle), its
+    // walk at the target with `count` as the path's steps; `set_off` says
+    // whether that walk sets off (ThinkIn::circles; with none to ask, it does).
+    Think circle(int count, int flag, bool& set_off) {
+        auto out = think_circle(rng, count);
+        out.y = flag;
+        set_off = !input.circles || (*input.circles)(out.x ? 6 : 5, count);
+        return out;
+    }
     static int squared(int from_x, int from_y, int to_x, int to_y) { return (from_x - to_x) * (from_x - to_x) + (from_y - to_y) * (from_y - to_y); }   // FUN_005b0bd0
     static Think keep_off(int most, int want) { return Think{ MonAct::keep, most, want, 2 }; }   // FUN_005de6d0 -> FUN_005de4e0(.., 2, ..)
     Think imp_teleport() {                                          // FUN_005df850: Skill1 at a point within a2 of itself

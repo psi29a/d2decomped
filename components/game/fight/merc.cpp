@@ -194,7 +194,8 @@ auto Fight::merc_shot(const d2d::rules::Skill& skill, int magic, int exploding, 
 
 // A think's move as a path by its type (FUN_00649970) from subtile
 // (from_x, from_y): the cells to walk, empty when none. Type 7 found empty
-// takes the wall pather (FUN_005a6290: 0xf).
+// takes the wall pather (FUN_005a6290: 0xf); 5 and 6 are the side walk
+// (rules::side_path, a pet's circle round its owner: FUN_005ecbc0), with none.
 auto move_route(const Level& level, const UnitState& unit, int from_x, int from_y, const d2d::rules::MercMove& move, const Crowd& crowd)
     -> std::vector<std::pair<float, float>> {
     auto centre = [](int subtile) { return (float(subtile) + 0.5f) / 5; };
@@ -206,6 +207,7 @@ auto move_route(const Level& level, const UnitState& unit, int from_x, int from_
         if (points.empty()) points = d2d::rules::wall_path(from_x, from_y, move.x, move.y, steps, false, blocked);
     } else if (move.type == 1) points = d2d::rules::search_path(from_x, from_y, move.x, move.y, false, blocked);
     else if (move.type == 0xf) points = d2d::rules::wall_path(from_x, from_y, move.x, move.y, steps, false, blocked);
+    else if (move.type == 5 || move.type == 6) points = d2d::rules::side_path(from_x, from_y, move.x, move.y, steps, move.type == 5 ? 2 : -2, blocked);
     else points = d2d::rules::monster_path(from_x, from_y, move.x, move.y, false, blocked, steps);
     std::vector<std::pair<float, float>> route;
     std::pair last{ from_x, from_y };

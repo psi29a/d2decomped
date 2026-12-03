@@ -104,6 +104,20 @@ int main() try {
             for (const auto& route : paths)
                 assert(toward_path(0, 0, route.to_x, route.to_y, route.steps, route.nearby, [&](int x, int y) {
                     return std::ranges::contains(route.walls, std::pair(x, y)); }) == route.points);
+            // A circle's side walk (path types 5 / 6: FUN_00679c80 -> FUN_00679b30, moves.py --dump):
+            // to, steps, offset, points (the start among them), walls.
+            struct Side { int to_x, to_y, steps, offset; std::vector<std::pair<int, int>> points, walls; };
+            const std::vector<Side> sides{
+                { -2, -1, 3, 2, { {0, 0}, {0, -3} }, {} },
+                { 1, -2, 5, -2, { {0, 0}, {-1, 0}, {-1, -4} }, { {-2, -1} } },
+                { 2, 0, 6, -2, { {0, 0}, {2, -2}, {4, -2}, {5, -1} }, { {0, -1} } },
+                { 3, 2, 6, -2, { {0, 0}, {1, -1}, {1, -2}, {2, -1}, {5, -1} }, { {2, -3}, {2, -2} } },
+                { 8, -6, 3, 2, { {0, 0}, {2, 2} }, { {3, 3} } },
+                { -2, -2, 5, 2, { {0, 0}, {1, 0}, {2, -1} }, { {0, -1}, {1, -1}, {2, -2}, {3, -2}, {3, -1} } },
+            };
+            for (const auto& route : sides)
+                assert(d2d::rules::side_path(0, 0, route.to_x, route.to_y, route.steps, route.offset, [&](int x, int y) {
+                    return std::ranges::contains(route.walls, std::pair(x, y)); }) == route.points);
             // A player's path (type 7, FUN_00679ed0; its search leg FUN_0067b850,
             // moves.py --dump): to, near, to a unit, points, walls.
             struct PlayerRoute { int to_x, to_y, nearby; bool to_unit; std::vector<std::pair<int, int>> points, walls; };
@@ -526,6 +540,10 @@ int main() try {
                         assert(asked < asks.size() && asks[asked].first == reach);
                         return asks[asked++].second != 0;
                     };
+                    // A circle's walk (asked by its count) and a walk to a point (-1) answer from the same asks.
+                    const std::function<bool(int, int)> circles = [&](int, int count) { return away(count, false); };
+                    const std::function<bool(int, int)> reaches = [&](int, int) { return away(-1, false); };
+                    input.circles = &circles; input.reaches = &reaches;
                     std::vector<std::function<Think()>> otherwise;        // a walk asked whether it set off: its next act when not
                     input.otherwise = &otherwise;
                     const auto& think = kAis[std::size_t(which)];

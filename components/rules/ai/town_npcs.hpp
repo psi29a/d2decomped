@@ -49,6 +49,7 @@ struct NpcAct {
     int frames = 0;           // stand; -1: no think scheduled (till a talk starts)
     int x = 0, y = 0;         // walk, level subtiles
     int fail = 15;
+    int path = 0;             // walk: its path type (FUN_005de190): 7 a player's path, 5 the side walk; 0 a monster's
     int mode = 0;             // mode: 8 S1 .. 11 S4
     int face = -1;            // FUN_00648820, 64 directions; -1 none
     bool greet = false;       // unit sound 0x12 to the visitor (FUN_00553380): its greeting
@@ -84,8 +85,10 @@ std::optional<NpcAct> npc_heed(NpcBrain& brain, int x, int y, const NpcVisitor& 
 // Alkor, Jerhyn, Larzuk's 0x200) are none of Act 1.
 // `towner`: MonAI Towner (FUN_005e7540, Lut Gholein's townsfolk and
 // guards): the same home, commands and wander, no visitor, stand 12.
+// `linger_walks`: the count of linger walks (0x88cadc, one for every NPC,
+// from 0), which picks each one's path type.
 NpcAct npc_think(NpcBrain& brain, Rng& seed, std::span<const NpcPoint> path, int x, int y, int class_id,
-                 std::uint32_t modes, int current, const NpcVisitor& visitor = {}, bool towner = false);
+                 std::uint32_t modes, int current, const NpcVisitor& visitor = {}, bool towner = false, std::uint32_t* linger_walks = nullptr);
 
 // MonAI Vendor (42, FUN_005e9e00: Lut Gholein's market traders): one step
 // of the unit seed, under 20 in 100 S1 (FUN_005ddfc0 mode 8), else stand 30.

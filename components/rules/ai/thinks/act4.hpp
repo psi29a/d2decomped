@@ -122,12 +122,12 @@ struct Act4Thinks : Thinker {
         if (*input.state == 1) {
             ++*input.state2;
             if (aip[2] < input.life_pct || roll() < 25 || aip[5] < *input.state2) *input.state = 0;
-            else if (input.dist < 14) { set_pace(pct, 0); away(14, false); return { MonAct::none }; }
+            else if (input.dist < 14) { set_pace(pct, 0); away_keep(14, false); return { MonAct::none }; }   // 0x5fa4e9: flags 0
             return { MonAct::idle, 15 };
         }
         if (!input.grouped && input.life_pct < aip[3]) {
             *input.state = 1; *input.state2 = 0;
-            away(9, false);
+            away_keep(9, false);                                             // 0x5fa54b: flags 0
             return { MonAct::none };
         }
         if (!input.in_melee) {
@@ -279,11 +279,11 @@ struct Act4Thinks : Thinker {
         case 13: if (skill(5)) return cast(5); break;
         case 14: {                                                                // to his point, else halfway back toward himself
             set_pace(50, 100);
-            if (away(-1, false)) return { MonAct::move_to, 0, word_x, word_y, ThinkUnit::none };
+            if (reaches(word_x, word_y)) return { MonAct::move_to, 0, word_x, word_y, ThinkUnit::none };
             const int half = apart(input.self_x - word_x, input.self_y - word_y, 0) >> 1;
             const int to_x = word_x + half * ((input.self_x > word_x) - (input.self_x < word_x)), to_y = word_y + half * ((input.self_y > word_y) - (input.self_y < word_y));
             set_pace(50, 100);
-            if (away(-1, false)) return { MonAct::move_to, 0, to_x, to_y, ThinkUnit::none };
+            if (reaches(to_x, to_y)) return { MonAct::move_to, 0, to_x, to_y, ThinkUnit::none };
             break;
         }
         case 15:

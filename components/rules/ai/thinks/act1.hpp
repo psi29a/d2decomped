@@ -226,7 +226,9 @@ struct Act1Thinks : Thinker {
     // (FUN_00540e60(2, 0)) and she goes on down the list from there:
     // `stage`, by ThinkIn::otherwise; `reach` is the distance, halved once
     // she's tried to close. She strikes her second target (FUN_005ddc30);
-    // with none she circles.
+    // with none she circles. Each of her moves at pace 100 (home, closing,
+    // about the target, the back-off) is a player's path (FUN_005de190(7, 100,
+    // 0) at 0x5e644a, 0x5e649b, 0x5e64fb, 0x5e6683, 0x5e67b8).
     Think blood_raven() { return blood_raven_from(0, input.dist); }
     Think blood_raven_from(int stage, int reach) {
         auto or_from = [&](int next, Think out) {
@@ -241,12 +243,12 @@ struct Act1Thinks : Thinker {
         auto around = [&](int radius) { auto out = think_wander(rng, radius); out.act = MonAct::around; return out; };
         if (stage < 1) {
             if (input.dist > 45) return { MonAct::idle, 5 };
-            if (input.target_home_dist >= 50 || input.home_dist > 50) { *input.command = 1; *input.pace = 100; return or_from(1, { MonAct::home }); }
+            if (input.target_home_dist >= 50 || input.home_dist > 50) { *input.command = 1; set_pace(100, 0, 7); return or_from(1, { MonAct::home }); }
         }
-        if (stage < 2 && *input.command && input.home_dist > 5) { *input.pace = 100; return or_from(2, { MonAct::home }); }
+        if (stage < 2 && *input.command && input.home_dist > 5) { set_pace(100, 0, 7); return or_from(2, { MonAct::home }); }
         if (stage < 3) {
             *input.command = 0;
-            if (reach > 20 && input.target_home_dist < 50) { reach = std::max(reach >> 1, 12); *input.pace = 100; return or_from(3, around(reach)); }
+            if (reach > 20 && input.target_home_dist < 50) { reach = std::max(reach >> 1, 12); set_pace(100, 0, 7); return or_from(3, around(reach)); }
         }
         if (stage < 4) {
             *input.state += 3;
@@ -260,14 +262,14 @@ struct Act1Thinks : Thinker {
                 return { MonAct::skill, 0, x, y };
             }
             if (reach > 5) {
-                if (roll() < 5 && input.target_home_dist < 50) { *input.pace = 100; return around(12); }
+                if (roll() < 5 && input.target_home_dist < 50) { set_pace(100, 0, 7); return around(12); }
                 if (input.second && !input.got_hit && roll() < 80)
                     return at_second(input.skill[1] && roll() < (input.difficulty + 4) * 10 ? Think{ MonAct::skill, 1 } : Think{ MonAct::a1 });
                 *input.pace = 50;
                 return or_from(4, think_circle(rng, 4));             // FUN_005df7d0(4, 1): its walk flagged 4
             }
         }
-        if (roll() < 30 && reach < 12) { *input.pace = 100; if (away(12 - reach, true)) return { MonAct::none }; }
+        if (roll() < 30 && reach < 12) { set_pace(100, 0, 7); if (away_keep(12 - reach, true)) return { MonAct::none }; }
         return { MonAct::a1 };
     }
     // SkeletonMage (FUN_005f96c0): with a second target (FUN_005ddc30) by
@@ -319,7 +321,7 @@ struct Act1Thinks : Thinker {
             }
             if (input.in_melee && aip[0] > 25 && roll() < aip[0] - 25) return { MonAct::a1 };
             if (aip[3] <= input.dist && !input.got_hit) { *input.state = 0; return think_circle(rng, 12); }
-            return away(4, false) ? Think{ MonAct::none } : stuck;
+            return away_keep(4, false) ? Think{ MonAct::none } : stuck;   // 0x5f4668: flags 0
         }
         if (!input.in_melee) {
             if (input.got_hit || *input.state2 == 1) { *input.state2 = 1; return charge; }
@@ -333,7 +335,7 @@ struct Act1Thinks : Thinker {
         if (aip[4] <= input.life_pct) return roll() < aip[1] ? think_circle(rng, 4) : stand;
         *input.state = 1;
         if (input.skill[0] && !input.laying) return { MonAct::skill, 0 };
-        return away(8, false) ? Think{ MonAct::none } : stuck;
+        return away_keep(8, false) ? Think{ MonAct::none } : stuck;       // 0x5f472c: flags 0
     }
     // Vampire (28, FUN_005f4a70): aip5 bit 0 lets it shoot (Skill1 or
     // Skill4, even odds, at its second target within 20), bit 1 cast a
@@ -377,7 +379,7 @@ struct Act1Thinks : Thinker {
         }
         if (input.life_pct < 33) {
             *input.state = 2;
-            if (away(8, false)) return { MonAct::none };
+            if (away_keep(8, false)) return { MonAct::none };              // 0x5f4da0: flags 0
         }
         if (input.in_melee) {
             *input.state = 1;
@@ -391,7 +393,7 @@ struct Act1Thinks : Thinker {
         *input.state = 1;
         if (roll() >= aip[1]) {
             if (input.dist > 20) return walk;
-            if (input.dist < 9 && roll() < 50) return away(8, false) ? Think{ MonAct::none } : Think{ MonAct::idle, input.aidel };
+            if (input.dist < 9 && roll() < 50) return away_keep(8, false) ? Think{ MonAct::none } : Think{ MonAct::idle, input.aidel };   // 0x5f4f92
             return roll() < 50 ? think_circle(rng, 4) : Think{ MonAct::idle, 10 };
         }
         if (const int skill = cast()) return { MonAct::skill, skill };
@@ -476,7 +478,7 @@ struct Act1Thinks : Thinker {
             case AndarielAct::bolt: return { MonAct::skill, kAndyPoisonBolt };
             case AndarielAct::melee: return { MonAct::a1 };
             case AndarielAct::idle: return { MonAct::idle, 5 };
-            case AndarielAct::walk: return walk;
+            case AndarielAct::walk: set_pace(0, 0, 1); return walk;   // FUN_005de190(1, 0, 0) at 0x5f59fa: a player's path
         }
         return { MonAct::untraced };
     }

@@ -902,7 +902,7 @@ auto World::tick_level(std::span<const Order> orders, std::uint32_t now_ms, std:
                     visitors[i] = &players[std::size_t(pick)]->player;
         }
         std::vector<NpcShot> shots;
-        npc_patrol(*game_data, *level, npc_states, talking, now_ms, elapsed, crowd, visitors, arcane.guard_state == 2, fight.monsters, look_viewer(), &shots);
+        npc_patrol(*game_data, *level, npc_states, talking, now_ms, elapsed, crowd, visitors, arcane.guard_state == 2, fight.monsters, look_viewer(), &shots, &npc_linger_walks);
         for (const auto& shot : shots)                         // Flavie's arrow, before the fight's frame (the monsters' think)
             fight.npc_shot(level->npcs[shot.npc], int(shot.npc), npc_states[shot.npc].x, npc_states[shot.npc].y, shot.x, shot.y, now_ms);
         for (std::size_t i = 0; i < npc_states.size() && i < level->npcs.size(); ++i)
@@ -915,7 +915,7 @@ auto World::tick_level(std::span<const Order> orders, std::uint32_t now_ms, std:
             auto& states = other_npcs[neighbour.level];
             if (states.size() > neighbour.level->npcs.size()) states = npc_start(*neighbour.level);   // a new game's
             grow_states(states, *neighbour.level);
-            npc_patrol(*game_data, *neighbour.level, states, { -1, -1, -1 }, now_ms, elapsed, Crowd{});
+            npc_patrol(*game_data, *neighbour.level, states, { -1, -1, -1 }, now_ms, elapsed, Crowd{}, {}, false, {}, nullptr, nullptr, &npc_linger_walks);
         }
         for (std::size_t i = 0; i < npc_states.size() && i < level->npcs.size(); ++i)
             npc_states[i].alert = level->npcs[i].root != "objects" && (this->*act_alert)(level->npcs[i].hc_idx);

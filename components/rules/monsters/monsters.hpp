@@ -508,6 +508,49 @@ std::vector<std::pair<int, int>> toward_path(int x, int y, int to_x, int to_y, i
     return points;
 }
 
+// The side walk of path types 5 and 6 (FUN_00679c80 with the path's
+// direction offset +0x98 set: FUN_00679b30; PATHTYPEPOINTS 0x6eb648: 2 for 5,
+// -2 for 6), a circle's (FUN_005df7d0): no straight line first. Up to
+// `steps` 8-way steps from the start, each the first free of toward_path's
+// three tries (FUN_00678d70) turned by `offset` (& 7), so a quarter round
+// from the way to the end; it stops at the end. A point at each turn (the
+// subtile it left, the start too: FUN_0064fe40 drops it) and the last one
+// unless that step turned; with no free try or a step back, the place it
+// stopped, if it took a step. tools/emu/moves.py checks it against game.exe.
+template <class Blocked>
+std::vector<std::pair<int, int>> side_path(int x, int y, int to_x, int to_y, int steps, int offset, Blocked&& blocked) {
+    using P = std::pair<int, int>;
+    std::vector<P> points;
+    P here{ x, y };
+    int prev = 0xff, taken = 0;
+    bool stored = false;
+    while (taken < steps) {
+        if (here == P{ to_x, to_y }) break;
+        stored = false;
+        const int dx = to_x - here.first, dy = to_y - here.second, adx = std::abs(dx), ady = std::abs(dy);   // FUN_00678c10
+        int aim_x = dx, aim_y = dy;
+        if (adx >= ady * 2) aim_y = dy < 0 ? -1 : dy & 1;
+        else if (adx * 2 <= ady) aim_x = dx < 0 ? -1 : dx & 1;
+        const auto& tries = kTry[std::size_t(std::clamp(aim_x, -2, 2) * 5 + 12 + std::clamp(aim_y, -2, 2))];
+        int dir = -1;
+        for (std::size_t pick = 0; pick < 3 && dir < 0; ++pick) {
+            const int turned = (tries[pick] + offset) & 7;
+            if (!blocked(here.first + kDir[std::size_t(turned)][0], here.second + kDir[std::size_t(turned)][1])) dir = turned;
+        }
+        if (dir < 0 || ((dir - 4) & 7) == prev) {
+            if (taken) points.push_back(here);
+            return points;
+        }
+        const P from = here;
+        here = { here.first + kDir[std::size_t(dir)][0], here.second + kDir[std::size_t(dir)][1] };
+        if (dir != prev) { points.push_back(from); stored = true; }
+        prev = dir;
+        ++taken;
+    }
+    if (!stored && taken) points.push_back(here);
+    return points;
+}
+
 // The search pather (FUN_0067b850, path type 1; type 7's close leg): an A*
 // over subtiles from (x, y) to (to_x, to_y) in a pool of 200 nodes. Costs:
 // a straight step 2, a diagonal 3 (FUN_0067b200); the estimate is 2 x the
@@ -958,7 +1001,8 @@ std::pair<int, int> andariel_spray_aim(int dir64, int frame);
 //   run          FUN_005ded20 / FUN_005defb0: run at it
 //   approach     FUN_005def80: walk at it
 //   keep n x     FUN_005de6d0: walk to x subtiles off it, n at most
-//   circle n x   FUN_005df7d0: one seed step (x: its low byte >= 0x80), walk round it
+//   circle n x   FUN_005df7d0: one seed step (x: its low byte >= 0x80, path
+//                type 6, else 5), a walk at it on that side walk, n its steps
 //   wander x y   FUN_005de200: walk to (x, y) subtiles off, four seed steps
 //   none         already on its way (a back-off, FUN_005defe0 / FUN_005df140)
 //   die          FUN_005ddfc0(0): into DT, flagged 0x20000 (a nest done laying)
@@ -1036,6 +1080,18 @@ struct ThinkIn {
     // MonStats Velocity / Run; aidel (a spot move that can't set off
     // thinks then, FUN_005a73e0).
     int* pace = nullptr;
+    // The path type its next move takes (FUN_005de190's EDX, set when not 0:
+    // ctx +0x18; 1 given as 7): 5 / 6 a circle's side walk, 7 a player's path.
+    int* path = nullptr;
+    // Whether a circle's walk at the target (FUN_005df7d0 -> FUN_005deb60)
+    // finds a path with that type (5 / 6) and steps.
+    const std::function<bool(int type, int steps)>* circles = nullptr;
+    // Whether a walk to the point (FUN_005dee50 / FUN_005deb60 with no unit)
+    // finds a path with the think's path type and steps.
+    const std::function<bool(int x, int y)>* reaches = nullptr;
+    // Set while a back-off is one that keeps its think when it can't set off
+    // (Thinker::away_keep: FUN_005defe0 / FUN_005df140's last argument 0).
+    bool* away_keeps = nullptr;
     int* state3 = nullptr;
     int target_life_pct = 100;
     bool laying = false;

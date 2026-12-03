@@ -139,7 +139,7 @@ struct UnplacedThinks : Thinker {
         else if (phase < 50) { point_x += 5; point_y += side; }
         else if (phase < 75) { point_x += side; point_y += 5; }
         else { point_x -= 5; point_y += side; }
-        if (!away(-1, false)) {                             // FUN_005dee50 couldn't set off
+        if (!reaches(point_x, point_y)) {                   // FUN_005dee50 couldn't set off
             *input.state3 = phase + 25;
             return { MonAct::none };
         }
