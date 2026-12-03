@@ -268,12 +268,12 @@ auto World::view() const -> View {
         view.den_cleared = den.state >= 4;
         view.diablo_red = terror.released && (lead().character.header.expansion() || !terror.dead);   // event 13 only in a classic game (LAB_005b5369)
         {   // FUN_00544190: a record's +0xe8 if it has one (Tools), else FUN_00543f90
-            // The log as the client has it: the states the join gave (each record's +0xd4 / +0xd8 and the
-            // join's sends, FUN_00546270), then only what a 0x5d sent (the records' FUN_00544300 flag-1 sends,
-            // ev::QuestNews: rules::quest_log_sent_by_event), each through FUN_00544190's act test. A done quest
-            // (bits 0 / 15 without 13 / 14) isn't sent (the records' per-player callbacks), so it reads as 0.
-            // ponytail: the join's states are the records' working-out sent whole, in every act: which the
-            // join sends (FUN_0053d670, FUN_00544520) isn't traced.
+            // The log as the client has it: what the join sent, then only what a 0x5d sent (the records'
+            // FUN_00544300 flag-1 sends, ev::QuestNews: rules::quest_log_sent_by_event), each through FUN_00544190's
+            // act test. The join's own sends (FUN_00546270: its FUN_0053d670 and FUN_00544520 are the 0x28 quest
+            // words and the 0x29 game flags, no log) are the first player's two +0xd4 sends (rules::join_log_sends);
+            // a later player's +0xd8s send to everyone as the World's. A done quest (bits 0 / 15 without 13 / 14)
+            // isn't sent (the records' per-player callbacks), so it reads as 0.
             const auto& quest_bits = actor->character.header.quests[std::size_t(std::clamp(actor->character.header.active_difficulty(), 0, 2))];
             d2d::rules::QuestLogStates worked_out{};
             act1_log(worked_out, quest_bits);
@@ -285,7 +285,11 @@ auto World::view() const -> View {
                 const bool bit0 = d2d::rules::quest::bit(quest_bits, quest, 0) || d2d::rules::quest::bit(quest_bits, quest, 15);
                 if (bit0 && !d2d::rules::quest::bit(quest_bits, quest, 13) && !d2d::rules::quest::bit(quest_bits, quest, 14)) worked_out[std::size_t(quest)] = 0;
             }
-            if (!std::exchange(actor->sent_log_joined, true)) actor->sent_log = worked_out;
+            if (!std::exchange(actor->sent_log_joined, true)) {
+                actor->sent_log = actor->later_join ? d2d::rules::QuestLogStates{} : d2d::rules::join_log_sends(quest_bits, betrayal.open);
+                for (int quest = 1; quest < int(actor->sent_log.size()); ++quest)
+                    if (!d2d::rules::quest_log_send_in_act(quest, act())) actor->sent_log[std::size_t(quest)] = 0;
+            }
             for (const auto& event : actor->events)
                 if (const auto* news = std::get_if<ev::QuestNews>(&event);
                     news && news->quest > 0 && std::size_t(news->quest) < actor->sent_log.size() && d2d::rules::quest_log_send_in_act(news->quest, act()))

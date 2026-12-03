@@ -300,6 +300,7 @@ struct World {
         // states, then each 0x5d (ev::QuestNews) FUN_00544190's act test let through (World::view).
         d2d::rules::QuestLogStates sent_log{};
         bool  sent_log_joined = false;         // the join's states are in (a new game: take_character)
+        bool  later_join = false;              // joined a game already going (World::join): its +0xd8s ran, no +0xd4
         int last_pmode = -1;                   // the player's mode at the last tick (death's stages)
         std::int64_t exp_lost = 0;             // what the last death took
         // The client's find lines (FUN_004dcaa0 → FUN_004cc270).
