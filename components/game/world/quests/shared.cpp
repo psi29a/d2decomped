@@ -142,10 +142,12 @@ auto World::andariel_died(const Fight::Kill& kill, std::uint32_t now_ms) -> void
 // 0xb and progression diff x 4 (5 in LoD) + 3 (FUN_005bc140 ->
 // FUN_00538680); each that hadn't bit 0xb owes a Mephisto's Soulstone
 // (record +0x1c): that many "mss " drop from him (FUN_00559a30,
-// Loot::put's drop_spot). The record's state goes to 2;
+// Loot::put's drop_spot). The record's state goes to 6 first, open or
+// not (0x5bc8e5), its data +0xc to 2;
 // the hellgate (InitFn 44 put its id at +4) to mode 1, its event 1
 // FrameCnt1 + 1 frames on taking it to mode 2 (FUN_00581490).
 auto World::mephisto_died(const Fight::Kill& kill, std::uint32_t now_ms) -> void {
+        guardian.mephisto_dead();
         each_player([&](Player& player) { guardian.killed(player.id); });   // the killer and each player in the level: one level in co-op
         guardian.arm_log();   // 12 ticks on, the log 4 (0x5bc9d6 -> 0x5bc720)
         class_cue("act3_complete_guardian", d2d::rules::quest_line_due(0x42, now_ms));   // FUN_005bc8b0: unit event 0x42
