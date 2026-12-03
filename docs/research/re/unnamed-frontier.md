@@ -256,7 +256,7 @@ A caller list gives the count and the callers d2d ports.
 | `FUN_005aa5b0` | `ring_target_pick` | (From its calls:) a target in a ring around the unit (`d2d_rules_ring_pick`, `FUN_005aa460`, `FUN_0064a730`). Only caller `FUN_005aa650` | not compared |
 | `FUN_005b0d70` | `ai_params_set` | Fastcall: `+0x14`, `+0x18`, `+0x1c` = the three values, each skipped when -0x29a. Callers `d2d_pet_variant`, `FUN_005ca910`, `FUN_005d8570` | not compared |
 | `FUN_005bdff0` | `seed_step_table` | Fastcall unit: its seed `+0x6c` stepped (× 0x6ac690c5 + carry); returns `PTR_DAT_007415f0`. Only caller `FUN_0054ec90` | not compared |
-| `FUN_005c0d00` | `affix_pick_add` | `EAX` slot under 0x1ff: the pair at `+slot × 8` = (value, weight). Only caller `d2d_rules_pick_affix` | not compared |
+| `FUN_005c0d00` | `affix_pick_add` | `EAX` count, ECX the list, EDX and a stack value: under 0x1ff, the entry at `+count × 8` gets the stack value at `+0` and EDX at `+4`, and count + 1 comes back; at 0x1ff or more, the count unchanged. Only caller `d2d_rules_pick_affix` | not compared |
 | `FUN_005c0d40` | `affix_pick_36` | (36 bytes; read shows no body.) Callers `FUN_005c2d40` and one more | not compared |
 | `FUN_005c0d70` | `item_props_apply` | (From its calls:) an affix's properties onto the item's stats (`d2d_rules_socket_props`, `d2d_stat_list_set`, `FUN_006251f0`, `FUN_006257d0`) by its seed. Only caller `FUN_005c1260` | not compared |
 | `FUN_005c21d0` | `item_rare_roll` | (From its calls:) the rare item roll: affixes (`d2d_rules_pick_affix`, `FUN_005c1260`, `FUN_005c12f0`, `FUN_005c19a0`, `FUN_005c1ab0`) into the six slots, the names (`FUN_00628010`, `FUN_00628070`). Only caller `FUN_00557450` | not compared |
