@@ -131,7 +131,7 @@ def main():
                 raise SystemExit(
                     f"case {number} {twin[1]} a0={a0:#x} a1={a1:#x} "
                     f"a2={a2:#x} got={got} want={want}")
-    print(f"ok: {args.count} cases of the SOURCE/SBMP.CPP table-call twins "
+    print(f"ok: {len(cases)} cases of the SOURCE/SBMP.CPP table-call twins "
           f"({len(TWINS)} twin(s))")
     if args.mutation_check:
         for mutation in (

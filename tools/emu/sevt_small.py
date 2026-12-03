@@ -83,7 +83,7 @@ MUTS = {
     "cond": ("always_arg", "always_ecx4", "wrong_offset", "wrong_test"),
     "flag": ("wrong_cr", "wrong_lf", "always_one", "always_zero"),
     "read_pos": ("wrong_offset", "no_pos", "wrong_base", "always_zero"),
-    "table_store": ("wrong_ptr", "no_table", "high_path_zero", "always_zero"),
+    "table_store": ("wrong_ptr", "no_table", "high_path_zero", "always_zero", "wide_store"),
 }
 
 
@@ -323,6 +323,8 @@ def fixed_table_store():
     # (word_in,): low identity, low table-different, low zero, high boundary,
     # high large.  The low cases are what make `no_table` and `always_zero`
     # catchable; the high cases are what make `high_path_zero` catchable.
+    # Both paths, including a zero result, make `wide_store` catchable once
+    # the destination is primed with a nonzero upper-word sentinel.
     return [(0x00,), (0x01,), (0x61,), (0x7a,), (0xff,),
             (0x100,), (0x12c,), (0xffff,)]
 
@@ -343,22 +345,27 @@ def run_table_store(rig, row, inputs, mutation):
     dst = machine.alloc(4)
     decoy = machine.alloc(4)
     machine.w32(src, word_in)
-    dst_orig = 0xDEAD                      # pre-call value of the output word
+    # Nonzero upper word: a 16-bit store must leave it; a 32-bit store clears it.
+    dst_orig = 0xA5A5DEAD
     machine.w32(dst, dst_orig)
     machine.w32(decoy, (dst_orig + 1) & 0xFFFF)
     rig.run(func, pops, src, dst)
-    got = machine.r16(dst)
+    got = machine.r32(dst)
     word = word_in & 0xFFFF
+    expected_low = machine.r16(TABLE_ADDR + 2 * word) if word < 0x100 else word
+    kept = (dst_orig & 0xFFFF0000) | (expected_low & 0xFFFF)
     if mutation == "wrong_ptr":
         want = dst_orig                     # bug: the write went to the decoy, dst unchanged
     elif mutation == "no_table":
-        want = word                          # bug: low path uses identity, not the table
+        want = (dst_orig & 0xFFFF0000) | word  # bug: low path uses identity
     elif mutation == "always_zero":
-        want = 0
+        want = dst_orig & 0xFFFF0000        # bug: stores 0 as a word
     elif mutation == "high_path_zero":
-        want = 0 if word >= 0x100 else machine.r16(TABLE_ADDR + 2 * word)
+        want = (dst_orig & 0xFFFF0000) if word >= 0x100 else kept
+    elif mutation == "wide_store":
+        want = expected_low                 # bug: dword store, upper word cleared
     else:
-        want = machine.r16(TABLE_ADDR + 2 * word) if word < 0x100 else word
+        want = kept
     return got, want
 
 
