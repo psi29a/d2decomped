@@ -336,8 +336,9 @@ def colour_records(machine):
         shape = rnd.choice(("ok", "ok", "ok", "null", "kind", "noblock"))
         record, data = colour_record(machine, kind=rnd.choice((0, 2, 3)) if shape == "kind" else None,
                                      block=shape != "noblock")
+        holder = record          # the record's memory, checked unchanged after each setter
         if shape == "null":
-            record = 0
+            record = 0          # a write through it would fault: page 0 isn't mapped
         live = shape == "ok"
         unchecked = mut("colour-ptr-unchecked") and shape in ("kind", "noblock")
         check(0x4AC740, shape, run(machine, 0x4AC740, ecx=record),
@@ -345,30 +346,30 @@ def colour_records(machine):
         for address, offset in ((0x4AC780, 0x14), (0x4AC7A0, 0x26)):
             value = rnd.getrandbits(32)
             before = machine.read(data, 0x40) if data else b""
+            kept = machine.read(holder, 0x20)
             run(machine, address, ecx=record, edx=value)
+            check(address, f"{shape}: record unchanged", machine.read(holder, 0x20), kept)
             if data:
                 want = bytearray(before)
                 if live:
                     want[offset:offset + 2] = (value & 0xFFFF).to_bytes(2, "little")
                 check(address, f"{shape} word +{offset:#x}", machine.read(data, 0x40), bytes(want))
-            else:
-                check(address, f"{shape}: no write", True, True)
         bits, on = rnd.getrandbits(16), rnd.choice((0, 1, 7))
         before = machine.r16(data + 0x16) if data else 0
+        kept = machine.read(holder, 0x20)
         run(machine, 0x4AC810, on, ecx=record, edx=bits)
+        check(0x4AC810, f"{shape}: record unchanged", machine.read(holder, 0x20), kept)
         if data:
             want = before if not live else (before | bits if on else before & ~bits & 0xFFFF)
             check(0x4AC810, f"{shape} flags {bits:#x} on={on}", machine.r16(data + 0x16), want)
-        else:
-            check(0x4AC810, f"{shape}: no write", True, True)
         on = rnd.choice((0, 1, 0x100))
         before = machine.r16(data + 0x16) if data else 0
+        kept = machine.read(holder, 0x20)
         run(machine, 0x4AC840, ecx=record, edx=on)
+        check(0x4AC840, f"{shape}: record unchanged", machine.read(holder, 0x20), kept)
         if data:
             want = before if not live else (before | 0x100 if on else before & ~0x100)
             check(0x4AC840, f"{shape} bit 0x100 on={on}", machine.r16(data + 0x16), want)
-        else:
-            check(0x4AC840, f"{shape}: no write", True, True)
 
 
 NPC_CLASSES = {0x92, 0x20F, 0x219, 0x21A, 0x21B, 0x209, 0x10A, 0x17A, 0xFB, 0x179, 0x14B, 0x196, 0x198}
@@ -644,18 +645,20 @@ def game_values(machine):
         step = low * 0x6AC690C5 + high
         check(0x5BDFF0, "seed stepped", (machine.r32(seed_unit + 0x6C), machine.r32(seed_unit + 0x70)),
               (step & M32, (step >> 32) & M32))
-        base = machine.alloc(0x1000 * 8 + 16)
-        slot = rnd.choice((0, 1, rnd.randrange(0, 0x1FF), 0x1FE, 0x1FF, 0x200, 0x7FFFFFFF, 0xFFFFFFFF))
+        span = 0x200 * 8 + 16           # every pair a count under 0x1ff can reach, the rejected 0x1ff one too
+        base = machine.alloc(span)
+        machine.mu.mem_write(base, rnd.randbytes(span))
+        slot = rnd.choice((0, 1, rnd.randrange(0, 0x1FF), 0x1FE, 0x1FF, 0x200, 0x7FFFFFFF))
         weight, value = rand32(), rand32()
-        at = base + (8 * s32(slot) if s32(slot) < 0x1FF and s32(slot) >= 0 else 0)
-        before = machine.read(at, 8)
-        if 0 <= s32(slot) < 0x1FF:
-            got = run(machine, 0x5C0D00, value, regs={"eax": slot}, ecx=base, edx=weight)
+        before = machine.read(base, span)
+        got = run(machine, 0x5C0D00, value, regs={"eax": slot}, ecx=base, edx=weight)
+        want = bytearray(before)
+        if slot < 0x1FF:
             check(0x5C0D00, f"slot {slot:#x}", got, slot if mut("affix-no-count") else slot + 1)
-            check(0x5C0D00, "pair", machine.read(at, 8), struct.pack("<II", value, weight))
-        elif s32(slot) >= 0x1FF:
-            got = run(machine, 0x5C0D00, value, regs={"eax": slot}, ecx=base, edx=weight)
-            check(0x5C0D00, f"full slot {slot:#x}", (got, machine.read(at, 8)), (slot, before))
+            want[8 * slot:8 * slot + 8] = struct.pack("<II", value, weight)
+        else:
+            check(0x5C0D00, f"full slot {slot:#x}", got, slot)
+        check(0x5C0D00, f"list after slot {slot:#x}", machine.read(base, span), bytes(want))
         table, total = machine.alloc(0x100), rnd.randrange(0, 0x40)
         machine.mu.mem_write(table, rnd.randbytes(0x100))
         machine.w32(0x96BCAC, table)
@@ -747,7 +750,8 @@ def level_rooms(machine):
             run(machine, address, ecx=level, edx=room)
             want = dict(before)
             hit = next((entry for entry, tag in zip(entries, tags) if tag == room), None)
-            if hit is not None and (lists[hit, clear_at] or mut("neighbours-no-early-out")):
+            early_out = not (mut("neighbours-no-early-out") and address == 0x66AB90)
+            if hit is not None and (lists[hit, clear_at] or not early_out):
                 want[hit, clear_at] = [flags & ~8 & M32 for flags in before[hit, clear_at]]
                 want[hit, set_at] = [flags | 8 for flags in before[hit, set_at]]
             got = {key: [machine.r32(node + 0x14) for node in nodes] for key, nodes in lists.items()}
@@ -914,12 +918,12 @@ def seeds_and_params(machine):
         value = rand32()
         outs = [machine.alloc(4) for _ in range(4)]
         fields = [value & 0x1FF, (value >> 9) & 0x1F, (value >> 14) & 0xFF, (value >> 22) & 0xFF]
-        run(machine, 0x65C7A0, value, *outs[:2])
-        check(0x65C7A0, f"{value:#x}", [machine.r32(out) for out in outs[:2]], fields[:2])
-        run(machine, 0x65C7D0, value, *outs)
-        check(0x65C7D0, f"{value:#x}", [machine.r32(out) for out in outs], fields)
-        run(machine, 0x65CB10, value, *outs[:3])
-        check(0x65CB10, f"{value:#x}", [machine.r32(out) for out in outs[:3]], fields[:2] + [(value >> 14) & 0x7F])
+        for address, used, want in ((0x65C7A0, 2, fields[:2]), (0x65C7D0, 4, fields),
+                                    (0x65CB10, 3, fields[:2] + [(value >> 14) & 0x7F])):
+            for out in outs:
+                machine.w32(out, M32)   # no field can be 0xffffffff: a skipped store shows
+            run(machine, address, value, *outs[:used])
+            check(address, f"{value:#x}", [machine.r32(out) for out in outs], want + [M32] * (4 - used))
         record = machine.alloc(0x10)
         machine.mu.mem_write(record, rnd.randbytes(0x10))
         check(0x661220, "byte +8", run(machine, 0x661220, record) & 0xFF, r8(machine, record + 8))
@@ -1029,20 +1033,30 @@ def coverage(seed):
             if ins.address not in seen:
                 print(f"{start:08x}: never ran {ins.address:08x} {ins.mnemonic} {ins.op_str}")
                 missed += 1
-    print(f"coverage: {len(targets())} functions, {missed} instructions never ran")
-    return 1 if missed else 0
+    for line in failures[:60]:
+        print(line)
+    print(f"coverage: {len(targets())} functions, {missed} instructions never ran, {len(failures)} differences")
+    return 1 if missed or failures else 0
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--seed", type=int, default=1)
-    parser.add_argument("--mutation-check", action="store_true")
-    parser.add_argument("--coverage", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--mutation-check", action="store_true")
+    mode.add_argument("--coverage", action="store_true")
     args = parser.parse_args()
     if args.coverage:
         return coverage(args.seed)
     machine = emu.Emu()
     if args.mutation_check:
+        MUT.clear()
+        suite(machine, args.seed)
+        if failures:
+            for line in failures[:60]:
+                print(line)
+            print(f"FAIL: baseline: {len(failures)} differences before any mutation")
+            return 1
         uncaught = []
         for name in MUTATIONS:
             MUT.clear()
