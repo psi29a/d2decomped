@@ -406,7 +406,6 @@ column list given); d2d reads the same files with its own loaders.
 | `FUN_006c0b80` | `calc_stack_push` | `EAX` stack: pushes while under 0x40 (count `+0x100`). Only caller `d2d_skills_eval_calc` | not compared |
 | `FUN_006c0ba0` | `calc_stack_pop` | Pops, 0 when empty. Only caller `d2d_skills_eval_calc` | not compared |
 | `FUN_006c7130` | `bnet_chat_decode` | (421 bytes, no calls.) Only caller `d2d_bnet_chat_command` | no counterpart (as `bnet_set_first_once`) |
-| `FUN_006c7960` | `bnet_chat_call` | `FUN_006c78c0()`. Only caller `d2d_bnet_chat_command` | no counterpart (as `bnet_set_first_once`) |
 | `FUN_006c79c0` | `warden_inflate` | A zlib-style inflate (`FUN_00429a10(0x38)`, `FUN_00429bb0`, `FUN_0042b170`): -3 on a data error, else its result and the size. Only caller `d2d_warden_load_module` | no counterpart: d2d has no Warden client |
 | `FUN_006c9a38` | `str_len` | `strlen`. Callers `d2d_units_ds1_units` and one more | no counterpart (the standard library) |
 | `FUN_006ca700` | `log_lock_init` | The log lock `0x75e838` and an `atexit`. Callers `FUN_00681c95`, `FUN_006ca740` | no counterpart |
