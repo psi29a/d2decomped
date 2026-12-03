@@ -22,6 +22,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <expected>
 #include <filesystem>
@@ -189,7 +190,11 @@ struct NetGame {
     std::uint32_t picking = 0;                 // the ground item we asked for (0x16), until it lands with us
     bool buying = false;                       // a buy went out: the next new item in our bags is it
     std::vector<d2d::d2s::Item> picked;        // what came to us since (0x9c into a grid / the belt): the client takes them
-    // The item we asked for, onto our cursor (0x9c action 1, FUN_004c2650): the client takes it into the hand.
+    // The ground items asked for with the inventory open (0x16's third word set), each until
+    // the host answers. A later pick-up overwrites `picking`, so these are kept apart.
+    std::vector<std::uint32_t> picking_to_hand;
+    static constexpr std::size_t kPickingToHandMost = 16;   // the oldest goes past this
+    // One of them, onto our cursor (0x9c action 1, FUN_004c2650): the client takes it into the hand.
     std::optional<std::pair<std::uint32_t, d2d::d2s::Item>> picked_to_hand;
     // Our stats as the host sets them (0x19..0x1f): id, value, delta (true:
     // add). The client takes them each frame.
