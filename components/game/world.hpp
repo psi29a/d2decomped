@@ -1006,12 +1006,14 @@ struct World {
     // only the records the item is bound to as it's made (Items.txt quest - 1,
     // FUN_00555d20 at 0x555d82), as FUN_005439a0 walks the item's list (+0x74).
     // Raised by the ground pickup into a body slot or the bags (FUN_00563560:
-    // FUN_00562e00, FUN_005600a0; not the belt or a stack), taking one's corpse
+    // FUN_00562e00, FUN_005600a0; not the belt or a stack) or into the hand
+    // (FUN_0055cf50 at 0x55d0ad, gold apart), taking one's corpse
     // (FUN_00562f30, FUN_005600a0), the death putting what was worn and held on
     // the corpse (FUN_0057f700) and a save's corpse made as it loads
     // (FUN_005335e0 mode 1 -> FUN_00531520); not by a quest's gift
     // (FUN_005466b0 places with FUN_00560200) nor a move from the cursor into a
-    // grid: those are FUN_00543d80's only callers. `corpse`: the event's player
+    // grid. FUN_00543d80's seventh caller, FUN_00531390 (0x53149c), isn't read
+    // here. `corpse`: the event's player
     // is the corpse (EDX at 0x57f9c1 / 0x531625), a player unit whose quest
     // records are new and clear (0x55536f -> FUN_005348c0 -> FUN_00621f90 ->
     // FUN_0065c430).
