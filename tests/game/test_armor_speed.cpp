@@ -68,9 +68,9 @@ int main() try {
     auto& actor = *world.actor;
 
     // The player: plate mail 10, a tower shield 10, leather 0, a weapon's speed no part of it.
-    const auto walk = [&](auto... items) {
+    const auto walk = [&](auto&&... items) {
         actor.character.items.clear();
-        (actor.character.items.push_back(std::move(items)), ...);
+        (actor.character.items.push_back(std::forward<decltype(items)>(items)), ...);
         fight.update_fighters(40000);
         return actor.player_combat.velocity_pct;
     };
