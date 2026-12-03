@@ -23,6 +23,7 @@
 #include <sstream>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -187,14 +188,14 @@ void check_items() {
     // shoots (FUN_0062e6f0 at 0x497e3a, 0x497e5d); 20 arrows: frame 1 alone.
     const auto lone = d2d::rules::ammo_icons({ quiver, d2d::rules::ammo_hand(tables, nullptr, &arrows) }, {}, 800, false, false);
     assert(lone.size() == 1 && lone[0].frame == 1);
-    const std::vector<d2d::d2s::Item> items{ bow, arrows, spare };
+    const std::vector<d2d::d2s::Item> items{ bow, arrows, std::move(spare) };
     const auto stacks = d2d::rules::ammo_stacks(items);
     assert(stacks.size() == 3 && stacks[0].page == 0xff && stacks[1].page == 0xff && stacks[2].page == 0 && stacks[2].quantity == 40);
     assert(d2d::rules::ammo_icons({ bow_hand, quiver }, stacks, 800, false, false).empty());        // 60 left
     arrows.quality = decltype(arrows.quality)(4);
     quiver = d2d::rules::ammo_hand(tables, &arrows, &bow);
     assert(quiver.magic);
-    const auto low = d2d::rules::ammo_icons({ bow_hand, quiver }, stacks, 800, false, false);       // 20
+    const auto low = d2d::rules::ammo_icons({ bow_hand, std::move(quiver) }, stacks, 800, false, false);       // 20
     assert(low.size() == 1 && low[0].frame == 1 && low[0].x == 745 && low[0].bottom == 0x9b);
 }
 

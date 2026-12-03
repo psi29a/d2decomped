@@ -40,6 +40,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <exception>
+#include <utility>
 
 #include "sacrifice_do_cases.inc"
 
@@ -263,7 +264,7 @@ int main() try {
         fight.monsters.clear();
         Monster walking = make_target(80, 1000 << 8, 1000 << 8, 5.8f, 5.0f);
         walking.unit.walking = true;
-        fight.add_monster(walking);
+        fight.add_monster(std::move(walking));
         const int walk_id = fight.monsters[0].id;
         assert(fight.melee_reach_to(fight.monsters[0], false));
         assert(!fight.melee_reach_to(fight.monsters[0], false, false));

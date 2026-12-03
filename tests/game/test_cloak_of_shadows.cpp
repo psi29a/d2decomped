@@ -23,6 +23,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <exception>
+#include <utility>
 #include <vector>
 
 using namespace d2d::game;
@@ -69,7 +70,7 @@ void equip_base_armor(World& world, int armor_def) {
     armor.slot = d2d::d2s::body_location::kTorso;
     armor.defense = armor_def;
     armor.durability = armor.max_durability = 20;
-    world.actor->character.items.push_back(armor);
+    world.actor->character.items.push_back(std::move(armor));
 }
 
 void run_cast_cases() {

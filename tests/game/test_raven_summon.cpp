@@ -33,6 +33,7 @@
 #include <cstdio>
 #include <exception>
 #include <string>
+#include <utility>
 
 namespace {
 
@@ -266,7 +267,7 @@ void check_fight_think_cases() {
             zombie.unit.y = kOriginY;
             zombie.npc.size_x = 1;
             zombie.npc.size_y = 1;
-            fixture.world.fight.add_monster(zombie);
+            fixture.world.fight.add_monster(std::move(zombie));
         }
 
         const auto step_think = [&](int owner_lvl, int frame, bool with_foe) {

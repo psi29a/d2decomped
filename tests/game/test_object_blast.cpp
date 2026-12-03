@@ -25,6 +25,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <exception>
+#include <utility>
 
 using namespace d2d::game;
 
@@ -67,7 +68,7 @@ void run_barrel_reach_cases() {
         barrel.y = 4.0f;  // subtile 20
         barrel.size_x = 1;
         barrel.seed = hit_seed;
-        area.npcs.push_back(barrel);
+        area.npcs.push_back(std::move(barrel));
 
         World world(&test.data, -1, -1);
         world.level = &area;
@@ -106,7 +107,7 @@ void run_barrel_reach_cases() {
     barrel.y = 4.0f;
     barrel.size_x = 1;
     barrel.seed = hit_seed;
-    area.npcs.push_back(barrel);
+    area.npcs.push_back(std::move(barrel));
 
     World world(&test.data, -1, -1);
     world.level = &area;
@@ -206,7 +207,7 @@ void run_cursed_monster_barrel_check() {
     barrel.y = 4.0f;
     barrel.size_x = 1;
     barrel.seed = hit_seed;
-    area.npcs.push_back(barrel);
+    area.npcs.push_back(std::move(barrel));
 
     World world(&test.data, -1, -1);
     world.level = &area;
