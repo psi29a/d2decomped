@@ -438,10 +438,12 @@ auto NetGame::handle(const d2d::net::Bytes& packet) -> void {
                 picking = 0;
                 buying = false;
             }
-            if (const auto asked = std::ranges::find(picking_to_hand, id); action == 1 && asked != picking_to_hand.end()) {
-                picking_to_hand.erase(asked);                         // asked with the inventory open: onto the cursor
-                picked_to_hand.emplace(id, parsed->item);
-                if (picking == id) picking = 0;
+            if (const auto asked = std::ranges::find(picking_to_hand, id); asked != picking_to_hand.end()) {
+                picking_to_hand.erase(asked);                         // off the ground to us: answered, whichever way
+                if (action == 1) {                                    // asked with the inventory open: onto the cursor
+                    picked_to_hand.emplace(id, parsed->item);
+                    if (picking == id) picking = 0;
+                }
             }
             if (steady_ms() < trade.settle_until) {                   // a trade's resend: the old id at that spot is gone
                 const auto& fresh = parsed->item;
@@ -946,10 +948,7 @@ auto NetGame::waypoint(std::uint32_t id, int level) -> void {
 auto NetGame::pick_up(std::uint32_t id, bool to_cursor) -> void {
     if (session.state() != d2d::net::JoinState::InGame) return;
     picking = id;
-    if (to_cursor && !std::ranges::contains(picking_to_hand, id)) {
-        if (picking_to_hand.size() >= kPickingToHandMost) picking_to_hand.erase(picking_to_hand.begin());   // a refused one gets no answer
-        picking_to_hand.push_back(id);
-    }
+    if (to_cursor && !std::ranges::contains(picking_to_hand, id)) picking_to_hand.push_back(id);
     send({ d2d::net::d2gs::c2s::pick_up(id, to_cursor) });
 }
 
