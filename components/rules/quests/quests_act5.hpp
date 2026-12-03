@@ -309,7 +309,7 @@ struct PrisonQuest {
     Heard said(QuestBits& quest_bits, int npc, int string, bool carries_potion, bool carries_scroll, int difficulty, int player_class, const auto& roll) {   // roll: drawn only for Anya's item
         Heard out;
         if (npc == kMalah) {
-            if (string == kTold) { told_heard = true; state = 2; act5_detail::mark(quest_bits, kQuest, state); return out; }
+            if (string == kTold) { told_heard = true; quest::state_to(state, 2); act5_detail::mark(quest_bits, kQuest, state); return out; }
             if (string == kPotion) {
                 if (carries_potion || potions != 0) return out;
                 ++potions; potion_heard = true; out.give = kPotionCode;
@@ -358,7 +358,7 @@ struct PrisonQuest {
 
 private:
     // 20131 heard (FUN_00589580's tail): state 4 from under, Nihlathak gone.
-    void heard_no_potion() { if (open && state < 4) { state = 4; leave_town(); } }
+    void heard_no_potion() { if (open && state < 4) { quest::state_to(state, 4); leave_town(); } }
 };
 
 // Betrayal of Harrogath (a5q4.cpp, word 0x26, record 0x22, FUN_0058bb20).
@@ -378,7 +378,7 @@ struct BetrayalQuest {
     // The player joins.
     void join(const QuestBits& quest_bits);
     // a5q3's chain (FUN_0058b140): 0 → 1.
-    void opened() { if (open && state == 0) state = 1; }
+    void opened() { if (open && state == 0) quest::state_to(state, 1); }
     // A level change: out of Harrogath at 2 → 3; into the temple (121) with the log 1 → 2.
     void enter(QuestBits& quest_bits, int from, int into);
     // Nihlathak died (FUN_0058b7a0): bits 13 and 1 for those in his room or
@@ -472,7 +472,7 @@ struct RiteQuest {
     bool said(QuestBits& quest_bits, int npc, int string, int clvl, int difficulty) {
         if (string == kTold) {
             if (npc != kQualKehk || !open || state != 1) return false;
-            state = 2;
+            quest::state_to(state, 2);
             if (log != 1) { log = 1; news = true; }
             mark(quest_bits, clvl, difficulty);
             told_heard = true;

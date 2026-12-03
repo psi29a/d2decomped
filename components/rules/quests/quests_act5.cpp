@@ -74,9 +74,9 @@ auto SiegeQuest::talk_closed(int npc) -> void {
 // → 3; out of Harrogath at 2 → 3 (the log 1 if 0).
 auto SiegeQuest::enter(QuestBits& quest_bits, int from, int into) -> void {
     if (into >= act5_detail::kBloodyFoothills && into <= act5_detail::kArreatPlateau) {
-        if (open && (state == 1 || state == 2)) { state = 3; act5_detail::mark(quest_bits, kQuest, state, log == 2); }
+        if (open && (state == 1 || state == 2)) { quest::state_to(state, 3); act5_detail::mark(quest_bits, kQuest, state, log == 2); }
     } else if (from == act5_detail::kHarrogath && state == 2 && !quest::bit(quest_bits, kQuest, 0) && !quest::bit(quest_bits, kQuest, 1)) {
-        state = 3;
+        quest::state_to(state, 3);
         if (log == 0) { log = 1; news = true; }
         act5_detail::mark(quest_bits, kQuest, state, log == 2);
     }
@@ -94,12 +94,12 @@ auto SiegeQuest::killed(QuestBits& quest_bits, bool about) -> void {
 // Heard (FUN_00586e70): whether the chain (a5q2) opens.
 auto SiegeQuest::said(QuestBits& quest_bits, int npc, int string) -> bool {
     if (npc != kLarzuk) return false;
-    if (string == kTold) { told_heard = true; state = 2; act5_detail::mark(quest_bits, kQuest, state, log == 2); return false; }
+    if (string == kTold) { told_heard = true; quest::state_to(state, 2); act5_detail::mark(quest_bits, kQuest, state, log == 2); return false; }
     if (string != kReward || !quest::bit(quest_bits, kQuest, 1)) return false;
     reward_heard = true;
     act5_detail::clear_steps(quest_bits, kQuest);
     quest::set(quest_bits, kQuest, 5);
-    if (quest::bit(quest_bits, kQuest, 13) && state != 5) { state = 5; log = 13; news = true; return true; }
+    if (quest::bit(quest_bits, kQuest, 13) && state != 5) { quest::state_to(state, 5); log = 13; news = true; return true; }
     return false;
 }
 
@@ -150,7 +150,7 @@ auto RescueQuest::left() const -> int {
 
 auto RescueQuest::cage(int x, int y) -> int {
     if (!open) return -1;
-    if (state < 2) state = 2;
+    if (state < 2) quest::state_to(state, 2);
     if (log == 0 && dead < kFail) { log = 1; news = true; }
     int slot = 0;
     while (slot < kCages && cages[std::size_t(slot)].up) {
@@ -168,14 +168,14 @@ auto RescueQuest::cage(int x, int y) -> int {
 auto RescueQuest::enter(QuestBits& quest_bits, int from, int into) -> void {
     if ((into == act5_detail::kFrigidHighlands || into == act5_detail::kArreatPlateau) && open && dead < kFail) {
         const bool moved = state == 1 || state == 2;
-        if (moved) state = 3;
+        if (moved) quest::state_to(state, 3);
         if (log == 0) { log = 1; news = true; closed_hook = false; }
         else if (!moved) return;
         act5_detail::mark(quest_bits, kQuest, state);
         return;
     }
     if (from == act5_detail::kHarrogath && state == 2 && !quest::bit(quest_bits, kQuest, 0) && !quest::bit(quest_bits, kQuest, 1)) {
-        state = 3;
+        quest::state_to(state, 3);
         act5_detail::mark(quest_bits, kQuest, state);
         if (log == 0 && open && dead < kFail) { log = 1; news = true; closed_hook = false; }
     }
@@ -222,10 +222,10 @@ auto RescueQuest::talk_closed(int npc) -> void {
 auto RescueQuest::said(QuestBits& quest_bits, int npc, int string) -> Heard {
     Heard out;
     if (npc != kQualKehk) return out;
-    if (string == kTold) { told_heard = true; state = 2; act5_detail::mark(quest_bits, kQuest, state); return out; }
+    if (string == kTold) { told_heard = true; quest::state_to(state, 2); act5_detail::mark(quest_bits, kQuest, state); return out; }
     if (string != kReward || !quest::bit(quest_bits, kQuest, 1)) return out;
     if (quest::bit(quest_bits, kQuest, 13)) {
-        if (state != 5) { state = 5; log = 13; out.chain = true; }
+        if (state != 5) { quest::state_to(state, 5); log = 13; out.chain = true; }
         closed_hook = false;
     }
     out.runes = quest::bit(quest_bits, kQuest, 6) ? 2 : quest::bit(quest_bits, kQuest, 7) ? 1 : 3;
@@ -282,13 +282,13 @@ auto PrisonQuest::enter(QuestBits& quest_bits, int from, int into) -> void {
         if (open && state == 0) { state = 1; leave_town(); }
     } else if ((into == act5_detail::kCrystallinePassage || into == act5_detail::kFrozenRiver) && open) {
         const bool moved = state <= 2;
-        if (moved) state = 3;
+        if (moved) quest::state_to(state, 3);
         if (log == 0) { log = 1; news = true; act5_detail::mark(quest_bits, kQuest, state); }
         else if (moved) act5_detail::mark(quest_bits, kQuest, state);
         leave_town();
     }
     if (from == act5_detail::kHarrogath && state == 2 && !quest::bit(quest_bits, kQuest, 0) && !quest::bit(quest_bits, kQuest, 1)) {
-        state = 3;
+        quest::state_to(state, 3);
         if (log == 0) { log = 1; news = true; }
         act5_detail::mark(quest_bits, kQuest, state);
     }
@@ -306,7 +306,7 @@ auto PrisonQuest::thaw(QuestBits& quest_bits, bool carries_potion) -> bool {
     if (!carries_potion) { heard_no_potion(); if (log == 1) { log = 3; news = true; } return false; }
     if (quest::bit(quest_bits, kQuest, 0) || quest::bit(quest_bits, kQuest, 1)) return false;
     --potions;
-    state = 5; anya = 1;
+    quest::state_to(state, 5); anya = 1;
     quest::set(quest_bits, kQuest, 13); quest::set(quest_bits, kQuest, 1);
     log = 5; news = true;
     if (!thawing) { thawing = true; thaw_step = 0; thaw_steps = 0; }
@@ -396,14 +396,14 @@ auto BetrayalQuest::join(const QuestBits& quest_bits) -> void {
     open = !quest::bit(quest_bits, kQuest, 0) && !quest::bit(quest_bits, kQuest, 15);
     if (!open) { state = 5; return; }
     if (quest::bit(quest_bits, kQuest, 1)) return;
-    if (quest::bit(quest_bits, kQuest, 3)) { portal_due = true; log = 2; state = 3; news = true; }
-    else if (quest::bit(quest_bits, kQuest, 2)) { portal_due = true; log = 1; state = 2; news = true; }
+    if (quest::bit(quest_bits, kQuest, 3)) { portal_due = true; log = 2; quest::state_to(state, 3); news = true; }
+    else if (quest::bit(quest_bits, kQuest, 2)) { portal_due = true; log = 1; quest::state_to(state, 2); news = true; }
 }
 
 // A level change (LAB_0058bab0): out of Harrogath at 2 → 3; into the
 // temple (121) with the log 1 → 2.
 auto BetrayalQuest::enter(QuestBits& quest_bits, int from, int into) -> void {
-    if (from == act5_detail::kHarrogath && state == 2) { state = 3; act5_detail::mark(quest_bits, kQuest, state); }
+    if (from == act5_detail::kHarrogath && state == 2) { quest::state_to(state, 3); act5_detail::mark(quest_bits, kQuest, state); }
     if (into == act5_detail::kNihlathaksTemple && log == 1) { log = 2; news = true; told_heard = false; }
 }
 
@@ -412,7 +412,7 @@ auto BetrayalQuest::killed(QuestBits& quest_bits, bool about) -> bool {
     const bool prison = quest::bit(quest_bits, 0x25, 0) || quest::bit(quest_bits, 0x25, 1);
     if (about && prison && !quest::bit(quest_bits, kQuest, 0) && !quest::bit(quest_bits, kQuest, 1) && !quest::bit(quest_bits, kQuest, 14)) { quest::set(quest_bits, kQuest, 1); quest::set(quest_bits, kQuest, 13); }
     if (!quest::bit(quest_bits, kQuest, 0) && !quest::bit(quest_bits, kQuest, 1) && !quest::bit(quest_bits, kQuest, 13)) quest::set(quest_bits, kQuest, 14);
-    state = 4;
+    quest::state_to(state, 4);
     return !std::exchange(timer_set, true);
 }
 
@@ -430,11 +430,11 @@ auto BetrayalQuest::talk_closed(int npc) -> bool {
 // Heard (FUN_0058b1c0): whether the chain (a5q5) opens.
 auto BetrayalQuest::said(QuestBits& quest_bits, int npc, int string) -> bool {
     if (npc != kAnya) return false;
-    if (string == kTold && open) { state = 2; told_heard = portal_due = true; act5_detail::mark(quest_bits, kQuest, state); return false; }
+    if (string == kTold && open) { quest::state_to(state, 2); told_heard = portal_due = true; act5_detail::mark(quest_bits, kQuest, state); return false; }
     if (string != kReward) return false;
     news = true;
     quest::set(quest_bits, kQuest, 4);
-    if (quest::bit(quest_bits, kQuest, 13)) { state = 5; return true; }
+    if (quest::bit(quest_bits, kQuest, 13)) { quest::state_to(state, 5); return true; }
     return false;
 }
 
@@ -473,14 +473,14 @@ auto RiteQuest::join(const QuestBits& quest_bits) -> void {
 // A level change (FUN_0058cba0).
 auto RiteQuest::enter(QuestBits& quest_bits, int from, int into, int clvl, int difficulty) -> void {
     if (from == act5_detail::kHarrogath && open && state == 2 && !quest::bit(quest_bits, kQuest, 0)) {
-        state = 3;
+        quest::state_to(state, 3);
         if (log != 1) { log = 1; news = true; }
         mark(quest_bits, clvl, difficulty);
     }
     if (into != kSummit) return;
     bool moved = false;
     if (log < 2 && state > 2) { log = 2; news = true; moved = true; }
-    if (state < 3) { state = 3; moved = true; }
+    if (state < 3) { quest::state_to(state, 3); moved = true; }
     if (moved) mark(quest_bits, clvl, difficulty);
 }
 
@@ -491,7 +491,7 @@ auto RiteQuest::altar(QuestBits& quest_bits) -> bool {
     if (altar_mode != 0) return false;
     if (open) {
         if (state >= 4) return false;
-        if (state < 2) state = 2;
+        if (state < 2) quest::state_to(state, 2);
         if (log != 3) { log = 3; news = true; }
     }
     altar_mode = 2;
@@ -537,7 +537,7 @@ auto RiteQuest::ancient_died() -> bool {
     if (--alive != 0) return false;
     done = true;
     if (!open) return false;
-    state = 5;
+    quest::state_to(state, 5);
     if (log != 0xd) { log = 0xd; news = true; }
     stairs_open = true;
     return true;
@@ -610,7 +610,7 @@ auto EveQuest::opened(QuestBits& quest_bits, bool in_act5) -> void {
 // A level change (FUN_0058e190).
 auto EveQuest::enter(QuestBits& quest_bits, int from, int into) -> void {
     if (from == act5_detail::kHarrogath && state == 2 && !quest::bit(quest_bits, kQuest, 0) && !quest::bit(quest_bits, kQuest, 1)) {
-        state = 3;
+        quest::state_to(state, 3);
         if (log != 1) { log = 1; news = true; }
         mark(quest_bits, true);
     }
