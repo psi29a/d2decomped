@@ -85,11 +85,12 @@ written.  No callers in the image (XrefsTo: 0).
 
 The oracle writes the input word at a fresh heap word pointed to by ECX and
 passes a fresh destination pointer on the stack, with a decoy word beside the
-output, and checks that the output word equals `table[word]` when
-`word < 0x100` else `word`.  The fixed cases (0, 1,
-97, 122, 255 for the low path and 256, 300, 65535 for the high path) are what
-make the `wrong_ptr`, `no_table`, `high_path_zero` and `always_zero` mutants
-catchable.
+output.  The destination dword is primed with a nonzero upper-word sentinel,
+and the oracle checks the whole dword: the low word equals `table[word]` when
+`word < 0x100` else `word`, and the next two bytes are unchanged.  The fixed
+cases (0, 1, 97, 122, 255 for the low path and 256, 300, 65535 for the high
+path) are what make the `wrong_ptr`, `no_table`, `high_path_zero`,
+`always_zero` and `wide_store` mutants catchable.
 
 ## `FUN_0042fa20` (`sevt_connect_aborted_set`)
 
