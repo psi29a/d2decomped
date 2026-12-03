@@ -592,8 +592,12 @@ paths I read in the decompile return 1.
   skills.md), at least 1; a skill out of range (`+0xba0`, 0x23c each)
   or null ends it.
 - Burst: FUN_0056bad0(x, y, radius, &rec, 0), which walks the units in the
-  radius with callback FUN_0056ba90 (0x8583 default, Skills.cpp); which of
-  them it hits is not read here.
+  radius with callback FUN_0056ba90 (0x8583 default, Skills.cpp). The filter
+  takes players (0x1) the owner is hostile to (0x8000, FUN_00554200), out of
+  town (0x100); FUN_0056ba90 copies the record and hands it to FUN_0056b9c0,
+  which lands it through FUN_0057cee0 with no unit-type test of its own, so a
+  hostile player in the radius is struck as a monster is. d2d: `Fight::area`
+  after its monsters; `tests/game/test_pvp_world.cpp`.
 - Then, when HitSubMissile1 (+0x24) ≥ 0: FUN_0056ede0(skill, level, class,
   x, y), one missile of that class made by FUN_0059fa30 flags 1 at the spot.
 
