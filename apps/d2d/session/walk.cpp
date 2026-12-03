@@ -201,8 +201,25 @@ auto ClientSession::walk(const Mouse& mouse, bool over_ui, Audio& audio, std::ui
                 world.cues.cue("item_pickup", 0, hero.player.x, hero.player.y);
             }
             net_game->picked.clear();
-            // ...or onto our cursor (asked with the inventory open; FUN_004c2650 plays no sound).
-            if (auto to_hand = std::exchange(net_game->picked_to_hand, std::nullopt); to_hand && !hero.held) {
+            // ...or onto our cursor (asked with the inventory open; FUN_004c2650 plays no sound). The
+            // host's answer wins: FUN_0063c180 (0x4c26cc) sets the cursor without asking what it held.
+            // game.exe's client can't hold one then (its cursor moves only on the host's word), but d2d
+            // moves items locally first: one it moved into the hand meanwhile was refused by the host,
+            // whose cursor held this one (0x19's FUN_00560420), so it goes back where the host has it.
+            if (auto to_hand = std::exchange(net_game->picked_to_hand, std::nullopt); to_hand) {
+                if (hero.held) {
+                    const std::uint32_t was = net_cursor ? net_cursor : net_game->host_item(*hero.held);
+                    auto back = std::move(*hero.held);
+                    hero.held.reset();
+                    if (const auto host_copy = net_game->own_items.find(was); host_copy != net_game->own_items.end()) {
+                        back.location = host_copy->second.location;
+                        back.panel = host_copy->second.panel;
+                        back.column = host_copy->second.column;
+                        back.row = host_copy->second.row;
+                        back.slot = host_copy->second.slot;
+                    }
+                    hero.character.items.push_back(std::move(back));
+                }
                 to_hand->second.id = world.loot.next_id++;
                 hero.held = std::move(to_hand->second);
                 net_cursor = to_hand->first;
