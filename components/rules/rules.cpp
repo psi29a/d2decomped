@@ -906,16 +906,92 @@ bool put_in_grid(const Tables& tables, std::vector<d2d::d2s::Item>& items, std::
     return true;
 }
 
+// The held item into a stored cube (C->S 0x2a, FUN_0054b790 -> FUN_005628c0):
+// the cube is the player's, stored (mode 0) and a `box `; the item goes to
+// page 3 by FUN_00560200 with automatic coordinates (FUN_0063b950: free_spot,
+// a player's best fit), and with no spot there it stays in the hand. Neither
+// FUN_005628c0 nor the client's click (0x4905a4) asks whether the held item is
+// a cube itself.
+// ponytail: FUN_005628c0 refuses a cube off page 0 while the player is
+// interacting with another player (FUN_005678a0, collision.md).
+bool put_in_cube(const Tables& tables, std::vector<d2d::d2s::Item>& items, std::optional<d2d::d2s::Item>& held,
+                 int cube, int cols, int rows) {
+    if (!held) return false;
+    const auto box = std::ranges::find(items, cube, &d2d::d2s::Item::id);
+    if (box == items.end() || box->location != d2d::d2s::item_location::kStored || box->code != "box") return false;
+    std::vector<const d2d::d2s::Item*> placed;
+    for (const auto& item : items)
+        if (item.location == d2d::d2s::item_location::kStored && item.panel == d2d::d2s::item_panel::kCube) placed.push_back(&item);
+    const auto [width, height] = item_size(tables, held->code);
+    const auto [column, row] = free_spot(tables, placed, cols, rows, width, height, true);
+    if (column < 0) return false;
+    auto put = std::move(*held);
+    held.reset();
+    put.location = d2d::d2s::item_location::kStored; put.panel = d2d::d2s::item_panel::kCube; put.column = column; put.row = row; put.slot = 0;
+    items.push_back(std::move(put));
+    return true;
+}
+
+// The client's grid click with an item held (FUN_0048ffe0, from 0x490358): it
+// counts the stored items the footprint covers (FUN_0063b9d0).
+// - Two or more, one of them a cube (FUN_0063bb20 with its flag 1, the first
+//   `box ` row by row): the cube's branch below (0x4903c2).
+// - One: a stack it joins (FUN_0062c850, C->S 0x21, 0x490439); else an item
+//   with a socket free, FUN_004843e0 (0x28, 0x4904a7); else a scroll onto its tome
+//   (types 0x16 / 0x12 of one book kind, 0x29, 0x49054d); else a cube
+//   (0x490598): with room for the item in the cube's grid (FUN_0063b850 on
+//   page 3) C->S 0x2a (0x4905f2), without it FUN_004cb9c0's 0x13, nothing
+//   sent; else the swap (0x1f, 0x490693).
+// - None: a cube held over the cube's own grid sends nothing (0x4906cb);
+//   else C->S 0x18.
+// Two or more without a cube go the way of none (0x4903e8); the host
+// refuses that put (put_in_grid), as kPlace leaves it to.
+HeldDrop held_on_grid(const Tables& tables, const std::vector<d2d::d2s::Item>& items, const d2d::d2s::Item& held,
+                      int panel, int col, int row, int cube_cols, int cube_rows) {
+    const auto [width, height] = item_size(tables, held.code);
+    const d2d::d2s::Item* covered = nullptr;
+    const d2d::d2s::Item* cube = nullptr;
+    std::pair<int, int> cube_cell{ row + height, 0 };   // the first covered cell of the cube found, row by row
+    int count = 0;
+    for (const auto& item : items) {
+        if (item.location != d2d::d2s::item_location::kStored || item.panel != panel) continue;
+        const auto [item_width, item_height] = item_size(tables, item.code);
+        if (item.column >= col + width || col >= item.column + item_width || item.row >= row + height || row >= item.row + item_height) continue;
+        ++count;
+        covered = &item;
+        const std::pair first_cell{ std::max(row, item.row), std::max(col, item.column) };
+        if (item.code == "box" && first_cell < cube_cell) { cube = &item; cube_cell = first_cell; }
+    }
+    if (count == 1) {
+        if (stack_takes(tables, held, *covered)) return { HeldDrop::kStack, covered->id };
+        if (takes_socket(tables, held, *covered)) return { HeldDrop::kSocket, covered->id };
+        if (tome_takes(tables, held, *covered)) return { HeldDrop::kTome, covered->id };
+    }
+    if (cube) {
+        std::vector<const d2d::d2s::Item*> placed;
+        for (const auto& item : items)
+            if (item.location == d2d::d2s::item_location::kStored && item.panel == d2d::d2s::item_panel::kCube) placed.push_back(&item);
+        const bool room = free_spot(tables, placed, cube_cols, cube_rows, width, height, true).first >= 0;
+        return { room ? HeldDrop::kCube : HeldDrop::kCubeFull, cube->id };
+    }
+    if (count == 0 && panel == d2d::d2s::item_panel::kCube && held.code == "box") return { HeldDrop::kNone };
+    return { HeldDrop::kPlace };
+}
+
+// FUN_0062c850: the held item's base Stackable (FUN_006289f0), then stacks_with.
+// The stack onto a stored or worn item (C->S 0x21, FUN_0054b300 -> FUN_0055e7c0)
+// asks it of the two, the target off page 2 (a trade's: d2d has none).
+bool stack_takes(const Tables& tables, const d2d::d2s::Item& held, const d2d::d2s::Item& target) {
+    const auto base = tables.item_base.find(held.code);
+    return base != tables.item_base.end() && base->second.stackable && stacks_with(target, held);
+}
+
 // A hand's stack `held` joins (FUN_0063dd90's first test, code 6, C->S
 // 0x21 -> FUN_0055e7c0): its index in `items`, -1 none.
-
-// FUN_0062c850 (a Stackable base, FUN_006289f0, and stacks_with).
 int hand_stack(const Tables& tables, const std::vector<d2d::d2s::Item>& items, const d2d::d2s::Item& held, int slot) {
     if (slot != d2d::d2s::body_location::kRightArm && slot != d2d::d2s::body_location::kLeftArm) return -1;
-    const auto base = tables.item_base.find(held.code);
-    if (base == tables.item_base.end() || !base->second.stackable) return -1;
     for (std::size_t i = 0; i < items.size(); ++i)
-        if (items[i].location == d2d::d2s::item_location::kEquipped && items[i].slot == slot && stacks_with(items[i], held)) return int(i);
+        if (items[i].location == d2d::d2s::item_location::kEquipped && items[i].slot == slot && stack_takes(tables, held, items[i])) return int(i);
     return -1;
 }
 

@@ -32,20 +32,24 @@ CursorClick item_cursor_command(const Scene& scene, const std::vector<d2d::d2s::
     else if (open.stash) grids.push_back({ &scene.stash_layout[open.expansion ? 1 : 0], d2d::d2s::item_panel::kStash });
     for (const auto& [layout, panel] : grids) {
         if (!inside(layout->grid_x, layout->grid_y, layout->cols * layout->box_w, layout->rows * layout->box_h)) continue;
-        if (held)                                          // a gem onto a socketed item: into it
-            for (const auto& item : items) {
-                if (item.location != d2d::d2s::item_location::kStored || item.panel != panel) continue;
-                const auto rect = grid_rect(scene, *layout, item);
-                if (inside(rect[0], rect[1], rect[2], rect[3]) && d2d::rules::takes_socket(tables, *held, item)) return { true, cmd::Socket{ item.id } };
-                if (inside(rect[0], rect[1], rect[2], rect[3]) && d2d::rules::tome_takes(tables, *held, item)) return { true, cmd::ScrollToBook{ item.id } };
-            }
         if (held) {
             // The held item is drawn centred on the cursor: its top-left
             // cell is the one under the cursor, shifted back half its size.
             const auto [width, height] = d2d::rules::item_size(tables, held->code);
             const int col = int(std::floor((float(mouse_x - layout->grid_x) - float((width - 1) * layout->box_w) / 2.f) / float(layout->box_w)));
             const int row = int(std::floor((float(mouse_y - layout->grid_y) - float((height - 1) * layout->box_h) / 2.f) / float(layout->box_h)));
-            return { true, cmd::ToGrid{ panel, col, row } };
+            using Drop = d2d::rules::HeldDrop;
+            const auto drop = d2d::rules::held_on_grid(tables, items, *held, panel, col, row, scene.cube_layout.cols, scene.cube_layout.rows);
+            switch (drop.kind) {
+                case Drop::kPlace: return { true, cmd::ToGrid{ panel, col, row } };
+                case Drop::kStack: return { true, cmd::Stack{ drop.target } };
+                case Drop::kSocket: return { true, cmd::Socket{ drop.target } };
+                case Drop::kTome: return { true, cmd::ScrollToBook{ drop.target } };
+                case Drop::kCube: return { true, cmd::ToCube{ drop.target } };
+                case Drop::kCubeFull: return { .consumed = true, .refused = true };   // FUN_004cb9c0, 0x13: "impossible"
+                case Drop::kNone: return { true, {} };
+            }
+            return { true, {} };
         }
         for (const auto& item : items) {
             if (item.location != d2d::d2s::item_location::kStored || item.panel != panel) continue;

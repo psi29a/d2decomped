@@ -23,7 +23,8 @@ struct OpenPanels { bool inv = false, stash = false, cube = false, belt_popup = 
 // also walk or toggle the belt).
 // A click's item action (the client's side): the command for the World
 // (protocol.hpp), and whether the click was the cursor's at all.
-// refused: a Ctrl sale of an item no vendor buys (the hero's "impossible").
+// refused: a Ctrl sale of an item no vendor buys, or an item onto a full
+// Horadric Cube (the hero's "impossible").
 struct CursorClick { bool consumed = false; std::optional<Command> cmd; bool refused = false; };
 CursorClick item_cursor_command(const Scene& scene, const std::vector<d2d::d2s::Item>& items, const std::optional<d2d::d2s::Item>& held,
                                 int save_cls, const OpenPanels& open, int mouse_x, int mouse_y);

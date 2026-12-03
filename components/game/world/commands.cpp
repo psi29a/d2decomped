@@ -872,6 +872,23 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
             }
             return;
         }
+        if (const auto* stack = std::get_if<cmd::Stack>(&command)) {          // FUN_0054b300 -> FUN_0055e7c0 (itemmode.md)
+            // FUN_00549220: the target is the player's own. The client's click plays the
+            // held item's dropsound (0x490749 -> FUN_004c1d60).
+            const auto target = std::ranges::find(actor->character.items, stack->item, &d2d::d2s::Item::id);
+            if (actor->held && target != actor->character.items.end() && d2d::rules::stack_takes(tables, *actor->held, *target)) {
+                item_cue(*actor->held, false);
+                d2d::rules::stack_onto(tables, *target, actor->held);   // FUN_0055e590
+            }
+            return;
+        }
+        if (const auto* to_cube = std::get_if<cmd::ToCube>(&command)) {      // FUN_0054b790 -> FUN_005628c0
+            // The client's click plays the cube's dropsound (0x490600: FUN_004c1d60 of the cube).
+            const auto cube = std::ranges::find(actor->character.items, to_cube->cube, &d2d::d2s::Item::id);
+            const std::string sound = cube != actor->character.items.end() ? item_sound(*game_data, *cube, false) : std::string{};
+            if (d2d::rules::put_in_cube(tables, actor->character.items, actor->held, to_cube->cube, game_data->cube_layout.cols, game_data->cube_layout.rows)) sound_cue(sound);
+            return;
+        }
         if (const auto* socket = std::get_if<cmd::Socket>(&command)) {        // FUN_00562660
             // FUN_005491b0: the target is the player's own, stored or worn (mode 0 or 1).
             const auto target = std::ranges::find(actor->character.items, socket->item, &d2d::d2s::Item::id);

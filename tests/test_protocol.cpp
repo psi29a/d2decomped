@@ -22,7 +22,7 @@ int main() try {
         cmd::ToBelt{ 7 }, cmd::OpenTrade{ 3, true }, cmd::OpenTrade{ 3, false }, cmd::OpenHire{ 8 }, cmd::Buy{ 2 }, cmd::Buy{ 5, true },
         cmd::Sell{ 55 }, cmd::Repair{ -1 }, cmd::Identify{}, cmd::IdentifyWith{ 7, 12 }, cmd::Hire{ 1 }, cmd::CloseTrade{}, cmd::Run{ true }, cmd::Run{ false },
         cmd::Chat{ 4 }, cmd::Chat{ -1 }, cmd::QuestMessage{ 3, 76 }, cmd::Respec{ 2 }, cmd::Waypoint{ 5, 3 }, cmd::Caravan{ 6 }, cmd::Imbue{ 7, 31 }, cmd::SwapWeapons{}, cmd::AutoBelt{ 9 },
-        cmd::EquipFromBag{ 44 } };
+        cmd::EquipFromBag{ 44 }, cmd::Stack{ 8 }, cmd::ToCube{ 6 } };
     for (const auto& command : all) {
         const auto bytes = encode(command);
         const auto back = decode(bytes);
@@ -73,6 +73,8 @@ int main() try {
     const auto* from_bag = equipped ? std::get_if<cmd::EquipFromBag>(&*equipped) : nullptr;
     assert(from_bag && from_bag->item == 44);
     assert(!decode(std::vector<std::uint8_t>{ opcode::kEquipFromBag }));
+    const auto into_cube = decode(encode(cmd::ToCube{ 6 }));
+    assert(into_cube && std::get_if<cmd::ToCube>(&*into_cube) && std::get<cmd::ToCube>(*into_cube).cube == 6);
     std::puts("ok");
 } catch (const std::exception& error) {
     std::fprintf(stderr, "%s\n", error.what());
