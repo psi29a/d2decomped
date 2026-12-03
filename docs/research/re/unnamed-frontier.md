@@ -201,7 +201,7 @@ A caller list gives the count and the callers d2d ports.
 | `FUN_005249e0` | `tbl_key_hash` | The .tbl key hash: h = h × 16 + c, the top nibble folded in (`^ (h >> 24)`), 28 bits; mod the table size. Only caller `FUN_00524c60` | not compared (as `tbl_string_by_index`) |
 | `FUN_005262a0` | `utf8_char_count` | Fastcall (text, bytes): characters in the first `bytes` bytes (`FUN_00526200` the length of each, -1 a single byte). Callers `FUN_0049a580`, `FUN_004a7d00` | not compared |
 | `FUN_00526540` | `wcs_ncmp` | Wide compare of at most n characters: 0 equal, -1 or 1. 4 callers, ported: `FUN_00501a80`, `FUN_00501df0` | no counterpart (the standard library) |
-| `FUN_005266c0` | `wcs_find_char_next` | The first `c` in a wide string, returned only when something follows it. Only caller `FUN_0048be80` | no counterpart (the standard library) |
+| `FUN_005266c0` | `wcs_find_char_next` | `wcschr` (ECX string, the stack word): the first `c`, null when it's absent or `c` is 0. Its second test (`0x5266e8`) re-reads the matched character, never 0, so a match always comes back. Only caller `FUN_0048be80` | no counterpart (the standard library) |
 | `FUN_00526740` | `wcs_ncat` | Appends at most n wide characters and a NUL. Callers `FUN_005269d0` and one more | no counterpart (the standard library) |
 | `FUN_00526940` | `wcs_str` | `wcsstr`; null for a null side. 5 callers, ported: `FUN_0048be00`, `FUN_005269d0` | no counterpart (the standard library) |
 | `FUN_00527720` | `tbl_buffers_free` | Frees `0x882b28`, `0x882b24`, `0x882b2c` (`delete[]`). Only caller `FUN_00524e40` | no counterpart |
