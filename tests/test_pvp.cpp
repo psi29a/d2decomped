@@ -76,7 +76,7 @@ int main(int argc, char** argv) try {
         int count = 0;
         while (d2d::test::read_case(cases, case_id, reduce.physical, reduce.elements[0], reduce.elements[1], reduce.elements[2], reduce.elements[3],
                                     reduce.dr_pct, reduce.dr_flat, reduce.mdr, reduce.res[0], reduce.res[1], reduce.res[2], reduce.res[3])) {
-            if (++count > d2d::test::kMaxCases || case_id < 0 || !checked(reduce)) throw std::invalid_argument("a case out of range: " + std::to_string(case_id));
+            if (++count > d2d::test::kMaxCases || case_id < 0 || !checked(reduce)) throw std::invalid_argument("case " + std::to_string(count) + " out of range");   // the count is bounded, the id isn't
             std::printf("%d %lld\n", case_id, static_cast<long long>(reduced(reduce)));
         }
         return 0;
