@@ -3,7 +3,7 @@
 
     uv run python bnet_chat_call.py
 
-# gaps-runs: 006c7960
+# gaps-runs: 006c7960 006c7980
 
 Each twin (T48–T50) is a stdcall wrapper, `ret 0xc`, with three stack
 arguments (a0, a1, a2).  It reads a0 = [ebp+8], a1 = [ebp+0xc], a2 =
@@ -43,6 +43,7 @@ BASE_SP = emu.STACK + emu.STACK_SIZE - 0x1000
 # One entry per twin committed so far: (address, name, table constant).
 TWINS = [
     (0x6C7960, "bnet_chat_call", 0x6FCDC0),
+    (0x6C7980, "bnet_chat_call_2", 0x6FCFC0),
 ]
 
 
