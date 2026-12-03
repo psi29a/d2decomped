@@ -76,6 +76,7 @@
 #include <csignal>
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <exception>
@@ -2436,6 +2437,10 @@ int main(int argc, char** argv) try {
     }
     return run_windowed(framebuffer, scene, loading, save_dir, channel, frame_count, quit);
 } catch (const std::exception& error) {   // logged, not a crash: what escapes is reported, then a plain exit
-    d2d::log::error("d2d: {}", error.what());
+    // The log formats and writes, which can throw too: nothing leaves main, stderr has it then.
+    try { d2d::log::error("d2d: {}", error.what()); } catch (...) { std::fprintf(stderr, "d2d: %s\n", error.what()); }
+    return 1;
+} catch (...) {   // not a std::exception
+    std::fputs("d2d: an unknown exception\n", stderr);
     return 1;
 }
