@@ -694,7 +694,8 @@ void shade(std::vector<std::uint8_t>& framebuffer, const std::array<int, 4>& box
 
 void draw_trade(std::vector<std::uint8_t>& framebuffer, const Scene& scene, int state, const std::string& with, const std::string& our_name,
                 const std::vector<d2d::d2s::Item>& theirs, const std::vector<d2d::d2s::Item>& ours, std::uint32_t their_gold,
-                std::uint32_t our_gold, const std::string* typing, int mouse_x, int mouse_y, const d2d::rules::Wearer* wearer) {
+                std::uint32_t our_gold, const std::string* typing, int mouse_x, int mouse_y, const d2d::rules::Wearer* wearer,
+                int difficulty) {
     const auto& pal = scene.act_pal.entries().empty() ? scene.pal : scene.act_pal;
     auto centred = [&](const std::array<int, 4>& box, const std::string& text) {
         scene.font.draw(framebuffer, kScreenWidth, kScreenHeight, pal, (box[0] + box[2]) / 2 - scene.font.measure(text) / 2,
@@ -709,7 +710,7 @@ void draw_trade(std::vector<std::uint8_t>& framebuffer, const Scene& scene, int 
         return;
     }
     // The trade panel is open (0x7bcbf0 0xb): no "Right Click to Open" under the Horadric Cube.
-    const d2d::game::HoverPlace trading{ 0, true, false };
+    const d2d::game::HoverPlace trading{ difficulty, true, false };
     draw_storage(framebuffer, scene, theirs, scene.trade_panel, scene.trade_layout[0], 100, mouse_x, mouse_y, wearer, false, nullptr, trading);
     draw_storage(framebuffer, scene, ours, d2d::dc6::Sprite{}, scene.trade_layout[1], 101, mouse_x, mouse_y, wearer, false, nullptr, trading);
     // The buttons (the trade draw after the panel, 0x48fb20): buysellbtn
