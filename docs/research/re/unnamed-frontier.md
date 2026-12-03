@@ -4,8 +4,12 @@ The 375 rows of `build/gaps/functions.tsv` with `frontier = true` and no
 module on 2026-11-18: untouched functions that a function d2d ports
 calls, with no source-file assert to name their module. Rows are in
 address order, in sections by address range. Read from the decompile
-(and, where a row says so, game.exe's data); no oracle was run for these
-rows, and a row says only what the code shows. Re-check with
+(and, where a row says so, game.exe's data); a row says only what the
+code shows. `tools/emu/unnamed_frontier.py` runs, in stock game.exe
+against models of their readings, the rows whose function calls no other
+game.exe function, is at most 128 bytes and had no oracle or port of its
+own on 2026-12-03 (its `gaps-runs` lines list them; `cd tools/emu && uv
+run python unnamed_frontier.py`). Re-check the rest with
 `tools/ghidra/fn.py <address>` and `tools/ghidra/calls.py <caller> --to
 <address>`. The **d2d** column is as in [game-frontier.md](game-frontier.md).
 `FUN_0041c340` is Storm's set-last-error (0x57 invalid parameter);
