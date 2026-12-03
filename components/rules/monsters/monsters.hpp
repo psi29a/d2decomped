@@ -870,8 +870,9 @@ inline int confuse_align(int align, bool draw) { return align == 1 ? (draw ? 2 :
 // nearest in sight (FUN_00622aa0 from it to the searcher). An evil searcher
 // that meets a monster friend (or itself) not dying, aware (AI flag 8), in
 // its area (FUN_0061b130) needs no sight from then on (`waking`). `skip`:
-// in a room it doesn't search.
-struct NearFoe { int distance = 0, align = 2, threat = 14; bool self = false, monster = false, dead = false, skip = false, blocked = false, waking = false; };
+// in a room it doesn't search. `hostile`: a player its owner is hostile to
+// (FUN_005dca70's FUN_00554200 on the owners), an enemy whatever `align`.
+struct NearFoe { int distance = 0, align = 2, threat = 14; bool self = false, monster = false, dead = false, skip = false, blocked = false, waking = false, hostile = false; };   // hostile: Foe::hostile
 struct NearPick { int target = -1, best = 0x7fffffff, second = -1, second_best = 0x7fffffff; };
 NearPick search_near(std::span<const NearFoe> foes, int align, bool need_sight);
 

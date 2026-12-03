@@ -584,6 +584,11 @@ struct Foe {
     // the Succubi's Skill3) take any non-player alike.
     int max_life = 0, max_mana = 0;
     const Monster* monster = nullptr;           // a monster in the fight (Confuse, Attract: monsters fight monsters)
+    // A player whom the searcher's owner is hostile to, in a pet's own list: FUN_00554200 takes both units to their
+    // owners, and two players are enemies by the owner's relation bit 8, whatever the alignments.
+    bool hostile = false;
+    // The enemy test's friends, `align` the searcher's: a player foe is on the players' side (2) unless hostile.
+    [[nodiscard]] bool friend_of(int align) const { return !hostile && d2d::rules::friends(align, monster ? monster->align : 2); }
     std::uint32_t room_stamp = 0;             // its unit's (UnitState::room_stamp): its place in its room's list
     bool a3q5_done = false;                   // a player, or its pet, with quest 0x15 bit 0 (the zealots spare it)
     int blessed = 0;                          // the wisps' dance's magic find (stat 0x50) put on it this frame
@@ -611,6 +616,8 @@ struct Foe {
         if (taken.poison > 0 && taken.poison >= poison) { poison = taken.poison; poison_ticks = taken.poison_ticks; }   // the stronger (FUN_0057ac50)
         chill_ticks = std::max(chill_ticks, taken.chill_ticks);
     }
+    // Another list's blows on the same unit this frame (a pet's swings at a hostile player), as if taken here.
+    void take_from(const Foe& other);
     d2d::rules::Rng* seed = nullptr;          // its unit seed (+0x20): a blow's block, dodge, avoid and evade roll on it
 };
 

@@ -106,6 +106,8 @@ auto World::killer_name(const Fight::Hero::Striker& killer) const -> std::string
         return found != players.end() ? (*found)->character.name : std::string{};
     }
     if (killer.kind == 1) {
+        // FUN_0054d8a0 puts a monster killer owned by a player on that player (FUN_0058f0d0, 0x54d8a0..0x54d8d6).
+        if (const auto* owner = fight.pet_owner(killer.id)) return owner->character.name;
         const auto found = std::ranges::find(fight.monsters, killer.id, &Monster::id);
         if (found == fight.monsters.end()) return {};
         if (found->super >= 0 && std::size_t(found->super) < game_data->superuniques.size()) return game_data->superuniques[std::size_t(found->super)].name;
@@ -639,8 +641,8 @@ auto World::tick_level(std::span<const Order> orders, std::uint32_t now_ms, std:
                     // name, an object's Objects.txt Name ("an Exploding Barrel", 0xc98, for object 0xb).
                     // The killer is the striker of the record that took the life under one point (Fight::hurt_side
                     // walks the frame's blows in landing order). FUN_0054d8a0 swaps a monster killer for its owner (FUN_0058f0d0)
-                    // only when that owner is a player; no pet or merc strikes a player here (a player's own swing
-                    // does: Fight::hit_player), and a monster's owner (party_owner) is a monster, so the killer stands as it is.
+                    // only when that owner is a player: another player's pet (killer_name); a monster's owner
+                    // (party_owner) is a monster, so that killer stands as it is.
                     if (const auto killer = killer_name(actor->killer); split_levels && !killer.empty()) {
                         announce({ ev::Message::slain, actor->character.name, killer });
                         d2d::log::info("{} was slain by {}", actor->character.name, killer);

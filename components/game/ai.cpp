@@ -52,6 +52,27 @@
 
 namespace d2d::game {
 
+// The fields hurt_side reads off a player's foe this frame, summed as Foe::take sums them: the records in landing
+// order after this list's, the stronger poison, the longer chill and stun, the last striker and hit class.
+void Foe::take_from(const Foe& other) {
+    blocked = blocked || other.blocked;
+    hits += other.hits;
+    soft_hits += other.soft_hits;
+    if (other.striker_id >= 0) striker_id = other.striker_id;
+    if (other.hits > 0 || other.soft_hits > 0) hit_class = other.hit_class;
+    blows.insert(blows.end(), other.blows.begin(), other.blows.end());
+    damage += other.damage; frac += other.frac; physical += other.physical; elemental += other.elemental;
+    crush_fine += other.crush_fine;
+    if (other.poison > 0 && other.poison >= poison) { poison = other.poison; poison_ticks = other.poison_ticks; }
+    chill_ticks = std::max(chill_ticks, other.chill_ticks);
+    stun_ticks = std::max(stun_ticks, other.stun_ticks);
+    if (other.knocked_from) knocked_from = other.knocked_from;
+    mana_burn += other.mana_burn;
+    if (other.cursed.skill >= 0) cursed = other.cursed;
+    if (other.marked.skill >= 0) marked = other.marked;
+    if (other.flashed >= 0) flashed = other.flashed;
+}
+
 std::vector<std::pair<float, float>> player_walk(const Level& level, float x, float y, float goal_x, float goal_y, bool to_unit,
                                                  const Crowd& crowd, const UnitState* self, const UnitState* target) {
     auto sub = [](float value) { return int(std::floor(value * 5)); };
@@ -936,7 +957,7 @@ SightList sight_list(const GameData& game_data, const Level& level, const Monste
             if (foe.monster == &monster || room_of(level, foe.x, foe.y) != room) continue;
             const int foe_x = subtile(foe.x), foe_y = subtile(foe.y);
             auto& entry = list.foes.emplace_back(d2d::rules::SightFoe{ d2d::rules::near_distance(foe_x - x, foe_y - y, foe.size), foe.threat,
-                                                                       foe.alive && !town && !d2d::rules::friends(monster.align, foe.monster ? foe.monster->align : 2) });
+                                                                       foe.alive && !town && !foe.friend_of(monster.align) });
             entry.blocked = entry.enemy && entry.distance < 0x31 && d2d::rules::sight_blocked(foe_x, foe_y, foe.size, x, y, size, wall);
             list.units.push_back(&foe);
         }
@@ -990,6 +1011,7 @@ Search search_target(const GameData& game_data, const Level& level, Monster& mon
         for (const int index : near_of) {
             const auto& foe = foes[std::size_t(index)];
             auto& entry = nears.emplace_back(d2d::rules::NearFoe{ nearby(foe), foe.monster ? foe.monster->align : 2, foe.threat, foe.monster == &monster, foe.monster || foe.pet, !foe.alive, town });
+            entry.hostile = foe.hostile;
             entry.blocked = need_sight && entry.distance <= 0x23 && d2d::rules::sight_blocked(subtile(foe.x), subtile(foe.y), foe.size, x, y, type_info.size, wall);
             entry.waking = foe.monster && foe.alive && foe.monster->sighted && area_id_at(game_data, level, foe.x, foe.y, foe.x, foe.y) == here;
         }
@@ -1369,7 +1391,7 @@ bool think(const GameData& game_data, const Level& level, Monster& monster, std:
         Foe* leashed = nullptr;
         int gap = 0x31;
         for (auto& foe : foes) {
-            if (&foe == target || !foe.alive || foe.monster == &monster || foe.threat <= 1 || d2d::rules::friends(monster.align, foe.monster ? foe.monster->align : 2)) continue;
+            if (&foe == target || !foe.alive || foe.monster == &monster || foe.threat <= 1 || foe.friend_of(monster.align)) continue;
             const int foe_gap = d2d::rules::merc_gap(x, y, type_info.size, subtile(foe.x), subtile(foe.y));
             if (foe_gap < gap && line_clear(foe)) { leashed = &foe; gap = foe_gap; }
         }
