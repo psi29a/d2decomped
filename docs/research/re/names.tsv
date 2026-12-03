@@ -760,7 +760,7 @@ address	name	evidence
 004aaaa0	skilltree_text_centred	A centred glyph line at 0x7a5220 − panel x. Only caller FUN_004aace0 (unnamed-frontier.md)
 004ab310	skilltree_tooltip_draw	(From its calls and data:) a box (d2d_gfx_rect_size_draw, colour FUN_004fb180) and centred strings near the mouse, kept on screen. Only caller FUN_004ac690 (unnamed-frontier.md)
 004ab630	skilltree_hover_tip	(From its calls and data:) a string at the mouse (FUN_00502280) when it is over a box from 0x724ce0 (FUN_004ab5f0). Only caller FUN_004ac690 (unnamed-frontier.md)
-004ac740	colour_rec_ptr	Fastcall: a kind-1 record's +0x14 block + 0x1c, else (null, other kind, no block) its unchecked +0x14 + 0x1c. Callers the monster colour FUN_00466360 and one more (unnamed-frontier.md)
+004ac740	colour_rec_ptr	Fastcall: a kind-1 record's +0x14 block + 0x1c; 0 for a null record, another kind or no block (0x4ac750). Callers the monster colour FUN_00466360 and one more (unnamed-frontier.md)
 004ac780	colour_rec_set_14	A kind-1 record's block +0x14 word = the value. Callers FUN_00466360 and one more (unnamed-frontier.md)
 004ac7a0	colour_rec_set_26	Block +0x26 word = the value. Only caller FUN_00466360 (unnamed-frontier.md)
 004ac810	colour_rec_flags	Block +0x16 word: the bits set or cleared by the third argument. Callers FUN_00466360 and one more (unnamed-frontier.md)
