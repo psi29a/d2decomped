@@ -438,6 +438,10 @@ auto NetGame::handle(const d2d::net::Bytes& packet) -> void {
                 picking = 0;
                 buying = false;
             }
+            if (action == 1 && id == picking) {                       // asked with the inventory open: onto the cursor
+                picked_to_hand.emplace(id, parsed->item);
+                picking = 0;
+            }
             if (steady_ms() < trade.settle_until) {                   // a trade's resend: the old id at that spot is gone
                 const auto& fresh = parsed->item;
                 std::erase_if(own_items, [&](const auto& entry) {
@@ -938,10 +942,10 @@ auto NetGame::waypoint(std::uint32_t id, int level) -> void {
     if (session.state() == d2d::net::JoinState::InGame) send({ d2d::net::d2gs::c2s::waypoint(id, std::uint16_t(level)) });
 }
 
-auto NetGame::pick_up(std::uint32_t id) -> void {
+auto NetGame::pick_up(std::uint32_t id, bool to_cursor) -> void {
     if (session.state() != d2d::net::JoinState::InGame) return;
     picking = id;
-    send({ d2d::net::d2gs::c2s::pick_up(id) });
+    send({ d2d::net::d2gs::c2s::pick_up(id, to_cursor) });
 }
 
 auto NetGame::host_item(const d2d::d2s::Item& local) const -> std::uint32_t {

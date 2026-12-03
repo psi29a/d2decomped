@@ -188,4 +188,19 @@ auto Loot::take(std::size_t index, std::uint32_t now_ms) -> void {
     ground.erase(ground.begin() + std::ptrdiff_t(index));
 }
 
+// C->S 0x16 with its third word set (FUN_00548b00 case 4 -> FUN_0055cf50):
+// nothing while the hand holds an item (FUN_0063c1e0); gold (item type 4,
+// FUN_0062b400) to the purse (FUN_0055c850, take's); anything else to the
+// cursor (mode 4, FUN_0063c180): no stacking, tome or belt, no auto-equip.
+// The client's ground -> cursor (S->C 0x9c action 1, FUN_004c2650) plays
+// no sound.
+// ponytail: FUN_0055cf50's "may it be taken" (FUN_0055cc90: quest items,
+// one-per-player uniques) isn't ported; take's FUN_00563560 path skips it too.
+void Loot::take_to_cursor(std::size_t index, std::optional<d2d::d2s::Item>& held, std::uint32_t now_ms) {
+    if (held) return;
+    if (ground[index].item.code == "gld") { take(index, now_ms); return; }
+    held = std::move(ground[index].item);
+    ground.erase(ground.begin() + std::ptrdiff_t(index));
+}
+
 }  // namespace d2d::game

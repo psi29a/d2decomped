@@ -184,6 +184,9 @@ struct Loot {
     // the class's sound table at 0x72a008, +0x14) through class_voice, so
     // the same line again within 75 client frames (FUN_0044db00) is skipped.
     void take(std::size_t index, std::uint32_t now_ms);
+    // Picking up with the inventory open: gold as take's, anything else
+    // into the empty hand `held` as it is; a full hand leaves it lying.
+    void take_to_cursor(std::size_t index, std::optional<d2d::d2s::Item>& held, std::uint32_t now_ms);
 
 };
 

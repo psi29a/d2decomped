@@ -986,6 +986,7 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
             if (ground_index < 0) return;
             walk_to(loot.ground[std::size_t(ground_index)].x, loot.ground[std::size_t(ground_index)].y, true);
             actor->pick_item = pickup->item;
+            actor->pick_to_cursor = pickup->to_cursor;
             return;
         }
         if (const auto* interact = std::get_if<cmd::Interact>(&command)) {               // walk to it; operate or talk on arrival

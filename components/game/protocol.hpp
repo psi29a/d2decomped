@@ -38,7 +38,9 @@ struct UseSkill { int skill = 0; float x = 0, y = 0; int unit = -1; bool left = 
 // go, and every machine makes the same list from the map seed.
 struct Interact { int npc = -1; };
 // 0x16: pick up a ground item (walk up, then take it), by its unit id.
-struct Pickup { int item = -1; };
+// to_cursor: the packet's third word, the inventory open (FUN_00480930):
+// into the empty hand (FUN_0055cf50), not the bags.
+struct Pickup { int item = -1; bool to_cursor = false; };
 // 0x41: back in town after dying (let through only when dead).
 struct Resurrect {};
 // 0x4f button 0x18: the Cube's Transmute (FUN_00566ae0 -> FUN_005665f0).

@@ -201,6 +201,12 @@ auto ClientSession::walk(const Mouse& mouse, bool over_ui, Audio& audio, std::ui
                 world.cues.cue("item_pickup", 0, hero.player.x, hero.player.y);
             }
             net_game->picked.clear();
+            // ...or onto our cursor (asked with the inventory open; FUN_004c2650 plays no sound).
+            if (auto to_hand = std::exchange(net_game->picked_to_hand, std::nullopt); to_hand && !hero.held) {
+                to_hand->second.id = world.loot.next_id++;
+                hero.held = std::move(to_hand->second);
+                net_cursor = to_hand->first;
+            }
             // A trade's end: the host sends our items again (a cancel, all
             // of them, new ids; live 2026-10-05): one item a spot, the last.
             if (net_game->trade_settling()) {
@@ -366,7 +372,7 @@ auto ClientSession::walk(const Mouse& mouse, bool over_ui, Audio& audio, std::ui
                 } else if (std::hypot(net_game->host_x - float(found->second.x), net_game->host_y - float(found->second.y)) < 4.f
                            || (!hero.player.walking && std::hypot((hero.player.x + float(level->world_x)) * 5.f - float(found->second.x),
                                                                    (hero.player.y + float(level->world_y)) * 5.f - float(found->second.y)) < 4.f)) {
-                    net_game->pick_up(found->first);
+                    net_game->pick_up(found->first, inv_open);   // as game.exe's client: the inventory as it sends (FUN_00480930)
                     net_pick = -1;
                 }
             }

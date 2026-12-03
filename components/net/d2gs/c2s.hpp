@@ -227,13 +227,14 @@ inline auto waypoint(std::uint32_t id, std::uint16_t level) -> Bytes {
     return out;
 }
 
-// 0x16: pick up the ground item `id` (type 4); the third dword: 0.
-inline auto pick_up(std::uint32_t id) -> Bytes {
+// 0x16: pick up the ground item `id` (type 4); the third dword: the
+// inventory open, into the hand (FUN_00480930, 0x480afd: FUN_004538d0(1)).
+inline auto pick_up(std::uint32_t id, bool to_cursor = false) -> Bytes {
     Bytes out;
     put_u8(out, 0x16);
     put_u32(out, 4);
     put_u32(out, id);
-    put_u32(out, 0);
+    put_u32(out, to_cursor ? 1 : 0);
     return out;
 }
 
