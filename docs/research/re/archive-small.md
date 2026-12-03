@@ -19,6 +19,7 @@ descriptive, chosen by the agent that traced them, not game symbols.
 | Address | Name | Reading | d2d |
 |---|---|---|---|
 | `FUN_0045bb50` | `archive_read_pos` | stdcall `ret 0x4`: one stack argument and a register in ECX; let base be the argument when it is non-zero, else ECX + 4; returns the dword at `base + 4` when it is positive as a signed value, else 0 (`SETLE CL; SUB ECX,1; AND EAX,ECX`).  The 32 bytes are identical to `FUN_00426bb0` (`sevt_read_pos`).  No callers in the image (XrefsTo: 0) | no counterpart |
+| `FUN_0045bc90` | `ptr_read` | stdcall `ret 0x4`: one stack argument and a register in ECX; if the argument is non-zero it returns the dword at `arg + 4`, else the dword at `ecx + 8`.  No clamp, so a negative value is returned as is.  No callers in the image (XrefsTo: 0) | no counterpart |
 
 ## `FUN_0045bb50` (`archive_read_pos`)
 
@@ -41,3 +42,24 @@ the second), and writes random words at `base + 4` and random guard words at
 values 0x80000000, 0xdeadbeef and 0xffffffff, each on both paths and in the
 value that path reads) are what make the `wrong_offset`, `no_pos`, `wrong_base`
 and `always_zero` mutants catchable.
+
+
+## `FUN_0045bc90` (`ptr_read`)
+
+24 bytes, stdcall `ret 0x4`: `PUSH EBP; MOV EBP,ESP; MOV EAX,[EBP+0x8]; TEST
+EAX,EAX; JE 0x45bca1; MOV EAX,[EAX+0x4]; POP EBP; RET 0x4`, and at `0x45bca1`
+`MOV EAX,[ECX+0x8]; POP EBP; RET 0x4`.  If the first stack argument is
+non-zero, the dword at `arg + 4` is returned; if it is zero, the dword at
+`ecx + 8` is returned.  There is no clamp, so a negative value is returned
+as is.  No side effects.  No callers in the image (XrefsTo: 0).
+
+The oracle builds two heap buffers (a guard word at +0 and the value at +4),
+runs both paths (a non-zero argument that points at the first buffer, and a
+zero argument with ECX = `buf_b - 4` so that `ecx + 8` is the second buffer's
+value), and compares EAX with the model.  The fixed cases (positive, zero,
+0x7fffffff and the negative values 0x80000000, 0xdeadbeef and 0xffffffff,
+each on both paths and in the value that path reads) are what make the
+`wrong_offset_a`, `wrong_offset_b`, `wrong_base_a`, `wrong_base_b`, `always_a`
+and `always_b` mutants catchable.  On path b the unused buffer holds a decoy
+value, so `always_a` and `wrong_base_b` are caught without reading a word at
+emulator address 0.
