@@ -168,7 +168,7 @@ def main():
                 f"case {number} FUN_{NODE:08x} next={next_val:#x} "
                 f"prev_next={prev_next_val:#x} arg={arg:#x} edx={edx:#x} "
                 f"got={got:#010x} want={expected:#010x}")
-    print(f"ok: {args.count} cases of the 0x517xxx list-position "
+    print(f"ok: {len(cases)} cases of the 0x517xxx list-position "
           f"helper FUN_{NODE:08x}")
     if args.mutation_check:
         for mutation in (
