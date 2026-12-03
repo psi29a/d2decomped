@@ -24,8 +24,12 @@ OTHERS = {0: "SK", 5: "ZM", 156: "AN"}                                 # skeleto
 def animdata():
     blob, at, out = mpq_cache().read("data\\global\\animdata.d2"), 0, {}
     while at < len(blob):
+        if at + 4 > len(blob):
+            raise SystemExit("animdata.d2 is cut short")
         count = struct.unpack_from("<I", blob, at)[0]
         at += 4
+        if at + 160 * count > len(blob):
+            raise SystemExit("animdata.d2 is cut short")
         for _ in range(count):
             out[blob[at:at + 8].split(b"\0")[0].decode()] = struct.unpack_from("<II", blob, at + 8)
             at += 160

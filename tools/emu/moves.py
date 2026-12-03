@@ -392,6 +392,8 @@ def check_side(e, rng, cases, dump):
         e.w32(ctx, y << 16 | x); e.w32(ctx + 4, ty << 16 | tx); e.w32(ctx + 8, 1)
         e.w32(ctx + 0x18, steps); e.w32(ctx + 0x30, path)
         n = e.call(0x679c80, ecx=ctx)
+        if not 0 <= n <= 0x4d:                     # the path's point list holds 0x4d (FUN_00679b30's cap)
+            raise AssertionError(f"side walk {x},{y} -> {tx},{ty}: {n} points")
         got = [struct.unpack("<HH", e.read(path + 0x9c + 4 * i, 4)) for i in range(n)]
         want = side_path(x, y, tx, ty, steps, offset, lambda a, b: (a, b) in walls)
         if got != want:
