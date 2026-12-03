@@ -87,15 +87,15 @@ int main() try {
     int landed = 0;
     for (int swing = 0; swing < 100 && landed == 0; ++swing) {
         world.fight.hit(1000);
-        for (const auto& [taken, striker] : struck.player_blows) {
-            assert(striker == attacker.id);
-            if (taken.hit) ++landed;
+        for (const auto& blow : struck.player_blows) {
+            assert(blow.striker == attacker.id);
+            if (blow.taken.hit) ++landed;
         }
         if (landed == 0) struck.player_blows.clear();
     }
     assert(landed > 0);
     // A landed blow carries its physical before the reduction (FUN_0057c1e0's absorbs take from it first, event 0xb).
-    assert(std::ranges::any_of(struck.player_blows, [](const auto& blow) { return blow.first.hit && blow.first.raw >= 0; }));
+    assert(std::ranges::any_of(struck.player_blows, [](const auto& blow) { return blow.taken.hit && blow.taken.raw >= 0; }));
     struck.player_blows.clear();
 
     // A NextHit row puts justhit on the struck player (FUN_005adb00) and passes them by till it ends.
@@ -136,7 +136,7 @@ int main() try {
     pvp_blow.sum = 4 << 8;
     const bool pvp_landed = world.fight.land_on_player(struck, pvp_blow);
     assert(pvp_landed && struck.player_blows.size() == 1);
-    const auto pvp_taken = struck.player_blows.front().first;
+    const auto pvp_taken = struck.player_blows.front().taken;
     assert(pvp_taken.damage == 4 && pvp_taken.crush_fine == 10 << 8 && pvp_taken.sum && *pvp_taken.sum == 4 << 8);
     Foe bone_side;
     bone_side.fighter.dr_flat = 30;

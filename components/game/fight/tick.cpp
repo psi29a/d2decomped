@@ -303,6 +303,14 @@ auto Fight::engage(std::uint32_t now_ms) -> std::optional<std::pair<float, float
         if (actor->attack_mon < 0 && actor->attack_player >= 0 && actor->pmode < 0) {   // a hostile player: up to them, then the swing
             const Hero* struck = hero_of(actor->attack_player);
             if (!struck || !may_strike(*struck)) { actor->attack_player = -1; return std::nullopt; }
+            const auto* skill = game_data->skills.get(actor->attack_skill);
+            const float apart = std::hypot(struck->player.x - actor->player.x, struck->player.y - actor->player.y);
+            if (skill && moving_skill(*skill) && (skill->srvdofunc != ServerDoFunction::kCharge || apart > kMeleeReach)) {   // as at a monster (below)
+                actor->player.dir = direction16(struck->player.x - actor->player.x, struck->player.y - actor->player.y);
+                actor->move_x = struck->player.x; actor->move_y = struck->player.y;
+                if (!start_swing(now_ms)) actor->attack_player = -1;
+                return std::nullopt;
+            }
             if (melee_reach_to(*struck, false)) {
                 turn_toward(struck->player.x, struck->player.y);
                 if (!start_swing(now_ms)) actor->attack_player = -1;
@@ -1005,9 +1013,10 @@ auto Fight::cancel_swing() -> void {
 auto Fight::hurt_side(std::span<Foe> side, std::uint32_t now_ms) -> void {
         // Other players' blows on this one (hit_player), as a monster's land in its frame: the striker a player
         // (Foe's id for a player, -2 - 2 x Hero::id), so a death they cause names them (FUN_0054d8a0).
-        for (const auto& [taken, striker] : std::exchange(actor->player_blows, {})) {
+        for (const auto& [taken, striker, knocked_from] : std::exchange(actor->player_blows, {})) {
             side[0].take(taken, -2 - 2 * striker);
             if (taken.hit) actor->struck_by = { 0, striker };
+            if (taken.hit && knocked_from) side[0].knocked_from = knocked_from;   // as a monster's swing (below)
         }
         // Another player's pets' swings (their owner hostile to this one: pets_turn), as a monster's: the striker
         // the pet (its Monster::id), whom FUN_0058f0d0 takes to its owner at the death.

@@ -1,0 +1,165 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// test-links: game
+// A player's skill at a hostile player runs its own do, as at a monster (Fight::hit_player): a do-2
+// skill's record is built at the start keyed by the player's unit type 0 (FUN_0057dbf0) and taken by
+// the do (FUN_0056f1f0 -> FUN_0057d690); Frenzy's landed hit stacks its state (FUN_005d8c70). The
+// struck player's gear absorb takes its share of each element field after the resistance (FUN_0057c1e0
+// -> FUN_0057bf10) and gives it back as life (FUN_0057a980); a knockback blow (result flag 8) knocks
+// them back from the attacker (FUN_0057cee0).
+// Needs the game data.
+
+#include <ai/units.hpp>
+#include <character.hpp>
+#include <character_store.hpp>
+#include <combat.hpp>
+#include <d2s_items.hpp>
+#include <fight.hpp>
+#include <gamedata.hpp>
+#include <gamedata_load.hpp>
+#include <hit_records.hpp>
+#include <player_relations.hpp>
+#include <points.hpp>
+#include <rules.hpp>
+#include <skills.hpp>
+#include <world.hpp>
+
+#include <algorithm>
+#include <array>
+#include <cassert>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <exception>
+#include <filesystem>
+#include <utility>
+
+namespace filesystem = std::filesystem;
+using namespace d2d::game;
+
+namespace {
+
+auto made_character(const GameData& data, const char* name, d2d::rules::Rng& rng) -> Character {
+    auto made = new_character(data, 4, name, false, true, rng);   // a barbarian: a sword in hand
+    Character character;
+    character.character_class = 4;
+    character.name = name;
+    character.header = std::move(made.header);
+    character.stats = std::move(made.stats);
+    character.items = std::move(made.items);
+    character.panel = panel_stats(data, character.header, character.items, character.stats);
+    return character;
+}
+
+// The attacker's swings at `struck` until one lands; the blows it left in their frame.
+auto land_one(World& world, World::Player& attacker, World::Player& struck, std::uint32_t now_ms) -> bool {
+    for (int swing = 0; swing < 200; ++swing) {
+        world.act_as(attacker);
+        attacker.player_combat.ar_base = 100000;
+        attacker.attack_player = struck.id;
+        world.fight.hit(now_ms);
+        if (std::ranges::any_of(struck.player_blows, [](const auto& blow) { return blow.taken.hit; })) return true;
+        struck.player_blows.clear();
+    }
+    return false;
+}
+
+}  // namespace
+
+int main() try {
+    const char* mpq_dir = std::getenv("D2_MPQ_DIR");
+    const char* home = std::getenv("HOME");
+    const filesystem::path data_dir = mpq_dir ? filesystem::path(mpq_dir) : filesystem::path(home ? home : "") / "Workspace/private/diablo2";
+    if (!filesystem::exists(data_dir / "d2data.mpq")) { std::printf("SKIP: no d2data.mpq in %s\n", data_dir.string().c_str()); return D2D_TEST_SKIPPED; }
+    const char* patch = std::getenv("D2_PATCH_INSTALLER");
+    auto data = load_game_data(data_dir, patch ? filesystem::path(patch) : filesystem::path{}, 0x1234);
+    assert(data);
+    if (!data->patched) { std::printf("SKIP: 1.14d's tables: set D2_PATCH_INSTALLER\n"); return D2D_TEST_SKIPPED; }
+    d2d::rules::Rng rng(7);
+    World world(&*data, -1, -1);
+    world.enter(made_character(*data, "Striker", rng));
+    auto& attacker = world.lead();
+    auto& struck = world.add_player();
+    struck.own_screen = true;
+    world.act_as(struck);
+    world.take_character(made_character(*data, "Struck", rng));
+    struck.player.x = attacker.player.x + 0.6f;
+    struck.player.y = attacker.player.y;
+    world.act_as(attacker);
+    attacker.relations.add(attacker.id, struck.id, false);
+    struck.relations.add(struck.id, attacker.id, false);
+    attacker.relations.set(attacker.id, struck.id, d2d::rules::kRelationHostile, true);
+    assert(world.fight.may_strike(struck));
+
+    // Bash (start 32, do 2) at a player: its start keeps a record for unit type 0 and the player's id; the do takes it.
+    const auto bash = data->skills.by_name.find("Bash");
+    assert(bash != data->skills.by_name.end() && data->skills.get(bash->second)->srvdofunc == ServerDoFunction::kResolveHit);
+    attacker.attack_mon = -1;
+    attacker.attack_player = struck.id;
+    attacker.attack_skill = bash->second;
+    attacker.character.stats.values[d2d::d2s::kMana] = 100 << 8;
+    world.fight.skill_level = [](int) { return 1; };
+    const bool started = world.fight.start_swing(1000);
+    assert(started && attacker.swing_skill == bash->second);
+    const d2d::rules::UnitKey at_struck{ 0, struck.id };
+    assert(attacker.hit_records.find(world.fight.player_key(), at_struck));
+    world.fight.hit(1000);
+    assert(!attacker.hit_records.find(world.fight.player_key(), at_struck));
+    struck.player_blows.clear();
+
+    // Frenzy's do at a player: a landed hit stacks its state on the attacker, as at a monster.
+    const auto frenzy = data->skills.by_name.find("Frenzy");
+    assert(frenzy != data->skills.by_name.end());
+    attacker.swing_skill = frenzy->second;
+    attacker.self_states.clear();
+    const bool frenzy_landed = land_one(world, attacker, struck, 2000);
+    assert(frenzy_landed && std::ranges::any_of(attacker.self_states, [&](const auto& state) { return state.skill == frenzy->second; }));
+    struck.player_blows.clear();
+
+    // Fire on a player with 40 % fire absorb: the field paired at 17 % takes the absorb after the resistance; what it
+    // took is in the record and comes back as life before the record's total goes off.
+    attacker.swing_skill = 0;
+    world.act_as(struck);
+    struck.player_combat.res = { 0, 0, 0, 0 };
+    struck.player_combat.mdr = 0;
+    struck.player_combat.absorb_pct = { 40, 0, 0, 0, 0 };
+    world.act_as(attacker);
+    attacker.player_combat.elem[0] = { 1000, 1000 };
+    attacker.player_combat.phys_lo = attacker.player_combat.phys_hi = 0;
+    const bool fire_landed = land_one(world, attacker, struck, 3000);
+    assert(fire_landed);
+    const auto& fire = struck.player_blows.back().taken;
+    const int field = d2d::rules::mul_div(1000 << 8, 17, 100);
+    assert(fire.element_raw[0] == field >> 8 && fire.element_took[0] == d2d::rules::mul_div(field, 40, 100));
+    assert(fire.element_fine[0] == field - d2d::rules::mul_div(field, 40, 100));
+    world.act_as(struck);
+    struck.character.stats.values[d2d::d2s::kMaxLife] = 1000 << 8;
+    struck.character.stats.values[d2d::d2s::kLife] = 100 << 8;
+    std::array<Foe, 2> absorb_side{};
+    absorb_side[0].fighter = struck.player_combat;
+    world.fight.hurt_side(absorb_side, 3000);
+    // 100 points, the absorbed share back first, then the record's total off.
+    assert(struck.character.stats.values[d2d::d2s::kLife] == (100 << 8) + fire.element_took[0] - fire.element_fine[0]);
+
+    // A knockback blow (the attacker's gear) knocks the struck player back from the attacker.
+    world.act_as(attacker);
+    attacker.player_combat.elem[0] = { 0, 0 };
+    attacker.player_combat.phys_lo = attacker.player_combat.phys_hi = 256;
+    attacker.player_combat.knockback = true;
+    struck.player_blows.clear();
+    const bool knock_landed = land_one(world, attacker, struck, 4000);
+    assert(knock_landed && struck.player_blows.back().knocked_from);
+    const auto [from_x, from_y] = *struck.player_blows.back().knocked_from;
+    assert(from_x == float(attacker.player.x) && from_y == float(attacker.player.y));
+    world.act_as(struck);
+    struck.character.stats.values[d2d::d2s::kLife] = 100 << 8;
+    struck.pmode = -1;
+    std::array<Foe, 2> knock_side{};
+    knock_side[0].fighter = struck.player_combat;
+    world.fight.hurt_side(knock_side, 4000);
+    assert(struck.knock && (*struck.knock)[2] > (*struck.knock)[0]);   // away from the attacker, east of it
+    std::printf("pvp skill do ok\n");
+    return 0;
+} catch (const std::exception& error) {
+    std::fprintf(stderr, "test_pvp_skill_do: %s\n", error.what());
+    return 1;
+}

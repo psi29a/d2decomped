@@ -150,8 +150,14 @@ struct Fight {
         // -1 none) and when it ends.
         int   attack_mon = -1;
         int   attack_player = -1;          // a hostile player being attacked (Hero::id; FUN_00554200), -1 none
-        // The blows other players landed on it since its last frame (their Hero::id): hurt_side takes them.
-        std::vector<std::pair<d2d::rules::Taken, int>> player_blows;
+        // The blows other players landed on it since its last frame (their Hero::id): hurt_side takes them. A knockback
+        // (the record's result flag 8) carries the striker's spot as it struck.
+        struct PlayerBlow {
+            d2d::rules::Taken taken;
+            int striker = -1;
+            std::optional<std::pair<float, float>> knocked_from;
+        };
+        std::vector<PlayerBlow> player_blows;
         // What another player's pets did to it since its last frame, their owner hostile to it (pets_turn): each pet's
         // foe for it in that pet's own list. hurt_side takes them.
         std::vector<Foe> pet_hits;
@@ -629,11 +635,17 @@ struct Fight {
     [[nodiscard]] bool may_strike(const Hero& struck) const;
     // The swing's blow at a monster as it stands now: the to-hit roll, the damage, what it leaves.
     Hero::BuiltBlow build_blow(std::size_t monster_index);
+    // The same at `target` (a monster's, a hostile player's), its block on `struck_seed`; `knock_column` the calc a
+    // Talon's last kick reads there (rules::knockback_calc).
+    Hero::BuiltBlow build_blow(const d2d::rules::Target& target, d2d::rules::Rng& struck_seed, int knock_column);
     [[nodiscard]] d2d::rules::UnitKey player_key() const { return { 0, actor->id }; }   // the player as unit lists name it
 
     // Charged Strike: calc1 of its missile from the monster struck, on away from the player (to twice its spot
     // less the player's), each wandering as Charged Bolt's.
     void strike_bolts(const d2d::rules::Skill& skill, std::size_t monster_index, std::uint32_t now_ms);
+    // The same from the unit struck at `centre`: `struck_key` its key in the missiles' struck lists (Missile::struck),
+    // `skip` a monster Lightning Strike's hop passes by (-1 none).
+    void strike_bolts(const d2d::rules::Skill& skill, const UnitState& centre, int struck_key, int skip, std::uint32_t now_ms);
     // A monster Conversion or Mind Blast turned (its state already on): good,
     // no target, and down to the caster's level when above it.
     void turn_good(Monster& turned, int caster_level);
@@ -723,12 +735,14 @@ struct Fight {
     void release(std::size_t monster_index, std::uint32_t now_ms) { release(actor->charges, monster_index, now_ms, true, actor->seed); }
     // `seed`: the releasing unit's (the player's, a Shadow's): the prg's rolls are on it.
     void release(std::vector<Charge>& held, std::size_t monster_index, std::uint32_t now_ms, bool player_levels, d2d::rules::Rng& seed);
+    void release(std::vector<Charge>& held, float target_x, float target_y, std::uint32_t now_ms, bool player_levels, d2d::rules::Rng& seed);
     void prg(const d2d::rules::Skill& skill, ServerDoFunction func, int count, int lvl, float target_x, float target_y, std::uint32_t now_ms, d2d::rules::Rng& seed);
     void prg(const d2d::rules::Skill& skill, ServerDoFunction func, int count, int lvl, float target_x, float target_y, std::uint32_t now_ms) {
         prg(skill, func, count, lvl, target_x, target_y, now_ms, actor->seed);
     }
     // Dragon Tail's kick hit.
     void dragon_tail(const d2d::rules::Skill& skill, std::size_t target, int phys, std::uint32_t now_ms);
+    void dragon_tail(const d2d::rules::Skill& skill, const UnitState& centre, int phys, std::uint32_t now_ms);   // round a kicked player too
     // Rabies on a unit for `length` frames (FUN_005c7db0): `struck` a monster index, or -2 - 2 x Hero::id.
     void rabies_infect(int struck, int length, const d2d::rules::Skill& skill, int lvl, std::uint32_t now_ms);
     // A Rabies plague's frame (do 30): it rides its unit and sends the contagion; `age` its frames since made.
@@ -1108,6 +1122,7 @@ struct Fight {
     bool next_target();
     // Do 13's next hit, on the hit's action frame.
     void repeat_hit(int struck, std::uint32_t now_ms);
+    void repeat_hit_player(int struck_player, std::uint32_t now_ms);   // the same after a hit at a hostile player
     // The swing starting over now: from (100 - keep) % of the frames played.
     void restart_swing(int keep, std::uint32_t now_ms);
     // Strafe's next arrow: at strafe_at, calc2 its damage %; then, with arrows left, the next target, none
