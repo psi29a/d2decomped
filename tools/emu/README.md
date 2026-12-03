@@ -304,6 +304,7 @@ Good: `level 2: 20/20 seeds match game.exe`.
 | Quest 0x21 coordinate and notification helpers (two functions, callees hooked; `--mutation-check` three ways) | `uv run python quest_barbarian_helpers.py` | `ok: 48 quest barbarian helper cases` |
 | Quest flag buffer allocation and release (pool boundaries hooked) | `uv run python quest_buffer.py` | `ok: 29 quest buffer lifetime cases` |
 | Quest state cleanup (`FUN_00543800`, allocator and buffer free hooked; `--mutation-check` three ways) | `uv run python quest_destroy.py` | `ok: 24 quest state cleanup cases` |
+| A quest record's state write (`FUN_00544350`, wsprintfA run for real, the debug chat `FUN_0054a930` hooked: only +0xc changes, to EDX's low byte) | `uv run python quest_state.py \| diff ../../tests/quest_state_cases.inc -` | no output |
 | Quest list cleanup (`FUN_00543590`, allocator hooked; `--mutation-check` three ways) | `uv run python quest_free_list.py` | `ok: 24 quest list cleanup cases` |
 | Quest frontier accessors (nine functions, lookup hooked; `--mutation-check` nine ways) | `uv run python quest_frontier.py` | `ok: 216 quest frontier cases` |
 | Four small unit helpers (FUN_00622e70, FUN_0063a130, FUN_0062a0a0, FUN_00554120; stat, state-list, item-flag, name and sprintf callees hooked; `--mutation-check` 11 ways) | `uv run python items_objects_helpers.py --exe /path/to/Game.exe` | `ok: 31 cases over 4 functions` |

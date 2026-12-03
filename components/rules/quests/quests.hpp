@@ -40,6 +40,9 @@ void quest_bits_loaded(QuestBits& quest_bits);
 namespace quest {
 [[nodiscard]] bool bit(const QuestBits& quest_bits, int quest, int bit);
 void set(QuestBits& quest_bits, int quest, int bit, bool set = true);
+// A record's state (+0xc) moves to `value`, kept as the record's unsigned byte (FUN_00544350; its
+// "changing state to %d" chat needs 0x8846dc, which nothing writes). tools/emu/quest_state.py.
+constexpr void state_to(int& state, int value) { state = int(std::uint8_t(value)); }
 // A record's list of players by unit id (game.exe: up to 32 ids, the count
 // at +0x80; FUN_005452c0 looks one up, FUN_00545240 drops one).
 struct Players {
@@ -794,7 +797,7 @@ struct CainQuest {
         if (quest::bit(quest_bits, kQuest, 0) || quest::bit(quest_bits, kQuest, 1) || resolved || state >= 6) return;
         resolved = true;
         if (!camp_cain) camp_due = true;
-        state = 7; log = 5; news = true;   // flag 1 (FUN_00596de0 0x596ff6, FUN_00597310 0x5973c4)
+        quest::state_to(state, 7); log = 5; news = true;   // flag 1 (FUN_00596de0 0x596ff6, FUN_00597310 0x5973c4)
         rescued_flag = true;
         missed_it(quest_bits, player);
     }
@@ -907,10 +910,10 @@ struct TowerQuest {
             bool changed = false;
             if (tome_early) {
                 if (log == 0) { log = 1; changed = true; }               // FUN_00594960: log 1, flag 1
-                if (log == 3) { log = 2; changed = true; if (state < 3) state = 3; }   // log 2, flag 1
+                if (log == 3) { log = 2; changed = true; if (state < 3) quest::state_to(state, 3); }   // log 2, flag 1
                 news = news || changed;
             }
-            if (state < 2) { state = 2; mark(quest_bits); }
+            if (state < 2) { quest::state_to(state, 2); mark(quest_bits); }
             else if (changed) mark(quest_bits);
             return false;
         }
@@ -918,7 +921,7 @@ struct TowerQuest {
                        || npc == monster_ids::kAkara || npc == monster_ids::kGheed;
         if (!town || string < 140 || string > 145) return false;
         bool chain = false;
-        if (quest::bit(quest_bits, kQuest, 13) && first_talk) { first_talk = false; state = 5; chain = true; }
+        if (quest::bit(quest_bits, kQuest, 13) && first_talk) { first_talk = false; quest::state_to(state, 5); chain = true; }
         if (due.has(player)) { due.remove(player); told.add(player); }
         return chain;
     }

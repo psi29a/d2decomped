@@ -82,7 +82,15 @@ gossip line; `rules::DenQuest` itself is unaffected.
 `FUN_00590720` sets up the record. Each quest has one record per game.
 
 - **Fields:**
-  - +0xc: state, set by `FUN_00544350`, which logs "changing state to %d".
+  - +0xc: state, set by `FUN_00544350` (ECX the record, EDX the state, the
+    source file and line pushed; `ret 8`): it keeps EDX's low byte, read back
+    unsigned (`jc` at `0x590041`, `movzx` at `0x59004f`). Its "changing state to %d" chat
+    (`FUN_0054a930`) needs `0x8846dc`, which nothing writes. Not every write
+    goes through it (150 call sites): some moves store the byte directly
+    (`0x5b763b` Lam Esen into Lower Kurast, `FUN_005bc3c0`'s Durance
+    0 → 1, `FUN_00589d80`'s Plateau 1 and temple 6, `FUN_0059a3f0`'s 3, the Cairn
+    Stone's 5 in `FUN_00593710`). d2d's `rules::quest::state_to` stands for the
+    call, at the sites that make it; tools/emu/quest_state.py.
   - +0xb: the quest log's state.
   - +0xe0: the quest number (1); +0xe4: the respec quest (0x29).
   - +0xdc: the message table (`0x7366b0`); +0x18: 0x8c bytes of the quest's own data.
