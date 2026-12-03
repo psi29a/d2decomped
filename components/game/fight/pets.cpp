@@ -276,6 +276,20 @@ auto Fight::pet_aura(Pet& pet, std::uint32_t now_ms) -> void {
                 if (skill->srvdofunc == ServerDoFunction::kHolyFreeze) monsters[i].shatter = monsters[i].seed.next() % 100 < 20;
             }
         }
+        // A player its owner is hostile to: the walk takes a unit of type 0 through the aurafilter (kPlayers,
+        // kEnemies: FUN_00554200, player_takes), after the monsters here, and the record lands on them as the
+        // pet's (pet_hits_player, no melee event). Holy Freeze's callback (FUN_005d07c0) gates only a monster
+        // on its coldeffect; its shatter roll steps a player's seed too (state 0x6b, which d2d reads only at a
+        // monster's death, Monster::shatter).
+        for (Hero* other : heroes) {
+            if (!may_strike(*other)) continue;
+            const auto& spot = other->player;
+            if (!d2d::rules::area_reach(spot.x.subtile() - origin_x, spot.y.subtile() - origin_y, radius)
+                || !player_takes(skill->aura_filter, spot.x, spot.y, false, false, pet.monster.unit.x, pet.monster.unit.y))
+                continue;
+            pet_hits_player(pet, *other, d2d::rules::missile_blow(damage, player_struck(*other), {}, pet.monster.seed, { .hit = true }, &roll), now_ms, false);
+            if (skill->srvdofunc == ServerDoFunction::kHolyFreeze) static_cast<void>(other->seed.next());   // the shatter roll (FUN_005d07c0)
+        }
     }
 
 // The Fire Golem's death blast (MonUMod 31 goboom, FUN_005a2840) and a
@@ -914,7 +928,6 @@ auto Fight::pet_foe_unit(const Pet& pet, int& size) const -> const UnitState* {
 // lists' order (room_order); the owner's path target and planned target
 // (+0x10 / +0x18, SP1 / SP3) are Hero::target_x and player.goal_x.
 // At a player (Pet::target_hero) it walks, swings and shoots as at a monster (pet_attack_player).
-// ponytail: a pet's aura passes players by.
 auto Fight::necropet_turn(Pet& pet, std::uint32_t now_ms, float elapsed, const Crowd& crowd) -> void {
         auto& monster = pet.monster;
         auto& unit = monster.unit;
