@@ -118,6 +118,24 @@ call (0x5344e9, 0) is an unreachable block. The game's quest list
   +0xc), then the quest states go to them (`FUN_0053d670`, `FUN_00544520`).
   No +0xd4, no closing.
 
+Both paths end at `LAB_0054652c`: S->C 0x5e (each record's +9), then
+`FUN_0053d670` (0x28 type 6, the player's 96 bytes of quest words) and
+`FUN_00544520` (0x29, the game's). None of them is a log (0x5d): that goes
+only through `FUN_00544300` with flag 1 (`FUN_005537d0` over the players,
+the record's per-player callback, `FUN_00544190`). Of the +0xd4s two send:
+a2q3's `FUN_0059a5d0`, with quest 11 bit 2 and neither bit 0 nor 1, calls
+`FUN_0059a570`, whose `FUN_0059a350` sends log 1 (0x59a364) before the
+join writes the record's own log (2 with bit 3 or 4); a5q4's `FUN_0058b990`,
+its record open (+9) and quest 38 bit 1 clear, sends log 2 with bit 3
+(0x58ba3a), else log 1 with bit 2 (0x58ba86). The rest only write +0xb
+(the Den's `LAB_00590690` at 0x5906dd) or nothing, so the client's log
+starts at 0 for them. Of the +0xd8s a3q1's (0x5b7c05) and a3q4's
+(0x5baa5a) send, to every player. Read in the disassembly
+(`uv run --project tools/emu python tools/emu/disasm.py 59a350`, `58b990`,
+and each +0xd4 / +0xd8 in the table below); no oracle run. d2d:
+`rules::join_log_sends`, the View's `sent_log` at a game's first View
+(tests/game/test_quest_log_as_sent.cpp).
+
 So a +0xd4 reads the game's first player's flags and items into the
 record; a +0xd8 only adds a later player's part. The init table
 (0x731510, 24-byte rows) gives each record's init; the init stores the
@@ -783,7 +801,7 @@ sites, read in game.exe, all pass flag 1: the Moldy Tome's message heard
 kill's timer (0x5954c0, state 5: log 0xd); the dead `FUN_00595160` isn't
 ported. Each goes to a player unless done (bit 0; bit 15 isn't read) without bit 13 / 14
 (`FUN_00594830`; `tools/emu/quest_log_sends.py`). The View's log is what was sent
-(`World::Player::sent_log`): the join's states at a game's first View, then each `ev::QuestNews` that passes
+(`World::Player::sent_log`): what the join sent at a game's first View ("Joins" above), then each `ev::QuestNews` that passes
 the act test; a record's log moving with no send leaves it (`tests/game/test_quest_log_as_sent.cpp`).
 
 Act 1's other records' `FUN_00544300` calls, read at each call site in game.exe (the flag is

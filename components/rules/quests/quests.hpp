@@ -1090,6 +1090,9 @@ inline constexpr std::array<std::array<std::uint16_t, 29>, 27> kQuestLogRecords 
 }
 // Whether an act 1 .. 5 record's log send (FUN_00544300 flag 1) reaches a player, by their bits: the record's per-player callback.
 [[nodiscard]] bool quest_log_goes_to(const QuestBits& quest_bits, int quest);
+// The log states a join sends the game's first player before the act test (FUN_00546270's +0xd4s: a2q3's and
+// a5q4's), 0 for the rest; `betrayal_open` a5q4's record +9.
+[[nodiscard]] QuestLogStates join_log_sends(const QuestBits& quest_bits, bool betrayal_open);
 // `state` is what the picker keeps as the quest's last shown state
 // (0x7bf380, -1 left as it was); `marks` when a change of it is news (+0x263:
 // the open log picks that quest, FUN_004a3220).

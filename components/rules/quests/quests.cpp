@@ -211,6 +211,27 @@ bool quest_log_goes_to(const QuestBits& quest_bits, int quest) {
     return !shut || quest::bit(quest_bits, quest, 13) || quest::bit(quest_bits, quest, 14);
 }
 
+// Of the first player's +0xd4 joins (FUN_00546270, quests.md "Joins") two send a log (FUN_00544300 flag 1, so
+// FUN_005537d0 runs the record's per-player callback): a2q3's FUN_0059a5d0 with quest 11 bit 2 and neither bit 0
+// nor 1 calls FUN_0059a570, whose FUN_0059a350 sends log 1 (0x59a364) before the join sets the record's own log
+// (2 with bit 3 or 4); a5q4's FUN_0058b990 with its record open (+9) and quest 38 bit 1 clear sends log 2 with
+// bit 3 (0x58ba3a), else log 1 with bit 2 (0x58ba86). Every other +0xd4 only writes its record's log (+0xb:
+// LAB_00590690's 0x5906dd) or none, and the +0xd8s that send (a3q1's 0x5b7c05, a3q4's 0x5baa5a) go to every
+// player as the World's own sends.
+auto join_log_sends(const QuestBits& quest_bits, bool betrayal_open) -> QuestLogStates {
+    QuestLogStates sent{};
+    constexpr int kTaintedSun = TaintedSunQuest::kQuest, kBetrayal = 0x26;   // BetrayalQuest::kQuest (quests_act5.hpp)
+    if (!quest::bit(quest_bits, kTaintedSun, 0) && !quest::bit(quest_bits, kTaintedSun, 1) && quest::bit(quest_bits, kTaintedSun, 2))
+        sent[kTaintedSun] = 1;
+    if (betrayal_open && !quest::bit(quest_bits, kBetrayal, 1)) {
+        if (quest::bit(quest_bits, kBetrayal, 3)) sent[kBetrayal] = 2;
+        else if (quest::bit(quest_bits, kBetrayal, 2)) sent[kBetrayal] = 1;
+    }
+    for (int quest = 1; quest < int(sent.size()); ++quest)
+        if (sent[std::size_t(quest)] != 0 && !quest_log_goes_to(quest_bits, quest)) sent[std::size_t(quest)] = 0;
+    return sent;
+}
+
 // The player joins: the state from their flags (LAB_00590690).
 auto DenQuest::join(const QuestBits& quest_bits) -> void {
     if (quest::bit(quest_bits, kQuest, 0) || quest::bit(quest_bits, kQuest, 15)) { active = false; return; }

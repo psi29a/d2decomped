@@ -373,6 +373,7 @@ auto World::join(const Character& entering, bool own_screen) -> Player& {
         player.own_screen = own_screen;
         act_as(player);
         take_character(entering);
+        player.later_join = true;
         // They play the game's difficulty (the first player's), in its act.
         auto& difficulty = player.character.header.difficulty;
         const auto game_difficulty = std::size_t(std::clamp(lead().character.header.active_difficulty(), 0, 2));
