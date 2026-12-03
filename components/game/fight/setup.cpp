@@ -160,6 +160,7 @@ auto Fight::new_game(int difficulty) -> void {
         actor->marks = {};
         actor->chilled = 0;
         actor->stunned = 0;
+        actor->slow_until = 0;
         kept.clear();
         kept_missiles.clear();
         next_id = 1;
@@ -671,7 +672,7 @@ auto Fight::set_pmode(int mode, std::uint32_t now_ms) -> void {
             // flags-4 list is not queued for sending). tools/emu/client_attackrate.py.
             const int start_rate = swing_row && actor->swing_skill != 0
                 ? d2d::rules::start_attack_rate(game_data->skills, *swing_row, calc_env(), skill_level ? skill_level(actor->swing_skill) : 1) : 0;
-            const int rate = int(anim.speed ? anim.speed : 256), sias = actor->player_combat.sias + chill_rate(now_ms) + start_rate;
+            const int rate = int(anim.speed ? anim.speed : 256), sias = actor->player_combat.sias + chill_rate(now_ms) + slow_rate(now_ms) + start_rate;
             const auto ticks = d2d::rules::attack_ticks(int(anim.frames), rate, actor->player_combat.ias, actor->player_combat.wsm, sias, start);
             len = std::uint32_t(ticks) * 40;
             if (anim.action >= 0) strike = std::uint32_t(d2d::rules::attack_action_tick(anim.action, rate, actor->player_combat.ias, actor->player_combat.wsm, sias, start)) * 40;
@@ -680,7 +681,7 @@ auto Fight::set_pmode(int mode, std::uint32_t now_ms) -> void {
             const int cls = actor->character.character_class;
             if (skill_sequence().empty() && (mode == kModeA1 || mode == kModeA2 || (mode == kModeS3 && cls == d2d::d2s::kBarbarian) || (mode == kModeS4 && cls == d2d::d2s::kAssassin))) {
                 const auto swing = d2d::rules::sound_ids::kSwing[std::size_t(actor->player_combat.hit_class & 0xf)];
-                const int speed = d2d::rules::attack_speed(int(anim.speed ? anim.speed : 256), actor->player_combat.ias, actor->player_combat.wsm, actor->player_combat.sias + chill_rate(now_ms));
+                const int speed = d2d::rules::attack_speed(int(anim.speed ? anim.speed : 256), actor->player_combat.ias, actor->player_combat.wsm, actor->player_combat.sias + chill_rate(now_ms) + slow_rate(now_ms));
                 cues.cue_on(unit_key(kSoundOnPlayer, actor->id), swing.sound, now_ms + std::uint32_t((swing.frames * 256 + 128) / speed) * 40, actor->player.x, actor->player.y);
             }
         } else if (mode == kModeSC && anim.frames) {
@@ -735,7 +736,7 @@ auto Fight::set_pmode(int mode, std::uint32_t now_ms) -> void {
             static constexpr std::array<std::string_view, 7> kClassCode = { "ama", "sor", "nec", "pal", "bar", "dru", "ass" };
             const auto swing = d2d::rules::sound_ids::kSwing[std::size_t(actor->player_combat.hit_class & 0xf)];
             const int rate = int(anim.speed ? anim.speed : 256);
-            const int speed = attack_mode(mode) ? d2d::rules::attack_speed(rate, actor->player_combat.ias, actor->player_combat.wsm, actor->player_combat.sias + chill_rate(now_ms)) : rate;
+            const int speed = attack_mode(mode) ? d2d::rules::attack_speed(rate, actor->player_combat.ias, actor->player_combat.wsm, actor->player_combat.sias + chill_rate(now_ms) + slow_rate(now_ms)) : rate;
             const int swing_ticks = (swing.frames * 256 + 128) / speed;
             const std::uint32_t start_at = now_ms + (skill->st_sound_delay ? std::uint32_t(std::max(swing_ticks - 3, 0)) * 40 : 0);
             const bool item = from_charges(skill->id) && skill->item_cast_sound > 0;   // a charged entry (its owner's guid, FUN_004c6140)

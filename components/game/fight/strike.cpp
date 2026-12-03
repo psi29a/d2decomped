@@ -430,7 +430,7 @@ auto Fight::update_fighters(std::uint32_t now_ms) -> void {
                 d2d::rules::add_resist(actor->player_combat, k, int(value));
             }
         actor->player_combat.sias += int(st_sum[kAttackRate]);   // SIAS, raw (FUN_00623f50 adds stat 68 as it is)
-        actor->other_rate = 100 + int(st_sum[kOtherAnimRate]) + chill_rate(now_ms);   // FUN_00460bf0's 100, the lists', chill's -50 (FUN_0057af80)
+        actor->other_rate = 100 + int(st_sum[kOtherAnimRate]) + chill_rate(now_ms) + slow_rate(now_ms);   // FUN_00460bf0's 100, the lists', chill's -50 (FUN_0057af80), a slow's
         actor->player_combat.velocity_pct += int(st_sum[kVelocityPercent]);
         // Each armor's and shield's own velocitypercent: minus its armor.txt speed (FUN_00557ab0, 0x557c18), on its wearer as
         // a weapon's attackrate is (tools/emu/item_speed.py).
@@ -793,7 +793,7 @@ auto Fight::start_sequence(std::uint32_t now_ms) -> void {
         const auto& attack_anim = player_anim(kModeGH);
         start_move(*game_data->skills.get(actor->swing_skill), now_ms);
         const auto* skill = game_data->skills.get(actor->swing_skill);   // skill_sequence() found it: a sequence skill's row
-        const int sias = actor->player_combat.sias + chill_rate(now_ms) + d2d::rules::sequence_sias(skill->use_attack_rate, skill->seqtrans);
+        const int sias = actor->player_combat.sias + chill_rate(now_ms) + slow_rate(now_ms) + d2d::rules::sequence_sias(skill->use_attack_rate, skill->seqtrans);
         const auto ticks = d2d::rules::attack_ticks(int(actor->seq.size()), int(attack_anim.speed ? attack_anim.speed : 256), actor->player_combat.ias, actor->player_combat.wsm, sias);
         actor->seq_speed = d2d::rules::attack_speed(int(attack_anim.speed ? attack_anim.speed : 256), actor->player_combat.ias, actor->player_combat.wsm, sias);
         actor->pmode_until = now_ms + std::uint32_t(ticks) * 40;
@@ -1483,26 +1483,57 @@ auto Fight::hit_player(std::uint32_t now_ms, float reach) -> void {
         if (land_on_player(*struck, blow)) wear_weapon(now_ms);
     }
 
+// A blow's record in the struck player's frame: its total before the clamp (`sum`, so an absorb that empties a
+// physical under 0 gives it back) and the crush apart: FUN_005bffc0 takes the life itself, no part of the
+// record's total or its get-hit's size.
+auto Fight::taken_of(const d2d::rules::Blow& blow) -> d2d::rules::Taken {
+        const int physical = std::max(blow.phys_fine, 0) >> 8;
+        const std::int64_t record = (std::int64_t(blow.damage) << 8) + blow.frac - blow.crush_fine;
+        const int damage = int(record >> 8);
+        return { .hit = blow.hit, .blocked = blow.blocked, .damage = damage, .poison = blow.poison, .poison_ticks = blow.poison_ticks,
+                 .chill_ticks = blow.chill_ticks, .physical = physical,
+                 .elemental = blow.elemental ? std::max(damage - physical, 0) : 0, .frac = int(record & 255),
+                 .raw = blow.phys_raw_fine, .physical_fine = blow.phys_fine, .crush_fine = blow.crush_fine, .sum = blow.sum };
+    }
+
 // The blow, a hit or a block, goes to the struck player's frame (player_blows, hurt_side takes it); a hit
 // leeches for the striker as on a monster (FUN_0057a980, FUN_0057aa00: nothing for points < 1). True: it hit.
 auto Fight::land_on_player(Hero& struck, const d2d::rules::Blow& blow) -> bool {
         if (!blow.hit && !blow.blocked) return false;
-        const int physical = std::max(blow.phys_fine, 0) >> 8;
-        // The record (its total before the clamp, `sum`, so an absorb that empties a physical under 0 gives it back) and the
-        // crush apart: FUN_005bffc0 takes the life itself, no part of the record's total or its get-hit's size.
-        const std::int64_t record = (std::int64_t(blow.damage) << 8) + blow.frac - blow.crush_fine;
-        const int damage = int(record >> 8);
-        d2d::rules::Taken taken{ .hit = blow.hit, .blocked = blow.blocked, .damage = damage, .poison = blow.poison, .poison_ticks = blow.poison_ticks,
-                                 .chill_ticks = blow.chill_ticks, .physical = physical,
-                                 .elemental = blow.elemental ? std::max(damage - physical, 0) : 0, .frac = int(record & 255),
-                                 .raw = blow.phys_raw_fine, .physical_fine = blow.phys_fine, .crush_fine = blow.crush_fine, .sum = blow.sum };
-        struck.player_blows.emplace_back(taken, actor->id);
+        struck.player_blows.emplace_back(taken_of(blow), actor->id);
         if (!blow.hit) return false;
         using namespace d2d::d2s;
         auto& life = actor->character.stats.values[kLife];
         auto& mana = actor->character.stats.values[kMana];
         if (blow.life > 0) life = std::min(actor->character.stats.values[kMaxLife], life + std::int64_t(blow.life));   // FUN_0057a980
         if (blow.mana > 0) mana = std::min(actor->character.stats.values[kMaxMana], mana + std::int64_t(blow.mana));   // FUN_0057aa00
+        return true;
+    }
+
+// A pet's blow on a player its owner is hostile to: into their frame as a monster's (Hero::pet_hits, the pet the
+// striker, their own defence in the record), with no leech for the owner: the striking unit is the pet
+// (FUN_0057a980 / FUN_0057aa00 take the attacker's stats). What a melee hit raises on the pet (FUN_0057c6c0's
+// domeleedamage and damagedinmelee events; a shot raises neither):
+// - Blood Golem's steal (FUN_005c6530) takes nothing: a player's alignment is 2, so FUN_006259b0 isn't 0.
+// - Clay Golem's item_slow (FUN_005c0310) slows a player at most 50 (0x5c034d), state 0x18 for 0x2ee frames
+//   (0x5c0400) through FUN_0056e970: one already on only runs longer, its velocity cut kept, its rates anew.
+// - The player's thorns come back on the pet, as on a monster that strikes them (monster_update): flat, plus
+//   lightning less the pet's resistance, plus the % of the blow's damage.
+auto Fight::pet_hits_player(Pet& pet, Hero& struck, const d2d::rules::Blow& blow, std::uint32_t now_ms, bool melee) -> bool {
+        if (!blow.hit && !blow.blocked) return false;
+        const auto taken = taken_of(blow);
+        auto& record = struck.pet_hits.emplace_back();
+        record.fighter = struck.player_combat;
+        record.take(taken, pet.monster.id);
+        if (!blow.hit || !melee) return blow.hit;
+        if (const int slow = d2d::rules::item_slow(pet.slow, 0, false, false, false, false); slow > 0) {
+            if (now_ms >= struck.slow_until) struck.slow_speed = slow;
+            struck.slow_rate = slow;
+            struck.slow_until = now_ms + std::uint32_t(d2d::rules::kClaySlowFrames) * 40;
+        }
+        const auto& thorny = struck.player_combat;
+        const int thorns = thorny.thorns + d2d::rules::resisted(thorny.thorns_light, pet.monster.target(*game_data).res[3]) + taken.damage * thorny.thorns_pct / 100;
+        if (thorns > 0) pet_hurt(pet, thorns, now_ms, 0, false, 0);
         return true;
     }
 

@@ -1353,7 +1353,10 @@ auto Fight::player_missile_hits(Missile& missile, Hero& struck, std::uint32_t no
             blow = d2d::rules::player_blow(d2d::rules::simple_fighter(missile.min, missile.max, missile.attack_rating), target, missile.level,
                                            owner_seed(missile), flight, &own_seed, &struck.seed);
         }
-        land_on_player(struck, blow);
+        // A pet's shot is the pet's blow (pet_hits_player): FUN_005a8730's owner is the pet, no leech for the player.
+        const auto shooter = std::ranges::find_if(actor->pets, [&](const Pet& pet) { return missile.pet >= 0 && pet.monster.id == missile.pet; });
+        if (shooter != actor->pets.end()) pet_hits_player(*shooter, struck, blow, now_ms, false);
+        else land_on_player(struck, blow);
         missile.last_hit = key;
         missile.last_hit_ms = now_ms;
         if (!missile.info->next_hit && !missile.info->last_unit_rule()) missile.struck->push_back(key);

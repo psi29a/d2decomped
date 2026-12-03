@@ -137,6 +137,10 @@ struct Fight {
         // The player's stun (state 21, FUN_0057aae0: a monster's Smite) runs out.
         // It stops nothing; a hit while it runs is a get-hit (FUN_0057cee0), unless one is already running (FUN_0057edd0).
         std::uint32_t stunned = 0;
+        // State 0x18 (slowed) from a Clay Golem's blow (pet_hits_player, FUN_005c0310): -velocitypercent and
+        // -attackrate / other_animrate until then.
+        int slow_speed = 0, slow_rate = 0;
+        std::uint32_t slow_until = 0;
         int strafe_left = 0, strafe_at = -1;       // Strafe's arrows to come (one a restarted swing) and the next one's target
         int channel = -1, last_frame = -1;     // Inferno's skill while its cast lasts
         bool channel_armed = false;            // its do has run once (the skill entry's +0x18, FUN_005c8ca0): a flame each do from then
@@ -222,6 +226,7 @@ struct Fight {
             bool to_owner = false;                     // walking at its owner (PetFollow)
             std::array<int, 3> ctrl{};                 // its AI control's +0x14 / +0x18 / +0x1c (rules::PetBrain)
             int cast = -1;                             // the skill its attack mode does (a traced think's), -1 a swing
+            int target_hero = -1;                      // a hostile player it's at (Hero::id; `target` -1 then), its search's pick
             float cast_x = 0, cast_y = 0;              // a skill at a spot (a wolf's Teleport)
             // A Shadow's Dragon Flight while it plays: its MonSeq sequence, the rows
             // past, the rate it steps at (1/256 rows a tick).
@@ -414,6 +419,8 @@ struct Fight {
     std::function<bool(const Hero& attacker, const Hero& struck)> players_hostile;
     // Chill's -50 attackrate / velocitypercent (FUN_0057af80 -> FUN_00623f50).
     [[nodiscard]] int chill_rate(std::uint32_t now_ms) const { return now_ms < actor->chilled ? -50 : 0; }
+    // State 0x18's -attackrate / other_animrate on the actor (Hero::slow_rate), 0 when it's off.
+    [[nodiscard]] int slow_rate(std::uint32_t now_ms) const { return now_ms < actor->slow_until ? -actor->slow_rate : 0; }
     // A healer's and a well's cure.
     bool cure(std::uint32_t now_ms, bool well);
     int game_difficulty = 0;                         // new_game's
@@ -603,6 +610,11 @@ struct Fight {
     void hit_player(std::uint32_t now_ms, float reach);
     // A blow on a player into their player_blows, the actor's leech with it; true when it hit.
     bool land_on_player(Hero& struck, const d2d::rules::Blow& blow);
+    // A blow's record in the struck player's frame.
+    [[nodiscard]] static d2d::rules::Taken taken_of(const d2d::rules::Blow& blow);
+    // One of the actor's pets' blows on a hostile player, into their pet_hits, with what a melee hit raises
+    // (its slow, their thorns); true when it hit.
+    bool pet_hits_player(Pet& pet, Hero& struck, const d2d::rules::Blow& blow, std::uint32_t now_ms, bool melee);
     // The actor's missile reaching a hostile player (FUN_005a8730's type 0): true, it ends.
     bool player_missile_hits(Missile& missile, Hero& struck, std::uint32_t now_ms);
     // `struck` as a player's blow takes it (rules::player_target), the attacker's game's leech divisors.
@@ -1016,6 +1028,16 @@ struct Fight {
     void pet_think_turn(Pet& pet, std::uint32_t now_ms, float elapsed, const Crowd& crowd);
     // The owner's other pets, the merc among them, within 2 of this one: a think's mode 4 crowd.
     [[nodiscard]] int pet_crowd(const Pet& pet) const;
+    // What a pet's mode 5 search takes: the monsters, then the players its owner is hostile to; an index of
+    // near_of past the monsters is players[index - monsters.size()]. `ordered`: in the near rooms' lists' order.
+    struct PetNears { std::vector<d2d::rules::NearFoe> nears; std::vector<int> near_of; std::vector<Hero*> players; };
+    [[nodiscard]] PetNears pet_nears(const Monster& searcher, int size, bool need_sight, bool ordered);
+    // The unit a pet is at (its monster's, or its hostile player's) and that unit's size; null for none.
+    [[nodiscard]] const UnitState* pet_foe_unit(const Pet& pet, int& size) const;
+    // A pet's ranged shot at (at_x, at_y) cells.
+    void pet_shoot(Pet& pet, const GameData::MissileInfo& missile_info, float at_x, float at_y, std::uint32_t now_ms);
+    // A pet's attack tick at a hostile player: its shot, or its swing in reach.
+    void pet_attack_player(Pet& pet, Hero& struck, std::uint32_t now_ms);
     // The Fire Golem's death blast and a trap's, 4 frames after it dies.
     [[nodiscard]] bool blast_due(const Monster& golem) const;
     bool golem_blast(Pet& pet, std::uint32_t now_ms);
