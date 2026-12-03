@@ -283,8 +283,8 @@ column list given); d2d reads the same files with its own loaders.
 | `FUN_0061b640` | `room_tile_ref_inc_if_zero` | (rooms, level, …, room): the room entry (`FUN_00642bb0`, `FUN_00642c30`; a room from another level counts as none); an entry with count `+0xe` 0 gets `FUN_0061b490`. Only caller `FUN_0061a070` | not compared |
 | `FUN_0061b690` | `room_tile_ref_dec` | As `room_tile_ref_inc_if_zero`: a nonzero count drops by one, then the hook `0x744398` and `FUN_0061b5b0`. Only caller `FUN_0061a0c0` | not compared |
 | `FUN_0061b7b0` | `room_entry_or_default` | `FUN_00642c30(arg, 0, 0)`, else `FUN_0061b730()`. Only caller `FUN_0061a140` | not compared |
-| `FUN_0061b840` | `room_active_list` | Fastcall: when both lists (`+0xbc`, `+0x1a8`) are their own sentinels or empty, the second's `+0x30`. Only caller `FUN_0061a360` | not compared |
-| `FUN_0061b870` | `room_active_list_b` | As `room_active_list` for (rooms, room) when the room's `+0x44` is clear. Only caller `FUN_0061a3a0` | not compared |
+| `FUN_0061b840` | `room_active_list` | Fastcall rooms: the first list head (`+0xbc`, then `+0x1a8`) that is neither null nor its own sentinel (`+0xa0`, `+0x18c`), its `+0x30`; 0 when both lists are empty. Only caller `FUN_0061a360` | not compared |
+| `FUN_0061b870` | `room_active_list_b` | Fastcall (rooms, room): the room's link `+0x1c`, its `+0x30` (0 for none); a room with `+0x44` clear whose link is the first list's sentinel (rooms `+0xa0`) takes the second list's head (`+0x1a8`) instead, 0 when that is its sentinel (`+0x18c`). Only caller `FUN_0061a3a0` | not compared |
 | `FUN_0061bac0` | `room_flag_400000` | Fastcall (room, on): `+0x28` bit 0x400000 set for 0, cleared otherwise. Only caller `FUN_0061aed0` | not compared |
 | `FUN_0061bae0` | `room_byte_44` | The byte `+0x44`. Only caller `FUN_0061a440` | not compared |
 | `FUN_0061bdf0` | `light_step_set` | `EAX` light record: by its kind (`+0`) and whether `+0x30`, the step from the table `0x7443f0` or `0x744480` (12 bytes a kind): `+4` the rate, `+8` = `+0x28` × the factor. Callers `FUN_0061c240`, `FUN_0061c450` | not compared |
