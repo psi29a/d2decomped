@@ -820,13 +820,19 @@ Blow missile_blow(const MissileDamage& damage, const Target& target, const std::
     }
     // FUN_005a89a0 rolls the element in 256ths, the resistance applies to
     // that fine value (FUN_0057bf80) and the life stat (6) takes it as is
-    // (0057c852): keep the part under one point in `frac`.
-    // ponytail: a player's weapon share of the same element (player_blow's field) is reduced apart from the row's
-    // here; game.exe sums them into one field first, so the magic damage reduction comes off once.
-    const int fine = player ? elemental_fine(rolled, target.mdr << 8, res, true) : resisted_fine(rolled, res);
+    // (0057c852): keep the part under one point in `frac`. On a player the
+    // owner's share of the same element (player_blow's, elem_raw_fine) is in
+    // that field already: FUN_0057c1e0 reduces the sum once, so the magic
+    // damage reduction comes off once.
+    const auto element = std::size_t(damage.etype);
+    const bool kept = player && blow.elem_raw_fine[element] >= 0;
+    const int field = (kept ? blow.elem_raw_fine[element] : 0) + rolled;
+    const int fine = player ? elemental_fine(field, target.mdr << 8, res, true) : resisted_fine(rolled, res);
     blow.elemental = blow.elemental || (fine > 0 && damage.etype != 4);   // the record's element is in 256ths (over 0)
     if (player) {
-        record += fine;
+        record += fine - (kept ? blow.elem_fine[element] : 0);
+        blow.elem_raw_fine[element] = field;
+        blow.elem_fine[element] = fine;
         store();
     } else {
         blow.damage += fine >> 8;
@@ -1235,6 +1241,10 @@ Blow player_blow(const Fighter& attacker, const Target& struck, int clvl, Rng& r
                 continue;
             }
             const int resisted_element = elem_res_fine(element_fine, res);
+            if (player) {
+                blow.elem_raw_fine[element] = element_fine;
+                blow.elem_fine[element] = elemental_fine(element_fine, target.mdr << 8, res, true);
+            }
             elem += resisted_element >> 8;
             blow.frac += resisted_element & 255;
             if (element != 4 && resisted_element > 0) ++marking;

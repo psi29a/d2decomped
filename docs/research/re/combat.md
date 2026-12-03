@@ -433,7 +433,10 @@ the state-list owner needed to credit a later poison kill.
   crush goes apart (`Taken::crush_fine`, off the life before the records),
   out of the get-hit's size. A missile's own row on a player is in the same
   record: `FUN_0057c1e0` takes the flat reduction off its physical and the
-  MDR off its element as off the weapon's (`missile_blow`, `test_pvp`).
+  MDR off its element as off the weapon's (`missile_blow`, `test_pvp`). Its
+  element joins the owner's share of the same element in one field
+  (FUN_0064b860's record, `rules::missile_record`), so the MDR comes off the
+  sum once (`Blow::elem_raw_fine` / `elem_fine`).
   d2d: the prime-evil pairs in `rules::monster_blow`; the hireling on a
   boss as `Target::pair_pct` (`Fight::merc_target`: the merc's swings
   and missiles), DifficultyLevels HireableBossDamagePercent 50 / 35 / 25.
