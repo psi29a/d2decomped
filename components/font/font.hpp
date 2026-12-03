@@ -22,6 +22,7 @@
 #pragma once
 
 #include <blend.hpp>
+#include <colour_text.hpp>
 #include <dc6.hpp>
 #include <palette.hpp>
 #include <text_units.hpp>
@@ -89,11 +90,13 @@ public:
         return records_.size() > 31 ? &records_[31] : nullptr;
     }
 
-    // Total advance width of `text` (single-line — no newline handling yet).
+    // `text`'s width as game.exe measures it (FUN_00501840): its widest
+    // line, the colour codes taking no room (tbl::text_width).
     [[nodiscard]] int measure(std::string_view text) const {
-        int width = 0;
-        d2d::tbl::for_each_unit(text, [&](char16_t unit) { if (const auto* glyph = find(unit)) width += glyph->width; });
-        return width;
+        return d2d::tbl::text_width(text, [&](char16_t unit) {
+            const auto* glyph = find(unit);
+            return glyph ? int(glyph->width) : 0;
+        });
     }
 
     // Blit `text` at (x, y) into `fb` (row-major RGBA, size fbW*fbH*4).
@@ -113,13 +116,14 @@ public:
     // same as D2's PL2 hue-shift (which does index remapping), but visually
     // close enough for section headers and highlight rows.
     // Rows outside [clip_y0, clip_y1) are skipped (a scrolling text box).
+    // A colour code draws nothing (tbl::for_each_drawn_unit).
     int draw_tinted(std::vector<std::uint8_t>& framebuffer,
                     std::uint32_t fbW, std::uint32_t fbH,
                     const palette::Palette& pal,
                     int x, int y, std::string_view text,
                     std::uint8_t tint_red, std::uint8_t tint_green, std::uint8_t tint_blue,
                     int clip_y0 = 0, int clip_y1 = 1 << 30) const {
-        d2d::tbl::for_each_unit(text, [&](char16_t unit) {
+        d2d::tbl::for_each_drawn_unit(text, [&](char16_t unit) {
             const auto* glyph = find(unit);
             if (!glyph) return;
             const auto& frame = sheet_.frame(0, glyph->frame);
@@ -140,7 +144,7 @@ public:
                              std::string_view text, std::uint8_t tint_red,
                              std::uint8_t tint_green, std::uint8_t tint_blue,
                              bool multiply = false) const {
-        d2d::tbl::for_each_unit(text, [&](char16_t unit) {
+        d2d::tbl::for_each_drawn_unit(text, [&](char16_t unit) {
             const auto* glyph = find(unit);
             if (!glyph) return;
             const auto& frame = sheet_.frame(0, glyph->frame);
