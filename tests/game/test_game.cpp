@@ -61,6 +61,7 @@
 #include <format>
 #include <fstream>
 #include <map>
+#include <optional>
 #include <span>
 #include <sstream>
 #include <string>
@@ -854,7 +855,7 @@ int main(int argc, char** argv) try {
     }
     {   // A merc under one whole point of life is dead, as the player and a monster are (hurt, 0057c86c): 3 hp takes 1.39, then 0.47, then 0.16
         auto& hero = *world.actor;
-        const auto saved = hero.merc;
+        const std::optional<Monster> saved = hero.merc;   // kept to put back
         const std::uint32_t when_ms = 44 * kTickMs;
         Monster merc;
         merc.hit_points = 3;
@@ -1172,7 +1173,7 @@ int main(int argc, char** argv) try {
         // or not, and costs a charge, no mana (FUN_0056bfe0 -> FUN_0056bec0);
         // at 0 the entry's gone and the item turned away.
         auto& caster = *world.actor;
-        const auto saved_items = caster.character.items;
+        const std::vector<d2d::d2s::Item> saved_items = caster.character.items;   // kept to put back
         const auto mana = caster.character.stats.values[d2d::d2s::kMana];
         d2d::d2s::Item ring;
         ring.code = "rin"; ring.location = loc::kEquipped; ring.slot = body::kRightRing; ring.id = 9002;
@@ -1220,7 +1221,7 @@ int main(int argc, char** argv) try {
         namespace loc = d2d::d2s::item_location;
         namespace body = d2d::d2s::body_location;
         auto& thrower = *world.actor;
-        const auto saved_items = thrower.character.items;
+        const std::vector<d2d::d2s::Item> saved_items = thrower.character.items;   // kept to put back
         const int skill = throw_id->second;
         std::erase_if(thrower.character.items, [](const d2d::d2s::Item& item) { return item.location == loc::kEquipped && (item.slot == body::kRightArm || item.slot == body::kLeftArm); });
         assert(skill_base_level(*data, thrower.character, skill) == 1 && skill_refused(*data, thrower.character, skill));
@@ -1361,7 +1362,7 @@ int main(int argc, char** argv) try {
         const auto* jab = data->skills.get(10);
         assert(jab && jab->clt_do_func == 16 && jab->do_sound_a == data->sound_index.at("weapon_1ht_1") && jab->do_sound_b == data->sound_index.at("weapon_2ht_1"));
         const int barbarian = hero.character.character_class;
-        const auto look = hero.character.appearance;
+        const std::optional<std::array<std::uint8_t, 32>> look = hero.character.appearance;   // kept to put back
         hero.character.character_class = d2d::d2s::kAmazon;      // her starting javelin: 1ht, which has Jab's sequence
         hero.character.appearance.reset();
         const std::vector<d2d::d2s::Item> kept_items = hero.character.items;   // kept to put back; without a spear Jab swings Attack (FUN_004610c0)
@@ -1458,7 +1459,7 @@ int main(int argc, char** argv) try {
     // A monster's curse on the player is a self state's aurastats: Weaken's
     // damagepercent -33 (par5) comes off the damage %, Amplify Damage's -100 off DR.
     fight.update_fighters(26 * kTickMs);
-    const auto uncursed = hero.player_combat;
+    const d2d::rules::Fighter uncursed = hero.player_combat;   // kept to compare with the cursed one
     hero.curses[0] = { 72, 1, 1000 * kTickMs };
     fight.update_fighters(26 * kTickMs);
     assert(hero.player_combat.phys_pct == uncursed.phys_pct - 33);
