@@ -323,12 +323,12 @@ auto Fight::engage(std::uint32_t now_ms) -> std::optional<std::pair<float, float
         if (skill && moving_skill(*skill) && (skill->srvdofunc != ServerDoFunction::kCharge || std::hypot(target.unit.x - actor->player.x, target.unit.y - actor->player.y) > kMeleeReach)) {
             actor->player.dir = direction16(target.unit.x - actor->player.x, target.unit.y - actor->player.y);
             actor->move_x = target.unit.x; actor->move_y = target.unit.y;                  // Whirlwind to it, Charge and Leap Attack at it
-            start_swing(now_ms);
+            static_cast<void>(start_swing(now_ms));   // refused, it dropped the target itself
             return std::nullopt;
         }
         if (melee_reach_to(target, false)) {
             actor->player.dir = direction16(target.unit.x - actor->player.x, target.unit.y - actor->player.y);
-            start_swing(now_ms);
+            static_cast<void>(start_swing(now_ms));   // refused, it dropped the target itself
             return std::nullopt;
         }
         return std::pair{ target.unit.x, target.unit.y };
