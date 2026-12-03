@@ -114,7 +114,7 @@ struct HellforgeQuest {
 
     void join(const QuestBits& quest_bits, bool stone);
     // a4q1's chain (LAB_005b5f40): 0 → 1.
-    void opened() { if (open && state == 0) state = 1; }
+    void opened() { if (open && state == 0) quest::state_to(state, 1); }
     void hammer_picked(const QuestBits& quest_bits);
     // The forge's InitFn (48, FUN_005b5a20): open, the log 2 unless 2 / 3 / 13, sent.
     void forge_seen() { if (open && log != 13 && log != 2 && log != 3) { log = 2; news = true; } }
@@ -188,7 +188,7 @@ struct TerrorQuest {
         if (state == 2) quest::set(quest_bits, kQuest, 2);
         if (state == 3) quest::set(quest_bits, kQuest, log == 1 ? 3 : 4);
     }
-    void opened() { if (open && state == 0) state = 1; }   // LAB_005b4530
+    void opened() { if (open && state == 0) quest::state_to(state, 1); }   // LAB_005b4530
     void enter(QuestBits& quest_bits, int into);
     // Tyrael's talk closes (FUN_005b4f90) with 681 heard: log 1, sent.
     void talk_closed(int npc) { if (npc == kTyrael && std::exchange(heard, false)) { log = 1; news = true; } }
