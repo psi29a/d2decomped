@@ -32,6 +32,8 @@
 #include <memory>
 #include <span>
 #include <stdexcept>
+#include <string>
+#include <utility>
 #include <vector>
 
 namespace fs = std::filesystem;
@@ -44,6 +46,7 @@ constexpr std::uint32_t kFrameMs = 40;
 Monster& monster_at(const GameData& data, std::vector<Monster>& monsters, const char* row, int id, float x, float y) {
     auto& monster = monsters.emplace_back();
     monster.type = data.monsters.row(row);
+    if (monster.type < 0) throw std::invalid_argument(std::string("no MonStats row ") + row);
     monster.npc = data.mon_npc[std::size_t(monster.type)];
     monster.id = id;
     monster.stats.hit_points = monster.hit_points = 1;
@@ -89,17 +92,18 @@ int main() try {
     // heeds the primary, so she stands; with the primary gone the secondary is hers.
     {
         const int secondary = data.monsters.row("fallen1");
+        if (secondary < 0) throw std::invalid_argument("no MonStats row fallen1");
         const int kept_threat = data.monsters.types[std::size_t(secondary)].threat;
         data.monsters.types[std::size_t(secondary)].threat = 1;
         std::vector<Monster> monsters;
         monster_at(data, monsters, "zombie1", 1, her_x + 8, her_y);
         monster_at(data, monsters, "fallen1", 2, her_x - 2, her_y);
-        const auto think = [&](std::span<const Monster> about) {
+        const auto think = [&](std::span<const Monster> about) -> UnitState {
             auto states = npc_start(open);
             states[flavie].filed = true;
             states[flavie].wait_until = 1000;
             npc_patrol(data, open, states, { -1, -1, -1 }, 1000, 0.04f, {}, {}, false, about);
-            return states[flavie];
+            return std::move(states[flavie]);   // the rest of the states are dropped
         };
         const auto both = think(monsters);
         std::printf("a primary out of reach, a secondary near: mode '%.*s', A1 at %d\n", int(both.mode.size()), both.mode.data(), both.shot_at);

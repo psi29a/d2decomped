@@ -28,6 +28,7 @@
 #include <exception>
 #include <filesystem>
 #include <memory>
+#include <stdexcept>
 #include <string>
 
 namespace fs = std::filesystem;
@@ -74,6 +75,7 @@ int main() try {
         fight.monsters.clear();
         auto& victim = fight.monsters.emplace_back();
         victim.type = data.monsters.row("zombie1");
+        if (victim.type < 0) throw std::invalid_argument("no MonStats row zombie1");
         victim.npc = data.mon_npc[std::size_t(victim.type)];
         victim.id = 9100;
         victim.boss = boss;
