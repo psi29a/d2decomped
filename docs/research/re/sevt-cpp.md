@@ -19,7 +19,7 @@ descriptive, chosen by the agent that traced them, not game symbols.
 |---|---|---|---|
 | `FUN_00426ae0` | `sevt_arg_or_ecx4` | stdcall `ret 0x4`: one stack argument and a register in ECX; returns the argument when it is non-zero, else ECX + 4 (`MOV EAX,[EBP+0x8]`; `TEST EAX,EAX`; `JNE` over `LEA EAX,[ECX+0x4]`). No callers in the image (XrefsTo: 0) | no counterpart |
 | `FUN_00426bb0` | `sevt_read_pos` | stdcall `ret 0x4`: one stack argument and a register in ECX; let base be the argument when it is non-zero, else ECX + 4; returns the dword at `base + 4` when it is positive as a signed value, else 0 (`SETLE CL; SUB ECX,1; AND EAX,ECX`). No callers in the image (XrefsTo: 0) | no counterpart |
-| `FUN_00426cf0` | `sevt_list_compact` | one argument in ECX (a Storm intrusive-list object); the head is at `+8`, each node keeps its previous link at `+0` and its offset at `+4`. Walks the list: for each node whose previous link is non-zero it computes a target (`off + (node - elem[4])` when `off` is signed-positive, else `~off`), writes the previous link into the target, sets `elem[4] = off`, and zeroes the node's two link fields; a zero previous link or a non-positive head returns unchanged. Two call sites: `0x426d33` inside `FUN_00426d30` and `0x6cb385` (global `0x7088e8`) (sevt-cpp.md) | no counterpart |
+| `FUN_00426cf0` | `sevt_list_compact` | one argument in ECX (a Storm intrusive-list object); the head is at `+8`, each node keeps its previous link at `+0` and its offset at `+4`. Walks the list: for each node whose previous link is non-zero it computes a target (`off + (node - elem[4])` when `off` is signed-positive, else `~off`), writes the previous link into the target, sets `elem[4] = off`, and zeroes the node's two link fields; a non-positive head returns unchanged, and a zero previous link loops back to the head read without changing anything (the function never returns in that case). Two call sites: `0x426d33` inside `FUN_00426d30` and `0x6cb385` (global `0x7088e8`) (sevt-cpp.md) | no counterpart |
 | `FUN_0042e600` | `sevt_word_store` | stdcall `ret 0x4`: one stack argument and a pointer in ECX; stores the low 16 bits of the argument into `*ECX` (`MOV CX,word ptr [EBP+0x8]`; `MOV word ptr [EAX],CX`). The return value is not set. No callers in the image (XrefsTo: 0) | no counterpart |
 | `FUN_0042e650` | `sevt_table_store` | stdcall `ret 0x4`: one stack argument (the destination pointer) and a source word at `*ECX`; when that word is below 0x100, stores the table word at `0x730578 + 2 * word` into `*arg`, otherwise stores the source word itself (`CMP AX,0x100; JAE`; `MOVZX EAX,AX` / `MOVZX ECX,[EAX*2+0x730578]`; `MOV EAX,[EBP+0x8]`; `MOV word ptr [EAX],CX`). No callers in the image (XrefsTo: 0) | no counterpart |
 | `FUN_0042fa20` | `sevt_connect_aborted_set` | No arguments, no frame, no lock: `MOV dword ptr [0x0077932c],0; RET`; zeroes the global that `FUN_0042fa30` reads. One call site: `0x43bfb0` inside `FUN_0043bf60` | no counterpart |
@@ -67,24 +67,26 @@ TEST ESI,ESI; JGE 0x426d0a; NOT ESI; JMP 0x426d11; MOV EDX,EAX; SUB EDX,[EDI+4];
 ADD ESI,EDX; MOV [ESI],EDI; MOV EDX,[EAX]; MOV ESI,[EAX+4]; MOV [EDX+4],ESI;
 MOV [EAX],0; MOV [EAX+4],0; JMP 0x426cf2; POP EDI; POP ESI; RET`.  The argument
 is in ECX (a Storm intrusive-list object); the head is at `+8`.  Each node keeps
-its previous link at `+0` and its offset at `+4`.  The walk reads the head; when
+its previous link at `+0` and its offset at `+4`.  The walk reads the head (`node`); when
 it is non-positive (signed) the function returns.  Otherwise it reads the node's
 previous link; when that is zero it loops back (the head is unchanged, so a live
 list with a zero previous link loops).  Otherwise it reads the node's offset and
-computes a target: `offset + (head - *prev_link + 4)` when the offset is
-signed-positive, else `~offset`.  It then writes the previous link into the
-target, sets `*prev_link + 4 = node offset`, and zeroes the node's two link
-fields, and loops back.  The walk re-reads `obj+8` each pass and leaves it
+computes a target: `offset + (node - elem[4])` when the offset is
+signed-positive, else `~offset` (`node` is the head pointer, `elem` the previous
+link).  It then writes the previous link into the target, sets `elem[4] = offset`,
+and zeroes the node's two link fields, and loops back.  The walk re-reads `obj+8` each pass and leaves it
 unchanged, so a live list loops; the oracle budgets exactly one iteration and
-compares the four writes, plus the two terminating shapes (head zero, head
-signed-negative) and the zero-link skip.  Two call sites: `0x426d33` inside
+compares the four writes, plus the two returning shapes (head zero, head
+signed-negative) and the zero-link shape (an endless loop, stopped only by the
+budget).  Two call sites: `0x426d33` inside
 `FUN_00426d30` (which then re-links the element at `obj+4` using `obj+8` as the
 offset and clears both) and `0x6cb385` (global `0x7088e8`).  d2d has no port of
 this SEVT.CPP helper.
 
 The oracle (`tools/emu/sevt_list_compact.py`) pins the computed target to a
 pre-allocated buffer by construction and checks the four writes (target,
-`elem[4]`, and the node's two link fields) plus the three terminating shapes.
+`elem[4]`, and the node's two link fields) plus the two returning shapes and
+the zero-link shape.
 Each live case pre-allocates a target buffer and chooses the inputs so the
 computed target is exactly that buffer, keeping each read mapped.  The planted
 mutants (`no_subadd`, `no_not`, `wrong_base`) flip the branch or the base and
