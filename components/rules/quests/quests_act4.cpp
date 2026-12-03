@@ -36,7 +36,7 @@ auto IzualQuest::join(const QuestBits& quest_bits) -> void {
 // The fortress entered (LAB_005b4140): state 2 → 3.
 auto IzualQuest::enter(QuestBits& quest_bits, int into) -> void {
     if (into != act4_detail::kFortress || state != 2 || quest::bit(quest_bits, kQuest, 0)) return;
-    state = 3;
+    quest::state_to(state, 3);
     if (log == 0) log = 1;
     mark(quest_bits);
 }
@@ -44,7 +44,7 @@ auto IzualQuest::enter(QuestBits& quest_bits, int into) -> void {
 // Izual died (FUN_005b4020): state 4; the player's bits 13 and 1 (reward
 // due) unless done or due; his ghost due 3 ticks on (FUN_005b3e60).
 auto IzualQuest::killed(QuestBits& quest_bits, float x, float y) -> void {
-    state = 4;
+    quest::state_to(state, 4);
     if (!quest::bit(quest_bits, kQuest, 0) && !quest::bit(quest_bits, kQuest, 1)) {
         quest::set(quest_bits, kQuest, 13); quest::set(quest_bits, kQuest, 1);
         act4_detail::clear_steps(quest_bits, kQuest);
@@ -54,9 +54,9 @@ auto IzualQuest::killed(QuestBits& quest_bits, float x, float y) -> void {
 
 auto IzualQuest::said(QuestBits& quest_bits, int npc, int string, int player) -> Heard {
     Heard out;
-    if (npc == kTyrael && string == kTold) { state = 2; heard = true; mark(quest_bits); }
+    if (npc == kTyrael && string == kTold) { quest::state_to(state, 2); heard = true; mark(quest_bits); }
     if (npc == kTyrael && string == kReward && quest::bit(quest_bits, kQuest, 1)) {
-        if (quest::bit(quest_bits, kQuest, 13) && state != 5) { state = 5; log = 13; out.chain = true; }
+        if (quest::bit(quest_bits, kQuest, 13) && state != 5) { quest::state_to(state, 5); log = 13; out.chain = true; }
         quest::set(quest_bits, kQuest, 0); quest::set(quest_bits, kQuest, 1, false);
         act4_detail::clear_steps(quest_bits, kQuest);
         out.skill_points = kSkillPoints;
@@ -103,22 +103,22 @@ auto HellforgeQuest::join(const QuestBits& quest_bits, bool stone) -> void {
 // 23 is a4q1's): 0 → 1 unless done, in this game (13), due, or the log
 // at 13. tools/emu/quest_item_events.py.
 auto HellforgeQuest::hammer_picked(const QuestBits& quest_bits) -> void {
-    if (!quest::bit(quest_bits, kQuest, 0) && !quest::bit(quest_bits, kQuest, 13) && !quest::bit(quest_bits, kQuest, 1) && open && log != 13 && state == 0) state = 1;
+    if (!quest::bit(quest_bits, kQuest, 0) && !quest::bit(quest_bits, kQuest, 13) && !quest::bit(quest_bits, kQuest, 1) && open && log != 13 && state == 0) quest::state_to(state, 1);
 }
 
 // The fortress entered (FUN_005b6080).
 auto HellforgeQuest::enter(const QuestBits& quest_bits, int into) -> void {
-    if (into == act4_detail::kFortress && state == 2 && !quest::bit(quest_bits, kQuest, 0) && !quest::bit(quest_bits, kQuest, 1)) state = 3;
+    if (into == act4_detail::kFortress && state == 2 && !quest::bit(quest_bits, kQuest, 0) && !quest::bit(quest_bits, kQuest, 1)) quest::state_to(state, 3);
 }
 
 // Heard (FUN_005b6100).
 auto HellforgeQuest::said(QuestBits& quest_bits, int npc, int string, int player) -> Heard {
     Heard out;
     if (npc != kCain) return out;
-    if (string == kTold) { state = 2; heard = true; }
-    if (string == kGivesStone) { out.gives_stone = true; stone_given = heard = true; if (state < 2) state = 2; }
+    if (string == kTold) { quest::state_to(state, 2); heard = true; }
+    if (string == kGivesStone) { out.gives_stone = true; stone_given = heard = true; if (state < 2) quest::state_to(state, 2); }
     if (string == kReward && quest::bit(quest_bits, kQuest, 1)) {
-        if (quest::bit(quest_bits, kQuest, 13) && state != 5) { state = 5; log = 13; out.chain = true; }
+        if (quest::bit(quest_bits, kQuest, 13) && state != 5) { quest::state_to(state, 5); log = 13; out.chain = true; }
         quest::set(quest_bits, kQuest, 0); quest::set(quest_bits, kQuest, 1, false);
         rewarded.add(player);
     }
@@ -130,7 +130,7 @@ auto HellforgeQuest::operate(QuestBits& quest_bits, bool stone, bool hammer_in_h
     if (quest::bit(quest_bits, kQuest, 0) || quest::bit(quest_bits, kQuest, 1)) return out;
     if (forge_mode == 0 && stone) { forge_mode = 2; log = 3; news = true; out.takes_stone = true; return out; }
     if (forge_mode != 2 || !hammer_in_hand || ++blows < kBlows) return out;
-    forge_mode = 3; state = 4; log = 13; news = true;
+    forge_mode = 3; quest::state_to(state, 4); log = 13; news = true;
     quest::set(quest_bits, kQuest, 13); quest::set(quest_bits, kQuest, 1);
     act4_detail::clear_steps(quest_bits, kQuest);
     out.takes_hammer = out.done = true;
@@ -169,12 +169,12 @@ auto TerrorQuest::join(QuestBits& quest_bits, bool expansion) -> void {
 
 auto TerrorQuest::enter(QuestBits& quest_bits, int into) -> void {           // LAB_005b4ea0
     if (into == act4_detail::kFortress && state == 2 && !quest::bit(quest_bits, kQuest, 0)) {
-        state = 3;
+        quest::state_to(state, 3);
         if (log < 1) log = 1;
         mark(quest_bits);
     }
     if (into == act4_detail::kChaosSanctuary && open) {
-        if (state < 3) state = 3;
+        if (state < 3) quest::state_to(state, 3);
         if (log < 1) { log = 1; news = true; }
         mark(quest_bits);
     }
@@ -210,7 +210,7 @@ auto TerrorQuest::diablo_died(QuestBits& quest_bits, bool expansion, int player)
 
 auto TerrorQuest::said(QuestBits& quest_bits, int npc, int string, bool expansion) -> Heard {   // FUN_005b4670
     Heard out;
-    if (npc == kTyrael && string == kTold) { state = 2; heard = true; mark(quest_bits); }
+    if (npc == kTyrael && string == kTold) { quest::state_to(state, 2); heard = true; mark(quest_bits); }
     if (npc == kTyrael && string == kTyraelLast) quest::set(quest_bits, kQuest, 7, false);
     if (npc == kTyrael && string == kTyraelPortal && expansion) {
         quest::set(quest_bits, kQuest, 9);
