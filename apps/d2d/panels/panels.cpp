@@ -193,7 +193,9 @@ void draw_inventory(std::vector<std::uint8_t>& framebuffer, const Scene& scene, 
                      hover_box[1] + (hover_box[3] - height * layout.box_h) / 2, pal);
     }
     if (hover) {
-        auto lines = item_lines(scene, *hover, wearer ? wearer->lvl : 1, wearer, &items);
+        // An NPC's store open (its sell price set), and the game's difficulty: where the hover is read.
+        const d2d::game::HoverPlace place{ header ? header->active_difficulty() : 0, price && *price, false };
+        auto lines = item_lines(scene, *hover, wearer ? wearer->lvl : 1, wearer, &items, place);
         if (price && *price) add_price_line(lines, (*price)(*hover));
         hover_text_or_keep(tip, framebuffer, scene, std::move(lines), hover_box[0], hover_box[0] + hover_box[2],
                            hover_box[1] + hover_box[3], hover_box[1]);
@@ -442,7 +444,7 @@ void draw_hud(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const 
         auto* pixel = framebuffer.data() + (std::size_t(y) * kScreenWidth + std::size_t(x)) * 4;
         pixel[0] = red; pixel[1] = green; pixel[2] = blue;
     };
-    constexpr std::array<std::uint8_t, 3> kWhite{ 255, 255, 255 }, kBlue{ 105, 105, 255 };
+    constexpr int kWhite = game::kTextWhite, kBlue = game::kTextBlue;   // text colours 0 and 3
     std::vector<HudHover> hovers;   // drawn over the bars, or later in the frame (Hud::hovers)
     auto over = [&](int left, int top, int right, int bottom) { return mouse_x >= left && mouse_x <= right && mouse_y >= top && mouse_y <= bottom; };
     // Experience: the level's share of 119 px.
@@ -633,7 +635,8 @@ bool transmute_at(const Scene& scene, int mouse_x, int mouse_y) {
 
 void draw_storage(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const std::vector<d2d::d2s::Item>& items,
                   const d2d::dc6::Sprite& art, const Scene::InvLayout& layout, int panel,
-                  int mouse_x, int mouse_y, const d2d::rules::Wearer* wearer, bool transmute_down, KeptHover* tip) {
+                  int mouse_x, int mouse_y, const d2d::rules::Wearer* wearer, bool transmute_down, KeptHover* tip,
+                  const d2d::game::HoverPlace& place) {
     const auto& pal = scene.act_pal.entries().empty() ? scene.pal : scene.act_pal;
     if (panel == d2d::d2s::item_panel::kStash) {
         for (std::uint32_t quarter = 0; quarter < 4 && quarter < art.frames_per_direction(); ++quarter) {
@@ -666,7 +669,7 @@ void draw_storage(std::vector<std::uint8_t>& framebuffer, const Scene& scene, co
         blit_sprite(framebuffer, frame, pal, kCharPanelX + 0x90, cube_bottom(scene) - 0xbc - int(frame.height) + 1);
     }
     if (hover) draw_sockets(framebuffer, scene, *hover, layout.box_w, layout.box_h, hover_box[0], hover_box[1], pal);
-    if (hover) hover_text_or_keep(tip, framebuffer, scene, item_lines(scene, *hover, wearer ? wearer->lvl : 1, wearer, panel < 100 ? &items : nullptr), hover_box[0], hover_box[0] + hover_box[2], hover_box[1] + hover_box[3], hover_box[1]);
+    if (hover) hover_text_or_keep(tip, framebuffer, scene, item_lines(scene, *hover, wearer ? wearer->lvl : 1, wearer, panel < 100 ? &items : nullptr, place), hover_box[0], hover_box[0] + hover_box[2], hover_box[1] + hover_box[3], hover_box[1]);
 }
 
 namespace {
@@ -691,7 +694,8 @@ void shade(std::vector<std::uint8_t>& framebuffer, const std::array<int, 4>& box
 
 void draw_trade(std::vector<std::uint8_t>& framebuffer, const Scene& scene, int state, const std::string& with, const std::string& our_name,
                 const std::vector<d2d::d2s::Item>& theirs, const std::vector<d2d::d2s::Item>& ours, std::uint32_t their_gold,
-                std::uint32_t our_gold, const std::string* typing, int mouse_x, int mouse_y, const d2d::rules::Wearer* wearer) {
+                std::uint32_t our_gold, const std::string* typing, int mouse_x, int mouse_y, const d2d::rules::Wearer* wearer,
+                int difficulty) {
     const auto& pal = scene.act_pal.entries().empty() ? scene.pal : scene.act_pal;
     auto centred = [&](const std::array<int, 4>& box, const std::string& text) {
         scene.font.draw(framebuffer, kScreenWidth, kScreenHeight, pal, (box[0] + box[2]) / 2 - scene.font.measure(text) / 2,
@@ -705,8 +709,10 @@ void draw_trade(std::vector<std::uint8_t>& framebuffer, const Scene& scene, int 
         centred(kTradeNo, state == 2 ? "Decline" : "Cancel");
         return;
     }
-    draw_storage(framebuffer, scene, theirs, scene.trade_panel, scene.trade_layout[0], 100, mouse_x, mouse_y, wearer);
-    draw_storage(framebuffer, scene, ours, d2d::dc6::Sprite{}, scene.trade_layout[1], 101, mouse_x, mouse_y, wearer);
+    // The trade panel is open (0x7bcbf0 0xb): no "Right Click to Open" under the Horadric Cube.
+    const d2d::game::HoverPlace trading{ difficulty, true, false };
+    draw_storage(framebuffer, scene, theirs, scene.trade_panel, scene.trade_layout[0], 100, mouse_x, mouse_y, wearer, false, nullptr, trading);
+    draw_storage(framebuffer, scene, ours, d2d::dc6::Sprite{}, scene.trade_layout[1], 101, mouse_x, mouse_y, wearer, false, nullptr, trading);
     // The buttons (the trade draw after the panel, 0x48fb20): buysellbtn
     // frame 0x10 (0x11 once accepted) for ours at x+0xdf and theirs at
     // x+0x113 bottom 0x116 up from the panel's foot; cancel 10 at x+0x113;
@@ -1131,7 +1137,7 @@ void draw_waypoints(std::vector<std::uint8_t>& framebuffer, const Scene& scene, 
     if (mouse_x - (kCharPanelX + 0x111) >= 0 && mouse_x - (kCharPanelX + 0x111) < 0x24 && mouse_y - 0x183 - 60 >= 0 && mouse_y - 0x183 - 60 < 0x22) {
         const auto cancel = string_id(scene, 0x1022);
         const int width = scene.font.measure(cancel);
-        draw_hover_text(framebuffer, scene, { { cancel, kTxtWhite } }, kCharPanelX + 0x126 - width / 2, kCharPanelX + 0x126 + width / 2, 0x183 + 60, 0x172 + 60);
+        draw_hover_text(framebuffer, scene, { { cancel, kTextWhite } }, kCharPanelX + 0x126 - width / 2, kCharPanelX + 0x126 + width / 2, 0x183 + 60, 0x172 + 60);
     }
 }
 
@@ -1267,7 +1273,7 @@ bool draw_quest_log(std::vector<std::uint8_t>& framebuffer, const Scene& scene, 
     // The buttons' hover texts (FUN_00502280, centred, bottom 0x5f above the panel's).
     if (const int button = quest_button_at(mouse_x, mouse_y); button) {
         const int centre = panel_x + (button == 1 ? 0x128 : 0xf1), hover_bottom = panel_y + 480 - 0x5f;
-        draw_hover_text(framebuffer, scene, { { string_id(scene, button == 1 ? 0x1030 : 0xe88), kTxtWhite } }, centre, centre, hover_bottom, hover_bottom);
+        draw_hover_text(framebuffer, scene, { { string_id(scene, button == 1 ? 0x1030 : 0xe88), kTextWhite } }, centre, centre, hover_bottom, hover_bottom);
     }
     if (!sel) return sound;
     quest_log.touch_notice.review(sel->quest);

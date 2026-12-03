@@ -10,6 +10,7 @@
 #include "level.hpp"
 #include "spawning.hpp"
 
+#include <colour_text.hpp>
 #include <d2s_items.hpp>
 #include <drops.hpp>
 #include <log.hpp>
@@ -123,8 +124,9 @@ auto Loot::place(d2d::d2s::Item item, float x, float y, std::uint32_t now_ms) ->
     GroundItem ground_item;
     std::tie(ground_item.x, ground_item.y) = level->nearest_free(x, y);
     ground_item.now_ms = now_ms;
-    const auto lines = item_lines(*game_data, item, int(character->stats.get(d2d::d2s::kLevel)));
-    if (!lines.empty()) { ground_item.label = lines[0].text; ground_item.rgb = lines[0].rgb; }
+    const auto label = item_label(*game_data, item, character->header.active_difficulty());   // the label keeps its colour's code
+    ground_item.label = d2d::tbl::colour_code(label.colour) + label.text;
+    ground_item.rgb = text_rgb(label.colour);
     ground_item.item = std::move(item);
     ground_item.item.location = d2d::d2s::item_location::kGround;
     land(std::move(ground_item), now_ms);

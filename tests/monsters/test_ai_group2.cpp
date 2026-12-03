@@ -17,6 +17,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <exception>
+#include <functional>
 #include <sstream>
 #include <string>
 #include <string_view>
@@ -69,9 +70,15 @@ int main() try {
         std::istringstream ask_text(line.substr(bar + 1, bar2 - bar - 1));
         for (int ask = 0; ask_text >> ask;) asks.push_back(ask);
         std::size_t asked = 0;
-        const d2d::rules::ThinkAway away = [&](int reach, bool) {
-            assert(reach == -1 && asked < asks.size());
+        // Each FUN_005dee50 walk the think asks about (the harness's -1), answered in order.
+        const std::function<bool(int, int)> reaches = [&](int, int) {
+            assert(asked < asks.size());
             return asks[asked++] != 0;
+        };
+        input.reaches = &reaches;
+        const d2d::rules::ThinkAway away = [&](int, bool) {
+            assert(false && "no back-off in these thinks");
+            return false;
         };
         const auto& run = kOrder[which];
         d2d::rules::Think act{ d2d::rules::MonAct::none };

@@ -293,8 +293,11 @@ attackrate, Fanaticism's) + 120 v / (120 + v) of stat 93, 15..175 %; SC at
 100 + the same of stat 105, 175 at most; an SQ skill (Jab) as A1 by its
 UseAttackRate. The action and the mode's end fall on the tick the frame is
 reached (`FUN_005539b0`). d2d: `Fight::merc_turn` through `mode_rate` /
-`action_due_ms`; drawn at `UnitState::rate_pct`. Not traced: the AnimData
-record `FUN_00620f00` gives a hireling's SQ (d2d keeps its first row's).
+`action_due_ms`; drawn at `UnitState::rate_pct`. Its SQ (Jab) plays on
+game.exe's default AnimData record, as any monster's sequence: `FUN_00620f00`
+for mode 14 names MonMode's token `xx`, which animdata.d2 lacks
+(monster-ai.md "Sequences"; `tools/emu/sq_record.py`), so each row is a frame
+at speed 256 on its rate (`ai.hpp sequence_step_ms`).
 Fanaticism's attackrate reaches it as any friendly aura's aurastat.
 
 ## Not built yet

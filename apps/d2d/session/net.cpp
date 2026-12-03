@@ -13,6 +13,7 @@
 
 #include <ai/units.hpp>
 #include <client_ask.hpp>
+#include <colour_text.hpp>
 #include <combat.hpp>
 #include <cues.hpp>
 #include <d2gs/c2s.hpp>
@@ -842,9 +843,10 @@ auto ClientSession::net_overlay() -> void {
                 shown.gold = lying.gold;
                 shown.now_ms = world_ms;
                 if (lying.item.code == "gld") shown.label = std::to_string(lying.gold) + " Gold";
-                else if (const auto lines = item_lines(*scene, lying.item, int(character.stats.get(d2d::d2s::kLevel))); !lines.empty()) {
-                    shown.label = lines[0].text;
-                    shown.rgb = lines[0].rgb;
+                else {
+                    const auto label = item_label(*scene, lying.item, character.header.active_difficulty());
+                    shown.label = d2d::tbl::colour_code(label.colour) + label.text;
+                    shown.rgb = d2d::game::text_rgb(label.colour);
                 }
             }
             shown.x = cell_x(float(lying.x));

@@ -144,6 +144,33 @@ int main(int argc, char** argv) try {
         const auto under = d2d::rules::missile_blow(fire, d2d::rules::player_target(defender, 1, 100 << 8, false, false), {}, seed, { .hit = true }, nullptr);
         assert(under.damage == 0 && under.frac == 0 && under.sum && *under.sum == -(1 << 8));
     }
+    {
+        // A missile carrying its owner's fire (player_blow, the record's +0x10) and a fire row of its own: one field,
+        // FUN_0057c1e0 takes the MDR off it once, so 5 MDR costs 5, not 5 for each part.
+        Fighter attacker;
+        attacker.elem_stats[0] = { 100, 100 };
+        Swing swing;
+        swing.sure_hit = true;
+        swing.crit = false;
+        swing.missile = true;
+        swing.srcdam = 128;
+        d2d::rules::MissileDamage fire;
+        fire.etype = 0;
+        fire.elo = 100 << 8;
+        fire.ehi = (100 << 8) + 1;
+        const auto hit_with = [&](int mdr) {
+            Fighter defender;
+            defender.mdr = mdr;
+            Rng seed;
+            const auto target = d2d::rules::player_target(defender, 1, 1000 << 8, false, false);
+            const auto owner = d2d::rules::player_blow(attacker, target, 1, seed, swing);
+            assert(owner.elem_raw_fine[0] > 0);
+            const auto joined = d2d::rules::missile_blow(fire, target, {}, seed, owner, nullptr);
+            assert(joined.elem_raw_fine[0] == owner.elem_raw_fine[0] + (17 << 8) && joined.sum);
+            return *joined.sum;
+        };
+        assert(hit_with(5) == hit_with(0) - (5 << 8));
+    }
 
     // The defender's rolls: a running player blocks a third (FUN_00622d00), and a swing lands on it unrolled.
     Fighter defender;

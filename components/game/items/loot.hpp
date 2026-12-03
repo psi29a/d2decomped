@@ -12,6 +12,7 @@
 #include "item_text.hpp"
 #include "log.hpp"
 
+#include <colour_text.hpp>
 #include <d2s_items.hpp>
 #include <drops.hpp>
 #include <item_gen.hpp>
@@ -123,8 +124,9 @@ struct Loot {
                                                             character->header.active_difficulty(), dropped.special, classic);
                 ground_item.item.identified = quality <= 3;
                 d2d::rules::replenish_arm(game_data->rules, ground_item.item);   // FUN_00558d90's end (0x559117, 0x559120)
-                const auto lines = item_lines(*game_data, ground_item.item, int(character->stats.get(d2d::d2s::kLevel)));
-                if (!lines.empty()) { ground_item.label = lines[0].text; ground_item.rgb = lines[0].rgb; }
+                const auto label = item_label(*game_data, ground_item.item, character->header.active_difficulty());
+                ground_item.label = d2d::tbl::colour_code(label.colour) + label.text;
+                ground_item.rgb = text_rgb(label.colour);
             }
             land(std::move(ground_item), now_ms, lands_on);
         }

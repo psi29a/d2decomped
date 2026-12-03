@@ -40,6 +40,7 @@ d2d::font::Font one_glyph_font() {
     std::vector<std::byte> metrics(12 + 14);
     metrics[0] = std::byte{ 'W' }; metrics[1] = std::byte{ 'o' }; metrics[2] = std::byte{ 'o' }; metrics[3] = std::byte{ '!' }; metrics[4] = std::byte{ 1 };
     metrics[8] = std::byte{ 1 };   // found by FUN_00501690's search (the Latin finder indexes 0..0xff)
+    metrics[10] = std::byte{ 16 };  // Font16's height: a hover's line pitch (FUN_005019c0)
     metrics[12] = std::byte{ 'x' }; metrics[15] = std::byte{ 1 }; metrics[16] = std::byte{ 1 };
     d2d::font::Font font(metrics, d2d::dc6::Sprite(sprite));
     font.search_glyphs(true);

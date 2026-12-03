@@ -194,7 +194,8 @@ auto Fight::merc_shot(const d2d::rules::Skill& skill, int magic, int exploding, 
 
 // A think's move as a path by its type (FUN_00649970) from subtile
 // (from_x, from_y): the cells to walk, empty when none. Type 7 found empty
-// takes the wall pather (FUN_005a6290: 0xf).
+// takes the wall pather (FUN_005a6290: 0xf); 5 and 6 are the side walk
+// (rules::side_path, a pet's circle round its owner: FUN_005ecbc0), with none.
 auto move_route(const Level& level, const UnitState& unit, int from_x, int from_y, const d2d::rules::MercMove& move, const Crowd& crowd)
     -> std::vector<std::pair<float, float>> {
     auto centre = [](int subtile) { return (float(subtile) + 0.5f) / 5; };
@@ -206,6 +207,7 @@ auto move_route(const Level& level, const UnitState& unit, int from_x, int from_
         if (points.empty()) points = d2d::rules::wall_path(from_x, from_y, move.x, move.y, steps, false, blocked);
     } else if (move.type == 1) points = d2d::rules::search_path(from_x, from_y, move.x, move.y, false, blocked);
     else if (move.type == 0xf) points = d2d::rules::wall_path(from_x, from_y, move.x, move.y, steps, false, blocked);
+    else if (move.type == 5 || move.type == 6) points = d2d::rules::side_path(from_x, from_y, move.x, move.y, steps, move.type == 5 ? 2 : -2, blocked);
     else points = d2d::rules::monster_path(from_x, from_y, move.x, move.y, false, blocked, steps);
     std::vector<std::pair<float, float>> route;
     std::pair last{ from_x, from_y };
@@ -276,8 +278,8 @@ auto Fight::merc_turn(std::uint32_t now_ms, float /* elapsed: a turn is a frame 
         merc_gives();
         // Its rate in an attack or cast mode is a monster unit's (FUN_00623f50, rules::monster_mode_rate: stat 93 diminished + stat 68,
         // 15..175, of a 100 base; SC stat 105, 175 at most) on its own stats. Its weapon's stat 68 is minus the weapon's speed (FUN_00557ab0
-        // 0x557d58, tools/emu/item_speed.py). An SQ skill (Jab) attacks by its UseAttackRate.
-        // ponytail: an SQ skill keeps its first row's AnimData speed; FUN_00620f00's record for a hireling's SQ isn't traced.
+        // 0x557d58, tools/emu/item_speed.py). An SQ skill (Jab) attacks by its UseAttackRate, on game.exe's
+        // default AnimData record (FUN_00620f00 for mode 14: speed 256; tools/emu/sq_record.py).
         const auto rated = [&] {
             const auto fighter = merc_fighter();
             actor->merc->skill = actor->merc_skill;
@@ -322,7 +324,7 @@ auto Fight::merc_turn(std::uint32_t now_ms, float /* elapsed: a turn is a frame 
         const bool archer = actor->merc_npc && actor->merc_npc->id == "roguehire";
         const float reach = archer ? 6.f : kMeleeReach;
         if (actor->merc_seq && actor->merc->mode != "NU" && actor->merc->mode != "WL" && actor->merc->mode != "RN") {   // an SQ skill: a hit at each event-1 frame
-            const auto frame_ms = std::max<std::uint32_t>(game_data->npc_timing(*actor->merc_npc, actor->merc->mode).ms_per_frame() * 100 / std::uint32_t(100 + unit.rate_pct), 1);
+            const auto frame_ms = sequence_step_ms(unit.rate_pct);
             const int reached = std::min(int((now_ms - unit.mode_ms) / frame_ms), int(actor->merc_seq->size()) - 1);
             for (; actor->merc_seq_done <= reached; ++actor->merc_seq_done) {
                 if ((*actor->merc_seq)[std::size_t(actor->merc_seq_done)].event != 1 || actor->merc_target < 0) continue;
@@ -518,8 +520,7 @@ auto Fight::merc_turn(std::uint32_t now_ms, float /* elapsed: a turn is a frame 
                 if (actor->merc_seq) {
                     const auto* started_skill = game_data->skills.get(actor->merc_skill);
                     unit.rate_pct = anim_rate_pct(*actor->merc, "SQ", started_skill && started_skill->use_attack_rate);
-                    const auto row_ms = game_data->npc_timing(*actor->merc_npc, actor->merc->mode).ms_per_frame() * 100 / std::uint32_t(100 + unit.rate_pct);
-                    actor->merc->mode_until = now_ms + std::uint32_t(actor->merc_seq->size()) * std::max<std::uint32_t>(row_ms, 1);
+                    actor->merc->mode_until = now_ms + std::uint32_t(actor->merc_seq->size()) * sequence_step_ms(unit.rate_pct);
                 }
                 actor->merc->struck = false;
             }

@@ -255,7 +255,7 @@ std::array<int, 4> grid_rect(const Scene& scene, const Scene::InvLayout& layout,
 void draw_storage(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const std::vector<d2d::d2s::Item>& items,
                   const d2d::dc6::Sprite& art, const Scene::InvLayout& layout, int panel,
                   int mouse_x, int mouse_y, const d2d::rules::Wearer* wearer, bool transmute_down = false,
-                  KeptHover* tip = nullptr);    // as draw_inventory's
+                  KeptHover* tip = nullptr, const d2d::game::HoverPlace& place = {});    // as draw_inventory's
 // Over the Cube's Transmute button (FUN_0048a000)?
 bool transmute_at(const Scene& scene, int mouse_x, int mouse_y);
 
@@ -269,7 +269,8 @@ bool transmute_at(const Scene& scene, int mouse_x, int mouse_y);
 enum class TradeClick { kNone, kAccept, kDecline, kOurGrid, kGold };
 void draw_trade(std::vector<std::uint8_t>& framebuffer, const Scene& scene, int state, const std::string& with, const std::string& our_name,
                 const std::vector<d2d::d2s::Item>& theirs, const std::vector<d2d::d2s::Item>& ours, std::uint32_t their_gold,
-                std::uint32_t our_gold, const std::string* typing, int mouse_x, int mouse_y, const d2d::rules::Wearer* wearer);
+                std::uint32_t our_gold, const std::string* typing, int mouse_x, int mouse_y, const d2d::rules::Wearer* wearer,
+                int difficulty = 0);   // the game's: a quest item from an easier one is red
 TradeClick trade_click(const Scene& scene, int state, int mouse_x, int mouse_y);
 // What trade_click takes, as {x0, y0, x1, y1} boxes: the buttons, the gold
 // box and each cell of our offer's grid (a pad's hops).

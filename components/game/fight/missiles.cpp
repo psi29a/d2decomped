@@ -1324,10 +1324,10 @@ auto Fight::skill_missile_hits(Missile& missile, std::size_t monster_index, std:
 // the player as -2 - 2 x Hero::id, which no monster index is.
 // A NextHit row puts justhit on the player as on a monster (FUN_005adb00, Hero::just_hit_until) and passes
 // them by till it ends. An area row (hit functions 1, 2, 4, 9, 13, 20) strikes the player and goes off
-// where it is, as at a monster; 47 (Molten Boulder) goes off only on a large monster, so it strikes the
-// player and rolls on.
-// ponytail: the burst reaches monsters only, not other hostile players; the support rows (7, 17, 18, 21)
-// and those passing over units pass a player by; a shrine's or the merc's missile strikes no player.
+// where it is, as at a monster (1 and 13 with no blow of their own: the area takes the player in); 47 (Molten Boulder) goes off only on a large monster, so it strikes the
+// player and rolls on. The burst's walk takes hostile players too (area).
+// ponytail: the support rows (7, 17, 18, 21) and those passing over units pass a player by; a shrine's or
+// the merc's missile strikes no player.
 auto Fight::player_missile_hits(Missile& missile, Hero& struck, std::uint32_t now_ms) -> bool {
         static constexpr int kPasses[] = { 7, 10, 14, 17, 18, 21, 22, 26, 29, 36, 48 };
         if (missile.by_merc || missile.row || !missile.info || missile.info->srv_do == 5 || std::ranges::contains(kPasses, missile.info->hit_func)) return false;
@@ -1337,13 +1337,37 @@ auto Fight::player_missile_hits(Missile& missile, Hero& struck, std::uint32_t no
             if (now_ms <= struck.just_hit_until || (missile.info->last_collide && missile.last_hit == key)) return false;
             struck.just_hit_until = now_ms + std::uint32_t(std::max(missile.info->next_delay, 1)) * 40;
         } else if (missile.info->last_unit_rule() && missile.last_hit == key) return false;
+        if (missile.skill >= 0 && !game_data->skills.get(missile.skill)) return true;
+        // 1 (FUN_005a9a70) and 13 (FUN_005aa8b0) go off here, the area taking in the player, as on a monster.
+        if (missile.info->hit_func == 1 || missile.info->hit_func == 13) {
+            missile.last_hit = key;
+            missile.last_hit_ms = now_ms;
+            burst(missile, now_ms);
+            return true;
+        }
+        missile_on_player(missile, struck, now_ms, 0, nullptr, true);
+        missile.last_hit = key;
+        missile.last_hit_ms = now_ms;
+        if (!missile.info->next_hit && !missile.info->last_unit_rule()) missile.struck->push_back(key);
+        if (missile.info->hit_func == 47) return false;                     // not a large monster: on through, no burst
+        static constexpr int kGoesOff[] = { 1, 2, 4, 9, 13, 20 };
+        if (std::ranges::contains(kGoesOff, missile.info->hit_func)) {
+            burst(missile, now_ms);
+            return true;
+        }
+        if (missile.info->pierce && missile.pierce > 0 && pierce_armed(false)) {
+            --missile.pierce;
+            return false;
+        }
+        return missile.skill >= 0 ? missile.info->collide_kill : true;
+    }
+
+auto Fight::missile_on_player(Missile& missile, Hero& struck, std::uint32_t now_ms, int freeze, d2d::rules::MissileRoll* roll, bool direct) -> void {
         const auto target = player_struck(struck);
         d2d::rules::Blow blow;
         if (missile.skill >= 0) {
-            if (!game_data->skills.get(missile.skill)) return true;
-            int freeze = 0;
             d2d::rules::MissileFunction function;
-            blow = missile_hit_blow(missile, target, struck.seed, freeze, nullptr, true, function);
+            blow = missile_hit_blow(missile, target, struck.seed, freeze, roll, direct, function);
             blow.chill_ticks = std::max(blow.chill_ticks, freeze);
         } else {
             auto& own_seed = missile.seed ? *missile.seed : rng;
@@ -1359,20 +1383,6 @@ auto Fight::player_missile_hits(Missile& missile, Hero& struck, std::uint32_t no
         const auto shooter = std::ranges::find_if(actor->pets, [&](const Pet& pet) { return pet_id >= 0 && pet.monster.id == pet_id; });
         if (shooter != actor->pets.end()) pet_hits_player(*shooter, struck, blow, now_ms, false);
         else land_on_player(struck, blow);
-        missile.last_hit = key;
-        missile.last_hit_ms = now_ms;
-        if (!missile.info->next_hit && !missile.info->last_unit_rule()) missile.struck->push_back(key);
-        if (missile.info->hit_func == 47) return false;                     // not a large monster: on through, no burst
-        static constexpr int kGoesOff[] = { 1, 2, 4, 9, 13, 20 };
-        if (std::ranges::contains(kGoesOff, missile.info->hit_func)) {
-            burst(missile, now_ms);
-            return true;
-        }
-        if (missile.info->pierce && missile.pierce > 0 && pierce_armed(false)) {
-            --missile.pierce;
-            return false;
-        }
-        return missile.skill >= 0 ? missile.info->collide_kill : true;
     }
 
 // A missile's hit on a monster (FUN_0064b860's record, FUN_005a89a0's hit): its swing
@@ -1531,10 +1541,19 @@ auto Fight::ring(const GameData::MissileInfo& sub, const d2d::rules::Skill& skil
         if (odd > 0) ways(1, odd, sub.param2);
     }
 
+// The walk (FUN_0056bad0 -> FUN_0056b7e0, filter 0x8583) takes a player too, one the owner is hostile to
+// (FUN_00554200; a pet's or the merc's owner stands for it), whole subtiles off the missile's within the
+// radius; after the monsters here, as the pets' aura pulse.
 auto Fight::area(Missile& missile, float x, float y, int radius, std::uint32_t now_ms, int freeze, bool one_roll) -> void {
         d2d::rules::MissileRoll roll;
         for (std::size_t j = 0; j < monsters.size(); ++j)
             if (monsters[j].targetable() && std::hypot(monsters[j].unit.x - x, monsters[j].unit.y - y) * 5 <= float(std::max(radius, 1))) strike(missile, j, now_ms, freeze, one_roll ? &roll : nullptr, false);
+        if (missile.by_merc || missile.row || !missile.info) return;
+        const int at_x = int(std::floor(x * 5)), at_y = int(std::floor(y * 5));
+        for (Hero* other : heroes)
+            if (may_strike(*other) && d2d::rules::area_reach(other->player.x.subtile() - at_x, other->player.y.subtile() - at_y, std::max(radius, 1))
+                && player_takes(0x8583, other->player.x, other->player.y, false, false, actor->player.x, actor->player.y))
+                missile_on_player(missile, *other, now_ms, freeze, one_roll ? &roll : nullptr, false);
     }
 
 // A missile's hit function where it is — with the unit it struck, or

@@ -6,6 +6,7 @@
 
 #include <blend.hpp>
 #include <cof.hpp>
+#include <colour_text.hpp>
 #include <compcode.hpp>
 #include <d2s.hpp>
 #include <d2s_items.hpp>
@@ -214,6 +215,8 @@ struct Scene : GameData {
     d2d::palette::Palette act_text_red;              // act_pal through PL2's text colour 1 shift (the last 13 x 256: FUN_004f64b0's colour)
     d2d::palette::Palette act_text_blue;             // ... and its text colour 3 (blue): a hovered list row, a mode-1 menu line
     d2d::palette::Palette act_text_grey;             // text colour 5 (grey): a skill icon that cannot take a point (FUN_004abf60)
+    // act_pal as each colour code draws (Pl2::colour_palette), index colour - tbl::kLowestColour.
+    std::array<d2d::palette::Palette, d2d::tbl::kHighestColour - d2d::tbl::kLowestColour + 1> act_colours;
     int                                      palette_act = -1;   // the act act_pal is (0-based)
     d2d::font::Font  font_formal10;                    // FontFormal10 (font id 4): skill levels from 10 up
     d2d::font::Font  font_formal11;                    // FontFormal11: NPC speech (font id 8)

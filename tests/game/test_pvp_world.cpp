@@ -6,7 +6,7 @@
 // as the striker, so the death names them (killer kind 0, FUN_0054d8a0) and FUN_005357d0's PvP
 // branch drops the loss itself and leaves the rest of the purse (World::death_penalty), which 16
 // corpses already then lose (bugs.md 121). A NextHit missile's justhit and an area row's burst on a
-// player (FUN_005adb00), shift's stand at a player out of reach and a fresh move dropping the attack.
+// player (FUN_005adb00), a burst's walk taking a hostile player (FUN_0056bad0), shift's stand at a player out of reach and a fresh move dropping the attack.
 // Needs the game data.
 
 #include <ai/units.hpp>
@@ -194,6 +194,42 @@ int main() try {
     const auto [moor_x, moor_y] = moor->nearest_free(float(moor->ds1.width()) / 2, float(moor->ds1.height()) / 2);
     world.arrive(moor, moor_x, moor_y, "a test");
     struck.pmode = -1;
+    // A Fire Ball going off where it is out of town (hit function 1, no unit struck): its walk (FUN_0056bad0 -> FUN_0056b7e0,
+    // filter 0x8583) takes the hostile player within its calc1 subtiles, not one outside it, not its caster.
+    const auto fireball = data->missiles.find("fireball");
+    const auto fireball_skill = data->skills.by_name.find("Fire Ball");
+    assert(fireball != data->missiles.end() && fireball->second.hit_func == 1 && fireball_skill != data->skills.by_name.end());
+    const auto burst_on = [&](float off_x) {
+        Missile ball;
+        ball.info = &fireball->second;
+        ball.skill = fireball_skill->second;
+        ball.level = 1;
+        ball.caster = attacker.id;
+        ball.x = struck.player.x + off_x;
+        ball.y = struck.player.y;
+        struck.player_blows.clear();
+        attacker.player_blows.clear();
+        world.fight.burst(ball, 2500);
+        assert(ball.frame >= 0 && attacker.player_blows.empty());
+        return struck.player_blows.size();
+    };
+    assert(burst_on(0.2f) == 1);
+    assert(burst_on(3.f) == 0);                                        // 15 subtiles: past Fire Ball's level-1 radius
+    // Striking the player itself it only goes off: one blow, the area's, not a direct one too.
+    {
+        Missile ball;
+        ball.info = &fireball->second;
+        ball.skill = fireball_skill->second;
+        ball.level = 1;
+        ball.caster = attacker.id;
+        ball.x = struck.player.x;
+        ball.y = struck.player.y;
+        struck.player_blows.clear();
+        const bool ended = world.fight.player_missile_hits(ball, struck, 2600);
+        assert(ended && ball.frame >= 0 && struck.player_blows.size() == 1);
+    }
+    struck.player_blows.clear();
+
     struck.player.x = attacker.player.x + 6.f;
     struck.player.y = attacker.player.y;
     attacker.pmode = -1;

@@ -296,7 +296,8 @@ struct Act5Ai : ThinkCtx {
         return true;
     }
     // BaalToStairs (138, FUN_005ef620): the Chamber's portal (object 563)
-    // within 25 (FUN_005ef5e0), a straight walk to it (FUN_005deca0); within
+    // within 25 (FUN_005ef5e0), a walk to it (FUN_005deca0) on a player's path
+    // (FUN_005de190(1, 0, 0) at 0x5ef6df: type 7); within
     // aip1 (FUN_006416d0) he's gone in (FUN_0058e600, state 0x92). None:
     // stands 25.
     bool baal_to_stairs() {
@@ -305,6 +306,7 @@ struct Act5Ai : ThinkCtx {
         const int dist = d2d::rules::ai_distance(portal_x - x, portal_y - y);
         if (dist > 25) { idle(25); return true; }   // FUN_005ef5e0: the boundary itself (25) is in range
         if (dist < per_difficulty.aip[0]) { monster.baal_in = true; monster.gone = true; return true; }
+        monster.next_path_type = 7;
         walk_to(portal_x - x, portal_y - y, false);
         return true;
     }

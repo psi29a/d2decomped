@@ -174,16 +174,16 @@ struct Act2Thinks : Thinker {
             return mode(MonAct::s4, wait);
         }
         if (*input.state == 2) {
-            if (life < aip[0] && away(15, false)) { *input.state = 4; return { MonAct::none }; }
+            if (life < aip[0] && away_keep(15, false)) { *input.state = 4; return { MonAct::none }; }   // 0x5f5162 / 0x5f5207: flags 0
             if (roll() < 33) { *input.state = 3; return walk_in; }
             if (roll() < 15) return think_wander(rng, 6);
             return { MonAct::idle, 10 };
         }
         if (*input.state == 3) {
-            if (life < aip[0] && away(15, false)) { *input.state = 4; return { MonAct::none }; }
+            if (life < aip[0] && away_keep(15, false)) { *input.state = 4; return { MonAct::none }; }   // 0x5f5162 / 0x5f5207: flags 0
             if (!input.in_melee) return walk_in;
             if (*input.state2 > 0) { *input.state2 = 0; return { MonAct::a2 }; }
-            if (input.got_hit && roll() < aip[1] && away(12, false)) { *input.state = 2; return { MonAct::none }; }
+            if (input.got_hit && roll() < aip[1] && away_keep(12, false)) { *input.state = 2; return { MonAct::none }; }
             if (roll() < aip[2]) return roll() < aip[3] ? Think{ MonAct::a2 } : Think{ MonAct::a1 };
             return { MonAct::idle, 10 };
         }
@@ -238,7 +238,7 @@ struct Act2Thinks : Thinker {
             return { MonAct::idle, 20 };
         }
         set_pace(pct, 0);
-        if (away(15, false)) return { MonAct::none };
+        if (away_keep(15, false)) return { MonAct::none };                // 0x5f0fdb: flags 0
         if (!input.in_melee) return think_wander(rng, 5);
         return swing();
     }
@@ -335,7 +335,7 @@ struct Act2Thinks : Thinker {
     // at the target's spot.
     Think summoner() {
         if (*input.state == 0) { effect(ThinkEffect::summoner_open); *input.state = 1; }
-        if (input.dist < 5 && roll() < aip[5]) (void)away(6, false);
+        if (input.dist < 5 && roll() < aip[5]) (void)away_keep(6, false);   // 0x5f8648: flags 0
         bool cold = input.target_cold_res <= input.target_fire_res;
         auto spot = [&](int slot, ThinkUnit unit = ThinkUnit::target) { auto out = cast(slot, unit); out.spot = true; return out; };
         if (roll() < aip[0]) {
@@ -403,6 +403,7 @@ struct Act2Thinks : Thinker {
                 } else if (input.free_spot[0]) std::tie(spot_x, spot_y) = *input.free_spot[0];
                 else if (input.free_spot[1]) std::tie(spot_x, spot_y) = *input.free_spot[1];
                 --aloft;
+                set_pace(0, 0, 7);                                    // a player's path: FUN_005de190 at 0x5f344e (7), 0x5f359b (1)
                 Think fly{ MonAct::fly, 8, spot_x, spot_y };
                 fly.unit = ThinkUnit::none;
                 return wait(fly, 12);

@@ -137,7 +137,7 @@ struct Act5Thinks : Thinker {
         if (input.skill[1] && input.hurt_minion && roll() < aip[1]) return cast(1, ThinkUnit::kin);
         if (input.free_minion && roll() < aip[2]) return cast(2, ThinkUnit::aid);   // Skill3 "!= 0": an unset one (-1) passes too
         if (input.young == 0) return roll() > 59 ? Think{ MonAct::idle, 10 } : walk_in;
-        if (input.dist < aip[3] - aip[4]) { (void)away((aip[3] - input.dist) & 0xff, false); return { MonAct::none }; }
+        if (input.dist < aip[3] - aip[4]) { (void)away_keep((aip[3] - input.dist) & 0xff, false); return { MonAct::none }; }   // 0x5e2abc: flags 0
         if (input.dist <= aip[4] + aip[3]) {
             if (rng(100) >= 50) return { MonAct::idle, 10 };
             bool set_off = false;
@@ -183,7 +183,8 @@ struct Act5Thinks : Thinker {
     // its beast's id, -1 none) and not under its alignment test: a beast gone,
     // dead, ridden or under it drops the ride; past b1 it walks to it, else Skill1
     // (its teleport) onto it. In melee under a1 % life it teleports (within
-    // a2 of itself), else c2 % backs off 5 (running). Then a3 % teleports;
+    // a2 of itself), else c2 % backs off 5 (walking, FUN_005defe0 at
+    // 0x5e3246). Then a3 % teleports;
     // within c1 c2 % backs off 5; Skill4 at the second target within c3 (c4
     // %) or d3 (d4 %); 33 % approaches 4; else 80 % stands 10, 20 % wanders 8.
     Think imp() {
@@ -200,10 +201,10 @@ struct Act5Thinks : Thinker {
         }
         if (input.in_melee) {
             if (input.skill[0] && input.life_pct < first[0]) return teleport();
-            if (roll() < third[1] && away(5, true)) return { MonAct::none };
+            if (roll() < third[1] && away(5, false)) return { MonAct::none };
         }
         if (input.skill[0] && roll() < first[2]) return teleport();
-        if (input.dist < third[0] && roll() < third[1]) { (void)away(5, false); return { MonAct::none }; }
+        if (input.dist < third[0] && roll() < third[1]) { (void)away_keep(5, false); return { MonAct::none }; }   // 0x5e3328: flags 0
         if (input.skill45[0] && input.second) {
             if (input.second_dist < third[2]) { if (rng(100) < third[3]) return cast(3, ThinkUnit::second); }
             else if (input.second_dist < fourth[2] && rng(100) < fourth[3]) return cast(3, ThinkUnit::second);
@@ -269,7 +270,7 @@ struct Act5Thinks : Thinker {
             if (input.in_melee) { Think out{ MonAct::a1 }; out.wait = aip[0]; return out; }
             if (input.dist < aip[2] && roll() < aip[1]) { set_pace(100, 0); return { MonAct::run }; }
         }
-        auto head_to = [&](int to_x, int to_y) { return away(-1, false) ? std::optional<Think>{ Think{ MonAct::move_to, 0, to_x, to_y, ThinkUnit::none } } : std::nullopt; };
+        auto head_to = [&](int to_x, int to_y) { return reaches(to_x, to_y) ? std::optional<Think>{ Think{ MonAct::move_to, 0, to_x, to_y, ThinkUnit::none } } : std::nullopt; };
         const std::uint32_t first = rng.next(), first_y = rng.next();
         if (auto out = head_to(int(first % 20) - 40 + input.self_x, int(first_y % 20) - 10 + input.self_y)) return *out;
         const std::uint32_t side = rng.next(), second_x = rng.next(), second_y = rng.next();
@@ -311,7 +312,7 @@ struct Act5Thinks : Thinker {
     Think putrid_defiler() {
         if (input.target && input.in_melee) return { MonAct::a1 };
         if (!input.defile) {
-            if (input.dist < aip[0]) { (void)away(aip[1] & 0xff, false); return { MonAct::none }; }
+            if (input.dist < aip[0]) { (void)away_keep(aip[1] & 0xff, false); return { MonAct::none }; }   // 0x5efb53: flags 0
             return { MonAct::idle, 25 };
         }
         if (input.reach) { Think out{ MonAct::skill, 300 }; out.unit = ThinkUnit::kin; return out; }

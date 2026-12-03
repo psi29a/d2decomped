@@ -510,6 +510,7 @@ struct World {
     // Other levels' NPCs, kept while the player's away; the neighbours'
     // keep patrolling (game.exe runs every unit in the rooms in play).
     std::unordered_map<const Level*, std::vector<UnitState>> other_npcs;
+    std::uint32_t npc_linger_walks = 0;       // the town NPCs' linger walks (game.exe's 0x88cadc, the server's one count)
     d2d::rules::Rng rng{ 0x2545f491u };    // rolls (the client's stock, talk topics, gambles, merc offers too)
     Cues  cues{ game_data };                   // world sounds due later
     Loot  loot{ game_data, level, rng, cues };          // on the ground (loot.hpp)

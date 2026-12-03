@@ -11,6 +11,7 @@
 #include <case_input.hpp>
 #include <character.hpp>
 #include <character_store.hpp>
+#include <colour_text.hpp>
 #include <combat.hpp>
 #include <cues.hpp>
 #include <d2s.hpp>
@@ -1399,13 +1400,15 @@ int main(int argc, char** argv) try {
     }
     // A monster's Jab: ai.cpp counts its MonSeq's event-3 rows (only Duriel's
     // has them), monster_sounds plays dosound b once each, none once dead.
+    // Its sequence is the one in Jab's MonStats slot (seq_durieljab: 2 rows).
     {
         const auto* jab = data->skills.get(10);
         const int row = int(data->mon_bin[std::size_t(d2d::rules::monster_ids::kDuriel)]);
         const auto& duriel_type = data->monsters.types[std::size_t(row)];
-        const auto named = std::ranges::find_if(duriel_type.sk_mode, [&](const std::string& mode) { return data->mon_seqs.contains(mode); });
-        assert(named != duriel_type.sk_mode.end());
-        const auto sound_rows = std::ranges::count(data->mon_seqs.at(*named), 3, &GameData::MonSeqFrame::event);
+        const auto is_jab = [&](const std::string& name) { const auto found = data->skills.by_name.find(name); return found != data->skills.by_name.end() && found->second == 10; };
+        const auto jab_slot = std::size_t(std::ranges::find_if(duriel_type.skill, is_jab) - duriel_type.skill.begin());
+        assert(jab_slot < duriel_type.skill.size() && data->mon_seqs.contains(duriel_type.sk_mode[jab_slot]));
+        const auto sound_rows = std::ranges::count(data->mon_seqs.at(duriel_type.sk_mode[jab_slot]), 3, &GameData::MonSeqFrame::event);
         assert(sound_rows > 0);
         d2d::rules::Rng spawn_rng{ 7 };
         auto duriel = make_monster(*data, row, hero.player.x + 2, hero.player.y, spawn_rng, 0);
@@ -1630,7 +1633,7 @@ int main(int argc, char** argv) try {
         // +50% defense: the number blue after "Defense: ".
         cap.props.push_back({ .stat = 16, .value = 50 });
         const auto cap_lines = item_lines(*data, cap, 1, &amazon);
-        assert(cap_lines[1].text == "Defense: 4" && cap_lines[1].split == 9 && cap_lines[1].tail == kTxtBlue);
+        assert(cap_lines[1].text == "Defense: " + d2d::tbl::colour_code(kTextBlue) + "4" && cap_lines[1].colour == kTextWhite);
         std::printf("OK: hover text of a short sword and a cap\n");
         // Holy Shield (FUN_00485be0 / FUN_00485d40): skill 0x75's dm56 on a
         // shield's block, and its MinDam..MaxDam on smite. Boots stay put.

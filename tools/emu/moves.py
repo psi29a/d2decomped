@@ -21,10 +21,14 @@ components/rules/monsters/monsters.hpp toward_path / chase_check and ai.cpp.
    7, FUN_00679ed0: toward, then the search when close) against
    monsters.hpp search_path / player_path, natively on random walls, with
    and without a unit to walk to. Hooks: the collision test only.
+5. The side walk (FUN_00679c80 with the path's direction offset +0x98 set:
+   FUN_00679b30; path types 5 / 6, PATHTYPEPOINTS 0x6eb648: 2 / -2)
+   against monsters.hpp side_path, natively on random walls, offsets 2
+   and -2. Hooks: the collision test and the aim, as 1.
 
 Prints `ok` or each mismatch. `--dump` prints cases as C++ lines for
 tests/monsters/test_monster_ai.cpp; `--break` breaks the port (a re-path at 4 off, not
-5; no stop at a step back) to show the check bites.
+5; no stop at a step back; a side walk's start left out) to show the check bites.
 """
 import random
 import struct
@@ -105,6 +109,30 @@ def toward_path(x, y, tx, ty, steps, near, blocked):
         taken += 1
         prev = d
     if not turned and taken: points.append(at)
+    return points
+
+
+def side_path(x, y, tx, ty, steps, offset, blocked):
+    """monsters.hpp side_path, line for line."""
+    points, at, prev, taken, stored = [], (x, y), 0xff, 0, False
+    while taken < steps:
+        if at == (tx, ty): break
+        stored = False
+        dx, dy = tx - at[0], ty - at[1]
+        ux, uy = dx, dy
+        if abs(dx) >= abs(dy) * 2: uy = -1 if dy < 0 else dy & 1
+        elif abs(dx) * 2 <= abs(dy): ux = -1 if dx < 0 else dx & 1
+        tries = [(t + offset) & 7 for t in TRY[max(-2, min(2, ux)) * 5 + 12 + max(-2, min(2, uy))]]
+        d = next((t for t in tries if not blocked(at[0] + DIRS[t][0], at[1] + DIRS[t][1])), -1)
+        if d < 0 or (((d - 4) & 7) == prev and not BREAK):
+            if taken: points.append(at)
+            return points
+        frm = at
+        at = (at[0] + DIRS[d][0], at[1] + DIRS[d][1])
+        if d != prev and (frm != (x, y) or not BREAK): points.append(frm); stored = True
+        prev = d
+        taken += 1
+    if not stored and taken: points.append(at)
     return points
 
 
@@ -337,6 +365,49 @@ def check_paths(e, rng, cases, dump):
     return bad
 
 
+def check_side(e, rng, cases, dump):
+    walls, asked = set(), set()
+    def collide(e):
+        at = (e.arg(1) & 0xffff, e.arg(2) & 0xffff)
+        asked.add(at)
+        return int(at in walls)
+    e.hook(0x64d910, collide, 5)
+    e.hook(0x64fe40, lambda e: 0, 1)
+    mark, bad, dumped = e.brk, 0, 0
+    for case in range(cases):
+        e.brk = mark
+        walls.clear(); asked.clear()
+        x, y = 1000, 1000
+        spread = rng.choice((3, 8, 14))
+        tx, ty = x + rng.randint(-spread, spread), y + rng.randint(-spread, spread)
+        density = rng.choice((0.0, 0.1, 0.25, 0.4))
+        for wx in range(x - 16, x + 17):
+            for wy in range(y - 16, y + 17):
+                if (wx, wy) != (x, y) and rng.random() < density: walls.add((wx, wy))
+        steps, offset = rng.choice((3, 4, 5, 6, 1, 14, 0)), rng.choice((2, -2))
+        unit, path, ctx = e.alloc(0x100), e.alloc(0x200), e.alloc(0x40)
+        e.w32(unit, 1); e.w32(unit + 0x2c, path)
+        e.w32(path, x << 16 | 0x8000); e.w32(path + 4, y << 16 | 0x8000); e.w32(path + 0x30, unit)
+        e.w32(path + 0x3c, 5 if offset == 2 else 6); e.w32(path + 0x98, offset & 0xffffffff)
+        e.w32(ctx, y << 16 | x); e.w32(ctx + 4, ty << 16 | tx); e.w32(ctx + 8, 1)
+        e.w32(ctx + 0x18, steps); e.w32(ctx + 0x30, path)
+        n = e.call(0x679c80, ecx=ctx)
+        if not 0 <= n <= 0x4d:                     # the path's point list holds 0x4d (FUN_00679b30's cap)
+            raise AssertionError(f"side walk {x},{y} -> {tx},{ty}: {n} points")
+        got = [struct.unpack("<HH", e.read(path + 0x9c + 4 * i, 4)) for i in range(n)]
+        want = side_path(x, y, tx, ty, steps, offset, lambda a, b: (a, b) in walls)
+        if got != want:
+            bad += 1
+            if bad <= 10: print(f"side case {case}: game {got}, port {want}; to {tx - x},{ty - y} steps {steps} offset {offset}")
+        if dump and dumped < 6 and density and len(want) > 1:
+            dumped += 1
+            ws = ", ".join(f"{{{a - x}, {b - y}}}" for a, b in sorted(walls & asked))
+            ps = ", ".join(f"{{{a - x}, {b - y}}}" for a, b in want)
+            print(f"{{ {tx - x}, {ty - y}, {steps}, {offset}, {{ {ps} }}, {{ {ws} }} }},")
+    print(f"side walks ok: {cases} cases" if not bad else f"side walks: {bad} of {cases} differ")
+    return bad
+
+
 def check_chase(e, rng, cases, dump):
     sizes, calls, results = {}, [], []
     e.hook(0x620510, lambda e: sizes.get(e.arg(0), 0), 1)
@@ -515,6 +586,7 @@ def main():
     bad += check_chase(e, rng, cases, dump)
     bad += check_search(emu.Emu(), rng, max(cases // 10, 1), dump)   # unhooked: the chase stubs the sizes
     bad += check_wall(emu.Emu(), rng, max(cases // 10, 1), dump)
+    bad += check_side(emu.Emu(), rng, max(cases // 4, 1), dump)
     flagged = [m for m in range(16) if e.read(0x73c6d0 + m, 1)[0]]
     if flagged != [2, 15]: print(f"think at once: game modes {flagged}, ai.cpp [2 (WL), 15 (RN)]"); bad += 1
     else: print("think at once: WL and RN only, as ai.cpp")

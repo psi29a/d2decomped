@@ -131,7 +131,7 @@ void draw_store(std::vector<std::uint8_t>& framebuffer, const Scene& scene, cons
             const auto found = text.find("%d");
             if (found != text.npos) text.replace(found, 2, std::to_string(items ? d2d::rules::repair_all_cost(scene.rules, store, *items) : 0));
         }
-        draw_hover_text(framebuffer, scene, { { std::move(text), kTxtWhite } }, tip_x, tip_x, 440, 440);
+        draw_hover_text(framebuffer, scene, { { std::move(text), kTextWhite } }, tip_x, tip_x, 440, 440);
         break;
     }
     // Stock, Monster2 grid.
@@ -149,7 +149,8 @@ void draw_store(std::vector<std::uint8_t>& framebuffer, const Scene& scene, cons
     }
     if (hover) {
         const int clvl = wearer ? wearer->lvl : 1;
-        auto lines = item_lines(scene, *hover, clvl, wearer);
+        // On the NPC's shelf, its store open (FUN_0048dd90's 0x7bcbf0 / 0x721e38).
+        auto lines = item_lines(scene, *hover, clvl, wearer, nullptr, { store.header.active_difficulty(), true, true });
         // "Cost: " (0xd01) + the vendor's price, as the store hover shows it (FUN_004b2ad0),
         // on top in the name's colour (add_price_line). At the gamble screen, the gamble
         // price (FUN_00629370).
