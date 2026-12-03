@@ -4,22 +4,22 @@
 Run: cd tools/emu && .venv/bin/python sevt_char_classify.py --exe /path/to/game.exe --mutation-check
 (no shebang; the sha256 of the exe is checked)
 
-# gaps-runs: FUN_0042fde0
+# gaps-runs: FUN_0042fde0 FUN_0042fe70
 
-Small `SOURCE/SEVT.CPP` function, read from the disassembly and run on
-game.exe's own code:
+Two byte-identical `SOURCE/SEVT.CPP` functions, read from the disassembly and
+run on game.exe's own code.  Each takes three stack arguments (stdcall `ret
+0xc`); only the third (a pointer, read at `EBP+0x10`) is used.  The pointed-to
+byte is classified into 0/1: let `c` be the byte and `idx = c - 0x22`; if
+`idx <= 0x3a` (unsigned) and `TABLE[idx] == 0` return 0, else take the identity
+path (0 when `c <= 0x20`, else 1 when `c < 0x7f`).  Both share the same 64-byte
+table content; `FUN_0042fde0` reads it at `0x42fe20` and `FUN_0042fe70` at
+`0x42feb0`.  No return side effects.  `FUN_0042fde0` is called by the 5-byte
+trampoline `FUN_0042fef0` (`PUSH EBP; MOV EBP,ESP; POP EBP; JMP 0x42fde0`) and
+has a data xref from `FUN_00435330` (at `0x435460`).  `FUN_0042fe70` has two
+data xrefs (from `FUN_00432100` at `0x4321e7` and from code at `0x43027c`) and
+no call sites.
 
-  * FUN_0042fde0 sevt_char_classify: stdcall `ret 0xc`; three stack arguments,
-    only the third (a pointer, read at `EBP+0x10`) is used.  It classifies the
-    pointed-to byte into 0/1: let `c` be the byte and `idx = c - 0x22`; if
-    `idx <= 0x3a` (unsigned) and `TABLE[idx] == 0` return 0, else take the
-    identity path (0 when `c <= 0x20`, else 1 when `c < 0x7f`).  The 64-byte
-    `TABLE` at `0x42fe20` remaps a subset of `[0x22, 0x5c]`.  No return side
-    effects.  One caller: the 5-byte trampoline `FUN_0042fef0` (`PUSH EBP; MOV
-    EBP,ESP; POP EBP; JMP 0x42fde0`).  A data xref points at it from
-    `FUN_00435330` (at `0x435460`).
-
-The oracle drives the function directly with a random pointer to a heap byte
+The oracle drives each function directly with a random pointer to a heap byte
 and checks the returned EAX, over 1000 random bytes plus a fixed set of edge
 cases (the table's zero entries and the [0x21, 0x7e] boundaries) that make the
 planted mutants catchable.  Checks game.exe only: d2d has no port of these
@@ -174,6 +174,7 @@ def main():
     rig = Rig(str(exe))
     ROWS = [
         ("char_classify", 0x42FDE0),
+        ("char_classify_twin", 0x42FE70),
     ]
     for row in ROWS:
         difference = check_row(rig, args.seed, args.count, row)
