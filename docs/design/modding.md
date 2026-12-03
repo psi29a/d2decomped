@@ -1,94 +1,98 @@
 # Modding and automation
 
-Draft for discussion, 2026-12-02. Where it came from: #849 (an API for
-tools and mods on top of devctl), #137 (the generic mod layer), #867
-(`--mod`), #855 (`--lockstep`).
+Draft for discussion, 2026-12-02; put in the maintainer's order of work
+on 2026-12-03. Where it came from: #849 (an API for tools and mods on
+top of devctl), #137 (the generic mod layer), #867 (`--mod`), #855
+(`--lockstep`).
 
-d2d gets a way to mod it and a way to drive it, built on the engine's
-own boundaries rather than on devctl. devctl stays a development tool
-until this replaces it, then goes.
+## Goals
+
+- **Mods** change Diablo II, or make a different game, on d2d's engine.
+  The engine reads what a game has (its skills, what they do, how a
+  character grows) and knows none of it itself.
+- **d2d's own tests** run as deterministic scenarios.
+- **Tools, bots and accessibility** reach a game as clients on its
+  connection, later.
+- **devctl** stays a development tool until this replaces it, then goes.
+
+## Order of work
+
+game.exe has no line between engine and game: the game is the engine.
+That is why one feature can touch many files, and why a patch could
+break things far from what it changed. d2d draws that line, but only
+once it plays as game.exe does.
+
+| Stage | What | When |
+|---|---|---|
+| 1. 1:1 | d2d near 1:1 with game.exe | now, the highest priority |
+| 2. Engine and game apart | Diablo II's content and rules behind a hard boundary, away from the engine | after 1:1, a subsystem at a time |
+| 3. The engine's API | mods and other games reach the engine through it; the language comes from research | after the split |
+| Dev tooling | tests and debugging | any time |
+
+Work in this plan that is also 1:1 work (stage 1) goes ahead now.
+Nothing in stages 2 and 3 starts before then.
 
 ## Rules
 
-1. **A vanilla run stays 1:1.** With no mod loaded, no mod code runs
-   and nothing differs from game.exe. A modded run says so: in the log,
-   in `info` and in crash reports.
-2. **Extension points are game.exe's own:** its data files, and the
-   function-ID tables its data already uses to call code. No hooks
-   invented inside game logic.
-3. **The boundary is the World's:** `Command`s in, the `View` and
-   `Event`s out (multiplayer.md). Mods change rules on the server side;
-   client-side code sees only what the client knows.
-4. **A bad mod fails at load,** naming the file, row and column. Never
+1. **A vanilla run stays 1:1.** With no mod, the Diablo II game layer
+   runs game.exe's rules and nothing else. A modded run says so: in the
+   log, in `info` and in crash reports.
+2. **Engine and game are apart.** The engine holds no Diablo II
+   content: no tables, row ids, classes or skills of its own. The
+   Diablo II game layer holds them, with game.exe's rules as traced.
+3. **Mods target the engine.** A mod uses the same API the Diablo II
+   game layer uses, and takes priority over it: a mod can replace Diablo
+   II's content and behaviour, not only add to it.
+4. **The server and client stay apart:** `Command`s in, the `View` and
+   `Event`s out (multiplayer.md). Rules run on the server; client-side
+   code sees only what the client knows.
+5. **A bad mod fails at load,** naming the file, row and column. Never
    mid-game.
-5. **The engine stays GPL-3.0-or-later.** Content (tables, sprites, mod
+6. **The engine stays GPL-3.0-or-later.** Content (tables, sprites, mod
    data) can be under any licence.
-6. **Mods are source and data only:** no native code, no precompiled
+7. **Mods are source and data only:** no native code, no precompiled
    code, no bytecode. So a mod runs on every platform d2d runs on.
-7. **d2d never gives a mod file, OS, network or process access.** Where
-   a mod needs something, d2d provides an interface for it (Phase 2,
-   "What d2d provides").
+8. **d2d never gives a mod file, OS, network or process access.** Where
+   a mod needs something, d2d provides an interface for it (3.2, "What
+   d2d provides").
 
-## devctl until then
+## Stage 1: work that is also 1:1 work
 
-- Development only (control_channel.md): not an API, not for tools,
-  bots or mods. Replies change with any commit.
-- New verbs only for d2d's own tests.
-- A CMake option leaves it out of release builds.
-- `d2ds` gets its own admin path, not devctl (net-host.md §4 says
-  otherwise today; change it there).
+| # | Item | Kind of work |
+|---|---|---|
+| 1.1 | Data mods as game.exe takes them | trace, port |
+| 1.2 | Load-time checks | port |
+| 1.3 | Function-id inventory | trace |
+| 1.4 | World events | port |
+| 1.5 | Determinism | trace, port |
+| 1.6 | Protocol limits | trace |
 
-## Phase 1: before any scripting language
-
-Each item is useful on its own, with no scripting at all.
-
-| # | Item | Kind of work | Needs |
-|---|---|---|---|
-| 1.1 | Data mod layer | trace, port | — |
-| 1.2 | Mod identity and saves | port | 1.1 |
-| 1.3 | Load-time checks | port | 1.1 |
-| 1.4 | Extension point inventory | trace | — |
-| 1.5 | Dispatch as registries | port | 1.4 |
-| 1.6 | The host API, in C++ | port | 1.5 |
-| 1.7 | World events | port | — |
-| 1.8 | Determinism | trace, port | — |
-| 1.9 | Scenario runner | port | 1.8 |
-| 1.10 | Mods on the wire | trace, decision | 1.2 |
-
-### 1.1 Data mod layer (#137, #867)
+### 1.1 Data mods as game.exe takes them (#137)
 
 - `-direct` and `-txt` as game.exe has them. switches.md lists both as
   missing; `components/switches` knows both tokens and maps them to no
   d2d option.
-- A mod slot above `patch_d2.mpq`. d2d-only: 1.14d opens no archive
-  above it (mpq-archives.md). #867's `--mod` is a candidate.
 - A `.bin` table reader. d2d reads only `data\global\excel\*.txt`, so a
   mod that ships only `.bin` files gets stale tables.
 - Row ids: fixed where game.exe fixes them (`components/rules/world/level_ids.hpp`
   and the other `*_ids.hpp`), looked up where game.exe looks them up.
-  Traced call by call, not switched to name lookups wholesale: a 1.14d
-  mod already lives with game.exe's fixed ids.
-- Done when: a test loads a small txt-only mod through each path
-  (`-direct -txt`, a mod MPQ) and the merged tables are as expected.
+  Traced call by call: a 1.14d mod already lives with game.exe's fixed
+  ids. In stage 2 they move to the Diablo II game layer.
+- Done when: a test loads a small txt-only mod through `-direct -txt`
+  and the tables are as expected.
 
-### 1.2 Mod identity and saves
-
-- A mod has a name, a version and a hash of every file it supplies.
-  The log, `info` and crash reports carry them.
-- A modded character lives in its own save folder (today d2d has one,
-  `<user dir>/save`, apps/d2d/main.cpp). A vanilla game never opens
-  a modded save, and a mod never opens a vanilla one by accident.
-
-### 1.3 Load-time checks
+### 1.2 Load-time checks
 
 - Every column d2d reads is checked at load: type, range, lookups that
   resolve. An error names file, row and column. Today the loader warns
-  on 1.14d's row counts and carries on (`check_patch_layer`).
-- A function id past game.exe's range (1.4) is reported at load, not
+  on 1.14d's row counts and carries on (`check_patch_layer`). This also
+  catches port bugs: a column read with the wrong lookup can load a
+  plausible 0 everywhere.
+- A function id past game.exe's range (1.3) is reported at load, not
   ignored at run time. What game.exe does with such an id is traced
   first.
 
-### 1.4 Extension point inventory
+### 1.3 Function-id inventory
 
 A trace task. List every place game.exe calls code by a number from a
 table: Skills.txt (`srvstfunc`, `srvdofunc`, `cltstfunc`, `cltdofunc`),
@@ -101,36 +105,10 @@ found. For each:
 - d2d's code for each id.
 
 It goes in `docs/research/re/` (skill-functions.md has the skill part).
-This list is the mod API's skeleton: a mod adds ids past the end, and
-game.exe's ids keep game.exe's code.
+In stage 2 this list is the map of what the Diablo II game layer needs
+from the engine.
 
-### 1.5 Dispatch as registries
-
-- d2d dispatches by `switch` today (`switch (skill.srvdofunc)` in
-  `components/game/fight/strike.cpp` and `summons.cpp`). Each dispatch
-  becomes a table of handlers keyed by id, game.exe's registered at
-  start.
-- No behaviour change: tests and oracles stay as they are.
-- Done when: a C++ test registers a handler for a new id, a test table
-  row uses it, and it runs.
-
-### 1.6 The host API, in C++
-
-- What a handler may read (its unit, its target, stats, tables, the
-  level) and what it may do: the operations game.exe's own handlers use
-  (damage, create a missile, set a state, spawn, change a stat). Changes
-  go through these only; no raw World access.
-- Server and client apart: server handlers get the World's operations;
-  client handlers get the View and UI calls.
-- Plain values and ids, not pointers or engine types, so any language
-  can bind to it later.
-- It is a mod's only way out: files, saves, time, randomness, messages
-  to other machines and the log all go through it (Phase 2, "What d2d
-  provides").
-- Done when: a C++ test mod adds a skill function and a missile function
-  through this API alone.
-
-### 1.7 World events
+### 1.4 World events
 
 - The events multiplayer needs anyway (multiplayer.md "Still to change":
   hit, death, drop), plus miss, block, kill, quest step, state on and
@@ -138,7 +116,7 @@ game.exe's ids keep game.exe's code.
 - Emitted in tick order, so the same run gives the same event log.
 - #849's combat journal maps onto this.
 
-### 1.8 Determinism
+### 1.5 Determinism
 
 - Every game-visible time comes from the World's tick, not the wall
   clock. Each `SDL_GetTicks` and `steady_clock` read in `apps/d2d` and
@@ -150,21 +128,7 @@ game.exe's ids keep game.exe's code.
   monsters, missiles and drops in it) give the same event log and state
   hash at fixed ticks.
 
-### 1.9 Scenario runner
-
-- Headless; it owns a GameSession and its tick. Deterministic by
-  construction: no socket, no wall clock. Scenarios are C++ tests at
-  first; many tests already build a World directly, and this is the same
-  for a whole session.
-- Setup operations (spawn, give, set a stat, go to a level, quest state)
-  exist only here, never in play. Today's `debug` setters move here.
-- Input at two levels: `Command`s for rules tests; key, click and pad
-  input for input and UI tests.
-- Screenshots to a fixed folder.
-- #855: reshaped into this runner's clock, or kept as a stopgap until the
-  runner exists (open question).
-
-### 1.10 Mods on the wire
+### 1.6 Protocol limits
 
 game.exe does not skip packets it doesn't know:
 
@@ -176,7 +140,76 @@ game.exe does not skip packets it doesn't know:
 - **A game.exe host refuses** C→S ids over 0x70 except 0xff (the sizer),
   and ids 0 and over 0x66 (the dispatcher; network.md "Client → server").
 
-So:
+To trace: what "refused" does to the game.exe host's connection (drop
+the client, or skip the packet); what C→S 0xff is, since the sizer lets
+it through; whether the join handshake has a field game.exe ignores.
+What this means for mods is 3.1.
+
+## Stage 2: engine and game apart
+
+Starts on a subsystem once it is near 1:1 (the bar is an open
+question). Every step leaves a vanilla run as it was.
+
+### 2.1 The boundary
+
+- Engine: what any game on d2d needs. File formats and the file layer,
+  the tick and sessions, units and their ids, the `Command` / `View` /
+  `Event` transport, drawing, sound, input.
+- Diablo II game layer: what makes it Diablo II. Its tables and what
+  they mean, row ids, classes, skills and their functions, items,
+  monsters and their AI, quests, towns, level generation, the `.d2s`
+  format, its panels.
+- Where each directory under `components/` lands is decided subsystem by
+  subsystem, skills first (proposed).
+
+### 2.2 Dispatch through registries
+
+- d2d dispatches by `switch` today (`switch (skill.srvdofunc)` in
+  `components/game/fight/strike.cpp` and `summons.cpp`). Each dispatch
+  becomes a table of handlers keyed by id. The Diablo II game layer
+  registers game.exe's handlers; a mod registers after it and wins.
+- Done when: a C++ test replaces one handler and adds another for a new
+  id, and a test table row uses each.
+
+### 2.3 The engine's API, in C++
+
+- What a handler may read (its unit, its target, stats, tables, the
+  level) and what it may do (damage, create a missile, set a state,
+  spawn, change a stat). Changes go through these only; no raw World
+  access.
+- Server and client apart: server handlers get the World's operations;
+  client handlers get the View and UI calls.
+- Plain values and ids, not pointers or engine types, so any language
+  can bind to it later.
+- The Diablo II game layer uses it too. That is what proves it.
+- It is a mod's only way out: files, saves, time, randomness, messages
+  to other machines and the log all go through it (3.2, "What d2d
+  provides").
+
+### 2.4 Mods: loading, identity, saves
+
+- A mod slot above `patch_d2.mpq` (d2d-only: 1.14d opens no archive
+  above it, mpq-archives.md). A mod's content comes before the game
+  layer's. #867's `--mod` is a candidate.
+- A mod has a name, a version and a hash of every file it supplies.
+  The log, `info` and crash reports carry them.
+- A modded character lives in its own save folder (today d2d has one,
+  `<user dir>/save`, apps/d2d/main.cpp). A vanilla game never opens
+  a modded save, and a mod never opens a vanilla one by accident.
+
+### 2.5 Keep the gap map and the checks working
+
+- `tools/gaps.py` counts a function as ported when code in `components/`
+  or `apps/` cites its address. Code moves with its citations, and the
+  game layer lives under those directories, or `gaps.py` learns its path.
+- Tests and oracles don't change while code moves: a move that needs a
+  test changed isn't a move.
+
+## Stage 3: the engine's API
+
+### 3.1 Mods on the wire
+
+From 1.6:
 
 - **Never send an extra to game.exe.** A d2d host with a game.exe
   client in the game sends 1.14d packets only. Its client also needs the
@@ -185,18 +218,13 @@ So:
   (`components/net/lan.hpp`, lan-host.md) frames every message with its
   length and a kind, and its Hello carries a version. A receiver can
   skip a kind it doesn't know. Mod messages become new kinds, and the
-  mod identity (1.2) goes in the Hello so a host refuses a mismatch.
+  mod identity (2.4) goes in the Hello so a host refuses a mismatch.
   lan-host.md says this protocol can go once the D2GS host lands; keep
   it instead, as the d2d-to-d2d path.
-- **To trace:** what "refused" does to the game.exe host's connection
-  (drop the client, or skip the packet); what C→S 0xff is, since the
-  sizer lets it through; whether the join handshake has a field
-  game.exe ignores (only needed if a d2d host on game.exe's port should
-  recognise a d2d client).
 
-## Phase 2: what a scripting language must do
+### 3.2 What a scripting language must do
 
-The language is chosen after Phase 1, by research against this list.
+The language is chosen by research against this list.
 
 Must:
 
@@ -217,15 +245,15 @@ Must:
 - **Deterministic:** the same inputs give the same results on every
   platform. Defined integer maths; floating point the host controls; a
   defined iteration order (or no unordered iteration exposed); no clock;
-  randomness only from the World's generator through the host API;
+  randomness only from the World's generator through the engine's API;
   nothing that depends on memory addresses.
 - **Contained errors:** an error names the mod, file and line and stops
   that mod, or the game, cleanly. Never a crash or undefined behaviour in
   d2d.
 - **Cheap calls** from C++, fit for per-unit handlers every tick; garbage
   collection that doesn't stall a frame.
-- **Binds to the 1.6 host API** without a heavy code generator. The host
-  API is the only contact, so engine refactors don't break bindings.
+- **Binds to the engine's API (2.3)** without a heavy code generator.
+  The API is the only contact, so engine refactors don't break bindings.
 - **Separate states** for server and client scripts: no shared memory,
   only messages (multiplayer).
 - **Saves a mod's state** deterministically, apart from the `.d2s`.
@@ -234,7 +262,7 @@ Must:
 
 Should:
 
-- One language for scenarios (1.9) and for mods.
+- One language for scenarios (Dev tooling) and for mods.
 - Approachable for mod authors who edit `.txt` files today: docs, editor
   support, a linter or type checks.
 - A small binary and memory footprint (Vita, Switch).
@@ -243,18 +271,19 @@ Should:
 - Fetched and built like the other dependencies (README "Build and
   run"). A new dependency needs `security-reviewed` (AGENTS.md).
 
-What d2d provides, through the host API (1.6), in place of that access:
+What d2d provides, through the engine's API (2.3), in place of that
+access:
 
-- The mod's own files, read only, through d2d's file layer (1.1).
-- The mod's saved state, through d2d's saves (1.2), apart from the
+- The mod's own files, read only, through d2d's file layer.
+- The mod's saved state, through d2d's saves (2.4), apart from the
   `.d2s`.
 - Time from the World's tick; randomness from the World's generator.
-- Messages to other machines, over d2d's own protocol (1.10).
+- Messages to other machines, over d2d's own protocol (3.1).
 - The log, tagged with the mod's name.
 
 To decide with the language:
 
-- Whether mod scripts that call the host API count as content or as
+- Whether mod scripts that call the engine's API count as content or as
   part of d2d under the GPL, and how the docs say so. Settle it before
   mods exist.
 - Scripts load only from a mod's own files; nothing is fetched.
@@ -263,37 +292,65 @@ Starting list for the research, not a shortlist: Lua 5.4, Luau,
 AngelScript, Squirrel, Wren, QuickJS, mruby. WebAssembly is out: a
 WebAssembly mod is compiled bytecode.
 
-## Later phases (to fill in)
+### 3.3 Later (to fill in)
 
-3. The language: bound to the host API; scenarios written in it; the
-   `tests/*_d2d.py` scripts ported off devctl.
-4. Mod scripts at the extension points: server side first, then client
-   side (UI, overlays, accessibility).
-5. Tools and bots as clients on the game connection, once a d2d host
-   speaks game.exe's protocol (multiplayer.md "Order").
-6. devctl removed.
+- The language bound to the engine's API; scenarios written in it.
+- Mod scripts: server side first, then client side (UI, overlays,
+  accessibility).
+- Other games on the engine, with their own content.
+- Tools and bots as clients on the game connection, once a d2d host
+  speaks game.exe's protocol (multiplayer.md "Order").
+- devctl removed.
+
+## Dev tooling, any time
+
+### devctl until then
+
+- Development only (control_channel.md): not an API, not for tools,
+  bots or mods. Replies change with any commit.
+- New verbs only for d2d's own tests.
+- A CMake option leaves it out of release builds.
+- `d2ds` gets its own admin path, not devctl (net-host.md §4 says
+  otherwise today; change it there).
+
+### Scenario runner
+
+- Headless; it owns a GameSession and its tick. Deterministic by
+  construction: no socket, no wall clock. Scenarios are C++ tests at
+  first; many tests already build a World directly, and this is the same
+  for a whole session.
+- Setup operations (spawn, give, set a stat, go to a level, quest state)
+  exist only here, never in play. Today's `debug` setters move here.
+- Input at two levels: `Command`s for rules tests; key, click and pad
+  input for input and UI tests.
+- Screenshots to a fixed folder.
+- Once it covers them, the `tests/*_d2d.py` scripts move off devctl.
 
 ## #849's items
 
 | #849 | Where it goes |
 |---|---|
-| 1 lockstep | 1.8, 1.9 |
-| 2, 3 JSON dumps, debug reads | the View (phase 5), read calls in the host API (1.6) |
-| 4 combat journal | 1.7 |
-| 5 lab verbs | 1.9, scenario only |
-| 6 overlay folder | 1.1 |
-| 7 frame feed | scenario screenshots (1.9) |
+| 1 lockstep | 1.5, the scenario runner |
+| 2, 3 JSON dumps, debug reads | read calls in the engine's API (2.3), the View (3.3) |
+| 4 combat journal | 1.4 |
+| 5 lab verbs | the scenario runner, scenario only |
+| 6 overlay folder | 1.1, 2.4 |
+| 7 frame feed | the scenario runner's screenshots |
 | 8, 9 item and input verbs | `Command`s; they already cover item moves and NPC trades |
 | 10 atomic save | on main (`components/d2s/save_file.hpp`) |
-| 11 dry-run cube | a read call into the cube rules (1.6) |
+| 11 dry-run cube | a read call into the cube rules (2.3) |
 | 12 ladder runewords | a data mod: Runes.txt `server` (#876) |
 | 13 vault | their fork |
 
 ## Open questions
 
-- #855: reshape into 1.9, or keep as a stopgap?
-- May a mod replace game.exe's own ids, or only add new ones? If it
-  may, is each replacement a declared deviation?
-- Several mods at once: load order, and two mods claiming the same id.
+- What "near 1:1" means for starting stage 2 on a subsystem. A proposal:
+  no open fidelity issues in it, and its functions verified in the gap
+  map (`python3 tools/gaps.py`).
+- #855 (lockstep): the scenario runner's clock, or a stopgap until the
+  runner exists?
+- #867 (`--mod`): a stopgap now, or wait for 2.4?
+- Several mods at once: load order, and two mods replacing the same
+  thing.
 - game.exe clients in a modded d2d game: refuse them, or allow
   data-only mods and document the risk?
