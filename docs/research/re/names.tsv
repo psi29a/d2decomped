@@ -2585,7 +2585,7 @@ address	name	evidence
 00650e70	seed_get	The two seed dwords out. Only caller FUN_005d5220 (unnamed-frontier.md)
 00650eb0	code4_pad_b	As code4_pad_a. Callers FUN_00654440 and one more (unnamed-frontier.md)
 00650f00	montype_chain_a	(From its calls and data:) walks MonType rows (0x96c6a8) through FUN_0066a9b0. Only caller FUN_00651210 (unnamed-frontier.md)
-00651040	montype_depths	For each MonType row, its chain to the root (+4 parent, at most 256): the depth into each row on the way (+0x4b) and the length (+0x4a). Only caller FUN_00651210 (unnamed-frontier.md)
+00651040	montype_depths	For each row i of 0x96c6a8 (0x1a8 bytes, count 0x96c6b0): a walk from its word +2 along the rows' words +4, stopping at a row that links to itself, a negative word or 256 steps. The step at which the walk reaches row i goes in its byte +0x4b (left alone when it never does), the steps taken in +0x4a. Only caller FUN_00651210 (unnamed-frontier.md)
 00651150	monstats_skill_mode_column	A MonStats column parser (FUN_00651210's list, missiles.md): for index < 8 it clears the mode byte +0x180 + i and the word +0x188 + 2i; when skill +0x170 + 2i is set, ... (frontier-ring.md)
 00653d60	monstats_set_32	MonStats +0x32 (MonsterTbls.cpp 0x2ef)
 00653db0	unique_names_load	"Name" 2-byte rows into 0x96d488[n]; verified by monster_loaders.py
