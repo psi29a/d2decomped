@@ -2833,6 +2833,7 @@ address	name	evidence
 006c5f40	image_kind	By the first word (AX): 0x50a (PCX) 2, BM 1, else 3 (TGA). Only caller FUN_006c6a80 (source-frontier.md)
 006c7130	bnet_chat_decode	(421 bytes, no calls.) Only caller d2d_bnet_chat_command (unnamed-frontier.md)
 006c7790	sbmp_byte_walk	Byte walker: EAX offset, EDX base, ESI stride; while the byte at [EDX+EAX] is non-zero and (byte & 0xC0)==0x80, add ESI to EAX (stop when EAX not positive); returns final EAX, writes nothing. Callers FUN_006c77b0 (ESI=-1) and FUN_006c77d0 (ESI=+1, offset+1) (source-frontier.md)
+006c77b0	sbmp_byte_walk_b	stdcall ret 8: loads EAX from arg2 (a1), EDX from arg1 (a0), ESI=-1, calls FUN_006c7790, returns its EAX. No caller in the image (XrefsTo: 0) (source-frontier.md)
 006c7960	bnet_chat_call	FUN_006c78c0(). Only caller d2d_bnet_chat_command (unnamed-frontier.md)
 006c79c0	warden_inflate	A zlib-style inflate (FUN_00429a10(0x38), FUN_00429bb0, FUN_0042b170): -3 on a data error, else its result and the size. Only caller d2d_warden_load_module (unnamed-frontier.md)
 006c8a50	ddraw_get_14_b	*(DAT_007c9148 + 0x14), the same read as ddraw_get_14 (FUN_00512700) (frontier-ring.md)
