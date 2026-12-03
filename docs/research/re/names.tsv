@@ -1519,7 +1519,7 @@ address	name	evidence
 00545b80	quest_is_warp_blocked	QUESTS.CPP FUN_00545b80: checks quest conditions for warps to levels 73, 100, 118, 128, 132; called by SUnit.cpp FUN_005550b0
 00545cd0	quest_level_warning	level record quest byte and predicate select warning when global enabled
 00545d40	quest_record_ctor	ESI record: memset 0xf8, +0/+4/+8/+9=1/+0x9c=0; verified quest_small.py
-00547300	objgroup_list_a_full	Fastcall (game, level): the level's spawn record (game +0x10f0 → +0x48 + level × 4): list A (+0x18, at most 4) full, or its count at or above the record's +8 / 8. Only caller FUN_005516c0 (unnamed-frontier.md)
+00547300	objgroup_list_a_full	Fastcall (game, level): the level's spawn record (game +0x10f0 → +0x48 + level × 4): list A (+0x18, at most 4) full, or its count above the record's +8 / 8 (signed, rounded toward 0; jg at 0x547320). Only caller FUN_005516c0 (unnamed-frontier.md)
 00547360	objgroup_list_b_full	As objgroup_list_a_full for list B (+0x14, at most 10). Only caller FUN_00552b50 (unnamed-frontier.md)
 00547390	objgroup_count_inc	The level record's +0x10 + 1. Only caller FUN_00552b50 (unnamed-frontier.md)
 00547400	objgroup_list_a_add	Appends (x, y) to list A (+0x20, 8 bytes each) while under 4. Only caller FUN_005516c0 (unnamed-frontier.md)
