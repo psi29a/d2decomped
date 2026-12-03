@@ -117,6 +117,29 @@ int main() try {
     assert(stack_takes(tables, keys, items[1]));
     assert(!stack_takes(tables, keys, items[2]));
     assert(!stack_takes(tables, in_hand("cap", 15), items[2]));   // a cap's base isn't Stackable
+
+    // put_back_held: the host's cursor pick-up wins (FUN_004c2650 -> FUN_0063c180, 0x4c26cc); what a
+    // joined d2d moved into the hand meanwhile goes back where the host has it.
+    {
+        auto carried = items;
+        std::optional<Item> held = in_hand("hax", 16);            // a body swap rewrote its fields: stored, (0, 0)
+        held->location = item_location::kStored;
+        Item host_copy = stored("hax", 16, kInv, 0, 0);
+        host_copy.location = item_location::kEquipped;
+        host_copy.slot = 4;                                       // the host still has it in the right hand
+        put_back_held(carried, held, &host_copy);
+        assert(!held && carried.size() == items.size() + 1);
+        assert(carried.back().id == 16 && carried.back().location == item_location::kEquipped && carried.back().slot == 4);
+        std::optional<Item> own_spot = stored("key", 17, kInv, 9, 3);   // no host copy: its own fields
+        own_spot->quantity = 2;
+        put_back_held(carried, own_spot, nullptr);
+        assert(!own_spot && carried.back().id == 17 && carried.back().panel == kInv && carried.back().column == 9 && carried.back().row == 3);
+        assert(carried.back().quantity == 2);                     // only the spot changes
+        std::optional<Item> empty_hand;
+        const auto before = carried.size();
+        put_back_held(carried, empty_hand, &host_copy);
+        assert(carried.size() == before);
+    }
     std::puts("ok");
 } catch (const std::exception& error) {
     std::fprintf(stderr, "%s\n", error.what());

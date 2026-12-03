@@ -32,6 +32,7 @@
 #include <quests.hpp>
 #include <shake.hpp>
 #include <skills.hpp>
+#include <wear.hpp>
 #include <weather.hpp>
 
 #include <algorithm>
@@ -202,10 +203,8 @@ auto ClientSession::walk(const Mouse& mouse, bool over_ui, Audio& audio, std::ui
             }
             net_game->picked.clear();
             // ...or onto our cursor (asked with the inventory open; FUN_004c2650 plays no sound). The
-            // host's answer wins: FUN_0063c180 (0x4c26cc) sets the cursor without asking what it held.
-            // game.exe's client can't hold one then (its cursor moves only on the host's word), but d2d
-            // moves items locally first: one it moved into the hand meanwhile was refused by the host,
-            // whose cursor held this one (0x19's FUN_00560420), so it goes back where the host has it.
+            // host's answer wins (rules::put_back_held). game.exe's client can't hold an item then: its
+            // cursor moves only on the host's word, but d2d moves items locally first.
             // ponytail: only the hand is checked. An item taken into the hand and put down again
             // (0x19 then 0x18) before this answer was refused twice by the host (0x18's FUN_00560200
             // places only a cursor item, mode 4), yet stays where d2d put it: the local-first moves'
@@ -213,16 +212,8 @@ auto ClientSession::walk(const Mouse& mouse, bool over_ui, Audio& audio, std::ui
             if (auto to_hand = std::exchange(net_game->picked_to_hand, std::nullopt); to_hand) {
                 if (hero.held) {
                     const std::uint32_t was = net_cursor ? net_cursor : net_game->host_item(*hero.held);
-                    auto back = std::move(*hero.held);
-                    hero.held.reset();
-                    if (const auto host_copy = net_game->own_items.find(was); host_copy != net_game->own_items.end()) {
-                        back.location = host_copy->second.location;
-                        back.panel = host_copy->second.panel;
-                        back.column = host_copy->second.column;
-                        back.row = host_copy->second.row;
-                        back.slot = host_copy->second.slot;
-                    }
-                    hero.character.items.push_back(std::move(back));
+                    const auto host_copy = net_game->own_items.find(was);
+                    d2d::rules::put_back_held(hero.character.items, hero.held, host_copy != net_game->own_items.end() ? &host_copy->second : nullptr);
                 }
                 to_hand->second.id = world.loot.next_id++;
                 hero.held = std::move(to_hand->second);

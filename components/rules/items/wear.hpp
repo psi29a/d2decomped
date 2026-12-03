@@ -150,6 +150,11 @@ bool put_in_grid(const Tables& tables, std::vector<d2d::d2s::Item>& items, std::
 bool put_in_cube(const Tables& tables, std::vector<d2d::d2s::Item>& items, std::optional<d2d::d2s::Item>& held,
                  int cube, int cols, int rows);
 
+// A joined game: the hand's item back into `items` at the spot the host
+// still has it (`host_copy`'s location, panel, cell and slot; null keeps
+// its own). Nothing in the hand: nothing happens.
+void put_back_held(std::vector<d2d::d2s::Item>& items, std::optional<d2d::d2s::Item>& held, const d2d::d2s::Item* host_copy);
+
 // A left click with `held` on grid `panel`, its top-left cell at (col,
 // row): what the client asks for, by the stored items its footprint covers
 // there. `target` the item it goes onto or into (kPlace, kNone: -1);
