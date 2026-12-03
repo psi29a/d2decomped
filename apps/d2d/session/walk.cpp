@@ -206,6 +206,10 @@ auto ClientSession::walk(const Mouse& mouse, bool over_ui, Audio& audio, std::ui
             // game.exe's client can't hold one then (its cursor moves only on the host's word), but d2d
             // moves items locally first: one it moved into the hand meanwhile was refused by the host,
             // whose cursor held this one (0x19's FUN_00560420), so it goes back where the host has it.
+            // ponytail: only the hand is checked. An item taken into the hand and put down again
+            // (0x19 then 0x18) before this answer was refused twice by the host (0x18's FUN_00560200
+            // places only a cursor item, mode 4), yet stays where d2d put it: the local-first moves'
+            // general desync, which wants a reconcile to own_items of its own.
             if (auto to_hand = std::exchange(net_game->picked_to_hand, std::nullopt); to_hand) {
                 if (hero.held) {
                     const std::uint32_t was = net_cursor ? net_cursor : net_game->host_item(*hero.held);
