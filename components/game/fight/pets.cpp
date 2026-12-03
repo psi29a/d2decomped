@@ -1728,8 +1728,9 @@ auto Fight::shadow_cast(Pet& pet, std::uint32_t now_ms, const Crowd& crowd, int 
         if (skill->srvdofunc == ServerDoFunction::kPsychicHammer || skill->srvdofunc == ServerDoFunction::kMindBlast) { spot(*skill, now_ms, caster); return; }
         std::erase_if(pet.charges, [&](const Charge& charge) { return now_ms >= charge.until; });
         if (at_player) {
-            // Its blow at a player swings as Attack (a player's skill at a player: hit_player), Dragon Flight
-            // first putting it beside them.
+            // Its skill at a player as at a monster (below; a player's at a player: hit_player): Dragon Flight puts it
+            // beside them and kicks with its charges, a swing takes its skill's own (Talon's last kick on calc4, a
+            // player's column), a finisher its charges; a hit charges up or releases them at the player's spot.
             if (skill->srvdofunc == ServerDoFunction::kDragonFlight && (dragon_part & 1)) {
                 if (in_town(level)) return;
                 auto& unit = pet.monster.unit;
@@ -1739,10 +1740,17 @@ auto Fight::shadow_cast(Pet& pet, std::uint32_t now_ms, const Crowd& crowd, int 
             }
             if (skill->id != 0 && skill->srvdofunc != ServerDoFunction::kDragonFlight && skill_kind(*skill, missile_weapon(*game_data, gfx())) != 1) return;
             if (std::hypot(foe.x - monster.unit.x, foe.y - monster.unit.y) > kMeleeReach + 0.3f) return;
-            const bool kick = skill->srvdofunc == ServerDoFunction::kDragonFlight || skill_swing(*skill, lvl, calc_env(), false).kick;
-            const auto blow = d2d::rules::player_blow(shadow_fighter(pet, kick ? actor->pf_kick : actor->player_combat), player_struck(*struck), monster.stats.level,
-                                                      monster.seed, {}, nullptr, &struck->seed);
+            const bool flight = skill->srvdofunc == ServerDoFunction::kDragonFlight;
+            auto swing = skill->id == 0 ? d2d::rules::Swing{} : skill_swing(*skill, lvl, calc_env(), false);
+            if (skill->srvdofunc == ServerDoFunction::kDragonTalon)
+                swing.knockback = d2d::rules::knockback_roll(calc(*skill, skill->calc[std::size_t(d2d::rules::knockback_calc(true, false, false))], lvl), monster.seed);
+            auto fighter = shadow_fighter(pet, flight || swing.kick ? actor->pf_kick : actor->player_combat);
+            const bool finishing = flight || finisher(skill);
+            if (finishing) add_charges(pet.charges, fighter, swing, false);
+            const auto blow = d2d::rules::player_blow(fighter, player_struck(*struck), monster.stats.level, monster.seed, swing, nullptr, &struck->seed);
             pet_hits_player(pet, *struck, blow, now_ms, true);
+            if (blow.hit && skill->srvstfunc == ServerStartFunction::kChargeUp) charge(pet.charges, *skill, lvl, now_ms, unit_key(kSoundOnMonster, pet.monster.id), pet.monster.unit.x, pet.monster.unit.y);
+            if ((flight || blow.hit) && finishing) release(pet.charges, struck->player.x, struck->player.y, now_ms, false, pet.monster.seed);
             return;
         }
         if (skill->srvdofunc == ServerDoFunction::kDragonFlight) {   // do 52: beside the target, or the kick (as the owner's)

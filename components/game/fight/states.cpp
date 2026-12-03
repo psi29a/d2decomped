@@ -656,7 +656,12 @@ auto Fight::row_damage(const GameData::MissileInfo& missile_info, int lvl, const
     }
 
 auto Fight::release(std::vector<Charge>& held, std::size_t monster_index, std::uint32_t now_ms, bool player_levels, d2d::rules::Rng& seed) -> void {
-        const float target_x = monsters[monster_index].unit.x, target_y = monsters[monster_index].unit.y;
+        release(held, monsters[monster_index].unit.x, monsters[monster_index].unit.y, now_ms, player_levels, seed);
+    }
+
+// The finisher's charges go off at the struck unit's spot (a monster's, a hostile player's): FUN_005d3cf0's prg
+// reads only the target's place.
+auto Fight::release(std::vector<Charge>& held, float target_x, float target_y, std::uint32_t now_ms, bool player_levels, d2d::rules::Rng& seed) -> void {
         const auto released = held;
         held.clear();
         for (const auto& charge : released) {

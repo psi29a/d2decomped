@@ -75,7 +75,14 @@ bool rise_spot_blocked(const Level* level, const Crowd& crowd, std::span<const F
 // default 0x8583 aurafilter (enemies, living, targetable, not in town),
 // through fire resistance (with fire pierce on non-immunes and -100 floor).
 auto Fight::dragon_tail(const d2d::rules::Skill& skill, std::size_t target, int phys, std::uint32_t now_ms) -> void {
-        if (target >= monsters.size() || dead()) return;
+        if (target < monsters.size()) dragon_tail(skill, monsters[target].unit, phys, now_ms);
+    }
+
+// Round the kicked unit's spot (`centre`, a monster's or a hostile player's): the walk's 0x8583 takes a player
+// its caster is hostile to too (FUN_00554200), the fire field paired at 17 % (FUN_0057c060) and through their
+// magic damage reduction, fire resistance less the pierce and gear absorb (FUN_0057c1e0), with the knockback.
+auto Fight::dragon_tail(const d2d::rules::Skill& skill, const UnitState& centre, int phys, std::uint32_t now_ms) -> void {
+        if (dead()) return;
         const int lvl = skill_level ? skill_level(skill.id) : 1;
         const auto env = calc_env();
         const int radius = d2d::rules::eval_calc(game_data->skills, skill.aurarange, env, skill.id, lvl);
@@ -85,8 +92,8 @@ auto Fight::dragon_tail(const d2d::rules::Skill& skill, std::size_t target, int 
         const int phys_fine = phys > 0 ? int(std::min<std::int64_t>(std::int64_t(phys) * 256, std::numeric_limits<int>::max())) : 0;
         const int fire_fine = phys_fine > 0 ? d2d::rules::mul_div(phys_fine, pct, 100) : 0;
         const int fire_pierce = pierce()[0];
-        const int center_x = monsters[target].unit.x.subtile(), center_y = monsters[target].unit.y.subtile();
-        const float origin_x = monsters[target].unit.x, origin_y = monsters[target].unit.y;
+        const int center_x = centre.x.subtile(), center_y = centre.y.subtile();
+        const float origin_x = centre.x, origin_y = centre.y;
         for (std::size_t i = 0; i < monsters.size(); ++i) {
             if (!d2d::rules::area_reach(monsters[i].unit.x.subtile() - center_x, monsters[i].unit.y.subtile() - center_y, radius)
                 || !filter_takes(0x8583u, monsters[i], origin_x, origin_y, monsters[i].align == 2)) continue;
@@ -95,6 +102,27 @@ auto Fight::dragon_tail(const d2d::rules::Skill& skill, std::size_t target, int 
             fire_res = std::max(fire_res, -100);
             const int fine = fire_fine > 0 ? d2d::rules::resisted_fine(fire_fine, fire_res) : 0;
             land(i, { .hit = true, .knockback = true, .damage = fine >> 8, .frac = fine & 255, .elemental = fine > 0 }, true, now_ms, player_foe_id());
+        }
+        for (Hero* other : heroes) {
+            if (!may_strike(*other) || !d2d::rules::area_reach(other->player.x.subtile() - center_x, other->player.y.subtile() - center_y, radius)
+                || !player_takes(0x8583, other->player.x, other->player.y, false, false, origin_x, origin_y)) continue;
+            const auto struck = player_struck(*other);
+            int fire_res = struck.res[2];
+            if (fire_res < 100) fire_res -= fire_pierce;
+            fire_res = std::max(fire_res, -100);
+            const int field = int(struck.paired(fire_fine));
+            d2d::rules::Blow blow{ .hit = true, .knockback = true };
+            if (field > 0) {
+                const int fine = d2d::rules::elemental_fine(field, struck.mdr << 8, fire_res, true, struck.absorb_pct[0], struck.absorb_flat[0]);
+                blow.elem_raw_fine[0] = field;
+                blow.elem_fine[0] = fine;
+                blow.elem_took[0] = d2d::rules::elemental_took(field, struck.mdr << 8, fire_res, true, struck.absorb_pct[0], struck.absorb_flat[0]);
+                blow.sum = fine;
+                blow.damage = std::max(fine, 0) >> 8;
+                blow.frac = std::max(fine, 0) & 255;
+                blow.elemental = fine > 0;
+            }
+            land_on_player(*other, blow);
         }
     }
 

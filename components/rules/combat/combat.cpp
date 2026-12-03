@@ -839,12 +839,13 @@ Blow missile_blow(const MissileDamage& damage, const Target& target, const std::
     const auto element = std::size_t(damage.etype);
     const bool kept = player && blow.elem_raw_fine[element] >= 0;
     const int field = (kept ? blow.elem_raw_fine[element] : 0) + rolled;
-    const int fine = player ? elemental_fine(field, target.mdr << 8, res, true) : resisted_fine(rolled, res);
+    const int fine = player ? elemental_fine(field, target.mdr << 8, res, true, target.absorb_pct[element], target.absorb_flat[element]) : resisted_fine(rolled, res);
     blow.elemental = blow.elemental || (fine > 0 && damage.etype != 4);   // the record's element is in 256ths (over 0)
     if (player) {
         record += fine - (kept ? blow.elem_fine[element] : 0);
         blow.elem_raw_fine[element] = field;
         blow.elem_fine[element] = fine;
+        blow.elem_took[element] = elemental_took(field, target.mdr << 8, res, true, target.absorb_pct[element], target.absorb_flat[element]);
         store();
     } else {
         blow.damage += fine >> 8;
@@ -1068,6 +1069,8 @@ Target player_target(const Fighter& defender, int level, std::int64_t life_fine,
     target.evade = defender.evade;
     target.dr_flat = defender.dr_flat;
     target.mdr = defender.mdr;
+    target.absorb_pct = defender.absorb_pct;
+    target.absorb_flat = defender.absorb_flat;
     target.moving = moving || running;
     target.running = running;
     return target;
@@ -1195,12 +1198,17 @@ Blow player_blow(const Fighter& attacker, const Target& struck, int clvl, Rng& r
         under += std::int64_t(whole) << 8;
         return 0;
     };
-    const auto elem_res_fine = [&](int element_fine, int res) {
-        if (!player || target.mdr == 0) return resisted_fine(element_fine, res);
-        if (element_fine <= 0) return 0;
-        element_fine -= target.mdr << 8;
-        if (element_fine > 0) return resisted_fine(element_fine, res);
-        under += element_fine;
+    // A player's field (256ths, after the pair) through FUN_0057c1e0 once: MDR, the resistance, then its gear's absorb
+    // (FUN_0057bf10); a field left under 0 is summed into the total. The field, what it came to and what the absorb took
+    // stay in the blow (elem_raw_fine, elem_fine, elem_took) for the struck player's frame.
+    const auto player_field_fine = [&](std::size_t element, int field, int res) {
+        const int abs_pct = target.absorb_pct[element], abs_flat = target.absorb_flat[element];
+        const int field_fine = elemental_fine(field, target.mdr << 8, res, true, abs_pct, abs_flat);
+        blow.elem_raw_fine[element] = field;
+        blow.elem_fine[element] = field_fine;
+        blow.elem_took[element] = elemental_took(field, target.mdr << 8, res, true, abs_pct, abs_flat);
+        if (field_fine > 0) return field_fine;
+        under += field_fine;
         return 0;
     };
     // The stun: the skill's, else the gear's stat 66 x the share (FUN_0057b7d0: [0x11] when 0).
@@ -1213,20 +1221,22 @@ Blow player_blow(const Fighter& attacker, const Target& struck, int clvl, Rng& r
         return blow;
     }
     static constexpr int kRes[5] = { 2, 3, 4, 5, 1 };             // element -> Target::res index
-    int elem = conv > 0 && swing.conv_type != 3 ? elem_res(int(target.paired(conv) >> 8), target.res[std::size_t(kRes[swing.conv_type])]) : 0;
-    int marking = swing.conv_type != 4 ? elem : 0;                 // what FUN_0057ce30 sees: the record's fire / lightning / cold / poison, not magic (+0x20)
     // On a player the share and the gear's roll are one field: FUN_0057b420 writes the share in the record's fire /
     // lightning / cold (+0x10 / +0x1c / +0x24), FUN_0057b7d0 adds the gear's roll to it (FUN_0057a8e0 takes the field,
-    // 0x57b940..0x57b9b5), and FUN_0057c1e0 pairs and reduces each field once (MDR, then the resistance).
+    // 0x57b940..0x57b9b5) and the conversion last (its switch on +0x65: fire +0x10, lightning +0x1c, magic +0x20, cold
+    // +0x24), and FUN_0057c1e0 pairs and reduces each field once (MDR, the resistance, the absorb).
     const bool one_field = player && !swing.missile;
+    int elem = conv > 0 && swing.conv_type != 3 && !one_field ? elem_res(int(target.paired(conv) >> 8), target.res[std::size_t(kRes[swing.conv_type])]) : 0;
+    int marking = swing.conv_type != 4 ? elem : 0;                 // what FUN_0057ce30 sees: the record's fire / lightning / cold / poison, not magic (+0x20)
     const std::array<int, 3> share_fine = { mul_div(vengeance, swing.fire_pct, 100), mul_div(vengeance, swing.ltng_pct, 100), mul_div(vengeance, swing.cold_pct, 100) };
-    std::array<std::int64_t, 3> player_field{};                    // fire, lightning, cold before the pair, 256ths
+    std::array<std::int64_t, 5> player_field{};                    // fire, lightning, cold, -, magic before the pair, 256ths
     if (one_field) {
-        for (std::size_t element = 0; element < player_field.size(); ++element) player_field[element] = share_fine[element];
+        for (std::size_t element = 0; element < share_fine.size(); ++element) player_field[element] = share_fine[element];
     } else {
         for (std::size_t element = 0; element < share_fine.size(); ++element) {
             if (share_fine[element] <= 0) continue;
-            const int dealt = elem_res_fine(int(target.paired(share_fine[element])), target.res[std::size_t(kRes[element])]);
+            const int share_field = int(target.paired(share_fine[element])), share_res = target.res[std::size_t(kRes[element])];
+            const int dealt = player ? player_field_fine(element, share_field, share_res) : resisted_fine(share_field, share_res);
             elem += dealt >> 8;
             blow.frac += dealt & 255;
             marking += dealt;                                    // a share under a point marks too (FUN_0057ce30 sees the field)
@@ -1278,11 +1288,7 @@ Blow player_blow(const Fighter& attacker, const Target& struck, int clvl, Rng& r
                 if (resisted_fine(element_fine, res) > 0) ++marking;   // the record's poison field (a frame, 256ths) marks as the others
                 continue;
             }
-            const int resisted_element = elem_res_fine(element_fine, res);
-            if (player) {
-                blow.elem_raw_fine[element] = element_fine;
-                blow.elem_fine[element] = elemental_fine(element_fine, target.mdr << 8, res, true);
-            }
+            const int resisted_element = player ? player_field_fine(element, element_fine, res) : resisted_fine(element_fine, res);
             elem += resisted_element >> 8;
             blow.frac += resisted_element & 255;
             if (element != 4 && resisted_element > 0) ++marking;
@@ -1298,15 +1304,8 @@ Blow player_blow(const Fighter& attacker, const Target& struck, int clvl, Rng& r
         const int element_roll = physical_rng.range(elo, ehi);
         if (element == 2 && element_roll > 0) blow.chill_ticks = std::max(blow.chill_ticks, resisted(fighter.cold_len, target.res[4]));   // the length less cold resist too (FUN_0057c1e0)
         // On a player each field stays in 256ths through the pair's 17 % and the reduction (FUN_0057c1e0), the part under a point in `frac`.
-        if (one_field && element < 3) {
+        if (one_field && element != 3) {
             player_field[std::size_t(element)] += std::int64_t(element_roll) << 8;
-            continue;
-        }
-        if (player && element != 3) {
-            const int dealt = elem_res_fine(int(target.paired(std::int64_t(element_roll) << 8)), target.res[std::size_t(kRes[element])]);
-            elem += dealt >> 8;
-            blow.frac += dealt & 255;
-            if (element != 4) marking += dealt;
             continue;
         }
         const int element_damage = resisted(int(target.paired(element_roll)), target.res[std::size_t(kRes[element])]);
@@ -1314,12 +1313,13 @@ Blow player_blow(const Fighter& attacker, const Target& struck, int clvl, Rng& r
         elem += element_damage;
         if (element != 4) marking += element_damage;
     }
+    if (one_field && conv > 0 && swing.conv_type != 3) player_field[std::size_t(swing.conv_type)] += conv;
     for (std::size_t element = 0; element < player_field.size() && one_field; ++element) {
         if (player_field[element] <= 0) continue;
-        const int dealt = elem_res_fine(int(target.paired(player_field[element])), target.res[std::size_t(kRes[element])]);
+        const int dealt = player_field_fine(element, int(target.paired(player_field[element])), target.res[std::size_t(kRes[element])]);
         elem += dealt >> 8;
         blow.frac += dealt & 255;
-        marking += dealt;
+        if (element != 4) marking += dealt;
         if (element == 2 && share_fine[2] > 0 && dealt > 0) blow.chill_ticks = std::max(blow.chill_ticks, resisted(std::max(swing.cold_len, 1), target.res[4]));
     }
     if (conv > 0 && swing.conv_type == 3) {

@@ -139,7 +139,7 @@ int main() try {
             auto again = fresh("guidedarrow", skill_of(*data, "Guided Arrow"));
             again.target = missile.target;
             static_cast<void>(fight.player_missile_hits(again, struck, when));   // spent or not, the blow is what's checked
-            for (const auto& [taken, striker] : struck.player_blows) landed = landed || taken.hit;
+            for (const auto& blow : struck.player_blows) landed = landed || blow.taken.hit;
             struck.player_blows.clear();
         }
         assert(landed);
@@ -153,7 +153,7 @@ int main() try {
         missile.min = missile.max = 5;
         missile.attack_rating = 100000;
         const bool spent = fight.player_missile_hits(missile, struck, 1300);
-        assert(spent && !struck.player_blows.empty() && struck.player_blows[0].second == attacker.id);
+        assert(spent && !struck.player_blows.empty() && struck.player_blows[0].striker == attacker.id);
         struck.player_blows.clear();
     }
 

@@ -382,6 +382,9 @@ struct Target {
     // fire, lightning, cold and magic before their percents, a field left under 0 summed into the total.
     int def_melee = 0, def_missile = 0, weapon_block = 0, dodge = 0, avoid = 0, evade = 0;
     int dr_flat = 0, mdr = 0;                       // whole points
+    // Its gear's absorb (stats 142..149) by element (fire, lightning, cold, -, magic): FUN_0057c1e0 -> FUN_0057bf10
+    // takes it off each field after the resistance, whatever struck it (Fighter::absorb_pct / absorb_flat).
+    std::array<int, 5> absorb_pct{}, absorb_flat{};
     bool moving = false, running = false;
     [[nodiscard]] std::int64_t paired(std::int64_t field) const { return field > 0 && pair_pct != 100 ? field * pair_pct / 100 : field; }
 };
@@ -418,6 +421,7 @@ struct Blow {
     // of that element joins the field before its one reduction.
     std::array<int, 5> elem_raw_fine{ -1, -1, -1, -1, -1 };
     std::array<int, 5> elem_fine{};
+    std::array<int, 5> elem_took{};      // a blow on a player: what its gear's absorb took off each field (elemental_took), 256ths
     int crush_fine = 0;                  // the Crushing Blow's share of `damage` and `frac`, 256ths: not in the record's total (+0x4c), so not in the get-hit's size
     std::optional<int> sum;              // a blow on a player: the record's total (+0x4c) in 256ths before the clamp, the crush not in it
     int frac = 0;                        // 256ths of a point the physical (a blow's fine value after resistance) and a missile's element dealt beyond `damage`; may pass 255 (game.exe keeps life in 256ths)
