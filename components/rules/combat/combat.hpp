@@ -409,6 +409,11 @@ struct Blow {
     bool soft = false;                   // result flag 0x4000: the struck monster's event 4, as a soft hit (FUN_0057cee0)
     int phys_fine = 0;                   // the physical after resistance, in 256ths (the record's +8 field)
     int phys_raw_fine = -1;              // a blow on a player: the record's +8 before FUN_0057bf80's reduction (after the pair's 17 %), 256ths; -1 not kept
+    // A missile's blow on a player: each element's field (fire, lightning, cold, poison, magic) before the reduction (after
+    // the pair), 256ths, -1 not kept; and what it came to (MDR, then the resistance; under 0 kept), so a skill row's roll
+    // of that element joins the field before its one reduction.
+    std::array<int, 5> elem_raw_fine{ -1, -1, -1, -1, -1 };
+    std::array<int, 5> elem_fine{};
     int crush_fine = 0;                  // the Crushing Blow's share of `damage` and `frac`, 256ths: not in the record's total (+0x4c), so not in the get-hit's size
     std::optional<int> sum;              // a blow on a player: the record's total (+0x4c) in 256ths before the clamp, the crush not in it
     int frac = 0;                        // 256ths of a point the physical (a blow's fine value after resistance) and a missile's element dealt beyond `damage`; may pass 255 (game.exe keeps life in 256ths)
