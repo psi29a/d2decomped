@@ -377,8 +377,8 @@ column list given); d2d reads the same files with its own loaders.
 | `FUN_0066a270` | `stub_66a270` | Returns. Only caller `FUN_00619300` | no counterpart (empty) |
 | `FUN_0066a280` | `stub_66a280` | Returns. Only caller `d2d_tables_unload_all` | no counterpart (empty) |
 | `FUN_0066ab70` | `level_rooms_set_8` | Fastcall (level, value): every room on its list (`+0x4c`, next `+4`) gets `+8` = value. Only caller `FUN_00619560` | not compared |
-| `FUN_0066ab90` | `room_neighbours_flag_a` | Fastcall (level, room): for the room's entry, its list at `+0x14` loses flag 8 and its list at `+0xc` gains it. Only caller `FUN_0061ac50` | not compared |
-| `FUN_0066abe0` | `room_neighbours_flag_b` | As `room_neighbours_flag_a` with the lists swapped. Only caller `FUN_0061ac90` | not compared |
+| `FUN_0066ab90` | `room_neighbours_flag_a` | Fastcall (level, room): the first entry on the level's list (`+0x4c`, next `+4`) whose `+0x10` record's `+0` is the room: each node of its list at `+0x14` (next `+0x20`) loses flag 8 in its `+0x14`, then each node of its list at `+0xc` gains it; nothing when the `+0x14` list is empty (`0x66abab`). Only caller `FUN_0061ac50` | not compared |
+| `FUN_0066abe0` | `room_neighbours_flag_b` | As `room_neighbours_flag_a` with the lists swapped: nothing when the `+0xc` list is empty. Only caller `FUN_0061ac90` | not compared |
 | `FUN_0067f6f0` | `outdoor_presets_a` | `FUN_0067f470` with seven preset ids (0x18b, 0x19b, 0x191, 0x192, 0x18f, 0x18e, 0x193), mode 0. Only caller `FUN_0067f980` | not compared: d2d places outdoor presets (components/drlg/outdoor.hpp:1040) |
 | `FUN_0067f740` | `outdoor_presets_b` | 0x18b, 0x19b, 0x190, 0x18e (mode 0) and 0x194..0x197 (mode 1). Same caller | not compared (as `outdoor_presets_a`) |
 | `FUN_0067f7d0` | `outdoor_presets_c` | 0x19b, 0x18f, 0x18e, 0x193 (mode 0), then 0x18b twice (mode 1). Same caller | not compared (as `outdoor_presets_a`) |
