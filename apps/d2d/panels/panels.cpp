@@ -442,7 +442,7 @@ void draw_hud(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const 
         auto* pixel = framebuffer.data() + (std::size_t(y) * kScreenWidth + std::size_t(x)) * 4;
         pixel[0] = red; pixel[1] = green; pixel[2] = blue;
     };
-    constexpr std::array<std::uint8_t, 3> kWhite{ 255, 255, 255 }, kBlue{ 105, 105, 255 };
+    constexpr int kWhite = game::kTextWhite, kBlue = game::kTextBlue;   // text colours 0 and 3
     std::vector<HudHover> hovers;   // drawn over the bars, or later in the frame (Hud::hovers)
     auto over = [&](int left, int top, int right, int bottom) { return mouse_x >= left && mouse_x <= right && mouse_y >= top && mouse_y <= bottom; };
     // Experience: the level's share of 119 px.
@@ -1131,7 +1131,7 @@ void draw_waypoints(std::vector<std::uint8_t>& framebuffer, const Scene& scene, 
     if (mouse_x - (kCharPanelX + 0x111) >= 0 && mouse_x - (kCharPanelX + 0x111) < 0x24 && mouse_y - 0x183 - 60 >= 0 && mouse_y - 0x183 - 60 < 0x22) {
         const auto cancel = string_id(scene, 0x1022);
         const int width = scene.font.measure(cancel);
-        draw_hover_text(framebuffer, scene, { { cancel, kTxtWhite } }, kCharPanelX + 0x126 - width / 2, kCharPanelX + 0x126 + width / 2, 0x183 + 60, 0x172 + 60);
+        draw_hover_text(framebuffer, scene, { { cancel, kTextWhite } }, kCharPanelX + 0x126 - width / 2, kCharPanelX + 0x126 + width / 2, 0x183 + 60, 0x172 + 60);
     }
 }
 
@@ -1267,7 +1267,7 @@ bool draw_quest_log(std::vector<std::uint8_t>& framebuffer, const Scene& scene, 
     // The buttons' hover texts (FUN_00502280, centred, bottom 0x5f above the panel's).
     if (const int button = quest_button_at(mouse_x, mouse_y); button) {
         const int centre = panel_x + (button == 1 ? 0x128 : 0xf1), hover_bottom = panel_y + 480 - 0x5f;
-        draw_hover_text(framebuffer, scene, { { string_id(scene, button == 1 ? 0x1030 : 0xe88), kTxtWhite } }, centre, centre, hover_bottom, hover_bottom);
+        draw_hover_text(framebuffer, scene, { { string_id(scene, button == 1 ? 0x1030 : 0xe88), kTextWhite } }, centre, centre, hover_bottom, hover_bottom);
     }
     if (!sel) return sound;
     quest_log.touch_notice.review(sel->quest);

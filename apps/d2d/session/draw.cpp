@@ -567,7 +567,7 @@ auto ClientSession::draw_view(std::vector<std::uint8_t>& framebuffer, std::vecto
                             tip += bound;
                         }
                 const int bottom = int(kScreenHeight) - 0x32 - 0x1a;
-                draw_hover_text(framebuffer, *scene, { { std::move(tip), kTxtWhite } }, button_x - 3, button_x - 3, bottom, bottom);
+                draw_hover_text(framebuffer, *scene, { { std::move(tip), kTextWhite } }, button_x - 3, button_x - 3, bottom, bottom);
             }
         draw_kept_hover(framebuffer, *scene, item_tip);   // over the panels' gold and close buttons and the stash (FUN_00503000)
         draw_hud_hovers(framebuffer, *scene, hud_hovers);
@@ -999,7 +999,7 @@ auto ClientSession::draw_portraits(std::vector<std::uint8_t>& framebuffer, bool 
         const std::string key_name = key == keys::kNone ? std::string{} : id ? string_id(*scene, id) : std::string(1, char(key & 0xff));
         auto open = string_id(*scene, 0x58a3);
         if (const auto spot = open.find("%s"); spot != std::string::npos) open.replace(spot, 2, key_name);
-        draw_hover_text(framebuffer, *scene, { { string_id(*scene, 0x58a2), kTxtWhite }, { std::move(open), kTxtWhite } }, merc_portrait_x, merc_portrait_x,
+        draw_hover_text(framebuffer, *scene, { { string_id(*scene, 0x58a2), kTextWhite }, { std::move(open), kTextWhite } }, merc_portrait_x, merc_portrait_x,
                         merc_portrait_y + 0x24, merc_portrait_y + 0x24);
     }
 }

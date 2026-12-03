@@ -11,6 +11,7 @@
 #include <case_input.hpp>
 #include <character.hpp>
 #include <character_store.hpp>
+#include <colour_text.hpp>
 #include <combat.hpp>
 #include <cues.hpp>
 #include <d2s.hpp>
@@ -1630,7 +1631,7 @@ int main(int argc, char** argv) try {
         // +50% defense: the number blue after "Defense: ".
         cap.props.push_back({ .stat = 16, .value = 50 });
         const auto cap_lines = item_lines(*data, cap, 1, &amazon);
-        assert(cap_lines[1].text == "Defense: 4" && cap_lines[1].split == 9 && cap_lines[1].tail == kTxtBlue);
+        assert(cap_lines[1].text == "Defense: " + d2d::tbl::colour_code(kTextBlue) + "4" && cap_lines[1].colour == kTextWhite);
         std::printf("OK: hover text of a short sword and a cap\n");
         // Holy Shield (FUN_00485be0 / FUN_00485d40): skill 0x75's dm56 on a
         // shield's block, and its MinDam..MaxDam on smite. Boots stay put.

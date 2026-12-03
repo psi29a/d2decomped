@@ -47,20 +47,20 @@ int main() try {
     assert(lines.size() >= 5);
     const auto tail = lines.end() - 5;
     assert(tail[0].text.empty());
-    assert(tail[1].text == "Civerb's Vestments" && tail[1].rgb == kTxtGold);
-    assert(tail[2].text == "Civerb's Cudgel" && tail[2].rgb == kTxtRed);
-    assert(tail[3].text == "Civerb's Icon" && tail[3].rgb == kTxtGreen);
-    assert(tail[4].text == "Civerb's Ward" && tail[4].rgb == kTxtGreen);
+    assert(tail[1].text == "Civerb's Vestments" && tail[1].colour == kTextGold);
+    assert(tail[2].text == "Civerb's Cudgel" && tail[2].colour == kTextRed);
+    assert(tail[3].text == "Civerb's Icon" && tail[3].colour == kTextGreen);
+    assert(tail[4].text == "Civerb's Ward" && tail[4].colour == kTextGreen);
     // The Icon worn too: the set's 2a shows in gold between two blanks.
     owned[1].location = d2s::item_location::kEquipped; owned[1].slot = d2s::body_location::kNeck; owned[1].panel = 0;
     const auto worn = item_lines(*data, owned[0], 30, nullptr, &owned);
     assert(worn.size() >= 7);
     const auto gold = worn.end() - 7;
-    assert(gold[0].text.empty() && gold[1].rgb == kTxtGold && !gold[1].text.empty() && gold[2].text.empty());
+    assert(gold[0].text.empty() && gold[1].colour == kTextGold && !gold[1].text.empty() && gold[2].text.empty());
     assert(gold[3].text == "Civerb's Vestments");
     // Not worn (in the stash), its set's bonuses don't show; no owner, every member is red.
     const auto stashed = item_lines(*data, piece("amu", 1), 30);
-    assert(stashed.back().text == "Civerb's Ward" && stashed.back().rgb == kTxtRed);
+    assert(stashed.back().text == "Civerb's Ward" && stashed.back().colour == kTextRed);
     std::printf("set tooltip: ok\n");
     return 0;
 } catch (const std::exception& error) {
