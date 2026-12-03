@@ -125,10 +125,13 @@ auto HellforgeQuest::said(QuestBits& quest_bits, int npc, int string, int player
     return out;
 }
 
+// The Hellforge used (FUN_005b5c10). At mode 0 without the soulstone the player says they can't
+// (FUN_00553380) and an open record still at 0 moves to 1 (0x5b5eac), Cain's "!" with it.
 auto HellforgeQuest::operate(QuestBits& quest_bits, bool stone, bool hammer_in_hand) -> Struck {
     Struck out;
     if (quest::bit(quest_bits, kQuest, 0) || quest::bit(quest_bits, kQuest, 1)) return out;
     if (forge_mode == 0 && stone) { forge_mode = 2; log = 3; news = true; out.takes_stone = true; return out; }
+    if (forge_mode == 0) { if (open && state == 0) quest::state_to(state, 1); return out; }
     if (forge_mode != 2 || !hammer_in_hand || ++blows < kBlows) return out;
     forge_mode = 3; quest::state_to(state, 4); log = 13; news = true;
     quest::set(quest_bits, kQuest, 13); quest::set(quest_bits, kQuest, 1);
