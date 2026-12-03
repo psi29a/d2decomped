@@ -2,7 +2,8 @@
 // test-links: game
 // Hover text read as game.exe reads its string (text_lines): the last line
 // on top, a colour carrying on to the lines above until the next code, any
-// number of codes a line.
+// number of codes a line. FUN_0048be80's name formats (item_format): "%0"..
+// each argument in turn, a translation's "a0n1:" grammar part.
 
 #include <colour_text.hpp>
 #include <item_text.hpp>
@@ -32,6 +33,16 @@ int main() try {
     add_price_line(priced, "Cost: 5");
     assert(priced.front().colour == 11);
 
+    // The formats: each argument replaces the first of its number.
+    assert(item_format("%0 %1 %2", { "Jagged", "Short Sword", "of Frost" }) == "Jagged Short Sword of Frost");
+    assert(item_format("%0 %1 %2", { "", "Short Sword", "of Frost" }) == " Short Sword of Frost");
+    assert(item_format("%1 %0", { "Superior", "Axe" }) == "Axe Superior");
+    assert(item_format("%0 %0", { "a", "b" }) == "a %0");
+    // The grammar part: the noun's gender picks the adjective's form; the noun loses its tag.
+    assert(item_format("a0n1:%0 %1", { "[ms]Grand[fs]Grande", "[fs]Epee" }) == "Grande Epee");
+    assert(item_format("a0n1:%0 %1", { "[ms]Grand[fs]Grande", "Bouclier" }) == "Grand Bouclier");   // no tag: [ms]
+    assert(item_format("n0:%0", { "[fs]Epee" }) == "Epee");
+    assert(item_format("a0:%0", { "[ms]Grand[fs]Grande" }) == "Grand");
     std::printf("hover codes: ok\n");
     return 0;
 } catch (const std::exception& error) {

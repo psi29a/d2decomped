@@ -821,9 +821,10 @@ auto ClientSession::net_overlay() -> void {
                 shown.gold = lying.gold;
                 shown.now_ms = world_ms;
                 if (lying.item.code == "gld") shown.label = std::to_string(lying.gold) + " Gold";
-                else if (const auto lines = item_lines(*scene, lying.item, int(character.stats.get(d2d::d2s::kLevel))); !lines.empty()) {
-                    shown.label = d2d::tbl::colour_code(lines[0].colour) + lines[0].text;
-                    shown.rgb = d2d::game::text_rgb(lines[0].colour);
+                else {
+                    const auto label = item_label(*scene, lying.item, character.header.active_difficulty());
+                    shown.label = d2d::tbl::colour_code(label.colour) + label.text;
+                    shown.rgb = d2d::game::text_rgb(label.colour);
                 }
             }
             shown.x = cell_x(float(lying.x));

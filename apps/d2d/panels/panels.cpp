@@ -193,7 +193,9 @@ void draw_inventory(std::vector<std::uint8_t>& framebuffer, const Scene& scene, 
                      hover_box[1] + (hover_box[3] - height * layout.box_h) / 2, pal);
     }
     if (hover) {
-        auto lines = item_lines(scene, *hover, wearer ? wearer->lvl : 1, wearer, &items);
+        // An NPC's store open (its sell price set), and the game's difficulty: where the hover is read.
+        const d2d::game::HoverPlace place{ header ? header->active_difficulty() : 0, price && *price, false };
+        auto lines = item_lines(scene, *hover, wearer ? wearer->lvl : 1, wearer, &items, place);
         if (price && *price) add_price_line(lines, (*price)(*hover));
         hover_text_or_keep(tip, framebuffer, scene, std::move(lines), hover_box[0], hover_box[0] + hover_box[2],
                            hover_box[1] + hover_box[3], hover_box[1]);
@@ -633,7 +635,8 @@ bool transmute_at(const Scene& scene, int mouse_x, int mouse_y) {
 
 void draw_storage(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const std::vector<d2d::d2s::Item>& items,
                   const d2d::dc6::Sprite& art, const Scene::InvLayout& layout, int panel,
-                  int mouse_x, int mouse_y, const d2d::rules::Wearer* wearer, bool transmute_down, KeptHover* tip) {
+                  int mouse_x, int mouse_y, const d2d::rules::Wearer* wearer, bool transmute_down, KeptHover* tip,
+                  const d2d::game::HoverPlace& place) {
     const auto& pal = scene.act_pal.entries().empty() ? scene.pal : scene.act_pal;
     if (panel == d2d::d2s::item_panel::kStash) {
         for (std::uint32_t quarter = 0; quarter < 4 && quarter < art.frames_per_direction(); ++quarter) {
@@ -666,7 +669,7 @@ void draw_storage(std::vector<std::uint8_t>& framebuffer, const Scene& scene, co
         blit_sprite(framebuffer, frame, pal, kCharPanelX + 0x90, cube_bottom(scene) - 0xbc - int(frame.height) + 1);
     }
     if (hover) draw_sockets(framebuffer, scene, *hover, layout.box_w, layout.box_h, hover_box[0], hover_box[1], pal);
-    if (hover) hover_text_or_keep(tip, framebuffer, scene, item_lines(scene, *hover, wearer ? wearer->lvl : 1, wearer, panel < 100 ? &items : nullptr), hover_box[0], hover_box[0] + hover_box[2], hover_box[1] + hover_box[3], hover_box[1]);
+    if (hover) hover_text_or_keep(tip, framebuffer, scene, item_lines(scene, *hover, wearer ? wearer->lvl : 1, wearer, panel < 100 ? &items : nullptr, place), hover_box[0], hover_box[0] + hover_box[2], hover_box[1] + hover_box[3], hover_box[1]);
 }
 
 namespace {
@@ -705,8 +708,10 @@ void draw_trade(std::vector<std::uint8_t>& framebuffer, const Scene& scene, int 
         centred(kTradeNo, state == 2 ? "Decline" : "Cancel");
         return;
     }
-    draw_storage(framebuffer, scene, theirs, scene.trade_panel, scene.trade_layout[0], 100, mouse_x, mouse_y, wearer);
-    draw_storage(framebuffer, scene, ours, d2d::dc6::Sprite{}, scene.trade_layout[1], 101, mouse_x, mouse_y, wearer);
+    // The trade panel is open (0x7bcbf0 0xb): no "Right Click to Open" under the Horadric Cube.
+    const d2d::game::HoverPlace trading{ 0, true, false };
+    draw_storage(framebuffer, scene, theirs, scene.trade_panel, scene.trade_layout[0], 100, mouse_x, mouse_y, wearer, false, nullptr, trading);
+    draw_storage(framebuffer, scene, ours, d2d::dc6::Sprite{}, scene.trade_layout[1], 101, mouse_x, mouse_y, wearer, false, nullptr, trading);
     // The buttons (the trade draw after the panel, 0x48fb20): buysellbtn
     // frame 0x10 (0x11 once accepted) for ours at x+0xdf and theirs at
     // x+0x113 bottom 0x116 up from the panel's foot; cancel 10 at x+0x113;

@@ -255,7 +255,7 @@ std::array<int, 4> grid_rect(const Scene& scene, const Scene::InvLayout& layout,
 void draw_storage(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const std::vector<d2d::d2s::Item>& items,
                   const d2d::dc6::Sprite& art, const Scene::InvLayout& layout, int panel,
                   int mouse_x, int mouse_y, const d2d::rules::Wearer* wearer, bool transmute_down = false,
-                  KeptHover* tip = nullptr);    // as draw_inventory's
+                  KeptHover* tip = nullptr, const d2d::game::HoverPlace& place = {});    // as draw_inventory's
 // Over the Cube's Transmute button (FUN_0048a000)?
 bool transmute_at(const Scene& scene, int mouse_x, int mouse_y);
 

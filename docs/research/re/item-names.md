@@ -50,7 +50,7 @@ below it, so the call order is bottom to top. Top line first (d2d
 
 | Line | Function | String | Shown when / colour |
 |---|---|---|---|
-| name | `FUN_0048c060` | — | quality colour (as before) |
+| name | `FUN_0048c060` | — | the name's colour (below); a quest item's own code inside it |
 | 'rune letters' | `FUN_00486670` | 20506 RuneQuote `'` each side, then 3998 newline | an item that takes sockets (items +0x137, `FUN_00629900`), runeword or not: each socketed item of type 0x4a (rune) whose items +0xf0 names a gems.txt row (`FUN_006372c0`, 0xc0-byte rows) adds that row's letter (+0x20, up to 6 chars), in the item's inventory list order (`FUN_0063b2c0` / `FUN_0063dfa0`); no rune, no line. It sets no colour of its own; `FUN_0048dd90` gives it one as it joins it: `FUN_004521c0(buffer, 4)` (EDX 4 at 0x48ebac) puts colour code 4 (gold) in front, where the other helpers' buffers get 0 (white). Its buffer (ebp-0x2434) is the last one `FUN_0048dd90` adds to the bottom-up string before the name's (0x48ebb1; the helpers fill their own buffers, joined at 0x48ea21..0x48ebc4), so it shows just under the name, in gold |
 | Defense: N | `FUN_00485ee0` | 3461 | armor, total > 0; N blue when ≠ base |
 | Chance to Block: N% | `FUN_00485be0` | 11018, `"%d%%"` 0x6d9bec | shields: block column + stat 20 + class BlockFactor; Holy Shield (state 0x65, skill 0x75) adds dm56 (`FUN_00645c10`, Param5/Param6) before the cap of 75; blue over the column |
@@ -77,17 +77,59 @@ front of the name's buffer (ebp-0x3c34) with `FUN_004521c0` at 0x48ebf7. By
 quality (`FUN_00627e70`, jump table 0x48edd8): 4 magic 3 (blue), 5 set 2
 (green), 6 rare 9 (yellow), 7 unique 4 (gold), 8 crafted 8 (orange), 9
 tempered 10; any other quality 5 (grey) when socketed (flag 0x800, 0x48e87d)
-or ethereal (0x400000, 0x48e89c), else 0 (white). Then (0x48e9b0..0x48ea15)
-it is 8 (orange) when the items.txt code (+0x80) is `ceh` `bet` `tes` `fed`
-(the essences), `toa` (Token of Absolution), `dhn` `bey` `mbr` (the organs),
-`pk1` `pk2` `pk3` (the keys), or the item is of itemtype 0x4a (rune,
-`FUN_00629bb0`), whatever its quality. Last, item flag 0x100 makes it 1 (red,
-0x48ebe7). The floor label (`FUN_004527d0`, UI\ui.cpp) maps quality the same
-way, then puts 4 (gold) on a quest item (items.txt +0x12a, not `leg `), then
-the same orange list. d2d: `item_lines` gives the orange (test_orange_names,
-cited from the asm, no oracle run). Not ported: the red flag, the floor
-label's quest gold. Not traced: the flag-0x10 branch at 0x48e8b2 that can
-set `[ebp-4]` to 0.
+or ethereal (0x400000, 0x48e89c), else 0 (white). An unidentified item (flag
+0x10 clear, 0x48e8b2) while an NPC's store panel is open (`0x7bcbf0` 1..9)
+and `0x721e38` is 0 is 0 (white): `FUN_004873a0` sets `0x721e38` to 1 for
+the player's own panels and to 0 only over the NPC's grid, so this is an item
+on the shelf. Then (0x48e9b0..0x48ea15) it is 8 (orange) when the items.txt
+code (+0x80) is `ceh` `bet` `tes` `fed` (the essences), `toa` (Token of
+Absolution), `dhn` `bey` `mbr` (the organs), `pk1` `pk2` `pk3` (the keys), or
+the item is of itemtype 0x4a (rune, `FUN_00629bb0`), whatever its quality.
+Last, item flag 0x100 (broken) makes it 1 (red, 0x48ebe7). An identified set
+item goes to `FUN_0048d1d0` first (0x48e1c4) and takes none of these.
+
+The name itself (`FUN_0048c060`) ends (0x48cb0b..0x48ce6d) with a quest
+item's own code in front of its text: an items.txt quest item (+0x12a) that
+checks its difficulty (+0x12b) and whose stat 0x164 (the difficulty it was
+made in; `FUN_00625480` gives 0 without it) is below the game's
+(`FUN_0044dcd0`) gets code 1 (red, 0x48cb4b); any other quest item but
+Wirt's Leg (`leg `) code 4 (gold, 0x48ce68). That code comes after the outer
+one, so a quest item's name is gold (or red) whatever its quality, orange
+list or broken flag. Then, for a quest item, `FUN_0048dd90` (0x48ec3f): with
+no NPC panel open (`0x7bcbf0` 0) and the item stored (item +0x10, its mode,
+0), the Horadric Cube (`box `) adds "Right Click to Open" (0x89c) and the
+deciphered Bark Scroll (`bkd `) "Right Click to Read" (0x89d) under the rest,
+then the whole string gets code 4 in front (0x48ece5), so that line is gold.
+
+The floor label (`FUN_004527d0`, UI\ui.cpp) maps quality the same way, then
+puts 4 (gold) on a quest item (items.txt +0x12a, not `leg `), then the same
+orange list; no shelf, no broken red. Its text is `FUN_0048c060`'s, so the
+quest code is in it too. d2d: `item_lines` (`HoverPlace`: the difficulty, a
+store open, the item on the shelf) and `item_label` (test_item_name_colours,
+test_orange_names; cited from the asm, no oracle run).
+
+**The name's text** (`FUN_0048c060`). A runeword (flag 0x4000000, 0x48c0c5)
+comes first; an unidentified item (flag 0x10 clear, 0x48c1ea) shows its base
+name. Otherwise by quality, each through `FUN_0048be80` with a format string
+(0x48c23e..0x48cde8): low quality LowqualityFormat (0x6b0) of its
+LowQualityItems name and the base; a normal socketed item (0x800) whose
+inventory holds an item (`FUN_0063cd60`, inventory +0x28), not a scroll,
+book, ear or body part (types 0x16, 0x12, 7, 0x28), GemmedNormalName (0x6b3)
+of "Gemmed" (0x6c0) and the base (0x48c4be); superior HiqualityFormat (0x6af)
+of "Superior" (0x6bf) and the base; magic MagicFormat (0x6b2) of the prefix,
+the base and the suffix, an empty prefix leaving its space; rare and crafted
+RareFormat (0x6b6) of the two names over the base. `FUN_0048be80` (out,
+format, args..., 0): a ':' in the format (`FUN_005266c0`) ends a grammar part
+in which 'a' and 'n', each followed by an argument's number, name an
+adjective and a noun. With both, a noun starting with '[' gives its first
+four units as the gender tag and loses them ("[ms]" otherwise), and an
+adjective starting with '[' becomes its form after that tag up to the next
+'[' (`FUN_0048be00`); a noun alone loses its first four units; an adjective
+alone takes its "[ms]" form. The format is then the text after the ':'.
+Each argument in turn replaces the first "%<its number>" (`FUN_004834e0`).
+d2d: `item_format` (test_hover_codes). Not ported: `FUN_004834a0` (the base
+and unique names after a gender tag), the ear and body part names, the
+"(name)" of an affix with no string id.
 
 **A set item** (`FUN_0048d1d0`, UI\inv.cpp; `FUN_0048dd90` hands it an
 identified quality-5 item, 0x48d1c4): its own lines as above, then, appended

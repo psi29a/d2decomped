@@ -409,7 +409,7 @@ void render_ingame(std::vector<std::uint8_t>& framebuffer,
                 const int box_w = walk[label.item].text_w + 8;
                 const int box_left = std::clamp(label.rect.left, 0, std::max(world_w - box_w, 0));
                 const int box_bottom = std::min(std::max(label.rect.bottom + 2, text_h), int(kScreenHeight) - 0x1f);
-                // The label's text starts in its colour's code (game::Loot::place); lit, it's white up to any code of the name's own.
+                // The label's text starts in its colour's code (game::item_label); lit, it's white up to any code of the name's own.
                 const std::string_view label_text = *unit->name;
                 const std::string_view lead = label_text.starts_with(d2d::tbl::kColourLead) ? d2d::tbl::first_units(label_text, 3) : std::string_view{};
                 name_boxes.push_back({ { box_left, box_bottom - text_h, box_left + box_w, box_bottom }, label.lit ? 5 : 1,
@@ -529,13 +529,14 @@ void render_ingame(std::vector<std::uint8_t>& framebuffer,
         else                                 { draw_store_panel(); draw_inventory_panel(); }
         if (stash) {
             const int expansion_index = stash_expansion ? 1 : 0;
+            const d2d::game::HoverPlace storage_place{ hud.header ? hud.header->active_difficulty() : 0 };
             if (cube_open)
                 draw_storage(framebuffer, scene, *stash, scene.cube_panel, scene.cube_layout, d2d::d2s::item_panel::kCube, mouse_x, mouse_y,
-                             hover_wearer, cube_open == 2, hud.item_tip);
+                             hover_wearer, cube_open == 2, hud.item_tip, storage_place);
             else
             {
                 draw_storage(framebuffer, scene, *stash, scene.stash_panel[std::size_t(expansion_index)], scene.stash_layout[std::size_t(expansion_index)], d2d::d2s::item_panel::kStash,
-                             mouse_x, mouse_y, hover_wearer, false, hud.item_tip);
+                             mouse_x, mouse_y, hover_wearer, false, hud.item_tip, storage_place);
                 if (hud_stats) draw_stash_gold(framebuffer, scene, *hud_stats, mouse_x, mouse_y, stash_expansion);
             }
         }

@@ -13,6 +13,7 @@
 #include <item_price.hpp>
 #include <rules.hpp>
 #include <skills.hpp>
+#include <text_units.hpp>
 #include <wear.hpp>
 
 #include <algorithm>
@@ -244,6 +245,64 @@ void add_price_line(std::vector<TextLine>& lines, std::string text) {
     lines.insert(lines.begin(), TextLine{ std::move(text), colour });
 }
 
+namespace {
+
+// The units of `text` after its first `count`.
+std::string after_units(std::string_view text, std::size_t count) {
+    return std::string(text.substr(d2d::tbl::first_units(text, count).size()));
+}
+
+// FUN_0048be00: the form of `adjective` after `tag` ("[ms]"), up to the
+// next '['; unchanged without the tag.
+void adjective_form(std::string& adjective, std::string_view tag) {
+    const auto found = adjective.find(tag);
+    if (found == std::string::npos) return;
+    const std::string_view rest = std::string_view(adjective).substr(found + tag.size());
+    adjective = std::string(rest.substr(0, rest.find('[')));
+}
+
+}  // namespace
+
+// FUN_0048be80 (out, format, args..., 0). A ':' in the format ends its
+// grammar part: 'a' and 'n' before it, each followed by an argument's
+// number, are an adjective and a noun. A noun's first four units are its
+// gender ("[fs]"), cut off it (with no adjective, cut whatever they are);
+// the adjective takes that gender's form (FUN_0048be00, "[ms]" when the
+// noun has none). The text after the ':' is the format then. Then each
+// argument in turn replaces the first "%<its number>" (FUN_004834e0).
+std::string item_format(std::string_view format, std::vector<std::string> args) {
+    if (const auto colon = format.find(':'); colon != std::string_view::npos) {
+        const auto index_after = [&](char letter) {
+            const auto found = format.find(letter);
+            if (found == std::string_view::npos || found >= colon || found + 1 >= format.size()) return -1;
+            const int index = int(d2d::tbl::unit_at(format, found + 1).unit) - '0';
+            return index >= 0 && std::size_t(index) < args.size() ? index : -1;
+        };
+        const int adjective = index_after('a'), noun = index_after('n');
+        static constexpr std::string_view kMasculine = "[ms]";
+        if (adjective < 0) {
+            if (noun >= 0) args[std::size_t(noun)] = after_units(args[std::size_t(noun)], 4);
+        } else if (noun < 0) {
+            adjective_form(args[std::size_t(adjective)], kMasculine);
+        } else {
+            std::string tag(kMasculine);
+            auto& noun_text = args[std::size_t(noun)];
+            if (noun_text.starts_with('[')) {
+                tag = std::string(d2d::tbl::first_units(noun_text, 4));
+                noun_text = after_units(noun_text, 4);
+            }
+            if (args[std::size_t(adjective)].starts_with('[')) adjective_form(args[std::size_t(adjective)], tag);
+        }
+        format = format.substr(colon + 1);
+    }
+    std::string out(format);
+    for (std::size_t index = 0; index < args.size() && index < 10; ++index) {
+        const std::string mark{ '%', char('0' + index) };
+        if (const auto found = out.find(mark); found != std::string::npos) out.replace(found, mark.size(), args[index]);
+    }
+    return out;
+}
+
 int weapon_attack_frames(const GameData& game_data, const d2d::d2s::Item& item, int cls) {
     if (cls < 0 || cls >= 7) return 45;
     const auto desc = game_data.item_desc.find(item.code);
@@ -358,6 +417,85 @@ bool orange_item(const GameData& game_data, const d2d::d2s::Item& item) {
         || (info != game_data.rules.item_info.end() && d2d::rules::type_is(game_data.rules, info->second.type, "rune"));
 }
 
+// A quest item (Items +0x12a) sets its own name's colour (FUN_0048c060's
+// end, 0x48cb0b..0x48ce6d): red (1) when it checks its difficulty (+0x12b)
+// and was made in an easier one than the game's (stat 0x164 against
+// FUN_0044dcd0), else gold (4) unless it is Wirt's Leg. -1: none.
+int quest_colour(const GameData& game_data, const d2d::d2s::Item& item, int difficulty) {
+    const auto base = game_data.rules.item_base.find(item.code);
+    if (base == game_data.rules.item_base.end() || !base->second.quest) return -1;
+    // FUN_00625480: a stat the item hasn't is 0.
+    if (base->second.quest_diff && std::max(d2d::d2s::quest_difficulty_of(item), 0) < difficulty) return kTextRed;
+    return item.code == "leg" ? -1 : kTextGold;
+}
+
+// FUN_0048c060's name: game.exe's text (each line above the last), the
+// quest colour's code first.
+std::string name_text(const GameData& game_data, const d2d::d2s::Item& item, int difficulty) {
+    auto str = [&](std::string_view key) -> std::string {
+        if (key.empty()) return std::string{};
+        const std::optional<std::u16string_view> found = lookup_string(game_data, key);
+        return found ? u16_to_utf8(*found) : std::string(key);
+    };
+    auto name_at = [](const std::vector<std::string>& names, int index) -> std::string_view {
+        return index >= 0 && std::size_t(index) < names.size() ? std::string_view(names[std::size_t(index)]) : std::string_view{};
+    };
+    const auto& names = game_data.item_names;
+    const auto info = game_data.rules.item_info.find(item.code);
+    const std::string base = str(info != game_data.rules.item_info.end() && !info->second.namestr.empty()
+                                     ? std::string_view(info->second.namestr) : std::string_view(item.code));
+    const auto is_type = [&](std::string_view want) {
+        return info != game_data.rules.item_info.end() && d2d::rules::type_is(game_data.rules, info->second.type, want);
+    };
+    std::vector<std::string> parts;   // top first
+    auto two = [&](std::string name) {
+        if (!name.empty()) parts.push_back(std::move(name));
+        parts.push_back(base);
+    };
+    if (item.runeword) {
+        // Flag 0x4000000 (0x48c0c5) before all else; its name gold over the base.
+        const int rank = item.runeword_id == 2718 ? 48 - 27 : item.runeword_id - 27;   // 2718: Delirium's odd ID
+        parts = { d2d::tbl::colour_code(kTextGold) + str(name_at(names.runeword, rank)), base };
+    } else if (!item.identified) {
+        parts = { base };                                  // flag 0x10 clear (0x48c1ea): the base name
+    } else switch (item.quality) {
+        case 1: {                                          // LowqualityFormat (0x6b0): its LowQualityItems name, the base
+            static constexpr const char* kLow[] = { "Crude", "Cracked", "Damaged", "Low Quality" };
+            parts = { item_format(string_id(game_data, 0x6b0), { str(item.qsub >= 0 && item.qsub < 4 ? kLow[item.qsub] : ""), base }) };
+            break;
+        }
+        case 2:
+            // Flag 0x800 with an item inserted (FUN_0063cd60, the inventory's
+            // count), not a scroll, book, ear or body part:
+            // GemmedNormalName (0x6b3) of "Gemmed" (0x6c0) and the base (0x48c4be).
+            if (item.socketed && !item.socketed_items.empty() && !is_type("scro") && !is_type("book") && !is_type("play") && !is_type("body"))
+                parts = { item_format(string_id(game_data, 0x6b3), { string_id(game_data, 0x6c0), base }) };
+            else
+                parts = { base };
+            break;
+        case 3: parts = { item_format(string_id(game_data, 0x6af), { string_id(game_data, 0x6bf), base }) }; break;   // HiqualityFormat, "Superior"
+        case 4:                                            // MagicFormat (0x6b2): prefix, base, suffix (0x48cde8)
+            parts = { item_format(string_id(game_data, 0x6b2), { str(name_at(names.prefix, item.prefix)), base, str(name_at(names.suffix, item.suffix)) }) };
+            break;
+        case 5: two(str(name_at(names.set, item.set_id))); break;
+        case 7: two(str(name_at(names.unique, item.unique_id))); break;
+        case 6: case 8:                                    // RareFormat (0x6b6): its two names
+            two(item_format(string_id(game_data, 0x6b6), { str(name_at(names.rare_pre, item.rare1 - 156)), str(name_at(names.rare_suf, item.rare2 - 1)) }));
+            break;
+        default: parts = { base }; break;
+    }
+    if (item.personalized && !item.owner.empty()) parts.front() = item.owner + "'s " + parts.front();
+    // Bottom-up: the last part first. A part with "\n" in it (the Scroll of
+    // Resistance's "Right Click to Cast\nScroll of Resistance") is already so.
+    std::string text;
+    for (auto part = parts.rbegin(); part != parts.rend(); ++part) {
+        if (part != parts.rbegin()) text += '\n';
+        text += *part;
+    }
+    if (const int quest = quest_colour(game_data, item, difficulty); quest >= 0) text = d2d::tbl::colour_code(quest) + text;
+    return text;
+}
+
 // Hover segments, top first (each game.exe's text with its colour), as
 // FUN_0048dd90 joins them: the last one first, each after its colour's
 // code (FUN_004521c0; an empty one gets none), then read as one string.
@@ -372,8 +510,20 @@ std::vector<TextLine> join_segments(const std::vector<TextLine>& segments) {
 
 }  // namespace
 
+TextLine item_label(const GameData& game_data, const d2d::d2s::Item& item, int difficulty) {
+    // FUN_004527d0: the quality's colour, gold for a quest item (Items
+    // +0x12a, not Wirt's Leg), then the orange ones; the name's own codes
+    // (FUN_0048c060) over it. The top line.
+    int colour = quality_colour(item);
+    if (const auto base = game_data.rules.item_base.find(item.code); base != game_data.rules.item_base.end() && base->second.quest && item.code != "leg")
+        colour = kTextGold;
+    if (orange_item(game_data, item)) colour = kTextOrange;
+    const auto lines = text_lines(name_text(game_data, item, difficulty), colour);
+    return lines.empty() ? TextLine{ {}, colour } : lines.front();
+}
+
 std::vector<TextLine> item_lines(const GameData& game_data, const d2d::d2s::Item& item, int clvl,
-                                        const d2d::rules::Wearer* wearer, const std::vector<d2d::d2s::Item>* owner_items) {
+                                        const d2d::rules::Wearer* wearer, const std::vector<d2d::d2s::Item>* owner_items, const HoverPlace& place) {
     auto str = [&](std::string_view key) -> std::string {
         if (key.empty()) return std::string{};
         const std::optional<std::u16string_view> found = lookup_string(game_data, key);
@@ -384,49 +534,20 @@ std::vector<TextLine> item_lines(const GameData& game_data, const d2d::d2s::Item
     };
     const auto& names = game_data.item_names;
     const auto info = game_data.rules.item_info.find(item.code);
-    const std::string base = str(info != game_data.rules.item_info.end() && !info->second.namestr.empty()
-                                     ? std::string_view(info->second.namestr) : std::string_view(item.code));
-    std::vector<std::string> parts;   // the name's lines, top first
-    auto two = [&](std::string name) {
-        if (!name.empty()) parts.push_back(std::move(name));
-        parts.push_back(base);
-    };
-    auto join = [](std::string first, const std::string& second) {
-        if (first.empty()) return second;
-        if (second.empty()) return first;
-        return first + " " + second;
-    };
-    if (item.runeword) {
-        const int rank = item.runeword_id == 2718 ? 48 - 27 : item.runeword_id - 27;   // 2718: Delirium's odd ID
-        parts = { d2d::tbl::colour_code(kTextGold) + str(name_at(names.runeword, rank)), base };
-    } else switch (item.quality) {
-        case 1: {
-            static constexpr const char* kLow[] = { "Crude", "Cracked", "Damaged", "Low Quality" };
-            parts = { join(str(item.qsub >= 0 && item.qsub < 4 ? kLow[item.qsub] : ""), base) };
-            break;
-        }
-        case 3: parts = { join(str("Hiquality"), base) }; break;
-        case 4: parts = { join(join(str(name_at(names.prefix, item.prefix)), base), str(name_at(names.suffix, item.suffix))) }; break;
-        case 5: two(str(name_at(names.set, item.set_id))); break;
-        case 7: two(str(name_at(names.unique, item.unique_id))); break;
-        case 6: case 8: two(join(str(name_at(names.rare_pre, item.rare1 - 156)), str(name_at(names.rare_suf, item.rare2 - 1)))); break;
-        default: parts = { base }; break;
+    // The name's colour, FUN_0048dd90's [ebp-4]: the quality's; white for an
+    // unidentified item on an NPC's shelf (0x48e8a8..0x48e8d9: a store panel,
+    // 0x7bcbf0 1..9, open and 0x721e38 clear, FUN_004873a0's mark of the
+    // player's own items); orange for the orange ones; red when broken (flag
+    // 0x100, 0x48ebe7). The name's own codes come after it.
+    // An identified set item has its own hover (FUN_0048d1d0, 0x48e1c4): none of these.
+    int colour = quality_colour(item);
+    if (item.quality != 5 || !item.identified) {
+        if (!item.identified && place.store_open && place.on_shelf) colour = kTextWhite;
+        if (orange_item(game_data, item)) colour = kTextOrange;
+        if (d2d::rules::broken(item)) colour = kTextRed;
     }
-    // Unidentified magic and better: the base name in its colour, no properties.
+    std::vector<TextLine> out{ { name_text(game_data, item, place.difficulty), colour } };
     const bool unid = !item.identified && item.quality >= 4 && !item.runeword;
-    if (unid) parts = { base };
-    if (item.personalized && !item.owner.empty()) parts.front() = item.owner + "'s " + parts.front();
-    // FUN_0048c060's name goes into the bottom-up string as it is: its last
-    // line first; a name string with "\n" in it (the Scroll of Resistance's
-    // "Right Click to Cast\nScroll of Resistance") is already so.
-    std::string name;
-    for (auto part = parts.rbegin(); part != parts.rend(); ++part) {
-        if (part != parts.rbegin()) name += '\n';
-        name += *part;
-    }
-    // The quality's colour, orange for the orange ones, in front of it.
-    const int colour = orange_item(game_data, item) ? kTextOrange : quality_colour(item);
-    std::vector<TextLine> out{ { std::move(name), colour } };
     if (info == game_data.rules.item_info.end()) return join_segments(out);
 
     // The item's stat list: its own and its sockets' (game.exe links them).
@@ -664,6 +785,14 @@ std::vector<TextLine> item_lines(const GameData& game_data, const d2d::d2s::Item
         for (std::size_t row = specials.size(); row-- > 0;)
             if (specials[row].set == set) out.push_back({ str(name_at(names.set, int(row))), owns(int(row)) ? kTextGreen : kTextRed });
     }
+    // The Horadric Cube (box) or the deciphered Bark Scroll (bkd), quest items,
+    // stored, no NPC panel open (0x7bcbf0 0): "Right Click to Open" (0x89c)
+    // or "Right Click to Read" (0x89d) under the rest, and the whole string
+    // after colour code 4 (0x48ec3f..0x48ecf2), so that line is gold.
+    if (const auto quest_base = game_data.rules.item_base.find(item.code);
+        quest_base != game_data.rules.item_base.end() && quest_base->second.quest && !place.store_open
+        && item.location == d2d::d2s::item_location::kStored && (item.code == "box" || item.code == "bkd"))
+        out.push_back({ string_id(game_data, item.code == "box" ? 0x89c : 0x89d), kTextGold });
     return join_segments(out);
 }
 
