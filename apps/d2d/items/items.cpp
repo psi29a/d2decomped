@@ -13,7 +13,9 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace d2d::client {
@@ -39,8 +41,15 @@ int draw_colour_text(std::vector<std::uint8_t>& target, int target_width, const 
     return x;
 }
 
-void draw_hover_text(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const std::vector<TextLine>& lines,
+void draw_hover_text(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const std::vector<TextLine>& given,
                      int left, int right, int top, int bottom) {
+    // A line break in a given line is a row of its own: game.exe's text, each
+    // line above the last (game::text_lines, FUN_00501a80).
+    std::vector<TextLine> lines;
+    for (const auto& line : given) {
+        if (line.text.find('\n') == std::string::npos) { lines.push_back(line); continue; }
+        for (auto& row : d2d::game::text_lines(line.text, line.colour)) lines.push_back(std::move(row));
+    }
     if (lines.empty()) return;
     // FUN_00503000: while the text is taller than the screen less 10
     // (FUN_005019c0: the font's byte 10 x DAT_0072e004 / 10 a line), Font16
