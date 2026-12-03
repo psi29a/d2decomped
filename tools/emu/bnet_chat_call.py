@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Verify the SOURCE/SBMP.CPP register-arg table-call twins in stock game.exe 1.14d.
 
-    uv run python bnet_chat_call.py
+    cd tools/emu && .venv/bin/python bnet_chat_call.py --exe /path/to/game.exe --mutation-check
 
 # gaps-runs: 006c7960 006c7980 006c79a0
 
@@ -156,7 +156,7 @@ def main():
                 raise SystemExit(
                     f"case {number} {twin[1]} a0={a0:#x} a1={a1:#x} "
                     f"a2={a2:#x} got={got} want={want}")
-    print(f"ok: {args.count} cases of the SOURCE/SBMP.CPP register-arg table-call twins "
+    print(f"ok: {len(cases)} cases of the SOURCE/SBMP.CPP register-arg table-call twins "
           f"({len(TWINS)} twin(s))")
     if args.mutation_check:
         for mutation in (
