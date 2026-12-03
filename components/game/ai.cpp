@@ -97,12 +97,46 @@ std::vector<std::pair<float, float>> player_walk(const Level& level, float x, fl
 
 namespace {
 
-std::vector<std::pair<float, float>> monster_walk(const Level& level, const UnitState& unit, const Crowd& crowd) {
+// A monster's path from subtile (x, y) to (to_x, to_y) by its path type
+// (FUN_00649970, the pather 0x6eb6d8[type]; then FUN_005a6290's retry) at
+// `steps` (+0x91). 0 (game.exe's 2 and 0xd): rules::monster_path, the
+// toward pather then the wall pather. 1: the search pather alone
+// (rules::search_path). 7: rules::player_path, then the wall
+// pather (type 0xf from then on). Type 7 has path flag 0x1000 (PATHTYPEFLAGS
+// 0x6eb690; 0xd and 0xf don't): a blocked end is walked back toward the start
+// (FUN_00648120), and with no free spot there's no path. 0xf: the wall
+// pather. 5 and 6 (a circle's, FUN_005df7d0): the side walk
+// (rules::side_path, offset 2 / -2), no wall pather after: FUN_005a6290
+// retries 0xf for 2, 7, 9 and 0xd only (its table at 0x5a6368). None at its
+// own subtile or over 100 off (FUN_00649970). Leading points on its own
+// subtile are dropped (FUN_0064fe40).
+template <class Blocked>
+std::vector<std::pair<int, int>> typed_path(int& type, int steps, int x, int y, int to_x, int to_y, bool to_unit, Blocked&& blocked) {
+    if (type != 1 && type != 5 && type != 6 && type != 7 && type != 0xf) return d2d::rules::monster_path(x, y, to_x, to_y, to_unit, blocked, steps);
+    std::vector<std::pair<int, int>> points;
+    if (type == 1) points = d2d::rules::search_path(x, y, to_x, to_y, to_unit, blocked);
+    if (type == 5 || type == 6) {
+        const bool none = (to_x == x && to_y == y) || std::abs(to_x - x) > 100 || std::abs(to_y - y) > 100;
+        if (!none) points = d2d::rules::side_path(x, y, to_x, to_y, steps, type == 5 ? 2 : -2, blocked);
+    }
+    if (type == 7) {
+        const bool end_free = to_unit || !blocked(to_x, to_y) || d2d::rules::end_walk_back(x, y, to_x, to_y, false, blocked);
+        if (end_free) points = d2d::rules::player_path(x, y, to_x, to_y, to_unit ? 1 : 0, to_unit, blocked, steps);
+        if (points.empty()) type = 0xf;
+    }
+    if (type == 0xf) points = d2d::rules::wall_path(x, y, to_x, to_y, steps, to_unit, blocked);
+    points.erase(points.begin(), std::ranges::find_if(points, [&](const std::pair<int, int>& point) { return point != std::pair(x, y); }));
+    return points;
+}
+
+std::vector<std::pair<float, float>> monster_walk(const Level& level, UnitState& unit, const Crowd& crowd) {
     auto sub = [](float value) { return int(std::floor(value * 5)); };
     auto centre = [](int subtile) { return (float(subtile) + 0.5f) / 5; };
-    const auto steps = d2d::rules::monster_path(sub(unit.x), sub(unit.y), sub(unit.goal_x), sub(unit.goal_y), unit.to_unit, [&](int subtile_x, int subtile_y) {
+    int type = unit.path_type;
+    const auto steps = typed_path(type, unit.path_steps, sub(unit.x), sub(unit.y), sub(unit.goal_x), sub(unit.goal_y), unit.to_unit, [&](int subtile_x, int subtile_y) {
         return level.unit_blocked(centre(subtile_x), centre(subtile_y), unit.shape) || crowd.at(centre(subtile_x), centre(subtile_y), &unit);
     });
+    unit.path_type = std::uint8_t(type);
     std::vector<std::pair<float, float>> points;
     for (const auto& step : steps) points.emplace_back(centre(step.first), centre(step.second));
     return points;
@@ -207,8 +241,9 @@ void turn_to(UnitState& unit, int to_x, int to_y) {
     unit.facing.aim(d2d::rules::aim_direction(unit.x.raw, unit.y.raw, (std::uint32_t(to_x) << 16) + 0x8000, (std::uint32_t(to_y) << 16) + 0x8000));
 }
 
-bool set_off(const Level& level, UnitState& unit, float goal_x, float goal_y, bool to_unit, const Crowd& crowd) {
+bool set_off(const Level& level, UnitState& unit, float goal_x, float goal_y, bool to_unit, const Crowd& crowd, int path_type, int steps) {
     unit.goal_x = goal_x; unit.goal_y = goal_y; unit.to_unit = to_unit;
+    unit.path_type = std::uint8_t(path_type); unit.path_steps = std::uint8_t(std::clamp(steps, 1, 0x4d));
     unit.budget = 0x14;
     unit.path = monster_walk(level, unit, crowd);
     unit.path_points = int(unit.path.size());
@@ -224,7 +259,7 @@ bool walk_on(const Level& level, UnitState& unit, int velocity, const Crowd& cro
         const int check = d2d::rules::chase_check(true, distance, 0, true, subtile(unit.goal_x) - at_x, subtile(unit.goal_y) - at_y,
                                                   unit.path_points - int(unit.path.size()), unit.path_points, false, unit.budget);
         if (check == 0) unit.path.clear();                     // at it, or the budget spent: over (FUN_006507b0)
-        if (check == 2) {                                      // FUN_00650350: type 0xd, then 0xf, to where it is now
+        if (check == 2) {                                      // FUN_00650350: its type's path to where it is now
             unit.goal_x = target->x; unit.goal_y = target->y;
             unit.path = monster_walk(level, unit, crowd);
             unit.path_points = int(unit.path.size());
@@ -507,7 +542,7 @@ void file_first_think(UnitState& state, std::uint32_t now_ms) {
 // FUN_00648640 turns it a step a frame (turn_frame).
 void npc_patrol(const GameData& game_data, const Level& level, std::vector<UnitState>& npcs, std::array<int, 3> busy,
                 std::uint32_t now_ms, float /* elapsed: a call is a frame */, const Crowd& crowd, std::span<const UnitState* const> visitors, bool guard_aside,
-                std::span<const Monster> monsters, const UnitState* viewer, std::vector<NpcShot>* shots) {
+                std::span<const Monster> monsters, const UnitState* viewer, std::vector<NpcShot>* shots, std::uint32_t* linger_walks) {
     constexpr std::uint32_t kFrameMs = 40;
     for (std::size_t i = 0; i < npcs.size() && i < level.npcs.size(); ++i) {
         const auto& npc = level.npcs[i];
@@ -584,7 +619,7 @@ void npc_patrol(const GameData& game_data, const Level& level, std::vector<UnitS
                        : npc.town_ai == TownAi::vendor ? d2d::rules::vendor_think(npc.seed)
                        : npc.town_ai == TownAi::navi   ? d2d::rules::navi_think(state.brain, npc.seed, listed, visitor, visitor.present && busy[0] >= 0,
                                                                                 visitor.present && visitor.distance < 4, navi_enemy)
-                                                       : d2d::rules::npc_think(state.brain, npc.seed, points, x, y, npc.hc_idx, npc.modes, 1, visitor, npc.town_ai == TownAi::towner);
+                                                       : d2d::rules::npc_think(state.brain, npc.seed, points, x, y, npc.hc_idx, npc.modes, 1, visitor, npc.town_ai == TownAi::towner, linger_walks);
         if (act.face >= 0) state.facing.aim(act.face);         // FUN_00648820 (FUN_006485f0's, with a range assert): a goal, turned a frame at a time
         state.greets = state.greets || act.greet;          // unit sound 0x12: the client's greeting (FUN_004e0590 kind 1)
         switch (act.kind) {
@@ -592,7 +627,7 @@ void npc_patrol(const GameData& game_data, const Level& level, std::vector<UnitS
             state.wait_until = act.frames < 0 ? std::numeric_limits<std::uint32_t>::max() : now_ms + std::uint32_t(act.frames) * kFrameMs;
             break;
         case d2d::rules::NpcAct::Kind::walk:
-            state.walking = set_off(level, state, (float(act.x) + 0.5f) / 5, (float(act.y) + 0.5f) / 5, false, crowd);   // FUN_005ded90
+            state.walking = set_off(level, state, (float(act.x) + 0.5f) / 5, (float(act.y) + 0.5f) / 5, false, crowd, act.path);   // FUN_005ded90
             state.mode_ms = now_ms;
             if (!state.walking) state.wait_until = now_ms + std::uint32_t(act.fail) * kFrameMs;
             break;
@@ -666,19 +701,13 @@ std::optional<std::pair<int, int>> free_spot_near(const Level& level, const Crow
 // A monster move's path to subtile (to_x, to_y) (FUN_00649970) by its
 // path type and Monster::path_steps, into Monster::steps (ai.cpp).
 
-// A move's path to subtile (to_x, to_y) (FUN_00649970) by its path type:
-// rules::monster_path, the toward pather then the wall pather (FUN_00650350,
-// FUN_005a6290); type 7 rules::player_path, then the wall pather (type 0xf
-// from then on); each at the path's steps (+0x91, Monster::path_steps).
-// Leading points on its own subtile are dropped (FUN_0064fe40).
+// A move's path to subtile (to_x, to_y) (FUN_00649970) by its path type
+// (typed_path) at the path's steps (+0x91, Monster::path_steps).
 // FUN_006483a0 refuses a monster that isn't npc / inTown / a pet a path
 // whose end room is in town; a thinking monster here is never in a town
-// level, and its path stays in its level, so none is refused.
-// Type 7 has path flag 0x1000 (PATHTYPEFLAGS 0x6eb690; 0xd and 0xf don't):
-// a blocked end is walked back toward the start (FUN_00648120), and with no
-// free spot there's no path. A monster's type 7 is only the Dark Wanderer's
-// walk to a spot (act3.cpp), never at a foe, so flag 0x800 (the target's
-// stamp lifted) has nothing to lift here.
+// level, and its path stays in its level, so none is refused. A monster's
+// type 7 is never at a foe (its walks to a spot: ai/), so flag 0x800 (the
+// target's stamp lifted) has nothing to lift here.
 bool path_to(const Level& level, Monster& monster, int to_x, int to_y, bool at_foe, const Crowd& crowd) {
     auto& unit = monster.unit;
     auto centre = [](int coord) { return (float(coord) + 0.5f) / 5; };
@@ -687,18 +716,7 @@ bool path_to(const Level& level, Monster& monster, int to_x, int to_y, bool at_f
     unit.path_word = 0;                                         // FUN_00649970 zeroes +0x54
     const int x = subtile(unit.x), y = subtile(unit.y);
     const auto blocked = [&](int at_x, int at_y) { return level.unit_blocked(centre(at_x), centre(at_y), unit.shape) || crowd.at(centre(at_x), centre(at_y), &unit); };
-    if (monster.path_type == 0) {
-        monster.steps = d2d::rules::monster_path(x, y, to_x, to_y, at_foe, blocked, monster.path_steps);
-        return !monster.steps.empty();
-    }
-    if (monster.path_type == 7) {
-        const bool end_free = at_foe || !blocked(to_x, to_y) || d2d::rules::end_walk_back(x, y, to_x, to_y, false, blocked);
-        if (end_free) monster.steps = d2d::rules::player_path(x, y, to_x, to_y, at_foe ? 1 : 0, at_foe, blocked, monster.path_steps);
-        else monster.steps.clear();
-    }
-    if (monster.path_type == 7 && monster.steps.empty()) monster.path_type = 0xf;
-    if (monster.path_type == 0xf) monster.steps = d2d::rules::wall_path(x, y, to_x, to_y, monster.path_steps, at_foe, blocked);
-    monster.steps.erase(monster.steps.begin(), std::ranges::find_if(monster.steps, [&](const std::pair<int, int>& point) { return point != std::pair(x, y); }));
+    monster.steps = typed_path(monster.path_type, monster.path_steps, x, y, to_x, to_y, at_foe, blocked);
     return !monster.steps.empty();
 }
 
@@ -1183,11 +1201,13 @@ auto ThinkCtx::idle(int frames) -> void {                           // FUN_005de
 // A move sets off (FUN_005a7c20) with a re-path budget of 0x14
 // (FUN_006490e0) and its path (path_to), at a foe or to unit.goal (at a
 // unit there: `to_unit`); one with no path can't start, and a spot move
-// then thinks aidel on (FUN_005a73e0). Its path's steps are `path_steps`
+// then thinks aidel on (FUN_005a73e0). Its path's steps are the think's
+// (Monster::next_path_steps) when it set some, else `path_steps`
 // (FUN_005a6290 -> FUN_00648e70: a walk's 5).
 auto ThinkCtx::set_off(bool running, const Foe* foe, bool to_unit, int path_steps) -> bool {
     monster.budget = 0x14;
-    monster.path_steps = path_steps;
+    monster.path_steps = std::exchange(monster.next_path_steps, 0);
+    if (monster.path_steps == 0) monster.path_steps = path_steps;
     monster.path_type = std::exchange(monster.next_path_type, 0);
     monster.wandering = !foe;
     if (!path_to(level, monster, foe ? subtile(foe->x) : subtile(unit.goal_x), foe ? subtile(foe->y) : subtile(unit.goal_y), foe || to_unit, crowd)) {
@@ -1243,12 +1263,14 @@ const AiRow* ai_row(std::string_view ai_name) {
 // AI whose think isn't traced. A special AI (the Countess's) thinks in
 // place of its MonAI's (FUN_005b15d0). Thinks draw the unit's own seed, as
 // the stat init left it (make_monster; tools/emu/unit_seed_init.py).
-// ponytail: the path types a think
-// gives its next move (FUN_005de190's EDX: 48 of its 103 calls, 1 / 2 /
-// 7 / 0xd / 0xf) taken only for the Dark Wanderer's (Monster::path_type),
-// the rest as path_to's; a circle as a walk to the point n
-// subtiles to the side of the target; a back-off sets off when its end
-// and first step are open.
+// The path type and steps a think gives its next move (FUN_005de190:
+// ThinkIn::path / steps, Monster::next_path_type / next_path_steps) its
+// move takes (typed_path): a circle's side walk (5 / 6) at the target, a
+// player's path (7: Blood Raven's, Andariel's walk, the Vulture's flights,
+// Baal into the stairs, a minion after its leader, the Dark Wanderer's). A
+// back-off (FUN_005defe0 / FUN_005df140) is a walk to a spot n off; it sets
+// off when that walk finds a path. game.exe's other calls give 0, 2 or 0xd,
+// a monster's walk as it is.
 bool think(const GameData& game_data, const Level& level, Monster& monster, std::span<Foe> foes, d2d::rules::Rng& rng, std::uint32_t now_ms,
            int walk, int run, const Crowd& crowd, std::span<Monster> pack, AreaSeen* seen, const OpenDoor* open_door, std::vector<Monster>* born,
            Spawning::LevelState* rooms_in_play, int players_counted, Spawning* spawning) {
@@ -1439,6 +1461,19 @@ bool think(const GameData& game_data, const Level& level, Monster& monster, std:
     input.off_x = target_x - x; input.off_y = target_y - y;
     int pace = 0;
     input.pace = &pace; input.state3 = &monster.ai_state3;
+    // The path type and steps a think gives its next move (FUN_005de190), a back-off's
+    // inside the think too; FUN_005a63f0 clears them as a mode starts, so each think's own.
+    monster.next_path_type = 0; monster.next_path_steps = 0;
+    input.path = &monster.next_path_type; input.steps = &monster.next_path_steps;
+    // A circle's walk (FUN_005df7d0 -> FUN_005deb60) at the target sets off when its path has a point.
+    const std::function<bool(int, int)> circles = [&](int type, int steps) {
+        const auto blocked = [&](int at_x, int at_y) {
+            const float cell_x = (float(at_x) + 0.5f) / 5, cell_y = (float(at_y) + 0.5f) / 5;
+            return level.unit_blocked(cell_x, cell_y, unit.shape) || crowd.at(cell_x, cell_y, &unit);
+        };
+        return !typed_path(type, std::clamp(steps, 1, 0x4d), x, y, target_x, target_y, true, blocked).empty();
+    };
+    input.circles = &circles;
     input.target_life_pct = target->life_pct;
     input.laying = now_ms < monster.laid_until;
     input.velocity = type_info.velocity; input.run = type_info.run;
@@ -1516,16 +1551,36 @@ bool think(const GameData& game_data, const Level& level, Monster& monster, std:
     // second target), by axis.
     d2d::rules::ThinkUnit away_from = d2d::rules::ThinkUnit::target;
     input.away_from = &away_from;
+    // A back-off (FUN_005defe0 walking, FUN_005df140 running): a walk
+    // (FUN_005deb60, no unit) to the spot n (its low byte) off on each axis,
+    // straight away from the unit; over 5, n is its path's steps
+    // (FUN_005de190(0, 0, n)), its type the think's. It sets off when that
+    // walk finds a path. One that can't drops the think FUN_005a73e0 filed
+    // (flags 4: FUN_00540e60(2, 0)), unless the think keeps it (flags 0).
+    bool away_keeps = false;
+    input.away_keeps = &away_keeps;
     auto away = [&](int subtiles, bool running) {
         const bool from_second = away_from == d2d::rules::ThinkUnit::second && second;
         const int from_x = from_second ? subtile(second->x) : target_x, from_y = from_second ? subtile(second->y) : target_y;
-        const int off_x = subtiles * ((x > from_x) - (x < from_x)), off_y = subtiles * ((y > from_y) - (y < from_y));
-        const float goal_x = (float(x + off_x) + 0.5f) / 5, goal_y = (float(y + off_y) + 0.5f) / 5;
-        const float span = std::max(std::hypot(goal_x - unit.x, goal_y - unit.y), 0.01f), probe = std::min(0.2f, span);
-        if (level.unit_blocked(goal_x, goal_y) || level.unit_blocked(unit.x + (goal_x - unit.x) / span * probe, unit.y + (goal_y - unit.y) / span * probe)) return false;
-        ctx.walk_to(off_x, off_y, running);
-        return true;
+        const int reach = subtiles & 0xff;
+        const int off_x = reach * ((x > from_x) - (x < from_x)), off_y = reach * ((y > from_y) - (y < from_y));
+        if (reach > 5) monster.next_path_steps = reach;
+        const auto pending = monster.next_act;
+        const bool went = ctx.walk_to(off_x, off_y, running);
+        if (!went && !away_keeps) monster.next_act = pending;
+        return went;
     };
+    // A walk to a point (FUN_005dee50) finds a path with the think's type and steps.
+    const std::function<bool(int, int)> reaches = [&](int to_x, int to_y) {
+        const auto blocked = [&](int at_x, int at_y) {
+            const float cell_x = (float(at_x) + 0.5f) / 5, cell_y = (float(at_y) + 0.5f) / 5;
+            return level.unit_blocked(cell_x, cell_y, unit.shape) || crowd.at(cell_x, cell_y, &unit);
+        };
+        int type = monster.next_path_type;
+        const int steps = monster.next_path_steps ? monster.next_path_steps : 5;
+        return !typed_path(type, steps, x, y, to_x, to_y, false, blocked).empty();
+    };
+    input.reaches = &reaches;
     using d2d::rules::MonAct;
     if (cursed) {
         input.swings = !type_info.interact && game_data.npc_timing(monster.npc, "A1").directions > 0;
@@ -1737,9 +1792,17 @@ bool think(const GameData& game_data, const Level& level, Monster& monster, std:
             break;
         }
         case MonAct::circle: {                                     // FUN_005df7d0
-            const float side = act.x ? 1.f : -1.f, length = std::max(std::hypot(dx, dy), 0.01f), off = float(act.n) / 5;
-            unit.goal_x = target->x - dy / length * off * side; unit.goal_y = target->y + dx / length * off * side;
-            if (set_off_or_next([&] { return ctx.set_off(false, nullptr); })) return true;
+            // FUN_005de190(5 / 6, 0, n), then a walk at the target (FUN_005deb60, mode 2,
+            // stop 1): its path type's side walk round it (rules::side_path), re-paths too.
+            bool went = false;
+            const bool done = set_off_or_next([&] {
+                monster.next_path_type = act.x ? 6 : 5;
+                monster.next_path_steps = std::clamp(act.n, 1, 0x4d);
+                went = ctx.set_off(false, target);
+                return went;
+            });
+            if (went) monster.chase = chase_of();
+            if (done) return true;
             break;
         }
         case MonAct::seq:                                          // FUN_005de000: the skill's own sequence (the Greater Mummy's raise)

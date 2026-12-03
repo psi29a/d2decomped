@@ -95,6 +95,8 @@ struct UnitState {
     int path_points = 0;              // points the route had when made
     std::uint16_t path_word = 0;      // path +0x54: the door bit (0x800) its steps met since its path was made (path_frame)
     bool to_unit = false;             // walking up to a unit (near 1, the wall pather's 0x28 steps)
+    std::uint8_t path_type = 0;       // its path's type (path +0x3c; 0: a monster's 0xd), its re-paths' too
+    std::uint8_t path_steps = 5;      // its path's steps (+0x91, FUN_005a63f0: a walk's 5)
     bool hidden = false;              // a quest-gated NPC who isn't here (yet)
     d2d::rules::Rng client_seed;      // the client unit's seed (+0x20: client_unit_seed), once client_seeded: its look's draw
     bool client_seeded = false;
@@ -259,12 +261,13 @@ struct Monster {
     int area = -2;
     std::vector<std::pair<int, int>> steps;
     int step = 0, budget = 0, end_x = 0, end_y = 0;
-    // Its path type (+0x3c): 0 the toward pather's (0xd), or 7 (a player's,
-    // rules::player_path) when a think set that for its next move
-    // (FUN_005de190 -> FUN_005a6260: mode ctx +0x18, 1 given as 7;
-    // FUN_005a63f0 takes and clears it as the move starts); a type 7 path
-    // found empty goes 0xf, the wall pather (FUN_005a6290).
-    int path_type = 0, next_path_type = 0;
+    // Its path type (+0x3c): 0 the toward pather's (0xd), or the one a think
+    // set for its next move (FUN_005de190 -> FUN_005a6260: mode ctx +0x18,
+    // 1 given as 7; FUN_005a63f0 takes and clears it as the move starts):
+    // 5 / 6 a circle's side walk, 7 a player's path; a type 7 path found
+    // empty goes 0xf, the wall pather (FUN_005a6290). The steps it set too
+    // (ctx +0x20, at most 0x4d; 0 none: the move's own).
+    int path_type = 0, next_path_type = 0, next_path_steps = 0;
     // Its path's steps (+0x91, FUN_00648e70, at most 0x4d): every pather's
     // `steps`, a re-path's too. A walk's start sets 5 (FUN_005a63f0 ->
     // FUN_005a6290); a charge's run 0x14 (FUN_005cf6b0). Other moves keep it.

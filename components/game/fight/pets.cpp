@@ -975,7 +975,7 @@ auto Fight::necropet_turn(Pet& pet, std::uint32_t now_ms, float elapsed, const C
         auto area_at = [&](int from_x, int from_y, int x, int y) { return int(area_id_at(*game_data, *level, centre(from_x), centre(from_y), centre(x), centre(y))); };   // FUN_0061b130
         std::vector<std::pair<float, float>> route;
         auto try_move = [&](const d2d::rules::MercMove& move) {
-            if (move.unit != 0) return found_at && set_off(*level, unit, found_at->x, found_at->y, true, crowd);
+            if (move.unit != 0) return found_at && set_off(*level, unit, found_at->x, found_at->y, true, crowd, move.type, move.steps ? move.steps : 5);
             route = move_route(*level, unit, pet_x, pet_y, move, crowd);
             return !route.empty();
         };
@@ -1221,9 +1221,11 @@ auto Fight::pet_think_turn(Pet& pet, std::uint32_t now_ms, float elapsed, const 
         int chased = -1;
         auto move_pet = [&](const d2d::rules::MercMove& move) {
             if (move.unit != 0) {
-                if (move.unit == int(PetUnit::owner)) return set_off(*level, unit, actor->player.x, actor->player.y, true, crowd);
+                // Its type and steps (a circle round the owner: 5 / 6, FUN_005ecbc0) its path's, re-paths too.
+                const int steps = move.steps ? move.steps : 5;
+                if (move.unit == int(PetUnit::owner)) return set_off(*level, unit, actor->player.x, actor->player.y, true, crowd, move.type, steps);
                 const int unit_at = index[std::size_t(move.unit)];
-                if (unit_at < 0 || !set_off(*level, unit, spot_of(unit_at).x, spot_of(unit_at).y, true, crowd)) return false;
+                if (unit_at < 0 || !set_off(*level, unit, spot_of(unit_at).x, spot_of(unit_at).y, true, crowd, move.type, steps)) return false;
                 chased = unit_at;
                 return true;
             }

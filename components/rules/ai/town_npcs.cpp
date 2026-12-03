@@ -61,8 +61,9 @@ std::optional<NpcAct> npc_heed(NpcBrain& brain, int x, int y, const NpcVisitor& 
             brain.linger_x = brain.home_x; brain.linger_y = brain.home_y; brain.linger_count = 12; brain.linger_stand = 10;
             return stand(10);
         }
+        // On a player's path (FUN_005de190(1, 0, 0) at 0x5e69bf: type 7).
         const auto [to_x, to_y] = npc_step_toward(x, y, visitor.x, visitor.y, visitor.distance, visitor.distance < 5 ? visitor.distance - 2 : 3, 2);
-        return NpcAct{ .kind = NpcAct::Kind::walk, .x = to_x, .y = to_y, .fail = 15 };
+        return NpcAct{ .kind = NpcAct::Kind::walk, .x = to_x, .y = to_y, .fail = 15, .path = 7 };
     }
     // Talked to: while +0x14 is over 36, a walk to the scratch words
     // (+0x18, +0x1c) taken as a spot no path reaches (bugs.md 16), so
@@ -79,9 +80,10 @@ std::optional<NpcAct> npc_heed(NpcBrain& brain, int x, int y, const NpcVisitor& 
 }
 
 NpcAct npc_think(NpcBrain& brain, Rng& seed, std::span<const NpcPoint> path, int x, int y, int class_id,
-                 std::uint32_t modes, int current, const NpcVisitor& visitor, bool towner) {
+                 std::uint32_t modes, int current, const NpcVisitor& visitor, bool towner, std::uint32_t* linger_walks) {
     auto stand = [](int frames) { return NpcAct{ .frames = frames }; };
-    auto walk = [](int to_x, int to_y, int fail) { return NpcAct{ .kind = NpcAct::Kind::walk, .x = to_x, .y = to_y, .fail = fail }; };
+    // Each walk on a player's path (FUN_005de190(7, 0, 0) at 0x5e6c9f, 0x5e6e1c) but a linger's.
+    auto walk = [](int to_x, int to_y, int fail) { return NpcAct{ .kind = NpcAct::Kind::walk, .x = to_x, .y = to_y, .fail = fail, .path = 7 }; };
     // FUN_005e6800: the first think keeps the spot as home, stand 20.
     if (!brain.homed) {
         brain.homed = true;
@@ -92,10 +94,16 @@ NpcAct npc_think(NpcBrain& brain, Rng& seed, std::span<const NpcPoint> path, int
     if (!towner)
         if (auto heeded = npc_heed(brain, x, y, visitor)) return *heeded;
     // FUN_005e6ae0: a point being lingered at, one think each: back to it
-    // from over 3 off, else stand.
+    // from over 3 off, else stand. The walk back: every fourth (the count a
+    // multiple of 4, 0x5e6b24) the side walk (type 5, 0x5e6b42), else a
+    // player's path (1 as 7, 0x5e6b56); the count goes up after (0x5e6b6c).
     if (brain.linger_count > 0) {
         --brain.linger_count;
-        if (brain.linger_x && brain.linger_y && npc_distance(x, y, brain.linger_x, brain.linger_y) > 3) return walk(brain.linger_x, brain.linger_y, 15);
+        if (brain.linger_x && brain.linger_y && npc_distance(x, y, brain.linger_x, brain.linger_y) > 3) {
+            auto act = walk(brain.linger_x, brain.linger_y, 15);
+            if (linger_walks) act.path = (*linger_walks)++ % 4 == 0 ? 5 : 7;
+            return act;
+        }
         return stand(brain.linger_stand);
     }
     int face = -1;

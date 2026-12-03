@@ -171,13 +171,19 @@ uv run --no-sync --project tools/emu python tools/emu/ai_town_return_home.py --c
 
 `tools/emu/ai_town_linger.py` compares the active-linger branch of
 FUN_005e6ae0 with `npc_think` over 85 horizontal distances and remaining
-counts. Command lookup, distance and movement are hooked; later branches of
-the function are not checked.
+counts, and each walk's path type: game.exe's count of linger walks
+(0x88cadc, read at 0x5e6b24, one for every NPC, from 0) a multiple of 4
+gives the side walk (FUN_005de190(5) at 0x5e6b42), else a player's path (1
+as 7, 0x5e6b56); it goes up after each walk (0x5e6b6c). d2d keeps the count
+in `World::npc_linger_walks`. Command lookup, distance and movement are
+hooked; later branches of the function are not checked. The NPCs' other
+walks (the visitor's, FUN_005e68f0 at 0x5e69bf; a special mode's, 0x5e6c9f;
+a path point's, FUN_005e6de0 at 0x5e6e1c) are all a player's path.
 
 ```sh
 mkdir -p build/ai-town-linger
 uv run --no-sync --project tools/emu python tools/emu/ai_town_linger.py --cpp > build/ai-town-linger/cases.cpp
-c++ -std=c++20 -Icomponents -Icomponents/d2s -Icomponents/txt build/ai-town-linger/cases.cpp build/components/rules/librules.a -o build/ai-town-linger/cases
+c++ -std=c++23 $(for d in components/rules components/rules/*/ components/d2s components/txt; do printf -- "-I%s " "${d%/}"; done) build/ai-town-linger/cases.cpp build/components/rules/librules.a -o build/ai-town-linger/cases
 build/ai-town-linger/cases > build/ai-town-linger/cases.txt
 uv run --no-sync --project tools/emu python tools/emu/ai_town_linger.py --cases build/ai-town-linger/cases.txt --exe "$GAME_EXE"
 ```

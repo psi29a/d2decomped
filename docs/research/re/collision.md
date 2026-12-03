@@ -118,7 +118,8 @@ the `Crowd` (ai.hpp), each with its `UnitShape` (gamedata.hpp).
 - Pathing: game.exe's path types (below). The player walks type 7
   (`rules::player_path` / `ai.cpp player_walk`); monsters, town NPCs,
   Cain, the merc and pets walk as monsters, 0xd then 0xf
-  (`rules::monster_path`; `ai.cpp path_to`, `set_off` / `walk_on`).
+  (`rules::monster_path`; `ai.cpp path_to`, `set_off` / `walk_on`), or by
+  the type their think gave the move (`ai.cpp typed_path`: 5 / 6, 7, 0xf).
 
 ## Path types (`.\PATH\Path.cpp`)
 
@@ -138,6 +139,19 @@ pather `0x6eb6d8[type]`: 0 / 16 `0x67ad00`, 1 `0x67b850` (search), 2 / 5 /
   moves give 2 and 0xd (FUN_005f53e0: `mov edx, 2` at 0x5f554e, `mov edx,
   0xd` at 0x5f569d, then FUN_005de190); d2d's `path_to` type 0 is both.
 
+- Types 5 and 6 (a circle's, FUN_005df7d0; a pet's round its owner,
+  FUN_005ecbc0; every fourth town NPC's linger walk) carry a direction
+  offset (PATHTYPEPOINTS 0x6eb648: 2 and -2; every other type 0 but 0xc's
+  -4), so FUN_00679c80 takes the side walk (FUN_00679b30) alone, no
+  straight line first: from the start up to `steps` 8-way steps, each the
+  first free of the toward pather's three tries (FUN_00678d70, DAT_006f1518)
+  turned by the offset (& 7), a quarter round from the way to the end;
+  stopping at the end, with no free try or at a step back. A point at each
+  turn (the subtile it left, the start too) and the last unless that step
+  turned. FUN_005a6290 retries 0xf only for 2, 7, 9 and 0xd (its table at
+  0x5a6368 for types 2..0xd: 00 01 01 01 01 00 01 00 01 01 01 00), so a
+  side walk with no point is no path. `rules::side_path`;
+  `tools/emu/moves.py` checks it against game.exe.
 - A player's path is type 7 (FUN_00649d00 for unit type 0: steps +0x91 =
   0x49, +0x92 = 0x46, mask +0x50 = 0x1c09); FUN_00648dc0 puts it back to 7
   before each walk (FUN_0057f090, from C→S 0x01 / 0x03 → FUN_005809d0 →

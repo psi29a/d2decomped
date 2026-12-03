@@ -53,13 +53,15 @@ void file_first_think(UnitState& state, std::uint32_t now_ms);
 // it's within FUN_005e7e20's 25 unit-distance; at A1's action frame her
 // MissA1 is due at it (`shots`: World fires it, Fight::npc_shot).
 // The walk is a monster's (set_off / walk_on: toward 0xd, wall 0xf) at
-// Velocity. Its first think comes 2 frames after the first call that
-// meets it, unless file_first_think filed it already. `viewer`: the local
+// Velocity, on its think's path type. Its first think comes 2 frames after
+// the first call that meets it, unless file_first_think filed it already.
+// `linger_walks`: the count rules::npc_think picks a linger walk's type by. `viewer`: the local
 // player, whom a standing NPC turns to look at now and then (the client's).
 struct NpcShot { std::size_t npc = 0; int target = -1; float x = 0, y = 0; };   // its index, the target's id and spot
 void npc_patrol(const GameData& game_data, const Level& level, std::vector<UnitState>& npcs, std::array<int, 3> busy,
                 std::uint32_t now_ms, float elapsed, const Crowd& crowd = {}, std::span<const UnitState* const> visitors = {}, bool guard_aside = false,
-                std::span<const Monster> monsters = {}, const UnitState* viewer = nullptr, std::vector<NpcShot>* shots = nullptr);
+                std::span<const Monster> monsters = {}, const UnitState* viewer = nullptr, std::vector<NpcShot>* shots = nullptr,
+                std::uint32_t* linger_walks = nullptr);
 
 // A good unit's second target (FUN_005ddc30: the merc's, Flavie's): an index into `monsters`, -1 none;
 // `gap` its distance (0x7fffffff none). `size` the searcher's, `town` its level a town (ai/search.cpp).
@@ -78,9 +80,11 @@ std::vector<std::pair<float, float>> player_walk(const Level& level, float x, fl
                                                  const Crowd& crowd = {}, const UnitState* self = nullptr, const UnitState* target = nullptr);
 
 // A walk as a monster's (town NPCs, Cain, the merc, pets) to (gx, gy) in
-// cells: rules::monster_path's points as subtile centres, a budget of 0x14
-// points (FUN_005a7c20 -> FUN_006490e0). False with no step to take.
-bool set_off(const Level& level, UnitState& unit, float goal_x, float goal_y, bool to_unit, const Crowd& crowd = {});
+// cells: its path type's points (0: rules::monster_path; 5 / 6 the side
+// walk, 7 a player's path, 0xf the wall pather: FUN_005de190's type) as
+// subtile centres at `steps`, a budget of 0x14 points (FUN_005a7c20 ->
+// FUN_006490e0). False with no step to take.
+bool set_off(const Level& level, UnitState& unit, float goal_x, float goal_y, bool to_unit, const Crowd& crowd = {}, int path_type = 0, int steps = 5);
 
 // A frame of that walk (FUN_00650840): along its path. False once it's
 // over: at its last point or blocked (FUN_00650150), short of the goal or
