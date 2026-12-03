@@ -1354,7 +1354,9 @@ auto Fight::player_missile_hits(Missile& missile, Hero& struck, std::uint32_t no
                                            owner_seed(missile), flight, &own_seed, &struck.seed);
         }
         // A pet's shot is the pet's blow (pet_hits_player): FUN_005a8730's owner is the pet, no leech for the player.
-        const auto shooter = std::ranges::find_if(actor->pets, [&](const Pet& pet) { return missile.pet >= 0 && pet.monster.id == missile.pet; });
+        // Its own shots carry Missile::pet; a summon's skill missile (a Shadow's, a breath) its striker.
+        const int pet_id = missile.pet >= 0 ? missile.pet : missile.by_merc ? -1 : missile.striker;
+        const auto shooter = std::ranges::find_if(actor->pets, [&](const Pet& pet) { return pet_id >= 0 && pet.monster.id == pet_id; });
         if (shooter != actor->pets.end()) pet_hits_player(*shooter, struck, blow, now_ms, false);
         else land_on_player(struck, blow);
         missile.last_hit = key;

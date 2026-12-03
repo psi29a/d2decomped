@@ -1043,13 +1043,17 @@ struct Fight {
     bool golem_blast(Pet& pet, std::uint32_t now_ms);
     // A Shadow's, from golem_blast.
     void shadow_nova(Pet& pet, std::uint32_t now_ms);
-    // FUN_005ddc30's foe (an index into monsters, -1 none) for a pet of `size` at x, y (cells); `gap` its distance.
-    [[nodiscard]] int pet_second_foe(const Monster& searcher, int size, const Crowd& crowd, int& gap) const;
+    // FUN_005ddc30's foe for a pet of `size` (-1 none): a monster's index, or past the monsters one of `players`
+    // (pet_nears'); `gap` its distance.
+    [[nodiscard]] int pet_second_foe(const Monster& searcher, int size, const Crowd& crowd, int& gap, std::span<Hero* const> players = {}) const;
     void pet_cast(Pet& pet, std::uint32_t now_ms, const Crowd& crowd);
+    // Poison Creeper's Vine Attack (do 130) at (at_x, at_y) cells.
+    void vine_attack(Pet& pet, const d2d::rules::Skill& pet_skill, const d2d::rules::Skill& skill, float at_x, float at_y, std::uint32_t now_ms);
     void shadow_give(Pet& pet, int skill, int lvl) const;
     void shadow_cast(Pet& pet, std::uint32_t now_ms, const Crowd& crowd, int dragon_part = 3);
     void shadow_sequence(Pet& pet, std::uint32_t now_ms);   // a Shadow's Dragon Flight: its MonSeq sequence starts
     void trap_fire(Pet& pet, std::size_t target, std::uint32_t now_ms);
+    void trap_fire_at(Pet& pet, float at_x, float at_y, std::uint32_t now_ms);   // its pet.target (or target_hero) set
     // A breath under way (do 95, FUN_005cc4e0 re-run): a flame at its target every calc3 frames till its end.
     void pet_breath(Pet& pet, std::uint32_t now_ms);
     // Holy Shield: the holyshield state for auralencalc ticks, its aurastats (toblock dm56) on the player.
