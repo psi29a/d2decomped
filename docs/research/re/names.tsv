@@ -1284,7 +1284,7 @@ address	name	evidence
 005262a0	utf8_char_count	Fastcall (text, bytes): characters in the first bytes bytes (FUN_00526200 the length of each, -1 a single byte). Callers FUN_0049a580, FUN_004a7d00 (unnamed-frontier.md)
 00526320	utf8_to_units	FUN_00526100 per sequence, stops at the first error or NUL
 00526540	wcs_ncmp	Wide compare of at most n characters: 0 equal, -1 or 1. 4 callers, ported: FUN_00501a80, FUN_00501df0 (unnamed-frontier.md)
-005266c0	wcs_find_char_next	The first c in a wide string, returned only when something follows it. Only caller FUN_0048be80 (unnamed-frontier.md)
+005266c0	wcs_find_char_next	wcschr (ECX string, the stack word): the first c, null when it's absent or c is 0. Its second test (0x5266e8) re-reads the matched character, never 0, so a match always comes back. Only caller FUN_0048be80 (unnamed-frontier.md)
 00526740	wcs_ncat	Appends at most n wide characters and a NUL. Callers FUN_005269d0 and one more (unnamed-frontier.md)
 00526940	wcs_str	wcsstr; null for a null side. 5 callers, ported: FUN_0048be00, FUN_005269d0 (unnamed-frontier.md)
 00527720	tbl_buffers_free	Frees 0x882b28, 0x882b24, 0x882b2c (delete[]). Only caller FUN_00524e40 (unnamed-frontier.md)
