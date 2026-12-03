@@ -10,8 +10,9 @@ game.exe's own code (no MPQs, no files): `FUN_0051752f` by
 `tools/emu/archive_list_pos.py`.
 
 ```sh
-cd tools/emu && .venv/bin/python archive_list_node.py --exe /path/to/game.exe --mutation-check
-cd tools/emu && .venv/bin/python archive_list_pos.py --exe /path/to/game.exe --mutation-check
+cd tools/emu
+.venv/bin/python archive_list_node.py --exe /path/to/game.exe --mutation-check
+.venv/bin/python archive_list_pos.py --exe /path/to/game.exe --mutation-check
 ```
 
 Each oracle checks the executable hash, requires EIP at the return sentinel and

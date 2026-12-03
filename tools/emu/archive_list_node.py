@@ -130,7 +130,7 @@ def main():
             raise SystemExit(
                 f"case {number} FUN_{NODE:08x} node_value={node_value:#x} "
                 f"arg={arg:#x} got={got:#010x} want={expected:#010x}")
-    print(f"ok: {args.count} cases of the 0x517xxx list-node pointer "
+    print(f"ok: {len(cases)} cases of the 0x517xxx list-node pointer "
           f"helper FUN_{NODE:08x}")
     if args.mutation_check:
         for mutation in (
