@@ -60,6 +60,11 @@ std::array<std::uint8_t, 3> text_rgb(int colour);
 // D2's printf subset in its strings: %d, %+d, %s, %%. Args in order.
 std::string d2_format(std::string_view format, std::initializer_list<std::variant<std::int64_t, std::string>> args);
 
+// The item name formats' (MagicFormat "%0 %1 %2" ...) printf, FUN_0048be80:
+// "%0".."%9" each the first of its number, the arguments in turn, after
+// the translations' grammar part ("a0n1:", a noun's "[fs]" gender).
+std::string item_format(std::string_view format, std::vector<std::string> args);
+
 // An item's property list as the tooltip's text lines, by ItemStatCost
 // descfunc (the column semantics the game's item-description code uses),
 // highest descpriority first. dgrp groups (all resistances, all
@@ -151,8 +156,19 @@ std::pair<std::string, int> flippy_sound(const GameData& game_data, const d2d::d
 // name through "%0", 0x2769), green when the owner has an identified piece
 // of that row worn or in the inventory, cube or stash (FUN_00486770), else
 // red. `owner_items`: the hovering unit's items (the player's, the merc's);
-// none, every member is red and no bonus shows. The strings' own colour
-// codes and line breaks read as game.exe's do.
+// none, every member is red and no bonus shows. `place`: where it's read.
+// The strings' own colour codes and line breaks read as game.exe's do.
+struct HoverPlace {
+    int difficulty = 0;        // the game's (a quest item from an easier one is red)
+    bool store_open = false;   // an NPC's store or trade panel is open
+    bool on_shelf = false;     // the item is the NPC's, not the player's
+};
 std::vector<TextLine> item_lines(const GameData& game_data, const d2d::d2s::Item& item, int clvl,
-                                        const d2d::rules::Wearer* wearer = nullptr, const std::vector<d2d::d2s::Item>* owner_items = nullptr);
+                                        const d2d::rules::Wearer* wearer = nullptr, const std::vector<d2d::d2s::Item>* owner_items = nullptr,
+                                        const HoverPlace& place = {});
+
+// An item's floor label (FUN_004527d0): its name's top line and the colour
+// it starts in (the quality's, gold for a quest item, orange for the orange
+// ones). `difficulty`: the game's.
+TextLine item_label(const GameData& game_data, const d2d::d2s::Item& item, int difficulty);
 }  // namespace d2d::game

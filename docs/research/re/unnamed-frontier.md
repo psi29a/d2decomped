@@ -89,7 +89,7 @@ A caller list gives the count and the callers d2d ports.
 | `FUN_00483300` | `set_7bc9d4` | `DAT_007bc9d4` = 1. Only caller `FUN_004a2cb0` | not compared |
 | `FUN_00483350` | `get_7bc9d7` | Returns the byte `0x7bc9d7`. 5 callers, ported: `FUN_004a23d0`, `FUN_004a34f0`, `FUN_004a3e40` | not compared |
 | `FUN_004834a0` | `item_name_after_tag` | Fastcall wide name: the text after a trailing `[..]` (a `]` with a `[` three characters before), else the whole name. Only caller the item name `FUN_0048c060` | not compared |
-| `FUN_004834e0` | `hire_name_compose` | (From its calls:) composes a wide string from parts (`d2d_wide_copy`, `FUN_00526700`). Only caller `FUN_0048be80` | not compared |
+| `FUN_004834e0` | `hire_name_compose` | Fastcall (string, n, arg): replaces the first "%" followed by the unit '0' + n with arg (the text before it, arg, the rest). Only caller `FUN_0048be80` | ported: game `item_format` (test_hover_codes) |
 | `FUN_00483ab0` | `in_rect_7bcaa0` | Fastcall (x, y): inside `[0x7bcaa0, 0x7bcaa4) × [0x7bcaa8, 0x7bcaac]`. 6 callers, ported: `FUN_00483ff0`, `FUN_004912a0`, `FUN_00492510` | not compared |
 | `FUN_00483b10` | `in_rect_7bca34` | `EAX` x, ECX y: strictly inside x `0x7bca34..0x7bca38`, y `0x7bca3c..0x7bca40` inclusive. Callers `FUN_00483ff0` and two more | not compared |
 | `FUN_00483b40` | `in_rect_by_version` | `ESI` x, `EDI` y in the classic box (`0x7bcb44..0x7bcb50`) or LoD box (`0x7bca7c..0x7bca88`, by `d2d_is_expansion`), x exclusive at its left. 5 callers, ported: `FUN_00483ff0`, `FUN_00492510` | not compared |

@@ -149,7 +149,8 @@ void draw_store(std::vector<std::uint8_t>& framebuffer, const Scene& scene, cons
     }
     if (hover) {
         const int clvl = wearer ? wearer->lvl : 1;
-        auto lines = item_lines(scene, *hover, clvl, wearer);
+        // On the NPC's shelf, its store open (FUN_0048dd90's 0x7bcbf0 / 0x721e38).
+        auto lines = item_lines(scene, *hover, clvl, wearer, nullptr, { store.header.active_difficulty(), true, true });
         // "Cost: " (0xd01) + the vendor's price, as the store hover shows it (FUN_004b2ad0),
         // on top in the name's colour (add_price_line). At the gamble screen, the gamble
         // price (FUN_00629370).
