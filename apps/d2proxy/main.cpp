@@ -37,6 +37,7 @@
 #include <bitset>
 #include <chrono>
 #include <cstdint>
+#include <cstdio>
 #include <cstdlib>
 #include <exception>
 #include <filesystem>
@@ -204,6 +205,10 @@ int main(int argc, char** argv) try {
         relay(**client, host, std::uint16_t(port), *tables, *huffman, session_log, !log_path.empty(), idle_seconds);
     }
 } catch (const std::exception& error) {   // logged, not a crash: what escapes is reported, then a plain exit
-    d2d::log::error("d2proxy: {}", error.what());
+    // The log formats and writes, which can throw too: nothing leaves main, stderr has it then.
+    try { d2d::log::error("d2proxy: {}", error.what()); } catch (...) { std::fprintf(stderr, "d2proxy: %s\n", error.what()); }
+    return 1;
+} catch (...) {   // not a std::exception
+    std::fputs("d2proxy: an unknown exception\n", stderr);
     return 1;
 }
