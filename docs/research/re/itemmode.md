@@ -23,7 +23,7 @@ caller" rows were byte-scanned and are in [stubs.md](stubs.md).
 | 0x22 | `FUN_0054b380` → `FUN_0055e9a0` | `FUN_0055e9a0` is `return 0` |
 | 0x24 | `FUN_0054b450` → `FUN_00562250` | A belt item (mode 2) to an empty cursor: flag 0x800, then the column above drops (`FUN_0055edc0`) |
 | 0x25 | `FUN_0054b4e0` → `FUN_0055eb30` | A beltable cursor item (mode 4) swapped with a belt item (mode 2, lines 0x1290..0x12d8) |
-| 0x2a | `FUN_0054b790` → `FUN_005628c0` | An item (mode 3 or 4) into a stored Horadric Cube (`box `): page 3 through `FUN_00560200`; while the cube is open (`FUN_005678a0(1)`) and not on page 0, `FUN_00553380` instead |
+| 0x2a | `FUN_0054b790` → `FUN_005628c0` | An item (mode 3 or 4) into a stored (mode 0) Horadric Cube (`FUN_00628590` is `box `): page 3 (`FUN_00628280`), then `FUN_00560200` with automatic coordinates (`FUN_0063b950`, a player's best fit; no room leaves it where it was). While the player is interacting with another player (`FUN_005678a0`, collision.md) and the cube isn't on page 0, `FUN_00553380` instead. Neither it nor the client's click (`0x4905a4`) asks whether the item is a cube itself. |
 
 ## ItemMode.cpp
 
