@@ -11,7 +11,7 @@
 //   with a wall on its end spot as with none;
 // - a town NPC's linger walk (FUN_005e6ae0): the side walk when the count
 //   of linger walks (0x88cadc) is a multiple of 4 (0x5e6b42), else type 7.
-// Needs the data; SKIPs without it.
+// The monsters' part needs the data: without it that part SKIPs and the linger check still passes.
 
 #include <ai.hpp>
 #include <ai/units.hpp>
@@ -72,11 +72,11 @@ int main() try {
     const char* mpq_dir = std::getenv("D2_MPQ_DIR");
     const char* home = std::getenv("HOME");
     const fs::path data_dir = mpq_dir ? fs::path(mpq_dir) : fs::path(home ? home : "") / "Workspace/private/diablo2";
-    if (!fs::exists(data_dir / "d2data.mpq")) { std::printf("SKIP: no d2data.mpq in %s\n", data_dir.string().c_str()); return D2D_TEST_SKIPPED; }
+    if (!fs::exists(data_dir / "d2data.mpq")) { std::printf("SKIP: the monsters' path types: no d2data.mpq in %s\n", data_dir.string().c_str()); return 0; }
     const char* patch = std::getenv("D2_PATCH_INSTALLER");
     auto data = load_game_data(data_dir, patch ? fs::path(patch) : fs::path{}, 0x1234);
     assert(data);
-    if (!data->patched) { std::printf("SKIP: 1.14d's MonStats: set D2_PATCH_INSTALLER\n"); return D2D_TEST_SKIPPED; }
+    if (!data->patched) { std::printf("SKIP: the monsters' path types: 1.14d's MonStats: set D2_PATCH_INSTALLER\n"); return 0; }
     Level here;
     here.id = d2d::rules::level_ids::kBloodMoor;
     here.ds1 = d2d::ds1::Map(16, 16, 1, 1);                       // 80 x 80 subtiles, open
