@@ -215,6 +215,19 @@ int main() try {
     };
     assert(burst_on(0.2f) == 1);
     assert(burst_on(3.f) == 0);                                        // 15 subtiles: past Fire Ball's level-1 radius
+    // Striking the player itself it only goes off: one blow, the area's, not a direct one too.
+    {
+        Missile ball;
+        ball.info = &fireball->second;
+        ball.skill = fireball_skill->second;
+        ball.level = 1;
+        ball.caster = attacker.id;
+        ball.x = struck.player.x;
+        ball.y = struck.player.y;
+        struck.player_blows.clear();
+        const bool ended = world.fight.player_missile_hits(ball, struck, 2600);
+        assert(ended && ball.frame >= 0 && struck.player_blows.size() == 1);
+    }
     struck.player_blows.clear();
 
     struck.player.x = attacker.player.x + 6.f;
