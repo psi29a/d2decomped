@@ -298,7 +298,7 @@ column list given); d2d reads the same files with its own loaders.
 | `FUN_00627410` | `stat_block_clear_100` | The stat block's bit 0x100 cleared; with bit 31, its 0x80 sublist through `FUN_00627340`. Only caller `FUN_00553220` | not compared |
 | `FUN_006276c0` | `socket_stats_merge` | (From its calls:) merges a stat list into another (`FUN_00625150`, `FUN_00626200`). Only caller `d2d_rules_takes_socket` | not compared |
 | `FUN_00627810` | `stat_add_signed` | `FUN_006270b0(a, b, c, 0)`. Only caller `d2d_town_flash` | not compared |
-| `FUN_00627af0` | `missile_row_194_ref` | Fastcall: the Missiles.txt row's `+0x194` index checked against `+0xb94`. Only caller `FUN_0062cbe0` | not compared |
+| `FUN_00627af0` | `skill_desc_valid` | Fastcall skill: 1 when its Skills.txt row (data tables `+0xb98`, 0x23c bytes, count `+0xba0`) is non-null and the row's SkillDesc word `+0x194` is in `[0, +0xb94)` (as char-panel.md reads it), else 0. Only caller `FUN_0062cbe0` | not compared |
 | `FUN_00627c20` | `stat_calc_eval` | Runs the calc bytes at data tables `+0x98` + offset (`d2d_skills_eval_calc`, callbacks `0x627b40`, `0x74463c`) with two arguments; 0 past the end. 5 callers, among them the potion rate `d2d_rules_potion_rate` | not compared |
 | `FUN_00639ee0` | `state_words_clear` | The unit's state words (`FUN_00625be0`) zeroed ((state count + 31) / 32 dwords). Only caller `FUN_00553220` | not compared |
 | `FUN_00639f20` | `state_words_any` | Whether any state word is set. Callers `FUN_00598220` and one more | not compared |
@@ -326,7 +326,7 @@ column list given); d2d reads the same files with its own loaders.
 | `FUN_00641500` | `shrines_count` | Returns `DAT_0096d46c`. Callers `d2d_gamedata_object_seed`, `FUN_0054f9d0` | not compared |
 | `FUN_00641510` | `shrines_free` | Frees the shrines table. Only caller `d2d_tables_unload_all` | no counterpart |
 | `FUN_00641890` | `units_within_range` | (From its calls:) two units' positions compared with a range. Only caller `FUN_00584240` | not compared |
-| `FUN_00643580` | `missile_param_by_level` | Fastcall (missile, level ≥ 1): `+0x160 + (level − 1) × +0x164` of its Missiles.txt row; 0 otherwise. Only caller `d2d_skills_calc_operand` | not compared |
+| `FUN_00643580` | `skill_param_by_level` | Fastcall (skill, level ≥ 1): `+0x160 + (level − 1) × +0x164` of its Skills.txt row (data tables `+0xb98`, 0x23c bytes, count `+0xba0`); 0 otherwise. Only caller `d2d_skills_calc_operand` | not compared |
 | `FUN_0064a0e0` | `unit_stamp` | `d2d_unit_stamp_by_type` for a non-null unit. Only caller `FUN_004aff60` | not compared |
 | `FUN_0064a1c0` | `missile_set_14` | A missile's data `+0x14` = the value. Only caller `d2d_ai_andariel_missile` | not compared |
 | `FUN_0064a1e0` | `missile_set_c` | The word `+0xc`. Callers `FUN_004cd540`, `d2d_ai_andariel_missile` | not compared |
