@@ -814,10 +814,9 @@ arguments), cited, not run. The functions are in the order they are met.
   dead player target (mode 0x11): of the player itself (EDX = the player, LAB_00548e39) and of
   the corpse's owner (EDX = the target, LAB_00548e48). Only when both are 0 does it take
   the corpse (`FUN_0057fb70`); otherwise `FUN_00566e60`.
-  `itemmode.md` cites `FUN_005678a0(1)` for the cube too, which this read does not show:
-  the test is on the interact's target type 0 (itemmode.md's "cube open" reading wants a
-  second look). d2d: the corpse take (`FUN_0057fb70`, `world.hpp`) was not checked for this
-  test; **not ported** as one.
+  `FUN_005628c0` (C->S 0x2a) asks it of the player too: itemmode.md's old "cube open"
+  reading of that was wrong, and its row now says "interacting with a player". d2d: the
+  corpse take (`FUN_0057fb70`, `world.hpp`) was not checked for this test; **not ported** as one.
 - **`FUN_0057fb70(game, taker, corpse)`: take a corpse** (ECX game, EDX the taker, stack the
   corpse unit; `FUN_00548b00` case 0, LAB_00548e56). The corpse must be in state 7
   (`FUN_00639df0`, LAB_0057fb80) and `FUN_0057faf0` must pass: the taker is a player and its
