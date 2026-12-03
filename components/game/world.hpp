@@ -288,6 +288,7 @@ struct World {
         bool  own_screen = false;              // a LAN joiner: drawn on its own machine, so it travels alone; the host's screen's party (pad partners) goes together
         int   interact_npc = -1;               // the object / NPC being walked to
         int   pick_item = -1;                  // the ground item being walked to (its unit id)
+        bool  pick_to_cursor = false;          // ...into the hand (cmd::Pickup::to_cursor)
         int take_portal = -1;                  // the portal (0..3) the player is walking to
         // The player's corpses (FUN_0057f700): where they fell, what they wore
         // and had in hand, 75% of the experience the death took; at most 16

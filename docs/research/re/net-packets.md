@@ -1053,7 +1053,7 @@ skill to the others only (0x4c / 0x4d), not back to it.
 
 | Id | Size | Layout | Server | d2d |
 |---|---|---|---|---|
-| 16 pick up | 13 | u32 type (4), u32 id, u32 to cursor (0: into the bags, `FUN_00563560`; else `FUN_0055cf50`) | `54aad0` → `FUN_00548b00` case 4: the item on the ground (mode 3) and **under 5 subtiles away**, else refused (`FUN_00548a50`); the host doesn't walk the player up | `cmd::Pickup`; a joined d2d walks there first |
+| 16 pick up | 13 | u32 type (4), u32 id, u32 to cursor (0: into the bags, `FUN_00563560`; else `FUN_0055cf50`). The client's sender `FUN_00480930` sets it to `FUN_004538d0(1)` (`0x480afd`): UI panel 1, the inventory, open | `54aad0` → `FUN_00548b00` case 4: the item on the ground (mode 3) and **under 5 subtiles away**, else refused (`FUN_00548a50`); the host doesn't walk the player up | `cmd::Pickup{to_cursor}` (`Loot::take_to_cursor`); a joined d2d walks there first; its answer, 0x9c action 1, puts the item in the hand |
 | 17 drop the cursor's | 5 | u32 id | `54ab40` → `FUN_00563c00` | `cmd::Drop` |
 | 18 cursor → grid | 17 | u32 id, u32 x, u32 y, u32 buffer (0 inventory, 2 trade, 3 cube, 4 stash; only 4 proven) | `54abb0` → `FUN_00560200` | `cmd::ToGrid`: d2d's panel 1 / 4 / 5 → 0 / 3 / 4 |
 | 19 grid → cursor | 5 | u32 id | `54acd0` | `cmd::ToCursor` |
@@ -1261,8 +1261,9 @@ host-side checks game.exe's server makes (flood guards, ranges).
 - 0x52's 41 bytes against quests.md's log states.
 - New stat / skill points after a level-up: stats 4 / 5 through
   0x1d..0x1f?
-- The 0x16 pick-up action value (the client looks it up in
-  `DAT_007a27c0`); 0x18's buffer numbers other than 4 (stash).
+- 0x18's buffer numbers other than 4 (stash). (The 0x16 pick-up's third
+  word is settled: `DAT_007a27c0` is the UI panel flags, and the client
+  sends panel 1's, the inventory; see the Items table.)
 - Time of day: sent, or the client's own clock?
 - Which host packets a joining client gets for the units already in its
   rooms (0xaa with 0xac, item 0x9c / 3), and in what order; best settled

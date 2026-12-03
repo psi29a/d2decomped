@@ -117,7 +117,7 @@ struct NetGame {
     auto skill_on(int skill, bool left, int type, std::uint32_t id, std::uint32_t item = 0xffffffff) -> void;
     auto interact(int type, std::uint32_t id) -> void;
     auto waypoint(std::uint32_t id, int level) -> void;
-    auto pick_up(std::uint32_t id) -> void;
+    auto pick_up(std::uint32_t id, bool to_cursor = false) -> void;   // to_cursor: the inventory open (0x16's third word)
     // The host's id for one of our items as d2d has it: same code, same
     // place (grid cell and panel, body slot, belt box, cursor); 0: none.
     auto host_item(const d2d::d2s::Item& local) const -> std::uint32_t;
@@ -189,6 +189,8 @@ struct NetGame {
     std::uint32_t picking = 0;                 // the ground item we asked for (0x16), until it lands with us
     bool buying = false;                       // a buy went out: the next new item in our bags is it
     std::vector<d2d::d2s::Item> picked;        // what came to us since (0x9c into a grid / the belt): the client takes them
+    // The item we asked for, onto our cursor (0x9c action 1, FUN_004c2650): the client takes it into the hand.
+    std::optional<std::pair<std::uint32_t, d2d::d2s::Item>> picked_to_hand;
     // Our stats as the host sets them (0x19..0x1f): id, value, delta (true:
     // add). The client takes them each frame.
     struct StatChange { int id = 0; std::int64_t value = 0; bool add = false; };

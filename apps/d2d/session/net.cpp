@@ -184,6 +184,13 @@ void ClientSession::net_step_missiles() {
 // NPC talk and trade stay local (the host's gold and items don't follow);
 // belt, item moves, stat and skill points aren't sent: net-join-plan.md M9.
 auto ClientSession::send(const Command& command) -> void {
+        // A pick-up asks for the hand while the inventory's open (C->S 0x16's third word,
+        // FUN_00480930 0x480afd: FUN_004538d0(1)). game.exe's client reads it as it sends,
+        // once up to the item; d2d's host walks the player there, so it's read at the click.
+        if (const auto* pickup = std::get_if<cmd::Pickup>(&command); pickup && pickup->to_cursor != inv_open) {
+            send(cmd::Pickup{ pickup->item, inv_open });
+            return;
+        }
         if (lan_client) { if (!lan_client->send_command(d2d::game::encode(command))) lan_lost = "the host stopped answering"; return; }
         if (!net_game || !level) { net.send(command); return; }
         // No D2GS form. Applying it here would equip on this machine while the host kept the old gear.

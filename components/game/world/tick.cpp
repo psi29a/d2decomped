@@ -777,7 +777,8 @@ auto World::tick_level(std::span<const Order> orders, std::uint32_t now_ms, std:
                 if (std::hypot(ground_item.x - actor->player.x, ground_item.y - actor->player.y) <= 1.f) {
                     const bool malus = ground_item.item.code == "hdm";
                     const std::string code = ground_item.item.code;
-                    loot.take(ground_index, now_ms);
+                    if (actor->pick_to_cursor) loot.take_to_cursor(ground_index, actor->held, now_ms);
+                    else loot.take(ground_index, now_ms);
                     if (loot.index_of(actor->pick_item) < 0) item_event(code, now_ms);   // taken (FUN_00563560's event 4)
                     if (malus && holding_malus() && tools.picked_up(quests())) d2d::log::info("Tools of the Trade: the malus picked up (the player's line, FUN_00553380)");
                     actor->pick_item = -1; actor->player.walking = false; actor->player.path.clear();
