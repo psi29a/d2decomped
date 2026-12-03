@@ -1733,18 +1733,37 @@ auto Fight::prayer_pulse(const d2d::rules::Skill& skill, int lvl, const d2d::rul
         const int cost = player_cast ? d2d::rules::mana_formula(skill, lvl) : 0;
         // Short of it, nothing heals, so the pulse clears state 0x55 (0x5cf262).
         if (values[kMana] < cost) { actor->no_mana_regen = false; return; }
-        const float reach = float(d2d::rules::eval_calc(game_data->skills, skill.aurarange, env, skill.id, lvl));
+        // The caster itself takes the aurastats (FUN_0056b740, 0x5cf143) with no radius, town or filter test; every
+        // other unit by FUN_0056b7e0 (0x5cf224, check_no_aura = 1): a radius over 0, its whole subtile in the
+        // circle (area_reach), the aurafilter (Prayer's 0x12003: a living player or a monster of the caster's
+        // side, none in a town) and no MonStats noAura. So the player's pets heal with the player and the merc.
+        const int radius = d2d::rules::eval_calc(game_data->skills, skill.aurarange, env, skill.id, lvl);
+        const int origin_x = int(std::floor(from_x * 5)), origin_y = int(std::floor(from_y * 5));
+        const auto walks = [&](const Monster& unit) {
+            return radius > 0 && d2d::rules::area_reach(unit.unit.x.subtile() - origin_x, unit.unit.y.subtile() - origin_y, radius)
+                   && filter_takes(skill.aura_filter, unit, from_x, from_y, true) && !game_data->monsters.types[std::size_t(unit.type)].no_aura;
+        };
+        const bool player_walks = player_cast || (radius > 0 && d2d::rules::area_reach(actor->player.x.subtile() - origin_x, actor->player.y.subtile() - origin_y, radius)
+                                                  && player_takes(skill.aura_filter, actor->player.x, actor->player.y, dead(), true, from_x, from_y));
+        const bool merc_walks = actor->merc && actor->merc->alive() && (!player_cast || walks(*actor->merc));
         int changed = 0;   // FUN_005cedc0's count (+0x40): a unit whose life it moved
         for (std::size_t i = 0; i < skill.aurastat.size(); ++i) {
             if (skill.aurastat[i] != kLife) continue;
             const std::int64_t heal = d2d::rules::eval_calc(game_data->skills, skill.aura_calc[i], env, skill.id, lvl);   // 256ths
-            if (std::hypot(actor->player.x - from_x, actor->player.y - from_y) * 5 <= reach) {
+            if (player_walks) {
                 const auto life = std::min(values[kMaxLife], values[kLife] + heal);
                 if (life != values[kLife]) { values[kLife] = life; ++changed; }
             }
-            if (actor->merc && actor->merc->alive() && std::hypot(actor->merc->unit.x - from_x, actor->merc->unit.y - from_y) * 5 <= reach) {
+            if (merc_walks) {
                 const int hit_points = std::min(merc_max_life(), actor->merc->hit_points + int(heal >> 8));
                 if (hit_points != actor->merc->hit_points) { actor->merc->hit_points = hit_points; ++changed; }
+            }
+            for (auto& pet : actor->pets) {
+                if (pet.where != level || !walks(pet.monster)) continue;
+                const int life = int(std::min<std::int64_t>(pet.monster.max_life_fine(), pet.monster.life_fine() + heal));
+                if (life == pet.monster.life_fine()) continue;
+                pet.monster.set_life_fine(life);
+                ++changed;
             }
         }
         // Something healed: FUN_0056c110(caster, cost) takes the cost off its

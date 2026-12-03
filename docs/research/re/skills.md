@@ -1341,7 +1341,16 @@ hooked: `tools/emu/skills_combat_helpers.py`. No d2d comparison.
   from C->S 0x3c (FUN_0054be70, 0x54bee4) and from the weapon switch
   when its kept right skill is usable (FUN_005616a0, 0x561aa9). d2d:
   `Fight::prayer_pulse`, `Hero::no_mana_regen`; Sanctuary's (66) side
-  isn't built.
+  isn't built. Who the hitpoints reach: the caster (FUN_0056b740: no radius,
+  town or filter test), then FUN_0056b7e0 (0x5cf224) takes every unit within the
+  aurarange circle by whole subtile (`area_reach`; none for a radius
+  <= 0) that Prayer's aurafilter 0x12003 passes (a living player or a
+  living monster of the caster's side, nothing in a town) and that has
+  no MonStats.noAura, so the player's pets heal beside the merc, none of
+  them in a town; FUN_005cedc0 caps each at its maximum (ItemStatCost
+  +0x32) and counts those it moved (`tools/emu/prayer_heal.py`, 20
+  cases, 6 mutations; `test_prayer_heal`). Other players (co-op) aren't
+  built.
 - FUN_00646d60 gates passive stats on `passivestate` (+0x94 > 0, `0x646d9c..0x646da6`):
   skills without a `passivestate` (Holy Fire, Holy Freeze, Holy Shock, Fanaticism,
   Cloak of Shadows, Blade Sentinel, Fade, summons) never grant passive stats while
