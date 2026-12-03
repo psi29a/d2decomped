@@ -30,6 +30,7 @@
 #include "skills/tree_close.hpp"
 #include "ui.hpp"
 
+#include <ansi.hpp>
 #include <chat_commands.hpp>
 #include <cues.hpp>
 #include <d2gs/c2s.hpp>
@@ -232,8 +233,9 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
         // the first choosable line stays lit (FUN_004b85f0, FUN_004b82f0).
         if (npc_menu.npc >= 0) npc_menu.track_mouse(mouse.x, mouse.y, touch_enabled ? touch::kNpcLinePad : 0);
         if (!gold_box && !game_menu.open) {
-            // At most 255 units (the edit box's wchar buffer), d2d's UTF-8 (tbl text_units.hpp).
-            if (chat_typing) chat_typing->append(d2d::tbl::first_units(typed, 255 - std::min<std::size_t>(d2d::tbl::unit_count(*chat_typing), 255)));
+            // At most 255 units (the edit box's wchar buffer), each a code-page byte: the window is ANSI, so WM_CHAR
+            // hands the box bytes (tbl::box_units, FUN_0047ca70).
+            if (chat_typing) chat_typing->append(d2d::tbl::first_units(d2d::tbl::box_units(typed), 255 - std::min<std::size_t>(d2d::tbl::unit_count(*chat_typing), 255)));
             bool box_took_enter = false;
             for (const auto key : keys_this_frame) {
                 if (chat_typing && key == SDLK_BACKSPACE && !chat_typing->empty()) d2d::tbl::pop_unit(*chat_typing);
@@ -274,9 +276,12 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
                             target = line.substr(1, space - 1);
                             message = line.substr(space + 1);
                         }
+                    // Without game.exe at the other end the line comes back as its 0x26 would: narrowed to send, widened
+                    // by the install's language (FUN_0049f490), shown or not.
+                    const auto echoed = d2d::tbl::chat_text(d2d::tbl::ansi_from_text(message, 255), scene->language, scene->language);
                     if (net_game) net_game->say(message, target);
-                    else if (lan_host || lan_client) { send(cmd::Say{ std::string(message) }); d2d::log::info("lan: said {}", message); }   // the LAN game's host hands it to everyone
-                    else add_chat(character.name + string_id(*scene, 0xfd0) + std::string(message), 0, character.name.size());
+                    else if (echoed && (lan_host || lan_client)) { send(cmd::Say{ *echoed }); d2d::log::info("lan: said {}", *echoed); }   // the LAN game's host hands it to everyone
+                    else if (echoed) add_chat(character.name + string_id(*scene, 0xfd0) + *echoed, 0, character.name.size());
                 }
                 chat_typing.reset();
             }

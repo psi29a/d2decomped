@@ -160,6 +160,27 @@ then a Battle.net command: `/msg` `/m` `/whisper` `/w` (`FUN_0047c1f0`),
 isn't empty (`FUN_00526800`) is copied (255 bytes at most) and sent by
 `FUN_004787b0` (net-packets.md "Chat's framing").
 
+The line is narrow before the parser sees it. The window is ANSI
+(`RegisterClassA`, `DispatchMessageA`, `PeekMessageA`), so `WM_CHAR`'s
+wParam is a code-page byte, and the box keeps it as a unit of that value
+(0x47cb61), not as the code page's character. The Enter calls
+`WideCharToMultiByte(CP_ACP, 0x250, 0x7bb638, -1, buffer, 0x100, NULL,
+NULL)` (0x47cc3a; `WC_COMPOSITECHECK | WC_DEFAULTCHAR | WC_DISCARDNS`). The
+box holds no nonspacing mark, so only the code page's table counts: in
+1252, units 0x80..0x9f are C1 controls and go as '?', but for 0x81, 0x8d,
+0x8f, 0x90 and 0x9d (bugs.md #148). A receiver widens a line by its
+language byte (`FUN_0049f490` → `FUN_0049e280`, EDI +2):
+`MultiByteToWideChar(CP_ACP, 1, 0x100 bytes)` in language 6, 7, 9 or 0xc,
+the line dropped (0x49f55e) when it comes from a client of another
+language (7 and 0xc count as one) with a unit past 0x7f; in any other
+language each byte zero-extended, 255 at most (`FUN_00526f20`). Types 1
+and 2 show that buffer (0x49f689, 0x49f6cb). Read in the disassembly and
+the decompile, no oracle run; the code page's tables read from Wine's
+c_1252.nls. d2d's code page is 1252: `tbl::box_units` (typed text into
+the box, best-fit entries included), `tbl::ansi_from_text` (C→S 0x15),
+`tbl::chat_text` (S→C 0x26 types 1 and 2; a single-player or LAN line
+comes back the same way), tests/test_net.cpp.
+
 So in game type 0 a line starting with `/` that isn't one of the commands
 above is plain chat; in any other game type it is never sent.
 

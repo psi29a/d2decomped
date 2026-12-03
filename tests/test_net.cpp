@@ -4,6 +4,7 @@
 // synthetic Huffman table (no game.exe bytes): docs/design/net-join-plan.md
 // M1-M3.
 #include <allow.hpp>
+#include <ansi.hpp>
 #include <d2gs/bit_buffer.hpp>
 #include <d2gs/c2s.hpp>
 #include <d2gs/exe_tables.hpp>
@@ -277,11 +278,30 @@ int main() try {
         assert(plain_step.to_send[0][0x14] == 0);
         const auto said = d2gs::c2s::chat("hi", {}, 10);
         assert(said[0] == 0x15 && said[1] == 1 && said[2] == 10 && said[3] == 'h');
-        // The message's 255 bytes end on a whole unit: 200 two-byte letters send 127 of them (254 bytes).
+        // The message is the box's text in the ANSI code page (WideCharToMultiByte at 0x47cc3a, d2d's 1252), at most
+        // 255 bytes: 300 e-acutes send 255 bytes of 0xe9.
         std::string accents;
-        for (int letter = 0; letter < 200; ++letter) accents += "\xc3\xa9";
+        for (int letter = 0; letter < 300; ++letter) accents += "\xc3\xa9";
         const auto long_said = d2gs::c2s::chat(accents);
-        assert(long_said.size() == 3 + 254 + 3 && long_said[3 + 253] == 0xa9 && long_said[3 + 254] == 0);
+        assert(long_said.size() == 3 + 255 + 3 && long_said[3] == 0xe9 && long_said[3 + 254] == 0xe9 && long_said[3 + 255] == 0);
+        // Typed text reaches the box as an ANSI window's WM_CHAR bytes (code page 1252, best-fit included, '?' for
+        // none), each kept as a unit of that value: the euro is 0x80, U+0101 best-fits to 'a', U+0416 has none.
+        assert(d2d::tbl::box_units("\xe2\x82\xac") == "\xc2\x80");
+        assert(d2d::tbl::box_units("\xc4\x81\xd0\x96") == "a?");
+        // Narrowed again on Enter, a box unit 0x80..0x9f but the five 1252 leaves undefined goes as '?' (bugs.md
+        // #148): the typed euro goes as '?', 0x81 as itself.
+        assert(d2d::tbl::ansi_from_text(d2d::tbl::box_units("\xe2\x82\xac"), 255) == "?");
+        assert(d2d::tbl::ansi_from_text("\xc2\x81", 255) == "\x81");
+        // A chat line's bytes come back a unit each (FUN_0049e280 -> FUN_00526f20), at most 255; in languages 6, 7, 9
+        // and 0xc through the code page, and from a client of another language a byte past 0x7f drops the line.
+        assert(d2d::tbl::chat_text("\xe9", 0, 0) == "\xc3\xa9");
+        assert(d2d::tbl::chat_text("\xc3\xa9", 0, 0) == "\xc3\x83\xc2\xa9");
+        assert(d2d::tbl::chat_text("\x80", 0, 0) == "\xc2\x80");
+        assert(d2d::tbl::chat_text(std::string(300, 'a'), 0, 0)->size() == 255);
+        assert(d2d::tbl::chat_text("\x80", 6, 6) == "\xe2\x82\xac");
+        assert(d2d::tbl::chat_text("\x80", 7, 0xc) == "\xe2\x82\xac");
+        assert(!d2d::tbl::chat_text("\x80", 6, 0));
+        assert(d2d::tbl::chat_text("hi", 6, 0) == "hi");
     }
     {
         // Refused: B4, then the 01 00 02 the host still flushes gets no 6b.

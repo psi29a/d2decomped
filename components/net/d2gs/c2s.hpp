@@ -4,8 +4,8 @@
 // goes out as its own bytes.
 #pragma once
 
+#include <ansi.hpp>
 #include <d2gs/wire.hpp>
-#include <text_units.hpp>
 
 #include <algorithm>
 #include <cstddef>
@@ -98,13 +98,11 @@ inline auto update_quests() -> Bytes { return { 0x40 }; }
 // filled in.
 // A whisper (`target` named, "@name message" typed: FUN_0047bad0's
 // table at 0x712f7c) goes as type 2.
-// ponytail: the message goes as d2d's text, UTF-8 (tbl text_units.hpp),
-// the whole units in its first 255 bytes; game.exe's are narrow bytes a
-// receiver widens as ANSI (FUN_0049e280), so a letter past 0x7f reads
-// differently on a game.exe client. How game.exe narrows its typed wchar text isn't traced.
+// The message is the box's text narrowed to the ANSI code page, at most
+// 255 bytes (tbl::ansi_from_text: WideCharToMultiByte at 0x47cc3a).
 inline auto chat(std::string_view message, std::string_view target = {}, std::uint8_t language = 0) -> Bytes {
     Bytes out{ 0x15, std::uint8_t(target.empty() ? 1 : 2), language };
-    for (const char letter : d2d::tbl::units_within(message, 255)) put_u8(out, std::uint8_t(letter));
+    for (const char letter : d2d::tbl::ansi_from_text(message, 255)) put_u8(out, std::uint8_t(letter));
     put_u8(out, 0);   // the message's end
     for (const char letter : target.substr(0, 0x31)) put_u8(out, std::uint8_t(letter));
     put_u8(out, 0);   // the target's end
