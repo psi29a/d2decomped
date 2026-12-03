@@ -9,7 +9,7 @@ Run: cd tools/emu && .venv/bin/python sevt_list_compact.py --exe /path/to/game.e
 A single `SOURCE/SEVT.CPP` function, read from the disassembly and run on
 game.exe's own code.  It takes one argument in ECX (a pointer to a Storm
 intrusive-list object).  The object's list head is at `+8`; each node keeps
-its previous link at `+0` and its next node at `+4`.  The function walks the
+its previous link at `+0` and its offset at `+4`.  The function walks the
 list: for each node whose previous link is non-zero it computes a target
 (`off + (node - elem[4])` when `off` is signed-positive, else `~off`), writes
 the element pointer into the target, sets `elem[4] = off`, and zeroes the
@@ -19,9 +19,11 @@ code at `0x6cb385` (global `0x7088e8`).  d2d has no port of this SEVT.CPP
 helper.
 
 The walk re-reads `obj+8` each pass and leaves it unchanged, so a live list
-loops; the oracle budgets exactly one pass (20 instructions) and compares the
-four writes, plus the two terminating shapes (head zero, head signed-negative)
-and the zero-link skip.  Each live case pre-allocates a target buffer and
+loops; a node whose previous link is zero also loops straight back to the head
+read.  The oracle budgets exactly one pass (20 instructions) and compares the
+four writes, plus the two returning shapes (head zero, head signed-negative)
+and the zero-link shape (an endless loop that changes nothing, stopped only
+by the budget).  Each live case pre-allocates a target buffer and
 chooses the inputs so the computed target is exactly that buffer, keeping each
 read mapped.
 """
@@ -39,9 +41,11 @@ import emu
 SHA256 = "631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf"
 M32 = 0xFFFFFFFF
 
-# The walk is 21 instructions (0x426cf2..0x426d28); its four data writes
-# finish at 0x426d21.  From the entry (two pushes before 0x426cf2) that is
-# instruction 20, so a budget of 20 observes the full write set.
+# The whole function is 26 instructions; the walk is 21 of them
+# (0x426cf2..0x426d28).  Its four data writes finish at 0x426d21.  From the
+# entry (two pushes before 0x426cf2) that is the 20th instruction executed on
+# the sub/add path (the NOT and JMP are skipped) and the 19th on the NOT path,
+# so a budget of 20 observes the full write set on both.
 ITER_BUDGET = 20
 
 
@@ -177,8 +181,9 @@ def check_negative(rig, rng, mutation):
 
 
 def check_zero_link(rig, rng, mutation):
-    """Live list whose first node has a zero previous link: the walk skips it
-    (val==0 -> continue).  Budget runs out; verify the node is untouched."""
+    """Live list whose first node has a zero previous link: the walk jumps back
+    to the head read (an endless loop, nothing is written).  The budget stops
+    it; verify the node is untouched."""
     machine = rig.machine
     this = machine.alloc(16)
     node = machine.alloc(8)
