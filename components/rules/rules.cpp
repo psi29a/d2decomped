@@ -932,6 +932,25 @@ bool put_in_cube(const Tables& tables, std::vector<d2d::d2s::Item>& items, std::
     return true;
 }
 
+// The host put a pick-up on our cursor (S->C 0x9c action 1, FUN_004c2650): it
+// sets the cursor without asking what it held (FUN_0063c180, 0x4c26cc). An item
+// a joined d2d moved into the hand meanwhile was a move the host refused (its
+// cursor held the pick-up: 0x19's FUN_00560420), so it goes back where the host
+// has it.
+void put_back_held(std::vector<d2d::d2s::Item>& items, std::optional<d2d::d2s::Item>& held, const d2d::d2s::Item* host_copy) {
+    if (!held) return;
+    auto back = std::move(*held);
+    held.reset();
+    if (host_copy) {
+        back.location = host_copy->location;
+        back.panel = host_copy->panel;
+        back.column = host_copy->column;
+        back.row = host_copy->row;
+        back.slot = host_copy->slot;
+    }
+    items.push_back(std::move(back));
+}
+
 // The client's grid click with an item held (FUN_0048ffe0, from 0x490358): it
 // counts the stored items the footprint covers (FUN_0063b9d0).
 // - Two or more, one of them a cube (FUN_0063bb20 with its flag 1, the first
