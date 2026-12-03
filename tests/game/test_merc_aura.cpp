@@ -86,7 +86,8 @@ int main() try {
     assert(fight.merc_fighter().defense > bare_merc);
     std::printf("OK: the player's Defiance on the merc\n");
 
-    // The merc's Prayer heals both on its pulse.
+    // The merc's Prayer heals itself on its pulse; the player beside it in a town it doesn't (aurafilter 0x12003 has
+    // kSkipTownRooms 0x2000, FUN_0056b7e0), outside one it does (test_prayer_heal).
     actor.aura = -1;
     actor.merc_aura = prayer;
     actor.merc_aura_next = 0;
@@ -94,12 +95,12 @@ int main() try {
     auto& life = actor.character.stats.values[d2d::d2s::kLife];
     life = 256;
     fight.aura_pulse(2040);                               // frame 51: 1 more than a multiple of perdelay 50
-    assert(actor.merc->hit_points > 1 && life > 256);
+    assert(actor.merc->hit_points > 1 && life == 256);
     const auto healed = life;
     assert(actor.merc_aura_next == 101 * 40);             // the next such frame (FUN_0056cda0)
     fight.aura_pulse(100 * 40);                           // before it: no second pulse
     assert(life == healed);
-    std::printf("OK: the merc's Prayer heals the player and itself on its pulse\n");
+    std::printf("OK: the merc's Prayer heals itself, not the player in a town, on its pulse\n");
 
     // Its Holy Freeze (do 81): -dm34 velocity and attack rate on a monster near it, its cold pulse.
     // Out of town (its aurafilter 0x4a283 passes over a town room, 0x2000), on the Blood Moor

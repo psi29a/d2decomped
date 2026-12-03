@@ -273,8 +273,10 @@ A friendly aura it starts (do 65, `FUN_005cf010`: Act 2's Prayer, Defiance,
 Blessed Aim, Thorns, Might) puts its aurastats on itself and on the player
 within its aurarangecalc subtiles of it, at its level for the skill; the
 player's friendly aura and a totem's go on the merc the same way. Prayer's
-hitpoints (edns, 256ths) heal the player and the merc in range every
-perdelay frames. Its Holy Freeze (do 81) is an enemy aura as the
+hitpoints (edns, 256ths) heal the caster and, each perdelay frames, every
+unit FUN_0056b7e0 takes (the player, the merc, the player's pets: a whole
+subtile in the aurarange circle, aurafilter 0x12003, no town, no
+MonStats.noAura; `tools/emu/prayer_heal.py`, `test_prayer_heal`). Its Holy Freeze (do 81) is an enemy aura as the
 player's: its aurastats (velocitypercent, attackrate / other_animrate at
 -dm34) on the monsters within its range, its cold on them each perdelay
 (struck by the merc). d2d: `Fight::friendly_auras`, `enemy_auras`,
