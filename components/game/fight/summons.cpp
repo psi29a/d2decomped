@@ -685,7 +685,7 @@ auto Fight::trap_fire(Pet& pet, std::size_t target, std::uint32_t now_ms) -> voi
             const float aim_x = dx, aim_y = dy;
             Missile x{ &missile_info, monster.unit.x, monster.unit.y, aim_x / dist * speed, aim_y / dist * speed, missile_facing(monster.unit.x, monster.unit.y, aim_x, aim_y), now_ms,
                        now_ms + std::uint32_t(std::max(missile_info.range, 1)) * 40, {} };
-            x.friendly = true; x.caster = actor->id; x.level = pet.shot_level;
+            x.friendly = true; x.caster = actor->id; x.level = pet.shot_level; x.pet = monster.id;
             x.skill = owner != game_data->skills.by_name.end() ? owner->second : skill->id;
             if (bolts) { x.bolt = j; x.aim_at = std::pair{ monsters[target].unit.x, monsters[target].unit.y }; }
             seed_made(x);

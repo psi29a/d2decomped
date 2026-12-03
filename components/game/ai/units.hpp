@@ -641,6 +641,7 @@ struct Missile {
     int caster = 0;                           // a friendly one's player (Fight::Hero::id), whose credit, leech and skills it carries
     bool by_merc = false;                     // a merc's skill: its weapon damage, attack rating and level, no synergies
     int striker = -1;                         // a summon's (a Shadow's): its Monster::id, whom its hits are struck by
+    int pet = -1;                             // a pet's shot (its Monster::id): a player it strikes is struck by the pet
     bool visual_only = false;                          // only a sight (a death blast's guts): hits nothing
     int birth_sound = 0;                               // a Sounds.txt row cued on it as it's made (client do 51's ProgSound)
     bool healed = false;                               // a recycler delay's heal given (missile do 29 / 33)

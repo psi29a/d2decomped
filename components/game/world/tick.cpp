@@ -248,7 +248,8 @@ auto World::walk_percent(const GameData& data, int save_class, bool run, int frw
 
 auto World::walk_percent(const Player& player, std::uint32_t now_ms) const -> int {
         const bool run = player.running && player.character.stats.values[d2d::d2s::kStamina] > 0;
-        return walk_percent(*game_data, player.character.character_class, run, player.player_combat.frw, now_ms < player.chilled, player.player_combat.velocity_pct);
+        const int slowed = now_ms < player.slow_until ? player.slow_speed : 0;   // state 0x18's -velocitypercent (Hero::slow_speed)
+        return walk_percent(*game_data, player.character.character_class, run, player.player_combat.frw, now_ms < player.chilled, player.player_combat.velocity_pct - slowed);
     }
 
 // A frame's stamina (FUN_00580c20 / FUN_00580810 event 3): a run outside
