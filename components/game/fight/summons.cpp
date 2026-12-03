@@ -636,13 +636,14 @@ auto Fight::pet_breath(Pet& pet, std::uint32_t now_ms) -> void {
         if (!skill || found == game_data->missiles.end()) { monster.breath = -1; return; }
         const int lvl = pet.shot_level;
         monster.breath_next = now_ms + std::uint32_t(std::max(d2d::rules::eval_calc(game_data->skills, skill->calc[2], calc_env(), skill->id, lvl), 1)) * 40;
-        if (pet.target < 0 || std::size_t(pet.target) >= monsters.size() || !monsters[std::size_t(pet.target)].alive()) return;
+        int foe_size = 0;
+        const UnitState* foe_at = pet_foe_unit(pet, foe_size);           // its monster, or its hostile player (Pet::target_hero)
+        if (!foe_at || (pet.target >= 0 && !monsters[std::size_t(pet.target)].alive())) return;
         const auto& missile_info = found->second;
         int range = d2d::rules::eval_calc(game_data->skills, skill->calc[0], calc_env(), skill->id, lvl);
         if (range < 1) range = missile_info.param2 - 1 + lvl;
         range = std::clamp(range, 1, 255);
-        const auto& foe = monsters[std::size_t(pet.target)];
-        const float dx = foe.unit.x - monster.unit.x, dy = foe.unit.y - monster.unit.y, dist = std::max(std::hypot(dx, dy), 0.01f);
+        const float dx = foe_at->x - monster.unit.x, dy = foe_at->y - monster.unit.y, dist = std::max(std::hypot(dx, dy), 0.01f);
         const float speed = missile_speed(missile_info, lvl);
         Missile flame{ &missile_info, monster.unit.x, monster.unit.y, dx / dist * speed, dy / dist * speed, missile_facing(monster.unit.x, monster.unit.y, dx, dy), now_ms,
                        now_ms + std::uint32_t(range) * 40, {} };
@@ -656,6 +657,13 @@ auto Fight::pet_breath(Pet& pet, std::uint32_t now_ms) -> void {
 
 // A trap's shot (its shot skill's missile) at monster `target`.
 auto Fight::trap_fire(Pet& pet, std::size_t target, std::uint32_t now_ms) -> void {
+        pet.target = int(target);
+        pet.target_hero = -1;
+        trap_fire_at(pet, monsters[target].unit.x, monsters[target].unit.y, now_ms);
+    }
+
+// At a spot (cells): its target monster's, or the hostile player's it's at (Pet::target_hero).
+auto Fight::trap_fire_at(Pet& pet, float at_x, float at_y, std::uint32_t now_ms) -> void {
         auto& monster = pet.monster;
         const auto* skill = game_data->skills.get(pet.shot_skill);
         if (!skill) return;
@@ -667,7 +675,6 @@ auto Fight::trap_fire(Pet& pet, std::size_t target, std::uint32_t now_ms) -> voi
             monster.breath_until = now_ms + std::uint32_t(std::max(d2d::rules::eval_calc(game_data->skills, skill->calc[1], calc_env(), skill->id, pet.shot_level), 1)) * 40;
             monster.breath_state = true;
             monster.breath_next = now_ms;
-            pet.target = int(target);
             pet_breath(pet, now_ms);
             return;
         }
@@ -675,7 +682,7 @@ auto Fight::trap_fire(Pet& pet, std::size_t target, std::uint32_t now_ms) -> voi
         if (!shot_info) return;
         const auto& missile_info = *shot_info;
         const auto owner = game_data->skills.by_name.find(missile_info.skill);
-        const float dx = monsters[target].unit.x - monster.unit.x, dy = monsters[target].unit.y - monster.unit.y, dist = std::max(std::hypot(dx, dy), 0.01f);
+        const float dx = at_x - monster.unit.x, dy = at_y - monster.unit.y, dist = std::max(std::hypot(dx, dy), 0.01f);
         const float speed = missile_speed(missile_info, pet.shot_level);
         const int count = skill->srvdofunc == ServerDoFunction::kScatteredBolts ? std::max(d2d::rules::eval_calc(game_data->skills, skill->calc[0], calc_env(), skill->id, pet.shot_level), 1) : 1;
         // A bolt sentry's do 17 is Charged Bolt's (FUN_005c9300): calc1 bolts all at the target, each wandering on
@@ -687,7 +694,7 @@ auto Fight::trap_fire(Pet& pet, std::size_t target, std::uint32_t now_ms) -> voi
                        now_ms + std::uint32_t(std::max(missile_info.range, 1)) * 40, {} };
             x.friendly = true; x.caster = actor->id; x.level = pet.shot_level; x.pet = monster.id;
             x.skill = owner != game_data->skills.by_name.end() ? owner->second : skill->id;
-            if (bolts) { x.bolt = j; x.aim_at = std::pair{ monsters[target].unit.x, monsters[target].unit.y }; }
+            if (bolts) { x.bolt = j; x.aim_at = std::pair{ at_x, at_y }; }
             seed_made(x);
             missiles.push_back(std::move(x));
         }

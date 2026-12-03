@@ -914,7 +914,7 @@ auto Fight::pet_foe_unit(const Pet& pet, int& size) const -> const UnitState* {
 // lists' order (room_order); the owner's path target and planned target
 // (+0x10 / +0x18, SP1 / SP3) are Hero::target_x and player.goal_x.
 // At a player (Pet::target_hero) it walks, swings and shoots as at a monster (pet_attack_player).
-// ponytail: pet_think_turn's search takes monsters only, and a pet's aura passes players by.
+// ponytail: a pet's aura passes players by.
 auto Fight::necropet_turn(Pet& pet, std::uint32_t now_ms, float elapsed, const Crowd& crowd) -> void {
         auto& monster = pet.monster;
         auto& unit = monster.unit;
@@ -1002,7 +1002,9 @@ auto Fight::necropet_turn(Pet& pet, std::uint32_t now_ms, float elapsed, const C
 // town, the line from them (mask 4) tested under 0x31; FUN_005dd510 then
 // asks a pet (a monster, not a player) for a path to the primary
 // (rules::path_found). No skill-set target (FUN_005dd610): d2d's pets have none.
-auto Fight::pet_second_foe(const Monster& searcher, int size, const Crowd& crowd, int& gap) const -> int {
+// FUN_005dc970 takes a player too, FUN_00554200's foe: each player the owner
+// is hostile to, threat 14, size 2, after its room's monsters.
+auto Fight::pet_second_foe(const Monster& searcher, int size, const Crowd& crowd, int& gap, std::span<Hero* const> players) const -> int {
         auto sub = [](float cells) { return int(std::floor(cells * 5)); };
         auto centre = [](int subtile) { return (float(subtile) + 0.5f) / 5; };
         const auto& unit = searcher.unit;
@@ -1024,11 +1026,20 @@ auto Fight::pet_second_foe(const Monster& searcher, int size, const Crowd& crowd
                 entry.blocked = entry.enemy && entry.distance < 0x31 && d2d::rules::sight_blocked(foe_x, foe_y, other_type.size, pet_x, pet_y, size, wall);
                 sight_index.push_back(int(i));
             }
+            for (std::size_t k = 0; k < players.size(); ++k) {
+                const auto& player = players[k]->player;
+                if (room_of(*level, player.x, player.y) != near_room) continue;
+                const int foe_x = sub(player.x), foe_y = sub(player.y);
+                auto& entry = sight_foes.emplace_back(d2d::rules::SightFoe{ d2d::rules::near_distance(foe_x - pet_x, foe_y - pet_y, 2), 14, !town });
+                entry.blocked = entry.enemy && entry.distance < 0x31 && d2d::rules::sight_blocked(foe_x, foe_y, 2, pet_x, pet_y, size, wall);
+                sight_index.push_back(int(monsters.size() + k));
+            }
         }
         gap = 0x7fffffff;
         const auto path_to_primary = [&](int pick) {
-            const auto& foe = monsters[std::size_t(sight_index[std::size_t(pick)])];
-            return d2d::rules::path_found(pet_x, pet_y, sub(foe.unit.x), sub(foe.unit.y), searcher.path_steps, [&](int at_x, int at_y) {
+            const auto picked = std::size_t(sight_index[std::size_t(pick)]);
+            const auto& foe = picked < monsters.size() ? monsters[picked].unit : players[picked - monsters.size()]->player;
+            return d2d::rules::path_found(pet_x, pet_y, sub(foe.x), sub(foe.y), searcher.path_steps, [&](int at_x, int at_y) {
                 return level->unit_blocked(centre(at_x), centre(at_y), unit.shape) || crowd.at(centre(at_x), centre(at_y), &unit);
             });
         };
@@ -1074,7 +1085,7 @@ auto Fight::pet_think_turn(Pet& pet, std::uint32_t now_ms, float elapsed, const 
         auto centre = [](int subtile) { return (float(subtile) + 0.5f) / 5; };
         const int size = std::max(type_info.size, 1);
         const bool town = d2d::rules::level_ids::is_town(level->id);
-        // The foe (as necropet_turn's).
+        // The foe (as necropet_turn's, the hostile players among the monsters, in their list's order).
         const int room = room_of(*level, unit.x, unit.y);
         const auto* in_room = room >= 0 && std::size_t(room) < level->rooms.size() ? &level->rooms[std::size_t(room)] : nullptr;   // the camp has none
         const bool indoor = in_room && in_room->kind == 2
@@ -1082,22 +1093,19 @@ auto Fight::pet_think_turn(Pet& pet, std::uint32_t now_ms, float elapsed, const 
         const bool need_sight = std::exchange(monster.force_sight, false) || indoor;
         const int pet_x = sub(unit.x), pet_y = sub(unit.y);
         const auto wall = [&](int at_x, int at_y) { return level->blocked(centre(at_x), centre(at_y), 0x04); };
-        std::vector<d2d::rules::NearFoe> nears;
-        for (const auto& other : monsters) {
-            const auto& other_type = game_data->monsters.types[std::size_t(other.type)];
-            const int foe_x = sub(other.unit.x), foe_y = sub(other.unit.y);
-            auto& entry = nears.emplace_back(d2d::rules::NearFoe{ d2d::rules::near_distance(foe_x - pet_x, foe_y - pet_y, other_type.size), other.align, other_type.threat,
-                                                                  false, true, !other.targetable(), town });   // FUN_005dca70: no unit flag 0x4, no target
-            entry.blocked = need_sight && entry.distance <= 0x23 && d2d::rules::sight_blocked(foe_x, foe_y, other_type.size, pet_x, pet_y, size, wall);
-        }
-        const auto pick = d2d::rules::search_near(nears, 2, need_sight);
+        // The units by index: a monster's, or past the monsters a player its owner is hostile to (pet_nears).
+        const auto search = pet_nears(monster, size, need_sight, false);
+        const auto pick = d2d::rules::search_near(search.nears, 2, need_sight);
         const int found = pick.target >= 0 ? pick.target : pick.second;
+        const auto player_of = [&](int index) -> Hero* { return index >= int(monsters.size()) ? search.players[std::size_t(index) - monsters.size()] : nullptr; };
+        const auto spot_of = [&](int index) -> const UnitState& { const Hero* player = player_of(index); return player ? player->player : monsters[std::size_t(index)].unit; };
+        const auto size_of = [&](int index) { return player_of(index) ? 2 : game_data->monsters.types[std::size_t(monsters[std::size_t(index)].type)].size; };
         // The Vines', the AssassinSentry's and the DeathSentry's foe2 is
         // FUN_005ddc30's (FUN_005ec6c0, FUN_005ea3d0, FUN_005ea980 call it);
         // the others' PetUnit::foe2 is the driver's target, the mode 5 foe.
         const bool own_search = type_info.ai_name == "Vines" || type_info.ai_name == "AssassinSentry" || type_info.ai_name == "DeathSentry";
         int second_gap = 0x7fffffff;
-        const int second = own_search ? pet_second_foe(monster, size, crowd, second_gap) : found;
+        const int second = own_search ? pet_second_foe(monster, size, crowd, second_gap, search.players) : found;
         // The corpse: near the owner for Fenris (10) and the cycle vines
         // (their skill's calc), near itself for the Death Sentry.
         const auto* summoning = game_data->skills.get(pet.skill);
@@ -1105,7 +1113,7 @@ auto Fight::pet_think_turn(Pet& pet, std::uint32_t now_ms, float elapsed, const 
         const bool by_self = type_info.ai_name == "DeathSentry";
         int corpse = corpse_near(by_self ? unit.x : actor->player.x, by_self ? unit.y : actor->player.y);
         if (corpse >= 0 && !by_self && std::hypot(monsters[std::size_t(corpse)].unit.x - actor->player.x, monsters[std::size_t(corpse)].unit.y - actor->player.y) * 5 > float(corpse_reach)) corpse = -1;
-        std::array<int, 6> index{ -1, -1, -1, found, second, corpse };   // by PetUnit: a monster
+        std::array<int, 6> index{ -1, -1, -1, found, second, corpse };   // by PetUnit: a unit's index (a corpse a monster's)
         d2d::rules::PetScene scene;
         scene.cls = monster.npc.hc_idx; scene.owner_id = 1; scene.owner_mode = actor->owner_mode; scene.town = town; scene.frame = int(now_ms / 40);
         std::array<int, 6> sizes{ 0, size, 2, 0, 0, 0 };
@@ -1113,9 +1121,9 @@ auto Fight::pet_think_turn(Pet& pet, std::uint32_t now_ms, float elapsed, const 
         scene.spot[2] = { sub(actor->player.x), sub(actor->player.y) };
         for (std::size_t k = 3; k < 6; ++k)
             if (index[k] >= 0) {
-                const auto& other = monsters[std::size_t(index[k])];
-                scene.spot[k] = { sub(other.unit.x), sub(other.unit.y) };
-                sizes[k] = game_data->monsters.types[std::size_t(other.type)].size;
+                const auto& other = spot_of(index[k]);
+                scene.spot[k] = { sub(other.x), sub(other.y) };
+                sizes[k] = size_of(index[k]);
             }
         for (std::size_t from = 1; from < 6; ++from)
             for (std::size_t to = 1; to < 6; ++to) {
@@ -1127,29 +1135,30 @@ auto Fight::pet_think_turn(Pet& pet, std::uint32_t now_ms, float elapsed, const 
                 scene.distance[from][to] = (across <= down ? across + down * 2 : down + across * 2) / 2;
             }
         if (found >= 0) {
-            const auto& foe = monsters[std::size_t(found)];
             const auto [foe_x, foe_y] = scene.spot[3];
             scene.foe = scene.driver = true;
             scene.foe_distance = scene.driver_distance = pick.target >= 0 ? pick.best : pick.second_best;
-            scene.foe_melee = scene.driver_melee
-                = d2d::rules::unit_distance(foe_x - pet_x, foe_y - pet_y, size, game_data->monsters.types[std::size_t(foe.type)].size) <= type_info.melee_rng + 1;
+            scene.foe_melee = scene.driver_melee = d2d::rules::unit_distance(foe_x - pet_x, foe_y - pet_y, size, size_of(found)) <= type_info.melee_rng + 1;
             scene.clear[3] = d2d::rules::pet_line_clear(pet_x, pet_y, size, foe_x, foe_y, [&](int at_x, int at_y) { return level->blocked(centre(at_x), centre(at_y), 0x805); });
         }
         if (second >= 0) {
-            const auto& foe = monsters[std::size_t(second)];
             const auto [foe_x, foe_y] = scene.spot[4];
             scene.foe2 = true;
             scene.foe2_distance = own_search ? second_gap : scene.foe_distance;
-            scene.foe2_melee = d2d::rules::unit_distance(foe_x - pet_x, foe_y - pet_y, size, game_data->monsters.types[std::size_t(foe.type)].size) <= type_info.melee_rng + 1;
+            scene.foe2_melee = d2d::rules::unit_distance(foe_x - pet_x, foe_y - pet_y, size, size_of(second)) <= type_info.melee_rng + 1;
             scene.clear[4] = d2d::rules::pet_line_clear(pet_x, pet_y, size, foe_x, foe_y, [&](int at_x, int at_y) { return level->blocked(centre(at_x), centre(at_y), 0x805); });
-            scene.poison_resist = target_of(std::size_t(second)).res[5];
-            scene.poisoned = now_ms < foe.poison_until;                 // state 2 while its poison runs
+            if (const Hero* player = player_of(second)) {               // a player's poison is a poison regen entry (Hero::regen)
+                scene.poison_resist = player_struck(*player).res[5];
+                scene.poisoned = std::ranges::any_of(player->regen, [&](const Hero::Regen& entry) { return entry.poison && now_ms < entry.until; });
+            } else {
+                scene.poison_resist = target_of(std::size_t(second)).res[5];
+                scene.poisoned = now_ms < monsters[std::size_t(second)].poison_until;   // state 2 while its poison runs
+            }
         }
         for (std::size_t k = 3; k < 6; ++k) {
             if (index[k] < 0) continue;
-            const auto& other = monsters[std::size_t(index[k])];
             scene.melee_of[k] = d2d::rules::unit_distance(scene.spot[k].first - pet_x, scene.spot[k].second - pet_y, size, sizes[k]) <= type_info.melee_rng + 1;
-            scene.dying[k] = !other.alive();
+            scene.dying[k] = !player_of(index[k]) && !monsters[std::size_t(index[k])].alive();   // a hostile player isn't dying (may_strike)
         }
         scene.nearby = corpse >= 0;
         scene.corpse_id = corpse >= 0 ? monsters[std::size_t(corpse)].id : 0;
@@ -1200,9 +1209,9 @@ auto Fight::pet_think_turn(Pet& pet, std::uint32_t now_ms, float elapsed, const 
         auto move_pet = [&](const d2d::rules::MercMove& move) {
             if (move.unit != 0) {
                 if (move.unit == int(PetUnit::owner)) return set_off(*level, unit, actor->player.x, actor->player.y, true, crowd);
-                const int monster_at = index[std::size_t(move.unit)];
-                if (monster_at < 0 || !set_off(*level, unit, monsters[std::size_t(monster_at)].unit.x, monsters[std::size_t(monster_at)].unit.y, true, crowd)) return false;
-                chased = monster_at;
+                const int unit_at = index[std::size_t(move.unit)];
+                if (unit_at < 0 || !set_off(*level, unit, spot_of(unit_at).x, spot_of(unit_at).y, true, crowd)) return false;
+                chased = unit_at;
                 return true;
             }
             route = move_route(*level, unit, pet_x, pet_y, move, crowd);
@@ -1264,9 +1273,15 @@ auto Fight::pet_think_turn(Pet& pet, std::uint32_t now_ms, float elapsed, const 
                 const bool buffed = std::ranges::contains(pet.buffs, hands[k], &SelfState::skill);
                 const bool charged = !row->aurastate.empty() && (held != pet.charges.end() || buffed);   // in its aurastate: a buff on, or a charge-up's charges
                 bool target_in = false;                                      // the driver's target in its auratargetstate (its curse / cry's)
-                if (found >= 0 && !row->auratarget.empty())
-                    for (const auto& effect : monsters[std::size_t(found)].curse_and_states())
-                        if (const auto* effect_skill = game_data->skills.get(effect.skill); effect_skill && effect_skill->auratarget == row->auratarget && now_ms < effect.until) target_in = true;
+                if (found >= 0 && !row->auratarget.empty()) {
+                    if (const Hero* player = player_of(found)) {           // a player's curses (Hero::curses)
+                        for (const auto& effect : player->curses)
+                            if (const auto* effect_skill = game_data->skills.get(effect.skill); effect_skill && effect_skill->auratarget == row->auratarget && now_ms < effect.until) target_in = true;
+                    } else {
+                        for (const auto& effect : monsters[std::size_t(found)].curse_and_states())
+                            if (const auto* effect_skill = game_data->skills.get(effect.skill); effect_skill && effect_skill->auratarget == row->auratarget && now_ms < effect.until) target_in = true;
+                    }
+                }
                 entry.ai_ok = d2d::rules::shadow_ai_may_use(shadow_may_have(row, type_info, *game_data->skills.get(pet.skill)), row->aitype, scene.driver_melee, scene.driver,
                                                             charged, target_in, row->progressive, held != pet.charges.end() ? std::optional<int>(held->count) : std::nullopt);
                 entry.mana = std::max(((row->mana + row->lvlmana * (lvl - 1)) << (row->manashift & 31)) >> 8, 0);   // FUN_006459f0
@@ -1286,18 +1301,20 @@ auto Fight::pet_think_turn(Pet& pet, std::uint32_t now_ms, float elapsed, const 
         // go in their rooms' turn, the owner and the fellow pets among the
         // monsters (UnitState::room_stamp). The owner is always listed (the
         // scan measures from it), at the end when it's in none of the rooms.
+        // A player its owner is hostile to is a unit of type 0 there, its foe
+        // (FUN_00554200), never worth chasing (FUN_005eb650 takes monsters).
         auto master_think = [&] {
             using d2d::rules::ShadowUnit;
             d2d::rules::ShadowMasterScene master;
             auto& units = master.units;
-            std::vector<int> monster_of{ -1 };                              // by unit: its monster (-1 the pet and owner, -2 a fellow pet)
+            std::vector<int> monster_of{ -1 };                              // by unit: its index (-1 the pet and owner, -2 a fellow pet)
             int owner_index = -1;
             units.push_back({ .type = 1, .x = pet_x, .y = pet_y, .foe = false });
             std::vector<int> rooms;
             for (const auto& [room_level, near_room] : near_rooms(*game_data, *level, pet.monster.unit.x, pet.monster.unit.y))
                 if (room_level == level) rooms.push_back(near_room);
             restamp();                                               // the lists as they stand now (FUN_0064c2c0 re-files a unit as it changes rooms)
-            std::vector<d2d::rules::RoomUnit> room_units;                   // the monsters, then the owner, then the fellow pets
+            std::vector<d2d::rules::RoomUnit> room_units;                   // the monsters, then the owner, the fellow pets, the hostile players
             for (const auto& other : monsters) room_units.push_back({ room_of(*level, other.unit.x, other.unit.y), other.alive() || other.mode == "DT", other.unit.room_stamp });
             const auto owner_slot = room_units.size();
             room_units.push_back({ room_of(*level, actor->player.x, actor->player.y), true, actor->player.room_stamp });
@@ -1307,6 +1324,8 @@ auto Fight::pet_think_turn(Pet& pet, std::uint32_t now_ms, float elapsed, const 
                     fellows.push_back(&fellow);
                     room_units.push_back({ room_of(*level, fellow.monster.unit.x, fellow.monster.unit.y), true, fellow.monster.unit.room_stamp });
                 }
+            const auto player_slot = room_units.size();
+            for (const Hero* player : search.players) room_units.push_back({ room_of(*level, player->player.x, player->player.y), true, player->player.room_stamp });
             const auto add_owner = [&] {
                 owner_index = int(units.size());
                 units.push_back({ .type = 0, .x = sub(actor->player.x), .y = sub(actor->player.y), .targetable = false, .foe = false });
@@ -1314,6 +1333,20 @@ auto Fight::pet_think_turn(Pet& pet, std::uint32_t now_ms, float elapsed, const 
             };
             for (const int near_index : d2d::rules::room_order(room_units, rooms)) {
                 if (std::size_t(near_index) == owner_slot) { add_owner(); continue; }
+                if (std::size_t(near_index) >= player_slot) {
+                    const auto combined = int(monsters.size() + std::size_t(near_index) - player_slot);
+                    const Hero& player = *player_of(combined);
+                    const int other_x = sub(player.player.x), other_y = sub(player.player.y);
+                    const auto foe = player_struck(player);
+                    ShadowUnit entry{ .type = 0, .x = other_x, .y = other_y, .targetable = true, .dying = false, .foe = true,
+                                      .melee = d2d::rules::unit_distance(other_x - pet_x, other_y - pet_y, size, 2) <= type_info.melee_rng + 1,
+                                      .worth = false, .blocked = d2d::rules::sight_blocked(pet_x, pet_y, size, other_x, other_y, 2, wall) };
+                    entry.resist = { foe.res[0], foe.res[2], foe.res[3], foe.res[1], foe.res[4], foe.res[5] };
+                    entry.drain = foe.drain;
+                    units.push_back(std::move(entry));
+                    monster_of.push_back(combined);
+                    continue;
+                }
                 if (std::size_t(near_index) > owner_slot) {
                     const auto& fellow = *fellows[std::size_t(near_index) - owner_slot - 1];
                     const auto& fellow_type = game_data->monsters.types[std::size_t(fellow.monster.type)];
@@ -1345,7 +1378,11 @@ auto Fight::pet_think_turn(Pet& pet, std::uint32_t now_ms, float elapsed, const 
                 const auto slot = monster_index >= 0 ? std::ranges::find(monster_of, monster_index) : monster_of.end();
                 return slot == monster_of.end() ? -1 : int(slot - monster_of.begin());
             };
-            units[0].target = pet.target >= 0 && monsters[std::size_t(pet.target)].alive() ? unit_of(pet.target) : -1;
+            int own_target = pet.target >= 0 && monsters[std::size_t(pet.target)].alive() ? pet.target : -1;
+            if (pet.target_hero >= 0)
+                for (std::size_t k = 0; k < search.players.size(); ++k)
+                    if (search.players[k]->id == pet.target_hero) own_target = int(monsters.size() + k);
+            units[0].target = own_target >= 0 ? unit_of(own_target) : -1;
             units[std::size_t(owner_index)].target = actor->attack_mon >= 0 ? unit_of(actor->attack_mon) : -1;
             master.owner = owner_index;
             master.driver = found >= 0 ? unit_of(found) : -1;
@@ -1364,7 +1401,7 @@ auto Fight::pet_think_turn(Pet& pet, std::uint32_t now_ms, float elapsed, const 
                                                .repeat = row->srvdofunc == ServerDoFunction::kBreath };
                 }
             for (std::size_t k = 1; k < units.size(); ++k)                  // a monster in a skill's auratargetstate: its curse or cry's
-                if (monster_of[k] >= 0)
+                if (monster_of[k] >= 0 && !player_of(monster_of[k]))
                     for (const auto& effect : monsters[std::size_t(monster_of[k])].curse_and_states())
                         if (const auto* effect_skill = game_data->skills.get(effect.skill); effect_skill && !effect_skill->auratarget.empty() && now_ms < effect.until)
                             for (const auto& [id, row] : master.rows)
@@ -1458,7 +1495,8 @@ auto Fight::pet_think_turn(Pet& pet, std::uint32_t now_ms, float elapsed, const 
             if (act.kind == Kind::moved) { unit.goal_x = centre(act.move.x); unit.goal_y = centre(act.move.y); unit.budget = 0x14; unit.path_points = int(route.size()); unit.to_unit = false; }
             monster.move_pct = act.move.pct;
             pet.chase = act.kind == Kind::chase && chased >= 0;
-            pet.target = pet.chase ? chased : -1;
+            pet.target = pet.chase && !player_of(chased) ? chased : -1;
+            pet.target_hero = pet.chase && player_of(chased) ? player_of(chased)->id : -1;
             pet.to_owner = act.kind == Kind::chase && act.move.unit == int(PetUnit::owner);
             break;
         }
@@ -1466,10 +1504,11 @@ auto Fight::pet_think_turn(Pet& pet, std::uint32_t now_ms, float elapsed, const 
         case Kind::skill:
         case Kind::seq: {
             const int target = target_of_unit(act.unit);
-            pet.target = target;
+            pet.target = target >= 0 && !player_of(target) ? target : -1;
+            pet.target_hero = target >= 0 && player_of(target) ? player_of(target)->id : -1;
             pet.cast = act.kind == Kind::swing ? -1 : act.skill;
             pet.cast_x = centre(act.x); pet.cast_y = centre(act.y);
-            if (target >= 0) turn_to(unit, monsters[std::size_t(target)].unit.x.subtile(), monsters[std::size_t(target)].unit.y.subtile());
+            if (target >= 0) turn_to(unit, spot_of(target).x.subtile(), spot_of(target).y.subtile());
             unit.path.clear(); unit.walking = false;
             const std::string_view mode = act.kind == Kind::skill && act.mode < 16 && game_data->npc_timing(monster.npc, kMonsterModes[std::size_t(act.mode)]).directions
                                               ? kMonsterModes[std::size_t(act.mode)] : "A1";
@@ -1630,7 +1669,9 @@ auto Fight::shadow_cast(Pet& pet, std::uint32_t now_ms, const Crowd& crowd, int 
         const auto listed = std::ranges::find(pet.skill_list, skill->id, &d2d::rules::ShadowListed::id);
         const int lvl = std::max(listed == pet.skill_list.end() ? 1 : listed->level, 1);
         const int target = pet.target >= 0 && monsters[std::size_t(pet.target)].alive() ? pet.target : -1;
-        const auto& foe = target >= 0 ? monsters[std::size_t(target)].unit : monster.unit;
+        Hero* const struck = pet.target_hero >= 0 ? hero_of(pet.target_hero) : nullptr;
+        const bool at_player = struck && may_strike(*struck);           // a hostile player: its missiles and spots at them
+        const auto& foe = target >= 0 ? monsters[std::size_t(target)].unit : at_player ? struck->player : monster.unit;
         const Caster caster{ monster.unit.x, monster.unit.y, lvl, target, foe.x, foe.y, false, true, monster.id };
         // Its self states (do 18 Burst of Speed / Fade / Venom, 47 Cloak of
         // Shadows, 54 Blade Shield): auralen frames on it; Cloak blinds the
@@ -1671,6 +1712,24 @@ auto Fight::shadow_cast(Pet& pet, std::uint32_t now_ms, const Crowd& crowd, int 
         if (missile_skill(*skill)) { fire(*skill, now_ms, caster); return; }
         if (skill->srvdofunc == ServerDoFunction::kPsychicHammer || skill->srvdofunc == ServerDoFunction::kMindBlast) { spot(*skill, now_ms, caster); return; }
         std::erase_if(pet.charges, [&](const Charge& charge) { return now_ms >= charge.until; });
+        if (at_player) {
+            // Its blow at a player swings as Attack (a player's skill at a player: hit_player), Dragon Flight
+            // first putting it beside them.
+            if (skill->srvdofunc == ServerDoFunction::kDragonFlight && (dragon_part & 1)) {
+                if (in_town(level)) return;
+                auto& unit = pet.monster.unit;
+                put_near(*level, crowd, unit, struck->player.x, struck->player.y);
+                unit.path.clear(); unit.walking = false;
+                if (!(dragon_part & 2)) return;
+            }
+            if (skill->id != 0 && skill->srvdofunc != ServerDoFunction::kDragonFlight && skill_kind(*skill, missile_weapon(*game_data, gfx())) != 1) return;
+            if (std::hypot(foe.x - monster.unit.x, foe.y - monster.unit.y) > kMeleeReach + 0.3f) return;
+            const bool kick = skill->srvdofunc == ServerDoFunction::kDragonFlight || skill_swing(*skill, lvl, calc_env(), false).kick;
+            const auto blow = d2d::rules::player_blow(shadow_fighter(pet, kick ? actor->pf_kick : actor->player_combat), player_struck(*struck), monster.stats.level,
+                                                      monster.seed, {}, nullptr, &struck->seed);
+            pet_hits_player(pet, *struck, blow, now_ms, true);
+            return;
+        }
         if (skill->srvdofunc == ServerDoFunction::kDragonFlight) {   // do 52: beside the target, or the kick (as the owner's)
             // The flight while the target exists (FUN_00553490 drops only a freed unit), a corpse too; the kick at a live one.
             const int there = pet.target >= 0 && !monsters[std::size_t(pet.target)].gone ? pet.target : -1;
@@ -1712,6 +1771,23 @@ auto Fight::shadow_cast(Pet& pet, std::uint32_t now_ms, const Crowd& crowd, int 
         if (blow.hit && finishing) release(pet.charges, std::size_t(target), now_ms, false, pet.monster.seed);
     }
 
+// Poison Creeper's Vine Attack at a spot (cells). Do 130 (FUN_005d1cd0): calc1 at least 1, then FUN_005d1c30:
+// that many of its srvmissilea (plague vines) from the target's spot (flags 3), the k-th heading (0, 1), (0, -1),
+// (1, 0), (-1, 0) by k & 3 (0x6e3254 / 0x6e3264), each wandering by k (FUN_005c9290, as Charged Bolt).
+auto Fight::vine_attack(Pet& pet, const d2d::rules::Skill& pet_skill, const d2d::rules::Skill& skill, float at_x, float at_y, std::uint32_t now_ms) -> void {
+        const auto vines = game_data->missiles.find(skill.srvmissilea);
+        int cast_level = 1;
+        for (const auto& [given_id, given_level] : d2d::rules::summon_skill_levels(game_data->skills, pet_skill, calc_env(), pet.level))
+            if (given_id == skill.id) cast_level = given_level;
+        const int count = calc(skill, skill.calc[0], cast_level);
+        if (vines == game_data->missiles.end() || count < 1) return;
+        static constexpr int kHeadX[4] = { 0, 0, 1, -1 }, kHeadY[4] = { 1, -1, 0, 0 };
+        casting_unit = pet.monster.id;
+        for (int k = 0; k < count; ++k)
+            launch(vines->second, skill, cast_level, at_x, at_y, float(kHeadX[k & 3]), float(kHeadY[k & 3]), vines->second.range, now_ms).bolt = k;
+        casting_unit = -1;
+    }
+
 auto Fight::pet_cast(Pet& pet, std::uint32_t now_ms, const Crowd& crowd) -> void {
         if (pet.mirror) { shadow_cast(pet, now_ms, crowd); return; }
         auto& monster = pet.monster;
@@ -1720,6 +1796,24 @@ auto Fight::pet_cast(Pet& pet, std::uint32_t now_ms, const Crowd& crowd) -> void
         const bool alive = target >= 0 && monsters[std::size_t(target)].alive();
         if (!skill) return;
         if (skill->name.starts_with("Teleport")) { put_near(*level, crowd, monster.unit, pet.cast_x, pet.cast_y); return; }   // "Teleport 2": a wolf to its owner
+        if (pet.target_hero >= 0) {                                    // at a hostile player: as at a live monster
+            Hero* const struck = hero_of(pet.target_hero);
+            if (!struck || !may_strike(*struck)) return;
+            const float at_x = struck->player.x, at_y = struck->player.y;
+            if (pet.shot_skill >= 0 && skill->srvdofunc != ServerDoFunction::kCorpseExplosion) { trap_fire_at(pet, at_x, at_y, now_ms); return; }
+            if (pet.ranged >= 0) {
+                if (const auto* missile_info = pet_missile(*game_data->skills.get(pet.ranged), pet.variant)) pet_shoot(pet, *missile_info, at_x, at_y, now_ms);
+                return;
+            }
+            const auto* pet_skill = game_data->skills.get(pet.skill);
+            if (pet_skill && pet_skill->srvdofunc == ServerDoFunction::kVine) {
+                if (skill->srvdofunc == ServerDoFunction::kVineAttack) vine_attack(pet, *pet_skill, *skill, at_x, at_y, now_ms);
+                return;                                                // the cycle vines eat corpses only
+            }
+            if (skill->srvdofunc == ServerDoFunction::kCorpseExplosion || skill->srvdofunc == ServerDoFunction::kFenrisRage) return;   // a corpse's
+            pet_attack_player(pet, *struck, now_ms);                   // a blow (the Grizzly's Maul)
+            return;
+        }
         if (pet.shot_skill >= 0 && alive && skill->srvdofunc != ServerDoFunction::kCorpseExplosion) { trap_fire(pet, std::size_t(target), now_ms); return; }
         if (pet.ranged >= 0 && alive) {
             const auto* missile_info = pet_missile(*game_data->skills.get(pet.ranged), pet.variant);
@@ -1745,21 +1839,7 @@ auto Fight::pet_cast(Pet& pet, std::uint32_t now_ms, const Crowd& crowd) -> void
         if (const auto* pet_skill = game_data->skills.get(pet.skill); pet_skill && pet_skill->srvdofunc == ServerDoFunction::kVine) {
             using namespace d2d::d2s;
             if (skill->srvdofunc == ServerDoFunction::kVineAttack && alive) {   // Poison Creeper's Vine Attack
-                // Do 130 (FUN_005d1cd0): calc1 at least 1, then FUN_005d1c30: that many of its srvmissilea
-                // (plague vines) from the target's spot (flags 3), the k-th heading (0, 1), (0, -1), (1, 0),
-                // (-1, 0) by k & 3 (0x6e3254 / 0x6e3264), each wandering by k (FUN_005c9290, as Charged Bolt).
-                const auto vines = game_data->missiles.find(skill->srvmissilea);
-                int cast_level = 1;
-                for (const auto& [given_id, given_level] : d2d::rules::summon_skill_levels(game_data->skills, *pet_skill, calc_env(), pet.level))
-                    if (given_id == skill->id) cast_level = given_level;
-                const int count = calc(*skill, skill->calc[0], cast_level);
-                if (vines == game_data->missiles.end() || count < 1) return;
-                static constexpr int kHeadX[4] = { 0, 0, 1, -1 }, kHeadY[4] = { 1, -1, 0, 0 };
-                const auto& spot = monsters[std::size_t(target)].unit;
-                casting_unit = pet.monster.id;
-                for (int k = 0; k < count; ++k)
-                    launch(vines->second, *skill, cast_level, spot.x, spot.y, float(kHeadX[k & 3]), float(kHeadY[k & 3]), vines->second.range, now_ms).bolt = k;
-                casting_unit = -1;
+                vine_attack(pet, *pet_skill, *skill, monsters[std::size_t(target)].unit.x, monsters[std::size_t(target)].unit.y, now_ms);
             } else if (!alive && !monsters[std::size_t(target)].corpse_used && skill->srvstfunc == ServerStartFunction::kCorpseCycler) {   // Carrion Vine / Solar Creeper
                 const auto recycler = game_data->missiles.find(skill->srvmissilea);
                 if (recycler == game_data->missiles.end()) return;

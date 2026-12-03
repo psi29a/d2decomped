@@ -1467,8 +1467,8 @@ auto Fight::hit(std::uint32_t now_ms, float reach ) -> void {
 // then the blow (rules::player_target: FUN_0057c060's 17 %, the defender's rolls on its own seed). The
 // attacker leeches as on a monster (FUN_0057c420, a player defender's drain 100: 0x57c448) and the blow
 // goes to the struck player's frame (Hero::player_blows, hurt_side), its killer this player.
-// ponytail: a skill's own do (Bash, Zeal, the kicks, Charge...) at a player swings as Attack; the
-// struck player's elemental absorbs, curses and knockback aren't put on it.
+// ponytail: a skill's own do (Bash, Zeal, the kicks, Charge...) at a player, the player's or their Shadow's
+// (shadow_cast), swings as Attack; the struck player's elemental absorbs, curses and knockback aren't put on it.
 auto Fight::hit_player(std::uint32_t now_ms, float reach) -> void {
         Hero* struck = hero_of(actor->attack_player);
         if (!struck || !may_strike(*struck)) { actor->attack_player = -1; return; }
