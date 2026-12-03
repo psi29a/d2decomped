@@ -60,7 +60,8 @@ int main() try {
 
     // A potion at the feet, asked for with the inventory open: into the hand, not the belt.
     const auto belt_before = std::ranges::count(items, d2d::d2s::item_location::kBelt, &d2d::d2s::Item::location);
-    assert(world.loot.put({ .code = "hp1" }, actor->player.x, actor->player.y, 1, world.fight.spawning.game, now));
+    const bool first_lies = world.loot.put({ .code = "hp1" }, actor->player.x, actor->player.y, 1, world.fight.spawning.game, now);
+    assert(first_lies);
     const int potion = world.loot.ground.back().id;
     world.apply(cmd::Pickup{ potion, true }, now);
     assert(actor->pick_to_cursor);
@@ -69,7 +70,8 @@ int main() try {
     assert(actor->held && actor->held->id == potion && actor->held->code == "hp1");
     assert(std::ranges::count(items, d2d::d2s::item_location::kBelt, &d2d::d2s::Item::location) == belt_before);
     // A second one while the hand holds the first: it stays lying (FUN_0063c1e0).
-    assert(world.loot.put({ .code = "hp1" }, actor->player.x, actor->player.y, 1, world.fight.spawning.game, now));
+    const bool second_lies = world.loot.put({ .code = "hp1" }, actor->player.x, actor->player.y, 1, world.fight.spawning.game, now);
+    assert(second_lies);
     const int second = world.loot.ground.back().id;
     world.apply(cmd::Pickup{ second, true }, now);
     settle();
@@ -115,7 +117,8 @@ int main() try {
     actor->held = std::move(held_keys);
     world.apply(cmd::Stack{ stored_keys.id }, now);
     assert(!actor->held);
-    assert(std::ranges::find(items, stored_keys.id, &d2d::d2s::Item::id)->quantity == 8);
+    const auto joined = std::ranges::find(items, stored_keys.id, &d2d::d2s::Item::id);
+    assert(joined != items.end() && joined->quantity == 8);
     std::printf("ok: pick-up to the hand, into the cube, onto a stack\n");
     return 0;
 } catch (const std::exception& error) {

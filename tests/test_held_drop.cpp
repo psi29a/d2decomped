@@ -97,17 +97,21 @@ int main() try {
     {
         auto carried = items;
         std::optional<Item> held = axe;
-        assert(put_in_cube(tables, carried, held, 1, kCubeCols, kCubeRows));
+        const bool went_in = put_in_cube(tables, carried, held, 1, kCubeCols, kCubeRows);
+        assert(went_in);
         assert(!held && carried.back().id == 11 && carried.back().location == item_location::kStored && carried.back().panel == kCube);
         assert(carried.back().column == 0 && carried.back().row == 0);
         std::optional<Item> second = axe;
-        assert(!put_in_cube(tables, carried, second, 1, kCubeCols, kCubeRows) && second);   // no 2 x 3 spot left: still in hand
+        const bool no_room = !put_in_cube(tables, carried, second, 1, kCubeCols, kCubeRows);
+        assert(no_room && second);                                    // no 2 x 3 spot left: still in hand
         std::optional<Item> onto_cap = axe;
-        assert(!put_in_cube(tables, carried, onto_cap, 3, kCubeCols, kCubeRows) && onto_cap);   // not a `box `
+        const bool not_a_cube = !put_in_cube(tables, carried, onto_cap, 3, kCubeCols, kCubeRows);
+        assert(not_a_cube && onto_cap);                               // not a `box `
         auto worn_cube = items;
         worn_cube[0].location = item_location::kEquipped;
         std::optional<Item> onto_worn = axe;
-        assert(!put_in_cube(tables, worn_cube, onto_worn, 1, kCubeCols, kCubeRows) && onto_worn);   // stored (mode 0) only
+        const bool not_stored = !put_in_cube(tables, worn_cube, onto_worn, 1, kCubeCols, kCubeRows);
+        assert(not_stored && onto_worn);                              // stored (mode 0) only
     }
     // stack_takes: the held base Stackable, and stacks_with.
     assert(stack_takes(tables, keys, items[1]));
