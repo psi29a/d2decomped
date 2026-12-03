@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // test-links: game
 // A merc attacks and casts at its own gear's rate (FUN_00623f50: stats 93 and 68,
-// its weapon's speed in it, and 105 for a cast). Needs the data.
+// its weapon's speed in it, and 105 for a cast); its Jab's sequence rows go at
+// game.exe's default AnimData record (speed 256: FUN_00620f00 for mode 14,
+// tools/emu/sq_record.py), not its first row's mode's. Needs the data.
 
 #include <ai.hpp>
 #include <ai/units.hpp>
@@ -132,6 +134,30 @@ int main() try {
     for (int frame = 0; frame < 400 && merc.mode != "SC"; ++frame) fight.merc_turn(80000 + std::uint32_t(frame) * 40, 0.04f, crowd, false);
     assert(merc.mode == "SC" && merc.unit.rate_pct == 40);
     std::puts("OK: an Iron Wolf's cast goes 40 % faster with 60 FCR");
+
+    // A desert guard's Jab: each of its sequence's rows a frame at speed 256 on its SQ rate, 40 ms at 0 %.
+    actor.character.merc_items.clear();
+    actor.character.merc_items.push_back(worn("spr", slots::kRightArm));          // the spear: speed 0
+    bool jabbed = false;
+    for (std::uint32_t seed = 1; seed < 40 && !jabbed; ++seed) {
+        const bool guard = hire("act2hire");
+        assert(guard);
+        auto& jab = *actor.merc;
+        jab.unit.x = jab.unit.y = 10.5f;
+        actor.player.x = 10.5f; actor.player.y = 9.5f;
+        fight.monsters.clear();
+        d2d::rules::Rng make_rng{ seed };
+        fight.monsters.push_back(make_monster(*data, int(data->monsters.by_id.at("zombie1")), 11.3f, 10.5f, make_rng, 0));
+        fight.monsters.back().stats.hit_points = fight.monsters.back().hit_points = 1000000;
+        for (int frame = 0; frame < 400 && !actor.merc_seq; ++frame) fight.merc_turn(120000 + seed * 40000 + std::uint32_t(frame) * 40, 0.04f, crowd, false);
+        if (!actor.merc_seq) continue;
+        jabbed = true;
+        const auto rows = std::uint32_t(actor.merc_seq->size());
+        assert(rows > 1 && jab.mode == actor.merc_seq->front().mode);
+        assert(jab.mode_until - jab.unit.mode_ms == rows * std::max<std::uint32_t>(4000u / std::uint32_t(100 + jab.unit.rate_pct), 1));
+    }
+    assert(jabbed);
+    std::puts("OK: a desert guard's Jab goes a row a frame at speed 256 on its rate");
     return 0;
 } catch (const std::exception& error) {
     std::printf("test_merc_rate: %s\n", error.what());

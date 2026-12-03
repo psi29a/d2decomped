@@ -1399,13 +1399,15 @@ int main(int argc, char** argv) try {
     }
     // A monster's Jab: ai.cpp counts its MonSeq's event-3 rows (only Duriel's
     // has them), monster_sounds plays dosound b once each, none once dead.
+    // Its sequence is the one in Jab's MonStats slot (seq_durieljab: 2 rows).
     {
         const auto* jab = data->skills.get(10);
         const int row = int(data->mon_bin[std::size_t(d2d::rules::monster_ids::kDuriel)]);
         const auto& duriel_type = data->monsters.types[std::size_t(row)];
-        const auto named = std::ranges::find_if(duriel_type.sk_mode, [&](const std::string& mode) { return data->mon_seqs.contains(mode); });
-        assert(named != duriel_type.sk_mode.end());
-        const auto sound_rows = std::ranges::count(data->mon_seqs.at(*named), 3, &GameData::MonSeqFrame::event);
+        const auto is_jab = [&](const std::string& name) { const auto found = data->skills.by_name.find(name); return found != data->skills.by_name.end() && found->second == 10; };
+        const auto jab_slot = std::size_t(std::ranges::find_if(duriel_type.skill, is_jab) - duriel_type.skill.begin());
+        assert(jab_slot < duriel_type.skill.size() && data->mon_seqs.contains(duriel_type.sk_mode[jab_slot]));
+        const auto sound_rows = std::ranges::count(data->mon_seqs.at(duriel_type.sk_mode[jab_slot]), 3, &GameData::MonSeqFrame::event);
         assert(sound_rows > 0);
         d2d::rules::Rng spawn_rng{ 7 };
         auto duriel = make_monster(*data, row, hero.player.x + 2, hero.player.y, spawn_rng, 0);
