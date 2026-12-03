@@ -125,7 +125,8 @@ def model(c, *, bug=None):
             take = False
         if u.align != 2 and bug != "ignore_side":
             take = False
-        if u.mode != MODE_ALIVE and bug != "ignore_dead":
+        dead_mode = 0x11 if u.kind == 0 else MODE_DEAD
+        if u.mode in (MODE_DYING, dead_mode) and bug != "ignore_dead":
             take = False
         if u.no_aura and bug != "ignore_no_aura":
             take = False
