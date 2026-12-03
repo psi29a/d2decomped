@@ -867,6 +867,8 @@ struct GuardianQuest {
     }
     // Mephisto died (World::mephisto_died).
     void killed(int player) { dead = true; rewarded.add(player); }
+    // His death hook (FUN_005bc8b0) moves the record to 6 first, open or not (0x5bc8e5).
+    void mephisto_dead() { quest::state_to(state, 6); }
     // The player heard `string` from `npc` (FUN_005bc5a0; `tome_done`: Lam Esen's game bit 13, 0x5bc603).
     void said(QuestBits& quest_bits, int npc, int string, bool tome_done) {
         if (!quest::bit(quest_bits, kQuest, 0xb) && quest::bit(quest_bits, kQuest, 0)) return;
