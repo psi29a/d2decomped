@@ -43,11 +43,14 @@ int main() try {
     // "\xffc" as the last units: colour 0 and the end (0x501b25).
     assert(runs_of("ab" + kLead + "c", 3) == "3:ab|0:|");
     // A line feed starts the next line; the colour carries on.
-    const auto two = colour_lines(kLead + "c8Mystic Orb\nKara's Trinket", 0);
+    // The runs are views of the text: keep it alive while they're read.
+    const std::string orb = kLead + "c8Mystic Orb\nKara's Trinket";
+    const auto two = colour_lines(orb, 0);
     assert(two.size() == 2 && two[1].size() == 1 && two[1][0].colour == 8 && two[1][0].text == "Kara's Trinket");
     assert(end_colour(kLead + "c1a\nb" + kLead + "c9", 0) == 9);
     // A code at a line's end still changes the colour of the next.
-    const auto ended = colour_lines("a" + kLead + "c3\nb", 0);
+    const std::string ending = "a" + kLead + "c3\nb";
+    const auto ended = colour_lines(ending, 0);
     assert(ended[0].back().colour == 3 && ended[1][0].colour == 3);
     assert(plain_text(kLead + "c3+10 Required Level\n" + kLead + "c/Cube") == "+10 Required Level\nCube");
 
