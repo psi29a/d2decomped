@@ -4,6 +4,7 @@
 #include "game_api.hpp"
 #include "panels/party.hpp"
 
+#include <ansi.hpp>
 #include <d2gs/bit_buffer.hpp>
 #include <d2gs/c2s.hpp>
 #include <d2gs/c2s_names.hpp>
@@ -796,7 +797,11 @@ auto NetGame::handle(const d2d::net::Bytes& packet) -> void {
             const auto* text = reinterpret_cast<const char*>(packet.data());
             const std::string name(text + 10, strnlen(text + 10, size - 10));
             const std::size_t message_at = 10 + name.size() + 1;
-            if (message_at < size) chat.push_back({ packet[1], packet[8], name, std::string(text + message_at, strnlen(text + message_at, size - message_at)) });
+            // The client widens it by its language (+2) and may drop it (FUN_0049f490 -> FUN_0049e280).
+            if (message_at < size) {
+                const std::string_view message(text + message_at, strnlen(text + message_at, size - message_at));
+                if (auto shown = d2d::tbl::chat_text(message, packet[2], language)) chat.push_back({ packet[1], packet[8], name, std::move(*shown) });
+            }
         }
         break;
     case 0x8d:   // assign party: +1 the player, +5 u16 party (0xffff none); a known record regroups (0x47a330)
