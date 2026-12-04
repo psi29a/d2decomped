@@ -2,7 +2,8 @@
 // test-links: game
 // A joined game's ask before a skill goes to the host (FUN_004610c0 -> FUN_004d9fc0): skilldelay is the host's
 // state 121 on our player, the client's own guard (min(delay, 12) frames from its do, FUN_004c6680 at 0x4c68b8)
-// turns any status 0 into 8, and AttackNoMana asks Attack in its place. Synthetic rows: no game data.
+// turns any status 0 into 8, and AttackNoMana asks Attack in its place; before that the click passes the gate on the
+// client's own copy of the mode (FUN_00464600). Synthetic rows: no game data.
 #include <character.hpp>
 #include <client_ask.hpp>
 #include <d2s_items.hpp>
@@ -15,6 +16,7 @@
 #include <world.hpp>
 
 #include <cassert>
+#include <cstdint>
 #include <cstdio>
 #include <exception>
 
@@ -64,7 +66,15 @@ int main() try {
     // the SC mode's action frame (none drawn on these made-up rows: at once).
     assert(world.fight.ground_cast_guard(56, 1000) == 1000 + 12 * 40);
     assert(world.fight.ground_cast_guard(36, 1000) == 0);   // Fire Bolt: no delay, no guard
-    std::puts("OK: the client asks with the host's skilldelay, its own 12-frame guard and AttackNoMana (FUN_004610c0, FUN_004c6680)");
+    // Before it asks, the click passes the gate on the client's own copy of the mode (FUN_00464600, Fight::press_open):
+    // standing it goes; in the swing a joined client plays for show (display_swing) it doesn't, till that ends.
+    assert(lead.pmode < 0 && world.fight.press_open(3000));
+    world.display_swing(0, lead.player.x + 1, lead.player.y, 3000);
+    assert(lead.pmode >= 0 && !world.fight.press_open(3000));
+    std::uint32_t frame_ms = 3000;
+    for (const auto end = lead.pmode_until + 400; lead.pmode >= 0 && frame_ms < end; frame_ms += 40) world.fight.player_modes(false, frame_ms, 0.04f);
+    assert(lead.pmode < 0 && world.fight.press_open(frame_ms));
+    std::puts("OK: the client gates on its own mode, asks with the host's skilldelay, its own 12-frame guard and AttackNoMana (FUN_00464600, FUN_004610c0, FUN_004c6680)");
     return 0;
 } catch (const std::exception& error) {
     std::printf("FAIL: %s\n", error.what());

@@ -887,8 +887,9 @@ auto Fight::seq_view(std::uint32_t now_ms) const -> std::pair<int, std::uint32_t
 // finds the current skill's seqinput (record +0x16) nonzero; the client
 // sends one only from that frame on (press_open). The new mode replaces the
 // sequence: nothing more of it plays, as a get-hit's cut (cancel_swing).
-// ponytail: the client's gate is asked on the host (World::apply); a joined
-// game's client sends mid-mode as d2d's always has.
+// The gate is asked where the mode is run: the host's World::apply, and a
+// game.exe host's joined client on its swing for show (session/net.cpp); a
+// d2d host's LAN client runs no mode of its own and sends as it's pressed.
 auto Fight::sequence_open() const -> bool {
         const auto* skill = game_data->skills.get(actor->swing_skill);
         return !actor->seq.empty() && actor->pmode >= 0 && skill && skill->anim == "SQ" && skill->seqinput != 0;
