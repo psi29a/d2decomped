@@ -32,12 +32,14 @@ int main() try {
         const auto think = [&](int x, int y, int class_id) {
             return d2d::rules::npc_think(brain, seed, {}, x, y, class_id, 0, 1, {}, false, nullptr, std::pair{ 100, 100 });
         };
-        assert(think(90, 90, BladeQuest::kOrmus).kind == d2d::rules::NpcAct::Kind::stand);   // the first think homes (FUN_005e6800)
+        const auto homed = think(90, 90, BladeQuest::kOrmus);           // the first think homes (FUN_005e6800)
+        assert(homed.kind == d2d::rules::NpcAct::Kind::stand);
         const auto walk_there = think(90, 90, BladeQuest::kOrmus);
         assert(walk_there.kind == d2d::rules::NpcAct::Kind::walk && walk_there.x == 100 && walk_there.y == 100 && !walk_there.quest_step);
         const auto there = think(97, 100, BladeQuest::kOrmus);         // 3 off (FUN_005dc5c0)
         assert(there.kind == d2d::rules::NpcAct::Kind::mode && there.mode == 8 && there.quest_step);
-        assert(!think(90, 90, BladeQuest::kOrmus + 1).quest_step);     // another class: no spot
+        const auto other = think(90, 90, BladeQuest::kOrmus + 1);       // another class: no spot
+        assert(!other.quest_step);
     }
 
     GameData data;
@@ -54,16 +56,25 @@ int main() try {
         auto& bits = world.quests();
         d2d::rules::QuestBits game_bits{};
         d2d::rules::quest::set(bits, BladeQuest::kQuest, 5);              // carried
-        assert(world.blade.said(bits, game_bits, BladeQuest::kOrmus, BladeQuest::kOrmusTakes, true, 0).takes_gidbinn);
+        const auto heard = world.blade.said(bits, game_bits, BladeQuest::kOrmus, BladeQuest::kOrmusTakes, true, 0);
+        assert(heard.takes_gidbinn);
         world.gidbinn_stand(0);
-        assert(!world.ormus_spot);                                        // not till his talk closes
+        assert(world.ormus_walk.level == nullptr);                        // not till his talk closes
         world.blade.talk_closed(bits, BladeQuest::kOrmus, false);
         world.gidbinn_stand(0);
-        assert(world.ormus_spot && *world.ormus_spot == std::pair(10, 15));
-        world.ormus_at_stand = true;                                      // his think's step came
+        assert(world.ormus_walk.level == &docks && world.ormus_walk.x == 10 && world.ormus_walk.y == 15);
+        // Split levels: another level's turn (no stand there) leaves the walk be, and an
+        // arrival on the Docks waits for the Docks' turn.
+        Level elsewhere;
+        elsewhere.id = BladeQuest::kFlayerJungle;
+        world.level = &elsewhere;
+        world.ormus_at = &docks;                                          // his think's step came, on the Docks
+        world.gidbinn_stand(50);
+        assert(world.ormus_walk.level == &docks && world.ormus_at == &docks && world.blade.to_stand);
+        world.level = &docks;
         world.gidbinn_stand(100);
         const auto mode = [&] { return world.doors.at({ &docks, 0 }).mode; };
-        assert(mode() == 1 && world.blade.stand_done && !world.blade.to_stand && !world.ormus_spot);
+        assert(mode() == 1 && world.blade.stand_done && !world.blade.to_stand && world.ormus_walk.level == nullptr && world.ormus_at == nullptr);
         world.gidbinn_stand(100 + 11 * kTickMs - 1);
         assert(mode() == 1);
         world.gidbinn_stand(100 + 11 * kTickMs);

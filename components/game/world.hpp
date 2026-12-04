@@ -671,8 +671,11 @@ struct World {
     bool gidbinn_due = false;              // that timer has run: the guardians are due
     int gidbinn_altar = -1;                // the altar's Level::npcs index
     const Level* gidbinn_level = nullptr;  // and its level: FUN_005b9a30 looks in Act 3's map at the altar's spot
-    std::optional<std::pair<int, int>> ormus_spot;   // the Gidbinn stand's subtile while Ormus walks to it (a3q3 data +6), for his think
-    bool ormus_at_stand = false;           // his think's step came there (FUN_005b9cd0 due)
+    // Ormus's walk to the Gidbinn stand (a3q3 data +6): the stand's level and subtile, for his think on that level
+    // only (split levels: another level's turn leaves it be); `level` null: no walk.
+    struct OrmusWalk { const Level* level = nullptr; int x = 0, y = 0; };
+    OrmusWalk ormus_walk{};
+    const Level* ormus_at = nullptr;       // the level whose Ormus reached the stand (FUN_005b9cd0 due there), null none
     ObjectEvent stand_on{};                // the stand's event 1 (FUN_005b9cd0 -> FUN_00581490: mode 1 -> 2), npc -1 none
     d2d::rules::TaintedSunQuest tainted;   // and the Tainted Sun
     d2d::rules::HoradricStaffQuest staff;  // and the Horadric Staff
