@@ -3160,12 +3160,15 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
                         if (out_of_gh) monster.struck_event = true;
                     }
                 }
-                const int thorns = foe.fighter.thorns + d2d::rules::resisted(foe.fighter.thorns_light, res[3]);
-                if (taken.hit && thorns > 0) {
+                // The flat thorns (stat 78, FUN_005bf670) are a physical record (+8 = thorns << 8) through the striker's
+                // reduction (FUN_0057c6c0 -> FUN_0057c1e0: res[0]); the lightning ones (stat 128, FUN_005bf720) its +0x1c.
+                const int flat_fine = foe.fighter.thorns > 0 ? std::max(d2d::rules::resisted_fine(foe.fighter.thorns << 8, std::max(monster.target(game_data).res[0], -100)), 0) : 0;
+                const int thorns = (flat_fine >> 8) + d2d::rules::resisted(foe.fighter.thorns_light, res[3]);
+                if (taken.hit && (foe.fighter.thorns > 0 || foe.fighter.thorns_light > 0)) {   // a record at 0 too: event 4 (FUN_0057cee0)
                     // Thorns' record carries 0x4021 (FUN_005bf670): FUN_0057cee0 raises event 4
                     // (FUN_005a43a0) for 0x4000, no get-hit roll, and hook 4 tests the mode it was struck in.
                     const bool out_of_gh = monster.mode != "GH";
-                    if (hurt(game_data, monster, thorns, now_ms, 0, 0, false, 0, record_gets_hit(0x4021))) return true;
+                    if (hurt(game_data, monster, thorns, now_ms, flat_fine & 255, 0, false, 0, record_gets_hit(0x4021))) return true;
                     if (out_of_gh) monster.struck_event = true;
                 }
                 // Thorns' percent (FUN_005d10c0, rules::thorns_back_fine): its own record, of the hit's physical after
