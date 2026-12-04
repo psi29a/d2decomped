@@ -781,6 +781,7 @@ address	name	evidence
 004a2600	quest_log_resources_release_thunk	tail jump FUN_004a2550 (ui-small-frontier.md)
 004a26b0	quest_log_close	state reset, resources release, UI 15 close (ui-small-frontier.md)
 004a3120	stored_unit_alive	No args; AL only. Flag byte DAT_0x7c0260 zero gives 0; else FUN_004639b0 (unit_find_table_b, ECX = DAT_0x7c0261 id, EDX type 1), nonzero record gives 1. The pair of globals is written by FUN_004a3150 after each critter spawn; only call site FUN_004bde40 at 0x4bde50. Verified stored_unit_alive.py
+004a3150	spawn_from_player_counter	Entry registers ECX/EDX; gate DAT_0x7c025f zero disables everything. Else replaces the player's words +0x20/+0x24 with u32*w0*0x6ac690c5+w1 (carry into high), then 2..4 iterations ((lo*0xaaaaaaab)>>32>>1 gives r, n=r+2) call critter_make per i with type bit i&1 (ECX stays 0x95, EDX = entry ECX + t, stack holds entry EDX + t and 1); each iteration stores -1 or [result+0xc] into DAT_0x7c0261 and sets DAT_0x7c0260 = 1. Callers FUN_004bde40 at 0x4bdea8, 0x4bdeb8, 0x4bdecc. Verified spawn_from_player_counter.py
 004a3410	quest_log_init	Writes registry Diablo II\GAMEOVER = 0, resets the quest log's state. Only caller FUN_00456970 (ui-module-frontier.md)
 004a47c0	controls_button_hit	three inclusive rectangles, 3 for none (ui-small-frontier.md)
 004a47f0	controls_list_hit	centred controls list inclusive rectangle (ui-small-frontier.md)
