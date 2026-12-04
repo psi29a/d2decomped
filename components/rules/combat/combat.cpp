@@ -159,18 +159,21 @@ Fighter make_fighter(const Tables& tables, const d2d::d2s::Item* weapon, const d
     const auto* weapon_info = weapon ? info_of(tables, *weapon) : nullptr;
     const auto weapon_type = weapon_info ? tables.types.find(weapon_info->type) : tables.types.end();
     const bool throws = weapon_type != tables.types.end() && weapon_type->second.throwable;   // FUN_0062ba80
-    // The pair FUN_0057b420 reads: stats 23 / 24 (2handmindam / 2handmaxdam) when FUN_0063d340 says two-handed, else
-    // 21 / 22. item_base's mindam already holds a two-hander's pair; a 1or2handed one's is its one-hand pair, so it
-    // takes 2handmindam when hands_wield says 2 (anyone but a Barbarian holding something beside it).
-    const bool either_two = weapon_base && weapon_info && weapon_info->one_or_two
-                            && hands_wield(tables, weapon, other_hand ? other_hand : shield, barbarian) == 2;   // a merc's: its shield
+    // The pair FUN_0057b420 reads (0x57b44f): stats 23 / 24 (2handmindam / 2handmaxdam, and the gear's flat damage there:
+    // a two-hander's own +damage is written to 23 / 24 only) when FUN_0063d340 says two-handed, else 21 / 22.
+    // item_base's mindam already holds a two-hander's pair; a 1or2handed one's is its one-hand pair, so it takes
+    // 2handmindam when hands_wield says 2 (anyone but a Barbarian holding something beside it).
+    const bool two_hand_wield = weapon_base && hands_wield(tables, weapon, other_hand ? other_hand : shield, barbarian) == 2;   // a merc's: its shield
+    const bool either_two = two_hand_wield && weapon_info && weapon_info->one_or_two;
+    const int flat_min = two_hand_wield ? kSecondaryMinDamage : kMinDamage, flat_max = two_hand_wield ? kSecondaryMaxDamage : kMaxDamage;
     const int pair_min = weapon_base ? (either_two ? weapon_base->min_2h : weapon_base->mindam) : 0;
     const int pair_max = weapon_base ? (either_two ? weapon_base->max_2h : weapon_base->maxdam) : 0;
     const auto [melee_min, melee_max] = weapon_base ? weapon_base_damage(pair_min, pair_max, low_quality, ethereal, false, fresh, throws, mods) : std::pair{ 0, 0 };
     const auto [throw_min, throw_max] = weapon_base ? weapon_base_damage(weapon_base->min_misdam, weapon_base->max_misdam, low_quality, ethereal, true, fresh, throws, mods) : std::pair{ 0, 0 };
     const int base_min = thrown ? throw_min : melee_min, base_max = thrown ? throw_max : melee_max;
-    std::int64_t low = (weapon_base ? base_min * (100 + weapon_stat(kMinDamagePercent)) / 100 : 1) + stat(kMinDamage) + stat(kNormalDamage),
-                 high = (weapon_base ? base_max * (100 + weapon_stat(kMaxDamagePercent) + weapon_stat(kMaxDamagePercentPerLevel) * clvl / 8) / 100 : 2) + stat(kMaxDamage) + stat(kMaxDamagePerLevel) * clvl / 8 + stat(kNormalDamage);
+    std::int64_t low = (weapon_base ? base_min * (100 + weapon_stat(kMinDamagePercent)) / 100 : 1) + stat(thrown ? kMinDamage : flat_min) + stat(kNormalDamage),
+                 high = (weapon_base ? base_max * (100 + weapon_stat(kMaxDamagePercent) + weapon_stat(kMaxDamagePercentPerLevel) * clvl / 8) / 100 : 2) + stat(thrown ? kMaxDamage : flat_max)
+                        + stat(kMaxDamagePerLevel) * clvl / 8 + stat(kNormalDamage);
     if (weapon_base) {
         fighter.throw_lo = int(std::int64_t(throw_min) * (100 + weapon_stat(kMinDamagePercent)) / 100 + stat(kMinDamage));
         fighter.throw_hi = int(std::int64_t(throw_max) * (100 + weapon_stat(kMaxDamagePercent) + weapon_stat(kMaxDamagePercentPerLevel) * clvl / 8) / 100
