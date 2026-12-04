@@ -80,6 +80,17 @@ auto World::holding_malus() const -> bool {
         return carries("hdm");
     }
 
+// Tools of the Trade's log (FUN_00591d30 -> FUN_00591cd0): the player's own
+// malus (FUN_00558110 'hdm '), else with a party (FUN_00554630 not 0xffff)
+// any member's, wherever they are (FUN_00540510 -> LAB_00591ca0: record 3
+// data +0xa0, cleared first at 0x591d0a).
+auto World::malus_party() const -> bool {
+        if (holding_malus()) return true;
+        if (actor->party < 0) return false;
+        const auto holds = [&](const Player& player) { return same_party(player, *actor) && carries(player, "hdm"); };
+        return std::ranges::any_of(players, [&](const auto& player) { return holds(*player); }) || std::ranges::any_of(elsewhere, [&](const Player* player) { return holds(*player); });
+    }
+
 // The malus stand (OperateFn 21, FUN_00591ac0): at clvl 8 the malus drops
 // from it (FUN_00559a30) and it's used (mode 2); too low, "I can't"
 // (FUN_00553380, voice 0x13: impossible_1). With the quest off it starts in
@@ -603,6 +614,10 @@ auto World::cain_step(std::uint32_t now_ms, float /* elapsed: a step is a frame 
 // (+0x12b) on that condition. A held Cube ("box", no questdiffcheck, no
 // stat) so counts only in Normal, as in game.exe.
 auto World::carries(std::string_view code) const -> bool {
+        return carries(*actor, code);
+    }
+
+auto World::carries(const Player& player, std::string_view code) const -> bool {
         const int difficulty = actor->character.header.active_difficulty();
         const auto counts = [&](const d2d::d2s::Item& item, bool held) {
             if (item.code != code) return false;
@@ -611,7 +626,7 @@ auto World::carries(std::string_view code) const -> bool {
             if (!quest || (!held && !found->second.quest_diff)) return true;
             return difficulty <= std::max(d2d::d2s::quest_difficulty_of(item), 0);
         };
-        return (actor->held && counts(*actor->held, true)) || std::ranges::any_of(actor->character.items, [&](const auto& item) { return counts(item, false); });
+        return (player.held && counts(*player.held, true)) || std::ranges::any_of(player.character.items, [&](const auto& item) { return counts(item, false); });
     }
 
 // Dispatches an item-entered-inventory event to each bound quest record.
