@@ -1235,6 +1235,7 @@ address	name	evidence
 00513b70	sound_get_881770	Returns DAT_00881770. Callers FUN_004df630, FUN_004dfc20, FUN_004e0050 (src-frontier.md)
 00513b90	sound_3d_mode	Returns DAT_00881774 (1 and 2 pick the 3D paths in sample_set_pan / sample_set_far). Callers FUN_005157b0, the mix FUN_00515890 (src-frontier.md)
 00514060	shutdown_881764	DAT_00881764 = 0; FUN_00515ce0, FUN_005147b0, FUN_00515120, FUN_00513af0; releases the objects DAT_00881748 and DAT_00881768 (vtable +8) and clears them; deletes the ... (frontier-ring.md)
+00514b60	sound_options_load	Sets the defaults DAT_008817ac=0, DAT_008817b0=100, DAT_008817b4=50, DAT_008817b8=50, DAT_008817bc=2 and DAT_008817c0=1; then six reads of the key Diablo II (FUN_00414f10) store Sound Mixer<=2, Master Volume<=100, Music Volume<=100, Positional Bias<=100, NPC Speech<=2 and Options Music<=1 into the matching global only when the read returns 1 and the value passes an unsigned bound test. Only caller FUN_005140d0 at 0x51443f (measured 2026-12-04). Verified sound_options_load.py
 00514710	frontend_track_path	ESI track: with the two list lengths equal, the LoD list's path (0x72f8b8) when the expansion flag is set, else the classic list's (0x72f878). Only caller FUN_00514990 (src-frontier.md)
 00514840	music_playing	With music on (DAT_00881794): 1 when the music sample has an open stream (sample_streaming). Callers FUN_0044efa0, FUN_00516250 (src-frontier.md)
 00514920	playlist_mode	Returns DAT_00881798 (sound.md). Only caller FUN_00516250 (src-frontier.md)
