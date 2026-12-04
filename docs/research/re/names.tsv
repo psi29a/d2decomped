@@ -1,3 +1,4 @@
+00402fe0	entry_table_zero	Zeroes a 256-entry table of stride 0x228 at the base in EAX: dword at +4, then dwords/words/bytes around base+0x212 (X-0x20e, X-0xa/-0x6, words X-2/X, dwords X+2..X+0x12, bytes X-0x20a and X-0x10a). Only caller FUN_00402ee0 (unnamed-frontier.md)
 address	name	evidence
 00403040	vector_ctor_iterator	calls arg 4 arg 3 times (the MSVC array constructor loop)
 004059d0	app_mode_run	mode 1..5 (DAT_0074c704): obj = make() from 0x706554 + 8 * mode, calls its first virtual method, then done() at 0x706558 + 8 * mode; null entries raise lines 0x133 / 0x134; only caller FUN_00405c30 (runtime-support.md "The mode run")
