@@ -334,8 +334,14 @@ the state-list owner needed to credit a later poison kill.
 
 ## Damage — FUN_0057b7d0, FUN_0057b420
 
-- Physical (FUN_0057b420): `min` / `max` = stats 21 / 22 (23 / 24 for a
-  second weapon; 1 / 2 barehanded) + stat 111, in 256ths. The weapon's own
+- Physical (FUN_0057b420): `min` / `max` = stats 21 / 22 (23 / 24 when
+  `FUN_0063d340` says two-handed, 2; 1 / 2 barehanded) + stat 111, in 256ths.
+  `FUN_0063d340` on the two hand slots: both full, 1 when `FUN_0062a1e0`
+  holds for either (a player Barbarian and the item's Items +0x13d,
+  1or2handed), else 2 when either is 2handed (`FUN_006289c0`, Items +0x11c),
+  else -1; one, 2 when it's 2handed or `FUN_0062a1e0` holds. So a 1or2handed sword is two-handed
+  (2handmindam / 2handmaxdam) for anyone but a Barbarian holding something
+  beside it (`rules::hands_wield`, `tools/emu/weapon_wield.py`). The weapon's own
   enhanced damage is already in them (ItemStatCost op 13 applies stats
   17 / 18 to the item's own damage). One percentage `p` = the skill's
   enhanced damage + stat 25 (`damagepercent`) + str × StrBonus / 100 +
