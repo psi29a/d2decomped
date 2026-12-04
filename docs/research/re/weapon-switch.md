@@ -43,7 +43,8 @@ forgets them; +0x90 is the kept weapon, and ReEquip's `FUN_00552f60` finds
 no item for -1 (`FUN_0057ff70`).
 d2d: `cmd::SwapWeapons` in `World::apply` zeroes `kept_left`,
 `kept_right` and `kept_weapon`, then swaps each skill with its `*_swap`;
-`tests/game/test_switch_kept.cpp`. +0x94 has no d2d field (not traced).
+`tests/game/test_switch_kept.cpp`. +0x94 has no d2d field: nothing reads it (only these two
+writes reach player data +0x94: `tools/emu/player_data_94.py`, stubs.md).
 A kept skill that's no longer usable (`FUN_00647960` says 2 or 7: not
 usable, or not in the skill list) gives way to the skill list's own
 (`FUN_00620190` / `FUN_006201d0` → `FUN_00643930` / `FUN_00643960`,

@@ -665,7 +665,8 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
             // set kept; FUN_00622f80 / FUN_00622ff0 (0x561763, 0x561769) then keep the ones in use
             // there. Each reader also resets its hand's throwing-potion kept skill (+0x74 / +0x70)
             // to Attack and the kept weapon (+0x90) to -1, for which ReEquip (FUN_0057ff70) finds
-            // no item: d2d's 0. ponytail: the readers' +0x94 = 0 has no d2d field (not traced).
+            // no item: d2d's 0. Their +0x94 = 0 needs no d2d field: nothing in game.exe reads player data
+            // +0x94 (tools/emu/player_data_94.py, stubs.md).
             actor->kept_left = actor->kept_right = 0;
             actor->kept_weapon = 0;
             std::swap(header.left_skill, header.left_swap);
