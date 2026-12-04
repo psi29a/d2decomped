@@ -124,8 +124,10 @@ the altar's mode.
   takes +0x2c as its mode; the join (`FUN_005b9700`) puts +0x2c at 2 with
   bit 0 or 6. The altar (252) doesn't read +0x2c: `FUN_005b9b40` wants its
   own mode 0 and none of bits 0, 7, 8, and its InitFn 25 puts it in mode 2
-  only with the record shut (+9 clear). d2d: `BladeQuest::to_stand`,
-  `World::gidbinn_stand`, `rules::npc_think`'s quest spot.
+  only with the record shut (+9 clear; `FUN_00544410` clears it at the
+  join for bit 0 or 15). d2d: `BladeQuest::to_stand`, `World::gidbinn_stand`,
+  `rules::npc_think`'s quest spot; the altar goes by its own mode and +9
+  (`BladeQuest::use_altar`, `closed_at_join`).
 - **"!"** (`FUN_005b8e10`), **talk** (`FUN_005b8ec0`, blocks 0x73fb98, state
   → 0x7401b8), **log** (`FUN_005b8cc0`) and **join** (`FUN_005b9700`) as
   `rules::BladeQuest`.

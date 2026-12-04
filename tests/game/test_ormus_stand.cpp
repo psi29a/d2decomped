@@ -63,7 +63,7 @@ int main() try {
         world.ormus_at_stand = true;                                      // his think's step came
         world.gidbinn_stand(100);
         const auto mode = [&] { return world.doors.at({ &docks, 0 }).mode; };
-        assert(mode() == 1 && world.blade.altar_done && !world.blade.to_stand && !world.ormus_spot);
+        assert(mode() == 1 && world.blade.stand_done && !world.blade.to_stand && !world.ormus_spot);
         world.gidbinn_stand(100 + 11 * kTickMs - 1);
         assert(mode() == 1);
         world.gidbinn_stand(100 + 11 * kTickMs);

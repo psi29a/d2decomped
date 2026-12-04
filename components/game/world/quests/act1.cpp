@@ -79,7 +79,8 @@ auto World::act1_enter(const Level& from) -> void {
 // FUN_0058e710) take their record's mode: the game's first mode 1, later ones 2
 // (both Selectable; mode 0 isn't); the client's OP counter takes mode 1 to 2 (slime_doors_on).
 // The Gidbinn stand's InitFn 39 (FUN_005b9d40) takes a3q3's data +0x2c: 2 once
-// Ormus has it (BladeQuest::altar_done), else 0.
+// Ormus has it (BladeQuest::stand_done), else 0; the Gidbinn's altar's InitFn 25
+// (0x5b9af7) mode 2 with a3q3 shut (+9 clear: closed_at_join).
 auto World::init_new_objects() -> void {
         auto& seen = objects_inited[level];
         for (; seen < level->npcs.size(); ++seen) {
@@ -101,7 +102,8 @@ auto World::init_new_objects() -> void {
                 doors.try_emplace({ level, int(seen) }, Door{ 2, now });
             if (made.object_id == d2d::rules::object_ids::kLastPortal)
                 doors.try_emplace({ level, int(seen) }, Door{ std::exchange(last_portal_made, true) ? 2 : 1, now });
-            if (made.object_id == d2d::rules::object_ids::kGidbinnStand && blade.altar_done) doors.try_emplace({ level, int(seen) }, Door{ 2, now });
+            if (made.object_id == d2d::rules::object_ids::kGidbinnStand && blade.stand_done) doors.try_emplace({ level, int(seen) }, Door{ 2, now });
+            if (operate_fn == d2d::rules::operate_fn::kGidbinnAltar && !blade.open) doors.try_emplace({ level, int(seen) }, Door{ 2, now });
             if (made.object_id == d2d::rules::EveQuest::kChamberPortal || made.object_id == d2d::rules::EveQuest::kThronePortal)
                 doors.try_emplace({ level, int(seen) }, Door{ std::exchange(eve.chamber_portal_mode, 2), now });
             if (made.object_id == d2d::rules::EveQuest::kLastPortal)

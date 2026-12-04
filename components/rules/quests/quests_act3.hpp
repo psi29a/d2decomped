@@ -361,9 +361,7 @@ struct BladeQuest {
     bool told_pending = false;     // data+1: Hratli's told, marks on the talk's close
     bool spawned = false;          // data+2: the guardians came
     bool used = false;             // data+3: the altar used
-    // data+0x2c 2: the Gidbinn stand's mode (object 251, InitFn 39 FUN_005b9d40). d2d also keeps
-    // the altar (252) shut with it; game.exe's altar (FUN_005b9b40) reads its own mode, not this.
-    bool altar_done = false;
+    bool stand_done = false;       // data+0x2c 2: the Gidbinn stand's mode (object 251, InitFn 39 FUN_005b9d40)
     bool ormus_took = false;       // data+7: Ormus took the Gidbinn (0x5b92cd)
     bool to_stand = false;         // data+6: Ormus's walk to the stand (his talk's close, 0x5b8cb1)
     int guardian = -1;             // data+0x24: the unique's id
@@ -383,10 +381,10 @@ struct BladeQuest {
     // resend d2d's per-player log has no need of.
     // The player joins (FUN_005b9700).
     void join(QuestBits& quest_bits, bool has_gidbinn) {
-        if (quest::bit(quest_bits, kQuest, 0)) { altar_done = true; return; }
+        if (quest::bit(quest_bits, kQuest, 0)) { stand_done = true; return; }
         if (has_gidbinn) { state = log = 4; return; }
         if (quest::bit(quest_bits, kQuest, 6)) {
-            altar_done = true; state = 5;
+            stand_done = true; state = 5;
             if (!quest::bit(quest_bits, kQuest, 7)) { log = 5; return; }
             if (quest::bit(quest_bits, kQuest, 8)) { quest::set(quest_bits, kQuest, 0); open = false; return; }
             log = 6;
@@ -401,11 +399,11 @@ struct BladeQuest {
         if (into == kFlayerJungle && open && state == 0) state = 1;
         if (from == kDocks && state == 2 && !quest::bit(quest_bits, kQuest, 0) && !quest::bit(quest_bits, kQuest, 15)) { quest::state_to(state, 3); mark(quest_bits, has_gidbinn); }
     }
-    // The altar used (OperateFn 31, FUN_005b9b40): one with bits 0, 7 or 8
-    // gets the flourish; else the first use starts the 7-tick timer.
-    // Returns whether the timer starts.
+    // The altar used in mode 0 (OperateFn 31, FUN_005b9b40; the mode is World's): one with bits
+    // 0, 7 or 8 gets the flourish, a shut record (+9) nothing; else the first use starts the
+    // 7-tick timer. It doesn't read data +0x2c. Returns whether the timer starts.
     bool use_altar(const QuestBits& quest_bits) {
-        if (altar_done || quest::bit(quest_bits, kQuest, 0) || quest::bit(quest_bits, kQuest, 7) || quest::bit(quest_bits, kQuest, 8) || !open) return false;
+        if (quest::bit(quest_bits, kQuest, 0) || quest::bit(quest_bits, kQuest, 7) || quest::bit(quest_bits, kQuest, 8) || !open) return false;
         if (state == 0) state = 1;
         const bool first = !used;
         used = true;
@@ -497,7 +495,7 @@ struct BladeQuest {
     // stand's id at +0x28 looked up): its mode 1, event 1 on, data +0x2c 2.
     void at_stand(bool stand_found) {
         to_stand = false;
-        if (stand_found) altar_done = true;
+        if (stand_found) stand_done = true;
     }
     // Its log (FUN_005b8cc0).
     [[nodiscard]] int log_state(const QuestBits& quest_bits, bool has_gidbinn) const {
