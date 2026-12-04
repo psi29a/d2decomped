@@ -19,7 +19,7 @@ it with the sibling flag read FUN_004a3110 before spawning more critters.
 The harness hooks unit_find_table_b with a per-case verdict and records its
 arguments: when the flag byte is nonzero, exactly one call must happen with
 ECX equal to the stored id and EDX 1; with the flag clear, no call may happen.
-Draws use flag values that are 0, even-but-nonzero (2, 6) and odd, verdicts
+All 256 flag byte values run first; then draws use flag values that are 0, even-but-nonzero (2, 6) and odd, verdicts
 0, -1, 2 and large positives, ids including -1, INT_MIN/INT_MAX extremes and
 ordinary numbers. Mutants: ignore the flag byte, test only its low bit, treat
 a result as true only when it equals exactly 1, invert the verdict; each must
@@ -66,6 +66,8 @@ def run_case(machine, state, flag, id_bits, verdict, mutation):
     machine.w32(ID_G, id_bits)
     state["calls"] = []
     result = machine.call(ADDR, limit=2_000)
+    if machine.mu.reg_read(emu.UC_X86_REG_EIP) != emu.RET_MAGIC:
+        raise SystemExit(f"FUN_{ADDR:08x} did not return within the budget")
 
     problems = []
     want_calls = flag & 0xFF != 0 or mutation == "flag_ignored"
@@ -86,6 +88,8 @@ def draw_cases(rng, count):
     flags = (0, 2, 6, 4, 1, 0xFF, 0xFE, rng.randrange(256))
     verdicts = (0, -1 & 0xFFFFFFFF, 1, 2, 0x7FFFFFFF, rng.randrange(0, 4))
     ids = (-1, 0x7FFFFFFF, -0x80000000, 0, rng.randrange(1, 300), 0x1234)
+    for flag in range(256):                         # every value of the flag byte first
+        cases.append((flag, rng.choice(ids) & 0xFFFFFFFF, rng.choice(verdicts)))
     for _ in range(count):
         cases.append((rng.choice(flags), rng.choice(ids) & 0xFFFFFFFF, rng.choice(verdicts)))
     return cases

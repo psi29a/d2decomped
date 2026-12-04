@@ -96,6 +96,8 @@ def run_case(machine, key_bits, descs, junk1, junk2, mutation):
     try:
         machine.w32(LIST_G, head if descs else 0)
         machine.call(ADDR, out2b, ecx=key_bits, edx=out1b, limit=5_000)
+        if machine.mu.reg_read(emu.UC_X86_REG_EIP) != emu.RET_MAGIC:
+            raise SystemExit(f"FUN_{ADDR:08x} did not return within the budget")
     finally:
         machine.w32(LIST_G, saved_head)
 

@@ -71,6 +71,8 @@ def run_case(machine, state, addr, accepted, gate_bits, state_bits, mutation):
     want, expect_call = model(gate_bits, state_bits, mutation, accepted)
 
     result = machine.call(addr, limit=2_000)
+    if machine.mu.reg_read(emu.UC_X86_REG_EIP) != emu.RET_MAGIC:
+        raise SystemExit(f"FUN_{addr:08x} did not return within the budget")
 
     problems = []
     if (state["calls"] == 1) != expect_call:

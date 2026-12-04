@@ -163,6 +163,8 @@ def main():
         rows_before = bytes(machine.read(rowb, rowsz))
 
         machine.call(ADDR, edx=sbuf, regs={"EAX": r_bits}, limit=50_000)
+        if machine.mu.reg_read(emu.UC_X86_REG_EIP) != emu.RET_MAGIC:
+            raise SystemExit(f"FUN_{ADDR:08x} did not return within the budget")
 
         want_dest = expect_dest(src_bytes, tab, r, count, v, limit, recbase, flag, mutation)
         after = bytearray(struct_before)
