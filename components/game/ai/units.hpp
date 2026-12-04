@@ -677,6 +677,7 @@ struct Missile {
     float target_x = 0, target_y = 0;                     // where it was sent (Molten Boulder), a spiral's centre
     int trail_loops = 0;                      // a monster's do 2: the frames its trail's SubLoop adds (FUN_0059fa30's [0xd] x the sub's loop)
     int rider = -1;                           // the unit it rides (do 20, FUN_005a99e0: Blade Sentinel's blade on its bladecreeper), a Monster::id
+    int infected = -1;                        // a Rabies plague's (do 30) unit: a Monster::id, or -2 - 2 x Hero::id for a player
     int turn = 0;                             // Frozen Orb's direction index (do 15)
     int subtile_x = 0, subtile_y = 0;         // a Bone Wall maker's (do 13) subtile as it last laid or started; `hops` its pieces left, `target_id` the first piece
     std::array<int, 2> clt_count{};           // client do 26's frames to its next CltSubMissile1 / 2 (missile data +0x28 / +0x2c); a rock's [0], its hit 33's count

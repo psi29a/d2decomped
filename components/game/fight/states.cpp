@@ -30,6 +30,7 @@
 #include <format>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -777,6 +778,98 @@ auto Fight::prg(const d2d::rules::Skill& skill, ServerDoFunction func, int count
         if (std::ranges::find(told, -1000 - int(func)) != told.end()) return;
         told.push_back(-1000 - int(func));
         d2d::log::info("not implemented: {}'s release srvprgfunc {} ({} charges)", skill.name, int(func), count);
+    }
+
+// Rabies (do 121, FUN_005c8ad0) after its hit: FUN_005c7db0(target, length, skill, level), with length the skill's
+// poison length (FUN_00644f20, flag 1: ELen with its synergy). Nothing below level 1. FUN_005c7b10 puts the skill's
+// auratargetstate (rabies) on the unit till the game frame plus length (FUN_006251f0, end FUN_006260b0) with its
+// aurastats, only when it isn't on already (FUN_006256b0); when it went on, FUN_005c7ce0 makes srvmissilea
+// (rabiesplague, FUN_005d3cf0) through FUN_0059fa30 with flags 0x8000: owner and source the infected unit, its
+// data (+0x28 / +0x2c, FUN_0064a710 / FUN_0064a760) the caster's type and id, at the skill and level.
+// A contagion's hit (hit 53) calls it too, with its frames left for the length.
+auto Fight::rabies_infect(int struck, int length, const d2d::rules::Skill& skill, int lvl, std::uint32_t now_ms) -> void {
+        if (lvl < 1) return;
+        const auto found = skill.srvmissilea.empty() ? game_data->missiles.end() : game_data->missiles.find(skill.srvmissilea);
+        const std::uint32_t until = now_ms + std::uint32_t(std::max(length, 0)) * 40;
+        float x = 0, y = 0;
+        if (struck >= 0) {
+            if (std::size_t(struck) >= monsters.size()) return;
+            auto& monster = monsters[std::size_t(struck)];
+            const bool held = std::ranges::any_of(monster.states, [&](const Monster::SkillState& state) {
+                const auto* other = game_data->skills.get(state.skill);
+                return now_ms < state.until && other && other->auratarget == skill.auratarget;
+            });
+            if (held) return;
+            monster.states.push_back({ skill.id, lvl, until });
+            x = monster.unit.x; y = monster.unit.y;
+        } else {
+            Hero* hero = hero_of((-struck - 2) / 2);
+            if (!hero || (hero->rabies.skill >= 0 && now_ms < hero->rabies.until)) return;
+            hero->rabies = { skill.id, lvl, until };
+            x = hero->player.x; y = hero->player.y;
+        }
+        if (found == game_data->missiles.end()) return;
+        const auto& plague_info = found->second;
+        auto& plague = launch(plague_info, skill, lvl, x, y, 0, 0, plague_info.range + plague_info.lev_range * lvl, now_ms);
+        plague.infected = struck >= 0 ? monsters[std::size_t(struck)].id : struck;
+    }
+
+// rabiesplague's frame (do 30, FUN_005b0010): with its owner (the infected unit) standing (FUN_005541b0) and the
+// caster found by its data (FUN_00552f60), it rides the unit's subtile (FUN_005a99e0). Every Param1 (at least 1)
+// frames of its age (FUN_0064a3b0: d2d's age less 1, missile do 7's count) SubMissile1 (rabiescontagion) goes from
+// it (FUN_0059fa30 flags 2: the plague its source, a target relative to its subtile) to rand(2r + 1) - r on each axis,
+// x first, r = Param2, both drawn on the caster's seed (unit +0x20, 0x5b0158); the contagion's data (+0x28) is the
+// end frame of the infected unit's rabies state (FUN_006256b0, FUN_00626090), none once the state is gone. No owner
+// or no caster: FUN_005adf10(0, 1), the plague ends.
+auto Fight::rabies_plague(Missile& plague, const d2d::rules::Skill& skill, int age, std::uint32_t now_ms) -> void {
+        float x = 0, y = 0;
+        std::optional<std::uint32_t> state_end;
+        bool stands = false;
+        if (plague.infected >= 0) {
+            const auto found = std::ranges::find(monsters, plague.infected, &Monster::id);
+            if (found != monsters.end() && found->alive() && found->mode != "DT" && found->mode != "DD") {
+                stands = true;
+                x = found->unit.x; y = found->unit.y;
+                for (const auto& state : found->states)
+                    if (const auto* other = game_data->skills.get(state.skill); other && other->auratarget == skill.auratarget && now_ms < state.until) state_end = state.until;
+            }
+        } else if (const Hero* hero = hero_of((-plague.infected - 2) / 2)) {
+            stands = hero->character.stats.values[d2d::d2s::kLife] > 0 && hero->pmode != kModeDT && hero->pmode != kModeDD;
+            x = hero->player.x; y = hero->player.y;
+            if (hero->rabies.skill >= 0 && now_ms < hero->rabies.until) state_end = hero->rabies.until;
+        }
+        Hero* caster = hero_of(plague.caster);
+        if (!stands || !caster) {
+            plague.dies = now_ms;
+            return;
+        }
+        const int ride_x = int(std::floor(x * 5)), ride_y = int(std::floor(y * 5));
+        plague.x = (float(ride_x) + 0.5f) / 5; plague.y = (float(ride_y) + 0.5f) / 5;
+        if (plague.launched) {                                    // FUN_00650910 moves its path there
+            plague.flight.x = (std::uint32_t(level->world_x * 5 + ride_x) << 16) + 0x8000;
+            plague.flight.y = (std::uint32_t(level->world_y * 5 + ride_y) << 16) + 0x8000;
+        }
+        const auto& info = *plague.info;
+        const auto sub = info.sub.empty() ? game_data->missiles.end() : game_data->missiles.find(info.sub);
+        if (sub == game_data->missiles.end() || (age - 1) % std::max(info.param1, 1) != 0) return;
+        const int radius = info.param2;
+        const int offset_x = caster->seed(2 * radius + 1) - radius;
+        const int offset_y = caster->seed(2 * radius + 1) - radius;
+        auto& contagion = launch(sub->second, skill, plague.level, plague.x, plague.y, float(offset_x) / 5, float(offset_y) / 5, sub->second.range, now_ms);
+        contagion.aim_at = offset_target(plague.x, plague.y, offset_x, offset_y);
+        if (state_end) contagion.data = *state_end / 40;
+    }
+
+// Hit 53 (FUN_005aca50) and dmg 11 (FUN_005ad530): frames left, the contagion's data (+0x28) less the game frame;
+// over 9 and no more than the owner's poison length (FUN_00644f20, flag 1) it infects (FUN_005c7db0 for those
+// frames, returns 2: the damage, on it goes) and the record's poison length is those frames; else hit 53 returns 1
+// (it ends, no damage) and dmg 11 clears the poison. The owner is the caster.
+auto Fight::contagion_left(const Missile& contagion, int frame) -> std::optional<int> {
+        const auto* skill = game_data->skills.get(contagion.skill);
+        if (!skill || !hero_of(contagion.caster)) return std::nullopt;
+        const int left = int(contagion.data) - frame;
+        if (left <= 9 || left > d2d::rules::elem_length(game_data->skills, *skill, calc_env(), contagion.level)) return std::nullopt;
+        return left;
     }
 
 }  // namespace d2d::game

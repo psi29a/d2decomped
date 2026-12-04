@@ -1068,6 +1068,7 @@ auto Fight::missile_tick(std::uint32_t now_ms) -> void {
                     missile.dies = now_ms + 10 * 40;
                 }
             }
+            if (missile_info.srv_do == 30 && missile.infected != -1) rabies_plague(missile, *skill, age, now_ms);
             // 31 (Wake of Fire's maker): its fire where it goes.
             if (missile_info.srv_do == 31 && sub != game_data->missiles.end())
                 launch(sub->second, *skill, missile.level, missile.x, missile.y, missile.velocity_x, missile.velocity_y, sub->second.range, now_ms);
@@ -1153,6 +1154,9 @@ auto Fight::skill_missile_hits(Missile& missile, std::size_t monster_index, std:
         if (!skill || !missile.info) return true;
         const auto& missile_info = *missile.info;
         if (missile_info.srv_do == 5) return false;                    // a burner: missile_tick's
+        // 30 (rabiesplague): owned by the unit it rides (FUN_005c7ce0), its record empty (no Skill, no damage
+        // columns, SrcDamage 0: FUN_0064b860's plain branch), so its touch gives nothing.
+        if (missile_info.srv_do == 30) return false;
         // Hit function 10 (FUN_005aa650): a guided one passes by all but its target.
         if (missile_info.hit_func == 10 && missile.target >= 0 && missile.target != int(monster_index) && monsters[std::size_t(missile.target)].alive()) return false;
         // 36 (FUN_005abf70: Fire Blast, Shock Web in the air), 14 / 22 / 29 /
@@ -1230,6 +1234,13 @@ auto Fight::skill_missile_hits(Missile& missile, std::size_t monster_index, std:
             return false;
         }
         if (missile_info.hit_func == 26) return false;                 // Grim Ward's start: it lands (burst)
+        // 53 (FUN_005aca50, Rabies' contagion): with frames left to give it infects the monster and strikes (dmg 11 the
+        // poison's length), else it ends there unstruck (contagion_left).
+        if (missile_info.hit_func == 53) {
+            const auto left = contagion_left(missile, int(now_ms / 40));
+            if (!left) return true;
+            rabies_infect(int(monster_index), *left, *skill, missile.level, now_ms);
+        }
         // A NextHit row's hit puts state 0x56 (justhit) on the monster
         // (FUN_005adb00), and every NextHit missile, of any cast, passes a
         // monster in it by (FUN_005a8730 / FUN_005adf10); a LastCollide row also
@@ -1350,7 +1361,7 @@ auto Fight::player_missile_hits(Missile& missile, Hero& struck, std::uint32_t no
             shrine_potion_burst(missile, now_ms);
             return true;
         }
-        if (!missile.info || missile.info->srv_do == 5 || std::ranges::contains(kPasses, missile.info->hit_func)) return false;
+        if (!missile.info || missile.info->srv_do == 5 || missile.info->srv_do == 30 || std::ranges::contains(kPasses, missile.info->hit_func)) return false;
         if (missile.info->hit_func == 7 && missile.info->hit_par2 != 0) return false;
         if (missile.info->hit_func == 10 && missile.target >= 0 && std::size_t(missile.target) < monsters.size() && monsters[std::size_t(missile.target)].alive()) return false;
         if (std::ranges::contains(*missile.struck, key)) return false;
@@ -1366,6 +1377,11 @@ auto Fight::player_missile_hits(Missile& missile, Hero& struck, std::uint32_t no
                 curse = { skill->id, missile.level, now_ms + std::uint32_t(std::max(calc(*skill, skill->auralen, missile.level), 1)) * 40 };
             }
             return false;
+        }
+        if (missile.info->hit_func == 53) {                                  // Rabies' contagion, as on a monster
+            const auto left = contagion_left(missile, int(now_ms / 40));
+            if (!left) return true;
+            if (const auto* skill = game_data->skills.get(missile.skill)) rabies_infect(key, *left, *skill, missile.level, now_ms);
         }
         if (missile.info->next_hit) {
             if (now_ms <= struck.just_hit_until || (missile.info->last_collide && missile.last_hit == key)) return false;
@@ -1456,8 +1472,11 @@ auto Fight::missile_hit_blow(Missile& missile, const d2d::rules::Target& target,
         // The row's damage function on the record (FUN_005adf10, table 0x73c960): 1 / 12 move physical
         // to its EType, 2 / 4 / 10 turn the cold length (FUN_005ad1b0, FUN_005ad290, FUN_005ad2b0),
         // 7 / 8 / 9 / 14 below.
-        // ponytail: 11 (Rabies' contagion) waits for the disease's spread; a monster's Fire / Cold
-        // Arrow (skills 340, 341: cr_archer6..8) moves no physical at a player or pet.
+        // 11 (FUN_005ad530, Rabies' contagion): the poison's length its frames left, or no poison (contagion_left).
+        if (direct && missile.info->dmg_func == 11) {
+            if (const auto left = contagion_left(missile, missile_frame)) damage.elen = *left;
+            else damage.elo = damage.ehi = damage.elen = 0;
+        }
         if (direct && missile.info->dmg_func > 0) {
             function = { missile.info->dmg_func, missile.info->dmg_par1, 0, missile.info->etype };
             if (missile.info->dmg_calc >= 0) function.pct = skill_text::miss_operand(*game_data, env, missile.skill, missile.info->id, missile.info->dmg_calc, missile.level);

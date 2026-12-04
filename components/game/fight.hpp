@@ -121,6 +121,7 @@ struct Fight {
         // skill's auratargetstate for auralen frames, at least 5, with its
         // aurastats): the finger mage's fingermagecurse (0x54).
         std::array<Curse, 2> marks{};
+        Curse rabies;                      // Rabies' auratargetstate on the player (FUN_005c7b10): the skill, its level, its end
         // The player's one-shot overlays: its casts' and a monster's skill's
         // (Cry Help's srvoverlay, FUN_00621e40); the merc's and pets' are
         // their Monster::one_shots.
@@ -726,6 +727,12 @@ struct Fight {
     }
     // Dragon Tail's kick hit.
     void dragon_tail(const d2d::rules::Skill& skill, std::size_t target, int phys, std::uint32_t now_ms);
+    // Rabies on a unit for `length` frames (FUN_005c7db0): `struck` a monster index, or -2 - 2 x Hero::id.
+    void rabies_infect(int struck, int length, const d2d::rules::Skill& skill, int lvl, std::uint32_t now_ms);
+    // A Rabies plague's frame (do 30): it rides its unit and sends the contagion; `age` its frames since made.
+    void rabies_plague(Missile& plague, const d2d::rules::Skill& skill, int age, std::uint32_t now_ms);
+    // The contagion's frames left (hit 53, dmg 11: data less the game frame) when it may infect, else nullopt.
+    [[nodiscard]] std::optional<int> contagion_left(const Missile& contagion, int frame);
 
     // A unique's mods in the fight (uniques.hpp, monsters.md "Boss mods in the fight"), each tick.
     void boss_events(std::span<Foe> foes, std::uint32_t now_ms);
