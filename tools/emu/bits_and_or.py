@@ -1,14 +1,21 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""FUN_00410B90 on game.exe 1.14d, against a model written from its disassembly.
+"""FUN_00410B90 and FUN_00410C40 on game.exe 1.14d, against a model written
+from their disassembly.
 
 Run: cd tools/emu && .venv/bin/python bits_and_or.py --exe /path/to/game.exe --mutation-check
 (no shebang; the sha256 of the exe is checked)
 
-# gaps-runs: FUN_00410b90
+# gaps-runs: FUN_00410b90 FUN_00410c40
 
-`FUN_00410B90` is the byte-run AND at `0x410b90` (173 bytes, a leaf, no call and
-no import).  Four stack arguments and `ret 0x10`; the incoming ECX is pushed at
-entry and read nowhere:
+`FUN_00410B90` (the byte-run AND, `0x410b90`) and `FUN_00410C40` (the byte-run
+OR, `0x410c40`) are twins: 173 bytes each, a leaf with no call and no import,
+and the same 68 instructions at the same relative offsets.  Comparing the two
+listings instruction by instruction leaves ten differences: six branch targets
+that differ by the `0xb0` between the two starts, and four operations, AND
+becoming OR (`0x410be8`/`0x410c98` the dword of the loop, `0x410c17`/`0x410cc7`,
+`0x410c23`/`0x410cd3` and `0x410c2e`/`0x410cde` the three tail bytes).  Both
+take four stack arguments and `ret 0x10`; the incoming ECX is pushed at entry and
+read nowhere:
 
     EAX = [EBP+0x14]; ADD EAX,7; CDQ; AND EDX,7; ADD EAX,EDX; SAR ECX,3    -> qw
     EAX = ECX; CDQ; AND EDX,3; ADD EAX,EDX; SAR EAX,2; ADD EAX,EAX; ADD EAX,EAX -> 4*dw
@@ -16,7 +23,7 @@ entry and read nowhere:
     MOV [EBP+0x14],ECX          the fourth argument slot is overwritten with qw
     TEST EAX,EAX; JLE 0x410c02  4*dw <= 0: no dword loop
       loop (EBX = a - b spilled at [EBP-4], ESI = 4*dw):
-        EBX = [EBX + EDX] AND [EDX]; EDX += 4; ECX -= 1
+        EBX = [EBX + EDX] AND/OR [EDX]; EDX += 4; ECX -= 1
         MOV [EDI + EDX - 4],EBX; JNZ
     tail: ECX = qw - 4*dw, and the switch on it runs MOV/AND/MOV byte triples at
           ESI+2, ESI+1 and ESI+0 for rem = 3, at ESI+1 and ESI+0 for rem = 2 and
@@ -31,7 +38,7 @@ loop writes the first `4*dw` bytes and the tail the `qw - 4*dw` left ones:
 so nothing is written.  EAX at the `ret` is `4*dw` with its low byte replaced by
 the byte stored at offset `4*dw` when the tail ran, and plain `4*dw` otherwise.
 
-The observables of a case are the three 512-byte buffers (both sources keep
+Both functions run the same cases.  The observables of a case are the three 512-byte buffers (both sources keep
 their pattern, the destination keeps it outside the range written), a 16-byte
 guard after the destination, the four argument slots the frame names (the fourth
 holds `qw` afterwards, the other three keep the pointers), a block above the
@@ -42,7 +49,7 @@ makes `qw` run past the buffers and past the mapped heap, while the counts whose
 and are covered.  `--mutation-check` plants one defect at a time in the model and
 requires each of them to be caught.
 
-`d2d` has no counterpart of this function.
+`d2d` has no counterpart of either function.
 """
 import argparse
 import hashlib
@@ -55,7 +62,9 @@ from unicorn.x86_const import UC_X86_REG_EAX, UC_X86_REG_EIP, UC_X86_REG_ESP
 import emu
 
 SHA256 = "631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf"
-FUNC = 0x410B90
+FUNC_AND = 0x410B90
+FUNC_OR = 0x410C40
+FUNCS = ((FUNC_AND, "and"), (FUNC_OR, "or"))
 CALL_LIMIT = 400000
 SP_TOP = emu.STACK + emu.STACK_SIZE - 0x1000     # where emu.Emu.call starts
 ARG_WORDS = 4                                  # RET 0x10 at 0x410c3a
@@ -91,8 +100,8 @@ class Rig:
     def __init__(self, exe):
         self.machine = emu.Emu(exe)
 
-    def run(self, a_fill, b_fill, dst_fill, count):
-        """Call FUN_00410B90(a, b, dst, count) with junk in the other registers."""
+    def run(self, func, a_fill, b_fill, dst_fill, count):
+        """Call func(a, b, dst, count) with junk in the other registers."""
         machine = self.machine
         first = machine.alloc(BUF_SIZE)
         second = machine.alloc(BUF_SIZE)
@@ -103,7 +112,7 @@ class Rig:
         machine.mu.mem_write(target, pattern(dst_fill))
         machine.mu.mem_write(guard, GUARD_BYTES)
         machine.mu.mem_write(ABOVE, ABOVE_BYTES)
-        machine.call(FUNC, first, second, target, count & 0xFFFFFFFF, ecx=0x99,
+        machine.call(func, first, second, target, count & 0xFFFFFFFF, ecx=0x99,
                      regs={"eax": 0x77777777, "ebx": 0x88888888,
                            "esi": 0x99999999, "edi": 0xAAAAAAAA},
                      limit=CALL_LIMIT)
@@ -171,7 +180,7 @@ def random_case(rng):
 
 
 def model(case, op="and", mutation=None):
-    """What FUN_00410B90 should do, from the disassembly only.  The expectation
+    """What one of the two functions should do, from their disassembly.  The expectation
     is built from the inputs and the counts, never from the run.  A defect whose
     offsets leave the 512-byte buffers is reported as the writes the buffers can
     hold, which the run does not do."""
@@ -267,22 +276,23 @@ KEYS = ("first", "second", "target", "guard", "pointers", "count_slot", "above",
         "returned", "esp")
 
 
-def check(rig, seed, count, mutation=None):
-    """Run the fixed cases then random ones; return a message on the first
-    difference between the run and the model, else None."""
+def check(rig, seed, count, mutation=None, funcs=FUNCS):
+    """Run the fixed cases then random ones against both twins; return a message
+    on the first difference between a run and the model, else None."""
     rng = random.Random(seed)
     cases = fixed_cases()
     while len(cases) < count:
         cases.append(random_case(rng))
-    for number, case in enumerate(cases):
-        got = rig.run(*case)
-        want = model(case, mutation=mutation)
-        for key in KEYS:
-            if got[key] != want[key]:
-                return (f"case {number} FUN_{FUNC:08x} inputs={case!r} {key}: "
-                        f"got={got[key]!r} want={want[key]!r}")
-        if got["eip"] != emu.RET_MAGIC:
-            return f"case {number} FUN_{FUNC:08x} did not return: eip={got['eip']:08x}"
+    for func, op in funcs:
+        for number, case in enumerate(cases):
+            got = rig.run(func, *case)
+            want = model(case, op, mutation)
+            for key in KEYS:
+                if got[key] != want[key]:
+                    return (f"case {number} FUN_{func:08x} inputs={case!r} {key}: "
+                            f"got={got[key]!r} want={want[key]!r}")
+            if got["eip"] != emu.RET_MAGIC:
+                return f"case {number} FUN_{func:08x} did not return: eip={got['eip']:08x}"
     return None
 
 
@@ -302,16 +312,19 @@ def main():
     if hashlib.sha256(exe.read_bytes()).hexdigest() != SHA256:
         raise SystemExit(f"{exe} is not game.exe 1.14d")
     rig = Rig(str(exe))
-    difference = check(rig, args.seed, args.count)
-    if difference:
-        raise SystemExit(f"FAIL {difference}")
-    print(f"ok: {args.count} cases for FUN_{FUNC:08x}")
+    for func, op in FUNCS:
+        difference = check(rig, args.seed, args.count, funcs=((func, op),))
+        if difference:
+            raise SystemExit(f"FAIL {difference}")
+        print(f"ok: {args.count} cases for FUN_{func:08x} (bits_{op})")
     if args.mutation_check:
         for mutation in MUTATIONS:
-            caught = check(rig, args.seed, args.count, mutation)
-            if not caught:
-                raise SystemExit(f"FAIL mutation {mutation} not caught")
-            print(f"caught FUN_{FUNC:08x}.{mutation}: {caught[:140]}")
+            for func, op in FUNCS:
+                caught = check(rig, args.seed, args.count, mutation, ((func, op),))
+                if not caught:
+                    raise SystemExit(f"FAIL mutation {mutation} not caught "
+                                     f"in FUN_{func:08x}")
+                print(f"caught FUN_{func:08x}.{mutation}: {caught[:120]}")
 
 
 if __name__ == "__main__":
