@@ -19,7 +19,6 @@
 #include <iterator>
 #include <monster_ids.hpp>
 #include <object_ids.hpp>
-#include <optional>
 #include <quests.hpp>
 #include <quests_act3.hpp>
 #include <rules.hpp>
@@ -60,7 +59,7 @@ auto World::act3_join() -> void {
         blade.open = !closed_at_join[std::size_t(d2d::rules::BladeQuest::kQuest)];   // FUN_00544410: +9 cleared
         blade.join(quests(), carries(d2d::rules::BladeQuest::kGidbinn));
         actor->had_gidbinn = carries(d2d::rules::BladeQuest::kGidbinn); gidbinn_in = 0; gidbinn_due = false; gidbinn_altar = -1; gidbinn_level = nullptr;
-        ormus_spot.reset(); ormus_at_stand = false; stand_on = {};
+        ormus_walk = {}; ormus_at = nullptr; stand_on = {};
         golden_bird = {};
         // A save's corpse loads before the joins (0x53458b): its figurine or bird's
         // event 4 reaches the new record first (World::item_event).
@@ -251,18 +250,25 @@ auto World::act3_quest_step() -> void {
 // there runs FUN_005b9cd0: +6 cleared; the stand (its id at +0x28) to mode 1,
 // its event 1 at FrameCnt1 + 1 frames on (objects.bin +0xdc >> 8, 0x5b9d0b),
 // data +0x2c 2. The event (FUN_00581490): still in mode 1, with Mode2, mode 2.
+// The walk and the arrival belong to the stand's level: the arrival is taken
+// on that level's turn (a level change between his think and this keeps it),
+// and another level's turn leaves the walk be.
 auto World::gidbinn_stand(std::uint32_t now_ms) -> void {
         const auto stand = std::ranges::find(level->npcs, d2d::rules::object_ids::kGidbinnStand, &Npc::object_id);
         const int index = int(stand - level->npcs.begin());
-        if (std::exchange(ormus_at_stand, false) && blade.to_stand) {
-            blade.at_stand(stand != level->npcs.end());
-            if (stand != level->npcs.end()) {
-                set_door_mode(index, 1, now_ms);
-                stand_on = { level, index, now_ms + std::uint32_t(stand->op_frames + 1) * kTickMs };
-                d2d::log::info("The Blade of the Old Religion: Ormus puts the Gidbinn on its stand");
+        if (ormus_at == level) {
+            ormus_at = nullptr;
+            if (blade.to_stand) {
+                blade.at_stand(stand != level->npcs.end());
+                if (stand != level->npcs.end()) {
+                    set_door_mode(index, 1, now_ms);
+                    stand_on = { level, index, now_ms + std::uint32_t(stand->op_frames + 1) * kTickMs };
+                    d2d::log::info("The Blade of the Old Religion: Ormus puts the Gidbinn on its stand");
+                }
             }
         }
-        ormus_spot = blade.to_stand && !hosted_quests && stand != level->npcs.end() ? std::optional{ std::pair{ int(std::floor(stand->x * 5)), int(std::floor(stand->y * 5)) } } : std::nullopt;
+        if (!blade.to_stand || hosted_quests) ormus_walk = {};
+        else if (stand != level->npcs.end()) ormus_walk = { level, int(std::floor(stand->x * 5)), int(std::floor(stand->y * 5)) };
         if (stand_on.level != level || now_ms < stand_on.due || std::size_t(stand_on.npc) >= level->npcs.size()) return;
         const auto state = doors.find({ level, stand_on.npc });
         if (state != doors.end() && state->second.mode == 1 && level->npcs[std::size_t(stand_on.npc)].mode2) set_door_mode(stand_on.npc, 2, stand_on.due);
