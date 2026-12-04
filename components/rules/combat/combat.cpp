@@ -182,7 +182,10 @@ Fighter make_fighter(const Tables& tables, const d2d::d2s::Item* weapon, const d
     fighter.unit_min_pct = int(stat(kMinDamagePercent) - weapon_stat(kMinDamagePercent));
     fighter.unit_max_pct = int(stat(kMaxDamagePercent) - weapon_stat(kMaxDamagePercent));
     fighter.item_normal = weapon_base ? int(weapon_stat(kNormalDamage)) : 0;
-    // ponytail: bare as below (1-2) stands in for FUN_00535bc0, not traced.
+    // FUN_005cfd20 asks FUN_00535bc0 for the weapon: for any class but a Barbarian or Assassin (FUN_006235a0) that is
+    // FUN_0063c9b0's usable one in hand, the right hand's then the left's. Fight::player_fighter's `weapon` is that one
+    // (gear_active skips an unusable item), so armed is a usable weapon here (Vengeance is the Paladin's); without one,
+    // stats 21 / 22 at least 1 / 2 (vengeance_base), the bare 1-2 below taken off again.
     fighter.armed = weapon_base != nullptr;
     fighter.stat_lo = int(low - stat(kNormalDamage) - (weapon_base ? 0 : 1));
     fighter.stat_hi = int(high - stat(kNormalDamage) - (weapon_base ? 0 : 2));
