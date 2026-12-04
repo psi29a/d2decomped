@@ -180,8 +180,10 @@ int GameMenu::step() const { return kMenus[menu].step; }
 
 bool GameMenu::enabled(int row) const {
     const auto name = kMenus[menu].rows[std::size_t(row)].name;
-    // 4df940 / 4df980 (a 3D provider), EAX, 4f5170 (the video driver's perspective)
-    return name != "3DSound" && name != "EAX" && name != "3DBias" && name != "Perspective";
+    // EAX: no EAX provider (FUN_004e0000(2) refuses: 0x881770 is 0); 3D Bias only with a 3D mixer
+    // on (0x47ce50: FUN_004df980); Perspective: 4f5170 (the video driver's perspective).
+    if (name == "3DBias") return three_d;
+    return name != "EAX" && name != "Perspective";
 }
 
 int GameMenu::hit(int mouse_y) const {
@@ -203,6 +205,16 @@ void GameMenu::changed(Audio& audio, int row) {
     // 47cda0 / 47cdf0: "Master Volume" / "Music Volume" = value * 100 / 20
     if (name == "Sound") audio.master_volume = value[std::size_t(menu)][std::size_t(row)] * 100 / 20;
     else if (name == "Music") audio.music_volume = value[std::size_t(menu)][std::size_t(row)] * 100 / 20;
+    // 0x4e00d0: the mixer 1 from 0, else 0 (FUN_004e0000 reopens the slots of the new kind).
+    else if (name == "3DSound") {
+        audio.sound_mixer = audio.sound_mixer == 0 ? 1 : 0;
+        audio.slots_again();
+        three_d = audio.three_d();
+        value[std::size_t(menu)][std::size_t(row)] = three_d ? 1 : 0;
+    }
+    // 0x47ce70: FUN_0047cd00(position, 0, 100) -> "Positional Bias" (FUN_00514d30).
+    else if (name == "3DBias")
+        audio.positional_bias = d2d::palette::slider_value(kMenus[menu].rows[std::size_t(row)].count, 0, 100, value[std::size_t(menu)][std::size_t(row)]);
     else if (name == "Gamma" || name == "Contrast") {
         const int steps = kMenus[menu].rows[std::size_t(row)].count;
         const int position = value[std::size_t(menu)][std::size_t(row)];
@@ -237,6 +249,10 @@ GameMenu::Action GameMenu::activate(const Scene& scene, Audio& audio) {
     else if (row.name == "SoundOptions") {                    // 0x47f310; the sliders' init 47cdc0 / 47ce10
         value[2][1] = (audio.master_volume + 1) * 20 / 100;
         value[2][2] = (audio.music_volume + 1) * 20 / 100;
+        three_d = audio.three_d();
+        value[2][3] = three_d ? 1 : 0;
+        value[2][4] = audio.sound_mixer == 2 ? 1 : 0;
+        value[2][5] = d2d::palette::slider_position(kMenus[2].rows[5].count, 0, 100, audio.positional_bias);   // 0x47ce90: FUN_0047cc90(bias, 100, 0)
         show(2);
     }
     else if (row.name == "VideoOptions") {                // the sliders' init, as the sound rows do

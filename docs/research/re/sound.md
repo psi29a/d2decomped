@@ -216,6 +216,37 @@ unit it plays on (`unit_key` in game/cues.hpp: the hero, a monster, an
 object or a missile). Compound joins the playing instance and adds the
 unit to its list (`Channel::merged`).
 
+## 3D sound: the mixer, the slots and the bias
+
+"Sound Mixer" (`DAT_008817ac`, registry, kept when under 3; `FUN_00514b60`)
+is 0 2D, 1 3D, 2 3D with EAX. The game menu's 3D Sound row (0x4e00d0) asks
+for 1 from 0, else 0; its EAX row (0x4e0140) 2 from 1, else 1. Each goes
+through `FUN_004e0000`, which refuses 1 without a 3D provider (0x88176c) and
+2 without EAX (0x881770), then frees the slots and makes them again
+(`FUN_004dfaa0`): 16 slots, the first 4 of kind 1 (stereo), the rest of kind
+0, 2 or 6 by the mixer. `FUN_004e01b0` puts a row whose Stereo (+0x50) is set
+in a kind-1 slot, any other in the mixer's kind (0x4e025d..0x4e0285).
+
+In `FUN_004dfc20`, after the ducks, with the sound on and the mixer 1 or 2
+(`FUN_004df980`), the Positional Bias (`DAT_008817b8`, 0..100, 50 by default;
+the 3D Bias slider, 0x47ce70: `FUN_0047cd00` over 0..100) gives
+step = (2 bias - 100) / 3. A step above 0 scales every slot by
+(255 - step x 255 / 50) / 255; one below 0 scales the 3D slots (kind & 2) by
+(step x 255 / 50 + 255) / 255, each in C's truncating integer steps
+(0x4dfd39..0x4dfe06; `tools/emu/sound_bias.py`). The near / far fade (from
+0x4dfeb5) then runs on every slot; only a kind-0 slot takes `FUN_00516830`'s
+distance level and `FUN_00515890`'s pan. A kind-2 slot gets
+`d2d_sample_set_position` (`FUN_00515950`: the 3D buffer's SetPosition, vtable
++0x4c) at the instance's x, y, z x 0.003125, 320 client pixels a unit. Nothing
+in 0x513000..0x517fff calls the 3D buffer's SetMinDistance, SetMaxDistance or
+SetMode: DirectSound3D's own defaults place it. The 3D Bias row takes input only
+with a 3D mixer on (0x47ce50: `FUN_004df980`).
+
+d2d: OpenAL is the provider, without EAX: `Audio::sound_mixer` 0 or 1 and
+`positional_bias` (d2d.cfg `sound_mixer`, `positional_bias`); a 3D slot is
+one mono source at that position with OpenAL's inverse-distance-clamped model
+at reference 1 and rolloff 1 (unverified.md: DirectSound3D's defaults).
+
 ## Level music and ambience
 
 Levels.txt `SoundEnv` → SoundEnviron.txt row (`Index`):
