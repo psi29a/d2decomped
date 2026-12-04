@@ -193,6 +193,7 @@ A caller list gives the count and the callers d2d ports.
 | `FUN_004f6f60` | `tile_rle_blit_a` | (From its data:) a DT1 block blitter on the frame buffer (`DAT_007d544c`). Callers `FUN_004f8050` and one more | not compared |
 | `FUN_004f7580` | `tile_blit_iso` | (From its data:) a tile blit with clipping against the view (`0x7c97a0`, `0x7ca318`, `0x7d2334`, `0x7d233c`). Callers `FUN_004f8050`, `FUN_004f88b0` | not compared |
 | `FUN_004f7850` | `tile_blit_iso_lit` | (From its data:) as `tile_blit_iso` with the light tables (`0x7ca320`, `0x7d2348`). Callers `FUN_004f8120`, `FUN_004f89f0` | not compared |
+| `FUN_004f7da0` | `view_box_set` | Reads mode from `DAT_0x7c8cc4`: mode 1 adjusts x by the signed half (x − ((x−sign)>>1)), mode 2 keeps ECX but stores the shifted value in ESI, other modes adjust nothing. Stores derived offsets (`y−0x2f`, `y−0x3f`, box from ESI, x-based slots) into view globals (`0x7c9780`–`0x7ca31c`, `0x7d2320`–`0x7d233c`) and returns y−0x4f masked. Only caller `FUN_004f8de0` | not compared |
 | `FUN_004f8810` | `tile_block_blit` | A block with flag bit 2 (`+8`) through `tile_rle_blit_a`, else `FUN_004f69b0`, each at `0x7d2348 + (shade >> 3) × 0x40`. Only caller `FUN_004f8b80` | not compared |
 | `FUN_004f88b0` | `tile_blit_clip` | (From its calls and data:) clips a tile to the view (`0x72db48`, `0x72db84`, `0x72dbc0`) and draws it (`tile_blit_iso`). Only caller `FUN_004f8b80` | not compared |
 | `FUN_004f89f0` | `tile_blit_clip_lit` | As `tile_blit_clip` through `tile_blit_iso_lit`. Only caller `FUN_004f8b80` | not compared |
