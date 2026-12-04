@@ -78,13 +78,14 @@ still hold the arguments), the returned EAX, the junk values EBX/ESI/EDI leave
 with, the ESP after the `ret` and EIP == `emu.RET_MAGIC`.
 
 The four flag bits are a small domain, so the fixed cases enumerate flags 1..15
-with an all-ones value, plus flags 0 with an all-zero and an all-ones value,
+with the value `0xffffffff`, plus flags 0 with the values `0` and
+`0xffffffff`,
 each single value bit (`1, 2, 4, 8, 0x38`) with flags `0xf` (which separates
 the four shifts and shows the `AND 1` after the shift-3), the value extremes
 `0x7fffffff` / `0x80000000` / `0xffffffff`, and the flags words whose upper
 bits must be ignored (`0xf0`, `0x10`, `0x101`, `0x12340001`).  `--mutation-check`
 plants 14 defects in the model (the sibling's `0x10` test constant, a store
-that never skips or never runs, the shift-3 branch taking shift 2 and the
+that runs with the flag clear and one that runs in no case, the shift-3 branch taking shift 2 and the
 shift-1 branch taking shift 0, the first branch writing the sibling's global,
 the bit mask left at a byte, three wrong return values, a claim that an
 argument slot or a neighbour changed, the frame not popped, a plain `ret`) and
