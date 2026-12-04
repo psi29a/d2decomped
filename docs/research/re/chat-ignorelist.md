@@ -192,6 +192,32 @@ the same four-argument shape as SMemAlloc. 192 caller rows in
 `game-calls.tsv`; the `delete`
 operator passes `"delete"` and -1 (`004053f0`, `0040fe60`, `00426e20`).
 
+## FUN_00412b10: check a chunk's block, then take its sizes
+
+Traced with an oracle (`tools/emu/storm_chunk_sizes.py`, 2026-12-04); d2d:
+not ported.  143 bytes, 55 instructions (`0x412b10..0x412b9c`).  Three stack
+arguments — the expected block (`[EBP+8]`), a second word (`[EBP+0xc]`) that is
+read nowhere, and the chunk `P` (`[EBP+0x10]`) — with `ret 0xc`.  XrefsTo: 0
+callers (2026-12-04).  The four helpers have no `names.tsv` name yet, so they
+are cited by address:
+
+1. If `DAT_007788d0` (the one-time-init switch, set by `FUN_00411CD0`) is 0,
+   the function calls it; if it is still 0 afterwards, it reports through
+   `FUN_004117A0` (`PUSH -1`, `PUSH 0x6cedac`, `ESI = 0x8510007d`) and returns
+   -1 (`OR EAX,0xffffffff`).
+2. `FUN_00411910(P, 0, 1)` (the live-block check of the section above, with
+   the report flag set) decides: 0 returns -1.
+3. The header base is `P - 8`, or `dword [P-0xc]` when bit 3 of `byte [P-5]`
+   is set.  Its handle word `[base+4]` indexes the handle table: the dword at
+   `(word << 16) + 4` must equal the expected block, else the function returns
+   -1.
+4. Otherwise `FUN_00411B90(&[EBP+8], P, &[EBP+0x10])` runs (ECX/EDX/ESI; a
+   plain `RET`): the real helper stores the chunk's size fields through ECX and
+   a size through ESI, and the caller reloads EAX from `[EBP+0x10]`, so the
+   return is the dword stored through `&[EBP+0x10]` and the `[EBP+8]` slot is
+   overwritten.  With the helpers hooked, neither `P` nor its header is
+   written.
+
 ## FUN_0060ed30: Ignorelist.cpp free-and-reset
 
 Run in `tools/emu/ignorelist_remaining.py` on unlinked nodes; d2d: not ported
