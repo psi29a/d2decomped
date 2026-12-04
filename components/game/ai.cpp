@@ -544,7 +544,7 @@ void file_first_think(UnitState& state, std::uint32_t now_ms) {
 // FUN_00648640 turns it a step a frame (turn_frame).
 void npc_patrol(const GameData& game_data, const Level& level, std::vector<UnitState>& npcs, std::array<int, 3> busy,
                 std::uint32_t now_ms, float /* elapsed: a call is a frame */, const Crowd& crowd, std::span<const UnitState* const> visitors, bool guard_aside,
-                std::span<const Monster> monsters, const UnitState* viewer, std::vector<NpcShot>* shots, std::uint32_t* linger_walks) {
+                std::span<const Monster> monsters, const UnitState* viewer, std::vector<NpcShot>* shots, std::uint32_t* linger_walks, NpcQuest* quest) {
     constexpr std::uint32_t kFrameMs = 40;
     for (std::size_t i = 0; i < npcs.size() && i < level.npcs.size(); ++i) {
         const auto& npc = level.npcs[i];
@@ -621,7 +621,9 @@ void npc_patrol(const GameData& game_data, const Level& level, std::vector<UnitS
                        : npc.town_ai == TownAi::vendor ? d2d::rules::vendor_think(npc.seed)
                        : npc.town_ai == TownAi::navi   ? d2d::rules::navi_think(state.brain, npc.seed, listed, visitor, visitor.present && busy[0] >= 0,
                                                                                 visitor.present && visitor.distance < 4, navi_enemy)
-                                                       : d2d::rules::npc_think(state.brain, npc.seed, points, x, y, npc.hc_idx, npc.modes, 1, visitor, npc.town_ai == TownAi::towner, linger_walks);
+                                                       : d2d::rules::npc_think(state.brain, npc.seed, points, x, y, npc.hc_idx, npc.modes, 1, visitor, npc.town_ai == TownAi::towner, linger_walks,
+                                                                               quest && quest->class_id == npc.hc_idx ? std::optional{ std::pair{ quest->x, quest->y } } : std::nullopt);
+        if (act.quest_step && quest) quest->reached = true;
         if (act.face >= 0) state.facing.aim(act.face);         // FUN_00648820 (FUN_006485f0's, with a range assert): a goal, turned a frame at a time
         state.greets = state.greets || act.greet;          // unit sound 0x12: the client's greeting (FUN_004e0590 kind 1)
         switch (act.kind) {

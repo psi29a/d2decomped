@@ -32,6 +32,7 @@
 #include <points.hpp>
 #include <quest_clock.hpp>
 #include <quests.hpp>
+#include <quests_act3.hpp>
 #include <quests_act5.hpp>
 #include <replenish.hpp>
 #include <rules.hpp>
@@ -905,7 +906,10 @@ auto World::tick_level(std::span<const Order> orders, std::uint32_t now_ms, std:
                     visitors[i] = &players[std::size_t(pick)]->player;
         }
         std::vector<NpcShot> shots;
-        npc_patrol(*game_data, *level, npc_states, talking, now_ms, elapsed, crowd, visitors, arcane.guard_state == 2, fight.monsters, look_viewer(), &shots, &npc_linger_walks);
+        // Ormus's walk to the Gidbinn stand (World::gidbinn_stand): his think's quest spot.
+        NpcQuest ormus{ ormus_spot ? d2d::rules::BladeQuest::kOrmus : -1, ormus_spot ? ormus_spot->first : 0, ormus_spot ? ormus_spot->second : 0 };
+        npc_patrol(*game_data, *level, npc_states, talking, now_ms, elapsed, crowd, visitors, arcane.guard_state == 2, fight.monsters, look_viewer(), &shots, &npc_linger_walks, &ormus);
+        ormus_at_stand = ormus_at_stand || ormus.reached;
         for (const auto& shot : shots)                         // Flavie's arrow, before the fight's frame (the monsters' think)
             fight.npc_shot(level->npcs[shot.npc], int(shot.npc), npc_states[shot.npc].x, npc_states[shot.npc].y, shot.x, shot.y, now_ms);
         for (std::size_t i = 0; i < npc_states.size() && i < level->npcs.size(); ++i)

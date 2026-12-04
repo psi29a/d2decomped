@@ -53,6 +53,7 @@ struct NpcAct {
     int mode = 0;             // mode: 8 S1 .. 11 S4
     int face = -1;            // FUN_00648820, 64 directions; -1 none
     bool greet = false;       // unit sound 0x12 to the visitor (FUN_00553380): its greeting
+    bool quest_step = false;  // the class's own quest step is due now (Ormus: FUN_005b9cd0)
 };
 
 // FUN_005dc5c0: the larger axis gap plus half the smaller.
@@ -83,12 +84,15 @@ std::optional<NpcAct> npc_heed(NpcBrain& brain, int x, int y, const NpcVisitor& 
 // `current` its mode now, `visitor` the player it heeds. Draws only on its
 // unit seed (+0x20). The classes FUN_005e7130 singles out (Cain 5, Ormus,
 // Alkor, Jerhyn, Anya 0x200) are none of Act 1.
+// `quest_spot`: Ormus's (0xff) spot from a3q3, when it has one: walked to,
+// then mode 8 and `quest_step`.
 // `towner`: MonAI Towner (FUN_005e7540, Lut Gholein's townsfolk and
 // guards): the same home, commands and wander, no visitor, stand 12.
 // `linger_walks`: the count of linger walks (0x88cadc, one for every NPC,
 // from 0), which picks each one's path type.
 NpcAct npc_think(NpcBrain& brain, Rng& seed, std::span<const NpcPoint> path, int x, int y, int class_id,
-                 std::uint32_t modes, int current, const NpcVisitor& visitor = {}, bool towner = false, std::uint32_t* linger_walks = nullptr);
+                 std::uint32_t modes, int current, const NpcVisitor& visitor = {}, bool towner = false, std::uint32_t* linger_walks = nullptr,
+                 std::optional<std::pair<int, int>> quest_spot = std::nullopt);
 
 // MonAI Vendor (42, FUN_005e9e00: Lut Gholein's market traders): one step
 // of the unit seed, under 20 in 100 S1 (FUN_005ddfc0 mode 8), else stand 30.

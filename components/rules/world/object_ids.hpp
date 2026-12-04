@@ -82,6 +82,7 @@ inline constexpr int kStoneAlpha = 17;        // the Cairn stone the portal open
 inline constexpr int kGibbet = 26;
 inline constexpr int kMephistoBridge = 341;   // InitFn 45: rises over the lava once he's dead (a3q6)
 inline constexpr int kHellgate = 342;         // InitFn 44: the red portal to Act 4 (a3q6)
+inline constexpr int kGidbinnStand = 251;     // InitFn 39 (FUN_005b9d40): the Docks' stand Ormus puts the Gidbinn on (a3q3)
 inline constexpr int kDiabloStart = 255;      // InitFn 55: where Diablo comes (a4q2)
 inline constexpr int kCainStart = 385;        // InitFn 54 (FUN_005940e0): where camp Cain is made (a1q4)
 inline constexpr int kLastPortal = 566;       // OperateFn 73: Tyrael's portal to Harrogath (a4q2, LoD)

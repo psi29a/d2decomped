@@ -57,11 +57,14 @@ void file_first_think(UnitState& state, std::uint32_t now_ms);
 // the first call that meets it, unless file_first_think filed it already.
 // `linger_walks`: the count rules::npc_think picks a linger walk's type by. `viewer`: the local
 // player, whom a standing NPC turns to look at now and then (the client's).
+// `quest`: a class's quest spot (rules::npc_think's quest_spot); `reached` set
+// when its step came.
 struct NpcShot { std::size_t npc = 0; int target = -1; float x = 0, y = 0; };   // its index, the target's id and spot
+struct NpcQuest { int class_id = -1; int x = 0, y = 0; bool reached = false; };
 void npc_patrol(const GameData& game_data, const Level& level, std::vector<UnitState>& npcs, std::array<int, 3> busy,
                 std::uint32_t now_ms, float elapsed, const Crowd& crowd = {}, std::span<const UnitState* const> visitors = {}, bool guard_aside = false,
                 std::span<const Monster> monsters = {}, const UnitState* viewer = nullptr, std::vector<NpcShot>* shots = nullptr,
-                std::uint32_t* linger_walks = nullptr);
+                std::uint32_t* linger_walks = nullptr, NpcQuest* quest = nullptr);
 
 // A good unit's second target (FUN_005ddc30: the merc's, Flavie's): an index into `monsters`, -1 none;
 // `gap` its distance (0x7fffffff none). `size` the searcher's, `town` its level a town (ai/search.cpp).

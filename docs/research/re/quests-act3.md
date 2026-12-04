@@ -112,6 +112,20 @@ the altar's mode.
   rare ring (`FUN_005466b0("rin ", 21 / 35 / 75, 6)`); Asheara 589: bit 7, a
   free mercenary (`FUN_00579180`: the first on her list, hired, the list
   rolled anew). Bits 7 and 8: 13 and 0.
+- **Ormus to the stand**: taking the Gidbinn (587) sets data +7 (0x5b92cd);
+  his talk's close (`LAB_005b8c50`, class 0xff, 0x5b8ca1) moves it to +6.
+  His think (`FUN_005e7130`, 0x5e7245 → `FUN_005b9ca0`: +6 set, the spot
+  at +0x10 / +0x14) walks him there from over 3 off (`FUN_005dc5c0`,
+  `FUN_005ded90`); within, mode 8 (`FUN_005ddfc0(8, 0, 0)`) and
+  `FUN_005b9cd0`: +6 cleared, the object at +0x28 to mode 1 with its event 1
+  at FrameCnt1 + 1 frames on, data +0x2c 2. The stand (object 251, the
+  Docks at 115, 80 near Ormus at 118, 85) is that object: its InitFn 39
+  (`FUN_005b9d40`) keeps its id at +0x28, its spot at +0x10 / +0x14 and
+  takes +0x2c as its mode; the join (`FUN_005b9700`) puts +0x2c at 2 with
+  bit 0 or 6. The altar (252) doesn't read +0x2c: `FUN_005b9b40` wants its
+  own mode 0 and none of bits 0, 7, 8, and its InitFn 25 puts it in mode 2
+  only with the record shut (+9 clear). d2d: `BladeQuest::to_stand`,
+  `World::gidbinn_stand`, `rules::npc_think`'s quest spot.
 - **"!"** (`FUN_005b8e10`), **talk** (`FUN_005b8ec0`, blocks 0x73fb98, state
   → 0x7401b8), **log** (`FUN_005b8cc0`) and **join** (`FUN_005b9700`) as
   `rules::BladeQuest`.

@@ -80,7 +80,8 @@ std::optional<NpcAct> npc_heed(NpcBrain& brain, int x, int y, const NpcVisitor& 
 }
 
 NpcAct npc_think(NpcBrain& brain, Rng& seed, std::span<const NpcPoint> path, int x, int y, int class_id,
-                 std::uint32_t modes, int current, const NpcVisitor& visitor, bool towner, std::uint32_t* linger_walks) {
+                 std::uint32_t modes, int current, const NpcVisitor& visitor, bool towner, std::uint32_t* linger_walks,
+                 std::optional<std::pair<int, int>> quest_spot) {
     auto stand = [](int frames) { return NpcAct{ .frames = frames }; };
     // Each walk on a player's path (FUN_005de190(7, 0, 0) at 0x5e6c9f, 0x5e6e1c) but a linger's.
     auto walk = [](int to_x, int to_y, int fail) { return NpcAct{ .kind = NpcAct::Kind::walk, .x = to_x, .y = to_y, .fail = fail, .path = 7 }; };
@@ -89,6 +90,15 @@ NpcAct npc_think(NpcBrain& brain, Rng& seed, std::span<const NpcPoint> path, int
         brain.homed = true;
         brain.home_x = x; brain.home_y = y;
         return stand(20);
+    }
+    // Ormus's own step (class 0xff, 0x5e7245): a3q3's spot (FUN_005b9ca0: data
+    // +6 set, the Gidbinn stand's +0x10 / +0x14) over 3 off (FUN_005dc5c0,
+    // 0x5e7265) is walked to (FUN_005ded90: mode 2); else mode 8
+    // (FUN_005ddfc0(8, 0, 0), 0x5e728c) and the stand's step (FUN_005b9cd0),
+    // the think done. No spot: on as any NPC.
+    if (class_id == 0xff && quest_spot) {
+        if (npc_distance(x, y, quest_spot->first, quest_spot->second) > 3) return NpcAct{ .kind = NpcAct::Kind::walk, .x = quest_spot->first, .y = quest_spot->second };
+        return NpcAct{ .kind = NpcAct::Kind::mode, .mode = 8, .quest_step = true };
     }
     // FUN_005e68f0, the visitor (town-npcs.md "The visitor").
     if (!towner)
