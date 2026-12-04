@@ -1733,8 +1733,8 @@ auto Fight::turn_good(Monster& turned, int caster_level) -> void {
 // monster struck, on away from the player (to twice its spot less the
 // player's), each wandering as Charged Bolt's (FUN_005c9290).
 
-// Lightning Strike (do 14, FUN_005dbe50): from the monster struck at
-// another within calc1 subtiles (FUN_0056bd10), carrying calc2 hops
+// Lightning Strike (do 14, FUN_005dbe50): from the unit struck at
+// another within calc1 subtiles (FUN_0056bd10), a hostile player too, carrying calc2 hops
 // (Chain Lightning's hit 12).
 auto Fight::strike_bolts(const d2d::rules::Skill& skill, std::size_t monster_index, std::uint32_t now_ms) -> void {
         strike_bolts(skill, monsters[monster_index].unit, int(monster_index), int(monster_index), now_ms);
@@ -1758,14 +1758,18 @@ auto Fight::strike_bolts(const d2d::rules::Skill& skill, const UnitState& centre
             return;
         }
         const int reach = calc(skill, skill.calc[0], lvl);
-        int best = -1; float best_distance = 1e9f;
+        const UnitState* best = nullptr; float best_distance = 1e9f;
         for (std::size_t j = 0; j < monsters.size(); ++j)
             if (const float distance = std::hypot(monsters[j].unit.x - x, monsters[j].unit.y - y); int(j) != skip && monsters[j].targetable() && distance * 5 <= float(reach) && distance < best_distance) {
-                best_distance = distance; best = int(j);
+                best_distance = distance; best = &monsters[j].unit;
             }
-        if (best < 0) return;
-        const auto& next_target = monsters[std::size_t(best)];
-        launch(found->second, skill, lvl, x, y, next_target.unit.x - x, next_target.unit.y - y, found->second.range, now_ms).hops = calc(skill, skill.calc[1], lvl);
+        // FUN_0056bd10 walks units, not monsters alone: a player hostile to the striker (may_strike) is one, the struck one not.
+        for (const Hero* other : heroes)
+            if (const float distance = std::hypot(other->player.x - x, other->player.y - y); -2 - 2 * other->id != struck_key && may_strike(*other) && distance * 5 <= float(reach) && distance < best_distance) {
+                best_distance = distance; best = &other->player;
+            }
+        if (!best) return;
+        launch(found->second, skill, lvl, x, y, best->x - x, best->y - y, found->second.range, now_ms).hops = calc(skill, skill.calc[1], lvl);
     }
 
 // Corpse i goes up (Corpse Explosion, Death Sentry's 'mon death
