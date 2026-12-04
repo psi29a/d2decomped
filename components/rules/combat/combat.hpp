@@ -473,6 +473,9 @@ inline std::pair<int, int> corpse_blast_reach(int aura_range) { return { (aura_r
 std::int64_t life_tap_life(std::int64_t life_fine, std::int64_t max_fine, int damage_fine, int pct);
 // Iron Maiden: the +8 of the hit back on the cursed unit, 256ths; none when it hits nothing.
 [[nodiscard]] std::optional<int> iron_maiden_fine(bool monster, bool hireling, bool struck_player, int phys_fine, int calc1, int calc2, int calc3);
+// Thorns' percent: the +8 of its record back on the striker, 256ths, before the striker's reduction; none at a percent
+// it makes 0. `player_or_hireling`: the striker's.
+[[nodiscard]] std::optional<int> thorns_back_fine(int phys_fine, int pct, bool player_or_hireling);
 
 // What a skill's missile carries (FUN_0064b860, the missile's Skill set):
 // the skill's physical and elemental damage (with synergies and the

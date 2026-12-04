@@ -3160,12 +3160,24 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
                         if (out_of_gh) monster.struck_event = true;
                     }
                 }
-                const int thorns = foe.fighter.thorns + d2d::rules::resisted(foe.fighter.thorns_light, res[3]) + taken.damage * foe.fighter.thorns_pct / 100;
+                const int thorns = foe.fighter.thorns + d2d::rules::resisted(foe.fighter.thorns_light, res[3]);
                 if (taken.hit && thorns > 0) {
                     // Thorns' record carries 0x4021 (FUN_005bf670): FUN_0057cee0 raises event 4
                     // (FUN_005a43a0) for 0x4000, no get-hit roll, and hook 4 tests the mode it was struck in.
                     const bool out_of_gh = monster.mode != "GH";
                     if (hurt(game_data, monster, thorns, now_ms, 0, 0, false, 0, record_gets_hit(0x4021))) return true;
+                    if (out_of_gh) monster.struck_event = true;
+                }
+                // Thorns' percent (FUN_005d10c0, rules::thorns_back_fine): its own record, of the hit's physical after
+                // the struck one's reduction (+8), resisted on the monster as Iron Maiden's above (FUN_0057c1e0, res[0]).
+                // ponytail: a player's absorbs (Bone Armor, Energy Shield: FUN_0057c1e0's event 0xb) come off its +8
+                // before this event; d2d's player takes them as its blows resolve, so their part still counts here. A
+                // hireling's or pet's thorns on a boss (Diablo, Baal) should take the difficulty's pair share too
+                // (FUN_0057c060 0x57c0db..0x57c101, as merc_target's hireling_boss_pct); not applied.
+                if (const auto back = taken.hit ? d2d::rules::thorns_back_fine(taken.physical_fine, foe.fighter.thorns_pct, false) : std::nullopt) {
+                    const int fine = d2d::rules::resisted_fine(*back, std::max(monster.target(game_data).res[0], -100));
+                    const bool out_of_gh = monster.mode != "GH";
+                    if (hurt(game_data, monster, std::max(fine, 0) >> 8, now_ms, std::max(fine, 0) & 255, 0, false, 0, record_gets_hit(0x4021))) return true;
                     if (out_of_gh) monster.struck_event = true;
                 }
             }

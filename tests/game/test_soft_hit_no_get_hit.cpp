@@ -110,6 +110,26 @@ int main() try {
         return 1;
     }
     std::printf("OK: thorns (0x4021) hurt the striker with no get-hit\n");
+    // Thorns' percent (FUN_005d10c0): its own record of the hit's physical (+8) only, not its fire.
+    {
+        std::vector<Monster> burning{ made };
+        auto& torch = burning[0];
+        torch.stats.hit_points = torch.hit_points = 4000;
+        torch.max_life_frac = torch.life_frac = 0;
+        torch.stats.enchants[0] = std::pair{ 60, 60 };
+        set_mode(data, torch, "A1", 0);
+        std::array<Foe, 1> struck{};
+        struck[0].x = 11.f; struck[0].y = 10.f;
+        struck[0].fighter.thorns_pct = 100;
+        for (std::uint32_t frame = 1; frame <= 1000 && struck[0].hits == 0; ++frame)
+            monster_update(data, here, torch, struck, thorns_rng, frame * 40, 0.04f, crowd, missiles, burning);
+        const int lost = 4000 - torch.hit_points;
+        if (struck[0].hits < 1 || lost <= 0 || lost != struck[0].damage - 60) {
+            std::printf("FAIL: thorns %%: hits %d lost %d foe took %d\n", struck[0].hits, lost, struck[0].damage);
+            return 1;
+        }
+        std::printf("OK: Thorns' %% sends back the physical only (%d of %d)\n", lost, struck[0].damage);
+    }
 
     // Iron Maiden on a player's blow: Fight::hurt_side sends its physical back after the player's absorbs, with the
     // skill's record (ResultFlags 0x4001 | 0x20, no flag 4): half the striker's life back and still no GH.

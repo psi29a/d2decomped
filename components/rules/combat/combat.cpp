@@ -1684,5 +1684,18 @@ std::optional<int> iron_maiden_fine(bool monster, bool hireling, bool struck_pla
     return mul_div(phys_fine, monster && !hireling ? calc1 : struck_player ? calc2 : calc3, 100);
 }
 
+// Thorns (stat 131 thorns_percent, its aura's event FUN_005d10c0, raised as a melee hit lands on its holder): nothing
+// at a percent of 0 or less; a player striker or a hireling (FUN_0063ee90) takes (pct + 4) / 8 (0x5d10e3..0x5d1101),
+// nothing when that is 0; else a record whose +8 is MulDiv(the hit's +8, pct, 100) (FUN_00483360, 0x5d1122), flags
+// 0x4021, +0x60 0x8d, through FUN_0057c6c0 on the striker (its reduction, FUN_0057c1e0). The hit's +8 is its
+// physical after the struck unit's reduction, any sign. tools/emu/thorns_aura.py runs it against game.exe
+// (tests/test_thorns_aura.cpp).
+std::optional<int> thorns_back_fine(int phys_fine, int pct, bool player_or_hireling) {
+    if (pct <= 0) return std::nullopt;
+    if (player_or_hireling) pct = (pct + 4) / 8;
+    if (pct <= 0) return std::nullopt;
+    return mul_div(phys_fine, pct, 100);
+}
+
 
 }
