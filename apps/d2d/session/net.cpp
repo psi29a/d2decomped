@@ -208,6 +208,11 @@ auto ClientSession::send(const Command& command) -> void {
         } else if (const auto* merc_item = std::get_if<cmd::MercItem>(&command)) {
             net_game->merc_item(std::uint16_t(merc_item->slot));
         } else if (const auto* use = std::get_if<cmd::UseSkill>(&command)) {
+            // game.exe's client gates the click on its own copy of the mode before anything (FUN_00464600: FUN_004629a0,
+            // FUN_00462a20 drop it on false): none in a get-hit, block, swing or cast, a sequence's from its seqinput
+            // frame on. Ours is the World's swing for show (display_swing), so Fight::press_open reads it as the
+            // host's World::apply reads its own.
+            if (!world.fight.press_open(world_ms)) return;
             // game.exe's client asks first (FUN_004610c0 -> FUN_004d9fc0, Fight::skill_status: mana and startmana from
             // the host's 0x95, the weapon, the charged entry's own level and no mana for it): status 1, 2 or 4 on a skill
             // with AttackNoMana asks again for Attack (LAB_00461101), which goes in its place, silently; 0 or 5 goes,

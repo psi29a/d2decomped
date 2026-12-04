@@ -745,7 +745,9 @@ arguments), cited, not run. The functions are in the order they are met.
   goes. The 0x12 arm: a sequence whose skill has a seqinput takes a new mode, which the client
   sends only from that frame on (`FUN_00464600` below, `rules::press_goes`,
   `tools/emu/press_gate.py`, 7 056 cases equal, 2026-11-28): `Fight::sequence_open` /
-  `cut_sequence` in `World::apply` (`test_sequence_cut`). The other arms are not ported.
+  `cut_sequence` in `World::apply` (`test_sequence_cut`); a joined client facing a game.exe host
+  gates its own clicks the same way on its swing for show (session/net.cpp, `test_client_ask`).
+  The other arms are not ported.
 - **`FUN_0057eec0(game, unit, mode, flag, skill)`: may the player act?** Two callers
   pass different arguments. It returns 0 for a unit in state 0x36 (`FUN_00639df0`), a null
   unit, and a unit whose current mode (+0x10) is 0 or 0x11 (LAB_0057eed6). Past those, a zero
