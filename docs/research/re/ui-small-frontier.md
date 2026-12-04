@@ -12,6 +12,7 @@ global clusters establish those subsystems; the stock-code oracle is
 | `FUN_004a2550` | Quest log: releases and clears DC6 handles `0x7bf2d5`, `d9`, `34d`, `d1`, `dd`, `351`, then every dword in the half-open array `0x7bf2e1..0x7bf34d`. |
 | `FUN_004a2600` | A five-byte tail jump to `FUN_004a2550`; the global UI shutdown caller uses this entry. |
 | `FUN_004a26b0` | Quest-log close: if state `0x7bf298` is 2, clears it plus bytes `0x7bf2b0` and `0x7bf2b3`; releases the resources above; calls `FUN_00455f20` with ECX 15, EDX 1 and its stack argument; returns 1 and pops that word. |
+| `FUN_004a3120` | Critter spawn flag: with no arguments, returns 1 in AL only when the byte `0x7c0260` is nonzero and `unit_find_table_b` (`FUN_004639b0`, id `0x7c0261`, type 1) finds a record; otherwise 0. The spawner `FUN_004a3150` sets that flag after each critter; only call site `FUN_004bde40` at 0x4bde50. |
 | `FUN_004a47c0` | Controls: with x in ESI and y in EDX, walks three 0x1a-byte button records at `0x7246e2`.  Each rectangle has inclusive x0/x1/y0/y1.  Returns button 0..2, or 3 when none contains the point. |
 | `FUN_004a47f0` | Controls list hit test: x in EDI, y in EBX.  Inclusive list bounds are `left+0x12 .. left+(column+6)*3` and `top+0x28 .. top+0x136`, with `left=(screen_width-0x26c)/2`, `top=(screen_height-0x1a4)/2`, `column=(screen_width-2*left-0x31)/3`. |
 | `FUN_004a4860` | Controls scrollbar up arrow: x in ESI is in the inclusive 14-pixel bar, y in EDI is `top+0x23 .. top+0x2f`. |
