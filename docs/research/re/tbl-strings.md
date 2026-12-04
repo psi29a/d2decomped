@@ -38,16 +38,17 @@ the table, it calls `FUN_005276e0` and advances by one or two bytes while
 counting output characters. `FUN_00527790` loads that table from the selected
 font's `default.map`.
 
-`default.map` (`FUN_00527790`, `.\Unicode\UNISYS.CPP`): `"KAMAP\n"`, a
-version line ended by 0x1a within 40 bytes (the free at line 0x79 otherwise;
+`default.map` (`FUN_00527790`, `.\Unicode\UNISYS.CPP`): `KAMAP` in the
+first five bytes and a version field starting at offset 6, ended by
+0x1a within 40 bytes (the free at line 0x79 otherwise;
 0x65 for another magic), four bytes, a u16 entry count, a u8 range count,
 that many (first, last) byte ranges, the entries as u16 pairs and a u16
 per entry. It keeps the ranges (`0x882b28`), the entries with only each
 u16's low byte (`0x882b24`, `movzx` at `0x527953` / `0x52795a`), the u16s
 whole (`0x882b2c`, `0x5279e0`: entry indexes in code order, which
 `FUN_00527a50` searches; see the converters below), the two counts
-(`0x882b20`, `0x882b22`) and the version
-up to its newline (`0x882af8`); each old table is freed just
+(`0x882b20`, `0x882b22`) and the version after LF tokenization
+(`0x882af8`, see [language.md](language.md#the-kamap-loader)); each old table is freed just
 before its replacement is allocated.
 `FUN_005276e0` (byte in DL) is 1, a lead byte, for a byte from 0x20 outside
 every range. `FUN_00527d50` (text ECX, limit EDX) is `strlen` when no code
@@ -59,8 +60,9 @@ English loads `data\local\font\latin\default.map` (version `ISO`, ranges
 continuation byte in that range swallows the byte after it. The count only
 sizes `FUN_005259c0`'s buffer of decoded units (count + 1 per value, two bytes
 each): across the 9,388 English values it's never below what `FUN_00526320`
-decodes, so the buffer is big enough. d2d grows its `std::u16string` as it
-decodes (`d2d::tbl::utf8_units`) and needs no count. Verified by
+decodes, so the buffer is big enough. During localized TBL loading, d2d
+uses the map count to cap `d2d::tbl::utf8_units` as the original does.
+The installed Latin map and a synthetic map that forces truncation are checked by
 `tools/emu/unicode_kamap.py` (the CRT `strtok` that cuts the version is
 hooked).
 

@@ -13,9 +13,12 @@
 // need. Load once at startup, keep forever.
 #pragma once
 
+#include "font_map.hpp"
+
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <limits>
 #include <optional>
 #include <span>
 #include <stdexcept>
@@ -30,12 +33,12 @@ namespace d2d::tbl {
 // sequence of 1..6 bytes by the first byte's lead bits, continuation bytes
 // 10xxxxxx, each sequence one 16-bit unit (truncated), under its minimum an
 // error. FUN_00526320 ends the string at the first error.
-inline std::u16string utf8_units(std::span<const std::byte> text) {
+inline std::u16string utf8_units(std::span<const std::byte> text, std::size_t limit = std::numeric_limits<std::size_t>::max()) {
     struct Lead { unsigned mask, value, value_mask, minimum; };
     static constexpr Lead kLeads[] = { { 0x80, 0x00, 0x7f, 0 }, { 0xe0, 0xc0, 0x7ff, 0x80 }, { 0xf0, 0xe0, 0xffff, 0x800 },
                                        { 0xf8, 0xf0, 0x1fffff, 0x10000 }, { 0xfc, 0xf8, 0x3ffffff, 0x200000 }, { 0xfe, 0xfc, 0x7fffffff, 0x4000000 } };
     std::u16string units;
-    for (std::size_t at = 0; at < text.size();) {
+    for (std::size_t at = 0; at < text.size() && units.size() < limit;) {
         const unsigned first = unsigned(text[at]);
         if (!first) break;                                  // a NUL ends it (0x526385)
         std::uint32_t code = first;
@@ -59,8 +62,8 @@ class Table {
 public:
     Table() = default;
 
-    explicit Table(std::span<const std::byte> bytes) {
-        parse(bytes);
+    explicit Table(std::span<const std::byte> bytes, const FontMap* font_map = nullptr) {
+        parse(bytes, font_map);
     }
 
     [[nodiscard]] std::optional<std::u16string_view>
@@ -113,7 +116,7 @@ private:
 
     // Reads the header, the hash nodes and each key and value (FUN_005259c0's
     // layout), keeping the first entry per key.
-    void parse(std::span<const std::byte> bytes) {
+    void parse(std::span<const std::byte> bytes, const FontMap* font_map) {
         constexpr std::size_t kHeader = 21;
         constexpr std::size_t kNode   = 17;
         if (bytes.size() < kHeader) throw std::runtime_error("TBL: truncated header");
@@ -143,10 +146,12 @@ private:
             std::size_t keyLen = 0;
             while (keyLen < keyMax && keyp[keyLen] != '\0') ++keyLen;
 
-            // UTF-8 to 16-bit units (FUN_00526320 -> FUN_00526100). The font
-            // map's lead bytes (FUN_00527d50) only size game.exe's buffer.
+            // FUN_005259c0 passes the font-map count plus one to FUN_00526320.
+            // The decoder reserves that last unit for the terminator.
             if (valLen == 0 || valOff + std::size_t(valLen) > bytes.size()) continue;
-            std::u16string value = utf8_units({ bytes.data() + valOff, std::size_t(valLen - 1) });   // less the trailing NUL
+            const auto text = bytes.subspan(valOff, valLen);
+            const std::size_t limit = font_map ? font_map->count(text) : text.size();
+            std::u16string value = utf8_units(text.first(text.size() - 1), limit);
 
             // Nodes carry a 16-bit `Index` at offset +0x01 — that's D2's ID.
             // Stash the value under it too so callers can look up by either.

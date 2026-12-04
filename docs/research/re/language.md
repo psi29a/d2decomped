@@ -95,6 +95,31 @@ hover box's baseline over its bottom in `FUN_00503000`
 (`FUN_00527790`, a "KAMAP" table: tbl-strings.md "Value decoding"): JPN, KOR, LATIN2 for POL,
 CYR for RUS, else LATIN.
 
+### The KAMAP loader
+
+`FUN_00527790` takes the pool in ECX and path in EDX. It compares the
+first five bytes with `KAMAP` and looks for `0x1a` in the first 40 bytes
+from offset 6. The body starts after the marker and four skipped bytes.
+It holds a little-endian u16 entry count, a u8 range count, inclusive
+single-byte ranges as byte pairs, entries as u16 pairs, and one u16 code
+per entry. Only the low bytes of the entry pairs are stored
+(`0x527953`, `0x52795a`), while the codes keep both bytes.
+
+The loader copies the version field through the marker into a temporary
+buffer and tokenizes it on LF (`0x527818`–`0x52782b`). Its final copy to
+`0x882af8` starts at the beginning of that buffer (`0x527a10`), so an
+initial LF survives and the marker survives if no LF terminates the first
+token. Bad magic and a missing marker leave the previous tables in place.
+
+`FUN_005276e0` treats bytes below `0x20` and bytes within a range as
+single-byte for the lead-byte check. The installed English Latin map
+therefore marks `0x7f..0x9f` as lead bytes. `FUN_00527d50` counts those
+as two bytes per character while a code table is loaded. With no code
+table it uses the byte length and ignores the limit. Run
+`uv run python unicode_kamap.py` from `tools/emu` to check the installed
+Latin map, synthetic maps, all 256 lead-byte decisions, and the English
+TBL entries against stock 1.14d.
+
 ## Voice subtitles (`FUN_004a0200`)
 
 Called with the unit and the sound after a class line plays
@@ -120,16 +145,20 @@ and each sound 0xb70..0x123f against d2d's copy of the tables
   their codes. A byte that starts no UTF-8 sequence reads as its own unit.
 - A font takes the language's finder (`language_glyph_search`,
   `Font::search_glyphs`).
-- The font numbers set the item labels' height, a hover text's line drop
-  and the skill tree tip's height; d2d's other hover boxes take the
-  glyphs' height, and the lift (`DAT_0072e008`) isn't used.
+- The font numbers set the item labels' height, the shared hover box's
+  height, pitch and baseline lift, and the skill tree tip's height.
 - Each sound asked for on a unit (`Audio::heard`) goes through
   `rules::voice_subtitle`; a match shows over the hero, another player or
   a monster for `overhead_frames` of its text, replacing its message.
-- Not ported: `default.map`. `CMD\<code>\default.key` is a no-op in 1.14d
-  (controls.md "The table": game.exe's version/size check always refuses
-  the MPQ copy), so d2d's own defaults already match.
-  Chat goes as UTF-8 bytes (the ponytail at `d2d::net::d2gs::c2s::chat`).
+- Localized TBL loading uses the selected `default.map` to cap the decoded
+  length. A missing or malformed map falls back to the byte bound.
+  A valid archive key table supplies the install defaults. The shipped
+  1.14d table fails the size and version checks (controls.md "The table").
+  Character and save-folder bindings take precedence in the client.
+- Chat still sends UTF-8 bytes (`d2d::net::d2gs::c2s::chat`).
+- Language 9 uses the original shifts for the character creation name and
+  Hardcore labels, the TCP/IP heading, and the join prompt. The remaining
+  stock moves are recorded in [frontend-menu-table.md](frontend-menu-table.md#language-9-positions).
 - The id goes in the join's 0x68 (+0x14, `0x477fab`) and each chat's 0x15
   (+2, `0x7bb5dc`, which `FUN_0047b090` sets from `FUN_00525150` as the
   game starts), and a player's overhead text in language 6, 7, 9 or 0xc

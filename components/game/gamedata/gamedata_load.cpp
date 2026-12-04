@@ -2177,10 +2177,12 @@ std::optional<GameData> open_game_data(const fs::path& data_dir, const fs::path&
         // FUN_005259c0: string.tbl, patchstring.tbl and expansionstring.tbl
         // from data\local\lng\<code>\ (no fallback folder). Lookups go
         // patch → expansion → base.
+        const auto map_bytes = mpqs.try_read(std::format(R"(data\local\font\{}\default.map)", language_font_map_folder(game_data.language)));
+        const std::optional<d2d::tbl::FontMap> font_map = map_bytes ? d2d::tbl::FontMap::read(*map_bytes) : std::nullopt;
         const auto strings = [&](std::string_view file) -> d2d::tbl::Table {
             const auto bytes = mpqs.try_read(std::format(R"(data\local\LNG\{}\{})", language_code(game_data.language), file));
             if (!bytes) return {};
-            return d2d::tbl::Table(*bytes);
+            return d2d::tbl::Table(*bytes, font_map ? &*font_map : nullptr);
         };
         game_data.strings = strings("string.tbl");
         game_data.patch_strings = strings("patchstring.tbl");
