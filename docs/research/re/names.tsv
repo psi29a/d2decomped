@@ -984,6 +984,7 @@ address	name	evidence
 004dd600	unit_grid_add_unit_b	As unit_grid_add_unit with EBX the grid. Only caller FUN_004dd7c0 (unnamed-frontier.md)
 004ddef0	light_table_8x8	EAX out (64 x 12 bytes), stack x, y, roof flag: flag 0 samples FUN_00475aa0 at (8x - 8 + 8col, 8y - 8 + 8row); else every entry the environment's intensity and RGB (gdi-driver.md)
 004de630	floor_edge_tile_draw	ECX floor-pass state, stack cell x, y: FUN_00643260 pixel, y + 0x28, state +0x3c / +0x40, then FUN_004de410 with the act's own record at +0x18 (gdi-driver.md)
+004dedb0	direction_spot_lookup	Stdcall RET 0x8: index from [EAX]; stores 0x6db9d8[index] into arg1's target and returns index*0x30 + (arg2 == 0 ? 0x72a9e8 : 0x72abc8), the two per-direction light-spot arrays of lighting.md. No callers (scanner, XrefsTo). Verified direction_spot_lookup.py
 004df6c0	sound_env_set	Fastcall: a new environment (≠ DAT_0072ade4): FUN_00481920; in sound mode 2 (FUN_00514c90) or for 0, with FUN_00513b70, FUN_00513c50; kept in DAT_0072ade4. Callers FUN_004e42e0 and one more (unnamed-frontier.md)
 004dfa40	sample_busy	Fastcall: FUN_00515740 for a sample with a buffer, else 0. Only caller FUN_004b95c0 (unnamed-frontier.md)
 004dfa60	samples_free_all	With samples allocated (DAT_007c8c78): FUN_004df800, each of the 16 slots 0x7c8a78.. freed (FUN_005160d0) and cleared. Callers FUN_004dfaa0, FUN_004e0000, FUN_004e0050 (unnamed-frontier.md)

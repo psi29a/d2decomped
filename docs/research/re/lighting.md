@@ -309,6 +309,7 @@ there; Act 5 is outside todo.md.
   The driver (0x72f6d0 +0x9c / +0xa0: 0x5131b0 / 0x5130a0) draws each
   32-pixel block with its corner lights through the game's callbacks
   (0x72da60).
+- **`FUN_004dedb0`**(stdcall, `ret 8`): reads the index from `[EAX]`, stores `0x6db9d8[index]` into the first stack argument's target and returns `index*0x30 + base`, base being `0x72a9e8` when the second stack argument is zero and `0x72abc8` otherwise (the same behind/in-front pair as above). The scanner and `Ghidra XrefsTo` find no callers: dead code. d2d: **not ported**.
 - **A wall block** (`FUN_004f8120`): flat at the left light >> 3 when
   its corners differ by under 10 in all (`FUN_004f8050`; level 31
   unlit, `FUN_004f7ea0`), else the ramp from left >> 3 to right >> 3
