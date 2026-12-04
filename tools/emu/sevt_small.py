@@ -4,7 +4,7 @@
 Run: cd tools/emu && .venv/bin/python sevt_small.py --exe /path/to/game.exe --mutation-check
 (no shebang; the sha256 of the exe is checked)
 
-# gaps-runs: FUN_0042fa30 FUN_0042fa20 FUN_0042e600 FUN_00426ae0 FUN_004303e0 FUN_00426bb0 FUN_0042e650
+# gaps-runs: FUN_0042fa30 FUN_0042fa20 FUN_0042e600 FUN_00426ae0 FUN_004303e0 FUN_00426bb0 FUN_0042e650 FUN_00430840
 
 Tiny `SOURCE/SEVT.CPP` functions, read from the disassembly and run on
 game.exe's own code:
@@ -41,6 +41,11 @@ game.exe's own code:
     otherwise the source word itself is stored (`CMP AX,0x100; JAE`;
     `MOVZX EAX,AX` / `MOVZX ECX,[EAX*2+0x730578]`; `MOV EAX,[EBP+0x8]`;
     `MOV word ptr [EAX],CX`).  No callers in the image (XrefsTo: 0).
+  * FUN_00430840 sevt_pick_sorceress: stdcall `ret 0x4`; one stack argument,
+    a record pointer.  It loads `ECX = [arg + 0xc]` (the record's field),
+    pushes the description id 0x140b then the name id 0xfaa, sets EDX to the
+    class index 1, calls `FUN_004307a0(class index, ECX, name id,
+    description id)`, and returns 1.
 
 Every case uses fresh random values (a few fixed edge cases come first where a
 random value would almost never reach a branch).  The function runs on game.exe
@@ -58,7 +63,7 @@ import os
 import random
 from pathlib import Path
 
-from unicorn.x86_const import UC_X86_REG_EIP, UC_X86_REG_ESP
+from unicorn.x86_const import UC_X86_REG_ECX, UC_X86_REG_EDX, UC_X86_REG_EIP, UC_X86_REG_ESP
 
 import emu
 
@@ -75,6 +80,7 @@ ROWS = [
     ("arg_or_ecx4", 0x426AE0, "cond", 0, 0, 0),
     ("is_cr_lf", 0x4303E0, "flag", 0, 0, 0),
     ("read_pos", 0x426BB0, "read_pos", 0, 0, 0),
+    ("pick_sorceress", 0x430840, "pick", 0, 0, 0),
 ]
 MUTS = {
     "get": ("wrong_global", "return_zero"),
@@ -84,6 +90,7 @@ MUTS = {
     "flag": ("wrong_cr", "wrong_lf", "always_one", "always_zero"),
     "read_pos": ("wrong_offset", "no_pos", "wrong_base", "always_zero"),
     "table_store": ("wrong_ptr", "no_table", "high_path_zero", "always_zero", "wide_store"),
+    "pick": ("wrong_field", "wrong_name_id", "wrong_desc_id", "wrong_class", "always_one"),
 }
 
 
@@ -94,11 +101,16 @@ class Rig:
         self.machine = emu.Emu(exe)
         self.base = emu.STACK + emu.STACK_SIZE - 0x1000
         self.rng = random.Random(seed ^ 0x5EED)   # per-case values the kinds draw
+        self.picks = []                           # the picker's arguments in the last call
+        # The picker is hooked once, for the whole run: a second hook at the same
+        # address would overwrite the jump with one to a slot the first call left.
+        self.machine.hook(PICK_CALL, self.pick_seen, PICK_ARGS)
 
     def run(self, address, pops, ecx=0, *args, eax=None):
         """Call the function; require EIP at the return sentinel and the stack
         popped by `pops` words.  `eax` is the value EAX holds on entry."""
         machine = self.machine
+        self.picks = []
         if eax is None:
             result = machine.call(address, *args, ecx=ecx, limit=100_000)
         else:
@@ -111,6 +123,13 @@ class Rig:
             raise SystemExit(
                 f"FUN_{address:08x} left the stack dirty: {esp:08x} (want {expected:08x})")
         return result
+
+    def pick_seen(self, callee):
+        """The picker hook: log the four arguments, answer a random value."""
+        self.picks.append((callee.mu.reg_read(UC_X86_REG_EDX), callee.arg(0),
+                           callee.arg(1), callee.mu.reg_read(UC_X86_REG_ECX)))
+        return self.rng.getrandbits(32)
+
 
 def fixed_get():
     return [(0,), (1,), (M32,), (0x80000000,)]
@@ -369,6 +388,56 @@ def run_table_store(rig, row, inputs, mutation):
     return got, want
 
 
+PICK_CALL = 0x4307A0                # the class picker: (ECX record field, EDX class, name id, description id)
+PICK_ARGS = 2                       # its two stack arguments
+PICK_FIELD = 0xC                    # the record's dword the wrapper loads into ECX
+
+# func -> (class in EDX, name id, description id): the four constants only.
+PICK_IDS = {
+    0x430840: (1, 0xFAA, 0x140B),
+}
+
+GUARD = (0x0BADC0DE, 0x0BADC0DF, 0x0BADC0DE)   # the dwords at the record's +0, +4 and +8
+
+
+def fixed_pick():
+    # (value at the record's +0xc).  0 has a case of its own: a random dword is
+    # rarely zero.  The guard values are cases too, so a model that reads a
+    # neighbouring field disagrees on one of them.
+    return [(0x12345678,), (0,), (GUARD[0],), (GUARD[1],), (GUARD[2],)]
+
+
+def random_pick(rng):
+    return (rng.getrandbits(32),)
+
+
+def run_pick(rig, row, inputs, mutation):
+    """Call one wrapper on a fresh heap record; the picker is hooked and its
+    arguments logged.  The wrapper drops the picker's return value and returns
+    1 of its own.  Compares (EAX, the logged calls) with the model."""
+    name, func, kind, pops, global_addr, decoy_addr = row
+    value = inputs[0]
+    machine = rig.machine
+    record = machine.alloc(32)
+    for offset, guard in enumerate(GUARD):
+        machine.w32(record + 4 * offset, guard)
+    machine.w32(record + PICK_FIELD, value)
+    got = rig.run(func, pops, 0, record)
+    cls, name_id, desc_id = PICK_IDS[func]
+    want = [(cls, name_id, desc_id, value)]
+    if mutation == "wrong_field":
+        want = [(cls, name_id, desc_id, GUARD[1])]      # bug: reads the record's +4
+    elif mutation == "wrong_name_id":
+        want = [(cls, name_id ^ 1, desc_id, value)]
+    elif mutation == "wrong_desc_id":
+        want = [(cls, name_id, desc_id ^ 1, value)]
+    elif mutation == "wrong_class":
+        want = [(cls ^ 1, name_id, desc_id, value)]
+    elif mutation == "always_one":
+        want = []                                       # bug: no call, so nothing logged
+    return (got, rig.picks), (1, want)
+
+
 KINDS = {
     "get": (fixed_get, random_get, run_get),
     "set": (fixed_set, random_set, run_set),
@@ -377,12 +446,18 @@ KINDS = {
     "flag": (fixed_flag, random_flag, run_flag),
     "read_pos": (fixed_read_pos, random_read_pos, run_read_pos),
     "table_store": (fixed_table_store, random_table_store, run_table_store),
+    "pick": (fixed_pick, random_pick, run_pick),
 }
+
+
+def show(value):
+    """A result for the failure message: an int in hex, a tuple as repr."""
+    return f"{value:#010x}" if isinstance(value, int) else repr(value)
 
 
 def check_row(rig, seed, count, row, mutation=None):
     """Run one row over its fixed and random cases, with an optional planted
-    mutation.  Returns None when every case matches, else a message."""
+    mutation.  Returns None when each case matches, else a message."""
     name, func, kind = row[0], row[1], row[2]
     fixed, rand, run = KINDS[kind]
     rng = random.Random(seed)
@@ -394,7 +469,7 @@ def check_row(rig, seed, count, row, mutation=None):
         got, want = run(rig, row, inputs, mutation)
         if got != want:
             return (f"case {number} FUN_{func:08x} ({name}) inputs={inputs!r} "
-                    f"got={got:#010x} want={want:#010x}")
+                    f"got={show(got)} want={show(want)}")
     return None
 
 
