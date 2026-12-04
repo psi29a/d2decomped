@@ -73,8 +73,8 @@ def main():
     parser.add_argument("--mutation-check", action="store_true")
     args = parser.parse_args()
     fixed = fixed_cases()
-    if args.count < len(fixed) + 1:
-        raise SystemExit(f"--count must be at least {len(fixed) + 1} ({len(fixed)} fixed cases plus one random)")
+    if args.count <= 0:
+        raise SystemExit("--count must be greater than 0 (the fixed cases always run)")
     exe = args.exe
     if exe is None:
         env = os.environ.get("D2_GAME_EXE")
@@ -120,7 +120,7 @@ def main():
         return "" if mutation is None else f"mutation {mutation}"
 
     rng = random.Random(args.seed)
-    cases = fixed + random_cases(rng, args.count - len(fixed))
+    cases = fixed + random_cases(rng, max(0, args.count - len(fixed)))
     check(None)
     print(f"ok: {len(cases)} cases of FUN_004fe770 (editbox_filter_digit)")
     if args.mutation_check:

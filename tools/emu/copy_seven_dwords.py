@@ -94,10 +94,17 @@ def run_case(machine, src, junk_word, mutation):
 def draw_cases(rng, count):
     extremes = (0, -1, 1, -2, 0x7FFFFFFF, -0x80000000)
     cases = []
+    # Fixed cases first: every extreme sits in a different slot, with a distinct seventh value.
+    for shift in range(7):
+        ring = list(extremes) + [12345]
+        src = tuple(ring[(i + shift) % 7] for i in range(7))
+        cases.append([v & 0xFFFFFFFF for v in src])
     while len(cases) < count:
-        pool = extremes if rng.random() < 0.3 else None
-        src = tuple(rng.choice(pool) if pool else rng.randrange(-1000, 1000) for _ in range(7))
-        if len(set(src)) == 7:                          # all sources distinct: swaps visible
+        # Each element picks its own pool, so extremes mix with ordinary values
+        # while all seven stay distinct (swaps stay visible).
+        src = tuple(rng.choice(extremes) if rng.random() < 0.3 else rng.randrange(-1000, 1000)
+                    for _ in range(7))
+        if len(set(src)) == 7:
             cases.append([v & 0xFFFFFFFF for v in src])
     return cases
 
