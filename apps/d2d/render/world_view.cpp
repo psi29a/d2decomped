@@ -346,6 +346,47 @@ void render_world(std::vector<std::uint8_t>& framebuffer,
         rain->floors(level.mud);                         // FUN_004de730: this pass's splash / bubble gates
         if (!level.rain) rain->splash_pass = false;      // outside a rain level the volume is 0 (FUN_00473f50 zeroes 0x7a89a0): no splash pass
     }
+    // A floor drawn whose DT1 material flags have 2 may splash in the rain or bubble in the mud (FUN_004de410),
+    // from the y the tile is drawn at (a 128-high water tile: 48 above its cell's).
+    auto splash_at = [&](int cell_x, int cell_y, const d2d::dt1::Tile& tile, bool drawn) {
+        if (rain && drawn && (tile.material_flags & 2)) {
+            const auto [splash_x, splash_y] = iso(cell_x, cell_y);
+            rain->floor(rain->rng, splash_x, splash_y - (std::abs(tile.height) - kIsoH));
+        }
+    };
+    // game.exe's floor pass (FUN_004de730): the near list of the player's room (FUN_004646a0, d2d_act5_rooms_near)
+    // room by room, each room's floor array (FUN_00619660) in index order, group (flags >> 14 & 7) 1 then 2, a tile
+    // at a time (FUN_004de410, which skips flags & 0x408: hidden, an animated preset's hidden frame). So a tile over
+    // its cell's edge draws in its room's order, not by cells. A cell its rooms drew is done; the cells past them
+    // (d2d's view reaches further than a 640 or 800 screen) are drawn cell by cell below.
+    std::vector<std::tuple<const Level*, std::uint32_t, std::uint16_t>> room_drawn;   // (level, cell, pick) a near room listed
+    const auto hero = std::ranges::find(units, -1, &Unit::npc);       // the player (pushed first)
+    if (!level.room_tiles.empty() && hero != units.end())
+        for (const auto& [room_level, room] : near_rooms(scene, level, hero->x, hero->y)) {
+            if (room < 0 || std::size_t(room) >= room_level->room_tiles.size() || room_level->picks.empty()) continue;
+            int off_x = 0, off_y = 0;                                    // its cells in this level's
+            if (room_level != &level) {
+                const auto beside = std::ranges::find(level.nearby, room_level, &Level::Near::level);
+                if (beside == level.nearby.end()) continue;
+                off_x = beside->dx; off_y = beside->dy;
+            }
+            const auto& room_floors = room_level->room_tiles[std::size_t(room)][0];
+            const int room_width = room_level->ds1.width();
+            const auto& shown = room_level->shown();
+            for (const std::uint8_t group : { std::uint8_t(1), std::uint8_t(2) })
+                for (const auto& listed : room_floors) {
+                    const int cell_x = int(listed.cell % std::uint32_t(room_width)) + off_x, cell_y = int(listed.cell / std::uint32_t(room_width)) + off_y;
+                    if (std::abs(cell_x - base_x) > kReach || std::abs(cell_y - base_y) > kReach || listed.cell >= shown.size()) continue;
+                    const auto& cell_picks = shown[listed.cell];
+                    if (listed.pick >= cell_picks.size()) continue;
+                    const auto& pick = cell_picks[listed.pick];
+                    if (pick.layer != 1 || pick.group != group || pick.hidden) continue;
+                    if (const auto* tile = game::animated_tile(cell_picks, listed.pick, elapsed_ms))
+                        splash_at(cell_x, cell_y, *tile, blit_cell(cell_x, cell_y, *tile, 1, &pick));
+                }
+            for (const auto& listed : room_floors) room_drawn.emplace_back(room_level, listed.cell, listed.pick);
+        }
+    std::ranges::sort(room_drawn);
     for (int dy = -kReach; dy <= kReach; ++dy) {
         for (int dx = -kReach; dx <= kReach; ++dx) {
             const int cell_x = base_x + dx;
@@ -353,19 +394,13 @@ void render_world(std::vector<std::uint8_t>& framebuffer,
             const auto [cell_level, off] = cell_at(cell_x, cell_y);
             if (!cell_level) continue;
             const auto& cell_map = cell_level->ds1;
-            // A floor drawn whose DT1 material flags have 2 may splash in
-            // the rain or bubble in the mud (FUN_004de410), from the y the
-            // tile is drawn at (a 128-high water tile: 48 above its cell's).
-            auto splash = [&](const d2d::dt1::Tile& tile, bool drawn) {
-                if (rain && drawn && (tile.material_flags & 2)) {
-                    const auto [splash_x, splash_y] = iso(cell_x, cell_y);
-                    rain->floor(rain->rng, splash_x, splash_y - (std::abs(tile.height) - kIsoH));
-                }
-            };
+            auto splash = [&](const d2d::dt1::Tile& tile, bool drawn) { splash_at(cell_x, cell_y, tile, drawn); };
             if (!cell_level->picks.empty()) {                   // the floors game.exe picked
                 const auto& cell_picks = cell_level->shown()[off];
                 for (std::size_t index = 0; index < cell_picks.size(); ++index) {
                     const auto& pick = cell_picks[index];
+                    // A pick a near room listed was drawn above; another room's on the same cell still draws here.
+                    if (std::ranges::binary_search(room_drawn, std::tuple{ cell_level, std::uint32_t(off), std::uint16_t(index) })) continue;
                     if (pick.layer == 1 && !pick.hidden)
                         if (const auto* tile = game::animated_tile(cell_picks, index, elapsed_ms)) splash(*tile, blit_cell(cell_x, cell_y, *tile, 1, &pick));
                 }
