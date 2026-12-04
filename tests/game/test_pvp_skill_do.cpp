@@ -136,9 +136,10 @@ int main() try {
     struck.character.stats.values[d2d::d2s::kLife] = 100 << 8;
     std::array<Foe, 2> absorb_side{};
     absorb_side[0].fighter = struck.player_combat;
+    const int fire_took = fire.element_took[0], fire_fine = fire.element_fine[0];   // hurt_side moves the records out
     world.fight.hurt_side(absorb_side, 3000);
     // 100 points, the absorbed share back first, then the record's total off.
-    assert(struck.character.stats.values[d2d::d2s::kLife] == (100 << 8) + fire.element_took[0] - fire.element_fine[0]);
+    assert(struck.character.stats.values[d2d::d2s::kLife] == (100 << 8) + fire_took - fire_fine);
 
     // A knockback blow (the attacker's gear) knocks the struck player back from the attacker.
     world.act_as(attacker);
