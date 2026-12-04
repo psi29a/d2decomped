@@ -893,9 +893,14 @@ shown frame at its own pick (`lay_tiles` lists a room's tiles in array order).
 The tick is one client frame: FUN_0044c790 → FUN_0061aef0 → FUN_0066d410,
 the frame DAT_0070ef1c (0x28 ms). The floor pass (FUN_004de730) walks the
 near rooms of the player's room (FUN_004646a0) one by one, each room's whole floor array
-(FUN_00619660) in index order, group 1 then group 2; d2d's draw
-(`world_view`) goes cell by cell instead, so cross-cell order differs (its
-ponytail). Re-check: `python3 tools/ghidra/fn.py 004de730`.
+(FUN_00619660) in index order, group 1 then group 2. The group is the
+entry's flags >> 14 & 7, each layer that lists the tile OR'ing in its DS1
+layer (word bits 18..19) + 1 (FUN_0066db20), so a tile two layers share is 3
+and this pass skips it. d2d: `world_view` walks `near_rooms` of the player's
+spot the same way (`Level::room_tiles`, `Level::Pick::group`,
+`tests/game/test_floor_groups.cpp`), then draws the cells no near room
+listed cell by cell (a wide view reaches past them). Re-check:
+`python3 tools/ghidra/fn.py 004de730`.
 
 **FillBlanks** is the preset's own flag (LvlPrest FillBlanks, preset
 +0x1c): 34 rows have 0, Act 4's lava among them; their empty floors stay

@@ -106,7 +106,9 @@ struct Level {
     // was when the room it lies in came up, none if that was before its own.
     // no_fade: the tile's flag 4 (never_fades): a wall in front stays opaque.
     // frame / frames: an Animate preset's frame (drlg::PlacedTile), 0 frames when not animated.
-    struct Pick { std::uint8_t layer, orient; const d2d::dt1::Tile* tile; bool hidden = false; std::uint8_t cell = 0; const d2d::dt1::Tile* stamp = nullptr; bool no_fade = false; std::uint8_t frame = 0, frames = 0; };
+    // group: the entry's draw group (flags >> 14 & 7: each layer that lists it, its DS1 layer + 1, OR'd in by
+    // FUN_0066db20); the floor pass draws groups 1 and 2 (FUN_004de730). 0: not from a room's lists.
+    struct Pick { std::uint8_t layer, orient; const d2d::dt1::Tile* tile; bool hidden = false; std::uint8_t cell = 0; const d2d::dt1::Tile* stamp = nullptr; bool no_fade = false; std::uint8_t frame = 0, frames = 0, group = 0; };
     // A tile's flag 4 as the DRLG makes it (FUN_0066dc50): the DS1 word's bit 3
     // or bit 26, or the DT1 tile's material flags bit 0; FUN_004dd180 then
     // never fades it (walls.md).
