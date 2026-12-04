@@ -2,8 +2,9 @@
 
 `game.exe` 1.14d (SHA-256
 `631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf`), read from
-the disassembly of `0x410b70..0x410b8d` (12 instructions, Ghidra `Disasm`
-script, 2026-12-04).  These are the small single-bit and byte-run helpers of the
+the disassembly of `0x410b70..0x410b8d` (12 instructions), `0x410b90..0x410c3a`
+(68 instructions) and `0x410c40..0x410cea` (68 instructions) with the Ghidra
+`Disasm` script, 2026-12-04.  These are the small single-bit and byte-run helpers of the
 `0x410b10..0x410cf0` block, next to the bit reader/writer documented in
 `bit-buffer.md` (`0x410e40` upwards).  No source-file assert names the module
 and game.exe has no symbol for any of them, so the names below are the ones the
@@ -24,6 +25,7 @@ d2d has no counterpart of the rows below (its bit stream port is
 | `FUN_00410B50` | `bits_clear` | ANDs byte `arg1[n >> 3]` with `0x6ce2e8[n & 7]`, the complement table (`names.tsv`).  Callers `FUN_005724C0`, `FUN_0065C3A0`, `FUN_0065C3E0`, `FUN_0065C4D0`, `FUN_006BD780` (`game-calls.tsv`, 2026-12-04) | no counterpart |
 | `FUN_00410B70` | `bits_toggle` | cdecl, two stack arguments (byte address, index): XORs byte `address + (index >> 3)` with the table byte `0x6ce268[index & 7]`, returns that mask, `ret 8`.  XrefsTo: 0 (2026-12-04) | no counterpart |
 | `FUN_00410B90` | `bits_and` | cdecl, four stack arguments (first source, second source, destination, count): `dst[i] = a[i] AND b[i]` for `i < ceil(count / 8)`, the first `4 * trunc(ceil(count / 8) / 4)` bytes as dwords and the left bytes one by one; the fourth argument slot is overwritten with `trunc((count + 7) / 8)`; `ret 0x10`.  XrefsTo: 0 (2026-12-04) | no counterpart |
+| `FUN_00410C40` | `bits_or` | The twin of `bits_and` with OR for AND: the same 68 instructions at the same relative offsets, `dst[i] = a[i] OR b[i]` for `i < ceil(count / 8)`, the count slot overwritten with `trunc((count + 7) / 8)`; `ret 0x10`.  XrefsTo: 0 (2026-12-04) | no counterpart |
 
 ## The disassembly of `FUN_00410B70`
 
@@ -81,7 +83,7 @@ model (the mask taken from `bits_clear`'s table or from the offset, the offset
 shifted by 2, taken unsigned, moved by one, folded with the incoming ECX or EBX,
 OR/AND/store/add instead of XOR, the write dropped, a second byte written, a
 guard block touched, three wrong return values, the frame not popped, a plain
-`ret`) and each of them is caught.
+`ret`) and each of them is caught in both functions (46 `caught` lines).
 
 ## The disassembly of `FUN_00410B90`
 
@@ -194,10 +196,32 @@ by the byte stored at offset `4*dw` when the tail ran, and plain `4*dw` when it
 did not; `POP` the three registers, `MOV ESP,EBP`, `POP EBP`, `RET 0x10` leave
 ESP 20 bytes above the entry ESP.
 
+## The twin `FUN_00410C40`
+
+`0x410c40..0x410cea` is the same body as `FUN_00410B90` shifted by `0xb0`.
+Comparing the two listings instruction by instruction (both 68 lines, same order)
+leaves ten differences: six branch targets that differ by exactly that `0xb0`
+(`0x410bc7`/`0x410c77`, `0x410be0`/`0x410c90`, `0x410bf4`/`0x410ca4`,
+`0x410c07`/`0x410cb7`, `0x410c0c`/`0x410cbc`, `0x410c11`/`0x410cc1`) and four
+operations, AND becoming OR:
+
+```text
+00410be8  AND EBX,dword ptr [EDX]                     00410c98  OR EBX,dword ptr [EDX]
+00410c17  AND AL,byte ptr [ESI + EDX*0x1 + 0x2]       00410cc7  OR AL,byte ptr [ESI + EDX*0x1 + 0x2]
+00410c23  AND CL,byte ptr [ESI + EDX*0x1 + 0x1]       00410cd3  OR CL,byte ptr [ESI + EDX*0x1 + 0x1]
+00410c2e  AND AL,byte ptr [ESI + EDX*0x1]             00410cde  OR AL,byte ptr [ESI + EDX*0x1]
+```
+
+Everything else in the reading above carries over: the same `qw` and `dw`, the
+same store of `qw` into `[EBP+0x14]`, the same `JLE`, the same remainder switch
+and the same EAX at the `ret`.  `FUN_00410C40` therefore ORs the run instead of
+ANDing it: `dst[i] = a[i] OR b[i]` for `i < ceil(count / 8)`.
+
 ## The oracle
 
-`tools/emu/bits_and_or.py` runs game.exe's own code (a leaf: no hook) and
-compares it with a Python model written from the disassembly above.  Each case
+`tools/emu/bits_and_or.py` runs game.exe's own code (both are leaves: no hook),
+the same cases against each of the two functions, and compares the runs with a
+Python model written from the disassembly above.  Each case
 fills three 512-byte buffers from a fill byte, puts a 16-byte guard after the
 destination and a 32-byte block above the four arguments, calls the function with
 junk in ECX, EAX, EBX, ESI and EDI, and compares the three buffers, the guard,
@@ -218,4 +242,4 @@ dropped, moved by one or made four bytes, the first source read one byte late,
 the destination replaced by the first argument, three wrong return values, the
 count slot left, given `dw` or given the byte count, a guard written, a pointer
 slot written, the caller's frame written, the frame not popped, a plain `ret`)
-and each of them is caught.
+and each of them is caught in both functions (46 `caught` lines).
