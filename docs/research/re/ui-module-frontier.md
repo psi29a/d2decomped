@@ -94,6 +94,7 @@ eight caught negative controls. The rows go in call order.
 | `FUN_00499e30` | `black_index_init` | `DAT_007bf034` = the palette's (0,0,0). Callers `d2d_ui_dc6_load`, `FUN_00454740`, `FUN_00494eb0`, `FUN_004a7ae0` | not compared |
 | `FUN_00499f40` | `party_row_buttons_draw` | Two cels of `DAT_007bf028` (frames 0, 1) at panel x + 0xc and + 0x10b, y `EAX` − the panel y. Only caller `FUN_0049a9b0` | not compared |
 | `FUN_00499fc0` | `party_cel_draw` | One cel (first argument, frame the third) at panel x + the second argument, y `EAX` − the panel y. Only caller `FUN_0049a510` | not compared |
+| `FUN_0049a060` | `copy_seven_dwords` | Stores ECX at `[EAX]`, EDX at `[EAX]+4`, then the five stack dwords at `[ebp+8]`..`[ebp+0x18]` into `[EAX]+8` .. `[EAX]+0x18`. Touches nothing else and returns `EAX` unchanged (`RET 0x14`). The code and dword scanner and `Ghidra XrefsTo` find no callers | not compared |
 | `FUN_0049a3d0` | `party_column_text` | Column 0..6: a string drawn at y `EAX` − the panel y (`d2d_common_glyph_top`); other columns nothing. Only caller `FUN_0049c270` | not compared |
 | `FUN_0049aaa0` | `text_centre_x` | Fastcall (_, x): x less half the string's width (`FUN_00501820`). Callers `FUN_0049aaf0`, `FUN_0049b330` | not compared |
 | `FUN_0049abd0` | `party_hover_tips` | The Party screen's tooltips: the button at panel x + 0xe3..0x118, y 0x18..0x23 (string 0x1018); then each roster row's button (0x35 wide, 0x14 high) by its state: 0 strings 0x1004, 2 0x1006, 4 0x1008, two lines at y 0x32 and 0x41. Only caller `FUN_0049c3d0` | not compared |
