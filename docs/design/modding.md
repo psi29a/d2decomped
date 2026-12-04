@@ -46,8 +46,9 @@ Nothing in stages 2 and 3 starts before then.
 4. **The server and client stay apart:** `Command`s in, the `View` and
    `Event`s out (multiplayer.md). Rules run on the server; client-side
    code sees only what the client knows.
-5. **A bad mod fails at load,** naming the file, row and column. Never
-   mid-game.
+5. **What can be checked at load fails at load,** naming the file, row
+   and column. A script error at run time stops that mod cleanly (3.2,
+   "Contained errors").
 6. **The engine stays GPL-3.0-or-later.** Content (tables, sprites, mod
    data) can be under any licence.
 7. **Mods are source and data only:** no native code, no precompiled
@@ -78,8 +79,9 @@ Nothing in stages 2 and 3 starts before then.
   and the other `*_ids.hpp`), looked up where game.exe looks them up.
   Traced call by call: a 1.14d mod already lives with game.exe's fixed
   ids. In stage 2 they move to the Diablo II game layer.
-- Done when: a test loads a small txt-only mod through `-direct -txt`
-  and the tables are as expected.
+- Done when: a test loads a small txt-only mod through `-direct -txt`,
+  and another loads a mod that ships only `.bin` files, and the tables
+  are as expected in both.
 
 ### 1.2 Load-time checks
 
@@ -147,8 +149,8 @@ What this means for mods is 3.1.
 
 ## Stage 2: engine and game apart
 
-Starts on a subsystem once it is near 1:1 (the bar is an open
-question). Every step leaves a vanilla run as it was.
+Starts once d2d is near 1:1 (the bar is an open question), then goes a
+subsystem at a time. Every step leaves a vanilla run as it was.
 
 ### 2.1 The boundary
 
@@ -216,10 +218,15 @@ From 1.6:
   same data mod installed, which the host can't check: document it.
 - **d2d to d2d, use d2d's own protocol.** The LAN protocol
   (`components/net/lan.hpp`, lan-host.md) frames every message with its
-  length and a kind, and its Hello carries a version. A receiver can
-  skip a kind it doesn't know. Mod messages become new kinds, and the
-  mod identity (2.4) goes in the Hello so a host refuses a mismatch.
-  lan-host.md says this protocol can go once the D2GS host lands; keep
+  length and a kind, and its Hello carries a version. A receiver does not
+  skip a kind it doesn't know: `FrameReader::feed` reports it as an
+  error and the host drops that client (`components/net/lan.cpp`).
+- **So mod kinds are gated on the Hello.** Mod messages become new
+  kinds, and the Hello carries the protocol version and the mod identity
+  (2.4). A host refuses a joiner whose Hello doesn't match its own, so a
+  peer is only ever sent kinds it knows. The reader stays strict: a
+  corrupt stream still fails at once.
+- lan-host.md says this protocol can go once the D2GS host lands; keep
   it instead, as the d2d-to-d2d path.
 
 ### 3.2 What a scripting language must do
@@ -344,9 +351,10 @@ WebAssembly mod is compiled bytecode.
 
 ## Open questions
 
-- What "near 1:1" means for starting stage 2 on a subsystem. A proposal:
-  no open fidelity issues in it, and its functions verified in the gap
-  map (`python3 tools/gaps.py`).
+- What "near 1:1" means for starting stage 2. A proposal: no open
+  fidelity issues, and game.exe's functions verified in the gap map
+  (`python3 tools/gaps.py`). Or should a subsystem that meets that bar
+  start before the rest?
 - #855 (lockstep): the scenario runner's clock, or a stopgap until the
   runner exists?
 - #867 (`--mod`): a stopgap now, or wait for 2.4?
