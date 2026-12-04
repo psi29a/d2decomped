@@ -39,8 +39,7 @@ require nonzero MonStats `Velocity`; Revive additionally requires a walking,
 SwitchAI, non-MonStats-boss class and no champion/unique/superunique bits.
 `client::corpse_cursor_takes` applies each hand's Skills.txt `SelectProc` and
 these gates to `near_pick`; a corpse no proc passes isn't taken (its +0xc4
-bit 1 is clear). Procs 4 and 6 also require MonStats2 `soft`; d2d's `MonType`
-does not retain that field, so that final gate remains unported.
+bit 1 is clear). Procs 4 and 6 also require MonStats2 `soft` (`MonType::soft`).
 `tools/emu/skill_select_proc.py` runs the native runner and every callback on
 73 synthetic cases and catches four mutations.
 
@@ -630,10 +629,34 @@ differ against a model of it; the view-order and tie-order mutants are caught.
 the click's target. Not covered: the near list's order on a real level, and the
 items' places in their room's list.
 
+**Pets in both searches.** A merc or a summon is a monster on the client's
+owner list (`FUN_00479150`, ECX its id: the owner's id, or -1). `FUN_00465c60`
+with one: in town (`0x465d0c`) a pet is refused unless `FUN_00464ec0` passes
+(a TargetPet hand, the pet the local player's); elsewhere (`0x465d82`) the owner
+stands in for the pet, so the player's own is refused (same type and id,
+`0x465dc4`) and another player's goes to `FUN_004dc440(local, owner, 8)`, the
+hostile flag (`0x465df8`), never the monster arm. `tools/emu/pet_interact.py`
+runs it natively on 24 cases (town or not, ours / another's / no owner,
+hostile, TargetPet) against `client::pet_interact` and catches two mutants. d2d:
+`client::near_pets` gives both searches the View's merc and summons and the
+party's (`View::Pet::owner`, `::type`), a joined game's monsters with an owner
+go the same way, and `client::pet_hit` adds `FUN_00464ec0` / `FUN_00464f70`.
+
+**The units' order in the client's room lists** (both searches' walk). A unit
+heads its room's list when it arrives (the packets: a room coming into play
+newest first from the server's list, so oldest first on the client) and when
+the client moves it into another room: `FUN_00465aa0`'s single-player sync
+(`FUN_00465070` over the players' table 0x7a5e70, then the monsters'
+0x7a6070, each `FUN_00463c90`: buckets 0..0x7f, each chain highest id first)
+gives a unit whose subtile changed the server's path (`FUN_00650c20` ->
+`FUN_00650aa0` -> `FUN_0064fb90` -> `FUN_0064fad0`, which unlinks it
+(`FUN_0064c370`) and links it at the new room's head when the subtile left the
+room). d2d: `client::UnitFiling` (session/unit_filing.hpp, `test_unit_filing`),
+stepped each frame beside `GroundArrival`.
+
 Not traced: the click flag 2, `FUN_004c51e0`, `FUN_00466de0`, the complete
 pixel/box arms of `FUN_00466870` for a player (the search passes hit-test
-argument zero), and pets as units of either search (`FUN_00465c60` with a pet,
-the pet list).
+argument zero).
 
 ## The label helpers of `FUN_00454f30`
 

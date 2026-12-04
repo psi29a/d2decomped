@@ -350,6 +350,7 @@ target_sources(d2d PRIVATE
     session/touch_draw.cpp
     session/touch_effects.cpp
     session/touch_items.cpp
+    session/unit_filing.cpp
     session/update.cpp
     session/use_item.cpp
     session/view.cpp

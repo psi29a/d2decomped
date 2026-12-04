@@ -100,7 +100,7 @@ auto World::view() const -> View {
             return fight.aura_states_of(own_aura, auras);
         };
         if (actor->merc && actor->merc_npc) {
-            view.merc = View::Merc{ actor->merc->unit, actor->merc_npc, actor->merc->mode, 0, actor->merc->one_shots, {} };
+            view.merc = View::Merc{ actor->merc->unit, actor->merc_npc, actor->merc->mode, 0, actor->merc->one_shots, {}, actor->merc->id, actor->merc->type };
             if (actor->merc->alive() && actor->merc->mode != "DT")   // its own aura runs while it lives (Fight::auras_at)
                 view.merc->states = states_over(actor->merc->unit.x, actor->merc->unit.y, actor->merc_aura, *actor, &*actor->merc, false);
             const auto fighter = fight.merc_fighter();
@@ -127,7 +127,7 @@ auto World::view() const -> View {
                                       std::clamp(pet.monster.hit_points * 100 / std::max(pet.monster.stats.hit_points, 1), 0, 100),
                                       pet.monster.one_shots, 0,
                                       pet.monster.alive() ? states_over(pet.monster.unit.x, pet.monster.unit.y, pet.aura, *actor, &pet.monster, false) : std::vector<std::string_view>{},
-                                      pet.monster.id });
+                                      pet.monster.id, std::uint32_t(actor->id), pet.monster.type });
             }
         for (const auto& player : players) {                  // the party's mercs and summons, as ours
             if (player.get() == actor || !here(*player)) continue;   // split levels: this level's party
@@ -136,7 +136,7 @@ auto World::view() const -> View {
                 view.party_pets.push_back({ player->merc->npc, player->merc->unit, player->merc->mode, "hireable", 100, {},
                                             int(fight.merc_gear(*player).sum[std::size_t(d2d::d2s::kFasterGetHitRate)]),
                                             live ? states_over(player->merc->unit.x, player->merc->unit.y, player->merc_aura, *player, &*player->merc, false) : std::vector<std::string_view>{},
-                                            player->merc->id });
+                                            player->merc->id, std::uint32_t(player->id), player->merc->type });
             }
             for (const auto& pet : player->pets)
                 if (pet.where == level) {
@@ -144,7 +144,7 @@ auto World::view() const -> View {
                     view.party_pets.push_back({ pet.monster.npc, pet.monster.unit, pet.monster.mode, skill ? std::string_view(skill->pettype) : std::string_view{},
                                                 std::clamp(pet.monster.hit_points * 100 / std::max(pet.monster.stats.hit_points, 1), 0, 100), pet.monster.one_shots, 0,
                                                 pet.monster.alive() ? states_over(pet.monster.unit.x, pet.monster.unit.y, pet.aura, *player, &pet.monster, false) : std::vector<std::string_view>{},
-                                                pet.monster.id });
+                                                pet.monster.id, std::uint32_t(player->id), pet.monster.type });
                 }
         }
         // Run on draws RN only while they walk and have stamina (FUN_0057f090), as our own player.

@@ -189,6 +189,7 @@ struct Fight {
         // FUN_00549d00), the seed of its missiles' pierce charges (FUN_0059f940).
         std::uint32_t pierce_idx = 0;
         float cast_x = 0, cast_y = 0;          // where a missile skill was sent
+        int cast_item = -1;                    // a summon's target item (a unit of type 4: Iron Golem's), its unit id; -1 none
         int aura = 0;                          // the aura on (ClientSession: the right skill when it's one)
         // State 0x55 (nomanaregen): on while the player's Prayer pays for a
         // pulse that heals (prayer_pulse); a right skill picked clears it.
@@ -990,9 +991,10 @@ struct Fight {
     [[nodiscard]] bool summon_skill(const d2d::rules::Skill& skill) const;
     // A trap's shooting skill.
     [[nodiscard]] int trap_shot(const d2d::rules::Skill& skill) const;
-    // Casting one at (tx, ty) (the corpse there for Raise Skeleton): its
-    // mana and SC, the summon on the action frame.
-    bool cast_summon(int skill, float target_x, float target_y, std::uint32_t now_ms);
+    // Casting one at (tx, ty) (the corpse there for Raise Skeleton), or at
+    // ground item `item` (its unit id; Iron Golem's): its mana and SC, the
+    // summon on the action frame.
+    bool cast_summon(int skill, float target_x, float target_y, std::uint32_t now_ms, int item = -1);
     // The unraised corpse within 2 cells of (x, y) nearest it, or -1; with a corpse skill's start, one its test passes.
     [[nodiscard]] int corpse_near(float x, float y, d2d::rules::ServerStartFunction start = d2d::rules::ServerStartFunction::kNone) const;
     [[nodiscard]] bool corpse_takes(d2d::rules::ServerStartFunction start, const Monster& corpse) const;
@@ -1013,8 +1015,8 @@ struct Fight {
     void blade_shield(const d2d::rules::Skill& skill, int lvl, float x, float y, const d2d::rules::Fighter& fighter, bool by_player, int striker, d2d::rules::Rng& seed,
                       std::uint32_t now_ms);
     int summon_one(const d2d::rules::Skill& skill, int type, int lvl, const d2d::rules::CalcEnv& env, float x, float y, std::uint32_t now_ms, int corpse = -1);   // the pet's id; Revive's corpse
-    // Iron Golem's item.
-    [[nodiscard]] int golem_item_at(float x, float y) const;
+    // Iron Golem's item: ground item `item` (a unit id) when its check passes, its index in loot.ground; else -1.
+    [[nodiscard]] int golem_ground_item(int item) const;
     std::optional<d2d::d2s::Item> golem_item;   // the one do 57 took off the floor, for summon_one's golem to wear
     // A pet as the monsters see it: its defense, its MonStats resistances
     // (traps aren't there to hit).

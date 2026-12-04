@@ -1596,9 +1596,9 @@ hooked: `tools/emu/skills_combat_helpers.py`. No d2d comparison.
   item out of its room (`FUN_0061a270`), mode 4, then `FUN_005606b0`(the
   golem, the item, forced, its type's body location) equips it, and only
   then `FUN_005c50c0` puts the summon's stats on (`FUN_005c4470`, Summon
-  Resist after the item's absorbs). d2d: `Fight::golem_item_at` (the item
-  at the cast's subtile: the client sends the item's spot, not its id),
-  `Fight::summon`, `summon_one`.
+  Resist after the item's absorbs). d2d: `Fight::golem_ground_item` (the item
+  the command names, unit type 4: `ClientSession::near_pick` sends Iron Golem's
+  pick by its id, as FUN_00467490 leaves it the target), `Fight::summon`, `summon_one`.
 ### Traps (phase 5, part 4)
 - Do 45 (**FUN_005d6170** → **FUN_005d5e10**): the summon path —
   FUN_0056e620 (the pet slot), FUN_0056d940 at the target, FUN_005c49e0 /

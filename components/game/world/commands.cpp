@@ -1052,7 +1052,7 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
         // FUN_0055b300(attacker, struck, 8), the attacker's relation): a melee attack walks up and swings at
         // them (Fight::engage, Fight::hit_player); a missile or a spot skill goes at their spot, as at a
         // monster's, and the missile strikes them (Fight::player_missile_hits).
-        const int monster_index = use_skill.unit_type == 0 ? -1 : fight.monster_index(use_skill.unit);
+        const int monster_index = use_skill.unit_type == 1 ? fight.monster_index(use_skill.unit) : -1;
         Fight::Hero* const struck_player = use_skill.unit_type == 0 ? fight.hero_of(use_skill.unit) : nullptr;
         const bool pvp = struck_player && fight.may_strike(*struck_player);
         actor->attack_player = -1;
@@ -1176,7 +1176,7 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
             }
         } else if (skill && !live && fight.summon_skill(*skill) && in_moor) {        // Raise Skeleton: the corpse there
             actor->interact_npc = actor->pick_item = -1;
-            if (fight.cast_summon(use_skill.skill, use_skill.x, use_skill.y, now_ms)) actor->player.walking = false;
+            if (fight.cast_summon(use_skill.skill, use_skill.x, use_skill.y, now_ms, use_skill.unit_type == 4 ? use_skill.unit : -1)) actor->player.walking = false;
         } else if (skill && direct && !skill->passive && !skill->target_corpse && !skill->target_ally && !skill->target_pet
                    && skill->range == "h2h" && skill_built(*skill)) {
             if (actor->pmode >= 0) return;

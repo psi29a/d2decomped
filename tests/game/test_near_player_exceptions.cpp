@@ -2,7 +2,8 @@
 // test-links: game
 // test-includes: apps/d2d
 // FUN_00466870 accepts FUN_00464f70's same-party TargetAlly exception and
-// FUN_00464ec0's own-pet TargetPet exception after FUN_00465c60 refuses.
+// FUN_00464ec0's own-pet TargetPet exception after FUN_00465c60 refuses; a
+// pet goes through FUN_00465c60 as its owner outside town.
 #include "session/near_players.hpp"
 
 #include <search_enemy.hpp>
@@ -23,11 +24,22 @@ int main() try {
     assert(d2d::rules::near_found(allied, false, false, false, false, 52, 52));
     assert(!d2d::rules::near_found(dead_allied, false, false, false, false, 52, 52));
 
-    assert(d2d::client::skill_cursor_exception(true, false, 101, 101, false));
-    assert(!d2d::client::skill_cursor_exception(true, false, 202, 101, true));
-    assert(d2d::client::skill_cursor_exception(false, true, 202, 101, true));
-    assert(!d2d::client::skill_cursor_exception(false, true, 202, 101, false));
-    std::puts("OK: TargetAlly and TargetPet exceptions match FUN_00464f70 / FUN_00464ec0");
+    using d2d::client::pet_hit;
+    using d2d::client::pet_interact;
+    // FUN_00465c60's pet arm. In town: only ours, under a TargetPet hand (its FUN_00464ec0 call).
+    assert(pet_interact(true, true, false, true) && !pet_interact(true, true, false, false));
+    assert(!pet_interact(true, false, true, true));                 // another's, even its owner hostile
+    // Elsewhere the owner stands in: ours never (the same owner), another's by the hostile flag.
+    assert(!pet_interact(false, true, false, true) && !pet_interact(false, true, true, false));
+    assert(pet_interact(false, false, true, false) && !pet_interact(false, false, false, false));
+    // FUN_00464ec0: our pet under a TargetPet hand; FUN_00464f70: a TargetAlly hand, the owner in our party.
+    assert(pet_hit(false, true, false, true, false, false));
+    assert(!pet_hit(false, false, false, true, false, true));
+    assert(pet_hit(false, false, false, false, true, true));
+    assert(!pet_hit(false, false, false, false, true, false));
+    assert(pet_hit(false, true, false, false, true, true) && !pet_hit(false, true, false, false, true, false));   // ours: we in a party
+    assert(pet_hit(true, false, false, false, true, true));        // in town too
+    std::puts("OK: a pet's interact, TargetAlly and TargetPet match FUN_00465c60 / FUN_00464f70 / FUN_00464ec0");
 } catch (const std::exception& error) {
     std::fprintf(stderr, "test_near_player_exceptions: %s\n", error.what());
     return 1;

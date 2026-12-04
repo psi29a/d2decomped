@@ -37,6 +37,7 @@
 #include "render/unit_slide.hpp"
 #include "render/world_view.hpp"
 #include "scene.hpp"
+#include "session/unit_filing.hpp"
 #include "skills/bar.hpp"
 #include "skills/pad.hpp"
 #include "ui.hpp"
@@ -284,6 +285,8 @@ struct ClientSession {
     int net_attack = -1, net_attack_type = 1, net_attack_skill = 0;   // the host unit being attacked (type 0 player, 1 monster), with what
     client::GroundArrival ground_arrival;                    // the ground items' order in the client's room lists
     const d2d::game::Level* ground_arrival_level = nullptr;  // the level it's for
+    client::UnitFiling unit_filing;                          // the players' and monsters' order in them (the searches')
+    const d2d::game::Level* unit_filing_level = nullptr;
     // The client's own skill delay for its player (0x7a04fc, FUN_004c6680 at 0x4c68b8): set at its do to the clock plus
     // min(delay, 12) frames; FUN_004d9fc0 turns a status 0 into 8 before then. World ms; net_seen_delay is the
     // World's Hero::skill_delay last seen, so a do that set it is caught once.
