@@ -51,6 +51,7 @@
 #include <sound_ids.hpp>
 #include <stone_scroll.hpp>
 #include <text_units.hpp>
+#include <use_marks.hpp>
 #include <userdir.hpp>
 #include <voice_subtitle.hpp>
 #include <weather.hpp>
@@ -674,7 +675,13 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
                 identify_with = used->id;
                 audio.play_sfx(*scene, d2d::rules::sound_ids::kCursorIdentifyReady, 1.f, 0);
             }
-            else if (to_cursor && ((!(pad_playing && pad_config.skill_buttons) && !touch_enabled) || (used != character.items.end() && item_use(*used).kind != ItemUseKind::None))) net.send(cmd::UseItem{ to_cursor->item });
+            else if (to_cursor && ((!(pad_playing && pad_config.skill_buttons) && !touch_enabled) || (used != character.items.end() && item_use(*used).kind != ItemUseKind::None))
+                     && !d2d::rules::use_marked(use_marks, to_cursor->item)) {
+                // FUN_00487740: asked once (FUN_004786d0, C->S 0x20), the item marked (FUN_004c21f0) for 12 frames:
+                // refused again until then, and red in the grid.
+                net.send(cmd::UseItem{ to_cursor->item });
+                if (used == character.items.end() || used->code != "box") d2d::rules::use_mark(use_marks, to_cursor->item);   // the Cube's: its own branch below
+            }
         }
         // Quest log (FUN_004a3e40 press, FUN_004a42a0 release): a tab switches
         // on the press; an icon with something to say, close and questlast
@@ -763,9 +770,11 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
                 const bool in_inv = inv_open && item.panel == d2d::d2s::item_panel::kInventory, in_stash = stash_open && item.panel == d2d::d2s::item_panel::kStash;
                 if (!in_inv && !in_stash) continue;
                 const auto rect = grid_rect(*scene, in_inv ? lay : scene->stash_layout[character.expansion ? 1 : 0], item);
-                if (mouse.x >= rect[0] && mouse.x < rect[0] + rect[2] && mouse.y >= rect[1] && mouse.y < rect[1] + rect[3]) {
+                if (mouse.x >= rect[0] && mouse.x < rect[0] + rect[2] && mouse.y >= rect[1] && mouse.y < rect[1] + rect[3]
+                    && !d2d::rules::use_marked(use_marks, item.id)) {   // FUN_00487740's Transmogrify branch: once a mark
                     if (net_game) send(cmd::UseItem{ item.id });  // the host opens it (0x20 -> 0x77 0x15)
                     else { cube_open = true; stash_open = char_open = false; }
+                    d2d::rules::use_mark(use_marks, item.id);    // FUN_00478680, then FUN_004c21f0 (0x487830)
                 }
             }
         // The Cube's Transmute (FUN_0048a190): held on a press over it, sent
@@ -847,6 +856,7 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
             den_tick(frame_ms);
             spark_trail.tick(view.missiles, rain_ms + 40, level);
             staff_show_tick(frame_ms);
+            d2d::rules::use_marks_frame(use_marks);
             dip_tick();
             critter_tick(frame_ms);
             // The weather keeps to the unshifted view (0x7a520c); its draw moves it by the panel's quarter.
