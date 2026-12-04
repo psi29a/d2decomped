@@ -8,7 +8,7 @@
 FUN_005241c0 takes ECX as an index and EDX as a destination buffer. With
 EDX = 0 it RETs right away with the index still in EAX. Otherwise it computes
 base = index * 0x5c + 0x882760 and copies five dwords from that block into
-[EDX] .. [EDX+0x14], returning the last one. All four call sites (two each in
+[EDX] .. [EDX+0x10], returning the last one. All four call sites (two each in
 FUN_00522e10 and FUN_00523060) pass index 0 and a local buffer, then inspect
 flag bytes near it (& 7 and & 0xf).
 

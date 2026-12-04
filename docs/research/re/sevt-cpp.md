@@ -20,7 +20,7 @@ descriptive, chosen by the agent that traced them, not game symbols.
 | `FUN_00426ae0` | `sevt_arg_or_ecx4` | stdcall `ret 0x4`: one stack argument and a register in ECX; returns the argument when it is non-zero, else ECX + 4 (`MOV EAX,[EBP+0x8]`; `TEST EAX,EAX`; `JNE` over `LEA EAX,[ECX+0x4]`). No callers in the image (XrefsTo: 0) | no counterpart |
 | `FUN_00426bb0` | `sevt_read_pos` | stdcall `ret 0x4`: one stack argument and a register in ECX; let base be the argument when it is non-zero, else ECX + 4; returns the dword at `base + 4` when it is positive as a signed value, else 0 (`SETLE CL; SUB ECX,1; AND EAX,ECX`). No callers in the image (XrefsTo: 0) | no counterpart |
 | `FUN_00426cf0` | `sevt_list_compact` | one argument in ECX (a Storm intrusive-list object); the head is at `+8`, each node keeps its previous link at `+0` and its offset at `+4`. Walks the list: for each node whose previous link is non-zero it computes a target (`off + (node - elem[4])` when `off` is non-negative (signed), else `~off`), writes the previous link into the target, sets `elem[4] = off`, and zeroes the node's two link fields; a non-positive head returns unchanged, and a zero previous link loops back to the head read without changing anything (the function never returns in that case). Two call sites: `0x426d33` inside `FUN_00426d30` and `0x6cb385` (global `0x7088e8`) (sevt-cpp.md) | no counterpart |
-| `FUN_00426d30` | `sevt_list_compact_relink` | No arguments, no frame, no return value: the list object pointer is in ECX. Calls `FUN_00426cf0(ECX)` (the list-compact walk, which the oracle hooks because it loops forever on a live list), then reloads ESI from `[obj + 4]` (the previous link); when that link is zero it returns unchanged, else it computes a target (`[obj + 8] + (obj + 4) - [esi + 4]` when `[obj + 8]` is non-negative (signed), else `~[obj + 8]`), writes the previous link at that target, writes `[obj + 8]` into `[esi + 4]`, and zeroes `[obj + 4]` and `[obj + 8]`. EAX at the `RET` is `obj + 4` (the `LEA`), whatever the callee returned. No callers in the image (XrefsTo: 0) | no counterpart |
+| `FUN_00426d30` | `sevt_list_compact_relink` | No arguments, no frame, no return value: the list object pointer is in ECX. Calls `FUN_00426cf0(ECX)` (the list-compact walk, which the oracle hooks because it does not return on a live list whose stores miss `obj + 8`), then reloads ESI from `[obj + 4]` (the previous link); when that link is zero it returns unchanged, else it computes a target (`[obj + 8] + (obj + 4) - [esi + 4]` when `[obj + 8]` is non-negative (signed), else `~[obj + 8]`), writes the previous link at that target, writes `[obj + 8]` into `[esi + 4]`, and zeroes `[obj + 4]` and `[obj + 8]`. EAX at the `RET` is `obj + 4` (the `LEA`), whatever the callee returned. No callers in the image (XrefsTo: 0) | no counterpart |
 | `FUN_0042e600` | `sevt_word_store` | stdcall `ret 0x4`: one stack argument and a pointer in ECX; stores the low 16 bits of the argument into `*ECX` (`MOV CX,word ptr [EBP+0x8]`; `MOV word ptr [EAX],CX`). The return value is not set. No callers in the image (XrefsTo: 0) | no counterpart |
 | `FUN_0042e650` | `sevt_table_store` | stdcall `ret 0x4`: one stack argument (the destination pointer) and a source word at `*ECX`; when that word is below 0x100, stores the table word at `0x730578 + 2 * word` into `*arg`, otherwise stores the source word itself (`CMP AX,0x100; JAE`; `MOVZX EAX,AX` / `MOVZX ECX,[EAX*2+0x730578]`; `MOV EAX,[EBP+0x8]`; `MOV word ptr [EAX],CX`). No callers in the image (XrefsTo: 0) | no counterpart |
 | `FUN_0042fa20` | `sevt_connect_aborted_set` | No arguments, no frame, no lock: `MOV dword ptr [0x0077932c],0; RET`; zeroes the global that `FUN_0042fa30` reads. One call site: `0x43bfb0` inside `FUN_0043bf60` | no counterpart |
@@ -79,8 +79,12 @@ list with a zero previous link loops).  Otherwise it reads the node's offset and
 computes a target: `offset + (node - elem[4])` when the offset is
 non-negative (signed), else `~offset` (`node` is the head pointer, `elem` the previous
 link).  It then writes the previous link into the target, sets `elem[4] = offset`,
-and zeroes the node's two link fields, and loops back.  The walk re-reads `obj+8` each pass and leaves it
-unchanged, so a live list loops; the oracle budgets exactly one iteration and
+and zeroes the node's two link fields, and loops back.  The walk re-reads `obj+8` each pass and never writes it
+directly, so a live list loops unless one of its stores lands on `obj+8` through
+an alias (for example `elem = obj+4` with offset `~elem`: the negative arm then
+writes the offset through `[elem+4]`, the next head read is negative and the
+function returns).  The oracle's buffers are disjoint, so its live lists loop;
+it budgets exactly one iteration and
 compares the four writes, plus the two returning shapes (head zero, head
 signed-negative) and the zero-link shape (an endless loop, stopped only by the
 budget).  Two call sites: `0x426d33` inside
@@ -115,7 +119,7 @@ writes the previous link into the target, then writes `[obj+8]` into
 (the `LEA`), whatever the callee returned.  No callers in the image (XrefsTo: 0).
 
 The oracle (`tools/emu/sevt_small.py`) hooks the walk `FUN_00426cf0` because it
-loops forever on a live list: the hook logs the object pointer it is called with
+does not return on a live list whose stores miss `obj+8`: the hook logs the object pointer it is called with
 and answers a random value the function drops.  Each case builds a fresh heap
 object with a previous link at `+4` and a head at `+8`, and picks the link's `+4`
 (or the negative head) so the target lands in a scratch page the case maps at

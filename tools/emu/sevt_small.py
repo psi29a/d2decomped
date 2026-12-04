@@ -52,7 +52,7 @@ game.exe's own code:
   * FUN_00426d30 sevt_list_compact_relink: no arguments, no frame, no return
     value; the list object pointer is in ECX.  It calls
     `FUN_00426cf0(ECX)` (the list-compact walk, which is hooked here because it
-    loops forever on a live list), then reloads ESI from `[obj + 4]` and, when
+    does not return on a live list whose stores miss `obj + 8`), then reloads ESI from `[obj + 4]` and, when
     that previous link is non-zero, writes `[obj + 8]` into `[esi + 4]` and
     zeroes both `[obj + 4]` and `[obj + 8]`.  No callers in the image
     (XrefsTo: 0).
@@ -61,8 +61,11 @@ Every case uses fresh random values (a few fixed edge cases come first where a
 random value would almost never reach a branch).  The function runs on game.exe
 and its observable result is compared with a model written from the disassembly.
 `--mutation-check` plants one defect at a time in the model of each function
-and requires each of them to be caught.  No callee is simulated, except that the
-list-compact walk is hooked (it never returns on a live list).  Checks game.exe
+and requires each of them to be caught.  Two callees are hooked, so their own
+bodies are not run: the class picker FUN_004307a0 (the pick cases check what
+the wrappers pass it and that they return 1) and the list-compact walk
+FUN_00426cf0 (it does not return on a live list whose stores miss `obj + 8`;
+the relink cases check it is called once with the object pointer).  Checks game.exe
 only: d2d has no port of these SEVT.CPP helpers.
 
 The rows are table-driven: a row names the function and its kind, and the kind
@@ -123,7 +126,7 @@ class Rig:
         # The picker is hooked once, for the whole run: a second hook at the same
         # address would overwrite the jump with one to a slot the first call left.
         self.machine.hook(PICK_CALL, self.pick_seen, PICK_ARGS)
-        # The list-compact walk loops forever on a live list, so it is hooked
+        # The list-compact walk does not return on these live lists, so it is hooked
         # too: it logs its argument (the object pointer) and returns a random
         # value the caller discards.
         self.compacts = []                        # the callee's arguments in the last call
@@ -472,7 +475,7 @@ def run_pick(rig, row, inputs, mutation):
     return (got, rig.picks), (1, want)
 
 
-LIST_COMPACT_CALL = 0x426CF0           # the list-compact walk, hooked: loops on a live list
+LIST_COMPACT_CALL = 0x426CF0           # the list-compact walk, hooked: no return on a live list
 
 
 # The target the relink computes is an address built from its own inputs, and on

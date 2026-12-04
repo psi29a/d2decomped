@@ -15,10 +15,11 @@ V = w when nonzero else N+4, U = u when nonzero else N+4:
 * Phase A detaches V: if [V] is zero nothing happens; else with a = [V],
   b = [V+4], it stores a at ~b for negative b or at V + b - [a+4] otherwise,
   copies the two fields re-read from V into [a+4], and clears V.
-* Phase B runs on m: when m == 1 it copies U's two fields into V, stores V at
-  ~[U+4] (absolute) or at [U+4] plus one of two offsets — [N] when it is
-  non-negative, else U - [[U]+4] — and writes w over [U+4]; any other m takes
-  C = [U], copies C's fields into V, writes w to [C+4] and V to [U].
+* Phase B runs on m: when m == 1 it sets [V] = U (the pointer) and
+  [V+4] = [U+4], stores V at ~[U+4] (absolute) or at [U+4] plus one of two
+  offsets — [N] when it is non-negative, else U - [[U]+4] — and writes w over
+  [U+4]; any other m takes C = [U], sets [V] = C (the pointer) and
+  [V+4] = [C+4], writes w to [C+4] and V to [U].
 
 The return value is V on every path. The only caller is FUN_0040ff40 at
 0x40ffb0. The oracle lays all nodes and slots out in one allocation, passes the
