@@ -23,3 +23,16 @@ such Storm bit streams.
 | `FUN_0041d950` | `storm_bits_put` | `ECX` writer, value, n (`RET 8`): value goes in above the held bits (`SHL` by the count, mod 32), the count grows by n; then while 8 or more are held, the low byte is stored at `+8` when the room `+4` is non-zero (next byte + 1, room − 1), else dropped, and the bits shift down by 8 | no counterpart |
 | `FUN_0041d9a0` | `storm_bits_flush` | `ECX` writer: while bits are held, the low byte is stored as in `storm_bits_put` (dropped with no room), the bits shift down by 8 and the count goes down by 8 at most | no counterpart |
 | `FUN_0041da30` | `storm_bits_widths` | `EDX` selector, `ECX` byte out, `EAX` dword out, no stack arguments: 1 or 2 give 4 and 6, 3 gives 6 and 8, others (0 included) 5 and 7. Callers `FUN_0041e360`, `FUN_0041e3c0` | no counterpart |
+| `FUN_0041e9e0` | `storm_bits_take` | `ECX` reader, n, mask (`RET 8`): one 16-bit word goes in above the held bits (`SHL` by the count `+8`, mod 32) and the count grows by 16 while the count is at most n (`CMP` / `JA`), the pointer `+0` moving by 2 with it; the function then returns the held bits AND mask, taken before the shift, stores `held >> n` (mod 32) in `+4` and `count - n` in `+8`. XrefsTo: 0 (2026-12-04) | no counterpart |
+
+`FUN_0041e9e0` is `storm_bits_peek` and `storm_bits_skip` on the same record in
+one body, read from the local disassembly (0x41e9e0..0x41ea1d, 62 bytes, 22
+instructions) on 2026-12-04. Its own oracle is
+`tools/emu/storm_bits_take.py`, which runs the count against n over the small
+domain `0, 1, 15, 16, 17, 31, 32, 33` — both sides of the `JA` and the equality
+it drops through — then moves each of the held bits, the count, n and the mask
+to the 32-bit ends, and checks the returned EAX, the three record dwords, the
+nine dwords around the record, the source buffer, the two caller words, the
+words above the frame and EBX/ESI/EDI; `--mutation-check` catches 28 planted
+defects, including the inverted `JA`, a shift by n, a one-byte read and the
+masked value taken after the shift.
