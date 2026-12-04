@@ -159,6 +159,12 @@ A local game pauses while UI 0xb is up (menu.md).
     nothing, since d2d's mini map box never moves;
   - Run (`0x469000` / release `0x4691c0`): runs while held, back to a
     walk on release unless the toggle runs (C→S 0x53 / 0x54).
+  - Toggle Run (`0x469060`): flips the run toggle (`0x7a0660`,
+    `FUN_0044be80` / `FUN_0044be90`); Run's held key sets its own flag
+    (`0x7a065c`). A game's end writes the toggle to the registry's
+    "Always Run" (`FUN_0047e750`, from `FUN_00453de0`) and the next
+    game's start reads it back, 0 when there's none (`FUN_0047e720`, from
+    `FUN_00453d90`). d2d keeps it in d2d.cfg's `always_run`.
   - Stand Still (`0x469080`): a flag (`0x7a0664`). While it's held, a
     click on the ground uses the left skill there and doesn't step.
   - Clear Screen (`FUN_0044c6b0`): every closable panel and the automap

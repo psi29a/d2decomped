@@ -6,6 +6,7 @@
 #include "session.hpp"
 
 #include "common.hpp"
+#include "input/always_run.hpp"
 #include "internal.hpp"
 #include "panels/controls.hpp"
 #include "panels/mini_panel.hpp"
@@ -156,18 +157,26 @@ auto ClientSession::enter() -> void {
         light_quality.fps = 25;                   // a game's start sets 0x7a04a8 to 25 (lighting.md); the level carries over
         light_quality.frames = 0;
         light_quality.counting = false;
+        bool run_at_start = false;
         if (!cfg_file.empty()) {                  // FUN_004567f0: open unless the registry's "Mini Panel" reads nonzero
             d2d::userdir::Config cfg;
             d2d::userdir::load_cfg(cfg_file, cfg);
             mini.open = mini_panel::opens(cfg["mini_panel"]);
             life_text = cfg["show_hp_text"] == "1";   // FUN_004967f0: the registry's Show HP / MP Text
             mana_text = cfg["show_mp_text"] == "1";
+            run_at_start = always_run::runs(cfg["always_run"]);
         }
         game_menu.open = false;
         controls.open = false;
         tree_close_down = false;
         panel_tohit_class = panel_behit_class = 0x13;   // FUN_00467a00: a new game's
         world.enter(character);
+        // FUN_0047e720 (from the game's UI start, FUN_00453d90): the run toggle
+        // (0x7a0660) from the registry's "Always Run", 0 when there's none. A
+        // joined LAN game's player is the host's: it's told.
+        run_held = false;
+        hero.running = run_at_start;
+        if (lan_client) send(cmd::Run{ run_at_start });
         if (scene) load_keys();
         coop.clear();                             // a new game: its first player alone
         lead_colour = 0;
@@ -208,9 +217,12 @@ auto ClientSession::new_game() -> void {
         hand_items.clear();
     }
 
+// FUN_0047e750 (from the game's UI end, FUN_00453de0) writes the run toggle
+// to the registry's "Always Run" beside FUN_0047f130's "Mini Panel".
 auto ClientSession::game_ended() -> void {
-        if (!cfg_file.empty() && !d2d::userdir::save_cfg(cfg_file, { { "mini_panel", mini_panel::saved(game_menu.restore_mini) } }))
-            d2d::log::warn("d2d.cfg: mini_panel not saved");
+        if (!cfg_file.empty() && !d2d::userdir::save_cfg(cfg_file, { { "mini_panel", mini_panel::saved(game_menu.restore_mini) },
+                                                                     { "always_run", always_run::saved(view.running, run_held) } }))
+            d2d::log::warn("d2d.cfg: mini_panel and always_run not saved");
     }
 
 auto ClientSession::open_game_menu() -> void {

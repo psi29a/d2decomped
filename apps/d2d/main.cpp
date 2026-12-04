@@ -1851,7 +1851,7 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                                 session.hero.player.y = (net.self_y + 0.5f) / 5.f - float(here->world_y);
                                 session.publish();
                             }
-                            session.net_game->set_running(session.view.running);   // the host starts us walking
+                            session.net_game->set_running(session.view.running);   // the kept run toggle (enter, FUN_0047e720)
                         }
                     }
                 }
