@@ -10,6 +10,7 @@
 #include "internal.hpp"
 #include "items/items.hpp"
 #include "items/use_item.hpp"
+#include "near_players.hpp"
 #include "panels/controls.hpp"
 #include "panels/panels.hpp"
 #include "panels/party.hpp"
@@ -192,6 +193,23 @@ auto ClientSession::draw_view(std::vector<std::uint8_t>& framebuffer, std::vecto
         // The other units slide too, drawn at the blend (the party camera
         // and the lights read them there) and put back as the frame ends;
         // a jump (a teleport or level change) or an unmatched unit snaps.
+        // The client's own room lists (unit_filing), from the tick's positions: filed before the slide
+        // below moves the units, so each room change keeps the once-a-tick walk order.
+        std::vector<int> in_play;
+        if (view.level) {
+            for (const auto& [room_level, room] : d2d::game::near_rooms(*world.game_data, *view.level, unit.x, unit.y))
+                if (room_level == view.level) in_play.push_back(room);
+            if (view.level != unit_filing_level) { unit_filing.clear(); unit_filing_level = view.level; }
+            std::vector<client::UnitFiling::Unit> filing;
+            filing.reserve(view.others.size() + view.monsters.size() + view.pets.size() + view.party_pets.size() + 1);
+            const auto file = [&](int type, int id, const d2d::game::UnitState& filed) {
+                filing.push_back({ type, std::uint32_t(id), d2d::game::room_of(*view.level, filed.x, filed.y), filed.room_stamp });
+            };
+            for (const auto& other : view.others) file(0, int(other.id), other.unit);
+            for (const auto& monster : view.monsters) file(1, monster.id, monster.unit);
+            for (const auto& pet : client::near_pets(view)) file(1, pet.id, *pet.unit);
+            unit_filing.step(filing, in_play);
+        }
         const SlidGuard slid = g_unit_slide ? SlidGuard(slide_units(view, slide_from, blend)) : SlidGuard();
         if (!coop.empty()) {
             // Local co-op: the camera eases to the party's middle (one screen,
@@ -232,9 +250,6 @@ auto ClientSession::draw_view(std::vector<std::uint8_t>& framebuffer, std::vecto
             if (ground_arrival_level != view.level) { ground_arrival.clear(); ground_arrival_level = view.level; }
             std::vector<std::pair<int, int>> lying;
             for (const auto& item : view.ground) lying.emplace_back(item.id, d2d::game::room_of(*view.level, item.x, item.y));
-            std::vector<int> in_play;
-            for (const auto& [room_level, room] : d2d::game::near_rooms(*world.game_data, *view.level, unit.x, unit.y))
-                if (room_level == view.level) in_play.push_back(room);
             ground_arrival.step(lying, in_play);
             std::vector<std::uint32_t> arrival;
             for (const auto& item : view.ground) arrival.push_back(ground_arrival.of(item.id));

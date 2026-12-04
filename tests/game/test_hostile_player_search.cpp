@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // test-links: game d2gs
-// test-sources: apps/d2d/session/near_players.cpp
+// test-sources: apps/d2d/session/near_players.cpp apps/d2d/session/unit_filing.cpp
 // test-includes: apps/d2d
 // A SearchEnemyNear cast takes another player only when our relation node toward
 // it has the hostile bit 8 (FUN_00465c60 -> FUN_004dc440(..., 8)) and it is alive

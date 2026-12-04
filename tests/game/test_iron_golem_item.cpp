@@ -4,7 +4,7 @@
 // ground item of a metal base (Items bitfield1 & 2), identified; the do takes
 // it off the floor and the golem wears it (FUN_005606b0) before its stats
 // (FUN_005c50c0), so the item's damage and stats are the golem's. No metal
-// item at the spot: no golem. Synthetic rows: no game data.
+// item named (the cast's type-4 target, FUN_00553540): no golem. Synthetic rows: no game data.
 #include <cues.hpp>
 #include <d2s_items.hpp>
 #include <ds1.hpp>
@@ -64,7 +64,8 @@ int main() try {
     cap.item.identified = true;
     cap.x = cap.y = 12.1f;
     loot.ground = { std::move(cap) };
-    assert(fight.golem_item_at(12.1f, 12.1f) < 0);   // not metal
+    assert(fight.golem_ground_item(1) < 0);   // not metal
+    hero.cast_item = 1;
     fight.summon(skill, 1, 12.1f, 12.1f, 1000);
     assert(hero.pets.empty() && loot.ground.size() == 1);
 
@@ -74,7 +75,7 @@ int main() try {
     axe.item.identified = false;
     axe.x = axe.y = 14.1f;
     loot.ground.push_back(std::move(axe));
-    assert(fight.golem_item_at(14.1f, 14.1f) < 0);   // not identified
+    assert(fight.golem_ground_item(2) < 0);   // not identified
     loot.ground.back().item.identified = true;
     loot.ground.back().item.props.push_back({ d2d::d2s::kMaxDamage, 0, 3 });
     loot.ground.back().item.props.push_back({ d2d::d2s::kMaxLifePercent, 0, 20 });
@@ -84,8 +85,13 @@ int main() try {
     loot.ground.back().item.socketed = true;
     loot.ground.back().item.sockets = 1;
     loot.ground.back().item.socketed_items.push_back(std::move(jewel));
-    assert(fight.golem_item_at(14.1f, 14.1f) == 1);
-    fight.summon(skill, 1, 14.6f, 14.3f, 2000);                     // a cast beside it, on another subtile
+    assert(fight.golem_ground_item(2) == 1);
+    assert(fight.golem_ground_item(3) < 0);                          // no such unit (FUN_00553540 finds none)
+    hero.cast_item = -1;
+    fight.summon(skill, 1, 14.1f, 14.1f, 1500);                     // at the ground: no unit named, no golem
+    assert(hero.pets.empty() && loot.ground.size() == 2);
+    hero.cast_item = 2;
+    fight.summon(skill, 1, 14.6f, 14.3f, 2000);                     // the cast's target unit, wherever the click was
     assert(hero.pets.size() == 1 && loot.ground.size() == 1 && loot.ground[0].id == 1);   // the axe left the floor
     const auto& golem = hero.pets.front().monster;
     assert(golem.unit.x == 14.1f && golem.unit.y == 14.1f);          // made on the axe (FUN_005c5250)

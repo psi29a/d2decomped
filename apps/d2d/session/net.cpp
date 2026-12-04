@@ -246,6 +246,16 @@ auto ClientSession::send(const Command& command) -> void {
             const auto monster_target = use->unit >= 0 && use->unit_type == 1 ? net_monsters.find(std::uint32_t(use->unit)) : net_monsters.end();
             const auto player_target = use->unit >= 0 && use->unit_type == 0
                 ? std::ranges::find(view.others, std::uint32_t(use->unit), &View::OtherPlayer::id) : view.others.end();
+            // Our merc, by the host's id (net_overlay keeps it out of net_monsters, drawn as view.merc).
+            const bool merc_target = use->unit >= 0 && use->unit_type == 1 && view.merc && net_game->merc_id != 0
+                                     && std::uint32_t(use->unit) == net_game->merc_id;
+            // At the ground or an item nothing is cast here, so the charge is spent here (the monster
+            // path's local UseSkill spends it): the shown count drops and the picker drops the entry at 0.
+            const auto spend_charge = [&] {
+                if (use->item < 0) return;
+                for (const auto& entry : d2d::game::charged_skills(hero.character.items))
+                    if (entry.item == use->item && entry.skill == use->skill) { static_cast<void>(d2d::game::use_charge(hero.character.items, entry)); break; }
+            };
             std::uint32_t item = 0xffffffff;                // a charged entry's item, as the host knows it
             if (use->item >= 0) {
                 // No host id for it: nothing sent, or the host would cast the character's own
@@ -255,7 +265,15 @@ auto ClientSession::send(const Command& command) -> void {
                 item = net_game->host_item(*local);
                 if (item == 0) return;
             }
-            if (monster_target != net_monsters.end() || player_target != view.others.end()) {
+            // Iron Golem at a ground item: the host's id, type 4 (FUN_00467490 leaves the item the target);
+            // the host's do 57 takes it (FUN_005c32a0), nothing plays here.
+            if (use->unit >= 0 && use->unit_type == 4 && net_game->ground.contains(std::uint32_t(use->unit))) {
+                net_attack = -1;
+                net_game->skill_on(use->skill, use->left, 4, std::uint32_t(use->unit), item);
+                spend_charge();
+                return;
+            }
+            if (monster_target != net_monsters.end() || player_target != view.others.end() || merc_target) {
                 // The host drops a skill that comes mid-swing (FUN_0057edd0:
                 // modes A1 / A2 / SC / TH take one only once FUN_0057ed70 says
                 // the swing can end), so repeats are harmless; the same
@@ -266,7 +284,9 @@ auto ClientSession::send(const Command& command) -> void {
                 net_attack = use->unit;
                 net_attack_type = use->unit_type;
                 net_attack_skill = use->skill;
-                const UnitState& target_unit = monster_target != net_monsters.end() ? monster_target->second.unit : player_target->unit;
+                const UnitState& target_unit = monster_target != net_monsters.end() ? monster_target->second.unit
+                                               : merc_target                        ? view.merc->unit
+                                                                                    : player_target->unit;
                 if (melee) {
                     if (std::hypot(target_unit.x - hero.player.x, target_unit.y - hero.player.y) > 1.6f) net.send(cmd::Move{ target_unit.x, target_unit.y, use->left });
                     else world.display_swing(use->skill, target_unit.x, target_unit.y, world_ms);
@@ -279,11 +299,7 @@ auto ClientSession::send(const Command& command) -> void {
             net_game->skill_at(use->skill, use->left, subtile_x(use->x), subtile_y(use->y), item);
             // No mode plays here for it, so no local do: the client's guard as its do would have set it.
             if (const auto guard = world.fight.ground_cast_guard(use->skill, world_ms); guard > net_skill_guard) net_skill_guard = guard;
-            // At the ground nothing is cast here, so the charge is spent here (the monster path's
-            // local UseSkill spends it): the shown count drops and the picker drops the entry at 0.
-            if (use->item >= 0)
-                for (const auto& entry : d2d::game::charged_skills(hero.character.items))
-                    if (entry.item == use->item && entry.skill == use->skill) { (void)d2d::game::use_charge(hero.character.items, entry); break; }
+            spend_charge();
         } else if (const auto* pickup = std::get_if<cmd::Pickup>(&command)) {
             // A host item: the host takes it only within 5 subtiles and doesn't
             // walk us up for it (FUN_00548b00 case 4), so we walk there, it

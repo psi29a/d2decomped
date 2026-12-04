@@ -68,16 +68,17 @@ auto Fight::trap_shot(const d2d::rules::Skill& skill) const -> int {
         return -1;
     }
 
-auto Fight::cast_summon(int skill, float target_x, float target_y, std::uint32_t now_ms) -> bool {
+auto Fight::cast_summon(int skill, float target_x, float target_y, std::uint32_t now_ms, int item) -> bool {
         const auto* skill_row = game_data->skills.get(skill);
         if (!skill_row || dead() || actor->pmode >= 0 || !summon_skill(*skill_row)) return false;
         if (skill_row->target_corpse && corpse_near(target_x, target_y, skill_row->srvstfunc) < 0) return false;
-        if (skill_row->srvdofunc == ServerDoFunction::kIronGolem && golem_item_at(target_x, target_y) < 0) return false;   // start 20 (FUN_005c32a0)
+        if (skill_row->srvdofunc == ServerDoFunction::kIronGolem && golem_ground_item(item) < 0) return false;   // start 20 (FUN_005c32a0)
         if (ask(skill, now_ms) != skill) return false;
         const int lvl = cast_level(skill);
         pay(*skill_row, lvl);
         actor->swing_skill = skill;
         actor->cast_x = target_x; actor->cast_y = target_y;
+        actor->cast_item = item;
         actor->attack_mon = actor->attack_player = -1;
         turn_toward(target_x, target_y);
         set_pmode(kModeSC, now_ms);
@@ -108,24 +109,18 @@ auto Fight::corpse_near(float x, float y, d2d::rules::ServerStartFunction start)
         return best;
     }
 
-// Iron Golem's item (FUN_005c32a0, start 20 and do 57's check): a ground
-// item (type 4, mode 3) of a metal base (FUN_00629cc0: Items bitfield1 & 2),
-// identified (flag 0x10), at the cast's subtile, else the nearest within a
-// cell: its index in loot.ground, or -1.
-auto Fight::golem_item_at(float x, float y) const -> int {
-        if (loot.ground_level != level) return -1;
-        const auto subtile = [](float cells) { return int(std::floor(cells * 5)); };
-        int best = -1;
-        float best_distance = 1.f;
-        for (std::size_t i = 0; i < loot.ground.size(); ++i) {
-            const auto& lying = loot.ground[i];
-            const auto base = game_data->rules.item_base.find(lying.item.code);
-            // A ground item, held by none (rules::iron_golem_takes, FUN_005c32a0).
-            if (base == game_data->rules.item_base.end() || !d2d::rules::iron_golem_takes(4, 3, base->second.bitfield1, lying.item.identified ? 0x10 : 0, false)) continue;
-            if (subtile(lying.x) == subtile(x) && subtile(lying.y) == subtile(y)) return int(i);
-            if (const float distance = std::hypot(lying.x - x, lying.y - y); distance < best_distance) { best_distance = distance; best = int(i); }
-        }
-        return best;
+// Iron Golem's item (FUN_005c32a0, start 20 and do 57's check): the cast's
+// target unit (FUN_00553540, the command's type-4 id) is a ground item (type
+// 4, mode 3) of a metal base (FUN_00629cc0: Items bitfield1 & 2), identified
+// (flag 0x10), its stats owned by none (FUN_00625820): its index in
+// loot.ground, or -1. A cast at the ground names no unit, so none.
+auto Fight::golem_ground_item(int item) const -> int {
+        if (item < 0 || loot.ground_level != level) return -1;
+        const auto lying = std::ranges::find(loot.ground, item, &Loot::GroundItem::id);
+        if (lying == loot.ground.end()) return -1;
+        const auto base = game_data->rules.item_base.find(lying->item.code);
+        if (base == game_data->rules.item_base.end() || !d2d::rules::iron_golem_takes(4, 3, base->second.bitfield1, lying->item.identified ? 0x10 : 0, false)) return -1;
+        return int(lying - loot.ground.begin());
     }
 
 // The pet arrives (FUN_0056d940, FUN_005c49e0, FUN_005c4470): spawned
@@ -135,7 +130,7 @@ auto Fight::golem_item_at(float x, float y) const -> int {
 // the golems, the Decoy, the Valkyrie and the traps), with MonLvl's
 // defense and attack rating at it added (stats 31 / 19), life + calc1
 // %. Past petmax of its pettype the oldest goes. Iron Golem wears the
-// metal item it's cast at (golem_item_at). A skill by its name as the
+// metal item it's cast at (golem_ground_item). A skill by its name as the
 // tables write it (Fire Golem's sumskill says 'holy fire').
 
 // The skill's passive stats, aurastats and sumskills land on it as
@@ -181,7 +176,7 @@ auto Fight::summon(const d2d::rules::Skill& skill, int lvl, float x, float y, st
         // golem, the item off the floor (FUN_0061a270) and on it (FUN_005606b0 at its
         // type's body location), then its stats (FUN_005c50c0): summon_one.
         if (skill.srvdofunc == ServerDoFunction::kIronGolem) {
-            const int taken = golem_item_at(x, y);
+            const int taken = golem_ground_item(actor->cast_item);
             if (taken < 0) return;
             golem_item = loot.ground[std::size_t(taken)].item;
             x = loot.ground[std::size_t(taken)].x; y = loot.ground[std::size_t(taken)].y;   // on the item: FUN_0045adf0 / FUN_0045ae20 of it (0x5c535e..0x5c536f)

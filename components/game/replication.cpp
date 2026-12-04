@@ -60,7 +60,7 @@ std::vector<std::uint8_t> encode_view(const GameData& game_data, const View& vie
         if (view.merc) for (const auto& [merc_key, merc] : game_data.mercs) if (&merc.npc == view.merc->npc) merc_type = std::to_string(merc_key);
         chunk.u8(view.merc && !merc_type.empty());
         if (view.merc && !merc_type.empty()) {
-            chunk.str(merc_type).str(view.merc->mode); wire::unit(chunk, view.merc->unit); chunk.i32(view.merc->fhr); wire::one_shots(chunk, view.merc->one_shots);
+            chunk.str(merc_type).str(view.merc->mode); wire::unit(chunk, view.merc->unit); chunk.i32(view.merc->fhr).i32(view.merc->id).i32(view.merc->type); wire::one_shots(chunk, view.merc->one_shots);
             chunk.u16(int(view.merc->states.size()));
             for (const auto state : view.merc->states) chunk.str(state);
         }
@@ -108,7 +108,7 @@ std::vector<std::uint8_t> encode_view(const GameData& game_data, const View& vie
             chunk.u16(int(pets->size()));
             for (const auto& pet : *pets) {
                 wire::npc(chunk, pet.npc); wire::unit(chunk, pet.unit); chunk.str(pet.mode).str(pet.pettype).u8(pet.life); wire::one_shots(chunk, pet.one_shots);
-                chunk.i32(pet.fhr).i32(pet.id).u16(int(pet.states.size()));
+                chunk.i32(pet.fhr).i32(pet.id).u32(pet.owner).i32(pet.type).u16(int(pet.states.size()));
                 for (const auto state : pet.states) chunk.str(state);
             }
         }
@@ -312,11 +312,12 @@ bool apply_view(const GameData& game_data, std::span<const std::uint8_t> bytes, 
             const auto mode = wire::intern(input.str());
             const auto unit = wire::unit(input);
             const int fhr = i32();   // its faster hit recovery: its get-hit's drawn frames (session/view.cpp)
+            const int merc_id = i32(), merc_type = i32();
             auto shots = wire::one_shots(input);
             std::vector<std::string_view> states;
             for (int count = u16(); count > 0 && input.ok; --count) states.push_back(wire::intern(input.str()));
             if (const auto found = game_data.mercs.find(std::atoi(type.c_str())); found != game_data.mercs.end())
-                view.merc = View::Merc{ unit, &found->second.npc, mode, fhr, std::move(shots), std::move(states) };
+                view.merc = View::Merc{ unit, &found->second.npc, mode, fhr, std::move(shots), std::move(states), merc_id, merc_type };
         }
         view.merc_sheet.reset();
         if (byte()) {
@@ -376,9 +377,11 @@ bool apply_view(const GameData& game_data, std::span<const std::uint8_t> bytes, 
                 auto shots = wire::one_shots(input);
                 const int fhr = i32();
                 const int id = i32();
+                const auto owner = input.get<std::uint32_t>();
+                const int type = i32();
                 std::vector<std::string_view> states;
                 for (int states_left = u16(); states_left > 0 && input.ok; --states_left) states.push_back(wire::intern(input.str()));
-                pets->push_back({ std::move(npc), unit, mode, pettype, life, std::move(shots), fhr, std::move(states), id });
+                pets->push_back({ std::move(npc), unit, mode, pettype, life, std::move(shots), fhr, std::move(states), id, owner, type });
             }
         }
         view.others.clear();
