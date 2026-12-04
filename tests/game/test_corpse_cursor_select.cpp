@@ -64,6 +64,16 @@ int main() try {
     skill.select_proc = 5;   // Find Item's
     assert(d2d::client::corpse_cursor_takes(&skill, nullptr, corpse, type, false));
 
+    skill.select_proc = 4;   // 0x464280: proc 1 and MonStats2 soft (FUN_00621f60)
+    assert(!d2d::client::corpse_cursor_takes(&skill, nullptr, corpse, type, false));
+    type.soft = true;
+    assert(d2d::client::corpse_cursor_takes(&skill, nullptr, corpse, type, false));
+    skill.select_proc = 6;   // 0x464290: the same
+    assert(d2d::client::corpse_cursor_takes(&skill, nullptr, corpse, type, false));
+    type.soft = false;
+    assert(!d2d::client::corpse_cursor_takes(&skill, nullptr, corpse, type, false));
+    skill.select_proc = 5;
+
     corpse.corpse_used = true;
     assert(!d2d::client::corpse_cursor_takes(&skill, nullptr, corpse, type, false));
     std::puts("OK: corpse cursor selection matches FUN_00464310's player SelectProcs");

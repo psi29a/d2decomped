@@ -27,9 +27,7 @@ bool corpse_cursor_takes(const d2d::rules::Skill* left, const d2d::rules::Skill*
                 && corpse.boss != d2d::rules::Boss::champion
                 && corpse.boss != d2d::rules::Boss::unique
                 && corpse.boss != d2d::rules::Boss::superunique;
-        // Procs 4 and 6 additionally need MonStats2 soft, which d2d does not
-        // retain; keep their traced common gate and narrow the caller's gap.
-        if (proc == 4 || proc == 6) return corpse_sel;
+        if (proc == 4 || proc == 6) return corpse_sel && type.soft;   // 0x464280 / 0x464290: MonStats2 soft (FUN_00621f60)
         return false;
     };
     return proc_takes(left) || proc_takes(right);
