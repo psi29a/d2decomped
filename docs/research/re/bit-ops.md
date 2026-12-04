@@ -12,6 +12,7 @@ tracing agent chose; `bits_set` and `bits_clear` are the rows already in
 
 ```sh
 cd tools/emu && .venv/bin/python bits_toggle.py --exe /path/to/game.exe --mutation-check
+cd tools/emu && .venv/bin/python bits_and_or.py --exe /path/to/game.exe --mutation-check
 ```
 
 d2d has no counterpart of the rows below (its bit stream port is
@@ -22,6 +23,7 @@ d2d has no counterpart of the rows below (its bit stream port is
 | `FUN_00410B10` | `bits_set` | ORs byte `arg1[n >> 3]` with `0x6ce268[n & 7]` (`names.tsv`).  Callers `FUN_00572360`, `FUN_00572420`, `FUN_0065C360`, `FUN_0065C4D0`, `FUN_006BD780` (`game-calls.tsv`, 2026-12-04) | no counterpart |
 | `FUN_00410B50` | `bits_clear` | ANDs byte `arg1[n >> 3]` with `0x6ce2e8[n & 7]`, the complement table (`names.tsv`).  Callers `FUN_005724C0`, `FUN_0065C3A0`, `FUN_0065C3E0`, `FUN_0065C4D0`, `FUN_006BD780` (`game-calls.tsv`, 2026-12-04) | no counterpart |
 | `FUN_00410B70` | `bits_toggle` | cdecl, two stack arguments (byte address, index): XORs byte `address + (index >> 3)` with the table byte `0x6ce268[index & 7]`, returns that mask, `ret 8`.  XrefsTo: 0 (2026-12-04) | no counterpart |
+| `FUN_00410B90` | `bits_and` | cdecl, four stack arguments (first source, second source, destination, count): `dst[i] = a[i] AND b[i]` for `i < ceil(count / 8)`, the first `4 * trunc(ceil(count / 8) / 4)` bytes as dwords and the left bytes one by one; the fourth argument slot is overwritten with `trunc((count + 7) / 8)`; `ret 0x10`.  XrefsTo: 0 (2026-12-04) | no counterpart |
 
 ## The disassembly of `FUN_00410B70`
 
@@ -80,3 +82,140 @@ shifted by 2, taken unsigned, moved by one, folded with the incoming ECX or EBX,
 OR/AND/store/add instead of XOR, the write dropped, a second byte written, a
 guard block touched, three wrong return values, the frame not popped, a plain
 `ret`) and each of them is caught.
+
+## The disassembly of `FUN_00410B90`
+
+```text
+00410b90  PUSH EBP
+00410b91  MOV EBP,ESP
+00410b93  PUSH ECX
+00410b94  MOV EAX,dword ptr [EBP + 0x14]
+00410b97  ADD EAX,0x7
+00410b9a  CDQ
+00410b9b  AND EDX,0x7
+00410b9e  ADD EAX,EDX
+00410ba0  MOV ECX,EAX
+00410ba2  SAR ECX,0x3
+00410ba5  MOV EAX,ECX
+00410ba7  CDQ
+00410ba8  AND EDX,0x3
+00410bab  ADD EAX,EDX
+00410bad  MOV EDX,dword ptr [EBP + 0xc]
+00410bb0  SAR EAX,0x2
+00410bb3  PUSH EBX
+00410bb4  MOV EBX,dword ptr [EBP + 0x8]
+00410bb7  ADD EAX,EAX
+00410bb9  PUSH ESI
+00410bba  ADD EAX,EAX
+00410bbc  XOR ESI,ESI
+00410bbe  TEST EAX,EAX
+00410bc0  PUSH EDI
+00410bc1  MOV EDI,dword ptr [EBP + 0x10]
+00410bc4  MOV dword ptr [EBP + 0x14],ECX
+00410bc7  JLE 0x00410c02
+00410bc9  LEA ECX,[EAX + -0x1]
+00410bcc  SUB EBX,EDX
+00410bce  SHR ECX,0x2
+00410bd1  SUB EDI,EDX
+00410bd3  ADD ECX,0x1
+00410bd6  MOV dword ptr [EBP + -0x4],EBX
+00410bd9  LEA ESI,[ECX*0x4 + 0x0]
+00410be0  JMP 0x00410be5
+00410be2  MOV EBX,dword ptr [EBP + -0x4]
+00410be5  MOV EBX,dword ptr [EBX + EDX*0x1]
+00410be8  AND EBX,dword ptr [EDX]
+00410bea  ADD EDX,0x4
+00410bed  SUB ECX,0x1
+00410bf0  MOV dword ptr [EDI + EDX*0x1 + -0x4],EBX
+00410bf4  JNZ 0x00410be2
+00410bf6  MOV ECX,dword ptr [EBP + 0x14]
+00410bf9  MOV EDI,dword ptr [EBP + 0x10]
+00410bfc  MOV EDX,dword ptr [EBP + 0xc]
+00410bff  MOV EBX,dword ptr [EBP + 0x8]
+00410c02  SUB ECX,EAX
+00410c04  SUB ECX,0x1
+00410c07  JZ 0x00410c2b
+00410c09  SUB ECX,0x1
+00410c0c  JZ 0x00410c1f
+00410c0e  SUB ECX,0x1
+00410c11  JNZ 0x00410c34
+00410c13  MOV AL,byte ptr [ESI + EBX*0x1 + 0x2]
+00410c17  AND AL,byte ptr [ESI + EDX*0x1 + 0x2]
+00410c1b  MOV byte ptr [ESI + EDI*0x1 + 0x2],AL
+00410c1f  MOV CL,byte ptr [ESI + EBX*0x1 + 0x1]
+00410c23  AND CL,byte ptr [ESI + EDX*0x1 + 0x1]
+00410c27  MOV byte ptr [ESI + EDI*0x1 + 0x1],CL
+00410c2b  MOV AL,byte ptr [ESI + EBX*0x1]
+00410c2e  AND AL,byte ptr [ESI + EDX*0x1]
+00410c31  MOV byte ptr [ESI + EDI*0x1],AL
+00410c34  POP EDI
+00410c35  POP ESI
+00410c36  POP EBX
+00410c37  MOV ESP,EBP
+00410c39  POP EBP
+00410c3a  RET 0x10
+```
+
+The four stack arguments are `a` (`[EBP+8]`, into EBX), `b` (`[EBP+0xc]`, into
+EDX), the destination `dst` (`[EBP+0x10]`, into EDI) and the count (`[EBP+0x14]`).
+`PUSH ECX` saves the incoming ECX, which is read nowhere; the slot it lands in,
+`[EBP-4]`, later holds the difference `a - b`.
+
+The count is turned into two numbers with the MSVC signed-division pattern
+(`CDQ` / `AND` / `ADD` / `SAR`, which divides towards zero):
+
+```text
+qw  = trunc((count + 7) / 8)      # ADD EAX,7 then SAR ECX,3   (0x410b94..0x410ba2)
+dw  = trunc(qw / 4)               # CDQ/AND 3/ADD/SAR EAX,2    (0x410ba5..0x410bb0)
+4*dw = the bytes the dword loop covers                              (0x410bb7..0x410bba)
+```
+
+`MOV dword ptr [EBP+0x14],ECX` (`0x410bc4`) runs on the way out of that
+prologue and overwrites the caller's count argument with `qw`.
+
+`TEST EAX,EAX; JLE 0x410c02` skips the dword loop when `4*dw` is not positive.
+The loop sets EBX to `a - b`, EDI to `dst - b` and ESI to `4*dw`, then repeats
+`MOV EBX,[EBX+EDX]` / `AND EBX,[EDX]` / `ADD EDX,4` / `SUB ECX,1` /
+`MOV [EDI+EDX-4],EBX`: with EDX starting at `b` that reads the dword at `a + 4i`
+and the dword at `b + 4i` and stores their AND at `dst + 4i`, `i` below `dw`.
+
+The tail then reloads `qw`, `dst`, `b` and `a` (`0x410bf6..0x410bff`) and
+switches on `rem = qw - 4*dw` (`0x410c02..0x410c11`): `rem` 1 runs the triple at
+`ESI+0`, `rem` 2 the triples at `ESI+1` and `ESI+0`, `rem` 3 the triples at
+`ESI+2`, `ESI+1` and `ESI+0`, and any other value (`rem` 0 and the negative
+remainders a negative `qw` gives) goes straight to the epilogue.  Each triple is
+`MOV AL,[ESI+EBX+k]` / `AND AL,[ESI+EDX+k]` / `MOV [ESI+EDI+k],AL`, the same
+AND of the two sources into the destination, one byte at a time.
+
+So `dst[i] = a[i] AND b[i]` for `i < qw`, and `qw = ceil(count / 8)` when
+`count >= 0`; a negative `qw` writes nothing (`4*dw <= 0` and `rem <= 0`).
+Neither source is written.  EAX at the `ret` is `4*dw` with its low byte replaced
+by the byte stored at offset `4*dw` when the tail ran, and plain `4*dw` when it
+did not; `POP` the three registers, `MOV ESP,EBP`, `POP EBP`, `RET 0x10` leave
+ESP 20 bytes above the entry ESP.
+
+## The oracle
+
+`tools/emu/bits_and_or.py` runs game.exe's own code (a leaf: no hook) and
+compares it with a Python model written from the disassembly above.  Each case
+fills three 512-byte buffers from a fill byte, puts a 16-byte guard after the
+destination and a 32-byte block above the four arguments, calls the function with
+junk in ECX, EAX, EBX, ESI and EDI, and compares the three buffers, the guard,
+the three pointer slots (which must still hold the pointers), the count slot, the
+block above the arguments, the returned EAX, the ESP after the `ret` and
+EIP == `emu.RET_MAGIC`.
+
+The fixed cases list the counts `0, 1, 8, 9, 16, 17, 24, 25, 32, 33, 40, 41, 48,
+49, 56, 57, 64, 65, 1025, 4096` — both sides of the `JLE` (24 vs 25), of each
+remainder arm (32/33, 40/41, 48/49, 56/57) and the whole buffer (4096) — and the
+counts whose `count + 7` is negative or wraps (`-1, -8, -9, -33, -40,
+0x7ffffff9, 0x80000000, 0x7fffffff`), which write nothing.  The count stays
+within 4096 bits: a bigger positive count makes `qw` run past the buffers and
+past the mapped heap.  `--mutation-check` plants 23 defects in the model (the
+twin's OR instead of AND, the wrong `+7`, floor instead of trunc, the wrong
+shift, the count taken unsigned, the dword loop dropped or floored, the tail
+dropped, moved by one or made four bytes, the first source read one byte late,
+the destination replaced by the first argument, three wrong return values, the
+count slot left, given `dw` or given the byte count, a guard written, a pointer
+slot written, the caller's frame written, the frame not popped, a plain `ret`)
+and each of them is caught.
