@@ -156,6 +156,7 @@ struct Fight {
             d2d::rules::Taken taken;
             int striker = -1;
             std::optional<std::pair<float, float>> knocked_from;
+            int stun_ticks = 0;                // a Stun's or Smite's (EType stun: FUN_0057aae0 on the struck unit)
         };
         std::vector<PlayerBlow> player_blows;
         // What another player's pets did to it since its last frame, their owner hostile to it (pets_turn): each pet's

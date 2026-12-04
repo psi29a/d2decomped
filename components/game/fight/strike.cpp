@@ -1611,6 +1611,7 @@ auto Fight::land_on_player(Hero& struck, const d2d::rules::Blow& blow) -> bool {
         if (!blow.hit && !blow.blocked) return false;
         auto& landed = struck.player_blows.emplace_back(taken_of(blow), actor->id);
         if (blow.hit && blow.knockback) landed.knocked_from = std::pair{ float(actor->player.x), float(actor->player.y) };   // FUN_0057cee0's flag 8 (Smite, Charge)
+        if (blow.hit) landed.stun_ticks = blow.stun_ticks;
         if (!blow.hit) return false;
         using namespace d2d::d2s;
         auto& life = actor->character.stats.values[kLife];
