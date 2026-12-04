@@ -705,6 +705,12 @@ auto Fight::prg(const d2d::rules::Skill& skill, ServerDoFunction func, int count
                     && d2d::rules::area_reach(monsters[i].unit.x.subtile() - center_x, monsters[i].unit.y.subtile() - center_y, area_radius)
                     && aura_takes(skill, monsters[i], actor->player.x, actor->player.y, false))
                     land(i, d2d::rules::missile_blow(damage, target_of(i, true, now_ms), pierce, seed, { .hit = true }, &roll), true, now_ms, player_foe_id());
+            // The walk takes every unit type its filter does: a player hostile to the caster too (FUN_0057c6c0 by the
+            // relation bit 8, may_strike), the same record, after the monsters here as the other area walks.
+            for (Hero* other : heroes)
+                if (may_strike(*other) && d2d::rules::area_reach(other->player.x.subtile() - center_x, other->player.y.subtile() - center_y, area_radius)
+                    && player_takes(skill.aura_filter, other->player.x, other->player.y, false, false, actor->player.x, actor->player.y))
+                    land_on_player(*other, d2d::rules::missile_blow(damage, player_struck(*other), pierce, seed, { .hit = true }, &roll));
             return;
         }
         // Do 39 (FUN_005d3f90) steps the caster's seed first thing and draws its tries on {that low, 666}.
