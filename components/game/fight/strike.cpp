@@ -1629,7 +1629,7 @@ auto Fight::land_on_player(Hero& struck, const d2d::rules::Blow& blow) -> bool {
 // - Clay Golem's item_slow (FUN_005c0310) slows a player at most 50 (0x5c034d), state 0x18 for 0x2ee frames
 //   (0x5c0400) through FUN_0056e970: one already on only runs longer, its velocity cut kept, its rates anew.
 // - The player's thorns come back on the pet, as on a monster that strikes them (monster_update): flat, plus
-//   lightning less the pet's resistance, plus the % of the blow's damage.
+//   lightning less the pet's resistance; Thorns' % of the blow's physical a record of its own.
 auto Fight::pet_hits_player(Pet& pet, Hero& struck, const d2d::rules::Blow& blow, std::uint32_t now_ms, bool melee) -> bool {
         if (!blow.hit && !blow.blocked) return false;
         const auto taken = taken_of(blow);
@@ -1644,8 +1644,14 @@ auto Fight::pet_hits_player(Pet& pet, Hero& struck, const d2d::rules::Blow& blow
             struck.slow_until = now_ms + std::uint32_t(d2d::rules::kClaySlowFrames) * 40;
         }
         const auto& thorny = struck.player_combat;
-        const int thorns = thorny.thorns + d2d::rules::resisted(thorny.thorns_light, pet.monster.target(*game_data).res[3]) + taken.damage * thorny.thorns_pct / 100;
+        const int thorns = thorny.thorns + d2d::rules::resisted(thorny.thorns_light, pet.monster.target(*game_data).res[3]);
         if (thorns > 0) pet_hurt(pet, thorns, now_ms, 0, false, 0);
+        // Thorns' percent (FUN_005d10c0): of the hit's physical (+8), resisted on the pet (FUN_0057c1e0, res[0]).
+        // ponytail: the player's absorbs come off +8 first in game.exe (FUN_0057c1e0's event 0xb), not here.
+        if (const auto back = d2d::rules::thorns_back_fine(taken.physical_fine, thorny.thorns_pct, false)) {
+            const int fine = std::max(d2d::rules::resisted_fine(*back, std::max(pet.monster.target(*game_data).res[0], -100)), 0);
+            pet_hurt(pet, fine >> 8, now_ms, 0, false, fine & 255);
+        }
         return true;
     }
 
