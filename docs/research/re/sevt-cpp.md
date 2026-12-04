@@ -19,17 +19,17 @@ descriptive, chosen by the agent that traced them, not game symbols.
 |---|---|---|---|
 | `FUN_00426ae0` | `sevt_arg_or_ecx4` | stdcall `ret 0x4`: one stack argument and a register in ECX; returns the argument when it is non-zero, else ECX + 4 (`MOV EAX,[EBP+0x8]`; `TEST EAX,EAX`; `JNE` over `LEA EAX,[ECX+0x4]`). No callers in the image (XrefsTo: 0) | no counterpart |
 | `FUN_00426bb0` | `sevt_read_pos` | stdcall `ret 0x4`: one stack argument and a register in ECX; let base be the argument when it is non-zero, else ECX + 4; returns the dword at `base + 4` when it is positive as a signed value, else 0 (`SETLE CL; SUB ECX,1; AND EAX,ECX`). No callers in the image (XrefsTo: 0) | no counterpart |
-| `FUN_00426cf0` | `sevt_list_compact` | one argument in ECX (a Storm intrusive-list object); the head is at `+8`, each node keeps its previous link at `+0` and its offset at `+4`. Walks the list: for each node whose previous link is non-zero it computes a target (`off + (node - elem[4])` when `off` is signed-positive, else `~off`), writes the previous link into the target, sets `elem[4] = off`, and zeroes the node's two link fields; a non-positive head returns unchanged, and a zero previous link loops back to the head read without changing anything (the function never returns in that case). Two call sites: `0x426d33` inside `FUN_00426d30` and `0x6cb385` (global `0x7088e8`) (sevt-cpp.md) | no counterpart |
-| `FUN_00426d30` | `sevt_list_compact_relink` | No arguments, no frame, no return value: the list object pointer is in ECX. Calls `FUN_00426cf0(ECX)` (the list-compact walk, which the oracle hooks because it loops forever on a live list), then reloads ESI from `[obj + 4]` (the previous link); when that link is zero it returns unchanged, else it computes a target (`[obj + 8] + (obj + 4) - [esi + 4]` when `[obj + 8]` is signed-positive, else `~[obj + 8]`), writes the previous link at that target, writes `[obj + 8]` into `[esi + 4]`, and zeroes `[obj + 4]` and `[obj + 8]`. EAX at the `RET` is `obj + 4` (the `LEA`), whatever the callee returned. No callers in the image (XrefsTo: 0) | no counterpart |
+| `FUN_00426cf0` | `sevt_list_compact` | one argument in ECX (a Storm intrusive-list object); the head is at `+8`, each node keeps its previous link at `+0` and its offset at `+4`. Walks the list: for each node whose previous link is non-zero it computes a target (`off + (node - elem[4])` when `off` is non-negative (signed), else `~off`), writes the previous link into the target, sets `elem[4] = off`, and zeroes the node's two link fields; a non-positive head returns unchanged, and a zero previous link loops back to the head read without changing anything (the function never returns in that case). Two call sites: `0x426d33` inside `FUN_00426d30` and `0x6cb385` (global `0x7088e8`) (sevt-cpp.md) | no counterpart |
+| `FUN_00426d30` | `sevt_list_compact_relink` | No arguments, no frame, no return value: the list object pointer is in ECX. Calls `FUN_00426cf0(ECX)` (the list-compact walk, which the oracle hooks because it loops forever on a live list), then reloads ESI from `[obj + 4]` (the previous link); when that link is zero it returns unchanged, else it computes a target (`[obj + 8] + (obj + 4) - [esi + 4]` when `[obj + 8]` is non-negative (signed), else `~[obj + 8]`), writes the previous link at that target, writes `[obj + 8]` into `[esi + 4]`, and zeroes `[obj + 4]` and `[obj + 8]`. EAX at the `RET` is `obj + 4` (the `LEA`), whatever the callee returned. No callers in the image (XrefsTo: 0) | no counterpart |
 | `FUN_0042e600` | `sevt_word_store` | stdcall `ret 0x4`: one stack argument and a pointer in ECX; stores the low 16 bits of the argument into `*ECX` (`MOV CX,word ptr [EBP+0x8]`; `MOV word ptr [EAX],CX`). The return value is not set. No callers in the image (XrefsTo: 0) | no counterpart |
 | `FUN_0042e650` | `sevt_table_store` | stdcall `ret 0x4`: one stack argument (the destination pointer) and a source word at `*ECX`; when that word is below 0x100, stores the table word at `0x730578 + 2 * word` into `*arg`, otherwise stores the source word itself (`CMP AX,0x100; JAE`; `MOVZX EAX,AX` / `MOVZX ECX,[EAX*2+0x730578]`; `MOV EAX,[EBP+0x8]`; `MOV word ptr [EAX],CX`). No callers in the image (XrefsTo: 0) | no counterpart |
 | `FUN_0042fa20` | `sevt_connect_aborted_set` | No arguments, no frame, no lock: `MOV dword ptr [0x0077932c],0; RET`; zeroes the global that `FUN_0042fa30` reads. One call site: `0x43bfb0` inside `FUN_0043bf60` | no counterpart |
 | `FUN_0042fa30` | `sevt_connect_aborted_get` | No arguments, no frame, no lock: `MOV EAX,[0x0077932c]; RET`; returns the dword at `0x77932c`. Two call sites: `0x43b85f` (the `ret 4` routine at `0x43b850`, which tests the result with `TEST EAX,EAX; JNE`) and `0x43c053` (inside `FUN_0043bf60`) | no counterpart |
 | `FUN_004303e0` | `sevt_is_cr_lf` | stdcall `ret 0x4`: one stack argument read as a 16-bit word (`MOV AX,[EBP+0x8]`); returns 1 when it is 0x0d or 0x0a (`CMP AX,0xd; JE`; `CMP AX,0xa; JE`; the targets do `MOV AL,1`), else `XOR AL,AL`. Only AL is written, so the rest of EAX is not defined by the function. No callers in the image (XrefsTo: 0) | no counterpart |
-| `FUN_00430840` | `sevt_pick_sorceress` | stdcall `ret 0x4`: one stack argument (the record), a pointer. `MOV EAX,[EBP+0x8]; MOV ECX,[EAX+0xc]; PUSH 0x140b; PUSH 0xfaa; MOV EDX,0x1; CALL 0x4307a0; MOV EAX,1`. Passes the class index 1, the record's `+0xc` field in ECX, the name id 0xfaa and the description id 0x140b to `FUN_004307a0`, then returns 1. Its 38 bytes differ from `FUN_00430920`'s in five byte positions: one byte of each pushed id, one byte of the EDX immediate, and two bytes of the `CALL`'s relative offset. No callers in the image (XrefsTo: 0) | no counterpart |
-| `FUN_00430920` | `sevt_pick_necromancer` | stdcall `ret 0x4`, the same shape as `FUN_00430840` with the class index 2, the name id 0xfa9 and the description id 0x1409. No callers in the image (XrefsTo: 0) | no counterpart |
-| `FUN_00430950` | `sevt_pick_barbarian` | stdcall `ret 0x4`, the same shape with the class index 4, the name id 0xfa7 and the description id 0x140a. No callers in the image (XrefsTo: 0) | no counterpart |
-| `FUN_00430980` | `sevt_pick_paladin` | stdcall `ret 0x4`, the same shape with the class index 3, the name id 0xfa8 and the description id 0x140c. No callers in the image (XrefsTo: 0) | no counterpart |
+| `FUN_00430840` | `sevt_pick_sorceress` | stdcall `ret 0x4`: one stack argument (the record), a pointer. `MOV EAX,[EBP+0x8]; MOV ECX,[EAX+0xc]; PUSH 0x140b; PUSH 0xfaa; MOV EDX,0x1; CALL 0x4307a0; MOV EAX,1`. Passes the class index 1, the record's `+0xc` field in ECX, the name id 0xfaa and the description id 0x140b to `FUN_004307a0`, then returns 1. Its 38 bytes differ from `FUN_00430920`'s in five byte positions: one byte of each pushed id, one byte of the EDX immediate, and two bytes of the `CALL`'s relative offset. No call sites; the address is the callback dword (+0x28) of the 0x30-byte char-create control records at `0x70af60` and `0x70aff0` (char-create-table.md) | no counterpart |
+| `FUN_00430920` | `sevt_pick_necromancer` | stdcall `ret 0x4`, the same shape as `FUN_00430840` with the class index 2, the name id 0xfa9 and the description id 0x1409. No call sites; the address is the callback dword (+0x28) of the 0x30-byte char-create control records at `0x70af00` and `0x70afc0` (char-create-table.md) | no counterpart |
+| `FUN_00430950` | `sevt_pick_barbarian` | stdcall `ret 0x4`, the same shape with the class index 4, the name id 0xfa7 and the description id 0x140a. No call sites; the address is the callback dword (+0x28) of the 0x30-byte char-create control record at `0x70af30` (char-create-table.md) | no counterpart |
+| `FUN_00430980` | `sevt_pick_paladin` | stdcall `ret 0x4`, the same shape with the class index 3, the name id 0xfa8 and the description id 0x140c. No call sites; the address is the callback dword (+0x28) of the 0x30-byte char-create control records at `0x70af90` and `0x70b020` (char-create-table.md) | no counterpart |
 
 ## `FUN_00426ae0` (`sevt_arg_or_ecx4`)
 
@@ -77,7 +77,7 @@ it is non-positive (signed) the function returns.  Otherwise it reads the node's
 previous link; when that is zero it loops back (the head is unchanged, so a live
 list with a zero previous link loops).  Otherwise it reads the node's offset and
 computes a target: `offset + (node - elem[4])` when the offset is
-signed-positive, else `~offset` (`node` is the head pointer, `elem` the previous
+non-negative (signed), else `~offset` (`node` is the head pointer, `elem` the previous
 link).  It then writes the previous link into the target, sets `elem[4] = offset`,
 and zeroes the node's two link fields, and loops back.  The walk re-reads `obj+8` each pass and leaves it
 unchanged, so a live list loops; the oracle budgets exactly one iteration and
@@ -99,7 +99,7 @@ are caught.
 
 ## `FUN_00426d30` (`sevt_list_compact_relink`)
 
-Eighteen instructions: `PUSH ESI; MOV ESI,ECX; CALL 0x426cf0; LEA EAX,[ESI+0x4];
+Twenty-three instructions: `PUSH ESI; MOV ESI,ECX; CALL 0x426cf0; LEA EAX,[ESI+0x4];
 MOV ESI,[EAX]; TEST ESI,ESI; JZ 0x426d6a; MOV EDX,[EAX+0x4]; TEST EDX,EDX;
 JGE 0x426d4c; NOT EDX; JMP 0x426d53; MOV ECX,EAX; SUB ECX,[ESI+0x4]; ADD EDX,ECX;
 MOV [EDX],ESI; MOV ECX,[EAX]; MOV EDX,[EAX+0x4]; MOV [ECX+0x4],EDX; MOV [EAX],0;
@@ -107,7 +107,7 @@ MOV [EAX+0x4],0; POP ESI; RET`.  The list object pointer is in ECX.  The functio
 calls the list-compact walk `FUN_00426cf0(ECX)`, then reloads ESI from `[obj+4]`
 (the previous link).  When that link is zero it jumps to the epilogue and returns
 without touching the object.  Otherwise it computes a target: `[obj+8] + (obj+4) -
-[esi+4]` when `[obj+8]` is signed-positive, else `~[obj+8]` (`NOT EDX`).  It
+[esi+4]` when `[obj+8]` is non-negative (signed), else `~[obj+8]` (`NOT EDX`).  It
 writes the previous link into the target, then writes `[obj+8]` into
 `[esi+4]`, and zeroes both `[obj+4]` and `[obj+8]`.  EAX at the `RET` is `obj+4`
 (the `LEA`), whatever the callee returned.  No callers in the image (XrefsTo: 0).
@@ -121,7 +121,7 @@ object with a previous link at `+4` and a head at `+8`, and picks the link's `+4
 The case compares six observables with the model: EAX, the logged call, the two
 object fields, the dword at the target (the previous link), and the dword at
 `[link + 4]` (the old head).  The fixed cases take the head boundaries 0, 1 and
-0x7fffffff on the signed-positive arm and the complement of a scratch address on
+0x7fffffff on the non-negative (signed) arm and the complement of a scratch address on
 the signed-negative arm, each with a zero previous link and with a non-zero one;
 the random cases draw one of the two arms the same way.  Seven planted mutants
 are caught: `always_zero` (zeroes the fields on the zero-link arm too),
