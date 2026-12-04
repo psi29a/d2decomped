@@ -74,6 +74,7 @@ import os
 import random
 from pathlib import Path
 
+from unicorn import UC_PROT_ALL, UcError
 from unicorn.x86_const import UC_X86_REG_ECX, UC_X86_REG_EDX, UC_X86_REG_EIP, UC_X86_REG_ESP
 
 import emu
@@ -106,7 +107,8 @@ MUTS = {
     "read_pos": ("wrong_offset", "no_pos", "wrong_base", "always_zero"),
     "table_store": ("wrong_ptr", "no_table", "high_path_zero", "always_zero", "wide_store"),
     "pick": ("wrong_field", "wrong_name_id", "wrong_desc_id", "wrong_class", "always_one"),
-    "list_compact": ("always_zero",),
+    "list_compact": ("always_zero", "store_skipped", "wrong_sign", "no_not",
+                     "old_head_not_stored", "fields_not_zeroed", "sign_threshold"),
 }
 
 
@@ -126,6 +128,7 @@ class Rig:
         # value the caller discards.
         self.compacts = []                        # the callee's arguments in the last call
         self.machine.hook(LIST_COMPACT_CALL, self.compact_seen, 0)
+        self.pages = set()                        # the pages list_dword maps on demand
 
     def run(self, address, pops, ecx=0, *args, eax=None):
         """Call the function; require EIP at the return sentinel and the stack
@@ -472,69 +475,131 @@ def run_pick(rig, row, inputs, mutation):
 LIST_COMPACT_CALL = 0x426CF0           # the list-compact walk, hooked: loops on a live list
 
 
+# The target the relink computes is an address built from its own inputs, and on
+# the signed-negative arm it is ~head, which no mapped page holds by chance.  One
+# scratch page is mapped and each case aims its target inside it, so the store is
+# observable and mapped on both arms: the negative arm takes head = ~target, the
+# positive arm takes [link + 4] = (obj + 4) + head - target.  A planted defect
+# that moves the target reads its dword from a page mapped on demand.
+LIST_SCRATCH = 0x10000000               # the scratch page the targets land in
+LIST_SCRATCH_SIZE = 0x1000
+
+
+def list_target(head, obj, field, arm=None):
+    """The target address the disassembly computes: head + (obj + 4) - [link + 4]
+    on the signed-positive arm, else ~head.  `arm` picks the arm the model takes,
+    which a planted sign defect overrides."""
+    positive = (head < 0x80000000) if arm is None else arm
+    if positive:
+        return (head + obj + 4 - field) & M32
+    return (~head) & M32
+
+
+def list_dword(rig, address):
+    """The dword at `address`, mapping its page on demand so the target a planted
+    defect computes is readable.  An address the PE does not map reads as zero,
+    which is what the model then compares against."""
+    page = address & ~0xFFF
+    if page not in rig.pages:
+        try:
+            rig.machine.mu.mem_map(page, 0x1000, UC_PROT_ALL)
+        except UcError:
+            rig.pages.add(page)
+            return 0                    # outside every mapped region
+        rig.pages.add(page)
+    try:
+        return rig.machine.r32(address)
+    except UcError:
+        return 0                        # the page is mapped but the dword is not
+
+
+def model_list_compact(link, head, obj, calls):
+    """What the relink leaves observable, as a model written from the
+    disassembly: EAX is obj + 4 (the LEA) on both arms, the walk was called with
+    the object pointer, and a non-zero previous link zeroes the object's two
+    fields.  A zero link touches nothing."""
+    if not link:
+        return (obj + 4, calls, link, head)
+    return (obj + 4, calls, 0, 0)
+
+
+def model_list_stores(node, head):
+    """The two dwords the relink's stores leave observable: the previous link at
+    the target and the old head at [link + 4].  A zero previous link makes no
+    store, so both slots read back as the zero the case left there."""
+    if not node:
+        return (0, 0)
+    return (node, head)
+
+
 def fixed_list_compact():
-    # (previous link at obj+4, head at obj+8).  A zero previous link has a case
-    # of its own: a random dword is rarely zero, and that is the only shape that
-    # skips the relink.  The link points at a mapped node whose +4 is chosen so
-    # the walk's target computation lands inside the heap, keeping the write
-    # mapped.  The head values are small so the target stays inside the heap on
-    # the signed-positive path.
-    return [(0, 0x1000), (0x0BADC0DE, 0), (0, 0), (0x0BADC0DE, 0x2000)]
+    # (head at obj+8, previous link at obj+4).  A zero previous link has cases of
+    # its own: a random dword is rarely zero, and that is the one shape that
+    # returns without relinking.  The head boundaries 0, 1 and 0x7fffffff are
+    # taken on both arms of the sign test, and the negative arm's head is the
+    # complement of an address in the scratch page, so ~head is that address.
+    return [(0, 0), (0, 0x1000), (1, 0), (1, 0x1000), (0x7FFFFFFF, 0),
+            (0x7FFFFFFF, 0x1000), (LIST_SCRATCH ^ M32, 0),
+            (LIST_SCRATCH ^ M32, 0x1000)]
 
 
 def random_list_compact(rng):
-    # A signed-positive head keeps the walk's target inside the heap; a random
-    # signed-negative head would compute ~head, which is not mapped.
-    return (rng.getrandbits(32), rng.getrandbits(31))
+    # A random case on one of the two arms.  A signed-negative head takes the
+    # ~head arm, so it is drawn as the complement of an address inside the
+    # scratch page; a signed-positive head draws a random head, and the run
+    # chooses the link's +4 so the target lands in that page.
+    if rng.getrandbits(1):
+        return (rng.getrandbits(31), rng.choice((0, 0x1000)))
+    return (LIST_SCRATCH ^ rng.getrandbits(12), rng.choice((0, 0x1000)))
 
 
 def run_list_compact(rig, row, inputs, mutation):
-    """Call the relink on a fresh heap object with the list-compact hooked.
-    The hook answers a random value the function drops.  The function then
-    reloads ESI from [obj+4]; when that link is non-zero it writes the head into
-    the link's +4 and zeroes the object's two fields.  Compares (EAX, the hooked
-    calls, the object's two fields) with the model.  EAX at the RET is obj + 4
-    (the LEA), whatever the callee returned.  The link points at a mapped node
-    whose +4 makes the target computation land inside the heap."""
+    """Call the relink on a fresh heap object with the list-compact hooked.  The
+    hook logs the object pointer and answers a random value the function drops.
+    Compares EAX, the hooked call, the object's two fields, the dword at the
+    target and the dword at [link + 4] with the model.  EAX at the RET is
+    obj + 4 (the LEA), whatever the callee returned.  The target lands in the
+    scratch page on both arms of the sign test."""
     name, func, kind, pops, global_addr, decoy_addr = row
-    link, head = inputs
+    head, link = inputs
     machine = rig.machine
     obj = machine.alloc(16)
-    target = machine.alloc(8)             # the walk's target, kept mapped
-    if link:
-        node = machine.alloc(8)
-        # The walk computes target = head + (obj+4) - node[4] when head is
-        # signed-positive, else ~head, then writes the link there.  Pin node[4]
-        # so the target is a mapped buffer: for a signed-positive head set
-        # node[4] = obj+4 + head - target; for a signed-negative head the target
-        # is ~head, which we keep mapped by writing head into target only when
-        # ~head lands there.
-        machine.w32(obj + 4, node)
-        machine.w32(node, head)
-        if head & 0x80000000:
-            # target = ~head; write the link's value to a mapped slot only when
-            # ~head is inside the heap, which it is not for a random head.
-            machine.w32(node + 4, node)
-        else:
-            machine.w32(node + 4, ((obj + 4) + head - target) & 0xFFFFFFFF)
-        machine.w32(target, head)
-    else:
-        machine.w32(obj + 4, link)
+    node = machine.alloc(8) if link else 0
+    # Choose the link's +4 so the positive arm's target is a scratch address; the
+    # negative arm's target is ~head and ignores that field.
+    field = 0x0BADC0DE
+    if node and head < 0x80000000:
+        offset = rig.rng.getrandbits(10) & ~3
+        field = (head + obj + 4 - (LIST_SCRATCH + offset)) & M32
+    machine.w32(obj + 4, node)
     machine.w32(obj + 8, head)
+    if node:
+        machine.w32(node + 4, field)
+    target = list_target(head, obj, field) if node else 0
+    before = list_dword(rig, target) if node else 0
     got = rig.run(func, pops, obj)
-    # When the link is non-zero the function writes the head into the link's +4
-    # and zeroes both object fields; a zero link skips the writes, so the object
-    # keeps its link and head.
-    if link:
-        want = (obj + 4, [obj], 0, 0)
-    else:
-        want = (obj + 4, [obj], link, head)
+    after = list_dword(rig, target) if node else 0
+    slot = machine.r32(node + 4) if node else 0
+    eax_want, calls_want, field_want, head_want = model_list_compact(node, head, obj, rig.compacts)
+    target_want, old_want = model_list_stores(node, head)
     if mutation == "always_zero":
-        # bug: zeroes the object fields even when the link is zero, which only
-        # a zero-link case can show.
-        want = (obj + 4, [obj], 0, 0)
-    got_obj = (got, rig.compacts, machine.r32(obj + 4), machine.r32(obj + 8))
-    return got_obj, want
+        field_want, head_want = 0, 0                          # bug: zeroes on the zero-link arm too
+    elif mutation == "store_skipped":
+        target_want = before                                   # bug: the target keeps its old value
+    elif mutation == "wrong_sign":
+        target_want = list_dword(rig, list_target(head, obj, field,
+                                                   not head < 0x80000000)) if node else target_want
+    elif mutation == "no_not":
+        target_want = list_dword(rig, head) if node and head >= 0x80000000 else target_want
+    elif mutation == "old_head_not_stored":
+        old_want = field if node else old_want                 # bug: the old head is not written
+    elif mutation == "fields_not_zeroed":
+        field_want, head_want = node, head                     # bug: the fields are kept
+    elif mutation == "sign_threshold":
+        target_want = list_dword(rig, list_target(head, obj, field,
+                                                   head > 0)) if node else target_want
+    got_obj = (got, rig.compacts, machine.r32(obj + 4), machine.r32(obj + 8), after, slot)
+    return got_obj, (eax_want, calls_want, field_want, head_want, target_want, old_want)
 
 
 KINDS = {
