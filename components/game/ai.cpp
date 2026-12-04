@@ -8,6 +8,7 @@
 #include "level.hpp"
 #include "log.hpp"
 #include "npc.hpp"
+#include "skill_text.hpp"
 #include "spawning.hpp"
 
 #include <chat_commands.hpp>
@@ -18,6 +19,7 @@
 #include <level_ids.hpp>
 #include <melee_reach.hpp>
 #include <merc.hpp>
+#include <missile_damage.hpp>
 #include <missiles.hpp>
 #include <mon_equip.hpp>
 #include <monster_ids.hpp>
@@ -788,11 +790,24 @@ void andariel_missile(const GameData& game_data, const Monster& monster, const s
                                  missile_info.hitshift, missile_info.elen, missile_info.elen_lev, lvl);
     auto stats = missile_blow(missile_info, poison, monster.stats.level);
     if (carried && !missile_info.skill.empty()) {
-        const int phys_lo = d2d::rules::skill_phys(game_data.skills, *carried, {}, lvl, false);
-        const int phys_hi = std::max(d2d::rules::skill_phys(game_data.skills, *carried, {}, lvl, true), phys_lo);
+        // FUN_0064b860's Skill branch: the skill's SrcDam (+0x1a5; 0 when the row's SrcDamage is -1) of the owner's damage
+        // (stats 21 / 22 << 8, as the cast's mode set them: FUN_005a4f50, S1's for SC and S1) x SrcDam / 128, plus the
+        // skill's own physical (+4 / +8): MonFireArrow's and MonColdArrow's 128 carry the archer's A1 whole.
+        const int src = (missile_info.src_damage & 0xff) == 0xff ? 0 : carried->srcdam_raw;
+        const auto swing = monster.swing_stats();
+        const bool first = monster.mode == "A1", skill_mode = monster.mode == "S1" || monster.mode == "SC";
+        const int own_lo = first ? swing.a1_min : skill_mode ? swing.s1_min : swing.a2_min, own_hi = first ? swing.a1_max : skill_mode ? swing.s1_max : swing.a2_max;
+        const int phys_lo = int(std::int64_t(own_lo) * 256 * src / 128) + d2d::rules::skill_phys(game_data.skills, *carried, {}, lvl, false);
+        const int phys_hi = std::max(int(std::int64_t(own_hi) * 256 * src / 128) + d2d::rules::skill_phys(game_data.skills, *carried, {}, lvl, true), phys_lo);
         stats.a2_min = phys_lo >> 8;
         stats.a2_max = std::max(phys_hi >> 8, stats.a2_min);
         stats.unblockable = !(phys_lo > 0 && phys_hi > 0);              // the record carries the skill's physical (FUN_0064b860), not the row's: a Death Mauler's maul stays blockable
+    }
+    // Damage function 1 (FUN_005ad050): DmgCalc1 (FUN_0064b7c0, the missile's skill and level) of the physical into the EType.
+    // 12 (FUN_005ad0f0) is lightningjavelin's alone, Lightning Bolt's, which no MonStats row casts.
+    if (missile_info.dmg_func == int(d2d::rules::MissileDamageFunction::kMovePhysical) && missile_info.dmg_calc >= 0 && missile_info.etype >= 0) {
+        stats.move_pct = skill_text::miss_operand(game_data, {}, carried ? carried->id : -1, missile_info.id, missile_info.dmg_calc, lvl);
+        stats.move_type = missile_info.etype;
     }
     stats.to_hit = monster.stats.to_hit;                              // its stat 0x13, rolled when the row has ToHit
     const float speed = missile_speed(d2d::rules::missile_velocity(missile_info.vel, missile_info.vel_lev, lvl, slow_missiles_pct(game_data, monster, missile_info, now_ms)));

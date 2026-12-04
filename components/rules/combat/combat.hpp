@@ -244,7 +244,8 @@ struct StruckBlow {
     // `fine`: the field as the resistance pass stores it, in 256ths and possibly under 0 (kNoFine: not known, `dealt` x 256 stands).
     static constexpr int kNoFine = std::numeric_limits<int>::min();
     // abs_*: the gear's absorb (Fighter::absorb_pct / absorb_flat); took: what that absorb took off the field, in 256ths and signed (FUN_0057bf10 adds it to the record's +0x48)
-    struct Part { int raw = 0, dealt = 0, res = 0, fine = kNoFine, abs_pct = 0, abs_flat = 0, took = 0; };
+    // moved: what a missile's damage function 1 moved into the field from the physical (FUN_005ad050), 256ths, on top of raw x 256
+    struct Part { int raw = 0, dealt = 0, res = 0, fine = kNoFine, abs_pct = 0, abs_flat = 0, took = 0, moved = 0; };
     std::array<Part, 5> parts{};
     int mdr = 0;                         // the flat magic damage reduction taken off each of them before the resistance
     // The record total (+0x4c) in 256ths BEFORE it is clamped, when monster_blow built the blow from its fields: `damage` and
@@ -624,6 +625,7 @@ int chill_length(const Fighter& defender, int len);
 struct Taken { bool hit = false, blocked = false, dodged = false; int damage = 0, poison = 0, poison_ticks = 0, chill_ticks = 0, physical = 0, elemental = 0, frac = 0, raw = -1;
              int physical_fine = 0;   // the physical after the reduction, 256ths (signed): the record's +8 when no absorb took from it (Frozen Armor's gate, FUN_005cac50 0x5cac80)
              std::array<int, 5> element_raw{}, element_dealt{}, element_fine{}, element_took{};   // element_took: what the gear's absorb took off each field (256ths, signed)
+             std::array<int, 5> element_moved{};   // what damage function 1 moved into each field from the physical (256ths)
              int crush_fine = 0;      // a player's Crushing Blow in 256ths: FUN_005bffc0 takes the life itself, no part of `damage` or the record
              std::optional<int> sum; };   // element_fine: each field after the reduction in 256ths, under 0 kept; sum: the record total before the clamp; `damage` / `frac` are it clamped   // by element type: the rolls before the resistance and what they dealt after it (whole points)
 enum class Motion : std::uint8_t { standing, walking, running };

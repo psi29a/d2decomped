@@ -218,6 +218,9 @@ struct MonStats {
     // A shot whose physical record is 0 (FUN_005a89a0: min and max both over 0, else 0): FUN_005ad730 passes can-block 0 to FUN_0057dfb0,
     // which then skips the block roll (the defender's other rolls still come).
     bool unblockable = false;
+    // A shot's damage function 1 (FUN_005ad050: the Fire, Cold and Magic Arrows'): this % (DmgCalc1) of the rolled physical
+    // goes into the field of the row's EType (FUN_005a9270) before the reduction; move_type -1 none.
+    int move_pct = 0, move_type = -1;
     int regen = 0;                            // stat 0x4a: life a frame, 256ths (DamageRegen, FUN_00573cb0)
     struct El { int type = -1, pct = 0, min = 0, max = 0, dur = 0; std::string_view mode; };
     std::array<El, 3> elements{};
