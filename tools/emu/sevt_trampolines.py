@@ -4,19 +4,20 @@
 Run: cd tools/emu && .venv/bin/python sevt_trampolines.py --exe /path/to/game.exe --mutation-check
 (no shebang; the sha256 of the exe is checked)
 
-# gaps-runs: FUN_0042e5b0
+# gaps-runs: FUN_0042e5b0 FUN_0042fef0
 
-A 4-instruction, 9-byte `SOURCE/SEVT.CPP` trampoline, read from the disassembly
+Two 4-instruction, 9-byte `SOURCE/SEVT.CPP` trampolines, read from the disassembly
 and run on game.exe's own code.  `FUN_0042e5b0` is
-`PUSH EBP; MOV EBP,ESP; POP EBP; JMP 0x686900`; the PUSH/POP pair restores EBP
-and leaves ESP unchanged, so the only observable effect is that EIP becomes the
-jump target.  It takes no arguments and has no return.
+`PUSH EBP; MOV EBP,ESP; POP EBP; JMP 0x686900`; `FUN_0042fef0` is the same shape
+with target `0x42fde0`.  The PUSH/POP pair restores EBP and leaves ESP unchanged,
+so the only observable effect is that EIP becomes the jump target.  They take no
+arguments and have no return.
 
 The oracle executes exactly four instructions (a budget that lands EIP on the
 jump target) and checks that EIP equals the target, that ESP is unchanged
 (base - 4, the return-sentinel slot) and that EBP is restored to 0.  It runs
-game.exe's own code; no MPQs or files are used.  d2d has no port of this
-SEVT.CPP helper.
+game.exe's own code; no MPQs or files are used.  d2d has no port of these
+SEVT.CPP helpers.
 """
 import argparse
 import hashlib
@@ -32,6 +33,7 @@ SHA256 = "631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf"
 # (name, func, target): the trampoline address and its jump target.
 ROWS = [
     ("trampoline", 0x42E5B0, 0x686900),
+    ("trampoline_twin", 0x42FEF0, 0x42FDE0),
 ]
 
 
