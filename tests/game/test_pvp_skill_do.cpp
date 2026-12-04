@@ -162,6 +162,21 @@ int main() try {
     world.fight.hurt_side(knock_side, 4000);
     assert(struck.knock && (*struck.knock)[2] > (*struck.knock)[0]);   // away from the attacker, east of it
 
+    // A finisher released at a hostile player: its area hit (prg 38, FUN_005d3e80's walk) takes that player too.
+    const auto fists = data->skills.by_name.find("Fists of Fire");
+    assert(fists != data->skills.by_name.end());
+    const auto& fists_row = *data->skills.get(fists->second);
+    assert(std::ranges::contains(fists_row.prgfunc, ServerDoFunction::kReleaseAreaHit));
+    Level moor = *data->level(d2d::rules::level_ids::kBloodMoor);   // out of town: the walk's filter (0x583) takes none there
+    world.level = &moor;
+    world.fight.enter(&moor);
+    world.act_as(attacker);
+    struck.player_blows.clear();
+    std::vector<Fight::Charge> held{ Fight::Charge{ .skill = fists->second, .level = 10, .count = 3 } };
+    d2d::rules::Rng release_seed{ 5 };
+    world.fight.release(held, struck.player.x, struck.player.y, 5000, false, release_seed);
+    assert(held.empty() && !struck.player_blows.empty());
+
     std::printf("pvp skill do ok\n");
     return 0;
 } catch (const std::exception& error) {

@@ -1013,9 +1013,10 @@ auto Fight::cancel_swing() -> void {
 auto Fight::hurt_side(std::span<Foe> side, std::uint32_t now_ms) -> void {
         // Other players' blows on this one (hit_player), as a monster's land in its frame: the striker a player
         // (Foe's id for a player, -2 - 2 x Hero::id), so a death they cause names them (FUN_0054d8a0).
-        for (const auto& [taken, striker, knocked_from] : std::exchange(actor->player_blows, {})) {
+        for (const auto& [taken, striker, knocked_from, stun_ticks] : std::exchange(actor->player_blows, {})) {
             side[0].take(taken, -2 - 2 * striker);
             if (taken.hit) actor->struck_by = { 0, striker };
+            if (taken.hit) side[0].stun_ticks = std::max(side[0].stun_ticks, stun_ticks);   // a Stun's or Smite's, as a monster's Smite
             if (taken.hit && knocked_from) side[0].knocked_from = knocked_from;   // as a monster's swing (below)
         }
         // Another player's pets' swings (their owner hostile to this one: pets_turn), as a monster's: the striker
