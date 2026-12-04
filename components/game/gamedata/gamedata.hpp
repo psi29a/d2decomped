@@ -387,7 +387,8 @@ struct GameData {
                    // Stop Inst (record +0x41 / +0x42), Compound (+0x45, ticks, < 0 any), Solo (+0x52),
                    // Priority (+0x4e); group_base (+0x60) the first row of its group, itself when none.
                    bool defer = false, stop_inst = false, solo = false;
-                   int compound = 0, priority = 0, group_base = 0; };
+                   int compound = 0, priority = 0, group_base = 0;
+                   bool stereo = false; };             // Stereo (+0x50): one of the 4 stereo slots (kind 1), never a 3D one
     std::unordered_map<std::string, int> sound_index;   // Sounds.txt Sound -> Index
     // How long Sounds.txt row `index` plays, in ms (its WAV under data\global\sfx, else
     // data\local\sfx: rules::wav_ms); 0 when it can't be read. Cached.

@@ -46,7 +46,8 @@ namespace d2d::client {
 // (FUN_004dcaa0, below).
 // The ambience cross-fades at dusk and dawn over 250 sound ticks
 // (FUN_004e42e0: FUN_004b9ef0(0, 0xfa)), and switches at once otherwise.
-// ponytail: channels are head-relative (no 3D positions yet).
+// With 3D Sound on (sound_mixer 1) a row that isn't Stereo plays as a 3D slot at its
+// place round the listener (apply_mix; sound.md "3D sound").
 //
 // A song's resume point from its position (FUN_004dcaa0).
 [[nodiscard]] constexpr int next_block(const std::array<int, 3>& blocks, int pos) {
@@ -93,6 +94,7 @@ struct Audio {
         std::vector<std::uint64_t> merged;       // units a Compound merge added (rules::SoundInstance::merged)
         std::int64_t start_tick = 0;
         bool solo = false;
+        bool stereo = false;                     // its row's Stereo: a stereo slot (kind 1), not a 3D one
     };
     static constexpr std::uint64_t kTickMs = 40;   // a sound tick (FUN_00482c20, 25 Hz)
     bool ok = false;
@@ -119,6 +121,13 @@ struct Audio {
     // own gain, not the listener's, so a cinematic's (vsrc) isn't scaled, as
     // game.exe's Bink isn't (sound.md "The master volume reaches nothing else").
     int master_volume = 100, music_volume = 50;
+    // The sound mixer ("Sound Mixer" 0x8817ac: 0 2D, 1 3D, 2 3D with EAX; FUN_00514b60) and the
+    // Positional Bias (0x8817b8, 0..100, 50), the game menu's 3D Sound and 3D Bias rows. d2d's
+    // OpenAL is the 3D provider; it has no EAX, so mixer 2 is never taken (FUN_004e0000(2) refuses).
+    int sound_mixer = 0, positional_bias = 50;
+    [[nodiscard]] bool three_d() const { return sound_mixer == 1 || sound_mixer == 2; }   // FUN_004df980
+    // A slot's 0..255 volume under the bias (rules::bias_scaled), with a 3D mixer on.
+    [[nodiscard]] int biased(int volume, bool stereo_row) const { return three_d() ? d2d::rules::bias_scaled(volume, positional_bias, !stereo_row) : volume; }
     // A channel's gain is its 0..255 volume / 255, fades included; a game
     // sound goes through unplaced_volume's integer chain.
     [[nodiscard]] float out_gain(const Channel& channel, float gain) const {
@@ -126,7 +135,7 @@ struct Audio {
         // played by path, no Sounds.txt row (the frontend's music, button.wav): not a game sound, never ducked
         if (channel.sound <= 0) return (music_row ? gain * float(music_volume) / 100.f : gain) * float(master_volume) / 100.f;
         const int volume = int(std::lround(std::clamp(gain, 0.f, 1.f) * 255.f));
-        return float(unplaced_volume(volume, music_row, music_volume, master_volume, channel.sound, channel.solo, menu_percent, solo_percent)) / 255.f;
+        return float(biased(unplaced_volume(volume, music_row, music_volume, master_volume, channel.sound, channel.solo, menu_percent, solo_percent), channel.stereo)) / 255.f;
     }
     // The ducks (FUN_004ba020, 0x4dfcb2 / 0x4dfd0b): under a Solo row the
     // rest at down to 70%, under the paused game menu all but the cursor,
@@ -142,6 +151,12 @@ struct Audio {
     // rules::ducked_mix), one not placed in out_gain (unplaced_volume).
     void apply_volume() {
         if (ok) regain();
+    }
+    // A new mixer: FUN_004e0000 frees the sample slots and makes them again of its kind (FUN_004dfaa0),
+    // so the world sounds playing stop; the next ones start in the new kind (a 3D slot, or split 2D).
+    void slots_again() {
+        for (auto& channel : sfx) stop(channel);
+        regain();
     }
     // Every playing sound's gain again, under the sliders and ducks as they are now.
     void regain() {
@@ -160,6 +175,7 @@ struct Audio {
     std::vector<std::future<std::optional<Decoded>>> music_dropped;
     int music_job_sound = 0;
     float music_job_gain = 1.f;
+    bool music_job_stereo = false;               // the song's row's Stereo, given to `music` once it lands
     std::unordered_map<std::string, std::vector<std::byte>> file_cache;
 
     void init() {
@@ -356,11 +372,27 @@ struct Audio {
         channel.screen_x = screen_x;
         channel.screen_y2 = screen_y2;
         // played by path, no Sounds.txt row: never ducked (as `duck`)
-        const int volume = d2d::rules::master_scaled(channel.volume, master_volume);
-        const auto mix = channel.sound > 0
-            ? d2d::rules::ducked_mix(volume, channel.falloff, screen_x, screen_y2, channel.sound, channel.solo, menu_percent, solo_percent)
-            : d2d::rules::sound_mix_pixels(volume, channel.falloff, screen_x, screen_y2);
+        int volume = d2d::rules::master_scaled(channel.volume, master_volume);
+        if (channel.sound > 0) volume = biased(d2d::rules::ducked_volume(volume, channel.sound, channel.solo, menu_percent, solo_percent), channel.stereo);
+        // A 3D slot (a row that isn't Stereo, the mixer 3D): no 2D distance level or pan; DirectSound3D
+        // places it at the instance's x, y, z x 0.003125 (FUN_004dfc20 -> d2d_sample_set_position, vtable
+        // +0x4c SetPosition): one unit 320 client pixels, the listener at the origin.
+        const bool positional = three_d() && !channel.stereo && !channel.right_src;
+        const auto mix = d2d::rules::sound_mix_pixels(volume, channel.falloff, screen_x, screen_y2, positional);
         if (!mix.audible) return false;
+        if (positional) {
+            // game.exe sets no min / max distance nor rolloff (SetPosition at 0x515981 is the only 3D buffer
+            // call in 0x513000..0x517fff), so DirectSound3D's defaults hold.
+            // unverified (source: DirectX's DS3D_DEFAULTMINDISTANCE 1, DS3D_DEFAULTMAXDISTANCE 1e9, rolloff 1 and its
+            // default listener at the origin facing +z, up +y): OpenAL's inverse-distance-clamped model at
+            // reference 1, rolloff 1, the same 1 / distance past one unit; DirectSound3D's left-handed z is OpenAL's -z.
+            alSourcef(channel.src, AL_GAIN, float(mix.volume) / 255.f);
+            alSourcef(channel.src, AL_REFERENCE_DISTANCE, 1.f);
+            alSourcef(channel.src, AL_ROLLOFF_FACTOR, 1.f);
+            alSourcef(channel.src, AL_MAX_DISTANCE, 1e9f);
+            alSource3f(channel.src, AL_POSITION, screen_x * 0.003125f, screen_y2 * 0.003125f, 0.f);
+            return true;
+        }
         if (channel.right_src) {
             const auto speakers = d2d::rules::speakers(mix);
             alSourcef(channel.src, AL_GAIN, speakers.left);
@@ -467,6 +499,7 @@ struct Audio {
         const auto& snd = game_data.sounds[std::size_t(index)];
         if (const auto wav = read_wav(game_data, snd, index); wav && start(channel, *wav, float(std::clamp(snd.volume, 0, 255)) / 255.f, snd.loop, index)) {
             channel.solo = snd.solo;
+            channel.stereo = snd.stereo;
             set_gain(channel, channel.gain);
         }
     }
@@ -485,7 +518,7 @@ struct Audio {
         stop(channel);
         const auto wav = read_wav(game_data, snd, index);
         if (!wav) return nullptr;
-        if (direct_channels) {
+        if (direct_channels && (!three_d() || snd.stereo)) {   // a 3D slot is one buffer DirectSound3D places; a Stereo row's is a stereo slot
             const auto decoded = decode(*wav);
             if (!decoded) {
                 d2d::log::warn("sound {}: {}", index, SDL_GetError());
@@ -499,6 +532,7 @@ struct Audio {
         if (!channel.src) return nullptr;
         channel.placed = true;
         channel.solo = snd.solo;
+        channel.stereo = snd.stereo;
         channel.volume = std::clamp(snd.volume, 0, 255);
         channel.falloff = snd.falloff;
         apply_mix(channel, screen_x, screen_y2);
@@ -554,6 +588,7 @@ struct Audio {
         music_job_sound = id;
         music_job_gain = gain;
         music_job_loop = loop;
+        music_job_stereo = false;                // a fixed-path song has no row; play_music sets a row's
         if (music_job.valid()) music_dropped.push_back(std::move(music_job));
         music_job = std::async(std::launch::async, [dir = game_data.data_dir, song_path = std::move(path)]() -> std::optional<Decoded> {
             // An MPQ that won't open is left out, one that won't read is no
@@ -665,6 +700,7 @@ struct Audio {
         music_blocks = snd.block;
         play_music_path(game_data, std::string(R"(data\global\music\)") + snd.file, index,
                         float(std::clamp(snd.volume, 0, 255)) / 255.f, true);
+        music_job_stereo = snd.stereo;
     }
     // A fixed-path UI sound (game.exe names these directly, not via
     // Sounds.txt); the file is cached, each play restarts the channel.
@@ -751,6 +787,8 @@ struct Audio {
             auto decoded = music_job.get();
             if (!decoded) d2d::log::warn("music {}: not loaded", music_job_sound);
             else if (music.sound == music_job_sound && start(music, *decoded, music_job_gain, music_job_loop, music_job_sound)) {
+                music.stereo = music_job_stereo;     // start cleared it: a Stereo song is no 3D slot
+                set_gain(music, music_job_gain);
                 if (const auto found = song_resume.find(music.sound); found != song_resume.end() && found->second > 0)
                     alSourcei(music.src, AL_SAMPLE_OFFSET, found->second);
                 music_mark_ms = SDL_GetTicks();

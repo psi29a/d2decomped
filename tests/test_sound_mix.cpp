@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // test-links: rules
 // A world sound's volume and pan by its distance (rules/sound_mix.hpp) vs
-// game.exe's own FUN_00516830 (tools/emu/sound_falloff.py: dx, dy, volume, pan).
+// game.exe's own FUN_00516830 (tools/emu/sound_falloff.py: dx, dy, volume, pan);
+// a 3D slot's mix and the Positional Bias step (FUN_004dfc20, tools/emu/sound_bias.py).
 #include <sound_mix.hpp>
 
 #include <cassert>
@@ -45,6 +46,19 @@ int main() try {
     assert(right_of_middle.right == 1.f && std::fabs(right_of_middle.left - 64.f / 127.f) < 1e-6f);
     const auto left_quiet = d2d::rules::speakers({ true, 51, 13 });
     assert(left_quiet.left == 51.f / 255.f && std::fabs(left_quiet.right - 51.f / 255.f * 13.f / 127.f) < 1e-6f);
+    // A 3D slot (positional): the near / far fade only, no FUN_00516830 level, pan 128.
+    const auto placed = d2d::rules::sound_mix_pixels(255, 4, 400.f, 0.f, true);
+    assert(placed.audible && placed.volume == 255 && placed.pan == 128);
+    assert(d2d::rules::sound_mix_pixels(90, 0, 230.f, 0.f, true).volume == 127 * 90 / 255);
+    assert(!d2d::rules::sound_mix_pixels(90, 0, 401.f, 0.f, true).audible);
+    // The bias: volume, bias, a 3D slot, what game.exe's block leaves (sound_bias.py's model, which it matches).
+    struct Biased { int volume, bias; bool slot_3d; int want; };
+    constexpr Biased kBias[] = {
+        { 77, 0, false, 77 }, { 77, 0, true, 26 }, { 255, 0, true, 87 }, { 77, 12, true, 38 }, { 255, 12, true, 128 },
+        { 255, 37, false, 255 }, { 255, 37, true, 215 }, { 77, 49, true, 77 }, { 255, 51, true, 255 }, { 77, 63, false, 64 },
+        { 255, 63, true, 215 }, { 77, 88, false, 38 }, { 255, 88, true, 128 }, { 77, 100, false, 26 }, { 255, 100, true, 87 },
+    };
+    for (const auto& biased : kBias) assert(d2d::rules::bias_scaled(biased.volume, biased.bias, biased.slot_3d) == biased.want);
     std::puts("test_sound_mix: ok");
     return 0;
 } catch (const std::exception& error) {

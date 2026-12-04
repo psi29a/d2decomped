@@ -29,8 +29,27 @@ struct SoundMix {
 };
 
 // The sound `screen_x`, `screen_y2` / 2 client pixels from the listener,
-// at Sounds.txt `volume` (0..255).
-SoundMix sound_mix_pixels(int volume, int falloff, float screen_x, float screen_y2);
+// at Sounds.txt `volume` (0..255). `positional`: a 3D slot's (the sound
+// mixer 1 or 2, sound.md "3D sound"): FUN_004dfc20 skips FUN_00516830's
+// distance level and FUN_00515890's pan (both only for a slot of kind 0) and
+// hands the position to DirectSound3D instead: the near / far fade only, pan 128.
+SoundMix sound_mix_pixels(int volume, int falloff, float screen_x, float screen_y2, bool positional = false);
+
+// The Positional Bias step (FUN_004dfc20, 0x4dfd39..0x4dfe06), with a 3D mixer
+// on: `bias` 0..100 ("Positional Bias", FUN_00514d20, 50 a new install's) is
+// step = (2 bias - 100) / 3; above 0 every slot goes down by (255 - step x 255 / 50) / 255,
+// below 0 only a 3D slot (kind & 2: a row that isn't Stereo) by (step x 255 / 50 + 255) / 255,
+// each truncated in C's integer way.
+constexpr int bias_scaled(int volume, int bias, bool slot_3d) {
+    if (bias == 50) return volume;
+    const int step = (bias * 2 - 100) / 3;
+    if (step > 0) volume = (255 - step * 255 / 50) * volume / 255;
+    if (slot_3d && step < 0) volume = (step * 255 / 50 + 255) * volume / 255;
+    return volume;
+}
+static_assert(bias_scaled(200, 50, true) == 200 && bias_scaled(200, 100, false) == 68          // step 33: 87 / 255
+              && bias_scaled(200, 0, false) == 200 && bias_scaled(200, 0, true) == 68              // step -33: 87 / 255
+              && bias_scaled(200, 51, true) == 200 && bias_scaled(200, 52, true) == 196);          // 51: step 0; 52: step 1, 250 / 255
 
 // The two speakers' amplitudes, 0..1: DirectSound's volume (`FUN_005157b0`)
 // times its pan (`FUN_00515890`): past the middle the far speaker goes down

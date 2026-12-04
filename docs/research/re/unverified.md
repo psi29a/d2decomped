@@ -15,6 +15,7 @@ trust. `git grep -n "unverified (source"` lists them.
 |---|---|---|---|---|
 | DCC format as a whole | components/dcc/dcc.hpp | OpenDiablo2's reader, Necrolis' notes | every DCC in the MPQs decodes and draws as the game shows it | the DCC decoder (D2Cmp part) |
 | Packet names | docs/research/re/network.md | the community's (d2-clientless, D2MOO) | C → S: every id's handler from game.exe's table (`DAT_006e0d18`); 24 marked ✓ were read and agree. S → C: names only | the C → S handlers without ✓; the S → C handlers (`DAT_007114d0`) |
+| A 3D slot's distance model: min distance 1, max 1e9, rolloff 1, the listener at the origin facing +z, up +y | apps/d2d/audio/audio.hpp `apply_mix` | DirectX's DirectSound3D defaults (`DS3D_DEFAULTMINDISTANCE`, `DS3D_DEFAULTMAXDISTANCE`, `DS3D_DEFAULTROLLOFFFACTOR`) | game.exe's sound module (0x513000..0x517fff) calls only SetPosition on a 3D buffer (0x515981) | the listener's setup when the 3D provider opens (`FUN_00513b50` and what it calls) |
 
 ## Traced
 

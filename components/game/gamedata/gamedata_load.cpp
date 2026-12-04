@@ -1456,7 +1456,8 @@ void load_tables(GameData& game_data, const d2d::mpq::Stack& mpqs) {
                                              sounds_table.get(row, "Defer Inst") == "1", sounds_table.get(row, "Stop Inst") == "1",
                                              sounds_table.get(row, "Solo") == "1",
                                              std::atoi(std::string(sounds_table.get(row, "Compound")).c_str()),
-                                             std::atoi(std::string(sounds_table.get(row, "Priority")).c_str()), index };
+                                             std::atoi(std::string(sounds_table.get(row, "Priority")).c_str()), index,
+                                             sounds_table.get(row, "Stereo") == "1" };
             game_data.sound_index.emplace(std::string(sounds_table.get(row, "Sound")), index);
         }
     // A group's members point at its first row (record +0x60, set at load; LAB_004822d3 walks them).

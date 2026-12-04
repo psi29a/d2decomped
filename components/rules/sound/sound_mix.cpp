@@ -7,7 +7,7 @@
 
 namespace d2d::rules {
 
-SoundMix sound_mix_pixels(int volume, int falloff, float screen_x, float screen_y2) {
+SoundMix sound_mix_pixels(int volume, int falloff, float screen_x, float screen_y2, bool positional) {
     const auto [near_px, far_px] = falloff_range(falloff);
     const float clamped_x = std::clamp(screen_x, -2000.f, 2000.f), clamped_y = std::clamp(screen_y2, -2000.f, 2000.f);
     SoundMix mix;
@@ -19,6 +19,10 @@ SoundMix sound_mix_pixels(int volume, int falloff, float screen_x, float screen_
         // no zero divisor for MSVC to fold from Falloff 4's near == far (C4723, an error on ARM64).
         level = far_px > near_px ? std::max(0, int((far_px - distance) * 255.f / std::max(far_px - near_px, 1.f))) : 0;
     level = level * volume / 255;
+    if (positional) {
+        mix.volume = level;
+        return mix;
+    }
     // FUN_00516830: 6 dB down a doubling of the distance from a point 640 px
     // above the floor (capped at 100 x 320 px); pan by x, 400 px to the side.
     const float x = screen_x / 320.f, y = screen_y2 / 320.f, height = 2.f;

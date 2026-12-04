@@ -441,7 +441,9 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
             const auto action = game_menu.input(*scene, audio, mouse, keys_this_frame, frame_ms);
             if (game_menu.volume_changed && !cfg_file.empty()
                 && !d2d::userdir::save_cfg(cfg_file, { { "master_volume", std::to_string(audio.master_volume) },
-                                                      { "music_volume", std::to_string(audio.music_volume) } }))
+                                                      { "music_volume", std::to_string(audio.music_volume) },
+                                                      { "sound_mixer", std::to_string(audio.sound_mixer) },
+                                                      { "positional_bias", std::to_string(audio.positional_bias) } }))
                 d2d::log::warn("d2d.cfg: the volume not saved");
             game_menu.volume_changed = false;
             if (game_menu.video_changed && !cfg_file.empty()
