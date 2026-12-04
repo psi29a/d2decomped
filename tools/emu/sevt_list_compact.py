@@ -73,6 +73,11 @@ def target_of(off, node, elem4, m):
     if m == "no_not":
         # bug: always take the sub/add path (even for negative off).
         return (off + (node - elem4)) & M32
+    if m == "zero_not":
+        # bug: JG instead of JGE, so a zero offset takes the complement path.
+        if signed(off) > 0:
+            return (off + (node - elem4)) & M32
+        return (~off) & M32
     if m == "wrong_base":
         # bug: base is the node, not elem[4].
         if signed(off) >= 0:
@@ -83,7 +88,7 @@ def target_of(off, node, elem4, m):
     return (~off) & M32
 
 
-def check_live(rig, rng, mutation):
+def check_live(rig, rng, mutation, fixed_off=None):
     """One live-list case: one walk iteration, then compare the four writes.
     The target is pinned to a pre-allocated buffer so every read is mapped."""
     machine = rig.machine
@@ -95,7 +100,12 @@ def check_live(rig, rng, mutation):
     # Pin the target to buf by construction.  The walk subtracts elem[4];
     # a small k keeps node - elem[4] non-zero on some cases while keeping
     # off non-negative (signed).
-    if rng.getrandbits(1):
+    if fixed_off is not None:
+        # Boundary offsets on the SUB/ADD side of the JGE (0, 1, 0x7fffffff):
+        # pick elem[4] so that off + (node - elem[4]) == buf.
+        off = fixed_off
+        elem4 = (off + node - buf) & M32
+    elif rng.getrandbits(1):
         # NOT path: target = ~off = buf  ->  off = ~buf
         off = (~buf) & M32
         elem4 = 0          # unused on this path
@@ -104,9 +114,9 @@ def check_live(rig, rng, mutation):
         k = rng.choice((0, 1, 2, 3, 4))
         elem4 = (node - k) & M32
         off = (buf - k) & M32    # off + (node - (node - k)) == buf
-        # keep off non-negative (signed) so the SUB/ADD branch is taken
-        if off & 0x80000000:
-            off = (off + 0x100000000) & M32  # wrap to positive (k small)
+        # buf is a low heap address, so off is non-negative (signed) and the
+        # SUB/ADD branch is taken.
+        assert not off & 0x80000000
 
     elem_val = rng.getrandbits(32)
     machine.w32(elem, elem_val)
@@ -201,9 +211,23 @@ def check_zero_link(rig, rng, mutation):
     return None
 
 
+# Offsets at and just inside the non-negative side of the JGE test; the
+# random live cases cover the negative (NOT) side.
+BOUNDARY_OFFS = (0, 1, 0x7FFFFFFF)
+
+
+def case_count(count):
+    """Calls one check_row makes: the boundary cases, then four shapes per round."""
+    return len(BOUNDARY_OFFS) + 4 * count
+
+
 def check_row(rig, seed, count, mutation=None):
     """Run all four kinds of cases.  Returns None when all match, else a msg."""
     rng = random.Random(seed)
+    for off in BOUNDARY_OFFS:
+        diff = check_live(rig, rng, mutation, off)
+        if diff:
+            return f"boundary off={off:#x} {diff}"
     for number in range(count):
         for kind in ("live", "empty", "negative", "zero_link"):
             if kind == "live":
@@ -238,9 +262,9 @@ def main():
     diff = check_row(rig, args.seed, args.count, None)
     if diff:
         raise SystemExit(f"FAIL {diff}")
-    print(f"ok: {args.count} cases for FUN_00426cf0 across 4 list shapes")
+    print(f"ok: {case_count(args.count)} cases for FUN_00426cf0 across 4 list shapes")
     if args.mutation_check:
-        for mutation in ("no_subadd", "no_not", "wrong_base"):
+        for mutation in ("no_subadd", "no_not", "zero_not", "wrong_base"):
             caught = check_row(rig, args.seed, args.count, mutation)
             if caught is None:
                 raise SystemExit(f"FAIL mutation {mutation} (FUN_00426cf0) not caught")
