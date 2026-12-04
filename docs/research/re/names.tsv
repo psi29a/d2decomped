@@ -536,6 +536,7 @@ address	name	evidence
 004750f0	static_light_build_shadow_cache	ESI light: samples 64x64 room collision, propagates shadow rings, copies to cache and sets +0x2c; tools/emu/static_light_cache.py
 004758d0	list_7b5668_free	Walks the list DAT_007b5668 (next +0x28): frees a node's block +0x30 when set (line 0x57d) and the node (0x57f); clears the head (frontier-ring.md)
 00475b40	reciprocal_table_init	FUN_0061af60(light record, FUN_00475930), then 0x7b0a68.. = 0x10000 / n for n 1..255. Only caller FUN_0044e100 (unnamed-frontier.md)
+00475d30	block_ptr_grid_build	Allocates 4*N*N*M bytes via FUN_00517993 (size in ECX), stdcall ret 8 with N at [ebp+8] and M at [ebp+c]; N==0 returns the allocation untouched. Otherwise fills it with dwords DAT_007b5c10 + idx*0x100: for outer pass i (0..N-1) each of N inner steps reloads the accumulator from i<<16, divides A=(k-i)*0x10000 by M truncating toward zero, and writes M dwords while the accumulator takes q per write; idx = ((acc + (sign(acc)?0xffff:0)) >> 16 arithmetic) & 0xff. Only caller FUN_00475df0 at 0x475e99 (N=M=0x20, stored in DAT_007b954c) (unnamed-frontier.md)
 00475fd0	view_free	View.cpp: FUN_004dcf30(), then frees a block (line 0x141) (frontier-ring.md)
 00475ff0	flag_set_bit0	ECX dword |= 1 (frontier-ring.md)
 00476140	view_scroll_reset	Fastcall view (asserts non-null, line 0x1dd). When the view's +0xc or +0x10 is set, re-centres the automap (FUN_004ddb70) unless the automap scroll mode is 3, then clears the view's bit 0. Only caller FUN_0044c990, ... (game-frontier.md)
