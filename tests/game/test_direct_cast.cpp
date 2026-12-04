@@ -11,6 +11,7 @@
 #include <gamedata.hpp>
 #include <level.hpp>
 #include <level_ids.hpp>
+#include <missiles.hpp>
 #include <protocol.hpp>
 #include <skills.hpp>
 #include <world.hpp>
@@ -89,6 +90,11 @@ int main() try {
             const float from_x = actor.player.x, from_y = actor.player.y;
             test.cast(skill, from_x + 3, from_y + 2, direct);
             assert((actor.pmode >= 0) == direct);
+            // While it moves, the move owns the facing: no goal left over from the start's turn steps over it.
+            for (std::uint32_t now = 1000; actor.pmode >= 0 && now < 1400; now += kTickMs) {
+                test.world.fight.player_modes(false, now, float(kTickMs) / 1000.f);
+                if (actor.smove.active) assert(actor.player.facing.now == actor.player.facing.goal);
+            }
             test.finish();
             assert(std::abs(actor.player.x - (from_x + (direct ? 3 : 0))) < .05f);
             assert(std::abs(actor.player.y - (from_y + (direct ? 2 : 0))) < .05f);
@@ -114,8 +120,10 @@ int main() try {
         Fixture centered;
         auto& caster = *centered.world.actor;
         caster.player.dir = 7;
-        centered.cast(kHowl, caster.player.x, caster.player.y, direct);
-        assert(caster.player.dir == (direct ? 7 : direction16(0, 0)));
+        const float centre_x = caster.player.x, centre_y = caster.player.y;
+        centered.cast(kHowl, centre_x, centre_y, direct);
+        // A direct cast at its own spot keeps its facing; a pointer cast turns to the subtile's centre (Fight::turn_toward).
+        assert(direct ? caster.player.dir == 7 : caster.player.facing.goal == d2d::rules::aim_direction(caster.player.x.raw, caster.player.y.raw, (std::uint32_t(int(std::floor((centre_x) * 5))) << 16) + 0x8000, (std::uint32_t(int(std::floor((centre_y) * 5))) << 16) + 0x8000));
         centered.finish();
         assert(centered.world.fight.pending.size() == 64);
         Fixture targeted;

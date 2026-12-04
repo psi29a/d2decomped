@@ -304,7 +304,7 @@ auto Fight::engage(std::uint32_t now_ms) -> std::optional<std::pair<float, float
             const Hero* struck = hero_of(actor->attack_player);
             if (!struck || !may_strike(*struck)) { actor->attack_player = -1; return std::nullopt; }
             if (melee_reach_to(*struck, false)) {
-                actor->player.dir = direction16(struck->player.x - actor->player.x, struck->player.y - actor->player.y);
+                turn_toward(struck->player.x, struck->player.y);
                 if (!start_swing(now_ms)) actor->attack_player = -1;
                 return std::nullopt;
             }
@@ -321,13 +321,13 @@ auto Fight::engage(std::uint32_t now_ms) -> std::optional<std::pair<float, float
             return std::nullopt;
         }
         if (skill && moving_skill(*skill) && (skill->srvdofunc != ServerDoFunction::kCharge || std::hypot(target.unit.x - actor->player.x, target.unit.y - actor->player.y) > kMeleeReach)) {
-            actor->player.dir = direction16(target.unit.x - actor->player.x, target.unit.y - actor->player.y);
+            turn_toward(target.unit.x, target.unit.y);
             actor->move_x = target.unit.x; actor->move_y = target.unit.y;                  // Whirlwind to it, Charge and Leap Attack at it
             static_cast<void>(start_swing(now_ms));   // refused, it dropped the target itself
             return std::nullopt;
         }
         if (melee_reach_to(target, false)) {
-            actor->player.dir = direction16(target.unit.x - actor->player.x, target.unit.y - actor->player.y);
+            turn_toward(target.unit.x, target.unit.y);
             static_cast<void>(start_swing(now_ms));   // refused, it dropped the target itself
             return std::nullopt;
         }

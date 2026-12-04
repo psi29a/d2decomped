@@ -211,7 +211,7 @@ auto World::operate(int npc_index, std::uint32_t now_ms, int force ) -> void {  
                 actor->seq = {};
                 actor->smove = {};
                 actor->kicks_left = 0;
-                actor->player.dir = direction16(object.x - actor->player.x, object.y - actor->player.y);
+                fight.turn_toward(object.x, object.y);
                 fight.set_pmode(kModeKK, now_ms);
             }
             const auto [opened, drops] = open();

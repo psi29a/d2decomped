@@ -722,6 +722,19 @@ auto Fight::impossible(std::uint32_t now_ms) -> void {
         class_voice(kImpossible[std::size_t(std::clamp(actor->character.character_class, 0, 6))], now_ms);
     }
 
+// The client starts a player's skill at a unit through FaceTarget (FUN_004c6eb0 -> FUN_00465bf0 with
+// EDX 0, 0x4c6ee5) and at a point through FUN_00621c00 (FUN_004c6f40), both from the player's command
+// handler (FUN_00461250); a click on a player or an object aims the same way (FUN_00480930). Each ends
+// in FUN_00649ef0(path, x, y, 0): FUN_006485f0 sets only the goal and step, and FUN_00463390 turns it a
+// step each frame in every mode (FUN_00648640). Of FUN_006488a0's direct callers (the facing set at
+// once; a scan for call rel32) none is a player's action. A moving skill faces its way at once each frame (face: now and goal), so no turn carries over it.
+auto Fight::turn_toward(float x, float y) -> void {
+        auto& unit = actor->player;
+        if (missile_direction(unit.facing.now, 16) != unit.dir) face(unit, unit.dir);
+        turn_to(unit, int(std::floor(x * 5)), int(std::floor(y * 5)));
+        unit.turns_on = true;
+    }
+
 // A swing starts: the skill in use when it's built, paid for from mana
 // (FUN_0056c160's cost); short of mana, a skill with AttackNoMana
 // swings a plain attack instead, any other doesn't swing. The host's
@@ -2114,7 +2127,7 @@ auto Fight::skill_step(std::uint32_t now_ms, float elapsed) -> void {
         const float dx = actor->smove.target_x - actor->player.x, dy = actor->smove.target_y - actor->player.y, distance = std::hypot(dx, dy);
         const bool point_charge = actor->smove.at_point && skill && skill->srvdofunc == ServerDoFunction::kCharge;
         if (distance < 0.05f || (!whirl && !point_charge && !actor->smove.fly && distance <= kMeleeReach)) { if (whirl || point_charge) actor->pmode_until = now_ms; return; }
-        actor->player.dir = direction16(dx, dy);
+        face(actor->player, direction16(dx, dy));                     // a moving skill's facing, now and goal: no turn left over
         const float step = std::min(actor->smove.speed * elapsed, distance), next_x = actor->player.x + dx / distance * step, next_y = actor->player.y + dy / distance * step;
         auto walk_shape = actor->player.shape;
         if (whirl) walk_shape.mask = 0x401;                             // FUN_00648ce0(path, 0x401) once the path is made
@@ -2210,7 +2223,7 @@ auto Fight::move_event(const d2d::rules::Skill& skill, std::uint32_t now_ms) -> 
             std::uint32_t air = actor->seq_frame_ms;
             for (std::size_t k = seq_at(now_ms) + 1; k < actor->seq.size() && actor->seq[k].event != 1; ++k) air += actor->seq_frame_ms;
             actor->smove = { actor->player.x + dx / distance * land, actor->player.y + dy / distance * land, land / (float(air) / 1000.f), land > 0.f, true };
-            actor->player.dir = direction16(dx, dy);
+            face(actor->player, direction16(dx, dy));
         } else if (actor->seq_struck == 2) {
             if (actor->smove.active) { actor->player.x = actor->smove.target_x; actor->player.y = actor->smove.target_y; }
             actor->smove = {};

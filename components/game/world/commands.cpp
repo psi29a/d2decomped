@@ -1088,7 +1088,7 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
             actor->attack_skill = 0;
             actor->attack_charge = {};
             actor->player.walking = false;
-            actor->player.dir = direction16(use_skill.x - actor->player.x, use_skill.y - actor->player.y);
+            fight.turn_toward(use_skill.x, use_skill.y);
             (void)fight.start_swing(now_ms);
         };
         const auto zeal_spot = [&] {
@@ -1109,7 +1109,7 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
             actor->attack_skill = use_skill.skill;
             actor->attack_charge = entry;
             actor->player.walking = false;
-            actor->player.dir = direction16(use_skill.x - actor->player.x, use_skill.y - actor->player.y);
+            fight.turn_toward(use_skill.x, use_skill.y);
             (void)fight.start_swing(now_ms);
         };
         const bool zeal = skill && skill->srvstfunc == ServerStartFunction::kRepeatedHit;
@@ -1152,7 +1152,7 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
             actor->attack_skill = use_skill.skill;
             actor->attack_charge = entry;
             if (use_skill.x != actor->player.x || use_skill.y != actor->player.y)
-                actor->player.dir = direction16(use_skill.x - actor->player.x, use_skill.y - actor->player.y);
+                fight.turn_toward(use_skill.x, use_skill.y);
             (void)fight.start_direct_swing(now_ms);
         } else if (skill && skill->srvdofunc == ServerDoFunction::kWhirlwind && monster_index < 0) {                      // Whirlwind to that point (FUN_005d8f50)
             actor->move_x = use_skill.x; actor->move_y = use_skill.y;
@@ -1161,14 +1161,14 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
             actor->attack_charge = entry;
             actor->interact_npc = actor->pick_item = -1;
             actor->player.walking = false;
-            actor->player.dir = direction16(actor->move_x - actor->player.x, actor->move_y - actor->player.y);
+            fight.turn_toward(actor->move_x, actor->move_y);
             (void)fight.start_swing(now_ms);
         } else if (skill && !live && (fight.missile_skill(*skill) || fight.spot_skill(*skill)) && (in_moor || skill->in_town)) {
             actor->interact_npc = actor->pick_item = -1;                                   // a missile, Teleport, Corpse Explosion at the spot
-            const int facing = actor->player.dir;
+            const auto facing = actor->player.facing;
             if (fight.cast_missile(use_skill.skill, use_skill.x, use_skill.y, now_ms)) {
                 actor->player.walking = false;
-                if (direct && use_skill.x == actor->player.x && use_skill.y == actor->player.y) actor->player.dir = facing;
+                if (direct && use_skill.x == actor->player.x && use_skill.y == actor->player.y) actor->player.facing = facing;   // no turn at its own spot
             }
         } else if (skill && !live && fight.summon_skill(*skill) && in_moor) {        // Raise Skeleton: the corpse there
             actor->interact_npc = actor->pick_item = -1;
@@ -1179,7 +1179,7 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
             actor->attack_skill = use_skill.skill;
             actor->attack_charge = entry;
             if (use_skill.x != actor->player.x || use_skill.y != actor->player.y)
-                actor->player.dir = direction16(use_skill.x - actor->player.x, use_skill.y - actor->player.y);
+                fight.turn_toward(use_skill.x, use_skill.y);
             (void)fight.start_direct_swing(now_ms);
         } else if (skill && !live && use_skill.skill == 0 && use_skill.unit < 0) {
             attack_spot();
