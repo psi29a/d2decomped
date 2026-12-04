@@ -33,6 +33,7 @@ import os
 import random
 from pathlib import Path
 from unicorn import UcError
+from unicorn.x86_const import UC_X86_REG_EIP
 
 import emu
 
@@ -166,6 +167,8 @@ def check_empty(rig, rng, mutation):
     rig.run(this)
     if machine.r32(this + 8) != 0:
         return "case FUN_00426cf0 empty this+8 changed"
+    if machine.mu.reg_read(UC_X86_REG_EIP) != emu.RET_MAGIC:
+        return "case FUN_00426cf0 empty did not return within the budget"
     if machine.r32(decoy) != decoy_val:
         return "case FUN_00426cf0 empty decoy changed"
     return None
@@ -183,6 +186,8 @@ def check_negative(rig, rng, mutation):
     rig.run(this)
     if machine.r32(this + 8) != neg:
         return "case FUN_00426cf0 negative this+8 changed"
+    if machine.mu.reg_read(UC_X86_REG_EIP) != emu.RET_MAGIC:
+        return "case FUN_00426cf0 negative did not return within the budget"
     if machine.r32(decoy) != decoy_val:
         return "case FUN_00426cf0 negative decoy changed"
     return None
