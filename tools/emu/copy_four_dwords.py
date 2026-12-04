@@ -183,9 +183,9 @@ def model(case, got, mutation=None):
     if mutation == "writes_other":                         # bug: claims the second block moved
         other = False
     else:
-        other = got["other"]
+        other = True                                        # the second block stays unchanged
     # bug: claims the frame wrote the source pointer back
-    source_word = False if mutation == "writes_stack" else got["source_word"]
+    source_word = False if mutation == "writes_stack" else True
     esp = ENTRY_ESP + 4 + CLEANUP
     if mutation == "cleanup_0x0":                          # bug: a plain RET
         esp = ENTRY_ESP + 4

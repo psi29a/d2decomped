@@ -75,13 +75,17 @@ def burst(w0, w1, mutation):
     return lo, hi, n
 
 
+UNIT_ID = 0x12345678            # the id of the unit the hooked maker answers with
+
 MUTATIONS = ("loop_one_short", "type_inverted", "no_hash_store", "keep_prev_id_on_fail")
 
 
 def run_case(machine, state, gate, w0, w1, ec_in, ed_in, fail_last, mutation):
     machine.mu.mem_write(GATE_G, bytes([gate & 0xFF]))
-    machine.w32(state["buf"] + 0x20, w0)
-    machine.w32(state["buf"] + 0x24, w1)
+    player = machine.view("unit", state["buf"])           # the client player is a unit: seed words
+    player.seed_low = w0
+    player.seed_high = w1
+    previous_id = machine.r32(ID_G)                       # the id before the call, for the failure side
     state["calls"].clear()
     _, _, n_real = burst(w0 & MASK, w1 & MASK, None)
     state["control"] = {"fail_last": fail_last and gate != 0, "seen": 0, "target": n_real}
@@ -91,7 +95,7 @@ def run_case(machine, state, gate, w0, w1, ec_in, ed_in, fail_last, mutation):
         raise SystemExit(f"FUN_{ADDR:08x} did not return within the budget")
 
     problems = []
-    bufw = (machine.r32(state["buf"] + 0x20), machine.r32(state["buf"] + 0x24))
+    bufw = (player.seed_low, player.seed_high)
 
     if gate == 0:                                      # the whole function must be inert
         if state["calls"]:
@@ -123,9 +127,9 @@ def run_case(machine, state, gate, w0, w1, ec_in, ed_in, fail_last, mutation):
 
     ctl = state["control"]
     last_zero = ctl["fail_last"] and ctl["seen"] == n_real
-    want_id = machine.r32(state["unit"] + 0xC)         # the value a successful maker stores ([unit+0xc])
+    want_id = UNIT_ID                                  # a successful maker's unit id, set up in Python
     if last_zero:
-        want_id = (-1 & MASK) if mutation != "keep_prev_id_on_fail" else machine.r32(state["unit"] + 0xC)
+        want_id = (-1 & MASK) if mutation != "keep_prev_id_on_fail" else previous_id
     got_id = machine.r32(ID_G)
     if got_id != want_id:
         problems.append(f"id {got_id:#x} want {want_id:#x}")
@@ -167,7 +171,7 @@ def main():
     machine = emu.Emu(str(exe))
     state = {"buf": machine.alloc(0x40, zero=True), "unit": machine.alloc(0x20, zero=True),
              "calls": []}
-    machine.w32(state["unit"] + 0xC, 0x12345678)       # the value a successful maker would store
+    machine.view("unit", state["unit"]).id = UNIT_ID   # the value a successful maker would store
 
     def maker(e):
         esp = e.mu.reg_read(UC_X86_REG_ESP)

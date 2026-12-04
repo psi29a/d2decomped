@@ -211,36 +211,43 @@ def main():
     cases = fixed_cases() + random_cases(rng, args.count - len(fixed_cases()))
 
     def build_and_run(gate_on, entries, arg):
-        region = bytearray(SLOTS * 0x20)
+        gate_value = 1 if gate_on else 0
         try:
-            machine.w32(GATE, 1 if gate_on else 0)
+            machine.w32(GATE, gate_value)
+            machine.mu.mem_write(SLOT_BASE, bytes(SLOTS * 0x20))
             for i in range(SLOTS):
                 e = entries[i]
-                k_addr = machine.alloc(0x40)          # key struct: +0 junk, +0x1c key
+                k_addr = machine.alloc(0x40)          # key struct: first_word junk, key
                 r_addr = None
-                if e.v4 is not None:                  # record struct: +4 v4, +0x34 rank
+                if e.v4 is not None:                  # record struct: match, rank
                     r_addr = machine.alloc(0x40)
-                machine.w32(k_addr, KEY_JUNK)         # the getter asserts on a nonzero first dword
+                key = machine.view("sample_key", k_addr)
+                key.first_word = KEY_JUNK             # the getter asserts on a nonzero first dword
                 if e.key:
-                    machine.w32(k_addr + 0x1C, e.key)
+                    key.key = e.key
                 if r_addr is not None:
-                    machine.w32(r_addr, KEY_JUNK)
-                    machine.w32(r_addr + 4, e.v4)
-                    machine.w32(r_addr + 0x34, e.rank)
-                region[i * 0x20: i * 0x20 + 4] = k_addr.to_bytes(4, "little")
-                region[i * 0x20 + 8: i * 0x20 + 12] = \
-                    (r_addr if r_addr is not None else 0).to_bytes(4, "little")
-            machine.mu.mem_write(SLOT_BASE, bytes(region))
+                    record = machine.view("sample_record", r_addr)
+                    machine.w32(r_addr, KEY_JUNK)     # record word +0 has no field; junk it
+                    record.match = e.v4
+                    record.rank = e.rank
+                slot = machine.view("sample_slot", SLOT_BASE + i * 0x20)
+                slot.key_ptr = k_addr
+                slot.record_ptr = r_addr if r_addr is not None else 0
+            region = bytes(machine.read(SLOT_BASE, SLOTS * 0x20))    # the bytes written, before the call
 
             eax = machine.call(STUB, ecx=arg & 0xFFFFFFFF, limit=100_000)
             eip_after = machine.mu.reg_read(emu.UC_X86_REG_EIP)
             got_region = machine.read(SLOT_BASE, SLOTS * 0x20)   # before restoring
+            gate_after = machine.r32(GATE)                       # checked below, before the restore
         finally:
             machine.w32(GATE, saved_gate)             # restore the globals even on failure
             machine.mu.mem_write(SLOT_BASE, saved_region)
 
         if eip_after != emu.RET_MAGIC:                # a real return, not a budget stop
             raise SystemExit(f"gate_on={gate_on}: did not return (EIP {eip_after:#x})")
+        if gate_after != gate_value:                  # the gate must be left as written
+            raise SystemExit(f"gate_on={gate_on} arg={arg & 0xFFFFFFFF:#x}: gate dword "
+                             f"{gate_after:#x} want {gate_value:#x}")
         if bytes(region) != got_region:               # the function writes nothing at all
             first = next(j for j in range(len(region)) if region[j] != got_region[j])
             raise SystemExit(
