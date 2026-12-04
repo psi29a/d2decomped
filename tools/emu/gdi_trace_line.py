@@ -266,7 +266,7 @@ def main():
             print(
                 f"caught {mutation}: case {number} W={width} H={height} "
                 f"P=({a0x},{a0y}) Q=({a1x},{a1y}) byte={byte:#x} "
-                f"buffer index {index - GUARD} differs (want={want[index - GUARD]:#x}, got={got[index - GUARD]:#x})")
+                f"buffer index {index - GUARD} differs (want={want[index]:#x}, got={got[index]:#x})")
 
 
 if __name__ == "__main__":
