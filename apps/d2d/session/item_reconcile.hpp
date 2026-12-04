@@ -23,6 +23,11 @@ namespace d2d::client {
 // item takes the place of a host item no local item matches: the same item's (same_item in the .cpp),
 // else one of its code. `held` goes back to
 // the bags at one when the host has no item of its code on the cursor. Returns the items moved.
+// One of ours heard as 0x9d (an item owned by a unit, us the owner) with `action`: `host` (NetGame::own_items)
+// and `offered` (the trade's page, NetGame::Trade::ours) as game.exe's client would have it after.
+void own_item_heard(std::unordered_map<std::uint32_t, d2d::d2s::Item>& host, std::vector<d2d::d2s::Item>& offered,
+                    std::uint32_t id, int action, d2d::d2s::Item&& item);
+
 // An item's grid size in cells (rules::item_size); empty: 1 x 1.
 using ItemSize = std::function<std::pair<int, int>(const d2d::d2s::Item&)>;
 // A place that would lie on another local item (a grid's cells by `size_of`, a body slot, a belt box)

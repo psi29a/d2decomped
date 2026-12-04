@@ -446,8 +446,6 @@ auto NetGame::handle(const d2d::net::Bytes& packet) -> void {
         } else {                                                       // ours, somewhere
             item_traffic_ms = steady_ms();
             ground.erase(id);
-            if (trade.state != 0 || steady_ms() < trade.settle_until)   // ponytail: a trade's item packets aren't pinned down yet
-                log.note("trade: item " + std::to_string(id) + " " + parsed->item.code + " action " + std::to_string(action) + " panel " + std::to_string(parsed->item.panel));
             const bool traded = (action == 4 || action == 0xe) && steady_ms() < trade.settle_until
                                 && (!own_items.contains(id) || std::ranges::any_of(trade.ours, [&](const auto& offered) { return std::uint32_t(offered.id) == id; }));
             if (traded) std::erase_if(trade.ours, [&](const auto& offered) { return std::uint32_t(offered.id) == id; });
@@ -479,7 +477,11 @@ auto NetGame::handle(const d2d::net::Bytes& packet) -> void {
         const std::uint32_t id = read_u32(packet, 4), owner = read_u32(packet, 9);
         auto parsed = d2d::d2s::parse_net_item(std::as_bytes(std::span(packet)).subspan(13), *item_tables);
         if (!parsed) { log.note("item " + std::to_string(id) + " (0x9d action " + std::to_string(packet[1]) + ") didn't parse"); break; }
-        if (owner == self_id) { own_items[id] = std::move(parsed->item); item_traffic_ms = steady_ms(); break; }
+        if (owner == self_id) {                                       // a trade's hand-over frees it (item_reconcile.cpp)
+            item_traffic_ms = steady_ms();
+            d2d::client::own_item_heard(own_items, trade.ours, id, packet[1], std::move(parsed->item));
+            break;
+        }
         // Another player's: what they wear is their look. A swap (7, 9)
         // sends only the incoming item, so it pushes out that slot's old one.
         // The weapon switch (0x17, FUN_004c3980) is the same: the item's

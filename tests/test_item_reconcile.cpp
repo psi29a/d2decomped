@@ -6,6 +6,7 @@
 // before the host answered the pick-up (0x19 then 0x18) was refused twice, as 0x18's FUN_00560200 places
 // only a cursor item (mode 4). Once no item traffic is in flight, each local item the host has nowhere
 // takes the place of its own host copy no local item holds, else one of its code; the hand's goes back to the bags.
+// A trade hands an offered item over as 0x9d action 5 with header flag 0x20 (FUN_005670e0): it's gone.
 // This does not run ClientSession.
 #include "session/item_reconcile.hpp"
 
@@ -105,6 +106,19 @@ int main() try {
     std::vector<d2d::d2s::Item> swapped{ stored("hax", 1, 0), stored("cap", 0, 0) };
     const int unswapped = reconcile_items(swapped, none, pair_host);
     assert(unswapped == 2 && swapped[0].column == 0 && swapped[1].column == 1);
+    // 0x9d action 5 of ours: flag 0x20 (a trade's hand-over, FUN_005670e0) frees it, off the offer too;
+    // without it, onto the cursor (FUN_004c2c80).
+    std::unordered_map<std::uint32_t, d2d::d2s::Item> own{ { 21, stored("amu", 0, 0) } };
+    std::vector<d2d::d2s::Item> ours{ stored("amu", 0, 0) };
+    ours.back().id = 21;
+    auto given = stored("amu", 0, 0);
+    given.flags = 0x20;
+    d2d::client::own_item_heard(own, ours, 21, 5, std::move(given));
+    assert(own.empty() && ours.empty());
+    d2d::client::own_item_heard(own, ours, 22, 5, stored("rin", 1, 1));
+    assert(own.at(22).location == d2d::d2s::item_location::kCursor);
+    d2d::client::own_item_heard(own, ours, 23, 6, stored("cap", 0, 0));   // any other action: as sent
+    assert(own.at(23).location == d2d::d2s::item_location::kStored);
     std::puts("item reconcile ok");
     return 0;
 } catch (const std::exception& error) {
