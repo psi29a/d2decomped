@@ -16,6 +16,7 @@ its argument at `0x7790f4` and calls the pointer at `0x6cc2e4` (`RET 0x4`).
 ```sh
 cd tools/emu && .venv/bin/python str_find_char_pick.py --exe /path/to/game.exe --mutation-check
 cd tools/emu && .venv/bin/python str_to_int_signed.py --exe /path/to/game.exe --mutation-check
+cd tools/emu && .venv/bin/python str_to_int.py --exe /path/to/game.exe --mutation-check
 ```
 
 d2d has no counterpart of the rows below (they reimplement C library
@@ -25,6 +26,7 @@ behaviour).
 |---|---|---|---|
 | `FUN_00413510` | `str_find_char_pick` | stdcall, three stack arguments (string `S`, byte `c`, selector `last`), `ret 0xc`: a null `S` calls `FUN_0041c340(0x57)` and returns 0; else `last` nonzero calls `FUN_004134d0(S, c)` and `last` zero calls `str_find_char(S, c)` — `c` is pushed first and `S` second, so the callee reads `S` at its first stack word and `c` at its second — and the callee's EAX is the result. The selector is compared with 0 and passed to neither callee. XrefsTo: 0 (2026-12-04) | no counterpart |
 | `FUN_00413ac0` | `str_to_int_signed` | stdcall, one stack argument (string `S`), `ret 0x4`: a null `S` calls `FUN_0041c340(0x57)` and returns 0; else `ESI` is set when `byte [S]` equals `0x2d` and `EDX` skips that byte, then the run of ASCII digits from there (`MOVSX` of the byte minus `0x30`, unsigned below `0xa`) is accumulated as `value * 10 + digit` modulo 2^32 and negated when the `-` was there. A first character that is not a digit gives 0; a second character that is not a digit leaves the first digit's value. XrefsTo: 2 — `FUN_004144c0` and `FUN_004146f0` (2026-12-04) | no counterpart |
+| `FUN_00413b30` | `str_to_int` | stdcall, one stack argument (string `S`), `ret 0x4`: a null `S` calls `FUN_0041c340(0x57)` and returns 0; else the run of ASCII digits at the start of `S` (`MOVSX` of the byte minus `0x30`, unsigned below `0xa`) accumulates as `value * 10 + digit` modulo 2^32. It is the twin of `str_to_int_signed` without that function's `0x2d` test and `NEG EAX`, so a leading `-` is an ordinary non-digit and the result stays unsigned. A first character that is not a digit gives 0; a second character that is not a digit leaves the first digit's value. XrefsTo: 0 (2026-12-04) | no counterpart |
 
 ## The disassembly of `FUN_00413510`
 
@@ -107,4 +109,41 @@ behaviour).
 00413b24  NEG EAX
 00413b26  POP EBP
 00413b27  RET 0x4
+```
+
+## The disassembly of `FUN_00413b30`
+
+30 instructions, `0x413b30..0x413b7d`.
+
+```text
+00413b30  PUSH EBP
+00413b31  MOV EBP,ESP
+00413b33  MOV EDX,dword ptr [EBP + 0x8]
+00413b36  MOV EAX,EDX
+00413b38  NEG EAX
+00413b3a  SBB EAX,EAX
+00413b3c  JNZ 0x00413b4b
+00413b3e  PUSH 0x57
+00413b40  CALL 0x0041c340
+00413b45  XOR EAX,EAX
+00413b47  POP EBP
+00413b48  RET 0x4
+00413b4b  MOVSX EAX,byte ptr [EDX]
+00413b4e  SUB EAX,0x30
+00413b51  CMP EAX,0xa
+00413b54  JNC 0x00413b45
+00413b56  MOVSX ECX,byte ptr [EDX + 0x1]
+00413b5a  ADD EDX,0x1
+00413b5d  SUB ECX,0x30
+00413b60  CMP ECX,0xa
+00413b63  JNC 0x00413b47
+00413b65  ADD EDX,0x1
+00413b68  LEA EAX,[EAX + EAX*0x4]
+00413b6b  LEA EAX,[ECX + EAX*0x2]
+00413b6e  MOVSX ECX,byte ptr [EDX]
+00413b71  SUB ECX,0x30
+00413b74  CMP ECX,0xa
+00413b77  JC 0x00413b65
+00413b79  POP EBP
+00413b7a  RET 0x4
 ```
