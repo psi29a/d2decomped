@@ -4,7 +4,7 @@
 Run: cd tools/emu && .venv/bin/python sevt_small.py --exe /path/to/game.exe --mutation-check
 (no shebang; the sha256 of the exe is checked)
 
-# gaps-runs: FUN_0042fa30 FUN_0042fa20 FUN_0042e600 FUN_00426ae0 FUN_004303e0 FUN_00426bb0 FUN_0042e650 FUN_00430840 FUN_00430920
+# gaps-runs: FUN_0042fa30 FUN_0042fa20 FUN_0042e600 FUN_00426ae0 FUN_004303e0 FUN_00426bb0 FUN_0042e650 FUN_00430840 FUN_00430920 FUN_00430950
 
 Tiny `SOURCE/SEVT.CPP` functions, read from the disassembly and run on
 game.exe's own code:
@@ -41,12 +41,12 @@ game.exe's own code:
     otherwise the source word itself is stored (`CMP AX,0x100; JAE`;
     `MOVZX EAX,AX` / `MOVZX ECX,[EAX*2+0x730578]`; `MOV EAX,[EBP+0x8]`;
     `MOV word ptr [EAX],CX`).  No callers in the image (XrefsTo: 0).
-  * FUN_00430840 sevt_pick_sorceress, FUN_00430920 sevt_pick_necromancer:
-    stdcall `ret 0x4`; one stack argument, a record pointer.  Each loads
-    `ECX = [arg + 0xc]` (the record's field), pushes its own description id
-    then its own name id, sets EDX to its own class index, calls
-    `FUN_004307a0(class index, ECX, name id, description id)`, and returns 1.
-    The two differ in those three constants.
+  * FUN_00430840 sevt_pick_sorceress, FUN_00430920 sevt_pick_necromancer,
+    FUN_00430950 sevt_pick_barbarian: stdcall `ret 0x4`; one stack argument,
+    a record pointer.  Each loads `ECX = [arg + 0xc]` (the record's field),
+    pushes its own description id then its own name id, sets EDX to its own
+    class index, calls `FUN_004307a0(class index, ECX, name id, description
+    id)`, and returns 1.  The three differ in those three constants.
 
 Every case uses fresh random values (a few fixed edge cases come first where a
 random value would almost never reach a branch).  The function runs on game.exe
@@ -83,6 +83,7 @@ ROWS = [
     ("read_pos", 0x426BB0, "read_pos", 0, 0, 0),
     ("pick_sorceress", 0x430840, "pick", 0, 0, 0),
     ("pick_necromancer", 0x430920, "pick", 0, 0, 0),
+    ("pick_barbarian", 0x430950, "pick", 0, 0, 0),
 ]
 MUTS = {
     "get": ("wrong_global", "return_zero"),
@@ -398,6 +399,7 @@ PICK_FIELD = 0xC                    # the record's dword the wrapper loads into 
 PICK_IDS = {
     0x430840: (1, 0xFAA, 0x140B),
     0x430920: (2, 0xFA9, 0x1409),
+    0x430950: (4, 0xFA7, 0x140A),
 }
 
 GUARD = (0x0BADC0DE, 0x0BADC0DF, 0x0BADC0DE)   # the dwords at the record's +0, +4 and +8
