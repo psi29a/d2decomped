@@ -391,10 +391,13 @@ auto PrisonQuest::log_state(const QuestBits& quest_bits, bool carries_potion) co
     return state < 5 ? log : 0;
 }
 
-// The player joins (FUN_0058b990).
-auto BetrayalQuest::join(const QuestBits& quest_bits) -> void {
+// The player joins (FUN_0058b990). Shut (+9 clear: state 5, 0x58b9a1), a
+// player without level 0x7b's waypoint (Halls of Pain: FUN_00660e00, then
+// FUN_00660e50 answering 0) sets data +0x89 (0x58b9de): Anya's think opens
+// her portal again (FUN_0058bc80).
+auto BetrayalQuest::join(const QuestBits& quest_bits, bool halls_of_pain) -> void {
     open = !quest::bit(quest_bits, kQuest, 0) && !quest::bit(quest_bits, kQuest, 15);
-    if (!open) { state = 5; return; }
+    if (!open) { state = 5; if (!halls_of_pain) portal_again = true; return; }
     if (quest::bit(quest_bits, kQuest, 1)) return;
     if (quest::bit(quest_bits, kQuest, 3)) { portal_due = true; log = 2; quest::state_to(state, 3); news = true; }
     else if (quest::bit(quest_bits, kQuest, 2)) { portal_due = true; log = 1; quest::state_to(state, 2); news = true; }

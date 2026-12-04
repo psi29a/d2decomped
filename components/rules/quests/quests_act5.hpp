@@ -373,10 +373,15 @@ struct BetrayalQuest {
     bool told_heard = false;       // data +0x86
     bool portal_due = false;       // data +0x87: Anya's portal at her talk's close
     bool portal_made = false;      // data +0x88
+    // data +0x89: her portal to be tried again on her think (try_portal_again),
+    // set when the quest is shut and the player lacks the Halls of Pain waypoint.
+    bool portal_again = false;
     bool news = false;
 
-    // The player joins.
-    void join(const QuestBits& quest_bits);
+    // The player joins. `halls_of_pain`: the player has level 123's waypoint.
+    void join(const QuestBits& quest_bits, bool halls_of_pain);
+    // Anya's think in act 5: whether her portal is to be tried again (data +0x89).
+    [[nodiscard]] bool try_portal_again(int act) const { return portal_again && act == 4; }
     // a5q3's chain (FUN_0058b140): 0 → 1.
     void opened() { if (open && state == 0) quest::state_to(state, 1); }
     // A level change: out of Harrogath at 2 → 3; into the temple (121) with the log 1 → 2.

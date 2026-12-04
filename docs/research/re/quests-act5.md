@@ -195,6 +195,16 @@ byte is zero it schedules event 7 for the supplied unit at game frame +12.
 `tools/emu/quest_betrayal_retry.py` checks 48 combinations with lookup,
 portal attempt and scheduler hooked; it does not test their internals.
 
+A player who joins with the quest shut (`FUN_0058b990`: record +9 clear,
+state 5 at 0x58b9a1) and without level 0x7b's waypoint (Halls of Pain:
+`FUN_00660e00`, then `FUN_00660e50` on the player-data buffer at +0x1c by
+difficulty) sets data +0x89 (0x58b9de). Anya's think (Npc AI
+`FUN_005e7130`, class 0x200) calls `FUN_0058bc80` each time: with +0x89
+and her room in act 5 it opens her portal again at her +10, +5, clearing
++0x89 once made; it doesn't look at +0x88. So a player who finished the
+quest but never took the Halls of Pain waypoint finds her portal open
+again. d2d: `BetrayalQuest::portal_again`, `World::act5_update`.
+
 ## Rite of Passage (a5q5)
 
 Data: +0 won, +1 told, +0xc players dead on the Summit, +0x10 / +0x11
