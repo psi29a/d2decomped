@@ -574,6 +574,7 @@ address	name	evidence
 00478ee0	pets_count_of_type	Fastcall (owner unit, PetType row): the pet-list nodes with that row and owner. Callers the portraits' icon-type-2 count FUN_00493eb0 and FUN_004b3610 (game-frontier.md)
 00478f70	owner_has_pet	Fastcall (owner unit): 1 when any pet-list node has that owner. Only caller FUN_00493340, whether UI 0x13 (the portraits) stays up (game-frontier.md)
 00478fa0	pets_recolour_type4	For each pet-list node of PetType row 4 whose unit the client knows, FUN_00478e70 (whether the pet should take the viewer's colouring) then d2d_unit_gfx_set_34 / _38. Only caller S->C 0x75's roster change FUN_0047a850 (game-frontier.md)
+004790b0	pet_list_key_pair	Stdcall (ECX key, EDX out1, stack out2), RET 0x4; walks the pet list head DAT_0x7bb5bc via node +0x30 for the first node with +8 == ECX. Match: [out1] = [node+0x14], [out2] = [node+0x18]; no match or null head: both zeroed. No callers (scanner and XrefsTo). Verified pet_list_key_pair.py
 00479180	pet_type_of	Fastcall (unit id): the PetType row of the pet-list node with that id, 0 for none. Callers the monster colour FUN_00466360 (row 7 with a colour record: FUN_004b1090) and FUN_004c5fa0 (PetType +4 bit 8) (game-frontier.md)
 004791b0	utrans_pet_colour	the 0x7a pet list's owner, the roster's flag 8 (0x46665c reads it)
 004792e0	roster_find	EDX unit id: the roster record whose +0x10 or +0x38 id list holds it; -1 and absent give 0 (verified roster_small.py)
