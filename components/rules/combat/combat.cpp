@@ -182,7 +182,10 @@ Fighter make_fighter(const Tables& tables, const d2d::d2s::Item* weapon, const d
     fighter.unit_min_pct = int(stat(kMinDamagePercent) - weapon_stat(kMinDamagePercent));
     fighter.unit_max_pct = int(stat(kMaxDamagePercent) - weapon_stat(kMaxDamagePercent));
     fighter.item_normal = weapon_base ? int(weapon_stat(kNormalDamage)) : 0;
-    // ponytail: bare as below (1-2) stands in for FUN_00535bc0, not traced.
+    // FUN_005cfd20 asks FUN_00535bc0 for the weapon: for any class but a Barbarian or Assassin (FUN_006235a0) that is
+    // FUN_0063c9b0's usable one in hand, the right hand's then the left's. Fight::player_fighter's `weapon` is that one
+    // (gear_active skips an unusable item), so armed is a usable weapon here (Vengeance is the Paladin's); without one,
+    // stats 21 / 22 at least 1 / 2 (vengeance_base), the bare 1-2 below taken off again.
     fighter.armed = weapon_base != nullptr;
     fighter.stat_lo = int(low - stat(kNormalDamage) - (weapon_base ? 0 : 1));
     fighter.stat_hi = int(high - stat(kNormalDamage) - (weapon_base ? 0 : 2));
@@ -1240,11 +1243,13 @@ Blow player_blow(const Fighter& attacker, const Target& struck, int clvl, Rng& r
             elem += dealt >> 8;
             blow.frac += dealt & 255;
             marking += dealt;                                    // a share under a point marks too (FUN_0057ce30 sees the field)
-            // ponytail: game.exe puts ELen in +0x30 on every Vengeance hit (0x5cffd4) and FUN_0057af80 chills on a length
-            // over 0 alone; the cold share resisted to nothing here (or a player's MDR over it) chills nothing. Not traced.
-            if (element == 2 && dealt > 0) blow.chill_ticks = resisted(std::max(swing.cold_len, 1), target.res[4]);
         }
     }
+    // Vengeance's record carries the skill's length in +0x30 on every hit (FUN_005cfe10 adds d2d_skills_length_bonus to
+    // local_54 unconditionally, 0x5cffd4), and FUN_0057c6c0 calls FUN_0057af80 with it (0x57c8a8) whatever the cold field
+    // came to: FUN_0057af80 chills on a length over 0 alone. A cold share resisted to nothing (or a player's MDR over it)
+    // chills all the same.
+    if (swing.vengeance) blow.chill_ticks = std::max(blow.chill_ticks, resisted(std::max(swing.cold_len, 1), target.res[4]));
     // A missile's elements are its record's (missile_record), each rolled once in 256ths on the missile's
     // seed (FUN_005a8910: none unless both ends are over 0, low + rand(the gap)), the resistance less the
     // pierce (FUN_0057be00, at least -100) on the fine value: the part under a point goes in `frac`.
@@ -1320,7 +1325,6 @@ Blow player_blow(const Fighter& attacker, const Target& struck, int clvl, Rng& r
         elem += dealt >> 8;
         blow.frac += dealt & 255;
         if (element != 4) marking += dealt;
-        if (element == 2 && share_fine[2] > 0 && dealt > 0) blow.chill_ticks = std::max(blow.chill_ticks, resisted(std::max(swing.cold_len, 1), target.res[4]));
     }
     if (conv > 0 && swing.conv_type == 3) {
         const int ticks = std::max(fighter.poison_len, 50);

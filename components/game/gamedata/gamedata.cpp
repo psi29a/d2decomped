@@ -984,8 +984,7 @@ void add_object(const GameData& game_data, const d2d::txt::Table& objects, const
 // frame's length DAT_0070ef1c is 0x28 ms (set once, never written: FUN_0044efa0 reads it).
 // game.exe's floor pass (FUN_004de730) runs room by room over the near list of the player's room (FUN_004646a0),
 // each room's floor array (FUN_00619660) in index order for group 1, then again for group 2 (FUN_004de410 per tile).
-// ponytail: world_view (apps/d2d/render) draws a cell's picks cell by cell, so a frame over a neighbouring cell's
-// rock isn't ordered as game.exe's room array orders it; the fix is that draw's, not this lookup's.
+// world_view's floor pass walks the player's near rooms that way (Level::room_tiles, Level::Pick::group).
 const d2d::dt1::Tile* animated_tile(std::span<const Level::Pick> picks, std::size_t index, std::uint32_t elapsed_ms) {
     const auto& pick = picks[index];
     if (pick.frames == 0) return pick.tile;
@@ -1264,10 +1263,14 @@ std::vector<d2d::drlg::BuiltRoom> lay_tiles(Level& level, const std::vector<d2d:
             const int holding = holder(owner, tile.x, tile.y);
             const d2d::dt1::Tile* stamp = holding >= 0 && step_of(int(owner)) > step_of(holding) ? nullptr : drawn;
             std::uint8_t cell = std::uint8_t(cell_of(tile.word) | (tile.layer == 0 && tile.orient >= 8 && tile.orient <= 11 ? 0x10 : 0));   // a door or warp wall is flag 2 too
+            const auto group_of = [](std::uint32_t word) { return std::uint8_t(((word >> 18) & 3) + 1); };   // FUN_0066db20: the word's layer + 1
+            std::uint8_t group = group_of(tile.word);
+            bool stamped = false;                                                           // the stamp: the first sharer that changed it
             for (const auto& [step, at] : shares) {
                 if (std::size_t(at->owner) != owner || std::size_t(at->tile) != index) continue;
+                group |= group_of(at->word);                                                // each sharer's layer OR'd in
                 if (holding < 0 || step <= step_of(holding)) cell |= cell_of(at->word);
-                else if (stamp && (at->old_file != at->file || at->old_index != at->index)) { stamp = tile_of(at->old_file, at->old_index); break; }
+                else if (!stamped && stamp && (at->old_file != at->file || at->old_index != at->index)) { stamp = tile_of(at->old_file, at->old_index); stamped = true; }
             }
             auto& cell_picks = level.picks[std::size_t(tile.y) * std::size_t(width) + std::size_t(tile.x)];
             if (const auto& seed = built[owner].seed; owner < own && seed && tile.layer < 2)   // the room's floor / wall list (Level::room_tiles)
@@ -1276,7 +1279,7 @@ std::vector<d2d::drlg::BuiltRoom> lay_tiles(Level& level, const std::vector<d2d:
             cell_picks.push_back(
                 { std::uint8_t(tile.layer), std::uint8_t(tile.orient), drawn,
                   tile.layer != 2 && (tile.word & 0x80000000u) != 0,
-                  cell, stamp, Level::never_fades(tile.word, drawn->material_flags), tile.frame, tile.frames });
+                  cell, stamp, Level::never_fades(tile.word, drawn->material_flags), tile.frame, tile.frames, group });
         }
     return built;
 }

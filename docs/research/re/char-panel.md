@@ -670,15 +670,25 @@ items' part (`item_max`) and Battle Orders' (`bo_life` / `bo_mana`).
   `0x490780`, `0x490ba0`, `0x490fc0`, `0x4912a0`, `0x498870`, `0x498a90`; the
   other handlers were not read for what they do with it. A second click on
   the item in `0x487740` is refused, so it shows red and is inert until the
-  list is gone. Not traced: the sweep that removes it (the
-  other flag-2 lists in `FUN_006251f0`'s callers are skill states hung on
-  units, `0x4d2d70` state 0x56, `0x4f2450` state 0xc). The grid walk only takes
+  list is gone. `FUN_006251f0` puts its third argument in the list's
+  `+0x18`, and the client's per-frame unit pass (`FUN_00465aa0` ->
+  `FUN_00463cc0` / `FUN_00463c90` -> `FUN_00480810`, whose type switch
+  has items, case 4) first calls `FUN_00627460(unit, 0)`, which takes 1
+  off `+0x18` of each flag-2 list and frees it below 1 (`0x62749b`): the
+  mark is on for the 12 client frames after the use. The grid walk only takes
   nodes with `FUN_0063e020` == 1, so the item on the cursor (`d2s` location 4)
   is never tinted; d2d keeps it in `View::held`, not in the list, and
   `session/draw.cpp` passes no mouse while it is held, so no cell goes green
-  (`FUN_00487000` leaves `0x7bcbe4` clear with an item in hand). d2d: World
-  applies a pickup or move at once, so no frame has the item in the pending
-  window; `ponytail:` at `tint_cells` keeps that.
+  (`FUN_00487000` leaves `0x7bcbe4` clear with an item in hand). In
+  `FUN_00487740` the mark goes on in two branches: the Cube's right-click
+  (`0x487830`, after `FUN_00478680`) and a use sent as C->S 0x20
+  (`0x4878fb`, after `FUN_004786d0`); a book (`trs`, `bks`, `bkd`) only
+  selects its text. d2d: the session's `use_marks`
+  (`rules::use_marks.hpp`, `tests/test_use_marks.cpp`) marks an item on
+  `cmd::UseItem`, refuses a second use while marked, and counts down each
+  client frame; `draw_inventory` passes it to `tint_cells` as
+  `stat_list_flag_2`; the Cube's right-click (session/update.cpp) marks it
+  the same way. Not ported: the other callers above (not read).
 - **800x600 border** (`FUN_00499450`, mode 2): `PANEL\800BorderFrame` frames 0..4 round a
   left panel (`FUN_00498630`), 5..9 a right one (`FUN_00498700`), before the panels.
 - **Close buttons**: `PANEL\buysellbtn` 10 (11 held): the inventory's at W - 80 - 0x12e,

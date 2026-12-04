@@ -628,6 +628,12 @@ int main(int argc, char** argv) try {
     for (int i = 0; i < 20 && !vs_resists.hit; ++i) vs_resists = player_blow(avenger, vres, 99, rng, vengeance);
     // crit 240 phys; 120.x x (100 % at 50, 50 %, 10 %): 60 + 60 + 12, each element's part under a point in frac.
     assert(vs_resists.hit && vs_resists.damage == 240 + 60 + 60 + 12 && vs_resists.chill_ticks == 40);
+    // The record's cold length is the skill's on every hit (FUN_005cfe10, 0x5cffd4) and FUN_0057af80 takes it alone
+    // (0x57c8a8): a hit whose cold share came to nothing chills all the same.
+    const Swing no_cold{ .vengeance = true, .fire_pct = 100, .cold_pct = 0, .ltng_pct = 10, .cold_len = 40 };
+    auto unshared = player_blow(avenger, vres, 99, rng, no_cold);
+    for (int i = 0; i < 20 && !unshared.hit; ++i) unshared = player_blow(avenger, vres, 99, rng, no_cold);
+    assert(unshared.hit && unshared.chill_ticks == 40);
     // Boots make the kick: their kick damage, StrBonus on strength, + stat 137.
     tables.item_base["lbt"] = { .mindam = 3, .maxdam = 8, .str_bonus = 120 };
     d2d::d2s::Item lbt; lbt.code = "lbt";

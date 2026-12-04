@@ -57,6 +57,7 @@
 #include <shake.hpp>
 #include <shrines.hpp>
 #include <skills.hpp>
+#include <use_marks.hpp>
 #include <vendor.hpp>
 #include <weather.hpp>
 
@@ -730,6 +731,7 @@ struct ClientSession {
     bool  stash_open = false;
     std::optional<d2d::d2s::Item> held;   // the item on the cursor (the View's)
     int identify_with = -1;               // a right-clicked Scroll / Tome of Identify's id: the next click picks the item
+    std::vector<d2d::rules::UseMark> use_marks;   // items just asked to be used: refused and red for 12 frames (use_marks.hpp)
     use_item::Panel use_item;            // UI 0xe: Charsi's Imbue, Larzuk's sockets, Anya's personalize (use_item.hpp)
     void open_use_item(int npc);
     void open_object_item(int object);    // S->C 0x58 kind 0: an object's panel (the orifice)
