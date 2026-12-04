@@ -205,6 +205,21 @@ int main() try {
     attacker.whirl_next = 0;
     world.fight.move_event(*data->skills.get(whirlwind->second), 7000);
     assert(attacker.attack_player == struck.id && !struck.player_blows.empty());
+
+    // Lightning Strike's bolt (do 14, FUN_0056bd10's walk) hops to a hostile player when no monster is near; never
+    // back at the one it was struck from.
+    const auto lightning_strike = data->skills.by_name.find("Lightning Strike");
+    assert(lightning_strike != data->skills.by_name.end());
+    const auto& strike_row = *data->skills.get(lightning_strike->second);
+    world.act_as(attacker);
+    world.fight.pending.clear();
+    UnitState beside = struck.player;
+    beside.x = struck.player.x + 0.2f;
+    world.fight.strike_bolts(strike_row, beside, -1, -1, 8000);
+    assert(world.fight.pending.size() == 1);
+    world.fight.pending.clear();
+    world.fight.strike_bolts(strike_row, struck.player, -2 - 2 * struck.id, -1, 8000);
+    assert(world.fight.pending.empty());
     std::printf("pvp skill do ok\n");
     return 0;
 } catch (const std::exception& error) {
