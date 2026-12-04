@@ -18,7 +18,7 @@ d2d has no counterpart of the row below.
 
 | Address | Name | Reading | d2d |
 |---|---|---|---|
-| `FUN_00411D40` | `debug_mem_flags` | cdecl, two stack arguments (value, flags): for each of the four low flag bits that is set, stores `(value >> shift) & 1` — shift 0, 3, 2, 1 for flags 1, 8, 4, 2 — into `DAT_007784c4`, `DAT_007788cc`, `DAT_00776cbc` and `DAT_007784c0`; only the low byte of the flags argument is read; `ret 8`.  XrefsTo: 0 (2026-12-04) | no counterpart |
+| `FUN_00411D40` | `debug_mem_flags` | Two stack arguments (value, flags), removed by the callee (`ret 8`): for each of the four low flag bits that is set, stores `(value >> shift) & 1` — shift 0, 3, 2, 1 for flags 1, 8, 4, 2 — into `DAT_007784c4`, `DAT_007788cc`, `DAT_00776cbc` and `DAT_007784c0`; only the low byte of the flags argument is read.  XrefsTo: 0 (2026-12-04) | no counterpart |
 
 ## The disassembly
 

@@ -11,8 +11,9 @@ and both keep the incoming `ECX` (the destination) in `EAX` across the body, so
 the value in `EAX` at the `ret` is the destination pointer.
 
 ```sh
-cd tools/emu && .venv/bin/python store_four_dwords.py --exe /path/to/game.exe --mutation-check
-cd tools/emu && .venv/bin/python copy_four_dwords.py --exe /path/to/game.exe --mutation-check
+cd tools/emu
+.venv/bin/python store_four_dwords.py --exe /path/to/game.exe --mutation-check
+.venv/bin/python copy_four_dwords.py --exe /path/to/game.exe --mutation-check
 ```
 
 d2d has no counterpart of the rows below (they are dword moves).

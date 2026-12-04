@@ -14,9 +14,10 @@ its argument at `0x7790f4` and calls the pointer at `0x6cc2e4` (`RET 0x4`).
 (`unnamed-frontier.md`), the two neighbours in this address range.
 
 ```sh
-cd tools/emu && .venv/bin/python str_find_char_pick.py --exe /path/to/game.exe --mutation-check
-cd tools/emu && .venv/bin/python str_to_int_signed.py --exe /path/to/game.exe --mutation-check
-cd tools/emu && .venv/bin/python str_to_int.py --exe /path/to/game.exe --mutation-check
+cd tools/emu
+.venv/bin/python str_find_char_pick.py --exe /path/to/game.exe --mutation-check
+.venv/bin/python str_to_int_signed.py --exe /path/to/game.exe --mutation-check
+.venv/bin/python str_to_int.py --exe /path/to/game.exe --mutation-check
 ```
 
 d2d has no counterpart of the rows below (they reimplement C library
