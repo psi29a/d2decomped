@@ -1,0 +1,167 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// item_reconcile.hpp: a joined game's own items brought back to the host's places.
+#include "item_reconcile.hpp"
+
+#include <d2s_items.hpp>
+
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <unordered_map>
+#include <utility>
+#include <vector>
+
+namespace d2d::client {
+
+namespace {
+
+// The host's ids in a stable order (the map's own isn't), so a reconcile picks the same spot each run.
+std::vector<std::uint32_t> host_ids(const std::unordered_map<std::uint32_t, d2d::d2s::Item>& host) {
+    std::vector<std::uint32_t> ids;
+    ids.reserve(host.size());
+    for (const auto& entry : host) ids.push_back(entry.first);
+    std::ranges::sort(ids);
+    return ids;
+}
+
+void take_place(d2d::d2s::Item& item, const d2d::d2s::Item& from) {
+    item.location = from.location;
+    item.panel = from.panel;
+    item.column = from.column;
+    item.row = from.row;
+    item.slot = from.slot;
+}
+
+// The same item, as far as a host packet tells (its uid is 0 there): what it was made as and its
+// stats, not its place, durability or quantity (those change in play).
+bool same_item(const d2d::d2s::Item& left, const d2d::d2s::Item& right) {
+    const auto same_props = [](const std::vector<d2d::d2s::ItemProp>& one, const std::vector<d2d::d2s::ItemProp>& other) {
+        return std::ranges::equal(one, other, [](const d2d::d2s::ItemProp& first, const d2d::d2s::ItemProp& second) {
+            return first.stat == second.stat && first.param == second.param && first.value == second.value;
+        });
+    };
+    return left.code == right.code && left.quality == right.quality && left.ilvl == right.ilvl && left.prefix == right.prefix
+        && left.suffix == right.suffix && left.rare1 == right.rare1 && left.rare2 == right.rare2 && left.affixes == right.affixes
+        && left.set_id == right.set_id && left.unique_id == right.unique_id && left.runeword_id == right.runeword_id
+        && left.ethereal == right.ethereal && left.sockets == right.sockets && left.picture == right.picture && same_props(left.props, right.props);
+}
+
+}  // namespace
+
+std::uint32_t host_match(const d2d::d2s::Item& local, const std::unordered_map<std::uint32_t, d2d::d2s::Item>& host,
+                         const std::vector<std::uint32_t>& taken) {
+    using namespace d2d::d2s::item_location;
+    for (const auto id : host_ids(host)) {
+        const auto& item = host.at(id);
+        if (item.code != local.code || item.location != local.location || std::ranges::contains(taken, id)) continue;
+        const bool same = local.location == kStored ? item.panel == local.panel && item.column == local.column && item.row == local.row
+                        : local.location == kEquipped ? item.slot == local.slot
+                        : local.location == kBelt ? item.column == local.column
+                        : true;                                    // the cursor holds one
+        if (same) return id;
+    }
+    return 0;
+}
+
+int reconcile_items(std::vector<d2d::d2s::Item>& items, std::optional<d2d::d2s::Item>& held,
+                    const std::unordered_map<std::uint32_t, d2d::d2s::Item>& host, const ItemSize& size_of) {
+    using namespace d2d::d2s::item_location;
+    std::vector<std::uint32_t> taken;
+    std::vector<std::size_t> astray;                      // `items` indices the host has nowhere
+    for (std::size_t index = 0; index < items.size(); ++index) {
+        const auto id = host_match(items[index], host, taken);
+        if (id != 0) taken.push_back(id);
+        else astray.push_back(index);
+    }
+    bool held_astray = false;
+    if (held) {
+        auto on_cursor = *held;                           // its code at the cursor's place, a copy to ask with
+        on_cursor.location = kCursor;
+        const auto id = host_match(on_cursor, host, taken);
+        if (id != 0) taken.push_back(id);
+        else held_astray = true;
+    }
+    // A host item no local one matches, like `local`, in the bags, the stash, the cube, the belt or on the
+    // body (not the cursor, nor a trade's page: d2d keeps an offer apart); 0 none. `exact`: the same item
+    // (same_item), else any of its code.
+    const auto free_of = [&](const d2d::d2s::Item& local, bool exact) -> std::uint32_t {
+        using namespace d2d::d2s::item_panel;
+        for (const auto id : host_ids(host)) {
+            const auto& item = host.at(id);
+            const bool placed = item.location == kEquipped || item.location == kBelt
+                             || (item.location == kStored && (item.panel == kInventory || item.panel == kCube || item.panel == kStash));
+            const bool like = exact ? same_item(item, local) : item.code == local.code;
+            if (like && placed && !std::ranges::contains(taken, id)) return id;
+        }
+        return 0;
+    };
+    // The plan: each astray item its own host copy's place first, so two rings of one code don't swap
+    // places (and host ids); then any spare place of its code for one the host changed (a socket filled,
+    // an identify). Index items.size() is the hand's item.
+    std::vector<std::pair<std::size_t, std::uint32_t>> plan;
+    if (held_astray) astray.push_back(items.size());
+    const auto local_at = [&](std::size_t index) -> const d2d::d2s::Item& { return index < items.size() ? items[index] : *held; };
+    for (const bool exact : { true, false })
+        for (const auto index : astray) {
+            if (std::ranges::contains(plan, index, &std::pair<std::size_t, std::uint32_t>::first)) continue;
+            if (const auto id = free_of(local_at(index), exact); id != 0) {
+                plan.emplace_back(index, id);
+                taken.push_back(id);
+            }
+        }
+    // Where each local item would lie with the plan done: a grid's cells (by size), a body slot, a belt box.
+    struct Spot { int location = 0, panel = 0, column = 0, row = 0, slot = 0, width = 1, height = 1; };
+    const auto spot_of = [&](const d2d::d2s::Item& item, const d2d::d2s::Item& place) {
+        const auto [width, height] = size_of ? size_of(item) : std::pair{ 1, 1 };
+        return Spot{ place.location, place.panel, place.column, place.row, place.slot, width, height };
+    };
+    const auto clash = [](const Spot& one, const Spot& other) {
+        if (one.location != other.location) return false;
+        if (one.location == kEquipped) return one.slot == other.slot;
+        if (one.location == kBelt) return one.column == other.column;
+        if (one.location != kStored || one.panel != other.panel) return false;
+        return one.column < other.column + other.width && other.column < one.column + one.width
+            && one.row < other.row + other.height && other.row < one.row + one.height;
+    };
+    const auto final_spot = [&](std::size_t index) {
+        const auto& item = local_at(index);
+        const auto move = std::ranges::find(plan, index, &std::pair<std::size_t, std::uint32_t>::first);
+        if (move != plan.end()) return spot_of(item, host.at(move->second));
+        return index < items.size() ? spot_of(item, item) : Spot{ kCursor };   // the hand's, kept: on the cursor
+    };
+    // A move that would lie on another item (where that one ends up: moved too, as two swapped, or staying)
+    // is dropped, till none clash; a dropped one stays where it is, for a later pass.
+    const std::size_t locals = items.size() + (held ? 1 : 0);
+    for (bool dropped = true; dropped;) {
+        dropped = false;
+        for (auto move = plan.begin(); move != plan.end(); ++move) {
+            const auto spot = final_spot(move->first);
+            bool lies_on = false;
+            for (std::size_t other = 0; other < locals && !lies_on; ++other)
+                lies_on = other != move->first && clash(spot, final_spot(other));
+            if (lies_on) {
+                plan.erase(move);
+                dropped = true;
+                break;
+            }
+        }
+    }
+    int moved = 0;
+    for (const auto& [index, id] : plan) {
+        if (index < items.size()) {
+            take_place(items[index], host.at(id));
+            ++moved;
+        }
+    }
+    if (const auto hand = std::ranges::find(plan, items.size(), &std::pair<std::size_t, std::uint32_t>::first); hand != plan.end()) {
+        auto back = std::move(*held);
+        held.reset();
+        take_place(back, host.at(hand->second));
+        items.push_back(std::move(back));
+        ++moved;
+    }
+    return moved;
+}
+
+}  // namespace d2d::client

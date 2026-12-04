@@ -17,6 +17,7 @@
 #include "render/unit_slide.hpp"
 #include "render/world_view.hpp"
 #include "scene.hpp"
+#include "session/item_reconcile.hpp"
 #include "ui.hpp"
 
 #include <ambient_dip.hpp>
@@ -25,6 +26,7 @@
 #include <cues.hpp>
 #include <d2gs/c2s.hpp>
 #include <d2s_items.hpp>
+#include <inventory.hpp>
 #include <level.hpp>
 #include <level_ids.hpp>
 #include <log.hpp>
@@ -204,11 +206,9 @@ auto ClientSession::walk(const Mouse& mouse, bool over_ui, Audio& audio, std::ui
             net_game->picked.clear();
             // ...or onto our cursor (asked with the inventory open; FUN_004c2650 plays no sound). The
             // host's answer wins (rules::put_back_held). game.exe's client can't hold an item then: its
-            // cursor moves only on the host's word, but d2d moves items locally first.
-            // ponytail: only the hand is checked. An item taken into the hand and put down again
-            // (0x19 then 0x18) before this answer was refused twice by the host (0x18's FUN_00560200
-            // places only a cursor item, mode 4), yet stays where d2d put it: the local-first moves'
-            // general desync, which wants a reconcile to own_items of its own.
+            // cursor moves only on the host's word, but d2d moves items locally first. An item taken into
+            // the hand and put down again (0x19 then 0x18) before this answer was refused twice by the host
+            // (0x18's FUN_00560200 places only a cursor item, mode 4): the reconcile below puts it back.
             if (auto to_hand = std::exchange(net_game->picked_to_hand, std::nullopt); to_hand) {
                 if (hero.held) {
                     const std::uint32_t was = net_cursor ? net_cursor : net_game->host_item(*hero.held);
@@ -218,6 +218,37 @@ auto ClientSession::walk(const Mouse& mouse, bool over_ui, Audio& audio, std::ui
                 to_hand->second.id = world.loot.next_id++;
                 hero.held = std::move(to_hand->second);
                 net_cursor = to_hand->first;
+            }
+            // Any local-first move the host refused: once no item traffic is in flight, each item d2d has
+            // where the host has none of its code goes to a host place of its code no item of ours holds.
+            if (net_game->items_quiet()) {
+                const bool was_held = hero.held.has_value();
+                auto& items = hero.character.items;
+                const auto in_hand = [](const d2d::d2s::Item& item) {
+                    return item.location == d2d::d2s::item_location::kEquipped
+                        && (item.slot == d2d::d2s::body_location::kRightArm || item.slot == d2d::d2s::body_location::kLeftArm);
+                };
+                std::vector<int> hands_before;
+                for (const auto& item : items)
+                    if (in_hand(item)) hands_before.push_back(item.id);
+                const auto size_of = [&](const d2d::d2s::Item& item) { return d2d::rules::item_size(scene->rules, item.code); };
+                if (const int moved = d2d::client::reconcile_items(items, hero.held, net_game->own_items, size_of); moved > 0) {
+                    d2d::log::info("net: {} item(s) back where the host has them", moved);
+                    // The requirements pass a host move ends with (FUN_0055dbc0): gear a refused move left short of
+                    // them (a strength item out) comes on again with it back.
+                    d2d::game::settle_requirements(*world.game_data, hero.character);
+                    // The hands as a move into them leaves them (FUN_0063d1d0, wield_enters): one out of a hand is
+                    // wielded no more (wield_leaves cleared it as it left), one back in one enters it, and with
+                    // none wielded then, a hand's item that may be takes it.
+                    for (auto& item : items)
+                        if (!in_hand(item)) item.wielded = false;
+                    for (auto& item : items)
+                        if (in_hand(item) && !std::ranges::contains(hands_before, item.id)) d2d::rules::wield_enters(scene->rules, items, item);
+                    if (std::ranges::none_of(items, &d2d::d2s::Item::wielded))
+                        for (auto& item : items)
+                            if (in_hand(item)) d2d::rules::wield_enters(scene->rules, items, item);
+                }
+                if (was_held && !hero.held) net_cursor = 0;            // the hand's item went back: none on the host's cursor
             }
             // A trade's end: the host sends our items again (a cancel, all
             // of them, new ids; live 2026-10-05): one item a spot, the last.

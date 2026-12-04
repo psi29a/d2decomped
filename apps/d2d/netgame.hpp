@@ -125,6 +125,10 @@ struct NetGame {
     // player's is dropped (FUN_0054d750); the rest go now.
     auto send_items(const std::vector<d2d::net::Bytes>& packets) -> void;
     auto holding() const -> bool { return !when_still.empty(); }   // an item's use waits: don't walk the host's player on
+    // No item traffic in flight: nothing asked or sent for a second, no item heard for one, no trade,
+    // no pick-up or buy asked in the last kPickAnswerMs that the host hasn't answered:
+    // our items as the host has them (own_items) stand, so d2d's may be brought to them.
+    auto items_quiet() const -> bool;
     // Where the host has our player by now: its last word (0x95 / 0x96 /
     // 0x18, a few seconds apart), or our last walk's end once the walk has
     // had its time with no word since.
@@ -289,6 +293,9 @@ private:
     bool reassigned = false;
     std::vector<d2d::net::Bytes> when_still;   // held till the host's player stops (or 3 s)
     std::uint32_t still_since_ms = 0;          // when the first of them was held
+    std::uint32_t item_traffic_ms = 0;         // the last item packet sent or heard of ours (items_quiet)
+    std::uint32_t pick_asked_ms = 0;           // the last pick-up asked for (0x16)
+    static constexpr std::uint32_t kPickAnswerMs = 3000;   // after this an unanswered pick-up or buy was refused
     float walk_to_x = 0, walk_to_y = 0;        // our last walk sent (0x01 / 0x03), and when
     std::uint32_t walk_sent_ms = 0;
     std::uint32_t walk_needs_ms = 0;           // ... how long the host's player takes to walk it

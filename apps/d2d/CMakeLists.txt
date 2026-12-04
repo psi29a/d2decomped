@@ -338,6 +338,7 @@ target_sources(d2d PRIVATE
     session/corpse_select.cpp
     session/draw.cpp
     session/input.cpp
+    session/item_reconcile.cpp
     session/lan.cpp
     session/loot.cpp
     session/near_players.cpp
