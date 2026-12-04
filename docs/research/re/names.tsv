@@ -1090,6 +1090,7 @@ address	name	evidence
 00500310	anim_state	Fastcall kind-2 control: +0x50. Only caller FUN_00433bf0 (unnamed-frontier.md)
 00500340	anim_advance	Kind 2: state 3 becomes 4 (frame 0, tick now), 1; states 2 and 4 return 0; else 1. Only caller FUN_00433bf0 (unnamed-frontier.md)
 00500480	anim_control_draw	(From its data:) draws a kind-2 control (asserts). Only caller FUN_005005b0 (unnamed-frontier.md)
+00500810	control2_set_5c	Stdcall RET 8: requires the dword at [p] to be exactly 2, then stores its second stack argument at [p+0x5c] and returns 1; any other value asserts in DAT_0x6cc837 at line 0x183 then the fatal exit. Callers FUN_004325b0 at 0x4325c5/0x4325d7 and FUN_00430390 at 0x4303a2/0x4303b4, each passing the constant 0 (measured 2026-12-04). Verified control2_set_5c.py
 00500930	control_destroy_type6	Asserts type 6 (line 0x59), then FUN_004f9310 (frontier-ring.md)
 00500a70	control6_set_rect	Kind 6: +0xc..+0x18 = x, y, width, height. Only caller FUN_0043b080 (unnamed-frontier.md)
 00500b20	control6_set_5c	Asserts type 6 (line 0xd6); +0x5c := EDX. Callers the chat front end (FUN_0043f630, FUN_0043fc20, FUN_00441b70, FUN_00445ff0) (frontier-ring.md)
