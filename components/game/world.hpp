@@ -670,6 +670,9 @@ struct World {
     bool gidbinn_due = false;              // that timer has run: the guardians are due
     int gidbinn_altar = -1;                // the altar's Level::npcs index
     const Level* gidbinn_level = nullptr;  // and its level: FUN_005b9a30 looks in Act 3's map at the altar's spot
+    std::optional<std::pair<int, int>> ormus_spot;   // the Gidbinn stand's subtile while Ormus walks to it (a3q3 data +6), for his think
+    bool ormus_at_stand = false;           // his think's step came there (FUN_005b9cd0 due)
+    ObjectEvent stand_on{};                // the stand's event 1 (FUN_005b9cd0 -> FUN_00581490: mode 1 -> 2), npc -1 none
     d2d::rules::TaintedSunQuest tainted;   // and the Tainted Sun
     d2d::rules::HoradricStaffQuest staff;  // and the Horadric Staff
     d2d::rules::ArcaneQuest arcane;        // and the Arcane Sanctuary
@@ -943,6 +946,7 @@ struct World {
     void andariel_died(const Fight::Kill& kill, std::uint32_t now_ms);
     void mephisto_died(const Fight::Kill& kill, std::uint32_t now_ms);
     void mephisto_bridge(std::uint32_t now_ms);
+    void gidbinn_stand(std::uint32_t now_ms);   // Ormus's walk to the Gidbinn stand and its modes (a3q3)
     void blood_raven_died(std::uint32_t now_ms);
     void radament_died(const Fight::Kill& kill, std::uint32_t now_ms);
     [[nodiscard]] std::string killer_name(const Fight::Hero::Striker& killer) const;   // the slain message's (FUN_0049eb10), "" none

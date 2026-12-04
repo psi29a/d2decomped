@@ -6,9 +6,11 @@
 #include "gamedata.hpp"
 #include "level.hpp"
 #include "log.hpp"
+#include "npc.hpp"
 #include "world.hpp"
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <d2s_items.hpp>
@@ -16,6 +18,8 @@
 #include <hire.hpp>
 #include <iterator>
 #include <monster_ids.hpp>
+#include <object_ids.hpp>
+#include <optional>
 #include <quests.hpp>
 #include <quests_act3.hpp>
 #include <rules.hpp>
@@ -55,6 +59,7 @@ auto World::act3_join() -> void {
         blade = {};
         blade.join(quests(), carries(d2d::rules::BladeQuest::kGidbinn));
         actor->had_gidbinn = carries(d2d::rules::BladeQuest::kGidbinn); gidbinn_in = 0; gidbinn_due = false; gidbinn_altar = -1; gidbinn_level = nullptr;
+        ormus_spot.reset(); ormus_at_stand = false; stand_on = {};
         golden_bird = {};
         // A save's corpse loads before the joins (0x53458b): its figurine or bird's
         // event 4 reaches the new record first (World::item_event).
@@ -238,12 +243,38 @@ auto World::act3_quest_step() -> void {
         guardian.quest_step();
     }
 
+// Ormus and the Gidbinn stand (a3q3). His talk's close after he took the
+// Gidbinn sets data +6 (0x5b8cb1); his think (FUN_005e7130, class 0xff ->
+// FUN_005b9ca0) walks him to the stand's spot, which its InitFn 39
+// (FUN_005b9d40) kept at +0x10 / +0x14 (rules::npc_think's quest_spot), and
+// there runs FUN_005b9cd0: +6 cleared; the stand (its id at +0x28) to mode 1,
+// its event 1 at FrameCnt1 + 1 frames on (objects.bin +0xdc >> 8, 0x5b9d0b),
+// data +0x2c 2. The event (FUN_00581490): still in mode 1, with Mode2, mode 2.
+auto World::gidbinn_stand(std::uint32_t now_ms) -> void {
+        const auto stand = std::ranges::find(level->npcs, d2d::rules::object_ids::kGidbinnStand, &Npc::object_id);
+        const int index = int(stand - level->npcs.begin());
+        if (std::exchange(ormus_at_stand, false) && blade.to_stand) {
+            blade.at_stand(stand != level->npcs.end());
+            if (stand != level->npcs.end()) {
+                set_door_mode(index, 1, now_ms);
+                stand_on = { level, index, now_ms + std::uint32_t(stand->op_frames + 1) * kTickMs };
+                d2d::log::info("The Blade of the Old Religion: Ormus puts the Gidbinn on its stand");
+            }
+        }
+        ormus_spot = blade.to_stand && !hosted_quests && stand != level->npcs.end() ? std::optional{ std::pair{ int(std::floor(stand->x * 5)), int(std::floor(stand->y * 5)) } } : std::nullopt;
+        if (stand_on.level != level || now_ms < stand_on.due || std::size_t(stand_on.npc) >= level->npcs.size()) return;
+        const auto state = doors.find({ level, stand_on.npc });
+        if (state != doors.end() && state->second.mode == 1 && level->npcs[std::size_t(stand_on.npc)].mode2) set_door_mode(stand_on.npc, 2, stand_on.due);
+        stand_on = {};
+    }
+
 // The act's per-tick work: the Guardian's chain, the bridge, a3q3's guardians and its pickup; then a log moved
 // with flag 1 (FUN_00544300) is sent (S->C 0x5d) to each player its record's callback passes (rules::quest_log_goes_to:
 // FUN_005b7340, FUN_005b8bf0, FUN_005b9e70, FUN_005baf70, FUN_005bc210), for act 3's records but a3q2's.
 auto World::act3_update(std::uint32_t now_ms) -> void {
         if (d2d::rules::quest::bit(quests(), d2d::rules::BlackenedTempleQuest::kQuest, 0)) guardian.chain();   // a3q5's +0xf0
         mephisto_bridge(now_ms);
+        gidbinn_stand(now_ms);
         // a3q3's timer (FUN_005b9a30): with a player in a room near the altar's
         // (FUN_00619da0 at its spot, its near list FUN_00619790), a unique
         // fetish (fetish11) and its pack come (FUN_005b9930 -> FUN_005a43e0).

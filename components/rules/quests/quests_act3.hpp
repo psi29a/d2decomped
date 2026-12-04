@@ -361,7 +361,11 @@ struct BladeQuest {
     bool told_pending = false;     // data+1: Hratli's told, marks on the talk's close
     bool spawned = false;          // data+2: the guardians came
     bool used = false;             // data+3: the altar used
-    bool altar_done = false;       // data+0x2c 2: the altar's mode
+    // data+0x2c 2: the Gidbinn stand's mode (object 251, InitFn 39 FUN_005b9d40). d2d also keeps
+    // the altar (252) shut with it; game.exe's altar (FUN_005b9b40) reads its own mode, not this.
+    bool altar_done = false;
+    bool ormus_took = false;       // data+7: Ormus took the Gidbinn (0x5b92cd)
+    bool to_stand = false;         // data+6: Ormus's walk to the stand (his talk's close, 0x5b8cb1)
     int guardian = -1;             // data+0x24: the unique's id
     bool news = false;             // the log sent to each player (FUN_00544300 flag 1, FUN_005b8bf0) since the World last took it
     quest::Players rewarded;         // +0x1c
@@ -474,7 +478,7 @@ struct BladeQuest {
         if (quest::bit(quest_bits, kQuest, 0)) return out;
         if (npc == kHratli && string == kHratliTells) { quest::state_to(state, 2); told_pending = true; }
         if (npc == kOrmus && string == kOrmusTakes) {
-            if (has_gidbinn && quest::bit(quest_bits, kQuest, 5) && !quest::bit(quest_bits, kQuest, 8)) { out.takes_gidbinn = true; quest::set(quest_bits, kQuest, 6); }
+            if (has_gidbinn && quest::bit(quest_bits, kQuest, 5) && !quest::bit(quest_bits, kQuest, 8)) { out.takes_gidbinn = true; ormus_took = true; quest::set(quest_bits, kQuest, 6); }
             log = 0xd;   // flag 0 (0x5b934b)
             if (open) { quest::set(game_bits, kQuest, 13); quest::state_to(state, 5); }
         }
@@ -484,9 +488,16 @@ struct BladeQuest {
         return out;
     }
     // The talk closed (LAB_005b8c50, set at init: always armed): Hratli's after his 571, log 2 (flag 1,
-    // 0x5b8c84), the told marks.
+    // 0x5b8c84), the told marks; Ormus's after he took the Gidbinn (0x5b8ca1): to the stand.
     void talk_closed(QuestBits& quest_bits, int npc, bool has_gidbinn) {
         if (npc == kHratli && told_pending) { told_pending = false; log = 2; news = true; mark(quest_bits, has_gidbinn); }
+        if (npc == kOrmus && std::exchange(ormus_took, false)) to_stand = true;
+    }
+    // Ormus at the stand (FUN_005b9cd0): the walk's over; `stand_found` (the
+    // stand's id at +0x28 looked up): its mode 1, event 1 on, data +0x2c 2.
+    void at_stand(bool stand_found) {
+        to_stand = false;
+        if (stand_found) altar_done = true;
     }
     // Its log (FUN_005b8cc0).
     [[nodiscard]] int log_state(const QuestBits& quest_bits, bool has_gidbinn) const {
