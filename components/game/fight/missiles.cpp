@@ -1326,13 +1326,47 @@ auto Fight::skill_missile_hits(Missile& missile, std::size_t monster_index, std:
 // them by till it ends. An area row (hit functions 1, 2, 4, 9, 13, 20) strikes the player and goes off
 // where it is, as at a monster (1 and 13 with no blow of their own: the area takes the player in); 47 (Molten Boulder) goes off only on a large monster, so it strikes the
 // player and rolls on. The burst's walk takes hostile players too (area).
-// ponytail: the support rows (7, 17, 18, 21) and those passing over units pass a player by; a shrine's or
-// the merc's missile strikes no player.
+// The support rows on a player (unit type 0):
+// - 7 (FUN_005a9fb0) strikes them when sHitPar2 (+0x50) is 0: a player is neither undead nor demon.
+// - 10 (FUN_005aa650) passes them while its target lives.
+// - 17 (FUN_005aafb0) acts on a monster (type 1) alone, and 18 (FUN_005ab0b0) on allies: both pass.
+// - 21 (FUN_005ab500, Battle Cry) puts its auratargetstate on them for auralen frames (at least 1) with its
+//   aurastats (unit filter 0xa783: a player passes), a plain state put, then passes.
+// 14 / 22 / 26 / 29 / 36 / 48 pass over units.
+// The merc's missile is its owner's (FUN_005a8730 asks the owner's foe, FUN_00554200), so a player its
+// owner is hostile to is struck; the leech is the merc's own (missile_on_player).
+// A shrine's potion is its operator's (shrine_missiles): it goes off on the player (shrine_potion_burst),
+// and its gas cloud poisons each player it reaches once, as a monster.
 auto Fight::player_missile_hits(Missile& missile, Hero& struck, std::uint32_t now_ms) -> bool {
-        static constexpr int kPasses[] = { 7, 10, 14, 17, 18, 21, 22, 26, 29, 36, 48 };
-        if (missile.by_merc || missile.row || !missile.info || missile.info->srv_do == 5 || std::ranges::contains(kPasses, missile.info->hit_func)) return false;
+        static constexpr int kPasses[] = { 14, 17, 18, 22, 26, 29, 36, 48 };
         const int key = -2 - 2 * struck.id;
+        if (missile.row_cloud && missile.row) {
+            if (std::ranges::contains(*missile.struck, key)) return false;
+            missile.struck->push_back(key);
+            land_on_player(struck, d2d::rules::missile_blow(*missile.row, player_struck(struck), {}, rng));
+            return false;
+        }
+        if (missile.row) {
+            shrine_potion_burst(missile, now_ms);
+            return true;
+        }
+        if (!missile.info || missile.info->srv_do == 5 || std::ranges::contains(kPasses, missile.info->hit_func)) return false;
+        if (missile.info->hit_func == 7 && missile.info->hit_par2 != 0) return false;
+        if (missile.info->hit_func == 10 && missile.target >= 0 && std::size_t(missile.target) < monsters.size() && monsters[std::size_t(missile.target)].alive()) return false;
         if (std::ranges::contains(*missile.struck, key)) return false;
+        if (missile.info->hit_func == 21) {
+            const auto* skill = game_data->skills.get(missile.skill);
+            if (!skill) return false;
+            if (auto& curse = struck.curses[0]; curse.skill != skill->id || now_ms >= curse.until) {
+                // The curse slot (state group 0x20, FUN_0056e970) is the shrine booster's too: it goes, a stamina
+                // shrine's removal filling stamina (FUN_00583a40), as a monster's curse does (hurt_side).
+                if (const int row = struck.boost.shrine; row > 0 && std::size_t(row) < game_data->shrines.size() && game_data->shrines[std::size_t(row)].code == 14)
+                    struck.character.stats.values[d2d::d2s::kStamina] = struck.character.stats.values[d2d::d2s::kMaxStamina];
+                struck.boost = {};
+                curse = { skill->id, missile.level, now_ms + std::uint32_t(std::max(calc(*skill, skill->auralen, missile.level), 1)) * 40 };
+            }
+            return false;
+        }
         if (missile.info->next_hit) {
             if (now_ms <= struck.just_hit_until || (missile.info->last_collide && missile.last_hit == key)) return false;
             struck.just_hit_until = now_ms + std::uint32_t(std::max(missile.info->next_delay, 1)) * 40;
@@ -1355,7 +1389,7 @@ auto Fight::player_missile_hits(Missile& missile, Hero& struck, std::uint32_t no
             burst(missile, now_ms);
             return true;
         }
-        if (missile.info->pierce && missile.pierce > 0 && pierce_armed(false)) {
+        if (missile.info->pierce && missile.pierce > 0 && pierce_armed(missile.by_merc)) {
             --missile.pierce;
             return false;
         }
@@ -1381,8 +1415,19 @@ auto Fight::missile_on_player(Missile& missile, Hero& struck, std::uint32_t now_
         // Its own shots carry Missile::pet; a summon's skill missile (a Shadow's, a breath) its striker.
         const int pet_id = missile.pet >= 0 ? missile.pet : missile.by_merc ? -1 : missile.striker;
         const auto shooter = std::ranges::find_if(actor->pets, [&](const Pet& pet) { return pet_id >= 0 && pet.monster.id == pet_id; });
-        if (shooter != actor->pets.end()) pet_hits_player(*shooter, struck, blow, now_ms, false);
-        else land_on_player(struck, blow);
+        if (shooter != actor->pets.end()) {
+            pet_hits_player(*shooter, struck, blow, now_ms, false);
+            return;
+        }
+        if (!missile.by_merc) {
+            land_on_player(struck, blow);
+            return;
+        }
+        // The merc's: its leech heals it alone (FUN_0057a980 on the striker, as land's merc path), none for the player.
+        d2d::rules::Blow merc_shot = blow;
+        merc_shot.life = merc_shot.mana = 0;
+        if (land_on_player(struck, merc_shot) && blow.life > 0 && actor->merc && actor->merc->alive())
+            actor->merc->set_life_fine(int(std::min<std::int64_t>(std::int64_t(merc_max_life()) << 8, std::int64_t(actor->merc->life_fine()) + blow.life)));
     }
 
 // A missile's hit on a monster (FUN_0064b860's record, FUN_005a89a0's hit): its swing
@@ -1548,11 +1593,12 @@ auto Fight::area(Missile& missile, float x, float y, int radius, std::uint32_t n
         d2d::rules::MissileRoll roll;
         for (std::size_t j = 0; j < monsters.size(); ++j)
             if (monsters[j].targetable() && std::hypot(monsters[j].unit.x - x, monsters[j].unit.y - y) * 5 <= float(std::max(radius, 1))) strike(missile, j, now_ms, freeze, one_roll ? &roll : nullptr, false);
-        if (missile.by_merc || missile.row || !missile.info) return;
+        if (missile.row || !missile.info) return;
         const int at_x = int(std::floor(x * 5)), at_y = int(std::floor(y * 5));
+        const UnitState& owner = missile.by_merc && actor->merc ? actor->merc->unit : actor->player;
         for (Hero* other : heroes)
             if (may_strike(*other) && d2d::rules::area_reach(other->player.x.subtile() - at_x, other->player.y.subtile() - at_y, std::max(radius, 1))
-                && player_takes(0x8583, other->player.x, other->player.y, false, false, actor->player.x, actor->player.y))
+                && player_takes(0x8583, other->player.x, other->player.y, false, false, owner.x, owner.y))
                 missile_on_player(missile, *other, now_ms, freeze, one_roll ? &roll : nullptr, false);
     }
 

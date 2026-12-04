@@ -757,7 +757,7 @@ auto Fight::world(bool in_moor, std::uint32_t now_ms, float elapsed, const Crowd
                     if (std::ranges::contains(*missile.struck, int(i)) || (missile.info && missile.info->last_collide && missile.last_hit == int(i))) continue;
                     return plain_missile_hits(missile, i, now_ms);
                 }
-                if (missile.friendly && !missile.by_merc && missile.owner < 0)   // a player's at a hostile player (player_missile_hits)
+                if (missile.friendly && missile.owner < 0)   // a player's, their merc's or a shrine's at a hostile player (player_missile_hits)
                     for (Hero* struck : heroes) {
                         if (!may_strike(*struck)) continue;
                         if (moving ? !missile_struck(*level, missile, struck->player.x, struck->player.y, 2) : !standing_struck(missile, struck->player.x, struck->player.y, 2)) continue;
@@ -1404,7 +1404,7 @@ auto Fight::monster_auras(std::vector<Foe>& foes, std::uint32_t now_ms) -> void 
 
 // Each is the operator's (the maker's params +4, param_1[2]: FUN_0059fa30
 // takes only a player or monster there; +8, the shrine, is where it starts),
-// so it strikes what that player's missiles strike: monsters (a shrine's strikes no player: player_missile_hits).
+// so it strikes what that player's missiles strike: monsters, and players hostile to the operator (player_missile_hits).
 auto Fight::shrine_missiles(int code, float x, float y, int clvl, std::uint32_t now_ms) -> void {
         const int lvl = std::clamp(clvl / 5, 1, 8);
         if (code == 19) {
@@ -1449,6 +1449,9 @@ auto Fight::shrine_potion_burst(Missile& missile, std::uint32_t now_ms) -> void 
             for (std::size_t j = 0; j < monsters.size(); ++j)
                 if (monsters[j].targetable() && std::hypot(monsters[j].unit.x - missile.x, monsters[j].unit.y - missile.y) * 5 <= float(std::max(missile.burst, 1)))
                     land(j, d2d::rules::missile_blow(*missile.row, target_of(j), {}, rng), true, now_ms, -1);   // a shrine's: no unit of the foes
+            for (Hero* struck : heroes)                                   // the operator's foes among the players too
+                if (may_strike(*struck) && std::hypot(struck->player.x - missile.x, struck->player.y - missile.y) * 5 <= float(std::max(missile.burst, 1)))
+                    land_on_player(*struck, d2d::rules::missile_blow(*missile.row, player_struck(*struck), {}, rng));
             return;
         }
         const auto found = potion.hit_sub.empty() ? game_data->missiles.end() : game_data->missiles.find(potion.hit_sub);
