@@ -148,7 +148,6 @@ def check_row(rig, seed, count, row, mutation=None):
     case matches, else a message."""
     name, func = row
     rng = random.Random(seed)
-    machine = rig.machine
     for number, char in enumerate(input_cases(rng, count)):
         got = rig.run(func, char)
         want = expected_classify(char, mutation)
