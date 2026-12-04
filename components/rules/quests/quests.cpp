@@ -983,7 +983,8 @@ auto SevenTombsQuest::said(QuestBits& quest_bits, QuestBits& game_bits, int npc,
         if (!open || string != kTyraelLine || tyrael_portal) return out;
         out.town_portal = true;
         quest::state_to(state, 4);
-        if (!quest::bit(quest_bits, kQuest, 13) && !quest::bit(quest_bits, kQuest, 3) && !quest::bit(quest_bits, kQuest, 4) && in_lair) {   // FUN_0059c860
+        // FUN_0059c860, in the Lair (0x49) -> FUN_0059c810: bits 13 and 3, Act 3 opened (FUN_00538680 EDX 2).
+        if (!quest::bit(quest_bits, kQuest, 13) && !quest::bit(quest_bits, kQuest, 3) && !quest::bit(quest_bits, kQuest, 4) && in_lair) {
             quest::set(quest_bits, kQuest, 13);
             quest::set(quest_bits, kQuest, 3);
             out.act3 = true;

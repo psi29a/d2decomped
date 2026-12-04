@@ -452,7 +452,7 @@ auto World::act4_operate(int npc_index, std::uint32_t now_ms) -> bool {
         }
         // Tyrael's portal (OperateFn 73, FUN_005b5880): LoD, Terror's End done or
         // in this game: word 0x1c bits 0 and 13, then to Harrogath (FUN_0054b830(0x6d, 5):
-        // its start, its waypoint).
+        // its start; FUN_005b4ff0: level 0x6d's waypoint, this difficulty's).
         // The first time, the client not busy: S->C 0x61 {5} (ACT04END, then
         // in LoD D2X_INTRO).
         if (object.operate_fn == kLastPortal) {
