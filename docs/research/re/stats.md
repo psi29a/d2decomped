@@ -486,3 +486,34 @@ value of a row with +0x53 set.
   4; modes 1, 12, 14 and 15 block (the oracle draws those; the switch default is the same arm for the rest). If nothing blocked and the value
   is nonzero it stores the value and recomputes and stores the stats whose
   ids are at row +0x5e (up to 64, stop at 0xffff). Returns the value.
+
+### Where d2d does the same
+
+d2d has no stat lists (`d2s::Stats` arrays, an item's props, a monster's
+state slots), so the sorted arrays, the queue and the push-up walks above
+stay oracle-only: d2d has no code to cite them at. These have a step d2d
+does the same, cited where it does it:
+
+| game.exe | What d2d does the same | d2d |
+|---|---|---|
+| `FUN_00625650` | finds a unit's node for a state (via `FUN_006256b0`) | `put_state`, `components/game/fight/states.cpp` |
+| `FUN_006256e0` | finds the curse node, kind 0x20 (via `FUN_00625760`) | `put_state` (`Monster::curse`) |
+| `FUN_00625ce0` | sets the node's end callback (`FUN_0056e970`: the put's, else `FUN_0056e900`) | `put_state` -> `end_state` |
+| `FUN_006252f0` | reads the node's state word (+0x14) | `put_state` |
+| `FUN_006260d0` | stores the node's skill (+0x1c) | `put_state` |
+| `FUN_006260e0` | reads the node's skill, compared with the put's | `put_state` |
+| `FUN_006260f0` | stores the node's skill level (+0x20) | `put_state` |
+| `FUN_00626100` | reads the node's level: same only runs longer, higher stays | `put_state` |
+| `FUN_00626110` | the entries of one stat id (via `FUN_006261d0`) | `recharge`, `components/rules/rules.cpp` |
+| `FUN_00628420` | stores the picture at item data +0x49 | `roll_item`, `components/rules/rules.cpp` |
+| `FUN_006296f0` | Items `minstack` (+0xe4, the loader's field table at 0x631b73), a new stack's base | `roll_item` |
+| `FUN_0062e8d0` | ItemTypes `varinvgfx` (+0x23, the loader's field table at 0x6391f5), the picture count | `roll_item` |
+
+Left uncited although a ported caller reads them: `FUN_00625e60`,
+`FUN_00625ef0` and `FUN_00626020` (an item's stats 21-24 and 31 totals for
+its hover text; d2d recomputes those from the base and props, not checked
+against the list's sum), `FUN_00625b70` (d2d has no one state-bit test) and
+`FUN_00625250` / `FUN_006252b0` (the caster of a curse or of a kill
+credit; d2d does not look the caster up that way).
+Re-check: `python3 tools/ghidra/fn.py 0056e970`, `python3 tools/ghidra/fn.py 00557ab0`,
+`git grep -n -E "00625650|006296f0|0062e8d0|00626110" components`.
