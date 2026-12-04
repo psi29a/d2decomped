@@ -71,6 +71,7 @@ address	name	evidence
 00412b10	storm_chunk_sizes	Checks the init switch, the chunk liveness (FUN_00411910) and that the header handle's block equals arg1, then FUN_00411b90 stores the sizes and the return is the dword at &[arg3]; ret 0xc, no caller (chat-ignorelist.md)
 00413020	storm_mem_alloc	SMemAlloc(size, file, line, flags): Ignorelist.cpp line 0x48 call (chat-ignorelist.md)
 00413490	str_find_char	strchr: the first param_2 in the string, null at the end; a null string sets 0x57. 28 callers (unnamed-frontier.md)
+00413510	str_find_char_pick	The first-match or the last-match scan of param_2 by param_3 (nonzero: FUN_004134d0, zero: str_find_char), both called with (param_1, param_2); a null param_1 sets 0x57 and returns 0. 0 callers (str-helpers.md)
 00413550	str_ncmp	strncmp; a null side sets 0x57 and returns the pointer difference. Callers FUN_0043b9f0, FUN_0044b4e0, FUN_0044b600, FUN_006bd640 (unnamed-frontier.md)
 00413a00	vsnprintf_cut	EDI buffer, ESI size (0x7fffffff unbounded): vsnprintf, the last character NUL when cut; the length. Callers FUN_00413a40, FUN_00413a80 (unnamed-frontier.md)
 00413b80	str_token	Splits *cursor at any of the separators (param_4), a quoted span (", when a separator) kept whole, into the buffer; the cursor advances. Callers the chat command split FUN_0047bad0, FUN_006c4ec0, FUN_006c4fb0 (unnamed-frontier.md)
