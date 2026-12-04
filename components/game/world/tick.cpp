@@ -860,9 +860,9 @@ auto World::tick_level(std::span<const Order> orders, std::uint32_t now_ms, std:
                     }
                 }
             } else if (actor->player.turns_on && actor->player.facing.now != actor->player.facing.goal) {
-                // FUN_00463390 advances the turn a step per frame after the walk ends.
-                if (actor->pmode < 0) turn_frame(actor->player);
-                else face(actor->player, actor->player.dir);
+                // FUN_00463390 advances the turn a step per frame (FUN_00648640, every mode: no return
+                // before it): after a walk, and an action's turn (Fight::turn_toward) through its swing.
+                turn_frame(actor->player);
             }
             }
         });

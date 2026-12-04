@@ -15,12 +15,14 @@
 #include <gamedata_load.hpp>
 #include <level.hpp>
 #include <level_ids.hpp>
+#include <missiles.hpp>
 #include <protocol.hpp>
 #include <rules.hpp>
 #include <world.hpp>
 
 #include <algorithm>
 #include <cassert>
+#include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -156,7 +158,7 @@ int main() try {
         return actor->pmode;
     };
     assert(at_spot(0) == kModeA1 && actor->attack_mon == -1 && actor->attack_skill == 0 && !actor->player.walking);
-    assert(actor->player.dir == direction16(3, 0));
+    assert(actor->player.facing.goal == d2d::rules::aim_direction(actor->player.x.raw, actor->player.y.raw, (std::uint32_t(int(std::floor((actor->player.x + 3) * 5))) << 16) + 0x8000, (std::uint32_t(int(std::floor((actor->player.y) * 5))) << 16) + 0x8000));   // turning to it (Fight::turn_toward)
     assert(at_spot(kJab) == kModeA1 && actor->swing_skill == 0);
     assert(at_spot(kMight) < 0);
 

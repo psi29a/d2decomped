@@ -406,8 +406,9 @@ Read from the code; `objdump -d -M intel --start-address=0x64eda0
   give the same in 20,000 aims and 20,000 turn runs (400 each frozen in
   `tests/facing_cases.inc`). d2d: `path_frame` aims and turns a walker's
   `UnitState::facing`, drawn as `dir` through FUN_00600c90's rounding
-  (`missile_direction`). ponytail: a turn left when the walk ends finishes
-  at once, and facings set outside a walk stay `direction16`'s, at once.
+  (`missile_direction`). A turn left when the walk ends goes on a step a
+  frame (World::tick), and a player's action outside a walk turns the
+  same way (`Fight::turn_toward`, path.md `FUN_00649ef0`).
 
 ### What keeps a walk to a unit going: the client
 

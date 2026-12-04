@@ -13,12 +13,14 @@
 #include <gamedata_load.hpp>
 #include <level.hpp>
 #include <level_ids.hpp>
+#include <missiles.hpp>
 #include <protocol.hpp>
 #include <rules.hpp>
 #include <world.hpp>
 
 #include <algorithm>
 #include <cassert>
+#include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -83,9 +85,14 @@ int main() try {
         world->tick({ &order, 1 }, now, now - kTickMs);
         now += 100 * kTickMs;
     };
+    // An action turns the facing to its target (Fight::turn_toward): the goal, game.exe's 64-step aim at its subtile's centre.
+    const auto aimed_at = [&](float to_x, float to_y) {
+        return d2d::rules::aim_direction(actor->player.x.raw, actor->player.y.raw, (std::uint32_t(int(std::floor(to_x * 5))) << 16) + 0x8000,
+                                         (std::uint32_t(int(std::floor(to_y * 5))) << 16) + 0x8000);
+    };
     click(3.f, true);                                              // out of reach, shift: a swing in place, no walk
     assert(actor->pmode == kModeA1 && actor->attack_mon == -1 && !actor->player.walking);
-    assert(actor->player.dir == direction16(3, 0));
+    assert(actor->player.facing.goal == aimed_at(fight.monsters[0].unit.x, fight.monsters[0].unit.y));   // turning to it (Fight::turn_toward)
     click(3.f, false);                                             // out of reach, no shift: walks up to it
     assert(actor->attack_mon == 0 && actor->player.walking && actor->pmode < 0);
     click(0.4f, true);                                             // in reach (FUN_00622c40: 2 subtiles), shift: at the monster
@@ -122,7 +129,7 @@ int main() try {
         now += 100 * kTickMs;
     };
     zeal_at(0.4f);
-    assert(actor->attack_mon == 0 && actor->pmode == kModeA1 && actor->swing_skill == zeal && actor->player.dir == direction16(1, 0));
+    assert(actor->attack_mon == 0 && actor->pmode == kModeA1 && actor->swing_skill == zeal && actor->player.facing.goal == aimed_at(fight.monsters[0].unit.x, fight.monsters[0].unit.y));
     zeal_at(6.f);
     assert(actor->attack_mon == -1 && actor->pmode < 0);
 
@@ -142,7 +149,7 @@ int main() try {
     fight.monsters[0].unit.x = actor->player.x + 6.f;
     const Order smite_order{ actor->id, cmd::UseSkill{ smite, actor->player.x, actor->player.y + 2.f, -1, true, -1, true } };
     world->tick({ &smite_order, 1 }, now, now - kTickMs);
-    assert(actor->swing_skill == smite && actor->attack_mon == -1 && actor->pmode >= 0 && actor->player.dir == direction16(0, 2));
+    assert(actor->swing_skill == smite && actor->attack_mon == -1 && actor->pmode >= 0 && actor->player.facing.goal == aimed_at(actor->player.x, actor->player.y + 2.f));
     // ... and shift-clicked on a monster out of reach: the same swing at the click (FUN_00461700(0)), no walk.
     now += 100 * kTickMs;
     world->tick({}, now, now - kTickMs);
@@ -151,7 +158,7 @@ int main() try {
     actor->character.stats.values[d2d::d2s::kMana] = 100 << 8;
     const Order far_smite{ actor->id, cmd::UseSkill{ smite, fight.monsters[0].unit.x, fight.monsters[0].unit.y, fight.monsters[0].id, true, -1, true } };
     world->tick({ &far_smite, 1 }, now, now - kTickMs);
-    assert(actor->swing_skill == smite && actor->attack_mon == -1 && actor->pmode >= 0 && !actor->player.walking && actor->player.dir == direction16(1, 0));
+    assert(actor->swing_skill == smite && actor->attack_mon == -1 && actor->pmode >= 0 && !actor->player.walking && actor->player.facing.goal == aimed_at(fight.monsters[0].unit.x, fight.monsters[0].unit.y));
     std::printf("test_stand_attack: ok\n");
     return 0;
 } catch (const std::exception& error) {

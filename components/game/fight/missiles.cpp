@@ -93,7 +93,7 @@ auto Fight::other_target() -> void {
         const auto reach = in_reach();
         if (reach.empty()) { actor->attack_mon = -1; return; }
         actor->attack_mon = d2d::rules::ring_pick(reach, actor->attack_mon);   // FUN_0056bd10
-        actor->player.dir = direction16(monsters[std::size_t(actor->attack_mon)].unit.x - actor->player.x, monsters[std::size_t(actor->attack_mon)].unit.y - actor->player.y);
+        turn_toward(monsters[std::size_t(actor->attack_mon)].unit.x, monsters[std::size_t(actor->attack_mon)].unit.y);
     }
 
 // Ammo (FUN_0056c4e0 has it, FUN_0056c3f0 spends one of its quantity,
@@ -464,7 +464,7 @@ auto Fight::cast_missile(int skill, float target_x, float target_y, std::uint32_
         if (skill_row->srvdofunc == ServerDoFunction::kBreath) { actor->burning = now_ms + 20 * 40; actor->channel_armed = false; }
         actor->swing_skill = skill;
         actor->cast_x = target_x; actor->cast_y = target_y;
-        actor->player.dir = direction16(target_x - actor->player.x, target_y - actor->player.y);
+        turn_toward(target_x, target_y);
         // A spot skill whose anim is an attack sequence (Double Throw) runs it (start_sequence: the 30-point
         // rate, rules::sequence_sias) and its do on each event (player_modes). One whose sequence counts as a
         // cast (seqtrans SC: Lightning, Chain Lightning; FUN_006216e0) stays on the cast's FCR timing.
@@ -593,7 +593,7 @@ auto Fight::strafe_shot(const d2d::rules::Skill& skill, std::uint32_t now_ms) ->
         if (target < 0) { actor->strafe_left = 0; return; }
         const auto& missile_info = *skill_missile(skill);
         const float target_x = monsters[std::size_t(target)].unit.x, target_y = monsters[std::size_t(target)].unit.y;
-        actor->player.dir = direction16(target_x - actor->player.x, target_y - actor->player.y);
+        turn_toward(target_x, target_y);
         auto& arrow = launch(missile_info, skill, lvl, actor->player.x, actor->player.y, target_x - actor->player.x, target_y - actor->player.y, missile_info.range + missile_info.lev_range * lvl, now_ms);
         arrow.ed_pct = calc(skill, skill.calc[1], lvl);
         arrow.aim_at = std::pair{ target_x, target_y };                      // its flight's aim (FUN_0059fa30), as a cast arrow's
@@ -833,7 +833,7 @@ auto Fight::breath_again(const d2d::rules::Skill& skill, float target_x, float t
         if (ask(skill.id, now_ms) != skill.id) return false;
         if (skill.clt_st_func == 15) inferno_client_start(skill, now_ms);   // the client's start: the list on, 7 frames
         actor->cast_x = target_x; actor->cast_y = target_y;
-        actor->player.dir = direction16(target_x - actor->player.x, target_y - actor->player.y);
+        turn_toward(target_x, target_y);
         actor->burning = now_ms + 6 * 40;
         actor->pstruck = true;                         // the do has run: the action frame's won't again
         actor->player.mode_ms += 40;                   // the start's own FUN_00553c70(.., 1) (0x5c8f4c), then the do's

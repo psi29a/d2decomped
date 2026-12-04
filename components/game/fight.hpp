@@ -552,6 +552,8 @@ struct Fight {
     // Reason 0x13 (status 2, skill_refused): the class table's +8,
     // <class>_impossible_1 (amazon 0xb89), as need_mana.
     void impossible(std::uint32_t now_ms);
+    // The acting player's action at (x, y) cells: its facing turns there a step a frame (turn_to).
+    void turn_toward(float x, float y);
     // FUN_004cb9c0's messages 0x13..0x18: the class line on the player, none
     // while one of its speech lines plays (FUN_004b9e90: Cue::hush); the
     // last line again within 75 client frames of it is skipped, on the
