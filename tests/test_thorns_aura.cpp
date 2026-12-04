@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // test-links: rules
 // Thorns' damage back on the striker, as tools/emu/thorns_aura.py runs game.exe's FUN_005d10c0 and then FUN_0057c1e0:
-// `--thorns-aura` reads its cases (`striker hireling pct physical dr_pct dr_flat`) and prints each with
+// `--thorns-aura` reads its cases (`striker hireling pct physical dr_pct dr_flat holder boss share`) and prints each with
 // `| applied physical total`: rules::thorns_back_fine, then the striker's reduction (reduce_fine_signed, flat before
 // the percent; a player's or a hireling's percent at most 50, as make_fighter has it). d2d's callers are a monster's
 // swing and a pet's hit (resisted_fine on res[0], no flat: the same at flat 0); none passes a player or hireling striker
@@ -9,6 +9,7 @@
 
 #include <case_input.hpp>
 #include <combat.hpp>
+#include <points.hpp>
 
 #include <algorithm>
 #include <cassert>
@@ -26,11 +27,12 @@ int thorns_cases() {
     while (std::getline(std::cin, line)) {
         if (line.empty()) continue;
         std::istringstream fields(line);
-        int striker = 0, hireling = 0, pct = 0, physical = 0, dr_pct = 0, dr_flat = 0;
+        int striker = 0, hireling = 0, pct = 0, physical = 0, dr_pct = 0, dr_flat = 0, holder = 0, boss = 0, share = 0;
         // Bounded so pct + 4, MulDiv and dr_flat x 256 stay in an int (case_input.hpp).
         using d2d::test::read_in;
         if (!read_in(fields, striker, 0, 1) || !read_in(fields, hireling, 0, 1) || !read_in(fields, pct, -0x10000, 0x10000)
-            || !read_in(fields, physical, -(1 << 27), 1 << 27) || !read_in(fields, dr_pct, -1000, 1000) || !read_in(fields, dr_flat, -0x10000, 0x10000)) {
+            || !read_in(fields, physical, -(1 << 27), 1 << 27) || !read_in(fields, dr_pct, -1000, 1000) || !read_in(fields, dr_flat, -0x10000, 0x10000)
+            || !read_in(fields, holder, 0, 1) || !read_in(fields, boss, 0, 1) || !read_in(fields, share, 0, 1000)) {
             std::fprintf(stderr, "malformed case: %s\n", line.c_str());
             return 1;
         }
@@ -41,7 +43,11 @@ int thorns_cases() {
         }
         // A player's or a hireling's damage reduction is at most 50 (FUN_0057be00 0x57bed5), as make_fighter caps dr_pct.
         const bool capped = striker == 0 || hireling != 0;
-        const int reduced = d2d::rules::reduce_fine_signed(*back, capped ? std::min(dr_pct, 50) : dr_pct, dr_flat);
+        // FUN_0057c060's pair share for these units: a player struck by a hireling's record 17, a hireling's on a hireling 25,
+        // on a boss the difficulty's HireableBossDamagePercent (ai.cpp's paired, for the merc), else 100; on a field over 0.
+        const int pair = striker == 0 ? (holder != 0 ? 17 : 100) : holder != 0 && hireling != 0 ? 25 : holder != 0 && boss != 0 ? share : 100;
+        const int paired = *back > 0 && pair != 100 ? d2d::rules::mul_div(*back, pair, 100) : *back;   // FUN_00483360 (0x57c2d4)
+        const int reduced = d2d::rules::reduce_fine_signed(paired, capped ? std::min(dr_pct, 50) : dr_pct, dr_flat);
         std::printf("%s | 1 %d %d\n", line.c_str(), reduced, reduced);
     }
     return 0;
