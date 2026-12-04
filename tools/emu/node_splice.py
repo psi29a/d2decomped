@@ -2,8 +2,9 @@
 """Verify FUN_0040fbb0 (node_splice) in stock game.exe 1.14d.
 
     cd tools/emu && .venv/bin/python node_splice.py --exe /path/to/game.exe --mutation-check
+    (the byte-identical twin at 0x45bbe0 runs with --addr 0x45bbe0)
 
-# gaps-runs: 0040fbb0
+# gaps-runs: 0040fbb0 0045bbe0
 
 FUN_0040fbb0 is a `ret 0xc` helper over three stack args — w = [ebp+8],
 m = [ebp+0xc], u = [ebp+10] — with N = ECX, and it reuses the link encoding of
@@ -186,6 +187,8 @@ def main():
     parser.add_argument("--seed", type=int, default=1)
     parser.add_argument("--count", type=int, default=1000)
     parser.add_argument("--mutation-check", action="store_true")
+    parser.add_argument("--addr", type=lambda s: int(s, 16), default=ADDR,
+                        help="the twin at the same body can be verified by address")
     args = parser.parse_args()
     if args.count <= 0:
         raise SystemExit("--count must be greater than 0")
@@ -216,7 +219,7 @@ def main():
 
     def check_one(artifact, mutation):
         choice, buf, world, w, m, u = artifact
-        got = machine.call(ADDR, w, m, u, regs={"ECX": buf + OFF_N}, limit=10_000)
+        got = machine.call(args.addr, w, m, u, regs={"ECX": buf + OFF_N}, limit=10_000)
         try:
             want_img, want_ret = model(bytearray(world), buf, buf + OFF_N, w, m, u, mutation)
         except struct.error:
@@ -240,7 +243,7 @@ def main():
         problems = check_one(artifact, None)
         if problems:
             raise SystemExit(f"case {number} {artifact[0]}: " + "; ".join(problems))
-    print(f"ok: {len(artifacts)} cases of FUN_0040fbb0 (node_splice)")
+    print(f"ok: {len(artifacts)} cases at {args.addr:#x} (node_splice)")
 
     if args.mutation_check:
         for mutation in ("v_ignores_w", "u_ignores_u_arg", "negative_delta_uses_offset",
