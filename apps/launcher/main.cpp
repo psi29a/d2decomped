@@ -48,11 +48,13 @@
 #include <QWizardPage>
 #ifdef Q_OS_ANDROID
 #include <QDirIterator>
+#include <QEventLoop>
 #include <QGuiApplication>
 #include <QJniEnvironment>
 #include <QJniObject>
 #include <QPalette>
 #include <QScreen>
+#include <QTimer>
 #include <QtCore/qcoreapplication_platform.h>
 #endif
 
@@ -531,6 +533,7 @@ public:
         // open: the game's files are copied into the app's own folder.
         auto* more = new QPushButton(tr("Copy game files..."), this);
         connect(more, &QPushButton::clicked, this, [this] {
+            if (copying_) return;                                 // a copy still runs (its Cancel may be on its way)
             const QString picked = QFileDialog::getExistingDirectory(this, tr("Your Diablo II folder"));
             if (!picked.isEmpty()) importFolder(picked);
         });
@@ -1298,10 +1301,13 @@ private:
     // Copies `sources` (content:// URIs) into the app's folder under their
     // own names, MPQs lower-cased as the wizard does; a file already there
     // at the same size is kept. The last one's copy, or empty on cancel or
-    // a failed copy.
-    // ponytail: copies on the UI thread, the dialog's setValue keeps it
-    // drawn; a worker thread if a slow card makes it stutter.
+    // a failed copy. The copy runs on a pool thread, the dialog on this
+    // one (a slow card doesn't stall it); this waits in a local event loop.
     QString copyIntoApp(const QStringList& sources) {
+        // One copy at a time: its wait keeps the window live, and a second would write the same .part files.
+        if (copying_) return {};
+        copying_ = true;
+        const std::unique_ptr<bool, void (*)(bool*)> done_copying(&copying_, [](bool* flag) { *flag = false; });
         const QString dest = from_path(d2d::userdir::user_dir("d2d"));
         QDir().mkpath(dest);
         qint64 total = 0;
@@ -1309,37 +1315,80 @@ private:
         QProgressDialog dialog(tr("Copying game files..."), tr("Cancel"), 0, 1000, this);
         dialog.setWindowModality(Qt::WindowModal);
         dialog.setMinimumDuration(0);
-        qint64 done = 0;
-        QString last;
+        dialog.setAutoClose(false);
+        dialog.setAutoReset(false);
+        // What the worker and this thread share: the worker writes, the timer reads.
+        struct Copy {
+            std::atomic<qint64> done{ 0 };
+            std::atomic<int> file{ 0 };            // the source being copied
+            std::atomic<bool> cancel{ false }, finished{ false };
+            enum Outcome : std::uint8_t { copied, cancelled, unopened, unwritten };
+            std::atomic<Outcome> outcome{ copied };
+        };
+        auto copy = std::make_shared<Copy>();
+        QStringList targets;
         for (const auto& source : sources) {
             const QString name = QFileInfo(source).fileName();
             const auto lower = mpq_target(name.toStdString());
-            const QString target = dest + '/' + (lower.empty() ? name : QString::fromStdString(lower));
-            QFile input(source), output(target + ".part");
-            const qint64 size = QFileInfo(source).size();
-            dialog.setLabelText(tr("Copying %1...").arg(name));
-            last = target;
-            if (QFileInfo(target).size() == size) { done += size; continue; }
-            if (!input.open(QIODevice::ReadOnly) || !output.open(QIODevice::WriteOnly)) {
-                QMessageBox::warning(this, tr("Copy failed"), tr("Could not copy %1.").arg(name));
-                return {};
-            }
-            QByteArray chunk;
-            while (!(chunk = input.read(1 << 20)).isEmpty()) {
-                if (output.write(chunk) != chunk.size()) break;
-                done += chunk.size();
-                dialog.setValue(total ? int(done * 1000 / total) : 0);
-                if (dialog.wasCanceled()) { output.remove(); return {}; }
-            }
-            output.close();
-            if (output.error() != QFileDevice::NoError || QFileInfo(output.fileName()).size() != size
-                || (QFile::exists(target) && !QFile::remove(target)) || !output.rename(target)) {
-                output.remove();
-                QMessageBox::warning(this, tr("Copy failed"), tr("Could not copy %1 (is the device full?).").arg(name));
-                return {};
-            }
+            targets << dest + '/' + (lower.empty() ? name : QString::fromStdString(lower));
         }
-        return last;
+        QThreadPool::globalInstance()->start([copy, sources, targets] {
+            const auto finish = [&copy](Copy::Outcome outcome) { copy->outcome = outcome; copy->finished = true; };
+            for (qsizetype index = 0; index < sources.size(); ++index) {
+                copy->file = int(index);
+                const QString& target = targets[index];
+                QFile input(sources[index]), output(target + ".part");
+                const qint64 size = QFileInfo(sources[index]).size();
+                if (QFileInfo(target).size() == size) { copy->done += size; continue; }
+                if (!input.open(QIODevice::ReadOnly) || !output.open(QIODevice::WriteOnly)) return finish(Copy::unopened);
+                QByteArray chunk;
+                while (!(chunk = input.read(1 << 20)).isEmpty()) {
+                    if (output.write(chunk) != chunk.size()) break;
+                    copy->done += chunk.size();
+                    if (copy->cancel) { output.remove(); return finish(Copy::cancelled); }
+                }
+                output.close();
+                if (output.error() != QFileDevice::NoError || QFileInfo(output.fileName()).size() != size
+                    || (QFile::exists(target) && !QFile::remove(target)) || !output.rename(target)) {
+                    output.remove();
+                    return finish(Copy::unwritten);
+                }
+            }
+            finish(Copy::copied);
+        });
+        QEventLoop wait;
+        QTimer tick;
+        int shown = -1;
+        connect(&tick, &QTimer::timeout, &wait, [&] {
+            if (copy->finished) wait.quit();
+            // Cancelled: the worker stops at its next chunk; the dialog isn't touched again (a setValue would show it).
+            if (dialog.wasCanceled()) { copy->cancel = true; return; }
+            const int file = copy->file;
+            if (file != std::exchange(shown, file) && file < sources.size())
+                dialog.setLabelText(tr("Copying %1...").arg(QFileInfo(sources[file]).fileName()));
+            dialog.setValue(total ? int(std::min<qint64>(copy->done * 1000 / total, 1000)) : 0);
+        });
+        tick.start(50);
+        wait.exec();
+        tick.stop();
+        // A Cancel the timer didn't see before the worker finished: cancelled all the same. Read before
+        // reset() (it clears it); close() would emit canceled() itself, so reset() (its show timer off) and hide().
+        const bool cancelled = dialog.wasCanceled();
+        dialog.reset();
+        dialog.hide();
+        if (cancelled) return {};
+        const QString name = QFileInfo(sources.value(copy->file)).fileName();
+        switch (copy->outcome.load()) {
+        case Copy::copied: return targets.isEmpty() ? QString{} : targets.last();
+        case Copy::cancelled: return {};
+        case Copy::unopened:
+            QMessageBox::warning(this, tr("Copy failed"), tr("Could not copy %1.").arg(name));
+            return {};
+        case Copy::unwritten:
+            QMessageBox::warning(this, tr("Copy failed"), tr("Could not copy %1 (is the device full?).").arg(name));
+            return {};
+        }
+        return {};
     }
 #endif
 
@@ -1381,6 +1430,9 @@ private:
     QPushButton* addToSteam_{};
     QPushButton* verify_{};
     std::shared_ptr<std::atomic<bool>> verify_cancel_;   // the running verify's Cancel
+#ifdef Q_OS_ANDROID
+    bool copying_ = false;                                // copyIntoApp's worker runs
+#endif
     QPushButton* launch_{};
     QCheckBox* fullscreen_{};
     QCheckBox* widescreen_{};
