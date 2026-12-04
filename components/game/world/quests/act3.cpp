@@ -57,6 +57,7 @@ auto World::act3_join() -> void {
         guardian.join(quests(), game_bits);
         bridge_check = 0;
         blade = {};
+        blade.open = !closed_at_join[std::size_t(d2d::rules::BladeQuest::kQuest)];   // FUN_00544410: +9 cleared
         blade.join(quests(), carries(d2d::rules::BladeQuest::kGidbinn));
         actor->had_gidbinn = carries(d2d::rules::BladeQuest::kGidbinn); gidbinn_in = 0; gidbinn_due = false; gidbinn_altar = -1; gidbinn_level = nullptr;
         ormus_spot.reset(); ormus_at_stand = false; stand_on = {};

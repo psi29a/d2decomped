@@ -467,12 +467,14 @@ auto World::operate(int npc_index, std::uint32_t now_ms, int force ) -> void {  
             d2d::log::info("Khalim's Will: the compelling orb broken");
             return;
         }
-        // The Gidbinn's altar (OperateFn 31, FUN_005b9b40): mode 1, and the
-        // first use starts a3q3's timer (7 ticks: the guardians).
+        // The Gidbinn's altar (OperateFn 31, FUN_005b9b40): only in mode 0 (not
+        // used, nor put in 2 by its InitFn), to mode 1, and the first use starts
+        // a3q3's timer (7 ticks: the guardians). A refused use leaves it in 0.
         if (object.operate_fn == d2d::rules::operate_fn::kGidbinnAltar) {
-            if (hosted_quests || operated.contains({ level, npc_index })) return;
-            operated[{ level, npc_index }] = now_ms;
+            const auto altar_mode = doors.find({ level, npc_index });
+            if (hosted_quests || operated.contains({ level, npc_index }) || (altar_mode != doors.end() && altar_mode->second.mode != 0)) return;
             if (!blade.use_altar(quests())) return;
+            operated[{ level, npc_index }] = now_ms;
             to_mode(1);
             gidbinn_in = d2d::rules::quest_timer_steps(d2d::rules::BladeQuest::kTimerTicks);
             gidbinn_altar = npc_index;
