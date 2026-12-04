@@ -130,6 +130,9 @@ bool can_wear(const Tables& tables, const d2d::d2s::Item& item, int slot, const 
 
 // A two-handed weapon fills both hands; only a bow's own quiver joins it (hands_ok).
 bool blocks_other_hand(const Tables& tables, const d2d::d2s::Item& item, const Wearer& wearer);
+// How a unit wields what's in its two hands (FUN_0063d340): 2 two-handed (its damage is the two-hand pair), 1 a
+// Barbarian's 1or2handed weapon beside another item, -1 otherwise. Either item may be null; `barbarian` a player one.
+int hands_wield(const Tables& tables, const d2d::d2s::Item* first, const d2d::d2s::Item* second, bool barbarian);
 
 // Can a and b be held in the two hands together?
 bool hands_ok(const Tables& tables, const d2d::d2s::Item& first, const d2d::d2s::Item& second, const Wearer& wearer);

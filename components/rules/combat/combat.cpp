@@ -141,7 +141,7 @@ void add_resist(Fighter& fighter, std::size_t element, int value) {
 Fighter make_fighter(const Tables& tables, const d2d::d2s::Item* weapon, const d2d::d2s::Item* shield,
                      const StatSum& sum, const StatSum& weapon_sum, const d2d::d2s::Stats& stats,
                      const ClassGains& gains, int defense, const std::array<int, 4>& res,
-                     const d2d::d2s::Item* boots, bool thrown) {
+                     const d2d::d2s::Item* boots, bool thrown, const d2d::d2s::Item* other_hand, bool barbarian) {
     using namespace d2d::d2s;
     Fighter fighter;
     const auto stat = [&](int id) { return sum[std::size_t(id)]; };
@@ -159,7 +159,14 @@ Fighter make_fighter(const Tables& tables, const d2d::d2s::Item* weapon, const d
     const auto* weapon_info = weapon ? info_of(tables, *weapon) : nullptr;
     const auto weapon_type = weapon_info ? tables.types.find(weapon_info->type) : tables.types.end();
     const bool throws = weapon_type != tables.types.end() && weapon_type->second.throwable;   // FUN_0062ba80
-    const auto [melee_min, melee_max] = weapon_base ? weapon_base_damage(weapon_base->mindam, weapon_base->maxdam, low_quality, ethereal, false, fresh, throws, mods) : std::pair{ 0, 0 };
+    // The pair FUN_0057b420 reads: stats 23 / 24 (2handmindam / 2handmaxdam) when FUN_0063d340 says two-handed, else
+    // 21 / 22. item_base's mindam already holds a two-hander's pair; a 1or2handed one's is its one-hand pair, so it
+    // takes 2handmindam when hands_wield says 2 (anyone but a Barbarian holding something beside it).
+    const bool either_two = weapon_base && weapon_info && weapon_info->one_or_two
+                            && hands_wield(tables, weapon, other_hand ? other_hand : shield, barbarian) == 2;   // a merc's: its shield
+    const int pair_min = weapon_base ? (either_two ? weapon_base->min_2h : weapon_base->mindam) : 0;
+    const int pair_max = weapon_base ? (either_two ? weapon_base->max_2h : weapon_base->maxdam) : 0;
+    const auto [melee_min, melee_max] = weapon_base ? weapon_base_damage(pair_min, pair_max, low_quality, ethereal, false, fresh, throws, mods) : std::pair{ 0, 0 };
     const auto [throw_min, throw_max] = weapon_base ? weapon_base_damage(weapon_base->min_misdam, weapon_base->max_misdam, low_quality, ethereal, true, fresh, throws, mods) : std::pair{ 0, 0 };
     const int base_min = thrown ? throw_min : melee_min, base_max = thrown ? throw_max : melee_max;
     std::int64_t low = (weapon_base ? base_min * (100 + weapon_stat(kMinDamagePercent)) / 100 : 1) + stat(kMinDamage) + stat(kNormalDamage),
@@ -172,9 +179,7 @@ Fighter make_fighter(const Tables& tables, const d2d::d2s::Item* weapon, const d
     fighter.unit_min_pct = int(stat(kMinDamagePercent) - weapon_stat(kMinDamagePercent));
     fighter.unit_max_pct = int(stat(kMaxDamagePercent) - weapon_stat(kMaxDamagePercent));
     fighter.item_normal = weapon_base ? int(weapon_stat(kNormalDamage)) : 0;
-    // ponytail: FUN_0063d340 says two-handed (2) for any weapon with Items +0x11c set unless a Barbarian wields a
-    // 1or2handed one (FUN_0062a1e0), so a Paladin's Bastard Sword reads 23 / 24; item_base's mindam there is the
-    // one-hand pair. Bare as below (1-2) stands in for FUN_00535bc0, not traced.
+    // ponytail: bare as below (1-2) stands in for FUN_00535bc0, not traced.
     fighter.armed = weapon_base != nullptr;
     fighter.stat_lo = int(low - stat(kNormalDamage) - (weapon_base ? 0 : 1));
     fighter.stat_hi = int(high - stat(kNormalDamage) - (weapon_base ? 0 : 2));

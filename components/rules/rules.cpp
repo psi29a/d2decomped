@@ -843,6 +843,22 @@ bool blocks_other_hand(const Tables& tables, const d2d::d2s::Item& item, const W
     return info && info->two_handed && !(wearer.cls == d2d::d2s::kBarbarian && info->one_or_two);
 }
 
+// FUN_0063d340 on the unit's two hand slots (+0x14 and +0x10 of its body page, FUN_0063add0): both full, 1 when
+// FUN_0062a1e0 holds for either (a player Barbarian, class 4, and the item's Items +0x13d, 1or2handed), else 2
+// when FUN_006289c0 does for either (Items +0x11c, 2handed), else -1; one, 2 when it's 2handed or FUN_0062a1e0
+// holds; none, -1. FUN_0057b420 and Vengeance's FUN_005cfd20 take stats 23 / 24 at 2, 21 / 22 otherwise.
+// tools/emu/weapon_wield.py runs it against game.exe (tests/game/test_weapon_wield.cpp).
+int hands_wield(const Tables& tables, const d2d::d2s::Item* first, const d2d::d2s::Item* second, bool barbarian) {
+    const auto two_handed = [&](const d2d::d2s::Item* item) { const auto* info = item ? info_of(tables, *item) : nullptr; return info && info->two_handed; };
+    const auto one_handed_barbarian = [&](const d2d::d2s::Item* item) { const auto* info = item ? info_of(tables, *item) : nullptr; return barbarian && info && info->one_or_two; };
+    if (first && second) {
+        if (one_handed_barbarian(first) || one_handed_barbarian(second)) return 1;
+        return two_handed(first) || two_handed(second) ? 2 : -1;
+    }
+    const auto* held = first ? first : second;
+    return held && (two_handed(held) || one_handed_barbarian(held)) ? 2 : -1;
+}
+
 // Can a and b be held in the two hands together (FUN_0063dbc0)? A bow or
 // crossbow with what its type Shoots (bowq / xboq); any other pair with a
 // quiver or a two-hander, never; two weapons only for a Barbarian (or an

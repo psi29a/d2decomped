@@ -146,8 +146,13 @@ auto Fight::player_fighter(d2d::rules::Fighter* kick ,
         const auto& resistances = actor->character.panel.res;                        // panel: fire, cold, lightning, poison
         const auto& gains = game_data->class_gains[std::size_t(std::max(actor->character.character_class, 0))];
         const std::array<int, 4> res{ int(resistances[0]), int(resistances[2]), int(resistances[1]), int(resistances[3]) };
+        const Item* other_hand = nullptr;                    // the other hand's item, whatever it is, broken too (FUN_0063d340)
+        for (const auto& item : actor->character.items)
+            if (&item != weapon && item.location == d2d::d2s::item_location::kEquipped
+                && (item.slot == d2d::d2s::body_location::kRightArm || item.slot == d2d::d2s::body_location::kLeftArm)) other_hand = &item;
         auto fighter = d2d::rules::make_fighter(game_data->rules, weapon, shield, fighter_stats(sum), weapon_sum, actor->character.stats, gains,
-                                          int(actor->character.panel.defense), res, boots, throwing);
+                                          int(actor->character.panel.defense), res, boots, throwing, other_hand,
+                                          actor->character.character_class == d2d::d2s::kBarbarian);
         constexpr std::array<std::size_t, 4> kFromPanel{ 0, 2, 1, 3 };   // the panel's order: fire, cold, lightning, poison
         for (std::size_t k = 0; k < 4; ++k) {                              // the totals and caps for a state's lowering (add_resist)
             fighter.res_total[k] = int(actor->character.panel.res_raw[kFromPanel[k]]);
