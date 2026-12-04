@@ -806,6 +806,7 @@ address	name	evidence
 004a9b30	skill_count_search_3	fastcall (unit, skill id): the same list search as FUN_004a9a90 and always returns 0; bugs.md 24; skills.md "Skill list accessors and the hotkey sweep"
 004a9d70	hotkeys_unbind_skill	(skill record, count): with count < 1 clears every hotkey slot (0x7c06c8 / 0x7c07b8 / 0x7c0768) bound to a skill id in the picker array 0x7c04e0 equal to the record's id, then FUN_004786a0(-1); skills.md "Skill list accessors and the hotkey sweep"
 004a9df0	hotkeys_unbind_empty	() sweeps the player's skill list, records with +8 & 0x10: FUN_004a9d70(record, node count); empty list asserts (line 0x47d); called by FUN_0048ffe0; skills.md "Skill list accessors and the hotkey sweep"
+004aa0c0	hotkey_slot_store	Stdcall RET 0x8: [ECX*4+0x7c06c8] := EDX, [ECX*4+0x7c07b8] := arg1, [ECX*4+0x7c0768] := arg2 (the hotkey slot arrays; no bounds check). The scanner's only call site is 0x45e908, in a tail block after INT3 padding that nothing branches to; XrefsTo lists none. Verified hotkey_slot_store.py
 004aa160	hotkeys_default_fill	() binds up to 16 non-passive picker slots (of 60) to the next free hotkey slots via FUN_004aa0f0; empty list asserts (line 0x524); no caller in game-calls.tsv (cited); skills.md "Skill list accessors and the hotkey sweep"
 004aa8f0	clear_7c0c3c	Zeroes DAT_007c0c3c (frontier-ring.md)
 004aa900	skill_points_shown	0 with no player or without FUN_00639df0(player, 0x36), else DAT_007c0c3c. Only caller FUN_004abc30 (unnamed-frontier.md)

@@ -3077,6 +3077,7 @@ cited module, not a quoted assert.
   `FUN_004aa3a0` twice on one side (the asm in the paragraph above).
   Only caller `FUN_00456ee0` (panel draw). d2d: **agrees** in outline with
   `skills/bar.hpp` (two lists).
+- **FUN_004aa0c0**(stdcall, `ret 8`): writes the three hotkey-slot words of slot ECX: `[ECX*4 + 0x7c06c8] := EDX`, `[ECX*4 + 0x7c07b8] := arg1`, `[ECX*4 + 0x7c0768] := arg2`. The scanner's only call site is `0x45e908`, a tail block after INT3 padding that no branch or call reaches (nothing references onto it), so the function is dead code; `Ghidra XrefsTo` lists none either. d2d: **not ported** (`skills/bar.hpp` stores the three fields on its own entry).
 - **FUN_004aa160**(): with the list asserted non-empty (line `0x524`), for each
   of the 60 picker slots whose entry lookup (`FUN_006439f0`, registers not
   read) is non-null and whose record has `+4 & 0x10` clear (not a passive),
