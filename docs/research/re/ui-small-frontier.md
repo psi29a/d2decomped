@@ -31,6 +31,6 @@ allocator likewise has no direct d2d counterpart.
 
 ## Remaining gaps
 
-Every entry point in the table above is traced.  The full bodies of the larger text
+The entry points in the table above are traced.  The full bodies of the larger text
 dispatcher (`FUN_004a08c0`) and controls dispatcher (`FUN_004a4ad0`) are cited
 only to explain these leaves and are not newly claimed as traced by this batch.
