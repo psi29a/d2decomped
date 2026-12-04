@@ -933,13 +933,16 @@ bool put_in_grid(const Tables& tables, std::vector<d2d::d2s::Item>& items, std::
 // a player's best fit), and with no spot there it stays in the hand. Neither
 // FUN_005628c0 nor the client's click (0x4905a4) asks whether the held item is
 // a cube itself.
-// ponytail: FUN_005628c0 refuses a cube off page 0 while the player is
-// interacting with another player (FUN_005678a0, collision.md).
+// While the player interacts with another player (FUN_005678a0: interaction
+// type 0, a trade's start, collision.md) a cube not on page 0 (FUN_00628250:
+// the inventory; the stash's or the cube's own page) is refused: the item
+// stays in the hand and the host resends the player (FUN_00553380).
 bool put_in_cube(const Tables& tables, std::vector<d2d::d2s::Item>& items, std::optional<d2d::d2s::Item>& held,
-                 int cube, int cols, int rows) {
+                 int cube, int cols, int rows, bool with_player) {
     if (!held) return false;
     const auto box = std::ranges::find(items, cube, &d2d::d2s::Item::id);
     if (box == items.end() || box->location != d2d::d2s::item_location::kStored || box->code != "box") return false;
+    if (with_player && box->panel != d2d::d2s::item_panel::kInventory) return false;
     std::vector<const d2d::d2s::Item*> placed;
     for (const auto& item : items)
         if (item.location == d2d::d2s::item_location::kStored && item.panel == d2d::d2s::item_panel::kCube) placed.push_back(&item);

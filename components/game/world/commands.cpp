@@ -885,6 +885,9 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
         }
         if (const auto* to_cube = std::get_if<cmd::ToCube>(&command)) {      // FUN_0054b790 -> FUN_005628c0
             // The client's click plays the cube's dropsound (0x490600: FUN_004c1d60 of the cube).
+            // put_in_cube's with_player (FUN_005678a0) is false: a type-0 interaction is only a
+            // trade's start between players (FUN_00566e60), which d2d's World has none of (tick.cpp,
+            // hand_out_announced).
             const auto cube = std::ranges::find(actor->character.items, to_cube->cube, &d2d::d2s::Item::id);
             const std::string sound = cube != actor->character.items.end() ? item_sound(*game_data, *cube, false) : std::string{};
             if (d2d::rules::put_in_cube(tables, actor->character.items, actor->held, to_cube->cube, game_data->cube_layout.cols, game_data->cube_layout.rows)) sound_cue(sound);

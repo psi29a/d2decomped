@@ -436,7 +436,7 @@ def cube_insert():
     """FUN_005628c0: move an item into an owned stored cube (code 'box ')."""
     count = 0
     scenarios = ("fatal-game", "fatal-owner", "no-cube", "cube-mode", "cube-code", "restricted", "no-source",
-                 "source-not-item", "source-mode", "cube-not-item", "ok-3", "ok-4")
+                 "source-not-item", "source-mode", "cube-not-item", "ok-3", "ok-4", "ok-interacting")
     for scenario in scenarios:
         rig = Rig()
         machine = rig.machine
@@ -454,7 +454,7 @@ def cube_insert():
 
         rig.machine.hook(0x552F60, lookup, 1)
         rig.hook(0x628590, "code", 1, 0x20786F61 if scenario == "cube-code" else 0x20786F62)
-        rig.hook(0x5678A0, "restricted", 1, 1 if scenario == "restricted" else 0, ("ecx", "edx"))
+        rig.hook(0x5678A0, "restricted", 1, 1 if scenario in ("restricted", "ok-interacting") else 0, ("ecx", "edx"))
         rig.state["pages"] = {cube: 1 if scenario == "restricted" else 0}
         rig.hook(0x553380, "denied", 1, 0, ("ecx", "edx"))
         rig.hook(0x628280, "page", 2)
