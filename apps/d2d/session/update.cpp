@@ -34,6 +34,7 @@
 #include <chat_commands.hpp>
 #include <cues.hpp>
 #include <d2gs/c2s.hpp>
+#include <d2s.hpp>
 #include <d2s_items.hpp>
 #include <hire_list.hpp>
 #include <hud_globe.hpp>
@@ -54,6 +55,7 @@
 #include <use_marks.hpp>
 #include <userdir.hpp>
 #include <voice_subtitle.hpp>
+#include <wear.hpp>
 #include <weather.hpp>
 
 #include <algorithm>
@@ -1085,18 +1087,34 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
                 const bool fill = mouse.rpress_this_frame && (SDL_GetModState() & SDL_KMOD_SHIFT) != 0 && base != scene->rules.item_base.end() && base->second.multibuy;
                 buy_stock(store_index, fill);
             }
-            // Sell: an inventory item; repair: that or a worn one.
+            // Sell: an inventory item; repair: that or a worn one, the one its body box picks (FUN_00487230:
+            // an empty hand's box its two-hander, arm_box_item).
+            const auto worn_at = [&](int slot) -> const d2d::d2s::Item* {
+                for (const auto& item : character.items)
+                    if (item.location == d2d::d2s::item_location::kEquipped && item.slot == slot) return &item;
+                return nullptr;
+            };
             if (mouse.press_this_frame && (store.mode == 3 || (store.mode == 2 && !pad_a_edge)))
                 for (std::size_t i = 0; i < character.items.size(); ++i) {
                     const auto& item = character.items[i];
-                    const bool worn = item.location == d2d::d2s::item_location::kEquipped && item.slot >= d2d::d2s::body_location::kFirst && item.slot <= d2d::d2s::body_location::kLast;
-                    if (!(item.location == d2d::d2s::item_location::kStored && item.panel == d2d::d2s::item_panel::kInventory) && !(worn && store.mode == 3)) continue;
-                    const auto rect = worn ? lay.slots[std::size_t(item.slot)] : grid_rect(*scene, lay, item);
+                    if (!(item.location == d2d::d2s::item_location::kStored && item.panel == d2d::d2s::item_panel::kInventory)) continue;
+                    const auto rect = grid_rect(*scene, lay, item);
                     if (mouse.x >= rect[0] && mouse.x < rect[0] + rect[2] && mouse.y >= rect[1] && mouse.y < rect[1] + rect[3]) {
                         if (store.mode == 2) send(cmd::Sell{ item.id });
                         else if (d2d::rules::repair_click_gate(scene->rules, item)) send(cmd::Repair{ item.id });   // FUN_004b1f80: nothing is asked for an item that wants no repair
                         break;
                     }
+                }
+            if (mouse.press_this_frame && store.mode == 3 && !held)
+                for (int slot = d2d::d2s::body_location::kFirst; slot <= d2d::d2s::body_location::kLast; ++slot) {
+                    auto rect = lay.slots[std::size_t(slot)];
+                    const bool arm = slot == d2d::d2s::body_location::kRightArm || slot == d2d::d2s::body_location::kLeftArm;
+                    if (character.header.weapon_set != 0 && arm) { rect[0] += 4; rect[1] -= 4; }   // set II's arm boxes, as draw_inventory's
+                    if (mouse.x < rect[0] || mouse.x >= rect[0] + rect[2] || mouse.y < rect[1] || mouse.y >= rect[1] + rect[3]) continue;
+                    const auto* picked = d2d::rules::arm_box_item(scene->rules, slot, worn_at(slot), worn_at(d2d::d2s::body_location::kRightArm),
+                                                                  worn_at(d2d::d2s::body_location::kLeftArm), character.header.cls == d2d::d2s::kBarbarian, true);
+                    if (picked && d2d::rules::repair_click_gate(scene->rules, *picked)) send(cmd::Repair{ picked->id });
+                    break;
                 }
         }
         // Waypoint panel: tabs switch acts, cancel (or the row of the

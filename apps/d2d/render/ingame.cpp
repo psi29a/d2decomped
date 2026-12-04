@@ -510,7 +510,8 @@ void render_ingame(std::vector<std::uint8_t>& framebuffer,
                     }
                 }
                 draw_inventory(framebuffer, scene, layout, *inventory,
-                               mouse_x, mouse_y, hover_wearer, &sell_price, hud.weapon_set_two, hud.header, hud.uninterruptable, hud.item_tip, hud.use_marks);
+                               mouse_x, mouse_y, hover_wearer, &sell_price, hud.weapon_set_two, hud.header, hud.uninterruptable, hud.item_tip, hud.use_marks,
+                               store && store->mode == 3);
                 if (hud_stats) draw_gold(framebuffer, scene, *hud_stats, false);
             }
         };
