@@ -579,6 +579,7 @@ struct Foe {
     int flashed = -1;                         // a one-shot overlay put on it this frame (an Overlay.txt row: Cry Help's srvoverlay)
     std::vector<std::string_view> states;     // the states on it a think reads (its curse's, its mark's: auratargetstate names)
     bool pet = false;                         // the merc, a summon: in the player's list
+    bool hireling = false;                    // the merc (FUN_0063ee90): its records on a boss take the boss share (FUN_0057c060)
     int size = 2;                             // FUN_00620510: a player's 2, a monster's MonStats2 SizeX
     int threat = 14;                          // FUN_005dc920: a player's 14, a monster's MonStats threat
     int life_pct = 100;                       // FUN_00621f20 (a Fetish's think): life x 100 / max life

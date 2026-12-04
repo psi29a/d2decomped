@@ -606,6 +606,8 @@ int vengeance_base(bool armed, int low_stat, int high_stat, Rng& seed);
 int vengeance_pct(int pct, int mastery);
 // Vengeance's chill length: ELen, + the gear's cold length x SrcDam / 128 when the record's cold (256ths) is over 0.
 int vengeance_chill_length(int elen, int cold_fine, int gear_len, int srcdam);
+// A record field (256ths) under the pair share FUN_0057c060 gives: MulDiv(field, pct, 100) when over 0.
+int pair_fine(int field, int pct);
 
 // A melee blow's record enhanced damage % (FUN_0057b7d0's +0xc before FUN_0057b420): the swing's, + the demons' and
 // the undead's against such a monster.

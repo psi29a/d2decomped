@@ -1106,6 +1106,13 @@ int vengeance_chill_length(int elen, int cold_fine, int gear_len, int srcdam) {
     return elen + (cold_fine > 0 ? gear_len * srcdam / 128 : 0);
 }
 
+// FUN_0057c1e0 takes FUN_0057c060's pair share (17 a player struck by a player or a hireling, 25 a hireling by a
+// hireling, a boss by a hireling the difficulty's HireableBossDamagePercent) on each field over 0 with FUN_00483360
+// (0x57c2aa..0x57c2d4). tools/emu/thorns_aura.py runs it.
+int pair_fine(int field, int pct) {
+    return field > 0 && pct != 100 ? mul_div(field, pct, 100) : field;
+}
+
 Blow player_blow(const Fighter& attacker, const Target& struck, int clvl, Rng& rng, const Swing& swing, Rng* damage_rng, Rng* defender_rng) {
     std::optional<Fighter> shared;
     if (swing.missile) shared = missile_owner_share(attacker, swing);

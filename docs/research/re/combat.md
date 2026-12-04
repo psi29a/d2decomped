@@ -734,7 +734,10 @@ swing (`monster_update`) and a pet's hit on a player
 `tests/test_thorns_aura.cpp`. The flat thorns (stat 78, `FUN_005bf670`: +8 =
 thorns << 8) and the lightning ones (stat 128, `FUN_005bf720`: +0x1c) are
 records of their own the same way, through the striker's physical or lightning
-resistance (`tools/emu/death_blast_thorns.py` runs the first).
+resistance (`tools/emu/death_blast_thorns.py` runs the first). A hireling's
+thorns on a MonStats boss take the difficulty's HireableBossDamagePercent
+first, as its other records do (`FUN_0057c060` 0x57c0db..0x57c101, applied
+with `FUN_00483360` at 0x57c2d4).
 
 ## Approximations still in the port (marked `ponytail:` in code)
 
