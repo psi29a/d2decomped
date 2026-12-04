@@ -1219,6 +1219,7 @@ address	name	evidence
 00507f60	scrollbar_set_pos	Kind 5: +0x4c = the value, at most the range; 1 (src-frontier.md)
 00507fa0	scrollbar_pos	Kind 5: +0x4c (src-frontier.md)
 00507fd0	scrollbar_set_54	Kind 5: +0x54 = the value; 1. Callers FUN_004fc6a0, FUN_004fc7a0 (src-frontier.md)
+00508000	scrollbar_set_5c	Fastcall ECX a kind-5 control, EDX the value: requires the dword at [p] to be exactly 5, then stores EDX at [p+0x5c] and returns 1; any other value asserts in DAT_0x6cc837 at line 0x8b then the fatal exit. Only caller FUN_004fc6e0 at 0x4fc715 (measured 2026-12-04). Verified scrollbar_set_5c.py
 005080c0	scrollbar_set_step	Kind 5: +0x50 = the value (the page step). Only caller FUN_004fc7a0 (src-frontier.md)
 00508120	scrollbar_mouse	A left press (0x201) on a visible, enabled bar with a range: in its column, on the thumb (10..0x14 px below its spot, height − 0x1e of travel) starts a drag; within 0xb px of the top an up arrow, within 10 of the ... (src-frontier.md)
 00508310	scrollbar_clear	Control slot 10 that the scrollbar builder FUN_005084f0 (char-select.md) fills (frontier-ring.md)
