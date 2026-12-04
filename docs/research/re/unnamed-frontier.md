@@ -204,6 +204,7 @@ A caller list gives the count and the callers d2d ports.
 | `FUN_004f9160` | `set_7d5594` | `DAT_007d5594` = the value; 1. 5 callers, among them `d2d_frontend_screen_run` | not compared |
 | `FUN_004f91c0` | `focus_control_set` | The focused control `DAT_007d55c8`: set; a different one first loses focus (`FUN_004fdcc0`). 18 callers | not compared |
 | `FUN_004f9200` | `get_7d55cc` | Returns `DAT_007d55cc`. Callers `FUN_004ff620` and two more | not compared |
+| `FUN_004f9250` | `d2win_list_append` | Appends the node in ECX to the list rooted at `DAT_0x7d55c0` (next pointer at +0x3c): zeroes its next, then either adopts it as head or walks to the last non-zero link and splices it after. Always returns 1. Called twice by `FUN_004f9310`; sibling `d2win_list_trim` frees this list | not compared |
 | `FUN_00500310` | `anim_state` | Fastcall kind-2 control: `+0x50`. Only caller `FUN_00433bf0` | not compared |
 | `FUN_00500340` | `anim_advance` | Kind 2: state 3 becomes 4 (frame 0, tick now), 1; states 2 and 4 return 0; else 1. Only caller `FUN_00433bf0` | not compared |
 | `FUN_00500480` | `anim_control_draw` | (From its data:) draws a kind-2 control (asserts). Only caller `FUN_005005b0` | not compared |
