@@ -106,7 +106,7 @@ void draw_kept_hover(std::vector<std::uint8_t>& framebuffer, const Scene& scene,
 void draw_inventory(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const Scene::InvLayout& layout,
                     const std::vector<d2d::d2s::Item>& items, int mouse_x , int mouse_y , const d2d::rules::Wearer* wearer ,
                     const std::function<std::string(const d2d::d2s::Item&)>* price, bool weapon_set_two, const d2d::d2s::Header* header,
-                    bool player_state_36, KeptHover* tip, const std::vector<d2d::rules::UseMark>* use_marks) {
+                    bool player_state_36, KeptHover* tip, const std::vector<d2d::rules::UseMark>* use_marks, bool repairing) {
     const auto& pal = scene.act_pal.entries().empty() ? scene.pal : scene.act_pal;
     // invchar6.dc6 holds two 2x2 panels (256+64 wide, 256+176 tall);
     // frames 4..7 are the inventory, 0..3 the character-stats page.
@@ -187,6 +187,28 @@ void draw_inventory(std::vector<std::uint8_t>& framebuffer, const Scene& scene, 
         }
         draw_in(item, rect[0], rect[1], rect[2], rect[3]);
         if (mouse_x >= rect[0] && mouse_x < rect[0] + rect[2] && mouse_y >= rect[1] && mouse_y < rect[1] + rect[3]) { hover = &item; hover_box = rect; }
+    }
+    // A body slot's box (FUN_00487230): none with an item on the cursor; an arm box picks by the hands (arm_box_item).
+    const auto worn_at = [&](int slot) -> const d2d::d2s::Item* {
+        for (const auto& item : items)
+            if (item.location == d2d::d2s::item_location::kEquipped && item.slot == slot) return &item;
+        return nullptr;
+    };
+    for (int slot = d2d::d2s::body_location::kFirst; slot <= d2d::d2s::body_location::kLast; ++slot) {
+        auto box = layout.slots[std::size_t(slot)];
+        const bool arm = slot == body::kRightArm || slot == body::kLeftArm;
+        if (weapon_set_two && arm) { box[0] += 4; box[1] -= 4; }
+        if (box[2] <= 0 || mouse_x < box[0] || mouse_x >= box[0] + box[2] || mouse_y < box[1] || mouse_y >= box[1] + box[3]) continue;
+        const auto* picked = !hand_empty ? nullptr
+                             : arm ? d2d::rules::arm_box_item(scene.rules, slot, worn_at(slot), worn_at(body::kRightArm), worn_at(body::kLeftArm),
+                                                             wearer && wearer->cls == d2d::d2s::kBarbarian, repairing)
+                                   : worn_at(slot);
+        hover = picked;
+        if (picked) {
+            hover_box = layout.slots[std::size_t(picked->slot)];        // where it's drawn: its sockets centre there
+            if (weapon_set_two && (picked->slot == body::kRightArm || picked->slot == body::kLeftArm)) { hover_box[0] += 4; hover_box[1] -= 4; }
+        }
+        break;
     }
     if (hover && hover->location == d2d::d2s::item_location::kStored) draw_sockets(framebuffer, scene, *hover, layout.box_w, layout.box_h, hover_box[0], hover_box[1], pal);
     if (hover && hover->location == d2d::d2s::item_location::kEquipped) {   // FUN_0048b540: the item's cells centred in its slot

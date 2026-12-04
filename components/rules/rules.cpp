@@ -859,6 +859,27 @@ int hands_wield(const Tables& tables, const d2d::d2s::Item* first, const d2d::d2
     return held && (two_handed(held) || one_handed_barbarian(held)) ? 2 : -1;
 }
 
+// FUN_00487230 (the inventory panel's body-slot hover, its box index from
+// FUN_004873a0's walk of the box table at 0x7bcc58): on box 4 or 5 with
+// FUN_0063d340 == 2 and an item in either hand, `first` is the right
+// hand's (FUN_0063bde0 slot 4), else the left's. A full box picks `first`
+// unless `first` or its own item is of type xbow (FUN_00629bb0 0x23) or bow
+// (0x1b); an empty one picks `first` only in panel mode 4 (0x7bcbf0: a
+// store's repair button on), else nothing (0x7bcbf4 = 0).
+// tools/emu/arm_box.py runs it.
+const d2d::d2s::Item* arm_box_item(const Tables& tables, int slot, const d2d::d2s::Item* in_slot, const d2d::d2s::Item* right,
+                                   const d2d::d2s::Item* left, bool barbarian, bool repairing) {
+    namespace body = d2d::d2s::body_location;
+    if ((slot != body::kRightArm && slot != body::kLeftArm) || (!right && !left) || hands_wield(tables, right, left, barbarian) != 2) return in_slot;
+    const auto* first = right ? right : left;
+    const auto shooter = [&](const d2d::d2s::Item* item) {
+        const auto* info = item ? info_of(tables, *item) : nullptr;
+        return info && (type_is(tables, info->type, "xbow") || type_is(tables, info->type, "bow"));
+    };
+    if (in_slot) return shooter(first) || shooter(in_slot) ? in_slot : first;
+    return repairing ? first : nullptr;
+}
+
 // Can a and b be held in the two hands together (FUN_0063dbc0)? A bow or
 // crossbow with what its type Shoots (bowq / xboq); any other pair with a
 // quiver or a two-hander, never; two weapons only for a Barbarian (or an

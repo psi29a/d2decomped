@@ -635,6 +635,19 @@ items' part (`item_max`) and Battle Orders' (`bo_life` / `bo_mana`).
   two-handed, `FUN_0063d340` == 2). Each at the slot box's left + dx, bottom + dy from
   0x7220b0 (torso 2,-2; belt 0,-1; feet -1,-4; head 0,-1; gloves -1,-2; neck / rings 0,-1;
   hands 0,-2), +4 / -4 for weapon set II.
+- **A body slot's box under the mouse** (`FUN_004873a0` walks the box table at 0x7bcc58,
+  stride 0x14, {left, right, top, bottom}, and passes the index to `FUN_00487230`; EAX the
+  inventory, EBX the player). With an item on the cursor (`FUN_0063c1e0`): the box index to
+  0x7bcc20, the highlight 0x721e4c / 0x721e50 to -1, no hovered item (0x7bcbf4 / 0x7bcbf8 0),
+  0x7bcbe8 1. Else the item in that slot (`FUN_0063bde0`), except on box 4 or 5 while the
+  hands wield two-handed (`FUN_0063d340` == 2) with an item in either: `first` is the right
+  hand's, else the left's. A full box shows `first` unless either is of type xbow
+  (`FUN_00629bb0` 0x23) or bow (0x1b), which keep their own; an empty one shows `first` only in
+  panel mode 4 (0x7bcbf0: a store's repair button on), else nothing. A hovered item sets
+  0x7bcbf4 / 0x7bcbf8 and 0x7bcbe8 1; a new one takes its box's centre x and top / bottom as the
+  highlight (0x721e3c..0x721e48). d2d: `rules::arm_box_item` (`wear.hpp`), the inventory hover
+  (`draw_inventory`) and the repair click (`update.cpp`); `tools/emu/arm_box.py
+  --mutation-check`, `test_arm_box`.
 - **Grid colours** (`FUN_00483ff0` -> `FUN_004839d0`): every cell of an item filled with
   draw mode 0 (25 % over what's there): `DAT_007bcad8[kind]` = nearest palette colour of
   (0x80,0,0) red, (0,0x80,0) green, (0,0,0x80) blue, (0x80,0x80,0), (0x80,0x40,0x40)

@@ -133,6 +133,11 @@ bool blocks_other_hand(const Tables& tables, const d2d::d2s::Item& item, const W
 // How a unit wields what's in its two hands (FUN_0063d340): 2 two-handed (its damage is the two-hand pair), 1 a
 // Barbarian's 1or2handed weapon beside another item, -1 otherwise. Either item may be null; `barbarian` a player one.
 int hands_wield(const Tables& tables, const d2d::d2s::Item* first, const d2d::d2s::Item* second, bool barbarian);
+// The worn item an inventory body-slot box picks, nothing on the cursor (FUN_00487230): the slot's own, but an arm
+// box of hands held two-handed (hands_wield 2) picks the right hand's item (the left's if the right is empty)
+// unless either is a bow or crossbow, and an empty arm box beside it picks it only while repairing. Null: none.
+const d2d::d2s::Item* arm_box_item(const Tables& tables, int slot, const d2d::d2s::Item* in_slot, const d2d::d2s::Item* right,
+                                   const d2d::d2s::Item* left, bool barbarian, bool repairing);
 
 // Can a and b be held in the two hands together?
 bool hands_ok(const Tables& tables, const d2d::d2s::Item& first, const d2d::d2s::Item& second, const Wearer& wearer);
