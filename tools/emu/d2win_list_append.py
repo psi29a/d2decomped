@@ -14,8 +14,10 @@ twice; the sibling function d2win_list_trim (0x4f9290) frees this same list.
 
 The harness builds a fresh synthetic prefix of nodes on the emu heap per case,
 runs the call with the node in ECX and then checks three slots against an
-expected map: the head global, the old tail's next word and the new node's next
-word. Draws cover an empty list, single-node lists and longer chains so both
+expected map: the head global, the old tail's next word (now the new node) and
+the new node's next word (zero). It also walks the list from the head and
+requires exactly the old chain followed by the new node, ending on a zero next
+word, with no node repeated. Draws cover an empty list, single-node lists and longer chains so both
 code paths run often.
 """
 import argparse
@@ -51,10 +53,13 @@ def expected_map(existing_nodes, new_node, mutation):
     entries[HEAD_G] = head_val
     entries[term] = TAIL_JUNK if mutation == "no_terminator_zero" else 0
     if tail_next is not None:
+        entries[tail_next] = new_node         # the old tail now links to the node
         if mutation == "tail_not_linked":
             entries[tail_next] = TAIL_JUNK   # bug: old tail left unlinked
         elif mutation == "splice_after_first":  # bug: inserts one slot early
             first_slot = existing_nodes[min(1, len(existing_nodes) - 1)] + NEXT_OFF
+            if first_slot != tail_next:
+                entries[tail_next] = 0          # the real tail stays unlinked
             entries[first_slot] = new_node
     return entries
 
@@ -106,15 +111,20 @@ def main():
             after = machine.r32(address)
             if after != want:
                 problems.append(f"{address:#x}={after:#x} want={want:#x}")
-        # Independent invariant: one well-formed chain ending at the new node.
+        # Independent invariant: walking from the head must visit exactly the old
+        # chain then the new node, and stop on a zero next word.
+        want_walk = chain + [new_node]
+        walked = []
         walker = machine.r32(HEAD_G)
-        seen = set()
-        while walker is not None and walker not in seen:
-            seen.add(walker)
-            nxt = machine.r32(walker + NEXT_OFF)
-            if walker == new_node and nxt != 0:
-                problems.append(f"new node's next={nxt:#x} want=0")
-            walker = nxt if nxt else None
+        while walker != 0 and len(walked) <= len(want_walk):
+            if walker in walked:
+                problems.append(f"walk repeats node {walker:#x} after {len(walked)} nodes")
+                break
+            walked.append(walker)
+            walker = machine.r32(walker + NEXT_OFF)
+        if walked != want_walk and not any(p.startswith("walk") for p in problems):
+            problems.append("walk " + " -> ".join(f"{n:#x}" for n in walked)
+                            + " want " + " -> ".join(f"{n:#x}" for n in want_walk))
         return problems
 
     for number, case in enumerate(cases):
