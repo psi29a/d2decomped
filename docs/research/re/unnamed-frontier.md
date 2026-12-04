@@ -129,6 +129,8 @@ A caller list gives the count and the callers d2d ports.
 | `FUN_00487ea0` | `store_tab_reset` | `EAX` tab: its slot's fields reset (`0x7bc9e0..` 20 bytes a tab). Only caller `FUN_00487ed0` | not compared |
 | `FUN_004888c0` | `inv_can_close` | Modes 1..4 with no cursor item: 0 when the cursor state is 7, 1 or 4, else 1. Callers `FUN_00488b00` and one more | not compared |
 | `FUN_004892f0` | `inv_cels_free_b` | Frees the DC6s `0x7bcb04`, `0x7bcc24`, `0x7bcc28`, and with LoD `0x7bcc38`. Only caller `FUN_00456d80` | no counterpart (as `gamemenu_cels_free`) |
+| `FUN_00489430` | `in_rect_pair_7a2858` | Fastcall: EAX strictly between `[0x7a2858] + 0xdf` and `[0x7a2858] + 0xff`, EDX strictly between `[0x7a285c]+[0x711470] - 0x60` and that sum `- 0x40`, else 0 (all signed). Callers `FUN_00489580`, `FUN_00492310`. Verified through the same oracle as its twin | no counterpart |
+| `FUN_00489480` | `in_rect_pair_7a2858_b` | As `in_rect_pair_7a2858` with the x bounds `[0x7a2858] + 0x113 .. [0x7a2858] + 0x133`; identical body apart from those two constants. Callers `FUN_00489580`, `FUN_00492310` | no counterpart |
 | `FUN_00489840` | `inv_mode_not_123` | 0 in modes 1, 2, 3, else 1. Only caller `FUN_00497a40` | not compared |
 | `FUN_00489920` | `in_gold_button` | `ESI` y, `EDI` x in the gold button's box (classic height − 0x103..− 0xf2, LoD − 0x1c7..− 0x1b6, from the panel y; x panel + 0x49..0x96). Callers `FUN_00489ac0`, `FUN_00492510` | not compared |
 | `FUN_0048a630` | `inv_mode_normal_msg` | Mode 1, the cursor item, `FUN_00468070`, then `FUN_0049eb10(0x5a)`. Callers `FUN_004b2650` and one more | not compared |
