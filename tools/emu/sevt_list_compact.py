@@ -34,8 +34,6 @@ import random
 from pathlib import Path
 from unicorn import UcError
 
-from unicorn.x86_const import UC_X86_REG_EAX, UC_X86_REG_EIP, UC_X86_REG_ESP
-
 import emu
 
 SHA256 = "631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf"
