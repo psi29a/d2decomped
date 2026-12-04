@@ -1241,6 +1241,7 @@ address	name	evidence
 00514920	playlist_mode	Returns DAT_00881798 (sound.md). Only caller FUN_00516250 (src-frontier.md)
 00514c90	sound_get_8817ac	Returns DAT_008817ac. Five sound callers (src-frontier.md)
 00514ca0	sound_mixer_save	Fastcall: saves the value as Diablo II\Sound Mixer (FUN_004150e0) and returns it. Callers FUN_004dfc20, FUN_004e0050 (src-frontier.md)
+00514cd0	master_volume_set	Fastcall: passes ECX as Diablo II\Master Volume to FUN_004150e0 (only the value's low byte reaches the registry), then unconditionally stores ECX's full dword into DAT_0x8817b0 and returns ECX. The writer's return value is ignored; no callers (measured 2026-12-04). Verified sound_settings_save.py
 00514cf0	music_volume	Returns DAT_008817b4, the music volume (menu.md). Callers FUN_004ba020, FUN_004dcaa0, FUN_004dfc20 (src-frontier.md)
 00514d00	music_volume_set	Writes Diablo II\Music Volume (FUN_004150e0) and DAT_008817b4 from ECX; returns ECX. Caller FUN_004f9f20 (frontier-ring.md)
 00514d20	sound_get_8817b8	Returns DAT_008817b8. Only caller FUN_004dfc20 (src-frontier.md)
