@@ -126,8 +126,9 @@ def fixed_cases():
     return [
         (None, 0, b""),               # no walk, no copy, measure only
         (None, 5, b"ABCDEFG"),        # budget exhausted: measure-only over pattern
-        (b"", 1, b"Z"),               # empty destination: straight into the copy path
-        (b"", 3, b"WXYZQ"),           # copies WXY, skips Q, terminates after Y
+        (b"\x00", 1, b"Z"),           # empty destination, r = 1: no copy, NUL at slot 0
+        (b"\x00", 3, b"WXYZQ"),       # empty destination: copies WX, then the terminator
+        (b"", 1, b"Z"),               # pattern destination: budget spent, measure only
         (b"AB\x00", 0, b"YZ"),        # n == 0: stops at the start, measure only
         (b"AB\x00", 1, b""),          # terminator lands on 'A' (a visible byte)
         (b"AB\x00", 1, b"YZW"),       # r = 1: source never copied, just terminated

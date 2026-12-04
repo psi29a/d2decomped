@@ -12,9 +12,10 @@ cd tools/emu && .venv/bin/python sevt_char_classify.py --exe /path/to/game.exe -
 ```
 
 The oracle validates the executable hash, requires EIP at the return sentinel
-and a clean stack after the call, and exercises the classifier directly over 1000
-random bytes plus a fixed set of edge cases (the table's zero entries, the
-[0x21, 0x7e] boundary bytes, and the table/identity threshold bytes).  It runs
+and a clean stack after the call, and exercises the classifier directly on every
+byte value 0..0xff (the table's zero entries, the [0x21, 0x7e] boundary bytes and
+the table/identity threshold bytes among them), then random bytes up to
+`--count` (1000 by default).  It runs
 game.exe's own code; no MPQs or files are used.
 
 | Address | Name | Reading | d2d |
@@ -42,10 +43,10 @@ is non-zero.  No return side effects.
 The only jump to it is from the 9-byte trampoline `FUN_0042fef0` (`PUSH EBP; MOV
 EBP,ESP; POP EBP; JMP 0x42fde0`), and there is a data xref to this function from
 `FUN_00435330` (at `0x435460`).  The oracle drives it directly with a random
-pointer to a heap byte and checks the returned EAX.  The fixed edge cases (the
-table's zero entries at indices 1, 3, 8, 10, 13, 26, 28, 29, 58, the [0x21,
-0x7e] boundaries, and the table/identity threshold bytes) are what make the
-planted mutants catchable.
+pointer to a heap byte and checks the returned EAX.  The all-bytes baseline (it
+includes the table's zero entries at indices 1, 3, 8, 10, 13, 26, 28, 29, 58,
+the [0x21, 0x7e] boundaries and the table/identity threshold bytes) is what
+makes the planted mutants catchable.
 
 This function is a twin of `FUN_0042fe70`: byte-identical logic, differing only
 in the base addresses of its local tables (this one's byte table at `0x42fe20`
@@ -72,6 +73,6 @@ is non-zero.  No return side effects.
 There are no call sites to this function; the only references are two data xrefs,
 one from `FUN_00432100` (at `0x4321e7`) and one from code at `0x43027c`.  The
 oracle drives it directly with a random pointer to a heap byte and checks the
-returned EAX.  The fixed edge cases (the table's zero entries at indices 1, 3,
-8, 10, 13, 26, 28, 29, 58, the [0x21, 0x7e] boundaries, and the table/identity
-threshold bytes) are what make the planted mutants catchable.
+returned EAX.  The all-bytes baseline (it includes the table's zero entries at
+indices 1, 3, 8, 10, 13, 26, 28, 29, 58, the [0x21, 0x7e] boundaries and the
+table/identity threshold bytes) is what makes the planted mutants catchable.
