@@ -515,8 +515,8 @@ def list_dword(rig, address):
 
 def model_list_compact(link, head, obj, calls):
     """What the relink leaves observable, as a model written from the
-    disassembly: EAX is obj + 4 (the LEA) on both arms, the walk was called with
-    the object pointer, and a non-zero previous link zeroes the object's two
+    disassembly: EAX is obj + 4 (the LEA) on both arms, the walk was called
+    once with the object pointer (`calls` is that expected log, [obj]), and a non-zero previous link zeroes the object's two
     fields.  A zero link touches nothing."""
     if not link:
         return (obj + 4, calls, link, head)
@@ -550,7 +550,7 @@ def random_list_compact(rng):
     # chooses the link's +4 so the target lands in that page.
     if rng.getrandbits(1):
         return (rng.getrandbits(31), rng.choice((0, 0x1000)))
-    return (LIST_SCRATCH ^ rng.getrandbits(12), rng.choice((0, 0x1000)))
+    return ((LIST_SCRATCH + (rng.getrandbits(10) << 2)) ^ M32, rng.choice((0, 0x1000)))
 
 
 def run_list_compact(rig, row, inputs, mutation):
@@ -580,7 +580,7 @@ def run_list_compact(rig, row, inputs, mutation):
     got = rig.run(func, pops, obj)
     after = list_dword(rig, target) if node else 0
     slot = machine.r32(node + 4) if node else 0
-    eax_want, calls_want, field_want, head_want = model_list_compact(node, head, obj, rig.compacts)
+    eax_want, calls_want, field_want, head_want = model_list_compact(node, head, obj, [obj])
     target_want, old_want = model_list_stores(node, head)
     if mutation == "always_zero":
         field_want, head_want = 0, 0                          # bug: zeroes on the zero-link arm too
