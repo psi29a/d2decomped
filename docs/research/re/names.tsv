@@ -2867,3 +2867,4 @@ address	name	evidence
 006c9900	gdi_video_frame	_SmackWait_4, palette to DAT_0098a178, _SmackDoFrame_4, close at frame (+0x374) == count (+0xc), then FUN_006c9690; Src/gdiSmack.cpp slot +0x44
 006c9a38	str_len	strlen. Callers d2d_units_ds1_units and one more (unnamed-frontier.md)
 006ca700	log_lock_init	The log lock 0x75e838 and an atexit. Callers FUN_00681c95, FUN_006ca740 (unnamed-frontier.md)
+006c8da0	gdi_trace_line	ECX points at point P {x,y}, EDX at Q; walks from Q toward P in 16.16 fixed-point over the smallest n with n*n >= dx*dx + dy*dy, storing the stack byte at [0x7c9154] + y * [0x7c9138] + x while both coordinates are in bounds; both deltas zero -> no walk. Callers FUN_006c8f70, FUN_006c9030 (source-frontier.md)
