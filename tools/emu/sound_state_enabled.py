@@ -8,7 +8,7 @@ mutation list below.
 
     cd tools/emu && .venv/bin/python sound_state_enabled.py --exe /path/to/game.exe --mutation-check
 
-# gaps-runs: 004df980
+# gaps-runs: 004df980 004df9b0
 
 FUN_004df980 takes no arguments and returns EAX 0 or 1 (XOR for the zero,
 MOV EAX,1 for the hit). It first reads the dword gate DAT_0x7c8c78 — the
@@ -18,7 +18,7 @@ calls sound_get_8817ac (FUN_00514c90, the getter of DAT_0x8817ac) and returns 1
 only when that value is exactly 1 or exactly 2; any other value gives 0.
 
 The only call sites are FUN_0047ce50 at 0x47ce53 (stores the result into the
-record's +0x124) and a tail jump to T90 at 0x47ce60; menu.md describes that
+record's +0x124) and the jump thunk at 0x47ce60 (`JMP 0x4df980`); menu.md describes that
 neighbourhood as the audio option init region.
 
 The harness writes the gate dword per case, hooks sound_get_8817ac with a

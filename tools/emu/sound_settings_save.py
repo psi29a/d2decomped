@@ -11,7 +11,9 @@ game.exe 1.14d.
 
 The three are byte-identical apart from the value name they pass and the global
 they store into (Master Volume -> DAT_0x8817b0, Positional Bias -> DAT_0x8817b8,
-NPC Speech -> DAT_0x8817bc). The first two have no caller; FUN_00514d60's only
+NPC Speech -> DAT_0x8817bc). The first two have no direct caller: each is reached only by the tail jump
+of a thunk (FUN_0047cda0 at 0x47cdb0 and FUN_0047ce70 at 0x47ce80, whose
+addresses sit at 0x71632c and 0x71786c); FUN_00514d60's only
 one is FUN_0047cef0 at 0x47cef9, which afterwards reads [param+0x124],
 the same field sound_state_enabled / sound_state_exact check (measured
 2026-12-04).
@@ -23,8 +25,8 @@ registry writer FUN_004150e0 (cdecl: `char* key` at [ebp+8], `char* name` at
 value's low byte reaches the registry, and its return value is ignored), then
 unconditionally
 stores ECX's full dword into DAT_0x8817b0 and returns it (EAX = ECX). No
-caller: XrefsTo finds 0 and a pointer byte scan of the image finds none
-(measured 2026-12-04); it is the counterpart of sound_mixer_save /
+direct caller: only the thunk FUN_0047cda0 tail-jumps here (0x47cdb0), and
+that thunk's address sits at 0x71632c (call and pointer scan, 2026-12-04); it is the counterpart of sound_mixer_save /
 music_volume_set over Master Volume.
 
 The oracle hooks FUN_004150e0 to check the key, the value name and the pushed
