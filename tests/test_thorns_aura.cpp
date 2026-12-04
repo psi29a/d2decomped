@@ -7,6 +7,7 @@
 // swing and a pet's hit (resisted_fine on res[0], no flat: the same at flat 0); none passes a player or hireling striker
 // yet. Without arguments: a few typed-in numbers.
 
+#include <case_input.hpp>
 #include <combat.hpp>
 
 #include <algorithm>
@@ -26,7 +27,10 @@ int thorns_cases() {
         if (line.empty()) continue;
         std::istringstream fields(line);
         int striker = 0, hireling = 0, pct = 0, physical = 0, dr_pct = 0, dr_flat = 0;
-        if (!(fields >> striker >> hireling >> pct >> physical >> dr_pct >> dr_flat)) {
+        // Bounded so pct + 4, MulDiv and dr_flat x 256 stay in an int (case_input.hpp).
+        using d2d::test::read_in;
+        if (!read_in(fields, striker, 0, 1) || !read_in(fields, hireling, 0, 1) || !read_in(fields, pct, -0x10000, 0x10000)
+            || !read_in(fields, physical, -(1 << 27), 1 << 27) || !read_in(fields, dr_pct, -1000, 1000) || !read_in(fields, dr_flat, -0x10000, 0x10000)) {
             std::fprintf(stderr, "malformed case: %s\n", line.c_str());
             return 1;
         }
