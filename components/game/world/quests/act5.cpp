@@ -33,6 +33,7 @@ namespace d2d::game {
 
 namespace {
 int subtile(float cells) { return int(std::floor(cells * 5)); }
+constexpr std::uint32_t kAnyaHomeStand = 20;   // FUN_005e6800: the first think's stand, frames (rules::npc_think)
 // FUN_00619790's list (room2 +8): the player's room is the dead one's or on
 // its near list.
 bool rooms_near(const GameData& game_data, const Level& where, float x, float y, float dead_x, float dead_y) {
@@ -61,6 +62,7 @@ auto World::act5_join() -> void {
         betrayal = {};
         betrayal.join(quests(), has_waypoint(waypoint_index(*game_data, d2d::rules::level_ids::kHallsOfPain)));
         betrayal_log_in = 0;
+        anya_think_ms = 0;
         rite = {};
         rite.join(quests());
         statues_at = 0;
@@ -659,10 +661,18 @@ auto World::act5_update(std::uint32_t now_ms) -> void {
         if (hosted_quests) return;
         // Anya's think (Npc AI FUN_005e7130, class 0x200 at 0x5e72a8 -> FUN_0058bc80,
         // EDX her unit): a portal to try again from the join, in act 5, her portal
-        // again; data +0x89 cleared once made (+0x88 not looked at).
-        // ponytail: game.exe's first think only homes her (FUN_005e6800, stand 20),
-        // so its portal comes a think later; d2d's on the first tick she's here.
-        if (betrayal.try_portal_again(d2d::rules::level_ids::act_of(level->id)) && anya_portal(now_ms)) betrayal.portal_again = false;
+        // again; data +0x89 cleared once made (+0x88 not looked at). Her first think
+        // (2 frames after her room comes up: file_first_think) only homes her and
+        // stands 20 (FUN_005e6800), so the try comes at her second; d2d runs no
+        // think for her (no path), so World times it from that first one.
+        if (betrayal.try_portal_again(d2d::rules::level_ids::act_of(level->id))) {
+            const auto anya = std::ranges::find(level->npcs, d2d::rules::BetrayalQuest::kAnya, &Npc::hc_idx);
+            const auto index = std::size_t(anya - level->npcs.begin());
+            if (anya != level->npcs.end() && index < npc_states.size() && npc_states[index].filed && anya_think_ms == 0)
+                anya_think_ms = npc_states[index].wait_until + kAnyaHomeStand * kTickMs;
+            if (anya == level->npcs.end()) anya_think_ms = 0;
+            if (anya_think_ms != 0 && now_ms >= anya_think_ms && anya_portal(now_ms)) betrayal.portal_again = false;
+        }
         rescue_update(now_ms);
         prison_update(now_ms);
         rite_update(now_ms);
