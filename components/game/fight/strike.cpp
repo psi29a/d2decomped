@@ -2238,7 +2238,7 @@ auto Fight::skill_step(std::uint32_t now_ms, float elapsed) -> void {
 // A moving skill's event frame (its srvdofunc):
 // Whirlwind (FUN_005d9580): when its hit timer allows (FUN_005d9320:
 // every 4..16 frames by the attack's speed), one hit (two with two
-// weapons) on the next enemy within 5 (round by id);
+// weapons) on the next enemy within 5 (round by id), a hostile player too;
 // Charge (FUN_005cf900): running, the monster in reach jumps the
 // sequence to its attack; the attack's event hits (knockback);
 // Leap Attack (FUN_005da7e0): takeoff, landing beside the monster, the
@@ -2280,10 +2280,21 @@ auto Fight::move_event(const d2d::rules::Skill& skill, std::uint32_t now_ms) -> 
                 std::vector<int> nearby;
                 for (std::size_t i = 0; i < monsters.size(); ++i)
                     if (monsters[i].targetable() && std::hypot(monsters[i].unit.x - actor->player.x, monsters[i].unit.y - actor->player.y) <= 5.f) nearby.push_back(int(i));
-                const bool found = !nearby.empty();
+                // A player hostile to it is an enemy of the pass too (FUN_00554200: may_strike), after the monsters as the
+                // other walks here; the round goes on from the one struck last, monsters then players.
+                std::vector<int> players_near;
+                for (const Hero* other : heroes)
+                    if (may_strike(*other) && std::hypot(other->player.x - actor->player.x, other->player.y - actor->player.y) <= 5.f) players_near.push_back(other->id);
+                const bool found = !nearby.empty() || !players_near.empty();
                 if (found) {
-                    const auto next = std::ranges::upper_bound(nearby, actor->attack_mon);
-                    actor->attack_mon = next != nearby.end() ? *next : nearby.front();
+                    const bool on_player = actor->attack_mon < 0 && actor->attack_player >= 0;
+                    const auto next = on_player ? nearby.end() : std::ranges::upper_bound(nearby, actor->attack_mon);
+                    const auto next_player = on_player ? std::ranges::find(players_near, actor->attack_player) : players_near.end();
+                    if (next != nearby.end()) { actor->attack_mon = *next; actor->attack_player = -1; }
+                    else if (!on_player && !players_near.empty()) { actor->attack_mon = -1; actor->attack_player = players_near.front(); }
+                    else if (on_player && next_player != players_near.end() && next_player + 1 != players_near.end()) actor->attack_player = *(next_player + 1);
+                    else if (!nearby.empty()) { actor->attack_mon = nearby.front(); actor->attack_player = -1; }
+                    else { actor->attack_mon = -1; actor->attack_player = players_near.front(); }
                     const auto* weapon = picked();                              // weapsel 2 by the flag
                     actor->blow_hand = weapon ? (weapon->slot == d2d::d2s::body_location::kLeftArm ? 1 : 0) : -1;
                     hit(now_ms, 5.f);

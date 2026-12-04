@@ -177,6 +177,34 @@ int main() try {
     world.fight.release(held, struck.player.x, struck.player.y, 5000, false, release_seed);
     assert(held.empty() && !struck.player_blows.empty());
 
+    // A Stun's or Smite's blow (EType stun) stuns the struck player as a monster's Smite does (FUN_0057aae0, state 21).
+    world.act_as(attacker);
+    struck.player_blows.clear();
+    const bool stun_landed = world.fight.land_on_player(struck, d2d::rules::Blow{ .hit = true, .damage = 1, .stun_ticks = 20 });
+    assert(stun_landed && struck.player_blows.back().stun_ticks == 20);
+    world.act_as(struck);
+    struck.character.stats.values[d2d::d2s::kLife] = 100 << 8;
+    struck.stunned = 0;
+    std::array<Foe, 2> stun_side{};
+    stun_side[0].fighter = struck.player_combat;
+    world.fight.hurt_side(stun_side, 6000);
+    assert(struck.stunned == 6000 + 20 * 40);
+
+    // Whirlwind's pass (FUN_005d9580) strikes a hostile player within 5 when no monster is about.
+    const auto whirlwind = data->skills.by_name.find("Whirlwind");
+    assert(whirlwind != data->skills.by_name.end());
+    world.act_as(attacker);
+    world.fight.monsters.clear();
+    struck.player_blows.clear();
+    attacker.player_combat.ar_base = 100000;
+    attacker.player_combat.knockback = false;
+    attacker.swing_skill = whirlwind->second;
+    attacker.attack_mon = -1;
+    attacker.attack_player = struck.id;
+    attacker.whirl_begun = false;
+    attacker.whirl_next = 0;
+    world.fight.move_event(*data->skills.get(whirlwind->second), 7000);
+    assert(attacker.attack_player == struck.id && !struck.player_blows.empty());
     std::printf("pvp skill do ok\n");
     return 0;
 } catch (const std::exception& error) {
