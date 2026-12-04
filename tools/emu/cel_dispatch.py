@@ -14,7 +14,7 @@ call and returns 0 (EAX starts at 0 and only AL is written).
 
 The oracle hooks FUN_006c8a60 with a random return value per case, records the
 callee's four incoming stack arguments (or that it was not called), and
-requires the wrapper to pass (code, a2, a1, a0), to return the callee's EAX,
+requires the callee to receive (a0, a1, a2, code), to return the callee's EAX,
 to skip the call when the byte is 0, and to leave the stack as it found it.
 `--mutation-check` plants one defect at a time in the model and requires each
 of them to be caught.

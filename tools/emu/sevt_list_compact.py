@@ -18,8 +18,9 @@ element at `obj+4` using `obj+8` as the offset and clears both) and by the
 code at `0x6cb385` (global `0x7088e8`).  d2d has no port of this SEVT.CPP
 helper.
 
-The walk re-reads `obj+8` each pass and leaves it unchanged, so a live list
-loops; a node whose previous link is zero also loops straight back to the head
+The walk re-reads `obj+8` each pass and never writes it directly, so a live
+list loops unless a store reaches `obj+8` through an alias (e.g. `elem = obj+4`
+with offset `~elem`); the oracle's buffers are disjoint, so its live lists loop; a node whose previous link is zero also loops straight back to the head
 read.  The oracle budgets exactly one pass (20 instructions) and compares the
 four writes, plus the two returning shapes (head zero, head signed-negative)
 and the zero-link shape (an endless loop that changes nothing, stopped only
@@ -60,8 +61,8 @@ class Rig:
 
     def run(self, this):
         """Call FUN_00426cf0 with ECX=this and a budget that covers exactly one
-        walk iteration.  Returns EAX (undefined; the function never returns for
-        a live list)."""
+        walk iteration.  Returns EAX (undefined for the live lists here, which
+        do not return: their buffers are disjoint from obj+8)."""
         return self.machine.call(0x426CF0, ecx=this, limit=ITER_BUDGET)
 
 

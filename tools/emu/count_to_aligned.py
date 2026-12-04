@@ -11,12 +11,14 @@ from the two globals at 0x776cbc and 0x7784c4 that gate its flags. It stores
 f1 = ([0x776cbc] != 0 or count unsigned > 0xfe87) at [EDX], then f2 =
 ([0x7784c4] != 0 and f1 == 0) at [ESI], sets base = (4 if f1 else count) + 8
 + 2*f2, rounds base up to a multiple of 8 into the first stack pointer and
-writes base - rounded to the second. EAX ends holding that slack. Callers are
+writes rounded - base (the slack, 0..7) to the second. EAX ends holding that slack. Callers are
 FUN_00412080, FUN_004121d0 and FUN_00412ba0.
 
-Only the two global values matter beyond count: they act as booleans on the
-sign bit, so every combination of zero/nonzero plus counts at the unsigned-
-compare boundary is drawn, including counts near 2^32 that wrap the rounding.
+Only the two global values matter beyond count: each is compared with 0, so
+every zero/non-zero combination is drawn, with counts at the unsigned
+threshold (0xfe86..0xfe89) and counts near 2^32, which check the unsigned
+compare and the count replaced by 4 (rounding cannot wrap: with f1 set f2 is 0 and base
+is 12, with f1 clear it is at most 0xfe91).
 `--mutation-check` plants plausible off-by-ones and condition flips.
 """
 import argparse
@@ -61,7 +63,7 @@ def model(g1, g2, count, mutation):
         rounded = (base - (base & 7)) & 0xFFFFFFFF
     else:
         rounded = (base + ((-base) & 7)) & 0xFFFFFFFF
-    # SUB wraps in u32: mask both signs so the wrap near 2^32 is expected too.
+    # Mask to u32 so the slack_sign_swapped mutant's negative result compares.
     slack = ((rounded - base) if mutation != "slack_sign_swapped"
              else (base - rounded)) & 0xFFFFFFFF
     return f1, f2, rounded, slack
@@ -74,7 +76,7 @@ def draw(rng):
     if rng.random() < 0.2:
         count = rng.choice((0, 1, 3, 4, 5, 0xFE86, 0xFE87, 0xFE88, 0xFE89))
     elif rng.random() < 0.1:
-        count = rng.randrange(0xFFFFFF00, 0x100000000)   # wrap the 32-bit rounding
+        count = rng.randrange(0xFFFFFF00, 0x100000000)   # unsigned compare: f1 set, count -> 4
     else:
         count = rng.randrange(0x100000000)
     return g1, g2, count

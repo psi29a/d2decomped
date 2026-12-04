@@ -13,10 +13,13 @@ value is a positive pointer to a node whose first field is non-null, it stores
 a at ~b (negative b) or at P + b - [a+4], copies the fields re-read from the
 node into [a+4] and clears the node's eight bytes. An entry with a null field
 would loop without writing, so no such case is built: every chain instead aims
-its stores at the pointer slot itself — a negative b whose ~b is &C+8 advances
-the head, and the last node sits at C+4, where its second field IS the pointer
-slot, so the final clear zeroes it and the signed loop test exits. EAX then
-comes back holding that zero. The twin FUN_0045bd00 has identical bytes apart
+its stores at the pointer slot itself.  The "self" shape is one node at C+4,
+whose second field IS the pointer slot: the clear zeroes it, the signed loop
+test exits and EAX comes back 0.  The "hop" shape puts a node P1 first whose
+negative b has ~b = &C+8: the store writes the C+4 node into [C+8], then the
+relink copies [P1+4] (that negative b) into [C+8], so the next signed test exits
+before the C+4 node is processed and EAX comes back holding that negative
+value.  The "empty" shape (head 0) exits at once with EAX 0. The twin FUN_0045bd00 has identical bytes apart
 from addresses; only caller is the Unwind thunk FUN_0040fd90 at 0x40fdc0.
 
 The oracle lays the header, a mid-chain node and a relink target out in one

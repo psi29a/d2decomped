@@ -6,17 +6,19 @@
 
 # gaps-runs: 00489430 00489480
 
-Each function is a fastcall predicate over four globals: EAX must sit strictly
-between [0x7a2858] and [0x7a2858] plus the body's constant gap (0xff for
-0x489430, 0x133 for 0x489480) and EDX strictly between [0x7a285c]+[0x711470]-0x60
+Each function is a fastcall predicate over three globals: EAX must sit strictly
+between [0x7a2858] + gap - 0x20 and [0x7a2858] + gap, gap being the body's
+constant (0xff for 0x489430, so 0xdf..0xff; 0x133 for 0x489480, so
+0x113..0x133), and EDX strictly between [0x7a285c]+[0x711470]-0x60
 and that sum minus 0x40; all four compares are signed (JLE/JGE), so the return
 is 1 only inside both rectangles, else 0. Both call sites FUN_00489580 and
 FUN_00492310 use each function. The two bodies differ in those two constants,
 so the oracle runs the same model at both addresses with the gap it carries.
 
-Draws straddle zero for all four globals and land EAX/EDX on each rectangle
-edge (bound, bound+1, gap-1, gap, gap+1), so an off-by-one or a flipped strictness
-on any single side diverges.
+Draws set the three globals ([0x7a2858] from -64 to 63, [0x7a285c] negative,
+[0x711470] positive and small, so the y window stays in signed range) and put
+EAX and EDX on or next to each edge (edge-1, edge, edge+1 on both sides), so an
+off-by-one or a flipped strictness on a side diverges.
 """
 import argparse
 import hashlib
@@ -53,7 +55,8 @@ def model(g_a, g_s, g_b, eax_in, edx_in, gap, mutation):
 
 
 def draw(rng):
-    """One case; the globals straddle zero and the draws sit on every edge."""
+    """One case: the three globals (x origin on both sides of zero, y origin
+    negative, y offset positive)."""
     g_a = rng.randrange(-64, 64)
     g_s = rng.randrange(-64, 0)
     g_b = rng.randrange(0x100, 0x2000)            # keeps the y window signed-safe and small
