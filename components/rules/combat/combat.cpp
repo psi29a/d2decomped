@@ -1240,11 +1240,13 @@ Blow player_blow(const Fighter& attacker, const Target& struck, int clvl, Rng& r
             elem += dealt >> 8;
             blow.frac += dealt & 255;
             marking += dealt;                                    // a share under a point marks too (FUN_0057ce30 sees the field)
-            // ponytail: game.exe puts ELen in +0x30 on every Vengeance hit (0x5cffd4) and FUN_0057af80 chills on a length
-            // over 0 alone; the cold share resisted to nothing here (or a player's MDR over it) chills nothing. Not traced.
-            if (element == 2 && dealt > 0) blow.chill_ticks = resisted(std::max(swing.cold_len, 1), target.res[4]);
         }
     }
+    // Vengeance's record carries the skill's length in +0x30 on every hit (FUN_005cfe10 adds d2d_skills_length_bonus to
+    // local_54 unconditionally, 0x5cffd4), and FUN_0057c6c0 calls FUN_0057af80 with it (0x57c8a8) whatever the cold field
+    // came to: FUN_0057af80 chills on a length over 0 alone. A cold share resisted to nothing (or a player's MDR over it)
+    // chills all the same.
+    if (swing.vengeance) blow.chill_ticks = std::max(blow.chill_ticks, resisted(std::max(swing.cold_len, 1), target.res[4]));
     // A missile's elements are its record's (missile_record), each rolled once in 256ths on the missile's
     // seed (FUN_005a8910: none unless both ends are over 0, low + rand(the gap)), the resistance less the
     // pierce (FUN_0057be00, at least -100) on the fine value: the part under a point goes in `frac`.
@@ -1320,7 +1322,6 @@ Blow player_blow(const Fighter& attacker, const Target& struck, int clvl, Rng& r
         elem += dealt >> 8;
         blow.frac += dealt & 255;
         if (element != 4) marking += dealt;
-        if (element == 2 && share_fine[2] > 0 && dealt > 0) blow.chill_ticks = std::max(blow.chill_ticks, resisted(std::max(swing.cold_len, 1), target.res[4]));
     }
     if (conv > 0 && swing.conv_type == 3) {
         const int ticks = std::max(fighter.poison_len, 50);
