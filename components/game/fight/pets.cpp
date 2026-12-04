@@ -190,9 +190,9 @@ auto Fight::pet_foe(Pet& pet) const -> Foe {
 
 // A hurt pet with a regeneration (stat 0x4a), alive after the hit, files its unit event 3 for the next frame
 // (FUN_0057c6c0 0x57c8fd..0x57c92f), removing a filed one first (0x57c916): pet_regen.
-auto Fight::pet_hurt(Pet& pet, int damage, std::uint32_t now_ms, int hit_class, bool marked, int fraction) -> void {
+auto Fight::pet_hurt(Pet& pet, int damage, std::uint32_t now_ms, int hit_class, bool marked, int fraction, bool rolls_get_hit) -> void {
         if ((damage > 0 || fraction > 0 || pet.monster.lifeless) && pet.monster.mode != "DT") {
-            (void)hurt(*game_data, pet.monster, damage, now_ms, fraction, hit_class, marked);
+            (void)hurt(*game_data, pet.monster, damage, now_ms, fraction, hit_class, marked, 0, rolls_get_hit);
             if (pet.monster.alive() && pet.monster.stats.regen > 0) pet.monster.regen_from = now_ms + 40;
         }
     }

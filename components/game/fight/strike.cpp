@@ -1647,12 +1647,12 @@ auto Fight::pet_hits_player(Pet& pet, Hero& struck, const d2d::rules::Blow& blow
         // The flat thorns a physical record through the pet's resistance (FUN_005bf670 -> FUN_0057c1e0: res[0]).
         const int flat_fine = thorny.thorns > 0 ? std::max(d2d::rules::resisted_fine(thorny.thorns << 8, std::max(pet.monster.target(*game_data).res[0], -100)), 0) : 0;
         const int thorns = (flat_fine >> 8) + d2d::rules::resisted(thorny.thorns_light, pet.monster.target(*game_data).res[3]);
-        if (thorny.thorns > 0 || thorny.thorns_light > 0) pet_hurt(pet, thorns, now_ms, 0, false, flat_fine & 255);
+        if (thorny.thorns > 0 || thorny.thorns_light > 0) pet_hurt(pet, thorns, now_ms, 0, false, flat_fine & 255, record_gets_hit(0x4021));   // no get-hit (FUN_0057cee0)
         // Thorns' percent (FUN_005d10c0): of the hit's physical (+8), resisted on the pet (FUN_0057c1e0, res[0]).
         // ponytail: the player's absorbs come off +8 first in game.exe (FUN_0057c1e0's event 0xb), not here.
         if (const auto back = d2d::rules::thorns_back_fine(taken.physical_fine, thorny.thorns_pct, false)) {
             const int fine = std::max(d2d::rules::resisted_fine(*back, std::max(pet.monster.target(*game_data).res[0], -100)), 0);
-            pet_hurt(pet, fine >> 8, now_ms, 0, false, fine & 255);
+            pet_hurt(pet, fine >> 8, now_ms, 0, false, fine & 255, record_gets_hit(0x4021));
         }
         return true;
     }
