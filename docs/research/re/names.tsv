@@ -564,6 +564,7 @@ address	name	evidence
 00477730	driver_option	returns DAT_00712ccc: below 4 the software light table, 4 or more the 3D vertex fill (FUN_004de410)
 00477750	driver_is_3d	DAT_00712ccc > 3: the light path's driver copy is 3dfx, OpenGL, D3D or Rave (bugs.md 106). Only caller the unit draw FUN_00470ec0: a unit in a state of the set at data tables +0x154 (FUN_0063a790) loses its item ... (game-frontier.md)
 00478150	load_bar_width	Returns DAT_007bb3b4, the loading bar's fill 0..256 (FUN_00478130: done × 256 / total). The loading screen FUN_004565e0 draws it 16 px high from the screen's centre − 0x80, in modes 6..9 (game-frontier.md)
+00478160	bar_wait_frames	ECX/EDX args, no stack arg: 8 frames of DAT_0x7bb3b4 = signed trunc((ECX*8)<<8 + i*0x100)/(EDX*8), or 0 when EDX*8 == 0; each frame calls the loading-screen draw FUN_004565e0, then Sleep(0xfa) via pointer DAT_0x6cc258. Only caller FUN_004781d0 (join-transfer sender), at 0x478220 (both regs zero) and 0x4782a5 (net-join.md)
 00478590	cursor_refresh	FUN_00478350(&local). 4 callers, among them FUN_00453910, FUN_00482ef0, FUN_0048a730 (unnamed-frontier.md)
 00478830	net_send_0x66	ECX data, EDX length (<= 0x1fd, else fatal line 0x452): C->S 66 u16len data via FUN_00478350; verified by warden_client.py
 00478a20	pettype_row	ECX row index: bounds-checked PetType.txt row ([tables+0xbe8] + index * 0xe0 when 0 <= index < [tables+0xbf0], else 0); verified roster_pet_helpers.py (pet-ai.md)
