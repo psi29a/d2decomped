@@ -565,7 +565,7 @@ auto Fight::reanimate_rise(std::uint32_t now_ms, const Crowd& crowd) -> void {
             Pet& pet = owner->pets.emplace_back();
             pet.monster = make_monster(*game_data, row, (float(at_x) + 0.5f) / 5, (float(at_y) + 0.5f) / 5, rng, corpse.difficulty, true, game_players(), level->id,
                                        d2d::rules::Rng{ spawning.game.next() }, spawning.region(level->id));
-            pet.monster.id = next_id++;
+            pet.monster.id = spawning.next_monster_id++;
             pet.monster.align = 2;
             pet.monster.aware = true;
             pet.monster.next_act = now_ms + 25 * 40;

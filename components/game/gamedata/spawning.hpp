@@ -85,6 +85,17 @@ struct Spawning {
     // A level's region (its monsters' looks, rules::region_sets), none off the list.
     d2d::rules::Region* region(int level_id) { return level_id >= 0 && std::size_t(level_id) < regions.size() ? &regions[std::size_t(level_id)] : nullptr; }
     std::unordered_map<const Level*, LevelState> levels;
+    // The game's unit id counters (FUN_00552ee0, game +0x90 + type x 4, each from 1):
+    // monsters +0x94 (Fight's monsters and pets, the NPCs), objects +0x98.
+    int next_monster_id = 1;
+    std::uint32_t next_object_id = 1;
+    // An NPC or object made (FUN_00555230): its unit id from its type's counter.
+    void number_npc(const Npc& npc);
+    // Each room populate() ran, in order (FUN_0052d160 makes a room's units whole before the
+    // next room's): the level's NPCs it made (Level::npcs indices; its objects are numbered
+    // as made) and its spawns' range. Fight::rooms_up numbers the NPCs, then makes the spawns.
+    struct Populated { const Level* level = nullptr; std::vector<std::size_t> npcs; std::size_t spawns_from = 0, spawns_to = 0; };
+    std::vector<Populated> populated;
     // Room1 creation is act-wide in game.exe: FUN_0061b190 can walk a near
     // list containing rooms from either side of a level edge. Preserve that
     // order so shared tiles see only rooms which were already up.

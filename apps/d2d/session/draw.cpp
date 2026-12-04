@@ -321,6 +321,7 @@ auto ClientSession::draw_view(std::vector<std::uint8_t>& framebuffer, std::vecto
         if (net_game)
             for (const int row : net_game->self_states) if (std::size_t(row) < scene->state_names.size()) look_states.emplace_back(scene->state_names[std::size_t(row)]);
         player_look.x = view.player.x; player_look.y = view.player.y;
+        player_look.id = net_game ? net_game->self_id : std::uint32_t(hero.id);
         dress(*scene, player_look, -1, look_states, &state_clock, { view.armor_pool, view.armor_max });
         // Setfunc 7 (FUN_004d9090: Hurricane's) plays the prgsound of the state's skill (its stat 0x15e)
         // on the unit as it comes on; remfunc 4 (FUN_004d90f0) stops it as it goes (stop_owners).
@@ -439,6 +440,12 @@ auto ClientSession::draw_view(std::vector<std::uint8_t>& framebuffer, std::vecto
             ammo_icons = d2d::rules::ammo_icons({ d2d::rules::ammo_hand(scene->rules, right, left), d2d::rules::ammo_hand(scene->rules, left, right) },
                                                 d2d::rules::ammo_stacks(character.items), int(kScreenWidth), automap.open, view.hostile_to_us);
         }
+        std::vector<std::uint32_t> npc_ids;                       // a joined game's: the host's ids
+        if (net_game)
+            for (std::size_t i = 0; i < view.level->npcs.size(); ++i) {
+                const auto* host_npc = net_npc(int(i));
+                npc_ids.push_back(host_npc ? host_npc->id : 0);
+            }
         render_ingame(framebuffer, *scene, *view.level, ui_cls,
                       view.gfx,
                       character.name, character.hardcore,
@@ -452,7 +459,7 @@ auto ClientSession::draw_view(std::vector<std::uint8_t>& framebuffer, std::vecto
                       !(pmode == kModeDD && !view.corpses.empty()),    // dead, the corpse lies there instead
                       &player_look, alt_held || pad_show_items || touch_show_loot_labels() || function_held(keys::kShowItems),   // Alt, or a slot bound to Show Items
                       Hud{ view.poisoned, view.running, run_down, character.header.weapon_set != 0, coop_hud_hidden() || touch_compact,
-                          left_panel_open(), inv_open || tree_open, view.stamina_blue, view.stamina_shrine, std::move(belt_names), &character.header, frame_ms / 40, pad_bar, &hud_hovers, view.life_preview, view.mana_preview, life_text, mana_text, holy_shield, run_key_names, false, false, touch_compact, view.uninterruptable, &item_tip, panel_tohit_class, panel_behit_class, &durability_icons, &ammo_icons, &use_marks }, wide, { hero_x - cam_x, hero_y - cam_y }, view.ghost, alert_clocks, object_flashes);
+                          left_panel_open(), inv_open || tree_open, view.stamina_blue, view.stamina_shrine, std::move(belt_names), &character.header, frame_ms / 40, pad_bar, &hud_hovers, view.life_preview, view.mana_preview, life_text, mana_text, holy_shield, run_key_names, false, false, touch_compact, view.uninterruptable, &item_tip, panel_tohit_class, panel_behit_class, &durability_icons, &ammo_icons, &use_marks }, wide, { hero_x - cam_x, hero_y - cam_y }, view.ghost, alert_clocks, object_flashes, npc_ids);
         for (const auto& body : view.bodies)                       // local co-op: a body being raised
             if (body.raisers > 0 || body.raised > 0) {
                 const float dx = body.x - cam_x, dy = body.y - cam_y;

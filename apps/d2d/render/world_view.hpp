@@ -64,6 +64,7 @@ struct Unit {
     // 8.8 frame counter at unit+0x30).
     std::uint32_t mode_ms = 0;
     int npc = -1;                        // Level::npcs index, -1 = the player
+    std::uint32_t id = 0;                // its unit id within its type's table (a player's, a monster's, an object's), for the overhead walk
     // An item on the ground instead of a composite: its flippy DC6, played
     // once from mode_ms (a frame a tick), then held on the last frame.
     const d2d::dc6::Sprite* sprite = nullptr;

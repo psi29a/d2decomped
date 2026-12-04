@@ -252,6 +252,7 @@ void view_units(const Scene& scene, const View& view, float camera_x, float came
         if (!in_view(other.unit.x, other.unit.y)) continue;
         const int mode = other.mode >= 0 ? other.mode : other.running ? kModeRN : other.unit.walking ? (in_town ? kModeTW : kModeWL) : (in_town ? kModeTN : kModeNU);
         out.push_back({ other.unit.x, other.unit.y, &scene.composite(other.cls, mode, other.gfx), other.unit.dir, &other.name, other.unit.mode_ms, -4000 - int(i) });
+        out.back().id = other.id;
         out.back().overlay_class = 1;                 // FUN_006223a0: a player's Height2
         // A walk, run or town walk plays at their walk's rate, as our own (FUN_00623f50).
         if (other.mode < 0 && !other.ghost && (mode == kModeWL || mode == kModeRN || mode == kModeTW))
@@ -286,6 +287,7 @@ void view_units(const Scene& scene, const View& view, float camera_x, float came
         const bool selectable = monster.targetable() && !monster.ally_not_interact(scene, view.level ? view.level->id : 0);
         out.push_back({ monster.unit.x, monster.unit.y, &anim, monster.unit.dir, selectable ? &monster.npc.name : nullptr,
                         row ? now_ms - mpf * std::uint32_t(monster.seq_frame) - mpf / 2 : down && monster.mode != "S1" ? 0u : monster.unit.mode_ms, -10 - int(i) });
+        out.back().id = std::uint32_t(monster.id);
         out.back().reverse = down;
         if (!row && !down && monster.mode != "GH") {
             if (monster.scheduled_anim_position)

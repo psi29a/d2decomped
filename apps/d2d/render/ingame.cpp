@@ -141,7 +141,8 @@ void render_ingame(std::vector<std::uint8_t>& framebuffer,
                    const Hud& hud,
                    std::vector<std::uint8_t>* wide, std::pair<float, float> player_offset, bool player_spirit,
                    std::span<const d2d::rules::OverlayClock> alert_clocks,
-                   std::span<const ObjectFlash> object_flashes) {
+                   std::span<const ObjectFlash> object_flashes,
+                   std::span<const std::uint32_t> npc_ids) {
     // Widescreen: the world (and its labels) draw on `wide`; its centre
     // 800x600 is then copied into `framebuffer`, where the HUD and panels draw
     // as at 800x600. Mouse x is relative to that centre, so the world's is
@@ -173,7 +174,7 @@ void render_ingame(std::vector<std::uint8_t>& framebuffer,
         if (!units.empty()) {
             units.back().rate = player_rate;
             units.back().overlay_class = 1;                 // FUN_006223a0: a player's Height2
-            if (player_look) { units.back().shift = player_look->shift; units.back().overs = player_look->overs; units.back().says = player_look->says; units.back().said = player_look->said; }
+            if (player_look) { units.back().shift = player_look->shift; units.back().overs = player_look->overs; units.back().says = player_look->says; units.back().said = player_look->said; units.back().id = player_look->id; }
             if (player_spirit) { units.back().spirit = true; units.back().shadow = false; }
         }
         // An object in a mode its CycleAnim doesn't loop (a chest's OP) stops on the last frame (FUN_004bcbb0).
@@ -210,6 +211,7 @@ void render_ingame(std::vector<std::uint8_t>& framebuffer,
                 if (i < alert_clocks.size()) units.back().overlay_start = alert_clocks[i].start;
             }
             if (state) units.back().says = state->says;
+            units.back().id = i < npc_ids.size() && npc_ids[i] != 0 ? npc_ids[i] : npc.unit_id;
             units.back().object = npc.root == "objects";
             units.back().hold = holds(npc, state);
             frames_of(npc, state, units.back());
@@ -234,6 +236,7 @@ void render_ingame(std::vector<std::uint8_t>& framebuffer,
                 if (std::abs(x - cam_x) >= 14 || std::abs(y - cam_y) >= 14) continue;
                 const auto mode = state && state->walking ? std::string_view("WL") : state && !state->mode.empty() ? state->mode : std::string_view(npc.mode);
                 units.push_back({ x, y, &scene.npc_anim(npc, mode), state ? state->dir : 0, &no_name, state ? state->mode_ms : 0, -3 });
+                units.back().id = npc.unit_id;
                 units.back().object = npc.root == "objects";
                 units.back().hold = holds(npc, state);
                 frames_of(npc, state, units.back());
@@ -275,8 +278,9 @@ void render_ingame(std::vector<std::uint8_t>& framebuffer,
         // one is up (0x7bf1c0 == 1): its x (0x7bf278, (W - 0x145) / 2), its
         // top (0x7225fc, 12), 0x145 by 0x70 (npc-talk.md "Box"), so no box
         // lands on it; then the players', the monsters' and the objects' tables.
-        // Each table is walked by bucket (id & 0x7f), highest id first within one (overhead.hpp); the draw's units
-        // carry no game.exe id, so within a table d2d goes in `units` order (the ponytail: at overhead_order).
+        // Each table is walked by bucket (id & 0x7f), highest id first within one (overhead.hpp), by the
+        // units' ids: a player's, a monster's (Fight's counter), an object's or NPC's (Npc::unit_id, as its
+        // room populated; a joined game's the host's, `npc_ids`).
         // The speech box in the world buffer's pixels (the screen's start at `off`); the touch layout's box
         // is where draw_speech paints it there (a d2d layout, no game.exe slot of its own).
         std::optional<OverheadRect> speech_box;
@@ -294,7 +298,7 @@ void render_ingame(std::vector<std::uint8_t>& framebuffer,
         auto overhead_slots = overhead_frame_slots(speech_box);
         const auto speakers = overhead_order(std::span<const Unit>(units), [](const Unit& unit) { return unit.says || !unit.said.empty(); },
                                              [](const Unit& unit) { return unit.npc == -1 || unit.npc <= -4000 ? 0 : unit.object ? 2 : 1; },
-                                             [](const Unit&) { return 0; });
+                                             [](const Unit& unit) { return unit.id; });
         const auto& chat_font = scene.font_chat.line_height() > 0 ? scene.font_chat : scene.font;
         const auto& says_pal = scene.act_pal.entries().empty() ? scene.pal : scene.act_pal;
         for (const Unit* speaker : speakers) {

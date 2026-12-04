@@ -104,10 +104,7 @@ struct OverheadRect { int left = 0, top = 0, right = 0, bottom = 0; };
 // The units whose text goes up this frame, in FUN_004a0e70's order: the
 // players' table (type 0), then the monsters' (1), then the objects' (2),
 // each in the walk above. `table_of` is a unit's table, `id_of` its unit id;
-// units with equal ids (a caller with none to give) keep `units`' order.
-// ponytail: the draw's Unit has no game.exe unit id (d2d's objects go by
-// their level index, the players by Hero::id), so the callers give none and
-// only the three tables' order holds.
+// units with equal ids keep `units`' order.
 template <class Unit, class Speaks, class TableOf, class IdOf>
 [[nodiscard]] std::vector<const Unit*> overhead_order(std::span<const Unit> units, Speaks&& speaks, TableOf&& table_of, IdOf&& id_of) {
     std::vector<const Unit*> out;

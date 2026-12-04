@@ -665,7 +665,7 @@ auto Fight::world(bool in_moor, std::uint32_t now_ms, float elapsed, const Crowd
             for (auto& young : born) {
                 if (young.owner_born >= 0 && std::size_t(young.owner_born) < born_ids.size()) young.party_owner = born_ids[std::size_t(young.owner_born)];
                 add_monster(std::move(young));
-                born_ids.push_back(next_id - 1);
+                born_ids.push_back(spawning.next_monster_id - 1);
             }
             boss_events(foes, now_ms);
             monster_dots(now_ms, elapsed);
@@ -1523,23 +1523,47 @@ auto Fight::take_turn(const Level* destination) -> void {
 
 // The player at (x, y) in `here`: the rooms coming into play round
 // the player populate (player_moved), their monsters joining `monsters`
-// or the level's `kept`. `arrived`: just came in through a warp.
+// or the level's `kept`, room by room as populate() ran them (FUN_0052d160):
+// the room's NPCs take their monster ids (FUN_00552ee0), then its spawns are
+// made. `arrived`: just came in through a warp.
 // (Named `here` because `level` would shadow the class member.)
 auto Fight::rooms_up(const Level& here, float x, float y, bool arrived) -> void {
-        for (const auto& [grown, from] : player_moved(*game_data, spawning, here, x, y, arrived)) {
-            if (remote_monsters) continue;          // the rooms still come up (their objects); the host has the monsters
+        spawning.populated.clear();
+        static_cast<void>(player_moved(*game_data, spawning, here, x, y, arrived));   // its levels grown: `populated` has them by room
+        const auto rooms = std::exchange(spawning.populated, {});
+        // Each level's new spawns made in one pass, as the level's batch (spawn_monsters keeps the region's
+        // joins across it); then the rooms in populate order, each its NPCs' ids, then its monsters.
+        struct Batch { const Level* level; std::size_t from, to; std::vector<Monster> made; std::size_t next = 0; };
+        std::vector<Batch> batches;
+        for (const auto& room : rooms) {
+            if (remote_monsters || room.spawns_to == room.spawns_from) continue;   // the rooms still come up (their objects); the host has the monsters
+            auto batch = std::ranges::find(batches, room.level, &Batch::level);
+            if (batch == batches.end()) batches.push_back({ room.level, room.spawns_from, room.spawns_to, {} });
+            else { batch->from = std::min(batch->from, room.spawns_from); batch->to = std::max(batch->to, room.spawns_to); }
+        }
+        for (auto& batch : batches) {
+            const auto& spawns = spawning.levels[batch.level].spawns;
+            const auto& region = std::size_t(batch.level->id) < spawning.regions.size() ? spawning.regions[std::size_t(batch.level->id)] : d2d::rules::Region{};
+            batch.made = spawn_monsters(*game_data, std::span(spawns).subspan(batch.from, batch.to - batch.from), region, rng, game_difficulty, game_players(), batch.level->id);
+        }
+        for (const auto& room : rooms) {
+            for (const auto npc : room.npcs) spawning.number_npc(room.level->npcs[npc]);
+            const auto batch = std::ranges::find(batches, room.level, &Batch::level);
+            if (batch == batches.end()) continue;
+            const Level* grown = room.level;
             const auto& spawns = spawning.levels[grown].spawns;
-            const auto& region = std::size_t(grown->id) < spawning.regions.size() ? spawning.regions[std::size_t(grown->id)] : d2d::rules::Region{};
-            auto made = spawn_monsters(*game_data, std::span(spawns).subspan(from), region, rng, game_difficulty, game_players(), grown->id);
             // A spawn's leader is a `spawns` index (its placement's first); in the level's monster list it's
             // where that spawn landed, which other units made before (a quest's, a birth) and the rows
             // spawn_monsters skips move.
             auto& slots = spawning.levels[grown].spawn_slots;
             slots.resize(spawns.size(), -1);
+            // The batch's made monsters before this room's: one per spawn of a row spawn_monsters takes.
+            const auto takes = [&](std::size_t index) { return spawns[index].type >= 0 && std::size_t(spawns[index].type) < game_data->mon_npc.size(); };
             std::size_t next = 0;
-            for (std::size_t index = from; index < spawns.size() && next < made.size(); ++index) {
-                if (spawns[index].type < 0 || std::size_t(spawns[index].type) >= game_data->mon_npc.size()) continue;   // spawn_monsters' skip
-                auto& monster = made[next++];
+            for (std::size_t index = batch->from; index < room.spawns_from; ++index) next += takes(index) ? 1 : 0;
+            for (std::size_t index = room.spawns_from; index < room.spawns_to && next < batch->made.size(); ++index) {
+                if (!takes(index)) continue;                                           // spawn_monsters' skip
+                auto& monster = batch->made[next++];
                 const auto& list = grown == mon_level ? monsters : kept[grown];       // add_monster's
                 if (monster.leader == int(index)) monster.leader = int(list.size());   // its group's first: itself
                 else if (monster.leader >= 0) monster.leader = std::size_t(monster.leader) < slots.size() ? slots[std::size_t(monster.leader)] : -1;

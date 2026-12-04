@@ -611,7 +611,7 @@ auto Fight::summon_one(const d2d::rules::Skill& skill, int type, int lvl, const 
         // FUN_005a4850(sumumod, 1): a trap's 32, a Shadow's 42.
         if (skill.sumumod > 0 && skill.sumumod < 0x2b) monster.mods.push_back(skill.sumumod);
         set_mode(*game_data, monster, "NU", now_ms);
-        pet.monster.id = next_id++;                              // a unit id as a monster's (a guided missile's hold on it)
+        pet.monster.id = spawning.next_monster_id++;                              // a unit id as a monster's (a guided missile's hold on it)
         if (skill.srvdofunc == ServerDoFunction::kRevive) revived_ids.emplace_back(pet.monster.id, actor->id);
         pet.listed = ++actor->list_serial;
         actor->pets.push_back(std::move(pet));

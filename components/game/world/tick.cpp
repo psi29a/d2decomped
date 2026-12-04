@@ -977,6 +977,15 @@ auto World::tick_level(std::span<const Order> orders, std::uint32_t now_ms, std:
         reopen_doors();
         const auto grown_from = npc_states.size();
         grow_states(npc_states, *level);
+        // A quest's NPC or object made outside its room's population (act4 / act5's makes, Tristram's Cain,
+        // the palace's NPCs, here from the start and hidden till made) takes its unit id the tick it shows.
+        if (const auto filed = fight.spawning.levels.find(level); filed != fight.spawning.levels.end())
+            for (std::size_t i = 0; i < level->npcs.size() && i < npc_states.size(); ++i) {
+                const auto& npc = level->npcs[i];
+                const auto& rooms_up = filed->second.rooms_up;
+                const bool room_up = npc.room < 0 || (std::size_t(npc.room) < rooms_up.size() && rooms_up[std::size_t(npc.room)]);
+                if (npc.unit_id == 0 && room_up && !npc_states[i].hidden) fight.spawning.number_npc(npc);
+            }
         // Their rooms came into play this frame (FUN_0053a8e0): thinks filed from now.
         for (auto index = grown_from; index < npc_states.size(); ++index) file_first_think(npc_states[index], now_ms);
         stones_up();

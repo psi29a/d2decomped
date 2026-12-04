@@ -398,9 +398,13 @@ on and off the ground.
 d2d: items have the one counter, `Loot::next_id` (loot.hpp), which
 `World::enter` sets to 1. The character's items, its save's corpse items
 and a new item in the bags or on the floor take the next id, and `Loot::number` keeps a dropped
-item's own (test_item_unit_ids). Monsters and pets share
-`Fight::next_id`, which `Fight::new_game` sets to 1. ponytail: the
-first player is `Hero::id` 0 and joiners take `World::next_player_id`
-(1 on, never reset for a new game); the merc is `merc_foe_id` (negative,
-where game.exe makes it a monster); missiles have no id; objects go by
-their level index.
+item's own (test_item_unit_ids). Monsters, pets and the NPCs share
+`Spawning::next_monster_id` (+0x94), objects take `Spawning::next_object_id`
+(+0x98), both 1 in a new game (`start_spawning`). A room's units are numbered
+as it populates, room by room (`populate`, `Fight::rooms_up`): its objects as
+they're made, then its NPCs, then its spawns; a quest's NPC or object made
+outside a population (shown later) the tick it shows (test_unit_ids).
+ponytail: the first player is `Hero::id` 0 and joiners take
+`World::next_player_id` (1 on, never reset for a new game); the merc is
+`merc_foe_id` (negative, where game.exe makes it a monster); missiles have
+no id.
