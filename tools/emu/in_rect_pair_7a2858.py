@@ -67,8 +67,8 @@ def main():
     parser.add_argument("--count", type=int, default=1000)
     parser.add_argument("--mutation-check", action="store_true")
     args = parser.parse_args()
-    if args.count <= 0:
-        raise SystemExit("--count must be greater than 0")
+    if args.count < len(FUNCS):
+        raise SystemExit(f"--count must be at least {len(FUNCS)} (one case per function)")
     exe = args.exe
     if exe is None:
         env = os.environ.get("D2_GAME_EXE")
