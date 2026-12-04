@@ -76,9 +76,10 @@ void end_state(const GameData& game_data, Monster& monster, Monster::SkillState&
 // comes only through here (strike.cpp), so d2d does that here, before the put can refuse.
 bool put_state(const GameData& game_data, Monster& monster, Monster::SkillState next, std::uint32_t now_ms) {
     if (const auto* taunt = game_data.skills.get(next.skill); taunt && taunt->srvdofunc == d2d::rules::ServerDoFunction::kTaunt) monster.leader_lost = true;
-    // A curse state (States.txt curse, FUN_0063a420) goes in the unit's one curse node (FUN_00625760, kind
-    // 0x20) whoever puts it: Taunt's, Battle Cry's, Cloak's and the Overseer's Bloodlust share it with the
-    // curses (FUN_0056e970 0x56ea0a..0x56ead3).
+    // A curse state (States.txt curse, FUN_0063a420) goes in the unit's one curse node (FUN_00625760 ->
+    // FUN_006256e0: the first list on the unit with flag 0x20) whoever puts it: Taunt's, Battle Cry's, Cloak's
+    // and the Overseer's Bloodlust share it with the curses (FUN_0056e970 0x56ea0a..0x56ead3). Any other
+    // state's node is the one whose state word matches (FUN_006256b0 -> FUN_00625650).
     // On a unit with state 0x39 (Attract) it's refused, a re-cast of Attract included (0x56ea40..0x56ea4a).
     const auto* incoming = game_data.skills.get(next.skill);
     const auto incoming_state = incoming ? game_data.states.find(incoming->auratarget) : game_data.states.end();
@@ -93,6 +94,9 @@ bool put_state(const GameData& game_data, Monster& monster, Monster::SkillState 
     auto node = std::ranges::find_if(monster.states, [&](const Monster::SkillState& held) { return held.skill == next.skill || (!key.empty() && state_of(held.skill) == key); });
     if (!curse && node == monster.states.end()) { monster.states.push_back(next); return true; }
     auto& slot = curse ? monster.curse : *node;
+    // The node's state, skill and level (FUN_006252f0 +0x14, FUN_006260e0 +0x1c, FUN_00626100 +0x20)
+    // against the put's; a new node stores the skill and level (FUN_006260d0, FUN_006260f0) and its
+    // end callback (FUN_00625ce0: the put's own, else FUN_0056e900), which end_state is here.
     if (slot.skill >= 0 && now_ms < slot.until && slot.skill == next.skill) {
         if (slot.level == next.level) { slot.until = next.until; return true; }
         if (slot.level > next.level) return false;
