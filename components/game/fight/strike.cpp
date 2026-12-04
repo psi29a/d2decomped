@@ -980,9 +980,12 @@ auto Fight::skill_swing(const d2d::rules::Skill& skill_row, int lvl, const d2d::
             swing.srcdam = skill->srcdam;
             swing.knockback = (skill->result_flags & 8) != 0;
         } else if (skill->srvstfunc == ServerStartFunction::kVengeance) {                     // Vengeance (FUN_005cfe10)
-            swing.fire_pct = d2d::rules::eval_calc(skill_tables, skill->calc[0], env, skill->id, lvl);
-            swing.cold_pct = d2d::rules::eval_calc(skill_tables, skill->calc[1], env, skill->id, lvl);
-            swing.ltng_pct = d2d::rules::eval_calc(skill_tables, skill->calc[2], env, skill->id, lvl);
+            const auto mastery = [&](int stat) { return env.stat ? env.stat(stat) : 0; };   // the user's stats 329 / 331 / 330
+            swing.vengeance = true;
+            swing.fire_pct = d2d::rules::vengeance_pct(d2d::rules::eval_calc(skill_tables, skill->calc[0], env, skill->id, lvl), mastery(d2d::d2s::kPassiveFireMastery));
+            swing.cold_pct = d2d::rules::vengeance_pct(d2d::rules::eval_calc(skill_tables, skill->calc[1], env, skill->id, lvl), mastery(d2d::d2s::kPassiveColdMastery));
+            swing.ltng_pct = d2d::rules::vengeance_pct(d2d::rules::eval_calc(skill_tables, skill->calc[2], env, skill->id, lvl),
+                                                       mastery(d2d::d2s::kPassiveLightningMastery));
             swing.cold_len = d2d::rules::elem_length(skill_tables, *skill, env, lvl);
         } else {                                             // Bash's family (32), Power Strike (6), Berserk (39)
             // Jab (FUN_005db2d0), Dragon Claw (FUN_005d6200), Frenzy

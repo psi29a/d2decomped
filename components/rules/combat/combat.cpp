@@ -172,6 +172,10 @@ Fighter make_fighter(const Tables& tables, const d2d::d2s::Item* weapon, const d
     fighter.unit_min_pct = int(stat(kMinDamagePercent) - weapon_stat(kMinDamagePercent));
     fighter.unit_max_pct = int(stat(kMaxDamagePercent) - weapon_stat(kMaxDamagePercent));
     fighter.item_normal = weapon_base ? int(weapon_stat(kNormalDamage)) : 0;
+    // ponytail: FUN_0063d340 says two-handed (2) for any weapon with Items +0x11c set unless a Barbarian wields a
+    // 1or2handed one (FUN_0062a1e0), so a Paladin's Bastard Sword reads 23 / 24; item_base's mindam there is the
+    // one-hand pair. Bare as below (1-2) stands in for FUN_00535bc0, not traced.
+    fighter.armed = weapon_base != nullptr;
     fighter.stat_lo = int(low - stat(kNormalDamage) - (weapon_base ? 0 : 1));
     fighter.stat_hi = int(high - stat(kNormalDamage) - (weapon_base ? 0 : 2));
     low = std::max<std::int64_t>(low, 1) << 8;
@@ -1061,6 +1065,26 @@ Target player_target(const Fighter& defender, int level, std::int64_t life_fine,
     return target;
 }
 
+// FUN_005cfd20 (Vengeance's start FUN_005cfe10 calls it after the physical, FUN_0057b420; the swing's flag
+// Swing::vengeance): with a weapon (FUN_00535bc0) stats 21 / 22, or 23 / 24 when FUN_0063d340 says two-handed (2); without one 21 at least 1
+// and 22 at least 2. Each x 256, the low at least 0x100, the
+// high above the low (else the low + 0x100), then low + rand(high - low) on the unit's seed (+0x20).
+// tools/emu/vengeance.py runs it against game.exe (tests/test_vengeance.cpp).
+int vengeance_base(bool armed, int low_stat, int high_stat, Rng& seed) {
+    if (!armed) { low_stat = std::max(low_stat, 1); high_stat = std::max(high_stat, 2); }
+    auto low = int(std::uint32_t(low_stat) << 8), high = int(std::uint32_t(high_stat) << 8);
+    if (low < 1) low = 0x100;
+    if (high <= low) high = int(std::uint32_t(low) + 0x100u);
+    return int(std::uint32_t(low) + std::uint32_t(seed(int(std::uint32_t(high) - std::uint32_t(low)))));
+}
+
+// FUN_005cfe10: an element's % (calc1 fire +0x138, calc2 cold +0x13c, calc3 lightning +0x140), when both
+// it and its mastery (stat 329 fire, 331 cold, 330 lightning) are non-zero, + MulDiv(pct, mastery, 100)
+// (FUN_00483360). player_blow puts MulDiv(base, pct, 100) in the record's field (+0x10, +0x24, +0x1c).
+int vengeance_pct(int pct, int mastery) {
+    return pct != 0 && mastery != 0 ? int(std::uint32_t(pct) + std::uint32_t(mul_div(pct, mastery, 100))) : pct;
+}
+
 Blow player_blow(const Fighter& attacker, const Target& struck, int clvl, Rng& rng, const Swing& swing, Rng* damage_rng, Rng* defender_rng) {
     std::optional<Fighter> shared;
     if (swing.missile) shared = missile_owner_share(attacker, swing);
@@ -1119,7 +1143,8 @@ Blow player_blow(const Fighter& attacker, const Target& struck, int clvl, Rng& r
     std::int64_t damage = swing.rolled ? *swing.rolled : high > low ? low + physical_rng(int(high - low)) : low;
     blow.rolled = damage;
     if (swing.missile) damage = missile_scaled(damage, missile_pct);
-    const int rolled = int(damage >> 8);                       // before crit: what Vengeance's elements are a share of
+    // Vengeance's elements are its own base's share (FUN_005cfd20, drawn after the physical), not the physical's.
+    const int vengeance = swing.vengeance ? vengeance_base(fighter.armed, fighter.stat_lo, fighter.stat_hi, physical_rng) : 0;
     // The mastery crit, critical strike and deadly strike are separate
     // rolls in that order; any one doubles (FUN_0057b7d0). Not kicks.
     const auto roll = [&](int chance) { return chance > 0 && rng(100) < chance; };
@@ -1180,22 +1205,27 @@ Blow player_blow(const Fighter& attacker, const Target& struck, int clvl, Rng& r
         return blow;
     }
     static constexpr int kRes[5] = { 2, 3, 4, 5, 1 };             // element -> Target::res index
-    const auto share = [&](int pct) { return int(target.paired(rolled * pct / 100)); };
     int elem = conv > 0 && swing.conv_type != 3 ? elem_res(int(target.paired(conv) >> 8), target.res[std::size_t(kRes[swing.conv_type])]) : 0;
     int marking = swing.conv_type != 4 ? elem : 0;                 // what FUN_0057ce30 sees: the record's fire / lightning / cold / poison, not magic (+0x20)
     // On a player the share and the gear's roll are one field: FUN_0057b420 writes the share in the record's fire /
     // lightning / cold (+0x10 / +0x1c / +0x24), FUN_0057b7d0 adds the gear's roll to it (FUN_0057a8e0 takes the field,
     // 0x57b940..0x57b9b5), and FUN_0057c1e0 pairs and reduces each field once (MDR, then the resistance).
     const bool one_field = player && !swing.missile;
-    const std::array<int, 3> share_whole = { rolled * swing.fire_pct / 100, rolled * swing.ltng_pct / 100, rolled * swing.cold_pct / 100 };
+    const std::array<int, 3> share_fine = { mul_div(vengeance, swing.fire_pct, 100), mul_div(vengeance, swing.ltng_pct, 100), mul_div(vengeance, swing.cold_pct, 100) };
     std::array<std::int64_t, 3> player_field{};                    // fire, lightning, cold before the pair, 256ths
     if (one_field) {
-        for (std::size_t element = 0; element < player_field.size(); ++element) player_field[element] = std::int64_t(share_whole[element]) << 8;
+        for (std::size_t element = 0; element < player_field.size(); ++element) player_field[element] = share_fine[element];
     } else {
-        const int fire_share = elem_res(share(swing.fire_pct), target.res[2]), ltng_share = elem_res(share(swing.ltng_pct), target.res[3]);
-        elem += fire_share + ltng_share;
-        marking += fire_share + ltng_share;
-        if (const int cold = elem_res(share(swing.cold_pct), target.res[4]); cold > 0) { elem += cold; marking += cold; blow.chill_ticks = resisted(std::max(swing.cold_len, 1), target.res[4]); }
+        for (std::size_t element = 0; element < share_fine.size(); ++element) {
+            if (share_fine[element] <= 0) continue;
+            const int dealt = elem_res_fine(int(target.paired(share_fine[element])), target.res[std::size_t(kRes[element])]);
+            elem += dealt >> 8;
+            blow.frac += dealt & 255;
+            marking += dealt;                                    // a share under a point marks too (FUN_0057ce30 sees the field)
+            // ponytail: game.exe puts ELen in +0x30 on every Vengeance hit (0x5cffd4) and FUN_0057af80 chills on a length
+            // over 0 alone; the cold share resisted to nothing here (or a player's MDR over it) chills nothing. Not traced.
+            if (element == 2 && dealt > 0) blow.chill_ticks = resisted(std::max(swing.cold_len, 1), target.res[4]);
+        }
     }
     // A missile's elements are its record's (missile_record), each rolled once in 256ths on the missile's
     // seed (FUN_005a8910: none unless both ends are over 0, low + rand(the gap)), the resistance less the
@@ -1282,7 +1312,7 @@ Blow player_blow(const Fighter& attacker, const Target& struck, int clvl, Rng& r
         elem += dealt >> 8;
         blow.frac += dealt & 255;
         marking += dealt;
-        if (element == 2 && share_whole[2] > 0 && dealt > 0) blow.chill_ticks = std::max(blow.chill_ticks, resisted(std::max(swing.cold_len, 1), target.res[4]));
+        if (element == 2 && share_fine[2] > 0 && dealt > 0) blow.chill_ticks = std::max(blow.chill_ticks, resisted(std::max(swing.cold_len, 1), target.res[4]));
     }
     if (conv > 0 && swing.conv_type == 3) {
         const int ticks = std::max(fighter.poison_len, 50);

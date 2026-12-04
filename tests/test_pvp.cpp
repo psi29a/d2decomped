@@ -93,26 +93,31 @@ int main(int argc, char** argv) try {
     // MDR comes off fire before its resistance: 17 - 5 = 12, at 50 % 6.
     assert(reduced({ .elements = { 100, 0, 0, 0 }, .mdr = 5, .res = { 50, 0, 0, 0 } }) == 6 << 8);
     {
-        // Vengeance's fire share and the gear's fire are one record field (FUN_0057b420, then FUN_0057a8e0 adds the roll to it):
-        // 100 + 100 fire, 17 % is 34, less 5 MDR once is 29; with the 17 physical, 46.
+        // Vengeance's fire share and the gear's fire are one record field (FUN_005cfe10, then FUN_0057a8e0 adds the roll to it):
+        // 100.x (its base, stats 21 / 22 + a draw below a point, FUN_005cfd20) + 100 fire, 17 % is 34, less 5 MDR once is 29;
+        // with the 17 physical, 46 (the share's part under a point stays in frac).
         Fighter attacker;
         attacker.elem[0] = { 100, 100 };
+        attacker.armed = true;
+        attacker.stat_lo = attacker.stat_hi = 100;
         Fighter defender;
         defender.mdr = 5;
         Swing swing;
         swing.sure_hit = true;
         swing.crit = false;
         swing.rolled = 100 << 8;
+        swing.vengeance = true;
         swing.fire_pct = 100;
         Rng seed;
         const auto blow = d2d::rules::player_blow(attacker, d2d::rules::player_target(defender, 1, 1000 << 8, false, false), 1, seed, swing);
-        assert(blow.damage == 46 && blow.frac == 0);
+        assert(blow.damage == 46 && blow.frac < 64);
         // The record's total is clamped before the crush (FUN_005bffc0 takes the life apart, 0057c852 the total): 17 physical
         // less 30 flat is -13, so 0, and a sure crush on 100 life is 10.
         attacker.elem[0] = {};
         attacker.crushing = 100;
         defender = {};
         defender.dr_flat = 30;
+        swing.vengeance = false;
         swing.fire_pct = 0;
         const auto crushed = d2d::rules::player_blow(attacker, d2d::rules::player_target(defender, 1, 100 << 8, false, false), 1, seed, swing);
         assert(crushed.crushing && crushed.damage == 10 && crushed.frac == 0);

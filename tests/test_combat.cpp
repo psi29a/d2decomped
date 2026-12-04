@@ -617,12 +617,17 @@ int main(int argc, char** argv) try {
     // With Holy Shield up its damage joins the shield's before the %.
     const auto holy_shield = player_blow(smiter, wall, 1, rng, { .ed_pct = 30, .skill_lo = 4 << 8, .skill_hi = 4 << 8, .smite = true });
     assert(holy_shield.hit && holy_shield.damage >= (10 + 4) * 150 / 100 && holy_shield.damage <= (10 + 4 + 1) * 150 / 100);   // 21 to 22.5
-    // Vengeance: elements as % of the physical rolled (before crit), each
-    // less its resistance; the cold chills.
+    // Vengeance: elements as % of its own base (stats 21 / 22, FUN_005cfd20: 120 + a draw below a point), not
+    // of the physical, each less its resistance in 256ths; the cold chills.
+    Fighter avenger = critter;
+    avenger.armed = true;
+    avenger.stat_lo = avenger.stat_hi = 120;
     Target vres{ .hit_points = 400, .max_hp = 400, .armor_class = 1, .level = 1, .res = { 0, 0, 50, 0, 0, 0 } };   // fire 50 %
-    auto vs_resists = player_blow(critter, vres, 99, rng, { .fire_pct = 100, .cold_pct = 50, .ltng_pct = 10, .cold_len = 40 });
-    for (int i = 0; i < 20 && !vs_resists.hit; ++i) vs_resists = player_blow(critter, vres, 99, rng, { .fire_pct = 100, .cold_pct = 50, .ltng_pct = 10, .cold_len = 40 });
-    assert(vs_resists.hit && vs_resists.damage == 240 + 60 + 60 + 12 && vs_resists.chill_ticks == 40);   // crit 240 phys; 120 x (100 % at 50, 50 %, 10 %)
+    const Swing vengeance{ .vengeance = true, .fire_pct = 100, .cold_pct = 50, .ltng_pct = 10, .cold_len = 40 };
+    auto vs_resists = player_blow(avenger, vres, 99, rng, vengeance);
+    for (int i = 0; i < 20 && !vs_resists.hit; ++i) vs_resists = player_blow(avenger, vres, 99, rng, vengeance);
+    // crit 240 phys; 120.x x (100 % at 50, 50 %, 10 %): 60 + 60 + 12, each element's part under a point in frac.
+    assert(vs_resists.hit && vs_resists.damage == 240 + 60 + 60 + 12 && vs_resists.chill_ticks == 40);
     // Boots make the kick: their kick damage, StrBonus on strength, + stat 137.
     tables.item_base["lbt"] = { .mindam = 3, .maxdam = 8, .str_bonus = 120 };
     d2d::d2s::Item lbt; lbt.code = "lbt";
