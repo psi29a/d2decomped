@@ -1332,6 +1332,7 @@ address	name	evidence
 0052c170	client_slot_alloc	(From its calls and data:) under the lock, a free slot of 0x882d34 up to DAT_00731000. Callers FUN_00530930 and one more (unnamed-frontier.md)
 0052df40	server_game_unlock	Game.cpp: LeaveCriticalSection on the lock at DAT_00882d34 +0x18; asserts no game (line 0x1063) or no lock (0x1064) (frontier-ring.md)
 0052f6e0	server_game_current	Game.cpp: enters and leaves the lock 0x882d18, then DAT_00882d34 = FUN_0052e860() (frontier-ring.md)
+00530f40	oldsave_item_make	EDI the game, ESI an old save's item record: a 0x84-byte FUN_00558d90 make record from its fields, the item made, item data +0x28 (FUN_00629df0) and page +0x45 (FUN_00628280) set from the record; returns it, 0 if none. Callers FUN_00531040 / FUN_00531390 (player-frontier.md)
 005316d0	plrsave_item_read	PlrSave.cpp: 0 for no unit or one with +0xc8 bit 15; with (s4, s5, s6) = (0, nonzero, 0) it needs FUN_00564ca0(); then FUN_006313e0(unit, buffer, length, 1, 1, 0), ... (frontier-ring.md)
 00532c70	oldsave_waypoints	Copies 0x50 bytes; tag 0x5357 (WS) else 3; three 0x18-byte difficulty records (version 0x101, 0x102 or 0) into player data +0x1c.. (FUN_00661030); 0x50 bytes used. A record whose version word is another value returns 3 (player-frontier.md)
 00532d00	oldsave_npc_flags	Copies 0x34 bytes; tag 0x7701 else 0xb; for each of three difficulties two 8-byte flag sets into the player data (FUN_00572540, FUN_00572550); 0x34 bytes used (player-frontier.md)
