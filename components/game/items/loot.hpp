@@ -51,6 +51,8 @@ struct Loot {
     // share the gold picked up.
     std::function<std::vector<Character*>()> gold_sharers;
     std::function<void(std::string_view, std::uint32_t)> class_voice;   // Fight::class_voice
+    // What the picker's corpses hold (World's: Player::corpses), for may_take.
+    std::function<std::vector<const std::vector<d2d::d2s::Item>*>()> corpse_items;
     // An item on the ground (gold: code "gld", `gold` coins).
     struct GroundItem {
         int id = -1;                         // its unit id (the server's): item.id's, set as it lands
@@ -189,6 +191,11 @@ struct Loot {
     // Picking up with the inventory open: gold as take's, anything else
     // into the empty hand `held` as it is; a full hand leaves it lying.
     void take_to_cursor(std::size_t index, std::optional<d2d::d2s::Item>& held, std::uint32_t now_ms);
+    // May the acting player pick `item` up at all (FUN_0055cc90): a quest
+    // item its quest flags allow and none like it carried, a carry1 unique
+    // not had already. Both pick-ups ask it; a refusal says "impossible".
+    [[nodiscard]] bool may_take(const d2d::d2s::Item& item) const;
+    void refuse(std::uint32_t now_ms) const;   // message 0x13: the class's impossible_1
 
 };
 

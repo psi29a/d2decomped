@@ -95,7 +95,7 @@ struct ItemBase {
     std::string normcode, ubercode, ultracode;         // normal / exceptional / elite versions
     std::string better_gem;                            // misc.txt BetterGem ("" or "non": none)
     int bitfield1 = 0;                                 // Items +0xdc (bit 0: an imbue can take it, FUN_00629c80)
-    bool quest = false;                                // Items +0x12a: a quest item
+    int quest = 0;                                     // Items +0x12a: a quest item's quest byte, 0 for none
     bool only_unique = false;                          // Items +0x129 (unique): drops unique
     int spawn_stack = 0;                               // misc.txt spawnstack (Items +0xec)
     int rarity = 0;                                    // weapons / armor.txt rarity (Items +0xfc): a stand's pick
@@ -151,9 +151,9 @@ struct Affix {
 // UniqueItems / SetItems row (without separators, as the save's IDs).
 // UniqueItems / SetItems row: ladder (flag 8) drops in single player too; game.exe
 // refuses it only when its game type and ladder fields are both 0 (a closed realm
-// game). nolimit (flag 2) isn't one per game; set: its Sets.txt row.
+// game). nolimit (flag 2) isn't one per game; carry1 (flag 4) one per player; set: its Sets.txt row.
 struct Special {
-    std::string code; int level = 0, rarity = 1; bool enabled = true; std::vector<Mod> mods; bool ladder = false, nolimit = false; int set = -1;
+    std::string code; int level = 0, rarity = 1; bool enabled = true; std::vector<Mod> mods; bool ladder = false, nolimit = false, carry1 = false; int set = -1;
     std::string index;                                     // its "index" name (cubemain's names, FUN_006bd3c0)
     std::vector<Mod> bonus;                                // a set's aprop1a..aprop5b, all 10 (unused: no code)
     bool bonus_apart = false;                              // add func: the bonuses go to their own lists (else the item's)
