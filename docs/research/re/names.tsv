@@ -43,6 +43,7 @@ address	name	evidence
 0040f670	log_file_read_today	(ECX = a log name, EDX = start; stack: end): closes that log, then reads today's file from start to end into a new block (LogManager.cpp line 0x10a) and returns it. No caller (log-manager.md "No caller")
 0040f820	node_detach	Detaches the node at ECX: null first field returns untouched, else stores A at T (~B when B is negative, else N + B - [A+4]), copies the node's second field into A+4 after re-reading it, clears the node; returns A. Seven thunks in the Unwind code 0x6c9c73..0x6c9e65
 0040f960	log_shutdown	A thunk to FUN_0040f8a0: waits up to 1 s (10 ms sleeps) for the log queue DAT_0075e870 to drain, then closes the open log files (0x75e790..) under their lock; asserts DAT_0075e2ec (line 0x1c8). Called by the error ... (unnamed-frontier.md)
+0040fbb0	node_splice	ret 0xc helper: w = [ebp+8], m = [ebp+0xc], u = [ebp+10], N = ECX. Detaches node V (w or N+4) with the FUN_0040f820 idiom, then on m == 1 splices U's fields into V with an absolute or offset store and writes w over [U+4]; otherwise copies C = [U] into V and links it back. Returns V. Caller FUN_0040ff40 at 0x40ffb0
 00410610	log_printf	Asserts the format (line 0x12b), then FUN_00410340(1, format, va). 36 callers (unnamed-frontier.md)
 00410660	log_printf_to	As log_printf with a log id first (asserts the format, line 0x13c). 26 callers, among them FUN_00539760 (unnamed-frontier.md)
 00410b10	bits_set	ORs byte arg1[n >> 3] with the mask table 0x6ce268[n & 7]
