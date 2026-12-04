@@ -1,6 +1,7 @@
 00402fe0	entry_table_zero	Zeroes a 256-entry table of stride 0x228 at the base in EAX: dword at +4, then dwords/words/bytes around base+0x212 (X-0x20e, X-0xa/-0x6, words X-2/X, dwords X+2..X+0x12, bytes X-0x20a and X-0x10a). Only caller FUN_00402ee0 (unnamed-frontier.md)
 address	name	evidence
 00403040	vector_ctor_iterator	calls arg 4 arg 3 times (the MSVC array constructor loop)
+00404110	bounded_str_copy	Copies from EDI into the buffer at EDX with ECX as budget; plain RET. Copies the NUL too: on a NUL with budget left it returns without a further write, else one NUL is written at the copy end and a scan follows to the next NUL; every exit returns (final scan position - source start) - 1. Callers FUN_00403fa0 and FUN_004040b0
 004059d0	app_mode_run	mode 1..5 (DAT_0074c704): obj = make() from 0x706554 + 8 * mode, calls its first virtual method, then done() at 0x706558 + 8 * mode; null entries raise lines 0x133 / 0x134; only caller FUN_00405c30 (runtime-support.md "The mode run")
 004066e0	win_main	WinMain: keeps hInstance / nCmdShow, runs the game unless started as the DIABLO2SRV service (runtime-support.md)
 00406870	storm_options_setup	FUN_004164b0(0x6cca68), FUN_00415f70(ECX), FUN_004166b0(0, 0), FUN_00415f90(EDX); keeps ECX in DAT_0074c82c (what get_74c82c returns, unnamed-frontier.md); then ... (frontier-ring.md)
