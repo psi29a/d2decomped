@@ -1136,16 +1136,15 @@ namespace {
 // pick there (next_door_pick).
 // Cross-level FUN_0066e940 sharing follows Spawning::room_order: the rooms
 // already up are activated between this level's own rooms. Their final tile
-// seed and DT1 list stay with BuiltRoom for a later room's re-pick.
-// ponytail: a next-door room that comes up after this level can re-pick a
-// tile this level owns; its BuiltRoom copy changes, but this level's picks
-// are not patched back from that copy.
+// seed and DT1 list stay with BuiltRoom for a later room's re-pick; what this
+// level's rooms re-pick of theirs goes back to that level (relevel: its
+// LevelState::repicked), `origins` saying whose each room is (null: the camp's).
 // Any other level next door (act 3's Travincal on the Causeway): its rooms
 // up, laid as it laid them (its seeds, its order), in `level`'s tiles.
 // Their own neighbours aren't laid with them: only their far side's tiles,
 // which aren't ours.
 std::vector<d2d::drlg::BuiltRoom> camp_rooms(const GameData& game_data, const Spawning& spawning, const Level& level,
-                                              std::vector<std::size_t>& come_up_steps) {
+                                              std::vector<std::size_t>& come_up_steps, std::vector<Level::Near>& origins) {
     std::vector<d2d::drlg::BuiltRoom> rooms;
     const auto step_of = [&](const Level* which, std::size_t room) {
         const auto found = std::ranges::find(spawning.room_order, std::pair{ which, room });
@@ -1174,6 +1173,7 @@ std::vector<d2d::drlg::BuiltRoom> camp_rooms(const GameData& game_data, const Sp
             for (auto& tile : room.tiles) tile.x += beside.dx, tile.y += beside.dy;
             room.seed = nullptr;                          // `made` goes
             come_up_steps.push_back(step_of(&other, made_rooms[made_rooms.size() - 1 - index]));
+            origins.push_back(beside);
             rooms.push_back(std::move(room));
         }
     }
@@ -1204,8 +1204,10 @@ std::vector<d2d::drlg::BuiltRoom> camp_rooms(const GameData& game_data, const Sp
     }
     std::vector<std::size_t> made_rooms;
     for (std::size_t index = 0; index < rects.size(); ++index) if (std::ranges::contains(came_up, index)) made_rooms.push_back(index);
-    for (std::size_t index = 0; index < camp.size(); ++index)
+    for (std::size_t index = 0; index < camp.size(); ++index) {
         come_up_steps.push_back(step_of(&town, made_rooms[made_rooms.size() - 1 - index]));
+        origins.push_back({ nullptr, next_door->dx, next_door->dy });   // laid without the camp's DT1s: it re-picks nothing
+    }
     std::ranges::move(camp, std::back_inserter(rooms));
     return rooms;
 }
@@ -1235,10 +1237,15 @@ const d2d::dt1::Tile* next_door_pick(const Level& level, const d2d::drlg::Placed
 // room re-picking a shared tile patches the grid it lies in, if that's up
 // (FUN_0064c860: old tile's flags off, the new one's on).
 // `outside`: the up rooms next door (camp_rooms), after the level's in the result.
+// `repicked`: this level's tiles the rooms next door re-picked as they came
+// up (their levels' lays): the cell draws the new tile, and its grid takes
+// the patch if the room it lies in was up before (FUN_0064c860), else it
+// stamps the new tile when it comes up.
 std::vector<d2d::drlg::BuiltRoom> lay_tiles(Level& level, const std::vector<d2d::drlg::Outdoor::RoomSeed>& made,
                                             const std::vector<std::size_t>& order, std::vector<std::string>& notes,
                                             std::vector<d2d::drlg::BuiltRoom> outside = {}, std::size_t up_count = SIZE_MAX,
-                                            const std::vector<std::size_t>& come_up_steps = {}) {
+                                            const std::vector<std::size_t>& come_up_steps = {},
+                                            const std::map<const Level*, std::vector<Spawning::Repick>>* repicked = nullptr) {
     const auto& assets = *level.assets;
     const auto& dt1s = level.tile_dt1s;
     const auto own = made.size();
@@ -1305,6 +1312,30 @@ std::vector<d2d::drlg::BuiltRoom> lay_tiles(Level& level, const std::vector<d2d:
                   tile.layer != 2 && (tile.word & 0x80000000u) != 0,
                   cell, stamp, Level::never_fades(tile.word, drawn->material_flags), tile.frame, tile.frames, group });
         }
+    std::vector<const Spawning::Repick*> taken;                 // every level's, in the order the rooms came up
+    if (repicked)
+        for (const auto& [repicker, list] : *repicked)
+            for (const auto& repick : list) taken.push_back(&repick);
+    std::ranges::stable_sort(taken, {}, &Spawning::Repick::step);
+    for (const auto* const each : taken) {
+        const auto& repick = *each;
+        if (repick.x < 0 || repick.y < 0 || repick.x >= width || repick.y >= height) continue;
+        const auto* old_tile = tile_of(repick.old_file, repick.old_index);
+        const auto* new_tile = tile_of(repick.file, repick.index);
+        if (!old_tile || !new_tile) continue;
+        auto& cell_picks = level.picks[std::size_t(repick.y) * std::size_t(width) + std::size_t(repick.x)];
+        const auto found = std::ranges::find_if(cell_picks, [&](const Level::Pick& pick) { return pick.layer == repick.layer && pick.tile == old_tile; });
+        if (found == cell_picks.end()) continue;                 // this lay holds another tile there: nothing of ours to re-pick
+        found->orient = std::uint8_t(repick.orient);            // the merge's orientation (FUN_0066e740)
+        found->tile = new_tile;
+        found->no_fade = Level::never_fades(repick.word, new_tile->material_flags);
+        int holding = -1;                                       // the room of ours it lies in
+        for (std::size_t room = 0; room < own && holding < 0; ++room)
+            if (const auto& candidate = built[room]; repick.x >= candidate.x && repick.y >= candidate.y && repick.x < candidate.x + candidate.width && repick.y < candidate.y + candidate.height)
+                holding = int(room);
+        if (holding >= 0 && std::size_t(step_of(holding)) < repick.step) level.patches.push_back({ repick.x, repick.y, old_tile, new_tile });
+        else if (found->stamp == old_tile) found->stamp = new_tile;
+    }
     return built;
 }
 
@@ -1337,12 +1368,15 @@ std::vector<d2d::drlg::Area> areas_of(const d2d::drlg::BuiltRoom& room) {
 // time rooms come up, where game.exe lays only the new ones: the same
 // result (rooms laid later never change earlier ones), only slower; not a
 // fidelity gap. Lay one at a time (level_room_tiles' state kept) if it hitches.
-void relevel(Level& level, const std::vector<std::size_t>& came_up, const GameData* game_data, Spawning* spawning) {
+// The levels next door whose tiles this lay re-picked differently from
+// before (their LevelState::repicked, from this level): relevel lays them again.
+static std::vector<const Level*> lay_again(Level& level, const std::vector<std::size_t>& came_up, const GameData* game_data, Spawning* spawning) {
     const bool camp = level.rooms.empty();               // the camp's 8x8 rooms (lay_camp_picks), room_rects indices
     const auto& made = camp ? level.preset_split : level.rooms;
-    if (!level.assets || made.empty()) return;
+    if (!level.assets || made.empty()) return {};
     std::vector<std::size_t> outside_steps;
-    auto outside = game_data && spawning ? camp_rooms(*game_data, *spawning, level, outside_steps) : std::vector<d2d::drlg::BuiltRoom>{};
+    std::vector<Level::Near> origins;                    // whose each room in `outside` is
+    auto outside = game_data && spawning ? camp_rooms(*game_data, *spawning, level, outside_steps, origins) : std::vector<d2d::drlg::BuiltRoom>{};
     const std::size_t count = made.size();
     std::vector<std::size_t> order;                      // list indices: the list is newest first
     std::vector<bool> taken(count);
@@ -1372,11 +1406,38 @@ void relevel(Level& level, const std::vector<std::size_t>& came_up, const GameDa
             if (client == order) client.clear();
         }
     if (outside.empty() && up_count == level.laid_up && client == level.drawn_laid
-        && (order == level.laid || (level.laid.empty() && std::ranges::is_sorted(order) && order.size() == count))) return;
+        && (order == level.laid || (level.laid.empty() && std::ranges::is_sorted(order) && order.size() == count))) return {};
     const auto start_ms = d2d::log::ms();
     std::vector<std::string> notes;
     auto client_outside = client.empty() ? std::vector<d2d::drlg::BuiltRoom>{} : outside;   // the next door's rooms don't hang on this level's lay
-    const auto built = lay_tiles(level, made, order, notes, std::move(outside), up_count, come_up_steps);
+    const std::map<const Level*, std::vector<Spawning::Repick>>* repicked = nullptr;   // ours the rooms next door re-picked
+    if (spawning)
+        if (const auto state = spawning->levels.find(&level); state != spawning->levels.end()) repicked = &state->second.repicked;
+    const auto built = lay_tiles(level, made, order, notes, std::move(outside), up_count, come_up_steps, repicked);
+    // Theirs our rooms re-picked (a share whose owner is a room next door,
+    // FUN_0066e740 -> FUN_0066d820 on that room's seed and DT1s): one tile,
+    // so that level's cell changes too.
+    std::vector<const Level*> stale;
+    if (spawning) {
+        std::map<const Level*, std::vector<Spawning::Repick>> theirs;
+        for (const auto& origin : origins)
+            if (origin.level) theirs[origin.level];       // each level next door: none now clears what it had from us
+        for (std::size_t room = 0; room < count && room < built.size(); ++room)
+            for (const auto& share : built[room].shares) {
+                if (share.owner < int(count) || std::size_t(share.owner) - count >= origins.size()) continue;
+                if (share.old_file == share.file && share.old_index == share.index) continue;
+                const auto& origin = origins[std::size_t(share.owner) - count];
+                if (!origin.level) continue;
+                const auto& tile = built[std::size_t(share.owner)].tiles[std::size_t(share.tile)];
+                theirs[origin.level].push_back({ tile.x - origin.dx, tile.y - origin.dy, tile.layer, tile.orient, tile.word,
+                                                 share.old_file, share.old_index, share.file, share.index, built[room].step });
+            }
+        for (auto& [next, list] : theirs) {
+            std::ranges::stable_sort(list, {}, &Spawning::Repick::step);
+            auto& kept = spawning->levels[next].repicked[&level];
+            if (kept != list) { kept = std::move(list); stale.push_back(next); }
+        }
+    }
     if (camp && spawning) {
         auto& state = spawning->levels[&level];
         if (state.room_seeds.size() < count) state.room_seeds.resize(count);
@@ -1414,7 +1475,7 @@ void relevel(Level& level, const std::vector<std::size_t>& came_up, const GameDa
         auto server_picks = std::move(level.picks);
         auto server_patches = std::move(level.patches);
         std::vector<std::string> client_notes;
-        lay_tiles(level, made, client, client_notes, std::move(client_outside), up_count, come_up_steps);
+        lay_tiles(level, made, client, client_notes, std::move(client_outside), up_count, come_up_steps, repicked);
         level.drawn = std::exchange(level.picks, std::move(server_picks));
         level.patches = std::move(server_patches);
     }
@@ -1425,6 +1486,14 @@ void relevel(Level& level, const std::vector<std::size_t>& came_up, const GameDa
     level.laid_up = up_count;
     stamp_footprints(level);
     d2d::log::info("  {}: rooms laid again ({} ms)", level.name, d2d::log::ms() - start_ms);
+    return stale;
+}
+
+void relevel(Level& level, const std::vector<std::size_t>& came_up, const GameData* game_data, Spawning* spawning) {
+    // A level next door laid again for what this one re-picked: its own re-picks of ours don't depend on
+    // our picks (camp_rooms lays ours from our seeds), so once is enough.
+    for (const Level* next : lay_again(level, came_up, game_data, spawning))
+        if (spawning) static_cast<void>(lay_again(const_cast<Level&>(*next), spawning->levels[next].order, game_data, spawning));   // GameData owns its levels mutable
 }
 
 // A preset level's (no generated rooms: the towns) rooms laid as game.exe

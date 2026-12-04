@@ -30,6 +30,10 @@
 #include <utility>
 #include <vector>
 
+namespace d2d::drlg {
+struct Dt1File;
+}  // namespace d2d::drlg
+
 namespace d2d::game {
 
 struct Level;
@@ -46,6 +50,19 @@ struct GroupRoom { std::uint32_t pre = 0, post = 0, rgn = 0; std::vector<std::ar
 // (the object seed, sunitproxy, quests) before the first room rolls on it.
 struct ObjectRooms;                                     // objgroups.cpp
 struct Spawning {
+    // A level's tile that a later room of the level next door re-picked (FUN_0066e740 -> FUN_0066d820, on
+    // the owner room's seed and DT1s): its cell (level-relative), layer, orientation after the merge, word,
+    // the tile before and after (the owner level's DT1s), and the step (room_order) of the room that re-picked it.
+    struct Repick {
+        int x, y, layer, orient;
+        std::uint32_t word;
+        const d2d::drlg::Dt1File* old_file;
+        int old_index;
+        const d2d::drlg::Dt1File* file;
+        int index;
+        std::size_t step;
+        bool operator==(const Repick&) const = default;
+    };
     struct LevelState {
         std::vector<d2d::rules::Spawn> spawns;             // every spawn so far, level-relative subtiles
         std::vector<int> spawn_slots;                      // by `spawns` index: where it landed in the level's monster list, -1 none
@@ -71,6 +88,8 @@ struct Spawning {
         // Gold piles its gold placeholders made (InitFn 28, FUN_00559300), not yet
         // on the floor: level subtile x, y and the coins. World::drop_new_gold takes them.
         std::vector<std::array<int, 3>> gold;
+        // Its tiles a room next door re-picked (relevel: that level's lay), by the level whose room did.
+        std::map<const Level*, std::vector<Repick>> repicked;
     };
     int difficulty = 0;
     d2d::rules::Rng game;

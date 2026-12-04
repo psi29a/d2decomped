@@ -133,6 +133,15 @@ in its `LevelState` when that room comes up, so the unchanged `keep_camp_seeds` 
 `tools/emu/camp_cross_order.py 1-4 --mutation-check` compares every camp room1 seed after every
 Blood Moor room came up first; reversing the two levels is the rejected mutation.
 
-Not done: when a next-door room comes up later and re-picks a tile owned by an earlier room, d2d's
-temporary `BuiltRoom` copy records that re-pick but does not patch it back into the earlier level's
-`Level::picks`.
+A next-door room that comes up later and re-picks a tile an earlier room of the other level owns
+(FUN_0066e740 -> FUN_0066d820, on the owner room's seed and DT1s) changes the one tile both levels
+hold, and the owner level's grid takes the patch if the room it lies in was up (FUN_0064c860).
+`relevel` gathers those re-picks from its lay (a share whose owner is an outside room, `camp_rooms`'
+`origins` naming its level) into the owner level's `LevelState::repicked`, and lays that level again
+when the list changed; `lay_tiles` draws each re-picked tile there and patches its grid, or stamps the
+new tile if its room came up after (`test_next_door_repick`). The camp's rooms are laid next door
+without its DT1s, so a re-pick of a camp tile isn't made. In 1.14d's levels none happens: every
+level pair next door, both orders, game seed 0x1234, and the pairs with a cross-level share
+(Monastery Gate / Outer Cloister, Outer Cloister / Barracks, Inner Cloister / Cathedral, the camp /
+Blood Moor) over 59 more seeds (multiples of 7919), 2026-12-04, have no cross-level share whose
+orientation merges or whose tile is blank: the shared edges keep their tile.
