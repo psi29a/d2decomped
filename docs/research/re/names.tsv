@@ -244,6 +244,7 @@ address	name	evidence
 00430840	sevt_pick_sorceress	stdcall ret 0x4: one stack argument, a record pointer; passes the record's +0xc field in ECX, the class index 1 in EDX and the ids 0xfaa (name) and 0x140b (description) to FUN_004307a0, then returns 1 (MOV EAX,[EBP+0x8]; MOV ECX,[EAX+0xc]; PUSH 0x140b; PUSH 0xfaa; MOV EDX,1; CALL). No callers in the image (XrefsTo: 0) (sevt-cpp.md)
 00430920	sevt_pick_necromancer	stdcall ret 0x4, the same shape as FUN_00430840 with the class index 2 and the ids 0xfa9 (name) and 0x1409 (description). No callers in the image (XrefsTo: 0) (sevt-cpp.md)
 00430950	sevt_pick_barbarian	stdcall ret 0x4, the same shape with the class index 4 and the ids 0xfa7 (name) and 0x140a (description). No callers in the image (XrefsTo: 0) (sevt-cpp.md)
+00430980	sevt_pick_paladin	stdcall ret 0x4, the same shape with the class index 3 and the ids 0xfa8 (name) and 0x140c (description). No callers in the image (XrefsTo: 0) (sevt-cpp.md)
 00430b40	realm_count	Returns DAT_0077998c, the realm list's length. Callers FUN_004369f0, FUN_0043a0d0, the character screen FUN_0043b080 (src-frontier.md)
 00430b50	realm_name	Fastcall index: the first string of realm entry 0x779988[index] (an entry must exist) (src-frontier.md)
 00431870	cinematic_play	FUN_0042f480, FUN_0042f3f0, FUN_004317d0; with video on (FUN_004f9050) and FUN_0040eb10 0, FUN_0042fd10, the cutscene setup (d2d_renderer_cutscene_setup) and FUN_004f9060(1); then FUN_004317d0 and ... (src-frontier.md)

@@ -25,9 +25,10 @@ descriptive, chosen by the agent that traced them, not game symbols.
 | `FUN_0042fa20` | `sevt_connect_aborted_set` | No arguments, no frame, no lock: `MOV dword ptr [0x0077932c],0; RET`; zeroes the global that `FUN_0042fa30` reads. One call site: `0x43bfb0` inside `FUN_0043bf60` | no counterpart |
 | `FUN_0042fa30` | `sevt_connect_aborted_get` | No arguments, no frame, no lock: `MOV EAX,[0x0077932c]; RET`; returns the dword at `0x77932c`. Two call sites: `0x43b85f` (the `ret 4` routine at `0x43b850`, which tests the result with `TEST EAX,EAX; JNE`) and `0x43c053` (inside `FUN_0043bf60`) | no counterpart |
 | `FUN_004303e0` | `sevt_is_cr_lf` | stdcall `ret 0x4`: one stack argument read as a 16-bit word (`MOV AX,[EBP+0x8]`); returns 1 when it is 0x0d or 0x0a (`CMP AX,0xd; JE`; `CMP AX,0xa; JE`; the targets do `MOV AL,1`), else `XOR AL,AL`. Only AL is written, so the rest of EAX is not defined by the function. No callers in the image (XrefsTo: 0) | no counterpart |
-| `FUN_00430840` | `sevt_pick_sorceress` | stdcall `ret 0x4`: one stack argument (the record), a pointer. `MOV EAX,[EBP+0x8]; MOV ECX,[EAX+0xc]; PUSH 0x140b; PUSH 0xfaa; MOV EDX,0x1; CALL 0x4307a0; MOV EAX,1`. Passes the class index 1, the record's `+0xc` field in ECX, the name id 0xfaa and the description id 0x140b to `FUN_004307a0`, then returns 1. Eleven instructions, 38 bytes: `PUSH EBP; MOV EBP,ESP; MOV EAX,[EBP+0x8]; MOV ECX,[EAX+0xc]; PUSH 0x140b; PUSH 0xfaa; MOV EDX,0x1; CALL 0x4307a0; MOV EAX,1; POP EBP; RET 0x4`.  No callers in the image (XrefsTo: 0) | no counterpart |
+| `FUN_00430840` | `sevt_pick_sorceress` | stdcall `ret 0x4`: one stack argument (the record), a pointer. `MOV EAX,[EBP+0x8]; MOV ECX,[EAX+0xc]; PUSH 0x140b; PUSH 0xfaa; MOV EDX,0x1; CALL 0x4307a0; MOV EAX,1`. Passes the class index 1, the record's `+0xc` field in ECX, the name id 0xfaa and the description id 0x140b to `FUN_004307a0`, then returns 1. Its 38 bytes differ from `FUN_00430920`'s in five byte positions: one byte of each pushed id, one byte of the EDX immediate, and two bytes of the `CALL`'s relative offset. No callers in the image (XrefsTo: 0) | no counterpart |
 | `FUN_00430920` | `sevt_pick_necromancer` | stdcall `ret 0x4`, the same shape as `FUN_00430840` with the class index 2, the name id 0xfa9 and the description id 0x1409. No callers in the image (XrefsTo: 0) | no counterpart |
 | `FUN_00430950` | `sevt_pick_barbarian` | stdcall `ret 0x4`, the same shape with the class index 4, the name id 0xfa7 and the description id 0x140a. No callers in the image (XrefsTo: 0) | no counterpart |
+| `FUN_00430980` | `sevt_pick_paladin` | stdcall `ret 0x4`, the same shape with the class index 3, the name id 0xfa8 and the description id 0x140c. No callers in the image (XrefsTo: 0) | no counterpart |
 
 ## `FUN_00426ae0` (`sevt_arg_or_ecx4`)
 
@@ -178,35 +179,44 @@ without high bits) are what make the `wrong_cr`, `wrong_lf`, `always_one` and
 `always_zero` mutants catchable, since those constants are rare in random
 words.
 
-## `FUN_00430840`, `FUN_00430920`, `FUN_00430950` (three class picks)
+## `FUN_00430840`, `FUN_00430920`, `FUN_00430950`, `FUN_00430980` (the four class picks)
 
-Eleven instructions, 38 bytes: `PUSH EBP; MOV EBP,ESP; MOV EAX,[EBP+0x8];
-MOV ECX,[EAX+0xc]; PUSH 0x140b; PUSH 0xfaa; MOV EDX,0x1; CALL 0x4307a0;
-MOV EAX,1; POP EBP; RET 0x4`.  The stack argument is a record pointer.  The
-dword at its `+0xc` goes to the callee in ECX, the class index 1 goes in EDX,
-and the two TBL ids are pushed as the callee's two stack arguments (the
-description id 0x140b first, so it is the higher one on the stack).  The
-function then sets EAX to 1 and returns, dropping whatever the callee
-returned.
+Eleven instructions, 38 bytes each, and the same eleven in the same order:
+`PUSH EBP; MOV EBP,ESP; MOV EAX,[EBP+0x8]; MOV ECX,[EAX+0xc]; PUSH desc_id;
+PUSH name_id; MOV EDX, class; CALL 0x4307a0; MOV EAX,1; POP EBP; RET 0x4`.  The
+stack argument is a record pointer; the dword at its `+0xc` goes to the callee in
+ECX, the class index goes in EDX, and the two TBL ids are pushed as the callee's
+two stack arguments (the description id first, so it is the higher one on the
+stack).  Each function then sets EAX to 1 and returns, dropping whatever the
+callee returned.
+
+The four differ in three constants.  Byte for byte, `FUN_00430920`,
+`FUN_00430950` and `FUN_00430980` differ from `FUN_00430840` in five of the 38
+byte positions: one byte of the first `PUSH` immediate (+0x0a), one byte of the
+second (+0x0f), one byte of the `MOV EDX` immediate (+0x14), and two bytes of
+the `CALL`'s relative offset (+0x19, +0x1a).  The `CALL` target is `0x4307a0`
+in each; the relative offset changes because the functions sit at different
+addresses.
+
+| Function | Class in EDX | Name id | Description id |
+|---|---|---|---|
+| `FUN_00430840` | 1 | 0xfaa | 0x140b |
+| `FUN_00430920` | 2 | 0xfa9 | 0x1409 |
+| `FUN_00430950` | 4 | 0xfa7 | 0x140a |
+| `FUN_00430980` | 3 | 0xfa8 | 0x140c |
 
 The callee `FUN_004307a0` (151 bytes, `ret 0x8`) is the character-creation
 class pick of `char-create-table.md` "The class under the mouse": it runs only
 while `0x70cb80` is -1, writes two text-box records, and stores the class index
-at `0x708d0c`.  The pairs 0xfaa / 0x140b, 0xfa9 / 0x1409 and 0xfa7 / 0x140a are the ones that
-doc lists for the Sorceress, the Necromancer and the Barbarian, so the names
-are that doc's class names with `sevt_pick_` in front.
+at `0x708d0c`.  The class index and the two ids above match the pairs that doc
+lists for the Sorceress (0xfaa / 0x140b), the Necromancer (0xfa9 / 0x1409),
+the Barbarian (0xfa7 / 0x140a) and the Paladin (0xfa8 / 0x140c), so the four
+names are that doc's class names with `sevt_pick_` in front.
 
-The oracle hooks `0x4307a0` and logs the four arguments it receives, then
-checks the wrapper's EAX.  The hook answers a random value per case, which the
-wrapper discards.  Its fixed cases put a value at the record's `+0xc`, 0 there,
-and the values of the guard dwords the oracle writes at `+0`, `+4` and `+8`; a
-random dword is rarely 0, so the zero case is what the `wrong_field` mutant
-needs.  Five mutants are planted (`wrong_field`, `wrong_name_id`,
-`wrong_desc_id`, `wrong_class`, `always_one`) and each is caught.
-
-`FUN_00430920` and `FUN_00430950` are the same eleven instructions with the
-class index 2 and the ids 0xfa9 / 0x1409, and the class index 4 and the ids
-0xfa7 / 0x140a.  Byte for byte each differs from `FUN_00430840` in five of the
-38 byte positions: one byte of each pushed id, one byte of the `MOV EDX`
-immediate, and two bytes of the `CALL`'s relative offset (the target is
-`0x4307a0` in each).
+The oracle hooks `0x4307a0` and logs the four arguments it receives, then checks
+the wrapper's EAX.  The hook answers a random value per case, which the wrapper
+discards.  Its fixed cases put a value at the record's `+0xc`, 0 there, and the
+values of the guard dwords the oracle writes at `+0`, `+4` and `+8`; a random
+dword is rarely 0, so the zero case is what the `wrong_field` mutant needs.
+Five mutants are planted per function (`wrong_field`, `wrong_name_id`,
+`wrong_desc_id`, `wrong_class`, `always_one`) and each one is caught.
