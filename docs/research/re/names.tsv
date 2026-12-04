@@ -50,6 +50,7 @@ address	name	evidence
 00410700	log_record_value	Cdecl: with the first argument 0 it reports the internal error of line 0x162 (FUN_00408090, FUN_00408a60) and exits -1 (FUN_00681e09); otherwise FUN_00410340 with ECX 0x6cc837, EDX 0, EAX that argument and the stack words 0, the argument, &[EBP+0xc]. 0 callers (log-record.md)
 00410b10	bits_set	ORs byte arg1[n >> 3] with the mask table 0x6ce268[n & 7]
 00410b50	bits_clear	ANDs byte arg1[n >> 3] with the mask table 0x6ce2e8[n & 7]
+00410b70	bits_toggle	XORs byte arg1[n >> 3] with the mask table 0x6ce268[n & 7] and returns that mask; ret 8, no caller (bit-ops.md)
 00410e40	bitreader_init	(reader, buffer, bytes): +0 buffer, +4 bit length (bytes * 8), +8 / +0xc / +0x10 zeroed; a null reader exits with assert id 0x13c
 00410e90	bitreader_bytes_used	reader +8, plus 1 when +0xc is nonzero (a partly read byte counts); FUN_0062e430 returns it
 00410f60	bits_read	(reader, n): reads n bits LSB-first (masks 0x6ce38c, 0x6ce368), byte by byte; reading past the end (+8 bytes × 8 vs +4 bits) sets the overflow flag +0x10 and returns what was there. Callers FUN_00411020, FUN_00411030 (unnamed-frontier.md)
