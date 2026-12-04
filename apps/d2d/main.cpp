@@ -2110,7 +2110,10 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                             std::memory_order_relaxed);
         pace_frame(frame_start_ns, frame_budget(win.window));
     }
-    if (screen == Screen::InGame) session.save();   // quitting from the game saves it
+    if (screen == Screen::InGame) {   // quitting from the game saves it, and ends it as leaving does (FUN_00453de0)
+        session.save();
+        session.game_ended();
+    }
     if (session.net_game) { session.net_game->leave(); write_save_back(); }   // a joined game: leave the host (0x69), don't just drop it
     // Shut the watchdog down cleanly so it doesn't outlive SDL_Quit()
     // and touch stale pointers.
