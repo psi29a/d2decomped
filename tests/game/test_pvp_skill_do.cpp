@@ -17,6 +17,8 @@
 #include <gamedata.hpp>
 #include <gamedata_load.hpp>
 #include <hit_records.hpp>
+#include <level.hpp>
+#include <level_ids.hpp>
 #include <player_relations.hpp>
 #include <points.hpp>
 #include <rules.hpp>
@@ -32,6 +34,7 @@
 #include <exception>
 #include <filesystem>
 #include <utility>
+#include <vector>
 
 namespace filesystem = std::filesystem;
 using namespace d2d::game;
@@ -158,6 +161,7 @@ int main() try {
     knock_side[0].fighter = struck.player_combat;
     world.fight.hurt_side(knock_side, 4000);
     assert(struck.knock && (*struck.knock)[2] > (*struck.knock)[0]);   // away from the attacker, east of it
+
     std::printf("pvp skill do ok\n");
     return 0;
 } catch (const std::exception& error) {
