@@ -110,6 +110,27 @@ int main() try {
         return 1;
     }
     std::printf("OK: thorns (0x4021) hurt the striker with no get-hit\n");
+    // The flat thorns are a physical record through the striker's resistance (FUN_005bf670 -> FUN_0057c1e0):
+    // at 50 % physical resistance, 100 of the 200.
+    {
+        monster_row.diff[0].res[0] = 50;
+        std::vector<Monster> hard{ made };
+        auto& stone = hard[0];
+        stone.stats.hit_points = stone.hit_points = 400;
+        stone.max_life_frac = stone.life_frac = 0;
+        set_mode(data, stone, "A1", 0);
+        std::array<Foe, 1> thorny{};
+        thorny[0].x = 11.f; thorny[0].y = 10.f;
+        thorny[0].fighter.thorns = 200;
+        for (std::uint32_t frame = 1; frame <= 1000 && thorny[0].hits == 0; ++frame)
+            monster_update(data, here, stone, thorny, thorns_rng, frame * 40, 0.04f, crowd, missiles, hard);
+        monster_row.diff[0].res[0] = 0;
+        if (thorny[0].hits < 1 || stone.hit_points != 300) {
+            std::printf("FAIL: thorns through 50 %% resistance: hits %d life %d\n", thorny[0].hits, stone.hit_points);
+            return 1;
+        }
+        std::printf("OK: the flat thorns take the striker's physical resistance\n");
+    }
     // Thorns' percent (FUN_005d10c0): its own record of the hit's physical (+8) only, not its fire.
     {
         std::vector<Monster> burning{ made };
