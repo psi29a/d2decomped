@@ -82,7 +82,7 @@ std::optional<NpcAct> npc_heed(NpcBrain& brain, int x, int y, const NpcVisitor& 
 // MonStats row `class_id`, `modes` its MonStats2 mode bits (1 << 8 S1 ...),
 // `current` its mode now, `visitor` the player it heeds. Draws only on its
 // unit seed (+0x20). The classes FUN_005e7130 singles out (Cain 5, Ormus,
-// Alkor, Jerhyn, Larzuk's 0x200) are none of Act 1.
+// Alkor, Jerhyn, Anya 0x200) are none of Act 1.
 // `towner`: MonAI Towner (FUN_005e7540, Lut Gholein's townsfolk and
 // guards): the same home, commands and wander, no visitor, stand 12.
 // `linger_walks`: the count of linger walks (0x88cadc, one for every NPC,

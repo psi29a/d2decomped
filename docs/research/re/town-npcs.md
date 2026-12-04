@@ -69,7 +69,7 @@ AI control +0x20 is a circular list of commands, found by type
 1. FUN_005e6800: command 10 with no home yet: home = the unit's spot,
    stand 20 (FUN_005de080: the next think 20 frames on).
 2. Classes 0x109, 0x200, 0xff, 0xc9, 0xfe have their own steps first
-   (Cain in Act 5, Larzuk, Ormus, Jerhyn, Alkor): none in Act 1.
+   (Cain in Act 5, Anya, Ormus, Jerhyn, Alkor): none in Act 1.
    - 0x109 (Cain, A1Q4): `Q04_GetCainPortalCoordinates`; over 2 off, walk
      there; else `Q04_SetTristramActiveFlag`.
    - 0x200 (A5Q4): `Q34_NpcSpawnPortalInAct5`, then falls through to the
