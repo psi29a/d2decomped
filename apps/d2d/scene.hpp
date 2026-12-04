@@ -3,6 +3,7 @@
 #pragma once
 
 #include "common.hpp"
+#include "input/keyconfig.hpp"
 
 #include <blend.hpp>
 #include <cof.hpp>
@@ -43,6 +44,7 @@ struct Scene : GameData {
     // load_scene builds one in place from the tables (emplace): a constructor,
     // as Coverity's front end can't parse aggregate init through construct_at.
     explicit Scene(GameData&& tables) : GameData(std::move(tables)) {}
+    keys::Table default_keys = keys::defaults();
     d2d::palette::Palette pal;                // Sky — title/credits palette
     d2d::palette::Palette charselect_pal;     // fechar — char-select/create palette
     d2d::palette::Pl2     sky_pl2;            // Sky PL2 (title logo additive)
