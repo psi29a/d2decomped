@@ -48,6 +48,8 @@ inline std::u16string text_units(std::string_view text) {
     return units;
 }
 
+// One unit as game.exe writes it (FUN_00526190, its table at 0x7309b8): one
+// byte under 0x80, two under 0x800, else three (tools/emu/utf8_encode.py).
 inline void append_unit(std::string& text, char16_t unit) {
     if (unit < 0x80) {
         text.push_back(char(unit));
