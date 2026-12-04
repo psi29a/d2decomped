@@ -492,7 +492,7 @@ int absorb_blows(std::span<StruckBlow> blows, int& pool, bool elemental) {
             std::int64_t total = blow_total(blow);
             for (const int type : { 0, 2, 1 }) {   // fire, cold, lightning
                 auto& part = blow.parts[std::size_t(type)];
-                const int field = part.raw * 256;
+                const int field = part.raw * 256 + part.moved;   // the record's field: the roll and what a missile moved in
                 const int cut = cyclone_take(pool, field);
                 if (cut <= 0) continue;
                 const int fine = elemental_fine(field - cut, blow.mdr * 256, part.res, true, part.abs_pct, part.abs_flat);
@@ -681,7 +681,7 @@ void energy_shield_blows(std::span<StruckBlow> blows, EnergyShield& shield) {
             auto& part = blow.parts[std::size_t(type)];
             if (part.raw <= 0) continue;
             accounted += part_fine(part);
-            const int field = part.raw * 256;
+            const int field = part.raw * 256 + part.moved;
             const int cut = shield.take(field);
             if (cut <= 0) continue;
             const int fine = elemental_fine(field - cut, blow.mdr * 256, part.res, true, part.abs_pct, part.abs_flat);
@@ -1414,6 +1414,13 @@ Taken monster_blow(const Fighter& defender, int dlvl, Motion motion, const MonSt
     int low = second_attack ? attacker.a2_min : attacker.a1_min, high = second_attack ? attacker.a2_max : attacker.a1_max;
     if (!missile && !exact) { low = std::max(low, 1); high = std::max(high, low + 1); }   // min at least 1, max at least min + 1: an empty range still draws
     taken.raw = exact ? low * 256 : low * 256 + rolled((high - low) * 256);
+    // A shot's damage function 1 on the rolled record (FUN_005adf10 runs it after FUN_005a89a0, before FUN_0057c1e0).
+    std::array<int, 5> moved_fine{};
+    if (missile && attacker.move_pct > 0 && attacker.move_type >= 0 && attacker.move_type < 5 && attacker.move_type != 3) {
+        const int moved = moved_physical(taken.raw, attacker.move_pct);
+        taken.raw -= moved;
+        moved_fine[std::size_t(attacker.move_type)] = moved;
+    }
     // FUN_0057c060 (0x57c060), the attacker / defender pair's percent: a prime
     // evil (MonStats +0xc & 0x80) on a player's pet (unit +0xc4 bit 31), 200
     // a hireling, else 400. FUN_0057c1e0 takes each damage field above 0 to
@@ -1455,11 +1462,14 @@ Taken monster_blow(const Fighter& defender, int dlvl, Motion motion, const MonSt
     for (const int type : { 0, 1, 2, 4 }) {
         if (pair_pct != 100) taken.element_raw[std::size_t(type)] = pair_scaled(taken.element_raw[std::size_t(type)] * 256) >> 8;   // 200 / 400: whole points stay whole
         const int roll = taken.element_raw[std::size_t(type)];
-        if (roll <= 0) continue;
-        const int fine = elemental_fine(roll * 256, defender.mdr * 256, type != 4 ? defender.res[std::size_t(type)] : defender.res_magic, true,
+        const int moved = pair_scaled(moved_fine[std::size_t(type)]);
+        if (roll <= 0 && moved <= 0) continue;
+        const int field = std::max(roll, 0) * 256 + moved;
+        taken.element_moved[std::size_t(type)] = moved;
+        const int fine = elemental_fine(field, defender.mdr * 256, type != 4 ? defender.res[std::size_t(type)] : defender.res_magic, true,
                                         defender.absorb_pct[std::size_t(type)], defender.absorb_flat[std::size_t(type)]);
         taken.element_fine[std::size_t(type)] = fine;
-        taken.element_took[std::size_t(type)] = elemental_took(roll * 256, defender.mdr * 256, type != 4 ? defender.res[std::size_t(type)] : defender.res_magic, true,
+        taken.element_took[std::size_t(type)] = elemental_took(field, defender.mdr * 256, type != 4 ? defender.res[std::size_t(type)] : defender.res_magic, true,
                                                                defender.absorb_pct[std::size_t(type)], defender.absorb_flat[std::size_t(type)]);
         taken.element_dealt[std::size_t(type)] = std::max(fine, 0) >> 8;
         if (type != 4) taken.elemental += taken.element_dealt[std::size_t(type)];
