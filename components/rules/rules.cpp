@@ -411,7 +411,8 @@ int charges_repair_cost(const Tables& tables, const d2d::d2s::Item& item) {
 
 // game.exe lists a stat's entries with FUN_006261d0, which reads only a
 // list with the expanded flag 0x80000000 (tools/emu/stats_unit_list.py);
-// d2d keeps every prop, so it has no such gate.
+// d2d keeps every prop, so it has no such gate. The walk itself is
+// FUN_00626110's: every entry whose stat id (key >> 16) is the one asked.
 bool recharge(d2d::d2s::Item& item) {
     bool any = false;
     for (auto& prop : item.props)
@@ -1783,6 +1784,7 @@ d2d::d2s::Item roll_item(const Tables& tables, const std::string& code, int ilvl
     if (found != tables.item_base.end() && unit_seed) {
         const auto& base = found->second;
         auto& seed = *unit_seed;
+        // minstack: Items +0xe4 (FUN_006296f0 -> FUN_006296b0).
         auto stack = [&](int bound) { item.quantity = std::max(base.min_stack + seed(bound - base.min_stack), 1); };
         auto durability = [&] {
             item.durability = std::min(seed(base.durability >> 1) + (base.durability >> 1), 255);
@@ -1801,6 +1803,8 @@ d2d::d2s::Item roll_item(const Tables& tables, const std::string& code, int ilvl
     const ItemType* item_type = type_found != tables.types.end() ? &type_found->second : nullptr;
     const int kind = info ? info->kind : 0;                // 1 armor, 2 weapon
     const std::uint32_t start = rng.low;                   // data+0x10 (FUN_00627df0): the socket count
+    // The picture (FUN_00557a70's steps, inline in FUN_00557ab0): VarInvGfx, ItemTypes +0x23 (FUN_0062e8d0),
+    // drawn off the unit seed (FUN_00472280) into item data +0x49 (FUN_00628420).
     if (unit_seed && item_type && item_type->var_inv_gfx > 0) item.picture = (*unit_seed)(item_type->var_inv_gfx);
     auto stat_total = [&](int stat) {
         int total = 0;
