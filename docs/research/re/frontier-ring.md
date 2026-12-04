@@ -225,6 +225,7 @@ caller of `app_mode_run`) reads it.
 | `FUN_004fc960` | `textbox_destroy` | D2WinTextBox.cpp: asserts a control (line 0xcb) of type 4 (0xcc); destroys its scrollbar `+0x90` when set (`FUN_00507ee0`), `FUN_004fb6a0`, then `FUN_004f9310`. Caller `FUN_004f95c0` | not compared |
 | `FUN_004fd0f0` | `control_destroy_4fd0f0` | `FUN_004f9310(ECX)`. Caller `FUN_004f95c0` | not compared |
 | `FUN_004fd100` | `control_destroy_4fd100` | `FUN_004f9310(ECX)`. Caller `FUN_004f95c0` | not compared |
+| `FUN_004fd170` | `control_set_state5` | Stdcall `ret 8`: requires the dword at `[p]` to be exactly 2, then stores the dword 5 at `[p+0x44]` and returns 1; any other value asserts in `DAT_0x6cc837` at line 0x9d followed by the fatal exit, with no write. The second stack argument (constant 3) is never read | not compared |
 | `FUN_004fd820` | `control_destroy_4fd820` | `FUN_004f9310(ECX)`. Caller `FUN_004f95c0` | not compared |
 | `FUN_004fdaa0` | `control_destroy_type1` | Asserts a control (line 0x6e) of type 1 (0x70), then `FUN_004f9310`. Caller `FUN_004f95c0` | not compared |
 
