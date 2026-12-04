@@ -1,17 +1,20 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Verify FUN_00514cd0 (master_volume_set) and FUN_00514d30 (positional_bias_set)
-in stock game.exe 1.14d.
+"""Verify the fastcall setter family FUN_00514cd0 (master_volume_set),
+FUN_00514d30 (positional_bias_set) and FUN_00514d60 (npc_speech_set) in stock
+game.exe 1.14d.
 
     cd tools/emu && .venv/bin/python sound_settings_save.py --exe /path/to/game.exe --mutation-check
 
 # gaps-runs: 00514cd0
 # gaps-runs: 00514d30
+# gaps-runs: 00514d60
 
-FUN_00514cd0 and FUN_00514d30 are byte-identical apart from the value name they
-pass and the global they store into (Master Volume -> DAT_0x8817b0, Positional
-Bias -> DAT_0x8817b8); neither has any caller (XrefsTo 0, pointer byte scan 0;
-measured 2026-12-04). The twin family ends with FUN_00514d60 (npc_speech_set),
-which this file extends next.
+The three are byte-identical apart from the value name they pass and the global
+they store into (Master Volume -> DAT_0x8817b0, Positional Bias -> DAT_0x8817b8,
+NPC Speech -> DAT_0x8817bc). The first two have no caller; FUN_00514d60's only
+one is FUN_0047cef0 at 0x47cef9, which afterwards reads [param+0x124],
+the same field sound_state_enabled / sound_state_exact check (measured
+2026-12-04).
 
 FUN_00514cd0 is a fastcall setter. It takes the value in ECX, pushes that
 dword together with flags 0, "Master Volume" and "Diablo II", calls the
@@ -45,10 +48,11 @@ from unicorn.x86_const import UC_X86_REG_EIP
 GAME_SHA256 = "631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf"
 WRITER = 0x4150E0
 
-# (function address, registry value name, global address); the twin family
-# adds one entry per function as it gets traced
+# (function address, registry value name, global address); this file covers the
+# whole twin family
 SETTINGS = ((0x514CD0, "Master Volume", 0x8817B0),
-            (0x514D30, "Positional Bias", 0x8817B8))
+            (0x514D30, "Positional Bias", 0x8817B8),
+            (0x514D60, "NPC Speech", 0x8817BC))
 
 GUARD = 8                       # guard bytes on each side of the audio globals
 WINDOW_START = 0x8817AC - GUARD
