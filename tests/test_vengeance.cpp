@@ -4,8 +4,10 @@
 // (`weapon wield s21 s22 s23 s24 fire cold ltng m329 m330 m331 low high`) and prints each with
 // `| fire cold lightning low high`: rules::vengeance_base on stats 21 / 22 (23 / 24 when armed and two-handed)
 // and the seed, then each element's rules::vengeance_pct of it (MulDiv). Without arguments: a few typed-in numbers, and a
-// player_blow whose elements are of that base, not of the physical.
+// player_blow whose elements are of that base, not of the physical. `--vengeance-chill` reads tools/emu/vengeance_chill.py's
+// cases (`share elen cold_min cold_max cold_len srcdam`) and prints each with `| length` (rules::vengeance_chill_length).
 
+#include <case_input.hpp>
 #include <combat.hpp>
 #include <points.hpp>
 #include <rules.hpp>
@@ -43,6 +45,25 @@ int vengeance_cases() {
     return 0;
 }
 
+int chill_cases() {
+    std::string line;
+    while (std::getline(std::cin, line)) {
+        if (line.empty()) continue;
+        std::istringstream fields(line);
+        int share = 0, elen = 0, cold_min = 0, cold_max = 0, cold_len = 0, srcdam = 0;
+        using d2d::test::read_in;   // bounded so the shift and the SrcDam product stay in an int
+        if (!read_in(fields, share, -(1 << 27), 1 << 27) || !read_in(fields, elen, -0x10000, 0x10000) || !read_in(fields, cold_min, -0x10000, 0x10000)
+            || !read_in(fields, cold_max, -0x10000, 0x10000) || !read_in(fields, cold_len, -0x10000, 0x10000) || !read_in(fields, srcdam, 1, 255)) {
+            std::fprintf(stderr, "malformed case: %s\n", line.c_str());
+            return 1;
+        }
+        // The gear's cold (min == max: no draw) joins the share in 256ths as player_blow adds it.
+        const int cold_fine = share + (cold_min > 0 ? cold_min << 8 : 0);
+        std::printf("%s | %d\n", line.c_str(), d2d::rules::vengeance_chill_length(elen, cold_fine, cold_len, srcdam));
+    }
+    return 0;
+}
+
 int checks() {
     using d2d::rules::vengeance_base;
     using d2d::rules::vengeance_pct;
@@ -73,7 +94,18 @@ int checks() {
         if (!blow.hit) continue;
         assert(blow.damage - blow.phys == 10);                     // the base is 10 + a draw below a point, that part in frac
         std::puts("OK: Vengeance's elements are its own base's share");
-        return 0;
+        // The chill: ELen (40) + the gear's stat 56 (30) with a cold share over 0 (FUN_0057b7d0 0x57bbf1), one length.
+        fighter.cold_len = 30;
+        const d2d::rules::Swing cold{ .vengeance = true, .cold_pct = 50, .cold_len = 40 };
+        for (int more = 0; more < 50; ++more) {
+            const auto chilled = d2d::rules::player_blow(fighter, target, 30, rng, cold);
+            if (!chilled.hit) continue;
+            assert(chilled.chill_ticks == 40 + 30);
+            std::puts("OK: Vengeance chills for ELen and the gear's cold length together");
+            return 0;
+        }
+        std::puts("FAIL: no cold hit");
+        return 1;
     }
     std::puts("FAIL: no hit");
     return 1;
@@ -83,6 +115,7 @@ int checks() {
 
 int main(int argc, char** argv) try {
     if (argc > 1 && std::string_view(argv[1]) == "--vengeance") return vengeance_cases();
+    if (argc > 1 && std::string_view(argv[1]) == "--vengeance-chill") return chill_cases();
     return checks();
 } catch (const std::exception& error) {
     std::fprintf(stderr, "test_vengeance: %s\n", error.what());

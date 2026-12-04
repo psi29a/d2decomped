@@ -1099,6 +1099,13 @@ int vengeance_pct(int pct, int mastery) {
     return pct != 0 && mastery != 0 ? int(std::uint32_t(pct) + std::uint32_t(mul_div(pct, mastery, 100))) : pct;
 }
 
+// Vengeance's record carries ELen in +0x30 (FUN_005cfe10, 0x5cffd4); FUN_0057b7d0 adds the gear's stat 56 x SrcDam /
+// 128 (toward zero) when the record's cold (+0x24: the share and the gear's roll, 256ths) is over 0 (0x57bbf1..
+// 0x57bc0d). tools/emu/vengeance_chill.py runs it against game.exe (tests/test_vengeance.cpp).
+int vengeance_chill_length(int elen, int cold_fine, int gear_len, int srcdam) {
+    return elen + (cold_fine > 0 ? gear_len * srcdam / 128 : 0);
+}
+
 Blow player_blow(const Fighter& attacker, const Target& struck, int clvl, Rng& rng, const Swing& swing, Rng* damage_rng, Rng* defender_rng) {
     std::optional<Fighter> shared;
     if (swing.missile) shared = missile_owner_share(attacker, swing);
@@ -1245,11 +1252,6 @@ Blow player_blow(const Fighter& attacker, const Target& struck, int clvl, Rng& r
             marking += dealt;                                    // a share under a point marks too (FUN_0057ce30 sees the field)
         }
     }
-    // Vengeance's record carries the skill's length in +0x30 on every hit (FUN_005cfe10 adds d2d_skills_length_bonus to
-    // local_54 unconditionally, 0x5cffd4), and FUN_0057c6c0 calls FUN_0057af80 with it (0x57c8a8) whatever the cold field
-    // came to: FUN_0057af80 chills on a length over 0 alone. A cold share resisted to nothing (or a player's MDR over it)
-    // chills all the same.
-    if (swing.vengeance) blow.chill_ticks = std::max(blow.chill_ticks, resisted(std::max(swing.cold_len, 1), target.res[4]));
     // A missile's elements are its record's (missile_record), each rolled once in 256ths on the missile's
     // seed (FUN_005a8910: none unless both ends are over 0, low + rand(the gap)), the resistance less the
     // pierce (FUN_0057be00, at least -100) on the fine value: the part under a point goes in `frac`.
@@ -1299,6 +1301,7 @@ Blow player_blow(const Fighter& attacker, const Target& struck, int clvl, Rng& r
             if (element != 4 && resisted_element > 0) ++marking;
         }
     }
+    int gear_cold = 0;                                             // the gear's cold roll (whole points)
     for (int element = 0; element < 5 && !swing.missile; ++element) {
         const auto [elo, ehi] = fighter.elem[std::size_t(element)];
         if (ehi <= 0) continue;
@@ -1307,6 +1310,7 @@ Blow player_blow(const Fighter& attacker, const Target& struck, int clvl, Rng& r
         // FUN_0057c6c0 chills on it untested: cold resisted under a point
         // still chills; so does a conversion to cold, at least 50 frames (case 4).
         const int element_roll = physical_rng.range(elo, ehi);
+        if (element == 2) gear_cold = element_roll;
         if (element == 2 && element_roll > 0) blow.chill_ticks = std::max(blow.chill_ticks, resisted(fighter.cold_len, target.res[4]));   // the length less cold resist too (FUN_0057c1e0)
         // On a player each field stays in 256ths through the pair's 17 % and the reduction (FUN_0057c1e0), the part under a point in `frac`.
         if (one_field && element != 3) {
@@ -1317,6 +1321,14 @@ Blow player_blow(const Fighter& attacker, const Target& struck, int clvl, Rng& r
         if (element == 3) { blow.poison = element_damage; blow.poison_ticks = std::max(fighter.poison_len, 1); continue; }
         elem += element_damage;
         if (element != 4) marking += element_damage;
+    }
+    // Vengeance's chill (vengeance_chill_length): FUN_0057c6c0 calls FUN_0057af80 with +0x30 (0x57c8a8) whatever the cold
+    // field came to, and it chills on a length over 0 alone. A cold share resisted to nothing (or a player's MDR over
+    // it) chills all the same.
+    if (swing.vengeance) {
+        const int cold_fine = share_fine[2] + (gear_cold > 0 ? gear_cold << 8 : 0);
+        if (const int length = vengeance_chill_length(swing.cold_len, cold_fine, fighter.cold_len, swing.srcdam); length > 0)
+            blow.chill_ticks = std::max(blow.chill_ticks, resisted(length, target.res[4]));
     }
     if (one_field && conv > 0 && swing.conv_type != 3) player_field[std::size_t(swing.conv_type)] += conv;
     for (std::size_t element = 0; element < player_field.size() && one_field; ++element) {

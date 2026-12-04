@@ -604,6 +604,8 @@ Blow player_blow(const Fighter& fighter, const Target& target, int clvl, Rng& rn
 int vengeance_base(bool armed, int low_stat, int high_stat, Rng& seed);
 // An element's % with its mastery on top (FUN_005cfe10): player_blow takes that % of the base.
 int vengeance_pct(int pct, int mastery);
+// Vengeance's chill length: ELen, + the gear's cold length x SrcDam / 128 when the record's cold (256ths) is over 0.
+int vengeance_chill_length(int elen, int cold_fine, int gear_len, int srcdam);
 
 // A melee blow's record enhanced damage % (FUN_0057b7d0's +0xc before FUN_0057b420): the swing's, + the demons' and
 // the undead's against such a monster.
