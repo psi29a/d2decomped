@@ -4,7 +4,7 @@
 Run: cd tools/emu && .venv/bin/python sevt_small.py --exe /path/to/game.exe --mutation-check
 (no shebang; the sha256 of the exe is checked)
 
-# gaps-runs: FUN_0042fa30 FUN_0042fa20 FUN_0042e600 FUN_00426ae0 FUN_004303e0 FUN_00426bb0 FUN_0042e650 FUN_00430840 FUN_00430920 FUN_00430950 FUN_00430980
+# gaps-runs: FUN_0042fa30 FUN_0042fa20 FUN_0042e600 FUN_00426ae0 FUN_004303e0 FUN_00426bb0 FUN_0042e650 FUN_00430840 FUN_00430920 FUN_00430950 FUN_00430980 FUN_00426d30
 
 Tiny `SOURCE/SEVT.CPP` functions, read from the disassembly and run on
 game.exe's own code:
@@ -49,12 +49,20 @@ game.exe's own code:
     `FUN_004307a0(class index, ECX, name id, description id)`, and returns 1.
     The four differ in those three constants and are otherwise byte-identical
     in their 38 bytes.
+  * FUN_00426d30 sevt_list_compact_relink: no arguments, no frame, no return
+    value; the list object pointer is in ECX.  It calls
+    `FUN_00426cf0(ECX)` (the list-compact walk, which is hooked here because it
+    loops forever on a live list), then reloads ESI from `[obj + 4]` and, when
+    that previous link is non-zero, writes `[obj + 8]` into `[esi + 4]` and
+    zeroes both `[obj + 4]` and `[obj + 8]`.  No callers in the image
+    (XrefsTo: 0).
 
 Every case uses fresh random values (a few fixed edge cases come first where a
 random value would almost never reach a branch).  The function runs on game.exe
 and its observable result is compared with a model written from the disassembly.
 `--mutation-check` plants one defect at a time in the model of each function
-and requires each of them to be caught.  No callee is simulated.  Checks game.exe
+and requires each of them to be caught.  No callee is simulated, except that the
+list-compact walk is hooked (it never returns on a live list).  Checks game.exe
 only: d2d has no port of these SEVT.CPP helpers.
 
 The rows are table-driven: a row names the function and its kind, and the kind
@@ -87,6 +95,7 @@ ROWS = [
     ("pick_necromancer", 0x430920, "pick", 0, 0, 0),
     ("pick_barbarian", 0x430950, "pick", 0, 0, 0),
     ("pick_paladin", 0x430980, "pick", 0, 0, 0),
+    ("list_compact_relink", 0x426D30, "list_compact", 0, 0, 0),
 ]
 MUTS = {
     "get": ("wrong_global", "return_zero"),
@@ -97,6 +106,7 @@ MUTS = {
     "read_pos": ("wrong_offset", "no_pos", "wrong_base", "always_zero"),
     "table_store": ("wrong_ptr", "no_table", "high_path_zero", "always_zero", "wide_store"),
     "pick": ("wrong_field", "wrong_name_id", "wrong_desc_id", "wrong_class", "always_one"),
+    "list_compact": ("always_zero",),
 }
 
 
@@ -111,12 +121,18 @@ class Rig:
         # The picker is hooked once, for the whole run: a second hook at the same
         # address would overwrite the jump with one to a slot the first call left.
         self.machine.hook(PICK_CALL, self.pick_seen, PICK_ARGS)
+        # The list-compact walk loops forever on a live list, so it is hooked
+        # too: it logs its argument (the object pointer) and returns a random
+        # value the caller discards.
+        self.compacts = []                        # the callee's arguments in the last call
+        self.machine.hook(LIST_COMPACT_CALL, self.compact_seen, 0)
 
     def run(self, address, pops, ecx=0, *args, eax=None):
         """Call the function; require EIP at the return sentinel and the stack
         popped by `pops` words.  `eax` is the value EAX holds on entry."""
         machine = self.machine
         self.picks = []
+        self.compacts = []
         if eax is None:
             result = machine.call(address, *args, ecx=ecx, limit=100_000)
         else:
@@ -134,6 +150,12 @@ class Rig:
         """The picker hook: log the four arguments, answer a random value."""
         self.picks.append((callee.mu.reg_read(UC_X86_REG_EDX), callee.arg(0),
                            callee.arg(1), callee.mu.reg_read(UC_X86_REG_ECX)))
+        return self.rng.getrandbits(32)
+
+    def compact_seen(self, callee):
+        """The list-compact hook: log the object pointer it was called with and
+        answer a random value the caller discards."""
+        self.compacts.append(callee.mu.reg_read(UC_X86_REG_ECX))
         return self.rng.getrandbits(32)
 
 
@@ -447,6 +469,74 @@ def run_pick(rig, row, inputs, mutation):
     return (got, rig.picks), (1, want)
 
 
+LIST_COMPACT_CALL = 0x426CF0           # the list-compact walk, hooked: loops on a live list
+
+
+def fixed_list_compact():
+    # (previous link at obj+4, head at obj+8).  A zero previous link has a case
+    # of its own: a random dword is rarely zero, and that is the only shape that
+    # skips the relink.  The link points at a mapped node whose +4 is chosen so
+    # the walk's target computation lands inside the heap, keeping the write
+    # mapped.  The head values are small so the target stays inside the heap on
+    # the signed-positive path.
+    return [(0, 0x1000), (0x0BADC0DE, 0), (0, 0), (0x0BADC0DE, 0x2000)]
+
+
+def random_list_compact(rng):
+    # A signed-positive head keeps the walk's target inside the heap; a random
+    # signed-negative head would compute ~head, which is not mapped.
+    return (rng.getrandbits(32), rng.getrandbits(31))
+
+
+def run_list_compact(rig, row, inputs, mutation):
+    """Call the relink on a fresh heap object with the list-compact hooked.
+    The hook answers a random value the function drops.  The function then
+    reloads ESI from [obj+4]; when that link is non-zero it writes the head into
+    the link's +4 and zeroes the object's two fields.  Compares (EAX, the hooked
+    calls, the object's two fields) with the model.  EAX at the RET is obj + 4
+    (the LEA), whatever the callee returned.  The link points at a mapped node
+    whose +4 makes the target computation land inside the heap."""
+    name, func, kind, pops, global_addr, decoy_addr = row
+    link, head = inputs
+    machine = rig.machine
+    obj = machine.alloc(16)
+    target = machine.alloc(8)             # the walk's target, kept mapped
+    if link:
+        node = machine.alloc(8)
+        # The walk computes target = head + (obj+4) - node[4] when head is
+        # signed-positive, else ~head, then writes the link there.  Pin node[4]
+        # so the target is a mapped buffer: for a signed-positive head set
+        # node[4] = obj+4 + head - target; for a signed-negative head the target
+        # is ~head, which we keep mapped by writing head into target only when
+        # ~head lands there.
+        machine.w32(obj + 4, node)
+        machine.w32(node, head)
+        if head & 0x80000000:
+            # target = ~head; write the link's value to a mapped slot only when
+            # ~head is inside the heap, which it is not for a random head.
+            machine.w32(node + 4, node)
+        else:
+            machine.w32(node + 4, ((obj + 4) + head - target) & 0xFFFFFFFF)
+        machine.w32(target, head)
+    else:
+        machine.w32(obj + 4, link)
+    machine.w32(obj + 8, head)
+    got = rig.run(func, pops, obj)
+    # When the link is non-zero the function writes the head into the link's +4
+    # and zeroes both object fields; a zero link skips the writes, so the object
+    # keeps its link and head.
+    if link:
+        want = (obj + 4, [obj], 0, 0)
+    else:
+        want = (obj + 4, [obj], link, head)
+    if mutation == "always_zero":
+        # bug: zeroes the object fields even when the link is zero, which only
+        # a zero-link case can show.
+        want = (obj + 4, [obj], 0, 0)
+    got_obj = (got, rig.compacts, machine.r32(obj + 4), machine.r32(obj + 8))
+    return got_obj, want
+
+
 KINDS = {
     "get": (fixed_get, random_get, run_get),
     "set": (fixed_set, random_set, run_set),
@@ -456,6 +546,7 @@ KINDS = {
     "read_pos": (fixed_read_pos, random_read_pos, run_read_pos),
     "table_store": (fixed_table_store, random_table_store, run_table_store),
     "pick": (fixed_pick, random_pick, run_pick),
+    "list_compact": (fixed_list_compact, random_list_compact, run_list_compact),
 }
 
 
