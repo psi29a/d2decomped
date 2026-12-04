@@ -59,7 +59,7 @@ auto World::act5_join() -> void {
         prison = {};
         prison.join(quests(), carries(d2d::rules::PrisonQuest::kPotionCode));
         betrayal = {};
-        betrayal.join(quests());
+        betrayal.join(quests(), has_waypoint(waypoint_index(*game_data, d2d::rules::level_ids::kHallsOfPain)));
         betrayal_log_in = 0;
         rite = {};
         rite.join(quests());
@@ -119,21 +119,24 @@ auto World::act5_talk_closed(int hc_idx) -> void {
             add_object(*game_data, game_data->builder->objects, game_data->builder->obj_row, const_cast<Level&>(*level), d2d::rules::EveQuest::kLastPortal, subtile(spot_x), subtile(spot_y), rgn);
             d2d::log::info("Eve of Destruction: Tyrael opens the way home");
         }
-        // Anya's red portal to Nihlathak's Temple (FUN_0058af90: FUN_0056d130,
-        // object 60 at her spot +10, +5 subtiles), its twin at the temple's
-        // portal spot.
-        if (betrayal.talk_closed(hc_idx)) {
-            const auto anya = std::ranges::find(level->npcs, d2d::rules::BetrayalQuest::kAnya, &Npc::hc_idx);
-            const Level* nihlathaks = game_data->level(d2d::rules::level_ids::kNihlathaksTemple);
-            if (anya == level->npcs.end() || !nihlathaks || nihlathaks->ds1.width() == 0) { d2d::log::warn("Betrayal of Harrogath: no Anya or no temple; her portal stays shut"); return; }
-            const auto [spot_x, spot_y] = level->nearest_free(anya->x + 10.f / 5, anya->y + 5.f / 5);
-            portal[kTemplePortal] = { level, spot_x, spot_y, now };
-            const auto [to_x, to_y] = nihlathaks->portal_spot.first >= 0 ? nihlathaks->nearest_free(nihlathaks->portal_spot.first, nihlathaks->portal_spot.second)
-                                                                    : nihlathaks->nearest_free(float(nihlathaks->ds1.width()) / 2, float(nihlathaks->ds1.height()) / 2);
-            portal[kTemplePortal + 1] = { nihlathaks, to_x, to_y, now };
-            cues.cue("object_townportal", now, spot_x, spot_y);
-            d2d::log::info("Betrayal of Harrogath: Anya opens the way to Nihlathak's Temple");
-        }
+        if (betrayal.talk_closed(hc_idx) && !anya_portal(now)) d2d::log::warn("Betrayal of Harrogath: no Anya or no temple; her portal stays shut");
+    }
+
+// Anya's red portal to Nihlathak's Temple (FUN_0058af90: FUN_0056d130,
+// object 60 at her spot +10, +5 subtiles), its twin at the temple's portal
+// spot. False when she isn't on this level or the temple didn't build.
+auto World::anya_portal(std::uint32_t now_ms) -> bool {
+        const auto anya = std::ranges::find(level->npcs, d2d::rules::BetrayalQuest::kAnya, &Npc::hc_idx);
+        const Level* nihlathaks = game_data->level(d2d::rules::level_ids::kNihlathaksTemple);
+        if (anya == level->npcs.end() || !nihlathaks || nihlathaks->ds1.width() == 0) return false;
+        const auto [spot_x, spot_y] = level->nearest_free(anya->x + 10.f / 5, anya->y + 5.f / 5);
+        portal[kTemplePortal] = { level, spot_x, spot_y, now_ms };
+        const auto [to_x, to_y] = nihlathaks->portal_spot.first >= 0 ? nihlathaks->nearest_free(nihlathaks->portal_spot.first, nihlathaks->portal_spot.second)
+                                                                : nihlathaks->nearest_free(float(nihlathaks->ds1.width()) / 2, float(nihlathaks->ds1.height()) / 2);
+        portal[kTemplePortal + 1] = { nihlathaks, to_x, to_y, now_ms };
+        cues.cue("object_townportal", now_ms, spot_x, spot_y);
+        d2d::log::info("Betrayal of Harrogath: Anya opens the way to Nihlathak's Temple");
+        return true;
     }
 
 auto World::act5_talk(std::vector<d2d::rules::QuestMsg>& out, int hc_idx) -> void {
@@ -654,6 +657,12 @@ auto World::act5_update(std::uint32_t now_ms) -> void {
         for (auto& monster : fight.monsters)
             if (std::exchange(monster.quest_think, false) && !hosted_quests) betrayal.nihlathak_think();
         if (hosted_quests) return;
+        // Anya's think (Npc AI FUN_005e7130, class 0x200 at 0x5e72a8 -> FUN_0058bc80,
+        // EDX her unit): a portal to try again from the join, in act 5, her portal
+        // again; data +0x89 cleared once made (+0x88 not looked at).
+        // ponytail: game.exe's first think only homes her (FUN_005e6800, stand 20),
+        // so its portal comes a think later; d2d's on the first tick she's here.
+        if (betrayal.try_portal_again(d2d::rules::level_ids::act_of(level->id)) && anya_portal(now_ms)) betrayal.portal_again = false;
         rescue_update(now_ms);
         prison_update(now_ms);
         rite_update(now_ms);

@@ -638,6 +638,7 @@ struct World {
     void rescue_update(std::uint32_t now_ms);             // the cages, the prisoners' asks (a5q2)
     void prison_update(std::uint32_t now_ms);             // frozen Anya, her thaw, Nihlathak's throne (a5q3)
     void act5_hide();                                     // who's gone: town Nihlathak, fana, drehyaiced (a5q3)
+    bool anya_portal(std::uint32_t now_ms);               // Anya's red portal to the temple (a5q4); false when not made
     bool act5_operate(int npc_index, std::uint32_t now_ms);   // frozen Anya (OperateFn 67)
     std::uint32_t fana_at = 0;             // a5q3: the Frozen River marker's event 7 (FUN_0058a500), 25 frames on
     bool thaw_due = false;                 // a5q3's thaw timer (FUN_0058aab0) runs: every 2 quest steps
@@ -1020,6 +1021,8 @@ struct World {
     // FUN_0065c430).
     void item_event(std::string_view code, std::uint32_t now_ms, bool corpse = false);
     void item_drop_event(std::string_view code);   // event 5: an item the player dropped (0x543db0)
+    // Whether the player has waypoint `index` (FUN_00660e50), false for -1.
+    [[nodiscard]] bool has_waypoint(int index) const { return index >= 0 && index < 40 && (actor->character.header.waypoints[std::size_t(actor->character.header.active_difficulty())][std::size_t(index >> 3)] & (1 << (index & 7))) != 0; }
     void set_waypoint(int index) { if (index >= 0 && index < 40) actor->character.header.waypoints[std::size_t(actor->character.header.active_difficulty())][std::size_t(index >> 3)] |= std::uint8_t(1 << (index & 7)); }
 
     // Dying, killed by a monster: - experience: DifficultyLevels DeathExpPenalty % of the.
