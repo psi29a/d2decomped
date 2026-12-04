@@ -65,8 +65,8 @@ auto Fight::merc_fighter() const -> d2d::rules::Fighter {
         const std::int64_t item_def = gear.item_def, per_level = gear.per_level;
         const auto weapon_info = weapon ? game_data->rules.item_info.find(weapon->code) : game_data->rules.item_info.end();
         if (weapon_info != game_data->rules.item_info.end() && weapon_info->second.two_handed) {
-            sum[kMinDamage] += actor->merc_st.dmg_min;                           // stats 0x17 / 0x18
-            sum[kMaxDamage] += actor->merc_st.dmg_max;
+            sum[kSecondaryMinDamage] += actor->merc_st.dmg_min;                  // stats 0x17 / 0x18 (make_fighter reads them, FUN_0057b420)
+            sum[kSecondaryMaxDamage] += actor->merc_st.dmg_max;
         }
         sum[kToHit] += actor->merc_st.attack_rating;
         // A monster's curse on it (Amplify Damage, Weaken): its stats (curse_stats)
