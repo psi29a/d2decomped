@@ -694,6 +694,8 @@ address	name	evidence
 00488e10	tabs_select_by_id	EAX a value: each of the dwords 0x7bc9e4, 0x7bc9f8, 0x7bca0c, 0x7bca20 := whether the word 0xa bytes after it equals EAX. Caller FUN_00488f10 (char-panel.md) (frontier-ring.md)
 00489220	store_cels_load	Loads buyselltabs, miniconvert and (d2exp.mpq and an expansion game) invchar6tab into 0x7bcc24, 0x7bcc28, 0x7bcc38 when empty. Only caller FUN_00456970 (ui-module-frontier.md)
 004892f0	inv_cels_free_b	Frees the DC6s 0x7bcb04, 0x7bcc24, 0x7bcc28, and with LoD 0x7bcc38. Only caller FUN_00456d80 (unnamed-frontier.md)
+00489430	in_rect_pair_7a2858	EAX strictly between [0x7a2858]+0xdf and [0x7a2858]+0xff; EDX strictly in the signed window [0x7a285c]+[0x711470]-0x60 .. -0x40. Callers FUN_00489580, FUN_00492310 (unnamed-frontier.md)
+00489480	in_rect_pair_7a2858_b	As in_rect_pair_7a2858 with x bounds [0x7a2858]+0x113 .. +0x133; identical body apart from those constants. Callers FUN_00489580, FUN_00492310 (unnamed-frontier.md)
 00489840	inv_mode_not_123	0 in modes 1, 2, 3, else 1. Only caller FUN_00497a40 (unnamed-frontier.md)
 00489920	in_gold_button	ESI y, EDI x in the gold button's box (classic height − 0x103..− 0xf2, LoD − 0x1c7..− 0x1b6, from the panel y; x panel + 0x49..0x96). Callers FUN_00489ac0, FUN_00492510 (unnamed-frontier.md)
 00489da0	object_10b_note_id	ECX an object of class 0x10b with a room in the client player's act (d2d_level_act_index): its id goes to DAT_00721e54 (frontier-ring.md)
