@@ -197,10 +197,10 @@ def model(case, mutation=None):
     remainder = qw - covered
     spots = range(max(covered, 0))                        # the dword loop, by byte
     if mutation == "dword_dropped":
-        pass                                              # bug: the loop never runs
+        spots = []                                        # bug: the loop never runs; the tail still does
     elif mutation == "dword_off_by_one":
         spots = [index + 4 for index in spots]           # bug: the wrong store offset
-    elif mutation == "tail_dropped":
+    if mutation == "tail_dropped":
         pass                                              # bug: the tail is skipped
     elif mutation == "tail_off_by_one":
         spots = list(spots) + [covered + step + 1 for step in TAIL_FOR.get(remainder, ())]

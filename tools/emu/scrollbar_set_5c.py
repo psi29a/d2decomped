@@ -85,9 +85,11 @@ def fixed_cases():
 
 
 def random_cases(rng, n):
-    """Random type values and random stored dwords, so most cases pass the
-    guard with varied stores and others fail it."""
-    return [(rng.getrandbits(32), rng.getrandbits(32)) for _ in range(n)]
+    """Random stored dwords. Four in five cases carry the passing type 5, so the
+    store path sees varied values; the rest draw a random type, which almost always
+    fails the guard and covers the fatal path."""
+    return [(5 if rng.random() < 0.8 else rng.getrandbits(32), rng.getrandbits(32))
+            for _ in range(n)]
 
 
 def build_block(type_value):
