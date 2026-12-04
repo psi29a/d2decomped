@@ -20,6 +20,18 @@ bytes must have their high bits equal to `10` (`0x00526144–0x00526157`). A
 successful sequence emits one 16-bit unit; malformed input terminates the
 converted string at the error. This path is independent of language.
 
+The other way, `FUN_00526190` writes one 16-bit unit (the stack argument,
+`ret 4`) as UTF-8 at EAX on the same table: rows of 16 bytes, a u16 lead
+mask, the u16 lead bits, an i32 shift and an i32 highest code, a zero mask
+ending it. The first row whose highest code is at least the unit gives the
+lead byte (`unit >> shift | lead`, `0x5261ca–0x5261d8`) and one `0x80 |`
+six-bit byte per 6 of shift (`0x5261e0–0x5261f0`); it returns the bytes
+written, -1 past the table, which no 16-bit unit reaches: one byte under
+0x80, two under 0x800, else three. `FUN_005263e0` (ECX the byte output, EDX
+the units, a byte capacity on the stack) and `FUN_00526430` loop it over a
+string. d2d: `tbl::append_unit` (`text_units.hpp`); `tools/emu/utf8_encode.py
+--mutation-check` runs every unit 0..0xffff through it.
+
 The font map affects the separate sizing helper `FUN_00527d50`, not the UTF-8
 algorithm. Without its multibyte table, that helper is a byte `strlen`. With
 the table, it calls `FUN_005276e0` and advances by one or two bytes while

@@ -60,6 +60,8 @@ int main() try {
     const std::string text = d2d::tbl::units_text(units);
     assert(text == "a\xc3\xa9\xc4\x85\xd0\x96\xe4\xb8\x80");
     assert(d2d::tbl::text_units(text) == units);
+    // FUN_00526190's rows' edges (tools/emu/utf8_encode.py runs every unit): 0x7f, 0x80, 0x7ff, 0x800, 0xffff.
+    assert(d2d::tbl::units_text(u"\u007f\u0080\u07ff\u0800\uffff") == "\x7f\xc2\x80\xdf\xbf\xe0\xa0\x80\xef\xbf\xbf");
     assert(d2d::tbl::unit_count(text) == 5);
     assert(d2d::tbl::first_units(text, 2) == "a\xc3\xa9" && d2d::tbl::first_units(text, 9) == text);
     // A byte budget keeps whole units only: 4 bytes end before ą's second byte.
