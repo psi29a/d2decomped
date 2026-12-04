@@ -981,6 +981,7 @@ struct World {
     void chain(int quest) { d2d::rules::chain(quest, den, burial, cain, tower, tools, andy); }
     // Tools of the Trade: whether the player has the Horadric Malus; the malus stand operated (OperateFn 21).
     bool holding_malus() const;
+    [[nodiscard]] bool malus_party() const;   // the malus held by the player or a party member (FUN_00591cd0): Tools of the Trade's log
     void malus_stand(int npc_index, std::uint32_t now_ms);
     // The Search for Cain's objects (the tree, the stones, the Gibbet).
     void cain_operate(int npc_index, std::uint32_t now_ms);
@@ -997,6 +998,7 @@ struct World {
     void cain_step(std::uint32_t now_ms, float elapsed);
     // Whether the player carries an item of `code`.
     [[nodiscard]] bool carries(std::string_view code) const;
+    [[nodiscard]] bool carries(const Player& player, std::string_view code) const;   // `player`'s, the game's difficulty
     void take_carried(std::string_view code);
     void open_act(int act);                                    // FUN_00538680: the save's progression
     void class_cue(std::string_view line, std::uint32_t at_ms);   // the class's voice: <class>_<line>
