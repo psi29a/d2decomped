@@ -487,7 +487,7 @@ LIST_SCRATCH_SIZE = 0x1000
 
 def list_target(head, obj, field, arm=None):
     """The target address the disassembly computes: head + (obj + 4) - [link + 4]
-    on the signed-positive arm, else ~head.  `arm` picks the arm the model takes,
+    on the non-negative (signed) arm, else ~head.  `arm` picks the arm the model takes,
     which a planted sign defect overrides."""
     positive = (head < 0x80000000) if arm is None else arm
     if positive:
@@ -546,7 +546,7 @@ def fixed_list_compact():
 def random_list_compact(rng):
     # A random case on one of the two arms.  A signed-negative head takes the
     # ~head arm, so it is drawn as the complement of an address inside the
-    # scratch page; a signed-positive head draws a random head, and the run
+    # scratch page; a non-negative (signed) head draws a random head, and the run
     # chooses the link's +4 so the target lands in that page.
     if rng.getrandbits(1):
         return (rng.getrandbits(31), rng.choice((0, 0x1000)))
@@ -630,6 +630,7 @@ def check_row(rig, seed, count, row, mutation=None):
     cases = fixed()
     while len(cases) < count:
         cases.append(rand(rng))
+    rig.ran = len(cases)
     for number, inputs in enumerate(cases):
         got, want = run(rig, row, inputs, mutation)
         if got != want:
@@ -654,11 +655,13 @@ def main():
     if hashlib.sha256(exe.read_bytes()).hexdigest() != SHA256:
         raise SystemExit(f"{exe} is not game.exe 1.14d")
     rig = Rig(str(exe), args.seed)
+    ran = 0
     for row in ROWS:
         difference = check_row(rig, args.seed, args.count, row)
         if difference:
             raise SystemExit(f"FAIL {difference}")
-    print(f"ok: {args.count} cases for each of {len(ROWS)} SEVT.CPP "
+        ran += rig.ran
+    print(f"ok: {ran} cases across {len(ROWS)} SEVT.CPP "
           f"function{'s' if len(ROWS) != 1 else ''}")
     if args.mutation_check:
         for row in ROWS:
