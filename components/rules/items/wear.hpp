@@ -152,9 +152,10 @@ bool put_in_grid(const Tables& tables, std::vector<d2d::d2s::Item>& items, std::
 
 // Put `held` into stored Horadric Cube `cube` (an item id): the cube
 // grid's best fit (cols x rows). False, nothing moved, without a stored
-// cube of that id or room in it.
+// cube of that id or room in it, or, `with_player` (interacting with
+// another player), a cube outside the inventory.
 bool put_in_cube(const Tables& tables, std::vector<d2d::d2s::Item>& items, std::optional<d2d::d2s::Item>& held,
-                 int cube, int cols, int rows);
+                 int cube, int cols, int rows, bool with_player = false);
 
 // A joined game: the hand's item back into `items` at the spot the host
 // still has it (`host_copy`'s location, panel, cell and slot; null keeps

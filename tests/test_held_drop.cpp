@@ -229,6 +229,19 @@ int main(int argc, char** argv) try {
         std::optional<Item> onto_worn = axe;
         const bool not_stored = !put_in_cube(tables, worn_cube, onto_worn, 1, kCubeCols, kCubeRows);
         assert(not_stored && onto_worn);                              // stored (mode 0) only
+        // Interacting with another player (FUN_005678a0): only a cube on page 0, the inventory (FUN_00628250).
+        auto stashed_cube = items;
+        stashed_cube[0].panel = item_panel::kStash;
+        std::optional<Item> while_trading = axe;
+        const bool off_page_0 = !put_in_cube(tables, stashed_cube, while_trading, 1, kCubeCols, kCubeRows, true);
+        assert(off_page_0 && while_trading);
+        auto carried_cube = items;
+        std::optional<Item> from_inventory = axe;
+        const bool on_page_0 = put_in_cube(tables, carried_cube, from_inventory, 1, kCubeCols, kCubeRows, true);
+        assert(on_page_0 && !from_inventory);
+        std::optional<Item> not_trading = axe;
+        const bool stash_cube = put_in_cube(tables, stashed_cube, not_trading, 1, kCubeCols, kCubeRows);
+        assert(stash_cube && !not_trading);                          // the stash's cube otherwise
     }
     // stack_takes: the held base Stackable, and stacks_with.
     assert(stack_takes(tables, keys, items[1]));

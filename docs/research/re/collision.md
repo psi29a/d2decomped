@@ -818,7 +818,10 @@ arguments), cited, not run. The functions are in the order they are met.
   the corpse's owner (EDX = the target, LAB_00548e48). Only when both are 0 does it take
   the corpse (`FUN_0057fb70`); otherwise `FUN_00566e60`.
   `FUN_005628c0` (C->S 0x2a) asks it of the player too: itemmode.md's old "cube open"
-  reading of that was wrong, and its row now says "interacting with a player". d2d: the
+  reading of that was wrong, and its row now says "interacting with a player". d2d:
+  `rules::put_in_cube`'s `with_player` (a cube off page 0 refused; `tests/test_held_drop.cpp`,
+  `tools/emu/items_mode_late_live.py` "restricted" and "ok-interacting"); the World passes false,
+  having no trade between players. d2d: the
   corpse take (`FUN_0057fb70`, `world.hpp`) was not checked for this test; **not ported** as one.
 - **`FUN_0057fb70(game, taker, corpse)`: take a corpse** (ECX game, EDX the taker, stack the
   corpse unit; `FUN_00548b00` case 0, LAB_00548e56). The corpse must be in state 7
