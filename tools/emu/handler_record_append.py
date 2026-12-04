@@ -425,7 +425,7 @@ def main():
     difference = check(rig, args.seed, args.count)
     if difference:
         raise SystemExit(f"FAIL {difference}")
-    print(f"ok: {args.count} cases for FUN_{FUNC:08x} (handler_record_append)")
+    print(f"ok: {max(args.count, len(fixed_cases()))} cases for FUN_{FUNC:08x} (handler_record_append)")
     if args.mutation_check:
         for mutation in MUTATIONS:
             caught = check(rig, args.seed, args.count, mutation)
