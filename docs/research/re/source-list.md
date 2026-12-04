@@ -29,6 +29,7 @@ its lists in standard containers.
 | `FUN_0041c8a0` | `slink_delete_2` | Another copy of `slink_delete` (`FUN_00420880`): the same reading, run on the same cases | no counterpart |
 | `FUN_0041e900` | `slink_next_link_3` | Another copy of `slink_next_link` (`FUN_004203f0`): the same reading, run on the same cases | no counterpart |
 | `FUN_0041eb40` | `slist_link_or_terminator_3` | A third copy of `slist_link_or_terminator` (`FUN_00420520`): the same reading, run on the same cases | no counterpart |
+| `FUN_0041eb60` | `slist_unlink_3` | Another copy of `slist_unlink` (`FUN_00420650`): the same disassembly (66 bytes, 22 instructions) as `FUN_00426c10` and `FUN_0045bb70`, which are further items on the same machine. XrefsTo: 0 (2026-12-04) | no counterpart |
 | `FUN_004203a0` | `storm_set_7792f4` | Value (`RET 4`): `DAT_007792f4` = value, returns 1 (the getter is `storm_get_7792f4`) | no counterpart |
 | `FUN_004203f0` | `slink_next_link` | `ECX` link, offset (`RET 4`): the next link: a negative next `+4` complemented (the terminator); else next + offset, and for a negative offset the link's own offset, link − its previous link's next | no counterpart |
 | `FUN_00420520` | `slist_link_or_terminator` | `ECX` list, link (`RET 4`): the link, or the terminator `+4` when it is 0 | no counterpart |
@@ -40,3 +41,16 @@ its lists in standard containers.
 | `FUN_00420790` | `slist_destroy` | `ECX` list: `slist_clear`, then unlinks the terminator `+4` itself, which ends 0, 0 | no counterpart |
 | `FUN_00420820` | `slist_new_node` | `ECX` list, mode, size, flags (`RET 0xc`): `FUN_00413020(size + 0xc, ".?AUWNDREC@@" 0x708850, -2, flags | 8)` (`SMemAlloc`); a non-null node gets a 0, 0 link, and a non-zero mode links it as `slist_link(node, mode, 0)`; returns the node | no counterpart |
 | `FUN_00420880` | `slink_delete` | `ECX` node, flags (`RET 4`): unlinks the node's link at `+0` as `slist_unlink`; with flags bit 0, `FUN_00412650(node, 0x6cc824, -1, 0)` (`SMemFree`); returns the node | no counterpart |
+
+`FUN_0041eb60` was read on 2026-12-04 from the local disassembly
+(0x41eb60..0x41eba1) and is run by its own oracle
+`tools/emu/slist_unlink_copy.py`, which drives layouts the well-formed lists of
+`storm_list.py` do not reach: the argument against 0 for the `ECX + 4` default,
+a previous link against 0, and a `+4` of 0, 1 and `0x7fffffff` against
+`0x80000000` and `0xffffffff` on the `JGE` sign test, with the previous
+link's `+4` chosen so the adjusted write lands on a chosen dword of the arena —
+including the previous link, the link itself and one word past it, which is
+where the order of the four stores shows. Two extra pages at 0 and over
+`0x7fffffff` are mapped so the two negative boundary values can run; the whole
+512-byte arena image is compared, so the dwords the function leaves alone are
+checked as well. `--mutation-check` catches 19 planted defects.
