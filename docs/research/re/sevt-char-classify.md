@@ -19,7 +19,7 @@ game.exe's own code; no MPQs or files are used.
 
 | Address | Name | Reading | d2d |
 |---|---|---|---|
-| `FUN_0042fde0` | `sevt_char_classify` | stdcall `ret 0xc`: three stack arguments, only the third (a pointer, read as `*ptr` at `EBP+0x10`) is used.  Classify the pointed-to byte into 0/1: let `c` be the byte and `idx = c - 0x22`; if `idx <= 0x3a` (unsigned) and `TABLE[idx] == 0` return 0, else take the identity path (0 when `c <= 0x20`, else 1 when `c < 0x7f`).  The 64-byte `TABLE` at `0x42fe20` remaps a subset of `[0x22, 0x5c]`.  No return side effects.  One caller: the 5-byte trampoline `FUN_0042fef0` (`PUSH EBP; MOV EBP,ESP; POP EBP; JMP 0x42fde0`).  A data xref points at it from `FUN_00435330` (at `0x435460`) | no counterpart |
+| `FUN_0042fde0` | `sevt_char_classify` | stdcall `ret 0xc`: three stack arguments, only the third (a pointer, read as `*ptr` at `EBP+0x10`) is used.  Classify the pointed-to byte into 0/1: let `c` be the byte and `idx = c - 0x22`; if `idx <= 0x3a` (unsigned) and `TABLE[idx] == 0` return 0, else take the identity path (0 when `c <= 0x20`, else 1 when `c < 0x7f`).  The 64-byte `TABLE` at `0x42fe20` remaps a subset of `[0x22, 0x5c]`.  No return side effects.  Jumped to only from the 9-byte trampoline `FUN_0042fef0` (`PUSH EBP; MOV EBP,ESP; POP EBP; JMP 0x42fde0`).  A data xref points at it from `FUN_00435330` (at `0x435460`) | no counterpart |
 | `FUN_0042fe70` | `sevt_char_classify_twin` | stdcall `ret 0xc`: three stack arguments, only the third (a pointer, read as `*ptr` at `EBP+0x10`) is used.  Classify the pointed-to byte into 0/1: let `c` be the byte and `idx = c - 0x22`; if `idx <= 0x3a` (unsigned) and `TABLE[idx] == 0` return 0, else take the identity path (0 when `c <= 0x20`, else 1 when `c < 0x7f`).  The 64-byte `TABLE` at `0x42feb0` remaps a subset of `[0x22, 0x5c]`.  No return side effects.  Two data xrefs (from `FUN_00432100` at `0x4321e7` and from code at `0x43027c`); no call sites | no counterpart |
 
 ## `FUN_0042fde0` (`sevt_char_classify`)
@@ -39,7 +39,7 @@ table at `0x42fe18` (`[0]=0x42fe01`, `[1]=0x42fe07`).  The identity path returns
 the byte is in [0x21, 0x7e] and, for bytes in [0x22, 0x5c], `TABLE[c - 0x22]`
 is non-zero.  No return side effects.
 
-The only call site is the 5-byte trampoline `FUN_0042fef0` (`PUSH EBP; MOV
+The only jump to it is from the 9-byte trampoline `FUN_0042fef0` (`PUSH EBP; MOV
 EBP,ESP; POP EBP; JMP 0x42fde0`), and there is a data xref to this function from
 `FUN_00435330` (at `0x435460`).  The oracle drives it directly with a random
 pointer to a heap byte and checks the returned EAX.  The fixed edge cases (the

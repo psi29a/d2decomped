@@ -11,7 +11,7 @@ game.exe's own code.  It takes one argument in ECX (a pointer to a Storm
 intrusive-list object).  The object's list head is at `+8`; each node keeps
 its previous link at `+0` and its offset at `+4`.  The function walks the
 list: for each node whose previous link is non-zero it computes a target
-(`off + (node - elem[4])` when `off` is signed-positive, else `~off`), writes
+(`off + (node - elem[4])` when `off` is non-negative (signed), else `~off`), writes
 the element pointer into the target, sets `elem[4] = off`, and zeroes the
 node's two link fields.  Called by `FUN_00426d30` (which then re-links the
 element at `obj+4` using `obj+8` as the offset and clears both) and by the
@@ -96,7 +96,7 @@ def check_live(rig, rng, mutation):
 
     # Pin the target to buf by construction.  The walk subtracts elem[4];
     # a small k keeps node - elem[4] non-zero on some cases while keeping
-    # off signed-positive.
+    # off non-negative (signed).
     if rng.getrandbits(1):
         # NOT path: target = ~off = buf  ->  off = ~buf
         off = (~buf) & M32
@@ -106,7 +106,7 @@ def check_live(rig, rng, mutation):
         k = rng.choice((0, 1, 2, 3, 4))
         elem4 = (node - k) & M32
         off = (buf - k) & M32    # off + (node - (node - k)) == buf
-        # keep off signed-positive so the SUB/ADD branch is taken
+        # keep off non-negative (signed) so the SUB/ADD branch is taken
         if off & 0x80000000:
             off = (off + 0x100000000) & M32  # wrap to positive (k small)
 
