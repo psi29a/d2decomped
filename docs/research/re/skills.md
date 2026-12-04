@@ -427,11 +427,15 @@ flag 0x2000, set by what isn't traced.
   (10 when that's ≤ 0), refreshed if present: aurastat1 damageresist
   (par5 = 0), aurastat2 armor_override_percent −100 (defense 0).
 - **35 Vengeance** (FUN_005cfe10): toht; the physical from FUN_0057b420
-  (the weapon's, one additive %), ResultFlags, flags | 1; then fire (+0x10)
-  = physical × (calc1 [+ stat 329 fire mastery]) / 100, cold (+0x24) ×
-  calc2 [+ 331], lightning (+0x1c) × calc3 [+ 330], cold length (+0x30)
+  (the weapon's, one additive %), ResultFlags, flags | 1; then its own base
+  (FUN_005cfd20, not the physical): stats 21 / 22 (23 / 24 when FUN_0063d340
+  says two-handed; bare-handed 21 at least 1, 22 at least 2) x 256, the low
+  at least 0x100, the high above it, low + rand(high - low) on the unit's
+  seed. Fire (+0x10) = MulDiv(base, calc1, 100), cold (+0x24) calc2,
+  lightning (+0x1c) calc3, each % with its mastery (329 / 331 / 330) on top
+  as MulDiv(pct, mastery, 100) when both are non-zero; cold length (+0x30)
   += ELen; an overlay cycling fire / cold / lightning (FUN_006444a0 /
-  FUN_00644560); SrcDam 128.
+  FUN_00644560); SrcDam 128. tools/emu/vengeance.py.
 - **58 Fire Claws** (FUN_005c7e00): the shape-shifted Druid's
   (FUN_0056e680 builds the hit); waits for shapeshifting.
 
@@ -3213,7 +3217,7 @@ No bug found in this batch; the oracles are the evidence (bugs.md unchanged).
    them: the stun guards (special monsters, immunity, the boss cap), gear
    stun length, when the self state really ends. Power Strike, Berserk
    (all-magic, defense 0 for calc2 ticks) and Vengeance (elements as % of
-   the physical) too; not in them: the masteries on Vengeance. Zeal
+   its own roll of stats 21 / 22, the masteries in) too. Zeal
    (chained hits, the next target the nearest), Sacrifice (the life
    price) and Smite (S1, the shield, sure hit, stun) too; not in them:
    FUN_0056bd10's target pick, Holy Shield's damage on Smite. SQ
