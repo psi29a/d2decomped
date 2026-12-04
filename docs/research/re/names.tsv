@@ -53,6 +53,7 @@ address	name	evidence
 00410b70	bits_toggle	XORs byte arg1[n >> 3] with the mask table 0x6ce268[n & 7] and returns that mask; ret 8, no caller (bit-ops.md)
 00410b90	bits_and	ANDs the first ceil(n/8) bytes of arg1 and arg2 into arg3 (dwords then the left bytes) and stores trunc((n+7)/8) back in the count slot; ret 0x10, no caller (bit-ops.md)
 00410c40	bits_or	The twin of bits_and with OR: ORs the first ceil(n/8) bytes of arg1 and arg2 into arg3 and stores trunc((n+7)/8) back in the count slot; ret 0x10, no caller (bit-ops.md)
+00410cf0	bits_not	NOTs the first ceil(n/8) bytes of arg1 into arg2 (dwords then the left bytes); the count slot holds 4*trunc(qw/4) only when the dword loop ran; ret 0xc, no caller (bit-ops.md)
 00410e40	bitreader_init	(reader, buffer, bytes): +0 buffer, +4 bit length (bytes * 8), +8 / +0xc / +0x10 zeroed; a null reader exits with assert id 0x13c
 00410e90	bitreader_bytes_used	reader +8, plus 1 when +0xc is nonzero (a partly read byte counts); FUN_0062e430 returns it
 00410f60	bits_read	(reader, n): reads n bits LSB-first (masks 0x6ce38c, 0x6ce368), byte by byte; reading past the end (+8 bytes × 8 vs +4 bits) sets the overflow flag +0x10 and returns what was there. Callers FUN_00411020, FUN_00411030 (unnamed-frontier.md)

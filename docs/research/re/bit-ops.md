@@ -3,7 +3,8 @@
 `game.exe` 1.14d (SHA-256
 `631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf`), read from
 the disassembly of `0x410b70..0x410b8d` (12 instructions), `0x410b90..0x410c3a`
-(68 instructions) and `0x410c40..0x410cea` (68 instructions) with the Ghidra
+(68 instructions), `0x410c40..0x410cea` (68 instructions) and
+`0x410cf0..0x410d80` (60 instructions) with the Ghidra
 `Disasm` script, 2026-12-04.  These are the small single-bit and byte-run helpers of the
 `0x410b10..0x410cf0` block, next to the bit reader/writer documented in
 `bit-buffer.md` (`0x410e40` upwards).  No source-file assert names the module
@@ -14,6 +15,7 @@ tracing agent chose; `bits_set` and `bits_clear` are the rows already in
 ```sh
 cd tools/emu && .venv/bin/python bits_toggle.py --exe /path/to/game.exe --mutation-check
 cd tools/emu && .venv/bin/python bits_and_or.py --exe /path/to/game.exe --mutation-check
+cd tools/emu && .venv/bin/python bits_not.py --exe /path/to/game.exe --mutation-check
 ```
 
 d2d has no counterpart of the rows below (its bit stream port is
@@ -26,6 +28,7 @@ d2d has no counterpart of the rows below (its bit stream port is
 | `FUN_00410B70` | `bits_toggle` | cdecl, two stack arguments (byte address, index): XORs byte `address + (index >> 3)` with the table byte `0x6ce268[index & 7]`, returns that mask, `ret 8`.  XrefsTo: 0 (2026-12-04) | no counterpart |
 | `FUN_00410B90` | `bits_and` | cdecl, four stack arguments (first source, second source, destination, count): `dst[i] = a[i] AND b[i]` for `i < ceil(count / 8)`, the first `4 * trunc(ceil(count / 8) / 4)` bytes as dwords and the left bytes one by one; the fourth argument slot is overwritten with `trunc((count + 7) / 8)`; `ret 0x10`.  XrefsTo: 0 (2026-12-04) | no counterpart |
 | `FUN_00410C40` | `bits_or` | The twin of `bits_and` with OR for AND: the same 68 instructions at the same relative offsets, `dst[i] = a[i] OR b[i]` for `i < ceil(count / 8)`, the count slot overwritten with `trunc((count + 7) / 8)`; `ret 0x10`.  XrefsTo: 0 (2026-12-04) | no counterpart |
+| `FUN_00410CF0` | `bits_not` | cdecl, three stack arguments (source, destination, count): `dst[i] = NOT src[i]` for `i < ceil(count / 8)`, the first `4 * trunc(ceil(count / 8) / 4)` bytes as dwords and the left bytes one by one; the count slot is overwritten with `4 * trunc(qw / 4)` only when the dword loop runs; `ret 0xc`.  XrefsTo: 0 (2026-12-04) | no counterpart |
 
 ## The disassembly of `FUN_00410B70`
 
@@ -243,3 +246,117 @@ the destination replaced by the first argument, three wrong return values, the
 count slot left, given `dw` or given the byte count, a guard written, a pointer
 slot written, the caller's frame written, the frame not popped, a plain `ret`)
 and each of them is caught in both functions (46 `caught` lines).
+
+## The disassembly of `FUN_00410CF0`
+
+```text
+00410cf0  PUSH EBP
+00410cf1  MOV EBP,ESP
+00410cf3  MOV EAX,dword ptr [EBP + 0x10]
+00410cf6  ADD EAX,0x7
+00410cf9  CDQ
+00410cfa  AND EDX,0x7
+00410cfd  ADD EAX,EDX
+00410cff  PUSH ESI
+00410d00  MOV ESI,EAX
+00410d02  SAR ESI,0x3
+00410d05  MOV EAX,ESI
+00410d07  CDQ
+00410d08  AND EDX,0x3
+00410d0b  ADD EAX,EDX
+00410d0d  MOV EDX,dword ptr [EBP + 0xc]
+00410d10  SAR EAX,0x2
+00410d13  ADD EAX,EAX
+00410d15  ADD EAX,EAX
+00410d17  XOR ECX,ECX
+00410d19  TEST EAX,EAX
+00410d1b  PUSH EDI
+00410d1c  MOV EDI,dword ptr [EBP + 0x8]
+00410d1f  JLE 0x00410d50
+00410d21  LEA ECX,[EAX + -0x1]
+00410d24  SHR ECX,0x2
+00410d27  SUB EDI,EDX
+00410d29  ADD ECX,0x1
+00410d2c  PUSH EBX
+00410d2d  LEA EBX,[ECX*0x4 + 0x0]
+00410d34  MOV dword ptr [EBP + 0x10],EBX
+00410d37  MOV EBX,dword ptr [EDI + EDX*0x1]
+00410d3a  NOT EBX
+00410d3c  MOV dword ptr [EDX],EBX
+00410d3e  ADD EDX,0x4
+00410d41  SUB ECX,0x1
+00410d44  JNZ 0x00410d37
+00410d46  MOV EDX,dword ptr [EBP + 0xc]
+00410d49  MOV EDI,dword ptr [EBP + 0x8]
+00410d4c  MOV ECX,dword ptr [EBP + 0x10]
+00410d4f  POP EBX
+00410d50  SUB ESI,EAX
+00410d52  SUB ESI,0x1
+00410d55  JZ 0x00410d75
+00410d57  SUB ESI,0x1
+00410d5a  JZ 0x00410d6b
+00410d5c  SUB ESI,0x1
+00410d5f  JNZ 0x00410d7d
+00410d61  MOV AL,byte ptr [ECX + EDI*0x1 + 0x2]
+00410d65  NOT AL
+00410d67  MOV byte ptr [ECX + EDX*0x1 + 0x2],AL
+00410d6b  MOV AL,byte ptr [ECX + EDI*0x1 + 0x1]
+00410d6f  NOT AL
+00410d71  MOV byte ptr [ECX + EDX*0x1 + 0x1],AL
+00410d75  MOV AL,byte ptr [ECX + EDI*0x1]
+00410d78  NOT AL
+00410d7a  MOV byte ptr [ECX + EDX*0x1],AL
+00410d7d  POP EDI
+00410d7e  POP ESI
+00410d7f  POP EBP
+00410d80  RET 0xc
+```
+
+The three stack arguments are the source `src` (`[EBP+8]`, into EDI), the
+destination `dst` (`[EBP+0xc]`, into EDX) and the count (`[EBP+0x10]`).  This is
+the complement of the `bits_and` family: the same `qw = trunc((count + 7) / 8)`
+and `dw = trunc(qw / 4)` split with the MSVC signed-division pattern, the same
+`TEST`/`JLE` on `4*dw` and the same remainder switch on `rem = qw - 4*dw`
+(1 runs the byte at `+0`, 2 the bytes at `+1` and `+0`, 3 the bytes at `+2`,
+`+1` and `+0`, anything else — `rem` 0 and the negative remainders a negative
+`qw` gives — goes straight to the epilogue), but with `NOT` and a single source.
+
+Two differences from `bits_and` / `bits_or` are worth noting.  `PUSH EBX`
+(`0x410d2c`) and its `POP EBX` (`0x410d4f`) sit inside the dword-loop path, so
+the frame is one dword shallower when `4*dw <= 0` and the `JLE` skips it; both
+paths still end at `POP EDI; POP ESI; POP EBP; RET 0xc`.  And the count slot is
+overwritten only by the loop path: `MOV dword ptr [EBP+0x10],EBX` (`0x410d34`)
+stores `4 * dw` there, while a case that skips the loop leaves the caller's
+count in `[EBP+0x10]` (`bits_and` stores `qw` unconditionally).
+
+So `dst[i] = NOT src[i]` for `i < qw`, that is over `ceil(count / 8)` bytes when
+`count >= 0`; a negative `qw` writes nothing.  The source is not written.  EAX
+at the `ret` is `4*dw` with its low byte replaced by `NOT src[4*dw]` when the
+tail ran (the `k = 0` byte is the last one stored, into AL), and plain `4*dw`
+otherwise.  `RET 0xc` leaves ESP 16 bytes above the entry ESP.
+
+## The oracle of `FUN_00410CF0`
+
+`tools/emu/bits_not.py` runs game.exe's own code (a leaf: no hook), and
+compares the runs with a Python model written from the disassembly above.  Each
+case fills the two 512-byte buffers from fill bytes, puts a 16-byte guard after
+the destination and a 32-byte block above the three arguments, calls the
+function with junk in ECX, EAX, EBX, ESI and EDI, and compares the two buffers,
+the guard, the two pointer slots (which must still hold the pointers), the count
+slot, the block above the arguments, the returned EAX, the junk values EBX, ESI
+and EDI leave with, the ESP after the `ret` and EIP == `emu.RET_MAGIC`.
+
+The fixed cases list the counts `0, 1, 8, 9, 16, 17, 24, 25, 32, 33, 40, 41, 48,
+49, 56, 57, 64, 65, 1025, 4096` — both sides of the `JLE` (24 vs 25, the first
+count whose dword loop runs and overwrites the count slot), of each remainder
+arm (32/33, 40/41, 48/49, 56/57) and the whole buffer (4096) — and the counts
+whose `count + 7` is negative or wraps (`-1, -8, -9, -33, -40, 0x7ffffff9,
+0x80000000, 0x7fffffff`), which write nothing.  `--mutation-check` plants 28
+defects in the model (the wrong `+7`, floor instead of trunc, the wrong shift,
+the count taken unsigned, the dword loop floored, dropped or stored one dword
+off, the tail dropped, moved by one, made four bytes or missing its `k = 0`
+byte, the source read one byte late, `NEG` instead of `NOT`, the `NOT` dropped,
+the destination replaced by the source, four wrong return values, the count slot
+left, given `qw` or given `dw`, the `bits_and` unconditional store, a guard
+written, a pointer slot written, the caller's frame written, the frame not
+popped, a plain `ret`) and each of them is caught.
