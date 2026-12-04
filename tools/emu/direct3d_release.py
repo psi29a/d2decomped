@@ -15,7 +15,7 @@ and one stack argument also equal to p, then stores 0 at that global; then it
 reads the pointer at DAT_0x7c914c, takes its first dword as a function and
 calls it with ECX, EDX and both stack arguments zero. Finally it zeroes
 DAT_0x881264 and DAT_0x881268. Plain `ret`. Callers: inside FUN_00511c20 at
-0x511c68 and the driver thunks at 0x511b1c, 0x511b30 and 0x511b6c (XrefsTo
+0x511c68, FUN_00511b80 at 0x511b8f and the driver thunks at 0x511b1c, 0x511b30 and 0x511b6c (XrefsTo
 measured 2026-12-04), the shutdown and mode-change paths video-drivers.md
 describes. The two helpers take no stack arguments in these calls.
 
