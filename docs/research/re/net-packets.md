@@ -690,6 +690,13 @@ ids).
   0xe, new ids). Our request is C->S 0x13 type 0 on them → 0x77 0.
   Gold: our C->S 0x4f 8 (high, low) → 0x79 1 echoes it; done, our gold
   comes as 0x1e stat 14 (live: 100 gold, 32047 → 31947). Trades only in town.
+  The hand-over (`FUN_00567c70` → `FUN_005670e0`, giver then taker): each
+  offered item goes to the taker as a new item through `FUN_00560200`
+  (0x9c action 4 into the bags), then each of the giver's page-1 and
+  page-2 items goes out as 0x9d action 5 with header flag 0x20
+  (`FUN_0053d010` → `FUN_0053cef0`; `FUN_006287b0(&flags, 0x20, 1)`),
+  which the client's `FUN_004c2c80` frees; without 0x20 an action 5
+  item goes onto the cursor. d2d: `client::own_item_heard`.
 - **0x62** (7; `FUN_004b5320`): +1 u8, +2 u32 (UI / NPC state, types 1,
   2, 4, 6) **(?)**.
 - **0x63 waypoints** (21; `0x45e670`): +1 u32 waypoint object id, +5 the
