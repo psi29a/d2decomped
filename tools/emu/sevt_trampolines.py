@@ -32,8 +32,8 @@ SHA256 = "631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf"
 
 # (name, func, target): the trampoline address and its jump target.
 ROWS = [
-    ("trampoline", 0x42E5B0, 0x686900),
-    ("trampoline_twin", 0x42FEF0, 0x42FDE0),
+    ("jmp_686900", 0x42E5B0, 0x686900),
+    ("jmp_char_classify", 0x42FEF0, 0x42FDE0),
 ]
 
 
