@@ -1082,6 +1082,7 @@ address	name	evidence
 004fdd50	editbox_set_48	Kind 1: +0x48 = the value (src-frontier.md)
 004fdd90	editbox_text	Kind 1: its text at +0x5c. Callers the name checks (d2d_character_name_character_name_allows, FUN_00430620) and nine screens (src-frontier.md)
 004fe710	editbox_click_at	*arg kind 1: FUN_004fe3b0 with the mouse (DAT_007d55a4, DAT_007d55a8) less the box's corner and padding. Callers FUN_004ff620, FUN_005001d0 (src-frontier.md)
+004fe770	editbox_filter_digit	Stdcall RET 0xc: returns 1 when the first byte at the pointer in its third stack argument is '0'..'9' (0x30..0x39), else 0; reads only that one byte. No direct caller: editbox_set_filter registers it for the MAX_PLAYER box DAT_00798c38 and the level-difference box DAT_00798c3c, both in FUN_00445ff0 at 0x446221 and 0x446296 (measured 2026-12-04). Verified editbox_filter_digit.py
 004ffbf0	editbox_mouse	An event on a visible, enabled (+8 bits 2 and 0) kind-1 box: outside it, dragging scrolls the caret by one; inside, a click within 300 ms of the last on the same box (DAT_00841b78) is a double click (FUN_004fdd00); ... (src-frontier.md)
 004ffe10	editbox_set_narrow	A narrow string widened (0x100 characters) and set as the text (FUN_004ff5a0). Callers the TCP/IP, character and chat screens (src-frontier.md)
 00500300	control_destroy_500300	FUN_004f9310(ECX) (frontier-ring.md)
