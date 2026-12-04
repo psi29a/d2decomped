@@ -75,8 +75,8 @@ def run_case(machine, state, addr, accepted, gate_bits, state_bits, mutation):
         raise SystemExit(f"FUN_{addr:08x} did not return within the budget")
 
     problems = []
-    if (state["calls"] == 1) != expect_call:
-        problems.append(f"getter called {state['calls']} time(s), want {1 if expect_call else 0}")
+    if state["calls"] != int(expect_call):
+        problems.append(f"getter called {state['calls']} time(s), want {int(expect_call)}")
     if result & 0xFFFFFFFF != want:
         problems.append(f"EAX={result & 0xFFFFFFFF:#x} want {want:#x}")
     return problems

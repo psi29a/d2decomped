@@ -30,6 +30,7 @@ import argparse
 import hashlib
 import os
 import random
+import struct
 from pathlib import Path
 
 import emu
@@ -57,6 +58,8 @@ def run_case(machine, direction_bits, flag_bits, junk_word=0xC7A5E3B1, mutation=
     machine.w32(target, junk_word)
 
     before_cell = bytes(machine.read(cell, 8))
+    table_before = bytes(machine.read(SPOT_TABLE_G, N_DIRS * 4))   # the snapshot every expectation comes from
+    want_store = struct.unpack_from("<I", table_before, (direction_bits & 0xFFFFFFFF) * 4)[0]
     result = machine.call(ADDR, target, flag_bits, regs={"EAX": cell}, limit=5_000)
     if machine.mu.reg_read(emu.UC_X86_REG_EIP) != emu.RET_MAGIC:
         raise SystemExit(f"FUN_{ADDR:08x} did not return within the budget")
@@ -65,7 +68,8 @@ def run_case(machine, direction_bits, flag_bits, junk_word=0xC7A5E3B1, mutation=
     idx = direction_bits & 0xFFFFFFFF
     if idx >= N_DIRS:
         pass                                        # the real code would index past; only in-range draws run
-    want_store = machine.r32(SPOT_TABLE_G + idx * 4)
+    if bytes(machine.read(SPOT_TABLE_G, N_DIRS * 4)) != table_before:
+        problems.append("the spot table was modified")
     base = (BASE_A if flag_bits == 0 else BASE_B) if mutation != "flag_inverted" \
         else (BASE_B if flag_bits == 0 else BASE_A)
     stride = REC_STRIDE if mutation != "stride_20" else 0x20

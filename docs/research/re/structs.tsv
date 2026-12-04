@@ -178,6 +178,12 @@ room	0x50	u32	y	its first subtile row	docs/research/re/act1-end.md:737
 room	0x54	u32	w	its width in subtiles	docs/research/re/act1-end.md:737
 room	0x58	u32	h	its height in subtiles	docs/research/re/act1-end.md:737
 room	0x74	ptr	units	head of the room's unit list (FUN_0056b7e0)	tools/emu/thunder_storm.py:16
+sample_key	0x00	u32	first_word	must be nonzero or the key getter FUN_00515710 asserts	docs/research/re/names.tsv:991
+sample_key	0x1c	u32	key	the dword FUN_00515710 returns; FUN_004df9e6 requires it nonzero	docs/research/re/names.tsv:991
+sample_record	0x04	u32	match	compared with the lookup argument by FUN_004df9e6	docs/research/re/names.tsv:991
+sample_record	0x34	u32	rank	unsigned rank; the lowest wins, FUN_004df9e6	docs/research/re/names.tsv:991
+sample_slot	0x00	ptr	key_ptr	the key struct passed to FUN_00515710; slot array 0x7c8a78, stride 0x20	docs/research/re/names.tsv:991
+sample_slot	0x08	ptr	record_ptr	the record whose +4 and +0x34 FUN_004df9e6 reads	docs/research/re/names.tsv:991
 seed	0x00	u32	low	low word of the random seed	docs/research/re/drlg.md:2347
 seed	0x04	u32	high	high word of the random seed	docs/research/re/drlg.md:2347
 skill	0x04	u8	flags4	0x04: progressive charge-up skill (FUN_005d3da0)	tools/emu/release_area_hit.py:11
