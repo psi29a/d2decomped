@@ -9,8 +9,9 @@ FUN_00513a20 is reached indirectly only: FUN_00514530 pushes this address
 before the dispatcher at 0x6b134a and reads DAT_0x881788 / DAT_0x88178c
 afterwards (sound.md). A byte scan of the image finds no other reference.
 
-It is a cdecl function with three arguments (`ret 0x10`): a gate int in
-[ebp+8], then a product string in [ebp+0xc], then a VXD name in [ebp+0x10].
+It reads three stack arguments: a gate int in [ebp+8], then a product string
+in [ebp+0xc], then a VXD name in [ebp+0x10]. The callee removes 16 bytes
+(`ret 0x10`, four dwords of argument area); [ebp+0x14] is never read.
 When the gate is zero, or DAT_0x881780 is already nonzero, it returns 1 at
 once and touches nothing. Otherwise it runs five fixed-length byte
 comparisons with CMPSB.REPE (a match means every compared byte equals; no

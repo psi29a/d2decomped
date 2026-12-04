@@ -13,9 +13,10 @@ tracing agent chose; `bits_set` and `bits_clear` are the rows already in
 `names.tsv`.
 
 ```sh
-cd tools/emu && .venv/bin/python bits_toggle.py --exe /path/to/game.exe --mutation-check
-cd tools/emu && .venv/bin/python bits_and_or.py --exe /path/to/game.exe --mutation-check
-cd tools/emu && .venv/bin/python bits_not.py --exe /path/to/game.exe --mutation-check
+cd tools/emu
+.venv/bin/python bits_toggle.py --exe /path/to/game.exe --mutation-check
+.venv/bin/python bits_and_or.py --exe /path/to/game.exe --mutation-check
+.venv/bin/python bits_not.py --exe /path/to/game.exe --mutation-check
 ```
 
 d2d has no counterpart of the rows below (its bit stream port is
@@ -25,10 +26,10 @@ d2d has no counterpart of the rows below (its bit stream port is
 |---|---|---|---|
 | `FUN_00410B10` | `bits_set` | ORs byte `arg1[n >> 3]` with `0x6ce268[n & 7]` (`names.tsv`).  Callers `FUN_00572360`, `FUN_00572420`, `FUN_0065C360`, `FUN_0065C4D0`, `FUN_006BD780` (`game-calls.tsv`, 2026-12-04) | no counterpart |
 | `FUN_00410B50` | `bits_clear` | ANDs byte `arg1[n >> 3]` with `0x6ce2e8[n & 7]`, the complement table (`names.tsv`).  Callers `FUN_005724C0`, `FUN_0065C3A0`, `FUN_0065C3E0`, `FUN_0065C4D0`, `FUN_006BD780` (`game-calls.tsv`, 2026-12-04) | no counterpart |
-| `FUN_00410B70` | `bits_toggle` | cdecl, two stack arguments (byte address, index): XORs byte `address + (index >> 3)` with the table byte `0x6ce268[index & 7]`, returns that mask, `ret 8`.  XrefsTo: 0 (2026-12-04) | no counterpart |
-| `FUN_00410B90` | `bits_and` | cdecl, four stack arguments (first source, second source, destination, count): `dst[i] = a[i] AND b[i]` for `i < ceil(count / 8)`, the first `4 * trunc(ceil(count / 8) / 4)` bytes as dwords and the left bytes one by one; the fourth argument slot is overwritten with `trunc((count + 7) / 8)`; `ret 0x10`.  XrefsTo: 0 (2026-12-04) | no counterpart |
+| `FUN_00410B70` | `bits_toggle` | Two stack arguments (byte address, index), removed by the callee (`ret 8`): XORs byte `address + (index >> 3)` with the table byte `0x6ce268[index & 7]`, returns that mask.  XrefsTo: 0 (2026-12-04) | no counterpart |
+| `FUN_00410B90` | `bits_and` | Four stack arguments (first source, second source, destination, count), removed by the callee (`ret 0x10`): `dst[i] = a[i] AND b[i]` for `i < ceil(count / 8)`, the first `4 * trunc(ceil(count / 8) / 4)` bytes as dwords and the left bytes one by one; the fourth argument slot is overwritten with `trunc((count + 7) / 8)`.  XrefsTo: 0 (2026-12-04) | no counterpart |
 | `FUN_00410C40` | `bits_or` | The twin of `bits_and` with OR for AND: the same 68 instructions at the same relative offsets, `dst[i] = a[i] OR b[i]` for `i < ceil(count / 8)`, the count slot overwritten with `trunc((count + 7) / 8)`; `ret 0x10`.  XrefsTo: 0 (2026-12-04) | no counterpart |
-| `FUN_00410CF0` | `bits_not` | cdecl, three stack arguments (source, destination, count): `dst[i] = NOT src[i]` for `i < ceil(count / 8)`, the first `4 * trunc(ceil(count / 8) / 4)` bytes as dwords and the left bytes one by one; the count slot is overwritten with `4 * trunc(qw / 4)` only when the dword loop runs; `ret 0xc`.  XrefsTo: 0 (2026-12-04) | no counterpart |
+| `FUN_00410CF0` | `bits_not` | Three stack arguments (source, destination, count), removed by the callee (`ret 0xc`): `dst[i] = NOT src[i]` for `i < ceil(count / 8)`, the first `4 * trunc(ceil(count / 8) / 4)` bytes as dwords and the left bytes one by one; the count slot is overwritten with `4 * trunc(qw / 4)` only when the dword loop runs.  XrefsTo: 0 (2026-12-04) | no counterpart |
 
 ## The disassembly of `FUN_00410B70`
 
@@ -81,12 +82,13 @@ on either side, and calls the function with junk in ECX, EAX, EBX, ESI and EDI:
   `0xffffffff` run with the write inside the buffer.
 
 Compared per case: the three memory blocks, the returned EAX, the ESP after the
-`ret`, and EIP == `emu.RET_MAGIC`.  `--mutation-check` plants 20 defects in the
+`ret`, and EIP == `emu.RET_MAGIC`.  `--mutation-check` plants defects in the
 model (the mask taken from `bits_clear`'s table or from the offset, the offset
 shifted by 2, taken unsigned, moved by one, folded with the incoming ECX or EBX,
 OR/AND/store/add instead of XOR, the write dropped, a second byte written, a
 guard block touched, three wrong return values, the frame not popped, a plain
-`ret`) and each of them is caught in both functions (46 `caught` lines).
+`ret`) and each of them must be caught. The number of defects is not kept
+here: run `.venv/bin/python bits_toggle.py --exe /path/to/game.exe --mutation-check | grep -c '^caught'`.
 
 ## The disassembly of `FUN_00410B90`
 

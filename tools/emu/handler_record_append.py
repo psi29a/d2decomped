@@ -22,8 +22,9 @@ terminator of the list whose offset is `[0x708420]`) and `NXT = [0x708428]`:
             negative, else EDX += EAX - [ESI+4]; [EDX] = ESI, [ESI+4] = NXT, then
             [EAX] = 0 and [EAX+4] = 0
     link:   [EAX] = 0x708424, [EAX+4] = NXT; a negative NXT gives EDX = ~NXT, else
-            EDX = NXT + the offset [0x708420], recomputed as EAX - [EAX+4] when
-            that offset is negative; [EDX] = EAX
+            EDX = NXT + the offset [0x708420], recomputed as 0x708424 - [[0x708424]+4]
+            (the anchor minus the word at +4 of the record [0x708424] points to)
+            when that offset is negative; [EDX] = EAX
     tail:   [0x708428] = EBX and [EBX+8] = the stack word
 
 and it unlocks (`FUN_0041c1e0`, plain RET).  `EAX` at the `ret` is the unlock

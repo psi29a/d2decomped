@@ -16,8 +16,9 @@ the tag `".?AUHANDLER@"` (`0x708434`), the same tag
 critical section around it.
 
 ```sh
-cd tools/emu && .venv/bin/python handler_record_append.py --exe /path/to/game.exe --mutation-check
-cd tools/emu && .venv/bin/python handler_record_delete.py --exe /path/to/game.exe --mutation-check
+cd tools/emu
+.venv/bin/python handler_record_append.py --exe /path/to/game.exe --mutation-check
+.venv/bin/python handler_record_delete.py --exe /path/to/game.exe --mutation-check
 ```
 
 d2d has no counterpart of the rows below.
