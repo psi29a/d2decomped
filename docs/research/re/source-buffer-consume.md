@@ -37,7 +37,7 @@ together with `0x41df00` and three `LEA` frame pointers, and the six words go to
 rather than being called here.
 
 The oracle hooks `storm_mem_copy_memcpy` (`nstack` 3 for its `RET 0xc`) and
-never simulates it: the hook answers a fresh random value per case and copies
+does not simulate it: the hook answers a fresh random value per case and copies
 nothing, so the model propagates only the words the caller passes. Observables:
 the copy event (`dst`, `src`, `size`, ESP), the returned EAX, the ESP after the
 `ret`, the eight dwords of the object block (only `+0x10` changes), the
@@ -46,3 +46,35 @@ callee copies nothing) and the source buffer. `EIP` must be at the return
 sentinel. The fixed cases put a request on both sides of `remaining`, equal to
 it, zero against a zero `remaining`, and three cursor/limit pairs where
 `limit - cursor` wraps.
+## FUN_0041df00 — the fill side of the pair
+
+Same oracle, same `storm_mem_copy_memcpy` hook. The second function reads the
+same three words a1..a3 but different object offsets and pushes the copy words
+the other way round.
+
+| Address | Name | Reading | d2d |
+|---|---|---|---|
+| `FUN_0041df00` | `buffer_fill_cursor_0x04` | a1 = the caller's buffer, a2 = a pointer to the requested count, a3 = the buffer object with base at `+0x0`, cursor at `+0x4` and limit at `+0x8` (`RET`, no stack cleanup): `EDI = *a2`, `remaining = limit - cursor` (u32 wrap), `copied = min(EDI, remaining)` by the same unsigned `CMP EDI, EAX` / `JC keep` / `MOV EDI, EAX`; `storm_mem_copy_memcpy` `FUN_0041d2a0` (`RET 0xc`) is called with `dst = base + cursor`, `src = a1`, `size = copied` — into the buffer, the reverse of `FUN_0041dec0`; then `[a3+0x4] += copied` and the function returns the EAX that `FUN_0041d2a0` left, since no `MOV` follows the call. XrefsTo: no direct call, two DATA references (2026-12-04) | no counterpart |
+
+The disassembly is `PUSH EBP; MOV EBP,ESP; MOV EDX,[EBP+0xc]; PUSH ESI;
+MOV ESI,[EBP+0x10]; MOV ECX,[ESI+0x4]; MOV EAX,[ESI+0x8]; PUSH EDI; MOV
+EDI,[EDX]; SUB EAX,ECX; CMP EDI,EAX; JC keep; MOV EDI,EAX; keep: MOV
+EAX,[EBP+0x8]; MOV EDX,[ESI]; PUSH EDI; PUSH EAX; ADD EDX,ECX; PUSH EDX;
+CALL FUN_0041d2a0; ADD [ESI+0x4],EDI; POP EDI; POP ESI; POP EBP; RET`. The
+clamp is the same unsigned minimum, and the copy call happens on both arms,
+including with a zero count. The return differs from the twin: `FUN_0041dec0`
+ends with `MOV EAX,EDI` and returns the count it copied, while here EAX keeps
+the value `FUN_0041d2a0` returns (the `memcpy` result inside it).
+
+`FUN_0041df00` has no direct caller in the image either: XrefsTo lists the DATA
+reference at `0x41dfc2` in `FUN_0041df40` and the one at `0x41e03a` in
+`FUN_0041e000` (2026-12-04). In `FUN_0041df40` it is pushed as a dword right
+after `0x41dec0` (at `0x41dfc7`), together with three `LEA` frame pointers, and
+the six words go to `FUN_006b0870` at `0x41dfcc`.
+
+The oracle runs both functions over the same cases and the same mutants: the
+model takes the word order and the returned EAX from each function's own
+disassembly, and the fixed cases put a request on both sides of `remaining`,
+equal to it, zero against a zero `remaining`, and three cursor/limit pairs where
+`limit - cursor` wraps. `return_copied` is the decoy that assumes the twin's
+`MOV EAX,EDI`.
