@@ -20,9 +20,9 @@ data xrefs (from `FUN_00432100` at `0x4321e7` and from code at `0x43027c`) and
 no call sites.
 
 The oracle drives each function directly with a random pointer to a heap byte
-and checks the returned EAX, over 1000 random bytes plus a fixed set of edge
-cases (the table's zero entries and the [0x21, 0x7e] boundaries) that make the
-planted mutants catchable.  Checks game.exe only: d2d has no port of these
+and checks the returned EAX.  Every byte value 0..0xff runs first (so each
+table entry, its zero entries and the [0x21, 0x7e] boundaries are covered
+whatever --count is), then random bytes up to --count.  Checks game.exe only: d2d has no port of these
 SEVT.CPP classifiers.
 """
 import argparse
@@ -131,13 +131,10 @@ class Rig:
 
 
 def input_cases(rng, count):
-    """List of per-function input bytes.  A fixed set of edge cases comes first
-    so the table's zero entries and the [0x21, 0x7e] boundaries are exercised
-    deterministically; the rest is random."""
-    cases = [
-        0x00, 0x20, 0x21, 0x22, 0x23, 0x34, 0x35, 0x37, 0x42, 0x44, 0x47,
-        0x60, 0x62, 0x63, 0x5c, 0x5d, 0x7e, 0x7f, 0x80, 0xFF, 0x41, 0x3a,
-    ]
+    """List of per-function input bytes: all 256 byte values first, so every
+    table entry (zeros included) and both range boundaries run
+    deterministically, then random bytes up to `count`."""
+    cases = list(range(256))
     while len(cases) < count:
         cases.append(rng.getrandbits(8))
     return cases

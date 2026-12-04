@@ -83,16 +83,19 @@ def model(img, rec_ptr, mutation):
 
 
 def make_image(code_word, gate_a, gate_b, a_val, b_val):
-    """One guarded allocation: the record with its five fields planted, then
-    two pattern-filled output-slot regions."""
+    """One guarded allocation: the record with its fields planted, then two
+    pattern-filled output-slot regions.  a and b go to the pair the word selects
+    (+0xa0/+0xa4 for 0x20b, else +0x90/+0x94); the other pair holds distinct
+    decoys (a ^ 0x5a5a5a5a, b ^ 0x5a5a5a5a) so a wrong-offset read shows."""
     rec = bytearray(PAD * REC_LEN)
     struct.pack_into("<H", rec, 0x00, code_word & 0xFFFF)
     struct.pack_into("<I", rec, 0x5C, gate_a & 0xFFFFFFFF)
     struct.pack_into("<I", rec, 0x6C, gate_b & 0xFFFFFFFF)
-    struct.pack_into("<I", rec, 0x90, a_val & 0xFFFFFFFF)
-    struct.pack_into("<I", rec, 0x94, b_val & 0xFFFFFFFF)
-    struct.pack_into("<I", rec, 0xA0, (a_val ^ 0x5A5A5A5A) & 0xFFFFFFFF)
-    struct.pack_into("<I", rec, 0xA4, (b_val ^ 0x5A5A5A5A) & 0xFFFFFFFF)
+    live, other = ((0xA0, 0x90) if code_word & 0xFFFF == CODE_B else (0x90, 0xA0))
+    struct.pack_into("<I", rec, live, a_val & 0xFFFFFFFF)
+    struct.pack_into("<I", rec, live + 4, b_val & 0xFFFFFFFF)
+    struct.pack_into("<I", rec, other, (a_val ^ 0x5A5A5A5A) & 0xFFFFFFFF)
+    struct.pack_into("<I", rec, other + 4, (b_val ^ 0x5A5A5A5A) & 0xFFFFFFFF)
     img = bytearray(PAD * GUARD) + bytes(rec) + PAD * GUARD
     img += b"\xef" * SLOT                                   # outA slot, pattern-filled
     img += b"\xcd" * SLOT                                   # outB slot, pattern-filled
@@ -106,9 +109,16 @@ def fixed_cases():
     return [
         (0x9999, 7, 7, 3, 40),            # unmatched: no writes, pointer bits kept in EAX
         (CODE_A, 6, 100, 7, 30),          # gate exactly 6 stops, keeping the initial stores
-        (CODE_B, 5, 6, 9, 0x1C),          # kind 2 through the gate, b at the inclusive bound
+        (CODE_B, 5, 6, 9, 0x1C),          # kind 2 gate exactly 6 stops (gate_a 5 is a decoy)
         (CODE_A, 8, 8, 9, 0x1B),          # a != 0 with b just under the bound: zero
-        (CODE_B, 7, 7, 0, 0),             # a == 0 and b == 0: one
+        (CODE_A, 8, 8, 9, 0x1C),          # a != 0 with b at the inclusive bound: one
+        (CODE_B, 5, 7, 9, 0x1B),          # kind 2: b just under the bound: zero
+        (CODE_B, 5, 7, 9, 0x1C),          # kind 2: b at the inclusive bound: one
+        (CODE_B, 5, 7, 9, 0x1D),          # kind 2: b above the bound: one
+        (CODE_B, 5, 7, 0, 0),             # kind 2: a == 0 and b == 0: one
+        (CODE_B, 5, 7, 0, 5),             # kind 2: a == 0 with b nonzero: zero
+        (CODE_B, 5, 7, 9, 0),             # kind 2: a != 0 with b == 0: zero
+        (CODE_A, 7, 7, 0, 0),             # a == 0 and b == 0: one
         (CODE_A, 9, 9, 0, 5),             # a == 0 with b nonzero: zero
         (CODE_A, 6, 100, 1, 20),          # only the swapped-gate mutant would continue here
     ]
