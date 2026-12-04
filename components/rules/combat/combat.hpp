@@ -121,10 +121,12 @@ std::pair<int, int> weapon_base_damage(int min_byte, int max_byte, bool low, boo
 void add_resist(Fighter& fighter, std::size_t element, int value);
 
 // Builds the Fighter from the worn weapon / shield, the summed item stats (`sum`.
+// `other_hand`: the other hand's item, whatever it is, for hands_wield (`shield` when null).
 Fighter make_fighter(const Tables& tables, const d2d::d2s::Item* weapon, const d2d::d2s::Item* shield,
                      const StatSum& sum, const StatSum& weapon_sum, const d2d::d2s::Stats& stats,
                      const ClassGains& gains, int defense, const std::array<int, 4>& res,
-                     const d2d::d2s::Item* boots = nullptr, bool thrown = false);
+                     const d2d::d2s::Item* boots = nullptr, bool thrown = false, const d2d::d2s::Item* other_hand = nullptr,
+                     bool barbarian = false);
 
 // A fighter with just damage, attack rating and defense (the merc, its
 // arrows, tests).
