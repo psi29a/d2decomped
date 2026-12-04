@@ -1467,6 +1467,10 @@ auto Fight::hit(std::uint32_t now_ms, float reach ) -> void {
         if (blow.hit && skill && skill->srvstfunc == ServerStartFunction::kImpale) impale_wear(*skill, now_ms);
         if (blow.hit) wear_weapon(now_ms);
         if (blow.hit && skill && (skill->srvdofunc == ServerDoFunction::kChargedStrike || skill->srvdofunc == ServerDoFunction::kLightningStrike)) strike_bolts(*skill, target, now_ms);
+        if (blow.hit && skill && skill->srvdofunc == ServerDoFunction::kRabies) {   // FUN_005c8ad0: the disease (rabies_infect)
+            const int lvl = skill_level ? skill_level(skill->id) : 1;
+            rabies_infect(int(target), d2d::rules::elem_length(game_data->skills, *skill, calc_env(), lvl), *skill, lvl, now_ms);
+        }
         if (!monsters[target].alive()) actor->attack_mon = -1;
     }
 
