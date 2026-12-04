@@ -674,6 +674,7 @@ no get-hit, stunned or not. d2d: `record_gets_hit`, `hurt`'s
 Iron Maiden's on a player's blow in `Fight::hurt_side`),
 `tests/game/test_soft_hit_no_get_hit.cpp`, oracle `tools/emu/soft_hit.py`.
 Static Field's own blow (`Fight::spot`) does not pass it yet.
+
 It returns 1 (too small) for a frozen unit (state 1, `FUN_00639df0`), a
 record whose poison [10] equals its total [0x13], or a total under 0x100;
 else the divisor d comes from the hit class through the jump table at
@@ -716,6 +717,24 @@ fields in 256ths, so an element with under a point left still marks. d2d:
 and mark, the pool after the frame): no difference on 100,000 records each
 for seeds 1 and 7. It has no reduction and no resistance on the defender
 (`monster_damage.py` and `cyclone_armor.py` have those).
+
+## Thorns' damage back (FUN_005d10c0, FUN_005bf670)
+
+Thorns' percent (stat 0x83, `thorns_percent`: its aura's event `FUN_005d10c0`,
+raised as a melee hit lands on its holder) is a record of its own: nothing at
+a percent of 0 or less; a player striker or a hireling (`FUN_0063ee90`) takes
+(pct + 4) / 8 (0x5d10e3..0x5d1101), nothing when that is 0; else +8 =
+`FUN_00483360`(the hit's +8, pct, 100) (0x5d1122), flags 0x4021, +0x60 0x8d,
+through `FUN_0057c6c0` on the striker, so its damage reduction applies
+(`FUN_0057c1e0`; a player's or a hireling's at most 50, `FUN_0057be00`
+0x57bed5). The hit's +8 is its physical after the struck unit's reduction: the
+hit's elements don't count. d2d: `rules::thorns_back_fine`, the monster's
+swing (`monster_update`) and a pet's hit on a player
+(`Fight::pet_hits_player`), oracle `tools/emu/thorns_aura.py`,
+`tests/test_thorns_aura.cpp`. The flat thorns (stat 78, `FUN_005bf670`: +8 =
+thorns << 8) and the lightning ones (stat 128, `FUN_005bf720`: +0x1c) are
+records of their own the same way, through the striker's physical or lightning
+resistance (`tools/emu/death_blast_thorns.py` runs the first).
 
 ## Approximations still in the port (marked `ponytail:` in code)
 
