@@ -1489,14 +1489,13 @@ auto Fight::shrine_potion_burst(Missile& missile, std::uint32_t now_ms) -> void 
         if (potion.hit_par1 > 0) ways(1, potion.hit_par1, cloud_info.param2);
     }
 
-// The player went to `to`: an outdoor level's monsters come back, the
-// last one's are kept as they were; nothing in flight follows.
-// Its monsters come as its rooms come into play (rooms_up).
+// The player went to `to`: its monsters come back, the last level's are
+// kept as they were; nothing in flight follows. Its monsters come as its
+// rooms come into play (rooms_up). A town has a list of its own too: none
+// spawn there, but a pet's think makes its young wherever it stands
+// (FUN_005b2a00 has no town test), and they stay in the town's list.
 auto Fight::enter(const Level* destination) -> void {
-        if (in_town(destination)) {
-            actor->hit_records.drop_self(player_key());   // FUN_00553570 -> FUN_0057c980: drop records on entering town
-            return;
-        }
+        if (in_town(destination)) actor->hit_records.drop_self(player_key());   // FUN_00553570 -> FUN_0057c980: drop records on entering town
         if (destination == mon_level) return;
         if (mon_level) kept[mon_level] = std::move(monsters);
         monsters.clear();
@@ -1513,7 +1512,7 @@ auto Fight::enter(const Level* destination) -> void {
     }
 
 auto Fight::take_turn(const Level* destination) -> void {
-        if (in_town(destination) || destination == mon_level) return;
+        if (destination == mon_level) return;
         if (mon_level) { kept[mon_level] = std::move(monsters); kept_missiles[mon_level] = std::move(missiles); }
         monsters.clear(); missiles.clear();
         if (const auto found = kept.find(destination); found != kept.end()) { monsters = std::move(found->second); kept.erase(found); }

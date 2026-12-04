@@ -93,7 +93,7 @@ auto Fight::add_monster(Monster monster, const Level* where) -> int {
 // target (skill_unit) are remapped, -1 if left behind (a living bound pair
 // crosses together). Its spawn area goes, as FUN_00554670 clears monster
 // data +0x50 on a room change. Only from the level the player walks out
-// of: after a town portal `monsters` is still the wild level left (enter).
+// of, out of a town or into one: neither comes along.
 // Stage 9's split levels (World::cross_level, `movers`): a player crossing
 // alone takes the monsters near them that no player staying is near; those
 // go to the next level's list, run on its own turn (take_turn).

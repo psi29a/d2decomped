@@ -1694,6 +1694,7 @@ int main(int argc, char** argv) try {
     assert(shrine != moor->npcs.end());
     const auto shrine_index = int(shrine - moor->npcs.begin());
     world.level = moor;
+    world.fight.enter(moor);                                     // out of the camp's own list, as a level change does
     world.swap_npcs(tristram);
     auto& stats = world.actor->character.stats.values;
     stats[d2d::d2s::kStamina] = 0;

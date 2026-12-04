@@ -316,6 +316,17 @@ seed). Its `--dump` writes `tests/pet_ais_cases.inc`, which
 literal stays under 64 KB). d2d runs
 them in `Fight::pet_think_turn` / `pet_cast`.
 
+### What a pet's think makes in a town
+
+A revived monster runs its own MonStats think (`FUN_005c55c0` swaps no AI).
+What that think makes goes through `FUN_005b2a00`, which has no town test, so
+it is made in a town as anywhere. In a town no unit is an enemy (`FUN_005dc970`:
+alive and out of town), so a think that wants a foe makes nothing there; one
+that makes without one does. d2d keeps a monster list for a town as for any
+level (`Fight::enter`, from the game's start in the camp: `World::new_game`):
+the young go into it, think there (`World::tick_level`'s `monsters_about`),
+and are there again after leaving and coming back (`test_pet_young_town`).
+
 ## The Shadows
 
 AI table rows 105 / 106 (`0x73ca18` + ai x 16: a count, the init, the
