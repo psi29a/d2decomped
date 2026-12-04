@@ -93,9 +93,11 @@ pre-allocated buffer by construction and checks the four writes (target,
 `elem[4]`, and the node's two link fields) plus the two returning shapes and
 the zero-link shape.
 Each live case pre-allocates a target buffer and chooses the inputs so the
-computed target is exactly that buffer, keeping each read mapped.  The planted
-mutants (`no_subadd`, `no_not`, `wrong_base`) flip the branch or the base and
-are caught.
+computed target is exactly that buffer, keeping each read mapped.  Three fixed
+live cases put the offset at 0, 1 and 0x7fffffff, the non-negative side of the
+`JGE`; the random live cases cover both sides.  The planted mutants
+(`no_subadd`, `no_not`, `zero_not` (JG for JGE, caught only by the zero
+offset), `wrong_base`) flip the branch or the base and are caught.
 
 ## `FUN_00426d30` (`sevt_list_compact_relink`)
 
