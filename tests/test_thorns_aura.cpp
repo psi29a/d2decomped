@@ -9,7 +9,6 @@
 
 #include <case_input.hpp>
 #include <combat.hpp>
-#include <points.hpp>
 
 #include <algorithm>
 #include <cassert>
@@ -43,10 +42,11 @@ int thorns_cases() {
         }
         // A player's or a hireling's damage reduction is at most 50 (FUN_0057be00 0x57bed5), as make_fighter caps dr_pct.
         const bool capped = striker == 0 || hireling != 0;
-        // FUN_0057c060's pair share for these units: a player struck by a hireling's record 17, a hireling's on a hireling 25,
-        // on a boss the difficulty's HireableBossDamagePercent (ai.cpp's paired, for the merc), else 100; on a field over 0.
+        // FUN_0057c060's pair share for the units the oracle makes (the holder a monster, no flag 0x80000000): a player
+        // struck by a hireling's record 17, a hireling's on a hireling 25, on a boss the difficulty's
+        // HireableBossDamagePercent (ai.cpp's, for the merc), else 100; rules::pair_fine on a field over 0.
         const int pair = striker == 0 ? (holder != 0 ? 17 : 100) : holder != 0 && hireling != 0 ? 25 : holder != 0 && boss != 0 ? share : 100;
-        const int paired = *back > 0 && pair != 100 ? d2d::rules::mul_div(*back, pair, 100) : *back;   // FUN_00483360 (0x57c2d4)
+        const int paired = d2d::rules::pair_fine(*back, pair);
         const int reduced = d2d::rules::reduce_fine_signed(paired, capped ? std::min(dr_pct, 50) : dr_pct, dr_flat);
         std::printf("%s | 1 %d %d\n", line.c_str(), reduced, reduced);
     }

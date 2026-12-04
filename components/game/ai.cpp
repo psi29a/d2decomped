@@ -3139,6 +3139,8 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
                 if (taken.hit) foe.landed_by.push_back(monster.id);
                 if (taken.hit && taken.physical_fine > 0) foe.damaged_by.push_back(monster.id);
                 const auto& res = type_info.diff[std::size_t(monster.difficulty)].res;
+                // ponytail: Iron Maiden's record names the struck unit its attacker (FUN_005c5f50), so a merc's on a boss
+                // should take the boss share too (FUN_0057c060); not traced further, not applied.
                 // Iron Maiden (FUN_005c5f50, rules::iron_maiden_fine) as the hit lands: its own record back, the
                 // physical resisted on the monster (FUN_0057c1e0, res[0]), with Thorns' 0x4021 (below). It is the
                 // striker's domeleedamage event, which FUN_0057c6c0 raises after FUN_0057c1e0 has run the struck
@@ -3162,8 +3164,12 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
                 }
                 // The flat thorns (stat 78, FUN_005bf670) are a physical record (+8 = thorns << 8) through the striker's
                 // reduction (FUN_0057c6c0 -> FUN_0057c1e0: res[0]); the lightning ones (stat 128, FUN_005bf720) its +0x1c.
-                const int flat_fine = foe.fighter.thorns > 0 ? std::max(d2d::rules::resisted_fine(foe.fighter.thorns << 8, std::max(monster.target(game_data).res[0], -100)), 0) : 0;
-                const int thorns = (flat_fine >> 8) + d2d::rules::resisted(foe.fighter.thorns_light, res[3]);
+                // A hireling's records on a MonStats boss take the difficulty's HireableBossDamagePercent before the
+                // reduction (FUN_0057c060 0x57c0db..0x57c101, rules::pair_fine): its thorns' too.
+                const int boss_pct = foe.hireling && type_info.boss_column ? game_data.hireling_boss_pct[std::size_t(std::clamp(monster.difficulty, 0, 2))] : 100;
+                const int flat_fine = foe.fighter.thorns > 0 ? std::max(d2d::rules::resisted_fine(d2d::rules::pair_fine(foe.fighter.thorns << 8, boss_pct), std::max(monster.target(game_data).res[0], -100)), 0) : 0;
+                const int light_fine = std::max(d2d::rules::resisted_fine(d2d::rules::pair_fine(foe.fighter.thorns_light << 8, boss_pct), res[3]), 0);   // its +0x1c, 256ths
+                const int thorns = (flat_fine >> 8) + (light_fine >> 8);
                 if (taken.hit && (foe.fighter.thorns > 0 || foe.fighter.thorns_light > 0)) {   // a record at 0 too: event 4 (FUN_0057cee0)
                     // Thorns' record carries 0x4021 (FUN_005bf670): FUN_0057cee0 raises event 4
                     // (FUN_005a43a0) for 0x4000, no get-hit roll, and hook 4 tests the mode it was struck in.
@@ -3174,11 +3180,9 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
                 // Thorns' percent (FUN_005d10c0, rules::thorns_back_fine): its own record, of the hit's physical after
                 // the struck one's reduction (+8), resisted on the monster as Iron Maiden's above (FUN_0057c1e0, res[0]).
                 // ponytail: a player's absorbs (Bone Armor, Energy Shield: FUN_0057c1e0's event 0xb) come off its +8
-                // before this event; d2d's player takes them as its blows resolve, so their part still counts here. A
-                // hireling's or pet's thorns on a boss (Diablo, Baal) should take the difficulty's pair share too
-                // (FUN_0057c060 0x57c0db..0x57c101, as merc_target's hireling_boss_pct); not applied.
+                // before this event; d2d's player takes them as its blows resolve, so their part still counts here.
                 if (const auto back = taken.hit ? d2d::rules::thorns_back_fine(taken.physical_fine, foe.fighter.thorns_pct, false) : std::nullopt) {
-                    const int fine = d2d::rules::resisted_fine(*back, std::max(monster.target(game_data).res[0], -100));
+                    const int fine = d2d::rules::resisted_fine(d2d::rules::pair_fine(*back, boss_pct), std::max(monster.target(game_data).res[0], -100));
                     const bool out_of_gh = monster.mode != "GH";
                     if (hurt(game_data, monster, std::max(fine, 0) >> 8, now_ms, std::max(fine, 0) & 255, 0, false, 0, record_gets_hit(0x4021))) return true;
                     if (out_of_gh) monster.struck_event = true;
