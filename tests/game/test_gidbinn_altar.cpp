@@ -28,11 +28,13 @@ int main() try {
         BladeQuest blade;
         blade.join(bits, false);
         assert(blade.stand_done && blade.state == 5);
-        assert(blade.use_altar(bits));                                 // the stand's +0x2c doesn't shut it
+        const bool used = blade.use_altar(bits);                       // the stand's +0x2c doesn't shut it
+        assert(used);
         d2d::rules::quest::set(bits, BladeQuest::kQuest, 7);
         BladeQuest merc_taken;
         merc_taken.join(bits, false);
-        assert(!merc_taken.use_altar(bits));                           // bit 7: the flourish
+        const bool refused = !merc_taken.use_altar(bits);              // bit 7: the flourish
+        assert(refused);
     }
     GameData data;
     Level jungle;
