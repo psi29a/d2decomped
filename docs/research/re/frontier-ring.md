@@ -236,6 +236,7 @@ caller of `app_mode_run`) reads it.
 | Address | Name | Reading | d2d |
 |---|---|---|---|
 | `FUN_00500300` | `control_destroy_500300` | `FUN_004f9310(ECX)`. Caller `FUN_004f95c0` | not compared |
+| `FUN_00500810` | `control2_set_5c` | Requires the dword at `[p]` to be exactly 2, then stores its second stack argument at `[p+0x5c]` and returns 1; any other value asserts in `DAT_0x6cc837` at line 0x183 followed by the fatal exit, with no write. Callers `FUN_004325b0` (the new-account notice, frontend-mainmenus.md) at `0x4325c5`, `0x4325d7` and `FUN_00430390` at `0x4303a2`, `0x4303b4`, each passing the constant 0. The control2 counterpart of `control6_set_5c` | not compared |
 | `FUN_00500930` | `control_destroy_type6` | Asserts type 6 (line 0x59), then `FUN_004f9310`. Caller `FUN_004f95c0` | not compared |
 | `FUN_00500b20` | `control6_set_5c` | Asserts type 6 (line 0xd6); `+0x5c` := EDX. Callers the chat front end (`FUN_0043f630`, `FUN_0043fc20`, `FUN_00441b70`, `FUN_00445ff0`). Run | not compared |
 | `FUN_00505100` | `comp_list_free` | D2Comp.cpp: each node of `DAT_0087e838` (next `+0xc4`) gets `FUN_005041b0(node, 0)` and is freed (line 0xd38); clears the head. Caller `FUN_00441b70` | not compared |
