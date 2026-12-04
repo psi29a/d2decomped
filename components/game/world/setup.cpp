@@ -554,9 +554,12 @@ auto World::new_game() -> void {
                 level_rw.walk = level_rw.tile_walk;
                 stamp_footprints(level_rw);
             }
-            for (const auto& npc : built->npcs)
+            for (const auto& npc : built->npcs) {
+                npc.unit_id = 0;                                     // numbered again as its room populates (Spawning::number_npc)
                 if (is_door(npc.operate_fn)) set_footprint(*built, npc, npc.collision >> mode_index(npc.mode) & 1);
+            }
         }
+        for (const auto& npc : game_data->town.npcs) npc.unit_id = 0;   // the camp isn't in `levels`
         npc_states.resize(std::min(npc_states.size(), level->npcs.size()));
         other_npcs.clear();
         doors.clear();

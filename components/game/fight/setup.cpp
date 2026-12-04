@@ -70,7 +70,7 @@ auto Fight::monster_index(int id) const -> int {
 auto Fight::add_monster(Monster monster) -> int { return add_monster(std::move(monster), mon_level); }
 
 auto Fight::add_monster(Monster monster, const Level* where) -> int {
-        monster.id = next_id++;
+        monster.id = spawning.next_monster_id++;
         monster.classic = !game_expansion;
         const auto* made_level = where ? where : mon_level ? mon_level : level;
         if (made_level && (monster.boss == d2d::rules::Boss::unique || monster.boss == d2d::rules::Boss::superunique))
@@ -163,7 +163,7 @@ auto Fight::new_game(int difficulty) -> void {
         actor->slow_until = 0;
         kept.clear();
         kept_missiles.clear();
-        next_id = 1;
+        spawning.next_monster_id = 1;
         revived_ids.clear();                                   // the ids start over
         missiles.clear();
         actor->regen.clear();

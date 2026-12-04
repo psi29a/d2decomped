@@ -68,6 +68,7 @@ void render_ingame(std::vector<std::uint8_t>& framebuffer,
                    std::pair<float, float> player_offset = {},   // the player off the camera's point, cells (local co-op's camera)
                    bool player_spirit = false,                   // the player a ghost (local co-op's dead): pale, see-through
                    std::span<const d2d::rules::OverlayClock> alert_clocks = {},
-                   std::span<const ObjectFlash> object_flashes = {});
+                   std::span<const ObjectFlash> object_flashes = {},
+                   std::span<const std::uint32_t> npc_ids = {});   // a joined game's: the host's unit id by Level::npcs index, 0 none
 
 }  // namespace d2d::client

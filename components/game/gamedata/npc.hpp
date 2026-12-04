@@ -112,6 +112,9 @@ struct Npc {
     mutable int client_mode = -1;
     mutable std::uint16_t client_frame_delta = 0;
     mutable bool client_seeded = false;
+    // Its unit id (FUN_00552ee0: the game's counter for its type, objects +0x98, monsters
+    // +0x94), given as it's made (populate, Spawning::number_npc); 0 not made yet.
+    mutable std::uint32_t unit_id = 0;
     int room = -1;
     bool group = false;                  // made by an object group (ObjectRooms::groups), after its room's presets
     bool preoperated = false;            // a PreOperate object that starts opened (ON)

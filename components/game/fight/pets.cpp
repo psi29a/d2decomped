@@ -743,7 +743,7 @@ auto Fight::pets_turn(std::uint32_t now_ms, float elapsed, const Crowd& crowd, b
         for (auto& young : born) {
             if (young.owner_born >= 0 && std::size_t(young.owner_born) < born_ids.size()) young.party_owner = born_ids[std::size_t(young.owner_born)];
             add_monster(std::move(young));
-            born_ids.push_back(next_id - 1);
+            born_ids.push_back(spawning.next_monster_id - 1);
         }
     }
 

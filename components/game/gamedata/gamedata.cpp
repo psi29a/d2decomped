@@ -406,10 +406,15 @@ void populate(const GameData& game_data, Spawning& spawning, const Level& level,
         if (state.rooms_up.empty()) state.rooms_up.assign(room_count(level), false);
         if (made_index >= state.rooms_up.size() || state.rooms_up[made_index]) return;
         state.rooms_up[made_index] = true;
+        auto& room = spawning.populated.emplace_back();
+        room.level = &level;
+        room.spawns_from = room.spawns_to = state.spawns.size();
         for (const char* root : { "objects", "monsters" })
             for (auto it = level.npcs.rbegin(); it != level.npcs.rend(); ++it)
                 if (it->room == int(made_index) && !it->quest && it->root == root) {
                     it->seed = d2d::rules::Rng{ spawning.game.next() };
+                    if (it->root == "objects") spawning.number_npc(*it);
+                    else room.npcs.push_back(std::size_t(level.npcs.rend() - it) - 1);
                     // Its init's two draws: the look (FUN_005739d0) and the life
                     // (FUN_00573cb0); what the Npc AI thinks on (town_npcs.hpp).
                     // The guard rogues' init draws (up to 11) aren't stepped: AI Idle, they never read
@@ -437,6 +442,14 @@ void populate(const GameData& game_data, Spawning& spawning, const Level& level,
     // objgroups.cpp's port, game.exe's to the subtile on every difficulty.
     room_objects(game_data, spawning, level, made_index);
     stamp_made();
+    // What it made, in the order made: the objects numbered now, the NPCs with the room's spawns.
+    auto& room = spawning.populated.emplace_back();
+    room.level = &level;
+    room.spawns_from = first;
+    room.spawns_to = spawns.size();
+    for (auto i = npcs_before; i < level.npcs.size(); ++i)
+        if (level.npcs[i].root == "objects") spawning.number_npc(level.npcs[i]);
+        else room.npcs.push_back(i);
     seed_client_units(level_rw);                                // the new ones, as they're made
     if (spawns.size() > first)
         d2d::log::info("  room ({}, {}) of {} {}: {} monsters", made.x, made.y, level.name, kSfx[difficulty], spawns.size() - first);
@@ -445,6 +458,17 @@ void populate(const GameData& game_data, Spawning& spawning, const Level& level,
 }  // namespace
 
 int room_of(const Level& level, float x, float y) { return room_holding(room_rects(level), level, x, y); }
+
+// FUN_00552ee0: +1 on the type's counter (a sum of -1 is stored as 1).
+void Spawning::number_npc(const Npc& npc) {
+    if (npc.unit_id != 0) return;
+    if (npc.root == "objects") {
+        npc.unit_id = next_object_id++;
+        if (next_object_id == 0xffffffffu) next_object_id = 1;
+    } else {
+        npc.unit_id = std::uint32_t(next_monster_id++);
+    }
+}
 
 std::optional<d2d::drlg::Outdoor::RoomSeed> level_room(const Level& level, std::size_t index) {
     const auto rects = room_rects(level);
