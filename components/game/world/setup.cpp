@@ -76,6 +76,11 @@ World::World(const GameData* loaded_data, int start_x, int start_y) : game_data(
         return others;
     };
     loot.class_voice = [this](std::string_view name, std::uint32_t now_ms) { fight.class_voice(name, now_ms); };
+    loot.corpse_items = [this] {
+        std::vector<const std::vector<d2d::d2s::Item>*> carried;
+        for (const auto& corpse : actor->corpses) carried.push_back(&corpse.items);
+        return carried;
+    };
     const bool have_world = level && !level->dt1s.empty();
     actor->player.x = (start_x >= 0 ? float(start_x) : have_world ? float(level->ds1.width() / 2) : 0.f) + 0.5f;
     actor->player.y = (start_y >= 0 ? float(start_y) : have_world ? float(level->ds1.height() / 2) : 0.f) + 0.5f;

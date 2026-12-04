@@ -1142,7 +1142,7 @@ void load_tables(GameData& game_data, const d2d::mpq::Stack& mpqs) {
                                           table == &misc ? 0 : number("durability"), number("gamble cost"), number("minstack"), number("maxstack"),
                                           std::string(table->get(row, "normcode")), std::string(table->get(row, "ubercode")),
                                           std::string(table->get(row, "ultracode")), std::string(table->get(row, "BetterGem")),
-                                          number("bitfield1"), number("quest") > 0, number("unique") > 0, number("spawnstack"),
+                                          number("bitfield1"), number("quest"), number("unique") > 0, number("spawnstack"),
                                           table == &misc ? 0 : number("rarity") };
                 auto& base = game_data.rules.item_base[code];
                 if (table == &weapons) { base.min_misdam = number("minmisdam"); base.max_misdam = number("maxmisdam"); }
@@ -1590,6 +1590,7 @@ void load_tables(GameData& game_data, const d2d::mpq::Stack& mpqs) {
                     special.ladder = table.get(row, "ladder") == "1";
                     special.index = std::string(table.get(row, "index"));
                     special.nolimit = table.get(row, "nolimit") == "1";
+                    special.carry1 = table.get(row, "carry1") == "1";
                     special.version = num(table.get(row, "version"));
                     if (const auto set_row = std::ranges::find(set_names, table.get(row, "set")); set_row != set_names.end() && code_col[0] == 'i')
                         special.set = int(set_row - set_names.begin());
