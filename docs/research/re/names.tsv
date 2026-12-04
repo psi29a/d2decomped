@@ -668,6 +668,7 @@ address	name	evidence
 004834a0	item_name_after_tag	Fastcall wide name: the text after a trailing [..] (a ] with a [ three characters before), else the whole name. Only caller the item name FUN_0048c060 (unnamed-frontier.md)
 004834e0	hire_name_compose	(From its calls:) composes a wide string from parts (d2d_wide_copy, FUN_00526700). Only caller FUN_0048be80 (unnamed-frontier.md)
 00483ab0	in_rect_7bcaa0	Fastcall (x, y): inside [0x7bcaa0, 0x7bcaa4) × [0x7bcaa8, 0x7bcaac]. 6 callers, ported: FUN_00483ff0, FUN_004912a0, FUN_00492510 (unnamed-frontier.md)
+00483ae0	in_rect_7bcb1c	EAX strictly inside 0x7bcb1c..0x7bcb20 and ECX inclusively inside 0x7bcb24..0x7bcb28 (signed), else 0. Only caller FUN_004873a0 at 0x48750a (unnamed-frontier.md)
 00483b10	in_rect_7bca34	EAX x, ECX y: strictly inside x 0x7bca34..0x7bca38, y 0x7bca3c..0x7bca40 inclusive. Callers FUN_00483ff0 and two more (unnamed-frontier.md)
 00483b40	in_rect_by_version	ESI x, EDI y in the classic box (0x7bcb44..0x7bcb50) or LoD box (0x7bca7c..0x7bca88, by d2d_is_expansion), x exclusive at its left. 5 callers, ported: FUN_00483ff0, FUN_00492510 (unnamed-frontier.md)
 00483ba0	in_rect_by_version_b	As in_rect_by_version with the boxes 0x7bca68..0x7bca74 (classic) and 0x7bcaf4..0x7bcb00 (LoD), y from 0. Only caller FUN_00492510 (unnamed-frontier.md)
