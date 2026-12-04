@@ -101,6 +101,8 @@ def main():
         sleeps.clear()
         machine.w32(FILL_G, 0xDEADBEEF)
         machine.call(ADDR, ecx=ecx_in, edx=edx_in, limit=2_000_000)
+        if machine.mu.reg_read(emu.UC_X86_REG_EIP) != emu.RET_MAGIC:
+            raise SystemExit(f"FUN_{ADDR:08x} did not return within the budget")
         want_fill, frames, sleep_arg = model(ecx_in, edx_in, mutation)
         problems = []
         got_fill = machine.r32(FILL_G) & MASK

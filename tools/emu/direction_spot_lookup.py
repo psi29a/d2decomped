@@ -58,6 +58,8 @@ def run_case(machine, direction_bits, flag_bits, junk_word=0xC7A5E3B1, mutation=
 
     before_cell = bytes(machine.read(cell, 8))
     result = machine.call(ADDR, target, flag_bits, regs={"EAX": cell}, limit=5_000)
+    if machine.mu.reg_read(emu.UC_X86_REG_EIP) != emu.RET_MAGIC:
+        raise SystemExit(f"FUN_{ADDR:08x} did not return within the budget")
 
     problems = []
     idx = direction_bits & 0xFFFFFFFF

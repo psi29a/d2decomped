@@ -68,6 +68,8 @@ def model(x_bits, y_bits, bounds, mutation):
 def run_case(machine, state, x_bits, y_bits, bounds, mutation):
     state["x"], state["y"] = s32(x_bits), s32(y_bits)
     result = machine.call(ADDR, *bounds, limit=2_000)
+    if machine.mu.reg_read(emu.UC_X86_REG_EIP) != emu.RET_MAGIC:
+        raise SystemExit(f"FUN_{ADDR:08x} did not return within the budget")
     problems = []
     if state["counts"] != [1, 1]:
         problems.append(f"getter calls {state['counts']} want [1, 1]")

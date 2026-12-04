@@ -24,7 +24,8 @@ so the globals end with the last iteration's outcome.
 
 The harness hooks client_player to a controllable buffer and critter_make to
 record (ECX, EDX, both stack words) per call and answer either a fake unit or
-zero (the zero forced on the last call of some cases). It checks: gate inertia,
+zero (the zero forced on the last call of some cases). All 256 gate byte
+values run first, then `--count` drawn cases. It checks: gate inertia,
 both player-word stores exactly, every recorded call triple against an
 independently computed model, the flag byte and the stored id. Mutants: one
 iteration short, type bit inverted, no player-word store, and keep-the-previous
@@ -86,6 +87,8 @@ def run_case(machine, state, gate, w0, w1, ec_in, ed_in, fail_last, mutation):
     state["control"] = {"fail_last": fail_last and gate != 0, "seen": 0, "target": n_real}
 
     machine.call(ADDR, ecx=ec_in, edx=ed_in, limit=20_000)   # the function returns nothing
+    if machine.mu.reg_read(emu.UC_X86_REG_EIP) != emu.RET_MAGIC:
+        raise SystemExit(f"FUN_{ADDR:08x} did not return within the budget")
 
     problems = []
     bufw = (machine.r32(state["buf"] + 0x20), machine.r32(state["buf"] + 0x24))
@@ -132,10 +135,11 @@ def run_case(machine, state, gate, w0, w1, ec_in, ed_in, fail_last, mutation):
 def draw_cases(rng, count):
     counter_pool = (0, 1, 0x7FFFFFFF, -0x80000000 & MASK, -1)
     cases = []
-    for _ in range(count):
+    for _ in range(count + 256):
         w0 = rng.choice(counter_pool + (rng.randrange(0, 1 << 32),)) & MASK
         w1 = rng.choice(counter_pool + (rng.randrange(0, 1 << 32),)) & MASK
-        gate = rng.choice((1, 1, 1, 2, 0xFF, 0))
+        gate = (len(cases) if len(cases) < 256         # every gate byte value first
+                else rng.choice((1, 1, 1, 2, 0xFF, 0)))
         ec_in = rng.randrange(-5, 6) & MASK
         ed_in = rng.randrange(0, 300)
         fail_last = rng.random() < 0.4

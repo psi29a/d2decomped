@@ -70,7 +70,9 @@ def run_case(machine, src, junk_word, mutation):
 
     try:
         result = machine.call(ADDR, *src[2:7], ecx=src[0], edx=src[1], regs={"EAX": dst}, limit=5_000)
-    except Exception as exc:
+        if machine.mu.reg_read(emu.UC_X86_REG_EIP) != emu.RET_MAGIC:
+            raise SystemExit(f"FUN_{ADDR:08x} did not return within the budget")
+    except RuntimeError as exc:      # Emu.call turns a unicorn fault into RuntimeError
         return [f"call faulted: {exc}"]
 
     got_words = struct.unpack("<7I", bytes(machine.read(dst, BLOCK)))

@@ -76,6 +76,8 @@ def run_case(machine, index_bits, edx_bits, arg1, arg2, pattern, mutation=None):
     gap_blobs = [(addr, bytes(machine.read(addr, b - addr))) for addr, b in GAPS]
 
     machine.call(ADDR, arg1, arg2, ecx=index_bits, edx=edx_bits & 0xFFFFFFFF, limit=5_000)
+    if machine.mu.reg_read(emu.UC_X86_REG_EIP) != emu.RET_MAGIC:
+        raise SystemExit(f"FUN_{ADDR:08x} did not return within the budget")
 
     problems = []
     for base, off, want in slots(index_bits, edx_bits, arg1, arg2, mutation):
