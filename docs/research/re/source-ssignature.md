@@ -33,3 +33,48 @@ argument.
 (`FUN_0041d3b0`, `FUN_0041d410`, `FUN_0041d420`, `FUN_0041d6d0`) are described
 in [storm-file.md](storm-file.md) (the `FUN_00415bb0` row). It is the NGIS
 header gate that precedes the key-based strong-signature verification.
+
+## FUN_0041d7d0 — the builder, feeder and checker chain
+
+Trace date: 2026-12-04. The same SSignature.cpp cluster, measured with
+`tools/ghidra/scripts/Disasm 0x41d7d0 0x41d809` (25 instructions). The
+persistent oracle is `tools/emu/strong_sig_context_build.py`:
+
+```sh
+cd tools/emu && .venv/bin/python strong_sig_context_build.py --exe <game.exe> --mutation-check
+```
+
+| Address | Name | Reading | d2d |
+|---|---|---|---|
+| `FUN_0041d7d0` | `strong_sig_context_build` | ECX (`this`-like), EDX, and four stack words a1..a4 (`RET 0x10`, no branch): calls `FUN_0041d3b0` with `ECX = &a4` (the address of the fourth stack slot, `LEA ECX,[EBP+0x14]`), `EDX = a2` and the word a4; reloads `ESI` from that slot, then calls `FUN_0041d420` with `ECX` = the slot value, `EDX` = the incoming ECX and the word = the incoming EDX; then calls `FUN_0041d6d0` with `ECX` = the same slot value, `EDX = a1` and the word a3, and returns its EAX. XrefsTo: 0 callers (2026-12-04) | no counterpart |
+
+The disassembly is `PUSH EBP; MOV EBP,ESP; MOV EAX,[EBP+0x14]; PUSH ESI; PUSH
+EDI; MOV ESI,EDX; MOV EDX,[EBP+0xc]; MOV EDI,ECX; PUSH EAX; LEA ECX,[EBP+0x14];
+CALL FUN_0041d3b0; PUSH ESI; MOV ESI,[EBP+0x14]; MOV EDX,EDI; MOV ECX,ESI;
+CALL FUN_0041d420; MOV ECX,[EBP+0x10]; MOV EDX,[EBP+0x8]; PUSH ECX; MOV ECX,ESI;
+CALL FUN_0041d6d0; POP EDI; POP ESI; POP EBP; RET 0x10`. Each of the three
+callees ends in `RET 0x4`, so the caller's three pushes are removed by the
+callees and `RET 0x10` removes the four stack arguments; the `POP` triple leaves
+EAX untouched, so the value returned is the one `FUN_0041d6d0` gives.
+
+`FUN_0041d3b0` (`SMemAlloc` of `0x78` bytes through `storm_mem_alloc`
+`FUN_00413020`, then `sha1_init` `FUN_00425d90` on the object at `+0x18`)
+stores its result through the pointer it receives in `ECX`
+(`MOV [ESI],EAX` at `0x41d3ce`), which is the `a4` slot; the `MOV ESI,[EBP+0x14]`
+after the call is what makes the second and third callee receive that stored
+pointer instead of the incoming a4. `FUN_0041d420` feeds the object
+(`sha1_update` `FUN_00425dd0` plus the `storm_mem_copy_memcpy` `FUN_0041d2a0`
+copies) and `FUN_0041d6d0` is the larger callee of the cluster. The three
+callees have no `names.tsv` row yet, so they are cited by address here.
+
+The oracle hooks the three callees (each `nstack` 1 for its `RET 0x4`), the
+builder's hook answering a fresh random value per case and storing it through
+its `ECX` pointer like the real one, so the model propagates it into the two
+later `ECX` values and into the `a4` slot. The fixed cases put one extreme word
+(`0`, `1`, `0x7fffffff`, `0x80000000`, `0xffffffff`) in each of the six input
+positions and the extremes into the three answers, since the function has no
+branch for the inputs to take. Observables: the three hook events (`ECX`,
+`EDX`, `EAX`, `ESI`, `ESP`, incoming stack word), the returned EAX, the ESP
+after the `ret`, the four argument slots after the call (only the `a4` slot
+changes), and sentinels for a heap buffer and for the caller's words above the
+frame. `EIP` must be at the return sentinel.

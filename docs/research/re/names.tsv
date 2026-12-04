@@ -117,6 +117,7 @@ address	name	evidence
 0041d320	sbig_new_forward	thiscall: SBigNew (FUN_00423950) with the ECX output handle as its sole stack arg; ignores the constructor's return, returns the handle in EAX (source-sbig-api.md)
 0041d340	strong_sig_header_check	Buffer base a0 (stack arg), EDX, ECX (ret 4): *ESI = EDX - ECX - 4 (u32 wrap); 1 when EDX >= ECX + 4 (unsigned) and [a0 + *ESI] == 0x5349474e (MPQ_STRONG_SIGNATURE_ID "NGIS"), else 0. Only caller FUN_0041d590 (source-ssignature.md)
 0041d370	sha1_buffer_hash	cdecl ret 4, one stack word: sha1_init on the EBP-0x64 context, sha1_update(this, ESI, the word), sha1_final(this, EDI), then __security_check_cookie; the two buffer words arrive in ESI/EDI from the caller FUN_0041d590 (source-sha1-buffer-hash.md)
+0041d7d0	strong_sig_context_build	ECX, EDX and four stack words a1..a4 (ret 0x10, no branch): FUN_0041d3b0 gets ECX = &a4 and EDX = a2, then FUN_0041d420 gets the a4 slot value, the incoming ECX and the incoming EDX, then FUN_0041d6d0 gets the slot value, a1 and a3; returns its EAX
 0041d880	storm_bits_read_init	ECX bit reader, source (ret 4): +4 = first dword, +0 = source + 4, +8 = 32 (source-bits.md)
 0041d8d0	storm_bits_peek	ECX bit reader, n, mask (ret 8): refills 16 bits when the count is at most n; returns the held bits & mask (source-bits.md)
 0041d900	storm_bits_skip	ECX bit reader, n (ret 4): bits >>= n, count -= n (source-bits.md)
