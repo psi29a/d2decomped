@@ -93,7 +93,7 @@ def random_cases(rng, n):
     cases = []
     for _ in range(n):
         seed = rng.getrandbits(8)
-        cases.append((f"random_fill_{seed}", bytes([seed]) if seed == 0 else
+        cases.append((f"random_fill_{seed}", bytes(GUARD + SPAN + GUARD) if seed == 0 else
                      bytes([(x * rng.randrange(3, 251) + seed) % 256
                              for x in range(GUARD + SPAN + GUARD)])))
     return cases
@@ -108,9 +108,6 @@ def main():
     args = parser.parse_args()
     if args.count <= 0:
         raise SystemExit("--count must be greater than 0")
-    minimum = len(fixed_cases()) + 1         # every accepted --count adds >= 1 random case
-    if args.count < minimum:
-        raise SystemExit(f"--count must be at least {minimum} (fixed cases plus one random case)")
     exe = args.exe
     if exe is None:
         env = os.environ.get("D2_GAME_EXE")
@@ -121,7 +118,7 @@ def main():
     machine = emu.Emu(str(exe))
     rng = random.Random(args.seed)
     want_table = model_table(None)
-    cases = fixed_cases() + random_cases(rng, args.count - len(fixed_cases()))
+    cases = fixed_cases() + random_cases(rng, max(0, args.count - len(fixed_cases())))
     saved_region = machine.read(BASE - GUARD, GUARD + SPAN + GUARD)   # restored after every case
 
     def run_case(fill):

@@ -105,6 +105,13 @@ def fixed_cases():
                    "Positional Bias": 103, "NPC Speech": 3, "Options Music": 2}
     cases.append(("all-miss", {n: (False, miss_values[n]) for n in NAMES}))
 
+    # every key misses, but the value the helper leaves is in range and differs from the
+    # default (Master Volume 37, baseline 100): only an in-range miss separates a function
+    # that honours the result flag from one that stores the value anyway
+    in_range_miss = {"Sound Mixer": 1, "Master Volume": 37, "Music Volume": 13,
+                     "Positional Bias": 91, "NPC Speech": 1, "Options Music": 0}
+    cases.append(("all-miss-in-range", {n: (False, in_range_miss[n]) for n in NAMES}))
+
     # every key found exactly at its bound (accepted)
     bound_of = bounds()
     cases.append(("all-at-bound", {n: (True, bound_of[n]) for n in NAMES}))

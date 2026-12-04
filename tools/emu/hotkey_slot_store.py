@@ -107,7 +107,16 @@ MUTATIONS = ("stride_doubled", "index_unscaled", "swap_args", "skip_second_store
 def draw_cases(rng, count):
     pool = (0, 1, -1 & 0xFFFFFFFF, 0x7FFFFFFF)
     cases = []
-    for _ in range(count):
+    # Fixed cases always run, whatever --count is: nonzero indices (index 0 cannot tell
+    # stride_doubled or index_unscaled from the real offset) with all three stored
+    # values different, so swapped arrays and skipped stores show too.
+    for index, edx, a1, a2 in ((1, 0x11111111, 0x22222222, 0x33333333),
+                               (5, 0x44444444, 0x55555555, 0x66666666),
+                               (15, 0x7FFFFFFF, 0x80000000, 0xFFFFFFFF),
+                               (0, 0x01020304, 0x05060708, 0x090A0B0C)):
+        pattern = struct.pack("<I", 0xC7A5E3B1 ^ index) * (WINDOW // 4)
+        cases.append((index, edx, a1, a2, pattern))
+    for _ in range(max(0, count - len(cases))):
         index = rng.choice((0, 1, 15, rng.randrange(2, 16)))
         edx = rng.choice(pool + (rng.randrange(-2**31, 2**31),)) & 0xFFFFFFFF
         a1 = rng.randrange(-2**31, 2**31) & 0xFFFFFFFF
