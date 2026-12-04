@@ -44,6 +44,7 @@ struct Fighter {
     int phys_lo = 256, phys_hi = 512, phys_pct = 0;
     // The unit's stats 21 / 22 (23 / 24 with a two-hander): the weapon's with its own %, + the gear's flat.
     int stat_lo = 0, stat_hi = 0;
+    bool armed = false;                             // a usable weapon in hand (make_fighter's, bare 1-2 otherwise)
     int throw_lo = 0, throw_hi = 0;                 // stats 159 / 160 the same way: the weapon's minmisdam / maxmisdam
     // The unit's stats 18 / 17 beside the weapon's own (op 13 keeps those on the weapon), and the
     // weapon's own stat 111: the char panel's sum (FUN_004e86f0).
@@ -550,8 +551,7 @@ struct Swing {
     int hit_class = 0;                    // the skill's HitClass, OR-ed into the weapon's
     int conv_type = -1, conv_pct = 0;     // calc4 % of the physical becomes this element (Skill::etype order)
     int freeze_len = 0;                   // the record's freeze length (+0x34): Blades of Ice's third charge (charge_bonus)
-    // Elemental damage as % of the physical rolled (Vengeance, FUN_005cfe10:
-    // FUN_0057b420's physical x calc1 fire, calc2 cold, calc3 lightning).
+    bool vengeance = false;               // Vengeance: the %s below are of vengeance_base, not the physical
     int fire_pct = 0, cold_pct = 0, ltng_pct = 0, cold_len = 0;
     // Smite (FUN_005ce9f0): the shield's damage, sure to hit (a block marks the blow but does not stop it), and the record
     // marked built (flags 2), so FUN_0057dbf0 skips FUN_0057b7d0: no crit,
@@ -589,6 +589,11 @@ int leech_fine(int physical_fine, const Target& target, int steal, int divisor);
 // (`defender_rng`, FUN_0057dd60). Either missing rolls on `rng`.
 Blow player_blow(const Fighter& fighter, const Target& target, int clvl, Rng& rng, const Swing& swing = {}, Rng* damage_rng = nullptr,
                  Rng* defender_rng = nullptr);
+
+// Vengeance's base (FUN_005cfd20): the unit's stats 21 / 22 (23 / 24 two-handed) in 256ths, one draw on `seed`.
+int vengeance_base(bool armed, int low_stat, int high_stat, Rng& seed);
+// An element's % with its mastery on top (FUN_005cfe10): player_blow takes that % of the base.
+int vengeance_pct(int pct, int mastery);
 
 // A melee blow's record enhanced damage % (FUN_0057b7d0's +0xc before FUN_0057b420): the swing's, + the demons' and
 // the undead's against such a monster.
