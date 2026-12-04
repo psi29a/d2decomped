@@ -229,6 +229,7 @@ caller of `app_mode_run`) reads it.
 | `FUN_004fd340` | `tile_rect_fill` | Walks a rectangle by tile and calls slot +0x98 (`renderer_cel_clipped`, video-drivers.md) per tile with its passthrough argument, `xacc`, `yband` and a local quad stored at `[ebp-0x24]` holding `left`, `right`, `top`, `bottom`: `left = max(A0+xacc, B0)`, `right = min(B1, left+dx)`, `top = max(A2+yband-0x100, B2)`, `bottom = min(B3, top+dy)`, where `dx = A1-A0` and `dy = A3-A2` (arg1 points at the four dwords, ESI at the other four). When both differences are equal it makes one call with `xacc = B0-A0`, `yband = (B3-A3)+0x100` and the quad is the ESI block itself; otherwise signed IDIV truncating toward zero gives the rows and columns, and when `ny <= 0` no call happens. Writes nothing outside its frame; only caller `FUN_004fd470` at `0x4fd57a` (measured 2026-12-04) | not compared |
 | `FUN_004fd820` | `control_destroy_4fd820` | `FUN_004f9310(ECX)`. Caller `FUN_004f95c0` | not compared |
 | `FUN_004fdaa0` | `control_destroy_type1` | Asserts a control (line 0x6e) of type 1 (0x70), then `FUN_004f9310`. Caller `FUN_004f95c0` | not compared |
+| `FUN_004fe790` | `is_ascii_letter` | (a, b, character; `ret 0xc`): reads the first byte of its third stack argument and returns 1 for 'a'..'z' or 'A'..'Z', else 0. Orphaned: no call, jump or pointer (byte scan + XrefsTo measured 2026-12-04); the digit twin `FUN_004fe770` is registered as an editbox filter | not compared |
 
 ## Second hundred: 0x500000..0x51ffff
 
