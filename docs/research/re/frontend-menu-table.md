@@ -133,7 +133,7 @@ In order:
 2. `FUN_0043c4f0`: tear down the last screen (`FUN_0042f480`), add records
    8, 6, 7 (TitleScreen and the two logo halves; record 5, the static
    `Diablo2.dc6`, isn't added), the palette (`FUN_0042f2e0`), and
-   `FUN_00432ef0` (in language 9 it moves 16 records of other screens).
+   `FUN_00432ef0` (the [language 9 positions](#language-9-positions)).
 3. With the expansion (`FUN_00408f20`): 0x12 (gateway, kept at
    `0x7795ac`), `FUN_00431af0`, 0x11 (BATTLE.NET), 0x13 (OTHER
    MULTIPLAYER), 0x10 (SINGLE PLAYER). Without: 0xa, 0xb (gateway,
@@ -269,6 +269,26 @@ Working hypothesis after cross-checking the sprite dimensions:
   y=568..603 (off-screen) and overlapped BATTLE.NET (y=366, h=35) with
   GATEWAY (y=391, h=25). Bottom-left stacks them flush. d2d converts with
   `rec_top()` in apps/d2d/main.cpp. The label sits as "Button labels" says.
+
+## Language 9 positions
+
+`FUN_00432ef0` changes the bottom Y field at record offset `+8` only
+when `FUN_00525150` returns 9. The original does not move the adjacent
+buttons, checkboxes, or name edit control. Run `tools/emu/language.py`
+to verify the changed record pool for every language id.
+
+| Records | Original Y → language 9 Y | Screen or caller |
+|---|---|---|
+| 0x1a, 0x1b, 0x1c | 340→334, 394→388, 448→442 | Account fields (0x1a and 0x1b in `FUN_00432100` and `FUN_00435330`) |
+| 0x1f, 0x20 | 260→240, 350→344 | Change Password and Battle.net login |
+| 0x51, 0x5f | 173→155, 173→156 | Create Account and Please Read |
+| 0xbd, 0xca | 581→575, 561→555 | Character creation Hardcore labels, both assigned string 0x1406 |
+| 0xbf, 0xc1, 0xc3, 0xd3 | 561→555, 581→575, 601→595, 561→555 | Character creation alternate and ladder records |
+| 0xc9 | 512→506 | Character Name prompt, string 0x1405 |
+| 0x103, 0x10c | 76→70, 250→238 | TCP/IP heading and join prompt |
+
+d2d applies the stock shifts to its Character Name and Hardcore
+labels and to the TCP/IP heading and join prompt.
 
 ## Follow-ups
 

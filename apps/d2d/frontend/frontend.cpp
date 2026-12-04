@@ -536,29 +536,17 @@ void render_charcreate(std::vector<std::uint8_t>& framebuffer,
             blit_at_anchor(framebuffer, overlay.frame(0, frame_index), pal, position.x, position.y);
     }
 
-    // Selected class name — big warm-gold caption above the panel area.
-    // TBL-sourced ("Amazon" / "Sorceress" / etc. all live under those exact
-    // keys in string.tbl per a probe of the file).
-    std::string caption;
-    if (create_ui.selected >= 0) {
-        if (auto found = lookup_string(scene, kClassKey[create_ui.selected]))
-            caption = u16_to_utf8(*found);
-        else
-            caption = kClassKey[create_ui.selected];
-    } else if (auto found = lookup_string(scene, std::uint16_t(0x1407))) {   // FUN_00435580 0x4355ed: box 0xae's text
-        caption = u16_to_utf8(*found);
-    } else {
-        caption = "Select Hero Class";
-    }
-    {
+    if (create_ui.selected < 0) {
+        const auto label = lookup_string(scene, std::uint16_t(0x1407));   // FUN_00435580: box 0xae
+        const std::string caption = label ? u16_to_utf8(*label) : "Select Hero Class";
         const int width = scene.font.measure(caption);
         scene.font.draw_tinted(framebuffer, kScreenWidth, kScreenHeight, pal, int(kScreenWidth)/2 - width/2, 22, caption,
                            255, 208, 80);
     }
 
-    // Before a class is picked, the one under the mouse shows its name and
-    // what it is (FUN_004307a0 from the classes' hover handlers, e.g.
-    // FUN_00430870): text boxes 0xc5 (0, bottom 180, 800 x 100; font30)
+    // Hover handlers call FUN_004307a0. FUN_00433bf0 sets the same two
+    // texts before recording the pick, after which hover no longer
+    // clears them: boxes 0xc5 (0, bottom 180, 800 x 100; font30)
     // and 0xc6 (250, bottom 210, 300 x 100; font16), records 0x70b200 /
     // 0x70b230, both centred and wrapped by FUN_004fc9b0 (text_box_rows,
     // which cuts a spaceless CJK line between units). Names 0xfa7.. /
@@ -569,14 +557,16 @@ void render_charcreate(std::vector<std::uint8_t>& framebuffer,
     // +0x94 (0x4fbfdb) and never reads +0x98. Each line's colour is the
     // one it was added with (line +0x14): 0, white, for both (the pushes
     // at 0x4307c1 / 0x4307e7 before FUN_004fc9b0).
-    if (create_ui.selected < 0 && create_ui.hovered >= 0) {
+    const int shown_class = create_ui.selected >= 0 ? create_ui.selected : create_ui.hovered;
+    if (shown_class >= 0) {
         static constexpr std::uint16_t kName[7] = { 0xfa7, 0xfa9, 0xfa8, 0xfab, 0xfaa, 0x2771, 0x2772 };   // BA NE PA AM SO DZ AS
         static constexpr std::uint16_t kDesc[7] = { 0x140a, 0x1409, 0x140c, 0x1408, 0x140b, 0x57f6, 0x57f7 };
-        const auto hovered = std::size_t(create_ui.hovered);
+        const auto class_index = std::size_t(shown_class);
         const auto& name_font = scene.font30.line_height() > 0 ? scene.font30 : scene.font;
-        if (const auto name = lookup_string(scene, kName[hovered]))
-            draw_text_box(framebuffer, scene, name_font, u16_to_utf8(*name), 0, 180, 800, 100);
-        if (const auto desc = lookup_string(scene, kDesc[hovered]))
+        const auto name = lookup_string(scene, kName[class_index]);
+        const std::string class_name = name ? u16_to_utf8(*name) : kClassKey[class_index];
+        draw_text_box(framebuffer, scene, name_font, class_name, 0, 180, 800, 100);
+        if (const auto desc = lookup_string(scene, kDesc[class_index]))
             draw_text_box(framebuffer, scene, scene.font, u16_to_utf8(*desc), 250, 210, 300, 100);
     }
 
@@ -592,9 +582,11 @@ void render_charcreate(std::vector<std::uint8_t>& framebuffer,
             np_owned = u16_to_utf8(*found);
             if (!np_owned.empty()) nprompt = np_owned.c_str();
         }
-        const int npw = scene.font.measure(nprompt);
         constexpr int kNameTop = rec_top(519, 26);
-        scene.font.draw_tinted(framebuffer, kScreenWidth, kScreenHeight, pal, 319 + (169 - npw)/2, kNameTop - 14,
+        // FUN_00432ef0 moves the prompt (record 0xc9) six pixels up in
+        // language 9. The name edit control stays at its original position.
+        const int prompt_y = kNameTop - 14 - (scene.language == 9 ? 6 : 0);
+        scene.font.draw_tinted(framebuffer, kScreenWidth, kScreenHeight, pal, 321, prompt_y,
                            nprompt, 200, 200, 200);
         blit_sprite(framebuffer, scene.textbox.frame(0, 0), pal, 319, kNameTop);
         // Typed name over the box.
@@ -626,7 +618,8 @@ void render_charcreate(std::vector<std::uint8_t>& framebuffer,
         // click zone.
         const int line_height = scene.font.line_height();
         const int label_x = kHardcoreX + kHardcoreW + 5;
-        const int label_y = kHardcoreY + (kHardcoreH - line_height) / 2;
+        // FUN_00432ef0 moves both Hardcore label variants (0xbd, 0xca).
+        const int label_y = kHardcoreY + (kHardcoreH - line_height) / 2 - (scene.language == 9 ? 6 : 0);
         if (create_ui.hardcore)
             scene.font.draw_tinted(framebuffer, kScreenWidth, kScreenHeight, pal, label_x, label_y,
                                create_ui.hardcore_label, 255, 208, 80);
@@ -829,7 +822,8 @@ void render_tcpip(std::vector<std::uint8_t>& framebuffer, const Scene& scene, co
     auto text = [&](const d2d::font::Font& font, const std::string& line, int x, int y, int width, int height, bool enabled = true) {
         draw_text_box(framebuffer, scene, font, line, x, y, width, height, enabled ? 255 : kGrey);
     };
-    text(scene.font42, tcpip.heading, 100, 76, 600, 40);
+    // FUN_00432ef0 changes records 0x103 and 0x10c for language 9.
+    text(scene.font42, tcpip.heading, 100, scene.language == 9 ? 70 : 76, 600, 40);
     text(scene.font, tcpip.ip_label, 270, 156, 272, 40, tcpip.has_ip);
     text(scene.font, tcpip.ip, 265, 171, 272, 40);
     button(tcpip.host, tcpip.host_label, tcpip.has_ip);
@@ -844,7 +838,7 @@ void render_tcpip(std::vector<std::uint8_t>& framebuffer, const Scene& scene, co
     // The join box: PopUpOKCancel2 (0x10f), its prompt (0x10c), IPAddressBox
     // (0x10e) and the edit line (0x10d, FontFormal12, from its left edge).
     blit_dc6_grid(framebuffer, scene.popup_ok_cancel, scene.pal, 268, rec_top(350, 176), 2);
-    text(scene.font, tcpip.prompt, 300, 250, 200, 50);
+    text(scene.font, tcpip.prompt, 300, scene.language == 9 ? 238 : 250, 200, 50);
     if (scene.ip_box.frames_per_direction() > 0) blit_sprite(framebuffer, scene.ip_box.frame(0, 0), scene.pal, 291, rec_top(270, 26));
     const int edit_y = rec_top(268, 20) + (20 - scene.font_formal12.line_height()) / 2;
     const int typed = scene.font_formal12.draw(framebuffer, kScreenWidth, kScreenHeight, scene.pal, 300, edit_y, tcpip.address);

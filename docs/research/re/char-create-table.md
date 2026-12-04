@@ -336,5 +336,7 @@ reads +0x98. Both texts are added in colour 0, white (0x4307c1 /
 | Assassin | 0x2772 | 0x57f7 (`FUN_004308a0`, expansion only) |
 
 The click handler `FUN_00433bf0` calls it too before it records the pick.
-The screen opens with no class picked. d2d: `render_charcreate`
-(frontend.cpp), `CharCreateUI::hovered` (issue #139).
+The picked class keeps both texts even when the pointer leaves it.
+d2d draws the picked class, otherwise the hovered class, in
+`render_charcreate` (frontend.cpp). The Character Name prompt uses
+record 0xc9's left edge at x=321, beside the edit box at x=319.
