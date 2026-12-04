@@ -2,8 +2,9 @@
 
 `game.exe` 1.14d (SHA-256
 `631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf`), read from
-the disassembly of `0x413510..0x41354d` with the Ghidra `Disasm` script,
-2026-12-04.  Three nearby helpers of the runtime string set share one shape: a
+the disassembly of `0x413510..0x41354d`, `0x413ac0..0x413b2a` and
+`0x413b30..0x413b7d` with the Ghidra `Disasm` script, 2026-12-04.  Three
+nearby helpers of the runtime string set share one shape: a
 `PUSH EBP` frame, a null test on the first stack argument (`MOV ECX,[EBP+8]` /
 `NEG` / `SBB ECX,ECX` / `JNZ`), and on the null side `PUSH 0x57` /
 `CALL FUN_0041c340` / `XOR EAX,EAX` — `FUN_0041c340` is Storm's
@@ -14,6 +15,7 @@ its argument at `0x7790f4` and calls the pointer at `0x6cc2e4` (`RET 0x4`).
 
 ```sh
 cd tools/emu && .venv/bin/python str_find_char_pick.py --exe /path/to/game.exe --mutation-check
+cd tools/emu && .venv/bin/python str_to_int_signed.py --exe /path/to/game.exe --mutation-check
 ```
 
 d2d has no counterpart of the rows below (they reimplement C library
@@ -22,6 +24,7 @@ behaviour).
 | Address | Name | Reading | d2d |
 |---|---|---|---|
 | `FUN_00413510` | `str_find_char_pick` | stdcall, three stack arguments (string `S`, byte `c`, selector `last`), `ret 0xc`: a null `S` calls `FUN_0041c340(0x57)` and returns 0; else `last` nonzero calls `FUN_004134d0(S, c)` and `last` zero calls `str_find_char(S, c)` — `c` is pushed first and `S` second, so the callee reads `S` at its first stack word and `c` at its second — and the callee's EAX is the result. The selector is compared with 0 and passed to neither callee. XrefsTo: 0 (2026-12-04) | no counterpart |
+| `FUN_00413ac0` | `str_to_int_signed` | stdcall, one stack argument (string `S`), `ret 0x4`: a null `S` calls `FUN_0041c340(0x57)` and returns 0; else `ESI` is set when `byte [S]` equals `0x2d` and `EDX` skips that byte, then the run of ASCII digits from there (`MOVSX` of the byte minus `0x30`, unsigned below `0xa`) is accumulated as `value * 10 + digit` modulo 2^32 and negated when the `-` was there. A first character that is not a digit gives 0; a second character that is not a digit leaves the first digit's value. XrefsTo: 2 — `FUN_004144c0` and `FUN_004146f0` (2026-12-04) | no counterpart |
 
 ## The disassembly of `FUN_00413510`
 
@@ -54,4 +57,54 @@ behaviour).
 00413544  CALL 0x00413490
 00413549  POP EBP
 0041354a  RET 0xc
+```
+## The disassembly of `FUN_00413ac0`
+
+44 instructions, `0x413ac0..0x413b2a`.
+
+```text
+00413ac0  PUSH EBP
+00413ac1  MOV EBP,ESP
+00413ac3  MOV EDX,dword ptr [EBP + 0x8]
+00413ac6  MOV EAX,EDX
+00413ac8  NEG EAX
+00413aca  SBB EAX,EAX
+00413acc  JNZ 0x00413adb
+00413ace  PUSH 0x57
+00413ad0  CALL 0x0041c340
+00413ad5  XOR EAX,EAX
+00413ad7  POP EBP
+00413ad8  RET 0x4
+00413adb  XOR EAX,EAX
+00413add  CMP byte ptr [EDX],0x2d
+00413ae0  PUSH ESI
+00413ae1  SETZ AL
+00413ae4  MOV ESI,EAX
+00413ae6  TEST ESI,ESI
+00413ae8  JZ 0x00413aed
+00413aea  ADD EDX,0x1
+00413aed  MOVSX EAX,byte ptr [EDX]
+00413af0  SUB EAX,0x30
+00413af3  CMP EAX,0xa
+00413af6  JNC 0x00413b1d
+00413af8  MOVSX ECX,byte ptr [EDX + 0x1]
+00413afc  ADD EDX,0x1
+00413aff  SUB ECX,0x30
+00413b02  CMP ECX,0xa
+00413b05  JNC 0x00413b1f
+00413b07  ADD EDX,0x1
+00413b0a  LEA EAX,[EAX + EAX*0x4]
+00413b0d  LEA EAX,[ECX + EAX*0x2]
+00413b10  MOVSX ECX,byte ptr [EDX]
+00413b13  SUB ECX,0x30
+00413b16  CMP ECX,0xa
+00413b19  JC 0x00413b07
+00413b1b  JMP 0x00413b1f
+00413b1d  XOR EAX,EAX
+00413b1f  TEST ESI,ESI
+00413b21  POP ESI
+00413b22  JZ 0x00413b26
+00413b24  NEG EAX
+00413b26  POP EBP
+00413b27  RET 0x4
 ```
