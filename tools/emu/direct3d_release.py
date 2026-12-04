@@ -104,8 +104,8 @@ def main():
     parser.add_argument("--count", type=int, default=120)
     parser.add_argument("--mutation-check", action="store_true")
     args = parser.parse_args()
-    if args.count < 3:
-        raise SystemExit("--count must be at least 3 (the sixteen combinations plus two random)")
+    if args.count <= 0:
+        raise SystemExit("--count must be greater than 0 (the 128 fixed combinations always run)")
     exe = args.exe
     if exe is None:
         env = os.environ.get("D2_GAME_EXE")

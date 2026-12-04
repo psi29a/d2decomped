@@ -136,20 +136,20 @@ def main():
         return None
 
     failures = 0
-    for edx in values[:args.count]:
+    for edx in values:
         message = compare(edx, None)
         if message is not None:
             print(f"FAIL {message}")
             failures += 1
     if failures:
         raise SystemExit(f"{failures} cases failed")
-    print(f"ok: {min(args.count, len(values))} cases of FUN_00516720 (sound_format_fill)")
+    print(f"ok: {len(values)} cases of FUN_00516720 (sound_format_fill)")
 
     if args.mutation_check:
         for mutation in ("widen_before_imul", "word_c_byte_mask", "sample_rate_off_one",
                          "tail_written", "returns_tag_word"):
             caught = None
-            for edx in values[:args.count]:
+            for edx in values:
                 message = compare(edx, mutation)
                 if message is not None:
                     caught = message

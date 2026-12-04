@@ -316,7 +316,7 @@ def main():
         difference = check(rig, args.seed, args.count, funcs=((func, op),))
         if difference:
             raise SystemExit(f"FAIL {difference}")
-        print(f"ok: {args.count} cases for FUN_{func:08x} (bits_{op})")
+        print(f"ok: {max(args.count, len(fixed_cases()))} cases for FUN_{func:08x} (bits_{op})")
     if args.mutation_check:
         for mutation in MUTATIONS:
             for func, op in FUNCS:
