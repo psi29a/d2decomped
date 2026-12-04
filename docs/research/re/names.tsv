@@ -82,6 +82,7 @@ address	name	evidence
 00414c70	reg_set_value	EBX flags: the key Software\Blizzard Entertainment\ + subkey (unless flag 0x10; HKCU, HKLM with 4), created; the value set; flushed with 8; the error to SetLastError. Callers FUN_00415000, FUN_00415070, FUN_004150e0 (unnamed-frontier.md)
 00414d90	reg_key_check	Both names required (0x57), then FUN_00414990(name). Only caller FUN_005186d0 (unnamed-frontier.md)
 00415070	reg_set_string	Key, value and string required (0x57); the string with its NUL (reg_set_value, type 1). 19 callers (unnamed-frontier.md)
+00415140	store_four_dwords	ECX destination, four stack words: [ECX]=word 1, [ECX+4]=word 2, [ECX+8]=word 3, [ECX+0xc]=word 4 (ret 0x10); EAX stays the destination, ECX at the ret is word 3. Leaf, 0 callers (dword-store-copy.md)
 004164a0	storm_set_77904c	DAT_0077904c = the argument. Only caller FUN_0040a390 (source-frontier.md)
 00416570	storm_set_power2_option	A power of two (or 0) into DAT_00708348; anything else sets error 0x57. Only caller FUN_0040a390 (source-frontier.md)
 00418140	sfile_handle_info	Under the SFile lock, finds the open file whose +8 is the handle; kind (+0x18) 4 sets error 0x85100072; kinds 0 and 1 return 1 with nothing more; others also give +0x2c (after FUN_00415760). Out: that value and ... (source-frontier.md)
