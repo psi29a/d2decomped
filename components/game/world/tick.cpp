@@ -594,6 +594,8 @@ auto World::tick_level(std::span<const Order> orders, std::uint32_t now_ms, std:
         for (std::size_t i = 0; i < npc_states.size() && i < level->npcs.size(); ++i)
             if (level->npcs[i].root != "objects" && !npc_states[i].hidden) crowd.units.push_back(&npc_states[i]);
         bool in_moor = !in_town(level);           // outside: this level's monsters are about
+        // ...or a town's own: a pet's young made there (Fight::enter) think, walk and strike as anywhere.
+        const auto monsters_about = [&] { return in_moor || (level == fight.mon_level && !fight.monsters.empty()); };
         const Level* tick_level = level;
         // A barricade door's death opens its blocker on the level it died on: the kills so far here, before a
         // command below (a respawn) or a warp or portal moves `level`; the fight's own after it (below).
@@ -602,7 +604,7 @@ auto World::tick_level(std::span<const Order> orders, std::uint32_t now_ms, std:
             for (; !hosted_quests && barricade_kills < fight.kills.size(); ++barricade_kills) barricade_broken(fight.kills[barricade_kills], now_ms);
         };
         open_barricades();
-        if (in_moor) fight.crowd(crowd);       // the monsters around the player
+        if (monsters_about()) fight.crowd(crowd);   // the monsters around the player
         loot.standing = &crowd;                // FUN_00555da0: this level's 0x1000 / 0x2000
         drop_wirt_gold(now_ms);
         // Dead: the death plays out, then Resurrect respawns in camp; a
@@ -875,7 +877,7 @@ auto World::tick_level(std::span<const Order> orders, std::uint32_t now_ms, std:
             }
             for (std::size_t i = 0; i < npc_states.size() && i < level->npcs.size(); ++i)
                 if (level->npcs[i].root != "objects" && !npc_states[i].hidden) crowd.units.push_back(&npc_states[i]);
-            if (in_moor) fight.crowd(crowd);
+            if (monsters_about()) fight.crowd(crowd);
         }
         leash(before);
         // The world goes on with the player dead (game.exe runs the rooms
@@ -927,7 +929,7 @@ auto World::tick_level(std::span<const Order> orders, std::uint32_t now_ms, std:
         // Fight::hurt_side): the leash again after it.
         std::vector<std::pair<float, float>> before_fight;
         for (const auto& player : players) before_fight.emplace_back(player->player.x, player->player.y);
-        fight.world(in_moor, now_ms, elapsed, crowd);
+        fight.world(monsters_about(), now_ms, elapsed, crowd);
         leash(before_fight);
         fissure_frame(*level, npc_states, true, now_ms);         // the objects' timers after the commands and the fight
         for (const auto& neighbour : level->nearby)

@@ -699,9 +699,8 @@ auto Fight::pets_turn(std::uint32_t now_ms, float elapsed, const Crowd& crowd, b
             // opened at a think, a teleport's spot). What its think makes (a nest's young, FUN_005b2a00) takes
             // its own MonStats Align (FUN_005543b0 there), not its maker's: a plain monster of the level, added
             // once the pets have run. Its group is its owner (FUN_0058f030 at FUN_005c55c0's
-            // d2d_ai_minion_attach): the owner step above, its pack leader none (-1).
-            // ponytail: in a town (no monster list there: `monsters` is the wild level's, held aside) what it
-            // makes is dropped.
+            // d2d_ai_minion_attach): the owner step above, its pack leader none (-1). In a town too: FUN_005b2a00
+            // makes them there (no town test), into the town's own list (Fight::enter).
             restamp();                                                  // the room lists as they stand now
             std::vector<Foe> foes;
             foes.reserve(monsters.size() + 1);
@@ -738,7 +737,6 @@ auto Fight::pets_turn(std::uint32_t now_ms, float elapsed, const Crowd& crowd, b
                 if (auto& struck = foes[monsters.size() + k]; struck.hits > 0 || struck.soft_hits > 0 || struck.blocked || struck.knocked_from)
                     struck_players[k]->pet_hits.push_back(std::move(struck));
         }
-        if (in_town(level)) return;
         std::vector<int> born_ids;                                         // as the monsters' own (Fight::world): a minion's owner by its place
         for (auto& young : born) {
             if (young.owner_born >= 0 && std::size_t(young.owner_born) < born_ids.size()) young.party_owner = born_ids[std::size_t(young.owner_born)];

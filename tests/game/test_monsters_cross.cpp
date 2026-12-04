@@ -106,16 +106,17 @@ int main() try {
     assert(fight.monsters.size() == 8 + 6 && fight.monsters[8].id == 7 && float(fight.monsters[8].unit.x) == 65 && float(fight.monsters[9].unit.x) == 58);
     assert(fight.monster_index(1) == 9 && fight.monster_index(3) == 2 && fight.monster_index(6) == 5);
 
-    // A town portal: World::level is the camp, Fight's list still the Blood Moor's (enter). Walking out
-    // of the camp into another wild level then brings none of the Blood Moor's.
+    // A town portal: World::level is the camp, Fight's list the camp's own (enter: a pet's young made
+    // there stay there), the Blood Moor's kept. Walking out of the camp into another wild level then
+    // brings none of the Blood Moor's.
     Level camp{};
     camp.id = d2d::rules::level_ids::kRogueEncampment;
     world.level = &camp;
     fight.enter(&camp);
-    assert(fight.mon_level == &moor);
+    assert(fight.mon_level == &camp && fight.monsters.empty() && fight.kept.at(&moor).size() == 14);
     const auto plains_kept = fight.kept.at(&plains).size();  // the gone copies the walk back left
     fight.monsters_cross(&plains, 60, 0);
-    assert(fight.kept.at(&plains).size() == plains_kept && fight.monsters.size() == 14 && !fight.monsters[9].gone);
+    assert(fight.kept.at(&plains).size() == plains_kept && fight.monsters.empty() && fight.kept.at(&moor).size() == 14 && !fight.kept.at(&moor)[9].gone);
     std::puts("OK: the monsters near the player follow it over the Blood Moor's edge and back; the far one, the corpse, the dead partner stay; none after a portal");
     return 0;
 } catch (const std::exception& error) {

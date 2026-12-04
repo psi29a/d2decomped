@@ -513,6 +513,7 @@ auto World::start_items() -> void {
 
 auto World::new_game() -> void {
         fight.new_game(actor->character.header.active_difficulty());
+        if (level && in_town(level)) fight.enter(level);         // the camp's own monster list (Fight::enter), from the start
         set_waypoint(0);                          // the town's is always active (FUN_00661030 forces index 0 as the save loads)
         day = {};                                 // a new game starts at sunrise
         quest_clock = {};                         // and its frame and quest count from 0 (game +0xa8, +0x10f4 +0x14)
