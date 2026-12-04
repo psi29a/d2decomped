@@ -81,6 +81,7 @@ caller of `app_mode_run`) reads it.
 | `FUN_004549b0` | `ui_resize_refresh` | `FUN_004a02f0` then `FUN_004b69e0`. Caller `FUN_0044ba20`, the screen size set (automap.md) | not compared |
 | `FUN_00457440` | `nop_457440` | Returns at once. Caller `FUN_0044ba20`. Run | n/a |
 | `FUN_0045bbe0` | `node_splice_2` | Byte-identical to `FUN_0040fbb0` (`node_splice`, unnamed-frontier.md): a 105-byte `ret 0xc` body over w = [ebp+8], m = [ebp+0xc], u = [ebp+10] with N = ECX, verified through the same oracle via `--addr`. Callers `FUN_0045bdd0`, `FUN_0045bf00` | no counterpart |
+| `FUN_0045bd00` | `node_chain_detach_2` | Byte-identical to `FUN_0040fd00` (`node_chain_detach`, unnamed-frontier.md): the 61-byte plain-`RET` drain loop over the [ECX+8] head pointer, verified through the same oracle via `--addr`. Callers `FUN_0045bd40` (its thunk at 0x45bd43) and `FUN_0045bf00` (at 0x45c27b) | no counterpart |
 | `FUN_0045c460` | `monstats_count` | The MonStats row count (tables `+0xa80`). Caller `FUN_00477170` (unit-sounds.md). Run | not compared |
 | `FUN_004723c0` | `client_end_free3` | `FUN_006bca90` three times (its arguments are in registers). Caller `FUN_0044c890`, the client's leave-game teardown (act1-end.md) | not compared |
 | `FUN_00472bd0` | `client_cels_free` | Frees (`FUN_00478a00`) and clears each set slot of `0x7a89b0..0x7a89bc` and `0x7a893c..0x7a8948`. Caller `FUN_0044c890` | not compared |

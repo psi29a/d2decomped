@@ -2,8 +2,9 @@
 """Verify FUN_0040fd00 (node_chain_detach) in stock game.exe 1.14d.
 
     cd tools/emu && .venv/bin/python node_chain_detach.py --exe /path/to/game.exe --mutation-check
+    (the byte-identical twin at 0x45bd00 runs with --addr 0x45bd00)
 
-# gaps-runs: 0040fd00
+# gaps-runs: 0040fd00 0045bd00
 
 FUN_0040fd00 drains the pointer at [ECX+8], detaching each node it finds with
 the link encoding of FUN_0040f820, plain `RET`. The loop reloads [ECX+8] every
@@ -132,6 +133,8 @@ def main():
     parser.add_argument("--seed", type=int, default=1)
     parser.add_argument("--count", type=int, default=1000)
     parser.add_argument("--mutation-check", action="store_true")
+    parser.add_argument("--addr", type=lambda s: int(s, 16), default=ADDR,
+                        help="the twin at the same body can be verified by address")
     args = parser.parse_args()
     if args.count <= 0:
         raise SystemExit("--count must be greater than 0")
@@ -150,7 +153,7 @@ def main():
         world = build_case(buf, shape)
         machine.mu.mem_write(buf, world)
         c_ptr = buf + OFF_C
-        got = machine.call(ADDR, regs={"ECX": c_ptr}, limit=10_000)
+        got = machine.call(args.addr, regs={"ECX": c_ptr}, limit=10_000)
         want_img, want_ret = model(bytearray(world), buf, c_ptr, mutation)
         after = bytes(machine.read(buf, SIZE))
         problems = []
@@ -166,7 +169,7 @@ def main():
         problems = check_one(shape, None)
         if problems:
             raise SystemExit(f"case {number} shape={shape}: " + "; ".join(problems))
-    print(f"ok: {len(cases)} cases of FUN_0040fd00 (node_chain_detach)")
+    print(f"ok: {len(cases)} cases at {args.addr:#x} (node_chain_detach)")
 
     if args.mutation_check:
         for mutation in ("sign_test_inverted", "relink_skipped", "clear_skipped",
