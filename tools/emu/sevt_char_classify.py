@@ -13,7 +13,7 @@ byte is classified into 0/1: let `c` be the byte and `idx = c - 0x22`; if
 `idx <= 0x3a` (unsigned) and `TABLE[idx] == 0` return 0, else take the identity
 path (0 when `c <= 0x20`, else 1 when `c < 0x7f`).  Both share the same 64-byte
 table content; `FUN_0042fde0` reads it at `0x42fe20` and `FUN_0042fe70` at
-`0x42feb0`.  No return side effects.  `FUN_0042fde0` is called by the 5-byte
+`0x42feb0`.  No return side effects.  `FUN_0042fde0` is the jump target of the 9-byte
 trampoline `FUN_0042fef0` (`PUSH EBP; MOV EBP,ESP; POP EBP; JMP 0x42fde0`) and
 has a data xref from `FUN_00435330` (at `0x435460`).  `FUN_0042fe70` has two
 data xrefs (from `FUN_00432100` at `0x4321e7` and from code at `0x43027c`) and
@@ -176,11 +176,12 @@ def main():
         ("char_classify", 0x42FDE0),
         ("char_classify_twin", 0x42FE70),
     ]
+    ran = len(input_cases(random.Random(args.seed), args.count))
     for row in ROWS:
         difference = check_row(rig, args.seed, args.count, row)
         if difference:
             raise SystemExit(f"FAIL {difference}")
-    print(f"ok: {args.count} cases across {len(ROWS)} SEVT.CPP classifiers")
+    print(f"ok: {ran * len(ROWS)} cases across {len(ROWS)} SEVT.CPP classifiers")
     if args.mutation_check:
         MUTS = ("always_zero", "always_one", "no_table", "wrong_offset",
                 "wrong_thresh_20", "wrong_thresh_7f")
