@@ -1,5 +1,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Verify FUN_004df980 (sound state enabled check) in stock game.exe 1.14d.
+"""Verify the two sibling checks in stock game.exe 1.14d, sharing this oracle.
+
+FUN_004df980 (sound state enabled): gate + a one-or-two state test.
+FUN_004df9b0 (sound state exact): gate + only-state-2. Both read the same gate
+and getter; the accepted state sets differ, so each gets its own model arm and
+mutation list below.
 
     cd tools/emu && .venv/bin/python sound_state_enabled.py --exe /path/to/game.exe --mutation-check
 
@@ -39,28 +44,33 @@ GATE_G = 0x7C8C78               # dword "sound present" flag (FUN_004df880 retur
 GETTER = 0x514C90               # sound_get_8817ac: returns DAT_0x8817ac
 
 
-def model(gate_bits, state_bits, mutation):
+FUNCTIONS = {
+    0x4DF980: {"accepted": (1, 2), "mutations": ("state_wrong_set", "gate_ignored", "gate_inverted")},
+    0x4DF9B0: {"accepted": (2,), "mutations": ("state_one_too_much", "gate_ignored", "gate_inverted")},
+}
+
+
+def model(gate_bits, state_bits, mutation, accepted):
     gate_set = gate_bits != 0
     if mutation == "gate_inverted":                  # bug: the zero flag gates instead
         gate_set = gate_bits == 0
     called = gate_set or mutation == "gate_ignored"  # bug: the lookup runs regardless
     if not called:
         return 0, False
-    state_true = state_bits in (1, 2)
-    if mutation == "state_exactly_one":              # bug: state 2 no longer counts
+    state_true = state_bits in accepted
+    if mutation == "state_wrong_set":                # bug for T90: only exactly 1 counts
         state_true = state_bits == 1
+    if mutation == "state_one_too_much":             # bug for T91: 1 also counts
+        state_true = state_bits in (1, 2)
     return int(state_true), True
 
 
-MUTATIONS = ("state_exactly_one", "gate_ignored", "gate_inverted")
-
-
-def run_case(machine, state, gate_bits, state_bits, mutation):
+def run_case(machine, state, addr, accepted, gate_bits, state_bits, mutation):
     machine.w32(GATE_G, gate_bits)
     state["calls"] = 0
-    want, expect_call = model(gate_bits, state_bits, mutation)
+    want, expect_call = model(gate_bits, state_bits, mutation, accepted)
 
-    result = machine.call(ADDR, limit=2_000)
+    result = machine.call(addr, limit=2_000)
 
     problems = []
     if (state["calls"] == 1) != expect_call:
@@ -108,26 +118,29 @@ def main():
     saved_gate = machine.r32(GATE_G)
     try:
         cases = draw_cases(rng, args.count)
-
-        for number, (gate, st) in enumerate(cases):
-            state["value"][0] = st
-            problems = run_case(machine, state, gate, st, None)
-            if problems:
-                raise SystemExit(f"case {number}: gate={gate:#x} state={st:#x}: " + "; ".join(problems))
-        print(f"ok: {len(cases)} cases of FUN_004df980 (sound_state_enabled)")
+        for addr, spec in FUNCTIONS.items():
+            name = {0x4DF980: "sound_state_enabled", 0x4DF9B0: "sound_state_exact"}.get(addr, f"FUN_{addr:x}")
+            for number, (gate, st) in enumerate(cases):
+                state["value"][0] = st
+                problems = run_case(machine, state, addr, spec["accepted"], gate, st, None)
+                if problems:
+                    raise SystemExit(f"{name} case {number}: gate={gate:#x} state={st:#x}: " + "; ".join(problems))
+            print(f"ok: {len(cases)} cases of FUN_{addr:08x} ({name})")
 
         if args.mutation_check:
-            for mutation in MUTATIONS:
-                caught = None
-                for number, (gate, st) in enumerate(cases):
-                    state["value"][0] = st
-                    problems = run_case(machine, state, gate, st, mutation)
-                    if problems:
-                        caught = (number, problems[0])
-                        break
-                if caught is None:
-                    raise SystemExit(f"FAIL mutation {mutation} not caught")
-                print(f"caught {mutation}: case {caught[0]} {caught[1]}")
+            for addr, spec in FUNCTIONS.items():
+                name = {0x4DF980: "sound_state_enabled", 0x4DF9B0: "sound_state_exact"}.get(addr, f"FUN_{addr:x}")
+                for mutation in spec["mutations"]:
+                    caught = None
+                    for number, (gate, st) in enumerate(cases):
+                        state["value"][0] = st
+                        problems = run_case(machine, state, addr, spec["accepted"], gate, st, mutation)
+                        if problems:
+                            caught = (number, problems[0])
+                            break
+                    if caught is None:
+                        raise SystemExit(f"FAIL mutation {mutation} not caught for {name}")
+                    print(f"caught {mutation} for {name}: case {caught[0]} {caught[1]}")
     finally:
         machine.w32(GATE_G, saved_gate)
 
