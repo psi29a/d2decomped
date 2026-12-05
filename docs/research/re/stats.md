@@ -504,7 +504,7 @@ does the same, cited where it does it:
 | `FUN_006260e0` | reads the node's skill, compared with the put's | `put_state` |
 | `FUN_006260f0` | stores the node's skill level (+0x20) | `put_state` |
 | `FUN_00626100` | reads the node's level: same only runs longer, higher stays | `put_state` |
-| `FUN_00626110` | the entries of one stat id (via `FUN_006261d0`) | `recharge`, `components/rules/rules.cpp` |
+| `FUN_00626110` | the entries of one stat id (via `FUN_006261d0`, which lists them only from a list with flag 0x80000000; d2d walks every prop, no such gate) | `recharge`, `components/rules/rules.cpp` |
 | `FUN_00628420` | stores the picture at item data +0x49 | `roll_item`, `components/rules/rules.cpp` |
 | `FUN_006296f0` | Items `minstack` (+0xe4, the loader's field table at 0x631b73), a new stack's base | `roll_item` |
 | `FUN_0062e8d0` | ItemTypes `varinvgfx` (+0x23, the loader's field table at 0x6391f5), the picture count | `roll_item` |
