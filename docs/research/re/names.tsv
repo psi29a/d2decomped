@@ -1418,6 +1418,7 @@ address	name	evidence
 00520ad0	bnet_flag_set	DAT_00882528 = 1. Callers FUN_0051c470, FUN_0051c5c0, FUN_0051c7e0 (unnamed-frontier.md)
 00520bf0	bnet_table_882128	Fastcall byte: the dword 0x882128[n]. 6 callers, among them d2d_bnet_host_ad_result, d2d_bnet_read_user_data (unnamed-frontier.md)
 00520c20	bnet_table_8822a8	The dword 0x8822a8[n]. Callers d2d_bnet_host_ad_result, FUN_0051ca90 (unnamed-frontier.md)
+00522530	bitfield_set_reversed	Leaf, XrefsTo empty (measured 2026-12-05). ECX points at four dwords, EDX is an index, one byte from the stack. Replaces a 4-bit field: word 3 - (EDX >> 3) counts backwards through the table, bit (EDX & 7) * 4 within it; old nibble cleared via NOT of 0xf shifted there, then value & 0xf placed in. RET 0x4; EAX still holds 3 - (EDX >> 3).
 005241c0	tbl_first_record_copy	ECX index, EDX destination: with EDX=0 returns the index; otherwise copies five dwords from index*0x5c+0x882760 into [EDX] and returns the last. Four call sites in FUN_00522e10 and FUN_00523060, all with index 0 (unnamed-frontier.md)
 00524930	tbl_string_by_index	Fastcall (.tbl, string table, index): an index at or past the count becomes 500; the hash slot (+0x15 + index × 2) to an entry (0x11 bytes) that must be in range and used (+0 = 1) with a string; else null. Callers ... (unnamed-frontier.md)
 005249e0	tbl_key_hash	The .tbl key hash: h = h × 16 + c, the top nibble folded in (^ (h >> 24)), 28 bits; mod the table size. Only caller FUN_00524c60 (unnamed-frontier.md)
