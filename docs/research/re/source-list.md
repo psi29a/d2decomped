@@ -30,6 +30,7 @@ its lists in standard containers.
 | `FUN_0041e900` | `slink_next_link_3` | Another copy of `slink_next_link` (`FUN_004203f0`): the same reading, run on the same cases | no counterpart |
 | `FUN_0041eb40` | `slist_link_or_terminator_3` | A third copy of `slist_link_or_terminator` (`FUN_00420520`): the same reading, run on the same cases | no counterpart |
 | `FUN_0041eb60` | `slist_unlink_3` | Another copy of `slist_unlink` (`FUN_00420650`): the same disassembly (66 bytes, 22 instructions) as `FUN_00426c10` and `FUN_0045bb70`, which are further items on the same machine. XrefsTo: 0 (2026-12-04) | no counterpart |
+| `FUN_0041ed90` | `slist_link_3` | Another copy of `slist_link` (`FUN_00420540`): the same 161 bytes (compared byte for byte in the image), and the same 161 bytes as `FUN_00426b00`, a later item on the same machine. XrefsTo: 1, `FUN_0041eed0` (2026-12-04) | no counterpart |
 | `FUN_004203a0` | `storm_set_7792f4` | Value (`RET 4`): `DAT_007792f4` = value, returns 1 (the getter is `storm_get_7792f4`) | no counterpart |
 | `FUN_004203f0` | `slink_next_link` | `ECX` link, offset (`RET 4`): the next link: a negative next `+4` complemented (the terminator); else next + offset, and for a negative offset the link's own offset, link − its previous link's next | no counterpart |
 | `FUN_00420520` | `slist_link_or_terminator` | `ECX` list, link (`RET 4`): the link, or the terminator `+4` when it is 0 | no counterpart |
@@ -54,3 +55,24 @@ where the order of the four stores shows. Two extra pages at 0 and over
 `0x7fffffff` are mapped so the two negative boundary values can run; the whole
 512-byte arena image is compared, so the dwords the function leaves alone are
 checked as well. `--mutation-check` catches 19 planted defects.
+
+`FUN_0041ed90` was read on 2026-12-04 from the local disassembly
+(0x41ed90..0x41ee2e) and is run by `tools/emu/slist_link_copies.py`, whose
+`FUNCS` table takes one row per copy:
+
+    cd tools/emu && .venv/bin/python slist_link_copies.py --exe "$D2_GAME_EXE" --mutation-check
+
+It calls nothing, so nothing is hooked, and it drives layouts that the
+well-formed lists of `storm_list.py` do not reach: the node and the anchor
+against 0 for the `ECX + 4` default (which makes the node and the anchor the
+same link), a previous link against 0, a `+4` of 0, 1 and `0x7fffffff` against
+`0x80000000` and `0xffffffff` on each sign test, the complement of the target on
+the complement arm, and a mode of 0, 1 and 2 against the `SUB 1` test.  The word
+the mode-1 arm adds is the list's own link offset at `ECX + 0`, so a case aims it
+at the target from either side of that test, and the link the anchor's `+0` names
+carries the word that recomputed offset subtracts from.  Two extra pages, one at
+0 and one covering `0x7fffffff`, are mapped so the complemented values can run.
+The whole 0x600-byte arena and both pages are compared, so the dwords the
+function leaves alone are checked as well, and the ESP the four frame pops and
+the `RET 0xc` leave behind is required with `EIP`.  `--mutation-check` catches 35
+planted defects.
