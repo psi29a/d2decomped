@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""FUN_00434380, FUN_004343e0 and FUN_00434440 on game.exe 1.14d,
+"""FUN_00434380, FUN_004343e0, FUN_00434440 and FUN_004344a0 on game.exe 1.14d,
 against a model written from their disassembly.
 
 Run: cd tools/emu && .venv/bin/python cinematic_buttons.py --exe /path/to/game.exe --mutation-check
@@ -8,14 +8,16 @@ Run: cd tools/emu && .venv/bin/python cinematic_buttons.py --exe /path/to/game.e
 # gaps-runs: FUN_00434380
 # gaps-runs: FUN_004343e0
 # gaps-runs: FUN_00434440
+# gaps-runs: FUN_004344a0
 
 `FUNCS` holds one row per traced copy of this body, each with the movie string
 it hands to the movie call, so a further copy joins with one more row. The
-three disassemblies of 2026-12-05 (0x434380..0x4343d5, 0x4343e0..0x434435,
-0x434440..0x434495) give 28 instructions each and match with the jump targets
-taken relative to each function's own start, the `MOV EBX` immediate being the
-only difference (0x6d4bc4, 0x6d4be4, 0x6d4c04 - the strings
-`%s\\video\\%s\\Act02start%s.bik`, `..Act03start..`, `..Act04start..`).
+four disassemblies of 2026-12-05 (0x434380..0x4343d5, 0x4343e0..0x434435,
+0x434440..0x434495, 0x4344a0..0x4344f5) give 28 instructions each and match
+with the jump targets taken relative to each function's own start, the
+`MOV EBX` immediate being the only difference (0x6d4bc4, 0x6d4be4, 0x6d4c04,
+0x6d4c24 - the strings `%s\\video\\%s\\Act02start%s.bik`, `..Act03start..`,
+`..Act04start..`, `..Act04end..`).
 
     PUSH EBP ; MOV EBP,ESP
     CALL 0x004fad70                        ; no argument, RET
@@ -52,8 +54,9 @@ callee is entered with plus the return address of its call site, `EAX`, `EBX`,
 `EBP`, `ESP`, the record global and the dword after it, a watched block with a
 guard on each side, and the stack region. XrefsTo: no code reference
 (2026-12-05); the image holds a dword naming the function at 0x709720 and
-0x709930 for 0x434380, 0x709750 / 0x709960 for 0x4343e0 and 0x709780 /
-0x709990 for 0x434440 (image scan, 2026-12-05). The fixed cases put the
+0x709930 for 0x434380, 0x709750 / 0x709960 for 0x4343e0, 0x709780 /
+0x709990 for 0x434440 and 0x7097b0 / 0x7099c0 for 0x4344a0 (image scan,
+2026-12-05). The fixed cases put the
 `0x4fad10` answer at 0 and at the low, the high and both signed extremes of the
 other arm, the argument at 0 and its extremes, the record at 0 and at watched
 blocks, and EBX / EBP at 0 and at values unlike the movie string;
@@ -80,6 +83,7 @@ FUNCS = (
     (0x434380, "cinematic_button_act02_start", 0x6D4BC4),
     (0x4343E0, "cinematic_button_act03_start", 0x6D4BE4),
     (0x434440, "cinematic_button_act04_start", 0x6D4C04),
+    (0x4344A0, "cinematic_button_act04_end", 0x6D4C24),
 )
 MOVIES = (0x6D4BC4, 0x6D4BE4, 0x6D4C04, 0x6D4C24)   # the family's movie strings
 CLOSE = 0x4FAD70              # no argument, RET
