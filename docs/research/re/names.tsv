@@ -1834,6 +1834,7 @@ address	name	evidence
 00563c00	cursor_item_drop_at_feet	ItemMode.cpp 0x833/0x834/0x837/0x85b/0x85e: cursor item (type 4, mode 4) to FUN_00555da0's spot via FUN_00558aa0, cursor cleared
 00563fe0	item_transmogrify	Items +0x139, +0xc8, +0x13a/+0x13b
 00564250	link_node_after	ECX anchor a, EDX element b (fastcall): when both are non-null sets b's backward (+0) to a, copies a's forward (+4) into b, points the old forward node's backward at b and finally makes a point forward at b — splices b after a in a doubly linked list. Null arguments raise d2d_assert_caller_address (0x77 for a, 0x78 for b). Caller FUN_005645e0; the complementary unlink is FUN_005642e0 (frontier-ring.md)
+005642e0	list_node_unlink	ECX node p (fastcall): when p is non-null writes p's forward (+4) into the backward node's forward slot and p's backward (+0) into the forward node's backward slot — removes p from its doubly linked list. Null p raises d2d_assert_caller_address(0x87). Callers FUN_005645e0 (twice) and FUN_00564b20; the complementary insert is link_node_after (frontier-ring.md)
 00564a00	game_slot_init	(From its data:) fills a record from 0x88c788..0x88caa8 (asserts). Callers FUN_00530930 and one more (unnamed-frontier.md)
 00564cb0	stub_564cb0	Returns. Callers FUN_005335e0 and one more (unnamed-frontier.md)
 00566b30	trade_backup_make	EBX player: when player data +0x5c is free, a 0x18-byte record (line 0x806) and a 0x2000-byte buffer (line 0x807) with the player's items written in (FUN_00531bb0, line 0x809 if none), +0x10 the gold. Only caller ... (player-frontier.md)
