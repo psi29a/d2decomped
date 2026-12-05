@@ -225,7 +225,6 @@ int main() try {
     // attack there (FUN_005cf900 0x5cf9c5): never stuck short of it, running in place.
     const auto charge = data->skills.by_name.find("Charge");
     assert(charge != data->skills.by_name.end());
-    const auto& charge_row = *data->skills.get(charge->second);
     world.act_as(attacker);
     struck.player.x = attacker.player.x + 3.f;
     struck.player.y = attacker.player.y;
@@ -239,7 +238,7 @@ int main() try {
     bool turned = false;
     for (std::uint32_t at = 9040; at < 9000 + 200 * 40 && !turned; at += 40) {
         world.fight.skill_step(at, 0.04f);
-        world.fight.move_event(charge_row, at);
+        while (attacker.charge_next_do != 0 && at >= attacker.charge_next_do) world.fight.charge_do(attacker.charge_next_do, false);   // a do a frame
         turned = !attacker.smove.active;
     }
     assert(turned && world.fight.melee_reach_to(struck, false, false));

@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // test-links: game
-// Charge's run cut short out of reach (FUN_005cf900 0x5cfa01..0x5cfac3), with made-up data: FUN_0056bd10 (flags 3,
-// radius 3) walks whole subtiles through FUN_0056b7e0 (Fight::foes_within, area_reach); a pick FUN_00622c40 has in
-// reach becomes the target and the run stops for the attack frames (FUN_00571b70 at 0x5cfa0e); none ends the skill.
+// Charge's do (FUN_005cf900, Fight::charge_do) with made-up data. FUN_0056bd10 (flags 3, radius 3) walks whole
+// subtiles through FUN_0056b7e0 (Fight::foes_within, area_reach). Its path ended out of reach (0x5cfa01..0x5cfac3):
+// a pick FUN_00622c40 has in reach becomes the target and the run stops, but no do is left to strike it, so the
+// sequence plays on to its end (bugs.md #150); none ends the skill a frame on. The run: a do a frame, row 0 again
+// after 7 (0x5cface). In reach: row 8, then a frame on the attack's do strikes and plays from row 7 (0x5cfb2f).
 
 #include <ai/units.hpp>
 #include <character.hpp>
@@ -83,32 +85,55 @@ int main() try {
     assert(fight.foes_within(0).empty());
     std::puts("OK: FUN_0056bd10's walk for Charge and Strafe is whole subtiles");
 
-    // A pick in reach: it becomes the target and the run stops, on to the attack frames.
     constexpr std::uint32_t kNow = 10000;
-    const auto run = [&](float foe_x) {
+    const auto run = [&](float foe_x, float target_x) {
         actor.player.x = 10.f;
         actor.player.y = 10.f;
-        fight.monsters = { make_foe(0x7001, 20.f, 20.f), make_foe(0x7002, foe_x, 10.f) };
+        fight.monsters = { make_foe(0x7001, target_x, 10.f), make_foe(0x7002, foe_x, 10.f) };
+        for (auto& foe : fight.monsters) foe.stats.armor_class = -1000;
         actor.attack_mon = 0;
+        actor.attack_player = -1;
         actor.seq = kChargeSeq;
         actor.seq_frame_ms = 40;
         actor.player.mode_ms = kNow - 3 * 40;
         actor.seq_loop = true;
-        actor.smove = { 20.f, 20.f, 5.f, true, false };
+        actor.smove = { target_x, 10.f, 5.f, true, false };
         actor.pmode_until = ~0u;
-        fight.charge_run_ended(kNow);
+        actor.charge_next_do = kNow;
     };
-    run(10.6f);
-    assert(fight.melee_reach_to(fight.monsters[1], false, false));
-    assert(actor.attack_mon == 1 && !actor.smove.active && !actor.seq_loop);
-    assert(fight.seq_at(kNow) == fight.charge_run_frames() && actor.pmode_until == kNow + 7 * 40);
-    std::puts("OK: a Charge cut short takes the next unit in reach and stops for its attack");
+    const auto untouched = [&](std::size_t index) { return fight.monsters[index].life_fine() == (100 << 8); };
 
-    // None in reach: the skill ends.
-    run(10.6f + 0.2f * 2);
+    // Its path ended, a pick in reach: the target, the run stopped, no strike; the sequence on to its end.
+    run(10.6f, 20.f);
+    fight.charge_do(kNow, true);
+    assert(fight.melee_reach_to(fight.monsters[1], false, false));
+    assert(actor.attack_mon == 1 && !actor.smove.active && !actor.seq_loop && actor.charge_next_do == 0);
+    assert(fight.seq_at(kNow) == 3 && actor.pmode_until == kNow - 3 * 40 + 15 * 40 && untouched(1));
+    std::puts("OK: a Charge cut short takes the next unit in reach as its target, and no do strikes it");
+
+    // None in reach: the skill ends a frame on.
+    run(10.6f + 0.2f * 2, 20.f);
+    fight.charge_do(kNow, true);
     assert(!fight.melee_reach_to(fight.monsters[1], false, false));
-    assert(actor.attack_mon == 0 && !actor.smove.active && !actor.seq_loop && actor.pmode_until == kNow);
-    std::puts("OK: a Charge cut short with none in reach ends");
+    assert(actor.attack_mon == 0 && !actor.smove.active && !actor.seq_loop && actor.pmode_until == kNow + 40 && actor.charge_next_do == 0);
+    std::puts("OK: a Charge cut short with none in reach ends a frame on");
+
+    // Running out of reach: a do a frame on; 7 frames into the lap, row 0 again.
+    run(20.f, 20.f);
+    fight.charge_do(kNow, false);
+    assert(actor.seq_loop && actor.smove.active && actor.charge_next_do == kNow + 40 && fight.seq_at(kNow) == 3 && actor.pmode_until == ~0u);
+    actor.player.mode_ms = kNow - 7 * 40;
+    fight.charge_do(kNow, false);
+    assert(actor.seq_loop && actor.player.mode_ms == kNow && fight.seq_at(kNow) == 0 && actor.charge_next_do == kNow + 40);
+    std::puts("OK: Charge's run does every frame and starts its lap over after 7");
+
+    // In reach: row 8, the move stopped, no strike yet; a frame on the attack's do strikes, from row 7 to the end.
+    run(20.f, 10.6f);
+    fight.charge_do(kNow, false);
+    assert(!actor.seq_loop && !actor.smove.active && fight.seq_at(kNow) == 8 && actor.charge_next_do == kNow + 40 && untouched(0));
+    fight.charge_do(kNow + 40, false);
+    assert(fight.seq_at(kNow + 40) == 7 && actor.pmode_until == kNow + 40 + 8 * 40 && actor.charge_next_do == 0 && !untouched(0));
+    std::puts("OK: Charge strikes a frame after it reaches, then plays its attack from row 7");
     return 0;
 } catch (const std::exception& error) {
     std::printf("test_charge_run_end: %s\n", error.what());
