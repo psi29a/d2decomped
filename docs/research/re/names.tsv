@@ -447,6 +447,7 @@ address	name	evidence
 0045f9f0	unit_server_cmd_free	When the unit has a server-command block (d2d_unit_get_server_cmd), frees it and its data (FUN_0040b3c0, lines 0x1516, 0x1517) and clears it. Only caller the client unit free FUN_00465870 (game-frontier.md)
 0045fbc0	frame_pair_draw	one stack word first (ret 4): a 0x48 buffer memset, DAT_007a523c/007a5244 stored at +0x34 by first, then 0x4f6480 twice at DAT_007a2858+0xbc and +0x1bc, y = 0x148 - DAT_007a285c (src-frame-draw.md)
 0045fc60	centred_text_pair	no argument, tail JMP to set_font: string 0x1430 then 0x5578/0x1431 by 0x408f20, both through FUN_004a7080 at DAT_0071146c halved less 0x84 (src-frame-draw.md)
+0045fd20	frame_single_draw	one stack word first (ret 4): a 0x48 buffer memset, DAT_007a5240 stored at +0x34 whatever first is and first itself at +0x0, then 0x4f6480 once at DAT_007a2858+0x110, y = 0x13e - DAT_007a285c (src-frame-draw.md)
 004609f0	player_stat_change_hook	EDX unit, stack source, stat<<16|layer, unused, value; RET 0x10: stats 0x59 / 0x5a forward, 0x61 / 0x6b add or remove the layer's skill, 0xcc the charged skill (unit-player-trace.md)
 00460bf0	client_player_unit_init	ECX unit, EDX room, stack x, y; RET 8: path, inventory, stat hook FUN_004609f0, stats 0x43..0x45 = 100, light, player data (unit-player-trace.md)
 00460d50	client_player_unit_free	ECX unit: frees gfx, path, inventory, light and player data, tail jump FUN_004608c0; no null check (unit-player-trace.md)
