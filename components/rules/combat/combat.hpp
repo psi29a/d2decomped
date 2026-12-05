@@ -350,6 +350,9 @@ int cast_action_ticks(int frame, int rate, int fcr);
 inline constexpr int kOpenWoundsFrames = 200;
 int open_wounds_fine(int clvl, bool special);
 
+// A record field (256ths) under the pair share FUN_0057c060 gives: MulDiv(field, pct, 100) when over 0.
+int pair_fine(int field, int pct);
+
 // A monster being struck: its life now and max, defense, level, block
 // chance (0 unless it can block), resistances (physical, magic, fire,
 // lightning, cold, poison %), Drain (the % of leech that works on it),
@@ -386,7 +389,7 @@ struct Target {
     // takes it off each field after the resistance, whatever struck it (Fighter::absorb_pct / absorb_flat).
     std::array<int, 5> absorb_pct{}, absorb_flat{};
     bool moving = false, running = false;
-    [[nodiscard]] std::int64_t paired(std::int64_t field) const { return field > 0 && pair_pct != 100 ? field * pair_pct / 100 : field; }
+    [[nodiscard]] std::int64_t paired(std::int64_t field) const { return pair_fine(int(field), pair_pct); }   // MulDiv, FUN_0057c1e0 0x57c2d4
 };
 // A player as a player's blow strikes it (FUN_00554200's pair, relation 8): its defense, block, dodges,
 // reductions and resistances (physical: its damage reduction %), at `level` with `life_fine` (256ths),
@@ -606,8 +609,6 @@ int vengeance_base(bool armed, int low_stat, int high_stat, Rng& seed);
 int vengeance_pct(int pct, int mastery);
 // Vengeance's chill length: ELen, + the gear's cold length x SrcDam / 128 when the record's cold (256ths) is over 0.
 int vengeance_chill_length(int elen, int cold_fine, int gear_len, int srcdam);
-// A record field (256ths) under the pair share FUN_0057c060 gives: MulDiv(field, pct, 100) when over 0.
-int pair_fine(int field, int pct);
 
 // A melee blow's record enhanced damage % (FUN_0057b7d0's +0xc before FUN_0057b420): the swing's, + the demons' and
 // the undead's against such a monster.
