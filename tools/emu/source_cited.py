@@ -164,8 +164,8 @@ def events(exe):
         view = current.view('storm_message', record)
         fields = (view.window, view.message, view.wparam, view.lparam, view.notification)
         calls.append(('dispatch', tag, window, code, fields))
-        view.result += 1
-        view.handled = 0xCAFE
+        view.handled += 1
+        view.result = 0xCAFE
         return 0
     machine.hook(0x426F90, dispatch, 4)
     for message, active, outputs in itertools.product((0x111, 0x100, 0x101, 0x82, 0x200), (0, 77), (False, True)):
