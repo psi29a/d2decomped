@@ -38,4 +38,10 @@ inline constexpr int kMissileStunHitClass = 0x60;
 int missile_knock_chance(int par1, int par2, bool player, bool small, bool large);
 bool missile_knock(int chance, Rng& missile_seed);
 
+// A hit function's (pSrvHitFunc 13, Glacial Spike's) length on its record, by the missile's
+// EType as ElemTypes.txt numbers it: cold chills, frze freezes, pois, stun and burn their own;
+// another type takes none.
+struct HitLengths { int chill = 0, poison = 0, stun = 0, burn = 0, freeze = 0; };
+HitLengths hit_lengths(int elem_code, int length);
+
 }  // namespace d2d::rules

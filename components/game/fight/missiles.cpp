@@ -92,7 +92,7 @@ auto Fight::concentration_share(float x, float y, int param1) const -> int {
 auto Fight::other_target() -> void {
         const auto reach = in_reach();
         if (reach.empty()) { actor->attack_mon = -1; return; }
-        actor->attack_mon = d2d::rules::ring_pick(reach, actor->attack_mon);   // FUN_0056bd10
+        actor->attack_mon = pick_after(reach, actor->attack_mon);   // FUN_0056bd10
         turn_toward(monsters[std::size_t(actor->attack_mon)].unit.x, monsters[std::size_t(actor->attack_mon)].unit.y);
     }
 
@@ -591,6 +591,19 @@ auto Fight::foes_within(int radius) -> std::vector<int> {
         return nearby;
     }
 
+// FUN_0056bd10's callback (0x56bcd0, rules::ring_pick) compares the units' ids (+0xc, unsigned), not where d2d
+// keeps them: the ids go in and the pick comes back as its index.
+auto Fight::pick_after(std::span<const int> found, int last) const -> int {
+        std::vector<int> ids;
+        ids.reserve(found.size());
+        for (const int index : found) ids.push_back(monsters[std::size_t(index)].id);
+        const int last_id = last >= 0 && std::size_t(last) < monsters.size() ? monsters[std::size_t(last)].id : -1;
+        const int picked = d2d::rules::ring_pick(ids, last_id);
+        if (picked < 0) return -1;
+        const auto where = std::ranges::find(ids, picked);
+        return found[std::size_t(where - ids.begin())];
+    }
+
 // Strafe's next arrow (do 12, FUN_005dba40): at strafe_at, calc2 its damage %; then, with arrows
 // left, the next target (FUN_0056bd10 within aurarange from this one), none ending the run.
 
@@ -601,7 +614,7 @@ auto Fight::strafe_shot(const d2d::rules::Skill& skill, std::uint32_t now_ms) ->
         if (actor->strafe_left <= 0) return;
         const int lvl = skill_level ? skill_level(skill.id) : 1;
         int target = actor->strafe_at;
-        if (target < 0 || std::size_t(target) >= monsters.size() || !monsters[std::size_t(target)].alive()) target = d2d::rules::ring_pick(strafe_reach(skill, lvl), target);
+        if (target < 0 || std::size_t(target) >= monsters.size() || !monsters[std::size_t(target)].alive()) target = pick_after(strafe_reach(skill, lvl), target);
         if (target < 0) { actor->strafe_left = 0; return; }
         const auto& missile_info = *skill_missile(skill);
         const float target_x = monsters[std::size_t(target)].unit.x, target_y = monsters[std::size_t(target)].unit.y;
@@ -610,7 +623,7 @@ auto Fight::strafe_shot(const d2d::rules::Skill& skill, std::uint32_t now_ms) ->
         arrow.ed_pct = calc(skill, skill.calc[1], lvl);
         arrow.aim_at = std::pair{ target_x, target_y };                      // its flight's aim (FUN_0059fa30), as a cast arrow's
         if (--actor->strafe_left <= 0) return;
-        actor->strafe_at = d2d::rules::ring_pick(strafe_reach(skill, lvl), target);
+        actor->strafe_at = pick_after(strafe_reach(skill, lvl), target);
         if (actor->strafe_at < 0) actor->strafe_left = 0;
     }
 
@@ -705,7 +718,7 @@ auto Fight::fire(const d2d::rules::Skill& skill, std::uint32_t now_ms, const Cas
             const auto nearby = strafe_reach(skill, lvl);
             const int high = calc1, low = std::min(calc(skill, skill.calc[2], lvl), high);
             actor->strafe_left = std::clamp(int(nearby.size()), low, high);
-            actor->strafe_at = target >= 0 ? target : d2d::rules::ring_pick(nearby, -1);
+            actor->strafe_at = target >= 0 ? target : pick_after(nearby, -1);
             strafe_shot(skill, now_ms);                         // the first on this action frame, the rest each restart's
         } else if (skill.srvdofunc == ServerDoFunction::kChainLightning) {
             send(dx, dy, range).hops = calc1;
@@ -745,8 +758,11 @@ auto Fight::fire(const d2d::rules::Skill& skill, std::uint32_t now_ms, const Cas
             if (!caster.merc && !caster.pet) missile.influence = concentration_share(caster.x, caster.y, skill.par[0]);
         } else if (skill.srvdofunc == ServerDoFunction::kFistOfTheHeavens) {                      // Fist of the Heavens (FUN_005d0670): on the target
             if (target < 0) return;
-            const auto& target_monster = monsters[std::size_t(target)];
+            auto& target_monster = monsters[std::size_t(target)];
             launch(missile_info, skill, lvl, target_monster.unit.x, target_monster.unit.y, 0, 0, range, now_ms).target = target;
+            // Its srvoverlay (+0x4e, handofgod) on the target when the row is in Overlay.txt (0x5d0734..0x5d0752,
+            // FUN_00621e40): a one-shot.
+            if (const int overlay = game_data->overlay_row(skill.srvoverlay); overlay >= 0) d2d::rules::add_one_shot(target_monster.one_shots, overlay, now_ms);
         } else if (skill.srvdofunc == ServerDoFunction::kFirestorm || skill.srvdofunc == ServerDoFunction::kWindMissile) {
             // Firestorm (FUN_005c7160): one straight at the point (FUN_0056ecb0), then calc1 - 1; Twister / Tornado
             // (FUN_005c72f0 -> FUN_005c7040, param_7 0): calc1. Each of those wanders as Charged Bolt's (the create
@@ -1319,7 +1335,7 @@ auto Fight::skill_missile_hits(Missile& missile, std::size_t monster_index, std:
                     || d2d::rules::sight_blocked(sub(actor->player.x), sub(actor->player.y), 0, sub(other.unit.x), sub(other.unit.y), 0, wall)) continue;
                 found.push_back(int(j));
             }
-            const int pick = d2d::rules::ring_pick(found, int(monster_index)), best = pick == int(monster_index) ? -1 : pick;
+            const int pick = pick_after(found, int(monster_index)), best = pick == int(monster_index) ? -1 : pick;
             if (best >= 0) {
                 const auto& next_target = monsters[std::size_t(best)];
                 auto& hop = launch(missile_info, *skill, missile.level, missile.x, missile.y, next_target.unit.x - missile.x, next_target.unit.y - missile.y, missile_info.range, now_ms);
@@ -1638,7 +1654,7 @@ auto Fight::area(Missile& missile, float x, float y, int radius, std::uint32_t n
 // 1 (FUN_005a9a70) the skill's damage within sHitPar1 (else calc1)
 // subtiles; 3 (bomb on ground) within aurarange; 13 (FUN_005aa8b0,
 // Glacial Spike) within sHitPar1 (else aurarange), freezing sHitPar2
-// (else auralen) frames; 2 (FUN_005a9d80 -> FUN_005a9370) a ring of
+// (else auralen) frames when its EType is frze; 2 (FUN_005a9d80 -> FUN_005a9370) a ring of
 // HitSubMissile1 (Plague Javelin's clouds, the gas potions'); 4 / 36 / 51
 // (FUN_005b07a0, FUN_005abf70) HitSubMissile1 there (Exploding /
 // Freezing Arrow's blast, the traps on the ground); 9 (FUN_005aa250,
@@ -1678,7 +1694,16 @@ auto Fight::burst(Missile& missile, std::uint32_t now_ms, int struck) -> void {
         switch (missile_info.hit_func) {
             case 1: area(missile, missile.x, missile.y, radius(missile_info.hit_par1, skill->calc[0]), now_ms, 0, true); break;
             case 3: area(missile, missile.x, missile.y, radius(missile_info.hit_par1, skill->aurarange), now_ms); break;
-            case 13: area(missile, missile.x, missile.y, radius(missile_info.hit_par1, skill->aurarange), now_ms, radius(missile_info.hit_par2, skill->auralen), true); break;
+            case 13: {
+                // Its length (sHitPar2, else auralen with no floor, 0x5aa96d..0x5aa995) goes on only over 0, where
+                // the missile's EType puts it (FUN_005a8f20): Glacial Spike's frze freezes, the River of Flame's
+                // fire Hell Meteor takes none.
+                // ponytail: the cold / pois / stun / burn fields aren't carried; no 1.14d hit-13 row has those ETypes.
+                const int length = missile_info.hit_par2 > 0 ? missile_info.hit_par2 : calc(*skill, skill->auralen, missile.level);
+                const int freeze = length > 0 ? d2d::rules::hit_lengths(missile_info.elem_code, length).freeze : 0;
+                area(missile, missile.x, missile.y, radius(missile_info.hit_par1, skill->aurarange), now_ms, freeze, true);
+                break;
+            }
             case 4: case 36: case 51: if (sub) sub_at(missile.x, missile.y, 0, 0); break;
             case 26:
                 // Grim Ward's start (FUN_005ab8d0): one sub-missile on the spot, flags 0x8001, its

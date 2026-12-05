@@ -40,6 +40,21 @@ std::optional<int> missile_stun(int func, int par1, int level, int skill_par1, i
     }
 }
 
+// FUN_005a8f20 (EDX the missile, stack the record and the length; FUN_005aa8b0 calls it only for a
+// length over 0, 0x5aaa27): the missile row's EType byte (+0xe4, FUN_0064b0c0, the low byte alone)
+// picks the record field: 4 cold +0x30, 5 pois +0x2c, 9 stun +0x44, 11 burn +0x18, 12 frze +0x34.
+// tools/emu/hit_lengths.py runs it against game.exe (tests/test_hit_lengths.cpp).
+HitLengths hit_lengths(int elem_code, int length) {
+    switch (elem_code & 0xff) {
+        case 4: return { .chill = length };
+        case 5: return { .poison = length };
+        case 9: return { .stun = length };
+        case 11: return { .burn = length };
+        case 12: return { .freeze = length };
+        default: return {};
+    }
+}
+
 // FUN_005ad630 (14): dParam2, on a player with dParam1 1 or more; on a monster by MonStats2 small
 // (flag 10) and large (11): dParam1 0 small ones only, 1 twice on a small and never on a large,
 // 2 or more three times on a small and twice on one neither.

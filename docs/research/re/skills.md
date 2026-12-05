@@ -585,7 +585,10 @@ flag 0x2000, set by what isn't traced.
   handed the last target's unit id: the unit with the **next higher id**,
   else the **lowest id** (round the ring). So Zeal's and Fend's hits (do
   13) and Frenzy's / Double Swing's second hand go round the enemies in
-  reach in id order.
+  reach in id order. d2d keeps its monsters in a vector, so its callers
+  (Zeal, Charge, Strafe, Chain Lightning's hop) pick through
+  `Fight::pick_after`, which hands `rules::ring_pick` the ids and gives
+  back the index (`tests/game/test_pick_by_id.cpp`).
 - **Fend**, start 9 (FUN_005dae30): the hit count = min(enemies in reach
   (FUN_0056bc80), **calc1** = 12), the first target the clicked one (or the
   search's); then do 13 as Zeal: ED calc2 (ln34).
@@ -1922,7 +1925,13 @@ at row 10, two rows on (`Fight::press_open`, `inferno_client_start`).
   the arrow row's SHitCalc1 (+0x88) frames (0x8000), burning its own row
   (immolationfire: + Fire Arrow x 5 %).
   **13** (FUN_005aa8b0, Glacial Spike): the damage within sHitPar1 (else
-  aurarange), frozen sHitPar2 (else auralen) frames (FUN_005a8f20). **20**
+  aurarange), its length sHitPar2 (else auralen, no floor) put on only
+  over 0 (0x5aaa27) and only where the missile's EType picks
+  (FUN_005a8f20 through FUN_0064b0c0, row +0xe4): cold +0x30, pois +0x2c,
+  stun +0x44, burn +0x18, frze +0x34 (the freeze), none for another. Of
+  the three 1.14d hit-13 rows, glacialspike and monglacialspike are frze;
+  hellmeteordown (the River of Flame's Hell Meteor, sHitPar2 1) is fire, so
+  it freezes nothing. tools/emu/hit_lengths.py; d2d `rules::hit_lengths`. **20**
   (FUN_005ab370, Lightning Fury): HitSubMissile1 at up to sHitPar2 (else
   calc1) units within sHitPar1 (else aurarange). **22** (FUN_005add20,
   Fist of the Heavens): the damage within aurarange of its target, then
@@ -1959,7 +1968,10 @@ at row 10, two rows on (`Fight::press_open`, `inferno_client_start`).
   calc1 (FUN_0056bd10), calc2 hops. **73** (FUN_005d0040, Blessed Hammer):
   path type 14 (FUN_00648cf0), +50 % magic damage (stats 52 / 53) against
   the undead (FUN_006461d0). **80** (FUN_005d0670, Fist of the Heavens):
-  its delay missile on the target. **117** (FUN_005c7160, Firestorm):
+  its delay missile on the target (FUN_0064a710 / FUN_0064a760 its type
+  and id), and the skill's srvoverlay (+0x4e, handofgod) on the target as a
+  one-shot when the row is in Overlay.txt (0x5d0734..0x5d0752,
+  FUN_00621e40; `tests/game/test_foh_overlay.cpp`). **117** (FUN_005c7160, Firestorm):
   calc1 makers, all but the first wandering. **118** (FUN_005c72f0,
   Twister / Tornado): calc1 of them (FUN_005c7040). **123** (FUN_005c8080,
   Volcano): at the point. **43** (FUN_005d5d70 -> FUN_005d5bf0, Shock
@@ -2173,8 +2185,10 @@ at row 10, two rows on (`Fight::press_open`, `inferno_client_start`).
     "hireling" (FUN_0063ee90 classes 0x10f, 0x152, 0x167, 0x230, 0x231), not
     "any pet": a skeleton or a golem is a monster, so calc1. +8 is what the
     struck unit's own events (its absorbs: Bone Armor, Energy Shield) and its
-    reduction left: FUN_0057c6c0 runs FUN_0057c1e0 (they're in there, 0x57c2fc)
-    before the striker's domeleedamage. d2d: a player's blow carries `reflect`
+    reduction left: a melee hit's FUN_0057dbf0 runs FUN_0057c1e0 (they're in
+    there, 0x57c2fc; called at 0x57dc43) as it stores the record, before
+    FUN_0057d4f0's FUN_0057c6c0 (0x57d5c7) raises the striker's domeleedamage
+    (0x57c7e3). d2d: a player's blow carries `reflect`
     and `Fight::hurt_side` sends it back after `Fight::absorb`
     (`test_iron_maiden`); a merc or pet has no absorbs, so theirs goes as the
     hit lands. Not ported: the leech tail for class 0x122.
@@ -3160,6 +3174,14 @@ level <= 0 or a bad id, else FUN_00645b20(level, par1, par2) / (level, par3,
 par4) (diminishing returns); FUN_00644750 answers the signed short `+0x174`
 (reqlevel) plus the unit's own level in the skill, `0x7fffffff` for a bad id.
 FUN_00644750 has no null-unit check, unlike FUN_006447b0.
+FUN_006447d0(unit, id), the level half of the server's skill-point check
+(FUN_00549490: FUN_0056c700, FUN_006447d0, FUN_00644920; the max level
+after it, FUN_0054bd90 with FUN_004aa8b0), answers 0 when the character
+level (stat 0xc) is under FUN_00644750's sum, so a skill takes one point a
+level past its reqlevel; then each reqskill (+0x17e, +0x180, +0x182, negative
+for none) must be a row, in the unit's list (FUN_006446c0) and at base level
+1 or more. tools/emu/skill_point_gate.py runs it; d2d `rules::can_learn`
+(which tested reqlevel alone before).
 `FUN_00645c10(level, id)` is the same shape as FUN_00645b70 / FUN_00645bc0:
 0 for level <= 0, an id outside `0 <= id < count` or a null row, else
 FUN_00645b20(level, dword `+0x158`, dword `+0x15c`) (which Skills.txt
