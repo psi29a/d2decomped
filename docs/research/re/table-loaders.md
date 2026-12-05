@@ -22,6 +22,8 @@ list, out, rows, record size), free the split struct, store the row count at
 ## CompileTxt (`FUN_006122f0`, `.\DATATBLS\DataTbls.cpp`, same arguments)
 
 Two flags: `0x96c8b4` (compile the .txt) and `0x744308` (read the .bin).
+`-txt` sets the first (switches.md "-direct and -txt"); the second is 1 in
+the image and never written, so 1.14d always reads the .bin.
 
 1. With the compile flag: read `<name>.txt` through `FUN_00612280` (`leveldefs`
    is `levels`; lines 0x8b9 / 0x8c0; a miss halts at 0x8c2), parse it
@@ -44,8 +46,10 @@ I did not check whether any shipped table is that short. d2d's `txt::Table` read
 ## Not traced
 
 `FUN_006bd780`, the column parser (it consumes the column lists
-`tools/emu/txt_fields.py` decodes), `FUN_00612280` / `FUN_005043e0` (the
-file readers), and `StoreDataTables`.
+`tools/emu/txt_fields.py` decodes), and `FUN_00612280` / `FUN_005043e0` (the
+file readers). `StoreDataTables` (`FUN_006121f0`) writes
+`DATA\GLOBAL\EXCEL\<name>` with `fopen` "wb" under the working folder:
+the row count's dword, then the records; a failed open writes nothing.
 
 Re-check: `cd tools/emu && uv run python txt_loaders.py`.
 
