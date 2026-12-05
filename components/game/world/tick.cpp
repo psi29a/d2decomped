@@ -22,6 +22,7 @@
 #include <ambient_dip.hpp>
 #include <combat.hpp>
 #include <d2s_items.hpp>
+#include <ground_expiry.hpp>
 #include <hud_globe.hpp>
 #include <light.hpp>
 #include <melee_reach.hpp>
@@ -282,6 +283,48 @@ auto World::life_update_frame(std::uint32_t tick_ms) -> void {
         d2d::rules::life_update_frame(actor->life_sent, int(values[d2s::kLife] >> 8), int(values[d2s::kMaxLife] >> 8), life_percent, mana_percent);
     }
 
+// The floors' items' time (items-lifecycle.md "Ground items' time"). An item
+// takes its deadline the frame it lands (FUN_00558aa0 / FUN_00554a30 ->
+// FUN_00558a10). When the room holding it is released (FUN_0052d240 ->
+// FUN_005433f0 -> FUN_00542e10: sweep_idle_rooms) it is kept as a record
+// with a fresh one (FUN_00541b10); when the room comes up again
+// (FUN_0052d160 -> FUN_00542b40 -> FUN_00541ac0 / FUN_00541990) it is gone if
+// that ran out, else lies on with at least 15000 frames. Every 1500th frame
+// (FUN_0052d310) the sweep takes the items in rooms that are up whose time
+// has come (FUN_00558b90) and the kept ones past theirs (FUN_00542ac0). A
+// game joined on a game.exe host is that host's to sweep.
+// ponytail: game.exe's record is a new unit when its room comes back (a new
+// id from FUN_00558cb0); d2d keeps the item's id.
+auto World::ground_expiry_frame(std::uint32_t frame) -> void {
+        if (fight.remote_monsters) return;
+        const bool sweep = d2d::rules::ground_sweep_frame(frame);
+        const auto sweep_floor = [&](const Level* floor_level, std::vector<Loot::GroundItem>& items) {
+            if (!floor_level) return;
+            const auto state = fight.spawning.levels.find(floor_level);
+            // A level with no rooms brought up (none populated) has none to release: all up.
+            const std::vector<bool>* live = state != fight.spawning.levels.end() && !state->second.live.empty() ? &state->second.live : nullptr;
+            std::erase_if(items, [&](Loot::GroundItem& lying) {
+                const auto deadline = [&] { return d2d::rules::ground_deadline(d2d::rules::ground_life(game_data->rules, lying.item, lying.gold), frame); };
+                if (!lying.timed) { lying.expires = deadline(); lying.timed = true; }
+                if (lying.room == -2) lying.room = room_of(*floor_level, lying.x, lying.y);
+                const bool room_up = !live || (lying.room >= 0 && std::size_t(lying.room) < live->size() && (*live)[std::size_t(lying.room)]);
+                if (lying.asleep && room_up) {
+                    const auto woke = d2d::rules::ground_wake(lying.expires, frame);
+                    if (!woke) return true;
+                    lying.expires = *woke;
+                    lying.asleep = false;
+                } else if (!lying.asleep && !room_up) {
+                    lying.expires = deadline();
+                    lying.asleep = true;
+                }
+                if (!sweep) return false;
+                return lying.asleep ? d2d::rules::asleep_due(lying.expires, frame) : d2d::rules::ground_due(lying.expires, frame);
+            });
+        };
+        sweep_floor(loot.ground_level, loot.ground);
+        for (auto& [kept_level, items] : loot.kept) sweep_floor(kept_level, items);
+    }
+
 // The items' timers, kind 3 (FUN_00541320 -> FUN_00562da0 -> FUN_00562d30): one
 // due this frame gives its item a point of durability or quantity. A point
 // that mends a broken item (FUN_0055f900) puts its stats back on
@@ -369,9 +412,10 @@ auto World::tick(std::span<const Order> orders, std::uint32_t now_ms, std::uint3
             room_positions.reserve(players.size());
             for (const auto& player : players)
                 room_positions.push_back({ level_of(*player), player->player.x, player->player.y });
-            for ([[maybe_unused]] const auto frame_at : day_frames) {
+            for (std::size_t at = 0; at < day_frames.size(); ++at) {
                 sweep_idle_rooms(*game_data, fight.spawning, room_positions);
                 step_client_ring(*game_data, fight.spawning, room_positions);   // each active act's client frame (FUN_0044c790 -> FUN_0061b920)
+                ground_expiry_frame(quest_clock.frame - std::uint32_t(day_frames.size() - 1 - at));   // FUN_0052d310, last in the frame
             }
         };
         first_turn = true;
