@@ -44,8 +44,8 @@ int spend_stat_points(d2d::d2s::Stats& stats, int stat, int count, const ClassGa
 // Akara's Reset Stat/Skill Points.
 void respec(d2d::d2s::Stats& stats, const std::array<int, 4>& base, const ClassGains& gains);
 
-// Can skill i (0..29 of class cls) take a point: a level to go, the character level, and every prerequisite
-// learned?
+// Can skill i (0..29 of class cls) take a point: a level to go, the character level (reqlevel plus the points
+// already in it), and every prerequisite learned?
 bool can_learn(const Tables& tables, int cls, int skill_index, const std::array<std::uint8_t, 30>& levels, int clvl);
 
 // Spends a skill point (stat 5) on skill i. Returns whether it did.

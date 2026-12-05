@@ -3160,6 +3160,14 @@ level <= 0 or a bad id, else FUN_00645b20(level, par1, par2) / (level, par3,
 par4) (diminishing returns); FUN_00644750 answers the signed short `+0x174`
 (reqlevel) plus the unit's own level in the skill, `0x7fffffff` for a bad id.
 FUN_00644750 has no null-unit check, unlike FUN_006447b0.
+FUN_006447d0(unit, id), the level half of the server's skill-point check
+(FUN_00549490: FUN_0056c700, FUN_006447d0, FUN_00644920; the max level
+after it, FUN_0054bd90 with FUN_004aa8b0), answers 0 when the character
+level (stat 0xc) is under FUN_00644750's sum, so a skill takes one point a
+level past its reqlevel; then each reqskill (+0x17e, +0x180, +0x182, negative
+for none) must be a row, in the unit's list (FUN_006446c0) and at base level
+1 or more. tools/emu/skill_point_gate.py runs it; d2d `rules::can_learn`
+(which tested reqlevel alone before).
 `FUN_00645c10(level, id)` is the same shape as FUN_00645b70 / FUN_00645bc0:
 0 for level <= 0, an id outside `0 <= id < count` or a null row, else
 FUN_00645b20(level, dword `+0x158`, dword `+0x15c`) (which Skills.txt
