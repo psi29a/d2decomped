@@ -127,12 +127,11 @@ struct UniqueEvent { int event = 0; };
 using Event = std::variant<ev::LevelChanged, ev::Reassigned, ev::Lightning, ev::QuestQuake, ev::OpenUI, ev::Speech, ev::QuestNews, ev::MusicCue, ev::TradeResult, ev::AmbientDip, ev::ServiceResult, ev::Message, ev::StoneOrder, ev::UniqueEvent>;
 
 // What a client is told after each tick (the S -> C side, network.md):
-// everything it draws and clicks on. In-process these are copies; a TCP
-// transport sends them as bytes.
-// ponytail: monsters go whole (the fields a client needs aren't picked yet);
-// the character (cc), the store and the item in hand are still shared with
-// the World; levels are pointers into the shared GameData (the same on every
-// machine, from the map seed). Waits for networking.
+// everything it draws and clicks on. In-process these are copies; a LAN
+// host sends them as bytes (encode_view, replication.cpp): a monster's
+// look and state only (wire::monster_look / monster_state), the character,
+// the item in hand and the store as their own chunks. Levels are pointers
+// into the shared GameData (the same on every machine, from the map seed).
 struct View {
     const Level* level = nullptr;
     UnitState player;
