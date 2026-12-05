@@ -1312,21 +1312,27 @@ private:
             return;
         }
         if (!sources.isEmpty() && copyIntoApp(sources).isEmpty()) return;   // cancelled or failed: already said
-        for (const auto& iso : isos) {
+        int from_isos = 0;
+        for (const auto& iso : isos) {                                      // one with no D2 MPQs is passed over
             const QString local = copyIntoApp({ iso });
             if (local.isEmpty()) return;
-            const bool taken = mpqsFromIso(local);
+            const int taken = mpqsFromIso(local);
             QFile::remove(local);
-            if (!taken) return;
+            if (taken < 0) return;
+            from_isos += taken;
+        }
+        if (sources.isEmpty() && from_isos == 0) {
+            QMessageBox::warning(this, tr("No game files"), tr("No D2*.MPQ files in the CD ISOs in %1.").arg(tree));
+            return;
         }
         browsed(from_path(d2d::userdir::user_dir("d2d")));   // choose() takes a copied LODPatch_114d.exe
     }
 
     // The D2*.MPQs of the ISO at `iso` (in the app's folder) beside it, as
     // the wizard installs them (collect_from_iso, copy_one); one already
-    // there at its size is kept. On a pool thread; this waits. False: the
-    // ISO couldn't be read, or holds no MPQ.
-    bool mpqsFromIso(const QString& iso) {
+    // there at its size is kept. On a pool thread; this waits. How many it
+    // holds (0 when it isn't one of the CDs), or -1 when one couldn't be written (said).
+    int mpqsFromIso(const QString& iso) {
         const QString name = QFileInfo(iso).fileName();
         QProgressDialog dialog(tr("Taking the game files out of %1...").arg(name), QString(), 0, 0, this);
         dialog.setWindowModality(Qt::WindowModal);
@@ -1359,11 +1365,9 @@ private:
         dialog.hide();
         if (take->failed) {
             QMessageBox::warning(this, tr("Copy failed"), tr("Could not write the game files from %1 (is the device full?).").arg(name));
-            return false;
+            return -1;
         }
-        if (take->taken > 0) return true;
-        QMessageBox::warning(this, tr("No game files"), tr("No D2*.MPQ files in %1.").arg(name));
-        return false;
+        return take->taken;
     }
 
     // No patch layer yet and LODPatch_114d.exe beside the MPQs (copied or
