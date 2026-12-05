@@ -1568,6 +1568,7 @@ address	name	evidence
 00541400	events_free	Frees each node block (line 0x314) and the 0xa20 block (line 0x317), clears game +0xb8. Callers the game free FUN_0052c7f0 and FUN_00541470 (game-frontier.md)
 005415e0	event_add_untimed	EBX event id (< 15), EAX unit, EDI game: a node (FUN_00540df0) flagged 4, frame -1, callback and both arguments, pushed on the unit class's untimed list. Callers FUN_00541650, FUN_00541680 and FUN_005416b0 with frame -1 (game-frontier.md)
 00541800	event_add_timed_wrap	FUN_005416b0(arg2, arg5, arg6, arg7). Only caller FUN_00554ea0 (unnamed-frontier.md)
+00541830	guarded_id_byte_store	Void helper: ECX pointer, DL id byte, value on the stack (ret 4); stores the value at ([p+0x14]+4+id) only when p is non-null, the dword at +0 equals 1, id < 16 and [p+0x14] is non-null. No callers or pointer references found (measured 2026-12-05).
 00543db0	quest_event_item_dropped	FUN_005439a0(0): event 5 (+0xb4) over the item's own quest list (act1-end.md)
 005379d0	unit_look_codes	fastcall (_, unit, out, size): asserts 0x3d4 for size < 0x10 or no unit, out = 0xff x16, FUN_0063e510 fills it with the layer codes (items.md)
 00537a40	unit_look_tints	fastcall (_, unit, out, size): as FUN_005379d0 (assert 0x3df) but out receives the layer tints (items.md)
