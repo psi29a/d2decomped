@@ -5,10 +5,13 @@ Run: cd tools/emu && .venv/bin/python sfile_open_probe.py --exe /path/to/game.ex
 (no shebang; the sha256 of the exe is checked)
 
 # gaps-runs: FUN_0042fce0
+# gaps-runs: FUN_00482e00
 
-`FUNCS` holds one row per traced copy of this body, so a further copy joins with
-another row: `FUN_00482e00` (BK124) has the same 44 bytes, its jump targets taken
-relative to its own start (`/tmp/bk67-twin-d.txt`, compared 2026-12-05).
+`FUNCS` holds one row per traced copy of this body: `FUN_0042fce0`
+(`file_open_probe`) and `FUN_00482e00` (`file_open_probe_2`), the same 44 bytes with
+the jump targets taken relative to its own start (the two disassemblies compared
+2026-12-05: /tmp/bk124-d.txt and /tmp/bk124-twin-d.txt, the same mnemonics and the
+same +0x12 return and +0x1a close-arm offsets).
 
 `FUN_0042fce0` asks Storm whether the name in `ECX` opens, and gives the file
 back straight away (`0x42fce0..0x42fc0c`, 44 bytes, a plain `RET`, one `ECX`
@@ -66,7 +69,7 @@ from unicorn.x86_const import (UC_X86_REG_EAX, UC_X86_REG_ECX,
 import emu
 
 SHA256 = "631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf"
-FUNCS = ((0x42FCE0, "file_open_probe"),)
+FUNCS = ((0x42FCE0, "file_open_probe"), (0x482E00, "file_open_probe_2"))
 OPEN = 0x4192F0              # (archive, name, flags, &record), pops 4
 CLOSE = 0x4198D0             # (record), pops 1
 RET_AFTER_OPEN = 0x12        # the CALL at 0x42fced returns to FUNC + 0x12
