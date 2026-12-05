@@ -380,6 +380,7 @@ def check(row, rig, seed, count, mutation=None):
     rng = random.Random(seed)
     cases = fixed_cases(row)
     cases.extend(random_case(rng) for _ in range(max(0, count - len(cases))))
+    rig.cases_run = len(cases)                      # what the ok line reports
     for number, case in enumerate(cases):
         got = rig.run(row, case)
         want = model(row, case, mutation)
@@ -415,7 +416,7 @@ def main():
         difference = check(row, rig, args.seed, args.count)
         if difference:
             raise SystemExit(f"FAIL {difference}")
-        print(f"ok: {args.count} cases for FUN_{row['addr']:08x} {row['name']}")
+        print(f"ok: {rig.cases_run} cases for FUN_{row['addr']:08x} {row['name']}")
         if args.mutation_check:
             for mutation in mutations(row):
                 caught = check(row, rig, args.seed, args.count, mutation)
