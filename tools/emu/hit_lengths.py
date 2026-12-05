@@ -15,7 +15,8 @@ FUN_0064b0c0 (Missiles rows of 0x1a4 at sgptDataTable +0xb64, the count at
 d2d's rules::hit_lengths is the port.
 
 Run for real, nothing hooked: FUN_005a8f20 and FUN_0064b0c0 on one Missiles
-row whose EType byte the case sets. The record starts filled with a marker;
+row whose EType byte the case sets. The record starts filled with a marker
+(0x5a5a5a5a, or its complement when the case's length is that);
 `game` prints the five fields (0 where the marker stayed) and a sixth
 column, 1 when any other dword of the record changed.
 
@@ -40,7 +41,7 @@ def gen(count, seed):
     for seq in range(count):
         elem = seq % 13 if seq < 2 * 13 else rng.choice((rng.randint(0, 12), rng.randint(0, 12), rng.randint(0, 255)))
         length = rng.choice((1, 25, rng.randint(1, 500), rng.randint(-(1 << 31), (1 << 31) - 1)))
-        print(seq, elem, MARK - 1 if length == MARK else length)
+        print(seq, elem, length)
 
 
 def game(path, exe=None):
@@ -53,11 +54,11 @@ def game(path, exe=None):
     for line in open(path):
         seq, elem, length = map(int, line.split())
         e.mu.mem_write(row + ETYPE, bytes((elem,)))
-        e.mu.mem_write(record, struct.pack("<I", MARK) * (RECORD // 4))
+        mark = MARK if (length & 0xFFFFFFFF) != MARK else ~MARK & 0xFFFFFFFF   # never the length written
+        e.mu.mem_write(record, struct.pack("<I", mark) * (RECORD // 4))
         e.call(0x5A8F20, 0, record, length & 0xFFFFFFFF, edx=missile)
-        fields = [e.s32(record + offset) for offset in FIELDS]
-        answers = [0 if value == MARK else value for value in fields]   # gen never draws the marker as a length
-        other = int(any(e.r32(record + offset) != MARK for offset in range(0, RECORD, 4) if offset not in FIELDS))
+        answers = [0 if e.r32(record + offset) == mark else e.s32(record + offset) for offset in FIELDS]
+        other = int(any(e.r32(record + offset) != mark for offset in range(0, RECORD, 4) if offset not in FIELDS))
         print(seq, elem, length, *answers, other)
 
 
