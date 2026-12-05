@@ -2179,8 +2179,10 @@ at row 10, two rows on (`Fight::press_open`, `inferno_client_start`).
     "hireling" (FUN_0063ee90 classes 0x10f, 0x152, 0x167, 0x230, 0x231), not
     "any pet": a skeleton or a golem is a monster, so calc1. +8 is what the
     struck unit's own events (its absorbs: Bone Armor, Energy Shield) and its
-    reduction left: FUN_0057c6c0 runs FUN_0057c1e0 (they're in there, 0x57c2fc)
-    before the striker's domeleedamage. d2d: a player's blow carries `reflect`
+    reduction left: a melee hit's FUN_0057dbf0 runs FUN_0057c1e0 (they're in
+    there, 0x57c2fc; called at 0x57dc43) as it stores the record, before
+    FUN_0057d4f0's FUN_0057c6c0 (0x57d5c7) raises the striker's domeleedamage
+    (0x57c7e3). d2d: a player's blow carries `reflect`
     and `Fight::hurt_side` sends it back after `Fight::absorb`
     (`test_iron_maiden`); a merc or pet has no absorbs, so theirs goes as the
     hit lands. Not ported: the leech tail for class 0x122.

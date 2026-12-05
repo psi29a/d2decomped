@@ -293,8 +293,8 @@ auto Fight::absorb(Foe& foe, std::uint32_t now_ms) -> int {
         if (shield_at > armor_at) { shield_pass(); armor(); }
         else { armor(); shield_pass(); }
         // Frozen Armor's test (damagedinmelee, FUN_005cac50) reads the record's +8 after the absorbs lowered
-        // it and the reduction ran (FUN_0057c6c0: event 0xb at 0x57c2fc first): a striker none of whose blows
-        // still carries physical is no longer one that damaged the wearer.
+        // it and the reduction ran (FUN_0057dbf0's FUN_0057c1e0, 0x57dc43: event 0xb at 0x57c2fc first): a
+        // striker none of whose blows still carries physical is no longer one that damaged the wearer.
         const auto physical_left = [](const d2d::rules::StruckBlow& blow) {
             return blow.raw >= 0 ? d2d::rules::reduce_fine_signed(blow.raw, blow.pct, blow.flat) : blow.physical * 256 + blow.frac;
         };
@@ -305,9 +305,10 @@ auto Fight::absorb(Foe& foe, std::uint32_t now_ms) -> int {
         return int(fine >> 8);
     }
 
-// Frozen Armor (event 2, FUN_005cac50, damagedinmelee) after the absorbs (FUN_0057c6c0 raises 0xb
-// first): a striker in melee whose blow still did physical damage (damaged_by, as absorb left it) is
-// frozen (frozen_armor_freeze); its think at the freeze's end + 1 gives way to the thaw's (mon_think).
+// Frozen Armor (event 2, FUN_005cac50, damagedinmelee) after the absorbs (FUN_0057dbf0 runs 0xb at 0x57dc43,
+// before FUN_0057d4f0's FUN_0057c6c0 raises the events): a striker in melee whose blow still did physical damage
+// (damaged_by, as absorb left it) is frozen (frozen_armor_freeze); its think at the freeze's end + 1 gives way to
+// the thaw's (mon_think).
 auto Fight::frozen_armor_events(const Foe& foe, std::uint32_t now_ms) -> void {
         const auto* frozen_armor = state_of("frozenarmor");
         if (!frozen_armor) return;
