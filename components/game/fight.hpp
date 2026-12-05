@@ -1139,6 +1139,8 @@ struct Fight {
     [[nodiscard]] std::vector<int> strafe_reach(const d2d::rules::Skill& skill, int lvl);   // the monsters within its aurarange
     [[nodiscard]] std::vector<int> foes_within(int radius);   // FUN_0056bd10's walk (flags 3) within `radius` subtiles
     void charge_do(std::uint32_t at_ms, bool path_ended);     // Charge's do (FUN_005cf900, rules::charge_do) at its frame
+    // FUN_0056bd10's pick among `found` (monster indices): the next by unit id after the monster at `last` (-1: none).
+    [[nodiscard]] int pick_after(std::span<const int> found, int last) const;
     // The monsters in reach, by unit id (d2d's index), as FUN_0056b7e0
     // walks the units in the rooms around the player with flags 0x2a783:
     // within FUN_0056e510's radius (the weapon's range + 4, squared

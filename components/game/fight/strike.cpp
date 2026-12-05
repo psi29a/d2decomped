@@ -2310,7 +2310,7 @@ auto Fight::charge_do(std::uint32_t at_ms, bool path_ended) -> void {
         seen.since = int((at_ms - actor->player.mode_ms) / 40);
         int pick = -1;
         if (path_ended || !seen.running) {
-            pick = d2d::rules::ring_pick(foes_within(3), seen.running ? actor->attack_mon : -1);
+            pick = pick_after(foes_within(3), seen.running ? actor->attack_mon : -1);
             seen.pick_found = pick >= 0;
             seen.pick_in_reach = seen.pick_found && melee_reach_to(monsters[std::size_t(pick)], false, false);
         }
