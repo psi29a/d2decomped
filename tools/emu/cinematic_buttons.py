@@ -1,12 +1,13 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""FUN_00434380 and FUN_004343e0 on game.exe 1.14d, against a model
-written from their disassembly.
+"""FUN_00434380, FUN_004343e0 and FUN_00434440 on game.exe 1.14d,
+against a model written from their disassembly.
 
 Run: cd tools/emu && .venv/bin/python cinematic_buttons.py --exe /path/to/game.exe --mutation-check
 (no shebang; the sha256 of the exe is checked)
 
 # gaps-runs: FUN_00434380
 # gaps-runs: FUN_004343e0
+# gaps-runs: FUN_00434440
 
 `FUNCS` holds one row per traced copy of this body, each with the movie string
 it hands to the movie call, so a further copy joins with one more row. The
@@ -78,6 +79,7 @@ SHA256 = "631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf"
 FUNCS = (
     (0x434380, "cinematic_button_act02_start", 0x6D4BC4),
     (0x4343E0, "cinematic_button_act03_start", 0x6D4BE4),
+    (0x434440, "cinematic_button_act04_start", 0x6D4C04),
 )
 MOVIES = (0x6D4BC4, 0x6D4BE4, 0x6D4C04, 0x6D4C24)   # the family's movie strings
 CLOSE = 0x4FAD70              # no argument, RET
