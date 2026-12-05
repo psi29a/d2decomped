@@ -5,6 +5,7 @@ Run: cd tools/emu && .venv/bin/python frontend_flag_accessors.py --exe /path/to/
 (no shebang; the sha256 of the exe is checked)
 
 # gaps-runs: FUN_0043b820
+# gaps-runs: FUN_0043b830
 
 Each row is a small no-argument accessor of a front-end flag dword; the flags are the
 two dwords 0x0077ac04 and 0x0077ac08 that frontend-mainmenus.md reads as the create
@@ -15,6 +16,10 @@ cancel and the logged-in state. The bytes below come from DumpBytes on 2026-12-0
               frame and a plain RET. One call site, 0x4374fe (XrefsTo, 2026-12-05), where
               Ghidra holds no function: the code there calls FUN_00436ad0, tests
               DAT_007799b4 and jumps over the call when it is nonzero.
+  FUN_0043b830  a1 04 ac 77 00 c3                  MOV EAX,[0x0077ac04]; RET
+              Six bytes: the flag is read into EAX and nothing is written. One call site,
+              0x437528 (XrefsTo, 2026-12-05), in the same unmapped region: the answer is
+              tested and a nonzero one reaches the call through [DAT_0077abf0]+0x10.
 
 The claim, run against game.exe's own code:
   - the flag dword holds 0 after the call, whatever it held before, and the incoming EAX
@@ -23,9 +28,10 @@ The claim, run against game.exe's own code:
     there, so nothing beside the flag is written;
   - ESP ends one word above where the call started and EIP lands on emu.RET_MAGIC.
 
-The mutants patch the eleven bytes: store_one and store_to_neighbour change what is
-stored, eax_cleared, nothing_stored, extra_word_popped and never_returns run from a stub
-that keeps the flag write and breaks one of the other conditions.
+The mutants patch the functions' own bytes: store_one and store_to_neighbour change what
+is stored, wrong_flag and return_zero change what the getter answers, and the stub mutants
+(eax_cleared, nothing_stored, flag_written, extra_word_popped, never_returns) keep the
+correct answer and break one of the other conditions.
 """
 import argparse
 import hashlib
@@ -40,9 +46,11 @@ import emu
 
 SHA256 = "631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf"
 # (function, name, kind, the flag dword it acts on)
-FUNCS = ((0x43B820, "frontend_flag_77ac04_clear", "clear", 0x77AC04),)
+FUNCS = ((0x43B820, "frontend_flag_77ac04_clear", "clear", 0x77AC04),
+         (0x43B830, "frontend_flag_77ac04_get", "get", 0x77AC04))
 ROWS = {func: (name, kind, flag) for func, name, kind, flag in FUNCS}
-STOCK = {0x43B820: b"\xc7\x05\x04\xac\x77\x00\x00\x00\x00\x00\xc3"}
+STOCK = {0x43B820: b"\xc7\x05\x04\xac\x77\x00\x00\x00\x00\x00\xc3",
+         0x43B830: b"\xa1\x04\xac\x77\x00\xc3"}
 # The flag next door: a read or a write aimed there is a wrong-address bug.
 NEIGHBOUR = {0x77AC04: 0x77AC08, 0x77AC08: 0x77AC04}
 WATCH_AT = 0x77ABF0                          # the watched window holding both flags
@@ -57,6 +65,8 @@ WRITER = 0x00ABCDEF
 MUTATIONS = {
     "clear": ("store_one", "store_to_neighbour", "eax_cleared", "nothing_stored",
               "extra_word_popped", "never_returns"),
+    "get": ("wrong_flag", "return_zero", "flag_written", "extra_word_popped",
+            "never_returns"),
 }
 
 
@@ -84,17 +94,24 @@ class Rig:
     def plant(self):
         """Patch the function the way the mutation names."""
         machine, func, stock = self.machine, self.func, STOCK[self.func]
-        neighbour = NEIGHBOUR[ROWS[func][2]]
+        flag = ROWS[func][2]
+        neighbour = NEIGHBOUR[flag]
         mutation = self.mutation
         if mutation == "store_one":
             machine.mu.mem_write(func, stock[:6] + ONE.to_bytes(4, "little") + stock[10:])
         elif mutation == "store_to_neighbour":
             machine.mu.mem_write(func, stock[:2] + neighbour.to_bytes(4, "little") + stock[6:])
+        elif mutation == "wrong_flag":
+            machine.mu.mem_write(func, b"\xa1" + neighbour.to_bytes(4, "little") + b"\xc3")
+        elif mutation == "return_zero":
+            machine.mu.mem_write(func, b"\x31\xc0\xc3" + stock[3:])
         elif mutation == "never_returns":
             machine.mu.mem_write(func, b"\xeb\xfe" + stock[2:])
         else:
             code = {"eax_cleared": b"\x31\xc0" + stock,
                     "nothing_stored": b"\x90" * len(stock),
+                    "flag_written": (stock[:5] + b"\xc7\x05" + flag.to_bytes(4, "little")
+                                     + WRITER.to_bytes(4, "little") + b"\xc3"),
                     "extra_word_popped": stock[:-1] + b"\xc2\x04\x00"}[mutation]
             machine.mu.mem_write(self.stub, code)
             machine.mu.mem_write(func,
