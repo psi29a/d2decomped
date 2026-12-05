@@ -219,6 +219,7 @@ address	name	evidence
 00421f60	sbig_bytes_append_d	ECX array, n, source (ret 8): used + n above +0, resized to that rounded up to +0xc (else sbig_bytes_grow_step_2 with it); n bytes copied from the source to +8 + +4, then +4 += n; returns the old +4 (source-sbig-arrays.md)
 00421fe0	sbig_reserve	Makes room for +0x10 + n entries: grows (by +0xc, else sbig_grow_step, rounded up to its multiple) and zero-fills the new part (FUN_0041d300), +4 = that size (source-frontier.md)
 00422050	sbig_reserve_digit	ECX number, n (ret 4): calls sbig_reserve (FUN_00421fe0), then buffer +8 + (+0x10 + n) * 4 (source-frontier.md)
+00422080	sbig_set_used_first_index	ECX number (ret 0): +4 = +0x10, grown through sbig_resize to that rounded up to +0xc (else sbig_grow_step with it) when above +4 and +0; the resize answer stays in EAX (source-frontier.md)
 00422120	sbig_set_reserved	ECX number, n (ret 4): +0x10 = n; if n != 0, FUN_00421fe0 (sbig_reserve) with 0xFFFFFFFF (source-sbig-api.md)
 004221b0	sbig_assign	ECX dst, src (ret 4): thiscall form of sbig_copy: unless dst is src, FUN_004215c0 (src +4, +8); then +0xc and +0x10 copied; returns dst (source-sbig-api.md)
 00422780	sbig_is_zero_fast	ESI number (ret 0): normalizes (FUN_00422140), 1 when the number is 0, else 0; the fastcall internal behind sbig_is_zero (source-sbig-api.md)
