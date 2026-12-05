@@ -22,6 +22,9 @@ ai_think	0x08	ptr	target	target passed to a think's skill action	docs/research/r
 ai_think	0x14	u32	distance	initial distance for target search	docs/research/re/ai-control.md:72
 ai_think	0x18	u32	melee	initial melee flag for target search	docs/research/re/ai-control.md:72
 ai_think	0x1c	ptr	monstats	monster row used for think parameters	docs/research/re/ai-control.md:35
+d2win_message	0x08	u32	code	the code dword; a system-command handler masks its low word with 0xfff0	docs/research/re/src-frontier.md:49
+d2win_message	0x18	u32	handled	D2Win message record: +0x18 handled (the handlers store 1); storm_message names +0x18 result and +0x1c handled, so the two records are kept apart	docs/research/re/d2win-messages.md:33
+d2win_message	0x1c	u32	result	D2Win message record: +0x1c the result (the handlers store 0 beside handled 1)	docs/research/re/d2win-messages.md:33
 damage	0x00	u32	dmg_flags	damage record flags (0x1000 bypasses hostile check for self-damage)	docs/research/re/skills.md:461
 damage	0x04	u32	flags	which fields the record carries (1 | 4 as FUN_0057b420's callers set it)	tools/emu/monster_damage.py:165
 damage	0x08	i32	physical	the physical field, in 256ths (what Bone Armor takes from)	docs/research/re/combat.md:274
@@ -114,6 +117,7 @@ item_record	0x12a	u8	quest	quest item id (nonzero for quest items)	docs/research
 item_record	0x12b	u8	quest_diff	questdiffcheck flag (nonzero when quest difficulty is saved)	docs/research/re/items.md:459
 item_record	0x143	u8	compact_save	compactsave column (sets item flag 0x200000 in FUN_006312b0)	docs/research/re/items.md:454
 item_type	0x10	u8	field_10	the byte returned by FUN_00628860	docs/research/re/items.md:53
+key_panel	0x20	ptr	rows	the row array: 12-byte rows whose +4 dword takes the key code (FUN_004535f0)	docs/research/re/ui-module-frontier.md:70
 levels	0x04	u8	teleport	the Levels row's Teleport column (0 none, 1 and 2 allowed)	tools/emu/sk_tele_spot.py:124
 missiles_txt	0x18a	u8	size	the collision size FUN_006205a0 returns for a missile unit (zero-extended)	tools/emu/units_small.py:938
 missile_request	0x00	u32	flags	launcher request flags	docs/research/re/ai-control.md:220

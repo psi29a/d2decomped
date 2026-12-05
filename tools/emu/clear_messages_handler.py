@@ -51,13 +51,15 @@ from unicorn.x86_const import (UC_X86_REG_EAX, UC_X86_REG_EBX, UC_X86_REG_EBP,
                                UC_X86_REG_ESP, UC_X86_REG_EIP)
 
 import emu
+import structs
 
 SHA256 = "631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf"
 FUNC = 0x452090
 CLEAR = 0x4A01E0                # the chat lines' time out: no stack word, plain RET
 BREAK = 0x420290                # the break_cmd_add thunk: its caller's word popped
 BREAK_STACK = 1
-HANDLED, RESULT = 0x18, 0x1C    # the two dwords the handler writes
+HANDLED = structs.FIELDS["d2win_message"]["handled"][0]    # the two dwords the handler
+RESULT = structs.FIELDS["d2win_message"]["result"][0]        # writes (structs.tsv)
 HANDLED_SIBLING, RESULT_SIBLING = 0x14, 0x20     # neighbours for a mutant
 SITE_CLEAR, SITE_BREAK = 0x452098, 0x4520AF     # past their CALL
 SLOTS = 8                              # dwords of the watched block
@@ -115,8 +117,8 @@ class Rig:
         self.events, self.answers = [], (clear, brk)
         for block in (self.block, self.other):
             machine.mu.mem_write(block, pattern(BLOCK + 2 * GUARD, seed & 0x7F))
-        machine.w32(self.record + HANDLED, handled_in)
-        machine.w32(self.record + RESULT, result_in)
+        message = machine.view("d2win_message", self.record)    # structs.tsv, by name
+        message.handled, message.result = handled_in, result_in
         machine.mu.mem_write(ENTRY_ESP - BELOW, pattern(FRAME, (seed + 1) & 0x7F))
         machine.call(FUNC, self.record, regs={"esi": esi_in, "ebp": ebp_in},
                      limit=CALL_LIMIT)
