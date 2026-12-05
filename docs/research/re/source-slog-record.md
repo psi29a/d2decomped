@@ -55,7 +55,7 @@ block behind it. Eight fixed cases put the entry-register extremes (0, 1,
 cases up to `--count`. The loop carries no input-driven arm, so its boundaries
 are the table's own: entry 0, entry 0x7f and the dword at `+0x3a74` past the
 last entry, which the block comparison holds at its pattern on each case.
-`--mutation-check` plants 20 defects, one per hook fact, per returned value,
+`--mutation-check` plants defects, one per hook fact, per returned value,
 per register and per store shape (a kept first or last entry, a count one short
 or one long, a 4 or an 8 step, a neighbouring table offset, one store past the
 table, the hooked initialiser's own fields at `+0x3050`..`+0x3068`), and

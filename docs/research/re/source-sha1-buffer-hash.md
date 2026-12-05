@@ -22,7 +22,7 @@ counterpart.
 
 | Address | Name | Reading | d2d |
 |---|---|---|---|
-| `FUN_0041d370` | `sha1_buffer_hash` | cdecl with `ret 0x4`, one stack word (a count): a `0x64`-byte frame, the cookie `DAT_00749de0 ^ EBP` at `[EBP-0x4]`, the context at `EBP-0x64`; `sha1_init(EBP-0x64)`; then `sha1_update(EBP-0x64, ESI, the word)` (the word pushed first, `ESI` on top) and `sha1_final(EBP-0x64, EDI)`; then `__security_check_cookie` (`FUN_00681a48`, crt.md) with `ECX` = the cookie xorred back with `EBP`; returns that call's `EAX`. `MOV ESP,EBP` discards the pushes, so the callees clean their own words. | no counterpart |
+| `FUN_0041d370` | `sha1_buffer_hash` | One stack word (a count), removed by the callee (`ret 0x4`): a `0x64`-byte frame, the cookie `DAT_00749de0 ^ EBP` at `[EBP-0x4]`, the context at `EBP-0x64`; `sha1_init(EBP-0x64)`; then `sha1_update(EBP-0x64, ESI, the word)` (the word pushed first, `ESI` on top) and `sha1_final(EBP-0x64, EDI)`; then `__security_check_cookie` (`FUN_00681a48`, crt.md) with `ECX` = the cookie xorred back with `EBP`; returns that call's `EAX`. `MOV ESP,EBP` discards the pushes, so the callees clean their own words. | no counterpart |
 
 The callees, by what their own disassembly shows:
 
