@@ -32,6 +32,7 @@ its lists in standard containers.
 | `FUN_0041eb60` | `slist_unlink_3` | Another copy of `slist_unlink` (`FUN_00420650`): the same disassembly (66 bytes, 22 instructions) as `FUN_00426c10` and `FUN_0045bb70`, which are further items on the same machine. XrefsTo: 0 (2026-12-04) | no counterpart |
 | `FUN_0041ed90` | `slist_link_3` | Another copy of `slist_link` (`FUN_00420540`): the same 161 bytes (compared byte for byte in the image), and the same 161 bytes as `FUN_00426b00`, a later item on the same machine. XrefsTo: 1, `FUN_0041eed0` (2026-12-04) | no counterpart |
 | `FUN_0041ee40` | `slist_clear_3` | Another copy of `slist_clear` (`FUN_00420750`): the same 61 bytes (compared byte for byte in the image), and the same 61 bytes as `FUN_00426cf0`. XrefsTo: 3, in `FUN_0041f460` and `FUN_0041f6a0` (2026-12-04) | no counterpart |
+| `FUN_0041f350` | `slist_count_splice` | `ECX` object, record (`RET 4`; a record argument of 0 runs nothing): per record the `+0x10` chain reaches, its `+0xc` grows by 1 and its `+4` chain is walked past the records whose count is below that new count; the record the walk left is unlinked (its previous link's word is written at the complement of its `+4` when that is negative, else at that `+4` plus the record minus the previous link's `+4`) and, when the walk left another record, takes the walked record's slot; the walked record is then linked after the record whose count stopped the walk or after the object's `+0x3060` head when the walk reached none, their `+0x10` words swap with the `+0x14` back pointers repaired, the object's `+4` grows by 1, and the walk goes on at the `+0x10` word the swap left; returns 0 | no counterpart |
 | `FUN_004203a0` | `storm_set_7792f4` | Value (`RET 4`): `DAT_007792f4` = value, returns 1 (the getter is `storm_get_7792f4`) | no counterpart |
 | `FUN_004203f0` | `slink_next_link` | `ECX` link, offset (`RET 4`): the next link: a negative next `+4` complemented (the terminator); else next + offset, and for a negative offset the link's own offset, link − its previous link's next | no counterpart |
 | `FUN_00420520` | `slist_link_or_terminator` | `ECX` list, link (`RET 4`): the link, or the terminator `+4` when it is 0 | no counterpart |
@@ -92,3 +93,34 @@ page. A case whose first node has a `+0` of 0 takes the `JZ` back to the loop to
 with the word at `ECX + 8` unchanged, so it would not return; those cases are
 left out and the model drops a case it cannot drain. `--mutation-check` catches
 21 planted defects.
+
+`FUN_0041f350` was read on 2026-12-05 from the local disassembly
+(0x41f350..0x41f45b, 270 bytes, 104 instructions) and is run by its own oracle
+`tools/emu/slist_count_splice.py`:
+
+    cd tools/emu && .venv/bin/python slist_count_splice.py --exe "$D2_GAME_EXE" --mutation-check
+
+XrefsTo: 5 call sites in 3 functions, `FUN_0041f510`, `FUN_0041f740` (twice) and
+`FUN_0041f850` (twice), 2026-12-05. It calls nothing, so nothing is hooked, and
+it drives four records of 0x20 bytes in a 0x3600-byte arena with the object at
+`+0x400` (the counter at `+4`, the head at `+0x3060`); a page at 0 is mapped for
+the reads at `[0 + 0x14]` and for the writes a `+0` of 0 asks for. The records
+start as a chain whose last `+4` is the complement of the head, and a case
+replaces single fields: a `+4` of 0, `0x80000000`, `0xffffffff` or a complement
+against a record on the walk's sign test, a count of 0, 1, `0x7fffffff`,
+`0x80000000`, `0xffffffff`, the sentinel or a random word on the unsigned
+compare and on the increment, a previous link of 0 or of another record, and
+`+0x10` and `+0x14` words that name a record, 0 or a word of their own, so the
+two back-pointer compares take each arm and the walk runs over two records. The
+word a computed address is aimed at comes from the fields of the case itself: a
+`+4` that is the complement of the head writes into the object's head slot and a
+coherent chain writes into the neighbouring record. The whole arena and the page
+at 0 are compared, so the dwords the function leaves alone are checked as well,
+and the ESP the frame pops and the `RET 0x4` leave behind is required with
+`EIP`. A case the model cannot settle is left out: one whose `+4` chain or whose
+`+0x10` chain does not end, and one that would read or write outside the mapped
+blocks. `--mutation-check` plants 45 defects, one per test, per store and per
+observable (the returned EAX, the ESP, the three saved registers and the
+caller's words above the frame). The unlink's own `MOV [EDX],0x0` and
+`MOV [EDX+0x4],0x0` are not among them: the splice writes both words of that
+record again before either is read, so no case can show that store.
