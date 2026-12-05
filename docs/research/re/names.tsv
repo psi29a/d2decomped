@@ -762,6 +762,7 @@ address	name	evidence
 00481840	set_7bc9cc	Stores ECX in DAT_007bc9cc (frontier-ring.md)
 00481860	sound_row	ECX id: id*0x8e + DAT_007bc9a0, 0 when id < 0 or >= DAT_007bc9a4 (Sounds.txt's records, music.md)
 00482ca0	aux_bnet_bits_save	(From its calls and data:) reads and writes the registry's Diablo II\Aux Battle.net as %d.%d.%d.%d with DAT_00721d98. Only caller FUN_00482ef0 (unnamed-frontier.md)
+00482e00	file_open_probe_2	Another copy of file_open_probe (FUN_0042fce0): ECX the name, 0x4192f0 with (0, ECX, 0, the frame slot the pushed ECX occupies), a non-zero answer closes the record stored there and returns 1; the same 44 bytes with the jump targets relative to this start (source-frontier.md)
 00482e30	endgame_archive_open	(From its calls and data:) opens a file under DATA\LOCAL in the language folder (FUN_00525260, FUN_004192f0) from 0x6d41a0 / 0x6d41a4, closes it (FUN_004198d0). Only caller FUN_00482ef0 (unnamed-frontier.md)
 00483300	set_7bc9d4	DAT_007bc9d4 = 1. Only caller FUN_004a2cb0 (unnamed-frontier.md)
 00483350	get_7bc9d7	Returns the byte 0x7bc9d7. 5 callers, ported: FUN_004a23d0, FUN_004a34f0, FUN_004a3e40 (unnamed-frontier.md)
