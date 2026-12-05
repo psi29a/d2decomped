@@ -794,6 +794,9 @@ AttackLine attack_line(const SkillTables& skill_tables, const Skill& skill, cons
 }
 
 // One operand (FUN_00646460, codes in skillcalc.txt order).
+// dm12 / dm34 / dm56 are its calls at 0x6464be / 0x6464e0 / 0x646502: FUN_00645b70,
+// FUN_00645bc0 and FUN_00645c10, each 0 for a level under 1, else FUN_00645b20 (calc_dm)
+// on Param1/2 (+0x148), Param3/4 (+0x150) and Param5/6 (+0x158).
 // The missile operands (m1en.., 26..37, 43..48) go to env.desc_missile.
 
 // skpt (+0x170, the skill points calc) reads 0: no 1.14d calc (Skills.txt,
