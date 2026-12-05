@@ -2253,8 +2253,48 @@ auto Fight::skill_step(std::uint32_t now_ms, float elapsed) -> void {
         const float step = std::min(actor->smove.speed * elapsed, distance), next_x = actor->player.x + dx / distance * step, next_y = actor->player.y + dy / distance * step;
         auto walk_shape = actor->player.shape;
         if (whirl) walk_shape.mask = 0x401;                             // FUN_00648ce0(path, 0x401) once the path is made
-        if (!actor->smove.fly && (whirl ? level->unit_blocked(next_x, next_y, walk_shape) : level->unit_blocked(next_x, next_y))) { if (whirl || point_charge) actor->pmode_until = now_ms; return; }
+        if (!actor->smove.fly && (whirl ? level->unit_blocked(next_x, next_y, walk_shape) : level->unit_blocked(next_x, next_y))) {
+            if (whirl || point_charge) actor->pmode_until = now_ms;
+            else if (skill && skill->srvdofunc == ServerDoFunction::kCharge) charge_run_ended(now_ms);   // its path ends short
+            return;
+        }
         actor->player.x = next_x; actor->player.y = next_y;
+    }
+
+// FUN_005cf900's run frame with the path's flag 2 (it ended) and the target out of reach (0x5cfa01..0x5cfac3): the
+// next unit within 3 by FUN_0056bd10 (flags 3, radius 3, from the target's id; 0x5cfa2d), its target if
+// FUN_00622c40(charger, it, 0) has it in reach, the run stopped (FUN_00571b70, 0x5cfa0e); else the skill ends (mode
+// 1, FUN_00540e60, 0x5cfa9d).
+// ponytail: game.exe clears the path's flags there (0x5cfa09), so its next do strikes from the attack branch; d2d
+// goes on to the attack frames and strikes at their event. Flag 2 also comes from other path handlers and unit
+// collision (0x465397..0x4653a6); d2d calls this only when the map blocks the run.
+auto Fight::charge_run_ended(std::uint32_t now_ms) -> void {
+        const int pick = d2d::rules::ring_pick(foes_within(3), actor->attack_mon);
+        if (pick >= 0 && melee_reach_to(monsters[std::size_t(pick)], false, false)) {
+            actor->attack_mon = pick;
+            actor->attack_player = -1;
+            charge_attack(now_ms);
+            return;
+        }
+        actor->smove = {};
+        actor->seq_loop = false;
+        actor->pmode_until = now_ms;
+    }
+
+auto Fight::charge_run_frames() const -> std::size_t {
+        return std::size_t(std::ranges::find_if(actor->seq, [](const auto& frame) { return frame.mode != kModeRN; }) - actor->seq.begin());
+    }
+
+// The run stops and the sequence goes on from its first attack frame (FUN_005cf900: the target in reach, 0x5cf9c5;
+// a pick at the run's end, 0x5cfa0e's FUN_00571b70 stopping the move first).
+auto Fight::charge_attack(std::uint32_t now_ms) -> void {
+        const auto run_end = charge_run_frames();
+        actor->seq_loop = false;
+        actor->smove.active = false;
+        actor->player.mode_ms = now_ms - std::uint32_t(run_end) * actor->seq_frame_ms;
+        actor->seq_struck = seq_events(now_ms);
+        actor->seq_sounded = seq_events(now_ms, 3);
+        actor->pmode_until = now_ms + std::uint32_t(actor->seq.size() - run_end) * actor->seq_frame_ms;
     }
 
 // A moving skill's event frame (its srvdofunc):
@@ -2329,22 +2369,14 @@ auto Fight::move_event(const d2d::rules::Skill& skill, std::uint32_t now_ms) -> 
         }
         if (skill.srvdofunc == ServerDoFunction::kCharge) {
             const auto frame_index = seq_at(now_ms);
-            const auto run_end = std::size_t(std::ranges::find_if(actor->seq, [](const auto& frame) { return frame.mode != kModeRN; }) - actor->seq.begin());
-            if (frame_index < run_end) {                               // running: in reach, on to the attack frames
+            if (frame_index < charge_run_frames()) {                               // running: in reach, on to the attack frames
                 const Hero* struck_player = actor->attack_mon < 0 ? hero_of(actor->attack_player) : nullptr;
                 const UnitState* aimed = actor->attack_mon >= 0 ? &monsters[std::size_t(actor->attack_mon)].unit : struck_player ? &struck_player->player : nullptr;
                 // FUN_005cf900 0x5cf9c5: FUN_00622c40(charger, target, extra) with extra 0 for a player (3 only for a
                 // monster charger with the frame's flag 2): the unit distance against the weapon's range, and the line.
                 const bool reached = actor->attack_mon >= 0 ? melee_reach_to(monsters[std::size_t(actor->attack_mon)], false, false)
                                                             : struck_player && melee_reach_to(*struck_player, false, false);
-                if (aimed && reached) {
-                    actor->seq_loop = false;
-                    actor->smove.active = false;
-                    actor->player.mode_ms = now_ms - std::uint32_t(run_end) * actor->seq_frame_ms;
-                    actor->seq_struck = seq_events(now_ms);
-                    actor->seq_sounded = seq_events(now_ms, 3);
-                    actor->pmode_until = now_ms + std::uint32_t(actor->seq.size() - run_end) * actor->seq_frame_ms;
-                }
+                if (aimed && reached) charge_attack(now_ms);
                 return;
             }
             hit(now_ms, kMeleeReach + 0.5f);   // Charge and Leap Attack: their own landing is not traced (FUN_0057ec10 applies to them too)

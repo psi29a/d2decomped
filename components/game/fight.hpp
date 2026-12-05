@@ -1131,6 +1131,10 @@ struct Fight {
     // ending the run.
     void strafe_shot(const d2d::rules::Skill& skill, std::uint32_t now_ms);
     [[nodiscard]] std::vector<int> strafe_reach(const d2d::rules::Skill& skill, int lvl);   // the monsters within its aurarange
+    [[nodiscard]] std::vector<int> foes_within(int radius);   // FUN_0056bd10's walk (flags 3) within `radius` subtiles
+    void charge_run_ended(std::uint32_t now_ms);              // Charge's run out of reach: a pick within 3, else it ends
+    void charge_attack(std::uint32_t now_ms);                 // Charge's run stops, on to its attack frames
+    [[nodiscard]] std::size_t charge_run_frames() const;      // the run frames before Charge's attack
     // The monsters in reach, by unit id (d2d's index), as FUN_0056b7e0
     // walks the units in the rooms around the player with flags 0x2a783:
     // within FUN_0056e510's radius (the weapon's range + 4, squared

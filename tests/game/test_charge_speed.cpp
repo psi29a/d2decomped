@@ -114,6 +114,47 @@ int main() try {
     std::printf("Charge at a size-%d monster: the attack at %.2f cells\n", large->size, double(apart_at_attack));
     assert(attacked && reached && ran_out_of_reach);                // it turned on the frame FUN_00622c40 said in reach
     std::printf("OK: Charge turns to its attack on FUN_00622c40's reach\n");
+
+    const auto small = std::ranges::find_if(data->monsters.types, [](const MonType& row) { return row.size == 1 && row.is_att; });
+    assert(small != data->monsters.types.end());
+    const auto charge_at = [&](float apart, int type) {
+        Monster target;
+        target.type = type;
+        target.id = 0x7ffff1;
+        target.hit_points = target.stats.hit_points = 100000;
+        target.stats.armor_class = -1000;
+        target.mode = "NU";
+        target.stun_until = ~0u;
+        fight.monsters.clear();
+        fight.monsters.push_back(std::move(target));
+        fight.monsters[0].unit.x = hero.player.x + apart;
+        fight.monsters[0].unit.y = hero.player.y;
+        for (int wait = 0; wait < 200 && hero.pmode >= 0; ++wait) {     // the last swing played out
+            now += kTickMs;
+            world.tick({}, now, now - kTickMs);
+        }
+        hero.character.stats.values[d2d::d2s::kMana] = 100 << 8;
+        const Order order_at{ hero.id, cmd::UseSkill{ charge->id, fight.monsters[0].unit.x, fight.monsters[0].unit.y, fight.monsters[0].id, true, -1, false } };
+        world.tick({ &order_at, 1 }, now, now - kTickMs);
+        assert(hero.swing_skill == charge->id && hero.smove.active);
+    };
+    // A run its path cuts short out of reach turns to the next unit within 3 (FUN_0056bd10 flags 3, radius 3) when
+    // FUN_00622c40 has it in reach (0x5cfa2d..0x5cfa57), and strikes it.
+    charge_at(5.f, int(small - data->monsters.types.begin()));
+    const float stop_x = hero.player.x + 2.f - 0.65f;               // where the wall below stops the run
+    const int wall_x = int(std::floor((hero.player.x + 2.f) * 5));
+    const int width = open.ds1.width() * 5;
+    for (int row = int(std::floor(hero.player.y * 5)) - 6; row <= int(std::floor(hero.player.y * 5)) + 6; ++row)
+        open.walk[std::size_t(row) * std::size_t(width) + std::size_t(wall_x)] = 1;
+    auto& beside = fight.monsters.emplace_back(fight.monsters[0]);
+    beside.id = 0x7ffff2;
+    beside.unit.x = stop_x; beside.unit.y = hero.player.y + 0.5f;
+    for (int frame = 1; frame < 200 && fight.monsters[1].hit_points == 100000; ++frame) {
+        now += kTickMs;
+        world.tick({}, now, now - kTickMs);
+    }
+    assert(fight.monsters[1].hit_points < 100000 && fight.monsters[0].hit_points == 100000);
+    std::printf("OK: a Charge cut short turns to the next unit within 3 in reach\n");
     return 0;
 } catch (const std::exception& error) {
     std::fprintf(stderr, "%s\n", error.what());
