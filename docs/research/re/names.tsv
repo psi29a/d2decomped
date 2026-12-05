@@ -216,6 +216,7 @@ address	name	evidence
 00421e10	sbig_temps_ctor	Zeroes five dwords, constructs 16 big numbers of 0x14 bytes at +0x14, zeroes +0x154..+0x164. Only caller FUN_00423950 (source-frontier.md)
 00421ea0	sbig_set_used_plus_one	ECX number, n, fill flag (ret 8): +4 = n + 1; grown through sbig_resize to n + 1 rounded up to +0xc (else sbig_grow_step) when n + 1 passes +0; the new part zeroed through FUN_0041d300 when the flag is set (source-frontier.md)
 00421f10	sbig_set_used_count	ECX number, n (ret 4): above +4 and +0, grown through sbig_resize to n rounded up to +0xc (else sbig_grow_step with n); then +4 = n, and the resize answer stays in EAX (source-frontier.md)
+00421f60	sbig_bytes_append_d	ECX array, n, source (ret 8): used + n above +0, resized to that rounded up to +0xc (else sbig_bytes_grow_step_2 with it); n bytes copied from the source to +8 + +4, then +4 += n; returns the old +4 (source-sbig-arrays.md)
 00421fe0	sbig_reserve	Makes room for +0x10 + n entries: grows (by +0xc, else sbig_grow_step, rounded up to its multiple) and zero-fills the new part (FUN_0041d300), +4 = that size (source-frontier.md)
 00422050	sbig_reserve_digit	ECX number, n (ret 4): calls sbig_reserve (FUN_00421fe0), then buffer +8 + (+0x10 + n) * 4 (source-frontier.md)
 00422120	sbig_set_reserved	ECX number, n (ret 4): +0x10 = n; if n != 0, FUN_00421fe0 (sbig_reserve) with 0xFFFFFFFF (source-sbig-api.md)
