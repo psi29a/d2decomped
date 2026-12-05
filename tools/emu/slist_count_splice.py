@@ -414,6 +414,8 @@ def fixed_cases():
         world(1, count=stop, next=("p1", "p2", "~q", "~q")),      # the walked record's link 0
         world(1, count=stop, sib=("p1", "p1", "p2", "z")),        # both back pointers name them
         world(1, count=stop, back=("z", "d", "z", "d")),          # ... and neither does
+        world(1, count=stop, sib=("z", "z", "p2", "z"),           # only the second back pointer
+              back=("z", "z", "p2", "z")),                        # names the walked record
         world(1, low="p3"),                                       # a back pointer of the low page
         world(1, head="z"),                                       # the head slot starts at 0
         world(1, head="p3"),
@@ -506,6 +508,7 @@ def check(rig, seed, count, mutation=None):
     cases = list(fixed_cases())
     while len(cases) < count:
         cases.append(random_case(rng))
+    rig.cases_run = len(cases)                      # what the ok line reports
     for number, case in enumerate(cases):
         try:
             got = rig.run(case)
@@ -550,7 +553,7 @@ def main():
     difference = check(rig, args.seed, args.count)
     if difference:
         raise SystemExit(f"FAIL {difference}")
-    print(f"ok: {args.count} cases for FUN_{FUNC:08x} {NAME}")
+    print(f"ok: {rig.cases_run} cases for FUN_{FUNC:08x} {NAME}")
     if args.mutation_check:
         for mutation in MUTATIONS:
             caught = check(rig, args.seed, args.count, mutation)

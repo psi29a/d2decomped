@@ -273,6 +273,7 @@ def check(rig, seed, count, mutation=None):
         cases = fixed_cases()
         while len(cases) < count:
             cases.append(random_case(rng))
+        rig.cases_run = len(cases)                      # what the ok line reports
         for number, case in enumerate(cases):
             got = rig.run(func, case)
             want = model(rig, func, case, rig.answer, mutation)
@@ -305,7 +306,7 @@ def main():
     if difference:
         raise SystemExit(f"FAIL {difference}")
     for func, _, _, _, _, _ in FUNCS:
-        print(f"ok: {args.count} cases for FUN_{func:08x}")
+        print(f"ok: {rig.cases_run} cases for FUN_{func:08x}")
     if args.mutation_check:
         for mutation in MUTATIONS:
             caught = check(rig, args.seed, args.count, mutation)
