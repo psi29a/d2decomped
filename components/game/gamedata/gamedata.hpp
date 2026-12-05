@@ -521,13 +521,13 @@ struct GameData {
 // A table's 16-bit units as d2d's text, UTF-8 (tbl text_units.hpp).
 std::string u16_to_utf8(std::u16string_view text);
 
-// TBL lookup with D2's precedence: patch → expansion → base. First-hit wins,
-// matching how the game resolves any string ID/key at runtime.
+// TBL lookup by key with D2's precedence: patch → expansion → base. The first
+// table holding the key wins, its text empty or not (FUN_00524d30).
 inline std::optional<std::u16string_view>
 lookup_string(const GameData& game_data, std::string_view key) {
-    if (auto found = game_data.patch_strings.get(key); found && !found->empty()) return found;
-    if (auto found = game_data.exp_strings.get(key);   found && !found->empty()) return found;
-    if (auto found = game_data.strings.get(key);       found && !found->empty()) return found;
+    if (auto found = game_data.patch_strings.get(key)) return found;
+    if (auto found = game_data.exp_strings.get(key))   return found;
+    if (auto found = game_data.strings.get(key))       return found;
     return std::nullopt;
 }
 inline std::optional<std::u16string_view>
