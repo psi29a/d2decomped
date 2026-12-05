@@ -9,8 +9,9 @@ at `+0xc` and, for a number, its first digit's index at `+0x10`; the
 buffers are tagged `.I` (`0x708874`, dwords), `.E` (`0x708880`) and `.D`
 (`0x70888c`, bytes) for `FUN_004133d0` (`SMemReAlloc`), `FUN_00413020`
 (`SMemAlloc`) and `FUN_00412650` (`SMemFree`). Read from the disassembly;
-each row is run by `tools/emu/sbig_arrays.py` (its `gaps-runs` line)
-against a model, with `--mutation-check`. Re-check with
+the rows are run by `tools/emu/sbig_arrays.py` (its `gaps-runs` line)
+against a model, with `--mutation-check`, and `FUN_00421f60` by
+`tools/emu/sbig_bytes_append_d.py`. Re-check with
 `tools/ghidra/fn.py <address>`. The **d2d** column is as in
 [game-frontier.md](game-frontier.md): d2d has no SRP or Warden big
 numbers, so no row has a counterpart.
@@ -48,3 +49,4 @@ numbers, so no row has a counterpart.
 | `FUN_00421ab0` | `sbig_reserve_digits` | `ECX` number, n, round flag (`RET 8`): when `+0` is below `+4` + n, that count, rounded up (when the flag is set) to `+0xc` or else `sbig_grow_step` (0x40 cap), goes to `sbig_resize` (dwords, `.I`) | no counterpart (as `sbig_grow_step`) |
 | `FUN_00421b00` | `sbig_bytes_reserve_d` | `ECX` array, n, round flag (`RET 8`): as `sbig_bytes_reserve` with `FUN_00421240` and `sbig_bytes_resize_d` | no counterpart (as `sbig_grow_step`) |
 | `FUN_00421ba0` | `sbig_assign_with_step` | `ECX` number, source (`RET 4`): as `sbig_assign`, then the grow step `+0xc` copied too (also for itself); returns the number | no counterpart (as `sbig_grow_step`) |
+| `FUN_00421f60` | `sbig_bytes_append_d` | `ECX` array, n, source (`RET 8`): as `sbig_bytes_append` (`FUN_004218b0`) with `sbig_bytes_grow_step_2` (`FUN_00421240`) and `sbig_bytes_resize_d` (`FUN_00421770`) in place of `sbig_bytes_grow_step` and `sbig_bytes_resize`: the used count `+4` plus n above the entry count `+0` resizes to that count rounded up to the step `+0xc` (or to the answer of `sbig_bytes_grow_step_2` with it when that step is 0), then n bytes are read from the source to `+8` + the used count `+4` + i, a destination of 0 writing nothing, then `+4` grows by n; the used count before the append is what stays in EAX (reloaded at `0x421fcc` on both paths). Only caller `FUN_00423bc0` (`0x423bf0`, XrefsTo 2026-12-05). Run: `cd tools/emu && .venv/bin/python sbig_bytes_append_d.py --exe /path/to/game.exe --mutation-check` | no counterpart (as `sbig_grow_step`) |
