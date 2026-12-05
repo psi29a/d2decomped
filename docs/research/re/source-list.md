@@ -45,6 +45,7 @@ its lists in standard containers.
 | `FUN_00420820` | `slist_new_node` | `ECX` list, mode, size, flags (`RET 0xc`): `FUN_00413020(size + 0xc, ".?AUWNDREC@@" 0x708850, -2, flags | 8)` (`SMemAlloc`); a non-null node gets a 0, 0 link, and a non-zero mode links it as `slist_link(node, mode, 0)`; returns the node | no counterpart |
 | `FUN_00420880` | `slink_delete` | `ECX` node, flags (`RET 4`): unlinks the node's link at `+0` as `slist_unlink`; with flags bit 0, `FUN_00412650(node, 0x6cc824, -1, 0)` (`SMemFree`); returns the node | no counterpart |
 | `FUN_00426b00` | `slist_link_4` | Another copy of `slist_link` (`FUN_00420540`): the same 161 bytes as `FUN_0041ed90` (`slist_link_3`), its 73 instructions matching that one with the jump targets taken relative to its own start (the two disassemblies, compared 2026-12-05), and the same cases run on it by the same oracle. XrefsTo: 1, `FUN_00426dc0` at 0x426e05 (2026-12-05). Run: `cd tools/emu && .venv/bin/python slist_link_copies.py --exe /path/to/game.exe --mutation-check` | no counterpart |
+| `FUN_00426c10` | `slist_unlink_4` | Another copy of `slist_unlink` (`FUN_00420650`): the same 66 bytes as `FUN_0041eb60` (`slist_unlink_3`), its 27 instructions matching that one with the jump targets taken relative to its own start (the two disassemblies, compared 2026-12-05), and the same cases run on it by the same oracle. XrefsTo: 0 (2026-12-05). Run: `cd tools/emu && .venv/bin/python slist_unlink_copy.py --exe /path/to/game.exe --mutation-check` | no counterpart |
 
 `FUN_0041eb60` was read on 2026-12-04 from the local disassembly
 (0x41eb60..0x41eba1) and is run by its own oracle
@@ -58,6 +59,11 @@ where the order of the four stores shows. Two extra pages at 0 and over
 `0x7fffffff` are mapped so the two negative boundary values can run; the whole
 512-byte arena image is compared, so the dwords the function leaves alone are
 checked as well. `--mutation-check` catches 19 planted defects.
+
+`FUN_00426c10` (0x426c10..0x426c51, 66 bytes, read 2026-12-05) is the twin of
+`FUN_0041eb60` on this machine: `slist_unlink_copy.py` keeps one `FUNCS` row per
+copy and runs both on the same cases and the same mutants, so the reading above is
+the one it is run with.
 
 `FUN_0041ed90` was read on 2026-12-04 from the local disassembly
 (0x41ed90..0x41ee2e) and is run by `tools/emu/slist_link_copies.py`, whose
