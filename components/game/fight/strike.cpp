@@ -2265,7 +2265,7 @@ auto Fight::skill_step(std::uint32_t now_ms, float elapsed) -> void {
                                                : distance <= kMeleeReach;
         if (distance < 0.05f || (!whirl && !point_charge && !actor->smove.fly && arrived)) {
             if (whirl) actor->pmode_until = now_ms;
-            else if (point_charge) charge_do(now_ms, true);             // its path's end (flag 2)
+            else if (point_charge || (charge && !charge_at_monster && !charged_player)) charge_do(now_ms, true);   // its path's end (flag 2), a lost target's too
             return;
         }
         face(actor->player, direction16(dx, dy));                     // a moving skill's facing, now and goal: no turn left over
