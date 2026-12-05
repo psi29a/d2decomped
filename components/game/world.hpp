@@ -129,9 +129,12 @@ using Event = std::variant<ev::LevelChanged, ev::Reassigned, ev::Lightning, ev::
 // What a client is told after each tick (the S -> C side, network.md):
 // everything it draws and clicks on. In-process these are copies; a LAN
 // host sends them as bytes (encode_view, replication.cpp): a monster's
-// look and state only (wire::monster_look / monster_state), the character,
-// the item in hand and the store as their own chunks. Levels are pointers
-// into the shared GameData (the same on every machine, from the map seed).
+// look and state only (wire::monster_look / monster_state); the character
+// in sections: its header (5), its stats and skills (7), and one for its
+// items, the item in hand and the store (6), resent whole when any of them
+// changes. Levels are pointers into the shared GameData: the map seed gives
+// every machine the same map, but a joiner's rooms (and so its NPC lists)
+// may come up otherwise (npc_keys).
 struct View {
     const Level* level = nullptr;
     UnitState player;
