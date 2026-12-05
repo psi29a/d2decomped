@@ -205,7 +205,8 @@ struct Hud { bool poisoned = false, running = false, run_down = false, weapon_se
              int tohit_class = 0x13, behit_class = 0x13;   // the char panel's hover monsters (0x711f90 / 0x711f94, FUN_00466de0)
              const std::vector<d2d::rules::DurabilityIcon>* durability_icons = nullptr;    // this frame's durability alerts (draw_durability_icons)
              const std::vector<d2d::rules::AmmoIcon>* ammo_icons = nullptr;                // and its ammunition alerts (draw_ammo_icons)
-             const std::vector<d2d::rules::UseMark>* use_marks = nullptr; };               // the items just asked to be used (the grid's tint)
+             const std::vector<d2d::rules::UseMark>* use_marks = nullptr;                  // the items just asked to be used (the grid's tint)
+             int warp_fade = 0; };                                                         // the warp fade's alpha byte (rules::WarpFade), 0 none
 void draw_hud_hovers(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const std::vector<HudHover>& hovers);
 // The worn items' durability alerts (rules::durability_icons), each a
 // PANEL\DuroIcon frame by its bottom-left.

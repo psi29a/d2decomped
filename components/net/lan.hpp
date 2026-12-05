@@ -36,7 +36,8 @@ using Bytes = std::vector<std::uint8_t>;
 // 19: a unit carries its attack or cast rate (UnitState::rate_pct).
 // 20: Pickup's to-cursor byte; Stack (0x21) and ToCube (0x2a).
 // 21: the View's missiles carry their height (Shot::motion_z).
-inline constexpr std::uint32_t kProtocolVersion = 21;
+// 22: a level change says whether it was a warp (ev::LevelChanged::warp).
+inline constexpr std::uint32_t kProtocolVersion = 22;
 inline constexpr std::uint16_t kDefaultPort = 6113;      // game.exe hosts on 4000; this is a different protocol
 inline constexpr std::size_t kMaxPayload = 8u << 20;     // a View or a save is far smaller
 inline constexpr int kMaxClients = 3;                    // the host plays too: four players

@@ -34,6 +34,7 @@
 #include <quests.hpp>
 #include <shake.hpp>
 #include <skills.hpp>
+#include <warp_fade.hpp>
 #include <wear.hpp>
 #include <weather.hpp>
 
@@ -588,7 +589,15 @@ auto ClientSession::handle(const Event& event, Audio& audio, std::uint32_t frame
         if (const auto* level_changed = std::get_if<ev::LevelChanged>(&event)) {
             net_interact_pending = -1;                    // its index was the old level's
             // Another act: the server's 0x05 and 0x03 (FUN_0053acc0), the loading screen till 0x04.
-            if (d2d::rules::level_ids::act_of(level_changed->from->id) != d2d::rules::level_ids::act_of(level->id)) act_load.changed();
+            const bool same_act = d2d::rules::level_ids::act_of(level_changed->from->id) == d2d::rules::level_ids::act_of(level->id);
+            if (!same_act) act_load.changed();
+            // A warp in the loaded act: the host's 0x15 with flag 1 finds our player in a room, so the world
+            // fades in from black (FUN_004654c0 -> FUN_004dbfe0). A Teleport's or Dragon Flight's reassign
+            // (ev::Reassigned) never does: both have Skills.txt warp, which FUN_004654c0 skips.
+            // ponytail: FUN_004654c0 asks the player's current skill (skill list +0x10), not the warp's
+            // cause; d2d takes it as not a warp skill here. Whether 0x15 after an act's load finds a room
+            // (and fades) is not traced: an act change shows the loading screen only.
+            if (same_act && level_changed->warp && d2d::rules::warp_fade_starts(true, true, false, 1)) warp_fade.start(frame_ms);
             if (level_changed->from->layer != level->layer) {
                 // A layer change saves the old layer's map and loads the
                 // new one's (FUN_00458d40).

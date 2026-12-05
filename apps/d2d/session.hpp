@@ -60,6 +60,7 @@
 #include <skills.hpp>
 #include <use_marks.hpp>
 #include <vendor.hpp>
+#include <warp_fade.hpp>
 #include <weather.hpp>
 
 #include <algorithm>
@@ -318,6 +319,8 @@ struct ClientSession {
     // FUN_00481600). d2d's act is built: one frame of it drawn, and no input from the mouse, pad or touch
     // at the next input stage.
     d2d::rules::ActLoad act_load;
+    // The fade from black after a warp in the same act (FUN_004654c0 -> FUN_004dbfe0, drawn by FUN_004dc000).
+    d2d::rules::WarpFade warp_fade;
     int net_interact_pending = -1;                           // a level NPC whose host unit we wait for before its 0x13
     int net_trade_pending = -1;                              // the host NPC being walked to for a trade
     // Its C->S 0x38: kind 1 trade, 2 gamble, 0 travel (the extra: the handler's
