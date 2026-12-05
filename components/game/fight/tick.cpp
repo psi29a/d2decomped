@@ -1210,7 +1210,9 @@ auto Fight::hurt_side(std::span<Foe> side, std::uint32_t now_ms) -> void {
                 for (auto& pet : owner->pets)
                     if (pet.monster.id == blow.striker && pet.monster.alive()) {
                         const int back_fine = std::max(d2d::rules::resisted_fine(*back, std::max(pet.monster.target(*game_data).res[0], -100)), 0);
+                        const bool out_of_gh = pet.monster.mode != "GH";
                         pet_hurt(pet, back_fine >> 8, now_ms, 0, false, back_fine & 255, record_gets_hit(0x4021));
+                        if (out_of_gh && pet.monster.alive()) pet.monster.struck_event = true;   // 0x4021's event 4, as the monster's
                     }
         }
         const int fine = foe.frac;

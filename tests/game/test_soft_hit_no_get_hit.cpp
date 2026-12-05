@@ -231,14 +231,16 @@ int main() try {
         pet.monster = world.fight.monsters[0];
         pet.monster.id = 0x7100;
         pet.monster.hit_points = 400;
+        pet.monster.mode = "NU";
+        pet.monster.struck_event = false;
         actor.absorb_pool = 50;
         actor.self_states.push_back({ .skill = bone.id, .level = 1, .until = 1u << 30 });
         std::array<Foe, 2> by_pet{};
         by_pet[0].hits = 1;
         by_pet[0].blows = { d2d::rules::StruckBlow{ .damage = 200, .physical = 200, .raw = 200 << 8, .thorns_pct = 100, .striker = pet.monster.id } };
         world.fight.hurt_side(by_pet, 7000);
-        if (actor.pets[0].monster.hit_points != 250) {
-            std::printf("FAIL: thorns %% on a pet: life %d\n", actor.pets[0].monster.hit_points);
+        if (actor.pets[0].monster.hit_points != 250 || !actor.pets[0].monster.struck_event) {   // 0x4021's event 4, as a monster's
+            std::printf("FAIL: thorns %% on a pet: life %d struck %d\n", actor.pets[0].monster.hit_points, int(actor.pets[0].monster.struck_event));
             return 1;
         }
         std::printf("OK: Thorns' %% on a pet's blow sends back what Bone Armor left\n");
