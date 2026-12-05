@@ -509,6 +509,9 @@ auto Fight::launch(const GameData::MissileInfo& missile_info, const d2d::rules::
         Missile missile{ &missile_info, x, y, dx / distance * speed, dy / distance * speed, missile_facing(x, y, dx, dy), now_ms, now_ms + std::uint32_t(std::max(range, 1)) * 40, {} };
         missile.friendly = true; missile.caster = actor->id; missile.skill = skill.id; missile.level = lvl; missile.by_merc = casting_merc; missile.striker = casting_unit;
         missile.subtile_x = int(std::floor(x * 5)); missile.subtile_y = int(std::floor(y * 5));   // the subtile it starts in (the trail makers')
+        // Every caller hands FUN_0059fa30 a target: the point it's sent at, unless the caller sets its own after.
+        // Without one missile_fly takes the start plus (1, 1), straight down the screen.
+        if (dx != 0 || dy != 0) missile.aim_at = std::pair{ x + dx, y + dy };
         seed_pierce(missile, casting_merc);
         seed_made(missile);
         pending.push_back(std::move(missile));
