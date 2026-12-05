@@ -65,7 +65,8 @@ The app's own folder, `Android/data/io.github.psi29a.d2decomped/files/` on
 the shared storage, which needs no permission. The one permission the app
 has is `INTERNET`, for TCP/IP games. `d2d.cfg`, `d2d.log` and
 `save/` go there, and so do the MPQs from your own Diablo II until there is
-the launcher's "Copy game files from a folder..." on the phone, or adb:
+the launcher's "Copy game files..." on the phone (a folder with the MPQs, or
+with the CD ISOs: their MPQs are taken out, each ISO's copy removed after), or adb:
 
 ```sh
 adb install build/ports/android/d2d.apk
