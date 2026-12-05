@@ -585,7 +585,10 @@ flag 0x2000, set by what isn't traced.
   handed the last target's unit id: the unit with the **next higher id**,
   else the **lowest id** (round the ring). So Zeal's and Fend's hits (do
   13) and Frenzy's / Double Swing's second hand go round the enemies in
-  reach in id order.
+  reach in id order. d2d keeps its monsters in a vector, so its callers
+  (Zeal, Charge, Strafe, Chain Lightning's hop) pick through
+  `Fight::pick_after`, which hands `rules::ring_pick` the ids and gives
+  back the index (`tests/game/test_pick_by_id.cpp`).
 - **Fend**, start 9 (FUN_005dae30): the hit count = min(enemies in reach
   (FUN_0056bc80), **calc1** = 12), the first target the clicked one (or the
   search's); then do 13 as Zeal: ED calc2 (ln34).
