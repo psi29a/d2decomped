@@ -7,6 +7,7 @@ add_library(drlg STATIC
     maze.cpp
     outdoor.cpp
     outdoor_data.cpp
+    pops.cpp
     room_tiles.cpp
     tile_pick.cpp
     units.cpp)

@@ -30,7 +30,7 @@ namespace d2d::client {
 
 // d2d's roof cut-out (deviations.md): roofs see-through in a soft circle
 // round the player, so a player under a roof stays in sight. game.exe
-// draws roofs whole (walls.md). Off: --toggle trans_roof=off.
+// draws roofs whole but where a pop zone hides them (walls.md). Off: --toggle trans_roof=off.
 inline bool g_roof_cutout = true;
 // --toggle light_grid: the light grid over the whole view (deviations.md
 // #1); off, game.exe's 48 x 48 round the player (bugs.md #11).

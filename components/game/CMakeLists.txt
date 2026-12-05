@@ -38,6 +38,7 @@ add_library(game STATIC
     objgroups.cpp
     protocol.cpp
     replication.cpp
+    roof_pops.cpp
     skill_text.cpp
     world/clickables.cpp
     world/commands.cpp

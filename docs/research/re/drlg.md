@@ -1096,7 +1096,8 @@ the level seed, as outdoors).
    cell's flags, so d2d's walk of each room's own cells
    (`room_tiles.hpp`, `vis` / `starts`) gives the same rooms the same bits.
    With LvlPrest Pops, styles 8..29 are roof-pop zone markers, collected
-   into the preset's +0x40..+0x50 arrays (walls.md "Roofs pop").
+   into the preset's +0x40..+0x50 arrays (walls.md "Roofs pop";
+   `pops.hpp`).
 
 **Act 2's mazes** (FUN_00673b30 by LevelType; 2026-10-10):
 
