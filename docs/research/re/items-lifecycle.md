@@ -100,14 +100,20 @@ test 5..9 is unsigned (`ADD EAX,-5; CMP EAX,4; JA`, `0x558a30`).
   is only freed (`0x541ad9`); the rest are made again by `FUN_00541990`,
   which stores the record's deadline when it is 0 or not before the frame
   + 15000, else the frame + 15000 (`ADD ECX,0x3a98; CMP EBX,ECX; JGE`,
-  `0x5419ef`). So an item whose room comes back has 15000 frames at least.
+  `0x5419ef`). So an item whose room comes back has 15000 frames at least,
+  unless the frame + 15000 is above `0x7fffffff`: the signed compare reads it
+  as negative, and a positive saved deadline is kept.
 
 d2d: `rules::ground_deadline`, `ground_sweep_frame`, `ground_due`,
 `asleep_due` and `ground_wake` (components/rules/items/ground_expiry.hpp),
 driven each frame by `World::ground_expiry_frame` (world/tick.cpp) after
-`sweep_idle_rooms` (d2d's `FUN_0052d240`): an item takes its deadline the
-frame it lands, and goes asleep or wakes as the room holding it
-(`room_of`) leaves or rejoins `Spawning::LevelState::live`. A game joined on
+`sweep_idle_rooms` (d2d's `FUN_0052d240`), and once more right after rooms
+come up (`World::ground_rooms_up`, after `Fight::rooms_up`: before an
+arrival or the autoloot can take a kept item). An item takes its deadline
+on the first of those passes after it lands, at that pass's frame (a tick
+that has stepped no frame: the next one, when game.exe's frame would run).
+It goes asleep as the room holding it (`room_of`) leaves
+`Spawning::LevelState::live`, and wakes, or goes, as it rejoins. A game joined on
 a game.exe host leaves the sweep to that host. Not ported: the record is
 made as a new unit (a new id) when its room comes back; d2d keeps the item.
 
