@@ -540,6 +540,7 @@ address	name	evidence
 0046b680	client_spawn_missiles_11c	no args: client missiles of rows 0x11c, 0x128, 0x125 via FUN_004cd540, the first tagged 0x32 at data +0x28 (missiles.md "Client missile spawn: FUN_0046b680")
 0046b850	client_spawn_near_object_182	ECX unit: finds a type-2 unit of class 0x182 in its room, client missile row 0x170 at its spot (else the caller's less 0xf), tagged with its id (missiles.md "Client missile spawn near an object")
 0046b9a0	client_spawn_missiles_12b	no args: client missiles of rows 0x12b, 0x166, 0x132 via FUN_004cd540, the first tagged 0x4b in data +0x28 and +0x2c (missiles.md "Client missile spawn: FUN_0046b9a0")
+0046ba90	client_missile_at_unit_15b	ECX a unit; client_player_b, its +0x2c data block (+0xc, +0x10) or path_get_x/path_get_y, then 0x4cdb40 with EDX 0x15b and four stack words (src-missile-at-unit.md)
 0046bf30	throne_entry_check	In levels 0x83..0x84 (Throne of Destruction, Worldstone Chamber), once (DAT_007a746c) while DAT_007a7468, with the player: FUN_004c5420(0, 1); elsewhere the flag clears. Callers FUN_00460e70, FUN_0046bff0 (unnamed-frontier.md)
 0046bfd0	countdown_start	A positive value with none running: DAT_007a7464 = now (FUN_00410a80) + value. Only caller FUN_004a2cb0 (unnamed-frontier.md)
 0046c130	countdown_draw	A thunk to FUN_0046c060: while the countdown runs, unless its unit is gone, in mode 0xc, or within 0x46 of the end: a string (by id) with the time left drawn at (0x177, 9). Only caller d2d_panel_draw_order (unnamed-frontier.md)
