@@ -91,12 +91,12 @@ struct Act2Thinks : Thinker {
         return a1_or_a2(aip[3]);
     }
     // PantherWoman (18, FUN_005f22b0): in melee aip2 % A1, else stands
-    // aip4; aip1 % runs in (pace 75); its nearest kin past aip3 it walks to
+    // aip4; aip1 % walks in (pace 75; FUN_005ded40: WL, path type 13); its nearest kin past aip3 it walks to
     // (pace 75); 25 % circles 3; else stands aip4.
     Think panther_woman() {
         const Think stand{ MonAct::idle, aip[3] };
         if (input.in_melee) return roll() < aip[1] ? Think{ MonAct::a1 } : stand;
-        if (roll() < aip[0]) { set_pace(75, 0); return { MonAct::run, 7 }; }
+        if (roll() < aip[0]) { set_pace(75, 0); return { MonAct::walk, 7 }; }
         if (input.kin && aip[2] * aip[2] < input.kin_dist) { set_pace(75, 0); return aimed(walk, ThinkUnit::kin); }
         if (roll() < 25) return think_circle(rng, 3);
         return stand;
@@ -192,12 +192,12 @@ struct Act2Thinks : Thinker {
         return { MonAct::idle, 15 };
     }
     // Baboon (11, FUN_005f0cd0): its pace Run / Velocity (0..120 % on). At
-    // rest (state 0): out of melee it runs in; hit under aip1 % life, 50 %
+    // rest (state 0): out of melee it walks in (FUN_005ded40); hit under aip1 % life, 50 %
     // it flees rand(5) + 2 thinks (state), its regen up aip5 / 8 (state3),
     // backing off 15; hit after a swing (state2) 20 % circles 3; after a
     // swing aip3 % on, else aip2 % circles 3 and stands 15; else aip4 % A1,
     // else A2 (state2 1). Fleeing: a think off (state2 0); done or over 75 %
-    // life its regen back; out of melee over 75 % it's done and runs in; in
+    // life its regen back; out of melee over 75 % it's done and walks in; in
     // melee 33 % swings (aip4 % A1); past 23 not hit 33 % circles 4 and it
     // stands 20; else backs off 15, or out of melee wanders 5, in it swings.
     Think baboon() {
@@ -206,7 +206,7 @@ struct Act2Thinks : Thinker {
         pct = pct < 100 ? 0 : std::min(pct - 100, 120);
         auto swing = [&] { return roll() < aip[3] ? Think{ MonAct::a1 } : Think{ MonAct::a2 }; };
         if (*input.state == 0) {
-            if (!input.in_melee) return { MonAct::run, 7 };
+            if (!input.in_melee) return { MonAct::walk, 7 };
             if (input.got_hit) {
                 if (life < aip[0] && roll() < 50) {
                     *input.state = rng(5) + 2;
@@ -231,7 +231,7 @@ struct Act2Thinks : Thinker {
         *input.state2 = 0;
         if (*input.state == 0 || life > 75) effect(ThinkEffect::stat, 0x4a, input.regen - *input.state3);
         if (!input.in_melee) {
-            if (life > 75) { *input.state = 0; set_pace(pct, 0); return { MonAct::run, 7 }; }
+            if (life > 75) { *input.state = 0; set_pace(pct, 0); return { MonAct::walk, 7 }; }
         } else if (roll() < 33) return swing();
         if (input.dist > 23 && !input.got_hit) {
             if (roll() < 33) (void)think_circle(rng, 4);

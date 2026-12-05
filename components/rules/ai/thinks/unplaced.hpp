@@ -179,9 +179,9 @@ struct UnplacedThinks : Thinker {
     // Special AI 12's think (FUN_005e8340): its owner (FUN_00553540, the
     // target here) gone or in town: back to its own think, its next think
     // next frame (FUN_00540e60, FUN_005417d0). Else the first time (state
-    // 0) it runs at the owner (flags 7, state 1); after, the owner in reach
+    // 0) it walks at the owner (FUN_005ded40, flags 7, state 1); after, the owner in reach
     // (FUN_00622c40) it strikes the owner (A1); a unit in melee its search
-    // finds (FUN_005de890) it strikes (state 0); else runs at the owner
+    // finds (FUN_005de890) it strikes (state 0); else walks at the owner
     // (state 1).
     Think stationary_npc() {
         if (!input.owner || input.in_town) {
@@ -192,7 +192,7 @@ struct UnplacedThinks : Thinker {
         }
         if (*input.state == 0) {
             *input.state = 1;
-            return { MonAct::run, 7 };
+            return { MonAct::walk, 7 };
         }
         if (input.reach) return { MonAct::a1 };
         if (input.found && input.found_melee) {
@@ -200,7 +200,7 @@ struct UnplacedThinks : Thinker {
             return at_second({ MonAct::a1 });
         }
         *input.state = 1;
-        return { MonAct::run, 7 };
+        return { MonAct::walk, 7 };
     }
 
 private:
