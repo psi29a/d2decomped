@@ -2,7 +2,8 @@
 // test-links: game
 // Charge's run (FUN_005cf6b0, 0x5cf833..0x5cf864): RunVelocity x
 // (max(stat 0x43, 50) + Param1) / 100, including FUN_00620e80's integer
-// run bonus and chill's -50.
+// run bonus and chill's -50. Its path keeps the player's mask with the units'
+// 0x1000, so it goes round a monster in its line.
 
 #include <ai/units.hpp>
 #include <character.hpp>
@@ -155,6 +156,45 @@ int main() try {
     }
     assert(fight.monsters[1].hit_points < 100000 && fight.monsters[0].hit_points == 100000);
     std::printf("OK: a Charge cut short turns to the next unit within 3 in reach\n");
+
+    // Its path keeps the player's mask (0x1c09, the units' 0x1000: FUN_005cf6b0 calls no FUN_00648ce0), so a
+    // monster standing on the line is gone round, never run through, and the charge still reaches its target.
+    {
+        std::ranges::fill(open.walk, std::uint16_t(0));               // the wall above gone
+        fight.monsters.resize(1);
+        fight.monsters[0].hit_points = fight.monsters[0].stats.hit_points = 100000;
+        for (int wait = 0; wait < 200 && hero.pmode >= 0; ++wait) {     // the last swing played out
+            now += kTickMs;
+            world.tick({}, now, now - kTickMs);
+        }
+        hero.player.x = std::floor(hero.player.x * 5) / 5 + 0.1f;
+        hero.player.y = std::floor(hero.player.y * 5) / 5 + 0.1f;
+        auto& target = fight.monsters[0];
+        target.unit.x = hero.player.x + 4.f; target.unit.y = hero.player.y;
+        Monster blocker = target;
+        blocker.id = 0x7ffff1;
+        blocker.unit.x = hero.player.x + 2.f;
+        fight.monsters.push_back(std::move(blocker));
+        const float line_y = hero.player.y;
+        now += 100 * kTickMs;
+        hero.character.stats.values[d2d::d2s::kMana] = 100 << 8;
+        const Order around{ hero.id, cmd::UseSkill{ charge->id, fight.monsters[0].unit.x, fight.monsters[0].unit.y, fight.monsters[0].id, true, -1, false } };
+        world.tick({ &around, 1 }, now, now - kTickMs);
+        assert(hero.swing_skill == charge->id && hero.smove.active && !hero.smove.route.empty());
+        bool through = false, struck = false;
+        float off_line = 0;
+        for (int frame = 1; frame < 400 && !struck; ++frame) {
+            now += kTickMs;
+            world.tick({}, now, now - kTickMs);
+            struck = !hero.smove.active;
+            Crowd in_way;
+            in_way.units.push_back(&fight.monsters[1].unit);
+            through = through || in_way.at(hero.player.x, hero.player.y, &hero.player);
+            off_line = std::max(off_line, std::abs(hero.player.y - line_y));
+        }
+        assert(struck && !through && off_line > 0.15f && fight.melee_reach_to(fight.monsters[0], false, false));
+        std::printf("OK: Charge goes round a monster in its line (%.1f cells off it) and reaches its target\n", double(off_line));
+    }
     return 0;
 } catch (const std::exception& error) {
     std::fprintf(stderr, "%s\n", error.what());

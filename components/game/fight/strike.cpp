@@ -867,7 +867,16 @@ auto Fight::start_move(const d2d::rules::Skill& skill, std::uint32_t now_ms) -> 
             // FUN_00620e80's run bonus and the chill state's -50.
             const int velocity = d2d::rules::charge_velocity(game_data->walk_velocity[cls], game_data->run_velocity[cls], actor->player_combat.velocity_pct,
                                                              now_ms < actor->chilled, skill.par[0]);
-            actor->smove = { actor->move_x, actor->move_y, cells_per_sec(float(velocity) / 256.f), true, false };
+            // Its path (FUN_00649970) keeps the player's own collision mask, 0x1c09 with the units' 0x1000: unlike
+            // Whirlwind's FUN_00648ce0(path, 0x401), FUN_005cf6b0 only sets its steps and velocity (FUN_00648e70,
+            // FUN_00649050, FUN_00648690). So it goes round the units in the way, up to its target (whose stamp,
+            // as the target's, isn't in the way: player_walk).
+            Crowd around;
+            crowd_around(around, actor->player.x, actor->player.y);
+            const Hero* hero_target = actor->attack_mon < 0 ? hero_of(actor->attack_player) : nullptr;
+            const UnitState* target = actor->attack_mon >= 0 ? &monsters[std::size_t(actor->attack_mon)].unit : hero_target ? &hero_target->player : nullptr;
+            auto route = player_walk(*level, actor->player.x, actor->player.y, actor->move_x, actor->move_y, target != nullptr, around, &actor->player, target);
+            actor->smove = { actor->move_x, actor->move_y, cells_per_sec(float(velocity) / 256.f), true, false, std::move(route) };
             actor->seq_loop = true;                                 // the run starts over until it reaches (FUN_005cf900)
             actor->pmode_until = ~0u;
         }
@@ -2231,16 +2240,17 @@ auto Fight::skill_step(std::uint32_t now_ms, float elapsed) -> void {
             actor->smove.target_x = charged_player->player.x; actor->smove.target_y = charged_player->player.y;
         }
         const bool whirl = skill && skill->srvdofunc == ServerDoFunction::kWhirlwind;
-        if (whirl) {                                                    // on to its route's next point
+        const bool charge = skill && skill->srvdofunc == ServerDoFunction::kCharge;
+        float aim_x = actor->smove.target_x, aim_y = actor->smove.target_y;
+        if (whirl || charge) {                                          // on to its route's next point
             auto& route = actor->smove.route;
             while (!route.empty() && std::hypot(route.front().first - actor->player.x, route.front().second - actor->player.y) < 0.05f) route.erase(route.begin());
-            if (!route.empty()) std::tie(actor->smove.target_x, actor->smove.target_y) = route.front();
+            if (whirl && !route.empty()) std::tie(actor->smove.target_x, actor->smove.target_y) = route.front();
+            if (!route.empty()) std::tie(aim_x, aim_y) = route.front();   // a charge's route, then its target where it is now
         }
-        const float dx = actor->smove.target_x - actor->player.x, dy = actor->smove.target_y - actor->player.y, distance = std::hypot(dx, dy);
-        const bool point_charge = actor->smove.at_point && skill && skill->srvdofunc == ServerDoFunction::kCharge;
+        const float dx = aim_x - actor->player.x, dy = aim_y - actor->player.y, distance = std::hypot(dx, dy);
+        const bool point_charge = actor->smove.at_point && charge;
         // Charge at a unit runs on until FUN_00622c40 has it in reach (FUN_005cf900 0x5cf9c5), not a fixed distance.
-        // ponytail: units don't block the run here (unit_blocked is the map's), so with the line cut by a 0x4 cell
-        // alone it can run onto its target; game.exe's unit collision on the run isn't traced.
         const bool charge_at_monster = skill && skill->srvdofunc == ServerDoFunction::kCharge && actor->attack_mon >= 0;
         const bool arrived = charge_at_monster ? melee_reach_to(monsters[std::size_t(actor->attack_mon)], false, false)
                              : charged_player  ? melee_reach_to(*charged_player, false, false)
@@ -2250,9 +2260,18 @@ auto Fight::skill_step(std::uint32_t now_ms, float elapsed) -> void {
         const float step = std::min(actor->smove.speed * elapsed, distance), next_x = actor->player.x + dx / distance * step, next_y = actor->player.y + dy / distance * step;
         auto walk_shape = actor->player.shape;
         if (whirl) walk_shape.mask = 0x401;                             // FUN_00648ce0(path, 0x401) once the path is made
-        if (!actor->smove.fly && (whirl ? level->unit_blocked(next_x, next_y, walk_shape) : level->unit_blocked(next_x, next_y))) {
+        // A charge's units (mask 0x1c09) block it as the walls do, its target's stamp aside (FUN_00649560's flag 0x800).
+        const auto units_in_way = [&] {
+            if (!charge) return false;
+            Crowd around;
+            crowd_around(around, next_x, next_y);
+            const UnitState* target = charge_at_monster ? &monsters[std::size_t(actor->attack_mon)].unit : charged_player ? &charged_player->player : nullptr;
+            std::erase(around.units, target);
+            return around.at(next_x, next_y, &actor->player);
+        };
+        if (!actor->smove.fly && (whirl ? level->unit_blocked(next_x, next_y, walk_shape) : level->unit_blocked(next_x, next_y) || units_in_way())) {
             if (whirl || point_charge) actor->pmode_until = now_ms;
-            else if (skill && skill->srvdofunc == ServerDoFunction::kCharge) charge_run_ended(now_ms);   // its path ends short
+            else if (charge) charge_run_ended(now_ms);                 // its path ends short
             return;
         }
         actor->player.x = next_x; actor->player.y = next_y;
@@ -2263,8 +2282,8 @@ auto Fight::skill_step(std::uint32_t now_ms, float elapsed) -> void {
 // FUN_00622c40(charger, it, 0) has it in reach, the run stopped (FUN_00571b70, 0x5cfa0e); else the skill ends (mode
 // 1, FUN_00540e60, 0x5cfa9d).
 // ponytail: game.exe clears the path's flags there (0x5cfa09), so its next do strikes from the attack branch; d2d
-// goes on to the attack frames and strikes at their event. Flag 2 also comes from other path handlers and unit
-// collision (0x465397..0x4653a6); d2d calls this only when the map blocks the run.
+// goes on to the attack frames and strikes at their event. Flag 2 comes from the map and from unit collision
+// (0x465397..0x4653a6): d2d calls this when either blocks the run (skill_step's units_in_way).
 auto Fight::charge_run_ended(std::uint32_t now_ms) -> void {
         const int pick = d2d::rules::ring_pick(foes_within(3), actor->attack_mon);
         if (pick >= 0 && melee_reach_to(monsters[std::size_t(pick)], false, false)) {
