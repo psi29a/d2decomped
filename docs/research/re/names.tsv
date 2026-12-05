@@ -438,6 +438,7 @@ address	name	evidence
 0045be30	slink_delete_3	Another copy of slink_delete (FUN_00420880): the same 81 bytes and 32 instructions, jump targets relative to its own start; 0x412650 is SMemFree (source-list.md). XrefsTo: 0 (2026-12-05)
 0045be90	slink_delete_free_value	One stack word node (ret 4): EAX the node's +4 clamped to 0 from below, the +0 link unlinked as slink_delete (FUN_00420880), free 0x412650 (SMemFree) with the tag ".?AUTALLOCREC@@" (0x711480), -2, 0; the zero-argument arm takes its value word through ECX (source-list.md). XrefsTo: 0 (2026-12-05)
 0045c300	bits_prefix_read_8_16_32	ECX a reader, no stack argument, plain RET: 1 bit through 0x411020 (a thunk to bits_read FUN_00410f60, ret 8), then 8 bits, or 1 bit again then 0x10 or 0x20 bits; EAX the answer of the last read (src-bits-prefix.md). XrefsTo: 0 (2026-12-05)
+0045c340	bits_prefix_read_8_16	ECX a reader, no stack argument, plain RET: 1 bit through 0x411020 (a thunk to bits_read FUN_00410f60, ret 8), then 8 bits or 0x10 bits; EAX the answer of the last read (src-bits-prefix.md). XrefsTo: 0 (2026-12-05)
 0045c3e0	seed_rand_below	ECX seed {low, high}, EDX n: one step low*0x6ac690c5+high, n&(n-1) mask or % n, 0 for n < 1 (missiles.md "The seed draw")
 0045c460	monstats_count	The MonStats row count (tables +0xa80) (frontier-ring.md)
 0045c4b0	skill_row	ECX skill id: id*0x23c + [0x744304]+0xb98, 0 when id < 0 or >= [0x744304]+0xba0; no assert (cited, decompile only; skills.md "Iron Maiden's event function")
