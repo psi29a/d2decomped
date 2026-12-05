@@ -6,6 +6,7 @@ Run: cd tools/emu && .venv/bin/python frontend_flag_accessors.py --exe /path/to/
 
 # gaps-runs: FUN_0043b820
 # gaps-runs: FUN_0043b830
+# gaps-runs: FUN_0043b840
 
 Each row is a small no-argument accessor of a front-end flag dword; the flags are the
 two dwords 0x0077ac04 and 0x0077ac08 that frontend-mainmenus.md reads as the create
@@ -20,6 +21,10 @@ cancel and the logged-in state. The bytes below come from DumpBytes on 2026-12-0
               Six bytes: the flag is read into EAX and nothing is written. One call site,
               0x437528 (XrefsTo, 2026-12-05), in the same unmapped region: the answer is
               tested and a nonzero one reaches the call through [DAT_0077abf0]+0x10.
+  FUN_0043b840  a1 08 ac 77 00 c3                  MOV EAX,[0x0077ac08]; RET
+              The same six bytes on the flag next door. One call site, FUN_00435330 at
+              0x435354 (XrefsTo, 2026-12-05): the answer is tested and a zero one skips
+              the call to FUN_0043b9a0.
 
 The claim, run against game.exe's own code:
   - the flag dword holds 0 after the call, whatever it held before, and the incoming EAX
@@ -47,10 +52,12 @@ import emu
 SHA256 = "631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf"
 # (function, name, kind, the flag dword it acts on)
 FUNCS = ((0x43B820, "frontend_flag_77ac04_clear", "clear", 0x77AC04),
-         (0x43B830, "frontend_flag_77ac04_get", "get", 0x77AC04))
+         (0x43B830, "frontend_flag_77ac04_get", "get", 0x77AC04),
+         (0x43B840, "frontend_flag_77ac08_get", "get", 0x77AC08))
 ROWS = {func: (name, kind, flag) for func, name, kind, flag in FUNCS}
 STOCK = {0x43B820: b"\xc7\x05\x04\xac\x77\x00\x00\x00\x00\x00\xc3",
-         0x43B830: b"\xa1\x04\xac\x77\x00\xc3"}
+         0x43B830: b"\xa1\x04\xac\x77\x00\xc3",
+         0x43B840: b"\xa1\x08\xac\x77\x00\xc3"}
 # The flag next door: a read or a write aimed there is a wrong-address bug.
 NEIGHBOUR = {0x77AC04: 0x77AC08, 0x77AC08: 0x77AC04}
 WATCH_AT = 0x77ABF0                          # the watched window holding both flags
