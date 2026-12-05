@@ -22,9 +22,6 @@ ai_think	0x08	ptr	target	target passed to a think's skill action	docs/research/r
 ai_think	0x14	u32	distance	initial distance for target search	docs/research/re/ai-control.md:72
 ai_think	0x18	u32	melee	initial melee flag for target search	docs/research/re/ai-control.md:72
 ai_think	0x1c	ptr	monstats	monster row used for think parameters	docs/research/re/ai-control.md:35
-d2win_message	0x08	u32	code	the code dword; a system-command handler masks its low word with 0xfff0	docs/research/re/src-frontier.md:49
-d2win_message	0x18	u32	handled	D2Win message record: +0x18 handled (the handlers store 1); storm_message names +0x18 result and +0x1c handled, so the two records are kept apart	docs/research/re/d2win-messages.md:33
-d2win_message	0x1c	u32	result	D2Win message record: +0x1c the result (the handlers store 0 beside handled 1)	docs/research/re/d2win-messages.md:33
 damage	0x00	u32	dmg_flags	damage record flags (0x1000 bypasses hostile check for self-damage)	docs/research/re/skills.md:461
 damage	0x04	u32	flags	which fields the record carries (1 | 4 as FUN_0057b420's callers set it)	tools/emu/monster_damage.py:165
 damage	0x08	i32	physical	the physical field, in 256ths (what Bone Armor takes from)	docs/research/re/combat.md:274
@@ -257,13 +254,13 @@ storm_event_node	0x04	u32	window	Storm event_node window	docs/research/re/source
 storm_event_node	0x0c	ptr	level	Storm event_node level	docs/research/re/source-module.md:67
 storm_event_node	0x10	ptr	next	Storm event_node next	docs/research/re/source-module.md:67
 storm_handler	0x0c	ptr	next	Storm handler next	docs/research/re/source-module.md:58
-storm_message	0x00	u32	window	Storm message window	docs/research/re/source-module.md:49
-storm_message	0x04	u32	message	Storm message message	docs/research/re/source-module.md:49
-storm_message	0x08	u32	wparam	Storm message wparam	docs/research/re/source-module.md:49
-storm_message	0x0c	u32	lparam	Storm message lparam	docs/research/re/source-module.md:49
-storm_message	0x10	u32	notification	Storm message notification	docs/research/re/source-module.md:49
-storm_message	0x18	u32	result	Storm message result	docs/research/re/source-module.md:49
-storm_message	0x1c	u32	handled	Storm message handled	docs/research/re/source-module.md:49
+storm_message	0x00	u32	window	Storm message window	docs/research/re/source-module.md:56
+storm_message	0x04	u32	message	Storm message message	docs/research/re/source-module.md:56
+storm_message	0x08	u32	wparam	Storm message wparam	docs/research/re/source-module.md:56
+storm_message	0x0c	u32	lparam	Storm message lparam	docs/research/re/source-module.md:56
+storm_message	0x10	u32	notification	Storm message notification	docs/research/re/source-module.md:56
+storm_message	0x18	u32	handled	record +0x18: the first out value of FUN_00420b00, which the window procedure FUN_00420cf0 tests; the D2Win handlers store 1 here	docs/research/re/d2win-messages.md:33
+storm_message	0x1c	u32	result	record +0x1c: the second out value of FUN_00420b00, which the window procedure returns; the D2Win handlers store 0 here	docs/research/re/d2win-messages.md:33
 unit	0x00	u32	type	0 player, 1 monster, 2 object, 3 missile, 4 item, 5 warp	components/rules/world/object_ids.hpp:10
 unit	0x04	u32	class	its row: MonStats, objects.txt, Missiles, ...	tools/emu/life_apply.py:50
 unit	0x0c	u32	id	unit ID used in a minion list	docs/research/re/ai-control.md:81

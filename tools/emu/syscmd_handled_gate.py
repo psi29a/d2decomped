@@ -68,7 +68,7 @@ FUNC = 0x44C570
 READY = 0x4F5A30                # renderer_ready: no stack word, plain RET
 BREAK = 0x420290                # the break_cmd_add thunk: its caller's word popped
 BREAK_STACK = 1
-CODE_FIELD = structs.FIELDS["d2win_message"]["code"][0]     # the code dword of the record (structs.tsv)
+CODE_FIELD = structs.FIELDS["storm_message"]["wparam"][0]     # the code dword of the record (structs.tsv)
 HANDLED, RESULT = 0x18, 0x1C    # the two dwords the stored path writes
 CODES = (0xF130, 0xF100, 0xF010)
 MASK = 0xFFF0
@@ -129,7 +129,7 @@ class Rig:
         self.events, self.answers = [], (ready, brk)
         for block in (self.block, self.other):
             machine.mu.mem_write(block, pattern(BLOCK + 2 * GUARD, seed & 0x7F))
-        machine.view("d2win_message", record).code = (high << 16) | code    # structs.tsv, by name
+        machine.view("storm_message", record).wparam = (high << 16) | code    # structs.tsv, by name
         machine.mu.mem_write(ENTRY_ESP - BELOW, pattern(FRAME, (seed + 1) & 0x7F))
         machine.call(FUNC, record, regs={"esi": esi_in, "ebp": ebp_in},
                      limit=CALL_LIMIT)
