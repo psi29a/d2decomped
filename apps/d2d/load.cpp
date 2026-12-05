@@ -291,7 +291,9 @@ void load_ui_sprites(Scene& scene, const d2d::mpq::Stack& mpqs) {
     sprite(R"(data\global\ui\PANEL\invchar6Tab.dc6)", scene.inv_tab);
     sprite(R"(data\global\ui\PANEL\800BorderFrame.dc6)", scene.border_frame);
     sprite(d2d::rules::loading_screen_path(scene.language), scene.loading_screen);
-    if (auto bytes = mpqs.try_read(d2d::rules::kLoadingPalettePath)) scene.loading_pal.emplace(*bytes);
+    // Optional: a short file (Palette throws under 768 bytes) leaves the Sky palette in its place.
+    if (auto bytes = mpqs.try_read(d2d::rules::kLoadingPalettePath); bytes && bytes->size() >= 256U * 3U)
+        scene.loading_pal.emplace(*bytes);
     {
         const auto levels = txt("Levels");
         std::unordered_map<int, int> act_of;                  // Id -> Act (rows aren't Ids: LoD's "Expansion" row)
