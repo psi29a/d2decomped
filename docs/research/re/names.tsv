@@ -2637,6 +2637,7 @@ address	name	evidence
 006432c0	pair_affine_div_160	Two pointers (ret 8): *a = trunc((2*b + a)/160), *b = trunc((2*b - a)/160) with 32-bit wraps; returns the low dword of 0x66666667 * (2*b - a). Leaf measured 2026-12-05.
 00643400	pair_sum_div_32_biased	Four stack args (ret 0x10): stores wrap(2b+a) and wrap(2b-a) then buckets each: floor(x/32) for x >= 0, trunc(x/32) - 1 otherwise. Only caller FUN_004760e0 (measured 2026-12-05).
 00643470	pair_scale_and_offset	Four stack args (ret 0x10): *out3 = wrap((a-b)*16) - 16, *out4 = wrap((a+b)*8) + 16. No branch. Leaf measured 2026-12-05.
+006434a0	pair_scaled_by_5	Four stack args (ret 0x10): *out3 = wrap(a*5), *out4 = wrap(b*5). No branch. Leaf measured 2026-12-05.
 00643580	skill_param_by_level	Fastcall (skill, level ≥ 1): +0x160 + (level − 1) × +0x164 of its Skills.txt row (data tables +0xb98, 0x23c bytes, count +0xba0); 0 otherwise. Only caller d2d_skills_calc_operand (unnamed-frontier.md)
 00643620	unit_state_list_set	stack on, EDI unit, EBX state: on makes or finds the state's stat list (FUN_006256b0 / FUN_006251f0, FUN_00626e10), off detaches and frees it
 00643690	skill_passivestate	(skill id) -> Skills record +0x94 passivestate if > 0, else 0 (also for an id outside [0, [0x744304]+0xba0)); skills.md "Skill accessors"
