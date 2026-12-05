@@ -1,18 +1,20 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""FUN_0041eb60 and FUN_00426c10 on game.exe 1.14d, against a model
-written from their disassembly.
+"""FUN_0041eb60, FUN_00426c10 and FUN_0045bb70 on game.exe 1.14d, against a
+model written from their disassembly.
 
 Run: cd tools/emu && .venv/bin/python slist_unlink_copy.py --exe /path/to/game.exe --mutation-check
 (no shebang; the sha256 of the exe is checked)
 
 # gaps-runs: FUN_0041eb60
 # gaps-runs: FUN_00426c10
+# gaps-runs: FUN_0045bb70
 
 `FUNCS` holds one row per traced copy of this body, so a further copy joins with
-one more row. `FUN_00426c10` (0x426c10..0x426c51, 66 bytes) is that twin: its 27
-instructions match `FUN_0041eb60`'s with the jump targets taken relative to each
-function's own start (the two disassemblies, compared 2026-12-05), so the same
-cases and the same mutants run on it.
+one more row. `FUN_00426c10` (0x426c10..0x426c51, 66 bytes) and `FUN_0045bb70`
+(0x45bb70..0x45bbd1, 66 bytes) are those twins: their 27 instructions match
+`FUN_0041eb60`'s with the jump targets taken relative to each function's own start
+(the disassemblies compared 2026-12-05 and 2026-12-06), so the same cases and the
+same mutants run on them.
 
 `FUN_0041eb60` is a copy of `slist_unlink` (`FUN_00420650`, `source-list.md`),
 byte for byte the body of `FUN_00426c10` and `FUN_0045bb70` as well:
@@ -63,6 +65,7 @@ SHA256 = "631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf"
 FUNCS = (
     (0x41EB60, "slist_unlink_3"),
     (0x426C10, "slist_unlink_4"),
+    (0x45BB70, "slist_unlink_5"),
 )
 M32 = 0xFFFFFFFF
 ARENA = 512
