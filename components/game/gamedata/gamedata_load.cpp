@@ -1947,7 +1947,8 @@ std::optional<GameData> open_game_data(const fs::path& data_dir, const fs::path&
             d2d::log::info("  Loading: loose files under {} first (-direct)", data_dir.string());
         }
         // 1.14d's patch layer ranks above everything (game.exe opens
-        // patch_d2.mpq first). An explicit patch (d2d.cfg `patch =`, which
+        // patch_d2.mpq at priority 5000, its highest: FUN_004fab90,
+        // mpq-archives.md "Priority scheme"). An explicit patch (d2d.cfg `patch =`, which
         // the launcher sets for a non-1.14d install) wins over the install's
         // own patch_d2.mpq, which may be stale (1.13c, 1.14b). Then
         // LODPatch_114d.exe dropped next to the MPQs, then patch_d2.mpq.
