@@ -60,6 +60,11 @@ int checks() {
     assert(!thorns_back_fine(10000, 3, true));                // (3 + 4) / 8 = 0: nothing
     assert(!thorns_back_fine(10000, 0, false));
     assert(thorns_back_fine(0, 50, false) == 0);              // a record of 0 still goes (its event 4)
+    // The pair share is MulDiv (FUN_00483360): a field over 0x100000 divides first, 0x200000 x 17 % is 20971 x 17.
+    assert(d2d::rules::pair_fine(0x200000, 17) == 20971 * 17 && d2d::rules::pair_fine(1000, 17) == 170 && d2d::rules::pair_fine(-5, 17) == -5);
+    d2d::rules::Target struck;
+    struck.pair_pct = 17;
+    assert(struck.paired(0x200000) == 20971 * 17);
     std::puts("OK: Thorns' percent back");
     return 0;
 }
