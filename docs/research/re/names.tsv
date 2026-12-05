@@ -529,6 +529,7 @@ address	name	evidence
 004684c0	cursor_draw	With a cursor up (DAT_007a6b08): an item cursor (kind 4, states 5..7) draws the item's cel centred on the mouse (d2d_gfx_item_cel_draw); else the state's draw function (0x712024 + mode × 0x1c). Callers FUN_0044c990, ... (unnamed-frontier.md)
 00468820	stub_468820	Returns. Only caller FUN_0044c990 (unnamed-frontier.md)
 00468f00	slot8_item_panel	player +0x60 (inventory) slot 8 through 0x63bde0, ItemTypes row 0x13 through 0x629bb0, then 0x455f20 with ECX 0x1f, EDX 2 and one stack word 0 (src-slot-panel.md)
+00469450	key_flag_compare	left [p+0] vs right [p+0] signed, tie broken by the [p+6] flags (src-key-compare.md)
 00469650	keyconfig_file_path	Builds <save dir><account>\<user>.key (0x7a0500, 0x7a05c4) and probes it (FUN_00406960); missing, the save folder's <user>.key. Callers FUN_00469780, FUN_0046aae0 (unnamed-frontier.md)
 00469aa0	keyconfig_key_of	ECX function, EDX slot: the key (low word) of the first of the 114 records at 0x7a6f90 that matches, else 0xffff (controls.md; ui_client_helpers.py)
 0046a530	keyconfig_key_label	ECX function, EDX slot: 32 keys tail-jump to FUN_00524a30 with a string id, any other key or none to FUN_00469de0 with ECX, EDX kept (controls.md; ui_client_helpers.py)
