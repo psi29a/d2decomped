@@ -31,6 +31,7 @@ its lists in standard containers.
 | `FUN_0041eb40` | `slist_link_or_terminator_3` | A third copy of `slist_link_or_terminator` (`FUN_00420520`): the same reading, run on the same cases | no counterpart |
 | `FUN_0041eb60` | `slist_unlink_3` | Another copy of `slist_unlink` (`FUN_00420650`): the same disassembly (66 bytes, 22 instructions) as `FUN_00426c10` and `FUN_0045bb70`, which are further items on the same machine. XrefsTo: 0 (2026-12-04) | no counterpart |
 | `FUN_0041ed90` | `slist_link_3` | Another copy of `slist_link` (`FUN_00420540`): the same 161 bytes (compared byte for byte in the image), and the same 161 bytes as `FUN_00426b00`, a later item on the same machine. XrefsTo: 1, `FUN_0041eed0` (2026-12-04) | no counterpart |
+| `FUN_0041ee40` | `slist_clear_3` | Another copy of `slist_clear` (`FUN_00420750`): the same 61 bytes (compared byte for byte in the image), and the same 61 bytes as `FUN_00426cf0`. XrefsTo: 3, in `FUN_0041f460` and `FUN_0041f6a0` (2026-12-04) | no counterpart |
 | `FUN_004203a0` | `storm_set_7792f4` | Value (`RET 4`): `DAT_007792f4` = value, returns 1 (the getter is `storm_get_7792f4`) | no counterpart |
 | `FUN_004203f0` | `slink_next_link` | `ECX` link, offset (`RET 4`): the next link: a negative next `+4` complemented (the terminator); else next + offset, and for a negative offset the link's own offset, link − its previous link's next | no counterpart |
 | `FUN_00420520` | `slist_link_or_terminator` | `ECX` list, link (`RET 4`): the link, or the terminator `+4` when it is 0 | no counterpart |
@@ -76,3 +77,18 @@ The whole 0x600-byte arena and both pages are compared, so the dwords the
 function leaves alone are checked as well, and the ESP the four frame pops and
 the `RET 0xc` leave behind is required with `EIP`.  `--mutation-check` catches 35
 planted defects.
+
+`FUN_0041ee40` was read on 2026-12-04 from the local disassembly
+(0x41ee40..0x41ee7c) and is run by `tools/emu/slist_clear_copies.py`:
+
+    cd tools/emu && .venv/bin/python slist_clear_copies.py --exe "$D2_GAME_EXE" --mutation-check
+
+It calls nothing, so nothing is hooked, and it drains chains of 0 to 3 nodes on
+the terminator link, with the chain's last `+4` as the well-formed terminator
+complement, as the last node's own `+4`, or as 0, 1, `0x7fffffff`, `0x80000000`
+or `0xffffffff` -- each of which is the word the drain ends on -- and with the
+first node replaced by a word of its own that the drain runs on out of a mapped
+page. A case whose first node has a `+0` of 0 takes the `JZ` back to the loop top
+with the word at `ECX + 8` unchanged, so it would not return; those cases are
+left out and the model drops a case it cannot drain. `--mutation-check` catches
+21 planted defects.
