@@ -10,10 +10,10 @@ Two different effects show when the player changes place:
   loaded (a waypoint or portal in the same act). A black rectangle over the
   world that fades from opaque to clear over 500 ms.
 
-In d2d: an act change draws the loading screen's frame 0 for one frame
-(`ClientSession::act_load`, waypoint.md), and a warp in the same act fades
-the world in (`rules::WarpFade`, `ClientSession::warp_fade`,
-`draw_warp_fade`; `tests/test_warp_fade.cpp`).
+In d2d: an act change draws the loading screen's frame 0 for one frame,
+in the loading palette (`ClientSession::act_load`, waypoint.md), and a
+warp in the same act fades the world in (`rules::WarpFade`,
+`ClientSession::warp_fade`, `draw_warp_fade`; `tests/test_warp_fade.cpp`).
 
 ## The loading screen
 

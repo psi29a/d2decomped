@@ -125,12 +125,13 @@ auto ClientSession::draw(std::vector<std::uint8_t>& framebuffer, const Mouse& mo
     present_skill_pad();
     const int screen_w = fb_width(framebuffer);
     if (act_load.take_draw()) {
-        // FUN_004565e0: the screen cleared, the loading DC6's frame (0x7a2a6c, 0 at the start: FUN_00456550).
+        // FUN_004565e0: the screen cleared, the loading DC6's frame (0x7a2a6c, 0 at the start: FUN_00456550)
+        // in the loading palette (FUN_00454740).
         std::ranges::fill(framebuffer, std::uint8_t(0));
         if (scene && scene->loading_screen.frames_per_direction() > 0) {
             const auto& frame = scene->loading_screen.frame(0, 0);
             const auto [left, bottom] = d2d::rules::loading_screen_spot(screen_w, int(kScreenHeight));
-            blit_sprite(framebuffer, frame, scene->pal, left, bottom - int(frame.height));
+            blit_sprite(framebuffer, frame, scene->loading_pal.entries().empty() ? scene->pal : scene->loading_pal, left, bottom - int(frame.height));
         }
         return;
     }

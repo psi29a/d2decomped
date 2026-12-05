@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // test-links: rules
-// The act change's loading screen (FUN_00456550, FUN_004565e0): its DC6 by language, its frame's
+// The act change's loading screen (FUN_00456550, FUN_004565e0): its DC6 by language, its palette, its frame's
 // bottom left at the screen's middle less 0x80 across and plus 0x80 down; the next input stage held
 // even when the draw comes first (0x7a061c clear: FUN_0044efa0 skips FUN_00481600).
 #include <loading_screen.hpp>
@@ -12,6 +12,7 @@
 int main() try {
     assert(d2d::rules::loading_screen_path(0) == R"(data\global\ui\Loading\Loadingscreen.dc6)");
     assert(d2d::rules::loading_screen_path(1) == R"(data\local\ui\LoadingScreen.dc6)");
+    static_assert(d2d::rules::kLoadingPalettePath == R"(data\global\palette\Loading\pal.dat)");   // FUN_00454740, any language
     constexpr auto spot = d2d::rules::loading_screen_spot(800, 600);
     static_assert(spot[0] == 272 && spot[1] == 428);
     assert(d2d::rules::loading_screen_spot(640, 480)[0] == 192 && d2d::rules::loading_screen_spot(640, 480)[1] == 368);
