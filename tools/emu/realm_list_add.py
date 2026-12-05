@@ -192,7 +192,7 @@ def fixed_cases(rig):
     cases += [
         (rig.array, (0, 0) + slots_with(-1)[2:], 2, 0x20000, 0x30000, 0x40000,
          0x50000, 300),
-        (rig.array, (0,) + slots_with(1)[1:SLOTS - 1] + (0, 0), 4, 0x20001,
+        (rig.array, (0,) + slots_with(1)[1:SLOTS - 1] + (0,), 4, 0x20001,
          0x30001, 0x40001, 0x50001, 301),
         (0, slots_with(-1), 0, 0x20002, 0x30002, 0x40002, 0x50002, 302),
         (rig.array, slots_with(-1), SLOTS, 0, 0x30003, 0x40003, 0x50003, 303),

@@ -57,6 +57,7 @@ from unicorn.x86_const import (UC_X86_REG_EAX, UC_X86_REG_EBX, UC_X86_REG_EBP,
                                UC_X86_REG_ESI, UC_X86_REG_ESP, UC_X86_REG_EIP)
 
 import emu
+import structs
 
 SHA256 = "631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf"
 FUNC = 0x4535F0
@@ -65,7 +66,7 @@ KEY_OF = 0x469AA0               # keyconfig_key_of: the key, 0xffff for none
 SITE_PRESENT, SITE_KEY = 0x453601, 0x45360E      # past their CALL
 ROW_SKIP, ROW_STRIDE, ROW_OFF = -1, 12, 4        # row -1 stores nothing
 KEY_NONE, KEY_MAX = 0xFFFF, 0xDF
-PANEL_ARRAY = 0x20              # the panel's row array at +0x20
+PANEL_ARRAY = structs.FIELDS["key_panel"]["rows"][0]      # the panel's row array (+0x20)
 GUARD = 0x40                    # bytes on each side that nothing may touch
 SLOTS = 8
 PANEL = 4 * SLOTS
@@ -133,7 +134,7 @@ class Rig:
         self.events, self.gate, self.key = [], gate, ((key_high << 16) | key_low) & WORD
         machine.mu.mem_write(self.panel, pattern(PANEL_BLOCK, seed & 0x7F))
         machine.mu.mem_write(self.rows, pattern(ARRAY_BLOCK, (seed + 2) & 0x7F))
-        machine.w32(panel + PANEL_ARRAY, array)
+        machine.view("key_panel", panel).rows = array            # structs.tsv, by name
         machine.mu.mem_write(ENTRY_ESP - BELOW, pattern(FRAME, (seed + 1) & 0x7F))
         machine.call(FUNC, panel, default,
                      ecx=0x11111111, edx=0x22222222,
