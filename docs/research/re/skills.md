@@ -653,23 +653,32 @@ flag 0x2000, set by what isn't traced.
   Param1; its MulDiv truncation happens before d2d converts 8.8 velocity to
   movement. `rules::charge_velocity` and `Fight::start_move` port that exact
   order; `tools/emu/charge_velocity.py` checks 240 cells and seven mutations.
-  Do 67 (FUN_005cf900) on each event (every run frame of
-  sequence 4 is one): the target in reach, FUN_00622c40(charger, target,
-  extra) with extra 0 for a player (3 for a monster charger whose frame
-  has flag 2; 0x5cf9a7..0x5cf9c5), jumps the sequence to frame
-  FUN_005cf8c0 + 1 (FUN_00553dc0): FUN_005cf8c0 reads the sequence row's
-  +5 once, outside its loop (0x5cf8dc), so it returns 7, or -1 when that
-  byte is 0; frame 8 is where the Paladin's 8 run frames end. d2d runs on
-  until then (`Fight::skill_step`, `melee_reach_to`, a monster or a
-  hostile player). A run its path cuts short out of reach (the path's
-  flag 2) takes the next unit within 3 by FUN_0056bd10 (flags 3, radius 3)
-  when FUN_00622c40 has it in reach, else the skill ends (0x5cfa01..0x5cfac3;
-  `Fight::charge_run_ended`). The attack's event hits (toht, **knockback**,
-  ED calc1, the element, hit class 0x70); run frames out (0..7), the run
-  starts over (0x5cface). Not ported (#956): on the attack frames a target
-  gone is the same pick (0x5cfb7f), and FUN_00622c40 (extra 0 for a player
-  charger, 3 for a monster) gates the hit (0x5cfbd1); d2d's run wraps all
-  15 frames.
+  Do 67 (FUN_005cf900), `rules::charge_do`, checked against game.exe by
+  `tools/emu/charge_do.py` (78 cases from the queue game.exe leaves, six
+  mutations, run 2026-12-05). While the run goes on (the node's flag 1) each do clears
+  every do event and queues one a frame on (0x5cfaf4), so it runs every
+  game frame whatever the sequence's rate. The target in reach,
+  FUN_00622c40(charger, target, extra) with extra 0 for a player (3 for a
+  monster charger whose node has flag 2; 0x5cf9a7..0x5cf9c5): flags 0, the
+  move stops (FUN_00571b70), the sequence jumps to row FUN_005cf8c0 + 1
+  (FUN_00553dc0). FUN_005cf8c0 reads the sequence row's +5 once, outside
+  its loop (0x5cf8dc), so it returns 7, or -1 when that byte is 0. The jump
+  queues row 7's event a frame on, so the attack's do (flags 0, 0x5cfb2f)
+  runs the next frame: bit 0x40 on the unit (FUN_00580460 calls no more
+  do), the node's target cleared, the sequence from row 7 (its end 8 rows
+  on). It strikes the target, or with none a pick within 3 from any id
+  (0x5cfb7f), when FUN_00622c40 (extra 3 for a monster charger) has it in
+  reach and it's alive (FUN_005541b0): toht, **knockback**, ED calc1, the
+  element, hit class 0x70. No target and no pick: the end a frame on. So
+  the strike comes a frame after the run reaches, not at the A1 rows'
+  event, which no do sees. 7 game frames since the lap began (unit +0x44
+  >> 8), the run starts over at row 0 (0x5cface): rows 0..6 at rate 256,
+  and no do on an A1 row's event (each run do cleared them). Its path ended (flag 2: FUN_00580460 sets it when FUN_00554ca0
+  gives 2) out of reach: flags 0, the move stops; the next unit within 3
+  by FUN_0056bd10 (flags 3, radius 3, from the target's id) in reach
+  becomes the node's target (0x5cfa4d), else the end a frame on
+  (0x5cfa9d). With the pick no do is left, so nothing strikes it and the
+  sequence plays on to its end (bugs.md #150).
 
 ### Charge-ups (srvstfunc 23 / srvdofunc 34, 35)
 - The hit (FUN_005d3490; [35] FUN_005d35d0 is the same after a dual-claw
