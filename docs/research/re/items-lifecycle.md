@@ -70,3 +70,58 @@ Artifact identity (local game data is never included):
 - Stock executable SHA-256: `631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf`.
 - Cached Ghidra export SHA-256: `3ecaa0c989f37641ccc23bb57c6f45d1f08965fd13ad7329c7e88c9749542ccc`.
 - Assembly listing SHA-256: `39aa9fe25018092a6b735e9d7f969adc68452c95a4345c0522ed2355a8cc91f5`.
+
+## Ground items' time
+
+How long an item lies on the floor, end to end. Deadlines and the frame are
+game frames (game `+0xa8`, 25 a second), compared signed 32-bit; the quality
+test 5..9 is unsigned (`ADD EAX,-5; CMP EAX,4; JA`, `0x558a30`).
+
+- **The deadline** (`FUN_00558a10`, table above) goes into item data `+0x24`
+  whenever an item reaches the floor: a drop (`FUN_00558aa0`, `0x558b0e`) and
+  a unit put into a room in mode 3 (`FUN_00554a30`, case 4). The quest flag
+  is Items `+0x12a`: the Items loader pairs the column name `"quest"`
+  (`0x6e9744`) with offset `0x12a` (`0x632049`, `0x63205f`). Type row 4 is
+  ItemTypes `gold`, matched exactly (`FUN_00628700`, Items `+0x11e`); row
+  `0x35` is `sock` (Socket Filler), matched through Equiv on the type and
+  then type2 (`FUN_00629bb0`), so gems, runes and jewels get 30000.
+- **The sweep** (`FUN_0052d310`, last in the server frame `FUN_0052d870`):
+  on a frame where `frame % 1500 == 0` (`IDIV`), for acts 0..4,
+  `FUN_00558b90` removes each item in a room that's up whose deadline isn't
+  0 and is at or before the frame (`CMP EAX,[EBP-8]; JG`, `0x558be7`), then
+  `FUN_00542ac0` frees each inactive record whose deadline isn't 0 and is
+  before the frame (`CMP [EBX+0xa8],EAX; JLE`, `0x542af9`).
+- **A room released** (`FUN_0052d240`, every 12th frame: an age over 10 and
+  `FUN_0061a3f0`'s consent) hands each of its units to `FUN_005433f0`; an
+  item ends in `FUN_00541b10` (through `FUN_00542e10`, collision.md), which
+  stores it as a record with a **fresh** deadline from `FUN_00558a10`.
+- **A room brought up again** (`FUN_0052d160` -> `FUN_00542b40` ->
+  `FUN_00541ac0`): a record whose deadline isn't 0 and is before the frame
+  is only freed (`0x541ad9`); the rest are made again by `FUN_00541990`,
+  which stores the record's deadline when it is 0 or not before the frame
+  + 15000, else the frame + 15000 (`ADD ECX,0x3a98; CMP EBX,ECX; JGE`,
+  `0x5419ef`). So an item whose room comes back has 15000 frames at least,
+  unless the frame + 15000 is above `0x7fffffff`: the signed compare reads it
+  as negative, and a positive saved deadline is kept.
+
+d2d: `rules::ground_deadline`, `ground_sweep_frame`, `ground_due`,
+`asleep_due` and `ground_wake` (components/rules/items/ground_expiry.hpp),
+driven each frame by `World::ground_expiry_frame` (world/tick.cpp) after
+`sweep_idle_rooms` (d2d's `FUN_0052d240`), and once more right after rooms
+come up (`World::ground_rooms_up`, after `Fight::rooms_up`: before an
+arrival or the autoloot can take a kept item). An item takes its deadline
+on the first of those passes after it lands, at that pass's frame (a tick
+that has stepped no frame: the next one, when game.exe's frame would run).
+It goes asleep as the room holding it (`room_of`) leaves
+`Spawning::LevelState::live`, and wakes, or goes, as it rejoins. A game joined on
+a game.exe host leaves the sweep to that host. Not ported: the record is
+made as a new unit (a new id) when its room comes back; d2d keeps the item.
+
+`tools/emu/ground_expiry.py` runs `FUN_00558a10`, `FUN_0052d310`,
+`FUN_00558b90`, `FUN_00542ac0`, and `FUN_00541ac0` with `FUN_00541990`, on
+the same cases as `tests/test_ground_expiry.cpp`: 50000 random cases over
+the whole 32-bit range of the frame and the deadline matched (2026-12-05).
+`tests/game/test_ground_expiry_world.cpp` runs the World side on real data.
+
+Re-check: `python3 tools/ghidra/fn.py 00558a10 0052d310 00558b90 00542ac0 00541ac0 00541990`;
+the command block at the top of `tools/emu/ground_expiry.py`.

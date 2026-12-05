@@ -64,6 +64,11 @@ struct Loot {
         std::array<std::uint8_t, 3> rgb{ 255, 255, 255 };
         int dropped_by = 0;                  // gold a player (Hero::id) just dropped: autoloot leaves it to them till they step off it
         int owner = 0;                       // gold a player dropped (FUN_00535510 -> FUN_00621ce0): taken whole, not shared
+        // Its time on the floor (World::ground_expiry_frame, rules/items/ground_expiry.hpp).
+        std::uint32_t expires = 0;           // item data +0x24: the frame it goes, 0 never
+        bool timed = false;                  // `expires` set: on the frame it landed
+        bool asleep = false;                 // its room is gone: a record with its own deadline
+        int room = -2;                       // the room holding it (room_of), -1 none, -2 not looked up
     };
     std::vector<GroundItem> ground;        // ground_level's
     // The game's next item unit id, carried or lying (game +0xa0: one
