@@ -334,7 +334,7 @@ struct Act1Thinks : Thinker {
         if (roll() < aip[0]) return { MonAct::a1 };
         if (aip[4] <= input.life_pct) return roll() < aip[1] ? think_circle(rng, 4) : stand;
         *input.state = 1;
-        if (input.skill[0] && !input.laying) return { MonAct::skill, 0 };
+        if (input.skill[0] && !input.laying) return cast(0, ThinkUnit::none);   // Spider Lay at no unit (FUN_005dead0 unit 0)
         return away_keep(8, false) ? Think{ MonAct::none } : stuck;       // 0x5f472c: flags 0
     }
     // Vampire (28, FUN_005f4a70): aip5 bit 0 lets it shoot (Skill1 or
