@@ -152,8 +152,20 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
             }
         }
     };
+    // The client's do 60 (FUN_004d8400, Hurricane's debris): on an even frame of its age (FUN_0064a3b0) re-aimed a
+    // quarter turn on round its centre (data +0x28 / +0x2c: target_x / target_y), at its subtile plus (y - centre y,
+    // centre x - x) (FUN_00648ad0, FUN_00649970), then do 1's step (FUN_004d30c0): it goes round. d2d turns its
+    // drawn facing with it, as the guided turn above does (not traced in FUN_00649970).
+    const auto circle = [&](Missile& missile) {
+        if (!missile.visual_only || !missile.info || missile.info->clt_do != 60 || int(now_ms - missile.born) / 40 % 2 != 0) return;
+        const int at_x = int(std::floor(missile.x * 5)), at_y = int(std::floor(missile.y * 5));
+        const int centre_x = int(std::floor(missile.target_x * 5)), centre_y = int(std::floor(missile.target_y * 5));
+        missile.retarget = std::pair{ (float(at_x + at_y - centre_y) + 0.5f) / 5, (float(at_y - at_x + centre_x) + 0.5f) / 5 };
+        missile.dir = missile_facing(missile.x, missile.y, float(at_y - centre_y), float(centre_x - at_x));
+    };
     const auto spent = [&](Missile& missile) {
         missile.flight.crossed.clear();
+        circle(missile);
         guide(missile);
         const bool moving = missile.velocity_x != 0 || missile.velocity_y != 0;
         // Its flight over, no unit is asked that frame (FUN_005ae1f0 returns after

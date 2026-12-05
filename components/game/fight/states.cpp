@@ -511,6 +511,61 @@ auto Fight::buff_tick(std::uint32_t now_ms) -> void {
         }
     }
 
+// Hurricane's debris, the client's: States.txt hurricane's cltactivefunc 90, FUN_004f1c80 in the client do
+// table 0x727ba8, run each frame by the player tick (FUN_00463390 -> FUN_004c72f0) with the state's skill and
+// level (stats 0x15e / 0x15f). Off its rooms or in a town (FUN_0061ab00: level ids 1, 40, 75, 103, 109) none;
+// else cltcalc1 (+0x114) times three of FUN_004f1a30. Each: a step of the unit's seed (+0x20) & 7 picks a
+// spot 7 subtiles round its subtile (x 0x6dbfa8, y 0x6dbfc8), then the row from cltmissilea / b / c (+0xea /
+// +0xec / +0xee): no b, a; no c, a step's bit 0 a (1) or b (0); else a step % 3, 0 b, 1 c, 2 a. It's made
+// there (FUN_004cd540, flags 3: the spot, the target the spot plus (spot y, -spot x), a quarter turn on),
+// the unit its owner; its height rand(cltcalc2) (+0x118) on the seed (FUN_004da1d0's z, up), and its data
+// +0x28 / +0x2c the unit's subtile, the centre missile do 60 (FUN_004d8400) circles (missiles_update).
+// ponytail: the player's client unit seed is seeded from its room at the first use here, not from the client
+// unit's making; a joined client draws no debris (the host's missiles carry no height either).
+auto Fight::hurricane_debris(std::uint32_t now_ms) -> void {
+        const auto* state = state_of("hurricane");
+        const auto* skill = state ? game_data->skills.get(state->skill) : nullptr;
+        if (!skill || in_town(level)) return;
+        auto& unit = actor->player;
+        const int room = room_of(*level, unit.x, unit.y);
+        if (room < 0) return;
+        if (!unit.client_seeded) { unit.client_seed = client_unit_seed(*level, room); unit.client_seeded = true; }
+        auto& seed = unit.client_seed;
+        const auto row = [&](std::size_t index) -> const GameData::MissileInfo* {
+            const auto& name = skill->clt_missile_abc[index];
+            const auto found = name.empty() ? game_data->missiles.end() : game_data->missiles.find(name);
+            return found == game_data->missiles.end() ? nullptr : &found->second;
+        };
+        static constexpr int kRoundX[8] = { 7, 5, 0, -5, -7, -5, 0, 5 }, kRoundY[8] = { 0, 5, 7, 5, 0, -5, -7, -5 };
+        const int centre_x = int(std::floor(unit.x * 5)), centre_y = int(std::floor(unit.y * 5));
+        const int count = calc(*skill, skill->clt_calc[0], state->level);
+        for (int made = 0; made < count * 3; ++made) {
+            const auto spot = std::size_t(seed(8));
+            const int round_x = kRoundX[spot], round_y = kRoundY[spot];
+            const auto* info = row(0);
+            if (!info) return;
+            if (row(1)) {
+                if (!row(2)) { if (seed(2) == 0) info = row(1); }
+                else if (const int pick = seed(3); pick == 0) info = row(1);
+                else if (pick == 1) info = row(2);
+            }
+            auto& debris = pending.emplace_back();
+            debris.info = info;
+            debris.x = (float(centre_x + round_x) + 0.5f) / 5; debris.y = (float(centre_y + round_y) + 0.5f) / 5;
+            const float speed = missile_speed(*info, state->level), length = std::hypot(float(round_y), float(round_x));
+            debris.velocity_x = float(round_y) / length * speed; debris.velocity_y = float(-round_x) / length * speed;
+            debris.dir = missile_facing(debris.x, debris.y, float(round_y), float(-round_x));
+            debris.aim_at = std::pair{ (float(centre_x + round_x + round_y) + 0.5f) / 5, (float(centre_y + round_y - round_x) + 0.5f) / 5 };
+            debris.born = now_ms;
+            debris.dies = now_ms + std::uint32_t(std::max(d2d::rules::missile_range(info->range, info->lev_range, state->level), 1)) * 40;
+            debris.level = state->level;
+            debris.visual_only = true;
+            debris.motion_z = -seed(calc(*skill, skill->clt_calc[1], state->level));
+            debris.target_x = (float(centre_x) + 0.5f) / 5; debris.target_y = (float(centre_y) + 0.5f) / 5;
+            debris.subtile_x = centre_x + round_x; debris.subtile_y = centre_y + round_y;
+        }
+    }
+
 // Aurastats damagepercent (25) and velocitypercent (67) go on its
 // damage and pace; Iron Maiden returns calc1 % of its melee damage
 // (event domeleedamage), Terror sends it running, Dim Vision and
