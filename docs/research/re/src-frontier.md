@@ -5,7 +5,7 @@ The 125 `SRC` rows of `build/gaps/functions.tsv` with `frontier = true` on
 holds the front end (`Src\MainMenus.cpp`, `Src\CharSel.cpp`), D2Win
 (`Src\D2Win*.cpp`, `Src\D2Comp.cpp`), the sound layer
 (`Src\D2Sound*.cpp`) and the sprite cache. Read from the decompile and,
-where named, the data; no oracle was run for these rows. Re-check with
+where named, the data; no oracle was run for the rows that give no oracle command. Re-check with
 `tools/ghidra/fn.py <address>` and `tools/ghidra/calls.py <caller> --to
 <address>`. The **d2d** column is as in [game-frontier.md](game-frontier.md).
 A row run by an oracle says so in the row, with the command.
