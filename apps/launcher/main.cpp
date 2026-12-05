@@ -150,21 +150,31 @@ static void collect_from_iso(const std::filesystem::path& iso, std::vector<Insta
     }
 }
 
-// False: the file couldn't be written whole (a full disk); what was written is removed.
+// False: the file couldn't be read or written whole (a truncated ISO, a full disk). It's written to a
+// sibling and renamed over `out` once whole, so a failed copy leaves what was there; the sibling is removed.
 static bool copy_one(const InstallJob& job, const std::filesystem::path& out) {
     std::error_code error;
     std::filesystem::create_directories(out.parent_path(), error);
+    auto partial = out;
+    partial += ".part";
     bool written = false;
     if (job.reader) {
-        auto bytes = job.reader->read(job.entry);
-        std::ofstream file(out, std::ios::binary);
-        file.write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
-        file.close();
-        written = bytes.size() == job.size && file.good();
+        std::vector<std::byte> bytes(job.entry.size);
+        const bool read = job.entry.size == 0 || job.reader->read(job.entry.lba, job.entry.size, bytes.data());   // short: not written
+        if (read) {
+            std::ofstream file(partial, std::ios::binary);
+            file.write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
+            file.close();
+            written = bytes.size() == job.size && file.good();
+        }
     } else {
-        written = std::filesystem::copy_file(job.local, out, std::filesystem::copy_options::overwrite_existing, error) && !error;
+        written = std::filesystem::copy_file(job.local, partial, std::filesystem::copy_options::overwrite_existing, error) && !error;
     }
-    if (!written) std::filesystem::remove(out, error);
+    if (written) {
+        std::filesystem::rename(partial, out, error);
+        written = !error;
+    }
+    if (!written) std::filesystem::remove(partial, error);
     return written;
 }
 
