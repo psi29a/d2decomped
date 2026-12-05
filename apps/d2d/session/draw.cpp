@@ -131,7 +131,7 @@ auto ClientSession::draw(std::vector<std::uint8_t>& framebuffer, const Mouse& mo
         if (scene && scene->loading_screen.frames_per_direction() > 0) {
             const auto& frame = scene->loading_screen.frame(0, 0);
             const auto [left, bottom] = d2d::rules::loading_screen_spot(screen_w, int(kScreenHeight));
-            blit_sprite(framebuffer, frame, scene->loading_pal.entries().empty() ? scene->pal : scene->loading_pal, left, bottom - int(frame.height));
+            blit_sprite(framebuffer, frame, scene->loading_pal ? *scene->loading_pal : scene->pal, left, bottom - int(frame.height));
         }
         return;
     }

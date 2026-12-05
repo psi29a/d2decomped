@@ -178,7 +178,7 @@ struct Scene : GameData {
     d2d::dc6::Sprite inv_tab;                         // PANEL\invchar6Tab.dc6: weapon switch set II's tabs
     d2d::dc6::Sprite border_frame;                    // PANEL\800BorderFrame.dc6: frames 0..4 round a left panel, 5..9 a right one
     d2d::dc6::Sprite loading_screen;                  // the act's loading screen (FUN_00456550: Loading\Loadingscreen, a local LoadingScreen)
-    d2d::palette::Palette loading_pal;                // and its palette (FUN_00454740: Palette\Loading\pal.dat)
+    std::optional<d2d::palette::Palette> loading_pal; // and its palette (FUN_00454740: Palette\Loading\pal.dat), when read
     // A level's "entering" art (FUN_00455510): data\local\UI\ENG\ACT<n> (or EXPANSION past level 108)
     // \<Levels.txt EntryFile>, by level Id; the Den's A1Q1 / the Tower's A1Q5 while that quest's open (0x70f860).
     std::unordered_map<std::string, d2d::dc6::Sprite> entry_art;   // by path
