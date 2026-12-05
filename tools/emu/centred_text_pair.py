@@ -1,13 +1,13 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""FUN_0045fc60 and FUN_0045fd80 on game.exe 1.14d, against models written from
-their disassembly.
+"""FUN_0045fc60, FUN_0045fd80 and FUN_0045ffc0 on game.exe 1.14d, against
+models written from their disassembly.
 
 Run: cd tools/emu && .venv/bin/python centred_text_pair.py --exe /path/to/game.exe --mutation-check
 (no shebang; the sha256 of the exe is checked)
 
-# gaps-runs: FUN_0045fc60 FUN_0045fd80
+# gaps-runs: FUN_0045fc60 FUN_0045fd80 FUN_0045ffc0
 
-Two front-end text helpers of one family: both take no argument, save `ESI`
+Three front-end text helpers of one family: both take no argument, save `ESI`
 (the font id that `set_font` `FUN_00502ef0` answered for `set_font(1)`), ask the
 TBL string getter `0x524a30` for a string, hand it to `centered_glyph_draw`
 `FUN_004a7080` with a stack word, that string and 0, and end on the tail `JMP`
@@ -48,6 +48,28 @@ function, so a further helper of the family joins with one more row.
 is `DAT_007a2858 + 0x110` with no halving, so `DAT_0071146c` is not read and
 `0x408f20` is not called; the stack word is `DAT_007a2858 + 0x170`.
 
+`FUN_0045ffc0` (0x45ffc0..0x46005f, 159 bytes, 46 instructions), disassembled
+2026-12-05:
+
+    PUSH ESI; PUSH EDI; MOV ECX,1; CALL 0x502ef0        set_font(1) -> the old font
+    PUSH 0; MOV ECX,0x1430; MOV ESI,EAX; CALL 0x524a30  the TBL string 0x1430
+    PUSH EAX; MOV EAX,[0x7a2858]; ADD EAX,0x1c4; PUSH EAX
+    MOV EAX,[0x71146c]; CDQ; SUB EAX,EDX; MOV EDI,0xbe; SUB EDI,[0x7a285c]
+    MOV ECX,EAX; SAR ECX,1; SUB ECX,0x84; MOV EDX,EDI; CALL 0x4a7080
+    CMP dword ptr [0x7a5238],0; MOV ECX,0x1432; JZ other
+    MOV ECX,0x5578
+    other:
+    PUSH 0; CALL 0x524a30; MOV ECX,[0x7a2858]; ADD ECX,0x1c4; PUSH ECX; PUSH EAX
+    MOV EAX,[0x71146c]; CDQ; SUB EAX,EDX; MOV EDI,0xcd; SUB EDI,[0x7a285c]
+    MOV ECX,EAX; SAR ECX,1; SUB ECX,0x84; MOV EDX,EDI; CALL 0x4a7080
+    POP EDI; MOV ECX,ESI; POP ESI; JMP 0x502ef0          set_font(the old font)
+
+`FUN_0045ffc0` is `FUN_0045fc60` with the pick read from a global instead of from
+a call: `CMP dword ptr [0x7a5238],0` stands in for `CALL 0x408f20; TEST EAX,EAX`,
+so `0x408f20` is not called, and the zero arm's string id is `0x1432` where
+`FUN_0045fc60` uses `0x1431`. The `JZ` at 0x460016 and the fall-through both
+reach the `PUSH 0` at 0x46001d, so the second string has one call site.
+
 Both glyph draws go to `centered_glyph_draw` `FUN_004a7080`, which ends on
 `RET 0xc` and so pops its three words: the stack word, the TBL string and 0
 (client-frontier.md). In `FUN_0045fc60` the stack word is `DAT_007a2858 + 0x1c4`
@@ -57,20 +79,23 @@ and `w` otherwise, shifted right by one as a signed word, and the two colours ar
 `0xbe` then `0xcd` less `DAT_007a285c`. In `FUN_0045fd80` the stack word is
 `DAT_007a2858 + 0x170`, the left x is `DAT_007a2858 + 0x110` and the colour is
 `0x136` less `DAT_007a285c`. The second string of `FUN_0045fc60` is `0x5578` when
-`0x408f20` answers non-zero and `0x1431` when it answers 0.
+`0x408f20` answers non-zero and `0x1431` when it answers 0; the second string of
+`FUN_0045ffc0` is `0x5578` when `DAT_007a5238` is non-zero and `0x1432` when it
+is 0.
 
 Watched memory is the 0x80 bytes from `entry ESP - 0x40` to `entry ESP + 0x40`,
-planted as a sentinel pattern before the call. In `FUN_0045fc60` the last glyph
+planted as a sentinel pattern before the call. In `FUN_0045fc60` and in
+`FUN_0045ffc0`, whose stack the two build to the same depth, the last glyph
 draw's return address sits at `entry ESP - 0x18` with its `DAT_007a2858 + 0x1c4`
-word, the second string and the 0 of the `PUSH 0` at 0x45fcb1 below the entry ESP,
-then the saved `EDI` and `ESI` at -0x8 and -0x4 and the return address at the
-entry ESP. In `FUN_0045fd80` the same window holds the glyph draw's return
+word, the second string and the 0 of the `PUSH 0` (0x45fcb1 for `FUN_0045fc60`,
+0x46001d for `FUN_0045ffc0`) below the entry ESP, then the saved `EDI` and `ESI`
+at -0x8 and -0x4 and the return address at the entry ESP. In `FUN_0045fd80` the same window holds the glyph draw's return
 address at -0x14 with its `DAT_007a2858 + 0x170` word, the string and the 0 of
 the `PUSH 0` at 0x45fd8b, then the saved `ESI` at -0x4 and the return address at
 the entry ESP; a sentinel elsewhere proves nothing is written above the entry ESP
 or below -0x18. The registers kept are `ESI` (pushed and popped), `EDI` (pushed
-and popped by `FUN_0045fc60`, not touched by `FUN_0045fd80`), `EBP` (not touched
-by either) and `EAX`, the answer of the tail `set_font`. The tail `JMP` leaves
+and popped by `FUN_0045fc60` and `FUN_0045ffc0`, not touched by `FUN_0045fd80`),
+`EBP` (not touched by the three) and `EAX`, the answer of the tail `set_font`. The tail `JMP` leaves
 the ESP the entry ESP + 4. The globals are read, not written, and are checked
 after the call and before they are restored. `--mutation-check` plants one defect
 at a time in the model. `d2d` has no counterpart of either function.
@@ -98,6 +123,15 @@ BASE = 0x7A2858               # DAT_007a2858, added to the stack words
 TOP = 0x7A285C                # DAT_007a285c, subtracted from the colours
 COLOURS = (0xBE, 0xCD)
 STRING_IDS = (0x1430, 0x5578, 0x1431)
+PICK_FLAG = 0x7A5238           # DAT_007a5238, the pick FUN_0045ffc0 reads
+F_STRING1 = 0x1430
+F_PICK_ID = 0x5578
+F_ZERO_ID = 0x1432
+F_SITE_FONT = 0x45FFCC
+F_SITE_STRING1 = 0x45FFDA
+F_SITE_GLYPH1 = 0x46000A
+F_SITE_STRING2 = 0x460024
+F_SITE_GLYPH2 = 0x460056
 PTR_OFFSET = 0x1C4
 SIBLING_PTR_OFFSET = 0x1C0    # a decoy offset
 SENTINEL = 0x5A5A5A5A
@@ -174,6 +208,21 @@ SINGLE_FIXED = (
     (0, 0x136),
     (2, 5),
 )
+# (width, base, top, the word of DAT_007a5238): the pick is non-zero or 0
+FLAG_FIXED = (
+    (0, 0x100, 0xFFFFFFC4, 1),
+    (0, 0x100, 0xFFFFFFC4, 0),
+    (1, 0x100, 0xFFFFFFC4, 0),
+    (1, 0x100, 0xFFFFFFC4, 1),
+    (0x7FFFFFFF, 0, 0, 1),
+    (0x80000000, 0, 0, 0),
+    (0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 1),
+    (0x80000000, 0x7FFFFFFF, 0x80000000, 0),
+    (2, 1, 1, 1),
+    (0x7FFFFFFF, 0x80000000, 1, 0),
+    (0xFFFFFFFE, 0x300, 0x7FFFFFFF, 0x80000000),
+    (0xFFFFFFFE, 0x300, 0x7FFFFFFF, 0x7FFFFFFF),
+)
 ALL_KEYS = ("frame", "fonts", "strings", "draws", "expansions", "left", "esp", "eax",
             "esi", "edi", "ebp")
 SINGLE_KEYS = ("frame", "fonts", "strings", "draws", "left", "esp", "eax", "esi",
@@ -191,7 +240,7 @@ class Rig:
     def __init__(self, exe):
         self.machine = emu.Emu(exe)
         self.saved_globals = tuple(self.machine.r32(address)
-                                   for address in (WIDTH, BASE, TOP))
+                                   for address in (WIDTH, BASE, TOP, PICK_FLAG))
         self.fonts = ()
         self.strings = ()
         self.draws = ()
@@ -248,7 +297,7 @@ class Rig:
                      regs=dict(ebp=SAVED_EBP, esi=SAVED_ESI, edi=SAVED_EDI, eax=IN_EAX),
                      limit=CALL_LIMIT)
         left = tuple(machine.r32(address) for address in spec.plant)
-        for address, value in zip((WIDTH, BASE, TOP), self.saved_globals):
+        for address, value in zip((WIDTH, BASE, TOP, PICK_FLAG), self.saved_globals):
             machine.w32(address, value)
         return {
             "frame": machine.read(FRAME_LOW, FRAME_WORDS * 4),
@@ -272,8 +321,9 @@ def pair_fixed_answers(case):
             0xDDDD0002, case[3])
 
 
-def single_fixed_answers(case):
-    """The single's slots 0, 1, 2 and 4; slots 3, 5 and 6 are unused filler."""
+def filler_fixed_answers(case):
+    """Distinct words for slots 0 to 5; slot 6 is unused filler for the two
+    functions that do not call 0x408f20."""
     return (0x0F0F0001, 0x0F0F0002, 0xAAAA0001, 0xBBBB0002, 0xCCCC0001,
             0xDDDD0002, 0x0E0E0007)
 
@@ -307,6 +357,19 @@ def single_random(rng):
         top = rng.choice((0x135, S_COLOUR, 0x137))       # the colour crosses 0
     answers = tuple(rng.getrandbits(32) for _ in range(7))
     return ((base, top), answers)
+
+
+def flag_random(rng):
+    """As pair_random, but the pick is the global DAT_007a5238: it is 0 about a
+    quarter of the time and otherwise runs over the ends of the dword."""
+    width = rng.choice(ENDS) if rng.getrandbits(2) else rng.getrandbits(32)
+    base = rng.choice(ENDS) if rng.getrandbits(2) else rng.getrandbits(32)
+    top = rng.choice(ENDS) if rng.getrandbits(2) else rng.getrandbits(32)
+    flag = rng.getrandbits(1) if rng.getrandbits(3) else rng.choice(ENDS[1:])
+    if rng.getrandbits(4) == 0:
+        flag = rng.getrandbits(32)
+    answers = tuple(rng.getrandbits(32) for _ in range(6)) + (0x0E0E0007,)
+    return ((width, base, top, flag), answers)
 
 
 def half(word, mutation=None):
@@ -502,6 +565,91 @@ def single_plan(case, answers, mutation=None):
     }
 
 
+def flag_plan(case, answers, mutation=None):
+    """What FUN_0045ffc0 should do and leave behind."""
+    width, base, top, flag = case
+    x = half(width, mutation)
+    first, second = colour(0, top, mutation), colour(1, top, mutation)
+    picked = F_PICK_ID if flag != 0 else F_ZERO_ID
+    if mutation == "flag_test_inverted":
+        picked = F_ZERO_ID if flag != 0 else F_PICK_ID   # bug: the CMP read inverted
+    elif mutation == "flag_ignored":
+        picked = F_ZERO_ID                                # bug: one id on both arms
+    elif mutation == "zero_id_sibling":
+        picked = STRING_IDS[2] if flag == 0 else picked   # bug: the sibling's zero id
+    ptr = (base + PTR_OFFSET) & 0xFFFFFFFF
+    if mutation == "ptr_word_zero":
+        ptr = 0                                           # bug: the global not read
+    elif mutation == "ptr_offset_sibling":
+        ptr = (base + SIBLING_PTR_OFFSET) & 0xFFFFFFFF    # bug: a wrong offset
+    text1, text2 = answers[2], answers[3]
+    if mutation == "string_answers_swapped":
+        text1, text2 = text2, text1                       # bug: the wrong call's word
+    fonts = ((F_SITE_FONT, ENTRY_ESP - 12, 1), (emu.RET_MAGIC, ENTRY_ESP, answers[0]))
+    if mutation == "font_id_zero":
+        fonts = ((F_SITE_FONT, ENTRY_ESP - 12, 0), fonts[1])     # bug: set_font(0)
+    elif mutation == "font_restore_zero":
+        fonts = (fonts[0], (emu.RET_MAGIC, ENTRY_ESP, 0))        # bug: the old id lost
+    elif mutation == "font_restore_from_string":
+        fonts = (fonts[0], (emu.RET_MAGIC, ENTRY_ESP, text1))    # bug: another word
+    elif mutation == "tail_call_dropped":
+        fonts = (fonts[0],)                              # bug: no restore at all
+    strings = ((F_SITE_STRING1, F_STRING1), (F_SITE_STRING2, picked))
+    if mutation == "string_site_sibling":
+        strings = (strings[0], (SITE_STRING1, picked))   # bug: the sibling's site
+    draws = ((F_SITE_GLYPH1, x, first, ptr, text1, 0),
+             (F_SITE_GLYPH2, x, second, ptr, text2, 0))
+    if mutation == "glyph_site_sibling":
+        draws = (draws[0], (F_SITE_GLYPH1,) + draws[1][1:])   # bug: the sibling's site
+    elif mutation == "final_word_one":
+        draws = (draws[0], draws[1][:5] + (1,))         # bug: the last word not 0
+    elif mutation == "call_sites_empty":
+        draws = ()                                      # bug: no draw predicted
+    expansions = ()                                     # 0x408f20 is not called here
+    if mutation == "expansion_call_predicted":
+        expansions = (SITE_EXPANSION,)                  # bug: a call that is not made
+    words = [SENTINEL] * FRAME_WORDS
+    words[I_SITE] = SENTINEL if mutation == "site_dropped" else F_SITE_GLYPH2
+    words[I_PTR] = SENTINEL if mutation == "ptr_word_dropped" else ptr
+    words[I_TEXT] = text2
+    words[I_ZERO] = SENTINEL if mutation == "push_zero_dropped" else 0
+    words[I_EDI] = SENTINEL if mutation == "edi_not_stored" else SAVED_EDI
+    words[I_ESI] = SENTINEL if mutation == "esi_not_stored" else SAVED_ESI
+    words[I_RET] = emu.RET_MAGIC
+    eax = answers[1]
+    if mutation == "returned_zero":
+        eax = 0                                         # bug: EAX cleared
+    elif mutation == "returned_string":
+        eax = text1                                     # bug: another call's word
+    elif mutation == "returned_incoming":
+        eax = IN_EAX                                    # bug: EAX left alone
+    return {
+        "frame": struct.pack("<%dI" % FRAME_WORDS, *words),
+        "fonts": fonts,
+        "strings": strings,
+        "draws": draws,
+        "expansions": expansions,
+        "left": (width, base, top, flag),
+        "esp": ENTRY_ESP + (8 if mutation == "esp_tail_cleans" else 4),
+        "eax": eax,
+        "esi": 0 if mutation == "esi_not_restored" else SAVED_ESI,
+        "edi": 0 if mutation == "edi_not_restored" else SAVED_EDI,
+        "ebp": 0 if mutation == "ebp_clobbered" else SAVED_EBP,
+    }
+
+
+FLAG_MUTATIONS = (
+    "x_sign_fix_dropped", "x_shift_logical", "x_no_shift", "x_offset_zero",
+    "x_offset_sibling", "colour_no_top", "colour_sign_dropped",
+    "colour_constants_swapped", "flag_test_inverted", "flag_ignored",
+    "zero_id_sibling", "string_answers_swapped", "ptr_word_zero",
+    "ptr_offset_sibling", "final_word_one", "font_id_zero", "font_restore_zero",
+    "font_restore_from_string", "tail_call_dropped", "string_site_sibling",
+    "glyph_site_sibling", "site_dropped", "ptr_word_dropped", "push_zero_dropped",
+    "edi_not_stored", "esi_not_stored", "returned_zero", "returned_string",
+    "returned_incoming", "esi_not_restored", "edi_not_restored", "ebp_clobbered",
+    "esp_tail_cleans", "call_sites_empty", "expansion_call_predicted",
+)
 PAIR_MUTATIONS = (
     "x_sign_fix_dropped", "x_shift_logical", "x_no_shift", "x_offset_zero",
     "x_offset_sibling", "colour_no_top", "colour_sign_dropped",
@@ -530,7 +678,9 @@ SPECS = (
     Spec(0x45FC60, "centred_text_pair", (WIDTH, BASE, TOP), pair_plan, FIXED,
          pair_fixed_answers, pair_random, PAIR_MUTATIONS, ALL_KEYS),
     Spec(0x45FD80, "centred_text_single", (BASE, TOP), single_plan, SINGLE_FIXED,
-         single_fixed_answers, single_random, SINGLE_MUTATIONS, SINGLE_KEYS),
+         filler_fixed_answers, single_random, SINGLE_MUTATIONS, SINGLE_KEYS),
+    Spec(0x45FFC0, "centred_text_flag_pair", (WIDTH, BASE, TOP, PICK_FLAG), flag_plan,
+         FLAG_FIXED, filler_fixed_answers, flag_random, FLAG_MUTATIONS, ALL_KEYS),
 )
 
 
