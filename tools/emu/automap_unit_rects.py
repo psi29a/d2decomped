@@ -188,10 +188,10 @@ class Rig:
         pointers it is given, and answers a word."""
         machine = self.machine
         other = self.next(0)
-        first, second = machine.arg(1), machine.arg(2)
+        this, first, second = machine.arg(0), machine.arg(1), machine.arg(2)
         machine.w32(first, other)
         machine.w32(second, self.case[0])
-        self.events.append(("fill", self.esp() - ENTRY_ESP,
+        self.events.append(("fill", self.esp() - ENTRY_ESP, this - self.base,
                             first - ENTRY_ESP, second - ENTRY_ESP))
         return self.next(1)
 
@@ -290,7 +290,7 @@ def origins_image(case, mutation=None):
     if mutation == "origin_guard_written":
         put(data, GUARD // 2, 0)
     if mutation == "origin_written":
-        put(data, GUARD + 8, 0)
+        put(data, GUARD + 4, origin_x ^ 1)           # a bit of the X origin flipped
     return bytes(data)
 
 
@@ -315,9 +315,10 @@ def events_model(case, base, mutation=None):
     eax = answer(case, 1, 1)          # the fill's answer, while no node is drawn
     ecx = ENTRY_ESP - 0x10            # LEA ECX,[EBP-0xc], the fill call's second argument
     edx = 0
-    events = [("fill", FILL_ESP + (4 if mutation == "fill_esp_off_by_four" else 0), -0x10, -8)]
+    this = -base if mutation == "fill_object_arg_zero" else 0       # arg 0 less the object
+    events = [("fill", FILL_ESP + (4 if mutation == "fill_esp_off_by_four" else 0), this, -0x10, -8)]
     if mutation == "fill_pointers_swapped":
-        events = [("fill", FILL_ESP, -8, -0x10)]
+        events = [("fill", FILL_ESP, this, -8, -0x10)]
     elif mutation == "fill_event_dropped":
         events = []
     passes = {"count_zero_forced": 0, "count_always_one": 1}.get(mutation, count)
@@ -350,7 +351,9 @@ def events_model(case, base, mutation=None):
             if mutation == "rect_args_swapped":
                 rect = (rect[1], rect[0]) + rect[2:]
             events.append(("rect", RECT_ESP - (4 if mutation == "rect_esp_off_by_four" else 0)) + rect)
-            ecx, edx = mask(x) + 4, mask(y) + 4      # LEA ECX,[EDI+0x4] / LEA EDX,[EAX+0x4]
+            ecx, edx = mask(x + 4), mask(y + 4)      # LEA ECX,[EDI+0x4] / LEA EDX,[EAX+0x4], 32 bits
+            if mutation == "rect_registers_not_wrapped":
+                ecx, edx = x + 4, y + 4              # bug: the corner registers kept past 32 bits
             drawn = kind == 5 and children
             if mutation == "child_kind_test_inverted":
                 drawn = kind != 5 and children
@@ -400,7 +403,8 @@ MUTATIONS = ("count_zero_forced", "count_always_one", "passes_off_by_one", "coun
              "origin_not_subtracted", "x_answer_is_zero", "y_answer_is_zero",
              "rect_corner_off_by_four", "rect_kind_wrong", "rect_colour_wrong",
              "rect_args_swapped", "line_origin_swapped", "line_near_swapped",
-             "line_colour_wrong", "fill_event_dropped", "fill_pointers_swapped",
+             "line_colour_wrong", "fill_event_dropped", "fill_pointers_swapped", "fill_object_arg_zero",
+             "rect_registers_not_wrapped",
              "count_word_dropped", "this_word_dropped", "other_word_dropped",
              "saved_esi_dropped", "object_guard_written",
              "object_word_written", "origin_guard_written", "origin_written", "esp_off_by_four")
@@ -428,11 +432,15 @@ def describe(key, got, want):
 def fixed_cases():
     """The count at 0 (the JBE arm), 1, 2 and 3, with an empty list, nodes of type
     4, 5 and 6, a type-5 node with no chain, chains of one and two objects, and the
-    two origins at 0 and 0x80000000."""
+    two origins at 0 and 0x80000000, and a type-4 node whose origins are one more than the hook's
+    answers, so both rectangle corners and `ECX`/`EDX` wrap past 32 bits."""
     two = (5, ((0x11110000, 0x22220000), (0x33330000, 0x44440000)))
     one = (5, ((0x7FFFFFFF, 0x80000000),))
     plain = ((4, ((1, 2),)), (6, ()), (5, ()), (0, ((0xFFFFFFFF, 0),)))
+    probe = (0, 0, 0, 0, 7, [])           # the seed 7 answers the hooks with these words
+    wrap_y, wrap_x = (answer(probe, 2, 3) + 1) & WORD, (answer(probe, 1, 2) + 1) & WORD
     return [
+        (1, 0, wrap_y, wrap_x, 7, [(4, ())]),    # both origins one past the answers: -1, rectangle edges wrap to 3
         (0, 0, 0x1000, 0x2000, 1, [two, plain[0]]),
         (1, 0, 0x1000, 0x2000, 2, []),
         (1, 0, 0, 0, 3, [one]),

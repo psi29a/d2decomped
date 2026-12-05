@@ -209,7 +209,7 @@ def origins_image(case, mutation=None):
     if mutation == "origin_guard_written":
         put(data, GUARD // 2, 0)
     if mutation == "origin_written":
-        put(data, GUARD + 8, 0)
+        put(data, GUARD + 4, origin_x ^ 1)           # a bit of the X origin flipped
     return bytes(data)
 
 
