@@ -223,6 +223,7 @@ address	name	evidence
 004220d0	sbig_set_digit_count	ECX number, n (ret 4): +4 = +0x10 + n, grown through sbig_resize to that rounded up to +0xc (else sbig_grow_step with it) when above +4 and +0; the resize answer stays in EAX (source-frontier.md)
 00422120	sbig_set_reserved	ECX number, n (ret 4): +0x10 = n; if n != 0, FUN_00421fe0 (sbig_reserve) with 0xFFFFFFFF (source-sbig-api.md)
 004221b0	sbig_assign	ECX dst, src (ret 4): thiscall form of sbig_copy: unless dst is src, FUN_004215c0 (src +4, +8); then +0xc and +0x10 copied; returns dst (source-sbig-api.md)
+00422570	sbig_cmp_digit_dword	ESI number, a dword on the stack (ret 4): FUN_00422140 normalises first and its EAX is dropped; 1 when +4 - +0x10 is above 1, else 0 when that difference is 0 or the index reaches +4, else the digit at +8 + index * 4 weighed unsigned against the stack dword: 1 below it, -1 at it or above, 0 when that digit is 0 (source-frontier.md)
 00422780	sbig_is_zero_fast	ESI number (ret 0): normalizes (FUN_00422140), 1 when the number is 0, else 0; the fastcall internal behind sbig_is_zero (source-sbig-api.md)
 004235f0	sbig_zero	EAX number: count +4 = 0, then FUN_00421cb0 (source-frontier.md)
 00423790	sbig_add	dst, a, b (ret 0xc): dst = a + b via FUN_00422300 (source-sbig-api.md)
