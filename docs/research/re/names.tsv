@@ -1732,6 +1732,7 @@ address	name	evidence
 00552ab0	return_2	return 2. Callers FUN_005858a0 and two more (unnamed-frontier.md)
 00552db0	unit_hash_next	ECX unit's +0xe4; asserts a null unit (line 0xde) (frontier-ring.md)
 00552ee0	unit_serial_next	Fastcall (game, type above 5): the counter +0x90 + type × 4 + 1, skipping -1 (to 1). Only caller FUN_00555230 (unnamed-frontier.md)
+00552f30	unit_hash_slot_ptr	ECX type, EAX id-like value, offset on the stack (ret 4): returns table[0x6e10e0][type] + (id & 0x7f)*4 + offset for types below five, else null; same structure as unit_list_insert_point and unit_hash_unlink. No callers found (XrefsTo, measured 2026-12-05).
 00553060	unit_list_insert_point	(unit, game): the hash list for its type (0x6e10e0 offsets, id & 0x7f; type 5 +0x1b20), walked by id (next +0xe4) to the last node with a lower or equal id. Only caller FUN_00554850 (unnamed-frontier.md)
 005530f0	unit_hash_unlink	ESI unit, EDX game: unlinks the unit from its chain (type 5 at +0x1b20, types 0..4 at 0x6e10e0[type] + (id & 0x7f) × 4) (frontier-ring.md)
 00554010	unit_game	ECX unit: server unit +0x80 (client units reuse it as a sound time; the game struct: +0x6d difficulty, +0x70 expansion); a null unit is a fatal assert id 0xa29 (combat.md "The game behind a unit")
