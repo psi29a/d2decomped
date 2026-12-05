@@ -95,9 +95,14 @@ int checks(const GameData* data) {
     assert(raise_self_hit_fine(true, d2d::d2s::kPaladin, 7) == 0);
     assert(!raise_self_hit_fine(true, d2d::d2s::kNecromancer, 400 << 8) && !raise_self_hit_fine(false, d2d::d2s::kPaladin, 400 << 8));
     std::puts("OK: a Paladin's Raise or Revive takes max life / 8");
-    if (!data) return 0;
-    assert(raised_by(*data, d2d::d2s::kNecromancer) == 0);
-    assert(raised_by(*data, d2d::d2s::kPaladin) == 50 << 8);   // max life / 8, unreduced
+    if (!data) {
+        std::puts("SKIP: Fight::summon's Raise checks need the 1.14d data (D2_MPQ_DIR, D2_PATCH_INSTALLER)");
+        return 0;
+    }
+    const std::int64_t necromancer = raised_by(*data, d2d::d2s::kNecromancer);
+    const std::int64_t paladin = raised_by(*data, d2d::d2s::kPaladin);
+    assert(necromancer == 0);
+    assert(paladin == 50 << 8);                                  // max life / 8, unreduced
     std::puts("OK: a Paladin's Raise Skeleton hits himself through Fight::summon, a Necromancer's doesn't");
     return 0;
 }
