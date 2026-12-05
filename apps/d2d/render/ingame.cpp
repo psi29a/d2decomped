@@ -26,6 +26,7 @@
 #include <show_items.hpp>
 #include <text_units.hpp>
 #include <vendor.hpp>
+#include <warp_fade.hpp>
 #include <wear.hpp>
 #include <weather.hpp>
 
@@ -104,6 +105,25 @@ void draw_rain(std::vector<std::uint8_t>& framebuffer, const d2d::rules::Rain& r
         if (const int room = drop.bottom - drop.y; room < dy) { dx = room * dx / dy; dy = room; }
         if (inside(drop.x, drop.y) || inside(drop.x + dx, drop.y + dy)) line(drop.x, drop.y, drop.x + dx, drop.y + dy, index);
     }
+}
+
+// The warp fade (FUN_004dc000, the world draw's last step): colour 0 over the world through DirectDraw's
+// alpha rectangle (slot +0xbc, FUN_005128b0 -> FUN_00512710): solid at mode 5, else the PL2 alpha table of
+// its mode, the black's share 25 / 50 / 75 % at mode 0 / 1 / 2 (FUN_00511d70's [2], [1], [0]).
+void draw_warp_fade(std::vector<std::uint8_t>& framebuffer, int alpha, const d2d::palette::Palette& pal, int panel_side) {
+    const int mode = d2d::rules::warp_fade_mode(alpha);
+    if (mode < 0) return;
+    const int screen_w = fb_width(framebuffer), screen_h = int(framebuffer.size() / 4) / std::max(screen_w, 1);
+    const auto [left, top, right, bottom] = d2d::rules::warp_fade_box(screen_w, int(kScreenHeight), panel_side);
+    const d2d::palette::Rgba black = pal.entries().empty() ? d2d::palette::Rgba{ 0, 0, 0, 0xFF } : pal[0];
+    const d2d::palette::Blend table = mode == 0 ? d2d::palette::Blend::kAlpha25 : mode == 1 ? d2d::palette::Blend::kAlpha50 : d2d::palette::Blend::kAlpha75;
+    for (int y = std::max(top, 0); y < std::min(bottom, screen_h); ++y)
+        for (int x = std::max(left, 0); x < std::min(right, screen_w); ++x) {
+            auto* pixel = framebuffer.data() + (std::size_t(y) * std::size_t(screen_w) + std::size_t(x)) * 4;
+            const d2d::palette::Rgba under{ pixel[0], pixel[1], pixel[2], 0xFF };
+            const d2d::palette::Rgba shown = mode == 5 ? black : d2d::palette::blend(table, under, black);
+            pixel[0] = shown.r; pixel[1] = shown.g; pixel[2] = shown.b;
+        }
 }
 
 void render_ingame(std::vector<std::uint8_t>& framebuffer,
@@ -253,6 +273,8 @@ void render_ingame(std::vector<std::uint8_t>& framebuffer,
         render_world(world, scene, level, cam_x, cam_y, elapsed_ms, units, world_mouse_x, mouse_y, &hovered, light, rain, show_items ? &items : nullptr);
         if (rain) draw_rain(world, *rain, scene.act_pal.entries().empty() ? scene.pal : scene.act_pal,
                             hud.right_open == hud.left_open ? 0 : hud.right_open ? 1 : 2);
+        draw_warp_fade(world, hud.warp_fade, scene.act_pal.entries().empty() ? scene.pal : scene.act_pal,
+                       hud.right_open == hud.left_open ? 0 : hud.right_open ? 1 : 2);
         if (hovered_npc) *hovered_npc = hovered.first ? hovered.first->npc : -1;
         // What a unit says (a shrine's message): FUN_004a0b30 (players)
         // and FUN_004a0d20 (the rest) take its screen point (FUN_00620900:

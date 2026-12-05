@@ -163,7 +163,7 @@ A caller list gives the count and the callers d2d ports.
 | `FUN_004be060` | `ui_cel_free_7c546c` | Frees the DC6 `0x7c546c`. Only caller `FUN_00456d80` | no counterpart (as `gamemenu_cels_free`) |
 | `FUN_004c5470` | `cast_to_target_in_range` | The target pair (`FUN_004c52e0`); with both set and within 10000 of the player (`FUN_006492a0`): `FUN_004cdb40(x, y, a, b)`. 8 callers, among them `FUN_004f0160` | not compared |
 | `FUN_004dbe20` | `cof_frames_256` | A COF request for the unit's token and mode (`d2d_cof_build_params`, `FUN_006001f0`); its frame count × 256. Only caller `FUN_00470390` | not compared |
-| `FUN_004dbfe0` | `hold_500ms` | `DAT_007c89cc` = now + 500. Only caller `FUN_004654c0` | not compared |
+| `FUN_004dbfe0` | `hold_500ms` | `DAT_007c89cc` = now + 500. Only caller `FUN_004654c0` | ported: `rules::WarpFade::start`, from a same-act warp (`ClientSession::warp_fade`; loading-screen.md) |
 | `FUN_004dc0a0` | `hold_clear` | `DAT_007c89cc` = 0. Only caller `FUN_00482ef0` | not compared |
 | `FUN_004dc510` | `unit_gfx_record_init` | Fastcall unit: a new gfx record (`d2d_gfx_record_new`) at `+0x54`; by unit type 0..2 the mode's graphics load (`d2d_gfx_unit_mode_load`), 3 and 4 nothing; none asserts (line 0x16). 4 callers, ported: `FUN_00465fd0`, the monster colour `FUN_00466360` | not compared |
 | `FUN_004dcf70` | `unit_grid_contains` | (`EAX` x, ECX y, grid): inside the view's unit grid (origin `+0xea68`/`+0xea6c`, size `+0xea78` square). Only caller the grid fill `FUN_004dd7c0` | not compared: d2d's `rules::in_unit_grid` (components/rules/ui/automap_scroll.hpp:37) |

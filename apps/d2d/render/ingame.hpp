@@ -26,6 +26,9 @@ namespace d2d::client {
 // along the wind, cut where it lands, a landed one a dot; the day's drops
 // half see-through. Nothing over the bottom panel (47 pixels).
 void draw_rain(std::vector<std::uint8_t>& framebuffer, const d2d::rules::Rain& rain, const d2d::palette::Palette& pal, int panel_side);
+// The fade from black after a warp (rules::WarpFade): `alpha` its byte this frame, 0 nothing; the half
+// a side panel leaves as draw_rain's.
+void draw_warp_fade(std::vector<std::uint8_t>& framebuffer, int alpha, const d2d::palette::Palette& pal, int panel_side);
 
 // A one-shot overlay on a level object (FUN_00470390 kind 2: the orifice's
 // light_jet, 0x46b100): its Level::npcs index, Overlay.txt row, start.
