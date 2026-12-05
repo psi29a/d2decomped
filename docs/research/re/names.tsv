@@ -440,6 +440,7 @@ address	name	evidence
 0045c300	bits_prefix_read_8_16_32	ECX a reader, no stack argument, plain RET: 1 bit through 0x411020 (a thunk to bits_read FUN_00410f60, ret 8), then 8 bits, or 1 bit again then 0x10 or 0x20 bits; EAX the answer of the last read (src-bits-prefix.md). XrefsTo: 0 (2026-12-05)
 0045c340	bits_prefix_read_8_16	ECX a reader, no stack argument, plain RET: 1 bit through 0x411020 (a thunk to bits_read FUN_00410f60, ret 8), then 8 bits or 0x10 bits; EAX the answer of the last read (src-bits-prefix.md). XrefsTo: 0 (2026-12-05)
 0045c3e0	seed_rand_below	ECX seed {low, high}, EDX n: one step low*0x6ac690c5+high, n&(n-1) mask or % n, 0 for n < 1 (missiles.md "The seed draw")
+0045c430	unit_flags_c8_toggle	ECX unit, EDX mask, stack set: nonnull unit +0xc8 OR mask when set is nonzero, else AND inverse mask; null unit writes nothing (twin of unit_flags_c4_toggle; ui-module-frontier.md)
 0045c460	monstats_count	The MonStats row count (tables +0xa80) (frontier-ring.md)
 0045c4b0	skill_row	ECX skill id: id*0x23c + [0x744304]+0xb98, 0 when id < 0 or >= [0x744304]+0xba0; no assert (cited, decompile only; skills.md "Iron Maiden's event function")
 0045c4f0	item_stat_cost_row	ECX stat id: id*0x144 + tables+0xbcc, 0 when id < 0 or >= tables+0xbd4
