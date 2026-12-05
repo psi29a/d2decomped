@@ -2276,6 +2276,7 @@ address	name	evidence
 0061b8f0	loader_state_copy_out	Ret 8, four output pointers: *ECX from 0x96c8b8, *EDX from +0xbc, first stack pointer from +0xc4, second from +0xc0 (saved table-loader state; FUN_0061b920 writes the first two slots). No caller found (measured 2026-12-05)
 0061bac0	room_flag_400000	Fastcall (room, on): +0x28 bit 0x400000 set for 0, cleared otherwise. Only caller FUN_0061aed0 (unnamed-frontier.md)
 0061bae0	room_byte_44	The byte +0x44. Only caller FUN_0061a440 (unnamed-frontier.md)
+0061bb60	stamp_on_arg_78	EAX object, one stack dword (ret 4): when the value is 0x78 writes bytes f5 f0 ff to +0x18..+0x1a; otherwise nothing. No caller found and no documented meaning for the marker (measured 2026-12-05)
 0061bdf0	light_step_set	EAX light record: by its kind (+0) and whether +0x30, the step from the table 0x7443f0 or 0x744480 (12 bytes a kind): +4 the rate, +8 = +0x28 × the factor. Callers FUN_0061c240, FUN_0061c450 (unnamed-frontier.md)
 0061bec0	env_free	Frees an environment block (Env.cpp, line 0x13f). Only caller FUN_0061afd0 (unnamed-frontier.md)
 0061c540	levels_txt_load	Loads Levels.txt (5669 bytes of column list: LevelName, LevelWarp, EntryFile, MonLvl1..3(Ex), MonDen, MonUMin/Max, NumMon, objects, warps…). Only caller the table load FUN_00619300 (unnamed-frontier.md)
