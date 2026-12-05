@@ -435,6 +435,7 @@ address	name	evidence
 0045bd00	node_chain_detach_2	Byte-identical to FUN_0040fd00 node_chain_detach (61-byte plain-RET drain loop over the [ECX+8] head pointer), verified via node_chain_detach.py --addr. Callers FUN_0045bd40, FUN_0045bf00 (frontier-ring.md)
 0045bd40	slist_destroy_3	Another copy of slist_destroy (FUN_00420790): the same 60 bytes and 22 instructions, jump targets relative to its own start; 0x45bd00 is the body of slist_clear (source-list.md). XrefsTo: 0 (2026-12-05)
 0045bdd0	slist_new_node_3	As slist_new_node (FUN_00420820) with the node size arg + 0x130 and the tag ".?AUTALLOCREC@@" (0x711480); its splice callee 0x45bbe0 has the 73 instructions of slist_link (source-list.md). XrefsTo: 0 (2026-12-05)
+0045be30	slink_delete_3	Another copy of slink_delete (FUN_00420880): the same 81 bytes and 32 instructions, jump targets relative to its own start; 0x412650 is SMemFree (source-list.md). XrefsTo: 0 (2026-12-05)
 0045c3e0	seed_rand_below	ECX seed {low, high}, EDX n: one step low*0x6ac690c5+high, n&(n-1) mask or % n, 0 for n < 1 (missiles.md "The seed draw")
 0045c460	monstats_count	The MonStats row count (tables +0xa80) (frontier-ring.md)
 0045c4b0	skill_row	ECX skill id: id*0x23c + [0x744304]+0xb98, 0 when id < 0 or >= [0x744304]+0xba0; no assert (cited, decompile only; skills.md "Iron Maiden's event function")
