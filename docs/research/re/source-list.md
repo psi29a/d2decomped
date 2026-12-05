@@ -126,7 +126,7 @@ at 0 are compared, so the dwords the function leaves alone are checked as well,
 and the ESP the frame pops and the `RET 0x4` leave behind is required with
 `EIP`. A case the model cannot settle is left out: one whose `+4` chain or whose
 `+0x10` chain does not end, and one that would read or write outside the mapped
-blocks. `--mutation-check` plants 45 defects, one per test, per store and per
+blocks. `--mutation-check` plants defects, one per test, per store and per
 observable (the returned EAX, the ESP, the three saved registers and the
 caller's words above the frame). The unlink's own `MOV [EDX],0x0` and
 `MOV [EDX+0x4],0x0` are not among them: the splice writes both words of that

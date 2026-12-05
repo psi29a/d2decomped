@@ -19,7 +19,7 @@ traced it; game.exe has no symbol for it.  d2d has no counterpart.
 
 | Address | Name | Reading | d2d |
 |---|---|---|---|
-| `FUN_0041d2e0` | `storm_mem_move` | cdecl with `ret 0xc`, three stack words: loads `[EBP+0x10]`, `[EBP+0xc]` and `[EBP+0x8]` into `EAX`, `ECX`, `EDX`, pushes them in that order (so `FUN_00683840` receives the three words unchanged, `EDX` = the first), `ADD ESP,0xc`, and returns the callee's `EAX`. No branch, no store of its own beyond the saved `EBP`. | no counterpart |
+| `FUN_0041d2e0` | `storm_mem_move` | Three stack words, removed by the callee (`ret 0xc`): loads `[EBP+0x10]`, `[EBP+0xc]` and `[EBP+0x8]` into `EAX`, `ECX`, `EDX`, pushes them in that order (so `FUN_00683840` receives the three words unchanged, `EDX` = the first), `ADD ESP,0xc`, and returns the callee's `EAX`. No branch, no store of its own beyond the saved `EBP`. | no counterpart |
 
 The callee, by what its own disassembly shows:
 
@@ -60,7 +60,7 @@ plus `EDX`, `ECX`, `EAX` and `EBP` as the callee receives them), the returned
 `EAX`, `EIP == RET_MAGIC`, the `ESP` the `RET 0xc` leaves (the entry `ESP + 0x10`:
 the `ret` and the three words it pops), the restored `EBP`, `ESI`, `EDI` and
 `EBX`, the saved-`EBP` slot at `[entry ESP - 4]` and the three caller words.
-`--mutation-check` plants 18 defects (four word orders or zeroed words, two
+`--mutation-check` plants defects, one `caught` line each (four word orders or zeroed words, two
 register claims, a second call like the sibling's, three returned values, three
 `ESP` claims, three clobbered registers, a written `[entry ESP - 4]` and a
 written caller word) and requires each of them caught.

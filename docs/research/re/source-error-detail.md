@@ -90,7 +90,7 @@ stay for the caller), the restored `ESI`, and the memory: the `0x400` buffer
 bytes keep their
 pattern, `[EBP-0x408]` holds `0x41d006`, `[EBP]` holds the incoming `EBP`, the
 cookie dword at `[EBP-0x4]` and the seven caller words are as they went in, and
-`DAT_00749de0` itself is untouched.  `--mutation-check` plants 20 defects (a
+`DAT_00749de0` itself is untouched.  `--mutation-check` plants defects, one `caught` line each (a
 swapped formatter pair, the reporter's first word dropped, a detail pointer at
 `EBP`, the address `EBP+0x20` taken as a value, the two calls exchanged, the
 cookie not xorred back, three returned values, two `ESP` claims, a clobbered

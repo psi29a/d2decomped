@@ -64,7 +64,7 @@ The fixed cases put the small and the large value (`0`, `1`, `0x7fffffff`,
 the function has no branch to bound, plus rows where the work pointer and the
 explode's answer share a value, and one row where the write-back returns the
 count it started with, so the count cell shows no change while the sentinels and
-the return value are still checked. `--mutation-check` plants 38 defects: the
+the return value are still checked. `--mutation-check` plants defects, one `caught` line each: the
 alloc's line taken from the free, the implode's `0x400` size, another file tag,
 a reversed argument order, swapped registers, the two callbacks exchanged, the
 context words taken from the wrong input, the free's pointer and line, a stale
