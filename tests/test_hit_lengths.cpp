@@ -4,6 +4,7 @@
 // (rules::hit_lengths) against stock 1.14d's FUN_005a8f20, run by
 // tools/emu/hit_lengths.py: 2000 cases. No game data needed. With a cases file
 // argument (hit_lengths.py's `gen` output) it prints its `game` lines instead, to diff.
+#include <case_input.hpp>
 #include <missile_damage.hpp>
 
 #include <cassert>
@@ -11,7 +12,7 @@
 #include <exception>
 #include <fstream>
 #include <iterator>
-#include <sstream>
+#include <stdexcept>
 #include <string>
 
 namespace {
@@ -26,13 +27,15 @@ constexpr Case kCases[] = {
 int main(int argc, char** argv) try {
     if (argc > 1) {
         std::ifstream input(argv[1]);
-        for (std::string line; std::getline(input, line);) {
-            std::istringstream fields(line);
-            int seq = 0, elem = 0, length = 0;
-            fields >> seq >> elem >> length;
+        if (!input) throw std::runtime_error(std::string("cannot read the case file ") + argv[1]);
+        int seq = 0, elem = 0, length = 0, count = 0;
+        while (d2d::test::read_case(input, seq, elem, length)) {
+            if (elem < 0 || elem > 255) throw std::invalid_argument("an EType byte outside 0..255: " + std::to_string(elem));
             const auto put = d2d::rules::hit_lengths(elem, length);
-            std::printf("%s %d %d %d %d %d 0\n", line.c_str(), put.chill, put.poison, put.stun, put.burn, put.freeze);
+            std::printf("%d %d %d %d %d %d %d %d 0\n", seq, elem, length, put.chill, put.poison, put.stun, put.burn, put.freeze);
+            ++count;
         }
+        if (count == 0) throw std::runtime_error("the case file has no case");
         return 0;
     }
     for (const auto& one : kCases) {
