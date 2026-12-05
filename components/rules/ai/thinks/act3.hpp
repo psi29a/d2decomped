@@ -46,13 +46,13 @@ struct Act3Thinks : Thinker {
             return { MonAct::idle, 10 };
         }
     }
-    // ThornHulk (27, FUN_005f4850): out of melee it runs in. In melee, its
+    // ThornHulk (27, FUN_005f4850): out of melee it walks in (FUN_005ded40). In melee, its
     // frenzy (Skill1) on (state: thinks left) it keeps casting; else aip1
     // % it fights: with no cooldown (state2) aip4 % frenzies (state aip6),
     // else aip2 % A1, else A2; else aip3 % circles 4, else stands 15. A
     // cast waits aip5 past the cast's end (its mode-end event, if one's due).
     Think thorn_hulk() {
-        if (!input.in_melee) { *input.state = 0; return { MonAct::run, 7 }; }
+        if (!input.in_melee) { *input.state = 0; return { MonAct::walk, 7 }; }
         auto frenzy = [&] {
             auto out = cast(0);
             if (input.frame < input.next_event) out.wait = aip[4] - input.frame + input.next_event;

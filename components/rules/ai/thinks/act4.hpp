@@ -33,10 +33,10 @@ struct Act4Thinks : Thinker {
         return roll() < aip[2] ? walk : Think{ MonAct::idle, 10 };
     }
     // DoomKnight (72, FUN_005faa90): in melee aip1 % A1, else stands aip2;
-    // out of it aip3 % runs in, else stands aip4.
+    // out of it aip3 % walks in (FUN_005ded40), else stands aip4.
     Think doom_knight() {
         if (input.in_melee) return roll() < aip[0] ? Think{ MonAct::a1 } : idle2;
-        return roll() < aip[2] ? Think{ MonAct::run, 7 } : Think{ MonAct::idle, aip[3] };
+        return roll() < aip[2] ? Think{ MonAct::walk, 7 } : Think{ MonAct::idle, aip[3] };
     }
     // AbyssKnight (73, FUN_005fab80): Bone Armor (Skill2, at no unit) when its
     // state's off and life under aip1 %, aip2 %. In melee aip3 % A1, else
