@@ -33,8 +33,8 @@ address, the previous link's `+4` takes the link's `+4` as stored afterwards, an
 the link becomes 0, 0. Nothing happens when the link's `+0` is 0. EAX holds the
 link address (`ECX+4`) at the `RET`, so the function returns it.
 
-Watched memory is the 512-byte arena of the case, the dwords at 0 and
-0x7fffffff (the two pages the negative arm's boundary values complement to) and
+Watched memory is the 512-byte arena of the case, the two scratch pages at 0 and over
+0x7ffff000 (the pages the negative arm's boundary values complement to) and
 the 0x40 bytes above the entry ESP, which the body must leave alone. The only
 register the body keeps is ESI (`PUSH ESI` / `POP ESI`), so the incoming ESI is
 an observable too. Every case runs game.exe's own code with 0x45bd00 hooked to a
@@ -67,14 +67,14 @@ ARENA = 512
 OFF_STRUCT = 16                 # ECX: the list, whose link sits at +4
 OFF_NODE = 64                  # the link's previous link
 OFF_TARGET = 192               # where the first write is expected to land
-SCRATCH_LOW, SCRATCH_LOW_SIZE = 0x0, 0x1000
-SCRATCH_HIGH, SCRATCH_HIGH_SIZE = 0x7FFFF000, 0x2000
-SCRATCH_ADDRS = (0x0, 0x7FFFFFFF)      # what 0xffffffff and 0x80000000 complement to
 CALL_LIMIT = 100000
 SP_INIT = emu.STACK + emu.STACK_SIZE - 0x1000     # where emu.Emu.call starts
 ENTRY_ESP = SP_INIT - 4        # emu.call pushes RET_MAGIC and no stack argument
 ESP_AFTER_RET = ENTRY_ESP + 4               # POP ESI, then a plain RET
 SENTINEL = 0x5A5A5A5A
+SCRATCH = ((0x0, 0x1000), (0x7FFFF000, 0x2000))    # what 0xffffffff and 0x80000000 complement to
+SCRATCH_BLANK = tuple(struct.pack("<%dI" % (size // 4), *([SENTINEL] * (size // 4)))
+                      for _, size in SCRATCH)
 SAVED_ESI = 0x22222222                      # the incoming ESI
 PREV_WORD = 0x33333333                      # the previous link's +0, unread here
 WORDS = ARENA // 4
@@ -91,8 +91,8 @@ class Rig:
     def __init__(self, exe):
         self.machine = emu.Emu(exe)
         self.arena = self.machine.alloc(ARENA)
-        self.machine.mu.mem_map(SCRATCH_LOW, SCRATCH_LOW_SIZE, UC_PROT_ALL)
-        self.machine.mu.mem_map(SCRATCH_HIGH, SCRATCH_HIGH_SIZE, UC_PROT_ALL)
+        self.machine.mu.mem_map(SCRATCH[0][0], SCRATCH[0][1], UC_PROT_ALL)
+        self.machine.mu.mem_map(SCRATCH[1][0], SCRATCH[1][1], UC_PROT_ALL)
         self.drained = ()
         self.answers = random.Random(0)
         self.machine.hook(CLEAR, self.on_clear, 0)     # 0x45bd00 ends on a plain RET
@@ -109,8 +109,8 @@ class Rig:
         image, struct_addr, _, _ = layout(self.arena, case)
         machine = self.machine
         machine.mu.mem_write(self.arena, bytes(image))
-        for address in SCRATCH_ADDRS:
-            machine.w32(address, SENTINEL)
+        for (base, size), blank in zip(SCRATCH, SCRATCH_BLANK):
+            machine.mu.mem_write(base, blank)
         for offset in range(0, 0x40, 4):           # the words above the entry ESP
             machine.w32(SP_INIT + offset, SENTINEL)
         self.drained = ()
@@ -119,7 +119,7 @@ class Rig:
                      regs=dict(esi=SAVED_ESI))
         return {
             "image": bytes(machine.read(self.arena, ARENA)),
-            "scratch": tuple(machine.r32(address) for address in SCRATCH_ADDRS),
+            "scratch": tuple(machine.read(base, size) for base, size in SCRATCH),
             "returned": machine.mu.reg_read(UC_X86_REG_EAX),
             "eip": machine.mu.reg_read(UC_X86_REG_EIP),
             "esp": machine.mu.reg_read(UC_X86_REG_ESP),
@@ -162,12 +162,13 @@ def get(image, address):
     return struct.unpack_from("<I", image, offset)[0] if 0 <= offset <= ARENA - 4 else 0
 
 
-def store(address, value, image, scratch):
-    """The model's MOV [addr], value: the two scratch pages or the arena."""
-    if address in scratch:
-        scratch[address] = value & M32
-    else:
-        put(image, address, value)
+def store(address, value, image, pages):
+    """The model's MOV [addr], value: the page that holds it, the arena, or nowhere."""
+    for base, size, page in pages:
+        if base <= address <= base + size - 4:
+            page[address - base:address - base + 4] = struct.pack("<I", value & M32)
+            return
+    put(image, address, value)
 
 
 def fixed_cases():
@@ -197,9 +198,9 @@ def random_case(rng):
     elif arm == "complement":
         raw = COMPLEMENT
     elif arm == "high":
-        raw = (~rng.randrange(SCRATCH_HIGH, SCRATCH_HIGH + SCRATCH_HIGH_SIZE)) & M32
+        raw = (~rng.randrange(SCRATCH[1][0], SCRATCH[1][0] + SCRATCH[1][1] - 4)) & M32
     else:
-        raw = (~rng.randrange(SCRATCH_LOW, SCRATCH_LOW + SCRATCH_LOW_SIZE)) & M32
+        raw = (~rng.randrange(SCRATCH[0][0], SCRATCH[0][0] + SCRATCH[0][1] - 4)) & M32
     return (zero_link, raw, rng.choice(TARGETS), rng.choice((0, 4)))
 
 
@@ -208,7 +209,8 @@ def model(case, mutation=None):
     a defect sends outside the arena are dropped, so the image shows the
     difference."""
     image, struct_addr, _, _ = layout(ARENA_BASE[0], case)
-    scratch = {address: SENTINEL for address in SCRATCH_ADDRS}
+    pages = [(base, size, bytearray(blank))
+             for (base, size), blank in zip(SCRATCH, SCRATCH_BLANK)]
     link = struct_addr + 4
     if mutation == "link_is_struct":
         link = struct_addr                        # bug: the LEA [ESI+0x4] dropped
@@ -247,22 +249,22 @@ def model(case, mutation=None):
         if mutation == "first_store_dropped":
             pass                                  # bug: MOV [EDX],ESI skipped
         elif mutation == "first_store_held_word":
-            store(where, get(image, first), image, scratch)   # bug: the previous link's +0
+            store(where, get(image, first), image, pages)   # bug: the previous link's +0
         else:
-            store(where, first, image, scratch)   # MOV [EDX],ESI
+            store(where, first, image, pages)   # MOV [EDX],ESI
         # the link's two words are read again after that store
         early = mutation == "second_store_reread_early"
         again_link = first if early else get(image, link)
         again_held = held if early else get(image, link + 4)
         if mutation != "second_store_dropped":
-            store(again_link + 4, again_held, image, scratch)
+            store(again_link + 4, again_held, image, pages)
         if mutation == "link_not_zeroed":
             pass                                  # bug: the two zero stores skipped
         elif mutation == "link_half_zeroed":
-            store(link, 0, image, scratch)        # bug: only MOV [EAX],0
+            store(link, 0, image, pages)        # bug: only MOV [EAX],0
         else:
-            store(link, 0, image, scratch)        # MOV [EAX],0
-            store(link + 4, 0, image, scratch)    # MOV [EAX+4],0
+            store(link, 0, image, pages)        # MOV [EAX],0
+            store(link + 4, 0, image, pages)    # MOV [EAX+4],0
     returned = link
     if mutation == "returned_zero":
         returned = 0                              # bug: EAX cleared before the ret
@@ -281,7 +283,7 @@ def model(case, mutation=None):
         above = (SENTINEL,) * 15 + (link,)        # bug: a word above the entry ESP
     return {
         "image": bytes(image),
-        "scratch": tuple(scratch[address] for address in SCRATCH_ADDRS),
+        "scratch": tuple(bytes(page) for _, _, page in pages),
         "returned": returned,
         "esp": esp,
         "esi": esi,
