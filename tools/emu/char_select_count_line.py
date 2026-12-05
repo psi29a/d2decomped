@@ -38,7 +38,9 @@ Both callees are hooked (`machine.hook`, 0 and 4 stack words). Each answers a
 fresh per-case value; the `0x524a30` answer becomes the line call's first
 stack word and the line call's answer becomes the return. The observables of a
 case are the two calls with the registers and stack words each is entered with
-plus the return address of its call site, `EAX`, `EBX`, `ECX`, `EDX`, `ESI`,
+plus the return address of its call site, for the line call also the dword at
+`0x70cc08` and the dword behind its slot pointer as they stand when it is entered
+(the count must be published and the low word cleared before the call), `EAX`, `EBX`, `ECX`, `EDX`, `ESI`,
 `EBP`, `ESP`, the count and its neighbour, the dword below, at and above
 `0x70cc08` before anything is restored, a watched heap block with a guard on
 each side (the function stores nothing there), the 0x50-byte stack region
@@ -122,7 +124,9 @@ class Rig:
     def on_line(self, e):
         mu = self.machine.mu
         self.calls.append(("line", mu.reg_read(UC_X86_REG_ECX), e.arg(0),
-                           e.arg(1), e.arg(2), e.arg(3), self.site(e)))
+                           e.arg(1), e.arg(2), e.arg(3), self.site(e),
+                           self.machine.r32(STORE),          # published before the call
+                           self.machine.r32(e.arg(1))))      # the dword behind the saved-slot pointer
         return self.answers[1]
 
     def run(self, case):
@@ -248,8 +252,10 @@ def model(case, mutation=None):
     if mutation != "ask_not_called":
         calls.append(("ask", ask_id, FUNC + RET_AFTER_ASK))
     if mutation != "line_not_called":
+        store_seen = SENTINEL if mutation == "line_sees_store_unset" else count
+        slot_seen = ecx_in if mutation == "line_sees_slot_uncleared" else ecx_in & 0xFFFF0000
         calls.append(("line", line_ecx, first, second, third, fourth,
-                      FUNC + RET_AFTER_LINE))
+                      FUNC + RET_AFTER_LINE, store_seen, slot_seen))
     # the slot keeps the incoming ECX's high word: the store clears its low one
     slot = ecx_in & 0xFFFF0000
     if mutation == "slot_low_word_kept":
@@ -324,7 +330,7 @@ def model(case, mutation=None):
             "eip": emu.RET_MAGIC}
 
 
-MUTATIONS = ("ask_id_sibling", "ask_id_is_count", "ask_not_called",
+MUTATIONS = ("line_sees_store_unset", "line_sees_slot_uncleared", "ask_id_sibling", "ask_id_is_count", "ask_not_called",
              "line_not_called", "line_ecx_dropped", "line_ecx_is_ask_id",
              "line_ecx_plus_one", "line_first_word_dropped",
              "line_first_word_is_count", "line_first_word_plus_one",

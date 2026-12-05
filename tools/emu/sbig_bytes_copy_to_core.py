@@ -34,7 +34,9 @@ register is `EDI` here (`sbig_bytes_copy_to` saves `ESI`). XrefsTo: 0 callers
 (2026-12-05).
 
 The three callees are hooked and answer a fresh random value per case; the first
-two answers are dropped and the third one is the return. The observables of a
+two answers are dropped and the third one is the return. In some cases the core hook
+also stores a new used count and buffer field in the number, which the copy must
+read after the core ran; the others leave them as they were (the control). The observables of a
 case are the ordered hook events (the core's `EAX`, `EDI` and incoming `ECX`,
 then the `ECX` and the two stack words of the byte copy), `EAX`, `ESP`, `EBP`,
 the saved `ESI`/`EBX`/`EDI`, and the three watched blocks with their guard bytes:
@@ -94,6 +96,7 @@ class Rig:
         self.rng = random.Random(seed ^ 0x5EED)
         self.events = []
         self.answers = {}
+        self.rewrite = None
         machine = self.machine
         self.objects = [machine.alloc(OBJECT_BLOCK + GUARD) for _ in range(2)]
         self.arrays = [machine.alloc(ARRAY_BLOCK + GUARD) for _ in range(2)]
@@ -104,9 +107,12 @@ class Rig:
 
     def core(self, machine):
         mu = machine.mu
-        self.events.append(("core", mu.reg_read(UC_X86_REG_EAX),
-                            mu.reg_read(UC_X86_REG_EDI),
+        number = mu.reg_read(UC_X86_REG_EDI)
+        self.events.append(("core", mu.reg_read(UC_X86_REG_EAX), number,
                             mu.reg_read(UC_X86_REG_ECX)))
+        if self.rewrite is not None:                # the core leaves new fields in the number
+            machine.w32(number + USED, self.rewrite[0])
+            machine.w32(number + SOURCE, self.rewrite[1])
         return self.answers["core"]
 
     def append(self, machine):
@@ -120,11 +126,13 @@ class Rig:
         return self.answers["set"]
 
     def run(self, number, dst, buffer, entries, used, source, mode, ecx_in,
-            entry_eax, entry_ebx, entry_esi, entry_edi, entry_ebp, seed):
-        """Call FUN_00423c90; return what it did and left behind."""
+            entry_eax, entry_ebx, entry_esi, entry_edi, entry_ebp, seed, rewrite):
+        """Call FUN_00423c90; return what it did and left behind. `rewrite` is None
+        or the (used, source) the core hook leaves in the number."""
         machine = self.machine
         mu = machine.mu
         self.events = []
+        self.rewrite = rewrite
         self.answers = {"core": self.rng.getrandbits(32),
                         "append": self.rng.getrandbits(32),
                         "set": self.rng.getrandbits(32)}
@@ -151,13 +159,15 @@ class Rig:
 
 def fixed_cases(rig):
     """(number, dst, buffer, entries, used, source, mode, ecx_in, eax, ebx, esi,
-    edi, ebp, seed): both sides of the third argument, the used count 0 and its
+    edi, ebp, seed, rewrite): both sides of the third argument, the used count 0 and its
     top, the buffer field 0, 1 and a real block, a null destination, a non-zero
-    incoming ECX (it reaches the core) and non-zero saved registers."""
+    incoming ECX (it reaches the core) and non-zero saved registers; `rewrite` is
+    None (the core changes nothing, the control) or the (used, source) the core
+    hook stores in the number, which the copy must read after the call."""
     a, b = rig.objects
     x, y = rig.arrays
     p, q = rig.buffers
-    return [
+    plain = [
         (a, x, p, 0, 0, p, 0, 0, 0, 0, 0, 0, 0, 0),          # mode 0: the set path
         (a, x, p, 0, 0, p, 1, 0xDEADBEEF, 1, 1, 1, 1, 1, 1),  # mode 1: the append
         (b, y, q, 4, 0x10, q, 2, 0x11111111, 0, 0, 0x1111, 0, 2, 2),
@@ -171,6 +181,11 @@ def fixed_cases(rig):
         (a, x, q, 8, 0x40, p, 1, 0x44444444, 0x1234, 0x5678, 0x9ABC, 0xDEF0, 0x10, 10),
         (a, y, p, 0, 1, p, 0, 0x55555555, 0, 0, 0x4444, 0, 11, 11),  # the entries apart
     ]
+    return [case + (None,) for case in plain] + [
+        # the core replaces the used count and the buffer field: both arms read them after
+        (a, x, p, 8, 4, p, 0, 0x66666666, 0, 0, 0x6666, 0, 12, 12, (0x24, q)),
+        (b, y, q, 8, 4, q, 1, 0x77777777, 0, 0, 0x7777, 0, 13, 13, (0xFFFFFFFF, 0)),
+    ]
 
 
 def random_case(rng, rig):
@@ -182,7 +197,8 @@ def random_case(rng, rig):
             rng.choice([0, 1, 2, rng.getrandbits(32)]),
             rng.choice([0, 1, rng.getrandbits(32)]),
             rng.getrandbits(32), rng.getrandbits(32), rng.getrandbits(32),
-            rng.getrandbits(32), rng.getrandbits(32), rng.getrandbits(8))
+            rng.getrandbits(32), rng.getrandbits(32), rng.getrandbits(8),
+            rng.choice([None, None, (rng.getrandbits(9), rng.choice(rig.buffers))]))
 
 
 def model(case, answers, mutation=None):
@@ -190,8 +206,11 @@ def model(case, answers, mutation=None):
     values are built from the case and the three hook answers, never from the
     hook log."""
     (number, dst, buffer, entries, used, source, mode, ecx_in, entry_eax,
-     entry_ebx, entry_esi, entry_edi, entry_ebp, seed) = case
+     entry_ebx, entry_esi, entry_edi, entry_ebp, seed, rewrite) = case
     events = []
+    entry_used, entry_source = used, source
+    if rewrite is not None:                             # what the core left in the number
+        used, source = rewrite
     if mutation != "core_event_dropped":
         address = (number + ENTRIES) & MASK             # LEA EAX,[EDI + 0x158]
         core_ecx = ecx_in                               # ECX passes through
@@ -214,12 +233,12 @@ def model(case, answers, mutation=None):
         append = not append
     elif mutation == "mode_test_is_arg2":
         append = dst != 0
-    count = used                                        # +0x15c
+    count = entry_used if mutation == "count_read_before_core" else used    # +0x15c
     if mutation == "count_from_entries":
         count = entries                                 # bug: +0x158
     elif mutation == "count_is_zero":
         count = 0
-    origin = source                                     # +0x160
+    origin = entry_source if mutation == "source_read_before_core" else source   # +0x160
     if mutation == "source_from_count":
         origin = used
     elif mutation == "source_is_zero":
@@ -283,7 +302,8 @@ MUTATIONS = (
     "core_event_dropped", "core_eax_is_number", "core_eax_plus_4", "core_eax_zero",
     "core_edi_zero", "core_ecx_is_zero", "core_ecx_is_number",
     "mode_test_inverted", "mode_test_is_arg2",
-    "count_from_entries", "count_is_zero", "source_from_count", "source_is_zero",
+    "count_from_entries", "count_is_zero", "count_read_before_core",
+    "source_read_before_core", "source_from_count", "source_is_zero",
     "target_is_number", "target_is_zero", "append_and_source_swapped",
     "append_event_dropped", "set_event_dropped", "returns_zero",
     "returns_core_answer", "returns_count", "returns_entry_eax", "number_zeroed",

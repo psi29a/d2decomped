@@ -90,7 +90,8 @@ class Rig:
         self.answer = None
 
     def on_realm(self, e):
-        self.events.append((SITE_CALL, e.mu.reg_read(UC_X86_REG_ESP) - ENTRY_ESP))
+        esp = e.mu.reg_read(UC_X86_REG_ESP)
+        self.events.append((self.machine.r32(esp), esp - ENTRY_ESP))   # the CALL's own word
         return self.answer
 
     def run(self, case):
@@ -192,7 +193,7 @@ def model(case, mutation=None):
         called = False
     result = MASK if (called and answer == 0) else 0
     if mutation == "answer_test_inverted":
-        result = 0 if (called and answer == 0) else MASK
+        result = MASK if (called and answer != 0) else 0   # the test inverted, the byte path kept
     elif mutation == "result_is_zero":
         result = 0
     elif mutation == "result_is_minus_one":

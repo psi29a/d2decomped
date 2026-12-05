@@ -146,7 +146,7 @@ class Rig:
         for address, value in ((COUNT, count), (SELECTED, selected),
                                (LINES, lines), (DB8, db8)):
             machine.w32(address, value)
-        for address, value in zip(RECS, records):
+        for address, value in zip(RECS, records, strict=True):
             machine.w32(address, value)
         for address in (COUNT - 4, SELECTED - 4, DB8 - 4, LINES + 4, DB8 + 4):
             machine.w32(address, SENTINEL)
@@ -155,7 +155,7 @@ class Rig:
             "calls": list(self.calls),
             "image": bytes(machine.read(self.block, BLOCK + 2 * GUARD)),
             "frame": bytes(machine.read(SP_INIT - BELOW, FRAME)),
-            "globals": tuple(machine.r32(a) for a in WATCH) + tuple(records),
+            "globals": tuple(machine.r32(a) for a in WATCH + RECS),   # read back, not the inputs
             "eax": mu.reg_read(UC_X86_REG_EAX),
             "ebx": mu.reg_read(UC_X86_REG_EBX),
             "ecx": mu.reg_read(UC_X86_REG_ECX),
