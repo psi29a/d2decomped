@@ -18,6 +18,7 @@ oracle. Re-check with `tools/ghidra/fn.py <address>`. The **d2d** column is as i
 | Address | Name | Reading | d2d |
 |---|---|---|---|
 | `FUN_0045fbc0` | `frame_pair_draw` | One stack word `first` (argument on the stack, cleaned by the function, `ret 4`), read through `[ebp+8]`; `ECX` and `EDX` are written, not read. A 0x48-byte buffer at `ebp-0x48` is filled by `0x681ef0` (the memset, a plain `RET`: three words are pushed and the caller cleans them with `ADD ESP,0xc`) with the byte it is handed, 0. A non-zero `first` stores `DAT_007a523c` at buffer `+0x34`, a zero `first` stores `DAT_007a5244` there; buffer `+0x40` takes 0 and buffer `+0` takes 0 before the first draw and 1 before the second. Then `0x4f6480` runs twice with six stack words the callee pops (no `ADD ESP` follows either call): `(buffer, DAT_007a2858 + 0xbc, 0x148 - DAT_007a285c, 0xffffffff, 5, 0)` and the same with `+ 0x1bc` in place of `+ 0xbc`; the `0x148 - DAT_007a285c` is an unsigned subtraction. EAX is the answer of the second call, `EBP` comes back from `MOV ESP,EBP; POP EBP`, and the call leaves the entry ESP + 8. XrefsTo: 2 (0x4601b5 in `FUN_00460190`, 0x4604ba, 2026-12-05). Run: `cd tools/emu && .venv/bin/python frame_pair_draw.py --exe "$D2_GAME_EXE" --mutation-check` | not compared |
+| `FUN_0045fc60` | `centred_text_pair` | No argument, and it ends on the tail `JMP` to `set_font` `FUN_00502ef0` (a plain `RET`) with `ESI`, the id that `set_font(1)` answered at 0x45fc67, so the font goes back and the ESP it leaves is the entry ESP + 4. `ECX`/`EDX` are written, not read. The TBL string `0x524a30` `0x1430` is drawn first, then a second one whose id is `0x5578` when `0x408f20` answers non-zero and `0x1431` when it answers 0 (`PUSH 0` at 0x45fcb1 runs on both arms). Both draws go to `centered_glyph_draw` `FUN_004a7080` (`RET 0xc`, three stack words the callee pops): `ECX` = the signed half of `DAT_0071146c` less 0x84, that half being `(w + 1) >> 1` when `w` is negative as a signed word and `w >> 1` otherwise, `EDX` = `0xbe` then `0xcd` less `DAT_007a285c`, and the words `DAT_007a2858 + 0x1c4`, the string and 0 (client-frontier.md). XrefsTo: 1 (0x4604bf, right after the call to `FUN_0045fbc0`, 2026-12-05). Run: `cd tools/emu && .venv/bin/python centred_text_pair.py --exe "$D2_GAME_EXE" --mutation-check` | not compared |
 
 `FUN_0045fbc0` (0x45fbc0..0x45fc5b, 155 bytes, 44 instructions, read 2026-12-05)
 is run by `tools/emu/frame_pair_draw.py`, which hooks `0x681ef0` with 0 stack
@@ -37,3 +38,24 @@ a sibling's count, the other picked global, a dropped buffer store, a sign or a
 global read the wrong way in `y`, the sibling's `+0x1bc` on both draws, a wrong
 alpha, draw type or palette word, the wrong call's answer, a dropped stack word,
 a wrong ESP - and prints one `caught` line per defect it plants.
+
+`FUN_0045fc60` (0x45fc60..0x45fd13, 180 bytes, 53 instructions, read 2026-12-05)
+is run by `tools/emu/centred_text_pair.py`, which hooks `set_font` `FUN_00502ef0`
+and the string getter `0x524a30` with 0 stack words, `0x408f20` with 0 and
+`centered_glyph_draw` `FUN_004a7080` with the 3 its `ret 0xc` pops, records the
+return address each call comes from together with the registers and words it is
+entered with, and answers a distinct word per call. It compares those four call
+logs, the 0x80 bytes from entry ESP - 0x40 to entry ESP + 0x40 (planted as a
+sentinel pattern, so the last glyph draw's return address, its `DAT_007a2858 +
+0x1c4` word, the second string and the 0 of the `PUSH 0` at 0x45fcb1, the saved
+`EDI` and `ESI` and the return address are each watched), EAX (the answer of the
+tail `set_font`), ESI, EDI and EBP, the ESP the tail `JMP` leaves and the three
+globals as they stand after the call. The fixed cases answer 0 and 1 to
+`0x408f20` and run `DAT_0071146c`, `DAT_007a2858` and `DAT_007a285c` over 0, 1
+and the ends of the dword, so the halved width takes the negative and the positive
+side of the `CDQ`; the random cases answer 0 to `0x408f20` half of the time, so
+both string ids are reached. `--mutation-check` plants one defect at a time in the
+model - a dropped sign fix, a logical shift, the sibling's 0x80, the two colours
+swapped, an inverted expansion test, the sibling's string id, the wrong call's
+string, a wrong `+0x1c4` offset, a dropped restore of the font, a dropped stack
+word, a wrong ESP - and prints one `caught` line per defect it plants.
