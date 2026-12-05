@@ -5026,9 +5026,10 @@ then the item itself is freed through `FUN_00555600`. With a non-null ECX the ne
 there and the list is untouched; otherwise the record is pushed at the head of the node's item list
 (`node+8`, record `+0` = old head).
 
-Callers: only the tail of `FUN_00542e10` (`00542e30`'s item branch, game-calls.tsv). d2d: no port (no
-inactive-unit list in d2d; `git grep` of `components/` `apps/` finds none). Not traced: the byte layout
-`FUN_006313e0` writes, the `FUN_00558a10` formula, and which caller passes a non-null ECX (none found).
+Callers: only the tail of `FUN_00542e10` (`00542e30`'s item branch, game-calls.tsv). d2d: the record's
+deadline only, as an item's fresh deadline when its room is released (`World::ground_expiry_frame`;
+items-lifecycle.md "Ground items' time", which also has the `FUN_00558a10` formula); no inactive-unit list.
+Not traced: the byte layout `FUN_006313e0` writes, and which caller passes a non-null ECX (none found).
 
 Re-check: `python3 tools/ghidra/fn.py 00541b10`; disassemble `00541b19`..`00541c4c`.
 
@@ -5080,7 +5081,8 @@ walks the item chain (`node+8`, record `+0` next) and frees each record whose de
 **less than** the game frame `game+0xa8` (`CMP [EBX+0xa8], EAX; JLE` skips otherwise, `00542af9`), unlinking it from
 the chain first and freeing it with line `0x723`. A zero timer is skipped. Caller: `FUN_0052d310`
 (game-calls.tsv), which runs it (after `FUN_00558b90`) for acts `0..4` whenever `game+0xa8 % 0x5dc == 0`
-(every 1,500 frames; `tools/emu/server_loop_helpers.py`). d2d: no port.
+(every 1,500 frames; `tools/emu/server_loop_helpers.py`). d2d: `rules::asleep_due`, the test for an item
+kept while its room is gone (items-lifecycle.md "Ground items' time"; `tools/emu/ground_expiry.py` fn 4).
 
 Re-check: `python3 tools/ghidra/fn.py 00542ac0`; disassemble `00542af0`..`00542b25`.
 
