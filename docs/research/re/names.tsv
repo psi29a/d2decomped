@@ -1987,6 +1987,7 @@ address	name	evidence
 005ae520	missile_do_burn_footprint	missile do 5 (data ref 0x73c77c): stamps 0x40 on its footprint (FUN_0064ea00), steps its animation frame by range left, then FUN_005ae1f0 (missiles.md "Standing missiles")
 005b0d70	ai_params_set	Fastcall: +0x14, +0x18, +0x1c = the three values, each skipped when -0x29a. Callers d2d_pet_variant, FUN_005ca910, FUN_005d8570 (unnamed-frontier.md)
 005b1a20	targets_free	Fastcall (game, unit): for a player or monster whose +0xd0 isn't 0xb, frees the target list at game +0x10f8 + (its +0xd0) * 4 (line 0xe8), setting each listed unit's +0xd0 to 0xb. Callers the unit removal ... (game-frontier.md)
+005b1bc0	bucketed_entry_node_find	Fastcall (ECX entry with +0 in {0,1} and +0xd0 a bucket index, EDX structure with list heads at +0x10f8): first node of that bucket's forward list (next +8) whose dword +0 equals ECX, else 0. Caller FUN_005b1c00 ORs/ANDs bits into the node's +4. No other caller found (measured 2026-12-05)
 005b30e0	quest_callback_pack	pack registers and seven stack arguments into callback record for FUN_005b2a00
 005b3750	act4_opening_alert	NPC 0x16f and word 0x18 bit 0 gate the low-byte result
 005b43f0	izual_search_gate	quest 0x16 data gate and player iteration
