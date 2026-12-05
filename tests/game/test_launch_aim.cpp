@@ -8,6 +8,7 @@
 
 #include <character.hpp>
 #include <character_store.hpp>
+#include <d2s_items.hpp>
 #include <fight.hpp>
 #include <gamedata.hpp>
 #include <gamedata_load.hpp>
@@ -27,6 +28,7 @@
 #include <filesystem>
 #include <memory>
 #include <string_view>
+#include <utility>
 
 using namespace d2d::game;
 

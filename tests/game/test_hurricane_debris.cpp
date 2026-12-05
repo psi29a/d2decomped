@@ -30,6 +30,7 @@
 #include <filesystem>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 using namespace d2d::game;
@@ -106,10 +107,10 @@ int main() try {
         for (const auto* piece : made) {
             const auto spot = std::size_t(expect(8));
             const std::size_t row = kRow[std::size_t(expect(3))];
-            const int z = expect(height);
+            const int height_drawn = expect(height);
             assert(piece->info->name == hurricane.clt_missile_abc[row]);
             assert(int(std::floor(piece->x * 5)) == centre_x + kRoundX[spot] && int(std::floor(piece->y * 5)) == centre_y + kRoundY[spot]);
-            assert(piece->motion_z == -z && piece->visual_only && !piece->seed);
+            assert(piece->motion_z == -height_drawn && piece->visual_only && !piece->seed);
         }
         assert(rig.world->fight.spawning.game.low == game_seed.low && rig.world->fight.spawning.game.high == game_seed.high);   // no game draw
         // Going round: 8 frames on, each first-frame piece still stands within 3 subtiles of the 7-subtile circle
