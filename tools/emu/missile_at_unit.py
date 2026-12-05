@@ -1,20 +1,21 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""FUN_0046ba90 and FUN_0046bb10 on game.exe 1.14d, against a model written from
-their disassembly.
+"""FUN_0046ba90, FUN_0046bb10 and FUN_0046bb90 on game.exe 1.14d, against a
+model written from their disassembly.
 
 Run: cd tools/emu && .venv/bin/python missile_at_unit.py --exe /path/to/game.exe --mutation-check
 (no shebang; the sha256 of the exe is checked)
 
 # gaps-runs: FUN_0046ba90
 # gaps-runs: FUN_0046bb10
+# gaps-runs: FUN_0046bb90
 
 A client missile from a unit's two position words. One row of `SPECS` per traced
 function: its address, its names.tsv name and the missile id it puts in `EDX`. The
 bodies are the same shape and differ in that `EDX` constant, so the four call sites
 are kept as offsets from the first instruction; a row whose body differed would show
-up as a site the hooks do not record. `FUN_0046ba90` (0x46ba90..0x46bb08) and
-`FUN_0046bb10` (0x46bb10..0x46bb88) are 120 bytes and 52 instructions each,
-disassembled 2026-12-05:
+up as a site the hooks do not record. `FUN_0046ba90` (0x46ba90..0x46bb08),
+`FUN_0046bb10` (0x46bb10..0x46bb88) and `FUN_0046bb90` (0x46bb90..0x46bc08) are
+120 bytes and 52 instructions each, disassembled 2026-12-05:
 
     PUSH EBX; PUSH ESI; PUSH EDI
     ESI = ECX                     ; the unit
@@ -30,7 +31,7 @@ disassembled 2026-12-05:
         ESI = [ESI + 0x2c]
         ESI == 0, EAX = 0, else EAX = 0x6488c0(ESI)   ; path_get_x, pops 1
     PUSH 1; PUSH 0; PUSH EDI; PUSH EAX
-    EDX = the row's missile id    ; 0x15b for FUN_0046ba90, 0x161 for FUN_0046bb10
+    EDX = the row's missile id    ; 0x15b, 0x161 and 0x16b for the three rows
     ECX = EBX                     ; the client player, not the unit
     CALL 0x4cdb40                 ; the missile maker, ret 0x10
     POP EDI; POP ESI; POP EBX; RET
@@ -54,9 +55,9 @@ with the 0 stack words it pops, `0x648900` and `0x6488c0` with the 1 each pops a
 `0x4cdb40` with the 4 it pops; each answers one word of the case, distinct from
 the others, and records the return address it is entered with with the pointer, the
 arguments and `ECX`/`EDX` it is entered with. `--mutation-check` plants one defect
-at a time in the model, and one of those defects is the missile id of the other
+at a time in the model, and one of those defects is the missile id of another
 row, so a copy-paste of the wrong constant shows. `d2d` has no counterpart of
-these two functions.
+these three functions.
 """
 import argparse
 import hashlib
@@ -74,7 +75,8 @@ import emu
 SHA256 = "631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf"
 # (address, names.tsv name, the missile id the row puts in EDX)
 SPECS = ((0x46BA90, "client_missile_at_unit_15b", 0x15B),
-         (0x46BB10, "client_missile_at_unit_161", 0x161),)
+         (0x46BB10, "client_missile_at_unit_161", 0x161),
+         (0x46BB90, "client_missile_at_unit_16b", 0x16B),)
 CALL_OFFSETS = (0x05, 0x25, 0x51, 0x6F)   # the four CALLs, from the first instruction
 I_PLAYER, I_PATH_Y, I_PATH_X, I_MISSILE = range(4)
 MISSILE_ID = {spec[0]: spec[2] for spec in SPECS}
