@@ -53,7 +53,8 @@ int chill_cases() {
         int share = 0, elen = 0, cold_min = 0, cold_max = 0, cold_len = 0, srcdam = 0;
         using d2d::test::read_in;   // bounded so the shift and the SrcDam product stay in an int
         if (!read_in(fields, share, -(1 << 27), 1 << 27) || !read_in(fields, elen, -0x10000, 0x10000) || !read_in(fields, cold_min, -0x10000, 0x10000)
-            || !read_in(fields, cold_max, -0x10000, 0x10000) || !read_in(fields, cold_len, -0x10000, 0x10000) || !read_in(fields, srcdam, 1, 255)) {
+            || !read_in(fields, cold_max, -0x10000, 0x10000) || !read_in(fields, cold_len, -0x10000, 0x10000) || !read_in(fields, srcdam, 1, 255)
+            || cold_min != cold_max) {   // the oracle's cases draw nothing: min == max
             std::fprintf(stderr, "malformed case: %s\n", line.c_str());
             return 1;
         }
