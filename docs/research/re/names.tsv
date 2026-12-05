@@ -3056,5 +3056,6 @@ address	name	evidence
 006c9690	gdi_video_blit_rows	EAX rect (+8 x, +0xc bottom y), rows ECX, width arg: DAT_0098a278 through map DAT_0098a178 into DAT_007c9154, stride DAT_007c9138
 006c9710	gdi_video_open	kind s = _SmackOpen_12 (0xfe000, -1) into a W x H buffer, kind p = 0x1d4 x 0x3c picture via FUN_006c6a80 type 2; Src\gdiSmack.cpp line 0x78
 006c9900	gdi_video_frame	_SmackWait_4, palette to DAT_0098a178, _SmackDoFrame_4, close at frame (+0x374) == count (+0xc), then FUN_006c9690; Src/gdiSmack.cpp slot +0x44
+006c99f6	table_shift_xor_hash	fastcall (ECX data, EDX byte count): seeds h at -1 then per byte h = (h >> 8) ^ T[b ^ (h & 0xff)] with the 256-entry dword table at DAT_006fd3e8; returns ~h. A zero count raises the diagnostic/exit idiom (assert line 0x40, the empty string at DAT_006cc837, exit -1). Sole caller FUN_00531e30 stores the result as a checksum at client +0x18c per net-join.md. Measured 2026-12-05.
 006c9a38	str_len	strlen. Callers d2d_units_ds1_units and one more (unnamed-frontier.md)
 006ca700	log_lock_init	The log lock 0x75e838 and an atexit. Callers FUN_00681c95, FUN_006ca740 (unnamed-frontier.md)
