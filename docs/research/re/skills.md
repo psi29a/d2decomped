@@ -1962,7 +1962,10 @@ at row 10, two rows on (`Fight::press_open`, `inferno_client_start`).
   calc1 (FUN_0056bd10), calc2 hops. **73** (FUN_005d0040, Blessed Hammer):
   path type 14 (FUN_00648cf0), +50 % magic damage (stats 52 / 53) against
   the undead (FUN_006461d0). **80** (FUN_005d0670, Fist of the Heavens):
-  its delay missile on the target. **117** (FUN_005c7160, Firestorm):
+  its delay missile on the target (FUN_0064a710 / FUN_0064a760 its type
+  and id), and the skill's srvoverlay (+0x4e, handofgod) on the target as a
+  one-shot when the row is in Overlay.txt (0x5d0734..0x5d0752,
+  FUN_00621e40; `tests/game/test_foh_overlay.cpp`). **117** (FUN_005c7160, Firestorm):
   calc1 makers, all but the first wandering. **118** (FUN_005c72f0,
   Twister / Tornado): calc1 of them (FUN_005c7040). **123** (FUN_005c8080,
   Volcano): at the point. **43** (FUN_005d5d70 -> FUN_005d5bf0, Shock
