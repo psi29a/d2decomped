@@ -1922,7 +1922,13 @@ at row 10, two rows on (`Fight::press_open`, `inferno_client_start`).
   the arrow row's SHitCalc1 (+0x88) frames (0x8000), burning its own row
   (immolationfire: + Fire Arrow x 5 %).
   **13** (FUN_005aa8b0, Glacial Spike): the damage within sHitPar1 (else
-  aurarange), frozen sHitPar2 (else auralen) frames (FUN_005a8f20). **20**
+  aurarange), its length sHitPar2 (else auralen, no floor) put on only
+  over 0 (0x5aaa27) and only where the missile's EType picks
+  (FUN_005a8f20 through FUN_0064b0c0, row +0xe4): cold +0x30, pois +0x2c,
+  stun +0x44, burn +0x18, frze +0x34 (the freeze), none for another. Of
+  the three 1.14d hit-13 rows, glacialspike and monglacialspike are frze;
+  hellmeteordown (the River of Flame's Hell Meteor, sHitPar2 1) is fire, so
+  it freezes nothing. tools/emu/hit_lengths.py; d2d `rules::hit_lengths`. **20**
   (FUN_005ab370, Lightning Fury): HitSubMissile1 at up to sHitPar2 (else
   calc1) units within sHitPar1 (else aurarange). **22** (FUN_005add20,
   Fist of the Heavens): the damage within aurarange of its target, then

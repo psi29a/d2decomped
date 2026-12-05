@@ -1638,7 +1638,7 @@ auto Fight::area(Missile& missile, float x, float y, int radius, std::uint32_t n
 // 1 (FUN_005a9a70) the skill's damage within sHitPar1 (else calc1)
 // subtiles; 3 (bomb on ground) within aurarange; 13 (FUN_005aa8b0,
 // Glacial Spike) within sHitPar1 (else aurarange), freezing sHitPar2
-// (else auralen) frames; 2 (FUN_005a9d80 -> FUN_005a9370) a ring of
+// (else auralen) frames when its EType is frze; 2 (FUN_005a9d80 -> FUN_005a9370) a ring of
 // HitSubMissile1 (Plague Javelin's clouds, the gas potions'); 4 / 36 / 51
 // (FUN_005b07a0, FUN_005abf70) HitSubMissile1 there (Exploding /
 // Freezing Arrow's blast, the traps on the ground); 9 (FUN_005aa250,
@@ -1678,7 +1678,16 @@ auto Fight::burst(Missile& missile, std::uint32_t now_ms, int struck) -> void {
         switch (missile_info.hit_func) {
             case 1: area(missile, missile.x, missile.y, radius(missile_info.hit_par1, skill->calc[0]), now_ms, 0, true); break;
             case 3: area(missile, missile.x, missile.y, radius(missile_info.hit_par1, skill->aurarange), now_ms); break;
-            case 13: area(missile, missile.x, missile.y, radius(missile_info.hit_par1, skill->aurarange), now_ms, radius(missile_info.hit_par2, skill->auralen), true); break;
+            case 13: {
+                // Its length (sHitPar2, else auralen with no floor, 0x5aa96d..0x5aa995) goes on only over 0, where
+                // the missile's EType puts it (FUN_005a8f20): Glacial Spike's frze freezes, the River of Flame's
+                // fire Hell Meteor takes none.
+                // ponytail: the cold / pois / stun / burn fields aren't carried; no 1.14d hit-13 row has those ETypes.
+                const int length = missile_info.hit_par2 > 0 ? missile_info.hit_par2 : calc(*skill, skill->auralen, missile.level);
+                const int freeze = length > 0 ? d2d::rules::hit_lengths(missile_info.elem_code, length).freeze : 0;
+                area(missile, missile.x, missile.y, radius(missile_info.hit_par1, skill->aurarange), now_ms, freeze, true);
+                break;
+            }
             case 4: case 36: case 51: if (sub) sub_at(missile.x, missile.y, 0, 0); break;
             case 26:
                 // Grim Ward's start (FUN_005ab8d0): one sub-missile on the spot, flags 0x8001, its
