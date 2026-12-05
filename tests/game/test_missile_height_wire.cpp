@@ -1,0 +1,40 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// test-links: game
+// A missile's height (Shot::motion_z: Hurricane's debris, rand(cltcalc2) up, FUN_004f1a30) crosses the
+// view codec. Every View goes through it, a local game's too (ClientSession::publish), so without it the
+// debris drew on the ground.
+
+#include <gamedata.hpp>
+#include <replication.hpp>
+#include <world.hpp>
+
+#include <cassert>
+#include <cstdio>
+#include <exception>
+
+using namespace d2d::game;
+
+int main() try {
+    GameData game_data;
+    auto& swoosh = game_data.missiles["hurricaneswoosh"];
+    swoosh.name = "hurricaneswoosh";
+    View sent;
+    sent.level = &game_data.town;
+    View::Shot lifted;
+    lifted.info = &swoosh; lifted.x = 10.5f; lifted.y = 20.25f; lifted.dir = 7; lifted.born = 1200; lifted.motion_z = -25; lifted.dies = 2400;
+    View::Shot grounded = lifted;
+    grounded.motion_z = 0;
+    sent.missiles = { lifted, grounded };
+
+    ViewEncoder encoder;
+    View received;
+    assert(apply_view(game_data, encode_view(game_data, sent, encoder), received));
+    assert(received.missiles.size() == 2);
+    assert(received.missiles[0].info == &swoosh && received.missiles[0].motion_z == -25 && received.missiles[0].dies == 2400);
+    assert(received.missiles[1].motion_z == 0 && received.missiles[1].dir == 7 && received.missiles[1].born == 1200);
+    std::printf("OK: a missile's height round-trips the view codec\n");
+    return 0;
+} catch (const std::exception& error) {
+    std::fprintf(stderr, "FAIL: %s\n", error.what());
+    return 1;
+}
