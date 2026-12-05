@@ -22,13 +22,21 @@ int main() try {
     d2d::rules::WarpFade fade;
     assert(fade.alpha(1000) == 0);
     fade.start(1000);
-    assert(fade.until == 1500);
+    assert(fade.active && fade.started == 1000);
     assert(fade.alpha(1000) == 0xff);
     assert(fade.alpha(1001) == 254);         // 499 * 255 / 500 = 254.49
     assert(fade.alpha(1250) == 127);
     assert(fade.alpha(1499) == 0);           // 255 / 500
-    assert(fade.alpha(1500) == 0 && fade.until == 1500);   // not past it yet
-    assert(fade.alpha(1501) == 0 && fade.until == 0);
+    assert(fade.alpha(1500) == 0 && fade.active);   // not past it yet
+    assert(fade.alpha(1501) == 0 && !fade.active);
+    // Started in the 500 ms before the 32-bit clock wraps: the same curve across the wrap.
+    d2d::rules::WarpFade wrapping;
+    wrapping.start(0xffffff00U);              // 256 ms before the wrap
+    assert(wrapping.alpha(0xffffff00U) == 0xff);
+    assert(wrapping.alpha(0xfffffffaU) == 127);   // 250 ms in
+    assert(wrapping.alpha(6) == 121);         // 262 ms in, past the wrap: 238 * 255 / 500
+    assert(wrapping.alpha(244) == 0 && wrapping.active);
+    assert(wrapping.alpha(245) == 0 && !wrapping.active);
 
     // FUN_005128b0's buckets.
     using d2d::rules::warp_fade_mode;

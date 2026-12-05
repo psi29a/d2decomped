@@ -16,20 +16,26 @@ namespace d2d::rules {
     return own_player && had_room && !warp_skill && flag != 0;
 }
 
-// The fade's clock (DAT_007c89cc): 500 ms from the start; 0 is off.
+// The fade's clock (DAT_007c89cc, game.exe's deadline now + 500; 0 is off). d2d keeps the start and
+// counts the time since it, so a start in the 500 ms before the 32-bit clock wraps still fades.
 struct WarpFade {
     static constexpr std::uint32_t kLength = 500;
-    std::uint32_t until = 0;
-    constexpr void start(std::uint32_t now_ms) { until = now_ms + kLength; }
+    std::uint32_t started = 0;
+    bool active = false;
+    constexpr void start(std::uint32_t now_ms) {
+        started = now_ms;
+        active = true;
+    }
     // The alpha byte drawn at `now_ms`, (left x 255) / 500; past the end the clock goes off and nothing
     // is drawn (0).
     [[nodiscard]] constexpr int alpha(std::uint32_t now_ms) {
-        if (until == 0) return 0;
-        if (until < now_ms) {
-            until = 0;
+        if (!active) return 0;
+        const std::uint32_t elapsed = now_ms - started;
+        if (elapsed > kLength) {
+            active = false;
             return 0;
         }
-        return int((until - now_ms) * 0xff / kLength);
+        return int((kLength - elapsed) * 0xff / kLength);
     }
 };
 
