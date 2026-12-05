@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // test-links: game
-// Charge's run cut short out of reach (FUN_005cf900 0x5cfa01..0x5cfac3), with made-up data: a pick FUN_00622c40 has
-// in reach becomes the target and the run stops for the attack frames (FUN_00571b70 at 0x5cfa0e); none ends the skill.
+// Charge's run cut short out of reach (FUN_005cf900 0x5cfa01..0x5cfac3), with made-up data: FUN_0056bd10 (flags 3,
+// radius 3) walks whole subtiles through FUN_0056b7e0 (Fight::foes_within, area_reach); a pick FUN_00622c40 has in
+// reach becomes the target and the run stops for the attack frames (FUN_00571b70 at 0x5cfa0e); none ends the skill.
 
 #include <ai/units.hpp>
 #include <character.hpp>
@@ -71,6 +72,16 @@ int main() try {
     auto& fight = world.fight;
     auto& actor = *world.actor;
     fight.enter(&open);
+
+    // The walk is whole subtiles: (10.10, 10.01) is subtile (50, 50), (10.10, 10.79) is (50, 53), 3 off though 3.9
+    // subtiles apart; (10.10, 10.80) is (50, 54), out.
+    actor.player.x = 10.10f;
+    actor.player.y = 10.01f;
+    fight.monsters = { make_foe(0x7001, 10.10f, 10.79f), make_foe(0x7002, 10.10f, 10.80f) };
+    const auto within = fight.foes_within(3);
+    assert(within.size() == 1 && within[0] == 0);
+    assert(fight.foes_within(0).empty());
+    std::puts("OK: FUN_0056bd10's walk for Charge and Strafe is whole subtiles");
 
     // A pick in reach: it becomes the target and the run stops, on to the attack frames.
     constexpr std::uint32_t kNow = 10000;
