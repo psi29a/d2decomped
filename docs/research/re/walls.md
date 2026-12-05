@@ -59,10 +59,92 @@ d2d: `wall_alpha` in `render_world`, over `Level::room_areas`
 
 ## Roofs
 
-Roofs never fade and aren't hidden by where the player stands: the roof
-draw (`FUN_004dea70`, after the walls and units) skips only tiles flagged 0x400 (alpha 0) or 8
-(hidden in the DS1: tile word bit 31); its timer that would set 8 (tile
-+0x24 bit 2) is never armed in 1.14d. A player under a roof stays under it.
+The roof draw (`FUN_004dea70`, after the walls and units) skips tiles
+flagged 0x400 (alpha 0) or 8 (hidden in the DS1: tile word bit 31). Roofs
+never fade for walls in front (`FUN_004dd7c0` lists orientation 15 apart,
+`FUN_004dd460`),
+but a preset's pop zones take them away while the player stands under
+them (next section).
+
+## Roofs pop (FUN_00667970, FUN_006671e0, FUN_00667060)
+
+LvlPrest **Pops** (record +0x38) and **PopPad** (+0x3c). For a preset with
+Pops, `FUN_00667970` (DRLG\Preset.cpp) scans every wall layer of its DS1,
+rows then columns, short of the last row and column. A wall of orientation
+10 or 11 with style 8..29 is a zone marker; the level never draws it (its
+word has bit 31). The first marker of a style starts a zone: preset +0x44
+the style, +0x48 the word's bits 8..15 (the DT1 roof style it hides), its
++0x50 entry (0x10 each) +0 / +4 the first corner. Each later marker of
+that style sets the entry's +8 / +0xc, the second corner, so the last one
+wins; a style seen once keeps (0, 0). `FUN_00666e00` makes each pair a
+rect from the preset's origin (+0x10 / +0x14): the lesser x and y, the
+width and height between them inclusive, and the id style / 4 − 1. The
+arrays are sized by Pops, which nothing checks against the DS1 (styles <
+8 are the warp slots, 30..33 the start and portal tiles: drlg.md).
+
+`FUN_006671e0` runs as the controlled player (`DAT_007a6a70`) moves:
+`FUN_004654c0` and `FUN_00460de0` call `FUN_0061acd0` (room1, x, y,
+whether its room changed), which passes room1 +0x10 (the room) in ECX, x
+in EDX, then y and that flag. In a preset room (+0x48 2), the player's
+zone is the first of the preset's (room +0x20 → +8; +0x40 the count, +0x4c
+the timers) whose rect in subtiles, {x × 5, y × 5, width × 5 + PopPad,
+height × 5 + PopPad}, holds the player (`FUN_0066b980`: right and bottom
+edges out); id 0 when none. Then, over the room's near list (+0x2c, +8),
+each preset room with its tiles up (+0x30), each zone of its preset:
+- a zone not the player's (another preset, or another id) whose timer is
+  set: `FUN_00667060` (style, 1), show, in that room, with now + 500;
+- a zone of the player's preset and id: `FUN_00667060` (style, 0), hide,
+  if its timer is 0 (now + 500), or again when the room changed (its
+  timer).
+If any of those ran, every near preset room's zones then take their
+timers: the player's now + 500, the rest 0. So two zones of one id hide
+their roofs together, and a zone shows its roofs again only once the
+player has left every zone of its id.
+
+`FUN_00667060` (the room in EBX, the zone's rect in ECX, the time in EDI)
+walks the room's wall array (room +0x54: +0x14, +0x18 of them; roofs and
+lower walls with the walls, not the shadows) and takes the tiles inside
+the zone's rect grown a tile each way ({x − 1, y − 1, width + 2, height +
+2}), each at its cell in the room plus the room's (+0x34 / +0x38):
+- a tile with flag 0x200 (the DS1 word's bit 26: `FUN_0066db20` sets
+  0x20c, so it starts hidden): hide (1) sets +0x24 bit 2 and its timer
+  +0x2c, and the walls' draws (`FUN_004df1c0`, the lower walls'
+  `FUN_004dedf0`; not the roofs') flag it 8 once the clock passes it;
+  show (0) clears bit 2 and flag 8. So it shows only while the player is
+  in the zone, and goes 500 ms after the player leaves;
+- any other tile without 0x100 (the word's bit 28, which sets 0x102) whose
+  DT1 style (`FUN_00604b90`, DT1 +0x18) is the zone's roof style: +0x24
+  bit 1 and an alpha from 0xff to 0 (hide) or 0 to 0xff (show), its end
+  time EDI less what the alpha has gone already (× 500 / 0xff).
+
+The draws step that alpha only on a 3D driver: on one below 4
+(`DAT_00712ccc`, `FUN_00477730`), the software path d2d draws, the roofs'
+(`FUN_004dea70`) and walls' (`FUN_004df1c0`) draws set the alpha to its
+end at once, and alpha 0 flags the tile 0x400, not drawn. So the roof
+pops out, and back, with no fade. The lower walls' draw never steps the
+alpha, so a lower wall never pops.
+
+Lut Gholein (Act 2 - Town, Pops 3, PopPad 0), LutN.ds1 and LutW.ds1 alike,
+wall layer 1:
+- the palace, markers 10 / 13 / 13 at (10, 27) and (13, 31): id 2, hides
+  roof style 13 (the dome, on wall layer 3);
+- its stairs, 10 / 12 / 13 at (17, 33) and (15, 35): id 2 too, also
+  hiding style 13, so the dome stays gone from the stairs to the throne;
+- the tavern, 10 / 8 / 8 at (24, 3) and (30, 9): id 1, roof style 8.
+The palace's inner walls (style 11 at (10..13, 28..31), wall layer 0) have
+bit 26: they show only from inside. Checked live (2026-12-05, a read-only
+probe of game.exe's tile lists): standing on the stairs, every
+dome tile in view (32) was still in the roof list with flags 0x10401,
+target alpha 0 and its timer set; walking out, they came back.
+
+Other LvlPrest rows with Pops: Act 1 - Cottages 1..3, Tower 1, Jail Theme
+SE; Act 3 - Town, the Slums, Burbs and Metro rows, Burbs Temple, Burbs
+Waypoint, MetroTemple, Bridge, Travincal NW..SE; Act 4 - Fortress, Bridge
+1, Diablo Entry; Act 5 - Town, Barricade Building, Temple Entrance. Most
+have PopPad −4 (Act 4 - Fortress −5; Tower 1, Jail Theme SE, Act 3 - Town
+and Act 4 - Bridge 1 0).
+
+d2d has no pop zones yet: it draws every roof whole.
 
 On screen, walls (upper and lower) stand 16 px higher than a floor's
 frame would put them: measured live against game.exe in Lut Gholein
