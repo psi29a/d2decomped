@@ -15,6 +15,7 @@
 #include <gamedata.hpp>
 #include <level.hpp>
 #include <sequences.hpp>
+#include <skills.hpp>
 #include <test_data.hpp>
 #include <world.hpp>
 
@@ -134,6 +135,19 @@ int main() try {
     fight.charge_do(kNow + 40, false);
     assert(fight.seq_at(kNow + 40) == 7 && actor.pmode_until == kNow + 40 + 8 * 40 && actor.charge_next_do == 0 && !untouched(0));
     std::puts("OK: Charge strikes a frame after it reaches, then plays its attack from row 7");
+
+    // A charged player gone (hero_of finds none): its arrival is the path's end too, so the skill ends a frame on.
+    auto& charge = test.skill(107, "Charge");
+    charge.srvdofunc = d2d::rules::ServerDoFunction::kCharge;
+    run(20.f, 20.f);
+    actor.swing_skill = charge.id;
+    actor.attack_mon = -1;
+    actor.attack_player = 0x7777;
+    actor.smove = { 10.3f, 10.f, 5.f, true, false };
+    fight.skill_step(kNow, 0.04f);
+    assert(!actor.seq_loop && !actor.smove.active && actor.pmode_until == kNow + 40 && actor.charge_next_do == 0);
+    std::puts("OK: a Charge whose target left ends at its path's end");
+
     return 0;
 } catch (const std::exception& error) {
     std::printf("test_charge_run_end: %s\n", error.what());
