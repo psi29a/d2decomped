@@ -4,7 +4,7 @@
 // game.exe's FUN_005c2ff0: `--paladin-raise-hit` reads its cases (`type class max_life`) and prints each with
 // `| applied reduce physical total` (rules::raise_self_hit_fine; no reduction). Without arguments: a few typed-in
 // numbers and, with the game data, a Paladin's Raise Skeleton on a zombie's corpse through Fight::summon (a
-// Necromancer's costs nothing).
+// Necromancer's costs nothing), whose record then rolls his get-hit in Fight::hurt_side (FUN_0057cee0, flag 4).
 
 #include <case_input.hpp>
 #include <character.hpp>
@@ -21,6 +21,7 @@
 #include <world.hpp>
 
 #include <algorithm>
+#include <array>
 #include <cassert>
 #include <cstdint>
 #include <cstdio>
@@ -86,7 +87,35 @@ std::int64_t raised_by(const GameData& data, int cls) {
     const auto& raise = *data.skills.get(data.skills.by_name.at("Raise Skeleton"));
     world->fight.summon(raise, 1, corpse.unit.x, corpse.unit.y, 1000);
     assert(world->fight.monsters[0].corpse_used);
-    return actor->self_hurt;
+    const std::int64_t hurt = actor->self_hurt;
+    assert(actor->self_struck.size() == (hurt > 0 ? 1U : 0U));
+    // Its record carries result flag 4 (FUN_005c2ff0 -> FUN_0057cee0): the frame's damage pass rolls the
+    // Paladin's get-hit on it (FUN_0057cb00, hit class 0, his own seed), max life / 8 being 75 % at that class.
+    // Played over a run of seeds, each frame's outcome is the roll's, and both come up.
+    int get_hits = 0, rolls = 0;
+    for (int frame = 0; frame < 64 && hurt > 0; ++frame) {
+        if (frame > 0) {
+            actor->self_hurt = 0;
+            actor->character.stats.values[d2d::d2s::kLife] = 400 << 8;
+            corpse.corpse_used = false;
+            world->fight.summon(raise, 1, corpse.unit.x, corpse.unit.y, 1000);
+        }
+        auto seed = actor->seed;
+        const bool want = d2d::rules::get_hit(400 << 8, 50 << 8, 0, false, seed);
+        actor->pmode = -1;
+        auto side = std::array{ world->fight.player_foe(1000), world->fight.merc_foe(1000) };
+        world->fight.hurt_side(side, 1000);
+        assert(actor->self_struck.empty() && actor->character.stats.values[d2d::d2s::kLife] == 350 << 8);
+        assert((actor->pmode == kModeGH) == want);
+        get_hits += want ? 1 : 0;
+        ++rolls;
+        actor->seed(2);                                          // on to another roll
+    }
+    if (rolls > 0) {
+        assert(get_hits > 0 && get_hits < rolls);
+        std::printf("OK: the Paladin's raise rolled %d get-hits in %d frames (FUN_0057cb00, hit class 0)\n", get_hits, rolls);
+    }
+    return hurt;
 }
 
 int checks(const GameData* data) {

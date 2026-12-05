@@ -268,6 +268,9 @@ struct Fight {
         int   struck_class = 0;               // the last hit on the player's hit class (unit +0xb0): its impact on GH / DT
         int   shown_class = 0;                // the hit class the client last had, any landed hit's (GH or S->C 0x0c): its block sound
         std::int64_t self_hurt = 0;            // life (256ths) the player's own skills cost (Sacrifice), taken with the monsters' hits
+        // The totals (256ths) of this frame's own records that roll a get-hit (result flag 4, hit class 0, no attacker):
+        // a Paladin's raise or revive (FUN_005c2ff0 -> FUN_0057cee0). Their life is in self_hurt.
+        std::vector<int> self_struck;
         // Who last hurt the player (FUN_0057cee0's attacker; kind 1 a monster, id its Monster::id;
         // 2 an object, id its Objects.txt row; -1 none), and so who killed them (FUN_00580ec0's
         // killer, the slain message FUN_0054d8a0 names).
