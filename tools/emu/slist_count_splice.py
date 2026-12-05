@@ -194,7 +194,7 @@ class Rig:
             machine.w32(SP_INIT + offset, SENTINEL)
         machine.call(FUNC, 0 if case["a1"] is None else record(self.arena, case["a1"]),
                      ecx=self.arena + OBJ, limit=CALL_LIMIT,
-                     regs=dict(zip(("ebx", "esi", "edi"), SAVED)))
+                     regs=dict(zip(("ebx", "esi", "edi"), SAVED, strict=True)))
         return {
             "arena": bytes(machine.read(self.arena, ARENA)),
             "low": bytes(machine.read(SCRATCH_LOW, SCRATCH_LOW_SIZE)),

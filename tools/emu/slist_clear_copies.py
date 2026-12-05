@@ -161,7 +161,7 @@ def layout(base, case):
     mem.put(term, nodes[-1] if nodes else term)          # the terminator's previous link
     mem.put(term + 4, nodes[0] if nodes else resolve(tail, term, term))
     if head is not None:
-        mem.put(base + OFF_FIRST, head)
+        mem.put(base + OFF_LIST + OFF_FIRST, head)
         if head in BOGUS:                                # the drain runs on that word itself
             mem.put(head, term)
             mem.put(head + 4, 0)
@@ -187,7 +187,7 @@ class Rig:
         for offset in range(0, 64, 4):              # the caller's words above the frame
             machine.w32(SP_INIT + offset, SENTINEL)
         machine.call(func, ecx=self.arena + OFF_LIST, limit=CALL_LIMIT,
-                     regs=dict(zip(("esi", "edi"), SAVED)))
+                     regs=dict(zip(("esi", "edi"), SAVED, strict=True)))
         return {
             "arena": bytes(machine.read(self.arena, ARENA)),
             "low": bytes(machine.read(SCRATCH_LOW, SCRATCH_LOW_SIZE)),

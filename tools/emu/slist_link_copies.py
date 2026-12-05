@@ -67,8 +67,10 @@ own code.  The observables are the whole 0x600-byte arena, both scratch pages
 0x80000000 and 0xffffffff can run), the returned EAX, the ESP the frame and the
 `ret 0xc` leave behind, the three saved registers and the caller's words above
 the frame.  `--mutation-check` plants one defect at a time in the model; the
-unlink's own `MOV [EAX+0x4],0x0` is not one of them, because the second phase
-writes the node's `+4` on either arm, so no case can show that store.
+unlink's two zero stores (`MOV [EAX],0x0` and `MOV [EAX+0x4],0x0`) are one
+mutant, `node_not_zeroed`, and the `+4` store has none of its own.  A case can
+still show that store: in the aliased case the after arm reads the anchor's `+4`
+once the unlink has cleared it and writes that value to the node's `+4`.
 
 `d2d` has no counterpart of this function.
 """
@@ -230,7 +232,7 @@ class Rig:
         machine.call(func, self.arena + OFF_NODE if from_arg else 0, mode,
                      self.arena + OFF_ANCHOR if from_anchor else 0,
                      ecx=self.arena + OFF_LIST, limit=CALL_LIMIT,
-                     regs=dict(zip(("ebx", "esi", "edi"), SAVED)))
+                     regs=dict(zip(("ebx", "esi", "edi"), SAVED, strict=True)))
         return {
             "arena": bytes(machine.read(self.arena, ARENA)),
             "low": bytes(machine.read(SCRATCH_LOW, SCRATCH_LOW_SIZE)),

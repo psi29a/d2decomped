@@ -105,7 +105,7 @@ class Rig:
             machine.w32(SP_INIT + offset, SENTINEL)
         machine.call(func, slot if case[0] else 0, ecx=self.arena + OFF_LIST,
                      limit=CALL_LIMIT,
-                     regs=dict(zip(("ebx", "esi", "edi"), SAVED)))
+                     regs=dict(zip(("ebx", "esi", "edi"), SAVED, strict=True)))
         return {
             "image": bytes(machine.read(self.arena, ARENA)),
             "scratch": tuple(machine.r32(address) for address in SCRATCH_ADDRS),
