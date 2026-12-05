@@ -1,13 +1,13 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""FUN_0045fc60, FUN_0045fd80 and FUN_0045ffc0 on game.exe 1.14d, against
-models written from their disassembly.
+"""FUN_0045fc60, FUN_0045fd80, FUN_0045ffc0 and FUN_004600f0 on game.exe 1.14d,
+against models written from their disassembly.
 
 Run: cd tools/emu && .venv/bin/python centred_text_pair.py --exe /path/to/game.exe --mutation-check
 (no shebang; the sha256 of the exe is checked)
 
-# gaps-runs: FUN_0045fc60 FUN_0045fd80 FUN_0045ffc0
+# gaps-runs: FUN_0045fc60 FUN_0045fd80 FUN_0045ffc0 FUN_004600f0
 
-Three front-end text helpers of one family: both take no argument, save `ESI`
+Four front-end text helpers of one family: they take no argument, save `ESI`
 (the font id that `set_font` `FUN_00502ef0` answered for `set_font(1)`), ask the
 TBL string getter `0x524a30` for a string, hand it to `centered_glyph_draw`
 `FUN_004a7080` with a stack word, that string and 0, and end on the tail `JMP`
@@ -70,6 +70,26 @@ so `0x408f20` is not called, and the zero arm's string id is `0x1432` where
 `FUN_0045fc60` uses `0x1431`. The `JZ` at 0x460016 and the fall-through both
 reach the `PUSH 0` at 0x46001d, so the second string has one call site.
 
+`FUN_004600f0` (0x4600f0..0x460162, 115 bytes, 29 instructions), disassembled
+2026-12-05:
+
+    PUSH ESI; MOV ECX,1; CALL 0x502ef0                  set_font(1) -> the old font
+    PUSH 0; MOV ECX,0x13ee; MOV ESI,EAX; CALL 0x524a30  the TBL string 0x13ee
+    PUSH EAX; MOV EAX,[0x7a2858]; LEA ECX,[EAX+0x12e]; MOV EDX,0x136; SUB EDX,[0x7a285c]
+    PUSH ECX; LEA ECX,[EAX+0xce]; CALL 0x4a7080
+    PUSH 0; MOV ECX,0x13ef; CALL 0x524a30               the TBL string 0x13ef
+    PUSH EAX; MOV EAX,[0x7a2858]; LEA EDX,[EAX+0x1b2]; PUSH EDX
+    MOV EDX,0x136; SUB EDX,[0x7a285c]; LEA ECX,[EAX+0x152]; CALL 0x4a7080
+    MOV ECX,ESI; POP ESI; JMP 0x502ef0                  set_font(the old font)
+
+`FUN_004600f0` is the two-draw shape with no halved width and no pick: the left x
+is `DAT_007a2858 + 0xce` then `+ 0x152`, the stack word is `DAT_007a2858 + 0x12e`
+then `+ 0x1b2`, the colour is `0x136 - DAT_007a285c` on both draws, and the two
+strings are the consecutive ids `0x13ee` and `0x13ef`. `DAT_0071146c` is not read
+and `0x408f20` is not called. Each draw pushes its own `PUSH 0`, at the slot
+`entry ESP - 8` both times, and the second draw's three words land on the first
+draw's slots.
+
 Both glyph draws go to `centered_glyph_draw` `FUN_004a7080`, which ends on
 `RET 0xc` and so pops its three words: the stack word, the TBL string and 0
 (client-frontier.md). In `FUN_0045fc60` the stack word is `DAT_007a2858 + 0x1c4`
@@ -93,12 +113,15 @@ at -0x8 and -0x4 and the return address at the entry ESP. In `FUN_0045fd80` the 
 address at -0x14 with its `DAT_007a2858 + 0x170` word, the string and the 0 of
 the `PUSH 0` at 0x45fd8b, then the saved `ESI` at -0x4 and the return address at
 the entry ESP; a sentinel elsewhere proves nothing is written above the entry ESP
-or below -0x18. The registers kept are `ESI` (pushed and popped), `EDI` (pushed
+or below -0x18. In `FUN_004600f0` the same slots hold the second glyph draw's
+return address at -0x14 with its `DAT_007a2858 + 0x1b2` word, the second string
+and the 0 of the `PUSH 0` at 0x46012c, then the saved `ESI` at -0x4 and the
+return address at the entry ESP. The registers kept are `ESI` (pushed and popped), `EDI` (pushed
 and popped by `FUN_0045fc60` and `FUN_0045ffc0`, not touched by `FUN_0045fd80`),
 `EBP` (not touched by the three) and `EAX`, the answer of the tail `set_font`. The tail `JMP` leaves
 the ESP the entry ESP + 4. The globals are read, not written, and are checked
 after the call and before they are restored. `--mutation-check` plants one defect
-at a time in the model. `d2d` has no counterpart of either function.
+at a time in the model. `d2d` has no counterpart of these functions.
 """
 import argparse
 import hashlib
@@ -175,6 +198,17 @@ S_STRING_ID = 0x13EE
 S_COLOUR = 0x136
 S_X_OFFSET = 0x110
 S_WORD_OFFSET = 0x170
+# FUN_004600f0: two draws, no halving and no pick, the same 0x136 colour twice
+T_STRING1 = 0x13EE
+T_STRING2 = 0x13EF
+T_COLOUR = 0x136
+T_X_OFFSETS = (0xCE, 0x152)
+T_WORD_OFFSETS = (0x12E, 0x1B2)
+T_SITE_FONT = 0x4600FB
+T_SITE_STRING1 = 0x460109
+T_SITE_GLYPH1 = 0x46012C
+T_SITE_STRING2 = 0x460138
+T_SITE_GLYPH2 = 0x46015B
 # the ends of the dword for the globals
 ENDS = (0, 1, 0x7FFFFFFF, 0x80000000, 0xFFFFFFFF)
 # (width, base, top, the answer of the expansion check)
@@ -638,6 +672,110 @@ def flag_plan(case, answers, mutation=None):
     }
 
 
+def text_pair_plan(case, answers, mutation=None):
+    """What FUN_004600f0 should do and leave behind."""
+    base, top = case
+    x = ((base + T_X_OFFSETS[0]) & 0xFFFFFFFF, (base + T_X_OFFSETS[1]) & 0xFFFFFFFF)
+    words = ((base + T_WORD_OFFSETS[0]) & 0xFFFFFFFF,
+             (base + T_WORD_OFFSETS[1]) & 0xFFFFFFFF)
+    if mutation == "x_words_swapped":
+        x = (x[1], x[0])                                 # bug: the two LEAs swapped
+    elif mutation == "x_no_offset":
+        x = (base, base)                                 # bug: the LEA offsets dropped
+    elif mutation == "x_offset_sibling":
+        x = ((base + S_X_OFFSET) & 0xFFFFFFFF,) * 2      # bug: the sibling's offset
+    if mutation == "word_words_swapped":
+        words = (words[1], words[0])                     # bug: the two LEAs swapped
+    elif mutation == "word_no_offset":
+        words = (base, base)                             # bug: the LEA offsets dropped
+    elif mutation == "word_offset_sibling":
+        words = ((base + S_WORD_OFFSET) & 0xFFFFFFFF,) * 2   # bug: the sibling's offset
+    colour = (T_COLOUR - top) & 0xFFFFFFFF
+    if mutation == "colour_no_top":
+        colour = T_COLOUR                                # bug: the global not read
+    elif mutation == "colour_sign_dropped":
+        colour = (T_COLOUR + top) & 0xFFFFFFFF           # bug: the SUB read as an ADD
+    elif mutation == "colour_from_base":
+        colour = (T_COLOUR - base) & 0xFFFFFFFF          # bug: the wrong global
+    elif mutation == "colour_sibling":
+        colour = (COLOURS[0] - top) & 0xFFFFFFFF         # bug: the sibling's colour
+    if mutation == "string_id_sibling":
+        ids = (STRING_IDS[0], T_STRING2)                 # bug: the sibling's first id
+    elif mutation == "string_id_pick":
+        ids = (F_PICK_ID, T_STRING2)                     # bug: the sibling's pick id
+    elif mutation == "string_id_second_first":
+        ids = (T_STRING1, T_STRING1)                     # bug: the second call's id
+    else:
+        ids = (T_STRING1, T_STRING2)
+    text1, text2 = answers[2], answers[3]
+    if mutation == "string_answers_swapped":
+        text1, text2 = text2, text1                      # bug: the wrong call's word
+    draws = ((T_SITE_GLYPH1, x[0], colour, words[0], text1, 0),
+             (T_SITE_GLYPH2, x[1], colour, words[1], text2, 0))
+    if mutation == "glyph_site_sibling":
+        draws = (draws[0], (SITE_GLYPH1,) + draws[1][1:])    # bug: the sibling's site
+    elif mutation == "final_word_one":
+        draws = (draws[0], draws[1][:5] + (1,))          # bug: the last word not 0
+    elif mutation == "colour_second_sibling":
+        draws = (draws[0], draws[1][:2] + ((COLOURS[1] - top) & 0xFFFFFFFF,)
+                 + draws[1][3:])                         # bug: the sibling's colour
+    elif mutation == "draw_call_dropped":
+        draws = (draws[0],)                              # bug: no second draw
+    expansions = ()                                      # 0x408f20 is not called here
+    if mutation == "expansion_call_predicted":
+        expansions = (SITE_EXPANSION,)                   # bug: a call that is not made
+    old = answers[0]
+    fonts = ((T_SITE_FONT, ENTRY_ESP - 8, S_FONT_ID),
+             (emu.RET_MAGIC, ENTRY_ESP, old))
+    if mutation == "font_id_zero":
+        fonts = ((T_SITE_FONT, ENTRY_ESP - 8, 0), fonts[1])   # bug: set_font(0)
+    elif mutation == "font_restore_zero":
+        fonts = (fonts[0], (emu.RET_MAGIC, ENTRY_ESP, 0))     # bug: the old id lost
+    elif mutation == "font_restore_from_string":
+        fonts = (fonts[0], (emu.RET_MAGIC, ENTRY_ESP, text1))  # bug: another word
+    elif mutation == "tail_call_dropped":
+        fonts = (fonts[0],)                              # bug: no restore at all
+    elif mutation == "font_site_sibling":
+        fonts = ((SITE_FONT, ENTRY_ESP - 8, S_FONT_ID), fonts[1])
+    frame_words = [SENTINEL] * FRAME_WORDS
+    frame_words[S_I_SITE] = SENTINEL if mutation == "site_dropped" else T_SITE_GLYPH2
+    frame_words[S_I_WORD] = SENTINEL if mutation == "word_dropped" else words[1]
+    frame_words[S_I_TEXT] = SENTINEL if mutation == "text_dropped" else text2
+    frame_words[S_I_ZERO] = SENTINEL if mutation == "push_zero_dropped" else 0
+    frame_words[S_I_ESI] = SENTINEL if mutation == "esi_not_stored" else SAVED_ESI
+    frame_words[S_I_RET] = emu.RET_MAGIC
+    if mutation == "call_sites_empty":
+        draws, strings = (), ()                          # bug: no call predicted
+    else:
+        strings = ((T_SITE_STRING1, ids[0]), (T_SITE_STRING2, ids[1]))
+        if mutation == "string_site_sibling":
+            strings = (strings[0], (SITE_STRING1, ids[1]))    # bug: the sibling's site
+        elif mutation == "string_call_dropped":
+            strings = (strings[0],)                      # bug: no second string
+    eax = answers[1]
+    if mutation == "returned_zero":
+        eax = 0                                          # bug: EAX cleared
+    elif mutation == "returned_font":
+        eax = old                                        # bug: the old font id
+    elif mutation == "returned_string":
+        eax = text1                                      # bug: another call's word
+    elif mutation == "returned_incoming":
+        eax = IN_EAX                                     # bug: EAX left alone
+    return {
+        "frame": struct.pack("<%dI" % FRAME_WORDS, *frame_words),
+        "fonts": fonts,
+        "strings": strings,
+        "draws": draws,
+        "expansions": expansions,
+        "left": (base, top),
+        "esp": ENTRY_ESP + (8 if mutation == "esp_tail_cleans" else 4),
+        "eax": eax,
+        "esi": 0 if mutation == "esi_not_restored" else SAVED_ESI,
+        "edi": 0 if mutation == "edi_touched" else SAVED_EDI,
+        "ebp": 0 if mutation == "ebp_touched" else SAVED_EBP,
+    }
+
+
 FLAG_MUTATIONS = (
     "x_sign_fix_dropped", "x_shift_logical", "x_no_shift", "x_offset_zero",
     "x_offset_sibling", "colour_no_top", "colour_sign_dropped",
@@ -662,6 +800,19 @@ PAIR_MUTATIONS = (
     "returned_incoming", "esi_not_restored", "edi_not_restored", "ebp_clobbered",
     "esp_tail_cleans", "call_sites_empty",
 )
+TEXT_PAIR_MUTATIONS = (
+    "x_words_swapped", "x_no_offset", "x_offset_sibling", "word_words_swapped",
+    "word_no_offset", "word_offset_sibling", "colour_no_top", "colour_sign_dropped",
+    "colour_from_base", "colour_sibling", "colour_second_sibling",
+    "string_id_sibling", "string_id_pick", "string_id_second_first",
+    "string_answers_swapped", "string_site_sibling", "string_call_dropped",
+    "final_word_one", "font_id_zero", "font_restore_zero", "font_restore_from_string",
+    "tail_call_dropped", "font_site_sibling", "glyph_site_sibling",
+    "site_dropped", "word_dropped", "text_dropped", "push_zero_dropped",
+    "esi_not_stored", "esi_not_restored", "draw_call_dropped", "call_sites_empty",
+    "returned_zero", "returned_font", "returned_string", "returned_incoming",
+    "edi_touched", "ebp_touched", "esp_tail_cleans", "expansion_call_predicted",
+)
 SINGLE_MUTATIONS = (
     "x_word_swapped", "x_no_offset", "word_no_offset", "x_offset_sibling",
     "colour_no_top", "colour_sign_dropped", "colour_from_base", "colour_sibling",
@@ -681,6 +832,8 @@ SPECS = (
          filler_fixed_answers, single_random, SINGLE_MUTATIONS, SINGLE_KEYS),
     Spec(0x45FFC0, "centred_text_flag_pair", (WIDTH, BASE, TOP, PICK_FLAG), flag_plan,
          FLAG_FIXED, filler_fixed_answers, flag_random, FLAG_MUTATIONS, ALL_KEYS),
+    Spec(0x4600F0, "centred_text_frame_pair", (BASE, TOP), text_pair_plan, SINGLE_FIXED,
+         filler_fixed_answers, single_random, TEXT_PAIR_MUTATIONS, ALL_KEYS),
 )
 
 
