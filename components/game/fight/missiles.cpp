@@ -92,7 +92,7 @@ auto Fight::concentration_share(float x, float y, int param1) const -> int {
 auto Fight::other_target() -> void {
         const auto reach = in_reach();
         if (reach.empty()) { actor->attack_mon = -1; return; }
-        actor->attack_mon = d2d::rules::ring_pick(reach, actor->attack_mon);   // FUN_0056bd10
+        actor->attack_mon = pick_after(reach, actor->attack_mon);   // FUN_0056bd10
         turn_toward(monsters[std::size_t(actor->attack_mon)].unit.x, monsters[std::size_t(actor->attack_mon)].unit.y);
     }
 
@@ -591,6 +591,19 @@ auto Fight::foes_within(int radius) -> std::vector<int> {
         return nearby;
     }
 
+// FUN_0056bd10's callback (0x56bcd0, rules::ring_pick) compares the units' ids (+0xc, unsigned), not where d2d
+// keeps them: the ids go in and the pick comes back as its index.
+auto Fight::pick_after(std::span<const int> found, int last) const -> int {
+        std::vector<int> ids;
+        ids.reserve(found.size());
+        for (const int index : found) ids.push_back(monsters[std::size_t(index)].id);
+        const int last_id = last >= 0 && std::size_t(last) < monsters.size() ? monsters[std::size_t(last)].id : -1;
+        const int picked = d2d::rules::ring_pick(ids, last_id);
+        if (picked < 0) return -1;
+        const auto where = std::ranges::find(ids, picked);
+        return found[std::size_t(where - ids.begin())];
+    }
+
 // Strafe's next arrow (do 12, FUN_005dba40): at strafe_at, calc2 its damage %; then, with arrows
 // left, the next target (FUN_0056bd10 within aurarange from this one), none ending the run.
 
@@ -601,7 +614,7 @@ auto Fight::strafe_shot(const d2d::rules::Skill& skill, std::uint32_t now_ms) ->
         if (actor->strafe_left <= 0) return;
         const int lvl = skill_level ? skill_level(skill.id) : 1;
         int target = actor->strafe_at;
-        if (target < 0 || std::size_t(target) >= monsters.size() || !monsters[std::size_t(target)].alive()) target = d2d::rules::ring_pick(strafe_reach(skill, lvl), target);
+        if (target < 0 || std::size_t(target) >= monsters.size() || !monsters[std::size_t(target)].alive()) target = pick_after(strafe_reach(skill, lvl), target);
         if (target < 0) { actor->strafe_left = 0; return; }
         const auto& missile_info = *skill_missile(skill);
         const float target_x = monsters[std::size_t(target)].unit.x, target_y = monsters[std::size_t(target)].unit.y;
@@ -610,7 +623,7 @@ auto Fight::strafe_shot(const d2d::rules::Skill& skill, std::uint32_t now_ms) ->
         arrow.ed_pct = calc(skill, skill.calc[1], lvl);
         arrow.aim_at = std::pair{ target_x, target_y };                      // its flight's aim (FUN_0059fa30), as a cast arrow's
         if (--actor->strafe_left <= 0) return;
-        actor->strafe_at = d2d::rules::ring_pick(strafe_reach(skill, lvl), target);
+        actor->strafe_at = pick_after(strafe_reach(skill, lvl), target);
         if (actor->strafe_at < 0) actor->strafe_left = 0;
     }
 
@@ -705,7 +718,7 @@ auto Fight::fire(const d2d::rules::Skill& skill, std::uint32_t now_ms, const Cas
             const auto nearby = strafe_reach(skill, lvl);
             const int high = calc1, low = std::min(calc(skill, skill.calc[2], lvl), high);
             actor->strafe_left = std::clamp(int(nearby.size()), low, high);
-            actor->strafe_at = target >= 0 ? target : d2d::rules::ring_pick(nearby, -1);
+            actor->strafe_at = target >= 0 ? target : pick_after(nearby, -1);
             strafe_shot(skill, now_ms);                         // the first on this action frame, the rest each restart's
         } else if (skill.srvdofunc == ServerDoFunction::kChainLightning) {
             send(dx, dy, range).hops = calc1;
@@ -1319,7 +1332,7 @@ auto Fight::skill_missile_hits(Missile& missile, std::size_t monster_index, std:
                     || d2d::rules::sight_blocked(sub(actor->player.x), sub(actor->player.y), 0, sub(other.unit.x), sub(other.unit.y), 0, wall)) continue;
                 found.push_back(int(j));
             }
-            const int pick = d2d::rules::ring_pick(found, int(monster_index)), best = pick == int(monster_index) ? -1 : pick;
+            const int pick = pick_after(found, int(monster_index)), best = pick == int(monster_index) ? -1 : pick;
             if (best >= 0) {
                 const auto& next_target = monsters[std::size_t(best)];
                 auto& hop = launch(missile_info, *skill, missile.level, missile.x, missile.y, next_target.unit.x - missile.x, next_target.unit.y - missile.y, missile_info.range, now_ms);
