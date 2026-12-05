@@ -30,6 +30,7 @@ instead of calling `0x408f20`. Re-check with `tools/ghidra/fn.py <address>`. The
 | `FUN_0045fd20` | `frame_single_draw` | One stack word `first` (argument on the stack, cleaned by the function, `ret 4`), read through `[ebp+8]`; `ECX` and `EDX` are written, not read. A 0x48-byte buffer at `ebp-0x48` is filled by `0x681ef0` (the memset, a plain `RET`: three words are pushed and the caller cleans them with `ADD ESP,0xc`) with the byte 0. `DAT_007a5240` is stored at buffer `+0x34` whatever `first` is, buffer `+0` takes `first` itself and buffer `+0x40` takes 0, and then `0x4f6480` runs once with six stack words the callee pops (no `ADD ESP` follows): `(buffer, DAT_007a2858 + 0x110, 0x13e - DAT_007a285c, 0xffffffff, 5, 0)`, the `0x13e - DAT_007a285c` being an unsigned subtraction. EAX is the answer of that call, `EBP` comes back from `MOV ESP,EBP; POP EBP`, and the call leaves the entry ESP + 8. XrefsTo: 1 (0x4604ca, 2026-12-05). Run: `cd tools/emu && .venv/bin/python frame_pair_draw.py --exe "$D2_GAME_EXE" --mutation-check` | not compared |
 | `FUN_0045fd80` | `centred_text_single` | No argument, and it ends on the tail `JMP` to `set_font` `FUN_00502ef0` (a plain `RET`) with `ESI`, the id that `set_font(1)` answered at 0x45fd86, so the font goes back and the ESP it leaves is the entry ESP + 4. `ECX` and `EDX` are written, not read. The TBL string `0x524a30` `0x13ee` is drawn once, through `centered_glyph_draw` `FUN_004a7080` (`RET 0xc`, three stack words the callee pops): `ECX` = `DAT_007a2858 + 0x110` taken by `LEA ECX,[EAX + 0x110]` with no halving, so `DAT_0071146c` is not read, `EDX` = `0x136 - DAT_007a285c`, an unsigned subtraction, and the words `DAT_007a2858 + 0x170`, the string and 0. There is no call to `0x408f20` and one `PUSH 0`, at 0x45fd8b. XrefsTo: 1 (0x4604cf, 2026-12-05). Run: `cd tools/emu && .venv/bin/python centred_text_pair.py --exe "$D2_GAME_EXE" --mutation-check` | not compared |
 | `FUN_0045ffc0` | `centred_text_flag_pair` | No argument, and it ends on the tail `JMP` to `set_font` `FUN_00502ef0` (a plain `RET`) with `ESI`, the id that `set_font(1)` answered at 0x45ffc7, so the font goes back and the ESP it leaves is the entry ESP + 4. `ECX` and `EDX` are written, not read. The TBL string `0x524a30` `0x1430` is drawn first, then one whose id is `0x5578` when `DAT_007a5238` is non-zero and `0x1432` when it is 0: the `CMP dword ptr [0x7a5238],0` at 0x46000a stands in for the call to `0x408f20` that `FUN_0045fc60` makes, and the `JZ` and the fall-through both reach the `PUSH 0` at 0x46001d, so the second string has one call site. Both draws go to `centered_glyph_draw` `FUN_004a7080` (`RET 0xc`, three stack words the callee pops): `ECX` = the signed half of `DAT_0071146c` less 0x84, that half being `(w + 1) >> 1` when `w` is negative as a signed word and `w >> 1` otherwise, `EDX` = `0xbe` then `0xcd` less `DAT_007a285c`, and the words `DAT_007a2858 + 0x1c4`, the string and 0. The stack depth the two draws build is the one `FUN_0045fc60` reaches. XrefsTo: 1 (0x4601ba, inside `FUN_00460190`, 2026-12-05). Run: `cd tools/emu && .venv/bin/python centred_text_pair.py --exe "$D2_GAME_EXE" --mutation-check` | not compared |
+| `FUN_00460060` | `frame_single_pair_draw` | Two stack words `a0` and `a1` (arguments on the stack, cleaned by the function, `ret 8`), read through `[ebp+8]` and `[ebp+0xc]`; `ECX` and `EDX` are written, not read. A 0x48-byte buffer at `ebp-0x48` is filled by `0x681ef0` (the memset, a plain `RET`: three words are pushed and the caller cleans them with `ADD ESP,0xc`) with the byte 0. `DAT_007a5240` is stored at buffer `+0x34` and buffer `+0x40` takes 0, each of them once before the first draw; buffer `+0` takes `a0` before the first draw and `a1` before the second, and then `0x4f6480` runs twice with six stack words the callee pops (no `ADD ESP` follows either call): `(buffer, DAT_007a2858 + 0xce, 0x13e - DAT_007a285c, 0xffffffff, 5, 0)` and the same with `+ 0x152` in place of `+ 0xce`; the `0x13e - DAT_007a285c` is an unsigned subtraction and is recomputed for the second call. EAX is the answer of the second call, `EBP` comes back from `MOV ESP,EBP; POP EBP`, and the call leaves the entry ESP + 12 (`POP EBP` and `ret 8` pop the frame and the two argument words). XrefsTo: 1 (0x4601cc in 0x460190, 2026-12-05). Run: `cd tools/emu && .venv/bin/python frame_pair_draw.py --exe "$D2_GAME_EXE" --mutation-check` | not compared |
 
 `FUN_0045fbc0` (0x45fbc0..0x45fc5b, 155 bytes, 44 instructions, read 2026-12-05)
 is run by `tools/emu/frame_pair_draw.py`, which hooks `0x681ef0` with 0 stack
@@ -131,3 +132,24 @@ a logical shift, the sibling's 0x80, the two colours swapped, a pick test invert
 or ignored, the sibling's zero-arm id `0x1431`, a call to `0x408f20` that is
 predicted but not made, a wrong `+0x1c4` offset, a dropped restore of the font, a
 wrong ESP - and prints one `caught` line per defect it plants.
+
+`FUN_00460060` (0x460060..0x4600e7, 136 bytes, 43 instructions, read 2026-12-05)
+is run by `tools/emu/frame_pair_draw.py`, the oracle of `FUN_0045fbc0` and
+`FUN_0045fd20` as well, with one row of its `SHAPES` table each. It hooks
+`0x681ef0` with 0 stack words and `0x4f6480` with the 6 the callee pops, records
+the return address each call comes from together with the words it is entered
+with, reads the dword the buffer argument of each draw points at, answers one
+word per draw call, fills the memset's count bytes with its own byte, and compares
+that call log, the buffer heads, the 0xb0 bytes from entry ESP - 0x70 to entry
+ESP + 0x40 (the entry ESP being the slot the return address sits in, so the two
+argument words above it are watched too), EAX, the three globals as they stand
+after the call and the ESP the `ret 8` leaves. The fixed cases pass `a0` and `a1`
+as 0 and as 1, as the ends of the dword and mixed, and run `DAT_007a2858`,
+`DAT_007a285c` and `DAT_007a5240` over 0, 1 and the ends of the dword.
+`--mutation-check` plants one defect at a time in the model - a dropped memset or
+a sibling's count, the picked global read as a stack word, a dropped buffer store
+at `+0x34` or at `+0x40`, the two arguments swapped or the first taken twice, a
+sign or a global read the wrong way in `y`, the sibling's `0x148` or `+0x110`, a
+wrong alpha, draw type or palette word, the first call's words predicted twice,
+the first call's answer returned - and prints one `caught` line per defect it
+plants.
