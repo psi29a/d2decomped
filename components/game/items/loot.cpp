@@ -253,7 +253,7 @@ static bool carries_like(const GameData& game_data, const d2d::d2s::Item& item, 
 auto Loot::may_take(const d2d::d2s::Item& item) const -> bool {
     if (!character) return true;
     const auto& carried_items = character->items;
-    const auto corpses = corpse_items ? corpse_items() : std::vector<const std::vector<d2d::d2s::Item>*>{};
+    const std::vector<const std::vector<d2d::d2s::Item>*> corpses = corpse_items ? corpse_items() : std::vector<const std::vector<d2d::d2s::Item>*>{};
     const auto& rules = game_data->rules;
     if (item.quality == 7 && item.unique_id >= 0 && std::size_t(item.unique_id) < rules.uniques.size() && rules.uniques[std::size_t(item.unique_id)].carry1
         && carries_like(*game_data, item, carried_items))
