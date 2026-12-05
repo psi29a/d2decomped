@@ -284,8 +284,8 @@ auto World::life_update_frame(std::uint32_t tick_ms) -> void {
     }
 
 // The floors' items' time (items-lifecycle.md "Ground items' time"). An item
-// takes its deadline the frame it lands (FUN_00558aa0 / FUN_00554a30 ->
-// FUN_00558a10). When the room holding it is released (FUN_0052d240 ->
+// takes its deadline as it lands (FUN_00558aa0 / FUN_00554a30 ->
+// FUN_00558a10): here, on the first pass after. When the room holding it is released (FUN_0052d240 ->
 // FUN_005433f0 -> FUN_00542e10: sweep_idle_rooms) it is kept as a record
 // with a fresh one (FUN_00541b10); when the room comes up again
 // (FUN_0052d160 -> FUN_00542b40 -> FUN_00541ac0 / FUN_00541990) it is gone if
@@ -293,11 +293,14 @@ auto World::life_update_frame(std::uint32_t tick_ms) -> void {
 // (FUN_0052d310) the sweep takes the items in rooms that are up whose time
 // has come (FUN_00558b90) and the kept ones past theirs (FUN_00542ac0). A
 // game joined on a game.exe host is that host's to sweep.
+// `rooms_came_up`: the pass right after rooms come up (ground_rooms_up):
+// new items take their deadline and kept ones in rooms now up wake or go,
+// before anyone can pick them up; no item sleeps and nothing is swept.
 // ponytail: game.exe's record is a new unit when its room comes back (a new
 // id from FUN_00558cb0); d2d keeps the item's id.
-auto World::ground_expiry_frame(std::uint32_t frame) -> void {
+auto World::ground_expiry_frame(std::uint32_t frame, bool rooms_came_up) -> void {
         if (fight.remote_monsters) return;
-        const bool sweep = d2d::rules::ground_sweep_frame(frame);
+        const bool sweep = !rooms_came_up && d2d::rules::ground_sweep_frame(frame);
         const auto sweep_floor = [&](const Level* floor_level, std::vector<Loot::GroundItem>& items) {
             if (!floor_level) return;
             const auto state = fight.spawning.levels.find(floor_level);
@@ -313,7 +316,7 @@ auto World::ground_expiry_frame(std::uint32_t frame) -> void {
                     if (!woke) return true;
                     lying.expires = *woke;
                     lying.asleep = false;
-                } else if (!lying.asleep && !room_up) {
+                } else if (!lying.asleep && !room_up && !rooms_came_up) {
                     lying.expires = deadline();
                     lying.asleep = true;
                 }
@@ -323,6 +326,13 @@ auto World::ground_expiry_frame(std::uint32_t frame) -> void {
         };
         sweep_floor(loot.ground_level, loot.ground);
         for (auto& [kept_level, items] : loot.kept) sweep_floor(kept_level, items);
+    }
+
+// game.exe brings rooms up inside a server frame (FUN_0052d870 -> FUN_0052d160),
+// after its count: this tick's last frame, or the next one when the tick has
+// stepped none.
+auto World::ground_rooms_up() -> void {
+        ground_expiry_frame(day_frames.empty() ? quest_clock.frame + 1 : quest_clock.frame, true);
     }
 
 // The items' timers, kind 3 (FUN_00541320 -> FUN_00562da0 -> FUN_00562d30): one
@@ -1025,6 +1035,7 @@ auto World::tick_level(std::span<const Order> orders, std::uint32_t now_ms, std:
         act3_bind_new_bosses();
         init_new_objects();
         drop_new_gold();
+        ground_rooms_up();
         reopen_doors();
         const auto grown_from = npc_states.size();
         grow_states(npc_states, *level);

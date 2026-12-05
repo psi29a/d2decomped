@@ -288,6 +288,7 @@ auto World::arrive(const Level* destination, float arrive_x, float arrive_y, con
         reopen_doors();
         std::tie(actor->player.x, actor->player.y) = level->nearest_free(actor->player.x, actor->player.y);   // off what the room just made
         loot.enter(level);
+        ground_rooms_up();                         // before the arrival can pick up a kept item past its time
         swap_npcs(from);
         actor->interact_npc = actor->pick_item = actor->take_warp = actor->take_portal = -1;
         if (level->id == d2d::rules::DenQuest::kDen) den.enter_den(quests());
