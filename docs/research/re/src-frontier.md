@@ -8,6 +8,7 @@ holds the front end (`Src\MainMenus.cpp`, `Src\CharSel.cpp`), D2Win
 where named, the data; no oracle was run for these rows. Re-check with
 `tools/ghidra/fn.py <address>` and `tools/ghidra/calls.py <caller> --to
 <address>`. The **d2d** column is as in [game-frontier.md](game-frontier.md).
+A row run by an oracle says so in the row, with the command.
 
 ## Memory pools, async data and the front end
 
@@ -20,6 +21,7 @@ where named, the data; no oracle was run for these rows. Re-check with
 | `FUN_0040a7f0` | `async_data_done` | Fastcall record: 0 for null; a record whose `+0x48` isn't `0x4173796?` (`Asy`) and not done is finished when its event is signalled (`WaitForSingleObject(…, 0)`); returns the done bit. Callers the COF and sprite loaders (`FUN_005ff2a0`, `FUN_005ff300`, `FUN_006001f0`), `FUN_0040a960`, `FUN_0040ab00`, `FUN_00482b40` | no counterpart (as `async_data_finish`) |
 | `FUN_0040dcc0` | `socket_send_locked` | Fastcall (connection, buffer, length): unless closed (`+0x2c`), `send` (ws2 ordinal 19) under the connection's lock; a short send or `SOCKET_ERROR` keeps `WSAGetLastError` (ordinal 111) at `+0x34`, state 4 unless it was WSAEWOULDBLOCK (0x2733). Callers `FUN_0051c5c0`, `FUN_0051ca90` (Battle.net news) | no counterpart: d2d has no Battle.net client |
 | `FUN_0040f000` | `gamelogs_path` | `SHGetFolderPathA(CSIDL_PERSONAL)` + `Diablo II\GameLogs\` into the buffer (empty on failure). Callers `FUN_0040c720`, `FUN_0040d290`, `FUN_0040eb10`, `FUN_0040f8a0` | no counterpart |
+| `FUN_004309c0` | `realm_list_add` | One stack argument (`RET 4`, the callee cleaning it): a null `DAT_00779988` (the realm list, as `FUN_00430a20` reads it in frontend-mainmenus.md) pushes line 0x111f through `FUN_00408090` (`assert_caller_address`), then `0x408a60` with the string at `0x6cc837` and that answer, then `0x681e09` with -1, which does not return; otherwise the first index below the signed `DAT_0077998c` whose dword at `+4*index` is 0 takes the argument and gives 1, and with no such index 0 with nothing stored. XrefsTo: 1 caller, `realm_list_load` at 0x4341b1 (2026-12-05). Run: `cd tools/emu && .venv/bin/python realm_list_add.py --exe /path/to/game.exe --mutation-check` | no counterpart |
 | `FUN_00430b40` | `realm_count` | Returns `DAT_0077998c`, the realm list's length. Callers `FUN_004369f0`, `FUN_0043a0d0`, the character screen `FUN_0043b080` | no counterpart: d2d has no realms |
 | `FUN_00430b50` | `realm_name` | Fastcall index: the first string of realm entry `0x779988[index]` (an entry must exist) | no counterpart (as `realm_count`) |
 | `FUN_00431870` | `cinematic_play` | `FUN_0042f480`, `FUN_0042f3f0`, `FUN_004317d0`; with video on (`FUN_004f9050`) and `FUN_0040eb10` 0, `FUN_0042fd10`, the cutscene setup (`d2d_renderer_cutscene_setup`) and `FUN_004f9060(1)`; then `FUN_004317d0` and `FUN_00431600(movie)`. Callers `FUN_00434320`, `FUN_00434560` | not compared: d2d plays the movies itself (apps/d2d/frontend/frontend.hpp:168) |
