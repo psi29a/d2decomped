@@ -813,6 +813,8 @@ auto Fight::start_swing(std::uint32_t now_ms, bool shown) -> bool {
 // class, through attack_ticks, 30 points slower for a UseAttackRate
 // skill (rules::sequence_sias).
 // Its seqinput is the frame a new command may cut it from (sequence_open, press_open).
+// A run that loops (start_move: Whirlwind, Charge) keeps pmode_until ~0: it ends where its do ends it
+// (Whirlwind at its point, FUN_005d9580; Charge by FUN_005cf900), not after one pass of the frames.
 auto Fight::start_sequence(std::uint32_t now_ms) -> void {
         actor->seq = {};
         actor->seq_struck = 0;
@@ -825,7 +827,7 @@ auto Fight::start_sequence(std::uint32_t now_ms) -> void {
         const int sias = actor->player_combat.sias + chill_rate(now_ms) + slow_rate(now_ms) + d2d::rules::sequence_sias(skill->use_attack_rate, skill->seqtrans);
         const auto ticks = d2d::rules::attack_ticks(int(actor->seq.size()), int(attack_anim.speed ? attack_anim.speed : 256), actor->player_combat.ias, actor->player_combat.wsm, sias);
         actor->seq_speed = d2d::rules::attack_speed(int(attack_anim.speed ? attack_anim.speed : 256), actor->player_combat.ias, actor->player_combat.wsm, sias);
-        actor->pmode_until = now_ms + std::uint32_t(ticks) * 40;
+        if (!actor->seq_loop) actor->pmode_until = now_ms + std::uint32_t(ticks) * 40;
         actor->seq_frame_ms = std::max<std::uint32_t>(std::uint32_t(ticks) * 40 / std::uint32_t(actor->seq.size()), 1);
         actor->prate = 1.f;
     }
