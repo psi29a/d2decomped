@@ -1,13 +1,13 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""FUN_004601f0 and FUN_004602e0 on game.exe 1.14d, against models written from
-their disassembly.
+"""FUN_004601f0, FUN_004602e0 and FUN_004603e0 on game.exe 1.14d, against models
+written from their disassembly.
 
 Run: cd tools/emu && .venv/bin/python frame_click_hit.py --exe /path/to/game.exe --mutation-check
 (no shebang; the sha256 of the exe is checked)
 
-# gaps-runs: FUN_004601f0 FUN_004602e0
+# gaps-runs: FUN_004601f0 FUN_004602e0 FUN_004603e0
 
-Two helpers of the client frame's click test. `SPECS` holds one row per function,
+Three helpers of the client frame's click test. `SPECS` holds one row per function,
 with the answer slots and the watched frame of that function, so a further helper
 of the family joins with one more row. Both helpers take one stack word `record`
 (argument on the stack, cleaned by the function, `ret 4`), read it through
@@ -94,9 +94,32 @@ each of those two stores is followed by 0 at `DAT_007a5248`; when neither hits,
 popped again on the gate path but not on the clear path, where nothing writes
 them, so all four registers come back as they went in on both paths.
 
-Watched memory is the 0x40 bytes from `entry ESP - 0x30` to `entry ESP + 0x10`,
-planted as a sentinel pattern, where `entry ESP` is the slot `machine.call` leaves
-its return address in. `FUN_004601f0` pushes five words and its call one more: on
+`FUN_004603e0` (0x4603e0..0x460416, 55 bytes, 11 instructions), disassembled
+2026-12-05, is the same tail without a test:
+
+    PUSH EBP; MOV EBP,ESP
+    MOV dword ptr [0x7a5258],1; MOV dword ptr [0x7a5248],0
+    CALL 0x44da70                                     the clear clicks
+    MOV EAX,[EBP+8]; PUSH EAX; MOV dword ptr [EAX+0x18],1; MOV dword ptr [EAX+0x1c],0
+    CALL 0x420290
+    POP EBP; RET 4
+
+One stack word `record`, read through `[ebp+8]`; `ECX` and `EDX` carry nothing in.
+The word at `DAT_007a5258` takes the constant 1 and the word at `DAT_007a5248` the
+constant 0, then `0x44da70` (the clear clicks, a plain `RET`) runs, then the two
+record stores and the thunk, so this is the clear path of `FUN_004602e0` with the
+two stores of its gate path taken as they are on a hit of the first rectangle.
+Only `EBP` is pushed, so `EBX`, `ESI` and `EDI` come back as they went in, and the
+clear clicks' return address at `entry ESP - 0x08` is overwritten by the record
+push, so its site is only visible in the call log.
+
+Watched memory is the 0x40 bytes from `entry ESP - 0x30` to `entry ESP + 0x10`
+for `FUN_004602e0`, planted as a sentinel pattern, where `entry ESP` is the slot
+`machine.call` leaves its return address in; `FUN_004603e0` watches 0x30 bytes
+from `entry ESP - 0x20` and writes five slots: the `0x420290` return address at
+`entry ESP - 0x0c`, the record word at `-0x08`, `EBP` at `-0x04`, the return
+address and the argument word at and above the entry ESP. `FUN_004601f0` watches
+0x80 bytes from `entry ESP - 0x40` and pushes five words and its call one more: on
 a hit path the sound call's return address at `entry ESP - 0x20`, the three words
 it is entered with at `-0x1c..-0x14`, the `0x420290` return address at `-0x18`,
 the record word at `-0x14`, the four saved registers at `-0x10..-0x04`, the
@@ -109,12 +132,14 @@ and above the entry ESP, so `-0x20` and `-0x1c` keep the sentinel.
 0x10`, the record word at `-0x0c`, `ESI` and `EBP` at `-0x08` and `-0x04`), plus
 the return address and the argument word at and above the entry ESP. The 0x40
 bytes of the record at `SP_INIT - 0x1000`, planted the same way with 0x10
-sentinel bytes on each side, are watched too: both helpers write `+0x18` and
+sentinel bytes on each side, are watched too: the three helpers write `+0x18` and
 `+0x1c` on their paths and nothing else in the block. The globals
 `DAT_007a524c`, `DAT_007a5248`, `DAT_007a5250`, `DAT_007a5258` and
 `DAT_007a525c` are planted with the sentinel (`DAT_007a5248` with the case's gate
-word for `FUN_004602e0`), read after the call and before they are restored, and
-`DAT_007a2858` and `DAT_007a285c` are read, not written. The registers kept are
+word for `FUN_004602e0`, `DAT_007a2858` and `DAT_007a285c` with the case's two
+words for `FUN_004603e0`, which reads neither), read after the call and before
+they are restored, and `DAT_007a2858` and `DAT_007a285c` are read, not written,
+by the two helpers that test the rectangles. The registers kept are
 `EBP`, `EBX`, `ESI` and `EDI` and `EAX`. Five callees are hooked: `0x468730` and
 `0x468740` with 0 stack words, `0x4b9a00` with the 3 it pops, `0x44da70` with 0
 and `0x420290` with the 1 it pops; each answers one word of the case, and the
@@ -304,7 +329,7 @@ def random_case(rng, spec):
     answers = tuple(rng.getrandbits(32) for _ in range(7))
     answers = ((cursor(left), cursor(bottom), cursor(other), cursor(bottom))
                + answers[4:])
-    if spec.name == "frame_click_hit":
+    if spec.name != "frame_click_gate":
         return (base, top), answers
     gate = rng.choice(ENDS) if rng.getrandbits(3) == 0 else rng.getrandbits(32)
     return (base, top, gate), answers
@@ -418,7 +443,7 @@ class Spec:
     globals it plants and reads, and the window of the stack it is run over."""
 
     def __init__(self, addr, name, slots, plant, sentinels, watched,
-                 frame_low, frame_words, fixtures, mutations):
+                 frame_low, frame_words, fixtures, mutations, plan):
         self.addr = addr
         self.name = name
         self.slots = slots
@@ -429,6 +454,7 @@ class Spec:
         self.frame_words = frame_words
         self.fixtures = fixtures
         self.mutations = mutations
+        self.plan = plan
 
 
 FRAME_HIT_LOW = ENTRY_ESP - 0x40
@@ -469,6 +495,17 @@ SITE_CURSOR_GATE = (0x46031C, 0x460323, 0x460369, 0x460370)   # the four cursor 
 SITE_BREAK_GATE = 0x4603B1             # the return address of the thunk, gate path
 SITE_BREAK_CLEAR = 0x4603D0            # the same on the clear path
 SITE_CLEAR_GATE = 0x4603BD             # the return address of the clear clicks
+
+# FUN_004603e0: one push, so five slots in a 0x30-byte window
+FRAME_RESET_LOW = ENTRY_ESP - 0x20
+FRAME_RESET_WORDS = 0x30 // 4
+R_I_BREAK_SITE = (0x20 - 0x0C) // 4    # the 0x420290 return address
+R_I_PUSHED = R_I_BREAK_SITE + 1        # the record word it pushes
+R_I_EBP = R_I_PUSHED + 1               # EBP, the register it pushes
+R_I_RET = R_I_EBP + 1
+R_I_ARG = R_I_RET + 1
+SITE_BREAK_RESET = 0x460413            # the return address of the thunk
+SITE_CLEAR_RESET = 0x4603FC            # the return address of the clear clicks
 
 
 def hit_plan(case, answers, mutation=None):
@@ -767,6 +804,103 @@ def gate_plan(case, answers, mutation=None):
     }
 
 
+def reset_fixtures():
+    """FUN_004603e0 holds no test, so the fixed cases enumerate the two globals it
+    must leave alone over the ends of the dword against three pairs of answer
+    words, and the random cases then run over the whole dword."""
+    answers = ((0x0C0C0004, 0x0C0C0005), (0, 0xFFFFFFFF), (0x7FFFFFFF, 0x80000000))
+    return tuple(((base, top), pair) for base in ENDS for top in ENDS
+                 for pair in answers)
+
+
+def reset_plan(case, answers, mutation=None):
+    """What FUN_004603e0 should do and leave behind, from the disassembly and the
+    case's inputs alone, before any call runs."""
+    base, top = case
+    flag_c = 1 if mutation != "flag_c_dropped" else SENTINEL   # 1 at DAT_007a5258
+    shared = 0 if mutation != "flag_shared_dropped" else SENTINEL
+    if mutation == "flag_c_zero":
+        flag_c = 0                                              # bug: 0 stored
+    elif mutation == "flag_c_is_shared":
+        flag_c, shared = SENTINEL, 1                            # bug: the wrong global
+    elif mutation == "flag_shared_one":
+        shared = 1                                              # bug: 1 stored
+    elif mutation == "flag_shared_from_c":
+        shared = flag_c                                         # bug: the other word
+    flag_a = 0 if mutation == "flag_a_written" else SENTINEL    # bug: a sibling's word
+    clears = ((SITE_CLEAR_RESET, answers[0]),)
+    if mutation == "clear_call_dropped":
+        clears = ()                                             # bug: no clear predicted
+    if mutation == "clear_call_predicted":
+        clears = ((SITE_BREAK_RESET, answers[0]),)              # bug: the thunk's site
+    site = SITE_BREAK_RESET
+    if mutation == "break_site_sibling":
+        site = SITE_CLEAR_GATE                                  # bug: another call's site
+    word = RECORD
+    if mutation == "break_word_dropped":
+        word = SENTINEL                                         # bug: the word not pushed
+    breaks = () if mutation == "break_call_dropped" else ((site, word),)
+    record = [SENTINEL] * RECORD_BLOCK_WORDS
+    slot = (RECORD - RECORD_BLOCK) // 4
+
+    def store(field, value):
+        """One dword of the record block, which starts 0x10 below the record."""
+        record[slot + field // 4] = value
+
+    value = 1
+    if mutation == "record_field_dropped":
+        pass                                                    # bug: the store dropped
+    elif mutation == "record_field_zero":
+        value = 0                                               # bug: 0 stored
+    elif mutation == "record_field_from_clear":
+        value = answers[0]                                      # bug: another call's word
+    else:
+        store(RECORD_FIELD, value)
+    if mutation == "record_second_dropped":
+        pass                                                    # bug: the store dropped
+    elif mutation == "record_second_one":
+        store(RECORD_SECOND, 1)                                 # bug: 1 stored
+    else:
+        store(RECORD_SECOND, 0)
+    frame_words = [SENTINEL] * FRAME_RESET_WORDS
+    frame_words[R_I_BREAK_SITE] = SENTINEL if mutation == "site_dropped" else site
+    frame_words[R_I_PUSHED] = SENTINEL if mutation == "break_word_dropped" else RECORD
+    frame_words[R_I_EBP] = SENTINEL if mutation == "ebp_not_stored" else SAVED_EBP
+    frame_words[R_I_RET] = emu.RET_MAGIC
+    frame_words[R_I_ARG] = SENTINEL if mutation == "arg_word_dropped" else RECORD
+    if mutation == "record_pointer_off":
+        record = [SENTINEL] * RECORD_BLOCK_WORDS                # bug: the wrong pointer
+        store(RECORD_FIELD + 4, value)
+    eax = answers[1]
+    if mutation == "returned_zero":
+        eax = 0                                                 # bug: EAX cleared
+    elif mutation == "returned_incoming":
+        eax = IN_EAX                                            # bug: EAX left alone
+    elif mutation == "returned_clear":
+        eax = answers[0]                                        # bug: another callee's word
+    esp = ESP_AFTER_RET
+    if mutation == "esp_ret_plain":
+        esp = ESP_AFTER_RET - 4                                 # bug: the ret 4 read as a RET
+    elif mutation == "esp_ret_cleans_two":
+        esp = ESP_AFTER_RET + 4                                 # bug: two words cleaned
+    return {
+        "frame": struct.pack("<%dI" % FRAME_RESET_WORDS, *frame_words),
+        "record": struct.pack("<%dI" % RECORD_BLOCK_WORDS, *record),
+        "x_calls": (),
+        "y_calls": (),
+        "sounds": (),
+        "clears": clears,
+        "breaks": breaks,
+        "left": (base, top, flag_a, shared, SENTINEL, flag_c, SENTINEL),
+        "esp": esp,
+        "eax": eax,
+        "ebp": 0 if mutation == "ebp_not_restored" else SAVED_EBP,
+        "ebx": answers[0] if mutation == "ebx_from_answer" else SAVED_EBX,
+        "esi": 0 if mutation == "esi_not_restored" else SAVED_ESI,
+        "edi": 0 if mutation == "edi_not_restored" else SAVED_EDI,
+    }
+
+
 HIT_MUTATIONS = (
     "x_lower_dropped", "x_upper_dropped", "y_lower_dropped", "y_upper_dropped",
     "x_test_inverted", "width_sibling", "width_dropped", "x_offsets_swapped",
@@ -805,10 +939,22 @@ GATE_MUTATIONS = (
 )
 
 
+RESET_MUTATIONS = (
+    "flag_c_dropped", "flag_c_zero", "flag_c_is_shared", "flag_shared_dropped",
+    "flag_shared_one", "flag_shared_from_c", "flag_a_written",
+    "clear_call_dropped", "clear_call_predicted", "break_call_dropped",
+    "break_site_sibling", "break_word_dropped", "record_field_dropped",
+    "record_field_zero", "record_field_from_clear", "record_second_dropped",
+    "record_second_one", "record_pointer_off", "site_dropped", "returned_zero",
+    "returned_incoming", "returned_clear", "ebp_not_stored", "ebp_not_restored",
+    "esi_not_restored", "edi_not_restored", "ebx_from_answer", "arg_word_dropped",
+    "esp_ret_plain", "esp_ret_cleans_two",
+)
+
+
 def plant_hit(case):
     """FUN_004601f0 plants the two rectangle globals from the case."""
     return ((BASE, case[0]), (TOP, case[1]))
-
 
 def plant_gate(case):
     """FUN_004602e0 plants the two rectangle globals and the gate word."""
@@ -819,12 +965,18 @@ SPECS = (
     Spec(0x4601F0, "frame_click_hit",
          {"sound": 4, "clear": 5, "break": 6}, plant_hit,
          (FLAG_A, FLAG_SHARED, FLAG_B), (BASE, TOP, FLAG_A, FLAG_SHARED, FLAG_B),
-         FRAME_HIT_LOW, FRAME_HIT_WORDS, hit_fixtures(), HIT_MUTATIONS),
+         FRAME_HIT_LOW, FRAME_HIT_WORDS, hit_fixtures(), HIT_MUTATIONS, hit_plan),
     Spec(0x4602E0, "frame_click_gate",
          {"clear": 4, "break": 5}, plant_gate,
          (FLAG_A, FLAG_B, FLAG_C, FLAG_D),
          (BASE, TOP, FLAG_A, FLAG_SHARED, FLAG_B, FLAG_C, FLAG_D),
-         FRAME_GATE_LOW, FRAME_GATE_WORDS, gate_fixtures(), GATE_MUTATIONS),
+         FRAME_GATE_LOW, FRAME_GATE_WORDS, gate_fixtures(), GATE_MUTATIONS, gate_plan),
+    Spec(0x4603E0, "frame_click_reset",
+         {"sound": 2, "clear": 0, "break": 1}, plant_hit,
+         (FLAG_A, FLAG_SHARED, FLAG_B, FLAG_C, FLAG_D),
+         (BASE, TOP, FLAG_A, FLAG_SHARED, FLAG_B, FLAG_C, FLAG_D),
+         FRAME_RESET_LOW, FRAME_RESET_WORDS, reset_fixtures(), RESET_MUTATIONS,
+         reset_plan),
 )
 KEYS = ("frame", "record", "x_calls", "y_calls", "sounds", "clears", "breaks",
         "left", "esp", "eax", "ebp", "ebx", "esi", "edi")
@@ -840,8 +992,7 @@ def check(spec, rig, seed, count, mutation=None):
     for number, case in enumerate(cases):
         inputs, answers = case
         got = rig.run(spec, inputs, answers)
-        want = gate_plan(inputs, answers, mutation) if spec.addr == 0x4602E0 \
-            else hit_plan(inputs, answers, mutation)
+        want = spec.plan(inputs, answers, mutation)
         for key in KEYS:
             if got[key] != want[key]:
                 return (f"case {number} {spec.name} "
