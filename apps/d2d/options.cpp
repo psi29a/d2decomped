@@ -33,6 +33,9 @@ std::optional<int> parse_options(int argc, char** argv, Options& options) {
                    "Widen the in-game view to the window's aspect (menus stay 800x600)");
     app.add_option("--data", options.data_dir,
                    "D2 MPQ directory (else $D2_MPQ_DIR, d2data.mpq beside d2d or in ./, d2d.cfg data =)");
+    // Data mods in load order (gamedata_load.hpp set_mods).
+    app.add_option("--mod", options.mod_args,
+                   "Load a data mod: an .mpq, or a folder with .mpq files and/or loose files under data/ (repeat; the last wins)");
     const auto* touch_flag = app.add_flag("--touch-controls", options.touch_controls, "Show the touch control prototype");
     app.add_flag  ("--headless", options.headless,
                    "Run without opening a window");
