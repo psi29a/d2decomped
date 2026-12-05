@@ -451,6 +451,7 @@ address	name	evidence
 0045fd80	centred_text_single	no argument, tail JMP to set_font: string 0x13ee drawn once through FUN_004a7080 at DAT_007a2858+0x110 with the word DAT_007a2858+0x170, colour 0x136 - DAT_007a285c (src-frame-draw.md)
 0045ffc0	centred_text_flag_pair	no argument, tail JMP to set_font: string 0x1430 then 0x5578/0x1432 picked by CMP DAT_007a5238 (no call), both through FUN_004a7080 at DAT_0071146c halved less 0x84 (src-frame-draw.md)
 00460060	frame_single_pair_draw	two stack words a0/a1 (ret 8): a 0x48 buffer memset, DAT_007a5240 at +0x34 and 0 at +0x40 once, then 0x4f6480 twice with a0 then a1 stored at buffer +0, at DAT_007a2858+0xce and +0x152, y = 0x13e - DAT_007a285c (src-frame-draw.md)
+004600f0	centred_text_frame_pair	no argument, tail JMP to set_font: strings 0x13ee then 0x13ef drawn through FUN_004a7080 at DAT_007a2858+0xce and +0x152 with the words +0x12e and +0x1b2, colour 0x136 - DAT_007a285c on both draws (src-frame-draw.md)
 004609f0	player_stat_change_hook	EDX unit, stack source, stat<<16|layer, unused, value; RET 0x10: stats 0x59 / 0x5a forward, 0x61 / 0x6b add or remove the layer's skill, 0xcc the charged skill (unit-player-trace.md)
 00460bf0	client_player_unit_init	ECX unit, EDX room, stack x, y; RET 8: path, inventory, stat hook FUN_004609f0, stats 0x43..0x45 = 100, light, player data (unit-player-trace.md)
 00460d50	client_player_unit_free	ECX unit: frees gfx, path, inventory, light and player data, tail jump FUN_004608c0; no null check (unit-player-trace.md)
