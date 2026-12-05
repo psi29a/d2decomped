@@ -1,18 +1,22 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""FUN_0045c300 on game.exe 1.14d, against a model written from its disassembly.
+"""FUN_0045c300 and FUN_0045c340 on game.exe 1.14d, against a model written from
+their disassembly. The two are one family: the same ladder of reads through the
+callee, one of them one arm longer.
 
 Run: cd tools/emu && .venv/bin/python bits_prefix_read.py --exe /path/to/game.exe --mutation-check
 (no shebang; the sha256 of the exe is checked)
 
-# gaps-runs: FUN_0045c300
+# gaps-runs: FUN_0045c300, FUN_0045c340
 
-0x45c300..0x45c339 (57 bytes, 22 instructions), disassembled 2026-12-05:
+0x45c300..0x45c339 (57 bytes, 22 instructions) and 0x45c340..0x45c363 (35 bytes,
+13 instructions), disassembled 2026-12-05:
 
-    PUSH ESI; MOV ESI,ECX
-    PUSH 0x1; PUSH ESI; CALL 0x411020
-    TEST EAX,EAX; JNZ probe
-    PUSH 0x8; PUSH ESI; CALL 0x411020
-    POP ESI; RET
+    FUN_0045c300                          FUN_0045c340
+    PUSH ESI; MOV ESI,ECX                 PUSH ESI; MOV ESI,ECX
+    PUSH 0x1; PUSH ESI; CALL 0x411020     PUSH 0x1; PUSH ESI; CALL 0x411020
+    TEST EAX,EAX; JNZ probe               TEST EAX,EAX; JNZ probe
+    PUSH 0x8; PUSH ESI; CALL 0x411020     PUSH 0x10; PUSH ESI; CALL 0x411020
+    POP ESI; RET                          POP ESI; RET
     probe:
     PUSH 0x1; PUSH ESI; CALL 0x411020
     TEST EAX,EAX; JNZ wide
@@ -22,25 +26,29 @@ Run: cd tools/emu && .venv/bin/python bits_prefix_read.py --exe /path/to/game.ex
     PUSH 0x20; PUSH ESI; CALL 0x411020
     POP ESI; RET
 
-`ECX` is the reader; there is no stack argument and the function ends on a plain
-`RET`, so the frame is only the `PUSH ESI` / `POP ESI` pair and the ESP the call
-leaves is the entry ESP + 4. Each call pushes two words, the reader last, so the
-callee takes them as `[esp]` the reader and `[esp + 4]` the bit count (1, 8, 0x10
-or 0x20) and pops them itself (`0x411020` is a thunk to `bits_read` `FUN_00410f60`,
-which ends on `RET 0x8`). What the last call answers is the value returned: EAX is
-left as the callee's EAX. The function reads 1 bit; when it is 0 it reads 8 bits,
-else it reads 1 bit again and, when that is 0, 0x10 bits, else 0x20 bits.
+`ECX` is the reader; there is no stack argument and the two functions end on a
+plain `RET`, so the frame is only the `PUSH ESI` / `POP ESI` pair and the ESP the
+call leaves is the entry ESP + 4. Each call pushes two words, the reader last, so
+the callee takes them as `[esp]` the reader and `[esp + 4]` the bit count (1, 8,
+0x10 or 0x20) and pops them itself (`0x411020` is a thunk to `bits_read`
+`FUN_00410f60`, which ends on `RET 0x8`). What the last call answers is the value
+returned: EAX is left as the callee's EAX.
+
+    FUN_0045c300: read 1 bit; when it is 0 read 8 bits; else read 1 bit again and,
+    when that is 0, read 0x10 bits, else read 0x20 bits.
+    FUN_0045c340: read 1 bit; when it is 0 read 8 bits, else read 0x10 bits.
 
 Watched memory is the 0x40 bytes below the entry ESP (the saved `ESI` at -4, the
 two argument words at -12 and -8 and the return address of the last call at -16,
 the rest a sentinel), the 0x40 bytes above it, and a 64-byte arena holding the
-reader when a case uses one: the traced function reads nothing from it and writes
-nothing to it. ESI comes back as it went in, and EBP and EDI are left as they went
-in. `0x411020` is hooked: it records the return address it was called from and the
-two words it is entered with, and answers the word the case asks for at that call,
-one word per call. `--mutation-check` plants one defect at a time in the model.
+reader when a case uses one: the traced functions read nothing from it and write
+nothing to it. ESI comes back as it went in, and EBP and EDI are left as they
+went in. `0x411020` is hooked: it records the return address it was called from
+and the two words it is entered with, and answers the word the case asks for at
+that call, one word per call. `--mutation-check` plants one defect at a time in
+the model.
 
-`d2d` has no counterpart of this function.
+`d2d` has no counterpart of these functions.
 """
 import argparse
 import hashlib
@@ -77,7 +85,7 @@ SITE = {
     0x45C340: {"first": (0x45C34B, 1), "eight": (0x45C357, 8), "sixteen": (0x45C361, 0x10)},
 }
 SITES_B = tuple(SITE[0x45C340][name] for name in ("first", "eight", "sixteen"))
-FUNCS = (0x45C300,)
+FUNCS = (0x45C300, 0x45C340)
 FIRST, EIGHT = 0, 1        # the call numbers the decoys quote
 NAMES = {0x45C300: "bits_prefix_read_8_16_32", 0x45C340: "bits_prefix_read_8_16"}
 # the words the first read and the probe read answer in the fixed cases: 0 and 1
@@ -138,10 +146,12 @@ def fixed_cases():
         for first in FIRST_ANSWERS:
             plain = (first, 1, 1, 1, 1)
             cases.append((0x45C300, obj, plain))
+            cases.append((0x45C340, obj, plain))
             if first:
                 for probe in PROBE_ANSWERS:
                     # the probe is the second call, so its word sits at index 1
                     cases.append((0x45C300, obj, (first, probe, 1, 1, 1)))
+                    cases.append((0x45C340, obj, (first, probe, 1, 1, 1)))
     return cases
 
 
@@ -216,7 +226,13 @@ def model(func, case, mutation=None):
                     returned = ask("sixteen")
                     count_of("sixteen", "width_sixteen_is_thirtytwo", 0x20)
     else:
-        raise ValueError(func)
+        first = ask("first")
+        if first != 0:
+            returned = ask("sixteen")
+            count_of("sixteen", "width_sixteen_is_thirtytwo", 0x20)
+        else:
+            returned = ask("eight")
+            count_of("eight", "width_eight_is_sixteen", 0x10)
     if mutation == "calls_empty":
         log = ()                                     # bug: the calls predicted as none
     elif mutation == "call_duplicated" and log:
