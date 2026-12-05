@@ -758,8 +758,11 @@ auto Fight::fire(const d2d::rules::Skill& skill, std::uint32_t now_ms, const Cas
             if (!caster.merc && !caster.pet) missile.influence = concentration_share(caster.x, caster.y, skill.par[0]);
         } else if (skill.srvdofunc == ServerDoFunction::kFistOfTheHeavens) {                      // Fist of the Heavens (FUN_005d0670): on the target
             if (target < 0) return;
-            const auto& target_monster = monsters[std::size_t(target)];
+            auto& target_monster = monsters[std::size_t(target)];
             launch(missile_info, skill, lvl, target_monster.unit.x, target_monster.unit.y, 0, 0, range, now_ms).target = target;
+            // Its srvoverlay (+0x4e, handofgod) on the target when the row is in Overlay.txt (0x5d0734..0x5d0752,
+            // FUN_00621e40): a one-shot.
+            if (const int overlay = game_data->overlay_row(skill.srvoverlay); overlay >= 0) d2d::rules::add_one_shot(target_monster.one_shots, overlay, now_ms);
         } else if (skill.srvdofunc == ServerDoFunction::kFirestorm || skill.srvdofunc == ServerDoFunction::kWindMissile) {
             // Firestorm (FUN_005c7160): one straight at the point (FUN_0056ecb0), then calc1 - 1; Twister / Tornado
             // (FUN_005c72f0 -> FUN_005c7040, param_7 0): calc1. Each of those wanders as Charged Bolt's (the create
