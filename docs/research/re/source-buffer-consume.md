@@ -9,7 +9,7 @@ instructions) and checked against game.exe 1.14d, SHA-256
 persistent oracle is `tools/emu/buffer_consume_clamped.py`:
 
 ```sh
-cd tools/emu && .venv/bin/python buffer_consume_clamped.py --exe <game.exe> --mutation-check
+cd tools/emu && .venv/bin/python buffer_consume_clamped.py --exe /path/to/game.exe --mutation-check
 ```
 
 | Address | Name | Reading | d2d |

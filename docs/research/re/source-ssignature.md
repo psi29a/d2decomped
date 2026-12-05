@@ -7,7 +7,7 @@ from the local Ghidra decompile and checked against instruction bytes in game.ex
 The persistent oracle is `tools/emu/strong_sig_header.py`:
 
 ```sh
-cd tools/emu && .venv/bin/python strong_sig_header.py --exe <game.exe> --mutation-check
+cd tools/emu && .venv/bin/python strong_sig_header.py --exe /path/to/game.exe --mutation-check
 ```
 
 The oracle validates the executable hash, requires EIP at the return sentinel and
@@ -41,7 +41,7 @@ Trace date: 2026-12-04. The same SSignature.cpp cluster, measured with
 persistent oracle is `tools/emu/strong_sig_context_build.py`:
 
 ```sh
-cd tools/emu && .venv/bin/python strong_sig_context_build.py --exe <game.exe> --mutation-check
+cd tools/emu && .venv/bin/python strong_sig_context_build.py --exe /path/to/game.exe --mutation-check
 ```
 
 | Address | Name | Reading | d2d |

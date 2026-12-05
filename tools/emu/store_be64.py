@@ -22,9 +22,9 @@ first, at the pointer in `ECX`: two stack dwords, `RET 8`
     POP EBP ; RET 0x8
 
 With `V = (high << 32) | low`, each `SHRD EDX,EAX,8` plus `SHR EAX,8` moves the
-pair `V >> 8k` into `EDX:EAX`, so store number k (the k-th from the top) writes
-`(V >> (8 * (7 - k))) & 0xff` at `ECX + (7 - k)`: `[ECX]` gets the most
-significant byte and `[ECX + 7]` the least. Seven pairs run, so on return `EAX`
+pair `V >> 8k` into `EDX:EAX`, so store number k (k = 0 for the first store) writes
+`(V >> (8 * k)) & 0xff` at `ECX + (7 - k)`: the first store puts the least
+significant byte at `[ECX + 7]` and the last the most significant at `[ECX]`. Seven pairs run, so on return `EAX`
 is 0 (`V >> 64`) and `EDX` is `V >> 56`, the most significant byte. `ECX` itself
 is only read as the base, `EBX`/`ESI`/`EDI` are not touched and only `EBP` is
 saved. XrefsTo: 0 callers (2026-12-05), so nothing in the image shows a caller;
