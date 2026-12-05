@@ -364,10 +364,10 @@ auto Fight::melee_reach_to(const Monster& target, bool blow, bool allow_moving) 
     }
 
 // The same for a player (FUN_00622c40 on two players: size 2 each, `extra` 1 while it walks or runs or for the blow).
-auto Fight::melee_reach_to(const Hero& target, bool blow) const -> bool {
+auto Fight::melee_reach_to(const Hero& target, bool blow, bool allow_moving) const -> bool {
         const auto sub = [](float cells) { return int(std::floor(cells * 5)); };
         const int from_x = sub(actor->player.x), from_y = sub(actor->player.y), to_x = sub(target.player.x), to_y = sub(target.player.y);
-        const int extra = blow || target.player.walking ? 1 : 0;
+        const int extra = blow || (allow_moving && target.player.walking) ? 1 : 0;
         const auto wall = [this](int at_x, int at_y) { return level->blocked((float(at_x) + 0.5f) / 5, (float(at_y) + 0.5f) / 5, 0x804); };
         return d2d::rules::melee_reach(d2d::rules::unit_distance(from_x - to_x, from_y - to_y, 2, 2), weapon_range(), false, extra,
                                        [&] { return d2d::rules::sight_blocked(from_x, from_y, 2, to_x, to_y, 2, wall); });

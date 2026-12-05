@@ -220,6 +220,29 @@ int main() try {
     world.fight.pending.clear();
     world.fight.strike_bolts(strike_row, struck.player, -2 - 2 * struck.id, -1, 8000);
     assert(world.fight.pending.empty());
+
+    // Charge at a hostile player runs until FUN_00622c40(charger, player, 0) has them in reach and turns to its
+    // attack there (FUN_005cf900 0x5cf9c5): never stuck short of it, running in place.
+    const auto charge = data->skills.by_name.find("Charge");
+    assert(charge != data->skills.by_name.end());
+    const auto& charge_row = *data->skills.get(charge->second);
+    world.act_as(attacker);
+    struck.player.x = attacker.player.x + 3.f;
+    struck.player.y = attacker.player.y;
+    struck.player.walking = false;
+    attacker.attack_mon = -1;
+    attacker.attack_player = struck.id;
+    attacker.attack_skill = charge->second;
+    attacker.character.stats.values[d2d::d2s::kMana] = 100 << 8;
+    const bool charging = world.fight.start_swing(9000);
+    assert(charging && attacker.swing_skill == charge->second && attacker.smove.active);
+    bool turned = false;
+    for (std::uint32_t at = 9040; at < 9000 + 200 * 40 && !turned; at += 40) {
+        world.fight.skill_step(at, 0.04f);
+        world.fight.move_event(charge_row, at);
+        turned = !attacker.smove.active;
+    }
+    assert(turned && world.fight.melee_reach_to(struck, false, false));
     std::printf("pvp skill do ok\n");
     return 0;
 } catch (const std::exception& error) {
