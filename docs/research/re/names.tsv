@@ -2913,6 +2913,7 @@ address	name	evidence
 0067f830	outdoor_presets_d	0x19d, 0x198, 0x199, 0x19a (mode 0). Same caller (unnamed-frontier.md)
 0067f870	outdoor_presets_e	0x18b, 0x190, 0x18e, 0x194, 0x195 (mode 0), then 0x19b twice (mode 1). Same caller (unnamed-frontier.md)
 0067fb90	outdoor_bridge_cell	EAX level: walks cells 1 to (+0x14 → +0x5c) − 2 through FUN_0067c570 for one that is 0x1c with bits 16..19 = 1; found: EBX and the index into the two out pointers; ... (frontier-ring.md)
+0067fcd0	outdoor_border_lookup	Thiscall, index in ECX, one stack dword at [EBP+8] and an incoming EAX (ret 4). Index 0 returns 0 when bit 8 of EAX is set else 3; index 7 with bits 16..19 of EAX equal 0x3 also returns 3; otherwise it returns the low dword at [base + index * 8], base DAT_006f2684 when the stack dword is 0 else DAT_006f2680 (the Wild Border {upper, lower} pairs of drlg.md). Leaf: XrefsTo found no caller. Measured 2026-12-05.
 006809c0	outdoor_neighbours	EAX index, ESI out: nine FUN_0067c570 reads at EAX − 1, EAX and EAX + 1 (its other coordinate in registers the decompile drops) into ESI[0..8] (frontier-ring.md)
 00680a70	outdoor_grid_step	(From its calls:) FUN_0067c8e0 over the level's cells. Only caller FUN_00680c80 (unnamed-frontier.md)
 006815c0	outdoor_cell_match	EAX cell at (EDI, EBX): a level preset (FUN_0066b980) without flag 0x200 (FUN_0067c570), then a list node at the same spot. Only caller FUN_00681630 (unnamed-frontier.md)
