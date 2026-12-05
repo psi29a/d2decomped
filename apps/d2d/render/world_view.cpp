@@ -389,7 +389,7 @@ void render_world(std::vector<std::uint8_t>& framebuffer,
     // its cell's edge draws in its room's order, not by cells. A cell its rooms drew is done; the cells past them
     // (d2d's view reaches further than a 640 or 800 screen) are drawn cell by cell below.
     std::vector<std::tuple<const Level*, std::uint32_t, std::uint16_t>> room_drawn;   // (level, cell, pick) a near room listed
-    const auto hero = std::ranges::find(units, -1, &Unit::npc);       // the player (pushed first)
+    const auto hero = std::ranges::find_if(units, [](const Unit& unit) { return unit.npc == -1 && unit.overlay_class == 1; });   // the player, not a missile (npc -1 too)
     if (!level.room_tiles.empty() && hero != units.end())
         for (const auto& [room_level, room] : near_rooms(scene, level, hero->x, hero->y)) {
             if (room < 0 || std::size_t(room) >= room_level->room_tiles.size() || room_level->picks.empty()) continue;
