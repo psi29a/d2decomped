@@ -2736,6 +2736,7 @@ address	name	evidence
 0064a710	missile_set_data_28	(unit, value): stores value at the missile data block +0x28 when the unit is a missile (type 3) with data (missiles.md "Missile data setters")
 0064a760	missile_set_data_2c	(unit, value): the same for data +0x2c (missiles.md "Missile data setters")
 0064a780	missile_target_y	unit type 3 with data (+0x14): data +0x2c; else 0
+0064a7f0	missile_data_pair_get	Three stack pointers (ret 0xc): null record, type != 3 or null data at +0x14 give (0, -1) in the two outputs; otherwise the dwords at data +0x20/+0x24. Read-side mirror of missile_set_data_20_pair. Leaf measured 2026-12-05.
 0064a850	stat_chance_rolls	ESI unit: rolls stat 0x151 (% on its seed +0x20), else stat 0x8d's chance, then (with a target) FUN_00645830's chance, each rand % 100 < the value. Only caller FUN_0064b860 (unnamed-frontier.md)
 0064aba0	stat_scaled_value	(From its calls:) a stat scaled by d2d_rules_mul_div. Only caller FUN_0064b860 (unnamed-frontier.md)
 0064c1b0	path_free_part	(163 bytes, asserts.) Only caller FUN_0064c370 (unnamed-frontier.md)
