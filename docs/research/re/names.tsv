@@ -394,6 +394,7 @@ address	name	evidence
 00452e50	boxpieces_frame	ECX rect {x0, y0, x1, y1}: cels of the file at 0x7a2798 round it in four runs (n % 6 + 2, n % 6 + 0x10, n % 3 + 10, n % 3 + 0xd) and corners 0, 1, 8, 9 (cursor-units.md "The frame of cels")
 00453060	kept_label_draw	no args: draws the text kept at 0x7a2c80 (FUN_00452be0 mode 1) centred on 0x7a2d20 at 0x7a2d24 + 2 - 2, clamped to the screen, then clears it (cursor-units.md "The kept label's draw")
 00453100	death_screen_draw	no args: the local player dead (FUN_00464820): youdiedhardcore / youdiedinst cels at H/2 - 0x5e, +0x30, then red Font30 lines 0x13e8 (hardcore) or 0x13e6 with stat 0xaf, and 0x13e7 above difficulty 0; sets 0x7a2890 (cursor-units.md "The death screen")
+004535f0	key_row_code_store	ESI row, EBX function, EDI slot, stack panel and a default word (ret 8, the function cleaning them): row -1 calls nothing and stores nothing, else the key from keyconfig_key_of (FUN_00469aa0) when 00469d90 says the pair has one and it is at most 0xdf, else the default's low word, stored at the array of panel +0x20 at +4 + 12 * ESI (ui-module-frontier.md)
 00453a90	ui_flag_get	ECX index: returns the exact dword at 0x7a27c0 + index * 4, with no bounds check (client-frontier.md)
 00453aa0	ui_pentagram_sprite	returns exact dword at 0x7a2878; options-menu load/draw callers; ui-frontier.md and ui_frontier_helpers.py
 00453ab0	ui_npc_menu_marker_sprite	returns exact dword at 0x7a2880; NPC-menu draw caller; ui-frontier.md and ui_frontier_helpers.py
