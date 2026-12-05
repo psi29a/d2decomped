@@ -2227,8 +2227,11 @@ auto Fight::player_modes(bool held, std::uint32_t now_ms, float elapsed) -> bool
 // landing event.
 auto Fight::skill_step(std::uint32_t now_ms, float elapsed) -> void {
         const auto* skill = game_data->skills.get(actor->swing_skill);
+        const Hero* charged_player = skill && skill->srvdofunc == ServerDoFunction::kCharge && actor->attack_mon < 0 ? hero_of(actor->attack_player) : nullptr;
         if (skill && skill->srvdofunc == ServerDoFunction::kCharge && actor->attack_mon >= 0) {
             actor->smove.target_x = monsters[std::size_t(actor->attack_mon)].unit.x; actor->smove.target_y = monsters[std::size_t(actor->attack_mon)].unit.y;
+        } else if (charged_player) {
+            actor->smove.target_x = charged_player->player.x; actor->smove.target_y = charged_player->player.y;
         }
         const bool whirl = skill && skill->srvdofunc == ServerDoFunction::kWhirlwind;
         if (whirl) {                                                    // on to its route's next point
@@ -2238,7 +2241,14 @@ auto Fight::skill_step(std::uint32_t now_ms, float elapsed) -> void {
         }
         const float dx = actor->smove.target_x - actor->player.x, dy = actor->smove.target_y - actor->player.y, distance = std::hypot(dx, dy);
         const bool point_charge = actor->smove.at_point && skill && skill->srvdofunc == ServerDoFunction::kCharge;
-        if (distance < 0.05f || (!whirl && !point_charge && !actor->smove.fly && distance <= kMeleeReach)) { if (whirl || point_charge) actor->pmode_until = now_ms; return; }
+        // Charge at a unit runs on until FUN_00622c40 has it in reach (FUN_005cf900 0x5cf9c5), not a fixed distance.
+        // ponytail: units don't block the run here (unit_blocked is the map's), so with the line cut by a 0x4 cell
+        // alone it can run onto its target; game.exe's unit collision on the run isn't traced.
+        const bool charge_at_monster = skill && skill->srvdofunc == ServerDoFunction::kCharge && actor->attack_mon >= 0;
+        const bool arrived = charge_at_monster ? melee_reach_to(monsters[std::size_t(actor->attack_mon)], false, false)
+                             : charged_player  ? melee_reach_to(*charged_player, false, false)
+                                               : distance <= kMeleeReach;
+        if (distance < 0.05f || (!whirl && !point_charge && !actor->smove.fly && arrived)) { if (whirl || point_charge) actor->pmode_until = now_ms; return; }
         face(actor->player, direction16(dx, dy));                     // a moving skill's facing, now and goal: no turn left over
         const float step = std::min(actor->smove.speed * elapsed, distance), next_x = actor->player.x + dx / distance * step, next_y = actor->player.y + dy / distance * step;
         auto walk_shape = actor->player.shape;
@@ -2323,7 +2333,11 @@ auto Fight::move_event(const d2d::rules::Skill& skill, std::uint32_t now_ms) -> 
             if (frame_index < run_end) {                               // running: in reach, on to the attack frames
                 const Hero* struck_player = actor->attack_mon < 0 ? hero_of(actor->attack_player) : nullptr;
                 const UnitState* aimed = actor->attack_mon >= 0 ? &monsters[std::size_t(actor->attack_mon)].unit : struck_player ? &struck_player->player : nullptr;
-                if (aimed && std::hypot(aimed->x - actor->player.x, aimed->y - actor->player.y) <= kMeleeReach + 0.3f) {
+                // FUN_005cf900 0x5cf9c5: FUN_00622c40(charger, target, extra) with extra 0 for a player (3 only for a
+                // monster charger with the frame's flag 2): the unit distance against the weapon's range, and the line.
+                const bool reached = actor->attack_mon >= 0 ? melee_reach_to(monsters[std::size_t(actor->attack_mon)], false, false)
+                                                            : struck_player && melee_reach_to(*struck_player, false, false);
+                if (aimed && reached) {
                     actor->seq_loop = false;
                     actor->smove.active = false;
                     actor->player.mode_ms = now_ms - std::uint32_t(run_end) * actor->seq_frame_ms;
