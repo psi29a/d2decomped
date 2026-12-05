@@ -770,7 +770,8 @@ MissileDamage influenced(MissileDamage damage, int influence) {
 }
 
 Blow missile_blow(const MissileDamage& damage, const Target& target, const std::array<int, 4>& pierce, Rng& rng,
-                  Blow blow, MissileRoll* shared) {
+                  const Blow& with, MissileRoll* shared) {
+    Blow blow = with;   // the record it changes and returns
     // A player struck: FUN_0057c1e0 reduces each field of the record once (FUN_0057bf80), the flat damage reduction off the
     // physical and the magic damage reduction off fire, lightning, cold and magic, a field under 0 summed into the total
     // (`sum`), which is clamped at 0057c852 with the crush (FUN_005bffc0) apart from it.

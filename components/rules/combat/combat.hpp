@@ -531,7 +531,7 @@ std::vector<std::pair<int, int>> aura_list(std::span<const int> stats, std::span
 // (FUN_0057c140) aren't read: no MonProp, MonUMod or state row gives them
 // to a monster.
 Blow missile_blow(const MissileDamage& damage, const Target& target, const std::array<int, 4>& pierce, Rng& rng,
-                  Blow blow = { .hit = true }, MissileRoll* shared = nullptr);
+                  const Blow& with = { .hit = true }, MissileRoll* shared = nullptr);
 
 // A monster's freeze (FUN_0057b230): the length FUN_0057c1e0 left, which
 // is cut by the cold resist less pierce as the chill length is (record
