@@ -148,6 +148,11 @@ int main() try {
     assert(!actor.seq_loop && !actor.smove.active && actor.pmode_until == kNow + 40 && actor.charge_next_do == 0);
     std::puts("OK: a Charge whose target left ends at its path's end");
 
+    // A death mid-run leaves no do for the next swing.
+    run(20.f, 20.f);
+    fight.die(kNow);
+    assert(actor.charge_next_do == 0 && !actor.seq_loop);
+    std::puts("OK: a death ends a Charge's do");
     return 0;
 } catch (const std::exception& error) {
     std::printf("test_charge_run_end: %s\n", error.what());
