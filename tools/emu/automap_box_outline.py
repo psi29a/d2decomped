@@ -264,7 +264,6 @@ def fixed_cases():
     """The two coordinates and the two origins at 0, 1, 0x10, 0x7fffffff,
     0x80000000 and 0xffffffff, so the -0x10 and the two subtractions run on both
     sides of the wrap, plus the caller's word at 0 and 0xffffffff."""
-    edges = (0, 1, 0x10, 0x7FFFFFFF, 0x80000000, WORD)
     return [(x, y, stack, oy, ox, 0x4f62800 + index * 7, index)
             for index, (x, y, stack, oy, ox) in enumerate([
                 (0, 0, 0, 0, 0),

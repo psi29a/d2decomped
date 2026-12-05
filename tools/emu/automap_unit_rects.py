@@ -356,7 +356,7 @@ def events_model(case, base, mutation=None):
                 drawn = kind != 5 and children
             if drawn and mutation != "child_head_dropped":
                 walk = children if mutation != "child_chain_not_walked" else children[:1]
-                for child_index, (far_x, far_y) in enumerate(walk):
+                for far_x, far_y in walk:
                     ay_value = answer(case, 2, key); key += 1
                     ax_value = answer(case, 1, key); key += 1
                     events.append(("y", INNER_Y_ESP - (4 if mutation == "inner_y_esp_off_by_four" else 0), node_offset(base, index), ay_value))
