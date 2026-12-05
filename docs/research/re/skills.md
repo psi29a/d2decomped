@@ -654,8 +654,14 @@ flag 0x2000, set by what isn't traced.
   movement. `rules::charge_velocity` and `Fight::start_move` port that exact
   order; `tools/emu/charge_velocity.py` checks 240 cells and seven mutations.
   Do 67 (FUN_005cf900) on each event (every run frame of
-  sequence 4 is one): the target in reach jumps the sequence to its attack
-  frames (FUN_00553dc0); the attack's event hits (toht, **knockback**,
+  sequence 4 is one): the target in reach, FUN_00622c40(charger, target,
+  extra) with extra 0 for a player (3 for a monster charger whose frame
+  has flag 2; 0x5cf9a7..0x5cf9c5), jumps the sequence to frame
+  FUN_005cf8c0 + 1 (FUN_00553dc0): FUN_005cf8c0 reads the sequence row's
+  +5 once, outside its loop (0x5cf8dc), so it returns 7, or -1 when that
+  byte is 0; frame 8 is where the Paladin's 8 run frames end. d2d runs on
+  until then (`Fight::skill_step`, `melee_reach_to`, a monster or a
+  hostile player); the attack's event hits (toht, **knockback**,
   ED calc1, the element, hit class 0x70); run frames out, the run starts
   over.
 
