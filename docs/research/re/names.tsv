@@ -2549,6 +2549,7 @@ address	name	evidence
 00639fb0	states_leave_on_death	Stdcall (unit, boss flag): the unit's state bitmaps (FUN_00625bb0 first, FUN_00625be0 second; (states + 31) / 32 dwords each) with keep = data tables +0x108 (boss flag), else +0x104 (unit type not 0), else +0x100 (a player): per dword second |= ~keep & first, first &= keep, then FUN_0064c040(unit). Callers FUN_0057f330, FUN_005a6520 (states.md)
 0063a100	state_words_get	FUN_00625bb0(). Callers unit_stats_packet, FUN_005d6410 (unnamed-frontier.md)
 0063a130	state_words_intersect	EAX unit, EBX set: any shared bit between FUN_00625bb0 words and the set over (count [+0xc4] + 31) / 32 words (drops.md "Does a unit have a state of one set")
+0063a270	word_bitmap_bit_get	Bit i of the dword bitmap at [data tables] + 0xdc, masked by the table 0x6ce268 (i & 31); 0 out of range against count [+0xc4]. Leaf measured 2026-12-05.
 0063a2d0	state_set_test_dc	FUN_0063a180(arg, data tables +0xdc). Only caller FUN_005d5220 (unnamed-frontier.md)
 0063a360	state_set_test_a	d2d_state_words_intersect with a fixed set. Only caller FUN_005d6410 (unnamed-frontier.md)
 0063a4a0	state_flag_test	(unit, state): the state's bit in data tables +0x100, or +0x104 for a monster; 0 out of range. 7 callers, ported: FUN_0056e900, FUN_0057ac50, FUN_0057af80 (unnamed-frontier.md)
