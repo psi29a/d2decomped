@@ -43,7 +43,8 @@ RoofPops::LevelState& RoofPops::state(const Level& level) {
 //   1, alpha from 0xff to 0 (show 0) or from 0 to 0xff (1), ending at `ends` less what the alpha has gone already.
 // The draws step it: on a driver below 4 (DAT_00712ccc, FUN_00477730; d2d draws game.exe's software path) the
 // roofs' and walls' set the alpha to its end at once, and alpha 0 flags the tile 0x400, not drawn. So a roof pops
-// out and back, no fade. The lower walls' draw never steps the alpha: they don't pop.
+// out and back, no fade. The lower walls' draw never steps the alpha: they don't pop by roof style (a flag-0x200
+// one still shows and hides).
 void RoofPops::apply(const Level& level, int room, const d2d::drlg::PopZone& zone, bool show, std::uint32_t ends, std::uint32_t now) {
     if (room < 0 || std::size_t(room) >= level.room_tiles.size() || level.picks.empty()) return;
     auto& tiles = state(level).tiles;
@@ -75,8 +76,8 @@ void RoofPops::apply(const Level& level, int room, const d2d::drlg::PopZone& zon
 // a zone not the player's (another preset, or another id) whose timer is set shows its roofs in that room (now +
 // 500); one of the player's preset and id hides them, if its timer is 0 (now + 500), or, with `new_room`, again
 // (its timer). If any of that ran, every near preset room's zones then get their timers: the player's now + 500,
-// the rest 0. So a zone shows its roofs once the player has left every zone of its id, and two zones of one id
-// (Lut Gholein's palace, style 13, and its stairs, 12: id 2) hide their roofs together.
+// the rest 0. So a zone shows its roofs once the player has left every zone of its preset and id, and two zones
+// of one preset and id (Lut Gholein's palace, style 13, and its stairs, 12: id 2) hide their roofs together.
 void RoofPops::moved(const Level& level, int room, int x, int y, std::span<const NearRoom> around, bool new_room, std::uint32_t now) {
     const int player_preset = room >= 0 && std::size_t(room) < level.room_pops.size() ? level.room_pops[std::size_t(room)] : -1;
     int player_id = 0;
