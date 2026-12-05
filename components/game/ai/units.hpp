@@ -675,7 +675,8 @@ struct Missile {
     int influence = 0;                        // Blessed Hammer's: the caster's Concentration share of its damage, % (FUN_006461d0)
     int target_id = -1;                       // its target's Foe::id: the foes are rebuilt each frame, pets come and go
     int anim_rate = 0;                        // its animation in 256ths of a frame a tick (unit +0x4c, FUN_00621780), 0 its row's AnimSpeed
-    float target_x = 0, target_y = 0;                     // where it was sent (Molten Boulder), a spiral's centre
+    float target_x = 0, target_y = 0;                     // where it was sent (Molten Boulder), a spiral's centre, the circle Hurricane's debris goes round
+    int motion_z = 0;                         // its drawn height, pixels, negative up (View::Shot::motion_z): Hurricane's debris
     int trail_loops = 0;                      // a monster's do 2: the frames its trail's SubLoop adds (FUN_0059fa30's [0xd] x the sub's loop)
     int rider = -1;                           // the unit it rides (do 20, FUN_005a99e0: Blade Sentinel's blade on its bladecreeper), a Monster::id
     int infected = -1;                        // a Rabies plague's (do 30) unit: a Monster::id, or -2 - 2 x Hero::id for a player

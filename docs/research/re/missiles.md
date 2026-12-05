@@ -1615,7 +1615,7 @@ Recheck:
 | `FUN_004d7930` | Selects a frame-period row from a static table. On its cadence it creates id `0x272` at seeded offsets and stores its parent id; it also sets missile data based on whether frame is below `0xd2`, emits effects at selected frames `0x145`, `0x177`, `0x1a9`, or `0x1c2`, and may find a room unit of class `0x209` for an additional `004d2520` spawn. |
 | `FUN_004d7fc0` | Keeps the missile only while its z lies between negative missile height and target-y; otherwise calls the missile remove helper. |
 | `FUN_004d8000` | During the first `0x6e` frames emits type-1 id-`0x255` children at the current point plus `(2,2)`, with count 8 before frame `0x32`, 5 through frame `0x4f`, and 1 thereafter. At frame 5 it calls `FUN_00476a80(4000,3000)`; every seventh frame calls `004d2990` for two additional effects. |
-| `FUN_004d8400` | On every other frame, computes a point by combining path coordinates, missile height and target-y, redirects the route to it, then advances the standard step. |
+| `FUN_004d8400` | Client do 60 (Hurricane's debris). On an even frame of its age (`FUN_0064a3b0`), re-aims its path (`FUN_00648ad0`, `FUN_00649970`) at its subtile plus (y − data `+0x2c`, data `+0x28` − x): a quarter turn round the centre `FUN_004f1a30` stored, so it circles; then the standard step (`FUN_004d30c0`). d2d: `missiles_update`'s `circle` (missile_flight.hpp), `test_hurricane_debris`. |
 
 ## Redemption aura pulse — FUN_005d0e90 / FUN_005d0d70 / FUN_006456d0
 

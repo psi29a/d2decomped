@@ -701,6 +701,8 @@ struct Fight {
     // merc's ReturnFire missile striking it.
     void monster_return_fire(std::size_t monster_index, const Missile& missile, bool by_merc, std::uint32_t now_ms);
     void buff_tick(std::uint32_t now_ms);
+    // Hurricane's debris round the acting player this frame, while its state is on: the client's, a sight only.
+    void hurricane_debris(std::uint32_t now_ms);
     // The skill states on the monsters (their curse and cry slots): what
     // they add up to this frame.
     void monster_states(std::uint32_t now_ms);
