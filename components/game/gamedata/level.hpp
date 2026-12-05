@@ -17,6 +17,7 @@
 #include <mpq.hpp>
 #include <outdoor.hpp>
 #include <outdoor_data.hpp>
+#include <pops.hpp>
 #include <rules.hpp>
 #include <tile_pick.hpp>
 #include <txt.hpp>
@@ -108,7 +109,10 @@ struct Level {
     // frame / frames: an Animate preset's frame (drlg::PlacedTile), 0 frames when not animated.
     // group: the entry's draw group (flags >> 14 & 7: each layer that lists it, its DS1 layer + 1, OR'd in by
     // FUN_0066db20); the floor pass draws groups 1 and 2 (FUN_004de730). 0: not from a room's lists.
-    struct Pick { std::uint8_t layer, orient; const d2d::dt1::Tile* tile; bool hidden = false; std::uint8_t cell = 0; const d2d::dt1::Tile* stamp = nullptr; bool no_fade = false; std::uint8_t frame = 0, frames = 0, group = 0; };
+    // pops: what a roof pop does to it (RoofPops): kPopNever (tile flag 0x100, the word's bit 28) never, kPopShown
+    // (0x200, bit 26) hidden until the player stands in the zone, any other wall of the zone's roof style hides then.
+    struct Pick { std::uint8_t layer, orient; const d2d::dt1::Tile* tile; bool hidden = false; std::uint8_t cell = 0; const d2d::dt1::Tile* stamp = nullptr; bool no_fade = false; std::uint8_t frame = 0, frames = 0, group = 0, pops = 0; };
+    static constexpr std::uint8_t kPopNever = 1, kPopShown = 2;
     // A tile's flag 4 as the DRLG makes it (FUN_0066dc50): the DS1 word's bit 3
     // or bit 26, or the DT1 tile's material flags bit 0; FUN_004dd180 then
     // never fades it (walls.md).
@@ -299,6 +303,11 @@ struct Level {
     // level tile x, y and DT1 material flags (2 water: FUN_005b2700's spots).
     struct Floor { int x, y; std::uint16_t material; };
     std::vector<std::vector<Floor>> room_floors;
+    // Its presets with LvlPrest Pops (drlg::pop_zones, each preset placed once) and each room's (by `rooms` index,
+    // -1 none): the roofs a player under them hides (RoofPops). pad: LvlPrest PopPad.
+    struct PopPreset { int pad = 0; std::vector<d2d::drlg::PopZone> zones; };
+    std::vector<PopPreset> pop_presets;
+    std::vector<int> room_pops;
     // Plain outdoor rooms on a road cell (g2c 0x80; room data +0x54 & 0x80):
     // FUN_00552560 (FUN_0061abb0) places no object groups there.
     std::vector<bool> road_rooms;

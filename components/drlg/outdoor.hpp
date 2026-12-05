@@ -34,6 +34,7 @@ struct Preset {
     int logicals = 0;                                   // LvlPrest Logicals (1: areas by walls, FUN_0066d110)
     int animate = 0;                                    // LvlPrest Animate (1: its animated tiles keep every frame, FUN_0066d440)
     int fill_blanks = 1;                                // LvlPrest FillBlanks (preset +0x1c: blank floors filled, FUN_00666ac0)
+    int pop_pad = 0;                                    // LvlPrest PopPad (record +0x3c: subtiles on a pop zone's width and height, FUN_006671e0)
 };
 // LvlSub.txt, one row: the stamp sheet and its odds per theme.
 struct Sub {

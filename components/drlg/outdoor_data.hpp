@@ -88,6 +88,7 @@ template <class Read> void load_outdoor_assets(OutdoorAssets& assets, Read&& rea
         preset.logicals = to_int(prest.get(row, "Logicals"));
         preset.animate = to_int(prest.get(row, "Animate"));
         preset.fill_blanks = to_int(prest.get(row, "FillBlanks"));
+        preset.pop_pad = to_int(prest.get(row, "PopPad"));
         assets.data.presets[def] = preset;
     }
     const auto sub = table("LvlSub.txt");

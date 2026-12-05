@@ -22,6 +22,7 @@
 #include <object_ids.hpp>
 #include <outdoor.hpp>
 #include <outdoor_data.hpp>
+#include <pops.hpp>
 #include <quests.hpp>
 #include <room_tiles.hpp>
 #include <rules.hpp>
@@ -1296,10 +1297,16 @@ std::vector<d2d::drlg::BuiltRoom> lay_tiles(Level& level, const std::vector<d2d:
             std::uint8_t cell = std::uint8_t(cell_of(tile.word) | (tile.layer == 0 && tile.orient >= 8 && tile.orient <= 11 ? 0x10 : 0));   // a door or warp wall is flag 2 too
             const auto group_of = [](std::uint32_t word) { return std::uint8_t(((word >> 18) & 3) + 1); };   // FUN_0066db20: the word's layer + 1
             std::uint8_t group = group_of(tile.word);
+            // FUN_0066db20: bit 28 the tile's flag 0x100 (never pops), bit 26 0x20c (0x200: shown in its pop zone alone).
+            const auto pops_of = [](std::uint32_t word) {
+                return std::uint8_t((word & 0x10000000u ? Level::kPopNever : 0) | (word & 0x4000000u ? Level::kPopShown : 0));
+            };
+            std::uint8_t pops = pops_of(tile.word);
             bool stamped = false;                                                           // the stamp: the first sharer that changed it
             for (const auto& [step, at] : shares) {
                 if (std::size_t(at->owner) != owner || std::size_t(at->tile) != index) continue;
                 group |= group_of(at->word);                                                // each sharer's layer OR'd in
+                pops |= pops_of(at->word);
                 if (holding < 0 || step <= step_of(holding)) cell |= cell_of(at->word);
                 else if (!stamped && stamp && (at->old_file != at->file || at->old_index != at->index)) { stamp = tile_of(at->old_file, at->old_index); stamped = true; }
             }
@@ -1310,7 +1317,7 @@ std::vector<d2d::drlg::BuiltRoom> lay_tiles(Level& level, const std::vector<d2d:
             cell_picks.push_back(
                 { std::uint8_t(tile.layer), std::uint8_t(tile.orient), drawn,
                   tile.layer != 2 && (tile.word & 0x80000000u) != 0,
-                  cell, stamp, Level::never_fades(tile.word, drawn->material_flags), tile.frame, tile.frames, group });
+                  cell, stamp, Level::never_fades(tile.word, drawn->material_flags), tile.frame, tile.frames, group, tile.layer == 0 ? pops : std::uint8_t(0) });
         }
     std::vector<const Spawning::Repick*> taken;                 // every level's, in the order the rooms came up
     if (repicked)
@@ -1638,6 +1645,22 @@ std::size_t set_level_tiles(Level& level, const d2d::drlg::OutdoorAssets& assets
     for (std::size_t i = 0; i < made.size(); ++i)
         if (const auto preset = assets.data.presets.find(made[i].def); made[i].kind == 2 && preset != assets.data.presets.end() && !preset->second.populate)
             level.room_flags[i] |= 0x800000;
+    // A preset with LvlPrest Pops: its roof-pop zones (FUN_00667970 -> FUN_00666e00, once a preset), each of its
+    // rooms pointing at them (room +0x20 -> +8, the preset's zone arrays).
+    level.pop_presets.clear();
+    level.room_pops.assign(made.size(), -1);
+    std::map<std::tuple<int, int, int, int>, int> pop_index;           // (def, file, preset x, preset y)
+    for (std::size_t i = 0; i < made.size(); ++i) {
+        const auto& room = made[i];
+        if (room.kind != 2) continue;
+        const auto preset = assets.data.presets.find(room.def);
+        if (preset == assets.data.presets.end() || !preset->second.pops || room.file < 0 || room.file >= 6) continue;
+        const auto* map = preset->second.maps[std::size_t(room.file)];
+        if (!map) continue;
+        const auto [slot, added] = pop_index.try_emplace({ room.def, room.file, room.preset_x, room.preset_y }, int(level.pop_presets.size()));
+        if (added) level.pop_presets.push_back({ preset->second.pop_pad, d2d::drlg::pop_zones(*map, room.preset_x, room.preset_y) });
+        level.room_pops[i] = slot->second;
+    }
     for (const auto& room : built) {
         if (room.seed) level.room_flags[std::size_t(room.seed - made.data())] |= (room.warps.empty() ? 0 : 0x800000) | room.vis;
         level.starts.insert(level.starts.end(), room.starts.begin(), room.starts.end());

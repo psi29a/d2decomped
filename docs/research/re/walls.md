@@ -144,7 +144,12 @@ Waypoint, MetroTemple, Bridge, Travincal NW..SE; Act 4 - Fortress, Bridge
 have PopPad −4 (Act 4 - Fortress −5; Tower 1, Jail Theme SE, Act 3 - Town
 and Act 4 - Bridge 1 0).
 
-d2d has no pop zones yet: it draws every roof whole.
+d2d: `drlg::pop_zones` (as `set_level_tiles` builds `Level::pop_presets`),
+`game::RoofPops` (`moved` as the player's subtile or room changes,
+`hidden` in the wall and roof draws), `Level::Pick::pops` for the two
+bits; tests/test_roof_pops.cpp, tools/emu roof_pops.py. The wall-in-front
+fade (above) still steps its alpha over 500 ms in d2d, where the software
+path's draws would snap it too: not changed here.
 
 On screen, walls (upper and lower) stand 16 px higher than a floor's
 frame would put them: measured live against game.exe in Lut Gholein

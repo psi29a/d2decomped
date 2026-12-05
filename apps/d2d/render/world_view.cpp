@@ -18,6 +18,7 @@
 #include <missiles.hpp>
 #include <overlays.hpp>
 #include <palette.hpp>
+#include <roof_pops.hpp>
 #include <room_tiles.hpp>
 #include <rules.hpp>
 #include <stars.hpp>
@@ -317,6 +318,27 @@ void render_world(std::vector<std::uint8_t>& framebuffer,
         }
         stars.step(elapsed_ms, screen_w, screen_h);
     }
+    // Roof pops (game::RoofPops; walls.md "Roofs pop"): game.exe runs them as the controlled player moves
+    // (FUN_004654c0 -> FUN_0061acd0), its room changed or not; here when its subtile or room changed since the
+    // last frame. The player: the unit with npc -1 (pushed first). Another level starts the state afresh (no
+    // pointer kept to one that may be gone).
+    static d2d::game::RoofPops pops;
+    struct PopsAt { const Level* level = nullptr; int room = -2, x = 0, y = 0; };
+    static PopsAt pops_at;
+    if (const auto player = std::ranges::find(units, -1, &Unit::npc); player != units.end()) {
+        const int sub_x = int(std::floor(player->x * 5)), sub_y = int(std::floor(player->y * 5));
+        const int room = d2d::game::room_of(level, player->x, player->y);
+        if (pops_at.level != &level) pops = {};
+        if (pops_at.level != &level || pops_at.room != room || pops_at.x != sub_x || pops_at.y != sub_y) {
+            std::vector<std::pair<const Level*, int>> around;
+            if (room >= 0) around = near_rooms(scene, level, player->x, player->y);
+            pops.moved(level, room, sub_x, sub_y, around, pops_at.level != &level || pops_at.room != room, elapsed_ms);
+            pops_at = { &level, room, sub_x, sub_y };
+        }
+    }
+    const auto popped = [&](const Level& tile_level, std::size_t off, std::size_t index, const Level::Pick& pick) {
+        return pops.hidden(tile_level, std::uint32_t(off), index, pick, elapsed_ms);
+    };
     // Lower walls (16..19: cliff faces hanging below their cell) go first,
     // under every floor (FUN_004df480 before the floors' FUN_004ded10).
     for (int dy = -kReach; dy <= kReach; ++dy)
@@ -328,7 +350,7 @@ void render_world(std::vector<std::uint8_t>& framebuffer,
                 const auto& cell_picks = cell_level->shown()[off];
                 for (std::size_t index = 0; index < cell_picks.size(); ++index) {
                     const auto& pick = cell_picks[index];
-                    if (pick.layer == 0 && pick.orient >= 16 && !pick.hidden)
+                    if (pick.layer == 0 && pick.orient >= 16 && !pick.hidden && !popped(*cell_level, off, index, pick))
                         if (const auto* tile = game::animated_tile(cell_picks, index, elapsed_ms)) blit_cell(cell_x, cell_y, *tile, 0, &pick);
                 }
                 continue;
@@ -660,7 +682,7 @@ void render_world(std::vector<std::uint8_t>& framebuffer,
                 const auto& cell_picks = cell_level->shown()[off];
                 for (std::size_t index = 0; index < cell_picks.size(); ++index) {
                     const auto& pick = cell_picks[index];
-                    if (pick.layer == 0 && pick.orient != 13 && pick.orient < 16 && !pick.hidden)
+                    if (pick.layer == 0 && pick.orient != 13 && pick.orient < 16 && !pick.hidden && !popped(*cell_level, off, index, pick))
                         if (const auto* tile = game::animated_tile(cell_picks, index, elapsed_ms))
                             draw_wall(pick.orient, *tile, wall_index++, &pick, pick.no_fade, wall_room(*cell_level, std::size_t(off), index));
                 }
