@@ -1276,6 +1276,8 @@ auto Fight::hurt_side(std::span<Foe> side, std::uint32_t now_ms) -> void {
         // The player's own records with flag 4 (a Paladin's raise: FUN_005c2ff0) roll the same test at hit class 0,
         // with no attacker; a small one plays the struck sound (0x8000), as a monster's.
         const auto self_struck = std::exchange(actor->self_struck, {});
+        // A self-hit's record is hit class 0 (+0x60): with no foe's blow landed this frame, its impact plays that.
+        if (!self_struck.empty() && foe.hits == 0 && foe.soft_hits == 0) actor->struck_class = actor->shown_class = 0;
         for (const int total : self_struck)
             if (now_ms < actor->stunned || d2d::rules::get_hit(actor->character.stats.get(kMaxLife), total, 0, false, actor->seed)) big = true;   // state 0x15 first: no roll
         const bool struck = foe.hits > 0 || !self_struck.empty();

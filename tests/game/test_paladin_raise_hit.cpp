@@ -103,9 +103,11 @@ std::int64_t raised_by(const GameData& data, int cls) {
         auto seed = actor->seed;
         const bool want = d2d::rules::get_hit(400 << 8, 50 << 8, 0, false, seed);
         actor->pmode = -1;
+        actor->struck_class = actor->shown_class = 5;                       // an earlier blow's
         auto side = std::array{ world->fight.player_foe(1000), world->fight.merc_foe(1000) };
         world->fight.hurt_side(side, 1000);
         assert(actor->self_struck.empty() && actor->character.stats.values[d2d::d2s::kLife] == 350 << 8);
+        assert(actor->struck_class == 0 && actor->shown_class == 0);            // the record's hit class (+0x60)
         assert((actor->pmode == kModeGH) == want);
         get_hits += want ? 1 : 0;
         ++rolls;
