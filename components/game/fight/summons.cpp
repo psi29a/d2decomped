@@ -171,11 +171,13 @@ auto Fight::summon(const d2d::rules::Skill& skill, int lvl, float x, float y, st
             x = monsters[std::size_t(corpse)].unit.x; y = monsters[std::size_t(corpse)].unit.y;
             if (skill.srvdofunc == ServerDoFunction::kRevive) type = monsters[std::size_t(corpse)].type;
             // A Paladin raising or reviving (charges) hits himself once the corpse passes (rules::raise_self_hit_fine): no
-            // reduction, nothing in a town. ponytail: its record's +4 | 4 rolls his get-hit (FUN_0057cee0); self_hurt
-            // takes only the life.
+            // reduction, nothing in a town. Its record's +4 | 4 rolls his get-hit (FUN_0057cee0 -> FUN_0057cb00, hit
+            // class 0): hurt_side, with the frame's other records.
             if ((skill.srvdofunc == ServerDoFunction::kRaiseSkeleton || skill.srvdofunc == ServerDoFunction::kRevive) && !in_town(level))
-                if (const auto hit = d2d::rules::raise_self_hit_fine(true, actor->character.character_class, int(actor->character.stats.values[d2d::d2s::kMaxLife])))
+                if (const auto hit = d2d::rules::raise_self_hit_fine(true, actor->character.character_class, int(actor->character.stats.values[d2d::d2s::kMaxLife]))) {
                     actor->self_hurt += std::max(*hit, 0);
+                    actor->self_struck.push_back(std::max(*hit, 0));
+                }
         }
         if (type < 0) return;
         // Iron Golem (do 57, FUN_005c5250): its check again (FUN_005c32a0), then the

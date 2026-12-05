@@ -1246,11 +1246,17 @@ auto Fight::hurt_side(std::span<Foe> side, std::uint32_t now_ms) -> void {
         // stunned or not (FUN_0057edd0 refuses mode 4 from modes 4 and 9).
         // Else the size test per landed blow (rules::struck_big).
         // The rolls are on the player's own seed (FUN_0057cb00: the struck unit's +0x20, 0x57cbb8).
-        const bool big = d2d::rules::struck_big(foe.blows, actor->character.stats.get(kMaxLife), actor->seed);
+        bool big = d2d::rules::struck_big(foe.blows, actor->character.stats.get(kMaxLife), actor->seed);
+        // The player's own records with flag 4 (a Paladin's raise: FUN_005c2ff0) roll the same test at hit class 0,
+        // with no attacker; a small one plays the struck sound (0x8000), as a monster's.
+        const auto self_struck = std::exchange(actor->self_struck, {});
+        for (const int total : self_struck)
+            if (now_ms < actor->stunned || d2d::rules::get_hit(actor->character.stats.get(kMaxLife), total, 0, false, actor->seed)) big = true;   // state 0x15 first: no roll
+        const bool struck = foe.hits > 0 || !self_struck.empty();
         // A real get-hit refuses another (FUN_0057edd0: GH from GH); a knockback slide is drawn as GH but is game.exe's
         // mode 0x13, which allows it (0x57ee0b), and the get-hit then ends the slide. A swing or cast is cut only if its skill allows it (FUN_0057eec0).
         const bool get_hit_running = actor->pmode == kModeGH && !actor->knock;
-        if (!died && (big || (foe.hits > 0 && now_ms < actor->stunned)) && actor->pmode != kModeBL && !get_hit_running && !knocked_now && hit_interrupts()) {
+        if (!died && (big || (struck && now_ms < actor->stunned)) && actor->pmode != kModeBL && !get_hit_running && !knocked_now && hit_interrupts()) {
             if (skill_in_use()) cancel_swing();   // the swing's queued strike is gone with its mode
             actor->knock.reset();
             set_pmode(kModeGH, now_ms);
@@ -1260,7 +1266,7 @@ auto Fight::hurt_side(std::span<Foe> side, std::uint32_t now_ms) -> void {
         // calling FUN_004cc5b0 with mode 0x13 (LAB_00461439). A miss or a block
         // never gets here (hits stays 0). An attack in progress is not cancelled.
         // A burner's soft hit (result flag 0x4000, no 4) sets the same 0x8000, even stunned.
-        else if (!died && (foe.hits > 0 || foe.soft_hits > 0) && actor->pmode != kModeGH && actor->pmode != kModeDT && actor->pmode != kModeDD) play_player_hit(now_ms);
+        else if (!died && (struck || foe.soft_hits > 0) && actor->pmode != kModeGH && actor->pmode != kModeDT && actor->pmode != kModeDD) play_player_hit(now_ms);
     }
 
 // Bosses' auras (Aura Enchanted), each at its level within its
