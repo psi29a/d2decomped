@@ -140,7 +140,7 @@ int main() try {
         assert(hero.swing_skill == charge->id && hero.smove.active);
     };
     // A run its path cuts short out of reach turns to the next unit within 3 (FUN_0056bd10 flags 3, radius 3) when
-    // FUN_00622c40 has it in reach (0x5cfa2d..0x5cfa57), and strikes it.
+    // FUN_00622c40 has it in reach (0x5cfa2d..0x5cfa57), but no do is left to strike it (bugs.md #150).
     charge_at(5.f, int(small - data->monsters.types.begin()));
     const float stop_x = hero.player.x + 2.f - 0.65f;               // where the wall below stops the run
     const int wall_x = int(std::floor((hero.player.x + 2.f) * 5));
@@ -150,12 +150,14 @@ int main() try {
     auto& beside = fight.monsters.emplace_back(fight.monsters[0]);
     beside.id = 0x7ffff2;
     beside.unit.x = stop_x; beside.unit.y = hero.player.y + 0.5f;
-    for (int frame = 1; frame < 200 && fight.monsters[1].hit_points == 100000; ++frame) {
+    int picked = -2;
+    for (int frame = 1; frame < 200 && hero.pmode >= 0; ++frame) {
         now += kTickMs;
         world.tick({}, now, now - kTickMs);
+        if (picked == -2 && !hero.smove.active) picked = hero.attack_mon;
     }
-    assert(fight.monsters[1].hit_points < 100000 && fight.monsters[0].hit_points == 100000);
-    std::printf("OK: a Charge cut short turns to the next unit within 3 in reach\n");
+    assert(picked == 1 && hero.pmode < 0 && fight.monsters[1].hit_points == 100000 && fight.monsters[0].hit_points == 100000);
+    std::printf("OK: a Charge cut short takes the next unit within 3 in reach, and doesn't strike it\n");
 
     // Its path keeps the player's mask (0x1c09, the units' 0x1000: FUN_005cf6b0 calls no FUN_00648ce0), so a
     // monster standing on the line is gone round, never run through, and the charge still reaches its target.
@@ -194,6 +196,22 @@ int main() try {
         }
         assert(struck && !through && off_line > 0.15f && fight.melee_reach_to(fight.monsters[0], false, false));
         std::printf("OK: Charge goes round a monster in its line (%.1f cells off it) and reaches its target\n", double(off_line));
+    }
+
+    // A target farther than one pass of the sequence: the run goes on until FUN_00622c40 has it in reach, the
+    // swing's frames don't end it.
+    {
+        fight.monsters.resize(1);
+        charge_at(8.f, int(small - data->monsters.types.begin()));
+        const std::uint32_t started = now, pass = std::uint32_t(hero.seq.size()) * hero.seq_frame_ms;
+        bool arrived = false;
+        for (int frame = 1; frame < 400 && hero.pmode >= 0 && !arrived; ++frame) {
+            now += kTickMs;
+            world.tick({}, now, now - kTickMs);
+            arrived = !hero.smove.active && fight.melee_reach_to(fight.monsters[0], false, false);
+        }
+        assert(arrived && now - started > pass);
+        std::printf("OK: Charge runs %u ms to a far target, past one pass of its frames (%u ms)\n", now - started, pass);
     }
     return 0;
 } catch (const std::exception& error) {

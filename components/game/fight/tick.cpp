@@ -1006,6 +1006,7 @@ auto Fight::cancel_swing() -> void {
         actor->seq = {};
         actor->seq_loop = false;
         actor->smove = {};
+        actor->charge_next_do = 0;
         actor->item_charge = {};
     }
 

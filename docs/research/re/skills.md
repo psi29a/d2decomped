@@ -678,7 +678,9 @@ flag 0x2000, set by what isn't traced.
   by FUN_0056bd10 (flags 3, radius 3, from the target's id) in reach
   becomes the node's target (0x5cfa4d), else the end a frame on
   (0x5cfa9d). With the pick no do is left, so nothing strikes it and the
-  sequence plays on to its end (bugs.md #150).
+  sequence plays on to its end (bugs.md #150). d2d runs it a frame at a
+  time (`Fight::charge_do` on `Hero::charge_next_do`), and `skill_step`
+  gives it the path's end: walls, units in the way, a point charge there.
 
 ### Charge-ups (srvstfunc 23 / srvdofunc 34, 35)
 - The hit (FUN_005d3490; [35] FUN_005d35d0 is the same after a dual-claw

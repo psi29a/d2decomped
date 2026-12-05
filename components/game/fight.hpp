@@ -293,6 +293,7 @@ struct Fight {
         SkillMove smove;
         float move_x = 0, move_y = 0;          // where the click sent a moving skill
         std::uint32_t whirl_next = 0;
+        std::uint32_t charge_next_do = 0;      // Charge's next do (FUN_005cf900): a frame on while it runs and once it reaches; 0 none
         // Whirlwind's skill node: +0x24 set (its first pass struck) and flag 0x2000 (weapsel 2's left hand), both clear at its start.
         bool whirl_begun = false, whirl_left = false;
         // A charge-up's charges (FUN_005d3320: its aurastate, the skill and
@@ -1135,9 +1136,7 @@ struct Fight {
     void strafe_shot(const d2d::rules::Skill& skill, std::uint32_t now_ms);
     [[nodiscard]] std::vector<int> strafe_reach(const d2d::rules::Skill& skill, int lvl);   // the monsters within its aurarange
     [[nodiscard]] std::vector<int> foes_within(int radius);   // FUN_0056bd10's walk (flags 3) within `radius` subtiles
-    void charge_run_ended(std::uint32_t now_ms);              // Charge's run out of reach: a pick within 3, else it ends
-    void charge_attack(std::uint32_t now_ms);                 // Charge's run stops, on to its attack frames
-    [[nodiscard]] std::size_t charge_run_frames() const;      // the run frames before Charge's attack
+    void charge_do(std::uint32_t at_ms, bool path_ended);     // Charge's do (FUN_005cf900, rules::charge_do) at its frame
     // The monsters in reach, by unit id (d2d's index), as FUN_0056b7e0
     // walks the units in the rooms around the player with flags 0x2a783:
     // within FUN_0056e510's radius (the weapon's range + 4, squared
