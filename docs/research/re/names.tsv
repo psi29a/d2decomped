@@ -1949,6 +1949,7 @@ address	name	evidence
 00597c70	merc_send_57	When FUN_00573540 and a record (FUN_005a0120): S->C 0x57 (d2d_scmd_0x57) with its words and a flag test. Only caller FUN_00598220 (unnamed-frontier.md)
 0059b6e0	quest0b_data10_mark	quest 0xb data +0xf equals 1 and +0x10 is zero: set +0x10
 0059c810	quest_tomb_transition	sets quest 0xe bits 0xd and 3 and client progression for current difficulty
+0059f510	jerhyn_block_check	Fastcall (ECX quest context): record kind 0xb from FUN_00543640 with its data +0xd set; from its +4, record kind 8 introduced and state not 5; FUN_0059dfb0 gives 0; that record's intro byte +9 exactly 1 and unsigned state +0xc below 2. Only caller FUN_0059f570 (town-npcs.md)
 0059f840	free_all_missiles	As free_all_players for the chains at +0x1920 (frontier-ring.md)
 0059f8e0	missile_free	Fastcall (game, missile): its data freed (d2d_missile_data_free), FUN_00540ee0 (asserts). Only caller FUN_00555600 (unnamed-frontier.md)
 0059fee0	missile_send	(From its calls:) a missile's position and target (FUN_0064a210, FUN_0064a380, FUN_0064a3e0) into a packet (d2d_scmd_copy_32). Only caller FUN_00571f90 (unnamed-frontier.md)
