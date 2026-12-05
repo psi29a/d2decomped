@@ -145,12 +145,13 @@ int main() try {
         merc[0].x = 11.f; merc[0].y = 10.f;
         merc[0].hireling = true;
         merc[0].fighter.thorns = 200;
+        merc[0].fighter.thorns_light = 1;                                   // its +0x1c record: half a point at 50
         for (std::uint32_t frame = 1; frame <= 1000 && merc[0].hits == 0; ++frame)
             monster_update(data, here, boss, merc, thorns_rng, frame * 40, 0.04f, crowd, missiles, bosses);
         monster_row.boss_column = false;
         data.hireling_boss_pct = { 100, 100, 100 };
-        if (merc[0].hits < 1 || boss.hit_points != 300) {
-            std::printf("FAIL: a merc's thorns on a boss: hits %d life %d\n", merc[0].hits, boss.hit_points);
+        if (merc[0].hits < 1 || boss.life_fine() != (300 << 8) - 128) {
+            std::printf("FAIL: a merc's thorns on a boss: hits %d life %d (256ths)\n", merc[0].hits, boss.life_fine());
             return 1;
         }
         std::printf("OK: a merc's thorns on a boss take the boss share\n");

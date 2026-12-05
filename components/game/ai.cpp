@@ -3169,12 +3169,13 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
                 const int boss_pct = foe.hireling && type_info.boss_column ? game_data.hireling_boss_pct[std::size_t(std::clamp(monster.difficulty, 0, 2))] : 100;
                 const int flat_fine = foe.fighter.thorns > 0 ? std::max(d2d::rules::resisted_fine(d2d::rules::pair_fine(foe.fighter.thorns << 8, boss_pct), std::max(monster.target(game_data).res[0], -100)), 0) : 0;
                 const int light_fine = std::max(d2d::rules::resisted_fine(d2d::rules::pair_fine(foe.fighter.thorns_light << 8, boss_pct), res[3]), 0);   // its +0x1c, 256ths
-                const int thorns = (flat_fine >> 8) + (light_fine >> 8);
+                const int thorns_fine = flat_fine + light_fine;              // two records, each in 256ths of life
+                const int thorns = thorns_fine >> 8;
                 if (taken.hit && (foe.fighter.thorns > 0 || foe.fighter.thorns_light > 0)) {   // a record at 0 too: event 4 (FUN_0057cee0)
                     // Thorns' record carries 0x4021 (FUN_005bf670): FUN_0057cee0 raises event 4
                     // (FUN_005a43a0) for 0x4000, no get-hit roll, and hook 4 tests the mode it was struck in.
                     const bool out_of_gh = monster.mode != "GH";
-                    if (hurt(game_data, monster, thorns, now_ms, flat_fine & 255, 0, false, 0, record_gets_hit(0x4021))) return true;
+                    if (hurt(game_data, monster, thorns, now_ms, thorns_fine & 255, 0, false, 0, record_gets_hit(0x4021))) return true;
                     if (out_of_gh) monster.struck_event = true;
                 }
                 // Thorns' percent (FUN_005d10c0, rules::thorns_back_fine): its own record, of the hit's physical after
