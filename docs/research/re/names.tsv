@@ -1561,6 +1561,7 @@ address	name	evidence
 0053f5d0	game_arena_type	The game's arena block's first dword (asserts the block). Only caller FUN_0053ac70 (unnamed-frontier.md)
 0053fa90	player_arena_clear	A player's arena record (player data +0x34) +4 = 0 (asserts, lines 0xc5, 0xc9). Only caller FUN_00553220 (unnamed-frontier.md)
 0053fca0	game_arena_flag4	The arena block's flags +8 bit 2. Only caller FUN_0052d440 (unnamed-frontier.md)
+00540b70	unit_class_bucket_addr	EAX encoded index, ECX class-table index, pointer on the stack (ret 4): null for EAX -1; else low six bits with a sign flag from bit 31 (flagged v >= 1 decodes to v - 64, v = 0 stays zero); returns [[p2+0xb8]] + 0x504 + (table[0x6e0b9c][ECX]*0x40 + decoded)*4. No callers or pointer references found (measured 2026-12-05).
 00540bb0	event_block_alloc	A 0x7088-byte node block (line 0xa9), zeroed: 600 nodes of 0x30 chained by +0x1c, the free head +0x7080. Callers FUN_00541470 (the first) and FUN_00540c30 (a new one when no block has a free node) (game-frontier.md)
 00540f60	events_run_class0	EAX list, EBX event block, ECX game, arg timed. Untimed: runs each node (flag 1 while running) and drops one flagged 8; timed: runs only nodes whose frame is the game's and drops each (FUN_00540cd0). A null callback ... (game-frontier.md)
 00541160	events_run_class3	As events_run_class0 with the default FUN_00586ad0: the object event table 0x6e19b0 (asserts IsBadCodePtr, line 0x240) (game-frontier.md)
