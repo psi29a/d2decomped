@@ -53,8 +53,8 @@ int main() try {
     hero.marks[0] = { kCurse, 1, kNow + 10000 };
     hero.charges.push_back({ kCharge, 1, 3, kNow + 10000 });
     hero.regen = { { 1, 0, kNow + 10000, false }, { 0, 1, kNow + 10000, false } };
-    hero.potion_states[0] = { { { d2d::d2s::kPoisonResist, 50 } }, kNow + 10000 };
-    hero.potion_states[1] = { { { d2d::d2s::kColdResist, 50 } }, kNow + 10000 };
+    hero.potion_states = { { { { d2d::d2s::kPoisonResist, 50 } }, kNow + 10000, "antidote" },
+                           { { { d2d::d2s::kColdResist, 50 } }, kNow + 10000, "thawing" } };
     hero.stamina_pot = { 100, kNow + 10000 };
     hero.chilled = hero.burning = hero.stunned = hero.skill_delay = kNow + 10000;
     hero.no_mana_regen = true;
@@ -68,7 +68,7 @@ int main() try {
 
     world.fight.die(kNow);
     assert(hero.curses[0].skill < 0 && hero.marks[0].skill < 0 && hero.charges.empty() && hero.regen.empty());
-    assert(hero.potion_states[0].until == 0 && hero.potion_states[1].until == 0 && hero.stamina_pot.until == 0 && hero.boost.until == 0);
+    assert(hero.potion_states.empty() && hero.stamina_pot.until == 0 && hero.boost.until == 0);
     assert(hero.aura == 0 && hero.chilled == 0 && hero.burning == 0 && hero.stunned == 0 && hero.skill_delay == 0 && !hero.no_mana_regen);
     assert(hero.merc && hero.merc->hit_points == 100 && hero.curses[1].skill == kCurse && hero.merc_potion_states[0].until > kNow);
     assert(hero.merc_buff.skill == kCharge && hero.merc_cry.skill == kCharge);

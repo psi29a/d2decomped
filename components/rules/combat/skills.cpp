@@ -48,6 +48,13 @@ namespace d2d::rules {
 // random strings (skills.md).
 // - Inside miss() (FUN_006119f0 function 4) a name is first a Missiles.txt
 //   row, as a constant, else a misscalc.txt operand by its first four.
+// - An item's calc (names.items: misc.txt's calc1..3 and len, FUN_00631530)
+//   takes LAB_00631430's functions, min max rand stat (0..3, two arguments
+//   each, LAB_00631490), and FUN_006314a0's names: inside stat( an
+//   ItemStatCost name (0x96c800) as a constant, else accr 1, mod 2, any
+//   other 0; outside it every name is operand 0, which its run reads as 0
+//   (LAB_00627b40), so it's written here as the constant 0. Its stat( is
+//   written as kCalcStat, the function d2d runs.
 Calc compile_calc(std::string_view src, const CalcNames& names, std::string* error) {
     Calc out;
     struct Pending { std::uint8_t kind; int value; };      // kind: 1 a function's "(" (value its tag), 2 a "(", else a Calc::Op
@@ -67,7 +74,11 @@ Calc compile_calc(std::string_view src, const CalcNames& names, std::string* err
         depth += 1 - arity(entry);
         if (write) out.code.push_back(entry.kind == 1 ? Calc::Ins{ Calc::Call, entry.value } : Calc::Ins{ Calc::Op(entry.kind) });
     };
-    auto value = [&](Calc::Op opcode, int operand) { out.code.push_back({ opcode, operand }); ++depth; operand_last = true; };
+    auto value = [&](Calc::Op opcode, int operand) {
+        if (names.items && opcode == Calc::Operand) out.code.push_back({ Calc::Const, 0 });   // LAB_00627b40: every operand 0
+        else out.code.push_back({ opcode, operand });
+        ++depth; operand_last = true;
+    };
     // FUN_006c18a0: pop while the top's in-stack precedence (0x6fc874) is
     // at least the incoming op's byte, then push it (not "," or ":").
     auto push_op = [&](std::uint8_t incoming) {
@@ -86,6 +97,11 @@ Calc compile_calc(std::string_view src, const CalcNames& names, std::string* err
     // the name's first four characters, padded with spaces (FUN_00611760).
     auto lookup = [&](std::string_view name) -> std::pair<int, bool> {
         const int function = !pending.empty() && pending.back().kind == 1 ? pending.back().value : -1;
+        if (names.items) {
+            if (function != kCalcStat) return { 0, false };
+            if (const int stat = find_name(names.stats, name); stat >= 0) return { stat, true };
+            return { lower(name) == "accr" ? 1 : lower(name) == "mod" ? 2 : 0, false };
+        }
         if (function == kCalcSkill || function == kCalcSkillLevel) {
             if (const int skill = find_name(names.skills, name); skill >= 0) return { skill, true };
         } else if (function == kCalcMissile) {
@@ -133,7 +149,9 @@ Calc compile_calc(std::string_view src, const CalcNames& names, std::string* err
             while (paren < src.size() && std::isspace((unsigned char)src[paren])) ++paren;
             static constexpr std::array<std::string_view, 7> kFunctions{ "min", "max", "rand", "skill", "miss", "stat", "sklvl" };   // LAB_00611930
             const auto function = std::ranges::find(kFunctions, lower(name));
-            if (paren < src.size() && src[paren] == '(' && function != kFunctions.end()) {
+            const auto tag = function - kFunctions.begin();
+            const bool known = function != kFunctions.end() && (!names.items || tag <= kCalcRand || tag == kCalcStat);   // LAB_00631430's four
+            if (paren < src.size() && src[paren] == '(' && known) {
                 if (pending.size() >= 64) fail("too many pending operators");
                 pending.push_back({ 1, int(function - kFunctions.begin()) });
                 offset = paren + 1;
@@ -947,16 +965,19 @@ std::vector<std::pair<int, int>> summon_resist(int value, int absorb_fire, int a
     return out;
 }
 
-int eval_calc(const SkillTables& skill_tables, const Calc& calc, const CalcEnv& env, int skill, int lvl, int depth) {
-    const Skill* skill_row = skill_tables.get(skill);
-    if (calc.empty() || !skill_row || depth > 8) return 0;
+namespace {
+
+// The VM (FUN_006c0bc0) over a compiled calc. With no skill row (an item's
+// calc, FUN_00627c20) every operand is 0 (LAB_00627b40).
+int run_calc(const SkillTables& skill_tables, const Calc& calc, const CalcEnv& env, const Skill* skill_row, int skill, int lvl, int depth) {
+    if (calc.empty() || depth > 8) return 0;
     std::vector<int> stack;
     stack.reserve(calc.code.size());
     auto pop = [&] { if (stack.empty()) return 0; const int value = stack.back(); stack.pop_back(); return value; };
     for (const auto& instruction : calc.code) {
         switch (instruction.opcode) {
             case Calc::Const: stack.push_back(instruction.operand1); break;
-            case Calc::Operand: stack.push_back(calc_operand(skill_tables, *skill_row, env, lvl, instruction.operand1, depth)); break;
+            case Calc::Operand: stack.push_back(skill_row ? calc_operand(skill_tables, *skill_row, env, lvl, instruction.operand1, depth) : 0); break;
             case Calc::Call: {                         // the function table at 0x745774
                 const int third = instruction.operand1 == kCalcSkillLevel ? pop() : 0;
                 const int right = pop(), left = pop();
@@ -974,7 +995,7 @@ int eval_calc(const SkillTables& skill_tables, const Calc& calc, const CalcEnv& 
                     case kCalcMissile: stack.push_back(env.missile ? env.missile(skill, left, right, lvl) : 0); break;
                     case kCalcSkillLevel: {            // sklvl(id, at, operand), FUN_00646c60: that skill's operand at this one's `at`
                         const Skill* other = skill_tables.get(left);
-                        const int level = calc_operand(skill_tables, *skill_row, env, lvl, right, depth + 1);
+                        const int level = skill_row ? calc_operand(skill_tables, *skill_row, env, lvl, right, depth + 1) : 0;
                         stack.push_back(other ? calc_operand(skill_tables, *other, env, level, third, depth + 1) : 0);
                         break;
                     }
@@ -1010,6 +1031,23 @@ int eval_calc(const SkillTables& skill_tables, const Calc& calc, const CalcEnv& 
         }
     }
     return stack.empty() ? 0 : stack.back();
+}
+
+}  // namespace
+
+int eval_calc(const SkillTables& skill_tables, const Calc& calc, const CalcEnv& env, int skill, int lvl, int depth) {
+    const Skill* skill_row = skill_tables.get(skill);
+    return skill_row ? run_calc(skill_tables, calc, env, skill_row, skill, lvl, depth) : 0;
+}
+
+// FUN_00627c20 runs the calc with LAB_00627b40 (every operand 0) and the
+// functions at 0x74463c: min, max, rand (lo, plus FUN_0045c3e0 of hi - lo
+// + 1 on the unit's seed when hi is above lo) and stat (the unit's: .accr
+// FUN_006253b0, .mod FUN_00625500, else FUN_00625480; stat 0x13
+// FUN_00622560). A misc.txt calc has no skill.
+// ponytail: stat()'s .accr / .mod / base all read env.stat, d2d's one stat.
+int eval_item_calc(const SkillTables& skill_tables, const Calc& calc, const CalcEnv& env) {
+    return run_calc(skill_tables, calc, env, nullptr, -1, 0, 0);
 }
 
 // Frames between Whirlwind's hits (FUN_005d9320) by the weapon's attack

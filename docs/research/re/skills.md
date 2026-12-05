@@ -267,6 +267,27 @@ lines (missile names aren't passed in). What it does:
 - **Folding**: when no operand and no function token was seen, the VM
   runs once and its result replaces the code. d2d skips it (same value).
 
+**An item's calc** (misc.txt `calc1..3` and `len`): `FUN_00631530` calls
+the same compiler with other callbacks and appends to its own buffer
+(0x96bcd0), storing -1 for no text or a failed compile.
+- Functions (`LAB_00631430`, case-insensitive): `min` 0, `max` 1,
+  `rand` 2, `stat` 3; any other name is not a function. Every one takes
+  two arguments (`LAB_00631490`).
+- Names (`FUN_006314a0`): inside `stat(` an ItemStatCost name (0x96c800)
+  is its id, a constant; else `accr` 1, `mod` 2, anything else 0, as
+  operands (so only the dotted `.accr` / `.mod` are the constants 1 / 2).
+  Outside `stat(` every name is operand 0.
+- The run (`FUN_00627c20`, the calc at its offset in the table's buffer
+  +0x98, size +0x9c): the operand callback `LAB_00627b40` returns 0, so
+  every operand is 0 (no `ulvl`, no `lvl`); the functions at 0x74463c
+  (count 4 at 0x74465c) are `min`, `max`, `rand` (lo when hi isn't above
+  it, else lo + `FUN_0045c3e0`(the unit's seed, hi - lo + 1)) and `stat`
+  (the unit's stat by id: `.accr` `FUN_006253b0`, `.mod` `FUN_00625500`,
+  else `FUN_00625480`; stat 0x13 `FUN_00622560`; 0 for an id out of range).
+- d2d: `compile_calc` with `CalcNames::items` (an operand written as the
+  constant 0), run by `eval_item_calc`. Its `stat` reads `CalcEnv::stat`
+  whatever the second argument.
+
 ### Melee skills, start to finish
 - **srvstfunc** (e.g. [32] Bash, FUN_005d7ea0):
   1. Roll to hit with the skill's to-hit bonus (FUN_0057ec10 →

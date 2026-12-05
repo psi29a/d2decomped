@@ -247,6 +247,16 @@ struct GameData {
         int spell_desc = 0, spell_calc = 0, spell_stat = -1;
     };
     std::unordered_map<std::string, ItemDesc> item_desc;
+    // misc.txt pSpell 6 by code (Fight::drink_state): the states it ends
+    // (cstate1/2), the one it puts on (state) for `length` frames with
+    // stat1..3 set to calc1..3, each an item calc run on the drinker.
+    struct StateSpell {
+        std::array<std::string, 2> ends;
+        std::string state;
+        d2d::rules::Calc length;
+        std::vector<std::pair<int, d2d::rules::Calc>> stats;
+    };
+    std::unordered_map<std::string, StateSpell> state_spells;
     std::vector<int> prefix_req, suffix_req, unique_req, set_req, automagic_req;   // automagic_req: AutoMagic levelreq by row (class_affix - 1)
     // MagicPrefix / MagicSuffix / AutoMagic class (+0x67, -1 none) and classlevelreq (+0x68), by row.
     std::vector<std::pair<int, int>> prefix_class_req, suffix_class_req, automagic_class_req;

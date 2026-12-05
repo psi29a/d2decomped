@@ -373,10 +373,10 @@ struct Fight {
         // Potions working: life / mana (8.8 fixed) a millisecond, until when.
         struct Regen { double life = 0, mana = 0; std::uint32_t until = 0; bool poison = false; };
         struct StaminaPot { int bonus = 0; std::uint32_t until = 0; } stamina_pot;   // the staminapot state
-        // The antidote / thawing states (pSpell 6, FUN_005beda0): their potion's
-        // stats until when; [0] antidote, [1] thawing.
-        struct PotionState { std::vector<std::pair<int, int>> stats; std::uint32_t until = 0; };
-        std::array<PotionState, 2> potion_states;
+        // A potion's state (pSpell 6, FUN_005beda0): its stats until when, and
+        // (the player's) its States.txt name. The merc's: [0] antidote, [1] thawing.
+        struct PotionState { std::vector<std::pair<int, int>> stats; std::uint32_t until = 0; std::string state; };
+        std::vector<PotionState> potion_states;   // the player's, one per state
         std::vector<Regen> regen;
         // A shrine's boost (Shrines.txt booster: its stats, FUN_00583b30), one
         // at a time, until when.
@@ -402,6 +402,7 @@ struct Fight {
     using SkillMove = Hero::SkillMove;
     using MercBuff = Hero::MercBuff;
     using Regen = Hero::Regen;
+    using PotionState = Hero::PotionState;
     using Boost = Hero::Boost;
     using Blessing = Hero::Blessing;
     // The players in the game (the World's, join order) and the one acting
@@ -504,6 +505,8 @@ struct Fight {
     void merc_drinks(const std::string& code, std::uint32_t now_ms);
     void drink_item(int id, std::uint32_t now_ms);
     void potion(const std::string& code, std::uint32_t now_ms);
+    // A misc.txt pSpell 6 potion's state on the player (antidote, thawing).
+    void drink_state(const GameData::StateSpell& spell, std::uint32_t now_ms);
     // Potions and poison, then the steady regeneration: replenish life (hpregen, N/256 a tick) and mana.
     void apply_regen(std::uint32_t now_ms, std::uint32_t last_ms);
     // A monster's new mode sounds off (MonSounds.txt): an attack's cry (at

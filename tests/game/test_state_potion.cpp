@@ -1,0 +1,102 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// test-links: game
+// A misc.txt pSpell 6 potion (FUN_005bef90): cstate1 / cstate2 end, then
+// FUN_005beda0 puts `state` on for `len` frames with stat1..3 at calc1..3,
+// each calc compiled as FUN_00631530 does (min, max, rand, stat; any other
+// name 0) and run on the drinker (FUN_00627c20). A potion whose state is
+// also its cstate starts over on a second drink. Made-up rows
+// (test_data.hpp); no game data.
+
+#include <combat.hpp>
+#include <d2s_items.hpp>
+#include <fight.hpp>
+#include <gamedata.hpp>
+#include <level.hpp>
+#include <rules.hpp>
+#include <skills.hpp>
+#include <test_data.hpp>
+#include <world.hpp>
+
+#include <algorithm>
+#include <cassert>
+#include <cstdint>
+#include <cstdio>
+#include <exception>
+#include <utility>
+#include <vector>
+
+using namespace d2d::game;
+
+int main() try {
+    using namespace d2d::d2s;
+    d2d::test::TestData test;
+    for (const auto& name : { "poison", "regenpotion" }) test.state(name);
+    for (int row = 0; auto& [name, info] : test.data.states) info.row = row++;
+
+    // The compiler's item names: maxhp (7) and a stat no unit has.
+    d2d::rules::CalcNames names;
+    names.stats = { { "maxhp", kMaxLife }, { "nightmare_no_regen", 400 } };
+    names.items = true;
+    const auto compile = [&](const char* text) { return d2d::rules::compile_calc(text, names); };
+    const d2d::rules::CalcEnv no_unit{ nullptr, nullptr, [](int id) { return id == kMaxLife ? 1000 << 8 : 0; }, 1, nullptr };
+    const auto run = [&](const char* text) { return d2d::rules::eval_item_calc(test.data.skills, compile(text), no_unit); };
+    assert(run("750") == 750);
+    assert(run("min(3,4)+max(3,4)") == 7);
+    assert(run("rand(5,5)") == 5);                                             // lo when hi isn't above it
+    assert(run("ulvl*10") == 0);                                              // no operands: a name is 0
+    assert(run("stat('maxhp'.accr)/250") == (1000 << 8) / 250);
+    assert(run("((stat('maxhp'.accr)/250)*(1-stat('nightmare_no_regen'.accr))") == (1000 << 8) / 250);
+    std::printf("OK: an item calc: min, max, rand, stat; any other name 0\n");
+
+    // A healing potion as a state: poison and its own state end, then
+    // hpregen (74) of max life / 250 a frame and -15 velocity for 250 frames.
+    test.data.rules.potions.emplace("rvx", d2d::rules::Tables::Potion{ 0, 0, 250 });
+    auto& spell = test.data.state_spells["rvx"];
+    spell.ends = { "poison", "regenpotion" };
+    spell.state = "regenpotion";
+    spell.length = compile("250");
+    spell.stats.emplace_back(kHitPointRegeneration, compile("((stat('maxhp'.accr)/250)*(1-stat('nightmare_no_regen'.accr))"));
+    spell.stats.emplace_back(kVelocityPercent, compile("-15"));
+
+    Level open;
+    open.ds1 = d2d::ds1::Map(16, 16, 1, 1);
+    open.walk.assign(80 * 80, 0);
+    World world(&test.data, -1, -1);
+    world.level = &open;
+    world.fight.enter(&open);
+    world.fight.skill_level = [](int) { return 1; };
+    world.fight.skill_base = world.fight.skill_level;
+    auto& hero = *world.actor;
+    hero.character.stats.values[kMaxLife] = 500 << 8;
+    hero.character.stats.values[kLife] = 100 << 8;
+    hero.regen.push_back({ -1.0, 0, 100000, true });
+
+    constexpr std::uint32_t kNow = 1000;
+    world.fight.potion("rvx", kNow);
+    assert(std::ranges::none_of(hero.regen, [](const Fight::Hero::Regen& regen) { return regen.poison; }));
+    assert(hero.potion_states.size() == 1 && hero.potion_states[0].state == "regenpotion");
+    assert(hero.potion_states[0].until == kNow + 250 * 40);
+    const std::vector<std::pair<int, int>> want{ { kHitPointRegeneration, (500 << 8) / 250 }, { kVelocityPercent, -15 } };
+    assert(hero.potion_states[0].stats == want);
+    world.fight.update_fighters(kNow);
+    assert(hero.player_combat.life_regen == (500 << 8) / 250);               // 2 life a frame: all of it in 250
+    std::printf("OK: its state's hpregen heals max life over len\n");
+
+    // A second drink 100 frames on: its own state ended first, so 250 from now, not 400.
+    world.fight.potion("rvx", kNow + 100 * 40);
+    assert(hero.potion_states.size() == 1 && hero.potion_states[0].until == kNow + 100 * 40 + 250 * 40);
+
+    // A len under 1, or a state States.txt hasn't: the cstates end, nothing goes on.
+    spell.length = compile("0");
+    world.fight.potion("rvx", kNow + 200 * 40);
+    assert(hero.potion_states.empty());
+    spell.length = compile("250");
+    spell.state = "nosuchstate";
+    world.fight.potion("rvx", kNow + 300 * 40);
+    assert(hero.potion_states.empty());
+    std::printf("OK: a second drink starts over; no length or no state, nothing on\n");
+    return 0;
+} catch (const std::exception& error) {
+    std::fprintf(stderr, "test_state_potion: %s\n", error.what());
+    return 1;
+}
