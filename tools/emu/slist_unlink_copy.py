@@ -1,10 +1,18 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""FUN_0041eb60 on game.exe 1.14d, against a model written from its disassembly.
+"""FUN_0041eb60 and FUN_00426c10 on game.exe 1.14d, against a model
+written from their disassembly.
 
 Run: cd tools/emu && .venv/bin/python slist_unlink_copy.py --exe /path/to/game.exe --mutation-check
 (no shebang; the sha256 of the exe is checked)
 
 # gaps-runs: FUN_0041eb60
+# gaps-runs: FUN_00426c10
+
+`FUNCS` holds one row per traced copy of this body, so a further copy joins with
+one more row. `FUN_00426c10` (0x426c10..0x426c51, 66 bytes) is that twin: its 27
+instructions match `FUN_0041eb60`'s with the jump targets taken relative to each
+function's own start (the two disassemblies, compared 2026-12-05), so the same
+cases and the same mutants run on it.
 
 `FUN_0041eb60` is a copy of `slist_unlink` (`FUN_00420650`, `source-list.md`),
 byte for byte the body of `FUN_00426c10` and `FUN_0045bb70` as well:
@@ -51,7 +59,11 @@ from unicorn.x86_const import (UC_X86_REG_EAX, UC_X86_REG_EBX, UC_X86_REG_EDI,
 import emu
 
 SHA256 = "631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf"
-FUNC = 0x41EB60
+# One row per traced copy of the body: the address and its names.tsv name.
+FUNCS = (
+    (0x41EB60, "slist_unlink_3"),
+    (0x426C10, "slist_unlink_4"),
+)
 M32 = 0xFFFFFFFF
 ARENA = 512
 OFF_LIST = 16                 # ECX: the list, whose own link sits at +4
@@ -82,8 +94,8 @@ class Rig:
         self.machine.mu.mem_map(SCRATCH_LOW, SCRATCH_LOW_SIZE, UC_PROT_ALL)
         self.machine.mu.mem_map(SCRATCH_HIGH, SCRATCH_HIGH_SIZE, UC_PROT_ALL)
 
-    def run(self, case):
-        """Call FUN_0041eb60; return what it did and left behind."""
+    def run(self, func, case):
+        """Call one traced function; return what it did and left behind."""
         image, slot, _, _, _, _ = layout(self.arena, case)
         machine = self.machine
         machine.mu.mem_write(self.arena, bytes(image))
@@ -91,7 +103,7 @@ class Rig:
             machine.w32(address, SENTINEL)
         for offset in range(0, 0x40, 4):           # the caller's words above the frame
             machine.w32(SP_INIT + offset, SENTINEL)
-        machine.call(FUNC, slot if case[0] else 0, ecx=self.arena + OFF_LIST,
+        machine.call(func, slot if case[0] else 0, ecx=self.arena + OFF_LIST,
                      limit=CALL_LIMIT,
                      regs=dict(zip(("ebx", "esi", "edi"), SAVED)))
         return {
@@ -164,7 +176,7 @@ def random_case(rng):
 
 
 def model(case, mutation=None):
-    """What FUN_0041eb60 should do, from the disassembly only.  Writes that a
+    """What the traced copy should do, from the disassembly only.  Writes that a
     defect sends outside the arena are dropped, so the arena image shows the
     difference."""
     image, slot, _, _, _, _ = layout(ARENA_BASE[0], case)
@@ -258,7 +270,7 @@ MUTATIONS = (
 )
 
 
-def check(rig, seed, count, mutation=None):
+def check(func, name, rig, seed, count, mutation=None):
     """Run the fixed cases then random ones; return a message on the first
     difference between the run and the model, else None."""
     global ARENA_BASE
@@ -268,14 +280,15 @@ def check(rig, seed, count, mutation=None):
     while len(cases) < count:
         cases.append(random_case(rng))
     for number, case in enumerate(cases):
-        got = rig.run(case)
+        got = rig.run(func, case)
         want = model(case, mutation)
         for key in ("image", "scratch", "returned", "esp", "regs", "above"):
             if got[key] != want[key]:
-                return (f"case {number} FUN_{FUNC:08x} inputs={case!r} {key}: "
+                return (f"case {number} FUN_{func:08x} {name} inputs={case!r} {key}: "
                         f"got={short(got[key])!r} want={short(want[key])!r}")
         if got["eip"] != emu.RET_MAGIC:
-            return f"case {number} FUN_{FUNC:08x} did not return: eip={got['eip']:08x}"
+            return (f"case {number} FUN_{func:08x} {name} did not return: "
+                    f"eip={got['eip']:08x}")
     return None
 
 
@@ -303,16 +316,19 @@ def main():
     if hashlib.sha256(exe.read_bytes()).hexdigest() != SHA256:
         raise SystemExit(f"{exe} is not game.exe 1.14d")
     rig = Rig(str(exe))
-    difference = check(rig, args.seed, args.count)
-    if difference:
-        raise SystemExit(f"FAIL {difference}")
-    print(f"ok: {args.count} cases for FUN_{FUNC:08x}")
-    if args.mutation_check:
-        for mutation in MUTATIONS:
-            caught = check(rig, args.seed, args.count, mutation)
-            if not caught:
-                raise SystemExit(f"FAIL mutation {mutation} not caught")
-            print(f"caught FUN_{FUNC:08x}.{mutation}: {caught[:140]}")
+    global ARENA_BASE
+    ARENA_BASE = [rig.arena]
+    for func, name in FUNCS:
+        difference = check(func, name, rig, args.seed, args.count)
+        if difference:
+            raise SystemExit(f"FAIL {difference}")
+        print(f"ok: {args.count} cases for FUN_{func:08x} {name}")
+        if args.mutation_check:
+            for mutation in MUTATIONS:
+                caught = check(func, name, rig, args.seed, args.count, mutation)
+                if not caught:
+                    raise SystemExit(f"FAIL mutation {mutation} not caught")
+                print(f"caught FUN_{func:08x}.{mutation}: {caught[:140]}")
 
 
 if __name__ == "__main__":
