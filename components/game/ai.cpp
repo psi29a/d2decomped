@@ -3141,8 +3141,9 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
                 if (taken.hit) foe.landed_by.push_back(monster.id);
                 if (taken.hit && taken.physical_fine > 0) foe.damaged_by.push_back(monster.id);
                 const auto& res = type_info.diff[std::size_t(monster.difficulty)].res;
-                // ponytail: Iron Maiden's record names the struck unit its attacker (FUN_005c5f50), so a merc's on a boss
-                // should take the boss share too (FUN_0057c060); not traced further, not applied.
+                // A hireling's records on a MonStats boss take the difficulty's HireableBossDamagePercent before the
+                // reduction (FUN_0057c060 0x57c0db..0x57c101, rules::pair_fine): Iron Maiden's and its thorns' below.
+                const int boss_pct = foe.hireling && type_info.boss_column ? game_data.hireling_boss_pct[std::size_t(std::clamp(monster.difficulty, 0, 2))] : 100;
                 // Iron Maiden (FUN_005c5f50, rules::iron_maiden_fine) as the hit lands: its own record back, the
                 // physical resisted on the monster (FUN_0057c1e0, res[0]), with Thorns' 0x4021 (below). It is the
                 // striker's domeleedamage event, which FUN_0057c6c0 raises after FUN_0057c1e0 has run the struck
@@ -3155,7 +3156,9 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
                 } else if (taken.hit && maiden && maiden->auratarget == "ironmaiden") {
                     const int physical = taken.raw >= 0 ? d2d::rules::reduce_fine_signed(taken.raw, foe.fighter.dr_pct, foe.fighter.dr_flat) : taken.physical << 8;
                     if (const auto back = d2d::rules::iron_maiden_fine(true, false, false, physical, monster.reflect_pct, 0, 0)) {
-                        const int fine = d2d::rules::resisted_fine(*back, std::max(monster.target(game_data).res[0], -100));
+                        // Its record's attacker is the struck unit (FUN_005c5f50 hands FUN_0057c6c0 EDX = its second
+                        // argument, 0x5c60a7..0x5c60b1), so a merc's is paired as its own records are.
+                        const int fine = d2d::rules::resisted_fine(d2d::rules::pair_fine(*back, boss_pct), std::max(monster.target(game_data).res[0], -100));
                         const bool out_of_gh = monster.mode != "GH";
                         // Its flags are the skill's ResultFlags | 0x20 (FUN_005c5f50).
                         if (hurt(game_data, monster, fine >> 8, now_ms, fine & 255, maiden->hit_class, false, 0, record_gets_hit(maiden->result_flags | 0x20))) return true;
@@ -3166,9 +3169,6 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
                 }
                 // The flat thorns (stat 78, FUN_005bf670) are a physical record (+8 = thorns << 8) through the striker's
                 // reduction (FUN_0057c6c0 -> FUN_0057c1e0: res[0]); the lightning ones (stat 128, FUN_005bf720) its +0x1c.
-                // A hireling's records on a MonStats boss take the difficulty's HireableBossDamagePercent before the
-                // reduction (FUN_0057c060 0x57c0db..0x57c101, rules::pair_fine): its thorns' too.
-                const int boss_pct = foe.hireling && type_info.boss_column ? game_data.hireling_boss_pct[std::size_t(std::clamp(monster.difficulty, 0, 2))] : 100;
                 const int flat_fine = foe.fighter.thorns > 0 ? std::max(d2d::rules::resisted_fine(d2d::rules::pair_fine(foe.fighter.thorns << 8, boss_pct), std::max(monster.target(game_data).res[0], -100)), 0) : 0;
                 const int light_fine = std::max(d2d::rules::resisted_fine(d2d::rules::pair_fine(foe.fighter.thorns_light << 8, boss_pct), res[3]), 0);   // its +0x1c, 256ths
                 const int thorns_fine = flat_fine + light_fine;              // two records, each in 256ths of life

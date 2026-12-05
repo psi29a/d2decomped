@@ -19,6 +19,7 @@
 #include <gamedata_load.hpp>
 #include <level.hpp>
 #include <level_ids.hpp>
+#include <points.hpp>
 #include <rules.hpp>
 #include <skills.hpp>
 #include <world.hpp>
@@ -152,6 +153,35 @@ int strike_check(const GameData& data) {
     fight.hurt_side(zero_side, 6000);
     assert(fight.monsters[0].hit_points == 100000 && fight.monsters[0].life_frac == 0 && fight.monsters[0].struck_event);
     std::puts("OK: a hit back of 0 still raises the zombie's event 4");
+
+    // A merc's reflection on a MonStats boss takes the difficulty's HireableBossDamagePercent (Normal's 50) first:
+    // FUN_005c5f50's record names the struck merc its attacker, FUN_0057c060 0x57c0db..0x57c101. The same blow from
+    // the same seed costs Andariel MulDiv(its cost off a pet, 50, 100) off a merc.
+    const auto boss_row = data.monsters.by_id.find("andariel");
+    assert(boss_row != data.monsters.by_id.end() && data.monsters.types[std::size_t(boss_row->second)].boss_column);
+    const auto boss_lost = [&](bool hireling) {
+        d2d::rules::Rng boss_rng{ 11 };
+        std::vector<Monster> bosses{ make_monster(data, int(boss_row->second), 10.f, 10.f, boss_rng, 0) };
+        auto& boss = bosses[0];
+        boss.stats.hit_points = boss.hit_points = 100000;
+        boss.max_life_frac = boss.life_frac = 0;
+        boss.id = 0x7003;
+        boss.curse = { maiden_id, 5, 1u << 30 };
+        boss.reflect_pct = d2d::rules::eval_calc(data.skills, maiden.calc[0], {}, maiden_id, 5);
+        set_mode(data, boss, "A1", 0);
+        std::array<Foe, 1> merc{};
+        merc[0].x = 11.f; merc[0].y = 10.f;
+        merc[0].pet = true;
+        merc[0].hireling = hireling;
+        for (std::uint32_t frame = 1; frame <= 1000 && merc[0].hits == 0; ++frame)
+            monster_update(data, here, boss, merc, boss_rng, frame * 40, 0.04f, crowd, missiles, bosses);
+        assert(merc[0].hits == 1);
+        return std::int64_t(100000 << 8) - boss.life_fine();
+    };
+    const std::int64_t off_pet = boss_lost(false);
+    const std::int64_t off_merc = boss_lost(true);
+    assert(off_pet > 0 && off_merc == d2d::rules::mul_div(int(off_pet), data.hireling_boss_pct[0], 100));   // Andariel's res[0] is 0
+    std::printf("OK: a merc's Iron Maiden on a boss takes the boss share (%lld vs %lld/256)\n", static_cast<long long>(off_merc), static_cast<long long>(off_pet));
     return 0;
 }
 
