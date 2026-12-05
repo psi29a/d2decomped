@@ -2279,6 +2279,7 @@ address	name	evidence
 0061bb60	stamp_on_arg_78	EAX object, one stack dword (ret 4): when the value is 0x78 writes bytes f5 f0 ff to +0x18..+0x1a; otherwise nothing. No caller found and no documented meaning for the marker (measured 2026-12-05)
 0061bdf0	light_step_set	EAX light record: by its kind (+0) and whether +0x30, the step from the table 0x7443f0 or 0x744480 (12 bytes a kind): +4 the rate, +8 = +0x28 × the factor. Callers FUN_0061c240, FUN_0061c450 (unnamed-frontier.md)
 0061bec0	env_free	Frees an environment block (Env.cpp, line 0x13f). Only caller FUN_0061afd0 (unnamed-frontier.md)
+0061c040	env_step_change_flag	Ret 8: pointer whose +4 FUN_0061aa60 dereferences into the record plus an unused index; runs the step FUN_0061bee0 then answers 1 when signed([8])/[0x28] minus [0x34] exceeds 0x10 in absolute value (stores the quotient) or the step moved [0]/[1], else 0. Caller FUN_0052d7b0 walks five pointers at +0xbc with indices 0..4
 0061c540	levels_txt_load	Loads Levels.txt (5669 bytes of column list: LevelName, LevelWarp, EntryFile, MonLvl1..3(Ex), MonDen, MonUMin/Max, NumMon, objects, warps…). Only caller the table load FUN_00619300 (unnamed-frontier.md)
 0061dc60	table_c58_free	Frees the data table at +0xc58, +0xc5c = 0. Only caller d2d_tables_unload_all (unnamed-frontier.md)
 0061dd00	portal_level_array	LvlTbls.cpp: count at 0x96c9f8, pointer 0x96c9f4 (alloc line 0x16c), LevelDefs Portal at +0x8c; verified by lvl_small.py
