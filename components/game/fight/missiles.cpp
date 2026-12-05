@@ -576,9 +576,13 @@ auto Fight::strafe_reach(const d2d::rules::Skill& skill, int lvl) -> std::vector
 // FUN_0056bd10's walk with flags 3 (| 0xa783: enemies, a clear line, no town): the monsters within `radius` subtiles
 // of the player, for ring_pick (Strafe's aurarange, Charge's 3).
 auto Fight::foes_within(int radius) -> std::vector<int> {
+        // FUN_0056bd10 walks through FUN_0056b7e0 (0x56bd65): whole subtiles off the charger's or archer's (area_reach),
+        // none at a radius of 0 or less (0x56b80d).
         std::vector<int> nearby;
+        if (radius <= 0) return nearby;
+        const int origin_x = actor->player.x.subtile(), origin_y = actor->player.y.subtile();
         for (std::size_t i = 0; i < monsters.size(); ++i)
-            if (monsters[i].targetable() && std::hypot(monsters[i].unit.x - actor->player.x, monsters[i].unit.y - actor->player.y) * 5 <= float(radius)
+            if (monsters[i].targetable() && d2d::rules::area_reach(monsters[i].unit.x.subtile() - origin_x, monsters[i].unit.y.subtile() - origin_y, radius)
                 && filter_takes(0xa783, monsters[i], actor->player.x, actor->player.y))   // FUN_0056bd10's walk: flags 3 | 0xa783 (enemies, a clear line, no town)
                 nearby.push_back(int(i));
         return nearby;
