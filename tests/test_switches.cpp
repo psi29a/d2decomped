@@ -25,6 +25,8 @@ d2d::switches::Translated run(std::initializer_list<std::string_view> arguments)
     app.add_option("--start-name");
     app.add_flag("--headless");
     app.add_flag("--no-save");
+    app.add_flag("--direct");
+    app.add_flag("--txt");
     return d2d::switches::translate(list, d2d::switches::values_taken_by(app));
 }
 
@@ -111,6 +113,14 @@ int main() try {
         const auto translated = run({"d2d", "-NOSAVE"});
         expect_argv(translated, {"d2d", "--no-save"});
         expect_ignored(translated, {});
+    }
+    {
+        // A txt mod's command line (switches.md, "-direct and -txt").
+        const auto translated = run({"d2d", "-direct", "-txt"});
+        expect_argv(translated, {"d2d", "--direct", "--txt"});
+        expect_ignored(translated, {});
+        const auto upper = run({"d2d", "-DIRECT", "-Txt"});
+        expect_argv(upper, {"d2d", "--direct", "--txt"});
     }
     {
         const auto translated = run({"d2d", "-windowed", "-window", "-w"});

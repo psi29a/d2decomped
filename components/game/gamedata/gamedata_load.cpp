@@ -1919,6 +1919,12 @@ void check_patch_layer(const d2d::mpq::Stack& mpqs) {
 
 }  // namespace
 
+namespace {
+FileSwitches g_file_switches;
+}  // namespace
+
+void set_file_switches(FileSwitches switches) { g_file_switches = switches; }
+
 std::optional<GameData> open_game_data(const fs::path& data_dir, const fs::path& patch_installer, bool tile_pixels) {
     // MPQ names match case-insensitively (D2DATA.MPQ in Wine prefixes and
     // Linux copies); the install is read in place, never renamed.
@@ -1936,6 +1942,24 @@ std::optional<GameData> open_game_data(const fs::path& data_dir, const fs::path&
             mpqs.push(path);
             d2d::log::info("  Loading: {} {} bytes", path.filename().string(), fs::file_size(path));
         };
+        // -direct: Storm looks for the loose file before each archive, so it
+        // wins over all of them (switches.md, "-direct and -txt"). game.exe
+        // looks in its working folder; d2d in the folder it reads the MPQs
+        // from, where game.exe sits in an install.
+        if (g_file_switches.direct) {
+            const bool tables = g_file_switches.txt;
+            mpqs.push_directory(data_dir, [tables](std::string_view name) {
+                return tables || !name.starts_with("data\\global\\excel\\") || !name.ends_with(".txt");
+            });
+            d2d::log::info("  Loading: loose files in {} (-direct{})", data_dir.string(), tables ? " -txt" : "");
+            if (!tables)
+                d2d::log::info("  -direct without -txt: game.exe reads the tables from .bin, so the loose "
+                               "data\\global\\excel\\*.txt are not read (and d2d has no .bin reader yet)");
+        } else if (g_file_switches.txt) {
+            // game.exe compiles each .txt and writes its .bin into data\global\excel,
+            // then reads the archive's .bin: the tables d2d reads from the .txt anyway.
+            d2d::log::info("  -txt without -direct: the tables are the archives' own, as without it");
+        }
         // 1.14d's patch layer ranks above everything (game.exe opens
         // patch_d2.mpq first). An explicit patch (d2d.cfg `patch =`, which
         // the launcher sets for a non-1.14d install) wins over the install's

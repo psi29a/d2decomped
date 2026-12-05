@@ -182,19 +182,64 @@ against `main` at `f2906d3` for the options that status depends on
 | `-teen` | DEBUG | TEEN | bool | 543 | 0 | n/a, Blizzard debug |
 | `-ns` | DEBUG | NOSOUND | bool | 544 | 0 | partial, no mute switch |
 | `-npl` | FILEIO | NOPREDLOAD | bool | 515 | 0 | n/a, old client preload flag |
-| `-direct` | FILEIO | DIRECT | bool | 516 | 0 | missing |
+| `-direct` | FILEIO | DIRECT | bool | 516 | 0 | partial, `--direct`: loose files in the data folder; no streaming, no `.bin` tables |
 | `-lem` | FILEIO | LOWEND | bool | 517 | 0 | n/a, old client IO flag |
 | `-questall` | DEBUG | QuEsTs | bool | 545 | 0 | n/a, Blizzard debug |
 | `-comint` | NETWORK | COMINT | int | 549 | 0 | n/a, old network interface index |
 | `-skiptobnet` | NETWORK | SKIPTOBNET | bool | 861 | 0 | n/a, Battle.net |
 | `-openc` | NETWORK | OPENC | bool | 132 | 0 | n/a, Battle.net |
 | `-nocompress` | FILEIO | NOCOMPRESS | bool | 518 | 0 | missing |
-| `-txt` | TXT | TXT | bool | 533 | 0 | missing |
+| `-txt` | TXT | TXT | bool | 533 | 0 | partial, `--txt`: tables from `.txt`; no `.bin` written |
 | `-build` | BUILD | BUILD | bool | 547 | 0 | n/a, Blizzard debug |
 | `-nosound` | DEBUG | NOSOUND | bool | 544 | 0 | partial, same byte as `-ns` |
 | `-sndbkg` | DEBUG | SOUNDBKG | bool | 548 | 0 | n/a, Blizzard debug |
 
-Counts: 1 ready, 15 partial, 8 missing, 34 n/a.
+Counts: 1 ready, 17 partial, 6 missing, 34 n/a.
+
+## -direct and -txt
+
+How a txt mod runs on 1.14d: its files unpacked into the install, started
+with `Game.exe -direct -txt`.
+
+`-direct` is Storm's direct access. `FUN_00405c30` passes the DIRECT
+byte to `FUN_00406870`, which sets Storm's base folder to `.\`
+(`FUN_004164b0`, the string at `0x006cca68`), stores the byte at
+`0x00779058` (`FUN_00415f70`) and the low-end byte (0 here) at
+`0x00708350` (`FUN_00415f90`). `FUN_00418b50` turns `0x00779058` into
+the search flags of an open (bit 0: look on disk). `FUN_00417f10` walks
+the open archives from the highest; before each one, with a disk bit set,
+it looks for the name under the base folder (`FUN_00415b00`; a name that
+starts with `\` or holds a drive is used as it is) and opens the loose
+file when it is there. So a loose file wins over the game's archives,
+`patch_d2.mpq` too. An archive opened with flag bit 2 (`+0x114`,
+`FUN_0041ba60`) is skipped for that check; the game's archives are opened
+without it (`0x005171c2`, `0x0051726f`). The base folder is the working
+folder: the install, when game.exe is started from there.
+
+`-txt` is the compile flag. `0x0044d9c0` passes `TXT == 0` to
+`FUN_006125a0`, which sets `0x0096c8b4` to `TXT != 0`. The .bin flag
+`0x00744308` is 1 in the file and no instruction stores to its address.
+So `FUN_006122f0` reads each table from its `.bin`; with `-txt` it first reads the
+`.txt`, writes `DATA\GLOBAL\EXCEL\<name>.bin` into the working folder
+and then reads the `.bin` (table-loaders.md). That `.bin` is the one
+just written only with `-direct`: without it the archive's `.bin` is
+read. The two only work together:
+
+| Switches | Tables from |
+|---|---|
+| none | the archives' `.bin` |
+| `-txt` | the archives' `.bin` (and the compiled `.bin` written to disk) |
+| `-direct` | a loose `.bin`, else the archives' |
+| `-direct -txt` | a loose `.txt`, else the archives' `.txt`, compiled |
+
+d2d reads the tables from `.txt`. `--direct` (`-direct`) puts the data
+folder's loose files above the MPQs (`mpq::Archive::directory`, names
+matched in any case, as on Windows). Without `--txt` the loose
+`data\global\excel\*.txt` are left to the MPQs, as game.exe reads no
+`.txt` then; a loose `.bin` is not read (d2d has no `.bin` reader yet).
+`--txt` alone changes nothing d2d reads. d2d writes no `.bin`, and plays
+music and videos from the MPQs only. The data folder stands in for
+game.exe's working folder.
 
 ## Quirks
 
@@ -232,7 +277,7 @@ From `docs/PLAN.md` and the notes on
   (`argv[argc - 1]`), not each slot. Two slots, as in
   `Game.exe -w -nosave`, apply only the last one. d2d reads every
   slot, so both apply. That is the behavior to keep.
-- The translator wires `-nosave` only. Mapping the other switches d2d
+- The translator wires `-nosave`, `-direct` and `-txt`. Mapping the other switches d2d
   already has is its own change.
 - The translator reads CLI11's registered option arity before scanning
   legacy switches. A required d2d value is preserved verbatim: `--data

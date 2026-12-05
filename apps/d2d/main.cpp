@@ -49,6 +49,7 @@
 #include <d2s_items.hpp>
 #include <d2s_write.hpp>
 #include <devctl.hpp>
+#include <gamedata_load.hpp>
 #include <install.hpp>
 #include <join.hpp>
 #include <lan.hpp>
@@ -2291,6 +2292,7 @@ int main(int argc, char** argv) try {
 
     std::vector<std::uint8_t> framebuffer(std::size_t(kScreenWidth) * kScreenHeight * 4, 0);
     for (std::size_t i = 3; i < framebuffer.size(); i += 4) framebuffer[i] = 0xFF;
+    d2d::game::set_file_switches({.direct = options.direct, .txt = options.txt});
     auto scene = load_scene(data_dir, patch_layer);   // the menus' part; nullopt if the MPQs won't load
     // Nothing to run without them: say so (the log has which MPQ and why)
     // rather than go on to a game with no data.

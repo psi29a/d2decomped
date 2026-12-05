@@ -22,11 +22,14 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <fstream>
 #include <functional>
+#include <ios>
 #include <optional>
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <unordered_map>
 #include <unordered_set>
 #include <utility>
@@ -83,16 +86,38 @@ public:
     Archive& operator=(const Archive&) = delete;
 
     Archive(Archive&& other) noexcept
-        : handle_(std::exchange(other.handle_, nullptr)), remap_(std::move(other.remap_)) {}
+        : handle_(std::exchange(other.handle_, nullptr)), remap_(std::move(other.remap_)),
+          root_(std::move(other.root_)), serves_(std::move(other.serves_)) {}
 
     Archive& operator=(Archive&& other) noexcept {
         if (this != &other) {
             if (handle_) SFileCloseArchive(handle_);
             handle_ = std::exchange(other.handle_, nullptr);
             remap_ = std::move(other.remap_);
+            root_ = std::move(other.root_);
+            serves_ = std::move(other.serves_);
         }
         return *this;
     }
+
+    // Loose files in a folder read as if they were an archive: Storm's
+    // direct access (game.exe -direct, switches.md). "data\global\excel\gems.txt"
+    // is <root>/data/global/excel/gems.txt, each part of the name matched
+    // without regard to case, as Windows matches it. Looked up on every
+    // read, as Storm does, so a file written later is seen. A name `serves`
+    // turns down (it gets key(name)) is left to the archives below. No
+    // streaming (open): a loose video plays from the MPQs.
+    [[nodiscard]] static Archive directory(const std::filesystem::path& root,
+                                           std::function<bool(std::string_view)> serves = {}) {
+        std::error_code error;
+        if (!std::filesystem::is_directory(root, error)) throw std::runtime_error("not a folder: " + root.string());
+        Archive archive;
+        archive.root_ = root;
+        archive.serves_ = std::move(serves);
+        return archive;
+    }
+
+    [[nodiscard]] bool is_directory() const noexcept { return !root_.empty(); }
 
     // A Blizzard patch installer (LODPatch_114d.exe: an MPQ appended to an
     // exe) read as the patch_d2.mpq it would install. Files sit flat in the
@@ -137,6 +162,7 @@ public:
     }
 
     [[nodiscard]] bool contains(std::string_view name) const {
+        if (is_directory()) return loose(name).has_value();
         if (!remap_.empty()) return try_read(name).has_value();
         return SFileHasFile(handle_, std::string(name).c_str());
     }
@@ -151,6 +177,19 @@ public:
 
     [[nodiscard]] std::optional<std::vector<std::byte>>
     try_read(std::string_view name) const {
+        if (is_directory()) {
+            const auto path = loose(name);
+            if (!path) return std::nullopt;
+            std::ifstream file(*path, std::ios::binary | std::ios::ate);
+            std::vector<std::byte> bytes;
+            if (file) {
+                bytes.resize(std::size_t(file.tellg()));
+                file.seekg(0);
+                file.read(reinterpret_cast<char*>(bytes.data()), std::streamsize(bytes.size()));
+            }
+            if (!file) throw std::runtime_error("read failed: " + path->string());
+            return bytes;
+        }
         if (!remap_.empty()) {
             const auto found = remap_.find(key(name));
             if (found == remap_.end()) return std::nullopt;
@@ -166,7 +205,7 @@ public:
     }
 
     [[nodiscard]] std::optional<File> open(std::string_view name) const {
-        if (!remap_.empty()) return std::nullopt;
+        if (!remap_.empty() || is_directory()) return std::nullopt;
         HANDLE file{};
         if (!SFileOpenFileEx(handle_, std::string(name).c_str(), 0, &file)) return std::nullopt;
         return File(file);
@@ -180,6 +219,41 @@ public:
     }
 
 private:
+    Archive() = default;
+
+    // The loose file for a name, under root_: each part of it matched
+    // without regard to case, the exact spelling tried first. Folders whose
+    // names differ in case only (data and Data; Windows can't have both)
+    // are all searched, in that order. Empty, ".", ".." and drive parts
+    // never match, so nothing outside root_ is read.
+    [[nodiscard]] std::optional<std::filesystem::path> loose(std::string_view name) const {
+        const std::string wanted = key(name);   // same length as name
+        if (wanted.empty() || (serves_ && !serves_(wanted))) return std::nullopt;
+        return loose_under(root_, name, wanted, 0);
+    }
+
+    // The rest of the name from `from`, under `folder`.
+    [[nodiscard]] static std::optional<std::filesystem::path>
+    loose_under(const std::filesystem::path& folder, std::string_view name, std::string_view wanted, std::size_t from) {
+        const std::size_t end = std::min(wanted.find('\\', from), wanted.size());
+        const std::string_view part = wanted.substr(from, end - from);
+        if (part.empty() || part == "." || part == ".." || part.find(':') != part.npos) return std::nullopt;
+        const bool last = end == wanted.size();
+        std::error_code error;
+        auto found = [&](const std::filesystem::path& path) -> std::optional<std::filesystem::path> {
+            if (last) return std::filesystem::is_regular_file(path, error) ? std::optional(path) : std::nullopt;
+            return std::filesystem::is_directory(path, error) ? loose_under(path, name, wanted, end + 1) : std::nullopt;
+        };
+        const auto exact = folder / std::string(name.substr(from, end - from));
+        if (auto hit = found(exact)) return hit;
+        for (std::filesystem::directory_iterator it(folder, error), done; !error && it != done; it.increment(error)) {
+            const auto entry = it->path().filename().generic_u8string();
+            if (it->path() == exact || key(std::string_view(reinterpret_cast<const char*>(entry.data()), entry.size())) != part) continue;
+            if (auto hit = found(it->path())) return hit;
+        }
+        return std::nullopt;
+    }
+
     [[nodiscard]] std::optional<std::vector<std::byte>>
     read_raw(std::string_view name) const {
         const std::string namez(name);
@@ -209,6 +283,8 @@ private:
 
     HANDLE handle_ = nullptr;
     std::unordered_map<std::string, std::string> remap_;   // installer only
+    std::filesystem::path root_;                             // directory only
+    std::function<bool(std::string_view)> serves_;           // directory only
 };
 
 // Every file in the archive at `path` read through, decompressed, and
@@ -249,16 +325,25 @@ struct Verified {
 class Stack {
 public:
     // Highest priority first. D2 pushes patch_d2.mpq before base archives.
-    void push(const std::filesystem::path& path) { archives_.emplace_back(path); sources_.emplace_back(path, false); }
+    void push(const std::filesystem::path& path) { archives_.emplace_back(path); sources_.push_back({path, Kind::mpq, {}}); }
     void push_installer(const std::filesystem::path& path) {
         archives_.push_back(Archive::installer(path));
-        sources_.emplace_back(path, true);
+        sources_.push_back({path, Kind::installer, {}});
+    }
+    // A folder of loose files (Archive::directory).
+    void push_directory(const std::filesystem::path& path, std::function<bool(std::string_view)> serves = {}) {
+        archives_.push_back(Archive::directory(path, serves));
+        sources_.push_back({path, Kind::directory, std::move(serves)});
     }
     // The same archives opened again: handles for another thread
     // (StormLib's aren't shared across threads).
     [[nodiscard]] Stack reopen() const {
         Stack copy;
-        for (const auto& [path, inst] : sources_) inst ? copy.push_installer(path) : copy.push(path);
+        for (const auto& source : sources_) {
+            if (source.kind == Kind::installer) copy.push_installer(source.path);
+            else if (source.kind == Kind::directory) copy.push_directory(source.path, source.serves);
+            else copy.push(source.path);
+        }
         return copy;
     }
 
@@ -334,7 +419,13 @@ private:
     }
 
     std::vector<Archive> archives_;
-    std::vector<std::pair<std::filesystem::path, bool>> sources_;   // what was pushed: path, installer
+    enum class Kind { mpq, installer, directory };
+    struct Source {
+        std::filesystem::path path;
+        Kind kind;
+        std::function<bool(std::string_view)> serves;   // directory only
+    };
+    std::vector<Source> sources_;   // what was pushed
     // Keys of files that failed to read. Mutable from const reads: a Stack
     // is one thread's, like its StormLib handles (reopen for another).
     mutable std::unordered_set<std::string> failed_;
