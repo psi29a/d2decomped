@@ -186,6 +186,11 @@ JPN/KOR use a different glyph pipeline entirely (multi-byte).
 
 | addr       | ghidra name  | role |
 |------------|--------------|------|
+| `0x524930` | `FUN_00524930` | A text by one table's own index; an index at or past the table's count reads index 500; a node not in use halts. |
+| `0x524a30` | `FUN_00524a30` | A text by id: 20000 up expansionstring (id 0x2b46 without it), 10000 up patchstring, else string.tbl. |
+| `0x524ac0` | `FUN_00524ac0` | A key found in no table: the key with `" -not xlated call ken w"` (0x730520) after it, made once per key and kept in a list. |
+| `0x524c60` | `FUN_00524c60` | Finds a key in one table's hash nodes (exact bytes); 0xffff when it isn't there. |
+| `0x524d30` | `FUN_00524d30` | A text by key: patchstring, then expansionstring, then string.tbl. The first table holding the key wins, its text empty or not; an empty key gives an empty text. |
 | `0x525350` | `FUN_00525350` | Formats an unsigned 32-bit number with comma separators. |
 | `0x525490` | `FUN_00525490` | Formats a signed 64-bit number with comma separators. |
 | `0x5255c0` | `FUN_005255c0` | Formats an unsigned 64-bit number with a K/M/B/T short-form suffix. |
@@ -229,7 +234,12 @@ containing functions when we need to trace the boot sequence.
 
 `components/tbl/tbl.hpp` parses the hash nodes into key and ID lookup maps.
 Values go through `d2d::tbl::utf8_units`, game.exe's UTF-8 decoder
-(`FUN_00526100`) described above.
+(`FUN_00526100`) described above. `game::lookup_string` (gamedata.hpp) is
+`FUN_00524d30`: an empty text found in patchstring stops the lookup there,
+so a data row whose name key has an empty text (an affix's `Name`) shows
+nothing. A key found nowhere comes back as `std::nullopt`, and each caller
+shows the key itself, not `FUN_00524ac0`'s marked copy (only a missing
+translation shows the difference).
 
 ## The second UTF-8 reader (`FUN_006c7410`, `FUN_00526e40`)
 
