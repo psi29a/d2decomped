@@ -737,7 +737,9 @@ records of their own the same way, through the striker's physical or lightning
 resistance (`tools/emu/death_blast_thorns.py` runs the first). A hireling's
 thorns on a MonStats boss take the difficulty's HireableBossDamagePercent
 first, as its other records do (`FUN_0057c060` 0x57c0db..0x57c101, applied
-with `FUN_00483360` at 0x57c2d4).
+with `FUN_00483360` at 0x57c2d4). So does a merc's Iron Maiden reflection:
+`FUN_005c5f50` hands `FUN_0057c6c0` the struck unit as the record's attacker
+(0x5c60a7..0x5c60b1; `tools/emu/iron_maiden.py` checks it).
 
 ## Approximations still in the port (marked `ponytail:` in code)
 
