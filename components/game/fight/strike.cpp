@@ -877,6 +877,7 @@ auto Fight::start_move(const d2d::rules::Skill& skill, std::uint32_t now_ms) -> 
             // as the target's, isn't in the way: player_walk).
             Crowd around;
             crowd_around(around, actor->player.x, actor->player.y);
+            if (actor->attack_mon >= 0) std::erase_if(around.held, [&](const auto& mark) { return mark.first == &monsters[std::size_t(actor->attack_mon)].landing_mark; });   // its leap's landing is its own stamp
             const Hero* hero_target = actor->attack_mon < 0 ? hero_of(actor->attack_player) : nullptr;
             const UnitState* target = actor->attack_mon >= 0 ? &monsters[std::size_t(actor->attack_mon)].unit : hero_target ? &hero_target->player : nullptr;
             auto route = player_walk(*level, actor->player.x, actor->player.y, actor->move_x, actor->move_y, target != nullptr, around, &actor->player, target);
@@ -2278,6 +2279,7 @@ auto Fight::skill_step(std::uint32_t now_ms, float elapsed) -> void {
             crowd_around(around, next_x, next_y);
             const UnitState* target = charge_at_monster ? &monsters[std::size_t(actor->attack_mon)].unit : charged_player ? &charged_player->player : nullptr;
             std::erase(around.units, target);
+            if (charge_at_monster) std::erase_if(around.held, [&](const auto& mark) { return mark.first == &monsters[std::size_t(actor->attack_mon)].landing_mark; });   // and its leap's landing
             return around.at(next_x, next_y, &actor->player);
         };
         if (!actor->smove.fly && (whirl ? level->unit_blocked(next_x, next_y, walk_shape) : level->unit_blocked(next_x, next_y) || units_in_way())) {
