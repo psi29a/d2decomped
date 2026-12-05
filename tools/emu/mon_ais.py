@@ -10,7 +10,7 @@ AI distance, melee), the AI control's +0x14 / +0x18 / +0x1c, MonStats aip1..8,
 Skill1..5, Velocity / Run, the unit seed, the frame. Every helper it calls is
 hooked at its entry: the acts (FUN_005ddf90 a mode, FUN_005de080 stand,
 FUN_005de0f0 wait, FUN_005de130 event, FUN_005dead0 skill, FUN_005de000 its
-sequence, FUN_005dec80 walk, FUN_005ded40 / FUN_005defb0 run, FUN_005def80 approach,
+sequence, FUN_005dec80 / FUN_005ded40 walk, FUN_005defb0 run, FUN_005def80 approach,
 FUN_005defe0 back off, FUN_005df7d0 circle, FUN_005de200 wander,
 FUN_005df530 about the target, FUN_005de190 pace), the effects (states,
 overlays, stats set, the leader's command) and the answers the scene gives
@@ -302,7 +302,7 @@ def install(e):
             return 1
         return go
     e.hook(0x5dec80, walk("walk"), 2)
-    e.hook(0x5ded40, walk("run"), 2)
+    e.hook(0x5ded40, walk("walk"), 2)                                  # FUN_005deb60 mode 2 (WL) after path type 13 (FUN_005a6260)
     e.hook(0x5def80, walk("approach"), 2)
     e.hook(0x5defb0, walk("run"), 2)                                   # a run of n subtiles (FUN_005deb60 mode 0xf)
     def away(e):
