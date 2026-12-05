@@ -18,13 +18,13 @@ cell and hands it to the tree insert:
     CALL 0x00457b00                    ; ECX the cell, EDX the tree slot
     POP EBP ; RET 0x14                 ; five stack words, cleaned by this function
 
-The five stack words (arguments on the stack, cleaned by this function, `ret 0x14`)
-are read through the `EBP` frame: the word at `[EBP + 0x18]` goes in as the dword
+The five stack arguments (cleaned by this function, `ret 0x14`) are read through the `EBP` frame: the word at `[EBP + 0x18]` goes in as the dword
 at `[cell + 0]`, the word at `[EBP + 0x8]` as the word at `[cell + 4]`, the one at
 `[EBP + 0xc]` as the word at `[cell + 6]` and the one at `[EBP + 0x10]` as the word
 at `[cell + 8]` - the layout automap.md gives for a cell (+0 the saved flag, then
-the cel, x and y words). The fifth word, `[EBP + 0x14]`, is not stored: it becomes
-`EDX` for `FUN_00457b00`, which takes `ECX` the cell. `EAX` at the return is the
+the cel, x and y words). The fourth argument, `[EBP + 0x14]` (the tree selector, a full dword),
+is not stored: it becomes `EDX` for `FUN_00457b00`, which takes `ECX` the cell;
+the fifth, `[EBP + 0x18]`, is the saved flag. `EAX` at the return is the
 insert's answer.
 
 Both callees are hooked (each is a plain `RET`, so no stack word is popped) and
@@ -32,7 +32,8 @@ answer a fresh per-case value: `FUN_00457c30` answers the cell pointer, a random
 slot of a watched block preset with a pattern that has no zero byte, and
 `FUN_00457b00` answers a random dword. The observables of a case are the hook
 events (each callee's return word, its `ECX`/`EDX` and the `ESP` it is entered
-at), that whole block, the stack region around the frame, and `EAX`, `ECX`, `EDX`,
+at, and for the insert the flag, cel, x and y the cell holds when the insert is
+entered, since the real insert orders cells by x), that whole block, the stack region around the frame, and `EAX`, `ECX`, `EDX`,
 `ESI`, `ESP`, `EIP == emu.RET_MAGIC`.
 
 The fixed cases put the three cell words at 0, 1, 0xffff, 0x8000 and 0x80000000,
@@ -107,8 +108,11 @@ class Rig:
 
     def on_insert(self, e):
         mu = self.machine.mu
-        self.events.append(("insert", e.r32(self.esp()), mu.reg_read(UC_X86_REG_ECX),
-                            mu.reg_read(UC_X86_REG_EDX), self.esp() - ENTRY_ESP))
+        cell = mu.reg_read(UC_X86_REG_ECX)
+        seen = (self.machine.r32(cell), self.machine.r16(cell + 4),
+                self.machine.r16(cell + 6), self.machine.r16(cell + 8))
+        self.events.append(("insert", e.r32(self.esp()), cell,
+                            mu.reg_read(UC_X86_REG_EDX), self.esp() - ENTRY_ESP, seen))
         return self.answer
 
     def run(self, case):
@@ -190,6 +194,8 @@ def events_model(rig, case, mutation=None):
     (cel, x, y, tree, flag, slot, answer, seed) = case
     cell = rig.block + CELL_MIN + 16 * slot
     events = []
+    old = pattern(BLOCK, seed & 0x7F)[CELL_MIN + 16 * slot:][:10]     # what the allocator left
+    stale = (struct.unpack_from("<I", old, 0)[0], *struct.unpack_from("<3H", old, 4))
     if mutation != "alloc_event_dropped":
         site = ALLOC_SITE + 4 if mutation == "alloc_site_wrong" else ALLOC_SITE
         delta = HOOK_ESP - ENTRY_ESP + (4 if mutation == "alloc_esp_off_by_four" else 0)
@@ -204,7 +210,12 @@ def events_model(rig, case, mutation=None):
             cell_arg, tree_arg = tree, cell
         site = INSERT_SITE + 4 if mutation == "insert_site_wrong" else INSERT_SITE
         delta = HOOK_ESP - ENTRY_ESP + (4 if mutation == "insert_esp_off_by_four" else 0)
-        events.append(("insert", site, cell_arg, tree_arg, delta))
+        seen = (flag & WORD, cel & 0xFFFF, x & 0xFFFF, y & 0xFFFF)
+        if mutation == "insert_sees_stale_x":              # bug: x written after the insert
+            seen = (seen[0], seen[1], stale[2], seen[3])
+        elif mutation == "insert_sees_stale_cell":         # bug: the cell filled after the insert
+            seen = stale
+        events.append(("insert", site, cell_arg, tree_arg, delta, seen))
     return events
 
 
@@ -255,6 +266,7 @@ MUTATIONS = ("cell_flag_dropped", "cell_cel_dropped", "cell_x_dropped", "cell_y_
              "cell_words_swapped", "cell_y_off_by_two", "cell_cel_is_dword",
              "cell_flag_is_word", "cell_zeroed", "cell_past_end_written",
              "alloc_event_dropped", "alloc_site_wrong", "alloc_esp_off_by_four",
+             "insert_sees_stale_x", "insert_sees_stale_cell",
              "insert_event_dropped", "insert_site_wrong", "insert_esp_off_by_four",
              "insert_cell_arg_zero", "insert_tree_arg_zero", "insert_args_swapped",
              "saved_ebp_dropped", "call_word_dropped", "frame_word_written",

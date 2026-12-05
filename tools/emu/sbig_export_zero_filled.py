@@ -44,8 +44,8 @@ arguments, fills the part of the destination block its count covers and leaves
 
 The observables of a case are the whole destination block with its guard, the
 count slot the callee wrote, the words above the caller's frame, `EAX`, `ESP`,
-`EBP`, `ECX` and the saved `EBX`/`ESI`/`EDI`, plus the arguments the clearing
-hook saw. The fixed cases pair capacities (0, 1, 2, 3, 0x3f, 0x40) with counts
+`EBP`, `ECX` and the saved `EBX`/`ESI`/`EDI`, plus the first argument the export hook saw (the number the
+slot holds, not the slot's address) and the arguments the clearing hook saw. The fixed cases pair capacities (0, 1, 2, 3, 0x3f, 0x40) with counts
 below, equal and above them, including 0x7fffffff, 0x80000000 and 0xffffffff so
 the unsigned `CMP` cannot pass for a signed one, with each of the eight pointer
 alignments; `--mutation-check` plants one defect at a time in the model.
@@ -98,10 +98,12 @@ class Rig:
         self.machine.hook(EXPORT, self.on_export, 4)
         self.machine.hook(CLEAR, self.on_clear, 2)
         self.clear_args = None
+        self.export_number = None
 
     def on_export(self, e):
         """Stand in for the export callee: it stores its count at the fourth
         argument and copies min(count, capacity) bytes at the second."""
+        self.export_number = e.arg(0)              # the dereferenced ECX, not the slot
         count = min(self.count, e.arg(2))
         self.write(e.arg(1), count, self.byte_a)
         e.w32(e.arg(3), self.count)
@@ -136,6 +138,7 @@ class Rig:
         self.count, self.ecx_a, self.ecx_b = count, ecx_a, ecx_b
         self.byte_a, self.byte_b = byte_a, byte_b
         self.clear_args = None
+        self.export_number = None
         machine.mu.mem_write(self.block, pattern(BLOCK + GUARD, seed & 0x7F))
         machine.w32(self.slot, handle)
         for offset in range(0, 0x40, 4):           # the caller's words above the frame
@@ -148,6 +151,7 @@ class Rig:
             "count_slot": machine.r32(COUNT_SLOT),
             "above": bytes(machine.read(SP_INIT, 0x40)),
             "clear_args": self.clear_args,
+            "export_number": self.export_number,
             "eax": mu.reg_read(UC_X86_REG_EAX),
             "ecx": mu.reg_read(UC_X86_REG_ECX),
             "esp": mu.reg_read(UC_X86_REG_ESP),
@@ -272,6 +276,7 @@ def model(case, mutation=None):
         "count_slot": slot_value,
         "above": above,
         "clear_args": (clear_at, clear_count) if clears else None,
+        "export_number": 0 if mutation == "export_number_is_zero" else handle,
         "eax": eax,
         "ecx": ecx,
         "esp": esp,
@@ -288,7 +293,7 @@ def covered(base, dst, count):
     return range(dst - base, dst - base + min(count, base + BLOCK - dst))
 
 
-MUTATIONS = ("export_args_swapped", "export_not_called",
+MUTATIONS = ("export_number_is_zero", "export_args_swapped", "export_not_called",
              "export_count_unclamped", "export_offset_plus_one",
              "export_bytes_are_clear_byte", "arm_inverted", "arm_signed",
              "arm_never", "clear_not_called", "clear_count_is_capacity",
@@ -300,7 +305,7 @@ MUTATIONS = ("export_args_swapped", "export_not_called",
              "ebp_not_restored", "frame_not_popped", "extra_word_popped",
              "ebx_not_kept", "esi_not_kept", "edi_not_kept")
 
-OBSERVABLES = ("image", "count_slot", "above", "clear_args", "eax", "ecx",
+OBSERVABLES = ("image", "count_slot", "above", "clear_args", "export_number", "eax", "ecx",
                "esp", "ebp", "kept")
 
 

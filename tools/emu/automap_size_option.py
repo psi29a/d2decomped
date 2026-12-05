@@ -31,7 +31,9 @@ The two callees are hooked, both plain `RET` (no stack word popped), and each
 answers a fresh per-case dword; the `0x45a2b0` hook records the `EAX` it is
 entered with and the `0x457640` hook records the `ECX`, which is how the
 argument and the tail register become observables. What a case shows is the two
-hook events (name, site, the `ESP` offset under the entry `ESP`, that register),
+hook events (name, site, the `ESP` offset under the entry `ESP`, that register; the
+cel call also records the option and divisor dwords in memory when it is entered,
+0x14 for the option 1 and 0xa otherwise, so a store delayed past the call shows),
 the block holding `DAT_007a5150` and the block holding `DAT_00711254`, each with
 a guard on both sides and the dword preset, the stack region around the frame
 (the `CALL`'s return word at `0x45a74d` sits under the entry `ESP`, `RET_MAGIC`
@@ -108,9 +110,11 @@ class Rig:
         return self.machine.mu.reg_read(UC_X86_REG_ESP)
 
     def on_cel(self, e):
-        """The 0x45a2b0 hook: records the EAX it is entered with, answers a case word."""
+        """The 0x45a2b0 hook: records the EAX it is entered with and the option and
+        divisor dwords it finds in memory, answers a case word."""
         self.events.append(("cel", CALL_SITE, self.esp() - ENTRY_ESP,
-                            self.machine.mu.reg_read(UC_X86_REG_EAX)))
+                            self.machine.mu.reg_read(UC_X86_REG_EAX),
+                            self.machine.r32(OPTION), self.machine.r32(DIVISOR)))
         return self.cel_answer
 
     def on_box(self, e):
@@ -218,12 +222,15 @@ def frame_image(case, mutation=None):
 def events_model(case, mutation=None):
     """The hook events on the storing path: 0x45a2b0 on the option minus one, then
     the tail jump to 0x457640 with ECX = 1. The equal path calls nothing."""
-    (value, _held, _divisor_in, _cel, _box, _seed) = case
+    (value, held, divisor_in, _cel, _box, _seed) = case
     if not takes_store(case, mutation):
         return []
+    option_seen = held if mutation == "cel_sees_old_option" else value
+    divisor_seen = divisor_in if mutation == "cel_sees_old_divisor" else (SMALL if value == 1 else BIG)
     argument = {"cel_argument_is_value": value, "cel_argument_is_zero": 0}.get(
         mutation, mask(value - 1))
-    events = [("cel", CALL_SITE, -8 if mutation == "cel_esp_wrong" else -4, argument),
+    events = [("cel", CALL_SITE, -8 if mutation == "cel_esp_wrong" else -4, argument,
+               option_seen, divisor_seen),
               ("box", None, 4 if mutation == "box_esp_wrong" else 0,
                value if mutation == "box_ecx_is_value" else 1)]
     if mutation == "events_swapped":
@@ -252,7 +259,7 @@ def model(case, mutation=None):
             "eip": emu.RET_MAGIC}
 
 
-MUTATIONS = ("test_inverted", "store_dropped", "store_off_by_four", "store_is_word",
+MUTATIONS = ("cel_sees_old_option", "cel_sees_old_divisor", "test_inverted", "store_dropped", "store_off_by_four", "store_is_word",
              "store_is_zero", "store_is_minus_one", "guard_written", "divisor_store_dropped",
              "divisor_test_inverted", "divisor_always_big", "divisor_always_small",
              "divisor_off_by_four", "divisor_off_by_one", "divisor_is_word", "divisor_is_option",

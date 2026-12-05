@@ -22,8 +22,10 @@ entry (they read that dword themselves), the store takes the stack word as it is
 and the load runs on the new map. `EAX` at the return is `FUN_00458750`'s answer.
 
 The three callees are hooked (each is a plain `RET`, so no stack word is popped)
-and answer a fresh per-case dword; each hook also records `DAT_007a5164` as it is
-entered, which is what shows the store between the free and the load. The
+and answer a distinct per-case dword; each hook also records `DAT_007a5164` as it is
+entered, which is what shows the store between the free and the load, and each
+reads the return word its CALL pushed from the emulated stack. The three answers
+of a case are distinct dwords and `EAX` must be the load's. The
 observables of a case are the hook events (each callee's return word, the `ESP`
 it is entered at and that dword), the block holding `DAT_007a5164` with a guard on
 each side and it preset, the stack region around the frame, and `EAX`, `ECX`,
@@ -81,6 +83,13 @@ def put(data, offset, value, width=4):
                                               value & (WORD if width == 4 else 0xFFFF))
 
 
+def answers(case):
+    """The save, free and load answers of a case: three distinct dwords, so a
+    function that returns an earlier callee's answer shows in EAX."""
+    answer = case[2]
+    return tuple((answer + 0x01010101 * (index + 1)) & WORD for index in range(3))
+
+
 class Rig:
     """One emulator; each case refills the globals block and the stack region."""
 
@@ -94,20 +103,21 @@ class Rig:
     def esp(self):
         return self.machine.mu.reg_read(UC_X86_REG_ESP)
 
-    def event(self, name, site):
-        """A hook event: the callee, its return word, the ESP it is entered at and
-        the map dword as it stands."""
-        self.events.append((name, site, self.esp() - ENTRY_ESP, self.machine.r32(GLOBAL)))
-        return self.answer
+    def event(self, name, index):
+        """A hook event: the callee, its return word read from the emulated stack
+        (the CALL's), the ESP it is entered at and the map dword as it stands."""
+        self.events.append((name, self.machine.r32(self.esp()), self.esp() - ENTRY_ESP,
+                            self.machine.r32(GLOBAL)))
+        return self.answer[index]
 
     def on_save(self, e):
-        return self.event("save", SITES[0])
+        return self.event("save", 0)
 
     def on_free(self, e):
-        return self.event("free", SITES[1])
+        return self.event("free", 1)
 
     def on_load(self, e):
-        return self.event("load", SITES[2])
+        return self.event("load", 2)
 
     def run(self, case):
         """(map_in, preset, answer, seed): fill the globals and the stack region,
@@ -115,7 +125,7 @@ class Rig:
         (map_in, preset, answer, seed) = case
         machine = self.machine
         mu = machine.mu
-        self.events, self.answer = [], answer
+        self.events, self.answer = [], answers(case)
         machine.mu.mem_write(LOW, pattern(BLOCK, seed & 0x7F))
         machine.w32(GLOBAL, preset)
         machine.mu.mem_write(ENTRY_ESP - BELOW, pattern(FRAME, (seed + 1) & 0x7F))
@@ -186,7 +196,9 @@ def events_model(case, mutation=None):
 def model(case, mutation=None):
     """What the function should do, from the disassembly and the case only."""
     (map_in, preset, answer, seed) = case
-    eax = {"eax_is_zero": 0, "eax_is_map": map_in}.get(mutation, answer)
+    save_answer, free_answer, load_answer = answers(case)
+    eax = {"eax_is_zero": 0, "eax_is_map": map_in, "eax_is_free_answer": free_answer,
+           "eax_is_save_answer": save_answer}.get(mutation, load_answer)
     esp = ESP_AFTER_RET + (4 if mutation == "esp_off_by_four" else 0)
     return {"events": events_model(case, mutation), "globals": globals_image(case, mutation),
             "frame": frame_image(case, mutation), "eax": eax, "ecx": 0, "edx": 0,
@@ -197,7 +209,7 @@ MUTATIONS = ("store_dropped", "store_off_by_four", "store_is_word", "store_value
              "guard_written", "store_before_save", "store_after_load", "events_swapped",
              "save_event_dropped", "free_event_dropped", "load_event_dropped", "save_site_wrong",
              "saved_ebp_dropped", "call_word_dropped", "frame_word_written", "esp_off_by_four",
-             "eax_is_zero", "eax_is_map")
+             "eax_is_zero", "eax_is_map", "eax_is_free_answer", "eax_is_save_answer")
 OBSERVABLES = ("events", "globals", "frame", "eax", "ecx", "edx", "esi", "esp")
 
 
