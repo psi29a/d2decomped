@@ -1481,11 +1481,19 @@ void respec(d2d::d2s::Stats& stats, const std::array<int, 4>& base, const ClassG
 // character level, and every prerequisite learned? (FUN_004ac200 greys
 // out the icons that can't.)
 // The base levels (points spent), no item +skills: its max test reads
-// FUN_006442a0(.., 0) (+0x28 alone), a prerequisite +0x28 >= 1 (FUN_006447d0).
+// FUN_006442a0(.., 0) (+0x28 alone), a prerequisite +0x28 >= 1 (FUN_006447d0,
+// FUN_006447b0). The server's check (FUN_00549490: FUN_006447d0 and
+// FUN_00644920) wants the character level (stat 0xc) at least FUN_00644750's
+// reqlevel (+0x174) plus the points already in the skill, so one point a level
+// past reqlevel.
+// ponytail: FUN_00644920's reqstr / reqdex / reqint / reqvit (+0x176..+0x17c) and
+// its row +5 bit 2 test (which column, not traced) aren't read; no 1.14d
+// Skills.txt row has a stat requirement.
 bool can_learn(const Tables& tables, int cls, int skill_index, const std::array<std::uint8_t, 30>& levels, int clvl) {
     if (cls < 0 || cls > 6 || skill_index < 0 || std::size_t(skill_index) >= tables.class_skills[std::size_t(cls)].size()) return false;
     const auto& class_skill = tables.class_skills[std::size_t(cls)][std::size_t(skill_index)];
-    if (levels[std::size_t(skill_index)] >= class_skill.max_level || clvl < class_skill.req_level) return false;
+    const int points = levels[std::size_t(skill_index)];
+    if (points >= class_skill.max_level || clvl < class_skill.req_level + points) return false;
     for (const int required : class_skill.req) if (required >= 0 && levels[std::size_t(required)] == 0) return false;
     return true;
 }
