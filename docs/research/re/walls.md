@@ -97,9 +97,9 @@ each preset room with its tiles up (+0x30), each zone of its preset:
   if its timer is 0 (now + 500), or again when the room changed (its
   timer).
 If any of those ran, every near preset room's zones then take their
-timers: the player's now + 500, the rest 0. So two zones of one id hide
-their roofs together, and a zone shows its roofs again only once the
-player has left every zone of its id.
+timers: the player's now + 500, the rest 0. So two zones of one preset
+and id hide their roofs together, and a zone shows its roofs again only
+once the player has left every zone of its preset and id.
 
 `FUN_00667060` (the room in EBX, the zone's rect in ECX, the time in EDI)
 walks the room's wall array (room +0x54: +0x14, +0x18 of them; roofs and
@@ -122,7 +122,8 @@ The draws step that alpha only on a 3D driver: on one below 4
 (`FUN_004dea70`) and walls' (`FUN_004df1c0`) draws set the alpha to its
 end at once, and alpha 0 flags the tile 0x400, not drawn. So the roof
 pops out, and back, with no fade. The lower walls' draw never steps the
-alpha, so a lower wall never pops.
+alpha, so a lower wall never pops by its roof style; one with flag 0x200
+still shows and hides as above.
 
 Lut Gholein (Act 2 - Town, Pops 3, PopPad 0), LutN.ds1 and LutW.ds1 alike,
 wall layer 1:
