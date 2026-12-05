@@ -20,6 +20,7 @@
 #include <gamedata_load.hpp>
 #include <level.hpp>
 #include <level_ids.hpp>
+#include <loot.hpp>
 #include <rules.hpp>
 #include <world.hpp>
 
@@ -28,6 +29,7 @@
 #include <cstdlib>
 #include <exception>
 #include <filesystem>
+#include <tuple>
 #include <utility>
 
 namespace filesystem = std::filesystem;
@@ -67,6 +69,8 @@ int main() try {
         return item;
     };
 
+    tick();                                                  // the day clock's first tick may step no frame
+    tick();
     world.loot.place(axe(), world.actor->player.x, world.actor->player.y, now_ms);
     expect(world.loot.ground.size() == 1, "the axe lies on the floor");
     for (int frames = 0; frames < 10 && !world.loot.ground[0].timed; ++frames) tick();
@@ -88,34 +92,48 @@ int main() try {
            "the sweep frame takes the first and leaves the second");
     std::printf("OK: the sweep at frame %u\n", sweep_at);
 
-    // To the Blood Moor's middle: the town's rooms are released and the axe kept.
+    // A gold pile at the axe: kept and woken with it, but past its time when the town comes back.
+    Loot::GroundItem pile;
+    pile.item.code = "gld";
+    pile.gold = 500;
+    pile.label = "500 Gold";
+    std::tie(pile.x, pile.y) = world.level->nearest_free(world.actor->player.x + 2, world.actor->player.y);   // off the player's spot: the autoloot's
+    const auto [pile_x, pile_y] = std::pair{ pile.x, pile.y };
+    world.loot.number(pile);
+    world.loot.ground.push_back(std::move(pile));
+    tick();
+    expect(world.loot.ground.size() == 2 && world.loot.ground[1].timed && world.loot.ground[1].expires == frame() + 15000, "500 gold: 10 minutes");
+
+    // To the Blood Moor's middle: the town's rooms are released and both kept.
     const Level* town = world.level;
     const auto* moor = data->level(d2d::rules::level_ids::kBloodMoor);
     expect(moor != nullptr, "the Blood Moor");
     if (!moor) return 1;
     const auto [mid_x, mid_y] = moor->nearest_free(float(moor->ds1.width()) / 2, float(moor->ds1.height()) / 2);
-    const auto [town_x, town_y] = std::pair{ world.actor->player.x, world.actor->player.y };
     world.arrive(moor, mid_x, mid_y, "a test");
     auto& kept = world.loot.kept[town];
-    expect(kept.size() == 1, "the town's floor kept");
+    expect(kept.size() == 2, "the town's floor kept");
     std::uint32_t slept_at = 0;
-    for (int frames = 0; frames < 400 && !kept.empty() && !kept[0].asleep; ++frames) {
+    for (int frames = 0; frames < 400 && kept.size() == 2 && !kept[0].asleep; ++frames) {
         tick();
         slept_at = frame();
     }
-    expect(!kept.empty() && kept[0].asleep && kept[0].expires == slept_at + 15000, "its room released, it gets a fresh 15000 frames");
+    expect(kept.size() == 2 && kept[0].asleep && kept[0].expires == slept_at + 15000 && kept[1].asleep, "its room released, it gets a fresh 15000 frames");
     std::printf("OK: asleep at frame %u\n", slept_at);
 
-    // Back after 100 frames: up with 15000 frames from then, more than it had.
+    // Back after 100 frames, the gold's time run out meanwhile: as the town
+    // comes up the gold is gone, before the arrival's autoloot can take it, and
+    // the axe lies on with 15000 frames from then, more than it had.
     for (int frames = 0; frames < 100; ++frames) tick();
-    world.arrive(town, town_x, town_y, "a test");
-    std::uint32_t woke_at = 0;
-    for (int frames = 0; frames < 400 && !world.loot.ground.empty() && world.loot.ground[0].asleep; ++frames) {
-        tick();
-        woke_at = frame();
-    }
-    expect(world.loot.ground.size() == 1 && !world.loot.ground[0].asleep && world.loot.ground[0].expires == woke_at + 15000,
-           "its room up again, it lies on with 15000 frames");
+    if (kept.size() == 2) kept[1].expires = frame() - 1;
+    const auto purse = world.actor->character.stats.get(d2d::d2s::kGold);
+    world.arrive(town, pile_x, pile_y, "a test");          // onto the pile
+    const std::uint32_t woke_at = frame();
+    expect(world.loot.ground.size() == 1 && world.loot.ground[0].item.code == "hax", "the gold past its time is gone as its room comes up");
+    expect(!world.loot.ground.empty() && !world.loot.ground[0].asleep && world.loot.ground[0].expires == woke_at + 15000,
+           "its room up again, the axe lies on with 15000 frames");
+    tick();
+    expect(world.actor->character.stats.get(d2d::d2s::kGold) == purse, "no gold picked up");
     std::printf("OK: awake at frame %u\n", woke_at);
     return failed ? 1 : 0;
 } catch (const std::exception& error) {
