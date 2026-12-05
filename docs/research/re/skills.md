@@ -661,9 +661,15 @@ flag 0x2000, set by what isn't traced.
   +5 once, outside its loop (0x5cf8dc), so it returns 7, or -1 when that
   byte is 0; frame 8 is where the Paladin's 8 run frames end. d2d runs on
   until then (`Fight::skill_step`, `melee_reach_to`, a monster or a
-  hostile player); the attack's event hits (toht, **knockback**,
-  ED calc1, the element, hit class 0x70); run frames out, the run starts
-  over.
+  hostile player). A run its path cuts short out of reach (the path's
+  flag 2) takes the next unit within 3 by FUN_0056bd10 (flags 3, radius 3)
+  when FUN_00622c40 has it in reach, else the skill ends (0x5cfa01..0x5cfac3;
+  `Fight::charge_run_ended`). The attack's event hits (toht, **knockback**,
+  ED calc1, the element, hit class 0x70); run frames out (0..7), the run
+  starts over (0x5cface). Not ported (#956): on the attack frames a target
+  gone is the same pick (0x5cfb7f), and FUN_00622c40 (extra 0 for a player
+  charger, 3 for a monster) gates the hit (0x5cfbd1); d2d's run wraps all
+  15 frames.
 
 ### Charge-ups (srvstfunc 23 / srvdofunc 34, 35)
 - The hit (FUN_005d3490; [35] FUN_005d35d0 is the same after a dual-claw
