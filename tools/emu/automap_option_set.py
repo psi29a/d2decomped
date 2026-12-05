@@ -4,7 +4,7 @@
 Run: cd tools/emu && .venv/bin/python automap_option_set.py --exe /path/to/game.exe --mutation-check
 (no shebang; the sha256 of the exe is checked)
 
-# gaps-runs: FUN_004576f0 FUN_00457750 FUN_00457780
+# gaps-runs: FUN_004576f0 FUN_00457750 FUN_00457780 FUN_004577c0
 
 `FUN_004576f0` (`0x4576f0..0x45773b`, 75 bytes, 21 instructions) takes one value
 in ECX and writes a `Diablo II\\<option>` registry value through `FUN_004150e0`:
@@ -41,8 +41,8 @@ holding the row's globals with a guard on each side and them preset, the
 same body with the clamp left out: `ECX` the value goes to `FUN_004150e0` as the
 fourth stack word and the stores past the call take it as it is (`FUN_00457750`
 stores it at `0x7113e0`; `FUN_00457780` takes it at `0x7a51e4`, `0x7a51e8` and
-`0x7a51e0`, in that order). `FUN_004577c0` and `FUN_004577f0` join as new rows
-without a second model. The fixed cases put
+`0x7a51e0`, in that order; `FUN_004577c0` at `0x7113e4`). `FUN_004577f0` joins
+as a new row without a second model. The fixed cases put
 the mode word at 0, 1, 2 and 0xffffffff, the value at 0, 1, 2 and 0xffffffff and
 the clamped dword at 0, 1, 0x7fffffff, 0x80000000 and 0xffffffff, so the clamp is
 seen on both sides of its test; `--mutation-check` plants one defect at a time in
@@ -73,6 +73,8 @@ FUNCS = (
     {"addr": 0x457780, "name": "automap_left_value_set", "value": 0x6D66BC,
      "key": 0x6CC8B8, "site": 0x457795,
      "stores": (0x7A51E4, 0x7A51E8, 0x7A51E0)},
+    {"addr": 0x4577C0, "name": "automap_party_value_set", "value": 0x6D66CC,
+     "key": 0x6CC8B8, "site": 0x4577D5, "stores": (0x7113E4,)},
 )
 STORE_NAMES = ("store_a_dropped", "store_b_dropped", "store_c_dropped")
 DROP_INDEX = {name: index for index, name in enumerate(STORE_NAMES)}
