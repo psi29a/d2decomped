@@ -1967,6 +1967,7 @@ address	name	evidence
 005a5d20	party_each_client	declarer EDX: notify every other party member through FUN_005a5c70, then remove declarer (player-frontier.md; hostile_party.py)
 005a5dc0	party_hostile_check	EAX declarer, EDI other: bit 8 both ways with other or each level-9+ member of other's party (player-frontier.md; hostile_party.py)
 005a5ff0	party_packet_send	FUN_005538d0(EDX) (frontier-ring.md)
+005a61b0	fields_move_out_and_zero	Fastcall (EAX record, three output pointers on the stack, ret 0xc): nonzero dword +0x18 to arg1, nonzero dword +0x1c to arg2, nonzero byte +0x20 to arg3; a zero field leaves its slot untouched; then the three source fields are cleared. No caller found (XrefsTo, measured 2026-12-05)
 005a6520	monster_death_start	EBX game, ESI monster, stack direction: aura teardown; leader/target/stat-list cleanup; flags, death-state move and corpse grid; facing and AI events (quests-act1.md "Tristram Cain AI"; cain_death_effects.py)
 005a6600	kill_drop_roll	stdcall (game, dropper, noNoDrop, record; record +8 the killer): level id, ilvl (FUN_00558200), class by superunique / champion (flag 4) / unique (flag 8) / normal, TreasureClass4 while the killer's quest lacks bits 15, 1, TCQuestCP, then FUN_0055afa0 (drops.md "The kill's drop roll")
 005a6b10	monster_mode_flag	EAX mode under 16, ECX monster: for a mode row (0x6e23d0, 12 bytes) with its third dword and not its second, the MonStats2 mode bit (+0x104). 4 callers, ported: FUN_005a7670, FUN_005a7c20, FUN_005a7e60 (unnamed-frontier.md)
