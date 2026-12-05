@@ -713,7 +713,7 @@ def outcome(s, out):
         elif k == "away":
             asks.append((item[2], item[4]))
             if item[4]: to("none")
-            elif not item[3] and s["ai"] in ("Terror", "Vampire"): to("idle", s["aidel"])   # flags 0: FUN_005a73e0's think aidel on
+            elif not item[3] and s["ai"] in ("Terror", "Vampire", "Arach"): to("idle", s["aidel"])   # flags 0: FUN_005a73e0's think aidel on
         elif k == "circle":
             if s["ai"] in ACT3_AIS or s["ai"] == "BloodRaven": asks.append((item[2], item[5]))
             to("circle", item[2], item[4], item[3], item[1])
