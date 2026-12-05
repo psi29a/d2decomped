@@ -40,4 +40,3 @@ the Switch 2 itself would need Nintendo's SDK.
 - No network: libnx needs `socketInitializeDefault` before sockets, and d2d
   doesn't call it. LAN and TCP/IP join fail.
 - devctl is off: no Unix sockets.
-- libnx's default icon.

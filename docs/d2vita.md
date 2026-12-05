@@ -43,4 +43,3 @@ Not there yet:
 - No network: the Vita needs `sceNetInit` before sockets, and d2d doesn't
   call it. LAN and TCP/IP join fail.
 - devctl is off: the Vita has no Unix sockets.
-- No LiveArea art.

@@ -382,8 +382,8 @@ if(TARGET crashpad_handler)
         "$<TARGET_FILE:crashpad_handler>" "$<TARGET_FILE_DIR:d2d>")
 endif()
 # PS Vita (VitaSDK): d2d as eboot.bin in d2d.vpk, in the extended-memory
-# app mode (ATTRIBUTE2=12) that main.cpp's newlib heap counts on.
-# ponytail: no LiveArea art (a blank icon); add sce_sys/ when it's wanted.
+# app mode (ATTRIBUTE2=12) that main.cpp's newlib heap counts on. Its
+# bubble and LiveArea art: assets/icon/vita (console-icons.py).
 if(VITA)
     include("$ENV{VITASDK}/share/vita.cmake" REQUIRED)
     # std::thread and std::mutex: VitaSDK's specs link libpthread, whole, on -pthread.
@@ -395,13 +395,18 @@ if(VITA)
     target_link_options(d2d PRIVATE -pthread "LINKER:--defsym=__sce_headroom=0x4000")
     set(VITA_MKSFOEX_FLAGS "-d ATTRIBUTE2=12")
     vita_create_self(eboot.bin d2d UNSAFE)
-    vita_create_vpk(d2d.vpk DDEC00001 eboot.bin VERSION 01.00 NAME "d2d")
+    set(D2D_VITA_ART "${PROJECT_SOURCE_DIR}/assets/icon/vita")
+    vita_create_vpk(d2d.vpk DDEC00001 eboot.bin VERSION 01.00 NAME "d2d"
+        FILE "${D2D_VITA_ART}/icon0.png" sce_sys/icon0.png
+             "${D2D_VITA_ART}/bg.png" sce_sys/livearea/contents/bg.png
+             "${D2D_VITA_ART}/startup.png" sce_sys/livearea/contents/startup.png
+             "${D2D_VITA_ART}/template.xml" sce_sys/livearea/contents/template.xml)
 endif()
-# Nintendo Switch (devkitA64): d2d.nro for the homebrew menu (docs/switch.md).
-# ponytail: libnx's default icon; pass ICON when there's art.
+# Nintendo Switch (devkitA64): d2d.nro for the homebrew menu (docs/switch.md),
+# its icon assets/icon/switch.jpg (console-icons.py).
 if(NINTENDO_SWITCH)
     nx_generate_nacp(d2d.nacp NAME "d2d" AUTHOR "D2: Decomped" VERSION "${D2D_VERSION}")
-    nx_create_nro(d2d NACP d2d.nacp)
+    nx_create_nro(d2d NACP d2d.nacp ICON "${PROJECT_SOURCE_DIR}/assets/icon/switch.jpg")
 endif()
 d2d_check_headers(d2d_headers SUBDIRS audio devctl frontend input input/touch items panels render session skills LINK
     ${ffmpeg_target}   # first: its headers before a system FFmpeg's in /opt/homebrew/include
