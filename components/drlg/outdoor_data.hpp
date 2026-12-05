@@ -8,6 +8,7 @@
 #include "outdoor.hpp"
 #include "room_tiles.hpp"
 #include "tile_pick.hpp"
+#include "units.hpp"
 
 #include <ds1.hpp>
 #include <rules.hpp>
@@ -29,6 +30,11 @@
 namespace d2d::drlg {
 
 int to_int(std::string_view text, int fallback = 0);
+
+// MonPreset.txt's rows by act as {kind, id} (0 MonPlace, 1 MonStats,
+// 2 SuperUniques), and the MonStats and SuperUniques row counts.
+void load_unit_ids(UnitIds& ids, const d2d::txt::Table& preset, const d2d::txt::Table& monstats,
+                   const d2d::txt::Table& superuniques, const d2d::txt::Table& monplace);
 
 // The tables plus every DS1 the act 1 wilderness can place or stamp.
 // Presets point into `maps`, so fill one in place and don't copy it.
@@ -59,22 +65,8 @@ template <class Read> void load_outdoor_assets(OutdoorAssets& assets, Read&& rea
     assets.lvl_types = table("LvlTypes.txt");
     assets.lvl_warp = table("LvlWarp.txt");
     assets.lvl_maze = table("LvlMaze.txt");
-    // Unit ids (FUN_00665950): monpreset.bin is {int count; {byte act, byte kind, u16 id}[count]}.
-    if (const auto bytes = read(R"(data\global\excel\monpreset.bin)"); bytes && bytes->size() >= 4) {
-        auto byte_at = [&](std::size_t offset) { return int(std::to_integer<unsigned>((*bytes)[offset])); };
-        const int count = byte_at(0) | byte_at(1) << 8 | byte_at(2) << 16 | byte_at(3) << 24;
-        for (int i = 0; i < count && std::size_t(4 + 4 * i + 3) < bytes->size(); ++i) {
-            const auto offset = std::size_t(4 + 4 * i);
-            const int act = byte_at(offset) - 1;
-            if (act >= 0 && act < 5) assets.data.ids.monpreset[std::size_t(act)].emplace_back(byte_at(offset + 1), byte_at(offset + 2) | byte_at(offset + 3) << 8);
-        }
-    }
-    for (const auto* name : { "MonStats.txt", "SuperUniques.txt" }) {
-        const auto loaded = table(name);
-        int rows = 0;
-        for (std::size_t row = 0; row < loaded.size(); ++row) rows += loaded.get(row, std::optional<std::size_t>{ 0 }) != "Expansion";
-        (std::string_view(name) == "MonStats.txt" ? assets.data.ids.monstats : assets.data.ids.superuniques) = rows;
-    }
+    // Unit ids (FUN_00665950): MonPreset by act, as game.exe compiles it.
+    load_unit_ids(assets.data.ids, table("MonPreset.txt"), table("MonStats.txt"), table("SuperUniques.txt"), table("MonPlace.txt"));
     const auto prest = table("LvlPrest.txt");
     for (std::size_t row = 0; row < prest.size(); ++row) {
         const int def = to_int(prest.get(row, "Def"));

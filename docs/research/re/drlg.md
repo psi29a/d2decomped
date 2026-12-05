@@ -1238,7 +1238,7 @@ they're added:
 
 - A DS1's units as its loader lists them (FUN_00665950, file order, each
   put at the front): type 1 monsters (v5+) through MonPreset for the DS1's
-  act (`monpreset.bin`: count, then `{act, kind, u16 id}`; kind 1 MonStats
+  act (`monpreset.bin`: count, then `{act, kind, u16 id}`, compiled from MonPreset.txt as "MonPreset from the .txt" below; kind 1 MonStats
   row, 2 superunique → MonStats rows + i, 0 MonPlace → + superuniques + i),
   mode 1; type 2 objects (v6+) through the act's table at 0x748ad8
   (`components/drlg/obj_preset.hpp`), ids ≥ 150 less 150; flags from v6.
@@ -1348,6 +1348,19 @@ tables) + SuperUniques count (`FUN_00655710`, `0x96c70c`, capped at 0x200);
 unit dropped) when id < the act's count, else the id stays raw. That is
 `ds1_units` and `outdoor_data.hpp` in d2d. The act-3 / act-5 monster-to-object
 remaps after it (0x665c..) were not re-read here (d2d's constants 0x129 / 0x16e / 0x202 / 0x219..0x21b stand as before).
+
+**MonPreset from the .txt.** `FUN_00659a10` reads MonPreset.txt's `Place`
+through the linker `0x659990` (fastcall: ECX the cell's text, EDX the
+record; `RET 0x10`). It clears the record's kind (`+1`) and id (`+2`)
+first, then looks the name up (`FUN_006bd3c0`, cut to 31 characters and
+lower-cased: excel.md "The name link") in the SuperUniques link
+`0x96c708` (found: kind 2), else the MonStats link `0x96c6ac` (kind 1),
+else the MonPlace link `0x96c6d0` (kind 0); the id is the row the link
+gives. An empty or unknown name stays kind 0, id 0. d2d builds the
+records this way from the `.txt` (`load_unit_ids`, outdoor_data.cpp)
+and has no reader for `monpreset.bin`: the 1.14d tables rebuild its 229
+records byte for byte (`test_monpreset_txt`), so a txt-only mod's
+MonPreset reaches the DS1 units as game.exe's `-txt` does.
 
 Census: of the 2,198 DS1 files reachable from the local MPQ stack (the 2,077
 the emu cache holds from LvlPrest / LvlSub loads, 121 more from the stack's

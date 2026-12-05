@@ -5,6 +5,7 @@
 #include "drlg.hpp"
 #include "outdoor.hpp"
 #include "room_tiles.hpp"
+#include "units.hpp"
 
 #include <level_ids.hpp>
 #include <rules.hpp>
@@ -12,12 +13,14 @@
 
 #include <algorithm>
 #include <array>
+#include <cctype>
 #include <charconv>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -27,6 +30,56 @@ int to_int(std::string_view text, int fallback) {
     int value = fallback;
     std::from_chars(text.data(), text.data() + text.size(), value);
     return value;
+}
+
+namespace {
+
+// A name link (excel.md "The name link"): a name cut to 31 characters and
+// lower-cased, to its record (txt::Table's rows, the "Expansion" dividers
+// dropped). A name twice keeps its first record.
+std::string link_name(std::string_view name) {
+    std::string cut(name.substr(0, 31));
+    for (char& letter : cut) letter = char(std::tolower(static_cast<unsigned char>(letter)));
+    return cut;
+}
+
+std::unordered_map<std::string, int> name_link(const d2d::txt::Table& table, std::string_view column) {
+    std::unordered_map<std::string, int> link;
+    const auto key_column = table.col(column);
+    for (std::size_t row = 0; row < table.size(); ++row) link.emplace(link_name(table.get(row, key_column)), int(row));
+    return link;
+}
+
+}  // namespace
+
+// game.exe reads monpreset.bin (FUN_00659a10, 4-byte {act, kind, u16 id});
+// -txt compiles it from MonPreset.txt (table-loaders.md), and d2d reads
+// every table from its .txt (deviations.md approximation 23). Place goes
+// through the linker 0x659990: the SuperUniques link 0x96c708 (kind 2),
+// else MonStats' 0x96c6ac (kind 1), else MonPlace's 0x96c6d0 (kind 0);
+// an empty or unknown Place stays kind 0, id 0 (the linker clears both
+// first). The 1.14d .txt files rebuild the shipped monpreset.bin byte for
+// byte (drlg.md "MonPreset from the .txt").
+void load_unit_ids(UnitIds& ids, const d2d::txt::Table& preset, const d2d::txt::Table& monstats,
+                   const d2d::txt::Table& superuniques, const d2d::txt::Table& monplace) {
+    const auto by_superunique = name_link(superuniques, "Superunique");
+    const auto by_monstats = name_link(monstats, "Id");
+    const auto by_monplace = name_link(monplace, "code");
+    ids.monstats = int(monstats.size());
+    ids.superuniques = int(superuniques.size());
+    const auto act_column = preset.col("Act");
+    const auto place_column = preset.col("Place");
+    for (std::size_t row = 0; row < preset.size(); ++row) {
+        const int act = (to_int(preset.get(row, act_column)) & 0xff) - 1;   // a CHAR column, 1-based
+        const auto place = link_name(preset.get(row, place_column));
+        std::pair<int, int> unit{ 0, 0 };
+        if (!place.empty()) {
+            if (const auto found = by_superunique.find(place); found != by_superunique.end()) unit = { 2, found->second };
+            else if (const auto stats = by_monstats.find(place); stats != by_monstats.end()) unit = { 1, stats->second };
+            else if (const auto spot = by_monplace.find(place); spot != by_monplace.end()) unit = { 0, spot->second };
+        }
+        if (act >= 0 && act < 5) ids.monpreset[std::size_t(act)].push_back(unit);
+    }
 }
 
 std::optional<std::size_t> level_row(const d2d::txt::Table& levels, int id) {
