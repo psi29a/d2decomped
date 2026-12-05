@@ -52,7 +52,7 @@ import os
 import random
 from pathlib import Path
 
-from unicorn.x86_const import (UC_X86_REG_EAX, UC_X86_REG_ECX, UC_X86_REG_EDX,
+from unicorn.x86_const import (UC_X86_REG_EAX,
                                UC_X86_REG_EIP, UC_X86_REG_ESP)
 
 import emu

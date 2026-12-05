@@ -175,7 +175,6 @@ def model(case, answers, mutation=None):
     ebp = entry_esp - 4                           # PUSH EBP; MOV EBP,ESP
     buffer = ebp - FRAME
     base = SP_INIT - PREFILL
-    offset = buffer - base
     words = ebp + 0x20                            # LEA EAX,[EBP+0x20]: an address, not a word
     format_args = (buffer, args[5], words)        # PUSH EAX; PUSH ECX; PUSH EDX
     report_args = (args[0], args[1], args[2], buffer, args[3], args[4])
