@@ -1433,6 +1433,7 @@ address	name	evidence
 00526320	utf8_to_units	FUN_00526100 per sequence, stops at the first error or NUL
 00526490	ascii_casefold_equal	Two stack words, plain ret: operands below 0x100 map through the cp1252 uppercase table at 0x730578 before comparing; at or above 0x100 they compare raw. No callers (XrefsTo empty, measured 2026-12-05).
 00526540	wcs_ncmp	Wide compare of at most n characters: 0 equal, -1 or 1. 4 callers, ported: FUN_00501a80, FUN_00501df0 (unnamed-frontier.md)
+00526590	wide_casefold_strcmp	Fastcall ECX s1, EDX s2 (NUL-terminated u16), plain ret: three-way compare like wcscmp after mapping units below 0x100 through the cp1252 uppercase table at 0x730578; one string ending first decides the sign. Callers FUN_00435030 and FUN_00436910 (XrefsTo two entries, measured 2026-12-05).
 005266c0	wcs_find_char_next	wcschr (ECX string, the stack word): the first c, null when it's absent or c is 0. Its second test (0x5266e8) re-reads the matched character, never 0, so a match always comes back. Only caller FUN_0048be80 (unnamed-frontier.md)
 00526740	wcs_ncat	Appends at most n wide characters and a NUL. Callers FUN_005269d0 and one more (unnamed-frontier.md)
 00526940	wcs_str	wcsstr; null for a null side. 5 callers, ported: FUN_0048be00, FUN_005269d0 (unnamed-frontier.md)
