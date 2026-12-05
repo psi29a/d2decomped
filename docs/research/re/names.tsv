@@ -317,6 +317,7 @@ address	name	evidence
 00434960	frontend_net_check	Unless FUN_00449b30: game types 1, 2 (FUN_00432480) get FUN_00449ad0 and 0; else FUN_0042f6e0, FUN_0044a7a0, the next screen (FUN_004fa590), 1. Only caller FUN_0043b6b0 (src-frontier.md)
 00435e00	frontend_ret1_00435580	FUN_00435580, then 1. Only caller FUN_00439840 (src-frontier.md)
 00437a20	realm_known	EDI name: 1 when it matches (case-insensitive, FUN_00413590) one of the realm names, else 0. Callers FUN_0043a0d0, FUN_0043b080 (src-frontier.md)
+00437d00	char_select_block_addr	No arg, no frame: the six bytes b8 40 9a 77 00 c3 are MOV EAX,0x00779a40 then RET, so the answer is that immediate with no read and no write; two call sites inside FUN_00435e10 (XrefsTo 2026-12-05).
 00437d20	char_select_strings_init	Once (DAT_00779da8): seven strings converted, then the 0x80-word slots from 0x779df0 to 0x77abf0 filled (FUN_005264f0), 1 at the first failure. Only caller FUN_00438ad0 (src-frontier.md)
 00437f60	char_class_name	EAX class 0..6: that class's string (other values a default) copied out. Callers FUN_004380f0, FUN_00438560, FUN_00439210 (src-frontier.md)
 004380b0	char_select_days_ahead	One EAX argument (plain ret, the frame torn down with MOV ESP,EBP): PUSH ECX / PUSH ESI keep ECX and ESI, 0x6850e6 is called with the address of the ECX slot and answers in EAX storing that answer there; with the argument above the answer (unsigned ja) the result is bits 48..63 of 0xc22e4507 * (argument - answer), at or below it 0. (src-frontier.md)
