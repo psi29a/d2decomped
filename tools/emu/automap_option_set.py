@@ -4,7 +4,7 @@
 Run: cd tools/emu && .venv/bin/python automap_option_set.py --exe /path/to/game.exe --mutation-check
 (no shebang; the sha256 of the exe is checked)
 
-# gaps-runs: FUN_004576f0
+# gaps-runs: FUN_004576f0 FUN_00457750
 
 `FUN_004576f0` (`0x4576f0..0x45773b`, 75 bytes, 21 instructions) takes one value
 in ECX and writes a `Diablo II\\<option>` registry value through `FUN_004150e0`:
@@ -37,12 +37,15 @@ address of the call site and the dword at the row's pre-store global), the block
 holding the row's globals with a guard on each side and them preset, the
 0x50-byte stack region, and `EAX`, `ECX`, `EDX`, `ESI`, `ESP`, `EIP == emu.RET_MAGIC`.
 
-`FUNCS` holds one row per function of this family, so `FUN_00457750`,
-`FUN_00457780`, `FUN_004577c0` and `FUN_004577f0` (the same body without the
-clamp) join as new rows without a second model. The fixed cases put the mode word
-at 0, 1, 2 and 0xffffffff, the value at 0, 1, 2 and 0xffffffff and the clamped
-dword at 0, 1, 0x7fffffff, 0x80000000 and 0xffffffff, so the clamp is seen on
-both sides of its test; `--mutation-check` plants one defect at a time in the model.
+`FUNCS` holds one row per function of this family. A row without a `gate` is the
+same body with the clamp left out: `ECX` the value goes to `FUN_004150e0` as the
+fourth stack word and the stores past the call take it as it is (`FUN_00457750`
+stores it at `0x7113e0`, one store; `FUN_00457780` takes three). `FUN_004577c0`
+and `FUN_004577f0` join as new rows without a second model. The fixed cases put
+the mode word at 0, 1, 2 and 0xffffffff, the value at 0, 1, 2 and 0xffffffff and
+the clamped dword at 0, 1, 0x7fffffff, 0x80000000 and 0xffffffff, so the clamp is
+seen on both sides of its test; `--mutation-check` plants one defect at a time in
+the model, and `mutations(row)` lists the defects a row can show.
 
 `d2d` keeps its automap options in its own settings (not compared).
 """
@@ -59,11 +62,16 @@ from unicorn.x86_const import (UC_X86_REG_EAX, UC_X86_REG_ECX, UC_X86_REG_EDX,
 import emu
 
 SHA256 = "631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf"
+# Each row's "site" is the address its CALL pushes, the instruction after it.
 FUNCS = (
     {"addr": 0x4576F0, "name": "automap_fade_value_set", "value": 0x6D66A0,
      "key": 0x6CC8B8, "site": 0x45772B, "stores": (0x7A51AC, 0x7A51A8),
      "gate": {"read": 0x7A5150, "clamp": 0x7A51AC, "pre": (0x7A51A8, 1)}},
+    {"addr": 0x457750, "name": "automap_centers_value_set", "value": 0x6D66AC,
+     "key": 0x6CC8B8, "site": 0x457765, "stores": (0x7113E0,)},
 )
+STORE_NAMES = ("store_a_dropped", "store_b_dropped", "store_c_dropped")
+DROP_INDEX = {name: index for index, name in enumerate(STORE_NAMES)}
 KEY_DEFAULT = 0x6CC8B8            # "Diablo II", the key the family writes under
 REG = 0x4150E0                    # the registry value writer: ret 0x10
 REG_STACK = 4                     # the four stack words it pops
@@ -104,7 +112,10 @@ def span(row):
 
 def pre_held(row, preset):
     """What the pre-store global holds before the call: the case's value for the
-    store slot it shares, else the first preset."""
+    store slot it shares, else the first preset. A row without a `gate` has no
+    such word, so the callee is entered with None there."""
+    if "gate" not in row:
+        return None
     pre = row["gate"]["pre"][0]
     return preset[row["stores"].index(pre)] if pre in row["stores"] else preset[0]
 
@@ -183,7 +194,7 @@ def globals_image(row, case, mutation=None):
     for address, held in zip(row["stores"], preset):
         put(data, address - base, held)
     value = value_of(row, case, mutation)
-    dropped = {"store_a_dropped": 0, "store_b_dropped": 1}.get(mutation)
+    dropped = DROP_INDEX.get(mutation)
     for index, address in enumerate(row["stores"]):
         if index == dropped:
             continue
@@ -230,7 +241,7 @@ def frame_writes(row, case, mutation=None):
     elif mutation == "args_swapped":
         key, value = value, row["value"]
     writes = [(OFF_SAVE, ESI_IN), (OFF_ARG4, value), (OFF_ARG3, 0),
-              (OFF_ARG2, row["value"]), (OFF_ARG1, key), (OFF_SITE, row["addr"] + 0x3B)]
+              (OFF_ARG2, row["value"]), (OFF_ARG1, key), (OFF_SITE, row["site"])]
     if mutation == "third_arg_is_one":
         writes[2] = (OFF_ARG3, 1)
     elif mutation == "value_arg_is_zero":
@@ -318,14 +329,22 @@ def model(row, case, mutation=None):
             "eip": emu.RET_MAGIC}
 
 
-MUTATIONS = ("mode_test_inverted", "value_test_dropped", "value_test_is_zero",
-             "clamp_inverse", "clamp_is_one", "clamp_not_applied",
-             "pre_store_dropped", "store_a_dropped", "store_b_dropped",
-             "store_off_by_four", "mode_word_written", "guard_low_written",
-             "guard_high_written", "reg_not_called", "key_arg_is_zero",
-             "args_swapped", "third_arg_is_one", "value_arg_is_zero",
-             "eax_is_answer", "eax_is_zero", "saved_esi_dropped",
-             "call_word_dropped", "frame_word_written", "esp_off_by_four")
+GATE_MUTATIONS = ("mode_test_inverted", "value_test_dropped", "value_test_is_zero",
+                  "clamp_inverse", "clamp_is_one", "clamp_not_applied",
+                  "pre_store_dropped", "mode_word_written")
+SHARED_MUTATIONS = ("store_off_by_four", "guard_low_written",
+                    "guard_high_written", "reg_not_called", "key_arg_is_zero",
+                    "args_swapped", "third_arg_is_one", "value_arg_is_zero",
+                    "eax_is_answer", "eax_is_zero", "saved_esi_dropped",
+                    "call_word_dropped", "frame_word_written", "esp_off_by_four")
+
+
+def mutations(row):
+    """The defects a row can show: the clamp and the pre-store ones need its
+    gate, and a dropped store needs that store in the row's store list."""
+    out = list(GATE_MUTATIONS) if "gate" in row else []
+    out += STORE_NAMES[:len(row["stores"])]
+    return out + list(SHARED_MUTATIONS)
 
 OBSERVABLES = ("events", "globals", "frame", "eax", "ecx", "edx", "esi", "esp")
 
@@ -390,7 +409,7 @@ def main():
             raise SystemExit(f"FAIL {difference}")
         print(f"ok: {args.count} cases for FUN_{row['addr']:08x} {row['name']}")
         if args.mutation_check:
-            for mutation in MUTATIONS:
+            for mutation in mutations(row):
                 caught = check(row, rig, args.seed, args.count, mutation)
                 if not caught:
                     raise SystemExit(f"FAIL mutation {mutation} not caught")
