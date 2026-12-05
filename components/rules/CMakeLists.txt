@@ -25,6 +25,7 @@ add_library(rules STATIC
     items/cube.cpp
     items/drops.cpp
     items/durability_alert.cpp
+    items/ground_expiry.cpp
     items/hand_pick.cpp
     items/replenish.cpp
     items/set_list.cpp
