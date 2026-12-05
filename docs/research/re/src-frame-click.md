@@ -18,6 +18,7 @@ Re-check with `tools/ghidra/fn.py <address>`. The **d2d** column is as in
 |---|---|---|---|
 | `FUN_004601f0` | `frame_click_hit` | One stack word `record` (argument on the stack, cleaned by the function, `ret 4`), read through `[ebp+8]`; `ECX` and `EDX` carry nothing in, and `EBP`, `EBX`, `ESI` and `EDI` are pushed and popped again. `EDI` takes `DAT_007a2858 + 0xce` and `ESI` takes `0x136 - DAT_007a285c`, both unsigned; the cursor x comes from `0x468730` (a plain `RET`) and the y from `0x468740`. The first rectangle is hit when the signed x runs from `DAT_007a2858 + 0xce` to that plus `0x60` and the signed y from `0x136 - DAT_007a285c - 0x20` to `0x136 - DAT_007a285c`, both bounds included (`CMP` with `JL` and `JG`), and a hit stores 1 at `DAT_007a524c`. When the first misses, the same four tests run on `DAT_007a2858 + 0x152` and a hit stores 1 at `DAT_007a5250` instead. On either hit 1 goes to `DAT_007a5248`, then `0x4b9a00` runs with `ECX` 4 taken by `LEA ECX,[EDX+4]` with `EDX` cleared, and the three stack words 0 that the callee pops, then `record + 0x18` takes 1 and `record + 0x1c` takes 0 and `0x420290` runs with the record as its one stack word. A miss of both runs `0x44da70` (the clear clicks, a plain `RET`) instead of that block and the same two stores follow with the constant 1 at `record + 0x18`. EAX is the answer of `0x420290`, the four registers come back from the `POP`s and the call leaves the entry ESP + 8. XrefsTo: 0 (2026-12-05). Run: `cd tools/emu && .venv/bin/python frame_click_hit.py --exe "$D2_GAME_EXE" --mutation-check` | not compared |
 | `FUN_004602e0` | `frame_click_gate` | One stack word `record` (argument on the stack, cleaned by the function, `ret 4`), read through `[ebp+8]`; `ECX` and `EDX` carry nothing in. The word at `DAT_007a5248` is read against 0 first, and `DAT_007a524c` and `DAT_007a5250` take that 0 whatever the gate holds. On a 0 gate `EBX` and `EDI` are not pushed and `0x44da70` (the clear clicks, a plain `RET`) runs instead of the tests, and `ESI` still holds 0 where the record's second word is stored; on a non-zero gate the two rectangles of `FUN_004601f0` are tested in the same order - the second whether or not the first hit - with the cursor x from `0x468730` (a plain `RET`) and the y from `0x468740`, `DAT_007a2858 + 0xce` and `DAT_007a2858 + 0x152` on the left, `0x60` wide with the upper bound reached, and `0x136 - DAT_007a285c - 0x20` to `0x136 - DAT_007a285c` on top, the four tests signed (`CMP` with `JL` and `JG`). A hit of the first stores 1 at `DAT_007a5258` and a hit of the second 1 at `DAT_007a525c`, and each of those two stores is followed by 0 at `DAT_007a5248`; when neither hits, that word keeps the value it came in with. Both paths then store the constant 1 at `record + 0x18` and 0 at `record + 0x1c` and run `0x420290` with the record as its one stack word, so EAX is its answer and the call leaves the entry ESP + 8. `EBP`, `EBX`, `ESI` and `EDI` come back as they went in: the `POP`s restore them on the gate path, and on the clear path nothing writes them. XrefsTo: 0 (2026-12-05). Run: `cd tools/emu && .venv/bin/python frame_click_hit.py --exe "$D2_GAME_EXE" --mutation-check` | not compared |
+| `FUN_004603e0` | `frame_click_reset` | One stack word `record` (argument on the stack, cleaned by the function, `ret 4`), read through `[ebp+8]`; `ECX` and `EDX` carry nothing in, and only `EBP` is pushed. No test runs: the constant 1 goes to `DAT_007a5258` and the constant 0 to `DAT_007a5248`, then `0x44da70` (the clear clicks, a plain `RET`) runs, then `record + 0x18` takes 1 and `record + 0x1c` takes 0 and `0x420290` runs with the record as its one stack word, so EAX is its answer and the call leaves the entry ESP + 8. This is the clear path of `FUN_004602e0` with the two stores of its gate path taken as on a hit of the first rectangle. `EBX`, `ESI` and `EDI` are not touched, and the clear clicks' return address at entry ESP - 0x08 is overwritten by the record push. XrefsTo: no code call, one data word at 0x711d9c (2026-12-05). Run: `cd tools/emu && .venv/bin/python frame_click_hit.py --exe "$D2_GAME_EXE" --mutation-check` | not compared |
 
 `FUN_004601f0` (0x4601f0..0x4602d2, 227 bytes, 72 instructions, read 2026-12-05)
 is run by `tools/emu/frame_click_hit.py`, which hooks `0x468730` and `0x468740`
@@ -81,3 +82,26 @@ first, the sibling's width or band, the two offsets swapped, a cursor or a clear
 or a thunk call dropped or predicted at another site, the record's two stores
 dropped, zeroed or moved, a returned 0 or another callee's word, a register not
 stored or not restored, and a wrong ESP.
+
+`FUN_004603e0` (0x4603e0..0x460416, 55 bytes, 11 instructions, read 2026-12-05)
+is the third row of `tools/emu/frame_click_hit.py`. It answers the clear clicks
+with one word and the thunk with another, and compares those two call logs, the
+0x30 bytes from entry ESP - 0x20 to entry ESP + 0x10 planted as a sentinel
+pattern (the `0x420290` return address at entry ESP - 0x0c, the record word at
+-0x08, `EBP` at -0x04, the return address and the argument word at and above the
+entry ESP, and the sentinel kept below -0x0c, where the clear clicks' return
+address is written and then overwritten), the 0x40 bytes of the record with 0x10
+sentinel bytes on each side, the seven globals (`DAT_007a2858` and
+`DAT_007a285c` planted with the case's words and read back unchanged, since this
+helper reads neither; `DAT_007a5248` and `DAT_007a5258` planted with the sentinel
+and read after the call, before they are restored; `DAT_007a524c`,
+`DAT_007a5250` and `DAT_007a525c` planted with the sentinel and read back
+unchanged), EAX, EBP, EBX, ESI, EDI, EIP and the ESP the `ret 4` leaves. The
+helper holds no test, so the fixed cases enumerate the two globals over 0, 1,
+0x7fffffff, 0x80000000 and 0xffffffff against three pairs of answer words, and the
+random cases run over the whole dword; `--mutation-check` prints one `caught` line
+per defect it plants: a flag dropped, zeroed, sent to the other global or taken
+from it, a sibling's word stored at `DAT_007a524c`, a clear or a thunk call
+dropped or predicted at another site, the record's two stores dropped, zeroed or
+moved, a returned 0 or the clear clicks' word, `EBP` not stored or not restored,
+a register the helper does not touch expected from a call, and a wrong ESP.
