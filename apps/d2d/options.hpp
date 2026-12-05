@@ -30,6 +30,7 @@ struct Options {
     bool start_hardcore = false;
     bool start_classic = false;
     bool no_save = false;
+    bool direct = false;                  // --direct (game.exe's -direct): loose files before the MPQs
     std::string toggles;                  // --toggle name=on|off,... (deviations.md)
     bool no_video = false;
     int fps_cap = 0;
