@@ -4,8 +4,8 @@
 that were `untouched` on 2026-11-24, with a setter next to the cited
 `storm_get_7792f4` of [source-frontier.md](source-frontier.md).
 `tools/gaps.py` counts no callers for them but one for `FUN_00420750`
-(`FUN_00420790`) and one for `FUN_0041c770`; rows ending in `_2` or `_3` are
-further copies of the same code. A list keeps its link offset at `+0` and its terminator
+(`FUN_00420790`) and one for `FUN_0041c770`; rows ending in `_2`, `_3`
+or `_4` are further copies of the same code. A list keeps its link offset at `+0` and its terminator
 link at `+4`; a link keeps the previous link at `+0` and the next node at
 `+4`, or the terminator's address complemented (negative) after the last
 node; a list's terminator `+8` is its first node. Read from the
@@ -44,6 +44,7 @@ its lists in standard containers.
 | `FUN_00420790` | `slist_destroy` | `ECX` list: `slist_clear`, then unlinks the terminator `+4` itself, which ends 0, 0 | no counterpart |
 | `FUN_00420820` | `slist_new_node` | `ECX` list, mode, size, flags (`RET 0xc`): `FUN_00413020(size + 0xc, ".?AUWNDREC@@" 0x708850, -2, flags | 8)` (`SMemAlloc`); a non-null node gets a 0, 0 link, and a non-zero mode links it as `slist_link(node, mode, 0)`; returns the node | no counterpart |
 | `FUN_00420880` | `slink_delete` | `ECX` node, flags (`RET 4`): unlinks the node's link at `+0` as `slist_unlink`; with flags bit 0, `FUN_00412650(node, 0x6cc824, -1, 0)` (`SMemFree`); returns the node | no counterpart |
+| `FUN_00426b00` | `slist_link_4` | Another copy of `slist_link` (`FUN_00420540`): the same 161 bytes as `FUN_0041ed90` (`slist_link_3`), its 73 instructions matching that one with the jump targets taken relative to its own start (the two disassemblies, compared 2026-12-05), and the same cases run on it by the same oracle. XrefsTo: 1, `FUN_00426dc0` at 0x426e05 (2026-12-05). Run: `cd tools/emu && .venv/bin/python slist_link_copies.py --exe /path/to/game.exe --mutation-check` | no counterpart |
 
 `FUN_0041eb60` was read on 2026-12-04 from the local disassembly
 (0x41eb60..0x41eba1) and is run by its own oracle

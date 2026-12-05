@@ -1,14 +1,18 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""FUN_0041ed90 on game.exe 1.14d, against a model written from its disassembly.
+"""FUN_0041ed90 and FUN_00426b00 on game.exe 1.14d, against a model
+written from their disassembly.
 
 Run: cd tools/emu && .venv/bin/python slist_link_copies.py --exe /path/to/game.exe --mutation-check
 (no shebang; the sha256 of the exe is checked)
 
 # gaps-runs: FUN_0041ed90
+# gaps-runs: FUN_00426b00
 
 `FUNCS` holds one row per traced copy of this body, so a further copy joins with
-one more row: `FUN_00426b00`, the twin the TODO lists for this address, is a
-later item on the same machine.
+one more row. `FUN_00426b00` (0x426b00..0x426ba0, 161 bytes) is that twin: its
+73 instructions match `FUN_0041ed90`'s with the jump targets taken relative to
+each function's own start (the two disassemblies, compared 2026-12-05), so the
+same cases and the same mutants run on it.
 
 `FUN_0041ed90` is the Storm list relink at 0x41ed90, the same 161 bytes as
 `slist_link` (`FUN_00420540`, source-list.md), compared byte for byte in the
@@ -85,6 +89,7 @@ SHA256 = "631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf"
 # One row per traced copy of the body: the address and its names.tsv name.
 FUNCS = (
     (0x41ED90, "slist_link_3"),
+    (0x426B00, "slist_link_4"),
 )
 M32 = 0xFFFFFFFF
 ARENA = 0x600
