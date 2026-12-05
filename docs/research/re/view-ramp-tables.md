@@ -17,6 +17,7 @@ symbol for these functions.
 | Address | Name | Reading | d2d |
 |---|---|---|---|
 | `FUN_00475b80` | `view_ramp_bytes` | Two arguments on the stack, cleaned by the callee (`RET 0x8`): the row count `[EBP+0x8]` and the column count `[EBP+0xc]`. It asks `0x517993` for `rows * rows * columns + 3` bytes, the size in `ECX` (`0x517993` is the VirtualAlloc wrapper: `PUSH 0x40`, `PUSH 0x3000`, `PUSH ECX`, `PUSH 0`, `CALL`, `RET`, so it pops nothing), and returns that pointer in `EAX`. A zero row count returns it without writing (`CMP ESI,0; JBE`). Otherwise the pointer receives `rows * rows * columns` bytes, the allocation less the 3: row `0..rows-1`, block `0..rows-1`, and in each block `columns` bytes taken from an accumulator that starts at `row << 16` and adds `(block - row) * 0x10000 / columns` — truncated towards zero — per byte, the byte being `(accumulator + (accumulator < 0 ? 0xffff : 0)) >> 16` as a byte. XrefsTo on 2026-12-05: three call sites, in `0x475df0`, which passes the row count `0x20` with the column counts `0x10`, `0x20` and `0x28` and stores the pointers in `DAT_007b9540`, `DAT_007b9544` and the slot after `DAT_007b954c`; `view_create` asserts `DAT_007b953c`, `DAT_007b9540` and `DAT_007b9544` (frontier-ring.md). The rows and the columns the oracle runs stay at 16 or below, so the accumulator stays non-negative for those arguments | no counterpart |
+| `FUN_00475c40` | `view_ramp_dwords` | Two arguments on the stack, cleaned by the callee (`RET 0x8`): the row count `[EBP+0x8]` and the column count `[EBP+0xc]`. It asks `0x517993` for `rows * rows * (columns + 1) * 4` bytes, the size in `ECX`, and returns that pointer in `EAX`. A zero row count returns it without writing (`CMP EBX,0; JBE 0x475d13`, the epilogue that skips the `POP EDI` of the `PUSH EDI` at `0x475c78`). Otherwise the pointer receives `rows * rows * (columns + 1)` dwords, the allocation exactly: row `0..rows-1`, block `0..rows-1`, `columns` dwords of `0x7b5c10 + (byte << 8)` and then one more dword of the same block carrying that block's last byte. The accumulator starts at `row << 16` and adds `(block - row) * 0x10000 / columns`, truncated towards zero, once per step, the byte being `(accumulator + (accumulator < 0 ? 0xffff : 0)) >> 16` as a byte. The `MOV CL,[EBP+0xf]` at `0x475c75` reads the high byte of the column count and the first step of the block overwrites `CL` before the dword after the block reads it. XrefsTo on 2026-12-05: one call site, in `0x475df0`, which passes the row count `0x20` and the column count `8` and stores the pointer in `DAT_007b953c`, the slot `view_create` asserts | no counterpart |
 
 ## The disassembly of `FUN_00475b80`
 
@@ -83,6 +84,87 @@ symbol for these functions.
 00475c1b  MOV ESP,EBP                    ; MOV
 00475c1d  POP EBP                        ; POP
 00475c1e  RET 0x8                        ; RET
+```
+
+## The disassembly of `FUN_00475c40`, from the same run
+
+```text
+00475c40  PUSH EBP                       ; PUSH
+00475c41  MOV EBP,ESP                    ; MOV
+00475c43  SUB ESP,0x1c                   ; SUB
+00475c46  MOV ECX,dword ptr [EBP + 0xc]  ; MOV
+00475c49  ADD ECX,0x1                    ; ADD
+00475c4c  PUSH EBX                       ; PUSH
+00475c4d  MOV EBX,dword ptr [EBP + 0x8]  ; MOV
+00475c50  IMUL ECX,EBX                   ; IMUL
+00475c53  IMUL ECX,EBX                   ; IMUL
+00475c56  ADD ECX,ECX                    ; ADD
+00475c58  PUSH ESI                       ; PUSH
+00475c59  ADD ECX,ECX                    ; ADD
+00475c5b  CALL 0x00517993                ; CALL
+00475c60  XOR ECX,ECX                    ; XOR
+00475c62  CMP EBX,ECX                    ; CMP
+00475c64  MOV dword ptr [EBP + -0x1c],EAX ; MOV
+00475c67  MOV ESI,EAX                    ; MOV
+00475c69  MOV dword ptr [EBP + -0x8],ECX ; MOV
+00475c6c  JBE 0x00475d13                 ; JBE
+00475c72  MOV dword ptr [EBP + -0xc],ECX ; MOV
+00475c75  MOV CL,byte ptr [EBP + 0xf]    ; MOV
+00475c78  PUSH EDI                       ; PUSH
+00475c79  JMP 0x00475c83                 ; JMP
+00475c80  MOV EBX,dword ptr [EBP + 0x8]  ; MOV
+00475c83  MOV EDI,dword ptr [EBP + -0x8] ; MOV
+00475c86  MOV EAX,dword ptr [EBP + -0xc] ; MOV
+00475c89  SHL EDI,0x10                   ; SHL
+00475c8c  MOV dword ptr [EBP + -0x18],EDI ; MOV
+00475c8f  MOV dword ptr [EBP + -0x4],EAX ; MOV
+00475c92  MOV dword ptr [EBP + -0x14],EBX ; MOV
+00475c95  JMP 0x00475c9a                 ; JMP
+00475c97  MOV EDI,dword ptr [EBP + -0x18] ; MOV
+00475c9a  MOV EAX,dword ptr [EBP + -0x4] ; MOV
+00475c9d  CDQ                            ; CDQ
+00475c9e  IDIV dword ptr [EBP + 0xc]     ; IDIV
+00475ca1  MOV EBX,EAX                    ; MOV
+00475ca3  MOV EAX,dword ptr [EBP + 0xc]  ; MOV
+00475ca6  TEST EAX,EAX                   ; TEST
+00475ca8  JBE 0x00475cd9                 ; JBE
+00475caa  MOV dword ptr [EBP + -0x10],EAX ; MOV
+00475cad  LEA ECX,[ECX]                  ; LEA
+00475cb0  MOV EAX,EDI                    ; MOV
+00475cb2  CDQ                            ; CDQ
+00475cb3  AND EDX,0xffff                 ; AND
+00475cb9  ADD EAX,EDX                    ; ADD
+00475cbb  MOV ECX,EAX                    ; MOV
+00475cbd  SAR ECX,0x10                   ; SAR
+00475cc0  MOVZX EDX,CL                   ; MOVZX
+00475cc3  SHL EDX,0x8                    ; SHL
+00475cc6  ADD EDX,0x7b5c10               ; ADD
+00475ccc  MOV dword ptr [ESI],EDX        ; MOV
+00475cce  ADD ESI,0x4                    ; ADD
+00475cd1  ADD EDI,EBX                    ; ADD
+00475cd3  SUB dword ptr [EBP + -0x10],0x1 ; SUB
+00475cd7  JNZ 0x00475cb0                 ; JNZ
+00475cd9  ADD dword ptr [EBP + -0x4],0x10000 ; ADD
+00475ce0  MOVZX EAX,CL                   ; MOVZX
+00475ce3  SHL EAX,0x8                    ; SHL
+00475ce6  ADD EAX,0x7b5c10               ; ADD
+00475ceb  MOV dword ptr [ESI],EAX        ; MOV
+00475ced  ADD ESI,0x4                    ; ADD
+00475cf0  SUB dword ptr [EBP + -0x14],0x1 ; SUB
+00475cf4  JNZ 0x00475c97                 ; JNZ
+00475cf6  MOV EAX,dword ptr [EBP + -0x8] ; MOV
+00475cf9  SUB dword ptr [EBP + -0xc],0x10000 ; SUB
+00475d00  ADD EAX,0x1                    ; ADD
+00475d03  CMP EAX,dword ptr [EBP + 0x8]  ; CMP
+00475d06  MOV dword ptr [EBP + -0x8],EAX ; MOV
+00475d09  JC 0x00475c80                  ; JC
+00475d0f  MOV EAX,dword ptr [EBP + -0x1c] ; MOV
+00475d12  POP EDI                        ; POP
+00475d13  POP ESI                        ; POP
+00475d14  POP EBX                        ; POP
+00475d15  MOV ESP,EBP                    ; MOV
+00475d17  POP EBP                        ; POP
+00475d18  RET 0x8                        ; RET
 ```
 
 `0x517993` has no `names.tsv` row; it is cited by address. `0x475df0`, the
