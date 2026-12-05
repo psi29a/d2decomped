@@ -320,20 +320,27 @@ void render_world(std::vector<std::uint8_t>& framebuffer,
     }
     // Roof pops (game::RoofPops; walls.md "Roofs pop"): game.exe runs them as the controlled player moves
     // (FUN_004654c0 -> FUN_0061acd0), its room changed or not; here when its subtile or room changed since the
-    // last frame. The player: the unit with npc -1 (pushed first). Another level starts the state afresh (no
-    // pointer kept to one that may be gone).
+    // last frame. The player: the player-drawn unit with npc -1 (a missile has npc -1 too; a dead player isn't
+    // drawn, and its pops stay as they were). Another level starts the state afresh (no pointer kept to one that
+    // may be gone). Rooms laid again (Level::lays, relevel) come up with their tiles fresh, the player maybe
+    // standing still: that runs it again as a new room, so the player's zone hides its roofs again.
     static d2d::game::RoofPops pops;
-    struct PopsAt { const Level* level = nullptr; int room = -2, x = 0, y = 0; };
+    struct PopsAt { const Level* level = nullptr; int room = -2, x = 0, y = 0; std::uint64_t lays = 0; };
     static PopsAt pops_at;
-    if (const auto player = std::ranges::find(units, -1, &Unit::npc); player != units.end()) {
+    if (const auto player = std::ranges::find_if(units, [](const Unit& unit) { return unit.npc == -1 && unit.overlay_class == 1; });
+        player != units.end()) {
         const int sub_x = int(std::floor(player->x * 5)), sub_y = int(std::floor(player->y * 5));
         const int room = d2d::game::room_of(level, player->x, player->y);
+        std::vector<std::pair<const Level*, int>> around;
+        if (room >= 0) around = near_rooms(scene, level, player->x, player->y);
+        std::uint64_t lays = level.lays;                 // grows when any of these levels lays its rooms again
+        for (const auto& [near_level, near_room] : around)
+            if (near_level && near_level != &level) lays += near_level->lays;
         if (pops_at.level != &level) pops = {};
-        if (pops_at.level != &level || pops_at.room != room || pops_at.x != sub_x || pops_at.y != sub_y) {
-            std::vector<std::pair<const Level*, int>> around;
-            if (room >= 0) around = near_rooms(scene, level, player->x, player->y);
-            pops.moved(level, room, sub_x, sub_y, around, pops_at.level != &level || pops_at.room != room, elapsed_ms);
-            pops_at = { &level, room, sub_x, sub_y };
+        const bool new_room = pops_at.level != &level || pops_at.room != room || pops_at.lays != lays;
+        if (new_room || pops_at.x != sub_x || pops_at.y != sub_y) {
+            pops.moved(level, room, sub_x, sub_y, around, new_room, elapsed_ms);
+            pops_at = { &level, room, sub_x, sub_y, lays };
         }
     }
     const auto popped = [&](const Level& tile_level, std::size_t off, std::size_t index, const Level::Pick& pick) {
