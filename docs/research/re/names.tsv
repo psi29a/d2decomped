@@ -246,6 +246,7 @@ address	name	evidence
 00423a80	sbig_shl	dst, a, n (ret 0xc): dst = a << n via FUN_00422d00 (EDI dst, EAX n) (source-sbig-api.md)
 00423aa0	sbig_shr	dst, a, n (ret 0xc): dst = a >> n via FUN_00422e70 (ESI dst, EAX n) (source-sbig-api.md)
 00423ac0	sbig_sub	dst, a, b (ret 0xc): dst = a - b via FUN_00423100, run for a >= b (source-sbig-api.md)
+00423ae0	sbig_bytes_copy_to	a, dst array, mode (ret 0xc): FUN_004235f0 fills the byte array at a +0x158 (ECX a, EAX that address), then its used count +0x15c and its buffer +0x160 go as n and source to FUN_004218b0 (sbig_bytes_append) with ECX dst when mode is not 0, else to FUN_004219f0 (sbig_bytes_set_e); the callee's answer stays in EAX (source-frontier.md)
 00423b80	sbig_to_binary_view	a, pointer out, count out (ret 0xc): a's little-endian bytes in a's own array +0x158 (buffer +0x160, count +0x15c; count out may be null) (source-sbig-api.md)
 00423c20	sbig_to_str	a, buffer, size (ret 0xc): a's decimal text, copied by FUN_004135d0 truncated to size - 1 bytes plus a NUL (source-sbig-api.md)
 00423c60	sbig_to_str_view	a, pointer out (ret 8): *pointer out = a's decimal text in a's own buffer +0x160 (source-sbig-api.md)
