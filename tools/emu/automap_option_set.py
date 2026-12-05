@@ -160,7 +160,7 @@ class Rig:
         self.events, self.answer = [], answer
         self.pre_addr = row["gate"]["pre"][0] if "gate" in row else None
         machine.mu.mem_write(base, pattern(BLOCK, seed & 0x7F))
-        for address, held in zip(row["stores"], preset):
+        for address, held in zip(row["stores"], preset, strict=False):
             machine.w32(address, held)
         if "gate" in row:
             machine.w32(row["gate"]["read"], mode)
@@ -199,7 +199,7 @@ def globals_image(row, case, mutation=None):
     if "gate" in row:
         put(data, row["gate"]["read"] - base, mode)
         put(data, row["gate"]["clamp"] - base, clamp_in)
-    for address, held in zip(row["stores"], preset):
+    for address, held in zip(row["stores"], preset, strict=False):
         put(data, address - base, held)
     value = value_of(row, case, mutation)
     dropped = DROP_INDEX.get(mutation)
@@ -230,9 +230,8 @@ def value_of(row, case, mutation=None):
         return value_in
     took = (mode == MODE) if mutation != "mode_test_inverted" else (mode != MODE)
     if mutation != "value_test_dropped":
-        took = took and value_in == VALUE_ONE
-    if mutation == "value_test_is_zero":
-        took = took and value_in == 0
+        wanted = 0 if mutation == "value_test_is_zero" else VALUE_ONE   # the test that compares with 0
+        took = took and value_in == wanted
     if not took or mutation == "clamp_not_applied":
         return value_in
     return clamped(clamp_in, mutation)

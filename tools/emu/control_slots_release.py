@@ -252,12 +252,13 @@ def model(case, mutation=None):
         used.reverse()
     events = [(address, value, HOOK_THIRD if site == SITE_THIRD else HOOK_LOOP, site)
               for address, value, site in calls]
-    stored = mutation not in ("slot_store_dropped", "third_store_dropped")
     released = {address for address, _, _ in calls}
-    kept = {SLOT_C} if mutation == "third_store_dropped" else set()
     def left(address, value):
         """The dword a slot holds after the call: 0 when it was released."""
-        return 0 if address in released and (stored or address in kept) else value
+        cleared = address in released and mutation != "slot_store_dropped"
+        if mutation == "third_store_dropped" and address == SLOT_C:
+            cleared = False                # only the third release's own clear
+        return 0 if cleared else value
 
     entries_a = [(offset, left(address, value))
                  for address, offset, value in ((SLOT_A, OFFSET_A, a), (SLOT_B, OFFSET_B, b))]
