@@ -3182,9 +3182,11 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
                 }
                 // Thorns' percent (FUN_005d10c0, rules::thorns_back_fine): its own record, of the hit's physical after
                 // the struck one's reduction (+8), resisted on the monster as Iron Maiden's above (FUN_0057c1e0, res[0]).
-                // ponytail: a player's absorbs (Bone Armor, Energy Shield: FUN_0057c1e0's event 0xb) come off its +8
-                // before this event; d2d's player takes them as its blows resolve, so their part still counts here.
-                if (const auto back = taken.hit ? d2d::rules::thorns_back_fine(taken.physical_fine, foe.fighter.thorns_pct, false) : std::nullopt) {
+                // A player's absorbs (Bone Armor, Energy Shield: FUN_0057c1e0's event 0xb) come off its +8 before this
+                // event; they come off as its blows resolve, so its blow carries the percent to hurt_side, as Iron Maiden's.
+                if (absorbs_later) {
+                    if (taken.hit && foe.fighter.thorns_pct > 0 && !foe.blows.empty()) foe.blows.back().thorns_pct = foe.fighter.thorns_pct;
+                } else if (const auto back = taken.hit ? d2d::rules::thorns_back_fine(taken.physical_fine, foe.fighter.thorns_pct, false) : std::nullopt) {
                     const int fine = d2d::rules::resisted_fine(d2d::rules::pair_fine(*back, boss_pct), std::max(monster.target(game_data).res[0], -100));
                     const bool out_of_gh = monster.mode != "GH";
                     if (hurt(game_data, monster, std::max(fine, 0) >> 8, now_ms, std::max(fine, 0) & 255, 0, false, 0, record_gets_hit(0x4021))) return true;
