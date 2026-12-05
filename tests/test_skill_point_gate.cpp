@@ -5,6 +5,7 @@
 // stock 1.14d's FUN_006447d0, run by tools/emu/skill_point_gate.py: 2000
 // cases. No game data needed. With a cases file argument (skill_point_gate.py's
 // `gen` output) it prints its `game` lines instead, to diff.
+#include <case_input.hpp>
 #include <points.hpp>
 #include <rules.hpp>
 
@@ -15,7 +16,8 @@
 #include <cstdio>
 #include <exception>
 #include <fstream>
-#include <sstream>
+#include <iterator>
+#include <stdexcept>
 #include <string>
 
 namespace {
@@ -46,14 +48,21 @@ bool learnable(const Case& one) {
 int main(int argc, char** argv) try {
     if (argc > 1) {
         std::ifstream input(argv[1]);
-        for (std::string line; std::getline(input, line);) {
-            std::istringstream fields(line);
-            int seq = 0;
-            Case one{};
-            fields >> seq >> one.clvl >> one.reqlevel >> one.req[0] >> one.req[1] >> one.req[2];
-            for (int& level : one.levels) fields >> level;
-            std::printf("%s %d\n", line.c_str(), learnable(one) ? 1 : 0);
+        if (!input) throw std::runtime_error(std::string("cannot read the case file ") + argv[1]);
+        int seq = 0, count = 0;
+        Case one{};
+        auto& req = one.req;
+        auto& levels = one.levels;
+        while (d2d::test::read_case(input, seq, one.clvl, one.reqlevel, req[0], req[1], req[2], levels[0], levels[1], levels[2], levels[3])) {
+            for (const int skill : req)
+                if (skill < -1 || skill >= kSkills) throw std::invalid_argument("a reqskill outside -1.." + std::to_string(kSkills - 1));
+            for (const int level : levels)
+                if (level < -1 || level > 255) throw std::invalid_argument("a level outside -1..255: " + std::to_string(level));
+            std::printf("%d %d %d %d %d %d %d %d %d %d %d\n", seq, one.clvl, one.reqlevel, req[0], req[1], req[2], levels[0], levels[1], levels[2], levels[3],
+                        learnable(one) ? 1 : 0);
+            ++count;
         }
+        if (count == 0) throw std::runtime_error("the case file has no case");
         return 0;
     }
     int learned = 0;
