@@ -10,6 +10,8 @@
 // typed in. No game data needed at runtime. With a file argument
 // (ground_expiry.py's `game` output, or its `gen` cases) it prints each
 // line with d2d's answer instead, to diff.
+#include "case_input.hpp"
+
 #include <d2s_items.hpp>
 #include <ground_expiry.hpp>
 #include <rules.hpp>
@@ -18,6 +20,7 @@
 #include <cstdio>
 #include <exception>
 #include <fstream>
+#include <limits>
 #include <sstream>
 #include <string>
 
@@ -108,12 +111,19 @@ int main(int argc, char** argv) try {
             ++line_number;
             if (line.find_first_not_of(" \t\r") == std::string::npos) continue;
             std::istringstream fields(line);
-            long long id = 0;
+            using d2d::test::read_in;
+            constexpr int kIntLow = std::numeric_limits<int>::min(), kIntHigh = std::numeric_limits<int>::max();
+            constexpr long long kU32High = std::numeric_limits<std::uint32_t>::max();
+            long long id = 0, deadline = 0, frame = 0;
             Case row{};
-            if (!(fields >> id >> row.routine >> row.quest >> row.quality >> row.type >> row.coins >> row.sock >> row.deadline >> row.frame)) {
-                std::fprintf(stderr, "test_ground_expiry: %s:%d: not a case line (want 9 numbers)\n", argv[1], line_number);
+            if (!read_in(fields, id, 0LL, static_cast<long long>(d2d::test::kMaxCases)) || !read_in(fields, row.routine, 1, 5) || !read_in(fields, row.quest, 0, 1)
+                || !read_in(fields, row.quality, kIntLow, kIntHigh) || !read_in(fields, row.type, kIntLow, kIntHigh) || !read_in(fields, row.coins, kIntLow, kIntHigh)
+                || !read_in(fields, row.sock, 0, 1) || !read_in(fields, deadline, 0LL, kU32High) || !read_in(fields, frame, 0LL, kU32High)) {
+                std::fprintf(stderr, "test_ground_expiry: %s:%d: not a case line (want 9 numbers in range)\n", argv[1], line_number);
                 return 1;
             }
+            row.deadline = static_cast<std::uint32_t>(deadline);
+            row.frame = static_cast<std::uint32_t>(frame);
             const auto got = answer(row);
             std::printf("%lld %d %d %d %d %d %d %u %u %u %u\n", id, row.routine, row.quest, row.quality, row.type, row.coins, row.sock, row.deadline, row.frame,
                         got.first, got.second);

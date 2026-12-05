@@ -35,7 +35,7 @@ std::uint32_t ground_deadline(const GroundLife& life, std::uint32_t frame) {
     if (life.quest) return 0;
     std::uint32_t frames = 15000;
     if (life.quality == 4) frames = 30000;
-    else if (static_cast<std::uint32_t>(life.quality - 5) < 5) frames = 45000;
+    else if (static_cast<std::uint32_t>(life.quality) - 5u < 5u) frames = 45000;   // ADD EAX,-5; CMP EAX,4; JA: 32-bit, unsigned
     else if (life.gold) frames = life.coins > 10000 ? 45000 : 15000;
     else if (life.socket_filler) frames = 30000;
     return frame + frames;
