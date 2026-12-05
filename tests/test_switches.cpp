@@ -113,6 +113,12 @@ int main() try {
         expect_ignored(translated, {});
     }
     {
+        // -direct is d2d's --direct.
+        const auto translated = run({"d2d", "-direct", "-DIRECT"});
+        expect_argv(translated, {"d2d", "--direct", "--direct"});
+        expect_ignored(translated, {});
+    }
+    {
         const auto translated = run({"d2d", "-windowed", "-window", "-w"});
         expect_argv(translated, {"d2d"});
         expect_ignored(translated, {ignored_exact("-windowed"), ignored_exact("-window"), ignored_exact("-w")});

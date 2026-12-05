@@ -1916,7 +1916,7 @@ void check_patch_layer(const d2d::mpq::Stack& mpqs) {
 
 }  // namespace
 
-std::optional<GameData> open_game_data(const fs::path& data_dir, const fs::path& patch_installer, bool tile_pixels) {
+std::optional<GameData> open_game_data(const fs::path& data_dir, const fs::path& patch_installer, bool tile_pixels, bool direct) {
     // MPQ names match case-insensitively (D2DATA.MPQ in Wine prefixes and
     // Linux copies); the install is read in place, never renamed.
     auto find = [&](std::string_view name) { return d2d::install::find_file(data_dir, name); };
@@ -1933,6 +1933,19 @@ std::optional<GameData> open_game_data(const fs::path& data_dir, const fs::path&
             mpqs.push(path);
             d2d::log::info("  Loading: {} {} bytes", path.filename().string(), fs::file_size(path));
         };
+        // -direct: Storm's open (FUN_00419980) takes flag bit 0 from
+        // DAT_00779058, the switch's byte (+0x204) as FUN_00406870 sets it,
+        // and its search (FUN_00417f10) then looks for <game folder>\<name>
+        // (FUN_00415b00) before the first archive's own entries: a D2
+        // archive's +0x114 is 0 (FUN_00517299 opens with flags 2 or 3).
+        // So a loose file wins over every MPQ, the patch included.
+        // switches.md "-direct and -txt".
+        // ponytail: game.exe also starts with -direct when the MPQs won't
+        // open (FUN_004fab90 returns 1); d2d still needs d2data.mpq and the rest.
+        if (direct) {
+            mpqs.push_directory(data_dir);
+            d2d::log::info("  Loading: loose files under {} first (-direct)", data_dir.string());
+        }
         // 1.14d's patch layer ranks above everything (game.exe opens
         // patch_d2.mpq first). An explicit patch (d2d.cfg `patch =`, which
         // the launcher sets for a non-1.14d install) wins over the install's

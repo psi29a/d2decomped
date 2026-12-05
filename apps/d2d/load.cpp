@@ -490,8 +490,8 @@ void load_saves(Scene& scene, const fs::path& dir) {
     d2d::log::info("Characters: {} in {}", scene.saves.size(), dir.string());
 }
 
-std::optional<Scene> load_scene(const fs::path& data_dir, const fs::path& patch_installer) {
-    auto data = game::open_game_data(data_dir, patch_installer, /*tile_pixels=*/true);
+std::optional<Scene> load_scene(const fs::path& data_dir, const fs::path& patch_installer, bool direct) {
+    auto data = game::open_game_data(data_dir, patch_installer, /*tile_pixels=*/true, direct);
     if (!data) return std::nullopt;
     const auto start_ms = d2d::log::ms();
     try {
