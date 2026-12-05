@@ -122,12 +122,12 @@ struct Act4Thinks : Thinker {
         if (*input.state == 1) {
             ++*input.state2;
             if (aip[2] < input.life_pct || roll() < 25 || aip[5] < *input.state2) *input.state = 0;
-            else if (input.dist < 14) { set_pace(pct, 0); away_keep(14, false); return { MonAct::none }; }   // 0x5fa4e9: flags 0
+            else if (input.dist < 14) { set_pace(pct, 0); static_cast<void>(away_keep(14, false)); return { MonAct::none }; }   // 0x5fa4e9: flags 0, its result unread
             return { MonAct::idle, 15 };
         }
         if (!input.grouped && input.life_pct < aip[3]) {
             *input.state = 1; *input.state2 = 0;
-            away_keep(9, false);                                             // 0x5fa54b: flags 0
+            static_cast<void>(away_keep(9, false));                          // 0x5fa54b: flags 0; game.exe doesn't read the result
             return { MonAct::none };
         }
         if (!input.in_melee) {
