@@ -95,7 +95,7 @@ def install(e):
     e.hook(0x5dead0, lambda e: out("skill", e.arg(0) & 0xff, S32(e.arg(1)), name(e.arg(2)), S32(e.arg(3)), S32(e.arg(4))) or 1, 5)
     e.hook(0x5ddf90, lambda e: out("mode", e.arg(0), name(e.arg(1))), 2)
     e.hook(0x5dec80, lambda e: out("walk", name(e.arg(0)), S32(e.arg(1))) or 1, 2)
-    e.hook(0x5ded40, lambda e: out("run", name(e.arg(0)), S32(e.arg(1))) or 1, 2)
+    e.hook(0x5ded40, lambda e: out("walk", name(e.arg(0)), S32(e.arg(1))) or 1, 2)   # FUN_005deb60 mode 2 (WL), path type 13
     def wander(e):                                                     # FUN_005de200's three draws, as mon_ais.py makes them
         n = e.arg(0) & 0xff
         sd = seed()
