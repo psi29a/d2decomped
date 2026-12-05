@@ -1,12 +1,21 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""FUN_0045fc60 on game.exe 1.14d, against a model written from its disassembly.
+"""FUN_0045fc60 and FUN_0045fd80 on game.exe 1.14d, against models written from
+their disassembly.
 
 Run: cd tools/emu && .venv/bin/python centred_text_pair.py --exe /path/to/game.exe --mutation-check
 (no shebang; the sha256 of the exe is checked)
 
-# gaps-runs: FUN_0045fc60
+# gaps-runs: FUN_0045fc60 FUN_0045fd80
 
-0x45fc60..0x45fd13 (180 bytes, 53 instructions), disassembled 2026-12-05:
+Two front-end text helpers of one family: both take no argument, save `ESI`
+(the font id that `set_font` `FUN_00502ef0` answered for `set_font(1)`), ask the
+TBL string getter `0x524a30` for a string, hand it to `centered_glyph_draw`
+`FUN_004a7080` with a stack word, that string and 0, and end on the tail `JMP`
+to `set_font` with the saved id, so the font goes back. `SPECS` holds one row per
+function, so a further helper of the family joins with one more row.
+
+`FUN_0045fc60` (0x45fc60..0x45fd13, 180 bytes, 53 instructions), disassembled
+2026-12-05:
 
     PUSH ESI; PUSH EDI; MOV ECX,1; CALL 0x502ef0        set_font(1) -> the old font
     PUSH 0; MOV ECX,0x1430; MOV ESI,EAX; CALL 0x524a30  the TBL string 0x1430
@@ -24,34 +33,54 @@ Run: cd tools/emu && .venv/bin/python centred_text_pair.py --exe /path/to/game.e
     MOV ECX,EAX; SAR ECX,1; MOV EDX,EDI; SUB ECX,0x84; CALL 0x4a7080
     POP EDI; MOV ECX,ESI; POP ESI; JMP 0x502ef0          set_font(the old font)
 
-It takes no argument and ends on the tail `JMP` to `set_font` `FUN_00502ef0` (a
-plain `RET`), which restores the font id that `set_font(1)` answered. Both glyph
-draws go to `centered_glyph_draw` `FUN_004a7080`, which ends on `RET 0xc` and so
-pops its three words: `ECX` the left x `((w >> 1) - 0x84` with `w` the width of
-`DAT_0071146c` taken through `CDQ; SUB EAX,EDX`, that is `w + 1` when `w` is
-negative as a signed word and `w` otherwise, shifted right by one as a signed
-word), `EDX` the colour `0xbe` then `0xcd` less `DAT_007a285c`, and the stack
-words `DAT_007a2858 + 0x1c4`, the TBL string and 0 (client-frontier.md). The
-string of the second draw is `0x5578` when `0x408f20` answers non-zero and
-`0x1431` when it answers 0.
+`FUN_0045fd80` (0x45fd80..0x45fdc4, 68 bytes, 18 instructions), disassembled
+2026-12-05:
+
+    PUSH ESI; MOV ECX,1; CALL 0x502ef0                  set_font(1) -> the old font
+    PUSH 0; MOV ECX,0x13ee; MOV ESI,EAX; CALL 0x524a30  the TBL string 0x13ee
+    PUSH EAX; MOV EAX,[0x7a2858]; LEA ECX,[EAX+0x170]   the stack word
+    MOV EDX,0x136; SUB EDX,[0x7a285c]; PUSH ECX
+    LEA ECX,[EAX+0x110]; CALL 0x4a7080
+    MOV ECX,ESI; POP ESI; JMP 0x502ef0                  set_font(the old font)
+
+`FUN_0045fd80` is the one-draw shape of the family: `EDX` (the colour
+`centered_glyph_draw` receives) is `0x136 - DAT_007a285c` and `ECX` (the left x)
+is `DAT_007a2858 + 0x110` with no halving, so `DAT_0071146c` is not read and
+`0x408f20` is not called; the stack word is `DAT_007a2858 + 0x170`.
+
+Both glyph draws go to `centered_glyph_draw` `FUN_004a7080`, which ends on
+`RET 0xc` and so pops its three words: the stack word, the TBL string and 0
+(client-frontier.md). In `FUN_0045fc60` the stack word is `DAT_007a2858 + 0x1c4`
+and the left x is `(w >> 1) - 0x84` with `w` the width of `DAT_0071146c` taken
+through `CDQ; SUB EAX,EDX`, that is `w + 1` when `w` is negative as a signed word
+and `w` otherwise, shifted right by one as a signed word, and the two colours are
+`0xbe` then `0xcd` less `DAT_007a285c`. In `FUN_0045fd80` the stack word is
+`DAT_007a2858 + 0x170`, the left x is `DAT_007a2858 + 0x110` and the colour is
+`0x136` less `DAT_007a285c`. The second string of `FUN_0045fc60` is `0x5578` when
+`0x408f20` answers non-zero and `0x1431` when it answers 0.
 
 Watched memory is the 0x80 bytes from `entry ESP - 0x40` to `entry ESP + 0x40`,
-planted as a sentinel pattern: the last glyph draw's return address at -0x18, its
-`DAT_007a2858 + 0x1c4` word at -0x14, the second string at -0x10, the 0 that the
-`PUSH 0` at 0x45fcb1 leaves at -0xc, the saved `EDI` and `ESI` at -0x8 and -0x4,
-the return address at the entry ESP and a sentinel elsewhere. The registers kept
-are `ESI` (the old font id, pushed and popped) and `EDI` (pushed and popped);
-`EBP` is not touched. The tail `JMP` leaves the ESP the entry ESP + 4. `EAX` after
-the run is the answer of that last `set_font`. The three globals are read, not
-written, and are checked after the call and before they are restored.
-`--mutation-check` plants one defect at a time in the model. `d2d` has no
-counterpart of this function.
+planted as a sentinel pattern before the call. In `FUN_0045fc60` the last glyph
+draw's return address sits at `entry ESP - 0x18` with its `DAT_007a2858 + 0x1c4`
+word, the second string and the 0 of the `PUSH 0` at 0x45fcb1 below the entry ESP,
+then the saved `EDI` and `ESI` at -0x8 and -0x4 and the return address at the
+entry ESP. In `FUN_0045fd80` the same window holds the glyph draw's return
+address at -0x14 with its `DAT_007a2858 + 0x170` word, the string and the 0 of
+the `PUSH 0` at 0x45fd8b, then the saved `ESI` at -0x4 and the return address at
+the entry ESP; a sentinel elsewhere proves nothing is written above the entry ESP
+or below -0x18. The registers kept are `ESI` (pushed and popped), `EDI` (pushed
+and popped by `FUN_0045fc60`, not touched by `FUN_0045fd80`), `EBP` (not touched
+by either) and `EAX`, the answer of the tail `set_font`. The tail `JMP` leaves
+the ESP the entry ESP + 4. The globals are read, not written, and are checked
+after the call and before they are restored. `--mutation-check` plants one defect
+at a time in the model. `d2d` has no counterpart of either function.
 """
 import argparse
 import hashlib
 import os
 import random
 import struct
+from collections import namedtuple
 from pathlib import Path
 
 from unicorn.x86_const import (UC_X86_REG_EAX, UC_X86_REG_EBP, UC_X86_REG_ECX, UC_X86_REG_EDI,
@@ -60,15 +89,13 @@ from unicorn.x86_const import (UC_X86_REG_EAX, UC_X86_REG_EBP, UC_X86_REG_ECX, U
 import emu
 
 SHA256 = "631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf"
-FUNC = 0x45FC60
 FONT = 0x502EF0               # set_font: ECX the id, a plain RET, answers the old one
 STRING = 0x524A30             # the TBL string: ECX the id, a plain RET
 GLYPH = 0x4A7080              # centered_glyph_draw: RET 0xc, three words popped
 EXPANSION = 0x408F20          # the expansion check, a plain RET
 WIDTH = 0x71146C              # DAT_0071146c, halved for the left x
-BASE = 0x7A2858               # DAT_007a2858, added to 0x1c4
-TOP = 0x7A285C                # DAT_007a285c, subtracted from the two colours
-GLOBALS = (WIDTH, BASE, TOP)
+BASE = 0x7A2858               # DAT_007a2858, added to the stack words
+TOP = 0x7A285C                # DAT_007a285c, subtracted from the colours
 COLOURS = (0xBE, 0xCD)
 STRING_IDS = (0x1430, 0x5578, 0x1431)
 PTR_OFFSET = 0x1C4
@@ -80,16 +107,22 @@ ENTRY_ESP = SP_INIT - 4        # emu.call pushes RET_MAGIC, there is no stack ar
 ESP_AFTER_RET = ENTRY_ESP + 4  # the tail JMP lands on the return address
 FRAME_LOW = ENTRY_ESP - 0x40
 FRAME_WORDS = 0x80 // 4
-# the dword index of each slot of the frame, from FRAME_LOW
-I_SITE = (0x40 - 0x18) // 4
+I_SITE = (0x40 - 0x18) // 4   # the pair's last glyph draw, from FRAME_LOW
 I_PTR = I_SITE + 1
 I_TEXT = I_SITE + 2
 I_ZERO = I_SITE + 3
 I_EDI = I_SITE + 4
 I_ESI = I_SITE + 5
 I_RET = I_SITE + 6
+# the single draw's slots: one shallower, and no saved EDI
+S_I_SITE = (0x40 - 0x14) // 4
+S_I_WORD = S_I_SITE + 1
+S_I_TEXT = S_I_SITE + 2
+S_I_ZERO = S_I_SITE + 3
+S_I_ESI = S_I_SITE + 4
+S_I_RET = S_I_SITE + 5
 SAVED_ESI = 0x22222222        # the incoming ESI, the old font is kept in it
-SAVED_EDI = 0x55555555        # the incoming EDI, not used afterwards
+SAVED_EDI = 0x55555555        # the incoming EDI, pushed by the pair only
 SAVED_EBP = 0x44444444        # the incoming EBP, not touched
 IN_EAX = 0x12345678           # the incoming EAX, the last set_font's answer lands here
 # the sites the disassembly puts on the stack, the return address of each call
@@ -100,7 +133,15 @@ SITE_EXPANSION = 0x45FCAF
 SITE_STRING2_LOD = 0x45FCBF
 SITE_STRING2_BASE = 0x45FCD9
 SITE_GLYPH2 = 0x45FD0B
-# the ends of the dword for the three globals
+S_SITE_FONT = 0x45FD8B
+S_SITE_STRING = 0x45FD99
+S_SITE_GLYPH = 0x45FDBC
+S_FONT_ID = 1
+S_STRING_ID = 0x13EE
+S_COLOUR = 0x136
+S_X_OFFSET = 0x110
+S_WORD_OFFSET = 0x170
+# the ends of the dword for the globals
 ENDS = (0, 1, 0x7FFFFFFF, 0x80000000, 0xFFFFFFFF)
 # (width, base, top, the answer of the expansion check)
 FIXED = (
@@ -117,14 +158,40 @@ FIXED = (
     (0xFFFFFFFE, 0x300, 0x7FFFFFFF, 1),
     (0xFFFFFFFE, 0x300, 0x7FFFFFFF, 0),
 )
+# (base, top): the colour 0x136 - top crosses 0 at top 0x136, and both globals
+# reach the ends of the dword
+SINGLE_FIXED = (
+    (0, 0),
+    (1, 0x100),
+    (0x7FFFFFFF, 0x136),
+    (0x80000000, 0x137),
+    (0xFFFFFFFF, 0x135),
+    (0xFFFFFFFE, 0xFFFFFFFF),
+    (0x80000000, 1),
+    (0xFFFFFFFE, 0x7FFFFFFF),
+    (1, 1),
+    (0x7FFFFFFF, 0x80000000),
+    (0, 0x136),
+    (2, 5),
+)
+ALL_KEYS = ("frame", "fonts", "strings", "draws", "expansions", "left", "esp", "eax",
+            "esi", "edi", "ebp")
+SINGLE_KEYS = ("frame", "fonts", "strings", "draws", "left", "esp", "eax", "esi",
+               "edi", "ebp")
+Spec = namedtuple("Spec", ("addr", "name", "plant", "plan", "fixed", "fixed_answers",
+                          "random", "mutations", "keys"))
 
 
 class Rig:
-    """One emulator with the three globals planted and the frame watched."""
+    """One emulator with the globals planted and the frame watched. The answers
+    are indexed by slot: 0 and 1 the two set_font calls, 2 and 3 the two string
+    calls, 4 and 5 the two glyph draws and 6 the expansion check, so FUN_0045fd80
+    fills slots 0, 1, 2 and 4 and leaves 3, 5 and 6 as unused filler."""
 
     def __init__(self, exe):
         self.machine = emu.Emu(exe)
-        self.saved_globals = tuple(self.machine.r32(address) for address in GLOBALS)
+        self.saved_globals = tuple(self.machine.r32(address)
+                                   for address in (WIDTH, BASE, TOP))
         self.fonts = ()
         self.strings = ()
         self.draws = ()
@@ -164,11 +231,11 @@ class Rig:
         self.expansions += (e.r32(e.mu.reg_read(UC_X86_REG_ESP)),)
         return self.answers[6]
 
-    def run(self, width, base, top, expansion, answers):
+    def run(self, spec, case, answers):
         """Plant the globals and the sentinel frame, call the traced function once
         and return what it wrote and left behind."""
         machine = self.machine
-        for address, value in zip(GLOBALS, (width, base, top)):
+        for address, value in zip(spec.plant, case):
             machine.w32(address, value)
         machine.mu.mem_write(FRAME_LOW, struct.pack("<%dI" % FRAME_WORDS,
                                                     *([SENTINEL] * FRAME_WORDS)))
@@ -177,11 +244,11 @@ class Rig:
         self.draws = ()
         self.expansions = ()
         self.answers = answers
-        machine.call(FUNC, ecx=0x99999999, edx=0x88888888,
+        machine.call(spec.addr, ecx=0x99999999, edx=0x88888888,
                      regs=dict(ebp=SAVED_EBP, esi=SAVED_ESI, edi=SAVED_EDI, eax=IN_EAX),
                      limit=CALL_LIMIT)
-        left = tuple(machine.r32(address) for address in GLOBALS)
-        for address, value in zip(GLOBALS, self.saved_globals):
+        left = tuple(machine.r32(address) for address in spec.plant)
+        for address, value in zip((WIDTH, BASE, TOP), self.saved_globals):
             machine.w32(address, value)
         return {
             "frame": machine.read(FRAME_LOW, FRAME_WORDS * 4),
@@ -199,19 +266,24 @@ class Rig:
         }
 
 
-def fixed_cases():
-    """The cases of FIXED with a distinct answer per call: the expansion check
-    answers what the case says (0 and 1 over the list), the width, the base and
-    the top run over the ends of the dword, and each string answers its own word."""
-    cases = []
-    for position, case in enumerate(FIXED):
-        answers = (0x0F0F0001, 0x0F0F0002, 0xAAAA0001, 0xBBBB0002, 0xCCCC0001,
-                   0xDDDD0002, case[3])
-        cases.append((case, answers))
-    return cases
+def pair_fixed_answers(case):
+    """The pair's slots, with the expansion check answering what the case says."""
+    return (0x0F0F0001, 0x0F0F0002, 0xAAAA0001, 0xBBBB0002, 0xCCCC0001,
+            0xDDDD0002, case[3])
 
 
-def random_case(rng):
+def single_fixed_answers(case):
+    """The single's slots 0, 1, 2 and 4; slots 3, 5 and 6 are unused filler."""
+    return (0x0F0F0001, 0x0F0F0002, 0xAAAA0001, 0xBBBB0002, 0xCCCC0001,
+            0xDDDD0002, 0x0E0E0007)
+
+
+def fixed_cases(spec):
+    """The cases of a spec's table with a distinct answer per call slot."""
+    return [(case, spec.fixed_answers(case)) for case in spec.fixed]
+
+
+def pair_random(rng):
     """The expansion check answers 0 half of the time so both string ids are
     reached; the three globals run over the ends of the dword, so the halved width
     takes the negative and the positive side of the CDQ and the two colours take
@@ -224,6 +296,17 @@ def random_case(rng):
         expansion = rng.getrandbits(32)
     answers = tuple(rng.getrandbits(32) for _ in range(6)) + (expansion,)
     return ((width, base, top, expansion), answers)
+
+
+def single_random(rng):
+    """The two globals run over the ends of the dword, so the left x, the stack
+    word and the colour each take their ends."""
+    base = rng.choice(ENDS) if rng.getrandbits(2) else rng.getrandbits(32)
+    top = rng.choice(ENDS) if rng.getrandbits(2) else rng.getrandbits(32)
+    if rng.getrandbits(3) == 0:
+        top = rng.choice((0x135, S_COLOUR, 0x137))       # the colour crosses 0
+    answers = tuple(rng.getrandbits(32) for _ in range(7))
+    return ((base, top), answers)
 
 
 def half(word, mutation=None):
@@ -262,8 +345,8 @@ def colour(index, top, mutation=None):
     return value
 
 
-def model(case, answers, mutation=None):
-    """What the function should do and leave behind."""
+def pair_plan(case, answers, mutation=None):
+    """What FUN_0045fc60 should do and leave behind."""
     width, base, top, expansion = case
     x = half(width, mutation)
     first, second = colour(0, top, mutation), colour(1, top, mutation)
@@ -334,7 +417,92 @@ def model(case, answers, mutation=None):
     }
 
 
-MUTATIONS = (
+def single_plan(case, answers, mutation=None):
+    """What FUN_0045fd80 should do and leave behind."""
+    base, top = case
+    x = (base + S_X_OFFSET) & 0xFFFFFFFF
+    word = (base + S_WORD_OFFSET) & 0xFFFFFFFF
+    if mutation == "x_word_swapped":
+        x, word = word, x                               # bug: the two words swapped
+    if mutation == "x_no_offset":
+        x = base                                        # bug: the LEA's offset dropped
+    elif mutation == "word_no_offset":
+        word = base                                     # bug: the LEA's offset dropped
+    elif mutation == "x_offset_sibling":
+        x = (base + PTR_OFFSET) & 0xFFFFFFFF            # bug: the sibling's offset
+    colour_word = (S_COLOUR - top) & 0xFFFFFFFF
+    if mutation == "colour_no_top":
+        colour_word = S_COLOUR                          # bug: the global not read
+    elif mutation == "colour_sign_dropped":
+        colour_word = (S_COLOUR + top) & 0xFFFFFFFF     # bug: the SUB read as an ADD
+    elif mutation == "colour_from_base":
+        colour_word = (S_COLOUR - base) & 0xFFFFFFFF    # bug: the wrong global
+    elif mutation == "colour_sibling":
+        colour_word = (COLOURS[0] - top) & 0xFFFFFFFF   # bug: the sibling's colour
+    old, text = answers[0], answers[2]
+    if mutation == "string_id_sibling":
+        string_id = STRING_IDS[0]                       # bug: the sibling's id
+    elif mutation == "string_id_pick":
+        string_id = STRING_IDS[1]                       # bug: the sibling's pick
+    else:
+        string_id = S_STRING_ID
+    fonts = ((S_SITE_FONT, ENTRY_ESP - 8, S_FONT_ID),
+             (emu.RET_MAGIC, ENTRY_ESP, old))
+    if mutation == "font_id_zero":
+        fonts = ((S_SITE_FONT, ENTRY_ESP - 8, 0), fonts[1])     # bug: set_font(0)
+    elif mutation == "font_restore_zero":
+        fonts = (fonts[0], (emu.RET_MAGIC, ENTRY_ESP, 0))       # bug: the old id lost
+    elif mutation == "font_restore_from_string":
+        fonts = (fonts[0], (emu.RET_MAGIC, ENTRY_ESP, text))    # bug: another word
+    elif mutation == "font_restore_from_glyph":
+        fonts = (fonts[0], (emu.RET_MAGIC, ENTRY_ESP, answers[4]))
+    elif mutation == "tail_call_dropped":
+        fonts = (fonts[0],)                              # bug: no restore at all
+    elif mutation == "font_site_sibling":
+        fonts = ((SITE_FONT, ENTRY_ESP - 8, S_FONT_ID), fonts[1])
+    draws = ((S_SITE_GLYPH, x, colour_word, word, text, 0),)
+    if mutation == "glyph_site_sibling":
+        draws = ((SITE_GLYPH1,) + draws[0][1:],)        # bug: the sibling's site
+    elif mutation == "final_word_one":
+        draws = (draws[0][:5] + (1,),)                  # bug: the last word not 0
+    elif mutation == "draw_call_dropped":
+        draws = ()                                      # bug: no draw predicted
+    strings = ((S_SITE_STRING, string_id),)
+    if mutation == "string_site_sibling":
+        strings = ((SITE_STRING1, string_id),)          # bug: the sibling's site
+    elif mutation == "string_call_dropped":
+        strings = ()                                    # bug: no string predicted
+    words = [SENTINEL] * FRAME_WORDS
+    words[S_I_SITE] = SENTINEL if mutation == "site_dropped" else S_SITE_GLYPH
+    words[S_I_WORD] = SENTINEL if mutation == "word_dropped" else word
+    words[S_I_TEXT] = SENTINEL if mutation == "text_dropped" else text
+    words[S_I_ZERO] = SENTINEL if mutation == "push_zero_dropped" else 0
+    words[S_I_ESI] = SENTINEL if mutation == "esi_not_stored" else SAVED_ESI
+    words[S_I_RET] = emu.RET_MAGIC
+    eax = answers[1]
+    if mutation == "returned_zero":
+        eax = 0                                         # bug: EAX cleared
+    elif mutation == "returned_font":
+        eax = old                                       # bug: the old font id
+    elif mutation == "returned_string":
+        eax = text                                      # bug: another call's word
+    elif mutation == "returned_incoming":
+        eax = IN_EAX                                    # bug: EAX left alone
+    return {
+        "frame": struct.pack("<%dI" % FRAME_WORDS, *words),
+        "fonts": fonts,
+        "strings": strings,
+        "draws": draws,
+        "left": (base, top),
+        "esp": ENTRY_ESP + (8 if mutation == "esp_tail_cleans" else 4),
+        "eax": eax,
+        "esi": 0 if mutation == "esi_not_restored" else SAVED_ESI,
+        "edi": 0 if mutation == "edi_touched" else SAVED_EDI,
+        "ebp": 0 if mutation == "ebp_touched" else SAVED_EBP,
+    }
+
+
+PAIR_MUTATIONS = (
     "x_sign_fix_dropped", "x_shift_logical", "x_no_shift", "x_offset_zero",
     "x_offset_sibling", "colour_no_top", "colour_sign_dropped",
     "colour_constants_swapped", "expansion_test_inverted", "expansion_ignored",
@@ -346,28 +514,44 @@ MUTATIONS = (
     "returned_incoming", "esi_not_restored", "edi_not_restored", "ebp_clobbered",
     "esp_tail_cleans", "call_sites_empty",
 )
+SINGLE_MUTATIONS = (
+    "x_word_swapped", "x_no_offset", "word_no_offset", "x_offset_sibling",
+    "colour_no_top", "colour_sign_dropped", "colour_from_base", "colour_sibling",
+    "string_id_sibling", "string_id_pick", "string_site_sibling", "final_word_one",
+    "font_id_zero", "font_restore_zero", "font_restore_from_string",
+    "font_restore_from_glyph", "tail_call_dropped", "font_site_sibling",
+    "glyph_site_sibling", "site_dropped", "word_dropped", "text_dropped",
+    "push_zero_dropped", "esi_not_stored", "esi_not_restored", "draw_call_dropped",
+    "string_call_dropped",
+    "returned_zero", "returned_font", "returned_string", "returned_incoming",
+    "edi_touched", "ebp_touched", "esp_tail_cleans",
+)
+SPECS = (
+    Spec(0x45FC60, "centred_text_pair", (WIDTH, BASE, TOP), pair_plan, FIXED,
+         pair_fixed_answers, pair_random, PAIR_MUTATIONS, ALL_KEYS),
+    Spec(0x45FD80, "centred_text_single", (BASE, TOP), single_plan, SINGLE_FIXED,
+         single_fixed_answers, single_random, SINGLE_MUTATIONS, SINGLE_KEYS),
+)
 
-KEYS = ("frame", "fonts", "strings", "draws", "expansions", "left", "esp", "eax",
-        "esi", "edi", "ebp")
 
-
-def check(seed, count, mutation=None):
+def check(spec, rig, seed, count, mutation=None):
     """Run the fixed cases then random ones; return a message on the first
     difference between the run and the model, else None."""
     rng = random.Random(seed)
-    cases = fixed_cases()
+    cases = fixed_cases(spec)
     while len(cases) < count:
-        cases.append(random_case(rng))
+        cases.append(spec.random(rng))
     for number, case in enumerate(cases):
         inputs, answers = case
-        got = RIG.run(*inputs, answers=answers)
-        want = model(inputs, answers, mutation)
-        for key in KEYS:
+        got = rig.run(spec, inputs, answers)
+        want = spec.plan(inputs, answers, mutation)
+        for key in spec.keys:
             if got[key] != want[key]:
-                return (f"case {number} FUN_{FUNC:08x} inputs={case!r} {key}: "
-                        f"got={short(got[key])!r} want={short(want[key])!r}")
+                return (f"case {number} FUN_{spec.addr:08x} {spec.name} "
+                        f"inputs={case!r} {key}: got={short(got[key])!r} "
+                        f"want={short(want[key])!r}")
         if got["eip"] != emu.RET_MAGIC:
-            return (f"case {number} FUN_{FUNC:08x} did not return: "
+            return (f"case {number} FUN_{spec.addr:08x} {spec.name} did not return: "
                     f"eip={got['eip']:08x}")
     return None
 
@@ -381,11 +565,7 @@ def short(value):
     return value
 
 
-RIG = None
-
-
 def main():
-    global RIG
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--exe", type=Path, help="game.exe 1.14d")
     parser.add_argument("--seed", type=int, default=1)
@@ -400,17 +580,19 @@ def main():
         exe = Path(env) if env else Path(emu.data_path()) / "bin" / "game.exe"
     if hashlib.sha256(exe.read_bytes()).hexdigest() != SHA256:
         raise SystemExit(f"{exe} is not game.exe 1.14d")
-    RIG = Rig(str(exe))
-    difference = check(args.seed, args.count)
-    if difference:
-        raise SystemExit(f"FAIL {difference}")
-    print(f"ok: {args.count} cases for FUN_{FUNC:08x} centred_text_pair")
-    if args.mutation_check:
-        for mutation in MUTATIONS:
-            caught = check(args.seed, args.count, mutation)
-            if not caught:
-                raise SystemExit(f"FAIL mutation {mutation} not caught")
-            print(f"caught {mutation}: {caught[:140]}")
+    rig = Rig(str(exe))
+    for spec in SPECS:
+        difference = check(spec, rig, args.seed, args.count)
+        if difference:
+            raise SystemExit(f"FAIL {difference}")
+        print(f"ok: {args.count} cases for FUN_{spec.addr:08x} {spec.name}")
+        if args.mutation_check:
+            for mutation in spec.mutations:
+                caught = check(spec, rig, args.seed, args.count, mutation)
+                if not caught:
+                    raise SystemExit(f"FAIL mutation {mutation} not caught "
+                                     f"for FUN_{spec.addr:08x}")
+                print(f"caught FUN_{spec.addr:08x}.{mutation}: {caught[:140]}")
 
 
 if __name__ == "__main__":

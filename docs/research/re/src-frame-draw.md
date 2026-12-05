@@ -15,7 +15,10 @@ helper, `FUN_0045fd20`, sits at 0x4604ca in the same block and belongs to
 `FUN_0045fbc0` draws that buffer twice and `FUN_0045fc60` keeps a font and draws
 two lines of text. `FUN_0045fbc0` and `FUN_0045fd20` are run by
 `tools/emu/frame_pair_draw.py`, one row of its `SHAPES` table each;
-`FUN_0045fc60` has its own oracle. Re-check with `tools/ghidra/fn.py <address>`. The **d2d** column is as in
+`FUN_0045fc60` and a fourth helper, `FUN_0045fd80` at 0x4604cf, are run by
+`tools/emu/centred_text_pair.py`, one row of its `SPECS` table each: that helper
+is the one-draw shape of the family, with no halved width and no call to
+`0x408f20`. Re-check with `tools/ghidra/fn.py <address>`. The **d2d** column is as in
 [game-frontier.md](game-frontier.md).
 
 | Address | Name | Reading | d2d |
@@ -23,6 +26,7 @@ two lines of text. `FUN_0045fbc0` and `FUN_0045fd20` are run by
 | `FUN_0045fbc0` | `frame_pair_draw` | One stack word `first` (argument on the stack, cleaned by the function, `ret 4`), read through `[ebp+8]`; `ECX` and `EDX` are written, not read. A 0x48-byte buffer at `ebp-0x48` is filled by `0x681ef0` (the memset, a plain `RET`: three words are pushed and the caller cleans them with `ADD ESP,0xc`) with the byte it is handed, 0. A non-zero `first` stores `DAT_007a523c` at buffer `+0x34`, a zero `first` stores `DAT_007a5244` there; buffer `+0x40` takes 0 and buffer `+0` takes 0 before the first draw and 1 before the second. Then `0x4f6480` runs twice with six stack words the callee pops (no `ADD ESP` follows either call): `(buffer, DAT_007a2858 + 0xbc, 0x148 - DAT_007a285c, 0xffffffff, 5, 0)` and the same with `+ 0x1bc` in place of `+ 0xbc`; the `0x148 - DAT_007a285c` is an unsigned subtraction. EAX is the answer of the second call, `EBP` comes back from `MOV ESP,EBP; POP EBP`, and the call leaves the entry ESP + 8. XrefsTo: 2 (0x4601b5 in `FUN_00460190`, 0x4604ba, 2026-12-05). Run: `cd tools/emu && .venv/bin/python frame_pair_draw.py --exe "$D2_GAME_EXE" --mutation-check` | not compared |
 | `FUN_0045fc60` | `centred_text_pair` | No argument, and it ends on the tail `JMP` to `set_font` `FUN_00502ef0` (a plain `RET`) with `ESI`, the id that `set_font(1)` answered at 0x45fc67, so the font goes back and the ESP it leaves is the entry ESP + 4. `ECX`/`EDX` are written, not read. The TBL string `0x524a30` `0x1430` is drawn first, then a second one whose id is `0x5578` when `0x408f20` answers non-zero and `0x1431` when it answers 0 (`PUSH 0` at 0x45fcb1 runs on both arms). Both draws go to `centered_glyph_draw` `FUN_004a7080` (`RET 0xc`, three stack words the callee pops): `ECX` = the signed half of `DAT_0071146c` less 0x84, that half being `(w + 1) >> 1` when `w` is negative as a signed word and `w >> 1` otherwise, `EDX` = `0xbe` then `0xcd` less `DAT_007a285c`, and the words `DAT_007a2858 + 0x1c4`, the string and 0 (client-frontier.md). XrefsTo: 1 (0x4604bf, right after the call to `FUN_0045fbc0`, 2026-12-05). Run: `cd tools/emu && .venv/bin/python centred_text_pair.py --exe "$D2_GAME_EXE" --mutation-check` | not compared |
 | `FUN_0045fd20` | `frame_single_draw` | One stack word `first` (argument on the stack, cleaned by the function, `ret 4`), read through `[ebp+8]`; `ECX` and `EDX` are written, not read. A 0x48-byte buffer at `ebp-0x48` is filled by `0x681ef0` (the memset, a plain `RET`: three words are pushed and the caller cleans them with `ADD ESP,0xc`) with the byte 0. `DAT_007a5240` is stored at buffer `+0x34` whatever `first` is, buffer `+0` takes `first` itself and buffer `+0x40` takes 0, and then `0x4f6480` runs once with six stack words the callee pops (no `ADD ESP` follows): `(buffer, DAT_007a2858 + 0x110, 0x13e - DAT_007a285c, 0xffffffff, 5, 0)`, the `0x13e - DAT_007a285c` being an unsigned subtraction. EAX is the answer of that call, `EBP` comes back from `MOV ESP,EBP; POP EBP`, and the call leaves the entry ESP + 8. XrefsTo: 1 (0x4604ca, 2026-12-05). Run: `cd tools/emu && .venv/bin/python frame_pair_draw.py --exe "$D2_GAME_EXE" --mutation-check` | not compared |
+| `FUN_0045fd80` | `centred_text_single` | No argument, and it ends on the tail `JMP` to `set_font` `FUN_00502ef0` (a plain `RET`) with `ESI`, the id that `set_font(1)` answered at 0x45fd86, so the font goes back and the ESP it leaves is the entry ESP + 4. `ECX` and `EDX` are written, not read. The TBL string `0x524a30` `0x13ee` is drawn once, through `centered_glyph_draw` `FUN_004a7080` (`RET 0xc`, three stack words the callee pops): `ECX` = `DAT_007a2858 + 0x110` taken by `LEA ECX,[EAX + 0x110]` with no halving, so `DAT_0071146c` is not read, `EDX` = `0x136 - DAT_007a285c`, an unsigned subtraction, and the words `DAT_007a2858 + 0x170`, the string and 0. There is no call to `0x408f20` and one `PUSH 0`, at 0x45fd8b. XrefsTo: 1 (0x4604cf, 2026-12-05). Run: `cd tools/emu && .venv/bin/python centred_text_pair.py --exe "$D2_GAME_EXE" --mutation-check` | not compared |
 
 `FUN_0045fbc0` (0x45fbc0..0x45fc5b, 155 bytes, 44 instructions, read 2026-12-05)
 is run by `tools/emu/frame_pair_draw.py`, which hooks `0x681ef0` with 0 stack
@@ -82,4 +86,24 @@ a sibling's count, the picked global read as the stack word, a dropped buffer
 store at `+0x34` or at `+0x40`, buffer `+0` taken as 0 or as the sibling's 1, a
 sign or a global read the wrong way in `y`, the sibling's `0x148` or `+0x1bc`, a
 wrong alpha, draw type or palette word, a predicted second draw, a returned 0 -
+and prints one `caught` line per defect it plants.
+
+`FUN_0045fd80` (0x45fd80..0x45fdc4, 68 bytes, 18 instructions, read 2026-12-05)
+is run by `tools/emu/centred_text_pair.py`, the oracle of `FUN_0045fc60` as well,
+with one row of its `SPECS` table each. It hooks `set_font` `FUN_00502ef0` and
+the string getter `0x524a30` with 0 stack words and `centered_glyph_draw`
+`FUN_004a7080` with the 3 its `ret 0xc` pops, records the return address each
+call comes from together with the registers and words it is entered with, and
+answers a distinct word per call. It compares those three call logs, the same
+0x80 bytes of the frame as for `FUN_0045fc60` (the glyph draw's return address at
+`entry ESP - 0x14`, its `DAT_007a2858 + 0x170` word, the string, the 0 that the
+`PUSH 0` at 0x45fd8b leaves, the saved `ESI` and the return address at the entry
+ESP), EAX (the answer of the tail `set_font`), ESI, EDI and EBP, the ESP the tail
+`JMP` leaves and the two globals as they stand after the call. The function has
+no branch. The fixed cases run `DAT_007a2858` and `DAT_007a285c` over 0, 1 and
+the ends of the dword and put `DAT_007a285c` at 0x135, 0x136 and 0x137, so the
+colour `0x136 - DAT_007a285c` crosses 0. `--mutation-check` plants one defect at
+a time in the model - the two words swapped, a dropped `LEA` offset, the sibling's
+`+0x1c4`, a colour taken without the global or from `DAT_007a2858`, the sibling's
+colour, the sibling's string ids, a dropped draw or string call, a wrong ESP -
 and prints one `caught` line per defect it plants.
