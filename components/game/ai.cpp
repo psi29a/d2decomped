@@ -3146,9 +3146,9 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
                 const int boss_pct = foe.hireling && type_info.boss_column ? game_data.hireling_boss_pct[std::size_t(std::clamp(monster.difficulty, 0, 2))] : 100;
                 // Iron Maiden (FUN_005c5f50, rules::iron_maiden_fine) as the hit lands: its own record back, the
                 // physical resisted on the monster (FUN_0057c1e0, res[0]), with Thorns' 0x4021 (below). It is the
-                // striker's domeleedamage event, which FUN_0057c6c0 raises after FUN_0057c1e0 has run the struck
-                // unit's own events (its absorbs: Bone Armor, Energy Shield, 0x57c2fc) and its reduction, so +8
-                // is what they left. A player's absorbs come off as its blows resolve: its blow carries `reflect`
+                // striker's domeleedamage event, which FUN_0057c6c0 raises (0x57c7e3; FUN_0057d4f0, 0x57d5c7) after
+                // FUN_0057dbf0 has run FUN_0057c1e0 (0x57dc43: the struck unit's absorbs, Bone Armor, Energy Shield,
+                // 0x57c2fc, and its reduction), so +8 is what they left. A player's absorbs come off as its blows resolve: its blow carries `reflect`
                 // and Fight::hurt_side sends it back then; a merc or pet has none, so it goes now.
                 const bool absorbs_later = !foe.pet && !foe.monster;
                 if (const auto* maiden = monster.curse.skill >= 0 ? game_data.skills.get(monster.curse.skill) : nullptr; taken.hit && maiden && maiden->auratarget == "ironmaiden" && absorbs_later) {
