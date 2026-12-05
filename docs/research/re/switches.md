@@ -189,12 +189,12 @@ against `main` at `f2906d3` for the options that status depends on
 | `-skiptobnet` | NETWORK | SKIPTOBNET | bool | 861 | 0 | n/a, Battle.net |
 | `-openc` | NETWORK | OPENC | bool | 132 | 0 | n/a, Battle.net |
 | `-nocompress` | FILEIO | NOCOMPRESS | bool | 518 | 0 | missing |
-| `-txt` | TXT | TXT | bool | 533 | 0 | missing |
+| `-txt` | TXT | TXT | bool | 533 | 0 | partial, d2d reads the `.txt` with or without it and writes no `.bin` ("-direct and -txt") |
 | `-build` | BUILD | BUILD | bool | 547 | 0 | n/a, Blizzard debug |
 | `-nosound` | DEBUG | NOSOUND | bool | 544 | 0 | partial, same byte as `-ns` |
 | `-sndbkg` | DEBUG | SOUNDBKG | bool | 548 | 0 | n/a, Blizzard debug |
 
-Counts: 1 ready, 16 partial, 7 missing, 34 n/a.
+Counts: 1 ready, 17 partial, 6 missing, 34 n/a.
 
 ## Quirks
 
@@ -215,7 +215,7 @@ for every Windows account except `rseis`: a match skips it (`0x44b51c`).
 
 ## -direct and -txt
 
-Read once, after the switch pass, from the struct `FUN_00405c30`
+Both are read once, after the switch pass, from the struct `FUN_00405c30`
 gets in EDX.
 
 **-direct** (`+0x204`): `FUN_00405c30` passes the byte in ECX to
@@ -244,7 +244,28 @@ a folder of loose files, listed once at start (`mpq::Archive::directory`,
 `open_game_data`). d2d still needs its MPQs, and a loose video or music
 file doesn't stream over the MPQ's (both `ponytail:`).
 
-Re-check: `tools/ghidra/fn.py 00405c30 00406870 00417f10 00517299`.
+**-txt** (`+0x215`): the option setter at `0x44d9c0` (slot 50, from 0, of the
+table at `0x70f488`, run by `FUN_0044d9f0`) passes (byte == 0) to
+`FUN_006125a0`, which stores (argument == 0) in `0x96c8b4`, the compile
+flag. So `-txt` sets it. The other flag CompileTxt reads, `0x744308`
+("read the .bin"), is 1 in the image and nothing writes it (every
+reference is a read). table-loaders.md has what the two do: without
+`-txt` each table is read from its `.bin` alone; with it the `.txt` is
+parsed and its `.bin` written first, then the `.bin` read. The `.bin`
+goes to `DATA\GLOBAL\EXCEL\<name>.bin` under the working folder
+(`FUN_006121f0`: `fopen` "wb", the row count, then the records), and only
+`-direct` reads a loose file before the MPQ's own: without it the read
+that follows gets the MPQ's `.bin`, not the one just written. A game
+started in its own folder needs both for a `.txt` change to take.
+
+d2d reads every table from its `.txt` and has no `.bin` reader. Where the
+two match (1.14d ships both) that is what game.exe reads; with `--direct`
+a loose `.txt` is read as `-txt -direct` would. d2d writes no `.bin` (deviations.md approximation 23, todo.md #56).
+
+Re-check: `tools/ghidra/fn.py 00405c30 00406870 00417f10 00517299 006125a0`;
+the setter at `0x44d9c0` and the table at `0x70f488` are outside any
+function Ghidra made, so read them with capstone from tools/emu
+(`emu.Emu().read(0x44d9c0, 0x12)`).
 
 ## Plan for d2d
 
@@ -265,7 +286,8 @@ From `docs/PLAN.md` and the notes on
   (`argv[argc - 1]`), not each slot. Two slots, as in
   `Game.exe -w -nosave`, apply only the last one. d2d reads every
   slot, so both apply. That is the behavior to keep.
-- The translator wires `-nosave` and `-direct`. Mapping the other switches d2d
+- The translator wires `-nosave` and `-direct`. `-txt` is dropped with a
+  line saying d2d reads the `.txt` already. Mapping the other switches d2d
   already has is its own change.
 - The translator reads CLI11's registered option arity before scanning
   legacy switches. A required d2d value is preserved verbatim: `--data

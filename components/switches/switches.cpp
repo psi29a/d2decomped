@@ -23,6 +23,9 @@ struct Token {
     Kind kind;
     // Set when this token is wired. Empty means log it and drop it.
     std::string_view long_option{};
+    // Set when d2d already does what the switch asks, or the part of it
+    // that applies: logged in place of "not supported yet", then dropped.
+    std::string_view note{};
 };
 
 constexpr Token kTokens[] = {
@@ -70,7 +73,9 @@ constexpr Token kTokens[] = {
     {"skiptobnet", Kind::boolean},
     {"openc", Kind::boolean},
     {"nocompress", Kind::boolean},
-    {"txt", Kind::boolean},
+    // game.exe always reads the .bin (0x744308 is 1); -txt compiles each
+    // .txt into it first (0x44d9c0 sets 0x96c8b4). d2d reads the .txt.
+    {"txt", Kind::boolean, {}, "d2d reads the .txt tables already, and writes no .bin (deviations.md)"},
     {"build", Kind::boolean},
     {"nosound", Kind::boolean},
     {"sndbkg", Kind::boolean},
@@ -153,10 +158,11 @@ bool mode_word(std::string_view word) {
     return false;
 }
 
-std::string ignored_line(std::string_view typed, std::string_view token_name) {
-    if (same_token(typed, token_name))
-        return std::format("game.exe switch {} ignored (not supported yet)", typed);
-    return std::format("game.exe switch {} read as -{}, ignored (not supported yet)", typed, token_name);
+std::string ignored_line(std::string_view typed, const Token& token) {
+    const std::string why = token.note.empty() ? std::string("ignored (not supported yet)") : std::format("ignored: {}", token.note);
+    if (same_token(typed, token.name))
+        return std::format("game.exe switch {} {}", typed, why);
+    return std::format("game.exe switch {} read as -{}, {}", typed, token.name, why);
 }
 
 }  // namespace
@@ -223,7 +229,7 @@ Translated translate(std::span<const std::string_view> arguments, const ValuesTa
             continue;
         }
         if (next_is_value) ++index;
-        result.ignored.push_back(ignored_line(argument, token->name));
+        result.ignored.push_back(ignored_line(argument, *token));
     }
     return result;
 }
