@@ -72,6 +72,16 @@ int main() try {
         using StatValue = std::pair<int, int>;
         assert(antidote.antidote && antidote.ticks == 750 && (antidote.state_stats == std::vector<StatValue>{ { 45, 50 }, { 46, 10 } }));
         assert(thawing.thawing && thawing.ticks == 750 && (thawing.state_stats == std::vector<StatValue>{ { 43, 50 }, { 44, 10 } }));
+        // The same rows as calcs (FUN_00631530), and the states they end and put on.
+        const d2d::rules::CalcEnv no_unit{};
+        for (const auto& [code, ends, state, stats] : { std::tuple{ "yps", std::array<std::string, 2>{ "poison", "" }, "antidote", std::vector<StatValue>{ { 45, 50 }, { 46, 10 } } },
+                                                        std::tuple{ "wms", std::array<std::string, 2>{ "freeze", "cold" }, "thawing", std::vector<StatValue>{ { 43, 50 }, { 44, 10 } } } }) {
+            const auto& spell = data->state_spells.at(code);
+            assert(spell.ends == ends && spell.state == state && d2d::rules::eval_item_calc(data->skills, spell.length, no_unit) == 750);
+            std::vector<StatValue> values;
+            for (const auto& [id, calc] : spell.stats) values.emplace_back(id, d2d::rules::eval_item_calc(data->skills, calc, no_unit));
+            assert(values == stats);
+        }
         std::printf("OK: the antidote's and thawing's state stats\n");
     }
     if (data->patched) {

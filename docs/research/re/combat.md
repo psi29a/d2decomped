@@ -1035,6 +1035,28 @@ of life) / length, [0xc] cold length, [0xd] freeze length.
   for len 750 (+50 poison / cold resist, +10 max), clearing cstate1 / 2
   (poison; freeze, cold). Akara stocks both. The state (`FUN_005beda0`):
   a second drink adds len to what's left; its stats set while it lasts.
+- **pSpell 6 in full** (the server entry of the table at 0x741790,
+  `FUN_005bef90`). The misc.txt columns are FUN_006315d0's: `state` +0x98,
+  `cstate1` / `cstate2` +0x9a / +0x9c, `stat1..3` +0x9e / +0xa0 / +0xa2
+  (ItemStatCost link 0x96c800), `calc1..3` +0xa4 / +0xa8 / +0xac and `len`
+  +0xb0, the four calcs compiled by `FUN_00631530` (skills.md "An item's
+  calc").
+  1. Each cstate with an id from 1 up to the States count is ended: its
+     state list off the unit (`FUN_006256b0`, `FUN_006277e0`,
+     `FUN_00626cd0`) and its bit cleared (`FUN_00639df0` / `FUN_00639db0`).
+  2. `FUN_005beda0`: nothing unless `state` is from 1 up to the count and
+     `len` (`FUN_00627c20` on the drinker and the item) is at least 1. A
+     state already on keeps going: the end frame is now + what it had left
+     + len (`FUN_006260b0`); else a new list (`FUN_006251f0`, ended by
+     `FUN_0056e900`) and its bit set. Then each stat with an id in range
+     and a calc that isn't 0 is set to that value in the list
+     (`FUN_00627150` -> `FUN_006270b0`, a set, not an add); a stat whose
+     calc is 0 keeps what it had. staminarecoverybonus (0x1c) above 0 also
+     sets stamina (10) to max stamina (11) + 0x100 when it is under the max.
+  A row whose `state` is also a cstate ends its own state first, so a
+  second drink starts over at len rather than adding to it.
+  d2d: `Fight::drink_state` for the player (calcs: `GameData::state_spells`);
+  the merc still takes only the antidote / thawing shape (`merc_drinks`).
 
 ## Death
 

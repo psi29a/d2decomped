@@ -66,14 +66,14 @@ int main() try {
 
     // An antidote: its poison resistance on the panel, blue.
     world.actor->self_states.clear();
-    world.actor->potion_states[0] = { { { d2d::d2s::kPoisonResist, 50 } }, now + 3000 * kTickMs };
+    world.actor->potion_states = { { { { d2d::d2s::kPoisonResist, 50 } }, now + 3000 * kTickMs, "antidote" } };
     fight.update_fighters(now);
     assert(world.actor->character.panel.res[3] == std::min<std::int64_t>(plain.res[3] + 50, plain.res_cap[3]));
     assert(world.actor->character.panel.blue == d2d::rules::kPanelPoison);
     std::printf("OK: an antidote's poison resistance on the panel, blue\n");
 
     // A monster's Lower Resist on the player: every resistance down, red.
-    world.actor->potion_states[0] = {};
+    world.actor->potion_states.clear();
     world.actor->curses[0] = { data->skills.by_name.at("Lower Resist"), 10, now + 3000 * kTickMs };
     fight.update_fighters(now);
     const auto& cursed = world.actor->character.panel;

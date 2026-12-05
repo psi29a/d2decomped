@@ -45,9 +45,12 @@ enum CalcFunction : std::uint8_t { kCalcMin, kCalcMax, kCalcRand, kCalcSkill, kC
 // What names mean when compiling: skillcalc.txt's operand names in order,
 // skill names (Skills.txt `skill`) and stat names (ItemStatCost `Stat`);
 // inside miss(), Missiles.txt rows (by row) and misscalc.txt's operands.
+// `items`: an item's calc (misc.txt, FUN_00631530): min, max, rand and
+// stat only, and any other name is 0.
 struct CalcNames {
     std::vector<std::string> operands, miss_operands;
     std::unordered_map<std::string, int> skills, stats, missiles;
+    bool items = false;
 };
 
 // Compiles one calc cell the way game.exe's FUN_006c1ae0 does (skills.md
@@ -470,6 +473,10 @@ struct CalcEnv {
     // the calc's level (FUN_00643740 -> FUN_0064b340), GameData's too.
     std::function<int(int skill, int missile, int code, int lvl)> missile;
 };
+
+// An item's calc (compiled with CalcNames::items) on the unit using it:
+// env.stat and env.rng only (FUN_00627c20).
+int eval_item_calc(const SkillTables& skill_tables, const Calc& calc, const CalcEnv& env);
 
 int eval_calc(const SkillTables& skill_tables, const Calc& calc, const CalcEnv& env, int skill, int lvl, int depth = 0);
 
