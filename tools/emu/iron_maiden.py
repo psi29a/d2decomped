@@ -14,7 +14,9 @@ percent is calc1 for a monster that isn't a hireling, else calc2 when the struck
 isn't; the reflected hit is a zeroed record whose +8 is FUN_00483360(ECX the hit's +8, EDX the percent, 100)
 (0x5c607e, real), result flags (+4) the row's +0x12e | 0x20, hit flags (+0) the row's +0x130, class (+0x60) the row's
 +0x134, struck on the cursed unit by FUN_0057c6c0(game, struck unit, cursed unit, 1, record), then FUN_0057cee0.
-Each line: the case, then the record FUN_0057c6c0 gets: `damage result class` (none: `- - -`). The hit flags (+0) are
+Each line: the case, then the record FUN_0057c6c0 gets: `damage result class` (none: `- - -`). Every call is also
+checked to name the struck unit its attacker (EDX) and the cursed unit its defender (its first stack argument): a
+merc's record is paired by FUN_0057c060 as its own are (d2d: monster_update's boss share). The hit flags (+0) are
 Iron Maiden's +0x130, 0 in 1.14d, and d2d has no field for them: not printed.
 Hooked (inputs and side effects, not the claim): FUN_005541b0 (no one dying), the curse's state FUN_00639df0 /
 FUN_006256b0, the caster's lookup (FUN_006252b0, FUN_00625250, FUN_00552f60), FUN_0063ee90 (hireling), the calcs
@@ -23,6 +25,8 @@ FUN_0057cee0. The struck unit's class is 0, so the leech tail for class 0x122 (0
 """
 import random
 import sys
+
+from unicorn.x86_const import UC_X86_REG_EDX
 
 USAGE = "usage: iron_maiden.py gen N SEED | game < CASES | compare GAME D2D"
 IRON_MAIDEN = 76
@@ -52,6 +56,9 @@ class Rig:
         return self.calcs[self.calc_ids.get(e.arg(1), 0)] & 0xffffffff
 
     def strike(self, e):
+        attacker, defender = e.mu.reg_read(UC_X86_REG_EDX), e.arg(0)
+        if (attacker, defender) != (self.struck, self.cursed):
+            raise SystemExit(f"FUN_0057c6c0 got attacker {attacker:#x}, defender {defender:#x}")
         record = e.arg(2)
         self.record = (self.e.s32(record + 8), self.e.r32(record + 4) & 0xffff, self.e.s32(record + 0x60))
         return 0
