@@ -1886,6 +1886,7 @@ address	name	evidence
 00571620	unit_overhead_send	(From its calls:) the unit's overhead text (FUN_006611e0, FUN_00661220) sent to the client (FUN_0053b3d0, FUN_0053c750). 4 callers, ported: FUN_00571f90, FUN_00598220 (unnamed-frontier.md)
 00573640	free_all_monsters	As free_all_players for the chains at +0x1320, writing each next back to the chain head (frontier-ring.md)
 005736a0	monster_free	Fastcall (game, monster): FUN_0057c980; unless its MonStats row's +0xd bit 1: its inventory freed, its overhead text, its AI control (type 1), FUN_005a64d0, FUN_00572bc0, FUN_00540ee0. Callers the unit removal ... (unnamed-frontier.md)
+00573750	unit_path_target_drop	Fastcall (a1 game passthrough, a2 unit in EDX, stack dword): when the stack dword equals FUN_00553540's target value for the unit, FUN_00620c10(unit, 0) clears the unit's target and then FUN_00648b90 runs on the pointer at unit +0x2c with 0. Caller FUN_0053aaa0 (player-frontier.md), for list entries of kind 1; twin unit_target_clear_if is FUN_00534ab0
 005738d0	merc_events_clear	FUN_00540e60(2, 0) and (3, 0). Callers FUN_00533c70, FUN_0053a9b0, FUN_0056aa50 and one more (unnamed-frontier.md)
 00573ae0	monster_data_any	ECX: 1 when a byte of the monster data's +4..+0x13 is nonzero, else 0 (frontier-ring.md)
 005749b0	pet_record_set	(owner, PetType row, pet id, 3 dwords): copies the dwords into that pet's node (+8, +0xc, +0x10) in the owner's list for the row (player data +0x44, 12 bytes a row). Callers FUN_00533c70, FUN_0056aa50 (player-frontier.md)
