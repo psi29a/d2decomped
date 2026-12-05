@@ -521,7 +521,7 @@ auto Fight::buff_tick(std::uint32_t now_ms) -> void {
 // the unit its owner; its height rand(cltcalc2) (+0x118) on the seed (FUN_004da1d0's z, up), and its data
 // +0x28 / +0x2c the unit's subtile, the centre missile do 60 (FUN_004d8400) circles (missiles_update).
 // ponytail: the player's client unit seed is seeded from its room at the first use here, not from the client
-// unit's making; a joined client draws no debris (the host's missiles carry no height either).
+// unit's making; a joined client draws no debris.
 auto Fight::hurricane_debris(std::uint32_t now_ms) -> void {
         const auto* state = state_of("hurricane");
         const auto* skill = state ? game_data->skills.get(state->skill) : nullptr;
@@ -531,6 +531,11 @@ auto Fight::hurricane_debris(std::uint32_t now_ms) -> void {
         if (room < 0) return;
         if (!unit.client_seeded) { unit.client_seed = client_unit_seed(*level, room); unit.client_seeded = true; }
         auto& seed = unit.client_seed;
+        auto client_env = calc_env();                   // the calcs' rand() steps the client seed, never the game's
+        client_env.rng = &seed;
+        const auto client_calc = [&](const d2d::rules::Calc& calc_row) {
+            return d2d::rules::eval_calc(game_data->skills, calc_row, client_env, skill->id, state->level);
+        };
         const auto row = [&](std::size_t index) -> const GameData::MissileInfo* {
             const auto& name = skill->clt_missile_abc[index];
             const auto found = name.empty() ? game_data->missiles.end() : game_data->missiles.find(name);
@@ -538,7 +543,7 @@ auto Fight::hurricane_debris(std::uint32_t now_ms) -> void {
         };
         static constexpr int kRoundX[8] = { 7, 5, 0, -5, -7, -5, 0, 5 }, kRoundY[8] = { 0, 5, 7, 5, 0, -5, -7, -5 };
         const int centre_x = int(std::floor(unit.x * 5)), centre_y = int(std::floor(unit.y * 5));
-        const int count = calc(*skill, skill->clt_calc[0], state->level);
+        const int count = client_calc(skill->clt_calc[0]);
         for (int made = 0; made < count * 3; ++made) {
             const auto spot = std::size_t(seed(8));
             const int round_x = kRoundX[spot], round_y = kRoundY[spot];
@@ -560,7 +565,7 @@ auto Fight::hurricane_debris(std::uint32_t now_ms) -> void {
             debris.dies = now_ms + std::uint32_t(std::max(d2d::rules::missile_range(info->range, info->lev_range, state->level), 1)) * 40;
             debris.level = state->level;
             debris.visual_only = true;
-            debris.motion_z = -seed(calc(*skill, skill->clt_calc[1], state->level));
+            debris.motion_z = -seed(client_calc(skill->clt_calc[1]));
             debris.target_x = (float(centre_x) + 0.5f) / 5; debris.target_y = (float(centre_y) + 0.5f) / 5;
             debris.subtile_x = centre_x + round_x; debris.subtile_y = centre_y + round_y;
         }
