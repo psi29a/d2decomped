@@ -183,11 +183,11 @@ def main():
     lines = [line(case, summary(result), extra) for case, (result, extra) in got]
     if args.mutation_check:
         for mutation in MUTATIONS:
-            if all(line(case, *model(case, mutation)) == text for (case, _), text in zip(got, lines)):
+            if all(line(case, *model(case, mutation)) == text for (case, _), text in zip(got, lines, strict=True)):
                 print(f"FAIL: mutation {mutation} not caught")
                 return 1
         print(f"ok: {len(MUTATIONS)} mutations caught")
-    bad = [(text, line(case, *model(case))) for (case, _), text in zip(got, lines) if line(case, *model(case)) != text]
+    bad = [(text, line(case, *model(case))) for (case, _), text in zip(got, lines, strict=True) if line(case, *model(case)) != text]
     for text, want in bad[:10]:
         print(f"model differs: game.exe {text}\n               model    {want}")
     if args.cases_out:
