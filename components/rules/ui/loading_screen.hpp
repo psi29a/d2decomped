@@ -13,6 +13,10 @@ namespace d2d::rules {
     return language == 0 ? R"(data\global\ui\Loading\Loadingscreen.dc6)" : R"(data\local\ui\LoadingScreen.dc6)";
 }
 
+// Its palette (FUN_00454740, 0x6d64cc, from FUN_00456550 before the DC6): DATA\GLOBAL's
+// "Palette\Loading\pal.dat", whatever the language; the act's comes back when it ends (FUN_004547b0).
+inline constexpr std::string_view kLoadingPalettePath = R"(data\global\palette\Loading\pal.dat)";
+
 // Where FUN_004565e0 draws its frame (0x45678e..0x4567ca): x screen_w / 2 - 0x80, the bottom screen_h / 2 + 0x80.
 // {left, bottom}.
 [[nodiscard]] constexpr std::array<int, 2> loading_screen_spot(int screen_w, int screen_h) {
