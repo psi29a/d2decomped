@@ -2551,6 +2551,7 @@ address	name	evidence
 0063a130	state_words_intersect	EAX unit, EBX set: any shared bit between FUN_00625bb0 words and the set over (count [+0xc4] + 31) / 32 words (drops.md "Does a unit have a state of one set")
 0063a270	word_bitmap_bit_get	Bit i of the dword bitmap at [data tables] + 0xdc, masked by the table 0x6ce268 (i & 31); 0 out of range against count [+0xc4]. Leaf measured 2026-12-05.
 0063a2d0	state_set_test_dc	FUN_0063a180(arg, data tables +0xdc). Only caller FUN_005d5220 (unnamed-frontier.md)
+0063a2f0	word_bitmap_bit_unchecked	Unguarded sibling of word_bitmap_bit_get at [data tables] + 0xd4: word i>>5 masked by 0x6ce268[i&31]; no range check, negatives read below the base. Leaf measured 2026-12-05.
 0063a360	state_set_test_a	d2d_state_words_intersect with a fixed set. Only caller FUN_005d6410 (unnamed-frontier.md)
 0063a4a0	state_flag_test	(unit, state): the state's bit in data tables +0x100, or +0x104 for a monster; 0 out of range. 7 callers, ported: FUN_0056e900, FUN_0057ac50, FUN_0057af80 (unnamed-frontier.md)
 0063a570	state_set_test_b	d2d_state_words_intersect with one of the state sets (0x63a570..0x63a670 are nine such tests). Callers the hireling and character panels FUN_0048a990, FUN_004a7d00 (unnamed-frontier.md)
