@@ -10,6 +10,7 @@
 #include "rules.hpp"
 #include "wear.hpp"
 
+#include <d2s.hpp>
 #include <d2s_items.hpp>
 
 #include <algorithm>
@@ -1104,6 +1105,17 @@ int vengeance_pct(int pct, int mastery) {
 // 0x57bc0d). tools/emu/vengeance_chill.py runs it against game.exe (tests/test_vengeance.cpp).
 int vengeance_chill_length(int elen, int cold_fine, int gear_len, int srcdam) {
     return elen + (cold_fine > 0 ? gear_len * srcdam / 128 : 0);
+}
+
+// FUN_005c2ff0, called with the caster by Raise's do (FUN_005c4b00, 0x5c4b3a: once the corpse passes FUN_00645510)
+// and Revive's (FUN_005c56c0, 0x5c5751: once it passes FUN_005c3300): a player of class 3 only (0x5c3000..0x5c3009);
+// a record with flags | 0x1000, +4 | 4, +8 = +0x4c = max life / 8 toward zero, to FUN_0057c6c0(game, caster; caster,
+// 0, record): its 0 skips FUN_0057c1e0 (0x57c793), so no reduction; in a town room a player's record takes nothing
+// (0x57c709..0x57c732), else life -= +0x4c (0x57c852). tools/emu/paladin_raise_hit.py runs FUN_005c2ff0
+// (tests/game/test_paladin_raise_hit.cpp).
+std::optional<int> raise_self_hit_fine(bool player, int cls, int max_life_fine) {
+    if (!player || cls != d2d::d2s::kPaladin) return std::nullopt;
+    return max_life_fine / 8;
 }
 
 // FUN_0057c1e0 takes FUN_0057c060's pair share (17 a player struck by a player or a hireling, 25 a hireling by a

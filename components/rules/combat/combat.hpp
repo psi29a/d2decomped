@@ -609,6 +609,8 @@ int vengeance_base(bool armed, int low_stat, int high_stat, Rng& seed);
 int vengeance_pct(int pct, int mastery);
 // Vengeance's chill length: ELen, + the gear's cold length x SrcDam / 128 when the record's cold (256ths) is over 0.
 int vengeance_chill_length(int elen, int cold_fine, int gear_len, int srcdam);
+// The life (256ths) a Paladin player's Raise or Revive takes off himself, unreduced (none in a town); none for anyone else.
+[[nodiscard]] std::optional<int> raise_self_hit_fine(bool player, int cls, int max_life_fine);
 
 // A melee blow's record enhanced damage % (FUN_0057b7d0's +0xc before FUN_0057b420): the swing's, + the demons' and
 // the undead's against such a monster.
