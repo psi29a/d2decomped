@@ -616,6 +616,7 @@ address	name	evidence
 00471450	gfx_unit_cel_draw	unit cel at its screen spot with FUN_004f6540 (Gfx.cpp 0x86f, 0x87a)
 00471a30	gfx_tint_draw_simple	FUN_004f6570 with FUN_0046ed50 (Gfx.cpp 0x9b6, 0x9be)
 00471bd0	gfx_tint_draw	per COF layer FUN_004f6570 (Gfx.cpp 0xa2f, 0xa56)
+00472240	seed_roll_mask	ECX a {low,high} state block, EDX a word, one stack bound the callee pops: low*0x6ac690c5+high stored back, answer EDX + ((bound-1) & new low) (seed-roll-mask.md)
 00472280	seed_roll_base	ECX seed pair (low, high), EDX base, stack n: n < 1 returns EDX; low * 0x6ac690c5 + high; EDX + (low & (n - 1)) for a power of two, else EDX + low % n
 004723c0	client_end_free3	FUN_006bca90 three times (its arguments are in registers) (frontier-ring.md)
 00472bd0	client_cels_free	Frees (FUN_00478a00) and clears each set slot of 0x7a89b0..0x7a89bc and 0x7a893c..0x7a8948 (frontier-ring.md)
