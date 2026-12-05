@@ -82,6 +82,11 @@ int main() try {
     for (const auto& [point_x, point_y] : route) assert(open(point_x, point_y));
     assert(actor.smove.target_x == route.back().first && actor.smove.target_y == route.back().second);
     std::printf("OK: Whirlwind goes round the wall in %zu points\n", route.size());
+    // Its sequence plays over until it arrives: the swing's one pass of the frames doesn't end it.
+    actor.swing_skill = whirlwind->id;
+    world.fight.start_sequence(1000);
+    assert(!actor.seq.empty() && actor.seq_loop && actor.pmode_until == ~0u);
+    std::puts("OK: Whirlwind's run outlasts one pass of its sequence");
 
     // The hit gap: the weapon's A1 frames << 8 over its speed x (100 + the item's IAS - WSM) / 100.
     const auto weapon_at = [&]() -> d2d::d2s::Item* {
