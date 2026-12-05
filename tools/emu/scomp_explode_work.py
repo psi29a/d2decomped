@@ -129,7 +129,7 @@ class Rig:
         self.events = []
         drawn = {key: self.rng.getrandbits(32) for key in KEYS}
         if fixed_answers is not None:
-            drawn.update(zip(KEYS, fixed_answers))
+            drawn.update(zip(KEYS, fixed_answers, strict=True))
         self.answers = drawn
         cell = self.cells + (4 if which else 0)
         other = self.cells + (0 if which else 4)

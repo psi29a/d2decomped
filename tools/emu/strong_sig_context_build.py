@@ -111,7 +111,7 @@ class Rig:
         self.events = []
         drawn = {key: self.rng.getrandbits(32) for key in ("build", "feed", "check")}
         if fixed_answers is not None:
-            drawn.update(zip(("build", "feed", "check"), fixed_answers))
+            drawn.update(zip(("build", "feed", "check"), fixed_answers, strict=True))
         self.answers = drawn
         for slot, value in ((SLOT_A1, a1), (SLOT_A2, a2), (SLOT_A3, a3), (SLOT_A4, a4)):
             machine.w32(slot, value)
