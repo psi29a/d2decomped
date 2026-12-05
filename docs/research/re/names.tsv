@@ -362,6 +362,7 @@ address	name	evidence
 00451f10	handler_level_push	no args: FUN_00420360(window) -> FUN_00426370 pushes a new level (0x10-byte record, SEVT.CPP line 0x11c) on the SMSH / SMSI / SMSJ / SMSG nodes; only caller FUN_0044f360 (net-join.md "Who calls the shutdown")
 00451f20	handler_level_pop	no args: FUN_00420320(window) -> FUN_004269c0 drops the top level of the four tag nodes (the level below becomes node[3]; none: FUN_00426810); pair of FUN_00451f10, called at 0x44d569 (net-join.md "Who calls the shutdown")
 00451f30	unit_flags_c4_any	ECX unit, EDX mask: unit +0xc4 & mask != 0; null unit false (cursor-units.md "Unit flag test")
+00452090	clear_messages_handler	One stack argument (ret 0x4): FUN_004a01e0 (the chat lines' time out) first, then the record's +0x18 = 1 and +0x1c = 0 and the record pushed to FUN_00420290 (src-frontier.md)
 004520c0	ui_dc6_load	ECX relative name: `DATA\\GLOBAL\\UI\\` + name to FUN_004788b0 with EDX 0; returns its cel pointer (client-frontier.md)
 0041d2a0	storm_mem_copy	_memcpy(dst, src, size), nothing else
 004209e0	storm_event_window_find	ECX window id: signed-positive list at 0x708868, node +4 next and +8 id; returns first match or 0 (cited-core.md)
