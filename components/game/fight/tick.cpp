@@ -1189,6 +1189,29 @@ auto Fight::hurt_side(std::span<Foe> side, std::uint32_t now_ms) -> void {
                 if (out_of_gh) striker.struck_event = true;   // 0x4021: FUN_0057cee0's 0x4000 branch raises event 4
             }
         }
+        // Thorns' percent (FUN_005d10c0, rules::thorns_back_fine) on what the absorbs and the reduction left of each melee
+        // blow's physical (+8, any sign), resisted on its striker (FUN_0057c1e0, res[0]): a record of 0x4021, no get-hit roll.
+        for (const auto& blow : foe.blows) {
+            if (blow.thorns_pct <= 0 || blow.striker < 0) continue;
+            const int physical = blow.raw >= 0 ? d2d::rules::reduce_fine_signed(blow.raw, blow.pct, blow.flat) : blow.physical << 8;
+            const auto back = d2d::rules::thorns_back_fine(physical, blow.thorns_pct, false);
+            if (!back) continue;
+            if (const int index = monster_index(blow.striker); index >= 0) {
+                auto& striker = monsters[std::size_t(index)];
+                if (!striker.alive()) continue;
+                const int back_fine = std::max(d2d::rules::resisted_fine(*back, std::max(striker.target(*game_data).res[0], -100)), 0);
+                const bool out_of_gh = striker.mode != "GH";
+                if (hurt(*game_data, striker, back_fine >> 8, now_ms, back_fine & 255, 0, false, 0, record_gets_hit(0x4021))) { killed(std::size_t(index), now_ms); continue; }
+                if (out_of_gh) striker.struck_event = true;   // 0x4021: FUN_0057cee0's 0x4000 branch raises event 4
+                continue;
+            }
+            for (auto* owner : heroes)                        // another player's pet (pet_hits_player)
+                for (auto& pet : owner->pets)
+                    if (pet.monster.id == blow.striker && pet.monster.alive()) {
+                        const int back_fine = std::max(d2d::rules::resisted_fine(*back, std::max(pet.monster.target(*game_data).res[0], -100)), 0);
+                        pet_hurt(pet, back_fine >> 8, now_ms, 0, false, back_fine & 255, record_gets_hit(0x4021));
+                    }
+        }
         const int fine = foe.frac;
         foe.damage += int(actor->self_hurt >> 8);
         actor->self_hurt &= 255;

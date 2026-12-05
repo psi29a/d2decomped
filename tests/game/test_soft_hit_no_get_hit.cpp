@@ -4,7 +4,8 @@
 // (FUN_0064c040, event 4 via FUN_005a43a0) and never reaches the get-hit roll FUN_0057cb00, stunned or not:
 // Static Field's 0x4001 (0x5c97d2, FUN_005c96a0) and Thorns' 0x4021 (FUN_005bf670). A thorns hit worth half
 // the striker's life, a sure get-hit by rules::get_hit, leaves it in its swing. Iron Maiden's hit back (FUN_005c5f50,
-// ResultFlags | 0x20) on a player's blow, sent back late by Fight::hurt_side, likewise. tools/emu/soft_hit.py runs
+// ResultFlags | 0x20) on a player's blow, sent back late by Fight::hurt_side, likewise; Thorns' percent too, on what
+// the player's absorbs left. tools/emu/soft_hit.py runs
 // FUN_0057cee0 and writes the flag rows (tests/soft_hit_cases.inc); the real rows need the game data.
 
 #include <ai.hpp>
@@ -156,7 +157,8 @@ int main() try {
         }
         std::printf("OK: a merc's thorns on a boss take the boss share\n");
     }
-    // Thorns' percent (FUN_005d10c0): its own record of the hit's physical (+8) only, not its fire.
+    // Thorns' percent (FUN_005d10c0): its own record of the hit's physical (+8) only, not its fire. On a merc,
+    // which has no absorbs, it goes back as the hit lands; a player's waits for hurt_side (below).
     {
         std::vector<Monster> burning{ made };
         auto& torch = burning[0];
@@ -167,6 +169,7 @@ int main() try {
         std::array<Foe, 1> struck{};
         struck[0].x = 11.f; struck[0].y = 10.f;
         struck[0].fighter.thorns_pct = 100;
+        struck[0].pet = true;
         for (std::uint32_t frame = 1; frame <= 1000 && struck[0].hits == 0; ++frame)
             monster_update(data, here, torch, struck, thorns_rng, frame * 40, 0.04f, crowd, missiles, burning);
         const int lost = 4000 - torch.hit_points;
@@ -203,6 +206,43 @@ int main() try {
         return 1;
     }
     std::printf("OK: iron maiden (0x4021) through Fight::hurt_side hurt the striker with no get-hit\n");
+
+    // Thorns' percent on a player's blow: FUN_0057c1e0's absorb event (0xb: Bone Armor) takes from the hit's +8 before
+    // FUN_005d10c0 reads it, so the 200-point hit with 50 absorbed sends back 150 (at 100 %), through hurt_side.
+    {
+        const auto& bone = fixture.skill(2, "Bone Armor");
+        actor.self_states.push_back({ .skill = bone.id, .level = 1, .until = 1u << 30 });
+        actor.absorb_skill = bone.id;
+        actor.absorb_pool = 50;
+        auto& thorned = world.fight.monsters[0];
+        thorned.hit_points = 400;
+        thorned.mode = "A1";
+        std::array<Foe, 2> struck{};
+        struck[0].hits = 1;
+        struck[0].blows = { d2d::rules::StruckBlow{ .damage = 200, .physical = 200, .raw = 200 << 8, .thorns_pct = 100, .striker = thorned.id } };
+        world.fight.hurt_side(struck, 6000);
+        if (world.fight.monsters[0].hit_points != 250 || actor.absorb_pool != 0) {
+            std::printf("FAIL: thorns %% after the absorbs: life %d pool %d\n", world.fight.monsters[0].hit_points, actor.absorb_pool);
+            return 1;
+        }
+        std::printf("OK: Thorns' %% on a player's blow sends back what Bone Armor left (150 of 200)\n");
+        // Another player's pet that struck them (pet_hits_player): the same record on the pet, found by its id.
+        auto& pet = actor.pets.emplace_back();
+        pet.monster = world.fight.monsters[0];
+        pet.monster.id = 0x7100;
+        pet.monster.hit_points = 400;
+        actor.absorb_pool = 50;
+        actor.self_states.push_back({ .skill = bone.id, .level = 1, .until = 1u << 30 });
+        std::array<Foe, 2> by_pet{};
+        by_pet[0].hits = 1;
+        by_pet[0].blows = { d2d::rules::StruckBlow{ .damage = 200, .physical = 200, .raw = 200 << 8, .thorns_pct = 100, .striker = pet.monster.id } };
+        world.fight.hurt_side(by_pet, 7000);
+        if (actor.pets[0].monster.hit_points != 250) {
+            std::printf("FAIL: thorns %% on a pet: life %d\n", actor.pets[0].monster.hit_points);
+            return 1;
+        }
+        std::printf("OK: Thorns' %% on a pet's blow sends back what Bone Armor left\n");
+    }
 
     const char* mpq_dir = std::getenv("D2_MPQ_DIR");
     const char* home = std::getenv("HOME");

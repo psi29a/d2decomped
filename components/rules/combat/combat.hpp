@@ -237,6 +237,9 @@ struct StruckBlow {
     int raw = -1, pct = 0, flat = 0;
     // Its striker wears Iron Maiden: its physical goes back once the absorbs took theirs (Fight::hurt_side).
     bool reflect = false;
+    // The struck player's Thorns percent (stat 131, FUN_005d10c0) on a melee blow: it goes back on what the absorbs
+    // and the reduction left of the physical (Fight::hurt_side), as the struck unit's event 0xb runs first. 0: none.
+    int thorns_pct = 0;
     // The fire / lightning / cold / magic parts before the defender's resistance (Taken::element_raw, by monster_blow's
     // element type: 0 fire, 1 lightning, 2 cold, 4 magic; 3 is poison, which has no record field an absorb reads): the rolls
     // summed (whole points), what the blow carries of them now (`dealt`, whole points) and the resistance they went through.
