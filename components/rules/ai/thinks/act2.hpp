@@ -215,7 +215,7 @@ struct Act2Thinks : Thinker {
                         effect(ThinkEffect::stat, 0x4a, *input.state3 + input.regen);
                     } else *input.state3 = 0;
                     set_pace(pct, 0);
-                    (void)away(15, false);
+                    (void)away_keep(15, false);                         // 0x5f0fdb: flags 0, a tail call
                     return { MonAct::none };
                 }
                 if (*input.state2 != 0 && roll() < 20) { *input.state2 = 0; return think_circle(rng, 3); }
@@ -238,7 +238,7 @@ struct Act2Thinks : Thinker {
             return { MonAct::idle, 20 };
         }
         set_pace(pct, 0);
-        if (away_keep(15, false)) return { MonAct::none };                // 0x5f0fdb: flags 0
+        if (away(15, false)) return { MonAct::none };                     // 0x5f0eb6: flags 1, its answer tested
         if (!input.in_melee) return think_wander(rng, 5);
         return swing();
     }
