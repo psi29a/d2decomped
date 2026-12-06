@@ -41,6 +41,7 @@ int main() try {
     std::ranges::fill(open.walk, std::uint16_t(0));
     const int width = int(open.ds1.width()) * 5;
     const int zombie = data.monsters.row("zombie1");
+    if (zombie < 0) throw std::invalid_argument("no MonStats row zombie1");
     // MeleeRng 3 (zombie1's own is 0, its reach inside the two sizes, where FUN_00622920 sees without a line).
     auto& type_info = const_cast<d2d::rules::MonType&>(data.monsters.types[std::size_t(zombie)]);
     type_info.melee_rng = 3;
