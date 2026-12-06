@@ -3,7 +3,7 @@
 frame (its srvdofunc 1, FUN_005ae1f0 -> FUN_00554ca0 -> FUN_00650840),
 against a line-for-line copy of components/rules/combat/missiles.hpp.
 
-    uv run python missiles.py [cases] [seed] [--act1] [--dump] [--break]
+    uv run python missiles.py [cases] [seed] [--act1 | --act3] [--dump] [--break]
 
 A Blood Moor game (monsters.py's), every room up. Each case puts a Quill
 Rat at a random free subtile as the shooter and fires a missile from it at
@@ -41,6 +41,12 @@ if "--act1" in sys.argv:
     ROWS = {"bighead1": 2, "bighead4": 5, "spike1": 7, "spike4": 10, "cr_arrow1": 13, "cr_arrow2": 14, "cr_arrow3": 15, "cr_arrow4": 16,
             "shafire1": 22, "shafire3": 24, "skmage1": 125, "skmage2": 126, "skmage3": 127, "skmage4": 128, "vampirefireball": 129,
             "skbowarrow1": 196, "skbowarrow2": 197, "skbowarrow3": 198}
+# --act3: Act 3's (MonStats MissA1 .. MissSQ of its AIs): the Horadrim Ancients', the Water Watcher heads', the arrow
+# traps', the Flayer darts', the Swamp Dwellers', the Gloams', the Council's lightning.
+elif "--act3" in sys.argv:
+    ROWS = {"mummy1": 63, "mummy4": 66, "tentaclegoo": 139, "trap spike right": 241, "trap spike left": 242, "trap cursed skull right": 243,
+            "trap poison ball left": 246, "blowgun": 266, "frogfire": 280, "frogpois": 282, "willowisplightningbolt": 320,
+            "highpriestlightning": 343, "willowisplightningbolt2": 666, "mummyex": 667}
 
 
 def s32(v):
@@ -179,12 +185,24 @@ class Flight:
         return False, list(crossed)
 
 
-def touches(mx, my, ux, uy, size):
-    """FUN_00641cb0 for a size-1 missile at (mx, my): a unit of `size` there."""
+def touches(mx, my, ux, uy, size, missile_size):
+    """FUN_00641cb0: a missile of `missile_size` (Missiles.txt Size) at (mx, my) on a unit of `size` there (missile_touches)."""
+    if missile_size < 1 or missile_size > 3 or size < 1: return False
     dx, dy = abs(mx - ux), abs(my - uy)
-    if size == 1: return dx == 0 and dy == 0
-    if size == 2: return dx + dy <= 1
-    return dx <= 1 and dy <= 1
+    shape = min(size, 3) - 1 + (missile_size - 1) * 3
+    if shape == 0: return dx == 0 and dy == 0
+    if shape in (1, 3): return dx + dy <= 1
+    if shape in (2, 6): return dx <= 1 and dy <= 1
+    if shape == 4: return dx + dy <= 2
+    if shape in (5, 7): return (dx < 3 and dy < 2) or (dy < 3 and dx <= 1)
+    return dx <= 2 and dy <= 2
+
+
+def shape_cells(missile_size):
+    """FUN_0064d9b0's shape (path +0x44, the missile's Size, as FUN_0064ed20 passes it): rules::missile_wall_cells."""
+    if missile_size == 2: return ((0, 0), (-1, 0), (1, 0), (0, -1), (0, 1))
+    if missile_size == 3: return tuple((dx, dy) for dy in (-1, 0, 1) for dx in (-1, 0, 1))
+    return ((0, 0),)
 
 
 def fly(table, case, blocked):
@@ -202,7 +220,7 @@ def fly(table, case, blocked):
         if left > active: continue
         for spot in entered:
             for k, (ux, uy, size) in enumerate(case["foes"]):
-                if touches(*spot, ux, uy, size): return track, (len(track), "unit", k)
+                if touches(*spot, ux, uy, size, case["size"]): return track, (len(track), "unit", k)
 
 
 class Rooms:
@@ -304,7 +322,7 @@ def run_case(game, case, rng):
             if foe: case["foes"] = [foe[1:]]
     game.foe = foe[0] if foe else 0
     case.update(vel=game.row(mid, 0x9a, 1), vel_lev=game.row(mid, 0x9b, 1), max_vel=game.row(mid, 0x9c, 1),
-                accel=game.row(mid, 0x9e, 2), activate=game.row(mid, 0x136, 1))
+                accel=game.row(mid, 0x9e, 2), activate=game.row(mid, 0x136, 1), size=game.row(mid, 0x18a, 1))
     p = e.alloc(0x60)
     index = rng.randrange(4)
     fields = {0: 0x21, 1: src, 4: mid, 5: sx, 6: sy, 7: case["to"][0], 8: case["to"][1], 0xc: case["level"]}
@@ -343,19 +361,23 @@ def main():
     rng = random.Random(int(args[1]) if len(args) > 1 else 1)
     game = Game()
     bad = done = 0
-    ends = {}
+    def cell_blocked(x, y):
+        return bool(game.collision(x, y) & 0x184 & 5) or game.collision(x, y) == 0xFFFF
+
+    ends, bad_by = {}, {}
     dumped = []
     for _ in range(cases):
         case = make_case(game, rng)
         got = run_case(game, case, rng)
         if got is None: continue
         done += 1
-        blocked = lambda x, y: bool(game.collision(x, y) & 0x184 & 5) or game.collision(x, y) == 0xFFFF
-        want = fly(game.table, case, blocked)
+        cells = shape_cells(case["size"])
+        want = fly(game.table, case, lambda x, y, cells=cells: any(cell_blocked(x + dx, y + dy) for dx, dy in cells))
         key = (case["name"], got[1][1])
         ends[key] = ends.get(key, 0) + 1
         if got != want:
             bad += 1
+            bad_by[case["name"]] = bad_by.get(case["name"], 0) + 1
             if bad <= 5:
                 print(f"mismatch {case['name']} lvl {case['level']} {case['from']} -> {case['to']} foes {case['foes']}")
                 for i, (a, b) in enumerate(zip(got[0], want[0])):
@@ -372,11 +394,12 @@ def main():
                 for k in range(4): h = ((h ^ ((v >> (8 * k)) & 0xFF)) * 0x01000193) & 0xFFFFFFFF
         foe = case["foes"][0] if case["foes"] else (0, 0, 0)
         wig = case.get("seed", -1) if case.get("points") is not None else -1
+        sized = f", {case['size']}" if case["size"] != 1 else ""      # Case::missile_size, 1 when left out
         print(f"    {{ {case['from'][0]}, {case['from'][1]}, {case['to'][0]}, {case['to'][1]}, {case['vel']}, {case['vel_lev']}, {case['max_vel']}, "
               f"{case['accel']}, {case['level']}, {case['range']}, {case['activate']}, {wig}, {foe[0]}, {foe[1]}, {foe[2]}, "
-              f"{end[0]}, {int(end[1] == 'unit')}, {track[-1][0]:#x}u, {track[-1][1]:#x}u, {h:#010x}u }},   // {case['name']} lvl {case['level']}")
+              f"{end[0]}, {int(end[1] == 'unit')}, {track[-1][0]:#x}u, {track[-1][1]:#x}u, {h:#010x}u{sized} }},   // {case['name']} lvl {case['level']}")
     print(" ".join(f"{name}:{kind}={n}" for (name, kind), n in sorted(ends.items())))
-    print(f"{done} flights, {bad} mismatches" if bad else f"ok ({done} flights)")
+    print(f"{done} flights, {bad} mismatches ({', '.join(f'{name} {n}' for name, n in sorted(bad_by.items()))})" if bad else f"ok ({done} flights)")
 
 
 if __name__ == "__main__":

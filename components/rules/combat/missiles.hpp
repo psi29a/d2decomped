@@ -170,6 +170,9 @@ std::vector<std::pair<int, int>> hammer_route(int x, int y);
 // or 3x5; 3 / 3 the 5x5. A missile sized outside 1..3 (a blank Size: the
 // explosions, trails) strikes none.
 bool missile_touches(int x, int y, int unit_x, int unit_y, int size, int missile_size = 1);
+// The subtiles round (x, y) a missile of `missile_size` tests for a wall as it flies (FUN_0064d9b0 by its Size):
+// 2 the plus, 3 the 3x3, any other the one subtile.
+std::span<const std::pair<int, int>> missile_wall_cells(int missile_size);
 
 // A missile's dynamic path (unit +0x2c): 16.16 subtiles (+0 / +4), the unit
 // vector (+0x6a / +0x6e), velocity (+0x7c), MaxVel << 8 (+0x84), Accel
