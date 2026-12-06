@@ -220,7 +220,8 @@ inline std::unordered_map<std::string, Piece> pieces(const txt::Table& weapons, 
             if (table->get(row, "type") == "circ") piece.component = 16;   // circlets aren't drawn (compcode.md)
             int layer_count = 0;
             for (const char* col : { "Torso", "Legs", "rArm", "lArm", "rSPad", "lSPad" }) {
-                const auto value = table->get(row, table->col(col));   // armor.txt's alone: weapons and misc items have no layers
+                // armor.txt's alone, read by name there; weapons and misc items have no layers
+                const auto value = table == &armor ? table->get(row, col) : table->get(row, table->col(col));
                 piece.tiers[std::size_t(layer_count++)] = value.empty() ? -1 : std::atoi(std::string(value).c_str());
             }
             out.emplace(code, std::move(piece));
