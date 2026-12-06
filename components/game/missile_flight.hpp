@@ -78,8 +78,12 @@ bool missile_fly(const Level& level, Missile& missile, Reach&& reach) {
         missile.rooms = reach((float(own[0] + own[2] / 2 - origin_x) + 0.5f) / 5, (float(own[1] + own[3] / 2 - origin_y) + 0.5f) / 5);
         return missile.rooms.empty() || in_list();
     };
+    const auto wall_cells = d2d::rules::missile_wall_cells(missile.info ? missile.info->size : 1);
     bool flying = missile.flight.step([&](int x, int y) {
-        return !reached(x, y) || level.blocked((float(x - origin_x) + 0.5f) / 5, (float(y - origin_y) + 0.5f) / 5, 0x04);
+        return std::ranges::any_of(wall_cells, [&](const std::pair<int, int>& cell) {
+            const int cell_x = x + cell.first, cell_y = y + cell.second;
+            return !reached(cell_x, cell_y) || level.blocked((float(cell_x - origin_x) + 0.5f) / 5, (float(cell_y - origin_y) + 0.5f) / 5, 0x04);
+        });
     });
     missile.x = float((double(missile.flight.x) / 65536 - origin_x) / 5);
     missile.y = float((double(missile.flight.y) / 65536 - origin_y) / 5);
