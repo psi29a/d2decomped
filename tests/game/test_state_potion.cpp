@@ -33,9 +33,9 @@ int main() try {
     for (const auto& name : { "poison", "regenpotion" }) test.state(name);
     for (int row = 0; auto& [name, info] : test.data.states) info.row = row++;
 
-    // The compiler's item names: maxhp (7) and a stat no unit has.
+    // The compiler's item names: maxhp (7), velocitypercent (67) and a stat no unit has.
     d2d::rules::CalcNames names;
-    names.stats = { { "maxhp", kMaxLife }, { "nightmare_no_regen", 400 } };
+    names.stats = { { "maxhp", kMaxLife }, { "velocitypercent", kVelocityPercent }, { "nightmare_no_regen", 400 } };
     names.items = true;
     const auto compile = [&](const char* text) { return d2d::rules::compile_calc(text, names); };
     const d2d::rules::CalcEnv no_unit{ nullptr, nullptr, [](int id) { return id == kMaxLife ? 1000 << 8 : 0; }, 1, nullptr };
@@ -95,6 +95,21 @@ int main() try {
     world.fight.potion("rvx", kNow + 300 * 40);
     assert(hero.potion_states.empty());
     std::printf("OK: a second drink starts over; no length or no state, nothing on\n");
+
+    // A calc that reads the stat its own state sets: the ended state's share
+    // is off (game.exe frees its list first), so a second drink gives 5, not 10.
+    spell.state = "regenpotion";
+    spell.stats = { { kVelocityPercent, compile("stat('velocitypercent'.accr)+5") } };
+    const std::vector<std::pair<int, int>> five{ { kVelocityPercent, 5 } };
+    world.fight.update_fighters(kNow + 399 * 40);                             // this frame's sums: no state on
+    world.fight.potion("rvx", kNow + 400 * 40);
+    assert(hero.potion_states.size() == 1 && hero.potion_states[0].stats == five);
+    world.fight.update_fighters(kNow + 400 * 40);
+    assert(hero.psum[kVelocityPercent] == 5);                                // the state's share, in this frame's sums
+    world.fight.potion("rvx", kNow + 401 * 40);
+    assert(hero.potion_states.size() == 1 && hero.potion_states[0].stats == five);
+    std::printf("OK: the calcs read the drinker without the states it ends\n");
+
     return 0;
 } catch (const std::exception& error) {
     std::fprintf(stderr, "test_state_potion: %s\n", error.what());
