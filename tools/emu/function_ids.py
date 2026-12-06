@@ -2,15 +2,22 @@
 """The function-id tables (docs/research/re/function-ids.md), read back
 from your own game.exe and the 1.14d tables.
 
-    uv run python function_ids.py
+    uv run python function_ids.py [--exe PATH]
 
 For each table game.exe calls code through by a number from a .txt
-column, it prints the slots and the null ones, the bound the dispatcher
-tests (an immediate read from the instruction at the address the doc
-names, or a stored count), and the ids the shipped rows use, flagging any
-shipped id at or past the bound or on a null slot of a dispatcher that
-doesn't test for null. It runs nothing: it reads bytes. Prints `ok` when
-every flag is clear and every bound matches the doc.
+column, it prints the slots and the null ones, the bound each column's
+dispatcher tests (an immediate read from the instruction at the address
+the doc names, or a stored count), and the ids the shipped rows use. It
+runs nothing: it reads bytes.
+
+It fails on a bound that isn't the one in TABLES below (the doc's), a
+slot that doesn't point into .text, and a shipped id that would run
+something it shouldn't: one on a null slot of a dispatcher that doesn't
+test for null, one past an unbounded table, or one that halts. A shipped
+id past a bound that runs nothing (cltstfunc 82, bugs.md 138) is printed,
+not failed. Prints `ok` when nothing failed. It doesn't read the doc:
+TABLES holds the doc's bounds, null tests and policies, and the shipped
+counts the doc gives are this script's output on 2026-12-06.
 """
 import sys
 
@@ -23,14 +30,19 @@ TEXT = (0x401000, 0x6cc000)
 
 # table, stride, slots, the bound (("imm" | "count", address), ("none",)),
 # the bound the doc gives, whether a null slot is skipped, then the columns
-# (table, column) whose ids go through it, and a note.
+# whose ids go through it, and a note. A column is (table, column), or
+# (table, column, its own bound, the doc's) where its dispatcher tests
+# another; that bound ("none",) means it reads past the table. PAST says
+# what an id at or past a column's bound does.
+RUNS_NOTHING, HALTS = "run nothing", "HALTS"
+PAST = {("Objects.txt", "ClientFn"): HALTS}
 TABLES = [
     (0x7277F0, 4, 19, ("imm", 0x4BDEF2), 19, True, [("Objects.txt", "ClientFn")], "FUN_004bdee0; 19 or more halts"),
     (0x727A90, 4, 70, ("count", 0x727A8C), 70, True, [("Skills.txt", "cltstfunc")], "FUN_004c6140"),
     (0x727BA8, 4, 130, ("count", 0x727DB0), 130, True,
      [("Skills.txt", "cltdofunc"), ("Skills.txt", "cltprgfunc1"), ("Skills.txt", "cltprgfunc2"),
-      ("Skills.txt", "cltprgfunc3"), ("States.txt", "cltactivefunc")], "FUN_004c6680, FUN_004c6930, FUN_004c6ac0, FUN_004c72f0"),
-    (0x72A398, 4, 91, ("count", 0x72A34C), 91, True, [("Missiles.txt", "pCltDoFunc")], "FUN_004d2c70"),
+      ("Skills.txt", "cltprgfunc3"), ("Skills.txt", "ItemCltEffect"), ("States.txt", "cltactivefunc")], "FUN_004c6680, FUN_004c6930, FUN_004c6ac0, FUN_004c72f0"),
+    (0x72A398, 4, 91, ("count", 0x72A34C), 91, False, [("Missiles.txt", "pCltDoFunc")], "FUN_004d2c70"),
     (0x72A508, 4, 81, ("count", 0x72A504), 81, True, [("Missiles.txt", "pCltHitFunc")], "FUN_004d2d70"),
     (0x72A690, 4, 32, ("imm", 0x4D9ED3), 31, True, [("States.txt", "setfunc")], "FUN_004d9e60"),
     (0x72A710, 4, 30, ("imm", 0x4D9F79), 30, True, [("States.txt", "remfunc")], "FUN_004d9f40"),
@@ -38,8 +50,10 @@ TABLES = [
     (0x731D00, 4, 10, ("imm", 0x5527A9), 10, True, [("Objects.txt", "PopulateFn")], "FUN_00552610"),
     (0x732140, 4, 92, ("imm", 0x56F75D), 91, True, [("Skills.txt", "srvstfunc")], "FUN_0056f640"),
     (0x7322B0, 4, 192, ("imm", 0x56F911), 191, True,
-     [("Skills.txt", "srvdofunc"), ("Skills.txt", "srvprgfunc1"), ("Skills.txt", "srvprgfunc2"),
-      ("Skills.txt", "srvprgfunc3"), ("Skills.txt", "ItemEffect"), ("States.txt", "srvactivefunc")],
+     [("Skills.txt", "srvdofunc"),
+      ("Skills.txt", "srvprgfunc1", ("count", 0x6E1274), 191), ("Skills.txt", "srvprgfunc2", ("count", 0x6E1274), 191),
+      ("Skills.txt", "srvprgfunc3", ("count", 0x6E1274), 191), ("Skills.txt", "ItemEffect", ("none",), None),
+      ("States.txt", "srvactivefunc", ("imm", 0x56D7E8), 191)],
      "FUN_0056f7f0 (ItemEffect unbounded), FUN_0056d790, FUN_005d5220"),
     (0x7325B0, 4, 50, ("imm", 0x56E746), 50, True,
      [("Skills.txt", "auraeventfunc1"), ("Skills.txt", "auraeventfunc2"), ("Skills.txt", "auraeventfunc3"),
@@ -78,7 +92,14 @@ def shipped(cache, table, column):
 
 
 def main():
-    exe = emu.Emu()
+    args = sys.argv[1:]
+    exe_path = None
+    if "--exe" in args:
+        at = args.index("--exe")
+        if at + 1 == len(args):
+            sys.exit(__doc__)
+        exe_path = args[at + 1]
+    exe = emu.Emu(exe_path)
     md = Cs(CS_ARCH_X86, CS_MODE_32)
     md.detail = True
     cache = emu.mpq_cache()
@@ -93,18 +114,31 @@ def main():
             line += f"  MISMATCH (doc {doc_bound}, non-code {stray[:4]})"
             bad += 1
         print(line)
-        for name, column in columns:
-            ids = shipped(cache, name, column)
-            past = [i for i in ids if bound is not None and i >= bound]
-            on_null = [i for i in ids if i < slots and i in null and not null_tested]
+        for name, column, *own in columns:
+            column_bound = bound
             flag = ""
+            if own:
+                column_bound = bound_of(exe, md, own[0])
+                flag += f"  bound {column_bound if column_bound is not None else 'none'}"
+                if column_bound != own[1]:
+                    flag += f"  MISMATCH (doc {own[1]})"
+                    bad += 1
+            ids = shipped(cache, name, column)
+            past = [i for i in ids if column_bound is not None and i >= column_bound]
+            off_table = [i for i in ids if column_bound is None and i >= slots]
+            on_null = [i for i in ids if i < slots and i in null and not null_tested and i not in past]
             if on_null:
                 flag += f"  ON A NULL SLOT, UNTESTED {on_null}"
                 bad += 1
+            if off_table:
+                flag += f"  PAST THE TABLE, UNBOUNDED {off_table}"
+                bad += 1
             if past:
-                flag += f"  past the bound, run nothing {past}"
+                what = PAST.get((name, column), RUNS_NOTHING)
+                flag += f"  past the bound, {what} {past}"
+                bad += what != RUNS_NOTHING
             print(f"    {name} {column}: {len(ids)} ids, max {max(ids) if ids else '-'}{flag}")
-    print("ok" if not bad else f"{bad} mismatches")
+    print("ok" if not bad else f"{bad} failed")
     return 1 if bad else 0
 
 

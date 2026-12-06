@@ -24,8 +24,12 @@ something else: the unit mode (`0x6e1740`, `0x6e1744`), a packet id
 listed here. Read from the code and the bytes, not run: **cited**.
 
 Re-check: `cd tools/emu && uv run python function_ids.py` reads every
-table, bound and null slot below from your own game.exe, and the ids the
-shipped 1.14d tables use. It prints `ok` when they match this page.
+table, each column's bound and the null slots below from your own
+game.exe, and the ids the shipped 1.14d tables use. It doesn't read this
+page: its `TABLES` holds the bounds, null tests and what an id past the
+bound does, as given here, and it prints `ok` when game.exe agrees with
+them and no shipped id runs what it shouldn't. The Shipped column is its
+output; compare that by eye.
 
 ## The tables
 
@@ -42,7 +46,7 @@ distinct ids the 1.14d rows use, then the highest
 |---|---|---|---|---|---|---|---|
 | `0x7277f0` | Objects.txt `ClientFn` (byte `+0x1b4`) | 19 | `< 0x13` at `0x4bdef2`; 19 or more **halts** (`FUN_00408090` / `FUN_00681e09`) | skipped | `FUN_004bdee0`, a jump at `0x4bdf26` (client) | 17, max 18 | no id dispatch: the client's object effects are d2d's own (objects.md "ClientFn") |
 | `0x727a90` | Skills.txt `cltstfunc` (`+0xf2`) | 70 (`0x727a8c`) | `< [0x727a8c]` at `0x4c6450` | skipped | `FUN_004c6140` at `0x4c646b` | 51, max 82: row 285's 82 runs nothing (bugs.md 138) | `SkillRow::clt_st_func` (skills.hpp); d2d draws its own client effects |
-| `0x727ba8` | Skills.txt `cltdofunc` (`+0xf4`), `cltprgfunc1..3` (`+0xf6..`), `ItemCltEffect` (`+0x16c`, over 1, cast from an item); States.txt `cltactivefunc` (`+0x34`) | 130 (`0x727db0`) | `< [0x727db0]` (`0x4c66cf` and the others) | skipped | `FUN_004c6680` at `0x4c67dc`, `FUN_004c6930`, `FUN_004c6ac0`, `FUN_004c72f0` (skill-functions.md "The tables") | cltdofunc 74, max 95 | `clt_do_func`, `clt_prg_func` (skills.hpp); states.cpp for cltactivefunc |
+| `0x727ba8` | Skills.txt `cltdofunc` (`+0xf4`), `cltprgfunc1..3` (`+0xf6..`), `ItemCltEffect` (`+0x16c`, over 1, cast from an item); States.txt `cltactivefunc` (`+0x34`) | 130 (`0x727db0`) | `< [0x727db0]` (`0x4c66cf` and the others) | skipped | `FUN_004c6680` at `0x4c67dc`, `FUN_004c6930`, `FUN_004c6ac0`, `FUN_004c72f0` (skill-functions.md "The tables") | cltdofunc 74, max 95; ItemCltEffect 2, max 96 | `clt_do_func`, `clt_prg_func` (skills.hpp); states.cpp for cltactivefunc |
 | `0x72a398` | Missiles.txt `pCltDoFunc` (`+0x8`) | 91 (`0x72a34c`) | `0 <` id `< [0x72a34c]` at `0x4d2d4a` | not tested: slots 69..90 are empty, a jump to 0 | `FUN_004d2c70`, a tail jump at `0x4d2d5d` (ECX the missile) | 65, max 68 | `MissileInfo::clt_do` (gamedata.hpp), branched on in missile_flight.hpp |
 | `0x72a508` | Missiles.txt `pCltHitFunc` (`+0xa`) | 81 (`0x72a504`) | `0 <` id `< [0x72a504]` at `0x4d2f13` | skipped | `FUN_004d2d70` at `0x4d2f2a` (ECX the missile, EDX the unit hit; missiles.md "The client's hit") | 46, max 63 | `MissileInfo::clt_hit` |
 | `0x72a690` | States.txt `setfunc` (`+0x1a`) | 32 | `0 <=` id `< 0x1f` at `0x4d9ed3` | skipped | `FUN_004d9e60` at `0x4d9eeb` (client, the state coming on) | 19, max 19 | `State::set_func` (gamedata.hpp), apps/d2d/session/draw.cpp |
@@ -94,7 +98,8 @@ combat.md. Not traced here as a whole.
 - **An id past a table.** OperateFn has no bound, and srvdofunc's
   ItemEffect substitute has no upper bound, so an id past the table calls
   whatever the bytes after it hold. ClientFn 19 or more halts the client.
-  Every other table above ignores an id at or past its bound.
+  A MonStats AI at or past 0x94 (not a special one) runs MonAI row 0's
+  think. Every other table above ignores an id at or past its bound.
 - **An empty slot where the dispatcher doesn't test for null.** The
   missile server do, hit and damage dispatchers, and the client do, call
   the slot as it is. A row naming an empty slot (pSrvDoFunc 4,
