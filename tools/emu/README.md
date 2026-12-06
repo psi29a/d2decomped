@@ -680,6 +680,10 @@ Quick capstone helpers for when a Ghidra run is too slow or its decompile
 hides the detail (fastcall registers, stack-built tables). Each finds
 game.exe as `emu.py` does (`--exe PATH` for another).
 
+- `blank_columns.py`: the columns game.exe's loaders ask 1.14d's tables
+  for that the tables lack (`components/game/gamedata/blank_columns.inc`).
+  For each: the loader's list names it, the `.txt` lacks it, and the
+  `.bin` holds 0 in its field in every record. Prints `ok` when all hold.
 - `disasm.py 623f50 [COUNT]`: a function from its address to its end,
   the `ret` followed by 0xCC padding or the next `push ebp; mov ebp, esp`,
   so an early return doesn't stop it (or COUNT instructions). It can run on into an

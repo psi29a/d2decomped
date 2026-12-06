@@ -224,8 +224,8 @@ Npc monster_npc(const GameData& game_data, const d2d::txt::Table& monstats, cons
     // whose name key "Dummy" reads "an evil force".
     // `title` is that name whatever isSel says (an item's "Reanimate as:", FUN_004e4d80's 0x17).
     {
-        std::string key(monstats.get(row, "NameStr"));        // 1.14d; "namco" on the CD
-        if (key.empty()) key = std::string(monstats.get(row, "namco"));
+        std::string key(monstats.get(row, "NameStr"));        // 1.14d; "namco" on the CD, which has no NameStr
+        if (key.empty()) key = std::string(monstats.get(row, monstats.col("namco")));
         auto name = lookup_string(game_data, key);
         npc.title = name ? u16_to_utf8(*name) : std::move(key);
         if (ms2.get(row2, "isSel") == "1") npc.name = npc.title;
