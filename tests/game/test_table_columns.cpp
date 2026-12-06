@@ -3,7 +3,8 @@
 // Every column d2d reads by name is in 1.14d's tables (modding 1.2): a name
 // a table doesn't have reads as blank, so a misspelt one loads a plausible
 // 0 for every row. Loads every table and Act 1 with the 1.14d patch and
-// asserts txt::ColumnAudit noted none. Needs the game data.
+// asserts txt::ColumnAudit noted none, and that its function ids are ones
+// game.exe runs. Needs the game data.
 #include <gamedata.hpp>
 #include <gamedata_load.hpp>
 
@@ -33,6 +34,13 @@ int main() try {
     for (const auto& miss : data->missed_columns) std::printf("missed: %s %s\n", miss.file.c_str(), miss.column.c_str());
     if (!data->missed_columns.empty()) {
         std::printf("FAIL: %zu columns read that 1.14d's tables don't have\n", data->missed_columns.size());
+        return 1;
+    }
+    // Its function ids are ones game.exe runs, but Skills row 285's cltstfunc 82, which runs nothing (bugs.md 138).
+    for (const auto& problem : data->function_id_problems)
+        std::printf("function id: %s row %zu %s %d\n", problem.file.c_str(), problem.row, problem.column.c_str(), problem.id);
+    if (data->function_id_problems.size() != 1 || data->function_id_problems[0].column != "cltstfunc" || data->function_id_problems[0].id != 82) {
+        std::puts("FAIL: 1.14d's function ids aren't the one known past a bound");
         return 1;
     }
     std::puts("table columns: ok");

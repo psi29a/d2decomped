@@ -3,6 +3,7 @@
 #include "gamedata_load.hpp"
 
 #include "cof_anim.hpp"
+#include "function_ids.hpp"
 #include "gamedata.hpp"
 #include "language.hpp"
 #include "level.hpp"
@@ -2085,6 +2086,16 @@ void load_game_tables(GameData& game_data, const d2d::mpq::Stack& mpqs) {
     const d2d::txt::ColumnAudit audit;
     load_tables(game_data, mpqs);
     report_missed_columns(game_data, audit);
+    // One past a bound only does nothing (1.14d's own Skills cltstfunc 82 does): the rest is a mod's to fix.
+    game_data.function_id_problems = check_function_ids([&](std::string_view file) {
+        return mpqs.try_read(std::string(R"(data\global\excel\)") + std::string(file));
+    });
+    for (const auto& problem : game_data.function_id_problems) {
+        const auto line = std::format("{} row {} ({}): {} {}: {}", problem.file, problem.row, problem.row_name, problem.column, problem.id,
+                                      describe(problem.effect));
+        if (problem.effect == FunctionIdProblem::Effect::runs_nothing) d2d::log::info("{}", line);
+        else d2d::log::warn("{}", line);
+    }
 }
 
 void load_game_world(GameData& game_data, d2d::mpq::Stack& mpqs, std::uint32_t map_seed) {

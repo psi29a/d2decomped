@@ -5,6 +5,7 @@
 // the composites' COFs (cof_anim.hpp) are apart: most files need none of them.
 #pragma once
 
+#include "function_ids.hpp"
 #include "game.hpp"
 #include "npc.hpp"
 
@@ -191,6 +192,8 @@ struct GameData {
     bool patched = false;
     // The columns the loader read by name that their tables don't have (each read as blank), logged as they're found.
     std::vector<d2d::txt::MissedColumn> missed_columns;
+    // The function ids the tables name that game.exe wouldn't run as named (check_function_ids), logged as found.
+    std::vector<FunctionIdProblem> function_id_problems;
     // Decode the levels' tile pixels (the client draws them); a headless
     // server keeps only the tiles' headers and walk flags.
     bool tile_pixels = false;
