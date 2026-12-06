@@ -24,6 +24,7 @@
 #include <mon_equip.hpp>
 #include <monster_ids.hpp>
 #include <monsters.hpp>
+#include <montypes.hpp>
 #include <overlays.hpp>
 #include <pets.hpp>
 #include <points.hpp>
@@ -959,7 +960,7 @@ d2d::rules::MonStats skill_strike(const GameData& game_data, const Monster& mons
     const auto added = d2d::rules::row_damage(skill.etype, skill.emin, skill.emax, skill.emin_lev, skill.emax_lev, skill.hitshift, skill.elen, skill.elen_lev, lvl);
     if (added.etype >= 0)
         for (auto& element : stats.elements)
-            if (element.type < 0) { element = { added.etype, 100, added.elo >> 8, added.ehi >> 8, added.elen, "A1" }; break; }
+            if (element.type < 0) { element = { d2d::rules::el_type_of_skill(added.etype), 100, added.elo >> 8, added.ehi >> 8, added.elen, "A1" }; break; }
     return stats;
 }
 
@@ -2892,7 +2893,7 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
                     stats.a1_min = stats.a1_max = 0;
                     for (auto& element : stats.elements) element = {};
                     const auto added = d2d::rules::row_damage(cast->etype, cast->emin, cast->emax, cast->emin_lev, cast->emax_lev, cast->hitshift, cast->elen, cast->elen_lev, lvl);
-                    if (added.etype >= 0) stats.elements[0] = { added.etype, 100, added.elo >> 8, added.ehi >> 8, added.elen, "A1" };
+                    if (added.etype >= 0) stats.elements[0] = { d2d::rules::el_type_of_skill(added.etype), 100, added.elo >> 8, added.ehi >> 8, added.elen, "A1" };
                     const auto taken = d2d::rules::monster_blow(foe.fighter, foe.level, foe.motion(), stats, false, monster.seed, false, true, true);   // the record is min == max, not FUN_0057b420's roll
                     foe.take(taken, monster.id);
                     if (taken.hit) foe.struck_by(type_info.hit_class);
@@ -3177,7 +3178,7 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
                                                               struck_with->hitshift, struck_with->elen, struck_with->elen_lev, lvl);
                     if (added.etype >= 0)
                         for (auto& element : stats.elements)
-                            if (element.type < 0) { element = { added.etype, 100, added.elo >> 8, added.ehi >> 8, added.elen, "A1" }; break; }
+                            if (element.type < 0) { element = { d2d::rules::el_type_of_skill(added.etype), 100, added.elo >> 8, added.ehi >> 8, added.elen, "A1" }; break; }
                 }
                 for (int* damage : { &stats.a1_min, &stats.a1_max }) *damage = std::max(*damage * (100 + monster.dmg_pct + monster.aura_dmg) / 100, 0);
                 stats.to_hit += stats.to_hit * monster.aura_th / 100;
@@ -4001,7 +4002,7 @@ void put_missile_element(d2d::rules::MonStats& stats, const d2d::rules::MissileD
     if (element.etype == 3) {
         stats.poison_min = element.elo; stats.poison_max = element.ehi; stats.poison_len = element.elen;
     } else if (element.etype >= 0)
-        stats.elements[0] = { element.etype, 100, element.elo >> 8, element.ehi >> 8, element.elen, "A2" };
+        stats.elements[0] = { d2d::rules::el_type_of_skill(element.etype), 100, element.elo >> 8, element.ehi >> 8, element.elen, "A2" };
 }
 
 // A monster missile's blow (andariel_missile): its row's physical in
