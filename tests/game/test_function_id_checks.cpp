@@ -8,6 +8,7 @@
 // (function-ids.md).
 #include <function_ids.hpp>
 
+#include <algorithm>
 #include <cassert>
 #include <cstddef>
 #include <cstdio>
@@ -38,7 +39,7 @@ bool has(const std::vector<FunctionIdProblem>& problems, std::string_view column
 int main() try {
     const auto problems = d2d::game::check_function_ids([](std::string_view file) -> std::optional<std::vector<std::byte>> {
         if (file == "Objects.txt") return bytes("Name\tClientFn\tOperateFn\tInitFn\r\nchest\t18\t73\t79\r\nbad\t19\t101\t80\r\n");
-        if (file == "Skills.txt") return bytes("skill\tcltstfunc\tItemEffect\tsrvdofunc\r\nAttack\t69\t191\t190\r\nOdd\t82\t192\t0\r\nHuge\t69\t191\t99999999999999999999\r\n");
+        if (file == "Skills.txt") return bytes("skill\tcltstfunc\tItemEffect\tsrvdofunc\r\nAttack\t69\t191\t190\r\nOdd\t82\t192\t0\r\nHuge\t69\t191\t99999999999999999999\r\nSigned\t+ 82\t++192\t +191\r\n");
         if (file == "Missiles.txt") return bytes("Missile\tpSrvDoFunc\tpSrvHitFunc\tpSrvDmgFunc\tpCltDoFunc\r\narrow\t4\t29\t15\t68\r\nbolt\t3\t30\t14\t69\r\n");
         return std::nullopt;
     });
@@ -53,7 +54,10 @@ int main() try {
     assert(has(problems, "pSrvDmgFunc", 15, Effect::calls_address_zero));
     assert(has(problems, "pCltDoFunc", 69, Effect::calls_address_zero));
     assert(has(problems, "srvdofunc", std::numeric_limits<int>::max(), Effect::too_large));
-    assert(problems.size() == 10);
+    assert(has(problems, "srvdofunc", 191, Effect::runs_nothing));   // " +191" reads as atoi's
+    const auto in_column = [&](std::string_view column) { return std::ranges::count(problems, column, &FunctionIdProblem::column); };
+    assert(in_column("cltstfunc") == 1 && in_column("ItemEffect") == 1);                          // "+ 82" and "++192" read 0, as atoi's
+    assert(problems.size() == 11);
     const auto& halt = problems[0];
     assert(halt.file == "Objects.txt" && halt.row == 1 && halt.row_name == "bad");
     std::puts("function id checks: ok");

@@ -84,7 +84,8 @@ std::vector<FunctionIdProblem> check_function_ids(const ReadTable& read_table) {
         const auto id_column = table.col(column.column);
         for (std::size_t row = 0; row < table.size(); ++row) {
             auto cell = table.get(row, id_column);
-            cell.remove_prefix(std::min(cell.find_first_not_of(" +"), cell.size()));
+            cell.remove_prefix(std::min(cell.find_first_not_of(" \t\n\v\f\r"), cell.size()));   // as atoi: spaces, then one '+'
+            if (cell.starts_with('+')) cell.remove_prefix(1);
             int id = 0;
             const auto [end, error] = std::from_chars(cell.data(), cell.data() + cell.size(), id);
             static_cast<void>(end);   // the leading digits are the id, as a txt cell's number reads
