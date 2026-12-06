@@ -2340,7 +2340,7 @@ d2d::d2s::Item roll_item(const Tables& tables, const std::string& code, int ilvl
     if (quality == 6) {
         // Rare of a code with no ItemBase row: not game.exe's roll.
         item.quality = 6;
-        item.rare1 = tables.rare_prefixes > 0 ? 156 + rng(tables.rare_prefixes) : 0;
+        item.rare1 = tables.rare_prefixes > 0 ? 1 + tables.rare_suffixes + rng(tables.rare_prefixes) : 0;   // past the suffixes (FUN_00633f40)
         item.rare2 = tables.rare_suffixes > 0 ? 1 + rng(tables.rare_suffixes) : 0;
         const int sockets = 3 + rng(4);
         for (int k = 0; k < sockets; ++k) {

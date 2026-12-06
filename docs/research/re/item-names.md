@@ -13,7 +13,7 @@ the socketed runes).
 | 4 magic        | 11 prefix, 11 suffix | MagicPrefix / MagicSuffix **raw** data row — the blank "none" row is 0 and "Expansion" separators count (252/252, 223/223) |
 | 5 set          | 12                 | SetItems row, separators dropped (36/36)                    |
 | 7 unique       | 12                 | UniqueItems row, separators dropped (91/101; the other 10 are cube-upgraded bases, e.g. Shaftstop on an elite `uhn`) |
-| 6 rare, 8 crafted | 8 + 8           | RarePrefix row `id - 156`, RareSuffix row `id - 1` (88/88)   |
+| 6 rare, 8 crafted | 8 + 8           | row `id - 1` of one list, RareSuffix's rows then RarePrefix's (`FUN_00633f40`, read by `FUN_00634260`; 1.14d has 155 RareSuffix rows, so a first name is RarePrefix row `id - 156`) (88/88) |
 | runeword       | 12                 | Runes.txt `RunewordN` rows sorted by N (80 and 96 don't exist): rank `id - 27` (11/11; 2718 is Delirium's special ID) |
 
 Name strings are the row's key column (`index`, `Name`, `name`) looked

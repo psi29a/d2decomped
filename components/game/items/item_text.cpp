@@ -479,9 +479,18 @@ std::string name_text(const GameData& game_data, const d2d::d2s::Item& item, int
             break;
         case 5: two(str(name_at(names.set, item.set_id))); break;
         case 7: two(str(name_at(names.unique, item.unique_id))); break;
-        case 6: case 8:                                    // RareFormat (0x6b6): its two names
-            two(item_format(string_id(game_data, 0x6b6), { str(name_at(names.rare_pre, item.rare1 - 156)), str(name_at(names.rare_suf, item.rare2 - 1)) }));
+        case 6: case 8: {                                  // RareFormat (0x6b6): its two names
+            // FUN_00634260: one list, every RareSuffix row then every RarePrefix
+            // row (FUN_00633f40); either id is row id - 1, under 1 or past it none.
+            const auto rare_at = [&](int id) -> std::string_view {
+                const std::size_t suffixes = names.rare_suf.size();
+                if (id < 1) return {};
+                const auto row = std::size_t(id - 1);
+                return row < suffixes ? std::string_view(names.rare_suf[row]) : name_at(names.rare_pre, int(row - suffixes));
+            };
+            two(item_format(string_id(game_data, 0x6b6), { str(rare_at(item.rare1)), str(rare_at(item.rare2)) }));
             break;
+        }
         default: parts = { base }; break;
     }
     if (item.personalized && !item.owner.empty()) parts.front() = item.owner + "'s " + parts.front();
