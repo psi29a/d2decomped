@@ -18,6 +18,8 @@ namespace d2d::rules {
 // The El types with no damage field of their own (ElemTypes 6..9: life, mana, stam, stun): FUN_005a4f50 puts them in
 // stats 0x3c / 0x3d, 0x3e / 0x3f, 0x40 / 0x41 and 0x42 (the length) for the mode's swing.
 inline constexpr int kElLifeDrain = 5, kElManaDrain = 6, kElStaminaDrain = 7, kElStun = 8;
+// A Skills.txt EType (stun 5) as a MonStats El type: a skill's or missile's element in a monster's hit.
+constexpr int el_type_of_skill(int etype) { return etype == 5 ? kElStun : etype; }
 
 struct MonType {
     std::string id, code, name_key, ai_name;         // Id, Code, NameStr, AI

@@ -19,6 +19,7 @@
 #include <merc.hpp>
 #include <missiles.hpp>
 #include <monsters.hpp>
+#include <montypes.hpp>
 #include <pets.hpp>
 #include <points.hpp>
 #include <rules.hpp>
@@ -401,7 +402,7 @@ auto Fight::boss_missile(const Monster& monster, const char* name, float dx, flo
         // Poison (3) is kept as monster poison is: x 10 makes it 256ths a frame
         // (combat.hpp, FUN_005a4f50's stats 0x39 / 0x3a); the rest in points.
         if (damage.etype == 3) stats.elements[0] = { damage.etype, 100, damage.elo / 10, std::max(damage.ehi / 10, 1), damage.elen, "A2" };
-        else if (damage.etype >= 0) stats.elements[0] = { damage.etype, 100, damage.elo >> 8, std::max(damage.ehi >> 8, 1), damage.elen, "A2" };
+        else if (damage.etype >= 0) stats.elements[0] = { d2d::rules::el_type_of_skill(damage.etype), 100, damage.elo >> 8, std::max(damage.ehi >> 8, 1), damage.elen, "A2" };
         const float speed = missile_speed(missile_info, lvl), distance = std::max(std::hypot(dx, dy), 0.01f);
         Missile x{ &missile_info, monster.unit.x, monster.unit.y, dx / distance * speed, dy / distance * speed, missile_heading(dx, dy), now_ms, now_ms + std::uint32_t(std::max(missile_info.range, 1)) * 40, stats };
         x.struck = ring; x.level = lvl; x.owner = monster.id; x.owner_align = monster.align;
