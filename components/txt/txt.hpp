@@ -10,6 +10,7 @@
 // included — pass keep_all.
 #pragma once
 
+#include <algorithm>
 #include <cctype>
 #include <cstddef>
 #include <optional>
@@ -21,10 +22,44 @@
 
 namespace d2d::txt {
 
+// A column read by name that its table doesn't have: it reads "", so a
+// misspelt name in d2d, or a mod's table without the column, loads a
+// plausible 0 everywhere.
+struct MissedColumn {
+    std::string file, column;
+    friend bool operator==(const MissedColumn&, const MissedColumn&) = default;
+};
+
+// While one is alive, this thread's tables note each missed column in it.
+class ColumnAudit {
+public:
+    ColumnAudit() : outer_(std::exchange(current(), this)) {}
+    ColumnAudit(const ColumnAudit&) = delete;
+    ColumnAudit& operator=(const ColumnAudit&) = delete;
+    ~ColumnAudit() { current() = outer_; }
+
+    [[nodiscard]] const std::vector<MissedColumn>& missed() const noexcept { return missed_; }
+    static void note(std::string_view file, std::string_view column) {
+        auto* audit = current();
+        if (!audit) return;
+        MissedColumn miss{ std::string(file), std::string(column) };
+        if (std::ranges::find(audit->missed_, miss) == audit->missed_.end()) audit->missed_.push_back(std::move(miss));
+    }
+
+private:
+    static ColumnAudit*& current() {
+        thread_local ColumnAudit* audit = nullptr;
+        return audit;
+    }
+    ColumnAudit* outer_;
+    std::vector<MissedColumn> missed_;
+};
+
 class Table {
 public:
     Table() = default;
-    explicit Table(std::span<const std::byte> bytes, bool keep_all = false) {
+    // file: the table's name, for a ColumnAudit's report.
+    explicit Table(std::span<const std::byte> bytes, bool keep_all = false, std::string file = {}) : file_(std::move(file)) {
         std::string_view all(reinterpret_cast<const char*>(bytes.data()), bytes.size());
         bool header = true;
         while (!all.empty()) {
@@ -66,11 +101,15 @@ public:
         if (!column || row >= rows_.size() || *column >= rows_[row].size()) return {};
         return rows_[row][*column];
     }
+    // A name the table lacks reads "" and is noted in this thread's ColumnAudit; col() probes without noting.
     [[nodiscard]] std::string_view get(std::size_t row, std::string_view name) const {
-        return get(row, col(name));
+        const auto column = col(name);
+        if (!column && !cols_.empty()) ColumnAudit::note(file_.empty() ? std::string_view(cols_[0]) : std::string_view(file_), name);
+        return get(row, column);
     }
 
 private:
+    std::string                           file_;
     std::vector<std::string>              cols_;
     std::vector<std::vector<std::string>> rows_;
 };
