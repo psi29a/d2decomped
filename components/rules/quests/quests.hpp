@@ -43,13 +43,16 @@ void set(QuestBits& quest_bits, int quest, int bit, bool set = true);
 // A record's state (+0xc) moves to `value`, kept as the record's unsigned byte (FUN_00544350; its
 // "changing state to %d" chat needs 0x8846dc, which nothing writes). tools/emu/quest_state.py.
 constexpr void state_to(int& state, int value) { state = int(std::uint8_t(value)); }
-// A record's list of players by unit id (game.exe: up to 32 ids, the count
-// at +0x80; FUN_005452c0 looks one up, FUN_00545240 drops one).
+// A record's list of players by unit id: up to 32 ids, the count at +0x80.
+// A full list takes no more; a dropped id's place takes the last one's.
 struct Players {
-    std::vector<int> ids;
-    [[nodiscard]] bool has(int player) const { return std::ranges::contains(ids, player); }
-    void add(int player) { if (!has(player)) ids.push_back(player); }
-    void remove(int player) { std::erase(ids, player); }
+    static constexpr int kMax = 32;
+    std::array<int, kMax> ids{};
+    int count = 0;
+    [[nodiscard]] bool has(int player) const { return std::ranges::contains(ids.begin(), ids.begin() + count, player); }
+    void add(int player);
+    void remove(int player);
+    void clear() { count = 0; }
 };
 }  // namespace quest
 // Akara's reset of the stat and skill points (the Den of Evil's reward):
