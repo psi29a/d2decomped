@@ -977,15 +977,15 @@ int direction64(int x, int y, int target_x, int target_y);
 
 // Andariel's think (MonAI 34 "Andariel", FUN_005f5830; the driver
 // FUN_005b1740 calls it once she has a target). aip1..4 by difficulty:
-// in melee, aip1 % AndrialSpray (skill 1) else a swing (A1); at range,
-// aip2 % stand 5 frames, else aip3 % a skill — aip4 % (a second draw)
-// the spray, else AndyPoisonBolt (skill 2) — else walk at the target.
-// One rand(100) on her seed each, as drawn here; her MonStats row has
-// both skills, so their >= 0 tests always pass.
+// in melee, with a Skill1, aip1 % AndrialSpray (skill 1) else a swing (A1);
+// at range, aip2 % stand 5 frames, else aip3 % a skill: with a Skill1,
+// aip4 % (a second draw) the spray, else with a Skill2 AndyPoisonBolt,
+// else walk at the target. One rand(100) on her seed each, as drawn here.
+// skill: her MonStats Skill1..3 set (1.14d's row has the first two).
 enum class AndarielAct : std::uint8_t { spray, melee, idle, bolt, walk };
 // Her two skills' Skills.txt ids: AndrialSpray (Skill1), AndyPoisonBolt (Skill2).
 inline constexpr int kAndrialSpray = 164, kAndyPoisonBolt = 201;
-AndarielAct andariel_think(bool in_melee, const std::array<int, 8>& aip, Rng& rng);
+AndarielAct andariel_think(bool in_melee, const std::array<bool, 3>& skill, const std::array<int, 8>& aip, Rng& rng);
 
 inline constexpr std::array<int, 8> kRing{ 29, 28, 27, 26, 25, 24, 31, 30 };
 inline constexpr std::array<std::array<int, 9>, 8> kSweep{ {

@@ -572,10 +572,15 @@ int direction64(int x, int y, int target_x, int target_y) {
     return target_x < x ? (dir + 8) & 0x3f : (((-dir - 1) & 0x3f) + 8) & 0x3f;
 }
 
-AndarielAct andariel_think(bool in_melee, const std::array<int, 8>& aip, Rng& rng) {
-    if (in_melee) return rng(100) < aip[0] ? AndarielAct::spray : AndarielAct::melee;
+// FUN_005f5830 tests Skill1 (MonStats +0x170) before each spray roll
+// (0x5f5857, 0x5f596d) and Skill2 (+0x172, 0x5f59b9) before the bolt.
+AndarielAct andariel_think(bool in_melee, const std::array<bool, 3>& skill, const std::array<int, 8>& aip, Rng& rng) {
+    if (in_melee) return skill[0] && rng(100) < aip[0] ? AndarielAct::spray : AndarielAct::melee;
     if (rng(100) < aip[1]) return AndarielAct::idle;
-    if (rng(100) < aip[2]) return rng(100) < aip[3] ? AndarielAct::spray : AndarielAct::bolt;
+    if (rng(100) < aip[2]) {
+        if (skill[0] && rng(100) < aip[3]) return AndarielAct::spray;
+        if (skill[1]) return AndarielAct::bolt;
+    }
     return AndarielAct::walk;
 }
 
