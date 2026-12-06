@@ -689,7 +689,9 @@ game.exe as `emu.py` does (`--exe PATH` for another).
 - `function_ids.py`: the tables game.exe calls code through by a number
   from a `.txt` column (function-ids.md): each one's slots, null slots and
   the bound its dispatcher tests, read from the bytes, and the ids the
-  1.14d rows use. Prints `ok` when they match the doc.
+  1.14d rows use. Prints `ok` when game.exe agrees with the bounds and
+  null tests the script holds (the doc's) and no shipped id runs what it
+  shouldn't; it doesn't read the doc itself.
 - `scan_writes.py OFFSET [SIZE] [LO-HI]`: the .text instructions with a
   `[reg + OFFSET]` operand capstone marks as written (`--reads`: read),
   to find who sets a struct field Ghidra's xrefs can't see. Implicit
