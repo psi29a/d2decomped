@@ -57,7 +57,9 @@ def main():
             problems.append(f"FUN_{loader:08x}'s list doesn't name it")
         if column.lower() in head:
             problems.append("the .txt has it")
-        if field is not None and all(isinstance(value, int) for value in field):
+        if field is not None and not all(isinstance(value, int) for value in field):
+            problems.append(f"FUN_{loader:08x}'s {column} entry isn't resolved: {field}")
+        elif field is not None:
             data = cache.read(f"data\\global\\excel\\{stem}.bin")
             count = struct.unpack_from("<I", data)[0] if len(data) >= 4 else 0
             size = (len(data) - 4) // count if count else 0
