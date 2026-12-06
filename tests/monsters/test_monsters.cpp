@@ -32,7 +32,7 @@ using namespace d2d::rules;
 // ended, how, where, and an FNV-1a of every frame's 16.16 position.
 static void missile_flights() {
     struct Case { int from_x, from_y, to_x, to_y, vel, vel_lev, max_vel, accel, level, range, activate, bolt, foe_x, foe_y, foe_size, frames, struck;
-                  std::uint32_t end_x, end_y, hash; };
+                  std::uint32_t end_x, end_y, hash; int missile_size = 1; };
     static constexpr Case kCases[] = {
     { 4921, 4749, 4918, 4748, 8, 0, 8, 0, 4, 40, 0, -1, 4921, 4747, 2, 40, 0, 0x132b4300u, 0x1288ca60u, 0x6b670dc1u },   // shafire1 lvl 4
     { 4650, 4684, 4648, 4681, 24, 0, 24, 0, 29, 40, 0, -1, 4647, 4681, 2, 3, 1, 0x1228a37eu, 0x1249af70u, 0x82eceda0u },   // spike5 lvl 29
@@ -91,6 +91,37 @@ static void missile_flights() {
     { 5029, 4608, 5019, 4578, 14, 0, 14, 0, 22, 40, 0, -1, 5029, 4606, 2, 1, 1, 0x13a54b41u, 0x11ffe088u, 0x59112f29u },   // skmage3 lvl 22
     { 4650, 4726, 4658, 4727, 16, 0, 16, 0, 36, 40, 0, -1, 4657, 4726, 2, 9, 1, 0x123133c4u, 0x12774a80u, 0xe0e17726u },   // cr_arrow2 lvl 36
     { 5049, 4637, 5040, 4665, 24, 0, 24, 0, 18, 40, 0, -1, 5046, 4645, 2, 7, 1, 0x13b7229cu, 0x1225027cu, 0x8328be96u },   // skbowarrow3 lvl 18
+    // missiles.py 3000 20261206 --act3 --dump: Act 3's (Size 2's last field: their footprint on a foe).
+    { 4655, 4681, 4656, 4682, 20, 0, 20, 0, 20, 90, 0, -1, 0, 0, 0, 90, 0, 0x126b27e0u, 0x128527e0u, 0xd633b0b5u },   // blowgun lvl 20
+    { 4693, 4693, 4695, 4692, 5, 0, 5, 0, 11, 24, 0, -1, 0, 0, 0, 24, 0, 0x125a89d0u, 0x12530028u, 0x0bcf0a0eu, 2 },   // mummyex lvl 11
+    { 4920, 4750, 4921, 4749, 5, 0, 5, 0, 15, 24, 0, -1, 0, 0, 0, 24, 0, 0x133c7a20u, 0x128a85e0u, 0xeaac9ebdu, 2 },   // mummy1 lvl 15
+    { 4927, 4643, 4900, 4671, 39, 10, 9, -10, 10, 40, 0, -1, 0, 0, 0, 40, 0, 0x132ad9dcu, 0x1238fe44u, 0x277afeabu },   // random lvl 10
+    { 4669, 4624, 4666, 4609, 12, 0, 12, 0, 28, 30, 0, -1, 0, 0, 0, 30, 0, 0x123a3dbeu, 0x11fff244u, 0x4f09c884u },   // frogpois lvl 28
+    { 4805, 4764, 4782, 4752, 6, 0, 6, 0, 5, 50, 0, -1, 4803, 4764, 2, 3, 1, 0x12c4c05du, 0x129c1c70u, 0xe20be1f0u },   // trap cursed skull right lvl 5
+    { 5009, 4638, 5024, 4662, 32, 0, 32, 0, 38, 40, 0, -1, 5019, 4654, 3, 11, 1, 0x139a3698u, 0x122c82b0u, 0xc27f37acu, 2 },   // willowisplightningbolt lvl 38
+    { 4766, 4563, 4749, 4581, 5, 0, 5, 0, 18, 24, 0, -1, 0, 0, 0, 24, 0, 0x129aa7a0u, 0x11d79a78u, 0x0548f2a4u, 2 },   // mummy4 lvl 18
+    { 4684, 4611, 4680, 4614, 9, 0, 9, 0, 21, 50, 0, -1, 0, 0, 0, 50, 0, 0x123b9cf4u, 0x121021cau, 0x18cad366u },   // trap spike left lvl 21
+    { 4605, 4645, 4606, 4646, 6, 0, 6, 0, 39, 50, 0, -1, 0, 0, 0, 50, 0, 0x12077150u, 0x122f7150u, 0x097b1b25u },   // trap poison ball left lvl 39
+    { 4626, 4696, 4625, 4705, 9, 0, 9, 0, 34, 50, 0, -1, 4623, 4699, 2, 50, 0, 0x12103160u, 0x126d76feu, 0x429bd5f8u },   // trap spike right lvl 34
+    { 5016, 4677, 5017, 4678, 5, 0, 5, 0, 1, 24, 0, -1, 5018, 4677, 2, 4, 1, 0x139929b0u, 0x124629b0u, 0x31402d43u, 2 },   // mummy4 lvl 1
+    { 4920, 4633, 4921, 4629, 32, 0, 32, 0, 31, 40, 0, -1, 4921, 4632, 3, 1, 1, 0x1338db08u, 0x12180af8u, 0xa95b651du, 2 },   // willowisplightningbolt2 lvl 31
+    { 4691, 4700, 4686, 4692, 32, 0, 32, 0, 25, 40, 0, -1, 0, 0, 0, 40, 0, 0x1233d0c0u, 0x12298d80u, 0x293006d4u, 2 },   // willowisplightningbolt lvl 25
+    { 4678, 4708, 4707, 4718, 12, 0, 12, 0, 18, 40, 0, -1, 0, 0, 0, 40, 0, 0x125bced8u, 0x126bb668u, 0x69a3c4d7u },   // tentaclegoo lvl 18
+    { 4916, 4578, 4915, 4575, 20, 0, 20, 0, 3, 15, 0, -1, 0, 0, 0, 15, 0, 0x133015bau, 0x11d526d0u, 0x98363760u },   // highpriestlightning lvl 3
+    { 4654, 4772, 4664, 4768, 15, 0, 15, 0, 2, 40, 0, -1, 4653, 4769, 2, 40, 0, 0x1248aae8u, 0x129a3348u, 0xa6411e63u },   // frogfire lvl 2
+    { 4764, 4766, 4760, 4763, 6, 0, 6, 0, 36, 50, 0, -1, 4760, 4764, 2, 12, 1, 0x1299cc50u, 0x129c7a8cu, 0x755c7a0au },   // trap poison ball left lvl 36
+    { 4812, 4746, 4826, 4766, 5, 0, 5, 0, 29, 24, 0, -1, 4813, 4745, 2, 4, 1, 0x12cd08a4u, 0x128b4538u, 0x47d324b7u, 2 },   // mummy1 lvl 29
+    { 4981, 4591, 4984, 4589, 5, 0, 5, 0, 35, 24, 0, -1, 4983, 4590, 2, 3, 1, 0x1376161eu, 0x11ef1cb8u, 0xb6a662efu, 2 },   // mummyex lvl 35
+    { 4613, 4622, 4609, 4629, 6, 0, 6, 0, 31, 50, 0, -1, 4615, 4622, 2, 50, 0, 0x11fe909cu, 0x121abb72u, 0xf4ddcc8au },   // trap cursed skull right lvl 31
+    { 4684, 4551, 4689, 4561, 33, 7, 24, -124, 3, 40, 0, -1, 4690, 4560, 2, 7, 1, 0x12516a5cu, 0x11d168c4u, 0xed2aa969u },   // random lvl 3
+    { 5030, 4738, 5050, 4764, 20, 0, 20, 0, 37, 90, 0, -1, 5038, 4749, 2, 14, 1, 0x13ae774cu, 0x128cee1eu, 0x2b87667eu },   // blowgun lvl 37
+    { 4669, 4566, 4670, 4567, 32, 0, 32, 0, 19, 40, 0, -1, 0, 0, 0, 40, 0, 0x1267ec00u, 0x1200ec00u, 0x2cd5b2f4u, 2 },   // willowisplightningbolt2 lvl 19
+    { 4634, 4634, 4626, 4631, 15, 0, 15, 0, 4, 40, 0, -1, 4626, 4632, 2, 10, 1, 0x1213e808u, 0x12180f82u, 0xe0fb7c79u },   // frogfire lvl 4
+    { 4654, 4643, 4650, 4652, 12, 0, 12, 0, 15, 30, 0, -1, 4651, 4649, 2, 11, 1, 0x122c0124u, 0x12292909u, 0x36297ef0u },   // frogpois lvl 15
+    { 4698, 4762, 4706, 4763, 12, 0, 12, 0, 5, 40, 0, -1, 4703, 4763, 2, 8, 1, 0x125ef7d8u, 0x129b0700u, 0xd7c81390u },   // tentaclegoo lvl 5
+    { 4726, 4653, 4724, 4650, 9, 0, 9, 0, 8, 50, 0, -1, 4724, 4652, 2, 3, 1, 0x1275cd4du, 0x122c71cau, 0xa04dffc7u },   // trap spike left lvl 8
+    { 5029, 4608, 5029, 4598, 20, 0, 20, 0, 25, 15, 0, -1, 5030, 4607, 2, 1, 1, 0x13a58000u, 0x11ff9000u, 0xb33e3669u },   // highpriestlightning lvl 25
+    { 5015, 4698, 5016, 4698, 9, 0, 9, 0, 25, 50, 0, -1, 5018, 4697, 3, 4, 1, 0x13993000u, 0x125a8000u, 0x2c36fadfu },   // trap spike right lvl 25
     };
     for (const auto& test_case : kCases) {
         auto flight = MissileFlight::launch(test_case.from_x, test_case.from_y, test_case.to_x, test_case.to_y,
@@ -107,7 +138,7 @@ static void missile_flights() {
                 for (int shift = 0; shift < 32; shift += 8) hash = (hash ^ ((value >> shift) & 0xffu)) * 0x01000193u;
             if (!flying || --left < 1) break;
             if (left > test_case.range - test_case.activate || test_case.foe_size == 0) continue;
-            if (std::ranges::any_of(flight.crossed, [&](const auto& spot) { return missile_touches(spot.first, spot.second, test_case.foe_x, test_case.foe_y, test_case.foe_size); })) {
+            if (std::ranges::any_of(flight.crossed, [&](const auto& spot) { return missile_touches(spot.first, spot.second, test_case.foe_x, test_case.foe_y, test_case.foe_size, test_case.missile_size); })) {
                 struck = 1;
                 break;
             }
@@ -126,6 +157,9 @@ static void missile_flights() {
     assert(missile_touches(2, 0, 0, 0, 2, 2) && missile_touches(1, 1, 0, 0, 2, 2) && !missile_touches(2, 1, 0, 0, 2, 2));
     assert(missile_touches(2, 1, 0, 0, 3, 2) && missile_touches(1, 2, 0, 0, 2, 3) && !missile_touches(2, 2, 0, 0, 3, 2));
     assert(missile_touches(2, 2, 0, 0, 3, 3) && !missile_touches(3, 0, 0, 0, 3, 3) && !missile_touches(0, 0, 0, 0, 1, 0));
+    // FUN_0064d9b0's wall test by missile Size: 1 the subtile, 2 the plus (missiles.py --act3: mummy1..4, the wisps' bolts), 3 the 3x3.
+    assert(missile_wall_cells(1).size() == 1 && missile_wall_cells(0).size() == 1 && missile_wall_cells(2).size() == 5 && missile_wall_cells(3).size() == 9);
+    assert(std::ranges::contains(missile_wall_cells(2), std::pair{ 0, -1 }) && !std::ranges::contains(missile_wall_cells(2), std::pair{ 1, 1 }));
     // A wall: the step that reaches it ends the flight at the centre of the
     // last free point (FUN_00650150), not of the step's end.
     auto flight = MissileFlight::launch(100, 100, 120, 100, missile_velocity(24, 0, 1), 24 << 8, 0);

@@ -757,7 +757,14 @@ pet is dead.
   `missiles_update` keeps none. Four 1.14d rows set one: bonespirit and
   monbonespirit (Zoffset -30), skmageltng (Yoffset -10), succubusmiss
   (Yoffset -15); d2d's draw (world_view.cpp) doesn't shift them yet.
-- Not yet: stat 87's velocity %, Size 2/3 missiles, flag 0x400's distance
+- Size: a missile's path has flag 0x40000, so its wall test (FUN_0064ff90 ->
+  FUN_0064ed20) reads FUN_0064d9b0 by the path's +0x44, the row's Size: 0 / 1
+  the subtile, 2 the plus, 3 a rect (FUN_0064d4a0). `rules::missile_wall_cells`;
+  `tools/emu/missiles.py --act3` flies Size 2's rows (mummy1..4, mummyex, the
+  wisps' bolts) with no difference in 3,000 flights. Size 3 is read as the 3x3,
+  and baal inferno, the one Size 3 row that flies, stops a subtile sooner in
+  41 of 600 flights: not traced (FUN_0064ceb0's split across rooms).
+- Not yet: stat 87's velocity %, flag 0x400's distance
   (FUN_006417f0), standing missiles
   (srvdofunc 1 never strikes at velocity 0; d2d's keep a 0.4-cell test),
   rooms not yet up (game.exe skips them).
