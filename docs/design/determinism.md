@@ -25,40 +25,39 @@ seeds, and the World's rng). The second run:
 The World takes time only through `World::tick(orders, now, last)`, and
 reads no clock of its own.
 
-## The one game-visible clock: the session's mapping
+## The one game-visible clock: the session's game clock
 
 game.exe's game time is its frame count: one frame (`FUN_0052d870`)
 adds one to the game's counter (`+0xa8`). The server loop (`FUN_0052fc20`)
 runs a frame once 40 ms of wall time have passed and catches up at most
 one frame (network.md "The server loop"). In a local game the game menu
-stops the server's frames (`FUN_0044efa0`, `apps/d2d/session/walk.cpp`). In
-both cases wall time that passes without frames is not game time.
+stops the server's frames (`FUN_0044efa0`). In both cases wall time that
+passes without frames is not game time.
 
-d2d's session (`apps/d2d/session/walk.cpp`, `ClientSession::walk`) ticks
-the World every 40 ms of wall time, but its World clock (`world_ms`) is
-wall time, not the tick count:
+The session plays by a game clock (`apps/d2d/session/game_clock.hpp`,
+`GameClock`), not by the wall's:
 
-- after a stall of more than a second, `world_ms` jumps to the wall clock
-  (`walk.cpp`, "Fixed ticks of kTickMs");
-- under the game menu, `world_ms = frame_ms` each frame, so the time the
-  menu is open passes for the World as soon as it ticks again;
-- a frame with more than five ticks due runs five, and the clock skips
-  the rest (the last line of `walk`).
+- under the game menu or the controls screen a local game's clock stands
+  still. A hosted game's goes on, since its joiners are playing;
+- after a stall of more than a second it moves one tick;
+- it never runs more than six ticks past the World's last tick, so the
+  five ticks a frame catches up (`ClientSession::walk`) always take it
+  within a tick of the World.
 
-So time the World never ticked through still counts against every timer
-the World keeps in milliseconds: a state's end, a missile's life, an
-object's next event, a quest's wait. A 10 s jump at tick 100 of the scenario
-above changes it (8 kills and 1 drop without it, 10 and 3 with; to see it,
-add 10000 to `now_ms` after tick 100 in the test's `play`). This is
-todo.md #57.
+`world_ms` moves only with ticks. Every timer the session keeps (the unit
+animations, the lights, the alerts, the cues, the speech and chat) runs
+on the game clock, so a unit under the game menu stands still, as game.exe's
+do. Only the menus and the gamepad cursor run on wall time, as does the
+audio, which keeps its own. In a joined game the host's game.exe keeps the
+time, so the clock follows the wall's there, and a frame with more than
+five ticks due still skips the rest.
 
-**The fix**, a change of its own: `world_ms` moves only with ticks, and the
-session keeps a separate wall-clock anchor for when the next tick is due
-and for the draw's blend between ticks. Everything the session compares
-with a World time then has to use the World's time and not `frame_ms`
-(about 180 uses in `apps/d2d/session/`: the unit animations, the lights,
-the alerts, the cues and the joined game's timers), so that a unit under
-the game menu stands still, as game.exe's do.
+Before, `world_ms` was wall time: a stall, the game menu or a long frame
+moved it on without ticks, so the World's millisecond timers (a state's
+end, a missile's life, an object's next event, a quest's wait) counted
+time game.exe never ran. A 10 s jump at tick 100 of the scenario above
+changed its outcome (8 kills and 1 drop without it, 10 and 3 with).
+`tests/test_game_clock.cpp` checks the clock.
 
 ## Every clock read, and what it times
 
@@ -68,7 +67,7 @@ input, or the transport; the World never sees it.
 
 | Where | What it times | Kind |
 |---|---|---|
-| `apps/d2d/main.cpp`, the frame's `now_ms` (`SDL_GetTicks() - start_ticks`) | the frame clock every screen draws by; the session ticks the World from it | game-visible through the session's mapping (above) |
+| `apps/d2d/main.cpp`, the frame's `now_ms` (`SDL_GetTicks() - start_ticks`) | the frame clock every screen draws by; the session's game clock is made from it | game-visible through the game clock (above) |
 | `apps/d2d/main.cpp`, `std::random_device` | the map seed, when `--seed` isn't given | game-visible on purpose: game.exe makes a new seed for each game too; `--seed` fixes it |
 | `apps/d2d/main.cpp`, `SDL_GetTicksNS` (frame start, elapsed) | the frame cap | presentation |
 | `apps/d2d/main.cpp`, the title's `SDL_GetTicks` | the title screen before the frame clock starts | presentation |

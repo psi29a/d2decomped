@@ -37,6 +37,7 @@
 #include "render/unit_slide.hpp"
 #include "render/world_view.hpp"
 #include "scene.hpp"
+#include "session/game_clock.hpp"
 #include "session/unit_filing.hpp"
 #include "skills/bar.hpp"
 #include "skills/pad.hpp"
@@ -365,7 +366,9 @@ struct ClientSession {
     NetGame::NpcQuest net_early_quest;    // the host's quest lines that came before d2d's menu opened
     std::uint32_t net_early_ms = 0;   // when net_early_quest came (world ms)
     bool press_on_ui = false;              // the held left button was pressed on the UI
-    std::uint32_t world_ms = 0;            // the World's clock: when it last ticked
+    std::uint32_t world_ms = 0;            // the World's clock: when it last ticked; it moves only with ticks
+    GameClock game_clock;                  // the clock the session plays by; World time, not the wall's
+    std::uint32_t wall_now_ms = 0;         // the frame's wall time, for what runs under the pause (the menus)
     float prev_x = 0, prev_y = 0;          // the player a tick before: the camera slides between the two
     d2d::rules::ScreenShake shake;
     d2d::rules::Rng shake_rng{ 666 };  // d2d seed; random offsets are not oracle-checked
@@ -859,7 +862,8 @@ struct ClientSession {
     // Esc with nothing open opens the game menu; its Exit saves and goes
     // back to the roster (screen).
     void update(std::vector<std::uint8_t>& framebuffer, const Mouse& frame_mouse, const std::vector<SDL_Keycode>& frame_keys,
-                Screen& screen, Audio& audio, std::uint32_t frame_ms, std::uint32_t last_ms);
+                Screen& screen, Audio& audio, std::uint32_t wall_ms, std::uint32_t wall_last_ms);
+    void advance_game_clock(std::uint32_t wall_ms, std::uint32_t wall_last_ms);
 
     // The monster / ground item under the cursor (hovered_npc -10 - i / -1000 - i), or -1.
     [[nodiscard]] int hovered_monster() const;
