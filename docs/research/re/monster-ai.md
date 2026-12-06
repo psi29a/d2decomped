@@ -184,6 +184,7 @@ There's no call for help. A monster wakes in only these ways:
 - **Range.** Outdoors (plain rooms and Outdoors presets) no sight is needed. Every monster whose think comes due with a player under its aidist (35 subtiles, about a screen) takes them.
 - **Its area.** In caves and the like, one that sees you sets its area's flag, and the next unaware one in that area to think takes you without sight.
 - **Its leader.** The Fallen's leader within 15 (aip1 %) and the Fallen Shaman (aip1 %) set their group charging. FUN_0058f730 hands command 1 to each minion, and FUN_0058ef40 to itself.
+- **The Fallen's dying scan.** FUN_005f02c0 (0x5f02fd..0x5f03d6) walks its own room's near list (FUN_00620bb0, FUN_00619790) and, in each room, reads only the four ids at room +0x38..+0x44: the units last to start dying there (DT's start FUN_005a6ff0 puts the id on the ring, FUN_0061afa0, +0x14 the next slot modulo 4). One still a unit (FUN_00552f60), in mode 0 and within 15 (FUN_005dc530) makes it flee. A fifth death in a room takes the first off. d2d: `Monster::death_seq` (stamped by `set_mode`), the scan before `mon_think` (`test_fallen_dying_ring`).
 - **Being hit doesn't make it aware.** Flag 8 is set only by a found target. A monster that got hit and found nobody wanders 5 (above).
 
 So when an Act 1 Fallen stands still at 7 tiles, it isn't because it can't see you. Its think only walks in from aip2 (10 subtiles) unless it got hit or was rallied.
