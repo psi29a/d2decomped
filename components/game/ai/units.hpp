@@ -273,6 +273,7 @@ struct Monster {
     // FUN_005a6290); a charge's run 0x14 (FUN_005cf6b0). Other moves keep it.
     int path_steps = 5;
     int chase = -1;
+    std::uint64_t death_seq = 0;   // the order it started dying in, 0 never: its room's ring of four (FUN_0061afa0)
     int searched = -1;                        // its last think's search pick (a foe index, -1 none): a revived pet's target
     bool corpse_used = false;                 // raised (Raise Skeleton): its corpse is gone
     // An item's reanimate rolled on its kill (FUN_005c09e0): the MonStats row it rises as at its death's end, and

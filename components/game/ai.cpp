@@ -339,10 +339,41 @@ std::vector<Monster> spawn_monsters(const GameData& game_data, std::span<const d
     return out;
 }
 
+// The Fallen's dying scan (FUN_005f02c0 0x5f02fd..0x5f03d6): in each room of its own room's near list
+// (FUN_00620bb0, FUN_00619790), the four units last to start dying there (the ring at room +0x38, FUN_0061afa0),
+// one still in DT within 15 (FUN_005dc530). A dying unit stays where it fell, so its room is where it is.
+// ponytail: the pack is the level's monsters, so rooms of other levels in the near list, pets' and the merc's
+// deaths (type-1 units on the ring in game.exe) and a raised unit's second death (a second slot) aren't counted;
+// a unit gone from the pack leaves the ring in game.exe, here the next one back takes its place.
+bool dying_near(const GameData& game_data, const Level& level, std::span<const Monster> pack, const Monster& monster) {
+    const int x = subtile(monster.unit.x), y = subtile(monster.unit.y);
+    for (const auto& [room_level, room] : near_rooms(game_data, level, monster.unit.x, monster.unit.y)) {
+        if (room_level != &level) continue;
+        std::array<const Monster*, 4> ring{};
+        for (const auto& other : pack) {
+            if (other.death_seq == 0 || room_of(level, other.unit.x, other.unit.y) != room) continue;
+            const auto* newer = &other;
+            for (auto& slot : ring) {
+                if (!slot || newer->death_seq > slot->death_seq) std::swap(slot, newer);
+                if (!newer) break;
+            }
+        }
+        for (const Monster* last : ring)
+            if (last && last != &monster && last->mode == "DT" && d2d::rules::ai_distance(subtile(last->unit.x) - x, subtile(last->unit.y) - y) < 15) return true;
+    }
+    return false;
+}
+
+namespace {
+std::uint64_t deaths_started = 0;   // the death mode's starts, in order (Monster::death_seq)
+}  // namespace
+
 // FUN_005a68e0's mode change; into death of a Reanimated Horde, MonUMod 34's hook 1 (FUN_005a3840) queues its
 // event 7 (`rise_at`) here, so a death between two Fight::boss_events passes still queues it.
 void set_mode(const GameData& game_data, Monster& monster, std::string_view mode, std::uint32_t now_ms) {
     const bool into_death = mode == "DT" && monster.mode != "DT";
+    // DT's start (FUN_005a6ff0) puts the unit's id on its room's ring of four (FUN_0061afa0, 0x5a7042..0x5a704d).
+    if (into_death) monster.death_seq = ++deaths_started;
     // FUN_005a68e0: a last command 0x13 or over loses 0x10 and the new one is dropped: a hit's 0x13
     // is 3 (GH), so it reads as got hit through one more mode.
     if (monster.left_mode == "hit") monster.left_mode = "GH";
@@ -1461,14 +1492,10 @@ bool think(const GameData& game_data, const Level& level, Monster& monster, std:
     input.got_hit = monster.got_hit();
     input.life_pct = int(std::int64_t(monster.hit_points) * 100 / std::max(monster.stats.hit_points, 1));   // FUN_00621f20
     for (std::size_t skill = 0; skill < 3; ++skill) input.skill[skill] = !type_info.skill[skill].empty();
-    // A unit in DT within 15 (FUN_005dc530: the Fallen's), its lead.
     bool rally = false;
     input.command = &monster.ai_command; input.rally = &rally;
     input.leader = !pack.empty() && monster.leader == int(self);
-    for (std::size_t i = 0; i < pack.size(); ++i) {
-        const auto& other = pack[i];
-        if (i != self && other.mode == "DT" && d2d::rules::ai_distance(subtile(other.unit.x) - x, subtile(other.unit.y) - y) < 15) input.dying = true;
-    }
+    input.dying = dying_near(game_data, level, pack, monster);
     // The frame (a nest's init takes it at its first think), the spot its
     // young come out on spawnx / spawny off (FUN_005fd350 tests crownest's only).
     input.frame = frame; input.state2 = &monster.ai_state2;
