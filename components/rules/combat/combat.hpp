@@ -148,7 +148,8 @@ int attack_speed(int rate, int ias, int wsm, int sias = 0);
 // `start` and plays `speed` / 256 frames a tick.
 int frame_tick(int frame, int start, int speed);
 // A monster's mode from frame 0 at `rate`: the tick its end comes on, and its action's (the AnimData
-// event frame `action`; nullopt with none, or when it would come on the end's tick or later).
+// event frame `action`; nullopt with none, or when it would come on the unfloored end tick,
+// frame_tick(frames, 0, rate), or later: one tick before mode_end_tick's floor of 2 at most).
 int mode_end_tick(int frames, int rate);
 std::optional<int> mode_action_tick(int action, int frames, int rate);
 
