@@ -1694,7 +1694,12 @@ hooked: `tools/emu/skills_combat_helpers.py`. No d2d comparison.
   (level - 1) x Param4 frames (FUN_0059fa30: 0x8000 takes the Range from
   the create struct). The fire burns its own row (meteorfire: EMin <<
   HitShift a frame, + Inferno x 3 %, FUN_0064b100).
-- **Do 24** (FUN_005c9ea0, Fire Wall): from the target point two
+- **Do 24** (FUN_005c9ea0, Fire Wall): its target point taken as it
+  fires: the target unit's spot then (FUN_00553540, FUN_0045adf0 /
+  FUN_0045ae20, 0x5c9f01..0x5c9f1f), else the path's target point
+  (FUN_00648a00 / FUN_00648a10); none at a point in town (FUN_00463740,
+  FUN_0061ab00). d2d: `monster_update`'s `wall_x` / `wall_y`
+  (`test_firewall_point`). From that point two
   srvmissilea makers out across the caster's line, srvmissileb on the
   point (FUN_0059fa30 flags 0x21: maker 1 aims at the point plus
   (-(caster y - point y), caster x - point x), maker 2 at the point minus
