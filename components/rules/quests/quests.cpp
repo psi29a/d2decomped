@@ -49,6 +49,27 @@ void set(QuestBits& quest_bits, int quest, int bit, bool set) {
     byte = std::uint8_t(set ? byte | mask : byte & ~mask);
 }
 
+// A record's player list (act1-end.md: 32 u32 ids, a u16 count at +0x80),
+// ECX the list and EDX the id. FUN_00545200 adds only below 32 (`cmp si,
+// 0x20` at 0x545208) and skips an id already there; FUN_00545240 copies the
+// last id into the dropped one's place (0x54526f) and answers 1, 0 when it
+// isn't there. FUN_00545290 and FUN_005452c0 (the record's +0x1c list,
+// count at +0x9c) are `has`, FUN_00545300 `clear`. tools/emu/quest_players.py.
+void Players::add(int player) {
+    if (count >= kMax || has(player)) return;
+    ids[std::size_t(count)] = player;
+    ++count;
+}
+
+void Players::remove(int player) {
+    for (int index = 0; index < count; ++index) {
+        if (ids[std::size_t(index)] != player) continue;
+        ids[std::size_t(index)] = ids[std::size_t(count - 1)];
+        --count;
+        return;
+    }
+}
+
 }
 }
 

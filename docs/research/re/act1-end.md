@@ -484,7 +484,7 @@ The data block (+0x18) is allocated at L0x345. Its fields:
 | +0x194 | Andariel dead |
 | +0x195 | Cain talk pending |
 
-Each player-id list is 32 u32 ids plus a u16 count at +0x80. The lists are handled by FUN_00545200 (add), FUN_00545240 (remove), FUN_00545290 (contains) and FUN_00545300 (clear). Init clears all three lists and zeroes +0x18c..+0x195.
+Each player-id list is 32 u32 ids plus a u16 count at +0x80. The lists are handled by FUN_00545200 (add), FUN_00545240 (remove), FUN_00545290 (contains) and FUN_00545300 (clear). Add takes no id once the count is 0x20 (`cmp si, 0x20` at 0x545208) and skips one already there; remove copies the last id into the dropped one's place (0x54526f), so the order changes (`tools/emu/quest_players.py`, d2d's `quest::Players`). Init clears all three lists and zeroes +0x18c..+0x195.
 
 ### Flag bits (quest 6)
 
