@@ -3,7 +3,7 @@
 frame (its srvdofunc 1, FUN_005ae1f0 -> FUN_00554ca0 -> FUN_00650840),
 against a line-for-line copy of components/rules/combat/missiles.hpp.
 
-    uv run python missiles.py [cases] [seed] [--dump] [--break]
+    uv run python missiles.py [cases] [seed] [--act1] [--dump] [--break]
 
 A Blood Moor game (monsters.py's), every room up. Each case puts a Quill
 Rat at a random free subtile as the shooter and fires a missile from it at
@@ -35,6 +35,12 @@ TRY = ((5, 4, 6), (4, 5, 6), (4, 3, 5), (4, 3, 2), (3, 4, 2), (6, 5, 4), (5, 4, 
        (7, 0, 6), (0, 7, 6), (0, 1, 7), (0, 1, 2), (1, 0, 2))                        # DAT_006f1518
 WIGGLE = [(-1, 0, 1)[i % 3] for i in range(31)] + [1]                                 # FUN_0067a240's local table
 ROWS = {"arrow": 0, "spike1": 7, "spike5": 11, "shafire1": 22, "chargedbolt": 56, "firebolt": 58, "icebolt": 59, "andypoisonbolt": 203}
+# --act1: Act 1's shooters instead (Missiles.txt rows): the Corrupt Archers', the Skeleton Archers', the Bigheads', the Quill
+# Rats', the Skeleton Mages', the Fallen Shamans' and the Vampire's fire ball.
+if "--act1" in sys.argv:
+    ROWS = {"bighead1": 2, "bighead4": 5, "spike1": 7, "spike4": 10, "cr_arrow1": 13, "cr_arrow2": 14, "cr_arrow3": 15, "cr_arrow4": 16,
+            "shafire1": 22, "shafire3": 24, "skmage1": 125, "skmage2": 126, "skmage3": 127, "skmage4": 128, "vampirefireball": 129,
+            "skbowarrow1": 196, "skbowarrow2": 197, "skbowarrow3": 198}
 
 
 def s32(v):
