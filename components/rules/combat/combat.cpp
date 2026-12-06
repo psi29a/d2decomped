@@ -296,6 +296,20 @@ int frame_tick(int frame, int start, int speed) {
     return std::max(1, (256 * (frame - start) + speed - 1) / speed);
 }
 
+// FUN_005539b0 walks the position at rate / 256 frames a tick: the end (type 1) is filed at least 2
+// ticks on, the action (type 0) only on a tick before the end's unfloored one
+// (tools/emu/mode_end.py, tests/mode_end_cases.inc).
+int mode_end_tick(int frames, int rate) {
+    return std::max(2, frame_tick(frames, 0, std::max(rate, 1)));
+}
+
+std::optional<int> mode_action_tick(int action, int frames, int rate) {
+    if (action < 0) return std::nullopt;
+    const int tick = frame_tick(action, 0, std::max(rate, 1));
+    if (tick >= frame_tick(frames, 0, std::max(rate, 1))) return std::nullopt;
+    return tick;
+}
+
 int attack_ticks(int frames, int rate, int ias, int wsm, int sias, int start) {
     return frame_tick(frames, start, attack_speed(rate, ias, wsm, sias));
 }
