@@ -620,7 +620,7 @@ struct Foe {
             blows.push_back(blow);
             mana_burn += taken.mana_drain_fine;
             stamina_drain += taken.stamina_drain_fine;
-            stun_ticks = std::max(stun_ticks, taken.stun_ticks);
+            if (taken.stun_ticks > 0) stun_ticks = taken.stun_ticks;   // FUN_0057aae0 sets a new length each record: the last one stands
         }
         damage += taken.damage; frac += taken.frac; physical += taken.physical; elemental += taken.elemental;
         crush_fine += taken.crush_fine;
