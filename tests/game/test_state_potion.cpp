@@ -30,7 +30,7 @@ using namespace d2d::game;
 int main() try {
     using namespace d2d::d2s;
     d2d::test::TestData test;
-    for (const auto& name : { "poison", "regenpotion" }) test.state(name);
+    for (const auto& name : { "poison", "regenpotion", "staminapot" }) test.state(name);
     for (int row = 0; auto& [name, info] : test.data.states) info.row = row++;
 
     // The compiler's item names: maxhp (7), velocitypercent (67) and a stat no unit has.
@@ -110,6 +110,17 @@ int main() try {
     assert(hero.potion_states.size() == 1 && hero.potion_states[0].stats == five);
     std::printf("OK: the calcs read the drinker without the states it ends\n");
 
+    // A pSpell 6 staminapot: the stamina bar blue while it lasts.
+    test.data.rules.potions.emplace("svx", d2d::rules::Tables::Potion{ 0, 0, 100 });
+    auto& stamina = test.data.state_spells["svx"];
+    stamina.state = "staminapot";
+    stamina.length = compile("100");
+    world.fight.potion("svx", kNow + 500 * 40);
+    world.now = kNow + 550 * 40;
+    assert(world.view().stamina_blue);
+    world.now = kNow + 700 * 40;
+    assert(!world.view().stamina_blue);
+    std::printf("OK: a pSpell 6 staminapot turns the stamina bar blue\n");
     return 0;
 } catch (const std::exception& error) {
     std::fprintf(stderr, "test_state_potion: %s\n", error.what());

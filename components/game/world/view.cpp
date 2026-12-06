@@ -62,7 +62,8 @@ auto World::view() const -> View {
         view.poisoned = std::ranges::any_of(actor->regen, [](const Fight::Regen& regen_entry) { return regen_entry.poison; });
         view.chilled = fight.chill_rate(now) != 0;
         view.stamina_shrine = now < actor->boost.until && shrine_code(actor->boost.shrine) == 14;   // 14: the stamina shrine (state 0x88)
-        view.stamina_blue = now < actor->stamina_pot.until || view.stamina_shrine;
+        view.stamina_blue = now < actor->stamina_pot.until || view.stamina_shrine
+                         || std::ranges::any_of(actor->potion_states, [&](const Fight::PotionState& state) { return state.state == "staminapot" && now < state.until; });   // a pSpell 6 potion's
         view.uninterruptable = fight.uninterruptable();
         // The globes' preview: the client's stat 0x4a / 0x1a, S->C 0x18's
         // percents as last sent (life_update_frame) plus the gear's regen,
