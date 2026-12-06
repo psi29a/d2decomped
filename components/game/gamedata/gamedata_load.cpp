@@ -1690,10 +1690,13 @@ void load_tables(GameData& game_data, const d2d::mpq::Stack& mpqs) {
             for (const auto& set_item : game_data.rules.sets)
                 if (set_item.set >= 0 && std::size_t(set_item.set) < game_data.rules.set_bonuses.size()) ++game_data.rules.set_bonuses[std::size_t(set_item.set)].pieces;
         }
-        game_data.rules.rare_prefixes = int(keys("RarePrefix", "name", false).size());
-        game_data.rules.rare_suffixes = int(keys("RareSuffix", "name", false).size());
+        // Every row, "Expansion" and blank ones too, as item_names.rare_pre /
+        // rare_suf: a rolled ID names the row the hover shows (FUN_00633f40's one list).
+        game_data.rules.rare_prefixes = int(keys("RarePrefix", "name", true).size());
+        game_data.rules.rare_suffixes = int(keys("RareSuffix", "name", true).size());
         for (const auto& [file_name, names] : { std::pair{ "RarePrefix", &game_data.rules.rare_prefix_names }, std::pair{ "RareSuffix", &game_data.rules.rare_suffix_names } })
-            if (const auto table = txt(file_name); table.size() > 0)
+            if (const auto bytes = mpqs.try_read(std::string(R"(data\global\excel\)") + file_name + ".txt")) {
+                const d2d::txt::Table table(*bytes, true);
                 for (std::size_t row = 0; row < table.size(); ++row) {
                     auto& name = names->emplace_back();
                     for (int index = 1; index <= 7; ++index)
@@ -1701,6 +1704,7 @@ void load_tables(GameData& game_data, const d2d::mpq::Stack& mpqs) {
                     for (int index = 1; index <= 4; ++index)
                         if (const std::string code(table.get(row, ("etype" + std::to_string(index)).c_str())); !code.empty()) name.etypes.push_back(code);
                 }
+            }
         game_data.rules.gamble = keys("gamble", "code", false);
         if (const auto hireling_table = txt("hireling"); hireling_table.size() > 0)
             for (std::size_t row = 0; row < hireling_table.size(); ++row) {
