@@ -70,8 +70,9 @@ std::string tal(const fs::path& data_dir, const fs::path& patch, bool direct) {
     assert(data);
     load_game_tables(*data, data->mpqs);
     // Another thread's handles (reopen) read the same layers.
+    const auto first = data->mpqs.try_read(kGems);
     const auto again = data->mpqs.reopen().try_read(kGems);
-    assert(again && *again == *data->mpqs.try_read(kGems));
+    assert(first && again && *again == *first);
     return data->gem_letters["r07"];
 }
 
