@@ -1796,6 +1796,7 @@ bool think(const GameData& game_data, const Level& level, Monster& monster, std:
         case MonAct::point:                                        // FUN_005dead0(Sk1mode, Skill1, no unit, x, y)
             ctx.use(type_info.sk_mode[0], skill_id(game_data, type_info.skill[0]));
             monster.skill_x = act.x; monster.skill_y = act.y;
+            monster.chase = -1;                                    // no unit on the path: its do reads the point (FUN_00553540 null)
             if (act.x != x || act.y != y) turn_to(unit, act.x, act.y);   // FUN_00621c00 only off its own subtile
             return true;
         case MonAct::fly: ctx.walk_to(act.x - x, act.y - y, false); return true;   // FUN_005de440: to the point (mode n: the Vulture's S1)
@@ -2017,10 +2018,11 @@ bool think(const GameData& game_data, const Level& level, Monster& monster, std:
     return acted;
 }
 
-// The Countess's firewall at (skill_x, skill_y) subtiles (srvdofunc 24,
-// FUN_005c9ea0, flags 0x21 / 1): a countessfirewallmaker each way across
-// the line from her, the countessfirewall on the point, at her skill level.
-void countess_firewall(const GameData& game_data, const Monster& monster, std::uint32_t now_ms, std::vector<Missile>& missiles,
+// The Countess's firewall at (at_x, at_y) subtiles (srvdofunc 24, FUN_005c9ea0, flags 0x21 / 1): a
+// countessfirewallmaker each way across the line from her, the countessfirewall on the point, at her skill level.
+// The point is taken as it fires: her target unit's spot now (FUN_00553540, then FUN_0045adf0 / FUN_0045ae20,
+// 0x5c9f01..0x5c9f1f), else her path's target point (FUN_00648a00 / FUN_00648a10): the caller's.
+void countess_firewall(const GameData& game_data, const Monster& monster, int at_x, int at_y, std::uint32_t now_ms, std::vector<Missile>& missiles,
                        const std::string& maker_name = "countessfirewallmaker") {
     const auto maker = game_data.missiles.find(maker_name);
     if (maker == game_data.missiles.end()) return;
@@ -2028,7 +2030,7 @@ void countess_firewall(const GameData& game_data, const Monster& monster, std::u
     if (fire == game_data.missiles.end()) return;
     const int lvl = skill_level(game_data, monster, monster.skill);
     const auto& fire_info = fire->second;
-    const float x = (float(monster.skill_x) + 0.5f) / 5, y = (float(monster.skill_y) + 0.5f) / 5;
+    const float x = (float(at_x) + 0.5f) / 5, y = (float(at_y) + 0.5f) / 5;
     const float across_x = -(monster.unit.y - y), across_y = monster.unit.x - x, length = std::max(std::hypot(across_x, across_y), 0.01f);
     const float speed = missile_speed(d2d::rules::missile_velocity(maker->second.vel, maker->second.vel_lev, lvl, slow_missiles_pct(game_data, monster, maker->second, now_ms)));
     Missile burner{ &fire_info, x, y, 0, 0, 0, now_ms, now_ms + std::uint32_t(std::max(fire_info.range + fire_info.lev_range * lvl, 1)) * 40, monster.stats };
@@ -2334,6 +2336,10 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
         return false;
     }
     const float dx = foe.x - unit.x, dy = foe.y - unit.y, dist = std::hypot(dx, dy);
+    // A fire wall's point as it fires (FUN_005c9ea0): its target unit's spot now (FUN_00553540: the unit its mode was
+    // set against, dead or not), else the cast's own point (the path's, FUN_00648a00 / FUN_00648a10).
+    const Foe* walled = monster.chase >= 0 && std::size_t(monster.chase) < foes.size() ? &foes[std::size_t(monster.chase)] : nullptr;
+    const int wall_x = walled ? subtile(walled->x) : monster.skill_x, wall_y = walled ? subtile(walled->y) : monster.skill_y;
     const auto miss = type_info.miss_a2.empty() ? game_data.missiles.end() : game_data.missiles.find(type_info.miss_a2);
     // Andariel's spray (AndrialSpray: srvstfunc 46 FUN_005cb4d0 keeps where
     // the target stood, srvdofunc 88 FUN_005cb580 fires): SC frames 4..12
@@ -2621,7 +2627,7 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
             } else if (monster.skill == d2d::rules::kAndyPoisonBolt) {                     // FUN_0056ecb0: one andypoisonbolt at the target
                 andariel_missile(game_data, monster, "andypoisonbolt", dx, dy, now_ms, missiles, skill_level(game_data, monster, d2d::rules::kAndyPoisonBolt));
             } else if (monster.skill >= 0 && monster.skill == skill_id(game_data, "CountessFirewall")) {
-                countess_firewall(game_data, monster, now_ms, missiles);
+                countess_firewall(game_data, monster, wall_x, wall_y, now_ms, missiles);
             } else if (const int fireball = skill_id(game_data, "VampireFireball"); monster.skill >= 0 && (monster.skill == fireball || monster.skill == skill_id(game_data, "VampireMissile"))) {
                 // srvmissile vampirefireball / firehead at the target.
                 andariel_missile(game_data, monster, monster.skill == fireball ? "vampirefireball" : "firehead", dx, dy, now_ms, missiles, skill_level(game_data, monster, monster.skill));
@@ -2745,7 +2751,7 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
                         if (missiles.size() > had) { missiles.back().dies = now_ms + std::uint32_t(std::max(reach, 1)) * 40; missiles.back().aim_at = offset_target(unit.x, unit.y, aim_x, aim_y); }
                     }
                 } else if (cast->srvdofunc == ServerDoFunction::kMissileWall) {
-                    countess_firewall(game_data, monster, now_ms, missiles, cast->srvmissilea);
+                    countess_firewall(game_data, monster, wall_x, wall_y, now_ms, missiles, cast->srvmissilea);
                 } else if (cast->srvdofunc == ServerDoFunction::kScatteredBolts) {
                     // FUN_005c9300: calc1 of its srvmissilea (FUN_00646ca0) at the target, each
                     // wandering by its index (FUN_005c9290), as the player's Charged Bolt.
