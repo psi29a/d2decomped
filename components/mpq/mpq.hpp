@@ -112,7 +112,12 @@ public:
         for (auto entry = std::filesystem::recursive_directory_iterator(root, error);
              !error && entry != std::filesystem::recursive_directory_iterator(); entry.increment(error)) {
             std::error_code kind;
-            if (!entry->is_regular_file(kind)) continue;
+            if (!entry->is_regular_file(kind)) {
+                // A dangling link has nothing to read; any other failure would hide a mod's file behind its MPQ copy.
+                if (kind && kind != std::errc::no_such_file_or_directory)
+                    throw std::runtime_error("can't read " + entry->path().string() + ": " + kind.message());
+                continue;
+            }
             const auto relative = entry->path().lexically_relative(root).generic_u8string();
             archive.loose_.emplace(key(std::string_view(reinterpret_cast<const char*>(relative.data()), relative.size())), entry->path());
         }
