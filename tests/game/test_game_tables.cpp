@@ -357,6 +357,16 @@ int main() try {
         assert(d2d::game::required_level(*data, bow) < 30);
         std::printf("OK: the class automod's levelreq in magic and rare items' required level\n");
     }
+    {
+        // The rare name rolls count the rows the hover names (FUN_00633f40's one
+        // list, RareSuffix then RarePrefix): 1.14d's 155 suffixes put a first
+        // name at 156 and up.
+        const auto& rules = data->rules;
+        assert(std::size_t(rules.rare_suffixes) == data->item_names.rare_suf.size() && rules.rare_suffix_names.size() == data->item_names.rare_suf.size());
+        assert(std::size_t(rules.rare_prefixes) == data->item_names.rare_pre.size() && rules.rare_prefix_names.size() == data->item_names.rare_pre.size());
+        assert(!data->patched || rules.rare_suffixes == 155);
+        std::printf("OK: the rare name rolls and the hover count the same rows\n");
+    }
     if (data->patched) {   // ROP (H)'s "Annihilus" is a unique by name (FUN_00654440): flag 1, its row, the small charm.
         const auto& rop = data->rules.treasure.at("ROP (H)");
         const auto entry = std::ranges::find(rop.items, std::string("cm1"), &std::pair<std::string, int>::first);
