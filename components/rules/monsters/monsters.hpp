@@ -1008,7 +1008,8 @@ std::pair<int, int> andariel_spray_aim(int dir64, int frame);
 //                type 6, else 5), a walk at it on that side walk, n its steps
 //   wander x y   FUN_005de200: walk to (x, y) subtiles off, four seed steps
 //   none         already on its way (a back-off, FUN_005defe0 / FUN_005df140)
-//   die          FUN_005ddfc0(0): into DT, flagged 0x20000 (a nest done laying)
+//   die          FUN_0057ccb0: it dies (the ElementalBeast in state 2)
+//   gone         FUN_005ddfc0(0, 0, 0): mode 0 at no point, unit flag 0x20000 (no drop): a nest or a hut done
 //   around n x y FUN_005df680: walk to (x, y) subtiles off the target, four seed steps
 //   home         FUN_005dede0: walk back to its spawn point (Blood Raven's command 10)
 //   skill n x y  as skill, at (x, y) subtiles off the target when set (Blood Raven's raise)

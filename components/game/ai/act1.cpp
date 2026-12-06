@@ -97,7 +97,7 @@ struct Act1Ai : ThinkCtx {
 constexpr auto kRows = std::to_array<AiRow>({
     { .ai_name = "Fallen", .prep = &part_as<Act1Ai, &Act1Ai::fallen> },
     { .ai_name = "FallenShaman", .prep = &part_as<Act1Ai, &Act1Ai::fallen_shaman> },
-    { .ai_name = "FoulCrowNest", .prep = &part_as<ThinkCtx, &ThinkCtx::nest> },
+    { .ai_name = "FoulCrowNest", .gone_collapses = true, .prep = &part_as<ThinkCtx, &ThinkCtx::nest> },
     { .ai_name = "BloodRaven", .prep = &part_as<Act1Ai, &Act1Ai::blood_raven> },
     { .ai_name = "GargoyleTrap", .prep = &part_as<ThinkCtx, &ThinkCtx::nest>, .aim = &part_as<Act1Ai, &Act1Ai::gargoyle_aim> },
     { .ai_name = "Fetish", .prep = &part_as<Act1Ai, &Act1Ai::fetish> },

@@ -205,7 +205,7 @@ struct Act1Thinks : Thinker {
     // stands 20 + a seed step % 10.
     Think foul_crow_nest() {
         if (input.dist > 20) return { MonAct::idle, 25 };
-        if (*input.state2 >= aip[2]) return { MonAct::die };
+        if (*input.state2 >= aip[2]) return { MonAct::gone };   // 0x5f66ac: mode 0, flag 0x20000, as the Sarcophagus
         if (input.skill[0] && std::abs(input.frame - *input.state) >= aip[0]) {
             *input.state = input.frame;
             if (input.spot_free) { ++*input.state2; return { MonAct::skill, 0 }; }

@@ -274,7 +274,7 @@ int main() try {
         think_in.second = false;
         // FoulCrowNest: lays every aip1 frames (no draw), else stands 20..29
         // on a seed step; blocked, the clock restarts all the same; done
-        // laying aip3, it collapses.
+        // laying aip3, it's gone (the World plays its DT: ai/act1.cpp).
         int laid = 0;
         state = 0;
         think_in = { .aip = { 100, 0, 2 }, .dist = 10, .skill = { true }, .state = &state, .frame = 150, .state2 = &laid };
@@ -287,7 +287,7 @@ int main() try {
         think_in.frame = 250; think_in.spot_free = false; roll = Rng{ 4 };
         assert(mon_think("FoulCrowNest", think_in, roll, no_away).act == MonAct::idle && state == 250 && laid == 1);
         laid = 2;
-        assert(mon_think("FoulCrowNest", think_in, roll, no_away).act == MonAct::die);
+        assert(mon_think("FoulCrowNest", think_in, roll, no_away).act == MonAct::gone);   // 0x5f66ac: FUN_005ddfc0(0, 0, 0)
         think_in.dist = 21;
         assert(mon_think("FoulCrowNest", think_in, roll, no_away).n == 25);
         // BloodRaven: past 45 stands 5; with the target 50 or more from home,
