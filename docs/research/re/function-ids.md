@@ -105,8 +105,13 @@ combat.md. Not traced here as a whole.
   the slot as it is. A row naming an empty slot (pSrvDoFunc 4,
   pSrvHitFunc 30, pSrvDmgFunc 15, pCltDoFunc 69) calls address 0. No
   1.14d row does (`function_ids.py`).
-- These are the checks stage 1.2 can make at load time, as warnings, with
-  the bounds above.
+- d2d's loader reports each of these at load (`check_function_ids`,
+  `GameData::function_id_problems`), naming file, row, column and id:
+  as a warning when game.exe would halt or call stray code, as info when
+  it would only run nothing (1.14d's own Skills row 285 cltstfunc 82
+  does). Its bounds and untested empty slots are
+  `components/game/gamedata/function_ids.inc`, which
+  `function_ids.py --inc` checks against game.exe.
 
 ## Not traced
 

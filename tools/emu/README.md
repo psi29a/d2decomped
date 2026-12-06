@@ -695,7 +695,8 @@ game.exe as `emu.py` does (`--exe PATH` for another).
   the bound its dispatcher tests, read from the bytes, and the ids the
   1.14d rows use. Prints `ok` when game.exe agrees with the bounds and
   null tests the script holds (the doc's) and no shipped id runs what it
-  shouldn't; it doesn't read the doc itself.
+  shouldn't; it doesn't read the doc itself. `--inc` checks d2d's copy of
+  the bounds and untested empty slots (`function_ids.inc`) instead.
 - `scan_writes.py OFFSET [SIZE] [LO-HI]`: the .text instructions with a
   `[reg + OFFSET]` operand capstone marks as written (`--reads`: read),
   to find who sets a struct field Ghidra's xrefs can't see. Implicit

@@ -2,7 +2,7 @@
 """The function-id tables (docs/research/re/function-ids.md), read back
 from your own game.exe and the 1.14d tables.
 
-    uv run python function_ids.py [--exe PATH]
+    uv run python function_ids.py [--exe PATH] [--inc]
 
 For each table game.exe calls code through by a number from a .txt
 column, it prints the slots and the null ones, the bound each column's
@@ -18,8 +18,16 @@ id past a bound that runs nothing (cltstfunc 82, bugs.md 138) is printed,
 not failed. Prints `ok` when nothing failed. It doesn't read the doc:
 TABLES holds the doc's bounds, null tests and policies, and the shipped
 counts the doc gives are this script's output on 2026-12-06.
+
+--inc checks d2d's copy instead (components/game/gamedata/function_ids.inc,
+what its loader reports a mod's ids against): each row's table, slots and
+bound are this script's, read from game.exe, and its untested empty slots
+are the table's empty slots when the dispatcher doesn't test, none when it
+does.
 """
+import re
 import sys
+from pathlib import Path
 
 from capstone import CS_ARCH_X86, CS_MODE_32, Cs
 from capstone.x86 import X86_OP_IMM, X86_OP_MEM
@@ -91,6 +99,48 @@ def shipped(cache, table, column):
     return sorted({int(row[at]) for row in rows if at < len(row) and row[at].isdigit() and row[at] != "0"})
 
 
+INC = Path(__file__).resolve().parents[2] / "components" / "game" / "gamedata" / "function_ids.inc"
+
+
+def slot_list(text):
+    out = set()
+    for token in text.split():
+        first, _, last = token.partition("-")
+        out.update(range(int(first), int(last or first) + 1))
+    return out
+
+
+def check_inc(exe, md):
+    rows = re.findall(r'\{ "([^"]+)", "([^"]+)", 0x([0-9a-f]+), (\d+), (\d+), PastBound::(\w+), "([^"]*)" \}', INC.read_text())
+    bad = 0
+    for file, column, table, slots, bound, past, untested in rows:
+        table, slots, bound = int(table, 16), int(slots), int(bound)
+        found = [(entry, own) for entry in TABLES for name, col, *own in entry[6] if (name, col) == (file, column)]
+        if not found:
+            print(f"{file} {column}: not in TABLES")
+            bad += 1
+            continue
+        (address, stride, real_slots, how, _, null_tested, _, _), own = found[0]
+        real_bound = bound_of(exe, md, own[0] if own else how)
+        entries = [int.from_bytes(exe.read(address + stride * k, 4), "little") for k in range(real_slots)]
+        empty = set() if null_tested else {k for k in range(1, real_slots) if entries[k] == 0}
+        want_past = "halts_client" if PAST.get((file, column)) == HALTS else "runs_nothing"
+        problems = []
+        if (table, slots) != (address, real_slots):
+            problems.append(f"table {address:#x}, {real_slots} slots")
+        if bound != (real_bound or 0):
+            problems.append(f"bound {real_bound}")
+        if past != want_past:
+            problems.append(f"past the bound: {want_past}")
+        if slot_list(untested) != empty:
+            problems.append(f"untested empty slots {sorted(empty)}")
+        if problems:
+            print(f"{file} {column}: {'; '.join(problems)}")
+            bad += 1
+    print("ok" if not bad else f"{bad} of {len(rows)} rows failed")
+    return 1 if bad else 0
+
+
 def main():
     args = sys.argv[1:]
     exe_path = None
@@ -102,6 +152,8 @@ def main():
     exe = emu.Emu(exe_path)
     md = Cs(CS_ARCH_X86, CS_MODE_32)
     md.detail = True
+    if "--inc" in args:
+        return check_inc(exe, md)
     cache = emu.mpq_cache()
     bad = 0
     for table, stride, slots, how, doc_bound, null_tested, columns, note in TABLES:
