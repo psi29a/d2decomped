@@ -375,21 +375,31 @@ auto Fight::potion(const std::string& code, std::uint32_t now_ms) -> void {
 // stamina + 0x100 (FUN_00627260) when it's under the max.
 // The antidote clears poison; the thawing potion freeze and cold, both
 // the player's chill (FUN_0057b230).
+// The calcs see the drinker without the states just ended: game.exe frees
+// their lists first and reads stats live, where psum (this frame's sums)
+// still holds an ended state's stats, so they're taken off.
 // ponytail: of the other states only a potion's own is ended.
 auto Fight::drink_state(const GameData::StateSpell& spell, std::uint32_t now_ms) -> void {
         using namespace d2d::d2s;
+        std::vector<std::pair<int, int>> ended;                // the ended states' stats still in psum
         for (const auto& name : spell.ends) {
             if (name.empty() || !game_data->states.contains(name)) continue;
             if (name == "poison") std::erase_if(actor->regen, [](const Regen& regen_entry) { return regen_entry.poison; });
             if (name == "freeze" || name == "cold") actor->chilled = 0;
-            std::erase_if(actor->potion_states, [&](const PotionState& state) { return state.state == name; });
+            std::erase_if(actor->potion_states, [&](const PotionState& state) {
+                if (state.state != name) return false;
+                if (now_ms < state.until) ended.insert(ended.end(), state.stats.begin(), state.stats.end());
+                return true;
+            });
         }
         std::erase_if(actor->potion_states, [&](const PotionState& state) { return now_ms >= state.until; });
         if (!game_data->states.contains(spell.state)) return;
         auto& stats = actor->character.stats;
         const d2d::rules::CalcEnv env{ nullptr, nullptr, [&](int id) {
                                            const bool own = id >= kLife && id <= kMaxStamina;   // their totals: gear in already
-                                           const std::int64_t gear = !own && id >= 0 && std::size_t(id) < actor->psum.size() ? actor->psum[std::size_t(id)] : 0;
+                                           std::int64_t gear = !own && id >= 0 && std::size_t(id) < actor->psum.size() ? actor->psum[std::size_t(id)] : 0;
+                                           if (!own)
+                                               for (const auto& [stat, value] : ended) if (stat == id) gear -= value;
                                            return int(stats.get(id) + gear);
                                        },
                                        int(stats.get(kLevel)), &actor->seed };
