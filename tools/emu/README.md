@@ -686,6 +686,10 @@ game.exe as `emu.py` does (`--exe PATH` for another).
   unpadded next function with no frame pointer (`40a420`): pass COUNT there. `disasm.py --all out.txt` writes every
   executable section, a line an instruction, to grep for an immediate
   (a string's or a table's address) or an instruction shape.
+- `function_ids.py`: the tables game.exe calls code through by a number
+  from a `.txt` column (function-ids.md): each one's slots, null slots and
+  the bound its dispatcher tests, read from the bytes, and the ids the
+  1.14d rows use. Prints `ok` when they match the doc.
 - `scan_writes.py OFFSET [SIZE] [LO-HI]`: the .text instructions with a
   `[reg + OFFSET]` operand capstone marks as written (`--reads`: read),
   to find who sets a struct field Ghidra's xrefs can't see. Implicit
