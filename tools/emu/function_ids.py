@@ -1,0 +1,112 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""The function-id tables (docs/research/re/function-ids.md), read back
+from your own game.exe and the 1.14d tables.
+
+    uv run python function_ids.py
+
+For each table game.exe calls code through by a number from a .txt
+column, it prints the slots and the null ones, the bound the dispatcher
+tests (an immediate read from the instruction at the address the doc
+names, or a stored count), and the ids the shipped rows use, flagging any
+shipped id at or past the bound or on a null slot of a dispatcher that
+doesn't test for null. It runs nothing: it reads bytes. Prints `ok` when
+every flag is clear and every bound matches the doc.
+"""
+import sys
+
+from capstone import CS_ARCH_X86, CS_MODE_32, Cs
+from capstone.x86 import X86_OP_IMM, X86_OP_MEM
+
+import emu
+
+TEXT = (0x401000, 0x6cc000)
+
+# table, stride, slots, the bound (("imm" | "count", address), ("none",)),
+# the bound the doc gives, whether a null slot is skipped, then the columns
+# (table, column) whose ids go through it, and a note.
+TABLES = [
+    (0x7277F0, 4, 19, ("imm", 0x4BDEF2), 19, True, [("Objects.txt", "ClientFn")], "FUN_004bdee0; 19 or more halts"),
+    (0x727A90, 4, 70, ("count", 0x727A8C), 70, True, [("Skills.txt", "cltstfunc")], "FUN_004c6140"),
+    (0x727BA8, 4, 130, ("count", 0x727DB0), 130, True,
+     [("Skills.txt", "cltdofunc"), ("Skills.txt", "cltprgfunc1"), ("Skills.txt", "cltprgfunc2"),
+      ("Skills.txt", "cltprgfunc3"), ("States.txt", "cltactivefunc")], "FUN_004c6680, FUN_004c6930, FUN_004c6ac0, FUN_004c72f0"),
+    (0x72A398, 4, 91, ("count", 0x72A34C), 91, True, [("Missiles.txt", "pCltDoFunc")], "FUN_004d2c70"),
+    (0x72A508, 4, 81, ("count", 0x72A504), 81, True, [("Missiles.txt", "pCltHitFunc")], "FUN_004d2d70"),
+    (0x72A690, 4, 32, ("imm", 0x4D9ED3), 31, True, [("States.txt", "setfunc")], "FUN_004d9e60"),
+    (0x72A710, 4, 30, ("imm", 0x4D9F79), 30, True, [("States.txt", "remfunc")], "FUN_004d9f40"),
+    (0x731BC0, 4, 80, ("imm", 0x54F6A0), 80, True, [("Objects.txt", "InitFn")], "FUN_0054f5d0"),
+    (0x731D00, 4, 10, ("imm", 0x5527A9), 10, True, [("Objects.txt", "PopulateFn")], "FUN_00552610"),
+    (0x732140, 4, 92, ("imm", 0x56F75D), 91, True, [("Skills.txt", "srvstfunc")], "FUN_0056f640"),
+    (0x7322B0, 4, 192, ("imm", 0x56F911), 191, True,
+     [("Skills.txt", "srvdofunc"), ("Skills.txt", "srvprgfunc1"), ("Skills.txt", "srvprgfunc2"),
+      ("Skills.txt", "srvprgfunc3"), ("Skills.txt", "ItemEffect"), ("States.txt", "srvactivefunc")],
+     "FUN_0056f7f0 (ItemEffect unbounded), FUN_0056d790, FUN_005d5220"),
+    (0x7325B0, 4, 50, ("imm", 0x56E746), 50, True,
+     [("Skills.txt", "auraeventfunc1"), ("Skills.txt", "auraeventfunc2"), ("Skills.txt", "auraeventfunc3"),
+      ("ItemStatCost.txt", "itemeventfunc1"), ("ItemStatCost.txt", "itemeventfunc2")], "FUN_0056e740; bound is id <= 0x31"),
+    (0x732D18, 4, 101, ("none",), None, True, [("Objects.txt", "OperateFn")], "FUN_00584420; a byte, no bound"),
+    (0x73C768, 4, 53, ("count", 0x73C71C), 53, False, [("Missiles.txt", "pSrvDoFunc")], "FUN_005adbb0"),
+    (0x73C840, 4, 71, ("count", 0x73C83C), 71, False, [("Missiles.txt", "pSrvHitFunc")], "FUN_005ad9d0, FUN_005adf10, FUN_005b01f0"),
+    (0x73C960, 4, 31, ("count", 0x73C95C), 31, False, [("Missiles.txt", "pSrvDmgFunc")], "FUN_005adf10"),
+    (0x73CA18, 16, 148, ("imm", 0x5B1628), 148, True, [], "FUN_005b15d0: MonStats AI (a MonAI.txt row) x 16"),
+    (0x741790, 8, 31, ("count", 0x74178C), 31, True, [("Misc.txt", "pSpell")], "FUN_005bf240"),
+    (0x7462F8, 4, 37, ("count", 0x745B54), 37, True,
+     [("Properties.txt", f"func{k}") for k in range(1, 8)], "FUN_0065fd70"),
+]
+
+
+def bound_of(exe, md, how):
+    if how[0] == "none":
+        return None
+    if how[0] == "count":
+        return int.from_bytes(exe.read(how[1], 4), "little")
+    ins = next(md.disasm(exe.read(how[1], 16), how[1]))
+    imm = [op.imm for op in ins.operands if op.type == X86_OP_IMM]
+    if ins.mnemonic != "cmp" or not imm or any(op.type == X86_OP_MEM for op in ins.operands):
+        raise SystemExit(f"{how[1]:#x}: expected cmp reg, imm, got {ins.mnemonic} {ins.op_str}")
+    # `cmp ax, 0x31; ja` (FUN_0056e740) bounds id <= imm; the rest jge / jnc / jc: id < imm.
+    nxt = next(md.disasm(exe.read(how[1] + ins.size, 16), how[1] + ins.size))
+    return imm[0] + 1 if nxt.mnemonic == "ja" else imm[0]
+
+
+def shipped(cache, table, column):
+    lines = cache.read("data\\global\\excel\\" + table).decode("latin-1").split("\r\n")
+    head = lines[0].split("\t")
+    at = head.index(column)
+    rows = [line.split("\t") for line in lines[1:] if line and not line.startswith("Expansion")]
+    return sorted({int(row[at]) for row in rows if at < len(row) and row[at].isdigit() and row[at] != "0"})
+
+
+def main():
+    exe = emu.Emu()
+    md = Cs(CS_ARCH_X86, CS_MODE_32)
+    md.detail = True
+    cache = emu.mpq_cache()
+    bad = 0
+    for table, stride, slots, how, doc_bound, null_tested, columns, note in TABLES:
+        entries = [int.from_bytes(exe.read(table + stride * k + (8 if stride == 16 else 0), 4), "little") for k in range(slots)]
+        null = [k for k, value in enumerate(entries) if value == 0]
+        stray = [k for k, value in enumerate(entries) if value and not TEXT[0] <= value < TEXT[1]]
+        bound = bound_of(exe, md, how)
+        line = f"{table:#08x}  {slots:3} slots ({len(null)} null)  bound {bound if bound is not None else 'none'}  {note}"
+        if bound != doc_bound or stray:
+            line += f"  MISMATCH (doc {doc_bound}, non-code {stray[:4]})"
+            bad += 1
+        print(line)
+        for name, column in columns:
+            ids = shipped(cache, name, column)
+            past = [i for i in ids if bound is not None and i >= bound]
+            on_null = [i for i in ids if i < slots and i in null and not null_tested]
+            flag = ""
+            if on_null:
+                flag += f"  ON A NULL SLOT, UNTESTED {on_null}"
+                bad += 1
+            if past:
+                flag += f"  past the bound, run nothing {past}"
+            print(f"    {name} {column}: {len(ids)} ids, max {max(ids) if ids else '-'}{flag}")
+    print("ok" if not bad else f"{bad} mismatches")
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
