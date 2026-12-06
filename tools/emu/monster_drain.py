@@ -49,7 +49,7 @@ class Drain(life_apply.Game):
 
 
 def main():
-    cases = int(sys.argv[1]) if len(sys.argv) > 1 else 2000
+    cases = int(sys.argv[1]) if len(sys.argv) > 1 else 4000
     rng = random.Random(int(sys.argv[2]) if len(sys.argv) > 2 else 20261206)
     game = Drain()
     print("// tools/emu/monster_drain.py: game.exe's FUN_0057c6c0 on a monster's record with drains, a player struck.")
