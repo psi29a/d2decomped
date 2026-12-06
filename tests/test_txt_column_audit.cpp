@@ -25,10 +25,11 @@ int main() try {
     static_cast<void>(weapons.get(0, "BetterGem"));   // no audit: nothing kept, nothing to check
     {
         const d2d::txt::ColumnAudit audit;
-        assert(weapons.get(0, "code") == "axe");
-        assert(weapons.get(0, "BetterGem").empty());
-        assert(weapons.get(0, "bettergem").empty());
-        assert(weapons.get(0, weapons.col("Torso")).empty());
+        const auto code = weapons.get(0, "code");
+        const auto better_gem = weapons.get(0, "BetterGem");
+        const auto lower_case = weapons.get(0, "bettergem");
+        const auto probed = weapons.get(0, weapons.col("Torso"));
+        assert(code == "axe" && better_gem.empty() && lower_case.empty() && probed.empty());
         assert(audit.missed().size() == 2);
         assert(audit.missed()[0].file == "weapons.txt" && audit.missed()[0].column == "BetterGem");
         {
