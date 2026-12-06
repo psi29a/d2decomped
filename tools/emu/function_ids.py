@@ -111,8 +111,16 @@ def slot_list(text):
 
 
 def check_inc(exe, md):
-    rows = re.findall(r'\{ "([^"]+)", "([^"]+)", 0x([0-9a-f]+), (\d+), (\d+), PastBound::(\w+), "([^"]*)" \}', INC.read_text())
+    text = INC.read_text()
+    rows = re.findall(r'\{ "([^"]+)", "([^"]+)", 0x([0-9a-f]+), (\d+), (\d+), PastBound::(\w+), "([^"]*)" \}', text)
     bad = 0
+    declared = len(re.findall(r'^\s*\{ "', text, re.M))
+    if declared != len(rows):
+        print(f"{declared - len(rows)} rows the check can't read")
+        bad += 1
+    for file, column in sorted({(name, col) for entry in TABLES for name, col, *_ in entry[6]} - {(row[0], row[1]) for row in rows}):
+        print(f"{file} {column}: no row")
+        bad += 1
     for file, column, table, slots, bound, past, untested in rows:
         table, slots, bound = int(table, 16), int(slots), int(bound)
         found = [(entry, own) for entry in TABLES for name, col, *own in entry[6] if (name, col) == (file, column)]
