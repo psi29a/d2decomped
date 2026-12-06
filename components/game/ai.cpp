@@ -25,6 +25,7 @@
 #include <monster_ids.hpp>
 #include <monsters.hpp>
 #include <montypes.hpp>
+#include <mosquito.hpp>
 #include <overlays.hpp>
 #include <pets.hpp>
 #include <points.hpp>
@@ -1993,6 +1994,8 @@ bool think(const GameData& game_data, const Level& level, Monster& monster, std:
                     ? steps * 40
                     : steps * sequence_step_ms(anim_rate_pct(game_data, monster, "SQ")));
             }
+            if (start_skill && start_skill->srvstfunc == d2d::rules::ServerStartFunction::kMosquito && target)
+                monster.mosquito_bites = d2d::rules::mosquito_loops(game_data.skills, *start_skill, skill_level(game_data, monster, id), std::uint32_t(monster.id), std::uint32_t(target->id));
             // The leap's flight: from its takeoff row to its landing row (do 77
             // / 78 on the sequence's event-1 rows), Leap Attack's strike on the
             // next (FUN_005da660).
@@ -2687,6 +2690,29 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
             } else if (const int fireball = skill_id(game_data, "VampireFireball"); monster.skill >= 0 && (monster.skill == fireball || monster.skill == skill_id(game_data, "VampireMissile"))) {
                 // srvmissile vampirefireball / firehead at the target.
                 andariel_missile(game_data, monster, monster.skill == fireball ? "vampirefireball" : "firehead", dx, dy, now_ms, missiles, skill_level(game_data, monster, monster.skill));
+            } else if (const auto* bite_skill = seq ? active_skill : nullptr; bite_skill && bite_skill->srvdofunc == d2d::rules::ServerDoFunction::kMosquito) {
+                // The Mosquito's bite (do 107, FUN_005cda00) on its event-1 row: at the unit in reach, a sure hit of the
+                // skill's record (rules::mosquito_bite), the mosquito healed first. With bites left the sequence goes
+                // back to row Param1 (FUN_006212c0) and keeps the whole rows it had left, plus one (+0x48), as
+                // sandleaper1's landing below.
+                if (foe.alive && dist <= kMeleeReach + 0.3f) {
+                    const int lvl = skill_level(game_data, monster, monster.skill);
+                    const auto bite = d2d::rules::mosquito_bite(game_data.skills, *bite_skill, lvl, monster.seed);
+                    const auto healed = std::int64_t(monster.life_fine()) + d2d::rules::mosquito_heal(game_data.skills, *bite_skill, lvl, bite);
+                    monster.set_life_fine(int(std::min<std::int64_t>(healed, monster.max_life_fine())));
+                    const auto taken = d2d::rules::mosquito_taken(foe.fighter, bite);
+                    foe.take(taken, monster.id);
+                    foe.struck_by(type_info.hit_class);
+                    if (monster.mosquito_bites - 1 > 0) {
+                        --monster.mosquito_bites;
+                        const auto step = sequence_step_ms(anim_rate_pct(game_data, monster, "SQ"));
+                        const int row = bite_skill->par[0];
+                        const std::uint32_t left_rows = monster.mode_until > now_ms ? (monster.mode_until - now_ms) / step : 0;
+                        monster.seq_shift_ms = int(now_ms - unit.mode_ms) - row * int(step);
+                        monster.seq_done = row;
+                        monster.mode_until = now_ms + (left_rows + 1) * step;
+                    }
+                }
             } else if (const auto* cast = !seq && monster.skill >= 0 ? game_data.skills.get(monster.skill) : nullptr; cast && castable(*cast)) {
                 // A plain SC cast (FUN_0056f7f0: its do-func, then its
                 // srvmissile): the nova's ring of 64 srvmissilea out to its

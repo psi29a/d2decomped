@@ -101,6 +101,7 @@ enum class ServerStartFunction : int {
     kMaggotDown = 45,              // FUN_005cb270: flags 0xe off, its 0x1000 lifted
     kSubmerge = 51,                // FUN_005cc1d0: flags 0xe off (a tentacle, a swamp dweller under)
     kEmerge = 52,                  // FUN_005cc220: flags 0xe back
+    kMosquito = 55,                // FUN_005cd910: its bites, calc1 + rand(calc2 - calc1)
     kStackingStrike = 56,          // Feral Rage, Maul
     kRabies = 57,
     kFireClaws = 58,               // FUN_005c7e00
@@ -210,6 +211,7 @@ enum class ServerDoFunction : int {
     kRegurgitatorEat = 108,        // FUN_005cdc10: a corpse eaten, life back
     kDesertTurret = 105,           // FUN_005cd6a0: calc1 srvmissilea fanned at the skill's point
     kArcaneTower = 106,            // FUN_005cd870: the nova of its srvmissilea (FUN_0056d400)
+    kMosquito = 107,               // FUN_005cda00: a bite of the skill's record, a heal, the next bite
     kMonFrenzy = 109,              // FUN_005cdf10: a strike (FUN_005cddd0), the frenzy state on
     kRogueMissile = 110,           // FUN_005ce1b0: the Act 1 merc's shot, srvmissilea or its gear's arrow
     kMonCurseCast = 112,           // FUN_005ce2b0: one of five curses (0x6e3228) on rand(5)
