@@ -345,6 +345,8 @@ bool blow_hurt(const GameData& game_data, Monster& monster, const d2d::rules::Bl
 // Life back (FUN_0057a980): `points` whole points, capped at max life; a heal
 // the cap cuts leaves it at full life, no 256ths taken off.
 void heal(Monster& monster, int points);
+// Life back in 256ths (FUN_006272b0 on stat 6), capped at max life.
+void heal_fine(Monster& monster, std::int64_t fine);
 // A freeze (FUN_0057b230: state 1 to `until`, a longer one kept): it stands till then.
 inline void freeze(Monster& monster, std::uint32_t until) {
     monster.frozen_until = std::max(monster.frozen_until, until);

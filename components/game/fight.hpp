@@ -1179,6 +1179,8 @@ struct Fight {
     // Whether (x, y) is within 30 cells of a player (the rooms in play).
     [[nodiscard]] bool near_players(float x, float y) const;
     void hurt_side(std::span<Foe> side, std::uint32_t now_ms);
+    // A monster's blows on the player with a life or mana drain heal their striker (FUN_0057c420).
+    void drain_heals(const Foe& foe);
     // The pet foes from `pet_foes` on (Foe::pet) back on their pets by id after pets_turn dropped or moved some:
     // each one's seed its own pet's, one gone not alive.
     static void rebind_pet_foes(std::span<Foe> pet_foes, std::vector<Pet>& pets);

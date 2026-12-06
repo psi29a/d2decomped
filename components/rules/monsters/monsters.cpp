@@ -148,7 +148,7 @@ int swing_max_damage(const MonStats& stats, std::string_view swing_mode) {
     if (swing_mode.empty()) return 0;
     int total = swing_mode == "A2" ? stats.a2_max : swing_mode == "SC" || swing_mode == "S1" ? stats.s1_max : stats.a1_max;
     for (const auto& element : stats.elements)
-        if (element.type >= 0 && element.mode == swing_mode) total += element.type == 3 ? element.max * 10 >> 8 : element.max;
+        if (element.type >= 0 && element.type < kElLifeDrain && element.mode == swing_mode) total += element.type == 3 ? element.max * 10 >> 8 : element.max;
     if (swing_mode == "A1" || swing_mode == "A2")
         for (const auto& enchant : stats.enchants)
             if (enchant) total += enchant->second;
@@ -316,9 +316,10 @@ MonStats monster_stats(const Monsters& monsters, int type, int difficulty, Rng& 
     for (std::size_t element = 0; element < 3; ++element) {
         const auto& element_info = per_difficulty.elements[element];
         // Every typed one keeps its mode and chance, which the swing rolls on
-        // (roll_elements); one that does no damage here is type -2 (rand -3).
+        // (roll_elements); one that does no damage here is type -2 (rand -3). A stun
+        // is its length alone (stat 0x42), whatever its max.
         if (type_info.el_type[element] == -1) continue;
-        const int kind = type_info.el_type[element] >= 0 && element_info.max <= 0 ? -2 : type_info.el_type[element];
+        const int kind = type_info.el_type[element] >= 0 && type_info.el_type[element] != kElStun && element_info.max <= 0 ? -2 : type_info.el_type[element];
         stats.elements[element] = { kind, element_info.pct ? element_info.pct : 100, pct(level_row.damage[std::size_t(difficulty_index)], element_info.min),
                     std::max(pct(level_row.damage[std::size_t(difficulty_index)], element_info.max), pct(level_row.damage[std::size_t(difficulty_index)], element_info.min)), element_info.dur, type_info.el_mode[element] };
     }

@@ -23,10 +23,12 @@
 #include <gamedata_load.hpp>
 #include <level.hpp>
 #include <level_ids.hpp>
+#include <montypes.hpp>
 #include <rules.hpp>
 #include <uniques.hpp>
 #include <world.hpp>
 
+#include <algorithm>
 #include <array>
 #include <cassert>
 #include <cstdint>
@@ -37,6 +39,7 @@
 #include <fstream>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 using namespace d2d::game;
@@ -140,6 +143,28 @@ int main(int argc, char** argv) try {
             side[0].mana_burn = int(burn);
             world.fight.hurt_side(side, 2000 * kTickMs);
             assert(mana == after);
+        }
+        // The same field drains a Wraith's El mana, and FUN_0057c420 heals the striker by what it took (rules::drain_hit):
+        // 3,000 of the player's 2,000 mana is all 2,000.
+        {
+            auto& fight = world.fight;
+            const auto index = std::size_t(fight.add_monster(make_monster(*data, int(zombie->second), 12.f, 12.f, made_rng, 0)));
+            auto& striker = fight.monsters[index];
+            striker.hit_points = 1; striker.life_frac = 0;
+            mana = 2000 << 8;
+            std::array<Foe, 2> side{};
+            auto& blow = side[0].blows.emplace_back();
+            blow.striker = striker.id; blow.mana_drain_fine = 3000 << 8;
+            side[0].mana_burn = blow.mana_drain_fine;
+            fight.hurt_side(side, 2000 * kTickMs);
+            const auto& healed = fight.monsters[index];
+            assert(mana == 0 && healed.life_fine() == std::min(256 + (2000 << 8), healed.max_life_fine()));
+        }
+        // MonStats El types with no damage field (FUN_005a4f50): the Wraith's mana, the Black Locust's stamina, the Thorned Hulk's stun.
+        for (const auto& [id, kind] : { std::pair{ "wraith1", d2d::rules::kElManaDrain }, std::pair{ "swarm1", d2d::rules::kElStaminaDrain },
+                                        std::pair{ "thornhulk1", d2d::rules::kElStun } }) {
+            const auto row = data->monsters.by_id.find(id);
+            assert(row != data->monsters.by_id.end() && data->monsters.types[row->second].el_type[0] == kind);
         }
         // A Normal level 9 unique (MonLvl damage 7 x MonUMod 66 % / 100 %: 4..7 points) takes 1,024 to 1,792 mana a hit.
         const auto fine = burned(*data, world, int(zombie->second), 4, 7, 7);

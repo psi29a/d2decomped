@@ -409,6 +409,21 @@ std::int64_t blow_absorbed(const StruckBlow& blow) {
     return total;
 }
 
+// FUN_0057c6c0: FUN_0057c420 first, then the mana (FUN_0057aa60) and stamina (FUN_0057aaa0) off, under one point left none
+// (0x57c879..0x57c889). FUN_0057c420 runs only with a life (+0x38) or mana (+0x3c) drain; for a monster striker
+// (FUN_00645270 changes nothing for an unshifted one) on a player (no MonStats Drain: 'd', 100) the heal is the life drain
+// up to the physical (+8, already cut to the target's life), the mana drain up to the target's mana and the stamina drain
+// (+0x40) up to its stamina.
+DrainHit drain_hit(std::int64_t physical, const StruckBlow& blow, std::int64_t mana, std::int64_t stamina) {
+    DrainHit hit{ 0, mana, stamina };
+    if (blow.life_drain_fine != 0 || blow.mana_drain_fine != 0)
+        hit.heal = std::min<std::int64_t>(blow.life_drain_fine, physical) + std::min<std::int64_t>(blow.mana_drain_fine, mana)
+                 + std::min<std::int64_t>(blow.stamina_drain_fine, stamina);
+    for (auto [value, drained] : { std::pair{ &hit.mana, blow.mana_drain_fine }, std::pair{ &hit.stamina, blow.stamina_drain_fine } })
+        if (drained > 0 && (*value -= drained) < 0x100) *value = 0;
+    return hit;
+}
+
 std::int64_t physical_now(const StruckBlow& blow) {
     if (blow.raw < 0) return std::int64_t(blow.physical) * 256 + blow.frac;
     const std::int64_t fine = reduce_fine_signed(blow.raw, blow.pct, blow.flat);
@@ -1493,15 +1508,28 @@ Taken monster_blow(const Fighter& defender, int dlvl, Motion motion, const MonSt
     taken.physical_fine = physical_fine;
     std::int64_t total = physical_fine;
     for (const auto& element : attacker.elements) {
-        if (element.type < 0 || element.mode != (second_attack ? "A2" : "A1") || (element.pct < 100 && rng(100) >= element.pct)) continue;
+        if (element.type < 0 || element.type >= kElLifeDrain || element.mode != (second_attack ? "A2" : "A1") || (element.pct < 100 && rng(100) >= element.pct)) continue;
         const int roll = rolled.range(element.min, element.max);
         switch (element.type) {
             case 2: if (roll > 0) taken.chill_ticks = std::max(taken.chill_ticks, chill_length(defender, element.dur)); [[fallthrough]];
             case 0: case 1: case 4: if (roll > 0) taken.element_raw[std::size_t(element.type)] += roll; break;
             case 3: if (const int per = resisted(pair_scaled(roll * 10), defender.res[3]); per >= taken.poison) { taken.poison = per; taken.poison_ticks = resisted(element.dur * 2, defender.plr); } break;
-            default: break;   // types above 4 have no field in the record
+            default: break;
         }
     }
+    // The drains (FUN_0057b7d0: FUN_0057a8e0 over stats 0x3c / 0x3e / 0x40 and the next, from `min << 8` up to, not
+    // including, `max << 8`; a missile's record, FUN_005a89a0, takes the min stat as it is) and the stun's length (stat 0x42,
+    // while the record has none). Rows 9..11 of the table at 0x732980 have no resistance and no reduction, only the pair's
+    // percent; FUN_0057c1e0 sums the life drain into a monster's record total (+0x4c), not the mana or stamina.
+    for (const auto& element : attacker.elements) {
+        if (element.type < kElLifeDrain || element.mode != (second_attack ? "A2" : "A1") || (element.pct < 100 && rng(100) >= element.pct)) continue;
+        if (element.type == kElStun) { if (taken.stun_ticks == 0) taken.stun_ticks = element.dur; continue; }
+        if (element.max <= 0) continue;
+        const int least = element.min << 8, most = element.max << 8;
+        const int fine = pair_scaled(missile ? element.min : most > least ? least + rolled(most - least) : least);
+        (element.type == kElLifeDrain ? taken.life_drain_fine : element.type == kElManaDrain ? taken.mana_drain_fine : taken.stamina_drain_fine) += fine;
+    }
+    total += taken.life_drain_fine;
     for (std::size_t type = 0; type < attacker.enchants.size(); ++type)      // a boss's enchants and its gear's elements, after its elements
         if (const auto& enchant = attacker.enchants[type]; enchant && type != 3) {
             const int roll = rolled.range(enchant->first, enchant->second);
