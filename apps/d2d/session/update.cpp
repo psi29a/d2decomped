@@ -25,6 +25,7 @@
 #include "render/ingame.hpp"
 #include "render/overhead.hpp"
 #include "scene.hpp"
+#include "session/game_clock.hpp"
 #include "skills/pad.hpp"
 #include "skills/tree.hpp"
 #include "skills/tree_close.hpp"
@@ -80,13 +81,24 @@
 
 namespace d2d::client {
 
+auto ClientSession::advance_game_clock(std::uint32_t wall_ms, std::uint32_t wall_last_ms) -> void {
+    const GameClock::Keeper keeper = net_game || lan_client ? GameClock::Keeper::Host
+                                     : lan_host             ? GameClock::Keeper::HostedWorld
+                                                            : GameClock::Keeper::LocalWorld;
+    game_clock.advance(wall_ms, wall_last_ms, keeper, game_menu.open || controls.open, have_world ? world_ms : 0, kTickMs);
+}
+
 /**
  * Process one client UI update, routing modal panels and item interactions before field actions.
  * Skill-tree close hits and controller Identify confirmation use the same geometry/state as their
  * displayed controls.
  */
 auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& frame_mouse, const std::vector<SDL_Keycode>& frame_keys,
-                Screen& screen, Audio& audio, std::uint32_t frame_ms, std::uint32_t last_ms) -> void {
+                Screen& screen, Audio& audio, std::uint32_t wall_ms, std::uint32_t wall_last_ms) -> void {
+        const std::uint32_t last_ms = game_clock.started ? game_clock.now_ms : wall_last_ms;
+        advance_game_clock(wall_ms, wall_last_ms);
+        const std::uint32_t frame_ms = game_clock.now_ms;
+        wall_now_ms = wall_ms;
         now_ms = frame_ms;
         pad_show_items = false;
         skillbar.coop = coop_partners();                    // Resurrect on the right-hand picker
@@ -206,7 +218,7 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
         if (controls.open) {
             std::vector<std::uint16_t> virtual_keys;
             for (const auto key : keys_this_frame) if (const auto code = virtual_key(key)) virtual_keys.push_back(code);
-            const auto result = controls.input(*scene, virtual_keys, mouse, std::exchange(controls_pad_press, pad::Button::Count), frame_ms);
+            const auto result = controls.input(*scene, virtual_keys, mouse, std::exchange(controls_pad_press, pad::Button::Count), wall_ms);
             if (result == ControlsUI::kAccept) accept_controls();
             if (result == ControlsUI::kCancel) open_game_menu();          // FUN_0047e090(0, 1): back to the menu
             keys_this_frame.clear();
@@ -440,7 +452,7 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
         bool hud_click = false;
         mini.party = net_game != nullptr || lan_game();  // a multiplayer game (game type 9; a d2d LAN game's too): the wide mini-panel with Party (FUN_0047f0c0)
         if (game_menu.open) {
-            const auto action = game_menu.input(*scene, audio, mouse, keys_this_frame, frame_ms);
+            const auto action = game_menu.input(*scene, audio, mouse, keys_this_frame, wall_ms);
             if (game_menu.volume_changed && !cfg_file.empty()
                 && !d2d::userdir::save_cfg(cfg_file, { { "master_volume", std::to_string(audio.master_volume) },
                                                       { "music_volume", std::to_string(audio.music_volume) },
@@ -610,8 +622,8 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
         // menu or speech up). Held over the store's stock, a click
         // sells the item.
         bool item_click = false;
-        drive_pad_hold(mouse, frame_ms >= last_ms ? float(frame_ms - last_ms) / 1000.f : 0.f);
-        if (touch_enabled) drive_touch_hold(frame_ms >= last_ms ? float(frame_ms - last_ms) / 1000.f : 0.f);
+        drive_pad_hold(mouse, wall_ms >= wall_last_ms ? float(wall_ms - wall_last_ms) / 1000.f : 0.f);
+        if (touch_enabled) drive_touch_hold(wall_ms >= wall_last_ms ? float(wall_ms - wall_last_ms) / 1000.f : 0.f);
         // With an identify scroll picked, a click names the item for it and ends the pick.
         if (identify_with >= 0 && (mouse.press_this_frame || (pad_playing && mouse.rpress_this_frame))) {
             if (touch_enabled && last_device == touch::LastDevice::Touch) {
