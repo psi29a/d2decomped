@@ -20,6 +20,7 @@
 #include <cstdio>
 #include <exception>
 #include <span>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -32,6 +33,9 @@ int main() try {
     for (auto& per_difficulty : horde.diff) { per_difficulty.aip[0] = 2; per_difficulty.aip[7] = 100; per_difficulty.min_hp = per_difficulty.max_hp = 100; }
     data.monsters.types = { std::move(horde) };
     data.mon_npc.resize(1);
+    data.mon_npc[0].root = "monsters"; data.mon_npc[0].code = "ZZ"; data.mon_npc[0].base_w = "HTH";
+    // A death 30 ticks long (rules::mode_end_tick), past the rise's 21; the key names its 16 empty layers.
+    data.npc_timings.emplace("monsters/ZZ/DT/hth" + std::string(16, '/'), GameData::AnimTiming{ .name = "ZZDTHTH", .speed = 256, .frames = 30 });
     data.monsters.lvl.resize(10);
     for (auto& row : data.monsters.lvl) row.hit_points = { 50, 50, 50 };
     World world(&data, -1, -1);

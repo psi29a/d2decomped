@@ -74,6 +74,24 @@ in `FUN_005a6d50`. See [council-s1.md](council-s1.md) for the addresses,
 source waits for an action deadline too; built-d2d timing parity,
 especially with speed modifiers, is not established by this trace.
 
+### A mode's clock: its action and its end
+
+`FUN_005539b0` walks every monster mode the same way: from frame 0
+(`FUN_00623b10`) at the unit's rate (+0x4c, `FUN_00623f50`), 256 a frame,
+it files the action (event 0, the AnimData record's first flag byte) on
+tick `max(1, ceil(256 action / rate))` and the end (event 1) on
+`max(2, ceil(256 frames / rate))`. An action that comes on the end's
+unfloored tick or later is not filed. `tools/emu/mode_end.py` runs it on
+made-up records (frames 1..60, rates 1..512) and
+`tests/mode_end_cases.inc` keeps its 4,000 answers;
+`rules::mode_action_tick` and `rules::mode_end_tick` match every one
+(`tests/test_mode_end.cpp`). d2d's `set_mode` ends a monster's mode
+there (GH keeps its own length, NU, WL and DD none). It used AnimData's
+milliseconds a frame, floored, over the rate as a percentage, which ended
+a slowed mode early: Griswold's A1 (GZA1HTH, 16 frames at speed 208) on
+tick 98 instead of 100 at rate 41, and 49 of the 161 rate percentages
+(15..175) differed for it.
+
 ## The target search — FUN_005dd7f0
 
 fastcall ECX game, EDX monster; stack: AI control, out distance, out in-melee.
