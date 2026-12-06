@@ -406,6 +406,7 @@ void set_mode(const GameData& game_data, Monster& monster, std::string_view mode
     monster.unit.walking = mode == "WL" || mode == "RN";
     monster.scheduled_action_ms.reset();
     monster.scheduled_anim_position.reset();
+    monster.mode_start_rate = 0;
     monster.scheduled_older_think_ms.reset();
     // FUN_005539b0 queues the action and mode end from the fixed-point
     // rate at mode start. Chill (FUN_0057af80) refreshes the rate without
@@ -438,7 +439,10 @@ void set_mode(const GameData& game_data, Monster& monster, std::string_view mode
     // Any other mode ends on FUN_005539b0's tick at its rate (rules::mode_end_tick).
     if (mode == "NU" || mode == "WL" || mode == "DD") monster.mode_until = 0;
     else if (mode == "GH") monster.mode_until = now_ms + get_hit_ms(game_data.npc_timing(monster.npc, mode), monster.props.fhr);
-    else monster.mode_until = now_ms + std::uint32_t(d2d::rules::mode_end_tick(mode_frames(game_data.npc_timing(monster.npc, mode)), mode_rate(game_data, monster, mode))) * 40;
+    else {
+        monster.mode_start_rate = mode_rate(game_data, monster, mode);
+        monster.mode_until = now_ms + std::uint32_t(d2d::rules::mode_end_tick(mode_frames(game_data.npc_timing(monster.npc, mode)), monster.mode_start_rate)) * 40;
+    }
 }
 
 int mode_end_event(const GameData& game_data, const Monster& monster, std::string_view mode, int frame) {
@@ -525,10 +529,13 @@ int anim_rate_pct(const GameData& game_data, const Monster& monster, std::string
 // the teleport. tools/emu/mode_no_marker.py runs FUN_005539b0 on each
 // marker-less attack and skill record of the data (282) and finds no action
 // filed. `mode_has_action` is that test; a sequence's rows file their own.
-// It also files none when the event frame's tick is the end's or later (rules::mode_action_tick).
+// It also files none when the event frame's tick is the end's or later (rules::mode_action_tick), both
+// at the rate the mode started at: a later rate change (chill, an aura) doesn't refile them.
 bool mode_has_action(const GameData& game_data, const Monster& monster, std::string_view mode) {
     const auto& timing = game_data.npc_timing(monster.npc, mode);
-    return d2d::rules::mode_action_tick(timing.action, mode_frames(timing), mode_rate(game_data, monster, mode)).has_value();
+    const bool filed = mode == monster.mode && monster.mode_start_rate > 0;
+    const int rate = filed ? monster.mode_start_rate : mode_rate(game_data, monster, mode);
+    return d2d::rules::mode_action_tick(timing.action, mode_frames(timing), rate).has_value();
 }
 
 std::uint32_t action_due_ms(const GameData& game_data, const Monster& monster, std::string_view mode) {

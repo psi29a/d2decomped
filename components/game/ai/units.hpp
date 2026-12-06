@@ -236,6 +236,7 @@ struct Monster {
     int hit_class = 0;                        // the last hit's (unit +0xb0): the impact its GH / KB / DT plays
     int struck_by = -1;                       // the Foe::id that last struck at it, -1 none (unit +0xa0, FUN_00621d50 from FUN_0057c6c0)
     std::uint32_t mode_until = 0;             // ms: an attack / get-hit / death ends
+    int mode_start_rate = 0;                  // its rate when set_mode filed the mode's events, 0 not filed
     std::optional<std::uint32_t> scheduled_action_ms;  // action deadline set when the mode starts
     std::optional<std::uint32_t> scheduled_anim_position;  // visible position, in 256ths of a frame
     std::uint32_t scheduled_anim_ms = 0;        // last whole tick included in that position
