@@ -45,7 +45,7 @@ struct OutdoorAssets {
 template <class Read> void load_outdoor_assets(OutdoorAssets& assets, Read&& read) {
     auto table = [&](const char* name) {
         const auto bytes = read(std::string(R"(data\global\excel\)") + name);
-        return bytes ? d2d::txt::Table(*bytes) : d2d::txt::Table{};
+        return bytes ? d2d::txt::Table(*bytes, false, std::string(name) + ".txt") : d2d::txt::Table{};
     };
     auto ds1 = [&](std::string_view rel) -> const d2d::ds1::Map* {
         if (rel.empty() || rel == "0") return nullptr;

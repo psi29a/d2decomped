@@ -20,6 +20,7 @@
 #include <shrines.hpp>
 #include <skills.hpp>
 #include <tbl.hpp>
+#include <txt.hpp>
 #include <uniques.hpp>
 
 #include <array>
@@ -188,6 +189,8 @@ struct GameData {
     // is the CD's (826 entries), whose IDs don't match what 1.14d code asks
     // for (10832 is "CREATE NEW" in 1.14d, "Bonus to Attack Rating" on CD).
     bool patched = false;
+    // The columns the loader read by name that their tables don't have (each read as blank), logged as they're found.
+    std::vector<d2d::txt::MissedColumn> missed_columns;
     // Decode the levels' tile pixels (the client draws them); a headless
     // server keeps only the tiles' headers and walk flags.
     bool tile_pixels = false;

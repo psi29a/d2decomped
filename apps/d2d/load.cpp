@@ -164,12 +164,12 @@ std::optional<d2d::font::Font> try_font(const Scene& scene, const d2d::mpq::Stac
 void load_ui_sprites(Scene& scene, const d2d::mpq::Stack& mpqs) {
     auto txt = [&](const char* name) {
         auto bytes = mpqs.try_read(std::string(R"(data\global\excel\)") + name + ".txt");
-        return bytes ? d2d::txt::Table(*bytes) : d2d::txt::Table{};
+        return bytes ? d2d::txt::Table(*bytes, false, std::string(name) + ".txt") : d2d::txt::Table{};
     };
     auto keys = [&](const char* name, const char* col, bool all) {
         std::vector<std::string> values;
         if (auto bytes = mpqs.try_read(std::string(R"(data\global\excel\)") + name + ".txt")) {
-            const d2d::txt::Table table(*bytes, all);
+            const d2d::txt::Table table(*bytes, all, std::string(name) + ".txt");
             for (std::size_t row = 0; row < table.size(); ++row) values.emplace_back(table.get(row, col));
         }
         return values;
