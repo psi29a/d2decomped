@@ -71,6 +71,7 @@ void Foe::take_from(const Foe& other) {
     stun_ticks = std::max(stun_ticks, other.stun_ticks);
     if (other.knocked_from) knocked_from = other.knocked_from;
     mana_burn += other.mana_burn;
+    stamina_drain += other.stamina_drain;
     if (other.cursed.skill >= 0) cursed = other.cursed;
     if (other.marked.skill >= 0) marked = other.marked;
     if (other.flashed >= 0) flashed = other.flashed;
@@ -3195,7 +3196,13 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
                 if (taken.hit) monprop_hit(monster, foe, false);
                 if (taken.hit && smite && (struck_with->result_flags & 8)) foe.knocked_from = std::pair{ unit.x, unit.y };
                 if (taken.hit && smite) foe.stun_ticks = std::max(foe.stun_ticks, d2d::rules::eval_calc(game_data.skills, struck_with->calc[1], {}, monster.skill, skill_level(game_data, monster, monster.skill)));
-                if (taken.hit && monster.mana_hi > 0) foe.mana_burn += d2d::rules::mana_burn_fine(monster.mana_lo, monster.mana_hi, rng);   // Mana Burn: 256ths, 256 times the points
+                // Mana Burn: 256ths, 256 times the points; the same record field as an El mana drain (+0x3c), so its striker heals by it too.
+                // ponytail: game.exe rolls the two as one, FUN_0057a8e0 over the summed stats 0x3e / 0x3f on the attacker's seed.
+                if (taken.hit && monster.mana_hi > 0) {
+                    const int burnt = d2d::rules::mana_burn_fine(monster.mana_lo, monster.mana_hi, rng);
+                    foe.mana_burn += burnt;
+                    if (!foe.blows.empty()) foe.blows.back().mana_drain_fine += burnt;
+                }
                 if (taken.hit) cursed_hit(game_data, monster, foes, foe);
                 foe.melee_by.push_back(monster.id);
                 if (taken.hit) foe.landed_by.push_back(monster.id);
@@ -3778,6 +3785,13 @@ void heal(Monster& monster, int points) {
     monster.hit_points = std::min(healed, monster.stats.hit_points);
     if (healed > monster.stats.hit_points) monster.life_frac = monster.max_life_frac;
     else if (healed == monster.stats.hit_points) monster.life_frac = std::max(monster.life_frac, monster.max_life_frac);
+}
+
+void heal_fine(Monster& monster, std::int64_t fine) {
+    if (fine <= 0 || !monster.alive()) return;
+    const std::int64_t life = std::min<std::int64_t>(monster.life_fine() + fine, monster.max_life_fine());
+    monster.hit_points = int((life + 255) >> 8);
+    monster.life_frac = int((std::int64_t(monster.hit_points) << 8) - life);
 }
 
 bool follow_path(const Level& level, UnitState& unit, int velocity, const Crowd& crowd, bool* blocked) {

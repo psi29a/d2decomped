@@ -263,6 +263,7 @@ struct StruckBlow {
     // FUN_005ad730 sets 4 for a row with GetHit (Missiles.txt +4 bit 0x40, FUN_00661b20), and the flames have none.
     bool landed = true;
     int striker = -1;                    // the Monster::id it came from, -1 none: the killer when it takes the life under a point
+    int life_drain_fine = 0, mana_drain_fine = 0, stamina_drain_fine = 0;   // a monster's drains (Taken's; Mana Burn's in the mana), 256ths
 };
 inline int part_fine(const StruckBlow::Part& part) { return part.fine != StruckBlow::kNoFine ? part.fine : part.dealt * 256; }
 // The record's absorbed total (+0x48) in 256ths: the sum over the four fields of what FUN_0057bf10 took, signed (a field under 0 gives a negative share).
@@ -271,6 +272,10 @@ std::int64_t blow_absorbed(const StruckBlow& blow);
 inline std::int64_t blow_total(const StruckBlow& blow) { return blow.sum ? *blow.sum : (std::int64_t(blow.damage) << 8) + blow.frac; }
 // The physical field now, in 256ths: under 0 when the blow keeps its fields signed (`sum`), else as `damage` holds it (clamped).
 std::int64_t physical_now(const StruckBlow& blow);
+// A monster's record with drains on a player (all 256ths): the life its striker gains (before its max life's cap) and the
+// target's mana and stamina after.
+struct DrainHit { std::int64_t heal = 0, mana = 0, stamina = 0; };
+DrainHit drain_hit(std::int64_t physical, const StruckBlow& blow, std::int64_t mana, std::int64_t stamina);
 void store_total(StruckBlow& blow, std::int64_t total);
 
 // FUN_005c8780, Cyclone Armor's pool on one field in 256ths (FUN_005c87a0 calls it on fire, cold, then lightning): only a field
@@ -649,6 +654,8 @@ struct Taken { bool hit = false, blocked = false, dodged = false; int damage = 0
              std::array<int, 5> element_raw{}, element_dealt{}, element_fine{}, element_took{};   // element_took: what the gear's absorb took off each field (256ths, signed)
              std::array<int, 5> element_moved{};   // what damage function 1 moved into each field from the physical (256ths)
              int crush_fine = 0;      // a player's Crushing Blow in 256ths: FUN_005bffc0 takes the life itself, no part of `damage` or the record
+             // A monster's El drains (record +0x38 life, +0x3c mana, +0x40 stamina; 256ths, the life drain also in `damage`) and its stun (+0x44, frames).
+             int life_drain_fine = 0, mana_drain_fine = 0, stamina_drain_fine = 0, stun_ticks = 0;
              std::optional<int> sum; };   // element_fine: each field after the reduction in 256ths, under 0 kept; sum: the record total before the clamp; `damage` / `frac` are it clamped   // by element type: the rolls before the resistance and what they dealt after it (whole points)
 enum class Motion : std::uint8_t { standing, walking, running };
 // `rng` is the attacker's seed (the to-hit, the damage), `defender_rng` the defender's (the block,

@@ -574,7 +574,8 @@ struct Foe {
     bool running = false;                     // the player in RN: always hit by a swing, block a third
     bool neutral = true;                      // in mode 1 (NU): not walking, swinging, casting or struck (BaalTaunt's still)
     [[nodiscard]] d2d::rules::Motion motion() const { return running ? d2d::rules::Motion::running : moving ? d2d::rules::Motion::walking : d2d::rules::Motion::standing; }
-    int mana_burn = 0;                        // mana it lost to Mana Burn this frame, in 256ths
+    int mana_burn = 0;                        // mana it lost to Mana Burn and El mana drains this frame, in 256ths
+    int stamina_drain = 0;                    // stamina it lost to El stamina drains this frame, in 256ths
     struct Cast { int skill = -1, level = 0, pick = -1; };   // pick: a monster's random curse's (rules::monster_curse_stats), else -1
     Cast cursed;                              // a curse cast on it this frame (a Cursed boss's Amplify Damage, the Summoner's Weaken)
     Cast marked;                              // a missile's hit 19 state put on it this frame (the finger mage's spider)
@@ -615,7 +616,11 @@ struct Foe {
             blow.mdr = fighter.mdr;
             blow.sum = taken.sum;
             blow.striker = striker;
+            blow.life_drain_fine = taken.life_drain_fine; blow.mana_drain_fine = taken.mana_drain_fine; blow.stamina_drain_fine = taken.stamina_drain_fine;
             blows.push_back(blow);
+            mana_burn += taken.mana_drain_fine;
+            stamina_drain += taken.stamina_drain_fine;
+            stun_ticks = std::max(stun_ticks, taken.stun_ticks);
         }
         damage += taken.damage; frac += taken.frac; physical += taken.physical; elemental += taken.elemental;
         crush_fine += taken.crush_fine;

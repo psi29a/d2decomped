@@ -90,6 +90,28 @@ mana leech of a player's hit is `std::min(kMaxMana, mana + (blow.mana <<
 d2d does not apply the dead-unit gate to mana because nothing there needs it.
 Re-check: `python3 tools/ghidra/fn.py 0057aa00 0057c420`.
 
+**A monster's drains and stun.** A MonStats El of type life, mana, stam or stun
+(ElemTypes 6..9) has no damage field: `FUN_005a4f50` puts it in stats 0x3c / 0x3d,
+0x3e / 0x3f, 0x40 / 0x41 (min / max) or 0x42 (the length) for its mode's swing.
+`FUN_0057b7d0` rolls the first three into the record's +0x38 / +0x3c / +0x40
+(`FUN_0057a8e0`: `min << 8` up to, not including, `max << 8`; a missile's
+record, `FUN_005a89a0`, takes the min stat as it is) and adds the length to +0x44
+while it is 0. Rows 9..11 of the table at 0x732980 give them no resistance and no
+reduction, only the pair's percent; `FUN_0057c1e0` sums the life drain into a
+monster striker's total (+0x4c), so it comes off the life with the physical.
+`FUN_0057c6c0` then runs `FUN_0057c420`, takes the mana (`FUN_0057aa60`) and
+stamina (`FUN_0057aaa0`) off, under one point left none, and stuns the target
+(`FUN_0057aae0`). With a life or mana drain, `FUN_0057c420` heals a monster
+striker by the life drain up to the physical (+8, cut to the target's life),
+the mana drain up to the target's mana and the stamina drain up to its stamina,
+capped at its max life (`FUN_006272b0`); a player target gives it whole (MonStats
+Drain scales a monster target's). Mana Burn's stats are the same 0x3e / 0x3f.
+d2d: `rules::kElManaDrain` and its kin, `monster_blow`, `rules::drain_hit`,
+`Fight::drain_heals`. Oracle: `tools/emu/monster_drain.py` (FUN_0057c6c0 on
+made-up records), `tests/test_monster_drain.cpp`. Not modelled: a merc or pet
+struck (d2d keeps no merc mana), and Mana Burn rolled apart from an El mana
+drain where game.exe rolls the summed stats once.
+
 **Life back: FUN_0057a980** (cited, decompile only). The twin of
 `FUN_0057aa00`, called by `FUN_0057c6c0` with record int 0x12 and by
 `FUN_0057c420`. One stack argument `points` (the raw units of stat 6,

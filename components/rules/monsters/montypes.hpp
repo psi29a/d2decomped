@@ -15,6 +15,10 @@
 namespace d2d::rules {
 
 // The MonStats / MonStats2 columns spawning and fighting read, per row.
+// The El types with no damage field of their own (ElemTypes 6..9: life, mana, stam, stun): FUN_005a4f50 puts them in
+// stats 0x3c / 0x3d, 0x3e / 0x3f, 0x40 / 0x41 and 0x42 (the length) for the mode's swing.
+inline constexpr int kElLifeDrain = 5, kElManaDrain = 6, kElStaminaDrain = 7, kElStun = 8;
+
 struct MonType {
     std::string id, code, name_key, ai_name;         // Id, Code, NameStr, AI
     std::string montype;                        // MonType (MonUMod exclusions)
@@ -48,7 +52,8 @@ struct MonType {
     int place_spawn = -1;                       // with placespawn, the spawn row a population pick becomes 80 % of the time (FUN_005bde80)
     std::string sound;                          // MonSound: its MonSounds.txt row
     std::string usound;                         // UMonSound: a boss's or minion's (rules::boss_sound)
-    // El1..3 Mode ("A1", "A2", ...) and Type (0 fire, 1 light, 2 cold, 3 poison, 4 magic, -2 another, -3 rand, -1 none).
+    // El1..3 Mode ("A1", "A2", ...) and Type (0 fire, 1 light, 2 cold, 3 poison, 4 magic, the El kinds below, -2 another,
+    // -3 rand, -1 none).
     std::array<std::string, 3> el_mode;
     std::array<int, 3> el_type{ -1, -1, -1 };
     // MonProp.txt, its row by MonStats MonProp (record +0x1a, FUN_00573470):

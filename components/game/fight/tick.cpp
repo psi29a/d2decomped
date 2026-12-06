@@ -1013,6 +1013,22 @@ auto Fight::cancel_swing() -> void {
 
 // Resolves one side's queued blows on the player and its allies, with the hits sent back (Iron Maiden's
 // record, FUN_005c5f50) and their get-hit gate (FUN_0057cee0).
+// Each record in landing order (rules::drain_hit), the target's life, mana and stamina as the records before left them;
+// the heal stops at the striker's max life (FUN_006272b0 on stat 6). A dead target runs nothing (FUN_005541b0).
+// ponytail: the merc and pets as targets take no drain (a merc keeps no mana in d2d).
+auto Fight::drain_heals(const Foe& foe) -> void {
+        if (dead()) return;
+        using namespace d2d::d2s;
+        const auto& values = actor->character.stats.values;
+        std::int64_t life = values[kLife], mana = values[kMana], stamina = values[kStamina];
+        for (const auto& blow : foe.blows) {
+            const auto hit = d2d::rules::drain_hit(std::clamp<std::int64_t>(d2d::rules::physical_now(blow), 0, life), blow, mana, stamina);
+            if (const int index = monster_index(blow.striker); index >= 0 && hit.heal > 0) heal_fine(monsters[std::size_t(index)], hit.heal);
+            mana = hit.mana; stamina = hit.stamina;
+            life = std::max<std::int64_t>(life - std::max<std::int64_t>(d2d::rules::blow_total(blow), 0), 0);
+        }
+    }
+
 auto Fight::hurt_side(std::span<Foe> side, std::uint32_t now_ms) -> void {
         // Other players' blows on this one (hit_player), as a monster's land in its frame: the striker a player
         // (Foe's id for a player, -2 - 2 x Hero::id), so a death they cause names them (FUN_0054d8a0).
@@ -1166,9 +1182,14 @@ auto Fight::hurt_side(std::span<Foe> side, std::uint32_t now_ms) -> void {
                 if (now_ms >= actor->marks[k].until) d2d::log::info("{} marked: {}", k ? "the merc" : "the player", skill->auratarget);
                 actor->marks[k] = { skill->id, side[k].marked.level, now_ms + std::uint32_t(std::max(calc(*skill, skill->auralen, side[k].marked.level), 5)) * 40 };
             }
-        if (foe.mana_burn > 0) {                             // Mana Burn
-            actor->character.stats.values[d2d::d2s::kMana] = std::max<std::int64_t>(actor->character.stats.values[d2d::d2s::kMana] - std::int64_t(foe.mana_burn), 0);
-            d2d::log::info("mana burn: -{} mana", foe.mana_burn / 256);
+        drain_heals(foe);
+        // Mana Burn and the El drains (FUN_0057aa60 / FUN_0057aaa0: under one point left is none).
+        for (const auto& [drained, stat] : { std::pair{ foe.mana_burn, d2d::d2s::kMana }, std::pair{ foe.stamina_drain, d2d::d2s::kStamina } }) {
+            if (drained <= 0) continue;
+            auto& value = actor->character.stats.values[stat];
+            value -= drained;
+            if (value < 0x100) value = 0;
+            d2d::log::info("drained: -{} {}", drained / 256, stat == d2d::d2s::kMana ? "mana" : "stamina");
         }
         if (foe.blocked && actor->pmode < 0) set_pmode(kModeBL, now_ms);   // a block plays out (FBR)
         for (int landed = 0; landed < foe.hits; ++landed) wear_armor(now_ms);
