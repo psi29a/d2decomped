@@ -3,14 +3,16 @@
 // check_function_ids (components/game/gamedata/function_ids.hpp) on made-up
 // tables: an id past a bound runs nothing, ClientFn 19 halts the client,
 // OperateFn and ItemEffect past their tables call what follows, an untested
-// empty slot calls address 0; ids game.exe runs, 0 and a missing table give
-// nothing. The bounds are game.exe's (function-ids.md).
+// empty slot calls address 0, an id past an int is too large; ids game.exe
+// runs, 0 and a missing table give nothing. The bounds are game.exe's
+// (function-ids.md).
 #include <function_ids.hpp>
 
 #include <cassert>
 #include <cstddef>
 #include <cstdio>
 #include <exception>
+#include <limits>
 #include <optional>
 #include <string_view>
 #include <vector>
@@ -36,7 +38,7 @@ bool has(const std::vector<FunctionIdProblem>& problems, std::string_view column
 int main() try {
     const auto problems = d2d::game::check_function_ids([](std::string_view file) -> std::optional<std::vector<std::byte>> {
         if (file == "Objects.txt") return bytes("Name\tClientFn\tOperateFn\tInitFn\r\nchest\t18\t73\t79\r\nbad\t19\t101\t80\r\n");
-        if (file == "Skills.txt") return bytes("skill\tcltstfunc\tItemEffect\tsrvdofunc\r\nAttack\t69\t191\t190\r\nOdd\t82\t192\t0\r\n");
+        if (file == "Skills.txt") return bytes("skill\tcltstfunc\tItemEffect\tsrvdofunc\r\nAttack\t69\t191\t190\r\nOdd\t82\t192\t0\r\nHuge\t69\t191\t99999999999999999999\r\n");
         if (file == "Missiles.txt") return bytes("Missile\tpSrvDoFunc\tpSrvHitFunc\tpSrvDmgFunc\tpCltDoFunc\r\narrow\t4\t29\t15\t68\r\nbolt\t3\t30\t14\t69\r\n");
         return std::nullopt;
     });
@@ -50,7 +52,8 @@ int main() try {
     assert(has(problems, "pSrvHitFunc", 30, Effect::calls_address_zero));
     assert(has(problems, "pSrvDmgFunc", 15, Effect::calls_address_zero));
     assert(has(problems, "pCltDoFunc", 69, Effect::calls_address_zero));
-    assert(problems.size() == 9);
+    assert(has(problems, "srvdofunc", std::numeric_limits<int>::max(), Effect::too_large));
+    assert(problems.size() == 10);
     const auto& halt = problems[0];
     assert(halt.file == "Objects.txt" && halt.row == 1 && halt.row_name == "bad");
     std::puts("function id checks: ok");

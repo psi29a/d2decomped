@@ -8,13 +8,17 @@
 
 #include <txt.hpp>
 
+#include <algorithm>
+#include <charconv>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
+#include <limits>
 #include <map>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <vector>
 
 namespace d2d::game {
@@ -63,6 +67,7 @@ std::string_view describe(FunctionIdProblem::Effect effect) {
     case PastBound::halts_client: return "game.exe's client halts on it";
     case PastBound::reads_past_table: return "past its table, which game.exe doesn't bound: it calls what follows";
     case PastBound::calls_address_zero: return "an empty slot game.exe calls without a test: address 0";
+    case PastBound::too_large: return "too large for a function id";
     }
     return {};
 }
@@ -78,9 +83,19 @@ std::vector<FunctionIdProblem> check_function_ids(const ReadTable& read_table) {
         const auto& table = *found->second;
         const auto id_column = table.col(column.column);
         for (std::size_t row = 0; row < table.size(); ++row) {
-            const int id = std::atoi(std::string(table.get(row, id_column)).c_str());
-            if (id <= 0) continue;
-            if (const auto effect = effect_of(column, id))
+            auto cell = table.get(row, id_column);
+            cell.remove_prefix(std::min(cell.find_first_not_of(" +"), cell.size()));
+            int id = 0;
+            const auto [end, error] = std::from_chars(cell.data(), cell.data() + cell.size(), id);
+            static_cast<void>(end);   // the leading digits are the id, as a txt cell's number reads
+            std::optional<PastBound> effect;
+            if (error == std::errc::result_out_of_range && !cell.starts_with('-')) {
+                id = std::numeric_limits<int>::max();
+                effect = PastBound::too_large;
+            } else if (error == std::errc{} && id > 0) {
+                effect = effect_of(column, id);
+            }
+            if (effect)
                 problems.push_back({ std::string(column.file), std::string(column.column), std::string(table.get(row, std::optional<std::size_t>{ 0 })),
                                      row, id, *effect });
         }

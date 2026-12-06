@@ -19,6 +19,7 @@ struct FunctionIdProblem {
         halts_client,        // Objects ClientFn 19 or more: the client stops
         reads_past_table,    // no bound and past the table: game.exe calls whatever follows it
         calls_address_zero,  // an empty slot its dispatcher calls without testing
+        too_large,           // more than an int holds: `id` is INT_MAX
     };
     std::string file, column, row_name;
     std::size_t row = 0;     // the record, as game.exe counts them (Expansion rows dropped)
