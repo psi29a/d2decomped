@@ -162,13 +162,14 @@ struct ThinkCtx {
 // `think_targeted` the same with a target, after the leash (each says
 // whether it acted: always); `prep` the inputs; `skill` as a skill act
 // starts (true: it's done); `aim` as it ends. Search types 2 and 5 think without a target: alone (no miss), and
-// after the miss.
+// after the miss. `gone_collapses`: its `gone` plays DT and leaves no loot, not vanishing.
 using PartFn = void (*)(const ThinkCtx& ctx);
 using CheckFn = bool (*)(const ThinkCtx& ctx);
 struct AiRow {
     std::string_view ai_name;
     bool thinks_alone = false;
     bool thinks_after_miss = false;
+    bool gone_collapses = false;
     PartFn search = nullptr;
     CheckFn think = nullptr;
     CheckFn think_targeted = nullptr;

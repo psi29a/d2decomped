@@ -1775,7 +1775,14 @@ bool think(const GameData& game_data, const Level& level, Monster& monster, std:
             std::tie(unit.x, unit.y) = level.nearest_free((float(act.x) + 0.5f) / 5, (float(act.y) + 0.5f) / 5);
             ctx.idle(25);
             return true;
-        case MonAct::gone: monster.gone = true; return true;       // FUN_005ddfc0: Mephisto's hydras at their end
+        // FUN_005ddfc0(0, 0, 0) is mode 0 (DT) with unit flag 0x20000 (no
+        // drop) for every caller.
+        // ponytail: only a row with gone_collapses plays it; the rest (the
+        // hydras, the Dark Wanderer, the spawners, the Sarcophagus) vanish.
+        case MonAct::gone:
+            if (row && row->gone_collapses) { monster.hit_points = 0; set_mode(game_data, monster, "DT", now_ms); return true; }
+            monster.gone = true;
+            return true;
         case MonAct::spawn:                                        // Coldworm's (FUN_005f9cf0); 2: the vile mother's lay
             if (act.n == 2) {                                      // FUN_005f9e30: Skill1 (Nest) at the spot, no unit; its sequence lays (do 91)
                 const int lay = skill_id(game_data, type_info.skill[0]);
