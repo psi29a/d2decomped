@@ -81,11 +81,15 @@ struct Act1Ai : ThinkCtx {
         monster.skill_x = down ? x : target_x; monster.skill_y = down ? target_y : y;
         if (monster.skill_x != x || monster.skill_y != y) turn_to(unit, monster.skill_x, monster.skill_y);   // FUN_00621c00 only off its own subtile
     }
-    // Andariel's spray and bolt (her rules think gives their Skills.txt
-    // ids): the spray in SC (SQ: seq_andarielspray plays SC), the bolt in A1.
+    // Andariel's spray and bolt (her rules think gives the slot, Skill1 or
+    // Skill2): the slot's Skills.txt id, the spray in SC (SQ:
+    // seq_andarielspray plays SC), anything else in A1.
     bool andariel_skill() {
         if (act.act != d2d::rules::MonAct::skill) return false;
-        use(act.n == d2d::rules::kAndrialSpray ? "SC" : "A1", act.n);
+        const auto slot = std::size_t(std::max(act.n, 0));
+        if (slot >= type_info.skill.size() || type_info.skill[slot].empty()) return false;
+        const int skill = skill_id(game_data, type_info.skill[slot]);
+        use(skill == d2d::rules::kAndrialSpray ? "SC" : "A1", skill);
         return true;
     }
 };

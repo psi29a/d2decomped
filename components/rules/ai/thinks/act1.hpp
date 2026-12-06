@@ -471,11 +471,12 @@ struct Act1Thinks : Thinker {
         return walk;
     }
     // Andariel (34, FUN_005f5830): andariel_think, her spray and bolt as
-    // their Skills.txt ids (the game plays them: game/ai/act1.cpp).
+    // her Skill1 and Skill2 slots (FUN_005dead0 with +0x170 / +0x172; the
+    // game plays them: game/ai/act1.cpp).
     Think andariel() {
-        switch (andariel_think(input.in_melee, aip, rng)) {
-            case AndarielAct::spray: return { MonAct::skill, kAndrialSpray };
-            case AndarielAct::bolt: return { MonAct::skill, kAndyPoisonBolt };
+        switch (andariel_think(input.in_melee, input.skill, aip, rng)) {
+            case AndarielAct::spray: return { MonAct::skill, 0 };
+            case AndarielAct::bolt: return { MonAct::skill, 1 };
             case AndarielAct::melee: return { MonAct::a1 };
             case AndarielAct::idle: return { MonAct::idle, 5 };
             case AndarielAct::walk: set_pace(0, 0, 1); return walk;   // FUN_005de190(1, 0, 0) at 0x5f59fa: a player's path

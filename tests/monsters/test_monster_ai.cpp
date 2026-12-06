@@ -967,19 +967,26 @@ int main() try {
             assert(confuse_align(1, false) == 0 && confuse_align(1, true) == 2 && confuse_align(0, true) == 2 && confuse_align(2, true) == 0 && confuse_align(0, false) == 0);
         }
         assert(direction64(0, 0, 5, 0) == 56 && direction64(0, 0, 0, 5) == 7 && direction64(0, 0, 3, 3) == 0 && direction64(9, 9, 6, 6) == 32);
+        // Each spray roll only with a Skill1, the bolt only with a Skill2 (FUN_005f5830).
         const std::array<int, 8> aip{ 30, 10, 30, 50 };
-        for (const bool in_melee : { true, false })
-            for (std::uint32_t seed = 1; seed < 50; ++seed) {
-                Rng roll{ seed }, mirror{ seed };
-                const auto act = andariel_think(in_melee, aip, roll);
-                AndarielAct want = AndarielAct::walk;
-                if (in_melee) want = mirror(100) < 30 ? AndarielAct::spray : AndarielAct::melee;
-                else if (mirror(100) < 10) want = AndarielAct::idle;
-                else if (mirror(100) < 30) want = mirror(100) < 50 ? AndarielAct::spray : AndarielAct::bolt;
-                assert(act == want && roll.low == mirror.low);
-            }
+        constexpr std::array<std::array<bool, 3>, 4> kSkills{ { { true, true, false }, { false, true, false }, { true, false, false }, { false, false, false } } };
+        for (const auto& skill : kSkills)
+            for (const bool in_melee : { true, false })
+                for (std::uint32_t seed = 1; seed < 50; ++seed) {
+                    Rng roll{ seed }, mirror{ seed };
+                    const auto act = andariel_think(in_melee, skill, aip, roll);
+                    AndarielAct want = AndarielAct::walk;
+                    if (in_melee) want = skill[0] && mirror(100) < 30 ? AndarielAct::spray : AndarielAct::melee;
+                    else if (mirror(100) < 10) want = AndarielAct::idle;
+                    else if (mirror(100) < 30) {
+                        if (skill[0] && mirror(100) < 50) want = AndarielAct::spray;
+                        else if (skill[1]) want = AndarielAct::bolt;
+                    }
+                    assert(act == want && roll.low == mirror.low);
+                }
         Rng roll{ 3 };
-        assert(andariel_think(false, { 0, 0, 100, 0 }, roll) == AndarielAct::bolt && andariel_think(true, { 100 }, roll) == AndarielAct::spray);
+        const std::array<bool, 3> both{ true, true, false };
+        assert(andariel_think(false, both, { 0, 0, 100, 0 }, roll) == AndarielAct::bolt && andariel_think(true, both, { 100 }, roll) == AndarielAct::spray);
         // Facing +x+y: frame 4 aims 3 across the ring point, 8 at it, 12 3 the other way.
         assert(andariel_spray_aim(0, 4) == std::pair(0, 6) && andariel_spray_aim(0, 8) == std::pair(3, 3) && andariel_spray_aim(0, 12) == std::pair(6, 0));
         assert(andariel_spray_aim(56, 8) == std::pair(3, 0) && andariel_spray_aim(0, 0) == andariel_spray_aim(0, 4));
