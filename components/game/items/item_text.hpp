@@ -33,8 +33,8 @@ namespace d2d::game {
 // resolve as verified against 19 real saves (test data): unique/set ID =
 // UniqueItems/SetItems row without "Expansion" separators; magic
 // prefix/suffix ID = MagicPrefix/MagicSuffix raw data row (row 0 is the
-// blank "none"); rare names = RarePrefix row (id - 156) + RareSuffix row
-// (id - 1); runeword ID = rank of its RunewordN + 27.
+// blank "none"); a rare name ID = row id - 1 of RareSuffix's rows then
+// RarePrefix's; runeword ID = rank of its RunewordN + 27.
 // A line is game.exe's text for it, its colour codes kept (tbl colour_text),
 // and the colour it starts in: the codes in it change that, as many as it
 // has.
