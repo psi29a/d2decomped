@@ -1608,13 +1608,15 @@ void load_tables(GameData& game_data, const d2d::mpq::Stack& mpqs) {
                         special.bonus_apart = special.add_func != 0;
                     }
                     // ladder, nolimit, carry1 and version are UniqueItems' columns (FUN_006342b0's list), set is
-                    // SetItems' (FUN_00634dc0's): each reads blank in the other table.
-                    special.ladder = table.get(row, table.col("ladder")) == "1";
+                    // SetItems' (FUN_00634dc0's): read by name in their own table, blank in the other.
+                    const bool uniques = code_col[0] == 'c';
+                    const auto own = [&](const char* column, bool owned) { return owned ? table.get(row, column) : table.get(row, table.col(column)); };
+                    special.ladder = own("ladder", uniques) == "1";
                     special.index = std::string(table.get(row, "index"));
-                    special.nolimit = table.get(row, table.col("nolimit")) == "1";
-                    special.carry1 = table.get(row, table.col("carry1")) == "1";
-                    special.version = num(table.get(row, table.col("version")));
-                    if (const auto set_row = std::ranges::find(set_names, table.get(row, table.col("set"))); set_row != set_names.end() && code_col[0] == 'i')
+                    special.nolimit = own("nolimit", uniques) == "1";
+                    special.carry1 = own("carry1", uniques) == "1";
+                    special.version = num(own("version", uniques));
+                    if (const auto set_row = std::ranges::find(set_names, own("set", !uniques)); set_row != set_names.end() && code_col[0] == 'i')
                         special.set = int(set_row - set_names.begin());
                     values.push_back(std::move(special));
                 }
