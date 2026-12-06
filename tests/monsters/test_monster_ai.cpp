@@ -465,6 +465,7 @@ int main() try {
                     d2d::rules::ThinkIn input;
                     input.difficulty = read(); input.frame = read(); input.target = read() != 0;
                     input.dist = read(); input.in_melee = read() != 0; input.got_hit = read() != 0; input.life_pct = read();
+                    input.target_life_pct = input.life_pct;   // the oracle's FUN_00621f20 answers one life for any unit (Act 5's scene reads its own)
                     for (auto& value : ctrl) value = read();
                     for (auto& value : input.aip) value = read();
                     for (auto& value : input.skill) value = read() != 0;
@@ -504,7 +505,6 @@ int main() try {
                                                                    input.word_x = read(); input.word_y = read(); input.stuck = read() != 0; input.reach = read() != 0;
                                                                    input.left_skill = read(); input.right_skill = read(); input.target_state_b = read() != 0; input.skill_bonus = read();
                                                                    input.in_chaos = read() != 0; input.target_light_res = read(); input.target_player = read() != 0;
-                                                                   input.target_life_pct = input.life_pct;   // FUN_00621f20 answers one life for any unit
                                                                    input.left_level = input.right_level = input.skill_level;   // FUN_006442a0 answers one level for any skill
                                                                } }
                     if (kAis[std::size_t(which)].act5_scene) {
