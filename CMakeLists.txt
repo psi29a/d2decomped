@@ -164,6 +164,41 @@ option(D2D_BUILD_TESTS "Build tests under tests/"         ${_d2d_tests_default})
 # CI turns it off: a test's debug info was ~25% of its compile and most of
 # its object (the cache's size); a local build keeps it to debug a test.
 option(D2D_TESTS_DEBUG_INFO "Build the tests with debug info" ON)
+# Each test linked the static libraries, and with them ~180 MB of the game's
+# debug info, ~400 times over. The tests link shared copies instead, made
+# from the same objects (cmake/TestsShared.cmake), so the libraries compile
+# position-independent; the apps still link them statically. Not on Windows:
+# the libraries export nothing a DLL could.
+if(D2D_BUILD_TESTS AND NOT (WIN32 OR ANDROID OR EMSCRIPTEN OR VITA OR NINTENDO_SWITCH))
+    set(_d2d_tests_shared_default ON)
+else()
+    set(_d2d_tests_shared_default OFF)
+endif()
+option(D2D_TESTS_SHARED "Link the tests against shared copies of the libraries" ${_d2d_tests_shared_default})
+if(D2D_TESTS_SHARED)
+    set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+    # GCC's -fPIC would let another library replace any of ours at load, and so
+    # inline none across functions; the apps, linking them statically, can't.
+    if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+        add_compile_options("$<$<COMPILE_LANGUAGE:C,CXX>:-fno-semantic-interposition>")
+    endif()
+endif()
+# Debug info compressed (zstd, else zlib) in the objects and what links them:
+# about a third the size, and gdb reads it as it is.
+if(NOT MSVC)
+    include(CheckCXXCompilerFlag)
+    include(CheckLinkerFlag)
+    foreach(flag -gz=zstd -gz)
+        string(MAKE_C_IDENTIFIER "D2D_HAS${flag}" var)
+        check_cxx_compiler_flag(${flag} ${var}_COMPILE)
+        check_linker_flag(CXX ${flag} ${var}_LINK)
+        if(${var}_COMPILE AND ${var}_LINK)
+            add_compile_options("$<$<AND:$<COMPILE_LANGUAGE:C,CXX>,$<CONFIG:Debug,RelWithDebInfo>>:${flag}>")
+            add_link_options("$<$<CONFIG:Debug,RelWithDebInfo>:${flag}>")
+            break()
+        endif()
+    endforeach()
+endif()
 
 # Components (shared libs) must configure before apps/tests that link them.
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/components/CMakeLists.txt")

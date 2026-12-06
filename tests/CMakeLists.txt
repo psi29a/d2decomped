@@ -8,12 +8,18 @@
 foreach(v CMAKE_CXX_FLAGS_RELEASE CMAKE_CXX_FLAGS_RELWITHDEBINFO CMAKE_CXX_FLAGS_MINSIZEREL)
     string(REGEX REPLACE "[-/]DNDEBUG" "" ${v} "${${v}}")
 endforeach()
-# D2D_TESTS_DEBUG_INFO off (CI): no debug info for this directory's
+# D2D_TESTS_DEBUG_INFO on: line tables only (-g1), enough for a backtrace
+# and a breakpoint; the libraries the tests link keep their full -g.
+# Off (CI): no debug info for this directory's
 # compiles, GCC / Clang's -g or MSVC's /Z7 (CMAKE_MSVC_DEBUG_INFORMATION_FORMAT
 # sets each target's as it's made), and no MSVC debug link: RelWithDebInfo's
 # /debug /INCREMENTAL still wrote a .pdb (the libraries' /Z7 info) and an .ilk
 # for each of the ~560 tests, which filled the Windows runner's disk.
-if (NOT D2D_TESTS_DEBUG_INFO)
+if (D2D_TESTS_DEBUG_INFO AND NOT MSVC)
+    foreach(v CMAKE_CXX_FLAGS_RELWITHDEBINFO CMAKE_CXX_FLAGS_DEBUG)
+        string(REGEX REPLACE "(^| )-g[0-9]*( |$)" " -g1 " ${v} "${${v}}")
+    endforeach()
+elseif (NOT D2D_TESTS_DEBUG_INFO)
     foreach(v CMAKE_CXX_FLAGS_RELWITHDEBINFO CMAKE_CXX_FLAGS_DEBUG)
         string(REGEX REPLACE "(^| )-g[0-9]*( |$)" " " ${v} "${${v}}")
     endforeach()
@@ -31,6 +37,8 @@ endif()
 # (D2D_TEST_SKIPPED in the C++ tests, sys.exit(77) in the .py tests): ctest
 # lists it as skipped, so a green run says which data-backed checks ran.
 set(d2d_skip_code 77)
+
+include(${PROJECT_SOURCE_DIR}/cmake/TestsShared.cmake)
 
 # Every test_*.cpp here or in a subdirectory (tests/game/, tests/monsters/)
 # is a test, named by its file (names stay unique): adding one needs no line here, so two
@@ -65,7 +73,10 @@ foreach(test_source ${d2d_test_sources})
         set(kind ${CMAKE_MATCH_1})
         separate_arguments(values UNIX_COMMAND "${CMAKE_MATCH_2}")
         if (kind STREQUAL "links")
-            target_link_libraries(${name} PRIVATE ${values})
+            foreach(value ${values})
+                d2d_test_library(${value} linked)
+                target_link_libraries(${name} PRIVATE ${linked})
+            endforeach()
         else()
             list(TRANSFORM values PREPEND ${PROJECT_SOURCE_DIR}/)
             if (kind STREQUAL "sources")
