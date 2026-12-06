@@ -52,7 +52,7 @@ private:
         return audit;
     }
     ColumnAudit* outer_;
-    std::vector<MissedColumn> missed_;
+    mutable std::vector<MissedColumn> missed_;   // a const audit still takes notes
 };
 
 class Table {
