@@ -18,7 +18,6 @@
 #include <leap_wait.hpp>
 #include <level_ids.hpp>
 #include <melee_reach.hpp>
-#include <merc.hpp>
 #include <missile_damage.hpp>
 #include <missiles.hpp>
 #include <mon_equip.hpp>
@@ -555,7 +554,7 @@ std::uint32_t action_due_ms(const GameData& game_data, const Monster& monster, s
 }
 
 // A monster's war cry nova (do 68: Madawc's Shout, the overseers'): hit 18 (FUN_005ab0b0) on each unit
-// it reaches, an ally of its owner by FUN_00554de0 (same alignment, FUN_00650d70), runs FUN_005d8290
+// it reaches, an ally of its owner by FUN_00554de0 (friends, FUN_00650d70), runs FUN_005d8290
 // on it: the skill's aurastate for auralen frames at the missile's level. Its 64 strike nothing else
 // (visual_only), so they fly on.
 void war_cry_reach(const GameData& game_data, const Level& level, std::span<const Missile> missiles, std::span<Monster> monsters, std::uint32_t now_ms) {
@@ -566,7 +565,8 @@ void war_cry_reach(const GameData& game_data, const Level& level, std::span<cons
         if (!cry || cry->srvdofunc != d2d::rules::ServerDoFunction::kWarCry || cry->aurastate.empty() || owner == monsters.end()) continue;
         const int frames = std::max(d2d::rules::eval_calc(game_data.skills, cry->auralen, {}, missile.skill, missile.level), 1);
         for (auto& ally : monsters)
-            if (&ally != &*owner && ally.alive() && ally.align == owner->align && ally.type >= 0 && std::size_t(ally.type) < game_data.monsters.types.size()
+            if (&ally != &*owner && ally.alive() && d2d::rules::friends(owner->align, ally.align) && ally.type >= 0
+                && std::size_t(ally.type) < game_data.monsters.types.size()
                 && missile_struck(level, missile, ally.unit.x, ally.unit.y, game_data.monsters.types[std::size_t(ally.type)].size))
                 put_state(game_data, ally, { missile.skill, missile.level, now_ms + std::uint32_t(frames) * 40 }, now_ms);
     }
@@ -968,13 +968,15 @@ d2d::rules::MonStats skill_strike(const GameData& game_data, const Monster& mons
     return stats;
 }
 
-// Impregnate's test (FUN_005d2140): a live monster, not a putrid defiler
-// (0x222) or painworm (0x227), not impregnated (state 0x6e), not a
-// player's pet (FUN_006259b0 2).
+// Impregnate's test (FUN_005d2140): a live monster, BaseId (FUN_00463860) not
+// putriddefiler (0x222) or painworm (0x227), not impregnated (state 0x6e),
+// not a player's pet (FUN_006259b0 2).
 bool impregnable(const GameData& game_data, const Monster& host) {
-    if (!host.alive() || host.impregnated || host.align == 2 || host.type < 0) return false;
     const auto& types = game_data.monsters.types;
-    return host.type != int(game_data.mon_bin[0x222]) && host.type != int(game_data.mon_bin[0x227]) && std::size_t(host.type) < types.size();
+    if (!host.alive() || host.impregnated || host.align == 2 || host.type < 0 || std::size_t(host.type) >= types.size()) return false;
+    const int base = types[std::size_t(host.type)].base;
+    const auto base_is = [&](std::size_t index) { return index < game_data.mon_bin.size() && base == int(game_data.mon_bin[index]); };
+    return !base_is(0x222) && !base_is(0x227);
 }
 
 namespace {
@@ -1491,19 +1493,31 @@ bool think(const GameData& game_data, const Level& level, Monster& monster, std:
     if (targeted && teleport_mod(game_data, level, monster, best, crowd, rooms_in_play, now_ms)) return true;
     // The leash: an isMelee monster (FUN_00457490 1) with a WL mode
     // (FUN_0046c140 2), its level's MonSpcWalk (+0x2f) set and its target
-    // farther with no clear line (FUN_005dc640), takes the nearest other
-    // live enemy (FUN_00554200) under 49 (FUN_005dc380), threat over 1, in
-    // a clear line (FUN_005dd0b0 mode 0xb: 0x5dccc0); none, it wanders 4.
+    // farther with no clear line (FUN_005dc640), searches near non-town rooms
+    // in newest-first order (FUN_005dd0b0 mode 0xb -> FUN_005dcf70) for the
+    // nearest other live targetable enemy (FUN_00554200) under 49 by the
+    // candidate's size (FUN_005dc380), threat over 1, in a clear line
+    // (FUN_005dccc0); none, it wanders 4.
     const int spc_walk = std::size_t(level.id) < game_data.level_mon.size() ? game_data.level_mon[std::size_t(level.id)].spc_walk : 0;
     const auto wall805 = [&](int at_x, int at_y) { return level.blocked((float(at_x) + 0.5f) / 5, (float(at_y) + 0.5f) / 5, 0x805); };
     const auto line_clear = [&](const Foe& foe) { return d2d::rules::pet_line_clear(x, y, type_info.size, subtile(foe.x), subtile(foe.y), wall805); };
     if (targeted && type_info.melee && game_data.npc_timing(monster.npc, "WL").directions > 0 && spc_walk > 0 && best > spc_walk && !line_clear(*target)) {
         Foe* leashed = nullptr;
         int gap = 0x31;
-        for (auto& foe : foes) {
-            if (&foe == target || !foe.alive || foe.monster == &monster || foe.threat <= 1 || foe.friend_of(monster.align)) continue;
-            const int foe_gap = d2d::rules::merc_gap(x, y, type_info.size, subtile(foe.x), subtile(foe.y));
-            if (foe_gap < gap && line_clear(foe)) { leashed = &foe; gap = foe_gap; }
+        if (!d2d::rules::level_ids::is_town(level.id)) {
+            std::vector<int> rooms;
+            for (const auto& [room_level, near_room] : near_rooms(game_data, level, unit.x, unit.y))
+                if (room_level == &level) rooms.push_back(near_room);
+            std::vector<d2d::rules::RoomUnit> units;
+            units.reserve(foes.size());
+            for (const auto& foe : foes) units.push_back({ room_of(level, foe.x, foe.y), true, foe.room_stamp });
+            for (const int index : d2d::rules::room_order(units, rooms)) {
+                auto& foe = foes[std::size_t(index)];
+                if (&foe == target || !foe.alive || (foe.monster && !foe.monster->targetable()) || foe.monster == &monster || foe.threat <= 1
+                    || foe.friend_of(monster.align)) continue;
+                const int foe_gap = d2d::rules::near_distance(subtile(foe.x) - x, subtile(foe.y) - y, foe.size);
+                if (foe_gap < gap && line_clear(foe)) { leashed = &foe; gap = foe_gap; }
+            }
         }
         if (!leashed) {
             const auto wander = d2d::rules::think_wander(monster.seed, 4);
