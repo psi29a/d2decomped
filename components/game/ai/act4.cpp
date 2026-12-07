@@ -57,7 +57,7 @@ struct Act4Ai : ThinkCtx {
         const auto young = game_data.monsters.by_id.find(type_info.spawn);
         for (const auto& other : pack)
             if (young != game_data.monsters.by_id.end() && other.alive() && other.type == young->second
-                && d2d::rules::ai_distance(subtile(other.unit.x) - x, subtile(other.unit.y) - y) <= 25) ++input.young;
+                && d2d::rules::near_distance(subtile(other.unit.x) - x, subtile(other.unit.y) - y, type_info.size) <= 25) ++input.young;
         // FUN_005f9e30: eight tries from the target's eighth (DAT_00745600 of
         // FUN_00621dc0) on, each 3 steps of DAT_006ea998 / DAT_006ea978 by
         // {6, 4, 2, 2, 2, 0, 6, 6}[eighth], the first its young can come out
