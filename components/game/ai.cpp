@@ -716,13 +716,15 @@ void npc_patrol(const GameData& game_data, const Level& level, std::vector<UnitS
 bool nest_spot_free(const GameData& game_data, const Level& level, const Crowd& crowd, int type, int x, int y, bool flag) {
     const auto& types = game_data.monsters.types;
     const int base = type >= 0 && std::size_t(type) < types.size() ? types[std::size_t(type)].base : -1;
-    auto bin = [&](int row) { return int(game_data.mon_bin[std::size_t(row)]); };
+    const auto matches_base = [&](std::size_t row) {
+        return base >= 0 && row < game_data.mon_bin.size() && std::size_t(base) == game_data.mon_bin[row];
+    };
     std::uint16_t mask = 0x3c01;
-    if (base == bin(0xce)) y += 3;
-    else if (base == bin(0xe4)) y += 2;
-    else if (base == bin(0x12a)) { if (flag) return true; }
-    else if (base == bin(0x14e)) { x -= 2; y -= 2; mask = 0x1c0; }
-    else if (base == bin(0x210)) { x += 2; y += 4; }
+    if (matches_base(0xce)) y += 3;
+    else if (matches_base(0xe4)) y += 2;
+    else if (matches_base(0x12a)) { if (flag) return true; }
+    else if (matches_base(0x14e)) { x -= 2; y -= 2; mask = 0x1c0; }
+    else if (matches_base(0x210)) { x += 2; y += 4; }
     else return true;
     if (room_of(level, (float(x) + 0.5f) / 5, (float(y) + 0.5f) / 5) < 0) return false;
     for (const auto& [off_x, off_y] : { std::pair{ 0, 0 }, std::pair{ -1, 0 }, std::pair{ 1, 0 }, std::pair{ 0, -1 }, std::pair{ 0, 1 } }) {
@@ -1478,8 +1480,9 @@ bool think(const GameData& game_data, const Level& level, Monster& monster, std:
     // 20 off (the search's distance), AI flag 0x10 unset: unit event 0x10
     // (FUN_00553380: the client plays its Taunt), the flag, stand 20.
     using d2d::rules::Boss;
+    constexpr auto summoner_id = std::size_t(d2d::rules::monster_ids::kSummoner);
     const bool special = (monster.boss != Boss::none && monster.boss != Boss::minion) || type_info.boss_column
-                      || monster.type == int(game_data.mon_bin[0xfa]);
+                      || (summoner_id < game_data.mon_bin.size() && monster.type == int(game_data.mon_bin[summoner_id]));
     if (special && targeted && best < 0x14 && !target->pet && !target->monster && !monster.first_sight) {
         monster.first_sight = monster.taunt_sound = true;
         ctx.idle(0x14);
