@@ -1323,6 +1323,18 @@ const AiRow* ai_row(std::string_view ai_name) {
     return nullptr;
 }
 
+// FUN_00622c40(monster, target, 0), the thinks' in melee: within MeleeRng + 1 (FUN_00641530; at 0 or less always, a
+// tentacle or its head within MeleeRng + 8) with no wall of mask 0x804 on the line to it (FUN_00622aa0).
+bool in_melee(const GameData& game_data, const Level& level, const Monster& monster, const Foe& target) {
+    const auto& type_info = game_data.monsters.types[std::size_t(monster.type)];
+    const int x = subtile(monster.unit.x), y = subtile(monster.unit.y), target_x = subtile(target.x), target_y = subtile(target.y);
+    const bool tentacle = target.monster
+                          && (target.monster->type == int(game_data.mon_bin[0x102]) || target.monster->type == int(game_data.mon_bin[0x105]));
+    const auto wall804 = [&](int at_x, int at_y) { return level.blocked((float(at_x) + 0.5f) / 5, (float(at_y) + 0.5f) / 5, 0x804); };
+    return d2d::rules::melee_reach(d2d::rules::unit_distance(target_x - x, target_y - y, type_info.size, target.size), type_info.melee_rng, tentacle, 0,
+                                   [&] { return d2d::rules::sight_blocked(x, y, type_info.size, target_x, target_y, target.size, wall804); });
+}
+
 // A traced MonAI's frame outside an attack (the driver FUN_005b1740:
 // target search FUN_005de890 / FUN_005dd7f0, then the AI's think,
 // rules::mon_think, and its row's parts: ai/). A move goes on between thinks — at a foe (a walk or
@@ -1504,15 +1516,7 @@ bool think(const GameData& game_data, const Level& level, Monster& monster, std:
     input = d2d::rules::ThinkIn{ .aip = per_difficulty.aip, .dist = best, .difficulty = monster.difficulty, .level = level.id, .state = &monster.ai_state };
     input.target = targeted;
     input.self_x = x; input.self_y = y;
-    // FUN_00622c40(monster, target, 0), the thinks' in melee: within MeleeRng + 1 (FUN_00641530; at 0 or less always, a
-    // tentacle or its head within MeleeRng + 8) with no wall of mask 0x804 on the line to it (FUN_00622aa0).
-    {
-        const bool tentacle = target && target->monster
-                              && (target->monster->type == int(game_data.mon_bin[0x102]) || target->monster->type == int(game_data.mon_bin[0x105]));
-        const auto wall804 = [&](int at_x, int at_y) { return level.blocked((float(at_x) + 0.5f) / 5, (float(at_y) + 0.5f) / 5, 0x804); };
-        input.in_melee = targeted && d2d::rules::melee_reach(d2d::rules::unit_distance(target_x - x, target_y - y, type_info.size, target->size), type_info.melee_rng, tentacle, 0,
-                                                             [&] { return d2d::rules::sight_blocked(x, y, type_info.size, target_x, target_y, target->size, wall804); });
-    }
+    input.in_melee = targeted && in_melee(game_data, level, monster, *target);
     input.got_hit = monster.got_hit();
     input.life_pct = int(std::int64_t(monster.hit_points) * 100 / std::max(monster.stats.hit_points, 1));   // FUN_00621f20
     for (std::size_t skill = 0; skill < 3; ++skill) input.skill[skill] = !type_info.skill[skill].empty();
@@ -1995,8 +1999,10 @@ bool think(const GameData& game_data, const Level& level, Monster& monster, std:
                     ? steps * 40
                     : steps * sequence_step_ms(anim_rate_pct(game_data, monster, "SQ")));
             }
-            if (start_skill && start_skill->srvstfunc == d2d::rules::ServerStartFunction::kMosquito && target)
+            if (start_skill && start_skill->srvstfunc == d2d::rules::ServerStartFunction::kMosquito && target) {
                 monster.mosquito_bites = d2d::rules::mosquito_loops(game_data.skills, *start_skill, skill_level(game_data, monster, id), std::uint32_t(monster.id), std::uint32_t(target->id));
+                monster.mosquito_target = target->id;
+            }
             // The leap's flight: from its takeoff row to its landing row (do 77
             // / 78 on the sequence's event-1 rows), Leap Attack's strike on the
             // next (FUN_005da660).
@@ -2692,18 +2698,20 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
                 // srvmissile vampirefireball / firehead at the target.
                 andariel_missile(game_data, monster, monster.skill == fireball ? "vampirefireball" : "firehead", dx, dy, now_ms, missiles, skill_level(game_data, monster, monster.skill));
             } else if (const auto* bite_skill = seq ? active_skill : nullptr; bite_skill && bite_skill->srvdofunc == d2d::rules::ServerDoFunction::kMosquito) {
-                // The Mosquito's bite (do 107, FUN_005cda00) on its event-1 row: at the unit in reach, a sure hit of the
-                // skill's record (rules::mosquito_bite), the mosquito healed first. With bites left the sequence goes
-                // back to row Param1 (FUN_006212c0) and keeps the whole rows it had left, plus one (+0x48), as
-                // sandleaper1's landing below.
-                if (foe.alive && dist <= kMeleeReach + 0.3f) {
+                // The Mosquito's bite (do 107, FUN_005cda00) on its event-1 row: at the unit its cast started on (the
+                // node's +0x1c, FUN_00552f60), in melee (FUN_00622c40), a sure hit of the skill's record
+                // (rules::mosquito_bite), the mosquito healed first. With bites left the sequence goes back to row
+                // Param1 (FUN_006212c0) and keeps the whole rows it had left, plus one (+0x48), as sandleaper1's
+                // landing below.
+                const auto bitten = std::ranges::find_if(foes, [&](const Foe& candidate) { return candidate.alive && candidate.id == monster.mosquito_target; });
+                if (bitten != foes.end() && in_melee(game_data, level, monster, *bitten)) {
                     const int lvl = skill_level(game_data, monster, monster.skill);
                     const auto bite = d2d::rules::mosquito_bite(game_data.skills, *bite_skill, lvl, monster.seed);
                     const auto healed = std::int64_t(monster.life_fine()) + d2d::rules::mosquito_heal(game_data.skills, *bite_skill, lvl, bite);
                     monster.set_life_fine(int(std::min<std::int64_t>(healed, monster.max_life_fine())));
-                    const auto taken = d2d::rules::mosquito_taken(foe.fighter, bite);
-                    foe.take(taken, monster.id);
-                    foe.struck_by(type_info.hit_class);
+                    const auto taken = d2d::rules::mosquito_taken(bitten->fighter, bite);
+                    bitten->take(taken, monster.id);
+                    bitten->struck_by(type_info.hit_class);
                     if (monster.mosquito_bites - 1 > 0) {
                         --monster.mosquito_bites;
                         const auto step = sequence_step_ms(anim_rate_pct(game_data, monster, "SQ"));
