@@ -165,6 +165,7 @@ auto Fight::new_game(int difficulty) -> void {
         kept_missiles.clear();
         spawning.next_monster_id = 1;
         revived_ids.clear();                                   // the ids start over
+        if (actor->merc) actor->merc->id = spawning.next_monster_id++;   // the save's merc, made as the player loads (merc_joins)
         missiles.clear();
         actor->regen.clear();
         actor->merc_hurt = 0; actor->merc_poison_rate = actor->merc_poison_acc = 0; actor->merc_poison_until = 0; actor->merc_heal_rate = actor->merc_heal_acc = 0; actor->merc_heal_until = 0; actor->merc_potion_states = {};
@@ -218,6 +219,8 @@ auto Fight::merc_joins(bool from_save) -> void {
         actor->merc_growth = 0; actor->merc_aura = -1; actor->merc_skill = -1; actor->merc_seq = nullptr; actor->merc_buff = {}; actor->merc_cry = {}; actor->leap.reset(); actor->knock.reset();
         merc_level_stats();
         if (!actor->merc) return;
+        // A monster unit (FUN_005774f0 -> FUN_00555230): its id the next on the monster counter (FUN_00552ee0).
+        actor->merc->id = spawning.next_monster_id++;
         actor->merc->hit_points = merc_max_life();
         actor->merc->mode = "NU"; actor->merc->next_act = 0; actor->merc->move_pct = 0;
         actor->merc->type = actor->merc_npc ? game_data->monsters.row(actor->merc_npc->id) : -1;
