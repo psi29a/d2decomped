@@ -264,6 +264,9 @@ struct StruckBlow {
     bool landed = true;
     int striker = -1;                    // the Monster::id it came from, -1 none: the killer when it takes the life under a point
     int life_drain_fine = 0, mana_drain_fine = 0, stamina_drain_fine = 0;   // a monster's drains (Taken's; Mana Burn's in the mana), 256ths
+    // The target's mana (256ths) its mana drain found, once an Energy Shield charged this record and the earlier
+    // ones had their drains: the drain is then already taken. -1: not taken yet, the frame's running mana stands.
+    std::int64_t mana_found = -1;
 };
 inline int part_fine(const StruckBlow::Part& part) { return part.fine != StruckBlow::kNoFine ? part.fine : part.dealt * 256; }
 // The record's absorbed total (+0x48) in 256ths: the sum over the four fields of what FUN_0057bf10 took, signed (a field under 0 gives a negative share).

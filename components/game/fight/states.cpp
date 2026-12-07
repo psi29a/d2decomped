@@ -31,6 +31,7 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -273,7 +274,15 @@ auto Fight::absorb(Foe& foe, std::uint32_t now_ms) -> int {
             d2d::rules::EnergyShield shield{ calc(*skill, skill->calc[0], energy_shield->level), std::max(calc(*skill, skill->calc[1], energy_shield->level), 1),
                                              actor->character.stats.values[kMana] };
             const std::int64_t loose = fine - blows_fine();
-            d2d::rules::energy_shield_blows(foe.blows, shield);
+            // FUN_0057c6c0 runs a record whole before the next (FUN_0057d4f0): its shield, then its mana drain
+            // (FUN_0057aa60, under one point left is none), so the next record's shield has that much less.
+            for (auto& blow : foe.blows) {
+                d2d::rules::energy_shield_blows(std::span(&blow, 1), shield);
+                if (blow.mana_drain_fine <= 0) continue;
+                blow.mana_found = shield.mana;
+                if ((shield.mana -= blow.mana_drain_fine) < 0x100) shield.mana = 0;
+                foe.mana_burn -= blow.mana_drain_fine;
+            }
             fine += blows_fine() - before_shield;
             if (loose > 0) fine -= shield.take(int(std::min<std::int64_t>(loose, 0x7fffffff)));
             actor->character.stats.values[kMana] = shield.mana;

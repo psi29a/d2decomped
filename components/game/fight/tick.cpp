@@ -1039,9 +1039,7 @@ auto Fight::cancel_swing() -> void {
 // after the one that killed it; a striker its strike events killed stays dead. The heal stops at the striker's max life
 // (FUN_006272b0 on stat 6).
 // ponytail: a merc or pet target gives no mana drain (d2d's merc keeps no mana; unit_drain_heal heals the life part).
-// ponytail: game.exe charges a record's Energy Shield (FUN_0057c1e0) and takes its mana drain before the next record's
-// shield; absorb charges the shield for all of the frame's records first, so a later record's shield can leave an
-// earlier drain less mana to take and heal by.
+// Under Energy Shield, absorb took each record's mana drain after its shield charge (StruckBlow::mana_found).
 auto Fight::drain_preview() const -> DrainPreview {
         using namespace d2d::d2s;
         const auto& values = actor->character.stats.values;
@@ -1050,7 +1048,8 @@ auto Fight::drain_preview() const -> DrainPreview {
 
 auto Fight::drain_heal(const d2d::rules::StruckBlow& blow, DrainPreview& preview) -> void {
         if (preview.over) return;
-        const auto hit = d2d::rules::drain_hit(std::clamp<std::int64_t>(d2d::rules::physical_now(blow), 0, preview.life), blow, preview.mana, preview.stamina);
+        const std::int64_t mana = blow.mana_found >= 0 ? blow.mana_found : preview.mana;
+        const auto hit = d2d::rules::drain_hit(std::clamp<std::int64_t>(d2d::rules::physical_now(blow), 0, preview.life), blow, mana, preview.stamina);
         if (const int index = monster_index(blow.striker); index >= 0 && hit.heal > 0 && monsters[std::size_t(index)].alive())
             heal_fine(monsters[std::size_t(index)], hit.heal);
         preview.mana = hit.mana; preview.stamina = hit.stamina;
