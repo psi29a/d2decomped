@@ -1806,12 +1806,13 @@ auto Fight::corpse_blast(const d2d::rules::Skill& skill, int lvl, std::size_t co
         int element_fine = 0;
         std::tie(fine, element_fine) = d2d::rules::corpse_blast_split(fine, calc(skill, skill.calc[2], lvl), skill.etype == 0);
         const auto [walk, phys_reach] = d2d::rules::corpse_blast_reach(calc(skill, skill.aurarange, lvl));
+        if (walk <= 0) return;
         const int corpse_x = int(std::floor(corpse.unit.x * 5)), corpse_y = int(std::floor(corpse.unit.y * 5));
         for (std::size_t j = 0; j < monsters.size(); ++j) {
-            if (j == corpse_index || !monsters[j].targetable()) continue;
+            if (j == corpse_index || !monsters[j].targetable() || monsters[j].align == 2) continue;
             const int off_x = int(std::floor(monsters[j].unit.x * 5)) - corpse_x, off_y = int(std::floor(monsters[j].unit.y * 5)) - corpse_y;
             const int apart = off_x * off_x + off_y * off_y;
-            if (apart > walk * walk || !filter_takes(skill.aura_filter, monsters[j], corpse.unit.x, corpse.unit.y)) continue;
+            if (apart > walk * walk || !filter_takes(skill.aura_filter, monsters[j], corpse.unit.x, corpse.unit.y, monsters[j].align == 2)) continue;
             const auto target = target_of(j);
             const int got = (apart <= phys_reach * phys_reach ? d2d::rules::resisted_fine(fine, target.res[0]) : 0)
                             + d2d::rules::resisted_fine(element_fine, target.res[2] < 100 ? std::max(target.res[2] - fire_pierce, -100) : target.res[2]);
@@ -1939,7 +1940,7 @@ auto Fight::spot(const d2d::rules::Skill& skill, std::uint32_t now_ms, const Cas
                 for (std::size_t monster_index = 0; radius > 0 && monster_index < monsters.size(); ++monster_index) {
                     const auto& struck = monsters[monster_index];
                     if (!d2d::rules::area_reach(struck.unit.x.subtile() - centre_x, struck.unit.y.subtile() - centre_y, radius)
-                        || !filter_takes(skill.aura_filter, struck, caster.x, caster.y)) continue;
+                        || !filter_takes(skill.aura_filter, struck, caster.x, caster.y, struck.align == 2)) continue;
                     const int res = target_of(monster_index).res[3];
                     const int fine = d2d::rules::static_field_fine(struck.life_fine(), struck.max_life_fine(), pct, low, floor_pct, res);
                     if (fine < 0) continue;
