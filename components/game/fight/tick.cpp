@@ -1013,22 +1013,74 @@ auto Fight::cancel_swing() -> void {
 
 // Resolves one side's queued blows on the player and its allies, with the hits sent back (Iron Maiden's
 // record, FUN_005c5f50) and their get-hit gate (FUN_0057cee0).
-// Each record in landing order (rules::drain_hit), the target's life, mana and stamina as the records before left them;
-// the heal stops at the striker's max life (FUN_006272b0 on stat 6). A dead target runs nothing (FUN_005541b0, 0x57c77f),
-// so neither does a record after the one that killed it; a striker its strike events killed stays dead.
+// A record's drain heal (rules::drain_hit) reads the target's life, mana and stamina as the records before left it: its
+// +8 capped at that life (0x57c7f8..0x57c820), then the gear absorb's life back (FUN_0057a980, 0x57c844, capped at the
+// max) and the total off (0x57c85e). A dead target runs nothing (FUN_005541b0, 0x57c77f), so neither does a record
+// after the one that killed it; a striker its strike events killed stays dead. The heal stops at the striker's max life
+// (FUN_006272b0 on stat 6).
 // ponytail: the merc and pets as targets take no drain (a merc keeps no mana in d2d).
-auto Fight::drain_heals(const Foe& foe) -> void {
-        if (dead()) return;
+// ponytail: game.exe charges a record's Energy Shield (FUN_0057c1e0) and takes its mana drain before the next record's
+// shield; absorb charges the shield for all of the frame's records first, so a later record's shield can leave an
+// earlier drain less mana to take and heal by.
+auto Fight::drain_preview() const -> DrainPreview {
         using namespace d2d::d2s;
         const auto& values = actor->character.stats.values;
-        std::int64_t life = values[kLife], mana = values[kMana], stamina = values[kStamina];
-        for (const auto& blow : foe.blows) {
-            const auto hit = d2d::rules::drain_hit(std::clamp<std::int64_t>(d2d::rules::physical_now(blow), 0, life), blow, mana, stamina);
-            if (const int index = monster_index(blow.striker); index >= 0 && hit.heal > 0 && monsters[std::size_t(index)].alive())
-                heal_fine(monsters[std::size_t(index)], hit.heal);
-            mana = hit.mana; stamina = hit.stamina;
-            if (const auto total = d2d::rules::blow_total(blow); total > 0 && (life -= total) < 0x100) break;
+        return { values[kLife], values[kMana], values[kStamina], values[kMaxLife], dead() };
+    }
+
+auto Fight::drain_heal(const d2d::rules::StruckBlow& blow, DrainPreview& preview) -> void {
+        if (preview.over) return;
+        const auto hit = d2d::rules::drain_hit(std::clamp<std::int64_t>(d2d::rules::physical_now(blow), 0, preview.life), blow, preview.mana, preview.stamina);
+        if (const int index = monster_index(blow.striker); index >= 0 && hit.heal > 0 && monsters[std::size_t(index)].alive())
+            heal_fine(monsters[std::size_t(index)], hit.heal);
+        preview.mana = hit.mana; preview.stamina = hit.stamina;
+        if (const std::int64_t took = d2d::rules::blow_absorbed(blow); took > 0) preview.life = std::max(std::min(preview.life + took, preview.max_life), preview.life);
+        if (const auto total = d2d::rules::blow_total(blow); total > 0 && (preview.life -= total) < 0x100) preview.over = true;
+    }
+
+// Iron Maiden's reflect on what the absorbs and the reduction left of the blow's physical: a melee hit's
+// FUN_0057dbf0 runs FUN_0057c1e0 (its event 0xb, the absorbs; 0x57dc43) as it stores the record, and
+// FUN_0057d4f0 hands it to FUN_0057c6c0 (0x57d5c7), which raises the striker's domeleedamage (0x57c7e3).
+auto Fight::iron_maiden_back(const d2d::rules::StruckBlow& blow, std::uint32_t now_ms) -> void {
+        if (!blow.reflect || blow.striker < 0) return;
+        const int index = monster_index(blow.striker);
+        if (index < 0) return;
+        auto& striker = monsters[std::size_t(index)];
+        const auto* maiden = striker.curse.skill >= 0 ? game_data->skills.get(striker.curse.skill) : nullptr;
+        if (!maiden || maiden->auratarget != "ironmaiden" || !striker.alive()) return;
+        const int physical = blow.raw >= 0 ? int(std::max<std::int64_t>(d2d::rules::reduce_fine_signed(blow.raw, blow.pct, blow.flat), 0)) : blow.physical << 8;
+        if (const auto back = d2d::rules::iron_maiden_fine(true, false, false, physical, striker.reflect_pct, 0, 0)) {
+            const int fine = d2d::rules::resisted_fine(*back, std::max(striker.target(*game_data).res[0], -100));
+            const bool out_of_gh = striker.mode != "GH";
+            if (hurt(*game_data, striker, fine >> 8, now_ms, fine & 255, maiden->hit_class, false, 0, record_gets_hit(maiden->result_flags | 0x20))) { killed(std::size_t(index), now_ms); return; }   // FUN_005c5f50's record: ResultFlags | 0x20, a GH only with flag 4 (FUN_0057cee0)
+            if (out_of_gh) striker.struck_event = true;   // 0x4021: FUN_0057cee0's 0x4000 branch raises event 4
         }
+    }
+
+// Thorns' percent (FUN_005d10c0, rules::thorns_back_fine) on what the absorbs and the reduction left of a melee
+// blow's physical (+8, any sign), resisted on its striker (FUN_0057c1e0, res[0]): a record of 0x4021, no get-hit roll.
+auto Fight::thorns_back(const d2d::rules::StruckBlow& blow, std::uint32_t now_ms) -> void {
+        if (blow.thorns_pct <= 0 || blow.striker < 0) return;
+        const int physical = blow.raw >= 0 ? d2d::rules::reduce_fine_signed(blow.raw, blow.pct, blow.flat) : blow.physical << 8;
+        const auto back = d2d::rules::thorns_back_fine(physical, blow.thorns_pct, false);
+        if (!back) return;
+        if (const int index = monster_index(blow.striker); index >= 0) {
+            auto& striker = monsters[std::size_t(index)];
+            if (!striker.alive()) return;
+            const int back_fine = std::max(d2d::rules::resisted_fine(*back, std::max(striker.target(*game_data).res[0], -100)), 0);
+            const bool out_of_gh = striker.mode != "GH";
+            if (hurt(*game_data, striker, back_fine >> 8, now_ms, back_fine & 255, 0, false, 0, record_gets_hit(0x4021))) { killed(std::size_t(index), now_ms); return; }
+            if (out_of_gh) striker.struck_event = true;   // 0x4021: FUN_0057cee0's 0x4000 branch raises event 4
+            return;
+        }
+        for (auto* owner : heroes)                        // another player's pet (pet_hits_player)
+            for (auto& pet : owner->pets)
+                if (pet.monster.id == blow.striker && pet.monster.alive()) {
+                    const int back_fine = std::max(d2d::rules::resisted_fine(*back, std::max(pet.monster.target(*game_data).res[0], -100)), 0);
+                    const bool out_of_gh = pet.monster.mode != "GH";
+                    pet_hurt(pet, back_fine >> 8, now_ms, 0, false, back_fine & 255, record_gets_hit(0x4021));
+                    if (out_of_gh && pet.monster.alive()) pet.monster.struck_event = true;   // 0x4021's event 4, as the monster's
+                }
     }
 
 auto Fight::hurt_side(std::span<Foe> side, std::uint32_t now_ms) -> void {
@@ -1188,52 +1240,15 @@ auto Fight::hurt_side(std::span<Foe> side, std::uint32_t now_ms) -> void {
         for (int landed = 0; landed < foe.hits; ++landed) wear_armor(now_ms);
         foe.damage = absorb(foe, now_ms);                   // leaves foe.frac what the absorbs left of the 256ths
         frozen_armor_events(foe, now_ms);                    // after the absorbs, as FUN_0057dbf0 runs 0xb first (0x57dc43)
-        // Iron Maiden's reflect on what the absorbs and the reduction left of each blow's physical: a melee hit's
-        // FUN_0057dbf0 runs FUN_0057c1e0 (its event 0xb, the absorbs; 0x57dc43) as it stores the record, and
-        // FUN_0057d4f0 hands it to FUN_0057c6c0 (0x57d5c7), which raises the striker's domeleedamage (0x57c7e3).
+        // FUN_0057c6c0 takes the records one at a time (FUN_0057d4f0, 0x57d5c7): a record's strike events
+        // (0x57c7cc..0x57c7f3: Iron Maiden's domeleedamage, Thorns'), then its striker's heal (FUN_0057c420, 0x57c826),
+        // before the next record's.
+        auto preview = drain_preview();
         for (const auto& blow : foe.blows) {
-            if (!blow.reflect || blow.striker < 0) continue;
-            const int index = monster_index(blow.striker);
-            if (index < 0) continue;
-            auto& striker = monsters[std::size_t(index)];
-            const auto* maiden = striker.curse.skill >= 0 ? game_data->skills.get(striker.curse.skill) : nullptr;
-            if (!maiden || maiden->auratarget != "ironmaiden" || !striker.alive()) continue;
-            const int physical = blow.raw >= 0 ? int(std::max<std::int64_t>(d2d::rules::reduce_fine_signed(blow.raw, blow.pct, blow.flat), 0)) : blow.physical << 8;
-            if (const auto back = d2d::rules::iron_maiden_fine(true, false, false, physical, striker.reflect_pct, 0, 0)) {
-                const int fine = d2d::rules::resisted_fine(*back, std::max(striker.target(*game_data).res[0], -100));
-                const bool out_of_gh = striker.mode != "GH";
-                if (hurt(*game_data, striker, fine >> 8, now_ms, fine & 255, maiden->hit_class, false, 0, record_gets_hit(maiden->result_flags | 0x20))) { killed(std::size_t(index), now_ms); continue; }   // FUN_005c5f50's record: ResultFlags | 0x20, a GH only with flag 4 (FUN_0057cee0)
-                if (out_of_gh) striker.struck_event = true;   // 0x4021: FUN_0057cee0's 0x4000 branch raises event 4
-            }
+            iron_maiden_back(blow, now_ms);
+            thorns_back(blow, now_ms);
+            drain_heal(blow, preview);
         }
-        // Thorns' percent (FUN_005d10c0, rules::thorns_back_fine) on what the absorbs and the reduction left of each melee
-        // blow's physical (+8, any sign), resisted on its striker (FUN_0057c1e0, res[0]): a record of 0x4021, no get-hit roll.
-        for (const auto& blow : foe.blows) {
-            if (blow.thorns_pct <= 0 || blow.striker < 0) continue;
-            const int physical = blow.raw >= 0 ? d2d::rules::reduce_fine_signed(blow.raw, blow.pct, blow.flat) : blow.physical << 8;
-            const auto back = d2d::rules::thorns_back_fine(physical, blow.thorns_pct, false);
-            if (!back) continue;
-            if (const int index = monster_index(blow.striker); index >= 0) {
-                auto& striker = monsters[std::size_t(index)];
-                if (!striker.alive()) continue;
-                const int back_fine = std::max(d2d::rules::resisted_fine(*back, std::max(striker.target(*game_data).res[0], -100)), 0);
-                const bool out_of_gh = striker.mode != "GH";
-                if (hurt(*game_data, striker, back_fine >> 8, now_ms, back_fine & 255, 0, false, 0, record_gets_hit(0x4021))) { killed(std::size_t(index), now_ms); continue; }
-                if (out_of_gh) striker.struck_event = true;   // 0x4021: FUN_0057cee0's 0x4000 branch raises event 4
-                continue;
-            }
-            for (auto* owner : heroes)                        // another player's pet (pet_hits_player)
-                for (auto& pet : owner->pets)
-                    if (pet.monster.id == blow.striker && pet.monster.alive()) {
-                        const int back_fine = std::max(d2d::rules::resisted_fine(*back, std::max(pet.monster.target(*game_data).res[0], -100)), 0);
-                        const bool out_of_gh = pet.monster.mode != "GH";
-                        pet_hurt(pet, back_fine >> 8, now_ms, 0, false, back_fine & 255, record_gets_hit(0x4021));
-                        if (out_of_gh && pet.monster.alive()) pet.monster.struck_event = true;   // 0x4021's event 4, as the monster's
-                    }
-        }
-        // FUN_0057c6c0 heals the striker (FUN_0057c420, 0x57c826) after the absorbs (0x57c7a0) and the strike events
-        // (0x57c7cc..0x57c7f3: Iron Maiden's, Thorns' above), then takes the mana and stamina.
-        drain_heals(foe);
         // Mana Burn and the El drains (FUN_0057aa60 / FUN_0057aaa0: under one point left is none).
         for (const auto& [drained, stat] : { std::pair{ foe.mana_burn, d2d::d2s::kMana }, std::pair{ foe.stamina_drain, d2d::d2s::kStamina } }) {
             if (drained <= 0) continue;
