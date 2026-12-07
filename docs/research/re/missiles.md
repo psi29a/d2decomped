@@ -761,9 +761,26 @@ pet is dead.
   FUN_0064ed20) reads FUN_0064d9b0 by the path's +0x44, the row's Size: 0 / 1
   the subtile, 2 the plus, 3 a rect (FUN_0064d4a0). `rules::missile_wall_cells`;
   `tools/emu/missiles.py --act3` flies Size 2's rows (mummy1..4, mummyex, the
-  wisps' bolts) with no difference in 3,000 flights. Size 3 is read as the 3x3,
-  and baal inferno, the one Size 3 row that flies, stops a subtile sooner in
-  41 of 600 flights: not traced (FUN_0064ceb0's split across rooms).
+  wisps' bolts) with no difference in 3,000 flights.
+- Size 3's rect: FUN_0064d4a0 builds {x - 1, y - 1, x + 1, y + 1} (inclusive)
+  and FUN_0064ceb0 asks FUN_00463740, from the path's room (+0x1c), for the
+  room holding its top-left; none, or no collision map (FUN_0061a010), is
+  0x27. FUN_0064cdf0 clips the rect at that room's right and bottom edges
+  (its map's +0 / +4 / +8 / +0xc): the part right of the edge keeps all the
+  rect's rows, the part below keeps the clipped columns, and each goes round
+  FUN_0064ceb0 again from that room, so its near list, not the path room's,
+  finds the next. FUN_0064cc30 ORs each cell & the mask (path +0x50,
+  DAT_0073c724[CollideType]: 0x184 for 3). `rules::missile_rect_off`.
+- A step's end: FUN_00650840 hands FUN_0064fb90 the step's end, or the
+  last free point a wall stopped it on (FUN_00650150); with flag 0x40000
+  FUN_0064fb90 takes it only when FUN_00463740 finds its subtile from the
+  path's room, else zeroes +0x28 and FUN_006507b0 ends the flight where it
+  was, on its subtile's centre. A point's or a plus's wall test already
+  asked the subtile's room; a Size 3 rect can pass where its centre isn't
+  in the near list. `MissileFlight::step`'s `placed`.
+  `tools/emu/missiles.py 600 1 --size3` (baal inferno, the one Size 3 row
+  that flies on srvdofunc 1; the others have no Vel or their own srvdofunc):
+  `ok`, and 1,000 flights each on seeds 2 and 3; it was 31 of 600 before.
 - Not yet: stat 87's velocity %, flag 0x400's distance
   (FUN_006417f0), standing missiles
   (srvdofunc 1 never strikes at velocity 0; d2d's keep a 0.4-cell test),

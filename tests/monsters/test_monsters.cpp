@@ -167,6 +167,40 @@ static void missile_flights() {
     int frames = 1;
     while (flight.step([](int x, int) { return x >= 104; })) ++frames;
     assert(frames == 4 && flight.x == (103u << 16) + 0x8000 && flight.y == (100u << 16) + 0x8000);
+    // FUN_0064fb90 (a missile's path, flag 0x40000): a step's end off its rooms isn't taken, nor the last free
+    // point a wall stops it on; it stops where it was (two subtiles a frame from 100.5).
+    auto unplaced = MissileFlight::launch(100, 100, 120, 100, 8192, 8192, 0);
+    assert(!unplaced.step([](int, int) { return false; }, [](int x, int) { return x < 102; }) && unplaced.x == (100u << 16) + 0x8000);
+    for (const bool placed : { true, false }) {
+        auto walled = MissileFlight::launch(100, 100, 120, 100, 8192, 8192, 0);
+        const auto wall = [](int x, int) { return x >= 104; };
+        const auto rooms = [placed](int x, int) { return placed || x != 103; };
+        assert(walled.step(wall, rooms) && walled.x == (102u << 16) + 0x8000);
+        assert(!walled.step(wall, rooms) && walled.x == ((placed ? 103u : 102u) << 16) + 0x8000);
+    }
+    // FUN_0064ceb0's split: four rooms round (10, 10); the top-left's near list lacks the bottom-right, yet its
+    // right neighbour's has it, so the 3x3 at (10, 10) is in its rooms (a test per cell from A would read 0x27).
+    {
+        using Rect = std::array<int, 4>;
+        static constexpr Rect kTopLeft{ 0, 0, 10, 10 }, kTopRight{ 10, 0, 10, 10 }, kBottomLeft{ 0, 10, 10, 10 }, kBottomRight{ 10, 10, 10, 10 };
+        const auto around = [](const Rect& room) -> std::vector<Rect> {
+            if (room == kTopLeft) return { kTopRight, kBottomLeft };
+            if (room == kTopRight) return { kTopLeft, kBottomRight };
+            if (room == kBottomLeft) return { kTopLeft, kBottomRight };
+            return { kTopRight, kBottomLeft };
+        };
+        const auto inside = [](const Rect& rect, int x, int y) { return x >= rect[0] && y >= rect[1] && x < rect[0] + rect[2] && y < rect[1] + rect[3]; };
+        const auto holding = [&](const Rect& room, int x, int y) -> std::optional<Rect> {
+            if (inside(room, x, y)) return room;
+            for (const auto& rect : around(room))
+                if (inside(rect, x, y)) return rect;
+            return std::nullopt;
+        };
+        assert(!missile_rect_off(kTopLeft, 9, 9, 11, 11, holding));
+        assert(!holding(kTopLeft, 10, 10));                                        // the cell itself, from A: off
+        assert(missile_rect_off(kTopRight, 18, 8, 20, 10, holding));                // its right column in no room
+        assert(missile_rect_off(kTopLeft, -1, 4, 1, 6, holding));                   // its top-left in no room
+    }
     assert(missile_velocity(10, 8, 4) == (14 << 8) * 75 / 100 && missile_range(40, 5, 3) == 55);
 }
 

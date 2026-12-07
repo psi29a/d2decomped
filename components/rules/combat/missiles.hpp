@@ -173,6 +173,18 @@ bool missile_touches(int x, int y, int unit_x, int unit_y, int size, int missile
 // The subtiles round (x, y) a missile of `missile_size` tests for a wall as it flies (FUN_0064d9b0 by its Size):
 // 2 the plus, 3 the 3x3, any other the one subtile.
 std::span<const std::pair<int, int>> missile_wall_cells(int missile_size);
+// A Size 3 missile's rect (left, top)..(right, bottom), subtiles, off its rooms (FUN_0064ceb0's 0x27, blocked):
+// `holding(room, x, y)` gives the room rect {x, y, width, height} holding (x, y) as FUN_00463740 finds it from
+// `room` (its own rect or its near list's), or nullopt. The room holding the top-left takes the part inside it; the
+// part right of it (all the rows), then the part below it, each go round again from that room.
+template <class Holding>
+bool missile_rect_off(const std::array<int, 4>& room, int left, int top, int right, int bottom, Holding&& holding) {
+    const std::optional<std::array<int, 4>> holder = holding(room, left, top);
+    if (!holder) return true;
+    const int edge_x = (*holder)[0] + (*holder)[2], edge_y = (*holder)[1] + (*holder)[3];
+    if (right >= edge_x && missile_rect_off(*holder, edge_x, top, right, bottom, holding)) return true;
+    return bottom >= edge_y && missile_rect_off(*holder, left, edge_y, std::min(right, edge_x - 1), bottom, holding);
+}
 
 // A missile's dynamic path (unit +0x2c): 16.16 subtiles (+0 / +4), the unit
 // vector (+0x6a / +0x6e), velocity (+0x7c), MaxVel << 8 (+0x84), Accel
@@ -199,8 +211,14 @@ struct MissileFlight {
     // the 0x04 bit or 0x27 off the rooms): a blocked one snaps the missile
     // to the centre of the last free point, and the flight is over. False:
     // over (a stop snaps to its subtile's centre, FUN_006507b0).
+    // `placed(x, y)`: a missile's path (flag 0x40000) takes a subtile it ends
+    // on only in its rooms (FUN_0064fb90); else it stays where it was.
     template <class Blocked>
     bool step(Blocked&& blocked) {
+        return step(blocked, [](int /*x*/, int /*y*/) { return true; });
+    }
+    template <class Blocked, class Placed>
+    bool step(Blocked&& blocked, Placed&& placed) {
         crossed.clear();
         if (accel != 0 && ++accel_frames > 4) {
             velocity += accel;
@@ -219,7 +237,8 @@ struct MissileFlight {
                 step_x = int(point_x - x); step_y = int(point_y - y); snapped = true;
             }
         }
-        if (!walk(step_x, step_y, blocked)) return false;
+        if (!walk(step_x, step_y, blocked, placed)) return false;
+        if (!placed(int(std::int16_t((x + std::uint32_t(step_x)) >> 16)), int(std::int16_t((y + std::uint32_t(step_y)) >> 16)))) return stop();
         x += std::uint32_t(step_x); y += std::uint32_t(step_y);
         if (!snapped) return true;
         if (++point >= points.size()) return stop();
@@ -246,9 +265,10 @@ private:
     }
     // FUN_00650150: the step halved (FUN_00678f00) until each part is a
     // subtile at most, walked from here to the step's end subtile; each new
-    // subtile tested and kept (ten at most).
-    template <class Blocked>
-    bool walk(int step_x, int step_y, Blocked&& blocked) {
+    // subtile tested and kept (ten at most). A blocked one stops it on the
+    // last free point when that is `placed`, else where it was.
+    template <class Blocked, class Placed>
+    bool walk(int step_x, int step_y, Blocked&& blocked, Placed&& placed) {
         int part_x = step_x, part_y = step_y;
         while (part_x > 0x10000 || part_x < -0x10000) { part_x >>= 1; part_y >>= 1; }
         while (part_y > 0x10000 || part_y < -0x10000) { part_x >>= 1; part_y >>= 1; }
@@ -259,8 +279,8 @@ private:
             const std::uint32_t there_x = next_x >> 16, there_y = next_y >> 16;
             if (there_x != here_x || there_y != here_y) {
                 if (blocked(int(std::int16_t(there_x)), int(std::int16_t(there_y)))) {   // FUN_0064ff90 takes them as shorts
-                    x = (at_x & 0xffff0000u) + 0x8000; y = (at_y & 0xffff0000u) + 0x8000;
-                    return false;
+                    if (placed(int(std::int16_t(at_x >> 16)), int(std::int16_t(at_y >> 16)))) { x = at_x; y = at_y; }
+                    return stop();
                 }
                 crossed.emplace_back(int(std::int16_t(there_x)), int(std::int16_t(there_y)));
                 if (crossed.size() >= 10) break;

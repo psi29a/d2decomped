@@ -262,6 +262,7 @@ Good: `level 2: 20/20 seeds match game.exe`.
 | A merc's exploding-arrow hit (FUN_005adf10 -> FUN_005b07a0: explodingarrow makes explodingarrowexp2 with RogueMissile's id and level; `--mutation-check` 3 ways) | `$D2_BUILD/tests/test_exploding_arrow --oracle > d.txt && .venv/bin/python merc_exploding_hit.py --d2d-answers d.txt --mutation-check` | `ok: FUN_005b07a0 made the merc's explodingarrowexp2`, then three caught negative controls |
 | A fan side missile skips its shooter's damage event (`FUN_005db410` flag 0x10000 -> `FUN_0059fa30` missile flag 2 -> `FUN_005ad730` record flag 0x80 -> `FUN_0057c6c0`; `--mutation-check` 3 ways) | `.venv/bin/python fan_owner_events.py --mutation-check` | `ok: FUN_005ad730 propagates ...`, then three caught negative controls |
 | Missiles | `uv run python missiles.py 1500 7` | `ok` |
+| A Size 3 missile's rect across rooms (FUN_0064d4a0 -> FUN_0064ceb0) and its path's end in its rooms (FUN_0064fb90): baal inferno | `uv run python missiles.py 600 1 --size3` | `ok (600 flights)` |
 | A missile's damage functions, pSrvDmgFunc 1, 2, 4, 7, 9, 10, 12 and 14 (FUN_005ad050 ... FUN_005ad630), as `rules::missile_damage.hpp` | `uv run python missile_dmg.py check 20000 1` | `1: 2500, 2: 2500, 4: 2500, 7: 2500, 9: 2500, 10: 2500, 12: 2500, 14: 2500 cases, 0 differ` |
 | MissMode.cpp, the 44 functions (FUN_005ab630 ... FUN_005adcc0: hit, damage, srvdo and timer entry points; callees hooked and logged) | `uv run python missmode.py` | `ok: 43 MissMode.cpp function groups (44 functions) against stock game.exe` |
 | A monster's MonEquip gear walk (FUN_005d6b60: rows by level, the item picked on the unit seed, the worn and owner's slots; synthetic tables) | `set -o pipefail; uv run python mon_equip.py gen 2000 20261111 > cases.txt && uv run python mon_equip.py game cases.txt > g.txt && uv run python mon_equip.py inc cases.txt g.txt \| diff ../../tests/monsters/mon_equip_cases.inc -` | no output; then `test_mon_equip` passes |
@@ -734,7 +735,7 @@ stubs for the lowio, environment and Latin-1 locale calls it makes.
   a time) in a Blood Moor game, against a line-for-line copy of
   `rules::MissileFlight`: every frame's 16.16 position and how it ended
   (range, wall / rooms, the foe struck). `uv run python missiles.py 1500 7`
-  should print `ok`; `--break` should not; `--dump` prints the
+  (and `600 1 --size3`, baal inferno's rect across rooms) should print `ok`; `--break` should not; `--dump` prints the
   test_monsters.cpp cases. See `docs/research/re/missiles.md`.
 - `npcs.py`: the camp's NPCs thinking (MonAI Npc, FUN_005e7130) with its
   effects hooked, against `drlg-dump ... npcs` (`rules::npc_think`):
