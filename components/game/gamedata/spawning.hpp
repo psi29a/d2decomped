@@ -37,6 +37,7 @@ struct Dt1File;
 namespace d2d::game {
 
 struct Level;
+struct Monster;
 
 // A level's preset object groups in one room (Level::group_rooms, Spawning::LevelState::group_rooms):
 // its seed before and after its monsters, the objrgn draw and each object made (objects.txt id, level subtile).
@@ -90,6 +91,10 @@ struct Spawning {
         std::vector<std::array<int, 3>> gold;
         // Its tiles a room next door re-picked (relevel: that level's lay), by the level whose room did.
         std::map<const Level*, std::vector<Repick>> repicked;
+        // By Level::rooms index, room1 +0x38: the ids of the last four units to start dying in it, next at
+        // +0x14 (FUN_0061afa0). A room1 made again starts it empty (FUN_00619890 clears it; id 0 is no unit).
+        struct DyingRing { std::array<int, 4> ids{}; std::uint8_t next = 0; };
+        std::vector<DyingRing> dying;
     };
     int difficulty = 0;
     d2d::rules::Rng game;
@@ -107,6 +112,10 @@ struct Spawning {
     // The game's unit id counters (FUN_00552ee0, game +0x90 + type x 4, each from 1):
     // monsters +0x94 (Fight's monsters and pets, the NPCs), objects +0x98.
     int next_monster_id = 1;
+    // Every unit that can start dying, with the level it stands on (Fight::tick sets it: its monsters, the
+    // heroes' pets and mercs), and the last Monster::death_seq put on a room's ring.
+    std::function<void(const std::function<void(const Level&, const Monster&)>&)> each_unit;
+    std::uint64_t deaths_rung = 0;
     std::uint32_t next_object_id = 1;
     // An NPC or object made (FUN_00555230): its unit id from its type's counter.
     void number_npc(const Npc& npc);

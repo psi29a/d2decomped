@@ -12,6 +12,7 @@
 #include <level.hpp>
 #include <level_ids.hpp>
 #include <rules.hpp>
+#include <spawning.hpp>
 
 #include <algorithm>
 #include <array>
@@ -21,6 +22,7 @@
 #include <cstdlib>
 #include <exception>
 #include <filesystem>
+#include <functional>
 #include <vector>
 
 using namespace d2d::game;
@@ -51,9 +53,15 @@ int main() try {
     const auto state_after = [&](int deaths) {
         d2d::rules::Rng rng{ 5 };
         std::vector<Monster> pack{ make_monster(*data, fallen_row, fallen_x, fallen_y, rng, 0) };
+        pack[0].id = 1;
+        Spawning spawning;                                             // the rooms' rings, as Fight::world keeps them
+        spawning.each_unit = [&](const std::function<void(const Level&, const Monster&)>& visit) {
+            for (const auto& unit : pack) visit(here, unit);
+        };
         for (int k = 0; k < deaths; ++k) {
             const float at_x = k == 0 ? fallen_x + 0.6f : left + 6.5f + 0.3f * float(k), at_y = k == 0 ? fallen_y : top + 6.5f;
             auto& dying = pack.emplace_back(make_monster(*data, zombie_row, at_x, at_y, rng, 0));
+            dying.id = 2 + k;
             assert(room_of(here, dying.unit.x, dying.unit.y) == room);
             dying.hit_points = 0;
             set_mode(*data, dying, "DT", 0);
@@ -67,7 +75,7 @@ int main() try {
         const Crowd crowd;
         std::vector<Missile> missiles;
         for (std::uint32_t frame = 1; frame <= 200 && fallen.ai_state == 0; ++frame)
-            monster_update(*data, here, fallen, foes, rng, frame * 40, 0.04f, crowd, missiles, pack);
+            monster_update(*data, here, fallen, foes, rng, frame * 40, 0.04f, crowd, missiles, pack, nullptr, nullptr, nullptr, nullptr, 0, &spawning);
         return fallen.ai_state;
     };
     assert(state_after(4) == 1);                                       // the one at its side is on the ring: it flees

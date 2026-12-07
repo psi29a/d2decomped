@@ -342,31 +342,6 @@ std::vector<Monster> spawn_monsters(const GameData& game_data, std::span<const d
     return out;
 }
 
-// The Fallen's dying scan (FUN_005f02c0 0x5f02fd..0x5f03d6): in each room of its own room's near list
-// (FUN_00620bb0, FUN_00619790), the four units last to start dying there (the ring at room +0x38, FUN_0061afa0),
-// one still in DT within 15 (FUN_005dc530). A dying unit stays where it fell, so its room is where it is.
-// ponytail: the pack is the level's monsters, so rooms of other levels in the near list, pets' and the merc's
-// deaths (type-1 units on the ring in game.exe) and a raised unit's second death (a second slot) aren't counted;
-// a unit gone from the pack leaves the ring in game.exe, here the next one back takes its place.
-bool dying_near(const GameData& game_data, const Level& level, std::span<const Monster> pack, const Monster& monster) {
-    const int x = subtile(monster.unit.x), y = subtile(monster.unit.y);
-    for (const auto& [room_level, room] : near_rooms(game_data, level, monster.unit.x, monster.unit.y)) {
-        if (room_level != &level) continue;
-        std::array<const Monster*, 4> ring{};
-        for (const auto& other : pack) {
-            if (other.death_seq == 0 || room_of(level, other.unit.x, other.unit.y) != room) continue;
-            const auto* newer = &other;
-            for (auto& slot : ring) {
-                if (!slot || newer->death_seq > slot->death_seq) std::swap(slot, newer);
-                if (!newer) break;
-            }
-        }
-        for (const Monster* last : ring)
-            if (last && last != &monster && last->mode == "DT" && d2d::rules::ai_distance(subtile(last->unit.x) - x, subtile(last->unit.y) - y) < 15) return true;
-    }
-    return false;
-}
-
 namespace {
 std::uint64_t deaths_started = 0;   // the death mode's starts, in order (Monster::death_seq)
 // A mode's AnimData frames, else its COF's; one with neither (no record) plays one.
@@ -374,6 +349,56 @@ int mode_frames(const GameData::AnimTiming& timing) {
     return int(std::max<std::uint32_t>(timing.frames ? timing.frames : timing.cof_frames, 1));
 }
 }  // namespace
+
+// DT's start (FUN_005a6ff0) puts the unit's id on the ring of the room it
+// stands in (FUN_0061afa0(room, unit +0xc)), ahead of everything after it:
+// here the deaths since the last call, in the order they started
+// (Monster::death_seq), each where it fell. A raised unit that dies again
+// takes a second slot.
+void ring_deaths(Spawning& spawning) {
+    if (spawning.deaths_rung == deaths_started || !spawning.each_unit) return;
+    struct Death { std::uint64_t seq; const Level* level; float x, y; int id; };
+    std::vector<Death> deaths;
+    spawning.each_unit([&](const Level& stands_on, const Monster& unit) {
+        if (unit.death_seq > spawning.deaths_rung) deaths.push_back({ unit.death_seq, &stands_on, unit.unit.x, unit.unit.y, unit.id });
+    });
+    std::ranges::sort(deaths, {}, &Death::seq);
+    for (const auto& death : deaths) {
+        const int room = room_of(*death.level, death.x, death.y);
+        if (room < 0) continue;
+        auto& rings = spawning.levels[death.level].dying;
+        if (rings.size() <= std::size_t(room)) rings.resize(std::size_t(room) + 1);
+        auto& ring = rings[std::size_t(room)];
+        ring.ids[ring.next] = death.id;
+        ring.next = std::uint8_t((ring.next + 1) & 3);
+    }
+    spawning.deaths_rung = deaths_started;
+}
+
+// The Fallen's dying scan (FUN_005f02c0 0x5f02fd..0x5f03d6): in each room of
+// its own room's near list (FUN_00620bb0, FUN_00619790), whatever level it is
+// on, each of the four ids on the room's ring that is still a unit
+// (FUN_00552f60 by id: one gone from the game is none, its slot spent) in DT,
+// within 15 of it (FUN_005dc530) where it stands now.
+bool dying_near(const GameData& game_data, const Level& level, Spawning& spawning, const Monster& monster) {
+    ring_deaths(spawning);
+    std::vector<int> ids;
+    for (const auto& [room_level, room] : near_rooms(game_data, level, monster.unit.x, monster.unit.y)) {
+        const auto state = spawning.levels.find(room_level);
+        if (state == spawning.levels.end() || std::size_t(room) >= state->second.dying.size()) continue;
+        for (const int id : state->second.dying[std::size_t(room)].ids)
+            if (id != 0) ids.push_back(id);
+    }
+    if (ids.empty() || !spawning.each_unit) return false;
+    const int x = level.world_x * 5 + subtile(monster.unit.x), y = level.world_y * 5 + subtile(monster.unit.y);
+    bool seen = false;
+    spawning.each_unit([&](const Level& stands_on, const Monster& unit) {
+        if (seen || unit.mode != "DT" || !std::ranges::contains(ids, unit.id)) return;
+        const int unit_x = stands_on.world_x * 5 + subtile(unit.unit.x), unit_y = stands_on.world_y * 5 + subtile(unit.unit.y);
+        seen = d2d::rules::ai_distance(unit_x - x, unit_y - y) < 15;
+    });
+    return seen;
+}
 
 // FUN_005a68e0's mode change; into death of a Reanimated Horde, MonUMod 34's hook 1 (FUN_005a3840) queues its
 // event 7 (`rise_at`) here, so a death between two Fight::boss_events passes still queues it.
@@ -1568,7 +1593,7 @@ bool think(const GameData& game_data, const Level& level, Monster& monster, std:
     bool rally = false;
     input.command = &monster.ai_command; input.rally = &rally;
     input.leader = !pack.empty() && monster.leader == int(self);
-    input.dying = dying_near(game_data, level, pack, monster);
+    input.dying = spawning && dying_near(game_data, level, *spawning, monster);
     // The frame (a nest's init takes it at its first think), the spot its
     // young come out on spawnx / spawny off (FUN_005fd350 tests crownest's only).
     input.frame = frame; input.state2 = &monster.ai_state2;
