@@ -71,6 +71,7 @@ int main() try {
     fight.missiles.clear();
     fight.trap_fire(pet, 0, now);
     assert(fight.missiles.size() == 1 && pet.monster.breath == breath.id && pet.monster.breath_until == now + std::uint32_t(lasts) * 40);
+    assert(fight.missiles.front().aim_at == std::make_pair(float(fight.monsters.front().unit.x), float(fight.monsters.front().unit.y)));
     std::size_t flames = 1;
     for (int frame = 1; frame <= lasts + 2; ++frame) {
         fight.pet_breath(pet, now + std::uint32_t(frame) * 40);

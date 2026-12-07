@@ -95,6 +95,12 @@ int main() try {
         const float at_x = world.actor->player.x, at_y = world.actor->player.y;
         std::uint32_t now = 100000;
         world.fight.shrine_missiles(22, at_x, at_y, 40, now);
+        assert(world.fight.pending.size() == 6);
+        for (const auto& potion : world.fight.pending) {
+            assert(potion.aim_at);
+            assert((potion.aim_at->second - at_y) * potion.velocity_y > 0);
+            assert(potion.velocity_x == 0 || (potion.aim_at->first - at_x) * potion.velocity_x > 0);
+        }
         std::size_t clouds = 0;
         for (int frame = 0; frame < 60; ++frame) {
             step(world, now);

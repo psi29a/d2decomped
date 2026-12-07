@@ -6,9 +6,12 @@
 // flight aims from the fine position at the new point's centre.
 #include <ai/units.hpp>
 #include <ds1.hpp>
+#include <fight.hpp>
 #include <gamedata.hpp>
 #include <missile_flight.hpp>
 #include <missiles.hpp>
+#include <test_data.hpp>
+#include <world.hpp>
 
 #include <array>
 #include <cassert>
@@ -101,6 +104,24 @@ int main() try {
     const auto [turned_x, turned_y] = d2d::rules::missile_aim(flown_x, flown_y, centre_of(20), centre_of(30));
     assert(guided.flight.aim_x == turned_x && guided.flight.aim_y == turned_y && !guided.retarget);
     std::puts("OK: a re-aim turns at the point from where it flies");
+
+    d2d::test::TestData fixture;
+    auto& skill = fixture.skill(1, "Sentry");
+    skill.srvmissile = "sentry";
+    fixture.data.missiles.emplace("sentry", GameData::MissileInfo{ .vel = 16, .range = 10, .max_vel = 16 });
+    World world(&fixture.data, -1, -1);
+    world.act_as(world.lead());
+    Fight::Pet sentry;
+    sentry.monster.unit.x = 4.1f;
+    sentry.monster.unit.y = 4.1f;
+    sentry.shot_skill = skill.id;
+    sentry.shot_level = 1;
+    world.fight.trap_fire_at(sentry, 4.1f, 1.1f, 160);
+    assert(world.fight.missiles.size() == 1);
+    auto& shot = world.fight.missiles.front();
+    assert(missile_fly(level, shot, whole));
+    assert(shot.flight.aim_x == 0 && shot.flight.aim_y < 0);
+    std::puts("OK: a sentry's missile flies toward its target");
     return 0;
 } catch (const std::exception& error) {
     std::fprintf(stderr, "test_missile_untargeted: %s\n", error.what());
