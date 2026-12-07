@@ -231,9 +231,10 @@ decompile and the disassembly, no oracle run:
   and a player's 2, `FUN_00620510`, so `rules::unit_range(dx, dy, 0, 2)`).
 - Position (`0x70f854` / `0x70f858`): the unit's screen x / y
   (`FUN_00620650` / `FUN_006206b0`) less `FUN_0045afc0` / `FUN_0045afd0`;
-  with the automap on (`FUN_004f51d0`), the map point of its precise
-  position (`FUN_004f6760`) with y + 0x10, x shifted by a quarter of
-  `0x71146c` for scroll modes 1 and 2.
+  with perspective on (`FUN_004f51d0`, video-drivers.md "Perspective"; the
+  3D drivers only), the projected point of its precise position
+  (`FUN_004f6760`) with y + 0x10, x shifted by a quarter of `0x71146c` for
+  scroll modes 1 and 2. d2d has no perspective mode.
 - By unit type:
   - 0, a player: its name (`FUN_00452af0`, 0x80 units), drawn 0x48 above
     (`FUN_005022f0`).
@@ -900,9 +901,9 @@ local player's mercenary:
    the table at 0x7a5e70 + 0x200 per type, slot id & 0x7f); none: nothing.
 5. Position (0x70f854 / 0x70f858): screen x / y less the view's
    (`FUN_00620650` / `FUN_006206b0` less `FUN_0045afc0` / `FUN_0045afd0`),
-   or with the automap on (`FUN_004f51d0`) the map point of its precise
-   position (`FUN_004f6760`; nothing when `FUN_004f66e0` says it is off the
-   map), y + 0x10, x ∓ a quarter of the screen width (0x71146c) for scroll
+   or with perspective on (`FUN_004f51d0`, video-drivers.md) the projected
+   point of its precise position (`FUN_004f6760`; nothing when
+   `FUN_004f66e0` returns 0, not read), y + 0x10, x ∓ a quarter of the screen width (0x71146c) for scroll
    modes 1 / 2. The same code as `FUN_00454f30`'s.
 6. `FUN_00452be0(1)`: the name and life bar are kept (0x7a2c80, 0x7a2d20..)
    for a later draw, not set as the hover text.
