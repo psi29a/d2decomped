@@ -651,6 +651,7 @@ auto Fight::pet_breath(Pet& pet, std::uint32_t now_ms) -> void {
         Missile flame{ &missile_info, monster.unit.x, monster.unit.y, dx / dist * speed, dy / dist * speed, missile_facing(monster.unit.x, monster.unit.y, dx, dy), now_ms,
                        now_ms + std::uint32_t(range) * 40, {} };
         flame.friendly = true; flame.caster = actor->id; flame.level = lvl; flame.striker = monster.id;
+        flame.aim_at = { foe_at->x, foe_at->y };
         const auto owner = game_data->skills.by_name.find(missile_info.skill);
         flame.skill = owner != game_data->skills.by_name.end() ? owner->second : skill->id;
         flame.anim_rate = missile_info.anim_len * 256 / range;
@@ -697,7 +698,8 @@ auto Fight::trap_fire_at(Pet& pet, float at_x, float at_y, std::uint32_t now_ms)
                        now_ms + std::uint32_t(std::max(missile_info.range, 1)) * 40, {} };
             x.friendly = true; x.caster = actor->id; x.level = pet.shot_level; x.pet = monster.id;
             x.skill = owner != game_data->skills.by_name.end() ? owner->second : skill->id;
-            if (bolts) { x.bolt = j; x.aim_at = std::pair{ at_x, at_y }; }
+            x.aim_at = { at_x, at_y };
+            if (bolts) x.bolt = j;
             seed_made(x);
             missiles.push_back(std::move(x));
         }
