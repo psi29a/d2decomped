@@ -462,6 +462,16 @@ void collapse(const GameData& game_data, Monster& monster, std::uint32_t now_ms)
     set_mode(game_data, monster, "DT", now_ms);
 }
 
+// Tyrael's leave (FUN_005e73a0 -> FUN_005e7350, FUN_005ddfc0(0, 0, 0) both):
+// DT, whose end (the mode table 0x6e2260) is DD.
+void npc_collapse(const GameData& game_data, const Npc& npc, UnitState& state, std::uint32_t now_ms) {
+    state.walking = false;
+    state.path.clear();
+    state.mode = "DT";
+    state.mode_ms = now_ms;
+    state.wait_until = now_ms + game_data.npc_timing(npc, "DT").length_ms();
+}
+
 int mode_end_event(const GameData& game_data, const Monster& monster, std::string_view mode, int frame) {
     return frame + int(game_data.npc_timing(monster.npc, mode).length_ms() * 100 / std::uint32_t(100 + anim_rate_pct(game_data, monster, mode)) / 40) + 1;
 }
@@ -617,6 +627,10 @@ void npc_patrol(const GameData& game_data, const Level& level, std::vector<UnitS
     constexpr std::uint32_t kFrameMs = 40;
     for (std::size_t i = 0; i < npcs.size() && i < level.npcs.size(); ++i) {
         const auto& npc = level.npcs[i];
+        if (auto& dead = npcs[i]; dead.mode == "DT" || dead.mode == "DD") {   // npc_collapse: no more thinks
+            if (dead.mode == "DT" && now_ms >= dead.wait_until) { dead.mode = "DD"; dead.mode_ms = now_ms; }
+            continue;
+        }
         if (npc.town_ai == TownAi::none || ((npc.town_ai == TownAi::npc || npc.town_ai == TownAi::towner) && npc.path.empty())) continue;
         auto& state = npcs[i];
         state.turns_on = true;                                      // a monster unit's turn, a step a frame (turn_frame)
