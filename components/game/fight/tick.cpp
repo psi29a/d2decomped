@@ -707,7 +707,10 @@ auto Fight::world(bool in_moor, std::uint32_t now_ms, float elapsed, const Crowd
                 for (std::size_t k = 0; k < actor->pets.size(); ++k) {
                     auto& pet = actor->pets[k];
                     const auto& foe = foes[side.pets + k];
-                    for (const auto& blow : foe.blows) pet_hurt(pet, blow.damage, now_ms, blow.hit_class, blow.marked, blow.frac);   // a record a blow, as the monsters'
+                    for (const auto& blow : foe.blows) {   // a record a blow, as the monsters'
+                        unit_drain_heal(blow, pet.monster.alive() ? pet.monster.life_fine() : 0);
+                        pet_hurt(pet, blow.damage, now_ms, blow.hit_class, blow.marked, blow.frac);
+                    }
                     for (const int divisor : foe.crushed) pet_crushed(pet, divisor, foe.pick.damage_resist, now_ms);   // after the hits (FUN_005bffc0)
                     pet_poisoned(pet, foe, now_ms);
                     if (foe.knocked_from && pet.monster.alive()) knock_back(pet.monster, foe.knocked_from->first, foe.knocked_from->second, now_ms);
@@ -848,8 +851,11 @@ auto Fight::world(bool in_moor, std::uint32_t now_ms, float elapsed, const Crowd
                     const auto& foe = foes[slot];
                     const auto pet = std::ranges::find_if(actor->pets, [&](const Pet& owned) { return owned.monster.id == foe.id; });
                     if (pet == actor->pets.end()) continue;
-                    for (std::size_t index = pet_blows_taken[slot]; index < foe.blows.size(); ++index)
-                        pet_hurt(*pet, foe.blows[index].damage, now_ms, foe.blows[index].hit_class, foe.blows[index].marked, foe.blows[index].frac);
+                    for (std::size_t index = pet_blows_taken[slot]; index < foe.blows.size(); ++index) {
+                        const auto& blow = foe.blows[index];
+                        unit_drain_heal(blow, pet->monster.alive() ? pet->monster.life_fine() : 0);
+                        pet_hurt(*pet, blow.damage, now_ms, blow.hit_class, blow.marked, blow.frac);
+                    }
                     for (std::size_t index = pet_crushes_taken[slot]; index < foe.crushed.size(); ++index)
                         pet_crushed(*pet, foe.crushed[index], foe.pick.damage_resist, now_ms);
                     pet_poisoned(*pet, foe, now_ms);
@@ -1032,7 +1038,7 @@ auto Fight::cancel_swing() -> void {
 // max) and the total off (0x57c85e). A dead target runs nothing (FUN_005541b0, 0x57c77f), so neither does a record
 // after the one that killed it; a striker its strike events killed stays dead. The heal stops at the striker's max life
 // (FUN_006272b0 on stat 6).
-// ponytail: the merc and pets as targets take no drain (a merc keeps no mana in d2d).
+// ponytail: a merc or pet target gives no mana drain (d2d's merc keeps no mana; unit_drain_heal heals the life part).
 // ponytail: game.exe charges a record's Energy Shield (FUN_0057c1e0) and takes its mana drain before the next record's
 // shield; absorb charges the shield for all of the frame's records first, so a later record's shield can leave an
 // earlier drain less mana to take and heal by.
@@ -1050,6 +1056,15 @@ auto Fight::drain_heal(const d2d::rules::StruckBlow& blow, DrainPreview& preview
         preview.mana = hit.mana; preview.stamina = hit.stamina;
         if (const std::int64_t took = d2d::rules::blow_absorbed(blow); took > 0) preview.life = std::max(std::min(preview.life + took, preview.max_life), preview.life);
         if (const auto total = d2d::rules::blow_total(blow); total > 0 && (preview.life -= total) < 0x100) preview.over = true;
+    }
+
+// A merc's or a pet's record from a monster goes through the same FUN_0057c6c0 (0x57c826): the target's life caps the
+// physical the drain reads; a unit with no mana or stamina gives none of those.
+auto Fight::unit_drain_heal(const d2d::rules::StruckBlow& blow, std::int64_t target_life) -> void {
+        if (target_life < 0x100) return;
+        const auto hit = d2d::rules::drain_hit(std::clamp<std::int64_t>(d2d::rules::physical_now(blow), 0, target_life), blow, 0, 0);
+        if (const int index = monster_index(blow.striker); index >= 0 && hit.heal > 0 && monsters[std::size_t(index)].alive())
+            heal_fine(monsters[std::size_t(index)], hit.heal);
     }
 
 // Iron Maiden's reflect on what the absorbs and the reduction left of the blow's physical: a melee hit's
@@ -1121,6 +1136,17 @@ auto Fight::hurt_side(std::span<Foe> side, std::uint32_t now_ms) -> void {
             }
             // FUN_0057ac50 files a monster's event 3 (its regeneration) for the next frame, the merc's too.
             if (actor->merc && actor->merc->hit_points > 0) actor->merc->stats.regen = d2d::rules::merc_life_regen(actor->merc_st.life);
+        }
+        // Each record's drain heals its striker on the merc's life as the records before left it (unit_drain_heal).
+        if (actor->merc && actor->merc->hit_points > 0 && actor->merc->mode != "DT") {
+            std::int64_t life = actor->merc->life_fine();
+            const std::int64_t max_life = std::int64_t(merc_max_life()) << 8;
+            for (const auto& blow : side[1].blows) {
+                if (life < 0x100) break;
+                unit_drain_heal(blow, life);
+                if (const std::int64_t took = d2d::rules::blow_absorbed(blow); took > 0) life = std::max(std::min(life + took, max_life), life);
+                life -= std::max<std::int64_t>(d2d::rules::blow_total(blow), 0);
+            }
         }
         // What the merc's gear absorb took off the blows is given back as life first, a blow at a time, capped at its max life
         // (FUN_0057c6c0 -> FUN_0057a980, 0x57c844, as for the player below); the blows' totals come off after.

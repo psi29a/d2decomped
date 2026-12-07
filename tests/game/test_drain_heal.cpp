@@ -98,6 +98,21 @@ int main() try {
         std::printf("thorns then heal: %d\n", fight.monsters[index].life_fine());
         assert(fight.monsters[index].alive() && fight.monsters[index].life_fine() == 8 << 8);
     }
+    // A merc at 10 life: a 20-point record with a 15-point life drain heals its striker by the 10 the merc had
+    // (FUN_0057c6c0 caps the physical at the target's life), and the merc gives no mana or stamina.
+    {
+        const std::size_t index = add_striker(fight, 506);
+        auto& merc = world.actor->merc.emplace();
+        merc.id = 900; merc.mode = "NU"; merc.hit_points = 10; merc.stats.hit_points = 100;
+        world.actor->merc_st.life = 100;
+        std::array<Foe, 2> side{};
+        auto& blow = side[1].blows.emplace_back();
+        blow.striker = 506; blow.physical = 20; blow.damage = 20; blow.life_drain_fine = 15 << 8; blow.mana_drain_fine = 5 << 8;
+        side[1].damage = 20;
+        fight.hurt_side(side, kNow + 140);
+        assert(fight.monsters[index].life_fine() == 256 + (10 << 8));
+        world.actor->merc.reset();
+    }
     // Last, as it leaves the player dead.
     // The first record takes all 100 life; the second's mana drain then heals nobody.
     {

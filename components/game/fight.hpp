@@ -1203,6 +1203,8 @@ struct Fight {
     void thorns_back(const d2d::rules::StruckBlow& blow, std::uint32_t now_ms);
     // A monster's record on the player with a life or mana drain heals its striker (FUN_0057c420).
     void drain_heal(const d2d::rules::StruckBlow& blow, DrainPreview& preview);
+    // The same on a merc or a pet, which keep no mana or stamina: the life drain of the physical, at most `target_life`.
+    void unit_drain_heal(const d2d::rules::StruckBlow& blow, std::int64_t target_life);
     // The pet foes from `pet_foes` on (Foe::pet) back on their pets by id after pets_turn dropped or moved some:
     // each one's seed its own pet's, one gone not alive.
     static void rebind_pet_foes(std::span<Foe> pet_foes, std::vector<Pet>& pets);
