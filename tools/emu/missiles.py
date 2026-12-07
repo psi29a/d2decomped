@@ -107,8 +107,8 @@ def wiggle_points(x, y, tx, ty, steps, seed):
 
 
 class Flight:
-    def __init__(self, table, x, y, tx, ty, vel, max_vel, accel, points=None, rooms=None):
-        self.table, self.rooms = table, rooms
+    def __init__(self, table, x, y, tx, ty, vel, max_vel, accel, points=None, rooms=None, cells=((0, 0),)):
+        self.table, self.rooms, self.cells = table, rooms, cells
         self.room = rooms.holding(rooms.start, x, y) if rooms else None
         self.follow = bool(rooms) and not rooms.inside(self.room, tx, ty)        # FUN_006492f0: path flag 1
         self.x, self.y = (x << 16) + 0x8000, (y << 16) + 0x8000
@@ -161,7 +161,8 @@ class Flight:
             next_x, next_y = (at_x + sub_x) & 0xFFFFFFFF, (at_y + sub_y) & 0xFFFFFFFF
             there = (next_x >> 16, next_y >> 16)
             if there != here:
-                if (self.rooms and self.rooms.holding(self.room, *there) is None) or blocked(*there):   # 0x27 off the near rooms
+                off_rooms = self.rooms and any(self.rooms.holding(self.room, there[0] + dx, there[1] + dy) is None for dx, dy in self.cells)
+                if off_rooms or blocked(*there):   # 0x27 off the near rooms, any cell of the missile's shape
                     self.x, self.y = (at_x & ~0xFFFF) + 0x8000, (at_y & ~0xFFFF) + 0x8000
                     return None
                 crossed.append(there)
@@ -208,7 +209,8 @@ def shape_cells(missile_size):
 def fly(table, case, blocked):
     """The whole flight as missiles.hpp runs it: [(x, y) per frame], (end frame, kind, foe)."""
     vel = missile_velocity(case["vel"], case["vel_lev"], case["level"])
-    flight = Flight(table, *case["from"], *case["to"], vel, case["max_vel"] << 8, case["accel"], case.get("points"), case.get("rooms"))
+    flight = Flight(table, *case["from"], *case["to"], vel, case["max_vel"] << 8, case["accel"], case.get("points"), case.get("rooms"),
+                    shape_cells(case.get("size", 1)))
     left, active = case["range"], case["range"] - case["activate"]
     track = []
     while True:
