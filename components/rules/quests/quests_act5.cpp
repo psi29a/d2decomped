@@ -259,10 +259,12 @@ auto RescueQuest::party_share(QuestBits& quest_bits) const -> void {
 
 // The player joins (FUN_0058a110).
 // A later player joins (+0xd8, LAB_0058a1e0): the potion they carry
-// counts (data +0xd8, not kept); with this one shut or past state 4 and
+// counts (FUN_00558110 'ice ', then data +0xd8 + 1 at 0x58a1fc; the first
+// player's FUN_0058a110 sets it to 1); with this one shut or past state 4 and
 // a5q4 open (record 0x22 +9, 0x58a212), a joiner with none of bits 1, 6
 // and 0 gets a5q4's bit 14 (0x58a262).
-auto PrisonQuest::join_more(QuestBits& quest_bits, bool betrayal_open) const -> void {
+auto PrisonQuest::join_more(QuestBits& quest_bits, bool betrayal_open, bool carries_potion) -> void {
+    if (carries_potion) ++potions;
     if ((!open || state >= 5) && betrayal_open && !quest::bit(quest_bits, kQuest, 1) && !quest::bit(quest_bits, kQuest, 6) && !quest::bit(quest_bits, kQuest, 0))
         quest::set(quest_bits, kQuest + 1, 14);
 }
