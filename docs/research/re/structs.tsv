@@ -17,6 +17,10 @@ ai_control	0x2c	u32	owner_id	owner unit id	docs/research/re/ai-control.md:81
 ai_control	0x30	u32	owner_type	owner unit type	docs/research/re/ai-control.md:81
 ai_control	0x34	ptr	minions	first minion ID node	docs/research/re/ai-control.md:60
 ai_control	0x38	ptr	preset_record	optional record released at teardown	docs/research/re/ai-control.md:60
+ai_search_mode3	0x00	ptr	best_unit	closest matching living enemy unit (FUN_005dc870)	tools/emu/act5_search_filters.py:1
+ai_search_mode3	0x04	u32	best_dist	closest near_distance seen so far	tools/emu/act5_search_filters.py:1
+ai_search_mode3	0x08	u32	count	number of matching units within limit	tools/emu/act5_search_filters.py:1
+ai_search_mode3	0x0c	u32	limit	exclusive near_distance limit	tools/emu/act5_search_filters.py:1
 ai_think	0x00	ptr	control	AI control passed to a think function	docs/research/re/ai-control.md:27
 ai_think	0x08	ptr	target	target passed to a think's skill action	docs/research/re/ai-control.md:122
 ai_think	0x14	u32	distance	initial distance for target search	docs/research/re/ai-control.md:72
@@ -33,6 +37,8 @@ damage	0x4c	i32	total	the record's total after the absorb and the reduction, in 
 data_tables	0xc4	u32	state_count	number of States.txt rows	docs/research/re/monster-ai.md:1263
 data_tables	0xa78	ptr	monstats	MonStats.txt table pointer, stride 0x1a8	tools/emu/enemy_aura_pulse.py:14
 data_tables	0xa80	u32	spawn_class_count	bound for the AI spawner's class selection	docs/research/re/ai-control.md:41
+data_tables	0xa90	ptr	monstats2	MonStats2.txt table pointer, stride 0x134	tools/emu/act5_search_filters.py:1
+data_tables	0xa98	u32	monstats2_count	number of MonStats2.txt rows	tools/emu/act5_search_filters.py:1
 data_tables	0xb6c	u32	missile_count	number of Missiles.txt rows	tools/emu/thunder_storm.py:11
 data_tables	0xb98	ptr	skills	Skills.txt table pointer, stride 0x23c	docs/research/re/monster-ai.md:1263
 data_tables	0xba0	u32	skill_count	number of Skills.txt rows	docs/research/re/monster-ai.md:1263
@@ -131,6 +137,8 @@ monster_data	0x00	ptr	monstats_row	cached MonStats row (class * 0x1a8 + table ba
 monster_data	0x16	u16	flags	1 | 8 unique, 1 | 4 | 8 champion, 2 | 8 superunique, 0x10 minion (FUN_005a0180 tests a mask)	docs/research/re/monsters.md:77
 monster_data	0x28	ptr	ai_control	AI control pointer	docs/research/re/ai-control.md:3
 monster_data	0x30	ptr	state_gate	pointer passed to FUN_00572dc0	docs/research/re/ai-control.md:185
+monstats_spawn	0x02	u16	base_id	MonStats BaseId row index (FUN_00463860)	tools/emu/act5_search_filters.py:1
+monstats_spawn	0x18	u16	monstats2	MonStats2 row index (FUN_00451fe0)	tools/emu/act5_search_filters.py:1
 monstats_spawn	0x56	u16	count	spawn count for normal difficulty	docs/research/re/ai-control.md:37
 monstats_spawn	0x5c	u16	range	activation range for normal difficulty	docs/research/re/ai-control.md:38
 monstats_spawn	0x62	u16	delay	spawn delay for normal difficulty	docs/research/re/ai-control.md:43
@@ -141,7 +149,9 @@ monstats_spawn	0x169	u8	coldeffect_nm	signed coldeffect byte for Nightmare diffi
 monstats_spawn	0x16a	u8	coldeffect_h	signed coldeffect byte for Hell difficulty (FUN_005d07c0)	tools/emu/enemy_aura_pulse.py:14
 monstats_spawn	0x170	u16	skill	first monster skill ID	docs/research/re/ai-control.md:122
 monstats_spawn	0x180	u8	skill_mode	mode for the first monster skill	docs/research/re/ai-control.md:122
+monstats2_txt	0x08	u8	size_x	MonStats2 SizeX used by FUN_00620510 / FUN_005dc380	tools/emu/act5_search_filters.py:1
 monstats2_txt	0x09	u8	size_y	the collision size FUN_006205a0 returns for a monster unit, sign-extended (the field is a signed char)	tools/emu/units_small.py:938
+mount_search_ctx	0x00	u32	limit_sq	squared distance bound passed to FUN_005e1720	tools/emu/act5_search_filters.py:1
 objects_txt	0xd4	i32	size_y	the collision size FUN_006205a0 returns for an object unit (the row's own +0xd4, read raw as a 4-byte int)	tools/emu/units_small.py:938
 path	0x00	u16	x_fraction	precise X's low word: X in 16.16 subtiles is x << 16 | x_fraction	docs/research/re/path.md:20
 path	0x02	u16	x	the dynamic path's subtile X (GetXPos, 0x6488c0)	tools/emu/click_move.py:20
