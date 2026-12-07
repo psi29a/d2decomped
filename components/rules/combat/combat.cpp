@@ -889,6 +889,21 @@ Blow missile_blow(const MissileDamage& damage, const Target& target, const std::
     return blow;
 }
 
+// FUN_005aa8b0 writes its length into the filled record (FUN_005a8f20) before the area's units take it, and
+// FUN_0057c6c0 hands each field on alone: +0x44 to the stun (FUN_0057aae0), +0x30 to the chill (FUN_0057af80,
+// no test on the cold, resisted as missile_blow's), +0x34 to the freeze (Fight::freeze_on). The poison's +0x2c
+// runs only with a rate (+0x28, FUN_0057ac50): Fight puts it on the element before the roll. The burn's +0x18
+// does nothing: FUN_0057add0 needs burn damage (+0x14), which no 1.14d table gives (missile_record).
+void record_lengths(Blow& blow, int chill, int stun, const Target& target, int cold_pierce) {
+    if (!blow.hit) return;
+    if (chill > 0) {
+        int res = target.res[4];
+        if (res < 100) res -= cold_pierce;
+        blow.chill_ticks = resisted(chill, std::max(res, -100));
+    }
+    if (stun > 0) blow.stun_ticks = stun;
+}
+
 Freeze monster_freeze(int length, const Target& target, int cold_pierce, bool special, int cold_effect, int divisor) {
     int res = target.res[4];
     if (res < 100) res = std::max(res - cold_pierce, -100);
