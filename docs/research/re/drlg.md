@@ -1201,6 +1201,9 @@ lit floor, puts every unlit warp floor in the room (DT1 style = the
 warp's seq, sequence < 4) on it; a visible warp wall (FUN_0066e260) puts
 itself on it. Either cuts the chain it was on, so a later room's
 FUN_0066e4c0 misses the tiles past it and adds its own copies (L23).
+The lit tiles (the 2×2 floor, a wall's twin) go on the record's second
+list, +0x14, with flag 8: hidden until the cursor takes the warp
+(cursor-units.md "The pick's order", FUN_0066ab90). d2d: `BuiltRoom::warp_tiles`.
 
 **Room rect test** (FUN_0066b9d0, 65 bytes, fastcall `(rect, x, y)`, rect
 = four ints {x, y, w, h}): true when `rx <= x <= rx + w` and `ry <= y <=

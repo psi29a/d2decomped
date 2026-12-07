@@ -447,6 +447,10 @@ auto ClientSession::draw_view(std::vector<std::uint8_t>& framebuffer, std::vecto
                 const auto* host_npc = net_npc(int(i));
                 npc_ids.push_back(host_npc ? host_npc->id : 0);
             }
+        // The cursor's warp: its name (render_ingame), and its record lit while the cursor stays on it (world_view).
+        auto warp_label = warp_under_cursor(hover_x, hover_y, cam_x, cam_y);
+        const auto* taken = warp_label.warp >= 0 && warp_taken_level == view.level && warp_label.warp == warp_taken ? &view.level->warps[std::size_t(warp_label.warp)] : nullptr;
+        g_drawn.warp_glow = taken && taken->lit ? WarpGlow{ view.level, taken->room, taken->lvl_warp } : WarpGlow{};
         render_ingame(framebuffer, *scene, *view.level, ui_cls,
                       view.gfx,
                       character.name, character.hardcore,
@@ -460,7 +464,9 @@ auto ClientSession::draw_view(std::vector<std::uint8_t>& framebuffer, std::vecto
                       !(pmode == kModeDD && !view.corpses.empty()),    // dead, the corpse lies there instead
                       &player_look, alt_held || pad_show_items || touch_show_loot_labels() || function_held(keys::kShowItems),   // Alt, or a slot bound to Show Items
                       Hud{ view.poisoned, view.running, run_down, character.header.weapon_set != 0, coop_hud_hidden() || touch_compact,
-                          left_panel_open(), inv_open || tree_open, view.stamina_blue, view.stamina_shrine, std::move(belt_names), &character.header, frame_ms / 40, pad_bar, &hud_hovers, view.life_preview, view.mana_preview, life_text, mana_text, holy_shield, run_key_names, false, false, touch_compact, view.uninterruptable, &item_tip, panel_tohit_class, panel_behit_class, &durability_icons, &ammo_icons, &use_marks, warp_fade.alpha(frame_ms) }, wide, { hero_x - cam_x, hero_y - cam_y }, view.ghost, alert_clocks, object_flashes, npc_ids);
+                          left_panel_open(), inv_open || tree_open, view.stamina_blue, view.stamina_shrine, std::move(belt_names), &character.header, frame_ms / 40, pad_bar, &hud_hovers, view.life_preview, view.mana_preview, life_text, mana_text, holy_shield, run_key_names, false, false, touch_compact, view.uninterruptable, &item_tip, panel_tohit_class, panel_behit_class, &durability_icons, &ammo_icons, &use_marks, warp_fade.alpha(frame_ms), &warp_label }, wide, { hero_x - cam_x, hero_y - cam_y }, view.ghost, alert_clocks, object_flashes, npc_ids);
+        warp_taken_level = view.level;
+        warp_taken = warp_label.shown ? warp_label.warp : -1;
         for (const auto& body : view.bodies)                       // local co-op: a body being raised
             if (body.raisers > 0 || body.raised > 0) {
                 const float dx = body.x - cam_x, dy = body.y - cam_y;

@@ -180,10 +180,14 @@ std::vector<BuiltRoom> level_room_tiles(const std::vector<Outdoor::RoomSeed>& ma
         // The room's warp records (+0x4c, by LvlWarp id): their +0xc tile
         // lists run through tile +0x20, the share chains' link, so linking a
         // chained tile into one cuts or reroutes its chain.
-        std::map<int, int> warp_lists;
+        auto warp_record = [&](int id) -> BuiltRoom::WarpTiles& {
+            for (auto& record : room.warp_tiles) if (record.id == id) return record;
+            return room.warp_tiles.emplace_back(BuiltRoom::WarpTiles{ id });
+        };
         // FUN_0066e260: a visible warp wall's unit (seq 0 / 4); placed, the
         // wall joins its warp record's list and, when its LvlWarp row is
-        // lit, gets its lit twin (seq | Tiles).
+        // lit, gets its lit twin (seq | Tiles) on the lit list, flagged 8
+        // (0x66e337..0x66e345).
         auto warp_wall = [&](std::size_t tile, std::uint32_t tile_word, int tile_orient, int x, int y) {
             const int style = int((tile_word >> 20) & 0x3f), seq = int((tile_word >> 8) & 0xff);
             const auto& warp_slot = slots[std::size_t(style)];
@@ -191,10 +195,10 @@ std::vector<BuiltRoom> level_room_tiles(const std::vector<Outdoor::RoomSeed>& ma
                 if (!warp_unit(warp_slot, x, y, tile_orient)) return;
                 room.wall_warps.push_back({ x, y, style });
             }
-            auto& head = warp_lists.try_emplace(warp_slot.id, -1).first->second;
-            room.tiles[tile].next = head;
-            head = int(tile);
-            if (warp_slot.lit) add(0, x, y, tile_orient, tile_word | std::uint32_t(warp_slot.tiles) << 8);
+            auto& record = warp_record(warp_slot.id);
+            room.tiles[tile].next = record.head;
+            record.head = int(tile);
+            if (warp_slot.lit) record.lit.push_back(int(add(0, x, y, tile_orient, tile_word | std::uint32_t(warp_slot.tiles) << 8)));
         };
         auto shared = [&](std::uint32_t word, int tile_orient, int x, int y) {               // FUN_0066e940
             PlacedTile* tile = nullptr;
@@ -265,21 +269,22 @@ std::vector<BuiltRoom> level_room_tiles(const std::vector<Outdoor::RoomSeed>& ma
                     const auto& warp_slot = slots[std::size_t(style)];   // style <= 7 here: the warp slot
                     warp_unit(warp_slot, x, y, tile_orient);
                     if (!warp_slot.lit) return;
-                    for (int k = 0; k < 4; ++k) {    // its lit floor, 2x2 up-left of it (0x6ef554)
+                    auto& record = warp_record(warp_slot.id);
+                    for (int k = 0; k < 4; ++k) {    // its lit floor, 2x2 up-left of it (0x6ef554), on the lit list, flagged 8
                         const std::uint32_t warp_word = std::uint32_t(seq) << 20 | std::uint32_t(k | 4) << 8;
                         const auto [tile_file, tile_index] = pick(0, warp_word);
                         room.tiles.push_back({ 1, x - 1 + (k & 1), y - 1 + (k >> 1), 0, tile_file, tile_index, warp_word });
+                        record.lit.push_back(int(room.tiles.size() - 1));
                     }
                     // FUN_0066e360 then lists the room's unlit warp floors
                     // (style = seq, sequence < 4) onto the warp record's list.
-                    auto& warp_list = warp_lists.try_emplace(warp_slot.id, -1).first->second;
                     for (std::size_t i = 0; i < room.tiles.size(); ++i) {
                         auto& tile = room.tiles[i];
                         if (tile.layer != 1 || !tile.file || tile.index < 0) continue;
                         const auto& info = tile.file->tiles[std::size_t(tile.index)];
                         if (info.style != seq || info.seq >= 4) continue;
-                        tile.next = warp_list;
-                        warp_list = int(i);
+                        tile.next = record.head;
+                        record.head = int(i);
                     }
                     return;
                 }

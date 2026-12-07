@@ -344,6 +344,11 @@ struct ClientSession {
     int merc_portrait_x = -1, merc_portrait_y = 0;          // where last frame drew the merc's (DAT_007beed4 / beed8), -1 none
     std::uint32_t merc_hover_at = 0;                        // since when the cursor's been on it (DAT_007beee8), 0 not
     bool merc_hovered = false;                              // 700 ms on it with nothing in hand: drawn mode 7, its hint shown
+    // The warp the cursor took last frame (its level and Level::warps index; -1 none): its record is lit
+    // (FUN_00466de0 -> FUN_0061ac50) while the cursor stays on it, back (FUN_0061ac90) when it leaves.
+    const Level* warp_taken_level = nullptr;
+    int warp_taken = -1;
+    auto warp_under_cursor(int hover_x, int hover_y, float view_x, float view_y) const -> WarpLabel;
     auto event_text(const NetGame::Event& event) const -> std::string;
     auto party_text(int sub, const std::string& who) const -> std::string;
     auto draw_chat(std::vector<std::uint8_t>& framebuffer, bool left_open, bool right_open) const -> void;

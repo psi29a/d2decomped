@@ -19,6 +19,7 @@
 #include <blend.hpp>
 #include <d2s_items.hpp>
 #include <font.hpp>
+#include <hover_box.hpp>
 #include <item_price.hpp>
 #include <language.hpp>
 #include <palette.hpp>
@@ -457,6 +458,18 @@ void render_ingame(std::vector<std::uint8_t>& framebuffer,
             const int width = scene.font.measure(hovered_name) + 8, top = box[1] - scene.font.line_height() - 2;
             name_boxes.push_back({ { (box[0] + box[2]) / 2 - width / 2, top, (box[0] + box[2]) / 2 - width / 2 + width, top + scene.font.line_height() + 2 }, 2, {},
                                    hovered.first->rgb, hovered_name, (box[0] + box[2]) / 2 - scene.font.measure(hovered_name) / 2, top, false });
+        }
+        // The cursor's warp (FUN_00454f30, unit type 5): its name, white, on the hover box (FUN_00503000: draw mode
+        // 2, text + 8 wide, rules::hover_box) kept centred at its spot, when no unit or label took the cursor.
+        // ponytail: game.exe's pick (FUN_00467ac0) ranks a tile 0 with players and monsters, the one nearer the
+        // player on screen winning (FUN_004673c0), over objects (-6) and items (-4); d2d's click takes the drawn
+        // unit first, so the warp names itself only when that is none.
+        if (auto* warp = hud.warp_label; warp && warp->warp >= 0 && !hovered.first && !(hovered_npc && *hovered_npc != -1)) {
+            warp->shown = true;                          // the cursor took it: its record lights, near or not
+            if (!warp->text.empty()) {
+                const auto box = d2d::rules::hover_box(warp->x + off, warp->y, true, scene.font.measure(warp->text), scene.font.line_height(), world_w, int(kScreenHeight));
+                name_boxes.push_back({ box, 2, {}, { 255, 255, 255 }, warp->text, box[0] + 4, box[1], false });
+            }
         }
         const bool dim_automap = automap && !automap->covered && hud.touch_compact && automap->open;
         if (dim_automap && wide)

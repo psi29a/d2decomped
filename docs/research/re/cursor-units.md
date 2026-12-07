@@ -226,7 +226,9 @@ decompile and the disassembly, no oracle run:
 
 - Nothing when `d2d_automap_scroll_automap_scroll` (the side-panel mode,
   as in the hit test above) is 3, or the unit is null. A type 5 unit
-  further than 100 from the player (`FUN_006416d0`) gets nothing.
+  further than 100 from the player gets nothing (0x454f55..0x454f6b:
+  `FUN_006416d0(unit, local player)` over 0x64, signed; a tile's size is 0
+  and a player's 2, `FUN_00620510`, so `rules::unit_range(dx, dy, 0, 2)`).
 - Position (`0x70f854` / `0x70f858`): the unit's screen x / y
   (`FUN_00620650` / `FUN_006206b0`) less `FUN_0045afc0` / `FUN_0045afd0`;
   with the automap on (`FUN_004f51d0`), the map point of its precise
@@ -253,16 +255,103 @@ decompile and the disassembly, no oracle run:
   - 5, a tile (a level warp): the destination level id from the room
     (`FUN_00620bb0`, `FUN_0061a1d0` with the tile's class); its Levels row
     `+0x1be` (0x50 bytes after the `+0x16e` name, so a second 40-unit wide
-    string, the entrance text), except level 8: string 0x13de when
-    `FUN_004b92e0(0, 1)` is nonzero (quest 1 open in this game), else
-    0x13dd (0x455444 to 0x45545b). The wide buffer is 199 units; the label
-    sits at the unit's centre (`+0x10 >> 1 + +8`).
+    string: Levels.txt LevelWarp, "To The Cold Plains"), except level 8:
+    string 0x13de "To The Den of Evil" when `FUN_004b92e0(0, 1)` is nonzero
+    (byte 1 of S->C 0x5e's 37 at 0x7c0ea4: the Den's quest open in this
+    game), else 0x13dd "To The Cave Level 1" (0x455444 to 0x45545b). The
+    wide buffer is 199 units. The spot (0x4553ff to 0x45541f): the unit's
+    point plus the middle of its LvlWarp select box (`FUN_00619620` ->
+    `FUN_0066af80`, the box `FUN_00463ee0` hit-tests: x + SelectX +
+    SelectDX >> 1, y + SelectY + SelectDY >> 1, the sizes shifted
+    unsigned), kept by `FUN_00502280(text, x, y, 0, 1)`: colour 0 (white),
+    centred, the text's bottom at y (the hover box, `rules::hover_box`).
   - Other types (3 missiles): nothing.
 
 d2d: `world_view.cpp` (the hover name, `name_offset` = Objects.txt NameOffset
-added to the box) agrees on the object offset; the type 5 label, the Den's
-quest-dependent string and the 0x200 rule are not ported. The strings
-0x13dd / 0x13de were not read.
+added to the box) agrees on the object offset; the 0x200 rule is not
+ported. The type 5 label is `ClientSession::warp_under_cursor`
+(session/view.cpp) with `rules::warp_label_string` / `warp_label_spot` /
+`kWarpLabelRange` (warp_label.hpp), drawn in `render_ingame` on the
+hover box when no unit has the cursor (`test_warp_label`). No oracle run.
+
+## The pick's order (`FUN_00467ac0`) and a warp's lit tiles (`FUN_00466de0`)
+
+Read from the decompile and the disassembly, no oracle run.
+
+**Where the pick looks** (`FUN_00467130`, called first): with the side-panel
+mode (`FUN_0045ae90`) 3 nothing is picked. Otherwise the cursor (`FUN_00468730`
+/ `FUN_00468740`) must be at most H - 0x31 down, and with mode 1 (a right
+panel) left of W/2, with mode 2 (a left one) at W/2 or right of it; a rect
+at 0x7a6a7c..0x7a6a88 (while 0x7a6a9c is set, not traced) is left out too.
+Elsewhere the cursor's unit becomes none (`FUN_00466de0` with null).
+
+**The walk** (`FUN_00467ac0`): the unit already under the cursor
+(`FUN_00467a10`) is kept while it still passes the hit test with pixels
+(`FUN_00466870(x, y, 1)`; an item not while `/nopickup`'s 0x7a6a90 is set).
+Otherwise each unit of the player's room's near list (`FUN_00619790`, each
+room's +0x74 chain through +0xe8), missiles (type 3) and the player
+skipped, that `FUN_00467000` doesn't drop and that passes the hit test is
+weighed against the best so far by the table at 0x711f98 (read_memory: one
+int per type):
+
+| type | 0 player | 1 monster | 2 object | 3 missile | 4 item | 5 tile |
+|---|---|---|---|---|---|---|
+| rank | 0 | 0 | -6 | 0 | -4 | 0 |
+
+A dead player (`FUN_00464820`) ranks 1; a monster in mode 0 or 0xc
+(`FUN_0063ea40`) -8, and a monster for which `FUN_00639df0(unit, 0x8f)`
+holds (not read) is skipped. The higher rank wins. An object against a
+unit of another type goes by `FUN_00621a70` of the object and then
+`FUN_00467310` / `FUN_00467250` (frontier-ring.md) before the ranks; two
+objects, and the other types, by rank. Equal ranks go to the one
+whose screen point is nearer the player's (0x467d7b..0x467d99: EAX the
+player, EBX the candidate then the best, `FUN_004673c0` = squared pixels;
+the candidate only when strictly nearer). So a warp ties with players and
+monsters (nearer the player wins) and beats objects and items.
+
+**A warp dropped** (`FUN_00467000(unit, player y, cursor x, y)`, EDX the
+player's screen x): a type 5 unit whose select box holds both the player's
+screen point and the cursor (`FUN_00463ee0` twice), while the player moves
+(`FUN_00622d00`: mode 2, 3 or 6) and 0x7a0650 (`FUN_0044bf30`, not traced)
+is set: when the click clock 0x7a048c is under 0x7a04c8 (collision.md, the
+warp click's 500 ms) it sets 0x7a04c8 500 on and drops it; else, the first
+time since 0x7a6aa0 was last 0, it sets 0x7a04c8 500 on and 0x7a6aa0 to 1
+and keeps it. 0x7a6aa0 is set when the player's room changes (0x467b56).
+
+**The cursor's unit set** (`FUN_00466de0`, EAX the unit): it must pass the
+hit test without pixels (`FUN_00466870(0, 0)`, else fatal 0x4f). When the
+last one was a tile (0x7a6a8c 5) and this is another unit,
+`FUN_0061ac90(room, its class)` (-> `FUN_0066abe0`) undoes its light, and
+`FUN_00475ff0` (ECX's dword |= 1, frontier-ring.md); then the new one is
+kept (type 0x7a6a8c, id 0x7a6a78). A new tile: `FUN_0061ac50(room, class)`
+(-> `FUN_0066ab90`) and `FUN_00475ff0`. A new monster sets the char panel's
+hover monsters (0x711f90 / 0x711f94); an object whose `FUN_00621a70` holds,
+not in mode 4, at most once each 500 ms ("msg at %d", +0xd4), `FUN_00478680`.
+
+**The lit tiles** (`FUN_0066ab90` / `FUN_0066abe0`, ECX room, EDX LvlWarp
+id): the room's warp records (+0x4c, through +4) by id (record +0x10's
+first word). Lighting: when the lit list (+0x14) isn't empty, every tile on
+it loses flag 8 and every tile on the normal list (+0xc) gets it. Unlit:
+when the normal list isn't empty, its tiles lose flag 8 and the lit ones
+get it. Both lists link through tile +0x20. The lit tiles start with flag
+8 (drlg.md "Tile quirk"): `FUN_0066e360` links its 2x2 lit floor to
+record + 0x14 and flags each 8; `FUN_0066e260` makes the twin wall with
+`FUN_0066dc50`, EDX record + 0x14 (0x66e337), and flags it 8 (0x66e345).
+The draws skip flag 8
+(`FUN_004de410`, `FUN_004dea70`), and so does the automap
+(`FUN_00458f40`). So the warp under the cursor shows its lit version
+(the Den's lit mouth) and goes back when the cursor leaves.
+
+d2d: the room's records are `drlg::BuiltRoom::warp_tiles`; `lay_tiles`
+(gamedata.cpp) tags each pick on a list (`Level::Pick::warp_room` /
+`warp_id` / `warp_lit`) and starts the lit ones hidden; `world_view`
+shows a record lit (`Level::hidden_now`) while the session's cursor warp
+(`g_drawn.warp_glow`) is the one the cursor took last frame and its
+LvlWarp has LitVersion. ponytail: d2d's pick is its own (the drawn unit
+under the cursor first, then a warp; the ranks, the stay-put and
+`FUN_00467000` not ported); a record whose normal list is empty would keep
+its lit tiles after the cursor leaves in game.exe, which d2d doesn't
+model; the light goes on one frame after the cursor arrives.
 
 ## d2d
 
@@ -654,7 +743,7 @@ gives a unit whose subtile changed the server's path (`FUN_00650c20` ->
 room). d2d: `client::UnitFiling` (session/unit_filing.hpp, `test_unit_filing`),
 stepped each frame beside `GroundArrival`.
 
-Not traced: the click flag 2, `FUN_004c51e0`, `FUN_00466de0`, the complete
+Not traced: the click flag 2, `FUN_004c51e0`, the complete
 pixel/box arms of `FUN_00466870` for a player (the search passes hit-test
 argument zero).
 

@@ -1282,6 +1282,23 @@ std::vector<d2d::drlg::BuiltRoom> lay_tiles(Level& level, const std::vector<d2d:
         if (holding >= 0 && step_of(holding) < step && (at->old_file != at->file || at->old_index != at->index))
             level.patches.push_back({ tile.x, tile.y, tile_of(at->old_file, at->old_index), tile_of(at->file, at->index) });
     }
+    // A room's warp records (BuiltRoom::warp_tiles) on its tiles: the normal list as its links stand once every
+    // room is laid (the +0x20 walk FUN_0066abe0 does), then the lit ones (flag 8 from the start: FUN_0066e360,
+    // FUN_0066e260). {LvlWarp id, lit}, id -1 none.
+    std::vector<std::vector<std::pair<int, bool>>> warp_tags(built.size());
+    for (std::size_t owner = 0; owner < own; ++owner) {
+        const auto& room = built[owner];
+        if (room.warp_tiles.empty()) continue;
+        auto& tags = warp_tags[owner];
+        tags.assign(room.tiles.size(), { -1, false });
+        for (const auto& record : room.warp_tiles) {
+            std::size_t walked = 0;
+            for (int at = record.head; at >= 0 && std::size_t(at) < tags.size() && walked++ < tags.size(); at = room.tiles[std::size_t(at)].next)
+                tags[std::size_t(at)] = { record.id, false };
+            for (const int lit : record.lit)
+                if (lit >= 0 && std::size_t(lit) < tags.size()) tags[std::size_t(lit)] = { record.id, true };
+        }
+    }
     for (std::size_t owner = 0; owner < built.size(); ++owner)
         for (std::size_t index = 0; index < built[owner].tiles.size(); ++index) {
             const auto& tile = built[owner].tiles[index];
@@ -1314,10 +1331,13 @@ std::vector<d2d::drlg::BuiltRoom> lay_tiles(Level& level, const std::vector<d2d:
             if (const auto& seed = built[owner].seed; owner < own && seed && tile.layer < 2)   // the room's floor / wall list (Level::room_tiles)
                 level.room_tiles[std::size_t(seed - made.data())][tile.layer == 1 ? 0 : 1].push_back(
                     { std::uint32_t(tile.y * width + tile.x), std::uint16_t(cell_picks.size()) });
+            const auto [warp_id, warp_lit] = index < warp_tags[owner].size() ? warp_tags[owner][index] : std::pair{ -1, false };
+            const int warp_room = warp_id >= 0 && built[owner].seed ? int(built[owner].seed - made.data()) : -1;
             cell_picks.push_back(
                 { std::uint8_t(tile.layer), std::uint8_t(tile.orient), drawn,
-                  tile.layer != 2 && (tile.word & 0x80000000u) != 0,
-                  cell, stamp, Level::never_fades(tile.word, drawn->material_flags), tile.frame, tile.frames, group, tile.layer == 0 ? pops : std::uint8_t(0) });
+                  (tile.layer != 2 && (tile.word & 0x80000000u) != 0) || (warp_room >= 0 && warp_lit),
+                  cell, stamp, Level::never_fades(tile.word, drawn->material_flags), tile.frame, tile.frames, group, tile.layer == 0 ? pops : std::uint8_t(0),
+                  std::int16_t(warp_room), std::int16_t(warp_room >= 0 ? warp_id : -1), warp_lit });
         }
     std::vector<const Spawning::Repick*> taken;                 // every level's, in the order the rooms came up
     if (repicked)
@@ -1668,14 +1688,16 @@ std::size_t set_level_tiles(Level& level, const d2d::drlg::OutdoorAssets& assets
     // A warp wall alone (the Forgotten Tower's stairs: unflagged words,
     // FUN_0066e260) leaves its unit; its slot is the wall's style
     // (BuiltRoom::wall_warps), one warp a slot.
-    std::vector<d2d::drlg::BuiltRoom::Warp> found;
+    // Each with the room that made its unit (made order, -1 none), whose warp record its tiles are on.
+    std::vector<std::pair<d2d::drlg::BuiltRoom::Warp, int>> found;
+    const auto room_index = [&](const d2d::drlg::BuiltRoom& room) { return room.seed ? int(room.seed - made.data()) : -1; };
     for (const auto& room : built)
-        found.insert(found.end(), room.warps.begin(), room.warps.end());
+        for (const auto& warp : room.warps) found.emplace_back(warp, room_index(room));
     for (const auto& room : built)
         for (const auto& wall : room.wall_warps)
-            if (!std::ranges::any_of(found, [&](const auto& warp) { return warp.slot == wall.slot; })) found.push_back(wall);
+            if (!std::ranges::any_of(found, [&](const auto& entry) { return entry.first.slot == wall.slot; })) found.emplace_back(wall, room_index(room));
     if (const auto row = d2d::drlg::level_row(assets.levels, level.id))
-        for (const auto& warp : found) {
+        for (const auto& [warp, warp_room] : found) {
             if (warp.slot < 0 || warp.slot > 7) continue;
             const int destination = d2d::drlg::to_int(assets.levels.get(*row, "Vis" + std::to_string(warp.slot)));
             const int wid = d2d::drlg::to_int(assets.levels.get(*row, "Warp" + std::to_string(warp.slot)), -1);
@@ -1693,7 +1715,7 @@ std::size_t set_level_tiles(Level& level, const d2d::drlg::OutdoorAssets& assets
             int pair = 0;
             for (int k = 0; k < warp.slot; ++k) pair += d2d::drlg::to_int(assets.levels.get(*row, "Vis" + std::to_string(k))) == destination;
             level.warps.push_back({ float(warp.x), float(warp.y), destination, exit_x, exit_y,
-                                    (float(warp.x * 5 + slot.off_x) + 0.5f) / 5, (float(warp.y * 5 + slot.off_y) + 0.5f) / 5, warp.slot, pair, select });
+                                    (float(warp.x * 5 + slot.off_x) + 0.5f) / 5, (float(warp.y * 5 + slot.off_y) + 0.5f) / 5, warp.slot, pair, select, warp_room, wid, slot.lit });
         }
     // 0x800000 also: a room whose warp leads into a town, the town's room on
     // its near list (FUN_0066bd50, FUN_006426a0) — the Sewers' ways up.
