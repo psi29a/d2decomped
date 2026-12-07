@@ -184,10 +184,13 @@ if(D2D_TESTS_SHARED)
     endif()
 endif()
 # Debug info compressed (zstd, else zlib) in the objects and what links them:
-# about a third the size, and gdb reads it as it is.
-if(NOT MSVC)
+# about a third the size, and gdb reads it as it is. Not on Apple: Mach-O
+# keeps no compressed sections, and its clang only warns that it can't.
+# -Werror in the checks, so a flag that only warns fails them too.
+if(NOT MSVC AND NOT APPLE)
     include(CheckCXXCompilerFlag)
     include(CheckLinkerFlag)
+    set(CMAKE_REQUIRED_FLAGS -Werror)
     foreach(flag -gz=zstd -gz)
         string(MAKE_C_IDENTIFIER "D2D_HAS${flag}" var)
         check_cxx_compiler_flag(${flag} ${var}_COMPILE)
@@ -198,6 +201,7 @@ if(NOT MSVC)
             break()
         endif()
     endforeach()
+    unset(CMAKE_REQUIRED_FLAGS)
 endif()
 
 # Components (shared libs) must configure before apps/tests that link them.
