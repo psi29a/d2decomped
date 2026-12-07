@@ -227,6 +227,9 @@ struct MonStats {
     // Its own poison stats 57 / 58 / 59 (MonUMod poison hit, FUN_005a1e00),
     // on every hit it lands (FUN_0057b7d0): per tick in 256ths, ticks.
     int poison_min = 0, poison_max = 0, poison_len = 0;
+    // Mana Burn's (MonUMod, FUN_005a1f90: stats 0x3e / 0x3f), whole points: the mana drain's own stats, so a swing's El
+    // mana drain adds to them and the record rolls the two as one (FUN_0057b7d0).
+    int mana_burn_min = 0, mana_burn_max = 0;
     // A boss's enchants (MonUMod fire / lightning / cold, ghostly's cold): fire, lightning and cold
     // min / max on its own stats, apart from a swing's (FUN_005a4f50 sets those on the hit's list),
     // so each comes on every A1 / A2 blow; the cold's length in frames.

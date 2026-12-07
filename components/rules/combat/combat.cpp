@@ -1548,13 +1548,23 @@ Taken monster_blow(const Fighter& defender, int dlvl, Motion motion, const MonSt
     // including, `max << 8`; a missile's record, FUN_005a89a0, takes the min stat as it is) and the stun's length (stat 0x42,
     // while the record has none). Rows 9..11 of the table at 0x732980 have no resistance and no reduction, only the pair's
     // percent; FUN_0057c1e0 sums the life drain into a monster's record total (+0x4c), not the mana or stamina.
+    // A stat's min and max (FUN_005a4f50 puts the swing's El on them; Mana Burn keeps its own on the mana pair, stored
+    // x << 8), then one roll a stat, life, mana, stamina (FUN_0057b7d0).
+    std::array<std::pair<int, int>, 3> drains{};
+    if (!missile) drains[1] = { attacker.mana_burn_min << 8, attacker.mana_burn_max << 8 };
     for (const auto& element : attacker.elements) {
         if (element.type < kElLifeDrain || element.mode != (second_attack ? "A2" : "A1") || (element.pct < 100 && rng(100) >= element.pct)) continue;
         if (element.type == kElStun) { if (taken.stun_ticks == 0) taken.stun_ticks = element.dur; continue; }
         if (element.max <= 0) continue;
-        const int least = element.min << 8, most = element.max << 8;
-        const int fine = pair_scaled(missile ? element.min : most > least ? least + rolled(most - least) : least);
-        (element.type == kElLifeDrain ? taken.life_drain_fine : element.type == kElManaDrain ? taken.mana_drain_fine : taken.stamina_drain_fine) += fine;
+        auto& [least, most] = drains[std::size_t(element.type - kElLifeDrain)];
+        least += element.min; most += element.max;
+    }
+    for (std::size_t stat = 0; stat < drains.size(); ++stat) {
+        const auto [least, most] = drains[stat];
+        if (most <= 0) continue;
+        const int stat_low = least << 8, stat_high = most << 8;
+        const int fine = pair_scaled(missile ? least : stat_high > stat_low ? stat_low + rolled(stat_high - stat_low) : stat_low);
+        (stat == 0 ? taken.life_drain_fine : stat == 1 ? taken.mana_drain_fine : taken.stamina_drain_fine) += fine;
     }
     total += taken.life_drain_fine;
     for (std::size_t type = 0; type < attacker.enchants.size(); ++type)      // a boss's enchants and its gear's elements, after its elements

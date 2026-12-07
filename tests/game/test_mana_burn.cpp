@@ -16,6 +16,7 @@
 #include <ai/units.hpp>
 #include <character.hpp>
 #include <character_store.hpp>
+#include <combat.hpp>
 #include <d2s.hpp>
 #include <d2s_items.hpp>
 #include <fight.hpp>
@@ -23,6 +24,7 @@
 #include <gamedata_load.hpp>
 #include <level.hpp>
 #include <level_ids.hpp>
+#include <monsters.hpp>
 #include <montypes.hpp>
 #include <rules.hpp>
 #include <uniques.hpp>
@@ -109,6 +111,17 @@ int main(int argc, char** argv) try {
         for (const auto& [least, most, seed, fine] : { std::array{ 1, 3, 7, 75187 }, std::array{ 4, 7, 7, 271795 }, std::array{ 10, 10, 7, 655360 }, std::array{ 100, 150, 7, 6825395 },
                                                   std::array{ 1, 2, 5007, 70177 }, std::array{ 0, 5, 5007, 70177 }, std::array{ 60, 111, 5007, 7213601 }, std::array{ 0, 0, 7, 0 } })
             assert(roll(least, most, unsigned(seed)) == fine);
+    }
+    if (!oracle) {   // an El mana drain of 2..4 and Mana Burn 1..3: one roll over the summed stats 0x3e / 0x3f (FUN_0057b7d0)
+        d2d::rules::MonStats attacker;
+        attacker.a1_min = attacker.a1_max = 5;
+        attacker.elements[0] = { d2d::rules::kElManaDrain, 100, 2, 4, 0, "A1" };
+        attacker.mana_burn_min = 1; attacker.mana_burn_max = 3;
+        d2d::rules::Rng seed(4242), expect(4242);
+        const auto taken = d2d::rules::monster_blow(d2d::rules::Fighter{}, 1, d2d::rules::Motion::standing, attacker, false, seed, false, true, true);
+        const int low = (1 << 16) + (2 << 8), high = (3 << 16) + (4 << 8);
+        assert(taken.mana_drain_fine == low + int(expect(unsigned(high - low))));
+        assert(seed.low == expect.low && seed.high == expect.high);
     }
     const char* mpq_dir = std::getenv("D2_MPQ_DIR");
     const char* home = std::getenv("HOME");
