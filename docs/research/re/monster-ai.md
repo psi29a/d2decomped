@@ -399,7 +399,7 @@ leader in the Chaos Sanctuary within 85 (LAB_006417d0) → 15 = 10. Line
 but not melee: {0,0,0,0,0,25,25,0,15,20,10,0,20,…}; the target's distance
 (FUN_005dc380) past 25: 8 −5, 10 = 20, 5 = 0; res nudges 6 and 8; under 2
 players around (`param_5`) 6 −10, past 3 +5; past 60 frames (`param_4`) 9
-+10; few players looked at and the MonsterSkillBonus (FUN_00573930 +8) under 2 zero 9; casting state (Decrepify 0x3b /
++10; few players looked at and difficulty (FUN_00573930 +0xc, 0x5e8d6b: [ebp-0xbc]) under 2 zero 9; casting state (Decrepify 0x3b /
 0x38, Amplify 0x33 level > 3, 0x1b level > 7 on the target's left or right
 skill: `local_c`) and the target 85+ off (`local_8`): 1 = 0, 12 = 10, 10 =
 0, 13 = 15, 9 ≥ 10; 105+ off: 9 = 20, 14 = 60; leader 15 = 15. Neither:
@@ -432,8 +432,11 @@ far" past 0x69), him to the target (FUN_005dc380, less his size: past 25),
 the target's leader to his point (FUN_006417f0: under 0x55 with the leader
 in the Chaos Sanctuary), each (max · 2 + min) / 2. FUN_00573930 (two stack
 words) fills {?, ?, DifficultyLevels MonsterSkillBonus (0 / 3 / 7), the
-difficulty, ?}; Diablo reads +8 (d2d once read it as the players about him,
-set to 1), Baal +0xc.
+difficulty, ?}; both Diablo (0x5e8d6b) and Baal read +0xc (difficulty), not +8
+(MonsterSkillBonus); Diablo's act 15 passes (0, FUN_005353f0(target), 2) to
+FUN_005dead0 (0x5e9690..0x5e9697) for FUN_005cd5d0 (0x5cd631..0x5cd65a) to
+look up the type-2 portal object. `test_diablo_think` checks the difficulty
+gate, null-target unit, and act 15 arguments (`mon_ais.py Diablo`).
 
 `tools/emu/ai_boss_player_range.py` checks the same-act distance filter in
 FUN_005e8eb0 and FUN_005fc000 against the d2d chooser's `ai_distance` and

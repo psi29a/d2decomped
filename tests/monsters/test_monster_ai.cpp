@@ -501,6 +501,7 @@ int main() try {
                     if (kAis[std::size_t(which)].act4_scene) { input.skill_state = read() != 0; input.young = read(); input.lay_ok = read() != 0; input.kin_x = read(); input.kin_y = read();
                                                                input.kin_id = 4;     // the harness's kin (units +0xc)
                                                                if (ai_of(which) == "Diablo" || ai_of(which) == "BaalCrab" || ai_of(which) == "BaalCrabClone") {
+                                                                   if (ai_of(which) == "Diablo") input.kin_id = 7;   // FUN_005353f0 -> FUN_00552f60(game, 2, 7)
                                                                    input.target = read() != 0; input.score = read(); input.players_looked = read(); input.has_word = read() != 0;
                                                                    input.word_x = read(); input.word_y = read(); input.stuck = read() != 0; input.reach = read() != 0;
                                                                    input.left_skill = read(); input.right_skill = read(); input.target_state_b = read() != 0; input.skill_bonus = read();
