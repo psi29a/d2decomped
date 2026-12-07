@@ -40,14 +40,24 @@
 #include <cstdint>
 #include <cstdlib>
 #include <format>
+#include <functional>
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <utility>
 #include <vector>
 
 namespace d2d::game {
+
+namespace {
+
+bool cstate_of(const GameData::StateSpell& spell, std::string_view name) {
+    return !name.empty() && (name == spell.ends[0] || name == spell.ends[1]);
+}
+
+}  // namespace
 
 // A skill start's cast overlay (FUN_004c6140, rules::cast_overlay_starts) on its caster's
 // one-shots `shown`: the player's, a monster's, the merc's or a pet's.
@@ -369,48 +379,44 @@ auto Fight::potion(const std::string& code, std::uint32_t now_ms) -> void {
     }
 
 // A pSpell 6 drink (FUN_005bef90): each of cstate1 / cstate2 ends (the
-// state list off, FUN_006277e0, and its bit, FUN_00639db0), then
-// FUN_005beda0 puts `state` on, when States.txt has it, for `len` frames
-// (a calc; under 1 nothing), added to what's left of one already on, and
-// sets each stat whose calc isn't 0 in it (FUN_00627150; the others keep
-// their value). Every calc runs on the drinker (FUN_00627c20).
+// state list off, FUN_006277e0, and its bit, FUN_00639db0), whichever list
+// of the drinker's holds it (end_player_states; the merc's in
+// merc_drink_state), then FUN_005beda0 puts `state` on (put_drink_state).
+// The antidote clears poison; the thawing potion freeze and cold, the
+// player's chill being cold (FUN_0057b230 -> FUN_0057af80 for a player).
+// The calcs read the drinker's stats live, without the states just ended:
+// the frame's sums (psum) are taken again when one did (update_fighters).
 // staminarecoverybonus (0x1c) above 0 fills the stamina: stat 10 to max
 // stamina + 0x100 (FUN_00627260) when it's under the max.
-// The antidote clears poison; the thawing potion freeze and cold, both
-// the player's chill (FUN_0057b230).
-// The calcs see the drinker without the states just ended: game.exe frees
-// their lists first and reads stats live, where psum (this frame's sums)
-// still holds an ended state's stats, so they're taken off.
-// ponytail: of the other states only a potion's own is ended.
 auto Fight::drink_state(const GameData::StateSpell& spell, std::uint32_t now_ms) -> void {
         using namespace d2d::d2s;
-        std::vector<std::pair<int, int>> ended;                // the ended states' stats still in psum
-        for (const auto& name : spell.ends) {
-            if (name.empty() || !game_data->states.contains(name)) continue;
-            if (name == "poison") std::erase_if(actor->regen, [](const Regen& regen_entry) { return regen_entry.poison; });
-            if (name == "freeze" || name == "cold") actor->chilled = 0;
-            std::erase_if(actor->potion_states, [&](const PotionState& state) {
-                if (state.state != name) return false;
-                if (now_ms < state.until) ended.insert(ended.end(), state.stats.begin(), state.stats.end());
-                return true;
-            });
-        }
+        if (end_player_states([&](std::string_view name) { return cstate_of(spell, name); })) update_fighters(now_ms);
         std::erase_if(actor->potion_states, [&](const PotionState& state) { return now_ms >= state.until; });
-        if (!game_data->states.contains(spell.state)) return;
         auto& stats = actor->character.stats;
         const d2d::rules::CalcEnv env{ nullptr, nullptr, [&](int id) {
                                            const bool own = id >= kLife && id <= kMaxStamina;   // their totals: gear in already
-                                           std::int64_t gear = !own && id >= 0 && std::size_t(id) < actor->psum.size() ? actor->psum[std::size_t(id)] : 0;
-                                           if (!own)
-                                               for (const auto& [stat, value] : ended) if (stat == id) gear -= value;
+                                           const std::int64_t gear = !own && id >= 0 && std::size_t(id) < actor->psum.size() ? actor->psum[std::size_t(id)] : 0;
                                            return int(stats.get(id) + gear);
                                        },
                                        int(stats.get(kLevel)), &actor->seed };
+        for (const auto& [id, value] : put_drink_state(actor->potion_states, spell, env, now_ms))
+            if (id == kStaminaRecoveryBonus && value > 0 && stats.values[kStamina] < stats.values[kMaxStamina])
+                stats.values[kStamina] = stats.values[kMaxStamina] + 0x100;
+    }
+
+// FUN_005beda0: `state` on, when States.txt has it, for `len` frames (a
+// calc; under 1 nothing), added to what's left of one already on; each
+// stat whose calc isn't 0 set in it (FUN_00627150; the others keep their
+// value). Every calc runs on the drinker (FUN_00627c20).
+auto Fight::put_drink_state(std::vector<PotionState>& states, const GameData::StateSpell& spell, const d2d::rules::CalcEnv& env,
+                            std::uint32_t now_ms) -> std::vector<std::pair<int, int>> {
+        std::vector<std::pair<int, int>> set;
+        if (!game_data->states.contains(spell.state)) return set;
         const int length = d2d::rules::eval_item_calc(game_data->skills, spell.length, env);
-        if (length < 1) return;
-        auto found = std::ranges::find(actor->potion_states, spell.state, &PotionState::state);
-        if (found == actor->potion_states.end()) {
-            found = actor->potion_states.insert(actor->potion_states.end(), PotionState{});
+        if (length < 1) return set;
+        auto found = std::ranges::find(states, spell.state, &PotionState::state);
+        if (found == states.end()) {
+            found = states.insert(states.end(), PotionState{});
             found->state = spell.state;
             found->until = now_ms;
         }
@@ -421,9 +427,9 @@ auto Fight::drink_state(const GameData::StateSpell& spell, std::uint32_t now_ms)
             const auto slot = std::ranges::find(found->stats, id, &std::pair<int, int>::first);
             if (slot != found->stats.end()) slot->second = value;
             else found->stats.emplace_back(id, value);
-            if (id == kStaminaRecoveryBonus && value > 0 && stats.values[kStamina] < stats.values[kMaxStamina])
-                stats.values[kStamina] = stats.values[kMaxStamina] + 0x100;
+            set.emplace_back(id, value);
         }
+        return set;
     }
 
 // A healer's and a well's cure (FUN_00578d30 / FUN_00585720): poison
@@ -905,29 +911,44 @@ auto Fight::die(std::uint32_t now_ms) -> void {
         const int row = info != game_data->states.end() ? info->second.row : -1;
         return row < 0 || (held_bits[std::size_t(row) / 32] >> (row % 32) & 1u) != 0;
     };
-    std::erase_if(actor->self_states, [&](const SelfState& state) {
-        return !state_kept(skill_state(state.skill, false));
-    });
-    std::erase_if(actor->charges, [&](const Charge& charge) {
-        return !state_kept(skill_state(charge.skill, false));
-    });
-    if (!state_kept(skill_state(actor->aura, false))) actor->aura = 0;
-    if (!state_kept(skill_state(actor->curses[0].skill, true))) actor->curses[0] = {};
-    if (!state_kept(skill_state(actor->marks[0].skill, true))) actor->marks[0] = {};
-    std::erase_if(actor->regen, [&](const Regen& regen) {
-        if (regen.poison) return !state_kept("poison");
-        return (regen.life != 0 && !state_kept("healthpot")) || (regen.mana != 0 && !state_kept("manapot"));
-    });
-    std::erase_if(actor->potion_states, [&](const PotionState& state) { return !state_kept(state.state); });
-    if (!state_kept("staminapot")) actor->stamina_pot = {};
-    if (!state_kept("cold")) actor->chilled = 0;
-    if (!state_kept("inferno")) actor->burning = 0;
-    if (!state_kept("stunned")) actor->stunned = 0;
-    if (!state_kept("nomanaregen")) actor->no_mana_regen = false;
-    if (!state_kept("skilldelay")) actor->skill_delay = 0;
-    if (const int shrine_row = actor->boost.shrine; shrine_row > 0 && std::size_t(shrine_row) < game_data->shrines.size()
-        && !state_kept(d2d::rules::shrine_state(game_data->shrines[std::size_t(shrine_row)].code))) actor->boost = {};
+    static_cast<void>(end_player_states([&](std::string_view state_name) { return !state_kept(state_name); }));   // what ended isn't asked
     d2d::log::info("the player died");
 }
+
+// The player's lists by state: its self casts' and charges' (aurastate), its
+// aura, a monster's curse and mark (auratarget), its potions' (healthpot,
+// manapot, poison, staminapot and the pSpell 6 ones), the chill (cold), the
+// burning (inferno), a stun, nomanaregen, skilldelay and a shrine's.
+auto Fight::end_player_states(const std::function<bool(std::string_view)>& ends) -> bool {
+        bool ended = false;
+        const auto end = [&](std::string_view state_name) {
+            const bool off = !state_name.empty() && ends(state_name);
+            ended = ended || off;
+            return off;
+        };
+        const auto skill_state = [&](int skill_id, bool target) -> std::string_view {
+            const auto* skill = game_data->skills.get(skill_id);
+            return !skill ? std::string_view{} : target ? std::string_view(skill->auratarget) : std::string_view(skill->aurastate);
+        };
+        std::erase_if(actor->self_states, [&](const SelfState& state) { return end(skill_state(state.skill, false)); });
+        std::erase_if(actor->charges, [&](const Charge& charge) { return end(skill_state(charge.skill, false)); });
+        if (end(skill_state(actor->aura, false))) actor->aura = 0;
+        if (end(skill_state(actor->curses[0].skill, true))) actor->curses[0] = {};
+        if (end(skill_state(actor->marks[0].skill, true))) actor->marks[0] = {};
+        std::erase_if(actor->regen, [&](const Regen& regen) {
+            if (regen.poison) return end("poison");
+            return (regen.life != 0 && end("healthpot")) || (regen.mana != 0 && end("manapot"));
+        });
+        std::erase_if(actor->potion_states, [&](const PotionState& state) { return end(state.state); });
+        if (actor->stamina_pot.until != 0 && end("staminapot")) actor->stamina_pot = {};
+        if (actor->chilled != 0 && end("cold")) actor->chilled = 0;
+        if (actor->burning != 0 && end("inferno")) actor->burning = 0;
+        if (actor->stunned != 0 && end("stunned")) actor->stunned = 0;
+        if (actor->no_mana_regen && end("nomanaregen")) actor->no_mana_regen = false;
+        if (actor->skill_delay != 0 && end("skilldelay")) actor->skill_delay = 0;
+        if (const int shrine_row = actor->boost.shrine; shrine_row > 0 && std::size_t(shrine_row) < game_data->shrines.size()
+            && end(d2d::rules::shrine_state(game_data->shrines[std::size_t(shrine_row)].code))) actor->boost = {};
+        return ended;
+    }
 
 }  // namespace d2d::game

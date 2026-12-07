@@ -4,7 +4,8 @@
 // FUN_005beda0 puts `state` on for `len` frames with stat1..3 at calc1..3,
 // each calc compiled as FUN_00631530 does (min, max, rand, stat; any other
 // name 0) and run on the drinker (FUN_00627c20). A potion whose state is
-// also its cstate starts over on a second drink. Made-up rows
+// also its cstate starts over on a second drink. A cstate ends the state
+// whichever of the drinker's lists holds it (a curse, the chill). Made-up rows
 // (test_data.hpp); no game data.
 
 #include <combat.hpp>
@@ -30,7 +31,7 @@ using namespace d2d::game;
 int main() try {
     using namespace d2d::d2s;
     d2d::test::TestData test;
-    for (const auto& name : { "poison", "regenpotion", "staminapot" }) test.state(name);
+    for (const auto& name : { "poison", "regenpotion", "staminapot", "cold", "hexed" }) test.state(name);
     for (int row = 0; auto& [name, info] : test.data.states) info.row = row++;
 
     // The compiler's item names: maxhp (7), velocitypercent (67) and a stat no unit has.
@@ -121,6 +122,27 @@ int main() try {
     world.now = kNow + 700 * 40;
     assert(!world.view().stamina_blue);
     std::printf("OK: a pSpell 6 staminapot turns the stamina bar blue\n");
+
+    // A cstate on any of the player's lists: a monster's curse (its skill's auratarget) and the chill
+    // (state cold, FUN_0057af80) end; the state's stats see the curse gone.
+    auto& hex = test.skill(90, "Hex");
+    hex.auratarget = "hexed";
+    hex.aurastat = { kVelocityPercent, -1, -1, -1, -1, -1 };
+    hex.aura_calc[0] = compile("-30");
+    auto& cure = test.data.state_spells["cvx"];
+    test.data.rules.potions.emplace("cvx", d2d::rules::Tables::Potion{ 0, 0, 100 });
+    cure.ends = { "hexed", "cold" };
+    cure.state = "regenpotion";
+    cure.length = compile("100");
+    cure.stats = { { kVelocityPercent, compile("stat('velocitypercent'.accr)+5") } };
+    hero.potion_states.clear();
+    hero.curses[0] = { 90, 1, kNow + 1000 * 40 };
+    hero.chilled = kNow + 1000 * 40;
+    world.fight.potion("cvx", kNow + 800 * 40);
+    assert(hero.curses[0].skill < 0 && hero.chilled == 0);
+    assert(hero.potion_states.size() == 1 && hero.potion_states[0].stats == five);
+    std::printf("OK: a cstate ends a curse and the chill, whichever list holds it\n");
+
     return 0;
 } catch (const std::exception& error) {
     std::fprintf(stderr, "test_state_potion: %s\n", error.what());
