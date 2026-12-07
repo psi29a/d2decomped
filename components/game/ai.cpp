@@ -58,7 +58,8 @@
 namespace d2d::game {
 
 // The fields hurt_side reads off a player's foe this frame, summed as Foe::take sums them: the records in landing
-// order after this list's, the stronger poison, the longer chill and stun, the last striker and hit class.
+// order after this list's, the stronger poison, the longer chill, the last stun (FUN_0057aae0 sets each anew), the last
+// striker and hit class.
 void Foe::take_from(const Foe& other) {
     blocked = blocked || other.blocked;
     hits += other.hits;
@@ -70,7 +71,7 @@ void Foe::take_from(const Foe& other) {
     crush_fine += other.crush_fine;
     if (other.poison > 0 && other.poison >= poison) { poison = other.poison; poison_ticks = other.poison_ticks; }
     chill_ticks = std::max(chill_ticks, other.chill_ticks);
-    stun_ticks = std::max(stun_ticks, other.stun_ticks);
+    if (other.stun_ticks > 0) stun_ticks = other.stun_ticks;
     if (other.knocked_from) knocked_from = other.knocked_from;
     mana_burn += other.mana_burn;
     stamina_drain += other.stamina_drain;
