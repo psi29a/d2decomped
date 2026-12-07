@@ -281,7 +281,7 @@ struct PrisonQuest {
     bool news = false;
 
     // The player joins.
-    void join_more(QuestBits& quest_bits, bool betrayal_open) const;
+    void join_more(QuestBits& quest_bits, bool betrayal_open, bool carries_potion);
     void join(const QuestBits& quest_bits, bool carries_potion);
     // a5q2's chain (FUN_00589160).
     void opened() { if (open && state == 0) state = 1; }

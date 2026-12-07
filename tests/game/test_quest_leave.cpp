@@ -136,6 +136,23 @@ int main() try {
     }
     world.andy.leave_hook = true;
 
+    // A later joiner's Thawing Potion counts (LAB_0058a1e0: data +0xd8 + 1 at
+    // 0x58a1fc), so their leave with it (0x589d6d) brings the count back.
+    {
+        world.prison.potions = 0;
+        auto carrier = character;
+        carrier.name = "Carrier";
+        d2d::d2s::Item potion;
+        potion.code = rules::PrisonQuest::kPotionCode;
+        potion.id = 9;
+        carrier.items.push_back(std::move(potion));
+        const int id = world.join(carrier).id;
+        assert(world.prison.potions == 1);
+        assert(world.leave(id) == "no character store");
+        assert(world.prison.potions == 0);
+        std::puts("OK: a joiner's potion counts, and leaves with them");
+    }
+
     int checked = 0, skipped = 0;
     for (const auto& row : kCases) {
         if (row.removed == 2) { ++skipped; continue; }   // the probe lay over another list's count (quest_leave.py)
