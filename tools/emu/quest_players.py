@@ -2,7 +2,7 @@
 """A quest record's player-id list, as the oracle: FUN_00545200 (add),
 FUN_00545240 (remove), FUN_00545290 (contains) and FUN_00545300 (clear).
 
-    uv run python quest_players.py > ../../tests/quest_players_cases.inc
+    uv run python quest_players.py > cases.tmp && mv cases.tmp ../../tests/quest_players_cases.inc
 
 The list is 32 u32 ids then a u16 count at +0x80 (act1-end.md); each
 function takes it in ECX and the id in EDX, plain `ret`. Add stops once the
