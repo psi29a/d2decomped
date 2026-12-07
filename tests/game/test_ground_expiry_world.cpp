@@ -127,11 +127,14 @@ int main() try {
     for (int frames = 0; frames < 100; ++frames) tick();
     if (kept.size() == 2) kept[1].expires = frame() - 1;
     const auto purse = world.actor->character.stats.get(d2d::d2s::kGold);
+    const int axe_id = kept.empty() ? -1 : kept[0].item.id;
     world.arrive(town, pile_x, pile_y, "a test");          // onto the pile
     const std::uint32_t woke_at = frame();
     expect(world.loot.ground.size() == 1 && world.loot.ground[0].item.code == "hax", "the gold past its time is gone as its room comes up");
     expect(!world.loot.ground.empty() && !world.loot.ground[0].asleep && world.loot.ground[0].expires == woke_at + 15000,
            "its room up again, the axe lies on with 15000 frames");
+    expect(!world.loot.ground.empty() && world.loot.ground[0].item.id != axe_id && world.loot.ground[0].item.id == world.loot.next_id - 1,
+           "the axe is a new unit: the next item id (FUN_00558cb0)");
     tick();
     expect(world.actor->character.stats.get(d2d::d2s::kGold) == purse, "no gold picked up");
     std::printf("OK: awake at frame %u\n", woke_at);
