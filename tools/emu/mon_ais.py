@@ -808,7 +808,7 @@ def check(e, ai, cases, rng, dumped):
         act, pace, effects, asks = outcome(s, out)
         kinds[act[0]] = kinds.get(act[0], 0) + 1
         if dumped is not None:
-            key = (act[0], act[1] if act[0] == "skill" else 0, tuple(x[0] for x in out), len(asks))   # each skill slot its own
+            key = (act[0], act[1] if act[0] == "skill" else 0, act[4], int(act[2] != 0 and act[3] == 2), tuple(x[0] for x in out), len(asks))   # each skill slot, unit, and portal target its own
             rows = dumped.setdefault(ai, {})
             if len(rows) < 40 or key not in rows: rows.setdefault(key, []).append(dump_case(s, act, pace, effects, asks, ctrl, seed))
     print(f"{ai} ok: {cases} cases, {kinds}")
