@@ -5,7 +5,8 @@
 // each calc compiled as FUN_00631530 does (min, max, rand, stat; any other
 // name 0) and run on the drinker (FUN_00627c20). A potion whose state is
 // also its cstate starts over on a second drink. A cstate ends the state
-// whichever of the drinker's lists holds it (a curse, the chill). Made-up rows
+// whichever of the drinker's lists holds it (a curse, the chill), and the
+// merc drinks one the same way, its calcs on its own stats. Made-up rows
 // (test_data.hpp); no game data.
 
 #include <combat.hpp>
@@ -143,6 +144,26 @@ int main() try {
     assert(hero.potion_states.size() == 1 && hero.potion_states[0].stats == five);
     std::printf("OK: a cstate ends a curse and the chill, whichever list holds it\n");
 
+    // The merc's: its curse ends, its poison stays (not a cstate), the state's calc reads its strength.
+    auto& merc_cure = test.data.state_spells["mvx"];
+    test.data.rules.potions.emplace("mvx", d2d::rules::Tables::Potion{ 0, 0, 100 });
+    merc_cure.ends = { "hexed", "" };
+    merc_cure.state = "regenpotion";
+    merc_cure.length = compile("100");
+    names.stats.emplace("strength", kStr);
+    merc_cure.stats = { { kVelocityPercent, compile("stat('strength'.accr)") } };
+    hero.merc.emplace();
+    hero.merc->hit_points = 100;
+    hero.merc_st.level = 10;
+    hero.merc_st.str = 40;
+    hero.curses[1] = { 90, 1, kNow + 1000 * 40 };
+    hero.merc_poison_until = kNow + 1000 * 40;
+    world.fight.merc_drinks("mvx", kNow + 900 * 40);
+    assert(hero.curses[1].skill < 0 && hero.merc_poison_until == kNow + 1000 * 40);
+    const std::vector<std::pair<int, int>> strength{ { kVelocityPercent, 40 } };
+    assert(hero.merc_potion_states.size() == 1 && hero.merc_potion_states[0].state == "regenpotion" && hero.merc_potion_states[0].stats == strength);
+    assert(hero.merc_potion_states[0].until == kNow + 1000 * 40);
+    std::printf("OK: the merc's pSpell 6 drink: its curse ends, the calc reads its strength\n");
     return 0;
 } catch (const std::exception& error) {
     std::fprintf(stderr, "test_state_potion: %s\n", error.what());

@@ -1208,17 +1208,13 @@ void load_tables(GameData& game_data, const d2d::mpq::Stack& mpqs) {
             const auto stat1 = misc.get(row, "stat1"), stat2 = misc.get(row, "stat2");
             d2d::rules::Tables::Potion potion{ 0, 0, number("len") };
             if (misc.get(row, "pSpell") == "6") {                  // a state: the ones it clears (cstate1/2), its own's stats
-                potion.antidote = misc.get(row, "cstate1") == "poison";
-                potion.thawing = misc.get(row, "cstate2") == "cold";
                 auto& spell = game_data.state_spells[std::string(misc.get(row, "code"))];
                 spell.ends = { std::string(misc.get(row, "cstate1")), std::string(misc.get(row, "cstate2")) };
                 spell.state = std::string(misc.get(row, "state"));
                 spell.length = d2d::rules::compile_calc(misc.get(row, "len"), item_calc_names);
                 for (const char* slot : { "1", "2", "3" })
-                    if (const auto found = isc_ids.find(std::string(misc.get(row, std::string("stat") + slot))); found != isc_ids.end()) {
-                        potion.state_stats.emplace_back(found->second, number(std::string("calc") + slot));
+                    if (const auto found = isc_ids.find(std::string(misc.get(row, std::string("stat") + slot))); found != isc_ids.end())
                         spell.stats.emplace_back(found->second, d2d::rules::compile_calc(misc.get(row, std::string("calc") + slot), item_calc_names));
-                    }
             }
             else if (stat1 == "hpregen") potion.life = number("calc1");
             else if (stat1 == "manarecovery") potion.mana = number("calc1");

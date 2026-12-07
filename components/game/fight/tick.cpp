@@ -423,7 +423,7 @@ auto Fight::player_foe(std::uint32_t now_ms) -> Foe {
 
 auto Fight::merc_foe(std::uint32_t now_ms) -> Foe {
         if (now_ms >= actor->curses[1].until) actor->curses[1] = {};   // merc_fighter reads one still on
-        for (auto& state : actor->merc_potion_states) if (now_ms >= state.until) state = {};
+        std::erase_if(actor->merc_potion_states, [now_ms](const PotionState& state) { return now_ms >= state.until; });
         Foe foe{ actor->merc ? float(actor->merc->unit.x) : 0.f, actor->merc ? float(actor->merc->unit.y) : 0.f, actor->merc_st.level, actor->merc && actor->merc->mode != "DT",
                  actor->merc && actor->merc->unit.walking, merc_fighter() };
         foe.fighter.prime_evil_pct = 200;                // a hireling under a prime evil's blow (FUN_0057c060)
@@ -559,7 +559,7 @@ auto Fight::world(bool in_moor, std::uint32_t now_ms, float elapsed, const Crowd
         // town, doesn't run there.
         const auto merc_states_end = [now_ms](Hero& hero) {
             if (now_ms >= hero.curses[1].until) hero.curses[1] = {};
-            for (auto& state : hero.merc_potion_states) if (now_ms >= state.until) state = {};
+            std::erase_if(hero.merc_potion_states, [now_ms](const PotionState& state) { return now_ms >= state.until; });
         };
         merc_states_end(acting);
         for (Hero* hero : heroes) merc_states_end(*hero);

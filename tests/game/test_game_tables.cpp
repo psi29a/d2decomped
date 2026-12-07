@@ -65,14 +65,10 @@ int main() try {
         std::printf("OK: the camp keeps %zu room seeds\n", camp.room_seeds.size());
     }
     if (data->patched) {
-        // The antidote's and thawing's states (misc.txt pSpell 6, FUN_005beda0):
-        // +50 resist, +10 max, for len 750.
-        const auto& antidote = data->rules.potions.at("yps");
-        const auto& thawing = data->rules.potions.at("wms");
+        // The antidote's and thawing's states (misc.txt pSpell 6, FUN_005beda0): +50 resist, +10 max,
+        // for len 750, as calcs (FUN_00631530), and the states they end and put on.
+        assert(data->rules.potions.at("yps").ticks == 750 && data->rules.potions.at("wms").ticks == 750);
         using StatValue = std::pair<int, int>;
-        assert(antidote.antidote && antidote.ticks == 750 && (antidote.state_stats == std::vector<StatValue>{ { 45, 50 }, { 46, 10 } }));
-        assert(thawing.thawing && thawing.ticks == 750 && (thawing.state_stats == std::vector<StatValue>{ { 43, 50 }, { 44, 10 } }));
-        // The same rows as calcs (FUN_00631530), and the states they end and put on.
         const d2d::rules::CalcEnv no_unit{};
         for (const auto& [code, ends, state, stats] : { std::tuple{ "yps", std::array<std::string, 2>{ "poison", "" }, "antidote", std::vector<StatValue>{ { 45, 50 }, { 46, 10 } } },
                                                         std::tuple{ "wms", std::array<std::string, 2>{ "freeze", "cold" }, "thawing", std::vector<StatValue>{ { 43, 50 }, { 44, 10 } } } }) {

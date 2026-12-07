@@ -62,7 +62,7 @@ int main() try {
     hero.merc.emplace();
     hero.merc->hit_points = 100;
     hero.curses[1] = { kCurse, 1, kNow + 10000 };
-    hero.merc_potion_states[0] = { { { d2d::d2s::kPoisonResist, 50 } }, kNow + 10000 };
+    hero.merc_potion_states = { { { { d2d::d2s::kPoisonResist, 50 } }, kNow + 10000, "antidote" } };
     hero.merc_buff = { kCharge, 1, kNow + 10000 };
     hero.merc_cry = { kCharge, 1, kNow + 10000 };
 
@@ -70,7 +70,7 @@ int main() try {
     assert(hero.curses[0].skill < 0 && hero.marks[0].skill < 0 && hero.charges.empty() && hero.regen.empty());
     assert(hero.potion_states.empty() && hero.stamina_pot.until == 0 && hero.boost.until == 0);
     assert(hero.aura == 0 && hero.chilled == 0 && hero.burning == 0 && hero.stunned == 0 && hero.skill_delay == 0 && !hero.no_mana_regen);
-    assert(hero.merc && hero.merc->hit_points == 100 && hero.curses[1].skill == kCurse && hero.merc_potion_states[0].until > kNow);
+    assert(hero.merc && hero.merc->hit_points == 100 && hero.curses[1].skill == kCurse && !hero.merc_potion_states.empty() && hero.merc_potion_states[0].until > kNow);
     assert(hero.merc_buff.skill == kCharge && hero.merc_cry.skill == kCharge);
     std::puts("OK: Fight::die pruned every modeled player container by plrstaydeath, and left the merc's alone");
     return 0;
