@@ -323,6 +323,8 @@ std::vector<Monster> spawn_monsters(const GameData& game_data, std::span<const d
 // Baal Corpse Explode's corpses.
 bool baal_corpse_spent(const Monster& corpse, int off_x, int off_y);
 void set_mode(const GameData& game_data, Monster& monster, std::string_view mode, std::uint32_t now_ms);
+// Into DT with no killer: no experience, no quest death, no drop.
+void collapse(const GameData& game_data, Monster& monster, std::uint32_t now_ms);
 // The Fallen's dying scan: one of its near rooms' last four deaths still in DT within 15 subtiles of it.
 bool dying_near(const GameData& game_data, const Level& level, std::span<const Monster> pack, const Monster& monster);
 // The frame of a mode's end event (unit event 1) as the mode starts at

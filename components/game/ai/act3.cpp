@@ -128,7 +128,7 @@ struct Act3Ai : ThinkCtx {
     // as it is), found once and kept in the record (its +2 flag). AI control
     // +0x14 0 -> 1; a foe 20 or more off: stand 40. Under 20, state 1: walk
     // there, state 2. State 2 at its end: within 2 of it, or after 3 more
-    // tries (+0x18), he's gone (unit flag 0x20000, FUN_005ddfc0) and a3q7
+    // tries (+0x18), he dies (unit flag 0x20000, FUN_005ddfc0: collapse) and a3q7
     // marks every player in act 3 (FUN_005bd4a0 -> FUN_005bd390, word 0x20
     // bit 0); else walk again, a player's path (FUN_005de190(1, 0, 0): type
     // 7). The afterglow he leaves: World::tick.
@@ -152,7 +152,7 @@ struct Act3Ai : ThinkCtx {
         if (best >= 0x14) { idle(0x28); return true; }
         auto head_off = [&] { unit.goal_x = (float(spot_x) + 0.5f) / 5; unit.goal_y = (float(spot_y) + 0.5f) / 5; set_off(false, nullptr); };
         if (monster.ai_state == 1) { head_off(); monster.ai_state = 2; return true; }
-        if (d2d::rules::ai_distance(spot_x - x, spot_y - y) < 2 || monster.ai_state2 >= 3) { monster.gone = true; return true; }
+        if (d2d::rules::ai_distance(spot_x - x, spot_y - y) < 2 || monster.ai_state2 >= 3) { collapse(game_data, monster, now_ms); return true; }
         ++monster.ai_state2;
         monster.next_path_type = 7;
         head_off();

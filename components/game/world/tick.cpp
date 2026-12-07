@@ -519,9 +519,9 @@ auto World::tick_level(std::span<const Order> orders, std::uint32_t now_ms, std:
         fight.spawning.game_quests = game_bits;          // the town markers' inits read them as rooms come up
         fight.spawning.tombs_open = tombs.open;          // and a2q4's palace objects the Seven Tombs record
         fight.spawning.tombs_state = tombs.state;
-        // a3q7: the Dark Wanderer gone (ai/act3.cpp) marks every player in act 3 (FUN_005bd260: word 0x20 bit 0, if missing).
+        // a3q7: the Dark Wanderer dead (ai/act3.cpp) marks every player in act 3 (FUN_005bd260: word 0x20 bit 0, if missing).
         if (d2d::rules::level_act(level->id) == 2
-            && std::ranges::any_of(fight.monsters, [](const Monster& monster) { return monster.gone && monster.type == d2d::rules::monster_ids::kDarkWanderer; }))
+            && std::ranges::any_of(fight.monsters, [](const Monster& monster) { return !monster.alive() && monster.type == d2d::rules::monster_ids::kDarkWanderer; }))
             each_player([&](Player&) { if (!d2d::rules::quest::bit(quests(), 0x20, 0)) d2d::rules::quest::set(quests(), 0x20, 0); });
         // FUN_005bd390, once a game: round where he went (0x741538's
         // (dx, dy), from index `quest seed & 1`: 7 or 8; index 7 repeats
@@ -531,11 +531,11 @@ auto World::tick_level(std::span<const Order> orders, std::uint32_t now_ms, std:
         // (size 3, mask 0x3f11, 100 rings: Level::free_area); none, not made.
         // The mask's unit bits meet whoever stands there: on the player's own
         // level its players, mercs, NPCs and monsters (loot.units_at).
-        if (const auto wanderer = std::ranges::find_if(fight.monsters, [](const Monster& monster) { return monster.gone && monster.type == d2d::rules::monster_ids::kDarkWanderer; });
+        if (const auto wanderer = std::ranges::find_if(fight.monsters, [](const Monster& monster) { return !monster.alive() && monster.type == d2d::rules::monster_ids::kDarkWanderer; });
             !afterglow_made && wanderer != fight.monsters.end() && !game_data->afterglow.code.empty()) {
             if (afterglow_in == 0 && !afterglow_due) afterglow_in = d2d::rules::quest_timer_steps(2);
         }
-        if (const auto wanderer = std::ranges::find_if(fight.monsters, [](const Monster& monster) { return monster.gone && monster.type == d2d::rules::monster_ids::kDarkWanderer; });
+        if (const auto wanderer = std::ranges::find_if(fight.monsters, [](const Monster& monster) { return !monster.alive() && monster.type == d2d::rules::monster_ids::kDarkWanderer; });
             !afterglow_made && afterglow_due && wanderer != fight.monsters.end()) {
             afterglow_made = true;
             cues.cue_on(unit_key(kSoundOnMonster, wanderer->id), "object_wanderer_fissure", now_ms, wanderer->unit.x, wanderer->unit.y);

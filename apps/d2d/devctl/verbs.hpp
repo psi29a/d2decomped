@@ -286,7 +286,7 @@ void register_game_verbs(d2d::devctl::Channel& channel, Window& win, Screen& scr
         if (!scene) return std::string("err no scene\n");
         std::string out;
         for (const auto& monster : session.net_game ? session.view.monsters : session.fight.monsters) {   // a joined game: the host's
-            if (monster.gone) continue;                                                        // left the game (the Dark Wanderer)
+            if (monster.gone) continue;                                                        // left the game
             const float dx = monster.unit.x - session.player.x, dy = monster.unit.y - session.player.y;
             const int screen_x = int(kScreenWidth) / 2 + int(std::lround((dx - dy) * (kIsoW / 2)));
             const int screen_y = kViewY + int(std::lround((dx + dy) * (kIsoH / 2)));

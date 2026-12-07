@@ -191,7 +191,7 @@ int main() try {
     // FUN_005dfee0: the orb monster's orbmist toward object 386 (the stairs' marker), drawn, ending there.
     const auto mist = std::ranges::find_if(world.fight.missiles, [](const Missile& missile) { return missile.info && missile.info->name == "orbmist"; });
     assert(mist != world.fight.missiles.end() && mist->visual_only && mist->born == 9000 && mist->dies > 9000);
-    assert(world.fight.monsters.back().gone);
+    assert(!world.fight.monsters.back().alive() && world.fight.monsters.back().mode == "DT");   // FUN_005ddfc0(0, 0, 0): it dies, not vanishes
     std::puts("OK: the Compelling Orb's jingle as the orb monster goes, by it");
     // Its end (hit 35 on 386, FUN_005abee0): the Durance's stairs go to mode 1 as it lands, not at the break.
     const int stairs = find_object(*travincal, d2d::rules::operate_fn::kDuranceStairs);
