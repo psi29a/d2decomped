@@ -21,6 +21,8 @@ struct Case { int action; std::uint32_t player; int answer; int count; std::uint
 constexpr Case kCases[] = {
 #include "quest_players_cases.inc"
 };
+// The oracle writes 3000 rows (CASES): a cut-short regeneration fails here.
+static_assert(std::size(kCases) == 3000);
 
 std::uint32_t fnv(const d2d::rules::quest::Players& list) {
     std::uint32_t value = 0x811c9dc5u;
