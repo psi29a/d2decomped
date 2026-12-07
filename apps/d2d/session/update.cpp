@@ -744,7 +744,8 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
             if (mouse.press_this_frame) {
                 if (const int tab = skill_tab_at(mouse.x, mouse.y, tree_panel_right); tab > 0) tree_tab = tab;
                 skill_pressed = character.stats.get(d2d::d2s::kSkillPts) > 0
-                    && d2d::rules::can_learn(scene->rules, cls, skill, character.stats.skills, int(character.stats.get(d2d::d2s::kLevel))) ? skill : -1;
+                    && d2d::rules::can_learn(scene->rules, cls, skill, character.stats.skills, int(character.stats.get(d2d::d2s::kLevel)),
+                                             d2d::game::attribute_totals(character)) ? skill : -1;
             }
             if (mouse.release_this_frame) {
                 if (skill_pressed >= 0 && skill == skill_pressed) net.send(cmd::SkillPoint{ skill });
