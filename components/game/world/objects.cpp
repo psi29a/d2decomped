@@ -455,8 +455,8 @@ auto World::operate(int npc_index, std::uint32_t now_ms, int force ) -> void {  
             // in its near list (FUN_005dfee0 asserts it is), for each client seeing it.
             durance_stairs_due = { level, now_ms };
             for (auto& monster : fight.monsters)
-                if (std::size_t(monster.type) < game_data->mon_bin.size() && monster.type == int(game_data->mon_bin[0x16e]) && !monster.gone) {
-                    monster.gone = true;
+                if (std::size_t(monster.type) < game_data->mon_bin.size() && monster.type == int(game_data->mon_bin[0x16e]) && monster.alive()) {
+                    collapse(*game_data, monster, now_ms);
                     music_cue_near("music_quest_compelling", monster.unit.x, monster.unit.y);
                     durance_stairs_due.at_ms = orb_mist(monster, now_ms);
                 }

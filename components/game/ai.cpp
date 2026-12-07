@@ -448,6 +448,20 @@ void set_mode(const GameData& game_data, Monster& monster, std::string_view mode
     }
 }
 
+// FUN_005ddfc0(game, unit, 0, 0, 0): mode 0 (DT) through FUN_005a7c20, with
+// no killer, so none of FUN_0057ccb0's credit (FUN_005a4ef0, FUN_0053f720,
+// the quest death event FUN_00543a30). DT's start (FUN_005a6ff0, mode table
+// 0x6e2260) drops through FUN_005a6830, which a unit flag 0x20000 stops: the
+// callers that set it (FUN_005e61b0, FUN_005ea130, FUN_005f6650, FUN_005f6a10,
+// FUN_005e0260, FUN_005ea080) and the ones that don't (the hydras
+// FUN_005e9e60, InvisoSpawner FUN_005e0160, EvilHole FUN_005fb410, the
+// Compelling Orb FUN_005bb980) alike drop nothing: none of the latter's
+// monsters has a TreasureClass in MonStats, and d2d drops only on a kill.
+void collapse(const GameData& game_data, Monster& monster, std::uint32_t now_ms) {
+    monster.hit_points = 0;
+    set_mode(game_data, monster, "DT", now_ms);
+}
+
 int mode_end_event(const GameData& game_data, const Monster& monster, std::string_view mode, int frame) {
     return frame + int(game_data.npc_timing(monster.npc, mode).length_ms() * 100 / std::uint32_t(100 + anim_rate_pct(game_data, monster, mode)) / 40) + 1;
 }
@@ -1820,13 +1834,8 @@ bool think(const GameData& game_data, const Level& level, Monster& monster, std:
             std::tie(unit.x, unit.y) = level.nearest_free((float(act.x) + 0.5f) / 5, (float(act.y) + 0.5f) / 5);
             ctx.idle(25);
             return true;
-        // FUN_005ddfc0(0, 0, 0) is mode 0 (DT) with unit flag 0x20000 (no
-        // drop) for every caller.
-        // ponytail: only a row with gone_collapses plays it; the rest (the
-        // hydras, the Dark Wanderer, the spawners, the Sarcophagus) vanish.
         case MonAct::gone:
-            if (row && row->gone_collapses) { monster.hit_points = 0; set_mode(game_data, monster, "DT", now_ms); return true; }
-            monster.gone = true;
+            collapse(game_data, monster, now_ms);
             return true;
         case MonAct::spawn:                                        // Coldworm's (FUN_005f9cf0); 2: the vile mother's lay
             if (act.n == 2) {                                      // FUN_005f9e30: Skill1 (Nest) at the spot, no unit; its sequence lays (do 91)

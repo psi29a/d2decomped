@@ -556,13 +556,13 @@ def act2():
 
 def act3():
     # a3q7: the Dark Wanderer (MonAI 91) stands by the Spider Forest's head
-    # till the player's within 20 subtiles, walks 20 north, and is gone once
-    # the player's near at his next think; every player in act 3 gets quest
+    # till the player's within 20 subtiles, walks 20 north, and dies (DT,
+    # FUN_005ddfc0 mode 0) once the player's near at his next think; every player in act 3 gets quest
     # word 0x20 bit 0. Map seed 3: his marker (object 368) at cell (28.6,
     # 187.6), he at its x + 7 subtiles (drlg-dump 3 76 units).
     def wanderer():
         rows = [line.split("\t") for line in cmd("monsters").splitlines() if line.startswith("darkwanderer\t")]
-        return (float(rows[0][1]), float(rows[0][2])) if rows else None
+        return (float(rows[0][1]), float(rows[0][2])) if rows and rows[0][6] not in ("DT", "DD") else None
     cmd("debug goto 76")
     until("in the Spider Forest", lambda: level() == 76, 60)
     cmd("debug warp 22 190")                            # some 40 subtiles off: he waits
@@ -573,10 +573,10 @@ def act3():
     cmd(f"debug warp {int(start[0])} {int(start[1]) + 2}")
     until("the Dark Wanderer sets off north", lambda: wanderer() is None or wanderer()[1] < start[1] - 0.3, 20)
     cmd(f"debug warp {int(start[0])} {int(start[1]) - 2}")   # by his spot (the merc may have held him up: he tries 3 more times)
-    until("the Dark Wanderer gone", lambda: wanderer() is None, 30)
+    until("the Dark Wanderer dies", lambda: wanderer() is None, 30)
     until("word 0x20 bit 0", lambda: bits(0x20) & 1, 2)   # the tick after he's gone: World::tick checks before Fight::world sets it
     until("his afterglow (FUN_005bd390)", lambda: re.search(r"the Dark Wanderer's afterglow: [78]\b", log_text()), 5)
-    print("OK: the Dark Wanderer walks off and is gone (a3q7)")
+    print("OK: the Dark Wanderer walks off and dies (a3q7)")
     # a3q0: Hratli's greeting (word 0x10 bit 0).
     go(75)
     talk_until("Hratli", lambda: bits(0x10) & 1, "no greeting")
