@@ -36,6 +36,27 @@
 
 namespace d2d::game {
 
+// A monster's curse on it (Amplify Damage, Weaken): its stats (curse_stats)
+// join its stats (Fight::world drops a spent one each frame, in town too);
+// then its potions' states (Fight::world drops a spent one), and the friendly
+// auras on it (FUN_005cf010): its own, the player's, a totem's; their
+// aurastats join its stats (Prayer's life heals on a pulse).
+auto Fight::merc_state_stats(d2d::rules::StatSum& sum) const -> void {
+        using namespace d2d::d2s;
+        if (actor->curses[1].skill >= 0) {
+            const d2d::rules::CalcEnv env{ [](int) { return 0; }, [](int) { return 0; }, [](int) { return 0; }, actor->merc_st.level, nullptr };
+            for (const auto& [id, value] : curse_stats(actor->curses[1], env))
+                if (id >= 0 && std::size_t(id) < sum.size()) sum[std::size_t(id)] += value;
+        }
+        for (const auto& state : actor->merc_potion_states)
+            for (const auto& [id, value] : state.stats) if (id >= 0 && std::size_t(id) < sum.size()) sum[std::size_t(id)] += value;
+        if (actor->merc)
+            for (const auto& aura : friendly_auras(actor->merc->unit.x, actor->merc->unit.y))
+                for (std::size_t i = 0; i < aura.skill->aurastat.size(); ++i)
+                    if (const int id = aura.skill->aurastat[i]; id >= 0 && id != kLife && std::size_t(id) < sum.size())
+                        sum[std::size_t(id)] += d2d::rules::eval_calc(game_data->skills, aura.skill->aura_calc[i], aura.env, aura.skill->id, aura.level);
+    }
+
 auto Fight::merc_fighter() const -> d2d::rules::Fighter {
         using namespace d2d::d2s;
         // Its stats as a unit's (FUN_00572840's base, its worn items'
@@ -69,23 +90,7 @@ auto Fight::merc_fighter() const -> d2d::rules::Fighter {
             sum[kSecondaryMaxDamage] += actor->merc_st.dmg_max;
         }
         sum[kToHit] += actor->merc_st.attack_rating;
-        // A monster's curse on it (Amplify Damage, Weaken): its stats (curse_stats)
-        // join its stats (Fight::world drops a spent one each frame, in town too).
-        if (actor->curses[1].skill >= 0) {
-            const d2d::rules::CalcEnv env{ [](int) { return 0; }, [](int) { return 0; }, [](int) { return 0; }, actor->merc_st.level, nullptr };
-            for (const auto& [id, value] : curse_stats(actor->curses[1], env))
-                if (id >= 0 && std::size_t(id) < sum.size()) sum[std::size_t(id)] += value;
-        }
-        for (const auto& state : actor->merc_potion_states)              // an antidote's / thawing's (Fight::world drops a spent one)
-            if (state.until != 0)
-                for (const auto& [id, value] : state.stats) if (id >= 0 && std::size_t(id) < sum.size()) sum[std::size_t(id)] += value;
-        // Friendly auras on it (FUN_005cf010): its own, the player's, a
-        // totem's; their aurastats join its stats (Prayer's life heals on a pulse).
-        if (actor->merc)
-            for (const auto& aura : friendly_auras(actor->merc->unit.x, actor->merc->unit.y))
-                for (std::size_t i = 0; i < aura.skill->aurastat.size(); ++i)
-                    if (const int id = aura.skill->aurastat[i]; id >= 0 && id != kLife && std::size_t(id) < sum.size())
-                        sum[std::size_t(id)] += d2d::rules::eval_calc(game_data->skills, aura.skill->aura_calc[i], aura.env, aura.skill->id, aura.level);
+        merc_state_stats(sum);
         Stats stats;
         stats.values[kLevel] = actor->merc_st.level;
         stats.values[kStr] = actor->merc_st.str + sum[kStr];

@@ -374,8 +374,7 @@ struct Fight {
         // Potions working: life / mana (8.8 fixed) a millisecond, until when.
         struct Regen { double life = 0, mana = 0; std::uint32_t until = 0; bool poison = false; };
         struct StaminaPot { int bonus = 0; std::uint32_t until = 0; } stamina_pot;   // the staminapot state
-        // A potion's state (pSpell 6, FUN_005beda0): its stats until when, and
-        // (the player's) its States.txt name. The merc's: [0] antidote, [1] thawing.
+        // A potion's state (pSpell 6, FUN_005beda0): its stats until when, and its States.txt name.
         struct PotionState { std::vector<std::pair<int, int>> stats; std::uint32_t until = 0; std::string state; };
         std::vector<PotionState> potion_states;   // the player's, one per state
         std::vector<Regen> regen;
@@ -386,7 +385,7 @@ struct Fight {
         std::uint32_t merc_heal_until = 0;
         double merc_poison_rate = 0, merc_poison_acc = 0;  // the merc's poison (FUN_0057ac50, as the player's): life per ms, its fraction
         std::uint32_t merc_poison_until = 0;
-        std::array<PotionState, 2> merc_potion_states;   // the merc's antidote / thawing states (merc_drinks)
+        std::vector<PotionState> merc_potion_states;   // the merc's, one per state (merc_drinks)
         double regen_acc_life = 0, regen_acc_mana = 0;
         d2d::rules::LifeSent life_sent;                // the server's life update: what the client last heard (the globes' preview)
         bool portal_due = false;                       // Town Portal's action frame came
@@ -506,8 +505,9 @@ struct Fight {
     void merc_drinks(const std::string& code, std::uint32_t now_ms);
     void drink_item(int id, std::uint32_t now_ms);
     void potion(const std::string& code, std::uint32_t now_ms);
-    // A misc.txt pSpell 6 potion's state on the player (antidote, thawing).
+    // A misc.txt pSpell 6 potion's state on the player (antidote, thawing), or on the merc.
     void drink_state(const GameData::StateSpell& spell, std::uint32_t now_ms);
+    void merc_drink_state(const GameData::StateSpell& spell, std::uint32_t now_ms);
     // The spell's state into `states` for its length on `env`, its stats set: the ones set, none when it's too short.
     std::vector<std::pair<int, int>> put_drink_state(std::vector<PotionState>& states, const GameData::StateSpell& spell,
                                                      const d2d::rules::CalcEnv& env, std::uint32_t now_ms);
@@ -845,6 +845,8 @@ struct Fight {
     };
     [[nodiscard]] MercGear merc_gear(const Hero& hero) const;   // any player's merc (a party member's FHR)
     [[nodiscard]] MercGear merc_gear() const { return merc_gear(*actor); }
+    // The merc's curse's, potions' and friendly auras' stats into `sum`.
+    void merc_state_stats(d2d::rules::StatSum& sum) const;
     // Its maximum life with its gear.
     [[nodiscard]] int merc_max_life() const;
     // The Act 1 merc's shot (RogueMissile, do 110) at `skill_lvl`, with its gear's stats 157 / 158: the Missiles row and
