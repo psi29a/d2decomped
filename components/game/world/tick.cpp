@@ -296,8 +296,11 @@ auto World::life_update_frame(std::uint32_t tick_ms) -> void {
 // `rooms_came_up`: the pass right after rooms come up (ground_rooms_up):
 // new items take their deadline and kept ones in rooms now up wake or go,
 // before anyone can pick them up; no item sleeps and nothing is swept.
-// ponytail: game.exe's record is a new unit when its room comes back (a new
-// id from FUN_00558cb0); d2d keeps the item's id.
+// A woken item is a new unit (FUN_00541990 -> d2d_item_from_record): the
+// game's next item id (FUN_00558cb0). A room's come back oldest first: its
+// unit list is pushed at the head (0x533784), its release walks it from
+// there and pushes each record at the kept list's head (FUN_00541b10), and
+// FUN_00541ac0 walks that from its head; d2d's floor is in drop order.
 auto World::ground_expiry_frame(std::uint32_t frame, bool rooms_came_up) -> void {
         if (fight.remote_monsters) return;
         const bool sweep = !rooms_came_up && d2d::rules::ground_sweep_frame(frame);
@@ -316,6 +319,7 @@ auto World::ground_expiry_frame(std::uint32_t frame, bool rooms_came_up) -> void
                     if (!woke) return true;
                     lying.expires = *woke;
                     lying.asleep = false;
+                    lying.item.id = loot.next_id++;
                 } else if (!lying.asleep && !room_up && !rooms_came_up) {
                     lying.expires = deadline();
                     lying.asleep = true;
