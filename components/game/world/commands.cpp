@@ -619,9 +619,10 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
             return;
         }
         if (const auto* skill_point = std::get_if<cmd::SkillPoint>(&command)) {
+            const auto attributes = attribute_totals(actor->character);
             if (actor->character.stats.get(d2d::d2s::kSkillPts) > 0
-                && d2d::rules::can_learn(game_data->rules, actor->character.header.cls, skill_point->skill, actor->character.stats.skills, int(actor->character.stats.get(d2d::d2s::kLevel))))
-                (void)d2d::rules::learn_skill(game_data->rules, actor->character.header.cls, skill_point->skill, actor->character.stats.skills, actor->character.stats);
+                && d2d::rules::can_learn(game_data->rules, actor->character.header.cls, skill_point->skill, actor->character.stats.skills, int(actor->character.stats.get(d2d::d2s::kLevel)), attributes))
+                (void)d2d::rules::learn_skill(game_data->rules, actor->character.header.cls, skill_point->skill, actor->character.stats.skills, actor->character.stats, attributes);
             return;
         }
         // The weapon switch (C->S 0x60, FUN_0054ce70 -> ItemMode.cpp's

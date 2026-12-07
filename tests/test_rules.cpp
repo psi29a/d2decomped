@@ -684,6 +684,7 @@ int main() try {
     assert(is_healer(148) && is_healer(176) && !is_healer(154));          // Akara and Atma yes, Charsi no
 
     // Skills: character level, prerequisites, max level, points.
+    constexpr std::array<int, 4> kNoReq{};
     Tables skill_tables;
     skill_tables.class_skills[0] = { { .name = "a", .req_level = 1 }, { .name = "b", .req_level = 6, .req = { 0, -1, -1 } },
                           { .name = "c", .req_level = 1, .max_level = 1 } };
@@ -691,13 +692,24 @@ int main() try {
     d2d::d2s::Stats skill_stats;
     skill_stats.values[d2d::d2s::kLevel] = 6;
     skill_stats.values[d2d::d2s::kSkillPts] = 3;
-    assert(!can_learn(skill_tables, 0, 1, levels, 6));                                     // needs skill 0 first
-    assert(learn_skill(skill_tables, 0, 0, levels, skill_stats) && levels[0] == 1 && skill_stats.get(d2d::d2s::kSkillPts) == 2);
-    assert(!can_learn(skill_tables, 0, 1, levels, 5) && can_learn(skill_tables, 0, 1, levels, 6));       // level 6 needed
-    assert(learn_skill(skill_tables, 0, 2, levels, skill_stats) && !learn_skill(skill_tables, 0, 2, levels, skill_stats));  // max level 1
-    assert(learn_skill(skill_tables, 0, 1, levels, skill_stats) && skill_stats.get(d2d::d2s::kSkillPts) == 0);
-    assert(!learn_skill(skill_tables, 0, 0, levels, skill_stats));                                  // out of points
-    assert(!can_learn(skill_tables, 7, 0, levels, 99) && !can_learn(skill_tables, 0, 29, levels, 99));   // no such class / skill
+    assert(!can_learn(skill_tables, 0, 1, levels, 6, kNoReq));                                     // needs skill 0 first
+    assert(learn_skill(skill_tables, 0, 0, levels, skill_stats, kNoReq) && levels[0] == 1 && skill_stats.get(d2d::d2s::kSkillPts) == 2);
+    assert(!can_learn(skill_tables, 0, 1, levels, 5, kNoReq) && can_learn(skill_tables, 0, 1, levels, 6, kNoReq));       // level 6 needed
+    assert(learn_skill(skill_tables, 0, 2, levels, skill_stats, kNoReq) && !learn_skill(skill_tables, 0, 2, levels, skill_stats, kNoReq));  // max level 1
+    assert(learn_skill(skill_tables, 0, 1, levels, skill_stats, kNoReq) && skill_stats.get(d2d::d2s::kSkillPts) == 0);
+    assert(!learn_skill(skill_tables, 0, 0, levels, skill_stats, kNoReq));                                  // out of points
+    assert(!can_learn(skill_tables, 7, 0, levels, 99, kNoReq) && !can_learn(skill_tables, 0, 29, levels, 99, kNoReq));   // no such class / skill
+    // FUN_00644920: a row without InGame never; strength, energy, dexterity, vitality (stats 0..3, whole) at
+    // reqstr / reqint / reqdex / reqvit.
+    skill_tables.class_skills[1] = { { .name = "d", .in_game = false }, { .name = "e", .req_stat = { 30, 20, 25, 40 } } };
+    std::array<std::uint8_t, 30> fresh{};
+    assert(!can_learn(skill_tables, 1, 0, fresh, 99, kNoReq));
+    assert(can_learn(skill_tables, 1, 1, fresh, 1, { 30, 20, 25, 40 }));
+    for (std::size_t stat = 0; stat < 4; ++stat) {
+        std::array<int, 4> short_one{ 30, 20, 25, 40 };
+        --short_one[stat];
+        assert(!can_learn(skill_tables, 1, 1, fresh, 1, short_one));
+    }
 
     // Item generation.
     Tables gamble_tables = std::move(cursor_tables);                                                          // the cursor tables' types

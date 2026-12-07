@@ -555,7 +555,7 @@ auto ClientSession::draw_view(std::vector<std::uint8_t>& framebuffer, std::vecto
             questdone_sound = true;                    // cursor_questdone
         const int tree_panel_right = kTreeR;
         if (tree_open)
-            draw_skill_tree(framebuffer, *scene, int(kUiToSaveClass[ui_cls]), tree_tab, character.stats.skills, character.stats, tip_env(),
+            draw_skill_tree(framebuffer, *scene, int(kUiToSaveClass[ui_cls]), tree_tab, character.stats.skills, character.stats, d2d::game::attribute_totals(character), tip_env(),
                             skill_pressed, held ? -1 : mouse.x, held ? -1 : mouse.y, tree_panel_right);
         if (tree_open && scene->store_buttons.frames_per_direction() > 11) {
             const auto close = skill_tree_close(character.character_class, tree_tab, tree_panel_right);

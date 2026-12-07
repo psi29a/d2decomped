@@ -140,7 +140,7 @@ int main() try {
 
     auto draw = [&](int mouse_x, int mouse_y, const d2d::rules::CalcEnv& env) {
         std::fill(framebuffer.begin(), framebuffer.end(), 0);
-        d2d::client::draw_skill_tree(framebuffer, scene, 0, 1, levels, stats, env, -1, mouse_x, mouse_y);
+        d2d::client::draw_skill_tree(framebuffer, scene, 0, 1, levels, stats, {}, env, -1, mouse_x, mouse_y);
     };
     auto with_shown = [](int shown) {
         d2d::rules::CalcEnv env;

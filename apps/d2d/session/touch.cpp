@@ -733,7 +733,8 @@ bool ClientSession::touch_event(std::int64_t finger, touch::Phase phase, float x
                     touch_pointer.x = x; touch_pointer.y = y; touch_pointer.active = true;
                     touch_pointer.press = touch_pointer.release = false;
                     const bool can = character.stats.get(d2d::d2s::kSkillPts) > 0
-                        && d2d::rules::can_learn(scene->rules, cls, index, character.stats.skills, int(character.stats.get(d2d::d2s::kLevel)));
+                        && d2d::rules::can_learn(scene->rules, cls, index, character.stats.skills, int(character.stats.get(d2d::d2s::kLevel)),
+                                                 d2d::game::attribute_totals(character));
                     const bool double_tap = can && touch_tree_tap_skill == index
                         && now_ms >= touch_tree_tap_ms && now_ms - touch_tree_tap_ms <= touch::kTreeDoubleTapMs;
                     if (double_tap) {

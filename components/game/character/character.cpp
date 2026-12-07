@@ -210,6 +210,14 @@ bool use_charge(std::vector<d2d::d2s::Item>& items, const ChargedSkill& entry) {
     return spend(*item) || std::ranges::any_of(item->socketed_items, spend);
 }
 
+// What FUN_00625480 reads for stats 0..3: the unit's whole list, its own points and its items' and
+// passives' (the panel's bonus) together.
+std::array<int, 4> attribute_totals(const Character& character) {
+    std::array<int, 4> totals{};
+    for (std::size_t stat = 0; stat < totals.size(); ++stat) totals[stat] = int(character.stats.get(int(stat)) + character.panel.bonus[stat]);
+    return totals;
+}
+
 PanelStats panel_stats(const GameData& game_data, const d2d::d2s::Header& header,
                        const std::vector<d2d::d2s::Item>& items, const d2d::d2s::Stats& stats,
                        const std::vector<d2d::rules::PassiveStat>* passives) {

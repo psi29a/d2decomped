@@ -40,7 +40,7 @@ bool learnable(const Case& one) {
     for (std::size_t k = 0; k < one.req.size(); ++k) skills[0].req[k] = std::clamp(one.req[k], -1, kSkills - 1);
     std::array<std::uint8_t, 30> levels{};
     for (std::size_t k = 0; k < one.levels.size(); ++k) levels[k] = std::uint8_t(std::clamp(one.levels[k], 0, 255));
-    return d2d::rules::can_learn(tables, 0, 0, levels, one.clvl);
+    return d2d::rules::can_learn(tables, 0, 0, levels, one.clvl, {});   // no stat requirement: any attributes pass
 }
 
 }  // namespace

@@ -81,6 +81,13 @@ int main() try {
         std::printf("OK: the antidote's and thawing's state stats\n");
     }
     if (data->patched) {
+        // Skills.txt InGame and reqstr / reqint / reqdex / reqvit (FUN_00644920): every 1.14d class skill is in
+        // the game, none asks for a stat.
+        for (const auto& list : data->rules.class_skills)
+            for (const auto& class_skill : list) assert(class_skill.in_game && class_skill.req_stat == (std::array<int, 4>{}));
+        std::printf("OK: every class skill is InGame with no stat requirement\n");
+    }
+    if (data->patched) {
         // Runes whose gems.txt mods go through Properties funcs 8, 2 and 20:
         // Shael's swing2 (IAS 93) in a weapon, Pul's ac% (16) in a helm,
         // Zod's indestructible (152) anywhere.

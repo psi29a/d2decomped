@@ -1485,21 +1485,25 @@ void respec(d2d::d2s::Stats& stats, const std::array<int, 4>& base, const ClassG
 // FUN_006447b0). The server's check (FUN_00549490: FUN_006447d0 and
 // FUN_00644920) wants the character level (stat 0xc) at least FUN_00644750's
 // reqlevel (+0x174) plus the points already in the skill, so one point a level
-// past reqlevel.
-// ponytail: FUN_00644920's reqstr / reqdex / reqint / reqvit (+0x176..+0x17c) and
-// its row +5 bit 2 test (which column, not traced) aren't read; no 1.14d
-// Skills.txt row has a stat requirement.
-bool can_learn(const Tables& tables, int cls, int skill_index, const std::array<std::uint8_t, 30>& levels, int clvl) {
+// past reqlevel. It also wants the row's flag bit 0xa (+5 bit 2: InGame, the
+// skills loader FUN_00613f80's column table) and strength (stat 0), dexterity
+// (2), energy (1) and vitality (3), read whole (FUN_00625480), at reqstr
+// (+0x176), reqdex (+0x178), reqint (+0x17a) and reqvit (+0x17c). The client's
+// greying (FUN_004ac200) calls the same FUN_00644920.
+bool can_learn(const Tables& tables, int cls, int skill_index, const std::array<std::uint8_t, 30>& levels, int clvl,
+               const std::array<int, 4>& attributes) {
     if (cls < 0 || cls > 6 || skill_index < 0 || std::size_t(skill_index) >= tables.class_skills[std::size_t(cls)].size()) return false;
     const auto& class_skill = tables.class_skills[std::size_t(cls)][std::size_t(skill_index)];
     const int points = levels[std::size_t(skill_index)];
-    if (points >= class_skill.max_level || clvl < class_skill.req_level + points) return false;
+    if (!class_skill.in_game || points >= class_skill.max_level || clvl < class_skill.req_level + points) return false;
+    for (std::size_t stat = 0; stat < attributes.size(); ++stat) if (attributes[stat] < class_skill.req_stat[stat]) return false;
     for (const int required : class_skill.req) if (required >= 0 && levels[std::size_t(required)] == 0) return false;
     return true;
 }
 
-bool learn_skill(const Tables& tables, int cls, int skill_index, std::array<std::uint8_t, 30>& levels, d2d::d2s::Stats& stats) {
-    if (stats.get(d2d::d2s::kSkillPts) <= 0 || !can_learn(tables, cls, skill_index, levels, int(stats.get(d2d::d2s::kLevel)))) return false;
+bool learn_skill(const Tables& tables, int cls, int skill_index, std::array<std::uint8_t, 30>& levels, d2d::d2s::Stats& stats,
+                 const std::array<int, 4>& attributes) {
+    if (stats.get(d2d::d2s::kSkillPts) <= 0 || !can_learn(tables, cls, skill_index, levels, int(stats.get(d2d::d2s::kLevel)), attributes)) return false;
     ++levels[std::size_t(skill_index)];
     --stats.values[d2d::d2s::kSkillPts];
     return true;

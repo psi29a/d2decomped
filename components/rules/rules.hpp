@@ -134,6 +134,8 @@ struct ClassSkill {
     int page = 0, row = 0, col = 0, icon = 0;
     int req_level = 1, max_level = 20;
     std::array<int, 3> req{ -1, -1, -1 };
+    bool in_game = true;                    // Skills.txt InGame
+    std::array<int, 4> req_stat{};          // by stat id 0..3: reqstr, reqint, reqdex, reqvit
 };
 
 // An affix / unique / set modifier: Properties.txt code, param, range.

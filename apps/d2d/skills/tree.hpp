@@ -60,7 +60,7 @@ const std::vector<TreeLabel> kTreeTabs[7] = {
 // FUN_004eef00) for its level with `env` (the character's skill levels).
 // The tooltip hangs under the icon (rules::skill_tree_tip_box).
 void draw_skill_tree(std::vector<std::uint8_t>& framebuffer, const Scene& scene, int cls, int tab,
-                     const std::array<std::uint8_t, 30>& levels, const d2d::d2s::Stats& stats, const d2d::rules::CalcEnv& env,
-                     int pressed, int mouse_x, int mouse_y, int panel_right = kTreeR);
+                     const std::array<std::uint8_t, 30>& levels, const d2d::d2s::Stats& stats, const std::array<int, 4>& attributes,
+                     const d2d::rules::CalcEnv& env, int pressed, int mouse_x, int mouse_y, int panel_right = kTreeR);
 
 }  // namespace d2d::client

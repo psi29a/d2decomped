@@ -1870,6 +1870,8 @@ void load_tables(GameData& game_data, const d2d::mpq::Stack& mpqs) {
                 if (skills.get(row, "charclass") != d2d::rules::kClassCode[class_index]) continue;
                 d2d::rules::ClassSkill class_skill;
                 class_skill.req_level = std::max(1, num(skills.get(row, "reqlevel")));
+                class_skill.in_game = num(skills.get(row, "InGame")) != 0;
+                class_skill.req_stat = { num(skills.get(row, "reqstr")), num(skills.get(row, "reqint")), num(skills.get(row, "reqdex")), num(skills.get(row, "reqvit")) };
                 if (const int max_level = num(skills.get(row, "maxlvl")); max_level > 0) class_skill.max_level = max_level;
                 if (const auto found = desc_row.find(std::string(skills.get(row, "skilldesc"))); found != desc_row.end()) {
                     class_skill.page = num(desc.get(found->second, "SkillPage"));

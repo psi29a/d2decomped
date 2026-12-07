@@ -138,4 +138,7 @@ struct Character {
     bool fresh = false;                  // made, not loaded: its first game runs no quest joins (FUN_00546270's `fresh`)
 };
 
+// Strength, energy, dexterity and vitality (stats 0..3), whole: its own points and what its gear and passives add.
+std::array<int, 4> attribute_totals(const Character& character);
+
 }  // namespace d2d::game
