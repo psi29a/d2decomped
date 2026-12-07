@@ -5,7 +5,7 @@
 // class's act2_complete_tombs (LAB_0059c710: FUN_0065c310(quest 14, bit 13)
 // then FUN_00553380(player, 0x36)); one without it hears nothing. His think
 // (World::tyrael_frame, each frame of the Lair's turn) waits while a player is
-// within 12 subtiles of him.
+// within 12 subtiles of him. He goes in mode 0 (FUN_005ddfc0): DT, then DD.
 
 #include <ai.hpp>
 #include <character.hpp>
@@ -23,6 +23,7 @@
 #include <algorithm>
 #include <cassert>
 #include <cstddef>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <exception>
@@ -68,7 +69,7 @@ int main() try {
     const auto leaves = [&]() {
         world.tombs.tyrael_portal = true;
         world.tombs.tyrael_gone = false;
-        world.npc_states[std::size_t(tyrael - lair->npcs.begin())].hidden = false;
+        world.npc_states[std::size_t(tyrael - lair->npcs.begin())].mode = {};
         world.cues.due.clear();
         world.tyrael_frame();
         assert(world.tombs.tyrael_gone);
@@ -78,6 +79,20 @@ int main() try {
     d2d::rules::quest::set(world.quests(), Tombs::kQuest, 13);
     assert(leaves() == 1);
     std::printf("OK: Tyrael's leaving speaks to the players with bit 13 only\n");
+    // FUN_005ddfc0(0, 0, 0): he dies where he stands, DT, and lies in DD at its end, for good.
+    {
+        auto& state = world.npc_states[std::size_t(tyrael - lair->npcs.begin())];
+        assert(state.mode == "DT" && !state.hidden);
+        const std::uint32_t ends = state.wait_until;
+        assert(ends > state.mode_ms);
+        npc_patrol(*data, *lair, world.npc_states, { -1, -1, -1 }, ends - 40, 0.04f);
+        assert(state.mode == "DT");
+        npc_patrol(*data, *lair, world.npc_states, { -1, -1, -1 }, ends, 0.04f);
+        assert(state.mode == "DD");
+        npc_patrol(*data, *lair, world.npc_states, { -1, -1, -1 }, ends + 100000, 0.04f);
+        assert(state.mode == "DD");
+    }
+    std::printf("OK: he dies in DT and lies in DD\n");
     world.tombs.tyrael_gone = false;
     world.actor->player.x = tyrael->x + 2;                          // 10 subtiles: in his 12, he stays
     world.tyrael_frame();

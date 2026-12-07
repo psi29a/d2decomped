@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Act 2's quests at the World's quest hooks (world.hpp: World::actN_*).
 // A new act adds its own file like this one and a call at each hook.
+#include "ai.hpp"
 #include "fight.hpp"
 #include "gamedata.hpp"
 #include "level.hpp"
@@ -127,7 +128,7 @@ auto World::act2_quest_step() -> void {
 // turn: once his portal is open (FUN_0059df50: record +0xf) and no player is
 // within 12 of him (FUN_006416d0, the sweep at 0x59df30), not in a talk
 // (FUN_005e7350: FUN_00572dc0 0, then mode 0), he leaves (FUN_005ddfc0 mode
-// 0), for good; every player (FUN_0059c750 -> FUN_005537d0) with the quest's
+// 0: npc_collapse, DT then DD), for good; every player (FUN_0059c750 -> FUN_005537d0) with the quest's
 // bit 13 gets unit event 0x36, act2_complete_tombs (LAB_0059c710).
 auto World::tyrael_frame() -> void {
         if (level->id != d2d::rules::SevenTombsQuest::kLair || !tombs.tyrael_portal || tombs.tyrael_gone) return;
@@ -141,7 +142,7 @@ auto World::tyrael_frame() -> void {
             const bool held = std::ranges::any_of(players, [&](const auto& player) { return holds(*player); })
                            || std::ranges::any_of(elsewhere, [&](const Player* player) { return holds(*player); });
             if (held) continue;
-            npc_states[i].hidden = true;
+            npc_collapse(*game_data, npc, npc_states[i], day_at);
             tombs.tyrael_gone = true;
             each_in_game([&](Player&, int) { if (d2d::rules::quest::bit(quests(), d2d::rules::SevenTombsQuest::kQuest, 13)) class_cue("act2_complete_tombs", day_at); });
             d2d::log::info("The Seven Tombs: Tyrael leaves");
