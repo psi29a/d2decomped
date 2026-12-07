@@ -508,6 +508,11 @@ struct Fight {
     void potion(const std::string& code, std::uint32_t now_ms);
     // A misc.txt pSpell 6 potion's state on the player (antidote, thawing).
     void drink_state(const GameData::StateSpell& spell, std::uint32_t now_ms);
+    // The spell's state into `states` for its length on `env`, its stats set: the ones set, none when it's too short.
+    std::vector<std::pair<int, int>> put_drink_state(std::vector<PotionState>& states, const GameData::StateSpell& spell,
+                                                     const d2d::rules::CalcEnv& env, std::uint32_t now_ms);
+    // Every state of the player's that `ends` names leaves it, whichever list holds it: true when one did.
+    bool end_player_states(const std::function<bool(std::string_view)>& ends);
     // Potions and poison, then the steady regeneration: replenish life (hpregen, N/256 a tick) and mana.
     void apply_regen(std::uint32_t now_ms, std::uint32_t last_ms);
     // A monster's new mode sounds off (MonSounds.txt): an attack's cry (at
