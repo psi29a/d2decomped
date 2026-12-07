@@ -120,7 +120,8 @@ int main() try {
         const int id = visit(world, character, rules::AndyQuest::kQuest, done);
         world.andy.rewarded.add(id);
         world.andy.cain.add(id);
-        assert(world.leave(id) == "no character store");
+        const auto why = world.leave(id);
+        assert(why == "no character store");
         assert(world.andy.rewarded.has(id) && world.andy.cain.has(id));
         world.andy.rewarded.clear();
         world.andy.cain.clear();
@@ -140,7 +141,8 @@ int main() try {
         carrier.items.push_back(std::move(potion));
         const int id = world.join(carrier).id;
         assert(world.prison.potions == 1);
-        assert(world.leave(id) == "no character store");
+        const auto why = world.leave(id);
+        assert(why == "no character store");
         assert(world.prison.potions == 0);
         std::puts("OK: a joiner's potion counts, and leaves with them");
     }
@@ -152,7 +154,8 @@ int main() try {
             if (row.hook != kPrisonHook) continue;
             world.prison.potions = 2;
             const int id = visit(world, character, rules::PrisonQuest::kQuest, row);
-            assert(world.leave(id) == "no character store");
+            const auto why = world.leave(id);
+            assert(why == "no character store");
             if (world.prison.potions != row.d8) {
                 std::fprintf(stderr, "prison potions: carries %d, d2d %d, game.exe %d\n", row.carries, world.prison.potions, row.d8);
                 return 1;
@@ -169,7 +172,8 @@ int main() try {
         list.add(stayer);
         const int id = visit(world, character, kept->word, row);
         list.add(id);
-        assert(world.leave(id) == "no character store");
+        const auto why = world.leave(id);
+        assert(why == "no character store");
         const bool removed = !kept->list(world).has(id);
         if (removed != (row.removed == 1) || !kept->list(world).has(stayer)) {
             std::fprintf(stderr, "hook %#x probe %d bits %d carries %d: d2d %s, game.exe %s\n", row.hook, row.probe, row.bits, row.carries,
