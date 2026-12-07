@@ -309,6 +309,7 @@ Good: `level 2: 20/20 seeds match game.exe`.
 | Quest flag buffer allocation and release (pool boundaries hooked) | `uv run python quest_buffer.py` | `ok: 29 quest buffer lifetime cases` |
 | Quest state cleanup (`FUN_00543800`, allocator and buffer free hooked; `--mutation-check` three ways) | `uv run python quest_destroy.py` | `ok: 24 quest state cleanup cases` |
 | A quest record's state write (`FUN_00544350`, wsprintfA run for real, the debug chat `FUN_0054a930` hooked: only +0xc changes, to EDX's low byte) | `uv run python quest_state.py \| diff ../../tests/quest_state_cases.inc -` | no output |
+| The quest records' leave hooks (+0xc8, the 26 the inits store, `FUN_00545240` / `FUN_00545530` run for real): which list each takes the leaver out of, by the quest's bits 0 and 1, and Prison of Ice's potions out (data +0xd8) | `uv run python quest_leave.py \| diff ../../tests/quest_leave_cases.inc -` | no output |
 | A quest record's player list (`FUN_00545200` add, `00545240` remove, `00545290` contains, `00545300` clear, run for real on one list: the 32-id cap and the swap-in remove) | `uv run python quest_players.py \| diff ../../tests/quest_players_cases.inc -` | no output |
 | Quest list cleanup (`FUN_00543590`, allocator hooked; `--mutation-check` three ways) | `uv run python quest_free_list.py` | `ok: 24 quest list cleanup cases` |
 | Quest frontier accessors (nine functions, lookup hooked; `--mutation-check` nine ways) | `uv run python quest_frontier.py` | `ok: 216 quest frontier cases` |

@@ -108,6 +108,63 @@ auto World::malus_stand(int npc_index, std::uint32_t now_ms) -> void {
         d2d::log::info("Tools of the Trade: the Horadric Malus");
     }
 
+// A player leaves (FUN_00543bd0 -> FUN_005438e0(1, 0)): every record's
+// +0xc8 hook runs, open or not, whatever its act. Each drops the leaver's
+// unit id from the record's lists (FUN_00545240), so a rejoin under a new
+// id doesn't fill a 32-id list with ids no longer in the game. "If done":
+// FUN_00545530 (quest::left_rewarded). The hooks, set by each init in the
+// table at 0x731510:
+//   Den LAB_005901f0 (+0x1c, data list), Burial LAB_00590c10 (+0x1c),
+//   Cain LAB_00592cf0 (+0x1c if done, data +0xb4, +0x138), Tower
+//   LAB_00594bb0 (data +0x8c, +0x34, +0), Andariel LAB_005961c0 (+0x1c if
+//   done, data +0, +0x84, +0x108; set only at her death, 0x5967d1);
+//   Act 2's opening LAB_005987b0 (data +0); Radament LAB_00598980, the
+//   Staff LAB_00599a10, Arcane LAB_0059ad40, Summoner LAB_0059bf70, Tombs
+//   LAB_0059c6b0 (+0x1c if done), Tainted Sun LAB_00599fb0 (that and data
+//   +0x14); Lam Esen LAB_005b7610, Golden Bird LAB_005ba990, Temple
+//   LAB_005bb400, Guardian LAB_005bc710 (+0x1c if done); Izual
+//   LAB_005b3e30, Hellforge LAB_005b6050 (+0x1c); Prison of Ice
+//   LAB_00589d20 (+0x1c, data +0, and data +0xd8 down one if they carry
+//   the potion, FUN_00558110 'ice '). Khalim's (LAB_005b7fe0) is a bare
+//   ret; the table's other inits (Blade FUN_005b9850, Terror's End
+//   FUN_005b54c0, the other openings ...) write no +0xc8.
+// ponytail: lists d2d doesn't keep stay unmodelled: Tools' data +0x14
+// (LAB_00591a60), Tower's data +0x8c, Tainted Sun's data +0x14, and Act
+// 5's +0x1c and data +0 lists (Siege LAB_005870d0, Rescue LAB_00587f20,
+// Prison, Betrayal LAB_0058b460, Rite LAB_0058c750, Eve LAB_0058dcf0).
+auto World::quests_left(int id) -> void {
+        namespace quest = d2d::rules::quest;
+        const auto& bits = quests();
+        const auto if_done = [&](quest::Players& rewarded, int word) { quest::left_rewarded(rewarded, bits, word, id); };
+        den.left(id);
+        burial.rewarded.remove(id);
+        if_done(cain.rewarded, d2d::rules::CainQuest::kQuest);
+        cain.missed.remove(id);
+        cain.thanked.remove(id);
+        tower.due.remove(id);
+        tower.told.remove(id);
+        if (andy.leave_hook) {
+            if_done(andy.rewarded, d2d::rules::AndyQuest::kQuest);
+            andy.cain.remove(id);
+            andy.akara.remove(id);
+            andy.kashya.remove(id);
+        }
+        opening2.told.remove(id);
+        if_done(radament.rewarded, d2d::rules::RadamentQuest::kQuest);
+        if_done(staff.rewarded, d2d::rules::HoradricStaffQuest::kQuest);
+        if_done(tainted.rewarded, d2d::rules::TaintedSunQuest::kQuest);
+        if_done(arcane.rewarded, d2d::rules::ArcaneQuest::kQuest);
+        if_done(summoner.rewarded, d2d::rules::SummonerQuest::kQuest);
+        if_done(tombs.rewarded, d2d::rules::SevenTombsQuest::kQuest);
+        if_done(lam_esen.rewarded, d2d::rules::LamEsenQuest::kQuest);
+        if_done(golden_bird.rewarded, d2d::rules::GoldenBirdQuest::kQuest);
+        if_done(temple.rewarded, d2d::rules::BlackenedTempleQuest::kQuest);
+        if_done(guardian.rewarded, d2d::rules::GuardianQuest::kQuest);
+        izual.rewarded.remove(id);
+        hellforge.rewarded.remove(id);
+        if (carries(d2d::rules::PrisonQuest::kPotionCode)) --prison.potions;   // add [edi+0xd8], -1 (0x589d6d)
+    }
+
 // Andariel's death hook (FUN_005965a0): the quest's bits; the player's
 // kill for it opens Act 2 (the save's progression, FUN_00538680) and
 // drops two chipped gems and a standard one (0x7361dc / 0x736444, each
@@ -115,6 +172,7 @@ auto World::malus_stand(int npc_index, std::uint32_t now_ms) -> void {
 auto World::andariel_died(const Fight::Kill& kill, std::uint32_t now_ms) -> void {
         namespace quest = d2d::rules::quest;
         constexpr int kQuest = d2d::rules::AndyQuest::kQuest;
+        andy.leave_hook = true;   // rec+0xc8 = LAB_005961c0 (0x5967d1), whoever killed her
         const bool first = kill.killer != 0 && andy.killed(quests());   // the killer's (FUN_00596210); a monster's kill none
         if (kill.killer == 0) { quest::state_to(andy.state, 4); andy.after_kill = 1; }
         if (first) {
