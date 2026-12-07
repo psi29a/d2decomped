@@ -76,7 +76,8 @@ namespace ev {
 // The player's level changed (`from`): a crossing or warp (`keep_map`:
 // the automap stays open) or a respawn. `warp`: put there at once, as the
 // host's S->C 0x15 with flag 1 (FUN_00554ea0's 0x10000), not a walk over an edge.
-struct LevelChanged { const Level* from = nullptr; bool keep_map = false; bool warp = false; };
+// warp_skill: the player's current skill (skill list +0x10) has Skills.txt warp, which skips the warp's fade.
+struct LevelChanged { const Level* from = nullptr; bool keep_map = false; bool warp = false; bool warp_skill = false; };
 // The player put somewhere at once in its level (a Teleport, Dragon Flight:
 // FUN_00554ea0's flag 0x10000, the host's S->C 0x15).
 struct Reassigned {};
