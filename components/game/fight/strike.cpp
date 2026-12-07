@@ -650,7 +650,7 @@ auto Fight::enemy_auras(const Monster& monster) const -> std::vector<AuraOn> { r
 
 auto Fight::auras_at(float x, float y, bool enemy, const Monster* taker) const -> std::vector<AuraOn> {
         return auras_of(*actor, x, y, enemy, [&](const d2d::rules::Skill& skill, float from_x, float from_y) {
-            return !taker || aura_takes(skill, *taker, from_x, from_y, !enemy);   // a friendly one on a pet: as an ally
+            return !taker || aura_takes(skill, *taker, from_x, from_y, enemy ? taker->align == 2 : true);   // a friendly one on a pet: as an ally; an enemy query skips a converted monster
         });
     }
 

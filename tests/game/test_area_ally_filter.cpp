@@ -441,6 +441,8 @@ int main() try {
         fight.area(ally_missile, subtile_center(50), subtile_center(50), 5, 1000);
         assert(fight.rng.low == ally_rng_before.low && fight.rng.high == ally_rng_before.high);
         assert(fight.monsters[0].struck_by == -1);
+        assert(!fight.in_aura(fight.monsters[0]));
+        assert(fight.enemy_auras(fight.monsters[0]).empty());
         fight.monsters.clear();
         fight.add_monster(make_monster(201, edge_far, edge_origin, TargetSpec{ 5, 0, 0, 1, 1, 0, 1 }));
 
