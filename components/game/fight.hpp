@@ -1179,8 +1179,14 @@ struct Fight {
     // Whether (x, y) is within 30 cells of a player (the rooms in play).
     [[nodiscard]] bool near_players(float x, float y) const;
     void hurt_side(std::span<Foe> side, std::uint32_t now_ms);
-    // A monster's blows on the player with a life or mana drain heal their striker (FUN_0057c420).
-    void drain_heals(const Foe& foe);
+    // The player's life, mana and stamina as the records so far leave them, for the next record's drain heal.
+    struct DrainPreview { std::int64_t life = 0, mana = 0, stamina = 0, max_life = 0; bool over = false; };
+    [[nodiscard]] DrainPreview drain_preview() const;
+    // One record's strike events on its striker: Iron Maiden's record back, then Thorns'.
+    void iron_maiden_back(const d2d::rules::StruckBlow& blow, std::uint32_t now_ms);
+    void thorns_back(const d2d::rules::StruckBlow& blow, std::uint32_t now_ms);
+    // A monster's record on the player with a life or mana drain heals its striker (FUN_0057c420).
+    void drain_heal(const d2d::rules::StruckBlow& blow, DrainPreview& preview);
     // The pet foes from `pet_foes` on (Foe::pet) back on their pets by id after pets_turn dropped or moved some:
     // each one's seed its own pet's, one gone not alive.
     static void rebind_pet_foes(std::span<Foe> pet_foes, std::vector<Pet>& pets);
