@@ -30,8 +30,8 @@ struct Act3Ai : ThinkCtx {
     // The Fetish Shaman's (FUN_005f9a80: FUN_005dd0b0 mode 1, filter
     // FUN_005f99a0): the closest corpse (DD) by squared distance within
     // aip5 squared, selectable, of BaseId 0x8d (or 0x18c unless aip2 is 1),
-    // not neutral, not special (data +0x16 & 8) unless aip2 is over 2, of
-    // its own group unless aip2 is set.
+    // align == 0 (FUN_006259b0), not special (data +0x16 & 8) unless aip2 is
+    // over 2, of its own group unless aip2 is set.
     void fetish_shaman() {
         const int any_group = input.aip[1], reach = input.aip[4] * input.aip[4];
         int closest = std::numeric_limits<int>::max();
@@ -39,7 +39,7 @@ struct Act3Ai : ThinkCtx {
             const auto& other = pack[std::size_t(pack_index)];
             const int base = game_data.monsters.types[std::size_t(other.type)].base;
             const int off_x = subtile(other.unit.x) - x, off_y = subtile(other.unit.y) - y, squared = off_x * off_x + off_y * off_y;
-            if ((base != 0x8d && (base != 0x18c || any_group == 1)) || other.align == 1 || (any_group <= 2 && other.boss != Boss::none && other.boss != Boss::minion)
+            if ((base != 0x8d && (base != 0x18c || any_group == 1)) || other.align != 0 || (any_group <= 2 && other.boss != Boss::none && other.boss != Boss::minion)
                 || (any_group == 0 && other.leader != int(self)) || squared > reach || squared >= closest) continue;
             corpse = pack_index;
             closest = squared;
