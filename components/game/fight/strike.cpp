@@ -611,8 +611,11 @@ auto Fight::pets_recap() -> void {
     }
 
 auto Fight::calc_env() -> d2d::rules::CalcEnv {
-        return { skill_base, skill_level, [this](int id) { return id >= 0 && std::size_t(id) < actor->psum.size() ? int(actor->psum[std::size_t(id)]) : 0; },
-                 int(actor->character.stats.get(d2d::d2s::kLevel)), &rng };
+        d2d::rules::CalcEnv env{ skill_base, skill_level, [this](int id) { return id >= 0 && std::size_t(id) < actor->psum.size() ? int(actor->psum[std::size_t(id)]) : 0; },
+                                 int(actor->character.stats.get(d2d::d2s::kLevel)), &rng };
+        env.base_stat = [this](int id) { return int(actor->character.stats.get(id)); };
+        env.attack_rating = [this] { return actor->player_combat.attack_rating; };
+        return env;
     }
 
 auto Fight::friendly_auras(float x, float y, const Monster* taker) const -> std::vector<AuraOn> { return auras_at(x, y, false, taker); }

@@ -40,15 +40,28 @@ int main() try {
     names.stats = { { "maxhp", kMaxLife }, { "velocitypercent", kVelocityPercent }, { "nightmare_no_regen", 400 } };
     names.items = true;
     const auto compile = [&](const char* text) { return d2d::rules::compile_calc(text, names); };
-    const d2d::rules::CalcEnv no_unit{ nullptr, nullptr, [](int id) { return id == kMaxLife ? 1000 << 8 : 0; }, 1, nullptr };
+    // The unit's whole max life 1000, its own list's 600 (FUN_006253b0 reads +0x24), its attack rating 77 (FUN_00622560).
+    d2d::rules::CalcEnv no_unit{ nullptr, nullptr, [](int id) { return id == kMaxLife ? 1000 << 8 : id == kToHit ? 5 : 0; }, 1, nullptr };
+    no_unit.base_stat = [](int id) { return id == kMaxLife ? 600 << 8 : 0; };
+    no_unit.attack_rating = [] { return 77; };
+    names.stats.emplace("tohit", kToHit);
     const auto run = [&](const char* text) { return d2d::rules::eval_item_calc(test.data.skills, compile(text), no_unit); };
     assert(run("750") == 750);
     assert(run("min(3,4)+max(3,4)") == 7);
     assert(run("rand(5,5)") == 5);                                             // lo when hi isn't above it
     assert(run("ulvl*10") == 0);                                              // no operands: a name is 0
-    assert(run("stat('maxhp'.accr)/250") == (1000 << 8) / 250);
-    assert(run("((stat('maxhp'.accr)/250)*(1-stat('nightmare_no_regen'.accr))") == (1000 << 8) / 250);
-    std::printf("OK: an item calc: min, max, rand, stat; any other name 0\n");
+    assert(run("stat('maxhp'.accr)/250") == (600 << 8) / 250);               // .accr: the own list
+    assert(run("stat('maxhp'.mod)") == 1000 << 8 && run("stat('maxhp'.other)") == 1000 << 8 && run("stat('maxhp'.base)") == 1000 << 8);
+    assert(run("((stat('maxhp'.accr)/250)*(1-stat('nightmare_no_regen'.accr))") == (600 << 8) / 250);
+    assert(run("stat('tohit'.accr)") == 77 && run("stat('tohit'.mod)") == 77);   // stat 0x13: the rating, whatever the suffix
+    // A skill's calc spells it .base (FUN_00611760's names: base 1, mod 2): its .accr is the whole.
+    d2d::rules::CalcNames skill_names;
+    skill_names.stats = names.stats;
+    const int probe = test.skill(91, "Probe").id;   // an id: a later row may move the rows
+    const auto run_skill = [&](const char* text) { return d2d::rules::eval_calc(test.data.skills, d2d::rules::compile_calc(text, skill_names), no_unit, probe, 1); };
+    assert(run_skill("stat('maxhp'.base)") == 600 << 8 && run_skill("stat('maxhp'.accr)") == 1000 << 8 && run_skill("stat('maxhp'.mod)") == 1000 << 8);
+    assert(run_skill("stat('tohit'.base)") == 77);
+    std::printf("OK: an item calc: min, max, rand, stat; any other name 0; stat's own list and the rating\n");
 
     // A healing potion as a state: poison and its own state end, then
     // hpregen (74) of max life / 250 a frame and -15 velocity for 250 frames.
@@ -101,7 +114,7 @@ int main() try {
     // A calc that reads the stat its own state sets: the ended state's share
     // is off (game.exe frees its list first), so a second drink gives 5, not 10.
     spell.state = "regenpotion";
-    spell.stats = { { kVelocityPercent, compile("stat('velocitypercent'.accr)+5") } };
+    spell.stats = { { kVelocityPercent, compile("stat('velocitypercent'.mod)+5") } };
     const std::vector<std::pair<int, int>> five{ { kVelocityPercent, 5 } };
     world.fight.update_fighters(kNow + 399 * 40);                             // this frame's sums: no state on
     world.fight.potion("rvx", kNow + 400 * 40);
@@ -135,7 +148,7 @@ int main() try {
     cure.ends = { "hexed", "cold" };
     cure.state = "regenpotion";
     cure.length = compile("100");
-    cure.stats = { { kVelocityPercent, compile("stat('velocitypercent'.accr)+5") } };
+    cure.stats = { { kVelocityPercent, compile("stat('velocitypercent'.mod)+5") } };
     hero.potion_states.clear();
     hero.curses[0] = { 90, 1, kNow + 1000 * 40 };
     hero.chilled = kNow + 1000 * 40;
