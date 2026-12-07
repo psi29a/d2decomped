@@ -546,6 +546,10 @@ std::vector<std::pair<int, int>> aura_list(std::span<const int> stats, std::span
 Blow missile_blow(const MissileDamage& damage, const Target& target, const std::array<int, 4>& pierce, Rng& rng,
                   const Blow& with = { .hit = true }, MissileRoll* shared = nullptr);
 
+// Hit function 13's chill and stun lengths over a rolled blow's (0 leaves it): the chill cut by the cold
+// resist less `cold_pierce`, the stun as it is.
+void record_lengths(Blow& blow, int chill, int stun, const Target& target, int cold_pierce);
+
 // A monster's freeze (FUN_0057b230): the length FUN_0057c1e0 left, which
 // is cut by the cold resist less pierce as the chill length is (record
 // +0x34, row 6 of the table at 0x732980, as row 5 is +0x30); nothing when

@@ -117,7 +117,7 @@ int main(int argc, char** argv) try {
         missile.friendly = true;
         const int divisor = data->freeze_divisor[std::size_t(difficulty)];
         const auto freeze = [&](int frames, std::uint32_t when) {
-            world.fight.strike(missile, 0, when, frames * divisor);
+            world.fight.strike(missile, 0, when, { .freeze = frames * divisor });
         };
         auto& struck = world.fight.monsters[0];
         // Cases give post-divisor frames. Apply the prior hit too so a

@@ -18,6 +18,7 @@
 #include <hire.hpp>
 #include <hit_records.hpp>
 #include <hud_globe.hpp>
+#include <missile_damage.hpp>
 #include <overlays.hpp>
 #include <rules.hpp>
 #include <sequences.hpp>
@@ -623,7 +624,8 @@ struct Fight {
     // The swing's blow on the hostile player it's at (attack_player), into their player_blows.
     // A missile's blow on `target` (strike's, the defender's rolls on `struck_seed`); `function`: the row's damage function.
     d2d::rules::Blow missile_hit_blow(Missile& missile, const d2d::rules::Target& target, d2d::rules::Rng& struck_seed, int& freeze,
-                                      d2d::rules::MissileRoll* roll, bool direct, d2d::rules::MissileFunction& function);
+                                      d2d::rules::MissileRoll* roll, bool direct, d2d::rules::MissileFunction& function,
+                                      const d2d::rules::HitLengths& lengths = {});
     void hit_player(std::uint32_t now_ms, float reach);
     // A blow on a player into their player_blows, the actor's leech with it; true when it hit.
     bool land_on_player(Hero& struck, const d2d::rules::Blow& blow);
@@ -634,9 +636,9 @@ struct Fight {
     bool pet_hits_player(Pet& pet, Hero& struck, const d2d::rules::Blow& blow, std::uint32_t now_ms, bool melee);
     // The actor's missile reaching a hostile player (FUN_005a8730's type 0): true, it ends.
     bool player_missile_hits(Missile& missile, Hero& struck, std::uint32_t now_ms);
-    // The missile's blow on a hostile player, landed as its shooter's (a pet's through pet_hits_player); `freeze`,
+    // The missile's blow on a hostile player, landed as its shooter's (a pet's through pet_hits_player); `lengths`,
     // `roll` and `direct` as strike's.
-    void missile_on_player(Missile& missile, Hero& struck, std::uint32_t now_ms, int freeze, d2d::rules::MissileRoll* roll, bool direct);
+    void missile_on_player(Missile& missile, Hero& struck, std::uint32_t now_ms, const d2d::rules::HitLengths& lengths, d2d::rules::MissileRoll* roll, bool direct);
     // `struck` as a player's blow takes it (rules::player_target), the attacker's game's leech divisors.
     [[nodiscard]] d2d::rules::Target player_struck(const Hero& struck) const;
     // `struck` is a hostile player the actor can strike: another hero, not dying or dead (FUN_00554200).
@@ -954,17 +956,17 @@ struct Fight {
     // skill's SrcDam, or a row with no Skill its SrcDamage) the weapon's
     // blow at that share; only a ToHit row rolls the attack rating; then
     // the skill's damage (missile_blow).
-    // `freeze`: a Glacial Spike's freeze, frames. `roll`: the burst's one
+    // `lengths`: hit function 13's over the record (a Glacial Spike's freeze), frames. `roll`: the burst's one
     // record, drawn by the first blow and resisted by each unit. `direct`:
     // the missile's own hit, which runs the row's damage function (a burst's doesn't).
-    void strike(Missile& missile, std::size_t monster_index, std::uint32_t now_ms, int freeze = 0, d2d::rules::MissileRoll* roll = nullptr, bool direct = true);
+    void strike(Missile& missile, std::size_t monster_index, std::uint32_t now_ms, const d2d::rules::HitLengths& lengths = {}, d2d::rules::MissileRoll* roll = nullptr, bool direct = true);
     // A blow's freeze length on monster i: its chill goes on the blow; stand() then stands it for the freeze,
     // after the blow lands.
     [[nodiscard]] d2d::rules::Freeze freeze_on(std::size_t monster_index, const d2d::rules::Target& target, d2d::rules::Blow& blow, int freeze);
     void stand(std::size_t monster_index, const d2d::rules::Freeze& frozen, std::uint32_t now_ms);
     // Every monster within r subtiles of (x, y) takes the missile's damage, then every player the owner is
     // hostile to; `one_roll`: from one roll for all of them (hit functions 1 and 13).
-    void area(Missile& missile, float x, float y, int radius, std::uint32_t now_ms, int freeze = 0, bool one_roll = false);
+    void area(Missile& missile, float x, float y, int radius, std::uint32_t now_ms, const d2d::rules::HitLengths& lengths = {}, bool one_roll = false);
     // A missile's hit function where it is.
     // `struck`: the monster the missile struck, -1 none.
     void burst(Missile& missile, std::uint32_t now_ms, int struck = -1);

@@ -110,7 +110,7 @@ int main(int argc, char** argv) try {
     foe.stats.armor_class = -1000;                                    // Exploding Arrow's SrcDam swing lands
     foe.boss_res[0] = 100;                                            // no physical
     fight.monsters.push_back(std::move(foe));
-    for (int tries = 0; tries < 20 && fight.monsters[0].hit_points == 100000; ++tries) fight.strike(blast, 0, 1000 * kTickMs, 0, nullptr);
+    for (int tries = 0; tries < 20 && fight.monsters[0].hit_points == 100000; ++tries) fight.strike(blast, 0, 1000 * kTickMs, {}, nullptr);
     std::printf("the blast off Attack at level 7: %d off\n", 100000 - fight.monsters[0].hit_points);
     assert(fight.monsters[0].hit_points < 100000);
 

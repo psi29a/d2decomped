@@ -111,7 +111,7 @@ int main(int argc, char** argv) try {
         missile.skill = int(spike->second);
         missile.fixed = roll;
         missile.friendly = true;
-        world.fight.strike(missile, 0, now, freeze);
+        world.fight.strike(missile, 0, now, { .freeze = freeze });
         const auto& struck = world.fight.monsters.back();
         const auto ticks = [&](std::uint32_t until) { return until > now ? std::to_string((until - now) / kTickMs) : std::string("-"); };
         std::printf("%d %s %s%s\n", id, ticks(struck.chill_until).c_str(), ticks(struck.stun_until).c_str(), target.res[4] == res ? "" : " RESFAIL");

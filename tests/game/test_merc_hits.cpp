@@ -122,7 +122,7 @@ int main() try {
         missile.by_merc = true; missile.friendly = true;
         missile.skill = fire_arrow;
         missile.level = 5;
-        fight.strike(missile, fight.monsters.size() - 1, 1000, 0, nullptr);
+        fight.strike(missile, fight.monsters.size() - 1, 1000, {}, nullptr);
     }
     std::printf("the merc's Fire Arrow at divisor 1000: %d/256 -> %d/256\n", 50 * 256, actor.merc->life_fine());
     assert(actor.merc->life_fine() - 50 * 256 >= 128);   // divisor 1000 would round a ~500/256 leech to 0

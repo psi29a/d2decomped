@@ -774,7 +774,7 @@ int main() try {
             frozen.stats.hit_points = frozen.hit_points = 1000000;
             frozen.whirl = whirling;
             world.fight.monsters.push_back(std::move(frozen));
-            world.fight.strike(missile, world.fight.monsters.size() - 1, 6000, 100);
+            world.fight.strike(missile, world.fight.monsters.size() - 1, 6000, { .freeze = 100 });
             assert((world.fight.monsters.back().stun_until > 6000) == !whirling);
             world.fight.monsters.pop_back();
         }

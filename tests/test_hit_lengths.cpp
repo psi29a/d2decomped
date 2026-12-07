@@ -4,7 +4,9 @@
 // (rules::hit_lengths) against stock 1.14d's FUN_005a8f20, run by
 // tools/emu/hit_lengths.py: 2000 cases. No game data needed. With a cases file
 // argument (hit_lengths.py's `gen` output) it prints its `game` lines instead, to diff.
+// Then the chill and stun lengths over a rolled blow (rules::record_lengths, FUN_0057c6c0's hand-on).
 #include <case_input.hpp>
+#include <combat.hpp>
 #include <missile_damage.hpp>
 
 #include <cassert>
@@ -47,6 +49,21 @@ int main(int argc, char** argv) try {
     // Glacial Spike's missile (EType frze) freezes; the River of Flame's Hell Meteor (fire) takes no length.
     assert(d2d::rules::hit_lengths(12, 50).freeze == 50 && d2d::rules::hit_lengths(1, 1).freeze == 0);
     std::printf("hit lengths: %zu cases match\n", std::size(kCases));
+
+    d2d::rules::Target target;
+    target.res[4] = 50;                                          // cold 50, less 10 pierce
+    d2d::rules::Blow blow{ .hit = true, .chill_ticks = 200 };
+    d2d::rules::record_lengths(blow, 100, 30, target, 10);
+    assert(blow.chill_ticks == 60 && blow.stun_ticks == 30);    // the field overwritten, not the longer kept
+    d2d::rules::record_lengths(blow, 0, 0, target, 10);
+    assert(blow.chill_ticks == 60 && blow.stun_ticks == 30);    // no length: the record's own
+    target.res[4] = 100;
+    d2d::rules::record_lengths(blow, 100, 0, target, 10);
+    assert(blow.chill_ticks == 0);                               // immune: no pierce, no chill
+    d2d::rules::Blow missed;
+    d2d::rules::record_lengths(missed, 100, 30, target, 0);
+    assert(missed.chill_ticks == 0 && missed.stun_ticks == 0);
+    std::printf("hit lengths: chill and stun over the blow\n");
     return 0;
 } catch (const std::exception& error) {
     std::fprintf(stderr, "test_hit_lengths: %s\n", error.what());
