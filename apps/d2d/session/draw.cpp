@@ -211,7 +211,7 @@ auto ClientSession::draw_view(std::vector<std::uint8_t>& framebuffer, std::vecto
             for (const auto& pet : client::near_pets(view)) file(1, pet.id, *pet.unit);
             unit_filing.step(filing, in_play);
         }
-        const SlidGuard slid = g_unit_slide ? SlidGuard(slide_units(view, slide_from, blend)) : SlidGuard();
+        const SlidGuard slid(g_unit_slide ? slide_units(view, slide_from, blend) : Slid{});
         if (!coop.empty()) {
             // Local co-op: the camera eases to the party's middle (one screen,
             // World::leash keeps it there); a jump (a level, a warp) snaps.
