@@ -212,6 +212,11 @@ bool path_frame(const Level& level, UnitState& unit, std::span<const std::pair<i
     return going;
 }
 
+// Whether `type` is the MonStats row for game.exe bin index `hc_idx` (false when `mon_bin` is smaller, e.g. zero-MPQ TestData).
+bool mon_bin_is(const GameData& game_data, int type, int hc_idx) {
+    return type >= 0 && hc_idx >= 0 && std::size_t(hc_idx) < game_data.mon_bin.size()
+        && type == int(game_data.mon_bin[std::size_t(hc_idx)]);
+}
 
 }  // namespace
 
@@ -716,13 +721,12 @@ void npc_patrol(const GameData& game_data, const Level& level, std::vector<UnitS
 bool nest_spot_free(const GameData& game_data, const Level& level, const Crowd& crowd, int type, int x, int y, bool flag) {
     const auto& types = game_data.monsters.types;
     const int base = type >= 0 && std::size_t(type) < types.size() ? types[std::size_t(type)].base : -1;
-    auto bin = [&](int row) { return int(game_data.mon_bin[std::size_t(row)]); };
     std::uint16_t mask = 0x3c01;
-    if (base == bin(0xce)) y += 3;
-    else if (base == bin(0xe4)) y += 2;
-    else if (base == bin(0x12a)) { if (flag) return true; }
-    else if (base == bin(0x14e)) { x -= 2; y -= 2; mask = 0x1c0; }
-    else if (base == bin(0x210)) { x += 2; y += 4; }
+    if (mon_bin_is(game_data, base, 0xce)) y += 3;
+    else if (mon_bin_is(game_data, base, 0xe4)) y += 2;
+    else if (mon_bin_is(game_data, base, 0x12a)) { if (flag) return true; }
+    else if (mon_bin_is(game_data, base, 0x14e)) { x -= 2; y -= 2; mask = 0x1c0; }
+    else if (mon_bin_is(game_data, base, 0x210)) { x += 2; y += 4; }
     else return true;
     if (room_of(level, (float(x) + 0.5f) / 5, (float(y) + 0.5f) / 5) < 0) return false;
     for (const auto& [off_x, off_y] : { std::pair{ 0, 0 }, std::pair{ -1, 0 }, std::pair{ 1, 0 }, std::pair{ 0, -1 }, std::pair{ 0, 1 } }) {
@@ -972,7 +976,7 @@ d2d::rules::MonStats skill_strike(const GameData& game_data, const Monster& mons
 bool impregnable(const GameData& game_data, const Monster& host) {
     if (!host.alive() || host.impregnated || host.align == 2 || host.type < 0) return false;
     const auto& types = game_data.monsters.types;
-    return host.type != int(game_data.mon_bin[0x222]) && host.type != int(game_data.mon_bin[0x227]) && std::size_t(host.type) < types.size();
+    return !mon_bin_is(game_data, host.type, 0x222) && !mon_bin_is(game_data, host.type, 0x227) && std::size_t(host.type) < types.size();
 }
 
 namespace {
@@ -1193,7 +1197,7 @@ Search search_target(const GameData& game_data, const Level& level, Monster& mon
 // A2 for Duriel and class 0x49, else A1, with the skill (its hit:
 // skill_hit).
 void charge_swing(const GameData& game_data, Monster& monster, const Foe& foe, int skill, std::uint32_t now_ms) {
-    const bool second = monster.type == int(game_data.mon_bin[std::size_t(d2d::rules::monster_ids::kDuriel)]) || monster.type == int(game_data.mon_bin[0x49]);
+    const bool second = mon_bin_is(game_data, monster.type, d2d::rules::monster_ids::kDuriel) || mon_bin_is(game_data, monster.type, 0x49);
     const std::string_view mode = second ? "A2" : "A1";
     turn_to(monster.unit, subtile(foe.x), subtile(foe.y));
     monster.skill = skill;                        // before set_mode: its length reads the skill's UseAttackRate
@@ -1329,7 +1333,7 @@ bool in_melee(const GameData& game_data, const Level& level, const Monster& mons
     const auto& type_info = game_data.monsters.types[std::size_t(monster.type)];
     const int x = subtile(monster.unit.x), y = subtile(monster.unit.y), target_x = subtile(target.x), target_y = subtile(target.y);
     const bool tentacle = target.monster
-                          && (target.monster->type == int(game_data.mon_bin[0x102]) || target.monster->type == int(game_data.mon_bin[0x105]));
+                          && (mon_bin_is(game_data, target.monster->type, 0x102) || mon_bin_is(game_data, target.monster->type, 0x105));
     const auto wall804 = [&](int at_x, int at_y) { return level.blocked((float(at_x) + 0.5f) / 5, (float(at_y) + 0.5f) / 5, 0x804); };
     return d2d::rules::melee_reach(d2d::rules::unit_distance(target_x - x, target_y - y, type_info.size, target.size), type_info.melee_rng, tentacle, 0,
                                    [&] { return d2d::rules::sight_blocked(x, y, type_info.size, target_x, target_y, target.size, wall804); });
@@ -1479,7 +1483,7 @@ bool think(const GameData& game_data, const Level& level, Monster& monster, std:
     // (FUN_00553380: the client plays its Taunt), the flag, stand 20.
     using d2d::rules::Boss;
     const bool special = (monster.boss != Boss::none && monster.boss != Boss::minion) || type_info.boss_column
-                      || monster.type == int(game_data.mon_bin[0xfa]);
+                      || mon_bin_is(game_data, monster.type, 0xfa);
     if (special && targeted && best < 0x14 && !target->pet && !target->monster && !monster.first_sight) {
         monster.first_sight = monster.taunt_sound = true;
         ctx.idle(0x14);
@@ -2910,7 +2914,8 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
                     // made; nothing reads that for these.
                     const auto spawn_row = game_data.monsters.by_id.find(type_info.spawn);
                     const int young = spawn_row != game_data.monsters.by_id.end() ? spawn_row->second
-                                    : type_info.ai_name == "Nihlathak" ? level_monster(game_data, level, int(game_data.mon_bin[0x1c5])) : -1;
+                                    : type_info.ai_name == "Nihlathak" && 0x1c5 < game_data.mon_bin.size()
+                                        ? level_monster(game_data, level, int(game_data.mon_bin[0x1c5])) : -1;
                     const int at_x0 = subtile(unit.x) + (spawn_row != game_data.monsters.by_id.end() ? type_info.spawn_x : 0), at_y0 = subtile(unit.y) + (spawn_row != game_data.monsters.by_id.end() ? type_info.spawn_y : 0);
                     const int room = room_of(level, (float(at_x0) + 0.5f) / 5, (float(at_y0) + 0.5f) / 5);
                     if (int at_x = 0, at_y = 0; born && young >= 0
