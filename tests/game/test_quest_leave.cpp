@@ -8,31 +8,30 @@
 // player leaves, and the leaver must be out of it exactly when game.exe
 // took them out. Rows for lists d2d doesn't keep are skipped (the ponytail
 // in World::quests_left). Andariel's hook is there only after her death
-// (0x5967d1), and the player who stays keeps every place.
+// (0x5967d1), and the player who stays keeps every place. Made-up data
+// (test_data.hpp), so it runs without the MPQs.
+
+#include "../test_data.hpp"
 
 #include <character.hpp>
-#include <character_store.hpp>
 #include <d2s_items.hpp>
+#include <ds1.hpp>
 #include <gamedata.hpp>
-#include <gamedata_load.hpp>
 #include <level.hpp>
 #include <quests.hpp>
 #include <quests_act3.hpp>
 #include <quests_act4.hpp>
 #include <quests_act5.hpp>
-#include <rules.hpp>
 #include <world.hpp>
 
 #include <cassert>
+#include <cstddef>
 #include <cstdint>
 #include <cstdio>
-#include <cstdlib>
 #include <exception>
-#include <filesystem>
 #include <iterator>
 #include <utility>
 
-namespace fs = std::filesystem;
 using namespace d2d::game;
 namespace rules = d2d::rules;
 using rules::quest::Players;
@@ -99,27 +98,20 @@ int visit(World& world, const Character& character, int word, const Case& row) {
 }  // namespace
 
 int main() try {
-    const char* mpq_dir = std::getenv("D2_MPQ_DIR");
-    const char* home = std::getenv("HOME");
-    const fs::path data_dir = mpq_dir ? fs::path(mpq_dir) : fs::path(home ? home : "") / "Workspace/private/diablo2";
-    if (!fs::exists(data_dir / "d2data.mpq")) { std::printf("SKIP: no d2data.mpq in %s\n", data_dir.string().c_str()); return D2D_TEST_SKIPPED; }
-    const char* patch = std::getenv("D2_PATCH_INSTALLER");
-    auto data = load_game_data(data_dir, patch ? fs::path(patch) : fs::path{}, 0x1234);
-    assert(data && data->town.id == 1);
-
-    rules::Rng rng(7);
-    constexpr int kSorceress = 1;
-    auto made = new_character(*data, kSorceress, "Stayer", false, true, rng);
+    d2d::test::TestData test;   // no rows: the hooks read no table, and an item with no Items row counts as carried
     Character character;
-    character.character_class = kSorceress;
+    character.character_class = 1;
     character.name = "Stayer";
-    character.header = made.header;
-    character.stats = made.stats;
-    character.items = made.items;
-    character.panel = panel_stats(*data, character.header, character.items, character.stats);
+    character.stats.values[d2d::d2s::kLevel] = 1;
+    character.stats.values[d2d::d2s::kLife] = character.stats.values[d2d::d2s::kMaxLife] = std::int64_t(50) << 8;
 
-    World world(&*data, -1, -1);
-    world.enter(character);
+    World world(&test.data, -1, -1);
+    Level open;
+    open.ds1 = d2d::ds1::Map(32, 32, 1, 1);
+    open.walk.assign(std::size_t(160) * std::size_t(160), 0);
+    world.level = &open;
+    world.fight.enter(&open);
+    world.actor->character = character;
     const int stayer = world.lead().id;
 
     // Before Andariel dies her record has no leave hook: her lists keep the leaver.
