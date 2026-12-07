@@ -92,14 +92,15 @@ def make_unit(e, unit_id, mon_type, mode, x, y):
     path = e.alloc(0x40)
     w16(e, path + 2, x)
     w16(e, path + 6, y)
-    e.w32(unit + 0x00, 1)         # monster
-    e.w32(unit + 0x04, mon_type)
-    e.w32(unit + 0x0c, unit_id)
-    e.w32(unit + 0x10, mode)
-    e.w32(unit + 0x20, 1)         # seed lo
-    e.w32(unit + 0x24, 0)         # seed hi
-    e.w32(unit + 0x2c, path)
-    e.w32(unit + 0xc4, 0x06)      # bit 1 selectable, bit 2 targetable
+    view = e.view("unit", unit)
+    view.type = 1                 # monster
+    view["class"] = mon_type
+    view.id = unit_id
+    view.mode = mode
+    view.seed_low = 1
+    view.seed_high = 0
+    view.path = path
+    view.flags = 0x06             # bit 1 selectable, bit 2 targetable
     return unit
 
 
@@ -170,20 +171,21 @@ def run_case(spec: CaseSpec) -> int:
         e.w32(group_node + 0x04, 0)
 
         ai_ctrl = e.alloc(0x40)
-        e.w32(ai_ctrl + 0x28, game)
-        e.w32(ai_ctrl + 0x2C, 1)     # owner type = monster
-        e.w32(ai_ctrl + 0x30, 1)     # owner id = searcher
-        e.w32(ai_ctrl + 0x34, group_node)
+        ctrl = e.view("ai_control", ai_ctrl)
+        ctrl.game = game
+        ctrl.owner_id = 1
+        ctrl.owner_type = 1
+        ctrl.minions = group_node
 
         mon_data = e.alloc(0x40)
         e.w32(mon_data + 0x16, 0)    # not special/boss
         e.w32(mon_data + 0x28, ai_ctrl)
-        e.w32(searcher + 0x14, mon_data)
+        e.view("unit", searcher).data = mon_data
 
         cand_data = e.alloc(0x40)
         e.w32(cand_data + 0x16, 0)
         e.w32(cand_data + 0x28, ai_ctrl)
-        e.w32(candidate + 0x14, cand_data)
+        e.view("unit", candidate).data = cand_data
 
         args = e.alloc(0x20)
         e.w32(args + 0x00, ai_ctrl)

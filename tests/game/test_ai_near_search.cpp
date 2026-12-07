@@ -250,21 +250,26 @@ int main() try {
         d2d::rules::Rng game_rng{ 7 };
         std::vector<Missile> shots;
 
-        Monster unique_shaman = make_monster(data, kShamanRow, subtile_center(kOriginSub), subtile_center(kOriginSub), spawn, 0);
-        unique_shaman.id = 1;
-        unique_shaman.boss = d2d::rules::Boss::unique;
-        unique_shaman.aware = true;
+        auto run_unique = [&](int dx) {
+            Monster unique_shaman = make_monster(data, kShamanRow, subtile_center(kOriginSub), subtile_center(kOriginSub), spawn, 0);
+            unique_shaman.id = 1;
+            unique_shaman.boss = d2d::rules::Boss::unique;
+            unique_shaman.aware = true;
+            unique_shaman.first_sight = true;
 
-        Monster corpse = make_monster(data, kFallenBase, subtile_center(kOriginSub + 20), subtile_center(kOriginSub), spawn, 0);
-        corpse.id = 2;
-        corpse.hit_points = 0;
-        corpse.mode = "DD";
+            Monster corpse = make_monster(data, kFallenBase, subtile_center(kOriginSub + dx), subtile_center(kOriginSub), spawn, 0);
+            corpse.id = 2;
+            corpse.hit_points = 0;
+            corpse.mode = "DD";
 
-        std::vector<Monster> pack;
-        pack.push_back(std::move(unique_shaman));
-        pack.push_back(std::move(corpse));
-        monster_update(data, level, pack[0], foes, game_rng, 40000, 0.04f, crowd, shots, pack);
-        assert(pack[0].skill != kResurrectSkill);
+            std::vector<Monster> pack;
+            pack.push_back(std::move(unique_shaman));
+            pack.push_back(std::move(corpse));
+            monster_update(data, level, pack[0], foes, game_rng, 40000, 0.04f, crowd, shots, pack);
+            return pack[0].skill;
+        };
+        assert(run_unique(15) == kResurrectSkill);
+        assert(run_unique(20) != kResurrectSkill);
     }
 
     std::printf("test_ai_near_search: ok (%td cases)\n", checked);
