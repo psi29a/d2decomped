@@ -23,32 +23,43 @@ namespace {
 
 struct Act2Ai : ThinkCtx {
     // The searches (FUN_005dd0b0 mode 1: near_order): the nearest living
-    // kin of its class (FUN_005b0d00, the Panthers'), any other living one
-    // (FUN_005f06b0, the Sand Raider's), by squared distance (FUN_005b0bd0).
+    // kin sharing BaseId (FUN_005b0d00, the Panthers'), any other living
+    // monster with align == 0 (FUN_005f06b0, the Sand Raider's), by squared
+    // distance (FUN_005b0bd0).
     void kin_near(bool any_type) {
         int kin_dist = std::numeric_limits<int>::max();
         for (const int pack_index : near_order([&](const Monster& other) { return &other != &monster; })) {
             const auto& other = pack[std::size_t(pack_index)];
+            if (!other.alive()) continue;
+            const bool match = any_type
+                ? other.align == 0
+                : (other.type >= 0 && std::size_t(other.type) < game_data.monsters.types.size()
+                   && game_data.monsters.types[std::size_t(other.type)].base == type_info.base);
+            if (!match) continue;
             const int off_x = subtile(other.unit.x) - x, off_y = subtile(other.unit.y) - y, squared = off_x * off_x + off_y * off_y;
-            if (other.alive() && (any_type || other.type == monster.type) && squared < kin_dist) { kin = pack_index; kin_dist = squared; }
+            if (squared < kin_dist) { kin = pack_index; kin_dist = squared; }
         }
         input.kin = kin >= 0; input.kin_dist = kin_dist;
     }
     void panther() { kin_near(false); }
     void sand_raider() { kin_near(true); }
     // The Greater Mummy's (FUN_005f2a00) within aip5: the count, a corpse
-    // (DD, not raised) and a hurt one, the last found; an lUndead (MonStats
-    // +0xd & 8) not a unique (FUN_005a0180, 8). Radament's (FUN_005f2b10,
-    // class 0xe5): within aip5 + 10, uniques too, on Normal any undead
-    // (FUN_0063e990).
+    // (DD, not raised) and a hurt one, the last found; friends
+    // (FUN_00650d70) with align != 2 (FUN_006259b0), selectable and not
+    // udead before counting in_reach, an lUndead (MonStats +0xd & 8) not
+    // special (FUN_005a0180, 8: champion/unique/superunique). Radament's
+    // (FUN_005f2b10, class 0xe5): within aip5 + 10, specials too, on Normal
+    // any undead (FUN_0063e990).
     void greater_mummy() {
         for (const int pack_index : near_order([&](const Monster& other) { return &other != &monster; })) {
             const auto& other = pack[std::size_t(pack_index)];
+            if (!d2d::rules::friends(monster.align, other.align) || other.align == 2) continue;
+            if (other.corpse_used || other.shatter) continue;
             const int off_x = subtile(other.unit.x) - x, off_y = subtile(other.unit.y) - y, squared = off_x * off_x + off_y * off_y;
             const bool radament = monster.type == d2d::rules::monster_ids::kRadament;
             const auto& other_type = game_data.monsters.types[std::size_t(other.type)];
             if (!(radament && monster.difficulty == 0 ? other_type.undead : other_type.low_undead)) continue;
-            if (!radament && (other.boss == d2d::rules::Boss::unique || other.boss == d2d::rules::Boss::superunique)) continue;
+            if (!radament && other.boss != d2d::rules::Boss::none && other.boss != d2d::rules::Boss::minion) continue;
             const int reach = input.aip[4] + (radament ? 10 : 0);
             if (squared > reach * reach) continue;
             ++input.in_reach;
