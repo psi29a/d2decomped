@@ -660,14 +660,15 @@ auto ClientSession::rain_join() -> void {
     }
 
 // The level warp under the cursor and its name (cursor-units.md "The name over a unit"). The pick looks above
-// H - 0x31 and not in the half a side panel covers (FUN_00467130); a warp's LvlWarp select box holds the cursor
+// H - 0x31 and not in the half a side panel covers, nowhere with both covered (FUN_00467130: side mode 3, which
+// automap_frame keeps as `covered` with panel_side 0); a warp's LvlWarp select box holds the cursor
 // (FUN_00463ee0, World::warp_clicked's test); of two, the one nearer the player on screen (FUN_004673c0's tie,
 // squared pixels, the first kept on a tie). Its text and spot (rules::warp_label_string / warp_label_spot), the
 // text empty past kWarpLabelRange (FUN_006416d0). `hover_x` / `hover_y` the 800-wide view's, -1 none.
 auto ClientSession::warp_under_cursor(int hover_x, int hover_y, float view_x, float view_y) const -> WarpLabel {
     WarpLabel label;
     const int side = automap.panel_side, half = int(kScreenWidth) / 2;
-    if (!level || hover_x < 0 || hover_y < 0 || hover_y > int(kScreenHeight) - 0x31 || side == 3 || (side == 1 && hover_x >= half) || (side == 2 && hover_x < half))
+    if (!level || hover_x < 0 || hover_y < 0 || hover_y > int(kScreenHeight) - 0x31 || automap.covered || (side == 1 && hover_x >= half) || (side == 2 && hover_x < half))
         return label;
     const float iso_u = float(hover_x - half) / (kIsoW / 2), iso_v = float(hover_y - kViewY) / (kIsoH / 2);
     const float at_x = view_x + (iso_u + iso_v) / 2, at_y = view_y + (iso_v - iso_u) / 2;
