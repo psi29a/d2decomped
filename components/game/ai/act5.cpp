@@ -105,7 +105,7 @@ struct Act5Ai : ThinkCtx {
     void putrid_defiler() {
         kin = first_near([&](const Monster& host) {
             return &host != &monster && impregnable(game_data, host)
-                && d2d::rules::near_distance(subtile(host.unit.x) - x, subtile(host.unit.y) - y, game_data.monsters.types[std::size_t(host.type)].size) <= 25;
+                && d2d::rules::near_distance(subtile(host.unit.x) - x, subtile(host.unit.y) - y, type_info.size) <= 25;
         });
         input.defile = kin >= 0;
         if (kin >= 0) {
