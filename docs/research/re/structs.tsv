@@ -17,6 +17,9 @@ ai_control	0x2c	u32	owner_id	owner unit id	docs/research/re/ai-control.md:81
 ai_control	0x30	u32	owner_type	owner unit type	docs/research/re/ai-control.md:81
 ai_control	0x34	ptr	minions	first minion ID node	docs/research/re/ai-control.md:60
 ai_control	0x38	ptr	preset_record	optional record released at teardown	docs/research/re/ai-control.md:60
+ai_leash_ctx	0x00	ptr	best_unit	closest matching living enemy unit with clear line (FUN_005dccc0)	tools/emu/ai_core_filters.py:1
+ai_leash_ctx	0x04	u32	best_dist	closest near_distance seen so far (FUN_005dccc0)	tools/emu/ai_core_filters.py:1
+ai_leash_ctx	0x08	ptr	skip_unit	current blocked target skipped by FUN_005dccc0	tools/emu/ai_core_filters.py:1
 ai_search_mode3	0x00	ptr	best_unit	closest matching living enemy unit (FUN_005dc870)	tools/emu/act5_search_filters.py:1
 ai_search_mode3	0x04	u32	best_dist	closest near_distance seen so far	tools/emu/act5_search_filters.py:1
 ai_search_mode3	0x08	u32	count	number of matching units within limit	tools/emu/act5_search_filters.py:1
@@ -139,6 +142,7 @@ monster_data	0x28	ptr	ai_control	AI control pointer	docs/research/re/ai-control.
 monster_data	0x30	ptr	state_gate	pointer passed to FUN_00572dc0	docs/research/re/ai-control.md:185
 monstats_spawn	0x02	u16	base_id	MonStats BaseId row index (FUN_00463860)	tools/emu/act5_search_filters.py:1
 monstats_spawn	0x18	u16	monstats2	MonStats2 row index (FUN_00451fe0)	tools/emu/act5_search_filters.py:1
+monstats_spawn	0x4e	u8	threat	MonStats threat byte (FUN_005dc920)	tools/emu/ai_core_filters.py:1
 monstats_spawn	0x56	u16	count	spawn count for normal difficulty	docs/research/re/ai-control.md:37
 monstats_spawn	0x5c	u16	range	activation range for normal difficulty	docs/research/re/ai-control.md:38
 monstats_spawn	0x62	u16	delay	spawn delay for normal difficulty	docs/research/re/ai-control.md:43
