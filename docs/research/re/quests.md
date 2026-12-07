@@ -107,6 +107,62 @@ gossip line; `rules::DenQuest` itself is unaffected.
   | +0xd4 | `LAB_00590690` | a player joins |
   | +0xec | `FUN_005905b0` | the NPC has a quest ("!") |
 
+## Leaves: +0xc8 (`FUN_00543bd0`)
+
+A player leaving runs `FUN_00543bd0` (from `FUN_00539da0`, the client's
+removal, at 0x53a088): each quest item they carry goes to its record's
++0xc4, then `FUN_005438e0(1, 0)` with event 10 (0x543c9b: 0xa0 + 10 * 4)
+calls every record's +0xc8.
+With its first argument 1 the record's +0xa (open) isn't tested; with the
+second 0 neither is its act. ECX is the record, EDX an event whose +0xc
+is the leaving unit (its id at +0xc, -1 for none). Most hooks drop that
+id from a list (`FUN_00545240`). "If done" is `FUN_00545530`: the record's
++0x1c list, only when the player's word (record +0xe0) has bits 1 and 0
+both set (`FUN_0065c310` answers 0 or 1) and the list isn't empty.
+
+Each init in the table at `0x731510` stores its hook as an immediate
+(`mov [reg+0xc8], imm`, found by searching every such store). In init-table
+order:
+
+| record | init | hook | does |
+|---|---|---|---|
+| 1 Den of Evil | `FUN_00590720` | `LAB_005901f0` | +0x1c, data +0 |
+| 2 Burial Grounds | `FUN_00591210` | `LAB_00590c10` | +0x1c |
+| 3 Tools of the Trade | `FUN_00591f70` | `LAB_00591a60` | data +0x14 |
+| 4 Search for Cain | `FUN_005971b0` | `LAB_00592cf0` | if done; data +0xb4, +0x138 |
+| 5 Forgotten Tower | `FUN_00595920` | `LAB_00594bb0` | data +0x8c; data +0x34 (count +0x64) and data +0 (count +0x30), the same swap-in code inline |
+| 6 Andariel | `FUN_005965a0` (her death, 0x5967d1) | `LAB_005961c0` | if done; data +0, +0x84, +0x108 |
+| 7 Act 2 opening | `FUN_00598810` | `LAB_005987b0` | data +0 |
+| 8 Radament | `FUN_00599340` | `LAB_00598980` | if done |
+| 9 Horadric Staff | `FUN_0059eb00` | `LAB_00599a10` | if done |
+| 0xa Tainted Sun | `FUN_0059eea0` | `LAB_00599fb0` | if done; data +0x14 |
+| 0xb Arcane Sanctuary | `FUN_0059f2a0` | `LAB_0059ad40` | if done |
+| 0xc Summoner | `FUN_0059c280` | `LAB_0059bf70` | if done |
+| 0xd Seven Tombs | `FUN_0059d5b0` | `LAB_0059c6b0` | if done |
+| 0xf Lam Esen | `FUN_005b7e90` | `LAB_005b7610` | if done (not data +0x1c) |
+| 0x10 Khalim's Will | `FUN_005bda30` | `LAB_005b7fe0` | nothing (`ret`) |
+| 0x12 Golden Bird | `FUN_005baa70` | `LAB_005ba990` | if done |
+| 0x13 Blackened Temple | `FUN_005bbeb0` | `LAB_005bb400` | if done |
+| 0x14 Guardian | `FUN_005bcdc0` (again at Mephisto's death, `FUN_005bc8b0`) | `LAB_005bc710` | if done |
+| 0x16 Izual | `FUN_005b42b0` | `LAB_005b3e30` | +0x1c |
+| 0x18 Hellforge | `FUN_005b6610` | `LAB_005b6050` | +0x1c |
+| 0x1f Siege | `FUN_005876e0` | `LAB_005870d0` | +0x1c |
+| 0x20 Rescue | `FUN_00588510` | `LAB_00587f20` | +0x1c, data +0 |
+| 0x21 Prison of Ice | `FUN_0058a410` | `LAB_00589d20` | +0x1c, data +0; data +0xd8 (potions out) minus 1 when they carry `ice ` (`FUN_00558110`) |
+| 0x22 Betrayal | `FUN_0058bb20` | `LAB_0058b460` | +0x1c, data +0 |
+| 0x23 Rite of Passage | `FUN_0058ce30` | `LAB_0058c750` | +0x1c |
+| 0x24 Eve of Destruction | `FUN_0058e500` | `LAB_0058dcf0` | +0x1c, data +0 |
+
+The other inits (the openings but Act 2's, Blade `FUN_005b9850`, Terror's
+End `FUN_005b54c0`, rows 7, 15, 16, 24, 29, 30) write no +0xc8. Andariel's
+record has no hook until she dies. d2d: `World::quests_left` (setup.cpp's
+`World::leave` calls it), `rules::quest::left_rewarded`; the lists d2d
+doesn't keep (Tools' and Tainted Sun's data +0x14, Tower's data +0x8c, Act
+5's but the potions) are its ponytail. `tools/emu/quest_leave.py` runs
+each hook on game.exe, one list filled at a time, for every pair of bits 0
+and 1, with and without the potion; `tests/game/test_quest_leave.cpp` plays
+each row whose list d2d keeps through `World::leave`.
+
 ## Joins: +0xd4 and +0xd8 (`FUN_00546270`)
 
 `FUN_00546270(game, player, fresh)` runs as a player comes into the game:

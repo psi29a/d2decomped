@@ -54,6 +54,9 @@ struct Players {
     void remove(int player);
     void clear() { count = 0; }
 };
+// Many quests' leave hook (FUN_00545530): the leaver out of `rewarded` (the
+// record's +0x1c) only when their word `quest` has bits 1 and 0 both set.
+void left_rewarded(Players& rewarded, const QuestBits& quest_bits, int quest, int player);
 }  // namespace quest
 // Akara's reset of the stat and skill points (the Den of Evil's reward):
 // its flags are quest 41's (0 used, 1 open, 13 opened late).
@@ -203,6 +206,7 @@ struct AndyQuest {
     int after_kill_steps = 0;   // quest steps since that timer last ran
     quest::Players cain, akara, kashya;   // data +0x000 / +0x084 / +0x108: players with her death's news for them (FUN_00596260)
     quest::Players rewarded;              // rec+0x1c
+    bool leave_hook = false;              // rec+0xc8 (LAB_005961c0): set only at her death
     bool cain_pending = false;   // +0x195: Cain gave it, the log waits for the talk to close
     bool news = false;           // the log sent to each player (FUN_00544300 flag 1, FUN_00595b20) since the World last took it
 

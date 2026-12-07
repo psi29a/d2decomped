@@ -70,6 +70,13 @@ void Players::remove(int player) {
     }
 }
 
+// FUN_00545530: FUN_0065c310 answers 0 or 1, so its `== 1` on bit 1 and
+// `!= 0` on bit 0 mean both set; an empty list (+0x9c 0) is skipped, where
+// remove does nothing anyway. tools/emu/quest_packets.py runs it.
+void left_rewarded(Players& rewarded, const QuestBits& quest_bits, int quest, int player) {
+    if (bit(quest_bits, quest, 1) && bit(quest_bits, quest, 0)) rewarded.remove(player);
+}
+
 }
 }
 
