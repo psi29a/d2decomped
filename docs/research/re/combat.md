@@ -105,12 +105,18 @@ stamina (`FUN_0057aaa0`) off, under one point left none, and stuns the target
 striker by the life drain up to the physical (+8, cut to the target's life),
 the mana drain up to the target's mana and the stamina drain up to its stamina,
 capped at its max life (`FUN_006272b0`); a player target gives it whole (MonStats
-Drain scales a monster target's). Mana Burn's stats are the same 0x3e / 0x3f.
+Drain scales a monster target's). Mana Burn's stats are the same 0x3e / 0x3f,
+stored `x << 8`, so a swing's El mana drain adds to them and the record rolls
+the sum once, on the attacker's seed after its physical. A record runs whole
+before the next (`FUN_0057d4f0`): its Energy Shield charge, its strike events
+(Iron Maiden, Thorns), the heal, then its mana drain, so the next record's
+shield and heal see what that one left. A merc or pet struck heals its striker
+the same way, capped at its life.
 d2d: `rules::kElManaDrain` and its kin, `monster_blow`, `rules::drain_hit`,
-`Fight::drain_heals`. Oracle: `tools/emu/monster_drain.py` (FUN_0057c6c0 on
-made-up records), `tests/test_monster_drain.cpp`. Not modelled: a merc or pet
-struck (d2d keeps no merc mana), and Mana Burn rolled apart from an El mana
-drain where game.exe rolls the summed stats once.
+`Fight::drain_heal`, `Fight::unit_drain_heal`, `StruckBlow::mana_found`. Oracles:
+`tools/emu/monster_drain.py` (FUN_0057c6c0 on made-up records,
+`tests/test_monster_drain.cpp`), `tools/emu/mana_burn.py` (`test_mana_burn`).
+Not modelled: a merc's mana (d2d keeps none), so a merc gives no mana drain.
 
 **Life back: FUN_0057a980** (cited, decompile only). The twin of
 `FUN_0057aa00`, called by `FUN_0057c6c0` with record int 0x12 and by
