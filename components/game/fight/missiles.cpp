@@ -586,7 +586,7 @@ auto Fight::foes_within(int radius) -> std::vector<int> {
         const int origin_x = actor->player.x.subtile(), origin_y = actor->player.y.subtile();
         for (std::size_t i = 0; i < monsters.size(); ++i)
             if (monsters[i].targetable() && d2d::rules::area_reach(monsters[i].unit.x.subtile() - origin_x, monsters[i].unit.y.subtile() - origin_y, radius)
-                && filter_takes(0xa783, monsters[i], actor->player.x, actor->player.y))   // FUN_0056bd10's walk: flags 3 | 0xa783 (enemies, a clear line, no town)
+                && filter_takes(0xa783, monsters[i], actor->player.x, actor->player.y, monsters[i].align == 2))   // FUN_0056bd10's walk: flags 3 | 0xa783 (enemies, a clear line, no town)
                 nearby.push_back(int(i));
         return nearby;
     }
@@ -1637,15 +1637,20 @@ auto Fight::ring(const GameData::MissileInfo& sub, const d2d::rules::Skill& skil
 // (FUN_00554200; a pet's or the merc's owner stands for it), whole subtiles off the missile's within the
 // radius; after the monsters here, as the pets' aura pulse.
 auto Fight::area(Missile& missile, float x, float y, int radius, std::uint32_t now_ms, int freeze, bool one_roll) -> void {
-        d2d::rules::MissileRoll roll;
-        for (std::size_t j = 0; j < monsters.size(); ++j)
-            if (monsters[j].targetable() && std::hypot(monsters[j].unit.x - x, monsters[j].unit.y - y) * 5 <= float(std::max(radius, 1))) strike(missile, j, now_ms, freeze, one_roll ? &roll : nullptr, false);
-        if (missile.row || !missile.info) return;
+        const auto* skill = missile.skill >= 0 ? game_data->skills.get(missile.skill) : nullptr;
+        const std::uint32_t filter = missile.info && missile.info->srv_do == 27 && skill && skill->aura_filter != 0 ? skill->aura_filter : 0x8583u;
+        const int reach = std::max(radius, 1);
         const int at_x = int(std::floor(x * 5)), at_y = int(std::floor(y * 5));
         const UnitState& owner = missile.by_merc && actor->merc ? actor->merc->unit : actor->player;
+        d2d::rules::MissileRoll roll;
+        for (std::size_t j = 0; j < monsters.size(); ++j)
+            if (monsters[j].targetable() && d2d::rules::area_reach(monsters[j].unit.x.subtile() - at_x, monsters[j].unit.y.subtile() - at_y, reach)
+                && filter_takes(filter, monsters[j], owner.x, owner.y, monsters[j].align == 2))
+                strike(missile, j, now_ms, freeze, one_roll ? &roll : nullptr, false);
+        if (missile.row || !missile.info) return;
         for (Hero* other : heroes)
-            if (may_strike(*other) && d2d::rules::area_reach(other->player.x.subtile() - at_x, other->player.y.subtile() - at_y, std::max(radius, 1))
-                && player_takes(0x8583, other->player.x, other->player.y, false, false, owner.x, owner.y))
+            if (may_strike(*other) && d2d::rules::area_reach(other->player.x.subtile() - at_x, other->player.y.subtile() - at_y, reach)
+                && player_takes(filter, other->player.x, other->player.y, false, false, owner.x, owner.y))
                 missile_on_player(missile, *other, now_ms, freeze, one_roll ? &roll : nullptr, false);
     }
 
@@ -1783,12 +1788,14 @@ auto Fight::burst(Missile& missile, std::uint32_t now_ms, int struck) -> void {
                     units.reserve(monsters.size());
                     for (const auto& monster : monsters) units.push_back({ room_of(*level, monster.unit.x, monster.unit.y), monster.targetable(), monster.unit.room_stamp });
                 }
+                const int origin_x = int(std::floor(missile.x * 5)), origin_y = int(std::floor(missile.y * 5));
                 const std::uint32_t filter = skill->aura_filter != 0 ? skill->aura_filter : 0xa783;
                 for (const int index : d2d::rules::room_order(units, rooms)) {
                     if (count <= 0) break;
                     const auto& monster = monsters[std::size_t(index)];
-                    if (std::hypot(monster.unit.x - missile.x, monster.unit.y - missile.y) * 5 <= float(burst_radius)
-                        && filter_takes(filter, monster, from.x, from.y) && !game_data->monsters.types[std::size_t(monster.type)].no_aura) {
+                    if (d2d::rules::area_reach(monster.unit.x.subtile() - origin_x, monster.unit.y.subtile() - origin_y, burst_radius)
+                        && filter_takes(filter, monster, from.x, from.y, monster.align == 2)
+                        && !game_data->monsters.types[std::size_t(monster.type)].no_aura) {
                         sub_at(missile.x, missile.y, monster.unit.x - missile.x, monster.unit.y - missile.y);
                         --count;
                     }
@@ -2070,8 +2077,9 @@ auto Fight::in_aura(const Monster& monster) -> bool {
         const auto* skill = game_data->skills.get(actor->aura);
         if (!skill || !skill->aura) return false;
         const int radius = d2d::rules::eval_calc(game_data->skills, skill->aurarange, calc_env(), skill->id, skill_level ? skill_level(actor->aura) : 1);
-        return std::hypot(monster.unit.x - actor->player.x, monster.unit.y - actor->player.y) * 5 <= float(radius)
-            && aura_takes(*skill, monster, actor->player.x, actor->player.y);
+        return radius > 0
+            && d2d::rules::area_reach(monster.unit.x.subtile() - actor->player.x.subtile(), monster.unit.y.subtile() - actor->player.y.subtile(), radius)
+            && aura_takes(*skill, monster, actor->player.x, actor->player.y, monster.align == 2);
     }
 
 // Monster i as the player's blows see it: an enemy aura's aurastats
