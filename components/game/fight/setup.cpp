@@ -385,12 +385,14 @@ auto Fight::drink_state(const GameData::StateSpell& spell, std::uint32_t now_ms)
         if (end_player_states([&](std::string_view name) { return cstate_of(spell, name); })) update_fighters(now_ms);
         std::erase_if(actor->potion_states, [&](const PotionState& state) { return now_ms >= state.until; });
         auto& stats = actor->character.stats;
-        const d2d::rules::CalcEnv env{ nullptr, nullptr, [&](int id) {
-                                           const bool own = id >= kLife && id <= kMaxStamina;   // their totals: gear in already
-                                           const std::int64_t gear = !own && id >= 0 && std::size_t(id) < actor->psum.size() ? actor->psum[std::size_t(id)] : 0;
-                                           return int(stats.get(id) + gear);
-                                       },
-                                       int(stats.get(kLevel)), &actor->seed };
+        d2d::rules::CalcEnv env{ nullptr, nullptr, [&](int id) {
+                                     const bool own = id >= kLife && id <= kMaxStamina;   // their totals: gear in already
+                                     const std::int64_t gear = !own && id >= 0 && std::size_t(id) < actor->psum.size() ? actor->psum[std::size_t(id)] : 0;
+                                     return int(stats.get(id) + gear);
+                                 },
+                                 int(stats.get(kLevel)), &actor->seed };
+        env.base_stat = [&](int id) { return int(stats.get(id)); };
+        env.attack_rating = [&] { return actor->player_combat.attack_rating; };
         for (const auto& [id, value] : put_drink_state(actor->potion_states, spell, env, now_ms))
             if (id == kStaminaRecoveryBonus && value > 0 && stats.values[kStamina] < stats.values[kMaxStamina])
                 stats.values[kStamina] = stats.values[kMaxStamina] + 0x100;
@@ -415,11 +417,11 @@ auto Fight::merc_drink_state(const GameData::StateSpell& spell, std::uint32_t no
         auto sum = merc_gear().sum;
         merc_state_stats(sum);
         const auto& merc = actor->merc_st;
-        const d2d::rules::CalcEnv env{ nullptr, nullptr, [&](int id) {
-                                           const std::int64_t base = id == kLevel ? merc.level : id == kStr ? merc.str : id == kDex ? merc.dex : 0;
-                                           return int(base + (id >= 0 && std::size_t(id) < sum.size() ? sum[std::size_t(id)] : 0));
-                                       },
-                                       merc.level, actor->merc ? &actor->merc->seed : &rng };
+        const auto base = [&](int id) -> std::int64_t { return id == kLevel ? merc.level : id == kStr ? merc.str : id == kDex ? merc.dex : 0; };
+        d2d::rules::CalcEnv env{ nullptr, nullptr, [&](int id) { return int(base(id) + (id >= 0 && std::size_t(id) < sum.size() ? sum[std::size_t(id)] : 0)); },
+                                 merc.level, actor->merc ? &actor->merc->seed : &rng };
+        env.base_stat = [&](int id) { return int(base(id)); };
+        env.attack_rating = [&] { return merc_fighter().attack_rating; };
         static_cast<void>(put_drink_state(actor->merc_potion_states, spell, env, now_ms));   // a merc has no stamina to fill
     }
 

@@ -967,6 +967,17 @@ std::vector<std::pair<int, int>> summon_resist(int value, int absorb_fire, int a
 
 namespace {
 
+// stat(id, suffix), a skill's calc's (FUN_00643770) and an item's (FUN_00627bb0) alike: stat 0x13 the
+// attack rating (FUN_00622560); suffix 1 (a skill's .base, an item's .accr) the unit's stat list's own
+// array (FUN_006253b0 -> FUN_00624ed0: +0x24); else the whole (FUN_00625500 / FUN_00625480 ->
+// FUN_00624f60: +0x48 on an extended list). An id past ItemStatCost's rows is 0 (the caller's lookup).
+int calc_stat(const CalcEnv& env, int stat, int suffix) {
+    constexpr int kToHitStat = 0x13;
+    if (stat == kToHitStat) return env.attack_rating ? env.attack_rating() : 0;
+    if (suffix == 1) return env.base_stat ? env.base_stat(stat) : 0;
+    return env.stat ? env.stat(stat) : 0;
+}
+
 // The VM (FUN_006c0bc0) over a compiled calc. With no skill row (an item's
 // calc, FUN_00627c20) every operand is 0 (LAB_00627b40).
 int run_calc(const SkillTables& skill_tables, const Calc& calc, const CalcEnv& env, const Skill* skill_row, int skill, int lvl, int depth) {
@@ -991,7 +1002,7 @@ int run_calc(const SkillTables& skill_tables, const Calc& calc, const CalcEnv& e
                         stack.push_back(other && right != 41 ? calc_operand(skill_tables, *other, env, level, right, depth + 1) : level);
                         break;
                     }
-                    case kCalcStat: stack.push_back(env.stat ? env.stat(left) : 0); break;
+                    case kCalcStat: stack.push_back(calc_stat(env, left, right)); break;
                     case kCalcMissile: stack.push_back(env.missile ? env.missile(skill, left, right, lvl) : 0); break;
                     case kCalcSkillLevel: {            // sklvl(id, at, operand), FUN_00646c60: that skill's operand at this one's `at`
                         const Skill* other = skill_tables.get(left);
@@ -1042,10 +1053,8 @@ int eval_calc(const SkillTables& skill_tables, const Calc& calc, const CalcEnv& 
 
 // FUN_00627c20 runs the calc with LAB_00627b40 (every operand 0) and the
 // functions at 0x74463c: min, max, rand (lo, plus FUN_0045c3e0 of hi - lo
-// + 1 on the unit's seed when hi is above lo) and stat (the unit's: .accr
-// FUN_006253b0, .mod FUN_00625500, else FUN_00625480; stat 0x13
-// FUN_00622560). A misc.txt calc has no skill.
-// ponytail: stat()'s .accr / .mod / base all read env.stat, d2d's one stat.
+// + 1 on the unit's seed when hi is above lo) and stat (calc_stat). A
+// misc.txt calc has no skill.
 int eval_item_calc(const SkillTables& skill_tables, const Calc& calc, const CalcEnv& env) {
     return run_calc(skill_tables, calc, env, nullptr, -1, 0, 0);
 }

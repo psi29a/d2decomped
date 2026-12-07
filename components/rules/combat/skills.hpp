@@ -466,7 +466,7 @@ int mana_paid(const Skill& skill, int lvl, std::int64_t mana);
 struct CalcEnv {
     std::function<int(int skill)> base_level;   // blvl: points in the skill
     std::function<int(int skill)> level;        // lvl: with item bonuses
-    std::function<int(int stat)> stat;          // stat('x'.accr)
+    std::function<int(int stat)> stat;          // stat('x'): the unit's whole value
     int clvl = 1;                               // ulvl
     Rng* rng = nullptr;                         // rand()
     // The SkillDesc missiles' operands (m1en..m3rn, m1eo..me3y; codes 26..37,
@@ -475,6 +475,11 @@ struct CalcEnv {
     // miss('row'.operand): a misscalc.txt operand of a Missiles.txt row at
     // the calc's level (FUN_00643740 -> FUN_0064b340), GameData's too.
     std::function<int(int skill, int missile, int code, int lvl)> missile;
+    // stat('x'.base) in a skill's calc, stat('x'.accr) in an item's: the unit's own stats, without its
+    // items' or states'. Unset: 0.
+    std::function<int(int stat)> base_stat;
+    // stat('tohit') in either: the unit's attack rating, not the stat. Unset: 0.
+    std::function<int()> attack_rating;
 };
 
 // An item's calc (compiled with CalcNames::items) on the unit using it:
