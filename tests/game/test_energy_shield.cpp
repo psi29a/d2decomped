@@ -256,6 +256,35 @@ int main() try {
                         assert((life >> 8) == (want.life >> 8) && mana_left == want.mana);
                         ++cases;
                     }
+    // Two records, the first with a 40-point mana drain: FUN_0057c6c0 runs a record whole before the next, so the first
+    // record's shield charge, then its drain, then the second's charge on what is left (the drain finds the first's left).
+    {
+        Foe foe = fight.player_foe(now);
+        foe.fighter.dr_pct = 0; foe.fighter.dr_flat = 0; foe.fighter.mdr = 0;
+        for (auto& resistance : foe.fighter.res) resistance = 0;
+        rules::MonStats attacker;
+        attacker.level = 1;
+        for (auto& element_row : attacker.elements) element_row.type = -1;
+        rules::Rng rng(12345);
+        attacker.a1_min = attacker.a1_max = 20;
+        foe.take(rules::monster_blow(foe.fighter, 1, rules::Motion::running, attacker, false, rng, false, true, true), 500);
+        foe.blows.back().mana_drain_fine = 40 << 8;
+        foe.mana_burn += 40 << 8;
+        attacker.a1_min = attacker.a1_max = 80;
+        foe.take(rules::monster_blow(foe.fighter, 1, rules::Motion::running, attacker, false, rng, false, true, true), 501);
+        hero.self_states = states;
+        hero.absorb_pool = 0; hero.absorb_skill = -1;
+        hero.self_states.push_back({ es_id, 40, ~0u });
+        hero.character.stats.values[d2d::d2s::kMana] = std::int64_t{ 100 } << 8;
+        const int pct = fight.calc(*es_skill, es_skill->calc[0], 40), per16 = std::max(fight.calc(*es_skill, es_skill->calc[1], 40), 1);
+        (void)fight.absorb(foe, now);
+        const std::int64_t found = expected(0, 0, 20, pct, per16, std::int64_t{ 100 } << 8).mana;
+        std::int64_t second = found - (40 << 8);
+        if (second < 0x100) second = 0;
+        assert(foe.blows[0].mana_found == found && foe.blows[1].mana_found == -1 && foe.mana_burn == 0);
+        assert(hero.character.stats.values[d2d::d2s::kMana] == expected(0, 0, 80, pct, per16, second).mana);
+    }
+
     // Bone Armor and Energy Shield together: the state cast later takes from the record first (FUN_005c0ad0, 0x5c0ad0, puts
     // its event node at the head of the unit's list; a re-cast, FUN_005c9480 / FUN_005c9c10, re-registers it there).
     {
