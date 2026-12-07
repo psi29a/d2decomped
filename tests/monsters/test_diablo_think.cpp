@@ -10,6 +10,7 @@
 
 #include <monsters.hpp>
 #include <rules.hpp>
+#include <think_scratch.hpp>
 #include <thinks.hpp>
 #include <thinks/thinker.hpp>
 
@@ -29,7 +30,7 @@ int main() try {
     for (const auto& [diff, sbonus, expect_prison] : { std::tuple{ 1, 3, false }, std::tuple{ 2, 0, true } }) {
         bool saw_prison = false;
         for (std::uint32_t seed = 1; seed <= 400; ++seed) {
-            int state = 0, state2 = 0, state3 = 0, pace = 0;
+            ThinkScratch scratch;
             ThinkIn input{};
             input.difficulty = diff;
             input.target = true;
@@ -49,10 +50,7 @@ int main() try {
             input.skill = { true, true, true };
             input.skill45 = { true, true };
             input.skill678 = { true, true, false };
-            input.state = &state;
-            input.state2 = &state2;
-            input.state3 = &state3;
-            input.pace = &pace;
+            scratch.point(input);
             Rng rng{ seed };
             const Think act = mon_think("Diablo", input, rng, never);
             if (act.act == MonAct::skill && act.n == 6) saw_prison = true;
@@ -62,7 +60,8 @@ int main() try {
 
     // 2a. Pending Skill1 (state == 5) with no target passes ThinkUnit::none.
     {
-        int state = 5, state2 = 0, state3 = 0, pace = 0;
+        ThinkScratch scratch;
+        scratch.state = 5;
         ThinkIn input{};
         input.target = false;
         input.has_word = true;
@@ -71,13 +70,10 @@ int main() try {
         input.word_x = 100;
         input.word_y = 100;
         input.skill = { true, false, false };
-        input.state = &state;
-        input.state2 = &state2;
-        input.state3 = &state3;
-        input.pace = &pace;
+        scratch.point(input);
         Rng rng{ 1 };
         const Think act = mon_think("Diablo", input, rng, never);
-        assert(act.act == MonAct::skill && act.n == 0 && act.unit == ThinkUnit::none && state == 5);
+        assert(act.act == MonAct::skill && act.n == 0 && act.unit == ThinkUnit::none && scratch.state == 5);
     }
 
     // 2b. No-target S4 roll (1 in 1000) passes ThinkUnit::none.
@@ -86,7 +82,7 @@ int main() try {
         for (std::uint32_t seed = 1; seed <= 5000 && !saw_s4; ++seed) {
             Rng probe{ seed };
             if (probe.next() % 1000 != 0) continue;
-            int state = 0, state2 = 0, state3 = 0, pace = 0;
+            ThinkScratch scratch;
             ThinkIn input{};
             input.target = false;
             input.has_word = true;
@@ -94,10 +90,7 @@ int main() try {
             input.self_y = 100;
             input.word_x = 100;
             input.word_y = 100;
-            input.state = &state;
-            input.state2 = &state2;
-            input.state3 = &state3;
-            input.pace = &pace;
+            scratch.point(input);
             Rng rng{ seed };
             const Think act = mon_think("Diablo", input, rng, never);
             assert(act.act == MonAct::s4 && act.unit == ThinkUnit::none);
@@ -110,7 +103,7 @@ int main() try {
     {
         bool saw_portal = false;
         for (std::uint32_t seed = 1; seed <= 500 && !saw_portal; ++seed) {
-            int state = 0, state2 = 0, state3 = 0, pace = 0;
+            ThinkScratch scratch;
             ThinkIn input{};
             input.target = true;
             input.target_player = true;
@@ -133,10 +126,7 @@ int main() try {
             input.skill = { false, false, false };
             input.skill45 = { false, false };
             input.skill678 = { false, true, false };
-            input.state = &state;
-            input.state2 = &state2;
-            input.state3 = &state3;
-            input.pace = &pace;
+            scratch.point(input);
             Rng rng{ seed };
             const Think act = mon_think("Diablo", input, rng, never);
             if (act.act == MonAct::skill && act.n == 6) {
