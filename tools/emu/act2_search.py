@@ -80,8 +80,9 @@ CASES = (
 def make_unit(e: emu.Emu, unit_id: int, mon_class: int, mode: int, flags: int, x: int, y: int) -> int:
     unit = e.alloc(0x100)
     path = e.alloc(0x40)
-    w16(e, path + 2, x)
-    w16(e, path + 6, y)
+    p = e.view("path", path)
+    p.x = x
+    p.y = y
     u = e.view("unit", unit)
     u.type = 1
     u["class"] = mon_class
@@ -99,8 +100,9 @@ def run_case(spec: CaseSpec) -> tuple[int, int, int]:
     ms_count = 0x100
     monstats = e.alloc(ms_count * 0x1A8)
     e.w32(0x744304, sgpt)
-    e.w32(sgpt + 0xA78, monstats)
-    e.w32(sgpt + 0xA80, ms_count)
+    tables = e.view("data_tables", sgpt)
+    tables.monstats = monstats
+    tables.spawn_class_count = ms_count
 
     searcher_class = 0x10
     cand_class = 0x11 if spec.cand_same_base else 0x12
@@ -121,7 +123,7 @@ def run_case(spec: CaseSpec) -> tuple[int, int, int]:
     cand = make_unit(e, 2, cand_class, spec.cand_mode, cand_flags, 55, 50)
 
     cand_data = e.alloc(0x40)
-    w16(e, cand_data + 0x16, 0x08 if spec.cand_boss else 0x00)
+    e.view("monster_data", cand_data).flags = 0x08 if spec.cand_boss else 0x00
     e.view("unit", cand).data = cand_data
 
     aligns = {searcher: spec.searcher_align, cand: spec.cand_align}
