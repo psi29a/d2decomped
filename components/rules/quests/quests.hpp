@@ -113,6 +113,8 @@ struct DenQuest {
     // A monster died at `player`'s hand (FUN_00590260: added to the list
     // unless there).
     void took_part(int player) { if (state < 4 && active) participants.add(player); }
+    // `player` left the game: out of the list (LAB_005901f0).
+    void left(int player) { participants.remove(player); }
     // A monster died; `remaining` are the Den's left (level +0x2cc - +0x2d0)
     // (FUN_00590260, at each death). 0: cleared (each player's credit
     // follows). Only once `all_up`, every populatable Den room populated (its

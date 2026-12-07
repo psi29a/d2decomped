@@ -427,6 +427,13 @@ auto World::leave(int id) -> std::string {
         // FUN_00555600 -> FUN_005407a0: out of their party; FUN_005349d0 -> FUN_0055b790: every
         // player's node toward them goes (FUN_0055b1e0), then their own.
         party_remove(**found);
+        // The quest records' leave hooks (+0xc8). The Den's, LAB_005901f0, drops the
+        // unit id from the record's +0x1c list (FUN_00545240 at 0x59020a; d2d's Den
+        // keeps none) and from its participants (0x590220 / 0x59022a), so a rejoin
+        // under a new id doesn't fill the 32-id list with ids no longer in the game.
+        // ponytail: the other quests' +0xc8 hooks (LAB_00590c10's +0x1c list, a1q5's
+        // LAB_00594bb0 ...) aren't run; their lists keep a leaver's id.
+        den.left(id);
         each_player_anywhere([&](Player& other) { other.relations.remove(other.id, id); });
         (*found)->relations = {};
         if (found == players.begin()) {
