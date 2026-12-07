@@ -667,7 +667,11 @@ auto Fight::auras_of(const Hero& from, float x, float y, bool enemy, const AuraF
             const bool kind = enemy ? skill && skill->aura && (skill->srvdofunc == ServerDoFunction::kEnemyAura || skill->srvdofunc == ServerDoFunction::kHolyFreeze)
                                     : skill && skill->srvdofunc == ServerDoFunction::kFriendlyAura;
             if (!kind || lvl < 1) return;
-            if (std::hypot(from_x - x, from_y - y) * 5 > float(d2d::rules::eval_calc(game_data->skills, skill->aurarange, env, skill->id, lvl))) return;
+            const int radius = d2d::rules::eval_calc(game_data->skills, skill->aurarange, env, skill->id, lvl);
+            const int target_x = int(std::floor(x * 5)), target_y = int(std::floor(y * 5));
+            const int origin_x = int(std::floor(from_x * 5)), origin_y = int(std::floor(from_y * 5));
+            if (enemy ? (radius <= 0 || !d2d::rules::area_reach(target_x - origin_x, target_y - origin_y, radius))
+                      : std::hypot(from_x - x, from_y - y) * 5 > float(radius)) return;
             if (!takes(*skill, from_x, from_y)) return;
             out.push_back({ skill, lvl, std::move(env) });
         };

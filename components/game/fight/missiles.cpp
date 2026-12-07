@@ -1103,7 +1103,7 @@ auto Fight::missile_tick(std::uint32_t now_ms) -> void {
             // 27 (FUN_005afa30, Tornado): every Param1 (else calc4) frames its
             // damage within Param2 (else aurarange) subtiles.
             if (missile_info.srv_do == 27 && age % std::max(missile_info.param1 > 0 ? missile_info.param1 : calc(*skill, skill->calc[3], missile.level), 1) == 0)
-                area(missile, missile.x, missile.y, missile_info.param2 > 0 ? missile_info.param2 : calc(*skill, skill->aurarange, missile.level), now_ms);
+                area(missile, missile.x, missile.y, missile_info.param2 > 0 ? missile_info.param2 : std::max(calc(*skill, skill->aurarange, missile.level), 1), now_ms);
             // 28 (FUN_005afb80, Volcano): every Param1 (else calc4) frames
             // SubMissile1 thrown at a point within Param2 (else aurarange),
             // between frames Param3 and Param4 (both out) of its age: FUN_0064a3b0 is its
@@ -1637,19 +1637,19 @@ auto Fight::ring(const GameData::MissileInfo& sub, const d2d::rules::Skill& skil
 // (FUN_00554200; a pet's or the merc's owner stands for it), whole subtiles off the missile's within the
 // radius; after the monsters here, as the pets' aura pulse.
 auto Fight::area(Missile& missile, float x, float y, int radius, std::uint32_t now_ms, int freeze, bool one_roll) -> void {
+        if (radius <= 0) return;
         const auto* skill = missile.skill >= 0 ? game_data->skills.get(missile.skill) : nullptr;
         const std::uint32_t filter = missile.info && missile.info->srv_do == 27 && skill && skill->aura_filter != 0 ? skill->aura_filter : 0x8583u;
-        const int reach = std::max(radius, 1);
         const int at_x = int(std::floor(x * 5)), at_y = int(std::floor(y * 5));
         const UnitState& owner = missile.by_merc && actor->merc ? actor->merc->unit : actor->player;
         d2d::rules::MissileRoll roll;
         for (std::size_t j = 0; j < monsters.size(); ++j)
-            if (monsters[j].targetable() && d2d::rules::area_reach(monsters[j].unit.x.subtile() - at_x, monsters[j].unit.y.subtile() - at_y, reach)
+            if (monsters[j].targetable() && d2d::rules::area_reach(monsters[j].unit.x.subtile() - at_x, monsters[j].unit.y.subtile() - at_y, radius)
                 && filter_takes(filter, monsters[j], owner.x, owner.y, monsters[j].align == 2))
                 strike(missile, j, now_ms, freeze, one_roll ? &roll : nullptr, false);
         if (missile.row || !missile.info) return;
         for (Hero* other : heroes)
-            if (may_strike(*other) && d2d::rules::area_reach(other->player.x.subtile() - at_x, other->player.y.subtile() - at_y, reach)
+            if (may_strike(*other) && d2d::rules::area_reach(other->player.x.subtile() - at_x, other->player.y.subtile() - at_y, radius)
                 && player_takes(filter, other->player.x, other->player.y, false, false, owner.x, owner.y))
                 missile_on_player(missile, *other, now_ms, freeze, one_roll ? &roll : nullptr, false);
     }

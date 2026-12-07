@@ -28,6 +28,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <exception>
+#include <iterator>
 #include <string>
 #include <utility>
 
@@ -132,8 +133,8 @@ void setup_data(d2d::test::TestData& test) {
     auto& fire_ball = test.skill(47, "Fire Ball");
     fire_ball.aura_filter = 0;
     fire_ball.etype = 0;
-    fire_ball.emin = 100;
-    fire_ball.emax = 100;
+    fire_ball.emin = 80;
+    fire_ball.emax = 120;
     fire_ball.hitshift = 8;
 
     auto& tornado = test.skill(245, "Tornado");
@@ -167,10 +168,12 @@ void setup_data(d2d::test::TestData& test) {
 
     auto& conviction = test.skill(123, "Conviction");
     conviction.aura = true;
+    conviction.srvdofunc = d2d::rules::ServerDoFunction::kEnemyAura;
     conviction.aura_filter = 0xA583u;
 
     auto& might = test.skill(98, "Might");
     might.aura = true;
+    might.srvdofunc = d2d::rules::ServerDoFunction::kFriendlyAura;
     might.aura_filter = 0x12003u;
 
     GameData::MissileInfo ball_info;
@@ -179,8 +182,8 @@ void setup_data(d2d::test::TestData& test) {
     ball_info.skill = "Fire Ball";
     ball_info.hit_func = 1;
     ball_info.etype = 0;
-    ball_info.emin = 100;
-    ball_info.emax = 100;
+    ball_info.emin = 80;
+    ball_info.emax = 120;
     ball_info.hitshift = 8;
     test.data.missiles.emplace(ball_info.name, ball_info);
 
@@ -252,7 +255,7 @@ int main() try {
         actor.player.y = subtile_center(row.cy);
         actor.aura = -1;
 
-        if (row.aurafilter == 0u && row.radius > 0) {
+        if (row.aurafilter == 0u) {
             populate_targets(fight, level, row);
             auto& ball = test.data.missiles.at("fireball");
             Missile missile{ &ball, subtile_center(row.cx), subtile_center(row.cy), 0, 0, 0, 1000, 2000, {} };
@@ -279,6 +282,29 @@ int main() try {
             fight.area(missile, subtile_center(row.cx), subtile_center(row.cy), row.radius, 1000);
             const std::uint32_t area_got = mask_by_id_damage(fight, row, kStartLifePoints * 256);
             assert(area_got == row.want_hit_mask);
+
+            // Synthetic Tornado check distinguishing skill->aura_filter (0x8783 clear line) from 0x8583 fallback.
+            {
+                Level los_level = make_level(d2d::rules::level_ids::kBloodMoor);
+                world.level = &los_level;
+                fight.enter(&los_level);
+                fight.monsters.clear();
+                block_line_mid(los_level, 50, 50, 54, 50);
+                fight.monsters.push_back(make_monster(401, subtile_center(54), subtile_center(50), TargetSpec{ 4, 0, 0, 1, 1, 0, 0 }));
+                fight.monsters.push_back(make_monster(402, subtile_center(50), subtile_center(54), TargetSpec{ 0, 4, 0, 1, 1, 0, 1 }));
+                test.data.skills.rows[245].aura_filter = 0x8783u;
+                Missile los_tornado{ &tornado_info, subtile_center(50), subtile_center(50), 0, 0, 0, 1000, 2000, {} };
+                los_tornado.friendly = true;
+                los_tornado.caster = actor.id;
+                los_tornado.skill = 245;
+                los_tornado.level = 1;
+                fight.area(los_tornado, subtile_center(50), subtile_center(50), 6, 1000);
+                test.data.skills.rows[245].aura_filter = 0xA583u;
+                assert(fight.monsters[0].life_fine() == kStartLifePoints * 256);
+                assert(fight.monsters[1].life_fine() < kStartLifePoints * 256);
+                world.level = &level;
+                fight.enter(&level);
+            }
 
             // Lightning Fury (Fight::burst case 20, reverse pack order -> room order).
             populate_targets(fight, level, row, true);
@@ -360,9 +386,9 @@ int main() try {
             ++checked;
         }
     }
-    assert(checked >= 7);
+    assert(checked == std::ssize(kCases));
 
-    // 2. Integer-subtile check inside Fight::area, Fight::burst (Lightning Fury), and Fight::in_aura:
+    // 2. Integer-subtile check inside Fight::area, Fight::burst (Lightning Fury), Fight::in_aura, and Fight::enemy_auras:
     //    missile/caster near subtile (50, 50) west edge (10.02, 10.02), target at (55, 50) east edge (11.18, 10.02):
     //    float std::hypot * 5 = 5.8 > 5 (float missed), integer subtile dx = 5 <= 5 (hits).
     {
@@ -380,6 +406,7 @@ int main() try {
         Monster exact_subtile = make_monster(201, edge_far, edge_origin, TargetSpec{ 5, 0, 0, 1, 1, 0, 1 });
         fight.add_monster(std::move(exact_subtile));
         assert(fight.in_aura(fight.monsters[0]));
+        assert(fight.enemy_auras(fight.monsters[0]).size() == 1);
 
         auto& ball = test.data.missiles.at("fireball");
         Missile ball_missile{ &ball, edge_origin, edge_origin, 0, 0, 0, 1000, 2000, {} };
@@ -390,17 +417,29 @@ int main() try {
         fight.area(ball_missile, edge_origin, edge_origin, 5, 1000);
         assert(fight.monsters[0].life_fine() < kStartLifePoints * 256);
 
-        // Skipping an align == 2 ally in Fight::area does not enter strike() or advance fight.rng.
+        // Nonzero damage span advances fight.rng when entering strike() on a hostile target,
+        // so leaving fight.rng unchanged for an align == 2 ally proves strike() was skipped.
         fight.monsters.clear();
-        fight.add_monster(make_monster(202, subtile_center(51), subtile_center(50), TargetSpec{ 1, 0, 2, 1, 1, 0, 1 }));
-        const auto rng_before = fight.rng;
+        fight.monsters.push_back(make_monster(202, subtile_center(51), subtile_center(50), TargetSpec{ 1, 0, 0, 1, 1, 0, 1 }));
+        const auto hostile_rng_before = fight.rng;
+        Missile span_missile{ &ball, subtile_center(50), subtile_center(50), 0, 0, 0, 1000, 2000, {} };
+        span_missile.friendly = true;
+        span_missile.caster = actor.id;
+        span_missile.skill = 47;
+        span_missile.level = 1;
+        fight.area(span_missile, subtile_center(50), subtile_center(50), 5, 1000);
+        assert(fight.rng.low != hostile_rng_before.low || fight.rng.high != hostile_rng_before.high);
+
+        fight.monsters.clear();
+        fight.monsters.push_back(make_monster(203, subtile_center(51), subtile_center(50), TargetSpec{ 1, 0, 2, 1, 1, 0, 1 }));
+        const auto ally_rng_before = fight.rng;
         Missile ally_missile{ &ball, subtile_center(50), subtile_center(50), 0, 0, 0, 1000, 2000, {} };
         ally_missile.friendly = true;
         ally_missile.caster = actor.id;
         ally_missile.skill = 47;
         ally_missile.level = 1;
         fight.area(ally_missile, subtile_center(50), subtile_center(50), 5, 1000);
-        assert(fight.rng.low == rng_before.low && fight.rng.high == rng_before.high);
+        assert(fight.rng.low == ally_rng_before.low && fight.rng.high == ally_rng_before.high);
         assert(fight.monsters[0].struck_by == -1);
         fight.monsters.clear();
         fight.add_monster(make_monster(201, edge_far, edge_origin, TargetSpec{ 5, 0, 0, 1, 1, 0, 1 }));

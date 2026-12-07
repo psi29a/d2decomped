@@ -240,7 +240,7 @@ class Harness:
             (0x620BB0, unit_room, 1),
             (0x61AB00, lambda h: 1 if h.arg(0) == self.room_town else 0, 1),
             (0x619790, near_rooms, 3),
-            (0x56B770, lambda h: 1, 2),
+            (0x56B770, lambda h: 1, 0),
             (0x45ADF0, unit_x, 0),
             (0x45AE20, unit_y, 0),
             (0x6488C0, lambda h: self.path_coords[h.arg(0)][0], 1),
