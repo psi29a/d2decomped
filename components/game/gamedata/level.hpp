@@ -48,7 +48,7 @@
 namespace d2d::game {
 
 // A warp tile's spot, its destination and the client's click box (Level::warps).
-struct LevelWarp { float x, y; int destination; float exit_x, exit_y, unit_x, unit_y; int slot = 0, pair = 0; std::array<int, 4> select{}; };
+struct LevelWarp { float x, y; int destination; float exit_x, exit_y, unit_x, unit_y; int slot = 0, pair = 0; std::array<int, 4> select{}; int room = -1, lvl_warp = -1; bool lit = false; };
 
 // A generated level's DT1s: the headers its rooms' picks read (LvlTypes
 // files of its type by mask bit, then Blank, InvisWal, Warp) and the
@@ -111,7 +111,13 @@ struct Level {
     // FUN_0066db20); the floor pass draws groups 1 and 2 (FUN_004de730). 0: not from a room's lists.
     // pops: what a roof pop does to it (RoofPops): kPopNever (tile flag 0x100, the word's bit 28) never, kPopShown
     // (0x200, bit 26) hidden until the player stands in the zone, any other wall of the zone's roof style hides then.
-    struct Pick { std::uint8_t layer, orient; const d2d::dt1::Tile* tile; bool hidden = false; std::uint8_t cell = 0; const d2d::dt1::Tile* stamp = nullptr; bool no_fade = false; std::uint8_t frame = 0, frames = 0, group = 0, pops = 0; };
+    // warp_room / warp_id / warp_lit: on a warp record's list (drlg BuiltRoom::warp_tiles; -1 none): the room
+    // (made order), its LvlWarp id, and the lit list (hidden, flag 8, till the warp's hovered) or the normal one.
+    struct Pick { std::uint8_t layer, orient; const d2d::dt1::Tile* tile; bool hidden = false; std::uint8_t cell = 0; const d2d::dt1::Tile* stamp = nullptr; bool no_fade = false; std::uint8_t frame = 0, frames = 0, group = 0, pops = 0;
+                  std::int16_t warp_room = -1, warp_id = -1; bool warp_lit = false; };
+    // Whether a pick draws now: with its warp record lit (the cursor on that warp, FUN_0066ab90) the lit list
+    // shows and the normal one hides; else its own flag 8.
+    [[nodiscard]] static constexpr bool hidden_now(const Pick& pick, bool record_lit) noexcept { return record_lit && pick.warp_room >= 0 ? !pick.warp_lit : pick.hidden; }
     static constexpr std::uint8_t kPopNever = 1, kPopShown = 2;
     // A tile's flag 4 as the DRLG makes it (FUN_0066dc50): the DS1 word's bit 3
     // or bit 26, or the DT1 tile's material flags bit 0; FUN_004dd180 then
@@ -275,6 +281,9 @@ struct Level {
     // level (FUN_0066c220 links the k-th one to the other side's k-th back).
     // select: LvlWarp's SelectX / SelectY / SelectDX / SelectDY, the client's
     // click box in world pixels from the tile unit (World::warp_clicked).
+    // room, lvl_warp: the room that made its unit (made order) and its LvlWarp
+    // id, which name the room's warp record its tiles carry (Pick::warp_room);
+    // lit: its LvlWarp LitVersion, so the record has lit tiles to show.
     using Warp = LevelWarp;
     std::vector<Warp> warps;
     // Its rooms' preset units (drlg level_room_tiles, proven against

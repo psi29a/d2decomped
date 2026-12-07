@@ -346,6 +346,11 @@ void render_world(std::vector<std::uint8_t>& framebuffer,
     const auto popped = [&](const Level& tile_level, std::size_t off, std::size_t index, const Level::Pick& pick) {
         return pops.hidden(tile_level, std::uint32_t(off), index, pick, elapsed_ms);
     };
+    // A tile's flag 8 now: the cursor's warp shows its record's lit tiles and hides the rest of it (FUN_0066ab90).
+    const auto hidden = [](const Level& tile_level, const Level::Pick& pick) {
+        const auto& glow = g_drawn.warp_glow;
+        return Level::hidden_now(pick, glow.level == &tile_level && glow.room == pick.warp_room && glow.id == pick.warp_id);
+    };
     // Lower walls (16..19: cliff faces hanging below their cell) go first,
     // under every floor (FUN_004df480 before the floors' FUN_004ded10).
     for (int dy = -kReach; dy <= kReach; ++dy)
@@ -357,7 +362,7 @@ void render_world(std::vector<std::uint8_t>& framebuffer,
                 const auto& cell_picks = cell_level->shown()[off];
                 for (std::size_t index = 0; index < cell_picks.size(); ++index) {
                     const auto& pick = cell_picks[index];
-                    if (pick.layer == 0 && pick.orient >= 16 && !pick.hidden && !popped(*cell_level, off, index, pick))
+                    if (pick.layer == 0 && pick.orient >= 16 && !hidden(*cell_level, pick) && !popped(*cell_level, off, index, pick))
                         if (const auto* tile = game::animated_tile(cell_picks, index, elapsed_ms)) blit_cell(cell_x, cell_y, *tile, 0, &pick);
                 }
                 continue;
@@ -409,7 +414,7 @@ void render_world(std::vector<std::uint8_t>& framebuffer,
                     const auto& cell_picks = shown[listed.cell];
                     if (listed.pick >= cell_picks.size()) continue;
                     const auto& pick = cell_picks[listed.pick];
-                    if (pick.layer != 1 || pick.group != group || pick.hidden) continue;
+                    if (pick.layer != 1 || pick.group != group || hidden(*room_level, pick)) continue;
                     if (const auto* tile = game::animated_tile(cell_picks, listed.pick, elapsed_ms))
                         splash_at(cell_x, cell_y, *tile, blit_cell(cell_x, cell_y, *tile, 1, &pick));
                 }
@@ -430,7 +435,7 @@ void render_world(std::vector<std::uint8_t>& framebuffer,
                     const auto& pick = cell_picks[index];
                     // A pick a near room listed was drawn above; another room's on the same cell still draws here.
                     if (std::ranges::binary_search(room_drawn, std::tuple{ cell_level, std::uint32_t(off), std::uint16_t(index) })) continue;
-                    if (pick.layer == 1 && !pick.hidden)
+                    if (pick.layer == 1 && !hidden(*cell_level, pick))
                         if (const auto* tile = game::animated_tile(cell_picks, index, elapsed_ms)) splash(*tile, blit_cell(cell_x, cell_y, *tile, 1, &pick));
                 }
                 continue;
@@ -489,7 +494,7 @@ void render_world(std::vector<std::uint8_t>& framebuffer,
                 const auto& cell_picks = cell_level->shown()[off];
                 for (std::size_t index = 0; index < cell_picks.size(); ++index) {
                     const auto& pick = cell_picks[index];
-                    if (pick.layer == 2 && !pick.hidden)
+                    if (pick.layer == 2 && !hidden(*cell_level, pick))
                         if (const auto* tile = game::animated_tile(cell_picks, index, elapsed_ms)) blit_cell(cell_x, cell_y, *tile, 2, &pick);
                 }
                 continue;
@@ -689,7 +694,7 @@ void render_world(std::vector<std::uint8_t>& framebuffer,
                 const auto& cell_picks = cell_level->shown()[off];
                 for (std::size_t index = 0; index < cell_picks.size(); ++index) {
                     const auto& pick = cell_picks[index];
-                    if (pick.layer == 0 && pick.orient != 13 && pick.orient < 16 && !pick.hidden && !popped(*cell_level, off, index, pick))
+                    if (pick.layer == 0 && pick.orient != 13 && pick.orient < 16 && !hidden(*cell_level, pick) && !popped(*cell_level, off, index, pick))
                         if (const auto* tile = game::animated_tile(cell_picks, index, elapsed_ms))
                             draw_wall(pick.orient, *tile, wall_index++, &pick, pick.no_fade, wall_room(*cell_level, std::size_t(off), index));
                 }

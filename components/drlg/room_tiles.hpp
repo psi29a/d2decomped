@@ -108,6 +108,11 @@ struct BuiltRoom {
     // wall's style, which two slots sharing a LvlWarp id (the Kurast Sewers'
     // ways up) can't be told from the unit alone. No 0x800000 for these.
     std::vector<Warp> wall_warps;
+    // Its warp records (room +0x4c), one a LvlWarp id: `head` the normal
+    // tiles' list (+0xc, linked through PlacedTile::next), `lit` the lit
+    // ones (+0x14), drawn only while the warp is hovered (FUN_0066ab90).
+    struct WarpTiles { int id; int head = -1; std::vector<int> lit; };
+    std::vector<WarpTiles> warp_tiles;
 };
 
 namespace room_tiles_detail {

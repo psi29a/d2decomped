@@ -12,6 +12,7 @@
 #include <csignal>
 #include <cstdint>
 #include <filesystem>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -62,10 +63,17 @@ inline int g_view_width = int(kScreenWidth);
 // A tile drawn: its cell in render_world's level grid and where it came
 // from, the Level::Pick or DS1 layer cell (nullptr: all of the cell's).
 struct DrawnCell { int x, y; const void* source; };
+// The warp record lit now (the cursor's warp, FUN_00466de0 -> FUN_0061ac50): its level, room and LvlWarp id.
+struct WarpGlow { const Level* level = nullptr; int room = -1, id = -1; };
+// The warp under the cursor this frame (ClientSession::warp_under_cursor): its Level::warps index (-1 none), its
+// text (empty: too far to name), and the spot FUN_00502280 keeps it at (the 800-wide view's pixels: the box's
+// middle, its bottom). The draw sets `shown` when no unit took the cursor: the cursor has the warp.
+struct WarpLabel { int warp = -1; std::string text; int x = 0, y = 0; bool shown = false; };
 struct Drawn {
     const Level* level = nullptr;
     int panel_side = 0;                         // Automap::panel_side: a wall draws only in the other half (FUN_005130a0)
     std::vector<DrawnCell> cells;
+    WarpGlow warp_glow;                         // set by the session before the frame's draw
 };
 inline Drawn g_drawn;
 
