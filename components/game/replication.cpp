@@ -251,7 +251,7 @@ std::vector<std::uint8_t> encode_view(const GameData& game_data, const View& vie
     // What happened: events and sounds (never repeated).
     out.u16(int(view.events.size()));
     for (const auto& event : view.events) {
-        if (const auto* level_changed = std::get_if<ev::LevelChanged>(&event)) out.u8(0).i32(level_changed->from ? level_changed->from->id : -1).u8(int(level_changed->keep_map) | int(level_changed->warp) << 1);
+        if (const auto* level_changed = std::get_if<ev::LevelChanged>(&event)) out.u8(0).i32(level_changed->from ? level_changed->from->id : -1).u8(int(level_changed->keep_map) | int(level_changed->warp) << 1 | int(level_changed->warp_skill) << 2);
         else if (const auto* speech = std::get_if<ev::Speech>(&event)) out.u8(2).i32(speech->npc).i32(speech->string);
         else if (const auto* news = std::get_if<ev::QuestNews>(&event)) out.u8(3).i32(news->quest).i32(news->state);
         else if (const auto* music = std::get_if<ev::MusicCue>(&event)) out.u8(4).i32(music->sound).i32(music->jingle_ms).i32(music->back_ms).u8(music->from_block ? 1 : 0);
@@ -529,7 +529,7 @@ bool apply_view(const GameData& game_data, std::span<const std::uint8_t> bytes, 
         if (kind_byte == 0) {
             const Level* from = level_of(game_data, i32());
             const int how = byte();
-            if (from) view.events.push_back(ev::LevelChanged{ from, (how & 1) != 0, (how & 2) != 0 });
+            if (from) view.events.push_back(ev::LevelChanged{ from, (how & 1) != 0, (how & 2) != 0, (how & 4) != 0 });
         } else if (kind_byte == 2) {
             const int npc = i32();
             view.events.push_back(ev::Speech{ npc, i32() });

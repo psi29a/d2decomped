@@ -45,6 +45,19 @@
 
 namespace d2d::game {
 
+namespace {
+
+// The client's current skill (skill list +0x10, FUN_00620250): set as a skill
+// starts (FUN_004c6140), cleared as its mode ends (FUN_00463390: the PlrMode
+// classes at 0x711e08), so the swing's while it runs (Fight::skill_in_use).
+// Does it have Skills.txt warp (FUN_004654c0's test)?
+bool current_skill_warps(const GameData& game_data, const Fight& fight) {
+    const auto* skill = fight.skill_in_use() ? game_data.skills.get(fight.actor->swing_skill) : nullptr;
+    return skill && skill->warp;
+}
+
+}  // namespace
+
 // Leaving the level: past its edge, collision and drawing already
 // use the level next to it in the act (Level::nearby), so the player
 // walks straight on; once they stand outside this map they belong to
@@ -134,7 +147,7 @@ auto World::go_alone(const Level* destination, float arrive_x, float arrive_y, c
             if (traveller != mover) ++around;
             const auto [free_x, free_y] = destination->nearest_free(near_x, near_y);
             fight.pets_relocate(from, destination, actor->player.x - free_x, actor->player.y - free_y, free_x, free_y);
-            actor->events.push_back(ev::LevelChanged{ from, true, true });
+            actor->events.push_back(ev::LevelChanged{ from, true, true, current_skill_warps(*game_data, fight) });
             act1_enter(*from); act2_enter(*from); act3_enter(*from); act4_enter(*from); act5_enter(*from);   // swap_npcs' hooks, theirs alone
             if (const int to_act = d2d::rules::level_ids::act_of(destination->id); to_act != d2d::rules::level_ids::act_of(from->id)) set_act(to_act);
             if (destination != from) owe_returns(*destination);
@@ -259,7 +272,7 @@ auto World::arrive(const Level* destination, float arrive_x, float arrive_y, con
         const auto [free_x, free_y] = destination->nearest_free(arrive_x, arrive_y);
         const float dx = actor->player.x - free_x, dy = actor->player.y - free_y;
         fight.pets_relocate(level, destination, dx, dy, free_x, free_y);
-        actor->events.push_back(ev::LevelChanged{ level, true, true });
+        actor->events.push_back(ev::LevelChanged{ level, true, true, current_skill_warps(*game_data, fight) });
         const Level* from = level;
         const int from_act = act();
         level = destination;

@@ -560,7 +560,7 @@ inline std::string string_id(const GameData& game_data, std::uint16_t id) {
 // dev codename), D2 mode ids we use, and layer names by COF type.
 constexpr const char* kCharCode[7] = { "AM", "SO", "NE", "PA", "BA", "DZ", "AI" };
 constexpr int kModeDT = 0, kModeNU = 1, kModeWL = 2, kModeRN = 3, kModeGH = 4, kModeTN = 5, kModeTW = 6,
-              kModeA1 = 7, kModeA2 = 8, kModeBL = 9, kModeSC = 10, kModeKK = 12, kModeS1 = 13, kModeS3 = 15, kModeS4 = 16, kModeDD = 17,
+              kModeA1 = 7, kModeA2 = 8, kModeBL = 9, kModeSC = 10, kModeTH = 11, kModeKK = 12, kModeS1 = 13, kModeS3 = 15, kModeS4 = 16, kModeDD = 17,
               kModeSQ = 0x12;   // a skill's sequence (Skills.txt anim SQ)
 
 // Movement speed from a unit's velocity (CharStats Walk/RunVelocity,

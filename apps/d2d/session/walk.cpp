@@ -592,12 +592,12 @@ auto ClientSession::handle(const Event& event, Audio& audio, std::uint32_t frame
             const bool same_act = d2d::rules::level_ids::act_of(level_changed->from->id) == d2d::rules::level_ids::act_of(level->id);
             if (!same_act) act_load.changed();
             // A warp in the loaded act: the host's 0x15 with flag 1 finds our player in a room, so the world
-            // fades in from black (FUN_004654c0 -> FUN_004dbfe0). A Teleport's or Dragon Flight's reassign
-            // (ev::Reassigned) never does: both have Skills.txt warp, which FUN_004654c0 skips.
-            // ponytail: FUN_004654c0 asks the player's current skill (skill list +0x10), not the warp's
-            // cause; d2d takes it as not a warp skill here. Whether 0x15 after an act's load finds a room
-            // (and fades) is not traced: an act change shows the loading screen only.
-            if (same_act && level_changed->warp && d2d::rules::warp_fade_starts(true, true, false, 1)) warp_fade.start(frame_ms);
+            // fades in from black (FUN_004654c0 -> FUN_004dbfe0), unless the player's current skill has
+            // Skills.txt warp (a Teleport's or Dragon Flight's reassign, ev::Reassigned, never fades). After
+            // an act's load the 0x15 (FUN_0053a2f0 -> FUN_005394a0) finds no player: 0x03 freed the old act's
+            // rooms and the units' paths in them (FUN_0061afd0 -> FUN_0061a840), and the 0x59 that makes it
+            // again comes after, with the rooms (FUN_00537b50). So an act change shows the loading screen only.
+            if (same_act && level_changed->warp && d2d::rules::warp_fade_starts(true, true, level_changed->warp_skill, 1)) warp_fade.start(frame_ms);
             if (level_changed->from->layer != level->layer) {
                 // A layer change saves the old layer's map and loads the
                 // new one's (FUN_00458d40).

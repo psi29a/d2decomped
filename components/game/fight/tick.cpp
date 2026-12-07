@@ -989,7 +989,6 @@ auto Fight::curse_stats(const Hero::Curse& curse, const d2d::rules::CalcEnv& env
 // scrolls and tomes); the used-skill pointer lives from the skill's start to the end of its swing or cast (idle, walk and run clear it),
 // so only a swing or a cast is held by it. FUN_0057edd0 allows a get-hit from A1, A2, SC, TH, and from KK while its end event is queued.
 auto Fight::skill_in_use() const -> bool {
-        constexpr int kModeTH = 11;
         return attack_mode(actor->pmode) || actor->pmode == kModeA2 || actor->pmode == kModeSC || actor->pmode == kModeTH;
     }
 
