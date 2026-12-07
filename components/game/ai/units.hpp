@@ -378,6 +378,7 @@ struct Monster {
     int seq_done = 0;
     bool seq_once = false;
     int mosquito_bites = 0;                   // the Mosquito's bites left (its skill node's +0x18, FUN_005cd910)
+    int mosquito_target = -1;                 // the Foe::id its cast bites (the node's +0x1c, FUN_005cd910)
     // The row it's on, as drawn: its own mode and frame (FUN_00663410), so
     // a jab's A1 rows then its A2 ones; -1 while no sequence plays.
     std::string_view seq_mode;
