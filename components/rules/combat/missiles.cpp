@@ -180,9 +180,10 @@ std::vector<std::pair<int, int>> hammer_route(int x, int y) {
 // A missile's path has flag 0x40000, so FUN_0064ff90 tests a step's subtile with FUN_0064ed20, which passes the
 // path's +0x44 (FUN_0059fa30 puts the row's Size there) to FUN_0064d9b0: 0 and 1 the point (FUN_0064d450), 2 the
 // plus (FUN_0064d100), 3 a rect (FUN_0064d4a0 -> FUN_0064ceb0). Oracle: tools/emu/missiles.py --act3, Size 2's rows
-// (mummy1..4, mummyex, the wisps' bolts) in 3,000 flights.
-// ponytail: Size 3's rect is read as the 3x3; baal inferno, the one Size 3 row that flies, stops a subtile sooner in
-// 41 of 600 flights (the rect split across rooms by FUN_0064ceb0 isn't traced). Over 3 (0xffff, blocked): no row.
+// (mummy1..4, mummyex, the wisps' bolts) in 3,000 flights. Size 3's cells are the 3x3 FUN_0064d4a0 builds
+// ({x - 1, y - 1, x + 1, y + 1}, FUN_0064cc30 ORs each cell & the mask); which rooms it reads is missile_rect_off's
+// (FUN_0064ceb0 -> FUN_0064cdf0). Oracle: missiles.py --size3 (baal inferno, the one Size 3 row that flies).
+// Over 3 (0xffff, blocked): no row.
 std::span<const std::pair<int, int>> missile_wall_cells(int missile_size) {
     static constexpr std::pair<int, int> kPoint[] = { { 0, 0 } };
     static constexpr std::pair<int, int> kPlus[] = { { 0, 0 }, { -1, 0 }, { 1, 0 }, { 0, -1 }, { 0, 1 } };

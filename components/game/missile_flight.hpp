@@ -78,13 +78,33 @@ bool missile_fly(const Level& level, Missile& missile, Reach&& reach) {
         missile.rooms = reach((float(own[0] + own[2] / 2 - origin_x) + 0.5f) / 5, (float(own[1] + own[3] / 2 - origin_y) + 0.5f) / 5);
         return missile.rooms.empty() || in_list();
     };
-    const auto wall_cells = d2d::rules::missile_wall_cells(missile.info ? missile.info->size : 1);
+    // FUN_00463740 for a Size 3 rect's rooms (FUN_0064ceb0, rules::missile_rect_off): the missile's own room asks
+    // its kept list, any other the near list of that room (missile_rooms round its centre). Each step's end, and
+    // the last free point a wall stops it on, must be in its rooms (FUN_0064fb90: `reached`); a Size 3 rect can
+    // pass where its centre isn't. tools/emu/missiles.py --size3.
+    // ponytail: missile_rooms finds a room on this level only, so a rect piece whose top-left room is another
+    // level's reads as off its rooms here (game.exe goes on through that room's near list).
+    const auto holding = [&](const std::array<int, 4>& room, int x, int y) -> std::optional<std::array<int, 4>> {
+        if (inside(room, x, y)) return room;
+        const auto first_holding = [&](const std::vector<std::array<int, 4>>& rects) -> std::optional<std::array<int, 4>> {
+            const auto found = std::ranges::find_if(rects, [&](const auto& rect) { return inside(rect, x, y); });
+            if (found == rects.end()) return std::nullopt;
+            return *found;
+        };
+        if (room == missile.rooms.front()) return reached(x, y) ? first_holding(missile.rooms) : std::nullopt;
+        return first_holding(reach((float(room[0] + room[2] / 2 - origin_x) + 0.5f) / 5, (float(room[1] + room[3] / 2 - origin_y) + 0.5f) / 5));
+    };
+    const int size = missile.info ? missile.info->size : 1;
+    const auto wall_cells = d2d::rules::missile_wall_cells(size);
+    const auto off_rooms = [&](int x, int y) {
+        if (size != 3) return std::ranges::any_of(wall_cells, [&](const std::pair<int, int>& cell) { return !reached(x + cell.first, y + cell.second); });
+        return !missile.rooms.empty() && d2d::rules::missile_rect_off(missile.rooms.front(), x - 1, y - 1, x + 1, y + 1, holding);
+    };
     bool flying = missile.flight.step([&](int x, int y) {
-        return std::ranges::any_of(wall_cells, [&](const std::pair<int, int>& cell) {
-            const int cell_x = x + cell.first, cell_y = y + cell.second;
-            return !reached(cell_x, cell_y) || level.blocked((float(cell_x - origin_x) + 0.5f) / 5, (float(cell_y - origin_y) + 0.5f) / 5, 0x04);
+        return off_rooms(x, y) || std::ranges::any_of(wall_cells, [&](const std::pair<int, int>& cell) {
+            return level.blocked((float(x + cell.first - origin_x) + 0.5f) / 5, (float(y + cell.second - origin_y) + 0.5f) / 5, 0x04);
         });
-    });
+    }, reached);
     missile.x = float((double(missile.flight.x) / 65536 - origin_x) / 5);
     missile.y = float((double(missile.flight.y) / 65536 - origin_y) / 5);
     const int at_x = missile.flight.subtile_x(), at_y = missile.flight.subtile_y();

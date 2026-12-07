@@ -3,7 +3,7 @@
 frame (its srvdofunc 1, FUN_005ae1f0 -> FUN_00554ca0 -> FUN_00650840),
 against a line-for-line copy of components/rules/combat/missiles.hpp.
 
-    uv run python missiles.py [cases] [seed] [--act1 | --act3] [--dump] [--break]
+    uv run python missiles.py [cases] [seed] [--act1 | --act3 | --size3] [--dump] [--break]
 
 A Blood Moor game (monsters.py's), every room up. Each case puts a Quill
 Rat at a random free subtile as the shooter and fires a missile from it at
@@ -20,7 +20,11 @@ range or a foe as C++ lines for tests/monsters/test_monsters.cpp (missile_flight
 breaks the copy (no 75 / 100) to show the check bites. The rooms: a
 missile's room (path +0x1c) moves with it only when it was sent outside
 its first room (path flag 1, FUN_006492f0); a subtile off that room and
-its near list reads 0x27 and stops it (FUN_00463740, FUN_0064d450).
+its near list reads 0x27 and stops it (FUN_00463740, FUN_0064d450). A
+Size 3 row's rect asks the room of its top-left, then that room's near
+list for the rest (FUN_0064ceb0, Rooms.rect_off); and a step's end, or the
+last free point a wall stops it on, outside the near list isn't taken
+(FUN_0064fb90): it stops where it was.
 """
 import random
 import sys
@@ -47,6 +51,10 @@ elif "--act3" in sys.argv:
     ROWS = {"mummy1": 63, "mummy4": 66, "tentaclegoo": 139, "trap spike right": 241, "trap spike left": 242, "trap cursed skull right": 243,
             "trap poison ball left": 246, "blowgun": 266, "frogfire": 280, "frogpois": 282, "willowisplightningbolt": 320,
             "highpriestlightning": 343, "willowisplightningbolt2": 666, "mummyex": 667}
+# --size3: baal inferno, the one Size 3 row that flies on srvdofunc 1 (FUN_0064d4a0's rect, split across rooms by
+# FUN_0064ceb0); the other Size 3 rows have no Vel or their own srvdofunc.
+elif "--size3" in sys.argv:
+    ROWS = {"baal inferno": 554}
 
 
 def s32(v):
@@ -136,6 +144,10 @@ class Flight:
                 step_x, step_y, snapped = px - self.x, py - self.y, True
         crossed = self.walk(step_x, step_y, blocked)
         if crossed is None: return False, []
+        # FUN_0064fb90 (path flag 0x40000): the step's end in no room of the near list zeroes +0x28, so FUN_006507b0
+        # ends it where it was. A point's wall test already asked this; a Size 3 rect asks its own corners' rooms.
+        if self.rooms and self.rooms.holding(self.room, ((self.x + step_x) >> 16) & 0xFFFF, ((self.y + step_y) >> 16) & 0xFFFF) is None:
+            return self.stop(crossed)
         self.x, self.y = self.x + step_x, self.y + step_y
         if self.follow and not self.rooms.inside(self.room, self.x >> 16, self.y >> 16):   # FUN_0064fad0
             self.room = self.rooms.holding(self.room, self.x >> 16, self.y >> 16)
@@ -161,9 +173,13 @@ class Flight:
             next_x, next_y = (at_x + sub_x) & 0xFFFFFFFF, (at_y + sub_y) & 0xFFFFFFFF
             there = (next_x >> 16, next_y >> 16)
             if there != here:
-                off_rooms = self.rooms and any(self.rooms.holding(self.room, there[0] + dx, there[1] + dy) is None for dx, dy in self.cells)
+                if len(self.cells) == 9: off_rooms = self.rooms and self.rooms.rect_off(self.room, there[0] - 1, there[1] - 1, there[0] + 1, there[1] + 1)
+                else: off_rooms = self.rooms and any(self.rooms.holding(self.room, there[0] + dx, there[1] + dy) is None for dx, dy in self.cells)
                 if off_rooms or blocked(*there):   # 0x27 off the near rooms, any cell of the missile's shape
-                    self.x, self.y = (at_x & ~0xFFFF) + 0x8000, (at_y & ~0xFFFF) + 0x8000
+                    # FUN_0064fb90 takes the last free point only when its room is in the near list; else it stays put.
+                    if not self.rooms or self.rooms.holding(self.room, (at_x >> 16) & 0xFFFF, (at_y >> 16) & 0xFFFF) is not None:
+                        self.x, self.y = at_x, at_y
+                    self.x, self.y = (self.x & ~0xFFFF) + 0x8000, (self.y & ~0xFFFF) + 0x8000
                     return None
                 crossed.append(there)
                 if len(crossed) >= 10: break
@@ -238,6 +254,17 @@ class Rooms:
         """FUN_00463740: the room or the first of its near list holding (x, y)."""
         if self.inside(room, x, y): return room
         return next((r for r in self.near[room] if self.inside(r, x, y)), None)
+
+    def rect_off(self, room, x0, y0, x1, y1):
+        """FUN_0064ceb0's 0x27: the room holding the rect's top-left (FUN_00463740 from `room`) clips it at its right and
+        bottom edges (FUN_0064cdf0); the rest right of it (all its rows), then below it (its columns), each go round
+        again from that room. True when a piece's top-left is in no room."""
+        holder = self.holding(room, x0, y0)
+        if holder is None: return True
+        rx, ry, rw, rh = self.rect[holder]
+        right = min(x1, rx + rw - 1)
+        if x1 >= rx + rw and self.rect_off(holder, rx + rw, y0, x1, y1): return True
+        return y1 >= ry + rh and self.rect_off(holder, x0, ry + rh, right, y1)
 
 
 # --- game.exe ---
