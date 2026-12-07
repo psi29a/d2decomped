@@ -2213,6 +2213,7 @@ bool age_live_room(Spawning::LevelState& state, std::size_t room, bool held) {
     if (state.idle_sweeps[room] < UINT8_MAX) ++state.idle_sweeps[room];
     if (state.idle_sweeps[room] <= 10) return false;
     state.live[room] = false;
+    if (room < state.dying.size()) state.dying[room] = {};
     std::erase(state.order, room);
     std::erase(state.client_order, room);
     return true;

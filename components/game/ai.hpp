@@ -328,7 +328,9 @@ void collapse(const GameData& game_data, Monster& monster, std::uint32_t now_ms)
 // An NPC's the same: DT, then DD for good (npc_patrol).
 void npc_collapse(const GameData& game_data, const Npc& npc, UnitState& state, std::uint32_t now_ms);
 // The Fallen's dying scan: one of its near rooms' last four deaths still in DT within 15 subtiles of it.
-bool dying_near(const GameData& game_data, const Level& level, std::span<const Monster> pack, const Monster& monster);
+bool dying_near(const GameData& game_data, const Level& level, Spawning& spawning, const Monster& monster);
+// Puts the deaths started since the last call on their rooms' rings (dying_near calls it).
+void ring_deaths(Spawning& spawning);
 // The frame of a mode's end event (unit event 1) as the mode starts at
 // `frame`: its frames on, plus one (the mode starts' FUN_005417d0(1, (unit
 // +0xdc >> 8) + 1 + frame), FUN_0054fe10). FUN_005415a0(1) reads it back.

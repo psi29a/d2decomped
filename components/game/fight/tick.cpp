@@ -542,6 +542,17 @@ auto Fight::restamp() -> void {
 
 auto Fight::world(bool in_moor, std::uint32_t now_ms, float elapsed, const Crowd& crowd) -> void {
         Hero& acting = *actor;
+        // The rooms' dying rings (ring_deaths, dying_near): every unit that can start dying, where it stands.
+        spawning.each_unit = [this](const std::function<void(const Level&, const Monster&)>& visit) {
+            if (mon_level)
+                for (const auto& monster : monsters) visit(*mon_level, monster);
+            if (!level) return;
+            for (const Hero* hero : heroes) {
+                for (const auto& pet : hero->pets) visit(*level, pet.monster);
+                if (hero->merc) visit(*level, *hero->merc);
+            }
+        };
+        ring_deaths(spawning);                             // last frame's, before a raised unit can die again
         if (now_ms >= acting.curses[0].until) acting.curses[0] = {};   // its state's end, in town too (blood_mana asks for it gone)
         // The mercs' curses and potion states end in town too, each hero's (merc_turn runs for all of them
         // below): merc_fighter (a sheet, a walk) reads one still held, and merc_foe, which drops them out of
