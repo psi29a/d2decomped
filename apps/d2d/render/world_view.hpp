@@ -125,7 +125,7 @@ void render_world(std::vector<std::uint8_t>& framebuffer,
                   std::uint32_t elapsed_ms = 0,
                   std::span<const Unit> units = {},
                   int mouse_x = -1, int mouse_y = -1,
-                  std::pair<const Unit*, std::array<int, 4>>* hovered = nullptr,
+                  std::vector<std::pair<const Unit*, std::array<int, 4>>>* hits = nullptr,   // each named unit under the mouse, back to front
                   const Lighting* light = nullptr, d2d::rules::Rain* rain = nullptr,
                   std::vector<std::pair<const Unit*, std::array<int, 2>>>* items = nullptr);
 

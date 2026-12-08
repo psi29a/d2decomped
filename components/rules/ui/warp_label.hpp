@@ -34,32 +34,40 @@ inline constexpr int kDenOpenText = 0x13de, kDenClosedText = 0x13dd;
     return { unit_x + select[0] + int(unsigned(select[2]) >> 1), unit_y + select[1] + int(unsigned(select[3]) >> 1) };
 }
 
-// The drawn unit under the cursor as FUN_00467ac0 weighs it against the cursor's warp (cursor-units.md "The
-// walk"): its type's rank (0x711f98: players and monsters 0, a dead player 1, items -4, objects -6), its screen
-// point's squared pixels from the player's (FUN_004673c0), and a door's (IsDoor) mode, axis (Orientation 1:
-// y) and spot in subtiles.
+// A unit under the cursor as FUN_00467ac0 weighs it (cursor-units.md "The walk"): its type's rank (0x711f98:
+// players, monsters and warps 0, a dead player 1, items -4, objects -6), its screen point's squared pixels from
+// the player's (FUN_004673c0), and for an object whether it's a door (IsDoor), open, on which axis (Orientation
+// 1: y) and its spot in subtiles.
+inline constexpr int kObjectRank = -6;   // 0x711f98's type 2: no other type ranks -6
 struct CursorUnit {
     int rank = 0;
     std::int64_t apart = 0;
-    bool door = false, door_open = false, door_on_y = false;
+    bool object = false, door = false, door_open = false, door_on_y = false;
     int sub_x = 0, sub_y = 0;
 };
 
-// Whether the warp (rank 0, `warp_apart` from the player, its tile unit at `warp_sub`) takes the cursor from
-// `unit`. A higher rank wins; on the same rank the one strictly nearer the player on screen, the unit kept on
-// a tie. A door is weighed by place before rank (0x467c9b..: FUN_00467250, the door walked first): it keeps
-// the cursor while open (unit +0x10 not 0) or while it stands strictly between the player and the warp on its
-// axis; otherwise the warp takes it.
+// Whether `candidate` takes the cursor from `best`. An object against a unit of another type goes by place
+// first when it's a door (0x467c9b..: FUN_00467250, the door walked first): the door wins while open (unit
+// +0x10 not 0) or while it stands strictly between the player and the other unit on its axis, and loses
+// otherwise. Else the higher rank wins, and on the same rank the one strictly nearer the player on screen.
+[[nodiscard]] constexpr bool cursor_prefers(const CursorUnit& candidate, const CursorUnit& best, std::array<int, 2> player_sub) noexcept {
+    if (candidate.object != best.object && (candidate.object ? candidate : best).door) {
+        const CursorUnit& door = candidate.object ? candidate : best;
+        const CursorUnit& other = candidate.object ? best : candidate;
+        const std::size_t axis = door.door_on_y ? 1 : 0;
+        const int door_at = axis ? door.sub_y : door.sub_x, player = player_sub[axis], other_at = axis ? other.sub_y : other.sub_x;
+        const bool door_wins = door.door_open || (player < door_at && door_at < other_at) || (other_at < door_at && door_at < player);
+        return door_wins == candidate.object;
+    }
+    if (candidate.rank != best.rank) return candidate.rank > best.rank;
+    return candidate.apart < best.apart;
+}
+
+// Whether the cursor's warp (a tile unit: rank 0, `warp_apart` from the player, at `warp_sub`) takes the cursor
+// from `unit`; the unit is kept on a tie.
 [[nodiscard]] constexpr bool warp_takes_cursor(const CursorUnit& unit, std::int64_t warp_apart, std::array<int, 2> warp_sub,
                                                std::array<int, 2> player_sub) noexcept {
-    if (unit.door) {
-        if (unit.door_open) return false;
-        const std::size_t axis = unit.door_on_y ? 1 : 0;
-        const int door = axis ? unit.sub_y : unit.sub_x, player = player_sub[axis], warp = warp_sub[axis];
-        return !((player < door && door < warp) || (warp < door && door < player));
-    }
-    if (unit.rank != 0) return unit.rank < 0;
-    return warp_apart < unit.apart;
+    return cursor_prefers(CursorUnit{ .apart = warp_apart, .sub_x = warp_sub[0], .sub_y = warp_sub[1] }, unit, player_sub);
 }
 
 }  // namespace d2d::rules

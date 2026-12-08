@@ -276,16 +276,41 @@ void render_ingame(std::vector<std::uint8_t>& framebuffer,
                               &scene.npc_anim(*merc, merc_state->walking ? std::string_view("WL") : std::string_view("NU")),
                               merc_state->dir, merc_label, merc_state->mode_ms, -2 });
         units.insert(units.end(), extra_units.begin(), extra_units.end());
-        if (hovered_npc && *hovered_npc != -1)            // last frame's: brighter (render_world)
-            for (auto& unit : units) if (unit.npc == *hovered_npc && unit.name) unit.highlight = true;
-        std::pair<const Unit*, std::array<int, 4>> hovered{ nullptr, {} };
+        if (g_drawn.cursor)                               // last frame's: brighter (render_world)
+            for (auto& unit : units) if (unit.name && cursor_pick(unit.npc, unit.id) == *g_drawn.cursor) unit.highlight = true;
+        std::vector<std::pair<const Unit*, std::array<int, 4>>> hits;
         std::vector<std::pair<const Unit*, std::array<int, 2>>> items;   // each drawn ground item and where it stands on screen
-        render_world(world, scene, level, cam_x, cam_y, elapsed_ms, units, world_mouse_x, mouse_y, &hovered, light, rain, show_items ? &items : nullptr);
+        render_world(world, scene, level, cam_x, cam_y, elapsed_ms, units, world_mouse_x, mouse_y, &hits, light, rain, show_items ? &items : nullptr);
+        // The cursor's unit (FUN_00467ac0, cursor-units.md "The walk"): last frame's is kept while it's still under
+        // the cursor; else each unit under it is weighed (rules::cursor_prefers), front to back, so on a tie the
+        // frontmost stays (game.exe walks its rooms' lists, which d2d doesn't keep). Distances are from the player
+        // as drawn, the warp's too. An object is the one type ranked -6 (a town portal is drawn as no Unit::object).
+        const std::array<int, 2> player_sub{ int(std::floor((cam_x + player_offset.first) * 5)), int(std::floor((cam_y + player_offset.second) * 5)) };
+        const auto player_spot = subtile_screen(player_sub[0], player_sub[1], cam_x, cam_y);
+        auto apart = [&](std::array<int, 2> sub) {
+            const auto spot = subtile_screen(sub[0], sub[1], cam_x, cam_y);
+            const std::int64_t apart_x = spot[0] - player_spot[0], apart_y = spot[1] - player_spot[1];
+            return apart_x * apart_x + apart_y * apart_y;
+        };
+        auto cursor_unit = [&](const Unit& under) {
+            const std::array<int, 2> under_sub{ int(std::floor(under.x * 5)), int(std::floor(under.y * 5)) };
+            return d2d::rules::CursorUnit{ under.pick_rank, apart(under_sub), under.pick_rank == d2d::rules::kObjectRank, under.door, under.door_open,
+                                           under.door_on_y, under_sub[0], under_sub[1] };
+        };
+        std::pair<const Unit*, std::array<int, 4>> hovered{ nullptr, {} };
+        bool unit_kept = false;
+        if (g_drawn.cursor)
+            for (const auto& hit : hits)
+                if (cursor_pick(hit.first->npc, hit.first->id) == *g_drawn.cursor) { hovered = hit; unit_kept = true; }
+        if (!unit_kept)
+            for (auto hit = hits.rbegin(); hit != hits.rend(); ++hit)
+                if (!hovered.first || d2d::rules::cursor_prefers(cursor_unit(*hit->first), cursor_unit(*hovered.first), player_sub)) hovered = *hit;
         if (rain) draw_rain(world, *rain, scene.act_pal.entries().empty() ? scene.pal : scene.act_pal,
                             hud.right_open == hud.left_open ? 0 : hud.right_open ? 1 : 2);
         draw_warp_fade(world, hud.warp_fade, scene.act_pal.entries().empty() ? scene.pal : scene.act_pal,
                        hud.right_open == hud.left_open ? 0 : hud.right_open ? 1 : 2);
         if (hovered_npc) *hovered_npc = hovered.first ? hovered.first->npc : -1;
+        g_drawn.cursor = hovered.first ? std::optional(cursor_pick(hovered.first->npc, hovered.first->id)) : std::nullopt;
         // What a unit says (a shrine's message): FUN_004a0b30 (players)
         // and FUN_004a0d20 (the rest) take its screen point (FUN_00620900:
         // the path's +8 / +0xc, FUN_00643290 of its 16.16 spot >> 11, so
@@ -455,32 +480,23 @@ void render_ingame(std::vector<std::uint8_t>& framebuffer,
                 if (label.lit) {
                     label_hovered = true;
                     if (hovered_npc) *hovered_npc = unit->npc;
+                    g_drawn.cursor = cursor_pick(unit->npc, unit->id);
                 }
             }
             if (label_hovered) hovered = { nullptr, {} };   // the label names it: no second name
         }
         // The cursor's warp (FUN_00454f30, unit type 5): its name, white, on the hover box (FUN_00503000: draw mode
         // 2, text + 8 wide, rules::hover_box) kept centred at its spot, when it takes the cursor. FUN_00467ac0 weighs
-        // it against the drawn unit there (rules::warp_takes_cursor): it beats an object or item, ties a player or
-        // monster on its distance from the player. A lit Show Items label names its item (FUN_004c0810 makes it
-        // the cursor's unit itself), so no warp then.
+        // it against the unit picked there (rules::warp_takes_cursor): it beats an object or item, ties a player or
+        // monster on its distance from the player. Whichever of the two had the cursor last frame keeps it. A lit
+        // Show Items label names its item (FUN_004c0810 makes it the cursor's unit itself), so no warp then.
         if (auto* warp = hud.warp_label; warp && warp->warp >= 0 && !(!hovered.first && hovered_npc && *hovered_npc != -1)) {
-            bool takes = !hovered.first;
-            if (hovered.first) {
-                const Unit& under = *hovered.first;
-                // An object's drawn cell is half a subtile past its position (Unit::object).
-                const float shift = under.object ? 0.1f : 0.f;
-                const std::array<int, 2> under_sub{ int(std::floor((under.x - shift) * 5)), int(std::floor((under.y - shift) * 5)) };
-                const auto spot = subtile_screen(under_sub[0], under_sub[1], cam_x, cam_y);
-                const auto player = subtile_screen(warp->player_sub[0], warp->player_sub[1], cam_x, cam_y);
-                const std::int64_t apart_x = spot[0] - player[0], apart_y = spot[1] - player[1];
-                const d2d::rules::CursorUnit unit{ under.pick_rank, apart_x * apart_x + apart_y * apart_y, under.door, under.door_open, under.door_on_y,
-                                                   under_sub[0], under_sub[1] };
-                takes = d2d::rules::warp_takes_cursor(unit, warp->apart, warp->sub, warp->player_sub);
-            }
+            const bool takes = !hovered.first
+                || (!unit_kept && (warp->kept || d2d::rules::warp_takes_cursor(cursor_unit(*hovered.first), apart(warp->sub), warp->sub, player_sub)));
             if (takes) {
                 hovered = { nullptr, {} };
                 if (hovered_npc) *hovered_npc = -1;          // a click there is a move onto the warp (World::warp_clicked)
+                g_drawn.cursor.reset();
                 warp->shown = true;                          // the cursor took it: its record lights, near or not
                 if (!warp->text.empty()) {
                     const auto box = d2d::rules::hover_box(warp->x + off, warp->y, true, scene.font.measure(warp->text), scene.font.line_height(), world_w, int(kScreenHeight));

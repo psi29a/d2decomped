@@ -192,6 +192,7 @@ void view_units(const Scene& scene, const View& view, float camera_x, float came
         unit.cmap = scene.item_map(ground_item.item, false);   // FUN_00471ec0: the character's colours
         unit.rgb = ground_item.rgb;
         unit.pick_rank = -4;                                   // an item (0x711f98)
+        unit.id = std::uint32_t(ground_item.id);
         out.push_back(std::move(unit));
     }
     for (const auto& fire : view.fires) out.push_back({ fire.x, fire.y, &scene.npc_anim(*fire.npc, fire.npc->mode), 0, nullptr, fire.born, -2 });
@@ -692,9 +693,7 @@ auto ClientSession::warp_under_cursor(int hover_x, int hover_y, float view_x, fl
         if (label.warp >= 0 && apart >= best) continue;
         best = apart;
         label.warp = int(index);
-        label.apart = apart;
         label.sub = { subtile(warp.unit_x), subtile(warp.unit_y) };
-        label.player_sub = { player_x, player_y };
         const auto spot = d2d::rules::warp_label_spot(unit_at[0], unit_at[1], warp.select);
         label.x = spot[0];
         label.y = spot[1];
