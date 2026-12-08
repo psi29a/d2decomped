@@ -44,8 +44,9 @@ def build(machine, type_value=3, data_ok=True, vec_words=None):
     if data_ok:
         data_base = machine.alloc(0x30)
         machine.mu.mem_write(data_base, bytes((DATA_FILL & 0xFF,) * (4 * 12)))
-    machine.w32(rec, type_value & MASK32)                      # first dword: the type marker
-    machine.w32(rec + 0x14, data_base or 0)                    # data pointer slot
+    record = machine.view("missile_record", rec)                # docs/research/re/structs.tsv
+    record.type = type_value & MASK32                          # first dword: the type marker
+    record.data = data_base or 0                               # data pointer slot
     vec = None
     if vec_words is not None:
         vec = machine.alloc(0x10)

@@ -56,25 +56,26 @@ def mutated_expected(name, m_value, flag4, bit21):
 
 
 def scenario_blocks(machine, m_value, flag4, bit21):
-    """P (null when m_value is None) and the unit U with the requested fields."""
+    """P (null when m_value is None) and the path B with the requested fields."""
     p = 0 if m_value is None else machine.alloc(0xC8 + 2 * PAD)     # null P means m defaults to 6
     if p:
         machine.mu.mem_write(p, b"\xc3" *  (0xC8 + 2 * PAD))
-        machine.w32(p + PAD, m_value & MASK32)                      # mode at *P
-        machine.w32(p + PAD + 0xC4, (bit21 & 1) << 21)              # the test reads bit 21 of this dword
+        gate = machine.view("mode_gate", p + PAD)                   # docs/research/re/structs.tsv
+        gate.mode = m_value & MASK32                                # mode at *P
+        gate.flags = (bit21 & 1) << 21                              # the test reads bit 21 of this dword
         p += PAD
-    u = machine.alloc(0x40 + 2 * PAD)
-    machine.mu.mem_write(u, b"\xc3" *  (0x40 + 2 * PAD))
-    u += PAD
-    machine.w32(u + 0x34, ((flag4 & 1) << 4))                        # a whole dword; only bit 4 is read
-    return p, u
+    b = machine.alloc(0x40 + 2 * PAD)
+    machine.mu.mem_write(b, b"\xc3" *  (0x40 + 2 * PAD))
+    b += PAD
+    machine.view("path", b).flags = ((flag4 & 1) << 4)              # path +0x34; only bit 4 is read
+    return p, b
 
 
 def check_case(machine, m_value, flag4, bit21):
     """Build the blocks, call, compare against the truth table."""
-    p, u = scenario_blocks(machine, m_value, flag4, bit21)
+    p, b = scenario_blocks(machine, m_value, flag4, bit21)
     want = expected(m_value if m_value is not None else 6, flag4, bit21)
-    got = machine.call(ADDR, ecx=p, edx=u) & MASK32
+    got = machine.call(ADDR, ecx=p, edx=b) & MASK32
     if got != want:
         raise CaseFailure(f"m={m_value} flag4={flag4} bit21={bit21}: got {got}, model says {want}")
 
