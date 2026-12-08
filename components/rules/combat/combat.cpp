@@ -1352,7 +1352,8 @@ Blow player_blow(const Fighter& attacker, const Target& struck, int clvl, Rng& r
             if (element == 3) {
                 // The hit's length (FUN_005a89a0, 0x5a8a7d..): the missile's stat 0x3b over its 0x146 when that is
                 // over 1 (FUN_0064ac60 put +0x3c / +0x40 there), toward zero. tools/emu/missile_poison_len.py.
-                const int length = record.poison_count > 1 ? record.poison_len / record.poison_count : record.poison_len;
+                const int length = swing.hit_poison_len > 0 ? swing.hit_poison_len
+                                 : record.poison_count > 1 ? record.poison_len / record.poison_count : record.poison_len;
                 const int ticks = std::max(length, 1);
                 blow.poison += resisted(int(std::int64_t(element_fine) * ticks >> 8), res);
                 blow.poison_ticks = std::max(blow.poison_ticks, ticks);

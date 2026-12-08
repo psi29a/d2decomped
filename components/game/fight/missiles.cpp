@@ -1550,6 +1550,7 @@ auto Fight::missile_hit_blow(Missile& missile, const d2d::rules::Target& target,
             swing.shared = roll;
             swing.function = function;
             swing.sure_hit = !missile.info->to_hit;
+            swing.hit_poison_len = lengths.poison;          // written over the filled record (FUN_005aa8b0)
             blow = d2d::rules::player_blow(fighter, target, clvl, owner, swing, &own_seed, &struck_seed);
         } else if (missile.info->to_hit) {
             const auto [attack_rating, defense] = d2d::rules::player_to_hit(fighter, target, 0);
