@@ -450,6 +450,7 @@ auto ClientSession::draw_view(std::vector<std::uint8_t>& framebuffer, std::vecto
         // The cursor's warp: its name (render_ingame), and its record lit while the cursor stays on it (world_view).
         auto warp_label = warp_under_cursor(hover_x, hover_y, cam_x, cam_y);
         const auto* taken = warp_label.warp >= 0 && warp_taken_level == view.level && warp_label.warp == warp_taken ? &view.level->warps[std::size_t(warp_label.warp)] : nullptr;
+        warp_label.kept = taken != nullptr;
         g_drawn.warp_glow = taken && taken->lit ? WarpGlow{ view.level, taken->room, taken->lvl_warp } : WarpGlow{};
         render_ingame(framebuffer, *scene, *view.level, ui_cls,
                       view.gfx,

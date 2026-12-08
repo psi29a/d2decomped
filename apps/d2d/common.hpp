@@ -14,6 +14,7 @@
 #include <csignal>
 #include <cstdint>
 #include <filesystem>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -76,18 +77,30 @@ inline std::array<int, 2> subtile_screen(int sub_x, int sub_y, float view_x, flo
     const float dx = float(sub_x) / 5 - view_x, dy = float(sub_y) / 5 - view_y;
     return { int(std::lround((dx - dy) * (kIsoW / 2))), int(std::lround((dx + dy) * (kIsoH / 2))) };
 }
-// The cursor's warp: its LvlWarp index, name and label spot; its tile unit's and the player's subtiles and its
-// squared pixels from the player, for the pick against a drawn unit (rules::warp_takes_cursor).
+// The cursor's warp: its LvlWarp index, name and label spot and its tile unit's subtile, for the pick against a drawn unit (rules::warp_takes_cursor); `kept`: it had the cursor last frame.
 struct WarpLabel {
-    int warp = -1; std::string text; int x = 0, y = 0; bool shown = false;
-    std::array<int, 2> sub{}, player_sub{};
-    std::int64_t apart = 0;
+    int warp = -1; std::string text; int x = 0, y = 0; bool shown = false, kept = false;
+    std::array<int, 2> sub{};
 };
+// The cursor's unit as the next frame finds it again: a monster (npc -10 - i), ground item (-1000 - i) or other
+// player (-4000 - i) by its unit id, as that npc number is its place in this frame's list; the rest by npc number.
+struct CursorPick {
+    int band = 0;
+    std::uint32_t id = 0;
+    bool operator==(const CursorPick&) const = default;
+};
+inline CursorPick cursor_pick(int npc, std::uint32_t id) {
+    if (npc <= -10 && npc > -1000) return { -10, id };
+    if (npc <= -1000 && npc > -2000) return { -1000, id };
+    if (npc <= -4000 && npc > -5000) return { -4000, id };
+    return { npc, 0 };
+}
 struct Drawn {
     const Level* level = nullptr;
     int panel_side = 0;                         // Automap::panel_side: a wall draws only in the other half (FUN_005130a0)
     std::vector<DrawnCell> cells;
     WarpGlow warp_glow;                         // set by the session before the frame's draw
+    std::optional<CursorPick> cursor;           // the unit the cursor had last frame (none: nothing, or the warp)
 };
 inline Drawn g_drawn;
 

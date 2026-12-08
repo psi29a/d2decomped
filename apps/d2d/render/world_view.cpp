@@ -114,7 +114,7 @@ void render_world(std::vector<std::uint8_t>& framebuffer,
                   std::uint32_t elapsed_ms ,
                   std::span<const Unit> units ,
                   int mouse_x , int mouse_y ,
-                  std::pair<const Unit*, std::array<int, 4>>* hovered ,
+                  std::vector<std::pair<const Unit*, std::array<int, 4>>>* hits ,
                   const Lighting* light , d2d::rules::Rain* rain ,
                   std::vector<std::pair<const Unit*, std::array<int, 2>>>* items) {   // each ground item drawn, where (its feet: FUN_00620650 / FUN_006206b0 less the view)
     const auto& map = level.ds1;
@@ -648,7 +648,7 @@ void render_world(std::vector<std::uint8_t>& framebuffer,
                 const bool blank = past_cof(unit, elapsed);
                 if (!blank && unit.spirit) draw_composite(framebuffer, *unit.anim, tinted(upal, 205, 230, 255), unit.dir, elapsed, anchor_x, anchor_y, 4);   // half, pale
                 else if (!blank) draw_composite(framebuffer, *unit.anim, upal, unit.dir, elapsed, anchor_x, anchor_y);
-                if (!blank && hovered && unit.name && !unit.name->empty()) bounds = composite_bounds(*unit.anim, unit.dir, elapsed, anchor_x, anchor_y);
+                if (!blank && hits && unit.name && !unit.name->empty()) bounds = composite_bounds(*unit.anim, unit.dir, elapsed, anchor_x, anchor_y);
             }
             draw_overs(false);
             // Its overlay (npcalert: Xoffset -5, Yoffset -7, the NPCs'
@@ -659,15 +659,13 @@ void render_world(std::vector<std::uint8_t>& framebuffer,
                 const int frame = d2d::rules::overlay_frame(elapsed_ms - unit.overlay_start, 9, int(unit.overlay->frames_per_direction()));
                 if (frame >= 0) blit_dcc_frame(framebuffer, unit.overlay->frame(0, std::uint8_t(frame)), upal0, anchor_x - 5, anchor_y - 7, 1);
             }
-            // Last drawn unit under the cursor = the frontmost one.
-            if (hovered && unit.name && !unit.name->empty()) {
-                if (mouse_x >= bounds[0] && mouse_x < bounds[2] && mouse_y >= bounds[1] && mouse_y < bounds[3])
-                    *hovered = { &unit, bounds };
+            if (hits && unit.name && !unit.name->empty() && mouse_x >= bounds[0] && mouse_x < bounds[2] && mouse_y >= bounds[1] && mouse_y < bounds[3]) {
                 // An object's name doesn't follow its frames (a waypoint's
                 // flames): FUN_00454f30 puts its box's bottom at the feet
                 // + 8 + NameOffset (objects.txt +0x168, FUN_00622270) + 2; the label
                 // draw takes 2 off box[1].
-                if (hovered->first == &unit && unit.name_offset) hovered->second[1] = anchor_y + 8 + *unit.name_offset + 2 + 2;
+                if (unit.name_offset) bounds[1] = anchor_y + 8 + *unit.name_offset + 2 + 2;
+                hits->push_back({ &unit, bounds });
             }
         }
     };
