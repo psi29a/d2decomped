@@ -71,6 +71,61 @@ weapons.txt and armor.txt. Their `.bin` holds 0 there, so Hratli's magic
 weapons and armor get a MagicLvl of 0 (bugs.md 151). misc.txt
 spells it as the list does.
 
+## Reading a `.bin` back
+
+1.14d reads every compiled table from its `.bin` (`CompileTxt`'s read path),
+so a `.bin` is only the record array: a row-count dword, then the rows, laid
+out by the table's column list. `tools/emu/bin_columns.py` boots the table
+load (`FUN_00619300`) with `CompileTxt` (`0x6122f0`) hooked and takes each
+call's name, column list and record size: 73 tables. The column list's
+entries are 0x14 bytes: name, type, size (a string's length, a bit's number),
+record offset, link.
+
+**The types** (`FUN_006bd780`, the column parser; the class is the byte at
+`0x6be0d7 + type`):
+
+| Types | Class | In the record |
+|---|---|---|
+| 1 | 0 | the text, at most `size` bytes with its NUL |
+| 2 / 8, 3, 4 / 6, 5 | 1 | the number as a dword, word or byte; type 5 only when the cell isn't empty |
+| 0x1a | 1 | bit `size` of the dword: set when the number isn't 0 |
+| 9 | 2 | a four-character code, blanks as spaces |
+| 0xb, 0xd, 0xf | 4 | a code looked up in the `link` (`FUN_006bd130`): its row as a dword, byte or word |
+| 0x13, 0x14, 0x15 | 5 | a name looked up in the `link` (`FUN_006bd3c0`): its row as a dword, word or byte |
+| 0x16 | 6 | what the `link` function makes of the text, as a word |
+| 0x17, 0x19 | 7 | whatever the `link` function stores: it gets the text, the field, the row and the column. 0x19 is a calc, compiled into the table's code buffer, its offset in the field |
+| 0xa, 0xc, 0xe, 0x10, 0x11, 0x12 | 3 (skipped; read in a first pass) | the row's key, added to the `link` (`FUN_006bd230` codes, `FUN_006bd500` / `FUN_006bd5a0` names); nothing in the record unless its offset says so (weapons, armor and misc keep `code` at +0x80) |
+
+**Links.** A link's rows count up as keys are added (excel.md), so a stored
+row is the row of the key's table. In `.bin` mode the name links stay empty
+(Skills' `0x96c7cc`, Missiles' `0x96c798`: count 0 after the load): nothing
+reads a name back. The key's table, from the lists that add to each link
+(`FUN_00612750` for the small ones, which runs only when compiling the
+`.txt`):
+
+| Link | Keys |
+|---|---|
+| `0x96bcb0`, `0x96bc34`, `0x96bc3c`, `0x96bc44`, `0x96bc4c`, `0x96bc54`, `0x96c5e4`, `0x96bce8`, `0x96bc5c`, `0x96bc64`, `0x96c6d0`, `0x96bc6c`, `0x96bc8c` | `code` of compcode, playerclass, bodylocs, storepage, elemtypes, hitclass, colors, hiredesc, monmode, plrmode, monplace, skillcalc, misscalc |
+| `0x96bcbc`, `0x96bca0`, `0x96bca8` | monai `AI`, skills `skill`, events `event` |
+| `0x96bcc4` | weapons, armor, misc `code`, one count through the three in that order |
+| `0x96c824` | itemtypes `code` |
+| the seventeen name links | their table's own key column (properties `code`, states `state`, monstats `Id`, missiles `Missile`, ...) |
+| `0x96bdc8` | sounds (MonsterTbls.cpp line 0xc99) |
+| `0x96c5e8` | treasure class names (MonsterTbls.cpp line 0x60e) |
+| Skills' `skilldesc`, `summon`, `range` | stack links of `FUN_00613f80`: skilldesc, monstats `Id`, and `none`, `h2h`, `rng`, `both`, `loc` added in that order (line 0x51f) |
+
+**What a `.bin` doesn't keep.** A key column added by name (type 0x11, 0x12)
+has no field: skill, missile, state, stat and monster names are not in the
+records, only the rows that point at them. Reading a `.bin` back needs the
+names from somewhere else: the `.txt`, or a stand-in per row.
+
+**Calcs.** A calc field is an offset into its table's code buffer, written
+and read back as a `.bin` of its own by `FUN_00613e90` (EDX the name): Skills'
+`skillscode` (`0x96bc70`) and `skilldesccode` (`0x96bc7c`), the items'
+`itemscode` (`0x96bcc8`), Missiles' `misscode` (`0x96bc90`). They come with
+the 1.14d patch. The bytecode is the calc VM's (skills.md "The calc
+language").
+
 ## Not traced
 
 `FUN_006bd780`, the column parser (it consumes the column lists
