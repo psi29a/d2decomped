@@ -6,7 +6,8 @@ game.exe links the Visual Studio 2005 C runtime statically, from
 `_fclose`, `_sprintf`, …); the rest keeps `FUN_` names. Nothing in it is
 specific to the game; d2d uses its own C++ standard library and ports none
 of it. Read from the Ghidra decompile and listing (capstone for the small
-ones); no oracle ran, so all of it is **cited**.
+ones); no oracle ran, so all of it is **cited**. `tools/gaps.py` leaves the
+range out of its totals (`library.tsv`), except a function d2d ports.
 
 The name column is the VS2005 CRT routine each function has the shape of:
 game.exe carries no symbols for them, so a name is a reading from the
