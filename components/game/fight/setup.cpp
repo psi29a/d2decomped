@@ -411,7 +411,7 @@ auto Fight::drink_state(const GameData::StateSpell& spell, std::uint32_t now_ms)
 // The merc's lists by state: its poison, its potions' states, a monster's
 // curse (the skill's auratarget), its own cast's and a war cry's (aurastate).
 // d2d keeps no chill on the merc for cold to end. Its calcs read its stats
-// (merc_state_stats over its gear, its level, strength and dexterity).
+// (merc_state_stats over its gear, its level, strength, dexterity and life).
 auto Fight::merc_drink_state(const GameData::StateSpell& spell, std::uint32_t now_ms) -> void {
         using namespace d2d::d2s;
         const auto ends = [&](std::string_view name) { return !name.empty() && cstate_of(spell, name); };
@@ -427,8 +427,16 @@ auto Fight::merc_drink_state(const GameData::StateSpell& spell, std::uint32_t no
         auto sum = merc_gear().sum;
         merc_state_stats(sum);
         const auto& merc = actor->merc_st;
-        const auto base = [&](int id) -> std::int64_t { return id == kLevel ? merc.level : id == kStr ? merc.str : id == kDex ? merc.dex : 0; };
-        d2d::rules::CalcEnv env{ nullptr, nullptr, [&](int id) { return int(base(id) + (id >= 0 && std::size_t(id) < sum.size() ? sum[std::size_t(id)] : 0)); },
+        // Life in 256ths as a unit's stats 6 / 7 hold it: its own maximum (MercStats), its whole one (merc_max_life).
+        const std::int64_t life = actor->merc ? actor->merc->life_fine() : 0;
+        const auto base = [&](int id) -> std::int64_t {
+            return id == kLevel ? merc.level : id == kStr ? merc.str : id == kDex ? merc.dex : id == kLife ? life : id == kMaxLife ? std::int64_t(merc.life) << 8 : 0;
+        };
+        d2d::rules::CalcEnv env{ nullptr, nullptr, [&](int id) {
+                                     if (id == kLife) return int(life);
+                                     if (id == kMaxLife) return int(std::int64_t(merc_max_life()) << 8);
+                                     return int(base(id) + (id >= 0 && std::size_t(id) < sum.size() ? sum[std::size_t(id)] : 0));
+                                 },
                                  merc.level, actor->merc ? &actor->merc->seed : &rng };
         env.base_stat = [&](int id) { return int(base(id)); };
         env.attack_rating = [&] { return merc_fighter().attack_rating; };
