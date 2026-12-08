@@ -116,9 +116,12 @@ std::optional<int> store_repair_all(const Tables& tables, const Store& store, st
 // The vendor's perm items: its PermStoreItems, and in an expansion game greater and super potions.
 bool store_perm(const Store& store, const std::string& code);
 
+struct TomeCounts;
+
 // `cols` x `rows`: the buyer's inventory grid (its class's Inventory.txt row).
+// `tomes`: the buyer's scroll and tome counts, which a scroll into a tome adds to.
 Trade store_buy(const Tables& tables, Store& store, int index, std::vector<d2d::d2s::Item>& items, d2d::d2s::Stats& stats, int boxes = 4,
-                bool fill = false, const Wearer* wearer = nullptr, int required_level = -1, int cols = 10, int rows = 4);
+                bool fill = false, const Wearer* wearer = nullptr, int required_level = -1, int cols = 10, int rows = 4, TomeCounts* tomes = nullptr);
 
 // Sells item i: gold up by the sell value, what passes the carried cap (clvl x 10000) returned to drop at the
 // player's feet.

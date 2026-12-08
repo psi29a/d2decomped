@@ -1058,6 +1058,17 @@ struct World {
     // Taking one's corpse.
     void take_corpse_items(std::size_t corpse_index, std::uint32_t now_ms);
 
+    // The actor's scroll and tome counts (Hero::tomes, rules/items/tome_count.hpp) as an item moves.
+    void tome_apply(const std::optional<d2d::rules::TomeChange>& change);
+    void tome_add(const d2d::d2s::Item& item);      // FUN_0055c270: into the player's things
+    void tome_remove(const d2d::d2s::Item& item);   // FUN_0055c6e0: out of them
+    void tome_rebuild();                            // FUN_0055fa40: worked out again
+    // Each item in the actor's list whose id isn't in `before` added (a buy, a gift, a transmute).
+    void tome_add_new(const std::vector<int>& before);
+    [[nodiscard]] std::vector<int> item_ids_now() const;
+
+    // A scroll or tome skill's cast (srvdofunc 113): the first item that feeds it is read.
+    void read_skill_item(int skill, std::uint32_t now_ms);
     // Reading a Scroll of Town Portal or a Tome's charge.
     void read_portal(std::vector<d2d::d2s::Item>::iterator scroll, std::uint32_t now_ms);
     // Town Portal's action frame: a portal by the player and its twin at the town's portal spot; the old pair

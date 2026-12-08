@@ -53,6 +53,7 @@ add_library(game STATIC
     world/quests/shared.cpp
     world/setup.cpp
     world/tick.cpp
+    world/tomes.cpp
     world/travel.cpp
     world/view.cpp
 )
