@@ -93,7 +93,7 @@ record offset, link.
 | 0xb, 0xd, 0xf | 4 | a code looked up in the `link` (`FUN_006bd130`): its row as a dword, byte or word |
 | 0x13, 0x14, 0x15 | 5 | a name looked up in the `link` (`FUN_006bd3c0`): its row as a dword, word or byte |
 | 0x16 | 6 | what the `link` function makes of the text, as a word |
-| 0x17, 0x19 | 7 | whatever the `link` function stores: it gets the text, the field, the row and the column. 0x19 is a calc, compiled into the table's code buffer, its offset in the field |
+| 0x17, 0x19 | 7 | whatever the `link` function stores: it gets the text, the field, the row and the column. 0x19 is a calc, compiled into the table's code buffer, its offset in the field, but for `FUN_006336a0`'s (the affix and unique tables' `par` columns): a number, else the row of a skill, montype or state of that name, else 0 |
 | 0xa, 0xc, 0xe, 0x10, 0x11, 0x12 | 3 (skipped; read in a first pass) | the row's key, added to the `link` (`FUN_006bd230` codes, `FUN_006bd500` / `FUN_006bd5a0` names); nothing in the record unless its offset says so (weapons, armor and misc keep `code` at +0x80) |
 
 **Links.** A link's rows count up as keys are added (excel.md), so a stored
@@ -124,7 +124,13 @@ and read back as a `.bin` of its own by `FUN_00613e90` (EDX the name): Skills'
 `skillscode` (`0x96bc70`) and `skilldesccode` (`0x96bc7c`), the items'
 `itemscode` (`0x96bcc8`), Missiles' `misscode` (`0x96bc90`). They come with
 the 1.14d patch. The bytecode is the calc VM's (skills.md "The calc
-language").
+language"); `txtbin::read` gives a calc as `#` and its bytes, up to the op
+the VM ends at (`FUN_006c0bc0`'s jump table at `0x6c1164`: an operand of an
+unsigned byte, a signed word or a dword, a constant of a signed byte, a
+signed word or a dword; 0, 2 and 3 end it), which `rules::compile_calc`
+decodes. Missiles' operands are misscalc.txt's (`FUN_00661880`), written
+`#m`: d2d compiles Missiles.txt's calc text by skillcalc.txt's names, so
+each goes to the skillcalc operand of its code.
 
 ## Where a `.bin` differs from its `.txt`
 
