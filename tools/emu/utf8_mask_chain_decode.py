@@ -7,15 +7,16 @@
 
 FUN_006c75b0 decodes one code point from a byte string through a chain of lead-byte mask
 tests (measured 2026-12-05; XrefsTo found no static caller). It zeroes the counter at
-*param_2 when that pointer is valid, returns -1 for a null buffer or a leading NUL,
-counts every byte it reads into *param_2, and classifies the lead byte: 0xC0..0xDF need
-one continuation (payload b & 0x1f), 0xE0..0xEF two (b & 0xf), 0xF0..0xF7 three
-(b & 7), 0xF8..0xFB four (b & 3), 0xFC..0xFD five (b & 1); bytes below 0x80 return the
-byte itself and 0x80..0xBF / 0xFE / 0xFF give 0x80000000. Overlong forms decode (C0 80
-yields code point 0). Each continuation byte is counted before its (b & 0xc0) == 0x80
-check, and the accumulator shifts left by six per step. The oracle enumerates every
-lead byte and walks corrupted and random sequences against a model built from the
-disassembly alone.
+*param_2 when that pointer is valid, returns -1 for a null buffer or a leading NUL, counts
+only the non-NUL bytes it reads into *param_2 (a leading NUL leaves the count at 0, and a
+NUL inside a sequence returns -1 without being counted, so C2 00 gives -1 with a count of
+1), and classifies the lead byte: 0xC0..0xDF need one continuation (payload b & 0x1f),
+0xE0..0xEF two (b & 0xf), 0xF0..0xF7 three (b & 7), 0xF8..0xFB four (b & 3), 0xFC..0xFD
+five (b & 1); bytes below 0x80 return the byte itself and 0x80..0xBF / 0xFE / 0xFF give
+0x80000000. Overlong forms decode (C0 80 yields code point 0). Each continuation byte is
+counted before its (b & 0xc0) == 0x80 check, and the accumulator shifts left by six per
+step. The oracle enumerates every lead byte and walks corrupted and random sequences
+against a model built from the disassembly alone.
 """
 import argparse
 import hashlib
