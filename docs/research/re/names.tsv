@@ -572,6 +572,7 @@ address	name	evidence
 0046ba90	client_missile_at_unit_15b	ECX a unit; client_player_b, its +0x2c data block (+0xc, +0x10) or path_get_x/path_get_y, then 0x4cdb40 with EDX 0x15b and four stack words (src-missile-at-unit.md)
 0046bb10	client_missile_at_unit_161	ECX a unit; client_player_b, its +0x2c data block (+0xc, +0x10) or path_get_x/path_get_y, then 0x4cdb40 with EDX 0x161 and four stack words (src-missile-at-unit.md)
 0046bb90	client_missile_at_unit_16b	ECX a unit; client_player_b, its +0x2c data block (+0xc, +0x10) or path_get_x/path_get_y, then 0x4cdb40 with EDX 0x16b and four stack words (src-missile-at-unit.md)
+0046bc70	countdown_unit_id_set	ECX a unit pointer: the dword at its +0xc (the unit id), or 0xffffffff when the pointer is null, stored at 0x7129d4 that countdown_draw feeds to client_unit_find (src-countdown-unit-id.md)
 0046bf30	throne_entry_check	In levels 0x83..0x84 (Throne of Destruction, Worldstone Chamber), once (DAT_007a746c) while DAT_007a7468, with the player: FUN_004c5420(0, 1); elsewhere the flag clears. Callers FUN_00460e70, FUN_0046bff0 (unnamed-frontier.md)
 0046bfd0	countdown_start	A positive value with none running: DAT_007a7464 = now (FUN_00410a80) + value. Only caller FUN_004a2cb0 (unnamed-frontier.md)
 0046c130	countdown_draw	A thunk to FUN_0046c060: while the countdown runs, unless its unit is gone, in mode 0xc, or within 0x46 of the end: a string (by id) with the time left drawn at (0x177, 9). Only caller d2d_panel_draw_order (unnamed-frontier.md)
