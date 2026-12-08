@@ -305,6 +305,9 @@ struct Fight {
         // swing does (made with no length; its removal isn't traced), Berserk's
         // calc2 ticks (FUN_005d97f0, 10 when that's 0).
         std::vector<SelfState> self_states;
+        // A joined game's: the host's states on the player with a skill in their stat list (stats 0x15e / 0x15f),
+        // by States.txt name; the client's own state funcs run on them (hurricane_debris).
+        std::vector<std::pair<std::string, SelfState>> host_states;
         std::uint64_t effect_serial = 0;
         std::uint64_t next_effect_instance() { return effect_serial == UINT64_MAX ? 0 : ++effect_serial; }
         // The blows a do-2 skill's swings built as they started (the record FUN_0057dbf0 builds, with
