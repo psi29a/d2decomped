@@ -51,6 +51,18 @@ class OrphansTests(unittest.TestCase):
             with self.subTest(size=len(image)), self.assertRaises(ValueError):
                 orphans.sections(image)
 
+    def test_a_section_past_the_end_is_refused(self):
+        header = bytearray(0x40 + 24 + 0xe0 + 40)
+        header[:2] = b"MZ"
+        struct.pack_into("<I", header, 0x3c, 0x40)
+        header[0x40:0x44] = b"PE" + bytes(2)
+        struct.pack_into("<HH", header, 0x40 + 6, 1, 0)
+        struct.pack_into("<H", header, 0x40 + 20, 0xe0)
+        struct.pack_into("<IIII", header, 0x40 + 24 + 0xe0 + 8, 0x100, 0x1000, 0x100, 0x200)  # raw 0x200..0x300
+        with self.assertRaises(ValueError):
+            orphans.sections(bytes(header) + bytes(0x200 - len(header)) + bytes(4))
+        self.assertEqual(len(orphans.sections(bytes(header) + bytes(0x300 - len(header)))[0][1]), 0x100)
+
     def test_a_table_row_gives_only_its_own_addresses(self):
         row = "| `FUN_0041d880`, `FUN_0041d8d0` | calls `FUN_0041f9e0` | orphan's callee (`FUN_0041f850`) |"
         self.assertEqual(orphans.entries(row), [0x41d880, 0x41d8d0])
