@@ -2276,7 +2276,7 @@ int main(int argc, char** argv) try {
         if (cfg["data"].empty()) cfg["data"] = user_dir.string();   // the MPQs' folder there (userdir.hpp)
 #endif
         const auto found = d2d::install::resolve_data_dir(data_dir_str, env ? env : "", base ? fs::path(base) : fs::path{},
-                                                          fs::current_path(cwd_ec), cfg["data"]);
+                                                          fs::current_path(cwd_ec), cfg["data"], options.direct);
         if (!found.error.empty()) {
             d2d::log::error("{}", found.error);
             return 1;

@@ -328,6 +328,13 @@ int run() {
     assert(data.dir.empty() && data.error.find("d2d.cfg") == 0);
     data = resolve_data_dir("", "", none, none, "");
     assert(data.dir.empty() && data.error.find("no Diablo II data") == 0);
+    // -direct (FUN_004fab90 0x4fac3f): a folder given explicitly needs only to exist; a drop-in still its MPQs.
+    data = resolve_data_dir(none.string(), "", exe_dir, cwd, "", true);
+    assert(data.dir == none && data.from == "--data");
+    data = resolve_data_dir("", "", none, none, (root / "gone").string(), true);
+    assert(data.dir.empty() && data.error.find("d2d.cfg") == 0);
+    data = resolve_data_dir("", "", none, cwd, "", true);
+    assert(data.dir == cwd && data.from == "drop-in");
 
     // Read only: nothing the probes touched changed or appeared.
     const auto after = snapshot(root);
