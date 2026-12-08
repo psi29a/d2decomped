@@ -319,7 +319,7 @@ auto World::ground_expiry_frame(std::uint32_t frame, bool rooms_came_up) -> void
                     if (!woke) return true;
                     lying.expires = *woke;
                     lying.asleep = false;
-                    lying.item.id = loot.next_id++;
+                    lying.id = lying.item.id = loot.next_id++;
                 } else if (!lying.asleep && !room_up && !rooms_came_up) {
                     lying.expires = deadline();
                     lying.asleep = true;
