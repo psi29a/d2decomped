@@ -674,6 +674,7 @@ address	name	evidence
 00475fd0	view_free	View.cpp: FUN_004dcf30(), then frees a block (line 0x141) (frontier-ring.md)
 00475ff0	flag_set_bit0	ECX dword |= 1 (frontier-ring.md)
 00476140	view_scroll_reset	Fastcall view (asserts non-null, line 0x1dd). When the view's +0xc or +0x10 is set, re-centres the automap (FUN_004ddb70) unless the automap scroll mode is 3, then clears the view's bit 0. Only caller FUN_0044c990, ... (game-frontier.md)
+00476af0	view_state_globals_clear	Stores 0 at DAT_007b9534, DAT_007b9538 and DAT_007b8d20, returns EAX 0 on a plain RET; no callee and no stack word (view-state-clear.md)
 00476b10	view_create	View.cpp: asserts DAT_007b953c (line 0x119), DAT_007b9540 (0x11a) and DAT_007b9544 (0x11b); allocates a block (0x11d) with an empty rect at +4, the three at ... (frontier-ring.md)
 00476fb0	palshift_free	PalShift.cpp: frees the list DAT_007b957c (next +0x1004, line 0x84), then DAT_007b9578 (0x8a) and DAT_007bb384 (0x90), clearing each (frontier-ring.md)
 00477030	palshift_find	PalShift.cpp: the node of DAT_007b957c's list (next +0x1004) whose first dword is ECX, or null (frontier-ring.md)
