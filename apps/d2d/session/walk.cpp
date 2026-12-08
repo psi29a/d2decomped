@@ -9,7 +9,6 @@
 #include "internal.hpp"
 #include "items/use_item.hpp"
 #include "panels/automap_reveal.hpp"
-#include "panels/controls.hpp"
 #include "panels/panels.hpp"
 #include "panels/store.hpp"
 #include "platform.hpp"
@@ -85,7 +84,7 @@ auto ClientSession::cairn_opened(std::uint32_t frame_ms) -> void {
 auto ClientSession::walk(const Mouse& mouse, bool over_ui, Audio& audio, std::uint32_t frame_ms, std::uint32_t last_ms) -> void {
         frame_now = frame_ms;
         if (net_game) {
-            net_game->pump(frame_ms, frame_ms - last_ms);
+            net_game->pump(wall_ms, wall_ms - wall_last_ms);
             // The host moved us (a correction, later warps and waypoints): there we are.
             // Only a spot on d2d's level: a warp's or waypoint's lands as d2d
             // takes it too (the same exit spot, FUN_005550b0).
@@ -506,14 +505,9 @@ auto ClientSession::walk(const Mouse& mouse, bool over_ui, Audio& audio, std::ui
             } else pad_act(pad, focused().player, view.dead, !loot_chooser.open && pad_field(), skillbar.left, skillbar.right, to_world, skillbar.left_item, skillbar.right_item);
             drive_touch();
         }
-        // Fixed ticks of kTickMs; after a stall, a few to catch up, then the
-        // clock skips ahead (game.exe catches up one frame at most).
-        if (world_ms == 0 || frame_ms - world_ms > 1000) world_ms = frame_ms - std::min<std::uint32_t>(frame_ms - last_ms, kTickMs);
-        // A local game pauses under the game menu (FUN_0044efa0: game mode
-        // 0 / 1, UI 9 or 0xb up, the player in a room): it draws and plays
-        // sounds, the server's frame (FUN_0052fc20) doesn't run. A hosted
-        // game goes on, as a joined one does: its joiners are playing.
-        if (!net_game && !lan_host && (game_menu.open || controls.open)) world_ms = frame_ms;
+        // Fixed ticks of kTickMs on the game clock (rules::GameClock: a stall, a pause
+        // and the ticks past five a frame never reach it).
+        if (world_ms == 0) world_ms = frame_ms - std::min<std::uint32_t>(frame_ms - last_ms, kTickMs);
         if (lan_client) {
             for (const auto& command : net.receive()) send(command);
             lan_client_frame(mouse, audio, frame_ms);
@@ -568,7 +562,6 @@ auto ClientSession::walk(const Mouse& mouse, bool over_ui, Audio& audio, std::ui
             break;
         }
         if (net_game) net_quests(frame_ms);
-        if (frame_ms - world_ms >= kTickMs) world_ms = frame_ms - (frame_ms - world_ms) % kTickMs;
     }
 
 // One World event on the client: its line, sound, panel or log entry (a quest's log

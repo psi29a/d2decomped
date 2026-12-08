@@ -46,6 +46,7 @@
 #include <client_sparks.hpp>
 #include <critters.hpp>
 #include <d2s_items.hpp>
+#include <game_clock.hpp>
 #include <hire.hpp>
 #include <lan.hpp>
 #include <light.hpp>
@@ -374,6 +375,8 @@ struct ClientSession {
     std::uint32_t net_early_ms = 0;   // when net_early_quest came (world ms)
     bool press_on_ui = false;              // the held left button was pressed on the UI
     std::uint32_t world_ms = 0;            // the World's clock: when it last ticked
+    d2d::rules::GameClock clock;           // the session's: within a tick of world_ms
+    std::uint32_t wall_ms = 0, wall_last_ms = 0;   // the wall's this frame and last, for what runs regardless
     float prev_x = 0, prev_y = 0;          // the player a tick before: the camera slides between the two
     d2d::rules::ScreenShake shake;
     d2d::rules::Rng shake_rng{ 666 };  // d2d seed; random offsets are not oracle-checked
