@@ -237,15 +237,23 @@ step = (2 bias - 100) / 3. A step above 0 scales every slot by
 0x4dfeb5) then runs on every slot; only a kind-0 slot takes `FUN_00516830`'s
 distance level and `FUN_00515890`'s pan. A kind-2 slot gets
 `d2d_sample_set_position` (`FUN_00515950`: the 3D buffer's SetPosition, vtable
-+0x4c) at the instance's x, y, z x 0.003125, 320 client pixels a unit. Nothing
-in 0x513000..0x517fff calls the 3D buffer's SetMinDistance, SetMaxDistance or
-SetMode: DirectSound3D's own defaults place it. The 3D Bias row takes input only
-with a 3D mixer on (0x47ce50: `FUN_004df980`).
++0x4c) at the instance's x, y, z x 0.003125, 320 client pixels a unit. The
+sample's 3D buffer is the IDirectSound3DBuffer (IID 279AFA86-4981-11CE-A521-
+0020AF0BE560 at 0x6de3d0) that `FUN_005153c0`'s QueryInterface keeps at sample
++0xc; `FUN_00516140`, as a sample starts, calls its SetMaxDistance (+0x40)
+with 100.0 (0x6deb10) and SetMinDistance (+0x44) with 2.0 (0x6deb0c), apply
+0 (immediate). Nothing calls its SetMode (the 0x48 / 0x50 calls in the module
+are the plain buffer's Stop and Restore), and nothing asks the primary buffer
+(0x881748: SetFormat, GetCaps, Play, Release only) for an
+IDirectSound3DListener, so the listener keeps DirectSound's own: the origin,
+facing +z, up +y, rolloff 1. The 3D Bias row takes input only with a 3D mixer
+on (0x47ce50: `FUN_004df980`). Re-check: `tools/ghidra/fn.py 00516140`, the
+IID and both floats read with tools/emu (`emu.Emu().read`).
 
 d2d: OpenAL is the provider, without EAX: `Audio::sound_mixer` 0 or 1 and
 `positional_bias` (d2d.cfg `sound_mixer`, `positional_bias`); a 3D slot is
 one mono source at that position with OpenAL's inverse-distance-clamped model
-at reference 1 and rolloff 1 (unverified.md: DirectSound3D's defaults).
+at reference 2, max 100 and rolloff 1, as the buffer and listener above.
 
 ## Level music and ambience
 
