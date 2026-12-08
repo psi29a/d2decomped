@@ -81,9 +81,7 @@ bool missile_fly(const Level& level, Missile& missile, Reach&& reach) {
     // FUN_00463740 for a Size 3 rect's rooms (FUN_0064ceb0, rules::missile_rect_off): the missile's own room asks
     // its kept list, any other the near list of that room (missile_rooms round its centre). Each step's end, and
     // the last free point a wall stops it on, must be in its rooms (FUN_0064fb90: `reached`); a Size 3 rect can
-    // pass where its centre isn't. tools/emu/missiles.py --size3.
-    // ponytail: missile_rooms finds a room on this level only, so a rect piece whose top-left room is another
-    // level's reads as off its rooms here (game.exe goes on through that room's near list).
+    // pass where its centre isn't, whichever level holds that room (missile_rooms). tools/emu/missiles.py --size3.
     const auto holding = [&](const std::array<int, 4>& room, int x, int y) -> std::optional<std::array<int, 4>> {
         if (inside(room, x, y)) return room;
         const auto first_holding = [&](const std::vector<std::array<int, 4>>& rects) -> std::optional<std::array<int, 4>> {
