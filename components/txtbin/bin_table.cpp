@@ -98,6 +98,61 @@ bool same_key(std::string_view left, std::string_view right) {
     return same_name(left, right);
 }
 
+constexpr std::string_view kCubeQualities[] = { "", "low", "nor", "hiq", "mag", "set", "rar", "uni", "crf", "tmp" };
+
+// A CubeMain input (d2d_cube_compile_cube_input, cube.md "The rows"): u16 flags, u16 the item (0xffff
+// any) or type row, u16 a named unique / set item row + 1, u8 quality, u8 qty.
+std::string cube_input_text(std::span<const std::byte> input, const Keys& keys) {
+    const auto flags = field(input, 0, 2), item = field(input, 2, 2), named = field(input, 4, 2);
+    const auto quality = field(input, 6, 1), qty = field(input, 7, 1);
+    if (flags == 0) return {};
+    std::string text;
+    if (flags & 0x40) text = key_or_none(keys, quality == 5 ? "setitems:index" : "uniqueitems:index", named - 1);
+    else if (flags & 2) text = key_or_none(keys, "itemtypes:code", item);
+    else text = item == 0xffff ? "any" : key_or_none(keys, "items:code", item);
+    if (qty) text += ",qty=" + std::to_string(qty);
+    if (!(flags & 0x40) && quality > 0 && quality < std::size(kCubeQualities)) text += "," + std::string(kCubeQualities[quality]);
+    static constexpr std::pair<std::uint32_t, std::string_view> kWords[] = { { 4, "nos" }, { 8, "sock" }, { 0x10, "eth" }, { 0x20, "noe" }, { 0x80, "upg" },
+                                                                            { 0x100, "bas" }, { 0x200, "exc" }, { 0x400, "eli" }, { 0x800, "nru" } };
+    for (const auto& [bit, word] : kWords) if (flags & bit) text += "," + std::string(word);
+    return text;
+}
+
+// A CubeMain output (d2d_cube_compile_cube_output, cube.md): u16 flags, u16 item / type row, u16 named
+// row + 1, u8 quality, u8 qty (sockets with sock=), u8 kind (1..3 the portals, 0xfc an item, 0xfd a
+// type, 0xfe useitem, 0xff usetype), three prefixes at +0xc, three suffixes at +0x12. Its lvl, plvl,
+// ilvl and mods are columns of their own.
+std::string cube_output_text(std::span<const std::byte> output, const Keys& keys) {
+    const auto flags = field(output, 0, 2), item = field(output, 2, 2), named = field(output, 4, 2);
+    const auto quality = field(output, 6, 1), qty = field(output, 7, 1), kind = field(output, 8, 1);
+    std::string text;
+    switch (kind) {
+        case 1: return "Cow Portal";
+        case 2: return "Pandemonium Portal";
+        case 3: return "Pandemonium Finale Portal";
+        case 0xfe: text = "useitem"; break;
+        case 0xff: text = "usetype"; break;
+        case 0xfd: text = key_or_none(keys, "itemtypes:code", item); break;
+        case 0xfc:
+            if ((flags & 8) && quality == 5) return key_or_none(keys, "setitems:index", named - 1);   // a set item's name takes nothing after it
+            text = (flags & 8) ? key_or_none(keys, "uniqueitems:index", named - 1) : key_or_none(keys, "items:code", item);
+            break;
+        default: return {};
+    }
+    if (qty && !(flags & 2)) text += ",qty=" + std::to_string(qty);
+    for (std::size_t index = 0; index < 3; ++index)
+        if (const auto prefix = field(output, 0xc + 2 * index, 2)) text += ",pre=" + std::to_string(prefix);
+    for (std::size_t index = 0; index < 3; ++index)
+        if (const auto suffix = field(output, 0x12 + 2 * index, 2)) text += ",suf=" + std::to_string(suffix);
+    if (!(flags & 8) && quality > 0 && quality < std::size(kCubeQualities)) text += "," + std::string(kCubeQualities[quality]);
+    if (flags & 2) text += ",sock=" + std::to_string(qty);
+    if (flags & 0x40) text += ",reg";
+    static constexpr std::pair<std::uint32_t, std::string_view> kOutputWords[] = { { 4, "eth" }, { 1, "mod" }, { 0x10, "uns" }, { 0x20, "rem" },
+                                                                            { 0x80, "exc" }, { 0x100, "eli" }, { 0x200, "rep" }, { 0x400, "rch" } };
+    for (const auto& [bit, word] : kOutputWords) if (flags & bit) text += "," + std::string(word);
+    return text;
+}
+
 // A type 0x16 / 0x17 / FUN_006336a0 column read back (table-loaders.md "Reading a .bin back"), spelt as
 // `txt` where that reads to the same.
 std::string function_cell(const Column& column, std::span<const std::byte> record, const Sources& sources, std::optional<std::string_view> txt) {
@@ -151,7 +206,9 @@ std::string function_cell(const Column& column, std::span<const std::byte> recor
         if (txt && (same_key(*txt, text) || (txt->empty() && kind == 0 && row == 0))) return std::string(*txt);
         return text;
     }
-    return {};                                             // CubeMain's inputs and outputs: not read back yet
+    if (link == "fn:669080") return cube_input_text(record.subspan(0x14 + 8u * slot, 8), keys);
+    if (link == "fn:6690b0") return cube_output_text(record.subspan(0x4c + 0x54u * slot, 0x54), keys);
+    return {};
 }
 
 std::string cell(const Column& column, std::span<const std::byte> record, std::size_t row, const Sources& sources, bool is_signed,

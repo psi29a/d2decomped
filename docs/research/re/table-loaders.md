@@ -159,7 +159,10 @@ used skill's mode, its monmode row at +0x180 + n, or 14 and its monseq row
 at +0x188 + 2n); MonStats2's component lists (`d2d_monstats2_components`:
 up to 12 compcode rows at +0x26 + 12n, their count at +0x15 + n; an empty
 item ends the list); MonPreset's `Place` (`FUN_00659990`: kind at +1, 2 a
-superunique, 1 a monster, 0 a monplace row, the row at +2).
+superunique, 1 a monster, 0 a monplace row, the row at +2); CubeMain's
+inputs and outputs (`d2d_cube_compile_cube_input` / `_output`, laid out as
+cube.md "The rows" gives them) as words d2d's `compile_cube_input` /
+`compile_cube_output` read the same.
 
 A table names a column twice in its header (Armor's `mindam` and `maxdam`):
 the field goes to the first, the repeat reads nothing (`FUN_006bce20`).

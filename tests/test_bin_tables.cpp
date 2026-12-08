@@ -3,9 +3,10 @@
 // Every table game.exe 1.14d compiles, read back from its shipped .bin by game.exe's own column list
 // (txtbin::read; table-loaders.md "Reading a .bin back") and compared with its .txt, cell by cell: the
 // same text, or the same number where the .txt leaves a number's cell empty (the .bin holds 0); a calc,
-// its bytes from the code buffer, compiles (rules::compile_calc) to the .txt's calc. Function columns, not
-// read back yet, are counted apart. SKIPs without the game data.
+// its bytes from the code buffer, compiles (rules::compile_calc) to the .txt's calc, and a CubeMain input or
+// output compiles (rules::compile_cube_input / _output) to the same. SKIPs without the game data.
 #include <bin_table.hpp>
+#include <cube.hpp>
 #include <gamedata.hpp>
 #include <gamedata_load.hpp>
 #include <mpq.hpp>
@@ -93,6 +94,15 @@ bool same_calc(const d2d::rules::Calc& left, const d2d::rules::Calc& right) {
     return left_value && right_value && *left_value == *right_value;
 }
 
+bool same_input(const d2d::rules::CubeInput& left, const d2d::rules::CubeInput& right) {
+    return left.flags == right.flags && left.code == right.code && left.named == right.named && left.quality == right.quality && left.qty == right.qty;
+}
+
+bool same_output(const d2d::rules::CubeOutput& left, const d2d::rules::CubeOutput& right) {
+    return left.flags == right.flags && left.kind == right.kind && left.code == right.code && left.named == right.named && left.quality == right.quality
+           && left.qty == right.qty && left.ilvl == right.ilvl && left.prefixes == right.prefixes && left.suffixes == right.suffixes;
+}
+
 }  // namespace
 
 int main() try {
@@ -131,7 +141,8 @@ int main() try {
         }
     keys.emplace("list:range", std::vector<std::string>{ "none", "h2h", "rng", "both", "loc" });
     // The function columns' own lookups (FUN_00651150, FUN_00659990, FUN_006336a0).
-    for (const std::string_view owner : { "monplace:code", "monmode:code", "monseq:sequence", "superuniques:Superunique", "montype:type", "states:state", "skills:skill" }) {
+    for (const std::string_view owner : { "monplace:code", "monmode:code", "monseq:sequence", "superuniques:Superunique", "montype:type", "states:state", "skills:skill",
+                                          "uniqueitems:index", "setitems:index" }) {
         if (keys.contains(std::string(owner))) continue;
         const auto colon = owner.find(':');
         const auto txt = mpqs.try_read(excel(owner.substr(0, colon), "txt"));
@@ -168,7 +179,7 @@ int main() try {
     d2d::rules::CalcNames item_names;
     item_names.stats = game_data->skills.names.stats;
     item_names.items = true;
-    std::size_t checked = 0, unread = 0, unlisted = 0, calc_cells = 0;
+    std::size_t checked = 0, unread = 0, unlisted = 0, calc_cells = 0, cube_cells = 0;
     std::map<std::string, std::size_t> calc_differ;
     std::map<std::string, std::size_t> differ;
     for (const auto& table : d2d::txtbin::tables()) {
@@ -178,7 +189,7 @@ int main() try {
         const d2d::txt::Table txt(*txt_bytes, false, table.name);
         const auto read = d2d::txtbin::read(*bin, table, d2d::txtbin::game_order(*txt_bytes, table.name), sources, table.name);
         if (read.size() != txt.size()) { std::printf("%s: %zu rows read back, %zu in the .txt\n", table.name, read.size(), txt.size()); ++differ[std::string(table.name) + " rows"]; continue; }
-        std::set<std::string, std::less<>> skipped, listed, bits, calcs, item_calcs;
+        std::set<std::string, std::less<>> skipped, listed, bits, calcs, item_calcs, cube_inputs, cube_outputs;
         for (const auto& column : table.columns) {
             std::string lower(column.name);
             for (auto& letter : lower) letter = char(std::tolower((unsigned char)letter));
@@ -186,13 +197,27 @@ int main() try {
             if (column.type == 0x1a) bits.insert(lower);
             const std::string_view link = column.link;
             if (column.type == 0x19 && link.starts_with("calc:")) (link == "calc:itemscode" ? item_calcs : calcs).insert(lower);
-            else if (link == "fn:669080" || link == "fn:6690b0") skipped.insert(lower);   // CubeMain: not read back yet
+            else if (link == "fn:669080") cube_inputs.insert(lower);
+            else if (link == "fn:6690b0") cube_outputs.insert(lower);
         }
         for (std::size_t column = 0; column < txt.columns().size(); ++column) {
             std::string name = txt.columns()[column];
             for (auto& letter : name) letter = char(std::tolower((unsigned char)letter));
             if (!listed.contains(name)) { unlisted += txt.size(); continue; }      // a column game.exe doesn't read
             if (skipped.contains(name)) { unread += txt.size(); continue; }
+            if (cube_inputs.contains(name) || cube_outputs.contains(name)) {             // compiled as d2d compiles CubeMain
+                for (std::size_t row = 0; row < txt.size(); ++row) {
+                    ++cube_cells;
+                    const bool same_cell = cube_inputs.contains(name)
+                        ? same_input(d2d::rules::compile_cube_input(game_data->rules, read.get(row, column)), d2d::rules::compile_cube_input(game_data->rules, txt.get(row, column)))
+                        : same_output(d2d::rules::compile_cube_output(game_data->rules, read.get(row, column)), d2d::rules::compile_cube_output(game_data->rules, txt.get(row, column)));
+                    if (same_cell) continue;
+                    const auto key = std::string(table.name) + " " + name;
+                    if (calc_differ[key]++ == 0)
+                        std::printf("%s row %zu: txt '%s' bin '%s'\n", key.c_str(), row, std::string(txt.get(row, column)).c_str(), std::string(read.get(row, column)).c_str());
+                }
+                continue;
+            }
             if (calcs.contains(name) || item_calcs.contains(name)) {
                 const auto& names = item_calcs.contains(name) ? item_names : game_data->skills.names;
                 for (std::size_t row = 0; row < txt.size(); ++row) {
@@ -227,7 +252,8 @@ int main() try {
             }
         }
     }
-    std::printf("cells: %zu checked, %zu calcs, %zu in function columns, %zu in columns game.exe doesn't read, %zu columns differ\n", checked, calc_cells, unread, unlisted, differ.size());
+    std::printf("cells: %zu checked, %zu calcs, %zu cube inputs and outputs, %zu skipped, %zu in columns game.exe doesn't read, %zu columns differ\n", checked,
+                calc_cells, cube_cells, unread, unlisted, differ.size());
     for (const auto& [where, count] : calc_differ) std::printf("  calc %s: %zu\n", where.c_str(), count);
     for (const auto& [where, count] : differ) std::printf("  %s: %zu\n", where.c_str(), count);
     // Where the .bin holds what game.exe's parser made of the .txt (table-loaders.md "Where a .bin differs").
