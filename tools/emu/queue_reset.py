@@ -115,11 +115,14 @@ def run_case(machine, rig, mutation=None):
         if eax != 1:
             raise CaseFailure(f"EAX = {eax:#x}, want 1")
 
-        got_window = machine.read(WINDOW_START, WINDOW_END - WINDOW_START)
-        want_window = expected_window(mutation)
+        # Include the 0x11 guard rings in the comparison: a store just past the
+        # window would otherwise be erased by the restore in the finally block.
+        span = (WINDOW_END - WINDOW_START) + 2 * GUARD
+        got_window = machine.read(WINDOW_START - GUARD, span)
+        want_window = b"\x11" * GUARD + expected_window(mutation) + b"\x11" * GUARD
         if got_window != want_window:
             diffs = [i for i in range(len(want_window)) if got_window[i] != want_window[i]]
-            raise CaseFailure(f"window differs at {diffs[:8]} of {len(diffs)} bytes")
+            raise CaseFailure(f"padded window differs at {diffs[:8]} of {len(diffs)} bytes")
 
         marker_byte = machine.read(MARKER_ADDR, 1)[0]
         if mutation == "marker_not_written":
