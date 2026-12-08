@@ -272,7 +272,7 @@ orphan's). Read from the Ghidra decompile and the bytes; no oracle ran.
 | `FUN_00421bd0` | `EAX` value, `ESI` byte array (no stack arguments): appends the value in base 255, lowest digit first (each byte the value mod 255, then the value / 255) until it is 0, then a 0xff byte, growing the array with `sbig_bytes_resize` (`FUN_004211c0`) and `sbig_bytes_grow_step`'s rounding. The writer of what `sbig_read_count255` (`FUN_00420f80`) reads. Only caller `FUN_00423770`, itself reached only from orphans |
 | `FUN_00423bc0` | (a, unused, mode; `ret 0xc`): writes a's digits (`FUN_00423600` on a + 0x14), then appends them to (`sbig_bytes_append_d`, `FUN_00421f60`) or sets (`sbig_bytes_set_d`, `FUN_00421a50`) the array at +0x15c / +0x160 by mode |
 | `FUN_00426930` | ECX = link, stack offset (`ret 4`): byte-identical to `FUN_00416770` above (36 bytes) |
-| `FUN_00426dc0` | (list, extra, flags; `ret 0xc`): a new `.?AUBREAKCMD@@` record of extra + 0xc bytes (`FUN_00413020`, flags | 8), its link zeroed, linked into the list when one is given (`slist_link_4`, `FUN_00426b00`, mode 0) |
+| `FUN_00426dc0` | (list, extra, flags; `ret 0xc`): a new `.?AUBREAKCMD@@` record of extra + 0xc bytes (`FUN_00413020`, flags \| 8), its link zeroed, linked into the list when one is given (`slist_link_4`, `FUN_00426b00`, mode 0) |
 | `FUN_00426e20` | (ECX = link, flags; `ret 4`): unlinks it when linked (the previous node's word, or the complement of +4, gets the next) and clears both words; frees it ("delete") when flags bit 0 is set |
 
 The compressor table's only two references, `0x41e63c` and `0x41e6c4`, are
