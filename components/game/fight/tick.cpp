@@ -542,13 +542,17 @@ auto Fight::restamp() -> void {
 
 auto Fight::world(bool in_moor, std::uint32_t now_ms, float elapsed, const Crowd& crowd) -> void {
         Hero& acting = *actor;
-        // The rooms' dying rings (ring_deaths, dying_near): every unit that can start dying, where it stands.
+        // The rooms' dying rings (ring_deaths, dying_near): every unit that can start dying, where it stands:
+        // the other levels' kept monsters too (one can die as its level's turn ends, before its ring is put).
         spawning.each_unit = [this](const std::function<void(const Level&, const Monster&)>& visit) {
             if (mon_level)
                 for (const auto& monster : monsters) visit(*mon_level, monster);
+            for (const auto& [kept_level, kept_monsters] : kept)
+                if (kept_level && kept_level != mon_level)
+                    for (const auto& monster : kept_monsters) visit(*kept_level, monster);
             if (!level) return;
             for (const Hero* hero : heroes) {
-                for (const auto& pet : hero->pets) visit(*level, pet.monster);
+                for (const auto& pet : hero->pets) visit(pet.where ? *pet.where : *level, pet.monster);
                 if (hero->merc) visit(*level, *hero->merc);
             }
         };
