@@ -600,6 +600,7 @@ struct Swing {
     MissileRoll* shared = nullptr;
     MissileFunction function{};
     bool sure_hit = false;                // a missile row without ToHit: no to-hit roll (FUN_005adf10 0x5ae04c)
+    int hit_poison_len = 0;               // hit function 13's poison length (FUN_005a8f20): the record's, over the owner's and the skill's
 };
 
 // A missile's record's crit (FUN_0064b860 -> FUN_0064a850), rolled as it is made on the caster's seed:

@@ -4,10 +4,12 @@
 // (rules::hit_lengths) against stock 1.14d's FUN_005a8f20, run by
 // tools/emu/hit_lengths.py: 2000 cases. No game data needed. With a cases file
 // argument (hit_lengths.py's `gen` output) it prints its `game` lines instead, to diff.
-// Then the chill and stun lengths over a rolled blow (rules::record_lengths, FUN_0057c6c0's hand-on).
+// Then the chill and stun lengths over a rolled blow (rules::record_lengths, FUN_0057c6c0's hand-on), and the
+// poison length written over a SrcDamage record's (FUN_005aa8b0: FUN_005a8f20 after the fill).
 #include <case_input.hpp>
 #include <combat.hpp>
 #include <missile_damage.hpp>
+#include <rules.hpp>
 
 #include <cassert>
 #include <cstdio>
@@ -64,6 +66,22 @@ int main(int argc, char** argv) try {
     d2d::rules::record_lengths(missed, 100, 30, target, 0);
     assert(missed.chill_ticks == 0 && missed.stun_ticks == 0);
     std::printf("hit lengths: chill and stun over the blow\n");
+
+    // A SrcDamage record: the owner's poison length 100 in it, hit 13's 30 written over it.
+    d2d::rules::Fighter owner;
+    owner.elem_stats[3] = { 256, 256 };
+    owner.record_poison_len = 100;
+    d2d::rules::Target struck;
+    d2d::rules::Swing swing;
+    swing.missile = true;
+    swing.sure_hit = true;
+    d2d::rules::Rng seed{ 1 };
+    const auto owners = d2d::rules::player_blow(owner, struck, 1, seed, swing, &seed, &seed);
+    assert(owners.hit && owners.poison_ticks == 100);
+    swing.hit_poison_len = 30;
+    const auto written = d2d::rules::player_blow(owner, struck, 1, seed, swing, &seed, &seed);
+    assert(written.hit && written.poison_ticks == 30);
+    std::printf("hit lengths: the poison length over a SrcDamage record's\n");
     return 0;
 } catch (const std::exception& error) {
     std::fprintf(stderr, "test_hit_lengths: %s\n", error.what());
