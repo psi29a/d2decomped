@@ -279,7 +279,7 @@ auto World::arrive(const Level* destination, float arrive_x, float arrive_y, con
         leave_town(from);
         if (act() != from_act) {                      // a new act (the caravan, a waypoint): its vendors stock anew; each save starts there
             stocks.clear();
-            each_player([&](Player&) { set_act(act()); });   // the party crosses with the mover (bring_party below)
+            each_player([&](Player& player) { set_act(act()); player.player.client_seeded = false; });   // the party crosses with the mover (bring_party below)
         }
         if (from != level) each_player([&](Player&) { owe_returns(*level); });
         actor->player.x = free_x; actor->player.y = free_y;
@@ -295,6 +295,7 @@ auto World::arrive(const Level* destination, float arrive_x, float arrive_y, con
         bring_party(from, level, free_x, free_y, true);
         fight.enter(level);
         fight.rooms_up(*level, actor->player.x, actor->player.y, true);
+        make_client_players();
         act3_bind_new_bosses();
         init_new_objects();
         drop_new_gold();

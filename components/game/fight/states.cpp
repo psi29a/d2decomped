@@ -521,8 +521,8 @@ auto Fight::buff_tick(std::uint32_t now_ms) -> void {
 // there (FUN_004cd540, flags 3: the spot, the target the spot plus (spot y, -spot x), a quarter turn on),
 // the unit its owner; its height rand(cltcalc2) (+0x118) on the seed (FUN_004da1d0's z, up), and its data
 // +0x28 / +0x2c the unit's subtile, the centre missile do 60 (FUN_004d8400) circles (missiles_update).
-// ponytail: the player's client unit seed is seeded from its room at the first use here, not from the client
-// unit's making; a joined client draws no debris.
+// The seed is the client player's, made with it (World::make_client_players).
+// ponytail: a joined client draws no debris.
 auto Fight::hurricane_debris(std::uint32_t now_ms) -> void {
         const auto* state = state_of("hurricane");
         const auto* skill = state ? game_data->skills.get(state->skill) : nullptr;
@@ -530,7 +530,6 @@ auto Fight::hurricane_debris(std::uint32_t now_ms) -> void {
         auto& unit = actor->player;
         const int room = room_of(*level, unit.x, unit.y);
         if (room < 0) return;
-        if (!unit.client_seeded) { unit.client_seed = client_unit_seed(*level, room); unit.client_seeded = true; }
         auto& seed = unit.client_seed;
         auto client_env = calc_env();                   // the calcs' rand() steps the client seed, never the game's
         client_env.rng = &seed;
