@@ -101,7 +101,7 @@ auto World::malus_stand(int npc_index, std::uint32_t now_ms) -> void {
         if (stand == d2d::rules::ToolsQuest::Stand::refuse) class_cue("impossible_1", now_ms);
         if (stand == d2d::rules::ToolsQuest::Stand::drop || !tools.active) operated.try_emplace({ level, npc_index }, now_ms);
         if (stand != d2d::rules::ToolsQuest::Stand::drop) return;
-        each_player([&](Player&) { tools.mark(quests()); });   // every player's flags for state 4 (FUN_005537d0 -> 0x591340)
+        each_in_game([&](Player&, int) { tools.mark(quests()); });   // every player's flags for state 4 (FUN_005537d0 -> 0x591340)
         const auto& area_levels = game_data->area_level;
         const int alvl = std::size_t(level->id) < area_levels.size() ? area_levels[std::size_t(level->id)][std::size_t(std::clamp(actor->character.header.active_difficulty(), 0, 2))] : 1;
         loot.put({ .code = "hdm" }, object.x, object.y, alvl, fight.spawning.game, now_ms);

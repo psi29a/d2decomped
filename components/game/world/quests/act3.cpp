@@ -76,9 +76,9 @@ auto World::act3_join() -> void {
 auto World::act3_enter(const Level& from, const Level& into) -> void {
         const bool tome_done = d2d::rules::quest::bit(game_bits, d2d::rules::LamEsenQuest::kQuest, 13);
         lam_esen.enter(quests(), from.id, into.id);
-        if (guardian.enter(quests(), from.id, into.id, tome_done)) each_player([&](Player&) { guardian.mark(quests()); });
+        if (guardian.enter(quests(), from.id, into.id, tome_done)) each_in_game([&](Player&, int) { guardian.mark(quests()); });
         khalim.enter(into.id);
-        if (temple.enter(quests(), from.id, into.id, tome_done)) each_player([&](Player&) { temple.mark(quests()); });
+        if (temple.enter(quests(), from.id, into.id, tome_done)) each_in_game([&](Player&, int) { temple.mark(quests()); });
         blade.enter(quests(), from.id, into.id, carries(d2d::rules::BladeQuest::kGidbinn));
     }
 
@@ -98,7 +98,7 @@ auto World::act3_talk_closed(int hc_idx) -> void {
         blade.talk_closed(quests(), hc_idx, carries(d2d::rules::BladeQuest::kGidbinn));
         khalim.talk_closed(hc_idx);
         golden_bird.talk_closed(hc_idx);
-        if (temple.talk_closed(hc_idx)) each_player([&](Player&) { temple.mark(quests()); });   // LAB_005badc0 over the players
+        if (temple.talk_closed(hc_idx)) each_in_game([&](Player&, int) { temple.mark(quests()); });   // LAB_005badc0 over the players
         guardian.talk_closed(hc_idx);
     }
 
@@ -198,7 +198,7 @@ auto World::act3_kill(const Fight::Kill& kill, std::uint32_t now_ms) -> void {
         }
         if (!hosted_quests && blade.killed(kill.id)) {   // FUN_005b9980: the guardian drops the Gidbinn
             loot.put({ .code = d2d::rules::BladeQuest::kGidbinn }, kill.x, kill.y, kill.level, fight.spawning.game, now_ms);
-            each_player([&](Player&) { blade.mark(quests(), carries(d2d::rules::BladeQuest::kGidbinn)); });   // everyone (FUN_005b8b20)
+            each_in_game([&](Player&, int) { blade.mark(quests(), carries(d2d::rules::BladeQuest::kGidbinn)); });   // everyone (FUN_005b8b20)
             d2d::log::info("The Blade of the Old Religion: the Gidbinn drops");
         }
         if (!hosted_quests && golden_bird.killed(quests(), kill.id)) {   // FUN_005bab60: its carrier drops the jade figurine
@@ -228,7 +228,7 @@ auto World::act3_bind_new_bosses() -> void {
         for (const auto& boss : made) {
             if (boss.level < 0x6c && std::ranges::contains(d2d::rules::BlackenedTempleQuest::kCouncil, super_of(boss.id))
                 && temple.council_made_one(boss.id, tome_done))
-                each_player([&](Player&) { temple.mark(quests()); });
+                each_in_game([&](Player&, int) { temple.mark(quests()); });
             if (golden_bird.armed && d2d::rules::level_act(boss.level) == 2 && boss.type != 0x197 && !game_data->mon_is_npc[std::size_t(boss.type)])
                 golden_bird.made(boss.id);
         }
