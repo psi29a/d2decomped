@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // test-links: mpq dcc
-// Parse real DCC sprites and verify structure + decoded pixels.
+// Parse real DCC sprites and verify structure + decoded pixels. The GargoyleTrap's NU directions need
+// more cells than game.exe's cell table holds before its frame records (0x94d8a8..0x969020, 0x14 bytes a
+// cell): game.exe zeroes the records and draws nothing (bugs.md 152), and so do these frames.
 #include <dcc.hpp>
 #include <mpq.hpp>
 
@@ -64,6 +66,14 @@ int main() try {
         }
         std::printf("BAHDHLMTW: total painted pixels = %zu\n", total_painted);
         assert(total_painted > 100);
+    }
+
+    if (const auto d2data = dir / "d2data.mpq"; fs::exists(d2data)) {
+        const d2d::mpq::Archive data(d2data);
+        const d2d::dcc::Sprite trap(data.read(R"(data\global\monsters\GT\TR\GTTRLITNUHTH.dcc)"));
+        assert(trap.directions() > 0);
+        for (const auto& frame : trap.frames()) assert(frame.width == 0 && frame.height == 0 && frame.pixels.empty());
+        std::printf("GTTRLITNU: %u directions, every frame empty\n", unsigned(trap.directions()));
     }
 
     std::printf("OK\n");
