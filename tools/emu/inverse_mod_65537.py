@@ -148,7 +148,7 @@ def main():
     rng = random.Random(args.seed)
     while len(specs) < args.count:
         x = rng.randrange(2, 70000)
-        if x != masked_exit:
+        if x != masked_exit and x % CONSTANT:      # x = 65537 faults in the model, not here
             specs.append(x)
 
     machine = emu.Emu(str(exe))

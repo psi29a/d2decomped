@@ -161,13 +161,15 @@ def main():
     if failures:
         raise SystemExit(f"{failures} case(s) failed")
 
-    # Deterministic repeats over the fixed fixtures feed the requested count.
-    repeats = args.count // len(FIXED_SOURCES) - 1
-    for _ in range(repeats):
-        for source in FIXED_SOURCES:
-            run_case(machine, arena_base, source, dst_init, table)
+    # Keep every fixed fixture, then run single extra cases up to the requested
+    # total; report what actually ran (no rounding down, no negative remainder).
+    done = len(FIXED_SOURCES)
+    total = max(args.count, len(FIXED_SOURCES))
+    while done < total:
+        run_case(machine, arena_base, FIXED_SOURCES[done % len(FIXED_SOURCES)], dst_init, table)
+        done += 1
 
-    print(f"{(repeats + 1) * len(FIXED_SOURCES)} cases ok")
+    print(f"{done} cases ok")
 
     if args.mutation_check:
         uncaught = []

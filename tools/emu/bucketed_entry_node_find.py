@@ -45,7 +45,7 @@ def build_scenario(machine, spec):
     of the node at match_index when a match is asked for."""
     base = None
     if not spec["base_null"]:
-        base = machine.alloc(HEAD_OFF + 4 * 10)
+        base = machine.alloc(HEAD_OFF + 4 * 12)          # through bucket 11, the guard case included
 
     entry = None
     if not spec["entry_null"]:
@@ -154,13 +154,20 @@ def mutated_expect(name, spec, nodes):
         idx = spec["match_index"]
         return nodes[idx] if idx is not None else 0      # walks the NO_BUCKET bucket too
     if name == "type_guard_ignored":
+        if spec["p_list"] == NO_BUCKET:
+            return 0                                     # the bucket guard still applies
         chain = spec["chain"]
         if chain is None:
             return 0
         idx = spec["match_index"]
         return nodes[idx] if idx is not None else 0      # p_list still checked; +0 check gone
-    # walk_follows_prev_slot: every node's +0xc was zeroed by the builder, so a first-iteration stop wins.
-    return 0
+    # walk_follows_prev_slot: the walk still starts at the head, so a head match
+    # answers; every +0xc link is zero, so a deeper match is never reached.
+    if spec["entry_first"] not in (0, 1) or spec["p_list"] == NO_BUCKET:
+        return 0
+    if spec["chain"] is None:
+        return 0
+    return nodes[0] if spec["match_index"] == 0 else 0
 
 
 def mutated_check(machine, name, spec):

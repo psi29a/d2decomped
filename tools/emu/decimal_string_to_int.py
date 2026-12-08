@@ -87,7 +87,7 @@ def check(machine, data, guard, want=None):
     if machine.mu.reg_read(emu.UC_X86_REG_EIP) != emu.RET_MAGIC:
         raise CaseFailure(f"data {data[:16].hex()}: call did not return")
     written = machine.r32(val_ptr)
-    stop_off = (machine.r32(end_ptr) - (ptr & MASK32)) & 0xFF
+    stop_off = (machine.r32(end_ptr) - (ptr & MASK32)) & MASK32   # full pointer, not its low byte
 
     if want is None:
         want = parse(data, guard)

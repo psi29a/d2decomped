@@ -46,13 +46,13 @@ PAD = 32                               # interior padding so snapshot reads stay
 
 def alloc_unit(machine):
     block = machine.alloc(UNIT_SIZE + 2 * PAD)
-    machine.mu.mem_write(block, bytes(GUARD_FILL,) * (UNIT_SIZE + 2 * PAD))
+    machine.mu.mem_write(block, bytes([GUARD_FILL]) * (UNIT_SIZE + 2 * PAD))
     return block + PAD
 
 
 def alloc_node(machine, nxt, flag):
     base = machine.alloc(NODE_SIZE + 2 * PAD)
-    machine.mu.mem_write(base, bytes(GUARD_FILL,) * (NODE_SIZE + 2 * PAD))
+    machine.mu.mem_write(base, bytes([GUARD_FILL]) * (NODE_SIZE + 2 * PAD))
     base += PAD
     machine.w32(base + 0xE0, nxt & MASK32)
     machine.w32(base + 0xC4, flag & MASK32)

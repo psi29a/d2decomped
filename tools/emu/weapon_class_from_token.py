@@ -75,7 +75,9 @@ def main():
     near_misses = []
     for key, _ in ROWS:                               # one bit flipped in each key: still a miss
         bit = rng.randrange(32)
-        near_misses.append(key ^ (1 << bit))
+        candidate = key ^ (1 << bit)
+        if candidate not in KEYS:                     # a flip can land on another real key
+            near_misses.append(candidate)
     check_call(machine, 0, 0)                         # the zero key is not in the table
     while len(near_misses) < args.count:
         candidate = rng.getrandbits(32)

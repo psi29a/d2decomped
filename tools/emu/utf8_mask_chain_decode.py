@@ -143,9 +143,11 @@ def main():
     expect(b"\xfe")                                                # invalid lead 0xFE
     expect(b"\xff\x00")                                            # invalid lead 0xFF
 
-    got, count = run(b"", out_ptr=0)                               # null param_1 with a live counter
+    machine.w32(counter_ptr, 0xDEADBEEF)                           # null param_1, live counter
+    got = machine.call(ADDR, 0, counter_ptr & MASK32) & MASK32
+    count = machine.r32(counter_ptr)
     if got != MASK32 or count != 0:
-        raise CaseFailure(f"null buffer: real ret={got:#x}, count={count}; want -1, 0")
+        raise CaseFailure(f"null buffer: real ret={got:#x}, counter={count:#x}; want -1, 0")
 
     for lead in range(1, 256):                                     # every first byte, both sides of each class edge
         need, _payload = classify(lead)

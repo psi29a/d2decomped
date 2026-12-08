@@ -131,6 +131,7 @@ def main():
         got = machine.call(ADDR, p) & MASK32
         if got != want:
             raise SystemExit(f"case {len(cases)}: byte {extra:#02x}: returned {got:#x}, model says {want:#x}")
+        cases.append(extra)                       # the loop bound tracks completed cases
     print(f"{len(cases)} cases ok")
 
     if not args.mutation_check:
