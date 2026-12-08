@@ -41,6 +41,8 @@ def sections(image):
         entry = header + 24 + optional + 40 * index
         _, virtual, raw_size, raw = struct.unpack_from("<IIII", image, entry + 8)
         flags = struct.unpack_from("<I", image, entry + 36)[0]
+        if raw_size and raw + raw_size > len(image):   # a cut-short section would scan as "unreached"
+            raise ValueError(f"not a whole PE image: section {index} runs past the end")
         found.append((base + virtual, image[raw:raw + raw_size], bool(flags & EXECUTE)))
     return found
 
