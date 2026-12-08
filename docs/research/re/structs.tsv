@@ -304,3 +304,6 @@ unit	0xc8	u32	flags_ex	0x80: an object drawn; 0x2000000: classic	docs/research/r
 unit	0xd0	u32	unit_list	which of game +0x10f8's lists holds it, 0xb none	docs/research/re/monster-ai.md:57
 unit	0xd4	u32	operate_time	an object's last change, ms	components/rules/world/shrines.hpp:157
 unit	0xe8	ptr	room_next	next unit in the room's unit list (FUN_0056b7e0)	tools/emu/thunder_storm.py:16
+vulture_search_ctx	0x00	ptr	best_unit	closest matching living weak unit (FUN_005f30f0)	tools/emu/vulture_vilemother_search.py:1
+vulture_search_ctx	0x04	u32	best_dist_sq	squared distance bound (initial 0x79) updated on match	tools/emu/vulture_vilemother_search.py:1
+vulture_search_ctx	0x08	u32	life_pct	aip3 threshold percentage compared against (max_256 / 100) * aip3	tools/emu/vulture_vilemother_search.py:1
