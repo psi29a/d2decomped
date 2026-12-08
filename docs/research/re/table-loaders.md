@@ -97,7 +97,10 @@ record offset, link.
 | 0xa, 0xc, 0xe, 0x10, 0x11, 0x12 | 3 (skipped; read in a first pass) | the row's key, added to the `link` (`FUN_006bd230` codes, `FUN_006bd500` / `FUN_006bd5a0` names); nothing in the record unless its offset says so (weapons, armor and misc keep `code` at +0x80) |
 
 **Links.** A link's rows count up as keys are added (excel.md), so a stored
-row is the row of the key's table. In `.bin` mode the name links stay empty
+row is the key's place in the order the link took them: its table's row,
+but for the item link, which takes weapons, then armor, then misc (an armor
+key's row counts the weapons before it), and a named link, where a name
+seen before takes no row. In `.bin` mode the name links stay empty
 (Skills' `0x96c7cc`, Missiles' `0x96c798`: count 0 after the load): nothing
 reads a name back. The key's table, from the lists that add to each link
 (`FUN_00612750` for the small ones, which runs only when compiling the
@@ -135,11 +138,14 @@ each goes to the skillcalc operand of its code.
 ## Where a `.bin` differs from its `.txt`
 
 `txtbin::read` reads a `.bin` back over its `.txt` (the names come from the
-`.txt`, as the `.bin` has none). `test_bin_tables` compares every cell of the
-73 tables (2026-12-08: 909,635 cells in the columns game.exe reads, 72,292
-more in calc and function columns not read back yet): they agree, but where
-game.exe's own parse made something else of the `.txt`, which is what the
-game then uses (d2d, reading the `.txt`, doesn't):
+`.txt`, as the `.bin` has none). `test_bin_tables` reads each of the 73
+tables back, as a loader then reads it, and compares it with its `.txt`
+(2026-12-08: 952,740 cells of the columns game.exe's lists read, a repeated
+header column, which the `.txt` keeps, among them; 27,677 calcs and 1,510
+CubeMain inputs and outputs compiled and compared; the columns no list reads
+come from the `.txt` and aren't counted). They agree, but where game.exe's
+own parse made something else of the `.txt`, which is what the game then
+uses:
 
 | Cells | The `.txt` | The `.bin` |
 |---|---|---|

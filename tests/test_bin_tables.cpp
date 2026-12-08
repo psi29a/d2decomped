@@ -30,6 +30,7 @@
 #include <set>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <utility>
 #include <vector>
 
@@ -39,10 +40,11 @@ namespace {
 
 std::string excel(std::string_view name, std::string_view kind) { return std::string(R"(data\global\excel\)") + std::string(name) + "." + std::string(kind); }
 
-bool number(std::string_view text, long& out) {
+bool number(std::string_view text, std::int64_t& out) {
     if (text.empty()) { out = 0; return true; }
     const auto* end = text.data() + text.size();
-    return std::from_chars(text.data(), end, out).ptr == end;
+    const auto parsed = std::from_chars(text.data(), end, out);
+    return parsed.ec == std::errc{} && parsed.ptr == end;
 }
 
 std::string_view trimmed(std::string_view text) {
@@ -65,7 +67,7 @@ bool same(std::string_view from_bin, std::string_view from_txt, bool bit) {
     if (from_bin.size() == from_txt.size()
         && std::equal(from_bin.begin(), from_bin.end(), from_txt.begin(), [](char one, char other) { return std::tolower((unsigned char)one) == std::tolower((unsigned char)other); }))
         return true;
-    long left = 0, right = 0;
+    std::int64_t left = 0, right = 0;
     if (!number(from_bin, left) || !number(from_txt, right)) return false;
     if (bit) return (left != 0) == (right != 0);
     return std::uint32_t(left) == std::uint32_t(right);
@@ -146,7 +148,7 @@ int main() try {
         const d2d::txt::Table txt(*txt_bytes, false, table.name);
         // As a loader sees it: the table read back, as .txt bytes, read as a .txt.
         const d2d::txtbin::Bin one{ *bin, &table };
-        const d2d::txt::Table read(d2d::txtbin::to_txt(d2d::txtbin::read({ &one, 1 }, d2d::txt::Table(*txt_bytes, true), sources, table.name)), false, table.name);
+        const d2d::txt::Table read(d2d::txtbin::to_txt(d2d::txtbin::read({ &one, 1 }, d2d::txtbin::as_written(*txt_bytes, table.name), sources, table.name)), false, table.name);
         if (read.size() != txt.size()) { std::printf("%s: %zu rows read back, %zu in the .txt\n", table.name, read.size(), txt.size()); ++differ[std::string(table.name) + " rows"]; continue; }
         std::set<std::string, std::less<>> skipped, listed, bits, calcs, item_calcs, cube_inputs, cube_outputs;
         for (const auto& column : table.columns) {
