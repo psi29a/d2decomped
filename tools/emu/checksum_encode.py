@@ -24,8 +24,9 @@ bytes and the one output dword, so the oracle compares whole guarded arenas
 against an independent model that replicates the eight-pass arithmetic from the
 buffer contents and the table bytes read once from the image; EAX's final digit
 is checked too. Fixed cases use all-zeros, all-0xff, a searched pattern whose
-mask bit lands on one pass only, and garbage preset at the output dword (which
-the entry zeroing must erase); `--mutation-check` plants one defect at a time in
+mask bit lands on one pass only, a searched pattern the unsigned-table mutant
+cannot reproduce, and garbage preset at the output dword (which the entry
+zeroing must erase); `--mutation-check` plants one defect at a time in
 the model and every mutant must be caught by a fixed case.
 """
 import argparse
@@ -154,7 +155,9 @@ def find_patterns(table, raw, rng):
 
     Returns (zeros, ff, partial, diverging): `partial` has a mask strictly
     between 0 and 0xff so the always-set wrap-bit mutant differs; `diverging`
-    makes the unsigned-table lookup produce different bytes than the signed one.
+    makes the unsigned-table lookup produce different output bytes or a
+    different wrap mask than the signed one. That last fixture is a hard
+    requirement: the run stops when no pattern turns up.
     """
     def popcount(mask):
         return bin(mask).count("1")
@@ -169,13 +172,13 @@ def find_patterns(table, raw, rng):
             partial = pat
         plain = simulate(pat, table, raw)
         unsigned = simulate(pat, table, raw, "table_unsigned")
-        if diverging is None and unsigned[:2] != plain[:2]:
+        if diverging is None and (unsigned[0] != plain[0] or unsigned[1] != plain[1]):
             diverging = pat
         if partial is not None and diverging is not None:
             break
     if diverging is None:
-        print("note: no diverging pattern found; table_unsigned falls back to 0x7f fill")
-    return zero, ff, partial or bytes(16), diverging or bytes([0x7F]) * 16
+        raise SystemExit("find_patterns: no fixture diverges under table_unsigned")
+    return zero, ff, partial or bytes(16), diverging
 
 
 def main():
