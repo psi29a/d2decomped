@@ -4,6 +4,8 @@
 // the event is read on (unit +0x38 >> 8, rules::seq_step_row) odd kicks the target where it stands, even
 // flies to it; at the plain rate the kick comes first, then the flight, to the target's corpse when the
 // kick killed it. A Shadow Master's plays its MonSeq sequence the same way, through its own think too.
+// The kick's damage is the boots' and stat 137's alone (FUN_005d54b0 -> FUN_00646280, from 0; Dragon Flight
+// has no damage of its own), so the Assassin wears leather boots: bare feet kick for nothing.
 #include <ai/shadows.hpp>
 #include <ai/units.hpp>
 #include <character.hpp>
@@ -43,7 +45,7 @@ int main() try {
     auto data = load_game_data(data_dir, patch ? fs::path(patch) : fs::path{}, 0x1234);
     assert(data && !data->town.walk.empty());
 
-    // An Assassin on an open level, a zombie 3 cells east.
+    // An Assassin in leather boots on an open level, a zombie 3 cells east.
     d2d::rules::Rng rng{ 7 };
     auto made = new_character(*data, d2d::d2s::kAssassin, "Headless", false, true, rng);
     Character character;
@@ -52,6 +54,12 @@ int main() try {
     character.header = made.header;
     character.stats = made.stats;
     character.items = made.items;
+    auto& boots = character.items.emplace_back();
+    boots.code = "lbt";
+    boots.location = d2d::d2s::item_location::kEquipped;
+    boots.slot = d2d::d2s::body_location::kFeet;
+    boots.simple = true;
+    boots.identified = true;                                     // FUN_0062eaf0: else flagged 0x4000, its kick off
     character.panel = panel_stats(*data, character.header, character.items, character.stats);
     auto world = std::make_unique<World>(&*data, -1, -1);
     world->enter(character);
