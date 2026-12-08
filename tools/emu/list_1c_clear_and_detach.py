@@ -82,7 +82,7 @@ def check_chain(machine, flags):
     got_head = machine.r32(unit + 0x1C) & MASK32
     if got_head != (want_head & MASK32):
         raise CaseFailure(f"head is {got_head:#x}, model says {want_head:#x}")
-    for node, want in zip(nodes, want_flags):
+    for node, want in zip(nodes, want_flags, strict=True):
         got_next = machine.r32(node + 0xE0) & MASK32
         got_flag = machine.r32(node + 0xC4) & MASK32
         if got_next != 0:
@@ -121,7 +121,7 @@ def check_chain_full(machine, flags):
     got_head = machine.r32(unit + 0x1C) & MASK32
     if got_head != 0:
         raise CaseFailure(f"head is {got_head:#x}, detach says 0")
-    for node, f in zip(nodes, flags):
+    for node, f in zip(nodes, flags, strict=True):
         if machine.r32(node + 0xE0) & MASK32 != 0:
             raise CaseFailure(f"node {node:#x}: next not detached")
         want = clear_flag_bit_13(f)
@@ -142,7 +142,7 @@ def mutated_check(machine, name, flags):
         return None if got_head == original else f"head {got_head:#x}, untouched model says {original:#x}"
     else:                                                 # flags_all_untouched
         want_flags = list(flags)
-    for node, want in zip(nodes, want_flags):
+    for node, want in zip(nodes, want_flags, strict=True):
         got = machine.r32(node + 0xC4) & MASK32
         if got != want:
             return f"model expects {want:#x} at {node:#x}, real left/changed {got:#x}"
