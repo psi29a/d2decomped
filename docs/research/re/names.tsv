@@ -683,6 +683,7 @@ address	name	evidence
 004776e0	driver_copy_set_one	MOV EAX,0x1 then stores it at DAT_00712ccc (the driver copy driver_option returns) and DAT_007bb38c; plain RET, no read (driver-copy-set.md)
 00477730	driver_option	returns DAT_00712ccc: below 4 the software light table, 4 or more the 3D vertex fill (FUN_004de410)
 00477750	driver_is_3d	DAT_00712ccc > 3: the light path's driver copy is 3dfx, OpenGL, D3D or Rave (bugs.md 106). Only caller the unit draw FUN_00470ec0: a unit in a state of the set at data tables +0x154 (FUN_0063a790) loses its item ... (game-frontier.md)
+00478010	net_send_0x6a	Frame byte 0x6a at [ebp-1], then FUN_0052ae50(1, 0, that byte) (ret 0xc), then +1 to DAT_007a6af8 and DAT_007a6b00; plain RET (net-send-one-byte.md)
 00478150	load_bar_width	Returns DAT_007bb3b4, the loading bar's fill 0..256 (FUN_00478130: done × 256 / total). The loading screen FUN_004565e0 draws it 16 px high from the screen's centre − 0x80, in modes 6..9 (game-frontier.md)
 00478160	bar_wait_frames	ECX/EDX args, no stack arg: 8 frames of DAT_0x7bb3b4 = signed trunc((ECX*8)<<8 + i*0x100)/(EDX*8), or 0 when EDX*8 == 0; each frame calls the loading-screen draw FUN_004565e0, then Sleep(0xfa) via pointer DAT_0x6cc258. Only caller FUN_004781d0 (join-transfer sender), at 0x478220 (both regs zero) and 0x4782a5 (call and pointer scan, 2026-12-04) (net-join.md)
 00478590	cursor_refresh	FUN_00478350(&local). 4 callers, among them FUN_00453910, FUN_00482ef0, FUN_0048a730 (unnamed-frontier.md)
