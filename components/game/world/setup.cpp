@@ -29,6 +29,7 @@
 #include <replenish.hpp>
 #include <rules.hpp>
 #include <skills.hpp>
+#include <tome_count.hpp>
 #include <uniques.hpp>
 #include <wear.hpp>
 
@@ -313,6 +314,7 @@ auto World::take_character(const Character& entering) -> void {
         const int kept = d2d::rules::wield_settle(game_data->rules, actor->character.items);
         item_ids();                                    // the kept weapon is its unit id (FUN_006233a0)
         actor->kept_weapon = kept >= 0 ? actor->character.items[std::size_t(kept)].id : 0;
+        actor->tomes = d2d::rules::tome_load(game_data->rules, actor->character.items);   // the save's items in (FUN_00531040)
         for (auto& item : actor->character.items) d2d::rules::replenish_arm(game_data->rules, item);   // each saved item made: FUN_00558cb0 -> FUN_00558530 / FUN_00558580
         for (auto& item : actor->character.merc_items) d2d::rules::replenish_arm(game_data->rules, item);   // the merc's "JM" list: the same item loader
         settle_requirements(*game_data, actor->character);   // the join: FUN_0052d440 -> FUN_0055df00 -> FUN_0055dbc0
@@ -511,6 +513,7 @@ auto World::start_items() -> void {
             item = std::move(made);
         }
         for (auto& item : actor->character.items) d2d::rules::replenish_arm(game_data->rules, item);
+        actor->tomes = d2d::rules::tome_load(game_data->rules, actor->character.items);   // each in through FUN_00534b30 -> FUN_00560200
     }
 
 auto World::new_game() -> void {
