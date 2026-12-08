@@ -3,7 +3,8 @@
 // A folder of loose files read as an archive (mpq::Archive::directory), the
 // layer game.exe's -direct puts above every MPQ (switches.md "-direct and
 // -txt"). Names match whatever their case or slashes; another thread's
-// Stack (reopen) keeps the layer. Runs without game files.
+// Stack (reopen) keeps the layer; a loose file streams (mpq::File), as -direct
+// plays a loose video or music file over the MPQ's. Runs without game files.
 #include <mpq.hpp>
 
 #include <cassert>
@@ -17,6 +18,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace fs = std::filesystem;
@@ -48,7 +50,24 @@ int main() try {
     const auto empty = archive.try_read("EMPTY.TXT");
     assert(empty && empty->empty());
     assert(!archive.try_read(R"(data\global\excel\armor.txt)"));
-    assert(!archive.open(R"(data\global\excel\gems.txt)"));   // no StormLib handle to stream
+    {
+        // Streamed: its size, a read, a seek back, past the end. Closed before
+        // remove_all: Windows won't delete an open file.
+        auto stream = archive.open(R"(DATA/GLOBAL/EXCEL/GEMS.TXT)");
+        assert(stream && stream->size() == gems->size());
+        char head[4]{};
+        assert(stream->read(head, 4) == 4 && std::string_view(head, 4) == "code");
+        assert(stream->seek(5) == 5 && stream->read(head, 4) == 4 && std::string_view(head, 4) == "lett");
+        assert(stream->seek(1000) == gems->size() && stream->read(head, 4) == 0);
+        auto moved = std::move(*stream);
+        assert(moved.seek(0) == 0 && moved.read(head, 1) == 1 && head[0] == 'c');
+    }
+    assert(!archive.open(R"(data\global\excel\armor.txt)"));
+    // Listed, then gone: no stream and no throw, so a Stack goes on to the next archive.
+    std::ofstream(root / "gone.txt", std::ios::binary) << "x";
+    const auto listed = d2d::mpq::Archive::directory(root);
+    fs::remove(root / "gone.txt");
+    assert(listed.contains("gone.txt") && !listed.open("gone.txt"));
 
     d2d::mpq::Stack stack;
     stack.push_directory(root);
@@ -56,6 +75,7 @@ int main() try {
     assert(stack.contains(R"(data\global\excel\gems.txt)"));
     const auto again = stack.reopen().try_read(R"(data\global\excel\gems.txt)");
     assert(again && *again == *gems);
+    assert(stack.open(R"(data\global\excel\gems.txt)"));
 
     bool refused = false;
     try { static_cast<void>(d2d::mpq::Archive::directory(root / "missing")); }

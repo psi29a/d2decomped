@@ -190,6 +190,7 @@ struct GameData {
     // is the CD's (826 entries), whose IDs don't match what 1.14d code asks
     // for (10832 is "CREATE NEW" in 1.14d, "Bonus to Attack Rating" on CD).
     bool patched = false;
+    bool direct = false;                       // -direct: loose files under data_dir before every archive, streams too
     // The columns the loader read by name that their tables don't have (each read as blank), logged as they're found.
     std::vector<d2d::txt::MissedColumn> missed_columns;
     // The function ids the tables name that game.exe wouldn't run as named (check_function_ids), logged as found.

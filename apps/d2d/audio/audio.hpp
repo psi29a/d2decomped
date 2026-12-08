@@ -472,6 +472,7 @@ struct Audio {
                     if (music_mpqs_dir != game_data.data_dir) {
                         music_mpqs = {};
                         music_mpqs_dir = game_data.data_dir;
+                        if (game_data.direct) music_mpqs.push_directory(music_mpqs_dir);   // -direct: a loose track first
                         for (const char* name : { "d2xmusic.mpq", "d2music.mpq" })
                             if (const auto mpq = d2d::install::find_file(music_mpqs_dir, name)) {
                                 try { music_mpqs.push(*mpq); }

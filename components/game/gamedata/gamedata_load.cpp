@@ -2059,6 +2059,7 @@ std::optional<GameData> open_game_data(const fs::path& data_dir, const fs::path&
                        language_code(game_data.language), language_font_folder(game_data.language));
         d2d::log::info("Opened the MPQs and strings ({} ms)", d2d::log::ms() - start_ms);
         game_data.patched = patched;
+        game_data.direct = direct;
         game_data.data_dir = data_dir;
         game_data.mpqs = std::move(mpqs);
         return game_data;
