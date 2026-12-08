@@ -1,10 +1,11 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""The gated record setup of game.exe 1.14d, against a model from its disassembly.
+"""The gated record setup twins of game.exe 1.14d, against a model from their disassembly.
 
 Run: cd tools/emu && .venv/bin/python gated_record_setup.py --exe /path/to/game.exe --mutation-check
 (no shebang; the sha256 of the exe is checked)
 
 # gaps-runs: FUN_0044c470
+# gaps-runs: FUN_0044c4a0
 
 `FUN_0044c470` (`0x44c470..0x44c49c`, 44 bytes) has an EBP frame and one stack
 argument, a record pointer (the bytes from `DumpBytes 0x44c470 0x44c49c`,
@@ -23,26 +24,46 @@ argument, a record pointer (the bytes from `DumpBytes 0x44c470 0x44c49c`,
     0044c498  POP EBP                        ; 5d
     0044c499  RET 0x4                        ; c2 04 00         the argument, cleaned here
 
+`FUN_0044c4a0` (`0x44c4a0..0x44c4cc`, also 44 bytes, `DumpBytes 0x44c4a0 0x44c4cc`,
+2026-12-08) is the other twin: the same frame, the same gate, the same two stores and
+the same thunk, with the first call aimed at `0x469230` instead.
+
+    0044c4a0  PUSH EBP                       ; 55
+    0044c4a1  MOV EBP,ESP                    ; 8b ec
+    0044c4a3  CMP dword ptr [0x007a061c],0x0 ; 83 3d 1c 06 7a 00 00
+    0044c4aa  JZ 0x0044c4c8                  ; 74 1c
+    0044c4ac  CALL 0x00469230                ; e8 7f cd 01 00   no argument, plain RET
+    0044c4b1  MOV EAX,[EBP+0x8]              ; 8b 45 08        the record
+    0044c4b4  PUSH EAX                       ; 50
+    0044c4b5  MOV dword ptr [EAX+0x18],0x1   ; c7 40 18 01 00 00 00
+    0044c4bc  MOV dword ptr [EAX+0x1c],0x0   ; c7 40 1c 00 00 00 00
+    0044c4c3  CALL 0x00420290                ; e8 c8 3d fd ff   the record, one stack word
+    0044c4c8  POP EBP                        ; 5d
+    0044c4c9  RET 0x4                        ; c2 04 00         the argument, cleaned here
+
 `DAT_007a061c` is the flag collision.md:429 and net-join.md:1040 read as what keeps a
 long game alive (the S->C 0x04 handler sets it); a zero one skips both calls and the
 two stores, so the record keeps the bytes the case put there and `EAX` keeps what
-the caller had. `FUN_00469270` (58 bytes, no names.tsv row) is one of two twins: it
-loads the callback at `[0x7a740c]`, a null one returns on the plain `RET` at
-0x4692a9, a callback that `IsBadCodePtr` (`[0x6cc34c]`) calls bad asserts on line
-0x345 and exits through `FUN_00681e09`, and a good one is tail-jumped to
-(`JMP dword ptr [0x7a740c]`); the call at 0x44c47c pushes no argument, so its hook
-pops none. `FUN_00420290` is the 9-byte thunk (`PUSH EBP` / `MOV EBP,ESP` /
-`POP EBP` / `JMP 0x426e80`) to `break_cmd_add` (names.tsv 00426e80), which builds
-its own frame, reads its argument at `[EBP+0x8]` and ends on `RET 0x4`, so the
-record is cleaned by the callee and its hook takes 1 stack word. The value the
-function gives back is the thunk's answer, the
-last write to `EAX`; `FUN_00452090` (`clear_messages_handler`) makes the same two
-stores and the same call for the chat lines.
+the caller had. The first call's target is a 58-byte helper with no names.tsv row,
+and the two functions use two of them: `0x469270` loads the callback at `[0x7a740c]`
+and asserts on line 0x345, `0x469230` loads the callback at `[0x7a6b10]` and asserts
+on line 0x339. Each loads its callback, a null one returns on the plain `RET` at its
+last byte, a callback that `IsBadCodePtr` (`[0x6cc34c]`) calls bad asserts and exits
+through `FUN_00681e09`, and a good one is tail-jumped to
+(`JMP dword ptr [0x7a740c]` / `[0x7a6b10]`); the calls at 0x44c47c and 0x44c4ac push
+no argument, so their hook pops none. `FUN_00420290` is the 9-byte thunk
+(`PUSH EBP` / `MOV EBP,ESP` / `POP EBP` / `JMP 0x426e80`) to `break_cmd_add`
+(names.tsv 00426e80), which builds its own frame, reads its argument at `[EBP+0x8]`
+and ends on `RET 0x4`, so the record is cleaned by the callee and its hook takes
+1 stack word. The value the function gives back is the thunk's answer, the last
+write to `EAX`; `FUN_00452090` (`clear_messages_handler`) makes the same two stores
+and the same call for the chat lines.
 
-XrefsTo (2026-12-08) lists no call site for `FUN_0044c470`.
+XrefsTo (2026-12-08) lists no call site for `FUN_0044c470` or for `FUN_0044c4a0`.
 
-The observables of a case: the two hook events in order (the argument of the second,
-the ESP each call left, the return address it pushed, `ECX`, `EDX`, `EAX`, `EBP`),
+The observables of a case of either function: the two hook events in order (the
+argument of the second, the ESP each call left, the return address it pushed,
+`ECX`, `EDX`, `EAX`, `EBP`),
 the record's dwords at `+0x18` and `+0x1c`, the whole 0x40-byte record buffer, the
 gate dword, a heap buffer nothing may touch, `EAX`, `EBX`, `ECX`, `EDX`, `ESI`,
 `EDI`, the restored `EBP`, the 0x40-byte stack region under the entry ESP (`RET_MAGIC`,
@@ -54,7 +75,8 @@ fixed cases put the gate on 0 and on 1 and on both sign edges, and the record fi
 on values that are neither 0 nor 1, so a stored 1, a stored 0 and a missing store
 all differ.
 
-`--mutation-check` plants one defect at a time in the model: the gate
+`--mutation-check` runs the two functions and plants one defect at a time in the
+model: the gate
 (`gate_test_inverted`, `gate_test_dropped`, `gate_cleared`), the calls
 (`first_call_skipped`, `second_call_skipped`, `second_argument_is_zero`,
 `eax_is_first_answer`), the stores (`field_18_not_stored`, `field_18_is_zero`,
@@ -65,7 +87,7 @@ all differ.
 (`saved_ebp_missing`, `pushed_record_missing`, `call_word_missing`,
 `call_site_is_sibling`) and the heap sentinel (`heap_written`).
 
-`d2d` has no counterpart of this function (not compared).
+`d2d` has no counterpart of either function (not compared).
 """
 import argparse
 import hashlib
@@ -84,9 +106,12 @@ SHA256 = "631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf"
 # (function, name, the first callee it runs, its bytes)
 FUNCS = ((0x44C470, "gated_record_setup", 0x469270,
           bytes.fromhex("558bec833d1c067a0000741ce8efcd01008b450850c7401801000000"
-                        "c7401c00000000e8f83dfdff5dc20400")),)
+                        "c7401c00000000e8f83dfdff5dc20400")),
+         (0x44C4A0, "gated_record_setup_7a6b10", 0x469230,
+          bytes.fromhex("558bec833d1c067a0000741ce87fcd01008b450850c7401801000000"
+                        "c7401c00000000e8c83dfdff5dc20400")),)
 ROWS = {func: (name, first) for func, name, first, _ in FUNCS}
-GATE = 0x7A061C                   # the flag the CMP at 0x44c473 reads
+GATE = 0x7A061C                   # the flag the CMP at 0x44c473 and 0x44c4a3 reads
 GATE_WATCH_AT, GATE_WATCH = 0x7A0600, 0x30
 GATE_OFFSET = GATE - GATE_WATCH_AT
 SECOND = 0x420290                 # the thunk to break_cmd_add: RET 0x4 at 0x426f1a
