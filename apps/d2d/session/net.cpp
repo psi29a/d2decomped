@@ -654,6 +654,7 @@ auto ClientSession::net_overlay() -> void {
         }
         auto cell_x = [&](float subtile_x) { return (subtile_x + 0.5f) / 5.f - float(level->world_x); };
         auto cell_y = [&](float subtile_y) { return (subtile_y + 0.5f) / 5.f - float(level->world_y); };
+        view.tome_counts = net_game->tome_counts;   // the host's 0x22s, not the local World's
         view.monsters.clear();
         view.others.clear();
         {

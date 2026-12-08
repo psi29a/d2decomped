@@ -5,7 +5,7 @@
 // 0x56039b); a lift to the cursor takes the item off on any page
 // (FUN_00560420), the stash's too; a put on a free spot adds, but not in
 // the stash (FUN_00560200); a scroll onto a tome adds 1 to the tome's
-// skill (FUN_0055ef20 -> FUN_0055c070).
+// skill (FUN_0055ef20 -> FUN_0055c070); the View carries the counts.
 // Needs the data; SKIPs without it.
 
 #include <character.hpp>
@@ -113,6 +113,9 @@ int main() try {
     const int carried_tome = id_of(world, "tbk", panel::kInventory);
     world.apply(cmd::ScrollToBook{ carried_tome }, now);
     assert(!actor->held && actor->tomes.count(book_skill) == 6);
+
+    const auto view = world.view();
+    assert(view.tome_counts == actor->tomes.entries);
 
     std::printf("ok: tome counts follow the moves (join, lifts, puts, a scroll into a tome)\n");
     return 0;

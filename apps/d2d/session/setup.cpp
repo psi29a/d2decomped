@@ -16,6 +16,7 @@
 #include "platform.hpp"
 #include "render/ingame.hpp"
 #include "scene.hpp"
+#include "skills/list.hpp"
 #include "ui.hpp"
 
 #include <cues.hpp>
@@ -79,6 +80,22 @@ auto ClientSession::take_view(std::span<const std::uint8_t> bytes, const View* l
         cues.due.insert(cues.due.end(), view.sounds.begin(), view.sounds.end());
         if (!view.has_character) return true;
         const auto hotkeys = character.header.hotkeys;  // client-owned bindings, not replicated gameplay state
+        // A hand the World put back to Attack (a scroll or tome count's 0, FUN_005701b0: S->C 0x23 to
+        // the client) while its button showed the skill it had: the button follows.
+        if (character.header.left_skill != view.header.left_skill && view.header.left_skill == 0 && skillbar.left == int(character.header.left_skill) && skillbar.left_item < 0) skillbar.left = 0;
+        if (character.header.right_skill != view.header.right_skill && view.header.right_skill == 0 && skillbar.right == int(character.header.right_skill) && skillbar.right_item < 0) skillbar.right = 0;
+        skillbar.tome_counts = view.tome_counts;
+        // A button ahead of its hand (picked, its 0x3c not answered yet) on a scroll or tome skill whose
+        // count is now 0 goes to Attack too, rather than being sent again: game.exe's server takes a
+        // known skill whatever its count (FUN_0054be70), and its client only offers a counted one
+        // (FUN_004aa3a0) and sends 0x3c at the pick, not each frame. A hand the View confirms stays:
+        // a rebuild's 0 (FUN_0055fa40 -> FUN_0055f9c0) clears no hand.
+        const auto emptied = [&](int skill_id, int item, std::uint32_t confirmed) {
+            const auto* skill = scene->skills.get(skill_id);
+            return item < 0 && std::uint32_t(skill_id) != confirmed && skill && skill->list_row == 4 && !d2d::client::picker_lists(*skill, skillbar.tome_counts);
+        };
+        if (emptied(skillbar.left, skillbar.left_item, view.header.left_skill)) skillbar.left = 0;
+        if (emptied(skillbar.right, skillbar.right_item, view.header.right_skill)) skillbar.right = 0;
         character.header = view.header;
         character.header.hotkeys = hotkeys;
         character.stats = view.stats; character.items = view.items;
@@ -182,6 +199,8 @@ auto ClientSession::enter() -> void {
         coop.clear();                             // a new game: its first player alone
         lead_colour = 0;
         focus = 0;
+        // The hands are checked against this game's counts (the join's, Hero::tomes), not the last game's.
+        if (world.actor) skillbar.tome_counts = world.actor->tomes.entries;
         skillbar.new_game();
         hand_items.clear();
         slide_from.clear();                          // a new View, not the next tick: nothing slides into it

@@ -206,6 +206,8 @@ struct NetGame {
     // add). The client takes them each frame.
     struct StatChange { int id = 0; std::int64_t value = 0; bool add = false; };
     std::vector<StatChange> stat_changes;
+    // Our scroll and tome skills' counts as the host sets them (0x22): Skills.txt id, count.
+    std::vector<std::pair<int, int>> tome_counts;
     struct ObjectMode { std::uint32_t id = 0; int mode = 0; };
     std::vector<ObjectMode> object_modes;      // objects' new modes (0x0e): the client sets its doors
     // A trade with another player (game.exe's DAT_007c0e7c, FUN_004b8cf0):

@@ -90,6 +90,8 @@ std::vector<std::uint8_t> encode_view(const GameData& game_data, const View& vie
         chunk.u16(int(view.boost.size()));
         for (const auto& [stat, val] : view.boost) chunk.i32(stat).i32(val);
         chunk.u8(view.boost_code);
+        chunk.u16(int(view.tome_counts.size()));
+        for (const auto& [skill, count] : view.tome_counts) chunk.i32(skill).i32(count);
         chunk.i32(view.gold_lost);
         chunk.u8(view.hand_status[0]).u8(view.hand_status[1]);
         chunk.u16(int(view.buffs.size()));
@@ -349,6 +351,8 @@ bool apply_view(const GameData& game_data, std::span<const std::uint8_t> bytes, 
         view.boost.clear();
         for (int count = u16(); count > 0 && input.ok; --count) { const int stat = i32(); view.boost.emplace_back(stat, i32()); }
         view.boost_code = byte();
+        view.tome_counts.clear();
+        for (int count = u16(); count > 0 && input.ok; --count) { const int skill = i32(); view.tome_counts.emplace_back(skill, i32()); }
         view.gold_lost = i32();
         view.hand_status = { byte(), byte() };
         view.buffs.clear();

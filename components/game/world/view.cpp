@@ -252,6 +252,7 @@ auto World::view() const -> View {
             keys_of(*neighbour.level);
         }
         if (now < actor->boost.until) { view.boost = actor->boost.stats; view.boost_code = shrine_code(actor->boost.shrine); }
+        view.tome_counts = actor->tomes.entries;   // the S->C 0x22s the client has had (FUN_0045ddb0: each sets its entry's count)
         if (now < actor->boost.until)
             view.effects.push_back({ 1, shrine_code(actor->boost.shrine), actor->boost.instance, actor->boost.until - now, dismiss_effects && actor->boost.instance != 0 && dismissible_shrine_effect(shrine_code(actor->boost.shrine), actor->boost.stats) });
         for (const auto& state : actor->self_states) {

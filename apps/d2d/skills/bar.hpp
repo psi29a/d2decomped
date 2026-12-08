@@ -66,6 +66,7 @@ struct SkillBar {
     int left_item = -1, right_item = -1;   // a charged entry's item (Item::id), -1 the character's own skill
     int picking = 0;                       // the picker open: 1 left, 2 right, 0 none
     bool coop = false;                     // local co-op: Resurrect (kResurrectSkill) on the right, its icon Prayer's
+    std::vector<std::pair<int, int>> tome_counts;   // the scroll and tome skills' counts (View::tome_counts)
 
     // Buttons: panel.cpp draws the left / right skill icons on the HUD bar
     // (game.exe positions not fully traced; d2d's guess). Picker: spellsel.cpp
@@ -88,7 +89,7 @@ struct SkillBar {
     }
     // FUN_004aa3a0's membership test (skills/list.hpp). usable() adds the
     // level and the left list's leftskill bit.
-    [[nodiscard]] bool listed(const d2d::rules::Skill& skill) const { return picker_lists(skill, character.items); }
+    [[nodiscard]] bool listed(const d2d::rules::Skill& skill) const { return picker_lists(skill, tome_counts); }
     // A picker icon, a hand's or a hotkey's skill: its Skills.txt id and,
     // for a charged entry, the item's unit id (-1 none).
     struct Pick {

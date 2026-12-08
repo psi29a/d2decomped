@@ -9,46 +9,34 @@
 // at 0x6ce278 (0x10: scroll, bit 0x24) becomes an item node. In 1.14d those
 // rows are ListRow 4: the identify and town-portal scrolls and tomes
 // (books.txt +8 / +0xc: isc/ibk, tsc/tbk). usable() already keeps a scroll
-// off the left list (leftskill is clear). The count is their quantity
-// (stat 0x46, FUN_0055c110) while carried. A scroll whose quantity stat
-// reads 0 adds nothing. A book (Book of Identify, Book of Townportal)
-// whose quantity stat reads 0 adds 1.
+// off the left list (leftskill is clear). The count is the entry's own
+// (+0x30), as the server's S->C 0x22s set it (FUN_0045ddb0): the World
+// keeps it as the items move (rules/items/tome_count.hpp), and the View
+// brings it (View::tome_counts). An entry not listed counts 0.
 // FUN_006446a0 (+0xc) bit 8 skips the node: FUN_004c6140 sets it on a
 // node a skill start adds to the local player. d2d's starts add none, so
 // there is nothing to skip (skills.md, FUN_004aa3a0).
 #pragma once
 
-#include <d2s_items.hpp>
 #include <skills.hpp>
 
+#include <algorithm>
+#include <utility>
 #include <vector>
 
 namespace d2d::client {
 
-[[nodiscard]] inline int scroll_count(const d2d::rules::Skill& skill, const std::vector<d2d::d2s::Item>& items) {
-    const bool book = skill.name == "Book of Townportal" || skill.name == "Book of Identify";
-    const char* code = skill.name == "Scroll of Townportal" ? "tsc" : skill.name == "Book of Townportal" ? "tbk"
-        : skill.name == "Scroll of Identify" ? "isc" : skill.name == "Book of Identify" ? "ibk" : nullptr;
-    if (!code) return 0;
-    int count = 0;
-    for (const auto& item : items) {
-        if (item.code != code) continue;
-        int quantity = item.quantity;
-        if (quantity == 0 && book) quantity = 1;
-        if (quantity <= 0) continue;
-        const int where = item.location;
-        if (where == d2d::d2s::item_location::kStored || where == d2d::d2s::item_location::kBelt
-            || where == d2d::d2s::item_location::kCursor || where == d2d::d2s::item_location::kEquipped)
-            count += quantity;
-    }
-    return count;
+// The client's count of a skill: 0x22 carries one byte of it (0x45ddfb), so 256 scrolls read 0.
+[[nodiscard]] inline int tome_count(const d2d::rules::Skill& skill, const std::vector<std::pair<int, int>>& counts) {
+    const auto found = std::ranges::find(counts, skill.id, &std::pair<int, int>::first);
+    return found != counts.end() ? found->second & 0xff : 0;
 }
 
 // True when FUN_004aa3a0 will draw the skill. The left list's leftskill
 // test and the level live in SkillBar::usable.
-[[nodiscard]] inline bool picker_lists(const d2d::rules::Skill& skill, const std::vector<d2d::d2s::Item>& items) {
+[[nodiscard]] inline bool picker_lists(const d2d::rules::Skill& skill, const std::vector<std::pair<int, int>>& counts) {
     if (skill.desc.empty() || skill.list_row < 0) return false;
-    if (skill.list_row == 4) return scroll_count(skill, items) > 0;
+    if (skill.list_row == 4) return tome_count(skill, counts) > 0;
     return true;
 }
 

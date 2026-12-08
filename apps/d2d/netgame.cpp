@@ -496,6 +496,14 @@ auto NetGame::handle(const d2d::net::Bytes& packet) -> void {
         item_traffic_ms = steady_ms();
         std::erase_if(own_items, [](const auto& entry) { return entry.second.location == d2d::d2s::item_location::kCursor; });
         break;
+    case 0x22:   // item skill (FUN_0045ddb0): +1 type, +3 u32 id, +7 u16 skill, +9 u8 count, +0xb flag (set: ignored)
+        if (size >= 12 && packet[11] == 0 && packet[1] == 0 && read_u32(packet, 3) == self_id) {
+            const int skill = read_u16(packet, 7);
+            const auto found = std::ranges::find(tome_counts, skill, &std::pair<int, int>::first);
+            if (found != tome_counts.end()) found->second = packet[9];
+            else tome_counts.emplace_back(skill, packet[9]);
+        }
+        break;
     case 0x19: if (size >= 2) stat_changes.push_back({ 14, packet[1], true }); break;   // gold +=
     case 0x1a: if (size >= 2) stat_changes.push_back({ 13, packet[1], true }); break;   // experience +=
     case 0x1b: if (size >= 3) stat_changes.push_back({ 13, read_u16(packet, 1), true }); break;
