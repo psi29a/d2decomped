@@ -86,6 +86,12 @@ drlg_walk_move	0x06	u16	end_y	destination y	docs/research/re/drlg.md:2314
 drlg_walk_move	0x10	i32	velocity_x	x velocity	docs/research/re/drlg.md:2313
 drlg_walk_move	0x14	i32	velocity_y	y velocity	docs/research/re/drlg.md:2313
 drlg_walk_move	0x18	u32	speed	zero disables the walk	docs/research/re/drlg.md:2312
+env_step_game	0x04	ptr	record	the working record FUN_0061aa60 dereferences (asserts non-null)	docs/research/re/frontier-ring.md:356
+env_step_record	0x00	u32	phase	record [0]: the phase the step may change	docs/research/re/frontier-ring.md:356
+env_step_record	0x04	u32	type	record [1]: saved before the step and compared after	docs/research/re/frontier-ring.md:356
+env_step_record	0x08	u32	counter	record [8]: the value divided by the divisor	docs/research/re/frontier-ring.md:356
+env_step_record	0x28	u32	divisor	record [0x28]: zero skips the distance test entirely	docs/research/re/frontier-ring.md:356
+env_step_record	0x34	u32	last	record [0x34]: last recorded quotient; takes the new one on the far path	docs/research/re/frontier-ring.md:356
 event	0x00	u8	event	the event id (0xb: absorb)	tools/emu/monster_damage.py:153
 event	0x04	u32	active	1 while the state is on	tools/emu/monster_damage.py:153
 event	0x0c	u32	skill	the Skills row index of the state	tools/emu/monster_damage.py:153
@@ -125,6 +131,8 @@ item_record	0x143	u8	compact_save	compactsave column (sets item flag 0x200000 in
 item_type	0x10	u8	field_10	the byte returned by FUN_00628860	docs/research/re/items.md:53
 key_panel	0x20	ptr	rows	the row array: 12-byte rows whose +4 dword takes the key code (FUN_004535f0)	docs/research/re/ui-module-frontier.md:70
 levels	0x04	u8	teleport	the Levels row's Teleport column (0 none, 1 and 2 allowed)	tools/emu/sk_tele_spot.py:124
+missile_record	0x00	u32	type	record kind; only 3 reaches the data pair	docs/research/re/frontier-ring.md:174
+missile_record	0x14	ptr	data	the data block the pair is written into	docs/research/re/frontier-ring.md:174
 missiles_txt	0x18a	u8	size	the collision size FUN_006205a0 returns for a missile unit (zero-extended)	tools/emu/units_small.py:938
 missile_request	0x00	u32	flags	launcher request flags	docs/research/re/ai-control.md:220
 missile_request	0x04	ptr	owner	launcher owner	docs/research/re/ai-control.md:220
@@ -136,6 +144,8 @@ missile_request	0x30	u32	level	missile level	docs/research/re/ai-control.md:220
 missile_row	0xdc	u32	delay	launcher retry timing in 256ths	docs/research/re/ai-control.md:220
 minion_node	0x00	u32	unit_id	minion unit ID	docs/research/re/ai-control.md:81
 minion_node	0x04	ptr	next	next minion ID node	docs/research/re/ai-control.md:60
+mode_gate	0x00	u32	mode	the mode the gate switches on (*P)	docs/research/re/frontier-ring.md:186
+mode_gate	0xc4	u32	flags	bit 21: the m == 1 branch tests it	docs/research/re/frontier-ring.md:186
 monster_data	0x00	ptr	monstats_row	cached MonStats row (class * 0x1a8 + table base), 0 out of range	docs/research/re/collision.md:1448
 monster_data	0x16	u16	flags	1 | 8 unique, 1 | 4 | 8 champion, 2 | 8 superunique, 0x10 minion (FUN_005a0180 tests a mask)	docs/research/re/monsters.md:77
 monster_data	0x28	ptr	ai_control	AI control pointer	docs/research/re/ai-control.md:3
