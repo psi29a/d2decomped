@@ -36,6 +36,7 @@
 #include <skills.hpp>
 #include <sound_ids.hpp>
 #include <text_units.hpp>
+#include <tome_count.hpp>
 #include <town_npcs.hpp>
 #include <vendor.hpp>
 #include <waypoint_refusal.hpp>
@@ -137,10 +138,21 @@ auto World::toggle_hostility(Player& other, std::uint32_t requested, std::uint32
 
 // A belt put on or taken off: what the boxes it lacks held, to the
 // inventory or the floor (rules::spill_belt, FUN_005608c0).
+// FUN_005608c0: each spilt item out (FUN_0055c6e0), then in again where it
+// lands in the bags (FUN_0055c270; not on the floor).
 auto World::spill_belt(std::uint32_t now_ms) -> void {
         const auto& layout = game_data->inv_layout[std::size_t(actor->character.header.cls)];
         const int boxes = game_data->belts[std::size_t(belt_index(*game_data, actor->character.items))].boxes;
+        std::vector<d2d::d2s::Item> spilt;
+        for (int box = std::max(boxes, 0); box < 16; ++box)
+            if (const auto found = std::ranges::find_if(actor->character.items, [&](const d2d::d2s::Item& item) { return item.location == d2d::d2s::item_location::kBelt && item.column == box; });
+                found != actor->character.items.end())
+                spilt.push_back(*found);
         auto dropped = d2d::rules::spill_belt(game_data->rules, actor->character.items, boxes, layout.cols, layout.rows);
+        for (const auto& item : spilt) {
+            tome_remove(item);
+            if (const auto kept = std::ranges::find(actor->character.items, item.id, &d2d::d2s::Item::id); kept != actor->character.items.end()) tome_add(*kept);
+        }
         if (!dropped.empty()) loot.enter(level);
         for (auto& item : dropped) loot.place(std::move(item), actor->player.x, actor->player.y, now_ms);
     }
@@ -241,11 +253,13 @@ auto World::deal(const Command& command, std::uint32_t now_ms) -> bool {
             const auto& stocked = actor->store.tabs[std::size_t(actor->store.tab)][std::size_t(stock)];
             const auto& grid = game_data->inv_layout[std::size_t(actor->character.header.cls % 7)];
             const int cols = grid.cols > 0 ? grid.cols : 10, rows = grid.rows > 0 ? grid.rows : 4;
+            const auto had = item_ids_now();
             const auto result = actor->store.gamble ? d2d::rules::store_gamble(item_rules, actor->store, stock, actor->character.items, actor->character.stats, cols, rows)
                                                     : d2d::rules::store_buy(item_rules, actor->store, stock, actor->character.items, actor->character.stats, belt.boxes, buy->fill,
-                                                                            &worn_by, required_level(*game_data, stocked, worn_by.cls), cols, rows);
+                                                                            &worn_by, required_level(*game_data, stocked, worn_by.cls), cols, rows, &actor->tomes);
             if (result != d2d::rules::Trade::done) actor->events.push_back(ev::TradeResult{ result });   // a gamble's buy is a buy (C->S 0x32, FUN_00577830)
             item_ids();
+            tome_add_new(had);   // each copy in through the belt (FUN_0055e9b0) or the bags (FUN_00560200, page 0): FUN_0055c270
             store_ids();
             return true;
         }
@@ -261,6 +275,8 @@ auto World::deal(const Command& command, std::uint32_t now_ms) -> bool {
             const bool worn = found->location == d2d::d2s::item_location::kEquipped;
             if (found->location == d2d::d2s::item_location::kBelt || (worn && actor->held)) return true;
             const bool belt = worn && found->slot == d2d::d2s::body_location::kBelt;
+            // A sold scroll or tome leaves its count as it was (FUN_00579510 calls no FUN_0055c6e0);
+            // one sold from the hand left it at the lift (FUN_00560420).
             d2d::rules::wield_leaves(item_rules, actor->character.items, *found);   // FUN_00560cd0 -> FUN_0063d2b0
             if (const auto over = d2d::rules::store_sell(item_rules, actor->store, std::size_t(found - actor->character.items.begin()), actor->character.items, actor->character.stats); over > 0) {
                 loot.enter(level);
@@ -315,6 +331,11 @@ auto World::deal(const Command& command, std::uint32_t now_ms) -> bool {
             if (scroll->code == "ibk" && scroll->quantity > 0) --scroll->quantity;
             else if (scroll->code != "isc") return true;
             item->identified = true;
+            // The read (FUN_005bf240 answered): the tome's charge (0x56214b) or the scroll
+            // (0x562211, 0x5621d6 from the belt) takes its skill's count one down (FUN_0055e0d0).
+            // ponytail: an item off the bags and body (mode 2 and up) is identified with no count
+            // change (0x561fe8 .. 0x562052); d2d's target is always in the list.
+            tome_apply(d2d::rules::tome_used(actor->tomes, d2d::rules::tome_skill(item_rules, *scroll)));
             cues.cue(d2d::rules::sound_ids::kCursorIdentifyItem, now_ms, actor->player.x, actor->player.y);
             if (scroll->code == "isc") items.erase(scroll);
             return true;
@@ -687,7 +708,14 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
             if (!select->left) if (const auto* skill = game_data->skills.get(select->skill)) actor->aura = skill->aura ? select->skill : 0;
             return;
         }
-        if (std::holds_alternative<cmd::Transmute>(command)) { transmute(now_ms); return; }
+        if (std::holds_alternative<cmd::Transmute>(command)) {
+            // What it makes goes into the cube (page 3) by FUN_00560200, which adds; what it
+            // used up leaves no count (the cube's close rebuilds them, FUN_00566ae0).
+            const auto had = item_ids_now();
+            transmute(now_ms);
+            tome_add_new(had);
+            return;
+        }
         if (const auto* drop = std::get_if<cmd::DropGold>(&command)) {        // FUN_00535510
             auto& carried = actor->character.stats.values[d2d::d2s::kGold];
             if (drop->amount > 0 && drop->amount <= carried && !fight.dead()) {
@@ -802,6 +830,7 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
             if (!actor->held && found != actor->character.items.end()) d2d::rules::wield_leaves(tables, actor->character.items, *found);   // FUN_00560cd0 -> FUN_0063d2b0
             if (!actor->held && found != actor->character.items.end()
                 && d2d::rules::pick_up(actor->character.items, actor->held, std::size_t(found - actor->character.items.begin()))) {
+                tome_remove(*actor->held);                               // FUN_00560420 (any page) / FUN_00562250 (the belt): FUN_0055c6e0
                 item_cue(*actor->held, true);
                 if (belt) spill_belt(now_ms);                            // FUN_00560cd0
             }
@@ -823,7 +852,14 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
                           : to_grid->panel == d2d::d2s::item_panel::kStash ? &game_data->stash_layout[actor->character.expansion ? 1 : 0] : nullptr;
             if (actor->held && layout) {
                 const auto sound = item_sound(*game_data, *actor->held, false);
-                if (d2d::rules::put_in_grid(tables, actor->character.items, actor->held, to_grid->panel, layout->cols, layout->rows, to_grid->col, to_grid->row)) sound_cue(sound);
+                if (d2d::rules::put_in_grid(tables, actor->character.items, actor->held, to_grid->panel, layout->cols, layout->rows, to_grid->col, to_grid->row)) {
+                    sound_cue(sound);
+                    // A swap (FUN_00561b00): the covered item out, the put one in, on any page.
+                    // A put on a free spot (FUN_00560200): in, but not on the stash's page (0x56039b).
+                    const auto& put = actor->character.items.back();
+                    if (actor->held) { tome_remove(*actor->held); tome_add(put); }
+                    else if (put.panel != d2d::d2s::item_panel::kStash) tome_add(put);
+                }
             }
             return;
         }
@@ -870,6 +906,7 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
             const auto book = std::ranges::find(actor->character.items, to_book->book, &d2d::d2s::Item::id);
             if (actor->held && book != actor->character.items.end() && d2d::rules::tome_takes(tables, *actor->held, *book)) {
                 ++book->quantity;
+                tome_apply(d2d::rules::tome_delta(tables, actor->tomes, *book, 1));   // FUN_0055c070(1) on the book (EAX, 0x55f0e7)
                 actor->held.reset();
             }
             return;
@@ -880,7 +917,12 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
             const auto target = std::ranges::find(actor->character.items, stack->item, &d2d::d2s::Item::id);
             if (actor->held && target != actor->character.items.end() && d2d::rules::stack_takes(tables, *actor->held, *target)) {
                 item_cue(*actor->held, false);
+                const auto* held_info = d2d::rules::info_of(tables, *actor->held);
+                const auto* target_info = d2d::rules::info_of(tables, *target);
+                const bool books = held_info && target_info && held_info->type == "book" && target_info->type == "book";   // FUN_0062b400 both 0x12
+                const int had = std::max(target->quantity, 0);
                 d2d::rules::stack_onto(tables, *target, actor->held);   // FUN_0055e590
+                if (books) tome_apply(d2d::rules::tome_delta(tables, actor->tomes, *target, std::max(target->quantity, 0) - had));   // FUN_0055c070 with what moved
             }
             return;
         }
@@ -891,7 +933,10 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
             // hand_out_announced).
             const auto cube = std::ranges::find(actor->character.items, to_cube->cube, &d2d::d2s::Item::id);
             const std::string sound = cube != actor->character.items.end() ? item_sound(*game_data, *cube, false) : std::string{};
-            if (d2d::rules::put_in_cube(tables, actor->character.items, actor->held, to_cube->cube, game_data->cube_layout.cols, game_data->cube_layout.rows)) sound_cue(sound);
+            if (d2d::rules::put_in_cube(tables, actor->character.items, actor->held, to_cube->cube, game_data->cube_layout.cols, game_data->cube_layout.rows)) {
+                sound_cue(sound);
+                tome_add(actor->character.items.back());   // FUN_00560200, page 3: FUN_0055c270
+            }
             return;
         }
         if (const auto* socket = std::get_if<cmd::Socket>(&command)) {        // FUN_00562660
@@ -913,6 +958,7 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
         }
         if (const auto* auto_belt = std::get_if<cmd::AutoBelt>(&command)) {   // FUN_0054d520: nothing in hand
             const auto& belt = game_data->belts[std::size_t(belt_index(*game_data, actor->character.items))];
+            // It moves the item from the bags to the belt with no FUN_0055c270 or FUN_0055c6e0: the count stays.
             if (!actor->held) (void)d2d::rules::auto_belt(tables, actor->character.items, auto_belt->item, belt.boxes);
             return;
         }
@@ -920,7 +966,11 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
             const auto& belt = game_data->belts[std::size_t(belt_index(*game_data, actor->character.items))];
             if (actor->held && to_belt->box >= 0 && to_belt->box < belt.boxes) {
                 const auto sound = item_sound(*game_data, *actor->held, false);
-                if (d2d::rules::put_in_belt(tables, actor->character.items, actor->held, to_belt->box, belt.boxes)) sound_cue(sound);
+                if (d2d::rules::put_in_belt(tables, actor->character.items, actor->held, to_belt->box, belt.boxes)) {
+                    sound_cue(sound);
+                    if (actor->held) tome_remove(*actor->held);   // a swap (FUN_0055eb30): the covered one out, then in
+                    tome_add(actor->character.items.back());      // FUN_0055e9b0 / FUN_0055eb30: FUN_0055c270
+                }
             }
             return;
         }

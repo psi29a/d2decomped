@@ -122,6 +122,54 @@ item or not (`FUN_0063c180`, `0x4c26cc`).
 | `FUN_00563840` | Emptying a Horadric Cube (`box `): each page-3 item to the inventory (`FUN_0063b950`, line 0x817), else to the ground (`FUN_00555da0`, `FUN_00558aa0`) |
 | `FUN_00563fe0` | Transmogrify (Items `+0x139`): a stored item becomes TMogType (`+0xc8`) with quantity TMogMin..TMogMax (`+0x13a`, `+0x13b`), into the grid, else anywhere, else dropped (`FUN_00563c00`) |
 
+## Scroll and tome counts
+
+A scroll or tome skill (Books.txt `scrollskill` `+8`, `bookskill` `+0xc`,
+loader `FUN_00637320`; the item's Books row is magic suffix slot 0,
+`FUN_00627f80`) has a count on the player's skill entry (`+0x30`,
+`FUN_006450f0` / `FUN_00645120`). The server keeps it as items move and
+sends each change (S->C 0x22, `FUN_0053c520`); the client only stores it
+(`FUN_0045ddb0`, one byte) and the picker lists the skill while it's
+above 0 (`FUN_004aa3a0`). d2d: `rules/items/tome_count.hpp`, kept on
+`Fight::Hero::tomes` by `components/game/world/tomes.cpp`, sent in
+`View::tome_counts`; `tools/emu/tome_count.py` checks the six helpers.
+
+The helpers (each read in its disassembly):
+
+| Function | What it does |
+|---|---|
+| `FUN_0055bff0` | The item's skill: ItemTypes 0x16 takes ScrollSkill, else 0x12 BookSkill; -1 for anything else or no Books record |
+| `FUN_0055c070` | The count plus a signed delta, no floor, no hand cleared |
+| `FUN_0055c110` | In (1) or out (0): the contribution is stat 0x46, a 0 read as 1 but a book's 0 as nothing (`0x55c13e`); added, or taken off with 0 the floor (`0x55c1d7`). At 0, a left hand on the entry goes to Attack (`FUN_005701b0` EDX 1), then a right one (EDX 0). An add with no entry first adds the contribution to stat 5 and learns the skill (`FUN_00570080`); a removal with none is fatal (0x230) |
+| `FUN_0055c270` / `FUN_0055c6e0` | `FUN_0055c110(1)` / `(0)` for a player |
+| `FUN_0055e0d0` | One read: the count one down, below 1 it's 0 and a right hand on it goes to Attack |
+| `FUN_0055f5d0` | Two items' prefix slots, suffix slots and automagic affix the same, by their low 16 bits |
+| `FUN_0055f6e0` | Stat 0x46 plus an amount, then `FUN_0055c070` with it (a scroll bought into a tome, `FUN_00577830`) |
+| `FUN_0055f9c0` | The count to 0; with no entry it sets a null one (`FUN_00645120` asserts) |
+| `FUN_0055fa40` | The rebuild: each stored item (mode 0, any page) zeroes its skill, then each stored page-0 item is added again |
+
+Where game.exe calls them:
+
+| When | Function | Count |
+|---|---|---|
+| A save loads (`FUN_00531040`, PlrSave.cpp) | stored via `FUN_00560200`, belt `FUN_0055e9b0`, worn `FUN_005606b0`; the cursor via `FUN_0055fb10` | each added, but the stash's (page 4, `0x56039b`) and the cursor's |
+| Into a grid on a free spot (`FUN_00560200`) | `FUN_0055c270` unless page 4 | the stash adds nothing, the cube does |
+| A swap in a grid (`FUN_00561b00`) or the belt (`FUN_0055eb30`) | the covered one `FUN_0055c6e0`, the put one `FUN_0055c270` | on any page |
+| Into the belt (`FUN_0055e9b0`), a ground pickup (`FUN_00563560` -> `FUN_005600a0`), the corpse (`FUN_00562f30`), the cube (`FUN_005628c0`), a gift (`FUN_005466b0`), the cube's emptying (`FUN_00563840`) | `FUN_0055c270` (the corpse's belt items `FUN_0055c110(1)`) | added |
+| To the cursor (`FUN_00560420`, `FUN_00562250`) | `FUN_0055c6e0` | taken off, on any page: a tome lifted out of the stash still takes its quantity off |
+| The belt spills (`FUN_005608c0`) | `FUN_0055c6e0`, then `FUN_0055c270` where it lands in the bags | |
+| Auto-belt (`FUN_0054d520`, PlrMsg.cpp), a sale (`FUN_00579510`), a drop | none | unchanged |
+| A scroll onto a tome (`FUN_0055ef20`) | `FUN_0055c070(1)` on the tome (EAX at `0x55f0e7`) | +1 on the tome's skill |
+| A tome stacked onto a tome (`FUN_0055e590`, `FUN_0055d0d0`, `FUN_0055d370`) | `FUN_0055c070` with what moved, only when both are type 0x12 | |
+| A read: a use (`FUN_0055e170`), a belt use (`FUN_00562390`), identify (`FUN_00561ed0`) | `FUN_0055e0d0`, or its inline copy for a scroll | one down |
+| A scroll or tome skill's cast (srvdofunc 113, `FUN_005bf3d0`) | the first item in the list that feeds the skill (a book with stat 0x46 above 0), stored -> `FUN_0055e170`, belt -> `FUN_00562390`, worn -> nothing | one down |
+| The stash's operate (`FUN_005bf0c0`, object 0x10b, both branches), its close button (`FUN_00564d50` 0x12), the cube's close (`FUN_00566ae0` 0x17) or end (`FUN_00567330` from `FUN_005350f0` / `FUN_005351c0`, interaction 4 on a `box `), a trade (`FUN_00567c70`, `FUN_005679e0`) | `FUN_0055fa40` | rebuilt: the cube's drop out; the belt's too when a stored item has the same skill (a skill only the belt feeds keeps its count) |
+
+Between rebuilds the count drifts from what the player carries (bugs.md
+155). d2d has no stash or cube close command and no trade between
+players in its World, so only the stash's operate rebuilds (the
+`ponytail:` note at `World::tome_rebuild`).
+
 ## Items.cpp
 
 | Address | What |

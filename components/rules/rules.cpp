@@ -9,6 +9,7 @@
 #include "item_price.hpp"
 #include "monster_ids.hpp"
 #include "set_list.hpp"
+#include "tome_count.hpp"
 #include "vendor.hpp"
 #include "wear.hpp"
 
@@ -635,8 +636,13 @@ bool store_perm(const Store& store, const std::string& code) {
 
 // What goes in the inventory takes the buyer's grid (FUN_00577830 -> FUN_00560200 -> FUN_0063b950: the
 // class's Inventory.txt row, FUN_00621050's page 0), not a fixed 10 x 4.
+// A scroll's tome (FUN_0055f640): for an ItemTypes 0x16 item, the first
+// item in the list of type 0x12 (FUN_0062b400, its own type) on page 0
+// with the same affixes (FUN_0055f5d0: the Books row is suffix slot 0)
+// and room (FUN_006295b0 over stat 0x46, a negative one read as 0).
+// Its fill is FUN_0055f6e0: the quantity, and the buyer's count.
 Trade store_buy(const Tables& tables, Store& store, int index, std::vector<d2d::d2s::Item>& items, d2d::d2s::Stats& stats, int boxes,
-                bool fill, const Wearer* wearer, int required_level, int cols, int rows) {
+                bool fill, const Wearer* wearer, int required_level, int cols, int rows, TomeCounts* tomes) {
     using d2d::d2s::Item;
     auto& tab = store.tabs[std::size_t(store.tab)];
     const Item item = tab[std::size_t(index)];   // a copy: the loop below erases tab[index], then reads it again
@@ -658,12 +664,23 @@ Trade store_buy(const Tables& tables, Store& store, int index, std::vector<d2d::
     std::int64_t price = item_price(tables, item, store.npc_id, false, store.header, store.reduced);
     if (purse() < price) return Trade::no_gold;
     fill = fill && store_perm(store, item.code);
-    const auto book = std::ranges::find_if(items, [&](const Item& carried) { return carried.panel == d2d::d2s::item_panel::kInventory && tome_takes(tables, item, carried); });
+    const auto room_in = [&](const Item& carried) {
+        const auto base = tables.item_base.find(carried.code);
+        return base != tables.item_base.end() ? std::int64_t(base->second.max_stack) - std::max(carried.quantity, 0) : 0;
+    };
+    const auto* bought_info = info_of(tables, item);
+    const bool scroll = bought_info && type_is(tables, bought_info->type, "scro");
+    const auto book = !scroll ? items.end() : std::ranges::find_if(items, [&](const Item& carried) {
+        const auto* info = info_of(tables, carried);
+        return info && info->type == "book" && carried.location == d2d::d2s::item_location::kStored && carried.panel == d2d::d2s::item_panel::kInventory
+            && same_affixes(item, carried) && room_in(carried) > 0;
+    });
     if (book != items.end()) {
-        const auto room = std::int64_t(tables.item_base.at(book->code).max_stack - book->quantity);
+        const auto room = room_in(*book);
         const auto count = fill ? std::min(purse() / price, room) : 1;
         pay(count * price);
-        book->quantity += int(count);
+        if (tomes) static_cast<void>(tome_fill(tables, *tomes, *book, int(count)));   // a count only goes up: no hand to clear
+        else book->quantity = std::max(book->quantity, 0) + int(count);
         return Trade::done;
     }
     int quantity = item.quantity;   // local_c

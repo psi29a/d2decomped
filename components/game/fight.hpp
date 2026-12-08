@@ -395,6 +395,7 @@ struct Fight {
         double regen_acc_life = 0, regen_acc_mana = 0;
         d2d::rules::LifeSent life_sent;                // the server's life update: what the client last heard (the globes' preview)
         bool portal_due = false;                       // Town Portal's action frame came
+        int portal_skill = -1;                         // ... from that skill's cast (srvdofunc 113, FUN_005bf3d0: an item read), -1 a quest's portal
         // The wisps' dance's blessing on the player (FUN_005f39b0): stat 0x50
         // (magic find) for 0x1a5e00 frames, the last one's.
         struct Blessing { int find = 0; std::uint32_t until = 0; } wisp_blessing;

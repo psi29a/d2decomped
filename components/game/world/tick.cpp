@@ -790,6 +790,7 @@ auto World::tick_level(std::span<const Order> orders, std::uint32_t now_ms, std:
                     if (operable(npc.operate_fn) || npc.operate_fn == d2d::rules::operate_fn::kMoldyTome || npc.operate_fn == d2d::rules::ToolsQuest::kStand || quest_object(npc.operate_fn)) {
                         credit_party([&] { operate(actor->interact_npc, now_ms); });
                     } else if (npc.operate_fn == d2d::rules::operate_fn::kStash) {
+                        tome_rebuild();   // the stash's operate (FUN_005bf0c0, object 0x10b): interaction 4, then FUN_0055fa40
                         actor->events.push_back(ev::OpenUI{ ev::OpenUI::stash, actor->interact_npc });
                     } else if (npc.operate_fn == d2d::rules::operate_fn::kWaypoint) {
                         // FUN_00584e30: touching activates this level's waypoint
@@ -850,8 +851,12 @@ auto World::tick_level(std::span<const Order> orders, std::uint32_t now_ms, std:
                 if (std::hypot(ground_item.x - actor->player.x, ground_item.y - actor->player.y) <= 1.f) {
                     const bool malus = ground_item.item.code == "hdm";
                     const std::string code = ground_item.item.code;
-                    if (actor->pick_to_cursor) loot.take_to_cursor(ground_index, actor->held, now_ms);
-                    else loot.take(ground_index, now_ms);
+                    if (actor->pick_to_cursor) loot.take_to_cursor(ground_index, actor->held, now_ms);   // FUN_0055cf50: no count
+                    else {
+                        const auto had = item_ids_now();
+                        loot.take(ground_index, now_ms);
+                        tome_add_new(had);   // FUN_00563560: into the belt or the bags (FUN_005600a0), FUN_0055c270
+                    }
                     if (loot.index_of(actor->pick_item) < 0) item_event(code, now_ms);   // taken: event 4, into the bags (FUN_00563560) or the hand (FUN_0055cf50, 0x55d0ad)
                     if (malus && holding_malus() && tools.picked_up(quests())) d2d::log::info("Tools of the Trade: the malus picked up (the player's line, FUN_00553380)");
                     actor->pick_item = -1; actor->player.walking = false; actor->player.path.clear();
@@ -1016,7 +1021,11 @@ auto World::tick_level(std::span<const Order> orders, std::uint32_t now_ms, std:
             if (std::exchange(player.storm_struck, false)) player.events.push_back(ev::Lightning{});
             if (!fight.dead()) {
                 use_warp();
-                if (actor->portal_due) { actor->portal_due = false; open_portal(now_ms); }
+                if (actor->portal_due) {
+                    actor->portal_due = false;
+                    if (const int skill = std::exchange(actor->portal_skill, -1); skill >= 0) read_skill_item(skill, now_ms);
+                    else open_portal(now_ms);
+                }
                 if (actor->take_corpse >= 0 && std::size_t(actor->take_corpse) < actor->corpses.size() && actor->corpses[std::size_t(actor->take_corpse)].level == level) {
                     const auto& corpse = actor->corpses[std::size_t(actor->take_corpse)];
                     if (std::hypot(corpse.x - actor->player.x, corpse.y - actor->player.y) < 2.f) { take_corpse_items(std::size_t(actor->take_corpse), now_ms); actor->take_corpse = -1; }

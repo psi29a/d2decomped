@@ -23,6 +23,7 @@
 #include <quests_act3.hpp>
 #include <quests_act5.hpp>
 #include <replenish.hpp>
+#include <tome_count.hpp>
 #include <town_npcs.hpp>
 #include <wear.hpp>
 
@@ -447,6 +448,7 @@ auto World::take_corpse_items(std::size_t corpse_index, std::uint32_t now_ms) ->
         using namespace d2d::d2s;
         namespace body = d2d::d2s::body_location;
         auto& corpse = actor->corpses[corpse_index];
+        const auto had = item_ids_now();
         actor->character.stats.values[kExp] += corpse.exp;
         corpse.exp = 0;
         const auto& layout = game_data->inv_layout[std::size_t(actor->character.header.cls % 7)];
@@ -553,6 +555,7 @@ auto World::take_corpse_items(std::size_t corpse_index, std::uint32_t now_ms) ->
             if (!moved) ++inv_phase;
         }
         settle_requirements(*game_data, actor->character);   // FUN_00562f30 -> FUN_0055dbc0
+        tome_add_new(had);   // each taken in: the bags (FUN_005600a0), the belt (FUN_0055c110 with 1, 0x5631bf), a body slot (FUN_0055c270)
         if (corpse.items.empty()) actor->corpses.erase(actor->corpses.begin() + std::ptrdiff_t(corpse_index));
         cues.cue("item_pickup", now_ms, actor->player.x, actor->player.y);
     }
@@ -575,6 +578,9 @@ auto World::read_portal(std::vector<d2d::d2s::Item>::iterator scroll, std::uint3
         close_portal_pair(std::size_t(actor->portal_pair));   // FUN_00535430, before the new one
         if (!open_portal_at(actor->player.x, actor->player.y, now_ms)) return;
         if (level->id == d2d::rules::RiteQuest::kSummit && rite.portal_opened()) rite_put_back(now_ms);   // FUN_0058cf00
+        // FUN_0055e170 once the read answered (FUN_005bf240): a tome's charge goes (0x55e36b) and its
+        // skill's count one down (FUN_0055e0d0); a scroll's count one down (0x55e3e9), then the scroll goes.
+        tome_apply(d2d::rules::tome_used(actor->tomes, d2d::rules::tome_skill(game_data->rules, *scroll)));
         if (book) --scroll->quantity;
         else actor->character.items.erase(scroll);
         cues.cue_on(unit_key(kSoundOnPlayer, actor->id), "player_townportal_cast", now_ms, actor->player.x, actor->player.y);

@@ -2233,7 +2233,8 @@ auto Fight::player_modes(bool held, std::uint32_t now_ms, float elapsed) -> bool
                 if (shifted_back) {
                     // nothing goes on
                 } else if (skill && skill->srvdofunc == ServerDoFunction::kBookOrScroll) {
-                    actor->portal_due = true;                         // Town Portal (FUN_005bf3d0): the World opens it
+                    actor->portal_due = true;                         // Town Portal (FUN_005bf3d0): the World reads the item that feeds it
+                    actor->portal_skill = actor->swing_skill;
                 } else if (skill && missile_skill(*skill)) {
                     fire(*skill, now_ms);
                 } else if (skill && spot_skill(*skill)) {
