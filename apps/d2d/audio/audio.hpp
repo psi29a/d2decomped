@@ -381,15 +381,16 @@ struct Audio {
         const auto mix = d2d::rules::sound_mix_pixels(volume, channel.falloff, screen_x, screen_y2, positional);
         if (!mix.audible) return false;
         if (positional) {
-            // game.exe sets no min / max distance nor rolloff (SetPosition at 0x515981 is the only 3D buffer
-            // call in 0x513000..0x517fff), so DirectSound3D's defaults hold.
-            // unverified (source: DirectX's DS3D_DEFAULTMINDISTANCE 1, DS3D_DEFAULTMAXDISTANCE 1e9, rolloff 1 and its
-            // default listener at the origin facing +z, up +y): OpenAL's inverse-distance-clamped model at
-            // reference 1, rolloff 1, the same 1 / distance past one unit; DirectSound3D's left-handed z is OpenAL's -z.
+            // Each 3D buffer's distances as a sample starts (FUN_00516140, the IDirectSound3DBuffer from
+            // QueryInterface 0x6de3d0): SetMaxDistance 100 (+0x40, 0x6deb10), SetMinDistance 2 (+0x44,
+            // 0x6deb0c), DS3D_IMMEDIATE. The primary buffer is never asked for a listener, so the listener
+            // keeps DirectSound's own: the origin, facing +z, up +y, rolloff 1 (dsound.h DS3D_DEFAULT*).
+            // OpenAL's inverse-distance-clamped model is DirectSound3D's: 2 / distance between 2 and 100,
+            // whole inside 2, held at 100's past it; DirectSound3D's left-handed z is OpenAL's -z.
             alSourcef(channel.src, AL_GAIN, float(mix.volume) / 255.f);
-            alSourcef(channel.src, AL_REFERENCE_DISTANCE, 1.f);
+            alSourcef(channel.src, AL_REFERENCE_DISTANCE, 2.f);
             alSourcef(channel.src, AL_ROLLOFF_FACTOR, 1.f);
-            alSourcef(channel.src, AL_MAX_DISTANCE, 1e9f);
+            alSourcef(channel.src, AL_MAX_DISTANCE, 100.f);
             alSource3f(channel.src, AL_POSITION, screen_x * 0.003125f, screen_y2 * 0.003125f, 0.f);
             return true;
         }
