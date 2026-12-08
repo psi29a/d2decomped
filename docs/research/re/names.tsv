@@ -768,6 +768,7 @@ address	name	evidence
 0047c3f0	chat_after_space	EAX line, ESI out, stack size (ret 4): FUN_004135d0(out, after the first space, size), else out = ""; verified chat_helpers.py (chat-commands.md)
 0047c420	chat_parse_line	ECX box, stack line, blanks: /fps /framerate /players /nopickup soundchaosdebug, else chat 0x15 / 0x14 (FUN_0047bad0) or a Battle.net command; verified chat_parse.py (chat-commands.md)
 0047ca70	chat_box_char	WM_CHAR: Backspace, Esc, Enter (skips blanks, history, WideCharToMultiByte, FUN_0047c420), else adds a unit; verified chat_history.py (chat-commands.md)
+0047d040	blended_shadows_value_set	ECX the options object: its +0x124 to the registry write FUN_004150e0 (key Diablo II, name Blended Shadows, type 0, ret 0x10) and then to FUN_004f5200 (DAT_0072da5c, ret 4); ESI pushed and popped; no callers.
 0047dbb0	gamemenu_cel_load	(From its calls and data:) loads %s\UI\%s\%s under DATA\LOCAL (FUN_004788b0, language folder FUN_00525260), the LoD path by FUN_00408f20. Only caller the game menu's load FUN_0047dd70 (unnamed-frontier.md)
 0047dfd0	gamemenu_cels_free	Frees the game menu's DC6s (0x7bc93c..0x7bc958, FUN_0047df00). Only caller FUN_00456d80 (unnamed-frontier.md)
 0047e9a0	gamemenu_slider_draw	(From its calls and data:) draws the option slider cels (d2d_gamemenu_cel) from 0x7bc898..0x7bc978. Only caller FUN_0047f710 (unnamed-frontier.md)
