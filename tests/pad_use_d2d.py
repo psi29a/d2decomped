@@ -111,10 +111,30 @@ def press(button):
     cmd(f"pad 0 {button} up"); frames(3)
 def level():
     return int(cmd("debug level").split()[1])
+def game_clock():
+    """The session's game clock in ms, or None before d2d answers."""
+    try:
+        return int(state()["clock"])
+    except (OSError, KeyError, ValueError):
+        return None
+def game_deadline(seconds):
+    """Expired after `seconds` of the game's clock (it slows when the machine can't keep up: game time is
+    the World's ticks), or ten times that of wall time, so a stopped game still fails; before d2d
+    answers, after `seconds` of wall time."""
+    began, start = time.time(), [game_clock()]
+
+    def expired():
+        now = game_clock()
+        if start[0] is None:
+            start[0] = now
+        if start[0] is None or now is None:
+            return time.time() - began >= seconds
+        return now - start[0] >= seconds * 1000 or time.time() - began >= seconds * 10
+    return expired
 def until(what, test, seconds=20):
-    deadline = time.time() + seconds
+    expired = game_deadline(seconds)
     while not test():
-        assert time.time() < deadline, f"timed out: {what}"
+        assert not expired(), f"timed out: {what}"
         frames(5)
 def face(x, y):
     """The aiming stick toward world (x, y) for a moment: A's target is there."""
@@ -563,7 +583,7 @@ if touch_ux:
         tap(*item_point(potion)); sheet(0, rows=2)
         assert int(state()["items"]) == before - 1, "shop potion Use did not consume the potion"
         assert state()["gold"] == before_gold, "shop potion Use sold the potion"
-        assert int(state()["life"].split("/")[0]) > before_life, "shop potion Use did not heal"
+        until("shop potion Use heals", lambda: int(state()["life"].split("/")[0]) > before_life, 2)   # on the World's ticks, not the frames
         # Sellable bag items must still move within inventory while a vendor is open.
         movable = carried("cap", 6, 0)
         origin = item_point(movable)

@@ -84,10 +84,34 @@ def bits(quest):
     return int(cmd(f"debug quest {quest} show").split("bits=")[1].split()[0], 16)
 
 
+def game_clock():
+    """The session's game clock in ms, or None before d2d answers."""
+    try:
+        return int(state()["clock"])
+    except (OSError, KeyError, ValueError):
+        return None
+
+
+def game_deadline(seconds):
+    """Expired after `seconds` of the game's clock (it slows when the machine can't keep up: game time is
+    the World's ticks), or ten times that of wall time, so a stopped game still fails; before d2d
+    answers, after `seconds` of wall time."""
+    began, start = time.time(), [game_clock()]
+
+    def expired():
+        now = game_clock()
+        if start[0] is None:
+            start[0] = now
+        if start[0] is None or now is None:
+            return time.time() - began >= seconds
+        return now - start[0] >= seconds * 1000 or time.time() - began >= seconds * 10
+    return expired
+
+
 def until(what, test, seconds=20):
-    deadline = time.time() + seconds
+    expired = game_deadline(seconds)
     while not test():
-        assert time.time() < deadline, f"timed out: {what}"
+        assert not expired(), f"timed out: {what}"
         time.sleep(0.2)
 
 
@@ -727,8 +751,8 @@ def act4():
     def objects(op):
         return [l.split("\t") for l in cmd("debug objects").splitlines() if l.split("\t")[3:4] == [f"op{op}"]]
     def kill_until(what, done, seconds=30):
-        deadline = time.time() + seconds
-        while time.time() < deadline and not done():
+        expired = game_deadline(seconds)
+        while not expired() and not done():
             cmd("debug kill"); time.sleep(1)
         assert done(), f"{what}: {log_text()[-2000:]}"
     # a4q0: Tyrael's welcome (664) sets word 0x18 bit 0.
@@ -842,8 +866,8 @@ def act5():
         if shenk: break
     assert shenk, "no Shenk on the Bloody Foothills"
     cmd(f"debug warp {int(float(shenk[0][1]))} {int(float(shenk[0][2])) + 2}"); time.sleep(0.5)
-    deadline = time.time() + 30
-    while time.time() < deadline and "Shenk is dead" not in log_text():
+    expired = game_deadline(30)
+    while not expired() and "Shenk is dead" not in log_text():
         cmd("debug kill"); time.sleep(0.5)
     assert bits(0x23) & 0x2002 == 0x2002, f"word 0x23: {bits(0x23):#x}"
     go(109)
@@ -913,8 +937,8 @@ def act5():
     until("in the Halls of Vaught", lambda: level() == 124, 60)
     cmd("debug warp 4 43"); time.sleep(1)
     until("Nihlathak comes", lambda: "(superunique 60)" in log_text(), 10)
-    deadline = time.time() + 30
-    while time.time() < deadline and "Nihlathak is dead" not in log_text():
+    expired = game_deadline(30)
+    while not expired() and "Nihlathak is dead" not in log_text():
         cmd("debug kill within 20"); time.sleep(0.5)
     assert bits(0x26) & 0x2002 == 0x2002, f"word 0x26: {bits(0x26):#x}"
     go(109)
@@ -939,8 +963,8 @@ def act5():
     cmd(f"debug warp {altar[0][1]} {float(altar[0][2]) + 1}"); time.sleep(0.5)
     cmd(f"debug operate {altar[0][0]}")
     until("the Ancients", lambda: all(f"(superunique {n})" in log_text() for n in (43, 44, 45)), 10)
-    deadline = time.time() + 30
-    while time.time() < deadline and "the Ancients are dead" not in log_text():
+    expired = game_deadline(30)
+    while not expired() and "the Ancients are dead" not in log_text():
         cmd("debug kill within 30"); time.sleep(0.5)
     assert bits(0x27) & 0x2001 == 0x2001, f"word 0x27: {bits(0x27):#x} {a5('s')}"
     assert "Rite of Passage: +" in log_text(), "no experience"
@@ -960,8 +984,8 @@ def act5():
     cmd("debug goto 131")
     until("on the Throne of Destruction", lambda: level() == 131, 60)
     cmd("debug warp 18 12"); time.sleep(1)
-    deadline = time.time() + 240
-    while time.time() < deadline and "Baal goes into the Worldstone Chamber" not in log_text():
+    expired = game_deadline(240)
+    while not expired() and "Baal goes into the Worldstone Chamber" not in log_text():
         cmd("debug kill spare baalthrone within 60"); time.sleep(1)
     assert log_text().count("Eve of Destruction: wave") == 5, "five waves"
     portal = objects(70)
@@ -970,8 +994,8 @@ def act5():
     cmd(f"debug operate {portal[0][0]}")
     until("in the Worldstone Chamber", lambda: level() == 132, 30)
     cmd("debug warp 27 34"); time.sleep(1)
-    deadline = time.time() + 30
-    while time.time() < deadline and "Baal is dead" not in log_text():
+    expired = game_deadline(30)
+    while not expired() and "Baal is dead" not in log_text():
         cmd("debug kill within 40"); time.sleep(0.5)
     assert bits(0x28) & 0x2001 == 0x2001, f"word 0x28: {bits(0x28):#x}"
     assert "gold for Baal's killer, 1 pile" in log_text(), "no gold for Baal's killer"
