@@ -18,6 +18,7 @@
 #include <rules.hpp>
 #include <skills.hpp>
 #include <test_data.hpp>
+#include <think_scratch.hpp>
 #include <thinks.hpp>
 
 #include <array>
@@ -185,12 +186,75 @@ int main() try {
     }
     assert(checked == std::ssize(kCases));
 
+    // Fractional life preservation: 75 life vs 149.5 max life (max_life_frac = 128) is not weak at 50%.
+    for (const int max_frac : { 128, 0 }) {
+        d2d::test::TestData fixture;
+        auto& data = fixture.data;
+        data.mon_bin.assign(kRowLimit, std::size_t(kRowLimit));
+        data.monsters.types.resize(kRowLimit);
+        data.mon_npc.resize(kRowLimit);
+        fixture.mon_level(1, 100, 10, 10, 10);
+
+        Level level;
+        level.id = d2d::rules::level_ids::kBloodMoor;
+        level.ds1 = d2d::ds1::Map(16, 16, 1, 1);
+        level.walk.assign(80 * 80, 0);
+        level.rooms.push_back(d2d::drlg::Outdoor::RoomSeed{ .x = 0, .y = 0, .width = 16, .height = 16 });
+
+        auto& vulture_type = fixture.monster(kVultureRow, "vulture1");
+        vulture_type.ai_name = "Vulture";
+        vulture_type.size = 2;
+        vulture_type.killable = true;
+        vulture_type.can_walk = true;
+        vulture_type.velocity = 4;
+        vulture_type.diff[0].aidist = 40;
+        vulture_type.diff[0].aip = { 0, 0, 50, 0, 0, 0, 0, 0 };
+
+        auto& cand_type = fixture.monster(kHostRow, "host1");
+        cand_type.ai_name = "Minion";
+        cand_type.size = 2;
+        cand_type.killable = true;
+        cand_type.can_walk = true;
+
+        d2d::rules::Rng spawn{ 0x5eed };
+        d2d::rules::Rng game_rng{ 7 };
+        const Crowd crowd;
+        std::vector<Missile> shots;
+        std::vector<Monster> pack;
+        pack.reserve(2);
+        pack.push_back(make_monster(data, kVultureRow, subtile_center(kOriginSub), subtile_center(kOriginSub), spawn, 0));
+        pack[0].id = 1;
+        pack[0].aware = true;
+        pack[0].aloft = true;
+        pack[0].ai_state = 10;
+        pack[0].ai_state2 = kOriginSub;
+        pack[0].ai_state3 = kOriginSub;
+
+        pack.push_back(make_monster(data, kHostRow, subtile_center(kOriginSub + 5), subtile_center(kOriginSub), spawn, 0));
+        pack[1].id = 2;
+        pack[1].stats.hit_points = 150;
+        pack[1].max_life_frac = max_frac;
+        pack[1].hit_points = 75;
+
+        std::array<Foe, 1> foes{};
+        foes[0].x = subtile_center(kOriginSub + 20);
+        foes[0].y = subtile_center(kOriginSub);
+        foes[0].size = 2;
+        foes[0].alive = true;
+        foes[0].life_pct = 100;
+        foes[0].threat = 14;
+
+        monster_update(data, level, pack[0], foes, game_rng, 40000, 0.04f, crowd, shots, pack);
+        assert((!pack[0].aloft && pack[0].ai_state == -1) == (max_frac == 0));
+    }
+
     // VileMother with state69 = true (align != 0) must not consume the lay RNG roll.
     {
         int state_confused = 0;
         d2d::rules::Rng rng_confused(0x12345), expected(0x12345);
         (void)expected(100);   // only aip[4] rolls; aip[2] lay roll is skipped
         auto no_away = [](int, bool) { return false; };
+        ThinkScratch scratch;
         d2d::rules::ThinkIn in_confused{};
         in_confused.aip = { 10, 5, 50, 100, 100, 0, 15, 0 };
         in_confused.dist = 10;
@@ -199,6 +263,7 @@ int main() try {
         in_confused.in_melee = false;
         in_confused.state69 = true;
         in_confused.lay_ok = true;
+        scratch.point(in_confused);
         const auto think_confused = d2d::rules::mon_think("VileMother", in_confused, rng_confused, no_away);
         assert(think_confused.act == d2d::rules::MonAct::walk);
         assert(rng_confused.low == expected.low && rng_confused.high == expected.high);

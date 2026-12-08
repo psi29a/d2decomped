@@ -93,20 +93,20 @@ struct Act2Ai : ThinkCtx {
         std::vector<int> rooms;
         for (const auto& [room_level, near_room] : near_rooms(game_data, level, unit.x, unit.y))
             if (room_level == &level) rooms.push_back(near_room);
-        const auto weak_life = [&](int life, int max_life) {
-            return std::int64_t(life) * 256 <= (std::int64_t(max_life) * 256 / 100) * input.aip[2];
+        const auto weak_life = [&](int current_fine, int max_fine) {
+            return std::int64_t(current_fine) <= (std::int64_t(max_fine) / 100) * input.aip[2];
         };
         for (const auto& foe : foes) {
             const int off_x = subtile(foe.x) - x, off_y = subtile(foe.y) - y;
             if (foe.monster != &monster && foe.alive && off_x * off_x + off_y * off_y <= 0x79
                 && std::ranges::contains(rooms, room_of(level, foe.x, foe.y))
-                && (foe.monster ? weak_life(foe.monster->hit_points, foe.monster->stats.hit_points) : foe.life_pct <= input.aip[2]))
+                && (foe.monster ? weak_life(foe.monster->life_fine(), foe.monster->max_life_fine()) : foe.life_pct <= input.aip[2]))
                 input.victim = true;
         }
         for (const int pack_index : near_order([&](const Monster& other) { return &other != &monster && other.alive(); })) {
             const auto& other = pack[std::size_t(pack_index)];
             const int off_x = subtile(other.unit.x) - x, off_y = subtile(other.unit.y) - y;
-            if (off_x * off_x + off_y * off_y <= 0x79 && weak_life(other.hit_points, other.stats.hit_points))
+            if (off_x * off_x + off_y * off_y <= 0x79 && weak_life(other.life_fine(), other.max_life_fine()))
                 input.victim = true;
         }
         if (monster.ai_state2 != 0 && monster.ai_state3 != 0) {
