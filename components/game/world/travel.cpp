@@ -149,7 +149,10 @@ auto World::go_alone(const Level* destination, float arrive_x, float arrive_y, c
             fight.pets_relocate(from, destination, actor->player.x - free_x, actor->player.y - free_y, free_x, free_y);
             actor->events.push_back(ev::LevelChanged{ from, true, true, current_skill_warps(*game_data, fight) });
             act1_enter(*from); act2_enter(*from); act3_enter(*from); act4_enter(*from); act5_enter(*from);   // swap_npcs' hooks, theirs alone
-            if (const int to_act = d2d::rules::level_ids::act_of(destination->id); to_act != d2d::rules::level_ids::act_of(from->id)) set_act(to_act);
+            if (const int to_act = d2d::rules::level_ids::act_of(destination->id); to_act != d2d::rules::level_ids::act_of(from->id)) {
+                set_act(to_act);
+                actor->player.client_seeded = false;         // its client unit made anew in the new act (make_client_players)
+            }
             if (destination != from) owe_returns(*destination);
             actor->on_level = destination;
             actor->player.x = free_x; actor->player.y = free_y;
