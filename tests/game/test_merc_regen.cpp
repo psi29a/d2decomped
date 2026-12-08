@@ -176,6 +176,7 @@ int regen_checks() {
     assert(hero.merc->hit_points == 1 && hero.merc->stats.regen == 128);
     assert(rig.run(0x100 + 50, "NU", 4) == 0x100 + 50 - 4 * 72);        // out of town it goes on
     assert(rig.run(0x100 + 50, "NU", 5) == 0 && hero.merc->hit_points == 0 && hero.merc->mode == "DT");   // and kills
+    assert(hero.merc->death_seq > 0);                                   // DT's start: on its room's ring (FUN_005a6ff0)
     hero.merc = Monster{};                                              // worn life doesn't count: the level-up's base stat 7
     hero.merc->hit_points = 900;
     hero.character.merc_items.clear();

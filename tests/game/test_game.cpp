@@ -872,8 +872,10 @@ int main(int argc, char** argv) try {
         assert(hero.merc->hit_points == 2 && hero.merc->life_frac == 100 && hero.merc->mode != "DT");
         hit(0, 120);                                                                  // 1.61 - 0.47 = 1.14 hp: alive
         assert(hero.merc->hit_points == 2 && hero.merc->life_frac == 220 && hero.merc->mode != "DT");
+        assert(hero.merc->death_seq == 0);
         hit(0, 40);                                                                   // 0.98 hp: under one whole point, dead
         assert(hero.merc->hit_points <= 0 && hero.merc->mode == "DT");
+        assert(hero.merc->death_seq > 0);                                             // DT's start: on its room's ring (FUN_005a6ff0)
         hero.merc = saved;
         world.cues.due.clear();
         std::printf("OK: a merc under one whole point of life is dead\n");

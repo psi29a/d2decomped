@@ -400,12 +400,14 @@ bool dying_near(const GameData& game_data, const Level& level, Spawning& spawnin
     return seen;
 }
 
+void start_dying(Monster& monster) { monster.death_seq = ++deaths_started; }
+
 // FUN_005a68e0's mode change; into death of a Reanimated Horde, MonUMod 34's hook 1 (FUN_005a3840) queues its
 // event 7 (`rise_at`) here, so a death between two Fight::boss_events passes still queues it.
 void set_mode(const GameData& game_data, Monster& monster, std::string_view mode, std::uint32_t now_ms) {
     const bool into_death = mode == "DT" && monster.mode != "DT";
     // DT's start (FUN_005a6ff0) puts the unit's id on its room's ring of four (FUN_0061afa0, 0x5a7042..0x5a704d).
-    if (into_death) monster.death_seq = ++deaths_started;
+    if (into_death) start_dying(monster);
     // FUN_005a68e0: a last command 0x13 or over loses 0x10 and the new one is dropped: a hit's 0x13
     // is 3 (GH), so it reads as got hit through one more mode.
     if (monster.left_mode == "hit") monster.left_mode = "GH";
