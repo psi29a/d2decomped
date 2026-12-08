@@ -185,6 +185,14 @@ int main() try {
         assert(!viper_charges(here, 15, 30));
         assert(!viper_charges(make_open_level(), 65, 76));        // target outside ds1 rooms (>= 75)
         assert(!viper_charges(make_open_level(d2d::rules::level_ids::kRogueEncampment), 15, 30));
+        // Caster walked into a linked neighbouring level while still owned by `here`.
+        Level base = make_open_level();
+        Level next = make_open_level(d2d::rules::level_ids::kColdPlains);
+        next.world_x = 16;
+        base.nearby.push_back({ &next, 16, 0 });
+        assert(viper_charges(base, 95, 110));
+        next.id = d2d::rules::level_ids::kRogueEncampment;
+        assert(!viper_charges(base, 95, 110));
     }
 
     // 2. ZakarumPriest MonTeleport (skill 0xb8): clear, melee/hit shifts, 0x3c01 spot, crowd, 0xc01 wall, out-of-rooms, town.

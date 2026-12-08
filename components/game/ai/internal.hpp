@@ -123,11 +123,19 @@ struct ThinkCtx {
         place.mask = 0x3c01;
         input.usable = !level.unit_blocked(body.x, body.y, place) && !crowd.at(body.x, body.y, &body);
     }
-    // Destination room reachable from caster's room and not in town (FUN_00463740, FUN_0061ab00).
+    // Destination room reachable from caster's room (or linked neighbour level) and not in town (FUN_00463740, FUN_0061ab00).
     [[nodiscard]] bool dest_in_near_non_town(int dest_x, int dest_y) const {
-        const int from_room = room_of(level, unit.x, unit.y);
+        const Level* from_level = &level;
+        int from_room = room_of(level, unit.x, unit.y), shift_x = 0, shift_y = 0;
+        for (const auto& link : level.nearby) {
+            if (from_room >= 0) break;
+            from_level = link.level;
+            shift_x = link.dx * 5;
+            shift_y = link.dy * 5;
+            from_room = room_of(*from_level, unit.x - float(link.dx), unit.y - float(link.dy));
+        }
         if (from_room < 0) return false;
-        const auto holder = near_room_holder(game_data, level, std::size_t(from_room), dest_x, dest_y, spawning);
+        const auto holder = near_room_holder(game_data, *from_level, std::size_t(from_room), dest_x - shift_x, dest_y - shift_y, spawning);
         return holder && !d2d::rules::level_ids::is_town(holder->level->id);
     }
     // Clear line to destination in a non-town near room (FUN_005fd470: FUN_00463740, !FUN_0061ab00, FUN_00645910).
