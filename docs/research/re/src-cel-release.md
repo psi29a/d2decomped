@@ -14,7 +14,7 @@ name. Re-check with `tools/ghidra/fn.py <address>`. The **d2d** column is as in
 
 | Address | Name | Reading | d2d |
 |---|---|---|---|
-| `FUN_00460430` | `frame_cels_release` | No stack word is read: the function takes no argument of its own and pushes nothing, so the tail `JMP` to `0x454740` finds the caller's return address at the entry ESP and the words the caller pushed above it untouched. `ECX` and `EDX` carry nothing in. The three words `DAT_007a523c`, `DAT_007a5244` and `DAT_007a5240` are taken in that order, which is not the address order, and each is tested against 0 with `TEST`/`JZ`: a non-zero word goes to `0x478a00` in `ECX` (a plain `RET`, so no stack words) and the word then takes the constant 0, while a 0 word is neither released nor written. The third block's `MOV ECX,[0x7a5240]` runs whatever that word is, so `ECX` holds it at the tail `JMP`, and `EBX`, `ESI`, `EDI` and `EBP` are untouched. EAX is the answer of the tail `0x454740`. XrefsTo: 3 unconditional calls, from 0x46058c, 0x46062c and 0x460725, all in (no func) (2026-12-05). Run: `cd tools/emu && .venv/bin/python frame_cels_release.py --exe "$D2_GAME_EXE" --mutation-check` | not compared |
+| `FUN_00460430` | `frame_cels_release` | No stack word is read: the function takes no argument of its own and pushes nothing, so the tail `JMP` to `0x454740` finds the caller's return address at the entry ESP and the words the caller pushed above it untouched. `ECX` and `EDX` carry nothing in. The three words `DAT_007a523c`, `DAT_007a5244` and `DAT_007a5240` are taken in that order, which is not the address order, and each is tested against 0 with `TEST`/`JZ`: a non-zero word goes to `0x478a00` in `ECX` (a plain `RET`, so no stack words) and the word then takes the constant 0, while a 0 word is neither released nor written. The third block's `MOV ECX,[0x7a5240]` runs whatever that word is, so `ECX` holds it at the tail `JMP`, and `EBX`, `ESI`, `EDI` and `EBP` are untouched. EAX is the answer of the tail `0x454740`. XrefsTo: 3 unconditional calls, from 0x46058c, 0x46062c and 0x460725, the three in (no func) (2026-12-05). Run: `cd tools/emu && .venv/bin/python frame_cels_release.py --exe "$D2_GAME_EXE" --mutation-check` | not compared |
 
 `FUN_00460430` (0x460430..0x46047f, 80 bytes, 16 instructions, read 2026-12-05)
 is run by `tools/emu/frame_cels_release.py`, which hooks `0x478a00` with the 0
@@ -26,15 +26,15 @@ entered with. It compares those two logs, the 0x20 bytes from entry ESP - 0x10 t
 entry ESP + 0x10 planted as a sentinel pattern (the function pushes nothing, so
 the only slot it writes is the one below the entry ESP, where the last release
 call leaves its return address: `0x460471`, or `0x460458` when the third word is
-0, `0x46043f` when the second and the third are, and the sentinel when all three
+0, `0x46043f` when the second and the third are, and the sentinel when the three
 are; the entry ESP holds the return address the oracle planted and the two words
 above it keep the words the case pushed), the 11 dwords `0x7a5234..0x7a525c`
 planted as one block - the three released words with the case's values, the
 neighbour `DAT_007a5238` and the five words `DAT_007a5248..0x7a525c` with the
-sentinel, all read after the call and before they are restored - EAX, ECX, EBP,
+sentinel, each read after the call and before they are restored - EAX, ECX, EBP,
 EBX, ESI, EDI, EIP and the ESP the tail jump leaves. The fixed cases enumerate the
 three words over 0, 1, 0x7fffffff, 0x80000000 and 0xffffffff, which puts both
-sides of each of the three tests and the case of no release at all, and the random
+sides of each of the three tests and the no-release case, and the random
 cases take one word of three to 0 one time in sixteen. `--mutation-check` prints
 one `caught` line per defect it plants: the blocks taken in the address order or
 one of them skipped, a call entered at another site, a release answered by another
