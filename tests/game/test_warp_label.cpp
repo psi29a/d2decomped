@@ -5,7 +5,11 @@
 // 0x13de / 0x13dd by its quest; kept at the tile unit plus the middle of the
 // LvlWarp select box; none past 100 (FUN_006416d0). Its room's warp record
 // lights (FUN_0066ab90): the lit tiles, flag 8 from the start (FUN_0066e360),
-// show and the normal ones hide. The data part SKIPs without the game.
+// show and the normal ones hide. Against a drawn unit under the cursor
+// (FUN_00467ac0, rules::warp_takes_cursor) the warp beats objects and items,
+// ties players and monsters on its distance from the player, loses to a dead
+// player, and a door between the player and it keeps the cursor. Doors and
+// the others need no data. The data part SKIPs without the game.
 
 #include <gamedata.hpp>
 #include <gamedata_load.hpp>
@@ -46,6 +50,25 @@ int main() try {
     assert(!Level::hidden_now(normal, false) && Level::hidden_now(normal, true));
     assert(Level::hidden_now(lit, false) && !Level::hidden_now(lit, true));
     assert(Level::hidden_now(plain, false) && Level::hidden_now(plain, true));
+
+    // The pick (0x711f98's ranks; FUN_004673c0's squared pixels; FUN_00467250 for a door).
+    using d2d::rules::CursorUnit;
+    using d2d::rules::warp_takes_cursor;
+    constexpr std::array<int, 2> player{ 10, 10 }, warp_at{ 20, 10 };
+    static_assert(warp_takes_cursor(CursorUnit{ .rank = -6, .apart = 0 }, 1000, warp_at, player));        // an object, however near
+    static_assert(warp_takes_cursor(CursorUnit{ .rank = -4, .apart = 0 }, 1000, warp_at, player));        // an item
+    static_assert(!warp_takes_cursor(CursorUnit{ .rank = 1, .apart = 5000 }, 10, warp_at, player));       // a dead player
+    static_assert(warp_takes_cursor(CursorUnit{ .rank = 0, .apart = 500 }, 400, warp_at, player));        // a monster farther off
+    static_assert(!warp_takes_cursor(CursorUnit{ .rank = 0, .apart = 400 }, 500, warp_at, player));       // ... or nearer
+    static_assert(!warp_takes_cursor(CursorUnit{ .rank = 0, .apart = 400 }, 400, warp_at, player));       // a tie: the unit kept
+    // A door across x at 15 stands between the player (10) and the warp (20): it keeps the cursor; at 25 not.
+    static_assert(!warp_takes_cursor(CursorUnit{ .rank = -6, .door = true, .sub_x = 15, .sub_y = 3 }, 0, warp_at, player));
+    static_assert(warp_takes_cursor(CursorUnit{ .rank = -6, .door = true, .sub_x = 25, .sub_y = 3 }, 0, warp_at, player));
+    static_assert(warp_takes_cursor(CursorUnit{ .rank = -6, .door = true, .sub_x = 20, .sub_y = 3 }, 0, warp_at, player));   // strictly between
+    // Across y (Orientation 1): the y's are the same, so never between; open (mode not 0), it keeps the cursor.
+    static_assert(warp_takes_cursor(CursorUnit{ .rank = -6, .door = true, .door_on_y = true, .sub_x = 15, .sub_y = 10 }, 0, warp_at, player));
+    static_assert(!warp_takes_cursor(CursorUnit{ .rank = -6, .door = true, .door_open = true, .sub_x = 25 }, 0, warp_at, player));
+    std::printf("OK: the warp against the unit under the cursor\n");
 
     const char* mpq_dir = std::getenv("D2_MPQ_DIR");
     const char* home = std::getenv("HOME");

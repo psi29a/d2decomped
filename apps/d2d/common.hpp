@@ -9,6 +9,8 @@
 #include <dc6.hpp>
 #include <palette.hpp>
 
+#include <array>
+#include <cmath>
 #include <csignal>
 #include <cstdint>
 #include <filesystem>
@@ -68,7 +70,19 @@ struct WarpGlow { const Level* level = nullptr; int room = -1, id = -1; };
 // The warp under the cursor this frame (ClientSession::warp_under_cursor): its Level::warps index (-1 none), its
 // text (empty: too far to name), and the spot FUN_00502280 keeps it at (the 800-wide view's pixels: the box's
 // middle, its bottom). The draw sets `shown` when no unit took the cursor: the cursor has the warp.
-struct WarpLabel { int warp = -1; std::string text; int x = 0, y = 0; bool shown = false; };
+// A subtile's screen point less the view's centre (FUN_00643260: 16 / 8 pixels a subtile, its corner): what the
+// cursor's pick measures from the player's (FUN_004673c0, squared pixels).
+inline std::array<int, 2> subtile_screen(int sub_x, int sub_y, float view_x, float view_y) {
+    const float dx = float(sub_x) / 5 - view_x, dy = float(sub_y) / 5 - view_y;
+    return { int(std::lround((dx - dy) * (kIsoW / 2))), int(std::lround((dx + dy) * (kIsoH / 2))) };
+}
+// The cursor's warp: its LvlWarp index, name and label spot; its tile unit's and the player's subtiles and its
+// squared pixels from the player, for the pick against a drawn unit (rules::warp_takes_cursor).
+struct WarpLabel {
+    int warp = -1; std::string text; int x = 0, y = 0; bool shown = false;
+    std::array<int, 2> sub{}, player_sub{};
+    std::int64_t apart = 0;
+};
 struct Drawn {
     const Level* level = nullptr;
     int panel_side = 0;                         // Automap::panel_side: a wall draws only in the other half (FUN_005130a0)
