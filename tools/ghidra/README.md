@@ -35,6 +35,9 @@ SetFont is current at a draw, which event a think schedules); without
 wrappers (a platform API call, and nothing below but library code or other
 wrappers) that `tools/gaps.py` keeps out of its totals; rerun it after a new
 decompile.
+`tools/ghidra/orphans.py /path/to/game.exe 0041d880 ...` (or `-` and
+stubs.md rows on stdin) byte-scans game.exe for any call, jump or pointer
+to each function, the check behind a stubs.md orphan. It needs no Ghidra.
 
 ## Why it exists
 
