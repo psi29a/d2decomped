@@ -5,7 +5,8 @@
 // draw of its client seed & 7 for one of 8 spots 7 subtiles round its subtile (0x6dbfa8 / 0x6dbfc8), a
 // draw % 3 for cltmissileb / c / a (0 / 1 / 2), and a height rand(cltcalc2) (FUN_004da1d0, up); missile do
 // 60 (FUN_004d8400) then keeps each going round the druid's subtile as it was. Only sights: no game seed is
-// stepped, nothing struck. None in town (FUN_0061ab00).
+// stepped, nothing struck. None in town (FUN_0061ab00). The client player's seed is made with it
+// (FUN_00466200 on S->C 0x59): at the game's start and in each new act.
 
 #include <ai/units.hpp>
 #include <character.hpp>
@@ -133,6 +134,23 @@ int main() try {
         rig.world->fight.start_state(hurricane, 1, rig.now);
         rig.step();
         assert(std::ranges::none_of(rig.world->fight.missiles, [](const Missile& missile) { return missile.info && missile.info->clt_do == 60; }));
+    }
+    // A new act: the client player made anew, its seed from its new room.
+    {
+        Rig rig(*data, d2d::rules::level_ids::kBloodMoor);
+        auto& unit = rig.world->actor->player;
+        assert(unit.client_seeded);                                       // made with the game's start
+        unit.client_seed = d2d::rules::Rng{ 0x1234 };
+        const auto pinned = unit.client_seed;
+        const auto* lut = data->level(d2d::rules::level_ids::kLutGholein);
+        assert(lut);
+        rig.world->arrive(lut, float(lut->start.first), float(lut->start.second), "a test");
+        assert(unit.client_seeded && (unit.client_seed.low != pinned.low || unit.client_seed.high != pinned.high));
+        const auto kept = unit.client_seed;
+        constexpr int kRockyWaste = 41;                                  // Levels.txt: act 2, outside Lut Gholein
+        rig.world->arrive(data->level(kRockyWaste), 20, 20, "a test");  // the same act: kept
+        assert(unit.client_seed.low == kept.low && unit.client_seed.high == kept.high);
+        std::printf("a new act makes the client player's seed anew, a level of the same act keeps it\n");
     }
     std::printf("OK: Hurricane's debris\n");
     return 0;

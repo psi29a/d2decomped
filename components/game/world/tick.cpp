@@ -332,6 +332,18 @@ auto World::ground_expiry_frame(std::uint32_t frame, bool rooms_came_up) -> void
         for (auto& [kept_level, items] : loot.kept) sweep_floor(kept_level, items);
     }
 
+// A client makes its player on S->C 0x59 (FUN_00466200) after the act's rooms
+// and units (FUN_0053a2f0): at a game's start (a joiner's on its join) and in
+// each new act, the old act freed (FUN_0044e100). Its unit seed is any client
+// unit's (FUN_00465fd0): {1, 666}, then its room's seed stepped once.
+auto World::make_client_players() -> void {
+        for (const auto& player : players)
+            if (here(*player) && !player->player.client_seeded) {
+                player->player.client_seed = client_unit_seed(*level, room_of(*level, player->player.x, player->player.y));
+                player->player.client_seeded = true;
+            }
+    }
+
 // game.exe brings rooms up inside a server frame (FUN_0052d870 -> FUN_0052d160),
 // after its count: this tick's last frame, or the next one when the tick has
 // stepped none.
@@ -1036,6 +1048,7 @@ auto World::tick_level(std::span<const Order> orders, std::uint32_t now_ms, std:
         });
         each_player([&](Player&) { cross_level(); });
         for (const auto& player : players) if (here(*player)) fight.rooms_up(*level, player->player.x, player->player.y, false);
+        make_client_players();
         act3_bind_new_bosses();
         init_new_objects();
         drop_new_gold();
