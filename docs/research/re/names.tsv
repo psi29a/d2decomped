@@ -61,6 +61,7 @@ address	name	evidence
 00411170	count_set_bits	The sum of the table 0x6ce398 (256 dwords, each byte's set-bit count) over the bytes: the set bits in the run (bit-buffer.md). Only caller FUN_0056a620 (unnamed-frontier.md)
 004111a0	lowest_set_bit_index	The index of the lowest set bit through the byte table 0x6ce798 (+8, +0x10, +0x18 by byte), -1 for 0. Callers FUN_00570e30, FUN_005711d0, FUN_005d6410 (unnamed-frontier.md)
 00411670	storm_file_line_hash	SMemAlloc's file/line hash, one-entry cache (chat-ignorelist.md)
+00411700	zero_extend_low_byte	Returns EAX = low byte of its single stack argument, zero-extended (MOVZX; ret 4); upper bytes ignored. XrefsTo: 0 (measured 2026-12-08) — see low-byte-conversion.md
 00411710	storm_handle_lock	EAX handle: its block (+4 word × 0x10000), the block's lock (0x776cc0 + index × 0x18) entered, its index out; returns the block. Callers FUN_00412a60, FUN_00413310, FUN_004133d0 (unnamed-frontier.md)
 004119b0	count_to_aligned	A count in ECX, outputs in EDX/ESI plus two stack pointers (ret 8): f1 = ([0x776cbc] != 0 or count unsigned > 0xfe87), f2 = ([0x7784c4] != 0 and f1 == 0); base = (4 if f1 else count) + 8 + 2*f2 rounded up to a multiple of 8, slack written after it. Callers FUN_00412080, FUN_004121d0, FUN_00412ba0 (unnamed-frontier.md)
 00411a50	record_init	Fastcall helper (one stack pointer S, ret 4): fills [EAX] with SI low word, DL, CL low byte and [S+0xc]; when bit 0 of CL is set writes the word 0x12b1 at EAX - EDX + ESI - 2. Callers FUN_00412080, FUN_004121d0, FUN_00412ba0 (unnamed-frontier.md)
