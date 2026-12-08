@@ -24,6 +24,7 @@
 #include <filesystem>
 #include <fstream>
 #include <functional>
+#include <memory>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -38,32 +39,63 @@ namespace d2d::mpq {
 
 // A file opened for streaming reads (videos: the D2 intro is 94 MB).
 // Only for plain archive files, not installer entries.
+// A file streamed from an archive (a StormLib handle) or, under -direct, a loose one on disk.
 class File {
 public:
     File() = default;
     explicit File(HANDLE file) : file_(file) {}
-    File(File&& other) noexcept : file_(std::exchange(other.file_, nullptr)) {}
-    File& operator=(File&& other) noexcept { if (this != &other) { close(); file_ = std::exchange(other.file_, nullptr); } return *this; }
+    // A loose file on disk; none when it won't open (removed or unreadable since the folder was listed).
+    static std::optional<File> loose(const std::filesystem::path& path) {
+        File file;
+        file.loose_ = std::make_unique<std::ifstream>(path, std::ios::binary);
+        std::error_code error;
+        file.loose_size_ = std::filesystem::file_size(path, error);
+        if (!*file.loose_ || error) return std::nullopt;
+        return file;
+    }
+    File(File&& other) noexcept
+        : file_(std::exchange(other.file_, nullptr)), loose_(std::move(other.loose_)), loose_size_(std::exchange(other.loose_size_, 0)) {}
+    File& operator=(File&& other) noexcept {
+        if (this != &other) {
+            close();
+            file_ = std::exchange(other.file_, nullptr);
+            loose_ = std::move(other.loose_);
+            loose_size_ = std::exchange(other.loose_size_, 0);
+        }
+        return *this;
+    }
     ~File() { close(); }
     [[nodiscard]] std::uint64_t size() const {
+        if (loose_) return loose_size_;
         DWORD high = 0;
         const DWORD low = SFileGetFileSize(file_, &high);
         return std::uint64_t(high) << 32 | low;
     }
     // Bytes read (0 at the end).
     std::size_t read(void* buf, std::size_t count) {
+        if (loose_) {
+            loose_->read(static_cast<char*>(buf), std::streamsize(count));
+            return std::size_t(loose_->gcount());
+        }
         DWORD got = 0;
         SFileReadFile(file_, buf, DWORD(count), &got, nullptr);
         return got;
     }
     // Absolute position; returns the new one.
     std::uint64_t seek(std::uint64_t pos) {
+        if (loose_) {
+            loose_->clear();
+            loose_->seekg(std::streamoff(std::min(pos, loose_size_)));
+            return std::uint64_t(loose_->tellg());
+        }
         LONG high = LONG(pos >> 32);
         return SFileSetFilePointer(file_, LONG(pos & 0xffffffffu), &high, FILE_BEGIN) | std::uint64_t(DWORD(high)) << 32;
     }
 private:
-    void close() { if (file_) SFileCloseFile(file_); file_ = nullptr; }
+    void close() { if (file_) SFileCloseFile(file_); file_ = nullptr; loose_.reset(); }
     HANDLE file_ = nullptr;
+    std::unique_ptr<std::ifstream> loose_;
+    std::uint64_t loose_size_ = 0;
 };
 
 class Archive {
@@ -216,10 +248,14 @@ public:
         return read_raw(name);
     }
 
-    // ponytail: a loose file can't stream (File wraps a StormLib handle), so
-    // under -direct a loose video or music file isn't played over the MPQ's.
+    // For streaming: an archive's entry, or a folder's loose file (-direct: a video or music file over the MPQ's).
     [[nodiscard]] std::optional<File> open(std::string_view name) const {
-        if (!remap_.empty() || !loose_.empty()) return std::nullopt;
+        if (!loose_.empty()) {
+            const auto found = name.empty() ? loose_.end() : loose_.find(key(name));
+            if (found == loose_.end()) return std::nullopt;
+            return File::loose(found->second);
+        }
+        if (!remap_.empty()) return std::nullopt;
         HANDLE file{};
         if (!SFileOpenFileEx(handle_, std::string(name).c_str(), 0, &file)) return std::nullopt;
         return File(file);

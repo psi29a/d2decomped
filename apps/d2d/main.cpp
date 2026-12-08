@@ -673,7 +673,9 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
     d2d::mpq::Stack video_mpqs;
     std::vector<std::string> video_queue;
     if (scene) {
-        // One that won't open (cut short, unreadable) goes without its videos.
+        // One that won't open (cut short, unreadable) goes without its videos. Under -direct a loose
+        // video streams first, as Storm's open looks under the game folder before any archive.
+        if (scene->direct) video_mpqs.push_directory(scene->data_dir);
         for (const char* name : { "d2xvideo.mpq", "d2video.mpq" })
             if (const auto path = d2d::install::find_file(scene->data_dir, name)) {
                 try { video_mpqs.push(*path); }

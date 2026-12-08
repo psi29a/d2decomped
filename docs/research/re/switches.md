@@ -243,8 +243,9 @@ d2d: `--direct` pushes the game folder (`--data`) above every archive as
 a folder of loose files, listed once at start (`mpq::Archive::directory`,
 `open_game_data`). As game.exe, it starts without the MPQs then: a
 folder given explicitly needs only to exist (`resolve_data_dir`), and a
-missing archive is passed over. A loose video or music file doesn't
-stream over the MPQ's (`ponytail:`).
+missing archive is passed over. A loose video or music file streams
+over the MPQ's (`mpq::File` on a loose file; the music and video stacks
+take the folder first).
 
 **-txt** (`+0x215`): the option setter at `0x44d9c0` (slot 50, from 0, of the
 table at `0x70f488`, run by `FUN_0044d9f0`) passes (byte == 0) to
