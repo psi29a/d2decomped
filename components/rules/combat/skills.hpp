@@ -57,6 +57,10 @@ struct CalcNames {
 // "The calc-text compiler"): a shunting-yard over FUN_006c11c0's tokens.
 // - Whitespace and '"' are skipped; a character it doesn't know (or `=`,
 Calc compile_calc(std::string_view src, const CalcNames& names, std::string* error = nullptr);
+// A calc's compiled bytes (a .bin's code buffer at the calc's offset), as the VM FUN_006c0bc0 reads them;
+// compile_calc takes them as "#" and their hex ("#m" for a Missiles.txt calc, whose operands are
+// misscalc.txt's). `items`: FUN_00631530's function numbers (stat is 3).
+Calc decode_calc(std::span<const std::uint8_t> code, bool items = false);
 
 // ---- skill functions
 

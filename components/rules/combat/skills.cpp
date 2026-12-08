@@ -12,12 +12,15 @@
 #include <algorithm>
 #include <array>
 #include <cctype>
+#include <charconv>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <unordered_map>
 #include <utility>
 #include <vector>
@@ -55,7 +58,60 @@ namespace d2d::rules {
 //   other 0; outside it every name is operand 0, which its run reads as 0
 //   (LAB_00627b40), so it's written here as the constant 0. Its stat( is
 //   written as kCalcStat, the function d2d runs.
+// FUN_006c0bc0's ops (its jump table at 0x6c1164, by op - 1): 1 a call, its function an unsigned byte;
+// 4 / 5 / 6 an operand, an unsigned byte, a signed word, a dword; 7 / 8 / 9 a constant, a signed byte, a
+// signed word, a dword; 0x0a..0x16 the operators; 0, 2, 3 and anything else end the calc.
+Calc decode_calc(std::span<const std::uint8_t> code, bool items) {
+    Calc out;
+    const auto take = [&](std::size_t& cursor, std::size_t bytes) -> std::optional<std::uint32_t> {
+        if (cursor + bytes > code.size()) return std::nullopt;
+        std::uint32_t value = 0;
+        for (std::size_t byte = 0; byte < bytes; ++byte) value |= std::uint32_t(code[cursor + byte]) << (8 * byte);
+        cursor += bytes;
+        return value;
+    };
+    for (std::size_t cursor = 0; cursor < code.size();) {
+        const std::uint8_t opcode = code[cursor++];
+        if (opcode == 1) {
+            const auto function = take(cursor, 1);
+            if (!function) break;
+            out.code.push_back({ Calc::Call, items && *function == 3 ? int(kCalcStat) : int(*function) });
+        } else if (opcode >= 4 && opcode <= 9) {
+            const std::size_t bytes = opcode == 4 || opcode == 7 ? 1 : opcode == 5 || opcode == 8 ? 2 : 4;
+            const auto value = take(cursor, bytes);
+            if (!value) break;
+            const int number = opcode == 4 ? int(*value) : bytes == 1 ? int(std::int8_t(*value)) : bytes == 2 ? int(std::int16_t(*value)) : int(*value);
+            out.code.push_back({ opcode <= 6 ? Calc::Operand : Calc::Const, number });
+        } else if (opcode >= Calc::Lt && opcode <= Calc::Cond) {
+            out.code.push_back({ Calc::Op(opcode), 0 });
+        } else {
+            break;
+        }
+    }
+    return out;
+}
+
 Calc compile_calc(std::string_view src, const CalcNames& names, std::string* error) {
+    if (src.starts_with('#')) {                            // a .bin's bytes (txtbin::read): no text to compile
+        const bool missile = src.starts_with("#m");
+        std::vector<std::uint8_t> bytes;
+        for (std::size_t cursor = missile ? 2 : 1; cursor + 1 < src.size(); cursor += 2) {
+            unsigned value = 0;
+            if (std::from_chars(src.data() + cursor, src.data() + cursor + 2, value, 16).ec != std::errc{}) break;
+            bytes.push_back(std::uint8_t(value));
+        }
+        auto calc = decode_calc(bytes, names.items);
+        // A Missiles.txt calc's operands are misscalc.txt's (FUN_00661880); d2d compiles that text by
+        // skillcalc.txt's names, so each goes to the skillcalc operand of its code, an unknown one to 0.
+        if (missile)
+            for (auto& ins : calc.code) {
+                if (ins.opcode != Calc::Operand) continue;
+                const auto code = std::size_t(ins.operand1) < names.miss_operands.size() ? std::string_view(names.miss_operands[std::size_t(ins.operand1)]) : std::string_view{};
+                const auto found = code.empty() ? names.operands.end() : std::ranges::find(names.operands, code);
+                ins = found == names.operands.end() ? Calc::Ins{ Calc::Const, 0 } : Calc::Ins{ Calc::Operand, int(found - names.operands.begin()) };
+            }
+        return calc;
+    }
     Calc out;
     struct Pending { std::uint8_t kind; int value; };      // kind: 1 a function's "(" (value its tag), 2 a "(", else a Calc::Op
     std::vector<Pending> pending;
