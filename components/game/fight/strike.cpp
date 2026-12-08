@@ -453,7 +453,12 @@ auto Fight::update_fighters(std::uint32_t now_ms) -> void {
         auto& panel = actor->character.panel;
         for (std::size_t k = 0; k < 4; ++k) panel.res[kPanelRes[k]] = std::max(actor->player_combat.res[k], -100);
         panel.defense = actor->player_combat.defense;
-        for (const std::size_t attribute : { kStr, kEne, kDex, kVit }) panel.bonus[attribute] += st_sum[attribute];
+        for (const std::size_t attribute : { kStr, kEne, kDex, kVit }) {
+            panel.bonus[attribute] += st_sum[attribute];
+            actor->attributes_not_gear[attribute] = st_sum[attribute];
+            for (const auto& passive : passives)
+                if (passive.itype.empty() && passive.stat == int(attribute)) actor->attributes_not_gear[attribute] += passive.value;
+        }
         panel.bonus[kMaxLife] += actor->bo_life >> 8; panel.bonus[kMaxMana] += actor->bo_mana >> 8; panel.bonus[kMaxStamina] += actor->stamina_share >> 8;
         std::vector<std::string_view> active;
         for (const auto& state : states) if (const auto* skill = game_data->skills.get(state.skill)) active.push_back(skill->aurastate);
@@ -608,6 +613,16 @@ auto Fight::pets_recap() -> void {
         for (const auto& [type, cap] : caps) capped.emplace_back(type, cap);
         const auto cut = d2d::rules::pets_over_caps(types, capped);
         for (auto index = cut.rbegin(); index != cut.rend(); ++index) actor->pets.erase(actor->pets.begin() + std::ptrdiff_t(*index));
+    }
+
+// The unit's stats are live in game.exe: a command that moves gear changes them before the next command
+// reads them (FUN_00644920's at a skill point), where update_fighters runs once a frame.
+auto Fight::attribute_totals() const -> std::array<int, 4> {
+        const auto gear = panel_stats(*game_data, actor->character.header, actor->character.items, actor->character.stats).bonus;
+        std::array<int, 4> totals{};
+        for (std::size_t stat = 0; stat < totals.size(); ++stat)
+            totals[stat] = int(actor->character.stats.get(int(stat)) + gear[stat] + actor->attributes_not_gear[stat]);
+        return totals;
     }
 
 auto Fight::calc_env() -> d2d::rules::CalcEnv {
