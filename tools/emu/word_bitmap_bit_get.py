@@ -138,7 +138,7 @@ def random_case(rng):
     else:
         index = rng.choice((count, count + 1, -1, -2, -32, 0x7FFFFFFF)) if count > 0 \
             else rng.choice((-1, -2, 1, 2))
-    top = max(index >> 5, count >> 5, 3)
+    top = max(count >> 5, 3)          # rejected extremes stay unscripted (FILL)
     words = {key: rng.choice((0, 1, -1, 0x80000000, rng.randrange(-(1 << 31), 1 << 31)))
              for key in range(-1, top + 2)}
     masks = {}

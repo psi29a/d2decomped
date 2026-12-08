@@ -44,10 +44,6 @@ def read_word(machine, addr):
     return int.from_bytes(machine.read(addr, 4), "little", signed=False)
 
 
-def write_word(machine, addr, value):
-    machine.mu.mem_write(addr, (value & 0xFFFFFFFF).to_bytes(4, "little"))
-
-
 class Step:
     """What the hooked FUN_0061bee0 does to the record, and what it returns."""
 
@@ -61,12 +57,13 @@ def build_world(machine, step):
     """Game object -> record, the record scripted, and a hook that applies the step."""
     game = machine.alloc(8)
     rec = machine.alloc(REC_SIZE)
-    write_word(machine, game + 4, rec)
-    write_word(machine, rec, 2)                 # phase
-    write_word(machine, rec + 4, 0)             # type
-    write_word(machine, rec + 8, 100)           # the step function's counter field
-    write_word(machine, rec + 0x28, 1)          # divisor (scale-like)
-    write_word(machine, rec + 0x34, 95)         # last recorded quotient
+    machine.view("env_step_game", game).record = rec
+    record = machine.view("env_step_record", rec)   # docs/research/re/structs.tsv
+    record.phase = 2
+    record.type = 0
+    record.counter = 100                        # the step function's counter field
+    record.divisor = 1                          # scale-like
+    record.last = 95                            # last recorded quotient
 
     calls = {"n": 0}
 
@@ -75,9 +72,9 @@ def build_world(machine, step):
         if current.mu.reg_read(UC_X86_REG_EAX) != rec:
             raise CaseFailure("the step was called with the wrong record")
         if step.set_phase is not None:
-            write_word(machine, rec, step.set_phase)
+            machine.view("env_step_record", rec).phase = step.set_phase
         if step.set_type is not None:
-            write_word(machine, rec + 4, step.set_type)
+            machine.view("env_step_record", rec).type = step.set_type
         return step.ret
 
     machine.hook(BEE0, bee0_hook, 0)            # plain RET (void step per its decompile)
@@ -107,12 +104,13 @@ def _idiv_signed(dividend, divisor):
 
 
 def script_record(machine, rec, spec):
-    """Write the scenario's six meaningful dwords into a fresh record image."""
-    write_word(machine, rec, spec["phase"])
-    write_word(machine, rec + 4, spec["type"])
-    write_word(machine, rec + 8, spec["r8"])
-    write_word(machine, rec + 0x28, spec["divisor"])
-    write_word(machine, rec + 0x34, spec["last"])
+    """Write the scenario's named fields into a fresh record image."""
+    record = machine.view("env_step_record", rec)
+    record.phase = spec["phase"]
+    record.type = spec["type"]
+    record.counter = spec["r8"]
+    record.divisor = spec["divisor"]
+    record.last = spec["last"]
 
 
 def check_case(machine, spec):
@@ -120,7 +118,7 @@ def check_case(machine, spec):
     game, rec, calls = build_world(machine, spec["step"])
     script_record(machine, rec, spec)
     if not spec["game_ok"]:
-        write_word(machine, game + 4, 0)         # helper's null path: returns 0, record untouched
+        machine.view("env_step_game", game).record = 0   # null path: returns 0, record untouched
 
     before = machine.read(rec, REC_SIZE)         # only documented cells may change afterwards
     got = machine.call(ADDR, game, spec["index"], limit=10_000) & 0xFFFFFFFF
@@ -134,10 +132,11 @@ def check_case(machine, spec):
         diffs.append(f"eax {got:#x}, model says {want}")
 
     expect = bytearray(before)
-    step_phase = spec["step"].set_phase if spec["step"].set_phase is not None else spec["phase"]
-    step_type = spec["step"].set_type if spec["step"].set_type is not None else spec["type"]
-    for off, value in ((0x0, step_phase), (0x4, step_type)):
-        expect[off:off + 4] = (value & 0xFFFFFFFF).to_bytes(4, "little")
+    if spec["game_ok"]:                          # the step never runs on the null-result path
+        step_phase = spec["step"].set_phase if spec["step"].set_phase is not None else spec["phase"]
+        step_type = spec["step"].set_type if spec["step"].set_type is not None else spec["type"]
+        for off, value in ((0x0, step_phase), (0x4, step_type)):
+            expect[off:off + 4] = (value & 0xFFFFFFFF).to_bytes(4, "little")
     if stores and spec["divisor"]:
         quotient = _idiv_signed(spec["r8"], spec["divisor"])
         expect[0x34:0x38] = (quotient & 0xFFFFFFFF).to_bytes(4, "little")
@@ -174,8 +173,8 @@ def _fix(phase=2, type0=0, r8=100, divisor=1, last=95, step=None, game_ok=True):
 
 FIXED_CASES = [
     _fix(),                                                              # distance 5: no movement -> 0
-    _fix(r8=105),                                                       # distance exactly 0x10: change checks only -> 0
-    _fix(r8=106),                                                       # distance 0x11: store quotient, answer 1
+    _fix(r8=111),                                                       # distance exactly 0x10: change checks only -> 0
+    _fix(r8=112),                                                       # distance 0x11: store quotient, answer 1
     _fix(last=200, r8=100),                                            # negative side of the distance test -> 1...
     _fix(step=Step(set_phase=3)),                                      # only the phase moved -> 1
     _fix(step=Step(set_type=1)),                                       # only the type moved -> 1
@@ -199,12 +198,12 @@ def mutated_check(machine, name, spec):
     game, rec, _ = build_world(machine, spec["step"])
     script_record(machine, rec, spec)
     if not spec["game_ok"]:
-        write_word(machine, game + 4, 0)
+        machine.view("env_step_game", game).record = 0
 
     got = machine.call(ADDR, game, spec["index"], limit=10_000) & 0xFFFFFFFF
     divisor = spec["divisor"]
     quotient = _idiv_signed(spec["r8"], divisor) if divisor else 0
-    distance = abs(quotient - spec["last"])
+    distance = abs(quotient - spec["last"]) if divisor else 0   # no division, no distance test
 
     phase_now = spec["step"].set_phase if spec["step"].set_phase is not None else spec["phase"]
     type_now = spec["step"].set_type if spec["step"].set_type is not None else spec["type"]
