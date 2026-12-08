@@ -87,6 +87,12 @@ namespace d2d::client {
  */
 auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& frame_mouse, const std::vector<SDL_Keycode>& frame_keys,
                 Screen& screen, Audio& audio, std::uint32_t frame_ms, std::uint32_t last_ms) -> void {
+        wall_last_ms = last_ms;
+        wall_ms = frame_ms;
+        last_ms = clock.game_ms;
+        // A local game stops under the game menu or the controls (FUN_0044efa0); a hosted or joined one goes on.
+        frame_ms = clock.advance(frame_ms, !net_game && !lan_host && !lan_client && (game_menu.open || controls.open));
+        if (last_ms == 0) last_ms = frame_ms;
         now_ms = frame_ms;
         pad_show_items = false;
         skillbar.coop = coop_partners();                    // Resurrect on the right-hand picker
@@ -206,7 +212,7 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
         if (controls.open) {
             std::vector<std::uint16_t> virtual_keys;
             for (const auto key : keys_this_frame) if (const auto code = virtual_key(key)) virtual_keys.push_back(code);
-            const auto result = controls.input(*scene, virtual_keys, mouse, std::exchange(controls_pad_press, pad::Button::Count), frame_ms);
+            const auto result = controls.input(*scene, virtual_keys, mouse, std::exchange(controls_pad_press, pad::Button::Count), wall_ms);
             if (result == ControlsUI::kAccept) accept_controls();
             if (result == ControlsUI::kCancel) open_game_menu();          // FUN_0047e090(0, 1): back to the menu
             keys_this_frame.clear();
@@ -440,7 +446,7 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
         bool hud_click = false;
         mini.party = net_game != nullptr || lan_game();  // a multiplayer game (game type 9; a d2d LAN game's too): the wide mini-panel with Party (FUN_0047f0c0)
         if (game_menu.open) {
-            const auto action = game_menu.input(*scene, audio, mouse, keys_this_frame, frame_ms);
+            const auto action = game_menu.input(*scene, audio, mouse, keys_this_frame, wall_ms);
             if (game_menu.volume_changed && !cfg_file.empty()
                 && !d2d::userdir::save_cfg(cfg_file, { { "master_volume", std::to_string(audio.master_volume) },
                                                       { "music_volume", std::to_string(audio.music_volume) },
@@ -610,8 +616,8 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
         // menu or speech up). Held over the store's stock, a click
         // sells the item.
         bool item_click = false;
-        drive_pad_hold(mouse, frame_ms >= last_ms ? float(frame_ms - last_ms) / 1000.f : 0.f);
-        if (touch_enabled) drive_touch_hold(frame_ms >= last_ms ? float(frame_ms - last_ms) / 1000.f : 0.f);
+        drive_pad_hold(mouse, wall_ms >= wall_last_ms ? float(wall_ms - wall_last_ms) / 1000.f : 0.f);
+        if (touch_enabled) drive_touch_hold(wall_ms >= wall_last_ms ? float(wall_ms - wall_last_ms) / 1000.f : 0.f);
         // With an identify scroll picked, a click names the item for it and ends the pick.
         if (identify_with >= 0 && (mouse.press_this_frame || (pad_playing && mouse.rpress_this_frame))) {
             if (touch_enabled && last_device == touch::LastDevice::Touch) {
@@ -1228,8 +1234,8 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
         // Screen Shot (FUN_004fa7a0): at most one a second, Screenshot%03d,
         // the first number free. d2d writes PNG in its screenshots folder
         // (deviations.md), game.exe JPEG in the game's.
-        if (std::exchange(screenshot_wanted, false) && !shot_dir.empty() && frame_ms - last_shot_ms >= 1000) {
-            last_shot_ms = frame_ms;
+        if (std::exchange(screenshot_wanted, false) && !shot_dir.empty() && wall_ms - last_shot_ms >= 1000) {
+            last_shot_ms = wall_ms;            // wall time: a paused game's clock would hold the next one back
             for (int number = 0; number < 1000; ++number) {
                 const auto path = shot_dir / std::format("Screenshot{:03}.png", number);
                 if (std::filesystem::exists(path)) continue;
