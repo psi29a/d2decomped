@@ -180,19 +180,20 @@ int main() try {
     merc_cure.state = "regenpotion";
     merc_cure.length = compile("100");
     names.stats.emplace("strength", kStr);
-    merc_cure.stats = { { kVelocityPercent, compile("stat('strength'.accr)") } };
+    merc_cure.stats = { { kVelocityPercent, compile("stat('strength'.accr)") }, { kHitPointRegeneration, compile("stat('maxhp'.accr)/250") } };
     hero.merc.emplace();
     hero.merc->hit_points = 100;
     hero.merc_st.level = 10;
     hero.merc_st.str = 40;
+    hero.merc_st.life = 400;
     hero.curses[1] = { 90, 1, kNow + 1000 * 40 };
     hero.merc_poison_until = kNow + 1000 * 40;
     world.fight.merc_drinks("mvx", kNow + 900 * 40);
     assert(hero.curses[1].skill < 0 && hero.merc_poison_until == kNow + 1000 * 40);
-    const std::vector<std::pair<int, int>> strength{ { kVelocityPercent, 40 } };
+    const std::vector<std::pair<int, int>> strength{ { kVelocityPercent, 40 }, { kHitPointRegeneration, (400 << 8) / 250 } };
     assert(hero.merc_potion_states.size() == 1 && hero.merc_potion_states[0].state == "regenpotion" && hero.merc_potion_states[0].stats == strength);
     assert(hero.merc_potion_states[0].until == kNow + 1000 * 40);
-    std::printf("OK: the merc's pSpell 6 drink: its curse ends, the calc reads its strength\n");
+    std::printf("OK: the merc's pSpell 6 drink: its curse ends, the calcs read its strength and life\n");
     return 0;
 } catch (const std::exception& error) {
     std::fprintf(stderr, "test_state_potion: %s\n", error.what());
