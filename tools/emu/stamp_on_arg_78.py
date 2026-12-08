@@ -45,7 +45,7 @@ def wanted_image(stamped):
     for i in range(OBJ_SIZE):
         out[i] = (i * 7 + 3) & 0xFF
     if stamped:
-        for off, value in zip((0x18, 0x19, 0x1A), MARKER):
+        for off, value in zip((0x18, 0x19, 0x1A), MARKER, strict=True):
             out[off] = value
     return bytes(out)
 
@@ -95,7 +95,7 @@ def mutated_check(machine, name, arg):
         for i in range(OBJ_SIZE):
             base[i] = (i * 7 + 3) & 0xFF
         if arg == TRIGGER:
-            for off, value in zip((0x19, 0x1A, 0x1B), MARKER):
+            for off, value in zip((0x19, 0x1A, 0x1B), MARKER, strict=True):
                 base[off] = value
         want = bytes(base)
 

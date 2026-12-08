@@ -182,7 +182,7 @@ def run_case(machine, rig, spec, mutation=None):
     got_insert = [(n, x, t, e) for (n, x, t, e) in rig.insert_calls]
     if len(got_insert) != len(want_insert):
         raise CaseFailure(f"{len(got_insert)} FUN_0051755c calls, want {len(want_insert)}")
-    for got, (wnode, wa1, wthird) in zip(got_insert, want_insert):
+    for got, (wnode, wa1, wthird) in zip(got_insert, want_insert, strict=True):
         if got != (wnode, wa1, wthird, 0x72FA14):
             raise CaseFailure(f"insert args {got}, want {(wnode, wa1, wthird, 0x72FA14)}")
 
