@@ -660,6 +660,24 @@ int main() try {
     for (int which = 0; which < RescueQuest::kPerCage; ++which) soldiers.prisoner_made(0, which, 100 + which);
     soldiers.freed = 2; soldiers.dead = 1;
     assert(soldiers.left() == 10 + 2);
+    // Qual-Kehk paid (FUN_00587b00): the player on record +0x1c, his talk block 4 (FUN_00587d30) till they
+    // leave Harrogath (FUN_00588200) or the game; then nothing, the quest done.
+    {
+        RescueQuest paid_out;
+        paid_out.state = 4;
+        QuestBits rescue_bits{};
+        quest::set(rescue_bits, RescueQuest::kQuest, 1);
+        constexpr int kPlayer = 7, kOther = 8;
+        const auto heard = paid_out.said(rescue_bits, RescueQuest::kQualKehk, RescueQuest::kReward, kPlayer);
+        assert(heard.runes == 3 && quest::bit(rescue_bits, RescueQuest::kQuest, 0) && !quest::bit(rescue_bits, RescueQuest::kQuest, 1));
+        const auto thanks = paid_out.talk(rescue_bits, RescueQuest::kQualKehk, kPlayer);
+        assert(thanks.size() == 1 && thanks[0].string == 20110 && !thanks[0].greet);    // block 4's, no "!"
+        assert(paid_out.talk(rescue_bits, RescueQuest::kQualKehk, kOther).empty());
+        paid_out.enter(rescue_bits, act5_detail::kHarrogath, act5_detail::kFrigidHighlands, kPlayer);   // a waypoint up: kept
+        assert(!paid_out.talk(rescue_bits, RescueQuest::kQualKehk, kPlayer).empty());
+        paid_out.enter(rescue_bits, act5_detail::kHarrogath, act5_detail::kBloodyFoothills, kPlayer);
+        assert(paid_out.talk(rescue_bits, RescueQuest::kQualKehk, kPlayer).empty());
+    }
     // Its log line 22624 ("Rescue %d more Soldiers...") prints it (0x4a2016); at 0, 3729 in its place.
     QuestState arreat_state{};
     arreat_state.log[36] = 2;

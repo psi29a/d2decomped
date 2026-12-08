@@ -100,7 +100,7 @@ auto World::act5_chain() -> void {
 
 auto World::act5_enter(const Level& from) -> void {
         siege.enter(quests(), from.id, level->id);
-        rescue.enter(quests(), from.id, level->id);
+        rescue.enter(quests(), from.id, level->id, actor->id);
         prison.enter(quests(), from.id, level->id);
         act5_hide();
         betrayal.enter(quests(), from.id, level->id);
@@ -146,7 +146,7 @@ auto World::act5_talk(std::vector<d2d::rules::QuestMsg>& out, int hc_idx) -> voi
         const bool potion = carries(d2d::rules::PrisonQuest::kPotionCode);
         std::ranges::copy(d2d::rules::Act5Opening::talk(actor->character.header.intros[std::size_t(diff)], hc_idx, actor->character.header.cls), std::back_inserter(out));
         std::ranges::copy(siege.talk(quests(), hc_idx), std::back_inserter(out));
-        std::ranges::copy(rescue.talk(quests(), hc_idx), std::back_inserter(out));
+        std::ranges::copy(rescue.talk(quests(), hc_idx, actor->id), std::back_inserter(out));
         std::ranges::copy(prison.talk(quests(), hc_idx, potion), std::back_inserter(out));
         std::ranges::copy(betrayal.talk(quests(), hc_idx), std::back_inserter(out));
         std::ranges::copy(rite.talk(quests(), hc_idx), std::back_inserter(out));
@@ -158,7 +158,7 @@ auto World::act5_said(int hc_idx, int message_string) -> void {
         if (d2d::rules::Act5Opening::said(actor->character.header.intros[std::size_t(diff)], hc_idx, message_string)) siege.malah_heard();
         if (siege.said(quests(), hc_idx, message_string)) act5_chain();
         // Rescue on Mount Arreat (FUN_00587b00): Qual-Kehk's runes, one by one (FUN_005466b0).
-        if (const auto heard = rescue.said(quests(), hc_idx, message_string); heard.runes || heard.chain) {
+        if (const auto heard = rescue.said(quests(), hc_idx, message_string, actor->id); heard.runes || heard.chain) {
             for (int rune = 0; rune < heard.runes; ++rune) give_item(d2d::rules::RescueQuest::kRunes[std::size_t(rune)], now);
             if (heard.runes) d2d::log::info("Rescue on Mount Arreat: Qual-Kehk's {} runes", heard.runes);
             if (heard.chain) act5_chain();
