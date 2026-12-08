@@ -61,7 +61,7 @@ from pathlib import Path
 
 from unicorn.x86_const import (UC_X86_REG_EAX, UC_X86_REG_EBX, UC_X86_REG_EBP,
                                UC_X86_REG_ECX, UC_X86_REG_EDI, UC_X86_REG_EIP,
-                               UC_X86_REG_EDX, UC_X86_REG_ESI, UC_X86_REG_ESP)
+                               UC_X86_REG_ESI, UC_X86_REG_ESP)
 
 import emu
 
@@ -145,7 +145,7 @@ class Rig:
         once and return what it wrote and left behind."""
         machine = self.machine
         planted = [SENTINEL] * GLOBAL_WORDS
-        for index, value in zip(TARGETS, case):
+        for index, value in zip(TARGETS, case, strict=True):
             planted[index] = value
         machine.mu.mem_write(GLOBAL_BLOCK, struct.pack("<%dI" % GLOBAL_WORDS, *planted))
         frame = [SENTINEL] * FRAME_WORDS
@@ -163,7 +163,7 @@ class Rig:
         block = struct.unpack("<%dI" % GLOBAL_WORDS,
                               machine.read(GLOBAL_BLOCK, 4 * GLOBAL_WORDS))
         for address, value in zip(range(GLOBAL_BLOCK, GLOBAL_BLOCK + 4 * GLOBAL_WORDS, 4),
-                                  self.saved):
+                                  self.saved, strict=True):
             machine.w32(address, value)
         return {
             "frame": machine.read(FRAME_LOW, FRAME_WORDS * 4),

@@ -417,7 +417,7 @@ class Rig:
                      limit=CALL_LIMIT)
         left = tuple(machine.r32(address) for address in spec.watched)
         for address, value in zip((BASE, TOP, FLAG_A, FLAG_SHARED, FLAG_B, FLAG_C,
-                                   FLAG_D), self.saved_globals):
+                                   FLAG_D), self.saved_globals, strict=True):
             machine.w32(address, value)
         return {
             "frame": machine.read(spec.frame_low, spec.frame_words * 4),

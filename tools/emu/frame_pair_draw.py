@@ -259,7 +259,7 @@ class Rig:
         """Plant the globals and the sentinel frame, call the traced function once
         and return what it wrote and left behind."""
         machine = self.machine
-        for address, value in zip(shape.globals, case[shape.n_args:]):
+        for address, value in zip(shape.globals, case[shape.n_args:], strict=True):
             machine.w32(address, value)
         machine.mu.mem_write(frame_low(shape), struct.pack("<%dI" % FRAME_WORDS,
                                                            *([SENTINEL] * FRAME_WORDS)))
@@ -271,7 +271,7 @@ class Rig:
                      regs=dict(ebp=SAVED_EBP, esi=SAVED_ESI, edi=SAVED_EDI, eax=IN_EAX),
                      limit=CALL_LIMIT)
         left = tuple(machine.r32(address) for address in shape.globals)
-        for address, value in zip(ALL_GLOBALS, self.saved_globals):
+        for address, value in zip(ALL_GLOBALS, self.saved_globals, strict=True):
             machine.w32(address, value)
         return {
             "frame": machine.read(frame_low(shape), FRAME_WORDS * 4),

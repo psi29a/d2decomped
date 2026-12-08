@@ -152,7 +152,7 @@ class Rig:
         """Call the traced function; return what it did and left behind."""
         pages, _, _, _ = layout(self.arena, case)
         machine = self.machine
-        for (base, size, _), image in zip(pages.pages, pages.images()):
+        for (base, _size, _), image in zip(pages.pages, pages.images(), strict=True):
             machine.mu.mem_write(base, image)
         for offset in range(0, 0x40, 4):           # the words above the entry ESP
             machine.w32(SP_INIT + offset, SENTINEL)
