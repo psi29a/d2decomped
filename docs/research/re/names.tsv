@@ -780,6 +780,7 @@ address	name	evidence
 0047f1d0	resolution_apply	Reads Diablo II\Resolution (FUN_00414f10; missing gives 1, which isn't used), then the screen size set FUN_0044ba20 (automap.md) (frontier-ring.md)
 0047f210	minipanel_row_hit	1 when FUN_004538d0(0x14) and FUN_004538d0(0x15) hold and the cursor (FUN_00468730, FUN_00468740) is strictly inside the mini-panel's button row: x from W/2 + 0x38 ... (frontier-ring.md)
 0047f8c0	rc4_crypt	ECX state (0x102 bytes), stack buffer, length: RC4 keystream xor in place; verified by warden_client.py
+0047f950	strong_sig_header_copy_check	Low bound ECX, high bound EDX, count out ESI, buffer base on the stack (ret 4): *ESI = EDX - ECX - 4 before any test; below ECX + 4 unsigned returns 0 with the copy skipped, otherwise storm_mem_copy_memcpy FUN_0041d2a0 (ret 0xc) copies 4 bytes from base + *ESI into the argument slot and 1 comes back when those bytes are the NGIS id 0x5349474e; the twin of strong_sig_header_check FUN_0041d340 (source-ssignature.md)
 0047f990	warden_digest	EAX length, EBX data, ESI skip, stack salt, out: SHA-1 of data[skip:], data[:skip], then the upper-cased salt (20 bytes to out); verified by warden_client.py
 0047fa20	warden_verify_signature	ECX 0x100, EAX length, stack salt, data, modulus, exponent, 4, skip: 'NGIS' at length-0x104, then RSA(sig) == digest + 0xbb filler + 0x0b; 1 or 0, fatal 0xa3 when length < skip; verified by warden_client.py
 0047fc40	warden_module_delete	deleting destructor: FUN_004e06a0, Storm free at WardenClient.cpp line 0x117 when bit 0
