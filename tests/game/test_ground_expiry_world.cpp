@@ -133,8 +133,9 @@ int main() try {
     expect(world.loot.ground.size() == 1 && world.loot.ground[0].item.code == "hax", "the gold past its time is gone as its room comes up");
     expect(!world.loot.ground.empty() && !world.loot.ground[0].asleep && world.loot.ground[0].expires == woke_at + 15000,
            "its room up again, the axe lies on with 15000 frames");
-    expect(!world.loot.ground.empty() && world.loot.ground[0].item.id != axe_id && world.loot.ground[0].item.id == world.loot.next_id - 1,
-           "the axe is a new unit: the next item id (FUN_00558cb0)");
+    expect(!world.loot.ground.empty() && world.loot.ground[0].item.id != axe_id && world.loot.ground[0].item.id == world.loot.next_id - 1
+               && world.loot.ground[0].id == world.loot.ground[0].item.id && world.loot.index_of(world.loot.ground[0].id) == 0 && world.loot.index_of(axe_id) < 0,
+           "the axe is a new unit: the next item id (FUN_00558cb0), found by it and not by its old one");
     tick();
     expect(world.actor->character.stats.get(d2d::d2s::kGold) == purse, "no gold picked up");
     std::printf("OK: awake at frame %u\n", woke_at);
