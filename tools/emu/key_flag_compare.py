@@ -151,7 +151,7 @@ class Rig:
         return what it wrote and left behind."""
         machine = self.machine
         for block, (key, flag) in zip(self.blocks, ((case[0], case[2]),
-                                                    (case[1], case[3]))):
+                                                    (case[1], case[3])), strict=True):
             machine.mu.mem_write(block, block_image(key, flag))
         frame = [SENTINEL] * FRAME_WORDS
         frame[I_ESI] = SAVED_ESI

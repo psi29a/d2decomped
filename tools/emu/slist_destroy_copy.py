@@ -109,7 +109,7 @@ class Rig:
         image, struct_addr, _, _ = layout(self.arena, case)
         machine = self.machine
         machine.mu.mem_write(self.arena, bytes(image))
-        for (base, size), blank in zip(SCRATCH, SCRATCH_BLANK):
+        for (base, _size), blank in zip(SCRATCH, SCRATCH_BLANK, strict=True):
             machine.mu.mem_write(base, blank)
         for offset in range(0, 0x40, 4):           # the words above the entry ESP
             machine.w32(SP_INIT + offset, SENTINEL)
@@ -210,7 +210,7 @@ def model(case, mutation=None):
     difference."""
     image, struct_addr, _, _ = layout(ARENA_BASE[0], case)
     pages = [(base, size, bytearray(blank))
-             for (base, size), blank in zip(SCRATCH, SCRATCH_BLANK)]
+             for (base, size), blank in zip(SCRATCH, SCRATCH_BLANK, strict=True)]
     link = struct_addr + 4
     if mutation == "link_is_struct":
         link = struct_addr                        # bug: the LEA [ESI+0x4] dropped
