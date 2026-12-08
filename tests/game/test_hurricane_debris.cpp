@@ -146,6 +146,9 @@ int main() try {
         rig.world->actor->host_states.clear();
         rig.step();
         assert(rig.debris(rig.now).empty());
+        rig.world->actor->host_states.emplace_back("hurricane", Fight::SelfState{ .skill = hurricane.id, .level = 1 });
+        rig.world->enter(rig.character);                                 // left for a game of its own: the host's gone with it
+        assert(rig.world->actor->host_states.empty());
         std::printf("joined: the host's state makes them\n");
     }
     // A new act: the client player made anew, its seed from its new room.
