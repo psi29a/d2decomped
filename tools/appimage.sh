@@ -11,8 +11,8 @@
 # no FUSE, APPIMAGE_EXTRACT_AND_RUN=1). APPIMAGE_RUNTIME: the type2 runtime
 # it embeds, given so appimagetool fetches nothing. CI pins and checks both
 # (.github/workflows/ci.yml, appimage job).
-# MAX_GLIBC (default 2.41, Void Linux's) and MAX_GLIBCXX (default 3.4.33,
-# GCC 14's libstdc++, Debian 13's and Void's): the newest symbol versions any
+# MAX_GLIBC (default 2.35, Ubuntu 22.04's) and MAX_GLIBCXX (default 3.4.30,
+# its libstdc++): the newest symbol versions any
 # ELF in the AppImage may need. `--check-only` stops after the check.
 set -euo pipefail
 
@@ -22,8 +22,8 @@ if [[ "${1:-}" == "--check-only" ]]; then check_only=1; shift; fi
 [[ $# -eq 2 ]] || usage
 install_dir=$(cd "$1" && pwd)
 out=$2
-max_glibc=${MAX_GLIBC:-2.41}
-max_glibcxx=${MAX_GLIBCXX:-3.4.33}
+max_glibc=${MAX_GLIBC:-2.35}
+max_glibcxx=${MAX_GLIBCXX:-3.4.30}
 repo=$(cd "$(dirname "$0")/.." && pwd)
 
 [[ -x "$install_dir/d2d-launcher" && -x "$install_dir/d2d" ]] \
