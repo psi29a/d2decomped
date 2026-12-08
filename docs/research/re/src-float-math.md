@@ -15,6 +15,7 @@ The **d2d** column is as in [game-frontier.md](game-frontier.md).
 | Address | Name | Reading | d2d |
 |---|---|---|---|
 | `FUN_00516570` | `float_log_ret4` | One stack word, cleaned by the callee (`ret 4`). `FLD float ptr [EBP + 0x8]` pushes the float the caller passed, `CALL 0x00687ac0` (`crt_log`) takes it from ST0 with no stack word of its own, `FSTP float ptr [EBP + 0x8]` writes the answer ST0 holds back over that same slot and pops the register stack, and `FLD float ptr [EBP + 0x8]` pushes it once more. The answer therefore leaves in ST0 and not in `EAX`, which keeps the value it went in with; the argument word is the only memory the function writes and ends up holding the answer, `PUSH EBP` / `POP EBP` keep `EBP`, no other register is written, and the `ret 4` leaves `ESP` 8 bytes above the entry `ESP`. `XrefsTo 0x516570` on 2026-12-08 lists no reference. | not compared |
+| `FUN_00516590` | `float_pow_ret8` | Two stack words, cleaned by the callee (`ret 8`). `FLD float ptr [EBP + 0x8]` and `FLD float ptr [EBP + 0xc]` push the two floats the caller passed, so ST0 is the second one and ST1 the first; `CALL 0x00687c10` (`crt_pow`) takes both from the register stack with no stack word of its own, `FSTP float ptr [EBP + 0x8]` writes the answer ST0 holds over the first slot only and pops the register stack, and `FLD float ptr [EBP + 0x8]` pushes it once more. The answer leaves in ST0 and not in `EAX`, which keeps the value it went in with; the second argument word keeps the value the caller pushed, the first ends up holding the answer, `PUSH EBP` / `POP EBP` keep `EBP`, no other register is written, and the `ret 8` leaves `ESP` 12 bytes above the entry `ESP`. `XrefsTo 0x516590` on 2026-12-08 lists no reference. | not compared |
 
 ## `FUN_00516570` (`float_log_ret4`)
 
@@ -87,3 +88,42 @@ the registers (`eax_is_answer`, `ecx_is_zero`, `ebx_is_zero`, `edx_is_zero`,
 `esi_not_kept`, `edi_not_kept`, `ebp_not_kept`), the frame (`saved_ebp_missing`,
 `below_written`, `heap_written`, `cell_written`, `snip_written`) and the `ESP`
 (`esp_off_by_four`, `esp_off_by_eight`); the run names the count.
+## `FUN_00516590` (`float_pow_ret8`)
+
+24 bytes, `558becd94508d9450ce872161700d95d08d945085dc20800` (`DumpBytes
+0x516570 0x5165e6 0x10`):
+
+```
+00516590  PUSH EBP                       ; 55
+00516591  MOV EBP,ESP                    ; 8b ec
+00516593  FLD float ptr [EBP + 0x8]      ; d9 45 08
+00516596  FLD float ptr [EBP + 0xc]      ; d9 45 0c
+00516599  CALL 0x00687c10                ; e8 72 16 17 00
+0051659e  FSTP float ptr [EBP + 0x8]     ; d9 5d 08
+005165a1  FLD float ptr [EBP + 0x8]      ; d9 45 08
+005165a4  POP EBP                        ; 5d
+005165a5  RET 0x8                        ; c2 08 00
+```
+
+The two `FLD`s push the arguments in order, so the second word the caller pushed
+is ST0 and the first is ST1, the order `crt_pow` reads them in; the `FSTP` then
+writes the answer over the first word, which is the parameter slot the compiler
+reused as a local, and leaves the second word as the caller left it.
+
+The oracle is the same `tools/emu/float_log_pow.py` as the section above, which
+hooks `crt_pow` for this function and its second argument word as an observable
+of its own:
+
+```
+cd tools/emu
+.venv/bin/python float_log_pow.py --exe "$D2_GAME_EXE" --count 300
+.venv/bin/python float_log_pow.py --exe "$D2_GAME_EXE" --count 1 --mutation-check
+```
+
+The hook event for this function names `crt_pow` at the return address
+`0x51659e` and reads both operand words (`[ESP + 12]` the first, `[ESP + 16]` the
+second), the snippet pops both into their cells and pushes the answer, and the
+`ret 8` leaves `ESP` 12 bytes above the entry `ESP`. The fixed cases, the
+observables and the mutants are the ones the section above describes, the mutant
+`second_word_cleared` asking for the second argument word to be zeroed here; the
+run names the counts.

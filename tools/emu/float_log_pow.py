@@ -1,17 +1,18 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""The float log wrapper of game.exe 1.14d, against a model from its disassembly.
+"""The float log and pow wrappers of game.exe 1.14d, against a model from their
+disassembly.
 
 Run: cd tools/emu && .venv/bin/python float_log_pow.py --exe /path/to/game.exe --mutation-check
 (no shebang; the sha256 of the exe is checked)
 
 # gaps-runs: FUN_00516570
+# gaps-runs: FUN_00516590
 
-`FUN_00516570` (21 bytes, the bytes from `DumpBytes 0x516570 0x5165e6 0x10`,
-2026-12-08) takes one 32-bit float on the stack, calls `crt_log` (names.tsv
-00687ac0) with it and hands the answer back in ST0. This file is the family's
-oracle: `FUN_005165b0` is the same body over a plain `RET`, and `FUN_00516590`
-and `FUN_005165d0` are its two-operand twins around `crt_pow` (names.tsv
-00687c10).
+`FUN_00516570` (21 bytes) takes one 32-bit float on the stack, calls `crt_log`
+(names.tsv 00687ac0) with it and hands the answer back in ST0, and `FUN_00516590`
+(24 bytes) takes two and calls `crt_pow` (names.tsv 00687c10) (the bytes from
+`DumpBytes 0x516570 0x5165e6 0x10`, 2026-12-08). This file is the family's oracle:
+`FUN_005165b0` and `FUN_005165d0` are these two bodies over a plain `RET`.
 
     00516570  PUSH EBP                       ; 55
     00516571  MOV EBP,ESP                    ; 8b ec
@@ -21,6 +22,16 @@ and `FUN_005165d0` are its two-operand twins around `crt_pow` (names.tsv
     0051657e  FLD float ptr [EBP + 0x8]      ; d9 45 08
     00516581  POP EBP                        ; 5d
     00516582  RET 0x4                        ; c2 04 00
+
+    00516590  PUSH EBP                       ; 55
+    00516591  MOV EBP,ESP                    ; 8b ec
+    00516593  FLD float ptr [EBP + 0x8]      ; d9 45 08
+    00516596  FLD float ptr [EBP + 0xc]      ; d9 45 0c
+    00516599  CALL 0x00687c10                ; e8 72 16 17 00   crt_pow, no stack word
+    0051659e  FSTP float ptr [EBP + 0x8]     ; d9 5d 08     the answer over the first one
+    005165a1  FLD float ptr [EBP + 0x8]      ; d9 45 08
+    005165a4  POP EBP                        ; 5d
+    005165a5  RET 0x8                        ; c2 08 00
 
 The callee's own body is not run: the oracle hooks `crt_log` and `crt_pow`, each
 answering a fresh value per case carried in the case, so the run shows which of
@@ -45,9 +56,9 @@ word the `CALL` pushed and the saved `EBP` included), the seven registers, `ESP`
 cells and the snippet blocks, a heap buffer, and the x87 state after the call
 (`FNSTSW AX` gives the status word, whose TOP field is 7 for the one entry the
 call leaves, and `FSTP dword [EBP]` puts ST0 in a cell and pops that entry, so
-the next case starts on the stack it was entered with). The argument word is the
-only stack word a wrapper writes: the caller's word above it keeps the bytes the
-case put there.
+the next case starts on the stack it was entered with). The second argument word
+keeps the value the case pushed: the `FSTP` writes the answer over the first slot
+only.
 
 `--mutation-check` plants one defect at a time in the model: the event
 (`call_site_off_by_one`, `event_esp_delta_zero`, `event_eax_is_answer`,
@@ -61,16 +72,16 @@ the registers (`eax_is_answer`, `ecx_is_zero`, `ebx_is_zero`, `edx_is_zero`,
 `below_written`, `heap_written`, `cell_written`, `snip_written`) and the `ESP`
 (`esp_off_by_four`, `esp_off_by_eight`); the run prints one `caught` line each.
 
-The fixed cases take sixteen operand words from the boundary patterns (0.0 and
--0.0, the smallest subnormal, the smallest normal, 1.0 and -1.0, 2.0, the largest
-finite, the infinities, a quiet NaN, a signalling NaN, the word edges), with the
-second operand, the two answers and the registers taken at fixed offsets so that
-no case has an operand equal to its answer; the random cases draw any dword and
-take a boundary pattern now and then. The round trip through the 80-bit register
-keeps the payload of those patterns, which is why the answer bits come back
-unchanged.
+The fixed cases take their operand words and answers from the boundary patterns
+(0.0 and -0.0, the smallest subnormal, the smallest normal, 1.0 and -1.0, 2.0,
+the largest finite, the infinities, a quiet NaN, a signalling NaN, the word
+edges), with the second operand, the two answers and the registers taken at fixed
+offsets so that no case has an operand equal to its answer; the random cases draw
+any dword and take a boundary pattern now and then. The round trip through the
+80-bit register keeps the payload of those patterns, which is why the answer bits
+come back unchanged.
 
-`d2d` has no counterpart of this function (not compared).
+`d2d` has no counterpart of these functions (not compared).
 """
 import argparse
 import hashlib
@@ -94,7 +105,9 @@ ARITY = {LOG: 1, POW: 2}
 SHA256 = "631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf"
 # (function, name, the callee it calls, the bytes it pops of its argument words)
 FUNCS = ((0x516570, "float_log_ret4", LOG,
-          bytes.fromhex("558becd94508e845151700d95d08d945085dc20400"), 4),)
+          bytes.fromhex("558becd94508e845151700d95d08d945085dc20400"), 4),
+         (0x516590, "float_pow_ret8", POW,
+          bytes.fromhex("558becd94508d9450ce872161700d95d08d945085dc20800"), 8),)
 ROWS = {func: (name, callee, clean) for func, name, callee, _, clean in FUNCS}
 SITE = {1: 0xB, 2: 0xE}             # the return word the CALL leaves, from the start
 PUSH_WORD = bytes.fromhex("ff35")   # PUSH dword [disp32]: the return word the hook saved
@@ -131,10 +144,6 @@ def pattern(size, seed):
 
 def dword(value):
     return struct.pack("<I", value & MASK)
-
-
-def word_of(block):
-    return struct.unpack("<I", block)[0]
 
 
 def entry_esp_of(func):
