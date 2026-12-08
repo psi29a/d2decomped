@@ -1,0 +1,3 @@
+first	last	family	replacement	doc
+00427160	0042e120	zlib 1.2.8	the system zlib (StormLib, screenshots)	zlib.md
+00681a48	006b00de	MSVC C runtime (VS2005)	the C++ standard library	crt.md

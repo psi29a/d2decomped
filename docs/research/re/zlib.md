@@ -11,7 +11,8 @@ it is specific to the game, and d2d ports none of it: its MPQ reader
 (`components/mpq/CMakeLists.txt`, `components/screenshot/CMakeLists.txt`).
 
 Read from capstone listings of the image (the Ghidra decompile for the big
-ones); no oracle ran, so all of it is **cited**. game.exe carries no symbols
+ones); no oracle ran, so all of it is **cited**. `tools/gaps.py` leaves the
+range out of its totals (`library.tsv`), except a function d2d ports. game.exe carries no symbols
 for zlib, so each name is a reading: the function has the shape of that
 zlib 1.2.8 routine, by its error strings, its constants, the state fields it
 touches and its callers and callees, as the tables list them. Each table is

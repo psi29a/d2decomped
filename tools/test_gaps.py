@@ -116,6 +116,16 @@ machine.call(0x4010c0)
         self.assertIsNone(gaps.declared_oracle_runs("tools/emu/plain.py", "machine.call(0x401000)"))
         self.assertIsNone(gaps.declared_oracle_runs("tests/oracle.py", source))
 
+    def test_library_ranges_leave_out_only_what_d2d_doesnt_port(self):
+        ranges = [(0x427160, 0x42e120)]
+        self.assertTrue(gaps.unnamed_library(0x427160, "cited", ranges))       # the first entry
+        self.assertTrue(gaps.unnamed_library(0x42e120, "untouched", ranges))   # the last entry
+        self.assertTrue(gaps.unnamed_library(0x42a000, "oracle", ranges))      # checked, still not d2d's
+        self.assertFalse(gaps.unnamed_library(0x42a000, "ported", ranges))     # a port counts again
+        self.assertFalse(gaps.unnamed_library(0x42a000, "verified", ranges))
+        self.assertFalse(gaps.unnamed_library(0x42e121, "cited", ranges))
+        self.assertFalse(gaps.unnamed_library(0x42a000, "cited", []))          # a tree from before library.tsv
+
     def test_tables_skip_headers_and_stop_at_a_heading(self):
         lines = ["# Title", "| What | Where |", "|---|---|", "| a | FUN_00401000 |", "",
                  "## Traced", "| What |", "|---|", "| b |"]
@@ -174,7 +184,7 @@ machine.call(0x4010c0)
     def test_written_badge_tracks_byte_weighted_gap_map(self):
         totals = {status: {"functions": 1, "bytes": size} for status, size in
                   zip(gaps.LEVELS, (5, 5, 40, 30, 20))}
-        totals.update(library=0, dead=0, platform=0)
+        totals.update(library=0, dead=0, platform=0, unnamed_library=0)
         summary = {"totals": totals, "generated": {"commit": "abc", "date": "2026-01-01"},
                    "remaining": {}, "modules": {}, "port_next": [], "blocking": [], "gaps": [],
                    "oracles": {"scripts": [], "missing": {}}, "credits": []}
