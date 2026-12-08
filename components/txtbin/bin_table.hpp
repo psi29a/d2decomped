@@ -66,12 +66,29 @@ struct Sources {
     std::function<std::optional<std::string>(std::uint16_t)> string_key;
 };
 
-// `bin` read back over `in_game_order`, its .txt (game_order): the columns game.exe's list reads come from
-// the .bin, a key column its own row's key, a link column the key of the row it holds, a calc "#" and its
-// bytes (rules::compile_calc takes them); the .txt's other columns keep its text. Rows go as txt::Table
-// takes them: one whose .txt first cell is blank is left out; a row past the .txt's end is kept. Function
-// columns read "" (not read back yet).
-[[nodiscard]] txt::Table read(std::span<const std::byte> bin, const Table& spec, const txt::Table& in_game_order, const Sources& sources,
-                              std::string file);
+using ReadFile = std::function<std::optional<std::vector<std::byte>>(std::string_view path)>;
+// The keys of every owner the column lists name (and the function columns', and the treasure classes'),
+// and the four code buffers, read through `file` (the archives, before a table is read back from its
+// .bin). string_id / string_key are the caller's.
+[[nodiscard]] Sources build_sources(const ReadFile& file);
+
+// One .bin and its column list.
+struct Bin {
+    std::span<const std::byte> bytes;
+    const Table* spec;
+};
+// The .txt a .bin is read over: its own name, but Levels.txt for leveldefs (LoadTxt maps the .txt's name,
+// not the .bin's).
+[[nodiscard]] std::string_view txt_name(std::string_view bin);
+
+// `as_written` (a .txt with every row, txt::Table's keep_all) with the columns game.exe's lists read
+// taken from `bins` (the first list naming a column has it: Levels.txt's levels.bin, then leveldefs.bin):
+// a key column its own row's key, a link column the key of the row it holds, a calc "#" and its bytes
+// (rules::compile_calc takes them), a function column the text its function reads back to (the .txt's
+// own spelling where that reads the same). The .txt's other columns, a repeated column and its
+// "Expansion" rows keep its text; a row past the .txt's end is added.
+[[nodiscard]] txt::Table read(std::span<const Bin> bins, const txt::Table& as_written, const Sources& sources, std::string file);
+// `table` as .txt bytes: its header and rows, tab-separated, CRLF.
+[[nodiscard]] std::vector<std::byte> to_txt(const txt::Table& table);
 
 }  // namespace d2d::txtbin

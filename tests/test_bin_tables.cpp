@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // test-links: game mpq txtbin
 // Every table game.exe 1.14d compiles, read back from its shipped .bin by game.exe's own column list
-// (txtbin::read; table-loaders.md "Reading a .bin back") and compared with its .txt, cell by cell: the
+// (txtbin::read; table-loaders.md "Reading a .bin back"), written out as a .txt (txtbin::to_txt) and read as
+// one, then compared with its .txt, cell by cell: the
 // same text, or the same number where the .txt leaves a number's cell empty (the .bin holds 0); a calc,
 // its bytes from the code buffer, compiles (rules::compile_calc) to the .txt's calc, and a CubeMain input or
 // output compiles (rules::compile_cube_input / _output) to the same. SKIPs without the game data.
@@ -116,52 +117,8 @@ int main() try {
     if (!data->patched) { std::printf("SKIP: the .bin tables are 1.14d's (D2_PATCH_INSTALLER)\n"); return D2D_TEST_SKIPPED; }
     auto& mpqs = data->mpqs;
 
-    // Every owner the column lists name, its keys in game.exe's row order.
-    d2d::txtbin::Sources sources;
-    auto& keys = sources.keys;
-    for (const char* buffer : { "skillscode", "skilldesccode", "itemscode", "misscode" }) {
-        const auto code = mpqs.try_read(excel(buffer, "bin"));
-        assert(code);
-        sources.code.emplace(buffer, *code);
-    }
-    for (const auto& table : d2d::txtbin::tables())
-        for (const auto& column : table.columns) {
-            const std::string_view link = column.link;
-            const auto colon = link.find(':');
-            if (colon == link.npos || link.starts_with("fn") || link.starts_with("calc") || link.starts_with("list") || keys.contains(std::string(link))) continue;
-            const auto owner = link.substr(0, colon), key = link.substr(colon + 1);
-            if (owner == "treasureclassex") continue;                              // below, from its .bin
-            std::vector<std::string> rows;
-            for (const std::string_view name : owner == "items" ? std::vector<std::string_view>{ "weapons", "armor", "misc" } : std::vector<std::string_view>{ owner }) {
-                const auto txt = mpqs.try_read(excel(name, "txt"));
-                assert(txt);
-                for (auto& row : d2d::txtbin::keys_from(d2d::txtbin::game_order(*txt, std::string(name)), key)) rows.push_back(std::move(row));
-            }
-            keys.emplace(std::string(link), d2d::txtbin::link_rows(std::move(rows), d2d::txtbin::named_link(link)));
-        }
-    keys.emplace("list:range", std::vector<std::string>{ "none", "h2h", "rng", "both", "loc" });
-    // The function columns' own lookups (FUN_00651150, FUN_00659990, FUN_006336a0).
-    for (const std::string_view owner : { "monplace:code", "monmode:code", "monseq:sequence", "superuniques:Superunique", "montype:type", "states:state", "skills:skill",
-                                          "uniqueitems:index", "setitems:index" }) {
-        if (keys.contains(std::string(owner))) continue;
-        const auto colon = owner.find(':');
-        const auto txt = mpqs.try_read(excel(owner.substr(0, colon), "txt"));
-        assert(txt);
-        keys.emplace(std::string(owner), d2d::txtbin::link_rows(d2d::txtbin::keys_from(d2d::txtbin::game_order(*txt, std::string(owner.substr(0, colon))), owner.substr(colon + 1)),
-                                                                  d2d::txtbin::named_link(owner)));
-    }
-    {   // The treasure classes: the auto classes of the ItemTypes rows with TreasureClass, then treasureclassex's own names.
-        const auto types = d2d::txtbin::game_order(*mpqs.try_read(excel("itemtypes", "txt")), "itemtypes");
-        std::vector<std::string> auto_types;
-        for (std::size_t row = 0; row < types.size(); ++row)
-            if (types.get(row, "TreasureClass") == "1") auto_types.emplace_back(types.get(row, "Code"));
-        const auto* spec = d2d::txtbin::find("treasureclassex");
-        const auto classes = d2d::txtbin::read(*mpqs.try_read(excel("treasureclassex", "bin")), *spec,
-                                               d2d::txtbin::game_order(*mpqs.try_read(excel("treasureclassex", "txt")), "treasureclassex"), sources, "treasureclassex");
-        std::vector<std::string> names;
-        for (std::size_t row = 0; row < classes.size(); ++row) names.emplace_back(classes.get(row, "Treasure Class"));
-        keys.emplace("treasureclassex:Treasure Class", d2d::txtbin::treasure_class_rows(auto_types, std::move(names)));
-    }
+    // Every owner the column lists name, the treasure classes and the code buffers, from the archives.
+    auto sources = d2d::txtbin::build_sources([&](std::string_view path) { return mpqs.try_read(path); });
 
     // The calcs, compiled as d2d's loader compiles them (the .bin's as their bytes).
     const auto game_data = d2d::game::load_game_data(data_dir, patch ? fs::path(patch) : fs::path{}, 0x1234);
@@ -187,7 +144,9 @@ int main() try {
         const auto txt_bytes = mpqs.try_read(excel(std::string_view(table.name) == "leveldefs" ? "levels" : table.name, "txt"));   // the .txt's name mapped, the .bin's not (table-loaders.md)
         if (!bin || !txt_bytes) { std::printf("%s: no .bin or .txt\n", table.name); continue; }
         const d2d::txt::Table txt(*txt_bytes, false, table.name);
-        const auto read = d2d::txtbin::read(*bin, table, d2d::txtbin::game_order(*txt_bytes, table.name), sources, table.name);
+        // As a loader sees it: the table read back, as .txt bytes, read as a .txt.
+        const d2d::txtbin::Bin one{ *bin, &table };
+        const d2d::txt::Table read(d2d::txtbin::to_txt(d2d::txtbin::read({ &one, 1 }, d2d::txt::Table(*txt_bytes, true), sources, table.name)), false, table.name);
         if (read.size() != txt.size()) { std::printf("%s: %zu rows read back, %zu in the .txt\n", table.name, read.size(), txt.size()); ++differ[std::string(table.name) + " rows"]; continue; }
         std::set<std::string, std::less<>> skipped, listed, bits, calcs, item_calcs, cube_inputs, cube_outputs;
         for (const auto& column : table.columns) {
@@ -262,7 +221,7 @@ int main() try {
         { "misc rarity", 7 },                                                           // 999 in a byte
         { "misc tmogmax", 3 }, { "misc tmogmin", 3 }, { "skills scroll", 1 },           // a blank read as a number
         { "missiles pclthitfunc", 1 }, { "missiles psrvhitfunc", 1 },                   // "*16", "*12" read as numbers
-        { "monequip monster", 1 },                                                      // "*end*  do not remove": no monster
+        { "monequip rows", 1 },                                                         // "*end*  do not remove": no monster, so no key, and txt::Table drops the row
         { "monstats namestr", 1 },                                                      // row 707's Lilith: the .bin holds 0x1506, FUN_006117b0's none
         { "objects token", 1 },                                                         // "NU0" in a string of 3
         { "uniqueitems prop10", 1 }, { "uniqueitems prop6", 4 }, { "uniqueitems prop7", 2 },
