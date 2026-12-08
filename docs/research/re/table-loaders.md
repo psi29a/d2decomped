@@ -149,6 +149,17 @@ game then uses (d2d, reading the `.txt`, doesn't):
 | MagicPrefix `itype1` (9) | longer than four (row 412: `staff`) | its first four, linked (`staf`) |
 | UniqueItems `prop6`..`prop10` (13), MonEquip `monster` (1) | `*enr`, `*end*  do not remove`, ... | no link (-1) |
 | Objects `token` (1) | `NU0` | `NU`: a string of 3 with its NUL |
+| MonStats `namestr` row 707 | `Lilith` | 0x1506 (key `dummy`), `FUN_006117b0`'s answer for a key it doesn't find, though 1.14d's patchstring has `Lilith` |
+
+**Function columns read back** (`txtbin::read`): `FUN_006117b0`'s string id
+as its key (`FUN_00524d30` looks a key up in patchstring, + 10000, then
+expansionstring, + 20000, then string; none or empty gives 0x1506);
+`FUN_006336a0`'s number or row; MonStats' `Sk<n>mode` (`FUN_00651150`: a
+used skill's mode, its monmode row at +0x180 + n, or 14 and its monseq row
+at +0x188 + 2n); MonStats2's component lists (`d2d_monstats2_components`:
+up to 12 compcode rows at +0x26 + 12n, their count at +0x15 + n; an empty
+item ends the list); MonPreset's `Place` (`FUN_00659990`: kind at +1, 2 a
+superunique, 1 a monster, 0 a monplace row, the row at +2).
 
 A table names a column twice in its header (Armor's `mindam` and `maxdam`):
 the field goes to the first, the repeat reads nothing (`FUN_006bce20`).
