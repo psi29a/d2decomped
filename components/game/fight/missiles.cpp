@@ -1559,8 +1559,9 @@ auto Fight::missile_hit_blow(Missile& missile, const d2d::rules::Target& target,
         }
         // The record's bypass flags (FUN_0064b860 sets them on its SrcDamage path, 0x64bcbb..) take its every
         // field in FUN_0057c1e0, the skill's elements as the weapon's.
-        if (blow.hit) blow = d2d::rules::missile_blow(damage, damage.srcdam > 0 ? d2d::rules::bypassed(target, fighter.bypass) : target, pierce(), own_seed, blow, roll);
-        d2d::rules::record_lengths(blow, lengths.chill, lengths.stun, target, pierce()[2]);
+        const d2d::rules::Target resisting = damage.srcdam > 0 ? d2d::rules::bypassed(target, fighter.bypass) : target;
+        if (blow.hit) blow = d2d::rules::missile_blow(damage, resisting, pierce(), own_seed, blow, roll);
+        d2d::rules::record_lengths(blow, lengths.chill, lengths.stun, resisting, pierce()[2]);
         blow.hit_class = missile.info->hit_class | skill->hit_class;
         return blow;
     }
