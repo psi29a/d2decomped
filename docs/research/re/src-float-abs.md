@@ -13,6 +13,7 @@ the mapped image (a scan of the mapped image through `tools/emu/emu.py`,
 | Address | Name | Reading | d2d |
 |---|---|---|---|
 | `FUN_004722f0` | `float_abs_ret4` | One stack word, cleaned by the callee (`ret 4`): the float the caller pushed is read at `[EBP + 0x8]` by `FLD`, `FABS` clears its sign bit, `FSTP` writes it back over the same slot and pops the register stack, and a second `FLD` pushes it once more. So the answer comes back in ST0 — not in `EAX`, which keeps the value it went in with — and the argument word holds the absolute value afterwards. `PUSH EBP` / `POP EBP` keep `EBP`, no other register is written, the argument word is the only memory touched, and the `ret 4` leaves `ESP` 8 bytes above the entry `ESP`. No read past the argument word and no clamp: the sign bit is the only thing changed, so -0 comes back as +0 and a NaN keeps its payload. `XrefsTo 0x4722f0` on 2026-12-08 lists no reference. | not compared |
+| `FUN_00472310` | `float_abs_caller_cleans` | The same body as `FUN_004722f0` down to its last two bytes (`55 8b ec d9 45 08 d9 e1 d9 5d 08 d9 45 08 5d`), the argument word and the ST0 answer included; the difference is the `RET` with no operand. It is over the return word only, so the float word stays for the caller to clean and `ESP` comes back 4 bytes above the entry `ESP`, and the argument word still ends up holding the absolute value the call answered with. `XrefsTo 0x472310` on 2026-12-08 lists no reference. | not compared |
 
 ## `FUN_004722f0` (`float_abs_ret4`)
 
@@ -66,3 +67,39 @@ the argument word (`slot_keeps_argument`, `slot_is_zero`, `slot_is_negated`,
 `ecx_is_zero`, `ebx_is_zero`, `edx_is_zero`, `esi_not_kept`, `edi_not_kept`,
 `ebp_not_kept`), the frame (`saved_ebp_missing`, `below_written`, `heap_written`)
 and the `ESP` (`esp_off_by_four`); the run names the count.
+## `FUN_00472310` (`float_abs_caller_cleans`)
+
+16 bytes, `558becd94508d9e1d95d08d945085dc3` (`DumpBytes 0x472310 0x472320
+0x10`):
+
+```
+00472310  PUSH EBP                       ; 55
+00472311  MOV EBP,ESP                    ; 8b ec
+00472313  FLD float ptr [EBP + 0x8]      ; d9 45 08
+00472316  FABS                           ; d9 e1
+00472318  FSTP float ptr [EBP + 0x8]     ; d9 5d 08
+0047231b  FLD float ptr [EBP + 0x8]      ; d9 45 08
+0047231e  POP EBP                        ; 5d
+0047231f  RET                            ; c3
+```
+
+Its first 14 bytes are the first 14 bytes of `FUN_004722f0`'s body, and the two
+end on `c3` instead of `c2 04 00`, which is the whole difference: this one leaves
+the argument word on the stack for its caller.
+
+The oracle is `tools/emu/float_abs_caller_cleans.py`; it runs game.exe's own code
+and hooks nothing, the function calling no other game.exe function:
+
+```
+cd tools/emu
+.venv/bin/python float_abs_caller_cleans.py --exe "$D2_GAME_EXE" --count 300
+.venv/bin/python float_abs_caller_cleans.py --exe "$D2_GAME_EXE" --count 1 --mutation-check
+```
+
+It checks the executable hash, requires `EIP` at the return sentinel and the
+`ESP` the plain `RET` leaves, which is the entry `ESP` + 4 because the argument
+word stays, and compares the argument word, the x87 answer and the registers with
+the model of the reading. The watched memory, the `FNSTSW` / `FSTP` probes and
+the fixed cases are the ones the section above describes; the mutants are the
+same list with `esp_off_by_four` asking for the `ESP` a `ret 4` would leave, and
+the run names the count.
