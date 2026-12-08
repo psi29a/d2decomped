@@ -538,6 +538,7 @@ auto Fight::apply_regen(std::uint32_t now_ms, std::uint32_t last_ms) -> void {
             }
             actor->merc->set_life_fine(int(merc_life));
             if (merc_life == 0) {                                     // the kill (FUN_0057ccb0), as a hit's in hurt_side
+                if (actor->merc->mode != "DT") start_dying(*actor->merc);   // DT's start (FUN_005a6ff0): its room's ring
                 actor->merc->mode = "DT"; actor->merc->unit.mode_ms = now_ms; actor->merc->unit.walking = false; actor->merc->unit.path.clear();
                 actor->merc->mode_until = now_ms + game_data->npc_timing(actor->merc->npc, "DT").length_ms();
             }

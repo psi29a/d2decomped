@@ -323,6 +323,8 @@ std::vector<Monster> spawn_monsters(const GameData& game_data, std::span<const d
 // Baal Corpse Explode's corpses.
 bool baal_corpse_spent(const Monster& corpse, int off_x, int off_y);
 void set_mode(const GameData& game_data, Monster& monster, std::string_view mode, std::uint32_t now_ms);
+// DT's start: the unit takes the next place in the order units start dying (Monster::death_seq).
+void start_dying(Monster& monster);
 // Into DT with no killer: no experience, no quest death, no drop.
 void collapse(const GameData& game_data, Monster& monster, std::uint32_t now_ms);
 // An NPC's the same: DT, then DD for good (npc_patrol).
