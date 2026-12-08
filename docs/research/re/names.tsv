@@ -648,6 +648,7 @@ address	name	evidence
 00471bd0	gfx_tint_draw	per COF layer FUN_004f6570 (Gfx.cpp 0xa2f, 0xa56)
 00472240	seed_roll_mask	ECX a {low,high} state block, EDX a word, one stack bound the callee pops: low*0x6ac690c5+high stored back, answer EDX + ((bound-1) & new low) (seed-roll-mask.md)
 00472280	seed_roll_base	ECX seed pair (low, high), EDX base, stack n: n < 1 returns EDX; low * 0x6ac690c5 + high; EDX + (low & (n - 1)) for a power of two, else EDX + low % n
+004722f0	float_abs_ret4	one stack float the callee pops (ret 4): FABS clears its sign bit, the word is stored back over the slot and the answer comes back in ST0 (src-float-abs.md)
 004723c0	client_end_free3	FUN_006bca90 three times (its arguments are in registers) (frontier-ring.md)
 00472bd0	client_cels_free	Frees (FUN_00478a00) and clears each set slot of 0x7a89b0..0x7a89bc and 0x7a893c..0x7a8948 (frontier-ring.md)
 00472da0	splash_spawn	ECX, EDX draw point, stack subtile << 16: slot from pool DAT_007a89fc (0x200 x 0x18; -1 ends it before any roll), diamond spot, kind (low & 1) + 2 (weather.md)
