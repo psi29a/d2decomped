@@ -63,11 +63,11 @@ auto World::act1_enter(const Level& from, const Level& into) -> void {
         if (from.id == d2d::rules::level_ids::kRogueEncampment && into.id != d2d::rules::DenQuest::kDen) den.left_town(quests());   // FUN_00590470
         andy.enter(quests(), from.id, into.id);
         burial.enter(quests(), from.id, into.id, actor->id);
-        if (tower.enter(quests(), from.id, into.id, actor->id)) each_player([&](Player&) { tower.mark(quests()); });
+        if (tower.enter(quests(), from.id, into.id, actor->id)) each_in_game([&](Player&, int) { tower.mark(quests()); });
         tools.enter(quests(), from.id);
         const bool cain_open = cain.state != 7;
         if (cain.enter(quests(), from.id, into.id, actor->id)) place_camp_cain();   // FUN_00596de0: into the camp, at the start object
-        if (cain_open && cain.state == 7) each_player([&](Player& player) { cain.missed_it(quests(), player.id); });   // FUN_00592b10 over the players
+        if (cain_open && cain.state == 7) each_in_game([&](Player& player, int) { cain.missed_it(quests(), player.id); });   // FUN_00592b10 over the players
     }
 
 // As each object is made (its room up): the Moldy Tome's InitFn 4 (FUN_00595a00) with

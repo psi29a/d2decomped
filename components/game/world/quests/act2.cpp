@@ -192,7 +192,7 @@ auto World::act2_update() -> void {
         for (auto& monster : fight.monsters)
             if (monster.type == d2d::rules::monster_ids::kRadament && std::exchange(monster.greeted, false)
                 && !hosted_quests && radament.engaged(level->id)) {
-                each_player([&](Player&) { radament.mark(quests()); });
+                each_in_game([&](Player&, int) { radament.mark(quests()); });
                 d2d::log::info("Radament's Lair: Radament thinks, the log at {}", radament.log);
             }
         // His first think (FUN_005f85c0: AI control +0x14 0 -> 1) opens it (FUN_0059c330).
@@ -200,7 +200,7 @@ auto World::act2_update() -> void {
             for (const auto& monster : fight.monsters)
                 if (monster.type == d2d::rules::monster_ids::kSummoner && monster.alive() && monster.ai_state != 0) {
                     summoner.engaged(quests());
-                    each_player([&](Player&) { summoner.mark(quests()); });   // every player's bit 2 (FUN_0059c330's mark)
+                    each_in_game([&](Player&, int) { summoner.mark(quests()); });   // every player's bit 2 (FUN_0059c330's mark)
                     break;
                 }
         const std::tuple<int, bool*, const int*> records[] = { { d2d::rules::RadamentQuest::kQuest, &radament.news, &radament.log }, { d2d::rules::TaintedSunQuest::kQuest, &tainted.news, &tainted.log },

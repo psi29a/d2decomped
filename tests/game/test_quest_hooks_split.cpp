@@ -3,12 +3,15 @@
 // Stage 9's split levels: a player leaving alone (World::go_alone) runs the quests' level-change hooks with their
 // own destination, not the level the host's screen shows. A joiner paid by Qual-Kehk (a5q2's list, record +0x1c)
 // who takes the Frigid Highlands' waypoint from Harrogath stays on it (FUN_00588200's Highlands/Plateau branch)
-// while the host stays in town; leaving for the Bloody Foothills takes them off. Made-up rows (test_data.hpp).
+// while the host stays in town; leaving for the Bloody Foothills takes them off. A quest's "mark every player"
+// (FUN_005537d0: the game's whole player table) reaches the mover too: a joiner opening the Forgotten Tower
+// alone (FUN_00595010, state 0 -> 2) gets bit 2. Made-up rows (test_data.hpp).
 
 #include <character.hpp>
 #include <ds1.hpp>
 #include <level.hpp>
 #include <level_ids.hpp>
+#include <quests.hpp>
 #include <test_data.hpp>
 #include <world.hpp>
 
@@ -47,6 +50,17 @@ int main() try {
     world.go_alone(&foothills, 5, 5, "walk");
     assert(!world.rescue.paid.has(joiner.id));
     std::puts("OK: to the Foothills: off the paid list");
+
+    Level marsh{}, tower{};
+    marsh.id = d2d::rules::level_ids::kBlackMarsh;
+    tower.id = d2d::rules::level_ids::kForgottenTower;
+    for (Level* level : { &marsh, &tower }) level->ds1 = d2d::ds1::Map(20, 20, 1, 1);
+    joiner.on_level = &marsh;
+    world.act_as(joiner);
+    world.go_alone(&tower, 5, 5, "walk");
+    assert(world.tower.state == 2 && world.actor == &joiner);
+    assert(d2d::rules::quest::bit(world.quests(), d2d::rules::TowerQuest::kQuest, 2));
+    std::puts("OK: the Tower opened alone: the mover marked");
     return 0;
 } catch (const std::exception& error) {
     std::printf("test_quest_hooks_split: %s\n", error.what());
