@@ -11,11 +11,14 @@
 #include <monsters.hpp>
 #include <uniques.hpp>
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <limits>
 #include <span>
 #include <utility>
+#include <vector>
 
 namespace d2d::game {
 
@@ -84,13 +87,26 @@ struct Act2Ai : ThinkCtx {
         // not a plain pack's. A MonStats SetBoss party (FUN_005b2830, +0xc &
         // 0x10) would group too, but no Vulture row has SetBoss or minion1.
         input.grouped = monster.boss == d2d::rules::Boss::minion;
+        // Weak unit within 11 (squared 0x79) in near rooms (FUN_005f30f0 via
+        // FUN_005dd0b0 mode 1): FUN_00625480 / FUN_00625d10 compare in 256ths
+        // against (max_256 / 100) * aip3, avoiding whole-HP max_hp / 100 == 0 truncation.
+        std::vector<int> rooms;
+        for (const auto& [room_level, near_room] : near_rooms(game_data, level, unit.x, unit.y))
+            if (room_level == &level) rooms.push_back(near_room);
+        const auto weak_life = [&](int life, int max_life) {
+            return std::int64_t(life) * 256 <= (std::int64_t(max_life) * 256 / 100) * input.aip[2];
+        };
         for (const auto& foe : foes) {
             const int off_x = subtile(foe.x) - x, off_y = subtile(foe.y) - y;
-            if (foe.alive && off_x * off_x + off_y * off_y <= 0x79 && foe.life_pct <= input.aip[2]) input.victim = true;
+            if (foe.monster != &monster && foe.alive && off_x * off_x + off_y * off_y <= 0x79
+                && std::ranges::contains(rooms, room_of(level, foe.x, foe.y))
+                && (foe.monster ? weak_life(foe.monster->hit_points, foe.monster->stats.hit_points) : foe.life_pct <= input.aip[2]))
+                input.victim = true;
         }
-        for (const auto& other : pack) {
+        for (const int pack_index : near_order([&](const Monster& other) { return &other != &monster && other.alive(); })) {
+            const auto& other = pack[std::size_t(pack_index)];
             const int off_x = subtile(other.unit.x) - x, off_y = subtile(other.unit.y) - y;
-            if (&other != &monster && other.alive() && off_x * off_x + off_y * off_y <= 0x79 && other.hit_points <= other.stats.hit_points / 100 * input.aip[2])
+            if (off_x * off_x + off_y * off_y <= 0x79 && weak_life(other.hit_points, other.stats.hit_points))
                 input.victim = true;
         }
         if (monster.ai_state2 != 0 && monster.ai_state3 != 0) {
