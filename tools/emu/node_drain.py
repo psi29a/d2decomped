@@ -24,8 +24,12 @@ for their addresses finds none. A short code stub at 0x6cb401 loads the static
 address 0x72fa14 and calls this function - an unreachable fragment in .text
 next to 0xCC padding; no data reference points at it.
 
-A removal whose node has [p] == 0 is a no-op, so a head started with n > 0 that
-never overlaps itself would loop forever; every fixture below ends
+A removal whose node has [p] == 0 is a no-op: FUN_005174e2 tests [p], jumps to its
+exit block and returns before writing either dword at p (measured in the image at
+0x5174e8..0x517506). A drain that reaches such a node would loop forever, so the
+drain fixtures below never do; the no-op is pinned instead by a direct call
+(`zero_link_case`), which is what makes the model's early exit testable. Every
+drain fixture ends
 deterministically (a removal lands on S+4 and zeroes the count there, or a
 removal's link write redirects *S and the next pass lands on S+4). The oracle
 builds those fixtures inside one arena - every pointer field stays inside it -
@@ -53,6 +57,7 @@ ARENA = 1024                  # bytes the drain may touch
 GUARD = 64                    # patterned guard ring on each side, must survive
 LIMIT = 200_000               # instruction budget per case
 MODEL_MAX_ITERS = 4096        # cap for the model simulation
+ZERO_LINK = 0x5174E2          # FUN_005174e2; ECX a node, q = [node] == 0 returns untouched
 
 PATTERN = bytes((i * 7 + 5) & 0xFF for i in range(ARENA))
 GUARD_PATTERN = bytes((i * 13 + 3) & 0xFF for i in range(GUARD))
@@ -201,6 +206,8 @@ def simulate(fx, mutation=None):
             raise FixtureError("model did not terminate")
         p = (rd(s) + cnt) & M32                     # list_node_ptr(S, n), n != 0
         q = rd(p)
+        if q == 0:                                   # FUN_005174e2 returns before any store
+            break
         if q != 0:
             nxt = rd(p + 4)
             neg = s32(nxt) < 0
@@ -234,6 +241,7 @@ MUTATIONS = [
     "neg_next_not_complemented",
     "loop_unsigned",
     "terminates_after_first_removal",
+    "zero_link_zeroed_anyway",   # the q == 0 early exit would clear p
 ]
 
 FIXED_SPECS = [
@@ -260,6 +268,20 @@ def random_spec(rng):
 
 class CaseFailure(Exception):
     pass
+
+
+def zero_link_case(machine, base, mutation=None):
+    """Pin the q == 0 path of FUN_005174e2 with a direct call: no store at all."""
+    img = bytearray(PATTERN)
+    p_off = 0x100
+    struct.pack_into("<II", img, p_off, 0, 0x12345678)
+    machine.mu.mem_write(base, bytes(img))
+    machine.call(ZERO_LINK, ecx=base + p_off, limit=LIMIT)
+    got = bytes(machine.read(base, ARENA))
+    want = bytearray(img)
+    if mutation == "zero_link_zeroed_anyway":        # bent: the no-op path still clears p
+        struct.pack_into("<II", want, p_off, 0, 0)
+    return None if got == bytes(want) else "the q == 0 path wrote through p"
 
 
 def run_case(machine, base, rng, spec, mutation=None):
@@ -322,7 +344,10 @@ def main():
             print(f"case {index} {spec}: FAIL: {e}")
     if failures:
         raise SystemExit(f"{failures} of {len(specs)} cases failed")
-    print(f"{len(specs)} cases ok")
+    zero_link = zero_link_case(machine, base)
+    if zero_link:
+        raise SystemExit(f"q == 0 direct call: {zero_link}")
+    print(f"{len(specs)} cases ok, q == 0 no-op pinned")
 
     if args.mutation_check:
         uncaught = []
@@ -332,13 +357,16 @@ def main():
                 try:
                     run_case(machine, base, rng, spec, mutation=mutation)
                 except (CaseFailure, FixtureError, RuntimeError):
-                    caught_at = index
+                    caught_at = f"case {index} {spec}"
                     break
+            if caught_at is None and mutation == "zero_link_zeroed_anyway" \
+                    and zero_link_case(machine, base, mutation) is not None:
+                caught_at = "the q == 0 direct call"
             if caught_at is None:
                 uncaught.append(mutation)
                 print(f"mutant {mutation}: NOT CAUGHT")
             else:
-                print(f"mutant {mutation}: caught by case {caught_at} {specs[caught_at]}")
+                print(f"mutant {mutation}: caught by {caught_at}")
         if uncaught:
             raise SystemExit(f"uncaught mutants: {uncaught}")
         print(f"{len(MUTATIONS)} mutants caught")

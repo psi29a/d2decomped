@@ -101,7 +101,7 @@ def search_fixtures(rng):
     for mutation in MUTATIONS:
         found = None
         for _ in range(20000):
-            cand = (rng.randrange(96), rng.randrange(256))
+            cand = (rng.randrange(128), rng.randrange(256))   # the contract covers indices 0..127
             if cand not in seen and expected_words(INCOMING_WORDS, *cand, mutation=mutation) != real(*cand):
                 found = cand
                 break
@@ -109,7 +109,7 @@ def search_fixtures(rng):
             raise SystemExit(f"no fixture separates {mutation}")
         specs.append(found)
         seen.add(found)
-    for cand in ((0, 1), (95, 1)):
+    for cand in ((0, 1), (127, 1)):
         if cand not in seen:
             specs.append(cand)
             seen.add(cand)
@@ -139,7 +139,7 @@ def main():
     base = machine.alloc(96)            # 16-byte table plus slack, one allocation
 
     specs = list(fixed) + [
-        (rng.randrange(96), rng.randrange(256)) for _ in range(max(0, args.count - len(fixed)))
+        (rng.randrange(128), rng.randrange(256)) for _ in range(max(0, args.count - len(fixed)))
     ]
 
     failures = 0
