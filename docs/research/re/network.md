@@ -58,8 +58,9 @@ TCP / Battle.net game uses.
   Unit types: 0 player, 1 monster, 2 object, 3 missile, 4 item, 5 warp.
   Handlers refuse a type over 5 or a wrong length (return 2 / 3).
 
-Names: the community's (d2-clientless, D2MOO) — unverified labels
-(re/unverified.md); ✓ = the handler was read and agrees.
+Names: the community's (d2-clientless, D2MOO), each checked against its
+handler from `DAT_006e0d18` (read with tools/emu, 8 bytes an id): ✓ = the
+handler and the callees named were read and agree.
 
 | Id | Size | Handler | What |
 |---|---|---|---|
@@ -85,46 +86,52 @@ Names: the community's (d2-clientless, D2MOO) — unverified labels
 | 16 | 13 | 0x54aad0 ✓ | pick up item / unit interact (type ≤ 5, refuses self-player, `FUN_00548b00`; verified `plrmsg_party_unit.py`) |
 | 17 | 5 | 0x54ab40 ✓ | drop item: the cursor's item (its id at +1) at the nearest free spot to the player (`FUN_00563c00` → `FUN_00555da0`); refused while dead or trading. d2d: `cmd::Drop` |
 | 18 | 17 | 0x54abb0 ✓ | cursor item to a buffer (page < 5; `FUN_00560200`) |
-| 19..1f | | 0x54acd0.. | item to cursor / body / swap / switch (net-packets.md "Items") |
-| 20 | 13 | 0x54b1e0 | use item |
-| 21..26 | | | stack; belt: to, remove, switch, use |
-| 27 | 9 | 0x54b280 | identify item |
-| 28 | 9 | 0x54b650 | socket an item |
+| 19 | 5 | 0x54acd0 ✓ | the player's item (`FUN_00549150`) to an empty cursor (`FUN_0063c1e0`; a full one sends `FUN_00549a60`'s message): not in mode 1 (`FUN_00628250`), allowed by `FUN_00535610`, then `FUN_00560420` |
+| 1a | 9 | 0x54ad90 ✓ | cursor item to body slot `+5` (1..10): the cursor-item check (`FUN_005490e0`), then `FUN_005606b0` |
+| 1b | 9 | 0x54ae30 ✓ | as 0x1a, but `FUN_00563d20` |
+| 1c | 3 | 0x54aec0 ✓ | body slot `+1` (1..10) to cursor: the slot's item (`FUN_0063bde0`) allowed by `FUN_00535610`, slot 8 also by `FUN_00567840`, then `FUN_00560cd0` |
+| 1d | 9 | 0x54af50 ✓ | cursor item swapped with body slot `+5`: `FUN_005490e0`, the gates of 0x1c, then `FUN_00560f00` |
+| 1e | 9 | 0x54b030 ✓ | as 0x1d for slots 4 and 5 only, no slot-8 gate: `FUN_00561220` |
+| 1f | 17 | 0x54b0f0 ✓ | cursor item swapped with a stored item (`FUN_005490e0`, `FUN_00549150`; the stored one not in mode 1 or 2, allowed by `FUN_00535610`): `FUN_00561b00` |
+| 20 | 13 | 0x54b1e0 ✓ | use item (`FUN_0055e170`) |
+| 21..26 | | 0x54b300.. ✓ | stack (`FUN_0055e7c0`); belt: to (`FUN_0055e9b0`), remove (`FUN_00562250`), switch (`FUN_0055eb30`), use (`FUN_00562390`) |
+| 27 | 9 | 0x54b280 ✓ | identify item (`FUN_00561ed0`) |
+| 28 | 9 | 0x54b650 ✓ | socket an item (`FUN_00562660`) |
 | 29, 2a | 9 | 0x54b710, 0x54b790 ✓ | scroll to book; item to cube (`FUN_00549350`, `FUN_00549150`, `FUN_005628c0`; verified `plrmsg_party_unit.py`) |
 | 2f, 30 | 9 | 0x54b930, 0x54b9f0 ✓ | start / end NPC chat |
 | 31 | 9 | 0x54ba90 ✓ | quest message to an NPC (`FUN_005443b0`) |
-| 32, 33 | 17 | 0x54bac0, 0x54bb20 | buy / sell |
-| 34 | 5 | 0x54bba0 | Cain identifies |
+| 32, 33 | 17 | 0x54bac0, 0x54bb20 ✓ | buy / sell (`FUN_00577f30`, `FUN_00579510`) |
+| 34 | 5 | 0x54bba0 ✓ | Cain identifies (`FUN_00578460`) |
 | 35 | 17 | 0x54bb60 ✓ | repair (`FUN_00578050`: flag 0x80000000 repairs all) |
 | 37 | 5 | 0x54bc30 ✓ | identify remembered gamble item (`FUN_00552f60` item lookup, `player_data+0x6c == id`, `FUN_00578640`; verified `plrmsg_actions.py`) |
-| 36 | 9 | 0x54bbd0 | hire merc |
+| 36 | 9 | 0x54bbd0 ✓ | hire merc (`FUN_00577fe0`) |
 | 38 | 13 | 0x54bca0 ✓ | NPC action (quest/imbue/reward: `FUN_00548f80(1, npc, 0x32)`, then `FUN_00579d60`; verified `plrmsg_actions.py`) |
-| 3a | 3 | 0x54bd10 | add stat point |
+| 3a | 3 | 0x54bd10 ✓ | add stat point (`FUN_00570d60`) |
 | 3b | 3 | 0x54bd90 ✓ | add skill point (a skill lookup, `FUN_006439b0`) |
-| 3c | 9 | 0x54be70 | select skill (let through when busy) |
+| 3c | 9 | 0x54be70 ✓ | select skill (let through when busy): `FUN_006439b0`, then the left or right skill kept |
 | 3d | 5 | 0x54bf10 ✓ | object action (`FUN_00548f80(2, obj, 10)`, then `FUN_005845d0`; verified `plrmsg_actions.py`) |
-| 3f | 3 | 0x54c070 | character phrase |
-| 40 | 1 | 0x54c0c0 | update quests |
-| 41 | 1 | 0x54c0e0 | resurrect (only when dead) |
-| 44..47 | | | staff in orifice; merc interact / move |
-| 48 | 1 | 0x54c590 | busy state off |
-| 49 | 9 | 0x54c5d0 | waypoint |
+| 3f | 3 | 0x54c070 ✓ | character phrase (`FUN_00553380`) |
+| 40 | 1 | 0x54c0c0 ✓ | update quests (`FUN_00546040`) |
+| 41 | 1 | 0x54c0e0 ✓ | resurrect (only when dead): `FUN_005531c0`, the passives refreshed |
+| 44..47 | | ✓ | 44 staff in orifice (`FUN_005852e0`); 45 refused (0x54c420: `mov eax, 3; ret 8`); 46, 47 merc interact / move (`FUN_00548f80` / `FUN_00548ef0`, then `FUN_0054c430`) |
+| 48 | 1 | 0x54c590 ✓ | busy state off (`FUN_005350b0` on the player's data) |
+| 49 | 9 | 0x54c5d0 ✓ | waypoint (`FUN_00584f60`) |
 | 4b | 9 | 0x54c6d0 ✓ | request unit update (type ≤ 5, player self-only, `FUN_0065a590` near check, `FUN_0064c040`, sets `0x10000` at `+0xc8`; verified `plrmsg_party_unit.py`) |
 | 4c | 5 | 0x54c760 ✓ | transmogrify reply (`FUN_00552f60` item lookup allowing `-1` cancel, then `FUN_0056c6a0`; verified `plrmsg_actions.py`) |
-| 4f | 7 | 0x54c7c0 | click button (trade, stash, ...) |
-| 50 | 9 | 0x54c800 | drop gold |
-| 51 | 9 | 0x54c870 | bind hotkey |
+| 4f | 7 | 0x54c7c0 ✓ | click button (trade, stash, ...): `FUN_00568060` |
+| 50 | 9 | 0x54c800 ✓ | drop gold (`FUN_00535510`) |
+| 51 | 9 | 0x54c870 ✓ | bind hotkey (`FUN_006439b0`, `FUN_005356b0`) |
 | 53 | 1 | 0x54c940 ✓ | run on: a walking player with stamina left goes to run (update flag 3) |
 | 54 | 1 | 0x54c990 ✓ | run off: a running player walks (update flag 2) |
-| 58 | 3 | 0x54c9c0 | quest completed |
-| 59 | 17 | 0x54ca10 | move unit |
+| 58 | 3 | 0x54c9c0 ✓ | quest completed (`FUN_0065c360` on the player's quest flags) |
+| 59 | 17 | 0x54ca10 ✓ | move unit (a monster of the player's: `FUN_00641530`, `FUN_00648730`) |
 | 5d | 7 | 0x54c2a0 ✓ | party screen action ≤ 10 with a player id and a byte (`FUN_005a6000`, returns its status; refused when `FUN_0053fd10` says so: bit 16 of `*(*(game+0x1d28)+8)`, fatal abort on null `game+0x1d28`; verified `server_loop_helpers.py`, `plrmsg_party_unit.py`) |
 | 5e | 6 | 0x54c300 ✓ | party screen action ≤ 10 with a player id (`FUN_005a6000` with flag 0, returns 0; also refused when `FUN_0053fd10` says so; verified `plrmsg_party_unit.py`) |
-| 5f | 5 | 0x54cd50 | update player position |
-| 60 | 1 | 0x54ce70 | swap weapons |
-| 61, 62 | 3, 5 | 0x54d430, 0x54bc00 | merc item; resurrect merc |
-| 63 | 5 | 0x54d520 | item to belt |
-| 66 | var | 0x54d740 | warden |
+| 5f | 5 | 0x54cd50 ✓ | update player position (`FUN_005531c0`) |
+| 60 | 1 | 0x54ce70 ✓ | swap weapons (`FUN_005616a0`) |
+| 61, 62 | 3, 5 | 0x54d430, 0x54bc00 ✓ | merc item (`FUN_00574ec0`); resurrect merc (`FUN_00579c00`) |
+| 63 | 5 | 0x54d520 ✓ | item to belt (`FUN_0062bad0`) |
+| 66 | var | 0x54d740 ✓ | warden reply: accepted and dropped (`xor eax, eax; ret 8`) |
 | 67, 68 | 46, 37 | (not in the table) | join game |
 | 69 | 1 | | leave game |
 | 6d | 13 | | ping |
@@ -136,9 +143,14 @@ second handler}` for 0x00..0xb5 (−1 variable; `0x45c900` is the no-op).
 Ids 0x0c..0x10, 0x17, 0x24, 0x25, 0x4c, 0x4d have a unit handler
 third; the table beyond 0xae holds other data.
 
-| Id | Size | What (community names) |
+Each id checked against its handler (read with tools/emu, 12 bytes an id)
+and the callee it hands the packet to; a handler that's a bare `ret` is
+ignored by the client, `0x45c900` a no-op:
+
+| Id | Size | What (community names, checked) |
 |---|---|---|
-| 00..06 | 1, 8, 1, 12, 1, 1, 1 | loading, game flags, load done, load act, load complete, unload, exit |
+| 00..06 | 1, 8, 1, 12, 1, 1, 1 | loading (no-op), game flags (`FUN_0044dc70`, byte +7), load done (`FUN_00477da0`: the answer sent), load act (`FUN_0044e100`), load complete (`0x45c9a0`), unload (`0x44c880`: the act freed), exit (`0x45ca60`) |
+| 12..14 | 26, 14, 18 | ignored (bare `ret`) |
 | 07, 08 | 6 | map reveal / hide |
 | 09 | 11 | assign warp |
 | 0a | 6 | remove unit |
@@ -156,6 +168,7 @@ third; the table beyond 0xae holds other data.
 | 2c | 8 | play sound |
 | 3e, 3f | var, 8 | item stats; stackable used |
 | 42 | 6 | clear cursor |
+| 45, 54, 66 | 13, 3, 7 | ignored (bare `ret`) |
 | 47, 48 | 11 | relators |
 | 4c, 4d | 16, 17 | unit casts a skill (on unit / at x, y) |
 | 4e, 4f | 7, 1 | merc for hire; merc list |
@@ -172,7 +185,7 @@ third; the table beyond 0xae holds other data.
 | 67..6d | 16, 21, 12, 12, 16, 16, 10 | monster move, move to unit, state, update, action, attack, stop |
 | 76, 77 | 6, 2 | player in proximity; button actions |
 | 81, 82 | 20, 29 | assign merc; portal owner |
-| 89..8f | | unique events, NPC wants to talk, relationship, party, corpse, pong |
+| 89..8f | 2, 6, 6, 11, 7, 10, 33 | unique event (`0x46b630`, number under 0x14), NPC wants to talk (`FUN_004b3380`), player relationship (roster +0x30 byte, `0x47a350`), relationship update (the roster's relation word, `FUN_0047a370`), assign to party (roster +0x22, `0x47a330`), corpse (a roster id, `FUN_0047a3d0`), pong (the ping times, `0x44cdb0`) |
 | 94..97 | var, 13, 9, 1 | skill levels, life / mana / stamina, walk verify, weapon switch |
 | 9c, 9d | var | item in the world / owned |
 | 9e..a0 | 7, 8, 10 | merc attributes |
