@@ -99,11 +99,11 @@ struct Act2Ai : ThinkCtx {
                 input.free_spot[0] = std::pair{ monster.ai_state2, monster.ai_state3 };   // keep 1: the point, in a room
         }
     }
-    // Leap (do 77): a free spot past the target (twice it less itself,
-    // FUN_0064e7b0 at its size, 0x3c01) in a clear line (0xc01).
+    // Leap (srvdofunc 77 / 78): FUN_005fd470 (0x5fd6e9..0x5fd7a9) checks the
+    // exact unshifted landing 2*target - self (FUN_0064e7b0 non-town room,
+    // FUN_0064d910 pattern under 0x3c01, FUN_00645910 line under 0xc01).
     void sand_leaper() {
-        const auto landing = free_spot_near(level, crowd, &unit, 2 * target_x - x, 2 * target_y - y, unit.shape.size, 0x3c01);
-        input.usable = landing && !d2d::rules::sight_blocked(x, y, 0, landing->first, landing->second, 0, [this](int at_x, int at_y) { return wallc01(at_x, at_y); });
+        input.usable = spot_and_line_usable(2 * target_x - x, 2 * target_y - y);
     }
     // Search type 0 with a think (Coldworm's, MonAI 66): no target looked for,
     // the think runs anyway; it reads none, so any live foe stands in.
