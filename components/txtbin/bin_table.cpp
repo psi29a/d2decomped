@@ -85,7 +85,79 @@ std::string calc_text(const Sources& sources, std::string_view buffer, std::uint
     return text;
 }
 
-std::string cell(const Column& column, std::span<const std::byte> record, std::size_t row, const Sources& sources, bool is_signed) {
+// The keys of a link by owner, the row's key or "" (a row of none, or past the list).
+std::string key_or_none(const Keys& keys, std::string_view owner, std::uint32_t row) {
+    const auto found = keys.find(std::string(owner));
+    if (found == keys.end() || row >= found->second.size()) return {};
+    return found->second[row];
+}
+
+bool same_key(std::string_view left, std::string_view right) {
+    left = left.substr(0, 31);
+    right = right.substr(0, 31);
+    return same_name(left, right);
+}
+
+// A type 0x16 / 0x17 / FUN_006336a0 column read back (table-loaders.md "Reading a .bin back"), spelt as
+// `txt` where that reads to the same.
+std::string function_cell(const Column& column, std::span<const std::byte> record, const Sources& sources, std::optional<std::string_view> txt) {
+    const std::string_view link = column.link;
+    const Keys& keys = sources.keys;
+    if (link == "fn:6117b0") {                             // FUN_006117b0: a string key's id, 0x1506 when none
+        const auto id = std::uint16_t(field(record, column.offset, 2));
+        if (txt && sources.string_id) {
+            const auto found = txt->empty() ? std::nullopt : sources.string_id(*txt);
+            const std::uint16_t read = found && *found != 0 ? *found : 0x1506;   // FUN_00524d30's 0 (none, or empty) is 0x1506
+            if (read == id) return std::string(*txt);
+        }
+        if (!sources.string_key || (id == 0x1506 && txt && txt->empty())) return {};
+        return sources.string_key(id).value_or(std::string{});   // 0x1506 too: the string game.exe shows
+    }
+    if (link == "fn:6336a0") {                             // FUN_006336a0: a number, else a skill, montype or state row
+        const auto value = std::int32_t(field(record, column.offset, 4));
+        if (txt && !txt->empty() && !(txt->front() == '-' || ((*txt)[0] >= '0' && (*txt)[0] <= '9')))
+            for (const char* owner : { "skills:skill", "montype:type", "states:state" }) {
+                const auto found = keys.find(owner);
+                if (found == keys.end()) continue;
+                const auto at_row = std::ranges::find_if(found->second, [&](const std::string& key) { return same_key(key, *txt); });
+                if (at_row != found->second.end()) {
+                    if (at_row - found->second.begin() == value) return std::string(*txt);
+                    break;
+                }
+            }
+        if (txt && txt->empty() && value == 0) return {};
+        return std::to_string(value);
+    }
+    const std::uint32_t slot = column.offset;              // a 0x17 function's column number
+    if (link == "fn:651150") {                             // FUN_00651150: Sk<n>mode, a monmode code or a monseq name
+        if (std::int16_t(field(record, 0x170 + 2u * slot, 2)) < 0) return txt ? std::string(*txt) : std::string{};   // no skill: not read
+        const auto mode = std::uint8_t(field(record, 0x180 + slot, 1));
+        std::string text = mode == 0xe ? key_or_none(keys, "monseq:sequence", field(record, 0x188 + 2u * slot, 2)) : key_or_none(keys, "monmode:code", mode);
+        return txt && same_key(*txt, text) ? std::string(*txt) : text;
+    }
+    if (link == "fn:657010") {                             // d2d_monstats2_components: up to 12 compcode codes, comma-separated
+        const auto count = std::uint8_t(field(record, 0x15 + slot, 1));
+        std::string text;
+        for (std::uint32_t index = 0; index < count && index < 12; ++index) {
+            if (index) text += ',';
+            text += key_or_none(keys, "compcode:code", std::uint8_t(field(record, 0x26 + 12u * slot + index, 1)));
+        }
+        return text;
+    }
+    if (link == "fn:659990") {                             // FUN_00659990: Place, a superunique (2), monstats (1) or monplace (0) row
+        const auto kind = std::uint8_t(field(record, 1, 1));
+        const auto row = std::uint32_t(field(record, 2, 2));
+        std::string text = key_or_none(keys, kind == 2 ? "superuniques:Superunique" : kind == 1 ? "monstats:Id" : "monplace:code", row);
+        if (txt && (same_key(*txt, text) || (txt->empty() && kind == 0 && row == 0))) return std::string(*txt);
+        return text;
+    }
+    return {};                                             // CubeMain's inputs and outputs: not read back yet
+}
+
+std::string cell(const Column& column, std::span<const std::byte> record, std::size_t row, const Sources& sources, bool is_signed,
+                 std::optional<std::string_view> txt) {
+    if (column.type == 0x16 || column.type == 0x17 || (column.type == 0x19 && std::string_view(column.link).starts_with("fn:")))
+        return function_cell(column, record, sources, txt);
     const Keys& keys = sources.keys;
     if (key_type(column.type)) {
         if (column.type == 0xa) return code_text(field(record, column.offset, 4));
@@ -122,10 +194,9 @@ std::string cell(const Column& column, std::span<const std::byte> record, std::s
         }
         case 0x19: {
             const std::string_view link = column.link;
-            if (link.starts_with("calc:")) return calc_text(sources, link.substr(5), field(record, column.offset, 4));
-            return {};
+            return calc_text(sources, link.substr(5), field(record, column.offset, 4));
         }
-        default: return {};                     // 0x16, 0x17: not read back yet
+        default: return {};
     }
 }
 
@@ -247,7 +318,8 @@ txt::Table read(std::span<const std::byte> bin, const Table& spec, const txt::Ta
         cells.reserve(header.size());
         for (std::size_t column = 0; column < header.size(); ++column) {
             if (by_header[column]) {
-                auto text = cell(*by_header[column], record, row, sources, is_signed[column]);
+                const auto txt_cell = in_txt ? std::optional<std::string_view>(in_game_order.get(row, std::optional<std::size_t>(column))) : std::nullopt;
+                auto text = cell(*by_header[column], record, row, sources, is_signed[column], txt_cell);
                 if (in_txt) text = spelt_as(std::move(text), *by_header[column], record, in_game_order.get(row, std::optional<std::size_t>(column)));
                 cells.push_back(std::move(text));
             }

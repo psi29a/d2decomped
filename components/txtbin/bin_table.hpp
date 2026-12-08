@@ -7,6 +7,8 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <functional>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -58,6 +60,10 @@ using Keys = std::unordered_map<std::string, std::vector<std::string>>;
 struct Sources {
     Keys keys;
     std::unordered_map<std::string, std::vector<std::byte>> code;
+    // The string tables: a key's id as FUN_00524d30 finds it (patchstring + 10000, expansionstring +
+    // 20000, string; none: not found), and an id's key.
+    std::function<std::optional<std::uint16_t>(std::string_view)> string_id;
+    std::function<std::optional<std::string>(std::uint16_t)> string_key;
 };
 
 // `bin` read back over `in_game_order`, its .txt (game_order): the columns game.exe's list reads come from

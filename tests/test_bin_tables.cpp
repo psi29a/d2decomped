@@ -53,6 +53,13 @@ std::string_view trimmed(std::string_view text) {
 bool same(std::string_view from_bin, std::string_view from_txt, bool bit) {
     from_bin = trimmed(from_bin);
     from_txt = trimmed(from_txt);
+    const auto unquoted = [](std::string_view text) {                    // quoted lists (MonStats2, TreasureClassEx)
+        if (text.size() >= 2 && text.front() == '"' && text.back() == '"') text = text.substr(1, text.size() - 2);
+        return text;
+    };
+    from_bin = unquoted(from_bin);
+    from_txt = unquoted(from_txt);
+    if (from_txt.ends_with(',') && !from_bin.ends_with(',')) from_txt.remove_suffix(1);   // a list's empty last item ends it (d2d_monstats2_components)
     if (from_bin.size() == from_txt.size()
         && std::equal(from_bin.begin(), from_bin.end(), from_txt.begin(), [](char one, char other) { return std::tolower((unsigned char)one) == std::tolower((unsigned char)other); }))
         return true;
@@ -123,6 +130,15 @@ int main() try {
             keys.emplace(std::string(link), d2d::txtbin::link_rows(std::move(rows), d2d::txtbin::named_link(link)));
         }
     keys.emplace("list:range", std::vector<std::string>{ "none", "h2h", "rng", "both", "loc" });
+    // The function columns' own lookups (FUN_00651150, FUN_00659990, FUN_006336a0).
+    for (const std::string_view owner : { "monplace:code", "monmode:code", "monseq:sequence", "superuniques:Superunique", "montype:type", "states:state", "skills:skill" }) {
+        if (keys.contains(std::string(owner))) continue;
+        const auto colon = owner.find(':');
+        const auto txt = mpqs.try_read(excel(owner.substr(0, colon), "txt"));
+        assert(txt);
+        keys.emplace(std::string(owner), d2d::txtbin::link_rows(d2d::txtbin::keys_from(d2d::txtbin::game_order(*txt, std::string(owner.substr(0, colon))), owner.substr(colon + 1)),
+                                                                  d2d::txtbin::named_link(owner)));
+    }
     {   // The treasure classes: the auto classes of the ItemTypes rows with TreasureClass, then treasureclassex's own names.
         const auto types = d2d::txtbin::game_order(*mpqs.try_read(excel("itemtypes", "txt")), "itemtypes");
         std::vector<std::string> auto_types;
@@ -139,6 +155,16 @@ int main() try {
     // The calcs, compiled as d2d's loader compiles them (the .bin's as their bytes).
     const auto game_data = d2d::game::load_game_data(data_dir, patch ? fs::path(patch) : fs::path{}, 0x1234);
     assert(game_data);
+    sources.string_id = [&](std::string_view key) -> std::optional<std::uint16_t> {   // FUN_00524d30's order
+        if (const auto id = game_data->patch_strings.id(key)) return std::uint16_t(*id + 10000);
+        if (const auto id = game_data->exp_strings.id(key)) return std::uint16_t(*id + 20000);
+        return game_data->strings.id(key);
+    };
+    sources.string_key = [&](std::uint16_t id) -> std::optional<std::string> {
+        const auto& table = id >= 20000 ? game_data->exp_strings : id >= 10000 ? game_data->patch_strings : game_data->strings;
+        const auto key = table.key(std::uint16_t(id >= 20000 ? id - 20000 : id >= 10000 ? id - 10000 : id));
+        return key ? std::optional<std::string>(std::string(*key)) : std::nullopt;
+    };
     d2d::rules::CalcNames item_names;
     item_names.stats = game_data->skills.names.stats;
     item_names.items = true;
@@ -160,7 +186,7 @@ int main() try {
             if (column.type == 0x1a) bits.insert(lower);
             const std::string_view link = column.link;
             if (column.type == 0x19 && link.starts_with("calc:")) (link == "calc:itemscode" ? item_calcs : calcs).insert(lower);
-            else if (column.type == 0x16 || column.type == 0x17 || column.type == 0x19) skipped.insert(lower);
+            else if (link == "fn:669080" || link == "fn:6690b0") skipped.insert(lower);   // CubeMain: not read back yet
         }
         for (std::size_t column = 0; column < txt.columns().size(); ++column) {
             std::string name = txt.columns()[column];
@@ -211,6 +237,7 @@ int main() try {
         { "misc tmogmax", 3 }, { "misc tmogmin", 3 }, { "skills scroll", 1 },           // a blank read as a number
         { "missiles pclthitfunc", 1 }, { "missiles psrvhitfunc", 1 },                   // "*16", "*12" read as numbers
         { "monequip monster", 1 },                                                      // "*end*  do not remove": no monster
+        { "monstats namestr", 1 },                                                      // row 707's Lilith: the .bin holds 0x1506, FUN_006117b0's none
         { "objects token", 1 },                                                         // "NU0" in a string of 3
         { "uniqueitems prop10", 1 }, { "uniqueitems prop6", 4 }, { "uniqueitems prop7", 2 },
         { "uniqueitems prop8", 4 }, { "uniqueitems prop9", 2 },                         // "*enr" and the like: no property
