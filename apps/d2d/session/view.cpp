@@ -191,6 +191,7 @@ void view_units(const Scene& scene, const View& view, float camera_x, float came
         if (unit.sprite) unit.sprite_file = scene.rules.item_info.at(ground_item.item.code).flippy;
         unit.cmap = scene.item_map(ground_item.item, false);   // FUN_00471ec0: the character's colours
         unit.rgb = ground_item.rgb;
+        unit.pick_rank = -4;                                   // an item (0x711f98)
         out.push_back(std::move(unit));
     }
     for (const auto& fire : view.fires) out.push_back({ fire.x, fire.y, &scene.npc_anim(*fire.npc, fire.npc->mode), 0, nullptr, fire.born, -2 });
@@ -204,6 +205,7 @@ void view_units(const Scene& scene, const View& view, float camera_x, float came
     for (const auto& corpse : view.corpses) {
         const auto& anim = scene.composite(cls, kModeDT, corpse.gfx);
         out.push_back({ corpse.x, corpse.y, &anim, corpse.dir, corpse_name, now_ms - (anim.length_ms() - 1), -3000 - corpse.which });
+        out.back().pick_rank = 1;                              // a dead player (FUN_00464820)
     }
     // Town portals: opening (OP, FrameCnt1 15 at FrameDelta 200/256 a tick:
     // 768 ms), then ON; named by where they lead (-2000 - which). Tristram
@@ -215,6 +217,7 @@ void view_units(const Scene& scene, const View& view, float camera_x, float came
         out.push_back({ portal.x, portal.y, &scene.npc_anim(portal_look(scene, portal.which), mode), 0, destination ? &destination->name : nullptr,
                         mode_ms, -2000 - portal.which });
         out.back().shadow = false;
+        out.back().pick_rank = -6;                             // an object
     }
     // A merc's attack or cast at its own rate (UnitState::rate_pct); struck, knocked back or dying it plays another.
     const auto play_rate = [](Unit& drawn, const UnitState& unit, std::string_view mode) {
@@ -260,7 +263,7 @@ void view_units(const Scene& scene, const View& view, float camera_x, float came
         if (other.mode < 0 && !other.ghost && (mode == kModeWL || mode == kModeRN || mode == kModeTW))
             if (const auto& walk_anim = *out.back().anim; walk_anim.speed || walk_anim.cof_speed)
                 out.back().rate = float(d2d::rules::moving_anim_rate(mode == kModeRN, other.walk_percent)) / float(walk_anim.speed ? walk_anim.speed : walk_anim.cof_speed);
-        if (other.ghost) { out.back().spirit = true; out.back().shadow = false; }   // local co-op's dead, walking along
+        if (other.ghost) { out.back().spirit = true; out.back().shadow = false; out.back().pick_rank = 1; }   // local co-op's dead, walking along
         dress(scene, out.back(), -2 - int(other.id & 0xffffff), other.states, clk);
         flash(scene, out.back(), other.one_shots);
     }
@@ -675,8 +678,8 @@ auto ClientSession::warp_under_cursor(int hover_x, int hover_y, float view_x, fl
     const auto subtile = [](float cells) { return int(std::floor(cells * 5)); };
     // A point's screen spot: its subtile's corner, 16 / 8 pixels a subtile (FUN_00643260), round the camera.
     const auto screen = [&](int sub_x, int sub_y) {
-        const float dx = float(sub_x) / 5 - view_x, dy = float(sub_y) / 5 - view_y;
-        return std::array<int, 2>{ half + int(std::lround((dx - dy) * (kIsoW / 2))), kViewY + int(std::lround((dx + dy) * (kIsoH / 2))) };
+        const auto spot = subtile_screen(sub_x, sub_y, view_x, view_y);
+        return std::array<int, 2>{ half + spot[0], kViewY + spot[1] };
     };
     const int player_x = subtile(view.player.x), player_y = subtile(view.player.y);
     const auto player_at = screen(player_x, player_y);
@@ -689,6 +692,9 @@ auto ClientSession::warp_under_cursor(int hover_x, int hover_y, float view_x, fl
         if (label.warp >= 0 && apart >= best) continue;
         best = apart;
         label.warp = int(index);
+        label.apart = apart;
+        label.sub = { subtile(warp.unit_x), subtile(warp.unit_y) };
+        label.player_sub = { player_x, player_y };
         const auto spot = d2d::rules::warp_label_spot(unit_at[0], unit_at[1], warp.select);
         label.x = spot[0];
         label.y = spot[1];

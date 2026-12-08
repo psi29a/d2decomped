@@ -962,7 +962,7 @@ void add_object(const GameData& game_data, const d2d::txt::Table& objects, const
     npc.object_id = oid;
     npc.name_offset = std::atoi(std::string(objects.get(row, "NameOffset")).c_str());
     npc.automap = std::atoi(std::string(objects.get(row, "AutoMap")).c_str());
-    npc.door = objects.get(row, "IsDoor") == "1"; npc.monster_ok = objects.get(row, "MonsterOK") == "1";
+    npc.door = objects.get(row, "IsDoor") == "1"; npc.orientation = std::atoi(std::string(objects.get(row, "Orientation")).c_str()); npc.monster_ok = objects.get(row, "MonsterOK") == "1";
     {                                                     // FUN_006209d0
         const bool blocks_vis = objects.get(row, "BlocksVis") == "1", block_missile = objects.get(row, "BlockMissile") == "1";
         const int subclass = std::atoi(std::string(objects.get(row, "SubClass")).c_str());

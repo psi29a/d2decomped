@@ -28,6 +28,7 @@
 #include <text_units.hpp>
 #include <vendor.hpp>
 #include <warp_fade.hpp>
+#include <warp_label.hpp>
 #include <wear.hpp>
 #include <weather.hpp>
 
@@ -235,6 +236,12 @@ void render_ingame(std::vector<std::uint8_t>& framebuffer,
             if (state) units.back().says = state->says;
             units.back().id = i < npc_ids.size() && npc_ids[i] != 0 ? npc_ids[i] : npc.unit_id;
             units.back().object = npc.root == "objects";
+            if (units.back().object) {
+                units.back().pick_rank = -6;
+                units.back().door = npc.door;
+                units.back().door_open = game::mode_index(object_mode) != 0;   // unit +0x10
+                units.back().door_on_y = npc.orientation == 1;
+            }
             units.back().hold = holds(npc, state);
             frames_of(npc, state, units.back());
             units.back().name_offset = npc.name_offset;
@@ -260,6 +267,7 @@ void render_ingame(std::vector<std::uint8_t>& framebuffer,
                 units.push_back({ x, y, &scene.npc_anim(npc, mode), state ? state->dir : 0, &no_name, state ? state->mode_ms : 0, -3 });
                 units.back().id = npc.unit_id;
                 units.back().object = npc.root == "objects";
+                if (units.back().object) units.back().pick_rank = -6;
                 units.back().hold = holds(npc, state);
                 frames_of(npc, state, units.back());
             }
@@ -451,6 +459,35 @@ void render_ingame(std::vector<std::uint8_t>& framebuffer,
             }
             if (label_hovered) hovered = { nullptr, {} };   // the label names it: no second name
         }
+        // The cursor's warp (FUN_00454f30, unit type 5): its name, white, on the hover box (FUN_00503000: draw mode
+        // 2, text + 8 wide, rules::hover_box) kept centred at its spot, when it takes the cursor. FUN_00467ac0 weighs
+        // it against the drawn unit there (rules::warp_takes_cursor): it beats an object or item, ties a player or
+        // monster on its distance from the player. A lit Show Items label names its item (FUN_004c0810 makes it
+        // the cursor's unit itself), so no warp then.
+        if (auto* warp = hud.warp_label; warp && warp->warp >= 0 && !(!hovered.first && hovered_npc && *hovered_npc != -1)) {
+            bool takes = !hovered.first;
+            if (hovered.first) {
+                const Unit& under = *hovered.first;
+                // An object's drawn cell is half a subtile past its position (Unit::object).
+                const float shift = under.object ? 0.1f : 0.f;
+                const std::array<int, 2> under_sub{ int(std::floor((under.x - shift) * 5)), int(std::floor((under.y - shift) * 5)) };
+                const auto spot = subtile_screen(under_sub[0], under_sub[1], cam_x, cam_y);
+                const auto player = subtile_screen(warp->player_sub[0], warp->player_sub[1], cam_x, cam_y);
+                const std::int64_t apart_x = spot[0] - player[0], apart_y = spot[1] - player[1];
+                const d2d::rules::CursorUnit unit{ under.pick_rank, apart_x * apart_x + apart_y * apart_y, under.door, under.door_open, under.door_on_y,
+                                                   under_sub[0], under_sub[1] };
+                takes = d2d::rules::warp_takes_cursor(unit, warp->apart, warp->sub, warp->player_sub);
+            }
+            if (takes) {
+                hovered = { nullptr, {} };
+                if (hovered_npc) *hovered_npc = -1;          // a click there is a move onto the warp (World::warp_clicked)
+                warp->shown = true;                          // the cursor took it: its record lights, near or not
+                if (!warp->text.empty()) {
+                    const auto box = d2d::rules::hover_box(warp->x + off, warp->y, true, scene.font.measure(warp->text), scene.font.line_height(), world_w, int(kScreenHeight));
+                    name_boxes.push_back({ box, 2, {}, { 255, 255, 255 }, warp->text, box[0] + 4, box[1], false });
+                }
+            }
+        }
         // Name over whatever the cursor points at, centred above it, on a
         // box a quarter as bright (FUN_00503000: draw mode 2, text + 8 wide).
         if (hovered.first && (hovered.first->npc > -10 || hovered.first->npc <= -1000)) {   // monsters: their bar at the top
@@ -459,18 +496,6 @@ void render_ingame(std::vector<std::uint8_t>& framebuffer,
             const int width = scene.font.measure(hovered_name) + 8, top = box[1] - scene.font.line_height() - 2;
             name_boxes.push_back({ { (box[0] + box[2]) / 2 - width / 2, top, (box[0] + box[2]) / 2 - width / 2 + width, top + scene.font.line_height() + 2 }, 2, {},
                                    hovered.first->rgb, hovered_name, (box[0] + box[2]) / 2 - scene.font.measure(hovered_name) / 2, top, false });
-        }
-        // The cursor's warp (FUN_00454f30, unit type 5): its name, white, on the hover box (FUN_00503000: draw mode
-        // 2, text + 8 wide, rules::hover_box) kept centred at its spot, when no unit or label took the cursor.
-        // ponytail: game.exe's pick (FUN_00467ac0) ranks a tile 0 with players and monsters, the one nearer the
-        // player on screen winning (FUN_004673c0), over objects (-6) and items (-4); d2d's click takes the drawn
-        // unit first, so the warp names itself only when that is none.
-        if (auto* warp = hud.warp_label; warp && warp->warp >= 0 && !hovered.first && !(hovered_npc && *hovered_npc != -1)) {
-            warp->shown = true;                          // the cursor took it: its record lights, near or not
-            if (!warp->text.empty()) {
-                const auto box = d2d::rules::hover_box(warp->x + off, warp->y, true, scene.font.measure(warp->text), scene.font.line_height(), world_w, int(kScreenHeight));
-                name_boxes.push_back({ box, 2, {}, { 255, 255, 255 }, warp->text, box[0] + 4, box[1], false });
-            }
         }
         const bool dim_automap = automap && !automap->covered && hud.touch_compact && automap->open;
         if (dim_automap && wide)

@@ -71,6 +71,7 @@ struct Npc {
     UnitShape shape;                     // an NPC's collision (MonStats / MonStats2)
     int object_id = 0;                   // an object's objects.txt Id
     bool door = false, monster_ok = false;   // objects.txt IsDoor (+0x13a), MonsterOK (+0x16d): monsters open it (FUN_005b0f50)
+    int orientation = 0;                 // objects.txt Orientation (+0x13c): 1 a door across y (FUN_00467250)
     // What an object stamps into the collision grid while its mode has
     // collision (FUN_006209d0): a door 0x806 with BlocksVis (+0x13b), else
     // 0x804 with BlockMissile (+0x1b6), else 0x400; another object 0x8000
