@@ -17,6 +17,7 @@ The **d2d** column is as in [game-frontier.md](game-frontier.md).
 | `FUN_00516570` | `float_log_ret4` | One stack word, cleaned by the callee (`ret 4`). `FLD float ptr [EBP + 0x8]` pushes the float the caller passed, `CALL 0x00687ac0` (`crt_log`) takes it from ST0 with no stack word of its own, `FSTP float ptr [EBP + 0x8]` writes the answer ST0 holds back over that same slot and pops the register stack, and `FLD float ptr [EBP + 0x8]` pushes it once more. The answer therefore leaves in ST0 and not in `EAX`, which keeps the value it went in with; the argument word is the only memory the function writes and ends up holding the answer, `PUSH EBP` / `POP EBP` keep `EBP`, no other register is written, and the `ret 4` leaves `ESP` 8 bytes above the entry `ESP`. `XrefsTo 0x516570` on 2026-12-08 lists no reference. | not compared |
 | `FUN_00516590` | `float_pow_ret8` | Two stack words, cleaned by the callee (`ret 8`). `FLD float ptr [EBP + 0x8]` and `FLD float ptr [EBP + 0xc]` push the two floats the caller passed, so ST0 is the second one and ST1 the first; `CALL 0x00687c10` (`crt_pow`) takes both from the register stack with no stack word of its own, `FSTP float ptr [EBP + 0x8]` writes the answer ST0 holds over the first slot only and pops the register stack, and `FLD float ptr [EBP + 0x8]` pushes it once more. The answer leaves in ST0 and not in `EAX`, which keeps the value it went in with; the second argument word keeps the value the caller pushed, the first ends up holding the answer, `PUSH EBP` / `POP EBP` keep `EBP`, no other register is written, and the `ret 8` leaves `ESP` 12 bytes above the entry `ESP`. `XrefsTo 0x516590` on 2026-12-08 lists no reference. | not compared |
 
+| `FUN_005165b0` | `float_log_caller_cleans` | One stack word, left for the caller (a plain `RET`). Its body is `FUN_00516570`'s up to the last two bytes: `FLD float ptr [EBP + 0x8]` pushes the float the caller passed, `CALL 0x00687ac0` (`crt_log`) takes it from ST0 with no stack word of its own, `FSTP float ptr [EBP + 0x8]` writes the answer ST0 holds back over that slot and pops the register stack, and `FLD float ptr [EBP + 0x8]` pushes it once more. The answer leaves in ST0 and not in `EAX`, which keeps the value it went in with; the argument word still ends up holding the answer but the plain `RET` leaves it on the stack for the caller to clean, so `ESP` comes back 4 bytes above the entry `ESP`, `PUSH EBP` / `POP EBP` keep `EBP` and no other register is written. `XrefsTo 0x5165b0` on 2026-12-08 lists no reference. | not compared |
 ## `FUN_00516570` (`float_log_ret4`)
 
 21 bytes, `558becd94508e845151700d95d08d945085dc20400` (`DumpBytes 0x516570
@@ -127,3 +128,38 @@ second), the snippet pops both into their cells and pushes the answer, and the
 observables and the mutants are the ones the section above describes, the mutant
 `second_word_cleared` asking for the second argument word to be zeroed here; the
 run names the counts.
+
+## `FUN_005165b0` (`float_log_caller_cleans`)
+
+19 bytes, `558becd94508e805151700d95d08d945085dc3` (`DumpBytes 0x516570
+0x5165e6 0x10`):
+
+```
+005165b0  PUSH EBP                       ; 55
+005165b1  MOV EBP,ESP                    ; 8b ec
+005165b3  FLD float ptr [EBP + 0x8]      ; d9 45 08
+005165b6  CALL 0x00687ac0                ; e8 05 15 17 00
+005165bb  FSTP float ptr [EBP + 0x8]     ; d9 5d 08
+005165be  FLD float ptr [EBP + 0x8]      ; d9 45 08
+005165c1  POP EBP                        ; 5d
+005165c2  RET                            ; c3
+```
+
+Its first 18 bytes are `FUN_00516570`'s first 18 bytes and the two end on `c3`
+instead of `c2 04 00`, which is the whole difference: the operand word stays on
+the stack, still holding the answer the call wrote over it.
+
+The oracle is the same `tools/emu/float_log_pow.py` as the section above:
+
+```
+cd tools/emu
+.venv/bin/python float_log_pow.py --exe "$D2_GAME_EXE" --count 300
+.venv/bin/python float_log_pow.py --exe "$D2_GAME_EXE" --count 1 --mutation-check
+```
+
+The hook event is `crt_log` at the return address `0x5165bb` with the one operand
+word at `[ESP + 12]`, and the observable that differs from `FUN_00516570` is
+`ESP`: the plain `RET` leaves the entry `ESP` + 4, and the mutants `esp_off_by_four`
+and `esp_off_by_eight` ask for the values a `ret 4` and a `ret 8` would leave. The
+fixed cases, the observables and the mutants are the ones the section above
+describes; the run names the counts.
