@@ -134,14 +134,12 @@ def main():
 
     rng = random.Random(args.seed)
     fixed = search_fixtures(rng)
-    if len(fixed) > args.count:
-        raise SystemExit("--count smaller than the fixed fixture count")
 
     machine = emu.Emu(str(exe))
     base = machine.alloc(96)            # 16-byte table plus slack, one allocation
 
     specs = list(fixed) + [
-        (rng.randrange(96), rng.randrange(256)) for _ in range(args.count - len(fixed))
+        (rng.randrange(96), rng.randrange(256)) for _ in range(max(0, args.count - len(fixed)))
     ]
 
     failures = 0
