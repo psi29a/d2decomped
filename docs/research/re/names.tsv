@@ -752,6 +752,7 @@ address	name	evidence
 0047a670	roster_class_check	ECX record: 0 for class 0, 1 or 6, else 1; null 1 (+0x1c)
 0047a690	roster_set_life	ECX id, DL zero-extended and stored as a dword at record +0x14 (clears +0x15..+0x17; the party life bar); verified roster_small.py
 0047aa30	game_flags_bit8	Bit 8 of the S->C 0x01 flags DAT_00712efc. Callers the join request d2d_c2s_join_request and one more (unnamed-frontier.md)
+0047aca0	ime_message_status	Reads the IME mode at DAT_007bb5dc, writes the byte 1 at DAT_007bb5e0 and the zero words at DAT_007bc850 and DAT_007bb5f8, sets DAT_007bb5f0 to 4 (mode 9) or 5 (mode 8), then record +0x18 = 1 and +0x1c = 0 and FUN_00420290 (ret 4). One stack word (ret 4); no callers.
 0047b3b0	chat_prefix_compare	EAX prefix, stack line (ret 4): -1 when shorter, else toupper on sign-extended bytes, 0 / 1 / -1; verified chat_helpers.py (chat-commands.md)
 0047b4f0	chat_line_wrap_draw	Draws a name and its message, wrapping to x 0x83 one line (0xf) down when either would pass width − 0x109 (d2d_common_glyph_top), then FUN_0047b450. Only caller the chat draw FUN_0047b720 (unnamed-frontier.md)
 0047b5c0	chat_numbered_draw	(From its calls and data:) widens text (MultiByteToWideChar) and draws lines with a %d:  prefix from DAT_007bb5f4 relative to the screen height. Only caller FUN_0047b720 (unnamed-frontier.md)
