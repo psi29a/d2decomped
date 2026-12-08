@@ -2007,7 +2007,7 @@ void serve_bin_tables(GameData& game_data) {
         const auto txt = file(excel(name, "txt"));
         if (!txt) continue;
         try {
-            served.emplace(excel(name, "txt"), d2d::txtbin::to_txt(d2d::txtbin::read(table_bins, d2d::txt::Table(*txt, true), sources, name)));
+            served.emplace(excel(name, "txt"), d2d::txtbin::to_txt(d2d::txtbin::read(table_bins, d2d::txtbin::as_written(*txt, name), sources, name)));
         } catch (const std::exception& error) {
             d2d::log::warn("{}.bin: {}; its .txt is read instead", name, error.what());
         }

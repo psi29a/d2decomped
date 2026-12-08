@@ -15,6 +15,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <utility>
 #include <vector>
 
@@ -28,10 +29,19 @@ bool same_name(std::string_view left, std::string_view right) {
     return std::ranges::equal(left, right, [](char one, char other) { return std::tolower((unsigned char)one) == std::tolower((unsigned char)other); });
 }
 
+// A field of `bytes` at `offset`; past the record's end is a column list that doesn't fit the .bin.
 std::uint32_t field(std::span<const std::byte> record, std::size_t offset, std::size_t bytes) {
+    if (offset + bytes > record.size()) throw std::runtime_error("a column past its record");
     std::uint32_t value = 0;
     std::memcpy(&value, record.data() + offset, bytes);
     return value;
+}
+
+// A string field of at most `size` bytes at `offset`, up to its NUL.
+std::string text_field(std::span<const std::byte> record, std::size_t offset, std::size_t size) {
+    if (offset >= record.size()) throw std::runtime_error("a column past its record");
+    const auto* text = reinterpret_cast<const char*>(record.data() + offset);
+    return std::string(text, strnlen(text, std::min(size, record.size() - offset)));
 }
 
 // A four-character code as the .txt spells it: the parser pads with spaces (FUN_006bd780's class 2).
@@ -218,19 +228,13 @@ std::string cell(const Column& column, std::span<const std::byte> record, std::s
     const Keys& keys = sources.keys;
     if (key_type(column.type)) {
         if (column.type == 0xa) return code_text(field(record, column.offset, 4));
-        if (column.type == 0x10) {
-            const auto* text = reinterpret_cast<const char*>(record.data() + column.offset);
-            return std::string(text, strnlen(text, column.size));
-        }
+        if (column.type == 0x10) return text_field(record, column.offset, column.size);
         if (column.type == 0x11) return key_at(keys, column.link, field(record, column.offset, 2), 2);   // the row's own link row (FUN_006bd780)
         if (column.type == 0x12) return key_at(keys, column.link, field(record, column.offset, 4), 4);
         return key_at(keys, column.link, std::uint32_t(row), 4);
     }
     switch (column.type) {
-        case 0x1: {
-            const auto* text = reinterpret_cast<const char*>(record.data() + column.offset);
-            return std::string(text, strnlen(text, column.size));
-        }
+        case 0x1: return text_field(record, column.offset, column.size);
         case 0x2: case 0x8: {
             const std::uint32_t value = field(record, column.offset, 4);
             return is_signed ? std::to_string(std::int32_t(value)) : std::to_string(value);
@@ -264,7 +268,7 @@ std::string spelt_as(std::string text, const Column& column, std::span<const std
     if (bytes == 0 || txt.empty()) return text;
     long long value = 0;
     const auto* end = txt.data() + txt.size();
-    if (std::from_chars(txt.data(), end, value).ptr != end) return text;
+    if (const auto parsed = std::from_chars(txt.data(), end, value); parsed.ec != std::errc{} || parsed.ptr != end) return text;
     const std::uint32_t stored = field(record, column.offset, bytes);
     const std::uint64_t mask = bytes == 4 ? 0xffffffffu : bytes == 2 ? 0xffffu : 0xffu;
     const long long lowest = -static_cast<long long>(mask / 2) - 1, highest = static_cast<long long>(mask);
@@ -315,8 +319,31 @@ const Table* find(std::string_view name) {
     return found == std::end(kTables) ? nullptr : &*found;
 }
 
+txt::Table as_written(std::span<const std::byte> txt, std::string file) {
+    std::string_view rest(reinterpret_cast<const char*>(txt.data()), txt.size());
+    std::vector<std::string> header;
+    std::vector<std::vector<std::string>> rows;
+    bool first = true;
+    while (!rest.empty()) {
+        const auto newline = rest.find('\n');
+        auto line = rest.substr(0, newline);
+        rest = newline == rest.npos ? std::string_view{} : rest.substr(newline + 1);
+        if (!line.empty() && line.back() == '\r') line.remove_suffix(1);
+        std::vector<std::string> cells;
+        for (std::size_t at_cell = 0;;) {
+            const auto tab = line.find('\t', at_cell);
+            cells.emplace_back(line.substr(at_cell, tab == line.npos ? line.npos : tab - at_cell));
+            if (tab == line.npos) break;
+            at_cell = tab + 1;
+        }
+        if (first) { header = std::move(cells); first = false; }
+        else rows.push_back(std::move(cells));
+    }
+    return txt::Table(std::move(header), std::move(rows), std::move(file));
+}
+
 txt::Table game_order(std::span<const std::byte> txt, std::string file) {
-    const txt::Table all(txt, true);
+    const auto all = as_written(txt, file);
     std::vector<std::vector<std::string>> rows;
     rows.reserve(all.size());
     for (std::size_t row = 0; row < all.size(); ++row) {
@@ -386,7 +413,7 @@ Sources build_sources(const ReadFile& file) {
     const auto txt = file(excel("treasureclassex", "txt"));
     if (bin && txt) {
         const Bin one{ *bin, find("treasureclassex") };
-        const auto table = read({ &one, 1 }, txt::Table(*txt, true), sources, "treasureclassex");   // throws on a .bin shorter than its rows
+        const auto table = read({ &one, 1 }, as_written(*txt, "treasureclassex"), sources, "treasureclassex");   // throws on a .bin shorter than its rows
         for (std::size_t row = 0; row < table.size(); ++row)
             if (table.get(row, std::optional<std::size_t>(0)) != "Expansion") classes.emplace_back(table.get(row, "Treasure Class"));
     }
@@ -400,7 +427,7 @@ Sources build_sources(const ReadFile& file) {
 // those of the .txt but "Expansion". A header column no list has keeps the .txt's text, as does a repeat
 // of one (FUN_006bce20 gives each field to the first column of its name, a repeat 0x7fff: Armor.txt's
 // second mindam and maxdam).
-txt::Table read(std::span<const Bin> bins, const txt::Table& as_written, const Sources& sources, std::string file) {
+txt::Table read(std::span<const Bin> bins, const txt::Table& in_file, const Sources& sources, std::string file) {
     std::size_t count = 0;
     for (const auto& bin : bins) {
         if (bin.bytes.size() < 4) throw std::runtime_error(std::string(bin.spec->name) + ".bin: no row count");
@@ -408,7 +435,7 @@ txt::Table read(std::span<const Bin> bins, const txt::Table& as_written, const S
         if ((bin.bytes.size() - 4) / bin.spec->record < rows) throw std::runtime_error(std::string(bin.spec->name) + ".bin: shorter than its rows");
         count = std::max<std::size_t>(count, rows);
     }
-    const auto& header = as_written.columns();
+    const auto& header = in_file.columns();
     struct Source { const Column* column = nullptr; const Bin* bin = nullptr; };
     std::vector<Source> by_header(header.size());
     for (std::size_t at_column = 0; at_column < header.size(); ++at_column)
@@ -421,15 +448,15 @@ txt::Table read(std::span<const Bin> bins, const txt::Table& as_written, const S
         }
     // The .txt's rows in game.exe's order (its "Expansion" rows aside), and where each sits in the .txt.
     std::vector<std::size_t> written;
-    for (std::size_t row = 0; row < as_written.size(); ++row)
-        if (as_written.get(row, std::optional<std::size_t>(0)) != "Expansion") written.push_back(row);
+    for (std::size_t row = 0; row < in_file.size(); ++row)
+        if (in_file.get(row, std::optional<std::size_t>(0)) != "Expansion") written.push_back(row);
     // A number's spelling by its column in the .txt: signed where a cell is negative, unsigned where one
     // is past the signed range; the same stored value either way.
     std::vector<bool> is_signed(header.size(), true);
     for (std::size_t column = 0; column < header.size(); ++column) {
         bool negative = false, past = false;
         for (const std::size_t row : written) {
-            const auto text = as_written.get(row, std::optional<std::size_t>(column));
+            const auto text = in_file.get(row, std::optional<std::size_t>(column));
             if (text.starts_with('-')) negative = true;
             else if (text.size() >= 10 && text > std::string_view("2147483647")) past = true;
         }
@@ -441,7 +468,7 @@ txt::Table read(std::span<const Bin> bins, const txt::Table& as_written, const S
         std::vector<std::string> cells;
         cells.reserve(header.size());
         for (std::size_t column = 0; column < header.size(); ++column) {
-            const auto txt_cell = txt_row ? std::optional<std::string_view>(as_written.get(*txt_row, std::optional<std::size_t>(column))) : std::nullopt;
+            const auto txt_cell = txt_row ? std::optional<std::string_view>(in_file.get(*txt_row, std::optional<std::size_t>(column))) : std::nullopt;
             const auto& [column_of, bin] = by_header[column];
             if (!column_of || bin_row >= field(bin->bytes, 0, 4)) { cells.emplace_back(txt_cell.value_or(std::string_view{})); continue; }
             const auto record = bin->bytes.subspan(4 + bin_row * bin->spec->record, bin->spec->record);
@@ -452,12 +479,12 @@ txt::Table read(std::span<const Bin> bins, const txt::Table& as_written, const S
         return cells;
     };
     std::vector<std::vector<std::string>> rows;
-    rows.reserve(as_written.size() + count);
+    rows.reserve(in_file.size() + count);
     std::size_t bin_row = 0;
-    for (std::size_t row = 0; row < as_written.size(); ++row) {
-        if (as_written.get(row, std::optional<std::size_t>(0)) == "Expansion") {
+    for (std::size_t row = 0; row < in_file.size(); ++row) {
+        if (in_file.get(row, std::optional<std::size_t>(0)) == "Expansion") {
             auto& cells = rows.emplace_back();
-            for (std::size_t column = 0; column < header.size(); ++column) cells.emplace_back(as_written.get(row, std::optional<std::size_t>(column)));
+            for (std::size_t column = 0; column < header.size(); ++column) cells.emplace_back(in_file.get(row, std::optional<std::size_t>(column)));
             continue;
         }
         rows.push_back(record_row(bin_row++, row));

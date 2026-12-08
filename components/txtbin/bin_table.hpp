@@ -49,8 +49,11 @@ using Keys = std::unordered_map<std::string, std::vector<std::string>>;
 // auto classes, <code>N for N = 3, 6 .. 96 for each ItemTypes row with TreasureClass (`auto_types`, in
 // its order), then each treasureclassex row's `Treasure Class` (FUN_00653f90 counts them all).
 [[nodiscard]] std::vector<std::string> treasure_class_rows(std::span<const std::string> auto_types, std::vector<std::string> classes);
-// A .txt in game.exe's row order: every data row but "Expansion" (excel.md "The splitter"), blank ones
-// kept, as the .bin's rows run.
+// A .txt as game.exe's splitter counts its rows (excel.md "The splitter"): one a line, an empty line and
+// "Expansion" too (txt::Table drops an empty line, keep_all or not).
+[[nodiscard]] txt::Table as_written(std::span<const std::byte> txt, std::string file);
+// A .txt in game.exe's row order: every data row but "Expansion", blank and empty ones kept, as the .bin's
+// rows run.
 [[nodiscard]] txt::Table game_order(std::span<const std::byte> txt, std::string file);
 // `column`'s cells of a game_order table, the keys of its rows.
 [[nodiscard]] std::vector<std::string> keys_from(const txt::Table& in_game_order, std::string_view column);
@@ -81,13 +84,13 @@ struct Bin {
 // not the .bin's).
 [[nodiscard]] std::string_view txt_name(std::string_view bin);
 
-// `as_written` (a .txt with every row, txt::Table's keep_all) with the columns game.exe's lists read
+// `in_file` (a .txt as_written) with the columns game.exe's lists read
 // taken from `bins` (the first list naming a column has it: Levels.txt's levels.bin, then leveldefs.bin):
 // a key column its own row's key, a link column the key of the row it holds, a calc "#" and its bytes
 // (rules::compile_calc takes them), a function column the text its function reads back to (the .txt's
 // own spelling where that reads the same). The .txt's other columns, a repeated column and its
 // "Expansion" rows keep its text; a row past the .txt's end is added.
-[[nodiscard]] txt::Table read(std::span<const Bin> bins, const txt::Table& as_written, const Sources& sources, std::string file);
+[[nodiscard]] txt::Table read(std::span<const Bin> bins, const txt::Table& in_file, const Sources& sources, std::string file);
 // `table` as .txt bytes: its header and rows, tab-separated, CRLF.
 [[nodiscard]] std::vector<std::byte> to_txt(const txt::Table& table);
 
