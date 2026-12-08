@@ -1,0 +1,89 @@
+# SOURCE: the log and pow float wrappers — game.exe 1.14d
+
+Rows of `build/gaps/functions.tsv` that were `untouched` on 2026-12-08, read from
+the local disassembly of game.exe 1.14d (SHA-256
+`631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf`): `Disasm`
+over each function's own range and `DumpBytes 0x516570 0x5165e6 0x10` for their
+bytes (`grep -nE '^005165' build/gaps/functions.tsv` lists the rows of that span).
+The wrappers take their operands as 32-bit floats on the stack, call one of the
+two CRT math functions `crt_log` (names.tsv 00687ac0, one operand) and `crt_pow`
+(names.tsv 00687c10, two operands), and hand the answer back in ST0. In each of
+them the `FSTP` writes that answer over the first argument word and the closing
+`FLD` pushes it once more, so the argument word comes back holding the answer.
+The **d2d** column is as in [game-frontier.md](game-frontier.md).
+
+| Address | Name | Reading | d2d |
+|---|---|---|---|
+| `FUN_00516570` | `float_log_ret4` | One stack word, cleaned by the callee (`ret 4`). `FLD float ptr [EBP + 0x8]` pushes the float the caller passed, `CALL 0x00687ac0` (`crt_log`) takes it from ST0 with no stack word of its own, `FSTP float ptr [EBP + 0x8]` writes the answer ST0 holds back over that same slot and pops the register stack, and `FLD float ptr [EBP + 0x8]` pushes it once more. The answer therefore leaves in ST0 and not in `EAX`, which keeps the value it went in with; the argument word is the only memory the function writes and ends up holding the answer, `PUSH EBP` / `POP EBP` keep `EBP`, no other register is written, and the `ret 4` leaves `ESP` 8 bytes above the entry `ESP`. `XrefsTo 0x516570` on 2026-12-08 lists no reference. | not compared |
+
+## `FUN_00516570` (`float_log_ret4`)
+
+21 bytes, `558becd94508e845151700d95d08d945085dc20400` (`DumpBytes 0x516570
+0x5165e6 0x10`):
+
+```
+00516570  PUSH EBP                       ; 55
+00516571  MOV EBP,ESP                    ; 8b ec
+00516573  FLD float ptr [EBP + 0x8]      ; d9 45 08
+00516576  CALL 0x00687ac0                ; e8 45 15 17 00
+0051657b  FSTP float ptr [EBP + 0x8]     ; d9 5d 08
+0051657e  FLD float ptr [EBP + 0x8]      ; d9 45 08
+00516581  POP EBP                        ; 5d
+00516582  RET 0x4                        ; c2 04 00
+```
+
+`EBP` is `ESP` after the first push, so `[EBP + 8]` is the first stack word, the
+one above the return address, and `FLD` puts it on the register stack where
+`crt_log` looks for its operand. The `FSTP` over that slot is the compiler
+reusing the parameter as a local: the word the caller pushed comes back holding
+the value the callee answered with, which is also what the closing `FLD` reads.
+
+The oracle is `tools/emu/float_log_pow.py`, the shared oracle of this family. It
+runs game.exe's own code and hooks the two CRT math functions, because their
+bodies are outside this family:
+
+```
+cd tools/emu
+.venv/bin/python float_log_pow.py --exe "$D2_GAME_EXE" --count 300
+.venv/bin/python float_log_pow.py --exe "$D2_GAME_EXE" --count 1 --mutation-check
+```
+
+Both `crt_log` and `crt_pow` are hooked so the run shows which of them a function
+called, and each answers a fresh random value per case carried in the case, the
+two values differing. A hook reads the call site (the return word at `[ESP]`) and
+the operand words (`[ESP + 12]`, and `[ESP + 16]` for the two-operand callee)
+from the emulated stack, saves the return word in a cell and points the stub at a
+heap snippet; that snippet pushes the saved word back where the `CALL` left it,
+pops as many register-stack entries as this callee takes operands into cells,
+pushes the case's answer and jumps to the address this function's `CALL` returns
+to. It writes no register, so the registers the case reads after the return are
+the ones the wrapper had.
+
+The observables of a case are the hook event (the callee, the return address,
+`ESP` at the call, the operand words it read and the seven registers it saw), the
+argument words after the call, the 0x40 bytes below and at the entry `ESP` (the
+word the `CALL` pushed and the saved `EBP` included), the seven registers, `ESP`,
+`EIP == emu.RET_MAGIC`, the cells the snippet popped the operands into, the
+answer cells and the snippet blocks, a heap buffer, and the x87 state after the
+call: `FNSTSW AX` gives the status word, whose TOP field is 7 for the one entry
+the call leaves, and `FSTP dword [EBP]` with `EBP` a cell puts ST0 in it and pops
+that entry, so the next case starts on the stack it was entered with. The fixed
+cases take their operand words, operands and answers from the boundary patterns —
++-0, the smallest subnormal, the smallest normal, 1.0 and -1.0, 2.0, the largest
+finite, the infinities, a quiet NaN, a signalling NaN and the word edges — with
+the second operand, the two answers and the registers taken at fixed offsets so
+that no case has an operand equal to its answer, and the random cases draw any
+dword and take a boundary pattern now and then; the run names the count of fixed
+cases. The round trip through the 80-bit register keeps the payload of those
+patterns, which is why the answer bits come back unchanged.
+`--mutation-check` prints one `caught` line per defect it plants in the model:
+the event (`call_site_off_by_one`, `event_esp_delta_zero`, `event_eax_is_answer`,
+`event_ebp_is_incoming`, `event_argument_is_zero`, `event_callee_is_other`), the
+store (`slot_keeps_argument`, `slot_is_zero`, `slot_is_second_argument`,
+`store_at_next_word`, `second_word_cleared`, `above_caller_written`), the x87
+answer (`st0_is_argument`, `st0_is_zero`, `status_empty`, `fstp_not_popping`,
+`answer_is_other_callee`), the pops (`pops_keep_sentinel`, `pops_are_answers`),
+the registers (`eax_is_answer`, `ecx_is_zero`, `ebx_is_zero`, `edx_is_zero`,
+`esi_not_kept`, `edi_not_kept`, `ebp_not_kept`), the frame (`saved_ebp_missing`,
+`below_written`, `heap_written`, `cell_written`, `snip_written`) and the `ESP`
+(`esp_off_by_four`, `esp_off_by_eight`); the run names the count.
