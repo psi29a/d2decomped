@@ -85,6 +85,17 @@ public:
         return std::nullopt;
     }
 
+    // The `Index` of the first entry with that key.
+    [[nodiscard]] std::optional<std::uint16_t> id(std::string_view key) const {
+        if (auto found = id_by_key_.find(std::string(key)); found != id_by_key_.end()) return found->second;
+        return std::nullopt;
+    }
+    // The key of the entry with that `Index` (a .bin's string id read back).
+    [[nodiscard]] std::optional<std::string_view> key(std::uint16_t id) const {
+        if (auto found = key_by_id_.find(id); found != key_by_id_.end()) return std::string_view(found->second);
+        return std::nullopt;
+    }
+
     [[nodiscard]] std::size_t size() const noexcept { return entries_.size(); }
     [[nodiscard]] bool empty() const noexcept { return entries_.empty(); }
 
@@ -141,12 +152,16 @@ private:
             // Stash the value under it too so callers can look up by either.
             const auto id = rd16(node + 0x01);
             entries_.emplace(std::string(keyp, keyLen), value);
+            key_by_id_.emplace(id, std::string(keyp, keyLen));
+            id_by_key_.emplace(std::string(keyp, keyLen), id);
             by_id_.emplace(id, std::move(value));
         }
     }
 
     std::unordered_map<std::string, std::u16string>   entries_;
     std::unordered_map<std::uint16_t, std::u16string> by_id_;
+    std::unordered_map<std::uint16_t, std::string>    key_by_id_;
+    std::unordered_map<std::string, std::uint16_t>    id_by_key_;
 };
 
 }  // namespace d2d::tbl
