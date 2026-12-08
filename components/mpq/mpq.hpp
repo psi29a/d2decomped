@@ -351,6 +351,13 @@ public:
         archives_.push_back(Archive::directory(path));
         sources_.emplace_back(path, Kind::directory);
     }
+    // Files served before every archive, by name (matched as an archive's are): the compiled tables read
+    // back as their .txt (txtbin, gamedata_load).
+    void overlay(const std::unordered_map<std::string, std::vector<std::byte>>& files) {
+        auto keyed = std::make_shared<std::unordered_map<std::string, std::vector<std::byte>>>();
+        for (const auto& [name, bytes] : files) keyed->emplace(Archive::key(name), bytes);
+        overlay_ = std::move(keyed);
+    }
     // The same archives opened again: handles for another thread
     // (StormLib's aren't shared across threads).
     [[nodiscard]] Stack reopen() const {
@@ -360,6 +367,7 @@ public:
             else if (kind == Kind::directory) copy.push_directory(path);
             else copy.push(path);
         }
+        copy.overlay_ = overlay_;
         return copy;
     }
 
@@ -367,6 +375,7 @@ public:
     [[nodiscard]] std::size_t size() const noexcept { return archives_.size(); }
 
     [[nodiscard]] bool contains(std::string_view name) const {
+        if (overlay_ && overlay_->contains(Archive::key(name))) return true;
         for (const auto& archive : archives_) if (archive.contains(name)) return true;
         return false;
     }
@@ -386,6 +395,8 @@ public:
     // from then on is missing: no retry each time a sound or frame wants it.
     [[nodiscard]] std::optional<std::vector<std::byte>>
     try_read(std::string_view name, bool strict_installer = false) const {
+        if (overlay_)
+            if (const auto found = overlay_->find(Archive::key(name)); found != overlay_->end()) return found->second;
         if (failed_.contains(Archive::key(name))) return std::nullopt;
         try {
             return find(name, strict_installer);
@@ -437,6 +448,7 @@ private:
     enum class Kind { mpq, installer, directory };
     std::vector<Archive> archives_;
     std::vector<std::pair<std::filesystem::path, Kind>> sources_;   // what was pushed
+    std::shared_ptr<const std::unordered_map<std::string, std::vector<std::byte>>> overlay_;   // overlay()
     // Keys of files that failed to read. Mutable from const reads: a Stack
     // is one thread's, like its StormLib handles (reopen for another).
     mutable std::unordered_set<std::string> failed_;
