@@ -1410,6 +1410,7 @@ address	name	evidence
 00513b60	sound_get_88176c	Returns DAT_0088176c. Callers FUN_004dfc20, FUN_004e0050 (src-frontier.md)
 00513b70	sound_get_881770	Returns DAT_00881770. Callers FUN_004df630, FUN_004dfc20, FUN_004e0050 (src-frontier.md)
 00513b90	sound_3d_mode	Returns DAT_00881774 (1 and 2 pick the 3D paths in sample_set_pan / sample_set_far). Callers FUN_005157b0, the mix FUN_00515890 (src-frontier.md)
+00513bc0	sound_3d_flag_set	The mode in ECX: no object at DAT_008816d8 returns 0; the mode 1 arm calls [vtable + 0x10] with the record 0x6de480, the kind 2 and +0.0, the other arm with 0x6de460, the kind 2 and the word 0xffffd8f0, then the kind 3 with the same slot; a result that is not negative stores 1 at DAT_00881778 (what FUN_00513ba0 returns) and returns 1. Only caller FUN_005140d0 (src-frontier.md)
 00514060	shutdown_881764	DAT_00881764 = 0; FUN_00515ce0, FUN_005147b0, FUN_00515120, FUN_00513af0; releases the objects DAT_00881748 and DAT_00881768 (vtable +8) and clears them; deletes the ... (frontier-ring.md)
 00514710	frontend_track_path	ESI track: with the two list lengths equal, the LoD list's path (0x72f8b8) when the expansion flag is set, else the classic list's (0x72f878). Only caller FUN_00514990 (src-frontier.md)
 00514840	music_playing	With music on (DAT_00881794): 1 when the music sample has an open stream (sample_streaming). Callers FUN_0044efa0, FUN_00516250 (src-frontier.md)
