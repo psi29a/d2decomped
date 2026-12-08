@@ -175,14 +175,17 @@ struct Act5Ai : ThinkCtx {
     }
     void right_arrow() { arrow(target_x - x); }
     void left_arrow() { arrow(target_y - y); }
-    // The desert turret's lines (FUN_005fd470 skill 0xcb: FUN_00645910 from
-    // it, mask 0x805, no size) to each step's point and to the target.
+    // The desert turret's lines (FUN_005e0980 at 0x5e0b99 / 0x5e0bcd ->
+    // FUN_005fd470 skill 0xcb, 0x5fd66b..0x5fd6d8): non-town near room (FUN_00463740,
+    // !FUN_0061ab00) and clear line (FUN_00645910, mask 0x805) to each step
+    // and to the target.
     void desert_turret() {
+        auto wall = [this](int at_x, int at_y) { return wall805(at_x, at_y); };
         for (std::size_t step = 0; step < input.ray_clear.size(); ++step) {
             const auto& [step_x, step_y] = d2d::rules::kTurretStep[step];
-            input.ray_clear[step] = !d2d::rules::sight_blocked(x, y, 0, x + step_x * input.aip[4], y + step_y * input.aip[4], 0, [this](int at_x, int at_y) { return wall805(at_x, at_y); });
+            input.ray_clear[step] = line_usable(x + step_x * input.aip[4], y + step_y * input.aip[4], wall);
         }
-        input.usable = !d2d::rules::sight_blocked(x, y, 0, target_x, target_y, 0, [this](int at_x, int at_y) { return wall805(at_x, at_y); });
+        input.usable = line_usable(target_x, target_y, wall);
     }
     // A minion under Cry Help (AI command 1, FUN_0058f730): the unit it's sent
     // at, while that lives, is its target (the Minion think, command kind 1).

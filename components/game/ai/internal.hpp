@@ -12,6 +12,7 @@
 #include "gamedata.hpp"
 #include "level.hpp"
 
+#include <level_ids.hpp>
 #include <monsters.hpp>
 #include <montypes.hpp>
 #include <rules.hpp>
@@ -122,9 +123,30 @@ struct ThinkCtx {
         place.mask = 0x3c01;
         input.usable = !level.unit_blocked(body.x, body.y, place) && !crowd.at(body.x, body.y, &body);
     }
-    // Charge (do 67): a clear line to the target (FUN_00645910, 0xc01).
+    // Destination room reachable from caster's room and not in town (FUN_00463740, FUN_0061ab00).
+    [[nodiscard]] bool dest_in_near_non_town(int dest_x, int dest_y) const {
+        const int from_room = room_of(level, unit.x, unit.y);
+        if (from_room < 0) return false;
+        const auto holder = near_room_holder(game_data, level, std::size_t(from_room), dest_x, dest_y, spawning);
+        return holder && !d2d::rules::level_ids::is_town(holder->level->id);
+    }
+    // Clear line to destination in a non-town near room (FUN_005fd470: FUN_00463740, !FUN_0061ab00, FUN_00645910).
+    template <class Wall>
+    [[nodiscard]] bool line_usable(int dest_x, int dest_y, Wall&& wall) const {
+        return dest_in_near_non_town(dest_x, dest_y) && !d2d::rules::sight_blocked(x, y, 0, dest_x, dest_y, 0, wall);
+    }
+    // Exact spot open to caster's collision pattern (FUN_0064d910 mask 0x3c01) and clear 0xc01 line
+    // in a non-town near room (FUN_005fd470: MonTeleport 0xb8, Leap srvdofunc 77/78).
+    [[nodiscard]] bool spot_and_line_usable(int dest_x, int dest_y) const {
+        if (!line_usable(dest_x, dest_y, [this](int at_x, int at_y) { return wallc01(at_x, at_y); })) return false;
+        const float cell_x = (float(dest_x) + 0.5f) / 5, cell_y = (float(dest_y) + 0.5f) / 5;
+        UnitShape place = unit.shape;
+        place.mask = 0x3c01;
+        return !level.unit_blocked(cell_x, cell_y, place) && !crowd.at(cell_x, cell_y, place, &unit);
+    }
+    // Charge (do 67): non-town near room and clear line to the target (FUN_00645910, 0xc01).
     void charge_line() {
-        input.usable = !d2d::rules::sight_blocked(x, y, 0, target_x, target_y, 0, [this](int at_x, int at_y) { return wallc01(at_x, at_y); });
+        input.usable = line_usable(target_x, target_y, [this](int at_x, int at_y) { return wallc01(at_x, at_y); });
     }
     // A nest's init (the crow nests, gargoyle traps, sarcophagi), taken at its first think: the frame.
     void nest() {

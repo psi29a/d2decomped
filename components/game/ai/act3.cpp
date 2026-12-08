@@ -86,7 +86,12 @@ struct Act3Ai : ThinkCtx {
         }
         input.aid = aid >= 0;
     }
-    void zakarum_priest() { heal_search(true); }
+    void zakarum_priest() {
+        heal_search(true);
+        // MonTeleport (skill 0xb8): FUN_005f72d0 (0x5f7380..0x5f73c2) -> FUN_005fd470 (0x5fd569..0x5fd5fa).
+        const int shift = input.in_melee ? 2 : 0;
+        input.usable = spot_and_line_usable(target_x + ((target_x - x) << shift), target_y + ((target_y - y) << shift));
+    }
     void high_priest() { heal_search(false); }
     // The wisps (FUN_0065a950 / FUN_0065ac70, radius 0x20): its room alone
     // when the square 32 round it lies inside it (FUN_0065a6b0), else its
