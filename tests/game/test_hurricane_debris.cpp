@@ -167,6 +167,19 @@ int main() try {
         assert(unit.client_seed.low == kept.low && unit.client_seed.high == kept.high);
         std::printf("a new act makes the client player's seed anew, a level of the same act keeps it\n");
     }
+    // Split levels (a player going alone, World::go_alone): the same.
+    {
+        Rig rig(*data, d2d::rules::level_ids::kBloodMoor);
+        rig.world->split_levels = true;
+        auto& unit = rig.world->actor->player;
+        unit.client_seed = d2d::rules::Rng{ 0x1234 };
+        const auto pinned = unit.client_seed;
+        const auto* lut = data->level(d2d::rules::level_ids::kLutGholein);
+        rig.world->arrive(lut, float(lut->start.first), float(lut->start.second), "a test");
+        rig.step();
+        assert(unit.client_seeded && (unit.client_seed.low != pinned.low || unit.client_seed.high != pinned.high));
+        std::printf("split levels: a new act makes it anew too\n");
+    }
     std::printf("OK: Hurricane's debris\n");
     return 0;
 } catch (const std::exception& error) {
