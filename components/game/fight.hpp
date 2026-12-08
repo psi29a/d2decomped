@@ -467,6 +467,7 @@ struct Fight {
     std::vector<int> told;                 // skills logged as not built yet
     // The stats as a save keeps them: the maxima without items or Battle Orders.
     [[nodiscard]] d2d::d2s::Stats own_stats() const;
+    [[nodiscard]] std::int64_t own_stat(int id) const;   // one of own_stats()'s
     [[nodiscard]] int merc_cry_stat(int stat) const;
     void merc_buff_events(Foe& foe, std::uint32_t now_ms);
     // Frozen Armor's event (2, FUN_005cac50) on the monster that struck its wearer: `length` the wearer's calc1, its cold pierce.

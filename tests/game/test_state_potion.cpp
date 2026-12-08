@@ -125,6 +125,22 @@ int main() try {
     assert(hero.potion_states.size() == 1 && hero.potion_states[0].stats == five);
     std::printf("OK: the calcs read the drinker without the states it ends\n");
 
+    // The own list's max life (.accr here, a skill's .base) is without the gear's share and Battle
+    // Orders' (Fight::own_stat), the whole one with them.
+    hero.potion_states.clear();
+    hero.character.stats.values[kMaxLife] = 600 << 8;
+    hero.item_max[0] = 100 << 8;
+    assert(world.fight.calc_env().base_stat(kMaxLife) == 500 << 8);
+    spell.ends = {};
+    spell.stats = { { kHitPointRegeneration, compile("stat('maxhp'.accr)/250") }, { kVelocityPercent, compile("stat('maxhp'.mod)/256") } };
+    world.fight.potion("rvx", kNow + 450 * 40);
+    const std::vector<std::pair<int, int>> own_life{ { kHitPointRegeneration, (500 << 8) / 250 }, { kVelocityPercent, 600 } };
+    assert(hero.potion_states.size() == 1 && hero.potion_states[0].stats == own_life);
+    hero.potion_states.clear();
+    hero.item_max[0] = 0;
+    hero.character.stats.values[kMaxLife] = 500 << 8;
+    std::printf("OK: .accr reads max life without the gear's share\n");
+
     // A pSpell 6 staminapot: the stamina bar blue while it lasts.
     test.data.rules.potions.emplace("svx", d2d::rules::Tables::Potion{ 0, 0, 100 });
     auto& stamina = test.data.state_spells["svx"];

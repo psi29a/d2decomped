@@ -154,8 +154,18 @@ auto Fight::monsters_cross(const Level* destination, float dx, float dy, std::sp
 auto Fight::own_stats() const -> d2d::d2s::Stats {
         using namespace d2d::d2s;
         auto stats = actor->character.stats;
-        stats.values[kMaxLife] -= actor->bo_life + actor->item_max[0]; stats.values[kMaxMana] -= actor->bo_mana + actor->item_max[1]; stats.values[kMaxStamina] -= actor->item_max[2] + actor->stamina_share;
+        for (const int id : { kMaxLife, kMaxMana, kMaxStamina }) stats.values[std::size_t(id)] = own_stat(id);
         return stats;
+    }
+
+// The maxima's totals less what gear, Battle Orders and the stamina share put in them (update_fighters).
+auto Fight::own_stat(int id) const -> std::int64_t {
+        using namespace d2d::d2s;
+        const auto value = actor->character.stats.get(id);
+        if (id == kMaxLife) return value - actor->bo_life - actor->item_max[0];
+        if (id == kMaxMana) return value - actor->bo_mana - actor->item_max[1];
+        if (id == kMaxStamina) return value - actor->item_max[2] - actor->stamina_share;
+        return value;
     }
 
 auto Fight::new_game(int difficulty) -> void {
@@ -391,7 +401,7 @@ auto Fight::drink_state(const GameData::StateSpell& spell, std::uint32_t now_ms)
                                      return int(stats.get(id) + gear);
                                  },
                                  int(stats.get(kLevel)), &actor->seed };
-        env.base_stat = [&](int id) { return int(stats.get(id)); };
+        env.base_stat = [this](int id) { return int(own_stat(id)); };
         env.attack_rating = [&] { return actor->player_combat.attack_rating; };
         for (const auto& [id, value] : put_drink_state(actor->potion_states, spell, env, now_ms))
             if (id == kStaminaRecoveryBonus && value > 0 && stats.values[kStamina] < stats.values[kMaxStamina])
