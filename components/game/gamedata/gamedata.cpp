@@ -571,15 +571,23 @@ static bool room_come_up(const Spawning* spawning, const Level& level, const Nea
 // null for one whose room1 isn't made, and FUN_00463740 skips it. A level
 // no rooms are kept for (no state): all count. The fight, the thinks and the
 // client pass the World's.
+// A point in no room of `level` but in a neighbour level's (its rooms joined to this one's in the act,
+// Level::nearby) is in that room: FUN_00463740 goes on through that room's own near list.
 std::vector<std::array<int, 4>> missile_rooms(const GameData& game_data, const Level& level, float x, float y, const Spawning* spawning) {
-    const int room = room_holding(room_rects(level), level, x, y);
+    const Level* holder = &level;
+    int room = room_holding(room_rects(level), level, x, y);
+    for (std::size_t index = 0; room < 0 && index < level.nearby.size(); ++index) {
+        const auto& neighbour = level.nearby[index];
+        room = room_holding(room_rects(*neighbour.level), *neighbour.level, x - float(neighbour.dx), y - float(neighbour.dy));
+        if (room >= 0) holder = neighbour.level;
+    }
     if (room < 0) return {};
-    const auto list = near_list(game_data, level, room);
-    const auto made = [&](const NearRoom& near_room) { return room_come_up(spawning, level, near_room); };
+    const auto list = near_list(game_data, *holder, room);
+    const auto made = [&](const NearRoom& near_room) { return room_come_up(spawning, *holder, near_room); };
     std::vector<std::array<int, 4>> rects{ { 0, 0, 0, 0 } };
     for (const auto& near_room : list) {
         const std::array<int, 4> rect{ near_room.rect.x * 5, near_room.rect.y * 5, near_room.rect.width * 5, near_room.rect.height * 5 };
-        const bool own = near_room.level == &level && near_room.room == room;
+        const bool own = near_room.level == holder && near_room.room == room;
         if (own) rects[0] = rect;
         if (own || made(near_room)) rects.push_back(rect);   // FUN_00463740: a null slot of room1 +0 is skipped
     }

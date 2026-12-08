@@ -3,7 +3,9 @@
 // FUN_00463740 (World::near_room): a spot in the room's near list holds,
 // and that list (FUN_0066c370) takes the next-door level's close rooms too:
 // a spot across the Blood Moor's edge, in the camp, counts; a close level
-// neither's Vis names (the Black Marsh by the Monastery Gate) doesn't.
+// neither's Vis names (the Black Marsh by the Monastery Gate) doesn't. A spot
+// in no Blood Moor room but in a camp room is in that one: its rooms are the
+// camp room's own list (missile_rooms through Level::nearby).
 // `--near SEED LEVEL...`: each room's near list as tools/emu/near_rooms.py
 // prints game.exe's (level id and rect off the level's origin, sorted), to diff.
 
@@ -22,6 +24,7 @@
 #include <cstdlib>
 #include <exception>
 #include <filesystem>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <tuple>
@@ -111,6 +114,17 @@ int main(int argc, char** argv) try {
         }
     }
     assert(across);
+    // Asked from the Blood Moor, a spot in the camp's first room: that room's list, as the camp has it.
+    const auto camp = std::ranges::find_if(moor->nearby, [](const Level::Near& neighbour) { return neighbour.level->id == d2d::rules::level_ids::kRogueEncampment; });
+    const auto camp_room = camp != moor->nearby.end() ? level_room(*camp->level, 0) : std::nullopt;
+    assert(camp_room);
+    {
+        const float in_camp_x = float(camp_room->x) + float(camp_room->width) / 2, in_camp_y = float(camp_room->y) + float(camp_room->height) / 2;
+        const auto from_camp = missile_rooms(*data, *camp->level, in_camp_x, in_camp_y);
+        const auto from_moor = missile_rooms(*data, *moor, in_camp_x + float(camp->dx), in_camp_y + float(camp->dy));
+        assert(!from_camp.empty() && from_moor == from_camp);
+        std::printf("OK: a spot in the next-door level's room takes that room's list\n");
+    }
     // Close isn't enough: the Black Marsh's east edge lies by the Monastery Gate, but neither's Vis names the
     // other (FUN_0066c220 walks the slots), so none of its rooms takes one of the Gate's.
     const auto* marsh = data->level(d2d::rules::level_ids::kBlackMarsh);
