@@ -885,7 +885,7 @@ Blow missile_blow(const MissileDamage& damage, const Target& target, const std::
         blow.damage += fine >> 8;
         blow.frac += fine & 255;
     }
-    if (damage.etype == 2) blow.chill_ticks = std::max(blow.chill_ticks, resisted(damage.elen, res));
+    if (damage.etype == 2) blow.chill_ticks = std::max(blow.chill_ticks, resisted(cold_protected(damage.elen, target), res));
     return blow;
 }
 
@@ -896,12 +896,21 @@ Blow missile_blow(const MissileDamage& damage, const Target& target, const std::
 // does nothing: FUN_0057add0 needs burn damage (+0x14), which no 1.14d table gives (missile_record).
 void record_lengths(Blow& blow, int chill, int stun, const Target& target, int cold_pierce) {
     if (!blow.hit) return;
-    if (chill > 0) {
-        int res = target.res[4];
-        if (res < 100) res -= cold_pierce;
-        blow.chill_ticks = resisted(chill, std::max(res, -100));
-    }
+    if (chill > 0) blow.chill_ticks = struck_cold_length(chill, target, cold_pierce);
     if (stun > 0) blow.stun_ticks = stun;
+}
+
+// FUN_0057c1e0 runs FUN_0057c140 before the resistances: with either cold length over 0, stat 153 (cannot be
+// frozen) zeroes both, else 118 (half freeze duration) halves both. No monster carries either stat.
+int cold_protected(int length, const Target& target) {
+    return target.cannot_freeze ? 0 : target.half_freeze ? length / 2 : length;
+}
+
+int struck_cold_length(int length, const Target& target, int cold_pierce) {
+    length = cold_protected(length, target);
+    int res = target.res[4];
+    if (res < 100) res -= cold_pierce;
+    return resisted(length, std::max(res, -100));
 }
 
 Freeze monster_freeze(int length, const Target& target, int cold_pierce, bool special, int cold_effect, int divisor) {
@@ -1122,6 +1131,8 @@ Target player_target(const Fighter& defender, int level, std::int64_t life_fine,
     target.absorb_flat = defender.absorb_flat;
     target.moving = moving || running;
     target.running = running;
+    target.cannot_freeze = defender.cannot_freeze;
+    target.half_freeze = defender.half_freeze;
     return target;
 }
 
@@ -1346,7 +1357,7 @@ Blow player_blow(const Fighter& attacker, const Target& struck, int clvl, Rng& r
             if (element < 4 && res < 100) res -= swing.pierce[element];
             res = std::max(res, -100);
             // The cold's length chills with a cold field there, a roll of it or not (missile_blow's, a 0 low end too).
-            if (element == 2 && end_high > 0) blow.chill_ticks = std::max(blow.chill_ticks, resisted(cold.chill, res));
+            if (element == 2 && end_high > 0) blow.chill_ticks = std::max(blow.chill_ticks, resisted(cold_protected(cold.chill, target), res));
             if (rolls[element] <= 0) continue;
             const int element_fine = int(target.paired(rolls[element]));
             if (element == 3) {

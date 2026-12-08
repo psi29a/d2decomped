@@ -1447,7 +1447,7 @@ auto Fight::missile_on_player(Missile& missile, Hero& struck, std::uint32_t now_
             d2d::rules::MissileFunction function;
             int freeze = lengths.freeze;
             blow = missile_hit_blow(missile, target, struck.seed, freeze, roll, direct, function, lengths);
-            blow.chill_ticks = std::max(blow.chill_ticks, freeze);
+            if (blow.hit) blow.chill_ticks = std::max(blow.chill_ticks, d2d::rules::struck_cold_length(freeze, target, pierce()[2]));   // a player's freeze chills (FUN_0057b230)
         } else {
             auto& own_seed = missile.seed ? *missile.seed : rng;
             d2d::rules::Swing flight{ .srcdam = missile.info->src_damage };
