@@ -1,0 +1,232 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include "bin_table.hpp"
+
+#include <txt.hpp>
+
+#include <algorithm>
+#include <cctype>
+#include <charconv>
+#include <cstddef>
+#include <cstdint>
+#include <cstring>
+#include <iterator>
+#include <optional>
+#include <span>
+#include <stdexcept>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+namespace d2d::txtbin {
+
+namespace {
+
+#include "bin_columns.inc"
+
+bool same_name(std::string_view left, std::string_view right) {
+    return std::ranges::equal(left, right, [](char one, char other) { return std::tolower((unsigned char)one) == std::tolower((unsigned char)other); });
+}
+
+std::uint32_t field(std::span<const std::byte> record, std::size_t offset, std::size_t bytes) {
+    std::uint32_t value = 0;
+    std::memcpy(&value, record.data() + offset, bytes);
+    return value;
+}
+
+// A four-character code as the .txt spells it: the parser pads with spaces (FUN_006bd780's class 2).
+std::string code_text(std::uint32_t value) {
+    std::string text(reinterpret_cast<const char*>(&value), 4);
+    while (!text.empty() && (text.back() == ' ' || text.back() == '\0')) text.pop_back();
+    return text;
+}
+
+bool key_type(std::uint8_t type) { return type == 0xa || type == 0xc || type == 0xe || type == 0x10 || type == 0x11 || type == 0x12; }
+
+// FUN_006bd780: the field's width by type (0 for those not stored by width).
+std::size_t width(std::uint8_t type) {
+    switch (type) {
+        case 0x2: case 0x8: case 0xb: case 0x13: return 4;
+        case 0x3: case 0xf: case 0x14: case 0x16: return 2;
+        case 0x4: case 0x5: case 0x6: case 0xd: case 0x15: return 1;
+        default: return 0;
+    }
+}
+
+// The key of row `row` in `owner`'s list, "" outside it (a row of -1: none).
+std::string key_at(const Keys& keys, const char* owner, std::uint32_t row, std::size_t bytes) {
+    const std::uint32_t none = bytes == 4 ? 0xffffffffu : bytes == 2 ? 0xffffu : 0xffu;
+    if (row == none) return {};
+    const auto found = keys.find(owner);
+    if (found == keys.end() || row >= found->second.size()) return {};
+    return found->second[row];
+}
+
+// The cell `column` writes for one record (row `row`).
+std::string cell(const Column& column, std::span<const std::byte> record, std::size_t row, const Keys& keys, bool is_signed) {
+    if (key_type(column.type)) {
+        if (column.type == 0xa) return code_text(field(record, column.offset, 4));
+        if (column.type == 0x10) {
+            const auto* text = reinterpret_cast<const char*>(record.data() + column.offset);
+            return std::string(text, strnlen(text, column.size));
+        }
+        if (column.type == 0x11) return key_at(keys, column.link, field(record, column.offset, 2), 2);   // the row's own link row (FUN_006bd780)
+        if (column.type == 0x12) return key_at(keys, column.link, field(record, column.offset, 4), 4);
+        return key_at(keys, column.link, std::uint32_t(row), 4);
+    }
+    switch (column.type) {
+        case 0x1: {
+            const auto* text = reinterpret_cast<const char*>(record.data() + column.offset);
+            return std::string(text, strnlen(text, column.size));
+        }
+        case 0x2: case 0x8: {
+            const std::uint32_t value = field(record, column.offset, 4);
+            return is_signed ? std::to_string(std::int32_t(value)) : std::to_string(value);
+        }
+        case 0x3: {
+            const std::uint32_t value = field(record, column.offset, 2);
+            return is_signed ? std::to_string(std::int16_t(value)) : std::to_string(value);
+        }
+        case 0x4: case 0x5: case 0x6: {
+            const std::uint32_t value = field(record, column.offset, 1);
+            return is_signed ? std::to_string(std::int8_t(value)) : std::to_string(value);
+        }
+        case 0x1a: return (field(record, column.offset + column.size / 8u, 1) >> (column.size % 8u) & 1) != 0 ? "1" : "0";   // d2d_bits_set: byte n / 8
+        case 0x9: return code_text(field(record, column.offset, 4));
+        case 0xb: case 0xd: case 0xf: case 0x13: case 0x14: case 0x15: {
+            const std::size_t bytes = width(column.type);
+            return key_at(keys, column.link, field(record, column.offset, bytes), bytes);
+        }
+        default: return {};                     // 0x16, 0x17, 0x19: not read back yet
+    }
+}
+
+// A number spelt as its .txt cell spells the same stored value (-1 or 255 for a byte of 0xff), where it
+// does; otherwise as the column reads.
+std::string spelt_as(std::string text, const Column& column, std::span<const std::byte> record, std::string_view txt) {
+    const std::size_t bytes = column.type == 0x2 || column.type == 0x8 ? 4 : column.type == 0x3 ? 2 : column.type == 0x4 || column.type == 0x5 || column.type == 0x6 ? 1 : 0;
+    if (bytes == 0 || txt.empty()) return text;
+    long long value = 0;
+    const auto* end = txt.data() + txt.size();
+    if (std::from_chars(txt.data(), end, value).ptr != end) return text;
+    const std::uint32_t stored = field(record, column.offset, bytes);
+    const std::uint64_t mask = bytes == 4 ? 0xffffffffu : bytes == 2 ? 0xffffu : 0xffu;
+    const long long lowest = -static_cast<long long>(mask / 2) - 1, highest = static_cast<long long>(mask);
+    if (value < lowest || value > highest) return text;          // past the field (Misc rarity 999 in a byte): game.exe kept what fits
+    return (std::uint64_t(value) & mask) == stored ? std::string(txt) : text;
+}
+
+}  // namespace
+
+std::span<const Table> tables() { return kTables; }
+
+// The owners FUN_00612750 and the sounds' loader add by name (their lists' type 0x11), and every table's
+// own type 0x11 / 0x12 key column.
+bool named_link(std::string_view owner) {
+    static constexpr std::string_view kNamed[] = { "monai:AI", "monplace:code", "skills:skill", "events:event", "sounds:Sound" };
+    if (std::ranges::find(kNamed, owner) != std::end(kNamed)) return true;
+    const auto colon = owner.find(':');
+    const Table* table = colon == owner.npos ? nullptr : find(owner.substr(0, colon));
+    if (!table) return false;
+    const auto key = std::ranges::find_if(table->columns, [&](const Column& column) { return same_name(column.name, owner.substr(colon + 1)) && key_type(column.type); });
+    return key != table->columns.end() && (key->type == 0x11 || key->type == 0x12);
+}
+
+std::vector<std::string> link_rows(std::vector<std::string> keys, bool by_name) {
+    if (!by_name) return keys;
+    std::vector<std::string> rows, seen;
+    rows.reserve(keys.size());
+    for (auto& key : keys) {
+        std::string folded = key.substr(0, 31);
+        for (auto& letter : folded) letter = char(std::tolower((unsigned char)letter));
+        if (std::ranges::find(seen, folded) != seen.end()) continue;
+        seen.push_back(std::move(folded));
+        rows.push_back(std::move(key));
+    }
+    return rows;
+}
+
+std::vector<std::string> treasure_class_rows(std::span<const std::string> auto_types, std::vector<std::string> classes) {
+    std::vector<std::string> rows{ std::string{} };
+    for (const auto& type : auto_types)
+        for (int level = 3; level <= 96; level += 3) rows.push_back(type + std::to_string(level));
+    for (auto& name : classes) rows.push_back(std::move(name));
+    return rows;
+}
+
+const Table* find(std::string_view name) {
+    const auto found = std::ranges::find_if(kTables, [&](const Table& table) { return same_name(table.name, name); });
+    return found == std::end(kTables) ? nullptr : &*found;
+}
+
+txt::Table game_order(std::span<const std::byte> txt, std::string file) {
+    const txt::Table all(txt, true);
+    std::vector<std::vector<std::string>> rows;
+    rows.reserve(all.size());
+    for (std::size_t row = 0; row < all.size(); ++row) {
+        if (all.get(row, std::optional<std::size_t>(0)) == "Expansion") continue;
+        auto& cells = rows.emplace_back();
+        for (std::size_t column = 0; column < all.columns().size(); ++column) cells.emplace_back(all.get(row, std::optional<std::size_t>(column)));
+    }
+    return txt::Table(all.columns(), std::move(rows), std::move(file));
+}
+
+std::vector<std::string> keys_from(const txt::Table& in_game_order, std::string_view column) {
+    const auto key_column = in_game_order.col(column);
+    std::vector<std::string> keys;
+    keys.reserve(in_game_order.size());
+    for (std::size_t row = 0; row < in_game_order.size(); ++row) keys.emplace_back(in_game_order.get(row, key_column));
+    return keys;
+}
+
+// The row count's dword, then the records (table-loaders.md: LoadTxt's .bin path). A header column the
+// list lacks keeps the .txt's text, as does a repeat of one (FUN_006bce20 gives each field to the first
+// column of its name, a repeat 0x7fff: armor.txt's second mindam and maxdam).
+txt::Table read(std::span<const std::byte> bin, const Table& spec, const txt::Table& in_game_order, const Keys& keys, std::string file) {
+    if (bin.size() < 4) throw std::runtime_error(std::string(spec.name) + ".bin: no row count");
+    const std::uint32_t count = field(bin, 0, 4);
+    if ((bin.size() - 4) / spec.record < count) throw std::runtime_error(std::string(spec.name) + ".bin: shorter than its rows");
+    const auto& header = in_game_order.columns();
+    std::vector<const Column*> by_header;
+    by_header.reserve(header.size());
+    for (const auto& name : header) {
+        const auto found = std::ranges::find_if(spec.columns, [&](const Column& column) { return same_name(column.name, name); });
+        const Column* field_for = found == spec.columns.end() ? nullptr : &*found;
+        if (field_for && std::ranges::contains(by_header, field_for)) field_for = nullptr;   // a repeat: 0x7fff, not read
+        by_header.push_back(field_for);
+    }
+    // A number's spelling by its column in the .txt: signed where a cell is negative, unsigned where one
+    // is past the signed range; the same stored value either way.
+    std::vector<bool> is_signed(header.size(), true);
+    for (std::size_t column = 0; column < header.size(); ++column) {
+        bool negative = false, past = false;
+        for (std::size_t row = 0; row < in_game_order.size(); ++row) {
+            const auto text = in_game_order.get(row, std::optional<std::size_t>(column));
+            if (text.starts_with('-')) negative = true;
+            else if (text.size() >= 10 && text > std::string_view("2147483647")) past = true;
+        }
+        is_signed[column] = negative || !past;
+        if (by_header[column] && !negative && (by_header[column]->type == 0x4 || by_header[column]->type == 0x5 || by_header[column]->type == 0x6 || by_header[column]->type == 0x3))
+            is_signed[column] = false;
+    }
+    std::vector<std::vector<std::string>> rows;
+    rows.reserve(count);
+    for (std::size_t row = 0; row < count; ++row) {
+        const bool in_txt = row < in_game_order.size();
+        if (in_txt && in_game_order.get(row, std::optional<std::size_t>(0)).empty()) continue;
+        const auto record = bin.subspan(4 + row * spec.record, spec.record);
+        auto& cells = rows.emplace_back();
+        cells.reserve(header.size());
+        for (std::size_t column = 0; column < header.size(); ++column) {
+            if (by_header[column]) {
+                auto text = cell(*by_header[column], record, row, keys, is_signed[column]);
+                if (in_txt) text = spelt_as(std::move(text), *by_header[column], record, in_game_order.get(row, std::optional<std::size_t>(column)));
+                cells.push_back(std::move(text));
+            }
+            else cells.emplace_back(in_txt ? in_game_order.get(row, std::optional<std::size_t>(column)) : std::string_view{});
+        }
+    }
+    return txt::Table(header, std::move(rows), std::move(file));
+}
+
+}  // namespace d2d::txtbin
