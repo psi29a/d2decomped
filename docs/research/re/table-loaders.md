@@ -126,6 +126,27 @@ and read back as a `.bin` of its own by `FUN_00613e90` (EDX the name): Skills'
 the 1.14d patch. The bytecode is the calc VM's (skills.md "The calc
 language").
 
+## Where a `.bin` differs from its `.txt`
+
+`txtbin::read` reads a `.bin` back over its `.txt` (the names come from the
+`.txt`, as the `.bin` has none). `test_bin_tables` compares every cell of the
+73 tables (2026-12-08: 909,635 cells in the columns game.exe reads, 72,292
+more in calc and function columns not read back yet): they agree, but where
+game.exe's own parse made something else of the `.txt`, which is what the
+game then uses (d2d, reading the `.txt`, doesn't):
+
+| Cells | The `.txt` | The `.bin` |
+|---|---|---|
+| Missiles row 568 `pclthitfunc`, `psrvhitfunc` | `*16`, `*12` | 64952, 64948: class 1 takes every character as a digit (`'*' - '0'` is -6) |
+| Skills `scroll` (1), Misc `tmogmin`, `tmogmax` (3 each) | a blank | set; 240: a space is a digit of -16 |
+| Misc `rarity` (7) | past 255 (row 37: 999) | the low byte (231) |
+| MagicPrefix `itype1` (9) | longer than four (row 412: `staff`) | its first four, linked (`staf`) |
+| UniqueItems `prop6`..`prop10` (13), MonEquip `monster` (1) | `*enr`, `*end*  do not remove`, ... | no link (-1) |
+| Objects `token` (1) | `NU0` | `NU`: a string of 3 with its NUL |
+
+A table names a column twice in its header (Armor's `mindam` and `maxdam`):
+the field goes to the first, the repeat reads nothing (`FUN_006bce20`).
+
 ## Not traced
 
 `FUN_006bd780`, the column parser (it consumes the column lists

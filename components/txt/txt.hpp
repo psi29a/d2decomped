@@ -81,7 +81,12 @@ public:
         }
     }
 
+    // A table built from its parts (a .bin read back, txtbin::read).
+    Table(std::vector<std::string> columns, std::vector<std::vector<std::string>> rows, std::string file)
+        : file_(std::move(file)), cols_(std::move(columns)), rows_(std::move(rows)) {}
+
     [[nodiscard]] std::size_t size() const noexcept { return rows_.size(); }
+    [[nodiscard]] const std::vector<std::string>& columns() const noexcept { return cols_; }
 
     // Column index by name, case-insensitive (weapons.txt says
     // "alternateGfx", armor.txt "alternategfx").
