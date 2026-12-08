@@ -114,6 +114,17 @@ dead, +0xac freed, +0xb0 prisoner ids (3 × 5), +0x108 cage emptied,
   all: bit 4, log 2.
 - Qual-Kehk's 20110: runes r07 / r08 / r09 (3, 2 with bit 6, 1 with 7),
   bit 0. A level change moving the log from 0 clears the record's +0xa8.
+- The paid list (record +0x1c): `FUN_00587b00` adds the player
+  (`FUN_00545200`) once any rune is given. While bit 1 is clear and the
+  player is on it, `FUN_00587d30` gives Qual-Kehk's block 4 (20110 without
+  the "!") before every other test (`FUN_005452c0`). `FUN_00588200` takes
+  the player off it (`FUN_00545310`) on leaving Harrogath (109), past the
+  branch for the Highlands / Plateau, which returns first; the leave hook
+  `LAB_00587f20` takes the leaver off it and off data +0, which nothing
+  fills. Siege's +0x1c (`FUN_00586e70`) is added to and never read; no
+  other Act 5 record is added to (game-calls.tsv: `FUN_00545200` called
+  from those two alone), so Prison's and Betrayal's `FUN_005452c0`
+  (`FUN_00589b00`, `FUN_0058b2c0`) find no one.
 
 ## Prison of Ice (a5q3)
 

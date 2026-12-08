@@ -165,7 +165,7 @@ auto RescueQuest::cage(int x, int y) -> int {
 
 // A level change (FUN_00588200): into the Highlands / Plateau, or out of
 // Harrogath at 2.
-auto RescueQuest::enter(QuestBits& quest_bits, int from, int into) -> void {
+auto RescueQuest::enter(QuestBits& quest_bits, int from, int into, int player) -> void {
     if ((into == act5_detail::kFrigidHighlands || into == act5_detail::kArreatPlateau) && open && dead < kFail) {
         const bool moved = state == 1 || state == 2;
         if (moved) quest::state_to(state, 3);
@@ -174,6 +174,7 @@ auto RescueQuest::enter(QuestBits& quest_bits, int from, int into) -> void {
         act5_detail::mark(quest_bits, kQuest, state);
         return;
     }
+    if (from == act5_detail::kHarrogath) paid.remove(player);   // FUN_00545310, before the state's test
     if (from == act5_detail::kHarrogath && state == 2 && !quest::bit(quest_bits, kQuest, 0) && !quest::bit(quest_bits, kQuest, 1)) {
         quest::state_to(state, 3);
         act5_detail::mark(quest_bits, kQuest, state);
@@ -219,7 +220,7 @@ auto RescueQuest::talk_closed(int npc) -> void {
     if (npc == kQualKehk && closed_hook && dead < kFail && std::exchange(told_heard, false)) { log = 1; news = true; closed_hook = false; }
 }
 
-auto RescueQuest::said(QuestBits& quest_bits, int npc, int string) -> Heard {
+auto RescueQuest::said(QuestBits& quest_bits, int npc, int string, int player) -> Heard {
     Heard out;
     if (npc != kQualKehk) return out;
     if (string == kTold) { told_heard = true; quest::state_to(state, 2); act5_detail::mark(quest_bits, kQuest, state); return out; }
@@ -231,11 +232,13 @@ auto RescueQuest::said(QuestBits& quest_bits, int npc, int string) -> Heard {
     out.runes = quest::bit(quest_bits, kQuest, 6) ? 2 : quest::bit(quest_bits, kQuest, 7) ? 1 : 3;
     quest::set(quest_bits, kQuest, 0); quest::set(quest_bits, kQuest, 1, false);
     act5_detail::clear_steps(quest_bits, kQuest);
+    paid.add(player);                                            // FUN_00545200, the runes given
     return out;
 }
 
-auto RescueQuest::talk(const QuestBits& quest_bits, int npc) const -> std::vector<QuestMsg> {
+auto RescueQuest::talk(const QuestBits& quest_bits, int npc, int player) const -> std::vector<QuestMsg> {
     if (quest::bit(quest_bits, kQuest, 1)) return act5_detail::block_for(kBlocks[3], npc);
+    if (paid.has(player)) return act5_detail::block_for(kBlocks[4], npc);   // FUN_005452c0: paid in this game, still in Harrogath
     if (quest::bit(quest_bits, kQuest, 0) || (state > 3 && !quest::bit(quest_bits, kQuest, 13)) || !open || state < 1 || state > 5) return {};
     if (state == 3 && npc == kQualKehk && quest::bit(quest_bits, kQuest, 4)) return act5_detail::block_for(kBlocks[5], npc);
     return act5_detail::block_for(kBlocks[state - 1], npc);

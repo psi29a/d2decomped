@@ -160,6 +160,9 @@ struct RescueQuest {
     int dead = 0;                  // data +0xa8: prisoners killed caged
     int freed = 0;                 // data +0xac: freed by their door
     std::vector<int> freed_ids;    // data +0x120, count +0x15c
+    // Record +0x1c: the players paid in this game (FUN_00587b00), till they leave Harrogath (FUN_00588200)
+    // or the game (LAB_00587f20); Qual-Kehk's talk to them is block 4 (FUN_00587d30).
+    quest::Players paid;
     bool news = false;
 
     // A later player joins (+0xd8, LAB_00588450): their bit 4 cleared.
@@ -178,8 +181,8 @@ struct RescueQuest {
             if (std::ranges::contains(cages[std::size_t(slot)].ids, id)) return slot;
         return -1;
     }
-    // A level change: into the Highlands / Plateau, or out of Harrogath at 2.
-    void enter(QuestBits& quest_bits, int from, int into);
+    // `player`'s level change: into the Highlands / Plateau, or out of Harrogath (off `paid`; at 2 the state 3).
+    void enter(QuestBits& quest_bits, int from, int into, int player);
     // A door broke: these living prisoners within 15 of it freed.
     void door_broken(QuestBits& quest_bits, const std::vector<int>& near_ids);
     // A prisoner died: one freed counts gone from its cage; one caged is dead (five fail it), and gone too.
@@ -197,9 +200,9 @@ struct RescueQuest {
     void portal_opened(QuestBits& quest_bits, int slot);
     // Qual-Kehk's talk closes: log 1 after 20096.
     void talk_closed(int npc);
-    // Heard (FUN_00587b00): the runes paid (their count) and whether the chain opens.
+    // Heard by `player` (FUN_00587b00): the runes paid (their count; `player` on `paid`) and whether the chain opens.
     struct Heard { int runes = 0; bool chain = false; };
-    Heard said(QuestBits& quest_bits, int npc, int string);
+    Heard said(QuestBits& quest_bits, int npc, int string, int player);
     // Blocks (0x733940 by 0x734270; FUN_00587d30).
     static inline const std::vector<act5_detail::Entry> kBlocks[6] = {
         { { 515, 20096, true } },
@@ -209,7 +212,7 @@ struct RescueQuest {
         { { 511, 20113, false }, { 520, 20111, false }, { 512, 20112, false }, { 513, 20114, false }, { 514, 20115, false }, { 515, 20110, false } },
         { { 515, 20104, false } },
     };
-    [[nodiscard]] std::vector<QuestMsg> talk(const QuestBits& quest_bits, int npc) const;
+    [[nodiscard]] std::vector<QuestMsg> talk(const QuestBits& quest_bits, int npc, int player) const;
     // The "!": Qual-Kehk, and every prisoner till it's done.
     [[nodiscard]] bool alert(const QuestBits& quest_bits, int npc) const;
     // The log: the records' default (+0xe8 none; done at +0xd 4).

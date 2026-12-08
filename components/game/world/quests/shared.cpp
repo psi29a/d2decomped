@@ -127,11 +127,17 @@ auto World::malus_stand(int npc_index, std::uint32_t now_ms) -> void {
 //   LAB_00589d20 (+0x1c, data +0, and data +0xd8 down one if they carry
 //   the potion, FUN_00558110 'ice '). Khalim's (LAB_005b7fe0) is a bare
 //   ret; the table's other inits (Blade FUN_005b9850, Terror's End
-//   FUN_005b54c0, the other openings ...) write no +0xc8.
-// ponytail: lists d2d doesn't keep stay unmodelled: Tools' data +0x14
-// (LAB_00591a60), Tower's data +0x8c, Tainted Sun's data +0x14, and Act
-// 5's +0x1c and data +0 lists (Siege LAB_005870d0, Rescue LAB_00587f20,
-// Prison, Betrayal LAB_0058b460, Rite LAB_0058c750, Eve LAB_0058dcf0).
+//   FUN_005b54c0, the other openings ...) write no +0xc8. Rescue LAB_00587f20
+//   (+0x1c, data +0): its +0x1c the players paid (RescueQuest::paid).
+// The other lists the hooks take the leaver from change nothing d2d could
+// keep, so it keeps none of them: Tools' data +0x14 (LAB_00591a60) and
+// Tainted Sun's data +0x14 are added to (FUN_00591490, FUN_005997f0) and
+// never searched; Siege's +0x1c (LAB_005870d0) is added to (FUN_00586e70)
+// and no a5q1 function reads it; Tower's data +0x8c is added to only by
+// FUN_00594dd0, which never adds (quests-act1.md); Prison's, Betrayal's
+// (LAB_0058b460), Rite's (LAB_0058c750) and Eve's (LAB_0058dcf0) +0x1c and
+// data +0 have no FUN_00545200 in Act 5 but Siege's and Rescue's
+// (game-calls.tsv), so Prison's and Betrayal's FUN_005452c0 find no one.
 auto World::quests_left(int id) -> void {
         namespace quest = d2d::rules::quest;
         const auto& bits = quests();
@@ -156,6 +162,7 @@ auto World::quests_left(int id) -> void {
         if_done(arcane.rewarded, d2d::rules::ArcaneQuest::kQuest);
         if_done(summoner.rewarded, d2d::rules::SummonerQuest::kQuest);
         if_done(tombs.rewarded, d2d::rules::SevenTombsQuest::kQuest);
+        rescue.paid.remove(id);
         if_done(lam_esen.rewarded, d2d::rules::LamEsenQuest::kQuest);
         if_done(golden_bird.rewarded, d2d::rules::GoldenBirdQuest::kQuest);
         if_done(temple.rewarded, d2d::rules::BlackenedTempleQuest::kQuest);
