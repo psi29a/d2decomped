@@ -53,7 +53,7 @@ int main() try {
     World world(&data, -1, -1);
     world.golden_bird.armed = false;                            // no Golden Bird carrier to bind
     world.level = data.levels[level_ids::kKurastCauseway].get();
-    world.act3_enter(*data.levels[kBazaar]);                    // into the Causeway: state 1, the hook armed
+    world.act3_enter(*data.levels[kBazaar], *world.level);                    // into the Causeway: state 1, the hook armed
     assert(world.temple.state == 1 && world.temple.log == 0);
     world.act3_said(d2d::rules::monster_ids::kOrmus, Temple::kTells);
     assert(world.temple.state == 3 && world.temple.log == 0);
@@ -73,7 +73,7 @@ int main() try {
         World docks(&data, -1, -1);
         docks.temple.state = 3;
         docks.level = data.levels[kBazaar].get();
-        docks.act3_enter(*data.levels[kDocks]);
+        docks.act3_enter(*data.levels[kDocks], *docks.level);
         assert(docks.temple.log == 2 && docks.temple.state == 5);
     }
     {   // A Council member made before Ormus told it: log 1.

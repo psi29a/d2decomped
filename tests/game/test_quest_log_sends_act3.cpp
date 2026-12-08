@@ -63,7 +63,7 @@ int main() try {
         world->act3_said(monster_ids::kAlkor, LamEsenQuest::kInit);
         assert(sent(*world) == std::vector{ LamEsenQuest::kQuest });
         world->level = data.levels[kBazaar].get();
-        world->act3_enter(*data.levels[kDocks]);                 // log 1 already: under way, no send
+        world->act3_enter(*data.levels[kDocks], *world->level);                 // log 1 already: under way, no send
         assert(world->lam_esen.state == 3 && sent(*world).empty());
         assert(world->lam_esen.take(world->quests()) && sent(*world).empty());
         world->lam_esen.picked_up(1);
@@ -78,12 +78,12 @@ int main() try {
         later->act3_join();
         assert(later->lam_esen.state == 2 && sent(*later).empty());
         later->level = data.levels[kBazaar].get();
-        later->act3_enter(*data.levels[kDocks]);
+        later->act3_enter(*data.levels[kDocks], *later->level);
         assert(later->lam_esen.state == 3 && sent(*later).empty());
         auto fresh = docks_world(data);                          // told with no log: sent
         fresh->lam_esen.state = 2;
         fresh->level = data.levels[kBazaar].get();
-        fresh->act3_enter(*data.levels[kDocks]);
+        fresh->act3_enter(*data.levels[kDocks], *fresh->level);
         assert(sent(*fresh) == std::vector{ LamEsenQuest::kQuest });
     }
     {   // The Blade: Hratli's talk closing after 571 (0x5b8c84), the pickup (0x5b9581, 0x5b95e9); Ormus's 587 is flag 0.
@@ -114,13 +114,13 @@ int main() try {
         // (0x5bb1c0) is flag 0.
         auto world = docks_world(data);
         world->level = data.levels[level_ids::kKurastCauseway].get();
-        world->act3_enter(*data.levels[kBazaar]);
+        world->act3_enter(*data.levels[kBazaar], *world->level);
         world->level = data.levels[kDocks].get();
         world->act3_said(monster_ids::kOrmus, BlackenedTempleQuest::kTells);
         world->act3_talk_closed(monster_ids::kOrmus);
         assert(sent(*world) == std::vector{ BlackenedTempleQuest::kQuest });
         world->level = data.levels[kBazaar].get();
-        world->act3_enter(*data.levels[kDocks]);
+        world->act3_enter(*data.levels[kDocks], *world->level);
         assert(world->temple.log == 2 && world->temple.state == 5 && sent(*world).empty());
         Monster ismail;
         ismail.id = 30; ismail.type = 1; ismail.super = 26;

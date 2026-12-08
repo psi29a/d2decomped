@@ -37,7 +37,7 @@ Level& add_level(GameData& data, int id) {
 // Into `into` from `from`, as a level change runs the hooks.
 void go(World& world, GameData& data, int from, int into) {
     world.level = data.levels[into].get();
-    world.act3_enter(*data.levels[from]);
+    world.act3_enter(*data.levels[from], *world.level);
 }
 
 // Whether the Guardian's news was raised since the last look, taken as World::act3_update does.
