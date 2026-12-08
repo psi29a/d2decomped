@@ -402,6 +402,7 @@ struct Target {
     // takes it off each field after the resistance, whatever struck it (Fighter::absorb_pct / absorb_flat).
     std::array<int, 5> absorb_pct{}, absorb_flat{};
     bool moving = false, running = false;
+    bool cannot_freeze = false, half_freeze = false;   // a player's stats 153 / 118 (FUN_0057c140): its cold lengths none / halved
     [[nodiscard]] std::int64_t paired(std::int64_t field) const { return pair_fine(int(field), pair_pct); }   // MulDiv, FUN_0057c1e0 0x57c2d4
 };
 // A player as a player's blow strikes it (FUN_00554200's pair, relation 8): its defense, block, dodges,
@@ -549,6 +550,9 @@ Blow missile_blow(const MissileDamage& damage, const Target& target, const std::
 // Hit function 13's chill and stun lengths over a rolled blow's (0 leaves it): the chill cut by the cold
 // resist less `cold_pierce`, the stun as it is.
 void record_lengths(Blow& blow, int chill, int stun, const Target& target, int cold_pierce);
+// A record's cold length (chill +0x30, freeze +0x34) on the struck unit: its protections, then the cold resist less `cold_pierce`.
+[[nodiscard]] int struck_cold_length(int length, const Target& target, int cold_pierce);
+[[nodiscard]] int cold_protected(int length, const Target& target);   // the protections alone, before a resistance
 
 // A monster's freeze (FUN_0057b230): the length FUN_0057c1e0 left, which
 // is cut by the cold resist less pierce as the chill length is (record

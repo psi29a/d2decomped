@@ -4,8 +4,9 @@
 // (rules::hit_lengths) against stock 1.14d's FUN_005a8f20, run by
 // tools/emu/hit_lengths.py: 2000 cases. No game data needed. With a cases file
 // argument (hit_lengths.py's `gen` output) it prints its `game` lines instead, to diff.
-// Then the chill and stun lengths over a rolled blow (rules::record_lengths, FUN_0057c6c0's hand-on), and the
-// poison length written over a SrcDamage record's (FUN_005aa8b0: FUN_005a8f20 after the fill).
+// Then the chill and stun lengths over a rolled blow (rules::record_lengths, FUN_0057c6c0's hand-on), a struck
+// player's cannot be frozen / half freeze duration on them (FUN_0057c140), and the poison length written over a
+// SrcDamage record's (FUN_005aa8b0: FUN_005a8f20 after the fill).
 #include <case_input.hpp>
 #include <combat.hpp>
 #include <missile_damage.hpp>
@@ -66,6 +67,20 @@ int main(int argc, char** argv) try {
     d2d::rules::record_lengths(missed, 100, 30, target, 0);
     assert(missed.chill_ticks == 0 && missed.stun_ticks == 0);
     std::printf("hit lengths: chill and stun over the blow\n");
+
+    // FUN_0057c140, before the resistance: stat 153 none, else 118 half.
+    d2d::rules::Target player;
+    player.res[4] = 50;
+    d2d::rules::Blow on_player{ .hit = true };
+    d2d::rules::record_lengths(on_player, 100, 0, player, 0);
+    assert(on_player.chill_ticks == 50);
+    player.half_freeze = true;
+    d2d::rules::record_lengths(on_player, 100, 0, player, 0);
+    assert(on_player.chill_ticks == 25 && d2d::rules::struck_cold_length(100, player, 0) == 25);
+    player.cannot_freeze = true;
+    d2d::rules::record_lengths(on_player, 100, 0, player, 0);
+    assert(on_player.chill_ticks == 0 && d2d::rules::cold_protected(100, player) == 0);
+    std::printf("hit lengths: a player's freeze protections first\n");
 
     // A SrcDamage record: the owner's poison length 100 in it, hit 13's 30 written over it.
     d2d::rules::Fighter owner;
