@@ -238,6 +238,7 @@ struct View {
     struct Effect { int kind = 0, code = 0; std::uint64_t instance = 0; std::uint32_t remaining_ms = 0; bool dismissible = false; };
     std::vector<Effect> effects;
     int boost_code = 0;                    // ... its Shrines.txt Code (its state: rules::shrine_state)
+    std::vector<std::pair<int, int>> tome_counts;   // the player's scroll and tome skills and their counts (Hero::tomes, S->C 0x22)
     int aura = 0;                          // the aura that's on
     std::vector<std::string_view> aura_states;   // the player's aura states: its own aura's, then those it stands in (Fight::aura_states_on)
     int gold_lost = 0;                     // goldlost (175) of the last death: the death screen's line
