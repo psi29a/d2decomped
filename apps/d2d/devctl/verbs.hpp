@@ -336,6 +336,7 @@ void register_game_verbs(d2d::devctl::Channel& channel, Window& win, Screen& scr
     });
     channel.on("state", [&](const std::vector<std::string>&) {
         return std::string("screen=") + screen_name(screen)
+             + " clock=" + std::to_string(session.now_ms)
              + " save=" + std::to_string(csu.selected)
              + " scroll=" + std::to_string(csu.scroll)
              + " class=" + std::to_string(character.selected)
