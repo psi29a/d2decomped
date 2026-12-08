@@ -14,13 +14,13 @@
 namespace d2d::rules {
 
 struct Act4Thinks : Thinker {
-    // VileMother (68, FUN_005fa010): under aip1 laid (state), aip3 %, with
-    // under aip2 young within 25, it lays one toward the target (FUN_005f9e30:
-    // Skill1 at the first of eight spots that fits). In melee aip4 % A1, else
-    // stands aip7; out of it, still laying, aip5 % on: aip6 % circles 4, else
-    // stands 15; else walks in.
+    // VileMother (68, FUN_005fa010): under aip1 laid (state) and align == 0
+    // (FUN_006259b0, !input.state69), aip3 %, with under aip2 young within 25,
+    // it lays one toward the target (FUN_005f9e30: Skill1 at the first of eight
+    // spots that fits). In melee aip4 % A1, else stands aip7; out of it, still
+    // laying, aip5 % on: aip6 % circles 4, else stands 15; else walks in.
     Think vile_mother() {
-        if (*input.state < aip[0] && roll() < aip[2] && input.young < aip[1] && input.lay_ok) { ++*input.state; return { MonAct::spawn, 2 }; }
+        if (*input.state < aip[0] && !input.state69 && roll() < aip[2] && input.young < aip[1] && input.lay_ok) { ++*input.state; return { MonAct::spawn, 2 }; }
         if (input.in_melee) return roll() < aip[3] ? Think{ MonAct::a1 } : Think{ MonAct::idle, aip[6] };
         if (*input.state < aip[0] && roll() >= aip[4]) return roll() < aip[5] ? circle(4, 0, set_off_unused) : Think{ MonAct::idle, 15 };
         return walk;
