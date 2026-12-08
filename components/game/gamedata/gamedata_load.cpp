@@ -1770,6 +1770,11 @@ void load_tables(GameData& game_data, const d2d::mpq::Stack& mpqs) {
             const d2d::txt::Table table(*bytes, false, "books.txt");
             for (std::size_t row = 0; row < table.size(); ++row) {
                 game_data.rules.books.emplace_back(table.get(row, "ScrollSpellCode"), table.get(row, "BookSpellCode"));
+                const auto skill_of = [&](const char* column) {
+                    const auto found = game_data.rules.skill_id.find(std::string(table.get(row, column)));
+                    return found != game_data.rules.skill_id.end() ? found->second : -1;
+                };
+                game_data.rules.book_skills.emplace_back(skill_of("ScrollSkill"), skill_of("BookSkill"));
                 if (const std::string code(table.get(row, "BookSpellCode")); !code.empty())
                     game_data.rules.book_charge_cost[code] = std::atoi(std::string(table.get(row, "CostPerCharge")).c_str());
             }

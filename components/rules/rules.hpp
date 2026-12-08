@@ -255,6 +255,8 @@ struct Tables {
     std::unordered_map<std::string, int> book_charge_cost;
     // books.txt ScrollSpellCode, BookSpellCode by row (record +0x18 / +0x1c, FUN_005c2540).
     std::vector<std::pair<std::string, std::string>> books;
+    // books.txt ScrollSkill, BookSkill by row as Skills.txt ids, -1 none (record +8 / +0xc, FUN_00637320).
+    std::vector<std::pair<int, int>> book_skills;
     std::vector<std::pair<int, int>> skill_costs;          // Skills.txt cost mult, cost add by Id (+0x234 / +0x238: a charge's repair, FUN_00628d30)
     // ItemStatCost Multiply, Add, Encode by ID (+0x10, +0x14, +0x30): what a magic stat adds to a price (FUN_00628e70).
     struct StatCost { int mul = 0, add = 0, encode = 0; };
