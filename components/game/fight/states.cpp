@@ -521,10 +521,12 @@ auto Fight::buff_tick(std::uint32_t now_ms) -> void {
 // there (FUN_004cd540, flags 3: the spot, the target the spot plus (spot y, -spot x), a quarter turn on),
 // the unit its owner; its height rand(cltcalc2) (+0x118) on the seed (FUN_004da1d0's z, up), and its data
 // +0x28 / +0x2c the unit's subtile, the centre missile do 60 (FUN_004d8400) circles (missiles_update).
-// The seed is the client player's, made with it (World::make_client_players).
-// ponytail: a joined client draws no debris.
+// The state is the player's own, or on a joined game the host's (Hero::host_states). The seed is the
+// client player's, made with it (World::make_client_player).
 auto Fight::hurricane_debris(std::uint32_t now_ms) -> void {
         const auto* state = state_of("hurricane");
+        for (const auto& [name, held] : actor->host_states)
+            if (!state && name == "hurricane") state = &held;
         const auto* skill = state ? game_data->skills.get(state->skill) : nullptr;
         if (!skill || in_town(level)) return;
         auto& unit = actor->player;

@@ -629,6 +629,7 @@ auto NetGame::handle(const d2d::net::Bytes& packet) -> void {
             if (const auto stats = d2d::net::d2gs::s2c::read_state_stats(bits, stat_send_bits)) {
                 if (stats->animation.empty()) unit.animation_states.erase(state);
                 else unit.animation_states.insert_or_assign(state, stats->animation);
+                if (own && stats->skill >= 0) self_state_skills.insert_or_assign(state, std::pair{ stats->skill, stats->level });
                 if (state == kCloakOfShadowsState)
                     cloak_casts.push_back({ .skill = stats->skill, .level = stats->level,
                                            .x = own ? host_x : unit.x, .y = own ? host_y : unit.y });
@@ -637,7 +638,7 @@ auto NetGame::handle(const d2d::net::Bytes& packet) -> void {
         break;
     case 0xa9:   // end state (FUN_0045ef60)
         if (size >= 7) {
-            if (packet[1] == 0 && read_u32(packet, 2) == self_id) std::erase(self_states, int(packet[6]));
+            if (packet[1] == 0 && read_u32(packet, 2) == self_id) { std::erase(self_states, int(packet[6])); self_state_skills.erase(packet[6]); }
             auto& unit = unit_at(packet[1], read_u32(packet, 2));
             std::erase(unit.states, int(packet[6]));
             unit.animation_states.erase(packet[6]);
@@ -649,6 +650,7 @@ auto NetGame::handle(const d2d::net::Bytes& packet) -> void {
             const bool own = packet[1] == 0 && read_u32(packet, 2) == self_id;
             unit.states.clear();
             unit.animation_states.clear();
+            if (own) self_state_skills.clear();
             d2d::net::d2gs::BitReader bits{std::span(packet).first(std::min<std::size_t>(size, packet[6])).subspan(7)};
             for (;;) {
                 const int state = int(bits.read(8));
@@ -658,6 +660,7 @@ auto NetGame::handle(const d2d::net::Bytes& packet) -> void {
                                                 : std::optional{d2d::net::d2gs::s2c::StateStats{}};
                 if (!stats || bits.cursor().overflow) break;
                 if (!stats->animation.empty()) unit.animation_states.insert_or_assign(state, stats->animation);
+                if (own && stats->skill >= 0) self_state_skills.insert_or_assign(state, std::pair{ stats->skill, stats->level });
                 if (state == kCloakOfShadowsState)
                     cloak_casts.push_back({ .skill = stats->skill, .level = stats->level,
                                            .x = own ? host_x : unit.x, .y = own ? host_y : unit.y });

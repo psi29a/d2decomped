@@ -180,6 +180,12 @@ auto ClientSession::walk(const Mouse& mouse, bool over_ui, Audio& audio, std::ui
                                 }
                             }
             if (net_game->movie >= 0) world.movie = std::exchange(net_game->movie, -1);
+            // The host's states on us with a skill in their list: the client's state funcs run on them
+            // (Hurricane's debris, Fight::hurricane_debris).
+            hero.host_states.clear();
+            for (const auto& [row, skill] : net_game->self_state_skills)
+                if (std::ranges::contains(net_game->self_states, row) && std::size_t(row) < scene->state_names.size())
+                    hero.host_states.emplace_back(scene->state_names[std::size_t(row)], d2d::game::Fight::SelfState{ .skill = skill.first, .level = skill.second });
             // Our stats as the host sets them: attributes, points, life / mana /
             // stamina and their maxima (8.8 fixed point, as in a save), level,
             // experience, gold. The host's word wins over d2d's own regen.

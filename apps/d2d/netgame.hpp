@@ -183,6 +183,8 @@ struct NetGame {
     // a monster's curse, an aura, a shrine's; their overlays are drawn.
     // Every other unit's are its Unit::states (0xaa too, as it comes into view).
     std::vector<int> self_states;
+    // Their skill and level (stats 0x15e / 0x15f of the 0xa8 / 0xaa stat list), by row, for those with a skill.
+    std::unordered_map<int, std::pair<int, int>> self_state_skills;
     // ItemStatCost Send Bits / Send Param Bits by stat id: 0xaa's stat lists
     // are stepped over by them (their values unread).
     std::vector<std::pair<int, int>> stat_send_bits;
