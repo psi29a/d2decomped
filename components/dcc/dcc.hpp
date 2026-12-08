@@ -39,9 +39,10 @@
 //       heightBits              height
 //       xOffsetBits             xOffset  (signed)
 //       yOffsetBits             yOffset  (signed)
-//       optionalDataBits        numOptionalBytes  (only 0 supported)
+//       optionalDataBits        numOptionalBytes
 //       codedBytesBits          numCodedBytes
-//       1 bit                   frameIsBottomUp   (only 0 supported)
+//       1 bit                   frameIsBottomUp
+//     Any optional bytes follow from the next byte, each frame's in turn.
 //     If compressionFlags & 2:  20 bits  equalCellsBitstreamSize
 //     20 bits                   pixelMaskBitstreamSize
 //     If compressionFlags & 1:
@@ -216,6 +217,8 @@ private:
 
         // Frame headers.
         std::vector<Frame> frames(frames_per_dir_);
+        std::vector<bool> bottom_up(static_cast<std::size_t>(frames_per_dir_));
+        std::uint32_t optional_bytes = 0;
         std::int32_t minx =  INT32_MAX, miny =  INT32_MAX;
         std::int32_t maxx = INT32_MIN,  maxy = INT32_MIN;
         for (std::int32_t frame_index = 0; frame_index < frames_per_dir_; ++frame_index) {
@@ -225,17 +228,13 @@ private:
             frame.height   = std::int32_t(bitmap.get_bits(heightBits));
             frame.x_offset = bitmap.get_signed(xOffsetBits);
             frame.y_offset = bitmap.get_signed(yOffsetBits);
-            const auto optBytes = bitmap.get_bits(optionalBits);
-            const auto codedBytes = bitmap.get_bits(codedBytesBits);
-            (void)codedBytes;
-            const auto bottomUp = bitmap.get_bit();
-            if (optBytes != 0)
-                throw std::runtime_error("DCC: optional data not supported");
-            if (bottomUp != 0)
-                throw std::runtime_error("DCC: bottom-up frames not supported");
+            optional_bytes += bitmap.get_bits(optionalBits);
+            bitmap.skip(codedBytesBits);                    // the packed length FUN_0060bdb0 checks
+            bottom_up[std::size_t(frame_index)] = bitmap.get_bit() != 0;
 
+            // A bottom-up frame's box starts at its y offset, a top-down one's ends there (FUN_0060b530).
             frame.box_left   = frame.x_offset;
-            frame.box_top    = frame.y_offset - frame.height + 1;
+            frame.box_top    = bottom_up[std::size_t(frame_index)] ? frame.y_offset + 1 : frame.y_offset - frame.height + 1;
             frame.box_right  = frame.box_left + frame.width;
             frame.box_bottom = frame.box_top  + frame.height;
             minx = std::min(minx, frame.box_left);
@@ -243,6 +242,8 @@ private:
             maxx = std::max(maxx, frame.box_right);
             maxy = std::max(maxy, frame.box_bottom);
         }
+
+        if (optional_bytes != 0) bitmap.skip(int((8 - bitmap.pos % 8) % 8 + optional_bytes * 8));
 
         const std::int32_t dir_left = minx, dir_top = miny;
         const std::int32_t dir_w = maxx - minx, dir_h = maxy - miny;
@@ -486,11 +487,14 @@ private:
             // Blit the frame's region from the shared canvas — every cell in
             // this frame's box was either painted this pass or filled by an
             // EqualCells copy, so the canvas rect is complete.
+            // A bottom-up frame's rows come out last first (FUN_0060bdb0 packs them top down, a cel bottom up).
             const int shift_x = frame.box_left - dir_left;
             const int shift_y = frame.box_top  - dir_top;
+            const bool flip = bottom_up[std::size_t(frame_index)];
             for (int y = 0; y < frame.height; ++y) {
+                const int row = flip ? frame.height - 1 - y : y;
                 for (int x = 0; x < frame.width; ++x) {
-                    out.pixels[y * frame.width + x] =
+                    out.pixels[row * frame.width + x] =
                         canvas[(y + shift_y) * dir_w + x + shift_x];
                 }
             }
