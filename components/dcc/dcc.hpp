@@ -279,6 +279,15 @@ private:
         constexpr int cells_per_row = 4;
         const int dir_hcells = 1 + (dir_w - 1) / cells_per_row;
         const int dir_vcells = 1 + (dir_h - 1) / cells_per_row;
+        // game.exe clears its cell table (0x94d8a8, 0x14 bytes a cell) right up to the frame records
+        // (0x969020) with no check (0x60c51b): a direction of more cells zeroes their sizes, its frames
+        // walk as empty (FUN_0060b2b0) and no cel comes out (bugs.md 152). The GargoyleTrap's NU and A1.
+        constexpr std::int64_t kCellTableBytes = 0x969020 - 0x94d8a8, kCellBytes = 0x14;
+        if (std::int64_t(dir_hcells) * dir_vcells * kCellBytes > kCellTableBytes) {
+            for (std::int32_t frame_index = 0; frame_index < frames_per_dir_; ++frame_index)
+                frames_[std::size_t(dir_idx) * frames_per_dir_ + frame_index] = Frame{};
+            return;
+        }
         std::vector<Cell> dir_cells(std::size_t(dir_hcells) * dir_vcells);
         for (int cell_y = 0; cell_y < dir_vcells; ++cell_y) {
             for (int cell_x = 0; cell_x < dir_hcells; ++cell_x) {
