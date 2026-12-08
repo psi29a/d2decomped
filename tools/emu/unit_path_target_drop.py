@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Verify FUN_00573750 (unit_path_target_drop) in stock game.exe 1.14d.
 
-    cd tools/emu && .venv/bin/python unit_path_target_drop_if.py --exe /path/to/game.exe --mutation-check
+    cd tools/emu && .venv/bin/python unit_path_target_drop.py --exe /path/to/game.exe --mutation-check
 
 # gaps-runs: 00573750
 
@@ -93,7 +93,7 @@ def bend(mutation, expected):
     if mutation == "never_drops":
         return []
     if mutation == "path_args_swapped":
-        return [(kind, (b, a) if kind == "path" else (a, b)) for kind, a, b in expected]
+        return [(kind, b, a) if kind == "path" else (kind, a, b) for kind, a, b in expected]
     raise ValueError(mutation)
 
 

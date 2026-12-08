@@ -112,7 +112,10 @@ def mutated_check(machine, name, flags):
         want1, want2, want3 = flags["v1"], flags["v2"], flags["b3"]   # zeros copied as well
         want_rec_b = 0
     elif name == "dword2_taken_from_dword1":
-        want1, want2, want3 = flags["v1"], (flags["v1"] if flags["v2"] else SENTINEL_D), flags["b3"]
+        # only slot 2 changes source; slots 1 and 3 keep the zero-source rules
+        want1 = flags["v1"] if flags["v1"] else SENTINEL_D
+        want2 = flags["v1"] if flags["v1"] else SENTINEL_D
+        want3 = flags["b3"] if flags["b3"] else 0xA7
         want_rec_b = 0
     else:  # byte_source_not_cleared
         want1 = flags["v1"] if flags["v1"] else SENTINEL_D

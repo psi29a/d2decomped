@@ -171,7 +171,7 @@ def main():
     if failures:
         raise SystemExit(f"{failures} case(s) failed")
 
-    repeats = args.count // len(FIXED_SPECS) - 1
+    repeats = max(0, args.count // len(FIXED_SPECS) - 1)
     for _ in range(repeats):
         for ecx in FIXED_SPECS:
             run_case(machine, rig, ecx)

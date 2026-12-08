@@ -15,10 +15,10 @@ buf + counter*8, then bumps the counter by one.
 
 The guard is signed, so a negative counter writes below the buffer; the oracle
 places the counter cell after enough prefix to make those writes observable
-instead of treating them as invalid. The span is re-poisoned before every
-scenario and the full span plus the counter word is compared against an
-independent model once per scenario, which keeps multi-call scenarios honest
-about the running counter.
+instead of treating them as invalid. The span reaches every slot the guard
+admits at either stride; it is re-poisoned before every scenario and compared
+in full against an independent model once per scenario, which keeps multi-call
+scenarios honest about the running counter.
 """
 import argparse
 import hashlib
@@ -32,8 +32,10 @@ GAME_SHA256 = "631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf"
 ADDR = 0x555CD0
 
 POISON = 0xA5
-SPAN = 96                 # allocation the fake structure lives in
 PREFIX = 16               # bytes before buf_ptr so negative counters stay observable
+# Covers every counter the guard admits (below 0x3ff) at the doubled mutant
+# stride, so no reachable store falls outside the compared window.
+SPAN = PREFIX + 0x403 * 16 + 8
 COUNTER_OFF = 4           # where the counter dword sits relative to base
 BUF_OFF = PREFIX          # buf_ptr = base + BUF_OFF
 

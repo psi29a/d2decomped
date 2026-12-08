@@ -173,7 +173,9 @@ def find_patterns(table, raw, rng):
             diverging = pat
         if partial is not None and diverging is not None:
             break
-    return zero, ff, partial or bytes(16), diverging or bytes(0x7F) * 16
+    if diverging is None:
+        print("note: no diverging pattern found; table_unsigned falls back to 0x7f fill")
+    return zero, ff, partial or bytes(16), diverging or bytes([0x7F]) * 16
 
 
 def main():
