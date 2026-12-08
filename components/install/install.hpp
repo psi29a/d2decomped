@@ -86,8 +86,10 @@ struct DataDir {
     std::string from;            // "--data", "D2_MPQ_DIR", "drop-in", "d2d.cfg"
     std::string error;           // set when nothing usable: say why and what to do
 };
+// `loose_files` (-direct): a folder given explicitly (--data, D2_MPQ_DIR, d2d.cfg) needs no d2data.mpq,
+// only to exist: game.exe starts on loose files alone then (FUN_004fab90 0x4fac3f).
 auto resolve_data_dir(std::string_view cli, std::string_view env, const std::filesystem::path& exe_dir,
-                      const std::filesystem::path& cwd, std::string_view cfg_data) -> DataDir;
+                      const std::filesystem::path& cwd, std::string_view cfg_data, bool loose_files = false) -> DataDir;
 
 // Pieces, public for tests.
 auto file_version(const std::filesystem::path& exe_path) -> std::optional<std::array<std::uint16_t, 4>>;

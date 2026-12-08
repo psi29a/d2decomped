@@ -1949,7 +1949,7 @@ std::optional<GameData> open_game_data(const fs::path& data_dir, const fs::path&
     // Linux copies); the install is read in place, never renamed.
     auto find = [&](std::string_view name) { return d2d::install::find_file(data_dir, name); };
     const auto d2data = find("d2data.mpq");
-    if (!d2data) {
+    if (!d2data && !direct) {
         d2d::log::error("open_game_data: no d2data.mpq in {}", data_dir.string());
         return std::nullopt;
     }
@@ -1968,8 +1968,8 @@ std::optional<GameData> open_game_data(const fs::path& data_dir, const fs::path&
         // archive's +0x114 is 0 (FUN_00517299 opens with flags 2 or 3).
         // So a loose file wins over every MPQ, the patch included.
         // switches.md "-direct and -txt".
-        // ponytail: game.exe also starts with -direct when the MPQs won't
-        // open (FUN_004fab90 returns 1); d2d still needs d2data.mpq and the rest.
+        // With -direct FUN_004fab90 returns 1 whatever its archives did
+        // (0x4fac3f: DAT_0074c82c), so the game starts on loose files alone.
         if (direct) {
             mpqs.push_directory(data_dir);
             d2d::log::info("  Loading: loose files under {} first (-direct)", data_dir.string());
@@ -2011,14 +2011,20 @@ std::optional<GameData> open_game_data(const fs::path& data_dir, const fs::path&
                            "using CD-era tables and strings");
         // Required: the expansion, the game data, and the character
         // animations (d2char.mpq) — Stack lookup is priority-ordered so
-        // later pushes rank lower. Missing or unreadable, there's no game.
+        // later pushes rank lower. Missing or unreadable, there's no game,
+        // but under -direct (the loose files stand in for them).
         const auto required = [&](std::string_view name) {
             const auto path = find(name);
-            if (!path) throw std::runtime_error(std::format("no {} in {}", name, data_dir.string()));
-            push(*path);
+            try {
+                if (!path) throw std::runtime_error(std::format("no {} in {}", name, data_dir.string()));
+                push(*path);
+            } catch (const std::exception& error) {
+                if (!direct) throw;
+                d2d::log::warn("{}; -direct reads loose files in its place", error.what());
+            }
         };
         required("d2exp.mpq");
-        push(*d2data);
+        required("d2data.mpq");
         required("d2char.mpq");
         // Sounds: expansion speech, speech, effects (Sounds.txt paths). Not
         // needed to play: one that's missing or won't open goes unheard.

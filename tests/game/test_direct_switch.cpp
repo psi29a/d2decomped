@@ -4,7 +4,9 @@
 // the game folder wins over every MPQ, the 1.14d patch included. A txt-only
 // mod in game.exe's layout (data\global\excel\Gems.txt, Tal's letter changed)
 // is read with --direct and not without. The game folder is a scratch one
-// that links to the real MPQs. Needs the game data.
+// that links to the real MPQs. Needs the game data. Without it, the part that
+// doesn't: with -direct a folder of loose files alone opens (FUN_004fab90
+// returns 1 whatever its archives did, 0x4fac3f), without it there's no game.
 // The gems.txt rewrite is from #867 (jarvis-jhk).
 
 #include <gamedata.hpp>
@@ -79,10 +81,21 @@ std::string tal(const fs::path& data_dir, const fs::path& patch, bool direct) {
 }  // namespace
 
 int main() try {
+    {
+        const fs::path loose = fs::temp_directory_path()
+            / ("d2d_loose_" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+        fs::create_directories(loose / "data" / "global" / "excel");
+        std::ofstream(loose / "data" / "global" / "excel" / "gems.txt", std::ios::binary) << "name\tcode\r\n";
+        assert(!open_game_data(loose, {}, false, false));
+        const auto alone = open_game_data(loose, {}, false, true);
+        assert(alone && alone->mpqs.try_read(kGems));
+        fs::remove_all(loose);
+        std::printf("direct switch: loose files alone open\n");
+    }
     const char* mpq_dir = std::getenv("D2_MPQ_DIR");
     const char* home = std::getenv("HOME");
     const fs::path data_dir = mpq_dir ? fs::path(mpq_dir) : fs::path(home ? home : "") / "Workspace/private/diablo2";
-    if (!fs::exists(data_dir / "d2data.mpq")) { std::printf("SKIP: no d2data.mpq in %s\n", data_dir.string().c_str()); return D2D_TEST_SKIPPED; }
+    if (!fs::exists(data_dir / "d2data.mpq")) { std::printf("SKIP: the game folder part: no d2data.mpq in %s\n", data_dir.string().c_str()); return 0; }
     const char* patch_env = std::getenv("D2_PATCH_INSTALLER");
     const fs::path patch = patch_env ? fs::path(patch_env) : fs::path{};
 
@@ -96,8 +109,8 @@ int main() try {
         fs::create_symlink(fs::absolute(entry.path()), game / entry.path().filename(), error);
         if (error) {
             fs::remove_all(game);
-            std::printf("SKIP: can't link %s here (%s)\n", entry.path().string().c_str(), error.message().c_str());
-            return D2D_TEST_SKIPPED;
+            std::printf("SKIP: the game folder part: can't link %s here (%s)\n", entry.path().string().c_str(), error.message().c_str());
+            return 0;
         }
     }
     const auto stock = open_game_data(game, patch);

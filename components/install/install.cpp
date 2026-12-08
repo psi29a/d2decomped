@@ -697,8 +697,12 @@ auto detect(const Environment& env) -> std::vector<Install> {
 }
 
 auto resolve_data_dir(std::string_view cli, std::string_view env, const fs::path& exe_dir, const fs::path& cwd,
-                      std::string_view cfg_data) -> DataDir {
-    auto has_data = [](const fs::path& dir) { return !dir.empty() && find_file(dir, "d2data.mpq").has_value(); };
+                      std::string_view cfg_data, bool loose_files) -> DataDir {
+    auto has_archives = [](const fs::path& dir) { return !dir.empty() && find_file(dir, "d2data.mpq").has_value(); };
+    auto has_data = [&](const fs::path& dir) {
+        std::error_code error;
+        return has_archives(dir) || (loose_files && !dir.empty() && fs::is_directory(dir, error));
+    };
     // 1. Given explicitly: used as is, no drop-in check.
     if (!cli.empty() || !env.empty()) {
         const std::string from = cli.empty() ? "D2_MPQ_DIR" : "--data";
@@ -708,7 +712,7 @@ auto resolve_data_dir(std::string_view cli, std::string_view env, const fs::path
     }
     // 2. Drop-in: d2data.mpq beside the binary or in the working dir.
     for (const auto& dir : { exe_dir, cwd })
-        if (has_data(dir)) return { dir, "drop-in", {} };
+        if (has_archives(dir)) return { dir, "drop-in", {} };
     // 3. d2d.cfg (the launcher writes it).
     if (!cfg_data.empty()) {
         const auto dir = utf8_path(cfg_data);

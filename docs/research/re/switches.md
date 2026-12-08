@@ -241,8 +241,10 @@ it to Storm (`FUN_00415f70`: `DAT_00779058`). Then:
 
 d2d: `--direct` pushes the game folder (`--data`) above every archive as
 a folder of loose files, listed once at start (`mpq::Archive::directory`,
-`open_game_data`). d2d still needs its MPQs, and a loose video or music
-file doesn't stream over the MPQ's (both `ponytail:`).
+`open_game_data`). As game.exe, it starts without the MPQs then: a
+folder given explicitly needs only to exist (`resolve_data_dir`), and a
+missing archive is passed over. A loose video or music file doesn't
+stream over the MPQ's (`ponytail:`).
 
 **-txt** (`+0x215`): the option setter at `0x44d9c0` (slot 50, from 0, of the
 table at `0x70f488`, run by `FUN_0044d9f0`) passes (byte == 0) to
