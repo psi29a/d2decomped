@@ -308,6 +308,7 @@ struct Fight {
         // A joined game's: the host's states on the player with a skill in their stat list (stats 0x15e / 0x15f),
         // by States.txt name; the client's own state funcs run on them (hurricane_debris).
         std::vector<std::pair<std::string, SelfState>> host_states;
+        std::array<std::int64_t, 4> attributes_not_gear{};   // stats 0..3 its passives and states add (update_fighters)
         std::uint64_t effect_serial = 0;
         std::uint64_t next_effect_instance() { return effect_serial == UINT64_MAX ? 0 : ++effect_serial; }
         // The blows a do-2 skill's swings built as they started (the record FUN_0057dbf0 builds, with
@@ -558,6 +559,8 @@ struct Fight {
     // of the panel defense (the override after), damageresist to DR %;
     // every other aurastat but life joins the stat sum (below).
     void update_fighters(std::uint32_t now_ms);
+    // Stats 0..3 whole as they stand now: its own, the gear's as it is worn now, the passives' and states'.
+    [[nodiscard]] std::array<int, 4> attribute_totals() const;
 
     // What calcs ask of the player (skills.hpp).
     [[nodiscard]] d2d::rules::CalcEnv calc_env();
