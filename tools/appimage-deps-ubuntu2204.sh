@@ -47,7 +47,7 @@ python3 -m venv "$dest/venv"
 "$dest/venv/bin/pip" install -q "cmake==$CMAKE_VERSION" "aqtinstall==$AQTINSTALL_VERSION"
 ln -sf "$dest/venv/bin/cmake" /usr/local/bin/cmake
 
-"$dest/venv/bin/aqt" install-qt linux desktop "$QT_VERSION" linux_gcc_64 -O "$dest/Qt"
+(cd "$dest" && venv/bin/aqt install-qt linux desktop "$QT_VERSION" linux_gcc_64 -O "$dest/Qt")   # from $dest: aqt writes aqtinstall.log to its cwd
 
 curl -fsSLo "$dest/sdl3.tar.gz" "https://github.com/libsdl-org/SDL/releases/download/release-$SDL3_VERSION/SDL3-$SDL3_VERSION.tar.gz"
 printf '%s  %s\n' "$SDL3_SHA256" "$dest/sdl3.tar.gz" | sha256sum -c -
