@@ -56,6 +56,8 @@ std::optional<int> parse_options(int argc, char** argv, Options& options) {
                    "Never write character saves (scripted tests)");
     app.add_flag  ("--direct", options.direct,
                    "Read loose files under the game folder (data\\global\\excel\\...) before the MPQs, as game.exe's -direct, music and video too");
+    app.add_flag  ("--txt", options.txt,
+                   "Read the excel tables from their .txt, as game.exe's -txt; else from their .bin, as game.exe does");
     // d2d's own changes to game.exe (deviations.md), each on by default:
     // --toggle trans_roof=off,... Names in kToggles.
     app.add_option("--toggle", options.toggles, "Turn d2d's deviations on/off: name=on|off[,...] (trans_roof, autoloot, autoparty, pad_controls, click_keys, coop_lobby, light_grid, splash_centre, unit_slide, hwcursor, direct_casts, dismiss_effects, touch_classic_hud); scalemode=pixelart|nearest|linear");

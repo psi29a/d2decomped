@@ -9,6 +9,7 @@
 #include "level.hpp"
 #include "log.hpp"
 
+#include <bin_table.hpp>
 #include <compcode.hpp>
 #include <cube.hpp>
 #include <d2s_items.hpp>
@@ -44,6 +45,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
+#include <deque>
 #include <exception>
 #include <filesystem>
 #include <format>
@@ -62,6 +64,16 @@
 namespace d2d::game {
 
 namespace {
+
+// A calc column read as the number it is (every 1.14d row of misc's len, calc1..3 and spelldesccalc is one):
+// the one constant game.exe folds it to (FUN_006c1ae0), as read from a .bin's bytes (txtbin) or the text.
+int calc_number(std::string_view text) {
+    d2d::rules::CalcNames items;
+    items.items = true;
+    const auto calc = d2d::rules::compile_calc(text, items);
+    if (calc.code.size() == 1 && calc.code[0].opcode == d2d::rules::Calc::Const) return calc.code[0].operand1;
+    return std::atoi(std::string(text).c_str());
+}
 
 // Load one DS1 + every DT1 it references (silently skips missing ones —
 // some rogue-camp DS1s reference .tg1 tile-group files, which aren't
@@ -753,7 +765,14 @@ void load_skills(GameData& game_data, const d2d::mpq::Stack& mpqs) {
             const auto operand = std::ranges::find(operands, missile_info.dmg_calc_text);
             ++calcs;
             if (operand != operands.end()) missile_info.dmg_calc = int(operand - operands.begin());
-            else bad.push_back(name + " DmgCalc1: " + missile_info.dmg_calc_text);
+            else if (missile_info.dmg_calc_text.starts_with('#')) {   // read from Missiles.bin: its one misscalc operand
+                d2d::rules::CalcNames by_misscalc;
+                by_misscalc.operands = operands;
+                by_misscalc.miss_operands = operands;
+                const auto decoded = d2d::rules::compile_calc(missile_info.dmg_calc_text, by_misscalc);
+                if (decoded.code.size() == 1 && decoded.code[0].opcode == d2d::rules::Calc::Operand) missile_info.dmg_calc = decoded.code[0].operand1;
+                else bad.push_back(name + " DmgCalc1: " + missile_info.dmg_calc_text);
+            } else bad.push_back(name + " DmgCalc1: " + missile_info.dmg_calc_text);
         }
     d2d::log::info("  Skills: {} rows, {} calcs, {} unreadable", skill_tables.rows.size(), calcs, bad.size());
     for (const auto& failed : bad) d2d::log::info("  not implemented: calc {}", failed);
@@ -1128,7 +1147,7 @@ void load_tables(GameData& game_data, const d2d::mpq::Stack& mpqs) {
             if (table != &misc) continue;
             desc.spell_desc = number("spelldesc");
             desc.spell_str = std::string(table->get(row, "spelldescstr"));
-            desc.spell_calc = number("spelldesccalc");          // a calc (type 0x19, +0xb8); every 1.14d row is a plain number (20..320)
+            desc.spell_calc = calc_number(table->get(row, "spelldesccalc"));   // a calc (type 0x19, +0xb8); every 1.14d row is a plain number (20..320)
             for (const auto& [name, id] : kSpellStat) if (table->get(row, "stat1") == name) desc.spell_stat = id;
         }
     {
@@ -1206,7 +1225,7 @@ void load_tables(GameData& game_data, const d2d::mpq::Stack& mpqs) {
             if (number("autobelt")) if (const auto base = game_data.rules.item_base.find(std::string(misc.get(row, "code"))); base != game_data.rules.item_base.end()) base->second.autobelt = true;
             if (number("multibuy")) if (const auto base = game_data.rules.item_base.find(std::string(misc.get(row, "code"))); base != game_data.rules.item_base.end()) base->second.multibuy = true;
             const auto stat1 = misc.get(row, "stat1"), stat2 = misc.get(row, "stat2");
-            d2d::rules::Tables::Potion potion{ 0, 0, number("len") };
+            d2d::rules::Tables::Potion potion{ 0, 0, calc_number(misc.get(row, "len")) };
             if (misc.get(row, "pSpell") == "6") {                  // a state: the ones it clears (cstate1/2), its own's stats
                 auto& spell = game_data.state_spells[std::string(misc.get(row, "code"))];
                 spell.ends = { std::string(misc.get(row, "cstate1")), std::string(misc.get(row, "cstate2")) };
@@ -1216,10 +1235,10 @@ void load_tables(GameData& game_data, const d2d::mpq::Stack& mpqs) {
                     if (const auto found = isc_ids.find(std::string(misc.get(row, std::string("stat") + slot))); found != isc_ids.end())
                         spell.stats.emplace_back(found->second, d2d::rules::compile_calc(misc.get(row, std::string("calc") + slot), item_calc_names));
             }
-            else if (stat1 == "hpregen") potion.life = number("calc1");
-            else if (stat1 == "manarecovery") potion.mana = number("calc1");
-            else if (stat1 == "staminarecoverybonus") potion.stamina = number("calc1");
-            else if (stat1 == "hitpoints" && stat2 == "mana") { potion.life = number("calc1"); potion.mana = number("calc2"); potion.percent = true; }
+            else if (stat1 == "hpregen") potion.life = calc_number(misc.get(row, "calc1"));
+            else if (stat1 == "manarecovery") potion.mana = calc_number(misc.get(row, "calc1"));
+            else if (stat1 == "staminarecoverybonus") potion.stamina = calc_number(misc.get(row, "calc1"));
+            else if (stat1 == "hitpoints" && stat2 == "mana") { potion.life = calc_number(misc.get(row, "calc1")); potion.mana = calc_number(misc.get(row, "calc2")); potion.percent = true; }
             else continue;
             game_data.rules.potions.emplace(std::string(misc.get(row, "code")), potion);
         }
@@ -1944,7 +1963,62 @@ void check_patch_layer(const d2d::mpq::Stack& mpqs) {
 
 }  // namespace
 
-std::optional<GameData> open_game_data(const fs::path& data_dir, const fs::path& patch_installer, bool tile_pixels, bool direct) {
+namespace {
+
+// game.exe reads each compiled table from its .bin (0x744308 is 1; table-loaders.md "Reading a .bin back"): every
+// one d2d has game.exe's column list for (txtbin, 1.14d's) is read back over its .txt and served as that .txt
+// (mpq::Stack::overlay), so what reads the .txt gets the .bin's values, as game.exe does. A table that won't
+// read back keeps its .txt.
+void serve_bin_tables(GameData& game_data) {
+    const auto start_ms = d2d::log::ms();
+    auto& mpqs = game_data.mpqs;
+    const auto file = [&](std::string_view path) { return mpqs.try_read(path); };
+    const auto excel = [](std::string_view name, std::string_view kind) { return std::format(R"(data\global\excel\{}.{})", name, kind); };
+    d2d::txtbin::Sources sources;
+    try {
+        sources = d2d::txtbin::build_sources(file);
+    } catch (const std::exception& error) {                    // a mod's .bin that won't read: the .txt, as before
+        d2d::log::warn("the .bin tables: {}; the .txt tables are read instead", error.what());
+        return;
+    }
+    sources.string_id = [&](std::string_view key) -> std::optional<std::uint16_t> {   // FUN_00524d30's order
+        if (const auto id = game_data.patch_strings.id(key)) return std::uint16_t(*id + 10000);
+        if (const auto id = game_data.exp_strings.id(key)) return std::uint16_t(*id + 20000);
+        return game_data.strings.id(key);
+    };
+    sources.string_key = [&](std::uint16_t id) -> std::optional<std::string> {
+        const auto& table = id >= 20000 ? game_data.exp_strings : id >= 10000 ? game_data.patch_strings : game_data.strings;
+        const auto key = table.key(std::uint16_t(id >= 20000 ? id - 20000 : id >= 10000 ? id - 10000 : id));
+        return key ? std::optional<std::string>(std::string(*key)) : std::nullopt;
+    };
+    std::deque<std::vector<std::byte>> bins;                   // their bytes stay put while the Bins point at them
+    std::vector<std::pair<std::string, std::vector<d2d::txtbin::Bin>>> by_txt;   // Levels.txt: levels, then leveldefs
+    for (const auto& spec : d2d::txtbin::tables()) {
+        auto bin = file(excel(spec.name, "bin"));
+        if (!bin) continue;
+        const auto& bytes = bins.emplace_back(std::move(*bin));
+        const std::string txt_name(d2d::txtbin::txt_name(spec.name));
+        auto found = std::ranges::find(by_txt, txt_name, &std::pair<std::string, std::vector<d2d::txtbin::Bin>>::first);
+        if (found == by_txt.end()) found = by_txt.insert(by_txt.end(), { txt_name, {} });
+        found->second.push_back({ bytes, &spec });
+    }
+    std::unordered_map<std::string, std::vector<std::byte>> served;
+    for (const auto& [name, table_bins] : by_txt) {
+        const auto txt = file(excel(name, "txt"));
+        if (!txt) continue;
+        try {
+            served.emplace(excel(name, "txt"), d2d::txtbin::to_txt(d2d::txtbin::read(table_bins, d2d::txt::Table(*txt, true), sources, name)));
+        } catch (const std::exception& error) {
+            d2d::log::warn("{}.bin: {}; its .txt is read instead", name, error.what());
+        }
+    }
+    mpqs.overlay(served);
+    d2d::log::info("  Tables: {} read from their .bin ({} ms)", served.size(), d2d::log::ms() - start_ms);
+}
+
+}  // namespace
+
+std::optional<GameData> open_game_data(const fs::path& data_dir, const fs::path& patch_installer, bool tile_pixels, bool direct, bool txt) {
     // MPQ names match case-insensitively (D2DATA.MPQ in Wine prefixes and
     // Linux copies); the install is read in place, never renamed.
     auto find = [&](std::string_view name) { return d2d::install::find_file(data_dir, name); };
@@ -2062,6 +2136,7 @@ std::optional<GameData> open_game_data(const fs::path& data_dir, const fs::path&
         game_data.direct = direct;
         game_data.data_dir = data_dir;
         game_data.mpqs = std::move(mpqs);
+        if (patched && !txt) serve_bin_tables(game_data);
         return game_data;
     } catch (const std::exception& error) {
         d2d::log::error("open_game_data: {}", error.what());

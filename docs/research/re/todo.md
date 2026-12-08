@@ -71,7 +71,6 @@ and #6 above. The others the code doesn't name:
 
 | # | What | Kind | Seen | Where / notes |
 |---|---|---|---|---|
-| 56 | `.bin` tables: game.exe reads each table from its `.bin`, d2d from the `.txt` (deviations.md approximation 23), so a mod that ships only `.bin` files loads stale tables. A reader built from game.exe's column lists (`tools/emu/txt_fields.py`), with link fields turned back into their codes and the compiled calcs (Skills, Missiles) read back | build | maybe | switches.md "-direct and -txt", table-loaders.md, modding.md 1.1 |
 
 ## Formats read on another project's word
 
