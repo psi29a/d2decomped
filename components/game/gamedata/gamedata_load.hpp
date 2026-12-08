@@ -24,9 +24,10 @@ std::optional<GameData> load_game_data(const fs::path& data_dir, const fs::path&
 // strings; then every table; then Act 1 for map_seed with its units,
 // monsters and skills (after the tables: a save's seed needs them read).
 // `direct` is game.exe's -direct: the loose files under data_dir come
-// before every archive.
+// before every archive. Each compiled table is read from its .bin, as
+// game.exe does, but with `txt` (its -txt) from its .txt.
 std::optional<GameData> open_game_data(const fs::path& data_dir, const fs::path& patch_installer, bool tile_pixels = false,
-                                       bool direct = false);
+                                       bool direct = false, bool txt = false);
 void load_game_tables(GameData& data, const d2d::mpq::Stack& mpqs);
 void load_game_world(GameData& data, d2d::mpq::Stack& mpqs, std::uint32_t map_seed);
 

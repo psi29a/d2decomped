@@ -74,8 +74,9 @@ constexpr Token kTokens[] = {
     {"openc", Kind::boolean},
     {"nocompress", Kind::boolean},
     // game.exe always reads the .bin (0x744308 is 1); -txt compiles each
-    // .txt into it first (0x44d9c0 sets 0x96c8b4). d2d reads the .txt.
-    {"txt", Kind::boolean, {}, "d2d reads the .txt tables already, and writes no .bin (deviations.md)"},
+    // .txt into it first (0x44d9c0 sets 0x96c8b4). d2d reads the .txt then,
+    // and writes no .bin.
+    {"txt", Kind::boolean, "--txt"},
     {"build", Kind::boolean},
     {"nosound", Kind::boolean},
     {"sndbkg", Kind::boolean},

@@ -189,7 +189,7 @@ against `main` at `f2906d3` for the options that status depends on
 | `-skiptobnet` | NETWORK | SKIPTOBNET | bool | 861 | 0 | n/a, Battle.net |
 | `-openc` | NETWORK | OPENC | bool | 132 | 0 | n/a, Battle.net |
 | `-nocompress` | FILEIO | NOCOMPRESS | bool | 518 | 0 | missing |
-| `-txt` | TXT | TXT | bool | 533 | 0 | partial, d2d reads the `.txt` with or without it and writes no `.bin` ("-direct and -txt") |
+| `-txt` | TXT | TXT | bool | 533 | 0 | partial, `--txt`: the tables from their `.txt`, not their `.bin`; d2d writes no `.bin` ("-direct and -txt") |
 | `-build` | BUILD | BUILD | bool | 547 | 0 | n/a, Blizzard debug |
 | `-nosound` | DEBUG | NOSOUND | bool | 544 | 0 | partial, same byte as `-ns` |
 | `-sndbkg` | DEBUG | SOUNDBKG | bool | 548 | 0 | n/a, Blizzard debug |
@@ -261,9 +261,11 @@ goes to `DATA\GLOBAL\EXCEL\<name>.bin` under the working folder
 that follows gets the MPQ's `.bin`, not the one just written. A game
 started in its own folder needs both for a `.txt` change to take.
 
-d2d reads every table from its `.txt` and has no `.bin` reader. Where the
-two match (1.14d ships both) that is what game.exe reads; with `--direct`
-a loose `.txt` is read as `-txt -direct` would. d2d writes no `.bin` (deviations.md approximation 23, todo.md #56).
+d2d reads each compiled table from its `.bin`, as game.exe does: read back
+over its `.txt` for the names a `.bin` doesn't keep (table-loaders.md
+"Reading a .bin back") and served as that `.txt` (`serve_bin_tables`).
+`--txt` (`-txt`) reads the `.txt` instead, so a loose `.txt` takes with
+`--direct --txt`, as with `-direct -txt`. d2d writes no `.bin`.
 
 Re-check: `tools/ghidra/fn.py 00405c30 00406870 00417f10 00517299 006125a0`;
 the setter at `0x44d9c0` and the table at `0x70f488` are outside any

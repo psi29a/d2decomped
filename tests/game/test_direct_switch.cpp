@@ -67,8 +67,8 @@ std::string with_tal_letter(const std::vector<std::byte>& gems, const std::strin
     return out;
 }
 
-std::string tal(const fs::path& data_dir, const fs::path& patch, bool direct) {
-    auto data = open_game_data(data_dir, patch, false, direct);
+std::string tal(const fs::path& data_dir, const fs::path& patch, bool direct, bool txt) {
+    auto data = open_game_data(data_dir, patch, false, direct, txt);
     assert(data);
     load_game_tables(*data, data->mpqs);
     // Another thread's handles (reopen) read the same layers.
@@ -119,8 +119,9 @@ int main() try {
     fs::create_directories(game / "Data" / "Global" / "Excel");
     std::ofstream(game / "Data" / "Global" / "Excel" / "Gems.TXT", std::ios::binary) << with_tal_letter(gems, "Bbb");
 
-    assert(tal(game, patch, false) == "Tal");   // without -direct the MPQs' gems.txt
-    assert(tal(game, patch, true) == "Bbb");    // with it the loose file, over the patch too
+    assert(tal(game, patch, false, true) == "Tal");   // without -direct the MPQs' gems.txt
+    assert(tal(game, patch, true, false) == "Tal");   // -direct alone: game.exe reads the MPQs' gems.bin, over the loose .txt
+    assert(tal(game, patch, true, true) == "Bbb");    // -direct -txt: the loose file, over the patch too
     fs::remove_all(game);
     std::printf("direct switch: ok\n");
     return 0;
