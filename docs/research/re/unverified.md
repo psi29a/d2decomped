@@ -13,12 +13,12 @@ trust. `git grep -n "unverified (source"` lists them.
 
 | What | Where in d2d | Source | Evidence so far | Trace in game.exe |
 |---|---|---|---|---|
-| DCC format as a whole | components/dcc/dcc.hpp | OpenDiablo2's reader, Necrolis' notes | every DCC in the MPQs decodes and draws as the game shows it | the DCC decoder (D2Cmp part) |
 
 ## Traced
 
 | What | Traced in | Doc |
 |---|---|---|
+| DCC format as a whole: every frame of every DCC in the MPQs decodes as game.exe's direction decoder does it, optional bytes and bottom-up frames (none shipped) checked on variants; game.exe's cell table and pixel buffer have fixed sizes (bugs.md 152, 153) | `FUN_0060bff0`; `tools/emu/dcc_direction.py` against `tools/dcc-dump`, `tools/emu/dcc_variants.py`, `test_dcc_synthetic` | [cels.md](cels.md) |
 | Packet names: every C → S id's handler (`DAT_006e0d18`) and S → C id's (`DAT_007114d0`) read with its callee; the community's names agree but for the S → C 0x89..0x8f split (now by handler), 0x00 a no-op, 0x12..0x14 / 0x45 / 0x54 / 0x66 ignored, C → S 0x45 refused and 0x66 dropped | both tables read with tools/emu; the handlers and callees in the tables | [network.md](network.md) |
 | A 3D slot's distance model: each 3D buffer's max distance 100 and min distance 2 as a sample starts (SetMaxDistance / SetMinDistance on the IDirectSound3DBuffer at sample +0xc), no SetMode, no listener asked for (its rolloff 1 at the origin is DirectSound's own) | `FUN_00516140`, `FUN_005153c0`; 0x6de3d0 (the IID), 0x6deb10 / 0x6deb0c (100.0 / 2.0) | [sound.md](sound.md) |
 | Client S→C unit-action handlers 0x0c..0x10: 0x0c zeroes the 7-dword command block and passes `{+7, +8}` to `FUN_00480c10`, 0x0d passes `{x, y, +0xb}` and calls `FUN_0047a690` only for players (`+1 == 0`), 0x0e passes `{+7, +8}`, and 0x0f / 0x10 run position correction `FUN_004804e0` before `FUN_00480c10`; 14 synthetic cases with callees hooked; no d2d parity claim | `FUN_0045cc70`, `FUN_0045ccc0`, `FUN_0045cd10`, `FUN_0045cd40`, `FUN_0045cd90`; `tools/emu/s2c_unit_actions.py --mutation-check` | [net-packets.md](net-packets.md) |

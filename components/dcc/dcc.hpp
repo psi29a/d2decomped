@@ -7,10 +7,10 @@
 // diff against the previous frame, and a 4-way palette mask packs common
 // pixel values.
 //
-// This is a port of the format spec; we do not copy any implementation code.
-// unverified (source: OpenDiablo2's reader, Necrolis' notes): the format as a
-// whole; the data agrees — every character, monster and missile DCC in the
-// MPQs decodes and draws as game.exe shows it. game.exe's decoder not traced.
+// game.exe's decoder is FUN_0060bff0 (SRC/Codec.cpp; cels.md "The DCC decoder
+// as a whole"): every frame of every DCC in the MPQs decodes here as it does
+// there (tools/emu/dcc_direction.py against tools/dcc-dump), but for the
+// directions whose pixel buffer outgrows game.exe's (bugs.md).
 //
 // Format outline (all little-endian, bit-packed after the file header):
 //
