@@ -73,13 +73,13 @@ auto World::act3_join() -> void {
 
 // A level change: a3q5's and a3q6's states past the docks go by Lam Esen's game bit 13 (FUN_00544760(game,
 // 0x11, 0xd) at 0x5bb1ce and 0x5bc45e), not their own.
-auto World::act3_enter(const Level& from) -> void {
+auto World::act3_enter(const Level& from, const Level& into) -> void {
         const bool tome_done = d2d::rules::quest::bit(game_bits, d2d::rules::LamEsenQuest::kQuest, 13);
-        lam_esen.enter(quests(), from.id, level->id);
-        if (guardian.enter(quests(), from.id, level->id, tome_done)) each_player([&](Player&) { guardian.mark(quests()); });
-        khalim.enter(level->id);
-        if (temple.enter(quests(), from.id, level->id, tome_done)) each_player([&](Player&) { temple.mark(quests()); });
-        blade.enter(quests(), from.id, level->id, carries(d2d::rules::BladeQuest::kGidbinn));
+        lam_esen.enter(quests(), from.id, into.id);
+        if (guardian.enter(quests(), from.id, into.id, tome_done)) each_player([&](Player&) { guardian.mark(quests()); });
+        khalim.enter(into.id);
+        if (temple.enter(quests(), from.id, into.id, tome_done)) each_player([&](Player&) { temple.mark(quests()); });
+        blade.enter(quests(), from.id, into.id, carries(d2d::rules::BladeQuest::kGidbinn));
     }
 
 auto World::act3_talk(std::vector<d2d::rules::QuestMsg>& out, int hc_idx) -> void {

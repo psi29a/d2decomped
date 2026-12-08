@@ -48,7 +48,7 @@ std::pair<int, int> left_with(GameData& data, int word) {
     d2d::rules::quest::set(world.game_bits, word, 13);
     world.temple.state = world.guardian.state = 3;
     world.level = data.levels[kBazaar].get();
-    world.act3_enter(*data.levels[kDocks]);
+    world.act3_enter(*data.levels[kDocks], *world.level);
     return { world.temple.state, world.guardian.state };
 }
 

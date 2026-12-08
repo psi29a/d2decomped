@@ -55,19 +55,19 @@ auto World::act2_join() -> void {
         if (radament.state == 5 || !radament.open) tombs.chain();   // Act 2's root, Radament's +0xf0 (FUN_005991c0): on to record 13's
     }
 
-auto World::act2_enter(const Level& from) -> void {
+auto World::act2_enter(const Level& from, const Level& into) -> void {
         radament.enter(quests(), from.id, actor->id);
         if (from.id == d2d::rules::level_ids::kLutGholein) staff.rewarded.remove(actor->id);   // LAB_00599a00
-        arcane.enter(quests(), from.id, level->id, actor->id);
-        summoner.enter(from.id, level->id, actor->id);
-        tombs.enter(quests(), from.id, level->id, actor->id);
-        if (level->id == tombs.true_tomb)   // the orifice's InitFn 21 (FUN_0059db50): the level's rooms all come up
-            for (std::size_t index = 0; index < level->npcs.size(); ++index)
-                if (level->npcs[index].operate_fn == d2d::rules::operate_fn::kOrifice && tombs.orifice_seen()) operated.try_emplace({ level, int(index) }, now);
-        if (tainted.enter(from.id, level->id, actor->id))   // FUN_0059edc0: FUN_004bc500(quest seed, 15, 17)
+        arcane.enter(quests(), from.id, into.id, actor->id);
+        summoner.enter(from.id, into.id, actor->id);
+        tombs.enter(quests(), from.id, into.id, actor->id);
+        if (into.id == tombs.true_tomb)   // the orifice's InitFn 21 (FUN_0059db50): the level's rooms all come up
+            for (std::size_t index = 0; index < into.npcs.size(); ++index)
+                if (into.npcs[index].operate_fn == d2d::rules::operate_fn::kOrifice && tombs.orifice_seen()) operated.try_emplace({ &into, int(index) }, now);
+        if (tainted.enter(from.id, into.id, actor->id))   // FUN_0059edc0: FUN_004bc500(quest seed, 15, 17)
             tainted.dark_in = d2d::rules::store_range(fight.spawning.quests, d2d::rules::TaintedSunQuest::kDarkLow, d2d::rules::TaintedSunQuest::kDarkHigh);
-        if (level->id == d2d::rules::TaintedSunQuest::kTemple)   // the altar's InitFn 20 (FUN_0059a3f0): the level's rooms all come up
-            for (const auto& object : level->npcs) if (object.root == "objects" && object.object_id == d2d::rules::TaintedSunQuest::kAltar) tainted.altar_seen();
+        if (into.id == d2d::rules::TaintedSunQuest::kTemple)   // the altar's InitFn 20 (FUN_0059a3f0): the level's rooms all come up
+            for (const auto& object : into.npcs) if (object.root == "objects" && object.object_id == d2d::rules::TaintedSunQuest::kAltar) tainted.altar_seen();
     }
 
 auto World::act2_talk(std::vector<d2d::rules::QuestMsg>& out, int hc_idx, bool fresh) -> void {

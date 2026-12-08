@@ -98,14 +98,14 @@ auto World::act5_chain() -> void {
         eve.opened(quests(), d2d::rules::level_ids::act_of(level->id) == 4);
     }
 
-auto World::act5_enter(const Level& from) -> void {
-        siege.enter(quests(), from.id, level->id);
-        rescue.enter(quests(), from.id, level->id, actor->id);
-        prison.enter(quests(), from.id, level->id);
+auto World::act5_enter(const Level& from, const Level& into) -> void {
+        siege.enter(quests(), from.id, into.id);
+        rescue.enter(quests(), from.id, into.id, actor->id);
+        prison.enter(quests(), from.id, into.id);
         act5_hide();
-        betrayal.enter(quests(), from.id, level->id);
-        eve.enter(quests(), from.id, level->id);
-        rite.enter(quests(), from.id, level->id, int(actor->character.stats.get(d2d::d2s::kLevel)), actor->character.header.active_difficulty());
+        betrayal.enter(quests(), from.id, into.id);
+        eve.enter(quests(), from.id, into.id);
+        rite.enter(quests(), from.id, into.id, int(actor->character.stats.get(d2d::d2s::kLevel)), actor->character.header.active_difficulty());
     }
 
 auto World::act5_talk_closed(int hc_idx) -> void {

@@ -118,10 +118,10 @@ auto World::act4_chain() -> void {
         terror.opened();
     }
 
-auto World::act4_enter(const Level& /*from*/) -> void {
-        izual.enter(quests(), level->id);
-        hellforge.enter(quests(), level->id);
-        terror.enter(quests(), level->id);
+auto World::act4_enter(const Level& /*from*/, const Level& into) -> void {
+        izual.enter(quests(), into.id);
+        hellforge.enter(quests(), into.id);
+        terror.enter(quests(), into.id);
     }
 
 auto World::act4_talk_closed(int hc_idx) -> void {

@@ -601,7 +601,7 @@ auto World::spawn_merc(bool from_save) -> void {
 
 auto World::swap_npcs(const Level* from) -> void {
         if (from && from != level)                           // each player's level change (event 3): the party moved too (bring_party)
-            each_player([&](Player&) { act1_enter(*from); act2_enter(*from); act3_enter(*from); act4_enter(*from); act5_enter(*from); });
+            each_player([&](Player&) { act1_enter(*from, *level); act2_enter(*from, *level); act3_enter(*from, *level); act4_enter(*from, *level); act5_enter(*from, *level); });
         swap_npc_states(from);
     }
 

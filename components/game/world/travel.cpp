@@ -98,7 +98,7 @@ auto World::cross_level() -> void {
                     player.interact_npc = -1;
                     player.attack_mon = player.merc_target = -1;   // the monsters stay with the level left (Fight::enter)
                     for (auto& pet : player.pets) pet.target = -1;
-                    act1_enter(*level); act2_enter(*level); act3_enter(*level); act4_enter(*level); act5_enter(*level);
+                    act1_enter(*level, *neighbour.level); act2_enter(*level, *neighbour.level); act3_enter(*level, *neighbour.level); act4_enter(*level, *neighbour.level); act5_enter(*level, *neighbour.level);
                     player.on_level = neighbour.level;
                     owe_returns(*neighbour.level);
                     d2d::log::info("{}: level {} at ({:.1f}, {:.1f})", player.character.name, level_name(*neighbour.level), player.player.x, player.player.y);
@@ -148,7 +148,7 @@ auto World::go_alone(const Level* destination, float arrive_x, float arrive_y, c
             const auto [free_x, free_y] = destination->nearest_free(near_x, near_y);
             fight.pets_relocate(from, destination, actor->player.x - free_x, actor->player.y - free_y, free_x, free_y);
             actor->events.push_back(ev::LevelChanged{ from, true, true, current_skill_warps(*game_data, fight) });
-            act1_enter(*from); act2_enter(*from); act3_enter(*from); act4_enter(*from); act5_enter(*from);   // swap_npcs' hooks, theirs alone
+            act1_enter(*from, *destination); act2_enter(*from, *destination); act3_enter(*from, *destination); act4_enter(*from, *destination); act5_enter(*from, *destination);   // swap_npcs' hooks, theirs alone
             if (const int to_act = d2d::rules::level_ids::act_of(destination->id); to_act != d2d::rules::level_ids::act_of(from->id)) {
                 set_act(to_act);
                 actor->player.client_seeded = false;         // its client unit made anew in the new act (make_client_players)

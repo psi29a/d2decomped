@@ -720,11 +720,11 @@ struct World {
     void diablo_release(std::uint32_t now_ms);   // FUN_005b5230: the sanctuary cleared, Diablo due
     void seal_boss(const Level& where, int superunique, int x, int y);   // a seal's flash's event 7
     // The player changed level, from `from`.
-    void act1_enter(const Level& from);
-    void act2_enter(const Level& from);
-    void act3_enter(const Level& from);
-    void act4_enter(const Level& from);
-    void act5_enter(const Level& from);
+    void act1_enter(const Level& from, const Level& into);
+    void act2_enter(const Level& from, const Level& into);
+    void act3_enter(const Level& from, const Level& into);
+    void act4_enter(const Level& from, const Level& into);
+    void act5_enter(const Level& from, const Level& into);
     // The NPC's quest messages, in talk order.
     void act1_talk(std::vector<d2d::rules::QuestMsg>& out, int hc_idx, bool fresh);
     void act2_talk(std::vector<d2d::rules::QuestMsg>& out, int hc_idx, bool fresh);
