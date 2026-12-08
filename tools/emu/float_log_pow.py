@@ -8,13 +8,14 @@ Run: cd tools/emu && .venv/bin/python float_log_pow.py --exe /path/to/game.exe -
 # gaps-runs: FUN_00516570
 # gaps-runs: FUN_00516590
 # gaps-runs: FUN_005165b0
+# gaps-runs: FUN_005165d0
 
 `FUN_00516570` (21 bytes) takes one 32-bit float on the stack, calls `crt_log`
 (names.tsv 00687ac0) with it and hands the answer back in ST0, `FUN_00516590`
 (24 bytes) takes two and calls `crt_pow` (names.tsv 00687c10), and `FUN_005165b0`
-(19 bytes) is the first body over a plain `RET`, so its caller cleans the operand
-word (the bytes from `DumpBytes 0x516570 0x5165e6 0x10`, 2026-12-08). This file is
-the family's oracle; `FUN_005165d0` is the two-operand body over a plain `RET`.
+(19 bytes) and `FUN_005165d0` (22 bytes) repeat those two bodies over a plain
+`RET`, so their callers clean the operand words (the bytes from `DumpBytes
+0x516570 0x5165e6 0x10`, 2026-12-08). This file is the family's oracle.
 
     00516570  PUSH EBP                       ; 55
     00516571  MOV EBP,ESP                    ; 8b ec
@@ -44,6 +45,16 @@ the family's oracle; `FUN_005165d0` is the two-operand body over a plain `RET`.
     005165a4  POP EBP                        ; 5d
     005165a5  RET 0x8                        ; c2 08 00
 
+    005165d0  PUSH EBP                       ; 55
+    005165d1  MOV EBP,ESP                    ; 8b ec
+    005165d3  FLD float ptr [EBP + 0x8]      ; d9 45 08
+    005165d6  FLD float ptr [EBP + 0xc]      ; d9 45 0c
+    005165d9  CALL 0x00687c10                ; e8 32 16 17 00   crt_pow, no stack word
+    005165de  FSTP float ptr [EBP + 0x8]     ; d9 5d 08     the answer over the first one
+    005165e1  FLD float ptr [EBP + 0x8]      ; d9 45 08
+    005165e4  POP EBP                        ; 5d
+    005165e5  RET                            ; c3             the caller cleans
+
 The callee's own body is not run: the oracle hooks `crt_log` and `crt_pow`, each
 answering a fresh value per case carried in the case, so the run shows which of
 the two a function called and a model that expects the other one's answer
@@ -69,9 +80,9 @@ cells and the snippet blocks, a heap buffer, and the x87 state after the call
 call leaves, and `FSTP dword [EBP]` puts ST0 in a cell and pops that entry, so
 the next case starts on the stack it was entered with). The second argument word
 keeps the value the case pushed: the `FSTP` writes the answer over the first slot
-only. The plain `RET` of `FUN_005165b0` leaves its operand word for the caller, so
-`ESP` comes back 4 bytes above the entry `ESP` there and the answer still lands in
-that word.
+only. A plain `RET` leaves the operand words for the caller, so `ESP` comes back
+4 bytes above the entry `ESP` in `FUN_005165b0` and 8 bytes above it in
+`FUN_005165d0`, and the answer still lands in the first of those words.
 
 `--mutation-check` plants one defect at a time in the model: the event
 (`call_site_off_by_one`, `event_esp_delta_zero`, `event_eax_is_answer`,
@@ -122,7 +133,9 @@ FUNCS = ((0x516570, "float_log_ret4", LOG,
          (0x516590, "float_pow_ret8", POW,
           bytes.fromhex("558becd94508d9450ce872161700d95d08d945085dc20800"), 8),
          (0x5165b0, "float_log_caller_cleans", LOG,
-          bytes.fromhex("558becd94508e805151700d95d08d945085dc3"), 0),)
+          bytes.fromhex("558becd94508e805151700d95d08d945085dc3"), 0),
+         (0x5165d0, "float_pow_caller_cleans", POW,
+          bytes.fromhex("558becd94508d9450ce832161700d95d08d945085dc3"), 0),)
 ROWS = {func: (name, callee, clean) for func, name, callee, _, clean in FUNCS}
 SITE = {1: 0xB, 2: 0xE}             # the return word the CALL leaves, from the start
 PUSH_WORD = bytes.fromhex("ff35")   # PUSH dword [disp32]: the return word the hook saved
