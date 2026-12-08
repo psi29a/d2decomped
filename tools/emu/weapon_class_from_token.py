@@ -13,7 +13,9 @@ index 13) and returns the value of the first key equal to the argument, or 0.
 The thirteen rows are class tokens ("bow ", "1hs ", ... as composit_cof.py's
 TOKENS shows) mapped to small weapon-class ids 1..13; the six composit tokens
 T159 guards sit here at indices 0, 1, 5, 6, 7, 8. The oracle walks every row,
-misses near each key, and covers the no-match fallback with random values.
+misses near each key (clearing further bits when the flip lands on another key,
+so every row keeps its near-miss control), and covers the no-match fallback with
+random values.
 """
 import argparse
 import hashlib
@@ -76,8 +78,12 @@ def main():
     for key, _ in ROWS:                               # one bit flipped in each key: still a miss
         bit = rng.randrange(32)
         candidate = key ^ (1 << bit)
-        if candidate not in KEYS:                     # a flip can land on another real key
-            near_misses.append(candidate)
+        for other in range(32):                       # a flip can land on another real key:
+            if candidate not in KEYS:                 # clear further bits until it is a miss
+                break
+            if (candidate >> other) & 1:
+                candidate &= ~(1 << other)
+        near_misses.append(candidate)
     check_call(machine, 0, 0)                         # the zero key is not in the table
     while len(near_misses) < args.count:
         candidate = rng.getrandbits(32)
