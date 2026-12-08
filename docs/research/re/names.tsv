@@ -407,6 +407,7 @@ address	name	evidence
 00452170	return_arg	Returns ECX. 6 callers, among them the item text (FUN_0048c060, FUN_0048d1d0, FUN_0048dd90) (unnamed-frontier.md)
 00452300	chat_strip_token	A wide string under 500 characters (line 0x37f): each place a string (by id) occurs, removed along with the character after it. Only caller FUN_0049f490 (unnamed-frontier.md)
 004524d0	kept_label_name_set	ECX wide name, EDX and two stack arguments (ret 8, the function cleaning them): the word at 0x7a2c80 cleared, then for a name that is not null wide_copy (FUN_005267e0) into 0x7a2c80 and EDX, the first argument, the second argument stored at 0x7a2d20 / 0x7a2d24 / 0x7a2d28 (ui-module-frontier.md)
+00452510	hover_text_set_thunk	Nine bytes: PUSH EBP / MOV EBP,ESP / POP EBP cancel and JMP 0x5022f0 reaches the hover-text setter with ESP where this function took it, its four words and EBP as the caller left them; the callee cleans them (ret 0x10) and its answer comes back in EAX. No call site (frontier-small-45.md)
 00452520	hover_line_set	Fastcall (text, colour): the hover line 0x7a2d30 cleared then copied, DAT_007a2f30 = colour. Only caller the hover text FUN_00454ad0 (unnamed-frontier.md)
 004526c0	hover_immunities	See "A monster's immunities" (ui-module-frontier.md)
 00452af0	player_name_label	ECX player unit, EAX &width, EBX &flag, stack &dest, limit: roster/player-data name (Roster.cpp lines 0x5db, 0x5dc fatal); mode 0x11: string 0x90b composed with the name (width 0, flag 1); else width (roster +0x14 << 7) / 100 and the name widened (cursor-units.md "A player's name")
