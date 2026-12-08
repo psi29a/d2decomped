@@ -63,7 +63,30 @@ std::string key_at(const Keys& keys, const char* owner, std::uint32_t row, std::
 }
 
 // The cell `column` writes for one record (row `row`).
-std::string cell(const Column& column, std::span<const std::byte> record, std::size_t row, const Keys& keys, bool is_signed) {
+// A calc's bytes from its code buffer, "#" and their hex, up to the op FUN_006c0bc0 ends at (rules::decode_calc
+// reads them); "" for no calc (-1, a text that failed to compile).
+std::string calc_text(const Sources& sources, std::string_view buffer, std::uint32_t offset) {
+    const auto found = sources.code.find(std::string(buffer));
+    if (offset == 0xffffffffu || found == sources.code.end() || offset >= found->second.size()) return {};
+    const auto& code = found->second;
+    std::size_t end = offset;
+    while (end < code.size()) {
+        const auto opcode = std::uint8_t(code[end]);
+        const std::size_t argument = opcode == 1 || opcode == 4 || opcode == 7 ? 1 : opcode == 5 || opcode == 8 ? 2 : opcode == 6 || opcode == 9 ? 4 : 0;
+        if (opcode == 0 || opcode == 2 || opcode == 3 || opcode > 0x16) break;
+        end += 1 + argument;
+    }
+    static constexpr char kHex[] = "0123456789abcdef";
+    std::string text = buffer == "misscode" ? "#m" : "#";     // misscalc's operands (rules::compile_calc)
+    for (std::size_t byte = offset; byte < std::min(end, code.size()); ++byte) {
+        text += kHex[std::uint8_t(code[byte]) >> 4];
+        text += kHex[std::uint8_t(code[byte]) & 0xf];
+    }
+    return text;
+}
+
+std::string cell(const Column& column, std::span<const std::byte> record, std::size_t row, const Sources& sources, bool is_signed) {
+    const Keys& keys = sources.keys;
     if (key_type(column.type)) {
         if (column.type == 0xa) return code_text(field(record, column.offset, 4));
         if (column.type == 0x10) {
@@ -97,7 +120,12 @@ std::string cell(const Column& column, std::span<const std::byte> record, std::s
             const std::size_t bytes = width(column.type);
             return key_at(keys, column.link, field(record, column.offset, bytes), bytes);
         }
-        default: return {};                     // 0x16, 0x17, 0x19: not read back yet
+        case 0x19: {
+            const std::string_view link = column.link;
+            if (link.starts_with("calc:")) return calc_text(sources, link.substr(5), field(record, column.offset, 4));
+            return {};
+        }
+        default: return {};                     // 0x16, 0x17: not read back yet
     }
 }
 
@@ -182,7 +210,7 @@ std::vector<std::string> keys_from(const txt::Table& in_game_order, std::string_
 // The row count's dword, then the records (table-loaders.md: LoadTxt's .bin path). A header column the
 // list lacks keeps the .txt's text, as does a repeat of one (FUN_006bce20 gives each field to the first
 // column of its name, a repeat 0x7fff: armor.txt's second mindam and maxdam).
-txt::Table read(std::span<const std::byte> bin, const Table& spec, const txt::Table& in_game_order, const Keys& keys, std::string file) {
+txt::Table read(std::span<const std::byte> bin, const Table& spec, const txt::Table& in_game_order, const Sources& sources, std::string file) {
     if (bin.size() < 4) throw std::runtime_error(std::string(spec.name) + ".bin: no row count");
     const std::uint32_t count = field(bin, 0, 4);
     if ((bin.size() - 4) / spec.record < count) throw std::runtime_error(std::string(spec.name) + ".bin: shorter than its rows");
@@ -219,7 +247,7 @@ txt::Table read(std::span<const std::byte> bin, const Table& spec, const txt::Ta
         cells.reserve(header.size());
         for (std::size_t column = 0; column < header.size(); ++column) {
             if (by_header[column]) {
-                auto text = cell(*by_header[column], record, row, keys, is_signed[column]);
+                auto text = cell(*by_header[column], record, row, sources, is_signed[column]);
                 if (in_txt) text = spelt_as(std::move(text), *by_header[column], record, in_game_order.get(row, std::optional<std::size_t>(column)));
                 cells.push_back(std::move(text));
             }

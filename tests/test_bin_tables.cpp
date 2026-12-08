@@ -2,12 +2,14 @@
 // test-links: game mpq txtbin
 // Every table game.exe 1.14d compiles, read back from its shipped .bin by game.exe's own column list
 // (txtbin::read; table-loaders.md "Reading a .bin back") and compared with its .txt, cell by cell: the
-// same text, or the same number where the .txt leaves a number's cell empty (the .bin holds 0). Columns
-// not read back yet (calcs, function columns) are counted apart. SKIPs without the game data.
+// same text, or the same number where the .txt leaves a number's cell empty (the .bin holds 0); a calc,
+// its bytes from the code buffer, compiles (rules::compile_calc) to the .txt's calc. Function columns, not
+// read back yet, are counted apart. SKIPs without the game data.
 #include <bin_table.hpp>
 #include <gamedata.hpp>
 #include <gamedata_load.hpp>
 #include <mpq.hpp>
+#include <skills.hpp>
 #include <txt.hpp>
 
 #include <algorithm>
@@ -22,6 +24,7 @@
 #include <filesystem>
 #include <functional>
 #include <map>
+#include <optional>
 #include <set>
 #include <string>
 #include <string_view>
@@ -59,6 +62,30 @@ bool same(std::string_view from_bin, std::string_view from_txt, bool bit) {
     return std::uint32_t(left) == std::uint32_t(right);
 }
 
+// The same calc: the same ops, or both made of constants alone with the same value (game.exe folds
+// those as it compiles, FUN_006c1ae0; d2d doesn't).
+bool same_calc(const d2d::rules::Calc& left, const d2d::rules::Calc& right) {
+    const auto same_ins = [](const auto& one, const auto& other) { return one.opcode == other.opcode && one.operand1 == other.operand1; };
+    if (std::ranges::equal(left.code, right.code, same_ins)) return true;
+    const auto constant = [](const d2d::rules::Calc& calc) -> std::optional<long long> {
+        std::vector<long long> stack;
+        for (const auto& ins : calc.code) {
+            using Op = d2d::rules::Calc::Op;
+            if (ins.opcode == Op::Const) { stack.push_back(ins.operand1); continue; }
+            if (ins.opcode == Op::Neg && !stack.empty()) { stack.back() = -stack.back(); continue; }
+            if (ins.opcode < Op::Add || ins.opcode > Op::Div || stack.size() < 2) return std::nullopt;
+            const long long right_value = stack.back(); stack.pop_back();
+            long long& left_value = stack.back();
+            left_value = ins.opcode == Op::Add ? left_value + right_value : ins.opcode == Op::Sub ? left_value - right_value
+                       : ins.opcode == Op::Mul ? left_value * right_value : right_value == 0 ? 0 : left_value / right_value;
+        }
+        if (stack.size() != 1) return std::nullopt;
+        return std::int32_t(stack.back());
+    };
+    const auto left_value = constant(left), right_value = constant(right);
+    return left_value && right_value && *left_value == *right_value;
+}
+
 }  // namespace
 
 int main() try {
@@ -73,7 +100,13 @@ int main() try {
     auto& mpqs = data->mpqs;
 
     // Every owner the column lists name, its keys in game.exe's row order.
-    d2d::txtbin::Keys keys;
+    d2d::txtbin::Sources sources;
+    auto& keys = sources.keys;
+    for (const char* buffer : { "skillscode", "skilldesccode", "itemscode", "misscode" }) {
+        const auto code = mpqs.try_read(excel(buffer, "bin"));
+        assert(code);
+        sources.code.emplace(buffer, *code);
+    }
     for (const auto& table : d2d::txtbin::tables())
         for (const auto& column : table.columns) {
             const std::string_view link = column.link;
@@ -97,34 +130,67 @@ int main() try {
             if (types.get(row, "TreasureClass") == "1") auto_types.emplace_back(types.get(row, "Code"));
         const auto* spec = d2d::txtbin::find("treasureclassex");
         const auto classes = d2d::txtbin::read(*mpqs.try_read(excel("treasureclassex", "bin")), *spec,
-                                               d2d::txtbin::game_order(*mpqs.try_read(excel("treasureclassex", "txt")), "treasureclassex"), keys, "treasureclassex");
+                                               d2d::txtbin::game_order(*mpqs.try_read(excel("treasureclassex", "txt")), "treasureclassex"), sources, "treasureclassex");
         std::vector<std::string> names;
         for (std::size_t row = 0; row < classes.size(); ++row) names.emplace_back(classes.get(row, "Treasure Class"));
         keys.emplace("treasureclassex:Treasure Class", d2d::txtbin::treasure_class_rows(auto_types, std::move(names)));
     }
 
-    std::size_t checked = 0, unread = 0, unlisted = 0;
+    // The calcs, compiled as d2d's loader compiles them (the .bin's as their bytes).
+    const auto game_data = d2d::game::load_game_data(data_dir, patch ? fs::path(patch) : fs::path{}, 0x1234);
+    assert(game_data);
+    d2d::rules::CalcNames item_names;
+    item_names.stats = game_data->skills.names.stats;
+    item_names.items = true;
+    std::size_t checked = 0, unread = 0, unlisted = 0, calc_cells = 0;
+    std::map<std::string, std::size_t> calc_differ;
     std::map<std::string, std::size_t> differ;
     for (const auto& table : d2d::txtbin::tables()) {
         const auto bin = mpqs.try_read(excel(table.name, "bin"));
         const auto txt_bytes = mpqs.try_read(excel(std::string_view(table.name) == "leveldefs" ? "levels" : table.name, "txt"));   // the .txt's name mapped, the .bin's not (table-loaders.md)
         if (!bin || !txt_bytes) { std::printf("%s: no .bin or .txt\n", table.name); continue; }
         const d2d::txt::Table txt(*txt_bytes, false, table.name);
-        const auto read = d2d::txtbin::read(*bin, table, d2d::txtbin::game_order(*txt_bytes, table.name), keys, table.name);
+        const auto read = d2d::txtbin::read(*bin, table, d2d::txtbin::game_order(*txt_bytes, table.name), sources, table.name);
         if (read.size() != txt.size()) { std::printf("%s: %zu rows read back, %zu in the .txt\n", table.name, read.size(), txt.size()); ++differ[std::string(table.name) + " rows"]; continue; }
-        std::set<std::string, std::less<>> skipped, listed, bits;
+        std::set<std::string, std::less<>> skipped, listed, bits, calcs, item_calcs;
         for (const auto& column : table.columns) {
             std::string lower(column.name);
             for (auto& letter : lower) letter = char(std::tolower((unsigned char)letter));
             listed.insert(lower);
             if (column.type == 0x1a) bits.insert(lower);
-            if (column.type == 0x16 || column.type == 0x17 || column.type == 0x19) skipped.insert(lower);
+            const std::string_view link = column.link;
+            if (column.type == 0x19 && link.starts_with("calc:")) (link == "calc:itemscode" ? item_calcs : calcs).insert(lower);
+            else if (column.type == 0x16 || column.type == 0x17 || column.type == 0x19) skipped.insert(lower);
         }
         for (std::size_t column = 0; column < txt.columns().size(); ++column) {
             std::string name = txt.columns()[column];
             for (auto& letter : name) letter = char(std::tolower((unsigned char)letter));
             if (!listed.contains(name)) { unlisted += txt.size(); continue; }      // a column game.exe doesn't read
             if (skipped.contains(name)) { unread += txt.size(); continue; }
+            if (calcs.contains(name) || item_calcs.contains(name)) {
+                const auto& names = item_calcs.contains(name) ? item_names : game_data->skills.names;
+                for (std::size_t row = 0; row < txt.size(); ++row) {
+                    ++calc_cells;
+                    if (std::string_view(table.name) == "missiles" && name == "dmgcalc1") {
+                        // d2d reads DmgCalc1 as one misscalc operand by its name (gamedata_load.cpp): its row.
+                        const auto& operands = names.miss_operands;
+                        const auto by_name = std::ranges::find(operands, txt.get(row, column));
+                        const int from_txt = by_name == operands.end() ? -1 : int(by_name - operands.begin());
+                        const auto bytes = read.get(row, column);
+                        const int operand = bytes.size() == 6 && bytes.starts_with("#m04") ? std::stoi(std::string(bytes.substr(4)), nullptr, 16) : -1;
+                        if (operand != from_txt && calc_differ[std::string(table.name) + " " + name]++ == 0)
+                            std::printf("missiles dmgcalc1 row %zu: txt '%s' bin %s\n", row, std::string(txt.get(row, column)).c_str(), std::string(bytes).c_str());
+                        continue;
+                    }
+                    const auto from_txt = d2d::rules::compile_calc(txt.get(row, column), names);
+                    const auto from_bin = d2d::rules::compile_calc(read.get(row, column), names);
+                    if (same_calc(from_bin, from_txt)) continue;
+                    const auto key = std::string(table.name) + " " + name;
+                    if (calc_differ[key]++ == 0)
+                        std::printf("%s row %zu: txt '%s' bin %s\n", key.c_str(), row, std::string(txt.get(row, column)).c_str(), std::string(read.get(row, column)).c_str());
+                }
+                continue;
+            }
             for (std::size_t row = 0; row < txt.size(); ++row) {
                 ++checked;
                 if (!same(read.get(row, column), txt.get(row, column), bits.contains(name))) {
@@ -135,7 +201,8 @@ int main() try {
             }
         }
     }
-    std::printf("cells: %zu checked, %zu in calc or function columns, %zu in columns game.exe doesn't read, %zu columns differ\n", checked, unread, unlisted, differ.size());
+    std::printf("cells: %zu checked, %zu calcs, %zu in function columns, %zu in columns game.exe doesn't read, %zu columns differ\n", checked, calc_cells, unread, unlisted, differ.size());
+    for (const auto& [where, count] : calc_differ) std::printf("  calc %s: %zu\n", where.c_str(), count);
     for (const auto& [where, count] : differ) std::printf("  %s: %zu\n", where.c_str(), count);
     // Where the .bin holds what game.exe's parser made of the .txt (table-loaders.md "Where a .bin differs").
     const std::map<std::string, std::size_t> expected{
@@ -149,7 +216,8 @@ int main() try {
         { "uniqueitems prop8", 4 }, { "uniqueitems prop9", 2 },                         // "*enr" and the like: no property
     };
     assert(differ == expected);
-    std::printf("OK: every compiled table reads back as its .txt, but where game.exe's parse changed the cell\n");
+    assert(calc_differ.empty());
+    std::printf("OK: every compiled table reads back as its .txt, but where game.exe's parse changed the cell; every calc compiles the same\n");
     return 0;
 } catch (const std::exception& error) {
     std::fprintf(stderr, "test_bin_tables: %s\n", error.what());

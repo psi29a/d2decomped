@@ -53,11 +53,19 @@ using Keys = std::unordered_map<std::string, std::vector<std::string>>;
 // `column`'s cells of a game_order table, the keys of its rows.
 [[nodiscard]] std::vector<std::string> keys_from(const txt::Table& in_game_order, std::string_view column);
 
+// What a .bin's columns point into: the keys of each link, and the calc code buffers by name
+// ("skillscode" -> data\global\excel\skillscode.bin).
+struct Sources {
+    Keys keys;
+    std::unordered_map<std::string, std::vector<std::byte>> code;
+};
+
 // `bin` read back over `in_game_order`, its .txt (game_order): the columns game.exe's list reads come from
-// the .bin, a key column its own row's key from `keys`, a link column the key of the row it holds; the
-// .txt's other columns keep its text. Rows go as txt::Table takes them: one whose .txt first cell is blank
-// is left out; a row past the .txt's end is kept. Calcs and function columns read "" (not read back yet).
-[[nodiscard]] txt::Table read(std::span<const std::byte> bin, const Table& spec, const txt::Table& in_game_order, const Keys& keys,
+// the .bin, a key column its own row's key, a link column the key of the row it holds, a calc "#" and its
+// bytes (rules::compile_calc takes them); the .txt's other columns keep its text. Rows go as txt::Table
+// takes them: one whose .txt first cell is blank is left out; a row past the .txt's end is kept. Function
+// columns read "" (not read back yet).
+[[nodiscard]] txt::Table read(std::span<const std::byte> bin, const Table& spec, const txt::Table& in_game_order, const Sources& sources,
                               std::string file);
 
 }  // namespace d2d::txtbin
