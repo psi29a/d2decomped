@@ -1559,6 +1559,7 @@ address	name	evidence
 00520440	bnqueue_clear	frees every node; FUN_0051c470 (close)
 005204a0	bnet_set_first_once	Under 0x882004: DAT_0088201c = the value when unset. 8 Battle.net callers (unnamed-frontier.md)
 005206b0	bnet_parse_786	(From its size and caller only: 786 bytes, no calls.) Only caller FUN_005209d0 (battlenet.md) (unnamed-frontier.md)
+00520630	bounded_string_store_2	PUSH 0x100, PUSH ECX, PUSH 0x882028, CALL FUN_004135d0 (dst 0x882028, src ECX, size 0x100), then MOV EAX,1 and RET; the sibling of FUN_0051e3b0, called from FUN_005210f0 at 0x521101 (src-bounded-string-store.md)
 00520ad0	bnet_flag_set	DAT_00882528 = 1. Callers FUN_0051c470, FUN_0051c5c0, FUN_0051c7e0 (unnamed-frontier.md)
 00520b30	queue_reset	Plain ret taking no stack argument, returns 1 in EAX and preserves EDI. Zeroes 0x5e dwords at 0x8822a8 then the same count at 0x882128 with STOSD.REP (disjoint ranges; the eight bytes [0x8822a0, 0x8822a8) stay untouched), stores the byte 0xff in the dword at 0x72ffa8, zeroes the dword at 0x882528, then calls FUN_00520520 with ECX=0 (that callee locks around 0x882004 and stores ECX into [0x88201c]). Sole caller FUN_0051d1c0 at 0x51d224 (XrefsTo, measured 2026-12-05), a BnClient handle-teardown path.
 00520bf0	bnet_table_882128	Fastcall byte: the dword 0x882128[n]. 6 callers, among them d2d_bnet_host_ad_result, d2d_bnet_read_user_data (unnamed-frontier.md)
