@@ -117,6 +117,7 @@ def fixed_cases():
     low, high, bound, add = 2, 0, 0, 0x80000000
     if (((bound - 1) & M32) & step(low, high)[0]) + add <= M32:
         raise AssertionError("the wrap fixture leaves the wrap arm")
+    cases.append((low, high, bound, add))    # the answer wraps to 0x558d218a
     return tuple(cases)
 
 
