@@ -248,6 +248,12 @@ runs it for 130 clock scripts (the x87 maths and the CRT's float to int run
 for real; the clock, `Sleep` and the two driver slots are hooked). Real
 timing, the clock's own conversion and d2d's pacing are not checked.
 
+## A DirectDraw entry reached through a thunk
+
+| Address | What |
+|---|---|
+| `FUN_00511cd0` | Five bytes, `JMP 0x00511b80` (`e9 ab fe ff ff`, then `cc`): the jump carries the return word and the caller's words with it. The only reference is the address pushed at `0x511d26` before `CALL 0x00683824` inside `FUN_00511c20`, on the path where `EAX` is 0, so it is handed over as a callback and forwards the call to the `+0x08` shut-down entry above (`tools/emu/ddraw_shutdown_thunk.py`) |
+
 ## What the 3D drivers add
 
 The engine's side of each, so d2d can tell what is the driver's look and
