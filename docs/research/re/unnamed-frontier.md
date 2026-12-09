@@ -425,6 +425,7 @@ column list given); d2d reads the same files with its own loaders.
 | `FUN_0065cb60` | `param_split_class_tab` | The low 5 bits as (/ 3, % 3), the next 5 bits. Only caller `FUN_0062cbe0` | not compared |
 | `FUN_0065cbf0` | `stat_param_check` | (176 bytes, asserts.) 14 callers, ported: `FUN_0065ea50`, `FUN_0065f6a0`, `FUN_0065f870` | not compared |
 | `FUN_0065f960` | `mod_min_damage_stat` | Slot 15 of the func table at `0x7462f8` (drops.md): a stat whose low word is 0x15 goes to the min damage setter with nine words, another stat to the store with seven; a null `arg1` answers 0 | `tools/emu/mod_min_damage_stat.py` |
+| `FUN_0065f9d0` | `mod_max_damage_stat` | Slot 16 of the func table at `0x7462f8` (drops.md): a stat whose low word is 0x16 goes to the max damage setter with nine words, another stat to the store with seven; the value comes from `[arg1+0xc]`; a null `arg1` answers 0 | `tools/emu/mod_max_damage_stat.py` |
 | `FUN_00660290` | `belts_txt_load` | Loads belts.txt (numboxes, box1..16 left / right / top / bottom). Only caller `FUN_00619300` | not compared |
 | `FUN_00660c60` | `belts_free` | Frees the belts table. Only caller `d2d_tables_unload_all` | no counterpart |
 | `FUN_00660d10` | `belt_box_rect` | (belt, resolution, out, box): row belt + res × 7 (0x108 bytes)'s box n rectangle; asserts (lines 0x79, 0x7a, 0x8f). 4 callers, among them `d2d_belt_key_labels` | not compared |
