@@ -96,6 +96,7 @@ auto World::cross_level() -> void {
                     fight.pets_cross(level, neighbour.level, dx, dy);
                     player.events.push_back(ev::LevelChanged{ level, true });
                     player.interact_npc = -1;
+                    drop_talker(player.id);                        // its talk: off the NPC's talkers
                     player.attack_mon = player.merc_target = -1;   // the monsters stay with the level left (Fight::enter)
                     for (auto& pet : player.pets) pet.target = -1;
                     act1_enter(*level, *neighbour.level); act2_enter(*level, *neighbour.level); act3_enter(*level, *neighbour.level); act4_enter(*level, *neighbour.level); act5_enter(*level, *neighbour.level);
@@ -113,6 +114,7 @@ auto World::cross_level() -> void {
                 fight.pets_cross(level, neighbour.level, dx, dy);
                 player.events.push_back(ev::LevelChanged{ level, true });
                 player.interact_npc = -1;
+                drop_talker(player.id);
             });
             fight.monsters_cross(neighbour.level, dx, dy);   // before enter: they join the next level's list
             const Level* from = level;
@@ -309,6 +311,7 @@ auto World::arrive(const Level* destination, float arrive_x, float arrive_y, con
         ground_rooms_up();                         // before the arrival can pick up a kept item past its time
         swap_npcs(from);
         actor->interact_npc = actor->pick_item = actor->take_warp = actor->take_portal = -1;
+        each_player([&](Player& player) { drop_talker(player.id); });   // the party's talks: off the NPCs' talkers (as go_alone)
         if (level->id == d2d::rules::DenQuest::kDen) den.enter_den(quests());
         d2d::log::info("level: {} at ({:.1f}, {:.1f}), through {} from {}", level_name(*level), free_x, free_y, how, level_name(*from));
     }
