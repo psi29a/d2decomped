@@ -31,10 +31,15 @@ above it keep the block addresses and the words outside those keep the sentinel)
 EAX, EBP, ESI, EBX, EDI, EIP and the ESP the plain `RET` leaves, which is the
 entry ESP + 4 because the function leaves its two arguments for the caller. The
 fixed cases put the two keys at 0, 1, 0x7fffffff, 0x80000000 and 0xffffffff, so
-both sides of the signed `CMP` and the tie are reached inclusive, each of the 25
-pairs with the two flags at 0, 1, 0x80000000 and 0xffffffff in the four
-combinations that make the tie path take either arm; the random cases make one
-case in four a tie and one each the left key larger or smaller. `--mutation-check`
+both sides of the signed `CMP` and the tie are reached inclusive: all 25 pairs,
+each with eight flag pairs — (0, 0), (0, 1), (0, 0x80000000), (1, 0),
+(0x80000000, 1), (0xffffffff, 1), (1, 0xffffffff) and (0x80000000, 0x80000000),
+200 fixed cases. Both flags therefore take 0, 1, 0x80000000 and 0xffffffff, and
+each of the four arms of the tie path runs: a 0 left flag answers 0 with a 0
+right flag and 1 with 1 or 0x80000000 (`XOR`/`CMP`/`SETNZ` at 0x469487), a left
+flag that is not 0 answers -1 with a 0 right flag and 0 with 1, 0xffffffff or
+0x80000000 (`NEG`/`SBB EAX,EAX`/`NEG`/`SUB EAX,1` at 0x469478). The random cases
+make one case in four a tie and one each the left key larger or smaller. `--mutation-check`
 prints one `caught` line per defect it plants: an unsigned compare, the operands
 swapped, the -1 answer taken as 1 and the 1 answer as 0, the tie returning 0, the
 left flag test dropped or inverted, the right flag read from the other block, the
