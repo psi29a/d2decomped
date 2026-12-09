@@ -1305,6 +1305,7 @@ address	name	evidence
 004f6920	renderer_wall_tile_9c	slot +0x9c (dt1.md, video-drivers.md)
 004f6950	renderer_wall_tile_a0	slot +0xa0 (gdi-driver.md "Wall tile draw")
 004f6980	renderer_shadow_tile	slot +0xa4 (lighting.md "Tile shadows")
+004fb1c0	fixed_memcpy_3100	PUSH 0x3100, PUSH 0x81ea68, PUSH ECX, CALL memcpy 0x6829c0, ADD ESP,0xc; RET. Only caller FUN_00475df0 passes ECX = 0x7b5c10 (view-ramp-tables.md)
 00501690	font_glyph_find	ECX a character code: a binary search of the current font's glyphs (font DAT_0072dffc; its entry at 0x841da8 + font × 0x14 holds the header +8, word count at header ... (frontier-ring.md)
 00501840	text_width_widest_line	EAX wide text: the widest line's width (glyph +3 advances, 0xff + digit colour codes skipped). Callers d2d_common_glyph_top, FUN_00502520, d2d_gamemenu_cels, FUN_00503000 (src-frontier.md)
 00501910	text_width_first_line	EAX wide text: the width up to the first line break. Only caller FUN_00501a80 (src-frontier.md)
