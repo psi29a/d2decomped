@@ -853,6 +853,7 @@ address	name	evidence
 004934d0	hireable_item_eligible	item stats, merc class exceptions, common wear check (ui-hireables-frontier.md)
 00493b00	portrait_name_draw	EAX unit: its name (FUN_00464a60, 0x20 characters) drawn under the portrait (FUN_00492fa0). Only caller the merc portrait FUN_00493ce0 (ui-module-frontier.md)
 00494ee0	ui_cels_free_7beeec	Frees the DC6s at 0x7beeec, 0x7beef0, 0x7beef4. Only caller the client UI teardown FUN_00456d80 (ui-module-frontier.md)
+00494ff0	cursor_in_offset_rect	EAX left edge and EBX bottom edge in registers, two stack dwords (ret 8): a width and a margin. Reads the cursor through FUN_00468730 / FUN_00468740 and returns 1 only when left <= x <= left + width and bottom - margin <= y <= bottom, signed and inclusive; otherwise 0. ECX unused. XrefsTo: nothing (measured 2026-12-09) - see cursor-in-offset-rect.md
 00495180	minipanel_button_draw	Unless one of six UI states (FUN_004538d0) is up, or FUN_004942d0: two cels at (width − 0x4b, height − 0xa0) and (width − 0x48, height − 0xa4), the second's frame DAT_007bef04 != 0; else FUN_00455f20(0). Sets ... (ui-module-frontier.md)
 00496990	ui_cels_free_7bef0c	Frees 20 DC6s in 0x7bef0c..0x7bef80, zeroes 0x7bef30 (0x30 bytes). Only caller FUN_00456d80 (ui-module-frontier.md)
 00496cf0	skill_buttons_draw	Left skill (line 0x289) and right skill (line 0x294): one at level under 1 is unset (FUN_006470f0, FUN_00643bc0 / FUN_00643c50); then each button (FUN_00496be0) at x 0x75 and width − 0xa5. Only caller the HUD ... (ui-module-frontier.md)
