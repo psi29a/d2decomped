@@ -92,7 +92,7 @@ hover box's baseline over its bottom in `FUN_00503000`
 | 11..13 | 16 | 17 | 3 |
 
 `FUN_005259c0` picks a second folder for `data\local\font\<folder>\default.map`
-(`FUN_00527790`, a "KAMAP" table, not traced): JPN, KOR, LATIN2 for POL,
+(`FUN_00527790`, a "KAMAP" table: tbl-strings.md "Value decoding"): JPN, KOR, LATIN2 for POL,
 CYR for RUS, else LATIN.
 
 ## Voice subtitles (`FUN_004a0200`)
