@@ -72,20 +72,23 @@ std::string key_at(const Keys& keys, const char* owner, std::uint32_t row, std::
     return found->second[row];
 }
 
-// The cell `column` writes for one record (row `row`).
 // A calc's bytes from its code buffer, "#" and their hex, up to the op FUN_006c0bc0 ends at (rules::decode_calc
-// reads them); "" for no calc (-1, a text that failed to compile).
+// reads them); "" for no calc (-1, a text that failed to compile). A calc the buffer can't give (no buffer, an
+// offset past it, no end) throws, so the table's .txt is read instead.
 std::string calc_text(const Sources& sources, std::string_view buffer, std::uint32_t offset) {
+    if (offset == 0xffffffffu) return {};
     const auto found = sources.code.find(std::string(buffer));
-    if (offset == 0xffffffffu || found == sources.code.end() || offset >= found->second.size()) return {};
+    if (found == sources.code.end() || offset >= found->second.size()) throw std::runtime_error("a calc past " + std::string(buffer) + ".bin");
     const auto& code = found->second;
     std::size_t end = offset;
+    bool ended = false;
     while (end < code.size()) {
         const auto opcode = std::uint8_t(code[end]);
         const std::size_t argument = opcode == 1 || opcode == 4 || opcode == 7 ? 1 : opcode == 5 || opcode == 8 ? 2 : opcode == 6 || opcode == 9 ? 4 : 0;
-        if (opcode == 0 || opcode == 2 || opcode == 3 || opcode > 0x16) break;
+        if (opcode == 0 || opcode == 2 || opcode == 3 || opcode > 0x16) { ended = true; break; }
         end += 1 + argument;
     }
+    if (!ended) throw std::runtime_error("a calc without its end in " + std::string(buffer) + ".bin");
     static constexpr char kHex[] = "0123456789abcdef";
     std::string text = buffer == "misscode" ? "#m" : "#";     // misscalc's operands (rules::compile_calc)
     for (std::size_t byte = offset; byte < std::min(end, code.size()); ++byte) {
@@ -368,13 +371,33 @@ namespace {
 
 std::string excel(std::string_view name, std::string_view kind) { return std::string(R"(data\global\excel\)") + std::string(name) + "." + std::string(kind); }
 
-// An owner's keys in game.exe's row order ("items" counts through weapons, armor and misc).
+// A code key's column in a table's list, when its records keep the code (type 0xa: FUN_006bd780 writes
+// the four characters at its offset).
+const Column* stored_code(std::string_view table, std::string_view key) {
+    const Table* spec = find(table);
+    if (!spec) return nullptr;
+    const auto found = std::ranges::find_if(spec->columns, [&](const Column& column) { return same_name(column.name, key) && column.type == 0xa; });
+    return found == spec->columns.end() ? nullptr : &*found;
+}
+
+// An owner's keys in game.exe's row order ("items" counts through weapons, armor and misc): a code its
+// .bin keeps from there, as the game loads it, else from the .txt.
 std::vector<std::string> owner_rows(const ReadFile& file, std::string_view owner) {
     const auto colon = owner.find(':');
     const auto table = owner.substr(0, colon), key = owner.substr(colon + 1);
     std::vector<std::string> rows;
     const std::vector<std::string_view> files = table == "items" ? std::vector<std::string_view>{ "weapons", "armor", "misc" } : std::vector<std::string_view>{ table };
     for (const auto name : files) {
+        if (const Column* code = stored_code(name, key))
+            if (const auto bin = file(excel(name, "bin")); bin && bin->size() >= 4) {
+                const Table* spec = find(name);
+                const std::uint32_t count = field(*bin, 0, 4);
+                if ((bin->size() - 4) / spec->record >= count) {
+                    for (std::uint32_t row = 0; row < count; ++row)
+                        rows.push_back(code_text(field(std::span<const std::byte>(*bin).subspan(4 + std::size_t(row) * spec->record, spec->record), code->offset, 4)));
+                    continue;
+                }
+            }
         const auto txt = file(excel(name, "txt"));
         if (!txt) continue;
         for (auto& row : keys_from(game_order(*txt, std::string(name)), key)) rows.push_back(std::move(row));
@@ -401,22 +424,24 @@ Sources build_sources(const ReadFile& file) {
                                           "uniqueitems:index", "setitems:index", "compcode:code", "itemtypes:code", "items:code", "monstats:Id" })
         add(owner);
     keys.emplace("list:range", std::vector<std::string>{ "none", "h2h", "rng", "both", "loc" });
-    // The treasure classes: ItemTypes' auto classes, then each treasureclassex row's own name (its .bin keeps it).
-    std::vector<std::string> auto_types;
-    if (const auto types = file(excel("itemtypes", "txt"))) {
-        const auto table = game_order(*types, "itemtypes");
-        for (std::size_t row = 0; row < table.size(); ++row)
-            if (table.get(row, "TreasureClass") == "1") auto_types.emplace_back(table.get(row, "Code"));
-    }
-    std::vector<std::string> classes;
-    const auto bin = file(excel("treasureclassex", "bin"));
-    const auto txt = file(excel("treasureclassex", "txt"));
-    if (bin && txt) {
-        const Bin one{ *bin, find("treasureclassex") };
-        const auto table = read({ &one, 1 }, as_written(*txt, "treasureclassex"), sources, "treasureclassex");   // throws on a .bin shorter than its rows
-        for (std::size_t row = 0; row < table.size(); ++row)
-            if (table.get(row, std::optional<std::size_t>(0)) != "Expansion") classes.emplace_back(table.get(row, "Treasure Class"));
-    }
+    // The treasure classes: ItemTypes' auto classes, then each treasureclassex row's own name, both as the
+    // game loads them (from the .bin, read back; a table without one from its .txt).
+    const auto effective = [&](std::string_view name) -> std::optional<txt::Table> {
+        const auto txt = file(excel(name, "txt"));
+        if (!txt) return std::nullopt;
+        if (const auto bin = file(excel(name, "bin"))) {
+            const Bin one{ *bin, find(name) };
+            return read({ &one, 1 }, as_written(*txt, std::string(name)), sources, std::string(name));   // throws on a .bin that won't read
+        }
+        return game_order(*txt, std::string(name));
+    };
+    std::vector<std::string> auto_types, classes;
+    if (const auto types = effective("itemtypes"))
+        for (std::size_t row = 0; row < types->size(); ++row)
+            if (types->get(row, "TreasureClass") == "1") auto_types.emplace_back(types->get(row, "Code"));
+    if (const auto table = effective("treasureclassex"))
+        for (std::size_t row = 0; row < table->size(); ++row)
+            if (table->get(row, std::optional<std::size_t>(0)) != "Expansion") classes.emplace_back(table->get(row, "Treasure Class"));
     keys.emplace("treasureclassex:Treasure Class", treasure_class_rows(auto_types, std::move(classes)));
     for (const char* buffer : { "skillscode", "skilldesccode", "itemscode", "misscode" })
         if (auto code = file(excel(buffer, "bin"))) sources.code.emplace(buffer, std::move(*code));
@@ -424,7 +449,7 @@ Sources build_sources(const ReadFile& file) {
 }
 
 // Each .bin: the row count's dword, then the records (table-loaders.md: LoadTxt's .bin path), its rows
-// those of the .txt but "Expansion". A header column no list has keeps the .txt's text, as does a repeat
+// those of the .txt but "Expansion"; the game's table has the .bin's rows alone. A header column no list has keeps the .txt's text, as does a repeat
 // of one (FUN_006bce20 gives each field to the first column of its name, a repeat 0x7fff: Armor.txt's
 // second mindam and maxdam).
 txt::Table read(std::span<const Bin> bins, const txt::Table& in_file, const Sources& sources, std::string file) {
@@ -487,9 +512,13 @@ txt::Table read(std::span<const Bin> bins, const txt::Table& in_file, const Sour
             for (std::size_t column = 0; column < header.size(); ++column) cells.emplace_back(in_file.get(row, std::optional<std::size_t>(column)));
             continue;
         }
+        if (bin_row >= count) continue;                    // a row only the .txt has: not in the game's table
         rows.push_back(record_row(bin_row++, row));
     }
-    for (; bin_row < count; ++bin_row) rows.push_back(record_row(bin_row, std::nullopt));
+    for (; bin_row < count; ++bin_row) {                   // a row only the .bin has
+        rows.push_back(record_row(bin_row, std::nullopt));
+        if (!header.empty() && !by_header[0].column && rows.back()[0].empty()) rows.back()[0] = "#" + std::to_string(bin_row);   // kept by txt::Table
+    }
     return txt::Table(header, std::move(rows), std::move(file));
 }
 

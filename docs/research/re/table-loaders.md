@@ -99,8 +99,10 @@ record offset, link.
 **Links.** A link's rows count up as keys are added (excel.md), so a stored
 row is the key's place in the order the link took them: its table's row,
 but for the item link, which takes weapons, then armor, then misc (an armor
-key's row counts the weapons before it), and a named link, where a name
-seen before takes no row. In `.bin` mode the name links stay empty
+key's row counts the weapons before it); a link that looks a name up before
+adding it (`FUN_006bd5a0`), where a name seen before takes no row
+(`FUN_006bd500` counts a repeat); and the treasure class link, whose
+unnamed first class and auto classes come before TreasureClassEx's rows. In `.bin` mode the name links stay empty
 (Skills' `0x96c7cc`, Missiles' `0x96c798`: count 0 after the load): nothing
 reads a name back. The key's table, from the lists that add to each link
 (`FUN_00612750` for the small ones, which runs only when compiling the
@@ -114,7 +116,7 @@ reads a name back. The key's table, from the lists that add to each link
 | `0x96c824` | itemtypes `code` |
 | the seventeen name links | their table's own key column (properties `code`, states `state`, monstats `Id`, missiles `Missile`, ...) |
 | `0x96bdc8` | sounds (MonsterTbls.cpp line 0xc99) |
-| `0x96c5e8` | treasure class names (MonsterTbls.cpp line 0x60e) |
+| `0x96c5e8` | treasure class names (MonsterTbls.cpp line 0x60e): `FUN_006541c0`'s unnamed class and auto classes (`<code>N` for N = 3, 6 .. 96 of each ItemTypes row with TreasureClass), then each TreasureClassEx row (`FUN_00653f90` through `FUN_006bd500`, a repeat counted) |
 | Skills' `skilldesc`, `summon`, `range` | stack links of `FUN_00613f80`: skilldesc, monstats `Id`, and `none`, `h2h`, `rng`, `both`, `loc` added in that order (line 0x51f) |
 
 **What a `.bin` doesn't keep.** A key column added by name (type 0x11, 0x12)
@@ -133,7 +135,9 @@ unsigned byte, a signed word or a dword, a constant of a signed byte, a
 signed word or a dword; 0, 2 and 3 end it), which `rules::compile_calc`
 decodes. Missiles' operands are misscalc.txt's (`FUN_00661880`), written
 `#m`: d2d compiles Missiles.txt's calc text by skillcalc.txt's names, so
-each goes to the skillcalc operand of its code.
+each goes to the skillcalc operand of its code. `DmgCalc1` is the
+exception: d2d keeps it as a misscalc row (its loader decodes it with
+misscalc's names on both sides).
 
 ## Where a `.bin` differs from its `.txt`
 
@@ -145,7 +149,7 @@ header column, which the `.txt` keeps, among them; 27,677 calcs and 1,510
 CubeMain inputs and outputs compiled and compared; the columns no list reads
 come from the `.txt` and aren't counted). They agree, but where game.exe's
 own parse made something else of the `.txt`, which is what the game then
-uses:
+uses, and d2d too, reading the `.bin` (with `--txt`, the `.txt`'s):
 
 | Cells | The `.txt` | The `.bin` |
 |---|---|---|

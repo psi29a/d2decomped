@@ -261,11 +261,14 @@ goes to `DATA\GLOBAL\EXCEL\<name>.bin` under the working folder
 that follows gets the MPQ's `.bin`, not the one just written. A game
 started in its own folder needs both for a `.txt` change to take.
 
-d2d reads each compiled table from its `.bin`, as game.exe does: read back
-over its `.txt` for the names a `.bin` doesn't keep (table-loaders.md
-"Reading a .bin back") and served as that `.txt` (`serve_bin_tables`).
-`--txt` (`-txt`) reads the `.txt` instead, so a loose `.txt` takes with
-`--direct --txt`, as with `-direct -txt`. d2d writes no `.bin`.
+d2d reads each compiled table from its `.bin`, as game.exe does, when the
+data is 1.14d's (the patch is there) and `--txt` isn't given: read back over
+its `.txt` for the names a `.bin` doesn't keep (table-loaders.md "Reading a
+.bin back") and served as that `.txt` (`serve_bin_tables`). Without the
+patch, every table is read from its `.txt`; so is one whose `.bin` won't
+read back, and all of them when the keys can't be built. `--txt` (`-txt`)
+reads the `.txt`, so a loose `.txt` takes with `--direct --txt`, as with
+`-direct -txt`. d2d writes no `.bin`.
 
 Re-check: `tools/ghidra/fn.py 00405c30 00406870 00417f10 00517299 006125a0`;
 the setter at `0x44d9c0` and the table at `0x70f488` are outside any

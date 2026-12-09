@@ -89,7 +89,8 @@ struct Bin {
 // a key column its own row's key, a link column the key of the row it holds, a calc "#" and its bytes
 // (rules::compile_calc takes them), a function column the text its function reads back to (the .txt's
 // own spelling where that reads the same). The .txt's other columns, a repeated column and its
-// "Expansion" rows keep its text; a row past the .txt's end is added.
+// "Expansion" rows keep its text. The rows are the .bin's: one only the .txt has is left out, one only
+// the .bin has is added (a first column no list reads as "#" and its row, so txt::Table keeps it).
 [[nodiscard]] txt::Table read(std::span<const Bin> bins, const txt::Table& in_file, const Sources& sources, std::string file);
 // `table` as .txt bytes: its header and rows, tab-separated, CRLF.
 [[nodiscard]] std::vector<std::byte> to_txt(const txt::Table& table);

@@ -120,7 +120,8 @@ int main() try {
     std::ofstream(game / "Data" / "Global" / "Excel" / "Gems.TXT", std::ios::binary) << with_tal_letter(gems, "Bbb");
 
     assert(tal(game, patch, false, true) == "Tal");   // without -direct the MPQs' gems.txt
-    assert(tal(game, patch, true, false) == "Tal");   // -direct alone: game.exe reads the MPQs' gems.bin, over the loose .txt
+    // -direct alone: game.exe reads the MPQs' gems.bin over the loose .txt; d2d reads the .bin tables on 1.14d's data only.
+    assert(tal(game, patch, true, false) == (stock->patched ? "Tal" : "Bbb"));
     assert(tal(game, patch, true, true) == "Bbb");    // -direct -txt: the loose file, over the patch too
     fs::remove_all(game);
     std::printf("direct switch: ok\n");
