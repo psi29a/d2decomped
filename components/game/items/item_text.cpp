@@ -625,8 +625,9 @@ std::vector<TextLine> item_lines(const GameData& game_data, const d2d::d2s::Item
     }
     // Smite (a Paladin's shield) / kick damage (an Assassin's boots): the armor.txt mindam / maxdam.
     // A shield adds Holy Shield's MinDam..MaxDam, whole points (FUN_00485d40: FUN_00647bc0 / FUN_00647d00 >> 8). Boots do not.
-    const std::string class_code = d2d::rules::type_class(game_data.rules, type);
-    if ((is_type("shld") && cls == d2d::d2s::kPaladin && (class_code.empty() || class_code == "pal")) || (is_type("boot") && cls == d2d::d2s::kAssassin)) {
+    // The class tests are FUN_0062c060 / FUN_0062c0b0's: the item's own type's Class (FUN_0048dd90).
+    const int item_class = d2d::rules::type_class(game_data.rules, type);
+    if ((is_type("shld") && cls == d2d::d2s::kPaladin && (item_class == d2d::rules::kNoClass || item_class == d2d::d2s::kPaladin)) || (is_type("boot") && cls == d2d::d2s::kAssassin)) {
         int low = item_base.mindam, high = item_base.maxdam;
         if (is_type("shld") && holy_shield) {
             low += d2d::rules::skill_phys(game_data.skills, *holy_shield, {}, wearer->holy_shield, false) >> 8;
@@ -730,8 +731,7 @@ std::vector<TextLine> item_lines(const GameData& game_data, const d2d::d2s::Item
         out.push_back(line(string_id(game_data, 3457) + space + std::to_string(item.durability) + space + string_id(game_data, 3463) + space,
                            std::to_string(d2d::rules::max_durability(item)), has(75)));
     auto requirement = [&](std::string text, bool met) { out.push_back({ std::move(text), met ? kTextWhite : kTextRed }); };
-    for (int index = 0; index < 7; ++index)
-        if (class_code == d2d::rules::kClassCode[std::size_t(index)]) requirement(string_id(game_data, std::uint16_t(10917 + index)), cls < 0 || cls == index);
+    if (item_class != d2d::rules::kNoClass) requirement(string_id(game_data, std::uint16_t(10917 + item_class)), cls < 0 || cls == item_class);
     // Strength / dexterity (weapons and armor): the column, item_req_percent
     // (91) on it, 10 less when ethereal.
     if (weapon || armor) {
