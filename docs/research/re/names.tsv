@@ -1517,6 +1517,7 @@ address	name	evidence
 0051bd60	bnet_keep_realm_list	S->C 0x40 handler 0x5211d0 JMPs here: copy to DAT_008818cc
 0051bdc0	bnet_keep_channel_list	S->C 0x0b handler 0x5210c0 JMPs here: copy to DAT_008818c8
 0051be20	bnet_keep_game_list	S->C 0x09 handler 0x5210d0 JMPs here: copy to DAT_008818d0
+0051c320	logon_reply_word_pick	API slot +0x64 of the table at 0x72faa0: stores the global 0x8822a4 (FUN_00520b10) into [ECX], then tail-jumps to bnet_table_882128 (FUN_00520bf0) with CL = 0x3d for the reply word 0 or CL = 0x52 for the word 1, and answers 0 for any other word (src-logon-word-dispatch.md)
 0051d260	bnnews_tag	Thiscall with no stack argument, plain ret. When the global at 0x881c24 is nonzero it first runs a diagnostic block: assert_caller_address (FUN_00408090) with 0x2f pushed, then FUN_00408a60 with that result and an empty string at 0x6cc837, then ADD ESP, 0xc; finally it pushes -1 and calls FUN_00681e09 (a thunk into FUN_00681d27, whose aftermath is outside this item). Whether or not that block ran it stores a tag pointer at [0x72ff80]: "BNNews-D2DV" (0x6df210) when ECX is not zero, else "BNNews-D2XP" (0x6df21c); the function itself never sets EAX on the closed path. Only caller FUN_0051c3e0 at 0x51c3f2 (XrefsTo, measured 2026-12-05), passing ECX = ([ebp+0x10] & 1)
 0051d370	news_save	cache name BNNews-D2DV (0x72ff80), FUN_00519db0 lifetimes -1
 0051d510	news_notify	DAT_00881c2c once, DAT_00881c28 per unread item
