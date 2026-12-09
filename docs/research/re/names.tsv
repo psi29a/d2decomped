@@ -3020,6 +3020,7 @@ address	name	evidence
 00661220	overhead_byte_8	The byte +8 of an overhead record. Callers FUN_004a0b30 and one more (unnamed-frontier.md)
 006617b0	code4_pad	Copies a code (ECX) into 4 bytes at EAX, padding with spaces after its end; longer codes keep 4 (frontier-ring.md)
 006619a0	missiles_calc_column	A Missiles.txt column parser (FUN_00661b20's list, missiles.md), as items_calc_column with the operand callbacks LAB_00661800, FUN_00661880 (the misscalc identifier, ... (frontier-ring.md)
+00661a30	missiles_row_field_clamp	no xrefs and no dword in the image holds it: reads a field of one Missiles.txt record ([0x744304]+0xb64, 0x1a4 each, count +0xb6c) at the offset EDI by a kind code (signed/unsigned byte, word, dword), clamps it signed into [low, high] and writes it back only when it was outside (datatbls.md). verified missiles_row_field_clamp.py (unnamed-frontier.md)
 00663210	missiles_free	MissileTbls.cpp 0x19e; verified by tok_overlay.py
 00663270	missile_velocity	stdcall (missile id, level): Missiles.txt byte +0x9a + byte +0x9b * level / 8 (32-bit multiply, truncating); 0 for a bad id; skills.md; skills_combat_helpers.py
 00663d40	misstream_alloc	8 bytes (MisStream.cpp 0x2e)

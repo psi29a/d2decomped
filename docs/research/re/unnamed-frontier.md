@@ -438,6 +438,7 @@ column list given); d2d reads the same files with its own loaders.
 | `FUN_00660d10` | `belt_box_rect` | (belt, resolution, out, box): row belt + res × 7 (0x108 bytes)'s box n rectangle; asserts (lines 0x79, 0x7a, 0x8f). 4 callers, among them `d2d_belt_key_labels` | not compared |
 | `FUN_006611c0` | `deref_first_dword` | No xrefs: answers the dword at `arg0` and writes no other register, with no null check | `tools/emu/deref_first_dword.py` |
 | `FUN_00661220` | `overhead_byte_8` | The byte `+8` of an overhead record. Callers `FUN_004a0b30` and one more | not compared |
+| `FUN_00661a30` | `missiles_row_field_clamp` | No xrefs and no dword in the image holds it. Reads a field of one Missiles.txt record (`[0x744304]+0xb64`, records of 0x1a4, the count at `+0xb6c`; datatbls.md) at the byte offset EDI, by a kind code that picks a signed or unsigned byte, word or dword load; clamps it signed into [low, high] and writes it back only when it was outside that range | not compared |
 | `FUN_00664530` | `table_96c7ec_free` | `FUN_006bd0b0(0x96c7e8)`, frees `0x96c7ec`. Only caller `d2d_tables_unload_all` | no counterpart |
 | `FUN_006649b0` | `experience_loss_txt_load` | Loads a table with PlayerDeath, PlayerDeathPercent, PlayerKill, PlayerKillPercent, MonsterKill, MonsterDeath, Suicide and an arena column. Only caller `FUN_00619300` | not compared |
 | `FUN_00664af0` | `table_96d608_free` | Frees `0x96d608`. Only caller `d2d_tables_unload_all` | no counterpart |
