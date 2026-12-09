@@ -307,6 +307,7 @@ column list given); d2d reads the same files with its own loaders.
 
 | Address | Name | Reading | d2d |
 |---|---|---|---|
+| `FUN_00610020` | `stpl_object_clear` | 40 bytes, two callees: `FUN_0060eb70` is called with the object in `ECX` and the stack word 1, the dwords at `+0x10` and `+0x24` are zeroed, `FUN_0060f610` (`stpl_bucket_array_free`) runs on the sub-object at `+0x14` and its three leading dwords are zeroed. `XrefsTo 0x610020` on 2026-12-09 lists one data reference at `0x6e62c0` and no call, so the callers reach it through a pointer; `tools/emu/stpl_object_clear.py` hooks both callees and claims the clear. | no counterpart |
 | `FUN_006104a0` | `stpl_list_ctor_a` | (From its calls:) a list object (`FUN_0060f9d0`), emptied (`d2d_stpl_list_unlink_all`). Only caller `d2d_ignorelist_ctor` | no counterpart: d2d has no Battle.net ignore list |
 | `FUN_00610b30` | `stpl_list_ctor_b` | (From its calls:) `FUN_0060ecb0`, `FUN_006100b0`. Only caller `d2d_ignorelist_ctor` | no counterpart (as `stpl_list_ctor_a`) |
 | `FUN_00611760` | `code4_pad_a` | Copies a code of up to 4 characters into `EAX`, padding with spaces. Only caller `FUN_006119f0` | matches: d2d reads a calc name by its first four characters (components/rules/combat/skills.cpp:25) |
