@@ -72,7 +72,7 @@ int roll_quality(const Tables& tables, const std::string& code, int ilvl, const 
 // an always-magic type's quest base unique, else magic at least; no rare
 // where the type can't be; an only-unique base unique; an always-normal
 // type (or none) normal. Each is a write of item data +0x00 (FUN_00627ea0),
-// in this order.
+// in this order; the only-unique test is Items +0x129 (FUN_00628c70).
 
 // A unique / set answers as asked even with no row; game.exe makes it rare
 // / magic (FUN_005573f0 / FUN_00557380), and the only reader
