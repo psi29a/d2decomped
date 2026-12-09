@@ -1535,6 +1535,7 @@ address	name	evidence
 0051d860	news_reply	S->C 0x46 handler 0x521210 JMPs here: u8 count, +5 oldest, +9 newest, then u32 + string each
 0051da30	news_load	FUN_00519920; <= 0x100 items in timestamp order, else clears the list
 0051dd50	table_hex_encode	Cdecl-style, output dword in EDI and byte buffer in EDX, plain ret. Zeroes the output dword then runs eight passes over sixteen bytes at EDX+1-1: each pass looks both bytes up in the signed table at 0x6df238 (sign-extended), combines t2 + 3*t1*8 mod 2^32, and when that reaches 0x100 unsigned subtracts 0x100 and ORs the pass bit (1 << pass) into the output; the adjusted value high/low nibbles are emitted as hex digits (0x37 past 9 else 0x30) in place over the two source bytes. EAX ends with the last low digit. Sole caller FUN_0051ddd0 at 0x51de2b (XrefsTo, measured 2026-12-05), which fills a local buffer through FUN_004135d0 first
+0051df90	guarded_forward	thiscall ret 0x8 with two stack words: a null ECX answers 0 without calling, otherwise it pushes [EBP+0xc] and the incoming EDX, moves [EBP+0x8] into EDX, calls FUN_00522ae0 and answers 1; XrefsTo lists no reference (src-guarded-forward.md)
 0051e5d0	bnftp_cancel	API +0x70: DAT_00881c54 = 1
 0051e5e0	bnftp_busy	DAT_00881d5c > 0 (download threads)
 0051e5f0	bnftp_recv_all	ws2 ordinal 16 (recv) until EDI bytes
