@@ -906,6 +906,7 @@ address	name	evidence
 004a0e70	speech_text_update	ECX control: rectangle, speech/timed-text update and teardown, UI callbacks and NPC-menu draw; ui-text-frontier.md and ui_text_frontier.py
 004a1730	ui_text_teardown	text close, node free and globals clear (ui-small-frontier.md)
 004a1760	ui_text_close_thunk	tail jump FUN_004a08c0 (ui-small-frontier.md)
+004a17d0	speech_box_press_or_skip	One stack argument (ret 4): DAT_0x7bf23f = 1 then FUN_00467a10. Latched unit with DAT_0x7bf20a set: compare find(DAT_0x7bf202, 1) with a second latch read and return on a match; otherwise tail into FUN_004a1770. No latch: needs DAT_0x7bf23a then find(DAT_0x7bf23b, 1) equal to find(DAT_0x7bf202, 1) before +0x18=1/+0x1c=0/FUN_00420290 (speech-box-press-or-skip.md)
 004a2550	quest_log_resources_release	DC6 handle slots and array release (ui-small-frontier.md)
 004a2600	quest_log_resources_release_thunk	tail jump FUN_004a2550 (ui-small-frontier.md)
 004a26b0	quest_log_close	state reset, resources release, UI 15 close (ui-small-frontier.md)
