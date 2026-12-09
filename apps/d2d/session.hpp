@@ -769,7 +769,7 @@ struct ClientSession {
     AutomapReveal automap_reveal;          // what the reveal keeps across layers and games (its seed, the flags)
     Store store;                           // an open vendor store (npc < 0: none): the View's stock, the client's tab and buttons
     WaypointUI waypoint;                   // the waypoint panel
-    Speech speech;                         // NPC talking (npc < 0: none)
+    Speech speech;                         // NPC talking (npc < 0: none; up is FUN_004a0000, [0x7bf0a4] != 0)
     std::vector<d2d::rules::QuestMsg> npc_quest;   // what the NPC being talked to has on quests
     // The level's random ambient sound (SoundEnviron Day / Night Event,
     // FUN_004e42e0): its sound, the gap to the next and the last one's
