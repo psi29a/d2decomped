@@ -588,12 +588,12 @@ def hit_plan(case, answers, mutation=None):
         record[slot + field // 4] = value
 
     value = 1
-    if mutation == "record_field_dropped":
-        pass                                                # bug: the store dropped
-    elif mutation == "record_field_zero":
+    if mutation == "record_field_zero":
         value = 0                                           # bug: 0 stored
     elif mutation == "record_field_from_sound":
         value = answers[4]                                  # bug: another call's word
+    if mutation == "record_field_dropped":
+        pass                                                # bug: the store dropped
     else:
         store(RECORD_FIELD, value)
     if mutation == "record_second_dropped":
@@ -739,12 +739,12 @@ def gate_plan(case, answers, mutation=None):
         record[slot + field // 4] = value
 
     value = 1
-    if mutation == "record_field_dropped":
-        pass                                                 # bug: the store dropped
-    elif mutation == "record_field_zero":
+    if mutation == "record_field_zero":
         value = 0                                            # bug: 0 stored
     elif mutation == "record_field_from_clear":
         value = answers[4]                                   # bug: another call's word
+    if mutation == "record_field_dropped":
+        pass                                                 # bug: the store dropped
     else:
         store(RECORD_FIELD, value)
     if mutation == "record_second_dropped":
@@ -848,12 +848,12 @@ def reset_plan(case, answers, mutation=None):
         record[slot + field // 4] = value
 
     value = 1
-    if mutation == "record_field_dropped":
-        pass                                                    # bug: the store dropped
-    elif mutation == "record_field_zero":
+    if mutation == "record_field_zero":
         value = 0                                               # bug: 0 stored
     elif mutation == "record_field_from_clear":
         value = answers[0]                                      # bug: another call's word
+    if mutation == "record_field_dropped":
+        pass                                                    # bug: the store dropped
     else:
         store(RECORD_FIELD, value)
     if mutation == "record_second_dropped":
