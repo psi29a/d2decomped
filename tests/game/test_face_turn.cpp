@@ -82,13 +82,13 @@ int main() try {
     state.brain.special_mode = 8; state.brain.special_x = spot_x; state.brain.special_y = spot_y;
     state.facing = { 8, 8, 0 };
     state.dir = missile_direction(8, 16);
-    npc_patrol(game_data, level, states, { -1, -1, -1 }, 1000, 0.04f);
+    npc_patrol(game_data, level, states, {}, 1000, 0.04f);
     std::printf("after the think: now %d, goal %d, dir %d\n", int(state.facing.now), int(state.facing.goal), state.dir);
     assert(state.facing.goal == 0x38 && state.facing.now == 8 && state.dir == missile_direction(8, 16));   // a goal, not a snap
-    npc_patrol(game_data, level, states, { -1, -1, -1 }, 1040, 0.04f);
+    npc_patrol(game_data, level, states, {}, 1040, 0.04f);
     std::printf("a frame on: now %d, goal %d, dir %d\n", int(state.facing.now), int(state.facing.goal), state.dir);
     assert(state.facing.now == 4 && state.facing.goal == 0x38 && state.dir == missile_direction(4, 16));     // 8 - 4: a step
-    for (int frame = 0; frame < 3; ++frame) npc_patrol(game_data, level, states, { -1, -1, -1 }, 1080 + std::uint32_t(frame) * 40, 0.04f);
+    for (int frame = 0; frame < 3; ++frame) npc_patrol(game_data, level, states, {}, 1080 + std::uint32_t(frame) * 40, 0.04f);
     assert(state.facing.now == 0x38 && state.dir == missile_direction(0x38, 16));
     // Diablo's DiabRun wind-up (FUN_005cd2c0: RN, no path step yet): the client still turns his path a step a
     // frame (FUN_004b13a0 -> FUN_00648640), so a goal turn_to left goes on while he winds up, not after.
@@ -148,14 +148,14 @@ int main() try {
         close_by.x = Fine(20.1f + 0.8f); close_by.y = Fine(20.1f);                         // 4 subtiles east
         UnitState far_off = close_by;
         far_off.x = Fine(20.1f + 6.f);
-        for (int frame = 0; frame < 300; ++frame) npc_patrol(game_data, town, looks, { -1, -1, -1 }, 2000 + std::uint32_t(frame) * 40, 0.04f, {}, {}, false, {}, &far_off);
+        for (int frame = 0; frame < 300; ++frame) npc_patrol(game_data, town, looks, {}, 2000 + std::uint32_t(frame) * 40, 0.04f, {}, {}, false, {}, &far_off);
         assert(looker.facing.now == 8 && looker.facing.goal == 8);
-        for (int frame = 0; frame < 300; ++frame) npc_patrol(game_data, town, looks, { -1, -1, -1 }, 20000 + std::uint32_t(frame) * 40, 0.04f);
+        for (int frame = 0; frame < 300; ++frame) npc_patrol(game_data, town, looks, {}, 20000 + std::uint32_t(frame) * 40, 0.04f);
         assert(looker.facing.now == 8 && looker.facing.goal == 8);
         UnitState aimed = looker;
         turn_to(aimed, close_by.x.subtile(), close_by.y.subtile());
         for (int frame = 0; frame < 300 && looker.facing.goal != aimed.facing.goal; ++frame)
-            npc_patrol(game_data, town, looks, { -1, -1, -1 }, 40000 + std::uint32_t(frame) * 40, 0.04f, {}, {}, false, {}, &close_by);
+            npc_patrol(game_data, town, looks, {}, 40000 + std::uint32_t(frame) * 40, 0.04f, {}, {}, false, {}, &close_by);
         assert(looker.facing.goal == aimed.facing.goal && aimed.facing.goal != 8);
         std::puts("OK: a standing NPC looks at the player within 7 (a draw of 10 in 100 a frame), not farther off");
     }

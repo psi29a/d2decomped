@@ -27,6 +27,7 @@
 #include <level_ids.hpp>
 #include <light.hpp>
 #include <monsters.hpp>
+#include <npc_talkers.hpp>
 #include <object_ids.hpp>
 #include <overlays.hpp>
 #include <player_relations.hpp>
@@ -592,6 +593,12 @@ struct World {
     // A gamble list whose talk ended while another player still talked to
     // the vendor (FUN_00572f20): by level id, NPC index and player id.
     std::map<std::tuple<int, int, int>, Store> kept_gambles;
+    // Each NPC's talkers (monster data +0x30, rules::NpcTalkers): joined as
+    // a talk starts, chatting from 0x2f, gone at its end. By level id and
+    // NPC index.
+    std::map<std::pair<int, int>, d2d::rules::NpcTalkers> npc_talkers;
+    // A player off every talker list, as it leaves the level or the game.
+    void drop_talker(int player_id);
     // The hire lists (FUN_00576070), one per act's hire NPC (Kashya, Greiz):
     // rolled when first asked for, a hired offer leaves it, and once none is
     // left it's rolled anew (FUN_00577010).

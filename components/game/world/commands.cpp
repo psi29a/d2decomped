@@ -353,13 +353,13 @@ auto World::deal(const Command& command, std::uint32_t now_ms) -> bool {
             return true;
         }
         // Ending the talk (C->S 0x30, FUN_00572f20) frees the player's gamble
-        // list (FUN_00537190) only when no other player is still talking to
-        // the vendor; else the list stays theirs for their next talk.
+        // list (FUN_00537190) only when the vendor's talker list is then empty;
+        // else the list stays theirs for their next talk.
         if (std::holds_alternative<cmd::CloseTrade>(command)) {
             const int vendor_npc = actor->store.npc;
-            const bool others_talking = actor->store.gamble && vendor_npc >= 0 && std::ranges::any_of(players, [&](const auto& talker) {
-                return talker.get() != actor && talker->on_level == actor->on_level && talker->talking[0] == vendor_npc;
-            });
+            const auto talkers = npc_talkers.find({ level->id, vendor_npc });
+            const bool others_talking = actor->store.gamble && vendor_npc >= 0 && talkers != npc_talkers.end()
+                && std::ranges::any_of(talkers->second.talkers, [&](const auto& talker) { return talker.id != actor->id; });
             if (others_talking) kept_gambles[{ level->id, vendor_npc, actor->id }] = std::move(actor->store);
             actor->store = {};
             return true;
@@ -494,6 +494,21 @@ auto World::deal(const Command& command, std::uint32_t now_ms) -> bool {
         }
         if (const auto* run = std::get_if<cmd::Run>(&command)) { actor->running = run->running; return true; }
         if (const auto* chat = std::get_if<cmd::Chat>(&command)) {
+            // The talker list: the old talk's end (FUN_00572f20, C->S 0x30), the
+            // new one's chat (FUN_00572e60, C->S 0x2f). A talk the client opened
+            // with no talk start here (a speech, an item panel) joins first: d2d's
+            // call, so the NPC stands for it as before.
+            if (actor->talking[0] >= 0 && actor->talking[0] != chat->npc) {
+                if (const auto talkers = npc_talkers.find({ level->id, actor->talking[0] }); talkers != npc_talkers.end()) {
+                    static_cast<void>(talkers->second.end(actor->id));   // its gamble list was settled at CloseTrade
+                    if (talkers->second.talkers.empty()) npc_talkers.erase(talkers);
+                }
+            }
+            if (chat->npc >= 0) {
+                auto& talkers = npc_talkers[{ level->id, chat->npc }];
+                if (!talkers.has(actor->id)) static_cast<void>(talkers.add(actor->id, {}));
+                talkers.mark(actor->id);
+            }
             if (chat->npc < 0 && std::size_t(actor->talking[0]) < level->npcs.size()) {
                 const int hc_idx = level->npcs[std::size_t(actor->talking[0])].hc_idx;
                 act1_talk_closed(hc_idx);

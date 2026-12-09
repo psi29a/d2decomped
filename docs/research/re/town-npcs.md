@@ -293,7 +293,11 @@ diff_drlg.py 1-40 0 npcs`: 40/40.
 along its path (`follow_path`) at Velocity, the special modes as S1 / S2 for their
 animation's length. The visitor: `NpcVisitor` (`npc_patrol` fills it
 from the player and the NPC's `alert`). Not here (ponytails): the greeting
-sound, game.exe's pathers for the walk.
+sound, game.exe's pathers for the walk. The talker list is `World::npc_talkers`
+(by level and NPC): joined at the talk start (World::tick), chatting and ended
+by cmd::Chat, dropped on a trip or a leave (World::drop_talker); `npc_patrol`
+reads each NPC's own (`NpcHeed`), and a closed store keeps a gamble list while
+someone else is still listed.
 
 ## Act 2's town AIs — Towner and Vendor
 

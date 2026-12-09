@@ -85,11 +85,11 @@ int main() try {
         assert(state.mode == "DT" && !state.hidden);
         const std::uint32_t ends = state.wait_until;
         assert(ends > state.mode_ms);
-        npc_patrol(*data, *lair, world.npc_states, { -1, -1, -1 }, ends - 40, 0.04f);
+        npc_patrol(*data, *lair, world.npc_states, {}, ends - 40, 0.04f);
         assert(state.mode == "DT");
-        npc_patrol(*data, *lair, world.npc_states, { -1, -1, -1 }, ends, 0.04f);
+        npc_patrol(*data, *lair, world.npc_states, {}, ends, 0.04f);
         assert(state.mode == "DD");
-        npc_patrol(*data, *lair, world.npc_states, { -1, -1, -1 }, ends + 100000, 0.04f);
+        npc_patrol(*data, *lair, world.npc_states, {}, ends + 100000, 0.04f);
         assert(state.mode == "DD");
     }
     std::printf("OK: he dies in DT and lies in DD\n");

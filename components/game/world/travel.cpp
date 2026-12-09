@@ -168,6 +168,7 @@ auto World::go_alone(const Level* destination, float arrive_x, float arrive_y, c
             actor->attack_mon = actor->merc_target = -1;     // the level's monsters stay behind (Fight::enter): an index into another level's isn't a target
             for (auto& pet : actor->pets) pet.target = -1;
             actor->store = {};                               // a trip ends the trade (leave_town); the town's stock stays for those still in it
+            drop_talker(actor->id);                          // and its talk: off the NPC's talkers
             if (destination->id == d2d::rules::DenQuest::kDen) den.enter_den(quests());
             d2d::log::info("{}: level {} at ({:.1f}, {:.1f}), through {} from {}", actor->character.name, level_name(*destination), free_x, free_y, how, level_name(*from));
         }
