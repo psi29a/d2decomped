@@ -886,6 +886,7 @@ address	name	evidence
 0049c6a0	waypoint_ui_init	DAT_007bf081 = FUN_00660f30(0) (the client's waypoint record), DAT_007bf085 = 0. Only caller FUN_00456970 (ui-module-frontier.md)
 0049c700	waypoint_ui_end	Once (DAT_007bf085), with the player in a room, FUN_004786a0(0); frees the waypoint record DAT_007bf081 (FUN_00660fd0); FUN_0049c650 frees the waypoint panel cels. Only caller FUN_00456d80 (ui-module-frontier.md)
 0049c760	waypoint_tab_clamp	EAX a waypoint tab: one at or past DAT_007224e4 becomes 0; tabs 1..4 fall back while their quest record isn't done (FUN_004b32d0(id, 0) then FUN_0065c310; records ... (frontier-ring.md)
+0049cec0	waypoint_panel_key_close	One stack argument (ret 4), a message record: message 0x102 with wParam 9 or 0x104 with wParam 0x73 leaves it untouched; else while DAT_0x7bf085 is 0 the client player twice, its room, then FUN_004786a0(CL 0x49, EDX DAT_0x7bf07d, push 0) sets the flag and FUN_00455f20(0x14, 1, 1) hides UI 0x14 (waypoint-panel-key-close.md)
 0049d3c0	text_list_measure	EDI record: maximum linked-line width + 20, row count * 15 + 6, and copied fields; ui-text-frontier.md and ui_text_frontier.py
 0049d440	text_state_init	Clears 0x9f bytes at 0x7bf1b0; 0x7bf1f6 = registry Diablo II\Text Display Beta, else 1. Only caller FUN_00456970 (ui-module-frontier.md)
 0049da30	hover_unit_set	UI/text.cpp: ECX unit null clears DAT_007bf23a; else DAT_007bf23b = its id (+0xc) and DAT_007bf23a = 1 (frontier-ring.md)
