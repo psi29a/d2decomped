@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// test-links: game mpq txtbin
+// test-links: game install_detect mpq txtbin
 // Every table game.exe 1.14d compiles, read back from its shipped .bin by game.exe's own column list
 // (txtbin::read; table-loaders.md "Reading a .bin back"), written out as a .txt (txtbin::to_txt) and read as
 // one, then compared with its .txt, cell by cell: the
@@ -10,6 +10,7 @@
 #include <cube.hpp>
 #include <gamedata.hpp>
 #include <gamedata_load.hpp>
+#include <install.hpp>
 #include <mpq.hpp>
 #include <skills.hpp>
 #include <txt.hpp>
@@ -78,23 +79,65 @@ bool same(std::string_view from_bin, std::string_view from_txt, bool bit) {
 bool same_calc(const d2d::rules::Calc& left, const d2d::rules::Calc& right) {
     const auto same_ins = [](const auto& one, const auto& other) { return one.opcode == other.opcode && one.operand1 == other.operand1; };
     if (std::ranges::equal(left.code, right.code, same_ins)) return true;
-    const auto constant = [](const d2d::rules::Calc& calc) -> std::optional<long long> {
-        std::vector<long long> stack;
+    // The VM's 32-bit arithmetic, wrapped at each op (skills.cpp eval_calc).
+    const auto constant = [](const d2d::rules::Calc& calc) -> std::optional<std::int32_t> {
+        std::vector<std::int32_t> stack;
         for (const auto& ins : calc.code) {
             using Op = d2d::rules::Calc::Op;
             if (ins.opcode == Op::Const) { stack.push_back(ins.operand1); continue; }
-            if (ins.opcode == Op::Neg && !stack.empty()) { stack.back() = -stack.back(); continue; }
+            if (ins.opcode == Op::Neg && !stack.empty()) { stack.back() = std::int32_t(0u - std::uint32_t(stack.back())); continue; }
             if (ins.opcode < Op::Add || ins.opcode > Op::Div || stack.size() < 2) return std::nullopt;
-            const long long right_value = stack.back(); stack.pop_back();
-            long long& left_value = stack.back();
-            left_value = ins.opcode == Op::Add ? left_value + right_value : ins.opcode == Op::Sub ? left_value - right_value
-                       : ins.opcode == Op::Mul ? left_value * right_value : right_value == 0 ? 0 : left_value / right_value;
+            const std::int32_t right_value = stack.back(); stack.pop_back();
+            std::int32_t& left_value = stack.back();
+            const auto left_bits = std::uint32_t(left_value), right_bits = std::uint32_t(right_value);
+            if (ins.opcode == Op::Add) left_value = std::int32_t(left_bits + right_bits);
+            else if (ins.opcode == Op::Sub) left_value = std::int32_t(left_bits - right_bits);
+            else if (ins.opcode == Op::Mul) left_value = std::int32_t(left_bits * right_bits);
+            else left_value = right_value == 0 ? 0 : std::int32_t(std::int64_t(left_value) / right_value);
         }
         if (stack.size() != 1) return std::nullopt;
-        return std::int32_t(stack.back());
+        return stack.back();
     };
     const auto left_value = constant(left), right_value = constant(right);
     return left_value && right_value && *left_value == *right_value;
+}
+
+// Whether `from_bin` is what game.exe's column parser (FUN_006bd780) makes of `from_txt` for this column: a
+// number takes every character as a digit (a sign first) and keeps what fits its field; a code is the
+// first four characters; a string its field's size in characters; a link the key it names, else none; a
+// string key its id's key, 0x1506's for one the tables lack (FUN_006117b0).
+bool parsed_as_game_does(const d2d::txtbin::Column& column, std::string_view from_bin, std::string_view from_txt, const d2d::txtbin::Sources& sources) {
+    const auto same_text = [](std::string_view left, std::string_view right) {
+        return left.size() == right.size() && std::equal(left.begin(), left.end(), right.begin(), [](char one, char other) { return std::tolower((unsigned char)one) == std::tolower((unsigned char)other); });
+    };
+    const std::size_t bytes = column.type == 0x2 || column.type == 0x8 ? 4 : column.type == 0x3 ? 2 : column.type == 0x4 || column.type == 0x5 || column.type == 0x6 ? 1 : 0;
+    if (bytes || column.type == 0x1a) {
+        std::uint32_t value = 0;
+        const bool negative = from_txt.starts_with('-');
+        for (const char letter : from_txt.substr(negative ? 1 : 0)) value = value * 10 + std::uint32_t(letter - '0');
+        if (negative) value = 0u - value;
+        std::int64_t read_back = 0;
+        if (!number(from_bin, read_back)) return false;
+        if (column.type == 0x1a) return (read_back != 0) == (value != 0);
+        const std::uint64_t mask = bytes == 4 ? 0xffffffffu : bytes == 2 ? 0xffffu : 0xffu;
+        return (std::uint64_t(read_back) & mask) == (value & mask);
+    }
+    if (column.type == 0x9) return same_text(from_bin, trimmed(from_txt.substr(0, 4)));
+    if (column.type == 0x1) return from_bin == from_txt.substr(0, column.size);   // `size` characters, the NUL after them
+    if (column.type == 0x16) {
+        const auto id = from_txt.empty() || !sources.string_id ? std::nullopt : sources.string_id(from_txt);
+        const auto key = sources.string_key(id && *id != 0 ? *id : 0x1506);
+        return key && same_text(from_bin, *key);
+    }
+    const bool by_code = column.type == 0xb || column.type == 0xd || column.type == 0xf;
+    if (by_code || column.type == 0x13 || column.type == 0x14 || column.type == 0x15) {
+        const auto found = sources.keys.find(column.link);
+        if (found == sources.keys.end()) return false;
+        const auto wanted = by_code ? trimmed(from_txt.substr(0, 4)) : from_txt.substr(0, 31);
+        const auto named = std::ranges::find_if(found->second, [&](const std::string& key) { return same_text(by_code ? trimmed(key) : std::string_view(key).substr(0, 31), wanted); });
+        return named == found->second.end() ? from_bin.empty() : same_text(from_bin, *named);
+    }
+    return false;
 }
 
 bool same_input(const d2d::rules::CubeInput& left, const d2d::rules::CubeInput& right) {
@@ -112,7 +155,7 @@ int main() try {
     const char* mpq_dir = std::getenv("D2_MPQ_DIR");
     const char* home = std::getenv("HOME");
     const fs::path data_dir = mpq_dir ? fs::path(mpq_dir) : fs::path(home ? home : "") / "Workspace/private/diablo2";
-    if (!fs::exists(data_dir / "d2data.mpq")) { std::printf("SKIP: no d2data.mpq in %s\n", data_dir.string().c_str()); return D2D_TEST_SKIPPED; }
+    if (!d2d::install::find_file(data_dir, "d2data.mpq")) { std::printf("SKIP: no d2data.mpq in %s\n", data_dir.string().c_str()); return D2D_TEST_SKIPPED; }
     const char* patch = std::getenv("D2_PATCH_INSTALLER");
     const auto data = d2d::game::open_game_data(data_dir, patch ? fs::path(patch) : fs::path{}, false, false, true);   // -txt: the archives' own .txt
     assert(data);
@@ -138,23 +181,25 @@ int main() try {
     d2d::rules::CalcNames item_names;
     item_names.stats = game_data->skills.names.stats;
     item_names.items = true;
-    std::size_t checked = 0, unread = 0, unlisted = 0, calc_cells = 0, cube_cells = 0;
+    std::size_t checked = 0, unread = 0, unlisted = 0, calc_cells = 0, cube_cells = 0, unexplained = 0;
     std::map<std::string, std::size_t> calc_differ;
     std::map<std::string, std::size_t> differ;
     for (const auto& table : d2d::txtbin::tables()) {
         const auto bin = mpqs.try_read(excel(table.name, "bin"));
         const auto txt_bytes = mpqs.try_read(excel(std::string_view(table.name) == "leveldefs" ? "levels" : table.name, "txt"));   // the .txt's name mapped, the .bin's not (table-loaders.md)
-        if (!bin || !txt_bytes) { std::printf("%s: no .bin or .txt\n", table.name); continue; }
+        if (!bin || !txt_bytes) { std::printf("%s: no .bin or .txt\n", table.name); ++differ[std::string(table.name) + " missing"]; continue; }
         const d2d::txt::Table txt(*txt_bytes, false, table.name);
         // As a loader sees it: the table read back, as .txt bytes, read as a .txt.
         const d2d::txtbin::Bin one{ *bin, &table };
         const d2d::txt::Table read(d2d::txtbin::to_txt(d2d::txtbin::read({ &one, 1 }, d2d::txtbin::as_written(*txt_bytes, table.name), sources, table.name)), false, table.name);
         if (read.size() != txt.size()) { std::printf("%s: %zu rows read back, %zu in the .txt\n", table.name, read.size(), txt.size()); ++differ[std::string(table.name) + " rows"]; continue; }
         std::set<std::string, std::less<>> skipped, listed, bits, calcs, item_calcs, cube_inputs, cube_outputs;
+        std::map<std::string, const d2d::txtbin::Column*, std::less<>> column_named;
         for (const auto& column : table.columns) {
             std::string lower(column.name);
             for (auto& letter : lower) letter = char(std::tolower((unsigned char)letter));
             listed.insert(lower);
+            column_named.try_emplace(lower, &column);
             if (column.type == 0x1a) bits.insert(lower);
             const std::string_view link = column.link;
             if (column.type == 0x19 && link.starts_with("calc:")) (link == "calc:itemscode" ? item_calcs : calcs).insert(lower);
@@ -189,7 +234,11 @@ int main() try {
                         const auto by_name = std::ranges::find(operands, txt.get(row, column));
                         const int from_txt = by_name == operands.end() ? -1 : int(by_name - operands.begin());
                         const auto bytes = read.get(row, column);
-                        const int operand = bytes.size() == 6 && bytes.starts_with("#m04") ? std::stoi(std::string(bytes.substr(4)), nullptr, 16) : -1;
+                        d2d::rules::CalcNames by_misscalc;                // as the loader decodes it: misscalc rows on both sides
+                        by_misscalc.operands = operands;
+                        by_misscalc.miss_operands = operands;
+                        const auto decoded = d2d::rules::compile_calc(bytes, by_misscalc);
+                        const int operand = decoded.code.size() == 1 && decoded.code[0].opcode == d2d::rules::Calc::Operand ? decoded.code[0].operand1 : -1;
                         if (operand != from_txt && calc_differ[std::string(table.name) + " " + name]++ == 0)
                             std::printf("missiles dmgcalc1 row %zu: txt '%s' bin %s\n", row, std::string(txt.get(row, column)).c_str(), std::string(bytes).c_str());
                         continue;
@@ -209,6 +258,13 @@ int main() try {
                     const auto key = std::string(table.name) + " " + name;
                     if (differ[key]++ == 0)
                         std::printf("%s row %zu: bin '%s' txt '%s'\n", key.c_str(), row, std::string(read.get(row, column)).c_str(), std::string(txt.get(row, column)).c_str());
+                    // MonStats row 707's Lilith: the .bin holds 0x1506 (key dummy), though 1.14d's patchstring has the key,
+                    // so it was compiled against string tables without it: no parse of today's tables gives it.
+                    const bool compiled_apart = key == "monstats namestr" && txt.get(row, column) == "Lilith" && read.get(row, column) == "dummy";
+                    if (!compiled_apart && !parsed_as_game_does(*column_named.at(name), read.get(row, column), txt.get(row, column), sources)) {
+                        ++unexplained;
+                        std::printf("UNEXPLAINED %s row %zu: bin '%s' txt '%s'\n", key.c_str(), row, std::string(read.get(row, column)).c_str(), std::string(txt.get(row, column)).c_str());
+                    }
                 }
             }
         }
@@ -230,6 +286,7 @@ int main() try {
         { "uniqueitems prop8", 4 }, { "uniqueitems prop9", 2 },                         // "*enr" and the like: no property
     };
     assert(differ == expected);
+    assert(unexplained == 0);                              // each one is what game.exe's parser makes of its .txt cell
     assert(calc_differ.empty());
     std::printf("OK: every compiled table reads back as its .txt, but where game.exe's parse changed the cell; every calc compiles the same\n");
     return 0;
