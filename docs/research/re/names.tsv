@@ -3122,6 +3122,7 @@ address	name	evidence
 006bcc10	slot_pool_get	Fastcall (pool, handle): the slot (high word index under +0x100) whose serial matches the low word (0 any); asserts (lines 0xdb, 0xde). Only caller FUN_006bccd0 (unnamed-frontier.md)
 006bccc0	slot_pool_lock_reset	+0x108 = 1, then slot_pool_reset. Only caller FUN_00472320 (unnamed-frontier.md)
 006be2f0	qs_stub_6be2f0	One byte, `RET` then 15 `cc`; the sites at 0x6bfd2f, 0x6bfe58 and 0x6c2e3b push a prefix (the empty string at 0x6cc837), a format and a variable tail, and clear them (tools/emu/qs_stub_6be2f0.py)
+006be300	qs_stub_6be300	One byte, `RET` then 15 `cc`; the nine sites in qs_client_free, FUN_006bf760, qs_add_client, qs_remove_client and qsnt_pump push the channel QSRV at 0x6fc47c, a format and a tail, and clear them (tools/emu/qs_stub_6be300.py)
 006be310	copy_struct_to_globals	cdecl, one struct pointer (ret 4), no return: stores [p+0] at DAT_0074c3e0, [p+0]-1 at DAT_0074c3e4, [p+4] at DAT_0074c3e8, [p+8] at DAT_0074c3ec and [p+c] at DAT_00989c28. FUN_006bf760 later reads this block to size buffers (DAT_0074c3e0 as a count * 4). XrefsTo found no static caller. Measured 2026-12-05.
 006be3c0	qs_flush_queues	every class head/tail cleared, records freed
 006be450	qs_client_count	+0x880
