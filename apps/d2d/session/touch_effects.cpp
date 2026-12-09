@@ -20,7 +20,7 @@
 
 namespace d2d::client {
 bool ClientSession::touch_effect_event(std::int64_t finger, touch::Phase phase, float x, float y) {
-    const auto result = touch_effect.event(finger, phase, x, y, touch::layout_boxes(), view.effects, now_ms);
+    const auto result = touch_effect.event(finger, phase, x, y, touch::layout_boxes(), view.effects, wall_ms);
     if (result.dismiss) send(cmd::DismissEffect{ result.dismiss->kind, result.dismiss->instance });
     if (touch_effect.modal) {
         touch_cancel_skill_chase(); touch_stop_skill_chase(false);
@@ -64,7 +64,7 @@ void ClientSession::draw_touch_effects(std::vector<std::uint8_t>& framebuffer) {
             frame.pixels, int(frame.width), int(frame.height), [&](std::uint8_t entry) { return palette[entry]; }, 2.f);
     }
     const auto* selected = touch_effect.current(view.effects);
-    if (!selected || (!touch_effect.modal && !touch_effect.inspecting(now_ms))) return;
+    if (!selected || (!touch_effect.modal && !touch_effect.inspecting(wall_ms))) return;
     const auto* skill = selected->kind == 0 ? scene->skills.get(selected->code) : nullptr;
     static constexpr const char* shrine_names[]{ "Armor", "Combat", "Fire Resist", "Cold Resist", "Lightning Resist", "Poison Resist", "Skill", "Mana Recharge", "Stamina", "Experience" };
     const std::string name = skill ? skill->name : selected->code >= 6 && selected->code <= 15

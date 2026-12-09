@@ -129,18 +129,18 @@ bool ClientSession::touch_apply_bind(int slot, int skill) {
     if (!touch::assign_binding(sheet, slot, skill, touch_input.alternate,
             [&](const auto& candidate) { return save_touch_sheet(character.name, candidate); })) {
         touch_feedback = "Could not save assignment";
-        touch_input.feedback.pulse(std::size_t(std::clamp(slot, 0, touch::kAttackBind)), touch::FeedbackKind::Rejected, now_ms);
+        touch_input.feedback.pulse(std::size_t(std::clamp(slot, 0, touch::kAttackBind)), touch::FeedbackKind::Rejected, wall_ms);
         return false;
     }
     touch_sheets.insert_or_assign(key, std::move(sheet));
-    touch_input.feedback.pulse(std::size_t(slot), touch::FeedbackKind::Accepted, now_ms);
+    touch_input.feedback.pulse(std::size_t(slot), touch::FeedbackKind::Accepted, wall_ms);
     touch_play_ui_click(touch::UiClick::Assignment, slot + (touch_input.alternate ? touch::kAttackBind + 1 : 0));
     return true;
 }
 
 void ClientSession::touch_play_ui_click(touch::UiClick action, int destination) {
     if (last_device == touch::LastDevice::Touch && g_on_button_press
-        && touch_clicks.accept(action, destination, now_ms)) g_on_button_press();
+        && touch_clicks.accept(action, destination, wall_ms)) g_on_button_press();
 }
 
 int ClientSession::touch_bound_skill(int slot) const {
@@ -298,7 +298,7 @@ bool ClientSession::touch_event(std::int64_t finger, touch::Phase phase, float x
             chrome.bind, chrome.done, chrome.map, chrome.page, chrome.belt_more };
         for (std::size_t index = 0; index < boxes.size(); ++index)
             if ((store.npc < 0 || index >= 5) && boxes[index].contains(x, y)) {
-                touch_input.feedback.pulse(index + 7, touch::FeedbackKind::Accepted, now_ms);
+                touch_input.feedback.pulse(index + 7, touch::FeedbackKind::Accepted, wall_ms);
                 break;
             }
     };
@@ -685,7 +685,7 @@ bool ClientSession::touch_event(std::int64_t finger, touch::Phase phase, float x
                 touch_sell_vendor = can_sell ? store.npc : -1;
                 touch_sell_tab = can_sell ? store.tab : -1;
                 touch_item_finger = finger; touch_item = item ? item->id : -1;
-                touch_item_start = now_ms; touch_sold = false; touch_item_drag = false;
+                touch_item_start = wall_ms; touch_sold = false; touch_item_drag = false;
                 touch_hold.clear();
                 touch_hold_edge = true;
                 touch_item_x = x; touch_item_y = y;
@@ -736,13 +736,13 @@ bool ClientSession::touch_event(std::int64_t finger, touch::Phase phase, float x
                         && d2d::rules::can_learn(scene->rules, cls, index, character.stats.skills, int(character.stats.get(d2d::d2s::kLevel)),
                                                  d2d::game::attribute_totals(character));
                     const bool double_tap = can && touch_tree_tap_skill == index
-                        && now_ms >= touch_tree_tap_ms && now_ms - touch_tree_tap_ms <= touch::kTreeDoubleTapMs;
+                        && wall_ms >= touch_tree_tap_ms && wall_ms - touch_tree_tap_ms <= touch::kTreeDoubleTapMs;
                     if (double_tap) {
                         send(cmd::SkillPoint{ index });
                         clear_tree_preview();
                     } else {
                         touch_tree_tap_skill = index;
-                        touch_tree_tap_ms = now_ms;
+                        touch_tree_tap_ms = wall_ms;
                         touch_learn_skill = can ? index : -1;
                         touch_selected = skill_known(character.name, ids[std::size_t(index)]) ? ids[std::size_t(index)] : skillpad::kEmpty;
                     }
@@ -777,7 +777,7 @@ bool ClientSession::touch_event(std::int64_t finger, touch::Phase phase, float x
             const auto slot = healing ? summary.strongest_healing_slot : summary.strongest_mana_slot;
             if (slot) send(cmd::UseBelt{ *slot });
             touch_input.feedback.pulse(healing ? 5 : 6,
-                slot ? touch::FeedbackKind::Accepted : touch::FeedbackKind::Rejected, now_ms);
+                slot ? touch::FeedbackKind::Accepted : touch::FeedbackKind::Rejected, wall_ms);
         }
         return true;
     }
@@ -881,7 +881,7 @@ bool ClientSession::touch_event(std::int64_t finger, touch::Phase phase, float x
         }
         if (phase == touch::Phase::Down && touch_interact_visible(touch_interact_pick) && chrome.interact.contains(x, y)) {
             if (touch_interact_pick.kind == PadPick::kItem) {
-                touch_get_hold.begin(finger, now_ms); touch_get_inside = true;
+                touch_get_hold.begin(finger, wall_ms); touch_get_inside = true;
             } else send(cmd::Interact{ touch_interact_pick.id });
             return true;
         }
@@ -950,7 +950,7 @@ bool ClientSession::touch_event(std::int64_t finger, touch::Phase phase, float x
     }
     release.armed = false;
     const bool was_alternate = touch_input.alternate;
-    touch_input.event(finger, input_phase, x, y, target, stationary, false, now_ms);
+    touch_input.event(finger, input_phase, x, y, target, stationary, false, wall_ms);
     if (was_alternate != touch_input.alternate) touch_play_ui_click(touch::UiClick::BindSet, touch_input.alternate);
     if (phase == touch::Phase::Down) touch_begin_skill_hold(finger);
     return true;
@@ -1051,7 +1051,7 @@ void ClientSession::drive_touch() {
         return;
     }
     if (pad_field() && !view.dead && !touch_effect.modal && touch_get_inside
-        && touch_get_hold.finger != -1 && !touch_get_hold.activated && touch_get_hold.update(now_ms))
+        && touch_get_hold.finger != -1 && !touch_get_hold.activated && touch_get_hold.update(wall_ms))
         open_loot_chooser(touch_player, view.player, true);
     if (!pad_field() || view.dead || loot_chooser.open || touch_effect.modal) {
         touch_cancel_skill_chase();

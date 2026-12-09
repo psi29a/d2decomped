@@ -516,7 +516,9 @@ auto ClientSession::walk(const Mouse& mouse, bool over_ui, Audio& audio, std::ui
         lan_poll();
         bool ticked = false;
         lan_cue_from = 0;                                   // the frame's cues (publish takes them after its ticks): each turn sends from where the last left off
-        for (int ticks = 0; frame_ms - world_ms >= kTickMs && ticks < 5; ++ticks) {
+        // A game menu opened this frame stops it now: the clock's pause starts with the next frame.
+        const bool paused = !net_game && !lan_host && (game_menu.open || controls.open);
+        for (int ticks = 0; !paused && frame_ms - world_ms >= kTickMs && ticks < 5; ++ticks) {
             prev_x = view.player.x; prev_y = view.player.y;
             std::vector<Order> orders;
             for (auto& command : net.receive()) orders.push_back({ focus_id(), std::move(command) });   // the screen's player's
