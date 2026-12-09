@@ -926,6 +926,7 @@ address	name	evidence
 004a5190	controls_init	FUN_004a43e0 (rows table, count, thumb rows 5 expansion / 6 classic), UI\Menu\TextSlid into 0x7c02bc, FUN_004a5060, scroll and selection 0. Only caller FUN_00456970 (ui-module-frontier.md)
 004a51e0	ui_cel_free_7c02bc	Frees the DC6 at 0x7c02bc. Only caller FUN_00456d80 (ui-module-frontier.md)
 004a5980	controls_mouse_handled	One stack argument (ret 4): FUN_0044da30() non-zero leaves [+0x18] = 0 and returns. Otherwise pushes the zero-extended words at +0xc and +0xe, sets DAT_0x7c0280 = 1, calls FUN_004a4ad0 (the controls dispatcher), then [+0x18] = 1, [+0x1c] = 0 and FUN_00420290(record) (controls-mouse-handled.md)
+004a5ab0	controls_list_down_key_move	One stack argument (ret 4), the VK_DOWN row of the table at 0x6d60c0. FUN_0044da30() non-zero leaves [+0x18] = 0. Otherwise keeps DAT_0x7c02b0, steps with FUN_004a45c0(1) while the row's first dword is 0x39 (ten bytes a row), calls FUN_004b9a00(ECX 1, EDX 0, three zero words) when it moved, then [+0x18] = 1, [+0x1c] = 0 and FUN_00420290(record) (controls-list-down-key-move.md)
 004a5d00	keyconfig_open_windows	DAT_007c02b8 = 1, FUN_00455ae0, FUN_00451db0 on controls 6, 1, 1, 1. Only caller FUN_004a5e60 (ui-module-frontier.md)
 004a5d70	keyconfig_close_windows	FUN_00451e10 on controls 6, 1, 1, 1; with the argument, window_controls_set and DAT_007c02b8 = 0. Callers FUN_004a6000, FUN_004a63b0 (ui-module-frontier.md)
 004a6480	ui_cels_free_7c02dc	Frees the DC6s at 0x7c02dc, 0x7c02e0. Only caller FUN_00456d80 (ui-module-frontier.md)
