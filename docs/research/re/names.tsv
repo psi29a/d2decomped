@@ -778,6 +778,7 @@ address	name	evidence
 00481810	get_7bc99c	Returns DAT_007bc99c. Callers FUN_004dcaa0, FUN_004dcd40 and one more (unnamed-frontier.md)
 00481830	sounds_stop_all	FUN_004df800, then FUN_004baab0. Callers the game end FUN_0044f360, FUN_00482ef0 (unnamed-frontier.md)
 00481840	set_7bc9cc	Stores ECX in DAT_007bc9cc (frontier-ring.md)
+00481850	debug_overlay_noop	One byte, C3: a RET with no operand and an empty body - no argument consumed, no global read or written, EAX left as the caller had it. Caller FUN_00477980 (the FPS/debug overlay, net-join.md) at 0x477bac inside the DAT_007bb3ac == 0 branch that prints the memory lines, just before FUN_00477760; grep over a full objdump lists 1 site (measured 2026-12-09) - see debug-overlay-noop.md
 00481860	sound_row	ECX id: id*0x8e + DAT_007bc9a0, 0 when id < 0 or >= DAT_007bc9a4 (Sounds.txt's records, music.md)
 00482ca0	aux_bnet_bits_save	(From its calls and data:) reads and writes the registry's Diablo II\Aux Battle.net as %d.%d.%d.%d with DAT_00721d98. Only caller FUN_00482ef0 (unnamed-frontier.md)
 00482e00	file_open_probe_2	Another copy of file_open_probe (FUN_0042fce0): ECX the name, 0x4192f0 with (0, ECX, 0, the frame slot the pushed ECX occupies), a non-zero answer closes the record stored there and returns 1; the same 44 bytes with the jump targets relative to this start (source-frontier.md)
