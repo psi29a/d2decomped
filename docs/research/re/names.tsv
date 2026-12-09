@@ -2363,6 +2363,7 @@ address	name	evidence
 00610090	stpl_list_grow_thunk	Nine bytes, PUSH EBP / MOV EBP,ESP / POP EBP then JMP 0x0060f9d0: the frame cancels, the list grower takes the object in ECX and the count in the one stack word (ret 4) and XrefsTo lists no call site (unnamed-frontier.md)
 006104a0	stpl_list_ctor_a	(From its calls:) a list object (FUN_0060f9d0), emptied (d2d_stpl_list_unlink_all). Only caller d2d_ignorelist_ctor (unnamed-frontier.md)
 00610610	block_zero_and_store	Fastcall (ECX object, one stack dword, ret 4): zeroes dwords +0x4..+0x14, stores the stack value at +0x18, returns the object pointer. No caller found (measured 2026-12-05)
+00610630	um_entry_node_ctor	ECX this and three stack words (ret 0xc): FUN_00413020 (storm_mem_alloc) takes the size w1+0x1c, the string at 0x74362c which reads .?AUmMappingEntryPointNode, -2 and w2|8; the six dwords at +0x4..+0x18 are zeroed on a non-null answer; FUN_0060e890 (stpl_list_link_node_2) links it when w0 is not 0 (unnamed-frontier.md)
 00610b30	stpl_list_ctor_b	(From its calls:) FUN_0060ecb0, FUN_006100b0. Only caller d2d_ignorelist_ctor (unnamed-frontier.md)
 00610be0	stpl_hash_insert	FUN_00610840 grow check, virtual +4 node, linked last, +0 hash, +0x14 key
 00610ca0	stpl_hash_grow_check	mask <= 0x3fe; chain count at +0x10 (-3); > 0xd -> FUN_006108d0
