@@ -2549,6 +2549,7 @@ address	name	evidence
 00623990	skill_weapon	Skills +0x168 picks the hand; FUN_0062a4e0
 00623c80	dual_wield_mode_update	stack unit/skill: for dual wield, selects the skill hand and calls FUN_00627910 in primary/secondary order for eligible equipped weapons (cited-core.md)
 00624390	set_mode_rate	FrameDelta; without Sync delta - delta/16 + rand(delta/8) at 0x624558
+006248b0	call_624780_word_shuffle	Nine stack words, bare RET: six are pushed for FUN_00624780 (the reporter log_line_locked at 006248e0 also calls) as words 0-4 and 6, word 5 stays in EBX, word 7 goes to ECX and word 8 is passed by address. verified call_624780_word_shuffle.py
 006248e0	log_line_locked	cdecl (a, b, c, d, file, line, format): with 0x96ca48 set, FUN_00624780 between EnterCriticalSection / LeaveCriticalSection on 0x96ca30; FUN_00580a70 calls it (1, 2, 4, 4, ".\PLAYER\PlrModes.cpp", 0x83a, "StartModeID: Bad Target") (stubs.md, tools/emu/profile_dump.py)
 00624bd0	stat_list_insert_index	EAX stat list, EDI key: binary search of the 8-byte entries (count +4 word): the insert point, -1 if present. Only caller FUN_00624c80 (unnamed-frontier.md)
 00624c10	stat_list_find_index	The same search: the index of the key, else the first larger (or -1 past the end). Only caller FUN_00626110 (unnamed-frontier.md)
