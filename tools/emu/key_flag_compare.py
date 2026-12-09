@@ -98,11 +98,16 @@ def signed(word):
 
 def fixed_cases():
     """The two keys over the ends of the signed dword range, both sides of the
-    CMP inclusive, each paired with the two flags at 0, 1, 0x80000000 and
-    0xffffffff; the cross product is enumerated before the random cases."""
+    CMP inclusive, each paired with the four flag pairs that split the tie
+    path: the left block's flag at 0, 1, 0x80000000 and 0xffffffff, which
+    the `CMP dword ptr [EDX + 6],0` at 0x469472 and the `JZ` at 0x469476
+    test, and the right block's flag at 0 and 1, so each arm answers both of
+    its own arms; the cross product is enumerated before the random
+    cases."""
     return tuple((a, b, first, second)
                  for a in ENDS for b in ENDS
-                 for first, second in ((0, 0), (1, 0), (0, 1), (1, 1)))
+                 for first, second in ((0, 0), (1, 0), (0x80000000, 1),
+                                       (0xFFFFFFFF, 1)))
 
 
 def random_case(rng):
