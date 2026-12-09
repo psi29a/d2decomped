@@ -86,6 +86,8 @@ struct TreasureClass {
 // superior, normal]: odds base, level divisor, minimum (FUN_00637910: the
 // highest Version <= 100, i.e. the LoD rows).
 struct QualityRatio { int base = 0, divisor = 1, min = 0; };
+// A StrBonus / DexBonus column as the game reads it: 1 is 100 (FUN_00629860, FUN_006298a0).
+constexpr int stat_bonus_percent(int column) { return column == 1 ? 100 : column; }
 struct ItemBase {
     int minac = 0, maxac = 0, cost = 0;
     int mindam = 0, maxdam = 0, str_bonus = 0, dex_bonus = 0;   // weapons.txt (2handmindam for two-handers)
