@@ -103,6 +103,7 @@ struct Header {
     bool merc_dead = false;
     std::uint32_t merc_seed = 0, merc_exp = 0;
     std::uint16_t merc_name = 0, merc_type = 0;
+    // game.exe: the block for a difficulty is player data +0x10 + diff * 4 (FUN_00543520), the bit FUN_0065c310's.
     [[nodiscard]] bool quest_flag(int diff, int quest, int bit) const noexcept {
         const int bit_index = quest * 16 + bit;
         if (diff < 0 || diff > 2 || bit_index < 0 || bit_index >= 96 * 8) return false;
