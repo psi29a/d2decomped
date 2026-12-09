@@ -10,13 +10,16 @@ store a global into it and answer with an entry of the per-id reply array
 `0x882128`, the choice made from the reply word `0x8818c0`. The table getter is
 `bnet_table_882128` (names.tsv:1430) and the word comes from
 `logon_reply_word_2_get` ([src-logon-reply-words.md](src-logon-reply-words.md)).
-The **d2d** column is as in [game-frontier.md](game-frontier.md).
+The getter the first pick calls for its own global, `FUN_00520b10`, has a row
+here too, after the three it serves. The **d2d** column is as in
+[game-frontier.md](game-frontier.md).
 
 | Address | Name | Reading | d2d |
 |---|---|---|---|
 | `FUN_0051c320` | `logon_reply_word_pick` | 43 bytes, three callees. `FUN_00520b10` answers with the global `0x8822a4` and the answer lands in `[ECX]`. `FUN_0051a570` then gives the reply word, and `SUB EAX,0` / `SUB EAX,1` decide: the word 0 tail-jumps to `bnet_table_882128` with `CL = 0x3d`, the word 1 with `CL = 0x52`, and any other word answers 0 through `XOR EAX,EAX ; RET`. `XrefsTo 0x51c320` on 2026-12-09 lists one reference, the data word at `0x72fb04`, which is the slot `+0x64` of the API table at `0x72faa0` ([bnclient.md](bnclient.md) line 12). | not compared |
 | `FUN_0051c350` | `logon_word_send_pick` | 89 bytes, four callees, one stack word (`RET 0x4`). `FUN_0051a570` gives the reply word; the word 1 branch calls `FUN_00520c00` with `CL = 0x56` and then `FUN_005221f0`, whose `EAX` is the answer; the word 0 branch calls `FUN_00520c00` with `CL = 0x31` and then `FUN_0051a7d0` (the 0x31 CHANGEPASSWORD sender) and answers 1; any other word answers 0. `XrefsTo 0x51c350` on 2026-12-09 lists one reference, the data word at `0x72fb3c`, the slot `+0x9c` of the API table. | not compared |
 | `FUN_0051c3b0` | `logon_reply_word_2_pick` | 43 bytes, three callees: the sibling of `FUN_0051c320`. `FUN_00520b20` answers with the global `0x8822a0` and the answer lands in `[ECX]`; the reply word then picks `CL = 0x31` for the word 0 and `CL = 0x56` for the word 1 for `bnet_table_882128` by tail `JMP`, and any other word answers 0. The two indices are the pair `logon_word_send_pick` clears. `XrefsTo 0x51c3b0` on 2026-12-09 lists one reference, the data word at `0x72fb40`, the slot `+0xa0` of the API table. | not compared |
+| `FUN_00520b10` | `logon_reply_word_pick_get` | 6 bytes, no callee: `MOV EAX,[0x8822a4]` (`A1` with the 32-bit offset) then `RET`, the answer in `EAX`. `XrefsTo 0x520b10` on 2026-12-09 lists one call, `FUN_0051c320` (`logon_reply_word_pick`) at `0x51c323`. `XrefsTo 0x8822a4` lists this read and six writes at `0x5215d7`, `0x5215ef`, `0x521600`, `0x521611`, `0x521622` and `0x52165a`, sites Ghidra leaves without a function of their own. | not compared |
 
 ## `FUN_0051c320` (`logon_reply_word_pick`)
 
@@ -160,3 +163,37 @@ seven registers and the `ESP` the tail `JMP` leaves — which ends the run at
 words; the 39 mutants cover the three call records, the two indices and the `ECX`
 they run with, the answers, the registers, the object and scratch buffers, the
 stack windows and the `ESP`.
+
+## `FUN_00520b10` (`logon_reply_word_pick_get`)
+
+6 bytes, `a1a4228800c3` (`DumpBytes 0x520b10 0x520b18 0x8`; the `cc` bytes past
+the `RET` are padding):
+
+```
+00520b10  MOV EAX,[0x008822a4]           ; a1 a4 22 88 00
+00520b15  RET                            ; c3
+```
+
+The load is the whole of the function: `EAX` answers with the word, the other
+six registers and `ESP` keep what came in, and the `RET` leaves `ESP` four bytes
+above the entry `ESP`. `logon_reply_word_pick` moves the answer into `[ECX]`
+before it reads the reply word, so this is where the value that pick stores into
+its object comes from. `XrefsTo 0x8822a4` on 2026-12-09 lists this read and six
+writes, at `0x5215d7`, `0x5215ef`, `0x521600`, `0x521611`, `0x521622` and
+`0x52165a`, which Ghidra leaves without a function of their own. What the word
+holds is not established from the image.
+
+The oracle is `tools/emu/logon_reply_word_pick_get.py`:
+
+```
+cd tools/emu
+.venv/bin/python logon_reply_word_pick_get.py --exe "$D2_GAME_EXE" --count 300 --mutation-check
+.venv/bin/python logon_reply_word_pick_get.py --exe "$D2_GAME_EXE" --count 1 --mutation-check
+```
+
+No callee runs. Each case pre-loads a word at `0x8822a4` inside a 32-byte
+pattern, so the word and its neighbours, `0x8822a0` among them, read back as one
+observable, next to the 0x40 bytes below and at the entry `ESP`, the seven
+registers, `EIP == emu.RET_MAGIC` and a heap buffer the function must not touch.
+The 19 mutants are the same set as for the getters of `src-logon-reply-words.md`,
+with the word below and the word above taken from this global's own neighbours.
