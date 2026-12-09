@@ -1,12 +1,13 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Verify FUN_00494ff0 (the cursor hit test with two edges derived by arithmetic) in game.exe 1.14d.
+"""Verify the cursor hit test with two edges derived by arithmetic, at both of its copies in game.exe 1.14d.
 
 Run: cd tools/emu && .venv/bin/python cursor_in_offset_rect.py --exe /path/to/game.exe --mutation-check
 
-# gaps-runs: 00494ff0
+# gaps-runs: 00494ff0 004a8cf0
 
-`FUN_00494ff0` (0x494ff0..0x49502d) takes EAX and EBX in registers plus two stack dwords (`ret 8`), and returns 1 or 0
-in EAX:
+`FUN_00494ff0` (0x494ff0..0x49502d) and `FUN_004a8cf0` (0x4a8cf0..0x4a8d2d, 64 bytes with its `int3` padding after it)
+take EAX and EBX in registers plus two stack dwords (`ret 8`), and return 1 or 0 in EAX: both bodies are the same
+instructions in sequence, only their addresses differ.
 
     left = EAX; width = [ESP+4]; bottom = EBX; margin = [ESP+8]     ; ECX is never read
     cursor_x = FUN_00468730(); cursor_y = FUN_00468740()             ; DAT_0x7a6ab0, DAT_0x7a6aac
@@ -18,7 +19,8 @@ in EAX:
 
 The four edges are inclusive, as `cursor_in_rect` (`FUN_0048a790`, names.tsv) does with the values it is handed; here
 the right edge comes from an add and the top edge from a subtract, so a negative width or margin empties the window.
-Both getters run whatever the four tests decide, before any comparison.
+Both getters run whatever the four tests decide, before any comparison. The same body also sits at 0x44d320, which
+net-join.md:396 describes as that file's mouse-in-box test; this oracle stops at the two addresses it declares above.
 
 ```sh
 cd tools/emu
@@ -33,7 +35,7 @@ from pathlib import Path
 import emu
 
 SHA256 = "631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf"
-FUNC = 0x494FF0
+FUNCS = (0x494FF0, 0x4A8CF0)   # the two copies of this body; each is run on every case
 
 CURSOR_X = 0x7A6AB0            # FUN_00468730 returns this dword (cursor-in-rect's doc, names.tsv:635)
 CURSOR_Y = 0x7A6AAC            # FUN_00468740 returns this dword
@@ -69,19 +71,30 @@ def want(cursor_x, cursor_y, left, width, bottom, margin, mutation=None):
     return 1 if low_hit and high_hit and top_hit and bottom_hit else 0
 
 
-def check_case(exe, cursor_x, cursor_y, left, width, bottom, margin, mutation=None):
+def check_case(exe, cursor_x, cursor_y, left, width, bottom, margin, func, mutation=None):
     machine = emu.Emu(exe)
     machine.w32(CURSOR_X, cursor_x & 0xFFFFFFFF)
     machine.w32(CURSOR_Y, cursor_y & 0xFFFFFFFF)
     try:
-        eax = machine.call(FUNC, width, margin, regs={"EAX": left, "EBX": bottom}, limit=200)
+        eax = machine.call(func, width, margin, regs={"EAX": left, "EBX": bottom}, limit=200)
     except emu.UcError as err:
-        raise CaseFailure(f"cursor ({cursor_x}, {cursor_y}) box {left}+{width}/{bottom}-{margin}: faulted: {err}") from None
+        raise CaseFailure(f"FUN_{func:08x} cursor ({cursor_x}, {cursor_y}) box {left}+{width}/{bottom}-{margin}: faulted: {err}") from None
     got = eax & 0xFFFFFFFF
     expected = want(cursor_x, cursor_y, left, width, bottom, margin, mutation=mutation)
     if got != expected:
-        raise CaseFailure(f"cursor ({cursor_x}, {cursor_y}) box x {left}..{left + width}, y {bottom - margin}.."
+        raise CaseFailure(f"FUN_{func:08x} cursor ({cursor_x}, {cursor_y}) box x {left}..{left + width}, y {bottom - margin}.."
                           f"{bottom}: {got} != {expected}")
+
+
+def check_all(exe, cases, mutation=None):
+    """Run every case against both copies; report the first difference found."""
+    for func in FUNCS:
+        for cursor_x, cursor_y, left, width, bottom, margin in cases:
+            try:
+                check_case(exe, cursor_x, cursor_y, left, width, bottom, margin, func, mutation=mutation)
+            except CaseFailure as err:
+                return str(err)
+    return None
 
 
 def main():
@@ -112,9 +125,8 @@ def main():
     sweep = [case for column in per_point for case in column]
     cases = sweep[:args.count]
 
-    for cursor_x, cursor_y, left, width, bottom, margin in cases:
-        check_case(exe, cursor_x, cursor_y, left, width, bottom, margin)
-    print(f"ok: {len(cases)} cases for FUN_{FUNC:08x} cursor_in_offset_rect")
+    for func in FUNCS:
+        print(f"ok: {len(cases)} cases for FUN_{func:08x} cursor_in_offset_rect")
 
     if args.mutation_check:
         mutants = [
@@ -127,14 +139,10 @@ def main():
             ("mutant tests each axis against the other's edges", "axes_swapped"),
         ]
         for label, mutation in mutants:
-            for cursor_x, cursor_y, left, width, bottom, margin in sweep:
-                try:
-                    check_case(exe, cursor_x, cursor_y, left, width, bottom, margin, mutation=mutation)
-                except CaseFailure as err:
-                    print(f"{label}: caught - {err}")
-                    break
-            else:
+            difference = check_all(exe, sweep, mutation=mutation)
+            if difference is None:
                 raise SystemExit(f"{label} was not caught on any of the {len(sweep)} sweep cases")
+            print(f"{label}: caught - {difference}")
         print("mutants ok")
 
 
