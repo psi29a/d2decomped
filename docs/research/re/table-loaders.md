@@ -86,7 +86,7 @@ record offset, link.
 
 | Types | Class | In the record |
 |---|---|---|
-| 1 | 0 | the text, at most `size` bytes with its NUL |
+| 1 | 0 | the text, at most `size` characters; a shorter one ends with a NUL |
 | 2 / 8, 3, 4 / 6, 5 | 1 | the number as a dword, word or byte; type 5 only when the cell isn't empty |
 | 0x1a | 1 | bit `size` of the dword: set when the number isn't 0 |
 | 9 | 2 | a four-character code, blanks as spaces |
@@ -144,10 +144,13 @@ misscalc's names on both sides).
 `txtbin::read` reads a `.bin` back over its `.txt` (the names come from the
 `.txt`, as the `.bin` has none). `test_bin_tables` reads each of the 73
 tables back, as a loader then reads it, and compares it with its `.txt`
-(2026-12-08: 952,740 cells of the columns game.exe's lists read, a repeated
-header column, which the `.txt` keeps, among them; 27,677 calcs and 1,510
-CubeMain inputs and outputs compiled and compared; the columns no list reads
-come from the `.txt` and aren't counted). They agree, but where game.exe's
+(2026-12-09: 952,200 cells of the columns game.exe's lists read, among them
+Armor's repeated `mindam` and `maxdam`, whose cells come from the `.txt`, not
+the `.bin`; 27,677 calcs, Missiles' `DmgCalc1` among them compared as its
+operand's row, and 1,510 CubeMain inputs and outputs compiled and compared;
+the columns no list reads come from the `.txt` and aren't counted; the
+counts are its last line, `ctest --test-dir build -R '^test_bin_tables$' -V`
+with the game data). They agree, but where game.exe's
 own parse made something else of the `.txt`, which is what the game then
 uses, and d2d too, reading the `.bin` (with `--txt`, the `.txt`'s):
 

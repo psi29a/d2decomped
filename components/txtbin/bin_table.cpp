@@ -39,9 +39,14 @@ std::uint32_t field(std::span<const std::byte> record, std::size_t offset, std::
 
 // A string field of at most `size` bytes at `offset`, up to its NUL.
 std::string text_field(std::span<const std::byte> record, std::size_t offset, std::size_t size) {
-    if (offset >= record.size()) throw std::runtime_error("a column past its record");
+    if (offset + size > record.size()) throw std::runtime_error("a column past its record");
     const auto* text = reinterpret_cast<const char*>(record.data() + offset);
-    return std::string(text, strnlen(text, std::min(size, record.size() - offset)));
+    return std::string(text, strnlen(text, size));
+}
+
+std::span<const std::byte> window(std::span<const std::byte> record, std::size_t offset, std::size_t size) {
+    if (offset + size > record.size()) throw std::runtime_error("a column past its record");
+    return record.subspan(offset, size);
 }
 
 // A four-character code as the .txt spells it: the parser pads with spaces (FUN_006bd780's class 2).
@@ -219,8 +224,8 @@ std::string function_cell(const Column& column, std::span<const std::byte> recor
         if (txt && (same_key(*txt, text) || (txt->empty() && kind == 0 && row == 0))) return std::string(*txt);
         return text;
     }
-    if (link == "fn:669080") return cube_input_text(record.subspan(0x14 + 8u * slot, 8), keys);
-    if (link == "fn:6690b0") return cube_output_text(record.subspan(0x4c + 0x54u * slot, 0x54), keys);
+    if (link == "fn:669080") return cube_input_text(window(record, 0x14 + 8u * slot, 8), keys);
+    if (link == "fn:6690b0") return cube_output_text(window(record, 0x4c + 0x54u * slot, 0x54), keys);
     return {};
 }
 
@@ -329,6 +334,7 @@ txt::Table as_written(std::span<const std::byte> txt, std::string file) {
     bool first = true;
     while (!rest.empty()) {
         const auto newline = rest.find('\n');
+        if (newline == rest.npos && !first) break;        // a last row without its CRLF isn't counted (excel.md "The splitter")
         auto line = rest.substr(0, newline);
         rest = newline == rest.npos ? std::string_view{} : rest.substr(newline + 1);
         if (!line.empty() && line.back() == '\r') line.remove_suffix(1);
@@ -371,16 +377,16 @@ namespace {
 
 std::string excel(std::string_view name, std::string_view kind) { return std::string(R"(data\global\excel\)") + std::string(name) + "." + std::string(kind); }
 
-// A code key's column in a table's list, when its records keep the code (type 0xa: FUN_006bd780 writes
-// the four characters at its offset).
-const Column* stored_code(std::string_view table, std::string_view key) {
+// A key's column in a table's list, when its records keep the key: a code (type 0xa, the four
+// characters) or a string (type 1, UniqueItems' index).
+const Column* stored_key(std::string_view table, std::string_view key) {
     const Table* spec = find(table);
     if (!spec) return nullptr;
-    const auto found = std::ranges::find_if(spec->columns, [&](const Column& column) { return same_name(column.name, key) && column.type == 0xa; });
+    const auto found = std::ranges::find_if(spec->columns, [&](const Column& column) { return same_name(column.name, key) && (column.type == 0xa || column.type == 0x1); });
     return found == spec->columns.end() ? nullptr : &*found;
 }
 
-// An owner's keys in game.exe's row order ("items" counts through weapons, armor and misc): a code its
+// An owner's keys in game.exe's row order ("items" counts through weapons, armor and misc): a key its
 // .bin keeps from there, as the game loads it, else from the .txt.
 std::vector<std::string> owner_rows(const ReadFile& file, std::string_view owner) {
     const auto colon = owner.find(':');
@@ -388,13 +394,15 @@ std::vector<std::string> owner_rows(const ReadFile& file, std::string_view owner
     std::vector<std::string> rows;
     const std::vector<std::string_view> files = table == "items" ? std::vector<std::string_view>{ "weapons", "armor", "misc" } : std::vector<std::string_view>{ table };
     for (const auto name : files) {
-        if (const Column* code = stored_code(name, key))
+        if (const Column* stored = stored_key(name, key))
             if (const auto bin = file(excel(name, "bin")); bin && bin->size() >= 4) {
                 const Table* spec = find(name);
                 const std::uint32_t count = field(*bin, 0, 4);
                 if ((bin->size() - 4) / spec->record >= count) {
-                    for (std::uint32_t row = 0; row < count; ++row)
-                        rows.push_back(code_text(field(std::span<const std::byte>(*bin).subspan(4 + std::size_t(row) * spec->record, spec->record), code->offset, 4)));
+                    for (std::uint32_t row = 0; row < count; ++row) {
+                        const auto record = std::span<const std::byte>(*bin).subspan(4 + std::size_t(row) * spec->record, spec->record);
+                        rows.push_back(stored->type == 0xa ? code_text(field(record, stored->offset, 4)) : text_field(record, stored->offset, stored->size));
+                    }
                     continue;
                 }
             }

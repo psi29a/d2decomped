@@ -56,6 +56,19 @@ int main() try {
     assert(missile.code.size() == 3);
     assert(missile.code[0].opcode == Calc::Operand && missile.code[0].operand1 == 2);
     assert(missile.code[1].opcode == Calc::Const && missile.code[1].operand1 == 0);
+
+    // DmgCalc1, decoded as the loader decodes it (misscalc's names on both sides): one operand, its row,
+    // whichever width holds it (gamedata_load.cpp).
+    d2d::rules::CalcNames by_misscalc;
+    by_misscalc.operands = names.miss_operands;
+    by_misscalc.miss_operands = names.miss_operands;
+    const auto operand_of = [&](const char* text) {
+        const auto decoded = d2d::rules::compile_calc(text, by_misscalc);
+        return decoded.code.size() == 1 && decoded.code[0].opcode == Calc::Operand ? decoded.code[0].operand1 : -1;
+    };
+    assert(operand_of("#m0401") == 1);
+    assert(operand_of("#m050100") == 1);                  // the same row as a word
+    assert(operand_of("#m0402") == 2);
     std::puts("OK: a calc's bytes decode as the VM reads them");
     return 0;
 } catch (const std::exception& error) {
