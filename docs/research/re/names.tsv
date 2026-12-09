@@ -2365,6 +2365,7 @@ address	name	evidence
 00610610	block_zero_and_store	Fastcall (ECX object, one stack dword, ret 4): zeroes dwords +0x4..+0x14, stores the stack value at +0x18, returns the object pointer. No caller found (measured 2026-12-05)
 00610630	um_entry_node_ctor	ECX this and three stack words (ret 0xc): FUN_00413020 (storm_mem_alloc) takes the size w1+0x1c, the string at 0x74362c which reads .?AUmMappingEntryPointNode, -2 and w2|8; the six dwords at +0x4..+0x18 are zeroed on a non-null answer; FUN_0060e890 (stpl_list_link_node_2) links it when w0 is not 0 (unnamed-frontier.md)
 00610780	stpl_records_delete_flagged	ECX pointer, flags in the one stack word (ret 4): FUN_0060f950 (the record-array unlinker) runs on the pointer, then FUN_00412650 takes the pointer, the string at 0x6cc824 which reads delete, -1 and 0 when flags bit 0 is set and the pointer is not null; the pointer comes back in EAX (unnamed-frontier.md)
+006107b0	stpl_records_head_clear	ECX object, no stack word: FUN_0060f950 (the record-array unlinker) runs on the object, then the dwords at +0x0, +0x4 and +0x8 are zeroed and EAX comes back 0 on a bare RET; XrefsTo lists no reference (unnamed-frontier.md)
 00610b30	stpl_list_ctor_b	(From its calls:) FUN_0060ecb0, FUN_006100b0. Only caller d2d_ignorelist_ctor (unnamed-frontier.md)
 00610be0	stpl_hash_insert	FUN_00610840 grow check, virtual +4 node, linked last, +0 hash, +0x14 key
 00610ca0	stpl_hash_grow_check	mask <= 0x3fe; chain count at +0x10 (-3); > 0xd -> FUN_006108d0
