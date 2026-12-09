@@ -11,7 +11,7 @@ Run: cd tools/emu && .venv/bin/python slist_unlink_copy.py --exe /path/to/game.e
 
 `FUNCS` holds one row per traced copy of this body, so a further copy joins with
 one more row. `FUN_00426c10` (0x426c10..0x426c51, 66 bytes) and `FUN_0045bb70`
-(0x45bb70..0x45bbd1, 66 bytes) are those twins: their 27 instructions match
+(0x45bb70..0x45bbb1, 66 bytes) are those twins: their 27 instructions match
 `FUN_0041eb60`'s with the jump targets taken relative to each function's own start
 (the disassemblies compared 2026-12-05 and 2026-12-06), so the same cases and the
 same mutants run on them.
