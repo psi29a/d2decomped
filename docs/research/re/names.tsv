@@ -2379,6 +2379,7 @@ address	name	evidence
 00610f90	ignorelist_add_name	FUN_00610d60, file line '!' + name
 00611200	ignorelist_ctor	sets IgnoreList::vftable, reads "Persistent Ignore" (chat-ignorelist.md)
 00611560	ignorelist_get	lazy IgnoreList getter: DAT_0096bc20, SMemAlloc(0x188, Chat/Ignorelist.cpp, 0x48) (chat-ignorelist.md)
+006115f0	stub_6115f0	One byte, RET: returns with the registers and the stack as it found them. Only caller FUN_0044b400 (unnamed-frontier.md)
 00611760	code4_pad_a	Copies a code of up to 4 characters into EAX, padding with spaces. Only caller FUN_006119f0 (unnamed-frontier.md)
 006117d0	table_96bcac_get	The dword 0x96bcac[n] below the count 0x96bcb4, else 0. Callers FUN_00664860, FUN_00664930 (unnamed-frontier.md)
 006118b0	datatbls_append_buffer	ECX &buffer, EDX &size, stack &capacity, source, n: grows by 0x400 (realloc FUN_0040b4b0, line 0x292) while size + n >= capacity, 0 at 0x7fffffff; copies, returns the old size; verified by datatbls_finish.py
