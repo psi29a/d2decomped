@@ -1137,6 +1137,7 @@ address	name	evidence
 004dfa40	sample_busy	Fastcall: FUN_00515740 for a sample with a buffer, else 0. Only caller FUN_004b95c0 (unnamed-frontier.md)
 004dfa60	samples_free_all	With samples allocated (DAT_007c8c78): FUN_004df800, each of the 16 slots 0x7c8a78.. freed (FUN_005160d0) and cleared. Callers FUN_004dfaa0, FUN_004e0000, FUN_004e0050 (unnamed-frontier.md)
 004dfb50	sample_slot_pick	The 16 slots at 0x7c8a78: a free one (no sound, the key, FUN_00515710 0), else the lowest-ranked sound's slot by FUN_004b9da0 when the new sound ranks above it; stream_samples_left saved on the bumped sound, then sample_stop (unit-sounds.md). Only caller FUN_004e01b0 (unnamed-frontier.md)
+004e0690	set_72ae24	thiscall, no argument on the stack: [DAT_0x72ae24] = ECX then ret. No frame, so EBP is untouched and EAX keeps what the caller had. Callers FUN_0047cef0 at 0x47cf17 (stores that word plus one), 0x47cf28 (stores 0) and 0x47cf3c (stores 1); then FUN_0049d570 with ECX = 1 or 0. The meaning of DAT_0x72ae24 was not traced here (set-72ae24.md). Verified with tools/emu/set_72ae24.py
 004e06a0	pe_image_free	ECX record: unmaps the image of a module record (from the disassembly; hooked in warden_client.py, never run)
 004e0700	pe_image_export_by_ordinal	ECX record, stack ordinal: export address, 0 when out of range (from the disassembly; hooked in warden_client.py, never run)
 004e0730	pe_image_load	ECX record, stack image, size: maps an in-memory PE (hooked in warden_client.py, never run)
