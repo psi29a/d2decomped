@@ -451,11 +451,15 @@ auto ClientSession::walk(const Mouse& mouse, bool over_ui, Audio& audio, std::ui
         skillbar.extra.clear();
         for (const auto& [id, value] : view.boost) if (id == d2d::d2s::kAllSkills) skillbar.extra.push_back({ .stat = d2d::d2s::kAllSkills, .value = value });
         // The NPC the client's talking with (it stands meanwhile), when that changes:
-        // an item panel keeps the talk till it shuts (FUN_004b3fe0).
-        if (const int talk = npc_menu.npc >= 0 ? npc_menu.npc : speech.npc >= 0 ? speech.npc : use_item.open() ? use_item.npc : store.npc; talk != talking_sent) {
-            net.send(cmd::Chat{ talk });
-            talking_sent = talk;
-        }
+        // an item panel keeps the talk till it shuts (FUN_004b3fe0). Asked again once
+        // the frame's windows opened, so a menu shut before the next frame is told too.
+        const auto report_talk = [&] {
+            if (const int talk = npc_menu.npc >= 0 ? npc_menu.npc : speech.npc >= 0 ? speech.npc : use_item.open() ? use_item.npc : store.npc; talk != talking_sent) {
+                net.send(cmd::Chat{ talk });
+                talking_sent = talk;
+            }
+        };
+        report_talk();
         // A joined game, as game.exe's client: 0x2f opens a talk, 0x30 shuts
         // it (the host's quests' "talk closed", FUN_00543d50). Checked every
         // frame, so a talk opened before the host's NPC is known opens once it is.
@@ -558,11 +562,21 @@ auto ClientSession::walk(const Mouse& mouse, bool over_ui, Audio& audio, std::ui
             for (const auto& event : said)
                 if (std::holds_alternative<ev::MusicCue>(event)) handle(event, audio, frame_ms);
             const auto opens = std::ranges::find_if(said, [](const Event& event) { return std::holds_alternative<ev::OpenUI>(event); });
-            if (opens == said.end() || !focus_free()) continue;
+            if (opens == said.end()) continue;
+            if (!focus_free()) {
+                // A talk whose menu never shows ends at once: off the NPC's talkers.
+                if (std::get<ev::OpenUI>(*opens).kind == ev::OpenUI::talk) {
+                    const auto seat = std::ranges::find(coop, other->id, &CoopPlayer::id);
+                    if (seat != coop.end()) seat->orders.emplace_back(cmd::Chat{ -1 });
+                    else if (other->id == hero.id) lead_orders.emplace_back(cmd::Chat{ -1 });
+                }
+                continue;
+            }
             take_focus(other->id);
             handle(*opens, audio, frame_ms);
             break;
         }
+        report_talk();
         if (net_game) net_quests(frame_ms);
     }
 

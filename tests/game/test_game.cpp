@@ -1151,7 +1151,13 @@ int main(int argc, char** argv) try {
         assert(!pair.npc_states[std::size_t(walkers[2])].brain.listed);
         pair.drop_talker(second.id);                                     // leaving: off every list
         assert(pair.npc_talkers.size() == 1 && pair.npc_talkers.begin()->second.has(pair.lead().id));
-        std::printf("OK: two players talking to two NPCs make both stand; another level's talkers don't\n");
+        // A talk started that the client never showed (no Chat{npc}: a partner's
+        // window the screen couldn't take) ends with its Chat{-1}; the other's stays.
+        const bool started = pair.npc_talkers[{ town, walkers[1] }].add(second.id, {}) == d2d::rules::Join::added;
+        assert(started && second.talking[0] < 0);
+        pair.tick(std::vector<Order>{ Order{ second.id, cmd::Chat{ -1 } } }, 31 * kTickMs, 30 * kTickMs);
+        assert(pair.npc_talkers.size() == 1 && pair.npc_talkers.begin()->second.has(pair.lead().id));
+        std::printf("OK: two players talking to two NPCs make both stand; another level's talkers don't; unshown talks and trips end\n");
     }
     {   // gold find (FUN_005589a0): the coins times (100 + stat 79) / 100
         auto seed = world.fight.spawning.game;

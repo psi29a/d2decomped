@@ -497,12 +497,17 @@ auto World::deal(const Command& command, std::uint32_t now_ms) -> bool {
             // The talker list: the old talk's end (FUN_00572f20, C->S 0x30), the
             // new one's chat (FUN_00572e60, C->S 0x2f). A talk the client opened
             // with no talk start here (a speech, an item panel) joins first: d2d's
-            // call, so the NPC stands for it as before.
-            if (actor->talking[0] >= 0 && actor->talking[0] != chat->npc) {
-                if (const auto talkers = npc_talkers.find({ level->id, actor->talking[0] }); talkers != npc_talkers.end()) {
+            // call, so the NPC stands for it as before. The end goes to every NPC
+            // here the player's listed on but the new chat's: game.exe's client
+            // shows each talk it starts, d2d's may not (a partner's window the
+            // screen can't take, a menu shut before its first report).
+            for (auto talkers = npc_talkers.begin(); talkers != npc_talkers.end();) {
+                const auto& [level_id, npc] = talkers->first;
+                if (level_id == level->id && npc != chat->npc && talkers->second.has(actor->id)) {
                     static_cast<void>(talkers->second.end(actor->id));   // its gamble list was settled at CloseTrade
-                    if (talkers->second.talkers.empty()) npc_talkers.erase(talkers);
+                    if (talkers->second.talkers.empty()) { talkers = npc_talkers.erase(talkers); continue; }
                 }
+                ++talkers;
             }
             if (chat->npc >= 0) {
                 auto& talkers = npc_talkers[{ level->id, chat->npc }];
