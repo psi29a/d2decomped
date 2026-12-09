@@ -242,6 +242,43 @@ you 2 off and every 60 thinks after, and doesn't stray past 16 from
 home; talked to, it stands. Nothing on the server turns it: it faces you
 because it walked to you. (Read from the code; npcs.py has no player.)
 
+## The talker list
+
+The list behind monster data +0x30 (the visitor above reads it) is a chain
+of 12-byte nodes {talker, state, next}, the newest at the head (monsters.md
+has each function's registers). Run for real by `tools/emu/npc_talkers.py`
+on one stream of operations; `rules::NpcTalkers`
+(components/rules/ai/npc_talkers.hpp) replays it (test_npc_talkers).
+
+- **Join** (FUN_00572c10, from a talk's start, FUN_00548b00 case 1 through
+  FUN_00573020): no one is added while the talker is with a unit already
+  (FUN_00554d00: its +0x6c set and the unit at +100 found), to an NPC in
+  mode 0 or 0xc, or for a talker FUN_00535060 calls busy (exactly 1: an
+  interaction by FUN_00554100, FUN_0063c1e0 of its inventory, or player
+  data +0x4c, whose other non-zero values don't refuse). An NPC whose class
+  lacks MonStats' interact bit (FUN_00457490(class, 9)) answers 1 and adds
+  no one; Tristram's Cain (class 0x92) adds no one once a1q4's +0x93 is
+  set (FUN_00594610); a talker listed already answers 1. Else {talker,
+  state 0} goes on the head, then the hire list's roll (FUN_00576770), the
+  quest hook FUN_00543d10 and the NPC's info message (0x27).
+- **Chat** (FUN_00572e60, C->S 0x2f through FUN_0054b930): the talker's
+  node goes from state 0 to 1.
+- **End** (FUN_00572f20, C->S 0x30 through FUN_0054b9f0): after the quests'
+  "talk closed" (FUN_00543d50), the talker's first node in state 1 or more
+  is unlinked and its interaction reset (FUN_00554190, when FUN_00554100
+  calls it one); with the list then empty the vendor's gamble list for
+  that player goes (FUN_00537190, store.md "Gambling"). A node in state 0
+  is unlinked and reset, no gamble list touched.
+- **Gone** (FUN_00573180, from the quests that take an NPC away: Anya's
+  return FUN_005890b0, Nihlathak's leave FUN_00589340 / FUN_005893e0,
+  Jerhyn's move FUN_0059ef70 / FUN_0059f0c0, Tristram's Cain
+  FUN_005928c0, which queues FUN_00592880 instead while FUN_00572dc0 says
+  anyone's listed): every talker told (FUN_0053d6d0, DL 0x62) and reset
+  (with the flag byte 0; set, only one whose interaction FUN_00554100
+  names this NPC), the list emptied.
+- FUN_00579130 resets a talker, then unlinks its node (FUN_00572e00);
+  what its callers FUN_005350f0 / FUN_005351c0 are isn't traced.
+
 ## Checked
 
 `tools/emu/npcs.py <seed>` runs game.exe's FUN_005e7130 on the camp's

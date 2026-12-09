@@ -6,6 +6,7 @@
 add_library(rules STATIC
     # One a line, in name order: a new file goes where it sorts.
     ai/merc.cpp
+    ai/npc_talkers.cpp
     ai/pets.cpp
     ai/shadows.cpp
     ai/thinks.cpp
