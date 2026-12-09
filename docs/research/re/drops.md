@@ -131,6 +131,41 @@ starts from the seed as the monster's life left it. Find Item
 left the corpse's seed. A monster's unit seed is a step of the game seed
 (`game+0xd0`) when it is made (FUN_00555230 → FUN_00552df0: {low, 666}).
 
+Past the ring and drop-count housekeeping, DT's start also branches on the
+dying unit's own MonStats class (`piVar1[1]`, bound by the table at
+`[0x744304]+0xa78`, stride 0x1a8, count `+0xa80`): class 0xd4 (212) rolls
+an inline burst effect (`FUN_0056ecb0`, then `FUN_0057e090` with param
+`0x581`); class 0x1b9 (441 — the same id monster-ai.md's BaseId note ties
+to `siegebeast1`) calls **FUN_005a6eb0**; every other class falls to
+FUN_005a6df0 (a sweep of the unit's room for other type-0 units, not read
+here). Both FUN_005a6eb0 and FUN_005a6df0 take DT's start's own two
+arguments unchanged: the wrapper `param_2` and `piVar1` (the dying unit).
+
+**FUN_005a6eb0** (`stdcall(wrapper, dying_unit)`, `ret 8`): calls
+`FUN_00552fd0(wrapper, dying_unit)` (an already-cited unit resolver,
+monster-ai.md "FUN_00552fd0 tests that the searcher is unbound",
+stats.md "a source unit FUN_00552fd0") and stops (falls to the tail
+below) if it returns null, or if its class is out of the same MonStats
+table's bounds. Otherwise it resolves that unit's (x, y) the same way DT's
+start does elsewhere (type 2 or 3..5 reads the static path fields `+0xc` /
+`+0x10`; otherwise FUN_006488c0 / FUN_00648900), asks FUN_00620510 for its
+size (code `0x3c01`), and feeds the position and size to FUN_00620bb0 then
+FUN_0064e7b0 (act1-end.md: "finds the nearest free spot"). When that spot
+exists and the *dying* unit's own alignment is unchanged
+(FUN_006259b0 == 0, frontier-ring.md's alignment test), it requests a mode
+through FUN_005dead0 at that spot, using the resolved unit's MonStats row
+Sk1mode (`+0x180`) and Skill1 (`+0x170`) columns (act1-end.md's
+`FUN_005dead0(game, mon, mode, skill, tgt, 0, 0)` shape) with the dying
+unit and the wrapper as its own two leading arguments. On success it
+clears AI event 2 (`FUN_00540e60(2, 0)`, act1-end.md) and returns. Any
+failure along the way (no resolved unit, no free spot, the dying unit's
+alignment changed, or the mode request itself refused) instead calls the
+kill handler again, `FUN_0057ccb0(wrapper, 1)` (drops.md above: "A kill
+(FUN_0057ccb0) sets mode DT"). Read from
+`tools/ghidra/scripts/DecompileAt.java` and cross-checked against the raw
+disassembly at `005a6eb0`..`005a6fe3` (not run); not ported (Act 5 siege
+content). d2d: no counterpart.
+
 A barricade door's death also clears its object (FUN_0057ccb0, `__fastcall`,
 ECX a context pointer passed on to `FUN_005a4ef0` and not traced further
 here, EDX the dying unit, param_3 its spot, param_4 whether to drop):
