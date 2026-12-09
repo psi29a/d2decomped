@@ -2413,6 +2413,7 @@ address	name	evidence
 0061a1b0	room_level_id	stdcall (room): 0 for null, else FUN_0066bab0 of room +0x10 (*(*(r + 0x58) + 0x1d0), the level id) (drops.md "A room's level id")
 0061ad30	room_area_cell	stack room1/x/y: FUN_0066ceb0 with ECX room1 +0x10, EDX x, stack y; propagates EAX (cited-core.md)
 0061b530	call_61b4f0	FUN_0061b4f0(). Callers FUN_0061b6f0 and one more (unnamed-frontier.md)
+0061b540	call_61b4f0_b	The same seven bytes as FUN_0061b530: MOV EAX,ECX then JMP 0x0061b4f0, no frame at all, and the target takes no stack word (bare RET at 0x61b52c). Reached through the hook table slot 0x744398 and a computed call in d2d_room_tile_ref_dec (unnamed-frontier.md)
 0061b640	room_tile_ref_inc_if_zero	(rooms, level, …, room): the room entry (FUN_00642bb0, FUN_00642c30; a room from another level counts as none); an entry with count +0xe 0 gets FUN_0061b490. Only caller FUN_0061a070 (unnamed-frontier.md)
 0061b690	room_tile_ref_dec	As room_tile_ref_inc_if_zero: a nonzero count drops by one, then the hook 0x744398 and FUN_0061b5b0. Only caller FUN_0061a0c0 (unnamed-frontier.md)
 0061b7b0	room_entry_or_default	FUN_00642c30(arg, 0, 0), else FUN_0061b730(). Only caller FUN_0061a140 (unnamed-frontier.md)
