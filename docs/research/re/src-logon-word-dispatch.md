@@ -16,6 +16,7 @@ The **d2d** column is as in [game-frontier.md](game-frontier.md).
 |---|---|---|---|
 | `FUN_0051c320` | `logon_reply_word_pick` | 43 bytes, three callees. `FUN_00520b10` answers with the global `0x8822a4` and the answer lands in `[ECX]`. `FUN_0051a570` then gives the reply word, and `SUB EAX,0` / `SUB EAX,1` decide: the word 0 tail-jumps to `bnet_table_882128` with `CL = 0x3d`, the word 1 with `CL = 0x52`, and any other word answers 0 through `XOR EAX,EAX ; RET`. `XrefsTo 0x51c320` on 2026-12-09 lists one reference, the data word at `0x72fb04`, which is the slot `+0x64` of the API table at `0x72faa0` ([bnclient.md](bnclient.md) line 12). | not compared |
 | `FUN_0051c350` | `logon_word_send_pick` | 89 bytes, four callees, one stack word (`RET 0x4`). `FUN_0051a570` gives the reply word; the word 1 branch calls `FUN_00520c00` with `CL = 0x56` and then `FUN_005221f0`, whose `EAX` is the answer; the word 0 branch calls `FUN_00520c00` with `CL = 0x31` and then `FUN_0051a7d0` (the 0x31 CHANGEPASSWORD sender) and answers 1; any other word answers 0. `XrefsTo 0x51c350` on 2026-12-09 lists one reference, the data word at `0x72fb3c`, the slot `+0x9c` of the API table. | not compared |
+| `FUN_0051c3b0` | `logon_reply_word_2_pick` | 43 bytes, three callees: the sibling of `FUN_0051c320`. `FUN_00520b20` answers with the global `0x8822a0` and the answer lands in `[ECX]`; the reply word then picks `CL = 0x31` for the word 0 and `CL = 0x56` for the word 1 for `bnet_table_882128` by tail `JMP`, and any other word answers 0. The two indices are the pair `logon_word_send_pick` clears. `XrefsTo 0x51c3b0` on 2026-12-09 lists one reference, the data word at `0x72fb40`, the slot `+0xa0` of the API table. | not compared |
 
 ## `FUN_0051c320` (`logon_reply_word_pick`)
 
@@ -105,3 +106,57 @@ registers, the argument word and the return words), the seven registers and the
 twelve reply words; the 43 mutants cover the four call records, the two indices
 and the `ECX` they run with, the three answers, the registers, the object and
 scratch buffers, the stack windows and the `ESP`.
+
+## `FUN_0051c3b0` (`logon_reply_word_2_pick`)
+
+The second pick of the pair has the same shape as `FUN_0051c320`, with its own
+global and its own two indices:
+
+```
+0051c3b0  PUSH ESI
+0051c3b1  MOV ESI,ECX
+0051c3b3  CALL 0x00520b20     ; MOV EAX,[0x8822a0] ; RET
+0051c3b8  MOV dword ptr [ESI],EAX
+0051c3ba  CALL 0x0051a570     ; logon_reply_word_2_get
+0051c3bf  SUB EAX,0x0
+0051c3c2  POP ESI
+0051c3c3  JZ 0x0051c3d4
+0051c3c5  SUB EAX,0x1
+0051c3c8  JZ 0x0051c3cd
+0051c3ca  XOR EAX,EAX ; RET
+0051c3cd  MOV CL,0x56 ; JMP 0x00520bf0
+0051c3d4  MOV CL,0x31 ; JMP 0x00520bf0
+```
+
+| Reply word | `CL` | Answer |
+| --- | --- | --- |
+| 0 | `0x31` | the word `bnet_table_882128` reads |
+| 1 | `0x56` | the word `bnet_table_882128` reads |
+| other | nothing | 0 (`XOR EAX,EAX ; RET`) |
+
+`FUN_00520b20` is six bytes, `MOV EAX,[0x8822a0] ; RET`, with no names.tsv row;
+the first pick reads `0x8822a4` instead. `bnet_table_882128` is
+`MOVZX EAX,CL` then `MOV EAX,[EAX*4 + 0x882128]`
+([bnclient.md](bnclient.md) line 161), and the two indices `0x31` and `0x56` are
+the pair `logon_word_send_pick` above clears through `FUN_00520c00`, so the same
+two ids drive both halves. `XrefsTo 0x51c3b0` on 2026-12-09 lists one reference,
+the data word at `0x72fb40`, the slot `+0xa0` of the Bnclient API table, which
+puts it next to the `+0x9c` slot of the send pick.
+
+The oracle is `tools/emu/logon_reply_word_2_pick.py`, with the three callees
+hooked:
+
+```
+cd tools/emu
+.venv/bin/python logon_reply_word_2_pick.py --exe "$D2_GAME_EXE" --count 300 --mutation-check
+.venv/bin/python logon_reply_word_2_pick.py --exe "$D2_GAME_EXE" --count 1 --mutation-check
+```
+
+The observables are the calls the hooks saw (address, return word, `ESP` delta
+from the entry, `ECX`), the object `ECX` points at, four object buffers and a
+scratch buffer that stay put, the 0x40 bytes below and at the entry `ESP`, the
+seven registers and the `ESP` the tail `JMP` leaves — which ends the run at
+`emu.RET_MAGIC` the way a `RET` would. The 12 fixed cases walk twelve reply
+words; the 39 mutants cover the three call records, the two indices and the `ECX`
+they run with, the answers, the registers, the object and scratch buffers, the
+stack windows and the `ESP`.
