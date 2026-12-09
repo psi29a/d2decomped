@@ -59,7 +59,7 @@ is `DAT_007a2858 + 0x110` with no halving, so `DAT_0071146c` is not read and
     CMP dword ptr [0x7a5238],0; MOV ECX,0x1432; JZ other
     MOV ECX,0x5578
     other:
-    PUSH 0; CALL 0x524a30; MOV ECX,[0x7a2858]; ADD ECX,0x1c4; PUSH ECX; PUSH EAX
+    PUSH 0; CALL 0x524a30; MOV ECX,[0x7a2858]; PUSH EAX; ADD ECX,0x1c4; PUSH ECX
     MOV EAX,[0x71146c]; CDQ; SUB EAX,EDX; MOV EDI,0xcd; SUB EDI,[0x7a285c]
     MOV ECX,EAX; SAR ECX,1; SUB ECX,0x84; MOV EDX,EDI; CALL 0x4a7080
     POP EDI; MOV ECX,ESI; POP ESI; JMP 0x502ef0          set_font(the old font)
