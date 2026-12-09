@@ -102,7 +102,7 @@ int main() try {
             auto states = npc_start(open);
             states[flavie].filed = true;
             states[flavie].wait_until = 1000;
-            npc_patrol(data, open, states, { -1, -1, -1 }, 1000, 0.04f, {}, {}, false, about);
+            npc_patrol(data, open, states, {}, 1000, 0.04f, {}, {}, false, about);
             return std::move(states[flavie]);   // the rest of the states are dropped
         };
         const auto both = think(monsters);

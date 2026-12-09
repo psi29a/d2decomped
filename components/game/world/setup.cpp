@@ -415,6 +415,19 @@ auto World::join(const Character& entering, bool own_screen) -> Player& {
 // A player leaves: their character saved (save's message, "" written),
 // gone from the game. The first player's place goes to the next player
 // (their state moves into slot [0]). The last player can't leave this way.
+// A talker's node goes as it leaves the level or the game (d2d's call: game.exe's
+// FUN_00579130 resets a talker, then unlinks it through FUN_00572e00; its callers
+// FUN_005350f0 / FUN_005351c0 aren't traced). An emptied list goes with it.
+// ponytail: an NPC a quest takes away (Anya home FUN_005890b0, Nihlathak
+// FUN_005893e0, Jerhyn FUN_0059ef70 / FUN_0059f0c0) keeps its list here, where
+// game.exe clears it and resets each talker (FUN_00573180 with DL 0x62), and
+// Tristram's Cain goes without waiting for his talkers (FUN_005928c0 queues
+// FUN_00592880 while FUN_00572dc0 says one's listed).
+void World::drop_talker(int player_id) {
+    for (auto& [npc, list] : npc_talkers) list.remove(player_id);
+    std::erase_if(npc_talkers, [](const auto& entry) { return entry.second.talkers.empty(); });
+}
+
 auto World::leave(int id) -> std::string {
         const auto found = std::ranges::find(players, id, [](const auto& player) { return player->id; });
         if (found == players.end()) return "no such player";
@@ -428,6 +441,7 @@ auto World::leave(int id) -> std::string {
         // player's node toward them goes (FUN_0055b1e0), then their own.
         party_remove(**found);
         quests_left(id);   // the quest records' leave hooks (+0xc8)
+        drop_talker(id);
         each_player_anywhere([&](Player& other) { other.relations.remove(other.id, id); });
         (*found)->relations = {};
         if (found == players.begin()) {
@@ -461,6 +475,7 @@ auto World::enter(const Character& entering) -> void {
         take_character(entering);
         stocks.clear();
         kept_gambles.clear();
+        npc_talkers.clear();
         for (auto& list : hire_lists) list.clear();
         // A game starts in the town of the save's act (its difficulty byte:
         // 0x80 and the act in the low bits); the camp when that isn't built.

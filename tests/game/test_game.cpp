@@ -32,6 +32,7 @@
 #include <monsters.hpp>
 #include <montypes.hpp>
 #include <npc.hpp>
+#include <npc_talkers.hpp>
 #include <object_ids.hpp>
 #include <protocol.hpp>
 #include <quests.hpp>
@@ -1080,8 +1081,9 @@ int main(int argc, char** argv) try {
         std::printf("OK: leaving town restocks the vendors; each talk with Gheed rolls a new list\n");
     }
     {   // FUN_00572f20 frees the closer's gamble list (FUN_00537190) only when
-        // the vendor's talk list is then empty: while another player still
-        // talks to Gheed, the list stays and comes back at the next talk.
+        // the vendor's talker list is then empty: while another player is still
+        // on Gheed's list (rules::NpcTalkers), the list stays and comes back at
+        // the next talk.
         World gamblers(&*data, -1, -1);
         gamblers.enter(character);
         const auto& npcs = gamblers.level->npcs;
@@ -1095,14 +1097,24 @@ int main(int argc, char** argv) try {
             gamblers.apply(d2d::game::cmd::CloseTrade{}, 27 * kTickMs);
             return out;
         };
-        talker.talking = { gheed, -1, -1 };
+        const auto talk_to_gheed = [&](bool joins) {
+            auto& talkers = gamblers.npc_talkers[{ gamblers.level->id, gheed }];
+            if (joins) {
+                const bool joined = talkers.add(talker.id, {}) == d2d::rules::Join::added && talkers.mark(talker.id);
+                assert(joined);
+            } else {
+                const bool ended = talkers.end(talker.id).reset;
+                assert(ended);
+            }
+        };
+        talk_to_gheed(true);
         const auto kept = gamble_list();
         assert(!kept.empty() && gamble_list() == kept);
-        talker.talking = { -1, -1, -1 };
+        talk_to_gheed(false);
         assert(gamble_list() == kept);                                   // the kept list once more, freed at this close
         assert(gamble_list() != kept);
         // With split levels the last two leaving one by one (go_alone) free it too.
-        talker.talking = { gheed, -1, -1 };
+        talk_to_gheed(true);
         const auto split_kept = gamble_list();
         assert(gamble_list() == split_kept && !gamblers.kept_gambles.empty());
         const Level* gamble_town = gamblers.level;
@@ -1115,6 +1127,31 @@ int main(int argc, char** argv) try {
         }
         assert(gamblers.kept_gambles.empty());
         std::printf("OK: a gamble list outlasts its talk while another player talks to Gheed\n");
+    }
+    {   // Each NPC heeds its own talkers (monster data +0x30, rules::NpcTalkers; the
+        // visitor's FUN_00572dc0): two players talking to two NPCs make both stand
+        // (FUN_00548b00's hold, AI control +0x14 = 40), and a list kept for another
+        // level lists no one here.
+        World pair(&*data, -1, -1);
+        pair.enter(character);
+        const auto& second = pair.add_player();
+        std::vector<int> walkers;
+        for (std::size_t i = 0; i < pair.level->npcs.size() && walkers.size() < 3; ++i)
+            if (const auto& npc = pair.level->npcs[i]; npc.town_ai != TownAi::none && !npc.path.empty()) walkers.push_back(int(i));
+        assert(walkers.size() == 3);
+        const int town = pair.level->id;
+        const bool joined = pair.npc_talkers[{ town, walkers[0] }].add(pair.lead().id, {}) == d2d::rules::Join::added
+            && pair.npc_talkers[{ town, walkers[1] }].add(second.id, {}) == d2d::rules::Join::added
+            && pair.npc_talkers[{ town + 1, walkers[2] }].add(second.id, {}) == d2d::rules::Join::added;
+        assert(joined);
+        pair.tick({}, 30 * kTickMs, 29 * kTickMs);
+        const auto& first_npc = pair.npc_states[std::size_t(walkers[0])].brain;
+        const auto& second_npc = pair.npc_states[std::size_t(walkers[1])].brain;
+        assert(first_npc.listed && second_npc.listed && first_npc.held == 40 && second_npc.held == 40);
+        assert(!pair.npc_states[std::size_t(walkers[2])].brain.listed);
+        pair.drop_talker(second.id);                                     // leaving: off every list
+        assert(pair.npc_talkers.size() == 1 && pair.npc_talkers.begin()->second.has(pair.lead().id));
+        std::printf("OK: two players talking to two NPCs make both stand; another level's talkers don't\n");
     }
     {   // gold find (FUN_005589a0): the coins times (100 + stat 79) / 100
         auto seed = world.fight.spawning.game;

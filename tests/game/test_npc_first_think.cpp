@@ -34,12 +34,12 @@ int main() try {
     auto states = npc_start(level);
     assert(!states[0].filed && states[0].wait_until == 0);
 
-    npc_patrol(game_data, level, states, { -1, -1, -1 }, kStart, 0.04f);
+    npc_patrol(game_data, level, states, {}, kStart, 0.04f);
     assert(states[0].filed && states[0].wait_until == kStart + 2 * kFrameMs);   // filed, not thought
     assert(level.npcs[0].seed.low == seed);
-    npc_patrol(game_data, level, states, { -1, -1, -1 }, kStart + kFrameMs, 0.04f);
+    npc_patrol(game_data, level, states, {}, kStart + kFrameMs, 0.04f);
     assert(level.npcs[0].seed.low == seed);                                       // a frame on: still waiting
-    npc_patrol(game_data, level, states, { -1, -1, -1 }, kStart + 2 * kFrameMs, 0.04f);
+    npc_patrol(game_data, level, states, {}, kStart + 2 * kFrameMs, 0.04f);
     assert(level.npcs[0].seed.low != seed);                                       // 2 frames on: the think
     assert(states[0].wait_until == kStart + 2 * kFrameMs + 30 * kFrameMs);       // its stand 30
 
@@ -49,9 +49,9 @@ int main() try {
     level.npcs.push_back(std::move(vendor));
     states.push_back(npc_start(level)[1]);
     file_first_think(states[1], kStart);
-    npc_patrol(game_data, level, states, { -1, -1, -1 }, kStart + kFrameMs, 0.04f);
+    npc_patrol(game_data, level, states, {}, kStart + kFrameMs, 0.04f);
     assert(states[1].wait_until == kStart + 2 * kFrameMs && level.npcs[1].seed.low == seed);
-    npc_patrol(game_data, level, states, { -1, -1, -1 }, kStart + 2 * kFrameMs, 0.04f);
+    npc_patrol(game_data, level, states, {}, kStart + 2 * kFrameMs, 0.04f);
     assert(level.npcs[1].seed.low != seed);                                       // 2 frames after its room came up
     return 0;
 } catch (const std::exception& error) {

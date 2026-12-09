@@ -648,7 +648,7 @@ void file_first_think(UnitState& state, std::uint32_t now_ms) {
 // 0x219..0x21b, within 7 of the local player (FUN_00641530: rules::unit_distance): rand(100) < 10 on its
 // client unit seed (+0x20) aims it at the player (FUN_00649ef0, last argument 0 -> FUN_006485f0: turn_to);
 // FUN_00648640 turns it a step a frame (turn_frame).
-void npc_patrol(const GameData& game_data, const Level& level, std::vector<UnitState>& npcs, std::array<int, 3> busy,
+void npc_patrol(const GameData& game_data, const Level& level, std::vector<UnitState>& npcs, std::span<const NpcHeed> talk,
                 std::uint32_t now_ms, float /* elapsed: a call is a frame */, const Crowd& crowd, std::span<const UnitState* const> visitors, bool guard_aside,
                 std::span<const Monster> monsters, const UnitState* viewer, std::vector<NpcShot>* shots, std::uint32_t* linger_walks, NpcQuest* quest) {
     constexpr std::uint32_t kFrameMs = 40;
@@ -673,7 +673,8 @@ void npc_patrol(const GameData& game_data, const Level& level, std::vector<UnitS
         if (!state.filed) file_first_think(state, now_ms);
         // A talk starting (FUN_00548b00): its path stopped, AI control +0x14
         // = 40, the think next frame.
-        const bool listed = std::ranges::find(busy, int(i)) != busy.end();
+        const NpcHeed heard = i < talk.size() ? talk[i] : NpcHeed{};
+        const bool listed = heard.listed;
         if (listed && !state.brain.listed) {
             if (state.walking) { state.walking = false; state.path.clear(); state.mode_ms = now_ms; }
             state.brain.held = 40;
@@ -712,7 +713,7 @@ void npc_patrol(const GameData& game_data, const Level& level, std::vector<UnitS
             visitor.x = int(std::floor(player->x * 5)); visitor.y = int(std::floor(player->y * 5));
             visitor.distance = d2d::rules::npc_reach(x, y, visitor.x, visitor.y, 2);
             visitor.present = visitor.distance < 16;
-            visitor.talking = listed || (visitor.present && busy[0] >= 0);
+            visitor.talking = listed || (visitor.present && heard.visitor_busy);
         }
         // The palace guard (JarJar): aside as record 0xb's data+0x40 is 2 (rules::ArcaneQuest::guard_state).
         // Flavie (Navi): her search's flag word as set (under 4; town-npcs.md "Flavie"), the visitor busy as its talking above.
@@ -729,7 +730,7 @@ void npc_patrol(const GameData& game_data, const Level& level, std::vector<UnitS
         const bool navi_enemy = navi_target >= 0;
         const auto act = npc.town_ai == TownAi::jarjar ? d2d::rules::jarjar_think(state.brain, x, y, int(now_ms / kFrameMs), guard_aside, guard_aside, visitor)
                        : npc.town_ai == TownAi::vendor ? d2d::rules::vendor_think(npc.seed)
-                       : npc.town_ai == TownAi::navi   ? d2d::rules::navi_think(state.brain, npc.seed, listed, visitor, visitor.present && busy[0] >= 0,
+                       : npc.town_ai == TownAi::navi   ? d2d::rules::navi_think(state.brain, npc.seed, listed, visitor, visitor.present && heard.visitor_busy,
                                                                                 visitor.present && visitor.distance < 4, navi_enemy)
                                                        : d2d::rules::npc_think(state.brain, npc.seed, points, x, y, npc.hc_idx, npc.modes, 1, visitor, npc.town_ai == TownAi::towner, linger_walks,
                                                                                quest && quest->class_id == npc.hc_idx ? std::optional{ std::pair{ quest->x, quest->y } } : std::nullopt);

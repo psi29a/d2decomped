@@ -28,6 +28,7 @@
 #include <melee_reach.hpp>
 #include <monster_ids.hpp>
 #include <monsters.hpp>
+#include <npc_talkers.hpp>
 #include <object_ids.hpp>
 #include <player_relations.hpp>
 #include <points.hpp>
@@ -810,11 +811,20 @@ auto World::tick_level(std::span<const Order> orders, std::uint32_t now_ms, std:
                             constexpr int kRespec = d2d::rules::kRespecQuest;
                             if (quest::bit(quest_bits, d2d::rules::DenQuest::kQuest, 0) && !quest::bit(quest_bits, kRespec, 1) && !quest::bit(quest_bits, kRespec, 0)) { d2d::rules::quest::set(quest_bits, kRespec, 13); d2d::rules::quest::set(quest_bits, kRespec, 1); }
                         }
+                        // The talk's start lists the player among the NPC's talkers (FUN_00548b00
+                        // case 1 -> FUN_00573020 -> FUN_00572c10): not while it's with another
+                        // NPC (FUN_00554d00) or the NPC is dying (mode 0 / 0xc).
+                        // ponytail: FUN_00535060's busy (an interaction, FUN_0063c1e0 of the
+                        // inventory, player data +0x4c) and Tristram Cain's a1q4 +0x93
+                        // (FUN_00594610) aren't asked: no talker is refused for them.
+                        const d2d::rules::TalkGate gate{ .interacting = actor->talking[0] >= 0 && actor->talking[0] != actor->interact_npc,
+                                                         .dying = state.mode == "DT" || state.mode == "DD" };
+                        const auto joined = npc_talkers[{ level->id, actor->interact_npc }].add(actor->id, gate);
                         // A hire NPC rolls its list as the player joins its talkers (FUN_00572c10 ->
                         // FUN_00576770: classes 0x96 Kashya, 0xc6 Greiz, 0xfc Asheara, 0x203 Qual-Kehk;
                         // FUN_00576070 once, its +0x21), so a free merc (FUN_00579180) finds it rolled.
                         constexpr std::array kHireNpcs{ d2d::rules::monster_ids::kKashya, 0xc6, d2d::rules::monster_ids::kAsheara, d2d::rules::act5_detail::kQualKehk };
-                        if (std::ranges::contains(kHireNpcs, npc.hc_idx)) hire_list(act());
+                        if (joined == d2d::rules::Join::added && std::ranges::contains(kHireNpcs, npc.hc_idx)) hire_list(act());
                         auto lines = quest_talk(npc.hc_idx);
                         // Its greeting as the menu opens (FUN_004b66b0, kind 0), unless it has news to tell;
                         // one with a talk record only once a stay in town (its +0x15, Player::greeted), and
@@ -954,9 +964,6 @@ auto World::tick_level(std::span<const Order> orders, std::uint32_t now_ms, std:
         // The world goes on with the player dead (game.exe runs the rooms
         // around the corpse till the respawn): monsters see the dead player
         // as not alive (Fight::world) and think on.
-        std::array<int, 3> talking{ -1, -1, -1 };    // the NPCs a player has a menu, speech or store open with
-        for (const auto& player : players)
-            for (std::size_t k = 0; k < talking.size(); ++k) if (player->talking[k] >= 0) talking[k] = player->talking[k];
         // The "!" (FUN_00544590, from the NPC's think): only the NPC's own act's
         // quests are asked, and objects have no think.
         using ActAlert = bool (World::*)(int);
@@ -964,6 +971,11 @@ auto World::tick_level(std::span<const Order> orders, std::uint32_t now_ms, std:
         const ActAlert act_alert = kActAlerts[std::size_t(act())];
         // Each NPC heeds the nearest player with a "!" for them (FUN_005dde80, rules::npc_visitor_pick).
         std::vector<const UnitState*> visitors(npc_states.size(), nullptr);
+        // Each NPC's talk: a player among this level's talkers for it (FUN_00572dc0), and
+        // its visitor busy (FUN_00535060: d2d asks whether that player has a talk open).
+        std::vector<NpcHeed> talk(npc_states.size());
+        for (std::size_t i = 0; i < talk.size(); ++i)
+            if (const auto talkers = npc_talkers.find({ level->id, int(i) }); talkers != npc_talkers.end()) talk[i].listed = talkers->second.any();
         {
             std::vector<std::vector<d2d::rules::NpcCandidate>> candidates(npc_states.size());
             each_player([&](Player& player) {
@@ -972,14 +984,16 @@ auto World::tick_level(std::span<const Order> orders, std::uint32_t now_ms, std:
                         candidates[i].push_back({ int(std::floor(player.player.x * 5)), int(std::floor(player.player.y * 5)), (this->*act_alert)(level->npcs[i].hc_idx) });
             });
             for (std::size_t i = 0; i < npc_states.size(); ++i)
-                if (const int pick = d2d::rules::npc_visitor_pick(int(std::floor(npc_states[i].x * 5)), int(std::floor(npc_states[i].y * 5)), candidates[i]); pick >= 0)
+                if (const int pick = d2d::rules::npc_visitor_pick(int(std::floor(npc_states[i].x * 5)), int(std::floor(npc_states[i].y * 5)), candidates[i]); pick >= 0) {
                     visitors[i] = &players[std::size_t(pick)]->player;
+                    talk[i].visitor_busy = players[std::size_t(pick)]->talking[0] >= 0;
+                }
         }
         std::vector<NpcShot> shots;
         // Ormus's walk to the Gidbinn stand (World::gidbinn_stand): his think's quest spot.
         const bool ormus_walks = ormus_walk.level == level;
         NpcQuest ormus{ ormus_walks ? d2d::rules::BladeQuest::kOrmus : -1, ormus_walk.x, ormus_walk.y };
-        npc_patrol(*game_data, *level, npc_states, talking, now_ms, elapsed, crowd, visitors, arcane.guard_state == 2, fight.monsters, look_viewer(), &shots, &npc_linger_walks, &ormus);
+        npc_patrol(*game_data, *level, npc_states, talk, now_ms, elapsed, crowd, visitors, arcane.guard_state == 2, fight.monsters, look_viewer(), &shots, &npc_linger_walks, &ormus);
         if (ormus.reached) ormus_at = level;
         for (const auto& shot : shots)                         // Flavie's arrow, before the fight's frame (the monsters' think)
             fight.npc_shot(level->npcs[shot.npc], int(shot.npc), npc_states[shot.npc].x, npc_states[shot.npc].y, shot.x, shot.y, now_ms);
@@ -993,7 +1007,7 @@ auto World::tick_level(std::span<const Order> orders, std::uint32_t now_ms, std:
             auto& states = other_npcs[neighbour.level];
             if (states.size() > neighbour.level->npcs.size()) states = npc_start(*neighbour.level);   // a new game's
             grow_states(states, *neighbour.level);
-            npc_patrol(*game_data, *neighbour.level, states, { -1, -1, -1 }, now_ms, elapsed, Crowd{}, {}, false, {}, nullptr, nullptr, &npc_linger_walks);
+            npc_patrol(*game_data, *neighbour.level, states, {}, now_ms, elapsed, Crowd{}, {}, false, {}, nullptr, nullptr, &npc_linger_walks);
         }
         for (std::size_t i = 0; i < npc_states.size() && i < level->npcs.size(); ++i)
             npc_states[i].alert = level->npcs[i].root != "objects" && (this->*act_alert)(level->npcs[i].hc_idx);

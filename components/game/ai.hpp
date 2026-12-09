@@ -61,7 +61,11 @@ void file_first_think(UnitState& state, std::uint32_t now_ms);
 // when its step came.
 struct NpcShot { std::size_t npc = 0; int target = -1; float x = 0, y = 0; };   // its index, the target's id and spot
 struct NpcQuest { int class_id = -1; int x = 0, y = 0; bool reached = false; };
-void npc_patrol(const GameData& game_data, const Level& level, std::vector<UnitState>& npcs, std::array<int, 3> busy,
+// Each NPC's talk (index-aligned with `npcs`; none past its end): `listed`, a
+// player among its talkers (FUN_00572dc0); `visitor_busy`, the player it heeds
+// is in an interaction (FUN_00535060).
+struct NpcHeed { bool listed = false, visitor_busy = false; };
+void npc_patrol(const GameData& game_data, const Level& level, std::vector<UnitState>& npcs, std::span<const NpcHeed> talk,
                 std::uint32_t now_ms, float elapsed, const Crowd& crowd = {}, std::span<const UnitState* const> visitors = {}, bool guard_aside = false,
                 std::span<const Monster> monsters = {}, const UnitState* viewer = nullptr, std::vector<NpcShot>* shots = nullptr,
                 std::uint32_t* linger_walks = nullptr, NpcQuest* quest = nullptr);
