@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-or-late
+# SPDX-License-Identifier: GPL-3.0-or-later
 """FUN_0045b9a0 on game.exe 1.14d, against a model written from its disassembly.
 
 Run: cd tools/emu && .venv/bin/python slink_next_link_copy.py --exe /path/to/game.exe --mutation-check
