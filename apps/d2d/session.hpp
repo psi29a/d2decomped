@@ -369,6 +369,7 @@ struct ClientSession {
     std::uint32_t net_trade_ms = 0, frame_now = 0;           // when it began; walk()'s frame time for send()
     std::unordered_map<std::uint32_t, Loot::GroundItem> net_ground;   // the host's ground items as drawn, labels made once
     int talking_sent = -1;                 // the NPC last reported as talked to (cmd::Chat)
+    int talking_for = -1;                  // the player whose talk that was (local co-op: the screen's then)
     std::uint32_t net_chat_npc = 0;   // a joined game: the host NPC our talk is open with (0x2f sent, 0x30 due), 0 none
     d2d::rules::NpcAlertBoard net_alerts;   // a joined game: the NPCs the host ballooned (0x8a) and when, until a talk opens
     NetGame::NpcQuest net_early_quest;    // the host's quest lines that came before d2d's menu opened
