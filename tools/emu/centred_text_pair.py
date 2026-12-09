@@ -889,7 +889,8 @@ def main():
         difference = check(spec, rig, args.seed, args.count)
         if difference:
             raise SystemExit(f"FAIL {difference}")
-        print(f"ok: {args.count} cases for FUN_{spec.addr:08x} {spec.name}")
+        ran = max(args.count, len(fixed_cases(spec)))
+        print(f"ok: {ran} cases for FUN_{spec.addr:08x} {spec.name}")
         if args.mutation_check:
             for mutation in spec.mutations:
                 caught = check(spec, rig, args.seed, args.count, mutation)

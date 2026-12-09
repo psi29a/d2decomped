@@ -267,7 +267,8 @@ def main():
     difference = check(machine, args.seed, args.count)
     if difference:
         raise SystemExit(f"FAIL {difference}")
-    print(f"ok: {args.count} cases for FUN_{ADDR:08x} slink_next_link_4")
+    ran = max(args.count, len(fixed_cases()))
+    print(f"ok: {ran} cases for FUN_{ADDR:08x} slink_next_link_4")
     if args.mutation_check:
         for mutation in MUTATIONS:
             caught = check(machine, args.seed, args.count, mutation)
