@@ -360,6 +360,7 @@ column list given); d2d reads the same files with its own loaders.
 | `FUN_0063a2d0` | `state_set_test_dc` | `FUN_0063a180(arg, data tables +0xdc)`. Only caller `FUN_005d5220` | not compared |
 | `FUN_0063a360` | `state_set_test_a` | `d2d_state_words_intersect` with a fixed set. Only caller `FUN_005d6410` | not compared |
 | `FUN_0063a4a0` | `state_flag_test` | (unit, state): the state's bit in data tables `+0x100`, or `+0x104` for a monster; 0 out of range. 7 callers, ported: `FUN_0056e900`, `FUN_0057ac50`, `FUN_0057af80` | not compared |
+| `FUN_0063a530` | `state_set_test_114` | 28 bytes, one stack word and `RET 0x4`: the data tables pointer at `0x744304` gives `EBX` the dword at its `+0x114`, the word becomes `EAX`, and `FUN_0063a130` (`state_words_intersect`) runs on them with a bare `RET`. `FUN_0063a550` carries the same 28 bytes reading `+0x118` and `state_set_test_b` reads `+0x11c`, so this is the member of that family ahead of `state_set_test_b`. XrefsTo lists no caller | `tools/emu/state_set_test_114.py` |
 | `FUN_0063a570` | `state_set_test_b` | `d2d_state_words_intersect` with one of the state sets (`0x63a570..0x63a670` are nine such tests). Callers the hireling and character panels `FUN_0048a990`, `FUN_004a7d00` | not compared |
 | `FUN_0063a590` | `state_set_test_c` | As `state_set_test_b` | not compared |
 | `FUN_0063a5b0` | `state_set_test_d` | As `state_set_test_b` | not compared |
