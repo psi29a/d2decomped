@@ -13,6 +13,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <optional>
+#include <utility>
 #include <vector>
 
 namespace d2d::game {
@@ -82,6 +83,26 @@ auto World::item_ids_now() const -> std::vector<int> {
 auto World::tome_add_new(const std::vector<int>& before) -> void {
         for (const auto& item : actor->character.items)
             if (!std::ranges::contains(before, item.id)) tome_add(item);
+    }
+
+auto World::item_quantities_now() const -> std::vector<std::pair<int, int>> {
+        std::vector<std::pair<int, int>> quantities;
+        quantities.reserve(actor->character.items.size());
+        for (const auto& item : actor->character.items) quantities.emplace_back(item.id, item.quantity);
+        return quantities;
+    }
+
+// FUN_00563560's stacking (FUN_00560020): a scroll into a carried tome
+// (FUN_0055ef20: FUN_0055c070(1) on the tome, EAX at 0x55f0e7) or a tome
+// into one (FUN_0055d370: FUN_0055c070 with what moved, both type 0x12).
+// The item keeps its id, so tome_add_new doesn't see it; an item without
+// a skill (arrows into a quiver) changes nothing.
+auto World::tome_add_grown(const std::vector<std::pair<int, int>>& before) -> void {
+        for (const auto& item : actor->character.items) {
+            const auto found = std::ranges::find(before, item.id, &std::pair<int, int>::first);
+            if (found != before.end() && item.quantity > found->second)
+                tome_apply(d2d::rules::tome_delta(game_data->rules, actor->tomes, item, item.quantity - found->second));
+        }
     }
 
 }  // namespace d2d::game

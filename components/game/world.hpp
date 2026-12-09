@@ -1060,6 +1060,9 @@ struct World {
     // Each item in the actor's list whose id isn't in `before` added (a buy, a gift, a transmute).
     void tome_add_new(const std::vector<int>& before);
     [[nodiscard]] std::vector<int> item_ids_now() const;
+    // A ground pickup into a carried tome (FUN_00560020): the count takes what each tome gained.
+    void tome_add_grown(const std::vector<std::pair<int, int>>& before);
+    [[nodiscard]] std::vector<std::pair<int, int>> item_quantities_now() const;
 
     // A scroll or tome skill's cast (srvdofunc 113): the first item that feeds it is read.
     void read_skill_item(int skill, std::uint32_t now_ms);
