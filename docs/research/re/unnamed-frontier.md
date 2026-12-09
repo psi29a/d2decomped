@@ -416,6 +416,7 @@ column list given); d2d reads the same files with its own loaders.
 | `FUN_0065c130` | `inventory_free` | Frees the inventory table. Only caller `d2d_tables_unload_all` | no counterpart |
 | `FUN_0065c180` | `inventory_rect` | (page, resolution, out): row page + res × 16 (0xf0 bytes)'s first rectangle; asserts (lines 0x7f, 0x8c). Only caller `FUN_004835b0` | not compared |
 | `FUN_0065c270` | `inventory_box_rect` | As `inventory_rect` for box n (five dwords at `+(n × 5 + 10) × 4`). Only caller `FUN_004835b0` | not compared |
+| `FUN_0065c300` | `scaled_index_plus_base` | 13 bytes and one stack word with `RET 0x4`: `SHL EAX,4` then `ADD EAX,[EBP+0x8]`, so the answer is `(index << 4) + base` with the index in the incoming `EAX` and the base on the stack. `ECX` and `EDX` pass through. XrefsTo lists no caller | `tools/emu/scaled_index_plus_base.py` |
 | `FUN_0065c730` | `stat_param_rec` | By a kind in `ESI`: 0 `FUN_0065c660`, 1 the 16-byte entry n (under 12) + 0xc, 2 and 5 `FUN_0065c6d0`, 3, 4, 6, 7 the record itself; others assert. Only caller `FUN_0065fec0` | not compared |
 | `FUN_0065c7a0` | `param_split_9_5` | A packed param: low 9 bits and the next 5. Only caller `FUN_0062cbe0` | not compared |
 | `FUN_0065c7d0` | `param_split_9_5_8_8` | 9, 5, 8 and 8 bits (from bits 0, 9, 14, 22). Only caller `FUN_0062cbe0` | not compared |
