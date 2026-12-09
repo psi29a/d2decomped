@@ -889,6 +889,7 @@ address	name	evidence
 0049cec0	waypoint_panel_key_close	One stack argument (ret 4), a message record: message 0x102 with wParam 9 or 0x104 with wParam 0x73 leaves it untouched; else while DAT_0x7bf085 is 0 the client player twice, its room, then FUN_004786a0(CL 0x49, EDX DAT_0x7bf07d, push 0) sets the flag and FUN_00455f20(0x14, 1, 1) hides UI 0x14 (waypoint-panel-key-close.md)
 0049d3c0	text_list_measure	EDI record: maximum linked-line width + 20, row count * 15 + 6, and copied fields; ui-text-frontier.md and ui_text_frontier.py
 0049d440	text_state_init	Clears 0x9f bytes at 0x7bf1b0; 0x7bf1f6 = registry Diablo II\Text Display Beta, else 1. Only caller FUN_00456970 (ui-module-frontier.md)
+0049da10	speech_right_release_handled	One stack argument (ret 4), a message record: writes +0x18 = 1, +0x1c = 0 and calls FUN_00420290(record); no other field is read. Row 0 of the seven-row table the NPC speech box installs (code 0x205, right button up), whose press side is FUN_004a17d0 (speech-right-release-handled.md)
 0049da30	hover_unit_set	UI/text.cpp: ECX unit null clears DAT_007bf23a; else DAT_007bf23b = its id (+0xc) and DAT_007bf23a = 1 (frontier-ring.md)
 0049da50	hover_unit_clear	DAT_007bf23a = 0 (frontier-ring.md)
 0049db10	text_lines_copy	Fastcall source: a 0x9d0-byte record of up to the source's +0x18 lines, each a 0x9d4-byte copy (FUN_0040b380); copies +0x18 and +0x1a. Only caller FUN_0049dbc0 (ui-text-frontier.md) (ui-module-frontier.md)
