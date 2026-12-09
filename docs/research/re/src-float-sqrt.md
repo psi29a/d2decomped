@@ -13,7 +13,44 @@ pushes it once more, so the argument word comes back holding the answer. The
 
 | Address | Name | Reading | d2d |
 |---|---|---|---|
+| `FUN_004e4060` | `float_sqrt_ret4` | One stack word, cleaned by the callee (`ret 4`). Its body is `FUN_004e4080`'s up to the last three bytes: `FLD float ptr [EBP + 0x8]` pushes the float the caller passed, `CALL 0x006879c0` (`__CIsqrt`) takes it from ST0 with no stack word of its own, `FSTP float ptr [EBP + 0x8]` writes the answer ST0 holds back over that slot and pops the register stack, and `FLD float ptr [EBP + 0x8]` pushes it once more. The answer leaves in ST0 and not in `EAX`, which keeps the value it went in with; the argument word ends up holding the answer and the `ret 4` takes it off the stack, so `ESP` comes back 8 bytes above the entry `ESP`. `PUSH EBP` / `POP EBP` keep `EBP` and no other register is written. `XrefsTo 0x4e4060` on 2026-12-09 lists no reference. | not compared |
 | `FUN_004e4080` | `float_sqrt_caller_cleans` | One stack word, left for the caller (a plain `RET`). `FLD float ptr [EBP + 0x8]` pushes the float the caller passed, `CALL 0x006879c0` (`__CIsqrt`) takes it from ST0 with no stack word of its own, `FSTP float ptr [EBP + 0x8]` writes the answer ST0 holds back over that slot and pops the register stack, and `FLD float ptr [EBP + 0x8]` pushes it once more. The answer leaves in ST0 and not in `EAX`, which keeps the value it went in with; the argument word still ends up holding the answer but the plain `RET` leaves it on the stack for the caller to clean, so `ESP` comes back 4 bytes above the entry `ESP`. `PUSH EBP` / `POP EBP` keep `EBP`, no other register is written. `XrefsTo 0x4e4080` on 2026-12-09 lists no reference. | not compared |
+## `FUN_004e4060` (`float_sqrt_ret4`)
+
+21 bytes, `558becd94508e855391a00d95d08d945085dc20400` (`DumpBytes 0x4e4060
+0x4e4080 16`), then eleven `cc` bytes up to the next function at `0x4e4080`:
+
+```
+004e4060  PUSH EBP                       ; 55
+004e4061  MOV EBP,ESP                    ; 8b ec
+004e4063  FLD float ptr [EBP + 0x8]      ; d9 45 08
+004e4066  CALL 0x006879c0                ; e8 55 39 1a 00   (__CIsqrt)
+004e406b  FSTP float ptr [EBP + 0x8]     ; d9 5d 08
+004e406e  FLD float ptr [EBP + 0x8]      ; d9 45 08
+004e4071  POP EBP                        ; 5d
+004e4072  RET 0x4                        ; c2 04 00
+```
+
+The two wrappers differ only in the last three bytes, and the `CALL`
+displacement moves with them: `0x1a3955` here against `0x1a3935` in
+`FUN_004e4080`, both landing on `0x6879c0`.
+
+The oracle is `tools/emu/float_sqrt_ret4.py`; it hooks `0x006879c0` the same
+way `float_sqrt_caller_cleans.py` does:
+
+```
+cd tools/emu
+.venv/bin/python float_sqrt_ret4.py --exe "$D2_GAME_EXE" --count 300
+.venv/bin/python float_sqrt_ret4.py --exe "$D2_GAME_EXE" --count 1 --mutation-check
+```
+
+It checks the executable hash, requires `EIP` at the return sentinel and the
+`ESP` the `ret 4` leaves, and compares the argument word, the x87 answer and the
+registers with the model of the reading. `--mutation-check` prints one `caught`
+line per defect it plants, the same list `float_sqrt_caller_cleans.py` plants;
+the run names the count.
+
+
 
 ## `FUN_004e4080` (`float_sqrt_caller_cleans`)
 
