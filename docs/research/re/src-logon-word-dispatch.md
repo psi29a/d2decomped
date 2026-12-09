@@ -15,6 +15,7 @@ The **d2d** column is as in [game-frontier.md](game-frontier.md).
 | Address | Name | Reading | d2d |
 |---|---|---|---|
 | `FUN_0051c320` | `logon_reply_word_pick` | 43 bytes, three callees. `FUN_00520b10` answers with the global `0x8822a4` and the answer lands in `[ECX]`. `FUN_0051a570` then gives the reply word, and `SUB EAX,0` / `SUB EAX,1` decide: the word 0 tail-jumps to `bnet_table_882128` with `CL = 0x3d`, the word 1 with `CL = 0x52`, and any other word answers 0 through `XOR EAX,EAX ; RET`. `XrefsTo 0x51c320` on 2026-12-09 lists one reference, the data word at `0x72fb04`, which is the slot `+0x64` of the API table at `0x72faa0` ([bnclient.md](bnclient.md) line 12). | not compared |
+| `FUN_0051c350` | `logon_word_send_pick` | 89 bytes, four callees, one stack word (`RET 0x4`). `FUN_0051a570` gives the reply word; the word 1 branch calls `FUN_00520c00` with `CL = 0x56` and then `FUN_005221f0`, whose `EAX` is the answer; the word 0 branch calls `FUN_00520c00` with `CL = 0x31` and then `FUN_0051a7d0` (the 0x31 CHANGEPASSWORD sender) and answers 1; any other word answers 0. `XrefsTo 0x51c350` on 2026-12-09 lists one reference, the data word at `0x72fb3c`, the slot `+0x9c` of the API table. | not compared |
 
 ## `FUN_0051c320` (`logon_reply_word_pick`)
 
@@ -65,3 +66,42 @@ cases walk twelve reply words, the first four of which are the two picks and the
 two words that answer 0; the 39 mutants cover the three call records, the two
 picks and the `ECX` they run with, the object word, the registers, the stack
 windows, the heap buffers and the `ESP`.
+## `FUN_0051c350` (`logon_word_send_pick`)
+
+89 bytes, `0x51c350..0x51c3a8` (`DumpBytes 0x51c350 0x51c3aa 0x5a`). The
+prologue keeps `EBP`, `ESI` and `EDI`, `ESI` takes `EDX` and `EDI` takes `ECX`,
+and the reply word from `FUN_0051a570` picks one of three paths:
+
+| Word | Calls | Answer |
+|---|---|---|
+| 0 | `FUN_00520c00` with `CL = 0x31`, then `FUN_0051a7d0` | 1 (`MOV EAX,0x1`) |
+| 1 | `FUN_00520c00` with `CL = 0x56`, then `FUN_005221f0` | the `EAX` of `FUN_005221f0` |
+| other | nothing | 0 (`XOR EAX,EAX`) |
+
+Both branches pass `EDI` as `ECX`, `ESI` as `EDX` and the stack word
+(`[EBP + 8]`) on the stack, and both end in `RET 0x4`, so the caller's argument
+goes with the return word. `FUN_00520c00` is the clear half of the reply arrays:
+`MOVZX EAX,CL`, `ADD EAX,EAX` twice, `XOR ECX,ECX`, then the two stores
+`[EAX + 0x882128]` and `[EAX + 0x8822a8]`, the slots `bnet_table_882128` reads.
+`MOV CL,imm` again leaves the object in the high bytes of `ECX` for the call.
+The two senders end in `RET 0x4` at `0x522307` and `0x51a8e5`; `FUN_0051a7d0`
+is the 0x31 CHANGEPASSWORD sender ([battlenet.md](../../design/battlenet.md)
+line 55), and neither sender has a names.tsv row.
+
+The oracle is `tools/emu/logon_word_send_pick.py`, with the four callees hooked:
+
+```
+cd tools/emu
+.venv/bin/python logon_word_send_pick.py --exe "$D2_GAME_EXE" --count 300 --mutation-check
+.venv/bin/python logon_word_send_pick.py --exe "$D2_GAME_EXE" --count 1 --mutation-check
+```
+
+The observables are the calls the hooks saw (address, return word, `ESP` delta
+from the entry, `ECX`, `EDX` and the word above the return word), the object
+`ECX` points at and the three other object buffers plus a scratch buffer that
+stay put, the 0x40 bytes below and at the entry `ESP` (the three pushed
+registers, the argument word and the return words), the seven registers and the
+`ESP` the `RET 0x4` leaves, eight bytes above the entry. The 12 fixed cases walk
+twelve reply words; the 43 mutants cover the four call records, the two indices
+and the `ECX` they run with, the three answers, the registers, the object and
+scratch buffers, the stack windows and the `ESP`.
