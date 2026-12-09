@@ -338,6 +338,7 @@ int required_level(const GameData& game_data, const d2d::d2s::Item& item, int cl
     const int automod = item.class_affix > 0 ? row_level(game_data.automagic_class_req, game_data.automagic_req, item.class_affix - 1) : 0;
     int level = 0;
     switch (item.quality) {
+        // Prefix and suffix slot 0 and the automod (FUN_00627ec0, FUN_00627f80, FUN_00627f20: item data +0x38, +0x3e, +0x36).
         case 4: level = std::max({ affix_level(true, item.prefix), affix_level(false, item.suffix), automod }); break;
         case 5: level = level_at(game_data.set_req, item.set_id); break;
         case 7: level = level_at(game_data.unique_req, item.unique_id); break;
@@ -474,12 +475,13 @@ std::string name_text(const GameData& game_data, const d2d::d2s::Item& item, int
                 parts = { base };
             break;
         case 3: parts = { item_format(string_id(game_data, 0x6af), { string_id(game_data, 0x6bf), base }) }; break;   // HiqualityFormat, "Superior"
-        case 4:                                            // MagicFormat (0x6b2): prefix, base, suffix (0x48cde8)
+        case 4:                                            // MagicFormat (0x6b2): prefix, base, suffix (0x48cde8), slot 0 of each (FUN_00627ec0, FUN_00627f80)
             parts = { item_format(string_id(game_data, 0x6b2), { str(name_at(names.prefix, item.prefix)), base, str(name_at(names.suffix, item.suffix)) }) };
             break;
         case 5: two(str(name_at(names.set, item.set_id))); break;
         case 7: two(str(name_at(names.unique, item.unique_id))); break;
         case 6: case 8: {                                  // RareFormat (0x6b6): its two names
+            // The ids at item data +0x32 and +0x34 (FUN_00627fe0, FUN_00628040).
             // FUN_00634260: one list, every RareSuffix row then every RarePrefix
             // row (FUN_00633f40); either id is row id - 1, under 1 or past it none.
             const auto rare_at = [&](int id) -> std::string_view {

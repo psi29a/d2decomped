@@ -2256,7 +2256,9 @@ d2d::d2s::Item roll_item(const Tables& tables, const std::string& code, int ilvl
             staff_mods();
             return finish();
         }
-        // No names (FUN_00557250, FUN_005572a0): cleared, normal off the saved own seed.
+        // No names (FUN_00557250, FUN_005572a0): cleared, normal off the saved own seed. FUN_00557250 zeroes the
+        // three prefix and suffix slots (FUN_00627ef0, FUN_00627fb0: item data +0x38, +0x3e), the rare names
+        // (FUN_00628010, FUN_00628070: +0x32, +0x34) and sets +0x28 to -1.
         item.rare1 = item.rare2 = 0;
         item.affixes = {};
         groups.clear();
