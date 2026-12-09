@@ -137,9 +137,9 @@ dying unit's own MonStats class (`piVar1[1]`, bound by the table at
 an inline burst effect (`FUN_0056ecb0`, then `FUN_0057e090` with param
 `0x581`); class 0x1b9 (441 — the same id monster-ai.md's BaseId note ties
 to `siegebeast1`) calls **FUN_005a6eb0**; every other class falls to
-FUN_005a6df0 (a sweep of the unit's room for other type-0 units, not read
-here). Both FUN_005a6eb0 and FUN_005a6df0 take DT's start's own two
-arguments unchanged: the wrapper `param_2` and `piVar1` (the dying unit).
+**FUN_005a6df0**. Both FUN_005a6eb0 and FUN_005a6df0 take DT's start's own
+two arguments unchanged: the wrapper `param_2` and `piVar1` (the dying
+unit) — carried in live registers (EDI, EBX), not pushed.
 
 **FUN_005a6eb0** (`stdcall(wrapper, dying_unit)`, `ret 8`): calls
 `FUN_00552fd0(wrapper, dying_unit)` (an already-cited unit resolver,
@@ -165,6 +165,27 @@ kill handler again, `FUN_0057ccb0(wrapper, 1)` (drops.md above: "A kill
 `tools/ghidra/scripts/DecompileAt.java` and cross-checked against the raw
 disassembly at `005a6eb0`..`005a6fe3` (not run); not ported (Act 5 siege
 content). d2d: no counterpart.
+
+**FUN_005a6df0** (every class but 0xd4 and 0x1b9; `EDI` the dying unit,
+`EBX` the wrapper, both inherited live from DT's start, not pushed): walks
+the dying unit's room's unit list (room `+0x74`, next `+0xe8`) for players
+(type 0) that aren't already a corpse (`+0x10 == 0x11`, automap.md "a
+corpse"), within 2 of the dying unit (`FUN_006416d0`) and with a clear line
+of sight (`FUN_00622b50`, code `0x3c01` — the same code FUN_005a6eb0 above
+asks `FUN_00620510` for). For each such player it zeroes a 0x70-byte
+damage record, sets a field from the player's own life (stat 6,
+`FUN_00625480(player, 6, 0) >> 5`, combat.md "Life (stat 6)") and flags
+`1`, adding flag `4` when the player lacks state 0x36
+(monster-ai.md "`Monster::uninterruptable`"; `FUN_0057cee0` itself tests
+the same state on its kill-flag path, combat.md "Applying damage"), then
+runs it through the ordinary damage pipeline: `FUN_0057c1e0` (the
+MDR-before-resist step), `FUN_0057c6c0` ("Applying damage"), `FUN_0057cee0`
+(the get-hit reaction, missiles.md). So a monster whose MonStats row's
+`+0xe` flags match the mask above, and isn't the 0xd4 or 0x1b9 special
+case, instead deals a life-scaled hit on death to every non-corpse player
+within 2 tiles with a clear line of sight. Read (not run) at
+`005a6df0`..`005a6ea7`, cross-checked against the raw disassembly. d2d: no
+counterpart.
 
 A barricade door's death also clears its object (FUN_0057ccb0, `__fastcall`,
 ECX a context pointer passed on to `FUN_005a4ef0` and not traced further
