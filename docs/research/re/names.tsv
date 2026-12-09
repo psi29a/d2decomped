@@ -896,6 +896,7 @@ address	name	evidence
 0049e3a0	chat_line_add	ECX text, EDX kind: wrapped to <= 6 lines in a 0x26 node (expiry tick + 10000), appended to the queue DAT_007bf1e4, one head dropped past 18 lines (net-packets.md; ui_client_helpers.py)
 0049e5c0	screen_message_add	ECX wide text, DL kind: wraps to six lines in a 0x26 node, 10-second expiry, keeps two nodes; ui-text-frontier.md and ui_text_frontier.py
 0049e7e0	text_anchor_set	stores ECX/EDX unchanged at 0x7bf258/0x7bf25c; ui-text-frontier.md and ui_text_frontier.py
+0049e810	speech_box_no_pick_rect	No arguments, plain ret: builds {DAT_0x7bf278-0xa, DAT_0x7225fc, DAT_0x7bf278+0x14f, min(DAT_0x7225fc+0xb6, DAT_0x711470-0x35)} on the frame and calls FUN_00467430 with its address (the four dwords to DAT_0x7a6a7c, DAT_0x7a6a9c = 1), then FUN_00466fe0() which zeroes DAT_0x7a6a94/0x7a6a98 (speech-box-no-pick-rect.md)
 0049e8b0	text_hover_unit	When DAT_007bf20a, d2d_client_unit_find(DAT_007bf202, 1); else when DAT_007bf1c0, d2d_client_unit_find(DAT_007bf206, 2); else 0 (tail calls, read from the disassembly) (frontier-ring.md)
 0049f3d0	unit_text_free	Fastcall unit: its overhead text (FUN_00661200) freed (FUN_0049d370, line 0x68e) and cleared, then FUN_006611a0(0, unit). Only caller the client unit free FUN_00465870 (ui-module-frontier.md)
 0049ff10	item_text_dispatch	selected bks/bkd/tr1 Items code dispatch to book/scroll or general text builders; ui-text-frontier.md and ui_text_frontier.py
