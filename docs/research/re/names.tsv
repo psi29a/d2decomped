@@ -2565,6 +2565,7 @@ address	name	evidence
 00627150	stat_list_set	(list, stat, value, layer): FUN_006270b0 when list is non-null, else nothing; skills.md "Stat-list helpers and skill starts"
 00627220	stat_set_if_unit	FUN_00627170(…) for a non-null unit. Callers FUN_0056bec0, FUN_0065c940 and one more (unnamed-frontier.md)
 00627250	set_stat_thunk	Nine-byte tail jump onto FUN_006270b0 (SetStat, stats.md): the four stack words pass through untouched and the callee's RET 0x10 cleans them, the answer is EAX. verified set_stat_thunk.py
+006272a0	add_stat_thunk	Nine-byte tail jump onto FUN_00627030, the stat-list add: the four stack words pass through untouched and the callee's RET 0x10 cleans them, the answer is EAX. verified add_stat_thunk.py
 006272e0	stat_lists_expire_flag4	For a stat block with bit 2: each list flagged 4 has its state cleared (d2d_unit_set_state_checked) and, unless bit 31, is freed (FUN_00626c00); the bit cleared. Callers FUN_004aff60, FUN_00624690 (unnamed-frontier.md)
 00627410	stat_block_clear_100	The stat block's bit 0x100 cleared; with bit 31, its 0x80 sublist through FUN_00627340. Only caller FUN_00553220 (unnamed-frontier.md)
 006274f0	stats_apply_list	(unit, list): for each 8-byte entry of the list's +0x24 (count word +0x28), FUN_00627030(unit, word +2, dword +4, word +0) (frontier-ring.md)
