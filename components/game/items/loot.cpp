@@ -54,8 +54,10 @@ auto Loot::drop(Monster& monster, d2d::rules::Rng& game_seed, std::uint32_t now_
                           : monster.boss == d2d::rules::Boss::champion && !type_info.tc_champion[difficulty_index].empty() ? type_info.tc_champion[difficulty_index]
                           : monster.boss == d2d::rules::Boss::unique && !type_info.tc_unique[difficulty_index].empty()     ? type_info.tc_unique[difficulty_index]
                                                                                                : type_info.diff[difficulty_index].treasure_class;
-    // FUN_005a6600: TreasureClass4 while its quest isn't done; then
-    // FUN_0055afa0 moves it on by the monster's level past normal.
+    // FUN_005a6600: TreasureClass4 while its quest isn't done (the player's
+    // flags for the difficulty, FUN_00543520, bits 15, 1 and the checkpoint
+    // by FUN_0065c310); then FUN_0055afa0 moves it on by the monster's level
+    // past normal. A superunique's class is its row's (FUN_006556e0, +0x2c).
     const auto& quest_tc = type_info.tc_quest[difficulty_index];
     const auto& header = character->header;
     const bool quest_open = type_info.tc_quest_id && !quest_tc.empty() && !header.quest_flag(diff, type_info.tc_quest_id, 15)
