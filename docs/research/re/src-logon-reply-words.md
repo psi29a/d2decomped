@@ -15,6 +15,7 @@ column is as in [game-frontier.md](game-frontier.md).
 |---|---|---|---|
 | `FUN_0051a540` | `logon_reply_word_set` | 7 bytes, no callee: `MOV dword ptr [0x8818bc],ECX` then `RET`. No stack argument, no register change, the answer is whatever `EAX` held. `XrefsTo 0x8818bc` on 2026-12-09 lists this function as the only write and five reads: `FUN_0051a550`, `FUN_0051a580` (the 0x29 LOGONRESPONSE sender), `FUN_0051a660` (the 0x3A LOGONRESPONSE2 sender), `FUN_0051a7d0` (the 0x31 CHANGEPASSWORD sender) and `FUN_0051b460` (`d2d_bnet_logon_realm`, the 0x3E LOGONREALMEX sender). Its one caller `FUN_00521220` moves `[reply + 4]` into `ECX` at `0x52127d` and calls it at `0x521282`. | not compared |
 | `FUN_0051a550` | `logon_reply_word_get` | 6 bytes, no callee: `MOV EAX,[0x8818bc]` (`A1` with the 32-bit offset) then `RET`, the answer in `EAX`. `XrefsTo 0x51a550` on 2026-12-09 lists four calls: three in `FUN_0051e0b0` (`0x51e120`, `0x51e13d`, `0x51e1dd`) and one in `FUN_0051e340` (`0x51e34a`). Neither caller has a names.tsv row; [battlenet.md](../../design/battlenet.md) line 61 lists `FUN_0051e0b0` as the sender of the 0x42 packet whose name is unconfirmed, and lines 101 to 102 place `FUN_0051e340` in the hashed CD key block of the 0x51 AUTH_CHECK send. | not compared |
+| `FUN_0051a560` | `logon_reply_word_2_set` | 7 bytes, no callee: `MOV dword ptr [0x8818c0],ECX` then `RET`. `XrefsTo 0x8818c0` on 2026-12-09 lists this function as the only write and `FUN_0051a570` as the only read. Its one caller `FUN_00521220` loads `[reply]` into `EDI` at `0x521268`, moves `EDI` into `ECX` at `0x521287` and calls this at `0x521289`. | not compared |
 
 ## `FUN_0051a540` (`logon_reply_word_set`)
 
@@ -83,3 +84,37 @@ mutants cover the answer (`EAX` zeroed, the incoming `EAX`, the words at
 `0x8818b8` and `0x8818c0`, a dropped high byte, a dropped low byte, reversed
 bytes), the span write, the stack windows, the heap and the `ESP` the `RET`
 leaves.
+
+## `FUN_0051a560` (`logon_reply_word_2_set`)
+
+7 bytes, `890dc0188800c3` (`DumpBytes 0x51a560 0x51a568 0x8`; the `cc` byte
+past the `RET` is padding):
+
+```
+0051a560  MOV dword ptr [0x008818c0],ECX ; 89 0d c0 18 88 00
+0051a566  RET                            ; c3
+```
+
+The store is the whole of the function: `ECX` goes into `0x8818c0`, the four
+registers and `ESP` keep what they came in with, and the `RET` leaves `ESP` four
+bytes above the entry `ESP`. The reply handler `FUN_00521220` stores `[reply]`
+into `EDI` at `0x521268` and `[reply + 4]` into `EBX` at `0x521264`, so the two
+setters it calls take the first and the second word of the record, in that order
+(`0x521282` then `0x521289`).
+
+The oracle is `tools/emu/logon_reply_word_2_set.py`:
+
+```
+cd tools/emu
+.venv/bin/python logon_reply_word_2_set.py --exe "$D2_GAME_EXE" --count 300 --mutation-check
+.venv/bin/python logon_reply_word_2_set.py --exe "$D2_GAME_EXE" --count 1 --mutation-check
+```
+
+No callee runs. Each case lays a 32-byte pattern over `0x8818b0..0x8818d0`, so
+the stored word and its neighbours, `0x8818bc` among them, show up as one
+observable, next to the 0x40 bytes below and at the entry `ESP`, the seven
+registers, `ESP`, `EIP == emu.RET_MAGIC` and a heap buffer the function must not
+touch. The 12 fixed cases walk the same twelve values as the first setter; the
+18 mutants cover the store (including a word that lands on `0x8818bc` instead),
+the neighbours, the registers, the stack windows, the heap and the `ESP` the
+`RET` leaves.
