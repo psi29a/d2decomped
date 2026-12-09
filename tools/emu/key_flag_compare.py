@@ -185,12 +185,12 @@ def answer(a, b, first, second, mutation=None):
         left, right = a, b                                    # bug: an unsigned CMP
     elif mutation == "operands_swapped":
         left, right = right, left                             # bug: the order reversed
-    if mutation == "tie_returns_zero":
-        return 0
     if left < right:
         return 1 if mutation == "less_returns_one" else 0xFFFFFFFF
     if left > right:
         return 0 if mutation == "greater_returns_zero" else 1
+    if mutation == "tie_returns_zero":
+        return 0                                       # bug: the tie answer zeroed
     if mutation == "flag0_test_dropped":
         first = 1
     elif mutation == "flag0_test_inverted":
