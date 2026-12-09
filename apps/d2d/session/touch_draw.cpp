@@ -268,7 +268,7 @@ void ClientSession::draw_touch(std::vector<std::uint8_t>& framebuffer) {
             if (index >= 15 && !touch_shows_field_controls()) continue;
             if (index == 14 && !touch_shows_field_controls() && touch_bind == TouchBindPhase::Off
                 && touch_assign == skillpad::kUnset) continue;
-            const auto sample = touch_input.feedback.sample(index, now_ms);
+            const auto sample = touch_input.feedback.sample(index, wall_ms);
             if (!sample.active) continue;
             const auto box = boxes[index];
             const float centre_x = box.x + box.width / 2, centre_y = box.y + box.height / 2;
