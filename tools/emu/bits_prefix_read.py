@@ -28,10 +28,13 @@ Run: cd tools/emu && .venv/bin/python bits_prefix_read.py --exe /path/to/game.ex
 
 `ECX` is the reader; there is no stack argument and the two functions end on a
 plain `RET`, so the frame is only the `PUSH ESI` / `POP ESI` pair and the ESP the
-call leaves is the entry ESP + 4. Each call pushes two words, the reader last, so
-the callee takes them as `[esp]` the reader and `[esp + 4]` the bit count (1, 8,
-0x10 or 0x20) and pops them itself (`0x411020` is a thunk to `bits_read`
-`FUN_00410f60`, which ends on `RET 0x8`). What the last call answers is the value
+call leaves is the entry ESP + 4. Each call pushes two words, the reader last:
+the caller-side layout before the `CALL` is the reader at `[esp]` and the bit
+count (1, 8, 0x10 or 0x20) at `[esp + 4]`. The `CALL` puts the return address on
+top, so at the callee's entry the return address is at `[esp]`, the reader at
+`[esp + 4]` and the count at `[esp + 8]`, which is the view `emu.arg` reads
+(`0x411020` is a thunk to `bits_read` `FUN_00410f60`, which ends on `RET 0x8` and
+pops all three). What the last call answers is the value
 returned: EAX is left as the callee's EAX.
 
     FUN_0045c300: read 1 bit; when it is 0 read 8 bits; else read 1 bit again and,
