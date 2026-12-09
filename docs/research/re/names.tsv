@@ -873,6 +873,7 @@ address	name	evidence
 00498d50	panel_flag_set	panel.cpp: ECX < 4 stores DL in byte 0x7befb0 + ECX; 4 and up do nothing (frontier-ring.md)
 00498d60	panel_hover_reset	panel.cpp: DAT_0072235c, DAT_00722360, DAT_00722364 = −1 (the first is belt_hover_item's box) and DAT_007bef94, DAT_007befa8, DAT_007befac = 0 (frontier-ring.md)
 00499040	belt_key_labels	SetFont(1) at 0x499053, then the belt slots' key names
+00499d10	belt_box_click_handled	One stack argument (ret 4), a message record: the two gates DAT_0x7a0620 and FUN_00463df0 send it out unmarked; else the belt slot test (FUN_00498dc0) then the box under its y word, cursor state 6 runs FUN_00453ec0 and state 8 sends FUN_00478680(0x4c, -1), a hit takes the item with FUN_00498a90 and notifies (belt-box-click-handled.md)
 00499e30	black_index_init	DAT_007bf034 = the palette's (0,0,0). Callers d2d_ui_dc6_load, FUN_00454740, FUN_00494eb0, FUN_004a7ae0 (ui-module-frontier.md)
 00499f40	party_row_buttons_draw	Two cels of DAT_007bf028 (frames 0, 1) at panel x + 0xc and + 0x10b, y EAX − the panel y. Only caller FUN_0049a9b0 (ui-module-frontier.md)
 00499fc0	party_cel_draw	One cel (first argument, frame the third) at panel x + the second argument, y EAX − the panel y. Only caller FUN_0049a510 (ui-module-frontier.md)
