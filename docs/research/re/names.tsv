@@ -2055,6 +2055,7 @@ address	name	evidence
 00591cd0	quest_item_party_check	checks item code 0x206d6468 then party callback and quest data +0xa0
 00597a20	invmode_changed_pending	unit +0xc8 bits 0x16/0x17, or a changed-list id that FUN_00552f60 still finds
 00597c70	merc_send_57	When FUN_00573540 and a record (FUN_005a0120): S->C 0x57 (d2d_scmd_0x57) with its words and a flag test. Only caller FUN_00598220 (unnamed-frontier.md)
+005984c0	quest_npc_line_mode_send	owner-ish ECX, descriptor P in EDX, plain ret: id [[P+8]+4] must land 0xAF..0xD2 and the byte table at 0x598580 maps it to a mode (0xAF:7 0xB1:1 0xB2:3 0xC6:7 0xC7:2 0xC8:4 0xCA:7 0xD2:0, else exit); FUN_005723c0([P+0xc], [P+0], id) must answer 0; then FUN_00543790(owner, [P+0x14], kind, id) with kind 1 when [[P+0xc]+4] equals the mode. Stored by FUN_005985d0 at sub-object +0 of record +0xa0. tools/emu/quest_npc_line_mode_send.py
 0059b6e0	quest0b_data10_mark	quest 0xb data +0xf equals 1 and +0x10 is zero: set +0x10
 0059c810	quest_tomb_transition	sets quest 0xe bits 0xd and 3 and client progression for current difficulty
 0059f510	jerhyn_block_check	Fastcall (ECX quest context): record kind 0xb from FUN_00543640 with its data +0xd set; from its +4, record kind 8 introduced and state not 5; FUN_0059dfb0 gives 0; that record's intro byte +9 exactly 1 and unsigned state +0xc below 2. Only caller FUN_0059f570 (town-npcs.md)
