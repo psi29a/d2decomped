@@ -2047,6 +2047,7 @@ address	name	evidence
 0058f6c0	ai_leader_died	when leader dies, elects new leader via FUN_0058f530 or disbands pack; AiGeneral.cpp
 0058f710	ai_control_get_spawn_class	reads spawn monster class from AI control +0x3c; AiGeneral.cpp
 0058f810	ai_control_free	destructor for AI control: frees commands, minions (+0x34), and struct; AiGeneral.cpp line 0x19d
+0058f8f0	quest_npc_intro_block_send	Fastcall (ECX saved, EDX record), plain ret. Stored at record +0xa0 by FUN_0058fa20 for the act5 quest-0x24 row: first entry id ([edx+8]->+4) picks a mode via the 0x93.. table (0x93->2, 0x94->1, 0x96->0, 0x9a->4, else no-op); FUN_005723c0(second-entry ptr, holder, id) tests the intro bit; not heard sends FUN_00543790(saved_ecx, [edx+0x14], kind, id) with kind 1 when the second entry's id equals the mode else 0. tools/emu/quest_npc_intro_block_send.py
 005901e0	quest_data88_get	record ECX: dword at data +0x88
 00591cd0	quest_item_party_check	checks item code 0x206d6468 then party callback and quest data +0xa0
 00597a20	invmode_changed_pending	unit +0xc8 bits 0x16/0x17, or a changed-list id that FUN_00552f60 still finds
