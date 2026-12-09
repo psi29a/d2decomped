@@ -99,11 +99,11 @@ int auto_equip_slot(const Tables& tables, const std::vector<d2d::d2s::Item>& ite
 // BodyLocs.txt codes -> body slot (d2s slot numbering: 1 head .. 10 gloves).
 int body_slot(std::string_view code);
 
-// The class code (ama, sor, nec, pal, bar, dru, ass) an item type is
-// restricted to, "" for anyone: ItemTypes Class along the Equiv chain.
-std::string type_class(const Tables& tables, const std::string& type, int depth = 0);
-
 inline constexpr std::string_view kClassCode[7] = { "ama", "sor", "nec", "pal", "bar", "dru", "ass" };   // by d2s class
+inline constexpr int kNoClass = 7;
+
+// The d2s class an item type is restricted to, kNoClass for anyone: its own ItemTypes Class only.
+int type_class(const Tables& tables, const std::string& type);
 
 // What the player brings to an equip check: d2s class and the current
 // strength, dexterity and level. `holy_shield` is the effective Holy

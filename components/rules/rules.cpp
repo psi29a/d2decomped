@@ -774,13 +774,12 @@ int body_slot(std::string_view code) {
     return 0;
 }
 
-std::string type_class(const Tables& tables, const std::string& type, int depth) {
+// FUN_0062c0b0: ItemTypes +0x21 (Class) of the item's own type, 7 past 6; its equivalents' don't count.
+int type_class(const Tables& tables, const std::string& type) {
     const auto found = tables.types.find(type);
-    if (found == tables.types.end() || depth > 8) return {};
-    if (!found->second.cls.empty()) return found->second.cls;
-    for (const auto& equivalent : found->second.equiv)
-        if (auto class_code = type_class(tables, equivalent, depth + 1); !class_code.empty()) return class_code;
-    return {};
+    if (found == tables.types.end()) return kNoClass;
+    const auto* code = std::ranges::find(kClassCode, found->second.cls);
+    return code == std::end(kClassCode) ? kNoClass : int(code - std::begin(kClassCode));
 }
 
 const ItemInfo* info_of(const Tables& tables, const d2d::d2s::Item& item) {
@@ -821,8 +820,7 @@ bool meets_stats(const ItemInfo& info, const d2d::d2s::Item& item, int str, int 
 bool meets_requirements(const Tables& tables, const d2d::d2s::Item& item, const Wearer& wearer, int required_level) {
     const auto* info = info_of(tables, item);
     if (!info) return false;
-    if (const auto class_code = type_class(tables, info->type); !class_code.empty() && (wearer.cls < 0 || wearer.cls > 6 || class_code != kClassCode[std::size_t(wearer.cls)]))
-        return false;
+    if (const int item_class = type_class(tables, info->type); item_class != kNoClass && item_class != wearer.cls) return false;
     return meets_stats(*info, item, wearer.str, wearer.dex, wearer.lvl, required_level, &tables);
 }
 
