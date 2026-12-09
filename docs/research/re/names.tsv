@@ -1819,6 +1819,7 @@ address	name	evidence
 0054c990	scmd_stop_running	C->S 0x54 (1 byte): a running player (mode 3) gets update flag 2; a null unit does nothing; verified plrmsg_small.py
 0054c9c0	scmd_mark_quest_done	C->S 0x58 (3 bytes): quest u16 +1 < 0x2a, FUN_0065c360(record, quest, 0xc) with record = the pointer stored at player data +0x10 + 4 * byte game +0x6d; else 2; verified plrmsg_small.py
 0054e190	spawn_at_free_spot	A free spot (FUN_0054ddc0); found, FUN_005b3270(x, y, 0, EDI, 1, ESI, 0). Only caller FUN_0054ec90 (unnamed-frontier.md)
+005523c0	furniture_theme_select0	ECX and EDX in registers plus one stack argument (ret 4). Pushes that argument, then EDX, then ECX; zeroes EAX as the choice value; calls FUN_00552200 (ret 0xc, the shared room-theme furniture engine) and answers 1 whatever it returns. Choice 0 lands on the ArmorStand pair (objects.txt ids 104/105); its twin at 0x5523e0 takes choice 1 (WeaponRacks 106/107). Reached only through the room-theme table slot at 0x731e94 that FUN_00552400 reads, which bugs.md #37 records as not passing with the stock masks (furniture-theme-select0.md). Verified with tools/emu/furniture_theme_select0.py
 00552a00	unit_free_text_and_events	Fastcall (game, unit): its overhead text (+0xa4) freed (FUN_006611a0), d2d_unit_7c, FUN_0054f580, FUN_00540ee0. Only caller the unit removal FUN_00555600 (unnamed-frontier.md)
 00552a40	free_all_objects	As free_all_players for the chains at +0x1520 (frontier-ring.md)
 00552aa0	game_value_180x2	Fastcall game: +0x180 × 2. Callers FUN_005858a0 and two more (unnamed-frontier.md)
