@@ -419,8 +419,10 @@ def main():
     difference = check(rig, args.seed, args.count)
     if difference:
         raise SystemExit(f"FAIL {difference}")
-    print(f"ok: {args.count} cases for "
-          f"{', '.join(name for _, name, _missile in SPECS)}")
+    per_function = max(args.count, len(fixed_cases()))
+    print(f"ok: {per_function} cases for each of "
+          f"{', '.join(name for _, name, _missile in SPECS)} "
+          f"({per_function * len(SPECS)} executions)")
     if args.mutation_check:
         for mutation in MUTATIONS:
             caught = check(rig, args.seed, args.count, mutation)
