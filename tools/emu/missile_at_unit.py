@@ -284,7 +284,7 @@ def plan(address, unit, data, case, mutation=None):
     if mutation == "null_call_predicted":
         used = (("path_y", sites[I_PATH_Y], 0), ("path_x", sites[I_PATH_X], 0))
     events = [("player", sites[I_PLAYER])] + list(used)
-    ecx = (0 if null else None) if mutation == "player_from_unit" else player
+    ecx = unit if mutation == "player_from_unit" else player   # bug: the unit, not the player
     events.append(("missile", sites[I_MISSILE], ecx, MISSILE_ID[address],
                    arg0, arg1,
                    1 if mutation == "word_two_one" else 0,
