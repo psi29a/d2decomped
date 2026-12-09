@@ -343,7 +343,8 @@ def main():
     difference = check(args.seed, args.count)
     if difference:
         raise SystemExit(f"FAIL {difference}")
-    print(f"ok: {args.count} cases for "
+    ran = max(args.count, len(fixed_cases()))
+    print(f"ok: {ran} cases for "
           + ", ".join(f"FUN_{f:08x} {NAMES[f]}" for f in FUNCS))
     if args.mutation_check:
         for mutation in MUTATIONS:

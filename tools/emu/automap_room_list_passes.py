@@ -448,7 +448,8 @@ def main():
     difference = check(rig, args.seed, args.count)
     if difference:
         raise SystemExit(f"FAIL {difference}")
-    print(f"ok: {args.count} cases for FUN_{ADDR:08x} automap_room_list_passes")
+    ran = max(args.count, len(fixed_cases(rig)))
+    print(f"ok: {ran} cases for FUN_{ADDR:08x} automap_room_list_passes")
     if args.mutation_check:
         for mutation in MUTATIONS:
             caught = check(rig, args.seed, args.count, mutation)
