@@ -3023,6 +3023,7 @@ address	name	evidence
 00661a30	missiles_row_field_clamp	no xrefs and no dword in the image holds it: reads a field of one Missiles.txt record ([0x744304]+0xb64, 0x1a4 each, count +0xb6c) at the offset EDI by a kind code (signed/unsigned byte, word, dword), clamps it signed into [low, high] and writes it back only when it was outside (datatbls.md). verified missiles_row_field_clamp.py (unnamed-frontier.md)
 00663210	missiles_free	MissileTbls.cpp 0x19e; verified by tok_overlay.py
 00663270	missile_velocity	stdcall (missile id, level): Missiles.txt byte +0x9a + byte +0x9b * level / 8 (32-bit multiply, truncating); 0 for a bad id; skills.md; skills_combat_helpers.py
+006634f0	preset_block_from_tables	No xrefs and no dword in the image holds it. thiscall (object, out, mode byte) with RET 0x4: answers 0 when the object or the block is null, the mode byte is above 2 or the block's first dword is above 3, else 1. Seeds {1, 0x29a} then {object, 0x29a}, draws four records with seed_rand_below and copies their fields into the 0x40-byte block at +0x04, +0x08, +0x0c or +0x14 (by the type), +0x10, +0x24, +0x28, +0x2c and +0x30, accumulates two totals into +0x34 and +0x20, sets +0x38 when a tested field is 0, and for a mode byte above 0 folds a 28-byte record at 0x7487b8 in by add or multiply. verified preset_block_from_tables.py (unnamed-frontier.md)
 00663d40	misstream_alloc	8 bytes (MisStream.cpp 0x2e)
 00663d90	misstream_free	MisStream.cpp 0x3b, 0x3c
 00663e00	misstream_touch_walk	FUN_0064d9b0, missile touches, IsBadCodePtr (MisStream.cpp 0x71)
