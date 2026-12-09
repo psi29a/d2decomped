@@ -1168,7 +1168,8 @@ void load_tables(GameData& game_data, const d2d::mpq::Stack& mpqs) {
                                           // armor.txt's first mindam/maxdam: a shield's smite, boots' kick damage
                                           table == &misc ? 0 : number(two ? "2handmindam" : "mindam"),
                                           table == &misc ? 0 : number(two ? "2handmaxdam" : "maxdam"),
-                                          table == &misc ? 0 : number("StrBonus"), table == &misc ? 0 : number("DexBonus"),
+                                          table == &misc ? 0 : d2d::rules::stat_bonus_percent(number("StrBonus")),
+                                          table == &misc ? 0 : d2d::rules::stat_bonus_percent(number("DexBonus")),
                                           table == &misc ? 0 : number("speed"), table == &armor ? number("block") : 0,
                                           table->get(row, "stackable") == "1", number("level"),
                                           table == &misc ? 0 : number("durability"), number("gamble cost"), number("minstack"), number("maxstack"),
