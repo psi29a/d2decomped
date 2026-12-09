@@ -313,22 +313,34 @@ def gate_fixtures():
 def random_case(rng, spec):
     """The cursor lands inside a rectangle most of the time and outside the rest,
     so both arms are reached, the two globals run over the ends of the dword now
-    and then, and the gate is non-zero four times in five."""
+    and then, and the gate is non-zero four times in five. x is drawn inside as
+    left + 0..WIDTH and y as bottom - 0..BAND, the 0x60-wide and 0x20-high bands
+    the two rectangle tests bound, so three draws in four aim inside on each
+    axis; over the random globals about three cases in five land inside the first
+    rectangle and about two in five inside both."""
     base = rng.choice(ENDS) if rng.getrandbits(3) == 0 else rng.getrandbits(32)
     top = rng.choice(ENDS) if rng.getrandbits(3) == 0 else rng.getrandbits(32)
     bottom, _ = band(top)
     (left, other), _ = rectangles(base)
 
-    def cursor(centre):
+    def cursor_x(left_edge):
         if rng.getrandbits(4) < 12:
-            return (centre + rng.randint(0, WIDTH)) & M32     # inside, bound included
+            return (left_edge + rng.randint(0, WIDTH)) & M32  # inside, bounds included
         if rng.getrandbits(2) == 0:
             return rng.choice(ENDS)
-        return (centre + rng.choice((-1, 1, WIDTH + 1, 0x80))) & M32
+        return (left_edge + rng.choice((-1, 1, WIDTH + 1, 0x80))) & M32
+
+    def cursor_y(bottom):
+        """The band runs from bottom - BAND to bottom, both bounds included."""
+        if rng.getrandbits(4) < 12:
+            return (bottom - rng.randint(0, BAND)) & M32      # inside, bounds included
+        if rng.getrandbits(2) == 0:
+            return rng.choice(ENDS)
+        return (bottom + rng.choice((-1, 1, BAND + 1, 0x80))) & M32
 
     answers = tuple(rng.getrandbits(32) for _ in range(7))
-    answers = ((cursor(left), cursor(bottom), cursor(other), cursor(bottom))
-               + answers[4:])
+    answers = ((cursor_x(left), cursor_y(bottom), cursor_x(other),
+                cursor_y(bottom)) + answers[4:])
     if spec.name != "frame_click_gate":
         return (base, top), answers
     gate = rng.choice(ENDS) if rng.getrandbits(3) == 0 else rng.getrandbits(32)
