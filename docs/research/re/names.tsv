@@ -2772,6 +2772,7 @@ address	name	evidence
 0063e370	inv_trade_fits	two scratch inventories, FUN_0063e2e0 for each row; caller PlrTrade.cpp FUN_00567c70
 0063e490	inv_slot_item_by_mode	(inventory 0x1020304, …, slot under 0xd): for an empty out and a slot entry (FUN_0063add0(0x74479c)): slot 4 or 5 with node kind 2 gives the hand's item. 11 callers, ported: FUN_00560cd0, FUN_00560f00, FUN_005616a0 (unnamed-frontier.md)
 0063e510	unit_worn_look	(unit, codes, tints): walks the worn items (unit type 4, mode 1) and fills two 16-byte per-layer arrays; tint = FUN_0062c100 + 1, 0xff for none (items.md)
+0063e780	byte_at_7455c0	One stack word, RET 0x4: MOVZX takes its low byte as an index 0..255 and the byte at 0x7455c0 + index is the answer. Sibling FUN_0063e7a0 reads 0x745600 (the 8-way step table) and FUN_0063e7c0 reads 0x745640. verified byte_at_7455c0.py
 0063e860	unit_is_town_or_owned	(unit in ECX): type 1 whose MonStats row +0xd has npc (1) or inTown (4), else unit +0xc4 bit 31 (a player's pet) (collision.md "Building a path")
 0063e8d0	monster_base_is_78	(unit, flag), RET 8: a monster's MonStats base id (row +2; other units −1) compared with 78 when MonStats has more than 78 rows, else with −1; 1 when equal and the ... (frontier-ring.md)
 0063e940	monster_is_demon	unit type 1, class in range, MonStats record (0x1a8 each) byte +0xd & 0x20 (missiles.md "Monster class test: demon")
