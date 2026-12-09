@@ -10,9 +10,9 @@ store a global into it and answer with an entry of the per-id reply array
 `0x882128`, the choice made from the reply word `0x8818c0`. The table getter is
 `bnet_table_882128` (names.tsv:1430) and the word comes from
 `logon_reply_word_2_get` ([src-logon-reply-words.md](src-logon-reply-words.md)).
-The getter the first pick calls for its own global, `FUN_00520b10`, has a row
-here too, after the three it serves. The **d2d** column is as in
-[game-frontier.md](game-frontier.md).
+The two getters the picks call for their own globals, `FUN_00520b10` and
+`FUN_00520b20`, have rows here too, after the three they serve. The **d2d**
+column is as in [game-frontier.md](game-frontier.md).
 
 | Address | Name | Reading | d2d |
 |---|---|---|---|
@@ -20,6 +20,7 @@ here too, after the three it serves. The **d2d** column is as in
 | `FUN_0051c350` | `logon_word_send_pick` | 89 bytes, four callees, one stack word (`RET 0x4`). `FUN_0051a570` gives the reply word; the word 1 branch calls `FUN_00520c00` with `CL = 0x56` and then `FUN_005221f0`, whose `EAX` is the answer; the word 0 branch calls `FUN_00520c00` with `CL = 0x31` and then `FUN_0051a7d0` (the 0x31 CHANGEPASSWORD sender) and answers 1; any other word answers 0. `XrefsTo 0x51c350` on 2026-12-09 lists one reference, the data word at `0x72fb3c`, the slot `+0x9c` of the API table. | not compared |
 | `FUN_0051c3b0` | `logon_reply_word_2_pick` | 43 bytes, three callees: the sibling of `FUN_0051c320`. `FUN_00520b20` answers with the global `0x8822a0` and the answer lands in `[ECX]`; the reply word then picks `CL = 0x31` for the word 0 and `CL = 0x56` for the word 1 for `bnet_table_882128` by tail `JMP`, and any other word answers 0. The two indices are the pair `logon_word_send_pick` clears. `XrefsTo 0x51c3b0` on 2026-12-09 lists one reference, the data word at `0x72fb40`, the slot `+0xa0` of the API table. | not compared |
 | `FUN_00520b10` | `logon_reply_word_pick_get` | 6 bytes, no callee: `MOV EAX,[0x8822a4]` (`A1` with the 32-bit offset) then `RET`, the answer in `EAX`. `XrefsTo 0x520b10` on 2026-12-09 lists one call, `FUN_0051c320` (`logon_reply_word_pick`) at `0x51c323`. `XrefsTo 0x8822a4` lists this read and six writes at `0x5215d7`, `0x5215ef`, `0x521600`, `0x521611`, `0x521622` and `0x52165a`, sites Ghidra leaves without a function of their own. | not compared |
+| `FUN_00520b20` | `logon_reply_word_2_pick_get` | 6 bytes, no callee: `MOV EAX,[0x8822a0]` then `RET`, the answer in `EAX`. `XrefsTo 0x520b20` on 2026-12-09 lists one call, `FUN_0051c3b0` (`logon_reply_word_2_pick`) at `0x51c3b3`. `XrefsTo 0x8822a0` lists this read and two writes, at `0x521a3b` and at `0x521a87` (`MOV dword ptr [0x8822a0],0x0`), both sites without a function of their own. | not compared |
 
 ## `FUN_0051c320` (`logon_reply_word_pick`)
 
@@ -137,8 +138,9 @@ global and its own two indices:
 | 1 | `0x56` | the word `bnet_table_882128` reads |
 | other | nothing | 0 (`XOR EAX,EAX ; RET`) |
 
-`FUN_00520b20` is six bytes, `MOV EAX,[0x8822a0] ; RET`, with no names.tsv row;
-the first pick reads `0x8822a4` instead. `bnet_table_882128` is
+`FUN_00520b20` is six bytes, `MOV EAX,[0x8822a0] ; RET`
+(`logon_reply_word_2_pick_get`, the row below); the first pick reads `0x8822a4`
+instead. `bnet_table_882128` is
 `MOVZX EAX,CL` then `MOV EAX,[EAX*4 + 0x882128]`
 ([bnclient.md](bnclient.md) line 161), and the two indices `0x31` and `0x56` are
 the pair `logon_word_send_pick` above clears through `FUN_00520c00`, so the same
@@ -197,3 +199,30 @@ observable, next to the 0x40 bytes below and at the entry `ESP`, the seven
 registers, `EIP == emu.RET_MAGIC` and a heap buffer the function must not touch.
 The 19 mutants are the same set as for the getters of `src-logon-reply-words.md`,
 with the word below and the word above taken from this global's own neighbours.
+
+## `FUN_00520b20` (`logon_reply_word_2_pick_get`)
+
+6 bytes, `a1a0228800c3` (`DumpBytes 0x520b20 0x520b28 0x8`; the `cc` bytes past
+the `RET` are padding):
+
+```
+00520b20  MOV EAX,[0x008822a0]           ; a1 a0 22 88 00
+00520b25  RET                            ; c3
+```
+
+The sibling of the getter above, on the global four bytes below it.
+`logon_reply_word_2_pick` moves the answer into `[ECX]` before it reads the reply
+word. `XrefsTo 0x8822a0` on 2026-12-09 lists this read and two writes, at
+`0x521a3b` and at `0x521a87` (`MOV dword ptr [0x8822a0],0x0`), both sites without
+a function of their own. What the word holds is not established from the image.
+
+The oracle is `tools/emu/logon_reply_word_2_pick_get.py`:
+
+```
+cd tools/emu
+.venv/bin/python logon_reply_word_2_pick_get.py --exe "$D2_GAME_EXE" --count 300 --mutation-check
+.venv/bin/python logon_reply_word_2_pick_get.py --exe "$D2_GAME_EXE" --count 1 --mutation-check
+```
+
+The same case shape as above, on `0x8822a0`, with the 19 mutants taking the word
+below and the word above from this global's own neighbours.
