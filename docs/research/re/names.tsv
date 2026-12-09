@@ -2359,6 +2359,7 @@ address	name	evidence
 0060f8b0	ignorelist_find	FUN_00413ce0 hash, FUN_0060f590
 00610020	stpl_object_clear	ECX object: FUN_0060eb70 with the stack word 1, the dwords at +0x10 and +0x24 zeroed, FUN_0060f610 (stpl_bucket_array_free) run on the sub-object at +0x14 and its three leading dwords zeroed; one data reference at 0x6e62c0 and no call (unnamed-frontier.md)
 00610050	stpl_delete_flagged	ECX pointer, flags in the one stack word (ret 4): FUN_0060fd90 runs on the pointer, then FUN_00412650 takes the pointer, the string at 0x6cc824 which reads delete, -1 and 0 when flags bit 0 is set and the pointer is not null; the pointer comes back in EAX (unnamed-frontier.md)
+00610080	stpl_records_free_thunk	Five bytes, JMP 0x0060f950 and nothing else: the record-array unlinker takes ECX and ends on a bare RET, so it cleans no stack word (unnamed-frontier.md)
 006104a0	stpl_list_ctor_a	(From its calls:) a list object (FUN_0060f9d0), emptied (d2d_stpl_list_unlink_all). Only caller d2d_ignorelist_ctor (unnamed-frontier.md)
 00610610	block_zero_and_store	Fastcall (ECX object, one stack dword, ret 4): zeroes dwords +0x4..+0x14, stores the stack value at +0x18, returns the object pointer. No caller found (measured 2026-12-05)
 00610b30	stpl_list_ctor_b	(From its calls:) FUN_0060ecb0, FUN_006100b0. Only caller d2d_ignorelist_ctor (unnamed-frontier.md)
