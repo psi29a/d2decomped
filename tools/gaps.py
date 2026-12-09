@@ -396,6 +396,9 @@ def build(with_issues):
     totals["dead"] = sum(1 for r in records if r["dead"])
     totals["platform"] = sum(1 for r in records if r["platform"])
     totals["unnamed_library"] = sum(1 for r in records if r["unnamed_library"])
+    # Left out on purpose (the four above): counted as done, its own band on the page.
+    out_of_scope = [r for r in records if r["library"] or r["dead"] or r["platform"] or r["unnamed_library"]]
+    totals["out_of_scope"] = {"functions": len(out_of_scope), "bytes": sum(r["size"] for r in out_of_scope)}
     modules = collections.defaultdict(lambda: dict.fromkeys(LEVELS, 0))
     for r in counted:
         modules[r["module"] or "?"][r["status"]] += 1
@@ -523,8 +526,8 @@ def shade(pct):
 
 def progress_badge(done):
     """A self-contained badge using the same rounded percentage as the gap map."""
-    return f'''<svg xmlns="http://www.w3.org/2000/svg" width="172" height="20" role="img" aria-label="game.exe code: {done:.1f}% ported">
-<title>game.exe code: {done:.1f}% ported</title>
+    return f'''<svg xmlns="http://www.w3.org/2000/svg" width="172" height="20" role="img" aria-label="game.exe code: {done:.1f}% done">
+<title>game.exe code: {done:.1f}% done</title>
 <rect width="172" height="20" rx="3" fill="#555"/>
 <path fill="#176b3a" d="M108 0h61a3 3 0 0 1 3 3v14a3 3 0 0 1-3 3h-61z"/>
 <g fill="#fff" text-anchor="middle" font-family="Verdana, sans-serif" font-size="11">
@@ -577,7 +580,7 @@ def write(out, summary, records, frontier):
     t, repo = summary["totals"], "https://github.com/psi29a/d2decomped/blob/main/"
     total = sum(t[s]["functions"] for s in LEVELS)
     size = sum(t[s]["bytes"] for s in LEVELS)
-    done = 100 * (t["verified"]["bytes"] + t["ported"]["bytes"]) / size   # oracle: checked, not in d2d
+    done = done_share(t)
     with open(os.path.join(out, "progress.svg"), "w", encoding="utf-8") as f:
         f.write(progress_badge(done))
     md = ["---\ntitle: D2Decomp gap map\n---\n", "# D2Decomp gap map\n",
@@ -585,17 +588,18 @@ def write(out, summary, records, frontier):
           f"`{summary['generated']['commit']}` on {summary['generated']['date']} by `tools/gaps.py`. "
           f"Data: [gaps.json](gaps.json) (gaps, frontier, credits), [functions.tsv](functions.tsv) "
           f"(every function). New here? Read [CONTRIBUTING.md]({repo}CONTRIBUTING.md).\n",
-          f"**{done:.1f}% done**: verified or ported, by code bytes.\n",
+          f"**{done:.1f}% done**: verified, ported or out of scope, by code bytes.\n",
           f'<div style="background:var(--track, #ddd);border-radius:4px;height:1.2em"><div style="width:{done:.1f}%;height:100%;'
           f'border-radius:4px;background:{shade(done)}"></div></div>\n',
           "## game.exe functions\n", "| Status | Functions | Share | Code bytes | Share |", "|---|---|---|---|---|"]
     for s in reversed(LEVELS):
         md.append(f"| {s} | {t[s]['functions']:,} | {100 * t[s]['functions'] / total:.1f}% "
                   f"| {t[s]['bytes']:,} | {100 * t[s]['bytes'] / size:.1f}% |")
-    md.append(f"\nNot counted: {t['library']:,} library functions (named by Ghidra's signatures), "
+    md.append(f"\nOut of scope ({t['out_of_scope']['functions']:,} functions, {t['out_of_scope']['bytes']:,} code bytes, "
+              f"counted as done and not in the table above): {t['library']:,} library functions (named by Ghidra's signatures), "
               f"{t['dead']} stubs/orphans ([stubs.md]({repo}{RE_DIR}/stubs.md)), {t['platform']} Win32 wrappers "
               f"([win32.tsv]({repo}{RE_DIR}/win32.tsv)) and {t['unnamed_library']} functions of library code Ghidra "
-              f"didn't name ([library.tsv]({repo}{RE_DIR}/library.tsv)), out of scope. \"Cited\" means someone "
+              f"didn't name ([library.tsv]({repo}{RE_DIR}/library.tsv)). \"Cited\" means someone "
               f"wrote the address down, not that it's understood; \"oracle\" that an oracle or test runs it "
               f"but no d2d code cites it, so it isn't done.\n")
     md.append(done_line(summary["remaining"]) + "\n")
@@ -700,6 +704,12 @@ def history(out):
         json.dump(points, f, indent=1)
     with open(cache_path, "w", encoding="utf-8") as f:
         json.dump(cache, f)
+
+
+def done_share(totals):
+    """% done by code bytes: verified, ported or out of scope, of all of game.exe's (oracle: checked, not in d2d)."""
+    out = totals["out_of_scope"]["bytes"]
+    return 100 * (totals["verified"]["bytes"] + totals["ported"]["bytes"] + out) / (sum(totals[s]["bytes"] for s in LEVELS) + out)
 
 
 def done_line(remaining):
