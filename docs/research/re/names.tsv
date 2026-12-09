@@ -1307,6 +1307,7 @@ address	name	evidence
 00501910	text_width_first_line	EAX wide text: the width up to the first line break. Only caller FUN_00501a80 (src-frontier.md)
 005019c0	text_height	ESI wide text: (line breaks) × the font's line height × DAT_0072e004 / 10. Callers FUN_00502520, d2d_gamemenu_cels, FUN_00503000 (src-frontier.md)
 00501fe0	text_draw_clipped	Draws wide text glyph by glyph (d2d_renderer_cel_colour, mode 5) from x, a line break moving up a line, colour codes switching the colour (a digit above 12 stops the colour), until x passes the limit. Only caller ... (src-frontier.md)
+005023a0	font_call_502190	Its one stack word into EAX, ECX and EDX left as they are, then FUN_00502190 and the value that call returns; RET 0x4. No xref names a caller; FUN_00502190 is reached through it alone (src-frontier.md)
 00502480	hint_box_draw	A text box kept on screen (clamped to the buffer size, 0x1f from the bottom): a rectangle (d2d_renderer_rect_mode) the text's width and one line high, then the text (FUN_00501a80). Only caller FUN_004ffe50 (src-frontier.md)
 005025c0	hint_box_draw_multi	As hint_box_draw for several lines (text_height), 4 px in from the given width. Only caller FUN_004fbf30 (src-frontier.md)
 005028a0	text_list_free	Fastcall list: each node (next +4) and its text freed (lines 0x579, 0x57a). Callers the join error text, the chat input and FUN_0047b720 (src-frontier.md)
