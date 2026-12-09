@@ -8,10 +8,13 @@ Run: cd tools/emu && .venv/bin/python sfile_open_probe.py --exe /path/to/game.ex
 # gaps-runs: FUN_00482e00
 
 `FUNCS` holds one row per traced copy of this body: `FUN_0042fce0`
-(`file_open_probe`) and `FUN_00482e00` (`file_open_probe_2`), the same 44 bytes with
-the jump targets taken relative to its own start (the two disassemblies compared
-2026-12-05: /tmp/bk124-d.txt and /tmp/bk124-twin-d.txt, the same mnemonics and the
-same +0x12 return and +0x1a close-arm offsets).
+(`file_open_probe`) and `FUN_00482e00` (`file_open_probe_2`): the same instruction
+sequence in the same 44 bytes, with the two `CALL` displacements taken relative to
+where each copy sits, so the targets are the same absolute `0x4192f0` and
+`0x4198d0` and the encoded bodies are not identical (the two disassemblies
+compared 2026-12-05: /tmp/bk124-d.txt and /tmp/bk124-twin-d.txt, the same
+mnemonics, the same +0x12 return and +0x1a close-arm offsets, and the six of
+the two `CALL` rel32 bytes that differ).
 
 `FUN_0042fce0` asks Storm whether the name in `ECX` opens, and gives the file
 back straight away (`0x42fce0..0x42fc0c`, 44 bytes, a plain `RET`, one `ECX`
