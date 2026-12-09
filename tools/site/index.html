@@ -15,7 +15,7 @@
   --gold: #c7b377;      /* unique items */
   --dim: #8a7a55; --faint: #2a2115;
   --blood: #b01e14; --mana: #6969ff; --set: #3fbf3f; --text: #d8d0c0;
-  --verified: var(--set); --ported: var(--gold); --oracle: #d08a3a; --cited: var(--mana); --untouched: #3b3329;
+  --out: #4f5f6b; --verified: var(--set); --ported: var(--gold); --oracle: #d08a3a; --cited: var(--mana); --untouched: #3b3329;
   --font-sign: "Cinzel", Georgia, serif;
   --font-ui: "Barlow Condensed", "Arial Narrow", sans-serif;
   color-scheme: dark;
@@ -133,11 +133,11 @@ codex "Help me contribute: follow AGENTS.md from section 1"</pre><button class="
     <div class="legend" id="legend"></div>
     <p class="note"><b>Verified</b>: an oracle in <code>tools/emu</code> runs game.exe's own code beside d2d's, or a test pins it.
       <b>Ported</b>: d2d's code cites it. <b>Cited</b>: someone wrote the address down.
-      Library code and stubs are not counted. <span id="remaining"></span></p>
+      <b>Out of scope</b>: library code, stubs and Win32 wrappers, left out on purpose, so counted as done. <span id="remaining"></span></p>
   </section>
   <section id="trend">
     <h2>TREND <small>share of code bytes, at main's last commit each day</small></h2>
-    <svg class="chart" id="trendChart" viewBox="0 0 760 300" role="img" aria-label="Share of game.exe code bytes verified, ported, oracle-checked and cited, day by day"></svg>
+    <svg class="chart" id="trendChart" viewBox="0 0 760 300" role="img" aria-label="Share of game.exe code bytes out of scope, verified, ported, oracle-checked and cited, day by day"></svg>
   </section>
   <section id="modules">
     <h2>MODULES <small>from the source file an assert names; click a column to sort</small></h2>
@@ -168,6 +168,12 @@ codex "Help me contribute: follow AGENTS.md from section 1"</pre><button class="
 <script>
 (function () {
   var LEVELS = ['verified', 'ported', 'oracle', 'cited', 'untouched'];
+  // The bands, bottom up: what's left out on purpose (tools/gaps.py out_of_scope) counts as done.
+  var BANDS = ['out', 'verified', 'ported', 'oracle', 'cited'];
+  var NAMES = { out: 'out of scope' };
+  function band(t, s) { return s === 'out' ? (t.out_of_scope || { functions: 0, bytes: 0 }) : t[s]; }
+  function allBytes(t) { return LEVELS.reduce(function (sum, s) { return sum + t[s].bytes; }, band(t, 'out').bytes); }
+  function doneShare(t) { return (t.verified.bytes + t.ported.bytes + band(t, 'out').bytes) / allBytes(t); }
   var onboard = document.getElementById('onboard');
   onboard.addEventListener('click', function (e) {
     var button = e.target.closest('button');
@@ -185,28 +191,31 @@ codex "Help me contribute: follow AGENTS.md from section 1"</pre><button class="
   });
   function fmt(n) { return n.toLocaleString('en-US'); }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
-  function bar(counts, key) {
-    var total = LEVELS.reduce(function (sum, s) { return sum + (key ? counts[s][key] : counts[s]); }, 0) || 1;
+  function bar(counts) {   // a module's functions
+    var total = LEVELS.reduce(function (sum, s) { return sum + counts[s]; }, 0) || 1;
     return LEVELS.slice(0, 4).map(function (s) {
-      var n = key ? counts[s][key] : counts[s];
+      var n = counts[s];
       return '<i title="' + s + ' ' + fmt(n) + '" style="width:' + (100 * n / total) + '%;background:var(--' + s + ')"></i>';
     }).join('');
   }
   fetch('gaps.json').then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (d) {
-    var t = d.totals, bytes = 0, fns = 0;
-    LEVELS.forEach(function (s) { bytes += t[s].bytes; fns += t[s].functions; });
-    var done = 100 * (t.verified.bytes + t.ported.bytes) / bytes;
+    var t = d.totals, bytes = allBytes(t), fns = band(t, 'out').functions;
+    LEVELS.forEach(function (s) { fns += t[s].functions; });
+    var done = 100 * doneShare(t);
     document.getElementById('stamp').textContent = d.generated.date + ' · ' + d.generated.commit;
     document.getElementById('big').innerHTML =
-      '<div class="cell main"><b>' + done.toFixed(1) + '%</b><span>ported or verified</span></div>' +
+      '<div class="cell main"><b>' + done.toFixed(1) + '%</b><span>done: verified, ported or out of scope</span></div>' +
       '<div class="cell"><b>' + fmt(t.verified.functions) + '</b><span>functions verified</span></div>' +
       '<div class="cell"><b>' + fmt(t.ported.functions) + '</b><span>functions ported</span></div>' +
       '<div class="cell"><b>' + fmt(fns) + '</b><span>functions in game.exe</span></div>';
     var barEl = document.getElementById('bar');
-    barEl.innerHTML = bar(t, 'bytes');
-    barEl.setAttribute('aria-label', done.toFixed(1) + '% of code bytes ported or verified');
-    document.getElementById('legend').innerHTML = LEVELS.map(function (s) {
-      return '<span><i style="background:var(--' + s + ')"></i>' + s + ' ' + (100 * t[s].bytes / bytes).toFixed(1) + '%</span>';
+    barEl.innerHTML = BANDS.map(function (s) {
+      var n = band(t, s).bytes;
+      return '<i title="' + (NAMES[s] || s) + ' ' + fmt(n) + '" style="width:' + (100 * n / bytes) + '%;background:var(--' + s + ')"></i>';
+    }).join('');
+    barEl.setAttribute('aria-label', done.toFixed(1) + '% of code bytes done: verified, ported or out of scope');
+    document.getElementById('legend').innerHTML = BANDS.concat(['untouched']).map(function (s) {
+      return '<span><i style="background:var(--' + s + ')"></i>' + (NAMES[s] || s) + ' ' + (100 * band(t, s).bytes / bytes).toFixed(1) + '%</span>';
     }).join('');
     var left = Object.keys(d.remaining).filter(function (k) { return d.remaining[k]; });
     document.getElementById('remaining').textContent = left.length
@@ -247,7 +256,7 @@ codex "Help me contribute: follow AGENTS.md from section 1"</pre><button class="
     }).join('');
   }).catch(function (e) { document.getElementById('stamp').textContent = 'gaps.json failed to load (' + e.message + ')'; });
 
-  // Stacked areas, bottom up: verified, then ported, oracle and cited, as a share of all counted code bytes.
+  // Stacked areas, bottom up: out of scope, verified, then ported, oracle and cited, as a share of all code bytes.
   fetch('history.json').then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (points) {
     var svg = document.getElementById('trendChart'), left = 44, right = 744, top = 16, bottom = 270;
     if (points.length < 2) { document.getElementById('trend').hidden = true; return; }
@@ -259,14 +268,11 @@ codex "Help me contribute: follow AGENTS.md from section 1"</pre><button class="
         '<text x="' + (left - 6) + '" y="' + (yAt(share) + 4) + '" text-anchor="end">' + share * 100 + '%</text>';
     });
     var below = points.map(function () { return 0; });
-    LEVELS.slice(0, 4).forEach(function (s) {
-      var above = points.map(function (p, i) {
-        var t = p.totals, all = LEVELS.reduce(function (sum, l) { return sum + t[l].bytes; }, 0);
-        return below[i] + t[s].bytes / all;
-      });
+    BANDS.forEach(function (s) {
+      var above = points.map(function (p, i) { return below[i] + band(p.totals, s).bytes / allBytes(p.totals); });
       var path = above.map(function (v, i) { return xAt(i) + ',' + yAt(v); })
         .concat(below.map(function (v, i) { return xAt(i) + ',' + yAt(v); }).reverse());
-      html += '<polygon points="' + path.join(' ') + '" fill="var(--' + s + ')" opacity=".85"><title>' + s + '</title></polygon>';
+      html += '<polygon points="' + path.join(' ') + '" fill="var(--' + s + ')" opacity=".85"><title>' + (NAMES[s] || s) + '</title></polygon>';
       below = above;
     });
     var step = Math.ceil(points.length / 8);

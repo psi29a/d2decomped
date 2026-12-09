@@ -40,15 +40,16 @@ jobs:
           [ -n "$DISCORD_WEBHOOK" ] || exit 0
           python3 - <<'EOF'
           import json, os, urllib.request
-          def done(summary):
+          def done(summary):   # tools/gaps.py done_share: out of scope counts as done
               t = summary["totals"]
               levels = ("untouched", "cited", "oracle", "ported", "verified")
-              return round(100 * (t["verified"]["bytes"] + t["ported"]["bytes"]) / sum(t[s]["bytes"] for s in levels), 1)
+              out = t["out_of_scope"]["bytes"]
+              return round(100 * (t["verified"]["bytes"] + t["ported"]["bytes"] + out) / (sum(t[s]["bytes"] for s in levels) + out), 1)
           try:
               with urllib.request.urlopen("https://psi29a.github.io/d2decomped/gaps.json", timeout=30) as r:
                   old = done(json.load(r))
-          except Exception as error:
-              print(f"no live gaps.json to compare: {error}"); raise SystemExit
+          except Exception as error:   # a live gaps.json from before out_of_scope too: no step to announce
+              print(f"no live gaps.json to compare: {error!r}"); raise SystemExit
           new_summary = json.load(open("site/gaps.json"))
           new = done(new_summary)
           print(f"done: {old}% -> {new}%")

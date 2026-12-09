@@ -178,13 +178,13 @@ machine.call(0x4010c0)
                 svg = ET.fromstring(gaps.progress_badge(value))
                 self.assertIn(expected, svg.attrib["aria-label"])
                 self.assertEqual(svg.find("{http://www.w3.org/2000/svg}title").text,
-                                 f"game.exe code: {expected} ported")
+                                 f"game.exe code: {expected} done")
                 self.assertIn(expected, [node.text for node in svg.iter("{http://www.w3.org/2000/svg}text")])
 
     def test_written_badge_tracks_byte_weighted_gap_map(self):
         totals = {status: {"functions": 1, "bytes": size} for status, size in
                   zip(gaps.LEVELS, (5, 5, 40, 30, 20))}
-        totals.update(library=0, dead=0, platform=0, unnamed_library=0)
+        totals.update(library=0, dead=0, platform=0, unnamed_library=0, out_of_scope={"functions": 0, "bytes": 0})
         summary = {"totals": totals, "generated": {"commit": "abc", "date": "2026-01-01"},
                    "remaining": {}, "modules": {}, "port_next": [], "blocking": [], "gaps": [],
                    "oracles": {"scripts": [], "missing": {}}, "credits": []}
@@ -196,6 +196,11 @@ machine.call(0x4010c0)
                 page = (Path(directory) / "gaps.md").read_text(encoding="utf-8")
                 self.assertIn(expected, badge.attrib["aria-label"])
                 self.assertIn(f"**{expected} done**", page)
+            # Out-of-scope code counts as done, of all bytes: (20 + 30 + 100) / (100 + 100).
+            totals["ported"]["bytes"] = 30
+            totals["out_of_scope"] = {"functions": 1, "bytes": 100}
+            gaps.write(directory, summary, [], [])
+            self.assertIn("**75.0% done**", (Path(directory) / "gaps.md").read_text(encoding="utf-8"))
 
 if __name__ == "__main__":
     unittest.main()
