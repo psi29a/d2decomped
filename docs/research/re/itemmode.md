@@ -159,7 +159,7 @@ Where game.exe calls them:
 | To the cursor (`FUN_00560420`, `FUN_00562250`) | `FUN_0055c6e0` | taken off, on any page: a tome lifted out of the stash still takes its quantity off |
 | The belt spills (`FUN_005608c0`) | `FUN_0055c6e0`, then `FUN_0055c270` where it lands in the bags | |
 | Auto-belt (`FUN_0054d520`, PlrMsg.cpp), a sale (`FUN_00579510`), a drop | none | unchanged |
-| A scroll onto a tome (`FUN_0055ef20`) | `FUN_0055c070(1)` on the tome (EAX at `0x55f0e7`) | +1 on the tome's skill |
+| A scroll onto a tome (`FUN_0055ef20`), from the hand or a ground pickup's stacking (`FUN_00563560` -> `FUN_00560020`) | `FUN_0055c070(1)` on the tome (EAX at `0x55f0e7`) | +1 on the tome's skill |
 | A tome stacked onto a tome (`FUN_0055e590`, `FUN_0055d0d0`, `FUN_0055d370`) | `FUN_0055c070` with what moved, only when both are type 0x12 | |
 | A read: a use (`FUN_0055e170`), a belt use (`FUN_00562390`), identify (`FUN_00561ed0`) | `FUN_0055e0d0`, or its inline copy for a scroll | one down |
 | A scroll or tome skill's cast (srvdofunc 113, `FUN_005bf3d0`) | the first item in the list that feeds the skill (a book with stat 0x46 above 0), stored -> `FUN_0055e170`, belt -> `FUN_00562390`, worn -> nothing | one down |

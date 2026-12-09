@@ -5,7 +5,8 @@
 // 0x56039b); a lift to the cursor takes the item off on any page
 // (FUN_00560420), the stash's too; a put on a free spot adds, but not in
 // the stash (FUN_00560200); a scroll onto a tome adds 1 to the tome's
-// skill (FUN_0055ef20 -> FUN_0055c070); the View carries the counts.
+// skill (FUN_0055ef20 -> FUN_0055c070), from the hand or off the ground
+// (FUN_00560020); the View carries the counts.
 // Needs the data; SKIPs without it.
 
 #include <character.hpp>
@@ -114,10 +115,23 @@ int main() try {
     world.apply(cmd::ScrollToBook{ carried_tome }, now);
     assert(!actor->held && actor->tomes.count(book_skill) == 6);
 
+    // A scroll off the ground into the bags' tome (FUN_00560020 ->
+    // FUN_0055ef20): +1 on the tome's skill, none on the scroll's.
+    const bool dropped = world.loot.put({ .code = "tsc" }, actor->player.x, actor->player.y, 1, world.fight.spawning.game, now);
+    assert(dropped);
+    const int picked = world.loot.ground.back().id;
+    world.apply(cmd::Pickup{ picked }, now);
+    for (int tick = 0; tick < 50 && world.loot.index_of(picked) >= 0; ++tick) {
+        world.tick({}, now + kTickMs, now);
+        now += kTickMs;
+    }
+    assert(world.loot.index_of(picked) < 0);
+    assert(actor->tomes.count(book_skill) == 7 && actor->tomes.count(scroll_skill) == 0);
+
     const auto view = world.view();
     assert(view.tome_counts == actor->tomes.entries);
 
-    std::printf("ok: tome counts follow the moves (join, lifts, puts, a scroll into a tome)\n");
+    std::printf("ok: tome counts follow the moves (join, lifts, puts, a scroll into a tome, a pickup)\n");
     return 0;
 } catch (const std::exception& error) {
     std::fprintf(stderr, "test_tome_count_world: %s\n", error.what());

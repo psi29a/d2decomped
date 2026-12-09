@@ -864,7 +864,9 @@ auto World::tick_level(std::span<const Order> orders, std::uint32_t now_ms, std:
                     if (actor->pick_to_cursor) loot.take_to_cursor(ground_index, actor->held, now_ms);   // FUN_0055cf50: no count
                     else {
                         const auto had = item_ids_now();
+                        const auto quantities = item_quantities_now();
                         loot.take(ground_index, now_ms);
+                        tome_add_grown(quantities);   // FUN_00560020: into a carried tome, FUN_0055c070
                         tome_add_new(had);   // FUN_00563560: into the belt or the bags (FUN_005600a0), FUN_0055c270
                     }
                     if (loot.index_of(actor->pick_item) < 0) item_event(code, now_ms);   // taken: event 4, into the bags (FUN_00563560) or the hand (FUN_0055cf50, 0x55d0ad)
