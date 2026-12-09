@@ -2575,6 +2575,7 @@ address	name	evidence
 00627810	stat_add_signed	FUN_006270b0(a, b, c, 0). Only caller d2d_town_flash (unnamed-frontier.md)
 00627830	unit_stat_total_if_queued	Two stack words, a unit and a stat, RET 0x8: 0 unless the stat list at unit +0x5c is there and its flags +0x10 carry bit 31, else FUN_00626200(list, stat << 16) (char-panel.md:593). verified unit_stat_total_if_queued.py
 00627af0	skill_desc_valid	Fastcall skill: 1 when its Skills.txt row (data tables +0xb98, 0x23c bytes, count +0xba0) is non-null and the row's SkillDesc word +0x194 is in [0, +0xb94) (as char-panel.md reads it), else 0. Only caller FUN_0062cbe0 (unnamed-frontier.md)
+00627b70	seed_pick_in_range	Fastcall low ECX, high EDX, stack an unused word and a holder: a null holder answers 0; low >= high answers low; else seed_rand_below draws over *holder +0x20 for high - low + 1 and the answer is the draw plus low (unnamed-frontier.md)
 00627c20	stat_calc_eval	Runs the calc bytes at data tables +0x98 + offset (d2d_skills_eval_calc, callbacks 0x627b40, 0x74463c) with two arguments; 0 past the end. 5 callers, among them the potion rate d2d_rules_potion_rate (unnamed-frontier.md)
 00627c90	item_data_alloc	0x74 bytes (Items.cpp 0xd2, 0xd5)
 00627d00	item_data_free	Items.cpp 0x10a
