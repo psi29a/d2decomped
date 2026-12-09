@@ -34,7 +34,7 @@ count (1, 8, 0x10 or 0x20) at `[esp + 4]`. The `CALL` puts the return address on
 top, so at the callee's entry the return address is at `[esp]`, the reader at
 `[esp + 4]` and the count at `[esp + 8]`, which is the view `emu.arg` reads
 (`0x411020` is a thunk to `bits_read` `FUN_00410f60`, which ends on `RET 0x8` and
-pops all three). What the last call answers is the value
+pops the return address and both arguments). What the last call answers is the value
 returned: EAX is left as the callee's EAX.
 
     FUN_0045c300: read 1 bit; when it is 0 read 8 bits; else read 1 bit again and,
