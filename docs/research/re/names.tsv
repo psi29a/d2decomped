@@ -48,6 +48,7 @@ address	name	evidence
 00410610	log_printf	Asserts the format (line 0x12b), then FUN_00410340(1, format, va). 36 callers (unnamed-frontier.md)
 00410660	log_printf_to	As log_printf with a log id first (asserts the format, line 0x13c). 26 callers, among them FUN_00539760 (unnamed-frontier.md)
 00410700	log_record_value	Cdecl: with the first argument 0 it reports the internal error of line 0x162 (FUN_00408090, FUN_00408a60) and exits -1 (FUN_00681e09); otherwise FUN_00410340 with ECX 0x6cc837, EDX 0, EAX that argument and the stack words 0, the argument, &[EBP+0xc]. 0 callers (call and pointer scan, 2026-12-04) (log-record.md)
+004107d0	qword_atomic_load_into	LOCK CMPXCHG8B loads the qword at arg2 (EDX) over arg1 (ECX); the source keeps its value. Callers FUN_004109d0, FUN_00410a80 (src-atomic-qword.md)
 00410b10	bits_set	ORs byte arg1[n >> 3] with the mask table 0x6ce268[n & 7]
 00410b50	bits_clear	ANDs byte arg1[n >> 3] with the mask table 0x6ce2e8[n & 7]
 00410b70	bits_toggle	XORs byte arg1[n >> 3] with the mask table 0x6ce268[n & 7] and returns that mask; ret 8, no caller (call and pointer scan, 2026-12-04) (bit-ops.md)
