@@ -454,6 +454,7 @@ column list given); d2d reads the same files with its own loaders.
 | `FUN_0066abe0` | `room_neighbours_flag_b` | As `room_neighbours_flag_a` with the lists swapped: nothing when the `+0xc` list is empty. Only caller `FUN_0061ac90` | not compared |
 | `FUN_0067f6f0` | `outdoor_presets_a` | `FUN_0067f470` with seven preset ids (0x18b, 0x19b, 0x191, 0x192, 0x18f, 0x18e, 0x193), mode 0. Only caller `FUN_0067f980` | not compared: d2d places outdoor presets (components/drlg/outdoor.hpp:1040) |
 | `FUN_0067f740` | `outdoor_presets_b` | 0x18b, 0x19b, 0x190, 0x18e (mode 0) and 0x194..0x197 (mode 1). Same caller | not compared (as `outdoor_presets_a`) |
+| `FUN_0067f7a0` | `preset_pair_18c_18d` | No xrefs: builds the preset list {0x18c, 0x18d} on its own frame and calls `FUN_0067f470` with the count 2 and the every-file flag 0 (drlg.md) | `tools/emu/preset_pair_18c_18d.py` |
 | `FUN_0067f7d0` | `outdoor_presets_c` | 0x19b, 0x18f, 0x18e, 0x193 (mode 0), then 0x18b twice (mode 1). Same caller | not compared (as `outdoor_presets_a`) |
 | `FUN_0067f830` | `outdoor_presets_d` | 0x19d, 0x198, 0x199, 0x19a (mode 0). Same caller | not compared (as `outdoor_presets_a`) |
 | `FUN_0067f870` | `outdoor_presets_e` | 0x18b, 0x190, 0x18e, 0x194, 0x195 (mode 0), then 0x19b twice (mode 1). Same caller | not compared (as `outdoor_presets_a`) |
