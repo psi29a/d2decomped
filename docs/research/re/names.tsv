@@ -3015,6 +3015,7 @@ address	name	evidence
 00660290	belts_txt_load	Loads belts.txt (numboxes, box1..16 left / right / top / bottom). Only caller FUN_00619300 (unnamed-frontier.md)
 00660c60	belts_free	Frees the belts table. Only caller d2d_tables_unload_all (unnamed-frontier.md)
 00660d10	belt_box_rect	(belt, resolution, out, box): row belt + res × 7 (0x108 bytes)'s box n rectangle; asserts (lines 0x79, 0x7a, 0x8f). 4 callers, among them d2d_belt_key_labels (unnamed-frontier.md)
+006611c0	deref_first_dword	no xrefs: answers the dword at arg0 and writes no other register, with no null check. verified deref_first_dword.py (unnamed-frontier.md)
 00661210	set_field_0c	(record, value): +0xc := value (frontier-ring.md)
 00661220	overhead_byte_8	The byte +8 of an overhead record. Callers FUN_004a0b30 and one more (unnamed-frontier.md)
 006617b0	code4_pad	Copies a code (ECX) into 4 bytes at EAX, padding with spaces after its end; longer codes keep 4 (frontier-ring.md)
