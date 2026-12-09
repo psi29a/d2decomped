@@ -8,18 +8,18 @@ Run: cd tools/emu && .venv/bin/python bits_prefix_read.py --exe /path/to/game.ex
 
 # gaps-runs: FUN_0045c300, FUN_0045c340
 
-0x45c300..0x45c339 (57 bytes, 22 instructions) and 0x45c340..0x45c363 (35 bytes,
-13 instructions), disassembled 2026-12-05:
+0x45c300..0x45c338 (57 bytes, 27 instructions) and 0x45c340..0x45c362 (35 bytes,
+17 instructions), disassembled 2026-12-05:
 
     FUN_0045c300                          FUN_0045c340
     PUSH ESI; MOV ESI,ECX                 PUSH ESI; MOV ESI,ECX
     PUSH 0x1; PUSH ESI; CALL 0x411020     PUSH 0x1; PUSH ESI; CALL 0x411020
     TEST EAX,EAX; JNZ probe               TEST EAX,EAX; JNZ probe
-    PUSH 0x8; PUSH ESI; CALL 0x411020     PUSH 0x10; PUSH ESI; CALL 0x411020
+    PUSH 0x8; PUSH ESI; CALL 0x411020     PUSH 0x8; PUSH ESI; CALL 0x411020
     POP ESI; RET                          POP ESI; RET
-    probe:
-    PUSH 0x1; PUSH ESI; CALL 0x411020
-    TEST EAX,EAX; JNZ wide
+    probe:                                probe:
+    PUSH 0x1; PUSH ESI; CALL 0x411020     PUSH 0x10; PUSH ESI; CALL 0x411020
+    TEST EAX,EAX; JNZ wide                POP ESI; RET
     PUSH 0x10; PUSH ESI; CALL 0x411020
     POP ESI; RET
     wide:
