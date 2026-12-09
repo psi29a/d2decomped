@@ -1146,6 +1146,7 @@ address	name	evidence
 004e1b10	client_skill_missile_long	ECX caster, EDX skill, stack level: ORs 0x40 into caster +0xc4, builds a type-3 block from the skill's missile row (short +0xea) and target offset, FUN_004cd540, tags level (missiles.md "Client skill missile, long form")
 004e3720	client_skill_missile_short	ECX caster, EDX skill, stack level: ORs 0x40 into caster +0xc4, FUN_004c5420 missile tagged with the skill calc1 value (missiles.md "Client skill missile, short form")
 004e4020	stub_4e4020	Returns. Callers FUN_00480e30, FUN_00480e70, FUN_00480ec0 (unnamed-frontier.md)
+004e4080	float_sqrt_caller_cleans	sqrt of one stack float, answer in ST0, word left for the caller. Callee __CIsqrt. No callers (src-float-sqrt.md)
 004e4100	now_plus	Fastcall n: FUN_004e40a0() + n. 4 callers, ported: FUN_004ba020, FUN_004cb460, FUN_004cc380 (unnamed-frontier.md)
 004e4120	now_minus	FUN_004e40a0() − n. Only caller FUN_004e42e0 (unnamed-frontier.md)
 004e4130	sqrt_float	sqrt to float. Only caller FUN_004dfc20 (unnamed-frontier.md)
