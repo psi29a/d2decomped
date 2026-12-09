@@ -1157,6 +1157,11 @@ int main(int argc, char** argv) try {
         assert(started && second.talking[0] < 0);
         pair.tick(std::vector<Order>{ Order{ second.id, cmd::Chat{ -1 } } }, 31 * kTickMs, 30 * kTickMs);
         assert(pair.npc_talkers.size() == 1 && pair.npc_talkers.begin()->second.has(pair.lead().id));
+        // The party leaving together (arrive, one screen) takes every talk with it.
+        const auto* talk_moor = data->level(d2d::rules::level_ids::kBloodMoor);
+        pair.act_as(pair.lead());
+        pair.arrive(talk_moor, float(talk_moor->ds1.width()) / 2, float(talk_moor->ds1.height()) / 2, "a test");
+        assert(pair.npc_talkers.empty());
         std::printf("OK: two players talking to two NPCs make both stand; another level's talkers don't; unshown talks and trips end\n");
     }
     {   // gold find (FUN_005589a0): the coins times (100 + stat 79) / 100
