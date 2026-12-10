@@ -440,7 +440,10 @@ class Rig:
         machine = self.machine
         mu = machine.mu
         mu.mem_write(TBL, table_image(case))
-        mu.mem_write(OUT, out_image(kind_type, seed))
+        mu.mem_write(OUT, pattern(OUT_SIZE, seed))
+        block = machine.view("preset_block", OUT)
+        block.type = kind_type
+        block.flags = FLAG_START
         mu.mem_write(OBJECT, pattern(0x40, seed))
         mu.mem_write(ENTRY_ESP - WINDOW, pattern(WINDOW, seed))
         self.seen = ()
