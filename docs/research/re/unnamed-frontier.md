@@ -481,6 +481,7 @@ column list given); d2d reads the same files with its own loaders.
 | `FUN_006886c0` | `crt_cos` | `cos`, as `crt_log`. Only caller `d2d_light_act4_light` | no counterpart (the CRT) |
 | `FUN_0068abac` | `crt_fputc` | The CRT's character output to a stream. 10 callers | no counterpart (the CRT) |
 | `FUN_0068b5a3` | `crt_output` | The CRT's formatted output engine (`printf` core, locale). 8 callers | no counterpart (the CRT) |
+| `FUN_006bc680` | `guarded_flag_set` | 21 bytes: `PUSH EBP`, `PUSH ESI`, `MOV ESI,[EBP+8]`, a `TEST`/`JZ` over `CALL FUN_006bc2c0`, then `RET 0x4`. The callee reloads `[ESI+0x110]`, enters the section at `+0xc` of it, stores 1 at `[ESI+0x124]` and at `+0x2c` of the reloaded pointer, and leaves the section. Only caller `FUN_0044a070` | not compared |
 | `FUN_006bcac0` | `slot_pool_reset` | Fastcall pool not locked (`+0x108`): next -1, counts 0, `+0x118` = 0x8000, each slot's first word 0. 5 callers, ported: `FUN_00472590`, `FUN_004726f0`, `FUN_00472c20` | not compared |
 | `FUN_006bcc10` | `slot_pool_get` | Fastcall (pool, handle): the slot (high word index under `+0x100`) whose serial matches the low word (0 any); asserts (lines 0xdb, 0xde). Only caller `FUN_006bccd0` | not compared |
 | `FUN_006bccc0` | `slot_pool_lock_reset` | `+0x108` = 1, then `slot_pool_reset`. Only caller `FUN_00472320` | not compared |
