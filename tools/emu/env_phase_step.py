@@ -233,7 +233,9 @@ class Rig:
         mu = machine.mu
         self.seen = []
         self.env, self.level_id, self.act, self.colour_answer = self.env, level_id, act, colour_answer
-        mu.mem_write(self.env, env_image(phase, scale, eclipse, seed))
+        mu.mem_write(self.env, pattern(ENV_SIZE, seed))
+        env = machine.view("environment", self.env)
+        env.phase, env.scale, env.eclipse = phase, scale, eclipse
         mu.mem_write(NORMAL_TABLE, table_image(seed))
         mu.mem_write(ENTRY_ESP - BELOW, pattern(BELOW, seed))
         mu.mem_write(ENTRY_ESP, pattern(ABOVE, (seed + 1) & 0x7F))
