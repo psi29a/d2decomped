@@ -484,6 +484,18 @@ class Rig:
         self.calls = []
         for address, block in memory_image(case):
             mu.mem_write(address, block)
+        for base, chain in ((ROOM_A, case["chain_a"]), (ROOM_B, case["chain_b"])):
+            for index, mask in enumerate(chain):
+                room = machine.view("room", base + index * ROOM_STRIDE)
+                room.next = (base + (index + 1) * ROOM_STRIDE
+                             if index + 1 < len(chain) else 0)
+                room.mask = mask
+        for base, units in ((UNIT_A, case["units_a"]), (UNIT_B, case["units_b"])):
+            for index, kind in enumerate(units):
+                unit = machine.view("preset_unit", base + index * UNIT_STRIDE)
+                unit.next = (base + (index + 1) * UNIT_STRIDE
+                             if index + 1 < len(units) else 0)
+                unit.kind = kind
         mu.mem_write(ENTRY_ESP - WINDOW, pattern(WINDOW, case["seed"]))
         incoming = incoming_of(case["seed"])
         incoming["edx"] = case["kind"]
