@@ -12,8 +12,8 @@ the hex fill's own dword when it ended the run early.
 | 0x51e281 | `CALL FUN_005234d0`                     | entry bookend (storm-file.md frees registered buffers) |
 | 0x51e288 | `CALL FUN_00523ab0` with ECX=0          | the selector: `[0x882744]` for key 0, `[0x88274c]` otherwise |
 | 0x51e290 | `CALL FUN_00413750` on the pointer      | the real strlen (chat.md); 0x57 reporter on null |
-| 0x51e2bc / 0x51e2fb | length 0x10 → `CALL FUN_0051ddd0` | hex fill over three stack locals (-0x14/-0x18/-0x1c); the dword answer becomes the result |
 | 0x51e2b0 / 0x51e30c | length 0x1a → `CALL FUN_00522ae0` | residue decode; sets one regardless of its answer |
+| 0x51e2bc / 0x51e2fb | length 0x10 → `CALL FUN_0051ddd0` | hex fill over three stack locals (-0x14/-0x18/-0x1c); the dword answer becomes the result |
 | 0x51e2d2 | `CALL FUN_0051bec0`                     | expansion test between the halves; zero ends the run carrying what the first half left |
 | 0x51e2db | `CALL FUN_00523ab0` with ECX=1          | the second registered string, same length rules, no gate after it |
 | 0x51e32a | `CALL FUN_005239c0`                     | exit bookend |
