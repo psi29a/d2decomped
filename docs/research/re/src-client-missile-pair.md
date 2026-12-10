@@ -42,7 +42,9 @@ with `Disasm`, the counts the Ghidra run printed) is
     MOV ECX,ESI; CALL 0x45adf0; MOV EDI,EAX    the entry's x
     MOV ECX,ESI; CALL 0x45ae20            the entry's y, in EAX
     MOV ECX,[EBP-0x4]                     the client player again
-    PUSH 0x1; PUSH 0x0; PUSH EBX; PUSH EDI     level, skill, y, x
+    PUSH 0x1; PUSH 0x0                    level, skill
+    MOV EBX,EAX                           EBX takes y
+    PUSH EBX; PUSH EDI                    the y and the x
     MOV EDX,0x25e; CALL 0x4cdb40          the maker, RET 0x10
     MOV ECX,[EBP-0x4]; PUSH 0x1; PUSH 0x0; PUSH EBX; PUSH EDI
     MOV EDX,0x25b; CALL 0x4cdb40          the maker again
@@ -62,14 +64,14 @@ write these words (offset from the entry ESP):
 
 | Path | Words left behind |
 |---|---|
-| no client player | -0x2c the saved `EBP`, -0x28 the 0 stored at `[ebp-4]`, -0x24 the client player call's return site |
-| no room | -0x2c, -0x28 the player, -0x24 the pushed player, -0x20 the room call's return site |
-| nothing found | -0x2c, -0x28 the player, -0x24 the saved `ESI`, -0x20 `0x20e`, -0x1c `1`, -0x18 the room, -0x14 the near call's return site |
-| the two missiles | -0x2c, -0x28 the player, -0x24 the saved `ESI`, -0x20 the saved `EBX`, -0x1c the saved `EDI`, -0x18 `1`, -0x14 `0`, -0x10 y, -0x0c x, -0x08 the second maker call's return site |
+| no client player | -0x04 the saved `EBP`, -0x08 the 0 stored at `[ebp-4]`, -0x0c the client player call's return site |
+| no room | -0x04, -0x08 the player, -0x0c the pushed player, -0x10 the room call's return site |
+| nothing found | -0x04, -0x08 the player, -0x0c the saved `ESI`, -0x10 `0x20e`, -0x14 `1`, -0x18 the room, -0x1c the near call's return site |
+| the two missiles | -0x04, -0x08 the player, -0x0c the saved `ESI`, -0x10 the saved `EBX`, -0x14 the saved `EDI`, -0x18 `1`, -0x1c `0`, -0x20 y, -0x24 x, -0x28 the second maker call's return site |
 
 The entry ESP holds the return address the caller left, and the entry ESP + 4 is
 where the `RET` leaves `ESP`. On the far path the four maker words sit at
--0x18, -0x14, -0x10 and -0x0c in the order the callee receives them (`x` lowest),
+-0x24, -0x20, -0x1c and -0x18 in the order the callee receives them (`x` lowest),
 because the second maker call pushes over the first one's.
 
 ## The oracle
@@ -103,8 +105,8 @@ The fixed cases put each of the three answers on 0, one per short path, and then
 the far path with the entry's offset in its block at 0 and near its end, with the
 two position words distinct and equal, with the two maker answers distinct and
 with the second one 0, and with the flag at 0, `0x3ffff`, `0x40000` and
-`0xffffffff`. The random cases take the three pointers found four times out of
-five and one of them null a time in six; with seed 1 and `--count 300` the run
+`0xffffffff`. The random cases take the three pointers found one half of the
+time and one of them null a time in six; with seed 1 and `--count 300` the run
 put 46, 37 and 56 cases on the three short paths and 153 on the far path (a
 count from the case generator, 2026-12-08). `--mutation-check` prints one
 `caught` line per defect it plants: the three null tests inverted, each of the
