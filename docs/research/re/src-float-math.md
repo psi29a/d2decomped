@@ -146,9 +146,11 @@ run names the counts.
 005165c2  RET                            ; c3
 ```
 
-Its first 18 bytes are `FUN_00516570`'s first 18 bytes and the two end on `c3`
-instead of `c2 04 00`, which is the whole difference: the operand word stays on
-the stack, still holding the answer the call wrote over it.
+Its instructions are `FUN_00516570`'s, equivalent after relocation apart from
+the cleanup: the `CALL` at 0x5165b6 is `e8 05 15 17 00` to 0x687ac0 where the
+one at 0x516576 is `e8 45 15 17 00` to the same address, and the two end on
+`c3` instead of `c2 04 00`, so the operand word stays on the stack, still
+holding the answer the call wrote over it.
 
 The oracle is the same `tools/emu/float_log_pow.py` as the section above:
 
@@ -182,9 +184,11 @@ describes; the run names the counts.
 005165e5  RET                            ; c3
 ```
 
-Its first 21 bytes are `FUN_00516590`'s first 21 bytes and the two end on `c3`
-instead of `c2 08 00`: neither operand word is popped, and the answer the `FSTP`
-wrote over the first of them stays there for the caller.
+Its instructions are `FUN_00516590`'s, equivalent after relocation apart from
+the cleanup: the `CALL` at 0x5165d9 is `e8 32 16 17 00` to 0x687c10 where the
+one at 0x516599 is `e8 72 16 17 00` to the same address, and the two end on
+`c3` instead of `c2 08 00`, so neither operand word is popped, and the answer
+the `FSTP` wrote over the first of them stays there for the caller.
 
 The oracle is the same `tools/emu/float_log_pow.py` as the section above:
 
