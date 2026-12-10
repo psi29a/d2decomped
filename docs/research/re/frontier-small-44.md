@@ -1,6 +1,6 @@
-# Small frontier functions at 0x44bdf0..0x44c5c0
+# Small frontier functions at 0x44be30..0x44c5c0
 
-Five rows of `build/gaps/functions.tsv` between `FUN_0044bd20` and `FUN_0044c5e0`:
+Four rows of `build/gaps/functions.tsv` between `FUN_0044bd20` and `FUN_0044c5e0`:
 no module column, and XrefsTo (2026-12-08) lists no call site for any of them. Each row says what the disassembly of that function's own range shows
 (`Disasm start end`, plus `DumpBytes` for the instruction bytes) and, where an
 oracle runs it, the command. The **d2d** column is as in
