@@ -22,7 +22,7 @@ the block of a round at `0x6dff20 + n * 0x10`, so `0x1d0` for the first round.
     00522ada  RET 0x4
 
 `XrefsTo 0x522980` on 2026-12-09 lists one call, `FUN_00522ae0` at `0x522b57`;
-[src-guarded-forward.md](src-guarded-forward.md) line 44 lists this function
+[src-guarded-forward.md](src-guarded-forward.md) line 45 lists this function
 among the calls of that callee. What the rounds compute is not claimed here: the
 model below is the transcription of the two loops, of the write-back and of the
 frame the entry leaves.
