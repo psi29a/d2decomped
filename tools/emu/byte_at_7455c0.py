@@ -79,8 +79,9 @@ REGISTERS = ("eax", "ebx", "ecx", "edx", "esi", "edi", "ebp")
 
 
 def pattern(size, seed):
-    """A block with no zero byte in it, so a stored 0 shows anywhere."""
-    return bytes((((i * 7 + seed) & 0x7F) | 0x80) for i in range(size))
+    """A block with no zero byte in it, so a stored 0 shows anywhere; the bank
+    (i >> 7) moves the value too, so offsets 128 apart differ."""
+    return bytes((((i * 7 + seed + (i >> 7)) & 0x7F) | 0x80) for i in range(size))
 
 
 def dword(value):
@@ -148,6 +149,8 @@ def model(case, mutation=None):
     elif mutation == "index_off_by_one":
         index = (index + 1) & 0xFF
     offset = index
+    if mutation == "index_bit_7_cleared":
+        offset = index & 0x7F          # the byte of the bank below
     if mutation == "table_off_by_one":
         offset = index + 1
     elif mutation == "table_is_the_step_table":
@@ -182,6 +185,7 @@ OBSERVABLES = ("table", "frame", "above", "eax", "ebx", "ecx", "edx", "esi",
                "edi", "ebp", "esp")
 
 MUTATIONS = ("index_is_zero", "index_is_the_high_byte", "index_off_by_one",
+             "index_bit_7_cleared",
              "table_off_by_one", "table_is_the_step_table", "answer_is_the_index",
              "answer_is_zero", "answer_sign_extended", "ebx_is_zero",
              "esi_not_kept", "edi_is_zero", "ebp_not_restored", "esp_off_by_four",
