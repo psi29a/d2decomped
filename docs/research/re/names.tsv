@@ -2388,6 +2388,7 @@ address	name	evidence
 005fe060	clear_88cb0c	0x88cb10, 0x88cb0c = 0. Only caller FUN_00477c00 (unnamed-frontier.md)
 005fe070	client_end_6093e0	FUN_006093e0() (frontier-ring.md)
 005fe120	lru_cache_start	DAT_0088cb18 = stack 2; zeroes 0x88cae0 and sets up the LRU cache (lru_init) with limit stack 2, the evict callback LAB_005fde50 and 0x1000 entries; DAT_0088cb14 = 1 (frontier-ring.md)
+005fe210	cel_extension_append	Cdecl four words (a buffer, a flag, a format word, an argument word), ret 0x10: three words to FUN_00682da1, then the pointer at DAT_00741f00 (".dcc" in the stock image) when the flag and DAT_00741efc are both set, else the one at DAT_00741f04 (".dc6"), copied past the buffer's own terminator with MOVSD.REP and MOVSB.REP over strlen + 1 bytes. XrefsTo 0x5fe210 on 2026-12-10 lists no reference; tools/emu/cel_extension_append.py (mpq-archives.md)
 005fe2b0	layer_stem	file stem into EAX from the layer record (ESI): +0x18..+0x28 name dwords (3 bytes each, to the first space) or the +0x2c string; sets the DCC flag +0x44 bit 0; cof-draw-order.md "Loading a layer"
 005fec90	sprite_cache_link_cells	SpriteCache.cpp 0x517: dirs (+0x21) * frames (+0x24) * 0x2c bytes of cell records, one per decoded frame header (+0x18); sets +0x28 = 1
 005fee10	spritecache_global_89db68	No arg: the critical section 0x89db90 (the state block 0x89db60's +0x30) is entered, the global 0x89db68 read, the section left, the value returned. Neighbours 0x89db64 / 0x88db28 / 0x88db24 read the same way without the section (frontier-ring.md). Run tools/emu/sprite_cache_small.py

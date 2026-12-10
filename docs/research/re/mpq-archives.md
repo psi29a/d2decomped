@@ -73,8 +73,13 @@ through `Mpqs::try_read` and parses with `d2d::dc6::Sprite`, which frees
 with its owner; there is no one-to-one function. What `FUN_00517079` and
 `FUN_00601340` do with a missing or bad file isn't traced here.
 
-Verified by `tools/emu/archive_dc6.py` against stock 1.14d: the file read,
-cel build and free are captured, not run.
+Verified by `tools/emu/archive_dc6.py` against stock 1.14d: the file read, cel build and free are captured, not run.
+
+The formatter and the extension append, in address order:
+
+| addr | in | does |
+|---|---|---|
+| `0x5fe210` | buffer, flag, format word and argument word (`ret 0x10`) | Three words to `FUN_00682da1` (the detail formatter [error_detail_report.md](src-error-detail.md) reads), then it appends the pointer at `DAT_00741f00` (`".dcc"`) when its flag and `DAT_00741efc` are both set and the one at `DAT_00741f04` (`".dc6"`) otherwise, moving `strlen + 1` bytes past the buffer's own terminator with `MOVSD.REP` and `MOVSB.REP`. No call site in `XrefsTo 0x5fe210` on 2026-12-10; `tools/emu/cel_extension_append.py` is the transcription. |
 
 ## Storm entry points (already recovered by name)
 
