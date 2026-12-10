@@ -509,7 +509,8 @@ uv run python party_regroup.py inc 2000 7 | diff - ../../tests/party_regroup_cas
     is appended unmeasured (0x49a379), so the result can pass the limit
     by the dots;
   - the class (0x103a.., druid 0x2771, assassin 0x2772) at (0x24, y + 12);
-  - "Lvl: n" (0xd28 0xf9d 0xf9b) at (0x10a, y + 12);
+  - "Lvl: n" (0xd28 0xf9d 0xf9b, `FUN_0049c170`) at (0x10a, y + 12), n as
+    `%2u`: a space before 1..9;
   - a party member's area at (0x7e, y + 12), cut by `FUN_0049a830` past
     0x8c px: the suffix is "...." (0x6da05c) with its fourth unit
     swapped for the area's last letter (0x49a8ce), so "..." and that

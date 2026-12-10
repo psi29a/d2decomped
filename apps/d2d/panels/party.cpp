@@ -111,7 +111,7 @@ void PartyPanel::draw(std::vector<std::uint8_t>& framebuffer, const Scene& scene
         if (row.hostile) colour = 1;
         put(font8, cut_party_name(row.name, row.party != 0xffff, measure8), 0x24, bottom - 2, colour, false);
         put(font8, string_id(scene, kClassName[std::size_t(std::clamp(row.cls, 0, 6))]), 0x24, bottom + 12, colour, false);   // FUN_0049a3d0
-        put(font8, string_id(scene, 0xd28) + string_id(scene, 0xf9d) + string_id(scene, 0xf9b) + std::to_string(row.level), 0x10a, bottom + 12, colour, false);
+        put(font8, string_id(scene, 0xd28) + string_id(scene, 0xf9d) + string_id(scene, 0xf9b) + party_level_digits(unsigned(row.level)), 0x10a, bottom + 12, colour, false);
         if (!row.area.empty() && row.party != 0xffff && row.party == own.party) put(font8, cut_party_area(row.area, measure8), 0x7e, bottom + 12, colour, false);
         if (own.fixed) continue;
         if (row.relation != 1) {

@@ -1,13 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The Party screen's two text cuts (docs/research/re/party.md), each on a
-// `measure(text) -> px` (FUN_00501820 in the font set), and a party
-// button's tip.
+// `measure(text) -> px` (FUN_00501820 in the font set), and two of its
+// texts.
 #pragma once
 
 #include <cstdint>
 #include <string>
 
 namespace d2d::client {
+
+// FUN_0049c170: the level after "Lvl: " as "%2u", a space before 1..9.
+inline std::string party_level_digits(unsigned level) { return (level < 10 ? " " : "") + std::to_string(level); }
 
 // FUN_0049abd0: the tip over a row's party button by its state: 0 0x1004,
 // 2 0x1006, 4 0x1008, each with the next string as its second line; none
