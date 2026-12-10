@@ -568,7 +568,7 @@ auto Fight::hurricane_debris(std::uint32_t now_ms) -> void {
             auto& debris = pending.emplace_back();
             debris.info = info;
             debris.x = (float(centre_x + round_x) + 0.5f) / 5; debris.y = (float(centre_y + round_y) + 0.5f) / 5;
-            const float speed = missile_speed(*info, state->level), length = std::hypot(float(round_y), float(round_x));
+            const float speed = missile_speed(*info, state->level), length = std::hypot(float(round_x), float(round_y));
             debris.velocity_x = float(round_y) / length * speed; debris.velocity_y = float(-round_x) / length * speed;
             debris.dir = missile_facing(debris.x, debris.y, float(round_y), float(-round_x));
             debris.aim_at = std::pair{ (float(centre_x + round_x + round_y) + 0.5f) / 5, (float(centre_y + round_y - round_x) + 0.5f) / 5 };

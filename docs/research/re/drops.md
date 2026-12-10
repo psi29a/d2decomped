@@ -131,6 +131,75 @@ starts from the seed as the monster's life left it. Find Item
 left the corpse's seed. A monster's unit seed is a step of the game seed
 (`game+0xd0`) when it is made (FUN_00555230 → FUN_00552df0: {low, 666}).
 
+Past the ring and drop-count housekeeping, DT's start only enters this
+class dispatch at all when the dying unit's MonStats row's byte `+0xe`
+has bit `0x10` set (`*(byte*)(row+0xe) & _DAT_006ce278`, that global
+holding `0x10`): `piVar1[1]` (the unit's class) first indexes the table
+at `[0x744304]+0xa78` (stride 0x1a8, count `+0xa80`) to find the row for
+this gate, but the value actually switched on past it is the row's own
+*BaseId* (the signed short at `+2`, re-read and re-bound-checked against
+the same count — confirmed by running FUN_005a6ff0 against a synthetic
+MonStats table in `tools/emu/drops_dt_class.py`, which caught this: a
+dying unit's raw class alone doesn't select the branch, its row's `+2`
+does): BaseId 0xd4 (212) rolls an inline burst effect (`FUN_0056ecb0`,
+then `FUN_0057e090` with param `0x581`); BaseId 0x1b9 (441 — the same id
+monster-ai.md's BaseId note ties to `siegebeast1`) calls
+**FUN_005a6eb0**; every other gated BaseId (not 0xd4 or 0x1b9) falls to
+**FUN_005a6df0**. Both FUN_005a6eb0 and FUN_005a6df0 take DT's start's
+own two arguments unchanged — the wrapper `param_2` and `piVar1` (the
+dying unit) — but not the same way: FUN_005a6eb0 takes them pushed on
+the stack (matching its own `ret 8`); FUN_005a6df0 takes them in the
+still-live registers EDI / EBX, not pushed at all.
+
+**FUN_005a6eb0** (`stdcall(wrapper, dying_unit)`, `ret 8`): calls
+`FUN_00552fd0(wrapper, dying_unit)` (an already-cited unit resolver,
+monster-ai.md "FUN_00552fd0 tests that the searcher is unbound",
+stats.md "a source unit FUN_00552fd0") and stops (falls to the tail
+below) if it returns null, or if its class is out of the same MonStats
+table's bounds. Otherwise it resolves that unit's (x, y) the same way DT's
+start does elsewhere (type 2 or 3..5 reads the static path fields `+0xc` /
+`+0x10`; otherwise FUN_006488c0 / FUN_00648900), asks FUN_00620510 for its
+size (code `0x3c01`), and feeds the position and size to FUN_00620bb0 then
+FUN_0064e7b0 (act1-end.md: "finds the nearest free spot"). When that spot
+exists and the *dying* unit's own alignment is unchanged
+(FUN_006259b0 == 0, frontier-ring.md's alignment test), it requests a mode
+through FUN_005dead0 at that spot, using the resolved unit's MonStats row
+Sk1mode (`+0x180`) and Skill1 (`+0x170`) columns (act1-end.md's
+`FUN_005dead0(game, mon, mode, skill, tgt, 0, 0)` shape) with the wrapper
+and the resolved unit as its own two leading arguments. On success it
+clears AI event 2 (`FUN_00540e60(2, 0)`, act1-end.md) and returns. Any
+failure along the way (no resolved unit, no free spot, the dying unit's
+alignment changed, or the mode request itself refused) instead calls the
+kill handler again, `FUN_0057ccb0(wrapper, resolved_unit, 0, 1)` (drops.md
+above: "A kill (FUN_0057ccb0) sets mode DT"). Read from
+`tools/ghidra/scripts/DecompileAt.java`, cross-checked against the raw
+disassembly at `005a6eb0`..`005a6fe3`, and run for real against a
+synthetic game (`tools/emu/drops_dt_class.py`); not ported (Act 5 siege
+content). d2d: no counterpart.
+
+**FUN_005a6df0** (every gated BaseId but 0xd4 and 0x1b9; `EDI` the dying
+unit, `EBX` the wrapper, both inherited live from DT's start, not
+pushed): walks
+the dying unit's room's unit list (room `+0x74`, next `+0xe8`) for players
+(type 0) that aren't already a corpse (`+0x10 == 0x11`, automap.md "a
+corpse"), within 2 of the dying unit (`FUN_006416d0`) and with a clear line
+of sight (`FUN_00622b50`, code `0x3c01` — the same code FUN_005a6eb0 above
+asks `FUN_00620510` for). For each such player it zeroes a 0x70-byte
+damage record, sets a field from the player's own life (stat 6,
+`FUN_00625480(player, 6, 0) >> 5`, combat.md "Life (stat 6)") and flags
+`1`, adding flag `4` when the player lacks state 0x36
+(monster-ai.md "`Monster::uninterruptable`"; `FUN_0057cee0` itself tests
+the same state on its kill-flag path, combat.md "Applying damage"), then
+runs it through the ordinary damage pipeline: `FUN_0057c1e0` (the
+MDR-before-resist step), `FUN_0057c6c0` ("Applying damage"), `FUN_0057cee0`
+(the get-hit reaction, missiles.md). So a monster whose MonStats row's
+`+0xe` byte has bit `0x10` set (the gate above), and whose row's BaseId
+isn't 0xd4 or 0x1b9, instead deals a life-scaled hit on death to every
+non-corpse player
+within 2 tiles with a clear line of sight. Run for real against a
+synthetic game (`tools/emu/drops_dt_class.py`), cross-checked against the
+raw disassembly at `005a6df0`..`005a6ea7`. d2d: no counterpart.
+
 A barricade door's death also clears its object (FUN_0057ccb0, `__fastcall`,
 ECX a context pointer passed on to `FUN_005a4ef0` and not traced further
 here, EDX the dying unit, param_3 its spot, param_4 whether to drop):

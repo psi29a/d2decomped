@@ -206,7 +206,8 @@ std::string function_cell(const Column& column, std::span<const std::byte> recor
         if (std::int16_t(field(record, 0x170 + 2u * slot, 2)) < 0) return txt ? std::string(*txt) : std::string{};   // no skill: not read
         const auto mode = std::uint8_t(field(record, 0x180 + slot, 1));
         std::string text = mode == 0xe ? key_or_none(keys, "monseq:sequence", field(record, 0x188 + 2u * slot, 2)) : key_or_none(keys, "monmode:code", mode);
-        return txt && same_key(*txt, text) ? std::string(*txt) : text;
+        if (txt && same_key(*txt, text)) return std::string(*txt);
+        return text;
     }
     if (link == "fn:657010") {                             // d2d_monstats2_components: up to 12 compcode codes, comma-separated
         const auto count = std::uint8_t(field(record, 0x15 + slot, 1));
@@ -281,7 +282,8 @@ std::string spelt_as(std::string text, const Column& column, std::span<const std
     const std::uint64_t mask = bytes == 4 ? 0xffffffffu : bytes == 2 ? 0xffffu : 0xffu;
     const long long lowest = -static_cast<long long>(mask / 2) - 1, highest = static_cast<long long>(mask);
     if (value < lowest || value > highest) return text;          // past the field (Misc rarity 999 in a byte): game.exe kept what fits
-    return (std::uint64_t(value) & mask) == stored ? std::string(txt) : text;
+    if ((std::uint64_t(value) & mask) == stored) return std::string(txt);
+    return text;
 }
 
 }  // namespace
@@ -390,6 +392,7 @@ const Column* stored_key(std::string_view table, std::string_view key) {
 // .bin keeps from there, as the game loads it, else from the .txt.
 std::vector<std::string> owner_rows(const ReadFile& file, std::string_view owner) {
     const auto colon = owner.find(':');
+    if (colon == owner.npos) return {};
     const auto table = owner.substr(0, colon), key = owner.substr(colon + 1);
     std::vector<std::string> rows;
     const std::vector<std::string_view> files = table == "items" ? std::vector<std::string_view>{ "weapons", "armor", "misc" } : std::vector<std::string_view>{ table };

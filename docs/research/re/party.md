@@ -509,7 +509,8 @@ uv run python party_regroup.py inc 2000 7 | diff - ../../tests/party_regroup_cas
     is appended unmeasured (0x49a379), so the result can pass the limit
     by the dots;
   - the class (0x103a.., druid 0x2771, assassin 0x2772) at (0x24, y + 12);
-  - "Lvl: n" (0xd28 0xf9d 0xf9b) at (0x10a, y + 12);
+  - "Lvl: n" (0xd28 0xf9d 0xf9b, `FUN_0049c170`) at (0x10a, y + 12), n as
+    `%2u`: a space before 1..9;
   - a party member's area at (0x7e, y + 12), cut by `FUN_0049a830` past
     0x8c px: the suffix is "...." (0x6da05c) with its fourth unit
     swapped for the area's last letter (0x49a8ce), so "..." and that
@@ -533,10 +534,13 @@ uv run python party_regroup.py inc 2000 7 | diff - ../../tests/party_regroup_cas
 - `FUN_0049a9b0`: `Menu\partybar` frames 0 / 1 at x 0xc / 0x10b between
   two parties.
 - `buysellbtn` 10 / 11 at (0x116, bottom 0x1a5) closes the screen.
-- `FUN_0049b330`: tooltips on a dark box. Lines sit at baselines 0x32
-  and 0x41 (0x37 alone), centred per button: party button 0xda, hostile
-  0xa0 (0x6e for "Must be toggled in town"), loot 0xff, hear 0x114,
-  squelch 0x128, LEAVE 0xd5. The texts are 0x1004..0x101a.
+- Tooltips on a dark box (`FUN_0049af60`, `FUN_0049aaf0`), lines at
+  baselines 0x32 and 0x41 (0x37 alone), each centred (`FUN_0049aaa0`).
+  `FUN_0049abd0` gives LEAVE's (0x1018, at 0xd5) and the party
+  button's (0xda) by its state: 0 0x1004, 2 0x1006, 4 0x1008, none for
+  1 or 3. `FUN_0049b330` gives the boxes': hostile 0xa0 (0x6e for
+  "Must be toggled in town"), loot 0xff, hear 0x114, squelch 0x128;
+  texts 0x100a..0x101b.
 
 ### Clicks (FUN_0049bb60, FUN_0049bdd0)
 
