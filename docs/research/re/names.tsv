@@ -2800,6 +2800,7 @@ address	name	evidence
 00639c90	runes_free	rows 0x96ca9c, link 0x96bce0
 00639cb0	runes_count_ptr	returns &0x96ca98
 00639cc0	runes_set_row	0x120-byte rows (ItemTbls.cpp 0x95b)
+00639d60	runes_row_address	One stack word the row number, RET 0x4: a number above 0 and below the runes count 0x96ca98 answers the runes rows 0x96ca9c plus that number * 0x120; any other number pushes line 0x972, runs the internal-error path and FUN_00681e09(-1). No reference (runes-row-address.md)
 00639db0	unit_set_state_checked	(unit, state, on): only for 0 <= state < [0x744304]+0xc4; FUN_00625a70 sets or clears the bit, then FUN_0064c040 links the unit into a list once (flag 0x2000); skills.md "Skill accessors"
 00639ee0	state_words_clear	The unit's state words (FUN_00625be0) zeroed ((state count + 31) / 32 dwords). Only caller FUN_00553220 (unnamed-frontier.md)
 00639f20	state_words_any	Whether any state word is set. Callers FUN_00598220 and one more (unnamed-frontier.md)
