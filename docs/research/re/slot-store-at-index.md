@@ -14,8 +14,8 @@ node of R's chain by a computed index and stores it at R+0x44 — the slot
 | 0x507a40 / 0x507a4c | `TEST [0x6ce270]` / `[0x6ce268]`, `& [ESI+8]` | two mask globals ANDed against the record's +8 field; either zero returns 0 with the slot untouched |
 | 0x507a59 | `MOV EDI,[ESI+0x40]`                   | chain head; null also returns 0             |
 | 0x507a6b..0x507a7d | `[R+0x18]-[R+0x10] + [0x7d55a8] + 4`, `IMUL 0x66666667` | first word; the high half is what follows |
-| 0x507a88..0x507a93 | `SAR EDX,3` then `+1` when bit 31 set, `EBX = 3×` | rounding-style correction, then EBX = 3×Q1 |
 | 0x507a85 / 0x507a9b | `[0x7d55a4]-[R+0xc]`, `IMUL 0x88888889` | second word times the signed constant; `ADD EDX,ECX` folds the raw operand into the high half before `SAR EDX,6` and the same +1 correction |
+| 0x507a88..0x507a93 | `SAR EDX,3` then `+1` when bit 31 set, `EBX = 3×` | rounding-style correction on the first half's high word, then EBX = 3×Q1 |
 | 0x507aa9 | `LEA EDX,[EAX+EBX*2]`                  | target index T = Q2 + 2×EBX                 |
 | 0x507ab0..0x507abd | count walk, node link at +0x34        | stop when the counter meets T               |
 | 0x507ac8 / 0x507acd | `MOV [ESI+0x44],EAX`; return 1       | found node stored, or NULL when the chain ran out first — either way one |
