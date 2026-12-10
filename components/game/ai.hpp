@@ -286,8 +286,11 @@ void missile_at_target(const GameData& game_data, const Monster& monster, const 
 // A monster's skill strike (Whirlwind, Leap Attack): its A1 swing at the skill's damage, to-hit and element (ai.cpp).
 d2d::rules::MonStats skill_strike(const GameData& game_data, const Monster& monster, const d2d::rules::Skill& skill, int lvl);
 // Fire Hit's and Jab's hit: the swing's S1 damage, to-hit and S1 elements as A1's, plus the skill's to-hit as
-// points.
-void s1_strike(d2d::rules::MonStats& stats, const d2d::rules::SkillTables& skill_tables, const d2d::rules::Skill& skill, int lvl);
+// points. Fire Hit rolls before it puts the S1 overlay on (FUN_005cae40: the roll 0x5caed3, the overlay 0x5caf08 on
+// a hit), so its roll uses A1's rating until a roll of the swing has hit (`fire_hit_landed`), then S1's; Jab
+// overlays first (FUN_005db2d0) and ignores the flag.
+void s1_strike(d2d::rules::MonStats& stats, const d2d::rules::SkillTables& skill_tables, const d2d::rules::Skill& skill, int lvl,
+               bool fire_hit_landed);
 // FUN_005b0e00(ctrl, special): rules::ai_toggle on the monster.
 void ai_toggle(const GameData& game_data, Monster& monster, int special);
 // A timed state on a monster: a curse state in its curse slot, any other in its state's node; and a state's end

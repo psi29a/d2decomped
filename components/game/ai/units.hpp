@@ -377,6 +377,8 @@ struct Monster {
     // (unit flag 0x40: no more of its events 1 / 2, FUN_005a8670).
     int seq_done = 0;
     bool seq_once = false;
+    // Fire Hit: a roll of this swing has hit (FUN_0057ec10 bit 0), so FUN_005a4f50's S1 overlay is on and the later rolls use S1's rating.
+    bool fire_hit_landed = false;
     int mosquito_bites = 0;                   // the Mosquito's bites left (its skill node's +0x18, FUN_005cd910)
     int mosquito_target = -1;                 // the Foe::id its cast bites (the node's +0x1c, FUN_005cd910)
     // The row it's on, as drawn: its own mode and frame (FUN_00663410), so
