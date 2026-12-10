@@ -184,7 +184,8 @@ d2d looks for the game data in this order, and the first hit wins:
 If the first hit is wrong, d2d stops with an error and doesn't try the
 next one. The launcher (`d2d-launcher`) finds an installed Diablo II and writes `data =`
 (and `patch =` for a non-1.14d install, pointing at `LODPatch_114d.exe`)
-into `d2d.cfg`. That file lives in `~/Library/Preferences/d2d` on macOS,
+into `d2d.cfg`. Without 1.14d's data d2d won't start, and the launcher won't
+launch it. That file lives in `~/Library/Preferences/d2d` on macOS,
 `~/.config/d2d` on Linux, and `Documents\My Games\d2d` on Windows.
 Your install is read in place and never changed. Its Fullscreen,
 Widescreen and Skip intro movies boxes set `fullscreen =`, `widescreen =` and
