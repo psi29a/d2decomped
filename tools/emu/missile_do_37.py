@@ -219,7 +219,6 @@ def verify(machine, rig, cfg, claim=None):
         pred = ("ret", u32(2))
         return outcome != pred and cfg["mode"] in (4, 5, 6)
     if claim == "block_c_field_ignored":                # C fires whenever its compare matches
-        on_a = cfg["fires"][0]
         mutant_fires = [cfg["fires"][0], cfg["fires"][1], True]   # compare-only gate for C
         return cfg["mode"] == 6 and mutant_fires != cfg["fires"]
     if claim == "first_block_gates_all":                # a cascade from the first block
