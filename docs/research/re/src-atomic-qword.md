@@ -11,6 +11,7 @@ loads one. The **d2d** column is as in [game-frontier.md](game-frontier.md).
 
 | Address | Name | Reading | d2d |
 |---|---|---|---|
+| `FUN_004107b0` | `qword_atomic_store_from` | Twenty-three bytes, no stack word. `PUSH EBX` and `PUSH EDI` save the two callee-saved registers, `MOV EDI,ECX` takes the address of the qword to write, `MOV EBX,[EDX]` and `MOV ECX,[EDX + 0x4]` load the pair `CMPXCHG8B` stores, and `MOV EAX,[EDI]` and `MOV EDX,[EDI + 0x4]` take the qword at `[EDI]` as the pair it compares. `LOCK CMPXCHG8B qword ptr [EDI]` therefore matches on the first pass and stores `ECX:EBX` over it; the `JNZ` back to it retries when the qword changed under those loads. `POP EDI` and `POP EBX` put the two saved registers back, `EAX` and `EDX` end holding the two halves the destination had and `ECX` the new high half, and the bare `RET` leaves `ESP` 4 bytes above the entry `ESP`. `XrefsTo 0x4107b0` on 2026-12-10 lists three `UNCONDITIONAL_CALL`s, at `0x410a11` and `0x410a6a` in `FUN_004109d0` and at `0x410ae6` in `FUN_00410a80`. | not compared |
 | `FUN_004107d0` | `qword_atomic_load_into` | Twenty bytes, no stack word. `PUSH EBX` and `PUSH ESI` save the two callee-saved registers, `MOV ESI,EDX` takes the address of the qword to read, `MOV EAX,EBX` and `MOV EDX,ECX` build the pair `CMPXCHG8B` compares, and `LOCK CMPXCHG8B qword ptr [ESI]` compares `EDX:EAX` with that qword: when they are equal it stores `ECX:EBX` over it, and when they differ it leaves the memory alone and loads it into `EDX:EAX`. The comparand and the replacement are the same pair here, so the qword at `[ESI]` keeps the value it holds on either path and `EDX:EAX` ends holding that value on either path. `MOV dword ptr [ECX],EAX` and `MOV dword ptr [ECX + 0x4],EDX` then write it over the destination, low half first, so `ECX` keeps the pointer it came in with. `POP ESI` and `POP EBX` put the two saved registers back, `EAX` and `EDX` are the only registers the call changes, and the bare `RET` leaves `ESP` 4 bytes above the entry `ESP`. `XrefsTo 0x4107d0` on 2026-12-09 lists two `UNCONDITIONAL_CALL`s, at `0x410a1c` in `FUN_004109d0` and at `0x410a9a` in `FUN_00410a80`. | not compared |
 
 ## `FUN_004107d0` (`qword_atomic_load_into`)
@@ -51,13 +52,12 @@ slot it filled from that `EAX`, comparing the difference with `0x7530`.
 
 ### the sibling that stores
 
-`FUN_004107b0` (23 bytes, `PUSH EBX`, `PUSH EDI`, `MOV EDI,ECX`, `MOV EBX,[EDX]`,
-`MOV ECX,[EDX + 0x4]`, `MOV EAX,[EDI]`, `MOV EDX,[EDI + 0x4]`,
-`LOCK CMPXCHG8B qword ptr [EDI]`, `JNZ` back to it, `POP EDI`, `POP EBX`, `RET`)
-is the store of the pair: it loads the qword at `[EDX]` into `EBX:ECX`, takes
-the qword at `[EDI]` as the comparand and retries until the store lands, so it
-copies a qword from `[EDX]` to `[ECX]` atomically. It is not traced yet; the row
-for it will join this table when it is.
+`FUN_004107b0` (`qword_atomic_store_from`, the row above) is the store of the
+pair: it loads the qword at `[EDX]` into `EBX:ECX`, takes the qword at `[EDI]`
+as the comparand and retries until the store lands, so it copies a qword from
+`[EDX]` to `[ECX]` atomically. Its oracle is `tools/emu/qword_atomic_store_from.py`,
+which runs the same two cells and checks the destination, the source, the two
+stack windows and the seven registers against the model.
 
 The oracle is `tools/emu/qword_atomic_load_into.py`; it runs game.exe's own code
 with a source cell and a destination slot of its own:
