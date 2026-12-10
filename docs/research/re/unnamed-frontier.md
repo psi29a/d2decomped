@@ -202,6 +202,7 @@ A caller list gives the count and the callers d2d ports.
 | `FUN_004f5220` | `set_light_option` | `DAT_0072da50` = the value. Only caller `FUN_0047cf80` | not compared |
 | `FUN_004f52a0` | `set_7c8cc4` | Fastcall: `DAT_007c8cc4` = ECX. Only caller `FUN_0045aea0` | not compared |
 | `FUN_004f5a30` | `renderer_ready` | A renderer (`DAT_007c8cc0`) and not `DAT_007c8cb4`. Callers `FUN_00468770` and two more | not compared |
+| `FUN_004f6110` | `perf_frequency_float` | 23 bytes: `SUB ESP,0x8`, `LEA EAX,[EBP-0x8]`, `PUSH EAX`, `CALL dword ptr [0x6cc254]` (the `QueryPerformanceFrequency` slot), `FILD qword ptr [EBP-0x8]`, `MOV ESP,EBP`, `RET`. The counter the import writes is pushed as an 80-bit float, so `ST(0)` is the answer and `EAX` keeps what the import gave. No caller; `FUN_004f60f0` (`renderer_begin_frame`) and `FUN_004f6190` (`renderer_present`) sit on either side | not compared |
 | `FUN_004f6f60` | `tile_rle_blit_a` | (From its data:) a DT1 block blitter on the frame buffer (`DAT_007d544c`). Callers `FUN_004f8050` and one more | not compared |
 | `FUN_004f7580` | `tile_blit_iso` | (From its data:) a tile blit with clipping against the view (`0x7c97a0`, `0x7ca318`, `0x7d2334`, `0x7d233c`). Callers `FUN_004f8050`, `FUN_004f88b0` | not compared |
 | `FUN_004f7850` | `tile_blit_iso_lit` | (From its data:) as `tile_blit_iso` with the light tables (`0x7ca320`, `0x7d2348`). Callers `FUN_004f8120`, `FUN_004f89f0` | not compared |
