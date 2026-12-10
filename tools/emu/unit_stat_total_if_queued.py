@@ -181,8 +181,8 @@ class Rig:
         self.seen, self.answer = (), answer
         mu.mem_write(unit, pattern(BLOCK, seed))
         mu.mem_write(list_at, pattern(BLOCK, (seed + 1) & 0x7F))
-        machine.w32(unit + UNIT_FIELD, list_at if has_list else 0)
-        machine.w32(list_at + FLAG_FIELD, flags)
+        machine.view("unit", unit).stat_list = list_at if has_list else 0
+        machine.view("stat_list", list_at).flags = flags
         mu.mem_write(ENTRY_ESP - WINDOW, pattern(WINDOW, seed))
         mu.mem_write(ENTRY_ESP, pattern(WINDOW, (seed + 1) & 0x7F))
         incoming = incoming_of(seed)
