@@ -437,11 +437,11 @@ def check(exe, seed, count, mutation=None):
 
 
 def fixed_cases():
-    """Five shapes: the kind 9 with both bits and a callback, the kind 9 with
-    neither bit, the kind 9 with bit 0 only, an empty callback slot, and a kind
-    of 8."""
-    return [(9, 5, True, 3), (9, 0, True, 5), (9, 1, True, 7), (9, 5, False, 11),
-            (8, 5, True, 13)]
+    """Six shapes: the kind 9 with both bits and a callback, the kind 9 with
+    neither bit, the kind 9 with bit 0 only, the kind 9 with bit 2 only, an
+    empty callback slot, and a kind of 8."""
+    return [(9, 5, True, 3), (9, 0, True, 5), (9, 1, True, 7), (9, 4, True, 17),
+            (9, 5, False, 11), (8, 5, True, 13)]
 
 
 def random_case(rng):

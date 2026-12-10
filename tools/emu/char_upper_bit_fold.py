@@ -191,14 +191,16 @@ def folded_value(char_byte, mutation):
 
 
 def fixed_cases():
-    """Nine shapes: a lower case letter, an upper case letter, the two digits
-    around the threshold, a byte with its high bit set, '0', 'A', and the two
-    bytes just outside the fold's range."""
+    """Ten shapes: a lower case letter, an upper case letter, the two digits
+    around the threshold, a byte with its high bit set, '0', 'A', the two bytes
+    just outside the fold's range, and a byte between the thresholds with an
+    argument whose second bit is set, so only the masked argument path can
+    answer."""
     return [(0x6B, 0x00000001, 0x80000001, 1), (0x4B, 0x00000001, 0x00000001, 2),
             (0x37, 0x00000000, 0xFFFFFFFF, 3), (0x80, 0x00000001, 0x00000007, 4),
             (0x30, 0x00000002, 0x00000000, 5), (0x41, 0x00000001, 0x00000000, 6),
             (0x60, 0x00000001, 0x00000003, 7), (0x7B, 0x00000000, 0x0000001F, 8),
-            (0x38, 0x00000001, 0x0000000F, 9)]
+            (0x38, 0x00000001, 0x0000000F, 9), (0x39, 0x00000002, 0x00000000, 10)]
 
 
 def random_case(rng):

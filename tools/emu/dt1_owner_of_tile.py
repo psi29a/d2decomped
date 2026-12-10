@@ -174,13 +174,15 @@ def flat_tiles(counts):
 
 
 def fixed_cases():
-    """Five shapes: an empty cache, a hit in the only node, a miss, a hit in the
-    last node and a node whose count is negative."""
+    """Six shapes: an empty cache, a hit in the only node, a miss, a hit in the
+    last node, a node whose count is negative before a hit, and a lone node
+    whose count is negative, which the entry must skip without stepping ECX."""
     return [((), None, 111),
             ((3,), 1, 112),
             ((2, 4), None, 113),
             ((1, 2, 3), 5, 114),
-            ((0, -2, 4), 3, 115)]
+            ((0, -2, 4), 3, 115),
+            ((-2,), None, 117)]
 
 
 def random_case(rng):
