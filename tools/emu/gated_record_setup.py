@@ -435,7 +435,7 @@ def main():
         difference = check(exe, func, args.seed, args.count)
         if difference:
             raise SystemExit(f"FAIL {difference}")
-        print(f"ok: {args.count} cases for FUN_{func:08x} {name} ({fixed} of them fixed)")
+        print(f"ok: {max(args.count, fixed)} cases for FUN_{func:08x} {name} ({fixed} of them fixed)")
         if args.mutation_check:
             for mutation in MUTATIONS:
                 caught = check(exe, func, args.seed, args.count, mutation)

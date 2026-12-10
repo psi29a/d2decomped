@@ -37,11 +37,11 @@ incoming value), two 0x40-byte unit blocks with their own `+0xc` word, a heap
 buffer nothing may touch, the seven registers, `ESP` after the `RET` and
 `EIP == emu.RET_MAGIC`.
 
-The fixed cases take `ECX` 0 with `EAX` on 0, 1, 0x5a5a5a5a, 0x7fffffff,
-0x80000000 and 0xffffffff (both sides of the test, inclusive, and the incoming
-`EAX` on the values the `OR` covers), and two unit blocks whose `+0xc` words are
-0, 1, 0x12345678, 0x5a5a5a5a, 0x7fffffff and 0x80000000, the block passed
-alternating so the read is the pointer's and not a fixed address. The random
+The fixed cases take `ECX` 0 with `EAX` on 0, 1 and 0x5a5a5a5a, and two unit
+blocks whose `+0xc` words are 0, 1, 0x12345678, 0x5a5a5a5a, 0x7fffffff and
+0x80000000, the block passed alternating so the read is the pointer's and not a
+fixed address; the pointer cases carry an incoming `EAX` of 0, 1, 0x12345678,
+0x7fffffff, 0x80000000 and 0xffffffff. The random
 cases draw the block from the two or the null pointer, the id from that domain
 or anywhere in the dword range, and the incoming `EAX` and the stored word from
 anywhere too.
@@ -387,7 +387,7 @@ def main():
     difference = check(exe, args.seed, args.count)
     if difference:
         raise SystemExit(f"FAIL {difference}")
-    print(f"ok: {args.count} cases for FUN_{FUNC:08x} {NAME} ({fixed} of them fixed)")
+    print(f"ok: {max(args.count, fixed)} cases for FUN_{FUNC:08x} {NAME} ({fixed} of them fixed)")
     if args.mutation_check:
         for mutation in MUTATIONS:
             caught = check(exe, args.seed, args.count, mutation)
