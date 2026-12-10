@@ -354,7 +354,7 @@ def main():
     if difference:
         raise SystemExit(f"FAIL {difference}")
     fixed = len(fixed_cases())
-    print(f"ok: {args.count} cases for FUN_{FUNC:08x} chat_request_id_callback "
+    print(f"ok: {max(args.count, fixed)} cases for FUN_{FUNC:08x} chat_request_id_callback "
           f"({fixed} of them fixed)")
     if args.mutation_check:
         for mutation in MUTATIONS:
