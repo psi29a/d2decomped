@@ -93,12 +93,10 @@ def model_walk(e, buf, n, zero_extend=False, short_sum=False, no_zero_stop=False
         if (cur + k) & MASK >= end:
             return (MASK - k) & MASK, cur - start     # or eax,-1; sub eax,edi
         acc = 0
-        walked = 0
         if k <= 5:
             digits = k if short_sum else k + 1       # the real block reads k+1 bytes
             for i in range(digits):
                 acc = (acc * 64 + s8(u8(cur + i))) & MASK
-            walked = digits
             cur += digits
         bias = e.r32((BIAS_BASE + 4 * k) & MASK)
         v = (acc - bias) & MASK
