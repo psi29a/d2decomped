@@ -12,9 +12,9 @@ in ESI, one stack dword S (callers push it) and EBX travel through untouched. Ca
 | 0x51dfd1 | `CALL FUN_00413750` on EDI           | the real strlen (chat.md); null reaches the reporter with 0x57 and answers zero |
 | 0x51dfd9 / 0x51dfdb | length 0x10 / 0x1a tests     | the route picker                                 |
 | 0x51dffa | `CALL FUN_00522ae0`                  | residue decode for 0x1a, with a null-EDI guard before it; no success test on its answer |
-| 0x51e043 | `CALL FUN_0051ddd0`                  | hex fill for 0x10 over two frame locals; a zero answer returns without registering |
 | 0x51e017 / 0x51e082 | `PUSH 0x1a` / `PUSH 0x18`      | the tag each route carries into its registration helper |
 | 0x51e028 / 0x51e08d | `CALL FUN_0051dc80` / `CALL FUN_005209d0` | register the entry: ECX = ESI+0x10, EDX = the frame pair {S, EBX}, tag on the stack; both end `RET 4` |
+| 0x51e043 | `CALL FUN_0051ddd0`                  | hex fill for 0x10 over two frame locals; a zero answer returns without registering |
 
 The entry it packs into ESI is `{len, local at +4, local at +8, 0}` — the two locals come
 from whichever helper ran (the -0x18/-0x24 pair for decode, the -0x34/-0x24 pair for the
