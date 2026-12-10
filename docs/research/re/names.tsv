@@ -1725,6 +1725,7 @@ address	name	evidence
 005204a0	bnet_set_first_once	Under 0x882004: DAT_0088201c = the value when unset. 8 Battle.net callers (unnamed-frontier.md)
 00520550	bnet_word_882000_set	Disasm 0x520550..0x520576 + tools/emu/bnet_word_882000_set.py oracle 2026-12-10
 00520580	bnet_word_882000_take	Disasm 0x520580..0x5205ed + tools/emu/bnet_word_882000_take.py oracle 2026-12-10
+005205f0	bnet_word_882000_get	Fastcall ECX record: under 0x882004 stores DAT_0088201c then DAT_00882000, the second replaced by 0x881f80 when the first is 0x1b; answers 1
 00520630	bounded_string_store_2	PUSH 0x100, PUSH ECX, PUSH 0x882028, CALL FUN_004135d0 (dst 0x882028, src ECX, size 0x100), then MOV EAX,1 and RET; the sibling of FUN_0051e3b0, called from FUN_005210f0 at 0x521101 (src-bounded-string-store.md)
 005206b0	bnet_parse_786	(From its size and caller only: 786 bytes, no calls.) Only caller FUN_005209d0 (battlenet.md) (unnamed-frontier.md)
 00520ad0	bnet_flag_set	DAT_00882528 = 1. Callers FUN_0051c470, FUN_0051c5c0, FUN_0051c7e0 (unnamed-frontier.md)
