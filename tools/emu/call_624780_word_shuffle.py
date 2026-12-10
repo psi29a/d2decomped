@@ -76,9 +76,7 @@ import struct
 from pathlib import Path
 
 from unicorn import x86_const
-from unicorn.x86_const import (UC_X86_REG_EAX, UC_X86_REG_EBX, UC_X86_REG_EBP,
-                               UC_X86_REG_ECX, UC_X86_REG_EDX, UC_X86_REG_EDI,
-                               UC_X86_REG_ESI, UC_X86_REG_ESP, UC_X86_REG_EIP)
+from unicorn.x86_const import (UC_X86_REG_ECX, UC_X86_REG_EDX, UC_X86_REG_ESP, UC_X86_REG_EIP)
 
 import emu
 
@@ -222,7 +220,7 @@ def frame_image(seed, words, incoming, called, mutation=None):
     if called:
         if mutation != "call_return_word_missing":
             data[RETWORD:RETWORD + 4] = dword(RETURN_ADDRESS)
-        for slot, index in zip(PUSH_SLOTS, pushed_order(mutation)):
+        for slot, index in zip(PUSH_SLOTS, pushed_order(mutation), strict=False):
             data[slot:slot + 4] = dword(words[index])
         if mutation == "pushed_word_clobbered":
             data[PUSH_SLOTS[0]:PUSH_SLOTS[0] + 4] = dword(0)

@@ -38,15 +38,12 @@ the `FS:[0]` it restores and the registers it keeps.
 """
 import argparse
 import hashlib
-import os
 import random
 import struct
 from pathlib import Path
 
 from unicorn import x86_const
-from unicorn.x86_const import (UC_X86_REG_EAX, UC_X86_REG_EBX, UC_X86_REG_EBP,
-                               UC_X86_REG_ECX, UC_X86_REG_EDX, UC_X86_REG_EDI,
-                               UC_X86_REG_ESI, UC_X86_REG_ESP, UC_X86_REG_EIP)
+from unicorn.x86_const import (UC_X86_REG_ECX, UC_X86_REG_ESP, UC_X86_REG_EIP)
 
 import emu
 
@@ -342,7 +339,7 @@ class Rig:
                   "fs": struct.unpack("<I", bytes(mu.mem_read(emu.TEB, 4)))[0],
                   "esp": mu.reg_read(UC_X86_REG_ESP),
                   "eip": mu.reg_read(UC_X86_REG_EIP)}
-        for name, (base, size) in zip(NAMES, BLOCKS):
+        for name, (base, size) in zip(NAMES, BLOCKS, strict=False):
             result[name] = bytes(mu.mem_read(base, size))
         result.update(dict((name, mu.reg_read(getattr(x86_const,
                           "UC_X86_REG_" + name.upper()))) for name in REGISTERS))
