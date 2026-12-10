@@ -289,6 +289,7 @@ A caller list gives the count and the callers d2d ports.
 | `FUN_00547490` | `objgroup_list_b_add` | Appends (x, y) to list B (`+0x40`) while under 10. Only caller `FUN_00552b50` | not compared |
 | `FUN_00547e90` | `level_monster_count_dec` | Unless `FUN_00573540`, the level's record (`FUN_00573520`) `+0x2d0` − 1 for a unit that isn't a pet (`FUN_006259b0` 0). Only caller `FUN_005cc960` | not compared |
 | `FUN_0054e190` | `spawn_at_free_spot` | A free spot (`FUN_0054ddc0`); found, `FUN_005b3270(x, y, 0, EDI, 1, ESI, 0)`. Only caller `FUN_0054ec90` | not compared |
+| `FUN_0054f430` | `unit_type_2_make` | Fastcall (ECX, EDX): the quest-side getter `FUN_0059d830` runs first and its answer is the class; a null EDX asserts (line 0x187) and exits. Then the server's unit maker `FUN_00555230` (ECX the type 2, EDX the class) takes seven words: the stack words at `[EBP+0xc]` and `[EBP+0x10]`, then ECX, EDX, 1 and two zeros. `XrefsTo 0x54f430` on 2026-12-10 lists one data reference, `00731d48 -> 0054f430 [DATA]`. `tools/emu/unit_type_2_make.py` hooks the getter, the maker and the assert trio | not compared |
 | `FUN_00552a00` | `unit_free_text_and_events` | Fastcall (game, unit): its overhead text (`+0xa4`) freed (`FUN_006611a0`), `d2d_unit_7c`, `FUN_0054f580`, `FUN_00540ee0`. Only caller the unit removal `FUN_00555600` | not compared |
 | `FUN_00552aa0` | `game_value_180x2` | Fastcall game: `+0x180` × 2. Callers `FUN_005858a0` and two more | not compared |
 | `FUN_00552ab0` | `return_2` | `return 2`. Callers `FUN_005858a0` and two more | not compared |
