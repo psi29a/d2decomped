@@ -143,25 +143,13 @@ def level_image(case, which, seed):
 
 
 def memory_image(case):
-    """The (address, bytes) pairs the rig writes for a case."""
+    """The (address, bytes) pairs for the act, the two levels and the two Vis
+    lists; run() writes the room and preset unit blocks and sets their fields
+    through the named layouts."""
     seed = case["seed"]
     image = [(ACT, pattern(0x40, seed)),
              (LEVEL_A, level_image(case, "a", seed)),
              (LEVEL_B, level_image(case, "b", seed))]
-    for base, chain in ((ROOM_A, case["chain_a"]), (ROOM_B, case["chain_b"])):
-        for index, mask in enumerate(chain):
-            block = bytearray(pattern(ROOM_STRIDE, seed))
-            block[0x24:0x28] = dword(base + (index + 1) * ROOM_STRIDE
-                                     if index + 1 < len(chain) else 0)
-            block[0x28:0x2C] = dword(mask)
-            image.append((base + index * ROOM_STRIDE, bytes(block)))
-    for base, units in ((UNIT_A, case["units_a"]), (UNIT_B, case["units_b"])):
-        for index, kind in enumerate(units):
-            block = bytearray(pattern(UNIT_STRIDE, seed))
-            block[0x0C:0x10] = dword(base + (index + 1) * UNIT_STRIDE
-                                     if index + 1 < len(units) else 0)
-            block[0x14:0x18] = dword(kind)
-            image.append((base + index * UNIT_STRIDE, bytes(block)))
     for base, values in ((LIST_A, case["list_a"]), (LIST_B, case["list_b"])):
         block = bytearray(pattern(4 * (NODES + 1), seed))
         for index, value in enumerate(values):
@@ -486,13 +474,17 @@ class Rig:
             mu.mem_write(address, block)
         for base, chain in ((ROOM_A, case["chain_a"]), (ROOM_B, case["chain_b"])):
             for index, mask in enumerate(chain):
-                room = machine.view("room", base + index * ROOM_STRIDE)
+                address = base + index * ROOM_STRIDE
+                mu.mem_write(address, pattern(ROOM_STRIDE, case["seed"]))
+                room = machine.view("room", address)
                 room.next = (base + (index + 1) * ROOM_STRIDE
                              if index + 1 < len(chain) else 0)
                 room.mask = mask
         for base, units in ((UNIT_A, case["units_a"]), (UNIT_B, case["units_b"])):
             for index, kind in enumerate(units):
-                unit = machine.view("preset_unit", base + index * UNIT_STRIDE)
+                address = base + index * UNIT_STRIDE
+                mu.mem_write(address, pattern(UNIT_STRIDE, case["seed"]))
+                unit = machine.view("preset_unit", address)
                 unit.next = (base + (index + 1) * UNIT_STRIDE
                              if index + 1 < len(units) else 0)
                 unit.kind = kind
