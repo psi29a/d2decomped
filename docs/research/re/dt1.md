@@ -37,6 +37,12 @@ Re-check the body and its call paths with
 and run `cd tools/emu && uv run python dt1_cache_helpers.py --exe /path/to/Game.exe --mutation-check`
 (`FUN_00600710` and `FUN_00600760`, 9 + 4 synthetic cases).
 
+### Tile owner lookup
+
+| Address | Name | Reading | d2d |
+|---|---|---|---|
+| `FUN_00600960` | `dt1_owner_of_tile` | 89 bytes, cdecl on one stack word (a tile address) cleaned by `ret 4`. It walks the cache headed by `DAT_008adbb4`, takes each node's DT1 at `+0x104`, reads its tile count at `+0x10c` and its tiles at `+0x110`, and compares the stack word against each tile address with a 0x60 step. A match answers that DT1; the count is tested signed, so a count of 0 or less skips the array and leaves `ECX` at 0; running out of nodes answers 0. `EBX`, `ESI`, `EDI` and `EBP` are popped, so beyond the answer only `ECX` (the index reached) and `EDX` (the last count word read) survive. The 11 bytes at `0x600975` are stack-alignment padding the `JMP` at `0x600973` skips. `DumpBytes 0x600960 0x6009c0 78` on 2026-12-10. `XrefsTo 0x600960` on 2026-12-10 lists no reference. `tools/emu/dt1_owner_of_tile.py` runs the real bytes over caches of 0 to 5 nodes | not compared |
+
 ### Header-prefix size
 
 `FUN_005fdf80` takes a DT1 file name in ECX. It opens that name with
