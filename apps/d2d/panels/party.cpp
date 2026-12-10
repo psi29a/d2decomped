@@ -140,10 +140,9 @@ void PartyPanel::draw(std::vector<std::uint8_t>& framebuffer, const Scene& scene
                 tip_x = box.flag == 8 ? (first == 0x1019 ? 0x6e : 0xa0) : box.flag == 1 ? 0xff : box.flag == 2 ? 0x114 : 0x128;   // FUN_0049b330's centres
             }
         }
-        if (row.relation != 1 && inside(mouse_x, mouse_y, 0xbe, bottom, 0x35, 0x14)) {
-            const std::uint16_t first = row.relation == 0 ? 0x1004 : row.relation == 2 ? 0x1006 : row.relation == 4 ? 0x1008 : 0x1018;
+        if (const std::uint16_t first = party_button_tip(row.relation); first != 0 && inside(mouse_x, mouse_y, 0xbe, bottom, 0x35, 0x14)) {
             tip_first = string_id(scene, first);
-            tip_second = first == 0x1018 ? "" : string_id(scene, std::uint16_t(first + 1));
+            tip_second = string_id(scene, std::uint16_t(first + 1));
             tip_x = 0xda;
         }
         if (i > 0 && rows[i - 1].party != row.party) {                // FUN_00499f40's two cels
