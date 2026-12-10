@@ -551,6 +551,7 @@ column list given); d2d reads the same files with its own loaders.
 | `FUN_006bccc0` | `slot_pool_lock_reset` | `+0x108` = 1, then `slot_pool_reset`. Only caller `FUN_00472320` | not compared |
 | `FUN_006c0b80` | `calc_stack_push` | `EAX` stack: pushes while under 0x40 (count `+0x100`). Only caller `d2d_skills_eval_calc` | not compared |
 | `FUN_006c0ba0` | `calc_stack_pop` | Pops, 0 when empty. Only caller `d2d_skills_eval_calc` | not compared |
+| `FUN_006c1f60` | `critical_section_object_init` | 21 bytes: `XOR EAX,EAX`, three stores of it at `[ECX]`, `[ECX+0x1c]` and `[ECX+0x20]`, then `ADD ECX,4`, `PUSH ECX`, `CALL dword ptr [0x6cc210]` (the `InitializeCriticalSection` slot, between the `DeleteCriticalSection` slot `0x6cc1fc` and the `LeaveCriticalSection` slot `0x6cc214`) and a bare `RET`. Only caller `FUN_006bc6a0` | not compared |
 | `FUN_006c7130` | `bnet_chat_decode` | (421 bytes, no calls.) Only caller `d2d_bnet_chat_command` | no counterpart (as `bnet_set_first_once`) |
 | `FUN_006c79c0` | `warden_inflate` | A zlib-style inflate (`FUN_00429a10(0x38)`, `FUN_00429bb0`, `FUN_0042b170`): -3 on a data error, else its result and the size. Only caller `d2d_warden_load_module` | no counterpart: d2d has no Warden client |
 | `FUN_006c9a38` | `str_len` | `strlen`. Callers `d2d_units_ds1_units` and one more | no counterpart (the standard library) |
