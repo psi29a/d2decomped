@@ -2318,6 +2318,7 @@ address	name	evidence
 0060cdb0	tile_hash_alloc	FindTiles.cpp: allocates (line 0x2a; asserts 0x2b) and zeroes 0x200 bytes, the 128 buckets (frontier-ring.md)
 0060cea0	tile_hash_note	FindTiles.cpp; ESI record, EDI value: unless the value is on ESI +0xc's list (next +4), a new node (line 0x6e; asserts 0x6f) holding it goes in front (frontier-ring.md)
 0060cf00	tile_hash_add	FindTiles.cpp; EDI tile, EBX list head: pushes a 0x14-byte node (line 0x82; asserts 0x83) of the tile's +0x18, +0x1c, +0x14, a second node (line 0x8e; asserts 0x8f) ... (frontier-ring.md)
+0060dc70	stpl_string_dup_low	thiscall: SStrDup (0x414310) of the stack word stored at *this, this returned; same body as FUN_0060dd00, no xref
 0060dcb0	stpl_string_assign	frees the old (stpl.h 0x5e9), FUN_00414310 (SStrDup) the new
 0060dd00	stpl_string_dup	FUN_00414310 into *this
 0060dd20	stpl_string_equal	FUN_00413590(a, b, 0x7fffffff) == 0
