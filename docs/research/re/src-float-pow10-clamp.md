@@ -114,9 +114,10 @@ had, with the low half of `EAX` holding the status word of the second
 comparison. The observables of a case: the hook event, the two status words the
 `FNSTSW AX` instructions leave (a sentinel while an arm does not reach them),
 the argument word after the call, the 0x40 bytes below and at the entry `ESP`,
-the 0x40-byte scratch buffer, the answer cell, the snippet block, the two popped
+the 0x80-byte scratch buffer, the answer cell, the snippet block, the two popped
 cells, the x87 status word and ST0 after the call (read back with `FNSTSW AX`
 and `FSTP dword [EBP]` probes), `ESP`, `EIP == emu.RET_MAGIC` and the seven
-registers. The 44 mutants cover the arms and their answers, the hook event
-fields, the status words and their TOP fields, the memory writes and the seven
-registers.
+registers. The mutants cover the arms and their answers, the hook event fields,
+the status words and their TOP fields, the memory writes and the seven
+registers; the run prints one `caught` line per mutant, so that run is where
+the count comes from.
