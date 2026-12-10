@@ -293,8 +293,10 @@ class Rig:
         mu = machine.mu
         self.answer = answer
         self.events = ()
-        machine.mu.mem_write(WATCH_A, image_a(seed, case))
-        machine.mu.mem_write(WATCH_B, image_b(seed))
+        initial = bytearray(pattern(SIZE_A, seed & 0x7F))
+        initial[OFF_MODE:OFF_MODE + 4] = dword(mode)     # the one input, not the stores
+        machine.mu.mem_write(WATCH_A, bytes(initial))
+        machine.mu.mem_write(WATCH_B, pattern(SIZE_B, (seed + 3) & 0x7F))
         machine.mu.mem_write(self.record, pattern(RECORD_SIZE, (seed + 6) & 0x7F))
         machine.mu.mem_write(ENTRY_ESP - BELOW, pattern(FRAME, seed & 0x7F))
         machine.mu.mem_write(ENTRY_ESP - BELOW - UNDER, pattern(UNDER, (seed + 4) & 0x7F))
@@ -477,7 +479,7 @@ def main():
     difference = check(exe, args.seed, args.count)
     if difference:
         raise SystemExit(f"FAIL {difference}")
-    print(f"ok: {args.count} cases for FUN_{FUNC:08x} {NAME} ({fixed} of them fixed)")
+    print(f"ok: {max(args.count, fixed)} cases for FUN_{FUNC:08x} {NAME} ({fixed} of them fixed)")
     if args.mutation_check:
         for mutation in MUTATIONS:
             caught = check(exe, args.seed, args.count, mutation)
