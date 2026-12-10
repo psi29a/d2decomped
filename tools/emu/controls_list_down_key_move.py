@@ -235,7 +235,10 @@ def cases(count, seed):
     rng = random.Random(seed)
     out = [(1, (0x39, 0x39, 0x7, 0), 0, 4, 0), (0, (0x39, 0x7, 0x39, 0x8), 0, 4, 1),
            (0, (0x7, 0x8, 0x9), 2, 4, 2), (0, (0x39, 0x39, 0x39, 0x8, 0x9), 0, 5, 3),
-           (0, (0x7,), 0, 1, 4)]
+           (0, (0x7,), 0, 1, 4),
+           # The selection starts on the clamp and the clamped row is real: the step cannot move it, so a
+           # clamp that is not applied would move the selection and play the sound. Always in the sweep.
+           (0, (0x7, 0x8, 0x9, 0xa), 3, 3, 5)]
     while len(out) < max(1, count):
         rows = [(GAP_CODE if rng.randrange(3) == 0 else rng.randrange(0x40)) for _ in range(rng.randint(1, 8))]
         limit = rng.randint(1, 6)
