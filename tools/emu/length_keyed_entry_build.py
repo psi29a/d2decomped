@@ -139,7 +139,6 @@ def build_case(machine, kind):
 
 
 def verify(machine, rig, cfg, claim=None):
-    from unicorn.x86_const import UC_X86_REG_ECX, UC_X86_REG_EDX
     rig.errors.clear()
     rig.decode_calls.clear()
     rig.fill_calls.clear()
