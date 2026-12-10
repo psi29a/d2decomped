@@ -3,7 +3,7 @@
 (docs/research/re/controls.md "The table": "1.14d's is version 0x24 /
 size 0x466 and the header check (WS, 0x25, 0x47a) refuses it").
 
-    .venv/bin/python controls_default_key.py [--exe /path/to/Game.exe]
+    .venv/bin/python controls_default_key.py [--exe /path/to/game.exe]
 
 Native FUN_004698d0 runs for real: its MPQ-copy length gate (exactly
 0x47a bytes read), its header gate on whatever that reads (`WS`,
@@ -13,7 +13,9 @@ and the static key table at `0x712220` it overwrites on success only.
 Hooked (file I/O and logging, not this claim): FUN_00525260,
 FUN_00406ba0 (the MPQ path's own format), FUN_00406960/FUN_004069b0/
 FUN_004069a0 (MPQ open/read/close), FUN_006823fd (the save-dir path's
-own format), FUN_004fac80/FUN_00517079 (save-dir open/read),
+own format), FUN_00517079 (the save-dir open+read, one function; its
+preceding call to FUN_004fac80 runs for real — it is a stubbed `ret`
+with no operand in 1.14d, always 0, left alone rather than modelled),
 FUN_0040b430/FUN_0040b3c0 (an allocate-and-log and two log calls).
 
 The real shipped `data\\local\\CMD\\ENG\\default.key` (read from the
@@ -24,6 +26,7 @@ a hand-typed guess at its header.
 import argparse
 import hashlib
 import os
+import struct
 import sys
 from pathlib import Path
 
@@ -46,11 +49,10 @@ def real_shipped_file():
 
 class Harness:
     def __init__(self, exe=None):
-        e = self.e = emu.Emu(exe)
+        self.e = emu.Emu(exe)
         self.log = []
         self.mpq_open_ok = False
         self.mpq_content = b""
-        self.savedir_open_ok = False
         self.savedir_content = None
         self._install_hooks()
 
@@ -76,7 +78,6 @@ class Harness:
         e.hook(0x4069B0, mpq_read, 3)
         e.hook(0x4069A0, lambda h: log.append(("mpq_close",)) or 0, 0)
         e.hook(0x6823FD, lambda h: 0, 0)
-        e.hook(0x4FAC80, lambda h: log.append(("savedir_open",)) or (1 if self.savedir_open_ok else 0), 3)
 
         def savedir_read(h):
             log.append(("savedir_read",))
@@ -85,17 +86,17 @@ class Harness:
             buf = e.put(self.savedir_content)
             return buf
 
-        e.hook(0x517079, savedir_read, 0)
-        e.hook(0x40B430, lambda h: e.alloc(0x47A), 0)
-        e.hook(0x40B3C0, lambda h: log.append(("rejected" if h.arg(0) in (0x531,) else "accepted",)) or 0, 0)
+        e.hook(0x517079, savedir_read, 3)
+        e.hook(0x40B430, lambda h: e.alloc(0x47A), 3)
+        e.hook(0x40B3C0, lambda h: log.append(("rejected" if h.arg(0) in (0x531,) else "accepted",)) or 0, 2)
 
     def table_bytes(self):
         return self.e.read(TABLE, TABLE_SIZE)
 
-    def run(self, *, mpq_open_ok=False, mpq_content=b"", savedir_open_ok=False, savedir_content=None):
+    def run(self, *, mpq_open_ok=False, mpq_content=b"", savedir_content=None):
         self.log.clear()
         self.mpq_open_ok, self.mpq_content = mpq_open_ok, mpq_content
-        self.savedir_open_ok, self.savedir_content = savedir_open_ok, savedir_content
+        self.savedir_content = savedir_content
         before = self.table_bytes()
         self.e.call(FUN_LOAD, 1, limit=400000)
         after = self.table_bytes()
@@ -106,33 +107,34 @@ def check(exe):
     """FUN_004698d0's gates: no file, the real shipped file, a size-correct wrong
     header, and a genuinely correct file; returns the case count."""
     real = real_shipped_file()
-    if len(real) != 0x466 or real[:6] != bytes([0x57, 0x53]) + (0x24).to_bytes(2, "little") + (0x466).to_bytes(2, "little"):
+    magic, version, size = struct.unpack_from("<2sHH", real)
+    if len(real) != 0x466 or magic != b"WS" or version != 0x24 or size != 0x466:
         raise AssertionError(f"the reference install's default.key changed shape: "
-                              f"len {len(real):#x}, header {real[:6].hex()}")
+                              f"len {len(real):#x}, magic {magic!r}, version {version:#x}, size {size:#x}")
 
     h = Harness(exe)
 
-    log, before, after = h.run(mpq_open_ok=False, savedir_open_ok=False)
+    log, before, after = h.run(mpq_open_ok=False)
     if before != after:
         raise AssertionError("no file anywhere: the static key defaults must stay untouched")
     if not any(e[0] == "savedir_read" for e in log):
         raise AssertionError(f"a failed MPQ open must still try the save dir: {log}")
 
-    log, before, after = h.run(mpq_open_ok=True, mpq_content=real, savedir_open_ok=False)
+    log, before, after = h.run(mpq_open_ok=True, mpq_content=real)
     if before != after:
         raise AssertionError("the real shipped file: the static key defaults must stay untouched")
     read = [e for e in log if e[0] == "mpq_read"]
     if len(read) != 1 or read[0][2] != len(real) or read[0][2] == WANT_LEN:
         raise AssertionError(f"the real file must read its own {len(real):#x} bytes, "
                               f"short of the {WANT_LEN:#x} the length gate wants: {log}")
-    if not any(e[0] == "savedir_open" for e in log):
+    if not any(e[0] == "savedir_read" for e in log):
         raise AssertionError(f"a short MPQ read must fall back to the save dir: {log}")
 
     padded = real[:6] + bytes(WANT_LEN - 6)   # the real file's own header, padded out to the exact length
-    log, before, after = h.run(mpq_open_ok=True, mpq_content=padded, savedir_open_ok=False)
+    log, before, after = h.run(mpq_open_ok=True, mpq_content=padded)
     if before != after:
         raise AssertionError("the real header at the exact length: the defaults must stay untouched")
-    if any(e[0] == "savedir_open" for e in log):
+    if any(e[0] == "savedir_read" for e in log):
         raise AssertionError(f"an exact-length MPQ read must not also try the save dir: {log}")
     if not any(e[0] == "rejected" for e in log):
         raise AssertionError(f"the real file's version (0x24, not 0x25) must be refused: {log}")
@@ -150,7 +152,7 @@ def check(exe):
     other_body = bytes((i * 7 + 3) % 256 for i in range(WANT_LEN - 6))
     other_good = GOOD_HEADER + other_body
     h2 = Harness(exe)
-    log, before, after = h2.run(mpq_open_ok=False, savedir_open_ok=True, savedir_content=other_good)
+    log, before, after = h2.run(mpq_open_ok=False, savedir_content=other_good)
     if before == after or after != other_good[6:]:
         raise AssertionError(f"a correct save-dir file must replace the defaults too: {log}")
     return 5
@@ -158,7 +160,7 @@ def check(exe):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--exe", type=Path, default=Path(os.environ.get("D2_MPQ_DIR", ".")) / "bin" / "Game.exe")
+    parser.add_argument("--exe", type=Path, default=Path(os.environ.get("D2_MPQ_DIR", ".")) / "bin" / "game.exe")
     args = parser.parse_args()
     if hashlib.sha256(args.exe.read_bytes()).hexdigest() != SHA256:
         raise SystemExit("requires the repo's reference game.exe 1.14d")
