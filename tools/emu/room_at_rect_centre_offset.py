@@ -320,7 +320,9 @@ class Rig:
         rect, arg0, arg1, seed = case
         machine = self.machine
         mu = machine.mu
-        mu.mem_write(LEVEL, level_of(rect))
+        mu.mem_write(LEVEL, pattern(LEVEL_SIZE, 3))
+        level = machine.view("level_rect", LEVEL)
+        level.x, level.y, level.w, level.h = rect
         mu.mem_write(ENTRY_ESP - WINDOW, pattern(WINDOW, seed))
         self.calls = ()
         self.answer = answer_of(seed)
