@@ -138,11 +138,11 @@ def resolve(rig, raw):
 def events_of(this, first, second, incoming_edx, answer, mutation=None):
     """The calls the hook should see, empty on the null branch."""
     if this == 0:
+        if mutation == "event_null_branch_calls":
+            return ((CALL_TARGET, answer, -16, 0, first, incoming_edx, second),)
         return ()
     record = (CALL_TARGET, answer, -16, this, first, incoming_edx, second)
     if mutation == "event_not_recorded":
-        return ()
-    if mutation == "event_null_branch_calls":
         return ()
     if mutation == "event_esp_delta_off_by_four":
         record = (CALL_TARGET, answer, -20, this, first, incoming_edx, second)
@@ -368,7 +368,7 @@ def main():
     difference = check(exe, args.seed, args.count)
     if difference:
         raise SystemExit(f"FAIL {difference}")
-    print(f"ok: {args.count} cases for FUN_{FUNC:08x} {NAME} ({fixed} of them fixed)")
+    print(f"ok: {max(args.count, fixed)} cases for FUN_{FUNC:08x} {NAME} ({fixed} of them fixed)")
     if args.mutation_check:
         for mutation in MUTATIONS:
             caught = check(exe, args.seed, args.count, mutation)
