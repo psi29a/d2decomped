@@ -2288,6 +2288,7 @@ address	name	evidence
 00600710	dt1_cache_find	ESI name: exact case-sensitive strcmp against each node's stored name; nodes follow +0x10c from DAT_008adbb4; returns the matching node or 0 (dt1.md)
 00600b80	free8_6009c0	FUN_006009c0 eight times (its arguments are in registers) (frontier-ring.md)
 00600c70	cel_dir32_table_get	32-step cel direction/frame lookup (ret 0x8): first stack arg row (a 32-step direction, 0..31), second a direction-count mask; col = FUN_00517abb(mask) (0 when mask is 0, else bsf(mask)+1, the lowest set bit's index); the table 0x006e3a20 at col*32 + row (32 dwords per column). The 32-step sibling of FUN_00600c90 (SHL 0x6, table 0x6e45a0). No callers; not compared (celcmp.md)
+00600ee0	zero_word_internal_error	two stack words (ret 8): a zero first word runs the internal-error path (FUN_00408090 with line 0x29c, FUN_00408a60 with &DAT_006cc837 and the call site, then FUN_00681e09(-1)); a word that is not 0 returns with no call
 00604c20	tile_get_20	A tile record's +0x20 (null asserts). FUN_0066d440 walks frames by it; FUN_0066d820 sums it as pick weights (src-frontier.md)
 00604cb0	tile_get_8	A tile record's +8. Only caller the automap FUN_004dd7c0 (src-frontier.md)
 00604ce0	tile_get_28_ptr	The tile record + 0x28. Only caller FUN_0064c4c0 (src-frontier.md)
