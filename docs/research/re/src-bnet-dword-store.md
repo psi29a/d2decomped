@@ -14,6 +14,7 @@ mentions), while what the stored dword itself holds stays unestablished. The
 
 | Address | Name | Reading | d2d |
 |---|---|---|---|
+| `FUN_0051c9b0` | `bnet_dword_gated_call` | 43 bytes, one callee: `ECX` and `EDX` in, no stack word, bare `RET`. The import at `[0x6cc3a0]` (kernel32 `InterlockedCompareExchange`) is called with the buffer `0x881bf0` and two zero words and answers the dword the buffer holds. A nonzero answer becomes `ECX` to `FUN_0040dee0` with the incoming `ECX` in `EDX` and the incoming `EDX` as its one stack word, and that call's answer is returned; a zero answer returns 0. `XrefsTo 0x51c9b0` on 2026-12-10 lists the `CALL` at `0x51f36b` in `d2d_bnftp_thread` (tools/emu/bnet_dword_gated_call.py) | no counterpart: d2d has no gate of this shape |
 | `FUN_0051ca80` | `bnet_dword_store` | 7 bytes, no callee: `MOV dword ptr [0x881c04],ECX` then `RET`, with no stack argument and no register changed, so the answer is whatever `EAX` held on entry. `XrefsTo 0x881c04` on 2026-12-09 lists one other write, `FUN_0051d1c0` at `0x51d23f` (`MOV dword ptr [0x881c04],0x0`, just before it calls `[0x6cc250]`), and one read, the accessor block at `0x51ca70` (`MOV EAX,[0x881c04]` then `RET`, inside the range `game-functions.tsv` gives `FUN_0051ca30`). Its one caller is the block at `0x521ab0` (`MOV ECX,0x1`, the call at `0x521ab5`, `MOV EAX,0x1`, `RET`), reached from the data word at `0x730114`. | not compared |
 
 ## `FUN_0051ca80` (`bnet_dword_store`)
