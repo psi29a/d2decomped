@@ -145,7 +145,7 @@ PAIRS = ((0, 3, MAGIC_BYTES),               # below the test: offset wraps, no c
          (0, 0xFFFFFFFF, MAGIC_BYTES),      # offset 0xfffffffb, the src below the base
          (0xFFFFFFFC, 0xFFFFFFFF, b"\xde\xad\xbe\xef"),   # ADD ECX,0x4 wraps to 0
          (0x1000, 0x1000, MAGIC_BYTES),     # high below low + 4: no copy
-         (0x2000, 0x4000, b"\x00\x00\x00\x00"))   # offset 0x3ffc, the last dword of the block
+         (0x2000, 0x4000, b"\x00\x00\x00\x00"))   # position 0x3ffc in the block (offset 0x1ffc from BASE_IN_BLOCK 0x2000), the last dword
 CALL_LIMIT = 100000
 
 
