@@ -42,9 +42,10 @@ gives the field meanings.
     0061c209  MOV byte ptr [ESI + 0x1a],0xff
     0061c20f  RET 0x8
 
-The four callees are hooked: `FUN_0061aa60` takes no stack word, `room_level_id`
-and `level_act_index` take one and the intensity takes none, and `room_level_id`
-returns the level id the case supplies. What this claims is therefore the two
+The five callees are hooked: `FUN_0061aa60` takes no stack word, `room_level_id`,
+`level_act_index` and the colour routine (`0x61bce0`) take one each, and the
+intensity takes none; `room_level_id` returns the level id the case supplies, and a
+null room skips it and asks the next calls for level 0. What this claims is therefore the two
 stack words, the phase wrap, the table choice, the two writes of the environment,
 the level id and act the callees are asked for, the fixed ambient and the frame
 it leaves. `XrefsTo 0x61c180` on 2026-12-09 lists no reference at all.
@@ -157,7 +158,8 @@ def fixed_cases():
             (0x30000000, 0x00000030, 0, 0x7FFFFFFF, 0, 0x78, 4, 0),
             (0x40000000, 0x00000040, 2, 0x00000080, 0xFFFFFFFF, 0x40000000, 0x100, 0x80),
             (0x50000000, 0x00000050, 1, 0xFFFFFF80, 2, 0x50000000, 1, 0xFFFFFF00),
-            (0x60000000, 0x00000060, 3, 0x00010000, 3, 0x60000000, 2, 0x78))
+            (0x60000000, 0x00000060, 3, 0x00010000, 3, 0x60000000, 2, 0x78),
+            (0x70000000, 0x00000000, 0x00000044, 0x00000010, 0, 0x70000000, 6, 0x0))
     return [(game, room, phase, scale, eclipse, level_id, act, colour_answer,
              incoming_of(seed), seed)
             for seed, (game, room, phase, scale, eclipse, level_id, act, colour_answer)
