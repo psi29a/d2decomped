@@ -46,8 +46,12 @@ magnitudes: +-0 (0x00000000 / 0x80000000), the smallest subnormal (0x00000001 /
 (0x7f800000 / 0xff800000), a quiet NaN (0x7fc00000 / 0xffc00000) and a
 signalling NaN (0x7fa00000 / 0xffa00000); the random cases draw any dword and
 flip its sign half of the time. The model is the sign bit cleared, which the
-round trip through the 80-bit register keeps for the payload of those patterns
-too.
+round trip through the 80-bit register keeps for a quiet NaN's payload; the
+smallest-subnormal and signalling-NaN pairs are emulator regressions, not stock
+x87 checks: a native x87 raises the invalid flag and quiets a signalling NaN to
+0x7fe00000 on the load, and raises the denormal flag for the smallest subnormal,
+while Unicorn 2.1.4 stores the signalling payload unchanged and leaves the status
+word at 0x3800.
 
 `--mutation-check` plants one defect at a time in the model: the argument word
 (`slot_keeps_argument`, `slot_is_zero`, `slot_is_negated`, `slot_is_inverted`,
@@ -87,6 +91,9 @@ CELL_SEED = 0xDEADBEEF
 CALL_LIMIT = 100000
 TOP_AT_RETURN = 7                          # the status word's TOP field: one entry on the stack
 STATUS_AT_RETURN = TOP_AT_RETURN << 11     # the whole FNSTSW word the call should leave
+# The 0x7fa00000/0xffa00000 and 0x00000001/0x80000001 pairs are Unicorn
+# regressions: a native x87 quiets a signalling NaN (invalid flag) and raises
+# the denormal flag, while Unicorn 2.1.4 preserves the payload and the status.
 SP_INIT = emu.STACK + emu.STACK_SIZE - 0x1000     # where emu.Emu.call starts
 ENTRY_ESP = SP_INIT - 8              # the return word and the one stack word emu.call pushes
 ESP_AFTER_RET = ENTRY_ESP + 8        # the callee's ret 4 over the return word and the argument
@@ -370,7 +377,7 @@ def main():
     difference = check(exe, args.seed, args.count)
     if difference:
         raise SystemExit(f"FAIL {difference}")
-    print(f"ok: {args.count} cases for FUN_{FUNC:08x} {NAME} ({fixed} of them fixed)")
+    print(f"ok: {max(args.count, fixed)} cases for FUN_{FUNC:08x} {NAME} ({fixed} of them fixed)")
     if args.mutation_check:
         for mutation in MUTATIONS:
             caught = check(exe, args.seed, args.count, mutation)
