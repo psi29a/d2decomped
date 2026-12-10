@@ -1409,6 +1409,7 @@ address	name	evidence
 00507140	pentspin_close	FUN_004faae0 (CloseFile) on DAT_0087e96c, the front end's pentspin (menu.md), then zeroes it (net-join.md "D2Win shutdown")
 005072f0	list_click	D2WinList.cpp, slot 9 of the list builder FUN_005075e0 (frontier-ring.md)
 005073b0	list_key	D2WinList.cpp, slot 0xb: asserts type 7 (line 0x179); runs the first row (next +0x220) whose byte +0x218 is the event's key (+8) and that has a +0x204; else 0 (frontier-ring.md)
+00507900	unlink_keyed_node	ECX record R ([R]=0xc required): walk the chain at R+0x40 comparing EDX's NUL-terminated key against node keys with an unrolled strcmp that keeps walking on a byte mismatch; on match clear R+0x44 when it holds the found node, splice the node out through its predecessor or re-head the list, free it via FUN_0040b3c0 (size 0xa7, pool id 0x6dd070) and return 1; a chain end returns 0 (unlink-keyed-node.md); tools/emu/unlink_keyed_node.py
 00507af0	account_list_destroy	D2WinAccountList.cpp: asserts type 0xc (line 0x50); FUN_00507850, then FUN_004f9310 (frontier-ring.md)
 00507d70	type_10_float_set	Asserts type 0xa (line 0x3a) on the control the first stack word names; the second stack word, a float, is stored at +0x40 and the entry returns 1; another kind runs FUN_00408090, FUN_00408a60(&DAT_006cc837, 0x507d82, 0x3a) then FUN_00681e09(-1) (tools/emu/type_10_float_set.py)
 00507db0	control_destroy_507db0	FUN_004f9310(ECX) (frontier-ring.md)
