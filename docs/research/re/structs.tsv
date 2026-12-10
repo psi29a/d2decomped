@@ -207,9 +207,9 @@ pet_type	0x0a	u16	base_max	signed i16 PetType.txt basemax fallback cap	docs/rese
 player_data	0x44	ptr	pet_lists	player pet_list_table pointer	docs/research/re/pet-ai.md:705
 preset_block	0x00	u32	type	the requested type; above 3 the entry answers 0	tools/emu/preset_block_from_tables.py:13
 preset_block	0x38	u16	flags	the flag word the entry clears, then sets from the round-2 record	tools/emu/preset_block_from_tables.py:15
-preset_unit	0x0c	ptr	next	the next preset unit of the room's chain	tools/emu/level_pair_link.py:26
+preset_unit	0x0c	ptr	next	the next preset unit of the room's chain	docs/research/re/act1-end.md:862
 preset_unit	0x14	u32	kind	a preset unit whose kind is 5 ends the walk	tools/emu/level_pair_link.py:26
-room	0x24	ptr	next	the next room of the level's room chain	tools/emu/level_pair_link.py:23
+room	0x24	ptr	next	the next room of the level's room chain	docs/research/re/drlg-barracks.md:9
 room	0x28	u32	mask	the bit 1 << (index + 4) that marks the room chosen for a level	tools/emu/level_pair_link.py:23
 room	0x4c	u32	x	the room's first subtile column	docs/research/re/act1-end.md:737
 room	0x50	u32	y	its first subtile row	docs/research/re/act1-end.md:737
@@ -266,7 +266,7 @@ skill_entry	0x28	u32	level	the stored base level (FUN_006442a0, FUN_00647540)	to
 skill_entry	0x30	u32	quantity	a scroll or tome's count (FUN_00647640: usable above 0)	tools/emu/skill_status.py:119
 skill_entry	0x34	i32	item	the charged item's id, -1 for the character's own skill	tools/emu/skill_status.py:120
 skill_entry	0x38	u32	charges	an item entry's charges (FUN_00647540: usable above 0)	tools/emu/skill_status.py:121
-stat_list	0x10	u32	flags	bit 31: the list's queued-delta path reads it	docs/research/re/stats.md:19
+stat_list	0x10	u32	flags	bit 31: the list's queued-delta path reads it	docs/research/re/stats.md:20
 static_light	0x00	u32	unit_type	unit type or 6 for none	docs/research/re/lighting.md:417
 static_light	0x04	u32	unit_id	unit id	docs/research/re/lighting.md:417
 static_light	0x08	u8	alternate_lookup	select alternate unit lookup when nonzero	docs/research/re/lighting.md:417
