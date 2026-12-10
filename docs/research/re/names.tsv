@@ -2385,6 +2385,7 @@ address	name	evidence
 0060b200	bits_read_lsb	EDI a bit count (0 gives 0), EDX a reader (+4 dword pointer, +0xc bit position): the next bits LSB first, masked by 0x6e6030 ((1 << n) − 1), across a dword boundary (frontier-ring.md)
 0060b4b0	dcc_cell_grid	ESI direction: +0x28 = (width +0x10 + 3) / 4, +0x24 = that × ((height +0x14 + 3) / 4); with +0x1c set, counts in +0x20 the calls to FUN_0060b2b0 before it returns 0 (frontier-ring.md)
 0060b530	dcc_frame_bounds	ECX header, EAX frames (0x2c bytes, count header +0xc), EDI out, stack value: out = header, frames, min x, min y, width, height, the stack value, the count; x spans ... (frontier-ring.md)
+0060b5f0	nonzero_byte_index	EDI a 0x104 byte destination, the incoming EDX a 256 byte source, one stack word the list, RET 0x4: over 256 passes a nonzero source byte stores the running count at that index of the destination and the index at the running count of the list; +0x100 of each takes 0x100 and the count. No reference (src-nonzero-byte-index.md)
 0060cd30	findtiles_lock_init	InterlockedIncrement(0x8f03e4); the first one initialises the lock 0x8f03cc (frontier-ring.md)
 0060cd70	tile_hash_bucket	ECX style, EDX sequence, stack orientation: returns (2·style − orientation + sequence) & 0x7f in EAX (the decompile shows void), drlg.md's tile hash bucket; its ... (frontier-ring.md)
 0060cdb0	tile_hash_alloc	FindTiles.cpp: allocates (line 0x2a; asserts 0x2b) and zeroes 0x200 bytes, the 128 buckets (frontier-ring.md)
