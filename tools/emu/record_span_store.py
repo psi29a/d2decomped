@@ -93,8 +93,9 @@ def signed(value):
 
 
 def pattern(size, seed):
-    """A block with no zero byte in it, so a written 0 shows anywhere."""
-    return bytes((((i * 7 + seed) & 0x7F) | 0x80) for i in range(size))
+    """A block with no zero byte in it, so a written 0 shows anywhere; the
+    0x40-byte blocks differ, so a copy of the wrong block shows too."""
+    return bytes((((i * 7 + seed + (i >> 6)) & 0x7F) | 0x80) for i in range(size))
 
 
 def dword(value):
@@ -189,7 +190,8 @@ def model(case, mutation=None):
     after[CURSOR:CURSOR + 4] = dword(new)
     after[COUNTER:COUNTER + 4] = dword(after_counter)
     if rounds:
-        after[BUFFER:BUFFER + FILL] = pattern(SOURCE, seed)[(rounds - 1) * FILL:rounds * FILL]
+        block_index = 0 if mutation == "buffer_is_the_first_block" else rounds - 1
+        after[BUFFER:BUFFER + FILL] = pattern(SOURCE, seed)[block_index * FILL:(block_index + 1) * FILL]
     if mutation == "cursor_not_stored":
         after[CURSOR:CURSOR + 4] = dword(cursor)
     elif mutation == "counter_not_bumped":
@@ -255,6 +257,7 @@ MUTATIONS = ("step_is_4", "step_is_16", "carry_always", "carry_never",
              "counter_not_bumped", "buffer_kept", "source_not_moved",
              "sign_shift_is_31",
              "rounds_shift_is_5", "rounds_shift_is_7", "ecx_is_the_cursor",
+             "buffer_is_the_first_block",
              "record_written_past", "below_caller_written",
              "above_caller_written", "ebx_not_kept", "esi_not_kept",
              "edi_not_kept", "ebp_not_kept", "esp_off_by_four",
@@ -367,7 +370,7 @@ def main():
     difference = check(exe, args.seed, args.count)
     if difference:
         raise SystemExit(f"FAIL {difference}")
-    print(f"ok: {args.count} cases for FUN_{FUNC:08x} {NAME} ({fixed} of them fixed)")
+    print(f"ok: {max(args.count, fixed)} cases for FUN_{FUNC:08x} {NAME} ({fixed} of them fixed)")
     if args.mutation_check:
         for mutation in MUTATIONS:
             caught = check(exe, args.seed, args.count, mutation)
