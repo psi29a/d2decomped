@@ -7,13 +7,13 @@ Run: cd tools/emu && .venv/bin/python nibble_round_mix.py --exe /path/to/game.ex
 
 # gaps-runs: FUN_00522980
 
-`FUN_00522980` (346 bytes, 0x522980..0x522ada, no callees) takes one stack word,
+`FUN_00522980` (349 bytes, 0x522980..0x522adc, no callees) takes one stack word,
 a pointer to four dwords, and ends in `RET 0x4` at `0x522ada`. It runs thirty
 rounds over those four dwords; in round `n`, from `0x1d` down to 0, it seeds a
 running byte with one nibble of the state, walks that byte through a chain of
 substitutions read out of the state, and writes the result back into the nibble
 it seeded from. The tables sit at `0x6dff20`, thirty blocks of sixteen bytes,
-the block of a round at `0x6dff20 + 0x1d0 - n * 0x10`.
+the block of a round at `0x6dff20 + n * 0x10`, so `0x1d0` for the first round.
 
     00522980  PUSH EBP ; MOV EBP,ESP ; SUB ESP,0x14 ; PUSH EBX
     00522987  MOV EBX,[EBP + 0x8]                 ; the four dwords
@@ -349,7 +349,7 @@ def main():
     difference = check(exe, args.seed, args.count)
     if difference:
         raise SystemExit(f"FAIL {difference}")
-    print(f"ok: {args.count} cases for FUN_{FUNC:08x} {NAME} ({fixed} of them fixed)")
+    print(f"ok: {max(args.count, fixed)} cases for FUN_{FUNC:08x} {NAME} ({fixed} of them fixed)")
     if args.mutation_check:
         for mutation in MUTATIONS:
             caught = check(exe, args.seed, args.count, mutation)
