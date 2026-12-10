@@ -102,8 +102,8 @@ def fixed_cases():
     """Six shapes: the flag set and clear, a null pointer, and the flag words
     whose bit 0 reads 0 however the rest is set."""
     flags = (1, 0, 1, 2, 0xFFFFFFFE, 0x80000001)
-    pointers = (1, 1, 1, 0, 1, 0)
-    return [(flags[number], pointers[number] * 0x20000000, 0x1234 + number,
+    pointers = (None, None, None, 0, None, 0)   # None is the rig's own object
+    return [(flags[number], pointers[number], 0x1234 + number,
              incoming_of(number + 1), number + 1)
             for number in range(len(flags))]
 
@@ -119,6 +119,7 @@ def random_case(rng):
 def resolve(rig, raw):
     """Attach the object block the pointer lands in."""
     (flags, pointer, _, incoming, seed) = raw
+    pointer = rig.object if pointer is None else pointer   # a non-null fixed case points at the watched object
     registers = dict(incoming)
     registers["ecx"] = pointer
     return (flags, pointer, rig.object, registers, seed)
