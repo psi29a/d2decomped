@@ -27,14 +27,15 @@ Run: cd tools/emu && .venv/bin/python member_170_call_guarded.py --exe /path/to/
     006bc140  POP EBP
     006bc141  RET 0xc
 
-So a cdecl function of three stack words. On a null first word it returns at
+So a callee-cleaned function of three stack words (`RET 0xc` removes them). On
+a null first word it returns at
 once; otherwise `EDX` takes the second word, the third word is pushed, `ECX`
 becomes the first word plus `0x170` and `FUN_006c2090` runs. The callee ends
 with `RET 0x4` (`Disasm 0x6c20f0 0x6c2110` on 2026-12-10), so it pops the word
 pushed here; the gap map places it in `Src/D2QSQueue.cpp`, where it takes the
 critical section at its own `+0x4` and works the list at its `+0x1c`. The result
-of the call is what this function returns, and `RET 0xc` leaves `ESP` 12 bytes
-above the entry `ESP` on either path.
+of the call is what this function returns, and `RET 0xc` leaves `ESP` 16 bytes
+above the entry `ESP` on either path: the return word and the three arguments.
 
 `XrefsTo 0x6bc120` on 2026-12-10 lists one call, `00449b93` in `FUN_00449b70`,
 which reads the pointer at `0x798fb4`, returns on a null one and otherwise
@@ -325,7 +326,7 @@ def main():
     difference = check(exe, args.seed, args.count)
     if difference:
         raise SystemExit(f"FAIL {difference}")
-    print(f"ok: {args.count} cases for FUN_{FUNC:08x} {NAME} ({fixed} of them fixed)")
+    print(f"ok: {max(args.count, fixed)} cases for FUN_{FUNC:08x} {NAME} ({fixed} of them fixed)")
     if args.mutation_check:
         for mutation in MUTATIONS:
             caught = check(exe, args.seed, args.count, mutation)
