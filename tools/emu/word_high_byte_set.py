@@ -21,9 +21,10 @@ byte in `DL`, and rewrites the word at `+0` of that record (the bytes from
     0044be44  POP ESI                        ; 5e       ESI comes back as it came in
     0044be45  RET                            ; c3       no stack argument
 
-The stored word is `(old & 0xe0ff) | (DL << 8)`: the `OR` fills bits 8..15 with
-`DL`, so the low byte of the word keeps its value and the high byte becomes `DL`;
-the `AND` mask only matters for bits it does not lose again. `DL` is read from
+The stored word is `(old & 0xe0ff) | (DL << 8)`: bits 8..12 are replaced by the
+low five bits of `DL`, and the high byte becomes `(old_high & 0xe0) | DL`, so
+bits 13..15 stay set when either the old word or `DL` sets them; the low byte of
+the word keeps its value. `DL` is read from
 `EDX`, which the function leaves alone, and the two 16-bit operations leave the
 upper half of `EAX` as it came in, while `ECX` ends as `DL << 8`.
 
@@ -289,7 +290,7 @@ def main():
     if difference:
         raise SystemExit(f"FAIL {difference}")
     fixed = len(fixed_cases())
-    print(f"ok: {args.count} cases for FUN_{FUNC:08x} word_high_byte_set "
+    print(f"ok: {max(args.count, fixed)} cases for FUN_{FUNC:08x} word_high_byte_set "
           f"({fixed} of them fixed)")
     if args.mutation_check:
         for mutation in MUTATIONS:
