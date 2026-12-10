@@ -60,7 +60,9 @@ told to give, the `ESP` delta from the entry, `ECX`, `EDX` and the two stack
 words), the three registers the forward leaves besides those, the three object
 buffers and a scratch buffer that stay put, the 0x40 bytes below and at the entry
 `ESP` (the pushed `EBP`, the pushed pair and the `CALL` return word on the
-non-null branch), and the `ESP` the `RET 0x8` leaves. The 12 fixed cases combine
-the null object with twelve argument triples and twelve callee answers; the 33
+non-null branch), and the `ESP` the `RET 0x8` leaves. The fixed cases combine
+the null object with twelve argument triples and twelve callee answers; the
 mutants cover the call record and its words, both answers, the registers, the
-object and scratch buffers, the stack windows and the `ESP`.
+object and scratch buffers, the stack windows and the `ESP`. The `ok:` line
+prints the fixed-case count and each mutant prints a `caught` line, so the totals
+are the ones the commands above print, not a hand count.

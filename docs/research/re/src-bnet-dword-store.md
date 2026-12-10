@@ -53,6 +53,8 @@ cd tools/emu
 No callee needs hooking. The observables of a case are the 32 bytes around
 `0x881c04` (the dword and its neighbours), the 0x40 bytes below and at the entry
 `ESP`, the seven registers after the return, a heap buffer that stays put and the
-`ESP` the `RET` leaves. The 12 fixed cases walk twelve values; the 18 mutants
-cover the store (missing, zeroed, high byte, four bytes below and above, a
-neighbour), the seven registers, the stack windows and the `ESP`.
+`ESP` the `RET` leaves. The fixed cases walk twelve values; the mutants cover the
+store (missing, zeroed, high byte, four bytes below and above, a neighbour), the
+seven registers, the stack windows and the `ESP`. The `ok:` line prints the
+fixed-case count and each mutant prints a `caught` line, so the totals are the
+ones the commands above print, not a hand count.

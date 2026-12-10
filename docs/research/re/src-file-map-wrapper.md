@@ -58,7 +58,8 @@ observables of a case: the hook event, the seven registers after the return,
 `ESP`, `EIP == emu.RET_MAGIC`, the 0x40 bytes below and at the entry `ESP`
 (the frame — the return word, the argument, the slot and the saved `EBP` —
 plus the slot write, and the caller's words above) and a heap buffer the
-wrapper must not touch. The 20 fixed cases walk twenty word values with seven
-slot writes among them; the 31 mutants cover the hook event fields, the
-registers, the frame words, the slot write and the `ESP` the `RET 0x4`
-leaves.
+wrapper must not touch. The fixed cases walk twenty word values, some of them
+writing the slot; the mutants cover the hook event fields, the registers, the
+frame words, the slot write and the `ESP` the `RET 0x4` leaves. The `ok:` line
+prints the fixed-case count and each mutant prints a `caught` line, so the totals
+are the ones the commands above print, not a hand count.

@@ -56,9 +56,11 @@ gives, the `ESP` delta from the entry, the destination, the source and the size)
 the six registers the block leaves besides those, the 0x20 bytes at `0x881e60`
 (untouched while the copy is hooked), three source buffers and a scratch buffer
 that stay put, the 0x40 bytes below and at the entry `ESP` (the three pushed
-words and the `CALL` return word) and the `ESP` the `RET` leaves. The 12 fixed
-cases walk twelve register sets; the 25 mutants cover the call record and its
+words and the `CALL` return word) and the `ESP` the `RET` leaves. The fixed
+cases walk twelve register sets; the mutants cover the call record and its
 words, the answer, the registers, the buffers, the stack windows and the `ESP`.
+The `ok:` line prints the fixed-case count and each mutant prints a `caught`
+line, so the totals are the ones the commands above print, not a hand count.
 
 ## `FUN_00520630` (`bounded_string_store_2`)
 
@@ -85,6 +87,8 @@ The oracle is `tools/emu/bounded_string_store_2.py`, with the copy hooked and th
 same observables as the first block: the call record (address, stub answer, `ESP`
 delta, destination, source, size), the six registers, the 0x20 bytes at
 `0x882028`, three source buffers, a scratch buffer, the stack windows and the
-`ESP`. The 12 fixed cases walk twelve register sets; the 25 mutants cover the
-call record and its words, the answer, the registers, the buffers, the stack
-windows and the `ESP`.
+`ESP`. The fixed cases walk twelve register sets; the mutants cover the call
+record and its words, the answer, the registers, the buffers, the stack windows
+and the `ESP`. The `ok:` line prints the fixed-case count and each mutant prints
+a `caught` line, so the totals are the ones the commands above print, not a hand
+count.
