@@ -215,7 +215,7 @@ class Rig:
 
     def on_call(self, _emu_obj):
         """FUN_0041d300: record the two words at the entry and answer a fixed
-        word, which the block drops."""
+        word, which the block returns unchanged in EAX."""
         mu = self.machine.mu
         esp = mu.reg_read(UC_X86_REG_ESP)
         self.events += ((CALL_CLEAR, CLEAR_ANSWER, esp - ENTRY_ESP,
@@ -288,7 +288,7 @@ def main():
     difference = check(exe, args.seed, args.count)
     if difference:
         raise SystemExit(f"FAIL {difference}")
-    print(f"ok: {args.count} cases for FUN_{FUNC:08x} {NAME} ({fixed} of them fixed)")
+    print(f"ok: {max(args.count, fixed)} cases for FUN_{FUNC:08x} {NAME} ({fixed} of them fixed)")
     if args.mutation_check:
         for mutation in MUTATIONS:
             caught = check(exe, args.seed, args.count, mutation)
