@@ -83,6 +83,7 @@ digit in a string is a colour change.
 | `FUN_004fcf80` | `textlist_add_narrow` | Fastcall narrow string: widened (0x400 characters) and added to the list (`FUN_004fc9b0(4, 0, 0)`). Callers the title, TCP/IP and character screens | not compared |
 | `FUN_004fd070` | `image_set_4_and_48` | Kind 2: `+0x4`, `+0x48` = the two values; 1. A control whose first word is not 2 raises the internal error with the line `0x5f` (`FUN_00408090` hands back `0x4fd082`, then `FUN_00408a60` and `FUN_00681e09`). `XrefsTo 0x4fd070` on 2026-12-10 lists no reference. | not compared |
 | `FUN_004fd0b0` | `image_set_frame` | Kind 2: `+0xc`, `+0x10` = the two values; 1. Callers `FUN_00438560`, `FUN_004390a0`, `FUN_00439210` | not compared |
+| `FUN_004fd110` | `image_set_40_clamped` | Kind 2: `+0x40` = the second stack word, lowered to the frame count of `+0x4` (`FUN_006019f0`) minus one and raised to 0, both compares signed; answers 1. Another kind runs the internal error at line 0x8b. Callers `FUN_0042f890`, `FUN_0042f990` | not compared |
 | `FUN_004fd830` | `scrollbar_reset` | Kind 8: `+0x30` = 0. Callers `FUN_0042ffe0`, `FUN_0043a0d0`, `FUN_0043b080` | not compared |
 | `FUN_004fda50` | `scrollbar_set_default_cb` | Kind 8: `+0x20` = `FUN_004fd8f0`. Same callers | not compared |
 | `FUN_004fdad0` | `editbox_set_filter` | Kind 1: `+0x268` = the value. Callers the TCP/IP, character create and chat screens | not compared |
