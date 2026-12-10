@@ -2311,6 +2311,7 @@ address	name	evidence
 0060ac60	gfxhash_key	GfxHash.cpp; ECX record: FUN_0060ab80(EAX) is stored at EDI; kinds (+8) 3 and 4, and 6 with +4 bit 2, add the hash of the name +0x2c (FUN_00413ce0(name, 1, 0); ... (frontier-ring.md)
 0060aee0	celdatahash_clear	CelDataHash.cpp: zeroes 0x1000 bytes at ECX. Caller FUN_005ffd40 (frontier-ring.md)
 0060b140	cell_grid_init	Struct writer (ret 0x4; registers EAX and ECX plus one stack argument): EAX = out pointer, ECX = a value, the first stack argument = a count; writes a 16-byte record with out[0] = out[4] = value, out[8] = count*8, out[12] = 0. In the DCC cell-grid area (cels.md). No callers; not compared (frontier-ring.md)
+0060b1a0	wrap_counter_advance	Fastcall (ECX object, one stack word): c = the dword at +0xc plus that word, the low five bits of c go back to +0xc, and +0x4 gains 4 * trunc(c / 32) (CDQ masked to 0 or 31 added before the SAR). No reference (frontier-ring.md)
 0060b200	bits_read_lsb	EDI a bit count (0 gives 0), EDX a reader (+4 dword pointer, +0xc bit position): the next bits LSB first, masked by 0x6e6030 ((1 << n) − 1), across a dword boundary (frontier-ring.md)
 0060b4b0	dcc_cell_grid	ESI direction: +0x28 = (width +0x10 + 3) / 4, +0x24 = that × ((height +0x14 + 3) / 4); with +0x1c set, counts in +0x20 the calls to FUN_0060b2b0 before it returns 0 (frontier-ring.md)
 0060b530	dcc_frame_bounds	ECX header, EAX frames (0x2c bytes, count header +0xc), EDI out, stack value: out = header, frames, min x, min y, width, height, the stack value, the count; x spans ... (frontier-ring.md)
