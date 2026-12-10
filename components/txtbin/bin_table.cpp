@@ -392,6 +392,7 @@ const Column* stored_key(std::string_view table, std::string_view key) {
 // .bin keeps from there, as the game loads it, else from the .txt.
 std::vector<std::string> owner_rows(const ReadFile& file, std::string_view owner) {
     const auto colon = owner.find(':');
+    if (colon == owner.npos) return {};
     const auto table = owner.substr(0, colon), key = owner.substr(colon + 1);
     std::vector<std::string> rows;
     const std::vector<std::string_view> files = table == "items" ? std::vector<std::string_view>{ "weapons", "armor", "misc" } : std::vector<std::string_view>{ table };
