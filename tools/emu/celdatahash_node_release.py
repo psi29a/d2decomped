@@ -171,9 +171,7 @@ def model(case, mutation=None):
     elif mutation == "index_scaled_by_16":
         slot_at = TABLE + SLOT_BASE + index * 16
     held = slot
-    if mutation == "unlink_test_is_zero":
-        held = 0
-    matched = held == NODE
+    matched = (held == 0) if mutation == "unlink_test_is_zero" else (held == NODE)
     if mutation == "unlink_unconditional":
         matched = True
     if mutation == "unlink_never":
