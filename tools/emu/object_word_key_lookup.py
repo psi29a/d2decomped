@@ -14,7 +14,8 @@ XOR `EBP` stored at `[EBP-0x4]`), pushes the object pointer, and writes the low
 stack slot with the word at `[ECX]` (`MOV CX,[ECX]` / `MOV EAX,ESP` /
 `MOV [EAX],CX`), so the high half of the slot keeps the object address it was
 pushed with. `LEA EAX,[EBP-0xc]` hands the lookup `FUN_00526190` a pointer to
-the local below the cookie, with the object still in `ECX`; that callee reads a
+the local below the cookie, with `ECX` holding `(object & 0xffff0000) | key` —
+the `MOV CX,[ECX]` overwrote the pointer's low word; that callee reads a
 stack word with `MOVZX ESI,word ptr [EBP+0x8]` and keeps `EAX` in `EDI`. Then
 `[EBP-0x4]` XOR `EBP` recovers that cookie global into `ECX` for
 `FUN_00681a48` (`__security_check_cookie`, crt.md), and `MOV ESP,EBP` /
@@ -332,7 +333,7 @@ def main():
     message = check(exe, options.seed, options.count)
     if message:
         raise SystemExit(f"FAIL {message}")
-    print(f"ok: {options.count} cases for FUN_{FUNC:08x} {NAME} "
+    print(f"ok: {max(options.count, len(fixed_cases()))} cases for FUN_{FUNC:08x} {NAME} "
           f"({len(fixed_cases())} of them fixed)")
     if options.mutation_check:
         for name in MUTATIONS:
