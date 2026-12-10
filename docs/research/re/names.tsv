@@ -3280,6 +3280,7 @@ address	name	evidence
 006809c0	outdoor_neighbours	EAX index, ESI out: nine FUN_0067c570 reads at EAX − 1, EAX and EAX + 1 (its other coordinate in registers the decompile drops) into ESI[0..8] (frontier-ring.md)
 00680a70	outdoor_grid_step	(From its calls:) FUN_0067c8e0 over the level's cells. Only caller FUN_00680c80 (unnamed-frontier.md)
 006814e0	min_plus_twice_max	EAX and ECX against two stack words (ret 8): each reduced by SUB then NEG on a negative result, EDX keeps the smaller and EAX returns the smaller plus twice the larger. No reference (unnamed-frontier.md)
+00681510	field_pair_match_code	EAX object: 2 when +0xc equals the first stack word or +0x10 the second, else 3. No reference (unnamed-frontier.md)
 006815c0	outdoor_cell_match	EAX cell at (EDI, EBX): a level preset (FUN_0066b980) without flag 0x200 (FUN_0067c570), then a list node at the same spot. Only caller FUN_00681630 (unnamed-frontier.md)
 00681d27	crt_exit	The CRT's doexit: the atexit and terminator tables (d2d_crt_decode_pointer), then ExitProcess. Callers the exits FUN_00681e09 and two more (unnamed-frontier.md)
 00683006	crt_ftol	The CRT's float-to-integer rounding helper. Callers d2d_click_spot_click_spot and one more (unnamed-frontier.md)
