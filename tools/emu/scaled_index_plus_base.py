@@ -13,7 +13,7 @@ Run: cd tools/emu && .venv/bin/python scaled_index_plus_base.py --exe /path/to/g
     0065c303  SHL EAX,0x4              ; c1 e0 04   the incoming EAX is the index
     0065c306  ADD EAX,[EBP+0x8]        ; 03 45 08   plus the one stack word
     0065c309  POP EBP                  ; 5d
-    0065c30a  RET 0x4                  ; c2 04 00   the caller cleans the word
+    0065c30a  RET 0x4                  ; c2 04 00   the callee cleans the word
 
 One stack word and `RET 0x4`. The answer is `(index << 4) + base` with the index in
 the incoming `EAX` and the base at `[EBP+0x8]`, so a caller walks an array of
@@ -220,7 +220,7 @@ def main():
     difference = check(exe, args.seed, args.count)
     if difference:
         raise SystemExit(f"FAIL {difference}")
-    print(f"ok: {args.count} cases for FUN_{FUNC:08x} {NAME} ({fixed} of them fixed)")
+    print(f"ok: {max(args.count, fixed)} cases for FUN_{FUNC:08x} {NAME} ({fixed} of them fixed)")
     if args.mutation_check:
         for mutation in MUTATIONS:
             caught = check(exe, args.seed, args.count, mutation)
