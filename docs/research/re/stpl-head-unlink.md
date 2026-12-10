@@ -14,8 +14,10 @@ own pair at `+0x4`. The **d2d** column is as in
 | Address | Name | Reading | d2d |
 |---|---|---|---|
 | `FUN_0060ec40` | `stpl_list_head_unlink` | 60 bytes, one callee, `ECX` in, no stack word, bare `RET`. `FUN_0060e820` (`stpl_list_unlink_all`, h-lists.md line 46) drains the header at `ECX`, then `LEA EAX,[ESI + 0x4]` takes the header's own pair: a zero first word leaves, otherwise the second word picks the address the first word is written to (signed-positive it is an offset off the pair, negative it is the complement), the written node's `+0x4` takes that second word and the pair is cleared. `XrefsTo 0x60ec40` on 2026-12-10 lists no reference, call or data. `tools/emu/stpl_list_head_unlink.py` replaces the helper and lets the rest run | not compared |
+| `FUN_0060f190` | `stpl_list_head_unlink_2` | 60 bytes, one callee, `ECX` in, no stack word, bare `RET`: the 60 bytes of `FUN_0060ec40` (`stpl_list_head_unlink`) with that one `CALL` targeting `0x60ecb0`, the second unlink-all instantiation [chat-ignorelist.md](chat-ignorelist.md) line 293 describes, and the same unlink of the header's own pair at `+0x4` afterwards. `XrefsTo 0x60f190` on 2026-12-10 lists one reference, the `CALL` at `0x6ca356` inside the synthetic `Unwind@006ca350` entry. `tools/emu/stpl_list_head_unlink_2.py` replaces the helper and lets the rest run | not compared |
 
 ## `FUN_0060ec40` (`stpl_list_head_unlink`)
+
 
 60 bytes, `0x60ec40..0x60ec7b`:
 
@@ -77,3 +79,50 @@ signs; the 28 mutants cover the two tests, the helper call, both address
 branches, the three registers the body writes, the pair clear, the head link,
 the stored word, the saved `ESI`, the return address the `CALL` pushed, `ESP`
 and the guard.
+
+## `FUN_0060f190` (`stpl_list_head_unlink_2`)
+
+60 bytes, `0x60f190..0x60f1cb`, `56 8bf1 e818fbffff` at the head and the same
+60 bytes as `FUN_0060ec40` (`stpl_list_head_unlink`) past it:
+
+```
+0060f190  PUSH ESI
+0060f191  MOV ESI,ECX                  ; the header
+0060f193  CALL 0x0060ecb0              ; the second unlink-all
+0060f198  LEA EAX,[ESI + 0x4]          ; the header's pair
+0060f19b  MOV ESI,[EAX]                ; the head
+0060f19d  TEST ESI,ESI
+0060f19f  JZ 0x0060f1ca                ; an empty pair
+0060f1a1  MOV EDX,[EAX + 0x4]          ; the pair's second word
+0060f1a4  TEST EDX,EDX
+0060f1a6  JGE 0x0060f1ac               ; signed-positive: an offset
+0060f1a8  NOT EDX                      ; negative: the complement
+0060f1aa  JMP 0x0060f1b3
+0060f1ac  MOV ECX,EAX
+0060f1ae  SUB ECX,[ESI + 0x4]          ; the pair less the head's link
+0060f1b1  ADD EDX,ECX
+0060f1b3  MOV dword ptr [EDX],ESI      ; the head at that address
+0060f1b5  MOV ECX,[EAX]                ; the head again
+0060f1b7  MOV EDX,[EAX + 0x4]
+0060f1ba  MOV dword ptr [ECX + 0x4],EDX
+0060f1bd  MOV dword ptr [EAX],0x0
+0060f1c3  MOV dword ptr [EAX + 0x4],0x0
+0060f1ca  POP ESI
+0060f1cb  RET
+```
+
+The helper here is `FUN_0060ecb0`, which has no names.tsv row;
+[chat-ignorelist.md](chat-ignorelist.md) line 293 places it with `FUN_0060edb0`
+and its copy `FUN_0060eef0` as the unlink-every-node call behind
+`FUN_0060ef30`. `XrefsTo 0x60f190` on 2026-12-10 lists the `CALL` at `0x6ca356`
+in `Unwind@006ca350`, a synthetic unwind entry rather than a caller, so the
+entry is reached from a table or from code Ghidra did not tie back.
+
+The oracle is `tools/emu/stpl_list_head_unlink_2.py`, which carries the same
+28 mutants and the same observables as the `FUN_0060ec40` one:
+
+```
+cd tools/emu
+.venv/bin/python stpl_list_head_unlink_2.py --exe "$D2_GAME_EXE" --count 300 --mutation-check
+.venv/bin/python stpl_list_head_unlink_2.py --exe "$D2_GAME_EXE" --count 1 --mutation-check
+```
