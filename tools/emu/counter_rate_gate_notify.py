@@ -232,7 +232,8 @@ def verify(machine, rig, cfg, claim=None):
                 raise CaseFailure(f"raised 0x{err.code:x} want 0xe3") from None
             stored = _u32(machine.r32(cfg["x"] + 4)) & 0xFF
             if stored != low:                      # the losing byte is stored before the death
-                raise CaseFailure(f"[X+4] holds {stored}, the doubled-rate low byte {low}")
+                raise CaseFailure(
+                    f"[X+4] holds {stored}, the doubled-rate low byte {low}") from None
             return
         raise CaseFailure(f"unexpected assert path 0x{err.code:x}") from None
 
