@@ -84,9 +84,9 @@ class Rig:
         return 0
 
     def set_rects(self, a=CASE_A, b=CASE_B):
-        for addr, value in zip(RECT_A, a):
+        for addr, value in zip(RECT_A, a, strict=False):
             self.machine.w32(addr, value)
-        for addr, value in zip(RECT_B, b):
+        for addr, value in zip(RECT_B, b, strict=False):
             self.machine.w32(addr, value)
 
     def run(self, mode, x, y):

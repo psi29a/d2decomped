@@ -140,7 +140,7 @@ class Rig:
         mu.mem_write(self.rec + 0xC, (x_word & 0xFFFF).to_bytes(2, "little"))
         mu.mem_write(self.rec + 0xE, (y_word & 0xFFFF).to_bytes(2, "little"))
         for key, values in bounds().items():
-            for address, value in zip(BOX_ADDRESSES[key], values):
+            for address, value in zip(BOX_ADDRESSES[key], values, strict=False):
                 mu.mem_write(address, (value & 0xFFFFFFFF).to_bytes(4, "little"))
         mu.mem_write(X_GLOBAL, SENTINEL.to_bytes(4, "little"))
         mu.mem_write(Y_GLOBAL, SENTINEL.to_bytes(4, "little"))
