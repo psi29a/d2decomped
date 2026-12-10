@@ -259,7 +259,7 @@ def model(case, mutation=None):
     room = room_of(seed, unit_null)
     args = (arg0, arg1, arg2, arg3, arg4, arg5, arg6)
     calls = []
-    if room and mutation != "clear_called_without_a_unit":
+    if room or mutation == "clear_called_without_a_unit":   # the mutant also calls it on the null unit
         ecx = arg4 if mutation == "clear_gets_arg4_as_ecx" else arg0
         words = (room, incoming["edx"], arg0, arg4, arg5)
         if mutation == "clear_p2_is_arg1":
@@ -272,7 +272,7 @@ def model(case, mutation=None):
         words = (arg1, arg2, arg3, arg4, arg6)
         calls.append(("blocked", ecx, arg1) + words)
     if blocked_answer:
-        if room and mutation != "null_unit_still_restores":
+        if room or mutation == "null_unit_still_restores":   # the mutant restores on the null unit too
             calls.append(("restore", arg5, arg0)
                          + (room, incoming["edx"], arg0, arg4, arg5))
     elif mutation != "free_arm_set_skipped":
@@ -287,8 +287,9 @@ def model(case, mutation=None):
     elif mutation == "answer_is_the_set":
         answer = set_answer
     if blocked_answer:
-        ecx = arg5 if room and mutation != "null_unit_still_restores" else arg2
-        edx = arg0 if room and mutation != "null_unit_still_restores" else arg1
+        restores = room or mutation == "null_unit_still_restores"
+        ecx = arg5 if restores else arg2
+        edx = arg0 if restores else arg1
     else:
         ecx = arg3
         edx = arg2
