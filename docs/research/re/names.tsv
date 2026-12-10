@@ -3064,6 +3064,7 @@ address	name	evidence
 006504f0	mode_path_flag_gate	Leaf thiscall, plain RET: ECX pointer P, EDX unit U; m = P ? *P : 6. m == 0 returns the path-flag bit 4 of U (+0x34 & 0x10) itself; m == 1 returns 0 only when that flag is set and bit 21 of P+0xC4 is clear; every other m returns 1. The +0x34 byte is the one path_flag_8 and path_follow_unit read. Measured 2026-12-05.
 006505c0	path_flag_8	path +0x34 & 8; null 0
 006505e0	path_follow_unit	(unit, target): sets path flag +0x34 bit 3 unless both paths (+0x2c) share the subtile words +2 and +6 (then clears it), bit 0 when their +0x1c differ, then ... (frontier-ring.md)
+00650ca0	grid_entry_relocate_validated	five stack dwords, ret 0x14: arg2's first dword must be 0 or 1 else assert 0x50d; FUN_0064ef10 occupancy check on record o (ECX=[o+0x1c], EDX word at +2, stack word[o+6], arg3, args 4/5, rooms at +0x48/+0x4c/+0x50) nonzero returns 0; else OR bit 0 into o+0x34 when [o+0x1c] != arg3, FUN_0064fb90 with ((arg4<<16)+0x8000,(arg5<<16)+0x8000,arg3), FUN_00463740 zero raises 0x524, then FUN_006507b0 and return 1 (grid-entry-relocate-validated.md); tools/emu/grid_entry_relocate_validated.py
 00650de0	seed_from_time	(time + tick count + n) through three LCG steps (× 0x19660d + 0x3c6ef35f), 31 bits. 4 callers, ported: FUN_0052c280, FUN_00552df0 (unnamed-frontier.md)
 00650e60	seed_set	The two seed dwords = the arguments. Only caller FUN_005d5220 (unnamed-frontier.md)
 00650e70	seed_get	The two seed dwords out. Only caller FUN_005d5220 (unnamed-frontier.md)
