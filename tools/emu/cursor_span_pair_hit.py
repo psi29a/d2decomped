@@ -44,7 +44,8 @@ and `x` when the second is.
 The four tests are signed (`CMP` with `JL` and `JG`) and both bounds are
 reached: the x span is `a` to `a + b` and the y span is `base - c` to `base`,
 where `a + b` and `base - c` are the dwords the `ADD` and the `SUB` leave, so
-either one wraps through the signed range and an empty span is a miss. The hit
+either one wraps through the signed range; a span is empty when its signed
+lower bound is above its signed upper bound, and only then is it a miss. The hit
 arm gives 1 back in `EAX` and the miss arm 0; `EBX` is only read, and `EBP`,
 `ESI` and `EDI` come back from the three `POP`s as they went in.
 
