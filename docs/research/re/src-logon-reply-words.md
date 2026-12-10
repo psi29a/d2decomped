@@ -9,7 +9,9 @@ rows). Four small accessors sit around two adjacent globals, `0x8818bc` and
 reply handler that [battlenet.md](../../design/battlenet.md) lines 81 and 92
 describe. What the two words hold is not established from the image, so the rows
 below claim the store and the load and nothing about their meaning. The **d2d**
-column is as in [game-frontier.md](game-frontier.md).
+column is as in [game-frontier.md](game-frontier.md). Each oracle's `ok:` line
+prints how many fixed cases ran, and its `--mutation-check` run prints one
+`caught` line per mutant, so the totals are read from those runs.
 
 | Address | Name | Reading | d2d |
 |---|---|---|---|
@@ -47,8 +49,8 @@ No callee runs. Each case lays a 32-byte pattern over `0x8818ac..0x8818cc`, so
 the stored word and its neighbours, `0x8818c0` among them, show up as one
 observable, next to the 0x40 bytes below and at the entry `ESP`, the seven
 registers, `ESP`, `EIP == emu.RET_MAGIC` and a heap buffer the function must not
-touch. The 12 fixed cases walk twelve values from the word edges, the float
-patterns 1.0 and 2.0 and mixed byte patterns; the 18 mutants cover the store
+touch. The fixed cases walk twelve values from the word edges, the float
+patterns 1.0 and 2.0 and mixed byte patterns; the mutants cover the store
 (including a word that lands on `0x8818c0` instead), the neighbours, the
 registers, the stack windows and the `ESP` the `RET` leaves.
 ## `FUN_0051a550` (`logon_reply_word_get`)
@@ -79,8 +81,8 @@ No callee runs. Each case pre-loads a word at `0x8818bc` inside a 32-byte
 pattern, so the word and its neighbours, `0x8818b8` and `0x8818c0` among them,
 read back as one observable, next to the 0x40 bytes below and at the entry
 `ESP`, the seven registers, `EIP == emu.RET_MAGIC` and a heap buffer the
-function must not touch. The 12 fixed cases walk the same twelve values as the
-setter, each with a different `EAX` coming in so a returned `EAX` shows; the 19
+function must not touch. The fixed cases walk the same twelve values as the
+setter, each with a different `EAX` coming in so a returned `EAX` shows; the
 mutants cover the answer (`EAX` zeroed, the incoming `EAX`, the words at
 `0x8818b8` and `0x8818c0`, a dropped high byte, a dropped low byte, reversed
 bytes), the span write, the stack windows, the heap and the `ESP` the `RET`
@@ -100,7 +102,7 @@ The store is the whole of the function: `ECX` goes into `0x8818c0`, the four
 registers and `ESP` keep what they came in with, and the `RET` leaves `ESP` four
 bytes above the entry `ESP`. The reply handler `FUN_00521220` stores `[reply]`
 into `EDI` at `0x521268` and `[reply + 4]` into `EBX` at `0x521264`, so the two
-setters it calls take the first and the second word of the record, in that order
+setters it calls take the second and then the first word of the record
 (`0x521282` then `0x521289`).
 
 The oracle is `tools/emu/logon_reply_word_2_set.py`:
@@ -115,8 +117,8 @@ No callee runs. Each case lays a 32-byte pattern over `0x8818b0..0x8818d0`, so
 the stored word and its neighbours, `0x8818bc` among them, show up as one
 observable, next to the 0x40 bytes below and at the entry `ESP`, the seven
 registers, `ESP`, `EIP == emu.RET_MAGIC` and a heap buffer the function must not
-touch. The 12 fixed cases walk the same twelve values as the first setter; the
-18 mutants cover the store (including a word that lands on `0x8818bc` instead),
+touch. The fixed cases walk the same twelve values as the first setter; the
+mutants cover the store (including a word that lands on `0x8818bc` instead),
 the neighbours, the registers, the stack windows, the heap and the `ESP` the
 `RET` leaves.
 
@@ -147,5 +149,5 @@ No callee runs. Each case pre-loads a word at `0x8818c0` inside a 32-byte
 pattern, so the word and its neighbours, `0x8818bc` among them, read back as one
 observable, next to the 0x40 bytes below and at the entry `ESP`, the seven
 registers, `EIP == emu.RET_MAGIC` and a heap buffer the function must not touch.
-The 19 mutants are the same set as for `logon_reply_word_get`, with the word
+The mutants are the same set as for `logon_reply_word_get`, with the word
 below and the word above taken from this global's own neighbours.
