@@ -223,6 +223,7 @@ A caller list gives the count and the callers d2d ports.
 | `FUN_00500310` | `anim_state` | Fastcall kind-2 control: `+0x50`. Only caller `FUN_00433bf0` | not compared |
 | `FUN_00500340` | `anim_advance` | Kind 2: state 3 becomes 4 (frame 0, tick now), 1; states 2 and 4 return 0; else 1. Only caller `FUN_00433bf0` | not compared |
 | `FUN_00500480` | `anim_control_draw` | (From its data:) draws a kind-2 control (asserts). Only caller `FUN_005005b0` | not compared |
+| `FUN_00500a20` | `control_type6_text_set` | Fastcall: a kind-6 control in `ECX`, a word in `EDX`, two stack words (`RET 8`). `+0x60` = `EDX`, `+0x264` = the second word, and the text of the first word's string id is wide-copied into `+0x64`; another kind runs the internal error at line 0x96. `XrefsTo` lists no reference | not compared |
 | `FUN_00500a70` | `control6_set_rect` | Kind 6: `+0xc..+0x18` = x, y, width, height. Only caller `FUN_0043b080` | not compared |
 | `FUN_00500c20` | `button_hit` | `EAX` button, `ESI` x, `EDI` y: inside x `+0xc..+0xc+0x14`, y `+0x10 − +0x18..+0x10` (bottom-anchored). Only caller the button draw `FUN_00500db0` | not compared |
 
