@@ -126,7 +126,8 @@ The tags are the NUL-terminated strings the pointers name in the image
 `DSERR_CONTROLUNAVAIL`, `DSERR_BADFORMAT`, `DSERR_ALLOCATED`,
 `DSERR_OUTOFMEMORY`, `DSERR_INVALIDPARAM`, `DSERR_NOAGGREGATION`,
 `DSERR_UNSUPPORTED`, `DSERR_NOINTERFACE` and `DSERR_GENERIC`, laid out from
-0x6de4e8 to 0x6de62b. The function writes no memory: it reads its own code
+0x6de4e8 to 0x6de631 (the NUL after DSERR_GENERIC). The function writes no
+memory: it reads its own code
 section tables and returns a pointer into that string block.
 
 The caller is `FUN_005140d0` (`XrefsTo 0x513ed0`, 2026-12-08: the five
