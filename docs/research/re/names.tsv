@@ -2370,6 +2370,7 @@ address	name	evidence
 0060e9e0	stpl_list_init_6	copy of FUN_0060e9b0
 0060eaa0	stpl_table_next	+0xc, or *(+4 + offset + 4); 0 when <= 0
 0060eae0	ignorelist_node_cleanup_2	copy of FUN_0060ea10
+0060ec00	stpl_table_next_2	copy of FUN_0060eaa0 (stpl_table_next), the same 56 bytes: fastcall (ECX a list header, one stack word an offset, ret 4): a non-zero offset reads the dword at *(+0x4 + offset + 0x4), a zero offset reads +0xc; that dword comes back when it is positive and 0 when it is at most 0 signed, ECX leaving the mask (unnamed-frontier.md)
 0060ec80	stpl_list_offset_set	Fastcall (ECX list, one stack word offset, ret 4): when the offset already equals +0 the header is left alone; otherwise FUN_0060e820 (stpl_list_unlink_all) runs and +0 takes the offset, +4 its own address and +8 the complement of that. Same 37 bytes as FUN_0060ef30 but that CALL targets 0x60ecb0 (h-lists.md)
 0060ed00	stpl_list_init_7	39 bytes, no callee: fastcall (ECX a list header, one stack word a pointer to the offset, ret 4): +0 the offset read through that pointer, +4 its own address, +8 the complement of that address; the two zero stores are dead (unnamed-frontier.md)
 0060f070	stpl_list_init_8	39 bytes, no callee, the same 39 bytes as FUN_0060ed00 (stpl_list_init_7) and FUN_0060e9b0 (stpl_list_init_5): fastcall (ECX a list header, one stack word a pointer to the offset, ret 4): +0 the offset read through that pointer, +4 its own address, +8 the complement of that address (unnamed-frontier.md)
