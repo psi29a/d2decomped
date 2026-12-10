@@ -292,6 +292,7 @@ former still writes the id and removes the node.
 
 | Address | What |
 |---|---|
+| `FUN_005201e0` | Zeroes `0x882020`, `0x882024` and `0x88201c`, then `InitializeCriticalSection` (`0x6cc210`) on `0x882004`; reached by an unconditional call at the entry of `FUN_00518c00` |
 | `FUN_00520210` | Queues ECX id with EDX data, stack length (truncated to 0x120) |
 | `FUN_005202f0` | Queues ECX id with EDX string (with its NUL) |
 | `FUN_005203b0` | API `+0x24`: pops the head into EDX buffer, ECX id out; returns the length, 0 when empty |

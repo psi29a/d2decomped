@@ -1717,6 +1717,7 @@ address	name	evidence
 0051f2d0	patch_apply_api	API +0x48: FUN_0051ed00; 0/1 -> 1, 2 -> *ECX = 1
 0051f310	bnftp_thread	port 0x17e0, sends 02 + request, "ERROR: Failed recv from BNET for download."
 00520020	bnftp_get_patch	API +0x50: Patch\Patches, request "IX86" "D2DV" v1 0x100, _beginthreadex FUN_0051f310
+005201e0	bnqueue_init	Zeroes 0x882020 (head), 0x882024 (tail) and 0x88201c, then InitializeCriticalSection (slot 0x6cc210) on 0x882004. Caller FUN_00518c00 (bnclient.md)
 00520210	bnqueue_push	0x12c-byte node: id, data <= 0x120, length, next; under 0x882004
 005202f0	bnqueue_push_string	FUN_00520210 shape with a string copy
 005203b0	bnqueue_pop	API +0x24: head's data to EDX, id to ECX, returns its length
