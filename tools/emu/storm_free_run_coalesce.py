@@ -110,7 +110,7 @@ def model(blocks, base, mutation=None):
 
     fields = [base + offs[first_in[k]] if k in first_in else 0 for k in range(9)]
     brows = []
-    for i, (size, free) in enumerate(blocks):
+    for i, (_, free) in enumerate(blocks):
         word = hdr[i] & 0xFFFF
         if not free:
             val = PATTERN_DWORD                 # skipped whole; +4 keeps the prefill
