@@ -27,7 +27,9 @@ Re-check with `tools/ghidra/fn.py <address>`. The **d2d** column is as in
     0047d48e  POP ESI                         ; 5e
     0047d48f  RET                             ; c3
 
-`DumpBytes 0x47d480 0x47d4b0` (2026-12-08) gives the 16 bytes
+`DumpBytes 0x47d480 0x47d4b0 0x10 47d480.txt` (2026-12-08) covers
+0x47d480..0x47d4b0 in 0x10-byte records; its first record is this function's 16
+bytes
 
     56 8b f1 e8 b8 a2 fd ff 89 86 24 01 00 00 5e c3
 
@@ -74,7 +76,9 @@ not a hand count.
     0047d4ae  POP ESI                         ; 5e
     0047d4af  RET                             ; c3
 
-`DumpBytes 0x47d480 0x47d4b0` (2026-12-08) gives the 16 bytes
+`DumpBytes 0x47d480 0x47d4b0 0x10 47d480.txt` (2026-12-08) covers
+0x47d480..0x47d4b0 in 0x10-byte records; the record at 0x47d4a0 is this
+function's 16-byte excerpt
 
     56 8b f1 e8 08 a3 fd ff 89 86 24 01 00 00 5e c3
 
@@ -125,7 +129,7 @@ count is the number of `caught` lines the command prints, not a hand count.
     0047d4fa  POP ESI                         ; 5e
     0047d4fb  RET                             ; c3
 
-`DumpBytes 0x47d4d0 0x47d4fc 0x2c` (2026-12-08) gives the 44 bytes
+`DumpBytes 0x47d4d0 0x47d4fc 0x2c 47d4d0.txt` (2026-12-08) gives the 44 bytes
 
     56 8b f1 e8 d8 a2 fd ff 85 c0 74 16 e8 ff a2 fd ff 85 c0 74 0d b8 01 00 00 00 89
     86 24 01 00 00 5e c3 33 c0 89 86 24 01 00 00 5e c3
