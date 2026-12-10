@@ -22,8 +22,8 @@ and loads it into `EDX:EAX`. Here the comparand `EDX:EAX` and the replacement
 `ECX:EBX` are the same pair, so the qword at `[ESI]` keeps the value it holds
 on either path, and `EDX:EAX` ends holding that value on both paths: unchanged
 when it matched, loaded when it did not. The two `MOV`s then write that value
-over `[ECX]` and `[ECX + 0x4]`, low half first. `PUSH EBX` / `POP ESI` and
-`PUSH ESI` / `POP EBX` put `EBX` and `ESI` back, so the only registers the call
+over `[ECX]` and `[ECX + 0x4]`, low half first. `PUSH EBX` / `POP EBX` and
+`PUSH ESI` / `POP ESI` put `EBX` and `ESI` back, so the only registers the call
 leaves changed are `EAX` and `EDX`, and `ECX` keeps the pointer it came in
 with. The function takes no stack word, so the bare `RET` leaves `ESP` 4 bytes
 above the entry `ESP`.
@@ -309,7 +309,7 @@ def main():
     difference = check(exe, args.seed, args.count)
     if difference:
         raise SystemExit(f"FAIL {difference}")
-    print(f"ok: {args.count} cases for FUN_{FUNC:08x} {NAME} ({fixed} of them fixed)")
+    print(f"ok: {max(args.count, fixed)} cases for FUN_{FUNC:08x} {NAME} ({fixed} of them fixed)")
     if args.mutation_check:
         for mutation in MUTATIONS:
             caught = check(exe, args.seed, args.count, mutation)
