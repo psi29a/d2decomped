@@ -1679,6 +1679,7 @@ address	name	evidence
 00535060	player_busy	fastcall (unit): 0 for null / non-player; 1 when the interact flag (+0x6c, FUN_00554100) or a cursor item (FUN_0063c1e0 on +0x60) is set, else player data +0x4c; FUN_00548b00 case 1 talks only on 0 (collision.md "The pending interact's fields")
 00535780	players_setting_set	ECX n: DAT_00883d70 = n when n < 9 unsigned (/players); its only write; verified chat_parse.py (chat-commands.md)
 00535790	player_count	ECX game: the players in the hash (FUN_005538d0), or DAT_00883d70 when larger and game +0x6a is 1..3; verified chat_parse.py (party.md)
+00535af0	party_flags_test_callback	Stack record: FUN_0055b300 (player_relation_flags_test) on record+4 with mask 8 and the EDX it was entered with; a nonzero answer sets record+0 to 1. Callback of FUN_00535b10 (unnamed-frontier.md)
 00535b10	player_party_lookup	Fastcall (game, player): for a player unit, a 2-dword query (FUN_005538d0); its first dword. Only caller FUN_00584870 (unnamed-frontier.md)
 00537730	server_locks_delete	DeleteCriticalSection on 0x8846a8 and 0x8846c0; DAT_008846d8 = 0 (frontier-ring.md)
 00537860	client_player_unit	(client, force): client +0x174, revalidated through FUN_00552f60(game +0x1a8, type +0x16c, id +0x170) unless +0x3d4 bit 0 or force; a null client asserts 0xfb (items.md)

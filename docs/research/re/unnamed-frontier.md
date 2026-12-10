@@ -258,6 +258,7 @@ A caller list gives the count and the callers d2d ports.
 | `FUN_0052c060` | `client_slot_get` | Fastcall id: under `0x882d18`, the client slot `0x882d34[id]` unless 0 or -1. Callers `FUN_0053eff0` and one more | not compared |
 | `FUN_0052c110` | `client_slot_set` | Slot `id` = the value unless it is -1 (reserved). Callers `FUN_00530930` and one more | not compared |
 | `FUN_0052c170` | `client_slot_alloc` | (From its calls and data:) under the lock, a free slot of `0x882d34` up to `DAT_00731000`. Callers `FUN_00530930` and one more | not compared |
+| `FUN_00535af0` | `party_flags_test_callback` | 32 bytes: `PUSH EBP`, `MOV EBP,ESP`, `PUSH ESI`, the record from `[EBP+8]` into `ESI`, `ECX` = `[ESI+4]`, `PUSH 0x8`, `CALL 0x55b300` (`player_relation_flags_test`, party.md), and on a nonzero answer `[ESI]` = 1; `POP ESI`, `POP EBP`, `RET 0x4`, so `ECX` still holds `[ESI+4]`. Reached as a callback: `MOV EDX,0x535af0` at `0x535b34` in `FUN_00535b10` | not compared |
 | `FUN_00535b10` | `player_party_lookup` | Fastcall (game, player): for a player unit, a 2-dword query (`FUN_005538d0`); its first dword. Only caller `FUN_00584870` | not compared |
 | `FUN_00537930` | `s2c_send_unit_ref` | `EAX` unit: `FUN_0053b3d0(type, id)`, (6, -1) for none. Only caller `FUN_00539760` | not compared |
 | `FUN_00537970` | `client_flag_1` | Fastcall client (asserts): `+0x3d4` bit 0. Callers `FUN_00532590`, `FUN_00569f80` | not compared |
