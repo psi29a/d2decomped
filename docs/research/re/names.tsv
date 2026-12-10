@@ -3148,6 +3148,7 @@ address	name	evidence
 006bc290	set_triple_dwords	cdecl, four stack dwords (ret 0x10), no return: given an object it writes the first argument to +0x118, the second to +0x11c and the third to +0x120, and does nothing when the object pointer is null. XrefsTo found no static caller; the offsets sit in the Battle.net / slot-pool code neighbourhood (slot_pool_reset reads +0x108 and +0x118). Measured 2026-12-05.
 006bc680	guarded_flag_set	One stack word, a null test over CALL FUN_006bc2c0, RET 0x4; the callee sets two flag dwords under the section at [[ESI+0x110]+0xc]. Only caller FUN_0044a070 (unnamed-frontier.md)
 006bc810	object_field_110_get	the dword at +0x110 of the one stack word, 0 for a null word; RET 0x4, no callee
+006bc860	member_110_call_guarded	Three stack words (object, EDX value, a word): -1 when the object or its +0x110 field is null or the dword at that field is 0, else FUN_006bc030 on the field, EDX and the low half of the word. One caller FUN_006bc8a0 (unnamed-frontier.md)
 006bcac0	slot_pool_reset	Fastcall pool not locked (+0x108): next -1, counts 0, +0x118 = 0x8000, each slot's first word 0. 5 callers, ported: FUN_00472590, FUN_004726f0, FUN_00472c20 (unnamed-frontier.md)
 006bcc10	slot_pool_get	Fastcall (pool, handle): the slot (high word index under +0x100) whose serial matches the low word (0 any); asserts (lines 0xdb, 0xde). Only caller FUN_006bccd0 (unnamed-frontier.md)
 006bccc0	slot_pool_lock_reset	+0x108 = 1, then slot_pool_reset. Only caller FUN_00472320 (unnamed-frontier.md)
