@@ -2594,6 +2594,7 @@ address	name	evidence
 00609250	lru_entry_take	LRUCache.cpp fastcall: ECX cache, EDI size. Count +0xc at cap +0x14 or used +8 plus size over limit +4 answers 0; otherwise the free list head +0x20 (next +0xc, prev +0x10, tail +0x24) is unlinked and put at the used list tail +0x18/+0x1c, count and used go up, the node comes back. Empty free list runs the internal-error path (line 0x9f, word 0x6cc837, exit(-1)). Callers FUN_00609420 (frontier-ring.md)
 006092d0	lru_evict	LRUCache.cpp; ECX cache, EDX entry or null (then the used list's head +0x18): unlinks it (FUN_00609180 for a given entry), takes its size (+4) off +8, runs the evict ... (frontier-ring.md)
 0060aaf0	gfxhash_clear	GfxHash.cpp: zeroes 0x10000 bytes at ECX. Caller FUN_005ffd40 (frontier-ring.md)
+0060ab10	gfx_pair_unlink	A record's +0x28/+0x2c linked pair unwired, then FUN_0060a9d0 with EDX in ECX and two words (src-frontier.md)
 0060ac60	gfxhash_key	GfxHash.cpp; ECX record: FUN_0060ab80(EAX) is stored at EDI; kinds (+8) 3 and 4, and 6 with +4 bit 2, add the hash of the name +0x2c (FUN_00413ce0(name, 1, 0); ... (frontier-ring.md)
 0060aeb0	celdatahash_node_release	CelDataHash.cpp; ECX slot table, EDX node, stack node: when [ECX + word[EDX]*4 + 0x800] holds the node it takes word[EDX+0x2c], then FUN_0040b480 frees the stack node with (.\SRC\CelDataHash.cpp, 0x3a, 0). No callers (frontier-ring.md)
 0060aee0	celdatahash_clear	CelDataHash.cpp: zeroes 0x1000 bytes at ECX. Caller FUN_005ffd40 (frontier-ring.md)
