@@ -2258,6 +2258,7 @@ address	name	evidence
 005dd020	unit_search_first_hit	The visitor FUN_005dd050 (unit_search kind 3) passes to FUN_0058f380: while the result (stack 2) is 0, calls the context's function (+0) on the unit with the ... (frontier-ring.md)
 005dd0b0	unit_search	mode table at 0x6e3300: kind 1 FUN_005dcee0, 2 FUN_005dcf70, 3 FUN_005dd050, else FUN_005dce60
 005dd330	monster_owner_set	Fastcall (monster, owner or null): the AI record (+0x14 → +0x28) +0xc = owner id, +0x10 = owner type; none: -1 and 1. 4 callers, ported: FUN_005a0c00, FUN_005c55c0, FUN_005d8570 (unnamed-frontier.md)
+005dd370	id_xy_node_search	cdecl node walk (ret 0xc): incoming EDX object; head at record +0x74 from FUN_00463740 fastcall, nodes chained at +0xe8, kind word 1 only: id dword +4 through DAT_00744304 table or raw must equal a3, then path_get_x(rec)+2 == a1 and path_get_y(rec)+6 == a2, node returns; empty/exhausted 0. No xref (id-xy-node-search.md); tools/emu/id_xy_node_search.py
 005de330	ai_speech_trigger	formats line %d, gets chat node (FUN_00661110), sets flag 0x100 (+0xc4), plays sound event 6; AiTatics.cpp
 005de890	search_type_1	target search with stand/wander fallback; Ai/AiTatics.cpp
 005de9d0	search_type_4_5	target search for special types 4 and 5; AI/?
