@@ -4,8 +4,8 @@
 // The Party screen's cuts (apps/d2d/panels/party_cut.hpp) against stock 1.14d's
 // FUN_0049a2c0 (a row's name) and FUN_0049a830 (a member's area), run by
 // tools/emu/party_cut.py (party_cut_cases.inc) with its font: a letter c
-// measures 5 + c % 9 px. Then FUN_0049abd0's party-button tips, read
-// from game.exe.
+// measures 5 + c % 9 px. Then FUN_0049c170's level digits and FUN_0049abd0's
+// party-button tips, read from game.exe.
 #include "panels/party_cut.hpp"
 
 #include <cassert>
@@ -31,7 +31,16 @@ int main() try {
     }
     std::printf("OK: %zu party cuts as game.exe's\n", sizeof(cases) / sizeof(cases[0]));
 
+    // FUN_0049c170's wsprintfA("%2u") (0x49c20e): one space before 1..9.
     int failed = 0;
+    struct Level { unsigned level; const char* drawn; };
+    const Level levels[] = { { 1, " 1" }, { 9, " 9" }, { 10, "10" }, { 99, "99" } };
+    for (const auto& row : levels) {
+        const std::string digits = d2d::client::party_level_digits(row.level);
+        if (digits == row.drawn) continue;
+        std::fprintf(stderr, "FAIL: level %u: d2d \"%s\", game.exe \"%s\"\n", row.level, digits.c_str(), row.drawn);
+        ++failed;
+    }
     // FUN_0049abd0's party-button tips: states 0, 2, 4 (0x49ad01, 0x49adff,
     // 0x49ae99); 1 and 3 have none.
     struct Tip { int state; std::uint16_t first; };
@@ -43,7 +52,7 @@ int main() try {
         ++failed;
     }
     if (failed != 0) return 1;
-    std::printf("OK: the party-button tips as game.exe's\n");
+    std::printf("OK: the level's digits and the button tips as game.exe's\n");
     return 0;
 } catch (const std::exception& error) {
     std::fprintf(stderr, "test_party_cut: %s\n", error.what());
