@@ -174,13 +174,13 @@ class Rig:
 
 
 def fixed_cases():
-    """(gate, record, first18, first1c, eax, ebx, ecx, edx, esi, edi, ebp, answer,
+    """(gate, first18, first1c, eax, ebx, ecx, edx, esi, edi, ebp, answer,
     seed): the two record dwords on 0 and on 1 in both orders and on both sign
     edges, with the gate on 0, on 1 and on both sign edges, so a stored 1, a
     stored 0, a store at another offset and a read of the gate all differ."""
     pairs = ((0, 0), (1, 1), (0, 1), (1, 0), (0x80000000, 0x7FFFFFFF),
              (0xFFFFFFFF, 0xFFFFFFFF))
-    return [(0, 0x11111111, first, second, 0x0B000000 + index, 0x0C000000 + index,
+    return [(0, first, second, 0x11111111, 0x0B000000 + index, 0x0C000000 + index,
              0x20000000 + index, 0x60000000 + index, 0x40000000 + index,
              0x70000000 + index, 0x7FFE0000 + index * 4 + 7, index)
             for index, (first, second) in enumerate(pairs)] + [
@@ -386,7 +386,7 @@ def main():
     difference = check(exe, args.seed, args.count)
     if difference:
         raise SystemExit(f"FAIL {difference}")
-    print(f"ok: {args.count} cases for FUN_{FUNC:08x} {NAME} ({fixed} of them fixed)")
+    print(f"ok: {max(args.count, fixed)} cases for FUN_{FUNC:08x} {NAME} ({fixed} of them fixed)")
     if args.mutation_check:
         for mutation in MUTATIONS:
             caught = check(exe, args.seed, args.count, mutation)
