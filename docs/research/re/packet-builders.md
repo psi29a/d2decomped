@@ -14,7 +14,7 @@ describes, which has no names.tsv row and is cited by address. Re-check with
 
 ## The reading
 
-`FUN_00478640` (0x478640..0x478679, 58 bytes, read 2026-12-08 with `Disasm`) is
+`FUN_00478640` (0x478640..0x47867a, 59 bytes, read 2026-12-08 with `Disasm`) is
 
     00478640  PUSH EBP                        ; 55
     00478641  MOV EBP,ESP                     ; 8b ec
@@ -35,13 +35,13 @@ describes, which has no names.tsv row and is cited by address. Re-check with
     00478674  POP EDI                         ; 5f
     00478675  MOV ESP,EBP                     ; 8b e5
     00478677  POP EBP                         ; 5d
-    00478678  RET 0xc                         ; c2 0c
+    00478678  RET 0xc                         ; c2 0c 00
 
-`DumpBytes 0x478640 0x47867a` (2026-12-08) gives the 58 bytes
+`DumpBytes 0x478640 0x47867b 0x3b 478640.txt` (2026-12-08) gives the 59 bytes
 
     55 8b ec 83 ec 0c 66 8b 45 08 57 66 89 45 f7 88 4d f4 66 8b 4d 0c
     66 89 55 f5 66 8b 55 10 8d 45 f4 50 bf 09 00 00 00 66 89 4d f9
-    66 89 55 fb e8 dc fc ff ff 5f 8b e5 5d c2 0c
+    66 89 55 fb e8 dc fc ff ff 5f 8b e5 5d c2 0c 00
 
 The frame from the entry `ESP` down is: the `CALL` return word `0x478674` at the
 entry ESP - 0x1c, the buffer pointer (the address of the entry ESP - 0x10) at the
