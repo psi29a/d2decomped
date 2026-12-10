@@ -56,9 +56,9 @@ bytes below the entry `ESP`, the 0x40 bytes at and above it (whose first dword i
 the return word `emu.call` pushes), a heap buffer that keeps its pattern, the six
 registers kept, `EAX`, the `ESP` the `RET` leaves and `EIP == emu.RET_MAGIC`. The
 expectations are built from the case tuple before the run. Its fixed cases put the
-two dwords on 0, on 1 (the value stored, with one case whose incoming `EAX` is 1
-and one whose incoming `EAX` is not), on the sign edges `0x80000000` and on
-`0x7fffffff`, and on two values that differ; the random cases draw each dword at
+two dwords on 0, on 1 (the value stored), on `0xffffffff` (the case whose incoming
+`EAX` is 1; the other cases hand it an `EAX` that is not 1), on the sign edges
+`0x80000000` and on `0x7fffffff`, and on two values that differ; the random cases draw each dword at
 random, one of them 0 or on an edge once out of five times, and an incoming `EAX`
 of 1 once out of five times. `--mutation-check` plants one defect at a time in the
 model — a dropped store, a store of 0, a store at a sibling offset, a store at the
