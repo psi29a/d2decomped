@@ -932,29 +932,29 @@ struct Gen {
                     break;
                 }
             subs(); one(); shrines(5);
-            desert_list({ 0x18b, 0x19b, 0x191, 0x192, 399, 0x18e, 0x193 }, false);
+            desert_list({ 0x18b, 0x19b, 0x191, 0x192, 399, 0x18e, 0x193 }, false);         // FUN_0067f6f0
             break;
         }
         case 42:
             five(); subs(); one(); waypoint(); shrines(5);
-            desert_list({ 0x18b, 0x19b, 400, 0x18e }, false);
+            desert_list({ 0x18b, 0x19b, 400, 0x18e }, false);                               // FUN_0067f740
             desert_list({ 0x194, 0x195, 0x196, 0x197 }, true);
             break;
         case 43:
             five(); subs(); one(); desert_list({ 0x18c, 0x18d }, false); waypoint(); shrines(5);
-            desert_list({ 0x19b, 399, 0x18e, 0x193 }, false);
+            desert_list({ 0x19b, 399, 0x18e, 0x193 }, false);                               // FUN_0067f7d0
             desert_list({ 0x18b }, true); desert_list({ 0x18b }, true);
             break;
         case 44:
-            five(); subs(); one(); desert_list({ 0x19d, 0x198, 0x199, 0x19a }, false); waypoint(); shrines(5);
-            desert_list({ 0x18b, 400, 0x18e, 0x194, 0x195 }, false);
+            five(); subs(); one(); desert_list({ 0x19d, 0x198, 0x199, 0x19a }, false); waypoint(); shrines(5);   // FUN_0067f830
+            desert_list({ 0x18b, 400, 0x18e, 0x194, 0x195 }, false);                        // FUN_0067f870
             desert_list({ 0x19b }, true); desert_list({ 0x19b }, true);
             break;
         case 45: one(); break;
         case level_ids::kForgottenSands:                                                  // the canyon's gate, then its lists before the shrines
             place(4, 4, 0x18a, -1, false);
             subs();
-            desert_list({ 0x191, 0x192, 0x196, 0x197, 0x193 }, false);
+            desert_list({ 0x191, 0x192, 0x196, 0x197, 0x193 }, false);                     // FUN_0067f920
             desert_list({ 0x188, 0x189 }, true);
             shrines(5);
             break;
@@ -962,7 +962,7 @@ struct Gen {
             for (const auto& [def, file, place_x, place_y] : kCanyonRows) place(place_x, place_y, def, file, false);
             place(4, 4, 0x18a, -1, false);
             subs(); shrines(5);
-            desert_list({ 0x191, 0x192, 0x196, 0x197, 0x193 }, false);
+            desert_list({ 0x191, 0x192, 0x196, 0x197, 0x193 }, false);                     // FUN_0067f920
             desert_list({ 0x188, 0x189 }, true);
             break;
         default: break;
