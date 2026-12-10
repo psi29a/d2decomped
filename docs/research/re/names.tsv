@@ -3243,6 +3243,7 @@ address	name	evidence
 0066a700	expfield_load	"%s\\expfield.d2" DATA\GLOBAL; verified by fieldtbls.py
 0066a770	animdata_load	"%s\\AnimData.d2" DATA\GLOBAL (AnimTbls.cpp 0x83, 0x8a); verified by anim_tbls.py
 0066a830	animdata_free	AnimTbls.cpp 0xbe, 0xbf; verified by anim_tbls.py
+0066aa20	cof_table_slot_store	fastcall (unit, second word, ret 8): FUN_0064fa00 builds a COF name, FUN_0066a8f0 answers a table and the second word goes to table+0xc; cookie DAT_00749de0; verified cof_table_slot_store.py (unnamed-frontier.md)
 0066ab70	level_rooms_set_8	Fastcall (level, value): every room on its list (+0x4c, next +4) gets +8 = value. Only caller FUN_00619560 (unnamed-frontier.md)
 0066ab90	room_neighbours_flag_a	Fastcall (level, room): for the room's entry, its list at +0x14 loses flag 8 and its list at +0xc gains it. Only caller FUN_0061ac50 (unnamed-frontier.md)
 0066abe0	room_neighbours_flag_b	As room_neighbours_flag_a with the lists swapped. Only caller FUN_0061ac90 (unnamed-frontier.md)
