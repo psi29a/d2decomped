@@ -2092,6 +2092,7 @@ address	name	evidence
 005a90e0	element_damage_record_get	getter twin of element_damage_record_set: same FUN_0064b0c0([edx+4]) element, low byte at most 0xc returns rec[+0x08..+0x44] per the missiles.md element table; slot 0xa and higher indices answer 0 via the shared xor tail (element-damage-record-get.md)
 005a94c0	los_within_range	offset in ECX/EAX and a squared-distance limit on the stack gate FUN_0064e260 (room line walk, mask 4) between the stack point and the offset end; null room or over-limit sum answer 0, clear answers 1 via neg/sbb/add (los-within-range.md)
 005a99e0	missile_ride_owner	EBX missile: with an owner (FUN_00552fd0) and a path, FUN_00650be0 moves its path to the owner's subtile and room (static path +0xc / +0x10 for types 2, 4, 5); missile do 20 and 30 (missiles.md)
+005a9f90	zero_arg_elem_calc_forward	table slot at 0x73c84c among the 0x5a9xxx calc callbacks; a zero stack argument pushes one zero into FUN_005a9e10 (T361) and passes its answer through, any non-zero answers 0 without calling (zero-arg-elem-calc-forward.md)
 005aa5b0	ring_target_pick	(From its calls:) a target in a ring around the unit (d2d_rules_ring_pick, FUN_005aa460, FUN_0064a730). Only caller FUN_005aa650 (unnamed-frontier.md)
 005aae10	srv_hit_16_put_state	pSrvHitFunc entry 16 (0x73c880): auratargetstate for the skill's +0x144 calc frames (min 5), returns 0
 005ab110	srv_hit_19_put_state	pSrvHitFunc entry 19 (0x73c88c): auratargetstate for the skill's +0x60 calc frames (min 5) on the target, returns 3
