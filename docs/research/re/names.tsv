@@ -119,6 +119,7 @@ address	name	evidence
 0041c0d0	storm_strpbrk	Tail-calls the MSVC CRT _strpbrk(str, charset): returns the pointer to the first character of str that is in charset, or 0. Two stack args (cdecl); the args remain on the stack after the CRT returns. No callers found (source-small.md)
 0041c0e0	serr_set_blizzard_error	DAT_007790f8 = the ECX argument (a function pointer), no return value. Only caller FUN_00408ce0 (source-small.md)
 0041c1f0	rtti_name_short	A name of the form .?AU<name>@... (at least 6 characters): <name> up to ? or @, trailing _ trimmed, between two fixed strings (0x6cf328, 0x6cf324), into ESI (EBX characters); 1, else 0. Only caller FUN_0041caf0 (source-frontier.md)
+0041c2f0	heap_node_list_push	Locks 0x7790cc (FUN_0041c1a0), HeapAlloc(GetProcessHeap(), 4, 0xc) a 12-byte node, writes the first stack word's low half at +0, the second word at +4 and the head at 0x7790e8 at +8, makes the node the new head, unlocks (FUN_0041c1e0) and answers 1 (ret 0xc). Only caller FUN_00451330 (lng_dll_load) with (0xfff, dll, 0) (heap-node-list-push.md)
 0041c3a0	slink_next_link_2	Same as slink_next_link (FUN_004203f0), another copy (source-list.md)
 0041c560	slist_link_or_terminator_2	Same as slist_link_or_terminator (FUN_00420520), another copy (source-list.md)
 0041c580	slist_link_2	Same as slist_link (FUN_00420540), another copy: ECX list, node, mode, anchor (ret 0xc); only caller FUN_0041c840 (source-list.md)
