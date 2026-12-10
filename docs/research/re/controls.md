@@ -32,9 +32,20 @@ a release handler. 0x38 is Esc (the game menu). It isn't on the screen
 and can't be assigned. `keyconfig.hpp`'s `Action` names them all.
 
 The defaults are the static table at `0x712220` (`keys::defaults()`,
-byte for byte). `FUN_004698d0` tries `DATA\LOCAL\CMD\<lang>\default.key`
-from the MPQs first, but 1.14d's is version 0x24 / size 0x466 and the
-header check (`WS`, 0x25, 0x47a) refuses it.
+byte for byte). `FUN_004698d0(1)` tries `DATA\LOCAL\CMD\<lang>\default.key`
+from the MPQs first through two gates, each on its own dead end (neither
+falls to the other): it must read back exactly 0x47a bytes (1.14d's copy
+is only 0x466: `mpq-cat` reads it at `0x466` bytes, header `57 53 24 00
+66 04 00 00`, so this gate alone already refuses it without reaching the
+header), and whatever it does read must start `WS`, version 0x25, size
+0x47a (the real file's own header bytes read `24 00 66 04`, version 0x24
+and size 0x466, so even a copy padded out to 0x47a bytes would fail here
+too). Only past both does it copy the remaining 0x474 bytes over the
+table. Short of 0x47a bytes, or no MPQ copy at all, it instead tries
+`<save dir>\default.key` (same two gates). Run for real —
+`tools/emu/controls_default_key.py`, which uses the reference install's
+own MPQ copy as one of its cases — confirms both gates refuse that file,
+and that a correct one of either kind replaces the table.
 
 ## Files
 
