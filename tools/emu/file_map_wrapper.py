@@ -41,7 +41,7 @@ they went in with; the `RET 0x4` leaves `ESP` 8 bytes above the entry `ESP`.
 The callee's own body is not run: the oracle hooks it (names.tsv has no row
 for 00516ac0 yet). The hook reads the call site (the return word at `[ESP]`),
 the stack word at `[ESP + 4]`, the word the `EDX` pointer names and the seven
-registers from the emulated stack, records them as one event, writes the
+registers read with `reg_read`, records them as one event, writes the
 case's slot word through the pointer when the case carries one, and returns
 the case's answer, which the stub puts in `EAX` and returns on. It writes no
 register of its own, so the seven the case reads after the return are the
@@ -57,7 +57,7 @@ wrapper built — the return word, the argument, the slot and the saved `EBP`
 above), and a heap buffer the wrapper must not touch.
 
 The fixed cases walk twenty word values (0, -1, 1, the word edges, the float
-patterns 1.0, 2.0 and the smallest subnormal, +-inf, a quiet NaN, a
+patterns 1.0, 2.0 and the smallest positive normal, +-inf, a quiet NaN, a
 signalling NaN and mixed byte patterns), each with its own answer, its own
 seed and registers that keep `EAX` apart from both; seven of them carry a
 slot word the hooked callee writes through the pointer. The random cases
@@ -370,7 +370,7 @@ def main():
     difference = check(exe, args.seed, args.count)
     if difference:
         raise SystemExit(f"FAIL {difference}")
-    print(f"ok: {args.count} cases for FUN_{FUNC:08x} {NAME} ({fixed} of them fixed)")
+    print(f"ok: {max(args.count, fixed)} cases for FUN_{FUNC:08x} {NAME} ({fixed} of them fixed)")
     if args.mutation_check:
         for mutation in MUTATIONS:
             caught = check(exe, args.seed, args.count, mutation)
