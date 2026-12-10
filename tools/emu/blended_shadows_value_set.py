@@ -48,7 +48,7 @@ function. `XrefsTo 0x47d040` (2026-12-08) lists no reference, and
 
 Watched memory is the 0x40 bytes of stack at the entry ESP - 0x20 (the saved `ESI` at
 +0x1c, the value at +0x18, the return word `0x47d067` at +0x14, the value name at
-+0x10, the key at +0xc, the return word `0x47d05b` at +4, the return word `emu.call`
++0x10, the key at +0xc, the return word `0x47d05b` at +8, the return word `emu.call`
 pushed at the entry word, with the words below and above as decoys), the 0x20 bytes
 under that frame, the 0x140 bytes of the options object (nothing is written to it, and
 the value at +0x124 keeps what the case put there), the 0x20 bytes around
@@ -402,7 +402,7 @@ def main():
     difference = check(exe, args.seed, args.count)
     if difference:
         raise SystemExit(f"FAIL {difference}")
-    print(f"ok: {args.count} cases for FUN_{FUNC:08x} {NAME} ({fixed} of them fixed)")
+    print(f"ok: {max(args.count, fixed)} cases for FUN_{FUNC:08x} {NAME} ({fixed} of them fixed)")
     if args.mutation_check:
         for mutation in MUTATIONS:
             caught = check(exe, args.seed, args.count, mutation)

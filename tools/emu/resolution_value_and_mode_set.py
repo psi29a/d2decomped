@@ -51,7 +51,7 @@ word `emu.call` pushed. `EAX` comes back as the tail callee left it, `ECX` as th
 
 Watched memory is the 0x40 bytes of stack at the entry ESP - 0x20 (the saved `ESI` at
 +0x1c, the value at +0x18, the type `0` at +0x14, the value name at +0x10, the key at
-+0xc, the return word `0x47d0bb` at +4, the return word `emu.call` pushed at the entry
++0xc, the return word `0x47d0bb` at +8, the return word `emu.call` pushed at the entry
 word, with the words below and above as decoys), the 0x20 bytes under that frame, the
 0x140 bytes of the options object, the 0x20 bytes around `DAT_0071146c` and the 0x20
 bytes around `DAT_007a5218` -- the dwords the tail callee writes and this function
@@ -448,7 +448,7 @@ def main():
     difference = check(exe, args.seed, args.count)
     if difference:
         raise SystemExit(f"FAIL {difference}")
-    print(f"ok: {args.count} cases for FUN_{FUNC:08x} {NAME} ({fixed} of them fixed)")
+    print(f"ok: {max(args.count, fixed)} cases for FUN_{FUNC:08x} {NAME} ({fixed} of them fixed)")
     if args.mutation_check:
         for mutation in MUTATIONS:
             caught = check(exe, args.seed, args.count, mutation)
