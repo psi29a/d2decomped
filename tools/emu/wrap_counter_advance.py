@@ -176,7 +176,7 @@ def object_after(seed, counter, delta, mutation):
 def fixed_cases():
     """(seed, counter, delta): five entry states, two of them a negative sum."""
     return ((0, 0, 0), (1, MASK, 1), (2, M32, 1), (3, 0, M32 - 0x1F),
-            (4, 5, 0x80000000))
+            (4, 5, 0x80000000), (5, 0x10, 0))
 
 
 def random_case(rng):

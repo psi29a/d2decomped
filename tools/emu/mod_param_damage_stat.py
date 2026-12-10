@@ -180,10 +180,15 @@ def incoming_of(seed):
 
 def fixed_cases():
     """(arg0 .. arg8, the param, the draw low and high words, the answer the draw
-    gives, seed): a null arg1, a param under each stat, a param with a stat whose
-    low word is 0x16 under a high word of its own, a draw that answers 0, a draw
-    under each stat and wide dwords. Enumerated before the random cases."""
+    gives, seed): a null arg1, a zero param that still draws, a param under each
+    stat, a param with a stat whose low word is 0x16 under a high word of its own,
+    a draw that answers 0, a draw under each stat and wide dwords. Enumerated
+    before the random cases."""
     return ((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0),
+            (0x11111111, HOLDER, 0x22222222, 0x16, 0x33333333, 0, 0x44444444,
+             0x55555555, 0x66666666, 0, 0xCAFEBABE, 0xDEADBEEF, 1, 8),
+            (0x12121212, HOLDER, 0x34343434, 0x16, 0x56565656, 0, 0x78787878,
+             0x9A9A9A9A, 0xBCBCBCBC, 0, 0xDEADBEEF, 0xCAFEBABE, 0, 9),
             (0x11111111, HOLDER, 0x22222222, 0x16, 0x33333333, 1, 0x44444444,
              0x55555555, 0x66666666, 0x77777777, 0x12340000, 0, 0, 1),
             (0x88888888, HOLDER, 0x99999999, 0x15, 0, 2, 0xAAAAAAAA, 0xBBBBBBBB,

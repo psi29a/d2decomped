@@ -149,14 +149,16 @@ def halve(value, mode=None):
 
 def fixed_cases():
     """(rect, arg0, arg1, seed): the usual rect, one with a negative width and
-    height, zero, the dword extremes and a rect whose halved size is 1.
-    Enumerated before the random cases."""
+    height, zero, the dword extremes, a rect whose halved size is 1 and one
+    whose odd negative sides truncate toward zero when halved. Enumerated
+    before the random cases."""
     return (((64, 96, 20, 30), 5, 7, 0),
             ((0x80000000, 0, 0xFFFFFFF8, 0xFFFFFFFE), 0, 0, 1),
             ((0, 0, 0, 0), 0, 0, 2),
             ((0xFFFFFFFF, 0xFFFFFFFF, 1, 3), 1, 1, 3),
             ((0x7FFFFFFF, 0x80000000, 0x7FFFFFFE, 0x7FFFFFFF), 2, 3, 4),
-            ((12, 34, 56, 78), 0xFFFFFFFE, 0x00000002, 5))
+            ((12, 34, 56, 78), 0xFFFFFFFE, 0x00000002, 5),
+            ((0, 0, 0xFFFFFFF9, 0xFFFFFFFB), 0, 0, 6))
 
 
 def random_case(rng):

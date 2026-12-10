@@ -134,15 +134,17 @@ def incoming_of(seed):
 def fixed_cases():
     """(skill id, kept EDX, unused word, null holder, record, entry, level, row
     answer, seed): a null holder, a null record, a thunk that answers 0, a full
-    run, a run whose level is 0 and a run whose record is null while the holder is
-    not. Enumerated before the random cases."""
+    run, a run whose level is 0, a run whose record is null while the holder is
+    not and a run whose record and entry differ. Enumerated before the random
+    cases."""
     return ((0x11111111, 0x22222222, 0x01010101, True, 0, 0, 0, 0, 0),
             (0x33333333, 0x44444444, 0x02020202, False, 0, 0, 0, 0, 1),
             (0x55555555, 0x66666666, 0x03030303, False, 1, 0, 0, 0, 2),
             (0x77777777, 0x88888888, 0x04040404, False, 1, 1, 1, 1, 3),
             (0x99999999, 0xAAAAAAAA, 0x05050505, False, 1, 1, 0, 1, 4),
             (0xBBBBBBBB, 0xCCCCCCCC, 0x06060606, False, 0, 1, 1, 1, 5),
-            (0, 0, 0x07070707, False, 1, 1, 1, 0x7FFFFFFF, 6))
+            (0, 0, 0x07070707, False, 1, 1, 1, 0x7FFFFFFF, 6),
+            (0xDDDDDDDD, 0xEEEEEEEE, 0x08080808, False, 2, 3, 1, 0x12345678, 7))
 
 
 def random_case(rng):

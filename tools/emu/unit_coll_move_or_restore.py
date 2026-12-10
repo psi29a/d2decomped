@@ -182,7 +182,8 @@ def fixed_cases():
             (0x77777777, 0x88888888, 0x99999999, 5, 5, 0, 0, False, 1, 1, 1, 3),
             (0xAAAAAAAA, 0xBBBBBBBB, 0xCCCCCC, 3, 3, 0x1000, 1, True, 1, 0, 1, 4),
             (0xDDDDDDDD, 0xEEEEEEEE, 0x0F0F0F0F, 0, 0, 0x2000, 3, True, 1, 0, 1, 5),
-            (M32, 0x80000000, 1, M32, M32, M32, 0x80000000, False, M32, M32, 0, 6))
+            (M32, 0x80000000, 1, M32, M32, M32, 0x80000000, False, M32, M32, 0, 6),
+            (0xDDDDDDDD, 0xEEEEEEEE, 0x0F0F0F0F, 0, 0, 0x2000, 3, True, 1, 1, 1, 8))
 
 
 def random_case(rng):

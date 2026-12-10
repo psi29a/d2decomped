@@ -122,9 +122,10 @@ def answer_of(body, char, first=False):
 
 
 def fixed_cases():
-    """(seed, index): five entry states covering an empty body, a body with no
-    match, a match at the front, one in the middle and a zero byte to look for."""
-    return ((0, 0x00), (1, 0x01), (2, 0x20), (3, 0x52), (4, 0x61))
+    """(seed, index): six entry states covering an empty body, a body with no
+    match, a match at the front, one in the middle, one at the front and in the
+    middle, and a zero byte to look for."""
+    return ((0, 0x00), (1, 0x01), (2, 0x20), (3, 0x52), (4, 0x61), (5, 0x64))
 
 
 def random_case(rng):

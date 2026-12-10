@@ -167,12 +167,15 @@ def incoming_of(seed):
 
 def fixed_cases():
     """(arg0 .. arg8, the word at arg0, the row count, the ItemStatCost base,
-    seed): a null arg0, the add arm, a wrong type word, a null arg1, a count of
-    0x98, a count of -1, a base whose row lands on 0 and a check that answers 0.
-    Enumerated before the random cases."""
+    seed): a null arg0 with nothing else set, a null arg0 whose other words
+    would reach the check, the add arm, a wrong type word, a null arg1, a count
+    of 0x98, a count of -1, a base whose row lands on 0 and a check that answers
+    0. Enumerated before the random cases."""
     good = (HOLDER, 0x22222222, 0x33333333, 0x44444444, 5, 6, 0x55555555,
             0x66666666, 0x77777777)
     return ((0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0),
+            (0, HOLDER, 0x33333333, 4, 5, 6, 7, 8, 9, TYPE_WORD, 0x100,
+             HOLDER + 0x8000, 7),
             good + (TYPE_WORD, 0x100, HOLDER + 0x8000, 1),
             good[:8] + (good[8], TYPE_WORD + 1, 0x100, HOLDER + 0x8000, 2),
             (HOLDER, 0, 0x33333333, 4, 5, 6, 7, 8, 9, TYPE_WORD, 0x100,
