@@ -32,7 +32,9 @@ registers, and the copy itself stays hooked.
 The callee is hooked, so the observables of a case are the call the hook saw
 (address, the answer the stub gives, the `ESP` delta from the entry, the
 destination, the source and the size), the six registers besides those, the
-0x20 bytes at `0x881e60` (untouched, the copy being hooked), the three source
+0x20 bytes at `0x882020` -- eight bytes before `0x882028` and 24 from it on,
+untouched because the copy is hooked; `0x881e60` is the sibling store's
+destination, not part of this snapshot --, the three source
 buffers and a scratch buffer that stay put, the 0x40 bytes below and at the entry
 `ESP` (the three pushed words and the `CALL` return word), and the `ESP` the
 `RET` leaves.
@@ -120,8 +122,8 @@ def events_of(source, mutation=None):
         record = (CALL_COPY, COPY_ANSWER, 0, DESTINATION, source, SIZE)
     elif mutation == "event_size_off_by_one":
         record = (CALL_COPY, COPY_ANSWER, -16, DESTINATION, source, SIZE - 1)
-    elif mutation == "event_size_is_0x0ff":
-        record = (CALL_COPY, COPY_ANSWER, -16, DESTINATION, source, 0x0FF)
+    elif mutation == "event_size_is_0x0fe":
+        record = (CALL_COPY, COPY_ANSWER, -16, DESTINATION, source, 0x0FE)
     elif mutation == "event_destination_is_zero":
         record = (CALL_COPY, COPY_ANSWER, -16, 0, source, SIZE)
     elif mutation == "event_source_missing":
@@ -155,7 +157,7 @@ def model(case, mutation=None):
 
     span = pattern(SPAN, seed)
     if mutation == "destination_written":
-        span = span[:4] + b"\x00\x00\x00\x00" + span[8:]
+        span = span[:8] + b"\x00\x00\x00\x00" + span[12:]
 
     below = bytearray(pattern(WINDOW, seed))
     below[WINDOW - 16:WINDOW - 12] = dword(RETURN_SITE)     # the CALL return word
@@ -201,7 +203,7 @@ MUTATIONS = ("answer_is_zero", "answer_is_incoming", "ecx_clobbered",
              "edx_not_kept", "ebx_not_kept", "esi_not_kept", "edi_not_kept",
              "ebp_not_kept", "event_not_recorded", "event_esp_delta_off_by_four",
              "event_esp_delta_zero", "event_size_off_by_one",
-             "event_size_is_0x0ff", "event_destination_is_zero",
+             "event_size_is_0x0fe", "event_destination_is_zero",
              "event_source_missing", "event_words_swapped",
              "destination_written", "below_size_missing", "below_words_swapped",
              "below_return_missing", "above_caller_written", "source_written",
@@ -319,7 +321,7 @@ def main():
     difference = check(exe, args.seed, args.count)
     if difference:
         raise SystemExit(f"FAIL {difference}")
-    print(f"ok: {args.count} cases for FUN_{FUNC:08x} {NAME} ({fixed} of them fixed)")
+    print(f"ok: {max(args.count, fixed)} cases for FUN_{FUNC:08x} {NAME} ({fixed} of them fixed)")
     if args.mutation_check:
         for mutation in MUTATIONS:
             caught = check(exe, args.seed, args.count, mutation)
