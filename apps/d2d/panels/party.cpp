@@ -68,13 +68,16 @@ PartyPanel::Click PartyPanel::input(const Mouse& mouse, const std::vector<Row>& 
 
 void PartyPanel::draw(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const std::vector<Row>& rows, const Own& own, int mouse_x, int mouse_y) const {
     const auto& pal = scene.act_pal.entries().empty() ? scene.pal : scene.act_pal;
-    const auto cel = [&](const d2d::dc6::Sprite& sprite, int frame, int left, int bottom) {   // FUN_004f6480, draw mode 5
+    // FUN_00499fc0: one cel at the panel's x + left, its bottom at y
+    // (FUN_004f6480, draw mode 5).
+    const auto cel = [&](const d2d::dc6::Sprite& sprite, int frame, int left, int bottom) {
         if (frame < 0 || std::uint32_t(frame) >= sprite.frames_per_direction()) return;
         const auto& image = sprite.frame(0, std::uint32_t(frame));
         blit_sprite(framebuffer, image, pal, kLeft + left, kTop + bottom - int(image.height));
     };
     const auto& font16 = scene.font;
     const auto& font8 = scene.font_small.line_height() > 0 ? scene.font_small : scene.font;
+    // Centred: x less half the text's width (FUN_0049aaa0).
     const auto put = [&](const d2d::font::Font& font, const std::string& words, int x, int baseline, int colour, bool centred) {
         const auto& rgb = kRgb[std::size_t(std::clamp(colour, 0, 8))];
         font.draw_tinted(framebuffer, kScreenWidth, kScreenHeight, pal, kLeft + (centred ? x - font.measure(words) / 2 : x),
@@ -107,7 +110,7 @@ void PartyPanel::draw(std::vector<std::uint8_t>& framebuffer, const Scene& scene
         if (row.party != 0xffff) colour = row.party == own.party ? 2 : 8;
         if (row.hostile) colour = 1;
         put(font8, cut_party_name(row.name, row.party != 0xffff, measure8), 0x24, bottom - 2, colour, false);
-        put(font8, string_id(scene, kClassName[std::size_t(std::clamp(row.cls, 0, 6))]), 0x24, bottom + 12, colour, false);
+        put(font8, string_id(scene, kClassName[std::size_t(std::clamp(row.cls, 0, 6))]), 0x24, bottom + 12, colour, false);   // FUN_0049a3d0
         put(font8, string_id(scene, 0xd28) + string_id(scene, 0xf9d) + string_id(scene, 0xf9b) + std::to_string(row.level), 0x10a, bottom + 12, colour, false);
         if (!row.area.empty() && row.party != 0xffff && row.party == own.party) put(font8, cut_party_area(row.area, measure8), 0x7e, bottom + 12, colour, false);
         if (own.fixed) continue;
@@ -143,14 +146,15 @@ void PartyPanel::draw(std::vector<std::uint8_t>& framebuffer, const Scene& scene
             tip_second = first == 0x1018 ? "" : string_id(scene, std::uint16_t(first + 1));
             tip_x = 0xda;
         }
-        if (i > 0 && rows[i - 1].party != row.party) {
+        if (i > 0 && rows[i - 1].party != row.party) {                // FUN_00499f40's two cels
             cel(scene.party_bar, 0, 0xc, bottom - 23);
             cel(scene.party_bar, 1, 0x10b, bottom - 23);
         }
     }
     cel(scene.store_buttons, close_down ? 11 : 10, kCloseX, kCloseBottom);
     if (own.party != 0xffff && !own.fixed && inside(mouse_x, mouse_y, kLeaveX, kLeaveBottom, 0x35, 0xb)) { tip_first = string_id(scene, 0x1018); tip_second.clear(); tip_x = 0xd5; }
-    if (!tip_first.empty()) {                                       // FUN_0049aaf0: a dark box, the lines centred
+    // FUN_0049af60: a dark box (FUN_0049aaf0, 0xf high a line), the lines centred.
+    if (!tip_first.empty()) {
         const int width = std::max(font8.measure(tip_first), font8.measure(tip_second)) + 10, lines = tip_second.empty() ? 1 : 2;
         const int box_top = kTop + 0x32 - 12, box_left = kLeft + tip_x - width / 2;
         for (int y = std::max(box_top, 0); y < box_top + 15 * lines && y < height; ++y)
