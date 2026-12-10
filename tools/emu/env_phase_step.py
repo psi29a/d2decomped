@@ -150,7 +150,7 @@ def env_image(case_phase, case_scale, case_eclipse, seed):
 
 
 def fixed_cases():
-    """Six shapes: the phase that wraps, a phase just under the wrap, an eclipse
+    """Seven shapes: the phase that wraps, a phase just under the wrap, an eclipse
     off and on, a null room and a room, with a negative scale and a start degree
     whose product overflows."""
     rows = ((0x10000000, 0x00000010, 5, 0x80, 0, 0x10000000, 0x20000000, 3),
