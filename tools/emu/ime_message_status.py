@@ -355,7 +355,6 @@ def model(case, record, mutation=None):
     if mutation == "mode_read_at_sibling":
         read_mode = int.from_bytes(pattern(SIZE_A, seed & 0x7F)[SIBLING - WATCH_A:
                                                            SIBLING - WATCH_A + 4], "little")
-    status = status_of(read_mode, mutation)
     events = ()
     if mutation != "call_skipped":
         given = 0 if mutation == "argument_is_zero" else record

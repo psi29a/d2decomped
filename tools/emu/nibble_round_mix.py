@@ -48,9 +48,7 @@ import struct
 from pathlib import Path
 
 from unicorn import x86_const
-from unicorn.x86_const import (UC_X86_REG_EAX, UC_X86_REG_EBX, UC_X86_REG_EBP,
-                               UC_X86_REG_ECX, UC_X86_REG_EDX, UC_X86_REG_EDI,
-                               UC_X86_REG_ESI, UC_X86_REG_ESP, UC_X86_REG_EIP)
+from unicorn.x86_const import (UC_X86_REG_ESP, UC_X86_REG_EIP)
 
 import emu
 
@@ -159,9 +157,9 @@ def rounds_of(state, table, mutation=None):
         running = (words[index] & mask) >> shift
         if n < ROUNDS:
             if mutation == "chain_bound_is_ge":
-                keep = lambda counter: counter >= n          # noqa: E731
+                keep = lambda counter, n=n: counter >= n          # noqa: E731
             else:
-                keep = lambda counter: counter > n           # noqa: E731
+                keep = lambda counter, n=n: counter > n           # noqa: E731
             running = chain(words, table, block, running, ROUNDS, keep)
         if mutation == "second_pass_skipped":
             pass

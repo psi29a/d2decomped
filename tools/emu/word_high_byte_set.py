@@ -180,7 +180,7 @@ def model(case, record, mutation=None):
     word, edx_in, eax_in, ebx_in, esi_in, edi_in, ebp_in, seed = case
     dl = edx_in & 0xFF                       # MOV CH,DL at 0x44be38
     result = (word & KEEP) | (dl << 8)
-    stores, at, size = [(0, result, 2)], 0, 2
+    stores, at = [(0, result, 2)], 0
     if mutation == "store_dropped":
         stores = []
     elif mutation == "mask_loses_low_byte":

@@ -254,13 +254,6 @@ def model(case, object_at, mutation=None):
                     0 if mutation == "eax_at_call_is_zero" else incoming["eax"],
                     incoming["esi"] if mutation == "esi_at_call_is_incoming" else object_at,
                     incoming["edx"], incoming["ebx"], incoming["edi"], incoming["ebp"]),)
-    held = answer
-    if mutation == "field_store_dropped" or mutation == "field_keeps_the_old_word":
-        held = old
-    elif mutation == "field_store_is_zero":
-        held = 0
-    elif mutation == "field_store_is_object":
-        held = object_at
     eax = 0 if mutation == "eax_is_zero" else answer
     if mutation == "eax_is_the_old_word":
         eax = old
