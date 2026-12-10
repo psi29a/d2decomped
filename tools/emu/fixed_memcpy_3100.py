@@ -101,8 +101,15 @@ def incoming_of(index):
 def fixed_cases():
     """(seed, destination, index): destinations that differ in their low byte
     and in which end of the word they sit at."""
-    return ((0, 0x00000000, 0), (1, 0x00000100, 1), (2, 0x0000FF00, 2),
-            (3, 0x80000000, 3), (4, 0x7FFFFFFF, 4))
+    return ((0, None, 0), (1, None, 1), (2, None, 2), (3, None, 3),
+            (4, None, 4))       # None is the rig's own buffer, the one it reads back
+
+
+def resolve(rig, raw):
+    """(seed, destination, index) with a fixed None destination bound to the
+    buffer the rig fills and reads back."""
+    (seed, destination, index) = raw
+    return (seed, rig.dest if destination is None else destination, index)
 
 
 def random_case(rng):
@@ -264,8 +271,9 @@ def check(exe, seed, count, mutation=None):
     difference between the run and the model, else None."""
     rig = Rig(str(exe))
     rng = random.Random(seed)
-    cases = list(fixed_cases())
-    cases.extend(random_case(rng) for _ in range(max(0, count - len(cases))))
+    cases = [resolve(rig, raw) for raw in fixed_cases()]
+    cases.extend(resolve(rig, random_case(rng))
+                 for _ in range(max(0, count - len(cases))))
     for number, case in enumerate(cases):
         got = rig.run(case)
         want = model(case, mutation)
