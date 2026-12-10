@@ -7,7 +7,7 @@ Run: cd tools/emu && .venv/bin/python packet_send_9b.py --exe /path/to/game.exe 
 
 # gaps-runs: FUN_00478640
 
-`FUN_00478640` (`0x478640..0x478679`, 58 bytes, `DumpBytes 0x478640 0x47867a`,
+`FUN_00478640` (`0x478640..0x47867a`, 59 bytes, `DumpBytes 0x478640 0x47867b 0x3b 478640.txt`,
 2026-12-08):
 
     00478640  PUSH EBP                        ; 55
@@ -29,7 +29,7 @@ Run: cd tools/emu && .venv/bin/python packet_send_9b.py --exe /path/to/game.exe 
     00478674  POP EDI                         ; 5f
     00478675  MOV ESP,EBP                     ; 8b e5
     00478677  POP EBP                         ; 5d
-    00478678  RET 0xc                         ; c2 0c
+    00478678  RET 0xc                         ; c2 0c 00
 
 `EBP` is the entry ESP - 4, so the three arguments sit at the entry ESP + 4, + 8 and
 + 0xc and the `RET 0xc` leaves the entry ESP + 0x10. `SUB ESP,0xc` opens the 12-byte
@@ -100,7 +100,7 @@ NAME = "packet_send_9b"
 SHA256 = "631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf"
 STOCK = bytes.fromhex("558bec83ec0c668b450857668945f7884df4668b4d0c668955f5"
                       "668b55108d45f450bf0900000066894df9668955fbe8dcfcffff"
-                      "5f8be55dc20c")
+                      "5f8be55dc20c00")
 SENDER = 0x478350                    # the C->S packet sender net-packets.md documents
 SENDER_STACK = 1                     # its RET 0x4 pops the buffer word
 LENGTH = 9                           # MOV EDI,0x9: the packet length the sender reads
@@ -442,7 +442,7 @@ def main():
     difference = check(exe, args.seed, args.count)
     if difference:
         raise SystemExit(f"FAIL {difference}")
-    print(f"ok: {args.count} cases for FUN_{FUNC:08x} {NAME} ({fixed} of them fixed)")
+    print(f"ok: {max(args.count, fixed)} cases for FUN_{FUNC:08x} {NAME} ({fixed} of them fixed)")
     if args.mutation_check:
         for mutation in MUTATIONS:
             caught = check(exe, args.seed, args.count, mutation)
