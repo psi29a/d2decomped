@@ -119,8 +119,8 @@ def registers_of(index, word, flags):
 
 
 def fixed_cases():
-    """Twelve (id word, argument) pairs, six with the argument's bit 0 clear
-    and six with it set, each with its own answers, seed, registers and one of
+    """Twelve (id word, argument) pairs, five with the argument's bit 0 clear
+    and seven with it set, each with its own answers, seed, registers and one of
     the four object buffers."""
     cases = []
     for index, word in enumerate(ARG_WORDS):
@@ -173,37 +173,37 @@ def model(case, mutation=None):
     if mutation == "event_not_recorded":
         events = []
     elif mutation == "event_site_off_by_one":
-        events = [((close_event[0], SITE_CLOSE + 1) + close_event[2:],)] + events[1:]
+        events = [(close_event[0], SITE_CLOSE + 1) + close_event[2:]] + events[1:]
     elif mutation == "event_esp_delta_zero":
-        events = [((close_event[0], close_event[1], 0) + close_event[3:],)] + events[1:]
+        events = [(close_event[0], close_event[1], 0) + close_event[3:]] + events[1:]
     elif mutation == "event_esp_delta_off_by_four":
-        events = [((close_event[0], close_event[1], FRAME_CLOSE - ENTRY_ESP + 4)
-                   + close_event[3:],)] + events[1:]
+        events = [(close_event[0], close_event[1], FRAME_CLOSE - ENTRY_ESP + 4)
+                  + close_event[3:]] + events[1:]
     elif mutation == "event_word_is_this":
-        events = [((close_event[0], close_event[1], close_event[2], this)
-                   + close_event[4:],)] + events[1:]
+        events = [(close_event[0], close_event[1], close_event[2], this)
+                  + close_event[4:]] + events[1:]
     elif mutation == "event_word_is_zero":
-        events = [((close_event[0], close_event[1], close_event[2], 0)
-                   + close_event[4:],)] + events[1:]
+        events = [(close_event[0], close_event[1], close_event[2], 0)
+                  + close_event[4:]] + events[1:]
     elif mutation == "event_saved_esi_is_zero":
-        events = [((close_event[0], close_event[1], close_event[2], close_event[3], 0)
-                   + close_event[5:],)] + events[1:]
+        events = [(close_event[0], close_event[1], close_event[2], close_event[3], 0)
+                  + close_event[5:]] + events[1:]
     elif mutation == "event_ecx_is_zero":
-        events = [((close_event[0], close_event[1], close_event[2], close_event[3],
-                    close_event[4], close_event[5], 0) + close_event[7:],)] + events[1:]
+        events = [(close_event[0], close_event[1], close_event[2], close_event[3],
+                   close_event[4], close_event[5], 0) + close_event[7:]] + events[1:]
     elif mutation == "event_edx_is_zero":
-        events = [((close_event[0], close_event[1], close_event[2], close_event[3],
-                    close_event[4], close_event[5], close_event[6], 0)
-                   + close_event[8:],)] + events[1:]
+        events = [(close_event[0], close_event[1], close_event[2], close_event[3],
+                   close_event[4], close_event[5], close_event[6], 0)
+                  + close_event[8:]] + events[1:]
     elif mutation == "event_eax_is_incoming":
-        events = [((close_event[0], close_event[1], close_event[2], close_event[3],
-                    close_event[4], close_event[5], close_event[6], close_event[7],
-                    incoming["eax"]) + close_event[9:],)] + events[1:]
+        events = [(close_event[0], close_event[1], close_event[2], close_event[3],
+                   close_event[4], close_event[5], close_event[6], close_event[7],
+                   incoming["eax"]) + close_event[9:]] + events[1:]
     elif mutation == "event_esi_is_incoming":
-        events = [((close_event[0], close_event[1], close_event[2], close_event[3],
-                    close_event[4], close_event[5], close_event[6], close_event[7],
-                    close_event[8], close_event[9], incoming["esi"])
-                   + close_event[11:],)] + events[1:]
+        events = [(close_event[0], close_event[1], close_event[2], close_event[3],
+                   close_event[4], close_event[5], close_event[6], close_event[7],
+                   close_event[8], close_event[9], incoming["esi"])
+                  + close_event[11:]] + events[1:]
     elif mutation == "event_free_never":
         events = events[:1]
     elif mutation == "event_free_always":
@@ -223,12 +223,12 @@ def model(case, mutation=None):
     elif closes and mutation == "event_free_flags_is_one":
         events = events[:1] + [(free_event[0], free_event[1], free_event[2],
                                 free_event[3], free_event[4], free_event[5], 1)
-                               + free_event[8:]]
+                               + free_event[7:]]
     elif closes and mutation == "event_free_eax_is_zero":
         events = events[:1] + [(free_event[0], free_event[1], free_event[2],
                                 free_event[3], free_event[4], free_event[5],
                                 free_event[6], free_event[7], free_event[8],
-                                free_event[9], free_event[10], 0) + free_event[13:]]
+                                free_event[9], free_event[10], 0) + free_event[12:]]
 
     kept = dict(incoming)
     kept["eax"] = this
@@ -456,7 +456,7 @@ def main():
     difference = check(exe, args.seed, args.count)
     if difference:
         raise SystemExit(f"FAIL {difference}")
-    print(f"ok: {args.count} cases for FUN_{FUNC:08x} {NAME} ({fixed} of them fixed)")
+    print(f"ok: {max(args.count, fixed)} cases for FUN_{FUNC:08x} {NAME} ({fixed} of them fixed)")
     if args.mutation_check:
         for mutation in MUTATIONS:
             caught = check(exe, args.seed, args.count, mutation)
