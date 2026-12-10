@@ -61,10 +61,11 @@ bytes at and above it (the return word), the 0x40 bytes at `0x7129b4` around
 `0x7129d4` — so a store one word to either side, or no store, shows — two 0x40
 -byte unit blocks planted with their own `+0xc` word and read back, a heap buffer
 nothing may touch, the seven registers, `EIP` and `ESP`. The fixed cases put
-`ECX` at 0 with the incoming `EAX` on 0, 1, `0x5a5a5a5a`, `0x7fffffff`,
-`0x80000000` and `0xffffffff`, and pass the two blocks whose `+0xc` words are 0,
-1, `0x12345678`, `0x5a5a5a5a`, `0x7fffffff` and `0x80000000`, alternating the
-block so the read is the pointer's; the random cases draw the pointer from the
+`ECX` at 0 with the incoming `EAX` on 0, 1 and `0x5a5a5a5a`, and pass the two
+blocks whose `+0xc` words are 0, 1, `0x12345678`, `0x5a5a5a5a`, `0x7fffffff`
+and `0x80000000`, alternating the block so the read is the pointer's; the
+pointer cases carry an incoming `EAX` of 0, 1, `0x12345678`, `0x7fffffff`,
+`0x80000000` and `0xffffffff`; the random cases draw the pointer from the
 two blocks or the null pointer, the id from that domain or anywhere in the dword
 range. `--mutation-check` prints one `caught` line per defect it plants in the
 model — the null arm's word (`null_arm_is_incoming_eax`, `null_arm_is_zero`,
