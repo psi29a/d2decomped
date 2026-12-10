@@ -59,6 +59,7 @@ length, `+0x5b8` tick, `+0x5bc` next.
 
 | Address | What |
 |---|---|
+| `FUN_006be350` | `qsnt_init_checked`: two stack words, `ECX` the first and `EDX` the second, to `qsnt_init` (`FUN_006c3120`); the first word of the first argument must not be 0 or the internal error raises (line 0x129). `XrefsTo 0x6be350` on 2026-12-10 lists no reference and a scan of `.rdata`, `.data` and `.rsrc` for the dword `0x006be350` finds none, so this build reaches it by no call site | not compared: d2d has no QServer |
 | `FUN_006be450` | Client count (`+0x880`) |
 | `FUN_006be470` | True in local modes 1 and 2 |
 | `FUN_006be4a0` | Sets the per-IP limit (0 becomes 1) |
