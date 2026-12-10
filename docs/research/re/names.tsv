@@ -2307,6 +2307,7 @@ address	name	evidence
 00607f60	dc6_rows_map_b_clip	Clipped dc6_rows_map_b (src-frontier.md)
 006082e0	dc6_rows_blend_clip	Clipped blend with no map: blend[dst × 256 + src] (src-frontier.md)
 00609020	lru_init	LRUCache.cpp; ECX cache: +0 EDX, +4 stack 1 (the byte limit), +0x28 stack 2 (the evict callback), +0x14 stack 3 entries of 0x14 bytes, allocated (FUN_0040b430, line ... (frontier-ring.md)
+00609120	lru_head_unlink	EDX cache, no stack word (bare RET): EAX = [EDX+0x18], the used list head, and 0 when it is null; else the node's next [EAX+0xc] becomes the new head at +0x18, its prev +0x10 is cleared when that next is not null, the tail +0x1c is cleared when the node was the last one, and the node returns in EAX
 006092d0	lru_evict	LRUCache.cpp; ECX cache, EDX entry or null (then the used list's head +0x18): unlinks it (FUN_00609180 for a given entry), takes its size (+4) off +8, runs the evict ... (frontier-ring.md)
 0060aaf0	gfxhash_clear	GfxHash.cpp: zeroes 0x10000 bytes at ECX. Caller FUN_005ffd40 (frontier-ring.md)
 0060ac60	gfxhash_key	GfxHash.cpp; ECX record: FUN_0060ab80(EAX) is stored at EDI; kinds (+8) 3 and 4, and 6 with +4 bit 2, add the hash of the name +0x2c (FUN_00413ce0(name, 1, 0); ... (frontier-ring.md)
