@@ -202,7 +202,8 @@ def last_words(seed, case, mutation=None):
     (arg0, arg1, arg2, arg3, arg4, arg5, arg6, unit_null, _clear, blocked,
      _set_answer, _seed) = case
     room = room_of(seed, unit_null)
-    if blocked and room and mutation != "restore_call_skipped":
+    if (blocked and (room or mutation == "null_unit_still_restores")
+            and mutation != "restore_call_skipped"):
         words = (room, incoming_of(seed)["edx"], arg0, arg4, arg5)
         if mutation == "restore_set_p2_is_arg1":
             words = (room, incoming_of(seed)["edx"], arg1, arg4, arg5)
