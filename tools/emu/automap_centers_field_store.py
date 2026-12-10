@@ -7,7 +7,7 @@ Run: cd tools/emu && .venv/bin/python automap_centers_field_store.py --exe /path
 
 # gaps-runs: FUN_0047d480
 
-`FUN_0047d480` (`0x47d480..0x47d48f`, 16 bytes, `DumpBytes 0x47d480 0x47d4b0`,
+`FUN_0047d480` (`0x47d480..0x47d48f`, 16 bytes, `DumpBytes 0x47d480 0x47d4b0 0x10 47d480.txt`,
 2026-12-08):
 
     0047d480  PUSH ESI                        ; 56                 the caller's ESI, kept in the frame

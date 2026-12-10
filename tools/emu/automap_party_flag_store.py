@@ -7,7 +7,7 @@ Run: cd tools/emu && .venv/bin/python automap_party_flag_store.py --exe /path/to
 
 # gaps-runs: FUN_0047d4d0
 
-`FUN_0047d4d0` (`0x47d4d0..0x47d4fb`, 44 bytes, `DumpBytes 0x47d4d0 0x47d4fc 0x2c`,
+`FUN_0047d4d0` (`0x47d4d0..0x47d4fb`, 44 bytes, `DumpBytes 0x47d4d0 0x47d4fc 0x2c 47d4d0.txt`,
 2026-12-08):
 
     0047d4d0  PUSH ESI                        ; 56                 the caller's ESI, kept in the frame

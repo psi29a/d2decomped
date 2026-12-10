@@ -7,7 +7,7 @@ Run: cd tools/emu && .venv/bin/python automap_party_field_store.py --exe /path/t
 
 # gaps-runs: FUN_0047d4a0
 
-`FUN_0047d4a0` (`0x47d4a0..0x47d4af`, 16 bytes, `DumpBytes 0x47d480 0x47d4b0`,
+`FUN_0047d4a0` (`0x47d4a0..0x47d4af`, 16 bytes, `DumpBytes 0x47d4a0 0x47d4b0 0x10 47d4a0.txt`,
 2026-12-08):
 
     0047d4a0  PUSH ESI                        ; 56                 the caller's ESI, kept in the frame
