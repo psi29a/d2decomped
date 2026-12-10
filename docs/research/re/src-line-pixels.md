@@ -24,8 +24,9 @@ in [game-frontier.md](game-frontier.md).
 ## Re-check it
 
 ```sh
-cd tools/emu && .venv/bin/python buffer_line_walk.py --exe /path/to/game.exe --count 300
-cd tools/emu && .venv/bin/python buffer_line_walk.py --exe /path/to/game.exe --count 1 --mutation-check
+cd tools/emu
+.venv/bin/python buffer_line_walk.py --exe /path/to/game.exe --count 300
+.venv/bin/python buffer_line_walk.py --exe /path/to/game.exe --count 1 --mutation-check
 ```
 
 The oracle runs game.exe's own code with the two point pairs in a block it

@@ -20,8 +20,9 @@ Re-check with `tools/ghidra/fn.py <address>`. The **d2d** column is as in
 ## Re-check it
 
 ```sh
-cd tools/emu && .venv/bin/python cel_box_screen_overlap.py --exe /path/to/game.exe --count 300
-cd tools/emu && .venv/bin/python cel_box_screen_overlap.py --exe /path/to/game.exe --count 1 --mutation-check
+cd tools/emu
+.venv/bin/python cel_box_screen_overlap.py --exe /path/to/game.exe --count 300
+.venv/bin/python cel_box_screen_overlap.py --exe /path/to/game.exe --count 1 --mutation-check
 ```
 
 The oracle hooks the four getters with the one word their `RET 0x4` leaves and
