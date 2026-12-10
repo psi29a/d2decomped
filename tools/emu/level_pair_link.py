@@ -17,8 +17,8 @@ pick, up to eight times. No xrefs and no dword in the image holds the address.
     ; then, while the counter is below 8:
     0066b08b  CALL FUN_0066c040            ; the act's Vis list for word 1, and 2
     ; each list is scanned for the other word; the scan keeps the index of the
-    ; (counter+1)-th entry equal to it, or -1 when the list holds that many or
-    ; fewer. -1 in either index ends the loop.
+    ; (counter+1)-th entry equal to it, or -1 when the list holds fewer than
+    ; counter + 1 entries equal to it. -1 in either index ends the loop.
     0066b103  CALL FUN_0066aec0            ; once per level, with [+0x1b4] and [+0x1d0]
     ; a room of level 1 whose [+0x28] carries the bit 1 << (index + 4) becomes
     ; the room, 0 when the chain holds none; the same for level 2 with its own
@@ -229,8 +229,8 @@ def scan(values, want, counter, mutation=None):
     """The index, the low byte of ECX and EDX a scan of a list leaves.
 
     The scan walks the list looking for entries equal to `want` and keeps the
-    index of the (counter+1)-th one; when the list holds that many or fewer it
-    returns the not-found value with the index byte at the bound and EDX at the
+    index of the (counter+1)-th one; when the list holds fewer than counter + 1
+    entries equal to `want` it returns the not-found value with the index byte at the bound and EDX at the
     count.  `XOR CL,CL` and `ADD CL,1` only touch the low byte, so ECX keeps the
     high bytes of the pointer FUN_0066c040 answered with."""
     bound = NODES + 1 if mutation == "scan_bound_is_nine" else NODES
@@ -461,11 +461,20 @@ class Rig:
                   mu.reg_read(UC_X86_REG_EDX))
         return BRING_UP_ANSWER
 
+    def unit_side(self, room):
+        """The units the current case planted for the room's side, empty when none."""
+        if not self.case:
+            return ()
+        return self.case["units_a"] if room_base(room) == ROOM_A else self.case["units_b"]
+
     def on_units(self, machine):
         mu = machine.mu
         room = mu.reg_read(UC_X86_REG_ECX)
         self.note("units", room, mu.reg_read(UC_X86_REG_EDX))
-        return unit_head(room)
+        head = unit_head(room)
+        if head and not self.unit_side(room):
+            return 0                       # this case plants no units on that side
+        return head
 
     def run(self, case):
         """A case dict: call the function and read back what it left."""
