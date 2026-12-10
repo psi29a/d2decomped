@@ -60,8 +60,10 @@ the buffer's bytes show up as an observable. The observables of a case: the hook
 event, the seven registers after the return, `ESP`, `EIP == emu.RET_MAGIC`, the
 0x40 bytes below and at the entry `ESP` (the frame — the return word, `[this]`,
 the argument and the saved `EBP` — and the caller's words above), the four
-object buffers and a heap buffer the wrapper must not touch. The 12 fixed cases
-walk twelve (`[this]`, arg) pairs from the word edges, the float patterns 1.0 and
-2.0 and mixed byte patterns; the 36 mutants cover the hook event fields, the
+object buffers and a heap buffer the wrapper must not touch. The fixed cases walk
+twelve (`[this]`, arg) pairs from the word edges, the float patterns 1.0 and
+2.0 and mixed byte patterns; the mutants cover the hook event fields, the
 registers, the frame words, the object buffers and the `ESP` the `RET 0x4`
-leaves. No callee body runs.
+leaves. No callee body runs. The `ok:` line prints the fixed-case count and the
+mutation run prints one `caught` line per mutant, so both totals come from the
+commands above.

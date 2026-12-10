@@ -65,7 +65,9 @@ the answer of the close. Each case points `this` at one of four heap buffers
 carrying the id word the wrapper reads. The observables of a case: the hook
 events in order, the seven registers after the return, `ESP`,
 `EIP == emu.RET_MAGIC`, the 0x40 bytes below and at the entry `ESP`, the four
-object buffers and a heap buffer the wrapper must not touch. The 12 fixed cases
-walk twelve (id word, argument) pairs, six with bit 0 clear and six with it set;
-the 38 mutants cover the two hook events, the registers, both frames, the object
-buffers and the `ESP` the `RET 0x4` leaves. No callee body runs.
+object buffers and a heap buffer the wrapper must not touch. The fixed cases walk
+twelve (id word, argument) pairs, five with bit 0 clear and seven with it set;
+the mutants cover the two hook events, the registers, both frames, the object
+buffers and the `ESP` the `RET 0x4` leaves. No callee body runs. The `ok:` line
+prints the fixed-case count and the mutation run prints one `caught` line per
+mutant, so both totals come from the commands above.
