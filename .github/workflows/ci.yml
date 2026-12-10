@@ -225,6 +225,20 @@ jobs:
         with:
           arch: ${{ matrix.arch }}
 
+      # ponytail: ccache-action unpacks its Windows zip with `unzip`, which
+      # Git for Windows dropped (runner image windows-11-vs2026-arm64
+      # 20261207.238.1 failed there). Windows' own tar.exe (bsdtar) reads
+      # zips; drop this step once the action stops calling unzip.
+      - name: unzip through Windows' tar (Windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          shim="$(cygpath -u "$RUNNER_TEMP")/unzip-shim"
+          mkdir -p "$shim"
+          printf '%s\n' '#!/bin/sh' '# unzip ARCHIVE -d DIR, as ccache-action calls it' 'exec /c/Windows/System32/tar.exe -xf "$1" -C "$3"' > "$shim/unzip"
+          chmod +x "$shim/unzip"
+          cygpath -w "$shim" >> "$GITHUB_PATH"
+
       # ccache 4.x handles MSVC too; CMake picks it up via
       # CMAKE_*_COMPILER_LAUNCHER. StormLib and CLI11 (FetchContent) share it.
       # Sized to hold one whole build, so main's copy is all of it: GCC's
