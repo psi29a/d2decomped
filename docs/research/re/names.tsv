@@ -2312,6 +2312,7 @@ address	name	evidence
 006092d0	lru_evict	LRUCache.cpp; ECX cache, EDX entry or null (then the used list's head +0x18): unlinks it (FUN_00609180 for a given entry), takes its size (+4) off +8, runs the evict ... (frontier-ring.md)
 0060aaf0	gfxhash_clear	GfxHash.cpp: zeroes 0x10000 bytes at ECX. Caller FUN_005ffd40 (frontier-ring.md)
 0060ac60	gfxhash_key	GfxHash.cpp; ECX record: FUN_0060ab80(EAX) is stored at EDI; kinds (+8) 3 and 4, and 6 with +4 bit 2, add the hash of the name +0x2c (FUN_00413ce0(name, 1, 0); ... (frontier-ring.md)
+0060aeb0	celdatahash_node_release	CelDataHash.cpp; ECX slot table, EDX node, stack node: when [ECX + word[EDX]*4 + 0x800] holds the node it takes word[EDX+0x2c], then FUN_0040b480 frees the stack node with (.\SRC\CelDataHash.cpp, 0x3a, 0). No callers (frontier-ring.md)
 0060aee0	celdatahash_clear	CelDataHash.cpp: zeroes 0x1000 bytes at ECX. Caller FUN_005ffd40 (frontier-ring.md)
 0060b140	cell_grid_init	Struct writer (ret 0x4; registers EAX and ECX plus one stack argument): EAX = out pointer, ECX = a value, the first stack argument = a count; writes a 16-byte record with out[0] = out[4] = value, out[8] = count*8, out[12] = 0. In the DCC cell-grid area (cels.md). No callers; not compared (frontier-ring.md)
 0060b1a0	wrap_counter_advance	Fastcall (ECX object, one stack word): c = the dword at +0xc plus that word, the low five bits of c go back to +0xc, and +0x4 gains 4 * trunc(c / 32) (CDQ masked to 0 or 31 added before the SAR). No reference (frontier-ring.md)
