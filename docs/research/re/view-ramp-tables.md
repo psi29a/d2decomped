@@ -18,6 +18,7 @@ symbol for these functions.
 |---|---|---|---|
 | `FUN_00475b80` | `view_ramp_bytes` | Two arguments on the stack, cleaned by the callee (`RET 0x8`): the row count `[EBP+0x8]` and the column count `[EBP+0xc]`. It asks `0x517993` for `rows * rows * columns + 3` bytes, the size in `ECX` (`0x517993` is the VirtualAlloc wrapper: `PUSH 0x40`, `PUSH 0x3000`, `PUSH ECX`, `PUSH 0`, `CALL`, `RET`, so it pops nothing), and returns that pointer in `EAX`. A zero row count returns it without writing (`CMP ESI,0; JBE`). Otherwise the pointer receives `rows * rows * columns` bytes, the allocation less the 3: row `0..rows-1`, block `0..rows-1`, and in each block `columns` bytes taken from an accumulator that starts at `row << 16` and adds `(block - row) * 0x10000 / columns` — truncated towards zero — per byte, the byte being `(accumulator + (accumulator < 0 ? 0xffff : 0)) >> 16` as a byte. XrefsTo on 2026-12-05: three call sites, in `0x475df0`, which passes the row count `0x20` with the column counts `0x10`, `0x20` and `0x28` and stores the pointers in `DAT_007b9540`, `DAT_007b9544` and the slot after `DAT_007b954c`; `view_create` asserts `DAT_007b953c`, `DAT_007b9540` and `DAT_007b9544` (frontier-ring.md). The rows and the columns the oracle runs stay at 16 or below, so the accumulator stays non-negative for those arguments | no counterpart |
 | `FUN_00475c40` | `view_ramp_dwords` | Two arguments on the stack, cleaned by the callee (`RET 0x8`): the row count `[EBP+0x8]` and the column count `[EBP+0xc]`. It asks `0x517993` for `rows * rows * (columns + 1) * 4` bytes, the size in `ECX`, and returns that pointer in `EAX`. A zero row count returns it without writing (`CMP EBX,0; JBE 0x475d13`, the epilogue that skips the `POP EDI` of the `PUSH EDI` at `0x475c78`). Otherwise the pointer receives `rows * rows * (columns + 1)` dwords, the allocation exactly: row `0..rows-1`, block `0..rows-1`, `columns` dwords of `0x7b5c10 + (byte << 8)` and then one more dword of the same block carrying that block's last byte. The accumulator starts at `row << 16` and adds `(block - row) * 0x10000 / columns`, truncated towards zero, once per step, the byte being `(accumulator + (accumulator < 0 ? 0xffff : 0)) >> 16` as a byte. The `MOV CL,[EBP+0xf]` at `0x475c75` reads the high byte of the column count and the first step of the block overwrites `CL` before the dword after the block reads it. XrefsTo on 2026-12-05: one call site, in `0x475df0`, which passes the row count `0x20` and the column count `8` and stores the pointer in `DAT_007b953c`, the slot `view_create` asserts | no counterpart |
+| `FUN_004fb1c0` | `fixed_memcpy_3100` | Twenty bytes, no stack word of its own: `PUSH 0x3100`, `PUSH 0x81ea68`, `PUSH ECX`, `CALL 0x006829c0`, `ADD ESP,0xc` and `RET`. The callee is `memcpy` (game-functions.tsv), a cdecl function of three stack words, so the three pushes hand it the destination in `ECX`, the fixed source `0x81ea68` and the fixed length `0x3100`, and `ADD ESP,0xc` takes them back, leaving the bare `RET` to put `ESP` 4 bytes above the entry `ESP`. The destination is the only argument that varies. `XrefsTo 0x4fb1c0` on 2026-12-09 lists one `UNCONDITIONAL_CALL`, at `0x475e5d` in `FUN_00475df0`, which sets `MOV ECX,0x7b5c10` first: the copy lays the `0x3100` bytes of `0x81ea68` over `0x7b5c10`, the table `view_ramp_dwords` reads as `0x7b5c10 + (byte << 8)`. item-names.md reads `0x81ea68` as the table `FUN_004fb1e0` fills with 49 shift tables of 256 bytes, and `0x3100` is 49 * `0x100`. | no counterpart |
 
 ## The disassembly of `FUN_00475b80`
 
@@ -169,3 +170,32 @@ symbol for these functions.
 
 `0x517993` has no `names.tsv` row; it is cited by address. `0x475df0`, the
 caller, has none either.
+
+
+## The fixed copy at `FUN_004fb1c0`
+
+20 bytes, `68003100006868ea810051e8f077180083c40cc3` (`DumpBytes 0x4fb1c0
+0x4fb1e0 16`), then twelve `cc` bytes up to `0x4fb1e0`:
+
+```text
+004fb1c0  PUSH 0x3100                    ; 68 00 31 00 00
+004fb1c5  PUSH 0x81ea68                  ; 68 68 ea 81 00
+004fb1ca  PUSH ECX                       ; 51
+004fb1cb  CALL 0x006829c0                ; e8 f0 77 18 00   (memcpy)
+004fb1d0  ADD ESP,0xc                    ; 83 c4 0c
+004fb1d3  RET                            ; c3
+```
+
+The oracle is `tools/emu/fixed_memcpy_3100.py`; it hooks `0x6829c0`, so it
+claims the call the thunk makes rather than the copy itself:
+
+```sh
+cd tools/emu && .venv/bin/python fixed_memcpy_3100.py --exe /path/to/game.exe --mutation-check
+```
+
+It checks the executable hash, requires `EIP` at the return sentinel and the
+`ESP` the `ADD ESP,0xc` and the `RET` leave, and compares the words and
+registers `memcpy` is entered with, the return word and the three pushed words
+under the entry `ESP`, the destination bytes the thunk leaves alone and the
+seven registers with the model of the reading. `--mutation-check` plants one
+defect at a time and the run names the count.

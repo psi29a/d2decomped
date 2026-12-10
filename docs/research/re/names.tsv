@@ -48,6 +48,8 @@ address	name	evidence
 00410610	log_printf	Asserts the format (line 0x12b), then FUN_00410340(1, format, va). 36 callers (unnamed-frontier.md)
 00410660	log_printf_to	As log_printf with a log id first (asserts the format, line 0x13c). 26 callers, among them FUN_00539760 (unnamed-frontier.md)
 00410700	log_record_value	Cdecl: with the first argument 0 it reports the internal error of line 0x162 (FUN_00408090, FUN_00408a60) and exits -1 (FUN_00681e09); otherwise FUN_00410340 with ECX 0x6cc837, EDX 0, EAX that argument and the stack words 0, the argument, &[EBP+0xc]. 0 callers (call and pointer scan, 2026-12-04) (log-record.md)
+004107b0	qword_atomic_store_from	LOCK CMPXCHG8B copies the qword at arg2 (EDX) into the qword at ECX, EAX:EDX ending as the two halves the destination had. Callers FUN_004109d0 twice, FUN_00410a80 once (src-atomic-qword.md)
+004107d0	qword_atomic_load_into	LOCK CMPXCHG8B loads the qword at arg2 (EDX) over arg1 (ECX); the source keeps its value. Callers FUN_004109d0, FUN_00410a80 (src-atomic-qword.md)
 00410b10	bits_set	ORs byte arg1[n >> 3] with the mask table 0x6ce268[n & 7]
 00410b50	bits_clear	ANDs byte arg1[n >> 3] with the mask table 0x6ce2e8[n & 7]
 00410b70	bits_toggle	XORs byte arg1[n >> 3] with the mask table 0x6ce268[n & 7] and returns that mask; ret 8, no caller (call and pointer scan, 2026-12-04) (bit-ops.md)
@@ -79,6 +81,7 @@ address	name	evidence
 00413b30	str_to_int	The unsigned twin of str_to_int_signed: the run of ASCII digits at the start, value*10+digit modulo 2^32, no '-' test and no NEG; a non-digit first character gives 0. A null param_1 sets 0x57 and returns 0. 0 callers (call and pointer scan, 2026-12-04) (str-helpers.md)
 00413b80	str_token	Splits *cursor at any of the separators (param_4), a quoted span (", when a separator) kept whole, into the buffer; the cursor advances. Callers the chat command split FUN_0047bad0, FUN_006c4ec0, FUN_006c4fb0 (unnamed-frontier.md)
 004141e0	str_upper	_strupr. Callers d2d_warden_digest and three Battle.net functions (unnamed-frontier.md)
+00414200	crt_call_6864e1	Forwards its one stack word into the CRT helper at 0x6864e1 (the *_errno/EINVAL path) and passes its EAX back; RET 0x4. Callers FUN_0060fc40 (unnamed-frontier.md)
 00414220	int_pow_reciprocal	Integer power by exponentiation-by-squaring inside the x87 registers: ECX a signed exponent (|n| via NEG, INT_MIN keeps bit 31), one double base on the stack (ret 8): accumulates x^|n| from squared bases with no rounding back to double between steps, returns its reciprocal when n < 0. XrefsTo: 0 (measured 2026-12-08) — see int-pow-reciprocal.md
 00414260	int_pow_cdecl	Integer power of a stack-argument double with a dword exponent (plain RET, callers push n, sub $8 and store the base; callee reads it at [EBP+8] and the exponent word at [EBP+0x10]): accumulation loop and reciprocal-for-n<0 semantics identical to FUN_00414220, shares its model (int_pow_reciprocal.py). XrefsTo: 3 callers FUN_00414370, FUN_004144c0, FUN_004146f0 (unnamed-frontier.md) — see int-pow-cdecl.md
 00414b00	reg_load_value	ECX type out, EDX data, EBX value name, ESI size in/out, stack (subkey, flags, buf_size) (ret 0xc): zeroes *ESI, builds Software\Blizzard Entertainment\ (or Software\Battle.net\ with flag 2) + subkey (raw subkey with flag 0x10), queries HKCU (KEY_READ, skipped with flag 4) then HKLM on miss/error (skipped with flag 1), closing each opened handle; returns 1 on success else SetLastError (0x3f3 when both hives are skipped) and 0. Callers FUN_00414de0, FUN_00414e50, FUN_00414f10 (unnamed-frontier.md)
@@ -1172,6 +1175,8 @@ address	name	evidence
 004e1b10	client_skill_missile_long	ECX caster, EDX skill, stack level: ORs 0x40 into caster +0xc4, builds a type-3 block from the skill's missile row (short +0xea) and target offset, FUN_004cd540, tags level (missiles.md "Client skill missile, long form")
 004e3720	client_skill_missile_short	ECX caster, EDX skill, stack level: ORs 0x40 into caster +0xc4, FUN_004c5420 missile tagged with the skill calc1 value (missiles.md "Client skill missile, short form")
 004e4020	stub_4e4020	Returns. Callers FUN_00480e30, FUN_00480e70, FUN_00480ec0 (unnamed-frontier.md)
+004e4060	float_sqrt_ret4	sqrt of one stack float, answer in ST0, word cleaned by the callee (ret 4). Callee __CIsqrt. No callers (src-float-sqrt.md)
+004e4080	float_sqrt_caller_cleans	sqrt of one stack float, answer in ST0, word left for the caller. Callee __CIsqrt. No callers (src-float-sqrt.md)
 004e4100	now_plus	Fastcall n: FUN_004e40a0() + n. 4 callers, ported: FUN_004ba020, FUN_004cb460, FUN_004cc380 (unnamed-frontier.md)
 004e4120	now_minus	FUN_004e40a0() − n. Only caller FUN_004e42e0 (unnamed-frontier.md)
 004e4130	sqrt_float	sqrt to float. Only caller FUN_004dfc20 (unnamed-frontier.md)
@@ -1329,11 +1334,14 @@ address	name	evidence
 004f6920	renderer_wall_tile_9c	slot +0x9c (dt1.md, video-drivers.md)
 004f6950	renderer_wall_tile_a0	slot +0xa0 (gdi-driver.md "Wall tile draw")
 004f6980	renderer_shadow_tile	slot +0xa4 (lighting.md "Tile shadows")
+004fb1c0	fixed_memcpy_3100	PUSH 0x3100, PUSH 0x81ea68, PUSH ECX, CALL memcpy 0x6829c0, ADD ESP,0xc; RET. Only caller FUN_00475df0 passes ECX = 0x7b5c10 (view-ramp-tables.md)
 00501690	font_glyph_find	ECX a character code: a binary search of the current font's glyphs (font DAT_0072dffc; its entry at 0x841da8 + font × 0x14 holds the header +8, word count at header ... (frontier-ring.md)
 00501840	text_width_widest_line	EAX wide text: the widest line's width (glyph +3 advances, 0xff + digit colour codes skipped). Callers d2d_common_glyph_top, FUN_00502520, d2d_gamemenu_cels, FUN_00503000 (src-frontier.md)
 00501910	text_width_first_line	EAX wide text: the width up to the first line break. Only caller FUN_00501a80 (src-frontier.md)
 005019c0	text_height	ESI wide text: (line breaks) × the font's line height × DAT_0072e004 / 10. Callers FUN_00502520, d2d_gamemenu_cels, FUN_00503000 (src-frontier.md)
+00501a60	text_rect_mode_call	cdecl ECX, EAX, EDX and three stack words: pushes EDX, arg3, EAX, arg1+ECX, EAX-arg2 and ECX, then FUN_004f6300 (renderer_rect_mode); RET 0xc. No reference (src-frontier.md)
 00501fe0	text_draw_clipped	Draws wide text glyph by glyph (d2d_renderer_cel_colour, mode 5) from x, a line break moving up a line, colour codes switching the colour (a digit above 12 stops the colour), until x passes the limit. Only caller ... (src-frontier.md)
+005023a0	font_call_502190	Its one stack word into EAX, ECX and EDX left as they are, then FUN_00502190 and the value that call returns; RET 0x4. No xref names a caller; FUN_00502190 is reached through it alone (src-frontier.md)
 00502480	hint_box_draw	A text box kept on screen (clamped to the buffer size, 0x1f from the bottom): a rectangle (d2d_renderer_rect_mode) the text's width and one line high, then the text (FUN_00501a80). Only caller FUN_004ffe50 (src-frontier.md)
 005025c0	hint_box_draw_multi	As hint_box_draw for several lines (text_height), 4 px in from the given width. Only caller FUN_004fbf30 (src-frontier.md)
 005028a0	text_list_free	Fastcall list: each node (next +4) and its text freed (lines 0x579, 0x57a). Callers the join error text, the chat input and FUN_0047b720 (src-frontier.md)
@@ -1386,6 +1394,7 @@ address	name	evidence
 005072f0	list_click	D2WinList.cpp, slot 9 of the list builder FUN_005075e0 (frontier-ring.md)
 005073b0	list_key	D2WinList.cpp, slot 0xb: asserts type 7 (line 0x179); runs the first row (next +0x220) whose byte +0x218 is the event's key (+8) and that has a +0x204; else 0 (frontier-ring.md)
 00507af0	account_list_destroy	D2WinAccountList.cpp: asserts type 0xc (line 0x50); FUN_00507850, then FUN_004f9310 (frontier-ring.md)
+00507d70	type_10_float_set	Asserts type 0xa (line 0x3a) on the control the first stack word names; the second stack word, a float, is stored at +0x40 and the entry returns 1; another kind runs FUN_00408090, FUN_00408a60(&DAT_006cc837, 0x507d82, 0x3a) then FUN_00681e09(-1) (tools/emu/type_10_float_set.py)
 00507db0	control_destroy_507db0	FUN_004f9310(ECX) (frontier-ring.md)
 00507ee0	control_destroy_507ee0	FUN_004f9310(ECX) (frontier-ring.md)
 00507ef0	scrollbar_range	Fastcall kind 5: +0x48. Only caller FUN_004fc9b0 (src-frontier.md)
@@ -1399,6 +1408,7 @@ address	name	evidence
 00508310	scrollbar_clear	Control slot 10 that the scrollbar builder FUN_005084f0 (char-select.md) fills (frontier-ring.md)
 005103b0	ddraw_error_log	Logs ***** DirectDraw error: %s - %s (0x%x) with the name of a DirectDraw result (DD_OK and about 90 DDERR codes), except DDERR_SURFACEBUSY and DDERR_SURFACELOST. Only caller FUN_005122e0 (src-frontier.md)
 00511a80	direct3d_release	Releases the Direct3D state when DAT_0x881264 is nonzero: three rounds of FUN_00512ed0 then FUN_00511870 (ECX zero), then the interface pointers DAT_0x881280, DAT_0x88127c and DAT_0x881278 released through vtable slot +0x8 (thiscall plus one stack argument, both the pointer) and cleared; finally the function at [[DAT_0x7c914c]] is called with all arguments zero and DAT_0x881264/DAT_0x881268 are zeroed. A plain RET that touches nothing when the gate is 0. Callers inside FUN_00511c20 at 0x511c68, FUN_00511b80 at 0x511b8f and thunks 0x511b1c/0x511b30/0x511b6c (measured 2026-12-04). Verified direct3d_release.py
+00511cd0	ddraw_shutdown_thunk	Five bytes, `JMP 0x00511b80`; the address pushed at 0x511d26 before `CALL 0x00683824` in FUN_00511c20, the driver slot +0x14 entry (tools/emu/ddraw_shutdown_thunk.py)
 00511df0	ddraw_mode_width_set	Fastcall ECX the mode flag: stores 0 at DAT_0x88129c and sets DAT_0x8812a0 to 0x320 (800) when ECX is nonzero, else 0x280 (640). EAX ends at 0 on both paths; plain RET. Only caller FUN_00511210 at 0x511271, the resolution change path that also sets DAT_0x7c9138/DAT_0x7c913c (measured 2026-12-04). Verified ddraw_mode_width_set.py
 00511e10	cel_box_screen_overlap	Three stack words (x, y, flag) and EDI a cel (ret 0xc): width and height from 0x6018c0 / 0x6018f0; with the flag the x loses the height (written back over the argument word), the width gains it and the height halves signed; left = x + offset_x 0x601920 against DAT_007c9138, width + left against 0, top = y + offset_y 0x601950 against 0 and top - height against DAT_007c913c; 0 when the four hold, 1 when one fails; verified by cel_box_screen_overlap.py
 005125b0	dd_debug_font_free	Frees the ddDebugFont block when DAT_0x8815ac is nonzero: debug free with ECX the pointer, EDX 0x6de1d0 (".\Src\ddDebugFont.cpp"), stack line 0x5d, flag 0; then zeroes DAT_0x8815ac. Zero global does nothing. Plain RET, return unused. Block allocated at 0x5124e0 by the debug allocator FUN_0040b380 (line 0x3a), read by the debug-font glyph walk at 0x512627. Only caller FUN_00511b80 (DirectDraw driver slot +0x08) at 0x511c0b (measured 2026-12-04). Verified dd_debug_font_free.py
@@ -1574,6 +1584,7 @@ address	name	evidence
 00522650	residue_chain_encode	Source pointer in ECX, destination pointer in EDX, plain RET. Twenty-six passes over a residue chain starting at 0x21: rA = (v + 1973) % 52, rB = ((rA + 1973) % 52), state becomes rB; then b = src[n], t = table[b] from the 256-byte table at 0x6e0100 (mostly 0xff; 44 structured entries, measured 2026-12-05), dst[rA] gets t / 5 and dst[rB] gets t % 5. gcd(45, 52) = 1 so the pass slots are distinct. Sole caller FUN_00522ae0 at 0x522b12 (XrefsTo, measured 2026-12-05), which passes two local stack buffers.
 00522980	nibble_round_mix	Thirty rounds over the four dwords of the stack word: round n, from 0x1d down to 0, seeds a running byte from one nibble, walks it through the 16-byte blocks at 0x6dff20 + n * 0x10 and writes the result back into that nibble; one caller FUN_00522ae0 at 0x522b57 (unnamed-frontier.md)
 00523020	align_64_plus_8	Thiscall with no stack argument, plain `ret`. Zero ECX first runs a diagnostic block: FUN_00408090 with 0xf2 pushed (its result passed on), FUN_00408a60 with the result and the empty string at 0x6cc837, ADD ESP clears the three dwords, then -1 into FUN_00681e09; execution continues afterwards. ECX is rounded up to the next multiple of 64 when the low six bits are nonzero (otherwise unchanged) and that value plus 8 is returned in EAX. Sole caller FUN_00523060 at 0x5230b9 (XrefsTo, measured 2026-12-05), which checks the result against a size field at [EBP+0x8] with asserts 0x105-0x108.
+005241a0	record_882760_clear	PUSH 0x114, PUSH 0, PUSH 0x882760, CALL memset 0x681ef0, ADD ESP,0xc; RET. Same three callers as record_882760_take (unnamed-frontier.md)
 00523a00	loader_word_get	MOV EAX,[0x730190] then RET (6 bytes, no callee); one caller FUN_0051e0b0 at 0x51e0ea; the only write is 0 at 0x523966 in FUN_005234d0 (unnamed-frontier.md)
 00523ab0	loader_word_pick	TEST ECX,ECX then EAX = 0x88274c for a nonzero ECX and 0x882744 for 0, then RET; five calls in FUN_0051e0b0, FUN_0051e270 and FUN_0051e340; FUN_005234d0 and FUN_005239c0 write the two words (unnamed-frontier.md)
 00524140	record_span_store	EDX = [EBX+0x14] + EAX*8 becomes the new cursor and the counter at [EBX+0x18] gains 1 when the signed CMP reads it below the old cursor, plus EAX sar 0x1d; for EAX at least 0x40 the rounds EAX shr 6 each copy 0x40 bytes from the stack word into the buffer at [EBX+0x1c] and call FUN_00523af0 (unnamed-frontier.md)
@@ -1582,11 +1593,14 @@ address	name	evidence
 00524280	md5_state_init	Thiscall with no stack argument, plain `ret`, EAX left holding the computed base. Takes an index in ECX with no bounds check: computes 0x882760 + ECX * 92 and writes seven dwords there — the four standard MD5 initial values, the extra constant 0xc3d2e1f0 at +0x10, then three zero words from +0x14 through +0x18. Callers are both in FUN_00522c30 at 0x522cf6 and 0x522ddd (XrefsTo two entries, measured 2026-12-05).
 005242f0	inverse_mod_65537	Thiscall, no stack argument, plain `ret`. Inputs <= 1 pass through; otherwise it walks the Euclidean remainders of 65537 mod ECX accumulating products of quotients, and returns either the accumulated total raw or (remainder - sum) & 0xffff depending on which division hits a remainder of 1. Measured over hundreds of sampled inputs the result equals the modular inverse of ECX modulo 65537; no check guards ECX = 65537 itself, which divides by zero. Callers are six sites in FUN_005243e0 (XrefsTo, measured 2026-12-05), a reader that negates 16-bit fields before the call.
 00524360	copy_and_expand_words	Source pointer in ECX, destination pointer in EDX, plain `ret`. Copies eight words from the source to dst[+0..+14], then runs exactly forty-four iterations: each pass writes base[(u+2) mod 8] >> 7 | base[(u+1) mod 8] << 9 into base + (u+8) words and advances the base by sixteen bytes only after a pass whose old u was 7, so writes creep to about dst+103 over values written earlier. EAX is a leftover equal to 4 on every input. Callers are both in FUN_00524780 at 0x5247bf and 0x5247d8 (XrefsTo two entries, measured 2026-12-05).
+00524540	record_882878_fold	Four seed words from the struct ECX points at and a 52 word record from the one stack word are folded over eight rounds of six words, the fold being the one the CMP raises when the low half of the product reads below the high half, less the high half, plus the low half, or 1 minus the other side when a side is zero; the last four words give the four result words EDX points at (unnamed-frontier.md)
+00524740	table_882878_clear	PUSH 0x138, PUSH 0, PUSH 0x882878, CALL memset 0x681ef0, ADD ESP,0xc; RET. 0x138 is 3 * the 0x68 stride table_882878_forward scales by (unnamed-frontier.md)
 00524760	table_882878_forward	IMUL ECX,ECX,0x68 then ADD ECX,0x882878, pushes that pointer, moves the incoming EDX into ECX, loads the stack word into EDX and calls FUN_00524540 (which pops the pointer); two callers FUN_00522e10 and FUN_00523060 (unnamed-frontier.md)
 00524930	tbl_string_by_index	Fastcall (.tbl, string table, index): an index at or past the count becomes 500; the hash slot (+0x15 + index × 2) to an entry (0x11 bytes) that must be in range and used (+0 = 1) with a string; else null. Callers ... (unnamed-frontier.md)
 005249e0	tbl_key_hash	The .tbl key hash: h = h × 16 + c, the top nibble folded in (^ (h >> 24)), 28 bits; mod the table size. Only caller FUN_00524c60 (unnamed-frontier.md)
 00526100	utf8_decode	table at 0x7309b8 (mask, value, value mask, minimum); 10xxxxxx continuations
 005262a0	utf8_char_count	Fastcall (text, bytes): characters in the first bytes bytes (FUN_00526200 the length of each, -1 a single byte). Callers FUN_0049a580, FUN_004a7d00 (unnamed-frontier.md)
+005262f0	object_word_key_lookup	ECX object, no stack word: the object pushed with its low word replaced by word[ECX], FUN_00526190 called on a local below the cookie, then the cookie global recovered into ECX for FUN_00681a48. No callers (unnamed-frontier.md)
 00526320	utf8_to_units	FUN_00526100 per sequence, stops at the first error or NUL
 00526490	ascii_casefold_equal	Two stack words, plain ret: operands below 0x100 map through the cp1252 uppercase table at 0x730578 before comparing; at or above 0x100 they compare raw. No callers (XrefsTo empty, measured 2026-12-05).
 00526540	wcs_ncmp	Wide compare of at most n characters: 0 equal, -1 or 1. 4 callers, ported: FUN_00501a80, FUN_00501df0 (unnamed-frontier.md)
@@ -2312,6 +2326,7 @@ address	name	evidence
 005fd9c0	skill_corpse_target	FUN_00553540(ECX, EDX); a corpse from the search FUN_0056e390(stack 1, stack 2): none returns 0; else FUN_00620c10(EDX, corpse) and, when the out pointers (stack 3, ... (frontier-ring.md)
 005fde10	lru_cache_end	When DAT_0088cb14: a nonzero argument runs FUN_006093e0; zeroes 0x88cae0 (0x34 bytes) and DAT_0088cb18 (frontier-ring.md)
 005fdf80	dt1_header_prefix_size	ECX file name: reads the 0x114-byte header and returns 0x114 + its +0x10c tile count * 0x60; open failure returns 0, failed or short read is fatal (dt1.md)
+005fe000	lru_release_set	Stores ECX into the global 0x88cb1c and returns on a bare RET that cleans no word (89 0d 1c cb 88 00 c3, then nine cc). That global holds a callback address: 0x5fde89 calls it with the entry object in ECX inside the LRU evict callback. Only caller FUN_00604a30 (frontier-ring.md)
 005fe060	clear_88cb0c	0x88cb10, 0x88cb0c = 0. Only caller FUN_00477c00 (unnamed-frontier.md)
 005fe070	client_end_6093e0	FUN_006093e0() (frontier-ring.md)
 005fe120	lru_cache_start	DAT_0088cb18 = stack 2; zeroes 0x88cae0 and sets up the LRU cache (lru_init) with limit stack 2, the evict callback LAB_005fde50 and 0x1000 entries; DAT_0088cb14 = 1 (frontier-ring.md)
@@ -2338,6 +2353,7 @@ address	name	evidence
 00600710	dt1_cache_find	ESI name: exact case-sensitive strcmp against each node's stored name; nodes follow +0x10c from DAT_008adbb4; returns the matching node or 0 (dt1.md)
 00600b80	free8_6009c0	FUN_006009c0 eight times (its arguments are in registers) (frontier-ring.md)
 00600c70	cel_dir32_table_get	32-step cel direction/frame lookup (ret 0x8): first stack arg row (a 32-step direction, 0..31), second a direction-count mask; col = FUN_00517abb(mask) (0 when mask is 0, else bsf(mask)+1, the lowest set bit's index); the table 0x006e3a20 at col*32 + row (32 dwords per column). The 32-step sibling of FUN_00600c90 (SHL 0x6, table 0x6e45a0). No callers; not compared (celcmp.md)
+00600ee0	zero_word_internal_error	two stack words (ret 8): a zero first word runs the internal-error path (FUN_00408090 with line 0x29c, FUN_00408a60 with &DAT_006cc837 and the call site, then FUN_00681e09(-1)); a word that is not 0 returns with no call
 00604c20	tile_get_20	A tile record's +0x20 (null asserts). FUN_0066d440 walks frames by it; FUN_0066d820 sums it as pick weights (src-frontier.md)
 00604cb0	tile_get_8	A tile record's +8. Only caller the automap FUN_004dd7c0 (src-frontier.md)
 00604ce0	tile_get_28_ptr	The tile record + 0x28. Only caller FUN_0064c4c0 (src-frontier.md)
@@ -2356,11 +2372,14 @@ address	name	evidence
 00607f60	dc6_rows_map_b_clip	Clipped dc6_rows_map_b (src-frontier.md)
 006082e0	dc6_rows_blend_clip	Clipped blend with no map: blend[dst × 256 + src] (src-frontier.md)
 00609020	lru_init	LRUCache.cpp; ECX cache: +0 EDX, +4 stack 1 (the byte limit), +0x28 stack 2 (the evict callback), +0x14 stack 3 entries of 0x14 bytes, allocated (FUN_0040b430, line ... (frontier-ring.md)
+00609120	lru_head_unlink	EDX cache, no stack word (bare RET): EAX = [EDX+0x18], the used list head, and 0 when it is null; else the node's next [EAX+0xc] becomes the new head at +0x18, its prev +0x10 is cleared when that next is not null, the tail +0x1c is cleared when the node was the last one, and the node returns in EAX
 006092d0	lru_evict	LRUCache.cpp; ECX cache, EDX entry or null (then the used list's head +0x18): unlinks it (FUN_00609180 for a given entry), takes its size (+4) off +8, runs the evict ... (frontier-ring.md)
 0060aaf0	gfxhash_clear	GfxHash.cpp: zeroes 0x10000 bytes at ECX. Caller FUN_005ffd40 (frontier-ring.md)
 0060ac60	gfxhash_key	GfxHash.cpp; ECX record: FUN_0060ab80(EAX) is stored at EDI; kinds (+8) 3 and 4, and 6 with +4 bit 2, add the hash of the name +0x2c (FUN_00413ce0(name, 1, 0); ... (frontier-ring.md)
+0060aeb0	celdatahash_node_release	CelDataHash.cpp; ECX slot table, EDX node, stack node: when [ECX + word[EDX]*4 + 0x800] holds the node it takes word[EDX+0x2c], then FUN_0040b480 frees the stack node with (.\SRC\CelDataHash.cpp, 0x3a, 0). No callers (frontier-ring.md)
 0060aee0	celdatahash_clear	CelDataHash.cpp: zeroes 0x1000 bytes at ECX. Caller FUN_005ffd40 (frontier-ring.md)
 0060b140	cell_grid_init	Struct writer (ret 0x4; registers EAX and ECX plus one stack argument): EAX = out pointer, ECX = a value, the first stack argument = a count; writes a 16-byte record with out[0] = out[4] = value, out[8] = count*8, out[12] = 0. In the DCC cell-grid area (cels.md). No callers; not compared (frontier-ring.md)
+0060b1a0	wrap_counter_advance	Fastcall (ECX object, one stack word): c = the dword at +0xc plus that word, the low five bits of c go back to +0xc, and +0x4 gains 4 * trunc(c / 32) (CDQ masked to 0 or 31 added before the SAR). No reference (frontier-ring.md)
 0060b200	bits_read_lsb	EDI a bit count (0 gives 0), EDX a reader (+4 dword pointer, +0xc bit position): the next bits LSB first, masked by 0x6e6030 ((1 << n) − 1), across a dword boundary (frontier-ring.md)
 0060b4b0	dcc_cell_grid	ESI direction: +0x28 = (width +0x10 + 3) / 4, +0x24 = that × ((height +0x14 + 3) / 4); with +0x1c set, counts in +0x20 the calls to FUN_0060b2b0 before it returns 0 (frontier-ring.md)
 0060b530	dcc_frame_bounds	ECX header, EAX frames (0x2c bytes, count header +0xc), EDI out, stack value: out = header, frames, min x, min y, width, height, the stack value, the count; x spans ... (frontier-ring.md)
@@ -2369,6 +2388,7 @@ address	name	evidence
 0060cdb0	tile_hash_alloc	FindTiles.cpp: allocates (line 0x2a; asserts 0x2b) and zeroes 0x200 bytes, the 128 buckets (frontier-ring.md)
 0060cea0	tile_hash_note	FindTiles.cpp; ESI record, EDI value: unless the value is on ESI +0xc's list (next +4), a new node (line 0x6e; asserts 0x6f) holding it goes in front (frontier-ring.md)
 0060cf00	tile_hash_add	FindTiles.cpp; EDI tile, EBX list head: pushes a 0x14-byte node (line 0x82; asserts 0x83) of the tile's +0x18, +0x1c, +0x14, a second node (line 0x8e; asserts 0x8f) ... (frontier-ring.md)
+0060dc70	stpl_string_dup_low	thiscall: SStrDup (0x414310) of the stack word stored at *this, this returned; same body as FUN_0060dd00, no xref
 0060dcb0	stpl_string_assign	frees the old (stpl.h 0x5e9), FUN_00414310 (SStrDup) the new
 0060dd00	stpl_string_dup	FUN_00414310 into *this
 0060dd20	stpl_string_equal	FUN_00413590(a, b, 0x7fffffff) == 0
@@ -2413,6 +2433,12 @@ address	name	evidence
 0060e9e0	stpl_list_init_6	copy of FUN_0060e9b0
 0060eaa0	stpl_table_next	+0xc, or *(+4 + offset + 4); 0 when <= 0
 0060eae0	ignorelist_node_cleanup_2	copy of FUN_0060ea10
+0060ec00	stpl_table_next_2	copy of FUN_0060eaa0 (stpl_table_next), the same 56 bytes: fastcall (ECX a list header, one stack word an offset, ret 4): a non-zero offset reads the dword at *(+0x4 + offset + 0x4), a zero offset reads +0xc; that dword comes back when it is positive and 0 when it is at most 0 signed, ECX leaving the mask (unnamed-frontier.md)
+0060ec80	stpl_list_offset_set	Fastcall (ECX list, one stack word offset, ret 4): when the offset already equals +0 the header is left alone; otherwise FUN_0060e820 (stpl_list_unlink_all) runs and +0 takes the offset, +4 its own address and +8 the complement of that. Same 37 bytes as FUN_0060ef30 but that CALL targets 0x60ecb0 (h-lists.md)
+0060ed00	stpl_list_init_7	39 bytes, no callee: fastcall (ECX a list header, one stack word a pointer to the offset, ret 4): +0 the offset read through that pointer, +4 its own address, +8 the complement of that address; the two zero stores are dead (unnamed-frontier.md)
+0060f070	stpl_list_init_8	39 bytes, no callee, the same 39 bytes as FUN_0060ed00 (stpl_list_init_7) and FUN_0060e9b0 (stpl_list_init_5): fastcall (ECX a list header, one stack word a pointer to the offset, ret 4): +0 the offset read through that pointer, +4 its own address, +8 the complement of that address (unnamed-frontier.md)
+0060f160	stpl_node_delete_flagged	ECX pointer, flags in the one stack word (ret 4): FUN_0060eae0 (ignorelist_node_cleanup_2) runs on it, then a set bit 0 with a non-null pointer hands it, the string at 0x6cc824, -1 and 0 to FUN_00412650; the pointer returns in EAX
+0060f500	stpl_object_clear_54	PUSH 0; ADD ECX,0x54; CALL 0x60ee60; RET. The callee reads and cleans the word (RET 4 at 0x60eeeb), so this bare RET cleans none. Slot 15 of the table at 0x6e62c8 that stpl_list_ctor_a installs; no call site (unnamed-frontier.md)
 0060f590	stpl_hash_find	bucket +0x1c, hash +0 then FUN_00413590 on +0x14
 0060f610	stpl_bucket_array_free	"TSExplicitList<StringEntry>" free
 0060f690	stpl_list_free	FUN_0060ecb0, then the terminator unlinked
@@ -2420,8 +2446,23 @@ address	name	evidence
 0060f720	stpl_bucket_array_resize	"TSExplicitList<MappingEntry>", realloc else alloc replacement and clear/unlink old lists (h-hasharrays.md)
 0060f870	ignorelist_mapping_get	FUN_0060f510, copies +0x18 out
 0060f8b0	ignorelist_find	FUN_00413ce0 hash, FUN_0060f590
+0060f930	stpl_bucket_array_free_thunk	Five bytes, one JMP 0x60f610 (stpl_bucket_array_free) and nothing else; the jump forwards the call and cleans no word. XrefsTo lists the unwind entry at 0x6ca321 and no call site (unnamed-frontier.md)
+0060ffa0	string_entry_node_delete	Stack word node (ret 4): the stpl cleanup FUN_0060eae0 on it (result dropped), then SMemFree (FUN_00412650) with the node, the tag 0x74364c (".?AUStringEntryNode@@"), -2 and 0; the free's result is returned (unnamed-frontier.md)
+0060ffd0	stpl_buckets_delete_flagged	ECX pointer, flags in the one stack word (ret 4): FUN_0060f610 (stpl_bucket_array_free) runs on it, then a set bit 0 with a non-null pointer hands it, the string at 0x6cc824, -1 and 0 to FUN_00412650; the pointer returns in EAX
+00610020	stpl_object_clear	ECX object: FUN_0060eb70 with the stack word 1, the dwords at +0x10 and +0x24 zeroed, FUN_0060f610 (stpl_bucket_array_free) run on the sub-object at +0x14 and its three leading dwords zeroed; one data reference at 0x6e62c0 and no call (unnamed-frontier.md)
+00610050	stpl_delete_flagged	ECX pointer, flags in the one stack word (ret 4): FUN_0060fd90 runs on the pointer, then FUN_00412650 takes the pointer, the string at 0x6cc824 which reads delete, -1 and 0 when flags bit 0 is set and the pointer is not null; the pointer comes back in EAX (unnamed-frontier.md)
+00610080	stpl_records_free_thunk	Five bytes, JMP 0x0060f950 and nothing else: the record-array unlinker takes ECX and ends on a bare RET, so it cleans no stack word (unnamed-frontier.md)
+00610090	stpl_list_grow_thunk	Nine bytes, PUSH EBP / MOV EBP,ESP / POP EBP then JMP 0x0060f9d0: the frame cancels, the list grower takes the object in ECX and the count in the one stack word (ret 4) and XrefsTo lists no call site (unnamed-frontier.md)
 006104a0	stpl_list_ctor_a	(From its calls:) a list object (FUN_0060f9d0), emptied (d2d_stpl_list_unlink_all). Only caller d2d_ignorelist_ctor (unnamed-frontier.md)
+00610550	stpl_list_dtor	ECX object, no stack word (bare RET): an SEH frame opens, [this] takes the vtable 0x6e62c8, FUN_0060ee60 runs on the object with the stack word 1, FUN_0060f950 on this+0x14, FUN_0060ecb0 on this+4, the list node at this+8 is unlinked (unnamed-frontier.md)
 00610610	block_zero_and_store	Fastcall (ECX object, one stack dword, ret 4): zeroes dwords +0x4..+0x14, stores the stack value at +0x18, returns the object pointer. No caller found (measured 2026-12-05)
+00610630	um_entry_node_ctor	ECX this and three stack words (ret 0xc): FUN_00413020 (storm_mem_alloc) takes the size w1+0x1c, the string at 0x74362c which reads .?AUmMappingEntryPointNode, -2 and w2|8; the six dwords at +0x4..+0x18 are zeroed on a non-null answer; FUN_0060e890 (stpl_list_link_node_2) links it when w0 is not 0 (unnamed-frontier.md)
+006106d0	um_entry_node_link	three stack words w0, w1, w2 (ret 0xc): FUN_00413020 (storm_mem_alloc) takes the size w1+0x1c, the string at 0x74362c which reads .?AUmMappingEntryPointNode, -2 and w2|8; the six dwords at +0x4..+0x18 are zeroed on a non-null answer; the link [w0]+answer is unlinked and w0+4 is linked in its place, the answer stored in [w0+8] (unnamed-frontier.md)
+00610780	stpl_records_delete_flagged	ECX pointer, flags in the one stack word (ret 4): FUN_0060f950 (the record-array unlinker) runs on the pointer, then FUN_00412650 takes the pointer, the string at 0x6cc824 which reads delete, -1 and 0 when flags bit 0 is set and the pointer is not null; the pointer comes back in EAX (unnamed-frontier.md)
+006107b0	stpl_records_head_clear	ECX object, no stack word: FUN_0060f950 (the record-array unlinker) runs on the object, then the dwords at +0x0, +0x4 and +0x8 are zeroed and EAX comes back 0 on a bare RET; XrefsTo lists no reference (unnamed-frontier.md)
+006107d0	stpl_object_clear_b	ECX object, no stack word: FUN_0060ee60 runs on the object with the stack word 1 (it takes and cleans that word), then the dwords at +0x10 and +0x24 are zeroed, FUN_0060f950 (the record-array unlinker) runs on the sub-object at +0x14, its three leading dwords are zeroed and ESI comes back object+0x14 (unnamed-frontier.md)
+00610800	stpl_delete_flagged_b	ECX pointer, flags in the one stack word (ret 4): FUN_00610550 runs on the pointer (bare RET, it cleans no word), then FUN_00412650 takes the pointer, the string at 0x6cc824 which reads delete, -1 and 0 when flags bit 0 is set and the pointer is not null; the pointer comes back in EAX (unnamed-frontier.md)
+00610830	stpl_list_grow_thunk_b	Nine bytes, PUSH EBP / MOV EBP,ESP / POP EBP then JMP 0x006100b0: the frame cancels, the sibling list grower takes the object in ECX and the count in the one stack word (ret 4) and XrefsTo lists no reference (unnamed-frontier.md)
 00610b30	stpl_list_ctor_b	(From its calls:) FUN_0060ecb0, FUN_006100b0. Only caller d2d_ignorelist_ctor (unnamed-frontier.md)
 00610be0	stpl_hash_insert	FUN_00610840 grow check, virtual +4 node, linked last, +0 hash, +0x14 key
 00610ca0	stpl_hash_grow_check	mask <= 0x3fe; chain count at +0x10 (-3); > 0xd -> FUN_006108d0
@@ -2432,6 +2473,8 @@ address	name	evidence
 00610f90	ignorelist_add_name	FUN_00610d60, file line '!' + name
 00611200	ignorelist_ctor	sets IgnoreList::vftable, reads "Persistent Ignore" (chat-ignorelist.md)
 00611560	ignorelist_get	lazy IgnoreList getter: DAT_0096bc20, SMemAlloc(0x188, Chat/Ignorelist.cpp, 0x48) (chat-ignorelist.md)
+006115f0	stub_6115f0	One byte, RET: returns with the registers and the stack as it found them. Only caller FUN_0044b400 (unnamed-frontier.md)
+00611620	clear_then_dispatch_96bc28	ECX pointer, EDX pointer, one stack word (ret 4): the byte EDX points at is zeroed, then the callback read at 0x96bc28 is called with ECX, EDX and the stack word when that pointer is not null; POP ESI at 0x611638 reads back the saved ESI only if the callback popped its three words (unnamed-frontier.md)
 00611760	code4_pad_a	Copies a code of up to 4 characters into EAX, padding with spaces. Only caller FUN_006119f0 (unnamed-frontier.md)
 006117d0	table_96bcac_get	The dword 0x96bcac[n] below the count 0x96bcb4, else 0. Callers FUN_00664860, FUN_00664930 (unnamed-frontier.md)
 006118b0	datatbls_append_buffer	ECX &buffer, EDX &size, stack &capacity, source, n: grows by 0x400 (realloc FUN_0040b4b0, line 0x292) while size + n >= capacity, 0 at 0x7fffffff; copies, returns the old size; verified by datatbls_finish.py
@@ -2464,6 +2507,7 @@ address	name	evidence
 0061a1b0	room_level_id	stdcall (room): 0 for null, else FUN_0066bab0 of room +0x10 (*(*(r + 0x58) + 0x1d0), the level id) (drops.md "A room's level id")
 0061ad30	room_area_cell	stack room1/x/y: FUN_0066ceb0 with ECX room1 +0x10, EDX x, stack y; propagates EAX (cited-core.md)
 0061b530	call_61b4f0	FUN_0061b4f0(). Callers FUN_0061b6f0 and one more (unnamed-frontier.md)
+0061b540	call_61b4f0_b	The same seven bytes as FUN_0061b530: MOV EAX,ECX then JMP 0x0061b4f0, no frame at all, and the target takes no stack word (bare RET at 0x61b52c). Reached through the hook table slot 0x744398 and a computed call in d2d_room_tile_ref_dec (unnamed-frontier.md)
 0061b640	room_tile_ref_inc_if_zero	(rooms, level, …, room): the room entry (FUN_00642bb0, FUN_00642c30; a room from another level counts as none); an entry with count +0xe 0 gets FUN_0061b490. Only caller FUN_0061a070 (unnamed-frontier.md)
 0061b690	room_tile_ref_dec	As room_tile_ref_inc_if_zero: a nonzero count drops by one, then the hook 0x744398 and FUN_0061b5b0. Only caller FUN_0061a0c0 (unnamed-frontier.md)
 0061b7b0	room_entry_or_default	FUN_00642c30(arg, 0, 0), else FUN_0061b730(). Only caller FUN_0061a140 (unnamed-frontier.md)
@@ -2476,6 +2520,11 @@ address	name	evidence
 0061bdf0	light_step_set	EAX light record: by its kind (+0) and whether +0x30, the step from the table 0x7443f0 or 0x744480 (12 bytes a kind): +4 the rate, +8 = +0x28 × the factor. Callers FUN_0061c240, FUN_0061c450 (unnamed-frontier.md)
 0061bec0	env_free	Frees an environment block (Env.cpp, line 0x13f). Only caller FUN_0061afd0 (unnamed-frontier.md)
 0061c040	env_step_change_flag	Ret 8: pointer whose +4 FUN_0061aa60 dereferences into the record plus an unused index; runs the step FUN_0061bee0 then answers 1 when signed([8])/[0x28] minus [0x34] exceeds 0x10 in absolute value (stores the quotient) or the step moved [0]/[1], else 0. Caller FUN_0052d7b0 walks five pointers at +0xbc with indices 0..4
+0061c160	field_14_through_field_4	One stack word moves into ECX at 0x61c163, FUN_0061aa60 answers [ECX+4] on a bare RET, then [EAX+0x14] of that answer comes back in EAX and a null answer comes back as 0; both paths RET 4 (unnamed-frontier.md)
+0061c180	env_phase_step	Two stack words: the game pointer and a room. FUN_0061aa60 answers the environment (lighting.md), the phase at +0 moves on and wraps at 6, the table the eclipse at +0x30 picks (0x7443f0 or 0x744480, 12 bytes a phase) gives the type into +4 and the start degree times the scale at +0x28 into +8, then room_level_id, level_act_index, the intensity and the colour run on the room and level 120 keeps the ambient 245,240,255. No caller listed (unnamed-frontier.md)
+0061c360	record_float_triple_store	Five stack words: a record and four output pointers. The record goes into ECX, FUN_0061aa60 answers [ECX+4] on a bare RET, then FLD/FSTP copies [+0x1c], [+0x20] and [+0x24] of that answer into the first, second and third pointer and a zero dword into the fourth. No caller listed (unnamed-frontier.md)
+0061c390	field_28_through_field_4	One stack word moves into ECX at 0x61c393, FUN_0061aa60 runs on it and answers [ECX+4] on a bare RET, then [EAX+0x28] of that answer is returned; no test on the answer. No caller listed (unnamed-frontier.md)
+0061c3b0	env_scale_step	The same two stack words as env_phase_step. The counter at +0x2c moves on and wraps at 3, the dword at 0x7443e4 + 4 * counter becomes the scale at +0x28, then the phase at +0 (left alone) picks the table (0x7443f0 or 0x744480 by the eclipse at +0x30) whose type goes into +4 and whose start degree times the new scale goes into +8. Then room_level_id, level_act_index, the intensity and the colour on the room, and level 120 keeps the ambient 245,240,255. No caller listed (unnamed-frontier.md)
 0061c540	levels_txt_load	Loads Levels.txt (5669 bytes of column list: LevelName, LevelWarp, EntryFile, MonLvl1..3(Ex), MonDen, MonUMin/Max, NumMon, objects, warps…). Only caller the table load FUN_00619300 (unnamed-frontier.md)
 0061dc60	table_c58_free	Frees the data table at +0xc58, +0xc5c = 0. Only caller d2d_tables_unload_all (unnamed-frontier.md)
 0061dd00	portal_level_array	LvlTbls.cpp: count at 0x96c9f8, pointer 0x96c9f4 (alloc line 0x16c), LevelDefs Portal at +0x8c; verified by lvl_small.py
@@ -2594,6 +2643,7 @@ address	name	evidence
 00623990	skill_weapon	Skills +0x168 picks the hand; FUN_0062a4e0
 00623c80	dual_wield_mode_update	stack unit/skill: for dual wield, selects the skill hand and calls FUN_00627910 in primary/secondary order for eligible equipped weapons (cited-core.md)
 00624390	set_mode_rate	FrameDelta; without Sync delta - delta/16 + rand(delta/8) at 0x624558
+006248b0	call_624780_word_shuffle	Nine stack words, bare RET: six are pushed for FUN_00624780 (the reporter log_line_locked at 006248e0 also calls) as words 0-4 and 6, word 5 stays in EBX, word 7 goes to ECX and word 8 is passed by address. verified call_624780_word_shuffle.py
 006248e0	log_line_locked	cdecl (a, b, c, d, file, line, format): with 0x96ca48 set, FUN_00624780 between EnterCriticalSection / LeaveCriticalSection on 0x96ca30; FUN_00580a70 calls it (1, 2, 4, 4, ".\PLAYER\PlrModes.cpp", 0x83a, "StartModeID: Bad Target") (stubs.md, tools/emu/profile_dump.py)
 00624bd0	stat_list_insert_index	EAX stat list, EDI key: binary search of the 8-byte entries (count +4 word): the insert point, -1 if present. Only caller FUN_00624c80 (unnamed-frontier.md)
 00624c10	stat_list_find_index	The same search: the index of the key, else the first larger (or -1 past the end). Only caller FUN_00626110 (unnamed-frontier.md)
@@ -2609,13 +2659,17 @@ address	name	evidence
 006269f0	stat_list_detach	unlinks the list from its parent, pushes its values up negated, then calls the removal callback +0x38
 00627150	stat_list_set	(list, stat, value, layer): FUN_006270b0 when list is non-null, else nothing; skills.md "Stat-list helpers and skill starts"
 00627220	stat_set_if_unit	FUN_00627170(…) for a non-null unit. Callers FUN_0056bec0, FUN_0065c940 and one more (unnamed-frontier.md)
+00627250	set_stat_thunk	Nine-byte tail jump onto FUN_006270b0 (SetStat, stats.md): the four stack words pass through untouched and the callee's RET 0x10 cleans them, the answer is EAX. verified set_stat_thunk.py
+006272a0	add_stat_thunk	Nine-byte tail jump onto FUN_00627030, the stat-list add: the four stack words pass through untouched and the callee's RET 0x10 cleans them, the answer is EAX. verified add_stat_thunk.py
 006272e0	stat_lists_expire_flag4	For a stat block with bit 2: each list flagged 4 has its state cleared (d2d_unit_set_state_checked) and, unless bit 31, is freed (FUN_00626c00); the bit cleared. Callers FUN_004aff60, FUN_00624690 (unnamed-frontier.md)
 00627410	stat_block_clear_100	The stat block's bit 0x100 cleared; with bit 31, its 0x80 sublist through FUN_00627340. Only caller FUN_00553220 (unnamed-frontier.md)
 006274f0	stats_apply_list	(unit, list): for each 8-byte entry of the list's +0x24 (count word +0x28), FUN_00627030(unit, word +2, dword +4, word +0) (frontier-ring.md)
 00627540	stat_lists_drop_unstated	A unit's stat block (+0x5c) with flag bit 31: walks its lists from +0x3c (next +0x2c); a list not of kind 4 (+8), without flags 0x181 and whose state (+0x14) the unit ... (frontier-ring.md)
 006276c0	socket_stats_merge	(From its calls:) merges a stat list into another (FUN_00625150, FUN_00626200). Only caller d2d_rules_takes_socket (unnamed-frontier.md)
 00627810	stat_add_signed	FUN_006270b0(a, b, c, 0). Only caller d2d_town_flash (unnamed-frontier.md)
+00627830	unit_stat_total_if_queued	Two stack words, a unit and a stat, RET 0x8: 0 unless the stat list at unit +0x5c is there and its flags +0x10 carry bit 31, else FUN_00626200(list, stat << 16) (char-panel.md:593). verified unit_stat_total_if_queued.py
 00627af0	skill_desc_valid	Fastcall skill: 1 when its Skills.txt row (data tables +0xb98, 0x23c bytes, count +0xba0) is non-null and the row's SkillDesc word +0x194 is in [0, +0xb94) (as char-panel.md reads it), else 0. Only caller FUN_0062cbe0 (unnamed-frontier.md)
+00627b70	seed_pick_in_range	Fastcall low ECX, high EDX, stack an unused word and a holder: a null holder answers 0; low >= high answers low; else seed_rand_below draws over *holder +0x20 for high - low + 1 and the answer is the draw plus low (unnamed-frontier.md)
 00627c20	stat_calc_eval	Runs the calc bytes at data tables +0x98 + offset (d2d_skills_eval_calc, callbacks 0x627b40, 0x74463c) with two arguments; 0 past the end. 5 callers, among them the potion rate d2d_rules_potion_rate (unnamed-frontier.md)
 00627c90	item_data_alloc	0x74 bytes (Items.cpp 0xd2, 0xd5)
 00627d00	item_data_free	Items.cpp 0x10a
@@ -2750,6 +2804,7 @@ address	name	evidence
 0063a2f0	word_bitmap_bit_unchecked	Unguarded sibling of word_bitmap_bit_get at [data tables] + 0xd4: word i>>5 masked by 0x6ce268[i&31]; no range check, negatives read below the base. Leaf measured 2026-12-05.
 0063a360	state_set_test_a	d2d_state_words_intersect with a fixed set. Only caller FUN_005d6410 (unnamed-frontier.md)
 0063a4a0	state_flag_test	(unit, state): the state's bit in data tables +0x100, or +0x104 for a monster; 0 out of range. 7 callers, ported: FUN_0056e900, FUN_0057ac50, FUN_0057af80 (unnamed-frontier.md)
+0063a530	state_set_test_114	28 bytes: the set at data tables +0x114 into EBX, the unit word into EAX, FUN_0063a130 (state_words_intersect), RET 0x4. Same shape as FUN_0063a550 (+0x118) and state_set_test_b (+0x11c). verified state_set_test_114.py
 0063a570	state_set_test_b	d2d_state_words_intersect with one of the state sets (0x63a570..0x63a670 are nine such tests). Callers the hireling and character panels FUN_0048a990, FUN_004a7d00 (unnamed-frontier.md)
 0063a590	state_set_test_c	As state_set_test_b (unnamed-frontier.md)
 0063a5b0	state_set_test_d	As state_set_test_b (unnamed-frontier.md)
@@ -2812,6 +2867,8 @@ address	name	evidence
 0063e370	inv_trade_fits	two scratch inventories, FUN_0063e2e0 for each row; caller PlrTrade.cpp FUN_00567c70
 0063e490	inv_slot_item_by_mode	(inventory 0x1020304, …, slot under 0xd): for an empty out and a slot entry (FUN_0063add0(0x74479c)): slot 4 or 5 with node kind 2 gives the hand's item. 11 callers, ported: FUN_00560cd0, FUN_00560f00, FUN_005616a0 (unnamed-frontier.md)
 0063e510	unit_worn_look	(unit, codes, tints): walks the worn items (unit type 4, mode 1) and fills two 16-byte per-layer arrays; tint = FUN_0062c100 + 1, 0xff for none (items.md)
+0063e780	byte_at_7455c0	One stack word, RET 0x4: MOVZX takes its low byte as an index 0..255 and the byte at 0x7455c0 + index is the answer. Sibling FUN_0063e7a0 reads 0x745600 (the 8-way step table) and FUN_0063e7c0 reads 0x745640. verified byte_at_7455c0.py
+0063e7c0	byte_at_745640	One stack word, RET 0x4: MOVZX takes its low byte as an index 0..255 and the byte at 0x745640 + index is the answer. Same 17 bytes as FUN_0063e780 (0x7455c0) and FUN_0063e7a0 (0x745600). verified byte_at_745640.py
 0063e860	unit_is_town_or_owned	(unit in ECX): type 1 whose MonStats row +0xd has npc (1) or inTown (4), else unit +0xc4 bit 31 (a player's pet) (collision.md "Building a path")
 0063e8d0	monster_base_is_78	(unit, flag), RET 8: a monster's MonStats base id (row +2; other units −1) compared with 78 when MonStats has more than 78 rows, else with −1; 1 when equal and the ... (frontier-ring.md)
 0063e940	monster_is_demon	unit type 1, class in range, MonStats record (0x1a8 each) byte +0xd & 0x20 (missiles.md "Monster class test: demon")
@@ -2935,6 +2992,8 @@ address	name	evidence
 0064a7f0	missile_data_pair_get	Three stack pointers (ret 0xc): null record, type != 3 or null data at +0x14 give (0, -1) in the two outputs; otherwise the dwords at data +0x20/+0x24. Read-side mirror of missile_set_data_20_pair. Leaf measured 2026-12-05.
 0064a850	stat_chance_rolls	ESI unit: rolls stat 0x151 (% on its seed +0x20), else stat 0x8d's chance, then (with a target) FUN_00645830's chance, each rand % 100 < the value. Only caller FUN_0064b860 (unnamed-frontier.md)
 0064aba0	stat_scaled_value	(From its calls:) a stat scaled by d2d_rules_mul_div. Only caller FUN_0064b860 (unnamed-frontier.md)
+0064b720	seed_pick_in_range_direct	Fastcall low ECX, high EDX, stack an unused word and the block: a null block answers 0; low >= high answers low with ECX still the low end; else seed_rand_below draws over block +0x20 for high - low + 1 and the answer is the draw plus low. The LEA sits below the JL, where FUN_00627b70 loads its block above it (unnamed-frontier.md)
+0064b760	record_skill_level_then_row	Fastcall ECX kept in EBX, EDX kept in a frame slot, stack an unused word and a holder whose +4 is a record: a null holder answers 0; else FUN_006439f0 on the record with EBX, and when that answers non-zero skill_level on the record with the entry and 1 gives EDI; FUN_00646460 then runs on the kept EDX, the record and the four words record, kept EDX, EBX, EDI, and the function answers what it answered (unnamed-frontier.md)
 0064c160	list_1c_clear_and_detach	One stack pointer (ret 4): the already-traced FUN_00619f90 gives arg + 0x1c, then walks that list (head at +0x1c, next at +0xe0); per node clears bit 13 of the dword at +0xc4 (AND 0xffffdfff) and zeroes its link; finally the head itself is set to 0. Sole caller FUN_0053b000 (network.md). Measured 2026-12-05.
 0064c1b0	path_free_part	(163 bytes, asserts.) Only caller FUN_0064c370 (unnamed-frontier.md)
 0064c260	room_has_unit	(room, unit), RET 8: asserts the unit (line 0x154); 0 for no room; else 1 when the unit is on the room's list (FUN_00619f60, next +0xe8) (frontier-ring.md)
@@ -2952,7 +3011,9 @@ address	name	evidence
 0064ea00	grid_set_shape_bits	(room, x, y, shape, bits): shape 1 point (FUN_0064ddb0), 2 plus (FUN_0064dc80), 3 box (FUN_0064d060) (collision.md "The stamp family")
 0064ea90	grid_set_pattern_bits	(room, x, y, pattern, bits): 1 / 3 plus then, if bits != 0, point 0x1000 / 0x2000; 2 / 4 3x3 square then plus; 5 plus only (collision.md "The stamp family")
 0064eba0	grid_clear_shape_bits	(room, x, y, shape, bits): the clear twin of FUN_0064ea00; shape 1 FUN_0064db70, 2 FUN_0064da40, 3 FUN_0064dbc0 (collision.md "The stamp family")
+0064ee20	clear_test_then_restamp_pattern	pattern clear (FUN_0064ec10), then unit_blocked_at (FUN_0064d910) at a second subtile, then the pattern set (FUN_0064ea90) at the first again; answers the blocked test (tools/emu/clear_test_then_restamp_pattern.py)
 0064eed0	grid_stamp_pair_relay	Five stack slots plus ECX/EDX (ret 0x18): with ECX != 0 it calls grid_clear_shape_bits forwarding (ECX, EDX, slot1, slot5, slot6); then always grid_set_shape_bits with the last five slots in order; returns the set result's high word only (low word zeroed). Caller FUN_00650aa0 (network.md). Measured 2026-12-05.
+0064ef10	unit_coll_move_or_restore	with a unit: lift its pattern off its own subtile (FUN_0064ec10), test the target subtile with unit_blocked_at (FUN_0064d910), then stamp at the target when free or put the pattern back on the unit when blocked (FUN_0064ea90); answers the test (tools/emu/unit_coll_move_or_restore.py)
 0064efa0	unit_coll_move	A non-null unit: FUN_0064ec10(unit, a, b, mask, pattern), then d2d_grid_set_pattern_bits at the new spot. 3 callers, among them FUN_0064ff90 (unnamed-frontier.md)
 0064efe0	class_token_reset_to_hth	Leaf thiscall (one stack dword, ret 4): ECX is the unit and the stack dword a mode; with mode 11 and a class token at +0 outside the six composit tokens {1hs , 1ht , 1js , 1jt , 1ss , 1st } it stores "hth " (0x20687468, compcode.md); other modes write nothing. Measured 2026-12-05.
 0064f020	weapon_class_from_token	One stack dword (ret 4): linear search of the thirteen entries at the fixed table 0x6eb748 (key +0, value +4, stop at index 13) for the token argument; returns the matching weapon-class id (rows dumped from the stock image: "bow "->1 ... "ht2 "->13) or 0 on no match. Eleven calls from FUN_0064f060, the resolver compcode.md documents. Measured 2026-12-05.
@@ -3028,6 +3089,7 @@ address	name	evidence
 0065c130	inventory_free	Frees the inventory table. Only caller d2d_tables_unload_all (unnamed-frontier.md)
 0065c180	inventory_rect	(page, resolution, out): row page + res × 16 (0xf0 bytes)'s first rectangle; asserts (lines 0x7f, 0x8c). Only caller FUN_004835b0 (unnamed-frontier.md)
 0065c270	inventory_box_rect	As inventory_rect for box n (five dwords at +(n × 5 + 10) × 4). Only caller FUN_004835b0 (unnamed-frontier.md)
+0065c300	scaled_index_plus_base	(index in EAX) * 16 + the one stack word; a 16-byte record walk (tools/emu/scaled_index_plus_base.py)
 0065c730	stat_param_rec	By a kind in ESI: 0 FUN_0065c660, 1 the 16-byte entry n (under 12) + 0xc, 2 and 5 FUN_0065c6d0, 3, 4, 6, 7 the record itself; others assert. Only caller FUN_0065fec0 (unnamed-frontier.md)
 0065c7a0	param_split_9_5	A packed param: low 9 bits and the next 5. Only caller FUN_0062cbe0 (unnamed-frontier.md)
 0065c7d0	param_split_9_5_8_8	9, 5, 8 and 8 bits (from bits 0, 9, 14, 22). Only caller FUN_0062cbe0 (unnamed-frontier.md)
@@ -3035,15 +3097,27 @@ address	name	evidence
 0065cb10	param_split_9_5_7	9, 5 and 7 bits. Only caller FUN_0062cbe0 (unnamed-frontier.md)
 0065cb60	param_split_class_tab	The low 5 bits as (/ 3, % 3), the next 5 bits. Only caller FUN_0062cbe0 (unnamed-frontier.md)
 0065cbf0	stat_param_check	(176 bytes, asserts.) 14 callers, ported: FUN_0065ea50, FUN_0065f6a0, FUN_0065f870 (unnamed-frontier.md)
+0065f960	mod_min_damage_stat	Slot 15 of the func table at 0x7462f8 (drops.md): a stat whose low word is 0x15 goes to FUN_0065ecf0 with nine words, another stat to FUN_0065ea50 with seven; a null arg1 answers 0 (unnamed-frontier.md)
+0065f9d0	mod_max_damage_stat	Slot 16 of the func table at 0x7462f8 (drops.md): a stat whose low word is 0x16 goes to FUN_0065ee80 with nine words, another stat to FUN_0065ea50 with seven; the value comes from arg1 + 0xc; a null arg1 answers 0 (unnamed-frontier.md)
+0065fa40	mod_param_damage_stat	Slot 17 of the func table at 0x7462f8 (drops.md): the param at arg1 + 4 is the value, a 0 param draws one through FUN_0065e9e0 and a draw of 0 answers 0; stat low word 0x16 goes to FUN_0065ee80, another stat to FUN_0065ea50 (unnamed-frontier.md)
+0065fae0	stat_98_add_guarded	A word of 4 at arg0 and a non-null arg1, past the ItemStatCost row for stat 0x98: FUN_0065cbf0 on (arg0, arg6) then FUN_00627030 with 0x98, 1 and 0; answers 1. verified stat_98_add_guarded.py
+0065fb50	mod_drawn_stat_store	Slot 21 of the func table at 0x7462f8 (drops.md): a null arg1 answers 0, else the draw of FUN_0065e9e0 on arg0 takes the value slot of the stat store with seven words. verified mod_drawn_stat_store.py
+0065fba0	mod_drawn_sign_param_store	no xrefs, same shape as FUN_0065fb50 but the store takes the draw at word 4 and a sign-extended arg4 at word 5. verified mod_drawn_sign_param_store.py (unnamed-frontier.md)
+0065fbf0	mod_drawn_word_param_store	slot 22 of the func table at 0x7462f8 (drops.md, xref 0x746350): the draw of FUN_0065e9e0 on arg0 takes the value slot of the stat store with seven words, the fifth read zero-extended out of arg1 + 4; a null arg1 answers 0. verified mod_drawn_word_param_store.py (unnamed-frontier.md)
+0065fc40	mod_drawn_dword_param_store	slot 12 of the func table at 0x7462f8 (drops.md, xref 0x746328): the draw of FUN_0065e9e0 on arg0 takes the value slot of the stat store with seven words, the sixth read out of arg1 + 4; a null arg1 answers 0. verified mod_drawn_dword_param_store.py (unnamed-frontier.md)
+0065fd20	mod_type4_triple_check	slot 23 of the func table at 0x7462f8 (drops.md, xref 0x746354): answers 1 only when arg1 and arg0 are nonzero, the dword at arg0 is 4, the call at 0x62a8d0 answers 0 and the call at 0x629930 answers nonzero; the call at 0x65e4d0 runs last. verified mod_type4_triple_check.py (unnamed-frontier.md)
 00660290	belts_txt_load	Loads belts.txt (numboxes, box1..16 left / right / top / bottom). Only caller FUN_00619300 (unnamed-frontier.md)
 00660c60	belts_free	Frees the belts table. Only caller d2d_tables_unload_all (unnamed-frontier.md)
 00660d10	belt_box_rect	(belt, resolution, out, box): row belt + res × 7 (0x108 bytes)'s box n rectangle; asserts (lines 0x79, 0x7a, 0x8f). 4 callers, among them d2d_belt_key_labels (unnamed-frontier.md)
+006611c0	deref_first_dword	no xrefs: answers the dword at arg0 and writes no other register, with no null check. verified deref_first_dword.py (unnamed-frontier.md)
 00661210	set_field_0c	(record, value): +0xc := value (frontier-ring.md)
 00661220	overhead_byte_8	The byte +8 of an overhead record. Callers FUN_004a0b30 and one more (unnamed-frontier.md)
 006617b0	code4_pad	Copies a code (ECX) into 4 bytes at EAX, padding with spaces after its end; longer codes keep 4 (frontier-ring.md)
 006619a0	missiles_calc_column	A Missiles.txt column parser (FUN_00661b20's list, missiles.md), as items_calc_column with the operand callbacks LAB_00661800, FUN_00661880 (the misscalc identifier, ... (frontier-ring.md)
+00661a30	missiles_row_field_clamp	no xrefs and no dword in the image holds it: reads a field of one Missiles.txt record ([0x744304]+0xb64, 0x1a4 each, count +0xb6c) at the offset EDI by a kind code (signed/unsigned byte, word, dword), clamps it signed into [low, high] and writes it back only when it was outside (datatbls.md). verified missiles_row_field_clamp.py (unnamed-frontier.md)
 00663210	missiles_free	MissileTbls.cpp 0x19e; verified by tok_overlay.py
 00663270	missile_velocity	stdcall (missile id, level): Missiles.txt byte +0x9a + byte +0x9b * level / 8 (32-bit multiply, truncating); 0 for a bad id; skills.md; skills_combat_helpers.py
+006634f0	preset_block_from_tables	No xrefs and no dword in the image holds it. thiscall (object, out, mode byte) with RET 0x4: answers 0 when the object or the block is null, the mode byte is above 2 or the block's first dword is above 3, else 1. Seeds {1, 0x29a} then {object, 0x29a}, draws four records with seed_rand_below and copies their fields into the 0x40-byte block at +0x04, +0x08, +0x0c or +0x14 (by the type), +0x10, +0x24, +0x28, +0x2c and +0x30, accumulates two totals into +0x34 and +0x20, sets +0x38 when a tested field is 0, and for a mode byte above 0 folds a 28-byte record at 0x7487b8 in by add or multiply. verified preset_block_from_tables.py (unnamed-frontier.md)
 00663d40	misstream_alloc	8 bytes (MisStream.cpp 0x2e)
 00663d90	misstream_free	MisStream.cpp 0x3b, 0x3c
 00663e00	misstream_touch_walk	FUN_0064d9b0, missile touches, IsBadCodePtr (MisStream.cpp 0x71)
@@ -3084,6 +3158,8 @@ address	name	evidence
 0066ab70	level_rooms_set_8	Fastcall (level, value): every room on its list (+0x4c, next +4) gets +8 = value. Only caller FUN_00619560 (unnamed-frontier.md)
 0066ab90	room_neighbours_flag_a	Fastcall (level, room): the first entry on the level's list (+0x4c, next +4) whose +0x10 record's +0 is the room: each node of its list at +0x14 (next +0x20) loses flag 8 in its +0x14, then each node of its list at +0xc gains it; nothing when the +0x14 list is empty (0x66abab). Only caller FUN_0061ac50 (unnamed-frontier.md)
 0066abe0	room_neighbours_flag_b	As room_neighbours_flag_a with the lists swapped: nothing when the +0xc list is empty. Only caller FUN_0061ac90 (unnamed-frontier.md)
+0066ae30	room_at_rect_centre_offset	no xrefs and no dword in the image holds it: thiscall (level, dx, dy) calls FUN_00642630 at x = w/2 + rect.x + dx - 2 and y = h/2 + rect.y + dy - 2, the halves being C signed division on the level rect at +0x1c..+0x28 (drlg-barracks.md). verified room_at_rect_centre_offset.py (unnamed-frontier.md)
+0066b030	level_pair_link	No xrefs and no dword in the image holds it: thiscall (act, kind) with two stack words and `RET 0x8` walks the two `FUN_0066c040` Vis lists for the other word up to eight times, linking the two levels with `FUN_0066aec0` and bringing up one room of each with `FUN_0061b730` (unnamed-frontier.md)
 0066b9d0	room_rect_contains	fastcall (rect, x, y): rect = {x, y, w, h} ints; true when rx <= x <= rx+w and ry <= y <= ry+h (edges inclusive); callers FUN_0066c3d0, FUN_0066c870, FUN_0066cf60, FUN_0066e4c0
 0066baa0	room_has_waypoint	fastcall (room2): +0x28 & 0x30000; only caller FUN_0066ad80 (the arrival waypoint search)
 0066d750	anim_propagate_frame	frame of the first near room (+0x8 array, +0x2c count) with an animation list (+0x54 tiles, +4) in ECX, 0 if none; written to every animation node (+8) of EDX's near rooms
@@ -3105,6 +3181,7 @@ address	name	evidence
 0067db00	outroom_spawn_preset_if_flagged	grid flags (FUN_0067c570, wild +0x2c) bit 0x400: FUN_006743c0 with preset, direction +1 for level 0x6e else -1; returns 1
 0067f6f0	outdoor_presets_a	FUN_0067f470 with seven preset ids (0x18b, 0x19b, 0x191, 0x192, 0x18f, 0x18e, 0x193), mode 0. Only caller FUN_0067f980 (unnamed-frontier.md)
 0067f740	outdoor_presets_b	0x18b, 0x19b, 0x190, 0x18e (mode 0) and 0x194..0x197 (mode 1). Same caller (unnamed-frontier.md)
+0067f7a0	preset_pair_18c_18d	no xrefs: builds the preset list {0x18c, 0x18d} on its own frame and calls FUN_0067f470 with the count 2 and the every-file flag 0 (drlg.md). verified preset_pair_18c_18d.py (unnamed-frontier.md)
 0067f7d0	outdoor_presets_c	0x19b, 0x18f, 0x18e, 0x193 (mode 0), then 0x18b twice (mode 1). Same caller (unnamed-frontier.md)
 0067f830	outdoor_presets_d	0x19d, 0x198, 0x199, 0x19a (mode 0). Same caller (unnamed-frontier.md)
 0067f870	outdoor_presets_e	0x18b, 0x190, 0x18e, 0x194, 0x195 (mode 0), then 0x19b twice (mode 1). Same caller (unnamed-frontier.md)
@@ -3132,10 +3209,17 @@ address	name	evidence
 006b1a30	throw_hresult	__CxxThrowException(&hr, 0x7020b4); both callers (FUN_006b1b20, FUN_006b2f60, lighting.md) pass 0x80004005 (frontier-ring.md)
 006b1b60	display_mode_matches	(record, flags): when the record's +4, +0xc, +0x10, +0x14, +0x18, +0x1c equal 0x74c028, 0x74c030..0x74c040, the flags get 0x200; returns 1 (frontier-ring.md)
 006bc010	bnet_conn_set_dispatch	cdecl, three stack dwords (ret 0xc), no return: given an object it writes the first argument to +0x168 and the second to +0x16c, and does nothing when the object pointer is null. Sole caller FUN_0044a070 installs the startup dispatch table DAT_0044b1c0 at +0x168 with 0 at +0x16c on the clt->mcp connection it builds (battlenet.md). Measured 2026-12-05.
+006bc120	member_170_call_guarded	Three stack words (ret 0xc): a null first word returns at once; otherwise ECX = first + 0x170, EDX = the second, the third is pushed and FUN_006c2090 runs (Src/D2QSQueue.cpp), its result returned. Caller FUN_00449b70 (unnamed-frontier.md)
 006bc290	set_triple_dwords	cdecl, four stack dwords (ret 0x10), no return: given an object it writes the first argument to +0x118, the second to +0x11c and the third to +0x120, and does nothing when the object pointer is null. XrefsTo found no static caller; the offsets sit in the Battle.net / slot-pool code neighbourhood (slot_pool_reset reads +0x108 and +0x118). Measured 2026-12-05.
+006bc560	object_field_110_call_set	Stack object: FUN_0040e230 on (0x6bc3a0, the object, object+0x128) with ECX = object+8, the answer stored at +0x110, returns 1. No callers (unnamed-frontier.md)
+006bc680	guarded_flag_set	One stack word, a null test over CALL FUN_006bc2c0, RET 0x4; the callee sets two flag dwords under the section at [[ESI+0x110]+0xc]. Only caller FUN_0044a070 (unnamed-frontier.md)
+006bc810	object_field_110_get	the dword at +0x110 of the one stack word, 0 for a null word; RET 0x4, no callee
+006bc860	member_110_call_guarded	Three stack words (object, EDX value, a word): -1 when the object or its +0x110 field is null or the dword at that field is 0, else FUN_006bc030 on the field, EDX and the low half of the word. One caller FUN_006bc8a0 (unnamed-frontier.md)
 006bcac0	slot_pool_reset	Fastcall pool not locked (+0x108): next -1, counts 0, +0x118 = 0x8000, each slot's first word 0. 5 callers, ported: FUN_00472590, FUN_004726f0, FUN_00472c20 (unnamed-frontier.md)
 006bcc10	slot_pool_get	Fastcall (pool, handle): the slot (high word index under +0x100) whose serial matches the low word (0 any); asserts (lines 0xdb, 0xde). Only caller FUN_006bccd0 (unnamed-frontier.md)
 006bccc0	slot_pool_lock_reset	+0x108 = 1, then slot_pool_reset. Only caller FUN_00472320 (unnamed-frontier.md)
+006be2f0	qs_stub_6be2f0	One byte, `RET` then 15 `cc`; the sites at 0x6bfd2f, 0x6bfe58 and 0x6c2e3b push a prefix (the empty string at 0x6cc837), a format and a variable tail, and clear them (tools/emu/qs_stub_6be2f0.py)
+006be300	qs_stub_6be300	One byte, `RET` then 15 `cc`; the nine sites in qs_client_free, FUN_006bf760, qs_add_client, qs_remove_client and qsnt_pump push the channel QSRV at 0x6fc47c, a format and a tail, and clear them (tools/emu/qs_stub_6be300.py)
 006be310	copy_struct_to_globals	cdecl, one struct pointer (ret 4), no return: stores [p+0] at DAT_0074c3e0, [p+0]-1 at DAT_0074c3e4, [p+4] at DAT_0074c3e8, [p+8] at DAT_0074c3ec and [p+c] at DAT_00989c28. FUN_006bf760 later reads this block to size buffers (DAT_0074c3e0 as a count * 4). XrefsTo found no static caller. Measured 2026-12-05.
 006be3c0	qs_flush_queues	every class head/tail cleared, records freed
 006be450	qs_client_count	+0x880
@@ -3255,4 +3339,5 @@ address	name	evidence
 006c99f6	table_shift_xor_hash	fastcall (ECX data, EDX byte count): seeds h at -1 then per byte h = (h >> 8) ^ T[b ^ (h & 0xff)] with the 256-entry dword table at DAT_006fd3e8; returns ~h. A zero count raises the diagnostic/exit idiom (assert line 0x40, the empty string at DAT_006cc837, exit -1). Sole caller FUN_00531e30 stores the result as a checksum at client +0x18c per net-join.md. Measured 2026-12-05.
 006c9a38	str_len	strlen. Callers d2d_units_ds1_units and one more (unnamed-frontier.md)
 006c9a76	decimal_string_to_int	registers ECX string, EDX a stop-pointer out plus one stack argument a value out: converts a NUL-terminated digit string to its value; the byte table at DAT_0074c5c8 indexed by the sign-extended character gates acceptance (bit 1 marks digits '0'..'9', a few high bytes pass via negative indices); acc = acc*10 + sext8(c) - 0x30 with 32-bit wrap; on success the value and the stop offset are stored, a leading non-guard character returns 0 with the value slot untouched. XrefsTo found no static caller. Measured 2026-12-05.
+006c9aff	byte_find_char	fastcall (ECX body, DL byte): the pointer of the last byte equal to DL, 0 when there is none and for DL 0; no xref
 006ca700	log_lock_init	The log lock 0x75e838 and an atexit. Callers FUN_00681c95, FUN_006ca740 (unnamed-frontier.md)
