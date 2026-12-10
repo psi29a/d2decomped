@@ -107,9 +107,9 @@ def check(harness, slot, mode=None):
     want_span = span_expectation(got["pre"], slot, mode)
     if got["returned"] != (want_ret & 0xFFFFFFFF):
         raise CaseFailure(f"slot {slot}: eax=0x{got['returned']:08x} want=0x{want_ret:08x}")
-    for i, (g, w) in enumerate(zip(got["post"], want_span)):
+    for i, (g, w) in enumerate(zip(got["post"], want_span, strict=False)):
         if g != w:
-            where = next(j for j, (a, b) in enumerate(zip(g, w)) if a != b)
+            where = next(j for j, (a, b) in enumerate(zip(g, w, strict=False)) if a != b)
             raise CaseFailure(f"slot {slot}: block {i} differs at byte 0x{where:#x}")
 
 

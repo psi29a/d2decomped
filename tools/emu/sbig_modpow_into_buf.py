@@ -153,7 +153,7 @@ class Rig:
 
     def normalized(self):
         """The raw log with slot addresses and handles resolved to stable tags."""
-        h = dict(zip(self.handles, ("h1", "h2")))
+        h = dict(zip(self.handles, ("h1", "h2"), strict=False))
 
         def tag(value):
             return h.get(value, hex(value))

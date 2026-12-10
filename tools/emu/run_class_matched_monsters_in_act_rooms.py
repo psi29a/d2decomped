@@ -186,7 +186,7 @@ class Rig:
                 "watch": bytes(machine.mu.mem_read(self.watch, WATCH_BYTES)),
                 "esp": machine.mu.reg_read(U.UC_X86_REG_ESP), "ebp": machine.mu.reg_read(U.UC_X86_REG_EBP),
                 "game": game_addr & MASK,
-                "buf_pairs_ok": len(self.build_ptrs) == len(self.run_ptrs) and all(b == r for b, r in zip(self.build_ptrs, self.run_ptrs))}
+                "buf_pairs_ok": len(self.build_ptrs) == len(self.run_ptrs) and all(b == r for b, r in zip(self.build_ptrs, self.run_ptrs, strict=False))}
 
 def act_index(level_id, thresholds):
     """d2d_level_act_index's signed walk: i-1 for the first threshold above level_id, else 0."""
