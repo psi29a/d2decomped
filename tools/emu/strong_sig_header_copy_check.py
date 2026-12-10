@@ -50,8 +50,8 @@ therefore writes the header dword back into the caller's argument slot, which th
 `CMP dword ptr [EBP + 0x8],0x5349474e` at 0x47f976 then reads: the return value is 1
 when those four bytes are `4e 47 49 53` (the `NGIS` id, `MPQ_STRONG_SIGNATURE_ID`)
 and 0 otherwise. `EAX` is 0 or 1 from `SETZ AL`, the callee's answer is dropped by
-`XOR EAX,EAX`; on the short path `ECX` still holds the low bound, on the copy path it
-holds the base, `EDX` the slot address `LEA EDX,[EBP + 0x8]` leaves on the copy path
+`XOR EAX,EAX`; on the short path `ECX` holds `(low + 4) & MASK`, the `ADD ECX,0x4`
+at 0x47f95a having run before the branch, and on the copy path it holds the base, `EDX` the slot address `LEA EDX,[EBP + 0x8]` leaves on the copy path
 and the high bound on the short path. `POP EBP` and `RET 0x4` leave the entry ESP + 8
 and `ESI`, `EBX`, `EDI` and `EBP` come back as they went in.
 
@@ -145,7 +145,7 @@ PAIRS = ((0, 3, MAGIC_BYTES),               # below the test: offset wraps, no c
          (0, 0xFFFFFFFF, MAGIC_BYTES),      # offset 0xfffffffb, the src below the base
          (0xFFFFFFFC, 0xFFFFFFFF, b"\xde\xad\xbe\xef"),   # ADD ECX,0x4 wraps to 0
          (0x1000, 0x1000, MAGIC_BYTES),     # high below low + 4: no copy
-         (0x2000, 0x3FFC, b"\x00\x00\x00\x00"))   # offset 0x1ffc, the last dword of the block
+         (0x2000, 0x4000, b"\x00\x00\x00\x00"))   # offset 0x3ffc, the last dword of the block
 CALL_LIMIT = 100000
 
 
@@ -306,7 +306,7 @@ def model(case, rig_base, count_at, mutation=None):
     flag = 1 if ran and struct.unpack("<I", source)[0] == MAGIC else 0
     if mutation == "flag_is_the_range_test":
         flag = 1 if ran else 0
-    if mutation == "flag_is_one_on_the_fail_path":
+    if mutation == "flag_is_one_on_the_fail_path" and not ran:
         flag = 1
     if mutation == "magic_is_the_reversed_id":
         flag = 1 if ran and struct.unpack("<I", source)[0] == MAGIC_REVERSED else 0
@@ -358,8 +358,8 @@ def model(case, rig_base, count_at, mutation=None):
         "edi": CLOBBER if mutation == "edi_not_kept" else incoming["edi"],
         "ebp": 0 if mutation == "ebp_not_kept" else incoming["ebp"],
         "esp": (ENTRY_ESP + 4 if mutation == "esp_off_by_four" else
-                ENTRY_ESP + 8 - 4 * COPY_STACK if mutation == "callee_does_not_clean"
-                else ESP_AFTER_RET),
+                ENTRY_ESP + 8 - 4 * COPY_STACK
+                if mutation == "callee_does_not_clean" and ran else ESP_AFTER_RET),
     }
 
 
@@ -441,7 +441,7 @@ def main():
     difference = check(exe, args.seed, args.count)
     if difference:
         raise SystemExit(f"FAIL {difference}")
-    print(f"ok: {args.count} cases for FUN_{FUNC:08x} {NAME} ({fixed} of them fixed)")
+    print(f"ok: {max(args.count, fixed)} cases for FUN_{FUNC:08x} {NAME} ({fixed} of them fixed)")
     if args.mutation_check:
         for mutation in MUTATIONS:
             caught = check(exe, args.seed, args.count, mutation)
