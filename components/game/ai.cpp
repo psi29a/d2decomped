@@ -1258,7 +1258,7 @@ void charge_swing(const GameData& game_data, Monster& monster, const Foe& foe, i
     turn_to(monster.unit, subtile(foe.x), subtile(foe.y));
     monster.skill = skill;                        // before set_mode: its length reads the skill's UseAttackRate
     set_mode(game_data, monster, mode, now_ms);
-    monster.struck = false; monster.wandering = false; monster.seq_done = 0; monster.seq_once = false;
+    monster.struck = false; monster.wandering = false; monster.seq_done = 0; monster.seq_once = false; monster.fire_hit_landed = false;
     monster.skill_frame = 0; monster.skill_x = subtile(foe.x); monster.skill_y = subtile(foe.y);
     attack_starts(game_data, monster, mode);
 }
@@ -1362,7 +1362,7 @@ auto ThinkCtx::use(std::string_view mode, int skill) -> void {     // FUN_005dea
     monster.skill = skill;                        // before set_mode: its length reads the skill's UseAttackRate
     monster.skill_sound = skill;
     set_mode(game_data, monster, mode, now_ms);
-    monster.struck = false; monster.wandering = false; monster.seq_done = 0; monster.seq_once = false;
+    monster.struck = false; monster.wandering = false; monster.seq_done = 0; monster.seq_once = false; monster.fire_hit_landed = false;
     monster.skill_frame = 0; monster.skill_x = target_x; monster.skill_y = target_y; monster.at_point = false;
     attack_starts(game_data, monster, mode);
     // srvst 59 (FUN_005d1280, Imp Inferno): its end calc1 frames from the start (the roll on its seed now), state 0xc on.
@@ -3243,7 +3243,8 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
                 auto stats = monster.swing_stats();                                // Weaken, Decrepify, Battle Cry, Taunt, a boss's aura: its damage %
                 // Fire Hit (srvstfunc 42, FUN_005cae40, the Sand Raiders'): the hit
                 // is its S1 damage and S1 elements (FUN_005a4f50 mode 8) at the
-                // skill's to-hit (s1_strike). It ORs in the skill's ResultFlags,
+                // skill's to-hit plus A1's rating until a roll of the swing has
+                // hit, S1's after (s1_strike). It ORs in the skill's ResultFlags,
                 // HitFlags and HitClass (+0x12e / +0x130 / +0x134): all empty in
                 // Fire Hit's row, so none are read.
                 const auto* struck_with = monster.skill >= 0 ? game_data.skills.get(monster.skill) : nullptr;
@@ -3256,8 +3257,9 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
                 // Jab's (do 7, FUN_005db2d0) is mode 8's, S1's; Charge's the mode it swings in.
                 const bool smite = struck_with && struck_with->srvdofunc == d2d::rules::ServerDoFunction::kSmite;
                 const bool jab = struck_with && struck_with->srvdofunc == d2d::rules::ServerDoFunction::kJab;
-                if (jab || (seq && struck_with && struck_with->srvstfunc == d2d::rules::ServerStartFunction::kFireHit)) {
-                    s1_strike(stats, game_data.skills, *struck_with, skill_level(game_data, monster, monster.skill));
+                const bool fire_hit = seq && struck_with && struck_with->srvstfunc == d2d::rules::ServerStartFunction::kFireHit;
+                if (jab || fire_hit) {
+                    s1_strike(stats, game_data.skills, *struck_with, skill_level(game_data, monster, monster.skill), monster.fire_hit_landed);
                 } else if (smite || monster.mode == "A2" || elemental_beast_strike) {
                     if (elemental_beast_strike) {
                         stats.a1_min = stats.s1_min; stats.a1_max = stats.s1_max; stats.to_hit = stats.to_hit_s1;
@@ -3288,6 +3290,8 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
                 const bool charge = struck_with && struck_with->srvdofunc == d2d::rules::ServerDoFunction::kCharge;
                 stats.mana_burn_min = monster.mana_lo; stats.mana_burn_max = monster.mana_hi;
                 const auto taken = d2d::rules::monster_blow(foe.fighter, foe.level, foe.motion(), stats, false, monster.seed, false, charge, false, foe.seed);
+                // A hit (a roll that passed and was not blocked, FUN_0057ec10 bit 0) puts the S1 overlay on for the swing's later rolls (FUN_005cae40, 0x5caf08).
+                if (fire_hit && taken.hit) monster.fire_hit_landed = true;
                 // MonFrenzy's strike (do 109, FUN_005cdf10): a hit puts on its state
                 // (FUN_005d8c70) for ln12 frames, one more charge up to its level.
                 if (struck_with && struck_with->srvdofunc == d2d::rules::ServerDoFunction::kMonFrenzy && taken.hit) {
@@ -4192,12 +4196,14 @@ Missile missile_from(const Missile& from, const GameData::MissileInfo& info, flo
     return out;
 }
 
-// Fire Hit's and Jab's hit (FUN_005cae40, FUN_005db2d0): the swing's S1 damage,
-// to-hit and S1 elements as A1's, plus the skill's to-hit as points (FUN_006449f0
-// into FUN_0057ec10, as skill_strike).
-void s1_strike(d2d::rules::MonStats& stats, const d2d::rules::SkillTables& skill_tables, const d2d::rules::Skill& skill, int lvl) {
+// Fire Hit's and Jab's hit (FUN_005cae40, FUN_005db2d0): the swing's S1 damage
+// and S1 elements as A1's, plus the skill's to-hit as points (FUN_006449f0 into
+// FUN_0057ec10, as skill_strike) on the rating the roll sees: S1's, except a
+// Fire Hit roll before any hit of its swing, which is A1's (ai.hpp).
+void s1_strike(d2d::rules::MonStats& stats, const d2d::rules::SkillTables& skill_tables, const d2d::rules::Skill& skill, int lvl, bool fire_hit_landed) {
     stats.a1_min = stats.s1_min; stats.a1_max = stats.s1_max;
-    stats.to_hit = stats.to_hit_s1 + d2d::rules::skill_tohit(skill_tables, skill, {}, lvl);
+    const bool a1_rating = skill.srvstfunc == d2d::rules::ServerStartFunction::kFireHit && !fire_hit_landed;
+    stats.to_hit = (a1_rating ? stats.to_hit : stats.to_hit_s1) + d2d::rules::skill_tohit(skill_tables, skill, {}, lvl);
     for (auto& element : stats.elements) element.mode = element.mode == "S1" ? "A1" : "";
 }
 

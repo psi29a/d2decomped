@@ -92,7 +92,7 @@ hover box's baseline over its bottom in `FUN_00503000`
 | 11..13 | 16 | 17 | 3 |
 
 `FUN_005259c0` picks a second folder for `data\local\font\<folder>\default.map`
-(`FUN_00527790`, a "KAMAP" table, not traced): JPN, KOR, LATIN2 for POL,
+(`FUN_00527790`, a "KAMAP" table: tbl-strings.md "Value decoding"): JPN, KOR, LATIN2 for POL,
 CYR for RUS, else LATIN.
 
 ## Voice subtitles (`FUN_004a0200`)
@@ -126,7 +126,9 @@ and each sound 0xb70..0x123f against d2d's copy of the tables
 - Each sound asked for on a unit (`Audio::heard`) goes through
   `rules::voice_subtitle`; a match shows over the hero, another player or
   a monster for `overhead_frames` of its text, replacing its message.
-- Not ported: `default.map` and `CMD\<code>\default.key` (d2d keeps its own defaults).
+- Not ported: `default.map`. `CMD\<code>\default.key` is a no-op in 1.14d
+  (controls.md "The table": game.exe's version/size check always refuses
+  the MPQ copy), so d2d's own defaults already match.
   Chat goes as UTF-8 bytes (the ponytail at `d2d::net::d2gs::c2s::chat`).
 - The id goes in the join's 0x68 (+0x14, `0x477fab`) and each chat's 0x15
   (+2, `0x7bb5dc`, which `FUN_0047b090` sets from `FUN_00525150` as the

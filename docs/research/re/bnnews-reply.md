@@ -24,6 +24,29 @@ uses well-formed NUL-terminated text; it does not claim bounds validation for
 untrusted packets. The callback order and merge facts are bounded to the test
 cases and do not establish a d2d port or live Battle.net compatibility.
 
+## The item pointer helper
+
+| Address | Name | Reading | d2d |
+|---|---|---|---|
+| `FUN_0051d2a0` | `news_item_ptr` | 19 bytes, no callee, thiscall with one stack word (`RET 0x4`): `PUSH EBP`, `MOV EBP,ESP`, `MOV EAX,[EBP+8]`, `IMUL EAX,EAX,0x408`, `ADD EAX,[ECX+8]`, `POP EBP`, `RET 0x4` — the answer is the data pointer at +8 of the array object plus the argument times the item size 0x408. `XrefsTo 0x51d2a0` on 2026-12-09 lists no reference, code or data. | not compared |
+
+The bytes are `558bec8b450869c008040000034108 5dc20400` with `cc` padding past
+the `RET` (`DumpBytes 0x51d2a0 0x51d2b4 0x10`). The item size and the data field
+are the pair the array rows record: `news_array_resize` (0051d5d0) moves items of
+0x408 bytes, `news_array_clear` (0051d6a0) frees and zeroes +0, +4 and +8 and
+`news_array_append` (0051d7a0) answers with the item count times 0x408 plus the
+data. Since `XrefsTo` lists no reference, the block stands on its own in the
+image and the claim is the arithmetic.
+
+The oracle is [`news_item_ptr.py`](../../../tools/emu/news_item_ptr.py), which
+calls the function with the argument on the stack and the object in `ECX`, and
+checks the seven registers after the `RET 0x4` (the answer in `EAX`, `EBP`
+restored), the 32 bytes of the object, the stack windows around the entry `ESP`
+(including the `PUSH EBP` word below it), a heap buffer and the `ESP`. Twelve
+fixed arguments include 0x00400000, which wraps 32 bits once multiplied; the 25
+mutants cover the item size, the add, the registers, the object fields, the
+stack windows and the `ESP`.
+
 ## Cache and array checks
 
 [`bnnews_cache.py`](../../../tools/emu/bnnews_cache.py) runs the stock save

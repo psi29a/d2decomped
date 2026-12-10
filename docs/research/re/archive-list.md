@@ -3,16 +3,19 @@
 Small `SOURCE` functions in the `0x517xxx` cluster (next to `SRC/Archive.cpp`),
 read from the disassembly of game.exe 1.14d (SHA-256
 `631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf`).  They are
-thiscall/`ret 4` pointer helpers over a two-dword node, no side effects.  d2d
-has no counterpart of any of them.  Each row is run by its own oracle on
-game.exe's own code (no MPQs, no files): `FUN_0051752f` by
+thiscall/`ret 4` pointer helpers over a list node: the two readers have no
+side effects, `FUN_00517546` writes the node's three dwords.  d2d has no
+counterpart of any of them.  Each row is run by its own oracle on game.exe's
+own code (no MPQs, no files): `FUN_0051752f` by
 `tools/emu/archive_list_node.py`, `FUN_005174c0` by
-`tools/emu/archive_list_pos.py`.
+`tools/emu/archive_list_pos.py`, `FUN_00517546` by
+`tools/emu/archive_list_init.py`.
 
 ```sh
 cd tools/emu
 .venv/bin/python archive_list_node.py --exe /path/to/game.exe --mutation-check
 .venv/bin/python archive_list_pos.py --exe /path/to/game.exe --mutation-check
+.venv/bin/python archive_list_init.py --exe /path/to/game.exe --mutation-check
 ```
 
 Each oracle checks the executable hash, requires EIP at the return sentinel and
@@ -25,6 +28,7 @@ traced them, not game symbols.
 |---|---|---|---|
 | `FUN_005174c0` | `list_pos` | thiscall `ret 0x4`; this = ECX, one stack argument `arg`.  `next` = `[this+4]`, `prev` = `[this]`.  When `next` is negative (signed) it returns `~next` (EDX and `arg` are unused on that path); when `arg` is negative it returns `next + (this - [prev+4])`; otherwise it returns `next + arg`.  Reads `[this+4]`, and on the negative-`arg` path `[this]` and `[prev+4]`; no side effects.  Callers `FUN_005174e2`, `FUN_0051755c` | no counterpart |
 | `FUN_0051752f` | `list_node_ptr` | thiscall `ret 0x4`; this = ECX, one stack argument `arg`.  When `arg` is 0 it returns the address 4 bytes past the node (`this + 4`); otherwise it returns the node's first dword plus `arg` (`*this + arg`).  Reads only the node's first dword, no side effects.  Callers `FUN_0051755c`, `FUN_005175cb`, `FUN_005175f1`, `FUN_00517607` | no counterpart |
+| `FUN_00517546` | `list_node_init` | thiscall `ret 0x4`; this = ECX, one stack argument `arg`.  Writes the node's three dwords: `[this] = arg`, `[this + 4] = this + 4` (the address of the second field itself) and `[this + 8] = ~(this + 4)`.  EAX leaves holding `~(this + 4)`, ECX keeps `this`, the other registers keep their values and the only memory read is the argument word.  `XrefsTo 0x517546` on 2026-12-09 lists no reference. | no counterpart |
 
 ## `FUN_005174c0` (`list_pos`)
 
@@ -63,3 +67,28 @@ first dword, runs the function over fixed cases (arg 0 and 1 for several node
 values, including 0, `0xffffffff` and `0x80000000`) plus random cases (biased
 toward non-zero arg), and compares EAX with the model.  The `arg == 0` branch
 needs fixed cases because a random word is 0 only with probability 1 in 2^32.
+
+## `FUN_00517546` (`list_node_init`)
+
+22 bytes, `558bec8b450889018d41048900f7d08941085dc20400` (`DumpBytes 0x517546
+0x517560 0x10`; the next function starts at `0x51755c`): `PUSH EBP; MOV
+EBP,ESP; MOV EAX,[EBP+0x8]; MOV [ECX],EAX; LEA EAX,[ECX+0x4]; MOV [EAX],EAX;
+NOT EAX; MOV [ECX+0x8],EAX; POP EBP; RET 0x4`.  `this` is in ECX; the one
+stack argument is `arg`.  The three writes: the node's first dword takes the
+argument, the second takes the address of the second field itself
+(`this + 4`) and the third takes the complement of that address
+(`~(this + 4)`).  EAX leaves holding the complement, ECX keeps `this`, the
+other registers keep their values and the only memory the function reads is
+the argument word.  `XrefsTo 0x517546` on 2026-12-09 lists no reference, so
+the consumers of the three words are unknown from the image.
+
+The oracle allocates a fresh 16-byte node per case (filled with a pattern
+that carries no zero byte), drives the function with the node in ECX and
+compares the node's 16 bytes, the seven registers, the 0x40 bytes below and
+at the entry `ESP` and the stack the function left with the model.  The
+fixed cases walk twelve arg values (0, 1, -1, the word edges, the float
+patterns 1.0 and 2.0 and mixed byte patterns); the random cases draw any
+dword and carry a zero arg now and then.  The 25 mutants cover the three
+node words, the registers and the stack the `RET 0x4` leaves.  The run:
+2026-12-09, `--count 1000` ok and `--mutation-check` exit 0 with 25 caught
+lines.

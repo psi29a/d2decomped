@@ -18,6 +18,7 @@ MPQs or files are used.
 | Address | Name | Reading | d2d |
 |---|---|---|---|
 | `FUN_0041d340` | `strong_sig_header_check` | Buffer base `a0` (first stack arg), EDX, ECX (`RET 4`): writes `*ESI = EDX − ECX − 4` (u32 wrap) before any test; if `EDX < ECX + 4` (unsigned) or `[a0 + *ESI] != 0x5349474e` (`MPQ_STRONG_SIGNATURE_ID`, the "NGIS" header), return 0; else return 1. Only caller `FUN_0041d590` (source-ssignature.md) | no counterpart |
+| `FUN_0047f950` | `strong_sig_header_copy_check` | Low bound `ECX`, high bound `EDX`, a count-out pointer `ESI` and the buffer base as the first stack argument (`RET 4`, the argument cleaned here): `MOV dword ptr [ESI],EAX` stores `EDX - ECX - 4` (u32 wrap) before any test, then `ADD ECX,0x4` / `CMP EDX,ECX` / `JC` - when `EDX` is below `ECX + 4` unsigned the function returns 0 with the copy and the comparison skipped, `ECX` left at `ECX + 4`. On the other path `ECX` takes the base, the words `4`, `base + offset` and `LEA EDX,[EBP + 0x8]` are pushed in that order and `storm_mem_copy_memcpy` (`FUN_0041d2a0`; arguments on the stack, cleaned by the callee, `ret 0xc`) runs with dst = the address of the argument slot, src = `base + offset` and size 4, so the header dword is copied back over the caller's argument word; `CMP dword ptr [EBP + 0x8],0x5349474e` / `SETZ AL` then returns 1 when those four bytes are `4e 47 49 53` (`MPQ_STRONG_SIGNATURE_ID`, the `NGIS` id) and 0 otherwise. `EAX` is that 0 or 1 - the callee's answer is dropped by `XOR EAX,EAX` - `EDX` is the slot address on the copy path and the high bound on the short path, `ESI` comes back as it went in, and `POP EBP` with `RET 4` leave the entry ESP + 8. The twin `strong_sig_header_check` (`FUN_0041d340`) reads `[a0 + *ESI]` in place and shares one failure label between its two tests; this one copies through the callee and gives each test its own exit. `XrefsTo 0x47f950` on 2026-12-08 lists no reference, and `build/gaps/functions.tsv` on 2026-12-08 counts 0 callers and 1 callee; its neighbours in the image are `rc4_crypt` (`FUN_0047f8c0`) below and `warden_digest` (`FUN_0047f990`) above. Run: `cd tools/emu && .venv/bin/python strong_sig_header_copy_check.py --exe /path/to/game.exe --mutation-check` | not compared |
 
 The disassembly is `PUSH EBP; MOV EBP,ESP; MOV EAX,EDX; SUB EAX,ECX; ADD EAX,-4;
 ADD ECX,4; CMP EDX,ECX; MOV [ESI],EAX; JB fail; MOV ECX,[EBP+8]; CMP
@@ -78,3 +79,40 @@ branch for the inputs to take. Observables: the three hook events (`ECX`,
 after the `ret`, the four argument slots after the call (only the `a4` slot
 changes), and sentinels for a heap buffer and for the caller's words above the
 frame. `EIP` must be at the return sentinel.
+
+## FUN_0047f950 — the copy twin of the header check
+
+Trace date: 2026-12-08. Measured with `Disasm 0x47f950 0x47f98a` (24 instructions) and
+`DumpBytes 0x47f950 0x47f98a 0x3a` (58 bytes), which give
+
+    55 8b ec 8b c2 2b c1 83 c0 fc 83 c1 04 3b d1 89 06 72 21 8b 4d 08 6a 04 03 c1 50
+    8d 55 08 52 e8 2c d9 f9 ff 33 c0 81 7d 08 4e 47 49 53 0f 94 c0 5d c2 04 00 33 c0
+    5d c2 04 00
+
+The frame from the entry `ESP` down is the saved `EBP` at the entry ESP - 4, then on
+the copy path the three pushed words `4`, `base + offset` and the slot address at the
+entry ESP - 8, - 0xc and - 0x10 and the `CALL` return word `0x47f974` at the entry ESP
+- 0x14; the short path of the `JC` writes none of those four. `Disasm 0x41d2a0
+0x41d2c0` (2026-12-08) reads the callee as a frame that loads `[EBP + 0x10]`,
+`[EBP + 0xc]` and `[EBP + 0x8]` and ends on `RET 0xc` at 0x41d2b8, so its three words
+are cleaned by the callee and this function's own `RET 0x4` leaves the entry ESP + 8.
+
+`tools/emu/strong_sig_header_copy_check.py` runs it:
+
+```sh
+cd tools/emu && .venv/bin/python strong_sig_header_copy_check.py --exe /path/to/game.exe --mutation-check
+```
+
+It hooks `FUN_0041d2a0` with the 3 words its `RET 0xc` leaves and moves the bytes the
+emulated stack names, so the copy is the one the function asked for and nothing else
+runs. Observables: the copy event (`ESP` against the entry `ESP`, the return word the
+hook reads, and dst, src and size read with `machine.arg`), the 0x20 bytes of stack
+below the entry `ESP`, the 0x40 bytes at and above it (the argument slot at the word
+above the entry word, which the copy overwrites), the 0x20 bytes of the count slot
+`ESI` names, the whole 0x4000-byte block that holds the buffer, the seven registers,
+the `ESP` after the `RET 0x4` and `EIP == emu.RET_MAGIC`. The fixed cases put the two
+bounds on both sides of `ECX + 4` inclusive, on the `ADD ECX,0x4` wrap at
+`0xfffffffc`, on the offset 0 and on the last dword of the block, and carry the four
+source bytes the copy reads; `--mutation-check` plants one defect at a time in the
+model and prints one `caught` line per mutant — the count is the number of those lines
+the command prints, not a hand count.
