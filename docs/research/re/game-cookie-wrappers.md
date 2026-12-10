@@ -12,6 +12,7 @@ the function they run last. The **d2d** column is as in
 | Address | Name | Reading | d2d |
 |---|---|---|---|
 | `FUN_005178e9` | `cookie_wrapper_5173ef` | 85 bytes, a plain `RET`, a `0x404`-byte frame holding two `0x200`-byte buffers and the cookie at `[EBP-0x4]`. `FUN_00517804` takes the first stack word, the second buffer and a count of `0x200`; the pointer at `0x6cc4ac` then runs with the two buffers and the address of the caller's second stack word; `FUN_005173ef` runs on the first buffer; `FUN_00681a48` checks the cookie. `XrefsTo` on 2026-12-10 lists no reference (cookie_wrapper_5173ef.py) | not compared |
+| `FUN_0051793e` | `cookie_wrapper_51740b` | 85 bytes, the same frame, the same four calls in the same order, and `FUN_0051740b` (24 bytes, a plain `RET` at `0x517422`) instead of `FUN_005173ef` as the last call before the cookie check. Callers `d2d_renderer_open_window`, `d2d_renderer_start` and `FUN_006b4c90` (`XrefsTo` on 2026-12-10) (cookie_wrapper_51740b.py) | not compared |
 
 ## `FUN_005178e9` (`cookie_wrapper_5173ef`)
 
@@ -68,3 +69,27 @@ The observables of a case are the four call records and their words, the seven
 registers the wrapper leaves, the `ESP` the `RET` leaves, the `0x42c` bytes from
 below the frame up to the cookie, a scratch buffer that stays put, and the
 return word with the two stack words above the entry.
+
+## `FUN_0051793e` (`cookie_wrapper_51740b`)
+
+85 bytes, `0x51793e..0x517993` (`DumpBytes 0x51793e 0x517993 85`). The listing is
+the one above with the addresses moved by `0x55` and one call changed:
+
+```
+0051795f  CALL 0x00517804                  ; the same prepare
+00517976  CALL dword ptr [0x006cc4ac]      ; the same indirect call
+00517982  CALL 0x0051740b                  ; instead of FUN_005173ef
+0051798c  CALL 0x00681a48                  ; the cookie check
+00517991  LEAVE
+00517992  RET
+```
+
+`FUN_0051740b` is `PUSH 0x2010`, `PUSH [0x6cc848]`, `PUSH ECX`, `PUSH 0`,
+`CALL dword ptr [0x6cc464]`, `XOR EAX,EAX`, `INC EAX`, `RET` — the same shape as
+`FUN_005173ef` with a different constant, and it cleans nothing of its own, so the
+hook takes no stack words. `XrefsTo 0x51793e` on 2026-12-10 lists
+`004f5847` in `d2d_renderer_open_window`, `004f538b` in `d2d_renderer_start` and
+`006b4d2e` in `FUN_006b4c90`.
+
+The oracle is `tools/emu/cookie_wrapper_51740b.py`, with the same four observables
+and the same 38 mutants as its twin.
