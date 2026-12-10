@@ -236,9 +236,9 @@ def fixed_cases():
 
 
 def random_case(rng):
-    """Four times out of five none of the three pointers is null and one of them
-    is a time in six, so the three short paths are reached too; the flag starts
-    with bit 18 clear four times in five, so the OR shows."""
+    """One half of the time none of the three pointers is null, and one of them
+    is null a time in six, so the three short paths are reached too; the flag
+    starts with bit 18 clear eleven times in twelve, so the OR shows."""
     null = rng.randrange(6)
     player = 0 if null == 0 else PLAYER_AT + 4 * rng.randrange(PLAYER_BYTES // 4)
     room = 0 if null == 1 else ROOM_AT + 4 * rng.randrange(ROOM_BYTES // 4)
