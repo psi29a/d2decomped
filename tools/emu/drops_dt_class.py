@@ -13,7 +13,8 @@ Native game.exe functions run for real:
   alignment gates are all real code.
 - FUN_005a6ff0 (DT's start itself, already verified/ported in ai.cpp): run
   for the dispatch-only cases, to confirm it reaches FUN_005a6eb0 for
-  BaseId 0x1b9 and FUN_005a6df0 for every other gated BaseId.
+  BaseId 0x1b9 and FUN_005a6df0 for every other gated BaseId but 0xd4
+  (0xd4's own inline branch isn't exercised here).
 
 Hooked (named leaves, logged where the claim cares what ran and with what
 arguments):
@@ -223,7 +224,8 @@ def check_eb0_siege_beast(exe):
 
 
 def check_dispatch(exe):
-    """DT's start calls FUN_005a6eb0 for BaseId 0x1b9, FUN_005a6df0 otherwise."""
+    """DT's start calls FUN_005a6eb0 for BaseId 0x1b9, FUN_005a6df0 for every
+    other gated BaseId tried here (0xd4's own inline branch isn't tested)."""
     h = Harness(exe)
     for base_id, want in ((BASE_ID_SIEGE_BEAST, "eb0"), (5, "df0"), (0x19A, "df0")):
         log = h.run_dispatch(base_id)
