@@ -80,9 +80,10 @@ cells and the snippet blocks, a heap buffer, and the x87 state after the call
 call leaves, and `FSTP dword [EBP]` puts ST0 in a cell and pops that entry, so
 the next case starts on the stack it was entered with). The second argument word
 keeps the value the case pushed: the `FSTP` writes the answer over the first slot
-only. A plain `RET` leaves the operand words for the caller, so `ESP` comes back
-4 bytes above the entry `ESP` in `FUN_005165b0` and 8 bytes above it in
-`FUN_005165d0`, and the answer still lands in the first of those words.
+only. A plain `RET` pops only the return word, so `ESP` comes back 4 bytes above the
+entry `ESP` in `FUN_005165b0` and in `FUN_005165d0`; the log's one operand
+word and the pow's two stay for the caller, and the answer still lands in the
+first of them.
 
 `--mutation-check` plants one defect at a time in the model: the event
 (`call_site_off_by_one`, `event_esp_delta_zero`, `event_eax_is_answer`,
@@ -528,7 +529,7 @@ def main():
         difference = check(exe, func, args.seed, args.count)
         if difference:
             raise SystemExit(f"FAIL {difference}")
-        print(f"ok: {args.count} cases for FUN_{func:08x} {name} ({fixed} of them fixed)")
+        print(f"ok: {max(args.count, fixed)} cases for FUN_{func:08x} {name} ({fixed} of them fixed)")
         if args.mutation_check:
             for mutation in MUTATIONS:
                 caught = check(exe, func, args.seed, args.count, mutation)
