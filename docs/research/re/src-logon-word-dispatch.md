@@ -12,7 +12,9 @@ store a global into it and answer with an entry of the per-id reply array
 `logon_reply_word_2_get` ([src-logon-reply-words.md](src-logon-reply-words.md)).
 The two getters the picks call for their own globals, `FUN_00520b10` and
 `FUN_00520b20`, have rows here too, after the three they serve. The **d2d**
-column is as in [game-frontier.md](game-frontier.md).
+column is as in [game-frontier.md](game-frontier.md). Each oracle's `ok:` line
+prints how many fixed cases ran, and its `--mutation-check` run prints one
+`caught` line per mutant, so the totals are read from those runs.
 
 | Address | Name | Reading | d2d |
 |---|---|---|---|
@@ -66,9 +68,9 @@ The observables are the calls the hooks saw (address, return word, `ESP` delta
 from the entry, `ECX`), the object `ECX` points at and the three other object
 buffers plus a scratch buffer that stay put, the 0x40 bytes below and at the
 entry `ESP` (the `PUSH ESI` word and the return word of the second `CALL`), the
-seven registers and the `ESP` the tail `JMP` or the `RET` leaves. The 12 fixed
+seven registers and the `ESP` the tail `JMP` or the `RET` leaves. The fixed
 cases walk twelve reply words, the first four of which are the two picks and the
-two words that answer 0; the 39 mutants cover the three call records, the two
+two words that answer 0; the mutants cover the three call records, the two
 picks and the `ECX` they run with, the object word, the registers, the stack
 windows, the heap buffers and the `ESP`.
 ## `FUN_0051c350` (`logon_word_send_pick`)
@@ -106,8 +108,8 @@ from the entry, `ECX`, `EDX` and the word above the return word), the object
 `ECX` points at and the three other object buffers plus a scratch buffer that
 stay put, the 0x40 bytes below and at the entry `ESP` (the three pushed
 registers, the argument word and the return words), the seven registers and the
-`ESP` the `RET 0x4` leaves, eight bytes above the entry. The 12 fixed cases walk
-twelve reply words; the 43 mutants cover the four call records, the two indices
+`ESP` the `RET 0x4` leaves, eight bytes above the entry. The fixed cases walk
+twelve reply words; the mutants cover the four call records, the two indices
 and the `ECX` they run with, the three answers, the registers, the object and
 scratch buffers, the stack windows and the `ESP`.
 
@@ -161,8 +163,8 @@ The observables are the calls the hooks saw (address, return word, `ESP` delta
 from the entry, `ECX`), the object `ECX` points at, four object buffers and a
 scratch buffer that stay put, the 0x40 bytes below and at the entry `ESP`, the
 seven registers and the `ESP` the tail `JMP` leaves — which ends the run at
-`emu.RET_MAGIC` the way a `RET` would. The 12 fixed cases walk twelve reply
-words; the 39 mutants cover the three call records, the two indices and the `ECX`
+`emu.RET_MAGIC` the way a `RET` would. The fixed cases walk twelve reply
+words; the mutants cover the three call records, the two indices and the `ECX`
 they run with, the answers, the registers, the object and scratch buffers, the
 stack windows and the `ESP`.
 
@@ -197,7 +199,7 @@ No callee runs. Each case pre-loads a word at `0x8822a4` inside a 32-byte
 pattern, so the word and its neighbours, `0x8822a0` among them, read back as one
 observable, next to the 0x40 bytes below and at the entry `ESP`, the seven
 registers, `EIP == emu.RET_MAGIC` and a heap buffer the function must not touch.
-The 19 mutants are the same set as for the getters of `src-logon-reply-words.md`,
+The mutants are the same set as for the getters of `src-logon-reply-words.md`,
 with the word below and the word above taken from this global's own neighbours.
 
 ## `FUN_00520b20` (`logon_reply_word_2_pick_get`)
@@ -224,5 +226,5 @@ cd tools/emu
 .venv/bin/python logon_reply_word_2_pick_get.py --exe "$D2_GAME_EXE" --count 1 --mutation-check
 ```
 
-The same case shape as above, on `0x8822a0`, with the 19 mutants taking the word
+The same case shape as above, on `0x8822a0`, with the mutants taking the word
 below and the word above from this global's own neighbours.
