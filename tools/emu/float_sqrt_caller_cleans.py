@@ -19,7 +19,9 @@ pushes the 32-bit float the caller passed, the callee takes it from ST0 with no
 stack word of its own, the `FSTP` writes the answer ST0 holds back over that
 same slot and pops the register stack, and the closing `FLD` pushes it once
 more. The answer therefore leaves in ST0 and not in `EAX`, which keeps the value
-it went in with; the argument word is the only memory the function writes and it
+it went in with unless the operand is negative and not -0: that takes
+`__CIsqrt`'s domain-error path, which leaves the error type 1 in `EAX`
+(crt.md:217). The argument word is the only memory the function writes and it
 ends up holding the answer, `PUSH EBP` / `POP EBP` keep `EBP`, no other register
 is written, and the plain `RET` leaves `ESP` 4 bytes above the entry `ESP`.
 `XrefsTo 0x4e4080` on 2026-12-09 lists no reference.
@@ -91,6 +93,7 @@ FLD_CELL = bytes.fromhex("d905")      # FLD dword [disp32]: pushes the cell's fl
 FSTP_DWORD = bytes.fromhex("d95d00c3")    # FSTP dword [EBP]; RET: reads ST0 into a cell
 FNSTSW = bytes.fromhex("dfe0c3")          # FNSTSW AX; RET: reads the status word
 MASK = 0xFFFFFFFF
+DOMAIN_ERROR = 1                       # the error type __CIsqrt leaves in EAX for a negative operand (crt.md:217)
 WINDOW = 0x40                        # the watched stack region below, and at, the entry ESP
 SCRATCH = 0x80
 CELL_SIZE = 32
@@ -121,6 +124,18 @@ def pattern(size, seed):
 
 def dword(value):
     return struct.pack("<I", value & MASK)
+
+
+def is_domain_error(word):
+    """Whether __CIsqrt takes its domain-error path: a negative operand that is
+    neither -0 nor a NaN (crt.md:223 reads the x87 body as fsqrt)."""
+    exponent = (word >> 23) & 0xFF
+    mantissa = word & 0x7FFFFF
+    if not word >> 31:
+        return False
+    if exponent == 0 and mantissa == 0:        # -0
+        return False
+    return not (exponent == 0xFF and mantissa != 0)   # a NaN is answered quietly
 
 
 def snippet_of(operand, answer, site, block):
@@ -212,6 +227,8 @@ def model(case, code, block, mutation=None):
     if mutation == "snip_written":
         snips = b"\x00" + code[1:]
     registers = dict(incoming)
+    if is_domain_error(word):
+        registers["eax"] = DOMAIN_ERROR
     for name, mutation_name in (("eax", "eax_is_answer"), ("ecx", "ecx_is_zero"),
                                 ("edx", "edx_is_zero"), ("ebx", "ebx_is_zero"),
                                 ("esi", "esi_not_kept"), ("edi", "edi_not_kept"),
@@ -293,7 +310,9 @@ class Rig:
                          mu.reg_read(UC_X86_REG_EBX), mu.reg_read(UC_X86_REG_ESI),
                          mu.reg_read(UC_X86_REG_EDI), mu.reg_read(UC_X86_REG_EBP)),)
         machine.w32(esp, self.block)
-        return mu.reg_read(UC_X86_REG_EAX)       # the hook leaves the registers alone
+        if is_domain_error(machine.r32(esp + 12)):
+            return DOMAIN_ERROR                  # __CIsqrt's error type, the one register it writes
+        return mu.reg_read(UC_X86_REG_EAX)       # otherwise the hook leaves the registers alone
 
     def probe(self, snippet, ebp=0):
         """Run a snippet from the heap: it ends on a RET to emu.RET_MAGIC at
@@ -416,7 +435,7 @@ def main():
     difference = check(exe, args.seed, args.count)
     if difference:
         raise SystemExit(f"FAIL {difference}")
-    print(f"ok: {args.count} cases for FUN_{FUNC:08x} {NAME} ({fixed} of them fixed)")
+    print(f"ok: {max(args.count, fixed)} cases for FUN_{FUNC:08x} {NAME} ({fixed} of them fixed)")
     if args.mutation_check:
         for mutation in MUTATIONS:
             caught = check(exe, args.seed, args.count, mutation)
