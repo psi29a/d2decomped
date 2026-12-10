@@ -81,6 +81,7 @@ address	name	evidence
 004121d0	storm_chunk_record	FUN_004119b0 sizes a chunk (flag dwords, aligned size, pad), the flag byte (P[3] & 0xfe | f2 != 0) goes to FUN_00411c70 and FUN_00411a50, then handle->0x18 += n - arg2; ret 0xc, 1 caller (call and pointer scan, 2026-12-04) (chat-ignorelist.md)
 00412b10	storm_chunk_sizes	Checks the init switch, the chunk liveness (FUN_00411910) and that the header handle's block equals arg1, then FUN_00411b90 stores the sizes and the return is the dword at &[arg3]; ret 0xc, no caller (call and pointer scan, 2026-12-04) (chat-ignorelist.md)
 00413020	storm_mem_alloc	SMemAlloc(size, file, line, flags): Ignorelist.cpp line 0x48 call (chat-ignorelist.md)
+004117d0	storm_block_lock_release	ESI cell holding a block index: unless it reads -1, LeaveCriticalSection (slot 0x6cc214) on 0x776cc0 + index * 0x18 and the cell set to -1. Same lock expression as FUN_00411710. Caller FUN_00413310 (unnamed-frontier.md)
 00413490	str_find_char	strchr: the first param_2 in the string, null at the end; a null string sets 0x57. 28 callers (unnamed-frontier.md)
 00413510	str_find_char_pick	The first-match or the last-match scan of param_2 by param_3 (nonzero: FUN_004134d0, zero: str_find_char), both called with (param_1, param_2); a null param_1 sets 0x57 and returns 0. 0 callers (call and pointer scan, 2026-12-04) (str-helpers.md)
 00413550	str_ncmp	strncmp; a null side sets 0x57 and returns the pointer difference. Callers FUN_0043b9f0, FUN_0044b4e0, FUN_0044b600, FUN_006bd640 (unnamed-frontier.md)
