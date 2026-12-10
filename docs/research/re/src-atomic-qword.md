@@ -54,8 +54,9 @@ slot it filled from that `EAX`, comparing the difference with `0x7530`.
 
 `FUN_004107b0` (`qword_atomic_store_from`, the row above) is the store of the
 pair: it loads the qword at `[EDX]` into `EBX:ECX`, takes the qword at `[EDI]`
-as the comparand and retries until the store lands, so it copies a qword from
-`[EDX]` to `[ECX]` atomically. Its oracle is `tools/emu/qword_atomic_store_from.py`,
+as the comparand and retries until the store lands, so the write into `[ECX]` is
+atomic; the two halves it loads from `[EDX]` are two separate reads, so a source
+that changes between them is stored as a mixed pair. Its oracle is `tools/emu/qword_atomic_store_from.py`,
 which runs the same two cells and checks the destination, the source, the two
 stack windows and the seven registers against the model.
 
