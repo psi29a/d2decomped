@@ -2358,6 +2358,7 @@ address	name	evidence
 005fc450	baal_inferno_incinerate	Baal Inferno / Incinerate choice; AiBaal.cpp
 005fc630	baal_clone_check	Baal clone duplicate limit check; AiBaal.cpp
 005fc830	baal_clone_alive_count	counts live clones for Baal duplicate limit; AiBaal.cpp
+005fd0f0	counter_spot_spawn	Fastcall (p_in, unit): picks the unit's x/y — static path fields +0xc/+0x10 for types 2/4/5, else path_get_x/y or 0 with no path; advances the pair at +0x20/+0x24 by *0x6ac690c5 plus addend with carry; the new low bit picks (0x2dc,1) or (0x2db,7); free-spot search FUN_0064e7b0(room, &x, 2, 0x100, 0), then spawn attempt FUN_005b2f20(p_in, answer, x, y, first, second, -1, 0); on an answer ORs bit 0x4000000 at +0xc4 and calls unit_set_state_checked(answer, 0xb8, 1) (the spawned-unit flag family of ai-control.md; no caller found in the binary) (counter-spot-spawn.md)
 005fd7b0	monster_skill_from_row	Fastcall (monster, 0): its MonStats row's skill (+0x10c) as its skill node; the row's +0x10b (under 16). Only caller FUN_005ccb10 (unnamed-frontier.md)
 005fd9c0	skill_corpse_target	FUN_00553540(ECX, EDX); a corpse from the search FUN_0056e390(stack 1, stack 2): none returns 0; else FUN_00620c10(EDX, corpse) and, when the out pointers (stack 3, ... (frontier-ring.md)
 005fde10	lru_cache_end	When DAT_0088cb14: a nonzero argument runs FUN_006093e0; zeroes 0x88cae0 (0x34 bytes) and DAT_0088cb18 (frontier-ring.md)
