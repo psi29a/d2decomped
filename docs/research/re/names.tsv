@@ -169,7 +169,7 @@ address	name	evidence
 00420160	slog_set_stamp	Log id, value (ret 8): the stamp flag +0x18 becomes the value as given; FUN_0041fba0 stamps while it is non-zero (source-frontier.md)
 00420190	slog_printf	Formats into the log record's buffer (vsprintf), also to OutputDebugStringA while DAT_007790ac; flushed (FUN_0041fa40) past 0xbfff bytes. Callers FUN_00518300, FUN_00518d40 (source-frontier.md)
 00420220	slog_destroy	No arguments: flushes every log (FUN_0041fff0), closes and frees each still open, reporting it to the handle check FUN_0041d1e0("HSLOG"), deletes the four sections (source-frontier.md)
-00420310	storm_get_7792f4	Returns DAT_007792f4. Only caller FUN_0041caf0 (source-frontier.md)
+00420310	storm_get_7792f4	Returns DAT_007792f4. Only caller FUN_0041caf0 (source-frontier.md) Oracle storm_get_7792f4.py; measured 2026-12-11.
 004203a0	storm_set_7792f4	Value (ret 4): DAT_007792f4 = value, returns 1 (source-list.md)
 004203f0	slink_next_link	ECX link, offset (ret 4): the next node's link, ~next for the terminator; a negative offset is worked out from the link (source-list.md)
 00420520	slist_link_or_terminator	ECX list, link (ret 4): the link, or the list's terminator +4 when 0 (source-list.md)
