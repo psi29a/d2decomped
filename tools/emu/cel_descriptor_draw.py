@@ -168,7 +168,7 @@ def random_case(rng):
 def descriptor_of(case, mutation):
     """The 0x48 bytes the local holds when the slot is called."""
     (first, second, third, field, seed) = case
-    if mutation == "local_not_zeroed":
+    if mutation in ("local_not_zeroed", "memset_call_missing"):
         local = bytearray(fill_of(seed)[FILL_INDEX:FILL_INDEX + DESC_SIZE])
     elif mutation == "memset_value_is_ff":
         local = bytearray(bytes([0xFF]) * DESC_SIZE)
@@ -227,8 +227,9 @@ def model(case, mutation=None):
     incoming = incoming_of(seed)
     registers = dict(incoming)
 
-    registers["eax"] = (0x13579BDF if mutation == "eax_is_not_the_slot_answer"
-                        else SLOT_RETURN)
+    registers["eax"] = (third if mutation == "slot_call_missing" else
+                        (0x13579BDF if mutation == "eax_is_not_the_slot_answer"
+                         else SLOT_RETURN))
     registers["ebx"] = 0 if mutation == "ebx_clobbered" else incoming["ebx"]
     registers["ecx"] = (0 if mutation == "ecx_clobbered" else
                         (first if mutation == "ecx_is_the_first_word"
@@ -269,7 +270,8 @@ def model(case, mutation=None):
         esp = ESP_AFTER_RET + 4
     else:
         esp = ESP_AFTER_RET
-    return {"calls": calls_of(case, mutation), "local": local,
+    return {"calls": calls_of(case, mutation),
+            "local": None if mutation == "slot_call_missing" else local,
             "registers": dict((name, registers[name]) for name in REGISTERS),
             "esp": esp, "below": bytes(below), "above": bytes(above),
             "guard": bytes(guard)}
@@ -321,7 +323,7 @@ class Rig:
         self.calls = []
         self.local = None
         machine.hook(MEMSET, self.on_memset, 0)
-        machine.hook(CEL_SLOT, self.on_slot, 0)
+        machine.hook(CEL_SLOT, self.on_slot, 6)   # RET 0x18 pops the six words
 
     def on_memset(self, current):
         """FUN_00681ef0: the destination, the byte and the count."""
@@ -402,8 +404,9 @@ def main():
     message = check(exe, options.seed, options.count)
     if message:
         raise SystemExit(f"FAIL {message}")
-    print(f"ok: {options.count} cases for FUN_{FUNC:08x} {NAME} "
-          f"({len(fixed_cases())} of them fixed)")
+    fixed = len(fixed_cases())
+    print(f"ok: {max(options.count, fixed)} cases for FUN_{FUNC:08x} {NAME} "
+          f"({fixed} of them fixed)")
     if options.mutation_check:
         for name in MUTATIONS:
             message = check(exe, options.seed, options.count, name)
