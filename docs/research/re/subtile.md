@@ -78,7 +78,8 @@ fatal on line 0x8e, `0x10000` on 0x8f — and stores the bytes in a block of its
 own, with bit 0 of the flags set. The `AND` that clears bit 0 before the `OR`
 that sets it does not show.
 
-`FUN_0060da80` runs the first into the encoder above.
+`FUN_0060da80` runs the first into the encoder above; `FUN_0060a650` calls
+`0x60d5b0` itself at `0x60a675`.
 
 ## ENCODE: FUN_0060d840
 
