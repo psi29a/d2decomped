@@ -19,6 +19,15 @@ namespace d2d::rules {
     return { left, bottom - text_h, left + width, bottom };
 }
 
+// The hover box's text height for one line (FUN_005019c0): the font's .tbl
+// height (byte 10) x DAT_0072e004 / 10 (LanguageFontScales::line); Font16's
+// 10 is 16 in the Latin languages. Not its glyphs' frame height.
+[[nodiscard]] constexpr int hover_text_height(int tbl_height, int line_scale) { return tbl_height * line_scale / 10; }
+
+// Where FUN_00503000 hands the text to FUN_00501a80: the box's bottom less
+// the .tbl height x DAT_0072e008 / 10 (LanguageFontScales::lift), a baseline.
+[[nodiscard]] constexpr int hover_text_baseline(int bottom, int tbl_height, int lift_scale) { return bottom - tbl_height * lift_scale / 10; }
+
 // The skill tree's tooltip (FUN_004abf60 -> FUN_004eef00, 0x4ef3ce..0x4ef3fb):
 // kept at the icon's left - 0x18 and its bottom + the text's height + 3,
 // not centred: the box hangs under the icon.

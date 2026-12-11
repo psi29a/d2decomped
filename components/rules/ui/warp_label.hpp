@@ -25,6 +25,17 @@ inline constexpr int kDenOpenText = 0x13de, kDenClosedText = 0x13dd;
     return den_open ? kDenOpenText : kDenClosedText;
 }
 
+// A level's own name (FUN_00453e70: the automap's top line, FUN_0045a050, and
+// a portal's, FUN_00454f30's object case): its Levels.txt LevelName text (row
+// +0x16e), but for the Den of Evil string 0x13b8 ("Den of Evil") while its
+// quest is open, as above, else 0x13b7 ("Cave Level 1"). The string id, 0 for
+// the row's text.
+inline constexpr int kDenOpenName = 0x13b8, kDenClosedName = 0x13b7;
+[[nodiscard]] constexpr int level_title_string(int level, bool den_open) noexcept {
+    if (level != level_ids::kDenOfEvil) return 0;
+    return den_open ? kDenOpenName : kDenClosedName;
+}
+
 // Where it's kept (0x4553ff..0x45541f): the tile unit's screen point plus the
 // middle of its LvlWarp select box {SelectX, SelectY, SelectDX, SelectDY}
 // (the box FUN_00463ee0 hit-tests; the sizes shifted right, unsigned). The

@@ -495,6 +495,22 @@ std::string problem(const Install& install) {
     return {};
 }
 
+// open_game_data's patch order: the explicit layer, LODPatch_114d.exe beside
+// the MPQs, then the install's own patch_d2.mpq, which counts only beside a
+// 1.14d (or unversioned) Game.exe. Without 1.14d's tables (MonStats2 is
+// 1.10's) d2d has no monsters, and the first save read past an empty
+// mon_bin (Sentry D2D-1, a pre-1.10 install).
+std::string patch_problem(const fs::path& data_dir, const fs::path& patch_layer) {
+    std::error_code error;
+    if (!patch_layer.empty() && fs::is_regular_file(patch_layer, error)) return {};
+    if (find_file(data_dir, "LODPatch_114d.exe")) return {};
+    const auto install = classify(data_dir, "");
+    if (!install) return {};   // no d2data.mpq: open_game_data says so itself
+    auto text = problem(*install);
+    if (!text.empty() && !patch_layer.empty()) text += " (patch = " + patch_layer.string() + " not found)";
+    return text;
+}
+
 std::string title(const Install& install) {
     if (install.kind == Kind::resurrected) return "Diablo II: Resurrected";
     std::string text = install.expansion ? "Diablo II: Lord of Destruction" : "Diablo II";

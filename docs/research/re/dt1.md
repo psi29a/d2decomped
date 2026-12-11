@@ -37,6 +37,12 @@ Re-check the body and its call paths with
 and run `cd tools/emu && uv run python dt1_cache_helpers.py --exe /path/to/Game.exe --mutation-check`
 (`FUN_00600710` and `FUN_00600760`, 9 + 4 synthetic cases).
 
+### Tile owner lookup
+
+| Address | Name | Reading | d2d |
+|---|---|---|---|
+| `FUN_00600960` | `dt1_owner_of_tile` | 89 bytes, one stack argument (a tile address), removed with `ret 4`. It walks the cache headed by `DAT_008adbb4`, takes each node's DT1 at `+0x104`, reads its tile count at `+0x10c` and its tiles at `+0x110`, and compares the stack word against each tile address with a 0x60 step. A match answers that DT1; the count is tested signed, so a count of 0 or less skips the array and leaves `ECX` at 0; running out of nodes answers 0. `EBX`, `ESI`, `EDI` and `EBP` are popped. Beyond the answer, and only once the walker has visited a cache node, `ECX` (the index reached) and `EDX` (the last count word read) survive; an empty cache answers before either is written, so both keep their incoming values. The body is 78 bytes (`game-functions.tsv` line 9161); the oracle checks 89, the body plus the 11 bytes of stack-alignment padding at `0x600975` the `JMP` at `0x600973` skips. `DumpBytes 0x600960 0x6009c0 78` on 2026-12-10 dumps the 96 bytes of that range in `0x78`-byte records: a dump span and a record width, not the body size. `XrefsTo 0x600960` on 2026-12-10 lists no reference. `tools/emu/dt1_owner_of_tile.py` runs the real bytes over caches of 0 to 5 nodes | not compared |
+
 ### Header-prefix size
 
 `FUN_005fdf80` takes a DT1 file name in ECX. It opens that name with

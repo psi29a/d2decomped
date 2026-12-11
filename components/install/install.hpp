@@ -44,6 +44,9 @@ struct Install {
 bool usable(const Install&);
 // Why it can't be used, or what's off; empty when it's a plain 1.14d.
 std::string problem(const Install&);
+// Why d2d can't read 1.14d's tables from `data_dir`, or "" when it can.
+// `patch_layer` is d2d.cfg's `patch =` (or $D2_PATCH_INSTALLER).
+std::string patch_problem(const std::filesystem::path& data_dir, const std::filesystem::path& patch_layer);
 // "Diablo II: Lord of Destruction 1.14d" and the like.
 std::string title(const Install&);
 
