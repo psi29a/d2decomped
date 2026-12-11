@@ -177,6 +177,8 @@ def model(case, mutation=None):
         else:
             taken = read_from[index] != 0
         if not taken:
+            if mutation == "count_grows_on_every_pass":
+                count += 1        # the defect: a skipped pass counts too
             continue
         position = count
         if mutation == "store_dropped":
@@ -190,9 +192,9 @@ def model(case, mutation=None):
                       else index) & BYTE_MASK
             if position < BLOCK:      # past the block the store is unobserved
                 listing[position] = stored
-        if mutation != "count_not_incremented":
-            count += 1
         if mutation == "count_grows_on_every_pass":
+            count += 1            # a taken pass counts once, as the stock does
+        elif mutation != "count_not_incremented":
             count += 1
 
     registers["eax"] = passes
@@ -377,8 +379,9 @@ def main():
     message = check(exe, options.seed, options.count)
     if message:
         raise SystemExit(f"FAIL {message}")
-    print(f"ok: {options.count} cases for FUN_{FUNC:08x} {NAME} "
-          f"({len(fixed_cases())} of them fixed)")
+    fixed = len(fixed_cases())
+    print(f"ok: {max(options.count, fixed)} cases for FUN_{FUNC:08x} {NAME} "
+          f"({fixed} of them fixed)")
     if options.mutation_check:
         for name in MUTATIONS:
             message = check(exe, options.seed, options.count, name)
