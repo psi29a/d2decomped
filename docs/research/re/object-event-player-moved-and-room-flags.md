@@ -1,9 +1,18 @@
-# Object event 11: player_moved through a first argument, then both rooms flagged
+# Object event 11: a red portal's twin in its hell, then both rooms flagged
 
 `FUN_00581410` (region 0x581410..0x58148e, 122 bytes) is a fastcall with no stack argument of its own (plain `ret`):
-the first argument travels in ECX and an object in EDX. It reads that object's room, derives one mode byte from the
-room's level id, calls `d2d_gamedata_player_moved` through ECX with the object and both words, flags the returned
-object's data byte with the low bits set, and marks two rooms (bit 0x400000).
+the first argument (the game) travels in ECX and an object (a red portal) in EDX. It reads that object's room, derives
+the destination level from the room's level id (0x6f -> 0x7d, 0x70 -> 0x7e, else 0x7f), has `FUN_0056cf40` make the
+portal's twin there, flags the twin's data byte with the low bits set, and marks two rooms (bit 0x400000).
+
+The names below (`d2d_gamedata_player_moved`, "mode byte", the file's and the oracle's names) come from a first
+reading that took `FUN_0056cf40` for the room-population routine. Its decompile (re-read 2026-12-10) says otherwise:
+`thiscall (game; object, destination, source)`, it finds the destination's type 0xb spawn tile through the act's
+DRLG (`FUN_006427f0` act, `FUN_0061b060(drlg, destination, 0xb, &x, &y, 3)`), a free 3x3 spot round it
+(`FUN_0064e7e0(room, &xy, 3, 0xbe11, 5)`), makes an object there (`FUN_00555230`), stores the source level in its
+data byte +4 and links the two both ways (`FUN_00621ce0(object, twin)`, `FUN_00621ce0(twin, object)`), returning the
+twin. The "mode byte" is the destination level: Abaddon, the Pit of Acheron, the Infernal Pit. The oracle checks the
+instruction stream, not the callees' meaning, so it stands as is.
 
 | Address | Name | What it does | XrefsTo / callers | d2d |
 |---|---|---|---|---|
@@ -41,10 +50,9 @@ object's data byte with the low bits set, and marks two rooms (bit 0x400000).
 
 ## What belongs to it
 
-- `d2d_gamedata_player_moved` (0x56cf40, d2d verified against components/game/gamedata) is the routine that brings
-  the rooms around a moved player up and grows their spawns (drlg.md:1421, monsters.md:168). Its NULL-return path
-  keys on the mode word being zero; the bytes above carry only 0x7d, 0x7e or 0x7f, so from this caller a non-null
-  object is the normal result (read from its decompile 2026-12-09). When `obj` is nevertheless NULL, ESI carries that
+- `d2d_gamedata_player_moved` (0x56cf40) is the portal-twin maker above (d2d: `World::red_portal_made`, `twin_at`
+  in components/game/world/travel.cpp). It returns NULL when the destination has no type 0xb spawn tile or the object
+  can't be made, so from this caller a non-null twin is the normal result. When `obj` is nevertheless NULL, ESI carries that
   NULL into the second tail `d2d_unit_room`, which asserts at line 0x896 in real code; the oracle hooks it and records
   the NULL argument instead.
 - `FUN_0061aed0(room, on)` (ret 8) is the only caller of `d2d_room_flag_400000` (unnamed-frontier.md:319): with `on`
@@ -60,9 +68,12 @@ runs class-3 event nodes through the guarded dispatch `FUN_00586ad0`, which inde
 word and calls the entry with the registers carried through (game-frontier.md:68). The neighbouring entries are
 described elsewhere: events 0 and 1 in act1-end.md:800, event 4 (traps) and event 7 (quest objects) in objects.md,
 event 8 in objects.md's fissure section. Three null dwords end the table; quest source-path strings for a5q1.cpp and
-a5q2.cpp follow at 0x6e19ec, whose relation to the table is not established here. No creation site for event id 11
-was found by scanning the Ghidra decompile dump under tools/ghidra/project for `FUN_005417d0` calls whose first
-argument is 11 (measured 2026-12-09); what feeds this handler stays open.
+a5q2.cpp follow at 0x6e19ec, whose relation to the table is not established here. Event 11's creation site is the
+red portal's InitFn 12, `FUN_0054fe70` (table 0x731bc0 entry 12, objects.txt row 60 `PP`): on level 0x6f, 0x70 or
+0x75 it sets the object's data byte +4 to 0x7d, 0x7e or 0x7f and, unless it already held that, queues
+`FUN_005417d0(0xb, game frame + 1, 0, 0)` (0x54ffad). A scan for a literal first argument 11 misses it: the
+decompile prints it as `0xb`. On the twins' levels it sets +4 back (0x7d -> 0x6f, 0x7e -> 0x70, 0x7f -> 0x75) and
+queues nothing; the other cases (1 / 0x27, 4 / 0x26, 0x2e / 0x4a, 0x6d / 0x79) pair the quest portals.
 
 ## Oracle
 

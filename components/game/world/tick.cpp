@@ -1076,6 +1076,7 @@ auto World::tick_level(std::span<const Order> orders, std::uint32_t now_ms, std:
         make_client_players();
         act3_bind_new_bosses();
         init_new_objects();
+        hide_paired_red_portals();                 // the states are this level's here
         drop_new_gold();
         ground_rooms_up();
         reopen_doors();

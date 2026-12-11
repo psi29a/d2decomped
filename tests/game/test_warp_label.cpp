@@ -39,6 +39,10 @@ int main() try {
     static_assert(d2d::rules::warp_label_string(d2d::rules::level_ids::kDenOfEvil, true) == 0x13de);
     static_assert(d2d::rules::warp_label_string(d2d::rules::level_ids::kDenOfEvil, false) == 0x13dd);
     static_assert(d2d::rules::warp_label_string(d2d::rules::level_ids::kBloodMoor, true) == 0);
+    // FUN_00453e70 (0x453e7d..0x453e9f): a level's own name, the Den's 0x13b8 / 0x13b7 by the same test.
+    static_assert(d2d::rules::level_title_string(d2d::rules::level_ids::kDenOfEvil, true) == 0x13b8);
+    static_assert(d2d::rules::level_title_string(d2d::rules::level_ids::kDenOfEvil, false) == 0x13b7);
+    static_assert(d2d::rules::level_title_string(d2d::rules::level_ids::kBloodMoor, false) == 0);
     // FUN_006416d0 with a tile's 0 and the player's 2: 101 subtiles straight out is 100 (named), 102 is 101 (not).
     assert(d2d::rules::unit_range(101, 0, 0, 2) == 100 && d2d::rules::unit_range(102, 0, 0, 2) > d2d::rules::kWarpLabelRange);
     assert(d2d::rules::unit_range(0, -101, 0, 2) <= d2d::rules::kWarpLabelRange);
