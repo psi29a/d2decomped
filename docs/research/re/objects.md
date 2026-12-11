@@ -928,3 +928,26 @@ region, region +0x1110 = pending list, +0x1c of game = allocator pool):
 - 0x585ce0 (ECX game, EDX unit; void): object event 9. Mode 1: re-queue in 10 frames. Mode 2:
   counter byte data +4 += 1; <= 1: `0x58_1680`, re-queue in 0x19 frames; else the drop
   `0x58_5B90`, on success mode 3 and a re-queue; mode 3: mode 4.
+
+### ClientFn handlers (table 0x7277f0)
+
+`FUN_004bdee0` dispatches the object's `+0x1b4` byte through the 19-entry
+table at `0x7277f0` (function-ids.md); entry 0 is 0 and five more addresses
+sit inside other rows' ranges. Eleven handlers had no name, no doc row and
+no oracle. Each one arrives fastcall on the object in `ECX`, answers in `AL`,
+keep their state in `+0x10`, their 64-bit seed in `+0x20`/`+0x24`, their
+stamp in `+0xd4`, their compare word in `+0x44` and their handle in `+0xc`,
+and drive the mode pair `FUN_00624690(object, word)` then
+`FUN_00470610(object, word)`. Each row names the handler and what its body
+does; `tools/emu/<name>.py` is the oracle.
+
+| ClientFn | Handler | Name | Reading | Oracle |
+|---|---|---|---|---|
+| 1 | `FUN_004bdb90` | `clientfn_answer_one` | `MOV AL,1; RET`: no read, no call, no write | `clientfn_answer_one.py` |
+| 2 | `FUN_004bd730` | `clientfn_seed_start` | one seed advance behind the one-shot `+0xc8`, stamp `seed & 0x3f`, state 1 plus the mode call when the stamp's low six bits are clear, `+0xd4 += 1`, and in state 2 a second advance adds `seed & 0x3f` and returns to state 0 | `clientfn_seed_start.py` |
+| 3 | `FUN_004bd7c0` | `clientfn_seed_start_reset` | the same body, then `FUN_004cb460(object)` on each of its paths | `clientfn_seed_start_reset.py` |
+| 4 | `FUN_004bd860` | `clientfn_phase_draw` | past the stamp, a draw in `[0x1b58, 0x2ee0)`, the record's `+0x12e` into `+0x44`, the pair with 3 then 0; in state 3, `+0x44` against `record->+0xe4 - 0x100` (signed) copies `+0x129` and calls the pair with 0, then the state reset | `clientfn_phase_draw.py` |
+| 7 | `FUN_004bda60` | `clientfn_rearm_10s` | state 0 past the stamp re-arms at `time + 0x2710` with the record's `+0x12a` in `+0x44` and the pair (1, 0); later states draw in `[0x1194, 0x1d4c)` and call the pair with 0 | `clientfn_rearm_10s.py` |
+| 9 | `FUN_004bdba0` | `clientfn_elapsed_gate` | a zero stamp or a gap of `0x3e8` ms or less answers 1; past that, the `FUN_006416d0(object, now)` reading above `0x19` calls `FUN_00465f00(object->+0xc, 2)` and answers 0 | `clientfn_elapsed_gate.py` |
+| 10 | `FUN_004bdb00` | `clientfn_rearm_3s` | the same body as ClientFn 7 with `time + 0xbb8` and `[0x9c4, 0x1d4c)` | `clientfn_rearm_3s.py` |
+| 16 | `FUN_004bde00` | `clientfn_compare_advance` | in state 1 only, `+0x44` equal to the record's `+0x12a` shifted into the high byte moves the object to state 2, clears `+0x44` and calls the pair (0, then the mode call) | `clientfn_compare_advance.py` |
