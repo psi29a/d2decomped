@@ -328,7 +328,7 @@ def run(exe, count):
             machine.w32(skill_rows + ident * SKILL_STRIDE + 0x194, desc)
             if 0 <= desc < SD_COUNT:
                 machine.mu.mem_write(sd_rows + desc * SD_STRIDE + 7, bytes([case["cel"] & 0xFF]))
-        seen = machine.call(FUN, case["p1"], case["p2"], case["m"], case["p4"], case["p5"],
+        machine.call(FUN, case["p1"], case["p2"], case["m"], case["p4"], case["p5"],
                             case["left"], ecx=ECX_ARG, edx=obj, limit=400000)
         want = model(case, {"player": script["player"], "inv": inv, "wield": script["wield"], "slots": script["slots"]})
         if list(events) != want:

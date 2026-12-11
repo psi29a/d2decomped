@@ -4,7 +4,7 @@ A pSrvHitFunc entry: table slot 24 of the 4-byte pointer table at 0x73c840 (the 
 occurs exactly once in the image, at 0x73c8a0; skills.md pins slots 1/12/16 to FUN_005a9a70 /
 FUN_005aa730 / FUN_005aae10, so the numbering is the slot index). The body takes ECX (kept at
 [ebp-0xc], passed on unmodified), EDX — the record whose +0 is a type word and whose +4 indexes
-Missiles.txt — plus one stack word, and always answers 1 through RET 0x4.
+Missiles.txt — plus one stack word, and answers 1 through RET 0x4.
 
 Early bails with 1: a null record; a row index that is negative or at least the Missiles count
 ([tables]+0xb6c); a null owner answer from `FUN_00552fd0` (fastcall on EDX, bare RET); and a

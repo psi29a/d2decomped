@@ -45,7 +45,7 @@ slot pair is selected by [ebp-0x4] at the loop top, not per maker call.
 scripted answer; the hook checks it receives (unit, 12, 0)) and `FUN_0059fa30` (nstack 0; records
 the request words at +0x0/+0x4/+0x10..+0x30/+0x54/+0x58 read back relative to EDX, plus the ECX
 argument). It compares the event sequence — fill, window helpers, stat, then per round the helpers
-and both maker calls with their full request words — and the returned 16 over 21 cases: a static
+and both maker calls with their request words — and the returned 16 over the 21 cases: a static
 case first, then types (2, 5, 0, 1, 3, 6) × path presence (helpers only for null-path types, two
 scripted stat answers). The mutants `orval-from-stat`, `offset-rotation`, `row-word-dropped`,
 `data-pair-swapped` and `window-as-helper` are each caught at the default count and at
