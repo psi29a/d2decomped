@@ -92,39 +92,9 @@ NODE_NEXT = 0xC                             # the next node inside a node
 GUARD = emu.HEAP + 0x40000                  # a buffer the entry must not touch
 GUARD_SIZE = 0x20
 SHA256 = "631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf"
-STOCK = bytes.fromhex("558bec"            # PUSH EBP, MOV EBP,ESP
-                      "85c9"              # TEST ECX,ECX
-                      "57"                # PUSH EDI
-                      "8bfa"              # MOV EDI,EDX
-                      "751f"              # JNZ 0x609229
-                      "689c010000"        # PUSH 0x19c
-                      "e87ceedfff"        # CALL FUN_00408090
-                      "50"                # PUSH EAX
-                      "6837c86c00"        # PUSH 0x6cc837
-                      "e841f8dfff"        # CALL FUN_00408a60
-                      "83c40c"            # ADD ESP,0xc
-                      "6aff"              # PUSH -0x1
-                      "e8e08b0700"        # CALL FUN_00681e09
-                      "8b4918"            # MOV ECX,[ECX+0x18]
-                      "85c9"              # TEST ECX,ECX
-                      "7418"              # JZ 0x609248
-                      "53"                # PUSH EBX
-                      "8b5d08"            # MOV EBX,[EBP+0x8]
-                      "56"                # PUSH ESI
-                      "8b710c"            # MOV ESI,[ECX+0xc]
-                      "8bd3"              # MOV EDX,EBX
-                      "ffd7"              # CALL EDI
-                      "85c0"              # TEST EAX,EAX
-                      "7406"              # JZ 0x609246
-                      "85f6"              # TEST ESI,ESI
-                      "8bce"              # MOV ECX,ESI
-                      "75ef"              # JNZ 0x609235
-                      "5e"                # POP ESI
-                      "5b"                # POP EBX
-                      "5f"                # POP EDI
-                      "5d"                # POP EBP
-                      "c20400")           # RET 0x4
-assert len(STOCK) == 0x60924D - FUNC, f"STOCK is {len(STOCK)} bytes"
+# The body bytes of the local executable: their length, and their sha256.
+STOCK_LEN = 0x60924D - FUNC
+STOCK_SHA256 = "671d125d6d389dae345384a0ecbcad8175c7ff7d2eeca315997eadfcb1e1cbcf"
 MASK = 0xFFFFFFFF
 CALL_LIMIT = 20000
 STACK_WINDOW = 0x20
@@ -398,9 +368,10 @@ class Rig:
     def __init__(self, exe):
         self.machine = emu.Emu(exe)
         machine = self.machine
-        if bytes(machine.read(FUNC, len(STOCK))) != STOCK:
-            raise SystemExit(f"FUN_{FUNC:08x} does not carry the {len(STOCK)} body "
-                             f"bytes the oracle rebuilds")
+        body = bytes(machine.read(FUNC, STOCK_LEN))
+        if hashlib.sha256(body).hexdigest() != STOCK_SHA256:
+            raise SystemExit(f"FUN_{FUNC:08x} does not carry the {STOCK_LEN} body "
+                             f"bytes the oracle expects")
         self.calls = []
         self.exit_esp = 0
         self.stop = None
@@ -510,8 +481,9 @@ def main():
     message = check(exe, options.seed, options.count)
     if message:
         raise SystemExit(f"FAIL {message}")
-    print(f"ok: {options.count} cases for FUN_{FUNC:08x} {NAME} "
-          f"({len(fixed_cases())} of them fixed)")
+    fixed = len(fixed_cases())
+    print(f"ok: {max(options.count, fixed)} cases for FUN_{FUNC:08x} {NAME} "
+          f"({fixed} of them fixed)")
     if options.mutation_check:
         for name in MUTATIONS:
             message = check(exe, options.seed, options.count, name)
