@@ -7,9 +7,10 @@ Run: cd tools/emu && .venv/bin/python control_type9_pair_store.py --exe /path/to
 
 # gaps-runs: FUN_005069f0
 
-`FUN_005069f0` (72 bytes, 0x5069f0..0x506a37) is cdecl on a record in the first
-stack word with a pair of dwords after it, and answers 1. The record's first
-dword is a type tag; anything but 9 runs the internal error path.
+`FUN_005069f0` (72 bytes, 0x5069f0..0x506a37) takes three stack arguments, a
+record, a pair's low dword and its high dword, removes them with `RET 0xc` and
+answers 1. The record's first dword is a type tag; anything but 9 runs the
+internal error path.
 
     005069f0  PUSH EBP
     005069f1  MOV EBP,ESP
@@ -157,6 +158,14 @@ def random_case(rng):
     """The tag, the pair and the seed."""
     return (rng.choice((9, 9, 9, rng.randrange(0, 20))),
             rng.getrandbits(32), rng.getrandbits(32), rng.getrandbits(24))
+
+
+def seed_record(case):
+    """The record as the rig leaves it: the pattern and the tag, no pair."""
+    (tag, low, high, seed) = case
+    image = bytearray(pattern(RECORD_SIZE, seed))
+    image[TAG_OFFSET:TAG_OFFSET + 4] = dword(tag)
+    return bytes(image)
 
 
 def record_of(case, mutation):
@@ -348,7 +357,7 @@ class Rig:
         incoming = incoming_of(seed)
         self.calls = []
         self.exit_esp = 0
-        mu.mem_write(RECORD, record_of(case, None))
+        mu.mem_write(RECORD, seed_record(case))
         mu.mem_write(GUARD, pattern(GUARD_SIZE, seed))
         mu.mem_write(ENTRY_ESP - STACK_WINDOW, pattern(STACK_WINDOW, seed))
         mu.mem_write(ENTRY_ESP, pattern(STACK_WINDOW, seed))
@@ -414,8 +423,9 @@ def main():
     message = check(exe, options.seed, options.count)
     if message:
         raise SystemExit(f"FAIL {message}")
-    print(f"ok: {options.count} cases for FUN_{FUNC:08x} {NAME} "
-          f"({len(fixed_cases())} of them fixed)")
+    fixed = len(fixed_cases())
+    print(f"ok: {max(options.count, fixed)} cases for FUN_{FUNC:08x} {NAME} "
+          f"({fixed} of them fixed)")
     if options.mutation_check:
         for name in MUTATIONS:
             message = check(exe, options.seed, options.count, name)
