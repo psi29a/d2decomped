@@ -14,9 +14,11 @@ Run: cd tools/emu && .venv/bin/python clientfn_answer_one.py --exe /path/to/game
 
 It reads no field of the object in `ECX`, calls nothing and writes no
 memory: the answer is 1 and nothing else changes. The oracle runs the body
-over objects whose fields all differ from the defaults, so a stray read or
-write would show in the captured object bytes or in the call log. The
-mutants answer 0, answer 2 and touch `+0x10`, each of which a case catches.
+over objects whose fields all differ from the defaults, so it compares the
+answer in `AL`, the captured fields and the call log; a read that leaves all
+three unchanged would not show, and a write outside the captured fields
+would not either. The mutants answer 0, answer 2 and touch `+0x10`, each of
+which a case catches.
 Checks game.exe only.
 """
 import argparse
