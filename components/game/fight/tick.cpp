@@ -753,6 +753,9 @@ auto Fight::world(bool in_moor, std::uint32_t now_ms, float elapsed, const Crowd
                 flying.push_back({ missile.sound, missile.dies, missile.x, missile.y, missile.info->hit_sound });
             }
             monster_foes(true);                                  // a monster's missile strikes the monsters hostile to its owner (FUN_005a8730)
+            // Hit 55 (FUN_005acb60) reads the mana as it stands when the missile lands: Prayer's payments
+            // (aura_pulse) come after player_foe's copy.
+            for (const auto& side : sides) foes[side.at].mana = int(side.hero->character.stats.values[d2d::d2s::kMana]);
             missiles_update(*level, missiles, foes, rng, now_ms, reach, [&](Missile& missile) {
                 if (Hero* caster = hero_of(missile.caster)) act_as(*caster);
                 merc_blow = casting_merc = missile.by_merc;
