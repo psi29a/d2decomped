@@ -23,9 +23,12 @@ using namespace d2d::game;
 
 // The game's permanent pairs are object 60 (PP, red): the Cairn Stones'
 // (FUN_005a9930), the Sanctuary's (FUN_0056d130), Anya's (FUN_0058af90) and
-// the Cow Portal (FUN_00594140); [6] is object 100; the rest town portals (59).
+// the Cow Portal (FUN_00594140), Act 5's preset red portals and their twins (FUN_0054fe70, FUN_0056cf40);
+// [6] is object 100; the rest town portals (59).
 static_assert(World::portal_object(2) == 60 && World::portal_object(5) == 60 && World::portal_object(8) == 60 && World::portal_object(11) == 60);
-static_assert(World::portal_object(6) == 100 && World::portal_object(0) == 59 && World::portal_object(World::kGibbetPortal) == 59 && World::portal_object(14) == 59);
+static_assert(World::portal_object(World::kHellPortals) == 60 && World::portal_object(World::kGamePortals - 1) == 60);
+static_assert(World::portal_object(6) == 100 && World::portal_object(0) == 59 && World::portal_object(World::kGibbetPortal) == 59
+              && World::portal_object(World::kGamePortals) == 59);
 
 int main() try {
     const char* mpq_dir = std::getenv("D2_MPQ_DIR");

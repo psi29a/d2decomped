@@ -607,9 +607,13 @@ auto ClientSession::automap_frame() -> void {
                          && !std::ranges::contains(std::array{ 0x6f, 0x70, 0x75, 0x7d, 0x7e, 0x7f }, level->id)) add(x, y, kYellow);
             }
         for (const auto& monster : view.monsters) if (monster.alive()) npc_mark(monster.npc, monster.unit.x, monster.unit.y);
-        for (const auto& portal : view.portals)
-            if (close_by(portal.x, portal.y) && (portal.which < int(d2d::game::World::kGamePortals) || !std::ranges::contains(std::array{ 0x6f, 0x70, 0x75, 0x7d, 0x7e, 0x7f }, level->id)))
+        for (const auto& portal : view.portals) {
+            // A game slot's red one (object 60) as the object above: no mark on those six levels.
+            const bool game_slot = portal.which < int(d2d::game::World::kGamePortals);
+            const bool red = game_slot && d2d::game::World::portal_object(std::size_t(portal.which)) == d2d::rules::object_ids::kPermanentPortal;
+            if (close_by(portal.x, portal.y) && ((game_slot && !red) || !std::ranges::contains(std::array{ 0x6f, 0x70, 0x75, 0x7d, 0x7e, 0x7f }, level->id)))
                 add(portal.x, portal.y, kYellow);
+        }
         for (const auto& other : view.others) {
             bool same_party = !net_game;                                 // local co-op: one party
             if (net_game)

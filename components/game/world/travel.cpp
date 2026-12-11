@@ -8,6 +8,7 @@
 #include "cues.hpp"
 #include "fight.hpp"
 #include "gamedata.hpp"
+#include "internal.hpp"
 #include "inventory.hpp"
 #include "item_text.hpp"
 #include "level.hpp"
@@ -19,6 +20,7 @@
 #include <drlg.hpp>
 #include <level_ids.hpp>
 #include <monsters.hpp>
+#include <object_ids.hpp>
 #include <quests.hpp>
 #include <quests_act3.hpp>
 #include <quests_act5.hpp>
@@ -55,6 +57,20 @@ namespace {
 bool current_skill_warps(const GameData& game_data, const Fight& fight) {
     const auto* skill = fight.skill_in_use() ? game_data.skills.get(fight.actor->swing_skill) : nullptr;
     return skill && skill->warp;
+}
+
+// Where FUN_0056cf40 opens a portal's twin in `there`: its type 11 spawn tile + 3 subtiles (FUN_0061b060,
+// Level::portal_spot), then the free spot round it for a size 3 (FUN_0064e7e0, mask 0xbe11: twin_spot); the
+// map's centre if d2d found no spawn tile.
+std::pair<float, float> twin_at(const Level& there) {
+    if (there.portal_spot.first < 0) return { float(there.ds1.width()) / 2, float(there.ds1.height()) / 2 };
+    const int width = there.ds1.width() * 5, height = there.ds1.height() * 5;
+    const auto flags = [&](int sub_x, int sub_y) -> int {
+        if (sub_x < 0 || sub_y < 0 || sub_x >= width || sub_y >= height || there.walk.empty()) return 0x27;
+        return there.walk[std::size_t(sub_y) * std::size_t(width) + std::size_t(sub_x)];
+    };
+    const auto [spot_x, spot_y] = twin_spot(int(std::floor(there.portal_spot.first * 5)), int(std::floor(there.portal_spot.second * 5)), flags);
+    return { (float(spot_x) + 0.5f) / 5, (float(spot_y) + 0.5f) / 5 };
 }
 
 }  // namespace
@@ -652,6 +668,28 @@ auto World::open_portal_at(float portal_x, float portal_y, std::uint32_t now_ms,
         d2d::log::info("town portal: {} ({:.1f}, {:.1f}) <-> {} ({:.1f}, {:.1f})", level_name(*level), spot_x, spot_y, level_name(town), town_x, town_y);
         return true;
     }
+
+// A preset red portal made on the Frigid Highlands, the Arreat Plateau or the Frozen Tundra: its InitFn 12
+// (FUN_0054fe70) names its hell and queues event 11 a frame on (FUN_00581410), which makes the twin there
+// (FUN_0056cf40: twin_at) and links the two both ways (FUN_00621ce0). d2d opens them now as a game portal pair
+// (kHellPortals, + 2 for each hell after Abaddon), this end on the object's own spot; the object is hidden, the
+// pair draws it. Walking into either end takes the player out by the other (use_portal).
+auto World::red_portal_made(std::size_t npc_index, std::uint32_t now_ms) -> bool {
+    constexpr int kAbaddon = 0x7d;
+    const int destination = d2d::rules::object_ids::red_portal_destination(level->id);
+    if (destination == 0 || npc_index >= level->npcs.size()) return false;
+    const Level* hell = game_data->level(destination);
+    if (!hell || hell->ds1.width() == 0) { d2d::log::info("not implemented: level {} (a red portal's far end)", destination); return false; }
+    const std::size_t pair = kHellPortals + 2 * std::size_t(destination - kAbaddon);
+    const auto& made = level->npcs[npc_index];
+    const auto [twin_x, twin_y] = twin_at(*hell);
+    portal[pair] = { level, made.x, made.y, now_ms };
+    portal[pair + 1] = { hell, twin_x, twin_y, now_ms };
+    grow_states(npc_states, *level);
+    if (npc_index < npc_states.size()) npc_states[npc_index].hidden = true;
+    d2d::log::info("red portal: {} ({:.1f}, {:.1f}) <-> {} ({:.1f}, {:.1f})", level_name(*level), made.x, made.y, level_name(*hell), twin_x, twin_y);
+    return true;
+}
 
 // Walking into one: out by the other (OperateFn 15, FUN_00584870).
 auto World::use_portal(std::uint32_t now_ms) -> void {

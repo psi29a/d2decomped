@@ -80,7 +80,8 @@ auto World::act1_enter(const Level& from, const Level& into) -> void {
 // (both Selectable; mode 0 isn't); the client's OP counter takes mode 1 to 2 (slime_doors_on).
 // The Gidbinn stand's InitFn 39 (FUN_005b9d40) takes a3q3's data +0x2c: 2 once
 // Ormus has it (BladeQuest::stand_done), else 0; the Gidbinn's altar's InitFn 25
-// (0x5b9af7) mode 2 with a3q3 shut (+9 clear: closed_at_join).
+// (0x5b9af7) mode 2 with a3q3 shut (+9 clear: closed_at_join). Act 5's preset red
+// portals (InitFn 12, FUN_0054fe70) open their pairs (red_portal_made).
 auto World::init_new_objects() -> void {
         auto& seen = objects_inited[level];
         for (; seen < level->npcs.size(); ++seen) {
@@ -108,6 +109,8 @@ auto World::init_new_objects() -> void {
                 doors.try_emplace({ level, int(seen) }, Door{ std::exchange(eve.chamber_portal_mode, 2), now });
             if (made.object_id == d2d::rules::EveQuest::kLastPortal)
                 doors.try_emplace({ level, int(seen) }, Door{ std::exchange(eve.last_portal_mode, 2), now });
+            if (made.object_id == d2d::rules::object_ids::kPermanentPortal && d2d::rules::object_ids::red_portal_destination(level->id))
+                static_cast<void>(red_portal_made(seen, now));   // false: it stays an object leading nowhere, logged
         }
     }
 

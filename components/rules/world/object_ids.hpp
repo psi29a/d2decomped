@@ -94,6 +94,18 @@ inline constexpr int kBank = 267;             // the stash: an automap icon only
 inline constexpr int kSewerStairs = 366;      // its automap icon only open (mode 2)
 inline constexpr int kSanctuaryWaypoint = 402;   // its automap icon only in the Arcane Sanctuary
 inline constexpr int kSubclassWaypoint = 0x40;   // objects.txt SubClass bit: a waypoint
+// A red portal's InitFn 12 (FUN_0054fe70) on the Frigid Highlands, the Arreat Plateau or the Frozen Tundra
+// (0x6f, 0x70, 0x75): its data byte +4 0x7d, 0x7e, 0x7f (Abaddon, the Pit of Acheron, the Infernal Pit) and
+// event 11 next frame (FUN_00581410 -> FUN_0056cf40), its twin there. 0 for any other level: there it opens no
+// pair of its own (its quest or its twin's maker does).
+[[nodiscard]] constexpr int red_portal_destination(int level) {
+    switch (level) {
+    case 0x6f: return 0x7d;
+    case 0x70: return 0x7e;
+    case 0x75: return 0x7f;
+    default: return 0;
+    }
+}
 }  // namespace object_ids
 
 }  // namespace d2d::rules

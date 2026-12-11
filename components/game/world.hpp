@@ -567,17 +567,20 @@ struct World {
     // FUN_0058af90), [9] its twin. [10] the Cube's Cow Portal (object 60,
     // FUN_00594140) in the camp, [11] its twin in the Moo Moo Farm. [12] the
     // Gibbet's town portal when Cain has no room (FUN_00593290 -> FUN_0056d130:
-    // nobody's own), [13] its twin in the camp. From [14] on, the other
-    // players' town portals, a pair each (Player::portal_pair).
+    // nobody's own), [13] its twin in the camp. [14], [16], [18]: the preset
+    // red portals of the Frigid Highlands, the Arreat Plateau and the Frozen
+    // Tundra (object 60, InitFn 12), [15], [17], [19] their twins in Abaddon,
+    // the Pit of Acheron and the Infernal Pit (red_portal_made). From [20] on,
+    // the other players' town portals, a pair each (Player::portal_pair).
     // A portal's other end is k ^ 1.
     struct Portal { const Level* level = nullptr; float x = 0, y = 0; std::uint32_t born = 0; };
-    static constexpr std::size_t kGamePortals = 14, kTemplePortal = 8, kCowPortal = 10, kGibbetPortal = 12;
+    static constexpr std::size_t kGamePortals = 20, kTemplePortal = 8, kCowPortal = 10, kGibbetPortal = 12, kHellPortals = 14;
     // A slot's objects.txt row: 60 (PP, red) for [2..5] and [8..11]
     // (FUN_005a9930, FUN_0056d130, FUN_0058af90, FUN_00594140 make object
-    // 60), 100 (SJ) for [6], else 59 (TP, blue).
+    // 60) and [14..19], 100 (SJ) for [6], else 59 (TP, blue).
     [[nodiscard]] static constexpr int portal_object(std::size_t which) {
         if (which == 6) return 100;
-        return (which >= 2 && which <= 5) || (which >= 8 && which <= 11) ? 60 : 59;
+        return (which >= 2 && which <= 5) || (which >= 8 && which <= 11) || (which >= kHellPortals && which < kGamePortals) ? 60 : 59;
     }
     bool cow_portal_opened = false;        // this game's (quest record 0xb's flag, FUN_00544720)
     // a5q2's cages' portals (FUN_005888d0: object 189, as Cain's): the freed
@@ -774,6 +777,9 @@ struct World {
     void act3_bind_new_bosses();
     // The quest objects' InitFns on the objects made since the last call (rooms_up adds them room by room).
     void init_new_objects();
+    // A preset red portal made in this level (npc `npc_index`): its pair opens to its Act 5 hell (InitFn 12,
+    // event 11, rules::object_ids::red_portal_destination); false where it leads nowhere or the far level isn't built.
+    bool red_portal_made(std::size_t npc_index, std::uint32_t now_ms);
     // The gold piles the rooms just up made (Spawning::LevelState::gold): onto
     // their level's floor, lying already. A joined game's come from its host.
     void drop_new_gold();
