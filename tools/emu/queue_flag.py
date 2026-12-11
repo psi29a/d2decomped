@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Src/D2QSQueue.cpp's head read: FUN_006c1fd0.
 
-Run: cd tools/emu && .venv/bin/python queue_head.py --exe /path/to/game.exe --mutation-check
+Run: cd tools/emu && .venv/bin/python queue_flag.py --exe /path/to/game.exe --mutation-check
 (no shebang; the sha256 of the exe is checked)
 
 # gaps-runs: FUN_006c1fd0

@@ -1,10 +1,10 @@
 # Subtiles — game.exe 1.14d
 
-`Src/SubTile.cpp`'s three remaining helpers, the isometric window they share and
-the 0x14-byte descriptor two of them fill. The assert strings in
+`Src/SubTile.cpp`'s helpers, the isometric window they share and the
+0x14-byte descriptor two of them fill. The assert strings in
 `game-srcfiles.tsv` place `0x60d510`, `0x60d7e0` and `0x60d9c0` in
 `Src/SubTile.cpp`; `0x60d6f0`, `0x60d840` and `0x60da80` are the same file's
-compression pipeline and are not covered here.
+compression pipeline, covered by their own oracles.
 
 A subtile is 0x200 bytes: sixteen rows of 0x20. The window the helpers look at
 starts at `+0xe` with four bytes, widens by four per row down to row 7 (`+0`

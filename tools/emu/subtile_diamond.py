@@ -26,6 +26,7 @@ four.  The descriptor's other bytes are left as they were.  The `memset` of the
 buffer is redundant — the fifteen rows write all 0x100 bytes — so the oracle
 does not claim to see it; it checks the bytes and the descriptor.
 """
+import struct
 import sys
 
 import _tile_rig as rig
@@ -46,6 +47,8 @@ MUTATIONS = (
     "buffer_at_8",
     "window_start_zero",
     "desc_untouched",
+    "clears_untouched",
+    "untouched_at_zero",
 )
 
 
@@ -102,8 +105,15 @@ class Model:
         flag = 0 if self.defect == "descriptor_flag_zero" else 1
         size = 0x200 if self.defect == "size_0x200" else (0x0F if self.defect == "size_0x0f" else 0x100)
         pointer = block + 8 if self.defect == "buffer_at_8" else block
-        desc = (flag, size, 0 if self.defect == "desc_untouched" else pointer)
-        return rig.Run(case.answers["desc"], (desc, bytes(out)), (("ALLOC", 0x100, block),))
+        if self.defect == "desc_untouched":
+            pointer = 0
+        descriptor = bytearray(b"\xee" * rig.DESCRIPTOR)
+        if self.defect in ("clears_untouched", "untouched_at_zero"):
+            descriptor = bytearray(rig.DESCRIPTOR)
+        descriptor[8:10] = struct.pack("<H", flag)
+        descriptor[0xA:0xC] = struct.pack("<H", size)
+        descriptor[0x10:0x14] = struct.pack("<I", pointer)
+        return rig.Run(case.answers["desc"], (bytes(descriptor), bytes(out)), (("ALLOC", 0x100, block),))
 
 
 def cases(count):
@@ -138,7 +148,7 @@ def real_run(world, func, case, context):
     desc, source, block = context
     e = world.e
     result = e.call(func, desc, source)
-    fields = ((e.r16(desc + 8), e.r16(desc + 0xA), e.r32(desc + 0x10)), e.read(block, 0x100))
+    fields = (e.read(desc, rig.DESCRIPTOR), e.read(block, 0x100))
     return rig.Run(result & rig.MASK, fields, tuple(world.calls))
 
 
