@@ -67,9 +67,8 @@ the top of every round, where the product call overwrites `EDX` with the high
 half of its answer: the running word at `[EBP+0x10]` is added to the product's
 low half, and the `ADC` adds the carry of that sum to the product's high half,
 which becomes the running word of the round after. The product is
-`FUN_00684c60`, which `tools/emu/timer_now.py` on 2026-12-10 reads as the CRT's
-64-bit arithmetic helper taking four words and answering `EDX:EAX` through
-`ret 0x10`; the walk hands it the word, a zero, the scale and a zero. The count
+`FUN_00684c60`, the CRT's 64-bit arithmetic helper taking four words and
+answering `EDX:EAX` through `ret 0x10`; the walk hands it the word, a zero, the scale and a zero. The count
 is unsigned here: `JBE` after `TEST ESI,ESI` leaves only on a zero count.
 
 `XrefsTo 0x5225e0` on 2026-12-10 lists one call, `FUN_00522ae0` at `0x522b47`,
