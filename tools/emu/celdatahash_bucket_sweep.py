@@ -603,7 +603,7 @@ def check(rig, case, want):
         if got["memory"][name] != value:
             if isinstance(value, tuple):
                 diff = next((i for i, (a, b)
-                             in enumerate(zip(got["memory"][name], value))
+                             in enumerate(zip(got["memory"][name], value, strict=False))
                              if a != b), None)
                 return (f"{label} memory {name}: first difference at [{diff}]: "
                         f"got={got['memory'][name][diff]} want={value[diff]} "
@@ -612,7 +612,7 @@ def check(rig, case, want):
     if got["esp"] != want["esp"]:
         return describe(f"{label} esp", got["esp"], want["esp"])
     if got["below"] != want["below"]:
-        for i, (a, b) in enumerate(zip(got["below"], want["below"])):
+        for i, (a, b) in enumerate(zip(got["below"], want["below"], strict=False)):
             if a != b:
                 return (f"{label} below: first difference at +0x{i:x}: "
                         f"got=0x{a:02x} want=0x{b:02x} "

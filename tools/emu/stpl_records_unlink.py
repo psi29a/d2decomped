@@ -203,7 +203,6 @@ def layout_of(case):
     """The (count, base) the object carries: shape 0 the null pair, shape 1
     the count 0 with a base, shape 2 to 5 the positive counts."""
     (seed, shape) = case
-    low = low_of(case)
     if shape == 0:
         return (0, 0)
     if shape == 1:
@@ -491,7 +490,7 @@ def check(rig, case, want):
     if got["esp"] != want["esp"]:
         return f"{label} esp: got={got['esp']:#x} want={want['esp']:#x}"
     if got["below"] != want["below"]:
-        for i, (a, b) in enumerate(zip(got["below"], want["below"])):
+        for i, (a, b) in enumerate(zip(got["below"], want["below"], strict=False)):
             if a != b:
                 return (f"{label} below: first difference at +0x{i:x}: "
                         f"got=0x{a:02x} want=0x{b:02x} "

@@ -317,7 +317,7 @@ def check(rig, case, mutation=None):
     problems = []
     if len(got_trace) != len(want_trace):
         problems.append(f"trace length {len(got_trace)} != {len(want_trace)}")
-    for i, (g, w) in enumerate(zip(got_trace, want_trace)):
+    for i, (g, w) in enumerate(zip(got_trace, want_trace, strict=False)):
         if g != w:
             problems.append(f"call {i}: {g!r} != {w!r}")
     if got_ret != want_ret:

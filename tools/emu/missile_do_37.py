@@ -129,7 +129,7 @@ def build(machine, seed, rig):
     machine.w32(y, 3)
     s = u32(machine.alloc(0x14))                         # +0x10 word must stay inside this block
     words = (rng.randrange(-9, 9), rng.randrange(-9, 9), rng.randrange(-9, 9), rng.randrange(-9, 9))
-    for off, w in zip((0xa, 0xc, 0xe, 0x10), words):     # +0xa e-live, +0xc d-live, velocity pair
+    for off, w in zip((0xa, 0xc, 0xe, 0x10), words, strict=False):     # +0xa e-live, +0xc d-live, velocity pair
         machine.mu.mem_write(s + off, struct.pack("<H", w & 0xFFFF))
     machine.w32(y + 0x14, s)                             # param_1[5] of the accessors is [Y+0x14]
 

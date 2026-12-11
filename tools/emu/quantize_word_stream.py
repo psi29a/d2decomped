@@ -517,7 +517,7 @@ def verify(machine, tbl_read, cfg, claim=None):
         raise CaseFailure(f"output window exceeded: {lo} > {OUT_CAP:#x}")
     padded = model.ob + bytes(lo - len(model.ob))
     if buf[:lo] != padded[:lo]:
-        for i, (a, b) in enumerate(zip(buf[:lo], padded[:lo])):
+        for i, (a, b) in enumerate(zip(buf[:lo], padded[:lo], strict=False)):
             if a != b:
                 raise CaseFailure(f"byte {i} mismatch: real {a:#02x} model {b:#02x}")
         raise CaseFailure(f"buffer length differs: real {len(buf)} model {len(padded)}")
