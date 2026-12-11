@@ -27,9 +27,8 @@ The two scans differ in when a row ends: the zero run ends it when either flag
 is set (its run, or the zeros after it, reached the limit), the literal run only
 when its own run did — a row whose literals are followed by zeros is closed by
 the next pass's zero scan.  The output block is freed by nobody here: the caller
-owns it.  `FUN_0060b7c0` and the kind-0 writers of the cel tables call it.
+owns it.  The kind-0 writers of the cel tables call it.
 """
-import struct
 import sys
 
 import _codec_rig as rig

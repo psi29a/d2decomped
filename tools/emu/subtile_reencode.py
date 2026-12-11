@@ -40,7 +40,7 @@ MUTATIONS = (
     "size_not_divided",
     "key_low_byte_only",
     "scan_0x100",
-    "scan_0x200_all", 
+    "scan_0x200_all",
     "holes_inverted",
     "always_diamond",
     "always_encode",
@@ -181,10 +181,10 @@ def real_run(world, func, case, context):
     source, dest = context
     world.e.call(func, 0, ecx=world.callback, regs={"eax": source, "edi": dest})
     raw = world.e.read(dest, 0x14)
-    first, second = struct.unpack("<II", raw[:8])
-    flags, size = struct.unpack("<HH", raw[8:12])
-    third = struct.unpack("<I", raw[0xC:0x10])[0]
-    data = struct.unpack("<I", raw[0x10:0x14])[0]
+    first, second = rig.r32(raw, 0), rig.r32(raw, 4)
+    flags, size = rig.r16(raw, 8), rig.r16(raw, 0xA)
+    third = rig.r32(raw, 0xC)
+    data = rig.r32(raw, 0x10)
     state = "zero" if data == 0 else ("left" if data == 0xDDDD else "new")
     out = world.e.read(data, size) if size else b""
     return rig.Run(0, out=out, desc=(first, second, flags, size, third, state),

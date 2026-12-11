@@ -174,10 +174,10 @@ def real_run(world, func, case, context):
     source, desc = context
     world.e.call(func, desc, regs={"eax": source})
     raw = world.e.read(desc, 0x14)
-    first, second = struct.unpack("<II", raw[:8])
-    flags, size = struct.unpack("<HH", raw[8:12])
-    third = struct.unpack("<I", raw[0xC:0x10])[0]
-    data = struct.unpack("<I", raw[0x10:0x14])[0]
+    first, second = rig.r32(raw, 0), rig.r32(raw, 4)
+    flags, size = rig.r16(raw, 8), rig.r16(raw, 0xA)
+    third = rig.r32(raw, 0xC)
+    data = rig.r32(raw, 0x10)
     out = world.e.read(data, size) if size else b""
     return rig.Run(0, out=out, desc=(first, second, flags, size, third), calls=rig.call_names(world.calls))
 

@@ -237,8 +237,8 @@ the end (lines 0x19, 0x6f and 0x45).
 | Function | Counts | The byte comes from | Stack (`ret`) |
 |---|---|---|---|
 | `FUN_0060d280` | bytes equal to it | the first byte of the range | cap, `&first`, `&second` (`0xc`) |
-| `FUN_0060d3a0` | bytes **not** equal to it | the first stack word | byte, cap, `&first`, `&second` (`0x10`) |
 | `FUN_0060d310` | bytes equal to it | `CL`, truncated to a byte | end, cap, `&first`, `&second` (`0x10`), start in EDX |
+| `FUN_0060d3a0` | bytes **not** equal to it | the first stack word | byte, cap, `&first`, `&second` (`0x10`) |
 
 `0x60d3a0`'s skip loop walks the run of the byte itself, which is how the row
 encoder measures a row's literals: the caller's pointer is left at the first

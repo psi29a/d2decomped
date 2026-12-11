@@ -33,6 +33,20 @@ DESCRIPTOR = 0x14
 CALLBACK = bytes.fromhex("0fb64424046bc003034424080344240c83c801c20c00")
 
 
+def r16(raw, offset=0):
+    """One little-endian word, checked for length before it is read."""
+    if len(raw) < offset + 2:
+        raise ValueError(f"{len(raw)} bytes for a word at {offset}")
+    return int.from_bytes(raw[offset:offset + 2], "little")
+
+
+def r32(raw, offset=0):
+    """One little-endian dword, checked for length before it is read."""
+    if len(raw) < offset + 4:
+        raise ValueError(f"{len(raw)} bytes for a dword at {offset}")
+    return int.from_bytes(raw[offset:offset + 4], "little")
+
+
 def dword(value):
     """One little-endian dword."""
     return struct.pack("<I", value & MASK)
@@ -96,10 +110,8 @@ class World(tile.World):
     def descriptor(self, addr):
         """The 0x14-byte descriptor as (dwords, flags, size, data)."""
         raw = self.e.read(addr, DESCRIPTOR)
-        dwords = struct.unpack("<IIII", raw[:16])
-        flags, size = struct.unpack("<HH", raw[8:12])
-        data = struct.unpack("<I", raw[0x10:0x14])[0]
-        return (dwords, flags, size, data)
+        return ((r32(raw, 0), r32(raw, 4), r32(raw, 8), r32(raw, 0xC)),
+                r16(raw, 8), r16(raw, 0xA), r32(raw, 0x10))
 
 
 def window():

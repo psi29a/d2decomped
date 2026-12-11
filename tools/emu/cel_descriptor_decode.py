@@ -146,9 +146,9 @@ def real_run(world, func, case, context):
     source, dest = context
     world.e.call(func, case.key, world.callback, ecx=dest, edx=source)
     dwords = world.e.read(dest, 0x14)
-    first, second = struct.unpack("<II", dwords[:8])
-    flags, size = struct.unpack("<HH", dwords[8:12])
-    data = struct.unpack("<I", dwords[0x10:0x14])[0]
+    first, second = rig.r32(dwords, 0), rig.r32(dwords, 4)
+    flags, size = rig.r16(dwords, 8), rig.r16(dwords, 0xA)
+    data = rig.r32(dwords, 0x10)
     out = world.e.read(data, size) if size else b""
     return rig.Run(0, out=out, desc=(first, second, flags, size), calls=rig.call_names(world.calls))
 
