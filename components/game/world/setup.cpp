@@ -634,6 +634,7 @@ auto World::swap_npc_states(const Level* from) -> void {
         grow_states(npc_states, *level);
         show_palace();
         act5_hide();
+        hide_paired_red_portals();                 // made by the arrival's init_new_objects, before these states were in
         if (level->id == d2d::rules::SevenTombsQuest::kLair && tombs.tyrael_gone)   // Tyrael has left (FUN_0059df50: record +0x3d)
             for (std::size_t i = 0; i < level->npcs.size() && i < npc_states.size(); ++i)
                 if (level->npcs[i].hc_idx == d2d::rules::SevenTombsQuest::kTyrael) npc_states[i].hidden = true;

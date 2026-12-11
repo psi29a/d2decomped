@@ -8,6 +8,7 @@
 // object comes up (game slots 14..19, the object hidden: the pair draws it);
 // walking into either end comes out by the other. Elsewhere a red portal
 // opens nothing of its own. No game data.
+#include <ai/units.hpp>
 #include <ds1.hpp>
 #include <gamedata.hpp>
 #include <level.hpp>
@@ -16,8 +17,10 @@
 #include <object_ids.hpp>
 #include <world.hpp>
 
+#include <algorithm>
 #include <cassert>
 #include <cstddef>
+#include <cstdint>
 #include <cstdio>
 #include <exception>
 #include <memory>
@@ -66,17 +69,45 @@ int main() try {
         red_portal(highlands, 5.5f, 2.5f);
         World world(&data, -1, -1);
         world.level = &highlands;
-        world.init_new_objects();
-        const std::size_t pair = World::kHellPortals + 2 * std::size_t(red_portal_destination(from) - 0x7d);
+        world.now = 100;
+        world.init_new_objects();                                      // a tick: the states are this level's
+        world.hide_paired_red_portals();
+        const std::size_t pair = World::red_portal_pair(red_portal_destination(from));
+        assert(pair == World::kHellPortals + 2 * std::size_t(red_portal_destination(from) - 0x7d));
         const auto& here = world.portal[pair];
         const auto& there = world.portal[pair + 1];
-        assert(here.level == &highlands && here.x == 5.5f && here.y == 2.5f);
+        assert(here.level == &highlands && here.x == 5.5f && here.y == 2.5f && here.born == 100);
         assert(there.level == data.level(red_portal_destination(from)) && there.x == (18 + 0.5f) / 5 && there.y == (18 + 0.5f) / 5);
         assert(world.npc_states.size() == 2 && world.npc_states[1].hidden && !world.npc_states[0].hidden);
         for (std::size_t other = World::kHellPortals; other < World::kGamePortals; ++other)
             assert(other == pair || other == pair + 1 || !world.portal[other].level);
+        const std::uint32_t born = here.born;
+        world.now = 200;
         world.init_new_objects();                                      // seen once: no second pair
-        assert(world.portal[pair].born == here.born);
+        assert(world.portal[pair].born == born && world.portal[pair + 1].born == born);
+    }
+
+    // An arrival (World::arrive) makes the objects before the level's states are in: the departing level's are
+    // left alone, and the portal is hidden in the arrival's once swap_npc_states puts them in.
+    {
+        Level camp;
+        plain(camp, d2d::rules::level_ids::kHarrogath);
+        for (int npc = 0; npc < 3; ++npc) camp.npcs.emplace_back().root = "monsters";
+        Level highlands;
+        plain(highlands, 0x6f);
+        highlands.npcs.emplace_back().root = "objects";
+        red_portal(highlands, 5.5f, 2.5f);
+        World world(&data, -1, -1);
+        world.level = &camp;
+        world.npc_states.assign(camp.npcs.size(), UnitState{});
+        world.level = &highlands;                                      // arrive: the level first, its rooms, then the objects
+        world.init_new_objects();
+        assert(world.portal[World::red_portal_pair(0x7d)].level == &highlands);
+        assert(world.npc_states.size() == 3 && std::ranges::none_of(world.npc_states, &UnitState::hidden));
+        world.swap_npc_states(&camp);
+        assert(world.npc_states.size() == 2 && world.npc_states[1].hidden && !world.npc_states[0].hidden);
+        const auto kept = world.other_npcs.find(&camp);
+        assert(kept != world.other_npcs.end() && kept->second.size() == 3 && std::ranges::none_of(kept->second, &UnitState::hidden));
     }
 
     // Harrogath's or Nihlathak's Temple's: no pair of their own.
@@ -98,7 +129,8 @@ int main() try {
     red_portal(tundra, 4.f, 4.f);
     World lonely(&bare, -1, -1);
     lonely.level = &tundra;
-    assert(!lonely.red_portal_made(0, 0));
+    const bool opened = lonely.red_portal_made(0, 0);
+    assert(!opened);
     for (std::size_t slot = World::kHellPortals; slot < World::kGamePortals; ++slot) assert(!lonely.portal[slot].level);
     std::puts("test_red_portals: ok");
     return 0;

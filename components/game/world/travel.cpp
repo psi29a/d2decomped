@@ -673,22 +673,30 @@ auto World::open_portal_at(float portal_x, float portal_y, std::uint32_t now_ms,
 // (FUN_0054fe70) names its hell and queues event 11 a frame on (FUN_00581410), which makes the twin there
 // (FUN_0056cf40: twin_at) and links the two both ways (FUN_00621ce0). d2d opens them now as a game portal pair
 // (kHellPortals, + 2 for each hell after Abaddon), this end on the object's own spot; the object is hidden, the
-// pair draws it. Walking into either end takes the player out by the other (use_portal).
+// pair draws it (hide_paired_red_portals: an arrival makes it before the level's states are in). Walking into
+// either end takes the player out by the other (use_portal).
 auto World::red_portal_made(std::size_t npc_index, std::uint32_t now_ms) -> bool {
-    constexpr int kAbaddon = 0x7d;
     const int destination = d2d::rules::object_ids::red_portal_destination(level->id);
     if (destination == 0 || npc_index >= level->npcs.size()) return false;
     const Level* hell = game_data->level(destination);
     if (!hell || hell->ds1.width() == 0) { d2d::log::info("not implemented: level {} (a red portal's far end)", destination); return false; }
-    const std::size_t pair = kHellPortals + 2 * std::size_t(destination - kAbaddon);
+    const std::size_t pair = red_portal_pair(destination);
     const auto& made = level->npcs[npc_index];
     const auto [twin_x, twin_y] = twin_at(*hell);
     portal[pair] = { level, made.x, made.y, now_ms };
     portal[pair + 1] = { hell, twin_x, twin_y, now_ms };
-    grow_states(npc_states, *level);
-    if (npc_index < npc_states.size()) npc_states[npc_index].hidden = true;
     d2d::log::info("red portal: {} ({:.1f}, {:.1f}) <-> {} ({:.1f}, {:.1f})", level_name(*level), made.x, made.y, level_name(*hell), twin_x, twin_y);
     return true;
+}
+
+// The level's preset red portals whose pair is open: hidden in its states, which must be the current ones (the
+// tick after init_new_objects; swap_npc_states once the arrival's are in).
+auto World::hide_paired_red_portals() -> void {
+    const int destination = d2d::rules::object_ids::red_portal_destination(level->id);
+    if (destination == 0 || portal[red_portal_pair(destination)].level != level) return;
+    grow_states(npc_states, *level);
+    for (std::size_t index = 0; index < level->npcs.size() && index < npc_states.size(); ++index)
+        if (level->npcs[index].root == "objects" && level->npcs[index].object_id == d2d::rules::object_ids::kPermanentPortal) npc_states[index].hidden = true;
 }
 
 // Walking into one: out by the other (OperateFn 15, FUN_00584870).

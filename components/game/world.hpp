@@ -780,6 +780,10 @@ struct World {
     // A preset red portal made in this level (npc `npc_index`): its pair opens to its Act 5 hell (InitFn 12,
     // event 11, rules::object_ids::red_portal_destination); false where it leads nowhere or the far level isn't built.
     bool red_portal_made(std::size_t npc_index, std::uint32_t now_ms);
+    // Hides this level's preset red portal in the current NPC states once its pair is open (the pair draws it).
+    void hide_paired_red_portals();
+    // The slot of the pair a red portal to `hell` (0x7d..0x7f) opens: kHellPortals, + 2 for each hell after Abaddon.
+    [[nodiscard]] static constexpr std::size_t red_portal_pair(int hell) { return kHellPortals + 2 * std::size_t(hell - 0x7d); }
     // The gold piles the rooms just up made (Spawning::LevelState::gold): onto
     // their level's floor, lying already. A joined game's come from its host.
     void drop_new_gold();
