@@ -122,6 +122,12 @@ void draw_monster_bar(std::vector<std::uint8_t>& framebuffer, const Scene& scene
 
 namespace {
 
+// The Den's quest open in this game (FUN_004b92e0(0, 1)): neither cleared in it (13) nor closed (15).
+bool den_open(const View& view) {
+    const auto den = view.game_quests[std::size_t(d2d::rules::DenQuest::kQuest)];
+    return !(den >> 13 & 1) && !(den >> 15 & 1);
+}
+
 // A portal's look and light: the red one (object 60, PP) for the game's
 // permanent pairs, the true tomb's way down (object 100, SJ), else the town
 // portal's (World::portal_object).
@@ -212,10 +218,11 @@ void view_units(const Scene& scene, const View& view, float camera_x, float came
     // 768 ms), then ON; named by where they lead (-2000 - which). Tristram
     // Cain's (which kGamePortals, object 189: its token tP is TP's files, MPQ names
     // being case-blind) has no name: Selectable0..2 all 0.
+    // The name is the destination's LevelName text (FUN_00454f30 -> FUN_00453e70: Levels.txt row +0x16e), not its key.
     for (const auto& portal : view.portals) {
-        const Level* destination = portal.which < int(d2d::game::World::kGamePortals) ? scene.level(portal.destination) : nullptr;
+        const auto title = portal.which < int(d2d::game::World::kGamePortals) ? scene.level_titles.find(portal.destination) : scene.level_titles.end();
         const auto [mode, mode_ms] = portal_mode(scene, portal, now_ms);
-        out.push_back({ portal.x, portal.y, &scene.npc_anim(portal_look(scene, portal.which), mode), 0, destination ? &destination->name : nullptr,
+        out.push_back({ portal.x, portal.y, &scene.npc_anim(portal_look(scene, portal.which), mode), 0, title != scene.level_titles.end() ? &title->second : nullptr,
                         mode_ms, -2000 - portal.which });
         out.back().shadow = false;
         out.back().pick_rank = -6;                             // an object
@@ -623,13 +630,18 @@ auto ClientSession::automap_frame() -> void {
                 add(other.unit.x, other.unit.y, same_party ? std::array<int, 3>{ 0, 0xff, 0 } : std::array<int, 3>{ 0xff, 0, 0 },
                     same_party && automap.names ? other.name : std::string{}, kGreen);
         }
-        // The top right (FUN_0045ad60): the level's name, the version, the
+        // The top right (FUN_0045ad60): the level's name (FUN_0045a050 -> FUN_00453e70: rules::level_title_string, else
+        // its LevelName text, Scene::level_titles), the version, the
         // difficulty past Normal (0x1057 of 0x1423 / 0x1422), EXPANSION (0x58ca).
         // No game name / password lines: game.exe's (FUN_00459e90) show only
         // Battle.net's (config +0x1f / +0x245), empty in a TCP/IP or
         // single-player game (automap.md "The top right").
         automap.lines.clear();
-        if (level) automap.lines.push_back(level->name);
+        if (level) {
+            const auto title = scene->level_titles.find(level->id);
+            if (const int id = d2d::rules::level_title_string(level->id, den_open(view))) automap.lines.push_back(string_id(*scene, std::uint16_t(id)));
+            else automap.lines.push_back(title != scene->level_titles.end() ? title->second : level->name);
+        }
         automap.lines.emplace_back("v 1.14d");
         if (const int difficulty = net_game ? net_game->difficulty : character.header.active_difficulty(); difficulty == 1 || difficulty == 2) {
             auto line = string_id(*scene, 0x1057);
@@ -705,9 +717,7 @@ auto ClientSession::warp_under_cursor(int hover_x, int hover_y, float view_x, fl
     if (label.warp < 0) return label;
     const auto& warp = level->warps[std::size_t(label.warp)];
     if (d2d::rules::unit_range(subtile(warp.unit_x) - player_x, subtile(warp.unit_y) - player_y, 0, 2) > d2d::rules::kWarpLabelRange) return label;
-    // The Den's quest open in this game (FUN_004b92e0(0, 1)): neither cleared in it (13) nor closed (15).
-    const auto den = view.game_quests[std::size_t(d2d::rules::DenQuest::kQuest)];
-    if (const int id = d2d::rules::warp_label_string(warp.destination, !(den >> 13 & 1) && !(den >> 15 & 1))) {
+    if (const int id = d2d::rules::warp_label_string(warp.destination, den_open(view))) {
         label.text = string_id(*scene, std::uint16_t(id));
     } else if (const auto name = scene->level_warp_names.find(warp.destination); name != scene->level_warp_names.end()) {
         const auto text = lookup_string(*scene, std::string_view(name->second));

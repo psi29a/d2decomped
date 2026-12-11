@@ -393,6 +393,7 @@ struct GameData {
     struct WaypointLevel { int waypoint = 0, level = 0; std::string name; };
     std::array<std::vector<WaypointLevel>, 5> waypoint_levels;
     std::unordered_map<int, std::string> level_names;  // Levels.txt Id -> LevelName (a string key)
+    std::unordered_map<int, std::string> level_titles; // Levels.txt Id -> its LevelName's text (row +0x16e): a portal there shows it
     std::unordered_map<int, std::string> level_warp_names;   // Levels.txt Id -> LevelWarp (a string key): the name a warp there shows (row +0x1be)
     // Sounds.txt by Index: file (under data\global\sfx or, for speech,
     // data\local\sfx) and volume 0..255.
