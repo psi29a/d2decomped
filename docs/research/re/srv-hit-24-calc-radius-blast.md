@@ -52,7 +52,7 @@ first, then types (2, 5, 0, 1, 3, 6) × path presence (helper types also run wit
 row-word skip, an out-of-range skill answer, the signed index bail and a null record. The mutants
 `static-window-off`, `calc-clamp-off`, `blast-axis-swapped`, `or-flags-swapped` and
 `center-regs-swapped` are each caught at the default count and at `--count 1`: case 0's negative
-calc answer, distinct axes and asymmetric row words distinguish all five.
+calc answer, distinct axes and asymmetric row words distinguish the five.
 
 Cross-references: the window matches T312/T359 (`docs/research/re/unit-pair-spot-stamp.md`), the
 area walk is traced in area_damage_walk.py (positional order cx, cy, radius, record, aurafilter;

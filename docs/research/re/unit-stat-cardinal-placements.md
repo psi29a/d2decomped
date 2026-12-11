@@ -1,6 +1,6 @@
 # FUN_005a3490 — `unit_stat_cardinal_placements`
 
-A fastcall on ECX (kept across the body), EDX (unit) and two stack words the body never reads,
+A fastcall on ECX (kept across the body), EDX (unit) and two stack words the body does not read,
 with no caller found in the binary. It zeroes a 92-byte request on its frame through the fill
 thunk at `FUN_00681ef0` (bare RET; the caller adds 0xc), writes the header words {0x21, unit},
 picks the unit's x/y with the type window of T312/T330/T354 (static path fields +0xc/+0x10 for
@@ -49,7 +49,7 @@ and both maker calls with their full request words — and the returned 16 over 
 case first, then types (2, 5, 0, 1, 3, 6) × path presence (helpers only for null-path types, two
 scripted stat answers). The mutants `orval-from-stat`, `offset-rotation`, `row-word-dropped`,
 `data-pair-swapped` and `window-as-helper` are each caught at the default count and at
-`--count 1`: case 0's static-type bases and non-zero stat answer distinguish all five.
+`--count 1`: case 0's static-type bases and non-zero stat answer distinguish the five.
 
 Cross-references: the type window matches T312/T330/T354; the maker params match missiles.md
 ("Making it — FUN_0059fa30"); `unit_stat_value` is described in names.tsv (its row for 0x625480).

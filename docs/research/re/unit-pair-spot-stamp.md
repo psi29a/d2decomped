@@ -1,6 +1,6 @@
 # FUN_005fd850 — `unit_pair_spot_stamp`
 
-A fastcall on EDX (unit) plus two stack words the body never reads, with no caller found in
+A fastcall on EDX (unit) plus two stack words the body does not read, with no caller found in
 the binary. It resolves the unit's room through `d2d_unit_room`, bails when that is null, picks
 the unit's x/y with the same type window as T312 and T330 (static path fields +0xc/+0x10 for
 types 2/4/5, else `d2d_path_get_x/y` or 0 with no path), then runs up to ten rounds that advance
@@ -44,4 +44,4 @@ round three, ten failures) × seven types × path presence × two counter pairs 
 the adds), plus a null-room bail. The mutants `pair-stores-dropped`, `type-window-off`,
 `bases-swapped`, `spot-args-swapped` and `tail-args-swapped` are each caught at the default count
 and at `--count 1`: case 0 is a static-type immediate-success case whose arithmetic distinguishes
-every pair.
+each pair.
