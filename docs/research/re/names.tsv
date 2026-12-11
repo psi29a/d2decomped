@@ -406,6 +406,7 @@ address	name	evidence
 0044b860	launch_flag_8	The launch record's word +0x1ef gets bit 3. Only caller FUN_00453910 (unnamed-frontier.md)
 0044b880	set_quit_program	ECX -> DAT_0070ee8c, the flag FUN_0044b8a0 sets to 1 at 0x44b946 and tests at 0x44b98a after shutdown (0 = back to the menus, return 3 / 4); callers pass 0 (net-join.md "The client's leave flags")
 0044bba0	get_7a0460	Returns DAT_007a0460; the client's game start FUN_0044e200 sets DAT_007a0620 to whether it's nonzero (frontier-ring.md)
+0044bd20	net_watchdog_check	Disasm 0x44bd20..0x44bd8e + tools/emu/net_watchdog_check.py oracle 2026-12-11
 0044be30	word_high_byte_set	Fastcall record in ECX, the byte in DL: the word at +0 is masked 0xe0ff, ORed with DL << 8 and stored as a word, so the high byte becomes DL and the low byte is kept; ESI restored, EAX's upper half kept. No call site (frontier-small-44.md)
 0044bf00	global_70f234_get	no args: returns the dword at 0x70f234; FUN_00461250 command 8 tests its bit 8 (collision.md "The client's command switch")
 0044bf10	global_70f2bc_get	no args: returns the dword at 0x70f2bc; FUN_00461250 command 8 tests its bit 8 (collision.md "The client's command switch")
