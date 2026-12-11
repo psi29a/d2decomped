@@ -21,10 +21,28 @@ Line (`all`): `NEED_A NEED_B LEVEL OPEN D1 D2 D3 aN`, each D `CODE:DROPS:FE` (th
 how many drops, then the record's flail-done and cube-done bytes +0xd / +0xe). The players' states: needs (needs the
 Flail), flail, will (Khalim's Will held), khalim (the Act 3 quest word's bit 0 for the difficulty), box (Cube held),
 flail+box, needs>box (picks up the Cube after the first death), cursor-flail (the Flail in hand).
+
+Struct fields (docs/research/re/structs.tsv; the rows cite this block). V read in the 1.14d disassembly of game.exe:
+  game +0x10f4 quest_state: FUN_00543640 0x543642 loads it; +0 head record, +0xc buffer, +8 started flag (quests.md:173, :597).
+  game +0x1120 player_buckets: FUN_005537d0 0x55380e takes its address (the 128 buckets of the game's players, quests.md:309);
+    the walk follows unit +0xe4 (0x55387d). The harness fills bucket 0 only: a one-chain list.
+  quest_record +0 kind (FUN_00543640 0x543670), +0xf4 next (0x543674), +0x18 data (FUN_005bbc00 0x5bbc27), +9 open and +0xc
+    state (quests.md:185, :456; the state is written by the hooked FUN_00544350).
+  council_data (the Temple record's data) +0xd flail done, +0xe cube done (FUN_005bbc00 0x5bbc52, 0x5bbcc9, 0x5bbced), +0x3c
+    flails wanted, +0x40 cubes wanted (LAB_005bb7b0 0x5bb82c, 0x5bb842; zeroed at 0x5bbc61).
+  player_data +0x10, +0x14, +0x18 quest flag block handle by difficulty: LAB_005bb7b0 0x5bb7f6 reads [pdata + diff*4 + 0x10]
+    (the stride and the three difficulties give the other two: I).
+  inventory +0 header 0x1020304 (FUN_0063c1e0 0x63c1f0), +0xc first item (FUN_0063b2c0 0x63b2d8), +0x20 cursor item
+    (0x63c1f8); item data +0x64 the next item (FUN_0063dfa0 0x63dfbe..0x63dfc3: item data + 0x5c, then +8).
+  unit +0xe4 the next player of the chain (0x55387d); unit +0xb8 on a monster: the code FUN_005bbc00 stores before the drop
+    (0x5bbc7b, 0x5bbcfa); monster_data +0x26 the superunique id (FUN_005a01e0 0x5a01f5, called at 0x543acc).
+Not registered, bare offsets kept in the code with a comment: unit +8 (the harness copies the id there; U, no read traced),
+quest_record +0xa (printed as `aN`: the doc calls +9 and +0xa both "open", quests.md:116 and :185; U which byte means what).
 """
 import argparse
 import itertools
 import os
+import struct
 import sys
 from pathlib import Path
 
@@ -103,11 +121,11 @@ class Rig:
         h(0x53D670, lambda c: self.rec("flagpkt"), 4)
         h(0x53B280, lambda c: self.rec("pkt", 0x53B280), 2)
         self.game = e.alloc(0x2000)
-        ql = e.alloc(0x20)
-        e.w32(self.game + 0x10F4, ql)
-        e.w32(ql + 8, 1)
-        e.w32(ql + 0xC, e.alloc(0x10))
-        e.w32(self.game + 0xA8, FRAME)
+        g = self.g = e.view("game", self.game)
+        g.quest_state = e.alloc(0x20)
+        qs = e.view("quest_state", g.quest_state)
+        qs.started, qs.buffer = 1, e.alloc(0x10)
+        g.frame = FRAME
 
     def rec(self, *a):
         self.log.append(a)
@@ -119,7 +137,7 @@ class Rig:
 
     def set_mode(self, c):
         u, m = c.arg(0), c.arg(1)
-        self.e.w32(u + 0x10, m)
+        self.e.view("unit", u).mode = m
         return self.rec("mode", u, m)
 
     def drop(self, c):
@@ -128,15 +146,15 @@ class Rig:
 
     def set_state(self, c):
         rec, st = c.mu.reg_read(UC_X86_REG_ECX), c.mu.reg_read(UC_X86_REG_EDX) & 0xFF
-        c.mu.mem_write(rec + 0xC, bytes([st]))
+        self.e.view("quest_record", rec).state = st
         return self.rec("state", st)
 
     def reset(self):
         """A fresh case on the same booted rig: clear the Python side (the game's own tables stay)."""
         for d in (self.log, self.bits, self.pdata, self.room_of, self.level_of, self.units, self.inv):
             d.clear()
-        self.e.w32(self.game + 0x1120, 0)
-        self.e.w32(self.game + 0xA8, FRAME)
+        self.g.player_buckets = 0
+        self.g.frame = FRAME
 
     def handle(self):
         self.next_handle += 0x10
@@ -146,11 +164,12 @@ class Rig:
         """A player unit in `level`; `flags` {difficulty: [(word, bit)]} are quest bits already set."""
         e = self.e
         u = e.alloc(0x200)
-        e.w32(u + 0xC, pid)
-        pd = e.alloc(0x100)                          # the callbacks read +0x4c of the player data (zero = may act)
+        e.view("unit", u).id = pid
+        pd = e.alloc(0x100)
+        pdv = e.view("player_data", pd)
         for d in range(3):
             h = self.handle()
-            e.w32(pd + 0x10 + 4 * d, h)
+            pdv[f"quest_flags_{d}"] = h
             for w, b in flags.get(d, ()):
                 self.bits[(h, w, b)] = 1
         self.pdata[u] = pd
@@ -164,20 +183,19 @@ class Rig:
         e = self.e
         prev = 0
         for u in players:
-            e.w32(u + 0xE4, 0)
+            e.view("unit", u).player_next = 0
             if prev:
-                e.w32(prev + 0xE4, u)
+                e.view("unit", prev).player_next = u
             prev = u
-        e.w32(self.game + 0x1120, players[0] if players else 0)
+        self.g.player_buckets = players[0] if players else 0
 
     def item(self, code):
         e = self.e
         u = e.alloc(0x40)
-        e.w32(u, 4)
-        e.w32(u + 4, self.cls[code])
+        v = e.view("unit", u)
+        v.type, v["class"] = 4, self.cls[code]
         self.nextid += 1
-        e.w32(u + 0xC, self.nextid)
-        e.w32(u + 0x14, e.alloc(0x80))               # item data
+        v.id, v.data = self.nextid, e.alloc(0x80)     # data: the item data
         return u
 
     def append_item(self, p, code):
@@ -185,30 +203,30 @@ class Rig:
         inv, last = self.inv[p]
         it = self.item(code)
         if last:
-            e.w32(e.r32(last + 0x14) + 0x64, it)
+            e.view("item_data", e.view("unit", last).data).next = it
         else:
-            e.w32(inv + 0xC, it)
+            e.view("inventory", inv).first_item = it
         self.inv[p] = (inv, it)
 
     def give_inventory(self, p, codes, cursor=None):
         e = self.e
         inv = e.alloc(0x40)
-        e.w32(inv, 0x1020304)
+        e.view("inventory", inv).magic = 0x1020304
         self.inv[p] = (inv, 0)
         for code in codes:
             self.append_item(p, code)
         if cursor:
-            e.w32(inv + 0x20, self.item(cursor))
-        e.w32(p + 0x60, inv)
+            e.view("inventory", inv).cursor = self.item(cursor)
+        e.view("unit", p).inventory = inv
 
     def monster_unit(self, cls):
         e = self.e
         m = e.alloc(0x200)
-        e.w32(m, 1)
-        e.w32(m + 4, cls)
+        v = e.view("unit", m)
+        v.type, v["class"] = 1, cls
         self.nextid += 1
-        e.w32(m + 0xC, self.nextid)
-        e.w32(m + 8, self.nextid)
+        v.id = self.nextid
+        e.w32(m + 8, self.nextid)                    # bare: the harness copies the id to unit +8 (U, no read traced)
         room = self.handle()
         self.room_of[m] = room
         self.level_of[room] = TRAV
@@ -229,21 +247,23 @@ def run(rig, people_spec, close=False):
     people = [build(rig, i + 1, lv, st) for i, (st, lv) in enumerate(people_spec)]
     rig.link_players(people)
     e.call(FACTORY, ecx=rig.game, limit=20000000)    # every record of the quest table, made by the game
-    rec, r = 0, e.r32(e.r32(rig.game + 0x10F4))
+    rec, r = 0, e.view("quest_state", rig.g.quest_state).records
     while r:
-        if e.r32(r) == 0x13:
+        q = e.view("quest_record", r)
+        if q.kind == 0x13:
             rec = r
-        r = e.r32(r + 0xF4)
+        r = q.next
     e.call(JOIN, 1, ecx=rig.game, edx=people[0], limit=20000000)   # the first player's join (0x532673 pushes 1)
     if close:                                        # the game's own closer, as the join path 0x54631e calls it
         e.call(CLOSER, ecx=0x13, regs={"eax": rig.game}, limit=100000)
-    d = e.r32(rec + 0x18)
+    qr = e.view("quest_record", rec)
+    d = e.view("council_data", qr.data)
     leaders = [rig.monster_unit(c) for c in (345, 346, 345)]
     for m, su in zip(leaders, (26, 27, 29)):         # monster data: flag 2 = superunique (+0x16), its id (+0x26)
         md = e.alloc(0x100)
-        e.mu.mem_write(md + 0x16, (2).to_bytes(2, "little"))
-        e.mu.mem_write(md + 0x26, su.to_bytes(2, "little"))
-        e.w32(m + 0x14, md)
+        mdv = e.view("monster_data", md)
+        mdv.flags, mdv.superunique = 2, su
+        e.view("unit", m).data = md
     for m in leaders:
         e.call(ATTACH, 0x13, ecx=rig.game, edx=m, limit=600000)
         e.call(MADE, ecx=rig.game, edx=m, limit=600000)
@@ -256,10 +276,10 @@ def run(rig, people_spec, close=False):
         n0 = len(rig.log)
         e.call(DEATH, people[0], ecx=rig.game, edx=m, limit=2000000)
         drops = [x for x in rig.log[n0:] if x[0] == "drop"]
-        code = e.read(m + 0xB8, 4).decode("latin1").strip() if drops else "-"
-        out.append(f"{code}:{len(drops)}:{e.read(d + 0xD, 1)[0]}{e.read(d + 0xE, 1)[0]}")
-    out.append(f"a{e.read(rec + 0xA, 1)[0]}")
-    return e.read(rec + 9, 1)[0], out
+        code = struct.pack("<I", e.view("unit", m).death_item_code).decode("latin1").strip() if drops else "-"
+        out.append(f"{code}:{len(drops)}:{d.flail_done}{d.cube_done}")
+    out.append(f"a{e.read(rec + 0xA, 1)[0]}")      # bare: quest_record +0xa, which byte means what is U (see the header)
+    return qr.open, out
 
 
 def rows(rig, mode):
