@@ -47,7 +47,8 @@ Run: cd tools/emu && .venv/bin/python clientfn_release_object.py --exe /path/to/
 The state gate is an equality against zero (`JNE`), so any non-zero dword at
 `+0x10` answers 1 without touching anything else. Otherwise the body needs
 the time record from `0x463dd0` (NULL answers 1), resolves the two sub-objects
-and answers 1 if either is NULL, and then calls `0x6416d0(object, time)`.
+and answers 1 if the first lookup is NULL or the second is non-NULL, and then
+calls `0x6416d0(object, time)`.
 That reading is compared signed with 0x19 (`JGE`): 25 or more answers 1 with
 nothing released. Below it the body frees the *time record's* `+0x2c` pointer
 when it is set, dispatches kind 0x13 with the time record, sub-kind 2 and the
