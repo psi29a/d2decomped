@@ -47,9 +47,10 @@ range [names.tsv](names.tsv) describes for `gamemenu_slider_draw`.
 0047e89f  RET 0xc
 ```
 
-`MOV ESP,EBP` before the `POP EBP` drops the six pushed words at once, so the
-`RET 0xc` only has to remove the caller's three. The descriptor is therefore the
-frame at `EBP - 0x48`, `0x48` bytes long, and the entry answers whatever the slot
+The callee removes its six words with its own `RET 0x18`, as the section below
+shows, so `MOV ESP,EBP` only discards the local frame and the outer `RET 0xc`
+removes the entry's three stack words. The descriptor is therefore the frame at
+`EBP - 0x48`, `0x48` bytes long, and the entry answers whatever the slot
 answered.
 
 ### the callee
@@ -76,9 +77,10 @@ so `0x7bc964` is one of those cels and the descriptor carries it at `+0x34`.
 
 ## the oracle
 
-`tools/emu/cel_descriptor_draw.py` runs the entry over 300 cases (5 fixed) with
-the `memset` and the slot hooked. It compares the two calls with their words,
-the `0x48` byte descriptor as the slot sees it, the seven registers, `ESP`, the
-`0x20` bytes below and at the entry `ESP` and a guard buffer.
-`--mutation-check` plants one defect at a time in the model: 33 of them, each
-caught.
+`tools/emu/cel_descriptor_draw.py` runs the entry with the `memset` and the slot
+hooked. It compares the two calls with their words, the `0x48` byte descriptor
+as the slot sees it, the seven registers, `ESP`, the `0x20` bytes below and at
+the entry `ESP` and a guard buffer. Run
+`cd tools/emu && .venv/bin/python cel_descriptor_draw.py --exe /path/to/game.exe
+--mutation-check` and it prints the case and mutation totals; `--mutation-check`
+plants one defect at a time and requires each to be caught.
