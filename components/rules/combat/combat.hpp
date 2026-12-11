@@ -670,6 +670,11 @@ struct Taken { bool hit = false, blocked = false, dodged = false; int damage = 0
              int life_drain_fine = 0, mana_drain_fine = 0, stamina_drain_fine = 0, stun_ticks = 0;
              std::optional<int> sum; };   // element_fine: each field after the reduction in 256ths, under 0 kept; sum: the record total before the clamp; `damage` / `frac` are it clamped   // by element type: the rolls before the resistance and what they dealt after it (whole points)
 enum class Motion : std::uint8_t { standing, walking, running };
+// The defender's rolls on a monster's blow (FUN_0057dfb0 / FUN_0057dd60, on `defence`, its seed):
+// its block (a third running; `can_block` false: none), Weapon Block standing, then evade moving,
+// else avoid a missile or dodge a swing. `blocked` / `dodged` name the one that took it.
+struct Defended { bool blocked = false, dodged = false; [[nodiscard]] bool any() const { return blocked || dodged; } };
+Defended defender_rolls(const Fighter& defender, Motion motion, bool missile, bool can_block, Rng& defence);
 // `rng` is the attacker's seed (the to-hit, the damage), `defender_rng` the defender's (the block,
 // Weapon Block, dodge, avoid, evade: FUN_0057dd60), `damage_rng` a missile's own (its damage rolls,
 // FUN_005a89a0); either missing rolls on `rng`.

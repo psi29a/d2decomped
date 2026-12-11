@@ -1498,8 +1498,44 @@ struck unit, and does no damage itself.
 Re-check: `python3 tools/ghidra/fn.py 005abd70`,
 `python3 tools/ghidra/calls.py 005abd70`.
 
-d2d: **not ported**; no d2d code names it (`git grep -n 005abd70` finds only this
-note).
+It is slot 31 of the table (missmode.py reads it there): Missiles.txt row 277
+`firehead`, the srvmissile of VampireMissile, the Vampires' Skill4.
+
+d2d: ported for a monster's missile ("Server hit functions on a monster's missile" below).
+
+## Server hit functions on a monster's missile
+
+`tools/emu/monster_hits.py` runs game.exe's own (the real tables loaded) and writes
+`tests/monster_missile_hits_cases.inc`; `test_missile_hit_rules` holds
+`rules/combat/missile_hits.cpp` to it, `test_monster_missile_hits` the flight
+(`missile_flight.hpp`). `FUN_005adf10` runs the row's hit function after the owner's
+to-hit (rows with ToHit; none of these) and before the damage's roll (`FUN_005a89a0`,
+only when the return has bit 2): 0 passes the unit by, 1 ends with no damage, 2 deals it
+and flies on, 3 deals it and ends. With no unit (`FUN_005adf10(0, 1)`, the flight's end)
+the function runs too.
+
+- **Hit 1** (`FUN_005a9a70`: fireball, vampirefireball, desertfireball, impfireball,
+  sucfireball, catapult cold ball, explodingarrowexp2, freezingarrowexp3). Radius
+  sHitPar1 when over 0 (no skill read, 0x5a9ad6), else the missile's skill's calc1 at
+  least 1; no skill, no walk. One record: `FUN_005a8c70` rolls the missile's own
+  EType stat pair (fire 0x30 / 0x149, ...) on its seed; HitFlags (+0xa8, the
+  loader's `FUN_00661b20` type 8) OR into its first dword, ResultFlags (+0xac, type 3)
+  into its word +4. `FUN_0056bad0` (ECX game, EDX the owner; x, y, radius, record, 0)
+  walks the owner's foes (0x8583), and each takes the sink `FUN_0056ba90` ->
+  `FUN_0056b9c0`: a 0 word returns at once; else `FUN_0057dfb0(unit, 1, 0)` (the
+  defender's rolls, can-block 0), any result clearing flag 1; with flag 1 left, get-hit
+  4 unless state 0x36, `FUN_0057c6c0` deals it; `FUN_0057cee0` either way. Returns 1, so
+  the struck unit gets no blow of its own. ResultFlags 0 lands nothing (bugs.md 157).
+- **Hit 31** (`FUN_005abd70`, firehead): above; the roll comes before the damage's on
+  the same seed.
+- **Hit 55** (`FUN_005acb60`, baal inferno): a player (type 0) only. sHitPar1 1..100
+  (clamped) of stat 8 through `FUN_00483360`, at least 1, all of it when that's as much
+  or more, written with `FUN_00627260` (no floor); returns 2. Not a player: 2 with no
+  drain. A player with no mana, or sHitPar1 under 1: 1 (bugs.md 158).
+
+d2d: hits 1, 31 and 55 (missile_flight.hpp `area_hit`, `leech`, hit 55's drain into
+`Foe::mana_drop`); hit 59's ring and 58's bolt were already there (`hit_spawn`). Not
+yet: the other slots monster rows use (todo.md).
 
 ## Other `UNIT/Missile.cpp` routines: creation and callback helpers (static trace)
 

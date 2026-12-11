@@ -23,6 +23,7 @@
 #include <level_ids.hpp>
 #include <melee_reach.hpp>
 #include <merc.hpp>
+#include <missile_hits.hpp>
 #include <monsters.hpp>
 #include <overlays.hpp>
 #include <points.hpp>
@@ -405,6 +406,7 @@ auto Fight::player_foe(std::uint32_t now_ms) -> Foe {
         foe.seed = &actor->seed;
         foe.life_pct = int(std::int64_t(actor->character.stats.get(d2d::d2s::kLife)) * 100 / std::max<std::int64_t>(actor->character.stats.get(d2d::d2s::kMaxLife), 1));
         foe.max_life = int(actor->character.stats.values[d2d::d2s::kMaxLife]); foe.max_mana = int(actor->character.stats.values[d2d::d2s::kMaxMana]);
+        foe.mana = int(actor->character.stats.values[d2d::d2s::kMana]);
         // Diablo's score of the player (FUN_005e8530).
         const auto stat = [&](int id) { return int(actor->psum[std::size_t(id)]); };
         auto& pick = foe.pick;
@@ -809,6 +811,13 @@ auto Fight::world(bool in_moor, std::uint32_t now_ms, float elapsed, const Crowd
                 if (index >= 0) return &monsters[std::size_t(index)].seed;
                 auto* pet = pet_monster(owner);
                 return pet ? &pet->seed : nullptr;
+            }, [&](int owner, int rolled) {                       // hit 31 (firehead): the Vampire's life takes the roll
+                // FUN_005abd70 writes stat 6 on the owner FUN_00552fd0 finds; a dead one is left as it is here
+                // (ponytail: not traced whether game.exe's finds a dead owner).
+                const int index = monster_index(owner);
+                if (index < 0 || !monsters[std::size_t(index)].alive()) return;
+                auto& shooter = monsters[std::size_t(index)];
+                shooter.set_life_fine(d2d::rules::leech_life(shooter.life_fine(), shooter.max_life_fine(), rolled));
             });
             war_cry_reach(*game_data, *level, missiles, monsters, now_ms);   // a monster's nova on its allies (hit 18): the subtiles it just crossed
             merc_blow = casting_merc = false;
@@ -1289,6 +1298,8 @@ auto Fight::hurt_side(std::span<Foe> side, std::uint32_t now_ms) -> void {
             thorns_back(blow, now_ms);
             drain_heal(blow, preview);
         }
+        // Baal's inferno (hit 55, FUN_005acb60) writes the mana less its drain itself (FUN_00627260): no floor.
+        if (foe.mana_drop > 0) actor->character.stats.values[d2d::d2s::kMana] -= foe.mana_drop;
         // Mana Burn and the El drains (FUN_0057aa60 / FUN_0057aaa0: under one point left is none).
         for (const auto& [drained, stat] : { std::pair{ foe.mana_burn, d2d::d2s::kMana }, std::pair{ foe.stamina_drain, d2d::d2s::kStamina } }) {
             if (drained <= 0) continue;
