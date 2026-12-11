@@ -1195,7 +1195,7 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                 pad_capture_held[button] = button == std::size_t(pad::Button::LeftTrigger) ? first.left_trigger >= 0.5f
                                          : button == std::size_t(pad::Button::RightTrigger) ? first.right_trigger >= 0.5f : first.held[button];
             const bool controls_pad = screen == Screen::InGame && session.controls.open;
-            const pad::SkillUi skill_ui = controls_pad || !session.pad_config.skill_buttons ? pad::SkillUi::None
+            const pad::SkillUi skill_ui = controls_pad ? pad::SkillUi::None
                                          : session.skillbar.picking == 3 ? pad::SkillUi::Wheel
                                          : session.skill_strip >= 0 ? pad::SkillUi::Strip : pad::SkillUi::None;
             const bool chooser_closed = session.loot_chooser.take_controller_close();
@@ -1240,7 +1240,7 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                 pad_actions.click_down = false;
                 pad_actions.click_release = false;
             }
-            // In the field a pad plays without a cursor: its buttons hit what is in reach (ClientSession::pad_act).
+            // In the field a pad plays without a cursor: its buttons hit what is in reach (ClientSession::apply_skill_pad).
             if (session.touch_pointer.active || session.touch_pointer.press || session.touch_pointer.release) {
                 mouse.x = int(session.touch_pointer.x);
                 mouse.y = int(session.touch_pointer.y);
@@ -1267,7 +1267,6 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
             pad_cursor_hidden = pad_field || roster_navigation
                 || (session.touch_enabled && session.last_device == touch::LastDevice::Touch && !session.held);
             session.pad_playing = pad_in_use && session.last_device == touch::LastDevice::Gamepad;
-            session.pad_cue = pad_field && !session.pad_config.skill_buttons && session.last_device == touch::LastDevice::Gamepad;
             // The button labels of the pad playing the UI: a co-op partner's while they have the screen.
             const int label_pad = seats.label_pad(coop_game, ui_seat);
             session.pad_family = label_pad >= 0 ? gamepads.family(SDL_JoystickID(label_pad))

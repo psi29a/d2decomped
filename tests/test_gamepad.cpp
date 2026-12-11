@@ -25,21 +25,19 @@ Sample with(Button which) { Sample sample; sample.held[std::size_t(which)] = tru
 
 int main() try {
     // Loot has its own modal Back/page edges even when field bindings cast on East.
-    for (const bool skill_buttons : { false, true }) {
-        for (const bool swap_confirm : { false, true }) {
-            Config config; config.skill_buttons = skill_buttons; config.swap_confirm = swap_confirm;
-            Mapper mapper(config);
-            const auto button = swap_confirm ? Button::South : Button::East;
-            assert(mapper.step(with(button), Context::Game, .016f).loot_cancel);
-            assert(!mapper.step(with(button), Context::Game, .016f).loot_cancel);
-            (void)mapper.step({}, Context::Game, .016f);
-            assert(mapper.step(with(Button::Start), Context::Game, .016f).loot_cancel);
-            (void)mapper.step({}, Context::Game, .016f);
-            assert(mapper.step(with(Button::DpadRight), Context::Game, .016f).loot_page == 1);
-            assert(mapper.step(with(Button::DpadRight), Context::Game, .3f).loot_page == 0);
-            (void)mapper.step({}, Context::Game, .016f);
-            assert(mapper.step(with(Button::DpadLeft), Context::Game, .016f).loot_page == -1);
-        }
+    for (const bool swap_confirm : { false, true }) {
+        Config config; config.swap_confirm = swap_confirm;
+        Mapper mapper(config);
+        const auto button = swap_confirm ? Button::South : Button::East;
+        assert(mapper.step(with(button), Context::Game, .016f).loot_cancel);
+        assert(!mapper.step(with(button), Context::Game, .016f).loot_cancel);
+        (void)mapper.step({}, Context::Game, .016f);
+        assert(mapper.step(with(Button::Start), Context::Game, .016f).loot_cancel);
+        (void)mapper.step({}, Context::Game, .016f);
+        assert(mapper.step(with(Button::DpadRight), Context::Game, .016f).loot_page == 1);
+        assert(mapper.step(with(Button::DpadRight), Context::Game, .3f).loot_page == 0);
+        (void)mapper.step({}, Context::Game, .016f);
+        assert(mapper.step(with(Button::DpadLeft), Context::Game, .016f).loot_page == -1);
     }
 
     // Closing a loot modal cannot turn a held Back/attack button into a cast or walk.
@@ -48,12 +46,12 @@ int main() try {
         (void)mapper.step(with(Button::South), Context::Game, .016f);
         mapper.consume_until_neutral();
         const auto held = mapper.step(with(Button::South), Context::Game, .016f);
-        assert(!held.click_down && !held.click_press);
+        assert(held.skill_slot < 0 && !held.slot_down[0]);
         Sample stick; stick.lx = 1.f;
         assert(!mapper.step(stick, Context::Game, .016f).move_active);
         (void)mapper.step({}, Context::Game, .016f);
         assert(mapper.step(stick, Context::Game, .016f).move_active);
-        assert(mapper.step(with(Button::South), Context::Game, .016f).click_press);
+        assert(mapper.step(with(Button::South), Context::Game, .016f).skill_slot == 0);
     }
     // Inside the dead zone nothing moves.
     {
@@ -98,33 +96,34 @@ int main() try {
         const float quick = mapper.step(full, Context::Game, 0.1f).cursor_dy;
         assert(slow > 0 && quick > slow * 2);
     }
-    // A click is one press edge, held down, then one release; the right trigger clicks too.
+    // A panel's click is one press edge, held down, then one release; in a menu the right trigger clicks too.
     {
         Mapper mapper;
-        Actions actions = mapper.step(with(Button::South), Context::Game, 0.016f);
+        Actions actions = mapper.step(with(Button::South), Context::Panel, 0.016f);
         assert(actions.click_press && actions.click_down && !actions.click_release);
-        actions = mapper.step(with(Button::South), Context::Game, 0.016f);
+        actions = mapper.step(with(Button::South), Context::Panel, 0.016f);
         assert(!actions.click_press && actions.click_down);
-        actions = mapper.step(Sample{}, Context::Game, 0.016f);
+        actions = mapper.step(Sample{}, Context::Panel, 0.016f);
         assert(actions.click_release && !actions.click_down);
         Sample trigger; trigger.right_trigger = 0.8f;
-        assert(mapper.step(trigger, Context::Game, 0.016f).click_press);
+        assert(mapper.step(trigger, Context::Menu, 0.016f).click_press);
         trigger.right_trigger = 0.4f;   // still held: between the press and release thresholds
-        assert(mapper.step(trigger, Context::Game, 0.016f).click_down);
+        assert(mapper.step(trigger, Context::Menu, 0.016f).click_down);
     }
-    // A pad that goes away (an empty Sample) lets go of a held click and a walk.
+    // A pad that goes away (an empty Sample) lets go of a held skill and a walk.
     {
         Mapper mapper;
         Sample held = with(Button::South); held.lx = 1.f;
-        assert(mapper.step(held, Context::Game, 0.016f).move_active);
+        const Actions holding = mapper.step(held, Context::Game, 0.016f);
+        assert(holding.move_active && holding.slot_down[0]);
         const Actions gone = mapper.step(Sample{}, Context::Game, 0.016f);
-        assert(gone.click_release && !gone.click_down && !gone.move_active);
+        assert(!gone.slot_down[0] && !gone.move_active);
     }
-    // East right-clicks in the game; in a menu it's Esc, except on the title, where Esc quits.
+    // East casts its slot in the game; in a menu it's Esc, except on the title, where Esc quits.
     {
         Mapper mapper;
         Actions actions = mapper.step(with(Button::East), Context::Game, 0.016f);
-        assert(actions.rclick_press && actions.keys.empty());
+        assert(actions.skill_slot == 1 && !actions.rclick_press && actions.keys.empty());
         mapper.step(Sample{}, Context::Game, 0.016f);
         actions = mapper.step(with(Button::East), Context::Menu, 0.016f);
         assert(!actions.rclick_press && has(actions, Key::Escape));
@@ -135,19 +134,22 @@ int main() try {
     // A key is sent once per press, not every frame it's held.
     {
         Mapper mapper;
-        assert(has(mapper.step(with(Button::North), Context::Game, 0.016f), Key::Inventory));
-        assert(mapper.step(with(Button::North), Context::Game, 0.016f).keys.empty());
+        assert(has(mapper.step(with(Button::LeftStick), Context::Game, 0.016f), Key::ToggleRun));
+        assert(mapper.step(with(Button::LeftStick), Context::Game, 0.016f).keys.empty());
         mapper.step(Sample{}, Context::Game, 0.016f);
-        assert(has(mapper.step(with(Button::North), Context::Game, 0.016f), Key::Inventory));
+        assert(has(mapper.step(with(Button::LeftStick), Context::Game, 0.016f), Key::ToggleRun));
     }
-    // The D-pad: the belt in the game, arrows in the menus; Start is the game menu or Enter.
+    // The D-pad: the belt in the game, arrows in the menus; Start is the panel list, the game menu in a panel, or Enter.
     {
         Mapper mapper;
         assert(has(mapper.step(with(Button::DpadLeft), Context::Game, 0.016f), Key::Belt3));
         mapper.step(Sample{}, Context::Game, 0.016f);
         assert(has(mapper.step(with(Button::DpadLeft), Context::Menu, 0.016f), Key::Left));
         mapper.step(Sample{}, Context::Menu, 0.016f);
-        assert(has(mapper.step(with(Button::Start), Context::Game, 0.016f), Key::Escape));
+        const Actions strip = mapper.step(with(Button::Start), Context::Game, 0.016f);
+        assert(strip.panel_strip && !has(strip, Key::Escape));
+        mapper.step(Sample{}, Context::Panel, 0.016f);
+        assert(has(mapper.step(with(Button::Start), Context::Panel, 0.016f), Key::Escape));
         mapper.step(Sample{}, Context::Game, 0.016f);
         assert(has(mapper.step(with(Button::Start), Context::Title, 0.016f), Key::Return));
     }
@@ -172,7 +174,7 @@ int main() try {
         assert(pick_target(0, 0, 1, 0, things, 3) == 0);        // sticky 3 is out of sticky reach: back to the nearest
         assert(pick_target(0, 0, 1, 0, {}, -1) == -1);
     }
-    // A panel: the d-pad hops the cursor instead of using the belt; the shoulders still open their panels.
+    // A panel: the d-pad hops the cursor instead of using the belt; the shoulders step the panels.
     {
         Mapper mapper;
         Actions actions = mapper.step(with(Button::DpadRight), Context::Panel, 0.016f);
@@ -181,7 +183,7 @@ int main() try {
         actions = mapper.step(with(Button::DpadUp), Context::Panel, 0.016f);
         assert(actions.snap_x == 0 && actions.snap_y == -1);
         mapper.step(Sample{}, Context::Panel, 0.016f);
-        assert(has(mapper.step(with(Button::LeftShoulder), Context::Panel, 0.016f), Key::SkillTree));
+        assert(mapper.step(with(Button::LeftShoulder), Context::Panel, 0.016f).tab_step == -1);
         assert(mapper.step(with(Button::DpadRight), Context::Game, 0.016f).snap_x == 0);   // the field: the belt
     }
     // A store: X trades (not the character panel), the shoulders step the tabs; each once per press.
@@ -216,28 +218,25 @@ int main() try {
         const Actions actions = mapper.step(with(Button::DpadUp), Context::Title, 0.016f);
         assert(actions.snap_y == -1 && has(actions, Key::Up));
     }
-    // The right stick's click: the skill picker in the field, a recentred cursor elsewhere.
+    // The right stick's click recentres the cursor in a dialog, not in the field.
     {
         Mapper mapper;
-        Actions actions = mapper.step(with(Button::RightStick), Context::Game, 0.016f);
-        assert(actions.skill_picker && !actions.recentre_cursor);
-        mapper.step(Sample{}, Context::Panel, 0.016f);
-        actions = mapper.step(with(Button::RightStick), Context::Panel, 0.016f);
-        assert(!actions.skill_picker && actions.recentre_cursor);
+        Actions actions = mapper.step(with(Button::RightStick), Context::Dialog, 0.016f);
+        assert(actions.recentre_cursor && !actions.skill_picker);
+        mapper.step(Sample{}, Context::Game, 0.016f);
+        actions = mapper.step(with(Button::RightStick), Context::Game, 0.016f);
+        assert(!actions.recentre_cursor);
     }
-    // The left trigger swaps weapons in the game, once per pull (hysteresis); B alone is the right-hand skill.
+    // The left trigger holds the second set with hysteresis, and never sends Swap Weapons' key.
     {
         Mapper mapper;
         Sample pulled; pulled.left_trigger = 1.f;
         Actions actions = mapper.step(pulled, Context::Game, 0.016f);
-        assert(has(actions, Key::SwapWeapons) && !actions.rclick_press);
+        assert(actions.modifier_held && !has(actions, Key::SwapWeapons));
         Sample eased; eased.left_trigger = 0.4f;    // between release (0.3) and press (0.5): still held
-        assert(!has(mapper.step(eased, Context::Game, 0.016f), Key::SwapWeapons));
-        assert(!has(mapper.step(pulled, Context::Game, 0.016f), Key::SwapWeapons));
-        mapper.step(Sample{}, Context::Game, 0.016f);
-        assert(has(mapper.step(pulled, Context::Game, 0.016f), Key::SwapWeapons));
-        assert(!has(mapper.step(Sample{}, Context::Menu, 0.016f), Key::SwapWeapons));
-        assert(mapper.step(with(Button::East), Context::Game, 0.016f).rclick_press);
+        assert(mapper.step(eased, Context::Game, 0.016f).modifier_held);
+        Sample let_go; let_go.left_trigger = 0.2f;
+        assert(!mapper.step(let_go, Context::Game, 0.016f).modifier_held);
     }
     // Hops: along the row before off it, never behind or onto the spot the cursor's on.
     {
@@ -297,7 +296,7 @@ int main() try {
         assert(load_config(lookup, problems).bindings == Bindings{} && problems.size() == 1);
         Bindings dpad;
         dpad[Action::Character] = { Button::DpadUp, Bindings::kNone };   // the d-pad hops in a panel
-        assert(clashes(dpad).size() == 2);                          // the hops, and Belt1 in the field
+        assert(clashes(dpad).size() == 1);                          // the hops; Belt1 is the field's
     }
     // A rebound button does its new action, and the old one nothing.
     {
@@ -305,9 +304,9 @@ int main() try {
         config.bindings[Action::Inventory] = { Button::Back, Bindings::kNone };
         config.bindings[Action::QuestLog] = { Button::North, Bindings::kNone };
         Mapper mapper{ config };
-        assert(has(mapper.step(with(Button::Back), Context::Game, 0.016f), Key::Inventory));
-        (void)mapper.step(Sample{}, Context::Game, 0.016f);
-        const Actions north = mapper.step(with(Button::North), Context::Game, 0.016f);
+        assert(has(mapper.step(with(Button::Back), Context::Panel, 0.016f), Key::Inventory));
+        (void)mapper.step(Sample{}, Context::Panel, 0.016f);
+        const Actions north = mapper.step(with(Button::North), Context::Panel, 0.016f);
         assert(has(north, Key::QuestLog) && !has(north, Key::Inventory));
     }
     // Left-handed: the right stick walks, the left one aims (in the field) and moves the cursor.
@@ -331,25 +330,10 @@ int main() try {
         const Actions south = mapper.step(with(Button::South), Context::Menu, 0.016f);
         assert(has(south, Key::Escape) && !south.click_press);
     }
-    // Skill buttons are a preset. The default layout still has no clashes,
-    // and the preset only stops clashing once the field belongs to the slots.
+    // In the field A is a slot, RT is the main skill, the right stick's
+    // click interacts, and View opens the wheel. A panel still clicks with A.
     {
-        const Config skill = skill_buttons_config({});
-        assert(!Config{}.skill_buttons);
-        assert(skill.skill_buttons);
-        assert(clashes(Bindings{}).empty());
-        assert(clashes(skill.bindings, false).size() > 0);
-        assert(clashes(skill.bindings, true).empty());
-        std::map<std::string, std::string> cfg;
-        for (const auto& [key, value] : save_config(skill)) cfg[key] = value;
-        const auto lookup = [&](const char* key) { const auto found = cfg.find(key); return found == cfg.end() ? nullptr : &found->second; };
-        std::vector<std::string> problems;
-        assert(load_config(lookup, problems) == skill && problems.empty());
-    }
-    // In the field the preset's A is a slot, RT is the main skill, the right
-    // stick's click interacts, and View opens the wheel. A panel still clicks with A.
-    {
-        Mapper mapper{ skill_buttons_config({}) };
+        Mapper mapper;
         const Actions south = mapper.step(with(Button::South), Context::Game, 0.016f);
         assert(south.skill_slot == 0 && !south.click_press && !has(south, Key::Inventory));
         (void)mapper.step(Sample{}, Context::Game, 0.016f);
@@ -371,7 +355,7 @@ int main() try {
     // one, or one that cast, does not. Holding it selects the second set and
     // does not change RT.
     {
-        const Config skill = skill_buttons_config({});
+        const Config skill;
         Sample held; held.left_trigger = 1.f;
         const float slice = kSwapTapSeconds / 4.f;
         Mapper tap{ skill };
@@ -404,7 +388,7 @@ int main() try {
     // The panel list does not use the panel hop or an Escape key. South
     // confirms, East and Start cancel, and the d-pad steps in either context.
     {
-        const Config skill = skill_buttons_config({});
+        const Config skill;
         for (const Context context : { Context::Panel, Context::Game }) {
             Mapper mapper{ skill };
             const Actions down = mapper.step(with(Button::DpadDown), context, 0.016f, SkillUi::Strip);
@@ -423,30 +407,20 @@ int main() try {
             assert(start.cancel && start.keys.empty());
         }
     }
-    // A cfg that only sets the flag gets the preset, including RT and the
-    // slots. It does not leave Attack / Use unbound in the field.
+    // A cfg that only sets the flag gets the defaults, including RT and the
+    // slots. One the old layout saved (no flag, its own pad_primary) is
+    // reported and gets the defaults, not its Attack / Use on the face buttons.
     {
         std::map<std::string, std::string> cfg{ { "pad_skill_buttons", "1" } };
         const auto lookup = [&](const char* key) { const auto found = cfg.find(key); return found == cfg.end() ? nullptr : &found->second; };
         std::vector<std::string> problems;
         const Config loaded = load_config(lookup, problems);
-        const Config preset = skill_buttons_config({});
-        assert(problems.empty() && loaded.skill_buttons);
-        assert(loaded.bindings == preset.bindings);
+        assert(problems.empty() && loaded.bindings == Bindings{});
         assert(loaded.bindings[Action::MainSkill][0] == Button::RightTrigger);
         assert(loaded.bindings[Action::Primary][0] == Button::South);
-        cfg["pad_skill_buttons"] = "0";
-        assert(!load_config(lookup, problems).skill_buttons);
-        assert(load_config(lookup, problems).bindings == Bindings{});
-    }
-    // Skill buttons off, but a slot still on Attack / Use's button. That
-    // clashes, so load stays on the default layout with the mode off.
-    {
-        std::map<std::string, std::string> cfg{ { "pad_skill_buttons", "0" }, { "pad_skill_south", "south" } };
-        const auto lookup = [&](const char* key) { const auto found = cfg.find(key); return found == cfg.end() ? nullptr : &found->second; };
-        std::vector<std::string> problems;
-        const Config loaded = load_config(lookup, problems);
-        assert(!problems.empty() && !loaded.skill_buttons && loaded.bindings == Bindings{});
+        cfg = { { "pad_primary", "south,right_trigger" }, { "pad_inventory", "north" }, { "pad_deadzone", "20" } };
+        const Config old = load_config(lookup, problems);
+        assert(problems.size() == 1 && old.bindings == Bindings{} && old.deadzone == 0.2f);
     }
     // A held d-pad repeats in a panel after the delay, and the field's belt does not.
     {
@@ -464,17 +438,14 @@ int main() try {
         assert(panel.step(right, Context::Panel, 0.10f).snap_x == 1);
         assert(panel.step(Sample{}, Context::Panel, 0.05f).snap_x == 0);
     }
-    // Skill buttons: X drops in the inventory and buys in a shop. The normal layout's X is still Character.
+    // X drops in the inventory and buys in a shop.
     {
-        Mapper skill{ skill_buttons_config({}) };
+        Mapper skill;
         const Actions dropped = skill.step(with(Button::West), Context::Panel, 0.016f);
         assert(dropped.drop_press && !has(dropped, Key::Character));
         skill.step(Sample{}, Context::Shop, 0.016f);
         const Actions bought = skill.step(with(Button::West), Context::Shop, 0.016f);
         assert(bought.trade_press && !bought.drop_press);
-        Mapper normal;
-        const Actions character = normal.step(with(Button::West), Context::Panel, 0.016f);
-        assert(has(character, Key::Character) && !character.drop_press && !character.trade_press);
     }
     // A on the character list starts that save. A on a button does not.
     assert(starts_character(true, false, 2, 0, 4));

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Gamepad -> named actions, with no SDL in it (gamepad.hpp feeds it): the
 // sticks, triggers and buttons of one frame in, what the game does out. The
-// default layout uses SDL's positional buttons (south/east/west/north), so an
-// Xbox, PlayStation, Switch or Deck pad lands the same. See
-// docs/design/controller-plan.md.
+// layout uses SDL's positional buttons (south/east/west/north), so an Xbox,
+// PlayStation, Switch or Deck pad lands the same. In the field the face
+// buttons and shoulders cast skills (docs/design/controller-touch.md).
 #pragma once
 
 #include <algorithm>
@@ -46,7 +46,7 @@ struct Sample {                       // one frame of a pad: sticks -1..1, trigg
 // some of the game's contexts (kWhere): two actions may share a button only
 // where they never both work. The menus outside the game keep a fixed
 // layout: the confirm button clicks, the other one backs out, the d-pad steps.
-enum class Action { Primary, Secondary, Back, GameMenu, Inventory, Character, SkillTree, QuestLog, Automap, ToggleRun,
+enum class Action { Primary, Back, GameMenu, Inventory, Character, SkillTree, QuestLog, Automap, ToggleRun,
                     SwapWeapons, SkillPicker, Recentre, Belt1, Belt2, Belt3, Belt4, Trade, TabPrev, TabNext,
                     SkillSouth, SkillEast, SkillWest, SkillNorth, SkillLeft, SkillRight, MainSkill, Interact, DropItem, Count };
 
@@ -65,21 +65,24 @@ inline constexpr float kHoldSellSeconds = 0.55f;
 namespace where {
 inline constexpr unsigned kField = 1, kPanel = 2, kShop = 4, kDialog = 8, kAll = 15;
 }
-// The contexts each Action works in, by Action.
+// The contexts each Action works in, by Action. The field belongs to the
+// skill slots: Attack / Use and the panel keys work only on the other
+// screens, so a face button can be a skill in the field and a click in a panel.
 inline constexpr std::array<unsigned, std::size_t(Action::Count)> kWhere = {
-    where::kAll,                                   // Primary: the left click
-    where::kField | where::kPanel,                 // Secondary: the right click / right-hand skill
-    where::kShop | where::kDialog,                 // Back: Esc out of a store or a dialog
+    where::kPanel | where::kShop | where::kDialog, // Primary: the left click
+    where::kPanel | where::kShop | where::kDialog, // Back: Esc out of a panel, a store or a dialog
     where::kAll,                                   // GameMenu (Esc)
-    where::kAll, where::kField | where::kPanel | where::kDialog, where::kField | where::kPanel | where::kDialog,   // Inventory, Character, SkillTree
-    where::kAll, where::kField | where::kPanel | where::kDialog,                     // QuestLog, Automap
-    where::kAll, where::kAll,                      // ToggleRun, SwapWeapons
-    where::kField,                                 // SkillPicker
-    where::kPanel | where::kShop | where::kDialog, // Recentre: the cursor to the screen's middle
+    where::kPanel | where::kShop | where::kDialog, where::kPanel | where::kDialog, where::kPanel | where::kDialog,   // Inventory, Character, SkillTree
+    where::kPanel | where::kShop | where::kDialog, where::kPanel | where::kDialog,   // QuestLog, Automap
+    where::kAll, where::kPanel | where::kShop | where::kDialog,   // ToggleRun, SwapWeapons (the field's is a short LT)
+    where::kField,                                 // SkillPicker: the wheel
+    where::kDialog,                                // Recentre: the cursor to the screen's middle
     where::kField, where::kField, where::kField, where::kField,   // Belt1..4
-    where::kShop, where::kShop, where::kShop,      // Trade, TabPrev, TabNext
+    where::kShop,                                  // Trade
+    where::kPanel | where::kShop | where::kDialog, where::kPanel | where::kShop | where::kDialog,   // TabPrev, TabNext
     where::kField, where::kField, where::kField, where::kField, where::kField, where::kField,   // the six skill slots
-    where::kField, where::kField,                  // MainSkill (RT), Interact
+    where::kField,                                 // MainSkill (RT)
+    where::kField | where::kPanel | where::kShop,  // Interact: in a panel or a store, use the item
     where::kPanel,                                 // DropItem: the inventory, not a shop
 };
 // Where the d-pad is the cursor's hops, so no action can have it.
@@ -89,7 +92,7 @@ inline constexpr std::array<std::string_view, std::size_t(Button::Count)> kButto
     "south", "east", "west", "north", "back", "start", "left_shoulder", "right_shoulder", "left_stick", "right_stick",
     "dpad_up", "dpad_down", "dpad_left", "dpad_right", "left_trigger", "right_trigger" };
 inline constexpr std::array<std::string_view, std::size_t(Action::Count)> kActionNames = {
-    "primary", "secondary", "back", "game_menu", "inventory", "character", "skill_tree", "quest_log", "automap", "toggle_run",
+    "primary", "back", "game_menu", "inventory", "character", "skill_tree", "quest_log", "automap", "toggle_run",
     "swap_weapons", "skill_picker", "recentre", "belt_1", "belt_2", "belt_3", "belt_4", "trade", "tab_prev", "tab_next",
     "skill_south", "skill_east", "skill_west", "skill_north", "skill_left", "skill_right", "main_skill", "interact",
     "drop_item" };
@@ -117,18 +120,15 @@ struct Bindings {
     Bindings() {                                   // the default layout (apps/d2d/README.md)
         using enum Button;
         const auto put = [&](Action action, Button first, Button second = kNone) { buttons[std::size_t(action)] = { first, second }; };
-        put(Action::Primary, South, RightTrigger);  put(Action::Secondary, East);       put(Action::Back, East);
-        put(Action::GameMenu, Start);               put(Action::Inventory, North);      put(Action::Character, West);
-        put(Action::SkillTree, LeftShoulder);       put(Action::QuestLog, Back);        put(Action::Automap, RightShoulder);
-        put(Action::ToggleRun, LeftStick);          put(Action::SwapWeapons, LeftTrigger);
-        put(Action::SkillPicker, RightStick);       put(Action::Recentre, RightStick);
+        buttons.fill({ kNone, kNone });
+        put(Action::Primary, South);                put(Action::Back, East);            put(Action::GameMenu, Start);
+        put(Action::ToggleRun, LeftStick);          put(Action::SkillPicker, Back);     put(Action::Recentre, RightStick);
         put(Action::Belt1, DpadUp);                 put(Action::Belt2, DpadDown);       put(Action::Belt3, DpadLeft);
         put(Action::Belt4, DpadRight);              put(Action::Trade, West);
         put(Action::TabPrev, LeftShoulder);         put(Action::TabNext, RightShoulder);
-        put(Action::SkillSouth, kNone);             put(Action::SkillEast, kNone);      put(Action::SkillWest, kNone);
-        put(Action::SkillNorth, kNone);             put(Action::SkillLeft, kNone);      put(Action::SkillRight, kNone);
-        put(Action::MainSkill, kNone);              put(Action::Interact, kNone);
-        put(Action::DropItem, kNone);
+        put(Action::SkillSouth, South);             put(Action::SkillEast, East);       put(Action::SkillWest, West);
+        put(Action::SkillNorth, North);             put(Action::SkillLeft, LeftShoulder);   put(Action::SkillRight, RightShoulder);
+        put(Action::MainSkill, RightTrigger);       put(Action::Interact, RightStick);  put(Action::DropItem, West);
     }
     [[nodiscard]] const Pair& operator[](Action action) const { return buttons[std::size_t(action)]; }
     Pair& operator[](Action action) { return buttons[std::size_t(action)]; }
@@ -137,46 +137,17 @@ struct Bindings {
 
 [[nodiscard]] inline bool is_dpad(Button button) { return button >= Button::DpadUp && button <= Button::DpadRight; }
 
-// With skill buttons on, the field belongs to the slots. Attack, the right
-// skill and the panel keys keep their other screens, so a face button can
-// be a skill in the field and a click in a panel.
-/**
- * Return the input contexts in which an action participates in binding-conflict checks. Skill
- * Buttons mode separates panel cancellation, inventory use and field skill destinations.
- */
-[[nodiscard]] inline unsigned where_of(std::size_t action, bool skill_buttons) {
-    unsigned mask = kWhere[action];
-    if (!skill_buttons) return mask;
-    if (Action(action) == Action::Back) mask |= where::kPanel;
-    if (Action(action) == Action::Secondary) mask &= ~where::kPanel; // B cancels; Interact uses items
-    if (Action(action) == Action::Interact) mask |= where::kPanel | where::kShop;
-    switch (Action(action)) {
-        case Action::TabPrev: case Action::TabNext:
-            mask |= where::kPanel | where::kDialog;
-            break;
-        case Action::Recentre:
-            mask &= ~(where::kPanel | where::kShop);  // RS uses the hovered item in skill-button mode
-            break;
-        case Action::Primary: case Action::Secondary: case Action::Inventory: case Action::Character:
-        case Action::SkillTree: case Action::QuestLog: case Action::Automap: case Action::SwapWeapons:
-            mask &= ~where::kField;
-            break;
-        default: break;
-    }
-    return mask;
-}
-
 // The actions that clash: a button two actions share where both work, or a
 // d-pad direction where it hops. Each clash once, as (action, other); other is
-// Action::Count for the d-pad's hops. `skill_buttons` uses where_of.
-[[nodiscard]] inline std::vector<std::pair<Action, Action>> clashes(const Bindings& bindings, bool skill_buttons = false) {
+// Action::Count for the d-pad's hops.
+[[nodiscard]] inline std::vector<std::pair<Action, Action>> clashes(const Bindings& bindings) {
     std::vector<std::pair<Action, Action>> out;
     for (std::size_t first = 0; first < std::size_t(Action::Count); ++first)
         for (const Button button : bindings.buttons[first]) {
             if (button == Bindings::kNone) continue;
-            if (is_dpad(button) && (where_of(first, skill_buttons) & kDpadHops) != 0) out.emplace_back(Action(first), Action::Count);
+            if (is_dpad(button) && (kWhere[first] & kDpadHops) != 0) out.emplace_back(Action(first), Action::Count);
             for (std::size_t second = first + 1; second < std::size_t(Action::Count); ++second)
-                if ((where_of(first, skill_buttons) & where_of(second, skill_buttons)) != 0 && std::ranges::contains(bindings.buttons[second], button))
+                if ((kWhere[first] & kWhere[second]) != 0 && std::ranges::contains(bindings.buttons[second], button))
                     out.emplace_back(Action(first), Action(second));
         }
     return out;
@@ -189,43 +160,9 @@ struct Config {
     float walk_reach = 6.f;           // tiles ahead a held stick walks towards
     bool  swap_sticks = false;        // left-handed: the right stick walks, the left one aims and moves the cursor
     bool  swap_confirm = false;       // the menus' confirm on east, back on south (a Nintendo pad's A / B)
-    bool  skill_buttons = false;      // opt-in: face and shoulder slots, RT a skill, RS click interacts
     Bindings bindings;
     bool operator==(const Config&) const = default;
 };
-
-// The skill-button layout on top of `keep`'s feel settings. The default
-// Bindings() stay as they are; this is a separate preset. RT is the main
-// skill, not Attack / Use. The right stick's click interacts and does not
-// open the fan. View opens the wheel. The left trigger is a hold (second
-// set) and a short tap (weapon swap), so Swap Weapons is unbound.
-[[nodiscard]] inline Config skill_buttons_config(const Config& keep) {
-    Config config;
-    config.deadzone = keep.deadzone;
-    config.cursor_speed = keep.cursor_speed;
-    config.swap_sticks = keep.swap_sticks;
-    config.swap_confirm = keep.swap_confirm;
-    config.skill_buttons = true;
-    config.bindings = Bindings{};
-    config.bindings[Action::Primary] = { Button::South, Bindings::kNone };
-    config.bindings[Action::SwapWeapons] = { Bindings::kNone, Bindings::kNone };
-    config.bindings[Action::Inventory] = { Bindings::kNone, Bindings::kNone };
-    config.bindings[Action::Character] = { Bindings::kNone, Bindings::kNone };
-    config.bindings[Action::SkillTree] = { Bindings::kNone, Bindings::kNone };
-    config.bindings[Action::QuestLog] = { Bindings::kNone, Bindings::kNone };
-    config.bindings[Action::Automap] = { Bindings::kNone, Bindings::kNone };
-    config.bindings[Action::SkillPicker] = { Button::Back, Bindings::kNone };
-    config.bindings[Action::SkillSouth] = { Button::South, Bindings::kNone };
-    config.bindings[Action::SkillEast] = { Button::East, Bindings::kNone };
-    config.bindings[Action::SkillWest] = { Button::West, Bindings::kNone };
-    config.bindings[Action::SkillNorth] = { Button::North, Bindings::kNone };
-    config.bindings[Action::SkillLeft] = { Button::LeftShoulder, Bindings::kNone };
-    config.bindings[Action::SkillRight] = { Button::RightShoulder, Bindings::kNone };
-    config.bindings[Action::MainSkill] = { Button::RightTrigger, Bindings::kNone };
-    config.bindings[Action::Interact] = { Button::RightStick, Bindings::kNone };
-    config.bindings[Action::DropItem] = { Button::West, Bindings::kNone };
-    return config;
-}
 
 // d2d.cfg's `pad_*` keys. Names it doesn't know, or bindings that clash, are
 // put in `problems` and left at their defaults.
@@ -242,7 +179,7 @@ struct Config {
         { "pad_cursor_speed", std::to_string(int(std::lround(config.cursor_speed))) },
         { "pad_swap_sticks", config.swap_sticks ? "1" : "0" },
         { "pad_swap_confirm", config.swap_confirm ? "1" : "0" },
-        { "pad_skill_buttons", config.skill_buttons ? "1" : "0" } };
+        { "pad_skill_buttons", "1" } };   // the bindings below are this layout's
     for (std::size_t action = 0; action < std::size_t(Action::Count); ++action)
         out.emplace_back("pad_" + std::string(kActionNames[action]), button_list(config.bindings.buttons[action]));
     return out;
@@ -263,13 +200,14 @@ template <class Lookup>
     number("pad_cursor_speed", 50, 3000, [&](int value) { config.cursor_speed = float(value); });
     number("pad_swap_sticks", 0, 1, [&](int value) { config.swap_sticks = value != 0; });
     number("pad_swap_confirm", 0, 1, [&](int value) { config.swap_confirm = value != 0; });
-    number("pad_skill_buttons", 0, 1, [&](int value) { config.skill_buttons = value != 0; });
-    // An older cfg can turn the mode on without the slot keys. Seed the
-    // preset first, then let any keys that are present override it. Missing
-    // keys keep the preset, so Attack / Use is not simply switched off.
-    if (config.skill_buttons) config.bindings = skill_buttons_config(config).bindings;
+    // A cfg without pad_skill_buttons = 1 saved the old layout's bindings,
+    // whose face buttons were Attack / Use and the panels: start from the
+    // defaults instead. A missing key keeps its default.
+    const std::string* layout = lookup("pad_skill_buttons");
+    const bool own_layout = layout && *layout == "1";
+    if (!own_layout && lookup("pad_primary")) problems.push_back("pad bindings from the old layout: the default layout instead");
     const Bindings defaults;
-    for (std::size_t action = 0; action < std::size_t(Action::Count); ++action) {
+    for (std::size_t action = 0; own_layout && action < std::size_t(Action::Count); ++action) {
         const std::string key = "pad_" + std::string(kActionNames[action]);
         const std::string* value = lookup(key.c_str());
         if (!value) continue;
@@ -286,10 +224,9 @@ template <class Lookup>
         if (bad) problems.push_back(key + " = " + *value + ": not up to two of " + button_list({ Button::South, Button::East }) + ", ...");
         else config.bindings.buttons[action] = pair;
     }
-    if (const auto clashing = clashes(config.bindings, config.skill_buttons); !clashing.empty()) {
+    if (const auto clashing = clashes(config.bindings); !clashing.empty()) {
         problems.push_back(std::string("pad bindings clash (") + std::string(kActionNames[std::size_t(clashing.front().first)]) + "): the default layout instead");
         config.bindings = defaults;
-        config.skill_buttons = false;
     }
     return config;
 }
@@ -299,7 +236,7 @@ struct Actions {
     bool  click_down = false, click_press = false, click_release = false;   // the left button
     bool  rclick_press = false;
     bool  recentre_cursor = false;
-    bool  skill_picker = false;                    // the field's right stick click: open the skill picker
+    bool  skill_picker = false;                    // the field's View: open the wheel
     bool  aim_active = false;                      // the field's aiming stick turns the facing...
     float aim_magnitude = 0;                       // deadzone-normalized aiming stick throw
     float aim_x = 0, aim_y = 0;                    // ...to this screen direction (unit length)
@@ -307,14 +244,14 @@ struct Actions {
     float move_x = 0, move_y = 0;                  // ...towards this screen direction (unit length); walk or run is the run toggle's
     int   snap_x = 0, snap_y = 0;                  // a panel's d-pad press: hop the cursor this way (-1..1 each)
     bool  trade_press = false;                     // a store's X: buy the stock under the cursor
-    bool  drop_press = false;                      // skill buttons: X drops the inventory item under the cursor
+    bool  drop_press = false;                      // X drops the inventory item under the cursor
     bool  south_down = false, south_press = false;
     bool  right_trigger_down = false, right_trigger_press = false;
     bool  loot_cancel = false;
     int   loot_page = 0;
     int   tab_step = 0;                            // a store's shoulders: the tab before (-1) or after (1)
     int   focus_step = 0;                          // the menus' shoulders: the screen's button before (-1) or after (1)
-    bool  modifier_held = false;                   // skill buttons: the second set
+    bool  modifier_held = false;                   // LT held: the second set
     bool  main_skill = false, main_skill_down = false;   // RT, just pressed / held
     bool  interact_press = false;                  // use what is aimed at, no skill
     bool  swap_tap = false;                        // a short left trigger, with no cast during it
@@ -330,8 +267,8 @@ struct Actions {
     std::vector<Key> keys;
 };
 
-// What the pad is doing with the skill-button screens, on top of Context.
-// None is every screen the default layout plays.
+// What the pad is doing with the skill screens, on top of Context. None is
+// every other screen.
 enum class SkillUi { None, Wheel, Strip };
 
 // A screen direction as a world one: the inverse of the isometric projection
@@ -439,14 +376,13 @@ public:
         const unsigned here = context == Context::Game ? where::kField : context == Context::Panel ? where::kPanel
                             : context == Context::Shop ? where::kShop : context == Context::Dialog ? where::kDialog : 0;
         const auto& bindings = config_.bindings;
-        const bool skills = config_.skill_buttons;
         const bool wheel = skill_ui == SkillUi::Wheel;
         // An action is on here, and held / just pressed on one of its buttons.
         // The wheel reads the skill buttons even though the field is closed.
         const auto works_here = [&](Action action) {
             if (wheel && (action == Action::SkillPicker || action == Action::MainSkill ||
                           (action >= Action::SkillSouth && action <= Action::SkillRight))) return true;
-            return (where_of(std::size_t(action), skills) & here) != 0;
+            return (kWhere[std::size_t(action)] & here) != 0;
         };
         const auto down = [&](Action action) {
             return works_here(action) && std::ranges::any_of(bindings[action], [&](Button button) { return button != Bindings::kNone && held[std::size_t(button)]; });
@@ -487,8 +423,7 @@ public:
         out.click_press = out.click_down && !click_prev_ && (!game || hit(Action::Primary));
         out.click_release = !out.click_down && click_prev_;
         click_prev_ = out.click_down;
-        out.rclick_press = hit(Action::Secondary) ||
-                           (skills && (context == Context::Panel || context == Context::Shop) && hit(Action::Interact));
+        out.rclick_press = (context == Context::Panel || context == Context::Shop) && hit(Action::Interact);
 
         // The aiming stick (the right one; the left one when swapped): the cursor. In the menus the other one moves it too.
         const float walk_x = config_.swap_sticks ? sample.rx : sample.lx, walk_y = config_.swap_sticks ? sample.ry : sample.ly;
@@ -512,7 +447,7 @@ public:
             out.aim_x = face_x; out.aim_y = face_y;
             out.aim_magnitude = tilt_aim;
 
-            if (skills && context == Context::Game && skill_ui == SkillUi::None && hit(Action::GameMenu)) out.panel_strip = true;
+            if (context == Context::Game && skill_ui == SkillUi::None && hit(Action::GameMenu)) out.panel_strip = true;
             else key(Action::GameMenu, Key::Escape);
             key(Action::Back, Key::Escape);
             key(Action::Inventory, Key::Inventory);
@@ -526,11 +461,11 @@ public:
             key(Action::Belt2, Key::Belt2);
             key(Action::Belt3, Key::Belt3);
             key(Action::Belt4, Key::Belt4);
-            out.assign_skill = skills && context == Context::Panel && pressed(Button::North);
+            out.assign_skill = context == Context::Panel && pressed(Button::North);
             out.trade_press = hit(Action::Trade);
             out.drop_press = hit(Action::DropItem);
             out.tab_step = int(hit(Action::TabNext)) - int(hit(Action::TabPrev));
-            if (skills && (context == Context::Game || wheel)) {
+            if (context == Context::Game || wheel) {
                 static constexpr std::array<Action, 6> kSkillSlots = { Action::SkillSouth, Action::SkillEast, Action::SkillWest,
                                                                        Action::SkillNorth, Action::SkillLeft, Action::SkillRight };
                 for (int index = 0; index < 6; ++index) {
@@ -592,28 +527,26 @@ public:
             out.confirm = pressed(Button::South);
             out.cancel = pressed(Button::East) || pressed(Button::Start);
         }
-        if (skills) {
-            const bool field = context == Context::Game && skill_ui == SkillUi::None;
-            const bool watching = field || wheel;
-            const bool down_trigger = left_trigger_;
-            // A chord counts even when LT was pressed after the skill, or
-            // released in the same frame as the skill's press.
-            if (watching && (down_trigger || swap_down_) &&
-                (out.main_skill_down || out.main_skill || out.skill_slot >= 0 ||
-                 std::ranges::any_of(out.slot_down, [](bool held_slot) { return held_slot; }))) swap_cast_ = true;
-            if (watching && down_trigger) {
-                swap_hold_ += std::max(seconds, 0.f);
-                if (out.skill_slot >= 0 || out.main_skill) swap_cast_ = true;
-                out.modifier_held = true;
-            }
-            if (swap_down_ && !down_trigger && field && swap_hold_ > 0.f && swap_hold_ <= kSwapTapSeconds && !swap_cast_) out.swap_tap = true;
-            if (!down_trigger || !watching) { swap_hold_ = 0.f; swap_cast_ = false; }
-            swap_down_ = watching && down_trigger;
-            out.skill_busy = out.modifier_held || out.main_skill_down || out.skill_slot >= 0 || out.interact_press || out.panel_strip || out.swap_tap
-                             || std::ranges::any_of(out.slot_down, [](bool held_slot) { return held_slot; });
+        const bool field = context == Context::Game && skill_ui == SkillUi::None;
+        const bool watching = field || wheel;
+        const bool down_trigger = left_trigger_;
+        // A chord counts even when LT was pressed after the skill, or
+        // released in the same frame as the skill's press.
+        if (watching && (down_trigger || swap_down_) &&
+            (out.main_skill_down || out.main_skill || out.skill_slot >= 0 ||
+             std::ranges::any_of(out.slot_down, [](bool held_slot) { return held_slot; }))) swap_cast_ = true;
+        if (watching && down_trigger) {
+            swap_hold_ += std::max(seconds, 0.f);
+            if (out.skill_slot >= 0 || out.main_skill) swap_cast_ = true;
+            out.modifier_held = true;
         }
-        if (skills && skill_ui != SkillUi::None) skill_handoff_ = true;
-        else if (skills && skill_handoff_) {
+        if (swap_down_ && !down_trigger && field && swap_hold_ > 0.f && swap_hold_ <= kSwapTapSeconds && !swap_cast_) out.swap_tap = true;
+        if (!down_trigger || !watching) { swap_hold_ = 0.f; swap_cast_ = false; }
+        swap_down_ = watching && down_trigger;
+        out.skill_busy = out.modifier_held || out.main_skill_down || out.skill_slot >= 0 || out.interact_press || out.panel_strip || out.swap_tap
+                         || std::ranges::any_of(out.slot_down, [](bool held_slot) { return held_slot; });
+        if (skill_ui != SkillUi::None) skill_handoff_ = true;
+        else if (skill_handoff_) {
             // Leaving an editor consumes every destination until all buttons
             // are up. In particular, Done must never cast on the next screen.
             if (!std::ranges::any_of(held, [](bool pressed_button) { return pressed_button; })) skill_handoff_ = false;

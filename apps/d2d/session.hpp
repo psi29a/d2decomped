@@ -425,7 +425,6 @@ struct ClientSession {
     // range is "range") locks on across the screen, the nearest any way round unless the stick
     // (`steering`) points it; a swing's is in reach in the facing.
     [[nodiscard]] pad::Aim pad_aim(int skill, bool steering) const;
-    bool pad_cue = false;                         // the field plays by pad: the cursor's hover is A's pick (main sets it)
     bool pad_playing = false;                     // the pad was the last input: the bottom bar shows the bound skills (main sets it)
     bool pad_a_edge = false, pad_a_down = false, pad_a_up = false;   // Primary outside the field (main sets them)
     bool pad_south_down = false, pad_south_edge = false;             // the south button, outside the field
@@ -434,11 +433,9 @@ struct ClientSession {
     std::string pad_hold_text;
     float pad_hold_fraction = 0.f;
     pad::Family pad_family = pad::Family::Xbox;   // the screen's pad's button labels (main sets it)
-    void draw_pad_hint(std::vector<std::uint8_t>& framebuffer);
     void draw_hold_cue(std::vector<std::uint8_t>& framebuffer) const;
     [[nodiscard]] PadPick pad_action_pick();
     [[nodiscard]] int pad_hover_npc(const PadPick& pick) const;
-    void pad_act(PadPlayer& player_pad, const UnitState& unit, bool dead, bool field, int left_skill, int right_skill, const Send& out, int left_item = -1, int right_item = -1);   // the items: the hands' charged entries
     // Local co-op's other players at this screen (seats 1..3,
     // docs/design/local-coop.md): their World player (id 0 while their
     // roster is up), pad and orders. A panel or menu they open takes the
@@ -617,10 +614,10 @@ struct ClientSession {
     [[nodiscard]] int pad_panel() const;
     void pad_tab(int step);
     void pad_open_picker();
-    // Opt-in skill buttons. The sheet is <name>.padskills beside the .key;
+    // The pad's skill buttons. The sheet is <name>.padskills beside the .key;
     // an empty key_dir (--no-save) keeps it in memory only.
     bool touch_enabled = false;
-    // Kept with touch off too: pad_playing, pad focus and the pad cue read it.
+    // Kept with touch off too: pad_playing and pad focus read it.
     touch::LastDevice last_device = touch::LastDevice::MouseKeyboard;
     /** Touch on, last device is a finger/Pencil, and classic PC bottom bar suppressed. */
     [[nodiscard]] bool touch_hides_classic_hud() const;

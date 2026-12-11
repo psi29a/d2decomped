@@ -338,13 +338,13 @@ try:
         press("b"); near("Akara")
         press("b")
         assert state()["menu"] == "0", "pad B didn't close Akara's menu"
-        # In the field the pad hovers what A would use: the right stick
-        # aims at Akara (up-left of the hero) without walking, A talks.
+        # In the field the pad hovers what Interact would use: the right stick
+        # aims at Akara (up-left of the hero) without walking, its click talks.
         cmd("pad axis rightx -0.8"); cmd("pad axis righty -0.56"); frames(4)
         assert int(state()["hover"]) >= 0, "aiming at Akara didn't hover her"
         cmd("pad axis rightx 0"); cmd("pad axis righty 0"); frames(2)
-        press("a"); frames(30)
-        assert state()["menu"] != "0", "A on the hovered Akara didn't talk"
+        press("rightstick"); frames(30)
+        assert state()["menu"] != "0", "the right stick's click on the hovered Akara didn't talk"
         press("b")
         # Configure Controls (Esc, Options, Configure Controls): Inventory's
         # first key to Y, Accept; <name>.key and default.key keep it (0x59).
@@ -361,31 +361,25 @@ try:
         inventory = [struct.unpack_from("<iHi", keyfile, 2 + 10 * i) for i in range(114) if struct.unpack_from("<i", keyfile, 2 + 10 * i)[0] == 1]
         assert (1, 0x59, 1) in inventory, f"Accept didn't keep Y on Inventory: {inventory}"
         assert os.path.getsize(os.path.join(saves, "default.key")) == 6 + 1140, "Accept didn't write default.key"
-        # Its gamepad page: Inventory Screen takes the pad's View (Quest Log's,
-        # which loses it); Accept keeps it in d2d.cfg.
+        # Its gamepad page: Inventory Screen takes the pad's View in panels
+        # (the field's View stays the wheel's); Accept keeps it in d2d.cfg.
         cmd("key Escape"); frames(3); cmd("key Up"); cmd("key Up"); frames(2); cmd("key Return"); frames(3)
         cmd("key Up"); frames(2); cmd("key Return"); frames(5)
         cmd("move 631 438"); frames(2); cmd("click 631 438"); frames(3)
-        for _ in range(11): cmd("key Down")                   # past 4 settings, 4 layouts (the gap skipped), 3 actions
+        for _ in range(9): cmd("key Down")                    # past 4 settings, 3 layouts (the gap skipped), 2 actions
         cmd("key Return"); frames(2); press("back"); frames(2)
         cmd("move 476 438"); frames(2); cmd("click 476 438"); frames(5)
         with open(os.path.join(user, "d2d.cfg")) as f:
             cfg = dict(line.split(" = ", 1) for line in f.read().splitlines() if " = " in line)
-        assert cfg.get("pad_inventory") == "back" and cfg.get("pad_quest_log") == "none", f"the pad page didn't keep View on Inventory: {cfg}"
+        assert cfg.get("pad_inventory") == "back" and cfg.get("pad_skill_picker") == "back", f"the pad page didn't keep View on Inventory: {cfg}"
         # Screen Shot (Print Screen): Screenshot000.png in the screenshots folder.
         cmd("key PrintScreen"); frames(3)
         assert os.path.exists(os.path.join(user, "screenshots", "Screenshot000.png")), "Print Screen wrote no screenshot"
-        # The skill picker on a pad: the right stick's click opens the right
-        # hand's; hops left end on the left skill button, A there switches
-        # to the left hand's (the cursor on its skill), A again chooses it.
-        press("rightstick")
-        assert state()["picker"] == "2", "the right stick's click didn't open the skill picker"
-        for _ in range(12):
-            press("dpleft")
-        press("a")
-        assert state()["picker"] == "1", "A on the left skill button didn't switch pickers"
-        press("a")
-        assert state()["picker"] == "0", "A didn't choose the left skill"
+        # The skill wheel on a pad: View opens it and View again is Done.
+        press("back")
+        assert state()["picker"] == "3", "View didn't open the skill wheel"
+        press("back")
+        assert state()["picker"] == "0", "View didn't close the skill wheel"
         # The weapon switch (expansion): W, then the pad's left trigger, trade
         # the hands (body slot 4) for the switch's (11) and back.
         def sword_slot():
