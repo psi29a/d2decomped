@@ -2,6 +2,7 @@
 // Definitions for render/world_view.hpp: drawing the world: tiles, walls, units, lights.
 #include "render/world_view.hpp"
 
+#include "render/object_frames.hpp"
 #include "render/tile_blit.hpp"
 
 #include "common.hpp"
@@ -42,23 +43,6 @@
 namespace d2d::client {
 
 namespace {
-
-// An object's time into its mode, as the client steps its frame: a counter
-// (8.8) from Start at FrameDelta a tick (FUN_00624390), held on FrameCnt - 1
-// (CycleAnim 0) or back to Start past FrameCnt; FrameCnt 1 never moves
-// (FUN_004bcbb0). The time it returns lands the anim's own rate on that frame.
-std::uint32_t object_elapsed(const Unit& unit, std::uint32_t elapsed) {
-    if (!unit.frames || !unit.anim) return elapsed;
-    const std::uint32_t frames = unit.frames, start = unit.loop_from;
-    const std::uint64_t counter = std::uint64_t(start) * 256u + std::uint64_t(elapsed / 40u) * unit.frame_delta;
-    std::uint64_t frame = start;
-    if (frames > 1 && start < frames - 1u) {
-        if (unit.hold) frame = std::min<std::uint64_t>(counter / 256u, frames - 1u);
-        else if (counter < std::uint64_t(frames) * 256u) frame = counter / 256u;
-        else frame = (start * 256u + (counter - start * 256u) % ((frames - start) * 256u)) / 256u;
-    }
-    return std::uint32_t(frame) * std::max<std::uint32_t>(unit.anim->ms_per_frame(), 1);
-}
 
 // A get-hit's time into its mode, as the client steps its frame at the
 // get-hit rate (rules::get_hit_frame: once through, then held; a tick 40 ms).

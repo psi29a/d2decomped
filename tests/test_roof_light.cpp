@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // test-links: game dt1 palette font dc6 dcc cof
-// test-sources: apps/d2d/common.cpp apps/d2d/scene/render.cpp apps/d2d/render/tile_blit.cpp apps/d2d/render/world_view.cpp
+// test-sources: apps/d2d/common.cpp apps/d2d/scene/render.cpp apps/d2d/render/object_frames.cpp apps/d2d/render/tile_blit.cpp apps/d2d/render/world_view.cpp
 // test-includes: apps/d2d
 // Raised roofs use the environment's intensity (FUN_004dea70 /
 // FUN_004ddef0 / FUN_0061c0e0), while flat roofs use the local light grid.
