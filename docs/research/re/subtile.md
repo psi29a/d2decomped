@@ -7,9 +7,9 @@ the 0x14-byte descriptor two of them fill. The assert strings in
 compression pipeline and are not covered here.
 
 A subtile is 0x200 bytes: sixteen rows of 0x20. The window the helpers look at
-starts at `+0xe` with four bytes, widens by four every row down to row 7 (`+0`
+starts at `+0xe` with four bytes, widens by four per row down to row 7 (`+0`
 and 0x20 bytes), then narrows back: row 14 is the last one read (`+0xe`, four
-bytes) and row 15 is not read at all. The fifteen windows hold 0x100 bytes.
+bytes) and row 15 is not read. The fifteen windows hold 0x100 bytes.
 
 The descriptor is 0x14 bytes: a word at `+0x8`, the word size at `+0xa` and the
 data pointer at `+0x10`.
@@ -20,7 +20,7 @@ data pointer at `+0x10`.
 bytes (file `0x6e61f8`, line `0x185`), zeroes them, copies each window into
 the buffer end to end, then writes `1` at `+0x8`, `0x100` at `+0xa` and the
 buffer at `+0x10`. The descriptor's other bytes are left as they were. The
-`memset` is redundant — the fifteen windows fill all 0x100 bytes — so the
+`memset` is redundant — the fifteen windows fill the 0x100 bytes — so the
 oracle checks the bytes and the descriptor, not the zeroing.
 
 ## HOLES: FUN_0060d7e0

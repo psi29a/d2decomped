@@ -116,10 +116,7 @@ def real_run(world, func, case, context):
     result = e.call(func, ecx=grid)
     zeroed = tuple(e.r32(result + off) for off in (0, 4, 8, 0xC))
     pointer = e.r32(result + 0x10)
-    try:
-        buffer = e.read(pointer, 0x20)
-    except Exception:
-        buffer = b""
+    buffer = e.read(pointer, 0x20) if pointer == grid else b""
     return rig.Run(result & rig.MASK, (zeroed, pointer, buffer), tuple(world.calls))
 
 
