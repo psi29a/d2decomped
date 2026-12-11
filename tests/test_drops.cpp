@@ -350,6 +350,62 @@ int main() try {
             assert(made.ethereal && made.max_durability == 40 / 2 + 1);
         }
     }
+    {   // A class item's staff mods (FUN_005c1260 -> FUN_005c0f90): the record's +0x80 bit 0x20, which the imbue sets (0x57a047),
+        // makes the item level the percent add. The count roll starts that much higher (a zero count becomes one) and each skill
+        // level roll half of it, so an imbued wand always has a class skill and mostly high ones; a drop of the same level has
+        // none three times in ten. tools/emu/imbue_oracle.py (FUN_00579d60 from its entry) agrees
+        // with this rule on the class-item imbues it was run on; the numbers here pin d2d's arithmetic, not the game's.
+        auto wands = tables;
+        wands.item_info["wnd"].type = "wand";
+        wands.item_info["wnd"].kind = 2;
+        wands.item_base["wnd"].level = 1;
+        wands.item_base["wnd"].durability = 15;
+        wands.item_base["wnd"].bitfield1 = 1;
+        wands.types["wand"].staff_mods = 2;
+        wands.types["wand"].equiv = { "weap", "" };
+        wands.class_first_skill[2] = 66;
+        wands.prefixes[1].itypes.push_back("wand");
+        wands.suffixes[1].itypes.push_back("wand");
+        wands.rare_prefix_names[0].itypes.push_back("wand");
+        wands.rare_suffix_names[0].itypes.push_back("wand");
+        const d2d::d2s::Item wand{ .code = "wnd", .quality = 2 };
+        // One wand, 600 seeds, a drop and an imbue of the same item level: how many roll no class skill, how many
+        // class skills and how many of them are level 3.
+        struct Tally { int none = 0, skills = 0, top = 0; };
+        auto tally = [&](int clvl, Tally& drop, Tally& imbue) {
+            for (std::uint32_t seed = 1; seed <= 600; ++seed) {
+                auto count = [](const d2d::d2s::Item& made, Tally& into) {
+                    int skills = 0;
+                    for (const auto& prop : made.props)
+                        if (prop.stat == d2d::d2s::kSingleSkill) { ++skills; into.top += prop.value == 3; }
+                    into.skills += skills;
+                    into.none += skills == 0;
+                };
+                Rng drop_game{ seed }, imbue_game{ seed };
+                Rng drop_unit{ drop_game.next() }, drop_own{ drop_game.next() };
+                const auto imbued = imbue_item(wands, wand, clvl, imbue_game);
+                const auto dropped = generate_item(wands, "wnd", imbued.ilvl, 6, drop_own, &drop_unit, nullptr, false, 0, 0, false, kNoEthereal);
+                assert(dropped.ilvl == imbued.ilvl);
+                count(dropped, drop); count(imbued, imbue);
+            }
+        };
+        Tally drop_all, imbue_all;
+        tally(56, drop_all, imbue_all);                                  // ilvl 56 + 4 = 60
+        std::printf("wand staff mods over 600 seeds: drop none %d skills %d top %d; imbue none %d skills %d top %d\n", drop_all.none,
+                    drop_all.skills, drop_all.top, imbue_all.none, imbue_all.skills, imbue_all.top);
+        assert(drop_all.none > 120 && imbue_all.none == 0);              // 31 % of drops roll no staff mod; a +60 add makes every imbue roll one
+        assert(imbue_all.skills > drop_all.skills && imbue_all.top > drop_all.top * 2);
+        // The exact tallies pin the arithmetic: a level roll that adds the whole item level, not half, gives far more level 3s.
+        assert(imbue_all.skills == 1557 && imbue_all.top == 610);
+        // A low item level: the add is small, so rand(100) + add still falls to 30 or below now and then, and the game's rule
+        // (0x5c0ffa) lifts that zero count to one because the add is not 0. A drop has no add and keeps it.
+        Tally low_drop, low_imbue;
+        for (int clvl : { 1, 3, 5 }) tally(clvl, low_drop, low_imbue);
+        std::printf("wand staff mods at clvl 1, 3, 5: drop none %d skills %d; imbue none %d skills %d top %d\n", low_drop.none, low_drop.skills,
+                    low_imbue.none, low_imbue.skills, low_imbue.top);
+        assert(low_drop.none > 100 && low_imbue.none == 0);
+        assert(low_imbue.skills == 2547 && low_imbue.top == 279);
+    }
     axe.quality = 4;
     assert(!imbuable(tables, axe));
     // FUN_0062c590: flag 0x1000 refused; a throwable type only in a classic game.
