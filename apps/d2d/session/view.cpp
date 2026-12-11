@@ -128,6 +128,14 @@ bool den_open(const View& view) {
     return !(den >> 13 & 1) && !(den >> 15 & 1);
 }
 
+// A level's own name (FUN_00453e70): the Den's by its quest (rules::level_title_string), else its LevelName text;
+// nullptr for a level with no Levels.txt row. Kept in the scene, so a Unit may point at it.
+const std::string* level_title(const Scene& scene, const View& view, int level_id) {
+    if (d2d::rules::level_title_string(level_id, den_open(view))) return &scene.den_titles[std::size_t(den_open(view))];
+    const auto title = scene.level_titles.find(level_id);
+    return title != scene.level_titles.end() ? &title->second : nullptr;
+}
+
 // A portal's look and light: the red one (object 60, PP) for the game's
 // permanent pairs, the true tomb's way down (object 100, SJ), else the town
 // portal's (World::portal_object).
@@ -218,11 +226,11 @@ void view_units(const Scene& scene, const View& view, float camera_x, float came
     // 768 ms), then ON; named by where they lead (-2000 - which). Tristram
     // Cain's (which kGamePortals, object 189: its token tP is TP's files, MPQ names
     // being case-blind) has no name: Selectable0..2 all 0.
-    // The name is the destination's LevelName text (FUN_00454f30 -> FUN_00453e70: Levels.txt row +0x16e), not its key.
+    // The name is the destination's own (FUN_00454f30 -> FUN_00453e70: level_title), not its Levels.txt key.
     for (const auto& portal : view.portals) {
-        const auto title = portal.which < int(d2d::game::World::kGamePortals) ? scene.level_titles.find(portal.destination) : scene.level_titles.end();
+        const std::string* title = portal.which < int(d2d::game::World::kGamePortals) ? level_title(scene, view, portal.destination) : nullptr;
         const auto [mode, mode_ms] = portal_mode(scene, portal, now_ms);
-        out.push_back({ portal.x, portal.y, &scene.npc_anim(portal_look(scene, portal.which), mode), 0, title != scene.level_titles.end() ? &title->second : nullptr,
+        out.push_back({ portal.x, portal.y, &scene.npc_anim(portal_look(scene, portal.which), mode), 0, title,
                         mode_ms, -2000 - portal.which });
         out.back().shadow = false;
         out.back().pick_rank = -6;                             // an object
@@ -631,16 +639,15 @@ auto ClientSession::automap_frame() -> void {
                     same_party && automap.names ? other.name : std::string{}, kGreen);
         }
         // The top right (FUN_0045ad60): the level's name (FUN_0045a050 -> FUN_00453e70: rules::level_title_string, else
-        // its LevelName text, Scene::level_titles), the version, the
+        // its LevelName text: level_title), the version, the
         // difficulty past Normal (0x1057 of 0x1423 / 0x1422), EXPANSION (0x58ca).
         // No game name / password lines: game.exe's (FUN_00459e90) show only
         // Battle.net's (config +0x1f / +0x245), empty in a TCP/IP or
         // single-player game (automap.md "The top right").
         automap.lines.clear();
         if (level) {
-            const auto title = scene->level_titles.find(level->id);
-            if (const int id = d2d::rules::level_title_string(level->id, den_open(view))) automap.lines.push_back(string_id(*scene, std::uint16_t(id)));
-            else automap.lines.push_back(title != scene->level_titles.end() ? title->second : level->name);
+            const std::string* title = level_title(*scene, view, level->id);
+            automap.lines.push_back(title ? *title : level->name);
         }
         automap.lines.emplace_back("v 1.14d");
         if (const int difficulty = net_game ? net_game->difficulty : character.header.active_difficulty(); difficulty == 1 || difficulty == 2) {

@@ -34,6 +34,7 @@
 #include <sound_ids.hpp>
 #include <tbl.hpp>
 #include <txt.hpp>
+#include <warp_label.hpp>
 #include <wear.hpp>
 
 #include <algorithm>
@@ -1450,6 +1451,11 @@ void load_tables(GameData& game_data, const d2d::mpq::Stack& mpqs) {
             const auto title = lookup_string(game_data, levels_table.get(row, "LevelName"));
             game_data.level_titles[id] = title ? u16_to_utf8(*title) : std::string(levels_table.get(row, "LevelName"));
             game_data.level_warp_names[id] = std::string(levels_table.get(row, "LevelWarp"));
+        }
+        // The Den's own pair (FUN_00453e70, 0x453e90 / 0x453e9a): 0x13b7 "Cave Level 1", 0x13b8 "Den of Evil".
+        for (const bool open : { false, true }) {
+            const auto text = lookup_string(game_data, std::uint16_t(open ? d2d::rules::kDenOpenName : d2d::rules::kDenClosedName));
+            game_data.den_titles[std::size_t(open)] = text ? u16_to_utf8(*text) : std::string{};
         }
         for (std::size_t row = 0; row < levels_table.size(); ++row) {
             const auto waypoint = levels_table.get(row, "Waypoint");
