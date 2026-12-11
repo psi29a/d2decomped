@@ -66,13 +66,14 @@ cd tools/emu
 
 `FUN_00408090`, `FUN_00408a60` and `FUN_00681e09` are hooked, the last raising
 so the run stops where the real code would exit. The case picks a row number, a
-count and a rows base, and a third of the random numbers sit on the two bounds
-or past them. The observables of a case are those three calls, whether the run
-returned or exited, the seven registers, `ESP`, the 0x20 bytes below and at the
-entry `ESP` and the two globals. The nine fixed cases walk the first and a
-middle row, the number zero, a negative number, the count itself, past the
-count, an empty table, a number whose product wraps 32 bits and a count whose
-signed reading is negative; the 30 mutants cover the two tests, the bound's
+count and a rows base; four of the seven row-number choices sit on a bound or
+past it, so the error path runs often. The observables of a case are those three
+calls, whether the run returned or exited, the seven registers, `ESP`, the 0x20
+bytes below and at the entry `ESP` and the two globals. The fixed cases walk the
+first and a middle row, the number zero, a negative number, the count itself,
+past the count, an empty table, a number whose product wraps 32 bits and a count
+whose signed reading is negative; the mutants cover the two tests, the bound's
 source, the error path, the three words of the diagnostic, the row scale, the
 rows base, the seven registers, the saved `EBP`, the `RET 0x4` and the two
-globals that must stay put.
+globals that must stay put. The two commands above print the case and mutation
+totals.
