@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // test-links: game
-// Hit 55 of a monster's missile against the REAL Fight:
+// Hits 31 and 55 of a monster's missile against the REAL Fight:
+// - hit 31 (firehead, FUN_005abd70) heals the shooter FUN_00552fd0 finds: a wild Vampire, or a revived one
+//   (a player's pet), up to its max; a dead one is left (Fight::leech_shooter).
 // - hit 55 (baal inferno, FUN_005acb60) writes the mana before FUN_005adf10 rolls the damage (FUN_005a89a0), so
 //   Energy Shield's absorb pays from what the drain left (Fight::hurt_side): a drain of 50 from 100 mana
 //   then a blow lands as the same blow on 50 mana with no drain, and the mana never goes under 0.
@@ -57,6 +59,22 @@ int main() try {
     auto& hero = *world.actor;
     const std::uint32_t now = 30 * kTick;
 
+    // Hit 31: a revived Vampire (a pet) at 40 of 100 life takes 30, then is capped at its max; a dead one takes none.
+    {
+        auto& pet = hero.pets.emplace_back();
+        pet.monster.id = 90001;
+        pet.monster.stats.hit_points = 100;
+        pet.monster.hit_points = 40;
+        fight.leech_shooter(90001, 30 * 256);
+        assert(hero.pets.back().monster.hit_points == 70);
+        fight.leech_shooter(90001, 500 * 256);
+        assert(hero.pets.back().monster.hit_points == 100);
+        hero.pets.back().monster.hit_points = 0;
+        fight.leech_shooter(90001, 30 * 256);
+        assert(hero.pets.back().monster.hit_points == 0);
+        hero.pets.pop_back();
+    }
+
     // Hit 55 then Energy Shield: one physical blow of 200 under a level-40 shield.
     int es_id = -1;
     for (int id = 0; id < 400 && es_id < 0; ++id)
@@ -94,7 +112,7 @@ int main() try {
     assert(drained == plain);
     assert(drained.second >= 0);
     hero.self_states = states;
-    std::puts("OK: hit 55's drain comes off before Energy Shield (FUN_005acb60)");
+    std::puts("OK: hit 31 heals a revived shooter; hit 55's drain comes off before Energy Shield (FUN_005abd70, FUN_005acb60)");
     return 0;
 } catch (const std::exception& error) {
     std::fprintf(stderr, "test_inferno_leech_fight: %s\n", error.what());

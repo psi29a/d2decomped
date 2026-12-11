@@ -814,14 +814,7 @@ auto Fight::world(bool in_moor, std::uint32_t now_ms, float elapsed, const Crowd
                 if (index >= 0) return &monsters[std::size_t(index)].seed;
                 auto* pet = pet_monster(owner);
                 return pet ? &pet->seed : nullptr;
-            }, [&](int owner, int rolled) {                       // hit 31 (firehead): the Vampire's life takes the roll
-                // FUN_005abd70 writes stat 6 on the owner FUN_00552fd0 finds; a dead one is left as it is here
-                // (ponytail: not traced whether game.exe's finds a dead owner).
-                const int index = monster_index(owner);
-                if (index < 0 || !monsters[std::size_t(index)].alive()) return;
-                auto& shooter = monsters[std::size_t(index)];
-                shooter.set_life_fine(d2d::rules::leech_life(shooter.life_fine(), shooter.max_life_fine(), rolled));
-            });
+            }, [&](int owner, int rolled) { leech_shooter(owner, rolled); });
             war_cry_reach(*game_data, *level, missiles, monsters, now_ms);   // a monster's nova on its allies (hit 18): the subtiles it just crossed
             merc_blow = casting_merc = false;
             for (auto& foe : foes)                               // the shooters' hit hooks: MonProp's events (knock, crush), Cursed
@@ -920,6 +913,15 @@ auto Fight::monster_foe(Monster& monster, std::uint32_t now_ms) -> Foe {
                              d2d::rules::swing_max_damage(monster.swing_stats(), monster.swing_mode));
         foe.pick.state_b = now_ms < monster.chill_until;   // state 0xb, cold
         return foe;
+    }
+
+// Hit 31 (firehead, FUN_005abd70) writes stat 6 on the owner FUN_00552fd0 finds: a wild Vampire or a revived one.
+// A dead one is left as it is (ponytail: not traced whether game.exe's finds a dead owner).
+auto Fight::leech_shooter(int owner, int rolled) -> void {
+        const int index = monster_index(owner);
+        Monster* shooter = index >= 0 ? &monsters[std::size_t(index)] : pet_monster(owner);
+        if (!shooter || !shooter->alive()) return;
+        shooter->set_life_fine(d2d::rules::leech_life(shooter->life_fine(), shooter->max_life_fine(), rolled));
     }
 
 // A pet's monster by its unit id, any hero's (a revived pet's shot names it as its owner), or none.
