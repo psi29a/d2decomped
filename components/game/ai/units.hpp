@@ -658,6 +658,7 @@ struct Missile {
     int striker = -1;                         // a summon's (a Shadow's): its Monster::id, whom its hits are struck by
     int pet = -1;                             // a pet's shot (its Monster::id): a player it strikes is struck by the pet
     bool visual_only = false;                          // only a sight (a death blast's guts): hits nothing
+    bool unseen = false;                               // the server's alone (Blizzard's shards): no client sees or seeds it
     int birth_sound = 0;                               // a Sounds.txt row cued on it as it's made (client do 51's ProgSound)
     bool healed = false;                               // a recycler delay's heal given (missile do 29 / 33)
     // Its unit seed (+0x20): {a game seed step, 666}, as FUN_0059fa30 makes it

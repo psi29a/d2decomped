@@ -234,7 +234,7 @@ int main(int argc, char** argv) try {
                 now += kTickMs;
                 world.fight.world(true, now, 0.04f, crowd);
                 for (const auto& missile : world.fight.missiles)
-                    if (missile.info && missile.info->name == "blizzard1" && missile.born == now) {
+                    if (missile.info && missile.info->name == "blizzard1" && missile.born == now && !missile.visual_only) {   // the server's, not client do 13's
                         ++shards;
                         std::printf("S%d %d %d %d\n", i, frame, int(std::floor(missile.x * 5)) - cell_x, int(std::floor(missile.y * 5)) - cell_y);
                     }

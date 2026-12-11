@@ -217,7 +217,7 @@ auto World::view() const -> View {
                     view.monsters.back().npc.colour = monster_colour(monster);
                 }
             for (const auto& missile : fight.missiles)
-                if (missile.info)
+                if (missile.info && !missile.unseen)   // the server's alone (Blizzard's shards): the client shows its own
                     view.missiles.push_back({ missile.info, missile.x, missile.y, missile.dir, missile.born, missile.sound, missile.anim_rate, missile.motion_z, missile.dies,
                                               missile.client_seeded ? std::optional{ missile.client_seed } : std::nullopt });
         }

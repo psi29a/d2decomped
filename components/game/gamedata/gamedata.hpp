@@ -499,6 +499,9 @@ struct GameData {
                          std::array<std::string, 2> clt_hit_sub_names;
                          std::array<const MissileInfo*, 2> clt_hit_subs{};
                          std::string clt_sub2; const MissileInfo* clt_sub2_info = nullptr;   // CltSubMissile2 (+0x20): client do 26's second
+                         // The rows by Id from CltSubMissile1 to CltSubMissile2, client do 13's pick: the first
+                         // alone when the second isn't past it; nullptr for an Id no row has.
+                         std::vector<const MissileInfo*> clt_sub_rows;
                          // ExplosionMissile (+0x16): played where it hits a unit or a wall,
                          // and at its range's end too when AlwaysExplode (+0x18c) (FUN_004d2d70).
                          std::string explosion_name; const MissileInfo* explosion = nullptr; bool always_explode = false;

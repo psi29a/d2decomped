@@ -39,6 +39,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <functional>
+#include <iterator>
 #include <limits>
 #include <memory>
 #include <optional>
@@ -55,6 +56,44 @@ namespace {
 
 constexpr int kTerror = 77;                     // Skills.txt Terror: Howl's state (FUN_005ddd00, 0x4d)
 constexpr int kFanSideEventTag = std::numeric_limits<int>::min();
+
+// Client do 13 (FUN_004d3f10, table 0x72a398 + 4 x 13): Blizzard's centre as the client's own (Skills.txt
+// cltdofunc 28, cltmissilea blizzardcenter) runs it, and its shards are all a client sees of the skill: each
+// frame a row by Id from CltSubMissile1 to 2 (blizzard1..4) and on some a spot, on the centre's client seed
+// (rules::client_shard_drop; calc1 / calc2 through FUN_00646ca0), unless that subtile blocks missiles
+// (FUN_0064cb30, mask 4). The shard (FUN_004cd540, flags 0x2003) stands there facing rand(64) on its own new client seed
+// (flag 0x2000, 0x4cd9a5). FUN_004ce420 gives it z = max(CltParam1, CltParam2) (+0x58 / +0x5c, the step
+// at least 1; FUN_004da1d0) and a drop of CltParam2 (FUN_004da200), its Range and frames left z / step
+// (FUN_0064a2b0 / FUN_0064a330): 120 / 5 = 24 frames. Its frame (FUN_004d30c0) never steps that motion
+// (FUN_004da350; FUN_004cd540 runs it only under flag 0x100), and the draw takes the drawn z only the step
+// writes (+0x3c, FUN_004da0f0 in FUN_00471620): the shard stands on the ground, its art the fall.
+// Its frames out, FUN_004d2d70 runs with no unit and arg 0 (0x4d33a7): no AlwaysExplode (+0x18c), so
+// no client hit 19 and no HitSound.
+std::optional<Missile> client_shard(const Level& level, Missile& centre, int radius, int every, int age, std::uint32_t now_ms) {
+    if (!centre.client_seeded) {
+        centre.client_seed = client_unit_seed(level, room_of(level, centre.x, centre.y));
+        centre.client_seeded = true;
+    }
+    const auto& rows = centre.info->clt_sub_rows;
+    const int cell_x = level.world_x * 5 + int(std::floor(centre.x * 5)), cell_y = level.world_y * 5 + int(std::floor(centre.y * 5));
+    const auto [pick, spot] = d2d::rules::client_shard_drop(centre.client_seed, 0, int(rows.size()) - 1, cell_x, cell_y, age, every, radius);
+    const auto* row = rows[std::size_t(pick)];
+    if (!row || !spot) return std::nullopt;
+    const float at_x = (float(spot->x - level.world_x * 5) + 0.5f) / 5, at_y = (float(spot->y - level.world_y * 5) + 0.5f) / 5;
+    if (level.blocked(at_x, at_y, 0x04)) return std::nullopt;
+    Missile shard;
+    shard.info = row;
+    shard.x = at_x; shard.y = at_y;
+    shard.level = centre.level;
+    shard.visual_only = true;
+    shard.client_seed = client_unit_seed(level, room_of(level, at_x, at_y));
+    shard.client_seeded = true;
+    shard.dir = shard.client_seed(64);
+    const int step = std::max(row->clt_params[1], 1), height = std::max(row->clt_params[0], step);
+    shard.born = now_ms;
+    shard.dies = now_ms + std::uint32_t(height / step) * 40;
+    return shard;
+}
 
 }  // namespace
 
@@ -902,6 +941,7 @@ auto Fight::missile_tick(std::uint32_t now_ms) -> void {
         // the server's (the Cairn Stones', seeded where made), others the client's (do 55's clouds, the ice).
         // A monster's are seeded as its think returns (Fight::world); here only what neither seeded.
         seed_missiles(0);
+        std::vector<Missile> client_made;                   // the client's shards, after the walk (it holds references)
         for (std::size_t k = 0; k < missiles.size(); ++k) {
             auto& missile = missiles[k];
             // A shrine's potion (AlwaysExplode): its hit function where the Range runs out, as a skill missile's below.
@@ -1000,15 +1040,30 @@ auto Fight::missile_tick(std::uint32_t now_ms) -> void {
                 launch(sub->second, trail_skill ? *trail_skill : *skill, missile.level, (float(at_x) + 0.5f) / 5, (float(at_y) + 0.5f) / 5, 0, 0,
                        sub->second.range + sub->second.lev_range * missile.level, now_ms);
             }
+            if (missile_info.clt_do == 13 && !missile_info.clt_sub_rows.empty() && level) {
+                // The client's calcs: FUN_00646ca0(owner, ...) hands the owner (FUN_004639d0, 0x4d3fb0) to the calc,
+                // so a rand() in one steps the caster's client seed (as hurricane_debris's), never the game's.
+                auto client_env = calc_env();
+                client_env.rng = &actor->player.client_seed;
+                const auto client_calc = [&](const d2d::rules::Calc& calc_row) {
+                    return d2d::rules::eval_calc(game_data->skills, calc_row, client_env, skill->id, missile.level);
+                };
+                const int radius = client_calc(skill->calc[0]);    // calc1 (+0x138) first, 0x4d3fce
+                const int every = client_calc(skill->calc[1]);     // then calc2 (+0x13c), 0x4d3fe6
+                if (auto shard = client_shard(*level, missile, radius, every, age, now_ms))
+                    client_made.push_back(std::move(*shard));
+            }
             if ((missile_info.srv_do == 10 || missile_info.srv_do == 25) && sub != game_data->missiles.end()) {
                 const int every = std::max(calc(*skill, skill->calc[1], missile.level), 1), radius = std::max(calc(*skill, skill->calc[0], missile.level), 1);
                 if (age % every == 0) {
                     // FUN_005a9820: rand(2r) - r with r = radius - 1 on each axis, x first: -r..r-1 subtiles,
                     // on the missile's seed set to {its subtile x + its age, 666} (FUN_0045adf0 + FUN_0064a3b0, 0x5a9877).
+                    // Blizzard's aren't ClientSend: what a client sees are its own centre's (client_shard).
                     const int reach = radius - 1;
+                    const bool unseen = missile_info.clt_do == 13;
                     auto& drop = missile.seed.emplace(std::uint32_t(level->world_x * 5 + int(std::floor(missile.x * 5)) + age));
                     const float offset_x = float(int(drop(2 * reach)) - reach) / 5, offset_y = float(int(drop(2 * reach)) - reach) / 5;
-                    launch(sub->second, *skill, missile.level, missile.x + offset_x, missile.y + offset_y, 0, 0, sub->second.range, now_ms);
+                    launch(sub->second, *skill, missile.level, missile.x + offset_x, missile.y + offset_y, 0, 0, sub->second.range, now_ms).unseen = unseen;
                 }
             }
             if (missile_info.srv_do == 5) {
@@ -1120,6 +1175,7 @@ auto Fight::missile_tick(std::uint32_t now_ms) -> void {
             }
         }
         merc_blow = casting_merc = false;
+        std::ranges::move(client_made, std::back_inserter(missiles));
     }
 
 // An element in 256ths a frame on monster i (a burner's): less its

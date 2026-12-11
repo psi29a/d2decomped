@@ -12,6 +12,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
+#include <optional>
 #include <span>
 #include <tuple>
 #include <utility>
@@ -288,6 +289,25 @@ std::vector<FanShot> missile_fan(int from_x, int from_y, int to_x, int to_y, int
     shoot(middle, false);
     shoot(count - before - middle, true);
     return out;
+}
+
+// FUN_004d3f10 (client do 13): CltSubMissile1 (+0x1e) and, under CltSubMissile2 (+0x20), plus
+// rand(sub2 - sub1 + 1) on the centre's seed (+0x20, 0x4d3f76), every frame. Then calc1 (+0x138) over 0
+// and calc2 (+0x13c) not 0: FUN_004ce320 (EDX calc1, stack calc2 and the row), every over 0 and age
+// (FUN_0064a3b0) % every 0 (idiv), the seed set to {subtile x + age, 666} (FUN_0045adf0 + FUN_0064a3b0
+// -> FUN_00650e40), r = radius - 1 and x = cell x + r - rand(2r), y the same, x drawn first (0x4ce3c4 /
+// 0x4ce3d3): -(r - 1)..r, the server's rand(2r) - r mirrored (FUN_005a9820). 32 bits as game.exe has them
+// (sub / lea / add). The spot's collision (FUN_0064cb30, mask 4) and the maker (FUN_004cd540, flags
+// 0x2003) are the caller's. tools/emu/client_blizzard.py runs FUN_004d3f10 against it.
+ShardDrop client_shard_drop(Rng& seed, int first_row, int last_row, int cell_x, int cell_y, int age, int every, int radius) {
+    const auto plus = [](int lhs, int rhs) { return int(std::uint32_t(lhs) + std::uint32_t(rhs)); };
+    ShardDrop drop{ first_row < last_row ? plus(first_row, seed(plus(plus(last_row, -first_row), 1))) : first_row, std::nullopt };
+    if (radius <= 0 || every <= 0 || age % every != 0) return drop;
+    seed = Rng{ std::uint32_t(plus(cell_x, age)) };
+    const int reach = plus(radius, -1), span = plus(reach, reach);
+    const int roll_x = seed(span), roll_y = seed(span);
+    drop.spot = ShardSpot{ plus(cell_x, plus(reach, -roll_x)), plus(cell_y, plus(reach, -roll_y)) };
+    return drop;
 }
 
 }

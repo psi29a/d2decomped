@@ -65,6 +65,13 @@ inline constexpr std::array<std::array<int, 2>, 64> kNovaRing{ {
 struct FanShot { int x = 0, y = 0; bool side = false; };
 std::vector<FanShot> missile_fan(int from_x, int from_y, int to_x, int to_y, int count, int mid);
 
+// One frame of client do 13 (Blizzard's centre) on the centre's client seed: the row it picks from
+// first_row..last_row, and where it drops a shard of it, in act subtiles, from the centre's subtile, its
+// age, calc2 (every) and calc1 (radius); no spot on other frames.
+struct ShardSpot { int x = 0, y = 0; };
+struct ShardDrop { int row = 0; std::optional<ShardSpot> spot; };
+ShardDrop client_shard_drop(Rng& seed, int first_row, int last_row, int cell_x, int cell_y, int age, int every, int radius);
+
 // The path velocity FUN_0059fa30 gives every missile it makes:
 // ((Vel + VelLev x lvl / 8) << 8) x 75 / 100.
 // `slow_pct` >= 0: a CanSlow row off an owner under Slow Missiles (its stat 161), before the x 75 / 100.

@@ -50,6 +50,7 @@
 #include <exception>
 #include <filesystem>
 #include <format>
+#include <map>
 #include <memory>
 #include <optional>
 #include <stdexcept>
@@ -371,7 +372,17 @@ void load_monsters(GameData& game_data, const d2d::mpq::Stack& mpqs) {
     // (Missiles.txt +0x16: fireexplode after a fire bolt) and their
     // CltSubMissile1 / 2 (+0x1e: lightninghit, client do 8's trail; +0x20: client do 26's rocks)
     // and CltHitSubMissile1 / 2 (Glacial Spike's impact).
+    // With the rows by Id between CltSubMissile1 and 2 (client do 13 picks one: blizzard1..4).
     std::unordered_set<std::string> explosions;
+    std::map<int, std::string> missile_names;           // Id -> Missile
+    std::unordered_map<std::string, int> missile_ids;
+    for (std::size_t row_index = 0; row_index < missiles_table.size(); ++row_index) {
+        const std::string name(missiles_table.get(row_index, "Missile"));
+        const int id = num(missiles_table.get(row_index, "Id"));
+        missile_names.emplace(id, name);
+        missile_ids.emplace(name, id);
+    }
+    const auto id_of = [&](const std::string& name) { const auto found = missile_ids.find(name); return found == missile_ids.end() ? -1 : found->second; };
     for (int pass = 0; pass < 2; ++pass)
     for (std::size_t row_index = 0; row_index < missiles_table.size(); ++row_index) {
         auto number = [&](const std::string& column) { return num(missiles_table.get(row_index, column)); };
@@ -391,6 +402,11 @@ void load_monsters(GameData& game_data, const d2d::mpq::Stack& mpqs) {
         if (pass == 0)
             for (const char* column : { "ExplosionMissile", "CltSubMissile1", "CltSubMissile2", "CltHitSubMissile1", "CltHitSubMissile2" })
                 if (const std::string named(missiles_table.get(row_index, column)); !named.empty()) explosions.insert(named);
+        if (pass == 0)
+            if (const int from = id_of(std::string(missiles_table.get(row_index, "CltSubMissile1"))); from >= 0) {
+                const int last = id_of(std::string(missiles_table.get(row_index, "CltSubMissile2")));
+                for (auto by_id = missile_names.lower_bound(from); by_id != missile_names.end() && by_id->first <= last; ++by_id) explosions.insert(by_id->second);
+            }
         GameData::MissileInfo missile_info;
         missile_info.name = name;
         missile_info.id = number("Id");
@@ -446,6 +462,15 @@ void load_monsters(GameData& game_data, const d2d::mpq::Stack& mpqs) {
                                   std::pair{ &missile_info.clt_hit_sub_names[0], &missile_info.clt_hit_subs[0] },
                                   std::pair{ &missile_info.clt_hit_sub_names[1], &missile_info.clt_hit_subs[1] } })
             if (const auto found = game_data.missiles.find(*wanted); found != game_data.missiles.end()) *into = &found->second;
+    std::unordered_map<int, const GameData::MissileInfo*> loaded_by_id;
+    for (const auto& [name, missile_info] : game_data.missiles) loaded_by_id.emplace(missile_info.id, &missile_info);
+    for (auto& [name, missile_info] : game_data.missiles) {
+        const int from = id_of(missile_info.clt_sub), last = std::max(id_of(missile_info.clt_sub2), from);
+        for (int row_id = std::max(from, 0); from >= 0 && row_id <= last; ++row_id) {
+            const auto found = loaded_by_id.find(row_id);
+            missile_info.clt_sub_rows.push_back(found == loaded_by_id.end() ? nullptr : found->second);
+        }
+    }
     // SuperUniques.txt: name (string key), Class, minions. Replaceable and
     // EClass are never read by game.exe (docs/research/re/superuniques.md).
     std::vector<std::size_t> ms_bin;                    // game.exe's MonStats rows: without the Expansion row
