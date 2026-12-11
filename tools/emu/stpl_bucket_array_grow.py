@@ -9,8 +9,9 @@ Run: cd tools/emu && .venv/bin/python stpl_bucket_array_grow.py --exe /path/to/g
 
 `FUN_0060fad0` (70 bytes, 0x60fad0..0x60fb15) is a fastcall on a bucket array in
 `ECX` with two stack words, a delta and a flag. It adds the delta to the count at
-`+4`, and when the sum passes the capacity at `+0` it rounds the sum up to a
-multiple of a step and hands the result to the resize.
+`+4`, and when the sum passes the capacity at `+0` it hands a size to the resize:
+with a nonzero flag it rounds the sum up to a multiple of a step first, with a
+zero flag it passes the sum as it stands.
 
     0060fad0  PUSH EBP
     0060fad1  MOV EBP,ESP
@@ -155,9 +156,10 @@ def incoming_of(seed):
 
 
 def fixed_cases():
-    """Six shapes: the skip, a plain resize, a rounding, a zero step, an exact
-    multiple and a step above the sum."""
+    """Seven shapes: the skip, a sum at the capacity, a plain resize, a
+    rounding, a zero step, an exact multiple and a step above the sum."""
     return [(0x10, 0, 0x400, 0x10, 0x20, 81),
+            (0x10, 0, 0x20, 0x10, 0x20, 87),
             (0x400, 0, 0x100, 0x10, 0x20, 82),
             (0x400, 1, 0x100, 0x10, 0x30, 83),
             (0x400, 1, 0x100, 0x10, 0, 84),
@@ -194,6 +196,8 @@ def trace_of(case, mutation):
         skip = False
     elif mutation == "skip_is_always_taken":
         skip = True
+    elif mutation == "skip_compare_is_strict":
+        skip = compared < (capacity & MASK)
     else:
         skip = compared <= (capacity & MASK)
     if skip:
@@ -298,7 +302,8 @@ def guard_of(case, mutation):
 
 
 MUTATIONS = ("skip_is_never_taken", "skip_is_always_taken",
-             "skip_compare_uses_count", "target_uses_count_only",
+             "skip_compare_is_strict", "skip_compare_uses_count",
+             "target_uses_count_only",
              "flag_check_inverted", "grow_step_argument_is_the_count",
              "grow_step_called_when_step_is_set", "rounding_skipped",
              "remainder_is_added", "quotient_gates_the_rounding",
@@ -422,8 +427,9 @@ def main():
     message = check(exe, options.seed, options.count)
     if message:
         raise SystemExit(f"FAIL {message}")
-    print(f"ok: {options.count} cases for FUN_{FUNC:08x} {NAME} "
-          f"({len(fixed_cases())} of them fixed)")
+    fixed = len(fixed_cases())
+    print(f"ok: {max(options.count, fixed)} cases for FUN_{FUNC:08x} {NAME} "
+          f"({fixed} of them fixed)")
     if options.mutation_check:
         for name in MUTATIONS:
             message = check(exe, options.seed, options.count, name)
