@@ -85,9 +85,16 @@ def incoming_of(seed):
             "ebp": 0x7FFE0000 + low}
 
 
-def words_of(seed):
-    """The three stack words: a format, the channel, and a value from the case."""
-    return (CHANNEL, FORMAT, 0x51000000 + (seed * 31) & M32)
+def words_of(seed, kind):
+    """The three stack words: a format, the channel, and the value the case names."""
+    value = 0x51000000 + (seed * 31) & M32
+    if kind == "zero":
+        value = 0
+    elif kind == "wrap":
+        value = M32                    # the dword boundary
+    elif kind == "low":
+        value = 0x510000FF             # a low byte of its own
+    return (CHANNEL, FORMAT, value)
 
 
 def fixed_cases():
@@ -105,11 +112,11 @@ def model(case, mutation=None):
     """What the function should do, from the disassembly and the case inputs only."""
     seed, kind = case
     incoming = incoming_of(seed)
-    words = words_of(seed)
+    words = words_of(seed, kind)
     cleaned = {"cleans_three_words": CLEANED, "cleans_one_word": 4}.get(mutation, 0)
     delta = -4 if mutation == "off_by_four" else cleaned
     if mutation == "first_word_written":
-        above = dword(0) + dword(words[1]) + dword(words[2])
+        above = dword(0) + dword(words[0]) + dword(words[1]) + dword(words[2])
     else:
         above = dword(emu.RET_MAGIC) + dword(words[0]) + dword(words[1]) + dword(words[2])
     frame = pattern(WINDOW, seed)
@@ -159,7 +166,7 @@ class Rig:
         mu = machine.mu
         incoming = incoming_of(seed)
         mu.mem_write(ENTRY_ESP - WINDOW, pattern(WINDOW, seed))
-        machine.call(FUNC, *words_of(seed), regs=incoming, limit=CALL_LIMIT)
+        machine.call(FUNC, *words_of(seed, kind), regs=incoming, limit=CALL_LIMIT)
         result = {"frame": bytes(mu.mem_read(ENTRY_ESP - WINDOW, WINDOW)),
                   "above": bytes(mu.mem_read(ENTRY_ESP, 4 * (1 + ARGC))),
                   "esp": mu.reg_read(UC_X86_REG_ESP),
@@ -210,7 +217,7 @@ def main():
     difference = check(exe, args.seed, args.count)
     if difference:
         raise SystemExit(f"FAIL {difference}")
-    print(f"ok: {args.count} cases for FUN_{FUNC:08x} {NAME} ({fixed} of them fixed)")
+    print(f"ok: {max(args.count, fixed)} cases for FUN_{FUNC:08x} {NAME} ({fixed} of them fixed)")
     if args.mutation_check:
         for mutation in MUTATIONS:
             caught = check(exe, args.seed, args.count, mutation)

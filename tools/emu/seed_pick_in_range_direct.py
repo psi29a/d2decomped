@@ -40,7 +40,10 @@ loads a base out of the holder and adds `0x20` to it. A null holder answers 0 wi
 power of two `(count - 1) & the new low word`, which also leaves `ECX` holding that
 product, and otherwise `the new low word % count`, the callee having done
 `XOR EDX,EDX` first so the dividend is the new low word alone. The answer is the
-draw plus `low`. The `LEA` sits below the `JL`, so on the `low >= high` arm `ECX`
+draw plus `low`. The callee steps only for a count that is signed-positive: a count of 0
+(`low = 0x80000000` with `high = 0x7fffffff`) and a count of `0x80000000` are
+answered 0 without a step, so those pairs answer `low` with the seed untouched.
+The `LEA` sits below the `JL`, so on the `low >= high` arm `ECX`
 still carries the low end it came in with; `FUN_00627b70` loads its seed block
 above that branch, so its `ECX` names the block on that arm too.
 
@@ -397,7 +400,10 @@ class Rig:
         machine = self.machine
         mu = machine.mu
         holder = 0 if holder_null else HOLDER
-        mu.mem_write(BLOCKS, blocks_image(seed, seed_low, seed_high))
+        mu.mem_write(BLOCKS, blocks_image(seed, 0, 0, plant=False))
+        state = machine.view("seed", STATE_AT)          # the two words the draw steps
+        state.low = seed_low
+        state.high = seed_high
         mu.mem_write(ENTRY_ESP - WINDOW, pattern(WINDOW, seed))
         mu.mem_write(ENTRY_ESP, pattern(WINDOW, (seed + 1) & 0x7F))
         incoming = incoming_of(seed)
@@ -434,7 +440,7 @@ def main():
     difference = check(exe, args.seed, args.count)
     if difference:
         raise SystemExit(f"FAIL {difference}")
-    print(f"ok: {args.count} cases for FUN_{FUNC:08x} {NAME} ({fixed} of them fixed)")
+    print(f"ok: {max(args.count, fixed)} cases for FUN_{FUNC:08x} {NAME} ({fixed} of them fixed)")
     if args.mutation_check:
         for mutation in MUTATIONS:
             caught = check(exe, args.seed, args.count, mutation)

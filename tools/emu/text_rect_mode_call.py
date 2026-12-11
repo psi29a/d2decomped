@@ -29,8 +29,9 @@ Run: cd tools/emu && .venv/bin/python text_rect_mode_call.py --exe /path/to/game
     00501a79  POP EBP
     00501a7a  RET 0xc
 
-So a cdecl function of three stack arguments that also takes ECX, EAX and EDX as
-registers. The callee is `FUN_004f6300` (`renderer_rect_mode`,
+So a function of three stack arguments that also takes ECX, EAX and EDX as
+registers, with a callee-cleaned stack: its own `RET 0xc` removes the three
+incoming words, so the caller leaves them in place. The callee is `FUN_004f6300` (`renderer_rect_mode`,
 video-drivers.md slot `+0xb8`, "a rectangle in a draw mode"), which `DumpBytes
 0x4f6300 0x4f6340 16` on 2026-12-10 shows ending in `RET 0x18`, so it pops the
 six words itself and reads them at `[EBP+8]`, `[EBP+0xc]`, `[EBP+0x10]`,
@@ -310,7 +311,7 @@ def main():
     difference = check(exe, args.seed, args.count)
     if difference:
         raise SystemExit(f"FAIL {difference}")
-    print(f"ok: {args.count} cases for FUN_{FUNC:08x} {NAME} ({fixed} of them fixed)")
+    print(f"ok: {max(args.count, fixed)} cases for FUN_{FUNC:08x} {NAME} ({fixed} of them fixed)")
     if args.mutation_check:
         for mutation in MUTATIONS:
             caught = check(exe, args.seed, args.count, mutation)

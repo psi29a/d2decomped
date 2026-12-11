@@ -193,6 +193,15 @@ def path_calls(mutation):
     return tuple(calls)
 
 
+def initial_of(kind, seed):
+    """The 0x60 bytes the control comes in with: the kind word, the pattern and
+    the sentinel at +0x40, and nothing the entry is supposed to write."""
+    block = bytearray(pattern(OBJECT_WINDOW, seed))
+    block[0:4] = dword(kind)
+    block[FIELD:FIELD + 4] = dword(SENTINEL)
+    return bytes(block)
+
+
 def control_of(kind, bits, seed, mutation=None):
     """The 0x60 bytes the control comes with, and the +0x40 the entry should leave."""
     block = bytearray(pattern(OBJECT_WINDOW, seed))
@@ -352,7 +361,7 @@ class Rig:
         incoming = incoming_of(case[2])
         self.calls = []
         self.exit_esp = 0
-        mu.mem_write(OBJECT, control_of(case[0], case[1], case[2]))
+        mu.mem_write(OBJECT, initial_of(case[0], case[2]))
         mu.mem_write(ENTRY_ESP - STACK_WINDOW, pattern(STACK_WINDOW, case[2]))
         mu.mem_write(ENTRY_ESP, pattern(STACK_WINDOW, case[2]))
         ended = "return"
@@ -404,7 +413,7 @@ def main():
     parser.add_argument("--count", type=int, default=300)
     parser.add_argument("--mutation-check", action="store_true")
     options = parser.parse_args()
-    exe = options.exe or Path(os.environ.get("D2D_GAME_EXE", ""))
+    exe = options.exe or Path(os.environ.get("D2_GAME_EXE", ""))
     if not exe or not Path(exe).is_file():
         raise SystemExit("pass --exe /path/to/game.exe (1.14d)")
     digest = hashlib.sha256(Path(exe).read_bytes()).hexdigest()
@@ -413,7 +422,7 @@ def main():
     message = check(exe, options.seed, options.count)
     if message:
         raise SystemExit(f"FAIL {message}")
-    print(f"ok: {options.count} cases for FUN_{FUNC:08x} {NAME} "
+    print(f"ok: {max(options.count, len(fixed_cases()))} cases for FUN_{FUNC:08x} {NAME} "
           f"({len(fixed_cases())} of them fixed)")
     if options.mutation_check:
         for name in MUTATIONS:

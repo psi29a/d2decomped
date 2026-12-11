@@ -273,7 +273,7 @@ def model(case, mutation=None):
                 draw = 0 if mutation == "callee_answer_is_zero" else new_low % n
                 edx_out = draw
             else:
-                draw = (n - 1) & new_low
+                draw = 0 if mutation == "callee_answer_is_zero" else (n - 1) & new_low
                 ecx_out = draw
                 edx_out = new_high
         else:
@@ -405,7 +405,10 @@ class Rig:
         machine = self.machine
         mu = machine.mu
         holder = 0 if holder_null else HOLDER
-        mu.mem_write(BLOCKS, blocks_image(seed, seed_low, seed_high))
+        mu.mem_write(BLOCKS, blocks_image(seed, 0, 0, plant=False))
+        state = machine.view("seed", STATE_AT)          # the two words the draw steps
+        state.low = seed_low
+        state.high = seed_high
         mu.mem_write(ENTRY_ESP - WINDOW, pattern(WINDOW, seed))
         mu.mem_write(ENTRY_ESP, pattern(WINDOW, (seed + 1) & 0x7F))
         incoming = incoming_of(seed)
@@ -442,7 +445,7 @@ def main():
     difference = check(exe, args.seed, args.count)
     if difference:
         raise SystemExit(f"FAIL {difference}")
-    print(f"ok: {args.count} cases for FUN_{FUNC:08x} {NAME} ({fixed} of them fixed)")
+    print(f"ok: {max(args.count, fixed)} cases for FUN_{FUNC:08x} {NAME} ({fixed} of them fixed)")
     if args.mutation_check:
         for mutation in MUTATIONS:
             caught = check(exe, args.seed, args.count, mutation)

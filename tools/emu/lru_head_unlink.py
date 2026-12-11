@@ -190,9 +190,9 @@ def model(case, mutation=None):
         entry_next = NODES[1] if count > 1 else 0
         entry_prev = NODES[count - 2] if count > 1 else 0
         node_blocks[0][NEXT:NEXT + 4] = dword(
-            entry_next if mutation == "node_next_not_cleared" else zero)
+            entry_next if mutation == "node_next_is_the_entry_next" else zero)
         node_blocks[0][PREV:PREV + 4] = dword(
-            entry_prev if mutation == "node_prev_not_cleared" else zero)
+            entry_prev if mutation == "node_prev_is_the_entry_prev" else zero)
         if mutation == "node_canary_written":
             node_blocks[0][4:8] = dword(0)
     if mutation == "cache_canary_written":
@@ -231,7 +231,7 @@ MUTATIONS = ("empty_returns_one", "ecx_is_new_head", "eax_is_zero",
              "eax_is_new_head", "ecx_is_incoming", "head_not_written",
              "head_is_tail", "tail_not_cleared", "tail_cleared_when_two",
              "next_read_is_prev", "new_head_prev_not_cleared",
-             "node_next_not_cleared", "node_prev_not_cleared",
+             "node_next_is_the_entry_next", "node_prev_is_the_entry_prev",
              "cleared_with_one", "cache_canary_written",
              "node_canary_written", "edx_clobbered", "esi_not_restored",
              "ebx_clobbered", "edi_clobbered", "ebp_clobbered",
@@ -327,7 +327,7 @@ def main():
     message = check(exe, options.seed, options.count)
     if message:
         raise SystemExit(f"FAIL {message}")
-    print(f"ok: {options.count} cases for FUN_{FUNC:08x} {NAME} "
+    print(f"ok: {max(options.count, len(fixed_cases()))} cases for FUN_{FUNC:08x} {NAME} "
           f"({len(fixed_cases())} of them fixed)")
     if options.mutation_check:
         for name in MUTATIONS:

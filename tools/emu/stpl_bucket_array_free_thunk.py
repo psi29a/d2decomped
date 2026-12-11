@@ -63,6 +63,7 @@ M32 = 0xFFFFFFFF
 CALL_LIMIT = 1000
 WINDOW = 0x10
 ABOVE = 4 * (1 + ARGC)
+ABOVE_SENTINEL = 0x5EED0A0A                 # the caller's word above the return word
 SP_INIT = emu.STACK + emu.STACK_SIZE - 0x1000     # where emu.Emu.call starts
 ENTRY_ESP = SP_INIT - ABOVE          # emu.call pushes RET_MAGIC then the words
 ESP_AFTER_RET = ENTRY_ESP + 4        # the target's stub pops the return word
@@ -120,9 +121,10 @@ def model(case, mutation=None):
     below = pattern(WINDOW, seed)
     if mutation == "below_written":
         below = dword(0) + below[4:]
-    above = dword(emu.RET_MAGIC) + b"".join(dword(word) for word in words)
+    above = (dword(emu.RET_MAGIC) + b"".join(dword(word) for word in words)
+             + dword(ABOVE_SENTINEL))
     if mutation == "above_written":
-        above = dword(emu.RET_MAGIC) + above[4:-4] + dword(0)
+        above = above[:-4] + dword(0)
     return {**{name: value for name, value in incoming.items()},
             "target": target, "esp": ESP_AFTER_RET, "below": below, "above": above,
             "eax": 0 if mutation == "eax_zeroed" else SENTINEL}
@@ -177,10 +179,11 @@ class Rig:
         incoming = incoming_of(seed)
         self.seen = ()
         mu.mem_write(ENTRY_ESP - WINDOW, pattern(WINDOW, seed))
+        mu.mem_write(ENTRY_ESP + ABOVE, dword(ABOVE_SENTINEL))
         machine.call(FUNC, *words_of(seed), regs=incoming, limit=CALL_LIMIT)
         result = {"target": self.seen,
                   "below": bytes(mu.mem_read(ENTRY_ESP - WINDOW, WINDOW)),
-                  "above": bytes(mu.mem_read(ENTRY_ESP, ABOVE)),
+                  "above": bytes(mu.mem_read(ENTRY_ESP, ABOVE + 4)),
                   "esp": mu.reg_read(UC_X86_REG_ESP),
                   "eip": mu.reg_read(UC_X86_REG_EIP)}
         result.update(dict((name, mu.reg_read(getattr(x86_const, "UC_X86_REG_" + name.upper())))
@@ -229,7 +232,7 @@ def main():
     difference = check(exe, args.seed, args.count)
     if difference:
         raise SystemExit(f"FAIL {difference}")
-    print(f"ok: {args.count} cases for FUN_{FUNC:08x} {NAME} ({fixed} of them fixed)")
+    print(f"ok: {max(args.count, fixed)} cases for FUN_{FUNC:08x} {NAME} ({fixed} of them fixed)")
     if args.mutation_check:
         for mutation in MUTATIONS:
             caught = check(exe, args.seed, args.count, mutation)

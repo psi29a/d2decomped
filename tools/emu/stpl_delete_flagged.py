@@ -7,7 +7,7 @@ Run: cd tools/emu && .venv/bin/python stpl_delete_flagged.py --exe /path/to/game
 
 # gaps-runs: FUN_00610050
 
-`FUN_00610050` (43 bytes, 0x610050..0x610079) takes a pointer in `ECX` and a
+`FUN_00610050` (43 bytes, 0x610050..0x61007b exclusive) takes a pointer in `ECX` and a
 flags word in its one stack word. It runs `FUN_0060fd90` on the pointer, then,
 when bit 0 of the flags word is set and the pointer is not null, calls
 `FUN_00412650` with the pointer, the string at `0x6cc824` (which reads `delete`),
@@ -98,8 +98,8 @@ def fixed_cases():
     """Six shapes: the flag set and clear, a null pointer, and the flag words
     whose bit 0 reads 0 however the rest is set."""
     flags = (1, 0, 1, 2, 0xFFFFFFFE, 0x80000001)
-    pointers = (1, 1, 1, 0, 1, 0)
-    return [(flags[number], pointers[number] * 0x20000000, 0x1234 + number,
+    pointers = (None, None, None, 0, None, 0)   # None is the rig's own object
+    return [(flags[number], pointers[number], 0x1234 + number,
              incoming_of(number + 1), number + 1)
             for number in range(len(flags))]
 
@@ -115,6 +115,7 @@ def random_case(rng):
 def resolve(rig, raw):
     """Attach the object block the pointer lands in."""
     (flags, pointer, _, incoming, seed) = raw
+    pointer = rig.object if pointer is None else pointer   # a non-null fixed case points at the watched object
     registers = dict(incoming)
     registers["ecx"] = pointer
     return (flags, pointer, rig.object, registers, seed)
@@ -299,7 +300,7 @@ def main():
     difference = check(exe, args.seed, args.count)
     if difference:
         raise SystemExit(f"FAIL {difference}")
-    print(f"ok: {args.count} cases for FUN_{FUNC:08x} {NAME} ({fixed} of them fixed)")
+    print(f"ok: {max(args.count, fixed)} cases for FUN_{FUNC:08x} {NAME} ({fixed} of them fixed)")
     if args.mutation_check:
         for mutation in MUTATIONS:
             caught = check(exe, args.seed, args.count, mutation)

@@ -28,7 +28,7 @@ Run: cd tools/emu && .venv/bin/python string_entry_node_delete.py --exe /path/to
     0060ffbe POP EBP
     0060ffbf RET 0x4
 
-So a cdecl function of one stack word, the node. It runs the stpl.h cleanup
+So a callee-cleaned function of one stack word, the node (`RET 0x4` removes it). It runs the stpl.h cleanup
 `FUN_0060eae0` (`ignorelist_node_cleanup_2`, a copy of `FUN_0060ea10`: chat-
 ignorelist.md "Node teardown") with the node in `ECX` and nothing else, throws
 away whatever it returns, and then calls `SMemFree` (`FUN_00412650`,
@@ -364,7 +364,7 @@ def main():
     difference = check(exe, args.seed, args.count)
     if difference:
         raise SystemExit(f"FAIL {difference}")
-    print(f"ok: {args.count} cases for FUN_{FUNC:08x} {NAME} ({fixed} of them fixed)")
+    print(f"ok: {max(args.count, fixed)} cases for FUN_{FUNC:08x} {NAME} ({fixed} of them fixed)")
     if args.mutation_check:
         for mutation in MUTATIONS:
             caught = check(exe, args.seed, args.count, mutation)

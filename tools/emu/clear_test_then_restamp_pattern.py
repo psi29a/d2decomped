@@ -34,7 +34,7 @@ Run: cd tools/emu && .venv/bin/python clear_test_then_restamp_pattern.py --exe /
     0064ee5e  CALL 0x0064ea90                    ; e8 2d fc ff ff   grid_set_pattern_bits, RET 0x14
     0064ee63  MOV EAX,[EBP+0x14]                 ; 8b 45 14   the blocked answer comes back
     0064ee66  POP EDI; POP ESI; POP EBX; POP EBP ; 5f 5e 5b 5d
-    0064ee6a  RET 0x18                           ; c2 18 00   six stack words, the caller cleans them
+    0064ee6a  RET 0x18                           ; c2 18 00   six stack words, the callee cleans them
 
 Six stack words and `RET 0x18`. `ECX` is kept in `ESI`, `EDX` in `EDI` and `arg3`
 in `EBX`, so the three calls can reuse them. `FUN_0064ec10` is the pattern clear
@@ -407,7 +407,7 @@ def main():
     difference = check(exe, args.seed, args.count)
     if difference:
         raise SystemExit(f"FAIL {difference}")
-    print(f"ok: {args.count} cases for FUN_{FUNC:08x} {NAME} ({fixed} of them fixed)")
+    print(f"ok: {max(args.count, fixed)} cases for FUN_{FUNC:08x} {NAME} ({fixed} of them fixed)")
     if args.mutation_check:
         for mutation in MUTATIONS:
             caught = check(exe, args.seed, args.count, mutation)

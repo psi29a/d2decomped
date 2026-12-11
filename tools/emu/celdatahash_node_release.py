@@ -171,9 +171,7 @@ def model(case, mutation=None):
     elif mutation == "index_scaled_by_16":
         slot_at = TABLE + SLOT_BASE + index * 16
     held = slot
-    if mutation == "unlink_test_is_zero":
-        held = 0
-    matched = held == NODE
+    matched = (held == 0) if mutation == "unlink_test_is_zero" else (held == NODE)
     if mutation == "unlink_unconditional":
         matched = True
     if mutation == "unlink_never":
@@ -368,7 +366,7 @@ def main():
     message = check(exe, options.seed, options.count)
     if message:
         raise SystemExit(f"FAIL {message}")
-    print(f"ok: {options.count} cases for FUN_{FUNC:08x} {NAME} "
+    print(f"ok: {max(options.count, len(fixed_cases()))} cases for FUN_{FUNC:08x} {NAME} "
           f"({len(fixed_cases())} of them fixed)")
     if options.mutation_check:
         for name in MUTATIONS:

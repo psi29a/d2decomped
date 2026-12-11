@@ -235,7 +235,7 @@ def main():
     difference = check(exe, args.seed, args.count)
     if difference:
         raise SystemExit(f"FAIL {difference}")
-    print(f"ok: {args.count} cases for FUN_{FUNC:08x} font_call_502190 "
+    print(f"ok: {max(args.count, fixed)} cases for FUN_{FUNC:08x} font_call_502190 "
           f"({fixed} of them fixed)")
     if args.mutation_check:
         for mutation in MUTATIONS:

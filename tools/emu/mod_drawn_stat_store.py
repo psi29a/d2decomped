@@ -42,8 +42,8 @@ Run: cd tools/emu && .venv/bin/python mod_drawn_stat_store.py --exe /path/to/gam
     0065fb95  POP EDI; POP ESI; POP EBX          ; 5f 5e 5b
     0065fb98  POP EBP; RET 0x24                  ; 5d c2 24 00
 
-Nine stack words and `RET 0x24`. A null `arg1` answers 0 with `EBX` holding the
-incoming `EDX`. Otherwise the draw of `FUN_0065e9e0` runs on `arg0` with the
+Nine stack words and `RET 0x24`. A null `arg1` answers 0 with `EBX` preserved:
+the prologue saved it and the null tail's `POP EBX` restores the incoming word. Otherwise the draw of `FUN_0065e9e0` runs on `arg0` with the
 dword at `[arg1+0x8]` in `EDX` and the dword at `[arg1+0xc]` as its one stack
 word, and its answer takes the value slot of the stat store of drops.md: seven
 words `(the incoming EDX, arg1, arg2, arg3, arg4, the draw, arg6)` with `arg0`
@@ -397,7 +397,7 @@ def main():
     difference = check(exe, args.seed, args.count)
     if difference:
         raise SystemExit(f"FAIL {difference}")
-    print(f"ok: {args.count} cases for FUN_{FUNC:08x} {NAME} ({fixed} of them fixed)")
+    print(f"ok: {max(args.count, fixed)} cases for FUN_{FUNC:08x} {NAME} ({fixed} of them fixed)")
     if args.mutation_check:
         for mutation in MUTATIONS:
             caught = check(exe, args.seed, args.count, mutation)

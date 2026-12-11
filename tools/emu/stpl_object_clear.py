@@ -137,8 +137,10 @@ def model(case, mutation=None):
         after[OTHER:OTHER + 4] = dword(0)
     for index in range(words):
         after[sub + index * 4:sub + index * 4 + 4] = dword(0)
+    observed = bytearray(pattern(OBJECT + 2 * EDGE, seed))
+    observed[EDGE:EDGE + OBJECT] = after
     if mutation == "object_written_past":
-        after[OBJECT:OBJECT + 4] = dword(MASK)
+        observed[EDGE + OBJECT:EDGE + OBJECT + 4] = dword(MASK)   # the first guard dword past the object
 
     kept = dict(incoming)
     kept["eax"] = incoming["eax"] if mutation == "eax_kept" else SECOND_ANSWER
@@ -164,7 +166,7 @@ def model(case, mutation=None):
     if mutation == "esp_off_by_four":
         esp -= 4
 
-    whole = {"object": bytes(after), "below": bytes(below), "above": bytes(above),
+    whole = {"object": bytes(observed), "below": bytes(below), "above": bytes(above),
              "calls": calls, "esp": esp}
     whole.update(kept)
     return whole
@@ -232,7 +234,7 @@ class Rig:
         mu.mem_write(ENTRY_ESP - WINDOW, pattern(WINDOW, seed))
         mu.mem_write(ENTRY_ESP, pattern(WINDOW, (seed + 1) & 0x7F))
         machine.call(FUNC, limit=CALL_LIMIT, regs=dict(incoming))
-        result = {"object": bytes(mu.mem_read(object, OBJECT)),
+        result = {"object": bytes(mu.mem_read(object - EDGE, OBJECT + 2 * EDGE)),
                   "below": bytes(mu.mem_read(ENTRY_ESP - WINDOW, WINDOW)),
                   "above": bytes(mu.mem_read(ENTRY_ESP, WINDOW)),
                   "calls": list(self.seen),
@@ -285,7 +287,7 @@ def main():
     difference = check(exe, args.seed, args.count)
     if difference:
         raise SystemExit(f"FAIL {difference}")
-    print(f"ok: {args.count} cases for FUN_{FUNC:08x} {NAME} ({fixed} of them fixed)")
+    print(f"ok: {max(args.count, fixed)} cases for FUN_{FUNC:08x} {NAME} ({fixed} of them fixed)")
     if args.mutation_check:
         for mutation in MUTATIONS:
             caught = check(exe, args.seed, args.count, mutation)

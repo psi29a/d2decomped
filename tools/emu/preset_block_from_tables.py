@@ -102,6 +102,8 @@ PICK_FIELD = (9, 11, 20)              # the round-3 record's tested field
 PICK_RECORDS = 8
 FLAG_RECORDS = 6                      # the round-2 records the zero test reads
 FLAG_PLANTED = 0x41414141             # even index clears, odd index keeps this
+FLAG_START = 0x8000                   # what the output flag word holds before the entry runs
+BASE_STEP = 1                         # each type gets a base cell of its own, one record apart
 OUT = 0x22000000                      # the output block
 OBJECT = 0x23000000                   # the object ECX gets
 SP_INIT = emu.STACK + emu.STACK_SIZE - 0x1000     # where emu.Emu.call starts
@@ -153,7 +155,8 @@ def table_image(case):
     image = bytearray(TABLE)
     for k in range(ROUNDS):
         for t in range(4):
-            struct.pack_into("<I", image, BASES + k * GROUP + t * 4 - TBL, base)
+            struct.pack_into("<I", image, BASES + k * GROUP + t * 4 - TBL,
+                             base + t * BASE_STEP)
     for r in range(PICK_RECORDS):
         at = ROUND[3] + r * STRIDE[3] - TBL
         struct.pack_into("<I", image, at, PICK_FIELD[r % len(PICK_FIELD)])
@@ -177,7 +180,7 @@ def out_image(kind_type, seed):
     """The bytes the output block starts with."""
     block = bytearray(pattern(OUT_SIZE, seed))
     block[0:4] = dword(kind_type)
-    block[0x38:0x3A] = word(0)
+    block[0x38:0x3A] = word(FLAG_START)
     return bytes(block)
 
 
@@ -231,6 +234,7 @@ def block_image(case, mutation=None):
     block = bytearray(out_image(kind_type, seed))
     if path_of(case) != "ok":
         return bytes(block)
+    block[0x38:0x3A] = word(0)                  # the entry clears the flag word before the records
     total_a = read(TYPE_ROW + kind_type * 8)
     total_b = read(TYPE_ROW + kind_type * 8 + 4)
     for k, k_use in enumerate(order_of(mutation)):
@@ -238,7 +242,7 @@ def block_image(case, mutation=None):
             continue
         stride = STRIDE[k_use] + (4 if mutation == "record_stride_is_wrong" else 0)
         at = ROUND[k_use] + (picks[k] + (0 if mutation == "base_is_dropped"
-                                         else base)) * stride
+                                         else base + kind_type * BASE_STEP)) * stride
         if k_use == 0:
             block[0x04:0x08] = dword(read(at))
             block[0x18:0x1C] = dword(read(at + 4))
@@ -313,6 +317,7 @@ def incoming_draws(case, mutation=None):
 def tail_registers(case, mutation=None):
     """The ECX and EDX the last round and the mode block leave behind."""
     _object, _out, mode, _kind_type, picks, base, _seed = case
+    kind_type = _kind_type
     incoming = incoming_of(case[6], case[0], case[1])
     if path_of(case) != "ok":
         return incoming["ecx"], incoming["edx"]
@@ -320,7 +325,8 @@ def tail_registers(case, mutation=None):
     read = reader(table_image(case))
     k_use = order_of(mutation)[ROUNDS - 1]
     stride = STRIDE[k_use] + (4 if mutation == "record_stride_is_wrong" else 0)
-    pick = picks[ROUNDS - 1] + (0 if mutation == "base_is_dropped" else base)
+    pick = picks[ROUNDS - 1] + (0 if mutation == "base_is_dropped"
+                               else base + kind_type * BASE_STEP)
     at = ROUND[k_use] + pick * stride
     ecx, edx = read(at + TAIL[k_use][0]), read(at + TAIL[k_use][1])
     if (mode_byte or mutation == "mode_zero_uses_record_zero") \
@@ -329,7 +335,8 @@ def tail_registers(case, mutation=None):
         second = order_of(mutation).index(2)
         stride2 = STRIDE[2] + (4 if mutation == "record_stride_is_wrong" else 0)
         scale = read(ROUND[2] + (picks[second] + (0 if mutation == "base_is_dropped"
-                                                  else base)) * stride2 + 12)
+                                                  else base + kind_type * BASE_STEP))
+                     * stride2 + 12)
         ecx = (read(at + MODE_TAIL[0]) * scale) & M32
         edx = read(at + MODE_TAIL[1])
     return ecx, edx
@@ -433,7 +440,10 @@ class Rig:
         machine = self.machine
         mu = machine.mu
         mu.mem_write(TBL, table_image(case))
-        mu.mem_write(OUT, out_image(kind_type, seed))
+        mu.mem_write(OUT, pattern(OUT_SIZE, seed))
+        block = machine.view("preset_block", OUT)
+        block.type = kind_type
+        block.flags = FLAG_START
         mu.mem_write(OBJECT, pattern(0x40, seed))
         mu.mem_write(ENTRY_ESP - WINDOW, pattern(WINDOW, seed))
         self.seen = ()
@@ -517,7 +527,7 @@ def main():
     difference = check(exe, args.seed, args.count)
     if difference:
         raise SystemExit(f"FAIL {difference}")
-    print(f"ok: {args.count} cases for FUN_{FUNC:08x} {NAME} ({fixed} of them fixed)")
+    print(f"ok: {max(args.count, fixed)} cases for FUN_{FUNC:08x} {NAME} ({fixed} of them fixed)")
     if args.mutation_check:
         for mutation in MUTATIONS:
             caught = check(exe, args.seed, args.count, mutation)

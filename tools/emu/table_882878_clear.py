@@ -14,7 +14,7 @@ Run: cd tools/emu && .venv/bin/python table_882878_clear.py --exe /path/to/game.
 so the body is `PUSH 0x138`, `PUSH 0x0`, `PUSH 0x882878`, `CALL 0x00681ef0`,
 `ADD ESP,0xc` and `RET`, then eleven `cc` bytes of padding up to 0x524760. The
 callee 0x681ef0 is `memset` (game-functions.tsv), a cdecl function of three
-stack words, and the three pushes hand it the fixed target 0x882760, the fill
+stack words, and the three pushes hand it the fixed target 0x882878, the fill
 byte 0 and the fixed length 0x138; `ADD ESP,0xc` takes those three words back,
 so the caller cleans and the bare `RET` leaves `ESP` 4 bytes above the entry
 `ESP`. Every argument is a constant, so the call has no input at all.
@@ -281,7 +281,7 @@ def main():
     difference = check(exe, args.seed, args.count)
     if difference:
         raise SystemExit(f"FAIL {difference}")
-    print(f"ok: {args.count} cases for FUN_{FUNC:08x} {NAME} ({fixed} of them fixed)")
+    print(f"ok: {max(args.count, fixed)} cases for FUN_{FUNC:08x} {NAME} ({fixed} of them fixed)")
     if args.mutation_check:
         for mutation in MUTATIONS:
             caught = check(exe, args.seed, args.count, mutation)

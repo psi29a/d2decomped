@@ -487,6 +487,9 @@ def main():
     if hashlib.sha256(exe.read_bytes()).hexdigest() != SHA256:
         raise SystemExit(f"{exe} is not the game.exe 1.14d this oracle reads")
     if args.mutation_check:
+        difference = check(exe, args.seed, max(args.count, 12))
+        if difference is not None:
+            raise SystemExit(f"FAIL the stock model differs: {difference}")
         for mutation in MUTATIONS:
             found = check(exe, args.seed, max(args.count, 12), mutation)
             if found is None:

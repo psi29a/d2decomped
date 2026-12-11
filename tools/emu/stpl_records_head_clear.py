@@ -146,7 +146,7 @@ def model(case, mutation=None):
     data = bytearray(pattern(OBJECT + 2 * EDGE, seed)[EDGE:EDGE + OBJECT])
     first, count = 0, HEAD_WORDS
     if mutation == "head_first_word_kept":
-        count = HEAD_WORDS - 1
+        first, count = 4, HEAD_WORDS - 1     # the first word stays, the other two are cleared
     elif mutation == "head_last_word_kept":
         count = HEAD_WORDS - 1
     elif mutation == "head_words_shifted":
@@ -271,7 +271,7 @@ def main():
     difference = check(exe, args.seed, args.count)
     if difference:
         raise SystemExit(f"FAIL {difference}")
-    print(f"ok: {args.count} cases for FUN_{FUNC:08x} {NAME} ({fixed} of them fixed)")
+    print(f"ok: {max(args.count, fixed)} cases for FUN_{FUNC:08x} {NAME} ({fixed} of them fixed)")
     if args.mutation_check:
         for mutation in MUTATIONS:
             caught = check(exe, args.seed, args.count, mutation)

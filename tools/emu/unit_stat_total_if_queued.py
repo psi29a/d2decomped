@@ -29,7 +29,7 @@ Run: cd tools/emu && .venv/bin/python unit_stat_total_if_queued.py --exe /path/t
 Two stack words, a unit and a stat, and `RET 0x8`: the callee cleans them. The
 stat list at unit +0x5c is the one stats.md:3 opens with; the answer of this
 function is 0 unless that list is there and its flags at +0x10 carry bit 31, the
-bit stats.md:19 reads as the list keeping a changed-stat queue. With both true the
+bit stats.md:20 reads as the list keeping a changed-stat queue. With both true the
 function calls `FUN_00626200`, which char-panel.md:593 reads as a stat's total
 taking `ECX` the list and `EDX` the key `stat << 16 | param` with `param` 0 here;
 `FUN_00626200` ends on a bare `RET` at `0x62623c`, so the hook takes 0 stack
@@ -85,7 +85,7 @@ TAIL_AT, TAIL = FUNC + 0x27, "5dc20800"
 ARGC = 2
 UNIT_FIELD = 0x5C                          # the unit's stat list
 FLAG_FIELD = 0x10                          # the list's flags
-FLAG_BIT = 0x80000000                      # the bit stats.md:19 reads as a queue
+FLAG_BIT = 0x80000000                      # the bit stats.md:20 reads as a queue
 MASK = 0xFFFFFFFF
 CALL_LIMIT = 100000
 BLOCK, WINDOW = 0x80, 0x10
@@ -181,8 +181,8 @@ class Rig:
         self.seen, self.answer = (), answer
         mu.mem_write(unit, pattern(BLOCK, seed))
         mu.mem_write(list_at, pattern(BLOCK, (seed + 1) & 0x7F))
-        machine.w32(unit + UNIT_FIELD, list_at if has_list else 0)
-        machine.w32(list_at + FLAG_FIELD, flags)
+        machine.view("unit", unit).stat_list = list_at if has_list else 0
+        machine.view("stat_list", list_at).flags = flags
         mu.mem_write(ENTRY_ESP - WINDOW, pattern(WINDOW, seed))
         mu.mem_write(ENTRY_ESP, pattern(WINDOW, (seed + 1) & 0x7F))
         incoming = incoming_of(seed)
@@ -371,7 +371,7 @@ def main():
     difference = check(exe, args.seed, args.count)
     if difference:
         raise SystemExit(f"FAIL {difference}")
-    print(f"ok: {args.count} cases for FUN_{FUNC:08x} {NAME} ({fixed} of them fixed)")
+    print(f"ok: {max(args.count, fixed)} cases for FUN_{FUNC:08x} {NAME} ({fixed} of them fixed)")
     if args.mutation_check:
         for mutation in MUTATIONS:
             caught = check(exe, args.seed, args.count, mutation)

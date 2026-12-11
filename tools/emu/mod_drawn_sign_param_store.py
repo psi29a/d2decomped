@@ -55,7 +55,9 @@ the incoming `EDX` as its first word.
 
 This is the shape of `FUN_0065fb50` (`mod_drawn_stat_store`) with one change:
 `arg4` reaches the store as `MOVSX EDX,word [EBP+0x18]`, so its low word is
-sign-extended and a param whose bit 15 is set goes out negative.
+sign-extended and a param whose bit 15 is set goes out negative. The store's
+fifth and sixth words swap with it: this variant carries `(draw,
+sign_extend(arg4))` where `mod_drawn_stat_store` carries `(arg4, draw)`.
 
 XrefsTo (2026-12-09) gives no reference to this address.
 
@@ -416,7 +418,7 @@ def main():
     difference = check(exe, args.seed, args.count)
     if difference:
         raise SystemExit(f"FAIL {difference}")
-    print(f"ok: {args.count} cases for FUN_{FUNC:08x} {NAME} ({fixed} of them fixed)")
+    print(f"ok: {max(args.count, fixed)} cases for FUN_{FUNC:08x} {NAME} ({fixed} of them fixed)")
     if args.mutation_check:
         for mutation in MUTATIONS:
             caught = check(exe, args.seed, args.count, mutation)

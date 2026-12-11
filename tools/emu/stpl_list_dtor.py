@@ -264,7 +264,9 @@ def model(case, mutation=None):
              "calls": calls,
              "esp": ESP_AFTER_RET - 4 if mutation == "esp_off_by_four" else ESP_AFTER_RET}
     if mutation == "object_written_past":
-        whole["object"] += dword(MASK)
+        block = whole["object"]
+        whole["object"] = (block[:OBJECT] + dword(MASK)
+                           + block[OBJECT + 4:])        # the first dword past the object, inside the edge
     whole.update(kept)
     return whole
 
@@ -373,12 +375,15 @@ def main():
     args = parser.parse_args()
     if args.exe is None:
         parser.error("--exe is required")
-    if args.count < 0:
-        parser.error("--count must not be negative")
+    if args.count < 1:
+        parser.error("--count must be at least 1")
     exe = Path(args.exe)
     if hashlib.sha256(exe.read_bytes()).hexdigest() != SHA256:
         raise SystemExit(f"{exe} is not the game.exe 1.14d this oracle reads")
     if args.mutation_check:
+        difference = check(exe, args.seed, max(args.count, 12))
+        if difference is not None:
+            raise SystemExit(f"FAIL the stock model differs: {difference}")
         for mutation in MUTATIONS:
             found = check(exe, args.seed, max(args.count, 12), mutation)
             if found is None:
