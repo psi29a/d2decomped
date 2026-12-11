@@ -1079,7 +1079,9 @@ decompile (hidden register arguments).
 
 Re-check: `python3 tools/ghidra/fn.py 005aba10`.
 
-d2d: not ported. `Fight::burst` / `strike` have no case 28.
+d2d: not ported. `Fight::burst` / `strike` have no case 28. Its one row,
+`grimwardscare` (259), is named by no table cell, and Grim Ward's totem casts
+its curse another way (`FUN_005aef70`): stubs.md, suspected unreachable.
 
 ## Server hit function 29 — FUN_005abb00 (Frozen Orb's burst)
 
