@@ -413,9 +413,13 @@ auto World::deal(const Command& command, std::uint32_t now_ms) -> bool {
             // (quest 15 bit 0), quest 10's bits 0 and 13 if not yet (and
             // FUN_00544160 takes "msf " / "vip " off the player), then quest
             // 15's bits 0 and 13; the town's waypoint. hcIdx 0x108 back to
-            // Lut Gholein (FUN_0054b830(0x28, 0)).
+            // Lut Gholein (FUN_0054b830(0x28, 5): spawn index 5, DS1 special 31,
+            // the harbour; Warriv's caravan from the camp asks index 0).
             if (hc_idx == d2d::rules::monster_ids::kMeshifAct3) {
-                if (const Level* lut = game_data->level(d2d::rules::level_ids::kLutGholein); lut && lut->start.first >= 0) arrive(lut, lut->start.first, lut->start.second, "Meshif's boat");
+                if (const Level* lut = game_data->level(d2d::rules::level_ids::kLutGholein)) {
+                    const auto spot = lut->spawn_at[5].first >= 0 ? lut->spawn_at[5] : lut->start;
+                    if (spot.first >= 0) arrive(lut, spot.first, spot.second, "Meshif's boat");
+                }
                 return true;
             }
             if (hc_idx == d2d::rules::monster_ids::kMeshif) {
