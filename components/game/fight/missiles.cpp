@@ -1363,6 +1363,8 @@ auto Fight::skill_missile_hits(Missile& missile, std::size_t monster_index, std:
         }
         // 1 (FUN_005a9a70) and 13 (FUN_005aa8b0) go off here, the area taking in the unit.
         if (missile_info.hit_func == 1 || missile_info.hit_func == 13) { burst(missile, now_ms); return true; }
+        // 37 (FUN_005ac020, Blade Sentinel's blade creeper) returns 2 on a unit: this strike, and on (its row has
+        // no CollideKill); with none, 0 (not in kNoUnitHit). tools/emu/missmode.py.
         strike(missile, monster_index, now_ms);
         if (!missile_info.next_hit && !missile_info.last_unit_rule()) missile.struck->push_back(int(monster_index));
         // Hit function 12 (FUN_005aa730, Chain Lightning): with hops left, on
@@ -1772,6 +1774,8 @@ auto Fight::burst(Missile& missile, std::uint32_t now_ms, int struck) -> void {
                 area(missile, missile.x, missile.y, radius(missile_info.hit_par1, skill->aurarange), now_ms, lengths, true);
                 break;
             }
+            // 51 (FUN_005ac870, volcano debris 2 at its end): HitSubMissile1..3 that are set, each from the missile
+            // (tools/emu/missmode.py); its row (481) sets the first alone.
             case 4: case 36: case 51: if (sub) sub_at(missile.x, missile.y, 0, 0); break;
             case 26:
                 // Grim Ward's start (FUN_005ab8d0): one sub-missile on the spot, flags 0x8001, its
