@@ -14,6 +14,7 @@
 #include <character_store.hpp>
 #include <gamedata.hpp>
 #include <gamedata_load.hpp>
+#include <install.hpp>
 #include <level.hpp>
 #include <level_ids.hpp>
 #include <monster_ids.hpp>
@@ -31,6 +32,7 @@
 #include <fstream>
 #include <sstream>
 #include <string>
+#include <utility>
 #include <vector>
 
 using namespace d2d::game;
@@ -54,7 +56,7 @@ int main(int argc, char** argv) try {
     const char* mpq_dir = std::getenv("D2_MPQ_DIR");
     const char* home = std::getenv("HOME");
     const fs::path data_dir = mpq_dir ? fs::path(mpq_dir) : fs::path(home ? home : "") / "Workspace/private/diablo2";
-    if (!fs::exists(data_dir / "d2data.mpq")) return skip(("no d2data.mpq in " + data_dir.string()).c_str());
+    if (!d2d::install::find_file(data_dir, "d2data.mpq")) return skip(("no d2data.mpq in " + data_dir.string()).c_str());
     const char* patch = std::getenv("D2_PATCH_INSTALLER");
     std::vector<Expect> wanted;
     {
@@ -84,9 +86,9 @@ int main(int argc, char** argv) try {
         Character character;
         character.character_class = kSorceress;
         character.name = "Hop";
-        character.header = made.header;
+        character.header = std::move(made.header);
         character.stats = made.stats;
-        character.items = made.items;
+        character.items = std::move(made.items);
         character.panel = panel_stats(*data, character.header, character.items, character.stats);
         World world(&*data, -1, -1);
         world.enter(character);
