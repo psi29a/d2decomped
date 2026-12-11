@@ -71,7 +71,7 @@ a pixel, the key's pixel to 0), then decides on the decoded 0x200 bytes:
 - a zero in the window: `FUN_0060d840`'s run-length form;
 - no zero in the window: `FUN_0060d9c0`'s grid form.
 
-The decoded block is freed on each path. The all-zero scan reads 0x200 bytes
+The decoded block is freed on each path. The zero scan reads 0x200 bytes
 whatever the block holds, so a source under 0x600 bytes makes the body read
 past its own allocation: the oracle keeps to 0x600 and above and says so.
 
