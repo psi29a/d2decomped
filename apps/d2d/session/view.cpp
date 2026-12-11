@@ -131,7 +131,10 @@ bool den_open(const View& view) {
 // A level's own name (FUN_00453e70): the Den's by its quest (rules::level_title_string), else its LevelName text;
 // nullptr for a level with no Levels.txt row. Kept in the scene, so a Unit may point at it.
 const std::string* level_title(const Scene& scene, const View& view, int level_id) {
-    if (d2d::rules::level_title_string(level_id, den_open(view))) return &scene.den_titles[std::size_t(den_open(view))];
+    if (d2d::rules::level_title_string(level_id, den_open(view))) {
+        const auto& den = scene.den_titles[std::size_t(den_open(view))];
+        if (!den.empty()) return &den; // a string table without it keeps the LevelName text
+    }
     const auto title = scene.level_titles.find(level_id);
     return title != scene.level_titles.end() ? &title->second : nullptr;
 }
