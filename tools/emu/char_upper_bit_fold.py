@@ -224,10 +224,13 @@ def model(case, mutation=None):
         guard = b"\x00" * 4 + guard[4:]
 
     chars = bytearray(pattern(CHAR_BUFFER, seed))
+    chars[CHAR_AT] = char_byte           # what the rig writes before the entry
     words = bytearray(pattern(WORD_BUFFER, seed))
     struct.pack_into("<I", words, WORD_AT, source_word)
-    at = WORD_AT + 4 if mutation == "source_read_is_plus_4" else WORD_AT
-    source = struct.unpack_from("<I", words, at)[0]
+    source = struct.unpack_from("<I", words, WORD_AT)[0]
+    mix_source = source
+    if mutation == "source_read_is_plus_4":
+        mix_source = int.from_bytes(words[WORD_AT + 4:WORD_AT + 8], "little")
 
     seeded = signed_byte(char_byte)
     if mutation == "sign_extend_is_zero_extend":
@@ -266,11 +269,11 @@ def model(case, mutation=None):
             written = (mask & folded) if mutation == "argument_xor_is_and" \
                 else (mask ^ folded)
     else:
-        mask = source & BITS_MASK
+        mask = mix_source & BITS_MASK
         if mutation == "source_mask_is_f":
-            mask = source & 0x0F
+            mask = mix_source & 0x0F
         elif mutation == "source_mask_dropped":
-            mask = source
+            mask = mix_source
         written = (mask & folded) if mutation == "source_xor_is_and" \
             else (mask ^ folded)
         if mutation == "shift_is_one":
@@ -284,7 +287,7 @@ def model(case, mutation=None):
         else:
             shifted = source >> BITS_SHIFT
     if mutation == "esi_store_dropped":
-        written = chars[CHAR_AT]
+        written = folded                # the first store's value stands
     elif mutation == "esi_store_is_the_argument":
         written = argument
     chars[CHAR_AT] = written & 0xFF
@@ -306,7 +309,8 @@ def model(case, mutation=None):
         below[PUSHED_SEED:PUSHED_SEED + 4] = dword(seeded & MASK)
     call_word = CALL_RETURN + 5 if mutation == "call_word_is_five_off" \
         else CALL_RETURN
-    below[CALL_WORD:CALL_WORD + 4] = dword(call_word)
+    if mutation != "folder_not_called":
+        below[CALL_WORD:CALL_WORD + 4] = dword(call_word)
     if mutation == "below_written":
         below[0:4] = dword(0)
 
@@ -440,8 +444,9 @@ def main():
     message = check(exe, options.seed, options.count)
     if message:
         raise SystemExit(f"FAIL {message}")
-    print(f"ok: {options.count} cases for FUN_{FUNC:08x} {NAME} "
-          f"({len(fixed_cases())} of them fixed)")
+    fixed = len(fixed_cases())
+    print(f"ok: {max(options.count, fixed)} cases for FUN_{FUNC:08x} {NAME} "
+          f"({fixed} of them fixed)")
     if options.mutation_check:
         for name in MUTATIONS:
             message = check(exe, options.seed, options.count, name)
