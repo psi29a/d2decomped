@@ -3338,6 +3338,7 @@ address	name	evidence
 0065a390	treasure_classes_load	MonsterTbls.cpp 0x60e, 0x616; verified by monster_loaders.py
 0065a400	monsters_tables_load	Loads the monster tables in order (MonStats via FUN_00651210, d2d_monlvl_load, d2d_monequip_load, d2d_monseq_load, d2d_monsounds_load, d2d_monumod_load, d2d_superuniques_load, d2d_hireling_load, d2d_npc_load, ... (unnamed-frontier.md)
 0065a590	units_room_near	(unit, unit): 1 when the second's room is among the rooms near the first's (d2d_act5_rooms_near); asserts (lines 0x18, 0x19). Callers d2d_c2s_merc_item and one more (unnamed-frontier.md)
+0065a790	list_filter_collect	(container, out, filter, arg): IsBadCodePtr ([0x6cc34c]) checks the filter first (line 0x72 fatal); walks the list at container +0x74 (next +0xe8), stores the entries filter(entry, arg) accepts into out and returns the count; the fifteenth accepted entry is fatal (line 0x78). No xrefs (unnamed-frontier.md)
 0065a900	unit_find_list_grow	+0xf entries (UnitFinds.cpp 0xc5)
 0065adc0	plr_tokens_load	plrtype + plrmode (TokTbls.cpp 0x37); verified by tok_merge.py
 0065aef0	monmode_load	"monmode" 0x34; verified by tok_overlay.py
