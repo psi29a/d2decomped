@@ -132,12 +132,14 @@ int main(int argc, char** argv) try {
             if (!world.blade.spawned) { ++missing; continue; }
             char kind = '?';
             int mods = 0, minions = 0;
-            for (const auto& monster : world.fight.monsters) {
-                if (monster.type == d2d::rules::BladeQuest::kGuardian) {
-                    kind = monster.boss == d2d::rules::Boss::champion ? 'c' : 'u';
-                    mods = int(monster.mods.size());
-                } else if (monster.boss == d2d::rules::Boss::minion) ++minions;
-            }
+            int lord = -1;                                        // the guardian by its unit id (Blade::guardian); the pack is what names it as its leader
+            for (std::size_t i = 0; i < world.fight.monsters.size(); ++i)
+                if (world.fight.monsters[i].id == world.blade.guardian) lord = int(i);
+            if (lord < 0) { std::fprintf(stderr, "seed %d: the guardian is not in the monster list\n", seed); return 1; }
+            kind = world.fight.monsters[std::size_t(lord)].boss == d2d::rules::Boss::champion ? 'c' : 'u';
+            mods = int(world.fight.monsters[std::size_t(lord)].mods.size());
+            for (const auto& monster : world.fight.monsters)
+                if (monster.leader == lord && monster.boss == d2d::rules::Boss::minion) ++minions;
             const Outcome outcome{ kind, mods, minions };
             seen.insert(outcome);
             if (!game[std::size_t(diff)].contains(outcome)) {
