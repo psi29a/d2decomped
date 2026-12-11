@@ -587,8 +587,9 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
     };
     std::erase_if(ms_, [&](Missile& missile) {
         // Each client unit takes its seed as it's made (FUN_00465fd0 via FUN_00466730): the room's stream
-        // steps once a missile, in the order they come, whether its do draws from it or not.
-        if (!missile.client_seeded) {
+        // steps once a missile, in the order they come, whether its do draws from it or not. The server's
+        // alone (unseen) are no client's units.
+        if (!missile.client_seeded && !missile.unseen) {
             missile.client_seed = client_unit_seed(level, room_of(level, missile.x, missile.y));
             missile.client_seeded = true;
         }
