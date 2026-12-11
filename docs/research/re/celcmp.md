@@ -207,11 +207,72 @@ Not reached (callees of dead functions name them):
 
 ## The row encoder `FUN_00606a10`
 
-(pitch, rows, flags, &out, &size; EAX the pixels): encodes 8-bit rows
-into DC6 row tokens, the reverse of the row writers (src-frontier.md):
-a run of up to 0x7f zero bytes as `0x80 | n` (`FUN_0060d280`), up to
-0x7f non-zero bytes as n and then the bytes (`FUN_0060d3a0`), and 0x80
-at each row's end. It starts at the last row and goes up unless flags
-bit 0 is set. The output is allocated (`FUN_0040b380`); its start and
-length go to out and size. Callers: `FUN_00606b50` and `FUN_00608ee0`,
-kind 0's entries in the tables above ("The cel file").
+(pitch, rows, flags, &out, &size; EAX the pixels): encodes 8-bit rows into the
+DC6 row tokens the row writers read, the reverse of `src-frontier.md`'s rows.
+The output is allocated (`FUN_0040b380`, line 0x25) at `pitch × 2 + 1` bytes a
+row; its start and length go to out and size. Flags bit 0 walks from the first
+row down, its absence from the last row up.
+
+A row is, in order:
+
+- a run of zeros as one byte `0x80 | count` (`FUN_0060d280`), and nothing at
+  all when the row's first byte is not zero;
+- the literal run as its count and then the bytes (`FUN_0060d3a0` with byte 0);
+- `0x80` at the row's end.
+
+The two scans take `0x7f` as their cap, but a row is `pitch` bytes and the
+callers pass `0x20`, so no run can reach the cap: the `0x80 | 0x7f` byte, the
+second flag of the zero scan and the "run of 0x7f" branch are all dead there.
+A row whose literals are followed by zeros is closed by the next pass's zero
+scan, not by the literal scan's own flag. Callers: `FUN_00606b50` and
+`FUN_00608ee0`, kind 0's entries in the tables above ("The cel file").
+
+## The run scans `FUN_0060d280`, `FUN_0060d3a0`, `FUN_0060d310`
+
+Three copies of one loop: count a run of one byte up to a cap, then skip the
+rest of the same run, and report with two flags whether the counted run and the
+skipped one reached the end of the range. Each asserts that the start is below
+the end (lines 0x19, 0x6f and 0x45).
+
+| Function | Counts | The byte comes from | Stack (`ret`) |
+|---|---|---|---|
+| `FUN_0060d280` | bytes equal to it | the first byte of the range | cap, `&first`, `&second` (`0xc`) |
+| `FUN_0060d3a0` | bytes **not** equal to it | the first stack word | byte, cap, `&first`, `&second` (`0x10`) |
+| `FUN_0060d310` | bytes equal to it | `CL`, truncated to a byte | end, cap, `&first`, `&second` (`0x10`), start in EDX |
+
+`0x60d3a0`'s skip loop walks the run of the byte itself, which is how the row
+encoder measures a row's literals: the caller's pointer is left at the first
+byte after them, so the zeros that follow are counted by the next zero scan.
+
+## The pixel decoders `FUN_0060d6f0` and `FUN_0060d5b0`
+
+Both turn three bytes a pixel into one byte each: a pixel equal to the key's
+three bytes becomes 0, every other is handed to a callback as three `dword`
+arguments and the callback's low byte is stored. A zero answer is fatal (line
+0xe4). The callback is a `ret 0xc` callee — neither call site adjusts the
+stack — and the body pushes the pixel's first byte in `EAX` without masking it,
+so the callback's first argument carries whatever EAX held above `AL` (the
+output pointer, in `FUN_0060d6f0`). A port passes the byte and nothing else.
+
+`FUN_0060d6f0` (the pixels, their byte count, the key, the callback) allocates
+`count / 3` bytes and answers them; `FUN_0060d5b0` (ECX the destination
+descriptor, EDX the source, the key and the callback on the stack) copies the
+source's four dwords, divides the source's `+0xa` size word by three — zero is
+fatal on line 0x8e, `0x10000` on 0x8f — and stores the bytes in a block of its
+own, with bit 0 of the flags set. The `AND` that clears bit 0 before the `OR`
+that sets it never shows.
+
+`FUN_0060da80` runs the first into `Src/SubTile.cpp`'s encoders; `subtile.md`
+has that half.
+
+## Re-check
+
+    tools/emu/.venv/bin/python tools/emu/cel_run_equal.py         --exe game.exe --mutation-check
+    tools/emu/.venv/bin/python tools/emu/cel_run_unequal.py       --exe game.exe --mutation-check
+    tools/emu/.venv/bin/python tools/emu/cel_run_cl.py            --exe game.exe --mutation-check
+    tools/emu/.venv/bin/python tools/emu/cel_pixels_decode.py     --exe game.exe --mutation-check
+    tools/emu/.venv/bin/python tools/emu/cel_descriptor_decode.py --exe game.exe --mutation-check
+    tools/emu/.venv/bin/python tools/emu/cel_row_encode.py        --exe game.exe --mutation-check
+
+Each exits non-zero on a disagreement and, with `--mutation-check`, on a defect
+its cases miss. The six share `tools/emu/_codec_rig.py`.

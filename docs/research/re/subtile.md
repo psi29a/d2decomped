@@ -3,8 +3,9 @@
 `Src/SubTile.cpp`'s helpers, the isometric window they share and the
 0x14-byte descriptor two of them fill. The assert strings in
 `game-srcfiles.tsv` place `0x60d510`, `0x60d7e0` and `0x60d9c0` in
-`Src/SubTile.cpp`; `0x60d6f0`, `0x60d840` and `0x60da80` are the same file's
-compression pipeline, covered by their own oracles.
+`Src/SubTile.cpp`; `0x60d6f0`, `0x60d840`, `0x60da80` and `0x60db20` are the
+same file's compression pipeline, and `0x60d280` / `0x60d310` / `0x60d3a0` are
+the run scans it uses (`celcmp.md`).
 
 A subtile is 0x200 bytes: sixteen rows of 0x20. The window the helpers look at
 starts at `+0xe` with four bytes, widens by four per row down to row 7 (`+0`
@@ -42,11 +43,55 @@ the fatal-error report (`FUN_00408a60`, line 0x70). Running that branch in this
 emulator reaches the report, so the oracle covers only the path the game can
 take. Any future port should not reproduce the copy branch as if it worked.
 
+## ENCODE: FUN_0060d840
+
+`EAX` the 0x200-byte subtile, `[EBP+8]` the descriptor, `RET 4`. Allocates
+0x5af bytes of scratch (line 0x128), then walks fifteen rows, not sixteen — the
+row the isometric window stops at — and writes each as
+
+- the row's leading zeros capped at 0x7f (`FUN_0060d310`, `CL` 0), as one byte
+  `0x80 | count`;
+- the literals that follow, as their count and then the bytes (`FUN_0060d3a0`
+  with byte 0);
+- `0x00 0x00` at the row's end.
+
+With 0x20-byte rows neither cap can bind: a zero run never reaches 0x7f, so the
+single-byte branch and the second flag of the zero scan never decide anything
+here. The bytes are then copied into a block of their own (`0x10000` is fatal,
+line 0x166), the descriptor gets bits 0 and 2 of its flags, the size in its
+`+0xa` word and the copy at `+0x10`, and the scratch is freed.
+
+## RE-ENCODE: FUN_0060da80
+
+`EAX` the source descriptor, `ECX` the pixel callback, `EDI` the destination,
+`[EBP+8]` the key, `RET 4`. Decodes the source with `FUN_0060d6f0` (three bytes
+a pixel, the key's pixel to 0), then decides on the decoded 0x200 bytes:
+
+- all zero: the destination's `+0x8` word, `+0xa` word and `+0x10` pointer are
+  cleared and nothing is packed;
+- a zero in the window: `FUN_0060d840`'s run-length form;
+- no zero in the window: `FUN_0060d9c0`'s grid form.
+
+The decoded block is freed in every path. The all-zero scan reads 0x200 bytes
+whatever the block holds, so a source under 0x600 bytes makes the body read
+past its own allocation: the oracle keeps to 0x600 and above and says so.
+
+## RE-ENCODE IN PLACE: FUN_0060db20
+
+`ECX` the descriptor, nothing on the stack, nothing answered. Takes the block at
+`+0x10`, picks `FUN_0060d840` or `FUN_0060d9c0` by `FUN_0060d7e0`'s hole scan,
+and frees the old block (line 0x1de). `FUN_0060a650` (`dt1.md`) runs it for a
+DT1 block of format 0x2000, and `FUN_0060da80` above for 0x1000.
+
 ## Re-check
 
     tools/emu/.venv/bin/python tools/emu/subtile_diamond.py --exe game.exe --mutation-check
     tools/emu/.venv/bin/python tools/emu/subtile_holes.py   --exe game.exe --mutation-check
     tools/emu/.venv/bin/python tools/emu/subtile_grid.py    --exe game.exe --mutation-check
+    tools/emu/.venv/bin/python tools/emu/subtile_encode.py  --exe game.exe --mutation-check
+    tools/emu/.venv/bin/python tools/emu/subtile_reencode.py --exe game.exe --mutation-check
+    tools/emu/.venv/bin/python tools/emu/subtile_reencode_self.py --exe game.exe --mutation-check
 
 Each exits non-zero on a disagreement and, with `--mutation-check`, on a defect
-its cases miss. The three share `tools/emu/_tile_rig.py`.
+its cases miss. The helpers share `tools/emu/_tile_rig.py`; the codec ones add
+`tools/emu/_codec_rig.py`.
