@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""SRC/CelCmp.cpp's unequal-run scan: FUN_0060d3a0.
+"""The unequal-run scan beside Src/SubTile.cpp's encoders: FUN_0060d3a0.
 
-Run: cd tools/emu && .venv/bin/python cel_run_unequal.py --exe /path/to/game.exe --mutation-check
+Run: cd tools/emu && .venv/bin/python row_run_unequal.py --exe /path/to/game.exe --mutation-check
 (no shebang; the sha256 of the exe is checked)
 
 # gaps-runs: FUN_0060d3a0
@@ -9,7 +9,7 @@ Run: cd tools/emu && .venv/bin/python cel_run_unequal.py --exe /path/to/game.exe
 `FUN_0060d3a0` (143 bytes, 0x60d3a0..0x60d42e) counts the run of bytes that
 differ from its argument, then skips the run that follows.  ECX the start, EDX
 the end, four stack words: the byte, the cap, then the two dwords it writes.
-The assert on line 0x6f fires when the start is not below the end.
+The assert on line 0x6f (`DAT_0x6cc837`) fires when the start is not below the end.
 
     0060d3c3  MOV AL,[EBP + 8]          ; the byte the run avoids
     0060d3d0  CMP [ECX],AL / JE done    ; while the bytes differ
@@ -31,7 +31,7 @@ import sys
 import _codec_rig as rig
 
 FUNC = 0x60D3A0
-NAME = "cel_run_unequal"
+NAME = "row_run_unequal"
 
 MUTATIONS = (
     "count_equal_run",

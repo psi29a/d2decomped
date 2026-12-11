@@ -5,7 +5,7 @@
 `game-srcfiles.tsv` place `0x60d510`, `0x60d7e0` and `0x60d9c0` in
 `Src/SubTile.cpp`; `0x60d6f0`, `0x60d840`, `0x60da80` and `0x60db20` are the
 same file's compression pipeline, and `0x60d280` / `0x60d310` / `0x60d3a0` are
-the run scans it uses (`celcmp.md`).
+the run scans it uses (below).
 
 A subtile is 0x200 bytes: sixteen rows of 0x20. The window the helpers look at
 starts at `+0xe` with four bytes, widens by four per row down to row 7 (`+0`
@@ -42,6 +42,43 @@ The `EDX` branch is dead as written: it copies 0xc00 bytes and sets the size to
 the fatal-error report (`FUN_00408a60`, line 0x70). Running that branch in this
 emulator reaches the report, so the oracle covers only the path the game can
 take. Any future port should not reproduce the copy branch as if it worked.
+
+## The run scans `FUN_0060d280`, `FUN_0060d3a0`, `FUN_0060d310`
+
+Three copies of one loop: count a run of one byte up to a cap, then skip the
+rest of the same run, and report with two flags whether the counted run and the
+skipped one reached the end of the range. Each asserts that the start is below
+the end (lines 0x19, 0x6f and 0x45).
+
+| Function | Counts | The byte comes from | Stack (`ret`) |
+|---|---|---|---|
+| `FUN_0060d280` | bytes equal to it | the first byte of the range | cap, `&first`, `&second` (`0xc`) |
+| `FUN_0060d310` | bytes equal to it | `CL`, truncated to a byte | end, cap, `&first`, `&second` (`0x10`), start in EDX |
+| `FUN_0060d3a0` | bytes **not** equal to it | the first stack word | byte, cap, `&first`, `&second` (`0x10`) |
+
+`0x60d3a0`'s skip loop walks the run of the byte itself, which is how the row
+encoder measures a row's literals: the caller's pointer is left at the first
+byte after them, so the zeros that follow are counted by the next zero scan.
+
+## The pixel decoders `FUN_0060d6f0` and `FUN_0060d5b0`
+
+Both turn three bytes a pixel into one byte each: a pixel equal to the key's
+three bytes becomes 0, any other is handed to a callback as three `dword`
+arguments and the callback's low byte is stored. A zero answer is fatal (line
+0xe4). The callback is a `ret 0xc` callee — neither call site adjusts the
+stack — and the body pushes the pixel's first byte in `EAX` without masking it,
+so the callback's first argument carries whatever EAX held above `AL` (the
+output pointer, in `FUN_0060d6f0`). A port passes the byte and nothing else.
+
+`FUN_0060d6f0` (the pixels, their byte count, the key, the callback) allocates
+`count / 3` bytes and answers them; `FUN_0060d5b0` (ECX the destination
+descriptor, EDX the source, the key and the callback on the stack) copies the
+source's four dwords, divides the source's `+0xa` size word by three — zero is
+fatal on line 0x8e, `0x10000` on 0x8f — and stores the bytes in a block of its
+own, with bit 0 of the flags set. The `AND` that clears bit 0 before the `OR`
+that sets it does not show.
+
+`FUN_0060da80` runs the first into the encoder above.
 
 ## ENCODE: FUN_0060d840
 
@@ -90,6 +127,11 @@ DT1 block of format 0x2000, and `FUN_0060da80` above for 0x1000.
     tools/emu/.venv/bin/python tools/emu/subtile_encode.py  --exe game.exe --mutation-check
     tools/emu/.venv/bin/python tools/emu/subtile_reencode.py --exe game.exe --mutation-check
     tools/emu/.venv/bin/python tools/emu/subtile_reencode_self.py --exe game.exe --mutation-check
+    tools/emu/.venv/bin/python tools/emu/row_run_equal.py    --exe game.exe --mutation-check
+    tools/emu/.venv/bin/python tools/emu/row_run_unequal.py  --exe game.exe --mutation-check
+    tools/emu/.venv/bin/python tools/emu/row_run_cl.py       --exe game.exe --mutation-check
+    tools/emu/.venv/bin/python tools/emu/subtile_pixels_decode.py     --exe game.exe --mutation-check
+    tools/emu/.venv/bin/python tools/emu/subtile_descriptor_decode.py --exe game.exe --mutation-check
 
 Each exits non-zero on a disagreement and, with `--mutation-check`, on a defect
 its cases miss. The helpers share `tools/emu/_tile_rig.py`; the codec ones add

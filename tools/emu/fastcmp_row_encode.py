@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""SRC/CelCmp.cpp's cel row encoder: FUN_00606a10.
+"""SRC/FastCmp.cpp's cel row encoder: FUN_00606a10.
 
-Run: cd tools/emu && .venv/bin/python cel_row_encode.py --exe /path/to/game.exe --mutation-check
+Run: cd tools/emu && .venv/bin/python fastcmp_row_encode.py --exe /path/to/game.exe --mutation-check
 (no shebang; the sha256 of the exe is checked)
 
 # gaps-runs: FUN_00606a10
@@ -34,7 +34,7 @@ import sys
 import _codec_rig as rig
 
 FUNC = 0x606A10
-NAME = "cel_row_encode"
+NAME = "fastcmp_row_encode"
 
 MUTATIONS = (
     "no_row_end",

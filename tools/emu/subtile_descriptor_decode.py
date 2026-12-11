@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""SRC/CelCmp.cpp's descriptor pixel decoder: FUN_0060d5b0.
+"""Src/SubTile.cpp's descriptor pixel decoder: FUN_0060d5b0.
 
-Run: cd tools/emu && .venv/bin/python cel_descriptor_decode.py --exe /path/to/game.exe --mutation-check
+Run: cd tools/emu && .venv/bin/python subtile_descriptor_decode.py --exe /path/to/game.exe --mutation-check
 (no shebang; the sha256 of the exe is checked)
 
 # gaps-runs: FUN_0060d5b0
@@ -33,7 +33,7 @@ import sys
 import _codec_rig as rig
 
 FUNC = 0x60D5B0
-NAME = "cel_descriptor_decode"
+NAME = "subtile_descriptor_decode"
 
 MUTATIONS = (
     "size_not_divided",

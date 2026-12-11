@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""SRC/CelCmp.cpp's three-byte pixel decoder: FUN_0060d6f0.
+"""Src/SubTile.cpp's three-byte pixel decoder: FUN_0060d6f0.
 
-Run: cd tools/emu && .venv/bin/python cel_pixels_decode.py --exe /path/to/game.exe --mutation-check
+Run: cd tools/emu && .venv/bin/python subtile_pixels_decode.py --exe /path/to/game.exe --mutation-check
 (no shebang; the sha256 of the exe is checked)
 
 # gaps-runs: FUN_0060d6f0
@@ -32,7 +32,7 @@ import sys
 import _codec_rig as rig
 
 FUNC = 0x60D6F0
-NAME = "cel_pixels_decode"
+NAME = "subtile_pixels_decode"
 
 MUTATIONS = (
     "count_not_divided",

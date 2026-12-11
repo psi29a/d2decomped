@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""SRC/CelCmp.cpp's equal-run scan: FUN_0060d280.
+"""The equal-run scan beside Src/SubTile.cpp's encoders: FUN_0060d280.
 
-Run: cd tools/emu && .venv/bin/python cel_run_equal.py --exe /path/to/game.exe --mutation-check
+Run: cd tools/emu && .venv/bin/python row_run_equal.py --exe /path/to/game.exe --mutation-check
 (no shebang; the sha256 of the exe is checked)
 
 # gaps-runs: FUN_0060d280
@@ -9,7 +9,7 @@ Run: cd tools/emu && .venv/bin/python cel_run_equal.py --exe /path/to/game.exe -
 `FUN_0060d280` (143 bytes, 0x60d280..0x60d30e) counts the run of one byte at the
 start of `[ECX, EDX)` and says how it ended.  ECX the start, EDX the end, and
 three stack words: the cap, then two dwords it writes.  The assert on line 0x19
-(`.\\SRC\\CelCmp.cpp`, `0x6cc837`) fires when the start is not below the end.
+(`DAT_0x6cc837`) fires when the start is not below the end.
 
     0060d2a3  MOV AL,[ECX]              ; the byte whose run this is
     0060d2b0  CMP AL,[ECX] / JNE done   ; while the bytes match
@@ -31,7 +31,7 @@ import sys
 import _codec_rig as rig
 
 FUNC = 0x60D280
-NAME = "cel_run_equal"
+NAME = "row_run_equal"
 
 MUTATIONS = (
     "max_ignored",
