@@ -44,8 +44,8 @@ Run: cd tools/emu && .venv/bin/python clientfn_phase_gap.py --exe /path/to/game.
 
 Past the stamp (`JAE` is unsigned) the body draws [0x4e20, 0x7530) through
 `0x4bc500`, stamps the draw plus the time at `+0xd4` (mod 2^32), copies the
-record's `+0x12e` byte into `+0x44` and calls the pair with word 3. It leaves
-the seed pair alone.
+record's `+0x12e` byte into `+0x44` and calls the pair with word 3. The draw
+advances the seed pair; the body performs no further advance after it.
 
 The tail skips any state below 3 unsigned, then reads the state's own dword at
 `record + 0xd8 + state*4`, subtracts 0x100 and requires `+0x44` to equal it
@@ -124,13 +124,13 @@ def cases(count):
                  compare=0, record={0x129: 0x21, 0xE4: 0x100}, answers={}),
         rig.Case(label="state 4 word 0x80 meets 0xffffff80", state=4, deadline=time + 1, time=time,
                  compare=0xFFFFFF80, record={0x129: 0x21, 0xE8: 0x80}, answers={}),
-        rig.Case(label="state 5 word 0 meets 0xffffff00", state=5, deadline=time - 1, time=time,
+        rig.Case(label="state 5 word 0 meets 0xffffff00", state=5, deadline=time, time=time,
                  compare=0xFFFFFF00, record={0x129: 0x21, 0xEC: 0x0},
                  answers={"DELAY": 0x7000}),
-        rig.Case(label="state 3 word max misses 0xffffff00", state=3, deadline=time - 1, time=time,
+        rig.Case(label="state 3 word max misses 0xffffff00", state=3, deadline=time, time=time,
                  compare=0xFFFFFF00, record={0x129: 0x21, 0xE4: 0xFFFFFFFF},
                  answers={"DELAY": 0x7000}),
-        rig.Case(label="state 3 word max meets 0xfffffeff", state=3, deadline=time - 1, time=time,
+        rig.Case(label="state 3 word max meets 0xfffffeff", state=3, deadline=time, time=time,
                  compare=0xFFFFFEFF, record={0x129: 0x21, 0xE4: 0xFFFFFFFF},
                  answers={"DELAY": 0x7000}),
         rig.Case(label="the stamp wraps at 2^32", state=0, deadline=0x10, time=0xFFFFFF00,
