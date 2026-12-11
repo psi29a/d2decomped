@@ -100,6 +100,6 @@ socket) and the holder field.
     tools/emu/.venv/bin/python tools/emu/queue_free.py    --exe game.exe --mutation-check
     tools/emu/.venv/bin/python tools/emu/socket_destroy.py --exe game.exe --mutation-check
 
-Each exits non-zero on a disagreement and, with `--mutation-check`, requires
-every defect planted in its model to be caught. The four oracles share
+Each exits non-zero on a disagreement. With `--mutation-check`, each defect
+planted in the model has to be caught or the run fails. The four oracles share
 `tools/emu/_queue_rig.py`.
