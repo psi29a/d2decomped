@@ -154,7 +154,12 @@ int main(int argc, char** argv) try {
             if (monster.leader == lord && monster.boss == d2d::rules::Boss::minion) ++pack;
         if (kind != row.kind || guardian.mods != row.mods || pack != row.pack) {
             ++mismatches;
-            std::printf("diff %d seed %d: d2d %c mods %zu pack %d, game.exe %c mods %zu pack %d\n", row.diff, row.seed, kind, guardian.mods.size(), pack, row.kind, row.mods.size(), row.pack);
+            const auto ids = [](const auto& list) {
+                std::string text;
+                for (const auto id : list) text += (text.empty() ? "" : ",") + std::to_string(int(id));
+                return text.empty() ? std::string("-") : text;
+            };
+            std::printf("diff %d seed %d: d2d %c mods %s pack %d, game.exe %c mods %s pack %d\n", row.diff, row.seed, kind, ids(guardian.mods).c_str(), pack, row.kind, ids(row.mods).c_str(), row.pack);
         }
     }
     std::printf("rows %zu, mismatches %d\n", rows.size(), mismatches);
