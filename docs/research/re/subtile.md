@@ -48,7 +48,7 @@ take. Any future port should not reproduce the copy branch as if it worked.
 `ECX` the 0x80-bucket table `FUN_0060cdb0` builds, nothing answered. For each
 bucket: every node of its `+0xc` chain (next at `+4`), then the node itself,
 then the sibling at `+0x10` — read before the frees — and the bucket cleared;
-the table is freed last. All 0x80 buckets are visited whatever the table holds,
+the table is freed last. The 0x80 buckets are visited whatever the table holds,
 and the `+0xc` write lands in memory the allocator already took back, so a port
 writes nothing there. The allocator calls carry `.\SRC\FindTiles.cpp`
 (`0x6e61d4`), and `frontier-ring.md` has the allocator and the two insertions.
