@@ -3,12 +3,12 @@
 // What the Gidbinn altar's timer makes (FUN_005b9a30 -> FUN_005b9930 -> FUN_005a43e0 with the champion flag set): the guardian
 // (class 407) goes through FUN_005a0760's roll like any boss the room fill makes, so with the table's chance it is a champion with
 // one champion mod and no pack, else a unique with 1 + difficulty unique mods and FUN_005a0c00's 3 to 6 fetishes (rand(4) + 3).
-//   test_gidbinn_pack EXPECT.txt [SEEDS]
-// reads the lines `game SEED DIFF KIND MODS MINIONS` that tools/emu/gidbinn_pack.py prints (kind c champion, u unique) for game.exe
-// run on its own real level, and for each difficulty runs the real altar click and quest clock of d2d's World SEEDS times (default
-// 150), taking the guardian's kind, mod count and pack from the monsters it made. The two sides draw from different streams, so the
-// comparison is of the SET of outcomes (kind, mods, minions) per difficulty, not seed by seed: a d2d outcome the game never showed, or a
-// game outcome d2d never showed, is a mismatch. Without D2_MPQ_DIR and D2_PATCH_INSTALLER it prints SKIP (exit D2D_TEST_SKIPPED);
+//   test_gidbinn_pack EXPECT.txt [ROWS_PER_DIFFICULTY]
+// reads the lines `game SEED DIFF KIND MODIDS PACK GLO GHI` that tools/emu/gidbinn_pack_expect.py makes from tools/emu/gidbinn_pack.py's
+// output (game.exe run on its own real level; kind c champion, u unique; MODIDS the mod ids in order; GLO GHI the game's seed just before
+// the call). For each row it runs d2d's real altar click and quest clock on a World whose game seed is set to GLO GHI, and compares the
+// guardian's kind, exact mod ids in order and pack size with the row: the unit's seed is one step of that seed on both sides, so the
+// comparison is seed by seed, not a set of outcomes. Without D2_MPQ_DIR and D2_PATCH_INSTALLER it prints SKIP (exit D2D_TEST_SKIPPED);
 // with D2_REQUIRE_DATA=1 the same case fails.
 #include <ai.hpp>
 #include <character.hpp>
@@ -29,15 +29,19 @@
 #include <exception>
 #include <filesystem>
 #include <fstream>
-#include <set>
 #include <sstream>
 #include <string>
-#include <tuple>
 #include <vector>
 
 using namespace d2d::game;
 namespace fs = std::filesystem;
-using Outcome = std::tuple<char, int, int>;   // kind (c / u), mods, minions
+
+struct Row {
+    int seed = 0, diff = 0, pack = 0;
+    char kind = '?';
+    std::vector<int> mods;
+    std::uint32_t game_low = 0, game_high = 0;
+};
 
 namespace {
 int skip(const char* why) {
@@ -50,28 +54,34 @@ int skip(const char* why) {
 
 int main(int argc, char** argv) try {
     if (argc < 2) { std::fprintf(stderr, "usage: test_gidbinn_pack EXPECT.txt [SEEDS]\n"); return 1; }
-    const int seeds = argc > 2 ? std::atoi(argv[2]) : 150;
+    const int per_diff = argc > 2 ? std::atoi(argv[2]) : 150;
     const char* mpq_dir = std::getenv("D2_MPQ_DIR");
     const char* home = std::getenv("HOME");
     const fs::path data_dir = mpq_dir ? fs::path(mpq_dir) : fs::path(home ? home : "") / "Workspace/private/diablo2";
     if (!d2d::install::find_file(data_dir, "d2data.mpq")) return skip(("no d2data.mpq in " + data_dir.string()).c_str());
     const char* patch = std::getenv("D2_PATCH_INSTALLER");
-    std::array<std::set<Outcome>, 3> game;
+    std::vector<Row> rows;
     {
         std::ifstream file(argv[1]);
         for (std::string line; std::getline(file, line);) {
             std::istringstream words(line);
-            std::string tag, kind;
-            int seed = 0, diff = 0, mods = 0, minions = 0;
+            std::string tag, kind, mods;
+            Row row;
             if (!(words >> tag) || tag != "game") continue;
-            if (!(words >> seed >> diff >> kind >> mods >> minions) || diff < 0 || diff > 2 || (kind != "c" && kind != "u")) {
+            if (!(words >> row.seed >> row.diff >> kind >> mods >> row.pack >> row.game_low >> row.game_high) || row.diff < 0 || row.diff > 2 || (kind != "c" && kind != "u")) {
                 std::fprintf(stderr, "test_gidbinn_pack: malformed expect line: %s\n", line.c_str());
                 return 1;
             }
-            game[std::size_t(diff)].insert({ kind[0], mods, minions });
+            row.kind = kind[0];
+            for (std::size_t at = 0; mods != "-" && at < mods.size();) {
+                row.mods.push_back(std::atoi(mods.c_str() + at));
+                const auto comma = mods.find(',', at);
+                at = comma == std::string::npos ? mods.size() : comma + 1;
+            }
+            rows.push_back(std::move(row));
         }
     }
-    if (game[0].empty()) { std::fprintf(stderr, "test_gidbinn_pack: no expect lines in %s\n", argv[1]); return 1; }
+    if (rows.empty()) { std::fprintf(stderr, "test_gidbinn_pack: no expect lines in %s\n", argv[1]); return 1; }
     auto data = load_game_data(data_dir, patch ? fs::path(patch) : fs::path{}, 0x1234);
     if (!data || !data->patched) return skip("needs the 1.14d data (D2_PATCH_INSTALLER)");
     const Level* jungle = data->level(d2d::rules::BladeQuest::kFlayerJungle);
@@ -107,55 +117,47 @@ int main(int argc, char** argv) try {
         if (altar < 0) { std::fprintf(stderr, "no Gidbinn altar in the Flayer Jungle\n"); return 1; }
     }
     int mismatches = 0;
-    for (int diff = 0; diff < 3; ++diff) {
-        std::set<Outcome> seen;
-        int missing = 0;
-        for (int seed = 1; seed <= seeds; ++seed) {
-            Character character;
-            hero(character, diff);
-            World world(&*data, -1, -1);
-            world.enter(character);
-            world.fight.rng = d2d::rules::Rng(std::uint32_t(seed) * 2654435761u + 1);
-            world.fight.spawning.game = d2d::rules::Rng(std::uint32_t(seed) * 40503u + 17);
-            world.arrive(jungle, altar_x, altar_y + 1, "test");
-            world.fight.rooms_up(*jungle, altar_x, altar_y, true);   // the altar's room comes up in this world (its objects are laid again on each arrival)
-            altar = -1;
-            for (std::size_t i = 0; i < jungle->npcs.size(); ++i)
-                if (jungle->npcs[i].operate_fn == d2d::rules::operate_fn::kGidbinnAltar) altar = int(i);
-            if (altar < 0) { std::fprintf(stderr, "seed %d: no altar after its room came up\n", seed); return 1; }
-            world.actor->player.x = altar_x;                          // by the altar, in its room
-            world.actor->player.y = altar_y;
-            world.act3_join();
-            std::uint32_t now_ms = 60 * kTickMs;
-            world.operate(altar, now_ms);
-            for (int frame = 0; frame < 4000 && !world.blade.spawned; ++frame, now_ms += kTickMs) world.tick({}, now_ms + kTickMs, now_ms);
-            if (!world.blade.spawned) { ++missing; continue; }
-            char kind = '?';
-            int mods = 0, minions = 0;
-            int lord = -1;                                        // the guardian by its unit id (Blade::guardian); the pack is what names it as its leader
-            for (std::size_t i = 0; i < world.fight.monsters.size(); ++i)
-                if (world.fight.monsters[i].id == world.blade.guardian) lord = int(i);
-            if (lord < 0) { std::fprintf(stderr, "seed %d: the guardian is not in the monster list\n", seed); return 1; }
-            kind = world.fight.monsters[std::size_t(lord)].boss == d2d::rules::Boss::champion ? 'c' : 'u';
-            mods = int(world.fight.monsters[std::size_t(lord)].mods.size());
-            for (const auto& monster : world.fight.monsters)
-                if (monster.leader == lord && monster.boss == d2d::rules::Boss::minion) ++minions;
-            const Outcome outcome{ kind, mods, minions };
-            seen.insert(outcome);
-            if (!game[std::size_t(diff)].contains(outcome)) {
-                ++mismatches;
-                std::printf("diff %d seed %d: d2d %c mods %d minions %d is not an outcome of game.exe\n", diff, seed, kind, mods, minions);
-            }
+    std::array<int, 3> counted{};
+    for (const Row& row : rows) {
+        if (counted[std::size_t(row.diff)]++ >= per_diff) continue;
+        Character character;
+        hero(character, row.diff);
+        World world(&*data, -1, -1);
+        world.enter(character);
+        world.fight.rng = d2d::rules::Rng(std::uint32_t(row.seed) * 2654435761u + 1);
+        world.arrive(jungle, altar_x, altar_y + 1, "test");
+        world.fight.rooms_up(*jungle, altar_x, altar_y, true);   // the altar's room comes up in this world (its objects are laid again on each arrival)
+        altar = -1;
+        for (std::size_t i = 0; i < jungle->npcs.size(); ++i)
+            if (jungle->npcs[i].operate_fn == d2d::rules::operate_fn::kGidbinnAltar) altar = int(i);
+        if (altar < 0) { std::fprintf(stderr, "seed %d: no altar after its room came up\n", row.seed); return 1; }
+        world.actor->player.x = altar_x;                          // by the altar, in its room
+        world.actor->player.y = altar_y;
+        world.act3_join();
+        std::uint32_t now_ms = 60 * kTickMs;
+        world.operate(altar, now_ms);
+        // the game's seed as game.exe had it just before the call; the timer draws the guardian's unit seed from it first
+        for (int frame = 0; frame < 4000 && !world.blade.spawned; ++frame, now_ms += kTickMs) {
+            world.fight.spawning.game.low = row.game_low;
+            world.fight.spawning.game.high = row.game_high;
+            world.tick({}, now_ms + kTickMs, now_ms);
         }
-        for (const auto& outcome : game[std::size_t(diff)])
-            if (!seen.contains(outcome)) {
-                ++mismatches;
-                std::printf("diff %d: game.exe shows %c mods %d minions %d, d2d never in %d runs\n", diff, std::get<0>(outcome), std::get<1>(outcome), std::get<2>(outcome), seeds);
-            }
-        if (missing) { std::printf("diff %d: %d runs made no pack\n", diff, missing); mismatches += missing; }
-        std::printf("diff %d: game outcomes %zu, d2d outcomes %zu\n", diff, game[std::size_t(diff)].size(), seen.size());
+        if (!world.blade.spawned) { std::printf("diff %d seed %d: d2d made no guardian\n", row.diff, row.seed); ++mismatches; continue; }
+        int lord = -1;                                        // the guardian by its unit id (Blade::guardian); the pack is what names it as its leader
+        for (std::size_t i = 0; i < world.fight.monsters.size(); ++i)
+            if (world.fight.monsters[i].id == world.blade.guardian) lord = int(i);
+        if (lord < 0) { std::fprintf(stderr, "seed %d: the guardian is not in the monster list\n", row.seed); return 1; }
+        const auto& guardian = world.fight.monsters[std::size_t(lord)];
+        const char kind = guardian.boss == d2d::rules::Boss::champion ? 'c' : 'u';
+        int pack = 0;
+        for (const auto& monster : world.fight.monsters)
+            if (monster.leader == lord && monster.boss == d2d::rules::Boss::minion) ++pack;
+        if (kind != row.kind || guardian.mods != row.mods || pack != row.pack) {
+            ++mismatches;
+            std::printf("diff %d seed %d: d2d %c mods %zu pack %d, game.exe %c mods %zu pack %d\n", row.diff, row.seed, kind, guardian.mods.size(), pack, row.kind, row.mods.size(), row.pack);
+        }
     }
-    std::printf("mismatches %d\n", mismatches);
+    std::printf("rows %zu, mismatches %d\n", rows.size(), mismatches);
     return mismatches ? 1 : 0;
 } catch (const std::exception& error) {
     std::fprintf(stderr, "test_gidbinn_pack: %s\n", error.what());

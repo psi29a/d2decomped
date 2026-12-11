@@ -1,16 +1,18 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""prnext2: how many members does the Gidbinn's guardian pack have, from game.exe's own pack maker FUN_005b9930
+"""How many members does the Gidbinn's guardian pack have, from game.exe's own pack maker FUN_005b9930
 (the altar timer FUN_005b9a30's call: ecx = game, edx = the room at the altar's spot), on a real Flayer Jungle (level 78)
 of a real booted game, the unit made by game.exe's own maker chain FUN_005a43e0 -> FUN_005a09e0 -> the free-spot search
 FUN_0054dc40 -> FUN_005b2f20 -> FUN_005a0760 (champion roll / unique mods) -> FUN_005a2120 -> FUN_005a0c00 (rand(4) + 3).
 Nothing is stubbed: the units are made by the game's own code in a real level and its rooms (upstream tools/emu monsters.py's
-new_game / act_of, every room brought up with FUN_0061b730). The only hook is a code-address recorder on FUN_00555230 (the unit
-maker both the leader and the minions go through) and on FUN_005b2f20, reading its arguments, writing nothing.
+new_game / act_of, every room brought up with FUN_0061b730). The only hook is a code-address recorder on FUN_005a0760's entry,
+reading the unit's seed and the champion flag argument and writing nothing.
 
-    python pn2_gidpack.py [first_seed [last_seed [difficulty]]]    # run from anywhere; chdirs into the upstream emulator checkout
+    python gidbinn_pack.py [first_seed [last_seed [difficulty]]]
 
-Line: `seed S diff D room R made N leader_class C minions M classes [..] flags F mods [..]`
-  made: units FUN_00555230 made during the call; minions: those of class != the leader's.
+Line: `seed S diff D altar (X, Y) leaders L minions M minion_classes [..] flags F mods [..] made_flag N gamestream LO,HI
+roll_seed LO,HI champions_arg A`: L the units of class 407 the call made, M the others, F the leader's flags word (bit 4
+champion), mods its mod bytes in order, gamestream the game's seed {low, high} just before the call, roll_seed the unit's seed
+at FUN_005a0760's entry. gidbinn_pack_expect.py turns these lines into the test's input.
 """
 import os
 import struct
@@ -66,19 +68,14 @@ def run_one(e, seed, diff):
     x, y = e.r32(path + 0xC), e.r32(path + 0x10)
     room1 = e.call(0x619DA0, act, x, y)
     before = set(units(1))
-    made = []
 
-    def on_make(mu, addr, size, _):      # FUN_00555230(ECX type, EDX class; x, y, ...)
-        if mu.reg_read(UC_X86_REG_ECX) == 1:
-            made.append(mu.reg_read(UC_X86_REG_EDX))
     seen = {}
 
     def on_roll(mu, addr, size, _):      # FUN_005a0760 (ECX unit; stack: game, champions flag): the unit seed it rolls on
         sp = mu.reg_read(UC_X86_REG_ESP)
         u = mu.reg_read(UC_X86_REG_ECX)
         seen.setdefault("roll", (e.r32(u + 0x20), e.r32(u + 0x24), e.r32(sp + 8)))
-    hooks = [e.mu.hook_add(UC_HOOK_CODE, on_make, begin=0x555230, end=0x555230),
-             e.mu.hook_add(UC_HOOK_CODE, on_roll, begin=0x5A0760, end=0x5A0760)]
+    hooks = [e.mu.hook_add(UC_HOOK_CODE, on_roll, begin=0x5A0760, end=0x5A0760)]
     e.mu.ctl_remove_cache(0x5A0760, 0x5A0765)     # blocks the room pass already ran are cached: drop it so the hook fires
     gstate = (e.r32(g + 0xD0), e.r32(g + 0xD4))
     data = e.alloc(0x80)
