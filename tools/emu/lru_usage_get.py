@@ -7,8 +7,8 @@ Run: cd tools/emu && .venv/bin/python lru_usage_get.py --exe /path/to/game.exe -
 
 # gaps-runs: FUN_005fe010
 
-`FUN_005fe010` (79 bytes, 0x5fe010..0x5fe05e) is a cdecl on four stack words,
-four output pointers, cleaned here by `ret 0x10`. It copies three words out of
+`FUN_005fe010` (79 bytes, 0x5fe010..0x5fe05e) takes four stack arguments, four
+output pointers, and removes them with `ret 0x10`. It copies three words out of
 the process-wide LRU cache at `0x88cae0` and answers a fourth through the last
 pointer: how much of the cache's byte limit the cache has used, in hundredths.
 
@@ -82,32 +82,9 @@ OUT_COUNT = 4
 GUARD = emu.HEAP + 0x40000                 # a buffer the entry must not touch
 GUARD_SIZE = 0x20
 SHA256 = "631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf"
-STOCK = bytes.fromhex("558bec"             # PUSH EBP, MOV EBP,ESP
-                      "8b4508"             # MOV EAX,[EBP+0x8]
-                      "8b0d18cb8800"       # MOV ECX,[0x88cb18]
-                      "8b5510"             # MOV EDX,[EBP+0x10]
-                      "8908"               # MOV [EAX],ECX
-                      "a110cb8800"         # MOV EAX,[0x88cb10]
-                      "8b4d0c"             # MOV ECX,[EBP+0xc]
-                      "8902"               # MOV [EDX],EAX
-                      "8b150ccb8800"       # MOV EDX,[0x88cb0c]
-                      "8911"               # MOV [ECX],EDX
-                      "8b0de4ca8800"       # MOV ECX,[0x88cae4]
-                      "85c9"               # TEST ECX,ECX
-                      "7415"               # JZ 0x5fe052
-                      "a1e8ca8800"         # MOV EAX,[0x88cae8]
-                      "6bc064"             # IMUL EAX,EAX,0x64
-                      "33d2"               # XOR EDX,EDX
-                      "f7f1"               # DIV ECX
-                      "8b4d14"             # MOV ECX,[EBP+0x14]
-                      "8901"               # MOV [ECX],EAX
-                      "5d"                 # POP EBP
-                      "c21000"             # RET 0x10
-                      "8b5514"             # MOV EDX,[EBP+0x14]
-                      "c702ffffffff"       # MOV dword ptr [EDX],-1
-                      "5d"                 # POP EBP
-                      "c21000")            # RET 0x10
-assert len(STOCK) == 0x5FE05F - FUNC, f"STOCK is {len(STOCK)} bytes"
+# The body bytes of the local executable: their length, and their sha256.
+STOCK_LEN = 0x5FE05F - FUNC
+STOCK_SHA256 = "10435e8e29ed1438004a0bca8d2227592ddab80ed69017b79e4a79371ade69e8"
 MASK = 0xFFFFFFFF
 SIGN = 0x80000000
 CALL_LIMIT = 20000
@@ -229,8 +206,8 @@ def writes_of(case, mutation):
               (slots[3], percent_of(case, mutation))]
     if mutation == "stores_are_reordered":
         writes[0], writes[1] = writes[1], writes[0]
-    for index, name in ((0, "word_18_is_not_written"), (1, "word_0c_is_not_written"),
-                        (2, "word_10_is_not_written"), (3, "percent_is_not_written")):
+    for index, name in ((0, "word_18_is_not_written"), (1, "word_10_is_not_written"),
+                        (2, "word_0c_is_not_written"), (3, "percent_is_not_written")):
         if mutation == name:
             writes[index] = (writes[index][0], None)
     return writes
@@ -329,9 +306,10 @@ class Rig:
     def __init__(self, exe):
         self.machine = emu.Emu(exe)
         machine = self.machine
-        if bytes(machine.read(FUNC, len(STOCK))) != STOCK:
-            raise SystemExit(f"FUN_{FUNC:08x} does not carry the {len(STOCK)} body "
-                             f"bytes the oracle rebuilds")
+        body = bytes(machine.read(FUNC, STOCK_LEN))
+        if hashlib.sha256(body).hexdigest() != STOCK_SHA256:
+            raise SystemExit(f"FUN_{FUNC:08x} does not carry the {STOCK_LEN} body "
+                             f"bytes the oracle expects")
 
     def run(self, case):
         """(the used bytes, the byte limit, the three cache words, which buffer
@@ -429,8 +407,9 @@ def main():
     message = check(exe, options.seed, options.count)
     if message:
         raise SystemExit(f"FAIL {message}")
-    print(f"ok: {options.count} cases for FUN_{FUNC:08x} {NAME} "
-          f"({len(fixed_cases())} of them fixed)")
+    fixed = len(fixed_cases())
+    print(f"ok: {max(options.count, fixed)} cases for FUN_{FUNC:08x} {NAME} "
+          f"({fixed} of them fixed)")
     if options.mutation_check:
         for name in MUTATIONS:
             message = check(exe, options.seed, options.count, name)
