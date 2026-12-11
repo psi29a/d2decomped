@@ -75,7 +75,8 @@ int main() try {
         std::array foes{ foe_at(4.1f, 4.1f), foe_at(4.7f, 4.1f), foe_at(7.1f, 4.1f) };
         std::vector missiles{ shot(fireball, 10) };
         missiles[0].area_radius = 5;
-        assert(frame(open, missiles, foes, 40) == 0);            // returns 1: it ends
+        const std::size_t left = frame(open, missiles, foes, 40);            // returns 1: it ends
+        assert(left == 0);
         assert(foes[0].damage == 10 && foes[0].hits == 1);         // the struck one, by the area alone: one record
         assert(foes[1].damage == 10 && foes[2].damage == 0);
     }
@@ -85,7 +86,8 @@ int main() try {
         std::array foes{ foe_at(4.1f, 4.1f), foe_at(4.7f, 4.1f) };
         std::vector missiles{ shot(cold, 10) };
         missiles[0].area_radius = 1;
-        assert(frame(open, missiles, foes, 40) == 0);
+        const std::size_t left = frame(open, missiles, foes, 40);
+        assert(left == 0);
         assert(foes[0].damage == 0 && foes[0].hits == 0 && foes[1].damage == 0);
     }
     {
@@ -95,7 +97,8 @@ int main() try {
         missiles[0].area_radius = 5;
         missiles[0].dies = 40;
         foes[0].x = 4.7f;                                          // 3 subtiles off: no touch, in the radius
-        assert(frame(open, missiles, foes, 40) == 0);
+        const std::size_t left = frame(open, missiles, foes, 40);
+        assert(left == 0);
         assert(foes[0].damage == 6 && foes[0].hits == 1);
     }
 
@@ -106,7 +109,8 @@ int main() try {
         std::array foes{ foe_at(4.1f, 4.1f) };
         std::vector missiles{ shot(firehead, 3) };
         Leeched leeched;
-        assert(frame(open, missiles, foes, 40, &leeched) == 0);     // CollideKill: 3, it ends
+        const std::size_t left = frame(open, missiles, foes, 40, &leeched);     // CollideKill: 3, it ends
+        assert(left == 0);
         assert(leeched.owner == 7 && leeched.rolled == 3 * 256);
         assert(foes[0].damage == 3);
     }
@@ -118,13 +122,15 @@ int main() try {
         std::array foes{ foe_at(4.1f, 4.1f) };
         foes[0].mana = 1000 << 8;
         std::vector missiles{ shot(inferno, 4) };
-        assert(frame(open, missiles, foes, 40) == 1);              // 2 whatever its CollideKill
+        const std::size_t left = frame(open, missiles, foes, 40);              // 2 whatever its CollideKill
+        assert(left == 1);
         assert(foes[0].mana_drop == 500 << 8 && foes[0].mana == 500 << 8 && foes[0].damage == 4);
     }
     {
         std::array foes{ foe_at(4.1f, 4.1f) };                      // no mana: 1, no damage, it ends
         std::vector missiles{ shot(inferno, 4) };
-        assert(frame(open, missiles, foes, 40) == 0);
+        const std::size_t left = frame(open, missiles, foes, 40);
+        assert(left == 0);
         assert(foes[0].mana_drop == 0 && foes[0].damage == 0);
     }
     {
@@ -132,7 +138,8 @@ int main() try {
         foes[0].pet = true;
         foes[0].mana = 1000 << 8;
         std::vector missiles{ shot(inferno, 4) };
-        assert(frame(open, missiles, foes, 40) == 1);
+        const std::size_t left = frame(open, missiles, foes, 40);
+        assert(left == 1);
         assert(foes[0].mana_drop == 0 && foes[0].damage == 4);
     }
     std::puts("OK: hits 1, 31 and 55 on a monster's missile (FUN_005a9a70, FUN_005abd70, FUN_005acb60)");
