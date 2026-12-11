@@ -23,6 +23,7 @@
 #include <rules.hpp>
 #include <world.hpp>
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <cstdio>
@@ -164,7 +165,9 @@ int main(int argc, char** argv) try {
             std::printf("diff %d seed %d: d2d %c mods %s pack %d, game.exe %c mods %s pack %d\n", row.diff, row.seed, kind, ids(guardian.mods).c_str(), pack, row.kind, ids(row.mods).c_str(), row.pack);
         }
     }
-    std::printf("rows %zu, mismatches %d\n", rows.size(), mismatches);
+    int compared = 0;
+    for (const int seen : counted) compared += std::min(seen, per_diff);
+    std::printf("rows %d, mismatches %d\n", compared, mismatches);
     return mismatches ? 1 : 0;
 } catch (const std::exception& error) {
     std::fprintf(stderr, "test_gidbinn_pack: %s\n", error.what());
