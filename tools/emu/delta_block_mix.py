@@ -67,10 +67,10 @@ def simulate(buf, count, seed, mutation=None):
         if mutation == "blocks_plus_one" and count % 12 != 0:
             blocks += 1         # planted: one group past the floor
 
-        for _ in range(blocks):
-            def b(k):
-                return buf[cur + k]
+        def b(k):
+            return buf[cur + k]
 
+        for _ in range(blocks):
             # builder 1 -> EDI (0x413f60..0x413f7f): bytes 4..7, delta feeds in before the shl
             a = u((b(7) << 8) | b(6))
             a = u((a << 8) | b(5))
