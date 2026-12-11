@@ -297,16 +297,25 @@ auto World::act3_update(std::uint32_t now_ms) -> void {
             });
             if (by_altar && d2d::rules::BladeQuest::kGuardian < int(game_data->monsters.types.size())) {
                 const int diff = actor->character.header.active_difficulty();
+                // FUN_005b9930 -> FUN_005a43e0 makes the guardian as the room fill makes any boss (objgroups.cpp): the unit's look and
+                // variant and one roll for its life on its seed, then FUN_005a0760 with the champion flag set (5b9930 pushes 1): a
+                // champion with one champion mod and no pack, else a unique with its mods and FUN_005a2120's pack of rand(4) + 3
+                // (FUN_005a0c00 with min 3, max 6), each fetish taking the leader's mods' inits (FUN_0058f380).
                 auto fetish_lord = make_monster(*game_data, d2d::rules::BladeQuest::kGuardian, altar.x + 1, altar.y + 1, fight.rng, diff, false, fight.game_players(), level->id, d2d::rules::Rng{ fight.spawning.game.next() }, fight.spawning.region(level->id));
-                make_boss(*game_data, fetish_lord, d2d::rules::Boss::unique, {}, -1, int(fight.rng.next() & 0xffff), diff, fetish_lord.seed, fight.game_players());
-                finish_unit_seed(*game_data, fetish_lord);
+                d2d::rules::Rng own = fetish_lord.seed;
+                own.next();
+                const auto rolled = d2d::rules::roll_boss(game_data->umods, game_data->monsters.types[std::size_t(d2d::rules::BladeQuest::kGuardian)], diff, true, own, false);
+                const bool champion = rolled.kind == d2d::rules::Boss::champion;
                 const int minion = game_data->monsters.types[std::size_t(d2d::rules::BladeQuest::kGuardian)].minion[0];
-                const int party = 2 + int(fight.rng.next() % 6);
+                const int party = champion ? 0 : own(4) + 3;
+                make_boss(*game_data, fetish_lord, rolled.kind, rolled.mods, -1, champion ? rolled.name_seed : int(own.next() & 0xffff), diff, fetish_lord.seed, fight.game_players());
+                finish_unit_seed(*game_data, fetish_lord);
                 const int leader = fight.add_monster(std::move(fetish_lord));
                 blade.spawned = true; blade.guardian = fight.monsters.back().id;
                 for (int i = 0; minion >= 0 && i < party; ++i) {
-                    auto fetish = make_monster(*game_data, minion, altar.x + float(i % 3) - 1, altar.y + float(i / 3), fight.rng, diff, true, fight.game_players(), level->id, d2d::rules::Rng{ fight.spawning.game.next() }, fight.spawning.region(level->id));
-                    fetish.boss = d2d::rules::Boss::minion;
+                    auto fetish = make_monster(*game_data, minion, altar.x + float(i % 3) - 1, altar.y + float(i / 3), fight.rng, diff, false, fight.game_players(), level->id, d2d::rules::Rng{ fight.spawning.game.next() }, fight.spawning.region(level->id));
+                    make_boss(*game_data, fetish, d2d::rules::Boss::minion, rolled.mods, -1, 0, diff, fetish.seed, fight.game_players());   // the leader's mods' inits (FUN_0058f380)
+                    finish_unit_seed(*game_data, fetish);
                     fetish.leader = leader;                               // its pack's lord (FUN_005a43e0's group)
                     fight.add_monster(std::move(fetish));
                 }
