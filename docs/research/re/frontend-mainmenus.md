@@ -610,6 +610,7 @@ second id and move the wide conversion after the copies.
 | `FUN_0042e6b0` | `DAT_00779954` = 1 | `FUN_00437550` |
 | `FUN_0042f540` | One- or two-button box | the registration and SEND handlers |
 | `FUN_0042f6d0` | Returns `DAT_00779974` | `FUN_0043c180`, its three checks |
+| `FUN_0042f800` | PLEASE WAIT popup setup: frees the popup controls, `DAT_00779954` = 1, `DAT_00779974` = 0, makes 0xde the modal control and sets `+8` bit 3 on 0xde, 0xfc and 0xe0, then tail-adds string 0x147b to 0xe0 (`FUN_004fd060`) | `FUN_00433810` |
 | `FUN_0042f880` | Free the popup controls (as `FUN_0042f3f0`) | `FUN_0043c180` |
 | `FUN_0042fdd0` | Go to character select | `FUN_004361b0`, `FUN_00435030`, the disk box |
 | `FUN_0042ff10` | `DAT_00779980` = ECX | `FUN_0043c180` |
