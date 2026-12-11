@@ -136,6 +136,63 @@ tokens the real tables hold is not checked; the fatal exit is intercepted;
 a null token-line record (index past the table) would fault in game.exe and
 is not run.
 
+## Disguise: `FUN_00645270`, `FUN_00645190`
+
+The state transform above. **`FUN_00645270(unit, &type, &class, &mode, 2
+unread)`** (stdcall, `ret 0x18`) changes nothing for a null unit or one
+without `+0xc8` bit 3. It walks the disguise list (data tables `+0x17c`, a
+short count at `+0x180`) in order and asks `FUN_00639df0(unit, state)` for
+each. The first held state that is a row (id < `+0xc4`) with States.txt
+gfxtype (`+0x2d`) 1 or 2 decides; a held state of another gfxtype doesn't
+stop the walk:
+
+- gfxtype 1: type 1 (a monster), class = gfxclass (`+0x2e`, signed); a
+  player's mode becomes `FUN_00645190(mode, gfxclass)`.
+- gfxtype 2: type 0 (a player), class = gfxclass; a monster's mode becomes
+  `0x6eb308[mode]`, except gfxclass 6 (the Assassin) in A1 (4), which is
+  KK (12).
+
+Either keeps a unit that is already that type in its own mode.
+
+**The list.** `FUN_00618100` (States.txt's load) builds it with
+`FUN_00611dc0(0x96bdac, 0x96bdb0, 0x10)`: every row whose flags at `+0x10`
+have bit 16. The column descriptor at `0x6183d5` names that bit `disguise`.
+In 1.14d's States.txt: dopplezon, valkyrie (gfxtype 2, class 0),
+shadowwarrior (2, 6), wolf (1, MonStats 430 `40`), bear (1, 431 `TG`),
+monsterset (1, 135) and delerium (1, 212). **The flag.** `FUN_00625a70` (a
+state on or off) sets `+0xc8` bit 3 when a state with row byte `+0x12` bit 0
+(that same bit 16) goes on. It clears the bit when one goes off and
+`FUN_0063a7b0(unit, 0x10)` finds no other, so the bit means "holds a
+disguise state".
+
+**`FUN_00645190(player_mode, class)`** (stdcall, 2 args; the mode returns in
+EAX at `0x645240`, which Ghidra's `void` misses) starts at `0x6eb348[mode]`,
+the PlrMode's MonMode twin:
+
+| PlrMode | DT NU WL RN GH TN TW A1 A2 BL SC TH KK S1 S2 S3 S4 DD SQ KB (20) |
+|---|---|
+| MonMode | 0 1 2 15 3 1 2 4 5 6 7 4 11 8 9 10 11 12 14 13 (1) |
+
+It then tests the class's MonStats2 row (MonStats `+0x18` short, rows of
+0x1a8 at `+0xa78`, count `+0xa80`; MonStats2 rows of 0x134 at `+0xa90`, count
+`+0xa98`) for that mode's bit at `+0xf0`: byte `mode >> 3`, mask
+`0x6ce268[mode & 7]`. MonStats2's mDT..mRN are bits 0..15 in MonMode
+order (the loader's descriptors `0x657a09..0x657a55`: mKB 13, mSQ 14,
+mRN 15). A miss, or a class without a row, steps along the jump table at
+`0x645248` (index bytes `0x645260`): A2 and SC go to A1, BL to GH, S2..S4
+to S1, RN to WL, and anything else to NU. NU returns unchecked. DT
+(`mode - 1` below the unsigned range test at `0x645204`) goes to NU too.
+The wolf and the bear have neither DT, DD, S2 nor SQ: a Werewolf's death
+shows NU, its S2 shows S1.
+
+`0x6eb308`, a MonMode's PlrMode twin: DT NU WL GH A1 A2 BL SC S1 S2 S3 S4 DD
+KB xx RN → 0 1 2 4 7 8 9 10 13 14 15 16 17 19 18 3.
+
+d2d: `rules::disguise_look` / `disguise_monster_mode` /
+`disguise_player_mode` (components/rules/monsters/disguise.hpp), checked by
+`tools/emu/disguise_look.py` (both bodies native, every instruction
+reached).
+
 ## The look from what's worn
 
 The header's 16 bytes follow from the worn items (body locations 1 head,
