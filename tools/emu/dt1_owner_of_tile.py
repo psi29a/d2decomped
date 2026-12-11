@@ -7,10 +7,12 @@ Run: cd tools/emu && .venv/bin/python dt1_owner_of_tile.py --exe /path/to/game.e
 
 # gaps-runs: FUN_00600960
 
-`FUN_00600960` (89 bytes, 0x600960..0x6009b8) is a cdecl on one stack word, a
-tile address, cleaned here by `ret 4`. It walks the process-wide DT1 cache
+`FUN_00600960` (89 bytes, 0x600960..0x6009b8) takes one stack argument, a tile
+address, and removes it with `ret 4`. It walks the process-wide DT1 cache
 headed by `DAT_008adbb4` and answers the loaded DT1 whose tile array holds that
-address, or 0 when the cache runs out.
+address, or 0 when the cache runs out. The body is 78 bytes
+(`game-functions.tsv` line 9161); the oracle checks 89, the body plus the 11
+bytes of stack-alignment padding.
 
     00600960  PUSH EBP
     00600961  MOV EBP,ESP
@@ -48,9 +50,11 @@ The node layout is the one dt1.md gives for `DAT_008adbb4`: the DT1 at `+0x104`
 and the next node at `+0x10c`. A DT1 keeps its tile count at `+0x10c` and its
 tiles at `+0x110`, a tile 0x60 bytes. The count is tested signed, so a negative
 or zero count skips the array and leaves `ECX` at 0. `EBX`, `ESI`, `EDI` and
-`EBP` are popped, so the observables beyond the answer are `ECX`, the index the
-walk reached, `EDX`, the last count word read, the four buffers and the two
-stack windows. The 11 bytes at `0x600975` are stack-alignment padding the `JMP`
+`EBP` are popped. Beyond the answer, and only once the walker has visited a
+cache node, `ECX` holds the index it reached and `EDX` the last count word it
+read; an empty cache answers before either is written, so both keep their
+incoming values. The other observables are the four buffers and the two stack
+windows. The 11 bytes at `0x600975` are stack-alignment padding the `JMP`
 skips. `XrefsTo 0x600960` on 2026-12-10 lists no reference. `--mutation-check`
 plants one defect at a time in the model and requires each of them to be caught.
 Checks game.exe only.
@@ -462,8 +466,9 @@ def main():
     message = check(exe, options.seed, options.count)
     if message:
         raise SystemExit(f"FAIL {message}")
-    print(f"ok: {options.count} cases for FUN_{FUNC:08x} {NAME} "
-          f"({len(fixed_cases())} of them fixed)")
+    fixed = len(fixed_cases())
+    print(f"ok: {max(options.count, fixed)} cases for FUN_{FUNC:08x} {NAME} "
+          f"({fixed} of them fixed)")
     if options.mutation_check:
         for name in MUTATIONS:
             message = check(exe, options.seed, options.count, name)
