@@ -6,19 +6,20 @@ the 19-entry table at `0x7277f0` (function-ids.md, objects.md "ClientFn").
 The handlers arrive fastcall on the object in `ECX`, keep their state in the
 object's own fields, and call the same small set of helpers:
 
-    0x624390(object)                  cdecl, one stack word
-    0x624690(object, word)            cdecl, two stack words
-    0x470610(object, word)            fastcall, ECX the object, EDX the word
-    0x4cb460(object)                  fastcall, no stack word
-    0x4bc500(seed, min, max)          fastcall, ECX the seed pair, EDX min,
-                                      the max on the stack, RET 0x4
-    0x463dd0()                        the current time
-    0x6416d0(object, time)            cdecl, two stack words
-    0x465f00(handle, word)            fastcall, ECX the handle, EDX the word
-    0x4b32d0(kind, sub)               cdecl, two stack words
-    0x65c310(handle)                  cdecl, one stack word
-    0x648730(pointer)                 cdecl, one stack word
-    0x481030(kind, record, sub, obj, word)   cdecl, five stack words
+    0x624390(object)                  one stack word, the callee pops it
+    0x624690(object, word)            two stack words, the callee pops them
+    0x470610(object, word)            ECX the object, EDX the word, no stack word
+    0x4cb460(object)                  ECX the object, no stack word
+    0x4bc500(seed, min, max)          ECX the seed pair, EDX min, the max on
+                                      the stack, the callee pops it
+    0x463dd0()                        the current time, no stack word
+    0x6416d0(object, time)            two stack words, the callee pops them
+    0x465f00(handle, word)            ECX the handle, EDX the word, no stack word
+    0x4b32d0(kind, sub)               two stack words, the callee pops them
+    0x65c310(handle)                  one stack word, the callee pops it
+    0x648730(pointer)                 one stack word, the callee pops it
+    0x481030(kind, record, a, b, c)   ECX the kind, EDX the record, three
+                                      stack words, the callee pops them
 
 Every hook answers what the case says and records the call, so one oracle
 compares the real body against a model on three things: the answer in `EAX`,
@@ -29,10 +30,10 @@ heap addresses, so a model can predict them.
 The seed is the 64-bit pair at `+0x20`/`+0x24`, advanced as
 
     low'  = (low * 0x6ac690c5 + high) & 0xffffffff
-    high' = (high * 0x6ac690c5) + carry  (the 64-bit product's high word)
+    high' = ((low * 0x6ac690c5 + high) >> 32) & 0xffffffff
 
-i.e. the 32x32 product's low word plus the old high word, the carry folded
-into the new high word.
+i.e. both words come from one 64-bit product: the old low word times the
+constant, the old high word added as a carry.
 """
 import struct
 
