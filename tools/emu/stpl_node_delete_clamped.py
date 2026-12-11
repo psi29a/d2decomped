@@ -86,37 +86,9 @@ BASE_SIZE = 0x400
 GUARD = emu.HEAP + 0x40000                  # a buffer the entry must not touch
 GUARD_SIZE = 0x20
 SHA256 = "631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf"
-STOCK = bytes.fromhex("55"              # PUSH EBP
-                      "8bec"            # MOV EBP,ESP
-                      "56"              # PUSH ESI
-                      "8b7508"          # MOV ESI,[EBP+0x8]
-                      "85f6"            # TEST ESI,ESI
-                      "57"              # PUSH EDI
-                      "7406"            # JZ 0x60f282
-                      "8b01"            # MOV EAX,[ECX]
-                      "03c6"            # ADD EAX,ESI
-                      "eb03"            # JMP 0x60f285
-                      "8d4104"          # LEA EAX,[ECX+0x4]
-                      "8b4004"          # MOV EAX,[EAX+0x4]
-                      "33c9"            # XOR ECX,ECX
-                      "85c0"            # TEST EAX,EAX
-                      "0f9ec1"          # SETLE CL
-                      "83e901"          # SUB ECX,0x1
-                      "23c8"            # AND ECX,EAX
-                      "8bf9"            # MOV EDI,ECX
-                      "8bce"            # MOV ECX,ESI
-                      "e843f8ffff"      # CALL FUN_0060eae0
-                      "6a00"            # PUSH 0x0
-                      "6afe"            # PUSH -0x2
-                      "684c367400"      # PUSH 0x74364c
-                      "56"              # PUSH ESI
-                      "e8a433e0ff"      # CALL FUN_00412650
-                      "8bc7"            # MOV EAX,EDI
-                      "5f"              # POP EDI
-                      "5e"              # POP ESI
-                      "5d"              # POP EBP
-                      "c20400")         # RET 0x4
-assert len(STOCK) == 0x60F2B4 - FUNC, f"STOCK is {len(STOCK)} bytes"
+# The body bytes of the local executable: their length, and their sha256.
+STOCK_LEN = 0x60F2B4 - FUNC
+STOCK_SHA256 = "e835965344af32f3a9aeb8e5d1f26bbe1d8fc5ecf475cae0571fcc6a05711139"
 MASK = 0xFFFFFFFF
 SIGNED_BIT = 0x80000000
 CALL_LIMIT = 20000
@@ -366,9 +338,10 @@ class Rig:
     def __init__(self, exe):
         self.machine = emu.Emu(exe)
         machine = self.machine
-        if bytes(machine.read(FUNC, len(STOCK))) != STOCK:
-            raise SystemExit(f"FUN_{FUNC:08x} does not carry the {len(STOCK)} body "
-                             f"bytes the oracle rebuilds")
+        body = bytes(machine.read(FUNC, STOCK_LEN))
+        if hashlib.sha256(body).hexdigest() != STOCK_SHA256:
+            raise SystemExit(f"FUN_{FUNC:08x} does not carry the {STOCK_LEN} body "
+                             f"bytes the oracle expects")
         self.calls = []
         machine.hook(CLEANUP, self.on_cleanup, 0)
         machine.hook(SMEM_FREE, self.on_free, 4)

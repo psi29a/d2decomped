@@ -86,32 +86,9 @@ SECOND = FIRST + RECORD_STRIDE
 GUARD = emu.HEAP + 0x40000                # a buffer the entry must not touch
 GUARD_SIZE = 0x20
 SHA256 = "631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf"
-STOCK = bytes.fromhex("85c9"              # TEST ECX,ECX
-                      "751f"              # JNZ 0x4fddf3
-                      "688a040000"        # PUSH 0x48a
-                      "e8b2a2f0ff"        # CALL 0x408090
-                      "50"                # PUSH EAX
-                      "6837c86c00"        # PUSH 0x6cc837
-                      "e877acf0ff"        # CALL 0x408a60
-                      "83c40c"            # ADD ESP,0xc
-                      "6aff"              # PUSH -0x1
-                      "e816401800"        # CALL 0x681e09
-                      "833901"            # CMP dword ptr [ECX],0x1
-                      "7407"              # JZ 0x4fddff
-                      "688c040000"        # PUSH 0x48c
-                      "ebda"              # JMP 0x4fddd9
-                      "85d2"              # TEST EDX,EDX
-                      "7507"              # JNZ 0x4fde0a
-                      "688e040000"        # PUSH 0x48e
-                      "ebcf"              # JMP 0x4fddd9
-                      "833a01"            # CMP dword ptr [EDX],0x1
-                      "7407"              # JZ 0x4fde16
-                      "6890040000"        # PUSH 0x490
-                      "ebc3"              # JMP 0x4fddd9
-                      "899178020000"      # MOV dword ptr [ECX+0x278],EDX
-                      "898a7c020000"      # MOV dword ptr [EDX+0x27c],ECX
-                      "c3")               # RET
-assert len(STOCK) == 0x4FDE23 - FUNC, f"STOCK is {len(STOCK)} bytes"
+# The body bytes of the local executable: their length, and their sha256.
+STOCK_LEN = 0x4FDE23 - FUNC
+STOCK_SHA256 = "093e81e430f34ade4b9d9b644806473f87bfdf0f253a1e6ec48cd6da4a8a2e56"
 MASK = 0xFFFFFFFF
 CALL_LIMIT = 20000
 STACK_WINDOW = 0x20
@@ -331,9 +308,10 @@ class Rig:
     def __init__(self, exe):
         self.machine = emu.Emu(exe)
         machine = self.machine
-        if bytes(machine.read(FUNC, len(STOCK))) != STOCK:
-            raise SystemExit(f"FUN_{FUNC:08x} does not carry the {len(STOCK)} body "
-                             f"bytes the oracle rebuilds")
+        body = bytes(machine.read(FUNC, STOCK_LEN))
+        if hashlib.sha256(body).hexdigest() != STOCK_SHA256:
+            raise SystemExit(f"FUN_{FUNC:08x} does not carry the {STOCK_LEN} body "
+                             f"bytes the oracle expects")
         self.calls = []
         self.exit_esp = 0
         machine.hook(ADDRESS_CALL, self.on_address, 0)

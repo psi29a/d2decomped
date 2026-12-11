@@ -99,30 +99,9 @@ CHAR_BUFFER = 0x40
 WORD_BUFFER = 0x40
 GUARD_SIZE = 0x40
 SHA256 = "631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf"
-STOCK = bytes.fromhex("558bec"             # PUSH EBP, MOV EBP,ESP
-                      "0fbe06"             # MOVSX EAX,byte ptr [ESI]
-                      "53"                 # PUSH EBX
-                      "8a5d08"             # MOV BL,byte ptr [EBP+0x8]
-                      "50"                 # PUSH EAX
-                      "e8a5761600"         # CALL FUN_00685385
-                      "83c404"             # ADD ESP,0x4
-                      "3c37"               # CMP AL,0x37
-                      "8806"               # MOV byte ptr [ESI],AL
-                      "7f11"               # JG 0x51dcfa
-                      "8a0f"               # MOV CL,byte ptr [EDI]
-                      "80e107"             # AND CL,0x7
-                      "32c8"               # XOR CL,AL
-                      "880e"               # MOV byte ptr [ESI],CL
-                      "c12f03"             # SHR dword ptr [EDI],0x3
-                      "5b5d"               # POP EBX, POP EBP
-                      "c20400"             # RET 0x4
-                      "3c41"               # CMP AL,0x41
-                      "7d07"               # JGE 0x51dd05
-                      "80e301"             # AND BL,0x1
-                      "32d8"               # XOR BL,AL
-                      "881e"               # MOV byte ptr [ESI],BL
-                      "5b5d"               # POP EBX, POP EBP
-                      "c20400")            # RET 0x4
+# The body bytes of the local executable: their length, and their sha256.
+STOCK_LEN = 0x51DD0A - FUNC
+STOCK_SHA256 = "8ea75f99f5c8423877dc970251cf68daa161821a289e11b49960e64665d36249"
 MASK = 0xFFFFFFFF
 CALL_LIMIT = 1000
 STACK_WINDOW = 0x20
@@ -369,9 +348,10 @@ class Rig:
     def __init__(self, exe):
         self.machine = emu.Emu(exe)
         machine = self.machine
-        if bytes(machine.read(FUNC, len(STOCK))) != STOCK:
-            raise SystemExit(f"FUN_{FUNC:08x} does not carry the {len(STOCK)} body "
-                             f"bytes the oracle rebuilds")
+        body = bytes(machine.read(FUNC, STOCK_LEN))
+        if hashlib.sha256(body).hexdigest() != STOCK_SHA256:
+            raise SystemExit(f"FUN_{FUNC:08x} does not carry the {STOCK_LEN} body "
+                             f"bytes the oracle expects")
         head = bytes(machine.read(FOLDER, 7))
         if head != b"\x83\x3d\xe4\xdf\x96\x00\x00":
             raise SystemExit(f"FUN_{FOLDER:08x} does not open with the gate the "

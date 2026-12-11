@@ -91,34 +91,9 @@ TILE_STRIDE = 0x200                        # TILE_MAX tiles plus slack
 GUARD = emu.HEAP + 0x40000                 # a buffer the entry must not touch
 GUARD_SIZE = 0x20
 SHA256 = "631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf"
-STOCK = bytes.fromhex("558bec"            # PUSH EBP, MOV EBP,ESP
-                      "535657"            # PUSH EBX, PUSH ESI, PUSH EDI
-                      "8b3db4db8a00"      # MOV EDI,[0x8adbb4]
-                      "85ff"              # TEST EDI,EDI
-                      "7440"              # JZ 0x6009b0
-                      "8b5d08"            # MOV EBX,[EBP+0x8]
-                      "eb0b"              # JMP 0x600980
-                      "8da42400000000"    # LEA ESP,[ESP+0], alignment padding
-                      "8d642400"          # LEA ESP,[ESP+0], alignment padding
-                      "8b8704010000"      # MOV EAX,[EDI+0x104]
-                      "8b900c010000"      # MOV EDX,[EAX+0x10c]
-                      "33c9"              # XOR ECX,ECX
-                      "85d2"              # TEST EDX,EDX
-                      "7e14"              # JLE 0x6009a6
-                      "8bb010010000"      # MOV ESI,[EAX+0x110]
-                      "3bde"              # CMP EBX,ESI
-                      "7416"              # JZ 0x6009b2
-                      "83c101"            # ADD ECX,0x1
-                      "83c660"            # ADD ESI,0x60
-                      "3bca"              # CMP ECX,EDX
-                      "7cf2"              # JL 0x600998
-                      "8bbf0c010000"      # MOV EDI,[EDI+0x10c]
-                      "85ff"              # TEST EDI,EDI
-                      "75d0"              # JNZ 0x600980
-                      "33c0"              # XOR EAX,EAX
-                      "5f5e5b5d"          # POP EDI, POP ESI, POP EBX, POP EBP
-                      "c20400")           # RET 0x4
-assert len(STOCK) == 0x6009B9 - FUNC, f"STOCK is {len(STOCK)} bytes"
+# The body bytes of the local executable: their length, and their sha256.
+STOCK_LEN = 0x6009B9 - FUNC
+STOCK_SHA256 = "4083dfed72a109161c0da4b60da076c0a8c1f6af708279dc89f701263b414ce0"
 MASK = 0xFFFFFFFF
 CALL_LIMIT = 20000
 STACK_WINDOW = 0x20
@@ -379,9 +354,10 @@ class Rig:
     def __init__(self, exe):
         self.machine = emu.Emu(exe)
         machine = self.machine
-        if bytes(machine.read(FUNC, len(STOCK))) != STOCK:
-            raise SystemExit(f"FUN_{FUNC:08x} does not carry the {len(STOCK)} body "
-                             f"bytes the oracle rebuilds")
+        body = bytes(machine.read(FUNC, STOCK_LEN))
+        if hashlib.sha256(body).hexdigest() != STOCK_SHA256:
+            raise SystemExit(f"FUN_{FUNC:08x} does not carry the {STOCK_LEN} body "
+                             f"bytes the oracle expects")
 
     def run(self, case):
         """(the per-node tile counts, which tile the entry looks for, the

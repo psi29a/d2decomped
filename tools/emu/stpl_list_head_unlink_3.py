@@ -75,29 +75,9 @@ TARGET_TWO = emu.HEAP + 0x71000           # where the negative branch can land
 BLOCK = 0x40
 GUARD = emu.HEAP + 0x80000                # a buffer the entry must not touch
 SHA256 = "631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf"
-STOCK = bytes.fromhex("56"                # PUSH ESI
-                      "8bf1"              # MOV ESI,ECX
-                      "e858f5ffff"        # CALL FUN_0060e820
-                      "8d4604"            # LEA EAX,[ESI+0x4]
-                      "8b30"              # MOV ESI,[EAX]
-                      "85f6"              # TEST ESI,ESI
-                      "7429"              # JZ 0x60ec7a
-                      "8b5004"            # MOV EDX,[EAX+0x4]
-                      "85d2"              # TEST EDX,EDX
-                      "7d04"              # JGE 0x60ec5c
-                      "f7d2"              # NOT EDX
-                      "eb07"              # JMP 0x60ec63
-                      "8bc8"              # MOV ECX,EAX
-                      "2b4e04"            # SUB ECX,[ESI+0x4]
-                      "03d1"              # ADD EDX,ECX
-                      "8932"              # MOV dword ptr [EDX],ESI
-                      "8b08"              # MOV ECX,[EAX]
-                      "8b5004"            # MOV EDX,[EAX+0x4]
-                      "895104"            # MOV dword ptr [ECX+0x4],EDX
-                      "c70000000000"      # MOV dword ptr [EAX],0x0
-                      "c7400400000000"    # MOV dword ptr [EAX+0x4],0x0
-                      "5e"                # POP ESI
-                      "c3")               # RET
+# The body bytes of the local executable: their length, and their sha256.
+STOCK_LEN = 0x60F2FC - FUNC
+STOCK_SHA256 = "e5dc333a774c66905caa33a4e2d2604c7be274b741905df03c80b7ae735b52ee"
 MASK = 0xFFFFFFFF
 HIGH = 0x80000000
 CALL_LIMIT = 1000
@@ -322,9 +302,10 @@ class Rig:
     def __init__(self, exe):
         self.machine = emu.Emu(exe)
         machine = self.machine
-        if bytes(machine.read(FUNC, len(STOCK))) != STOCK:
-            raise SystemExit(f"FUN_{FUNC:08x} does not carry the {len(STOCK)} body "
-                             f"bytes the oracle rebuilds")
+        body = bytes(machine.read(FUNC, STOCK_LEN))
+        if hashlib.sha256(body).hexdigest() != STOCK_SHA256:
+            raise SystemExit(f"FUN_{FUNC:08x} does not carry the {STOCK_LEN} body "
+                             f"bytes the oracle expects")
         self.calls = []
         self.helper_answer = 0
         machine.hook(HELPER, self.on_helper, 0)

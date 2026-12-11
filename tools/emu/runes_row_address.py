@@ -68,27 +68,9 @@ REPORT_FILE = 0x6CC837                        # the empty file name
 REPORT_RETURN = 0x639D97                      # the address the diagnostic returns to
 EXIT_RETURN = 0x639DA1                        # the address the fatal exit returns to
 SHA256 = "631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf"
-STOCK = bytes.fromhex("55"                # PUSH EBP
-                      "8bec"              # MOV EBP,ESP
-                      "8b4508"            # MOV EAX,[EBP+0x8]
-                      "85c0"              # TEST EAX,EAX
-                      "7e18"              # JLE 0x639d82
-                      "3b0598ca9600"      # CMP EAX,[0x96ca98]
-                      "7d10"              # JGE 0x639d82
-                      "8d04c0"            # LEA EAX,[EAX+EAX*0x8]
-                      "c1e005"            # SHL EAX,0x5
-                      "03059cca9600"      # ADD EAX,[0x96ca9c]
-                      "5d"                # POP EBP
-                      "c20400"            # RET 0x4
-                      "6872090000"        # PUSH 0x972
-                      "e804e3dcff"        # CALL FUN_00408090
-                      "50"                # PUSH EAX
-                      "6837c86c00"        # PUSH 0x6cc837
-                      "e8c9ecdcff"        # CALL FUN_00408a60
-                      "83c40c"            # ADD ESP,0xc
-                      "6aff"              # PUSH -0x1
-                      "e868800400")       # CALL FUN_00681e09
-assert len(STOCK) == 0x639DA1 - FUNC, f"STOCK is {len(STOCK)} bytes"
+# The body bytes of the local executable: their length, and their sha256.
+STOCK_LEN = 0x639DA1 - FUNC
+STOCK_SHA256 = "e5349145a83e5bf6f335a608392e0be199e2a3ee888ec0ccc60b5b1c9e345edb"
 MASK = 0xFFFFFFFF
 CALL_LIMIT = 20000
 STACK_WINDOW = 0x20
@@ -307,9 +289,10 @@ class Rig:
     def __init__(self, exe):
         self.machine = emu.Emu(exe)
         machine = self.machine
-        if bytes(machine.read(FUNC, len(STOCK))) != STOCK:
-            raise SystemExit(f"FUN_{FUNC:08x} does not carry the {len(STOCK)} body "
-                             f"bytes the oracle rebuilds")
+        body = bytes(machine.read(FUNC, STOCK_LEN))
+        if hashlib.sha256(body).hexdigest() != STOCK_SHA256:
+            raise SystemExit(f"FUN_{FUNC:08x} does not carry the {STOCK_LEN} body "
+                             f"bytes the oracle expects")
         self.calls = []
         self.exit_esp = 0
         machine.hook(ADDRESS_CALL, self.on_address, 0)

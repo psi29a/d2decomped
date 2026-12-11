@@ -87,40 +87,9 @@ ARRAY_SIZE = 0x20
 GUARD = emu.HEAP + 0x40000                   # a buffer the entry must not touch
 GUARD_SIZE = 0x20
 SHA256 = "631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf"
-STOCK = bytes.fromhex("55"              # PUSH EBP
-                      "8bec"            # MOV EBP,ESP
-                      "56"              # PUSH ESI
-                      "8b7508"          # MOV ESI,[EBP+0x8]
-                      "57"              # PUSH EDI
-                      "8bf9"            # MOV EDI,ECX
-                      "037704"          # ADD ESI,[EDI+0x4]
-                      "3b37"            # CMP ESI,[EDI]
-                      "762f"            # JBE 0x60fb10
-                      "837d0c00"        # CMP dword ptr [EBP+0xc],0x0
-                      "7421"            # JZ 0x60fb08
-                      "8b4f0c"          # MOV ECX,[EDI+0xc]
-                      "85c9"            # TEST ECX,ECX
-                      "750a"            # JNZ 0x60faf8
-                      "56"              # PUSH ESI
-                      "8bcf"            # MOV ECX,EDI
-                      "e80ae8ffff"      # CALL FUN_0060e300
-                      "8bc8"            # MOV ECX,EAX
-                      "33d2"            # XOR EDX,EDX
-                      "8bc6"            # MOV EAX,ESI
-                      "f7f1"            # DIV ECX
-                      "85d2"            # TEST EDX,EDX
-                      "7406"            # JZ 0x60fb08
-                      "2bca"            # SUB ECX,EDX
-                      "03ce"            # ADD ECX,ESI
-                      "8bf1"            # MOV ESI,ECX
-                      "56"              # PUSH ESI
-                      "8bcf"            # MOV ECX,EDI
-                      "e810fcffff"      # CALL FUN_0060f720
-                      "5f"              # POP EDI
-                      "5e"              # POP ESI
-                      "5d"              # POP EBP
-                      "c20800")         # RET 0x8
-assert len(STOCK) == 0x60FB16 - FUNC, f"STOCK is {len(STOCK)} bytes"
+# The body bytes of the local executable: their length, and their sha256.
+STOCK_LEN = 0x60FB16 - FUNC
+STOCK_SHA256 = "666b2613730d3a1a64c58c8c5dc340822c3fcd1fc8579d6c998f1a6cf11547e3"
 MASK = 0xFFFFFFFF
 CALL_LIMIT = 20000
 STACK_WINDOW = 0x20
@@ -341,9 +310,10 @@ class Rig:
     def __init__(self, exe):
         self.machine = emu.Emu(exe)
         machine = self.machine
-        if bytes(machine.read(FUNC, len(STOCK))) != STOCK:
-            raise SystemExit(f"FUN_{FUNC:08x} does not carry the {len(STOCK)} body "
-                             f"bytes the oracle rebuilds")
+        body = bytes(machine.read(FUNC, STOCK_LEN))
+        if hashlib.sha256(body).hexdigest() != STOCK_SHA256:
+            raise SystemExit(f"FUN_{FUNC:08x} does not carry the {STOCK_LEN} body "
+                             f"bytes the oracle expects")
         self.calls = []
         machine.hook(GROW_STEP, self.on_grow_step, 1)
         machine.hook(RESIZE, self.on_resize, 1)
