@@ -375,9 +375,12 @@ auto ClientSession::draw_view(std::vector<std::uint8_t>& framebuffer, std::vecto
         float rate = pmode >= 0 && pmode != kModeDD ? view.prate : 1.f;
         // A walk, run or town walk plays at the walk's rate, not AnimData's (FUN_00623f50; the mode's
         // AnimData record, `composite`, as FUN_00620f00 keeps it at unit +0x50, its speed +0xc).
-        if (pmode < 0 && !view.ghost && (mode == kModeWL || mode == kModeRN || mode == kModeTW))
-            if (const auto& walk_anim = scene->composite(cls, mode, view.gfx); walk_anim.speed || walk_anim.cof_speed)
+        // A disguise's walk is its monster's record (Scene::disguise_anim).
+        if (pmode < 0 && !view.ghost && (mode == kModeWL || mode == kModeRN || mode == kModeTW)) {
+            const auto* shown = scene->disguise_anim(look_states, mode);
+            if (const auto& walk_anim = shown ? *shown : scene->composite(cls, mode, view.gfx); walk_anim.speed || walk_anim.cof_speed)
                 rate = float(d2d::rules::moving_anim_rate(mode == kModeRN, view.walk_percent)) / float(walk_anim.speed ? walk_anim.speed : walk_anim.cof_speed);
+        }
         // A stand plays at stat 69's % (FUN_00623f50's last branch): Fanaticism's quicker, a chill's slower.
         if (pmode < 0 && !view.ghost && (mode == kModeNU || mode == kModeTN)) rate = float(view.stance_rate) / 100.f;
         if (!view.seq.empty() && (attack_mode(pmode) || pmode == kModeSC)) { std::tie(mode, mode_ms) = view_seq(*scene, int(cls), view, frame_ms); rate = 1.f; }   // an SQ skill's frame
@@ -394,6 +397,7 @@ auto ClientSession::draw_view(std::vector<std::uint8_t>& framebuffer, std::vecto
             else mode_ms = frame_ms - std::uint32_t(frame) * per_frame - per_frame / 2;
             rate = 1.f;
         }
+        player_look.anim = scene->disguise_anim(look_states, mode);   // a Druid's wolf or bear (FUN_00645270), else null: its class's own
         const auto light = frame_light(*scene, view, cam_x, cam_y, client_effects, event_ambient(), extra, &player_look, frame_ms, &hero_at,
                                        light_quality.frame(game_menu.value[3][2], wall_ms));   // LightQuality, the video menu's third row
         // A pad in the field shows no cursor. The highlight is the same PadPick the

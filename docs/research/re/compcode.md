@@ -191,7 +191,14 @@ KB xx RN → 0 1 2 4 7 8 9 10 13 14 15 16 17 19 18 3.
 d2d: `rules::disguise_look` / `disguise_monster_mode` /
 `disguise_player_mode` (components/rules/monsters/disguise.hpp), checked by
 `tools/emu/disguise_look.py` (both bodies native, every instruction
-reached).
+reached). `GameData::disguise_of` asks it for a player's held states
+(`GameData::disguise_rows`, `Npc::modes` now all 16 bits;
+tests/game/test_disguise_body.cpp on the game's tables), and
+`Scene::disguise_anim` draws the hero and the other players in a gfxtype
+1 state as that monster. Not done: the disguised player's mode lengths and rates
+still come from its class's AnimData (game.exe's come through the same
+look), and a monster in a gfxtype 2 state (a Shadow) still draws as its own
+MonStats graphic.
 
 ## The look from what's worn
 

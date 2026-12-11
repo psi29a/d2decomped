@@ -12,6 +12,7 @@
 #include "spawning.hpp"
 
 #include <compcode.hpp>
+#include <disguise.hpp>
 #include <drlg.hpp>
 #include <dt1.hpp>
 #include <level_ids.hpp>
@@ -69,6 +70,38 @@ GameData::GameData()
 // Moved, the references bind to the same heap objects the pointers hand over.
 GameData::GameData(GameData&&) noexcept = default;
 GameData::~GameData() = default;
+
+// FUN_00645270 as the draw asks it (FUN_0064fa00 -> FUN_0064f5b0) for a
+// player: the disguise list, each entry held when the player has that
+// state. Its +0xc8 bit 3 is "any held": FUN_00625a70 sets it as one goes
+// on and clears it when none is left (FUN_0063a7b0(unit, 0x10)). A player
+// of gfxtype 1 shows as that MonStats class in the mode FUN_00645190 gives.
+// ponytail: the look only. game.exe's disguised player also takes the
+// monster's AnimData for its modes' lengths and rates (FUN_00621190's
+// lookups go through the same look): d2d's hero still runs the class's
+// own, so a wolf's swing lasts a Druid's.
+auto GameData::disguise_of(std::span<const std::string_view> held, int mode) const -> std::optional<Disguise> {
+    std::vector<d2d::rules::DisguiseState> list;
+    list.reserve(disguise_rows.size());
+    bool flagged = false;
+    for (const int row : disguise_rows) {
+        auto& entry = list.emplace_back();
+        if (row < 0 || std::size_t(row) >= state_names.size()) continue;
+        const auto& name = state_names[std::size_t(row)];
+        entry.held = std::ranges::contains(held, std::string_view(name));
+        if (const auto info = states.find(name); info != states.end()) std::tie(entry.gfx_type, entry.gfx_class) = std::tuple{ info->second.gfx_type, info->second.gfx_class };
+        flagged = flagged || entry.held;
+    }
+    if (!flagged) return std::nullopt;
+    std::vector<std::optional<std::uint32_t>> class_modes;
+    class_modes.reserve(mon_npc.size());
+    for (const auto& npc : mon_npc) class_modes.emplace_back(npc.modes);
+    const auto look = d2d::rules::disguise_look({ 0, -1, mode }, flagged, list, class_modes);
+    if (look.type != 1 || look.cls < 0 || std::size_t(look.cls) >= mon_npc.size() || mon_npc[std::size_t(look.cls)].code.empty()
+        || look.mode < 0 || std::size_t(look.mode) >= kMonsterModes.size())
+        return std::nullopt;
+    return Disguise{ std::size_t(look.cls), kMonsterModes[std::size_t(look.mode)] };
+}
 
 int level_act(const Level* level) { return level ? d2d::rules::level_ids::act_of(level->id) : 0; }
 
@@ -218,7 +251,9 @@ Npc monster_npc(const GameData& game_data, const d2d::txt::Table& monstats, cons
     const auto ai_name = monstats.get(row, "AI");
     npc.town_ai = ai_name == "Npc" ? TownAi::npc : ai_name == "Towner" ? TownAi::towner : ai_name == "Vendor" ? TownAi::vendor : ai_name == "JarJar" ? TownAi::jarjar
                 : ai_name == "Navi" ? TownAi::navi : TownAi::none;
-    npc.modes = (ms2.get(row2, "mWL") == "1" ? 1u << 2 : 0u) | (ms2.get(row2, "mS1") == "1" ? 1u << 8 : 0u) | (ms2.get(row2, "mS2") == "1" ? 1u << 9 : 0u);
+    // MonStats2 +0xf0: mDT..mRN as bits 0..15, a mode's MonMode index (the loader's descriptors, 0x657a09..0x657a55).
+    for (std::size_t mode = 0; mode < kMonsterModes.size(); ++mode)
+        if (ms2.get(row2, "m" + std::string(kMonsterModes[mode])) == "1") npc.modes |= 1U << mode;
     // Hover name: MonStats' string key, only for units MonStats2 marks
     // selectable (isSel) — not the chicken or the camp's guard rogues,
     // whose name key "Dummy" reads "an evil force".

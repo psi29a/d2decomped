@@ -191,7 +191,8 @@ void render_ingame(std::vector<std::uint8_t>& framebuffer,
         std::vector<Unit> units;
         units.reserve(level.npcs.size() + 1);
         if (player_visible && class_idx >= 0 && class_idx < 7)
-            units.push_back({ cam_x + player_offset.first, cam_y + player_offset.second, &scene.composite(kUiToSaveClass[class_idx], player_mode, gfx),
+            units.push_back({ cam_x + player_offset.first, cam_y + player_offset.second,
+                              player_look && player_look->anim ? player_look->anim : &scene.composite(kUiToSaveClass[class_idx], player_mode, gfx),   // a disguise's body (Scene::disguise_anim)
                               player_dir, nullptr, player_mode_ms });
         if (!units.empty()) {
             units.back().rate = player_rate;

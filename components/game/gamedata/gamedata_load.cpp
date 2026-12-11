@@ -1014,6 +1014,8 @@ void load_tables(GameData& game_data, const d2d::mpq::Stack& mpqs) {
             state.item_type = std::string(states_table.get(row, "itemtype"));
             const std::string trans(states_table.get(row, "itemtrans"));
             for (std::size_t colour = 0; colour < game_data.item_colours.codes.size(); ++colour) if (!trans.empty() && game_data.item_colours.codes[colour] == trans) state.item_colour = int(colour);
+            // FUN_00618100 builds the list with FUN_00611dc0: each row whose flags (+0x10) have bit 16, disguise (its descriptor at 0x6183d5).
+            if (states_table.get(row, "disguise") == "1") game_data.disguise_rows.push_back(int(row));
             game_data.state_names.emplace_back(states_table.get(row, "state"));
             game_data.states.emplace(std::string(states_table.get(row, "state")), std::move(state));
         }
