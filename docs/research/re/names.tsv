@@ -1428,6 +1428,7 @@ address	name	evidence
 00507af0	account_list_destroy	D2WinAccountList.cpp: asserts type 0xc (line 0x50); FUN_00507850, then FUN_004f9310 (frontier-ring.md)
 00507d70	type_10_float_set	Asserts type 0xa (line 0x3a) on the control the first stack word names; the second stack word, a float, is stored at +0x40 and the entry returns 1; another kind runs FUN_00408090, FUN_00408a60(&DAT_006cc837, 0x507d82, 0x3a) then FUN_00681e09(-1) (tools/emu/type_10_float_set.py)
 00507db0	control_destroy_507db0	FUN_004f9310(ECX) (frontier-ring.md)
+00507dc0	kind10_draw_red_rect	Kind 10 draw method: red (0xff,0,0) nearest-palette rect in mode 5; left +0xc, top +0x10, width trunc(+0x14 x +0x40), height +0x18 (kind10_draw_red_rect.py)
 00507ee0	control_destroy_507ee0	FUN_004f9310(ECX) (frontier-ring.md)
 00507ef0	scrollbar_range	Fastcall kind 5: +0x48. Only caller FUN_004fc9b0 (src-frontier.md)
 00507f20	scrollbar_set_range	Kind 5: +0x48 = the value (negative as 0); 1 (src-frontier.md)

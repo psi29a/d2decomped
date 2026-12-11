@@ -155,6 +155,7 @@ music").
 
 | Address | Name | Reading | d2d |
 |---|---|---|---|
+| `FUN_00507dc0` | `kind10_draw_red_rect` | Kind 10 draw method: red (0xff,0,0) nearest-palette rect in draw mode 5; left `+0xc`, top `+0x10`, width trunc(`+0x14` x `+0x40`), height `+0x18`; answers 1, or 0 on the flags refusal | not compared |
 | `FUN_00507ef0` | `scrollbar_range` | Fastcall kind 5: `+0x48`. Only caller `FUN_004fc9b0` | not compared |
 | `FUN_00507f20` | `scrollbar_set_range` | Kind 5: `+0x48` = the value (negative as 0); 1 | not compared |
 | `FUN_00507f60` | `scrollbar_set_pos` | Kind 5: `+0x4c` = the value, at most the range; 1 | not compared |
