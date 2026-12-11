@@ -46,7 +46,7 @@ take. Any future port should not reproduce the copy branch as if it worked.
 ## FREE: FUN_0060ce00
 
 `ECX` the 0x80-bucket table `FUN_0060cdb0` builds, nothing answered. For each
-bucket: every node of its `+0xc` chain (next at `+4`), then the node itself,
+bucket: each node of its `+0xc` chain (next at `+4`), then the node itself,
 then the sibling at `+0x10` — read before the frees — and the bucket cleared;
 the table is freed last. The 0x80 buckets are visited whatever the table holds,
 and the `+0xc` write lands in memory the allocator already took back, so a port
