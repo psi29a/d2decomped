@@ -215,14 +215,14 @@ row down, its absence from the last row up.
 
 A row is, in order:
 
-- a run of zeros as one byte `0x80 | count` (`FUN_0060d280`), and nothing at
-  all when the row's first byte is not zero;
+- a run of zeros as one byte `0x80 | count` (`FUN_0060d280`), and nothing when
+  the row's first byte is not zero;
 - the literal run as its count and then the bytes (`FUN_0060d3a0` with byte 0);
 - `0x80` at the row's end.
 
 The two scans take `0x7f` as their cap, but a row is `pitch` bytes and the
 callers pass `0x20`, so no run can reach the cap: the `0x80 | 0x7f` byte, the
-second flag of the zero scan and the "run of 0x7f" branch are all dead there.
+second flag of the zero scan and the "run of 0x7f" branch are dead there.
 A row whose literals are followed by zeros is closed by the next pass's zero
 scan, not by the literal scan's own flag. Callers: `FUN_00606b50` and
 `FUN_00608ee0`, kind 0's entries in the tables above ("The cel file").
@@ -247,7 +247,7 @@ byte after them, so the zeros that follow are counted by the next zero scan.
 ## The pixel decoders `FUN_0060d6f0` and `FUN_0060d5b0`
 
 Both turn three bytes a pixel into one byte each: a pixel equal to the key's
-three bytes becomes 0, every other is handed to a callback as three `dword`
+three bytes becomes 0, any other is handed to a callback as three `dword`
 arguments and the callback's low byte is stored. A zero answer is fatal (line
 0xe4). The callback is a `ret 0xc` callee — neither call site adjusts the
 stack — and the body pushes the pixel's first byte in `EAX` without masking it,
@@ -260,7 +260,7 @@ descriptor, EDX the source, the key and the callback on the stack) copies the
 source's four dwords, divides the source's `+0xa` size word by three — zero is
 fatal on line 0x8e, `0x10000` on 0x8f — and stores the bytes in a block of its
 own, with bit 0 of the flags set. The `AND` that clears bit 0 before the `OR`
-that sets it never shows.
+that sets it does not show.
 
 `FUN_0060da80` runs the first into `Src/SubTile.cpp`'s encoders; `subtile.md`
 has that half.

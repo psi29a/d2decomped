@@ -55,9 +55,8 @@ row the isometric window stops at — and writes each as
   with byte 0);
 - `0x00 0x00` at the row's end.
 
-With 0x20-byte rows neither cap can bind: a zero run never reaches 0x7f, so the
-single-byte branch and the second flag of the zero scan never decide anything
-here. The bytes are then copied into a block of their own (`0x10000` is fatal,
+With 0x20-byte rows neither cap binds: a zero run cannot reach 0x7f, so the
+single-byte branch and the second flag of the zero scan decide nothing here. The bytes are then copied into a block of their own (`0x10000` is fatal,
 line 0x166), the descriptor gets bits 0 and 2 of its flags, the size in its
 `+0xa` word and the copy at `+0x10`, and the scratch is freed.
 
@@ -67,12 +66,12 @@ line 0x166), the descriptor gets bits 0 and 2 of its flags, the size in its
 `[EBP+8]` the key, `RET 4`. Decodes the source with `FUN_0060d6f0` (three bytes
 a pixel, the key's pixel to 0), then decides on the decoded 0x200 bytes:
 
-- all zero: the destination's `+0x8` word, `+0xa` word and `+0x10` pointer are
+- a block of zeros: the destination's `+0x8` word, `+0xa` word and `+0x10` pointer are
   cleared and nothing is packed;
 - a zero in the window: `FUN_0060d840`'s run-length form;
 - no zero in the window: `FUN_0060d9c0`'s grid form.
 
-The decoded block is freed in every path. The all-zero scan reads 0x200 bytes
+The decoded block is freed on each path. The all-zero scan reads 0x200 bytes
 whatever the block holds, so a source under 0x600 bytes makes the body read
 past its own allocation: the oracle keeps to 0x600 and above and says so.
 
