@@ -75,6 +75,7 @@ FUNC = 0x60FD50
 NAME = "ignorelist_text_test"
 FIND = 0x60F8B0                           # ignorelist_find, thiscall RET 4
 SLOT = emu.STUB + 0xF000                  # the fake vtable slot 8
+SLOT_TWO = emu.STUB + 0xF010              # the second vtable's slot 8
 VTABLE = emu.HEAP + 0x40000               # the vtable OBJECT names
 VTABLE_TWO = emu.HEAP + 0x41000           # the vtable OBJECT_TWO names
 OBJECT = emu.HEAP + 0x50000               # the object ECX names
@@ -161,6 +162,22 @@ TEXTS = {TEXT: b"ab\x00" + b"\x00" * 0x1C,
          EMPTY: b"\x00" * 0x20}
 
 
+def text_byte(text_at, index):
+    """The byte at index in the text the rig seeded, 0 past its end."""
+    block = TEXTS.get(text_at, b"")
+    return block[index] if index < len(block) else 0
+
+
+def vtable_of(object_at):
+    """The vtable the object's first dword names."""
+    return VTABLE_TWO if object_at == OBJECT_TWO else VTABLE
+
+
+def slot_of(vtable):
+    """The slot 8 target inside a vtable."""
+    return SLOT_TWO if vtable == VTABLE_TWO else SLOT
+
+
 def fixed_cases():
     """Six shapes: a hit, a null text, an empty text, a slot 8 that says no, a
     miss and a second object with a second text."""
@@ -189,18 +206,18 @@ def model(case, mutation=None):
     registers = dict(incoming)
     registers.update(entry_registers(object_at, text_at))
 
-    vtable = VTABLE_TWO if object_at == OBJECT_TWO else VTABLE
+    vtable = vtable_of(object_at)
     if mutation == "vtable_is_the_object":
         vtable = object_at
 
     null_text = text_at == 0
     if mutation == "text_test_inverted":
         null_text = not null_text
-    empty = text_at == EMPTY
+    empty = text_byte(text_at, 0) == 0
     if mutation == "empty_test_inverted":
         empty = not empty
     if mutation == "empty_test_reads_plus_1":
-        empty = text_at == TEXT_TWO
+        empty = text_byte(text_at, 1) == 0
 
     ran_slot = not (null_text or empty)
     if mutation == "slot_call_skipped":
@@ -214,7 +231,8 @@ def model(case, mutation=None):
 
     calls = []
     if ran_slot:
-        calls.append(("slot", (object_at, vtable)))
+        calls.append(("slot_two" if vtable == VTABLE_TWO else "slot",
+                      (object_at, vtable)))
     if ran_find:
         self_at = object_at + 4
         if mutation == "find_object_is_not_plus_4":
@@ -241,7 +259,9 @@ def model(case, mutation=None):
             answer = text_at
     registers["eax"] = answer
 
-    slot_at = SLOT + 4 if mutation == "slot_is_not_plus_0x20" else SLOT
+    slot_at = slot_of(vtable_of(object_at))
+    if mutation == "slot_is_not_plus_0x20":
+        slot_at += 4
     registers["edx"] = slot_at if ran_slot else incoming["edx"]
     if mutation == "edx_keeps_the_incoming":
         registers["edx"] = incoming["edx"]
@@ -298,7 +318,7 @@ def model(case, mutation=None):
         object_buf = dword(0) + pattern(OBJECT_SIZE - 4, seed)
 
     vtable_buf = bytearray(pattern(VTABLE_SIZE, seed))
-    vtable_buf[0x20:0x24] = dword(SLOT)
+    vtable_buf[0x20:0x24] = dword(slot_of(vtable_of(object_at)))
     if mutation == "vtable_written":
         vtable_buf[0x20:0x24] = dword(0)
 
@@ -358,13 +378,21 @@ class Rig:
         self.slot_answer = 0
         self.find_answer = 0
         machine.slots[SLOT] = ("slot8", self.on_slot)
+        machine.slots[SLOT_TWO] = ("slot8_two", self.on_slot_two)
         machine.hook(FIND, self.on_find, 1)
 
     def on_slot(self, current):
-        """The vtable slot 8 method: the object it was entered with and the
-        vtable the entry read."""
+        """The first vtable's slot 8 method."""
+        return self._slot(current, "slot")
+
+    def on_slot_two(self, current):
+        """The second vtable's slot 8 method."""
+        return self._slot(current, "slot_two")
+
+    def _slot(self, current, label):
+        """The object the slot was entered with and the vtable the entry read."""
         object_at = current.mu.reg_read(UC_X86_REG_ECX)
-        self.calls.append(("slot", (object_at, current.r32(object_at))))
+        self.calls.append((label, (object_at, current.r32(object_at))))
         return (self.slot_answer, 0)
 
     def on_find(self, current):
@@ -380,12 +408,11 @@ class Rig:
         (object_at, text_at, seed, slot_answer, find_answer) = case
         registers = dict(incoming_of(seed))
         registers.update(entry_registers(object_at, text_at))
-        for at in (OBJECT, OBJECT_TWO):
-            mu.mem_write(at, dword(VTABLE) + pattern(OBJECT_SIZE - 4, seed))
-        mu.mem_write(OBJECT_TWO, dword(VTABLE_TWO) + pattern(OBJECT_SIZE - 4, seed))
-        for at in (VTABLE, VTABLE_TWO):
+        for at, vtable in ((OBJECT, VTABLE), (OBJECT_TWO, VTABLE_TWO)):
+            mu.mem_write(at, dword(vtable) + pattern(OBJECT_SIZE - 4, seed))
+        for at, slot in ((VTABLE, SLOT), (VTABLE_TWO, SLOT_TWO)):
             block = bytearray(pattern(VTABLE_SIZE, seed))
-            block[0x20:0x24] = dword(SLOT)
+            block[0x20:0x24] = dword(slot)
             mu.mem_write(at, bytes(block))
         for at, block in TEXTS.items():
             mu.mem_write(at, block)
@@ -407,7 +434,8 @@ class Rig:
                 "above": bytes(mu.mem_read(ENTRY_ESP, STACK_WINDOW)),
                 "guard": bytes(mu.mem_read(GUARD, GUARD_SIZE)),
                 "object": bytes(mu.mem_read(object_at, OBJECT_SIZE)),
-                "vtable": bytes(mu.mem_read(VTABLE, VTABLE_SIZE))}
+                "vtable": bytes(mu.mem_read(vtable_of(object_at),
+                                             VTABLE_SIZE))}
 
 
 def check(exe, seed, count, mutation=None):
@@ -449,8 +477,9 @@ def main():
     message = check(exe, options.seed, options.count)
     if message:
         raise SystemExit(f"FAIL {message}")
-    print(f"ok: {options.count} cases for FUN_{FUNC:08x} {NAME} "
-          f"({len(fixed_cases())} of them fixed)")
+    fixed = len(fixed_cases())
+    print(f"ok: {max(options.count, fixed)} cases for FUN_{FUNC:08x} {NAME} "
+          f"({fixed} of them fixed)")
     if options.mutation_check:
         for name in MUTATIONS:
             message = check(exe, options.seed, options.count, name)
