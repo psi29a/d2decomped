@@ -270,6 +270,10 @@ struct Scene : GameData {
     mutable std::map<std::string, PlayerAnim> npc_anims;   // by root/code/mode/components
     const PlayerAnim& npc_anim(const Npc& npc, std::string_view mode) const;
     const PlayerAnim& composite(int d2s_class, int mode, const Appearance& gfx) const;
+    // A player holding a disguise state with a monster's look (a Druid's
+    // wolf or bear): that monster's animation for player mode `mode`; null
+    // with no such state (GameData::disguise_of).
+    const PlayerAnim* disguise_anim(std::span<const std::string_view> held, int mode) const;
     // D2D_ANIM_LOG=<file>: each animation's first draw ("chars AMA1HTH",
     // "monsters FANUHTH", "missiles firebolt", ...) is appended to it, for
     // tools/anim_coverage.py. Nothing is written when it isn't set.

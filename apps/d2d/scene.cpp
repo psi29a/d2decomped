@@ -13,6 +13,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <span>
 #include <string>
 #include <string_view>
 #include <tuple>
@@ -56,6 +57,15 @@ const Scene::PlayerAnim& Scene::npc_anim(const Npc& npc, std::string_view mode) 
         found->second.kind = npc.root;
     }
     return found->second;
+}
+
+// GameData::disguise_of's monster in its mode; a COF that doesn't load
+// leaves the class's own body.
+const Scene::PlayerAnim* Scene::disguise_anim(std::span<const std::string_view> held, int mode) const {
+    const auto shown = disguise_of(held, mode);
+    if (!shown) return nullptr;
+    const auto& anim = npc_anim(mon_npc[shown->row], shown->mode);
+    return anim.cof.layer_defs().empty() ? nullptr : &anim;
 }
 
 const d2d::dc6::Sprite* Scene::flippy(const std::string& code) const {

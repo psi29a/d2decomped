@@ -151,6 +151,12 @@ struct GameData {
     };
     std::unordered_map<std::string, StateInfo> states;
     std::vector<std::string> state_names;              // States.txt's names by row (a host's 0xa8 / 0xa9 state ids)
+    std::vector<int> disguise_rows;                    // States.txt rows with disguise set, in row order (data tables +0x17c: FUN_00645270's list)
+    // A player holding `held` (States.txt names) in player mode `mode`: the
+    // MonStats row (mon_npc) and MonMode token it shows as when a disguise
+    // state gives it a monster's look (the wolf, the bear); nullopt when none does.
+    struct Disguise { std::size_t row = 0; std::string_view mode; };
+    [[nodiscard]] std::optional<Disguise> disguise_of(std::span<const std::string_view> held, int mode) const;
     std::vector<std::uint8_t> colour_shifts;           // ACT1 PL2 +0x53500: 111 x 256
     // Items\Palette\<transform>.dat by Transform 1..8: 21 colours x 256.
     std::array<std::vector<std::uint8_t>, 9> colormaps;   // item code -> its layer, graphic, armour tiers

@@ -34,6 +34,7 @@ add_library(rules STATIC
     items/shop_action.cpp
     items/stack_qol.cpp
     items/tome_count.cpp
+    monsters/disguise.cpp
     monsters/mon_equip.cpp
     monsters/monsters.cpp
     monsters/uniques.cpp

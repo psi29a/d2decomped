@@ -275,7 +275,8 @@ void view_units(const Scene& scene, const View& view, float camera_x, float came
         const auto& other = view.others[i];
         if (!in_view(other.unit.x, other.unit.y)) continue;
         const int mode = other.mode >= 0 ? other.mode : other.running ? kModeRN : other.unit.walking ? (in_town ? kModeTW : kModeWL) : (in_town ? kModeTN : kModeNU);
-        out.push_back({ other.unit.x, other.unit.y, &scene.composite(other.cls, mode, other.gfx), other.unit.dir, &other.name, other.unit.mode_ms, -4000 - int(i) });
+        const auto* disguised = scene.disguise_anim(other.states, mode);   // a Druid's wolf or bear (FUN_00645270)
+        out.push_back({ other.unit.x, other.unit.y, disguised ? disguised : &scene.composite(other.cls, mode, other.gfx), other.unit.dir, &other.name, other.unit.mode_ms, -4000 - int(i) });
         out.back().id = other.id;
         out.back().overlay_class = 1;                 // FUN_006223a0: a player's Height2
         // A walk, run or town walk plays at their walk's rate, as our own (FUN_00623f50).
