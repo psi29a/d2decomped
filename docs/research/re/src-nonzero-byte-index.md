@@ -69,9 +69,10 @@ The case picks two buffers, one as the destination and one as the list, and
 clears up to nine of the 256 source indices. The observables of a case are the
 seven registers, `ESP`, the 0x20 bytes below and at the entry `ESP` (which hold
 the saved `EBP`, `EBX` and `ESI` and the pushed stack word), the destination,
-the list, the source and a guard buffer. The six fixed cases walk a source with
+the list, the source and a guard buffer. The fixed cases walk a source with
 no hole, one with no nonzero byte, the first and the last index, a middle run of
-holes and a hole pattern that leaves 128 bytes set; the 30 mutants cover the
+holes and a hole pattern that leaves 128 bytes set; the mutants cover the
 pass count, the zero test, the two stores, the count, the two `+0x100` dwords,
 the source base, the seven registers, the three saved registers, the `RET 0x4`
-and the three buffers that must stay put.
+and the three buffers that must stay put. The two commands above print the case
+and mutation totals.
