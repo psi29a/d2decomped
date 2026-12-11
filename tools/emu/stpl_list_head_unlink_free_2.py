@@ -81,9 +81,7 @@ import random
 from pathlib import Path
 
 import unicorn.x86_const as unicorn_const
-from unicorn.x86_const import (UC_X86_REG_EAX, UC_X86_REG_EBX, UC_X86_REG_EBP,
-                               UC_X86_REG_ECX, UC_X86_REG_EDX, UC_X86_REG_EDI,
-                               UC_X86_REG_EIP, UC_X86_REG_ESI, UC_X86_REG_ESP)
+from unicorn.x86_const import (UC_X86_REG_ECX, UC_X86_REG_EIP, UC_X86_REG_ESP)
 
 import emu
 

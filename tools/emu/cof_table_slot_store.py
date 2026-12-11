@@ -242,8 +242,8 @@ def below_of(case, mutation):
 def frame_of(case, mutation):
     """The 0x10 frame bytes: the two slots the COF name fills, the unused word
     and the cookie."""
-    (seed, _, _, _) = case
     answers = answers_of(case)
+    (seed, _, _, _) = case
     out = bytearray(pattern(FRAME_SIZE, seed))
     if mutation != "wclass_word_missing":
         out[FRAME_WCLASS:FRAME_WCLASS + 4] = dword(answers["wclass"])
@@ -274,8 +274,8 @@ def slot_of(case, mutation):
 def model(case, mutation=None):
     """What the entry should leave."""
     (_, _, _, _) = case
-    incoming = incoming_of(case)
     answers = answers_of(case)
+    incoming = incoming_of(case)
     arguments = arguments_of(case)
     registers = dict(incoming)
     registers["eax"] = answers["check"]          # the cookie check stub's answer
@@ -310,7 +310,6 @@ def calls_of(case, mutation):
     """The COF name and then the lookup."""
     (_, _, inv, second) = case
     arguments = arguments_of(case)
-    answers = answers_of(case)
     calls = []
     if mutation != "cof_call_missing":
         words = [arguments["unit"], OUT_ADDR, WCLASS_ADDR, 0, 1, inv, 0xFFFFFFFF]

@@ -21,16 +21,10 @@ Re-check with `tools/ghidra/fn.py <address>`. The **d2d** column is as in
 ## Re-check it
 
 ```sh
-<<<<<<< HEAD
-cd tools/emu
-.venv/bin/python cel_box_screen_overlap.py --exe /path/to/game.exe --count 300
-.venv/bin/python cel_box_screen_overlap.py --exe /path/to/game.exe --count 1 --mutation-check
-=======
 cd tools/emu && .venv/bin/python cel_box_screen_overlap.py --exe /path/to/game.exe --count 300
 cd tools/emu && .venv/bin/python cel_box_screen_overlap.py --exe /path/to/game.exe --count 1 --mutation-check
 cd tools/emu && .venv/bin/python cel_box_screen_overlap_2.py --exe /path/to/game.exe --count 300
 cd tools/emu && .venv/bin/python cel_box_screen_overlap_2.py --exe /path/to/game.exe --count 1 --mutation-check
->>>>>>> 785eb65a7 (src: FUN_006c8310 the cel box overlap test, second copy in the image)
 ```
 
 The oracle hooks the four getters with the one word their `RET 0x4` leaves and
