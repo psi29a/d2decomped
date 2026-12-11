@@ -1048,7 +1048,9 @@ auto Fight::missile_tick(std::uint32_t now_ms) -> void {
                 const auto client_calc = [&](const d2d::rules::Calc& calc_row) {
                     return d2d::rules::eval_calc(game_data->skills, calc_row, client_env, skill->id, missile.level);
                 };
-                if (auto shard = client_shard(*level, missile, client_calc(skill->calc[0]), client_calc(skill->calc[1]), age, now_ms))
+                const int radius = client_calc(skill->calc[0]);    // calc1 (+0x138) first, 0x4d3fce
+                const int every = client_calc(skill->calc[1]);     // then calc2 (+0x13c), 0x4d3fe6
+                if (auto shard = client_shard(*level, missile, radius, every, age, now_ms))
                     client_made.push_back(std::move(*shard));
             }
             if ((missile_info.srv_do == 10 || missile_info.srv_do == 25) && sub != game_data->missiles.end()) {
