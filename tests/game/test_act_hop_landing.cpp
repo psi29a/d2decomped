@@ -58,8 +58,8 @@ int main(int argc, char** argv) try {
     const char* patch = std::getenv("D2_PATCH_INSTALLER");
     std::vector<Expect> wanted;
     {
-        std::ifstream in(argv[1]);
-        for (std::string line; std::getline(in, line);) {
+        std::ifstream expect_file(argv[1]);
+        for (std::string line; std::getline(expect_file, line);) {
             std::istringstream words(line);
             std::string tag;
             Expect one{};
