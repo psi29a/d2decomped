@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""ClientFn 10 of the object dispatch table: FUN_004bdb00, the ten-second re-arm.
+"""ClientFn 10 of the object dispatch table: FUN_004bdb00, the three-second re-arm.
 
 Run: cd tools/emu && .venv/bin/python clientfn_rearm_3s.py --exe /path/to/game.exe --mutation-check
 (no shebang; the sha256 of the exe is checked)
@@ -9,31 +9,40 @@ Run: cd tools/emu && .venv/bin/python clientfn_rearm_3s.py --exe /path/to/game.e
 `FUN_004bdb00` (137 bytes, 0x4bdb00..0x4bdb88) is the ClientFn 10 entry of the
 19-slot table at `0x7277f0`.
 
-    004bda64  CALL dword ptr [0x006cc260]      ; timeGetTime
-    004bda6c  MOV EAX,[ESI + 0x10]             ; the state word
-    004bda6f  TEST EAX,EAX
-    004bda71  JNE 0x004bdaac
-    004bda73  CMP dword ptr [ESI + 0xd4],EDI
-    004bda79  JAE 0x004bdae4                   ; the stamp is still ahead
-    004bda7b  MOV EAX,[ESI + 0x14]
-    004bda7e  ADD EDI,0xbb8                    ; now + 3000 ms
-    004bda84  MOV dword ptr [ESI + 0xd4],EDI
-    004bda8a  MOVZX EDX,byte ptr [ECX + 0x12a]
-    004bda93  PUSH 0x1 / PUSH ESI
-    004bda96  MOV dword ptr [ESI + 0x44],EDX   ; the record's frame word
-    004bda99  CALL 0x00624690                  ; (object, 1)
-    004bdaa2  CALL 0x00470610                  ; (object, 0)
-    004bdaa8  MOV AL,0x1 / POP ESI / RET
-    004bdaac  CMP EAX,0x1 / JB 0x004bdae4
-    004bdab1  CMP dword ptr [ESI + 0xd4],EDI
-    004bdab7  JAE 0x004bdae4
-    004bdab9  PUSH 0x1d4c / LEA ECX,[ESI + 0x20] / MOV EDX,0x1194
-    004bdac6  CALL 0x004bc500                  ; a draw from the seed: [0x9c4, 0x1d4c)
-    004bdacd  ADD EAX,EDI
-    004bdad0  MOV dword ptr [ESI + 0xd4],EAX
-    004bdad6  CALL 0x00624690                  ; (object, 0)
-    004bdadf  CALL 0x00470610                  ; (object, 0)
-    004bdae4  MOV AL,0x1 / POP ESI / RET
+    004bdb00  PUSH ESI / PUSH EDI
+    004bdb02  MOV ESI,ECX
+    004bdb04  CALL dword ptr [0x006cc260]      ; timeGetTime
+    004bdb0a  MOV EDI,EAX
+    004bdb0c  MOV EAX,[ESI + 0x10]             ; the state word
+    004bdb0f  TEST EAX,EAX
+    004bdb11  JNE 0x004bdb4c                   ; a later state: the draw path
+    004bdb13  CMP dword ptr [ESI + 0xd4],EDI
+    004bdb19  JAE 0x004bdb84                   ; the stamp is still ahead
+    004bdb1b  MOV EAX,[ESI + 0x14]             ; the record holder
+    004bdb1e  ADD EDI,0xbb8                    ; now + 3000 ms
+    004bdb24  MOV dword ptr [ESI + 0xd4],EDI
+    004bdb2a  MOV ECX,[EAX]
+    004bdb2c  MOVZX EDX,byte ptr [ECX + 0x12a]
+    004bdb33  PUSH 0x1 / PUSH ESI
+    004bdb36  MOV dword ptr [ESI + 0x44],EDX   ; the record's frame byte
+    004bdb39  CALL 0x00624690                  ; (object, 1)
+    004bdb3e  XOR EDX,EDX / MOV ECX,ESI
+    004bdb42  CALL 0x00470610                  ; (object, 0)
+    004bdb47  POP EDI / MOV AL,0x1 / POP ESI
+    004bdb4b  RET
+    004bdb4c  CMP EAX,0x1 / JB 0x004bdb84      ; unsigned: below state 1
+    004bdb51  CMP dword ptr [ESI + 0xd4],EDI
+    004bdb57  JAE 0x004bdb84                   ; the stamp is still ahead
+    004bdb59  PUSH 0x1d4c / LEA ECX,[ESI + 0x20]
+    004bdb61  MOV EDX,0x9c4                    ; the seed pair, [0x9c4, 0x1d4c)
+    004bdb66  CALL 0x004bc500                  ; a draw
+    004bdb6b  PUSH 0x0 / ADD EAX,EDI
+    004bdb70  MOV dword ptr [ESI + 0xd4],EAX   ; time + the draw
+    004bdb76  CALL 0x00624690                  ; (object, 0)
+    004bdb7b  XOR EDX,EDX / MOV ECX,ESI
+    004bdb7f  CALL 0x00470610                  ; (object, 0)
+    004bdb84  POP EDI / MOV AL,0x1 / POP ESI
+    004bdb88  RET
 
 State 0 past its stamp re-arms three seconds out and stores the record's
 `+0x12a` frame in `+0x44`, then calls the pair with (object, 1) and
@@ -53,7 +62,7 @@ MUTATIONS = ("wrong_stamp", "wrong_min", "wrong_max", "no_compare_store", "flag_
 
 
 class Model(rig.Model):
-    """Stamp 10 s out in state 0, draw in later states, then the (flag, load) pair."""
+    """Stamp 3 s out in state 0, draw in later states, then the (flag, load) pair."""
 
     defect = None
 
