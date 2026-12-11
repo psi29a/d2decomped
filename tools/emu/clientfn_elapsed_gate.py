@@ -6,7 +6,7 @@ Run: cd tools/emu && .venv/bin/python clientfn_elapsed_gate.py --exe /path/to/ga
 
 # gaps-runs: FUN_004bdba0
 
-`FUN_004bdba0` (80 bytes, 0x4bdba0..0x4bdbe4) is the ClientFn 9 entry of the
+`FUN_004bdba0` (69 bytes, 0x4bdba0..0x4bdbe4) is the ClientFn 9 entry of the
 19-slot table at `0x7277f0`.
 
     004bdba0  PUSH ESI / EDI
@@ -15,7 +15,7 @@ Run: cd tools/emu && .venv/bin/python clientfn_elapsed_gate.py --exe /path/to/ga
     004bdbaa  MOV EDI,EAX
     004bdbac  MOV EAX,[ESI + 0xd4]             ; the stamp
     004bdbb2  TEST EAX,EAX
-    004bdbb4  JZ 0x004bdbe5                    ; no stamp: stamp and answer 1
+    004bdbb4  JE 0x004bdbe5                    ; no stamp: stamp and answer 1
     004bdbb6  MOV ECX,EDI
     004bdbb8  SUB ECX,EAX                      ; the gap
     004bdbba  CMP ECX,0x3e8
@@ -33,16 +33,17 @@ Run: cd tools/emu && .venv/bin/python clientfn_elapsed_gate.py --exe /path/to/ga
     004bdbe1  XOR AL,AL                        ; answer 0
     004bdbe3  POP ESI
     004bdbe4  RET
-    004bdbe5  MOV dword ptr [ESI + 0xd4],EDI   ; stamp
+    004bdbe5  MOV dword ptr [ESI + 0xd4],EDI   ; stamp, then answer 1
     004bdbeb  POP EDI
     004bdbec  MOV AL,0x1                       ; answer 1
-    004bdbe7  POP ESI
-    004bdbe9  RET
+    004bdbee  POP ESI
+    004bdbef  RET
 
-A zero stamp, or a gap of 0x3e8 ms or less, stamps the current time and
-answers 1. Past that, the object's `0x6416d0(object, now)` reading above
-0x19 calls `0x465f00(object->+0xc, 2)` and answers 0; at 0x19 or less it
-stamps the time and answers 1. The call log, the stamp and the answer in
+A zero stamp is stamped with the current time and answers 1. A non-zero
+stamp with a gap of 0x3e8 ms or less keeps its stamp and answers 1. Past
+that, the object's `0x6416d0(object, now)` reading above 0x19 calls
+`0x465f00(object->+0xc, 2)` and answers 0; at 0x19 or less it stamps the
+time and answers 1. The call log, the stamp and the answer in
 `AL` are the observables. `--mutation-check` plants one defect at a time in
 the model and requires each of them to be caught. Checks game.exe only.
 """
@@ -56,7 +57,7 @@ MUTATIONS = ("gap_limit_small", "gap_limit_large", "threshold_18", "threshold_26
 
 
 class Model(rig.Model):
-    """Stamp on a zero stamp or a short gap, else gate the client call on the reading."""
+    """Stamp on a zero stamp, keep the stamp on a short gap, else gate the client call."""
 
     defect = None
 
