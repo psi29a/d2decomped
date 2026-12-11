@@ -824,6 +824,9 @@ jobs:
   # appimagetool fetches nothing itself. Unpacked in the container (no FUSE).
   # Tags only: it builds with the compilers the build job already checks, so
   # a pull request or a push to main has nothing new for it to catch.
+  # The DWARF ships beside the image, not in it (tools/appimage.sh's debug
+  # dir), as d2d-<version>-x86_64.AppImage-debug.zip; appimage-symbols
+  # sends both to Sentry.
   appimage:
     name: AppImage (x86_64)
     needs: changes
@@ -845,7 +848,7 @@ jobs:
       - name: Install dependencies
         run: |
           apt-get update -qq
-          apt-get install -y -qq --no-install-recommends ca-certificates curl git
+          apt-get install -y -qq --no-install-recommends ca-certificates curl git zip
 
       - uses: actions/checkout@v5
         with:
@@ -907,7 +910,8 @@ jobs:
           version=$(git describe --tags --always | sed -E 's/-[0-9]+-g/-g/')   # as CMake's D2D_VERSION
           MAX_GLIBC=2.35 MAX_GLIBCXX=3.4.30 \
           APPIMAGETOOL="$RUNNER_TEMP/appimage/appimagetool" APPIMAGE_RUNTIME="$RUNNER_TEMP/appimage/runtime" \
-            tools/appimage.sh build/pkg "build/d2d-$version-x86_64.AppImage"
+            tools/appimage.sh build/pkg "build/d2d-$version-x86_64.AppImage" build/appimage-debug
+          (cd build/appimage-debug && zip -qr "../d2d-$version-x86_64.AppImage-debug.zip" .)
 
       # d2d from inside the image, without a window: its libraries resolve.
       - name: Smoke test
@@ -924,6 +928,48 @@ jobs:
           retention-days: 90
           path: build/d2d-*.AppImage
           if-no-files-found: error
+
+      - name: Upload AppImage debug info
+        uses: actions/upload-artifact@v4
+        with:
+          name: d2d-AppImage-x86_64-debug
+          retention-days: 90
+          path: build/d2d-*.AppImage-debug.zip
+          if-no-files-found: error
+
+  # The AppImage's binaries (their .eh_frame unwinds) and its split DWARF
+  # (the symbols and lines) to Sentry. Its own job: the appimage job's
+  # 22.04 container has no npx.
+  appimage-symbols:
+    name: AppImage symbols to Sentry
+    needs: appimage
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: d2d-AppImage-x86_64*
+          path: appimage
+          merge-multiple: true
+
+      - name: Upload Sentry debug information
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_ORG: mindwerks
+          SENTRY_PROJECT: d2d
+        run: |
+          if [ -z "$SENTRY_AUTH_TOKEN" ]; then
+            echo "::notice::SENTRY_AUTH_TOKEN is not configured; AppImage crash reports will lack symbolicated stack traces."
+            exit 0
+          fi
+          cd appimage
+          chmod +x d2d-*.AppImage
+          ./d2d-*.AppImage --appimage-extract >/dev/null
+          mkdir debug
+          unzip -q d2d-*.AppImage-debug.zip -d debug
+          npx --yes @sentry/cli@3.8.0 debug-files upload --wait-for 60 \
+            --org "$SENTRY_ORG" --project "$SENTRY_PROJECT" \
+            squashfs-root/d2d squashfs-root/d2d-launcher squashfs-root/crashpad_handler debug
 
   # The one check the main ruleset requires: green when every job above
   # passed or was skipped for a docs-only change.

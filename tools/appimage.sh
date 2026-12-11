@@ -5,8 +5,12 @@
 # an AppImage, after checking that nothing in it needs a newer glibc or
 # libstdc++ than the oldest system it targets.
 #
-#   tools/appimage.sh <install dir> <out.AppImage>
+#   tools/appimage.sh <install dir> <out.AppImage> [<debug dir>]
 #
+# With a debug dir, every ELF's DWARF moves out of the image into
+# <debug dir>/<its path>.debug, and the ELF keeps a .gnu_debuglink to it:
+# unpacked beside an extracted image (--appimage-extract), gdb finds them,
+# and the same files go to Sentry for the image's crash reports.
 # APPIMAGETOOL: appimagetool (an AppImage itself; run unpacked where there's
 # no FUSE, APPIMAGE_EXTRACT_AND_RUN=1). APPIMAGE_RUNTIME: the type2 runtime
 # it embeds, given so appimagetool fetches nothing. CI pins and checks both
@@ -16,12 +20,13 @@
 # ELF in the AppImage may need. `--check-only` stops after the check.
 set -euo pipefail
 
-usage() { echo "usage: $0 [--check-only] <install dir> <out.AppImage>" >&2; exit 2; }
+usage() { echo "usage: $0 [--check-only] <install dir> <out.AppImage> [<debug dir>]" >&2; exit 2; }
 check_only=0
 if [[ "${1:-}" == "--check-only" ]]; then check_only=1; shift; fi
-[[ $# -eq 2 ]] || usage
+[[ $# -eq 2 || $# -eq 3 ]] || usage
 install_dir=$(cd "$1" && pwd)
 out=$2
+debug_dir=${3:-}
 max_glibc=${MAX_GLIBC:-2.35}
 max_glibcxx=${MAX_GLIBCXX:-3.4.30}
 repo=$(cd "$(dirname "$0")/.." && pwd)
@@ -74,6 +79,22 @@ if [[ $status -ne 0 ]]; then
 fi
 echo "appimage: every ELF needs at most GLIBC_$max_glibc and GLIBCXX_$max_glibcxx"
 [[ $check_only -eq 0 ]] || exit 0
+
+if [[ -n "$debug_dir" ]]; then
+    command -v objcopy >/dev/null && command -v readelf >/dev/null \
+        || { echo "appimage: objcopy and readelf (binutils) are needed to split the debug info" >&2; exit 1; }
+    mkdir -p "$debug_dir"
+    debug_dir=$(cd "$debug_dir" && pwd)
+    while IFS= read -r -d '' file; do
+        head -c 4 "$file" 2>/dev/null | grep -q $'^\x7fELF' || continue
+        readelf -S --wide "$file" 2>/dev/null | grep ' \.debug_info ' >/dev/null || continue   # not -q: an early exit SIGPIPEs readelf, and pipefail skips the file
+        relative=${file#"$appdir"/}
+        mkdir -p "$debug_dir/$(dirname "$relative")"
+        objcopy --only-keep-debug "$file" "$debug_dir/$relative.debug"
+        objcopy --strip-debug --add-gnu-debuglink="$debug_dir/$relative.debug" "$file"
+        echo "appimage: $relative's debug info -> $debug_dir/$relative.debug"
+    done < <(find "$appdir" -type f -print0)
+fi
 
 : "${APPIMAGETOOL:?set APPIMAGETOOL to appimagetool}"
 : "${APPIMAGE_RUNTIME:?set APPIMAGE_RUNTIME to the type2 runtime file}"
