@@ -7,10 +7,10 @@ Run: cd tools/emu && .venv/bin/python control_type9_run_callback.py --exe /path/
 
 # gaps-runs: FUN_00506b10
 
-`FUN_00506b10` (83 bytes, 0x506b10..0x506b63) is a cdecl on one stack word with
-a `RET 4`. It reads a control through the word its argument points at, insists
-the control's kind is 9, and then runs the control's callback when the control's
-flag word carries two bits and the callback slot is filled.
+`FUN_00506b10` (83 bytes, 0x506b10..0x506b63) takes one stack argument and
+removes it with `RET 4`. It reads a control through the word its argument points
+at, insists the control's kind is 9, and then runs the control's callback when
+the control's flag word carries two bits and the callback slot is filled.
 
     00506b10  PUSH EBP
     00506b11  MOV EBP,ESP
@@ -282,8 +282,8 @@ def model(case, mutation=None):
                   else dword(emu.RET_MAGIC))
     above[4:8] = dword(0 if mutation == "argument_word_cleared" else HOLDER)
     return {"calls": tuple(calls), "registers": registers, "esp": esp,
-            "control": bytes(control), "guard": bytes(guard),
-            "below": bytes(below), "above": bytes(above)}
+            "control": bytes(control), "holder": dword(CONTROL),
+            "guard": bytes(guard), "below": bytes(below), "above": bytes(above)}
 
 
 MUTATIONS = ("kind_test_is_a_presence_test", "kind_test_reads_the_flag_word",
@@ -402,6 +402,7 @@ class Rig:
                 "esp": (self.exit_esp if ended == "exit" else
                         mu.reg_read(UC_X86_REG_ESP)),
                 "control": bytes(mu.mem_read(CONTROL, CONTROL_SIZE)),
+                "holder": bytes(mu.mem_read(HOLDER, 4)),
                 "guard": bytes(mu.mem_read(GUARD, GUARD_SIZE)),
                 "below": bytes(mu.mem_read(ENTRY_ESP - STACK_WINDOW,
                                            STACK_WINDOW)),
@@ -467,8 +468,9 @@ def main():
     message = check(exe, options.seed, options.count)
     if message:
         raise SystemExit(f"FAIL {message}")
-    print(f"ok: {options.count} cases for FUN_{FUNC:08x} {NAME} "
-          f"({len(fixed_cases())} of them fixed)")
+    fixed = len(fixed_cases())
+    print(f"ok: {max(options.count, fixed)} cases for FUN_{FUNC:08x} {NAME} "
+          f"({fixed} of them fixed)")
     if options.mutation_check:
         for name in MUTATIONS:
             message = check(exe, options.seed, options.count, name)
