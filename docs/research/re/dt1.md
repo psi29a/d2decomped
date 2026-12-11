@@ -37,6 +37,12 @@ Re-check the body and its call paths with
 and run `cd tools/emu && uv run python dt1_cache_helpers.py --exe /path/to/Game.exe --mutation-check`
 (`FUN_00600710` and `FUN_00600760`, 9 + 4 synthetic cases).
 
+### Tile enumeration
+
+| Address | Name | Reading | d2d |
+|---|---|---|---|
+| `FUN_006008d0` | `dt1_for_each_tile` | 129 bytes, cdecl on two stack words (a callback and a word) cleaned by `ret 8`. A null callback answers 0 at once; otherwise it walks the cache headed by `DAT_008adbb4` (nodes follow `+0x10c`, each node's DT1 at `+0x104`), reads the DT1 tile count at `+0x10c` on a signed compare and its tiles at `+0x110` with a `0x60` step, and calls the callback with `ECX` at the tile and `EDX` at the word for each tile, counting the calls; a null head leaves the count at 0. The count is the answer. `EBX`, `ESI` and `EDI` are saved and restored, `ECX` ends at the last node and `EDX` at the word once a tile ran. `XrefsTo` on 2026-12-11 lists no reference. Run: `cd tools/emu && .venv/bin/python dt1_for_each_tile.py --exe /path/to/game.exe --mutation-check` | not compared |
+
 ### Tile owner lookup
 
 | Address | Name | Reading | d2d |
