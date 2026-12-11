@@ -270,6 +270,7 @@ if seed_ux:
     if state().get("mini") == "0":
         cmd("click 399 575"); frames(4)
     assert state()["mini"] == "1", "main-bar panel shortcuts did not open"
+    cmd("pad 0 axis rightx .5"); frames(3); cmd("pad 0 axis rightx 0"); frames(3)   # the pad last, after the clicks
     screenshot("seed-mainbar-controls.png")
     proc.kill(); proc.wait()
     with open(sheet, "w") as f:
