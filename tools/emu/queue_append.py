@@ -6,7 +6,7 @@ Run: cd tools/emu && .venv/bin/python queue_append.py --exe /path/to/game.exe --
 
 # gaps-runs: FUN_006c1ff0
 
-`FUN_006c1ff0` (156 bytes, 0x6c1ff0..0x6c2089) appends one node:
+`FUN_006c1ff0` (156 bytes, 0x6c1ff0..0x6c208b) appends one node:
 
     006c1ff7  MOVZX ESI,word ptr [EBP + 8]     ; the length, a word argument
     006c1ffb  TEST SI,SI ; JA 0x6c2022          ; a zero length is a fatal error

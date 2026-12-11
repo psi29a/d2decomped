@@ -6,7 +6,7 @@ Run: cd tools/emu && .venv/bin/python socket_destroy.py --exe /path/to/game.exe 
 
 # gaps-runs: FUN_006bc780
 
-`FUN_006bc780` (82 bytes, 0x6bc780..0x6bc7cf) disposes of a socket: it closes
+`FUN_006bc780` (82 bytes, 0x6bc780..0x6bc7d1) disposes of a socket: it closes
 the connection helper, drains the queue it owns, releases the holder and frees
 the object itself:
 
