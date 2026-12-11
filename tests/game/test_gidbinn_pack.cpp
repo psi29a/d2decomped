@@ -10,13 +10,14 @@
 // guardian's kind, exact mod ids in order and pack size with the row: the unit's seed is one step of that seed on both sides, so the
 // comparison is seed by seed, not a set of outcomes. Without D2_MPQ_DIR and D2_PATCH_INSTALLER it prints SKIP (exit D2D_TEST_SKIPPED);
 // with D2_REQUIRE_DATA=1 the same case fails.
-#include <ai.hpp>
+#include <case_input.hpp>
 #include <character.hpp>
 #include <character_store.hpp>
 #include <gamedata.hpp>
 #include <gamedata_load.hpp>
 #include <install.hpp>
 #include <level.hpp>
+#include <uniques.hpp>
 #include <object_ids.hpp>
 #include <quests_act3.hpp>
 #include <rules.hpp>
@@ -31,6 +32,7 @@
 #include <fstream>
 #include <sstream>
 #include <string>
+#include <utility>
 #include <vector>
 
 using namespace d2d::game;
@@ -54,7 +56,7 @@ int skip(const char* why) {
 
 int main(int argc, char** argv) try {
     if (argc < 2) { std::fprintf(stderr, "usage: test_gidbinn_pack EXPECT.txt [SEEDS]\n"); return 1; }
-    const int per_diff = argc > 2 ? std::atoi(argv[2]) : 150;
+    const int per_diff = argc > 2 ? d2d::test::arg_in(argv[2], 1, d2d::test::kMaxCases) : 150;
     const char* mpq_dir = std::getenv("D2_MPQ_DIR");
     const char* home = std::getenv("HOME");
     const fs::path data_dir = mpq_dir ? fs::path(mpq_dir) : fs::path(home ? home : "") / "Workspace/private/diablo2";
@@ -111,10 +113,10 @@ int main(int argc, char** argv) try {
             for (int x = 2; x < 64; x += 12) prep.fight.rooms_up(*jungle, float(x), float(y), true);
         for (std::size_t i = 0; i < jungle->npcs.size(); ++i)
             if (jungle->npcs[i].operate_fn == d2d::rules::operate_fn::kGidbinnAltar) altar = int(i);
-        altar_x = jungle->npcs[std::size_t(altar)].x;
-        altar_y = jungle->npcs[std::size_t(altar)].y;
         std::printf("Flayer Jungle objects after the walk: %zu, altar index %d\n", jungle->npcs.size(), altar);
         if (altar < 0) { std::fprintf(stderr, "no Gidbinn altar in the Flayer Jungle\n"); return 1; }
+        altar_x = jungle->npcs[std::size_t(altar)].x;
+        altar_y = jungle->npcs[std::size_t(altar)].y;
     }
     int mismatches = 0;
     std::array<int, 3> counted{};
