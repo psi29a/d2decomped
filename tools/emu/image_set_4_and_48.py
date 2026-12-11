@@ -235,7 +235,7 @@ def model(case, mutation=None):
     block = stored_block(control, kind, one, two, seed, mutation)
     if block is None:
         return {"calls": fatal_calls(mutation), "fatal": fatal_word(mutation),
-                "guard": guard}
+                "control": bytes(control_of(kind, seed)), "guard": guard}
     registers = dict(incoming)
     registers["eax"] = RESULT
     registers["ecx"] = one
@@ -359,13 +359,13 @@ class Rig:
         except Fatal as error:
             fatal = error.args[0]
         bundle = {"calls": tuple(self.calls), "fatal": fatal,
+                  "control": bytes(mu.mem_read(control, CONTROL_SIZE)),
                   "guard": bytes(mu.mem_read(GUARD, GUARD_SIZE))}
         if fatal is None:
             bundle["esp"] = mu.reg_read(UC_X86_REG_ESP)
             bundle["below"] = bytes(mu.mem_read(ENTRY_ESP - STACK_WINDOW,
                                                 STACK_WINDOW))
             bundle["above"] = bytes(mu.mem_read(ENTRY_ESP, STACK_WINDOW))
-            bundle["control"] = bytes(mu.mem_read(control, CONTROL_SIZE))
             bundle["registers"] = dict(
                 (name, mu.reg_read(getattr(x86_const,
                                            "UC_X86_REG_" + name.upper())))
@@ -413,8 +413,9 @@ def main():
     message = check(exe, options.seed, options.count)
     if message:
         raise SystemExit(f"FAIL {message}")
-    print(f"ok: {options.count} cases for FUN_{FUNC:08x} {NAME} "
-          f"({len(fixed_cases())} of them fixed)")
+    fixed = len(fixed_cases())
+    print(f"ok: {max(options.count, fixed)} cases for FUN_{FUNC:08x} {NAME} "
+          f"({fixed} of them fixed)")
     if options.mutation_check:
         for name in MUTATIONS:
             message = check(exe, options.seed, options.count, name)
