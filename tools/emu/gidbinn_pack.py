@@ -19,10 +19,10 @@ import sys
 EMU = os.environ.get("D2_UP_EMU", os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, EMU)
 os.chdir(EMU)
-from unicorn import UC_HOOK_CODE                                # noqa: E402
-from unicorn.x86_const import UC_X86_REG_ECX, UC_X86_REG_EDX, UC_X86_REG_ESP    # noqa: E402
 import drlg                                                     # noqa: E402
 import monsters                                                 # noqa: E402
+from unicorn import UC_HOOK_CODE                                # noqa: E402
+from unicorn.x86_const import UC_X86_REG_ECX, UC_X86_REG_EDX, UC_X86_REG_ESP    # noqa: E402
 
 JUNGLE = 78
 GUARD = 407
@@ -47,7 +47,7 @@ def run_one(e, seed, diff):
             e.call(0x52D0F0, ecx=g, edx=room1)
         room1 = e.r32(room1 + 0x7C)
     # the altar: the object unit (type 2) of class 252 the room pass placed, as the game has it; its spot is what
-    # FUN_005b9ae0 / FUN_005b9b40 keep in the record data (+8, +0xc) and FUN_005b9a30 hands to FUN_00619da0
+    # the altar's OperateFn keeps in the record data (+8, +0xc) and FUN_005b9a30 hands to FUN_00619da0
     def units(kind):
         out = {}
         r1 = e.call(0x61A180, act)

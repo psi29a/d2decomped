@@ -4,7 +4,7 @@
 // (class 407) goes through FUN_005a0760's roll like any boss the room fill makes, so with the table's chance it is a champion with
 // one champion mod and no pack, else a unique with 1 + difficulty unique mods and FUN_005a0c00's 3 to 6 fetishes (rand(4) + 3).
 //   test_gidbinn_pack EXPECT.txt [SEEDS]
-// reads the lines `game SEED DIFF KIND MODS MINIONS` that tools/emu/pn2_gidpack.py prints (kind c champion, u unique) for game.exe
+// reads the lines `game SEED DIFF KIND MODS MINIONS` that tools/emu/gidbinn_pack.py prints (kind c champion, u unique) for game.exe
 // run on its own real level, and for each difficulty runs the real altar click and quest clock of d2d's World SEEDS times (default
 // 150), taking the guardian's kind, mod count and pack from the monsters it made. The two sides draw from different streams, so the
 // comparison is of the SET of outcomes (kind, mods, minions) per difficulty, not seed by seed: a d2d outcome the game never showed, or a
@@ -17,9 +17,9 @@
 #include <gamedata_load.hpp>
 #include <install.hpp>
 #include <level.hpp>
+#include <object_ids.hpp>
 #include <quests_act3.hpp>
 #include <rules.hpp>
-#include <object_ids.hpp>
 #include <world.hpp>
 
 #include <array>
