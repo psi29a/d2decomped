@@ -93,7 +93,8 @@ def main():
             e.call(0x61b730, ecx=r)
             r = e.r32(r + 0x24)
         actno = e.call(0x6427f0, dest) & 0xff
-        reps = int(words.split(":")[1]) if words.startswith("rand") else 1
+        rand_words = words.startswith("rand")
+        reps = int(words.split(":")[1]) if rand_words else 1
         e.w32(wrapper + 0x48, act)
         for k in range(4):
             e.w32(game + 0xbc + 4 * k, 0)
@@ -101,7 +102,7 @@ def main():
         ox, oy = e.s32(lvl + 0x1c), e.s32(lvl + 0x20)
         lands = set()
         for _ in range(reps):
-            e.mu.mem_write(qbuf, bytes(rng.getrandbits(8) for _ in range(0x60)) if reps > 1 else b"\xff" * 0x60)
+            e.mu.mem_write(qbuf, bytes(rng.getrandbits(8) for _ in range(0x60)) if rand_words else b"\xff" * 0x60)
             e.mu.mem_write(client + 0x1ac, bytes([srcact]))       # the player's own act: it stands in SRCLEVEL
             e.mu.mem_write(game + 0x6d, bytes([0]))
             e.mu.mem_write(packet, bytes([PKT]) + struct.pack("<III", 0, 900, 0x28))

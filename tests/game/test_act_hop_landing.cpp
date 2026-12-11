@@ -7,7 +7,7 @@
 //   test_act_hop_landing EXPECT.txt
 // reads the lines `expect CLASS SEED X Y` that tools/emu/act_hop_landing.py prints (kept in tools/emu/act_hop_landing.expect) for game.exe (level-relative subtiles) and
 // runs the real World::deal(cmd::Caravan) on the real level for each; any other line is ignored. Without D2_MPQ_DIR (a directory with
-// d2data.mpq) and D2_PATCH_INSTALLER (the 1.14d patch installer) it prints SKIP and exits 0, which tested nothing; with
+// d2data.mpq) and D2_PATCH_INSTALLER (the 1.14d patch installer) it prints SKIP and exits D2D_TEST_SKIPPED (ctest: skipped, not passed); with
 // D2_REQUIRE_DATA=1 the same case fails (exit 1), so a re-check can not pass by skipping.
 
 #include <character.hpp>
@@ -39,18 +39,18 @@ namespace ids = d2d::rules::monster_ids;
 namespace level_ids = d2d::rules::level_ids;
 
 namespace {
-struct Expect { int cls, seed, x, y; };
+struct Expect { int cls; std::uint32_t seed; int x, y; };
 
 int skip(const char* why) {
     const char* require = std::getenv("D2_REQUIRE_DATA");
     if (require && *require && *require != '0') { std::fprintf(stderr, "FAIL (D2_REQUIRE_DATA set): %s\n", why); return 1; }
     std::printf("SKIP: %s\n", why);
-    return 0;
+    return D2D_TEST_SKIPPED;
 }
 }
 
 int main(int argc, char** argv) try {
-    if (argc < 2) return skip("usage: test_act_hop_landing EXPECT.txt");
+    if (argc < 2) { std::fprintf(stderr, "usage: test_act_hop_landing EXPECT.txt\n"); return 1; }
     const char* mpq_dir = std::getenv("D2_MPQ_DIR");
     const char* home = std::getenv("HOME");
     const fs::path data_dir = mpq_dir ? fs::path(mpq_dir) : fs::path(home ? home : "") / "Workspace/private/diablo2";
@@ -63,13 +63,20 @@ int main(int argc, char** argv) try {
             std::istringstream words(line);
             std::string tag;
             Expect one{};
-            if (words >> tag >> one.cls >> one.seed >> one.x >> one.y && tag == "expect") wanted.push_back(one);
+            long long seed = 0;
+            if (!(words >> tag) || tag != "expect") continue;
+            if (!(words >> one.cls >> seed >> one.x >> one.y) || seed < 0 || seed > 0xffffffffLL) {
+                std::fprintf(stderr, "test_act_hop_landing: malformed or out-of-range expect line: %s\n", line.c_str());
+                return 1;
+            }
+            one.seed = std::uint32_t(seed);
+            wanted.push_back(one);
         }
     }
     if (wanted.empty()) { std::fprintf(stderr, "test_act_hop_landing: no expect lines in %s\n", argv[1]); return 1; }
     int mismatches = 0;
     for (const auto& want : wanted) {
-        auto data = load_game_data(data_dir, patch ? fs::path(patch) : fs::path{}, std::uint32_t(want.seed));
+        auto data = load_game_data(data_dir, patch ? fs::path(patch) : fs::path{}, want.seed);
         if (!data || !data->patched) return skip("the data part needs 1.14d's (D2_PATCH_INSTALLER)");
         d2d::rules::Rng rng(7);
         constexpr int kSorceress = 1;
@@ -99,7 +106,7 @@ int main(int argc, char** argv) try {
         const int got_x = int(std::floor(world.actor->player.x * 5)), got_y = int(std::floor(world.actor->player.y * 5));
         const bool moved = world.level != before;
         const bool same = moved && got_x == want.x && got_y == want.y;
-        std::printf("class %d seed %d: game.exe %d,%d  d2d %s %d,%d  %s\n", want.cls, want.seed, want.x, want.y, moved ? "arrived" : "STAYED", got_x, got_y, same ? "equal" : "DIFFERS");
+        std::printf("class %d seed %u: game.exe %d,%d  d2d %s %d,%d  %s\n", want.cls, want.seed, want.x, want.y, moved ? "arrived" : "STAYED", got_x, got_y, same ? "equal" : "DIFFERS");
         mismatches += !same;
     }
     std::printf("mismatches %d of %zu\n", mismatches, wanted.size());
