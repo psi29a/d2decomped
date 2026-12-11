@@ -99,6 +99,8 @@ int main(int argc, char** argv) try {
     const bool stands = argc > 2 && std::string(argv[2]) == "stands";
     const bool igo = argc > 2 && std::string(argv[2]) == "igo";
     const bool cube = argc > 2 && std::string(argv[2]) == "cube";
+    const bool imbue = argc > 2 && std::string(argv[2]) == "imbue";
+    const bool imbuable_mode = argc > 2 && std::string(argv[2]) == "imbuable";
     std::vector<bool> found_uniques;
     for (std::string line; std::getline(std::cin, line);) {
         std::vector<int> job;
@@ -178,6 +180,44 @@ int main(int argc, char** argv) try {
             std::printf(" %s q%d i%d rare %d/%d auto %d pre %d,%d,%d suf %d,%d,%d eth %d sock %d def %d dur %d/%d [%s] -> %08x %08x %08x\n", item.code.c_str(), item.quality,
                         item.ilvl, item.rare1, item.rare2, item.class_affix < 0 ? 0 : item.class_affix, pre[0], pre[1], pre[2], suf[0], suf[1], suf[2], item.ethereal ? 1 : 0,
                         item.sockets, std::max(item.defense, 0), item.durability, item.max_durability, list.c_str(), made.seeds[0][0], made.seeds[0][1], game.low);
+            continue;
+        }
+        if (imbuable_mode) {
+            // rules::imbuable over every base: "code<TAB>quality<TAB>expansion" a line, "code qQ xE: 0|1" the answer (drops.py's
+            // imbuable twin runs FUN_0062c590 on a fresh item of that base and quality).
+            std::istringstream fields(line);
+            std::string code, quality, expansion;
+            for (auto* field : { &code, &quality, &expansion }) std::getline(fields, *field, '\t');
+            d2d::d2s::Item old;
+            old.code = code;
+            old.quality = std::stoi(quality);
+            std::printf("%s q%s x%s: %d\n", code.c_str(), quality.c_str(), expansion.c_str(), d2d::rules::imbuable(rules, old, expansion == "1") ? 1 : 0);
+            continue;
+        }
+        if (imbue) {
+            // Charsi's imbue (rules::imbue_item): "seed<TAB>code<TAB>clvl<TAB>eth" a line, the same line tools/emu/imbue_oracle.py
+            // prints for game.exe's FUN_00579d60 (kind 0, class 0x9a).
+            std::istringstream fields(line);
+            std::string seed, code, clvl, eth;
+            for (auto* field : { &seed, &code, &clvl, &eth }) std::getline(fields, *field, '\t');
+            d2d::d2s::Item old;
+            old.code = code;
+            old.quality = d2d::rules::made_quality(rules, code, 2);   // a ring or amulet is never a normal item
+            old.identified = true;
+            old.ethereal = eth == "1";
+            if (!d2d::rules::imbuable(rules, old)) { std::printf("%08x %s c%s e%s: refused\n", unsigned(std::stoul(seed)), code.c_str(), clvl.c_str(), eth.c_str()); continue; }
+            d2d::rules::Rng game{ std::uint32_t(std::stoul(seed)) };
+            const auto item = d2d::rules::imbue_item(rules, old, std::stoi(clvl), game);
+            std::map<std::pair<int, int>, int> props;
+            for (const auto& prop : item.props) props[{ prop.stat, prop.param }] += prop.value;
+            std::string list;
+            for (const auto& [key, value] : props)
+                if (value) list += (list.empty() ? "" : ",") + std::to_string(key.first) + ":" + std::to_string(key.second) + "=" + std::to_string(value);
+            const auto [pre, suf] = affix_ids(rules, item);
+            std::printf("%08x %s c%s e%s: %s q%d i%d rare %d/%d auto %d pre %d,%d,%d suf %d,%d,%d eth %d sock %d def %d dur %d/%d [%s] -> %08x %08x %08x\n",
+                        unsigned(std::stoul(seed)), code.c_str(), clvl.c_str(), eth.c_str(), item.code.c_str(), item.quality, item.ilvl, item.rare1, item.rare2,
+                        item.class_affix < 0 ? 0 : item.class_affix, pre[0], pre[1], pre[2], suf[0], suf[1], suf[2], item.ethereal ? 1 : 0, item.sockets,
+                        std::max(item.defense, 0), item.durability, item.max_durability, list.c_str(), item.seed_low, item.uid, game.low);
             continue;
         }
         if (igo) {
