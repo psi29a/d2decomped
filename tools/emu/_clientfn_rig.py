@@ -90,6 +90,7 @@ class Case:
         self.compare = fields.get("compare", 0)
         self.handle = fields.get("handle", 0x5000)
         self.free_ptr = fields.get("free_ptr", 0)
+        self.now_free = fields.get("now_free", 0)
         self.time = fields.get("time", 1000)
         self.record = dict(fields.get("record", {}))
         self.answers = dict(fields.get("answers", {}))
@@ -97,6 +98,10 @@ class Case:
 
     def answer(self, name, default=0):
         return self.answers.get(name, default)
+
+    def lookup(self, name, key, default):
+        value = self.answers.get(name, default)
+        return value.get(key, default) if isinstance(value, dict) else value
 
 
 class Run:
@@ -159,6 +164,10 @@ def install_hooks(e, ctx):
     def answer(name, default):
         return ctx["case"].answer(name, default)
 
+    def table_value(name, key, default):
+        value = ctx["case"].answers.get(name, default)
+        return value.get(key, default) if isinstance(value, dict) else value
+
     e.hook(MODE_SET, lambda ev: record("MODE_SET", (ev.arg(0),), answer("MODE_SET", 1)), 1)
     e.hook(STATE_FLAG, lambda ev: record("STATE_FLAG", (ev.arg(0), ev.arg(1)), answer("STATE_FLAG", 0)), 2)
     e.hook(STATE_LOAD, lambda ev: record("STATE_LOAD",
@@ -169,16 +178,25 @@ def install_hooks(e, ctx):
     e.hook(DELAY, lambda ev: record("DELAY", (ev.mu.reg_read(emu.UC_X86_REG_ECX),
                                               ev.mu.reg_read(emu.UC_X86_REG_EDX), ev.arg(0)),
                                     answer("DELAY", 100)), 1)
-    e.hook(NOW, lambda ev: record("NOW", (), ctx["case"].time), 0)
+    def now_value():
+        value = ctx["case"].answer("NOW", ctx["case"].time)
+        return ctx["now"] if value == "now" else value
+
+    e.hook(NOW, lambda ev: record("NOW", (), now_value()), 0)
     e.hook(ELAPSED, lambda ev: record("ELAPSED", (ev.arg(0), ev.arg(1)), answer("ELAPSED", 0)), 2)
     e.hook(CLIENT_FN, lambda ev: record("CLIENT_FN",
                                         (ev.mu.reg_read(emu.UC_X86_REG_ECX), ev.mu.reg_read(emu.UC_X86_REG_EDX)),
                                         answer("CLIENT_FN", 1)), 0)
-    e.hook(KIND_LOOKUP, lambda ev: record("KIND_LOOKUP", (ev.arg(0), ev.arg(1)), answer("KIND_LOOKUP", 0x1000)), 2)
-    e.hook(HANDLE_LOOKUP, lambda ev: record("HANDLE_LOOKUP", (ev.arg(0),), answer("HANDLE_LOOKUP", 1)), 1)
+    e.hook(KIND_LOOKUP, lambda ev: record("KIND_LOOKUP", (ev.arg(0), ev.arg(1)),
+                                          table_value("KIND_LOOKUP", (ev.arg(0), ev.arg(1)), 0x1000)), 2)
+    e.hook(HANDLE_LOOKUP, lambda ev: record("HANDLE_LOOKUP", (ev.arg(0),),
+                                            table_value("HANDLE_LOOKUP", ev.arg(0), 1)), 1)
+
     e.hook(FREE, lambda ev: record("FREE", (ev.arg(0),), answer("FREE", 0)), 1)
-    e.hook(DISPATCH, lambda ev: record("DISPATCH", (ev.arg(0), ev.arg(1), ev.arg(2), ev.arg(3), ev.arg(4)),
-                                       answer("DISPATCH", 0)), 5)
+    e.hook(DISPATCH, lambda ev: record("DISPATCH", (ev.mu.reg_read(emu.UC_X86_REG_ECX),
+                                                    ev.mu.reg_read(emu.UC_X86_REG_EDX),
+                                                    ev.arg(0), ev.arg(1), ev.arg(2)),
+                                       answer("DISPATCH", 0)), 3)
 
 
 def prepare(emu_obj):
@@ -191,9 +209,11 @@ def prepare(emu_obj):
     stub = emu_obj.alloc(8)
     emu_obj.mu.mem_write(stub, b"\xa1" + dword(stamp) + b"\xc3")
     emu_obj.w32(TIME_GET_TIME, stub)
-    ctx = {"obj": obj, "record": record, "holder": holder, "stamp": stamp,
+    now = emu_obj.alloc(0x100)
+    ctx = {"obj": obj, "record": record, "holder": holder, "stamp": stamp, "now": now,
            "calls": [], "roles": {}, "case": None}
-    ctx["roles"] = {obj: "obj", obj + SEED_LO: "seed", record: "record", holder: "holder"}
+    ctx["roles"] = {obj: "obj", obj + SEED_LO: "seed", record: "record", holder: "holder",
+                    now: "now"}
     install_hooks(emu_obj, ctx)
     return ctx
 
@@ -218,13 +238,18 @@ def load_case(e, ctx, case):
     e.w32(obj + HANDLE, case.handle)
     e.w32(obj + FREE_PTR, case.free_ptr)
     e.w32(stamp, case.time)
+    e.mu.mem_write(ctx["now"], b"\0" * 0x100)
+    e.w32(ctx["now"] + FREE_PTR, case.now_free)
     ctx["case"] = case
     ctx["calls"] = []
-    ctx["roles"] = {obj: "obj", obj + SEED_LO: "seed", record: "record", holder: "holder"}
+    ctx["roles"] = {obj: "obj", obj + SEED_LO: "seed", record: "record", holder: "holder",
+                    ctx["now"]: "now"}
     if case.handle:
         ctx["roles"][case.handle] = "handle"
     if case.free_ptr:
         ctx["roles"][case.free_ptr] = "free"
+    if case.now_free:
+        ctx["roles"][case.now_free] = "free"
 
 
 def real_run(emu_obj, func, case, ctx):
@@ -247,6 +272,7 @@ class Model:
         self.compare = 0
         self.handle = 0
         self.free_ptr = 0
+        self.now_free = 0
         self.record = {}
         self.answers = {}
         self.calls = []
@@ -254,6 +280,10 @@ class Model:
 
     def answer(self, name, default=0):
         return self.answers.get(name, default)
+
+    def lookup(self, name, key, default):
+        value = self.answers.get(name, default)
+        return value.get(key, default) if isinstance(value, dict) else value
 
     def call(self, name, *args, value=0):
         self.calls.append((name,) + args)
@@ -267,6 +297,7 @@ class Model:
         self.compare = case.compare
         self.handle = case.handle
         self.free_ptr = case.free_ptr
+        self.now_free = case.now_free
         self.record = dict(case.record)
         self.answers = case.answers
         self.time = case.time
