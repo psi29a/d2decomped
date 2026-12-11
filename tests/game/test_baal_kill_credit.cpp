@@ -57,7 +57,7 @@ int main() try {
     for (int diff = 0; diff < 3; ++diff) {
         d2d::test::TestData test;
         auto& data = test.data;
-        data.mon_bin.resize(std::size_t(d2d::rules::EveQuest::kBaal) + 1);
+        data.mon_bin.resize(0x2c6);                                    // act5_kill also reads the uber rows 0x2c0, 0x2c1, 0x2c5
         for (std::size_t idx = 0; idx < data.mon_bin.size(); ++idx) data.mon_bin[idx] = idx;
         World world(&data, -1, -1);
         Level chamber{}, throne{}, town{}, harrogath{};
