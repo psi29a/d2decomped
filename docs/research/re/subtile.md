@@ -43,6 +43,16 @@ the fatal-error report (`FUN_00408a60`, line 0x70). Running that branch in this
 emulator reaches the report, so the oracle covers only the path the game can
 take. Any future port should not reproduce the copy branch as if it worked.
 
+## FREE: FUN_0060ce00
+
+`ECX` the 0x80-bucket table `FUN_0060cdb0` builds, nothing answered. For each
+bucket: every node of its `+0xc` chain (next at `+4`), then the node itself,
+then the sibling at `+0x10` — read before the frees — and the bucket cleared;
+the table is freed last. All 0x80 buckets are visited whatever the table holds,
+and the `+0xc` write lands in memory the allocator already took back, so a port
+writes nothing there. The allocator calls carry `.\SRC\FindTiles.cpp`
+(`0x6e61d4`), and `frontier-ring.md` has the allocator and the two insertions.
+
 ## The run scans `FUN_0060d280`, `FUN_0060d3a0`, `FUN_0060d310`
 
 Three copies of one loop: count a run of one byte up to a cap, then skip the
@@ -133,6 +143,7 @@ DT1 block of format 0x2000, and `FUN_0060da80` above for 0x1000.
     tools/emu/.venv/bin/python tools/emu/row_run_cl.py       --exe game.exe --mutation-check
     tools/emu/.venv/bin/python tools/emu/subtile_pixels_decode.py     --exe game.exe --mutation-check
     tools/emu/.venv/bin/python tools/emu/subtile_descriptor_decode.py --exe game.exe --mutation-check
+    tools/emu/.venv/bin/python tools/emu/tile_hash_free.py --exe game.exe --mutation-check
 
 Each exits non-zero on a disagreement and, with `--mutation-check`, on a defect
 its cases miss. The helpers share `tools/emu/_tile_rig.py`; the codec ones add
