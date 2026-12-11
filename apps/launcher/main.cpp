@@ -1134,19 +1134,28 @@ private:
             const auto problem = QString::fromStdString(d2d::install::problem(*install));
             if (!problem.isEmpty()) msg += "\n" + problem;
         }
-        const bool patched = !patch_path_.isEmpty() && QFileInfo::exists(patch_path_);
+        const bool patched = !patch_path_.isEmpty() && QFileInfo(patch_path_).isFile();
         if (ok && !patch_path_.isEmpty())
             msg += "\n" + (patched ? tr("Patch layer: %1").arg(patch_path_) : tr("⚠ Patch layer missing: %1").arg(patch_path_));
-        const bool needs_patch = ok && !d2d::install::problem(*install).empty();   // not 1.14d, or no patch_d2.mpq
-        status_->setText(msg);
-        status_->setStyleSheet(ok && (!needs_patch || patched) ? "color: green;" : "color: orange;");
-        fix_->setVisible(needs_patch && !patched);
-        // Launch needs the d2d binary and game data d2d can use.
+        // d2d's own order: $D2_PATCH_INSTALLER (which d2d inherits from us) when
+        // it names a file, else `patch =`. d2d reads a relative one from the
+        // engine's folder, launch()'s working directory.
         const QString engine = engineBinaryPath();
-        launch_->setEnabled(ok && !engine.isEmpty());
+        const auto as_d2d_reads = [&engine](const QString& path) {
+            return path.isEmpty() || !QDir::isRelativePath(path) || engine.isEmpty() ? path : QFileInfo(engine).dir().filePath(path);
+        };
+        const QString patch_env = as_d2d_reads(qEnvironmentVariable("D2_PATCH_INSTALLER"));
+        const QString patch_layer = !patch_env.isEmpty() && QFileInfo(patch_env).isFile() ? patch_env : as_d2d_reads(patch_path_);
+        // Launch needs 1.14d's data, which d2d refuses to start without, and the d2d binary.
+        const bool has_114d = ok && d2d::install::patch_problem(install->dir, to_path(patch_layer)).empty();
+        status_->setText(msg);
+        status_->setStyleSheet(has_114d ? "color: green;" : "color: orange;");
+        fix_->setVisible(ok && !has_114d);
+        launch_->setEnabled(has_114d && !engine.isEmpty());
         verify_->setEnabled(install.has_value());
         launch_->setToolTip(
             !ok              ? tr("Install the game first.")
+          : !has_114d        ? tr("Not 1.14d: click \"Fix: use LODPatch_114d.exe...\" first.")
           : engine.isEmpty() ? tr("d2d not found beside the launcher.")
           : tr("Launch %1").arg(engine));
     }

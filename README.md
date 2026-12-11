@@ -95,6 +95,9 @@ Download `d2d-<version>-x86_64.AppImage` from the
 [latest release](https://github.com/psi29a/d2decomped/releases/latest), make it
 executable (`chmod +x d2d-*.AppImage`) and run it: it opens the launcher. It
 needs glibc 2.41 or newer (Debian 13 and Void Linux have it), and no FUSE 2.
+Its debug info is a separate download, `d2d-<version>-x86_64.AppImage-debug.zip`:
+to debug with gdb, run the AppImage with `--appimage-extract` and unzip the file
+into the `squashfs-root` folder it makes.
 
 ## Steam Deck
 
@@ -184,7 +187,8 @@ d2d looks for the game data in this order, and the first hit wins:
 If the first hit is wrong, d2d stops with an error and doesn't try the
 next one. The launcher (`d2d-launcher`) finds an installed Diablo II and writes `data =`
 (and `patch =` for a non-1.14d install, pointing at `LODPatch_114d.exe`)
-into `d2d.cfg`. That file lives in `~/Library/Preferences/d2d` on macOS,
+into `d2d.cfg`. Without 1.14d's data d2d won't start, and the launcher won't
+launch it. That file lives in `~/Library/Preferences/d2d` on macOS,
 `~/.config/d2d` on Linux, and `Documents\My Games\d2d` on Windows.
 Your install is read in place and never changed. Its Fullscreen,
 Widescreen and Skip intro movies boxes set `fullscreen =`, `widescreen =` and

@@ -2287,9 +2287,23 @@ int main(int argc, char** argv) try {
         d2d::log::info("  Data dir: {} ({})", data_dir.string(), found.from);
     }
     // An explicit patch layer wins over the install's own patch_d2.mpq:
-    // $D2_PATCH_INSTALLER (the tests' convention), else `patch =`.
+    // $D2_PATCH_INSTALLER (the tests' convention) when it names a file, else
+    // `patch =`, as the launcher checks it before Launch.
     const char* patch_env = std::getenv("D2_PATCH_INSTALLER");
-    const fs::path patch_layer = patch_env && *patch_env ? fs::path(patch_env) : fs::path(cfg["patch"]);
+    std::error_code patch_env_error;
+    const bool patch_env_file = patch_env && *patch_env && fs::is_regular_file(fs::path(patch_env), patch_env_error);
+    if (patch_env && *patch_env && !patch_env_file) d2d::log::warn("D2_PATCH_INSTALLER {} is not a file; using `patch =`", patch_env);
+    const fs::path patch_layer = patch_env_file ? fs::path(patch_env) : fs::path(cfg["patch"]);
+    // -direct's loose files may carry the tables themselves.
+    if (const auto why = options.direct ? std::string{} : d2d::install::patch_problem(data_dir, patch_layer); !why.empty()) {
+        const auto message = std::format("d2d needs Diablo II 1.14d's data, and the install at\n{}\nisn't: {}.\n\n"
+                                         "In the launcher, click \"Fix: use LODPatch_114d.exe...\" and pick Blizzard's "
+                                         "1.14d patch installer, or set `patch =` in d2d.cfg to it.",
+                                         data_dir.string(), why);
+        d2d::log::error("{}", message);
+        if (!headless) SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "d2d", message.c_str(), nullptr);
+        return 1;
+    }
 
     std::vector<std::uint8_t> framebuffer(std::size_t(kScreenWidth) * kScreenHeight * 4, 0);
     for (std::size_t i = 3; i < framebuffer.size(); i += 4) framebuffer[i] = 0xFF;
@@ -2301,6 +2315,19 @@ int main(int argc, char** argv) try {
                                          "Check that its MPQ files are complete, readable copies from Diablo II. "
                                          "The log has the details:\n{}",
                                          data_dir.string(), (user_dir / "d2d.log").string());
+        if (!headless) SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "d2d", message.c_str(), nullptr);
+        return 1;
+    }
+    // patch_problem trusts a named patch file; what loaded is the proof. A
+    // patch that won't open leaves the CD-era tables, without 1.10's
+    // MonStats2: no monsters, and the first save crashes (Sentry D2D-1).
+    if (!options.direct && !scene->mpqs.try_read(R"(data\global\excel\MonStats2.txt)")) {
+        const auto message = std::format("d2d needs Diablo II 1.14d's data, and none loaded from\n{}\n"
+                                         "(no MonStats2.txt: these tables predate 1.10).\n\n"
+                                         "In the launcher, click \"Fix: use LODPatch_114d.exe...\" and pick Blizzard's "
+                                         "1.14d patch installer. The log has what was tried:\n{}",
+                                         patch_layer.empty() ? data_dir.string() : patch_layer.string(), (user_dir / "d2d.log").string());
+        d2d::log::error("{}", message);
         if (!headless) SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "d2d", message.c_str(), nullptr);
         return 1;
     }
