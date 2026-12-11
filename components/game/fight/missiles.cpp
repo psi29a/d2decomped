@@ -1040,9 +1040,17 @@ auto Fight::missile_tick(std::uint32_t now_ms) -> void {
                 launch(sub->second, trail_skill ? *trail_skill : *skill, missile.level, (float(at_x) + 0.5f) / 5, (float(at_y) + 0.5f) / 5, 0, 0,
                        sub->second.range + sub->second.lev_range * missile.level, now_ms);
             }
-            if (missile_info.clt_do == 13 && !missile_info.clt_sub_rows.empty() && level)
-                if (auto shard = client_shard(*level, missile, calc(*skill, skill->calc[0], missile.level), calc(*skill, skill->calc[1], missile.level), age, now_ms))
+            if (missile_info.clt_do == 13 && !missile_info.clt_sub_rows.empty() && level) {
+                // The client's calcs: FUN_00646ca0(owner, ...) hands the owner (FUN_004639d0, 0x4d3fb0) to the calc,
+                // so a rand() in one steps the caster's client seed (as hurricane_debris's), never the game's.
+                auto client_env = calc_env();
+                client_env.rng = &actor->player.client_seed;
+                const auto client_calc = [&](const d2d::rules::Calc& calc_row) {
+                    return d2d::rules::eval_calc(game_data->skills, calc_row, client_env, skill->id, missile.level);
+                };
+                if (auto shard = client_shard(*level, missile, client_calc(skill->calc[0]), client_calc(skill->calc[1]), age, now_ms))
                     client_made.push_back(std::move(*shard));
+            }
             if ((missile_info.srv_do == 10 || missile_info.srv_do == 25) && sub != game_data->missiles.end()) {
                 const int every = std::max(calc(*skill, skill->calc[1], missile.level), 1), radius = std::max(calc(*skill, skill->calc[0], missile.level), 1);
                 if (age % every == 0) {
