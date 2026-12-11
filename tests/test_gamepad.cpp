@@ -421,6 +421,14 @@ int main() try {
         cfg = { { "pad_primary", "south,right_trigger" }, { "pad_inventory", "north" }, { "pad_deadzone", "20" } };
         const Config old = load_config(lookup, problems);
         assert(problems.size() == 1 && old.bindings == Bindings{} && old.deadzone == 0.2f);
+        problems.clear();
+        cfg = { { "pad_skill_buttons", "0" }, { "pad_quest_log", "none" } };   // no pad_primary: still the old layout's
+        const Config partial = load_config(lookup, problems);
+        assert(problems.size() == 1 && partial.bindings == Bindings{});
+        problems.clear();
+        cfg = { { "pad_deadzone", "20" } };                                     // no button lines: nothing to report
+        const Config settings_only = load_config(lookup, problems);
+        assert(problems.empty() && settings_only.deadzone == 0.2f);
     }
     // A held d-pad repeats in a panel after the delay, and the field's belt does not.
     {

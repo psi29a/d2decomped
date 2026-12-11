@@ -205,7 +205,8 @@ template <class Lookup>
     // defaults instead. A missing key keeps its default.
     const std::string* layout = lookup("pad_skill_buttons");
     const bool own_layout = layout && *layout == "1";
-    if (!own_layout && lookup("pad_primary")) problems.push_back("pad bindings from the old layout: the default layout instead");
+    const bool any_binding = std::ranges::any_of(kActionNames, [&](std::string_view name) { return lookup(("pad_" + std::string(name)).c_str()) != nullptr; });
+    if (!own_layout && (any_binding || lookup("pad_secondary"))) problems.push_back("pad bindings from the old layout: the default layout instead");
     const Bindings defaults;
     for (std::size_t action = 0; own_layout && action < std::size_t(Action::Count); ++action) {
         const std::string key = "pad_" + std::string(kActionNames[action]);
