@@ -405,6 +405,10 @@ void render_ingame(std::vector<std::uint8_t>& framebuffer,
             bool baseline = false;   // text_y is the baseline (FUN_00501a80), not the glyphs' top
         };
         std::vector<NameBox> name_boxes;
+        // FUN_00503000's one-line text: the .tbl height at the language's scales (rules::hover_text_height), not the
+        // glyphs' frames (Font16's are 16 tall to its 10).
+        const auto hover_scales = d2d::game::language_font_scales(scene.language);
+        const int hover_h = d2d::rules::hover_text_height(scene.font.tbl_height(), hover_scales.line);
         // Paints them on `target`, whose left edge is the world buffer's x `shift`.
         auto paint_names = [&](std::vector<std::uint8_t>& target, int shift) {
             const int target_w = fb_width(target);
@@ -499,19 +503,18 @@ void render_ingame(std::vector<std::uint8_t>& framebuffer,
                 g_drawn.cursor.reset();
                 warp->shown = true;                          // the cursor took it: its record lights, near or not
                 if (!warp->text.empty()) {
-                    const auto box = d2d::rules::hover_box(warp->x + off, warp->y, true, scene.font.measure(warp->text), scene.font.line_height(), world_w, int(kScreenHeight));
-                    name_boxes.push_back({ box, 2, {}, { 255, 255, 255 }, warp->text, box[0] + 4, box[1], false });
+                    const auto box = d2d::rules::hover_box(warp->x + off, warp->y, true, scene.font.measure(warp->text), hover_h, world_w, int(kScreenHeight));
+                    name_boxes.push_back({ box, 2, {}, { 255, 255, 255 }, warp->text, box[0] + 4, d2d::rules::hover_text_baseline(box[3], scene.font.tbl_height(), hover_scales.lift), true });
                 }
             }
         }
         // Name over whatever the cursor points at, centred above it, on a
-        // box a quarter as bright (FUN_00503000: draw mode 2, text + 8 wide).
+        // box a quarter as bright (FUN_00503000: draw mode 2, text + 8 wide), its bottom at the unit's top.
         if (hovered.first && (hovered.first->npc > -10 || hovered.first->npc <= -1000)) {   // monsters: their bar at the top
             const auto& hovered_name = *hovered.first->name;
-            const auto& box  = hovered.second;
-            const int width = scene.font.measure(hovered_name) + 8, top = box[1] - scene.font.line_height() - 2;
-            name_boxes.push_back({ { (box[0] + box[2]) / 2 - width / 2, top, (box[0] + box[2]) / 2 - width / 2 + width, top + scene.font.line_height() + 2 }, 2, {},
-                                   hovered.first->rgb, hovered_name, (box[0] + box[2]) / 2 - scene.font.measure(hovered_name) / 2, top, false });
+            const auto& unit_box = hovered.second;
+            const auto box = d2d::rules::hover_box((unit_box[0] + unit_box[2]) / 2, unit_box[1] - 2, true, scene.font.measure(hovered_name), hover_h, world_w, int(kScreenHeight));
+            name_boxes.push_back({ box, 2, {}, hovered.first->rgb, hovered_name, box[0] + 4, d2d::rules::hover_text_baseline(box[3], scene.font.tbl_height(), hover_scales.lift), true });
         }
         const bool dim_automap = automap && !automap->covered && hud.touch_compact && automap->open;
         if (dim_automap && wide)
