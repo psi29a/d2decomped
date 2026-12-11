@@ -140,7 +140,6 @@ DT1 block of format 0x2000, and `FUN_0060da80` above for 0x1000.
     tools/emu/.venv/bin/python tools/emu/subtile_reencode_self.py --exe game.exe --mutation-check
     tools/emu/.venv/bin/python tools/emu/row_run_equal.py    --exe game.exe --mutation-check
     tools/emu/.venv/bin/python tools/emu/row_run_unequal.py  --exe game.exe --mutation-check
-    tools/emu/.venv/bin/python tools/emu/row_run_cl.py       --exe game.exe --mutation-check
     tools/emu/.venv/bin/python tools/emu/subtile_pixels_decode.py     --exe game.exe --mutation-check
     tools/emu/.venv/bin/python tools/emu/subtile_descriptor_decode.py --exe game.exe --mutation-check
     tools/emu/.venv/bin/python tools/emu/tile_hash_free.py --exe game.exe --mutation-check
