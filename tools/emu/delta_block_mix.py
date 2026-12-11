@@ -213,10 +213,11 @@ def make_cases(count):
 
     for i, c in enumerate((0, 1, 2, 5, 8, 11, 12, 13, 14, 23, 24, 25, 36, 37, 48)):
         add(c, (0x12345678 + i * 0x9E3779B1) & M)
-    while len(out) < count:
+    fixed = len(out)                            # the hand cases always run, even at --count 1
+    while len(out) < max(count, fixed):
         c = rng.randrange(0, 64)
         add(c, (len(out) * 0x9E3779B1) & M)
-    return out[:count]
+    return out[:max(count, fixed)]
 
 
 class Rig:

@@ -194,7 +194,7 @@ def model(case, mutation=None):
 def make_cases(count):
     rng = random.Random(0x48B680)
     cases = []
-    for i in range(count):
+    for i in range(max(count, 5)):            # the five modes always run, even at --count 1
         mode = i % 5
         if mode == 2:                            # first region miss: break exactly one test
             w, h = rng.randrange(300, 1023, 2), rng.randrange(250, 799)

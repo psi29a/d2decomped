@@ -217,12 +217,13 @@ def make_cases(count):
     cases.append(mk(bx=5, by=25))                                    # target left of, above mover
     cases.append(mk(bx=10, by=20))                                   # equal coordinates: no delta
 
-    while len(cases) < count:
+    fixed_count = len(cases)                    # the hand cases always run, even at --count 1
+    while len(cases) < max(count, fixed_count):
         n = len(cases)
         e38 = [7, -2, 0, 40][n % 4]
         cases.append(mk(idx=n % 3, bx=10 + (n % 7) - 3, by=20 + (n % 5) - 2,
                         e38=e38, step=(n % 5) - 1))
-    return cases[:count]
+    return cases[:max(count, fixed_count)]
 
 
 class Rig:

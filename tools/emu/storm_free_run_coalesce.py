@@ -140,15 +140,16 @@ def make_cases(count):
         [(0x8000, True), (0x7FF8, True)],        # adjacent merge exactly at the 0xFFFF edge
         [(16, True), (16, False)],               # occupied trailing after a free block
     ]
-    cases = list(fixed)
+    cases = list(fixed)                         # the hand cases always run, even at --count 1
+    fixed_count = len(cases)
     sizes = [8, 16, 24, 32, 40, 48]
-    while len(cases) < count:
+    while len(cases) < max(count, fixed_count):
         blocks = []
         for _ in range(rng.randrange(2, 7)):
             size = rng.choice(sizes + [0x7FF8, 0x8000]) if rng.randrange(10) == 0 else rng.choice(sizes)
             blocks.append((size, rng.random() < 0.65))
         cases.append(blocks)
-    return cases[:count]
+    return cases[:max(count, fixed_count)]
 
 
 def check(rig, blocks, mutation=None):
