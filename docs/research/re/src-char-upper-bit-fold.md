@@ -2,8 +2,9 @@
 
 One row of `build/gaps/functions.tsv` read from the local disassembly of game.exe
 1.14d (SHA-256 `631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf`):
-`Disasm` over the function's own range and `DumpBytes 0x51dcd0 0x51dd10 0x10` for
-its bytes (`grep -nE '^0051dc' build/gaps/functions.tsv` lists the row). The
+`Disasm` over the function's own range and `DumpBytes 0x51dcd0 0x51dd10 0x10
+/tmp/char-upper-bit-fold.txt` for its bytes (`grep -nE '^0051dc'
+build/gaps/functions.tsv` lists the row). The
 entry folds one ASCII character with the CRT helper `FUN_00685385` and then mixes
 either three bits taken out of a dword or one bit of its stack word into it,
 depending on where the folded character lands. The oracle is
@@ -17,10 +18,11 @@ The **d2d** column is as in [game-frontier.md](game-frontier.md).
 ## `FUN_0051dcd0` (`char_upper_bit_fold`)
 
 58 bytes, `558bec0fbe06538a5d0850e8a576160083c4043c3788067f118a0f80e10732c8880ec12f035b5dc20400 3c417d0780e30132d8881e5b5dc20400`
-(`DumpBytes 0x51dcd0 0x51dd10 0x10`):
+(`DumpBytes 0x51dcd0 0x51dd10 0x10 /tmp/char-upper-bit-fold.txt`):
 
 ```
-0051dcd0  PUSH EBP                        ; 55 8b ec
+0051dcd0  PUSH EBP                        ; 55
+0051dcd1  MOV EBP,ESP                     ; 8b ec        the frame pointer
 0051dcd3  MOVSX EAX,byte ptr [ESI]        ; 0f be 06    the character
 0051dcd6  PUSH EBX                        ; 53
 0051dcd7  MOV BL,byte ptr [EBP + 0x8]     ; 8a 5d 08    the argument's low byte
@@ -61,7 +63,9 @@ the entry restores `EBX` and `EBP` only, so the oracle claims `EAX`, `EBX`,
 `EDX`, `ESI`, `EDI` and `EBP` and leaves `ECX` out.
 
 `tools/emu/char_upper_bit_fold.py` runs the real callee un-hooked and claims the
-fold through `EAX` and through the word `PUSH EAX` leaves at `ENTRY_ESP - 0xc`,
-so the case fold is covered by the run rather than restated. It checks 300 cases
-(9 of them fixed) and `--mutation-check` plants 39 defects, one at a time, and
-requires each to be caught.
+sign-extended input through the word `PUSH EAX` leaves at `ENTRY_ESP - 0xc` (for
+`'k'` that word still holds `'k'`) and the fold result through `EAX` (for `'k'`
+that is `'K'`), so the case fold is covered by the run rather than restated. Run
+`cd tools/emu && .venv/bin/python char_upper_bit_fold.py --exe /path/to/game.exe
+--mutation-check` and it prints the case and mutation totals; `--mutation-check`
+plants one defect at a time and requires each to be caught.
