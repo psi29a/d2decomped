@@ -3241,6 +3241,7 @@ address	name	evidence
 006bc290	set_triple_dwords	cdecl, four stack dwords (ret 0x10), no return: given an object it writes the first argument to +0x118, the second to +0x11c and the third to +0x120, and does nothing when the object pointer is null. XrefsTo found no static caller; the offsets sit in the Battle.net / slot-pool code neighbourhood (slot_pool_reset reads +0x108 and +0x118). Measured 2026-12-05.
 006bc560	object_field_110_call_set	Stack object: FUN_0040e230 on (0x6bc3a0, the object, object+0x128) with ECX = object+8, the answer stored at +0x110, returns 1. No callers (unnamed-frontier.md)
 006bc680	guarded_flag_set	One stack word, a null test over CALL FUN_006bc2c0, RET 0x4; the callee sets two flag dwords under the section at [[ESI+0x110]+0xc]. Only caller FUN_0044a070 (unnamed-frontier.md)
+006bc780	socket_destroy	One stack word (ret 4), a null socket returns at once: FUN_006bc2c0 closes it, FUN_006c1f80 drains the queue at +0x170, the holder at +0x110 is freed through FUN_0040dbd0 when its +0x24 is set and cleared only on that branch, then SMemFree frees the socket itself (file 0x6fc418, line 0x27c). Sole caller FUN_00449ad0 (Src/D2QSSocket.cpp; d2qs-queue.md). Measured 2026-12-11.
 006bc810	object_field_110_get	the dword at +0x110 of the one stack word, 0 for a null word; RET 0x4, no callee
 006bc860	member_110_call_guarded	Three stack words (object, EDX value, a word): -1 when the object or its +0x110 field is null or the dword at that field is 0, else FUN_006bc030 on the field, EDX and the low half of the word. One caller FUN_006bc8a0 (unnamed-frontier.md)
 006bcac0	slot_pool_reset	Fastcall pool not locked (+0x108): next -1, counts 0, +0x118 = 0x8000, each slot's first word 0. 5 callers, ported: FUN_00472590, FUN_004726f0, FUN_00472c20 (unnamed-frontier.md)
@@ -3316,6 +3317,9 @@ address	name	evidence
 006c08a0	qs_process_msg	"PACKET_INVALID in QSrvProcessMsg", "sQSSpamCheck in QSrvProcessMsg"
 006c0b80	calc_stack_push	EAX stack: pushes while under 0x40 (count +0x100). Only caller d2d_skills_eval_calc (unnamed-frontier.md)
 006c0ba0	calc_stack_pop	Pops, 0 when empty. Only caller d2d_skills_eval_calc (unnamed-frontier.md)
+006c1f80	queue_free	No arguments: walks the chain at +0x1c from the head, SMemFree on each node (file 0x6fc88c, line 0x27) reading the next pointer first, then clears +0x20 and +0x1c and deletes the section at +0x4. No lock is taken and the flag at +0 is left alone; sole caller FUN_006bc780 (Src/D2QSQueue.cpp; d2qs-queue.md). Measured 2026-12-11.
+006c1fd0	queue_flag	No arguments, the section at +0x4 taken and left around the read: answers the dword at +0, the flag FUN_006c2090 sets to 1 when a pop's buffer was smaller than the head node. No assert string names its file; the object is the queue's, section and flag included (Src/D2QSQueue.cpp; d2qs-queue.md). Measured 2026-12-11.
+006c1ff0	queue_append	ECX the queue, EDX the source, one stack word (ret 4): the length, a zero one reaching the fatal-error report before the lock. Under the section at +0x4 it allocates length+8 bytes (file 0x6fc88c, line 0x4e), writes the word length at +0, a zero next at +4, copies the payload at +8, links the node at the tail (or makes it the head of an empty queue) and makes it the new tail; the flag at +0 is untouched (Src/D2QSQueue.cpp; d2qs-queue.md). Measured 2026-12-11.
 006c2280	qsnt_post_read	ReadFile overlapped +0x44, QServerNT.cpp 0x3ed / 0x430
 006c23b0	qsnt_queue_send	node {len, next, data} on +0x74
 006c2420	qsnt_accept	"[sQSNTAccept]  *** Deleted socket %d (%s) - %s ***"
