@@ -2409,6 +2409,9 @@ address	name	evidence
 0060cdb0	tile_hash_alloc	FindTiles.cpp: allocates (line 0x2a; asserts 0x2b) and zeroes 0x200 bytes, the 128 buckets (frontier-ring.md)
 0060cea0	tile_hash_note	FindTiles.cpp; ESI record, EDI value: unless the value is on ESI +0xc's list (next +4), a new node (line 0x6e; asserts 0x6f) holding it goes in front (frontier-ring.md)
 0060cf00	tile_hash_add	FindTiles.cpp; EDI tile, EBX list head: pushes a 0x14-byte node (line 0x82; asserts 0x83) of the tile's +0x18, +0x1c, +0x14, a second node (line 0x8e; asserts 0x8f) ... (frontier-ring.md)
+0060d510	subtile_grid	ECX the source grid, EDX a second grid or zero, the descriptor (0x14 bytes) back in EAX: with EDX it copies 0x300 dwords and sets the size to 0xc00, which the CMP ESI,0xffff / JG check then sends to the fatal-error report, so that branch is dead; with EDX zero the grid comes from FUN_0060d430 with its size truncated into the word at +0xa, and the five dwords are zeroed first (Src/SubTile.cpp; subtile.md). Measured 2026-12-11.
+0060d7e0	subtile_has_holes	EAX the 0x200-byte subtile, no stack argument: walks the isometric window (+0xe and four bytes on row 0, +0 and 0x20 on row 7, then back; row 14 is last, row 15 is not read) and answers 1 on the first zero byte, 0 otherwise (Src/SubTile.cpp; subtile.md). Measured 2026-12-11.
+0060d9c0	subtile_diamond	Two stack words (ret 8): the descriptor and the source. Allocates 0x100 bytes (file 0x6e61f8, line 0x185), zeroes them, packs the fifteen windows end to end, then writes word 1 at +0x8, word 0x100 at +0xa and the buffer at +0x10, leaving the descriptor's other bytes alone (Src/SubTile.cpp; subtile.md). Measured 2026-12-11.
 0060dc70	stpl_string_dup_low	thiscall: SStrDup (0x414310) of the stack word stored at *this, this returned; same body as FUN_0060dd00, no xref
 0060dcb0	stpl_string_assign	frees the old (stpl.h 0x5e9), FUN_00414310 (SStrDup) the new
 0060dd00	stpl_string_dup	FUN_00414310 into *this
