@@ -13,9 +13,9 @@ own pair at `+0x4`. The **d2d** column is as in
 
 | Address | Name | Reading | d2d |
 |---|---|---|---|
-| `FUN_0060ec40` | `stpl_list_head_unlink` | 60 bytes, one callee, `ECX` in, no stack word, bare `RET`. `FUN_0060e820` (`stpl_list_unlink_all`, h-lists.md line 46) drains the header at `ECX`, then `LEA EAX,[ESI + 0x4]` takes the header's own pair: a zero first word leaves, otherwise the second word picks the address the first word is written to (signed-positive it is an offset off the pair, negative it is the complement), the written node's `+0x4` takes that second word and the pair is cleared. `XrefsTo 0x60ec40` on 2026-12-10 lists no reference, call or data. `tools/emu/stpl_list_head_unlink.py` replaces the helper and lets the rest run | not compared |
-| `FUN_0060f190` | `stpl_list_head_unlink_2` | 60 bytes, one callee, `ECX` in, no stack word, bare `RET`: the 60 bytes of `FUN_0060ec40` (`stpl_list_head_unlink`) with that one `CALL` targeting `0x60ecb0`, the second unlink-all instantiation [chat-ignorelist.md](chat-ignorelist.md) line 293 describes, and the same unlink of the header's own pair at `+0x4` afterwards. `XrefsTo 0x60f190` on 2026-12-10 lists one reference, the `CALL` at `0x6ca356` inside the synthetic `Unwind@006ca350` entry. `tools/emu/stpl_list_head_unlink_2.py` replaces the helper and lets the rest run | not compared |
-| `FUN_0060f2c0` | `stpl_list_head_unlink_3` | 60 bytes, one callee, `ECX` in, no stack word, bare `RET`: the same 60 bytes as `FUN_0060ec40` (`stpl_list_head_unlink`) down to the same `CALL 0x0060e820` (`stpl_list_unlink_all`), and the same unlink of the header's own pair at `+0x4` afterwards. `XrefsTo 0x60f2c0` on 2026-12-10 lists no reference, call or data. `tools/emu/stpl_list_head_unlink_3.py` replaces the helper and lets the rest run | not compared |
+| `FUN_0060ec40` | `stpl_list_head_unlink` | 60 bytes, one callee, `ECX` in, no stack word, bare `RET`. `FUN_0060e820` (`stpl_list_unlink_all`, h-lists.md line 46) drains the header at `ECX`, then `LEA EAX,[ESI + 0x4]` takes the header's own pair: a zero first word leaves, otherwise the second word picks the address the first word is written to: zero or a signed-positive second word names `pair + second_word - [head + 0x4]`, a negative one names the second word's complement; the written node's `+0x4` takes that second word and the pair is cleared. `XrefsTo 0x60ec40` on 2026-12-10 lists no reference, call or data. `tools/emu/stpl_list_head_unlink.py` replaces the helper and lets the rest run | not compared |
+| `FUN_0060f190` | `stpl_list_head_unlink_2` | 60 bytes, one callee, `ECX` in, no stack word, bare `RET`: the same 60 bytes as `FUN_0060ec40` (`stpl_list_head_unlink`) except for that one `CALL`'s displacement, which targets `0x60ecb0`, the second `stpl_list_unlink_all` instantiation [chat-ignorelist.md](chat-ignorelist.md) line 293 describes, and the same unlink of the header's own pair at `+0x4` afterwards. `XrefsTo 0x60f190` on 2026-12-10 lists one reference, the `CALL` at `0x6ca356` inside the synthetic `Unwind@006ca350` entry. `tools/emu/stpl_list_head_unlink_2.py` replaces the helper and lets the rest run | not compared |
+| `FUN_0060f2c0` | `stpl_list_head_unlink_3` | 60 bytes, one callee, `ECX` in, no stack word, bare `RET`: the same 60 bytes as `FUN_0060ec40` (`stpl_list_head_unlink`) except for that one `CALL`'s displacement, down to the same target `0x0060e820` (`stpl_list_unlink_all`), and the same unlink of the header's own pair at `+0x4` afterwards. `XrefsTo 0x60f2c0` on 2026-12-10 lists no reference, call or data. `tools/emu/stpl_list_head_unlink_3.py` replaces the helper and lets the rest run | not compared |
 
 ## `FUN_0060ec40` (`stpl_list_head_unlink`)
 
@@ -53,13 +53,14 @@ left of the header afterwards is the pair at `+0x4`, and the last six
 instructions are the unlink step the helper itself applies to each of its nodes:
 store the head at the address the second word names, copy that second word into
 the head's `+0x4` and zero the pair. `EAX` on the way out holds the pair, the
-`LEA` at `0x60ec48`, and `ECX` holds the head because of the reload at
-`0x60ec65`. The two branches differ only in how the second word becomes an
+`LEA` at `0x60ec48`. `ECX` holds the head only on the path that takes the pair,
+because of the reload at `0x60ec65`; a zero first word jumps to the epilogue
+before it, so there `ECX` keeps the value the helper left. The two branches differ only in how the second word becomes an
 address, the same signed-positive/complement pair encoding
 [h-lists.md](h-lists.md) records for the list fields.
 
-`XrefsTo 0x60ec40` on 2026-12-10 lists no reference, call or data, so the entry
-is reached from a table or from code Ghidra did not tie back. Its helper is
+`XrefsTo 0x60ec40` on 2026-12-10 lists no reference, call or data; whether
+anything reaches the entry through a table or an indirect call is untraced. Its helper is
 `FUN_0060e820`, named `stpl_list_unlink_all` in names.tsv and described at
 [h-lists.md](h-lists.md) line 46.
 
@@ -67,8 +68,8 @@ The oracle is `tools/emu/stpl_list_head_unlink.py`:
 
 ```
 cd tools/emu
-.venv/bin/python stpl_list_head_unlink.py --exe "$D2_GAME_EXE" --count 300 --mutation-check
-.venv/bin/python stpl_list_head_unlink.py --exe "$D2_GAME_EXE" --count 1 --mutation-check
+.venv/bin/python stpl_list_head_unlink.py --exe /path/to/game.exe --count 300 --mutation-check
+.venv/bin/python stpl_list_head_unlink.py --exe /path/to/game.exe --count 1 --mutation-check
 ```
 
 `FUN_0060e820` is hooked so a case controls its answer and records the header it
@@ -89,7 +90,7 @@ and the guard.
 ```
 0060f190  PUSH ESI
 0060f191  MOV ESI,ECX                  ; the header
-0060f193  CALL 0x0060ecb0              ; the second unlink-all
+0060f193  CALL 0x0060ecb0              ; the second unlink_all
 0060f198  LEA EAX,[ESI + 0x4]          ; the header's pair
 0060f19b  MOV ESI,[EAX]                ; the head
 0060f19d  TEST ESI,ESI
@@ -114,26 +115,26 @@ and the guard.
 
 The helper here is `FUN_0060ecb0`, which has no names.tsv row;
 [chat-ignorelist.md](chat-ignorelist.md) line 293 places it with `FUN_0060edb0`
-and its copy `FUN_0060eef0` as the unlink-every-node call behind
+and its copy `FUN_0060eef0` as the call that unlinks each node behind
 `FUN_0060ef30`. `XrefsTo 0x60f190` on 2026-12-10 lists the `CALL` at `0x6ca356`
-in `Unwind@006ca350`, a synthetic unwind entry rather than a caller, so the
-entry is reached from a table or from code Ghidra did not tie back.
+in `Unwind@006ca350`, a synthetic unwind entry rather than a caller; any other
+reachability is untraced.
 
 The oracle is `tools/emu/stpl_list_head_unlink_2.py`, which carries the same
 28 mutants and the same observables as the `FUN_0060ec40` one:
 
 ```
 cd tools/emu
-.venv/bin/python stpl_list_head_unlink_2.py --exe "$D2_GAME_EXE" --count 300 --mutation-check
-.venv/bin/python stpl_list_head_unlink_2.py --exe "$D2_GAME_EXE" --count 1 --mutation-check
+.venv/bin/python stpl_list_head_unlink_2.py --exe /path/to/game.exe --count 300 --mutation-check
+.venv/bin/python stpl_list_head_unlink_2.py --exe /path/to/game.exe --count 1 --mutation-check
 ```
 
 ## `FUN_0060f2c0` (`stpl_list_head_unlink_3`)
 
 60 bytes, `0x60f2c0..0x60f2fb`, `56 8bf1 e858f5ffff` at the head. These are the
-60 bytes of `FUN_0060ec40` (`stpl_list_head_unlink`) byte for byte, the
-displacement of that `CALL` differing only because the call site sits elsewhere:
-both target `0x60e820`.
+same 60 bytes as `FUN_0060ec40` (`stpl_list_head_unlink`) except for the
+displacement of that `CALL`, which differs only because the call site sits
+elsewhere: both target `0x60e820`.
 
 ```
 0060f2c0  PUSH ESI
@@ -161,14 +162,14 @@ both target `0x60e820`.
 0060f2fb  RET
 ```
 
-`XrefsTo 0x60f2c0` on 2026-12-10 lists no reference, call or data, so this copy
-is reached from a table or from code Ghidra did not tie back.
+`XrefsTo 0x60f2c0` on 2026-12-10 lists no reference, call or data; whether
+anything reaches this copy is untraced.
 
 The oracle is `tools/emu/stpl_list_head_unlink_3.py`, which carries the same
 28 mutants and the same observables as the `FUN_0060ec40` one:
 
 ```
 cd tools/emu
-.venv/bin/python stpl_list_head_unlink_3.py --exe "$D2_GAME_EXE" --count 300 --mutation-check
-.venv/bin/python stpl_list_head_unlink_3.py --exe "$D2_GAME_EXE" --count 1 --mutation-check
+.venv/bin/python stpl_list_head_unlink_3.py --exe /path/to/game.exe --count 300 --mutation-check
+.venv/bin/python stpl_list_head_unlink_3.py --exe /path/to/game.exe --count 1 --mutation-check
 ```
