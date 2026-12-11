@@ -3,7 +3,7 @@
 
 Run: uv run python rect_clip_to_screen.py [--exe /path/to/game.exe] [--mutation-check]
 
-# gaps-runs: 00511e80
+# gaps-runs: 00511e80 006c8380
 
 `FUN_00511e80` (0x511e80..0x511fac, `RET 0x8`) is a four-register helper: EAX the
 rectangle, EDX the object the four edge getters read, ECX the incoming x origin, and
@@ -14,9 +14,13 @@ misses the screen) or writes four clipped coordinates and returns 0. The only CR
 contact in its body is the fatal `CALL 0x681e09` that runs when the computed last
 coordinate is not positive — a post-computation invariant, not an input guard.
 
-Each case also fails when the abort arm is entered: the trap hook on 0x681e09
-records the hit instead of running the CRT exit, so "the abort arm is never
-reached" is checked, not assumed.
+`FUN_006c8380` (0x6c8380..0x6c84ac) is the same routine emitted a second time: its
+301 bytes differ from 0x511e80's only in the twenty bytes of the five `CALL rel32`
+fields and the two pushed line numbers (0xab against 0xd1), which this oracle asserts
+by comparing the two byte ranges. Both addresses share one model here, and each case
+also fails when the abort arm is entered: the trap hook on 0x681e09 records the hit
+instead of running the CRT exit, so "the abort arm is never reached" is checked, not
+assumed.
 
 The four callees are game-code getters that each return one dword of the object they
 are handed (`[obj+4]`, `[obj+8]`, `[obj+0xc]`, `[obj+0x10]`). They run as recording
@@ -36,6 +40,8 @@ from unicorn.x86_const import UC_X86_REG_EAX, UC_X86_REG_EIP, UC_X86_REG_ESP
 
 SHA256 = "631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf"
 FUNC = 0x511E80
+FUNC_DUP = 0x6C8380
+DUMP_LEN = 301
 
 GET_EDGE = (0x6018C0, 0x6018F0, 0x601920, 0x601950)   # [obj+4], +8, +0xc, +0x10
 CRT_EXIT = 0x681E09                                   # d2d_crt_exit wrapper, fatal arm
@@ -45,6 +51,16 @@ SCREEN_H = 0x7C913C                                   # the y bound, read at 0x5
 OUT_SIZE = 0x10
 FILL = 0xCD
 M32 = 0xFFFFFFFF
+
+# Byte positions that differ between the two bodies: the operand bytes of the
+# five CALL rel32 fields (0x12, 0x1b, 0x51, 0x9b, 0x111), the two moved CALLs on
+# the fatal arm (0xfc and 0x107), and the one byte of the pushed line number
+# (0xf6: PUSH 0xab at 0x511f75 against PUSH 0xd1 at 0x6c8475). Every other byte
+# of the 301 is identical, which is the twin claim this oracle starts from.
+TWIN_DIFF = {0x12, 0x13, 0x14, 0x1B, 0x1C, 0x1D, 0x51, 0x52, 0x53,
+             0x9B, 0x9C, 0x9D, 0xF6, 0xFC, 0xFD, 0x107, 0x108,
+             0x111, 0x112, 0x113}
+
 
 def s32(x):
     x &= M32
@@ -252,6 +268,17 @@ def check_case(rig, case, mutation=None, func=FUNC):
             f"got ({ret}, {out}, {trace}) want ({want_ret}, {want_out}, {want_trace})")
 
 
+def bytes_for(exe, addr, n):
+    """The file bytes at a virtual address, from the PE headers (no Ghidra here)."""
+    import pefile
+
+    pe = pefile.PE(str(exe), fast_load=True)
+    base = pe.OPTIONAL_HEADER.ImageBase
+    data = pe.get_memory_mapped_image()
+    off = addr - base
+    return bytes(data[off:off + n])
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--exe", type=Path, help="game.exe 1.14d")
@@ -269,14 +296,24 @@ def main():
     if hashlib.sha256(exe.read_bytes()).hexdigest() != SHA256:
         raise SystemExit(f"{exe} is not game.exe 1.14d")
 
+    body_a = bytes_for(exe, FUNC, DUMP_LEN)
+    body_b = bytes_for(exe, FUNC_DUP, DUMP_LEN)
+    diff = {i for i in range(DUMP_LEN) if body_a[i] != body_b[i]}
+    if diff != TWIN_DIFF:
+        raise SystemExit(f"the two bodies are not the same routine: diff at "
+                         f"{sorted(hex(i) for i in diff ^ TWIN_DIFF)}")
+
     rig = Rig(str(exe))
     rng = random.Random(args.seed)
     for name in SHAPES:                             # the fixed cases always run
         check_case(rig, FIXED[name], func=FUNC)
+        check_case(rig, FIXED[name], func=FUNC_DUP)
     for _ in range(max(0, args.count - len(SHAPES))):
         case = make_case(rng)
         check_case(rig, case, func=FUNC)
-    print(f"ok: {max(args.count, len(SHAPES))} cases for FUN_{FUNC:08x} rect_clip_to_screen")
+        check_case(rig, case, func=FUNC_DUP)
+    print(f"ok: {max(args.count, len(SHAPES))} cases for FUN_{FUNC:08x} rect_clip_to_screen "
+          f"and its twin FUN_{FUNC_DUP:08x}")
 
     if args.mutation_check:
         mutants = [
@@ -294,12 +331,13 @@ def main():
         ]
         for name, mutation in mutants:
             case = FIXED[SHAPE_FOR_MUTATION[mutation]]
-            try:
-                check_case(rig, case, mutation, FUNC)
-            except CaseFailure as err:
-                print(f"mutant {name}: caught — {err}")
-            else:
-                raise CaseFailure(f"mutant {name} was not caught at {FUNC:#x}")
+            for func in (FUNC, FUNC_DUP):
+                try:
+                    check_case(rig, case, mutation, func)
+                except CaseFailure as err:
+                    print(f"mutant {name}: caught — {err}")
+                else:
+                    raise CaseFailure(f"mutant {name} was not caught at {func:#x}")
         print("mutants ok")
 
 
