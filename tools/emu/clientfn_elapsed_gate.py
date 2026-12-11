@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""ClientFn 9 of the object dispatch table: FUN_004bdba0, the elapsed-time gate.
+"""ClientFn 9 of the object dispatch table: FUN_004bdba0, the elapsed-time and distance gate.
 
 Run: cd tools/emu && .venv/bin/python clientfn_elapsed_gate.py --exe /path/to/game.exe --mutation-check
 (no shebang; the sha256 of the exe is checked)
@@ -20,10 +20,10 @@ Run: cd tools/emu && .venv/bin/python clientfn_elapsed_gate.py --exe /path/to/ga
     004bdbb8  SUB ECX,EAX                      ; the gap
     004bdbba  CMP ECX,0x3e8
     004bdbc0  JBE 0x004bdbeb                   ; a second or less: answer 1
-    004bdbc2  CALL 0x00463dd0                  ; the current time
+    004bdbc2  CALL 0x00463dd0                  ; the client player
     004bdbc7  PUSH EAX
     004bdbc8  PUSH ESI
-    004bdbc9  CALL 0x006416d0                  ; (object, time)
+    004bdbc9  CALL 0x006416d0                  ; (object, player): the distance
     004bdbce  CMP EAX,0x19
     004bdbd1  JLE 0x004bdbe5                   ; 25 or less: stamp and answer 1
     004bdbd3  MOV ECX,[ESI + 0xc]
@@ -41,7 +41,8 @@ Run: cd tools/emu && .venv/bin/python clientfn_elapsed_gate.py --exe /path/to/ga
 
 A zero stamp is stamped with the current time and answers 1. A non-zero
 stamp with a gap of 0x3e8 ms or less keeps its stamp and answers 1. Past
-that, the object's `0x6416d0(object, now)` reading above 0x19 calls
+that, the distance between the object and the client player (`0x463dd0`
+returns `[0x7a6a70]`, `0x6416d0(a, b)` measures the two) above 0x19 calls
 `0x465f00(object->+0xc, 2)` and answers 0; at 0x19 or less it stamps the
 time and answers 1. The call log, the stamp and the answer in
 `AL` are the observables. `--mutation-check` plants one defect at a time in
@@ -71,10 +72,10 @@ class Model(rig.Model):
             return 1
         if ((now - stamp) & rig.MASK) <= limit:
             return 1
-        current = self.call("NOW", value=now)
-        reading = self.call("ELAPSED", "obj", current, value=self.answer("ELAPSED", 0))
+        player = self.call("PLAYER", value="player" if case.player else 0)
+        distance = self.call("DISTANCE", "obj", player, value=self.answer("DISTANCE", 0))
         threshold = {"threshold_18": 0x18, "threshold_26": 0x1A}.get(self.defect, 0x19)
-        if reading <= threshold:
+        if distance <= threshold:
             if self.defect != "no_stamp":
                 self.deadline = now
             return 1
@@ -90,15 +91,15 @@ def cases(count):
     out = []
     time = 0x10000
     for stamp in (0, time - 0x3E9, time - 0x3E8, time - 1, time, time + 1):
-        for reading in (0, 0x18, 0x19, 0x1A, 0x100):
-            out.append(rig.Case(label=f"stamp {stamp:#x} reading {reading:#x}", deadline=stamp, time=time,
-                                handle=0x5000, answers={"ELAPSED": reading, "CLIENT_FN": 0x1234}))
+        for distance in (0, 0x18, 0x19, 0x1A, 0x100):
+            out.append(rig.Case(label=f"stamp {stamp:#x} distance {distance:#x}", deadline=stamp, time=time,
+                                handle=0x5000, answers={"DISTANCE": distance, "CLIENT_FN": 0x1234}))
     while len(out) < count:
         index = len(out)
         moment = 0x20000 + index * 37
         out.append(rig.Case(label=f"random {index}", deadline=moment - (index % 7) * 0x100,
                             time=moment, state=index % 5, handle=0x4000 + index,
-                            answers={"ELAPSED": (index * 13) % 0x40, "CLIENT_FN": index}))
+                            answers={"DISTANCE": (index * 13) % 0x40, "CLIENT_FN": index}))
     return out
 
 

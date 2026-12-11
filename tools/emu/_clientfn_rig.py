@@ -12,8 +12,10 @@ object's own fields, and call the same small set of helpers:
     0x4cb460(object)                  ECX the object, no stack word
     0x4bc500(seed, min, max)          ECX the seed pair, EDX min, the max on
                                       the stack, the callee pops it
-    0x463dd0()                        the current time, no stack word
-    0x6416d0(object, time)            two stack words, the callee pops them
+    0x463dd0()                        the client player, `[0x7a6a70]`, no
+                                      stack word
+    0x6416d0(a, b)                    the distance between two units, two
+                                      stack words, the callee pops them
     0x465f00(handle, word)            ECX the handle, EDX the word, no stack word
     0x4b32d0(kind, sub)               two stack words, the callee pops them
     0x65c310(handle)                  one stack word, the callee pops it
@@ -57,8 +59,8 @@ STATE_FLAG = 0x624690
 STATE_LOAD = 0x470610
 STATE_RESET = 0x4CB460
 MODE_SET = 0x624390
-NOW = 0x463DD0
-ELAPSED = 0x6416D0
+PLAYER = 0x463DD0
+DISTANCE = 0x6416D0
 CLIENT_FN = 0x465F00
 KIND_LOOKUP = 0x4B32D0
 HANDLE_LOOKUP = 0x65C310
@@ -91,7 +93,8 @@ class Case:
         self.compare = fields.get("compare", 0)
         self.handle = fields.get("handle", 0x5000)
         self.free_ptr = fields.get("free_ptr", 0)
-        self.now_free = fields.get("now_free", 0)
+        self.player = fields.get("player", True)
+        self.player_free = fields.get("player_free", 0)
         self.time = fields.get("time", 1000)
         self.record = dict(fields.get("record", {}))
         self.answers = dict(fields.get("answers", {}))
@@ -179,12 +182,8 @@ def install_hooks(e, ctx):
     e.hook(DELAY, lambda ev: record("DELAY", (ev.mu.reg_read(emu.UC_X86_REG_ECX),
                                               ev.mu.reg_read(emu.UC_X86_REG_EDX), ev.arg(0)),
                                     answer("DELAY", 100)), 1)
-    def now_value():
-        value = ctx["case"].answer("NOW", ctx["case"].time)
-        return ctx["now"] if value == "now" else value
-
-    e.hook(NOW, lambda ev: record("NOW", (), now_value()), 0)
-    e.hook(ELAPSED, lambda ev: record("ELAPSED", (ev.arg(0), ev.arg(1)), answer("ELAPSED", 0)), 2)
+    e.hook(PLAYER, lambda ev: record("PLAYER", (), ctx["player_unit"] if ctx["case"].player else 0), 0)
+    e.hook(DISTANCE, lambda ev: record("DISTANCE", (ev.arg(0), ev.arg(1)), answer("DISTANCE", 0)), 2)
     e.hook(CLIENT_FN, lambda ev: record("CLIENT_FN",
                                         (ev.mu.reg_read(emu.UC_X86_REG_ECX), ev.mu.reg_read(emu.UC_X86_REG_EDX)),
                                         answer("CLIENT_FN", 1)), 0)
@@ -210,11 +209,11 @@ def prepare(emu_obj):
     stub = emu_obj.alloc(8)
     emu_obj.mu.mem_write(stub, b"\xa1" + dword(stamp) + b"\xc3")
     emu_obj.w32(TIME_GET_TIME, stub)
-    now = emu_obj.alloc(0x100)
-    ctx = {"obj": obj, "record": record, "holder": holder, "stamp": stamp, "now": now,
-           "calls": [], "roles": {}, "case": None}
+    player_unit = emu_obj.alloc(0x100)
+    ctx = {"obj": obj, "record": record, "holder": holder, "stamp": stamp,
+           "player_unit": player_unit, "calls": [], "roles": {}, "case": None}
     ctx["roles"] = {obj: "obj", obj + SEED_LO: "seed", record: "record", holder: "holder",
-                    now: "now"}
+                    player_unit: "player"}
     install_hooks(emu_obj, ctx)
     return ctx
 
@@ -239,18 +238,18 @@ def load_case(e, ctx, case):
     e.w32(obj + HANDLE, case.handle)
     e.w32(obj + FREE_PTR, case.free_ptr)
     e.w32(stamp, case.time)
-    e.mu.mem_write(ctx["now"], b"\0" * 0x100)
-    e.w32(ctx["now"] + FREE_PTR, case.now_free)
+    e.mu.mem_write(ctx["player_unit"], b"\0" * 0x100)
+    e.w32(ctx["player_unit"] + FREE_PTR, case.player_free)
     ctx["case"] = case
     ctx["calls"] = []
     ctx["roles"] = {obj: "obj", obj + SEED_LO: "seed", record: "record", holder: "holder",
-                    ctx["now"]: "now"}
+                    ctx["player_unit"]: "player"}
     if case.handle:
         ctx["roles"][case.handle] = "handle"
     if case.free_ptr:
         ctx["roles"][case.free_ptr] = "free"
-    if case.now_free:
-        ctx["roles"][case.now_free] = "free"
+    if case.player_free:
+        ctx["roles"][case.player_free] = "free"
 
 
 def real_run(emu_obj, func, case, ctx):
@@ -273,7 +272,7 @@ class Model:
         self.compare = 0
         self.handle = 0
         self.free_ptr = 0
-        self.now_free = 0
+        self.player_free = 0
         self.record = {}
         self.answers = {}
         self.calls = []
@@ -298,7 +297,7 @@ class Model:
         self.compare = case.compare
         self.handle = case.handle
         self.free_ptr = case.free_ptr
-        self.now_free = case.now_free
+        self.player_free = case.player_free
         self.record = dict(case.record)
         self.answers = case.answers
         self.time = case.time
