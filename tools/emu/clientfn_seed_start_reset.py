@@ -9,36 +9,38 @@ Run: cd tools/emu && .venv/bin/python clientfn_seed_start_reset.py --exe /path/t
 `FUN_004bd7c0` (150 bytes, 0x4bd7c0..0x4bd855) is the ClientFn 3 entry of the
 19-slot table at `0x7277f0`.
 
-    004bd7c0  PUSH EBX / ESI / EDI
-    004bd732  MOV ESI,ECX ; MOV EBX,0x1
-    004bd734  CMP dword ptr [ESI + 0xc8],0x0
-    004bd741  JNE 0x004bd76b                   ; the one-shot flag is set
-    004bd743  MOV EAX,[ESI + 0x20] / MOV ECX,0x6ac690c5 / MUL ECX
-    004bd74d  MOV ECX,[ESI + 0x24] / ADD EAX,ECX / ADC EDX,0
-    004bd754  MOV [ESI + 0x20],EAX / MOV [ESI + 0x24],EDX
-    004bd75c  AND EAX,0x3f
-    004bd75f  MOV [ESI + 0xd4],EAX            ; the first stamp: seed & 0x3f
-    004bd765  MOV [ESI + 0xc8],EBX            ; the one-shot flag
-    004bd76b  TEST byte ptr [ESI + 0xd4],0x3f
-    004bd772  JNE 0x004bd782
-    004bd774  CMP dword ptr [ESI + 0x10],EBX
-    004bd777  JE 0x004bd782
-    004bd779  PUSH ESI
-    004bd77a  MOV [ESI + 0x10],EBX            ; state 1
-    004bd77d  CALL 0x00624390                 ; (object)
-    004bd782  ADD dword ptr [ESI + 0xd4],EBX  ; the stamp advances by one
-    004bd788  CMP dword ptr [ESI + 0x10],0x2
-    004bd78c  JNE 0x004bd7b9
-    004bd78e  MOV EAX,[ESI + 0x20] / MOV ECX,[ESI + 0x24] / MUL 0x6ac690c5
-    004bd79b  XOR EDI,EDI / ADD EAX,ECX / ADC EDX,EDI
-    004bd7a1  MOV [ESI + 0x20],EAX / MOV [ESI + 0x24],EDX
-    004bd7a7  AND EAX,0x3f
-    004bd7aa  ADD [ESI + 0xd4],EAX           ; the second draw folded into the stamp
-    004bd7b0  PUSH ESI
-    004bd7b1  MOV [ESI + 0x10],EDI            ; state 0
-    004bd7b4  CALL 0x00624390                 ; (object)
+    004bd7c0  PUSH EBX / PUSH ESI
+    004bd7c2  MOV ESI,ECX
+    004bd7c4  CMP dword ptr [ESI + 0xc8],0x0    ; the one-shot flag
+    004bd7cb  PUSH EDI / MOV EBX,0x1
+    004bd7d1  JNE 0x004bd7fb                    ; already seeded, no draw
+    004bd7d3  MOV EAX,[ESI + 0x20] / MOV ECX,0x6ac690c5 / MUL ECX
+    004bd7dd  MOV ECX,[ESI + 0x24] / XOR EDI,EDI
+    004bd7e2  ADD EAX,ECX / MOV [ESI + 0x20],EAX
+    004bd7e7  ADC EDX,EDI / MOV [ESI + 0x24],EDX
+    004bd7ec  AND EAX,0x3f
+    004bd7ef  MOV [ESI + 0xd4],EAX              ; the first stamp: seed & 0x3f
+    004bd7f5  MOV [ESI + 0xc8],EBX              ; the one-shot flag
+    004bd7fb  TEST byte ptr [ESI + 0xd4],0x3f
+    004bd802  JNE 0x004bd812
+    004bd804  CMP dword ptr [ESI + 0x10],EBX
+    004bd807  JE 0x004bd812
+    004bd809  PUSH ESI
+    004bd80a  MOV [ESI + 0x10],EBX              ; state 1
+    004bd80d  CALL 0x00624390                   ; (object)
+    004bd812  ADD dword ptr [ESI + 0xd4],EBX    ; the stamp advances by one
+    004bd818  CMP dword ptr [ESI + 0x10],0x2
+    004bd81c  JNE 0x004bd849
+    004bd81e  MOV EAX,[ESI + 0x20] / MOV ECX,[ESI + 0x24] / MOV EDX,0x6ac690c5 / MUL EDX
+    004bd82b  XOR EDI,EDI / ADD EAX,ECX / ADC EDX,EDI
+    004bd831  MOV [ESI + 0x20],EAX / MOV [ESI + 0x24],EDX
+    004bd837  AND EAX,0x3f
+    004bd83a  ADD [ESI + 0xd4],EAX              ; the second draw folded in
+    004bd840  PUSH ESI
+    004bd841  MOV [ESI + 0x10],EDI              ; back to state 0
+    004bd844  CALL 0x00624390                   ; (object)
     004bd849  MOV ECX,ESI
-    004bd84b  CALL 0x004cb460                 ; (object)
+    004bd84b  CALL 0x004cb460                   ; (object)
     004bd850  POP EDI / POP ESI / MOV AL,BL / POP EBX / RET
 
 The one-shot flag `+0xc8` runs one seed advance and stamps `seed & 0x3f`
