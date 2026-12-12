@@ -271,8 +271,19 @@ The base y is 539 (= 60 + 255 + 224):
   by `FUN_0055eea0`. Any other mode comes off its body slot
   (`FUN_00627d40` → `FUN_00560cd0`, which needs nothing else on the
   cursor). A belt item has no body slot, so that fails and the sale
-  returns with nothing paid and no message. A worn belt sold spills its
-  boxes (`FUN_005608c0`). d2d: the World's `cmd::Sell`.
+  returns with nothing paid and no message (the vendor's copy, made
+  first, is freed: `FUN_00557fd0` at `0x579a2f`). A worn belt sold spills
+  its boxes (`FUN_005608c0`). d2d: the World's `cmd::Sell`.
+- The client never asks to sell a belt item: the belt's clicks don't
+  look at the store. A left click (`FUN_00498870`) sends C->S 0x24 with
+  an empty hand (`0x498918`), 0x23 or 0x25 with a Beltable item held
+  (`0x4988d4` / `0x4988c8`); a use (`FUN_00499d10` -> `FUN_00498a90`)
+  sends 0x26 (`0x498b4d`). Neither calls the sell click `FUN_004b3870`
+  (the only caller of the 0x32 / 0x33 sender `FUN_004b2650`) nor goes
+  through the grids' Ctrl + click sale (`FUN_0048ffe0`, `0x490261`). A
+  belt potion is sold by lifting it (its column drops, `FUN_0055edc0`)
+  and selling it from the cursor. d2d's belt clicks don't sell either,
+  and its World refuses a belt item's sale as above.
 - The client (FUN_004b6390 -> FUN_004b53f0) answers 7..0x10 with an
   NPC-menu box at the mouse (FUN_00468730 / 40): the text in colour 1
   (red), line height 0x15, over "Continue" (0xd4b, height 0xf, handler
