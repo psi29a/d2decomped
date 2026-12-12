@@ -21,7 +21,6 @@
 // the flail round stays open and the same code is asked again; there the ground is blocked so no drop lands, only
 // the two flags are compared (the copies are the game's asked drops, not what lay on the ground). Without D2_MPQ_DIR and D2_PATCH_INSTALLER it prints SKIP (exit
 // D2D_TEST_SKIPPED); with D2_REQUIRE_DATA=1 the same case fails.
-#include <ai.hpp>
 #include <character.hpp>
 #include <character_store.hpp>
 #include <d2s_items.hpp>
@@ -44,6 +43,7 @@
 #include <fstream>
 #include <sstream>
 #include <string>
+#include <utility>
 #include <vector>
 
 using namespace d2d::game;
@@ -99,13 +99,13 @@ int main(int argc, char** argv) try {
         for (std::string line; std::getline(file, line);) {
             std::istringstream words(line);
             Row row;
-            std::string d1, d2, d3;
+            std::string death1, death2, death3;
             std::string first;
             const bool noland = line.rfind("noland ", 0) == 0;
             if (noland) { words >> first; row.noland = true; row.level = d2d::rules::level_ids::kTravincal; }
             const bool head = noland ? bool(words >> row.k >> row.s) : bool(words >> row.k >> row.s >> row.level >> row.open);
             if (row.s == "None") row.s = "-";
-            if (!head || !(words >> d1 >> d2 >> d3) || !parse_death(d1, row.death[0]) || !parse_death(d2, row.death[1]) || !parse_death(d3, row.death[2])) {
+            if (!head || !(words >> death1 >> death2 >> death3) || !parse_death(death1, row.death[0]) || !parse_death(death2, row.death[1]) || !parse_death(death3, row.death[2])) {
                 std::fprintf(stderr, "test_council_rounds: malformed expect line: %s\n", line.c_str());
                 return 1;
             }
