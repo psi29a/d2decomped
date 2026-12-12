@@ -500,7 +500,7 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
                 if (missile.owner >= 0) foe.striker_id = missile.owner;
                 // Flag 1: FUN_0057cee0 puts its hit class on the unit (+0xb0), the last record's.
                 // A soft hit sets unit flag 0x8000, so S->C 0x0c and the struck sound.
-                foe.hit_class = missile.info->hit_class;
+                foe.struck_by(missile.info->hit_class);   // the record's too (Fight::drop_dry_infernos reads it back)
                 if (soft_hit(missile, rng)) ++foe.soft_hits;
                 break;
             }
