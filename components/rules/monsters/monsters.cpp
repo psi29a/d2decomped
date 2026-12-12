@@ -315,13 +315,16 @@ MonStats monster_stats(const Monsters& monsters, int type, int difficulty, Rng& 
     stats.exp += int(std::int64_t(stats.exp) * player_exp_pct(players) / 100);
     for (std::size_t element = 0; element < 3; ++element) {
         const auto& element_info = per_difficulty.elements[element];
+        // FUN_005a4f50 asks FUN_006538a0 for mask 0x40 + slot (0x5a51d7..0x5a51ee, 0x5a525c); the numbers of bit 6
+        // are El1's (0x653bbc), so every slot takes El1's min, max and length and only its own mode, type and chance.
+        const auto& numbers = per_difficulty.elements[0];
         // Every typed one keeps its mode and chance, which the swing rolls on
         // (roll_elements); one that does no damage here is type -2 (rand -3). A stun
         // is its length alone (stat 0x42), whatever its max.
-        if (type_info.el_type[element] == -1) continue;
-        const int kind = type_info.el_type[element] >= 0 && type_info.el_type[element] != kElStun && element_info.max <= 0 ? -2 : type_info.el_type[element];
-        stats.elements[element] = { kind, element_info.pct ? element_info.pct : 100, pct(level_row.damage[std::size_t(difficulty_index)], element_info.min),
-                    std::max(pct(level_row.damage[std::size_t(difficulty_index)], element_info.max), pct(level_row.damage[std::size_t(difficulty_index)], element_info.min)), element_info.dur, type_info.el_mode[element] };
+        if (type_info.el_type[element] == -1 || element_info.pct == 0) continue;   // a chance byte of 0 never rolls in (0x5a521d jbe)
+        const int kind = type_info.el_type[element] >= 0 && type_info.el_type[element] != kElStun && numbers.max <= 0 ? -2 : type_info.el_type[element];
+        stats.elements[element] = { kind, element_info.pct, pct(level_row.damage[std::size_t(difficulty_index)], numbers.min),
+                    std::max(pct(level_row.damage[std::size_t(difficulty_index)], numbers.max), pct(level_row.damage[std::size_t(difficulty_index)], numbers.min)), numbers.dur, type_info.el_mode[element] };
     }
     return stats;
 }
