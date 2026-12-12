@@ -1866,11 +1866,14 @@ d2d::d2s::Item roll_item(const Tables& tables, const std::string& code, int ilvl
     auto max_durability = [&] { const int most = item.max_durability + stat_total(d2d::d2s::kMaxDurability); return most + most * stat_total(d2d::d2s::kMaxDurabilityPercent) / 100; };   // FUN_00625e00
     auto has_durability = [&] { return base && !base->no_durability && base->durability > 0 && item.max_durability > 0 && stat_total(d2d::d2s::kIndestructible) < 1; };
     // Staffmods (FUN_005c0f90): 0-3 class skills of the type's class off
-    // tiers by ilvl, at level 1-3 (low: 1). A drop's percent add is 0.
+    // tiers by ilvl, at level 1-3 (low: 1). A drop's percent add is 0; a record with
+    // kStaffPercent (Charsi's imbue) adds its item level to the count roll (a zero count
+    // becomes one: 0x5c0ffa) and half of it to each level roll (0x5c11bd..0x5c11d6).
     auto staff_mods = [&] {
         if (!item_type || item_type->staff_mods >= 7) return;
         auto percent = [&] { return int(rng.next() % 100); };
-        const int roll = percent(), count = roll < 31 ? 0 : roll < 71 ? 1 : roll < 91 ? 2 : 3;
+        const int add = !classic && (record_flags & kStaffPercent) ? item.ilvl : 0;   // FUN_005c0d70 (version 0) gets no add: 0x5c129d
+        const int roll = percent() + add, count = roll > 90 ? 3 : roll > 70 ? 2 : roll > 30 || add ? 1 : 0;
         if (classic) {                                     // FUN_005c0d70
             const int tier = item.ilvl >= 25 ? 4 : item.ilvl >= 19 ? 3 : item.ilvl >= 12 ? 2 : 1;
             const int first = tables.class_first_skill[std::size_t(item_type->staff_mods)];
@@ -1904,7 +1907,7 @@ d2d::d2s::Item roll_item(const Tables& tables, const std::string& code, int ilvl
                 if (usable && std::ranges::find(picks, skill) == picks.end()) { picks[std::size_t(k)] = skill; break; }
             }
             int level = 1;
-            if (item.quality != 1) { const int level_roll = percent(); level = level_roll < 60 ? 1 : level_roll < 90 ? 2 : 3; }
+            if (item.quality != 1) { const int level_roll = percent() + add / 2; level = level_roll < 60 ? 1 : level_roll < 90 ? 2 : 3; }
             const auto old = std::ranges::find_if(item.props, [&](const auto& prop) { return prop.stat == d2d::d2s::kSingleSkill && prop.param == skill; });
             if (old != item.props.end()) old->value = level;
             else item.props.push_back({ d2d::d2s::kSingleSkill, skill, level });
@@ -2464,7 +2467,7 @@ d2d::d2s::Item imbue_item(const Tables& tables, const d2d::d2s::Item& item, int 
     const int ilvl = player_ilvl(clvl);
     Rng unit_seed{ game_seed.next() }, item_seed{ game_seed.next() };
     auto made = generate_item(tables, item.code, ilvl > 5 ? ilvl + 4 : ilvl, 6, item_seed, &unit_seed, nullptr, false, 0, 0, false,
-                              item.ethereal ? kForceEthereal : kNoEthereal);
+                              (item.ethereal ? kForceEthereal : kNoEthereal) | kStaffPercent);
     made.personalized = item.personalized;
     made.owner = item.owner;
     return made;
