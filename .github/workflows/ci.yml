@@ -140,9 +140,11 @@ jobs:
           sudo apt-get "${apt_opts[@]}" autoclean -qq   # drop superseded versions from the cache
           sudo chown -R "$USER" ~/apt-archives          # so the cache step can read them
 
+      # --overwrite: qtbase pulls in Homebrew's python, whose links (idle3.15)
+      # the Intel image's preinstalled python already holds.
       - name: Install dependencies (macOS)
         if: runner.os == 'macOS'
-        run: brew install cmake ninja sdl3 openal-soft qtbase stormlib
+        run: brew install --overwrite cmake ninja sdl3 openal-soft qtbase stormlib
 
       # FFmpeg: Linux and macOS build a Bink-only one (apps/d2d/CMakeLists.txt).
       # Windows: prebuilt release binaries rather than compiling anything.

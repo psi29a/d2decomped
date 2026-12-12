@@ -162,7 +162,7 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
         if (!gold_box && !game_menu.open) drive_use_item(mouse, keys_this_frame, audio);
         // The Party screen's clicks (FUN_0049bb60 / FUN_0049bdd0).
         const auto in_party_window = [&] { return party.open && mouse.x >= 80 && mouse.x < 400 && mouse.y >= 60 && mouse.y < 492; };
-        if (party.open && (net_game || lan_game() || coop_hud_hidden() || (pad_playing && pad_config.skill_buttons)) && !help.open && !controls.open && !game_menu.open) {
+        if (party.open && (net_game || lan_game() || coop_hud_hidden() || pad_playing) && !help.open && !controls.open && !game_menu.open) {
             const auto click = party.input(mouse, party_rows(), party_own());
             if (lan_game()) lan_party_click(click);
             if (net_game && click.kind == PartyPanel::Click::kButton) net_game->party_button(click.player);
@@ -173,7 +173,7 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
                 mouse.press_this_frame = mouse.release_this_frame = mouse.rpress_this_frame = false;
             }
         }
-        if (party.open && !net_game && !lan_game() && !coop_hud_hidden() && party_preview.empty() && !(pad_playing && pad_config.skill_buttons)) party.open = false;
+        if (party.open && !net_game && !lan_game() && !coop_hud_hidden() && party_preview.empty() && !pad_playing) party.open = false;
         // The merc's portrait (FUN_00493760 / FUN_004936e0 / FUN_004938e0): 700 ms
         // on it (x .. x + 0x2e, y 0x18 .. 0x3c) with nothing in hand lights it
         // and shows its hint; a right-click opens the Hireling screen; a
@@ -626,7 +626,7 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
             if (pad_playing) mouse.rpress_this_frame = false;
             const auto click = item_cursor_command(*scene, character.items, held, std::max(character.character_class, 0),
                                                 { inv_open, stash_open, cube_open, belt_up.shown, character.expansion }, mouse.x, mouse.y);
-            const bool direct_ui = (pad_playing && pad_config.skill_buttons) || touch_enabled;
+            const bool direct_ui = pad_playing || touch_enabled;
             if (const auto* to_cursor = click.cmd ? std::get_if<cmd::ToCursor>(&*click.cmd) : nullptr) {
                 const auto target = std::ranges::find(character.items, to_cursor->item, &d2d::d2s::Item::id);
                 if (!direct_ui || (target != character.items.end() && target->id != identify_with && !target->identified)) {
@@ -681,11 +681,11 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
                 if (scroll.deciphered) { scroll.order.reset(); send(cmd::ReadScroll{ used->id }); }   // to a joined host too
             }
             else if (used != character.items.end() &&
-                     (((pad_playing && pad_config.skill_buttons) || touch_enabled) ? item_use(*used).kind == ItemUseKind::Identify : (used->code == "isc" || used->code == "ibk"))) {
+                     ((pad_playing || touch_enabled) ? item_use(*used).kind == ItemUseKind::Identify : (used->code == "isc" || used->code == "ibk"))) {
                 identify_with = used->id;
                 audio.play_sfx(*scene, d2d::rules::sound_ids::kCursorIdentifyReady, 1.f, 0);
             }
-            else if (to_cursor && ((!(pad_playing && pad_config.skill_buttons) && !touch_enabled) || (used != character.items.end() && item_use(*used).kind != ItemUseKind::None))
+            else if (to_cursor && ((!pad_playing && !touch_enabled) || (used != character.items.end() && item_use(*used).kind != ItemUseKind::None))
                      && !d2d::rules::use_marked(use_marks, to_cursor->item)) {
                 // FUN_00487740: asked once (FUN_004786d0, C->S 0x20), the item marked (FUN_004c21f0) for 12 frames:
                 // refused again until then, and red in the grid.

@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""The pad's A on what the field offers besides monsters (Steam Deck playtest 2026-10-21).
+"""The pad's Attack (RT) on what the field offers besides monsters (Steam Deck playtest 2026-10-21).
 
 Usage: pad_use_d2d.py <path-to-d2d>
 
-A headless d2d with a synthetic save and devctl's virtual pad: A takes a
-town portal cast in the Blood Moor back to camp, A opens the camp's
+A headless d2d with a synthetic save and devctl's virtual pad: RT takes a
+town portal cast in the Blood Moor back to camp, RT opens the camp's
 waypoint, the d-pad steps its rows from the first (the cursor lands
 there) and A travels to the Cold Plains. Skips without the MPQs.
 """
@@ -221,7 +221,7 @@ if keyboard_ux:
 
 if seed_ux:
     sheet = os.path.join(saves, "Alpha.padskills")
-    assert not os.path.exists(sheet), "classic preset created a controller sheet"
+    assert not os.path.exists(sheet), "play without a pad created a controller sheet"
     for skill in (36, 37, 39, 42, 54):
         cmd(f"debug points {skill} 5")
     frames(4)
@@ -253,8 +253,8 @@ if seed_ux:
             assert proc.poll() is None, "restart exited"
             time.sleep(.05)
         frames(1); cmd("key Return"); frames(30)
-    with open(os.path.join(user, "d2d.cfg"), "a") as f:
-        f.write("pad_skill_buttons = 1\n")
+        cmd("pad 0 plug"); frames(2)                 # the pad playing seeds the sheet
+        cmd("pad 0 axis rightx .5"); frames(3); cmd("pad 0 axis rightx 0"); frames(3)
     restart_seed()
     with open(sheet) as f:
         bindings = f.read()
@@ -270,8 +270,7 @@ if seed_ux:
     if state().get("mini") == "0":
         cmd("click 399 575"); frames(4)
     assert state()["mini"] == "1", "main-bar panel shortcuts did not open"
-    cmd("pad 0 plug"); frames(3)
-    cmd("pad 0 axis rightx .5"); frames(3); cmd("pad 0 axis rightx 0"); frames(3)
+    cmd("pad 0 axis rightx .5"); frames(3); cmd("pad 0 axis rightx 0"); frames(3)   # the pad last, after the clicks
     screenshot("seed-mainbar-controls.png")
     proc.kill(); proc.wait()
     with open(sheet, "w") as f:
@@ -282,13 +281,10 @@ if seed_ux:
     proc.kill(); proc.wait()
     with open(sheet) as f:
         cleared = f.read()
-    for enabled in (0, 1):
-        with open(os.path.join(user, "d2d.cfg"), "a") as f:
-            f.write(f"pad_skill_buttons = {enabled}\n")
-        restart_seed()
-        with open(sheet) as f:
-            assert f.read() == cleared, "preset switching reseeded an existing layout"
-        proc.kill(); proc.wait()
+    restart_seed()
+    with open(sheet) as f:
+        assert f.read() == cleared, "a restart reseeded an existing layout"
+    proc.kill(); proc.wait()
     os.chmod(sheet, 0)
     try:
         restart_seed()
@@ -320,8 +316,9 @@ if portal_ux:
     sys.exit(0)
 
 if controller_ux:
+    press("back")
     assert state()["pad_south"] == "-1", "without saved hotkeys, initial face slots stay empty"
-    press("back"); press("a"); press("back")  # explicitly assign Attack/Use for the held-attack checks
+    press("a"); press("back")  # explicitly assign Attack/Use for the held-attack checks
     cmd("key i"); frames(5)
     for expected in (4, 5, 0, 1, 2, 3):
         press("rightshoulder")
@@ -656,10 +653,8 @@ if skill_buttons:
     assert state()["panel_tab"] == "3" and state()["held"] == "cap", "panel switch lost a held item"
     cmd("cmd grid 0 0"); frames(5)
     cmd("key Escape"); frames(5)
-    # RT remains Attack (skill 0), which must also use things on a fresh press.
-    attack_button = "righttrigger"
-else:
-    attack_button = "a"
+# RT is Attack (skill 0) until assigned, which must also use things on a fresh press.
+attack_button = "righttrigger"
 
 if identify_ux:
     def identify_item(code, column):
@@ -774,7 +769,7 @@ if skill_buttons:
     assert state()["picker"] == "3", "field stayed blocked after trading: " + cmd("state")
     press("back")
 
-# The waypoint: A opens it, the cursor on its first row; down and A travel.
+# The waypoint: RT opens it, the cursor on its first row; down and A travel.
 cmd("debug wp 1")                                   # the Cold Plains' is on
 waypoint = [line.split("\t") for line in cmd("debug presets").splitlines() if line.endswith("\tWaypoint")][0]
 wp_x, wp_y = float(waypoint[2]), float(waypoint[3])

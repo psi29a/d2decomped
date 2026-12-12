@@ -532,7 +532,6 @@ auto ClientSession::draw_view(std::vector<std::uint8_t>& framebuffer, std::vecto
         draw_hold_cue(framebuffer);
         if ((!coop_hud_hidden() || skillbar.picking) && (!touch_hides_classic_hud() || skillbar.picking != 0))
             skillbar.draw(framebuffer, held ? -1 : mouse.x, held ? -1 : mouse.y, tip_env());
-        if (pad_cue && focus_id() == hero.id) draw_pad_hint(framebuffer);
         if (net_game && net_game->trade.state != 0) {
             std::vector<d2d::d2s::Item> theirs;
             for (const auto& [id, stocked] : net_game->store_items) {
@@ -569,7 +568,7 @@ auto ClientSession::draw_view(std::vector<std::uint8_t>& framebuffer, std::vecto
             blit_sprite(framebuffer, frame, scene->act_pal.entries().empty() ? scene->pal : scene->act_pal,
                 close.left, close.bottom - int(frame.height) + 1);
         }
-        if (tree_open && pad_config.skill_buttons && pad_playing && !skillbar.picking) {
+        if (tree_open && pad_playing && !skillbar.picking) {
             const int tree_class = std::max(character.character_class, 0);
             const int index = skill_at(*scene, tree_class, tree_tab, mouse.x, mouse.y, tree_panel_right);
             const auto& ids = scene->skills.class_ids[std::size_t(tree_class)];
@@ -606,7 +605,7 @@ auto ClientSession::draw_view(std::vector<std::uint8_t>& framebuffer, std::vecto
         draw_kept_hover(framebuffer, *scene, item_tip);   // over the panels' gold and close buttons and the stash (FUN_00503000)
         draw_hud_hovers(framebuffer, *scene, hud_hovers);
         if (game_menu.open) game_menu.draw(framebuffer, *scene);
-        if (pad_playing && pad_config.skill_buttons) {
+        if (pad_playing) {
             const auto label = [&](pad::Action action) -> std::string {
                 const auto& pair = pad_config.bindings[action];
                 const auto button = pair[0] != pad::Bindings::kNone ? pair[0] : pair[1];
@@ -634,7 +633,7 @@ auto ClientSession::draw_view(std::vector<std::uint8_t>& framebuffer, std::vecto
                     scene->font_small.draw(framebuffer, kScreenWidth, kScreenHeight, scene->pal, 12, 34, "Finish or cancel the item action to switch panels");
             }
         }
-        if (party.open && (net_game || lan_game() || coop_hud_hidden() || !party_preview.empty() || (pad_playing && pad_config.skill_buttons))) party.draw(framebuffer, *scene, party_rows(), party_own(), mouse.x, mouse.y);
+        if (party.open && (net_game || lan_game() || coop_hud_hidden() || !party_preview.empty() || pad_playing)) party.draw(framebuffer, *scene, party_rows(), party_own(), mouse.x, mouse.y);
         if (hireling.open && view.merc_sheet)
             hireling.draw(framebuffer, *scene, *view.merc_sheet, merc_label, character.merc_items, held, mouse.x, mouse.y);
         if (scroll.open) scroll_sound = scroll.draw(framebuffer, *scene, now_ms) || scroll_sound;
@@ -740,8 +739,7 @@ auto ClientSession::draw_chat(std::vector<std::uint8_t>& framebuffer, bool left_
 // and what it does to the thing it hovers. A d2d extra: game.exe has no pad.
 auto ClientSession::pad_action_pick() -> PadPick {
         const UnitState& unit = focused().player;
-        if (pad_config.skill_buttons) return pad_pick(pad, unit, true, {}, false);
-        return pad_pick(pad, unit, true, pad_aim(skillbar.left, pad.move.aim || pad.move.active));
+        return pad_pick(pad, unit, true, {}, false);
     }
 
 auto ClientSession::pad_hover_npc(const PadPick& pick) const -> int {
@@ -774,23 +772,6 @@ auto ClientSession::draw_hold_cue(std::vector<std::uint8_t>& framebuffer) const 
                 pixel[2] = filled_here ? 119 : 24;
             }
     }
-
-auto ClientSession::draw_pad_hint(std::vector<std::uint8_t>& framebuffer) -> void {
-    const auto pick = pad_action_pick();
-    if (pick.kind == PadPick::kNone) return;
-    // A town portal (-2000 - which) is used, a corpse (-3000 - which) picked up, as an object / ground item.
-    const bool portal = pick.kind == PadPick::kThing && pick.id <= -2000 && pick.id > -3000;
-    const bool corpse = pick.kind == PadPick::kThing && pick.id <= -3000 && pick.id > -4000;
-    const bool object = pick.kind == PadPick::kThing && pick.id >= 0 && level && std::size_t(pick.id) < level->npcs.size() && level->npcs[std::size_t(pick.id)].root == "objects";
-    const std::string_view verb = pick.kind == PadPick::kMonster ? "Attack" : pick.kind == PadPick::kItem || corpse ? "Pick up" : object || portal ? "Use" : "Talk";
-    const auto& primary = pad_config.bindings[pad::Action::Primary];   // its first button bound
-    const auto button = primary[0] != pad::Bindings::kNone ? primary[0] : primary[1];
-    if (button == pad::Bindings::kNone) return;
-    const std::string text = std::string(pad::label(pad_family, button)) + "  " + std::string(verb);
-    const auto& font = scene->font_chat.line_height() > 0 ? scene->font_chat : scene->font;
-    const auto& pal = scene->act_pal.entries().empty() ? scene->pal : scene->act_pal;
-    font.draw_tinted(framebuffer, kScreenWidth, kScreenHeight, pal, (int(kScreenWidth) - font.measure(text)) / 2, int(kScreenHeight) - 0x70, text, 199, 179, 119);
-}
 
 // An event message's line (FUN_0049eb10, by +1; the strings by id), or
 // "" for one d2d doesn't show. The party's (7, FUN_0049e8f0) name the

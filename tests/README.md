@@ -147,7 +147,7 @@ Retail re-check commands and limits are in skill-tree.md and skills.md.
 
 Controller Identify review regressions: `pad_identify_classic_d2d` and
 `pad_identify_d2d` exercise real A pickup of Identify scrolls/tomes, both before
-and after unidentified targets are present. Skill Buttons also checks Use to
+and after unidentified targets are present. `pad_identify_d2d` also checks Use to
 activate Identify and A to confirm. These require local MPQs and the 1.14d patch;
 empty-tome availability is covered by `test_direct_controls`.
 

@@ -25,7 +25,7 @@ int main() try {
     assert(!skillpad::assignable_name("Book of Identify"));
     assert(skillpad::assignable_name("Dragon Talon"));
     assert(skillpad::assignable_name("Book of Townportal"));
-    const auto config = pad::skill_buttons_config({});
+    const pad::Config config;
     for (bool release_modifier_first : { false, true }) {
         pad::Mapper mapper{ config };
         pad::Sample sample;
