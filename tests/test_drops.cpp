@@ -383,10 +383,10 @@ int main() try {
                 };
                 Rng drop_game{ seed }, imbue_game{ seed };
                 Rng drop_unit{ drop_game.next() }, drop_own{ drop_game.next() };
-                const auto imbued = imbue_item(wands, wand, clvl, imbue_game);
-                const auto dropped = generate_item(wands, "wnd", imbued.ilvl, 6, drop_own, &drop_unit, nullptr, false, 0, 0, false, kNoEthereal);
-                assert(dropped.ilvl == imbued.ilvl);
-                count(dropped, drop); count(imbued, imbue);
+                const auto imbue_made = imbue_item(wands, wand, clvl, imbue_game);
+                const auto drop_made = generate_item(wands, "wnd", imbue_made.ilvl, 6, drop_own, &drop_unit, nullptr, false, 0, 0, false, kNoEthereal);
+                assert(drop_made.ilvl == imbue_made.ilvl);
+                count(drop_made, drop); count(imbue_made, imbue);
             }
         };
         Tally drop_all, imbue_all;

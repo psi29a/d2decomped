@@ -38,9 +38,8 @@ class Imbue:
         self.cube = c = drops.Cube(o)                  # its hooks: the unit maker, the inventory stubs, the player's level stat
         e = o.e
         self.npc, self.npcdata = e.alloc(0x200), e.alloc(0x200)
-        e.w32(self.npc, 1)                             # a monster unit
-        e.w32(self.npc + 4, 0x9a)                      # Charsi
-        e.w32(self.npc + 0x14, self.npcdata)
+        npc = e.view("unit", self.npc)
+        npc.type, npc["class"], npc.data = 1, 0x9a, self.npcdata   # a monster unit, Charsi
         e.w32(self.npcdata + 0x30, 1)
         self.old, self.olddata, self.oldpath = e.alloc(0x200), e.alloc(0x200), e.alloc(0x40)
         self.status = None
@@ -71,10 +70,10 @@ class Imbue:
         o, e = self.o, self.o.e
         item, data, args, gs = self.old, self.olddata, o.args, o.seed
         for a, n in ((item, 0x200), (data, 0x200), (args, 0x100)): e.mu.mem_write(a, b"\0" * n)
-        e.w32(item, 4); e.w32(item + 4, o.codes.index(code)); e.w32(item + 0x14, data)
-        e.w32(item + 0xc, 0x1234)
-        e.w32(item + 0xc8, 0x2000000)                  # the expansion game's unit flag FUN_00555230 sets (the throwable test reads it)
-        e.w32(item + 0x2c, self.oldpath)               # the unit's path (x at +0xc, y at +0x10), read by the record copy
+        unit = e.view("unit", item)
+        unit.type, unit["class"], unit.data = 4, o.codes.index(code), data
+        unit.id, unit.flags_ex = 0x1234, 0x2000000     # the expansion game's unit flag FUN_00555230 sets (the throwable test reads it)
+        unit.path = self.oldpath                       # the unit's path (x at +0xc, y at +0x10), read by the record copy
         e.w32(gs, seed); e.w32(gs + 4, 666)
         e.call(0x552df0, ecx=item, edx=gs)
         e.call(0x552e90, ecx=item, edx=gs)
@@ -121,9 +120,9 @@ class Imbue:
         o, e = self.o, self.o.e
         item, data = self.old, self.olddata
         for a in (item, data): e.mu.mem_write(a, b"\0" * 0x200)
-        e.w32(item, 4); e.w32(item + 4, o.codes.index(code)); e.w32(item + 0x14, data)
-        e.w32(item + 0xc8, 0x2000000 if expansion else 0)
-        e.w32(item + 0x2c, self.oldpath)
+        unit = e.view("unit", item)
+        unit.type, unit["class"], unit.data = 4, o.codes.index(code), data
+        unit.flags_ex, unit.path = 0x2000000 if expansion else 0, self.oldpath
         e.w32(data, quality)
         o.stats, o.mods, o.sets = {}, {}, {}
         return e.call(0x62c590, item) & 0xFF
@@ -137,8 +136,9 @@ class Imbue:
         for code in o.codes:
             if not code or code not in o.gear: continue
             for a in (item, data): e.mu.mem_write(a, b"\0" * 0x200)
-            e.w32(item, 4); e.w32(item + 4, o.codes.index(code)); e.w32(item + 0x14, data)
-            e.w32(item + 0xc8, 0x2000000); e.w32(item + 0x2c, self.oldpath)
+            unit = e.view("unit", item)
+            unit.type, unit["class"], unit.data = 4, o.codes.index(code), data
+            unit.flags_ex, unit.path = 0x2000000, self.oldpath
             e.w32(data, 2)
             if e.call(0x62bbd0, item) <= 6 and e.call(0x62c590, item) & 0xFF: out.append(code)
         return out
