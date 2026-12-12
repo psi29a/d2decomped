@@ -599,7 +599,8 @@ auto Fight::world(bool in_moor, std::uint32_t now_ms, float elapsed, const Crowd
             // Each player's side: the player and the merc, then everyone's
             // pets; the monsters (Confuse, Attract) after them.
             restamp();
-            struct Side { Hero* hero; std::size_t at = 0, pets = 0; };
+            // pets .. pets_end: this side's pet foes, the next side's after them (rebind_pet_foes stops at pets_end).
+            struct Side { Hero* hero; std::size_t at = 0, pets = 0, pets_end = 0; };
             std::vector<Side> sides;
             std::vector<Foe> foes;
             for (Hero* hero : heroes) {
@@ -612,6 +613,7 @@ auto Fight::world(bool in_moor, std::uint32_t now_ms, float elapsed, const Crowd
                 act_as(*side.hero);
                 side.pets = foes.size();
                 for (auto& pet : actor->pets) foes.push_back(pet_foe(pet));
+                side.pets_end = foes.size();
                 for (std::size_t k = side.pets; k < foes.size(); ++k) foes[k].a3q5_done = zealots_spare();
             }
             // A boss's enemy aura takes the pets too: FUN_00554200 puts a summon on its owner's side (FUN_0058f0d0).
@@ -710,7 +712,7 @@ auto Fight::world(bool in_moor, std::uint32_t now_ms, float elapsed, const Crowd
                     }
                 // Each pet foe's own pet, found by id: an item's summon since the foes were made (item_cast, from a
                 // kill in monster_dots or Blade Shield's hit in buff_tick) adds to or drops from the pets (CodeRabbit on #1068).
-                for (std::size_t slot = side.pets; slot < allies && foes[slot].pet; ++slot) {
+                for (std::size_t slot = side.pets; slot < side.pets_end; ++slot) {
                     auto& foe = foes[slot];
                     const auto owned = std::ranges::find(actor->pets, foe.id, [](const Pet& candidate) { return candidate.monster.id; });
                     if (owned == actor->pets.end()) continue;
@@ -733,7 +735,7 @@ auto Fight::world(bool in_moor, std::uint32_t now_ms, float elapsed, const Crowd
                 pets_turn(now_ms, elapsed, crowd, false);     // their regeneration after the missiles' blows, below
                 // pets_turn may drop pets (and shift the rest): each pet foe's seed back on its own pet, found by
                 // id; one gone is no longer there to strike (CodeRabbit on #815).
-                rebind_pet_foes(std::span(foes).subspan(side.pets), actor->pets);
+                rebind_pet_foes(std::span(foes).subspan(side.pets, side.pets_end - side.pets), actor->pets);
                 player_shots(now_ms);
                 hurricane_debris(now_ms);                    // the client player tick's state funcs (FUN_004c72f0)
             }
@@ -767,7 +769,7 @@ auto Fight::world(bool in_moor, std::uint32_t now_ms, float elapsed, const Crowd
             const auto rebind_summoned = [&] {
                 if (!item_summoned) return;
                 item_summoned = false;
-                for (const auto& side : sides) rebind_pet_foes(std::span(foes).subspan(side.pets), side.hero->pets);
+                for (const auto& side : sides) rebind_pet_foes(std::span(foes).subspan(side.pets, side.pets_end - side.pets), side.hero->pets);
             };
             struct AfterStrike {
                 const decltype(rebind_summoned)& rebind;
@@ -880,7 +882,7 @@ auto Fight::world(bool in_moor, std::uint32_t now_ms, float elapsed, const Crowd
                 // A monster's missile that struck a pet (missiles_update: Foe::take, monprop_hit) after the pet loop read
                 // its foe: those blows, Crushing Blows, poison and knockback now, in the pet loop's order, the pet found
                 // by its id (pets_turn may have dropped or added some).
-                for (std::size_t slot = side.pets; slot < allies && foes[slot].pet; ++slot) {
+                for (std::size_t slot = side.pets; slot < side.pets_end; ++slot) {
                     const auto& foe = foes[slot];
                     const auto pet = std::ranges::find_if(actor->pets, [&](const Pet& owned) { return owned.monster.id == foe.id; });
                     if (pet == actor->pets.end()) continue;
