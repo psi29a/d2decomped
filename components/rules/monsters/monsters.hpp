@@ -603,7 +603,7 @@ std::vector<std::pair<int, int>> search_path(int x, int y, int to_x, int to_y, b
         for (std::size_t slot = 0; slot < pool.size() && index < 0; ++slot)
             if (pool[slot].at == spot) index = int(slot);
         if (index < 0) {
-            if (pool.size() == 200) return false;
+            if (pool.size() == 200) return false;                     // FUN_0067b1c0
             pool.push_back({ .at = spot, .estimate = estimate(spot), .walked = walked, .parent = from });
             pool.back().cost = pool.back().estimate + walked;
             const int added = int(pool.size()) - 1;

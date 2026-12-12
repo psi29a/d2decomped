@@ -198,7 +198,7 @@ inline void logic_areas(std::vector<BuiltRoom>& rooms, std::size_t self, std::si
         return tile.layer == 0 && tile.orient != 13 && tile.orient != 15 && ((tile.word >> 18) & 3) == 0 && !hidden;
     };
     auto mark = [&](const PlacedTile& tile) {
-        if (tile.x >= room.x && tile.y >= room.y && tile.x <= room.x + room.width && tile.y <= room.y + room.height && blocks(tile))
+        if (tile.x >= room.x && tile.y >= room.y && tile.x <= room.x + room.width && tile.y <= room.y + room.height && blocks(tile))   // FUN_0066b9d0
             walls[std::size_t((tile.y - room.y) * width + tile.x - room.x)] = 1;
     };
     for (const auto& tile : room.tiles) mark(tile);
@@ -211,7 +211,7 @@ inline void logic_areas(std::vector<BuiltRoom>& rooms, std::size_t self, std::si
     std::uint32_t label = 0;
     auto flood = [&](auto&& again, int x, int y, int dir) -> void {                                 // FUN_0066c3d0
         for (;;) {
-            if (x < 0 || y < 0 || x >= width || y >= height) return;
+            if (x < 0 || y < 0 || x >= width || y >= height) return;                                 // FUN_0066b9d0
             const auto cell = std::size_t(y * width + x);
             if (labels[cell] & 0x10000000u) return;
             if (!walls[cell]) {
@@ -219,7 +219,7 @@ inline void logic_areas(std::vector<BuiltRoom>& rooms, std::size_t self, std::si
                 for (int step = 0; step < 4; ++step) again(again, x + kDx[step], y + kDy[step], step);
                 return;
             }
-            const auto orient = orients.empty() ? 0u : orients[cell] & 0xff;
+            const auto orient = orients.empty() ? 0u : orients[cell] & 0xff;                       // FUN_0067c480
             const int mask = kMask[(orient < 20 ? kRow[orient] : -1) + 1][dir + 1];
             if (mask & 1) labels[cell] = label;
             if ((mask & 2) && dir != 2) again(again, x + 1, y, 0);
@@ -294,7 +294,7 @@ inline void rename_areas(std::vector<BuiltRoom>& rooms, std::size_t room_index, 
 inline void merge_areas(std::vector<BuiltRoom>& rooms, std::size_t self, std::size_t own) {
     auto join = [&](std::size_t other, int x, int y) {
         const auto& there = rooms[other];
-        if (x < there.x || y < there.y || x > there.x + there.width || y > there.y + there.height) return;
+        if (x < there.x || y < there.y || x > there.x + there.width || y > there.y + there.height) return;   // FUN_0066b9d0
         const Area* theirs = area_cell(there, x, y);
         const Area* ours = area_cell(rooms[self], x, y);
         if (!theirs || !ours || !theirs->id || !ours->id || theirs->id == ours->id || theirs->skip != ours->skip) return;
