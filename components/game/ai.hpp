@@ -190,7 +190,9 @@ void monster_foe_props(const GameData& game_data, const Monster& monster, Foe& f
 
 constexpr float kMeleeReach = 1.1f;           // cells between centres
 
-bool soft_hit(Missile& missile, d2d::rules::Rng& rng);
+// A missile's unit seed (+0x20), a step of `game_seed` if it has none yet, as game.exe seeds one as it's made.
+d2d::rules::Rng& missile_seed(Missile& missile, d2d::rules::Rng& game_seed);
+bool soft_hit(Missile& missile, d2d::rules::Rng& game_seed);
 
 // A missile's speed, cells/s, for its velocity: FUN_0059fa30's path
 // velocity ((Vel + VelLev x lvl / 8) << 8) x 75 / 100 moves it velocity /
@@ -310,8 +312,7 @@ void put_slow(const GameData& game_data, Monster& monster, int slow, std::uint32
 // A plain monster of MonStats row `type` at (x, y) cells, for `players` in the game. Its unit seed is
 // `unit_seed`, else a step of `rng` (the game seed); its look (from `region`, its level's, which a row
 // may join: rules::region_sets), life and MonProp are drawn on it as game.exe makes a monster (a boss's
-// life by make_boss instead: `stats` false, then finish_unit_seed). `rng` also faces it and staggers its
-// first think.
+// life by make_boss instead: `stats` false, then finish_unit_seed). It faces 0, as a made unit does.
 Monster make_monster(const GameData& game_data, int type, float x, float y, d2d::rules::Rng& rng, int difficulty, bool stats = true, int players = 1,
                      int level_id = -1, std::optional<d2d::rules::Rng> unit_seed = std::nullopt, d2d::rules::Region* region = nullptr);
 // The stat init's draws after the life roll on Monster::seed: its MonProp row's, then its MonEquip walk.

@@ -914,7 +914,7 @@ auto Fight::prg(const d2d::rules::Skill& skill, ServerDoFunction func, int count
                     // first frame follows before the route's points (missile_fly).
                     missile.aim_at = std::pair{ target_x + float(offset.first) / 5, target_y + float(offset.second) / 5 };
                     const int from_x = level->world_x * 5 + int(std::floor(target_x * 5)), from_y = level->world_y * 5 + int(std::floor(target_y * 5));
-                    missile.route = d2d::rules::wobble_route(from_x, from_y, from_x + offset.first, from_y + offset.second, range, missile.seed ? *missile.seed : rng);
+                    missile.route = d2d::rules::wobble_route(from_x, from_y, from_x + offset.first, from_y + offset.second, range, missile_seed(missile, spawning.game));
                 }
             });
             return;

@@ -502,7 +502,7 @@ auto Fight::plain_missile_hits(Missile& missile, std::size_t monster_index, std:
         struck.life_steal_divisor = struck.mana_steal_divisor = 1;   // a hireling's leech: no divisor (merc_target; the plain path's other owners too)
         // The to-hit and the crits on its owner's seed, the physical on its own, the block on the struck unit's.
         flight.crit = missile.crit;
-        auto& own_seed = missile.seed ? *missile.seed : rng;
+        auto& own_seed = missile_seed(missile, spawning.game);
         auto& struck_seed = monsters[monster_index].seed;
         auto blow = missile.by_merc && actor->merc ? d2d::rules::player_blow(merc_fighter(), struck, actor->merc_st.level, owner_seed(missile), flight, &own_seed, &struck_seed)
                                                    : d2d::rules::player_blow(d2d::rules::simple_fighter(missile.min, missile.max, missile.attack_rating), struck, missile.by_merc ? actor->merc_st.level : missile.level,
@@ -756,7 +756,7 @@ auto Fight::world(bool in_moor, std::uint32_t now_ms, float elapsed, const Crowd
             // Hit 55 (FUN_005acb60) reads the mana as it stands when the missile lands: Prayer's payments
             // (aura_pulse) come after player_foe's copy.
             for (const auto& side : sides) foes[side.at].mana = int(side.hero->character.stats.values[d2d::d2s::kMana]);
-            missiles_update(*level, missiles, foes, rng, now_ms, reach, [&](Missile& missile) {
+            missiles_update(*level, missiles, foes, spawning.game, now_ms, reach, [&](Missile& missile) {
                 if (Hero* caster = hero_of(missile.caster)) act_as(*caster);
                 merc_blow = casting_merc = missile.by_merc;
                 const bool moving = missile.velocity_x != 0 || missile.velocity_y != 0;
@@ -772,7 +772,7 @@ auto Fight::world(bool in_moor, std::uint32_t now_ms, float elapsed, const Crowd
                     if (missile.row_cloud) {                       // a shrine's gas cloud: its poison on each monster it reaches, once
                         if (std::ranges::contains(*missile.struck, int(i))) continue;
                         missile.struck->push_back(int(i));
-                        land(i, d2d::rules::missile_blow(*missile.row, target_of(i), {}, rng), true, now_ms, -1);
+                        land(i, d2d::rules::missile_blow(*missile.row, target_of(i), {}, missile_seed(missile, spawning.game)), true, now_ms, -1);
                         continue;
                     }
                     if (missile.row) {                             // a shrine's potion: its hit function (shrine_potion_burst)
@@ -1602,10 +1602,10 @@ auto Fight::shrine_potion_burst(Missile& missile, std::uint32_t now_ms) -> void 
         if (potion.hit_func != 2) {
             for (std::size_t j = 0; j < monsters.size(); ++j)
                 if (monsters[j].targetable() && std::hypot(monsters[j].unit.x - missile.x, monsters[j].unit.y - missile.y) * 5 <= float(std::max(missile.burst, 1)))
-                    land(j, d2d::rules::missile_blow(*missile.row, target_of(j), {}, rng), true, now_ms, -1);   // a shrine's: no unit of the foes
+                    land(j, d2d::rules::missile_blow(*missile.row, target_of(j), {}, missile_seed(missile, spawning.game)), true, now_ms, -1);   // a shrine's: no unit of the foes
             for (Hero* struck : heroes)                                   // the operator's foes among the players too
                 if (may_strike(*struck) && std::hypot(struck->player.x - missile.x, struck->player.y - missile.y) * 5 <= float(std::max(missile.burst, 1)))
-                    land_on_player(*struck, d2d::rules::missile_blow(*missile.row, player_struck(*struck), {}, rng));
+                    land_on_player(*struck, d2d::rules::missile_blow(*missile.row, player_struck(*struck), {}, missile_seed(missile, spawning.game)));
             return;
         }
         const auto found = potion.hit_sub.empty() ? game_data->missiles.end() : game_data->missiles.find(potion.hit_sub);
