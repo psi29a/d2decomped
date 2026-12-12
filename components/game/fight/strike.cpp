@@ -1190,7 +1190,12 @@ auto Fight::land(std::size_t monster_index, const d2d::rules::Blow& blow, bool b
                 pet->monster.set_life_fine(int(d2d::rules::life_tap_life(pet->monster.life_fine(), pet->monster.max_life_fine(), damage_fine, pct)));
         }
         if (blow.soft) { target.left_mode = "hit"; target.struck_event = target.struck_event || target.mode != "GH"; }   // event 4 tests mode 3 at the hit
-        if (blow_hurt(*game_data, target, blow, now_ms, !blow.no_get_hit)) { killed(monster_index, now_ms); return true; }
+        // A pet's kill raises its event 9 on the pet, which wears no gear (KillRecord::none).
+        if (blow_hurt(*game_data, target, blow, now_ms, !blow.no_get_hit)) {
+            const bool by_pet = std::ranges::any_of(actor->pets, [&](const Pet& each) { return each.monster.id == striker; });
+            killed(monster_index, now_ms, true, by_pet ? KillRecord::none : KillRecord::other);
+            return true;
+        }
         // Knockback (result flag 8): a monster with GH and KB modes
         // (MonStats2, FUN_0046c140 bits 3 / 13; else it's a GH) goes into
         // KB (LAB_005a77d0): path type 8, 5 subtiles on from the attacker,

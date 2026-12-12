@@ -1217,7 +1217,7 @@ auto Fight::burn_roll(std::size_t monster_index, int etype, int roll, std::uint3
         monster.dot_acc -= whole;
         monster.hit_points -= whole;                                    // a burn's own drop sets off no event 4 (flag 1 alone)
         monster.aware = true;
-        if (!monster.alive()) { set_mode(*game_data, monster, "DT", now_ms); killed(monster_index, now_ms); }
+        if (!monster.alive()) { set_mode(*game_data, monster, "DT", now_ms); killed(monster_index, now_ms, true, KillRecord::other); }   // the missile's record, no hit flag 0x20
     }
 
 auto Fight::pierce() const -> std::array<int, 4> { return { int(actor->psum[d2d::d2s::kPassiveFirePierce]), int(actor->psum[d2d::d2s::kPassiveLightningPierce]), int(actor->psum[d2d::d2s::kPassiveColdPierce]), int(actor->psum[d2d::d2s::kPassivePoisonPierce]) }; }

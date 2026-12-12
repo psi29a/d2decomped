@@ -796,9 +796,12 @@ struct Fight {
     // monsters about the boss; Radament's and Mephisto's death missiles.
     void quest_death(Monster& boss, std::uint32_t now_ms);
 
+    // What the killer's kill event (9) carries for its gear: none raised (a reflected record, a monster's or a
+    // pet's kill), no record (a death by its life alone), a weapon hit's record (hit flag 0x20), another's.
+    enum class KillRecord : std::uint8_t { none, no_record, weapon, other };
     // Monster i died (the player's or the merc's doing): the player gets the
     // experience, its pack may scatter, it drops its loot.
-    void killed(std::size_t monster_index, std::uint32_t now_ms, bool credit = true);
+    void killed(std::size_t monster_index, std::uint32_t now_ms, bool credit = true, KillRecord record = KillRecord::no_record);
     // A monster as a foe of the monsters' side (a converted one's, a revived pet's), and those blows landing on it.
     [[nodiscard]] auto monster_foe(Monster& monster, std::uint32_t now_ms) -> Foe;
     void land_on_monster(std::size_t monster_index, const Foe& foe, std::uint32_t now_ms, bool by_pet = false);

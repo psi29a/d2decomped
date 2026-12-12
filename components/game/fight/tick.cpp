@@ -652,7 +652,7 @@ auto Fight::world(bool in_moor, std::uint32_t now_ms, float elapsed, const Crowd
                 // What its think made takes its unit seed off the game seed now, in the order made, as game.exe
                 // seeds a missile as it's made (a visual-only one none).
                 seed_missiles(made_from);
-                if (thorns_kill) killed(i, now_ms);              // on a player's thorns
+                if (thorns_kill) killed(i, now_ms, true, KillRecord::none);   // on a player's thorns: a reflected record raises no event 9
             }
             const auto monster_blows = [&] {
                 for (std::size_t i = allies; i < foes.size(); ++i) land_on_monster(i - allies, foes[i], now_ms);
@@ -967,7 +967,8 @@ auto Fight::land_on_monster(std::size_t monster_index, const Foe& foe, std::uint
         for (const int shooter : foe.shot_by)
             if (const auto found = std::ranges::find(revived_ids, shooter, &std::pair<int, int>::first); found != revived_ids.end() && !shot_owner) shot_owner = hero_of(found->second);
         if (!dead) return;
-        const auto kill = [&] { killed(monster_index, now_ms, by_pet || shot_owner || cursed(struck) || std::ranges::any_of(foe.melee_by, [&](int striker) { const int at_index = this->monster_index(striker); return at_index >= 0 && cursed(monsters[std::size_t(at_index)]); })); };
+        // The killer is a monster or a pet, with no gear: its event 9 has nothing to roll (KillRecord::none).
+        const auto kill = [&] { killed(monster_index, now_ms, by_pet || shot_owner || cursed(struck) || std::ranges::any_of(foe.melee_by, [&](int striker) { const int at_index = this->monster_index(striker); return at_index >= 0 && cursed(monsters[std::size_t(at_index)]); }), KillRecord::none); };
         if (!shot_owner) { kill(); return; }
         Hero& acting = *actor;
         act_as(*shot_owner);
@@ -1105,7 +1106,7 @@ auto Fight::iron_maiden_back(const d2d::rules::StruckBlow& blow, std::uint32_t n
         if (const auto back = d2d::rules::iron_maiden_fine(true, false, false, physical, striker.reflect_pct, 0, 0)) {
             const int fine = d2d::rules::resisted_fine(*back, std::max(striker.target(*game_data).res[0], -100));
             const bool out_of_gh = striker.mode != "GH";
-            if (hurt(*game_data, striker, fine >> 8, now_ms, fine & 255, maiden->hit_class, false, 0, record_gets_hit(maiden->result_flags | 0x20))) { killed(std::size_t(index), now_ms); return; }   // FUN_005c5f50's record: ResultFlags | 0x20, a GH only with flag 4 (FUN_0057cee0)
+            if (hurt(*game_data, striker, fine >> 8, now_ms, fine & 255, maiden->hit_class, false, 0, record_gets_hit(maiden->result_flags | 0x20))) { killed(std::size_t(index), now_ms, true, KillRecord::none); return; }   // FUN_005c5f50's record: ResultFlags | 0x20, a GH only with flag 4 (FUN_0057cee0)
             if (out_of_gh) striker.struck_event = true;   // 0x4021: FUN_0057cee0's 0x4000 branch raises event 4
         }
     }
@@ -1138,7 +1139,7 @@ auto Fight::thorns_back(const d2d::rules::StruckBlow& blow, std::uint32_t now_ms
             if (!striker.alive()) return;
             const int back_fine = std::max(d2d::rules::resisted_fine(*back, std::max(striker.target(*game_data).res[0], -100)), 0);
             const bool out_of_gh = striker.mode != "GH";
-            if (hurt(*game_data, striker, back_fine >> 8, now_ms, back_fine & 255, 0, false, 0, record_gets_hit(0x4021))) { killed(std::size_t(index), now_ms); return; }
+            if (hurt(*game_data, striker, back_fine >> 8, now_ms, back_fine & 255, 0, false, 0, record_gets_hit(0x4021))) { killed(std::size_t(index), now_ms, true, KillRecord::none); return; }
             if (out_of_gh) striker.struck_event = true;   // 0x4021: FUN_0057cee0's 0x4000 branch raises event 4
             return;
         }

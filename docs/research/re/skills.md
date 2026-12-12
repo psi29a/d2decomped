@@ -2292,7 +2292,12 @@ at row 10, two rows on (`Fight::press_open`, `inferno_client_start`).
     (FUN_00625d10), life becomes min(max, max(0, life + value x 256));
     overlay 0x97 (151, steallife). Any wearer type.
     Both fire as FUN_005a6920 raises event 9 on the killer (0x5a6aff, no
-    record), after event 10 on the victim. d2d: `Fight::kill_events`
+    record), after event 10 on the victim; a hit's kill raises the two in
+    FUN_0057c6c0 with its record (0x57c945..0x57c970: result flags with 2
+    and without 0x20), so a reflected record's kill (Iron Maiden's,
+    thorns') raises none, and a monster's or a pet's kill raises it on that
+    unit, which wears no gear (`Fight::KillRecord::none`, reanimate too).
+    d2d: `Fight::kill_events`
     (`test_item_kill_events`), the merc's life for 18.
   - **19** item_slow (stat 150, FUN_005c0310, domeleedamage /
     domissiledamage): the value is held to 50 against a player, a champion

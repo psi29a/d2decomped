@@ -2,8 +2,8 @@
 // test-links: game
 // The kill event's item stats on the player (FUN_005a6920 raises event 9 on the killer): mana after kill
 // (stat 138, FUN_005c0130) tops up mana by its points on any kill, heal after demon kill (stat 139,
-// FUN_005c0260) life on a demon's, neither past the maximum; each plays its overlay (0x98 / 0x97).
-// Needs the game data; SKIPs without it.
+// FUN_005c0260) life on a demon's, neither past the maximum; each plays its overlay (0x98 / 0x97). A kill that
+// raises no event 9 on the player (a reflected record's, FUN_0057c6c0 0x57c949; a pet's) tops up nothing. Needs the game data; SKIPs without it.
 
 #include <ai.hpp>
 #include <ai/units.hpp>
@@ -66,7 +66,7 @@ int main() try {
     auto* actor = world->actor;
     auto& values = actor->character.stats.values;
     const std::uint32_t now = 100000;
-    const auto kill = [&](std::string_view row) {
+    const auto kill = [&](std::string_view row, Fight::KillRecord record = Fight::KillRecord::no_record) {
         fight.monsters.clear();
         auto& victim = fight.monsters.emplace_back();
         victim.type = data.monsters.row(std::string(row));
@@ -77,7 +77,7 @@ int main() try {
         victim.hit_points = 0;
         set_mode(data, victim, "DT", now);
         actor->one_shots.clear();
-        fight.killed(0, now, true);
+        fight.killed(0, now, true, record);
     };
     const auto shown = [&](int row) { return std::ranges::any_of(actor->one_shots, [&](const auto& shot) { return shot.row == row; }); };
     const std::int64_t max_mana = values[d2d::d2s::kMaxMana], max_life = values[d2d::d2s::kMaxLife];
@@ -94,6 +94,12 @@ int main() try {
     // A Fallen, a demon: life too, 7 points.
     kill("fallen1");
     assert(values[d2d::d2s::kLife] == 256 + 7 * 256 && shown(0x97));
+
+    // A kill that raises no event 9 on the player: nothing.
+    values[d2d::d2s::kMana] = 256;
+    values[d2d::d2s::kLife] = 256;
+    kill("fallen1", Fight::KillRecord::none);
+    assert(values[d2d::d2s::kMana] == 256 && values[d2d::d2s::kLife] == 256 && !shown(0x98) && !shown(0x97));
 
     // Near full: no further than the maximum; at it, nothing (no overlay either).
     values[d2d::d2s::kMana] = max_mana - 1;

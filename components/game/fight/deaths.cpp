@@ -473,7 +473,7 @@ auto Fight::fire_blast(Monster& monster, std::span<Foe> foes, std::uint32_t now_
         d2d::log::info("{} explodes ({} fire, {} physical)", monster.npc.name, fine >> 8, fine >> 8);
     }
 
-auto Fight::killed(std::size_t monster_index, std::uint32_t now_ms, bool credit) -> void {
+auto Fight::killed(std::size_t monster_index, std::uint32_t now_ms, bool credit, KillRecord record) -> void {
         auto& monster = monsters[monster_index];
         const auto [players, nearby] = drop_counts();
         if (!credit) {                                      // a monster's kill (FUN_0057e7b0: no player behind it)
@@ -512,8 +512,10 @@ auto Fight::killed(std::size_t monster_index, std::uint32_t now_ms, bool credit)
             }
             act_as(killer);
         }
-        reanimate_roll(monster);
-        kill_events(monster, now_ms);
+        if (record != KillRecord::none) {                  // both event-9 hooks (kill_events: which kills raise none)
+            reanimate_roll(monster);
+            kill_events(monster, now_ms);
+        }
         if (!monster.no_drop) {
             const auto merc_sum = merc_blow ? merc_gear().sum : d2d::rules::StatSum{};
             loot.drop(monster, spawning.game, now_ms, players, nearby, int(merc_sum[std::size_t(d2d::d2s::kMagicFind)]), int(merc_sum[std::size_t(d2d::d2s::kGoldFind)]));
@@ -552,8 +554,10 @@ auto Fight::reanimate_roll(Monster& monster) -> void {
     }
 
 // The death (FUN_005a6920) raises event 10 on the victim, then event 9 (kill) on its killer with the victim as the
-// other and no record (0x5a6af4..0x5a6aff): a poison's kill too. Two of its item handlers top up a pool:
-// item_manaafterkill (stat 138, FUN_005c0130) only on a player killer's mana (0x5c0145); item_healafterdemonkill
+// other and no record (0x5a6af4..0x5a6aff): a poison's kill too. A hit's kill raises them in FUN_0057c6c0 with the
+// hit's record (0x57c945..0x57c970), and none for a record whose result flags have 0x20 (a reflected one: Iron
+// Maiden's, thorns'); the killer of a monster's or a pet's kill is that unit, with no gear (KillRecord::none).
+// Two of its item handlers top up a pool: item_manaafterkill (stat 138, FUN_005c0130) only on a player killer's mana (0x5c0145); item_healafterdemonkill
 // (stat 139, FUN_005c0260) on any killer's life, the victim a demon (FUN_0063e940: MonStats +0xd & 0x20). Each
 // value is its stat over the killer's gear (rules::event_value), the new pool rules::pool_after_kill, its
 // overlay 0x98 (stealmana) / 0x97 (steallife) on the killer (FUN_00621e40).
