@@ -44,7 +44,7 @@ helpers they call; the direct arms pass ECX = context.
 ## Fidelity notes
 
 The 0x83 arm's null test on the event pointer (`CMP [ebp-4],EDI` with EDI zeroed
-by the preceding SUB chain) is unreachable in practice — code -1 never matches —
+by the preceding SUB chain) is unreachable in practice — code -1 does not match —
 but the transcription keeps it. The three table calls share one epilogue style
 with the direct arms; register state at each hook point (including the 0x83 arm
 loading ECX with the event before its helpers) is recorded by the oracle rather
@@ -54,6 +54,6 @@ than assumed from callee bodies.
 
 `tools/emu/object_event_dispatch.py` runs the function with its 19 callees
 hooked, answering unit_roomtype / room_level_id / level_act_index from the case.
-It compares the full event list — targets, order, ECX/EDX and stack arguments —
+It compares the event list — targets, order, ECX/EDX and stack arguments —
 against a transcription of the dispatch above, with the object list planted
 behind its header. Ten planted deviations are caught by --mutation-check.

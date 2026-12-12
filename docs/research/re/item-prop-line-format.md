@@ -32,7 +32,7 @@ record's own +0xc field.
 ## One record's pass (only when code == key)
 
 - The frame heads get SI written as a word at -0x23c and -0x13c (0x4e5f22/0x4e5f29). ESI is
-  zeroed at 0x4e5eee and never written again — the loop counter lives at [ebp-0x8] — so those
+  zeroed at 0x4e5eee and no later instruction writes it — the loop counter lives at [ebp-0x8] — so those
   stores write zeros, and each `CMP EDI,ESI` below is a test against zero.
 - unit_stat_value(p, 0x47, 0): three pushes at 0x4e5f1e..0x4e5f21 (the first is ESI = 0), the
   callee RETs 0xc; the answer lands in EDI.

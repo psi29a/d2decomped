@@ -7,7 +7,7 @@ stack parameter.
 
 ## The one call
 
-`d2d_objgroup_txt_load` (0x640f20..0x6412ee) writes a 0x21c-byte frame — every
+`d2d_objgroup_txt_load` (0x640f20..0x6412ee) writes a 0x21c-byte frame — each
 dword of it, zeros and constants included — holding 27 column-list entries of
 0x14 bytes (`{name, type, size, record offset, link}`, the layout bin_columns.py
 reads back), then calls
