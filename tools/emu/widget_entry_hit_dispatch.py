@@ -26,7 +26,7 @@ FUN_004fd6c0 — calling it with P when set, and answering 0 otherwise.
 ## The oracle
 
 Each case writes its own globals, widget and entry array, so the arithmetic is the real thing
-under test; callbacks live in fresh stub slots that record the pushed pointer and answer a
+under test; callbacks live in reused stub slots that record the pushed pointer and answer a
 per-case sentinel (entry answers are unique per index, one fixed value for the fallback),
 which pins both which callback ran and what came back. Modes cover a wrong marker (the abort
 path with 0x159), a mask gate miss, a single-entry hit inside an array of misses, a zero-hit
@@ -84,6 +84,8 @@ class Rig:
         self.ids = []            # assert ids the abort path pushed into NOTED_AT
         self.entry_calls = []    # pointers handed to each entry callback
         self.fb_calls = []       # pointers handed to the fallback callback
+        self.cb_slots = []       # reused stub slots, four per case at most
+        self.cb_used = 0
 
     def install(self):
         m = self.machine
@@ -104,10 +106,22 @@ class Rig:
 
         m.hook(EXIT_HERE, die, 1)
 
+    def begin_case(self):
+        """Start a case's callback allocation back at the first reusable slot."""
+        self.cb_used = 0
+
     def new_cb(self, answer, log):
-        """A callable stub slot: records its one pushed argument, then answers."""
+        """A callable stub slot: records its one pushed argument, then answers.
+
+        Slots are reused across cases: the stub map has 4,096 addresses and a
+        --count 5000 run would otherwise register more callbacks than that."""
         m = self.machine
-        a = emu.STUB + 16 * (len(m.slots) + 1)
+        if self.cb_used < len(self.cb_slots):
+            a = self.cb_slots[self.cb_used]
+        else:
+            a = emu.STUB + 16 * (len(m.slots) + 1)
+            self.cb_slots.append(a)
+        self.cb_used += 1
         m.slots[a] = (f"cb_{a:x}", lambda e: ((log.append(_u32(e.arg(0))), answer)[1], 1))
         return a
 
@@ -138,6 +152,7 @@ def entry_rects(machine, entries):
 def build(machine, seed, rig):
     """One widget plus its entry array; the mode picks which path runs."""
     rng = random.Random(seed)
+    rig.begin_case()
     mode = seed % 6
     dim_x = rng.choice((-4096, -256, 0, 17, 4096))
     dim_y = rng.choice((-4096, -11, 0, 1024, 4096))

@@ -81,5 +81,20 @@ Results beyond the table above:
 - `FUN_0055edc0` ran on the 16 occupancy patterns of a column for indices
   0..3, 4, 7 and 0xfe (column = index & 3).
 
-None of these seven has a one-for-one d2d function that cites it; d2d is not
-compared. Not traced: the hooked callees' own bodies.
+Six of these seven have no one-for-one d2d function that cites them; d2d is
+not compared there. Not traced: the hooked callees' own bodies.
+
+## FUN_0055edc0 ported
+
+d2d's `rules::belt_column_moves` / `belt_column_drop`
+(components/rules/items/belt_column.cpp) is `FUN_0055edc0`, and
+`tools/emu/belt_column.py` diffs it with game.exe: 608 cases (box indices
+0..15, 16, 0x7fffffff, 0xffffffff; every occupancy of the index's column,
+the other boxes full and then empty), the moves as game.exe's place calls
+log them (`tests/belt_column_cases.inc`, `test_belt_column`). It runs where
+game.exe calls it: a belt item lifted to the cursor (`FUN_00562250`, C->S
+0x24: the World's `cmd::ToCursor`), and a belt use (`FUN_00562390`, 0x26:
+`rules::drink_at` for a potion, `World::read_portal` for a scroll). Before
+the port, d2d's drink moved each item above down one row, so a gap stayed
+(boxes 0 and 8 full: drinking 0 left the potion at 4), and a lift or a
+scroll read dropped nothing.

@@ -366,9 +366,14 @@ def main():
                     cfg["tyr"] = _u32((1 << 16) | (0xFFFF))  # hi=1, lo=-1 -> v1=-3
                 elif claim == "move_args_swapped":
                     cfg["row_ok"] = True
-                    cfg["pick"] = 2
-                    cfg["f38"] = 5
+                    cfg["handle"] = 3          # in range, so the stock run reaches the picker
+                    cfg["pick"] = 2            # divisible by f38's divisor: remainder 0
+                    cfg["f38"] = 2
                     cfg["f3c"] = 1
+                    cfg["tx"] = 2
+                    cfg["tyr"] = _u32((1 << 16) | 2)   # q1=2, q2=1: the mover's pair differs
+                    cfg["read_a"] = 0x100
+                    cfg["read_b"] = 0x200
                 elif claim == "zero_row_gate_ignored":
                     machine.w32(ctrl + 0xB64, 0)
                     cfg["row_ok"] = True
@@ -384,10 +389,17 @@ def main():
                     cfg["f3c"] = 1
                 elif claim == "tail_registers_swapped" or claim == "seed_add_wrong":
                     cfg["row_ok"] = True
+                    cfg["handle"] = 4          # in range: the main chain and its tail must run
                     cfg["pick"] = 0
                     cfg["f38"] = 5
                     cfg["f3c"] = 1
                 apply(machine, rows, cfg)
+                if claim in ("move_args_swapped", "tail_registers_swapped", "seed_add_wrong"):
+                    try:
+                        verify(machine, rig, cfg)       # stock must reach the chain on this fixture
+                    except CaseFailure:
+                        probe += 1
+                        continue
                 try:
                     verify(machine, rig, cfg, claim=claim)
                 except CaseFailure:

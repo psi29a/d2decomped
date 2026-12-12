@@ -156,6 +156,7 @@ def build(machine, seed, rig):
         cnt = rng.randrange(4, 256)
         set_rate(rate)
     elif mode == 0:                               # wrong marker: the getter aborts before any read
+        rate = None
         cnt = rng.randrange(0, 256)
     else:                                         # modes 2..5 solved in the shape loop below
         rate = None
@@ -163,7 +164,7 @@ def build(machine, seed, rig):
 
     # Modes 2..5 steer one of the shapes; redraw the (rate, counter) pair until the
     # mode's conditions hold, since some rate/counter combinations admit no solution.
-    for _ in range(4096):
+    for _ in range(4096 if mode in (2, 3, 4, 5) else 0):   # modes 1 and 0 keep their pair
         if mode == 3:                                # counter above L once +1 lands: JA to the tail
             rate = rng.choice(TAIL_RATES + (128, -128))
             set_rate(rate)

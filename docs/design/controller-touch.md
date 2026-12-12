@@ -17,7 +17,7 @@ Diablo II 1.14d remains the evidence for original gameplay.
 
 ## Controller
 
-- In Skill Buttons mode, highlight a learned, bindable skill in the skill
+- Highlight a learned, bindable skill in the skill
   panel. Y (the north-position glyph for your controller) opens **Assign to
   button** with that skill selected. The panel returns when Done is pressed.
 - View remains the field shortcut. It opens **Skills**; D-pad left/right
@@ -27,7 +27,7 @@ Diablo II 1.14d remains the evidence for original gameplay.
   occupants. Hold LT to preview/assign bank II. A destination assigns and
   shows its resulting binding; the editor stays open for another assignment.
   View or Start is Done. Destinations are consumed until all buttons release.
-- First activation seeds RT from the current left-click ability, RB from the
+- The first time a pad plays a character seeds RT from the current left-click ability, RB from the
   right-click ability, then available A/B/X/Y/LB and alternate destinations from
   eligible saved hotkeys in order. Existing sheets are read without adding
   defaults: a saved Clear remains Clear.
@@ -126,7 +126,7 @@ These citations are existing research/ports, not newly oracle-verified claims.
 
 ## Maintainer playtest
 
-1. Choose **Skill Buttons** in Configure Controls. Open the skill panel,
+1. With a pad, open the skill panel,
    highlight Might, choose Assign, and bind it to RB. Remap RB/LB, repeat, and
    check the destination labels. Assign a second-bank skill with LT. Press
    Done, save, quit and reload. Test an old one-RT file and a deliberately empty A.
@@ -204,13 +204,12 @@ remapped non-direction buttons retain their actual names. Native touch input
 cannot currently be tested; Sidecar does not count as independent-finger
 validation. Simulated tests remain useful but do not establish device support.
 
-Controller Skill Buttons navigation: the run/walk control shows its actual
+Controller navigation: the run/walk control shows its actual
 remapped stick-click binding and current Run/Walk state. With Party, Quests,
 Character, Inventory, Skills or Options open, the configured previous/next
 shoulder inputs cycle that order with wraparound. A tab strip shows the current
 panel. Held items, Identify, Imbue and gold confirmation block switching with
-a visible explanation. Store tabs and classic controller shortcuts retain
-their existing behavior. Offline Party is informational.
+a visible explanation. In a store the shoulders step its tabs. Offline Party is informational.
 
 The radial uses D-pad Up/Down for pages, Left/Right for Skills/Actions and the
 aiming stick for selection. A separate 30% centre deadzone (or the user's
@@ -222,16 +221,17 @@ These are controller UX decisions, not newly traced original-game claims.
 
 ## One-time controller setup and restored controls
 
-A character without a controller sheet gets one when Skill Buttons first
-becomes active. RT uses the current eligible left-click ability, RB the
+A character without a controller sheet gets one the first time a pad plays
+it (the Skill Buttons preset was opt-in until 2026-12-11; it is now the pad's
+only layout). RT uses the current eligible left-click ability, RB the
 right-click ability. Eligible saved hotkeys fill available A/B/X/Y/LB and then
 alternate destinations in saved order, without duplicates. An unbound
 destination is left empty. No popularity or build assumptions are used.
 Charged item entries are excluded from automatic setup.
 
 The sidecar writes `initialized 1`; an existing sidecar, even an empty or
-legacy one without that line, also counts as initialized. Preset changes,
-reloads and deliberate clears do not reseed it. Touch assignments stay
+legacy one without that line, also counts as initialized. Reloads and
+deliberate clears do not reseed it. Touch assignments stay
 independent. These defaults supersede the earlier fresh-A default.
 
 The open mini-panel shortcut strip is no longer hidden by the controller
@@ -246,8 +246,8 @@ now uses retail class/tab placement, rather than the earlier fixed corner.
 
 ## Review follow-up: Identify inventory movement
 
-A retains ordinary inventory pickup/movement in both controller presets, including
-empty tomes and usable Identify items. Use (RS in Skill Buttons mode) starts
+A retains ordinary inventory pickup/movement, including
+empty tomes and usable Identify items. Use (RS by default) starts
 Identify; A or Use then confirms a target. This avoids stealing the only pickup
 input when a tome can identify another carried item. The existing inventory
 right-click dispatch is reused; this is an input UX correction, not a new retail

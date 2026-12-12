@@ -566,9 +566,8 @@ auto Fight::seed_missiles(std::size_t from) -> void {
 // monster_update): Flavie's rogue1 (MonStats 266). It's hers (alignment 2: MonStats Align 1), so it strikes the
 // monsters hostile to her (missiles_update), and a kill is no player's (Fight::killed with no credit: FUN_0057e7b0).
 // Its blow carries her A1 damage at SrcDamage / 128 (0 on stock data: the row's own 1) as her stats make it.
-// Her unit id stands apart from the monsters' (kNpcOwner + her index).
+// Her unit id stands apart from the monsters' (kNpcOwner + her index); her to-hit rolls on her unit seed (Npc::seed).
 auto Fight::npc_shot(const Npc& npc, int npc_index, float x, float y, float to_x, float to_y, std::uint32_t now_ms) -> void {
-        constexpr int kNpcOwner = 0x40000000;
         const auto& types = game_data->monsters.types;
         if (npc.hc_idx < 0 || std::size_t(npc.hc_idx) >= types.size()) return;
         const auto& type_info = types[std::size_t(npc.hc_idx)];
@@ -1187,16 +1186,11 @@ auto Fight::missile_tick(std::uint32_t now_ms) -> void {
 // FUN_005adf10: the record first (0x5ae150, FUN_005a89a0 -> FUN_005a8910 on the missile, ESI), then
 // FUN_005adcd0 -> FUN_005ad730, whose damage function makes the soft hit (FUN_005ad220).
 auto Fight::burn(std::size_t monster_index, const d2d::rules::MissileDamage& damage, std::uint32_t now_ms, Missile& missile) -> void {
-        auto& own = missile.seed ? *missile.seed : rng;
+        auto& own = missile_seed(missile, spawning.game);
         const int low = std::min(damage.elo, damage.ehi), high = std::max(damage.elo, damage.ehi);
         const int roll = low > 0 ? low + own(high - low) : 0;
-        const bool soft = soft_hit(missile, rng);
+        const bool soft = soft_hit(missile, spawning.game);
         burn_roll(monster_index, damage.ehi > 0 ? damage.etype : -1, roll, now_ms, soft);
-    }
-
-auto Fight::burn(std::size_t monster_index, const d2d::rules::MissileDamage& damage, std::uint32_t now_ms, bool soft) -> void {
-        const int low = std::min(damage.elo, damage.ehi), high = std::max(damage.elo, damage.ehi);
-        burn_roll(monster_index, damage.ehi > 0 ? damage.etype : -1, low > 0 ? low + rng(high - low) : 0, now_ms, soft);
     }
 
 auto Fight::burn_roll(std::size_t monster_index, int etype, int roll, std::uint32_t now_ms, bool soft) -> void {
@@ -1363,6 +1357,8 @@ auto Fight::skill_missile_hits(Missile& missile, std::size_t monster_index, std:
         }
         // 1 (FUN_005a9a70) and 13 (FUN_005aa8b0) go off here, the area taking in the unit.
         if (missile_info.hit_func == 1 || missile_info.hit_func == 13) { burst(missile, now_ms); return true; }
+        // 37 (FUN_005ac020, Blade Sentinel's blade creeper) returns 2 on a unit: this strike, and on (its row has
+        // no CollideKill); with none, 0 (not in kNoUnitHit). tools/emu/missmode.py.
         strike(missile, monster_index, now_ms);
         if (!missile_info.next_hit && !missile_info.last_unit_rule()) missile.struck->push_back(int(monster_index));
         // Hit function 12 (FUN_005aa730, Chain Lightning): with hops left, on
@@ -1438,7 +1434,7 @@ auto Fight::player_missile_hits(Missile& missile, Hero& struck, std::uint32_t no
         if (missile.row_cloud && missile.row) {
             if (std::ranges::contains(*missile.struck, key)) return false;
             missile.struck->push_back(key);
-            land_on_player(struck, d2d::rules::missile_blow(*missile.row, player_struck(struck), {}, rng));
+            land_on_player(struck, d2d::rules::missile_blow(*missile.row, player_struck(struck), {}, missile_seed(missile, spawning.game)));
             return false;
         }
         if (missile.row) {
@@ -1505,7 +1501,7 @@ auto Fight::missile_on_player(Missile& missile, Hero& struck, std::uint32_t now_
             blow = missile_hit_blow(missile, target, struck.seed, freeze, roll, direct, function, lengths);
             if (blow.hit) blow.chill_ticks = std::max(blow.chill_ticks, d2d::rules::struck_cold_length(freeze, target, pierce()[2]));   // a player's freeze chills (FUN_0057b230)
         } else {
-            auto& own_seed = missile.seed ? *missile.seed : rng;
+            auto& own_seed = missile_seed(missile, spawning.game);
             d2d::rules::Swing flight{ .srcdam = missile.info->src_damage };
             flight.missile = true;
             flight.crit = missile.crit;
@@ -1578,7 +1574,7 @@ auto Fight::missile_hit_blow(Missile& missile, const d2d::rules::Target& target,
         // owner's seed, the physical and the elements on the missile's (FUN_005a89a0, ESI the missile),
         // the block on the struck unit's (FUN_0057dd60).
         auto& owner = owner_seed(missile);
-        auto& own_seed = missile.seed ? *missile.seed : rng;
+        auto& own_seed = missile_seed(missile, spawning.game);
         d2d::rules::Blow blow{ .hit = true };
         if (damage.srcdam > 0) {
             d2d::rules::Swing swing;
@@ -1629,7 +1625,7 @@ auto Fight::strike(Missile& missile, std::size_t monster_index, std::uint32_t no
         d2d::rules::MissileFunction function;
         int freeze = lengths.freeze;
         auto blow = missile_hit_blow(missile, target, monsters[monster_index].seed, freeze, roll, direct, function, lengths);
-        auto& own_seed = missile.seed ? *missile.seed : rng;
+        auto& own_seed = missile_seed(missile, spawning.game);
         if (direct && blow.hit) {
             auto& struck = monsters[monster_index];
             const auto* struck_type = struck.type >= 0 ? &game_data->monsters.types[std::size_t(struck.type)] : nullptr;
@@ -1772,6 +1768,8 @@ auto Fight::burst(Missile& missile, std::uint32_t now_ms, int struck) -> void {
                 area(missile, missile.x, missile.y, radius(missile_info.hit_par1, skill->aurarange), now_ms, lengths, true);
                 break;
             }
+            // 51 (FUN_005ac870, volcano debris 2 at its end): HitSubMissile1..3 that are set, each from the missile
+            // (tools/emu/missmode.py); its row (481) sets the first alone.
             case 4: case 36: case 51: if (sub) sub_at(missile.x, missile.y, 0, 0); break;
             case 26:
                 // Grim Ward's start (FUN_005ab8d0): one sub-missile on the spot, flags 0x8001, its

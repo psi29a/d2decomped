@@ -84,10 +84,12 @@ the epilogue. The body then runs four calls and one splice:
 | 0x60fdfb    | `[t]` ← link                                 | the resolved slot takes the entry's word                 |
 | 0x60fdfd…   | neighbour repair, unconditional              | `[ [w0]+4 ]` takes the header's second word             |
 | 0x60fe05…   | both header words cleared                    | `[obj+8]` and `[obj+0xc]` ← 0                           |
-| 0x60fe21    | plain `RET`                                  | EAX holds the header's first link word when it spliced   |
+| 0x60fe21    | plain `RET`                                  | EAX holds the header's first link word address (obj+8)   |
 
-On the null-link shape the function returns whatever FUN_0060e820 left in EAX; no
-CRT or import-table call sits anywhere on this path, so the harness runs it natively.
+At 0x60fde4, before the null test, `lea eax, [esi + 4]` loads EAX with the header's
+first link-word address (obj+8); the `JZ` lands past the splice and the clears with EAX
+untouched, so the null-link shape returns obj+8 too. No CRT or import-table call sits
+anywhere on this path, so the harness runs it natively.
 
 ### What stands in for what
 
@@ -96,14 +98,17 @@ CRT or import-table call sits anywhere on this path, so the harness runs it nati
 - `FUN_0060f610` (the bucket-array free) is claimed by h-hasharrays.md's harness;
   here it records the argument obj+0x14 and leaves EAX alone.
 - `FUN_0060e820` is verified by h-lists.py against encoded chains; its stand-in
-  returns 0 so both sides agree on the null-link return path.
+  returns 0, and FUN_0060fd90 overwrites EAX with the header address at 0x60fde4
+  before branching, so the stand-in's value does not reach the caller.
 
 ### The oracle
 
 `tools/emu/stpl_table_teardown.py` runs FUN_0060fd90 natively in Unicorn against a
 model that mirrors each block above, planting the two well-formed header states this
 function can be shown — an empty terminator (`[obj+8]` = obj+8, `[obj+0xc]` = ~obj+8)
-and a cleared header (both words 0) — plus per-call argument events. The positive-link
+and a cleared header (both words 0) — plus per-call argument events. The first two
+cases take one shape each whenever the count allows, so neither the null-link return
+nor the splice is left to a random draw. The positive-link
 branch of the splice needs a multi-link header that only real drain code produces; the
 docstring notes it stays unreachable for hand-built shapes. `--mutation-check` plants
 six defects (the descriptor store, the drain flag, both stand-in arguments, the

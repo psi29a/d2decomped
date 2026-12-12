@@ -14,7 +14,11 @@
 #include <gamedata_load.hpp>
 #include <level.hpp>
 #include <level_ids.hpp>
+#include <npc.hpp>
+#include <object_ids.hpp>
 #include <rules.hpp>
+#include <shrines.hpp>
+#include <uniques.hpp>
 #include <world.hpp>
 
 #include <algorithm>
@@ -158,6 +162,49 @@ int main() try {
         assert(zombie_of(world.fight).hit_points < life);
     }
     std::puts("OK: a shrine's potions go off where they land, the gas potion's as clouds (FUN_005a9d80)");
+
+    // The shrines' own draws (operate, FUN_00583c70's ctx {game, object, player}): the gem shrine's rand(6) on the
+    // player's unit seed (FUN_00582c40: ctx +8, with no gem to raise), the exploding and poison shrines' count on
+    // the shrine's (FUN_005830e0 / FUN_00583410: ctx +4); none on the fight's rng.
+    {
+        auto run = start(data, character);
+        auto& world = *run->world;
+        Npc shrine;
+        shrine.root = "objects";
+        shrine.operate_fn = d2d::rules::operate_fn::kShrine;
+        shrine.x = world.actor->player.x + 0.4f; shrine.y = world.actor->player.y;
+        shrine.seed = d2d::rules::Rng{ 0x77 };
+        run->open.npcs.push_back(shrine);
+        const int index = int(run->open.npcs.size()) - 1;
+        const auto row_of = [&](int code) {
+            const auto found = std::ranges::find(data.shrines, code, &d2d::rules::ShrineRow::code);
+            if (found == data.shrines.end()) throw std::runtime_error("no shrine row of that code");
+            return int(found - data.shrines.begin());
+        };
+        std::uint32_t now = 200000;
+        const auto same = [](const d2d::rules::Rng& left, const d2d::rules::Rng& right) { return left.low == right.low && left.high == right.high; };
+        auto fight_rng = world.fight.rng, player_seed = world.actor->seed, shrine_seed = run->open.npcs[std::size_t(index)].seed;
+        world.operate(index, now, row_of(18));
+        assert(!same(world.actor->seed, player_seed) && same(run->open.npcs[std::size_t(index)].seed, shrine_seed) && same(world.fight.rng, fight_rng));
+        for (const int code : { 21, 22 }) {
+            now += 40000;
+            fight_rng = world.fight.rng; player_seed = world.actor->seed; shrine_seed = run->open.npcs[std::size_t(index)].seed;
+            world.operate(index, now, row_of(code));
+            assert(!same(run->open.npcs[std::size_t(index)].seed, shrine_seed) && same(world.actor->seed, player_seed) && same(world.fight.rng, fight_rng));
+        }
+        // Warping (FUN_00583050 -> FUN_005a4940): the nearest plain monster turns boss on its own seed.
+        zombie_at(data, world.fight, world.actor->player.x + 1.f, world.actor->player.y);
+        auto& zombie = world.fight.monsters.back();
+        zombie.frozen_until = 0;
+        zombie.seed = d2d::rules::Rng{ 0x99 };
+        const auto zombie_seed = zombie.seed;
+        fight_rng = world.fight.rng;
+        now += 40000;
+        world.operate(index, now, row_of(20));
+        const auto& warped = zombie_of(world.fight);
+        assert(warped.boss != d2d::rules::Boss::none && !same(warped.seed, zombie_seed) && same(world.fight.rng, fight_rng));
+    }
+    std::puts("OK: the gem shrine rolls on the player's seed, the exploding and poison shrines' counts on the shrine's, warping on the monster's");
     return 0;
 } catch (const std::exception& error) {
     std::printf("test_shrine_potions: %s\n", error.what());

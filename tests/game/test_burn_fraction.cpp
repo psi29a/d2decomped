@@ -37,6 +37,7 @@ int main() try {
         fire.x = fire.y = 4.f;
         fire.born = 0; fire.dies = 100000;
         fire.row = d2d::rules::MissileDamage{ .etype = 0, .elo = 0x1a0, .ehi = 0x1a0 };
+        fire.seed = d2d::rules::Rng{ 0x1234 };           // made with its unit seed (FUN_00552df0), so the game seed's untouched
         std::vector<Missile> missiles;
         missiles.push_back(std::move(fire));
         std::array<Foe, 1> foes{};
@@ -60,6 +61,7 @@ int main() try {
     burner.dmg_par1 = 128;                          // every draw's low 7 bits are under 128: a soft hit
     (void)burn(0, &struck);
     assert(struck.soft_hits == 1 && struck.hit_class == 0x24);
+    assert(struck.blows.size() == 1 && struck.blows[0].hit_class == 0x24);   // the record's too: a later one dropped leaves it standing
     burner.dmg_par1 = 0;                            // none under 0
     (void)burn(0, &struck);
     assert(struck.soft_hits == 0 && struck.hit_class == 0x24);   // flag 1: every burn puts its class on the unit (FUN_0057cee0)

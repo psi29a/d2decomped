@@ -13,6 +13,9 @@ step its buttons; buttons are named per pad family; every action is
 rebindable (`pad::Bindings`, d2d.cfg `pad_*`) on Configure Controls'
 gamepad page, which also ports game.exe's keyboard config
 (docs/research/re/controls.md). Not yet: Steam Input, touch.
+Since 2026-12-11 the skill-button layout ([controller-touch.md](controller-touch.md))
+is the only one: the first cut's A Attack / Use, its "A  Talk" prompt and the
+right stick's skill picker are gone.
 The plan below was written 2026-10-15, before any controller code.
 
 ## Goal

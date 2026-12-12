@@ -435,6 +435,7 @@ void load_monsters(GameData& game_data, const d2d::mpq::Stack& mpqs) {
         missile_info.clt_hit_sub_names = {std::string(missiles_table.get(row_index, "CltHitSubMissile1")),
                                          std::string(missiles_table.get(row_index, "CltHitSubMissile2"))};
         missile_info.explosion_name = missiles_table.get(row_index, "ExplosionMissile"); missile_info.always_explode = number("AlwaysExplode") == 1;
+        missile_info.result_flags = number("ResultFlags");
         static constexpr std::array<std::string_view, 6> kEl = { "fire", "ltng", "cold", "pois", "mag", "frze" };
         if (const auto element = std::ranges::find(kEl, missiles_table.get(row_index, "EType")); element != kEl.end()) missile_info.etype = *element == "frze" ? 2 : int(element - kEl.begin());
         // ElemTypes.txt's Code column in row order (its row 0, None, has none).

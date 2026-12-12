@@ -63,6 +63,17 @@ static bool room_near_holds(const GameData& game_data, const Spawning& spawning,
     });
 }
 
+// FUN_00555230 for an object: its unit seed {a game seed step, 666} (FUN_00552df0), then its init
+// (FUN_0054f5d0: add_object) on the game's object seed (game +0x10f0, Spawning::objects).
+auto World::make_quest_object(const Level& into, int oid, int spot_x, int spot_y) -> void {
+        if (!game_data->builder) return;
+        auto& level_into = const_cast<Level&>(into);               // GameData owns its levels mutable (gamedata.cpp)
+        const auto before = level_into.npcs.size();
+        const auto unit_seed = fight.spawning.game.next();
+        add_object(*game_data, game_data->builder->objects, game_data->builder->obj_row, level_into, oid, spot_x, spot_y, fight.spawning.objects);
+        if (level_into.npcs.size() > before) level_into.npcs.back().seed = d2d::rules::Rng{ unit_seed };
+    }
+
 auto World::quest_talk(int hc_idx, bool fresh) -> std::vector<d2d::rules::QuestMsg> {
         if (hosted_quests) return {};
         std::vector<d2d::rules::QuestMsg> out;

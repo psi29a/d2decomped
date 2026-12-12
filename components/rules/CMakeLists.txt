@@ -15,6 +15,7 @@ add_library(rules STATIC
     combat/combat.cpp
     combat/melee_reach.cpp
     combat/missile_damage.cpp
+    combat/missile_hits.cpp
     combat/missiles.cpp
     combat/mosquito.cpp
     combat/sequences.cpp
@@ -23,6 +24,7 @@ add_library(rules STATIC
     combat/state_death.cpp
     items/ammo.cpp
     items/ammo_alert.cpp
+    items/belt_column.cpp
     items/classic_mod.cpp
     items/cube.cpp
     items/drops.cpp

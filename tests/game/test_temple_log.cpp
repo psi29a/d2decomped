@@ -83,6 +83,16 @@ int main() try {
         early.act3_bind_new_bosses();
         assert(early.temple.log == 1 && early.temple.state == 5);
     }
+    {   // The rules layer alone never closes the flail round: the caller does, from the flails that landed.
+        d2d::rules::QuestBits game_bits{};
+        Temple temple;
+        temple.count_needs(2, 1);
+        const auto death = temple.council_died(game_bits);
+        assert(death.flail_round && death.flails == 2 && !temple.flail_dropped);
+        temple.flail_dropped = true;
+        const auto next = temple.council_died(game_bits);
+        assert(!next.flail_round && next.cubes == 1 && temple.cube_dropped);
+    }
     {   // The last death: log 4, 0xd with the orb broken; Cain's 626 with bit 13: 0xd.
         d2d::rules::QuestBits bits{}, game_bits{};
         Temple temple;

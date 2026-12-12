@@ -40,12 +40,13 @@ template <class T> T potion_bonus(T amount, int cls, bool life) {
     return (life ? cls == d2d::d2s::kBarbarian : cls == d2d::d2s::kSorceress || cls == d2d::d2s::kNecromancer || cls == d2d::d2s::kDruid) ? amount * 2 : amount;
 }
 
-// Drinks the potion at the bottom of belt column `col` (box col, 0..3): the item goes, those stacked above it
-// (boxes col + 4, + 8, + 12) drop a row.
+// Drinks `potion` where it's carried: the item goes and, from the belt, its column drops (belt_column_drop).
+// Returns its code, "" if it isn't a potion.
 std::string drink_at(const Tables& tables, std::vector<d2d::d2s::Item>& items, std::vector<d2d::d2s::Item>::iterator potion);
 
 std::string drink_item(const Tables& tables, std::vector<d2d::d2s::Item>& items, int id);
 
+// Drinks the potion in belt box `col` (0..3, the bottom row), as drink_at.
 std::string drink_belt(const Tables& tables, std::vector<d2d::d2s::Item>& items, int col);
 
 // Find Potion's potion.

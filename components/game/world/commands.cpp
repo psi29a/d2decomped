@@ -16,6 +16,7 @@
 #include "npc_menu.hpp"
 #include "protocol.hpp"
 
+#include <belt_column.hpp>
 #include <combat.hpp>
 #include <d2s_items.hpp>
 #include <hire.hpp>
@@ -851,12 +852,15 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
         if (const auto* to_cursor = std::get_if<cmd::ToCursor>(&command)) {
             const auto found = std::ranges::find(actor->character.items, to_cursor->item, &d2d::d2s::Item::id);
             const bool belt = found != actor->character.items.end() && found->location == d2d::d2s::item_location::kEquipped && found->slot == d2d::d2s::body_location::kBelt;
+            // One out of a belt box (C->S 0x24, FUN_00562250): its column drops after (FUN_0055edc0).
+            const int belt_box = found != actor->character.items.end() && found->location == d2d::d2s::item_location::kBelt ? found->column : -1;
             if (!actor->held && found != actor->character.items.end()) d2d::rules::wield_leaves(tables, actor->character.items, *found);   // FUN_00560cd0 -> FUN_0063d2b0
             if (!actor->held && found != actor->character.items.end()
                 && d2d::rules::pick_up(actor->character.items, actor->held, std::size_t(found - actor->character.items.begin()))) {
                 tome_remove(*actor->held);                               // FUN_00560420 (any page) / FUN_00562250 (the belt): FUN_0055c6e0
                 item_cue(*actor->held, true);
                 if (belt) spill_belt(now_ms);                            // FUN_00560cd0
+                d2d::rules::belt_column_drop(actor->character.items, belt_box);
             }
             return;
         }

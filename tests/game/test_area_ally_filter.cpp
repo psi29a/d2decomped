@@ -16,7 +16,6 @@
 #include <level.hpp>
 #include <level_ids.hpp>
 #include <monsters.hpp>
-#include <rules.hpp>
 #include <skills.hpp>
 #include <test_data.hpp>
 #include <world.hpp>
@@ -417,29 +416,28 @@ int main() try {
         fight.area(ball_missile, edge_origin, edge_origin, 5, 1000);
         assert(fight.monsters[0].life_fine() < kStartLifePoints * 256);
 
-        // Nonzero damage span advances fight.rng when entering strike() on a hostile target,
-        // so leaving fight.rng unchanged for an align == 2 ally proves strike() was skipped.
+        // Nonzero damage span rolls on the missile's own seed when entering strike() on a hostile target
+        // (a missile made without one takes it then, missile_seed), so a missile still unseeded after an
+        // align == 2 ally proves strike() was skipped.
         fight.monsters.clear();
         fight.monsters.push_back(make_monster(202, subtile_center(51), subtile_center(50), TargetSpec{ 1, 0, 0, 1, 1, 0, 1 }));
-        const auto hostile_rng_before = fight.rng;
         Missile span_missile{ &ball, subtile_center(50), subtile_center(50), 0, 0, 0, 1000, 2000, {} };
         span_missile.friendly = true;
         span_missile.caster = actor.id;
         span_missile.skill = 47;
         span_missile.level = 1;
         fight.area(span_missile, subtile_center(50), subtile_center(50), 5, 1000);
-        assert(fight.rng.low != hostile_rng_before.low || fight.rng.high != hostile_rng_before.high);
+        assert(span_missile.seed.has_value());
 
         fight.monsters.clear();
         fight.monsters.push_back(make_monster(203, subtile_center(51), subtile_center(50), TargetSpec{ 1, 0, 2, 1, 1, 0, 1 }));
-        const auto ally_rng_before = fight.rng;
         Missile ally_missile{ &ball, subtile_center(50), subtile_center(50), 0, 0, 0, 1000, 2000, {} };
         ally_missile.friendly = true;
         ally_missile.caster = actor.id;
         ally_missile.skill = 47;
         ally_missile.level = 1;
         fight.area(ally_missile, subtile_center(50), subtile_center(50), 5, 1000);
-        assert(fight.rng.low == ally_rng_before.low && fight.rng.high == ally_rng_before.high);
+        assert(!ally_missile.seed.has_value());
         assert(fight.monsters[0].struck_by == -1);
         assert(!fight.in_aura(fight.monsters[0]));
         assert(fight.enemy_auras(fight.monsters[0]).empty());

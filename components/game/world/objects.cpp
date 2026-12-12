@@ -592,8 +592,9 @@ auto World::operate(int npc_index, std::uint32_t now_ms, int force ) -> void {  
         if (shrine.code == 17)
             if (const auto spot = free_spot_near(*level, crowd_now(), &actor->player, int(std::floor(actor->player.x * 5)), int(std::floor(actor->player.y * 5)), 3, 0x1c09))
                 open_portal_at((float(spot->first + 5) + 0.5f) / 5, (float(spot->second + 5) + 0.5f) / 5, now_ms);
-        if (shrine.code == 18)                                  // gem: one up, or a chipped gem at the player's feet
-            if (const auto code = d2d::rules::gem_shrine(game_data->rules, actor->character.items, rng); !code.empty())
+        // Gem (FUN_00582c40): one up, or a chipped gem at the player's feet, its rand(6) on the player's unit seed (ctx +8).
+        if (shrine.code == 18)
+            if (const auto code = d2d::rules::gem_shrine(game_data->rules, actor->character.items, actor->seed); !code.empty())
                 loot.put({ .code = code }, actor->player.x, actor->player.y, 1, fight.spawning.game, now_ms);
         // Storm (FUN_00582da0): every live player and monster in the shrine's
         // room, when the box Arg1 subtiles about it fits inside (FUN_0065a6b0),
@@ -621,9 +622,10 @@ auto World::operate(int npc_index, std::uint32_t now_ms, int force ) -> void {  
                     if (monster.alive() && about(monster.unit.x, monster.unit.y)) monster.hit_points = storm(monster.hit_points);
         }
         // Exploding / Poison: Arg0 .. Arg1 - 1 exploding (opm) / choking gas
-        // (gpm) potions at the player's feet (FUN_005830e0 / FUN_00583410).
+        // (gpm) potions at the player's feet (FUN_005830e0 / FUN_00583410), the
+        // count's rand on the shrine's own unit seed (ctx +4, +0x20).
         if (shrine.code == 21 || shrine.code == 22)
-            for (int count = shrine.arg0 + rng(std::max(shrine.arg1 - shrine.arg0, 0)); count > 0; --count)
+            for (int count = shrine.arg0 + object.seed(std::max(shrine.arg1 - shrine.arg0, 0)); count > 0; --count)
                 loot.put({ .code = shrine.code == 21 ? "opm" : "gpm" }, actor->player.x, actor->player.y, 1, fight.spawning.game, now_ms);
         if ((shrine.code == 19 || shrine.code == 21 || shrine.code == 22) && fight.mon_level == level)
             fight.shrine_missiles(shrine.code, object.x, object.y, int(actor->character.stats.get(kLevel)), now_ms);
@@ -651,10 +653,10 @@ auto World::operate(int npc_index, std::uint32_t now_ms, int force ) -> void {  
                 const int distance = d2d::rules::ai_distance(int(std::floor(monster.unit.x * 5)) - player_x, int(std::floor(monster.unit.y * 5)) - player_y);
                 if (distance < best_distance) { best_distance = distance; best = index; }
             }
-            if (best >= 0) {                               // FUN_005a4940: FUN_005a0760 (champions allowed), FUN_005a2120
+            if (best >= 0) {                               // FUN_005a4940: FUN_005a0760 (champions allowed), FUN_005a2120, on its own seed
                 auto& monster = fight.monsters[std::size_t(best)];
-                const auto boss = d2d::rules::roll_boss(game_data->umods, game_data->monsters.types[std::size_t(monster.type)], diff, true, rng);
-                make_boss(*game_data, monster, boss.kind, boss.mods, -1, boss.name_seed, diff, rng, fight.game_players());
+                const auto boss = d2d::rules::roll_boss(game_data->umods, game_data->monsters.types[std::size_t(monster.type)], diff, true, monster.seed);
+                make_boss(*game_data, monster, boss.kind, boss.mods, -1, boss.name_seed, diff, monster.seed, fight.game_players());
                 cues.cue_on(unit_key(kSoundOnMonster, monster.id), "object_shrine_jail", now_ms, monster.unit.x, monster.unit.y);
                 d2d::log::info("warping shrine: {} is now a {}", monster.npc.name, boss.kind == d2d::rules::Boss::champion ? "champion" : "unique");
             }
@@ -1012,7 +1014,7 @@ auto World::spring_traps(std::uint32_t now_ms) -> void {
         }
         for (const Trap& due : due_traps) {
             if (due.level != level) continue;
-            if (due.think) trap_think(due.trap, due.x, due.y, due.alvl, due.due);
+            if (due.think) trap_think(due);
             else spring_trap(d2d::rules::trap_on_level(due.trap, level->id), due.x, due.y, due.alvl, due.due);
         }
     }
@@ -1079,17 +1081,43 @@ auto World::spring_trap(int trap, float x, float y, int alvl, std::uint32_t now_
         }
         // FUN_00582420 makes the trap monster now. FUN_00573780 files its
         // first think two frames on; its Trap-* AI acts once and then dies.
-        if (trap > 0 && trap < 7) {
-            traps.push_back({ level, trap, x, y, alvl, now_ms + 2 * kTickMs, true });
-            return;
-        }
+        if (trap > 0 && trap < 7)
+            if (auto unit_seed = make_trap_monster(trap, x, y)) traps.push_back({ level, trap, x, y, alvl, now_ms + 2 * kTickMs, true, std::move(unit_seed) });
+    }
+
+// FUN_00582420 (by 0x582490 / 0x5824b0 / 0x5824d0 / 0x5824f0): the trap's monster, class 0x14a / 0x146 /
+// 0x149 / 0x171, through FUN_005b3090 -> FUN_005b2a00 at the chest's subtile alone (radius -1: three draws
+// of its room's seed), mode 1, flags 0x88 (0x80: its ground not asked). Made, it takes a game seed step as
+// its unit seed (FUN_00555230 -> FUN_00552df0) and its stat init draws on that (spawn_monsters). d2d keeps
+// only that seed: the monster acts once and dies (trap_think), and its shots' to-hit rolls on it
+// (FUN_0057d9b0, ECX the owner). None made: no think, no shot.
+// ponytail: with the chest's spot refused (outside its room's rect), FUN_0064e840 (mask 0x3f11, not traced)
+// and FUN_005b2f20 at radius 3, mode 8, make it elsewhere; d2d makes none.
+auto World::make_trap_monster(int trap, float x, float y) -> std::shared_ptr<d2d::rules::Rng> {
+        static constexpr std::array<int, 7> kTrapClass{ -1, 0x14a, 0x146, 0x149, 0x171, -1, 0x146 };
+        if (trap <= 0 || std::size_t(trap) >= kTrapClass.size() || kTrapClass[std::size_t(trap)] < 0
+            || std::size_t(kTrapClass[std::size_t(trap)]) >= game_data->mon_bin.size() || fight.mon_level != level) return nullptr;
+        const int type = int(game_data->mon_bin[std::size_t(kTrapClass[std::size_t(trap)])]);
+        if (type < 0 || std::size_t(type) >= game_data->monsters.types.size()) return nullptr;
+        const int chest_x = int(std::floor(x * 5)), chest_y = int(std::floor(y * 5));
+        int at_x = 0, at_y = 0;
+        if (!spawn_spot(*game_data, *level, crowd_now(), &fight.spawning.levels[level], type, chest_x, chest_y, -1, room_of(*level, x, y), at_x, at_y, true)) return nullptr;
+        const int diff = std::clamp(actor->character.header.active_difficulty(), 0, 2);
+        const auto& region = std::size_t(level->id) < fight.spawning.regions.size() ? fight.spawning.regions[std::size_t(level->id)] : d2d::rules::Region{};
+        const d2d::rules::Spawn spawn{ .type = type, .x = at_x, .y = at_y, .seed = fight.spawning.game.next() };
+        auto made = spawn_monsters(*game_data, std::span{ &spawn, 1 }, region, rng, diff, fight.game_players(), level->id);
+        if (made.empty()) return nullptr;
+        return std::make_shared<d2d::rules::Rng>(made.front().seed);
     }
 
 // Trap-Missile (FUN_005fb5b0) uses A1's missile; Trap-Poison and Trap-Nova
 // (FUN_005fb900 / FUN_005fb9b0) use Skill1. Their driver first runs
 // FUN_005dd7f0; the AI acts only on its picked target within aip1, then its
 // aip2 of one makes the following think kill it.
-auto World::trap_think(int trap, float x, float y, int alvl, std::uint32_t now_ms) -> void {
+auto World::trap_think(const Trap& due) -> void {
+        const int trap = due.trap, alvl = due.alvl;
+        const float x = due.x, y = due.y;
+        const std::uint32_t now_ms = due.due;
         struct TargetPoint { float x = 0, y = 0; };
         const int diff = std::clamp(actor->character.header.active_difficulty(), 0, 2);
         std::vector<d2d::rules::SearchFoe> searched;
@@ -1138,6 +1166,8 @@ auto World::trap_think(int trap, float x, float y, int alvl, std::uint32_t now_m
             // FUN_0059fa30 flag 2 (FUN_005ccd10, FUN_0056d400): a ring's offset in subtiles from
             // the trap's; the missile at the player puts its own point below.
             missile.aim_at = offset_target(x, y, int(std::lround(dx)), int(std::lround(dy)));
+            missile.owner_unit_seed = due.unit_seed;
+            fight.seed_made(missile);                     // FUN_0059fa30: its step as it's made, not at the next missile tick
             fight.missiles.push_back(std::move(missile));
         };
         const auto ring = std::make_shared<std::vector<int>>();

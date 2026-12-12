@@ -15,6 +15,7 @@
 #include "log.hpp"
 #include "npc.hpp"
 
+#include <belt_column.hpp>
 #include <click_spot.hpp>
 #include <d2s_items.hpp>
 #include <drlg.hpp>
@@ -600,9 +601,14 @@ auto World::read_portal(std::vector<d2d::d2s::Item>::iterator scroll, std::uint3
         if (level->id == d2d::rules::RiteQuest::kSummit && rite.portal_opened()) rite_put_back(now_ms);   // FUN_0058cf00
         // FUN_0055e170 once the read answered (FUN_005bf240): a tome's charge goes (0x55e36b) and its
         // skill's count one down (FUN_0055e0d0); a scroll's count one down (0x55e3e9), then the scroll goes.
+        // From the belt (FUN_00562390): it goes (FUN_00561e70), then its column drops (FUN_0055edc0).
         tome_apply(d2d::rules::tome_used(actor->tomes, d2d::rules::tome_skill(game_data->rules, *scroll)));
+        const int belt_box = scroll->location == d2d::d2s::item_location::kBelt ? scroll->column : -1;
         if (book) --scroll->quantity;
-        else actor->character.items.erase(scroll);
+        else {
+            actor->character.items.erase(scroll);
+            d2d::rules::belt_column_drop(actor->character.items, belt_box);
+        }
         cues.cue_on(unit_key(kSoundOnPlayer, actor->id), "player_townportal_cast", now_ms, actor->player.x, actor->player.y);
     }
 

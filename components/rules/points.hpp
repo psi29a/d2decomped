@@ -54,7 +54,7 @@ bool can_learn(const Tables& tables, int cls, int skill_index, const std::array<
 bool learn_skill(const Tables& tables, int cls, int skill_index, std::array<std::uint8_t, 30>& levels, d2d::d2s::Stats& stats,
                  const std::array<int, 4>& attributes);
 
-// Healers restore life and mana when you talk to them: Akara, Atma, Fara, Ormus, Jamella, Malah.
+// Healers restore life, mana and stamina when you talk to them: Akara, Atma, Fara, Ormus, Jamella, Malah.
 bool is_healer(int hc_idx);
 
 void heal(d2d::d2s::Stats& stats);

@@ -20,8 +20,8 @@ into [obj], the SEH registration and its unwinding around those calls, and the f
 splice: it reads the link word at obj+8, resolves it through the complement-aware
 arithmetic at 0x60fde9..0x60fdf9 when that word is non-null, repairs the neighbour slot
 and then zeroes both header words. The return value is the address of the header's
-first link word once the splice ran; on the null-link shape the function returns
-whatever FUN_0060e820's stand-in left in EAX, which the harness pins to 0.
+first link word (obj+8): EAX is loaded there at 0x60fde4, before the null test, so the
+null-link shape returns it too and only skips the splice and the clears.
 
 The positive-word branch of the splice needs a multi-link header that only real drain
 code produces; the harness plants the two end states it can build by hand — an empty
@@ -88,7 +88,7 @@ class Model:
         slot = u32(obj + 8)
         link = rd(slot)
         if link == 0 and m != "null_link_spliced":   # JZ at 0x60fde7: a null link skips it all
-            return STANDIN_EAX
+            return slot                  # 0x60fde4 loads EAX with the header address first
 
         prev = rd(u32(slot + 4))
         if s32(prev) < 0:                       # 0x60fde9..0x60fdf0: ~prev resolves the slot
@@ -155,9 +155,12 @@ MUTATIONS = [
     "null_link_spliced",             # a null link word still enters the splice algebra
 ]
 
+# The two well-formed header states the game shows here (see the module docstring).
+SHAPES = ("linked_empty", "cleared")
+
 # Shapes the sweep forces on case 0: each puts one path in front of its mutant. Random
-# cases keep covering the rest. Only two well-formed header states exist here (see the
-# module docstring), so every shape starts from one of them.
+# cases keep covering the rest. Only two well-formed header states exist here, so every
+# shape starts from one of them.
 SHAPE_FOR_MUTATION = {
     "descriptor_store_skipped": "linked_empty",
     "drain_flag_wrong": "linked_empty",
@@ -172,7 +175,7 @@ def make_case(rng, mem: bytearray, shape=None):
     """Preset noise and one descriptor-looking word; the header words need the object's
     address, so compare() writes them right after this call."""
     if shape is None:
-        shape = rng.choice(["linked_empty", "cleared"])
+        shape = rng.choice(SHAPES)
     for i in range(len(mem)):
         mem[i] = rng.getrandbits(8)                # noise so a missed store shows up
     struct.pack_into("<I", mem, 0x14, 0x1234)      # a bucket-array descriptor-looking word
@@ -186,7 +189,9 @@ def compare(rig, seed, count, mutation=None):
     for number in range(count):
         mem = bytearray(0x60)
         shape = SHAPE_FOR_MUTATION.get(mutation) if number == 0 else None
-        make_case(rng, mem, shape=shape)
+        if shape is None and number < len(SHAPES):
+            shape = SHAPES[number]             # the opening cases walk every documented shape
+        shape = make_case(rng, mem, shape=shape)
         if shape == "cleared":                 # a header FUN_0060e820's tail left empty
             struct.pack_into("<I", mem, 8, 0)
             struct.pack_into("<I", mem, 0xC, 0)
@@ -194,20 +199,22 @@ def compare(rig, seed, count, mutation=None):
             struct.pack_into("<I", mem, 8, u32(obj + 8))
             struct.pack_into("<I", mem, 0xC, u32(u32(obj + 8) ^ M32))
         model = Model(mutation)
+        raw = bytearray(mem)                   # the image the emulator must start from
+        model_mem = bytearray(mem)             # the model mutates its own mirror only
         rig.log.clear()
         try:
-            eax_m = model.run(mem, obj)
+            eax_m = model.run(model_mem, obj)
             want_events = list(model.events)
         except Exception as err:  # noqa: BLE001 - a crash under the mutant is caught too
             print(f"  (case {number}: model errored: {type(err).__name__})")
             return f"case {number}: model {type(err).__name__}"
-        rig.load(mem)
+        rig.load(raw)
         try:
             eax = rig.execute()
         except Exception as err:  # noqa: BLE001 - game-side faults count as a difference too
             print(f"  (case {number}: game errored: {type(err).__name__})")
             return f"case {number}: game {type(err).__name__}"
-        want = (bytes(mem), want_events, [eax_m])
+        want = (bytes(model_mem), want_events, [eax_m])
         got = (bytes(rig.machine.read(obj, 0x60)), list(rig.log), [eax])
         if got != want:
             detail = ""

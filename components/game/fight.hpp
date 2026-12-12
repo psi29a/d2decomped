@@ -713,6 +713,10 @@ struct Fight {
     [[nodiscard]] const SelfState* state_of(std::string_view name) const;
     // The player's buffs as the fight goes.
     int absorb(Foe& foe, std::uint32_t now_ms);
+    // Takes back out the Inferno records (hit 55) that find no mana once the frame's earlier records had their absorbs,
+    // with what each added: such a hit makes no record at all. Run before anything reads the frame's blows.
+    void drop_dry_infernos(Foe& foe, std::uint32_t now_ms);
+    bool dry_absorb = false;             // absorb on a copy (drop_dry_infernos): no sound
     void buff_events(Foe& foe, std::uint32_t now_ms);
     void frozen_armor_events(const Foe& foe, std::uint32_t now_ms);   // Frozen Armor's freeze, after the absorbs (hurt_side)
     // Chilling Armor's answer, after the frame's missiles have struck.
@@ -799,6 +803,8 @@ struct Fight {
     [[nodiscard]] auto monster_foe(Monster& monster, std::uint32_t now_ms) -> Foe;
     void land_on_monster(std::size_t monster_index, const Foe& foe, std::uint32_t now_ms, bool by_pet = false);
     [[nodiscard]] Monster* pet_monster(int id);
+    // Hit 31's leech: the live shooter (a monster's or a pet's Monster::id) gains `rolled` 256ths of life, up to its max.
+    void leech_shooter(int owner, int rolled);
     // The player whose pet has that Monster::id, or null (FUN_0058f0d0's owner, a player).
     [[nodiscard]] Hero* pet_owner(int id) const;
     // Every revived pet's unit id and its owner (Hero::id), this game: a kill by its shot is that hero's after the
@@ -917,6 +923,8 @@ struct Fight {
     // Missiles from `from` on with no seed yet take their unit seed off the game seed, in order (a
     // visual-only one none): a monster's as its think returns, any left at the frame's missile tick.
     void seed_missiles(std::size_t from);
+    // A town NPC's unit id as its shots' owner: kNpcOwner + its index in its level's npcs, apart from the monsters'.
+    static constexpr int kNpcOwner = 0x40000000;
     // A town NPC's MissA1 (Flavie's arrow) from (x, y) at (to_x, to_y), its target `target` (a monster id).
     void npc_shot(const Npc& npc, int npc_index, float x, float y, float to_x, float to_y, std::uint32_t now_ms);
     // A friendly missile's owner's unit seed: the merc's, the summon's that cast it (Missile::striker) or the player's.
@@ -958,10 +966,8 @@ struct Fight {
     // An element in 256ths a frame on monster i (a burner's): less its resistance, gathered until whole points
     // come off (no hit recovery: its record has result flag 1 alone).
     // The element is the record's (FUN_005a8910: min + rand(max - min), none unless both are over 0): on the
-    // missile's own seed, then its damage function's soft hit (soft_hit), as FUN_005adf10 makes them; the
-    // first form rolls on the fight's rng with `soft` given.
+    // missile's own seed, then its damage function's soft hit (soft_hit), as FUN_005adf10 makes them.
     void burn(std::size_t monster_index, const d2d::rules::MissileDamage& damage, std::uint32_t now_ms, Missile& missile);
-    void burn(std::size_t monster_index, const d2d::rules::MissileDamage& damage, std::uint32_t now_ms, bool soft = false);
     void burn_roll(std::size_t monster_index, int etype, int roll, std::uint32_t now_ms, bool soft);
     [[nodiscard]] std::array<int, 4> pierce() const;
     // A skill's missile reaching monster i.

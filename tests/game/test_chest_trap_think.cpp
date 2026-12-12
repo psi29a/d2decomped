@@ -2,11 +2,13 @@
 // test-links: game
 // A chest trap's monster is made by FUN_00582420, gets its first think two
 // frames later through FUN_00573780, and FUN_005fb5b0 fires only when
-// FUN_005dd7f0 found a target within aip1 (25 subtiles for Trap-Missile).
+// FUN_005dd7f0 found a target within aip1 (25 subtiles for Trap-Missile). The monster's unit seed is a game
+// seed step, and its shots' to-hit rolls on it.
 
 #include <character.hpp>
 #include <character_store.hpp>
 #include <gamedata_load.hpp>
+#include <level.hpp>
 #include <level_ids.hpp>
 #include <rules.hpp>
 #include <world.hpp>
@@ -37,8 +39,7 @@ int main() try {
         std::printf("SKIP: 1.14d's tables: set D2_PATCH_INSTALLER\n");
         return D2D_TEST_SKIPPED;
     }
-    const auto* moor = data->level(d2d::rules::level_ids::kBloodMoor);
-    assert(moor);
+    Level& moor = const_cast<Level&>(*data->level(d2d::rules::level_ids::kBloodMoor));
     d2d::rules::Rng made_rng{ 7 };
     auto made_character = new_character(*data, 2, "Headless", false, true, made_rng);
     Character character;
@@ -50,21 +51,31 @@ int main() try {
     character.panel = panel_stats(*data, character.header, character.items, character.stats);
     World world(&*data, -1, -1);
     world.enter(character);
-    world.level = moor;
-
-    constexpr float trap_x = 10.1f;
-    constexpr float trap_y = 10.1f;
-    constexpr std::uint32_t made_at = 1000;
+    // A chest in a room of the moor as built, the player 5 cells east: its room comes into play as the player stands
+    // there (FUN_00582420's spot draws are its room's seed).
+    float trap_x = -1, trap_y = -1;
+    for (float y = 4.f; y < float(moor.ds1.height()) - 4.f && trap_x < 0; y += 1.f)
+        for (float x = 4.f; x < float(moor.ds1.width()) - 8.f && trap_x < 0; x += 1.f)
+            if (room_of(moor, x, y) >= 0 && room_of(moor, x + 5.2f, y) >= 0) { trap_x = x + 0.1f; trap_y = y + 0.1f; }
+    assert(trap_x > 0);
+    world.level = &moor;
+    world.fight.enter(&moor);
     world.actor->player.x = trap_x + 5.f;                 // exactly 25 subtiles
     world.actor->player.y = trap_y;
+    std::uint32_t made_at = 1000 * kTickMs;
+    world.tick({}, made_at, made_at - kTickMs);
+    world.fight.missiles.clear();
+    const auto game_before = world.fight.spawning.game;
     world.spring_trap(2, trap_x, trap_y, 8, made_at);
     assert(world.fight.missiles.empty());                 // the old port fired here
+    assert(world.fight.spawning.game.low != game_before.low);   // its monster's unit seed: a game seed step (FUN_00552df0)
     world.spring_traps(made_at + 2 * kTickMs - 1);
     assert(world.fight.missiles.empty());
     world.spring_traps(made_at + 2 * kTickMs);
     assert(world.fight.missiles.size() == 1);
     assert(world.fight.missiles.back().aim_at);
     assert(std::abs(world.fight.missiles.back().aim_at->first - float(world.actor->player.x)) < 0.001f);
+    assert(world.fight.missiles.back().owner_unit_seed);  // its to-hit on the trap monster's seed (FUN_0057d9b0)
 
     world.fight.missiles.clear();
     world.actor->player.x = trap_x + 5.2f;                // 26 subtiles: searched, outside aip1

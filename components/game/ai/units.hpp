@@ -579,6 +579,8 @@ struct Foe {
     bool neutral = true;                      // in mode 1 (NU): not walking, swinging, casting or struck (BaalTaunt's still)
     [[nodiscard]] d2d::rules::Motion motion() const { return running ? d2d::rules::Motion::running : moving ? d2d::rules::Motion::walking : d2d::rules::Motion::standing; }
     int mana_burn = 0;                        // mana it lost to Mana Burn and El mana drains this frame, in 256ths
+    int mana = 0;                             // a player's mana (stat 8, 256ths) as the frame began, less mana_drop: what hit 55 reads
+    int mana_drop = 0;                        // hit 55's drains this frame, 256ths: stat 8 is written less them, no floor (FUN_00627260)
     int stamina_drain = 0;                    // stamina it lost to El stamina drains this frame, in 256ths
     struct Cast { int skill = -1, level = 0, pick = -1; };   // pick: a monster's random curse's (rules::monster_curse_stats), else -1
     Cast cursed;                              // a curse cast on it this frame (a Cursed boss's Amplify Damage, the Summoner's Weaken)
@@ -642,7 +644,7 @@ struct Foe {
 // game.exe takes from it (pSrvDmgFunc 3's soft hit, FUN_005ad220; its
 // damage, FUN_005a89a0) step it, not the fight's rng. The fight seeds each
 // as it's made (Fight::seed_made, a game seed step); only a bare one a test
-// makes takes its first value off the rng it's given (soft_hit).
+// makes takes its first value off the game seed it's given (missile_seed).
 struct Missile {
     const GameData::MissileInfo* info = nullptr;
     float x = 0, y = 0, velocity_x = 0, velocity_y = 0;       // cells, cells/s
@@ -651,6 +653,8 @@ struct Missile {
     d2d::rules::MonStats src;                 // a monster's: its stats, A2 damage = the missile's
     int owner = -1;                           // a monster's: its Monster::id (unit +0x98, FUN_00552fd0)
     int owner_align = 0;                      // a monster's: its owner's alignment (FUN_005a8730 strikes only its foes)
+    // Its owner's unit seed where d2d keeps no unit for the owner: a chest trap's monster (FUN_00582420), shared by its shots.
+    std::shared_ptr<d2d::rules::Rng> owner_unit_seed;
     int min = 0, max = 0, attack_rating = 0, level = 1;  // the merc's: damage, attack rating, level; a skill's level
     bool friendly = false;                    // the merc's, the player's: hits monsters, not the player
     int caster = 0;                           // a friendly one's player (Fight::Hero::id), whose credit, leech and skills it carries
@@ -700,6 +704,7 @@ struct Missile {
     int last_hit = -1;                        // the monster it last struck (missile data +0x1c, FUN_0064a400), -1 none
     bool flight_over = false;                 // its flight ended (missile_fly false): its hit with no unit goes off
     std::uint32_t last_hit_ms = ~0u;          // when
+    std::optional<int> area_radius;           // a monster's hit 1 (rules::area_hit_radius, as made): its area in subtiles, none to walk
     const GameData::MissileInfo* sub = nullptr;          // a monster's spawner's SubMissile1 (the Countess's firewall maker)
     // Its flight in act subtiles, 16.16 (rules::MissileFlight), from its
     // first step: toward `aim_at` (cells, FUN_0059fa30's target point) when

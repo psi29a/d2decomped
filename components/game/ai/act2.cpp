@@ -51,8 +51,10 @@ struct Act2Ai : ThinkCtx {
     // (FUN_00650d70) with align != 2 (FUN_006259b0), selectable and not
     // udead before counting in_reach, an lUndead (MonStats +0xd & 8) not
     // special (FUN_005a0180, 8: champion/unique/superunique). Radament's
-    // (FUN_005f2b10, class 0xe5): within aip5 + 10, specials too, on Normal
-    // any undead (FUN_0063e990).
+    // (FUN_005f2b10, class 0xe5): within aip5 + 10, any undead
+    // (FUN_0063e990) in every difficulty, and specials too on Normal only:
+    // the unique test is skipped only while the difficulty byte is 0 (the
+    // search block's +0x18, set at 0x5f2c6e).
     void greater_mummy() {
         for (const int pack_index : near_order([&](const Monster& other) { return &other != &monster; })) {
             const auto& other = pack[std::size_t(pack_index)];
@@ -61,8 +63,8 @@ struct Act2Ai : ThinkCtx {
             const int off_x = subtile(other.unit.x) - x, off_y = subtile(other.unit.y) - y, squared = off_x * off_x + off_y * off_y;
             const bool radament = monster.type == d2d::rules::monster_ids::kRadament;
             const auto& other_type = game_data.monsters.types[std::size_t(other.type)];
-            if (!(radament && monster.difficulty == 0 ? other_type.undead : other_type.low_undead)) continue;
-            if (!radament && other.boss != d2d::rules::Boss::none && other.boss != d2d::rules::Boss::minion) continue;
+            if (!(radament ? other_type.undead : other_type.low_undead)) continue;
+            if (!(radament && monster.difficulty == 0) && other.boss != d2d::rules::Boss::none && other.boss != d2d::rules::Boss::minion) continue;
             const int reach = input.aip[4] + (radament ? 10 : 0);
             if (squared > reach * reach) continue;
             ++input.in_reach;

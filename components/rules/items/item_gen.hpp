@@ -87,7 +87,10 @@ int books_row(const Tables& tables, const std::string& code, bool scroll);
 // kForceEthereal (bit 4): ethereal whatever the draw (the draw still spent), as an imbue of an ethereal item.
 // kSockets (bit 0x10): a normal or superior item's socket roll (still drawn) counts as a hit, as the cube's
 // `sock` output without a count asks (FUN_00565ab0).
-inline constexpr int kNoEthereal = 0x2, kForceEthereal = 0x4, kNoSockets = 0x8, kSockets = 0x10;
+// kStaffPercent (bit 0x20): the staff mods' percent add is the record's item level, not 0 (FUN_005c1260 at 0x5c12af, FUN_005c0f90's
+// last argument): the count roll and, halved, each skill's level roll start that much higher, and a zero count becomes one. Charsi's
+// imbue sets it (FUN_00579d60 at 0x57a047); a drop, the cube and the gamble do not.
+inline constexpr int kNoEthereal = 0x2, kForceEthereal = 0x4, kNoSockets = 0x8, kSockets = 0x10, kStaffPercent = 0x20;
 // The create record's forced affix rows (+0x68 prefixes, +0x74 suffixes, a slot each; the cube's pre= / suf=):
 // a row of its list counted from 1, 0 none. FUN_005c1560 takes a forced row past its level window when the
 // item passes the row's other tests; one it doesn't is passed over. Magic reads slot 0 of each.

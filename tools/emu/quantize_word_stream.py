@@ -65,6 +65,10 @@ class CaseFailure(Exception):
     pass
 
 
+class ModelFailure(Exception):
+    """The mutant model itself failed; only then may a crash count as a kill."""
+
+
 def _u32(v):
     return v & M32
 
@@ -508,7 +512,10 @@ def describe(cfg):
 
 def verify(machine, tbl_read, cfg, claim=None):
     model = Model(tbl_read)
-    ret_m = model.run(cfg.cap, cfg.p3, cfg.n, cfg.shift, cfg.words, claim=claim)
+    try:
+        ret_m = model.run(cfg.cap, cfg.p3, cfg.n, cfg.shift, cfg.words, claim=claim)
+    except Exception as err:  # noqa: BLE001 - recognised mutant-model failure, not stock
+        raise ModelFailure(f"{type(err).__name__}: {err}") from err
     ret_r, buf = real_run(machine, cfg)
     if _u32(ret_m) != _u32(ret_r):
         raise CaseFailure(f"ret {ret_m:#x} != real {_u32(ret_r):#x}")
@@ -540,7 +547,9 @@ def main():
         raise SystemExit(f"{exe} is not game.exe 1.14d")
 
     machine = emu.Emu(str(exe))
-    tbl_read = lambda addr: machine.r32(addr)
+
+    def tbl_read(addr):
+        return machine.r32(addr)
 
     made = 0
     while made < args.count:
@@ -563,11 +572,15 @@ def main():
                 cfg = make_case(args.seed + 9000 + probe)
                 cfg = force_probe(tbl_read, cfg, claim, probe)
                 try:
-                    verify(machine, tbl_read, cfg, claim=claim)
+                    verify(machine, tbl_read, cfg)          # stock must agree on this fixture
                 except CaseFailure:
-                    caught = True
-                except Exception as err:  # noqa: BLE001 - a crash under the mutant is caught too
-                    print(f"  ({claim} crashed the model: {type(err).__name__}; counts)")
+                    probe += 1
+                    continue
+                try:
+                    verify(machine, tbl_read, cfg, claim=claim)
+                except (CaseFailure, ModelFailure) as err:
+                    if isinstance(err, ModelFailure):
+                        print(f"  ({claim} crashed the model: {err}; counts)")
                     caught = True
                 probe += 1
             if not caught:

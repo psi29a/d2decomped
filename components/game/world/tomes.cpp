@@ -54,10 +54,10 @@ auto World::tome_rebuild() -> void {
 // 0x12) by its BookSkill with stat 0x46 above 0, else a scroll (0x16) by
 // its ScrollSkill. Stored (node kind 1, any page) it's read as a use
 // (FUN_0055e170); in the belt (2) as a belt use (FUN_00562390); worn, or
-// none at all, nothing happens (no portal).
+// none at all, nothing happens (no portal). A belt scroll read drops its
+// column (FUN_0055edc0, in World::read_portal).
 // ponytail: the read is a Town Portal one only (books.txt pSpell 2,
-// FUN_005be290, World::read_portal); the belt use's column shift
-// (FUN_0055edc0) isn't run.
+// FUN_005be290, World::read_portal).
 auto World::read_skill_item(int skill, std::uint32_t now_ms) -> void {
         const auto& tables = game_data->rules;
         auto& items = actor->character.items;

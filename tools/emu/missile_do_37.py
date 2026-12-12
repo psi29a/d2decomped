@@ -185,15 +185,18 @@ def build(machine, seed, rig):
     for i in range(3):                                   # the real code's own gate on the words just written
         fires[i] = field_words[i] > 0 and cmps[i] == u32(vel)
 
+    groups = []
+    for i in range(3):                                   # each block's four recorded calls, fired or not
+        five = (u32(e_live), u32(d_live), field_words[i] & 0xFFFF, rig.a_ans[1], rig.a_ans[0])
+        groups.append([("A1", y), ("A2", y), ("552", (x, y)), ("56E", (x, rig.res) + five)])
     want = []
     for i, on in enumerate(fires):                       # A1, A2, 552, then the five-slot 56E per block
         if on:
-            five = (u32(e_live), u32(d_live), field_words[i] & 0xFFFF, rig.a_ans[1], rig.a_ans[0])
-            want += [("A1", y), ("A2", y), ("552", (x, y)), ("56E", (x, rig.res) + five)]
+            want += groups[i]
     want.append(("TAIL", (x, y)))                        # the tail jmp runs past the guards
 
     cfg = dict(machine=machine, x=x, y=y, call_y=y, vel=u32(vel), want=want, outcome=outcome,
-               fires=fires, mode=mode)
+               fires=fires, groups=groups, mode=mode)
     return cfg
 
 
@@ -218,12 +221,24 @@ def verify(machine, rig, cfg, claim=None):
     if claim == "tail_returns_2":                       # the tail handler would answer 2
         pred = ("ret", u32(2))
         return outcome != pred and cfg["mode"] in (4, 5, 6)
+    def log_for(fires):
+        """The hook log a run with these block decisions must produce."""
+        out = [entry for i, on in enumerate(fires) if on for entry in cfg["groups"][i]]
+        out.append(("TAIL", (cfg["x"], cfg["y"])))
+        return out
+
+    def stock_ok():
+        """The fixture must show the faithful contract before a mutant mismatch counts."""
+        return outcome == cfg["outcome"] and rig.log == cfg["want"]
+
     if claim == "block_c_field_ignored":                # C fires whenever its compare matches
         mutant_fires = [cfg["fires"][0], cfg["fires"][1], True]   # compare-only gate for C
-        return cfg["mode"] == 6 and mutant_fires != cfg["fires"]
+        return (cfg["mode"] == 6 and stock_ok()
+                and rig.log != log_for(mutant_fires))
     if claim == "first_block_gates_all":                # a cascade from the first block
         mutant_fires = [cfg["fires"][0]] * 3
-        return cfg["mode"] in (4, 5, 6) and mutant_fires != cfg["fires"]
+        return (cfg["mode"] in (4, 5, 6) and stock_ok()
+                and rig.log != log_for(mutant_fires))
     if claim == "stack_slot_order_swap":                # e and d traded inside the five-slot tuple
         want = cfg["want"]
         swapped = []

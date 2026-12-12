@@ -116,9 +116,8 @@ auto World::act5_talk_closed(int hc_idx) -> void {
         // Tyrael's talk closed, once (LAB_0058d870 -> FUN_0058d7d0): the last
         // portal (object 565) 5 subtiles east of each player in the Chamber.
         if (eve.talk_closed(hc_idx) && level->id == d2d::rules::EveQuest::kChamber && game_data->builder) {
-            auto rgn = d2d::rules::Rng{ fight.rng.next() };
             const auto [spot_x, spot_y] = level->nearest_free(actor->player.x + 1.f, actor->player.y);
-            add_object(*game_data, game_data->builder->objects, game_data->builder->obj_row, const_cast<Level&>(*level), d2d::rules::EveQuest::kLastPortal, subtile(spot_x), subtile(spot_y), rgn);
+            make_quest_object(*level, d2d::rules::EveQuest::kLastPortal, subtile(spot_x), subtile(spot_y));
             d2d::log::info("Eve of Destruction: Tyrael opens the way home");
         }
         if (betrayal.talk_closed(hc_idx) && !anya_portal(now)) d2d::log::warn("Betrayal of Harrogath: no Anya or no temple; her portal stays shut");
@@ -235,6 +234,7 @@ auto World::act5_kill(const Fight::Kill& kill, std::uint32_t now_ms) -> void {
                 Missile missile{ &center->second, kill.x, kill.y, dx / length * speed, dy / length * speed, missile_facing(kill.x, kill.y, dx, dy), now_ms, now_ms + std::max(frames, 1u) * kTickMs, {} };
                 missile.visual_only = true; missile.owner = kill.id; missile.sub = &cloud->second;
                 missile.aim_at = std::pair{ statue_at->x, statue_at->y };
+                missile.seed = d2d::rules::Rng{ fight.spawning.game.next() };   // FUN_0058c8d0 -> FUN_0059fa30: a server missile's step
                 fight.missiles.push_back(std::move(missile));
             }
         }
@@ -255,8 +255,7 @@ auto World::act5_kill(const Fight::Kill& kill, std::uint32_t now_ms) -> void {
             });
             // Object 561 where the last fell (FUN_00555230): OperateFn 69, their farewell.
             if (game_data->builder) {
-                auto rgn = d2d::rules::Rng{ fight.rng.next() };
-                add_object(*game_data, game_data->builder->objects, game_data->builder->obj_row, const_cast<Level&>(*level), d2d::rules::RiteQuest::kFarewell, subtile(kill.x), subtile(kill.y), rgn);
+                make_quest_object(*level, d2d::rules::RiteQuest::kFarewell, subtile(kill.x), subtile(kill.y));
             }
             act5_chain();
             d2d::log::info("Rite of Passage: the Ancients are dead");
@@ -437,9 +436,7 @@ auto World::prison_update(std::uint32_t now_ms) -> void {
         if (const auto river = marker(d2d::rules::PrisonQuest::kRiverMarker); river != level->npcs.end() && prison.open && !prison.fana_made && room_up(*river)) {
             if (!fana_at) fana_at = now_ms + d2d::rules::PrisonQuest::kFanaFrames * kTickMs;
             else if (now_ms >= fana_at && game_data->builder) {
-                auto rgn = d2d::rules::Rng{ fight.rng.next() };
-                add_object(*game_data, game_data->builder->objects, game_data->builder->obj_row, const_cast<Level&>(*level), d2d::rules::PrisonQuest::kFana,
-                           subtile(river->x), subtile(river->y), rgn);
+                make_quest_object(*level, d2d::rules::PrisonQuest::kFana, subtile(river->x), subtile(river->y));
                 fana = { level, int(level->npcs.size()) - 1 };
                 prison.fana_made = true; fana_at = 0;
                 prison.fana_seen();

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Per-character skill buttons (opt-in pad mode): which skill is on each
+// Per-character skill buttons on the pad: which skill is on each
 // slot, which casts as a left-hand swing, and the wheel's stick angle.
 // The pad's buttons stay in gamepad_map.hpp. This file does not write a
 // .d2s or a .key.
@@ -280,7 +280,7 @@ struct TriggerHold {
     return legend && !strip && (picking == 0 || wheel);
 }
 
-// Escape respawns once the death screen is up. Skill buttons use Start for
+// Escape respawns once the death screen is up. The pad uses Start for
 // the panel list, so that press respawns instead. A ghost with a partner
 // still alive keeps the list.
 [[nodiscard]] inline bool start_respawns(bool start_pressed, bool dead, bool ghost, bool all_dead) {

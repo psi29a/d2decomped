@@ -23,6 +23,7 @@
 #include <level_ids.hpp>
 #include <melee_reach.hpp>
 #include <merc.hpp>
+#include <missile_hits.hpp>
 #include <monsters.hpp>
 #include <overlays.hpp>
 #include <points.hpp>
@@ -405,6 +406,7 @@ auto Fight::player_foe(std::uint32_t now_ms) -> Foe {
         foe.seed = &actor->seed;
         foe.life_pct = int(std::int64_t(actor->character.stats.get(d2d::d2s::kLife)) * 100 / std::max<std::int64_t>(actor->character.stats.get(d2d::d2s::kMaxLife), 1));
         foe.max_life = int(actor->character.stats.values[d2d::d2s::kMaxLife]); foe.max_mana = int(actor->character.stats.values[d2d::d2s::kMaxMana]);
+        foe.mana = int(actor->character.stats.values[d2d::d2s::kMana]);
         // Diablo's score of the player (FUN_005e8530).
         const auto stat = [&](int id) { return int(actor->psum[std::size_t(id)]); };
         auto& pick = foe.pick;
@@ -500,7 +502,7 @@ auto Fight::plain_missile_hits(Missile& missile, std::size_t monster_index, std:
         struck.life_steal_divisor = struck.mana_steal_divisor = 1;   // a hireling's leech: no divisor (merc_target; the plain path's other owners too)
         // The to-hit and the crits on its owner's seed, the physical on its own, the block on the struck unit's.
         flight.crit = missile.crit;
-        auto& own_seed = missile.seed ? *missile.seed : rng;
+        auto& own_seed = missile_seed(missile, spawning.game);
         auto& struck_seed = monsters[monster_index].seed;
         auto blow = missile.by_merc && actor->merc ? d2d::rules::player_blow(merc_fighter(), struck, actor->merc_st.level, owner_seed(missile), flight, &own_seed, &struck_seed)
                                                    : d2d::rules::player_blow(d2d::rules::simple_fighter(missile.min, missile.max, missile.attack_rating), struck, missile.by_merc ? actor->merc_st.level : missile.level,
@@ -751,7 +753,10 @@ auto Fight::world(bool in_moor, std::uint32_t now_ms, float elapsed, const Crowd
                 flying.push_back({ missile.sound, missile.dies, missile.x, missile.y, missile.info->hit_sound });
             }
             monster_foes(true);                                  // a monster's missile strikes the monsters hostile to its owner (FUN_005a8730)
-            missiles_update(*level, missiles, foes, rng, now_ms, reach, [&](Missile& missile) {
+            // Hit 55 (FUN_005acb60) reads the mana as it stands when the missile lands: Prayer's payments
+            // (aura_pulse) come after player_foe's copy.
+            for (const auto& side : sides) foes[side.at].mana = int(side.hero->character.stats.values[d2d::d2s::kMana]);
+            missiles_update(*level, missiles, foes, spawning.game, now_ms, reach, [&](Missile& missile) {
                 if (Hero* caster = hero_of(missile.caster)) act_as(*caster);
                 merc_blow = casting_merc = missile.by_merc;
                 const bool moving = missile.velocity_x != 0 || missile.velocity_y != 0;
@@ -767,7 +772,7 @@ auto Fight::world(bool in_moor, std::uint32_t now_ms, float elapsed, const Crowd
                     if (missile.row_cloud) {                       // a shrine's gas cloud: its poison on each monster it reaches, once
                         if (std::ranges::contains(*missile.struck, int(i))) continue;
                         missile.struck->push_back(int(i));
-                        land(i, d2d::rules::missile_blow(*missile.row, target_of(i), {}, rng), true, now_ms, -1);
+                        land(i, d2d::rules::missile_blow(*missile.row, target_of(i), {}, missile_seed(missile, spawning.game)), true, now_ms, -1);
                         continue;
                     }
                     if (missile.row) {                             // a shrine's potion: its hit function (shrine_potion_burst)
@@ -807,9 +812,18 @@ auto Fight::world(bool in_moor, std::uint32_t now_ms, float elapsed, const Crowd
             }, [&](int owner) -> d2d::rules::Rng* {                     // a monster shooter not among the foes: its own seed
                 const int index = monster_index(owner);
                 if (index >= 0) return &monsters[std::size_t(index)].seed;
+                if (owner >= kNpcOwner && std::size_t(owner - kNpcOwner) < level->npcs.size()) return &level->npcs[std::size_t(owner - kNpcOwner)].seed;
                 auto* pet = pet_monster(owner);
                 return pet ? &pet->seed : nullptr;
-            });
+            }, [&](int owner, int rolled) { leech_shooter(owner, rolled); });
+            if (actor) {                                         // an Inferno that finds no mana makes no record: out before the hooks read them
+                Hero& was_acting = *actor;
+                for (const auto& side : sides) {
+                    act_as(*side.hero);
+                    drop_dry_infernos(foes[side.at], now_ms);
+                }
+                act_as(was_acting);
+            }
             war_cry_reach(*game_data, *level, missiles, monsters, now_ms);   // a monster's nova on its allies (hit 18): the subtiles it just crossed
             merc_blow = casting_merc = false;
             for (auto& foe : foes)                               // the shooters' hit hooks: MonProp's events (knock, crush), Cursed
@@ -908,6 +922,15 @@ auto Fight::monster_foe(Monster& monster, std::uint32_t now_ms) -> Foe {
                              d2d::rules::swing_max_damage(monster.swing_stats(), monster.swing_mode));
         foe.pick.state_b = now_ms < monster.chill_until;   // state 0xb, cold
         return foe;
+    }
+
+// Hit 31 (firehead, FUN_005abd70) writes stat 6 on the owner FUN_00552fd0 finds: a wild Vampire or a revived one.
+// A dead one is left as it is (ponytail: not traced whether game.exe's finds a dead owner).
+auto Fight::leech_shooter(int owner, int rolled) -> void {
+        const int index = monster_index(owner);
+        Monster* shooter = index >= 0 ? &monsters[std::size_t(index)] : pet_monster(owner);
+        if (!shooter || !shooter->alive()) return;
+        shooter->set_life_fine(d2d::rules::leech_life(shooter->life_fine(), shooter->max_life_fine(), rolled));
     }
 
 // A pet's monster by its unit id, any hero's (a revived pet's shot names it as its owner), or none.
@@ -1279,6 +1302,10 @@ auto Fight::hurt_side(std::span<Foe> side, std::uint32_t now_ms) -> void {
         if (foe.blocked && actor->pmode < 0) set_pmode(kModeBL, now_ms);   // a block plays out (FBR)
         for (int landed = 0; landed < foe.hits; ++landed) wear_armor(now_ms);
         foe.damage = absorb(foe, now_ms);                   // leaves foe.frac what the absorbs left of the 256ths
+        // Baal's inferno (hit 55, FUN_005acb60) writes the mana less its drain itself (FUN_00627260), with no floor,
+        // before FUN_005adf10 rolls its damage (FUN_005a89a0): under Energy Shield the absorb took each record's drain
+        // before its charge and left none here; with no shield the order doesn't matter.
+        if (foe.mana_drop > 0) actor->character.stats.values[d2d::d2s::kMana] -= foe.mana_drop;
         frozen_armor_events(foe, now_ms);                    // after the absorbs, as FUN_0057dbf0 runs 0xb first (0x57dc43)
         // FUN_0057c6c0 takes the records one at a time (FUN_0057d4f0, 0x57d5c7): a record's strike events
         // (0x57c7cc..0x57c7f3: Iron Maiden's domeleedamage, Thorns'), then its striker's heal (FUN_0057c420, 0x57c826),
@@ -1576,10 +1603,10 @@ auto Fight::shrine_potion_burst(Missile& missile, std::uint32_t now_ms) -> void 
         if (potion.hit_func != 2) {
             for (std::size_t j = 0; j < monsters.size(); ++j)
                 if (monsters[j].targetable() && std::hypot(monsters[j].unit.x - missile.x, monsters[j].unit.y - missile.y) * 5 <= float(std::max(missile.burst, 1)))
-                    land(j, d2d::rules::missile_blow(*missile.row, target_of(j), {}, rng), true, now_ms, -1);   // a shrine's: no unit of the foes
+                    land(j, d2d::rules::missile_blow(*missile.row, target_of(j), {}, missile_seed(missile, spawning.game)), true, now_ms, -1);   // a shrine's: no unit of the foes
             for (Hero* struck : heroes)                                   // the operator's foes among the players too
                 if (may_strike(*struck) && std::hypot(struck->player.x - missile.x, struck->player.y - missile.y) * 5 <= float(std::max(missile.burst, 1)))
-                    land_on_player(*struck, d2d::rules::missile_blow(*missile.row, player_struck(*struck), {}, rng));
+                    land_on_player(*struck, d2d::rules::missile_blow(*missile.row, player_struck(*struck), {}, missile_seed(missile, spawning.game)));
             return;
         }
         const auto found = potion.hit_sub.empty() ? game_data->missiles.end() : game_data->missiles.find(potion.hit_sub);

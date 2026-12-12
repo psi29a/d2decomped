@@ -726,6 +726,8 @@ struct World {
     void act5_join();
     void act5_chain();                     // the records' +0xf0 down a5q1 -> a5q2 -> a5q3 -> a5q4
     void act4_chain();                     // the records' +0xf0 down a4q1 -> a4q3 -> a4q2
+    // A quest's object `oid` made at subtile (x, y) of `into` (FUN_00555230): a game seed step its unit seed, its init on the object seed.
+    void make_quest_object(const Level& into, int oid, int spot_x, int spot_y);
     bool act4_operate(int npc_index, std::uint32_t now_ms);   // the forge, the seals, Tyrael's portal
     void cloak_dips();                     // Fight::cloaks: each player's ev::AmbientDip (FUN_004d87e0)
     void diablo_release(std::uint32_t now_ms);   // FUN_005b5230: the sanctuary cleared, Diablo due
@@ -892,11 +894,13 @@ struct World {
     // it 35 frames on (FUN_005817a0: rules::trap_on_level, then the table).
     // One whose level the player has left by then is dropped: its trap
     // monster would find no one in range.
-    struct Trap { const Level* level; int trap; float x, y; int alvl; std::uint32_t due; bool think = false; };
+    // `unit_seed`: its trap monster's (FUN_00582420), from the spring to its think; its shots' to-hit rolls on it.
+    struct Trap { const Level* level; int trap; float x, y; int alvl; std::uint32_t due; bool think = false; std::shared_ptr<d2d::rules::Rng> unit_seed; };
     std::vector<Trap> traps;
     void arm_trap(int trap, float x, float y, int alvl, std::uint32_t now_ms);
     void spring_traps(std::uint32_t now_ms);
-    void trap_think(int trap, float x, float y, int alvl, std::uint32_t now_ms);
+    void trap_think(const Trap& due);
+    std::shared_ptr<d2d::rules::Rng> make_trap_monster(int trap, float x, float y);
 
     // A fresh game for the character: the Blood Moor's monsters at its
     // difficulty, no loot about.

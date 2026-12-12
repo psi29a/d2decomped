@@ -102,7 +102,7 @@ class Rig:
 def expected(machine, cfg, claim=None):
     rec = _u32(cfg["rec"])
     flag_byte = _s32(cfg["flag"]) & 0xFF               # the store writes the flag's low byte
-    want_store = flag_byte if claim != "no_store" else None
+    want_store = flag_byte if claim != "no_store" else _u32(machine.r32(cfg["store_at"])) & 0xFF
     # 61ab70 reads its argument as a byte; T292 hands it (saved ECX & ~0xff) | act&0xff
     state_index = _u32((_u32(cfg["s"]) & 0xFFFFFF00) | (_u32(cfg["act"]) & 0xFF))
     mode_ok = _u32(machine.r32(rec + 0x10)) == 1
@@ -132,7 +132,7 @@ def verify(machine, rig, cfg, claim=None):
     if list(rig.calls) != want_calls:
         raise CaseFailure(f"calls {list(rig.calls)} want {want_calls}")
     stored = _s32(machine.r32(cfg["store_at"])) & 0xFF
-    if want_store is None or stored != want_store:
+    if stored != want_store:
         raise CaseFailure(f"stored byte 0x{stored:02x} want {'none' if want_store is None else f'0x{want_store:02x}'}")
     if got != _u32(want_ret):
         raise CaseFailure(f"eax=0x{got:08x} want 0x{_u32(want_ret):08x}")
@@ -144,6 +144,7 @@ def make_case(machine, seed):
     store = _u32(machine.alloc(8))
     machine.w32(rec + 0x10, rng.choice((0, 1, 1)))      # the mode gate
     machine.w32(rec + 0x14, store)                      # [[record]+0x14]+4 receives the byte
+    machine.mu.mem_write(store + 4, b"\xa5")            # known poison: a dropped store must leave it
     block = _u32(machine.alloc(0xB0))                   # s[0]: frame-parameter source
     rec_q = _u32(machine.alloc(0xE8))                   # s[0x10]: queue record (+0xdc read)
     machine.w32(block + 0xA8, rng.randrange(-4, 60))

@@ -329,6 +329,7 @@ target_sources(d2d PRIVATE
     panels/store.cpp
     panels/store_selection.cpp
     render/ingame.cpp
+    render/object_frames.cpp
     render/tile_blit.cpp
     render/world_view.cpp
     scene.cpp

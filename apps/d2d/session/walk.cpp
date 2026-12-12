@@ -511,16 +511,14 @@ auto ClientSession::walk(const Mouse& mouse, bool over_ui, Audio& audio, std::ui
                 to_world(cmd::Move{ focused().player.x, focused().player.y, true });
                 pad.walking = false;
             }
-            if (pad_config.skill_buttons) {
-                apply_skill_pad(pad, focused().player, view.dead, !loot_chooser.open && pad_field(), focused().character.name, int(focused().character.header.right_skill),
-                                focused().character.header.expansion(), skill_actions, to_world);
-                if (const int panel = std::exchange(pad.wants_panel, -1); panel >= 0) {
-                    skill_strip = panel;
-                    pad::Actions open;
-                    open.confirm = true;
-                    drive_strip(open);
-                }
-            } else pad_act(pad, focused().player, view.dead, !loot_chooser.open && pad_field(), skillbar.left, skillbar.right, to_world, skillbar.left_item, skillbar.right_item);
+            apply_skill_pad(pad, focused().player, view.dead, !loot_chooser.open && pad_field(), focused().character.name, int(focused().character.header.right_skill),
+                            focused().character.header.expansion(), skill_actions, to_world);
+            if (const int panel = std::exchange(pad.wants_panel, -1); panel >= 0) {
+                skill_strip = panel;
+                pad::Actions open;
+                open.confirm = true;
+                drive_strip(open);
+            }
             drive_touch();
         }
         // Fixed ticks of kTickMs on the game clock (rules::GameClock: a stall, a pause

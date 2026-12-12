@@ -17,8 +17,8 @@
  */
 int main() try {
     using namespace d2d::client;
-    const auto config = pad::skill_buttons_config({});
-    assert(pad::clashes(config.bindings, true).empty());
+    const pad::Config config;
+    assert(pad::clashes(config.bindings).empty());
     for (const auto context : { pad::Context::Panel, pad::Context::Shop }) {
         pad::Mapper mapper{ config };
         pad::Sample sample;

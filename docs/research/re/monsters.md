@@ -29,8 +29,11 @@ monster-ai.md.
   `FUN_00573910` the same), at most 0x7fffff, stats 6 / 7 in 256ths;
   defense stat 31, experience stat 13. Per mode (`FUN_005a4f50`) A1 / A2
   / S1 damage and to-hit, and El1..3 MinD / MaxD as DM % the same way
-  (length as written). Checked: `tools/emu/monstats.py` (every row ×
-  difficulty, 2202/2202).
+  (length as written). The overlay asks for mask `0x40 + slot`
+  (0x5a51d7, 0x5a525c), so every slot gets El1's numbers (0x653bbc)
+  with its own mode, type and chance, and a chance of 0 skips the slot
+  (0x5a521d; `tools/emu/el_rows.py`, `test_monster_el_numbers`).
+  Checked: `tools/emu/monstats.py` (every row × difficulty, 2202/2202).
 - **MonProp** (the end of `FUN_00573cb0`): `FUN_00573470` finds the row
   by MonStats `+0x1a` (MonProp; the table at `[0x744304]+0xc30`, count
   `+0xc34`, 0x138 bytes a row, loaded as `monprop` by `FUN_00658720` into
@@ -205,6 +208,15 @@ distinct Ids (bugs.md #13).
   seed off the game seed (`Spawning::game`) and its look off its level's
   region (`rules::region_sets`), room spawns, a think's laid and summoned
   monsters and the quests' alike.
+- **The facing it's made with** is 0, no draw: FUN_00649d00 allocates
+  the path zeroed (+0x64 / +0x65), and FUN_005735a0's first mode request
+  (FUN_005a7e60) clears its direction byte (+0x14), which the mode's
+  start takes as the facing. Nothing else in the spawn (FUN_00574250,
+  FUN_00547d90, FUN_00552d60, FUN_005543b0, FUN_005b21b0, FUN_005b1cf0,
+  FUN_005b2830) turns it. A morph (FUN_00574370) keeps the unit's path,
+  so its facing. `tools/emu/spawn_facing.py` reads every monster the
+  room population makes (seeds 1..6; levels 2, 3, 8, 17, 41, 79, 107):
+  all 0 / 0. d2d: `make_monster`, `morph_monster`, `test_spawn_facing`.
 
 d2d: `Spawning` (components/game/gamedata/gamedata.hpp, `start_spawning`,
 `player_moved`), run by `Fight::rooms_up` every tick and on arrival. The
