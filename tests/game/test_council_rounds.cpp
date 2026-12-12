@@ -140,7 +140,7 @@ int main(int argc, char** argv) try {
         for (Level* level : { &travincal, &other }) level->ds1 = d2d::ds1::Map(40, 40, 1, 1);
         // noland: the kill is off every room (flags 0x27 on the start), so drop_place finds nothing and Loot::put returns false
         if (row.noland) travincal.walk.assign(std::size_t(40 * 5) * std::size_t(40 * 5), 0);
-        const float at = row.noland ? 900.f : 5.f;
+        const float spot = row.noland ? 900.f : 5.f;
         const auto in_hand = [&](World::Player& player, const std::string& state) {
             if (state != "cursor-flail") return;
             d2d::d2s::Item flail;
@@ -168,7 +168,7 @@ int main(int argc, char** argv) try {
                 if (row.k == "needs>box") add_item(world.actor->character, Temple::kCube);
                 if (row.s == "needs>box") add_item(second->character, Temple::kCube);
             }
-            Fight::Kill kill{ .type = death == 1 ? 346 : 345, .x = at, .y = at, .level = d2d::rules::level_ids::kTravincal, .super = kSupers[death], .id = 40 + death, .killer = world.actor->id };
+            Fight::Kill kill{ .type = death == 1 ? 346 : 345, .x = spot, .y = spot, .level = d2d::rules::level_ids::kTravincal, .super = kSupers[death], .id = 40 + death, .killer = world.actor->id };
             world.act3_kill(kill, 1000u + unsigned(death));
             const auto count = [&](const char* code) { return int(std::ranges::count_if(world.loot.ground, [&](const auto& ground) { return ground.item.code == code; })); };
             const int flails = count(Khalim::kFlailCode), cubes = count(Temple::kCube);
