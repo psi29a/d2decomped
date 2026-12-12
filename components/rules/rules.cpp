@@ -1524,10 +1524,11 @@ bool learn_skill(const Tables& tables, int cls, int skill_index, std::array<std:
     return true;
 }
 
-// Healers restore life and mana when you talk to them (FUN_00578e70's
-// hcIdx list): Akara, Atma, Fara, Ormus, Jamella, Malah.
+// Healers restore life, mana and stamina when you talk to them (FUN_00578e70's
+// hcIdx list): Akara, Atma, Fara, Ormus, Jamella, Malah. FUN_00578d30 raises
+// each to its max only when below (0x578d6c, 0x578d9c, 0x578dce, unsigned).
 // The cures are Fight::cure (FUN_00578d30). The save's max
-// life/mana are base values without gear (current can be higher), so
+// life/mana/stamina are base values without gear (current can be higher), so
 // healing only raises to them; the true max needs item stat totals.
 bool is_healer(int hc_idx) {
     using namespace monster_ids;
@@ -1538,6 +1539,7 @@ void heal(d2d::d2s::Stats& stats) {
     using namespace d2d::d2s;
     stats.values[kLife] = std::max(stats.values[kLife], stats.values[kMaxLife]);
     stats.values[kMana] = std::max(stats.values[kMana], stats.values[kMaxMana]);
+    stats.values[kStamina] = std::max(stats.values[kStamina], stats.values[kMaxStamina]);
 }
 
 bool pick_up(std::vector<d2d::d2s::Item>& items, std::optional<d2d::d2s::Item>& held, std::size_t index) {
