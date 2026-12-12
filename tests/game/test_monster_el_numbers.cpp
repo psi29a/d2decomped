@@ -56,12 +56,12 @@ int main() try {
     if (!data || !data->patched) { std::printf("SKIP: 1.14d's MonStats: set D2_PATCH_INSTALLER\n"); return D2D_TEST_SKIPPED; }
     int failed = 0;
     for (const char* line : kCases) {
-        std::istringstream in(line);
+        std::istringstream words(line);
         std::string id, slots, word;
         int row = 0, difficulty = 0, level = 0;
-        in >> id >> row >> difficulty >> level >> slots;
+        words >> id >> row >> difficulty >> level >> slots;
         std::map<int, int> want, have;
-        while (in >> word) if (word != "-") want[std::atoi(word.c_str())] = std::atoi(word.c_str() + word.find(':') + 1);
+        while (words >> word) if (word != "-") want[std::atoi(word.c_str())] = std::atoi(word.c_str() + word.find(':') + 1);
         d2d::rules::Rng rng(1);
         const auto stats = d2d::rules::monster_stats(data->monsters, row, difficulty, rng, 0, 1, level);
         std::istringstream list(slots);
