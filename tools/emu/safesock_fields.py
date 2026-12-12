@@ -19,6 +19,8 @@ import os
 import random
 from pathlib import Path
 
+from unicorn.x86_const import UC_X86_REG_EIP, UC_X86_REG_ESP
+
 import emu
 
 GAME_SHA256 = "631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf"
@@ -57,7 +59,13 @@ def check_case(machine, v30, v34, mutation):
     machine.w32(this + 0x34, v34)
     out1 = machine.alloc(4)
     out2 = machine.alloc(4)
+    sp_before = emu.STACK + emu.STACK_SIZE - 0x1000   # where call() starts its frame
     got_ret = machine.call(ADDR, out2, ecx=this, edx=out1, limit=100_000)
+    eip = machine.mu.reg_read(UC_X86_REG_EIP)
+    esp = machine.mu.reg_read(UC_X86_REG_ESP)
+    if eip != emu.RET_MAGIC or esp != sp_before:     # ret 0x4 over the one stack word
+        raise SystemExit(f"FUN_{ADDR:08x} did not return as ret 0x4: "
+                         f"eip={eip:08x} esp={esp:08x}, expected {sp_before:08x}")
     return (got_ret, machine.r32(out1), machine.r32(out2)), want(v30, v34, mutation)
 
 
