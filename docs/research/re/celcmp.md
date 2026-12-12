@@ -205,13 +205,33 @@ Not reached (callees of dead functions name them):
 | `FUN_00604810` | `TSExportTableSync`'s constructor: as `FUN_00604730` with vtable `0x6e5e24`, then `InitializeCriticalSection(+0x50)` (the static initializer has this inline) |
 | `FUN_006048a0` | `DeleteCriticalSection(+0x50)`, `FUN_00604640` |
 
-## The row encoder `FUN_00606a10`
+## The row encoder `FUN_00606a10` (SRC/FastCmp.cpp)
 
-(pitch, rows, flags, &out, &size; EAX the pixels): encodes 8-bit rows
-into DC6 row tokens, the reverse of the row writers (src-frontier.md):
-a run of up to 0x7f zero bytes as `0x80 | n` (`FUN_0060d280`), up to
-0x7f non-zero bytes as n and then the bytes (`FUN_0060d3a0`), and 0x80
-at each row's end. It starts at the last row and goes up unless flags
-bit 0 is set. The output is allocated (`FUN_0040b380`); its start and
-length go to out and size. Callers: `FUN_00606b50` and `FUN_00608ee0`,
-kind 0's entries in the tables above ("The cel file").
+(pitch, rows, flags, &out, &size; EAX the pixels): encodes 8-bit rows into the
+DC6 row tokens the row writers read, the reverse of `src-frontier.md`'s rows.
+The output is allocated (`FUN_0040b380`, line 0x25, file `.\\SRC\\FastCmp.cpp` at
+`0x6e5f08`) at `pitch × 2 + 1` bytes a row; its start and length go to out and
+size. That file string is what places the encoder in FastCmp.cpp rather than in
+the cel file code beside it. Flags bit 0 walks from the first
+row down, its absence from the last row up.
+
+A row is, in order:
+
+- a run of zeros as one byte `0x80 | count` (`FUN_0060d280`), and nothing when
+  the row's first byte is not zero;
+- the literal run as its count and then the bytes (`FUN_0060d3a0` with byte 0);
+- `0x80` at the row's end.
+
+The two scans take `0x7f` as their cap, but a row is `pitch` bytes and the
+callers pass `0x20`, so no run can reach the cap: the `0x80 | 0x7f` byte, the
+second flag of the zero scan and the "run of 0x7f" branch are dead there.
+A row whose literals are followed by zeros is closed by the next pass's zero
+scan, not by the literal scan's own flag. Callers: `FUN_00606b50` and
+`FUN_00608ee0`, kind 0's entries in the tables above ("The cel file").
+
+## Re-check
+
+    tools/emu/.venv/bin/python tools/emu/fastcmp_row_encode.py --exe game.exe --mutation-check
+
+It exits non-zero on a disagreement and, with `--mutation-check`, on a defect
+its cases miss.  The runs it calls are covered in [subtile.md](subtile.md).
