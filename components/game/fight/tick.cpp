@@ -815,6 +815,14 @@ auto Fight::world(bool in_moor, std::uint32_t now_ms, float elapsed, const Crowd
                 auto* pet = pet_monster(owner);
                 return pet ? &pet->seed : nullptr;
             }, [&](int owner, int rolled) { leech_shooter(owner, rolled); });
+            if (actor) {                                         // an Inferno that finds no mana makes no record: out before the hooks read them
+                Hero& was_acting = *actor;
+                for (const auto& side : sides) {
+                    act_as(*side.hero);
+                    drop_dry_infernos(foes[side.at], now_ms);
+                }
+                act_as(was_acting);
+            }
             war_cry_reach(*game_data, *level, missiles, monsters, now_ms);   // a monster's nova on its allies (hit 18): the subtiles it just crossed
             merc_blow = casting_merc = false;
             for (auto& foe : foes)                               // the shooters' hit hooks: MonProp's events (knock, crush), Cursed

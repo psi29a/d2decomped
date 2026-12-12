@@ -713,6 +713,10 @@ struct Fight {
     [[nodiscard]] const SelfState* state_of(std::string_view name) const;
     // The player's buffs as the fight goes.
     int absorb(Foe& foe, std::uint32_t now_ms);
+    // Takes back out the Inferno records (hit 55) that find no mana once the frame's earlier records had their absorbs,
+    // with what each added: such a hit makes no record at all. Run before anything reads the frame's blows.
+    void drop_dry_infernos(Foe& foe, std::uint32_t now_ms);
+    bool dry_absorb = false;             // absorb on a copy (drop_dry_infernos): no sound
     void buff_events(Foe& foe, std::uint32_t now_ms);
     void frozen_armor_events(const Foe& foe, std::uint32_t now_ms);   // Frozen Armor's freeze, after the absorbs (hurt_side)
     // Chilling Armor's answer, after the frame's missiles have struck.

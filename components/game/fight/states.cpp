@@ -278,8 +278,8 @@ auto Fight::absorb(Foe& foe, std::uint32_t now_ms) -> int {
             // FUN_0057c6c0 runs a record whole before the next (FUN_0057d4f0): its shield, then its mana drain
             // (FUN_0057aa60, under one point left is none), so the next record's shield has that much less.
             // Baal's inferno (hit 55, FUN_005acb60) writes its drain before FUN_005adf10 rolls its record, on the mana
-            // the earlier records left; with none left it returns 1 and rolls none (ponytail: the missile already
-            // flew on here, by the frame's running mana). The pass takes the frame's drain: hurt_side's is then 0.
+            // the earlier records left; with none left it returns 1 and rolls none (drop_dry_infernos took such a
+            // record out already; this one is marked -1 for it). The pass takes the frame's drain: hurt_side's is then 0.
             foe.mana_drop = 0;
             for (auto& blow : foe.blows) {
                 if (blow.inferno_pct > 0) {
@@ -289,6 +289,7 @@ auto Fight::absorb(Foe& foe, std::uint32_t now_ms) -> int {
                         blow = {};
                         blow.landed = false;
                         blow.striker = striker;
+                        blow.inferno_pct = -1;
                         continue;
                     }
                     shield.mana = *left;
@@ -302,7 +303,7 @@ auto Fight::absorb(Foe& foe, std::uint32_t now_ms) -> int {
             fine += blows_fine() - before_shield;
             if (loose > 0) fine -= shield.take(int(std::min<std::int64_t>(loose, 0x7fffffff)));
             actor->character.stats.values[kMana] = shield.mana;
-            if (shield.absorbed > 0 && actor->character.character_class == 1) {
+            if (shield.absorbed > 0 && actor->character.character_class == 1 && !dry_absorb) {
                 static constexpr std::array<std::string_view, 5> kEnergyShieldHits = { "sorceress_energyshield_hit_1", "sorceress_energyshield_hit_2",
                     "sorceress_energyshield_hit_3", "sorceress_energyshield_hit_4", "sorceress_energyshield_hit_5" };
                 cues.cue_on(unit_key(kSoundOnPlayer, actor->id), kEnergyShieldHits[std::size_t(sound_rng(int(kEnergyShieldHits.size())))], now_ms, actor->player.x, actor->player.y);
@@ -328,6 +329,43 @@ auto Fight::absorb(Foe& foe, std::uint32_t now_ms) -> int {
         });
         foe.frac = int(fine & 255);
         return int(fine >> 8);
+    }
+
+// FUN_005adf10 runs each Inferno's hit function (FUN_005acb60) before its record, and FUN_0057c6c0 runs each record
+// whole before the next: an Inferno that finds no mana after the earlier records' shield charges returns 1 and
+// makes no record, so no hit class, get-hit, armor wear or MonProp event either. Which ones is known only by the
+// absorbs, so absorb runs on a copy of the frame (its pools, states and mana put back after) and the records it
+// marked -1 come out with what Foe::take and the flight added for them. Only under Energy Shield: with no shield
+// nothing but the drains spends the mana, and the flight's running mana already told.
+// ponytail: the missile itself flew on by that running mana; game.exe's ends there.
+auto Fight::drop_dry_infernos(Foe& foe, std::uint32_t now_ms) -> void {
+        using namespace d2d::d2s;
+        if (!state_of("energyshield") || std::ranges::none_of(foe.blows, [](const d2d::rules::StruckBlow& blow) { return blow.inferno_pct > 0; })) return;
+        Foe trial = foe;
+        const int pool = actor->absorb_pool, pool_frac = actor->absorb_frac;
+        const auto states = actor->self_states;
+        const auto mana = actor->character.stats.values[kMana];
+        dry_absorb = true;
+        static_cast<void>(absorb(trial, now_ms));   // only its marks are wanted
+        dry_absorb = false;
+        actor->absorb_pool = pool; actor->absorb_frac = pool_frac;
+        actor->self_states = states;
+        actor->character.stats.values[kMana] = mana;
+        bool dropped = false;
+        for (std::size_t index = trial.blows.size(); index-- > 0;) {
+            if (trial.blows[index].inferno_pct >= 0) continue;
+            const auto& blow = foe.blows[index];
+            --foe.hits;
+            foe.damage -= blow.damage; foe.frac -= blow.frac; foe.physical -= blow.physical; foe.elemental -= blow.elemental;
+            foe.mana_burn -= blow.mana_drain_fine; foe.stamina_drain -= blow.stamina_drain_fine;
+            if (const auto shot = std::ranges::find(foe.shot_by, blow.striker); blow.striker >= 0 && shot != foe.shot_by.end()) foe.shot_by.erase(shot);
+            foe.blows.erase(foe.blows.begin() + std::ptrdiff_t(index));
+            dropped = true;
+        }
+        if (!dropped) return;
+        // The last landed record's striker and hit class stand (FUN_0057cee0 copies them per record).
+        foe.striker_id = foe.blows.empty() ? -1 : foe.blows.back().striker;
+        if (!foe.blows.empty()) foe.hit_class = foe.blows.back().hit_class;
     }
 
 // Frozen Armor (event 2, FUN_005cac50, damagedinmelee) after the absorbs (FUN_0057dbf0 runs 0xb at 0x57dc43,
