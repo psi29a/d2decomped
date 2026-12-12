@@ -2969,7 +2969,7 @@ address	name	evidence
 0063ee90	hireling_kind	(unit): 0 for a null unit or not type 1; class 0x10f 1, 0x152 2, 0x167 3, 0x230 / 0x231 4, else 0 (combat.md "The pair percent"; ai.hpp Crushing Blow note: the same five classes; cited)
 00640ee0	table_96d470_free	Frees 0x96d470. Only caller d2d_tables_unload_all (unnamed-frontier.md)
 00640f00	table_96d478_free	Frees 0x96d478. Only caller d2d_tables_unload_all (unnamed-frontier.md)
-00640f20	objgroup_txt_load	Loads objgroup.txt (ID0..7, DENSITY0..7, PROB0..7, SHRINES, WELLS). Only caller FUN_00619300 (unnamed-frontier.md)
+00640f20	objgroup_txt_load	Builds objgroup.txt's 27-entry column list on a 0x21c-byte frame and calls CompileTxt (pool, "objgroup", &list, &DAT_0096d47c, 0x34), storing the table pointer at DAT_0096d478 — ID0..ID7 type 2 at +0x00 step 4, DENSITY0..7 type 4 at +0x20..+0x27, PROB0..7 type 4 at +0x28..+0x2f, SHRINES +0x30, WELLS +0x31, then the end sentinel. Only caller FUN_00619300 @ 0x61944d, which passes the pool in ECX = EDI (unnamed-frontier.md). Verified objgroup_txt_load.py
 006412f0	objgroup_row	Row n (0x34 bytes) of 0x96d478, null past the count. Only caller FUN_00552610 (unnamed-frontier.md)
 00641320	shrines_txt_load	Loads shrines.txt (rarity, view name, niftyphrase, effectclass, LevelMin, duration, reset time). Only caller FUN_00619300 (unnamed-frontier.md)
 00641500	shrines_count	Returns DAT_0096d46c. Callers d2d_gamedata_object_seed, FUN_0054f9d0 (unnamed-frontier.md)
