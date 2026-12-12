@@ -1179,7 +1179,7 @@ using Room = PlainRoom;
 
 // FUN_006707a0: each LvlSub row of `type` whose bit is set in `mask`.
 inline void stamp_room(Room& room, const OutdoorData& data, const OutdoorLevel& level, d2d::rules::Rng& rng,
-                       int type, int theme, std::uint32_t mask, std::vector<std::string>& notes) {
+                       int type, int theme, std::uint32_t mask) {
     if (type < 0 || theme < 0 || theme > 4) return;
     std::size_t first = 0;
     while (first < data.subs.size() && data.subs[first].type != type) ++first;
@@ -1187,11 +1187,6 @@ inline void stamp_room(Room& room, const OutdoorData& data, const OutdoorLevel& 
         if (!(mask & 1) || first + i >= data.subs.size() || data.subs[first + i].type != type) continue;
         const Sub& sub = data.subs[first + i];
         if (!sub.map) continue;
-        if (sub.check_all) {
-            const std::string message = "drlg: LvlSub CheckAll stamps not implemented";
-            if (std::ranges::find(notes, message) == notes.end()) notes.push_back(message);
-            continue;
-        }
         const auto& map = *sub.map;
         const auto& groups = map.groups();
         auto src = [&](const std::vector<d2d::ds1::Layer>& layers, int x, int y) { return Gen::word(map, layers, x, y); };
@@ -1210,16 +1205,34 @@ inline void stamp_room(Room& room, const OutdoorData& data, const OutdoorLevel& 
                 }
             return true;
         };
-        auto stamp = [&](const d2d::ds1::Group& group, int x, int y) {              // FUN_0066fad0
+        // FUN_0066fe00: the room already holds the group's tiles: every
+        // orientation the same, and each floor (bit 2) and wall (bit 1) the
+        // group has is there with the same style and sequence (0x3f0ff00).
+        auto match = [&](const d2d::ds1::Group& group, int x, int y) {
             for (int group_y = 0; group_y < group.height; ++group_y)
                 for (int group_x = 0; group_x < group.width; ++group_x) {
                     const auto index = std::size_t((y + group_y) * 9 + x + group_x);
-                    const auto floor_word = src(map.floors(), group.x + group_x, group.y + group_y);
+                    const int src_x = group.x + group_x, src_y = group.y + group_y;
+                    if (orient0(src_x, src_y) != room.orient[index]) return false;
+                    const auto floor_word = src(map.floors(), src_x, src_y), wall_word = src(map.walls(), src_x, src_y);
+                    if ((floor_word & 2) && (!(room.floor[index] & 2) || ((room.floor[index] ^ floor_word) & 0x3f0ff00))) return false;
+                    if ((wall_word & 1) && (!(room.wall[index] & 1) || ((room.wall[index] ^ wall_word) & 0x3f0ff00))) return false;
+                }
+            return true;
+        };
+        // FUN_0066fad0. `shift` moves where the tiles are read from (a
+        // variant, right of the group); the objects come from the group itself.
+        auto stamp = [&](const d2d::ds1::Group& group, int x, int y, int shift) {
+            for (int group_y = 0; group_y < group.height; ++group_y)
+                for (int group_x = 0; group_x < group.width; ++group_x) {
+                    const auto index = std::size_t((y + group_y) * 9 + x + group_x);
+                    const int src_x = group.x + shift + group_x, src_y = group.y + group_y;
+                    const auto floor_word = src(map.floors(), src_x, src_y);
                     if (floor_word & 2) room.floor[index] = floor_word | 0x80;
-                    const auto wall_word = src(map.walls(), group.x + group_x, group.y + group_y);
+                    const auto wall_word = src(map.walls(), src_x, src_y);
                     if (wall_word & 1) room.wall[index] = wall_word;
-                    if (const auto orient = orient0(group.x + group_x, group.y + group_y)) room.orient[index] = orient;
-                    const auto shadow_word = src(map.shadows(), group.x + group_x, group.y + group_y);
+                    if (const auto orient = orient0(src_x, src_y)) room.orient[index] = orient;
+                    const auto shadow_word = src(map.shadows(), src_x, src_y);
                     if (!(shadow_word & 0x8000000)) continue;
                     if (data.dt1s) {                                                // FUN_0066e060: picked now, on the room seed
                         const auto [tile_file, tile_index] = pick_tile(room_dt1_list(room.dt1_mask, *data.dt1s), rng, 13, shadow_word);
@@ -1234,6 +1247,24 @@ inline void stamp_room(Room& room, const OutdoorData& data, const OutdoorLevel& 
                     room.units.insert(room.units.begin(), { unit.type, unit.id, unit.mode, unit.x - unit_x + x * 5, unit.y - unit_y + y * 5, unit.flags });
             }
         };
+        if (sub.check_all) {                                                         // FUN_0066ff50: every group, every spot
+            for (const auto& group : groups) {
+                const int spots_x = 8 - group.width + 1, spots_y = 8 - group.height + 1;
+                if (spots_x < 1 || spots_y < 1) continue;
+                if (map.sub_type() == 1) {                                              // the inner spots, each that fits
+                    for (int y = 1; y < spots_y; ++y)
+                        for (int x = 1; x < spots_x; ++x)
+                            if (fit(group, x, y)) stamp(group, x, y, 0);
+                } else if (map.sub_type() == 2) {                                       // a match, then Prob as a floor
+                    for (int y = 0; y < spots_y; ++y)
+                        for (int x = 0; x < spots_x; ++x) {
+                            if (!match(group, x, y) || int(rng.next() % 100) <= sub.prob[std::size_t(theme)]) continue;
+                            stamp(group, x, y, (group.width + 1) * (rng(group.variants) + 1));
+                        }
+                }
+            }
+            continue;
+        }
         const int max = sub.max[std::size_t(theme)];
         if (groups.empty() || max < 1) continue;
         for (int attempt = 0; attempt < max; ++attempt) {                                          // FUN_00670170
@@ -1250,11 +1281,11 @@ inline void stamp_room(Room& room, const OutdoorData& data, const OutdoorLevel& 
                     std::swap(spots_list[std::size_t(first_pick)], spots_list[std::size_t(second_pick)]);
                 }
                 for (auto [spot_x, spot_y] : spots_list)
-                    if (fit(group, spot_x + 1, spot_y + 1)) { stamp(group, spot_x + 1, spot_y + 1); break; }
+                    if (fit(group, spot_x + 1, spot_y + 1)) { stamp(group, spot_x + 1, spot_y + 1, 0); break; }
             } else {
                 for (int k = 0; k < trials; ++k) {
                     const int x = rng(spots_x) + 1, y = rng(spots_y) + 1;
-                    if (fit(group, x, y)) { stamp(group, x, y); break; }
+                    if (fit(group, x, y)) { stamp(group, x, y, 0); break; }
                 }
             }
         }
@@ -1263,7 +1294,7 @@ inline void stamp_room(Room& room, const OutdoorData& data, const OutdoorLevel& 
 }
 
 inline void room_tiles(Room& room, const OutdoorData& data, const OutdoorLevel& level,
-                       const std::vector<std::vector<std::pair<int, int>>>& roads, std::vector<std::string>& notes) {
+                       const std::vector<std::vector<std::pair<int, int>>>& roads) {
     d2d::rules::Rng rng{ room.seed_low };                    // FUN_0066ee40
     for (int y = 0; y < 8; ++y)
         for (int x = 0; x < 8; ++x) room.floor[std::size_t(y * 9 + x)] = 0x40002;
@@ -1308,9 +1339,9 @@ inline void room_tiles(Room& room, const OutdoorData& data, const OutdoorLevel& 
             if (idx && kRoad[std::size_t(idx)])
                 room.floor[std::size_t((y - 1) * 9 + x - 1)] = std::uint32_t(kRoad[std::size_t(idx)]) << 8 | 0x82;
         }
-    stamp_room(room, data, level, rng, level.sub_waypoint, 0, (room.flags >> 16) & 3, notes);
-    stamp_room(room, data, level, rng, level.sub_shrine, 0, (room.flags >> 12) & 0xf, notes);
-    stamp_room(room, data, level, rng, level.sub_type, level.sub_theme, room.theme_mask, notes);
+    stamp_room(room, data, level, rng, level.sub_waypoint, 0, (room.flags >> 16) & 3);
+    stamp_room(room, data, level, rng, level.sub_shrine, 0, (room.flags >> 12) & 0xf);
+    stamp_room(room, data, level, rng, level.sub_type, level.sub_theme, room.theme_mask);
     // The LevelType's ground (FUN_0067d2d0), ORed into every floor cell
     // nothing has claimed (no bits of 0x3f0ff80): the desert 0x100, the
     // jungle 0x120000, Kurast 0x100000, Act 5's 0xa00000 / 0x1600000, the
@@ -1465,7 +1496,7 @@ Outdoor generate_outdoor(const OutdoorData& data, const OutdoorLevel& level, d2d
             }
         }
     for (auto& room : rooms) {
-        room_tiles(room, data, level, out.roads, out.notes);
+        room_tiles(room, data, level, out.roads);
         for (int y = 0; y < 8; ++y)
             for (int x = 0; x < 8; ++x) {
                 const auto index = std::size_t(y * 9 + x);

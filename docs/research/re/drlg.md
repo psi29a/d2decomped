@@ -711,9 +711,14 @@ Max[5] +0x144. For each chosen row (FUN_006704e0 loads the DS1):
   Trials random spots (`rand(w−gw)+1`, `rand(h−gh)+1`); first that fits
   gets stamped.
 - CheckAll 1 (FUN_0066ff50): DS1 substitution type 1 stamps every group
-  at every inner spot that fits; type 2 looks for an exact match of the
-  group (FUN_0066fe00) and, `rand % 100 > Prob[theme]`, stamps variant
-  `rand(group.variants)`, which sits (gw+1)·(k+1) to the right.
+  at every inner spot (1 .. w − gw) that fits; type 2 looks at every spot
+  (0 .. w − gw) for an exact match of the group (FUN_0066fe00: the same
+  orientation in every cell, each floor with bit 2 and wall with bit 1 the
+  group has present with the same 0x3f0ff00 bits) and, `rand % 100 >
+  Prob[theme]`, stamps variant `rand(group.variants)`, read (gw+1)·(k+1) to
+  the right (FUN_0066fad0's source x; the objects still come from the group
+  itself). No LvlSub row in 1.14d sets CheckAll (stubs.md), so this never
+  runs on stock data; d2d ports it for data that does.
 - fits (FUN_0066fcf0): every group cell with a floor (or a wall) needs a
   plain grass floor under it and no wall.
 - stamp (FUN_0066fad0): floors SET | 0x80, walls and orientations SET
@@ -1734,7 +1739,7 @@ Conditions those results hold under, so they aren't overstated:
 | Act 3+ outdoors and mazes; the Barracks' cross-level link to 27 (FUN_0066b790) | not ported |
 | Preset units that roll to stay (FUN_00667620) | ported outdoors (`stays`, units.hpp); diffed on Cold Plains' Cottages 2, whose row has Pops: presets with Scan or Pops roll at generation on the level seed (FUN_00667970), the rest on the seed of the room that copies them (room +0x14, the whole {low, high} — a maze room's was stepped once, so its high word isn't 666; diffed on the Jail and Catacombs). In the preset record's order, one step each — monsters 0xcc, 0xcd, 0x173, 0x174 kept when `low % 3 == 0`; MonPlace 0x21 when `low & 3`, 0x22 when odd, 0x23 when `!(low & 3)`, 0x24 always; objects 0xc4 / 0x105 when even, 0x245 when `low & 3`. It runs after the room's DT1 list and before its tiles (FUN_0061b730), whose seed FUN_0066ee40 resets, so tiles don't shift. Act 1: the Crypt, Jail, Catacombs, Fence Fill 1, Cottages 2 |
 | Units in other acts: the act 2 / act 4 MonPreset remaps, type-4 units (NPCs by name) | not ported |
-| LvlSub CheckAll stamps | not ported (no act 1 wilderness row uses them) |
+| LvlSub CheckAll stamps | ported from the disassembly (`stamp_room`); unreachable on stock data, no LvlSub row sets CheckAll (stubs.md), so not diffed |
 | Act 2's doors (FUN_0066d9e0, the tombs' and lair's objects 0x5b / 0x5c with their rand(3)) | generated, diffed with the mazes' units (rooms up in $ORDER both sides since 2026-10-13: a door on a shared edge goes to the room that comes up to it, and its rand(3) to that room's seed; drlg-dump's units had laid the rooms in list order, so the Halls of the Dead's doors missed on some seeds) |
 | Doors in acts 3–5, tile word bit 4 on non-plain paths beyond what these levels hit | not ported |
 | Logical areas (FUN_0066ccb0 / FUN_0066d110; room_tiles.hpp `logic_areas`) | diffed bit-exact on every Logicals room of act 1, seeds 1-3; ids as game.exe gives them, merged across rooms (FUN_0066d040; monsters.md "Area ids"), `area_ids.py` at every tile |
@@ -2506,8 +2511,7 @@ themselves (their callers test `FUN_0067c4a0` first); `Cells::get` and
 `Cells::op` check it too. Not cited: pool, allocator, free and
 record-accessor code (d2d keeps its rooms, levels and grids in vectors),
 the distance helpers `FUN_00678b10`, `FUN_00678b40` and `FUN_0067a550`
-(no callers; d2d's road search writes the same min + 2 max inline),
-and what d2d doesn't do yet (LvlSub CheckAll stamps, `FUN_0066ff50`).
+(no callers; d2d's road search writes the same min + 2 max inline).
 The rest weren't compared here.
 
 | game.exe | What d2d does the same | d2d |
@@ -2535,3 +2539,4 @@ The rest weren't compared here.
 | `FUN_0067c890` | op 0 along a list of cells inside the grid | `Gen::roads` (0x80 along each road) |
 | `FUN_0067d280` | the signs of an outline step | `Gen::borders`, `Gen::barricade_borders` |
 | `FUN_0067dce0` | the barricade column: 5 for the Frozen Tundra (117), else 4 | `Gen::barricade_borders` |
+
