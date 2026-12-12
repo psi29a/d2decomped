@@ -79,7 +79,7 @@ The formatter and the extension append, in address order:
 
 | addr | in | does |
 |---|---|---|
-| `0x5fe210` | buffer, flag, format word and argument word (`ret 0x10`) | Three words to `FUN_00682da1` (the detail formatter [error_detail_report.md](src-error-detail.md) reads), then it appends the pointer at `DAT_00741f00` (`".dcc"`) when its flag and `DAT_00741efc` are both set and the one at `DAT_00741f04` (`".dc6"`) otherwise, moving `strlen + 1` bytes past the buffer's own terminator with `MOVSD.REP` and `MOVSB.REP`. No call site in `XrefsTo 0x5fe210` on 2026-12-10; `tools/emu/cel_extension_append.py` is the transcription. |
+| `0x5fe210` | buffer, flag, format word and argument word (`ret 0x10`) | Three words to `FUN_00682da1` (the detail formatter [source-error-detail.md](source-error-detail.md) reads), then it appends the pointer at `DAT_00741f00` (`".dcc"`) when its flag and `DAT_00741efc` are both set and the one at `DAT_00741f04` (`".dc6"`) otherwise, moving `strlen + 1` bytes past the buffer's own terminator with `MOVSD.REP` and `MOVSB.REP`. No call site in `XrefsTo 0x5fe210` on 2026-12-10; `tools/emu/cel_extension_append.py` is the transcription. |
 
 ## Storm entry points (already recovered by name)
 
