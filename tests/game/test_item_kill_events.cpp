@@ -31,6 +31,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <utility>
 
 namespace fs = std::filesystem;
 using namespace d2d::game;
@@ -48,7 +49,7 @@ int main() try {
     character.name = "Reaver";
     character.header = made.header;
     character.stats = made.stats;
-    character.items = made.items;
+    character.items = std::move(made.items);
     {
         const auto wand = std::ranges::find(character.items, std::string("wnd"), &d2d::d2s::Item::code);
         assert(wand != character.items.end());

@@ -36,6 +36,7 @@
 #include <memory>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace fs = std::filesystem;
@@ -55,7 +56,7 @@ int main() try {
     character.name = "Mira";
     character.header = made.header;
     character.stats = made.stats;
-    character.items = made.items;
+    character.items = std::move(made.items);
     const auto staff = std::ranges::find(character.items, std::string("sst"), &d2d::d2s::Item::code);
     assert(staff != character.items.end());
     const auto staff_index = std::size_t(staff - character.items.begin());

@@ -33,6 +33,7 @@
 #include <memory>
 #include <stdexcept>
 #include <string>
+#include <utility>
 
 namespace fs = std::filesystem;
 using namespace d2d::game;
@@ -60,7 +61,7 @@ int main() try {
     character.name = "Mira";
     character.header = made.header;
     character.stats = made.stats;
-    character.items = made.items;
+    character.items = std::move(made.items);
     character.panel = panel_stats(data, character.header, character.items, character.stats);
     auto world = std::make_unique<World>(&data, -1, -1);
     world->enter(character);
@@ -88,28 +89,34 @@ int main() try {
 
     // With the flag: the ring round the target; no mana.
     fight.pending.clear();
-    assert(fight.item_cast({ .skill = nova.id, .level = 5, .target = 0, .item_flag = true }, now));
+    const bool ring = fight.item_cast({ .skill = nova.id, .level = 5, .target = 0, .item_flag = true }, now);
+    assert(ring);
     assert(fight.pending.size() == 64 && all_from(target_x, target_y));
     assert(actor->character.stats.values[d2d::d2s::kMana] == mana);
     // Without one: nothing.
     fight.pending.clear();
-    assert(!fight.item_cast({ .skill = nova.id, .level = 5, .target = -1, .item_flag = true }, now) && fight.pending.empty());
+    const bool no_target = fight.item_cast({ .skill = nova.id, .level = 5, .target = -1, .item_flag = true }, now);
+    assert(!no_target && fight.pending.empty());
     // Without the flag: the caster's own ring.
-    assert(fight.item_cast({ .skill = nova.id, .level = 5, .target = 0 }, now));
+    const bool own_ring = fight.item_cast({ .skill = nova.id, .level = 5, .target = 0 }, now);
+    assert(own_ring);
     assert(fight.pending.size() == 64 && all_from(player_x, player_y));
     // A Fire Bolt from the caster.
     fight.pending.clear();
-    assert(fight.item_cast({ .skill = skill_id("Fire Bolt"), .level = 3, .target = 0, .item_flag = true }, now));
+    const bool bolt = fight.item_cast({ .skill = skill_id("Fire Bolt"), .level = 3, .target = 0, .item_flag = true }, now);
+    assert(bolt);
     assert(fight.pending.size() == 1 && all_from(player_x, player_y));
     // No ItemEffect: no cast.
-    assert(!fight.item_cast({ .skill = skill_id("Bash"), .level = 3, .target = 0, .item_flag = true }, now));
+    const bool bash = fight.item_cast({ .skill = skill_id("Bash"), .level = 3, .target = 0, .item_flag = true }, now);
+    assert(!bash);
     // In town a skill not InTown doesn't go.
     Level town = *data.level(d2d::rules::level_ids::kRogueEncampment);
     world->level = &town;
     world->fight.enter(&town);
     fight.monsters.clear();
     fight.pending.clear();
-    assert(!fight.item_cast({ .skill = nova.id, .level = 5, .target = -1 }, now) && fight.pending.empty());
+    const bool town_cast = fight.item_cast({ .skill = nova.id, .level = 5, .target = -1 }, now);
+    assert(!town_cast && fight.pending.empty());
     std::puts("OK: item casts (FUN_005fda80, ItemEffect 36's ring on the target)");
     return 0;
 } catch (const std::exception& error) {
