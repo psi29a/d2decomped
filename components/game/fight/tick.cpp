@@ -758,7 +758,19 @@ auto Fight::world(bool in_moor, std::uint32_t now_ms, float elapsed, const Crowd
             // Hit 55 (FUN_005acb60) reads the mana as it stands when the missile lands: Prayer's payments
             // (aura_pulse) come after player_foe's copy.
             for (const auto& side : sides) foes[side.at].mana = int(side.hero->character.stats.values[d2d::d2s::kMana]);
+            // An item's summon in the pass (item_cast, on a hit or a kill) adds to or drops from its side's pets: each
+            // pet foe's seed back on its pet, found by id, before the next missile can strike one (CodeRabbit on #1068).
+            const auto rebind_summoned = [&] {
+                if (!item_summoned) return;
+                item_summoned = false;
+                for (const auto& side : sides) rebind_pet_foes(std::span(foes).subspan(side.pets), side.hero->pets);
+            };
+            struct AfterStrike {
+                const decltype(rebind_summoned)& rebind;
+                ~AfterStrike() { rebind(); }
+            };
             missiles_update(*level, missiles, foes, spawning.game, now_ms, reach, [&](Missile& missile) {
+                const AfterStrike after{ rebind_summoned };
                 if (Hero* caster = hero_of(missile.caster)) act_as(*caster);
                 merc_blow = casting_merc = missile.by_merc;
                 const bool moving = missile.velocity_x != 0 || missile.velocity_y != 0;
@@ -806,6 +818,7 @@ auto Fight::world(bool in_moor, std::uint32_t now_ms, float elapsed, const Crowd
                 return pet && pet->alive();
             },
             [&](Missile& missile) {                       // its flight over: the hit with no unit, as where its Range runs out
+                const AfterStrike after{ rebind_summoned };
                 if (missile.row && !missile.row_cloud) { shrine_potion_burst(missile, now_ms); return; }   // AlwaysExplode
                 if (missile.skill < 0 || !missile.info || !std::ranges::contains(kNoUnitHit, missile.info->hit_func)) return;
                 if (Hero* caster = hero_of(missile.caster)) act_as(*caster);

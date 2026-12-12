@@ -107,7 +107,7 @@ auto Fight::item_cast(const ItemCast& cast, std::uint32_t now_ms) -> bool {
         actor->attack_mon = target;
         actor->cast_x = to_x; actor->cast_y = to_y;
         if (spot_skill(*skill)) spot(*skill, now_ms, caster);
-        else if (summon_skill(*skill)) summon(*skill, cast.level, to_x, to_y, now_ms);
+        else if (summon_skill(*skill)) { summon(*skill, cast.level, to_x, to_y, now_ms); item_summoned = true; }   // the missile pass rebinds its pet foes
         else if (!start_state(*skill, cast.level, now_ms)) return false;
         return true;
     }

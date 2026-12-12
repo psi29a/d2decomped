@@ -817,6 +817,7 @@ struct Fight {
     // unit event 0x5b on a level-up (FUN_00553380) isn't traced or played.
     void merc_share(const Monster& monster);
     bool merc_blow = false;                // the blow being landed is the merc's (its strike, arrow or skill missile)
+    bool item_summoned = false;            // item_cast summoned: the missile pass puts its pet foes' seeds back (tick)
     // The players in the game (game_players: the /players count when it's larger) and those of them alive (the
     // party on the level: one screen), for NoDrop (Loot::drop); alone, game_players() and 1.
     [[nodiscard]] std::pair<int, int> drop_counts();
