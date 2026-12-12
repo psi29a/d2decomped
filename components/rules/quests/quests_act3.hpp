@@ -703,15 +703,24 @@ struct BlackenedTempleQuest {
         news = true;
         return true;
     }
-    // A Council member died (FUN_005bbc00): the first's round drops a flail
-    // for each player who needs one, the next's a Cube for each without
-    // (wants_flail / wants_cube); the last is the record's end (state 6, log 4;
-    // 7, 0xd with the orb broken), each player's share their own (council_credit).
-    struct Death { bool flail_round = false, cube_round = false, last = false; };
+    // A Council member died (FUN_005bbc00). Until both rounds are done each death first recounts who needs
+    // what (count_needs: data +0x3c flails, +0x40 Cubes); then the flail round drops one flail for each
+    // player counted and is done only if one landed (so with nobody needing one it stays open at every death,
+    // and the Cube round never starts); the next death's round drops the Cubes counted and is done; the last
+    // is the record's end (state 6, log 4; 7, 0xd with the orb broken), each player's share their own
+    // (council_credit).
+    struct Death { bool flail_round = false, last = false; int flails = 0, cubes = 0; };
+    int flails_wanted = 0, cubes_wanted = 0;   // data +0x3c, +0x40: this death's recount
+    void count_needs(int flails, int cubes) { flails_wanted = flails, cubes_wanted = cubes; }
     Death council_died(QuestBits& game_bits) {
         Death out;
-        if (!flail_dropped) { flail_dropped = true; out.flail_round = true; }
-        else if (!cube_dropped) { cube_dropped = true; out.cube_round = true; }
+        if (!flail_dropped) {   // the flail round stays open until the caller sets flail_dropped from the flails that landed (FUN_00559a30)
+            out.flail_round = true;
+            out.flails = flails_wanted;
+        } else if (!cube_dropped) {
+            cube_dropped = true;
+            out.cubes = cubes_wanted;
+        }
         if (!open || council <= 0 || --council != 0) return out;
         out.last = true;
         quest::state_to(state, orb_broken ? 7 : 6);
