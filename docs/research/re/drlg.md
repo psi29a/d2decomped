@@ -2517,8 +2517,14 @@ The rest weren't compared here.
 | game.exe | What d2d does the same | d2d |
 |---|---|---|
 | `FUN_00642230` | the Act 2 boss tomb (act +0x94), through `FUN_0061aeb0` | `Act2::join` (`roll_act2_tombs(...).boss`), `components/game/world/quests/act2.cpp` |
+| `FUN_00666ec0` | a preset room's picked file, the cell's `(flags >> 16) & 0xf` | the plain-room pass in `generate_outdoor`, `components/drlg/outdoor.cpp` |
+| `FUN_00666fd0` | a LvlPrest row's SizeX (+0x28) | `Gen::cells_of` |
+| `FUN_00666fe0` | a LvlPrest row's SizeY (+0x2c) | `Gen::cells_of` |
 | `FUN_0066b900` | a room clear of every listed room but its neighbour, gap 0 | `generate_maze`'s `place`, `components/drlg/maze.cpp` |
 | `FUN_0066b9d0` | a point in a room, right and bottom edges inclusive | `logic_areas`' `mark` and `flood`, `merge_areas`' `join`, `components/drlg/room_tiles.hpp` |
+| `FUN_0066bab0` | a room's level id, under `FUN_0061a1b0` | `start_level`'s `area_level`, `components/rules/monsters/monsters.cpp` |
+| `FUN_0066bfd0` | LevelDefs Intensity / Red / Green / Blue (+0x88..+0x8b), under `FUN_00619d70` | `level_light`, `components/game/gamedata/gamedata.cpp` |
+| `FUN_0066cf30` | a room's Logicals area list (+0x64 record's +0x30), under `FUN_0061ad50` | `areas_of`, `components/game/gamedata/gamedata.cpp` |
 | `FUN_0066f990` | a LvlSub row's groups from a rolled start (0 when `BordType` isn't 0), stopping at the first stamp when it is | `Gen::border_subs`, `components/drlg/outdoor.cpp` |
 | `FUN_006707a0` | each LvlSub row of the type whose `mask` bit is set | `stamp_room`, `components/drlg/outdoor.cpp` |
 | `FUN_00673ff0` | a contact's bit, `1 << (slot + 4)`, 0 past slot 7 | `Gen::contact_bit`, `Gen::waypoint` |
@@ -2538,5 +2544,6 @@ The rest weren't compared here.
 | `FUN_0067c570` | a cell's value | `Cells::get` |
 | `FUN_0067c890` | op 0 along a list of cells inside the grid | `Gen::roads` (0x80 along each road) |
 | `FUN_0067d280` | the signs of an outline step | `Gen::borders`, `Gen::barricade_borders` |
+| `FUN_0067d7a0` | a plain room on a road (maze record +0x54 & 0x80), under `FUN_0066ba90` | the room check `open` (FUN_00552560), `components/game/objgroups.cpp` |
 | `FUN_0067dce0` | the barricade column: 5 for the Frozen Tundra (117), else 4 | `Gen::barricade_borders` |
 
