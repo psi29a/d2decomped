@@ -148,7 +148,7 @@ def make_case(rng, shape=None):
     raws = []
     for j in range(len(matched)):
         if shape == "shift_gate" and j % 2 == 0:
-            raws.append(0x1FF)                # >> 8 gives 0: the record contributes nothing
+            raws.append(0xFF)                 # >> 8 gives 0: the record contributes nothing
         else:
             # never below 0x100, so an in-SHIFT_SET key still leaves EDI > 0 and the
             # tail-entry mutants always see their swapped branches
