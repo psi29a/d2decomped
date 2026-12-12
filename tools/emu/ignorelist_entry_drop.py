@@ -201,9 +201,13 @@ def path_of(case, mutation):
     if mutation == "name_check_missing":
         return "virtual_zero" if not name else path_of(case, None)
     if mutation == "empty_check_missing":
-        return "not_found" if name and not empty else path_of(case, None)
+        if name and empty:                     # the skipped guard: go on to the virtual call
+            return "virtual_zero" if not case[2] else ("found" if case[3] else "not_found")
+        return path_of(case, None)
     if mutation == "virtual_check_missing":
-        return "not_found" if name and not empty else path_of(case, None)
+        if name and not empty and not case[2]:  # a zero answer falls through to the find
+            return "found" if case[3] else "not_found"
+        return path_of(case, None)
     if mutation == "found_check_is_reversed":
         return "found"
     if not name or empty:
@@ -538,6 +542,8 @@ def main():
     parser.add_argument("--count", type=int, default=300)
     parser.add_argument("--mutation-check", action="store_true")
     options = parser.parse_args()
+    if options.count <= 0:
+        raise SystemExit("--count must be greater than 0")
     exe = options.exe or Path(os.environ.get("D2D_GAME_EXE", ""))
     if not exe or not Path(exe).is_file():
         raise SystemExit("pass --exe /path/to/game.exe (1.14d)")
@@ -547,7 +553,8 @@ def main():
     message = check(exe, options.seed, options.count)
     if message:
         raise SystemExit(f"FAIL {message}")
-    print(f"ok: {options.count} cases for FUN_{FUNC:08x} {NAME} "
+    ran = max(options.count, len(fixed_cases()))
+    print(f"ok: {ran} cases for FUN_{FUNC:08x} {NAME} "
           f"({len(fixed_cases())} of them fixed)")
     if options.mutation_check:
         for name in MUTATIONS:
