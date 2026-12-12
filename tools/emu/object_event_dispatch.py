@@ -18,7 +18,7 @@ event. The 0x83 arm is the only one that can make two calls: an optional
 FUN_00624690 (the event's +0x10 word == 1) then a level-id compare (0x4c ->
 FUN_005b23c0 with (0x12d,1,-1,0), 0x6c -> FUN_005b5750).
 
-The oracle runs the function with all nineteen callees hooked. Each hook
+The oracle runs the function with all twenty callees hooked. Each hook
 records target, ECX, EDX and any stack arguments; unit_roomtype/room_level_id/
 level_act_index answer from the case so every arm can run. Checks: the
 recorded event list equals a transcription of the dispatch, including the
@@ -32,7 +32,7 @@ import os
 import random
 from pathlib import Path
 
-from unicorn.x86_const import UC_X86_REG_EDX, UC_X86_REG_ECX
+from unicorn.x86_const import UC_X86_REG_EDX, UC_X86_REG_ECX, UC_X86_REG_EIP
 
 import emu
 
@@ -48,7 +48,7 @@ INNER_CALL = 0x624690          # called with (event, 2) in the 0x83 arm
 NSTACK = {UNIT_ROOM: 1, ROOM_LEVEL_ID: 1, LEVEL_ACT_INDEX: 1, QUEST_HELPER: 4, INNER_CALL: 2}
 CALLEES = [UNIT_ROOM, INNER_CALL, ROOM_LEVEL_ID, QUEST_HELPER, 0x593290, LEVEL_ACT_INDEX,
            0x59B710, 0x5942C0, 0x588CA0, 0x58A730, 0x5BCAC0, 0x594630, 0x5B85E0,
-           0x5B6710, 0x58C0E0, 0x589540, 0x58B940, 0x58A500, 0x5956C0]
+           0x5B6710, 0x58C0E0, 0x589540, 0x58B940, 0x58A500, 0x5956C0, 0x5B5750]
 
 # The jump table over 0x173..0x1dc (byte map at 0x544dbc, dwords at 0x544da0).
 TABLE_MAP = {0x173: ("walk", 5, 0x5956C0), 0x178: ("walk", 0x18, 0x5B6710),
@@ -90,6 +90,12 @@ class Rig:
         self.case = None
         for addr in CALLEES:
             self.machine.hook(addr, lambda e, t=addr: self.on_call(e, t), NSTACK.get(addr, 0))
+        # One fixture per rig: the guest heap never reclaims, so a per-case alloc
+        # exhausts it long before a large --count finishes.
+        self.p1 = self.machine.alloc(0x1100)
+        self.p2 = self.machine.alloc(0x20)
+        self.objs = [self.machine.alloc(0xF8) for _ in range(4)]   # make_case builds at most three
+        self.head = self.machine.alloc(8)
 
     def on_call(self, e, target):
         ecx = e.mu.reg_read(UC_X86_REG_ECX)
@@ -106,12 +112,9 @@ class Rig:
 
     def plant(self, case):
         m = self.machine
-        p1 = m.alloc(0x1100)
-        p2 = m.alloc(0x20)
-        obj_addrs = [m.alloc(0xF8) for _ in case.types]
-        head = m.alloc(8)                       # the list header: [head] is the first entry
-        if obj_addrs:
-            m.w32(head, obj_addrs[0])
+        p1, p2, head = self.p1, self.p2, self.head
+        obj_addrs = self.objs[:len(case.types)]
+        m.w32(head, obj_addrs[0] if obj_addrs else 0)   # an empty list clears the stale first entry
         for i, (obj, t) in enumerate(zip(obj_addrs, case.types)):
             m.w32(obj, t)                                        # the type word the walks compare
             m.w32(obj + 0xF4, obj_addrs[i + 1] if i + 1 < len(obj_addrs) else 0)
@@ -182,11 +185,13 @@ class Model:
                 act_zero = not act_zero
             lid = case.level_id
             if act_zero:
-                add(walk(4, 0x5942C0))
+                hit = walk(4, 0x5942C0)
             elif lid == 0x6D or lid >= 0x71:
-                add(walk(0x21, 0x58A730))
+                hit = walk(0x21, 0x58A730)
             else:
-                add(walk(0x20, 0x588CA0))
+                hit = walk(0x20, 0x588CA0)
+            if hit is not None:                  # the two queries run before the walk
+                out.append(hit)
             return ev + out
         if code == 0x16F:
             add(walk(0x10, 0x5B85E0))
@@ -214,6 +219,9 @@ class Model:
 
 def check_case(rig, case, mutation=None):
     _, events, (p1, p2, obj_addrs) = rig.run(case)
+    eip = rig.mu.reg_read(UC_X86_REG_EIP)
+    if eip != emu.RET_MAGIC:
+        raise CaseFailure(f"dispatcher stopped at {eip:08x} instead of returning")
     want = Model(mutation).expected(case, p1, p2, obj_addrs)
     if tuple(tuple(e) for e in events) != tuple(want):
         raise CaseFailure(f"got\n  {events}\nexpected\n  {want}")
@@ -237,8 +245,13 @@ def main():
         raise SystemExit(f"{exe} is not game.exe 1.14d")
 
     rig = Rig(str(exe))
-    rng = random.Random(args.seed)
+    # Random draws rarely reach the two 0x83 sub-arms, so they get fixed witnesses.
+    fixed = [Case(0x83, 1, [], 0x6C, 0, 1), Case(0x83, 0, [], 0x4C, 0, 1)]
     made = 0
+    for case in fixed[:args.count]:
+        check_case(rig, case)
+        made += 1
+    rng = random.Random(args.seed)
     while made < args.count:
         check_case(rig, make_case(rng))
         made += 1
@@ -270,8 +283,10 @@ def main():
             "table_gap_172_mapped": lambda: Case(0x172, 0, [0x18], 0, 0, 1),
         }
         for name, mutation in mutants:
+            case = shapes[mutation]()
+            check_case(rig, case)                 # the witness must pass before any mutation
             try:
-                check_case(rig, shapes[mutation](), mutation)
+                check_case(rig, case, mutation)
             except CaseFailure as err:
                 print(f"mutant {name}: caught — {str(err).splitlines()[1][:60]}")
             else:
