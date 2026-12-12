@@ -34,7 +34,7 @@ ROOM = 0x1234  # an opaque "room" id; never dereferenced by the hooks below
 
 class Harness:
     def __init__(self, exe=None):
-        e = self.e = emu.Emu(exe)
+        self.e = emu.Emu(exe)
         self.log = []
         self.blocked = set()       # (x, y) cells the ceb0 hook refuses, for size >= 0
         self.grid = None           # (x0, y0, w, words-bytes) for size == -1

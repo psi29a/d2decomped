@@ -247,8 +247,10 @@ first zero answer from either path wins: `*out_room` is that cell's
 room, `{x, y}` is left holding the box's own far corner (`{x1, y1}`,
 confirmed by reading it back after a hit — not necessarily the probed
 box's near corner, and not the original `{x, y}` plus a clean offset).
-The chest-trap caller always passes `size` 0, so it always takes the
-box path. Run for real — `tools/emu/trap_fallback_spot.py`, which hooks
+The chest-trap caller (`0x582469`) passes `size` 0 and mask `0x3f11`,
+taking the box path; the function's other two callers (`0x542789`,
+`0x5a0b2a`, both unrelated to chest traps) pass `size` 1 and mask
+`0x3c01` instead — not traced further here. Run for real — `tools/emu/trap_fallback_spot.py`, which hooks
 `FUN_00463740`/`FUN_0061a010`/`FUN_0064ceb0` and checks, from the real
 call log rather than a hand-derived expected position: a clear first
 try is taken at once; with only one specific nearby cell clear and a
