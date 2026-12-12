@@ -1069,6 +1069,11 @@ struct Fight {
     void reanimate_roll(Monster& monster);
     // Howl's run (FUN_005ddd00): Terror's state for `frames`, special AI 11.
     void howl_run(Monster& howled, int frames, std::uint32_t now_ms);
+    // An item event's cast (rules::EventCast): `skill` at `level` by the player or its merc, at monster `target`
+    // (-1 none: at the caster's own spot), `item_flag` the helpers' last argument (ItemEffect's do in srvdofunc's).
+    struct ItemCast { int skill = 0, level = 0, target = -1; bool merc = false, item_flag = false; };
+    // Whether it went out: no mana, no delay, no animation.
+    bool item_cast(const ItemCast& cast, std::uint32_t now_ms);
     // A landed blow's striker's gear events: freeze target and the monster fleeing (Blow::item_freeze / item_howl).
     void item_hit_events(std::size_t monster_index, const d2d::rules::Blow& blow, int striker, std::uint32_t now_ms);
     // The killer's other kill events (9): its gear's mana after kill and heal after demon kill.

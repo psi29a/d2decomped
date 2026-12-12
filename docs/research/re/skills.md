@@ -2336,6 +2336,23 @@ at row 10, two rows on (`Fight::press_open`, `inferno_client_start`).
     state 0x36; FUN_005fda80 settles the target, then they hand the skill,
     level, target and flag to FUN_005717c0 / FUN_00571840 (net-packets.md:
     0x99 skill on a unit, 0x9a skill at x, y) and return 1.
+    FUN_005fda80 needs the skill's ItemEffect (+0x16a) not 0, then settles
+    the target by ItemTarget (+0x120): 1 the caster itself (Enchant); 2 up
+    to 10 spots of the caster's subtile + its seed's low dword % 40 - 20 (x,
+    then y), the first FUN_0064d870 finds open, else no cast (FUN_005fd850,
+    Teleport); 3 a corpse within 10 of the caster (FUN_0056e390, filter
+    FUN_0056e370), else no cast (Poison Explosion); 4 with no target the unit
+    at caster +0xa0 when +0xc8 has 0x20000 (FUN_00553010; Bone Spirit, Fist
+    of the Heavens). A row with +8 & 2 runs its start (FUN_0056f640), then
+    FUN_0056f7f0(skill, level, 0, 1, flag): no test that the caster owns the
+    skill, the town test, no cost, no delay; with the flag ItemEffect over 1
+    is the do and a srvmissile is aimed through the target. ItemEffect 36
+    (FUN_005d4db0: Nova, Frost Nova) is FUN_0056d400's ring centred on the
+    target, the caster its owner (EDX at 0x5d4e53, the first stack word the
+    target), none without a target; 151 (FUN_005ca260) is do 26's bolt with
+    dx, dy = target - caster. With flag 0 a Nova is the caster's own ring.
+    d2d: `Fight::item_cast` (`test_item_cast`; its ponytail lists what is
+    approximated).
   - **22** Bone Armor (FUN_005c6370, absorbdamage): its pool stat
     (record +0x54) takes the hit's physical (+8); at 0 the state goes.
   - **24** Energy Shield (FUN_005ca6c0): calc1 % of each damage type of

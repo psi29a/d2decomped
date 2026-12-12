@@ -1,0 +1,118 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// test-links: game
+// An item event's cast (FUN_005fdca0 -> FUN_005fda80 -> FUN_0056f7f0 with the item argument 1): Skills.txt's
+// ItemEffect / ItemTarget / ItemTgtDo as loaded; a Nova with the flag is ItemEffect 36's ring centred on the
+// target (FUN_005d4db0 -> FUN_0056d400, its stack unit the target), none without one; without the flag the
+// caster's own ring (srvdofunc 22); a Fire Bolt flies from the caster; no row with ItemEffect 0 goes, nor a skill
+// not InTown in town; no mana is spent. Needs the game data; SKIPs without it.
+
+#include <ai.hpp>
+#include <ai/units.hpp>
+#include <character.hpp>
+#include <character_store.hpp>
+#include <d2s.hpp>
+#include <d2s_items.hpp>
+#include <fight.hpp>
+#include <gamedata.hpp>
+#include <gamedata_load.hpp>
+#include <level.hpp>
+#include <level_ids.hpp>
+#include <rules.hpp>
+#include <skills.hpp>
+#include <world.hpp>
+
+#include <algorithm>
+#include <cassert>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <exception>
+#include <filesystem>
+#include <memory>
+#include <stdexcept>
+#include <string>
+
+namespace fs = std::filesystem;
+using namespace d2d::game;
+
+int main() try {
+    const char* mpq_dir = std::getenv("D2_MPQ_DIR");
+    const char* patch = std::getenv("D2_PATCH_INSTALLER");
+    if (!mpq_dir || !fs::exists(fs::path(mpq_dir) / "d2data.mpq")) { std::puts("SKIP: no d2data.mpq (D2_MPQ_DIR)"); return D2D_TEST_SKIPPED; }
+    auto loaded = load_game_data(mpq_dir, patch ? fs::path(patch) : fs::path{}, 0x1234);
+    if (!loaded) { std::puts("SKIP: no game data"); return D2D_TEST_SKIPPED; }
+    const auto& data = *loaded;
+    const auto skill_id = [&](const char* name) { return data.skills.by_name.at(name); };
+    const auto& nova = *data.skills.get(skill_id("Nova"));
+    assert(nova.item_effect == 36 && nova.item_target == 0 && !nova.item_tgt_do);
+    assert(data.skills.get(skill_id("Chain Lightning"))->item_effect == 151);
+    const auto& teleport = *data.skills.get(skill_id("Teleport"));
+    assert(teleport.item_effect == 1 && teleport.item_target == 2 && teleport.item_tgt_do);
+    assert(data.skills.get(skill_id("Poison Explosion"))->item_target == 3);
+    assert(data.skills.get(skill_id("Bone Spirit"))->item_target == 4);
+    assert(data.skills.get(skill_id("Bash"))->item_effect == 0);
+
+    d2d::rules::Rng rng{ 7 };
+    Character character;
+    auto made = new_character(data, d2d::d2s::kSorceress, "Mira", true, true, rng);
+    character.name = "Mira";
+    character.header = made.header;
+    character.stats = made.stats;
+    character.items = made.items;
+    character.panel = panel_stats(data, character.header, character.items, character.stats);
+    auto world = std::make_unique<World>(&data, -1, -1);
+    world->enter(character);
+    Level open = *data.level(d2d::rules::level_ids::kBloodMoor);
+    world->level = &open;
+    world->fight.enter(&open);
+    auto& fight = world->fight;
+    auto* actor = world->actor;
+    const std::uint32_t now = 100000;
+    auto& target = fight.monsters.emplace_back();
+    target.type = data.monsters.row("zombie1");
+    if (target.type < 0) throw std::invalid_argument("no MonStats row zombie1");
+    target.npc = data.mon_npc[std::size_t(target.type)];
+    target.id = 9100;
+    target.stats.level = 1;
+    target.hit_points = target.stats.hit_points = 5000;
+    target.unit.x = actor->player.x + 4; target.unit.y = actor->player.y;
+    set_mode(data, target, "NU", now);
+    const float player_x = actor->player.x, player_y = actor->player.y, target_x = target.unit.x, target_y = target.unit.y;
+    // What the cast made waits in Fight::pending for the next update.
+    const auto all_from = [&](float x, float y) {
+        return !fight.pending.empty() && std::ranges::all_of(fight.pending, [&](const auto& missile) { return std::hypot(missile.x - x, missile.y - y) < 1.f; });
+    };
+    const auto mana = actor->character.stats.values[d2d::d2s::kMana];
+
+    // With the flag: the ring round the target; no mana.
+    fight.pending.clear();
+    assert(fight.item_cast({ .skill = nova.id, .level = 5, .target = 0, .item_flag = true }, now));
+    assert(fight.pending.size() == 64 && all_from(target_x, target_y));
+    assert(actor->character.stats.values[d2d::d2s::kMana] == mana);
+    // Without one: nothing.
+    fight.pending.clear();
+    assert(!fight.item_cast({ .skill = nova.id, .level = 5, .target = -1, .item_flag = true }, now) && fight.pending.empty());
+    // Without the flag: the caster's own ring.
+    assert(fight.item_cast({ .skill = nova.id, .level = 5, .target = 0 }, now));
+    assert(fight.pending.size() == 64 && all_from(player_x, player_y));
+    // A Fire Bolt from the caster.
+    fight.pending.clear();
+    assert(fight.item_cast({ .skill = skill_id("Fire Bolt"), .level = 3, .target = 0, .item_flag = true }, now));
+    assert(fight.pending.size() == 1 && all_from(player_x, player_y));
+    // No ItemEffect: no cast.
+    assert(!fight.item_cast({ .skill = skill_id("Bash"), .level = 3, .target = 0, .item_flag = true }, now));
+    // In town a skill not InTown doesn't go.
+    Level town = *data.level(d2d::rules::level_ids::kRogueEncampment);
+    world->level = &town;
+    world->fight.enter(&town);
+    fight.monsters.clear();
+    fight.pending.clear();
+    assert(!fight.item_cast({ .skill = nova.id, .level = 5, .target = -1 }, now) && fight.pending.empty());
+    std::puts("OK: item casts (FUN_005fda80, ItemEffect 36's ring on the target)");
+    return 0;
+} catch (const std::exception& error) {
+    std::printf("test_item_cast: %s\n", error.what());
+    return 1;
+}
