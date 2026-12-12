@@ -79,6 +79,7 @@ struct Gen {
         const auto found = data.presets.find(def);
         return found == data.presets.end() ? nullptr : &found->second;
     }
+    // LvlPrest SizeX / SizeY (FUN_00666fd0 / FUN_00666fe0) in 8-tile cells.
     [[nodiscard]] std::pair<int, int> cells_of(int def) const {
         if (def == 0) return { 1, 1 };
         const auto* found = preset(def);
@@ -1420,7 +1421,7 @@ Outdoor generate_outdoor(const OutdoorData& data, const OutdoorLevel& level, d2d
                 const auto* preset = gen.preset(def);
                 if (!preset) { gen.note("drlg: LvlPrest def " + std::to_string(def) + " missing"); continue; }
                 (void)gen.seed(preset->files);                   // FUN_00666ed0: rolled, then replaced
-                const int file = int((flags >> 16) & 0xf);
+                const int file = int((flags >> 16) & 0xf);       // FUN_00666ec0
                 const auto* map = file < 6 ? preset->maps[std::size_t(file)] : nullptr;
                 // FUN_00667970: with Scan or Pops the units roll to stay now, on the level seed.
                 const bool rolled = map && (preset->scan || preset->pops);

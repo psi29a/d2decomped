@@ -210,7 +210,8 @@ std::unordered_map<std::string, std::size_t> id_rows(const d2d::txt::Table& tabl
     return out;
 }
 
-// A level's own light (FUN_00474550 via FUN_00619d70): when any of Levels.txt
+// A level's own light (FUN_00474550 via FUN_00619d70 -> FUN_0066bfd0, LevelDefs
+// +0x88..+0x8b): when any of Levels.txt
 // Intensity / Red / Green / Blue is set its Intensity replaces the day's.
 int level_light(std::string_view intensity, std::string_view red, std::string_view green, std::string_view blue) {
     auto number = [](std::string_view text) { return std::atoi(std::string(text).c_str()); };
@@ -1419,7 +1420,7 @@ std::vector<Level::Floor> floors_of(const d2d::drlg::BuiltRoom& room) {
     return floors;
 }
 
-// Its spawn areas (FUN_0061ad50's list): a Logicals room's, else the whole room.
+// Its spawn areas (FUN_0061ad50 -> FUN_0066cf30's list): a Logicals room's, else the whole room.
 std::vector<d2d::drlg::Area> areas_of(const d2d::drlg::BuiltRoom& room) {
     return room.areas.empty() ? std::vector<d2d::drlg::Area>{ { room.x, room.y, room.x + room.width, room.y + room.height, 1, false } } : room.areas;
 }

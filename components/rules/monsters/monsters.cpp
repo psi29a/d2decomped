@@ -231,7 +231,7 @@ RevivedLife revive_life(const Monsters& monsters, int type, int difficulty, int 
 // The level a spawned monster starts at (FUN_00573cb0 0x573e15..0x573e70):
 // its MonStats Level / Level(N) / Level(H); in an expansion game on
 // Nightmare or Hell the area's Levels.txt MonLvl2Ex / MonLvl3Ex instead
-// (FUN_0061a1b0 -> FUN_0061dca0), unless the row is noRatio (MonStats flag
+// (FUN_0061a1b0 -> FUN_0066bab0, the room's level -> FUN_0061dca0), unless the row is noRatio (MonStats flag
 // +0xc & 4) or boss (+0xc & 0x40: masks 0x6ce270 / 0x6ce280), which keep
 // their own. `area_level` is that Levels.txt column of the area the unit is
 // made in, -1 when the area isn't known (the MonStats level, as before).
