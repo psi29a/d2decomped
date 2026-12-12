@@ -2,6 +2,7 @@
 // The bodies of rules.hpp's functions; their notes are in the header.
 #include "rules.hpp"
 
+#include "belt_column.hpp"
 #include "drink.hpp"
 #include "drops.hpp"
 #include "hire.hpp"
@@ -2799,19 +2800,15 @@ Trade resurrect_merc(int merc_level, d2d::d2s::Header& header, d2d::d2s::Stats& 
     return Trade::hireling;
 }
 
-// Drinks the potion at the bottom of belt column `col` (box col, 0..3):
-// the item goes, those stacked above it (boxes col + 4, + 8, + 12) drop
-// a row. Returns its code, "" when there's no potion there.
 // A potion drunk from where it's carried: gone, and a belt one's column
-// moves down. Returns its code, "" if it isn't a potion.
+// drops (FUN_00562390 -> FUN_0055edc0: belt_column_drop). Returns its
+// code, "" if it isn't a potion.
 std::string drink_at(const Tables& tables, std::vector<d2d::d2s::Item>& items, std::vector<d2d::d2s::Item>::iterator potion) {
     if (potion == items.end() || !tables.potions.contains(potion->code) || potion->location == d2d::d2s::item_location::kEquipped) return {};
     std::string code = potion->code;
     const int col = potion->location == d2d::d2s::item_location::kBelt ? potion->column : -1;
     items.erase(potion);
-    if (col >= 0)
-        for (int box = col + 4; box < 16; box += 4)
-            for (auto& item : items) if (item.location == d2d::d2s::item_location::kBelt && item.column == box) item.column = box - 4;
+    belt_column_drop(items, col);
     return code;
 }
 
