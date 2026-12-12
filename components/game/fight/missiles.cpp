@@ -111,8 +111,18 @@ auto missile_owner_event_fighter(d2d::rules::Fighter fighter, int event_tag) -> 
         fighter.crushing = 0;
         fighter.open_wounds = 0;
         fighter.item_slow = 0;
+        fighter.item_freeze = fighter.item_howl = 0;
         fighter.knockback = false;
         return fighter;
+    }
+
+// Howl's run (FUN_005ddd00): on a monster swaps_ai lets, alive, Terror's state (0x38, skill 77 level 1) for
+// `frames` with no AI toggle at its end (FUN_0056e900), special AI 11 (FUN_005b0e00) and a think next frame.
+auto Fight::howl_run(Monster& howled, int frames, std::uint32_t now_ms) -> void {
+        if (!howled.alive() || !swaps_ai(*game_data, howled)) return;
+        put_state(*game_data, howled, { kTerror, 1, now_ms + std::uint32_t(frames) * 40 }, now_ms);
+        ai_toggle(*game_data, howled, 11);
+        howled.next_act = now_ms + 40;
     }
 
 // Concentration's share at (x, y) of a skill with that Param1, % (FUN_006461d0): Blessed Hammer's.
@@ -1303,11 +1313,8 @@ auto Fight::skill_missile_hits(Missile& missile, std::size_t monster_index, std:
         }
         if (missile_info.hit_func == 17) {
             const int clvl = int(actor->character.stats.get(d2d::d2s::kLevel));
-            if (auto& howled = monsters[monster_index]; howled.stats.level < clvl + skill->par[1] + missile.level && howled.alive() && swaps_ai(*game_data, howled)) {
-                put_state(*game_data, howled, { kTerror, 1, now_ms + std::uint32_t(std::max(skill->par[4] + (std::max(missile.level, 1) - 1) * skill->par[5], 1)) * 40 }, now_ms);
-                ai_toggle(*game_data, howled, 11);
-                howled.next_act = now_ms + 40;
-            }
+            if (auto& howled = monsters[monster_index]; howled.stats.level < clvl + skill->par[1] + missile.level)
+                howl_run(howled, std::max(skill->par[4] + (std::max(missile.level, 1) - 1) * skill->par[5], 1), now_ms);
             missile.struck->push_back(int(monster_index));
             return false;
         }

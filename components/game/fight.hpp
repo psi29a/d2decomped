@@ -1064,6 +1064,10 @@ struct Fight {
     void pets_cross(const Level* from, const Level* destination, float dx, float dy, bool listed_only = false);
     // An item's reanimate: rolled on the actor's kill, risen as its corpse settles in DD.
     void reanimate_roll(Monster& monster);
+    // Howl's run (FUN_005ddd00): Terror's state for `frames`, special AI 11.
+    void howl_run(Monster& howled, int frames, std::uint32_t now_ms);
+    // A landed blow's striker's gear events: freeze target and the monster fleeing (Blow::item_freeze / item_howl).
+    void item_hit_events(std::size_t monster_index, const d2d::rules::Blow& blow, int striker, std::uint32_t now_ms);
     // The killer's other kill events (9): its gear's mana after kill and heal after demon kill.
     void kill_events(const Monster& monster, std::uint32_t now_ms);
     void reanimate_rise(std::uint32_t now_ms, const Crowd& crowd);

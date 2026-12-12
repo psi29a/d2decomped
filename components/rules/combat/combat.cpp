@@ -2,6 +2,7 @@
 // The bodies of combat.hpp's functions; the older ones' notes are in the header, newer ones' above their definitions.
 #include "combat.hpp"
 
+#include "item_events.hpp"
 #include "item_price.hpp"
 #include "missile_damage.hpp"
 #include "monsters.hpp"
@@ -240,6 +241,7 @@ Fighter make_fighter(const Tables& tables, const d2d::d2s::Item* weapon, const d
     fighter.mastery_crit = int(stat(kPassiveMasteryMeleeCritical)); fighter.weapon_block = int(stat(kPassiveWeaponBlock));
     fighter.open_wounds = int(stat(kOpenWounds));
     fighter.item_slow = int(stat(kItemSlow));
+    fighter.item_freeze = int(stat(kStatFreeze)); fighter.item_howl = int(stat(kStatHowl));
     fighter.knockback = stat(kKnockback) > 0;
     fighter.prevent_heal = stat(kPreventHeal) > 0;
     fighter.ignore_target_def = int(stat(kIgnoreTargetDefense)); fighter.target_def_pct = int(stat(kTargetDefensePercent));
@@ -1300,6 +1302,7 @@ Blow player_blow(const Fighter& attacker, const Target& struck, int clvl, Rng& r
     const int stun = swing.stun_ticks > 0 ? swing.stun_ticks : fighter.stun_len * swing.srcdam / 128;
     if (swing.smite) {
         blow.slow = fighter.item_slow;   // a Smite is a melee record too: event 5 carries item_slow's func 19
+        blow.item_freeze = fighter.item_freeze; blow.item_howl = fighter.item_howl;
         blow.damage = phys;
         blow.knockback = swing.knockback;
         blow.stun_ticks = std::min(stun, 250);
@@ -1438,6 +1441,8 @@ Blow player_blow(const Fighter& attacker, const Target& struck, int clvl, Rng& r
     blow.mana = leech_fine(fine, after_crush, fighter.mana_steal, target.mana_steal_divisor);
     blow.bleed = fighter.open_wounds > 0 && rng(100) < fighter.open_wounds;
     blow.slow = fighter.item_slow;   // its gear's domeleedamage / domissiledamage (event 5 / 6) carry item_slow's func 19
+    blow.item_freeze = fighter.item_freeze; blow.item_howl = fighter.item_howl;
+    blow.missile = swing.missile;
     if (blow.bleed) blow.bleed_fine = open_wounds_fine(clvl, target.special);
     blow.knockback = fighter.knockback || swing.knockback;
     blow.stun_ticks = std::min(stun, 250);

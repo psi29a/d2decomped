@@ -2238,6 +2238,10 @@ at row 10, two rows on (`Fight::press_open`, `inferno_client_start`).
     the seed; EDX 0x80) under the value runs FUN_005ddd00 (ECX game, EDX
     wearer; other, 0x82, 0x14, 0x14), the Howl / Terror run (bugs.md 41)
     (0x5bfa38..0x5bfa88).
+    FUN_00472210 is the step's low bits & (EDX - 1): the value is out of
+    128. FUN_005ddd00's length is its fourth argument (0x5dddbf), 0x14
+    here: 20 frames of Terror. d2d: `Fight::item_hit_events` /
+    `Fight::howl_run` (`test_item_hit_events`).
   - **10** item_attackertakeslightdamage (stat 128, FUN_005bf720,
     damagedinmelee) / **11** (FUN_005bf7d0; no 1.14d ItemStatCost or
     Skills.txt row names 11, and the 11 calls to FUN_0056e740,
@@ -2278,6 +2282,8 @@ at row 10, two rows on (`Fight::press_open`, `inferno_client_start`).
     a freeze length (+0x34) of 25 + 2 x (chance - roll), held to 25..250, in
     a zeroed record that only FUN_0057c6c0(game, wearer, other, 1, record)
     takes (no FUN_0057cee0) (0x5bfc9b..0x5bfd75).
+    The length is at most 225 (chance 100, roll 0): the 250 cap never
+    binds. d2d: `Fight::item_hit_events` -> `frozen_armor_freeze`.
   - **17** item_manaafterkill (stat 138, FUN_005c0130, kill): a player
     wearer and a victim; with mana under max, mana becomes min(max,
     max(0, mana + value x 256)); overlay 0x98. Any non-zero value counts.
