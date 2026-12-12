@@ -1,6 +1,6 @@
 # Take one item out of its container: the stored walk, then the cursor slot
 
-`FUN_00557f50` (region 0x557f50..0x557f98, 71 bytes) takes the item to remove in EBX and the container unit's
+`FUN_00557f50` (region 0x557f50..0x557f96, 71 bytes) takes the item to remove in EBX and the container unit's
 inventory head (`[unit+0x60]`) in EDI. It removes that item from the inventory or from the cursor, and returns no
 value (both exits are bare `ret` after the two frame pushes).
 
