@@ -1064,6 +1064,8 @@ struct Fight {
     void pets_cross(const Level* from, const Level* destination, float dx, float dy, bool listed_only = false);
     // An item's reanimate: rolled on the actor's kill, risen as its corpse settles in DD.
     void reanimate_roll(Monster& monster);
+    // The killer's other kill events (9): its gear's mana after kill and heal after demon kill.
+    void kill_events(const Monster& monster, std::uint32_t now_ms);
     void reanimate_rise(std::uint32_t now_ms, const Crowd& crowd);
     // The player moved from `from` to (x, y) on `destination` (a warp, a portal, a waypoint): each pet by
     // its PetType (rules::relocated_pet); those that come along cross as pets_cross.

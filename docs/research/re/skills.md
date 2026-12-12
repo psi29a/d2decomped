@@ -2272,6 +2272,9 @@ at row 10, two rows on (`Fight::press_open`, `inferno_client_start`).
     demon victim (FUN_0063e940); with life (stat 6) under max
     (FUN_00625d10), life becomes min(max, max(0, life + value x 256));
     overlay 0x97 (151, steallife). Any wearer type.
+    Both fire as FUN_005a6920 raises event 9 on the killer (0x5a6aff, no
+    record), after event 10 on the victim. d2d: `Fight::kill_events`
+    (`test_item_kill_events`), the merc's life for 18.
   - **19** item_slow (stat 150, FUN_005c0310, domeleedamage /
     domissiledamage): the value is held to 50 against a player, a champion
     or unique (FUN_005a0180 mask 0xc), a MonStats boss (FUN_0063e9f0(0,
