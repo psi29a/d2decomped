@@ -116,8 +116,6 @@ def fields_of(seed, field_first, field_second, mutation):
     at_second = SECOND + 4 if mutation == "second_field_offset" else SECOND
     left = int.from_bytes(block[at_first:at_first + 4], "little")
     right = int.from_bytes(block[at_second:at_second + 4], "little")
-    if mutation == "arg_offsets_swapped":
-        left, right = right, left
     return left, right
 
 
