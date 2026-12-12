@@ -30,12 +30,14 @@ struct Cells {
     int width = 0, height = 0;
     std::vector<std::uint32_t> values;
     Cells(int width_, int height_) : width(width_), height(height_), values(std::size_t(width_) * std::size_t(height_), 0) {}
+    // FUN_0067c4a0. game.exe's reads and ops (FUN_0067c570, FUN_0067c4f0)
+    // don't check the range, their callers do; here both do.
     [[nodiscard]] bool in(int x, int y) const { return x >= 0 && y >= 0 && x < width && y < height; }
-    [[nodiscard]] std::uint32_t get(int x, int y) const {
+    [[nodiscard]] std::uint32_t get(int x, int y) const {           // FUN_0067c570
         const long index = long(y) * width + x;
         return index >= 0 && index < long(values.size()) ? values[std::size_t(index)] : 0;
     }
-    // The operator table at 0x749bac.
+    // FUN_0067c4f0: the operator table at 0x749bac (op 0 is FUN_0067c430).
     void op(int x, int y, std::uint32_t val, int op_code) {
         if (!in(x, y)) return;
         auto& cell = values[std::size_t(y) * std::size_t(width) + std::size_t(x)];
@@ -104,7 +106,7 @@ struct Gen {
             }
         g04.op(x, y, std::uint32_t(def), 3);
     }
-    [[nodiscard]] bool free_cell(int x, int y) const { return (g2c.get(x, y) & 0x1b81) == 0; }
+    [[nodiscard]] bool free_cell(int x, int y) const { return (g2c.get(x, y) & 0x1b81) == 0; }   // FUN_00674200
     [[nodiscard]] bool fits(int x, int y, int def, int match, int mask) const {
         auto [cells_x, cells_y] = cells_of(def);
         if (match) {
@@ -271,7 +273,7 @@ struct Gen {
         const int probe_x_at = level.rect.x + vert.x * 8 + probe_x[std::size_t(side)], probe_y_at = level.rect.y + vert.y * 8 + probe_y[std::size_t(side)];
         for (const auto& node : nodes)
             if (node.side == side && probe_x_at >= node.rect.x && probe_x_at < node.rect.x + node.rect.width && probe_y_at >= node.rect.y && probe_y_at < node.rect.y + node.rect.height)
-                return 1u << (node.slot + 4);
+                return 1u << (node.slot + 4);                                // FUN_00673ff0
         return 0;
     }
     // FUN_0067c760 walks the cells strictly between v and n, then writes v,
@@ -298,6 +300,7 @@ struct Gen {
             const auto& first = verts[std::size_t(vert_index)];
             const auto& second = verts[std::size_t(first.next)];
             const auto& third = verts[std::size_t(second.next)];
+            // FUN_0067d280, twice: the signs of each step.
             const int dx1 = sgn(second.x - first.x), dy1 = sgn(second.y - first.y), dx2 = sgn(third.x - second.x), dy2 = sgn(third.y - second.y);
             const int len = dx1 == 0 ? std::abs(first.y - second.y) : std::abs(first.x - second.x);
             std::uint32_t bits = first.style ? 3 : 1;
@@ -383,7 +386,8 @@ struct Gen {
     }
     // FUN_0066f3b0: the group fits at (x, y), snapped to the row's grid; a
     // cell per DS1 tile, `grid` cells apart. Act 5's rules (`rules`) match
-    // every tile by its def (FUN_0067e080).
+    // every tile by its def (FUN_0067e080). A taken cell is one with 0x400
+    // (FUN_006741e0, FUN_006752a0's callback).
     bool sub_match(const d2d::ds1::Map& map, const d2d::ds1::Group& group, int x, int y, int grid = 1, bool rules = false) {
         x -= x % grid;
         y -= y % grid;
@@ -405,6 +409,8 @@ struct Gen {
             }
         return true;
     }
+    // A floor cell clears both grids (FUN_00674160), an empty one sets 0x100
+    // (FUN_006741a0): FUN_006752a0's callbacks.
     void sub_apply(const d2d::ds1::Map& map, const d2d::ds1::Group& group, int x, int y, int xoff, int grid = 1, bool rules = false) {   // FUN_0066f520
         x -= x % grid;
         y -= y % grid;
@@ -449,7 +455,7 @@ struct Gen {
             const auto& groups = sub.map->groups();
             const int count = int(groups.size());
             if (count == 0) continue;
-            const int start = sub.bord_type == 0 ? seed(count) : 0;
+            const int start = sub.bord_type == 0 ? seed(count) : 0;         // FUN_0066f990
             for (int i = 0; i < count; ++i)
                 if (sub_group(sub, groups[std::size_t((start + i) % count)], type) && sub.bord_type == 0) break;
         }
@@ -649,7 +655,7 @@ struct Gen {
             road_goals[std::size_t(i)] = snap(hub_points[std::size_t(i)]);
         }
     }
-    static int dirval(int x, int y, int goal_x, int goal_y) {                           // FUN_00678cf0
+    static int dirval(int x, int y, int goal_x, int goal_y) {                           // FUN_00678cf0: FUN_00678b80's index
         const int dx = goal_x - x, dy = goal_y - y, abs_x = std::abs(dx), abs_y = std::abs(dy);
         auto squash = [](int value) { return value < 0 ? -1 : (value & 1); };
         int clamped_x = std::clamp(dx, -2, 2), clamped_y = std::clamp(dy, -2, 2);
@@ -730,7 +736,7 @@ struct Gen {
             const auto& goal = road_goals[std::size_t(i)];
             auto path = search((start.x - level.rect.x) / 8, (start.y - level.rect.y) / 8, (goal.x - level.rect.x) / 8, (goal.y - level.rect.y) / 8);
             if (path.empty()) { note("drlg: a road found no way"); continue; }
-            for (auto [cell_x, cell_y] : path) if (g2c.in(cell_x, cell_y)) g2c.op(cell_x, cell_y, 0x80, 0);
+            for (auto [cell_x, cell_y] : path) if (g2c.in(cell_x, cell_y)) g2c.op(cell_x, cell_y, 0x80, 0);   // FUN_0067c890
             // FUN_00681240: goal := C, start := B, the rest jittered, A
             // after B, D before C unless it's the plain hub.
             static constexpr std::array<int, 4> jitter_x = { 1, 0, -1, 0 }, jitter_y = { 0, 1, 0, -1 };
@@ -768,7 +774,7 @@ struct Gen {
         if (level.rect.level == level_ids::kColdPlains) {                                            // by the Blood Moor's exit
             int slot = 8;
             for (const auto& neighbour : level.neighbours) if (neighbour.rect.level == level_ids::kBloodMoor) slot = neighbour.slot;
-            const std::uint32_t bit = slot < 8 ? 1u << (slot + 4) : 0;
+            const std::uint32_t bit = slot < 8 ? 1u << (slot + 4) : 0;   // FUN_00673ff0
             for (int y = 0; y < cells_high; ++y)
                 for (int x = 0; x < cells_wide; ++x) {
                     if (!(g18.get(x, y) & bit) || !(g2c.get(x, y) & 0x400)) continue;
@@ -1013,13 +1019,14 @@ struct Gen {
     // corners (880 + row, FUN_00675600), a contact span's two openings
     // flagged 0x400 halfway along.
     void barricade_borders() {
+        // FUN_006755c0's pairs at 0x6f06f0, column 4 / 5 by FUN_0067dce0.
         const int base = tundra() ? 957 : 881;
         int vert_index = head;
         do {
             const auto& vert = verts[std::size_t(vert_index)];
             const auto& next = verts[std::size_t(vert.next)];
             const auto& after = verts[std::size_t(next.next)];
-            const int dx = sgn(next.x - vert.x), dy = sgn(next.y - vert.y), dx2 = sgn(after.x - next.x), dy2 = sgn(after.y - next.y);
+            const int dx = sgn(next.x - vert.x), dy = sgn(next.y - vert.y), dx2 = sgn(after.x - next.x), dy2 = sgn(after.y - next.y);   // FUN_0067d280
             const int kind = dx == -1 ? 0 : dy == -1 ? 1 : dx == 1 ? 2 : 3;
             int x = vert.x & ~1, y = vert.y & ~1;
             const int next_x = next.x & ~1, next_y = next.y & ~1;
@@ -1169,6 +1176,7 @@ struct Gen {
 // ---- a plain room's tiles (FUN_0067d2d0)
 using Room = PlainRoom;
 
+// FUN_006707a0: each LvlSub row of `type` whose bit is set in `mask`.
 inline void stamp_room(Room& room, const OutdoorData& data, const OutdoorLevel& level, d2d::rules::Rng& rng,
                        int type, int theme, std::uint32_t mask, std::vector<std::string>& notes) {
     if (type < 0 || theme < 0 || theme > 4) return;
