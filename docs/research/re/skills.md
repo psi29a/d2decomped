@@ -2325,11 +2325,25 @@ at row 10, two rows on (`Fight::press_open`, `inferno_client_start`).
     with no other at the wearer's own spot (FUN_005fdd60(wearer, skill,
     level, x, y, 1); x / y FUN_00648a00 / FUN_00648a10 of +0x2c)
     (0x5c04c8..0x5c0584).
+    Where they're raised: event 7 (domeleeattack) by FUN_0057d4f0 on the
+    striker once its stored record is found and FUN_00622c40 lets it reach,
+    hit or not, after FUN_0057c6c0 and before FUN_0057cee0 (0x57d60d), the
+    record's hit flags 0x20 (FUN_0057b7d0); FUN_0057d4f0's callers are the
+    melee dos. None of FUN_005c0c30's 16 calls passes event 8
+    (domissileattack), so in 1.14d a skill on attack goes with melee only.
+    Event 9 with a hit's record (FUN_0057c6c0 0x57c970) rolls only for one
+    with hit flag 0x20 (a weapon's, or a missile's weapon share); with no
+    record (FUN_005a6920) always. d2d: `Fight::item_event_skills` from
+    `Fight::hit` / `merc_strike` (195), `item_hit_events` (198, on
+    `Blow::striker_events`), `kill_events` (196, `Fight::KillRecord`);
+    `test_item_event_casts`.
   - **21** item_skillongethit (stat 201, FUN_005c05a0, damagedinmelee /
     damagedbymissile): the same skill, level and chance from the key; a hit
     record whose result flags (+4) have 4, and FUN_0045c3e0(wearer seed,
     100) under the chance; the wearer casts it on other, or at its own spot
     with no other, the last argument 0 (0x5c05f5..0x5c065a).
+    d2d: `Fight::struck_events` for the player (a merc's gear when it is
+    struck isn't asked).
   - The cast helpers, FUN_005fdca0 (ECX caster, EDX skill; level, target,
     flag) and FUN_005fdd60 (ECX caster, EDX skill; level, x, y, flag): 0 for
     no caster (or no target), when FUN_00554010 fails, or for a caster in

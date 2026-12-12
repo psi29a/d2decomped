@@ -2,8 +2,9 @@
 // test-links: game
 // A landed blow's striker's gear events (FUN_0057c6c0's event 5 / 6): item_freeze (stat 134, FUN_005bfc60)
 // freezes or chills the struck monster, item_howl (112, FUN_005bfa10) sends one that's no champion, unique or
-// superunique running under Terror (skill 77) for 0x14 frames (FUN_005ddd00). A miss does neither. Needs the
-// game data; SKIPs without it.
+// superunique running under Terror (skill 77) for 0x14 frames (FUN_005ddd00). A miss does neither, nor a blow
+// that raises no event 5 / 6 (Blow::striker_events: player_blow's, not a fan's side). Needs the game data; SKIPs
+// without it.
 
 #include <ai.hpp>
 #include <ai/units.hpp>
@@ -71,6 +72,7 @@ int main() try {
         return monster;
     };
     d2d::rules::Blow blow{ .hit = true };
+    blow.striker_events = true;                    // player_blow's
     blow.item_freeze = 100;                        // a chance held to 100: always
     blow.item_howl = 128;                          // out of 128: always
 
@@ -89,6 +91,11 @@ int main() try {
     miss.hit = false;
     fight.land(0, miss, true, now, fight.player_foe_id());
     assert(missed.curse.skill != 77 && missed.frozen_until <= now && missed.chill_until <= now);
+    auto quiet = blow;
+    quiet.striker_events = false;
+    auto& unraised = victim(d2d::rules::Boss::none);
+    fight.land(0, quiet, true, now, fight.player_foe_id());
+    assert(unraised.curse.skill != 77 && unraised.frozen_until <= now && unraised.chill_until <= now);
     std::puts("OK: item_freeze and item_howl on a landed blow (FUN_005bfc60, FUN_005bfa10)");
     return 0;
 } catch (const std::exception& error) {

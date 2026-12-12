@@ -1193,7 +1193,7 @@ auto Fight::land(std::size_t monster_index, const d2d::rules::Blow& blow, bool b
         // A pet's kill raises its event 9 on the pet, which wears no gear (KillRecord::none).
         if (blow_hurt(*game_data, target, blow, now_ms, !blow.no_get_hit)) {
             const bool by_pet = std::ranges::any_of(actor->pets, [&](const Pet& each) { return each.monster.id == striker; });
-            killed(monster_index, now_ms, true, by_pet ? KillRecord::none : KillRecord::other);
+            killed(monster_index, now_ms, true, by_pet ? KillRecord::none : blow.weapon ? KillRecord::weapon : KillRecord::other);
             return true;
         }
         // Knockback (result flag 8): a monster with GH and KB modes
@@ -1548,6 +1548,10 @@ auto Fight::hit(std::uint32_t now_ms, float reach ) -> void {
         const auto target_view = target_of(target);
         const auto frozen = freeze_on(target, target_view, blow, made.freeze_len);
         if (land(target, blow, true, now_ms, player_foe_id())) player_thorns(target, blow);
+        // Event 7 (domeleeattack, FUN_0057d4f0 0x57d60d) on the striker, hit or not, with the swing's record (hit flag
+        // 0x20): its skill on attack (195, FUN_005c0470).
+        // ponytail: game.exe raises it before FUN_0057cee0 takes the life; land has taken it here.
+        item_event_skills(d2d::rules::kStatSkillOnAttack, false, int(target), true, true, now_ms);
         stand(target, frozen, now_ms);
         if (blow.hit && charging) charge(*skill, now_ms);
         if (blow.hit && finishing) release(target, now_ms);
@@ -2266,7 +2270,8 @@ auto Fight::player_modes(bool held, std::uint32_t now_ms, float elapsed) -> bool
         return false;
     }
 
-// Its striker's gear item_freeze (stat 134, FUN_005bfc60) and item_howl (112, FUN_005bfa10), domeleedamage /
+// Its striker's gear item_freeze (stat 134, FUN_005bfc60), item_howl (112, FUN_005bfa10) and skill on hit (198,
+// FUN_005c0470: item_event_skills, the record's hit flag 0x20 always there for these events), domeleedamage /
 // domissiledamage as FUN_0057c6c0 raises them on a landed hit (Blow::missile: event 6), rolled on the wearer's
 // seed: the player's or the merc's (a pet's fighter has neither stat). The freeze: rules::item_freeze_length off the
 // two levels (stat 12), a record of that freeze alone through FUN_0057c6c0 (frozen_armor_freeze, the wearer's cold
@@ -2276,11 +2281,18 @@ auto Fight::player_modes(bool held, std::uint32_t now_ms, float elapsed) -> bool
 // ponytail: the order of these among the wearer's other event 5 / 6 hooks (crushing blow, open wounds: rolled in
 // player_blow) wasn't traced.
 auto Fight::item_hit_events(std::size_t monster_index, const d2d::rules::Blow& blow, int striker, std::uint32_t now_ms) -> void {
-        constexpr int kHowlFrames = 0x14;
-        if (blow.item_freeze <= 0 && blow.item_howl <= 0) return;
+        if (!blow.striker_events) return;
         const bool by_merc = striker == merc_foe_id();
         if (!by_merc && striker != player_foe_id()) return;
         if (by_merc && !actor->merc) return;
+        item_freeze_howl(monster_index, blow, by_merc, now_ms);
+        item_event_skills(d2d::rules::kStatSkillOnHit, by_merc, int(monster_index), true, true, now_ms);
+    }
+
+auto Fight::item_freeze_howl(std::size_t monster_index, const d2d::rules::Blow& blow, bool by_merc, std::uint32_t now_ms) -> void {
+        constexpr int kHowlFrames = 0x14;
+        if (blow.item_freeze <= 0 && blow.item_howl <= 0) return;
+        const int striker = by_merc ? merc_foe_id() : player_foe_id();
         auto& target = monsters[monster_index];
         auto& seed = striker_seed(striker);
         const int wearer_level = by_merc ? actor->merc_st.level : int(actor->character.stats.get(d2d::d2s::kLevel));

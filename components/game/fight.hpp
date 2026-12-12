@@ -1074,10 +1074,15 @@ struct Fight {
     struct ItemCast { int skill = 0, level = 0, target = -1; bool merc = false, item_flag = false; };
     // Whether it went out: no mana, no delay, no animation.
     bool item_cast(const ItemCast& cast, std::uint32_t now_ms);
-    // A landed blow's striker's gear events: freeze target and the monster fleeing (Blow::item_freeze / item_howl).
+    // The wearer's (the player's, or the merc's) skills of event stat `stat` (195 on attack, 196 on kill, 198 on
+    // hit), each rolled and cast at monster `other`; `record` / `record_flag_20` as rules::event_cast takes them.
+    void item_event_skills(int stat, bool merc, int other, bool record, bool record_flag_20, std::uint32_t now_ms);
+    // A landed blow's striker's gear events (Blow::striker_events): freeze target and the monster fleeing
+    // (Blow::item_freeze / item_howl), its skills on hit.
     void item_hit_events(std::size_t monster_index, const d2d::rules::Blow& blow, int striker, std::uint32_t now_ms);
+    void item_freeze_howl(std::size_t monster_index, const d2d::rules::Blow& blow, bool by_merc, std::uint32_t now_ms);
     // The killer's other kill events (9): its gear's mana after kill and heal after demon kill.
-    void kill_events(const Monster& monster, std::uint32_t now_ms);
+    void kill_events(const Monster& monster, KillRecord record, std::uint32_t now_ms);
     void reanimate_rise(std::uint32_t now_ms, const Crowd& crowd);
     // The player moved from `from` to (x, y) on `destination` (a warp, a portal, a waypoint): each pet by
     // its PetType (rules::relocated_pet); those that come along cross as pets_cross.

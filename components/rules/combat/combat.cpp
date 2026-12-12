@@ -1190,6 +1190,8 @@ Blow player_blow(const Fighter& attacker, const Target& struck, int clvl, Rng& r
     const bool moves_all = swing.function.func == int(MissileDamageFunction::kMoveAll) && swing.function.pct > 0 && swing.function.type >= 0;
     const Target target = bypassed(struck, moves_all ? 0 : fighter.bypass);   // FUN_005a91c0 clears the record's 0x700 flags
     Blow blow{ .hit_class = fighter.hit_class | swing.hit_class };
+    blow.weapon = true;                          // a weapon record: hit flag 0x20 (FUN_0057b7d0; a missile's weapon share, 0x5ad893)
+    blow.striker_events = fighter.hit_events;
     // A player struck (player_target): its defense with stat 33 / 32, a swing at it running unrolled (FUN_0057ec10).
     const bool player = target.unit_type == 0;
     Target aimed = target;

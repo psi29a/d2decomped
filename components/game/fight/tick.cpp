@@ -1125,6 +1125,15 @@ auto Fight::struck_events(const d2d::rules::StruckBlow& blow, std::uint32_t now_
             values[d2d::d2s::kMana] = *mana;
             d2d::rules::add_one_shot(actor->one_shots, kStealMana, now_ms);
         }
+        // Skill when struck (stat 201, FUN_005c05a0): the record's result flag 4 (StruckBlow::landed), a roll on the
+        // wearer's seed (FUN_0045c3e0), cast by the player on its striker, or at its own spot with none, flag 0.
+        // ponytail: a struck merc's gear isn't asked.
+        const int other = blow.striker >= 0 ? monster_index(blow.striker) : -1;
+        for (const auto& event_skill : d2d::rules::event_skills(gear_props(*game_data, actor->character.items), d2d::rules::kStatSkillOnGetHit)) {
+            const auto* row = game_data->skills.get(event_skill.skill);
+            if (d2d::rules::get_hit_cast(event_skill.chance, blow.landed, other >= 0, row != nullptr, actor->seed).cast)
+                static_cast<void>(item_cast({ .skill = event_skill.skill, .level = event_skill.level, .target = other }, now_ms));   // a refused cast is no cast
+        }
     }
 
 // Thorns' percent (FUN_005d10c0, rules::thorns_back_fine) on what the absorbs and the reduction left of a melee

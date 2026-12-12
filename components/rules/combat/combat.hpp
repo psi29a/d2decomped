@@ -76,6 +76,7 @@ struct Fighter {
     int crushing = 0, deadly = 0, critical = 0, open_wounds = 0;   // chances, %
     int item_slow = 0;                    // item_slow (stat 150): gear's event 19 (FUN_005c0310) slows the unit a landed hit strikes
     int item_freeze = 0, item_howl = 0;   // item_freeze (134, event 14 FUN_005bfc60), item_howl (112, event 8 FUN_005bfa10): gear's on a landed hit
+    bool hit_events = true;               // its blows raise its event 5 / 6 (a fan's side missile's don't: missile_owner_event_fighter)
     int mastery_crit = 0;                           // stat 344, the weapon's mastery (FUN_00645830)
     int bypass = 0;                                 // the record's 0x100 / 0x200 / 0x400: skill_bypass_undead / _demons / _beasts (103, 104, 106; Sanctuary's)
     int weapon_block = 0;                           // stat 348, two claws only (FUN_0057dca0)
@@ -433,6 +434,8 @@ struct Blow {
     int slow = 0;                        // the striker's item_slow when it landed (gear's event 19, FUN_005c0310): Fight::land slows the target
     int item_freeze = 0, item_howl = 0;  // the striker's item_freeze / item_howl when it landed (Fighter's): Fight::land rolls them
     bool missile = false;                // a missile's record: its striker's events are 6 (domissiledamage), not 5
+    bool weapon = false;                 // hit flag 0x20: a weapon's record (player_blow), what a kill's skill on kill asks
+    bool striker_events = false;         // its striker's event 5 / 6 runs on it (FUN_0057c6c0): a weapon's, not a fan's side
     int damage = 0, poison = 0, poison_ticks = 0, chill_ticks = 0;
     int life = 0, mana = 0;              // leeched life and mana in 256ths (FUN_0057c420), what the attacker gains
     int phys = 0;                        // the physical rolled, before resistance (Dragon Tail's fire is a share of it)

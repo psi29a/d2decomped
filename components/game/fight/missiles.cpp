@@ -112,6 +112,7 @@ auto missile_owner_event_fighter(d2d::rules::Fighter fighter, int event_tag) -> 
         fighter.open_wounds = 0;
         fighter.item_slow = 0;
         fighter.item_freeze = fighter.item_howl = 0;
+        fighter.hit_events = false;                      // and its skill on hit
         fighter.knockback = false;
         return fighter;
     }
