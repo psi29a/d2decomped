@@ -47,5 +47,5 @@ records the five arguments (the pool value, the table name string, the parsed
 the record size) and returns a sentinel. The checks compare the event against
 the transcribed model plus two memory reads after the call — DAT_0096d478 holds
 the sentinel, DAT_0096d47c still holds the planted value (CompileTxt writes the
-row count in real life; this wrapper itself leaves that address to it). Nine
-planted deviations are caught by --mutation-check.
+row count in real life; this wrapper itself leaves that address to it).
+`--mutation-check` reports the planted deviations it catches.
