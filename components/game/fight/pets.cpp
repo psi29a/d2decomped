@@ -508,7 +508,16 @@ auto Fight::pets_turn(std::uint32_t now_ms, float elapsed, const Crowd& crowd, b
                 set_mode(*game_data, pet.monster, "DT", now_ms);
             }
         prison_falls(actor->pets, *game_data, now_ms);
-        std::erase_if(actor->pets, [&](const Pet& pet) { return !pet.monster.alive() && pet.monster.mode == "DT" && now_ms >= pet.monster.mode_until && !blast_due(pet.monster); });
+        // FUN_0057d9b0 rolls to-hit on whatever unit pointer it's given, dead or not (no mode
+        // test): a pet's corpse keeps its own seed in game.exe past this point, so an in-flight
+        // missile it owns must keep one too, once the pet itself is about to go (missile_flight.hpp
+        // "an owner d2d has dropped").
+        std::erase_if(actor->pets, [&](const Pet& pet) {
+            if (pet.monster.alive() || pet.monster.mode != "DT" || now_ms < pet.monster.mode_until || blast_due(pet.monster)) return false;
+            for (auto& missile : missiles)
+                if (missile.owner == pet.monster.id && !missile.owner_unit_seed) missile.owner_unit_seed = std::make_shared<d2d::rules::Rng>(pet.monster.seed);
+            return true;
+        });
         for (const auto& made : std::exchange(actor->pet_summons, {}))            // a Shadow's traps and Blade Sentinel from last turn
             if (const auto* skill = game_data->skills.get(made.skill)) {
                 if (skill->srvdofunc == ServerDoFunction::kBladeSentinel) blade_sentinel(*skill, made.level, made.from_x, made.from_y, made.x, made.y, made.caster_level, now_ms);
