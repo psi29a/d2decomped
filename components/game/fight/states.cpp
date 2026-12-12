@@ -13,6 +13,7 @@
 
 #include <combat.hpp>
 #include <d2s_items.hpp>
+#include <missile_hits.hpp>
 #include <missiles.hpp>
 #include <monsters.hpp>
 #include <pets.hpp>
@@ -276,7 +277,22 @@ auto Fight::absorb(Foe& foe, std::uint32_t now_ms) -> int {
             const std::int64_t loose = fine - blows_fine();
             // FUN_0057c6c0 runs a record whole before the next (FUN_0057d4f0): its shield, then its mana drain
             // (FUN_0057aa60, under one point left is none), so the next record's shield has that much less.
+            // Baal's inferno (hit 55, FUN_005acb60) writes its drain before FUN_005adf10 rolls its record, on the mana
+            // the earlier records left; with none left it returns 1 and rolls none (ponytail: the missile already
+            // flew on here, by the frame's running mana). The pass takes the frame's drain: hurt_side's is then 0.
+            foe.mana_drop = 0;
             for (auto& blow : foe.blows) {
+                if (blow.inferno_pct > 0) {
+                    const auto left = d2d::rules::inferno_mana(true, int(shield.mana), blow.inferno_pct);
+                    if (!left) {
+                        const int striker = blow.striker;
+                        blow = {};
+                        blow.landed = false;
+                        blow.striker = striker;
+                        continue;
+                    }
+                    shield.mana = *left;
+                }
                 d2d::rules::energy_shield_blows(std::span(&blow, 1), shield);
                 if (blow.mana_drain_fine <= 0) continue;
                 blow.mana_found = shield.mana;

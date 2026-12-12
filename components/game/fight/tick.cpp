@@ -1292,10 +1292,11 @@ auto Fight::hurt_side(std::span<Foe> side, std::uint32_t now_ms) -> void {
             }
         if (foe.blocked && actor->pmode < 0) set_pmode(kModeBL, now_ms);   // a block plays out (FBR)
         for (int landed = 0; landed < foe.hits; ++landed) wear_armor(now_ms);
-        // Baal's inferno (hit 55, FUN_005acb60) writes the mana less its drain itself (FUN_00627260), with no floor,
-        // before FUN_005adf10 rolls its damage (FUN_005a89a0): Energy Shield's absorb finds what it left.
-        if (foe.mana_drop > 0) actor->character.stats.values[d2d::d2s::kMana] -= foe.mana_drop;
         foe.damage = absorb(foe, now_ms);                   // leaves foe.frac what the absorbs left of the 256ths
+        // Baal's inferno (hit 55, FUN_005acb60) writes the mana less its drain itself (FUN_00627260), with no floor,
+        // before FUN_005adf10 rolls its damage (FUN_005a89a0): under Energy Shield the absorb took each record's drain
+        // before its charge and left none here; with no shield the order doesn't matter.
+        if (foe.mana_drop > 0) actor->character.stats.values[d2d::d2s::kMana] -= foe.mana_drop;
         frozen_armor_events(foe, now_ms);                    // after the absorbs, as FUN_0057dbf0 runs 0xb first (0x57dc43)
         // FUN_0057c6c0 takes the records one at a time (FUN_0057d4f0, 0x57d5c7): a record's strike events
         // (0x57c7cc..0x57c7f3: Iron Maiden's domeleedamage, Thorns'), then its striker's heal (FUN_0057c420, 0x57c826),

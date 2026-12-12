@@ -3,8 +3,10 @@
 // Hits 31 and 55 of a monster's missile against the REAL Fight, on synthetic rows (no game data):
 // - hit 31 (firehead, FUN_005abd70) heals the shooter FUN_00552fd0 finds: a wild Vampire, or a revived one
 //   (a player's pet), up to its max; a dead one is left (Fight::leech_shooter).
-// - hit 55 (baal inferno, FUN_005acb60) writes the mana before FUN_005adf10 rolls its record (FUN_005a89a0), so
-//   Energy Shield's absorb pays from what the drain left (Fight::hurt_side). With no shield the drain comes off as taken.
+// - hit 55 (baal inferno, FUN_005acb60) writes the mana before FUN_005adf10 rolls its record (FUN_005a89a0), and
+//   FUN_0057c6c0 runs a record whole before the next: under Energy Shield each record's drain comes off the mana the
+//   earlier records' charges left, then its own charge (Fight::absorb, through Fight::hurt_side). A record that finds
+//   no mana deals nothing (it returns 1). With no shield the frame's drain comes off as it was taken.
 
 #include <ai/units.hpp>
 #include <combat.hpp>
@@ -89,6 +91,7 @@ int main() try {
             rules::Rng rng(12345);
             foe.take(rules::monster_blow(foe.fighter, 1, rules::Motion::running, attacker, false, rng, false, true, true));
             if (pct == 0) continue;
+            foe.blows.back().inferno_pct = pct;
             const auto left = rules::inferno_mana(true, running, pct);
             assert(left);
             foe.mana_drop += running - *left;
@@ -112,12 +115,22 @@ int main() try {
         assert(drained == plain);
         assert(drained.second == 0 && drained.first == (200 - 50) << 8);
     }
+    // Two in one frame: 100 -> 50 by the first drain, its 50 charged -> 0; the second finds none and deals nothing.
+    {
+        const auto [lost, mana] = run(100 << 8, true, { { 50, 50 }, { 50, 50 } });
+        assert(lost == 0 && mana == 0);
+    }
+    // Two in one frame, the second finding some: 100 -> 50, 30 charged -> 20; 20 -> 10, 10 of its 30 charged, 20 through.
+    {
+        const auto [lost, mana] = run(100 << 8, true, { { 30, 50 }, { 30, 50 } });
+        assert(lost == 20 << 8 && mana == 0);
+    }
     // No shield: the drains as the flight took them (50, then 25), the blows whole.
     {
         const auto [lost, mana] = run(100 << 8, false, { { 30, 50 }, { 30, 50 } });
         assert(lost == 60 << 8 && mana == 25 << 8);
     }
-    std::puts("OK: hit 31 heals a revived shooter; hit 55's drain comes off before Energy Shield (FUN_005abd70, FUN_005acb60)");
+    std::puts("OK: hit 31 heals a revived shooter; hit 55's drains come off record by record before Energy Shield (FUN_005abd70, FUN_005acb60)");
     return 0;
 } catch (const std::exception& error) {
     std::fprintf(stderr, "test_inferno_leech_fight: %s\n", error.what());

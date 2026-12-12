@@ -549,7 +549,10 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
             auto& owner_rng = owner_unit ? *owner_unit : rng;
             const auto taken = d2d::rules::monster_blow(foe.fighter, foe.level, foe.motion(), missile.src, true, owner_rng, true, false, false, foe.seed,
                                                         missile.seed ? &*missile.seed : nullptr);
+            const std::size_t records = foe.blows.size();
             foe.take(taken, missile.owner);
+            // Hit 55's drain goes with its record: Energy Shield charges the frame's records in order (Fight::absorb).
+            if (hit_func == 55 && !foe.monster && !foe.pet && foe.blows.size() > records) foe.blows.back().inferno_pct = missile.info->hit_par1;
             if (taken.hit && missile.owner >= 0) foe.shot_by.push_back(missile.owner);
             if (taken.hit && missile.info) foe.struck_by(missile.info->hit_class);
             if (missile.info && missile.info->hit_func == 19 && missile.skill >= 0) foe.marked = { missile.skill, missile.level };   // FUN_005ab110

@@ -267,6 +267,7 @@ struct StruckBlow {
     // The target's mana (256ths) its mana drain found, once an Energy Shield charged this record and the earlier
     // ones had their drains: the drain is then already taken. -1: not taken yet, the frame's running mana stands.
     std::int64_t mana_found = -1;
+    int inferno_pct = 0;                 // hit 55's sHitPar1 on a player (FUN_005acb60): its drain comes before this record's shield
 };
 inline int part_fine(const StruckBlow::Part& part) { return part.fine != StruckBlow::kNoFine ? part.fine : part.dealt * 256; }
 // The record's absorbed total (+0x48) in 256ths: the sum over the four fields of what FUN_0057bf10 took, signed (a field under 0 gives a negative share).
