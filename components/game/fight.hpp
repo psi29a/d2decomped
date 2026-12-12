@@ -1212,6 +1212,8 @@ struct Fight {
     // One record's strike events on its striker: Iron Maiden's record back, then Thorns'.
     void iron_maiden_back(const d2d::rules::StruckBlow& blow, std::uint32_t now_ms);
     void thorns_back(const d2d::rules::StruckBlow& blow, std::uint32_t now_ms);
+    // The struck player's own event 1 / 2 on one record: its gear's damage to mana.
+    void struck_events(const d2d::rules::StruckBlow& blow, std::uint32_t now_ms);
     // A monster's record on the player with a life or mana drain heals its striker (FUN_0057c420).
     void drain_heal(const d2d::rules::StruckBlow& blow, DrainPreview& preview);
     // The same on a merc or a pet, which keep no mana or stamina: the life drain of the physical, at most `target_life`.

@@ -262,6 +262,7 @@ struct StruckBlow {
     // Result flag 4: FUN_0057cee0 tests the get-hit only with it. A burner's record (pSrvDoFunc 5) has 1 alone:
     // FUN_005ad730 sets 4 for a row with GetHit (Missiles.txt +4 bit 0x40, FUN_00661b20), and the flames have none.
     bool landed = true;
+    bool struck_event = true;            // the struck unit's event 1 / 2 runs on it (Taken::struck_event)
     int striker = -1;                    // the Monster::id it came from, -1 none: the killer when it takes the life under a point
     int life_drain_fine = 0, mana_drain_fine = 0, stamina_drain_fine = 0;   // a monster's drains (Taken's; Mana Burn's in the mana), 256ths
     // The target's mana (256ths) its mana drain found, once an Energy Shield charged this record and the earlier
@@ -669,6 +670,9 @@ struct Taken { bool hit = false, blocked = false, dodged = false; int damage = 0
              int crush_fine = 0;      // a player's Crushing Blow in 256ths: FUN_005bffc0 takes the life itself, no part of `damage` or the record
              // A monster's El drains (record +0x38 life, +0x3c mana, +0x40 stamina; 256ths, the life drain also in `damage`) and its stun (+0x44, frames).
              int life_drain_fine = 0, mana_drain_fine = 0, stamina_drain_fine = 0, stun_ticks = 0;
+             // The struck unit's event 1 / 2 runs on it (FUN_0057c6c0 0x57c7a5..0x57c7f3): a melee record that landed; a
+             // missile's only with hit flag 0x20 (MissileInfo::weapon_share); an area blast's: not traced, none.
+             bool struck_event = true;
              std::optional<int> sum; };   // element_fine: each field after the reduction in 256ths, under 0 kept; sum: the record total before the clamp; `damage` / `frac` are it clamped   // by element type: the rolls before the resistance and what they dealt after it (whole points)
 enum class Motion : std::uint8_t { standing, walking, running };
 // The defender's rolls on a monster's blow (FUN_0057dfb0 / FUN_0057dd60, on `defence`, its seed):

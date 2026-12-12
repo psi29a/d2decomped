@@ -19,6 +19,7 @@
 #include <combat.hpp>
 #include <d2s.hpp>
 #include <d2s_items.hpp>
+#include <item_events.hpp>
 #include <item_price.hpp>
 #include <level_ids.hpp>
 #include <melee_reach.hpp>
@@ -42,6 +43,7 @@
 #include <format>
 #include <functional>
 #include <iterator>
+#include <limits>
 #include <map>
 #include <optional>
 #include <span>
@@ -1108,6 +1110,22 @@ auto Fight::iron_maiden_back(const d2d::rules::StruckBlow& blow, std::uint32_t n
         }
     }
 
+// The struck player's own event 1 / 2 (FUN_0057c6c0 0x57c7ed..0x57c7f3, after its striker's 5 / 6, before the
+// striker's heal at 0x57c826), for a record that raises it (StruckBlow::struck_event). item_damagetomana (stat
+// 114, FUN_005bfbb0): a player wearer, the record total (+0x4c) above 0, mana under the most: mana + MulDiv(total,
+// value, 100) (rules::mana_from_damage), overlay 0x98 (stealmana).
+auto Fight::struck_events(const d2d::rules::StruckBlow& blow, std::uint32_t now_ms) -> void {
+        constexpr int kStealMana = 0x98;
+        if (!blow.struck_event) return;
+        auto& values = actor->character.stats.values;
+        const auto clamped = [](std::int64_t value) { return int(std::clamp<std::int64_t>(value, std::numeric_limits<int>::min(), std::numeric_limits<int>::max())); };
+        if (const auto mana = d2d::rules::mana_from_damage(clamped(values[d2d::d2s::kMana]), clamped(values[d2d::d2s::kMaxMana]), clamped(d2d::rules::blow_total(blow)),
+                                                          int(actor->psum[d2d::rules::kStatDamageToMana]))) {
+            values[d2d::d2s::kMana] = *mana;
+            d2d::rules::add_one_shot(actor->one_shots, kStealMana, now_ms);
+        }
+    }
+
 // Thorns' percent (FUN_005d10c0, rules::thorns_back_fine) on what the absorbs and the reduction left of a melee
 // blow's physical (+8, any sign), resisted on its striker (FUN_0057c1e0, res[0]): a record of 0x4021, no get-hit roll.
 auto Fight::thorns_back(const d2d::rules::StruckBlow& blow, std::uint32_t now_ms) -> void {
@@ -1314,6 +1332,7 @@ auto Fight::hurt_side(std::span<Foe> side, std::uint32_t now_ms) -> void {
         for (const auto& blow : foe.blows) {
             iron_maiden_back(blow, now_ms);
             thorns_back(blow, now_ms);
+            struck_events(blow, now_ms);
             drain_heal(blow, preview);
         }
         // Mana Burn and the El drains (FUN_0057aa60 / FUN_0057aaa0: under one point left is none).

@@ -2257,6 +2257,19 @@ at row 10, two rows on (`Fight::press_open`, `inferno_client_start`).
     with mana (stat 8) under max (FUN_00625d60), mana becomes
     min(max, max(0, mana + FUN_00483360(hit +0x4c, value, 100))) and overlay
     0x98 (152, stealmana) plays on the wearer.
+    Where events 1 / 2 / 5 / 6 run: FUN_0057c6c0 (its second stack argument
+    1 for a missile) runs none for result flags with 0x20 or without 1
+    (0x57c7a5..0x57c7af); a melee record raises 5 on the striker then 1 on the
+    struck unit (0x57c7d8..0x57c7f3); a missile's only with hit flags 0x20
+    (0x57c7b7), 6 (not with 0x80, a fan's side) then 2. Hit flag 0x20 is
+    missile flag 1 (0x5ad893), which FUN_0064ac60 sets from the damage block's
+    flag 1, which FUN_0064b860 sets when the missile takes a weapon share:
+    SrcDamage (+0x12d) for a row with no Skill and no MissileSkill (+5 & 0x80,
+    bit 15: the loader's descriptor at 0x662619), else the skill's SrcDam
+    (+0x1a5) unless SrcDamage is 0xff. d2d: `MissileInfo::weapon_share`,
+    `StruckBlow::struck_event`, `Fight::struck_events` (`test_item_struck_events`).
+    ponytail: a MissileSkill monster missile's share (its firing skill's) and an
+    area blast's (FUN_0057e090 -> FUN_005ad730) are taken as none.
   - **14** item_freeze (stat 134, FUN_005bfc60, domeleedamage /
     domissiledamage): chance = 5 x (4 x max(0, value - 1) - other's level +
     10 + wearer's level), with 6 off the wearer's level and the whole / 3

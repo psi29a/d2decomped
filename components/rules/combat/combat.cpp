@@ -1614,6 +1614,7 @@ Taken monster_blow(const Fighter& defender, int dlvl, Motion motion, const MonSt
 Taken blast_damage(const Fighter& defender, int phys_fine, int elem_type, int elem_fine, int chill_frames, bool prime_evil) {
     Taken taken;
     taken.hit = true;
+    taken.struck_event = false;            // an area's record (FUN_0057e090 -> FUN_005ad730): its blast missile's share wasn't traced
     const int pair_pct = prime_evil ? defender.prime_evil_pct : 100;
     const auto pair_scaled = [&](int fine) { return pair_pct != 100 && fine > 0 ? mul_div(fine, pair_pct, 100) : fine; };
     taken.raw = pair_scaled(phys_fine);
