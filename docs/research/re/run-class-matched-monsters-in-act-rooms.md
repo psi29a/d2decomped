@@ -1,6 +1,6 @@
 # Run a buffered AI action on the class-matched monsters of one act's rooms
 
-`FUN_00573c00` (region 0x573c00..0x573cb0, 176 bytes) takes the game in ECX, a monster class id in EDX and two more
+`FUN_00573c00` (region 0x573c00..0x573caf, 176 bytes) takes the game in ECX, a monster class id in EDX and two more
 dwords on the stack (`ret 8`): a second class id at `[ebp+8]` and a level id at `[ebp+0xc]`. It answers nothing. It
 turns that level id into an act index, walks the five per-act pointers at `game+0xbc`, and for each room of the acts
 whose rooms carry the level id runs one buffered AI action on each monster whose class matches either given id.
