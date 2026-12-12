@@ -83,7 +83,8 @@ void check_drink() {
     d2d::rules::Tables tables;
     tables.potions["hp1"] = { .life = 30, .ticks = 192 };
     std::vector<Item> items{ in_belt("hp1", 0), in_belt("hp1", 8) };
-    assert(d2d::rules::drink_belt(tables, items, 0) == "hp1");
+    const std::string drunk = d2d::rules::drink_belt(tables, items, 0);
+    assert(drunk == "hp1");
     assert(items.size() == 1 && items[0].column == 0);
 }
 
