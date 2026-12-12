@@ -602,6 +602,18 @@ and frees the state itself. All frees use the pool at game +0x1c. The state
 pointer in the game is not cleared here. `tools/emu/quest_destroy.py` checks
 24 acyclic synthetic cases, with allocator and buffer free hooked.
 
+`FUN_005424f0` (named `quest_panel_build`) takes a quest record in EDX and the
+game in ECX and builds the panel listing for one quest page. It reads the room
+table global at [0x744304], walks the record's node chain (next +0xc), and for
+each node reads the word flags at node +0x18 and +0x14 to choose a branch. The
+low-byte bits select a panel builder (panel_b, panel_a, else panel_c); the
++0x100 bit routes to a room drop with a room link, and the +0x400 bit with a
+negative low byte marks the entry done. Each visited node is freed through the
+record pool when the +0x24 word bit is set. The internal-error trap reached on
+malformed flags is left off the working path. `tools/emu/quest_panel_build.py`
+checks 10 fixed cases plus randomized chains against stock with the panel
+builders, room helpers and node free hooked.
+
 `tools/emu/quest_frontier.py` checks these nine functions on synthetic records
 against stock 1.14d (216 cases, nine deliberate model defects caught). The
 quest lookup `FUN_00543640` is hooked: its arguments are checked, but its
