@@ -114,7 +114,8 @@ def model(cfg, claim=None):
     sets = [(p, 0x15, shifted_add(cfg["v15"], cfg["x17"]), 0),
             (p, 0x16, shifted_add(cfg["v16"], cfg["x18"]), 0)]
     if claim == "no_clamp":
-        raw = lambda b, d: s32((b + ((d << 8) & M32) - 0x100) & M32) & M32
+        def raw(b, d):
+            return s32((b + ((d << 8) & M32) - 0x100) & M32) & M32
         sets = [(p, 0x15, raw(cfg["v15"], cfg["x17"]), 0), (p, 0x16, raw(cfg["v16"], cfg["x18"]), 0)]
     if claim == "secondary_ids_swapped":
         gets[2], gets[3] = (cfg["x"], 0x18, 0), (cfg["x"], 0x17, 0)
