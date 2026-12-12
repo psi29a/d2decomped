@@ -1871,6 +1871,7 @@ address	name	evidence
 00544470	quest_data_value	game +0x10f4 data's +8 or 0; asserts 0x7b3 on a null game; verified quest_small.py
 00544520	quest_send_flags	asserts 0x7dd when data +8 is 0, else sends 0x29 plus the 0x60 flag bytes of data +0xc (FUN_0065c560); verified quest_packets.py
 005447a0	quest_object_class_dispatch	classes 0xc9 and 0x14b within Objects table bounds dispatch to their quest handlers
+005449e0	quest_object_event_dispatch	Object-event dispatcher: code = [event+4] (-1 when the event is null); head call unit_roomtype(event), then a compare chain / (0xbd,0x170) compares / byte-mapped jump table over 0x173..0x1dc; most arms walk the +0x10f4 header's list (type word at +0, next at +0xf4) and call one helper on a type match; the 0x83 arm may add FUN_00624690(event,2) then dispatches on the level id (0x4c / 0x6c). Quest code reaches it through event tables. Verified object_event_dispatch.py
 00544f60	quest_add_states	EAX unit, EDI count: adds each state word to the class's player-data list (+0x60); verified quest_packets.py; the ids are NPC-intro ids; name is a Redivivus candidate
 00544fa0	quest_add_kind_states	CL kind 0/1/2/4 adds the 6/11/7/7 state words of 0x7318b0/c8/f4/910 (3 and above 4 nothing); verified quest_packets.py; the ids are NPC-intro ids; name is a Redivivus candidate
 00545090	quest_collect_states	EAX out, stack ctx/words/count: -1 fills six dwords, stores the low word of each state FUN_00572470 accepts, returns any; verified quest_packets.py; the ids are NPC-intro ids; name is a Redivivus candidate
