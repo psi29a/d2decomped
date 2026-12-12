@@ -3,7 +3,7 @@
 `FUN_00499d10` sits at 0x499d10, 208 bytes long and taking one stack argument (`ret 4`), a message record. It is a click
 handler for the belts: after two gates it asks whether the cursor sits on a belt slot, reads the cursor state twice, maps
 the point onto a belt box, and takes that box's item out with `FUN_00498a90`. Oracle:
-`tools/emu/belt_box_click_handled.py` (48-case sweep, eleven mutants caught).
+`tools/emu/belt_box_click_handled.py` (50-case sweep, eleven mutants caught).
 
 ```text
 0x499d13 CALL FUN_0044da30 / TEST EAX,EAX / JNE 0x499dd2   ; DAT_0x7a0620, the leave flag
