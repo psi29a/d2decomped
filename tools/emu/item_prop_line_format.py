@@ -436,6 +436,7 @@ def main():
         ]
         for name, mutation in mutants:
             case = make_case(rng, shape=SHAPE_FOR_MUTATION[mutation])   # structural forcing
+            check_case(rig, case)                # the witness must agree before the mutant runs
             try:
                 check_case(rig, case, mutation)
             except CaseFailure as err:
