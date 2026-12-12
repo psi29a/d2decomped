@@ -7,8 +7,9 @@ Runs game.exe 1.14d under the emulator, from tools/emu:
     D2_MPQ_DIR=<mpq dir> D2_PATCH_INSTALLER=<LODPatch_114d.exe> python el_rows.py game MONSTATS.txt > game.txt
     python el_rows.py check game.txt ../../tests/monster_el_rows_cases.inc     # every committed test row against this run
 
-`cases`, `compare` and `inc` take a d2d dump of monster_stats for the `cases` lines (`id slot difficulty type pct min max
-dur` per typed slot); no driver for it is committed. `check` needs none.
+`compare` and `inc` take a d2d dump of monster_stats, one line per typed El slot: `id difficulty level slot mode kind pct min max
+dur` (ten fields; `equal_rows` reads the same). `cases` takes game output and MonStats instead, and prints `id difficulty level
+hcIdx`. No driver for the dump is committed. `check` needs none.
 
 `game`: for each difficulty (a fresh booted game each), each MonStats row with an El row (El1..El3: Mode, Type, Pct, MinD, MaxD,
 Dur; types life mana stam stun, and fire ltng cold mag pois as a control) it spawns the real monster (FUN_00555230, class =
