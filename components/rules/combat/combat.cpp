@@ -1739,7 +1739,7 @@ int gain_exp(d2d::d2s::Stats& stats, std::int64_t exp, const std::vector<std::in
         ++gained;
         stats.values[kStatPts] += gains.stat_per_level;
         stats.values[kSkillPts] += 1;
-        for (auto [cur, max, per_level] : { std::tuple{ kLife, kMaxLife, gains.life_per_level },
+        for (const auto& [cur, max, per_level] : { std::tuple{ kLife, kMaxLife, gains.life_per_level },
                                     std::tuple{ kStamina, kMaxStamina, gains.stamina_per_level },
                                     std::tuple{ kMana, kMaxMana, gains.mana_per_level } }) {
             stats.values[std::size_t(max)] += std::int64_t(per_level) * 64;
