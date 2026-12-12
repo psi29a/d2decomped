@@ -5,6 +5,7 @@
 // that raises no struck event (a missile with no weapon share, MissileInfo::weapon_share: FUN_0064b860 ->
 // FUN_0064ac60 -> hit flag 0x20, 0x57c7b9). Needs the game data; SKIPs without it.
 
+#include <ai/units.hpp>
 #include <character.hpp>
 #include <character_store.hpp>
 #include <combat.hpp>
@@ -20,6 +21,7 @@
 #include <world.hpp>
 
 #include <algorithm>
+#include <array>
 #include <cassert>
 #include <cstdint>
 #include <cstdio>
@@ -85,6 +87,16 @@ int main() try {
     values[d2d::d2s::kMana] = max_mana - 1;
     fight.struck_events(melee, now);
     assert(values[d2d::d2s::kMana] == max_mana);
+
+    // Two 5-point records on 5 life: the first takes the life and raises its event; the player is then in death
+    // mode and FUN_0057c6c0 drops the second at FUN_005541b0, so it gives no mana.
+    values[d2d::d2s::kLife] = 5 << 8;
+    values[d2d::d2s::kMana] = 256;
+    std::array<Foe, 2> side{};
+    for (int record = 0; record < 2; ++record) side[0].blows.emplace_back().damage = 5;
+    side[0].damage = 10;
+    fight.hurt_side(side, now + 40);
+    assert(values[d2d::d2s::kMana] == 256 + 5 * 256 * 30 / 100);
     std::puts("OK: damage to mana on the struck player's event 1 / 2 (FUN_005bfbb0)");
     return 0;
 } catch (const std::exception& error) {

@@ -1337,12 +1337,14 @@ auto Fight::hurt_side(std::span<Foe> side, std::uint32_t now_ms) -> void {
         frozen_armor_events(foe, now_ms);                    // after the absorbs, as FUN_0057dbf0 runs 0xb first (0x57dc43)
         // FUN_0057c6c0 takes the records one at a time (FUN_0057d4f0, 0x57d5c7): a record's strike events
         // (0x57c7cc..0x57c7f3: Iron Maiden's domeleedamage, Thorns'), then its striker's heal (FUN_0057c420, 0x57c826),
-        // before the next record's.
+        // before the next record's. Once a record took the life, the player is in death mode and FUN_0057c6c0 returns
+        // at FUN_005541b0 (modes 0 / 0x11) for the rest: their own events (struck_events) raise nothing.
+        // ponytail: Iron Maiden's and Thorns' returns still answer the records after the lethal one.
         auto preview = drain_preview();
         for (const auto& blow : foe.blows) {
             iron_maiden_back(blow, now_ms);
             thorns_back(blow, now_ms);
-            struck_events(blow, now_ms);
+            if (!preview.over) struck_events(blow, now_ms);
             drain_heal(blow, preview);
         }
         // Mana Burn and the El drains (FUN_0057aa60 / FUN_0057aaa0: under one point left is none).
