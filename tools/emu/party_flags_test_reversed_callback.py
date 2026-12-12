@@ -11,7 +11,7 @@ Run: cd tools/emu && .venv/bin/python party_flags_test_reversed_callback.py --ex
 `FUN_00535b50` is 34 bytes. `DumpBytes 0x535b50 0x535b74 34` on 2026-12-10:
 
     00535b50: 55 8b ec 56 8b 75 08 8b ca 8b 56 04 6a 08 e8 9d 57 02 00 85 c0 74
-    00535b60: 06 c7 06 01 00 00 00 5e 5d c2 04 00 cc cc
+    00535b66: 06 c7 06 01 00 00 00 5e 5d c2 04 00 cc cc
 
     00535b50  PUSH EBP
     00535b51  MOV EBP,ESP
@@ -28,7 +28,8 @@ Run: cd tools/emu && .venv/bin/python party_flags_test_reversed_callback.py --ex
     00535b6e  POP EBP
     00535b6f  RET 0x4
 
-So a cdecl function of one stack word, a record, and the same callee as
+So a function of one stack word that its `RET 0x4` removes — the record is the
+callee's to pop — and the same callee as
 `FUN_00535af0` (`party_flags_test_callback`): `player_relation_flags_test`
 (party.md: `self ECX, other EDX, mask stack`, returning `node->flags & mask` or
 0; mask 8 is the hostile bit). The two callbacks differ in which side of the
