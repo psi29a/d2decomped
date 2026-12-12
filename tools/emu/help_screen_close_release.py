@@ -86,9 +86,11 @@ def want(held, x, y, mode, mutation=None):
     """Which calls run, what the held word ends up at and what the record holds."""
     low, high = box_x(mode, mutation)
     x_ok = (x > low) if mutation == "x_lower_strict" else (low <= x)
+    x_ok = x_ok and x <= high            # 0x49674d: the span past the edge is checked too
     top = -Y_SHIFT
     bottom = top + BOX_SPAN
     y_ok = (y < bottom) if mutation == "y_upper_strict" else (y <= bottom)
+    y_ok = y_ok and top <= y             # 0x496755
     on_button = x_ok and y_ok
 
     flag = SENTINEL if mutation == "handled_write_dropped" else 1
@@ -180,7 +182,8 @@ def main():
     points = [(0x2AD - 1, 0x18), (0x2AD, 0x18), (0x2CD, 0x38), (0x2CE, 0x39),
               (0x20D - 1, 0x18), (0x20D, 0x38), (0x22D, 0x18), (0x22E, 0x39)]
     sweep = [(held, x, y, mode) for held in (0, 1) for mode in (MODE_WIDE, 0) for x, y in points]
-    cases = sweep[:args.count]
+    # The sweep is fixed: every gate, boundary point and screen size runs at any --count.
+    cases = [sweep[i % len(sweep)] for i in range(max(args.count, len(sweep)))]
 
     for held, x, y, mode in cases:
         check_case(exe, held, x, y, mode)
