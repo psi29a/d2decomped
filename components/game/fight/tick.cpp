@@ -708,9 +708,13 @@ auto Fight::world(bool in_moor, std::uint32_t now_ms, float elapsed, const Crowd
                         const auto base = monster.target(*game_data).res, now = target_of(i, monster.align != 2).res;   // none on its side
                         for (std::size_t k = 0; k < 6; ++k) monster.res_cut[k] = std::min(monster.res_cut[k], now[k] - base[k]);
                     }
-                for (std::size_t k = 0; k < actor->pets.size(); ++k) {
-                    auto& pet = actor->pets[k];
-                    const auto& foe = foes[side.pets + k];
+                // Each pet foe's own pet, found by id: an item's summon since the foes were made (item_cast, from a
+                // kill in monster_dots or Blade Shield's hit in buff_tick) adds to or drops from the pets (CodeRabbit on #1068).
+                for (std::size_t slot = side.pets; slot < allies && foes[slot].pet; ++slot) {
+                    auto& foe = foes[slot];
+                    const auto owned = std::ranges::find(actor->pets, foe.id, [](const Pet& candidate) { return candidate.monster.id; });
+                    if (owned == actor->pets.end()) continue;
+                    auto& pet = *owned;
                     for (const auto& blow : foe.blows) {   // a record a blow, as the monsters'
                         unit_drain_heal(blow, pet.monster.alive() ? pet.monster.life_fine() : 0);
                         pet_hurt(pet, blow.damage, now_ms, blow.hit_class, blow.marked, blow.frac);
@@ -721,10 +725,10 @@ auto Fight::world(bool in_moor, std::uint32_t now_ms, float elapsed, const Crowd
                     clay_slows(pet, foe, now_ms);
                     if (const auto curse = monster_curse(foe.cursed, now_ms); curse.skill >= 0 && pet.monster.alive()) { pet.curse = curse; pet_buffs(pet); }
                     if (foe.flashed >= 0) d2d::rules::add_one_shot(pet.monster.one_shots, foe.flashed, now_ms);
-                    pet_blows_taken[side.pets + k] = foe.blows.size();
-                    pet_crushes_taken[side.pets + k] = foe.crushed.size();
-                    foes[side.pets + k].poison = foes[side.pets + k].poison_ticks = 0;   // taken: what's left after the missiles is theirs
-                    foes[side.pets + k].knocked_from.reset();
+                    pet_blows_taken[slot] = foe.blows.size();
+                    pet_crushes_taken[slot] = foe.crushed.size();
+                    foe.poison = foe.poison_ticks = 0;   // taken: what's left after the missiles is theirs
+                    foe.knocked_from.reset();
                 }
                 pets_turn(now_ms, elapsed, crowd, false);     // their regeneration after the missiles' blows, below
                 // pets_turn may drop pets (and shift the rest): each pet foe's seed back on its own pet, found by
