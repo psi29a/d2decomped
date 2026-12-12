@@ -1,6 +1,6 @@
 # Around the NPC speech box, drop the latched unit and install a no-pick rectangle
 
-`FUN_0049e810` (0x49e810..0x49e85a, 74 bytes) takes no argument and returns with a plain `ret`. It assembles one
+`FUN_0049e810` (0x49e810..0x49e859, 74 bytes) takes no argument and returns with a plain `ret`. It assembles one
 four-dword rectangle from three globals, installs it as the area the unit picker skips, and drops whatever the cursor
 currently had latched.
 
