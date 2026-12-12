@@ -97,7 +97,8 @@ int main(int argc, char** argv) try {
     // A monster with MonStats2 mGH and mKB (LAB_005a77d0's FUN_0046c140 bits 3 / 13) goes into
     // KB, drawn and timed by its GH COF (MonMode.txt's token; no monster has a KB one). It
     // slides a subtile a frame till the path's end or the mode's (LAB_005a8630 steps, then
-    // asks FUN_006217c0), so a KB of n frames moves min(n, 5) subtiles. One without mKB doesn't.
+    // asks FUN_006217c0), so a KB of n frames moves min(n, 3) subtiles: the path (FUN_0067a000)
+    // ends 5 / 2 + 1 subtiles on along the larger axis. One without mKB doesn't.
     d2d::rules::Rng rng{ 3 };
     const auto knock = [&](std::string_view type_id) -> Monster& {
         const auto type = data->monsters.by_id.find(std::string(type_id));
@@ -118,10 +119,10 @@ int main(int argc, char** argv) try {
         assert(length > 0);
         for (std::uint32_t frame = 1; frame * 40 < length; ++frame) {
             assert(knock_slide(monster, 1000 + frame * 40));
-            assert(close_to(std::hypot(monster.unit.x - from_x, monster.unit.y - from_y), std::min(0.2f * float(frame), 1.f)));
+            assert(close_to(std::hypot(monster.unit.x - from_x, monster.unit.y - from_y), std::min(0.2f * float(frame), 0.6f)));
         }
         assert(!knock_slide(monster, monster.mode_until));                // KB over where the slide got to
-        assert(close_to(std::hypot(monster.unit.x - from_x, monster.unit.y - from_y), std::min(0.2f * float(length) / 40, 1.f)));
+        assert(close_to(std::hypot(monster.unit.x - from_x, monster.unit.y - from_y), std::min(0.2f * float(length) / 40, 0.6f)));
     }
     const auto unknocked = std::ranges::find_if(data->monsters.types, [](const auto& type) { return type.can_get_hit && !type.can_knock_back; });
     assert(unknocked != data->monsters.types.end());

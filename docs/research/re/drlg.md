@@ -2547,3 +2547,20 @@ The rest weren't compared here.
 | `FUN_0067d7a0` | a plain room on a road (maze record +0x54 & 0x80), under `FUN_0066ba90` | the room check `open` (FUN_00552560), `components/game/objgroups.cpp` |
 | `FUN_0067dce0` | the barricade column: 5 for the Frozen Tundra (117), else 4 | `Gen::barricade_borders` |
 
+## Knockback (path type 8) against d2d
+
+The path table at 0x6eb6d8 (read by FUN_00649970) gives path type 8
+FUN_0067a000. A monster's knockback (LAB_005a77d0) sets path type 8
+(FUN_00648cf0), its length byte +0x90 to 5, or 10 for class 0x4e
+(FUN_00648e40), builds the path, and sets mode 0xd (FUN_00553570) whether
+the path moved or not. The end point is `dist / 2 + 1` subtiles along the
+larger axis of the attacker-to-target vector, then cut by FUN_00679720 at
+the last free subtile. d2d's `Fight::knock_back` pushed 1 tile (2 for 0x4e)
+along the Euclidean direction and skipped the knockback when that spot was
+blocked. It now uses `rules::knockback_point` and `rules::straight_line`.
+`tools/emu/knockback_point.py` checks the end point against game.exe
+(`tests/test_knockback_point.cpp`). The cut asks the level's collision
+only; game.exe's FUN_0064d910 also counts the units standing there.
+Path types 0 and 16 (FUN_0067ad00, with FUN_0067aaa0, FUN_0067a740,
+FUN_0067a690, FUN_0067a9f0 and FUN_0067a4a0) have no d2d counterpart and
+weren't compared here.

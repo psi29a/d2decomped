@@ -437,6 +437,48 @@ bool end_walk_back(int x, int y, int& to_x, int& to_y, bool player, Blocked&& bl
     return true;
 }
 
+// FUN_00679720: the straight line from subtile (x, y) to `end`, a
+// Bresenham whose short-axis step is tested only past a remainder. True
+// when the whole line is clear; else `end` is cut to the last free subtile.
+template <class Blocked>
+bool straight_line(int x, int y, std::pair<int, int>& end, Blocked&& blocked) {
+    using P = std::pair<int, int>;
+    auto sign = [](int value) { return value >= 0 ? 1 : -1; };
+    const int to_x = end.first, to_y = end.second;
+    const int dx = to_x - x, dy = to_y - y, long_x = std::abs(dx) + 1, long_y = std::abs(dy) + 1;
+    int at_x = x, at_y = y;
+    auto cut = [&](P last) { end = last; return false; };
+    if (long_y == long_x) {
+        for (;;) {
+            const P last{ at_x, at_y };
+            if (at_x == to_x) return true;
+            at_y += sign(dy); at_x += sign(dx);
+            if (blocked(at_x, at_y)) return cut(last);
+        }
+    }
+    const bool by_x = long_y < long_x;                            // the long axis
+    int& major = by_x ? at_x : at_y, & minor = by_x ? at_y : at_x;
+    const int major_end = by_x ? to_x : to_y, major_step = sign(by_x ? dx : dy), minor_step = sign(by_x ? dy : dx);
+    const int major_len = by_x ? long_x : long_y, minor_len = by_x ? long_y : long_x;
+    if (major == major_end) return true;
+    for (int err = minor_len;;) {
+        const P last{ at_x, at_y };
+        major += major_step;
+        if (blocked(at_x, at_y)) return cut(last);
+        if ((err += minor_len) >= major_len) {
+            minor += minor_step; err -= major_len;
+            if (err > 0 && blocked(at_x, at_y)) return cut(last);
+        }
+        if (major == major_end) return true;
+    }
+}
+
+// A knockback's end point before its straight line (path type 8,
+// FUN_0067a000): from the struck unit's subtile (x, y), away from the
+// attacker's (from_x, from_y). `dist` is the path's byte +0x90: 5, 10 for
+// class 0x4e.
+std::pair<int, int> knockback_point(int x, int y, int from_x, int from_y, int dist);
+
 // A move's path toward subtile (to_x, to_y), the toward pather of path
 // types 2 / 5 / 6 / 0xd (FUN_00679c80; a monster's walk and run are 0xd,
 // `steps` path +0x91: 5, FUN_005a63f0). The straight line (FUN_00679720, a
@@ -454,36 +496,8 @@ bool end_walk_back(int x, int y, int& to_x, int& to_y, bool player, Blocked&& bl
 template <class Blocked>
 std::vector<std::pair<int, int>> toward_path(int x, int y, int to_x, int to_y, int steps, int nearby, Blocked&& blocked) {
     using P = std::pair<int, int>;
-    auto sign = [](int value) { return value >= 0 ? 1 : -1; };
     P end{ to_x, to_y };
-    const bool clear = [&] {                                      // FUN_00679720: `end` cut to the last free subtile
-        const int dx = to_x - x, dy = to_y - y, long_x = std::abs(dx) + 1, long_y = std::abs(dy) + 1;
-        int at_x = x, at_y = y;
-        auto cut = [&](P last) { end = last; return false; };
-        if (long_y == long_x) {
-            for (;;) {
-                const P last{ at_x, at_y };
-                if (at_x == to_x) return true;
-                at_y += sign(dy); at_x += sign(dx);
-                if (blocked(at_x, at_y)) return cut(last);
-            }
-        }
-        const bool by_x = long_y < long_x;                        // the long axis
-        int& major = by_x ? at_x : at_y, & minor = by_x ? at_y : at_x;
-        const int major_end = by_x ? to_x : to_y, major_step = sign(by_x ? dx : dy), minor_step = sign(by_x ? dy : dx);
-        const int major_len = by_x ? long_x : long_y, minor_len = by_x ? long_y : long_x;
-        if (major == major_end) return true;
-        for (int err = minor_len;;) {
-            const P last{ at_x, at_y };
-            major += major_step;
-            if (blocked(at_x, at_y)) return cut(last);
-            if ((err += minor_len) >= major_len) {
-                minor += minor_step; err -= major_len;
-                if (err > 0 && blocked(at_x, at_y)) return cut(last);
-            }
-            if (major == major_end) return true;
-        }
-    }();
+    const bool clear = straight_line(x, y, end, blocked);
     if (clear || unit_distance(end.first - to_x, end.second - to_y, 1, 1) <= nearby) return { end };
     std::vector<P> points;
     P here{ x, y };
