@@ -2,8 +2,9 @@
 
 The object-event dispatcher the act-1 quest notes cite ("Object event N for
 class C → FUN_005449e0", quests-act1.md). It has no direct caller in the image;
-the quest code reaches it through its event tables. 20 internal calls, 19
-distinct helpers, no CRT or IAT reference on its path — a clean oracle target.
+the quest code reaches it through its event tables. 20 internal calls to 20
+distinct helpers (game-calls.tsv), no CRT or IAT reference on its path — a
+clean oracle target.
 
 ## Shape
 
@@ -11,8 +12,9 @@ distinct helpers, no CRT or IAT reference on its path — a clean oracle target.
 epilogue's `MOV ESP,EBP`; no stack argument and no meaningful return value.
 The code word is `[event+4]`, or -1 when the event pointer is null. The head
 call passes the event to unit_roomtype (0x620bb0, one stack argument) and keeps
-the answer in EBX; the null-event case still makes that call before falling
-through to the default exit.
+the answer in EBX. For a null event, unit_roomtype asserts (line 0x896) and
+exits through 0x681e09 without returning, so the null-event case does not reach
+the default exit; the oracle passes non-null events and stubs that helper.
 
 The context's object list sits behind a header: `[context+0x10f4]` points at a
 header whose first field holds the first entry (the same `+0x10f4` word
