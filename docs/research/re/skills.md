@@ -2229,8 +2229,9 @@ at row 10, two rows on (`Fight::press_open`, `inferno_client_start`).
     FUN_00625500(unit, key >> 16, key) and gives 0 for a value under 1
     unless noted. "Wearer" is the first stack argument, "other" the second.
     d2d: what handlers 8, 13, 14, 17, 18, 20 and 21 do with their values is
-    `rules/items/item_events.hpp` (V: `tools/emu/item_events.py`, 500
-    cases each in `tests/item_events_cases.inc`, `test_item_events`); 31
+    `rules/items/item_events.hpp` (V: `tools/emu/item_events.py`, its
+    `CASES` a handler, 500 on 2026-12-12, in `tests/item_events_cases.inc`,
+    `test_item_events`); 31
     (item_reanimate, below) is the fight's own.
   - **8** item_howl (stat 112, FUN_005bfa10, domeleedamage /
     domissiledamage): other must be a monster (type 1) and not champion or
