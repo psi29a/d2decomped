@@ -1091,8 +1091,8 @@ auto World::spring_trap(int trap, float x, float y, int alvl, std::uint32_t now_
 // its unit seed (FUN_00555230 -> FUN_00552df0) and its stat init draws on that (spawn_monsters). d2d keeps
 // only that seed: the monster acts once and dies (trap_think), and its shots' to-hit rolls on it
 // (FUN_0057d9b0, ECX the owner). None made: no think, no shot.
-// ponytail: with the chest's spot refused (outside its room's rect), FUN_0064e840 (mask 0x3f11, not traced)
-// and FUN_005b2f20 at radius 3, mode 8, make it elsewhere; d2d makes none.
+// ponytail: with the chest's spot refused (outside its room's rect), FUN_0064e840 (mask 0x3f11,
+// objects.md "Trap monsters") and FUN_005b2f20 at radius 3, mode 8, make it elsewhere; d2d makes none.
 auto World::make_trap_monster(int trap, float x, float y) -> std::shared_ptr<d2d::rules::Rng> {
         static constexpr std::array<int, 7> kTrapClass{ -1, 0x14a, 0x146, 0x149, 0x171, -1, 0x146 };
         if (trap <= 0 || std::size_t(trap) >= kTrapClass.size() || kTrapClass[std::size_t(trap)] < 0
