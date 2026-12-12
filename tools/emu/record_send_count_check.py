@@ -251,7 +251,11 @@ def model(case, mutation=None):
         calls.append(("unlock", (object_word
                                  if mutation == "unlock_record_is_not_the_record"
                                  else record,)))
-    answer = 1 if asked_of(case, mutation) == (sent if sends else 0) else 0
+    if mutation == "size_is_not_the_low_word":     # the bug compares the whole word
+        answer = 1 if case[5] == (sent if sends else 0) else 0
+    else:
+        answer = 1 if (asked_of(case, mutation) & 0xFFFF) == \
+            ((sent & 0xFFFF) if sends else 0) else 0
     if mutation == "answer_is_not_the_comparison":
         answer = 0
     registers["eax"] = answer
@@ -371,7 +375,8 @@ def fixed_cases():
             (16, OBJECT, RECORD, 0x7B00, 0, 0x20, 0x20),
             (17, OBJECT, RECORD, 0x7B00, BYTES, 0, 0x20),
             (18, OBJECT, RECORD, 0x7B00, BYTES, 0x00010000, 0x20),
-            (19, OBJECT, RECORD, 0x7B00, BYTES, 0x00020010, 0x10)]
+            (19, OBJECT, RECORD, 0x7B00, BYTES, 0x00020010, 0x10),
+            (20, OBJECT, RECORD, 0x7B00, BYTES, 0xFFFF, 0xFFFFFFFF)]
 
 
 def random_case(rng):
@@ -382,7 +387,7 @@ def random_case(rng):
     handle = rng.choice((0x7B00, 0x7B00, 0))
     bytes_word = rng.choice((BYTES, BYTES, 0))
     size = rng.choice((0x20, 0x10, 0, 0x00010000, 0xFFFF, 0x00020010))
-    sent = rng.choice((0x20, 0x10, 0, 0x1F, 0xFFFF, 0x2010))
+    sent = rng.choice((0x20, 0x10, 0, 0x1F, 0xFFFF, 0x2010, 0xFFFFFFFF, 0x1FFFF))
     return (rng.getrandbits(24), object_word, record, handle, bytes_word, size,
             sent)
 
