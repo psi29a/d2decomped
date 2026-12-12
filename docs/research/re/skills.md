@@ -2228,8 +2228,10 @@ at row 10, two rows on (`Fight::press_open`, `inferno_client_start`).
     0x55b8b9). Each item handler below reads its value with
     FUN_00625500(unit, key >> 16, key) and gives 0 for a value under 1
     unless noted. "Wearer" is the first stack argument, "other" the second.
-    Of the item events d2d ports only 31 (item_reanimate, below); the
-    rest are named by the item text alone.
+    d2d: what handlers 8, 13, 14, 17, 18, 20 and 21 do with their values is
+    `rules/items/item_events.hpp` (V: `tools/emu/item_events.py`, 500
+    cases each in `tests/item_events_cases.inc`, `test_item_events`); 31
+    (item_reanimate, below) is the fight's own.
   - **8** item_howl (stat 112, FUN_005bfa10, domeleedamage /
     domissiledamage): other must be a monster (type 1) and not champion or
     unique (FUN_005a0180 mask 0xc); a roll FUN_00472210 (ECX wearer +0x20,
