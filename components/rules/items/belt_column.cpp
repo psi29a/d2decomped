@@ -38,9 +38,9 @@ void belt_column_drop(std::vector<d2d::d2s::Item>& items, int box) {
     std::uint32_t occupied = 0;
     for (const auto& item : items)
         if (item.location == d2d::d2s::item_location::kBelt && item.column >= 0 && item.column < 16) occupied |= 1u << item.column;
-    for (const auto& [from, to] : belt_column_moves(std::uint32_t(box), occupied))
+    for (const auto& [source, target] : belt_column_moves(std::uint32_t(box), occupied))
         for (auto& item : items)
-            if (item.location == d2d::d2s::item_location::kBelt && item.column == from) { item.column = to; break; }
+            if (item.location == d2d::d2s::item_location::kBelt && item.column == source) { item.column = target; break; }
 }
 
 }  // namespace d2d::rules
