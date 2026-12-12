@@ -18,8 +18,8 @@ arguments off the stack, parses the list back through the columns pointer (the
 read bin_columns.py does when it boots the whole table load), and answers a
 sentinel. Checks: the recorded event matches the transcribed model, DAT_0096d478
 ends up holding the sentinel, DAT_0096d47c keeps the planted value (CompileTxt
-writes the row count there in real life; this wrapper leaves it alone). Nine
-planted deviations are caught by --mutation-check.
+writes the row count there in real life; this wrapper leaves it alone).
+`--mutation-check` reports the planted deviations it catches.
 """
 import argparse
 import hashlib
@@ -123,7 +123,7 @@ class Rig:
                 raise CaseFailure(f"record {len(columns)} at {ptr:#x}: link {link:#x}, not zero")
             text = self.cstr(name_va) if 0x400000 <= name_va < 0x80000000 else None
             if text == "end" and kind == 0:
-                columns.append(END)
+                columns.append((text, kind, size, off))   # nonzero fields must show up
                 return columns
             columns.append((text, kind, size, off))
             ptr += 20
