@@ -27,7 +27,8 @@ Run: cd tools/emu && .venv/bin/python party_flags_test_callback.py --exe /path/t
     00535b0c  POP EBP
     00535b0d  RET 0x4
 
-So a cdecl function of one stack word, a record whose `+4` feeds `ECX` of
+So a function of one stack word that its `RET 0x4` removes — the callee pops the
+record, so a caller must not clean it again — a record whose `+4` feeds `ECX` of
 `FUN_0055b300` (`player_relation_flags_test`, party.md: `self ECX, other EDX,
 mask stack`, returning `node->flags & mask` or 0; mask 8 is the hostile bit).
 `EDX` is not set here, so the callee sees the `EDX` this one was entered with.
