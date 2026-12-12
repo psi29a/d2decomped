@@ -1482,19 +1482,29 @@ int chill_length(const Fighter& defender, int len) {
     return resisted(defender.half_freeze ? len / 2 : len, defender.res[2]);
 }
 
+Defended defender_rolls(const Fighter& defender, Motion motion, bool missile, bool can_block, Rng& defence) {
+    const bool moving = motion != Motion::standing, running = motion == Motion::running;
+    if (can_block && defender.block > 0 && defence(100) < (running ? defender.block / 3 : defender.block)) return { .blocked = true };
+    if (!moving && defender.weapon_block > 0 && defence(100) < defender.weapon_block) return { .blocked = true };
+    const int dodge = moving ? defender.evade : missile ? defender.avoid : defender.dodge;
+    if (dodge > 0 && defence(100) < dodge) return { .dodged = true };
+    return {};
+}
+
 Taken monster_blow(const Fighter& defender, int dlvl, Motion motion, const MonStats& attacker, bool second_attack, Rng& rng,
                    bool missile, bool sure, bool exact, Rng* defender_rng, Rng* damage_rng) {
     Taken taken;
-    const bool moving = motion != Motion::standing, running = motion == Motion::running;
+    const bool running = motion == Motion::running;
     Rng& defence = defender_rng ? *defender_rng : rng;
     Rng& rolled = damage_rng ? *damage_rng : rng;         // a missile's damage: its own seed (FUN_005a89a0)
     if (!sure) {
         if (!(running && !missile) && !attacker.no_hit_roll && rng(100) >= hit_chance(attacker.to_hit, defender.defense + (missile ? defender.def_missile : defender.def_melee), attacker.level, dlvl))
             return taken;
-        if (!(missile && attacker.unblockable) && defender.block > 0 && defence(100) < (running ? defender.block / 3 : defender.block)) { taken.blocked = true; return taken; }
-        if (!moving && defender.weapon_block > 0 && defence(100) < defender.weapon_block) { taken.blocked = true; return taken; }
-        const int dodge = moving ? defender.evade : missile ? defender.avoid : defender.dodge;
-        if (dodge > 0 && defence(100) < dodge) { taken.dodged = true; return taken; }
+        if (const auto defended = defender_rolls(defender, motion, missile, !(missile && attacker.unblockable), defence); defended.any()) {
+            taken.blocked = defended.blocked;
+            taken.dodged = defended.dodged;
+            return taken;
+        }
     }
     taken.hit = true;
     // FUN_0057b420: min << 8 + rand((max - min) << 8) on the attacker's seed, the top never rolled; FUN_0057c1e0

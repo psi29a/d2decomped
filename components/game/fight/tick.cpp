@@ -23,6 +23,7 @@
 #include <level_ids.hpp>
 #include <melee_reach.hpp>
 #include <merc.hpp>
+#include <missile_hits.hpp>
 #include <monsters.hpp>
 #include <overlays.hpp>
 #include <points.hpp>
@@ -405,6 +406,7 @@ auto Fight::player_foe(std::uint32_t now_ms) -> Foe {
         foe.seed = &actor->seed;
         foe.life_pct = int(std::int64_t(actor->character.stats.get(d2d::d2s::kLife)) * 100 / std::max<std::int64_t>(actor->character.stats.get(d2d::d2s::kMaxLife), 1));
         foe.max_life = int(actor->character.stats.values[d2d::d2s::kMaxLife]); foe.max_mana = int(actor->character.stats.values[d2d::d2s::kMaxMana]);
+        foe.mana = int(actor->character.stats.values[d2d::d2s::kMana]);
         // Diablo's score of the player (FUN_005e8530).
         const auto stat = [&](int id) { return int(actor->psum[std::size_t(id)]); };
         auto& pick = foe.pick;
@@ -751,6 +753,9 @@ auto Fight::world(bool in_moor, std::uint32_t now_ms, float elapsed, const Crowd
                 flying.push_back({ missile.sound, missile.dies, missile.x, missile.y, missile.info->hit_sound });
             }
             monster_foes(true);                                  // a monster's missile strikes the monsters hostile to its owner (FUN_005a8730)
+            // Hit 55 (FUN_005acb60) reads the mana as it stands when the missile lands: Prayer's payments
+            // (aura_pulse) come after player_foe's copy.
+            for (const auto& side : sides) foes[side.at].mana = int(side.hero->character.stats.values[d2d::d2s::kMana]);
             missiles_update(*level, missiles, foes, rng, now_ms, reach, [&](Missile& missile) {
                 if (Hero* caster = hero_of(missile.caster)) act_as(*caster);
                 merc_blow = casting_merc = missile.by_merc;
@@ -809,7 +814,15 @@ auto Fight::world(bool in_moor, std::uint32_t now_ms, float elapsed, const Crowd
                 if (index >= 0) return &monsters[std::size_t(index)].seed;
                 auto* pet = pet_monster(owner);
                 return pet ? &pet->seed : nullptr;
-            });
+            }, [&](int owner, int rolled) { leech_shooter(owner, rolled); });
+            if (actor) {                                         // an Inferno that finds no mana makes no record: out before the hooks read them
+                Hero& was_acting = *actor;
+                for (const auto& side : sides) {
+                    act_as(*side.hero);
+                    drop_dry_infernos(foes[side.at], now_ms);
+                }
+                act_as(was_acting);
+            }
             war_cry_reach(*game_data, *level, missiles, monsters, now_ms);   // a monster's nova on its allies (hit 18): the subtiles it just crossed
             merc_blow = casting_merc = false;
             for (auto& foe : foes)                               // the shooters' hit hooks: MonProp's events (knock, crush), Cursed
@@ -908,6 +921,15 @@ auto Fight::monster_foe(Monster& monster, std::uint32_t now_ms) -> Foe {
                              d2d::rules::swing_max_damage(monster.swing_stats(), monster.swing_mode));
         foe.pick.state_b = now_ms < monster.chill_until;   // state 0xb, cold
         return foe;
+    }
+
+// Hit 31 (firehead, FUN_005abd70) writes stat 6 on the owner FUN_00552fd0 finds: a wild Vampire or a revived one.
+// A dead one is left as it is (ponytail: not traced whether game.exe's finds a dead owner).
+auto Fight::leech_shooter(int owner, int rolled) -> void {
+        const int index = monster_index(owner);
+        Monster* shooter = index >= 0 ? &monsters[std::size_t(index)] : pet_monster(owner);
+        if (!shooter || !shooter->alive()) return;
+        shooter->set_life_fine(d2d::rules::leech_life(shooter->life_fine(), shooter->max_life_fine(), rolled));
     }
 
 // A pet's monster by its unit id, any hero's (a revived pet's shot names it as its owner), or none.
@@ -1279,6 +1301,10 @@ auto Fight::hurt_side(std::span<Foe> side, std::uint32_t now_ms) -> void {
         if (foe.blocked && actor->pmode < 0) set_pmode(kModeBL, now_ms);   // a block plays out (FBR)
         for (int landed = 0; landed < foe.hits; ++landed) wear_armor(now_ms);
         foe.damage = absorb(foe, now_ms);                   // leaves foe.frac what the absorbs left of the 256ths
+        // Baal's inferno (hit 55, FUN_005acb60) writes the mana less its drain itself (FUN_00627260), with no floor,
+        // before FUN_005adf10 rolls its damage (FUN_005a89a0): under Energy Shield the absorb took each record's drain
+        // before its charge and left none here; with no shield the order doesn't matter.
+        if (foe.mana_drop > 0) actor->character.stats.values[d2d::d2s::kMana] -= foe.mana_drop;
         frozen_armor_events(foe, now_ms);                    // after the absorbs, as FUN_0057dbf0 runs 0xb first (0x57dc43)
         // FUN_0057c6c0 takes the records one at a time (FUN_0057d4f0, 0x57d5c7): a record's strike events
         // (0x57c7cc..0x57c7f3: Iron Maiden's domeleedamage, Thorns'), then its striker's heal (FUN_0057c420, 0x57c826),

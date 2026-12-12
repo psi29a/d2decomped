@@ -60,6 +60,7 @@ int main() try {
     burner.dmg_par1 = 128;                          // every draw's low 7 bits are under 128: a soft hit
     (void)burn(0, &struck);
     assert(struck.soft_hits == 1 && struck.hit_class == 0x24);
+    assert(struck.blows.size() == 1 && struck.blows[0].hit_class == 0x24);   // the record's too: a later one dropped leaves it standing
     burner.dmg_par1 = 0;                            // none under 0
     (void)burn(0, &struck);
     assert(struck.soft_hits == 0 && struck.hit_class == 0x24);   // flag 1: every burn puts its class on the unit (FUN_0057cee0)

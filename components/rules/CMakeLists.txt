@@ -15,6 +15,7 @@ add_library(rules STATIC
     combat/combat.cpp
     combat/melee_reach.cpp
     combat/missile_damage.cpp
+    combat/missile_hits.cpp
     combat/missiles.cpp
     combat/mosquito.cpp
     combat/sequences.cpp

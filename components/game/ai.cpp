@@ -19,6 +19,7 @@
 #include <level_ids.hpp>
 #include <melee_reach.hpp>
 #include <missile_damage.hpp>
+#include <missile_hits.hpp>
 #include <missiles.hpp>
 #include <mon_equip.hpp>
 #include <monster_ids.hpp>
@@ -932,6 +933,11 @@ void andariel_missile(const GameData& game_data, const Monster& monster, const s
     missiles.back().level = lvl; missiles.back().aim_at = { monster.unit.x + dx, monster.unit.y + dy }; missiles.back().owner = monster.id;
     missiles.back().owner_align = monster.align;
     if (carried) missiles.back().skill = carried->id;
+    // Hit 1's area (FUN_005a9a70): sHitPar1, else the missile's skill's calc1 (FUN_00646ca0 with the owner; here
+    // with no unit env, as the casts' other calcs) as made; the hit reads it then.
+    if (missile_info.hit_func == 1)
+        missiles.back().area_radius = d2d::rules::area_hit_radius(missile_info.hit_par1, carried != nullptr,
+                                                                  carried ? d2d::rules::eval_calc(game_data.skills, carried->calc[0], {}, carried->id, lvl) : 0);
 }
 
 // A monster turned into MonStats row `type` in place (FUN_00574370: the same unit id,
