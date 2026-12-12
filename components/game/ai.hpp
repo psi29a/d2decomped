@@ -190,7 +190,9 @@ void monster_foe_props(const GameData& game_data, const Monster& monster, Foe& f
 
 constexpr float kMeleeReach = 1.1f;           // cells between centres
 
-bool soft_hit(Missile& missile, d2d::rules::Rng& rng);
+// A missile's unit seed (+0x20), a step of `game_seed` if it has none yet, as game.exe seeds one as it's made.
+d2d::rules::Rng& missile_seed(Missile& missile, d2d::rules::Rng& game_seed);
+bool soft_hit(Missile& missile, d2d::rules::Rng& game_seed);
 
 // A missile's speed, cells/s, for its velocity: FUN_0059fa30's path
 // velocity ((Vel + VelLev x lvl / 8) << 8) x 75 / 100 moves it velocity /

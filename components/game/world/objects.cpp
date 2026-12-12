@@ -1138,6 +1138,7 @@ auto World::trap_think(int trap, float x, float y, int alvl, std::uint32_t now_m
             // FUN_0059fa30 flag 2 (FUN_005ccd10, FUN_0056d400): a ring's offset in subtiles from
             // the trap's; the missile at the player puts its own point below.
             missile.aim_at = offset_target(x, y, int(std::lround(dx)), int(std::lround(dy)));
+            fight.seed_made(missile);                     // FUN_0059fa30: its step as it's made, not at the next missile tick
             fight.missiles.push_back(std::move(missile));
         };
         const auto ring = std::make_shared<std::vector<int>>();

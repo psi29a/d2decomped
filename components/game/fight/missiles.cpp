@@ -1187,10 +1187,10 @@ auto Fight::missile_tick(std::uint32_t now_ms) -> void {
 // FUN_005adf10: the record first (0x5ae150, FUN_005a89a0 -> FUN_005a8910 on the missile, ESI), then
 // FUN_005adcd0 -> FUN_005ad730, whose damage function makes the soft hit (FUN_005ad220).
 auto Fight::burn(std::size_t monster_index, const d2d::rules::MissileDamage& damage, std::uint32_t now_ms, Missile& missile) -> void {
-        auto& own = missile.seed ? *missile.seed : rng;
+        auto& own = missile_seed(missile, spawning.game);
         const int low = std::min(damage.elo, damage.ehi), high = std::max(damage.elo, damage.ehi);
         const int roll = low > 0 ? low + own(high - low) : 0;
-        const bool soft = soft_hit(missile, rng);
+        const bool soft = soft_hit(missile, spawning.game);
         burn_roll(monster_index, damage.ehi > 0 ? damage.etype : -1, roll, now_ms, soft);
     }
 
@@ -1440,7 +1440,7 @@ auto Fight::player_missile_hits(Missile& missile, Hero& struck, std::uint32_t no
         if (missile.row_cloud && missile.row) {
             if (std::ranges::contains(*missile.struck, key)) return false;
             missile.struck->push_back(key);
-            land_on_player(struck, d2d::rules::missile_blow(*missile.row, player_struck(struck), {}, rng));
+            land_on_player(struck, d2d::rules::missile_blow(*missile.row, player_struck(struck), {}, missile_seed(missile, spawning.game)));
             return false;
         }
         if (missile.row) {
@@ -1507,7 +1507,7 @@ auto Fight::missile_on_player(Missile& missile, Hero& struck, std::uint32_t now_
             blow = missile_hit_blow(missile, target, struck.seed, freeze, roll, direct, function, lengths);
             if (blow.hit) blow.chill_ticks = std::max(blow.chill_ticks, d2d::rules::struck_cold_length(freeze, target, pierce()[2]));   // a player's freeze chills (FUN_0057b230)
         } else {
-            auto& own_seed = missile.seed ? *missile.seed : rng;
+            auto& own_seed = missile_seed(missile, spawning.game);
             d2d::rules::Swing flight{ .srcdam = missile.info->src_damage };
             flight.missile = true;
             flight.crit = missile.crit;
@@ -1580,7 +1580,7 @@ auto Fight::missile_hit_blow(Missile& missile, const d2d::rules::Target& target,
         // owner's seed, the physical and the elements on the missile's (FUN_005a89a0, ESI the missile),
         // the block on the struck unit's (FUN_0057dd60).
         auto& owner = owner_seed(missile);
-        auto& own_seed = missile.seed ? *missile.seed : rng;
+        auto& own_seed = missile_seed(missile, spawning.game);
         d2d::rules::Blow blow{ .hit = true };
         if (damage.srcdam > 0) {
             d2d::rules::Swing swing;
@@ -1631,7 +1631,7 @@ auto Fight::strike(Missile& missile, std::size_t monster_index, std::uint32_t no
         d2d::rules::MissileFunction function;
         int freeze = lengths.freeze;
         auto blow = missile_hit_blow(missile, target, monsters[monster_index].seed, freeze, roll, direct, function, lengths);
-        auto& own_seed = missile.seed ? *missile.seed : rng;
+        auto& own_seed = missile_seed(missile, spawning.game);
         if (direct && blow.hit) {
             auto& struck = monsters[monster_index];
             const auto* struck_type = struck.type >= 0 ? &game_data->monsters.types[std::size_t(struck.type)] : nullptr;

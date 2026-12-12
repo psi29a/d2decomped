@@ -2,7 +2,7 @@
 // test-links: game
 // pSrvDmgFunc 3 (FUN_005ad220) steps the missile's own seed (unit +0x20, {low, high}: low * 0x6ac690c5 + high),
 // and the record gets flag 0x4000 when the new low's low 7 bits are under dParam1 (+0x78). The step is kept
-// whether the roll passes or not, and the fight's rng takes no part once the missile has its seed.
+// whether the roll passes or not. A missile with none yet takes a game seed step (missile_seed).
 
 #include <ai.hpp>
 #include <ai/units.hpp>
@@ -66,6 +66,18 @@ int main() try {
     Missile other = std::move(fire);
     const auto kept = *other.seed;
     assert(!soft_hit(other, rng) && other.seed->low == kept.low && other.seed->high == kept.high);
+
+    // A missile with no seed yet takes {a game seed step, 666} (FUN_00552df0), once; after that the game
+    // seed takes no part.
+    Missile unseeded;
+    d2d::rules::Rng game_seed(0x5eed);
+    auto expected = game_seed;
+    const auto low_step = expected.next();
+    auto& own = missile_seed(unseeded, game_seed);
+    assert(unseeded.seed && own.low == low_step && own.high == 666);
+    const auto after = game_seed;
+    (void)missile_seed(unseeded, game_seed);
+    assert(game_seed.low == after.low && game_seed.high == after.high);
     std::puts("OK: pSrvDmgFunc 3 steps the missile's own seed (FUN_005ad220), pass or fail");
     return 0;
 } catch (const std::exception& error) {

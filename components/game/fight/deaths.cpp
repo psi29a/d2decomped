@@ -344,6 +344,7 @@ auto Fight::quest_death(Monster& boss, std::uint32_t now_ms) -> void {
             death.visual_only = true;                               // a server do 19 / client do 32 row with no cel of its own: what shows is the client's
             death.sub = &hands->second;
             death.owner = boss.id;
+            death.seed = d2d::rules::Rng{ spawning.game.next() };     // FUN_0056ede0 -> FUN_0059fa30: a server missile's step
             missiles.push_back(std::move(death));
         }
         if (const auto control = game_data->missiles.find("mephistodeathcontrol"); boss.type == row(0xf2) && control != game_data->missiles.end()) {
@@ -351,6 +352,7 @@ auto Fight::quest_death(Monster& boss, std::uint32_t now_ms) -> void {
             death.visual_only = true;                               // CelFile null: what shows is its client do 26's
             death.owner = boss.id;
             death.level = 1;
+            death.seed = d2d::rules::Rng{ spawning.game.next() };     // FUN_0059fa30: a server missile's step
             missiles.push_back(std::move(death));
         }
         const auto subtile = [](float value) { return int(std::floor(value * 5)); };

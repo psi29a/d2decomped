@@ -4048,12 +4048,16 @@ void monster_foe_props(const GameData& game_data, const Monster& monster, Foe& f
 
 // pSrvDmgFunc 3 (FUN_005ad220): result flag 0x4000, a soft hit, when one step
 // of the missile's own seed (+0x20: low * 0x6ac690c5 + high) has its low 7
-// bits under dParam1 (+0x78). The step is kept, the roll passed or not. `rng`
-// only gives a missile with no seed yet its first value (see Missile::seed).
-bool soft_hit(Missile& missile, d2d::rules::Rng& rng) {
+// bits under dParam1 (+0x78). The step is kept, the roll passed or not.
+bool soft_hit(Missile& missile, d2d::rules::Rng& game_seed) {
     if (!missile.info || missile.info->dmg_func != 3) return false;
-    if (!missile.seed) missile.seed = d2d::rules::Rng(rng.next());   // {a step, 666}: FUN_00552df0
-    return int(missile.seed->next() & 0x7f) < missile.info->dmg_par1;
+    return int(missile_seed(missile, game_seed).next() & 0x7f) < missile.info->dmg_par1;
+}
+
+// FUN_00555230 -> FUN_00552df0: {a game seed step, 666}.
+d2d::rules::Rng& missile_seed(Missile& missile, d2d::rules::Rng& game_seed) {
+    if (!missile.seed) missile.seed = d2d::rules::Rng(game_seed.next());
+    return *missile.seed;
 }
 
 // FUN_0059fa30's flag 2: the target point [7] / [8] subtiles from the

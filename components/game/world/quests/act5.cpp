@@ -235,6 +235,7 @@ auto World::act5_kill(const Fight::Kill& kill, std::uint32_t now_ms) -> void {
                 Missile missile{ &center->second, kill.x, kill.y, dx / length * speed, dy / length * speed, missile_facing(kill.x, kill.y, dx, dy), now_ms, now_ms + std::max(frames, 1u) * kTickMs, {} };
                 missile.visual_only = true; missile.owner = kill.id; missile.sub = &cloud->second;
                 missile.aim_at = std::pair{ statue_at->x, statue_at->y };
+                missile.seed = d2d::rules::Rng{ fight.spawning.game.next() };   // FUN_0058c8d0 -> FUN_0059fa30: a server missile's step
                 fight.missiles.push_back(std::move(missile));
             }
         }
