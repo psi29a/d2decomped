@@ -177,7 +177,8 @@ def make_case(rng, shape=None):
         case.n = rng.randrange(2, min(5, PLANT_N) + 1)
         codes = [unhandled() for _ in range(case.n)]
         a, b = rng.sample(range(case.n), min(2, case.n))
-        ra, rb = pos(rng), pos(rng) + 1
+        ra = pos(rng)
+        rb = ra + 1                           # one apart, so swapping the slots is observable
         codes[a], codes[b] = 0x11, 0x12
         fill(len(codes))
         case.codes[:len(codes)] = codes
