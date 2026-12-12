@@ -3471,7 +3471,7 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
         // the aip2 chance to fire, else close in.
         if (miss != game_data.missiles.end() && dist < 7 && now_ms >= monster.next_act) {
             monster.next_act = now_ms + std::uint32_t(type_info.diff[std::size_t(monster.difficulty)].aidel) * 40;
-            if (rng(100) < std::max(type_info.diff[std::size_t(monster.difficulty)].aip[1], 1)) {
+            if (monster.seed(100) < std::max(type_info.diff[std::size_t(monster.difficulty)].aip[1], 1)) {
                 turn_to(unit, subtile(foe.x), subtile(foe.y));
                 set_mode(game_data, monster, "A2", now_ms);
                 monster.struck = false;
@@ -3496,7 +3496,7 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
     monster.aware = false;
     if (!unit.walking) {
         if (now_ms < unit.wait_until || !level.mon.wander) return false;
-        const float angle = float(rng(360)) * 3.14159265f / 180, radius = float(rng(300)) / 100;
+        const float angle = float(monster.seed(360)) * 3.14159265f / 180, radius = float(monster.seed(300)) / 100;
         unit.goal_x = monster.home_x + std::cos(angle) * radius;
         unit.goal_y = monster.home_y + std::sin(angle) * radius;
         set_mode(game_data, monster, "WL", now_ms);
@@ -3506,7 +3506,7 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
     if (std::hypot(unit.goal_x - unit.x, unit.goal_y - unit.y) <= wander || !monster_step(level, monster, unit.goal_x, unit.goal_y, wander, crowd)) {
         if (std::hypot(unit.goal_x - unit.x, unit.goal_y - unit.y) <= wander) { unit.x = unit.goal_x; unit.y = unit.goal_y; }
         set_mode(game_data, monster, "NU", now_ms);
-        unit.wait_until = now_ms + 2000 + std::uint32_t(rng(3000));
+        unit.wait_until = now_ms + 2000 + std::uint32_t(monster.seed(3000));
     }
     return false;
 }
@@ -3934,7 +3934,8 @@ void block_anim(const GameData& game_data, Monster& monster, std::uint32_t now_m
 // (MonStats aip1..8 unread); distances and timings by eye; chasing goes
 // straight at the player, sliding to a stop at walls. No monster a level
 // places has one (every level, map seeds 1..4 and 7): it's a safety net;
-// town NPCs, pets and quest NPCs think elsewhere.
+// town NPCs, pets and quest NPCs think elsewhere. Its draws are on the unit's
+// own seed, as every think game.exe runs draws on it.
 // A unique's attack starting (the mode-change hook, event 0): Spectral Hit
 // picks this attack's element (uniques.hpp kSpectralElement), in el[2].
 void attack_starts(const GameData& game_data, Monster& monster, std::string_view mode) {
