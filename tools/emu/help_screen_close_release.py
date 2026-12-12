@@ -178,8 +178,10 @@ def main():
     if hashlib.sha256(exe.read_bytes()).hexdigest() != SHA256:
         raise SystemExit(f"{exe} is not game.exe 1.14d")
 
-    # Two layouts, one cursor on each box edge and one pixel outside each of them.
-    points = [(0x2AD - 1, 0x18), (0x2AD, 0x18), (0x2CD, 0x38), (0x2CE, 0x39),
+    # Two layouts, one cursor on each box edge and one pixel outside each of them;
+    # (0x2AD, 0x17) sits one pixel above the top edge, where 0x496755's y - top
+    # test sends the release down the reset path.
+    points = [(0x2AD - 1, 0x18), (0x2AD, 0x18), (0x2AD, 0x17), (0x2CD, 0x38), (0x2CE, 0x39),
               (0x20D - 1, 0x18), (0x20D, 0x38), (0x22D, 0x18), (0x22E, 0x39)]
     sweep = [(held, x, y, mode) for held in (0, 1) for mode in (MODE_WIDE, 0) for x, y in points]
     # The sweep is fixed: every gate, boundary point and screen size runs at any --count.
