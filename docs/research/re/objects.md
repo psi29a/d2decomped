@@ -253,10 +253,12 @@ taking the box path; the function's other two callers (`0x542789`,
 `0x3c01` instead — not traced further here. Run for real — `tools/emu/trap_fallback_spot.py`, which hooks
 `FUN_00463740`/`FUN_0061a010`/`FUN_0064ceb0` and checks, from the real
 call log rather than a hand-derived expected position: a clear first
-try is taken at once; with only one specific nearby cell clear and a
-wide ring blocked around it, every try before the hit answered blocked
-and the hit is the one reported back; and a fully blocked area out to
-the ring bound reports failure with no try ever answering clear. The
+try is taken at once; with a small clear patch surrounded by every
+other cell blocked out to the ring bound, every try before the hit
+answered blocked, the hit is the one reported back, and the box it
+answered for sits inside the planted patch, not some other clear spot
+outside the blocked area entirely; and a fully blocked area out to the
+ring bound reports failure with no try ever answering clear. The
 grid/rect math inside its already-cited leaves (`FUN_00463740`,
 `FUN_0061a010`, `FUN_0064ceb0`) is not re-verified here.
 Then `FUN_005b2f20` (radius 3, mode 8). Their AIs (the server AI table at

@@ -93,20 +93,31 @@ def check(exe):
         raise AssertionError(f"nothing blocked: expected an immediate hit, got room {room:#x}, calls {calls}")
     cases += 1
 
-    for target in ((5, 5), (7, 3), (2, 9)):
-        all_near = {(x, y) for x in range(-5, 15) for y in range(-5, 15)} - {target}
+    # Covers every cell the ring search can reach before giving up (the exhaustion
+    # case below reaches x, y up to ~52 from a start at (5, 5)); only the planted
+    # patch is clear within it, so a box reported from outside this range — the
+    # leak CodeRabbit found, where an all-clear exterior could pass as a false
+    # "hit" — cannot happen. A 6x6 patch, not a single point or its exact 2-wide
+    # box (0x64e95a..970): the search's step is 2 cells per try (0x64e995/998),
+    # so which parity of cell a given patch aligns a 2-wide box to isn't fixed
+    # by eye; wide enough that some reachable box lands inside it regardless.
+    bound = range(-65, 75)
+    for px, py in ((5, 5), (7, 3), (2, 9)):
+        patch = {(x, y) for x in range(px, px + 6) for y in range(py, py + 6)}
+        all_near = {(x, y) for x in bound for y in bound} - patch
         room, fx, fy, log = h.run(5, 5, 0, 1, blocked=all_near)
         calls = ceb0_calls(log)
         if room != ROOM:
-            raise AssertionError(f"only {target} clear nearby: expected it found, got room {room:#x}")
+            raise AssertionError(f"only {patch} clear nearby: expected it found, got room {room:#x}")
         if not calls or not calls[-1][-1] or any(c[-1] for c in calls[:-1]):
-            raise AssertionError(f"only {target} clear nearby: expected a clean search ending on the first "
+            raise AssertionError(f"only {patch} clear nearby: expected a clean search ending on the first "
                                   f"clear try, not skipping or stopping early: {calls}")
-        if (fx, fy) != calls[-1][3:5]:
-            raise AssertionError(f"the reported spot {(fx, fy)} must be the box the last clear answer was for: {calls[-1]}")
+        _, x0, y0, x1, y1, _ = calls[-1]
+        if (fx, fy) != (x1, y1) or not {(x, y) for x in range(x0, x1 + 1) for y in range(y0, y1 + 1)} <= patch:
+            raise AssertionError(f"the hit's box must sit inside the planted patch {patch}, not leak outside it: {calls[-1]}")
         cases += 1
 
-    room, fx, fy, log = h.run(5, 5, 0, 1, blocked={(x, y) for x in range(-60, 65) for y in range(-60, 65)})
+    room, fx, fy, log = h.run(5, 5, 0, 1, blocked={(x, y) for x in bound for y in bound})
     if room != 0 or any(c[-1] for c in ceb0_calls(log)):
         raise AssertionError(f"everything blocked out to the ring bound: expected failure, got room {room:#x}")
     cases += 1
