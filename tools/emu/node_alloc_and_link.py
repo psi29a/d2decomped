@@ -33,12 +33,12 @@ and answers the result either way.
     0060feb3  CMP EAX,ECX
     0060feb5  JZ 0x0060feca
     0060feb7  MOV dword ptr [EAX + 0x4],ECX
-    0060feb9  MOV dword ptr [EAX + 0x8],ECX
+    0060feba  MOV dword ptr [EAX + 0x8],ECX
     0060febd  MOV dword ptr [EAX + 0xc],ECX
-    0060fec1  MOV dword ptr [EAX + 0x10],ECX
-    0060fec5  MOV dword ptr [EAX + 0x14],ECX
-    0060fec9  MOV ESI,EAX
-    0060fecb  JMP 0x0060fecc
+    0060fec0  MOV dword ptr [EAX + 0x10],ECX
+    0060fec3  MOV dword ptr [EAX + 0x14],ECX
+    0060fec6  MOV ESI,EAX
+    0060fec8  JMP 0x0060fecc
     0060feca  XOR ESI,ESI
     0060fecc  MOV EAX,dword ptr [EBP + 0x8]   ; the first stack word
     0060fecf  CMP EAX,ECX
@@ -432,6 +432,8 @@ def main():
     parser.add_argument("--count", type=int, default=300)
     parser.add_argument("--mutation-check", action="store_true")
     options = parser.parse_args()
+    if options.count <= 0:
+        raise SystemExit("--count must be greater than 0")
     exe = options.exe or Path(os.environ.get("D2D_GAME_EXE", ""))
     if not exe or not Path(exe).is_file():
         raise SystemExit("pass --exe /path/to/game.exe (1.14d)")
@@ -441,7 +443,8 @@ def main():
     message = check(exe, options.seed, options.count)
     if message:
         raise SystemExit(f"FAIL {message}")
-    print(f"ok: {options.count} cases for FUN_{FUNC:08x} {NAME} "
+    ran = max(options.count, len(fixed_cases()))
+    print(f"ok: {ran} cases for FUN_{FUNC:08x} {NAME} "
           f"({len(fixed_cases())} of them fixed)")
     if options.mutation_check:
         for name in MUTATIONS:
