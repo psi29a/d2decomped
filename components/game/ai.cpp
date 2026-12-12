@@ -941,10 +941,11 @@ void andariel_missile(const GameData& game_data, const Monster& monster, const s
 }
 
 // A monster turned into MonStats row `type` in place (FUN_00574370: the same unit id,
-// its group and spot, a new init for the class, FUN_00574250).
+// its group and spot, a new init for the class, FUN_00574250, which leaves its path and so its facing).
 void morph_monster(const GameData& game_data, Monster& unit, int type, d2d::rules::Rng& rng, int players, d2d::rules::Region* region) {
     auto turned = make_monster(game_data, type, unit.unit.x, unit.unit.y, rng, unit.difficulty, true, players, unit.level_id, unit.seed, region);
     turned.id = unit.id; turned.leader = unit.leader; turned.classic = unit.classic;
+    turned.unit.dir = unit.unit.dir; turned.unit.facing = unit.unit.facing;
     turned.home_x = unit.home_x; turned.home_y = unit.home_y;
     unit = std::move(turned);
 }
@@ -3542,6 +3543,9 @@ int players_in(std::span<const Foe> foes) {
 // (FUN_005739d0, rules::monster_look), rows 0x137 / 0x138's rand(4) (0x573d68..0x573d9b),
 // the life (FUN_0045c3e0(max - min + 1) at 0x573f8f, in monster_stats), then finish_unit_seed.
 // A think's first draw sees the seed as all that left it.
+// It faces 0 and draws nothing for it: the path is made zeroed (FUN_00649d00) and its first mode's request
+// has no direction (FUN_005a7e60, from FUN_005735a0), which the mode's start takes as the facing
+// (tools/emu/spawn_facing.py: every populated monster at 0 / 0).
 Monster make_monster(const GameData& game_data, int type, float x, float y, d2d::rules::Rng& rng, int difficulty, bool stats, int players, int level_id,
                      std::optional<d2d::rules::Rng> unit_seed, d2d::rules::Region* region) {
     const auto& type_info = game_data.monsters.types[std::size_t(type)];
@@ -3569,9 +3573,8 @@ Monster make_monster(const GameData& game_data, int type, float x, float y, d2d:
         if (look[layer] < type_info.parts[layer].size()) monster.npc.comp[layer] = type_info.parts[layer][look[layer]];
     monster.unit.x = monster.home_x = x;
     monster.unit.y = monster.home_y = y;
-    face(monster.unit, rng(16));
+    face(monster.unit, kDir16FromSector[0]);
     monster.unit.shape = monster.npc.shape;
-    monster.unit.wait_until = std::uint32_t(rng(4000));
     if (stats) {
         const int area = area_monster_level(game_data, level_id, difficulty);
         // MonUMod 14 (spcdamage, every BaseId 0x162 by FUN_005b21b0; hook 0 FUN_005a3b50): its level is the
