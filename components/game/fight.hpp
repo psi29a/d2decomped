@@ -124,6 +124,10 @@ struct Fight {
         // aurastats): the finger mage's fingermagecurse (0x54).
         std::array<Curse, 2> marks{};
         Curse rabies;                      // Rabies' auratargetstate on the player (FUN_005c7b10): the skill, its level, its end
+        // A boss's Holy Freeze list on the player (state holywindcold): put on a pulse by
+        // monster_auras, read by update_fighters; the boss's level for its calcs.
+        struct BossAura { int skill = -1, level = 0, monster_level = 0; std::uint32_t until = 0; };
+        BossAura boss_aura;
         // The player's one-shot overlays: its casts' and a monster's skill's
         // (Cry Help's srvoverlay, FUN_00621e40); the merc's and pets' are
         // their Monster::one_shots.

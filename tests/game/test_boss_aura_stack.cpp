@@ -148,6 +148,9 @@ void run_enemy_player_case(const EnemyPlayerAuraCase& row) {
     fight.monsters.push_back(make_mon(1, b1_x, b1_y, row.boss1.align, row.boss1.skill, row.boss1.level));
     fight.monsters.push_back(make_mon(1, b2_x, b2_y, row.boss2.align, row.boss2.skill, row.boss2.level));
 
+    // Both bosses pulse (their list goes on the player there, Hero::boss_aura), then the player's stats.
+    std::vector<Foe> foes{ fight.player_foe(1000) };
+    fight.monster_auras(foes, 1000);
     fight.update_fighters(1000);
     const int got_vel = actor.player_combat.velocity_pct;
     const int got_atk = actor.player_combat.sias;

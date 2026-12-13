@@ -1465,7 +1465,21 @@ auto Fight::hurt_side(std::span<Foe> side, std::uint32_t now_ms) -> void {
 // then % and flat gear absorb in 256ths).
 
 // Fanaticism's attackrate speeds their attacks (Monster::aura_rate);
-// Holy Freeze's slow is the player's stats (update_fighters).
+// Holy Freeze's slow is the player's stats (update_fighters), from the
+// list its pulse puts (Hero::boss_aura).
+
+// That list: FUN_005d0920 (do 81) hands its target record to FUN_0056b7e0,
+// whose callback FUN_005d07c0 (0x5d0bc7) puts it with FUN_005cedc0 ->
+// FUN_0056e970: the player's one list of holywindcold (FUN_006256b0);
+// the same skill at the same level only runs longer, a lower level than
+// the one held is refused (0x56ead3), anything else replaces it. It lasts
+// to the frame after the boss's next pulse (length FUN_0056cd50 + 1 - now,
+// 0x5d09ab..0x5d09bd; event 12, FUN_00627460, ends it). So the slow starts
+// on a pulse (d2d's frame loop runs update_fighters before this, so the stats
+// take it a frame later; it ends on time), outlasts the boss's leaving by up to a pulse, and a weaker
+// boss pulsing while a stronger one's list lasts adds nothing.
+// ponytail: the merc's and pets' lists, and Conviction's (do 66, the same
+// put) on the foes, are still the highest level in reach each frame.
 auto Fight::monster_auras(std::vector<Foe>& foes, std::uint32_t now_ms) -> void {
         for (auto& monster : monsters) monster.aura_dmg = monster.aura_th = monster.aura_rate = 0;
         // Each aura's reach (its aurarange in subtiles, FUN_0056b7e0), worked out once; <= 0 walks nothing.
@@ -1567,8 +1581,20 @@ auto Fight::monster_auras(std::vector<Foe>& foes, std::uint32_t now_ms) -> void 
                     }
                 }
             }
-            if (skill->etype < 0 || skill->etype > 2 || now_ms < aura_monster.aura_next) continue;
+            if (now_ms < aura_monster.aura_next) continue;
             aura_monster.aura_next = aura_due(*skill, aura_monster.aura_lvl, now_ms);
+            if (skill->srvdofunc == ServerDoFunction::kHolyFreeze)
+                for (const auto& foe : foes) {
+                    Hero* hero = foe.pet || foe.id > -2 || foe.id % 2 != 0 ? nullptr : hero_of((-2 - foe.id) / 2);
+                    if (!hero || !takes_foe(index, *skill, foe)) continue;
+                    auto& held = hero->boss_aura;
+                    const bool lasts = now_ms < held.until && held.skill == skill->id;
+                    if (lasts && held.level > aura_monster.aura_lvl) continue;   // refused
+                    if (!lasts || held.level != aura_monster.aura_lvl) held = { skill->id, aura_monster.aura_lvl };
+                    held.monster_level = aura_monster.stats.level;              // FUN_005cedc0 sets the stats again
+                    held.until = aura_monster.aura_next + 40;                   // the frame after its next pulse
+                }
+            if (skill->etype < 0 || skill->etype > 2) continue;
             // FUN_0056e0c0 once a pulse (256ths, on the aura's monster's seed), before the walk:
             // every foe struck takes that roll through FUN_0056c8e0 -> FUN_0057c1e0 -> FUN_0057bf80 / FUN_0057bf10.
             const int rolled = d2d::rules::aura_element_roll(d2d::rules::elem_damage(game_data->skills, *skill, env, aura_monster.aura_lvl, false),

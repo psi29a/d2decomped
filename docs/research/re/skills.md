@@ -1358,8 +1358,15 @@ hooked: `tools/emu/skills_combat_helpers.py`. No d2d comparison.
   runs `FUN_0056b740` + `FUN_0056b7e0` (`-> FUN_0056b3e0`, `check_no_aura=1` at
   `0x5cf20e`) + `FUN_005cedc0` + `FUN_0056e970` across two-boss enemy-over-player
   and friendly-over-monster cases (21 cases, 8 mutations caught; `test_boss_aura_stack`).
-  d2d: the player's friendly auras and a boss's enemy aura on the player (`Fight::update_fighters`:
-  one state per aura, `area_reach`, `radius > 0`, `player_takes`), the player's and merc's
+  A target list lasts to the frame after the caster's next pulse (do 81's
+  length FUN_0056cd50 + 1 - now, 0x5d09ab..0x5d09bd; event 12,
+  FUN_00627460, ends it): so a slow starts on a pulse (d2d's frame loop reads
+  the list a frame later; it ends on time), outlasts the
+  caster's leaving by up to a pulse, and a lower level pulsing while a
+  higher one's list lasts is refused and adds nothing then
+  (`tools/emu/holy_freeze_slow.py`, `test_holy_freeze_slow`).
+  d2d: the player's friendly auras and a boss's Holy Freeze on the player (`Fight::monster_auras`
+  puts `Hero::boss_aura` on the boss's pulse, `update_fighters` reads it), the player's and merc's
   enemy auras on a monster, and a boss's friendly/enemy auras in `Fight::monster_auras`
   (one state per friendly aura, `!no_aura` on non-caster allies, `align == 2` hostility gate). **66** (FUN_005cf3a0: Holy Fire, Holy Shock, Sanctuary,
   Conviction) and **81** (FUN_005d0920, Holy Freeze): the caster's

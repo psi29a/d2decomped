@@ -19,6 +19,7 @@
 #include <world.hpp>
 
 #include <cassert>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <exception>
@@ -188,11 +189,30 @@ int main() try {
     const int pace = actor.player_combat.velocity_pct, rate = actor.player_combat.sias;
     fight.monsters.push_back(make_monster(*data, int(zombie), actor.player.x + 1, actor.player.y, make_rng, 0));
     fight.monsters.back().aura = holy_freeze; fight.monsters.back().aura_lvl = 6;
-    fight.update_fighters(4000);
+    const auto pulse = [&](std::uint32_t now_ms) {   // the bosses' pulse (the list it puts, Hero::boss_aura), then the stats
+        std::vector<Foe> player_side{ fight.player_foe(now_ms) };
+        fight.monster_auras(player_side, now_ms);
+        fight.update_fighters(now_ms);
+    };
+    pulse(4000);
     assert(actor.player_combat.velocity_pct == pace && actor.player_combat.sias == rate);   // in town: skipped
     world.level = moor;
-    fight.update_fighters(4000);
-    assert(actor.player_combat.velocity_pct < pace && actor.player_combat.sias < rate);
+    fight.update_fighters(4040);
+    assert(actor.player_combat.velocity_pct == pace);   // out of town, but no pulse yet
+    pulse(151 * 40);
+    const int slowed = actor.player_combat.velocity_pct;
+    assert(slowed < pace && actor.player_combat.sias < rate);
+    // A weaker boss pulsing while that list lasts adds nothing (FUN_0056e970 refuses it, 0x56ead3); the stronger
+    // one gone, its list stays to the frame after its next pulse (FUN_0056cd50 + 1), then the slow is off till
+    // the weaker one's next pulse.
+    fight.monsters.back().aura_lvl = 2;
+    fight.monsters.back().aura_next = 0;
+    pulse(201 * 40);
+    assert(actor.player_combat.velocity_pct == slowed);
+    fight.update_fighters(202 * 40);
+    assert(actor.player_combat.velocity_pct == pace);
+    pulse(251 * 40);
+    assert(actor.player_combat.velocity_pct < pace && actor.player_combat.velocity_pct > slowed);
     fight.monsters.back().aura = data->skills.by_name.at("Fanaticism");
     std::vector<Foe> foes(1);
     fight.monster_auras(foes, 4000);
