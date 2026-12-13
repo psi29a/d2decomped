@@ -344,13 +344,13 @@ auto Fight::drop_dry_infernos(Foe& foe, std::uint32_t now_ms) -> void {
         if (!state_of("energyshield") || std::ranges::none_of(foe.blows, [](const d2d::rules::StruckBlow& blow) { return blow.inferno_pct > 0; })) return;
         Foe trial = foe;
         const int pool = actor->absorb_pool, pool_frac = actor->absorb_frac;
-        const auto states = actor->self_states;
+        std::vector<Hero::SelfState> kept_states = actor->self_states;   // kept to put back
         const auto mana = actor->character.stats.values[kMana];
         dry_absorb = true;
         static_cast<void>(absorb(trial, now_ms));   // only its marks are wanted
         dry_absorb = false;
         actor->absorb_pool = pool; actor->absorb_frac = pool_frac;
-        actor->self_states = states;
+        actor->self_states = std::move(kept_states);
         actor->character.stats.values[kMana] = mana;
         bool dropped = false;
         for (std::size_t index = trial.blows.size(); index-- > 0;) {
