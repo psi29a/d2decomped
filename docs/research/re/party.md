@@ -83,10 +83,10 @@ math already described below and in net-host.md:
   0xffff`), it calls the filter once with pUnit itself instead — a solo
   player (or one not yet placed in a room) still counts as a party of one.
   This fallback case isn't called out in the existing citations.
-- FUN_00540650 GoldCalculations: confirmed directly — accepted = min(amount,
-  limit − current gold) against `GetInventoryGoldLimit` and stat
-  UNITSTAT_gold; overflow is the rest. Matches the "room" check in the gold
-  split below exactly.
+- FUN_00540650 unit_gold_pickup_share: confirmed directly, with its own
+  oracle — accepted = min(amount, cap − current gold) against stat 12 x
+  10000 (the cap `FUN_00622e70` reads) and stat 14 gold; overflow is the
+  rest. Matches the "room" check in the gold split below exactly.
 - FUN_005406a0 BroadcastAutomapAllyPartyInfo: for every other party member
   found in the unit table, sends S→C 0x7F (AllyPartyInfo /
   PartyAutoMapInfo) to pUnit's own client — the automap's ally markers.
@@ -307,8 +307,23 @@ the picker's party alive on its level (FUN_005404f0).
   `tools/emu/items_objects_helpers.py` runs it with the getter hooked
   (7 values, arguments asserted). Not compared with d2d.
 - Otherwise share = gold / members; every other member alive on the level
-  (mode not 0, not 0x11) gets min(share, room) (FUN_00540650), the rest
+  (mode not 0, not 0x11) gets min(share, room) (the split below), the rest
   coming back to the picker, who takes what fits; what doesn't stays.
+
+### FUN_00540650 — the capped split (`unit_gold_pickup_share`)
+
+The loop calls it once per other member at 0x540a9f: ECX = unit, EAX =
+amount, and the two stack arguments are output dwords. It writes to out1
+how much of the amount fits the purse — cap via `FUN_00622e70` (stat 12 x
+10000, wrapping in 32 bits) minus current gold, stat 14 read through
+`FUN_00625480(unit, 14, 0)` — and to out2 the rest; the caller adds out1 to
+the unit's gold with `FUN_0053ff00` and keeps out2 for the next picker. The
+same computation is also inlined twice inside `FUN_00540900` itself (before
+the share division and after it). `tools/emu/unit_gold_pickup_share.py` runs
+it with the stat getter hooked — arguments asserted, layer 0 only — over
+scripted values including the wraps the unsigned compares admit (amount +
+gold above 2^32, or a purse already above the cap); `--mutation-check`
+plants model defects. Not compared with d2d yet.
 
 d2d: a player's own dropped gold is shared too (no owner is kept).
 
