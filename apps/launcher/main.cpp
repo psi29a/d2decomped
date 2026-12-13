@@ -2,6 +2,7 @@
 // D2Decomp launcher — see docs/PLAN.md.
 
 #include "config.hpp"
+#include "updater.hpp"
 #include <install.hpp>
 #include <iso9660.hpp>
 #include <mpq.hpp>
@@ -13,15 +14,12 @@
 #include <QCheckBox>
 #include <QComboBox>
 #include <QCoreApplication>
-#include <QDesktopServices>
 #include <QDir>
 #include <QFile>
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QFrame>
 #include <QHBoxLayout>
-#include <QJsonDocument>
-#include <QJsonObject>
 #include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
@@ -670,12 +668,15 @@ public:
         version_ = new QLabel(this);
         version_->setStyleSheet("color: gray;");
         version_->setText(QString::fromUtf8(d2::kAppVersion));   // v0.1.0-g42200f5[-dirty]
-        upgrade_ = new QPushButton(tr("Update available"), this);
+        // Asked only on a click (updater.hpp); Android's APK carries no TLS plugin.
+        upgrade_ = new QPushButton(tr("Check for updates"), this);
+#ifdef Q_OS_ANDROID
         upgrade_->setHidden(true);
-        connect(upgrade_, &QPushButton::clicked, this, [this] {
-            if (!latest_url_.isEmpty())
-                QDesktopServices::openUrl(QUrl(latest_url_));
-        });
+#else
+        upgrade_->setHidden(QString::fromUtf8(d2::kUpdateApiUrl).isEmpty());
+#endif
+        updater_ = new Updater(this);
+        connect(upgrade_, &QPushButton::clicked, updater_, &Updater::check);
 
         // --- layout --------------------------------------------------------
         // Banner flush with the top and sides: the root layout has no
@@ -769,7 +770,7 @@ public:
         const auto saved = classify_dir(path_);
         if (saved && d2d::install::usable(*saved)) persist();   // d2d.cfg follows the launcher
         scan();
-        startUpdateCheck();
+        Updater::clean_leftovers();
     }
 
     // A scan still running posts to us: wait so it never outlives `this`
@@ -1482,31 +1483,6 @@ private:
     }
 #endif
 
-    void startUpdateCheck() {
-        const QString url = QString::fromUtf8(d2::kUpdateApiUrl);
-        if (url.isEmpty()) return;
-        auto* mgr = new QNetworkAccessManager(this);
-        connect(mgr, &QNetworkAccessManager::finished,
-                this, &MainWindow::onUpdateReply);
-        QNetworkRequest req{QUrl(url)};
-        req.setRawHeader("Accept", "application/vnd.github+json");
-        req.setRawHeader("User-Agent", "d2d-launcher");
-        mgr->get(req);
-    }
-
-    void onUpdateReply(QNetworkReply* reply) {
-        reply->deleteLater();
-        if (reply->error() != QNetworkReply::NoError) return;
-        const auto object = QJsonDocument::fromJson(reply->readAll()).object();
-        const QString tag = object.value("tag_name").toString();
-        latest_url_ = object.value("html_url").toString();
-        if (tag.isEmpty()) return;
-        const QString local = QString::fromUtf8(d2::kAppVersion);
-        if (tag == local || local.startsWith(tag)) return;
-        upgrade_->setText(tr("Update available: %1").arg(tag));
-        upgrade_->setHidden(false);
-    }
-
     QString path_;   // the chosen game data dir
     QLabel* status_{};
     QPushButton* fix_{};
@@ -1531,7 +1507,7 @@ private:
     QCheckBox* crashReports_{};
     QLineEdit* crashNotes_{};
     QPushButton* upgrade_{};
-    QString latest_url_;
+    Updater* updater_{};
     bool steam_retry_{};   // launchForSteam found nothing yet: try once after the scan
     Q_OBJECT
 };
