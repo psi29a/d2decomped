@@ -134,6 +134,7 @@ digit in a string is a colour change.
 | `FUN_00505200` | `composite_layers` | Stack composite: its byte `+5` (fatal when null, line 0xd61). No caller (stubs.md) | not compared |
 | `FUN_00505230` | `composite_frames` | Stack composite: its `+0xc` (fatal when null, line 0xd6b). Only caller `FUN_00449050` | not compared |
 | `FUN_00505260` | `composite_set_frame` | Frame `+8` = the value (negative as 0) when under frames × 256. Only caller `FUN_00438ad0` | not compared |
+| `FUN_005052b0` | `composite_set_14` | Two stack words (`ret 8`): the composite (fatal when null, line 0xd81), and a dword stored at its `+0x14`. Callers `FUN_004380f0`, `FUN_00438560`, `FUN_00439210`, `FUN_0043dc50` and `FUN_00447bb0`, which comcallback.md reads as writing the chat list's figure slots 0x3c apart | no counterpart: d2d has no Battle.net chat screen |
 | `FUN_005052f0` | `composite_set_18` | `+0x18` = the value (asserts the composite). Only caller `FUN_004380f0` | not compared |
 | `FUN_00505330` | `composite_flags` | Stack composite: its `+0` (fatal when null, line 0xd95). Callers `FUN_00447560`, `FUN_004477a0`, `FUN_00448050`, `FUN_00448c70` (comcallback.md) | no counterpart: d2d has no Battle.net chat screen |
 | `FUN_00505360` | `composite_set_0` | `+0` = the value (asserts). Only caller `FUN_004380f0` | not compared |
