@@ -283,7 +283,10 @@ The base y is 539 (= 60 + 255 + 224):
   through the grids' Ctrl + click sale (`FUN_0048ffe0`, `0x490261`). A
   belt potion is sold by lifting it (its column drops, `FUN_0055edc0`)
   and selling it from the cursor. d2d's belt clicks don't sell either,
-  and its World refuses a belt item's sale as above.
+  and its World refuses a belt item's sale as above. One lifted into the
+  hand sells as the cursor's (mode 4): d2d's held item keeps the belt
+  box it came from, so the World's `cmd::Sell` takes the hand's item
+  before its belt and body-slot checks.
 - The client (FUN_004b6390 -> FUN_004b53f0) answers 7..0x10 with an
   NPC-menu box at the mouse (FUN_00468730 / 40): the text in colour 1
   (red), line height 0x15, over "Continue" (0xd4b, height 0xf, handler
