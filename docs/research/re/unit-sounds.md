@@ -33,8 +33,11 @@ giving `UNIT_COUNT` / classId / mode `-1`) read a unit's dispatch key off
 transform (gfxtype / gfxclass, [compcode.md](compcode.md), [gfx.md](gfx.md))
 override the triple before it's used:
 
-- `FUN_004ca320` **GetSndUnitType** returns `eUnitType` — the mode
-  dispatcher above (FUN_004cc5b0) branches Player vs Monster on it.
+- `FUN_004ca320` **snd_unit_type** (Ghidra GetSndUnitType) returns `eUnitType` — the mode
+  dispatcher above (FUN_004cc5b0) branches Player vs Monster on it. Verified
+  against game.exe by `tools/emu/snd_unit_type.py`, which mirrors the mode
+  twin's rig and hooks only `FUN_00645270`, writing a transformed type back
+  through its pointer; five planted defects are caught.
 - `FUN_004ca2c0` **GetSndUnitClassId** returns `nClassId` — a monster's
   MonSounds row or a transformed player's effective class.
 - `FUN_004ca380` **GetSndUnitMode** returns `nAnimMode` — the effective

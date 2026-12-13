@@ -1148,6 +1148,7 @@ address	name	evidence
 004c9420	skill_flag_and_sound	ECX unit (the callback's +0x2e dispatch for 0x4c, the 0xa5 packet handler): FUN_006439f0's record gets skill_get_flags' bit-0 test and flags|2 via skill_set_flags; then FUN_004ca900(unit, 0x9e3) and a tail jump to FUN_004ba840 with the answer (skills.md)
 004c9460	skill_par1	fastcall (skill id) -> Skills record +0x148 Param1, 0 for an id outside [0, [0x744304]+0xba0) or a null record; skillcalc operand 8; skills.md "Skill record and skill-list accessors"
 004c9d70	sequence_first_byte5	ECX unit: 7 without a sequence (FUN_006633b0) or with a count (FUN_006633f0) of 0; otherwise its loop tests the first record's byte +5 on every pass (the pointer ... (frontier-ring.md)
+004ca320	snd_unit_type	GetSndUnitType: unit in ESI; type = [unit] (6 when null), class -1 when null, the mode helper runs too, and type 0 runs the States.txt transform FUN_00645270(unit, &type, &class, &mode, ".\UNIT\UnitSnd.cpp", 0xb0d) which may rewrite all three; returns the transformed type. Callers include FUN_004cc5b0 (the sound dispatcher) and d2d_sound_ids_footstep, 15 call sites by XrefsTo (unit-sounds.md). verified snd_unit_type.py
 004ca8a0	unit_sound_list_add	ECX unit (null fatal line 0xc2c), EDX item: tail jump to FUN_00516950 with ECX = unit + 0x78; verified by unit_client.py
 004ca8d0	unit_sound_list_call	ECX unit (null fatal line 0xc2c), EDX item: tail jump to FUN_00516980 with ECX = unit + 0x78; verified by unit_client.py
 004ccf20	lightmap_quality_set	ECX: stores the dword at 0x72a348; verified by unit_client.py
