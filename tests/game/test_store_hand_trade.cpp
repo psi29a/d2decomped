@@ -14,6 +14,7 @@
 #include <gamedata.hpp>
 #include <level.hpp>
 #include <protocol.hpp>
+#include <rules.hpp>
 #include <test_data.hpp>
 #include <world.hpp>
 
@@ -23,6 +24,7 @@
 #include <cstdio>
 #include <exception>
 #include <string>
+#include <variant>
 
 using namespace d2d::game;
 
@@ -49,6 +51,7 @@ int main() try {
     // A store open, one potion in stock.
     actor->store.npc = 0;
     actor->store.tabs[0].push_back({ .code = "hp1", .id = 900 });
+    actor->store.perm.push_back("hp1");   // a perm item: buying it doesn't use it up
 
     // A potion out of the belt into the hand, then sold from there: paid, gone, the gold's jingle.
     d2d::d2s::Item potion;
@@ -79,7 +82,12 @@ int main() try {
     // Refused (no gold): no sound.
     actor->character.stats.values[d2d::d2s::kGold] = 0;
     world.cues.due.clear();
+    actor->events.clear();
     world.apply(cmd::Buy{ 900, false }, now);
+    assert(std::ranges::any_of(actor->events, [](const auto& event) {
+        const auto* trade = std::get_if<ev::TradeResult>(&event);
+        return trade != nullptr && trade->result == d2d::rules::Trade::no_gold;
+    }));
     assert(heard(kPotionSound) == 0);
     std::printf("ok: a bought potion plays its dropsound\n");
     return 0;
