@@ -278,6 +278,8 @@ bool walk_on(const Level& level, UnitState& unit, int velocity, const Crowd& cro
 // A random unique's name (the client's FUN_004ac870): on {name seed, 666},
 // a suffix then a prefix into string 0x6b9 ("%0 %1"); then rand(100) < 50
 // builds it again, appellation, suffix, prefix, into 0x6ba ("%0 %1 %2").
+// Each part is FUN_00653f10 (suffix), FUN_00653ed0 (prefix) or FUN_00653f50
+// (appellation): rand(its table's row count) on that seed, the row's Name.
 std::string unique_name(const GameData& game_data, int name_seed) {
     const auto& [pre, suf, app] = game_data.unique_names;
     if (pre.empty() || suf.empty()) return "?";
