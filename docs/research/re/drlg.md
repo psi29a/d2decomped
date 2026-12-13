@@ -1521,6 +1521,10 @@ hooked to check wrapper forwarding; no d2d parity claim is made.
   `1..count-1` produce `id & 0xffffff00`. A valid id returns
   `((id * 0x220) & 0xffffff00) | row_byte`: the original `MOV AL` leaves the
   upper 24 bits of the scaled id intact. The callers consume only `AL`.
+  `tools/emu/lvlprest_animate.py` runs the stock getter on synthetic rows with
+  one extra row past the count, so an off-by-one bound or a dropped signed
+  check claims a byte where the real code returns `AL = 0`; its five planted
+  defects are each caught by one fixed case.
 
 A combined 63-case original-code check under `tools/emu` exercised these eight
 functions and the two environment accessors in lighting.md "Environment
