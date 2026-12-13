@@ -2752,13 +2752,18 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
                 }
                 monster.seq_once = true;
             } else if (skill("Resurrect") || skill("Resurrect2")) {           // srvdofunc 97 (FUN_005ccb10 / FUN_005cc960): the corpse back at full life
-                // FUN_005cc960 puts no state on it: a raised monster gets unit
-                // flags 0x4020000 (no experience, no drop). FUN_005ccb10's
-                // overlay is the skill's srvoverlay (+0x4e), none for Resurrect
-                // and Resurrect2 (their healing is a castoverlay, the client's).
+                // FUN_005ccb10 resolves the corpse (FUN_00553540 != 0 -> flag 0x40,
+                // seq_once), re-checks usable corpse and FUN_0064d910(0x3c01), then calls
+                // FUN_005cc960: unit flags 0x4020000 (no experience, no drop), no state.
+                // FUN_005ccb10's overlay is srvoverlay (+0x4e), none for Resurrect and
+                // Resurrect2 (their healing is a castoverlay, the client's).
                 if (monster.skill_unit >= 0 && std::size_t(monster.skill_unit) < pack.size()) {
+                    monster.seq_once = true;
                     auto& raised = pack[std::size_t(monster.skill_unit)];
-                    if (raised.usable_corpse()) {
+                    UnitShape place = raised.unit.shape;
+                    place.mask = 0x3c01;
+                    if (raised.usable_corpse() && !level.unit_blocked(raised.unit.x, raised.unit.y, place)
+                        && !crowd.at(raised.unit.x, raised.unit.y, place, &raised.unit)) {
                         raised.no_exp = raised.no_drop = true;
                         raised.hit_points = raised.stats.hit_points;
                         raised.life_frac = raised.max_life_frac;

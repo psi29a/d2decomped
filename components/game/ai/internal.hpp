@@ -121,7 +121,7 @@ struct ThinkCtx {
         const auto& body = pack[std::size_t(corpse)].unit;
         UnitShape place = body.shape;
         place.mask = 0x3c01;
-        input.usable = !level.unit_blocked(body.x, body.y, place) && !crowd.at(body.x, body.y, &body);
+        input.usable = !level.unit_blocked(body.x, body.y, place) && !crowd.at(body.x, body.y, place, &body);
     }
     // Destination room reachable from caster's room (or linked neighbour level) and not in town (FUN_00463740, FUN_0061ab00).
     [[nodiscard]] bool dest_in_near_non_town(int dest_x, int dest_y) const {
