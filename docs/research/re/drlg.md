@@ -851,8 +851,9 @@ at all → orientation 10, style 0, sequence 0; still none → fatal.
 - So edge tiles, and everything picked after them in the room, depend on
   which rooms are up first. The game brings rooms up as the player gets
   near; d2d builds in the level's room list order (newest first, i.e. the
-  reverse of the cell order they were made in), then lays the tiles again
-  in the player's order as he brings rooms up (`relevel`).
+  reverse of the cell order they were made in), then, as the player brings
+  rooms up (`relevel`), lays each room onto the rooms up then
+  (`drlg::RoomLayer`, `lay_up`). A room not up keeps that first lay.
 - Act1/Outdoors/Trees.ds1 (v12) declares 14 substitution groups and ends
   12 bytes into the 14th; FUN_00665950 reads past its buffer. In the
   emulator that's zeros (a 0×0 group that stamps nothing); on real
@@ -1631,9 +1632,13 @@ does not apply `FUN_0061ba30`'s room flags and town/Summit whole-level gate,
 and keeps live units in the level instead of storing/remaking them. game.exe frees a
 room about 5 s after the last player moves 2+ rooms away, and rebuilds it on
 return, with a new room1 seed, its edge tiles re-laid against the rooms
-up then, and its units restored from storage. Matching that needs the
-unit storage (SUnitInactive.cpp) and tiles laid as events (up and freed),
-not as one order.
+up then, and its units restored from storage. d2d lays a room as it comes
+up (`lay_up`), but a room going down lays the level's rooms still up again
+in their order, and a room not up keeps the level's first lay where
+game.exe has no tiles, collision or units for it. Matching that needs the
+unit storage (SUnitInactive.cpp), a freed room dropping its tiles, a room
+not up blocking, and arrival bringing its room up before it picks a spot
+(FUN_0056cf40).
 
 ### Freeing an act's levels (Drlg.cpp)
 
