@@ -1251,7 +1251,7 @@ struct ObjectRooms {
     // FUN_00552560: whether the room gets groups, counting it.
     bool open(std::size_t room_at, int room_themes) {
         const auto flags = level.room_flags[room_at];
-        if ((flags & 0x30000) || (flags & 0x800000) || (room_at < level.road_rooms.size() && level.road_rooms[room_at])) return false;   // FUN_0066ba90: a plain room on a path
+        if ((flags & 0x30000) || (flags & 0x800000) || (room_at < level.road_rooms.size() && level.road_rooms[room_at])) return false;   // FUN_0066ba90: a plain room on a path (FUN_0067d7a0, +0x54 & 0x80)
         if (target == 0x7fffffff) target = int(std::ranges::count_if(level.room_flags, [](std::uint32_t room_flag) { return !(room_flag & 0x800000); }));
         ++counter;
         if (room_themes) {                                                                              // FUN_00552400

@@ -231,7 +231,7 @@ RevivedLife revive_life(const Monsters& monsters, int type, int difficulty, int 
 // The level a spawned monster starts at (FUN_00573cb0 0x573e15..0x573e70):
 // its MonStats Level / Level(N) / Level(H); in an expansion game on
 // Nightmare or Hell the area's Levels.txt MonLvl2Ex / MonLvl3Ex instead
-// (FUN_0061a1b0 -> FUN_0061dca0), unless the row is noRatio (MonStats flag
+// (FUN_0061a1b0 -> FUN_0066bab0, the room's level -> FUN_0061dca0), unless the row is noRatio (MonStats flag
 // +0xc & 4) or boss (+0xc & 0x40: masks 0x6ce270 / 0x6ce280), which keep
 // their own. `area_level` is that Levels.txt column of the area the unit is
 // made in, -1 when the area isn't known (the MonStats level, as before).
@@ -367,6 +367,21 @@ int diablo_score(const DiabloPick& pick, int life_pct, bool reach, bool line_cle
     const int ranked = (pick.left_level * pick.left_rank + pick.right_level * pick.right_rank) / 4;
     const int score = ((life_pct < 20 ? 100 : 0) * 3 + resists + closeness * 5 + (ranked + (pick.state_b ? 200 : 0) + pick.max_damage / 2) * 2) / 22;
     return score == 0 ? 1 : score;
+}
+
+// FUN_0067a000 (path type 8's builder in the path table at 0x6eb6d8).
+// The vector from the attacker to the struck unit, scaled so its larger
+// axis is `dist / 2 + 1` subtiles (C division), added to the struck unit;
+// no step when the two share a subtile. The point is packed x | y << 16 in
+// game.exe, so each coordinate wraps at 16 bits. game.exe then cuts it
+// with FUN_00679720 (straight_line) and goes there at 1 subtile a frame;
+// tools/emu/knockback_point.py checks this part against game.exe.
+std::pair<int, int> knockback_point(int x, int y, int from_x, int from_y, int dist) {
+    const int dx = x - from_x, dy = y - from_y;
+    const int larger = std::max(std::abs(dx), std::abs(dy));
+    const int reach = dist / 2 + 1;
+    const int step_x = larger ? reach * dx / larger : 0, step_y = larger ? reach * dy / larger : 0;
+    return { int(std::uint16_t(x + step_x)), int(std::uint16_t(y + step_y)) };
 }
 
 // Distance between two units of sizes `size_a` / `size_b` (MonStats2

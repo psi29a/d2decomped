@@ -1238,17 +1238,29 @@ auto Fight::take_blows(Monster& struck, const Foe& foe, std::uint32_t now_ms) ->
         return false;
     }
 
+// A monster's knockback (LAB_005a77d0): with mGH and mKB (FUN_0046c140
+// bits 3 and 13), path type 8 (FUN_00648cf0) of length 5, 10 for class 0x4e
+// (FUN_00648e40, path +0x90), built by FUN_0067a000 (rules::knockback_point,
+// cut where it's blocked by rules::straight_line), then mode KB (FUN_00553570
+// 0xd) whether it moves or not. The cut asks the level's collision only;
+// game.exe's (FUN_0064d910) also holds the units standing there.
 auto Fight::knock_back(Monster& target, float from_x, float from_y, std::uint32_t now_ms) -> void {
         const auto& type_info = game_data->monsters.types[std::size_t(target.type)];
-        if (!type_info.can_get_hit || !type_info.can_knock_back) return;   // LAB_005a77d0: FUN_0046c140 bits 3 and 13
-        const float reach = type_info.base == 0x4e ? 2.f : 1.f;
-        const float dx = target.unit.x - from_x, dy = target.unit.y - from_y, distance = std::max(std::hypot(dx, dy), 0.01f);
-        const float next_x = target.unit.x + dx / distance * reach, next_y = target.unit.y + dy / distance * reach;
-        if (!level->unit_blocked(next_x, next_y, target.unit.shape)) {
-            target.leap_from_x = target.unit.x; target.leap_from_y = target.unit.y; target.leap_to_x = next_x; target.leap_to_y = next_y;
-            target.leaping = false;
-            set_mode(*game_data, target, "KB", now_ms);
-        }
+        if (!type_info.can_get_hit || !type_info.can_knock_back) return;
+        const int x = int(std::floor(target.unit.x * 5)), y = int(std::floor(target.unit.y * 5));
+        auto end = d2d::rules::knockback_point(x, y, int(std::floor(from_x * 5)), int(std::floor(from_y * 5)), type_info.base == 0x4e ? 10 : 5);
+        // game.exe's subtiles are never negative; a monster carried across
+        // levels (monsters_cross) can be, so the 16-bit point is undone into
+        // a step from (x, y), at most dist / 2 + 1 long.
+        end = { x + int(std::int16_t(end.first - x)), y + int(std::int16_t(end.second - y)) };
+        const auto blocked = [&](int at_x, int at_y) { return level->unit_blocked((float(at_x) + 0.5f) / 5, (float(at_y) + 0.5f) / 5, target.unit.shape); };
+        static_cast<void>(d2d::rules::straight_line(x, y, end, blocked));   // only the cut point matters, not whether the line was clear
+        const bool moves = end != std::pair{ x, y };
+        target.leap_from_x = target.unit.x; target.leap_from_y = target.unit.y;
+        target.leap_to_x = moves ? (float(end.first) + 0.5f) / 5 : target.unit.x;
+        target.leap_to_y = moves ? (float(end.second) + 0.5f) / 5 : target.unit.y;
+        target.leaping = false;
+        set_mode(*game_data, target, "KB", now_ms);
     }
 
 auto Fight::monster_dots(std::uint32_t now_ms, float elapsed) -> void {

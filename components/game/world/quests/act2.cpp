@@ -48,7 +48,7 @@ auto World::act2_join() -> void {
         summoner = {};
         summoner.join(quests());
         tombs = {};
-        { auto act = d2d::drlg::act_seed(game_data->map_seed); tombs.true_tomb = d2d::drlg::roll_act2_tombs(act).boss; }   // FUN_0061aeb0: act +0x94
+        { auto act = d2d::drlg::act_seed(game_data->map_seed); tombs.true_tomb = d2d::drlg::roll_act2_tombs(act).boss; }   // FUN_0061aeb0 -> FUN_00642230: act +0x94
         tombs.join(quests());
         staff = {};
         staff.join(quests(), staff_items(), false);
