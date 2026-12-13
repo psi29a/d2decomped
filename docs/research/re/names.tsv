@@ -1320,6 +1320,7 @@ address	name	evidence
 004f8810	tile_block_blit	A block with flag bit 2 (+8) through tile_rle_blit_a, else FUN_004f69b0, each at 0x7d2348 + (shade >> 3) × 0x40. Only caller FUN_004f8b80 (unnamed-frontier.md)
 004f88b0	tile_blit_clip	(From its calls and data:) clips a tile to the view (0x72db48, 0x72db84, 0x72dbc0) and draws it (tile_blit_iso). Only caller FUN_004f8b80 (unnamed-frontier.md)
 004f89f0	tile_blit_clip_lit	As tile_blit_clip through tile_blit_iso_lit. Only caller FUN_004f8b80 (unnamed-frontier.md)
+004f8de0	view_box_state_commit	ECX, EDX, two stack words (ret 8): the four stored at 0x7d5448..0x7d5454; when EDX differs from 0x7d557c it is stored there and view_step_fill runs, when 0x7c8cc4 differs from 0x72dbfc view_box_set(EDX, word 1) runs; verified view_box_state_commit.py (unnamed-frontier.md)
 004f8fc0	set_7d55d8	DAT_007d55d8 = the value; 1. Only caller the app start FUN_0044b8a0 (unnamed-frontier.md)
 004f9130	renderer_slot_d4	The renderer's slot +0xd4. Only caller FUN_0044f360 (unnamed-frontier.md)
 004f9140	set_7d55b0	DAT_007d55b0 = the value; 1. 4 callers, among them FUN_0043b080 (unnamed-frontier.md)
