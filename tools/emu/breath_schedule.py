@@ -89,13 +89,15 @@ class World:
             e.w32(self.game + 0xa8, self.now)
             e.call(do, SKILL, LVL, ecx=self.game, edx=self.unit)
             if len(self.flames) > 300:
-                break
+                raise SystemExit(f"case {' '.join(map(str, case))}: past 300 flames with a do still queued")
         ends = [frame for kind, frame in self.queue if kind == 1]
         end = min(ends) - START if ends else -1
         return self.flames, end
 
 
 def gen(count, seed):
+    if count < 0:
+        sys.exit("gen: the case count can't be negative")
     rng = random.Random(seed)
     out = []
     for calc2 in (-3, 0, 1, 2, 15, 40):
@@ -124,12 +126,20 @@ def game(diablight=False):
 
 def compare(game_path, d2d_path):
     def lines(path):
-        return [text.rstrip("\n") for text in open(path) if " | " in text]
+        out = []
+        with open(path) as rows:
+            for number, text in enumerate(rows, 1):
+                if not text.strip():
+                    continue
+                if " | " not in text:
+                    sys.exit(f"{path}:{number}: a malformed row: {text.rstrip()}")
+                out.append(text.rstrip("\n"))
+        return out
     want, got = lines(game_path), lines(d2d_path)
     if len(want) != len(got):
         print(f"{len(want)} game.exe lines, {len(got)} d2d lines")
         return 1
-    bad = [(a, b) for a, b in zip(want, got) if a != b]
+    bad = [(a, b) for a, b in zip(want, got, strict=True) if a != b]
     for a, b in bad[:10]:
         print(f"game.exe {a}\nd2d      {b}")
     print(f"{len(want)} cases, {len(bad)} differ")
@@ -141,7 +151,9 @@ if __name__ == "__main__":
     if command == "gen":
         gen(int(sys.argv[2]), int(sys.argv[3]))
     elif command == "game":
-        game("--diablight" in sys.argv[2:])
+        if sys.argv[2:] not in ([], ["--diablight"]):
+            sys.exit(f"game: unknown arguments {' '.join(sys.argv[2:])}\n\n{__doc__}")
+        game(sys.argv[2:] == ["--diablight"])
     elif command == "compare":
         sys.exit(compare(sys.argv[2], sys.argv[3]))
     else:
