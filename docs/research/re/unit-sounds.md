@@ -40,8 +40,13 @@ override the triple before it's used:
   through its pointer; five planted defects are caught.
 - `FUN_004ca2c0` **GetSndUnitClassId** returns `nClassId` — a monster's
   MonSounds row or a transformed player's effective class.
-- `FUN_004ca380` **GetSndUnitMode** returns `nAnimMode` — the effective
-  mode (SQ masked to a plain attack mode by a transform, for instance).
+- `FUN_004ca380` **snd_unit_mode** (Ghidra GetSndUnitMode) returns `nAnimMode` — the effective
+  mode (SQ masked to a plain attack mode by a transform, for instance). The
+  unit arrives in ESI; a null unit defaults the type to 6 and the class to −1.
+  Verified against game.exe by `tools/emu/snd_unit_mode.py`, which scripts the
+  unit's fields, lets `FUN_00621190` run for real and hooks only
+  `FUN_00645270` as a recorder (it may write a transformed mode back through
+  the mode pointer); four planted defects are caught.
 
 So a Druid under a States.txt transform (werewolf / werebear, or any
 other state with a gfxtype) picks its swing and impact sounds as the
