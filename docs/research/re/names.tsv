@@ -828,6 +828,7 @@ address	name	evidence
 00482e00	file_open_probe_2	Another copy of file_open_probe (FUN_0042fce0): ECX the name, 0x4192f0 with (0, ECX, 0, the frame slot the pushed ECX occupies), a non-zero answer closes the record stored there and returns 1; the same 44 bytes with the jump targets relative to this start (source-frontier.md)
 00482e30	endgame_archive_open	(From its calls and data:) opens a file under DATA\LOCAL in the language folder (FUN_00525260, FUN_004192f0) from 0x6d41a0 / 0x6d41a4, closes it (FUN_004198d0). Only caller FUN_00482ef0 (unnamed-frontier.md)
 00483300	set_7bc9d4	DAT_007bc9d4 = 1. Only caller FUN_004a2cb0 (unnamed-frontier.md)
+00483310	run_start_state_reset	No args, RET: clears the state block at 0x7bc9d4 (+0 byte), stores FUN_0040eb10's zero flag at +2 (the stub returns 0 in this build, so +2 = 1) and zeroes +3/+4; the block is what set_7bc9d4/get_7bc9d7 touch and quests-act4.md documents +4 as the LoD cinematic gate. Only caller FUN_0044f360 (net-join.md). run-start-state-reset.md
 00483350	get_7bc9d7	Returns the byte 0x7bc9d7. 5 callers, ported: FUN_004a23d0, FUN_004a34f0, FUN_004a3e40 (unnamed-frontier.md)
 004833e0	char_stats_row	ECX class: class*0xc4 + tables+0xbc4, 0 past tables+0xbc8 (the 0xc4-byte class record FUN_005706d0 reads)
 00483410	sets_row	ECX id: id*0x128 + tables+0xc0c, 0 past tables+0xc10: 32 rows loaded, Sets.txt's count
