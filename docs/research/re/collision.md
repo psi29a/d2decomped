@@ -5180,7 +5180,8 @@ and `0x21f` call `FUN_0058ec00(unit, 3 or 1, +0x4c)`; class `0x138` writes the b
 `0x4000000` and bit `2` sets `0x20000` again.
 
 d2d: no port (it keeps no inactive-monster list). Not traced: the `FUN_005a0180` mask meanings (decompile names are
-leads), the AI command id `10` meaning, `FUN_00544f20`'s effect, and the `FUN_005424f0` caller context.
+leads), the AI command id `10` meaning, and the `FUN_005424f0` caller context. Traced since: `FUN_00544f20`'s effect
+is quests-act3.md's carrier-release gate (verified by `tools/emu/quest_bound_carrier_release.py`).
 
 Re-check: `python3 tools/ghidra/fn.py 005421a0 00541fe0 00541e20`; disassemble `005422e5`..`0054231c` for the call order.
 
