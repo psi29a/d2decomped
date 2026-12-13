@@ -95,7 +95,9 @@ def model(words, inverse_of):
 
 def apply_mutation(words, mutation):
     """The entry a defect describes; the plain one is the model itself."""
-    inverse_of = lambda value: inverse_cache[value]
+    def inverse_of(value):
+        return inverse_cache[value]
+
     entry = model(words, inverse_of)
     if mutation == "head_inverse_dropped":
         entry[48] = words[0]
