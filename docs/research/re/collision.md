@@ -5216,3 +5216,29 @@ select the signs of fixed five-cell x and y offsets. This
 is not a random coordinate selection. The created unit type and final two
 spawn arguments are fixed at 0 and 1. The row field at `+2` and the table's
 gameplay role are not identified here.
+
+### The collision-grid cell stamp used by missiles and surfacing: `FUN_0064cb90` (batch 31)
+
+`tools/emu/room_collision_grid_word_or.py` verifies this function against
+game.exe with both lookups hooked. It takes four stack dwords (`RET 0x10`):
+the room record a0, x in a1, y in a2 and a flag word in a3 (only its low
+word reaches memory). `FUN_00463740(room, x, y)` picks the cell record for
+that point; `room_collision_grid_get` (`FUN_0061a010`) returns the grid at
+the cell's `+0x20`. From the grid fields at `+0`, `+4` and `+8` the index is
+`(y - [g+4]) * [g+8] - [g+0] + x` in 32-bit wrap, and a3's low word is ORed
+into that 16-bit cell of the array at `[g+0x20]`. No bounds check runs: a
+bad index writes wherever it lands. A null from any lookup stops the
+function; so does a null base at `[g+0x20]`, and `FUN_00463740`'s own guard
+returns 0 for a null room record, which takes the same stopping path.
+
+Callers (XrefsTo): `d2d_missile_do_stamp_then_strike` (`005ae504`, OR of
+0x40 on the missile's subtile) and two sites in `FUN_004afce0` on surfacing
+(`004afe9e` ORs 0x1000, `004aff07` ORs 0x100), both reading x/y from the
+unit type as collision.md documents for that function. The clear twin at
+`0064cbe0` (NOT then AND) is out of scope for this oracle; the sibling
+bit-setters `FUN_0064d060`..`FUN_0064de30` are described in
+unnamed-frontier.md.
+
+Re-check: `python3 tools/ghidra/fn.py 0064cb90`; disassemble
+`0064cb90`..`0064cbd7`; oracle with
+`cd tools/emu && .venv/bin/python room_collision_grid_word_or.py --exe <game.exe> --mutation-check`.
