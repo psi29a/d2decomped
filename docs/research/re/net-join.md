@@ -413,6 +413,25 @@ Read from each function's disassembly, with the callers from
 | `FUN_0052f940` | ECX: a record, EDX: a name. When the probe `FUN_0052f8b0(EDX)` is nonzero, the name is copied as it is to `+0x2a` (`FUN_004135d0`, bound 0x7fffffff). Otherwise the name is copied into a 16-byte buffer, cut to 11 bytes when its length is 13 to 15 (a longer name is copied whole), and the candidates are tried in order: name + `~%d` with EDX itself (the pointer, not a count; the format at `0x6e0754` is `~%d`), then `name~1` to `name~98` (format `%s~%d` at `0x6e074c`). The first candidate the probe accepts (nonzero) is copied to `+0x2a`. `name~99` is not copied: the fatal report (line 0x263) follows it either way. A name of 16 or more bytes is copied past the 16-byte buffer, and the first candidate can run past it too (bugs.md #112) | `FUN_00530930`, `FUN_00530bf0` |
 | `FUN_00530820` | ECX: a table object (mask at `+0x24`, bucket base at `+0x1c`, a list head at `+8`, a node base at `+4`); stack a0 (the key), a2, a3 (`ret 0x10`; a1 is not read). The bucket is `a0 & mask` (`FUN_00530600` is called on it, but both branches use the same index). Its address (`[+0x1c] + bucket * 12`) goes to vtable slot 1 (`[*ECX + 4]`) with a2 and a3, which returns a record's address. The record's link is at the record plus the dword at `+4` (the link's offset in a record); a result of 0 takes the head at `+8` as the link. A link already in a list is taken out first, then it is put in the list at `+8` (the pointers at +0 and +4 of the link), and a0 is stored at the record's first dword (`mov [eax], ecx` at `0x5308ad`). The result is not tested before that store | `FUN_005308c0`, `FUN_005308f0`, `FUN_00530930`, `FUN_00530bf0` |
 
+### `FUN_0052fee0` (`client_current_game`) borrows a client's game, locked
+
+ECX a client id — its three call sites pass one: `FUN_0053f3d0`, the class-1 pump handler described above,
+passes the dword at its argument's start and logs "[ProcessClientMessage] Client %d is not in any game" when
+the answer is 0; `FUN_005389a0`, which keeps a latency average on the pong path, compares the id with the
+records on its game's client list; `FUN_005306e0` logs it as the clientid of a `[JOIN 3]` character received
+from CS. The id goes to `FUN_0052b610` (`qs_client_value`, one pushed word) and its answer is looked up by
+`FUN_0052e860`, which answers with the game record whose lock `+0x18` it entered, or 0 ("The server's game
+list" below). The record comes back in EAX only when its client list carries this id (`FUN_005381c0`,
+`game_has_client_id`: ECX the record, EDX the id) — locked, for its caller to release with `FUN_0052da90`,
+whose caller list includes these three handlers. A membership miss unlocks that record first; a zero lookup
+answer runs no test and no unlock; either failure leaves 0 in EAX.
+
+`tools/emu/client_current_game.py` hooks the four callees with scripted replies and compares the run — call
+order, the key of the lookup, which record and id reach the membership test and the unlock, and EAX — with a
+model written from the disassembly; each planted defect diverges on one fixed case.
+
+Run: `cd tools/emu && .venv/bin/python client_current_game.py --exe ../../../deps/bin/game.exe --mutation-check`
+
 ### The server's game list
 
 A host keeps its games in two places. The slot array at `0x882d38`
