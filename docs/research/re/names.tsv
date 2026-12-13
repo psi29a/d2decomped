@@ -1398,6 +1398,7 @@ address	name	evidence
 004f6980	renderer_shadow_tile	slot +0xa4 (lighting.md "Tile shadows")
 004f6bb0	tile_iso_light_blit	Blits 15 iso tile rows through the light ramp (ramp 0x7ca320, blend table 0x7d2348); row offset/width/mask tables at 0x72db48 / 0x72db84 / 0x72dbc0, stride from DAT_007d544c. Caller FUN_004f8850 picks it against the RLE blitter on flag bit 2 (+8) (tile-iso-light-blit.md)
 004f6f60	tile_rle_blit_a	(From its data:) a DT1 block blitter on the frame buffer (DAT_007d544c). Callers FUN_004f8050 and one more (unnamed-frontier.md)
+004f71a0	tile_rle_light_blit	EDX dst, ECX control stream, six stack dwords (a5 row count, a6 shift): RLE rows through the light ramp at 0x7ca320 and the palette at 0x7d2348; runs up to 32 pixels write palette[(ramp<<8)|mask], longer skips. Callers FUN_004f8120 (wall block), FUN_004f8850 (block corners) (tools/emu/rle_light_blit.py, rle-light-blit.md)
 004f7580	tile_blit_iso	(From its data:) a tile blit with clipping against the view (0x7c97a0, 0x7ca318, 0x7d2334, 0x7d233c). Callers FUN_004f8050, FUN_004f88b0 (unnamed-frontier.md)
 004f7850	tile_blit_iso_lit	(From its data:) as tile_blit_iso with the light tables (0x7ca320, 0x7d2348). Callers FUN_004f8120, FUN_004f89f0 (unnamed-frontier.md)
 004f7cc0	light_ramp_build	Startup builder of the tile light ramp at 0x7ca320: fills exactly [0x7ca320, 0x7d2320), 1024 rows of 32 bytes; row j (o=j//32, k=j%32) byte i is ((o*0x1000000 + i*((k-o)<<19)) clamped above 0x1effffff >> 24. Only caller FUN_004f8dc0 at startup (measured 2026-12-04). Verified light_ramp_build.py
