@@ -916,6 +916,18 @@ static void cast_bestow(const GameData& game_data, const d2d::rules::Skill& skil
     ally.set_life_fine(int(std::min<std::int64_t>(std::max<std::int64_t>(life, 1), max_life)));
 }
 
+// Mirror FUN_0054da60: BaseId (+0x02) when steps <= 0, else walk NextInClass (+0x04)
+// `steps` times, returning -1 if `row` or any link leaves the table.
+static int next_in_class_step(std::span<const d2d::rules::MonType> types, int row, int steps) {
+    if (row < 0 || std::size_t(row) >= types.size()) return -1;
+    if (steps <= 0) return types[std::size_t(row)].base;
+    for (int step = 0; step < steps; ++step) {
+        row = types[std::size_t(row)].next_in_class;
+        if (row < 0 || std::size_t(row) >= types.size()) return -1;
+    }
+    return row;
+}
+
 void andariel_missile(const GameData& game_data, const Monster& monster, const std::string& name, float dx, float dy, std::uint32_t now_ms,
                       std::vector<Missile>& missiles, int lvl, const d2d::rules::Skill* carried) {
     const auto found = game_data.missiles.find(name);
@@ -2889,19 +2901,35 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
                     // (baalthrone); no server code tests the state.
                     if (monster.skill_unit >= 0 && std::size_t(monster.skill_unit) < pack.size()) {
                         auto& whipped = pack[std::size_t(monster.skill_unit)];
-                        const bool minion = whipped.type >= 0 && game_data.monsters.types[std::size_t(whipped.type)].base == 0x1c5;
-                        const bool lusted = whipped.curse.skill == monster.skill && now_ms < whipped.curse.until;   // Bloodlust, a curse state: put_state's curse slot
-                        const int chance = d2d::rules::eval_calc(game_data.skills, cast->calc[0], {}, monster.skill, lvl);
-                        const auto summon = game_data.monsters.by_id.find(cast->summon);
-                        if (whipped.alive() && minion && chance <= monster.seed(100) && !lusted && summon != game_data.monsters.by_id.end()) {
-                            morph_monster(game_data, whipped, summon->second, rng, d2d::rules::game_players(players_in(foes), players_counted), level_region);
-                            whipped.aware = true;
-                            set_mode(game_data, whipped, cast->summode.empty() ? "NU" : cast->summode, now_ms);
-                            d2d::log::info("{} whips a minion into a suicide minion", monster.npc.name);
-                        } else if (whipped.alive()) {
-                            const int frames = std::max(d2d::rules::eval_calc(game_data.skills, cast->auralen, {}, monster.skill, lvl), 0);
-                            put_state(game_data, whipped, { monster.skill, lvl, now_ms + std::uint32_t(frames) * 40 }, now_ms);
-                            d2d::log::info("{} #{} whips {} #{} into a bloodlust ({} frames)", monster.npc.name, monster.id, whipped.npc.name, whipped.id, frames);
+                        if (whipped.alive()) {
+                            const auto& mon_types = game_data.monsters.types;
+                            const bool valid_type = whipped.type >= 0 && std::size_t(whipped.type) < mon_types.size();
+                            const int minion_base = 0x1c5 < game_data.mon_bin.size() ? int(game_data.mon_bin[0x1c5]) : -1;
+                            const bool minion = valid_type && minion_base >= 0 && mon_types[std::size_t(whipped.type)].base == minion_base;
+                            const auto* held_curse = whipped.curse.skill >= 0 && now_ms < whipped.curse.until
+                                ? game_data.skills.get(whipped.curse.skill) : nullptr;
+                            const bool lusted = held_curse && (whipped.curse.skill == monster.skill
+                                || (!cast->auratarget.empty() && held_curse->auratarget == cast->auratarget));
+                            const int chance = minion ? d2d::rules::eval_calc(game_data.skills, cast->calc[0], {}, monster.skill, lvl) : 0;
+                            if (minion && chance <= monster.seed(100) && !lusted) {
+                                // FUN_005d1e10: step spawn row by whipped TransLvl via NextInClass (FUN_0054da60);
+                                // never falls back to Bloodlust on missing/exhausted morph row.
+                                const auto summon = game_data.monsters.by_id.find(cast->summon);
+                                const int target_type = summon == game_data.monsters.by_id.end()
+                                    ? -1 : next_in_class_step(mon_types, summon->second, mon_types[std::size_t(whipped.type)].trans_lvl);
+                                if (target_type >= 0 && std::size_t(target_type) < mon_types.size())
+                                    morph_monster(game_data, whipped, target_type, rng, d2d::rules::game_players(players_in(foes), players_counted), level_region);
+                                whipped.aware = true;
+                                ai_toggle(game_data, whipped, 15);
+                                set_mode(game_data, whipped, cast->summode.empty() ? "NU" : cast->summode, now_ms);
+                                if (cast->sumumod > 0 && cast->sumumod < 0x2b && !std::ranges::contains(whipped.mods, cast->sumumod))
+                                    whipped.mods.push_back(cast->sumumod);
+                                d2d::log::info("{} whips a minion into a suicide minion", monster.npc.name);
+                            } else {
+                                const int frames = std::max(d2d::rules::eval_calc(game_data.skills, cast->auralen, {}, monster.skill, lvl), 0);
+                                put_state(game_data, whipped, { monster.skill, lvl, now_ms + std::uint32_t(frames) * 40 }, now_ms);
+                                d2d::log::info("{} #{} whips {} #{} into a bloodlust ({} frames)", monster.npc.name, monster.id, whipped.npc.name, whipped.id, frames);
+                            }
                         }
                     }
                 } else if (cast->srvdofunc == ServerDoFunction::kImpregnate) {
