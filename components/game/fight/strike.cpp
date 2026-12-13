@@ -2126,12 +2126,52 @@ auto Fight::spot(const d2d::rules::Skill& skill, std::uint32_t now_ms, const Cas
                     if (special) ai_toggle(*game_data, monster, special);
                     if (skill.srvdofunc == ServerDoFunction::kConfuse) { monster.align = 1; set(monster, 3, 0); }
                 };
-                if (skill.srvdofunc == ServerDoFunction::kAttract || skill.srvdofunc == ServerDoFunction::kTaunt) {
+                if (skill.srvdofunc == ServerDoFunction::kTaunt) {
+                    // Taunt (FUN_005d8570): the unit cast at (FUN_00553540) when FUN_005d8510 takes it (a
+                    // monster whose think swaps_ai lets, alive, no player's) and it's an enemy (FUN_00554200,
+                    // 0x5d85cf..0x5d85f3); else the nearest within 20 subtiles of the caster (FUN_0056bbc0(..,
+                    // 0x14, FUN_005d8510) at 0x5d8601): FUN_0056b7e0's walk (dx^2 + dy^2 <= 400 on whole
+                    // subtiles, filter 0x8783) whose LAB_0056bb20 keeps a unit FUN_005d8510 takes when it's
+                    // strictly nearer (0x56bba0), so the first of equals in the walk's order: the caster's
+                    // room's near list, each room's units newest first. None: nothing.
+                    constexpr int kTauntReach = 20;
+                    constexpr std::uint32_t kTauntFilter = 0x8783;
+                    const auto taunt_takes = [&](const Monster& monster) { return monster.alive() && swaps_ai(*game_data, monster); };
+                    int taunted = -1;
+                    if (caster.target >= 0 && std::size_t(caster.target) < monsters.size())
+                        if (const auto& clicked = monsters[std::size_t(caster.target)]; taunt_takes(clicked) && !d2d::rules::friends(2, clicked.align))
+                            taunted = caster.target;
+                    if (taunted < 0 && level) {
+                        std::vector<int> rooms;
+                        for (const auto& [room_level, near_room] : near_rooms(*game_data, *level, caster.x, caster.y))
+                            if (room_level == level) rooms.push_back(near_room);
+                        restamp();                                   // the lists as they stand now (FUN_0064c2c0 re-files a unit as it changes rooms)
+                        std::vector<d2d::rules::RoomUnit> units;
+                        units.reserve(monsters.size());
+                        for (const auto& monster : monsters) units.push_back({ room_of(*level, monster.unit.x, monster.unit.y), monster.targetable(), monster.unit.room_stamp });
+                        const int from_x = int(std::floor(caster.x * 5)), from_y = int(std::floor(caster.y * 5));
+                        int best = 0x7fffffff;
+                        for (const int index : d2d::rules::room_order(units, rooms)) {
+                            const auto& monster = monsters[std::size_t(index)];
+                            const int off_x = monster.unit.x.subtile() - from_x, off_y = monster.unit.y.subtile() - from_y;
+                            if (!d2d::rules::area_reach(off_x, off_y, kTauntReach) || off_x * off_x + off_y * off_y >= best
+                                || !filter_takes(kTauntFilter, monster, caster.x, caster.y, monster.align == 2) || !taunt_takes(monster))
+                                continue;
+                            best = off_x * off_x + off_y * off_y;
+                            taunted = index;
+                        }
+                    }
+                    // The put (FUN_005c35c0, 0x5d86e8, its return unread), then FUN_005dd330(taunted, 0) at
+                    // 0x5d8718 clears its leader put or not: a neutral one is picked (FUN_005d8510 reads no
+                    // alignment; FUN_00554200 and 0x8783's 0x8000 take it) and its put refused (0x5c35e4).
+                    if (taunted >= 0) {
+                        monsters[std::size_t(taunted)].leader_lost = true;
+                        put(std::size_t(taunted));
+                    }
+                } else if (skill.srvdofunc == ServerDoFunction::kAttract) {
                     if (actor->attack_mon >= 0 && std::size_t(actor->attack_mon) < monsters.size()) {
                         auto& lure = monsters[std::size_t(actor->attack_mon)];
-                        if (skill.srvdofunc == ServerDoFunction::kTaunt) {
-                            if (lure.alive()) put(std::size_t(actor->attack_mon));
-                        } else if (lure.alive() && !lure.align && swaps_ai(*game_data, lure)) {
+                        if (lure.alive() && !lure.align && swaps_ai(*game_data, lure)) {
                             // Attract (FUN_005c3b90 -> FUN_005c31f0): evil, FUN_0056e2f0(0x13), alive.
                             put(std::size_t(actor->attack_mon));
                             lure.align = 1;

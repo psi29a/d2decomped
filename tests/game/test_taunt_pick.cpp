@@ -8,7 +8,8 @@
 // leader is gone (leader_lost; `-` none): the player at the caster's
 // subtile, the monsters in case order in one room, the clicked one as
 // attack_mon. Typed-in rows (test_data.hpp); no game data. Without
-// arguments it skips (rc 77).
+// arguments, fixed cases: the unit cast at when Taunt takes it, else the
+// nearest it takes within 20 subtiles of the caster, the newest of equals.
 
 #include <ai/units.hpp>
 #include <case_input.hpp>
@@ -23,6 +24,7 @@
 #include <uniques.hpp>
 #include <world.hpp>
 
+#include <cassert>
 #include <cstdint>
 #include <cstdio>
 #include <exception>
@@ -132,12 +134,47 @@ int pick_cases() {
     return 0;
 }
 
+// The fixed cases, the caster at subtile (200, 200): the monster holding Taunt's state and the one whose leader is gone.
+int checks() {
+    Scene scene;
+    const auto cast = [&](int clicked, const std::vector<Unit>& units) { return scene.cast(200, 200, clicked, units); };
+    using Took = std::pair<int, int>;
+    const Took within = cast(-1, { { 212, 200, kTaken } });
+    assert(within == Took(0, 0));                                                    // none cast at: the one within 20
+    const Took on_radius = cast(-1, { { 220, 200, kTaken } });
+    assert(on_radius == Took(0, 0));                                                 // on the radius: 400 <= 400
+    const Took past = cast(-1, { { 221, 200, kTaken } });
+    assert(past == Took(-1, -1));                                                    // a subtile past it: none
+    const Took diagonal_in = cast(-1, { { 212, 216, kTaken } });
+    assert(diagonal_in == Took(0, 0));                                               // 144 + 256
+    const Took diagonal_out = cast(-1, { { 213, 216, kTaken } });
+    assert(diagonal_out == Took(-1, -1));                                            // 169 + 256
+    const Took refused = cast(0, { { 203, 200, kChampion }, { 215, 200, kTaken } });
+    assert(refused == Took(1, 1));                                                   // cast at one it refuses: the nearest
+    const Took ally = cast(0, { { 203, 200, kAlly }, { 215, 200, kTaken } });
+    assert(ally == Took(1, 1));                                                      // cast at an ally: the same
+    const Took corpse = cast(-1, { { 202, 200, kCorpse }, { 210, 200, kTaken } });
+    assert(corpse == Took(1, 1));                                                    // a corpse isn't taken
+    const Took equals = cast(-1, { { 203, 204, kTaken }, { 204, 203, kTaken } });
+    assert(equals == Took(1, 1));                                                    // equals: the newest, walked first
+    const Took far_cast_at = cast(1, { { 205, 200, kTaken }, { 230, 200, kTaken } });
+    assert(far_cast_at == Took(1, 1));                                               // cast at one it takes: that one, however far
+    // A neutral one (confused, attracted) is picked, FUN_005c35c0 refuses the put (0x5c35e4), and its leader goes
+    // all the same (FUN_005dd330 at 0x5d8718).
+    const Took neutral_cast_at = cast(0, { { 203, 200, kNeutral }, { 202, 200, kTaken } });
+    assert(neutral_cast_at == Took(-1, 0));
+    const Took neutral_nearest = cast(-1, { { 203, 200, kNeutral }, { 210, 200, kTaken } });
+    assert(neutral_nearest == Took(-1, 0));
+    std::puts("OK: Taunt takes the unit cast at, else the nearest within 20 subtiles of the caster, and clears its leader "
+              "put or not (FUN_005d8570, FUN_0056bbc0)");
+    return 0;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) try {
     if (argc > 1 && std::string_view(argv[1]) == "--taunt-pick") return pick_cases();
-    std::printf("SKIP: needs --taunt-pick < CASES\n");
-    return D2D_TEST_SKIPPED;
+    return checks();
 } catch (const std::exception& error) {
     std::printf("test_taunt_pick: %s\n", error.what());
     return 1;
