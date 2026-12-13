@@ -2997,6 +2997,21 @@ Cited from the decompile (no oracle run); re-check with
   Callers: FUN_004c83c0, FUN_004c8d90, FUN_004c9120, FUN_004c9b40 (its last
   call, after the skill-list header is set). What kind 6 or the 0x32 stand
   for is not read here (cited). d2d: **not ported** (a client-side list).
+- **FUN_004c9420**(unit) (55 bytes; ECX the unit — the callback's dispatch above
+  sends the `+0x2e` value 0x4c here, and the 0xa5 packet handler at `0x45d723`
+  calls it too, net-packets.md): passes the unit to FUN_006439f0 (the unit's
+  skill lookup by id, collision.md) with EDX untouched. A record back gets
+  `skill_get_flags` (FUN_006446a0, its `+0xc` word); bit 0 of the low byte
+  (`TEST AL, 1`) then asks for the mark, and `skill_set_flags` (FUN_00644660)
+  writes `flags | 2`. With or without a record, FUN_004ca900 runs with
+  (unit, 0x9e3) — collision.md's "is a sound in this category already playing
+  on this unit" — and the function tail-jumps to FUN_004ba840 with that answer:
+  the walker over the global playing-sound list (`DAT_007c5458`) that marks an
+  entry. What category 0x9e3 is in Sounds.txt and what the two bits mean is not
+  traced here. Run: `tools/emu/skill_flag_and_sound.py` hooks the four callees
+  plus the tail target and checks the call order, the arguments and the final
+  EAX against a model; five planted defects each diverge on one fixed case.
+  d2d: **not ported** (a client-side skill-state handler).
 - **FUN_00620250**(unit) (56 bytes) -> the unit's selected (current) skill
   node: FUN_006439a0 returns field `+0x10` of the skill-list header (unit
   `+0xa8`; it takes the header in ECX, fastcall, which the decompile drops;
