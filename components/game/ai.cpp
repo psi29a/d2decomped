@@ -900,6 +900,22 @@ static int slow_missiles_pct(const GameData& game_data, const Monster& monster, 
     return -1;
 }
 
+// Bestow / ZakarumHeal (srvdofunc 96, FUN_005cc840): resolve target (FUN_00553540)
+// before setting flag 0x40 (seq_once) or rolling caster.seed; add
+// MulDiv(max_life_fine, low + rand(high - low), 100) clamped to [1, max_life_fine].
+static void cast_bestow(const GameData& game_data, const d2d::rules::Skill& skill, Monster& caster, int lvl, std::span<Monster> pack) {
+    if (caster.skill_unit < 0 || std::size_t(caster.skill_unit) >= pack.size()) return;
+    caster.seq_once = true;
+    const int high = std::min(std::max(d2d::rules::eval_calc(game_data.skills, skill.calc[1], {}, caster.skill, lvl), 0), 100);
+    const int low = std::min(std::max(d2d::rules::eval_calc(game_data.skills, skill.calc[0], {}, caster.skill, lvl), 0), high);
+    const int pct = caster.seed(high - low) + low;
+    auto& ally = pack[std::size_t(caster.skill_unit)];
+    if (!ally.alive()) return;
+    const int max_life = ally.max_life_fine();
+    const auto life = std::int64_t(ally.life_fine()) + d2d::rules::mul_div(max_life, pct, 100);
+    ally.set_life_fine(int(std::min<std::int64_t>(std::max<std::int64_t>(life, 1), max_life)));
+}
+
 void andariel_missile(const GameData& game_data, const Monster& monster, const std::string& name, float dx, float dy, std::uint32_t now_ms,
                       std::vector<Missile>& missiles, int lvl, const d2d::rules::Skill* carried) {
     const auto found = game_data.missiles.find(name);
@@ -2765,23 +2781,18 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
                 }
                 monster.hit_points = 0;                                        // no loot, no experience
             } else if (done && done->srvdofunc == d2d::rules::ServerDoFunction::kMaggotDown) {
-                // MagottDown (srvdofunc 86, FUN_005cb300): calc1 % of its life back, once (flag 0x40).
+                // MagottDown (srvdofunc 86, FUN_005cb300): calc1 % (FUN_00483360) of its
+                // current life_fine back, capped at max_life_fine, once (flag 0x40).
                 const int lvl = skill_level(game_data, monster, monster.skill);
                 const int back = d2d::rules::eval_calc(game_data.skills, done->calc[0], {}, monster.skill, lvl);
-                if (back > 0) heal(monster, monster.stats.hit_points * back / 100);
-                monster.seq_once = true;
-            } else if (done && done->srvdofunc == d2d::rules::ServerDoFunction::kBestow) {
-                // Bestow (srvdofunc 96, FUN_005cc840): the one it's at gets
-                // lo + rand(hi - lo) % of its life back on the caster's seed (hi:
-                // calc2 in 0..100, lo: calc1 in 0..hi), within 1..its life; once.
-                const int lvl = skill_level(game_data, monster, monster.skill);
-                const int high = std::min(std::max(d2d::rules::eval_calc(game_data.skills, done->calc[1], {}, monster.skill, lvl), 0), 100);
-                const int low = std::min(std::max(d2d::rules::eval_calc(game_data.skills, done->calc[0], {}, monster.skill, lvl), 0), high);
-                const int pct = monster.seed(high - low) + low;
-                if (monster.skill_unit >= 0 && std::size_t(monster.skill_unit) < pack.size()) {
-                    heal(pack[std::size_t(monster.skill_unit)], pack[std::size_t(monster.skill_unit)].stats.hit_points * pct / 100);
+                if (back > 0 && monster.alive()) {
+                    const int current = monster.life_fine();
+                    const int add = d2d::rules::mul_div(current, back, 100);
+                    monster.set_life_fine(int(std::min<std::int64_t>(std::int64_t(current) + add, monster.max_life_fine())));
                 }
                 monster.seq_once = true;
+            } else if (done && done->srvdofunc == d2d::rules::ServerDoFunction::kBestow) {
+                cast_bestow(game_data, *done, monster, skill_level(game_data, monster, monster.skill), pack);
             } else if (skill("Resurrect") || skill("Resurrect2")) {           // srvdofunc 97 (FUN_005ccb10 / FUN_005cc960): the corpse back at full life
                 // FUN_005ccb10 resolves the corpse (FUN_00553540 != 0 -> flag 0x40,
                 // seq_once), re-checks usable corpse and FUN_0064d910(0x3c01), then calls
@@ -3156,12 +3167,7 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
                             for (std::size_t way = 1; way < 16; way += std::size_t(step)) shoot(way, ring->second.param2);
                     }
                 } else if (cast->srvdofunc == ServerDoFunction::kBestow) {
-                    // ZakarumHeal (do 96, FUN_005cc840): as Bestow (the sequence's, below).
-                    const int high = std::min(std::max(d2d::rules::eval_calc(game_data.skills, cast->calc[1], {}, monster.skill, lvl), 0), 100);
-                    const int low = std::min(std::max(d2d::rules::eval_calc(game_data.skills, cast->calc[0], {}, monster.skill, lvl), 0), high);
-                    const int pct = monster.seed(high - low) + low;
-                    if (monster.skill_unit >= 0 && std::size_t(monster.skill_unit) < pack.size())
-                        heal(pack[std::size_t(monster.skill_unit)], pack[std::size_t(monster.skill_unit)].stats.hit_points * pct / 100);
+                    cast_bestow(game_data, *cast, monster, lvl, pack);
                 } else if (cast->srvdofunc == ServerDoFunction::kMonTeleport) {
                     // FUN_005ccc80: to the free spot nearest its skill's point
                     // (FUN_00554ea0 -> FUN_0064e7b0, its size, mask 0x1c09); none: it stays.
