@@ -5,7 +5,9 @@
 // a move command carries, FUN_004bcbb0's frame step): it reads its cases
 // (`class mode skill speed move speed_pct buff ias rate68 rate69`) and prints each
 // with `| rate_pct`, the rate World::view hands the drawing after one
-// Fight::pets_turn. Without arguments it skips (rc 77).
+// Fight::pets_turn. Without arguments, made-up rows (no game data): a
+// NecroPet's walk drawn at its walk % (75 from FUN_00573cb0 + the pace), its
+// other modes at their mode rate, and a Shadow, a Valkyrie and a Decoy left at their AnimData speed.
 
 #include <ai.hpp>
 #include <ai/units.hpp>
@@ -13,16 +15,20 @@
 #include <character.hpp>
 #include <character_store.hpp>
 #include <d2s_items.hpp>
+#include <ds1.hpp>
 #include <fight.hpp>
 #include <gamedata.hpp>
 #include <gamedata_load.hpp>
 #include <level.hpp>
 #include <level_ids.hpp>
 #include <rules.hpp>
+#include <skills.hpp>
+#include <test_data.hpp>
 #include <world.hpp>
 
 #include <algorithm>
 #include <array>
+#include <cassert>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -96,10 +102,81 @@ int pet_cases(const GameData& data, World& world, Level& open) {
     return 0;
 }
 
+// One pets_turn on a NecroPet (made-up row: walk base 256, no AnimData record, so speed 256) in `mode`; its
+// rate as the view carries it.
+struct Made {
+    std::string_view mode = "WL";
+    int move = 0, speed_pct = 0, attack_pct = 0;
+    bool mirror = false;
+    int summoned_by = 0;          // its summoning skill: 1 a Valkyrie's (do 16), 2 one whose aurastate is gfxtype 2 (Decoy's)
+};
+int fixture_rate(const Made& made) {
+    d2d::test::TestData fixture;
+    auto& skeleton = fixture.monster(0, "necroskeleton");
+    skeleton.ai_name = "NecroPet"; skeleton.size = 1; skeleton.velocity = 6; skeleton.run = 6; skeleton.melee_rng = 1;
+    skeleton.walk_base = skeleton.run_base = 256;
+    auto& summoning = fixture.skill(1, "Summon");
+    if (made.summoned_by == 1) summoning.srvdofunc = d2d::rules::ServerDoFunction::kValkyrie;
+    if (made.summoned_by == 2) {
+        summoning.aurastate = "dopplezon";
+        fixture.data.states["dopplezon"].gfx_type = 2;
+    }
+    Level field;
+    field.id = 2;
+    field.ds1 = d2d::ds1::Map(16, 16, 1, 1);
+    field.walk.assign(std::size_t(16 * 5) * std::size_t(16 * 5), 0);
+    field.rooms.push_back({ .x = 0, .y = 0, .width = 16, .height = 16 });
+    World world(&fixture.data, -1, -1);
+    world.level = &field;
+    world.fight.mon_level = &field;
+    auto& hero = *world.actor;
+    hero.player.x = hero.target_x = hero.player.goal_x = 3;
+    hero.player.y = hero.target_y = hero.player.goal_y = 3;
+    auto& pet = hero.pets.emplace_back();
+    pet.where = &field;
+    pet.mirror = made.mirror;
+    pet.skill = 1;
+    pet.speed_pct = made.speed_pct;
+    auto& monster = pet.monster;
+    monster.type = 0;
+    monster.hit_points = monster.stats.hit_points = 50;
+    monster.unit.x = 4; monster.unit.y = 3;
+    monster.mode = made.mode;
+    monster.move_pct = made.move;
+    monster.attack_pct = made.attack_pct;
+    monster.mode_until = monster.next_act = 100000;
+    if (made.mode == "WL") {
+        monster.unit.walking = true;
+        monster.unit.path = { { 14.5f, 3.5f } };
+    }
+    world.fight.pets_turn(1000, 0.04f, Crowd{}, false);
+    assert(monster.mode == made.mode);
+    const auto view = world.view();
+    assert(view.pets.size() == 1 && view.pets[0].unit.rate_pct == monster.unit.rate_pct);
+    return view.pets[0].unit.rate_pct;
+}
+
+void fixture_check() {
+    const int follow = fixture_rate({});                                          // 75 %: a plain follow, 3/4 of AnimData speed
+    const int paced = fixture_rate({ .move = 15 });                               // mode-0 follow's pace 15
+    const int catch_up = fixture_rate({ .move = 60, .speed_pct = 10 });           // a catch-up pace and its velocitypercent
+    const int floored = fixture_rate({ .move = -90 });                            // the floor: 25 %
+    const int neutral = fixture_rate({ .mode = "NU" });
+    const int attack = fixture_rate({ .mode = "A1", .attack_pct = 50 });
+    const int shadow = fixture_rate({ .mirror = true });                          // a Shadow: not rated (ponytail in pets.cpp)
+    const int valkyrie = fixture_rate({ .summoned_by = 1 });                      // a Valkyrie (state 0x5d, gfxtype 2): an Amazon's, not rated
+    const int decoy = fixture_rate({ .summoned_by = 2 });                         // a Decoy (dopplezon, gfxtype 2): the same
+    assert(follow == -25 && paced == -10 && catch_up == 45 && floored == -75);
+    assert(neutral == 0 && attack == 50);
+    assert(shadow == 0 && valkyrie == 0 && decoy == 0);
+    std::puts("OK: a pet drawn at its walk %, its mode rate otherwise");
+}
+
 }  // namespace
 
 int main(int argc, char** argv) try {
-    if (argc < 2 || std::string_view(argv[1]) != "--pet-anim-rate") { std::printf("SKIP: needs --pet-anim-rate < CASES\n"); return D2D_TEST_SKIPPED; }
+    if (argc < 2) { fixture_check(); return 0; }
+    if (std::string_view(argv[1]) != "--pet-anim-rate") throw std::invalid_argument("usage: test_pet_anim_rate [--pet-anim-rate < CASES]");
     const char* mpq_dir = std::getenv("D2_MPQ_DIR");
     if (!mpq_dir || !fs::exists(fs::path(mpq_dir) / "d2data.mpq")) { std::puts("SKIP: --pet-anim-rate needs D2_MPQ_DIR with d2data.mpq"); return D2D_TEST_SKIPPED; }
     const char* patch = std::getenv("D2_PATCH_INSTALLER");
