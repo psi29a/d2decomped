@@ -7,6 +7,7 @@
 
 #include <ai/internal.hpp>
 #include <ai/units.hpp>
+#include <case_input.hpp>
 #include <ds1.hpp>
 #include <gamedata.hpp>
 #include <level.hpp>
@@ -69,11 +70,19 @@ int main() try {
     for (const char* line : kCases) {
         std::istringstream stream{ line };
         int base = 0, spot_x = 0, spot_y = 0, flag = 0, in_room = 0, blocked = 0, want = 0;
-        const bool parsed = bool(stream >> base >> spot_x >> spot_y >> flag >> in_room >> blocked >> want);
+        const bool parsed = d2d::test::read_in(stream, base, 0, int(data.mon_bin.size() - 1))
+            && d2d::test::read_in(stream, spot_x, -20, 200) && d2d::test::read_in(stream, spot_y, -20, 200)
+            && d2d::test::read_in(stream, flag, 0, 1) && d2d::test::read_in(stream, in_room, 0, 1)
+            && d2d::test::read_in(stream, blocked, 0, 1) && d2d::test::read_in(stream, want, 0, 1);
         assert(parsed);
         Level here = make_level();
         const auto [off_x, off_y] = offset_of(base);
-        if (blocked && in_room) here.walk[std::size_t((spot_y + off_y) * 80 + spot_x + off_x)] = 0x0440;
+        if (blocked && in_room) {
+            const int write_x = spot_x + off_x, write_y = spot_y + off_y;
+            const bool write_in_bounds = write_x >= 0 && write_x <= 79 && write_y >= 0 && write_y <= 79;
+            assert(write_in_bounds);
+            here.walk[std::size_t(write_y) * 80 + std::size_t(write_x)] = 0x0440;
+        }
         const bool free_spot = nest_spot_free(data, here, empty, type_of(base), spot_x, spot_y, flag != 0);
         if (int(free_spot) != want) {
             std::fprintf(stderr, "base %#x at %d,%d flag %d room %d blocked %d: d2d %d game %d\n", base, spot_x, spot_y, flag, in_room, blocked, int(free_spot), want);
@@ -96,12 +105,23 @@ int main() try {
     };
     const UnitShape monster = UnitShape::monster(1, false, false, false);
     const UnitShape owned = monster.owned();
-    assert(taken_by(crownest, 20, 23, monster, 0, 0));
-    assert(taken_by(crownest, 20, 23, monster, 1, 0) && taken_by(crownest, 20, 23, monster, 0, -1));
-    assert(!taken_by(crownest, 20, 23, monster, 2, 0) && !taken_by(crownest, 20, 23, monster, 0, 2) && !taken_by(crownest, 20, 23, monster, 1, 1));
-    assert(taken_by(crownest, 20, 23, owned, 0, 0) && taken_by(crownest, 20, 23, owned, 1, 0));
-    assert(!taken_by(crownest, 20, 23, owned, 2, 0) && !taken_by(crownest, 20, 23, owned, 1, 1));
-    assert(!taken_by(base14e, 18, 18, monster, 0, 0) && !taken_by(base14e, 18, 18, owned, 0, 0));   // 0x14e mask 0x1c0 ignores unit bits
+    const bool mon_center = taken_by(crownest, 20, 23, monster, 0, 0);
+    const bool mon_east = taken_by(crownest, 20, 23, monster, 1, 0);
+    const bool mon_north = taken_by(crownest, 20, 23, monster, 0, -1);
+    const bool mon_east2 = taken_by(crownest, 20, 23, monster, 2, 0);
+    const bool mon_south2 = taken_by(crownest, 20, 23, monster, 0, 2);
+    const bool mon_diag = taken_by(crownest, 20, 23, monster, 1, 1);
+    const bool own_center = taken_by(crownest, 20, 23, owned, 0, 0);
+    const bool own_east = taken_by(crownest, 20, 23, owned, 1, 0);
+    const bool own_east2 = taken_by(crownest, 20, 23, owned, 2, 0);
+    const bool own_diag = taken_by(crownest, 20, 23, owned, 1, 1);
+    const bool mask1c0_mon = taken_by(base14e, 18, 18, monster, 0, 0);
+    const bool mask1c0_own = taken_by(base14e, 18, 18, owned, 0, 0);   // 0x14e mask 0x1c0 ignores unit bits
+    assert(mon_center && mon_east && mon_north);
+    assert(!mon_east2 && !mon_south2 && !mon_diag);
+    assert(own_center && own_east);
+    assert(!own_east2 && !own_diag);
+    assert(!mask1c0_mon && !mask1c0_own);
     std::puts("OK: nest_spot_free asks one plus at the BaseId's spot under mask 0x3c01 / 0x1c0 (FUN_005fd350)");
     return 0;
 } catch (const std::exception& error) {
