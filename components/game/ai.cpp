@@ -783,12 +783,10 @@ bool nest_spot_free(const GameData& game_data, const Level& level, const Crowd& 
     else if (matches_base(0x14e)) { x -= 2; y -= 2; mask = 0x1c0; }
     else if (matches_base(0x210)) { x += 2; y += 4; }
     else return true;
-    if (room_of(level, (float(x) + 0.5f) / 5, (float(y) + 0.5f) / 5) < 0) return false;
-    for (const auto& [off_x, off_y] : { std::pair{ 0, 0 }, std::pair{ -1, 0 }, std::pair{ 1, 0 }, std::pair{ 0, -1 }, std::pair{ 0, 1 } }) {
-        const float at_x = (float(x + off_x) + 0.5f) / 5, at_y = (float(y + off_y) + 0.5f) / 5;
-        if (level.blocked(at_x, at_y, mask & 0x0fff) || ((mask & 0x1000) && crowd.at(at_x, at_y, nullptr))) return false;
-    }
-    return true;
+    const float cell_x = (float(x) + 0.5f) / 5, cell_y = (float(y) + 0.5f) / 5;
+    if (room_of(level, cell_x, cell_y) < 0) return false;
+    const UnitShape probe{ 1, 2, mask };
+    return !level.unit_blocked(cell_x, cell_y, probe) && !crowd.at(cell_x, cell_y, probe, nullptr);
 }
 
 
