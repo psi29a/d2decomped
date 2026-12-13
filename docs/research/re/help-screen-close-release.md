@@ -3,7 +3,7 @@
 `FUN_00496720` sits at 0x496720, 127 bytes long, one stack argument (`ret 4`), a message record. help.md's "Input"
 describes a press on the Help screen's close button holding it and its release closing the screen; this is that release.
 The press is `FUN_00494f30`, which stores 1 in `DAT_007beefc` when the cursor sits on the button. Oracle:
-`tools/emu/help_screen_close_release.py` (a 32-case sweep over two layouts, twelve mutants caught).
+`tools/emu/help_screen_close_release.py` (a 36-case sweep over two layouts, twelve mutants caught).
 
 ```text
 0x496723 CMP dword [ds:0x7beefc],0     ; the hold the press left behind
@@ -71,5 +71,5 @@ input code (session/update.cpp:200-202).
 - The cursor comes from the record's two words (+0xc, +0xe) here rather than from a global, so each case places x and y
   directly; the watch block is filled with `0xBEEF_C0DE` to show which fields moved.
 - Cases: the hold word at 0 and 1 crossed with layout 2 and 0, and with cursor points on and one pixel outside each box
-  edge of both layouts (32 in the sweep).
+  edge of both layouts, plus one above the top edge (36 in the sweep).
 - All five callees are stubbed. `FUN_00420290` must be: its real body runs against the watched record.

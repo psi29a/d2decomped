@@ -1,6 +1,6 @@
 # A room theme selector that forwards to the furniture engine with choice 0
 
-`FUN_005523c0` (region 0x5523c0..0x5523d9, 25 bytes) takes ECX and EDX in registers plus one stack dword (`ret 4`). It
+`FUN_005523c0` (region 0x5523c0..0x5523d8, 25 bytes) takes ECX and EDX in registers plus one stack dword (`ret 4`). It
 forwards the three arguments to `FUN_00552200`, a room-theme furniture engine shared with its twin at 0x5523e0, with
 EAX = 0 as the engine's choice value, and it answers 1 whatever that engine returns.
 

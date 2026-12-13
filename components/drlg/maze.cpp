@@ -87,7 +87,7 @@ std::vector<Outdoor::RoomSeed> generate_maze(const OutdoorData& data, const Maze
         const bool above = side == 1 || side == 4 || side == 5, down = side == 3 || side == 6 || side == 7;
         room.x = left ? neighbour.x - neighbour.width : right ? neighbour.x + neighbour.width : neighbour.x;
         room.y = above ? neighbour.y - neighbour.height : down ? neighbour.y + neighbour.height : neighbour.y;
-        for (const int other_index : list) {
+        for (const int other_index : list) {                                       // FUN_0066b900, gap 0
             if (other_index == next_to) continue;
             const auto [gap_x, gap_y] = gap(room, rooms[std::size_t(other_index)]);
             if (gap_x < 0 && gap_y < 0) return false;

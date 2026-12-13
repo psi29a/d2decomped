@@ -3,7 +3,7 @@
 `FUN_00499d10` sits at 0x499d10, 208 bytes long and taking one stack argument (`ret 4`), a message record. It is a click
 handler for the belts: after two gates it asks whether the cursor sits on a belt slot, reads the cursor state twice, maps
 the point onto a belt box, and takes that box's item out with `FUN_00498a90`. Oracle:
-`tools/emu/belt_box_click_handled.py` (48-case sweep, eleven mutants caught).
+`tools/emu/belt_box_click_handled.py` (50-case sweep, eleven mutants caught).
 
 ```text
 0x499d13 CALL FUN_0044da30 / TEST EAX,EAX / JNE 0x499dd2   ; DAT_0x7a0620, the leave flag
@@ -75,5 +75,6 @@ What is missing here is the press path that lifts an item back out of a belt box
   and `DAT_0x7bef94`. The record sits inside a larger block at offset 16 so a derived pointer shows as a different offset,
   and the block is filled with a sentinel to show which fields moved.
 - Cases: both gates clear or one set, the slot test both ways, cursor states 6, 8 and another value, an existing box and
-  a negative one, two y points far apart, and two index words so the shifted-out bit takes both values (48 in the sweep).
+  a negative one, two y points far apart, and two index words so the shifted-out bit takes both values: 48 combinations, plus
+  the two gate cases the script appends (50 in the sweep).
 - `FUN_00420290` needs a hook: its real body runs against the watched record.

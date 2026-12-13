@@ -36,6 +36,7 @@
 #include <exception>
 #include <filesystem>
 #include <iterator>
+#include <memory>
 #include <span>
 #include <string_view>
 #include <utility>
@@ -206,11 +207,11 @@ int main() try {
     {
         const float trap_x = world.actor->player.x + 0.5f, trap_y = world.actor->player.y + 0.3f;
         fight.missiles.clear();
-        world.trap_think(4, trap_x, trap_y, 10, 4000);
+        world.trap_think({ world.level, 4, trap_x, trap_y, 10, 4000, true, std::make_shared<d2d::rules::Rng>(1u) });
         assert(fight.missiles.size() == 64 && fight.missiles.front().info->name == "trapnova");
         assert(nova_ring(fight.missiles, trap_x, trap_y));
         fight.missiles.clear();
-        world.trap_think(3, trap_x, trap_y, 10, 4000);
+        world.trap_think({ world.level, 3, trap_x, trap_y, 10, 4000, true, std::make_shared<d2d::rules::Rng>(1u) });
         assert(fight.missiles.size() == d2d::rules::kPoisonNova.size());
         for (std::size_t k = 0; k < fight.missiles.size(); ++k)
             assert(on_subtile(fight.missiles[k], trap_x, trap_y) && aims_at(fight.missiles[k], d2d::rules::kPoisonNova[k].first, d2d::rules::kPoisonNova[k].second));

@@ -38,8 +38,21 @@ inline constexpr std::array<std::pair<int, int>, 4> kPrison{ { { 1, 1 }, { 1, -1
 bool nest_spot_free(const GameData& game_data, const Level& level, const Crowd& crowd, int type, int x, int y, bool flag);
 // A Skills.txt row by name, -1 none.
 int skill_id(const GameData& game_data, const std::string& name);
-// Impregnate's test (FUN_005d2140, ai.cpp).
+// FUN_005d2140 (ai.cpp).
 bool impregnable(const GameData& game_data, const Monster& host);
+
+// Crowd refreshed with pack's current monster occupancy: drops monsters that
+// died since Crowd was built and includes ones raised this frame, while
+// preserving non-pack live units (players, mercs, pets) and held landing marks.
+[[nodiscard]] inline bool live_crowd_at(const Crowd& crowd, std::span<const Monster> pack, float x, float y, const UnitShape& mover, const UnitState* self) {
+    auto live = crowd;
+    std::erase_if(live.units, [&](const UnitState* unit) {
+        return std::ranges::any_of(pack, [unit](const Monster& other) { return &other.unit == unit; });
+    });
+    for (const auto& other : pack)
+        if (other.targetable()) live.units.push_back(&other.unit);
+    return live.at(x, y, mover, self);
+}
 
 // A think as each AI's parts see it: a view over ai.cpp think's state (the
 // references are its locals, so a part's copy changes them). The monster,
@@ -121,7 +134,7 @@ struct ThinkCtx {
         const auto& body = pack[std::size_t(corpse)].unit;
         UnitShape place = body.shape;
         place.mask = 0x3c01;
-        input.usable = !level.unit_blocked(body.x, body.y, place) && !crowd.at(body.x, body.y, &body);
+        input.usable = !level.unit_blocked(body.x, body.y, place) && !live_crowd_at(crowd, pack, body.x, body.y, place, &body);
     }
     // Destination room reachable from caster's room (or linked neighbour level) and not in town (FUN_00463740, FUN_0061ab00).
     [[nodiscard]] bool dest_in_near_non_town(int dest_x, int dest_y) const {

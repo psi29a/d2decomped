@@ -1,6 +1,6 @@
 # Clamp a byte, take the table word it picks, forward two words and that value
 
-`FUN_005706a0` (region 0x5706a0..0x5706ce, 48 bytes) takes a byte in AL and two dwords on the stack (`ret 8`). It
+`FUN_005706a0` (region 0x5706a0..0x5706cf, 48 bytes) takes a byte in AL and two dwords on the stack (`ret 8`). It
 clamps the byte to 4, picks that index's word from a five-dword table, and calls `FUN_0057eb10` with the two stack
 words in ECX and EDX and the picked value pushed.
 

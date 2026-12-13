@@ -171,7 +171,7 @@ def expected(case, mutation=None):
     gate_in_game, gate_level, on_slot, state, box, y, index_word = case
 
     if (gate_in_game or gate_level) and mutation != "gates_dropped":
-        return {"trace": (), "flag": SENTINEL, "result": SENTINEL, "hover_word": SENTINEL}
+        return {"trace": (), "flag": 0, "result": SENTINEL, "hover_word": SENTINEL}   # 0x499dd5 clears +0x18
 
     trace = [("player",), ("slot_test",)]
     if not on_slot:
@@ -203,10 +203,10 @@ def expected(case, mutation=None):
     return {"trace": tuple(trace), "flag": marked_flag, "result": marked_result, "hover_word": SENTINEL}
 
 
-def check_case(rig, case, mutation=None):
+def check_case(rig, case, mutation=None, want_case=None):
     gate_in_game, gate_level, on_slot, state, box, y, index_word = case
     got = rig.run(gate_in_game, gate_level, on_slot, state, box, y, index_word)
-    want = expected(case, mutation=mutation)
+    want = expected(want_case if want_case is not None else case, mutation=mutation)
     problems = [f"{field}: {got[field]!r} != {want[field]!r}" for field in want if got[field] != want[field]]
     if problems:
         raise CaseFailure(f"gate ({gate_in_game}, {gate_level}) state {state} box {box} y {y}: " + "; ".join(problems))
@@ -234,7 +234,8 @@ def main():
     sweep = [(0, 0, on_slot, state, box, point, word) for on_slot in (True, False)
              for state in (STATE_SIX, STATE_EIGHT, 0) for box in (3, -1) for point in (77, 259) for word in (0x4, 0x8)]
     sweep += [(1, 0, True, STATE_SIX, 3, 77, 0x4), (0, 1, False, STATE_EIGHT, -1, 5, 0x8)]
-    cases = sweep[:args.count]
+    # The sweep is fixed: every gate, boundary point and screen size runs at any --count.
+    cases = [sweep[i % len(sweep)] for i in range(max(args.count, len(sweep)))]
 
     for case in cases:
         check_case(rig, case)
@@ -260,7 +261,7 @@ def main():
                 for case in sweep:
                     flipped = (case[0], case[1], not case[2], *case[3:])
                     try:
-                        check_case(rig, flipped, mutation=mutation)
+                        check_case(rig, flipped, mutation=mutation, want_case=case)
                     except CaseFailure as err:
                         print(f"{label}: caught - {err}")
                         hit = True

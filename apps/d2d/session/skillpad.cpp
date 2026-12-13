@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The opt-in skill-button mode: casts, the wheel, the panel strip and the
-// per-character .padskills file. The default pad path stays in input.cpp.
+// The pad's skill buttons: casts, the wheel, the panel strip and the
+// per-character .padskills file.
 #include "session.hpp"
 
 #include "common.hpp"
@@ -55,11 +55,13 @@ auto ClientSession::load_skill_sheet(const std::string& name) -> void {
 }
 
 /**
- * Seed eligible hand skills and saved hotkeys only on first activation of Skill Buttons. Existing,
- * cleared or unreadable sidecars are preserved; persist a new sheet when saving is enabled.
+ * Seed eligible hand skills and saved hotkeys the first time a pad plays the character, so a
+ * mouse-only player gets no sidecar. Existing, cleared or unreadable sidecars are preserved;
+ * persist a new sheet when saving is enabled.
  */
 auto ClientSession::ensure_skill_sheet(std::string_view name) -> void {
-    if (!pad_config.skill_buttons || !scene || name.empty() || skill_sheets.contains(sheet_key(std::string(name)))) return;
+    if (!scene || name.empty() || skill_sheets.contains(sheet_key(std::string(name)))) return;
+    if (name == focused().character.name && !pad_playing) return;   // a co-op seat's own pad plays every other name
     if (!key_dir.empty()) {
         std::error_code error;
         const bool existing = std::filesystem::exists(sheet_path(key_dir, std::string(name)), error);
@@ -132,13 +134,12 @@ auto ClientSession::present_skill_pad() -> void {
     ensure_skill_sheet(focused().character.name);
     skillbar.panel_shortcuts_open = mini.open && !(left_panel_open() && mini_right());
     skillbar.portal_available = portal_tome(focused().character.name) >= 0 && level && !d2d::rules::level_ids::is_town(level->id);
-    skillbar.mode_on = pad_config.skill_buttons && !game_menu.open && !controls.open
+    skillbar.mode_on = !game_menu.open && !controls.open
         && (!touch_hides_classic_hud() || skillbar.picking == 3 || skill_strip >= 0);
     skillbar.wheel_on = false;
     skillbar.strip_on = false;
     skillbar.legend_on = false;
     skillbar.mode_hint.clear();
-    if (!pad_config.skill_buttons) return;
     const auto& who = focused().character;
     const auto stored = skill_sheets.find(sheet_key(who.name));
     const skillpad::Sheet sheet = stored == skill_sheets.end() ? skillpad::Sheet{} : stored->second;
@@ -264,7 +265,6 @@ auto ClientSession::close_assignment() -> void {
  * this UI path handled the sample.
  */
 auto ClientSession::drive_skill_ui(const pad::Actions& actions, int mouse_x, int mouse_y) -> bool {
-    if (!pad_config.skill_buttons) return false;
     if (actions.assign_skill && tree_open && scene) {
         const int cls = std::max(character.character_class, 0);
         const int index = skill_at(*scene, cls, tree_tab, mouse_x, mouse_y);
@@ -478,7 +478,7 @@ auto ClientSession::apply_skill_pad(PadPlayer& player_pad, const UnitState& unit
         }
         if (id == skillpad::kInteract) { if (press) interact(); return; }
         if (id == skillpad::kShowItems) { if (press || button_down) pad_show_items = true; return; }
-        // Co-op only. Same reach as pad_act. Not SelectSkill: 0x7ffe stays out of the save's right-hand skill.
+        // Co-op only. Same reach as a corpse in pad_pick. Not SelectSkill: 0x7ffe stays out of the save's right-hand skill.
         if (id == kResurrectSkill) {
             if (press && skillbar.coop)
                 if (const auto* body = body_near(unit.x, unit.y, 4.f)) out(cmd::UseSkill{ kResurrectSkill, body->x, body->y, body->id });

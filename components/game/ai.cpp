@@ -278,6 +278,8 @@ bool walk_on(const Level& level, UnitState& unit, int velocity, const Crowd& cro
 // A random unique's name (the client's FUN_004ac870): on {name seed, 666},
 // a suffix then a prefix into string 0x6b9 ("%0 %1"); then rand(100) < 50
 // builds it again, appellation, suffix, prefix, into 0x6ba ("%0 %1 %2").
+// Each part is FUN_00653f10 (suffix), FUN_00653ed0 (prefix) or FUN_00653f50
+// (appellation): rand(its table's row count) on that seed, the row's Name.
 std::string unique_name(const GameData& game_data, int name_seed) {
     const auto& [pre, suf, app] = game_data.unique_names;
     if (pre.empty() || suf.empty()) return "?";
@@ -783,23 +785,22 @@ bool nest_spot_free(const GameData& game_data, const Level& level, const Crowd& 
     else if (matches_base(0x14e)) { x -= 2; y -= 2; mask = 0x1c0; }
     else if (matches_base(0x210)) { x += 2; y += 4; }
     else return true;
-    if (room_of(level, (float(x) + 0.5f) / 5, (float(y) + 0.5f) / 5) < 0) return false;
-    for (const auto& [off_x, off_y] : { std::pair{ 0, 0 }, std::pair{ -1, 0 }, std::pair{ 1, 0 }, std::pair{ 0, -1 }, std::pair{ 0, 1 } }) {
-        const float at_x = (float(x + off_x) + 0.5f) / 5, at_y = (float(y + off_y) + 0.5f) / 5;
-        if (level.blocked(at_x, at_y, mask & 0x0fff) || ((mask & 0x1000) && crowd.at(at_x, at_y, nullptr))) return false;
-    }
-    return true;
+    const float cell_x = (float(x) + 0.5f) / 5, cell_y = (float(y) + 0.5f) / 5;
+    if (room_of(level, cell_x, cell_y) < 0) return false;
+    const UnitShape probe{ 1, 2, mask };
+    return !level.unit_blocked(cell_x, cell_y, probe) && !crowd.at(cell_x, cell_y, probe, nullptr);
 }
 
 
 bool spawn_spot(const GameData& game_data, const Level& level, const Crowd& crowd, Spawning::LevelState* rooms_in_play, int type, int x, int y, int radius,
-                int room, int& out_x, int& out_y) {
+                int room, int& out_x, int& out_y, bool any_ground) {
     const auto index = std::size_t(room);
     const auto rect = room < 0 ? std::nullopt : level_room(level, index);
     if (!rect || !rooms_in_play || index >= rooms_in_play->rooms_up.size() || !rooms_in_play->rooms_up[index] || index >= rooms_in_play->room_seeds.size()) return false;
     d2d::rules::SpawnRoom spawn_room{ rect->x * 5, rect->y * 5, rect->width * 5, rect->height * 5, rooms_in_play->room_seeds[index] };
     const auto& shape = game_data.mon_npc[std::size_t(type)].shape;
     const bool placed = d2d::rules::monster_detail::place(spawn_room, x, y, radius, [&](int at_x, int at_y) {
+        if (any_ground) return true;                         // FUN_005b2a00: flags & 0x80 pass whatever FUN_0064d9b0 says
         const UnitState probe{ .x = Fine::centre(at_x), .y = Fine::centre(at_y), .shape = shape };
         return !level.unit_blocked(probe.x, probe.y, probe.shape) && !crowd.at(probe.x, probe.y, &probe);
     }, out_x, out_y);
@@ -941,10 +942,11 @@ void andariel_missile(const GameData& game_data, const Monster& monster, const s
 }
 
 // A monster turned into MonStats row `type` in place (FUN_00574370: the same unit id,
-// its group and spot, a new init for the class, FUN_00574250).
+// its group and spot, a new init for the class, FUN_00574250, which leaves its path and so its facing).
 void morph_monster(const GameData& game_data, Monster& unit, int type, d2d::rules::Rng& rng, int players, d2d::rules::Region* region) {
     auto turned = make_monster(game_data, type, unit.unit.x, unit.unit.y, rng, unit.difficulty, true, players, unit.level_id, unit.seed, region);
     turned.id = unit.id; turned.leader = unit.leader; turned.classic = unit.classic;
+    turned.unit.dir = unit.unit.dir; turned.unit.facing = unit.unit.facing;
     turned.home_x = unit.home_x; turned.home_y = unit.home_y;
     unit = std::move(turned);
 }
@@ -2750,13 +2752,18 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
                 }
                 monster.seq_once = true;
             } else if (skill("Resurrect") || skill("Resurrect2")) {           // srvdofunc 97 (FUN_005ccb10 / FUN_005cc960): the corpse back at full life
-                // FUN_005cc960 puts no state on it: a raised monster gets unit
-                // flags 0x4020000 (no experience, no drop). FUN_005ccb10's
-                // overlay is the skill's srvoverlay (+0x4e), none for Resurrect
-                // and Resurrect2 (their healing is a castoverlay, the client's).
+                // FUN_005ccb10 resolves the corpse (FUN_00553540 != 0 -> flag 0x40,
+                // seq_once), re-checks usable corpse and FUN_0064d910(0x3c01), then calls
+                // FUN_005cc960: unit flags 0x4020000 (no experience, no drop), no state.
+                // FUN_005ccb10's overlay is srvoverlay (+0x4e), none for Resurrect and
+                // Resurrect2 (their healing is a castoverlay, the client's).
                 if (monster.skill_unit >= 0 && std::size_t(monster.skill_unit) < pack.size()) {
+                    monster.seq_once = true;
                     auto& raised = pack[std::size_t(monster.skill_unit)];
-                    if (raised.usable_corpse()) {
+                    UnitShape place = raised.unit.shape;
+                    place.mask = 0x3c01;
+                    if (raised.usable_corpse() && !level.unit_blocked(raised.unit.x, raised.unit.y, place)
+                        && !live_crowd_at(crowd, pack, raised.unit.x, raised.unit.y, place, &raised.unit)) {
                         raised.no_exp = raised.no_drop = true;
                         raised.hit_points = raised.stats.hit_points;
                         raised.life_frac = raised.max_life_frac;
@@ -3470,7 +3477,7 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
         // the aip2 chance to fire, else close in.
         if (miss != game_data.missiles.end() && dist < 7 && now_ms >= monster.next_act) {
             monster.next_act = now_ms + std::uint32_t(type_info.diff[std::size_t(monster.difficulty)].aidel) * 40;
-            if (rng(100) < std::max(type_info.diff[std::size_t(monster.difficulty)].aip[1], 1)) {
+            if (monster.seed(100) < std::max(type_info.diff[std::size_t(monster.difficulty)].aip[1], 1)) {
                 turn_to(unit, subtile(foe.x), subtile(foe.y));
                 set_mode(game_data, monster, "A2", now_ms);
                 monster.struck = false;
@@ -3495,7 +3502,7 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
     monster.aware = false;
     if (!unit.walking) {
         if (now_ms < unit.wait_until || !level.mon.wander) return false;
-        const float angle = float(rng(360)) * 3.14159265f / 180, radius = float(rng(300)) / 100;
+        const float angle = float(monster.seed(360)) * 3.14159265f / 180, radius = float(monster.seed(300)) / 100;
         unit.goal_x = monster.home_x + std::cos(angle) * radius;
         unit.goal_y = monster.home_y + std::sin(angle) * radius;
         set_mode(game_data, monster, "WL", now_ms);
@@ -3505,7 +3512,7 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
     if (std::hypot(unit.goal_x - unit.x, unit.goal_y - unit.y) <= wander || !monster_step(level, monster, unit.goal_x, unit.goal_y, wander, crowd)) {
         if (std::hypot(unit.goal_x - unit.x, unit.goal_y - unit.y) <= wander) { unit.x = unit.goal_x; unit.y = unit.goal_y; }
         set_mode(game_data, monster, "NU", now_ms);
-        unit.wait_until = now_ms + 2000 + std::uint32_t(rng(3000));
+        unit.wait_until = now_ms + 2000 + std::uint32_t(monster.seed(3000));
     }
     return false;
 }
@@ -3542,6 +3549,9 @@ int players_in(std::span<const Foe> foes) {
 // (FUN_005739d0, rules::monster_look), rows 0x137 / 0x138's rand(4) (0x573d68..0x573d9b),
 // the life (FUN_0045c3e0(max - min + 1) at 0x573f8f, in monster_stats), then finish_unit_seed.
 // A think's first draw sees the seed as all that left it.
+// It faces 0 and draws nothing for it: the path is made zeroed (FUN_00649d00) and its first mode's request
+// has no direction (FUN_005a7e60, from FUN_005735a0), which the mode's start takes as the facing
+// (tools/emu/spawn_facing.py: every populated monster at 0 / 0).
 Monster make_monster(const GameData& game_data, int type, float x, float y, d2d::rules::Rng& rng, int difficulty, bool stats, int players, int level_id,
                      std::optional<d2d::rules::Rng> unit_seed, d2d::rules::Region* region) {
     const auto& type_info = game_data.monsters.types[std::size_t(type)];
@@ -3569,9 +3579,8 @@ Monster make_monster(const GameData& game_data, int type, float x, float y, d2d:
         if (look[layer] < type_info.parts[layer].size()) monster.npc.comp[layer] = type_info.parts[layer][look[layer]];
     monster.unit.x = monster.home_x = x;
     monster.unit.y = monster.home_y = y;
-    face(monster.unit, rng(16));
+    face(monster.unit, kDir16FromSector[0]);
     monster.unit.shape = monster.npc.shape;
-    monster.unit.wait_until = std::uint32_t(rng(4000));
     if (stats) {
         const int area = area_monster_level(game_data, level_id, difficulty);
         // MonUMod 14 (spcdamage, every BaseId 0x162 by FUN_005b21b0; hook 0 FUN_005a3b50): its level is the
@@ -3931,7 +3940,8 @@ void block_anim(const GameData& game_data, Monster& monster, std::uint32_t now_m
 // (MonStats aip1..8 unread); distances and timings by eye; chasing goes
 // straight at the player, sliding to a stop at walls. No monster a level
 // places has one (every level, map seeds 1..4 and 7): it's a safety net;
-// town NPCs, pets and quest NPCs think elsewhere.
+// town NPCs, pets and quest NPCs think elsewhere. Its draws are on the unit's
+// own seed, as every think game.exe runs draws on it.
 // A unique's attack starting (the mode-change hook, event 0): Spectral Hit
 // picks this attack's element (uniques.hpp kSpectralElement), in el[2].
 void attack_starts(const GameData& game_data, Monster& monster, std::string_view mode) {
@@ -4045,12 +4055,16 @@ void monster_foe_props(const GameData& game_data, const Monster& monster, Foe& f
 
 // pSrvDmgFunc 3 (FUN_005ad220): result flag 0x4000, a soft hit, when one step
 // of the missile's own seed (+0x20: low * 0x6ac690c5 + high) has its low 7
-// bits under dParam1 (+0x78). The step is kept, the roll passed or not. `rng`
-// only gives a missile with no seed yet its first value (see Missile::seed).
-bool soft_hit(Missile& missile, d2d::rules::Rng& rng) {
+// bits under dParam1 (+0x78). The step is kept, the roll passed or not.
+bool soft_hit(Missile& missile, d2d::rules::Rng& game_seed) {
     if (!missile.info || missile.info->dmg_func != 3) return false;
-    if (!missile.seed) missile.seed = d2d::rules::Rng(rng.next());   // {a step, 666}: FUN_00552df0
-    return int(missile.seed->next() & 0x7f) < missile.info->dmg_par1;
+    return int(missile_seed(missile, game_seed).next() & 0x7f) < missile.info->dmg_par1;
+}
+
+// FUN_00555230 -> FUN_00552df0: {a game seed step, 666}.
+d2d::rules::Rng& missile_seed(Missile& missile, d2d::rules::Rng& game_seed) {
+    if (!missile.seed) missile.seed = d2d::rules::Rng(game_seed.next());
+    return *missile.seed;
 }
 
 // FUN_0059fa30's flag 2: the target point [7] / [8] subtiles from the

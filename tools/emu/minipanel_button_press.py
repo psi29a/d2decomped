@@ -72,7 +72,8 @@ def want(gate, cursor_x, cursor_y, width, height, mutation=None):
     left, right, top, bottom = window(width, height)
 
     if gate and mutation != "gate_dropped":
-        return {"hits_pressed": 0, "flag": SENTINEL, "result": SENTINEL}
+        # 0x4952ba jumps straight to the epilogue: nothing is written, not even the pressed word.
+        return {"hits_pressed": SENTINEL, "flag": SENTINEL, "result": SENTINEL}
 
     x_hits = not (cursor_x < left) and not (cursor_x > right)
     y_hits = not (cursor_y < top) and not (cursor_y > bottom)
@@ -149,7 +150,8 @@ def main():
     gates = [0, 1]
     sweep = [(gate, cx, cy, width, height)
              for gate in gates for (cx, cy) in points for (width, height) in screens]
-    cases = sweep[:args.count]
+    # The sweep is fixed: every gate, boundary point and screen size runs at any --count.
+    cases = [sweep[i % len(sweep)] for i in range(max(args.count, len(sweep)))]
 
     for gate, cursor_x, cursor_y, width, height in cases:
         check_case(exe, gate, cursor_x, cursor_y, width, height)

@@ -1,0 +1,155 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// test-links: game
+// The item stats that cast a skill (FUN_005c0470, FUN_005c05a0) from the events that raise them: skill on hit
+// (198) as a blow that raises the striker's event 5 / 6 lands (FUN_0057c6c0), skill on attack (195) on the melee
+// swing's event 7 hit or miss (FUN_0057d4f0 0x57d60d), skill on kill (196) on event 9 with no record or a weapon's
+// (hit flag 0x20) and not another's, skill when struck (201) on the struck player's event 1 / 2 with result flag 4
+// (FUN_0057c6c0 0x57c7f3). Each here is a Nova at a chance of 100: with the item flag (on hit, attack, kill) its
+// ring is centred on the other unit (ItemEffect 36, FUN_005d4db0); when struck (flag 0) on the wearer. Needs the
+// game data; SKIPs without it.
+
+#include <ai.hpp>
+#include <ai/units.hpp>
+#include <character.hpp>
+#include <character_store.hpp>
+#include <combat.hpp>
+#include <d2s.hpp>
+#include <d2s_items.hpp>
+#include <fight.hpp>
+#include <gamedata.hpp>
+#include <gamedata_load.hpp>
+#include <item_events.hpp>
+#include <level.hpp>
+#include <level_ids.hpp>
+#include <rules.hpp>
+#include <world.hpp>
+
+#include <algorithm>
+#include <cassert>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <exception>
+#include <filesystem>
+#include <memory>
+#include <stdexcept>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace fs = std::filesystem;
+using namespace d2d::game;
+
+int main() try {
+    const char* mpq_dir = std::getenv("D2_MPQ_DIR");
+    const char* patch = std::getenv("D2_PATCH_INSTALLER");
+    if (!mpq_dir || !fs::exists(fs::path(mpq_dir) / "d2data.mpq")) { std::puts("SKIP: no d2data.mpq (D2_MPQ_DIR)"); return D2D_TEST_SKIPPED; }
+    auto loaded = load_game_data(mpq_dir, patch ? fs::path(patch) : fs::path{}, 0x1234);
+    if (!loaded) { std::puts("SKIP: no game data"); return D2D_TEST_SKIPPED; }
+    const auto& data = *loaded;
+    const int nova = data.skills.by_name.at("Nova");
+    d2d::rules::Rng rng{ 7 };
+    Character character;
+    auto made = new_character(data, d2d::d2s::kSorceress, "Mira", true, true, rng);
+    character.name = "Mira";
+    character.header = made.header;
+    character.stats = made.stats;
+    character.items = std::move(made.items);
+    const auto staff = std::ranges::find(character.items, std::string("sst"), &d2d::d2s::Item::code);
+    assert(staff != character.items.end());
+    const auto staff_index = std::size_t(staff - character.items.begin());
+    character.panel = panel_stats(data, character.header, character.items, character.stats);
+    auto world = std::make_unique<World>(&data, -1, -1);
+    world->enter(character);
+    Level open = *data.level(d2d::rules::level_ids::kBloodMoor);
+    world->level = &open;
+    world->fight.enter(&open);
+    auto& fight = world->fight;
+    auto* actor = world->actor;
+    const std::uint32_t now = 100000;
+    // The worn staff's one event stat: a Nova at level 5, always.
+    const auto wear = [&](int stat) {
+        auto& props = actor->character.items[staff_index].props;
+        std::erase_if(props, [](const d2d::d2s::ItemProp& prop) { return prop.stat >= d2d::rules::kStatSkillOnAttack && prop.stat <= d2d::rules::kStatSkillOnGetHit; });
+        props.push_back(d2d::d2s::ItemProp{ .stat = stat, .param = nova << 6 | 5, .value = 100 });
+    };
+    const auto zombie = [&]() -> Monster& {
+        fight.monsters.clear();
+        auto& monster = fight.monsters.emplace_back();
+        monster.type = data.monsters.row("zombie1");
+        if (monster.type < 0) throw std::invalid_argument("no MonStats row zombie1");
+        monster.npc = data.mon_npc[std::size_t(monster.type)];
+        monster.id = 9100;
+        monster.stats.level = 1;
+        monster.hit_points = monster.stats.hit_points = 5000;
+        monster.unit.x = actor->player.x + 0.6f; monster.unit.y = actor->player.y + 0.6f;
+        set_mode(data, monster, "NU", now);
+        fight.pending.clear();
+        return monster;
+    };
+    // The ring's centre: its missiles' mean start.
+    const auto ring_at = [&](float x, float y) {
+        if (fight.pending.size() != 64) return false;
+        float sum_x = 0, sum_y = 0;
+        for (const auto& missile : fight.pending) { sum_x += missile.x; sum_y += missile.y; }
+        return std::hypot(sum_x / 64 - x, sum_y / 64 - y) < 0.05f;
+    };
+
+    // On hit: a landed blow that raises the striker's event 5; none from one that doesn't.
+    wear(d2d::rules::kStatSkillOnHit);
+    d2d::rules::Blow blow{ .hit = true };
+    blow.striker_events = blow.weapon = true;
+    {
+        auto& target = zombie();
+        fight.land(0, blow, true, now, fight.player_foe_id());
+        assert(ring_at(target.unit.x, target.unit.y));
+    }
+    {
+        zombie();
+        auto spell = blow;
+        spell.striker_events = spell.weapon = false;
+        fight.land(0, spell, true, now, fight.player_foe_id());
+        assert(fight.pending.empty());
+    }
+
+    // On attack: the melee swing at its target, whatever it rolled.
+    wear(d2d::rules::kStatSkillOnAttack);
+    {
+        auto& target = zombie();
+        actor->attack_mon = 0;
+        fight.hit(now, 5.f);
+        assert(ring_at(target.unit.x, target.unit.y));
+    }
+
+    // On kill: with no record or a weapon's record, not with another's.
+    wear(d2d::rules::kStatSkillOnKill);
+    for (const auto record : { Fight::KillRecord::no_record, Fight::KillRecord::weapon, Fight::KillRecord::other }) {
+        auto& victim = zombie();
+        victim.hit_points = 0;
+        set_mode(data, victim, "DT", now);
+        fight.killed(0, now, true, record);
+        assert(record == Fight::KillRecord::other ? fight.pending.empty() : ring_at(victim.unit.x, victim.unit.y));
+    }
+
+    // When struck: a record with result flag 4, the wearer's own ring (flag 0); none without it.
+    wear(d2d::rules::kStatSkillOnGetHit);
+    {
+        const auto& striker = zombie();
+        d2d::rules::StruckBlow struck;
+        struck.damage = 5;
+        struck.striker = striker.id;
+        fight.struck_events(struck, now);
+        assert(ring_at(actor->player.x, actor->player.y));
+        fight.pending.clear();
+        struck.landed = false;
+        fight.struck_events(struck, now);
+        assert(fight.pending.empty());
+    }
+    std::puts("OK: skill on hit, attack, kill and when struck (FUN_005c0470, FUN_005c05a0)");
+    return 0;
+} catch (const std::exception& error) {
+    std::printf("test_item_event_casts: %s\n", error.what());
+    return 1;
+}

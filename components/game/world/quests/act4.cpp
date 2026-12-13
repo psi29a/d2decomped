@@ -62,16 +62,24 @@ auto World::seal_boss(const Level& where, int superunique, int x, int y) -> void
             gear.push_back({ std::move(code), loc, 4, d2d::rules::start_level(type_info, diff, area_monster_level(*game_data, where.id, diff)), unit_seed, item_seed });
         }
         const auto worn = spawn_gear(*game_data, gear, diff);
-        make_boss(*game_data, boss, d2d::rules::Boss::superunique, row.mods, superunique, 0, diff, boss.seed, fight.game_players(), gear.empty() ? nullptr : &worn);
+        // On its own seed past its life (as the room fill and the Gidbinn's guardian draw them): `difficulty`
+        // more unique mods (FUN_005a0600), its minions' count MinGrp + rand(MaxGrp - MinGrp + 1), each + difficulty
+        // when both are set (FUN_005a0c00, a draw even when they're equal), then its name seed (FUN_005a0ce0).
+        d2d::rules::Rng own = boss.seed;
+        own.next();
+        const auto mods = d2d::rules::superunique_mods(game_data->umods, type_info, row.mods, diff, own);
+        const int more = row.min_grp && row.max_grp ? diff : 0;
+        const int count = own(row.max_grp - row.min_grp + 1) + row.min_grp + more;
+        own.next();
+        make_boss(*game_data, boss, d2d::rules::Boss::superunique, mods, superunique, 0, diff, boss.seed, fight.game_players(), gear.empty() ? nullptr : &worn);
         finish_unit_seed(*game_data, boss);   // its life on its unit seed, then the rest of the stat init's draws
         boss.aware = true;
         const int minion = game_data->monsters.types[std::size_t(row.type)].minion[0] >= 0 ? game_data->monsters.types[std::size_t(row.type)].minion[0] : row.type;
-        const int count = row.min_grp + int(fight.rng.next() % std::uint32_t(std::max(row.max_grp - row.min_grp + 1, 1)));
         const int leader = fight.add_monster(std::move(boss), &where);
         for (int i = 0; i < count; ++i) {
             const auto [minion_x, minion_y] = where.nearest_free(at_x + float(i % 3 - 1) * 0.6f, at_y + float(i / 3 - 1) * 0.6f);
             auto follower = make_monster(*game_data, minion, minion_x, minion_y, fight.rng, diff, false, fight.game_players(), where.id, d2d::rules::Rng{ fight.spawning.game.next() }, fight.spawning.region(where.id));
-            make_boss(*game_data, follower, d2d::rules::Boss::minion, row.mods, -1, 0, diff, follower.seed, fight.game_players());   // its mods' inits (FUN_0058f380)
+            make_boss(*game_data, follower, d2d::rules::Boss::minion, mods, -1, 0, diff, follower.seed, fight.game_players());   // its mods' inits (FUN_0058f380)
             finish_unit_seed(*game_data, follower);
             follower.aware = true;
             follower.leader = leader;                                 // its leader the seal's boss (FUN_0058f380: the group it joins)
@@ -154,10 +162,7 @@ auto World::act4_said(int hc_idx, int message_string) -> void {
         if (terror.said(quests(), hc_idx, message_string, actor->character.header.expansion()).portal && game_data->builder) {
             const auto tyrael = std::ranges::find(level->npcs, d2d::rules::TerrorQuest::kTyrael, &Npc::hc_idx);
             if (tyrael != level->npcs.end()) {
-                auto& here = const_cast<Level&>(*level);            // GameData owns its levels mutable (gamedata.cpp)
-                auto rgn = d2d::rules::Rng{ fight.rng.next() };
-                add_object(*game_data, game_data->builder->objects, game_data->builder->obj_row, here, d2d::rules::object_ids::kLastPortal,
-                           int(tyrael->x * 5) + 5, int(tyrael->y * 5), rgn);
+                make_quest_object(*level, d2d::rules::object_ids::kLastPortal, int(tyrael->x * 5) + 5, int(tyrael->y * 5));
                 d2d::log::info("Terror's End: Tyrael opens the way to Harrogath");
             }
         }

@@ -16,10 +16,12 @@
 #include <d2s.hpp>
 #include <d2s_items.hpp>
 #include <hire.hpp>
+#include <item_events.hpp>
 #include <merc.hpp>
 #include <missiles.hpp>
 #include <monsters.hpp>
 #include <montypes.hpp>
+#include <overlays.hpp>
 #include <pets.hpp>
 #include <points.hpp>
 #include <rules.hpp>
@@ -344,6 +346,7 @@ auto Fight::quest_death(Monster& boss, std::uint32_t now_ms) -> void {
             death.visual_only = true;                               // a server do 19 / client do 32 row with no cel of its own: what shows is the client's
             death.sub = &hands->second;
             death.owner = boss.id;
+            death.seed = d2d::rules::Rng{ spawning.game.next() };     // FUN_0056ede0 -> FUN_0059fa30: a server missile's step
             missiles.push_back(std::move(death));
         }
         if (const auto control = game_data->missiles.find("mephistodeathcontrol"); boss.type == row(0xf2) && control != game_data->missiles.end()) {
@@ -351,6 +354,7 @@ auto Fight::quest_death(Monster& boss, std::uint32_t now_ms) -> void {
             death.visual_only = true;                               // CelFile null: what shows is its client do 26's
             death.owner = boss.id;
             death.level = 1;
+            death.seed = d2d::rules::Rng{ spawning.game.next() };     // FUN_0059fa30: a server missile's step
             missiles.push_back(std::move(death));
         }
         const auto subtile = [](float value) { return int(std::floor(value * 5)); };
@@ -469,7 +473,7 @@ auto Fight::fire_blast(Monster& monster, std::span<Foe> foes, std::uint32_t now_
         d2d::log::info("{} explodes ({} fire, {} physical)", monster.npc.name, fine >> 8, fine >> 8);
     }
 
-auto Fight::killed(std::size_t monster_index, std::uint32_t now_ms, bool credit) -> void {
+auto Fight::killed(std::size_t monster_index, std::uint32_t now_ms, bool credit, KillRecord record) -> void {
         auto& monster = monsters[monster_index];
         const auto [players, nearby] = drop_counts();
         if (!credit) {                                      // a monster's kill (FUN_0057e7b0: no player behind it)
@@ -508,7 +512,10 @@ auto Fight::killed(std::size_t monster_index, std::uint32_t now_ms, bool credit)
             }
             act_as(killer);
         }
-        reanimate_roll(monster);
+        if (record != KillRecord::none) {                  // both event-9 hooks (kill_events: which kills raise none)
+            reanimate_roll(monster);
+            kill_events(monster, record, now_ms);
+        }
         if (!monster.no_drop) {
             const auto merc_sum = merc_blow ? merc_gear().sum : d2d::rules::StatSum{};
             loot.drop(monster, spawning.game, now_ms, players, nearby, int(merc_sum[std::size_t(d2d::d2s::kMagicFind)]), int(merc_sum[std::size_t(d2d::d2s::kGoldFind)]));
@@ -543,6 +550,43 @@ auto Fight::reanimate_roll(Monster& monster) -> void {
             if (killer_seed(100) >= chance || monster.reanimate_row >= 0) continue;
             monster.reanimate_row = row;
             monster.reanimate_for = actor->id;
+        }
+    }
+
+// The death (FUN_005a6920) raises event 10 on the victim, then event 9 (kill) on its killer with the victim as the
+// other and no record (0x5a6af4..0x5a6aff): a poison's kill too. A hit's kill raises them in FUN_0057c6c0 with the
+// hit's record (0x57c945..0x57c970), and none for a record whose result flags have 0x20 (a reflected one: Iron
+// Maiden's, thorns'); the killer of a monster's or a pet's kill is that unit, with no gear (KillRecord::none).
+// Two of its item handlers top up a pool: item_manaafterkill (stat 138, FUN_005c0130) only on a player killer's mana (0x5c0145); item_healafterdemonkill
+// (stat 139, FUN_005c0260) on any killer's life, the victim a demon (FUN_0063e940: MonStats +0xd & 0x20). Each
+// value is its stat over the killer's gear (rules::event_value), the new pool rules::pool_after_kill, its
+// overlay 0x98 (stealmana) / 0x97 (steallife) on the killer (FUN_00621e40).
+// Skill on kill (stat 196, FUN_005c0470) rolls with the record the kill carries: none (rolls), a weapon's (hit flag
+// 0x20: rolls), another's (none rolled), the victim the other: item_event_skills.
+// ponytail: the order of a killer's event-9 hooks (FUN_0055b800 files them as stats change) wasn't traced.
+auto Fight::kill_events(const Monster& monster, KillRecord record, std::uint32_t now_ms) -> void {
+        constexpr int kStealLife = 0x97, kStealMana = 0x98;
+        if (merc_blow && (!actor->merc || !actor->merc->alive())) return;
+        const auto props = gear_props(*game_data, merc_blow ? actor->character.merc_items : actor->character.items);
+        auto& values = actor->character.stats.values;
+        const auto pool = [](std::int64_t fine) { return int(std::clamp<std::int64_t>(fine, std::numeric_limits<int>::min(), std::numeric_limits<int>::max())); };
+        if (!merc_blow)
+            if (const auto mana = d2d::rules::pool_after_kill(pool(values[d2d::d2s::kMana]), pool(values[d2d::d2s::kMaxMana]),
+                                                             d2d::rules::event_value(props, d2d::rules::kStatManaAfterKill))) {
+                values[d2d::d2s::kMana] = *mana;
+                d2d::rules::add_one_shot(actor->one_shots, kStealMana, now_ms);
+            }
+        item_event_skills(d2d::rules::kStatSkillOnKill, merc_blow, int(&monster - monsters.data()), record != KillRecord::no_record, record == KillRecord::weapon, now_ms);
+        if (monster.type < 0 || !game_data->monsters.types[std::size_t(monster.type)].demon) return;
+        const int heal = d2d::rules::event_value(props, d2d::rules::kStatHealAfterDemonKill);
+        if (merc_blow) {
+            if (const auto life = d2d::rules::pool_after_kill(actor->merc->life_fine(), merc_max_life() << 8, heal)) {
+                actor->merc->set_life_fine(*life);
+                d2d::rules::add_one_shot(actor->merc->one_shots, kStealLife, now_ms);
+            }
+        } else if (const auto life = d2d::rules::pool_after_kill(pool(values[d2d::d2s::kLife]), pool(values[d2d::d2s::kMaxLife]), heal)) {
+            values[d2d::d2s::kLife] = *life;
+            d2d::rules::add_one_shot(actor->one_shots, kStealLife, now_ms);
         }
     }
 
@@ -643,6 +687,7 @@ auto Fight::merc_strike(std::size_t target, const d2d::rules::Swing& swing, std:
         const auto blow = d2d::rules::player_blow(fighter, struck, actor->merc_st.level, *own, swing, nullptr, &monsters[target].seed);
         merc_blow = true;
         const bool landed = land(target, blow, false, now_ms, merc_foe_id());
+        item_event_skills(d2d::rules::kStatSkillOnAttack, true, int(target), true, true, now_ms);   // event 7, as the player's (Fight::hit)
         merc_blow = false;
         // A MonProp thorns monster's flat value back on the merc, a melee
         // striker as the player is (FUN_005bf670 -> FUN_0057c1e0: flat DR before % DR).

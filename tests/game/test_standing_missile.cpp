@@ -19,6 +19,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <exception>
+#include <memory>
 #include <utility>
 #include <vector>
 
@@ -81,6 +82,7 @@ int main() try {
     standing.x = standing.y = 4.1f;
     standing.born = 0; standing.dies = 100000;
     standing.src.no_hit_roll = true;                // ToHit 0: no roll (FUN_005adf10)
+    standing.owner_unit_seed = std::make_shared<d2d::rules::Rng>(1u);   // its shooter's unit: FUN_005ad730 makes no record without one
     std::vector<Missile> clouds;
     clouds.push_back(std::move(standing));
     std::array<Foe, 2> pair{};

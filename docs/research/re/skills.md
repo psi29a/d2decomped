@@ -2100,10 +2100,17 @@ at row 10, two rows on (`Fight::press_open`, `inferno_client_start`).
   `FUN_0056e2f0(unit, 0x13)`, alive, out of town, hostile; d2d: `swaps_ai`).
   **6** (FUN_005db1c0, Inner Sight / Slow Missiles) round the caster. **71**
   (FUN_005d8570, Taunt) on a monster past `FUN_005d8510` (`FUN_0056e2f0(unit,
-  0xc)`, alive, not player-owned) and `FUN_005c35c0` / `FUN_005c3420` (or the
-  nearest within 20); after the put, taken or not, FUN_005dd330(monster, 0) at
-  0x5d8718 clears its leader (monster-ai.md, `tools/emu/taunt_leader.py`,
-  `tools/emu/curse_gates.py`, `test_curse_gates`).
+  0xc)`, alive, not player-owned) and `FUN_005c35c0` / `FUN_005c3420`: the
+  unit cast at (`FUN_00553540`) when `FUN_005d8510` and `FUN_00554200` take
+  it, else the nearest within 20 subtiles of the caster (`FUN_0056bbc0` at
+  0x5d8601: `FUN_0056b7e0` with filter 0x8783, dx^2 + dy^2 <= 400, and
+  `LAB_0056bb20` keeping a unit `FUN_005d8510` takes only when strictly
+  nearer, so the first of equals in the walk's order; none: nothing;
+  `tools/emu/taunt_pick.py`, `test_taunt_pick`); after the put, taken or
+  not, FUN_005dd330(monster, 0) at 0x5d8718 clears its leader, a neutral
+  one's too, whose put `FUN_005c35c0` refuses at 0x5c35e4 (monster-ai.md,
+  `tools/emu/taunt_leader.py`, `tools/emu/curse_gates.py`,
+  `test_curse_gates`).
 - War cries: do **68** (FUN_005d83e0): a nova of srvmissilea (FUN_0056d400)
   and the state on the caster (FUN_005d8290). Hit **18** (FUN_005ab0b0):
   the state on an ally it reaches. **21** (FUN_005ab500, Battle Cry): the
@@ -2228,14 +2235,21 @@ at row 10, two rows on (`Fight::press_open`, `inferno_client_start`).
     0x55b8b9). Each item handler below reads its value with
     FUN_00625500(unit, key >> 16, key) and gives 0 for a value under 1
     unless noted. "Wearer" is the first stack argument, "other" the second.
-    Of the item events d2d ports only 31 (item_reanimate, below); the
-    rest are named by the item text alone.
+    d2d: what handlers 8, 13, 14, 17, 18, 20 and 21 do with their values is
+    `rules/items/item_events.hpp` (V: `tools/emu/item_events.py`, its
+    `CASES` a handler, 500 on 2026-12-12, in `tests/item_events_cases.inc`,
+    `test_item_events`); 31
+    (item_reanimate, below) is the fight's own.
   - **8** item_howl (stat 112, FUN_005bfa10, domeleedamage /
     domissiledamage): other must be a monster (type 1) and not champion or
     unique (FUN_005a0180 mask 0xc); a roll FUN_00472210 (ECX wearer +0x20,
     the seed; EDX 0x80) under the value runs FUN_005ddd00 (ECX game, EDX
     wearer; other, 0x82, 0x14, 0x14), the Howl / Terror run (bugs.md 41)
     (0x5bfa38..0x5bfa88).
+    FUN_00472210 is the step's low bits & (EDX - 1): the value is out of
+    128. FUN_005ddd00's length is its fourth argument (0x5dddbf), 0x14
+    here: 20 frames of Terror. d2d: `Fight::item_hit_events` /
+    `Fight::howl_run` (`test_item_hit_events`).
   - **10** item_attackertakeslightdamage (stat 128, FUN_005bf720,
     damagedinmelee) / **11** (FUN_005bf7d0; no 1.14d ItemStatCost or
     Skills.txt row names 11, and the 11 calls to FUN_0056e740,
@@ -2255,6 +2269,19 @@ at row 10, two rows on (`Fight::press_open`, `inferno_client_start`).
     with mana (stat 8) under max (FUN_00625d60), mana becomes
     min(max, max(0, mana + FUN_00483360(hit +0x4c, value, 100))) and overlay
     0x98 (152, stealmana) plays on the wearer.
+    Where events 1 / 2 / 5 / 6 run: FUN_0057c6c0 (its second stack argument
+    1 for a missile) runs none for result flags with 0x20 or without 1
+    (0x57c7a5..0x57c7af); a melee record raises 5 on the striker then 1 on the
+    struck unit (0x57c7d8..0x57c7f3); a missile's only with hit flags 0x20
+    (0x57c7b7), 6 (not with 0x80, a fan's side) then 2. Hit flag 0x20 is
+    missile flag 1 (0x5ad893), which FUN_0064ac60 sets from the damage block's
+    flag 1, which FUN_0064b860 sets when the missile takes a weapon share:
+    SrcDamage (+0x12d) for a row with no Skill and no MissileSkill (+5 & 0x80,
+    bit 15: the loader's descriptor at 0x662619), else the skill's SrcDam
+    (+0x1a5) unless SrcDamage is 0xff. d2d: `MissileInfo::weapon_share`,
+    `StruckBlow::struck_event`, `Fight::struck_events` (`test_item_struck_events`).
+    ponytail: a MissileSkill monster missile's share (its firing skill's) and an
+    area blast's (FUN_0057e090 -> FUN_005ad730) are taken as none.
   - **14** item_freeze (stat 134, FUN_005bfc60, domeleedamage /
     domissiledamage): chance = 5 x (4 x max(0, value - 1) - other's level +
     10 + wearer's level), with 6 off the wearer's level and the whole / 3
@@ -2263,6 +2290,8 @@ at row 10, two rows on (`Fight::press_open`, `inferno_client_start`).
     a freeze length (+0x34) of 25 + 2 x (chance - roll), held to 25..250, in
     a zeroed record that only FUN_0057c6c0(game, wearer, other, 1, record)
     takes (no FUN_0057cee0) (0x5bfc9b..0x5bfd75).
+    The length is at most 225 (chance 100, roll 0): the 250 cap never
+    binds. d2d: `Fight::item_hit_events` -> `frozen_armor_freeze`.
   - **17** item_manaafterkill (stat 138, FUN_005c0130, kill): a player
     wearer and a victim; with mana under max, mana becomes min(max,
     max(0, mana + value x 256)); overlay 0x98. Any non-zero value counts.
@@ -2270,6 +2299,14 @@ at row 10, two rows on (`Fight::press_open`, `inferno_client_start`).
     demon victim (FUN_0063e940); with life (stat 6) under max
     (FUN_00625d10), life becomes min(max, max(0, life + value x 256));
     overlay 0x97 (151, steallife). Any wearer type.
+    Both fire as FUN_005a6920 raises event 9 on the killer (0x5a6aff, no
+    record), after event 10 on the victim; a hit's kill raises the two in
+    FUN_0057c6c0 with its record (0x57c945..0x57c970: result flags with 2
+    and without 0x20), so a reflected record's kill (Iron Maiden's,
+    thorns') raises none, and a monster's or a pet's kill raises it on that
+    unit, which wears no gear (`Fight::KillRecord::none`, reanimate too).
+    d2d: `Fight::kill_events`
+    (`test_item_kill_events`), the merc's life for 18.
   - **19** item_slow (stat 150, FUN_005c0310, domeleedamage /
     domissiledamage): the value is held to 50 against a player, a champion
     or unique (FUN_005a0180 mask 0xc), a MonStats boss (FUN_0063e9f0(0,
@@ -2296,17 +2333,48 @@ at row 10, two rows on (`Fight::press_open`, `inferno_client_start`).
     with no other at the wearer's own spot (FUN_005fdd60(wearer, skill,
     level, x, y, 1); x / y FUN_00648a00 / FUN_00648a10 of +0x2c)
     (0x5c04c8..0x5c0584).
+    Where they're raised: event 7 (domeleeattack) by FUN_0057d4f0 on the
+    striker once its stored record is found and FUN_00622c40 lets it reach,
+    hit or not, after FUN_0057c6c0 and before FUN_0057cee0 (0x57d60d), the
+    record's hit flags 0x20 (FUN_0057b7d0); FUN_0057d4f0's callers are the
+    melee dos. None of FUN_005c0c30's 16 calls passes event 8
+    (domissileattack), so in 1.14d a skill on attack goes with melee only.
+    Event 9 with a hit's record (FUN_0057c6c0 0x57c970) rolls only for one
+    with hit flag 0x20 (a weapon's, or a missile's weapon share); with no
+    record (FUN_005a6920) always. d2d: `Fight::item_event_skills` from
+    `Fight::hit` / `merc_strike` (195), `item_hit_events` (198, on
+    `Blow::striker_events`), `kill_events` (196, `Fight::KillRecord`);
+    `test_item_event_casts`.
   - **21** item_skillongethit (stat 201, FUN_005c05a0, damagedinmelee /
     damagedbymissile): the same skill, level and chance from the key; a hit
     record whose result flags (+4) have 4, and FUN_0045c3e0(wearer seed,
     100) under the chance; the wearer casts it on other, or at its own spot
     with no other, the last argument 0 (0x5c05f5..0x5c065a).
+    d2d: `Fight::struck_events` for the player (a merc's gear when it is
+    struck isn't asked).
   - The cast helpers, FUN_005fdca0 (ECX caster, EDX skill; level, target,
     flag) and FUN_005fdd60 (ECX caster, EDX skill; level, x, y, flag): 0 for
     no caster (or no target), when FUN_00554010 fails, or for a caster in
     state 0x36; FUN_005fda80 settles the target, then they hand the skill,
     level, target and flag to FUN_005717c0 / FUN_00571840 (net-packets.md:
     0x99 skill on a unit, 0x9a skill at x, y) and return 1.
+    FUN_005fda80 needs the skill's ItemEffect (+0x16a) not 0, then settles
+    the target by ItemTarget (+0x120): 1 the caster itself (Enchant); 2 up
+    to 10 spots of the caster's subtile + its seed's low dword % 40 - 20 (x,
+    then y), the first FUN_0064d870 finds open, else no cast (FUN_005fd850,
+    Teleport); 3 a corpse within 10 of the caster (FUN_0056e390, filter
+    FUN_0056e370), else no cast (Poison Explosion); 4 with no target the unit
+    at caster +0xa0 when +0xc8 has 0x20000 (FUN_00553010; Bone Spirit, Fist
+    of the Heavens). A row with +8 & 2 runs its start (FUN_0056f640), then
+    FUN_0056f7f0(skill, level, 0, 1, flag): no test that the caster owns the
+    skill, the town test, no cost, no delay; with the flag ItemEffect over 1
+    is the do and a srvmissile is aimed through the target. ItemEffect 36
+    (FUN_005d4db0: Nova, Frost Nova) is FUN_0056d400's ring centred on the
+    target, the caster its owner (EDX at 0x5d4e53, the first stack word the
+    target), none without a target; 151 (FUN_005ca260) is do 26's bolt with
+    dx, dy = target - caster. With flag 0 a Nova is the caster's own ring.
+    d2d: `Fight::item_cast` (`test_item_cast`; its ponytail lists what is
+    approximated).
   - **22** Bone Armor (FUN_005c6370, absorbdamage): its pool stat
     (record +0x54) takes the hit's physical (+8); at 0 the state goes.
   - **24** Energy Shield (FUN_005ca6c0): calc1 % of each damage type of

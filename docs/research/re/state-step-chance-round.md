@@ -1,7 +1,7 @@
-# One LCG state step at the record's +0xc, and a twenty-in-a-hundred roll into the chest round
+# One LCG state step at the record's +0xc, and a twenty-one-in-a-hundred roll into the chest round
 
-`FUN_00586680` (region 0x586680..0x5866c0, 64 bytes) is a fastcall over one record in ECX. It advances the sixty-four
-bit LCG seed the record points at and, when the new low word falls in the first twenty residues of a hundred, it
+`FUN_00586680` (region 0x586680..0x5866bf, 64 bytes) is a fastcall over one record in ECX. It advances the sixty-four
+bit LCG seed the record points at and, when the new low word falls in the first twenty-one residues (0 through 20) of a hundred, it
 tail-jumps into the chest treasure round; otherwise it answers zero.
 
 | Address | Name | What it does | XrefsTo / callers | d2d |

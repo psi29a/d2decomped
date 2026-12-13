@@ -191,12 +191,19 @@ const GameData::AnimTiming& GameData::composite_timing(int d2s_class, int mode, 
     return timing_of(*this, composite_timings, key, [&] { return player_cof(mpqs, comp, d2s_class, mode, gfx).timing; });
 }
 
+// FUN_00657010 (MonStats2 HDv..S8v): one leading '"' is skipped and any later
+// '"' ends the text; the list stops at an empty entry or one longer than 4
+// characters, and keeps at most 12 codes. 1.14d's lists hit none of these.
 std::vector<std::string> split_variants(std::string_view text) {
+    constexpr std::size_t kMaxVariants = 12;
     std::vector<std::string> out;
-    while (!text.empty() && (text.front() == '"' || text.back() == '"')) text = text.front() == '"' ? text.substr(1) : text.substr(0, text.size() - 1);
-    while (!text.empty()) {
+    if (text.starts_with('"')) text.remove_prefix(1);
+    text = text.substr(0, text.find('"'));
+    while (out.size() < kMaxVariants) {
         const auto comma = text.find(',');
-        out.emplace_back(text.substr(0, comma));
+        const auto entry = text.substr(0, comma);
+        if (entry.empty() || entry.size() > 4) break;
+        out.emplace_back(entry);
         if (comma == std::string_view::npos) break;
         text.remove_prefix(comma + 1);
     }
@@ -210,7 +217,8 @@ std::unordered_map<std::string, std::size_t> id_rows(const d2d::txt::Table& tabl
     return out;
 }
 
-// A level's own light (FUN_00474550 via FUN_00619d70): when any of Levels.txt
+// A level's own light (FUN_00474550 via FUN_00619d70 -> FUN_0066bfd0, LevelDefs
+// +0x88..+0x8b): when any of Levels.txt
 // Intensity / Red / Green / Blue is set its Intensity replaces the day's.
 int level_light(std::string_view intensity, std::string_view red, std::string_view green, std::string_view blue) {
     auto number = [](std::string_view text) { return std::atoi(std::string(text).c_str()); };
@@ -1419,7 +1427,7 @@ std::vector<Level::Floor> floors_of(const d2d::drlg::BuiltRoom& room) {
     return floors;
 }
 
-// Its spawn areas (FUN_0061ad50's list): a Logicals room's, else the whole room.
+// Its spawn areas (FUN_0061ad50 -> FUN_0066cf30's list): a Logicals room's, else the whole room.
 std::vector<d2d::drlg::Area> areas_of(const d2d::drlg::BuiltRoom& room) {
     return room.areas.empty() ? std::vector<d2d::drlg::Area>{ { room.x, room.y, room.x + room.width, room.y + room.height, 1, false } } : room.areas;
 }

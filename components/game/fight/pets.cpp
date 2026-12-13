@@ -52,6 +52,24 @@ namespace {
 // How far off (cells) the dead foe a revived pet's think holds with no monster about.
 constexpr float kNoFoeOff = 1000.f;
 
+// A pet's walk % (stat 0x43): velocitypercent from 75, as any monster unit's (FUN_00573cb0, 0x573f16; merc_turn),
+// + its think's pace, its own velocitypercent and its buffs' (Burst of Speed's on a Shadow) and `run_pct`; at
+// least 25 (FUN_00623f50, 0x62414e).
+int pet_walk_pct(const Fight::Pet& pet, int run_pct) {
+    return std::max(kMonsterVelocityPct + run_pct + pet.monster.move_pct + pet.speed_pct + Fight::pet_buff_stat(pet, d2d::d2s::kVelocityPercent), 25);
+}
+
+// Whether game.exe rates and draws the pet as a player class (FUN_00645270 in FUN_00623f50 / FUN_00624390: a held
+// state of States gfxtype 2): the Valkyrie's 0x5d (valkyrie), which its do sets (FUN_005dc1e0, 0x5dc32f), and the
+// aurastate of the others' summoning skill (the Decoy's dopplezon, a Shadow's shadowwarrior / shadowmaster).
+bool player_look(const GameData& game_data, const Fight::Pet& pet) {
+    const auto* summoning = game_data.skills.get(pet.skill);
+    if (!summoning) return false;
+    if (summoning->srvdofunc == d2d::rules::ServerDoFunction::kValkyrie) return true;
+    const auto state = summoning->aurastate.empty() ? game_data.states.end() : game_data.states.find(summoning->aurastate);
+    return state != game_data.states.end() && state->second.gfx_type == 2;
+}
+
 // FUN_00645460: a skill's kind, Skills.txt range — none 0, h2h 1, rng 2,
 // both 1, 2 when the unit's composite holds a bow or crossbow
 // (FUN_0064f460: weapon class 1 / 7). A Shadow wears its owner's gear
@@ -616,7 +634,8 @@ auto Fight::pets_turn(std::uint32_t now_ms, float elapsed, const Crowd& crowd, b
                 const auto sub = [](float cells) { return int(std::floor(cells * 5)); };
                 const int own_x = sub(unit.x), own_y = sub(unit.y), owner_x = sub(actor->player.x), owner_y = sub(actor->player.y);
                 const int gap = d2d::rules::near_distance(owner_x - own_x, owner_y - own_y, kind.size);
-                const auto walk_speed = cells_per_sec(float(kind.velocity)) * float(std::max(kMonsterVelocityPct + pet.speed_pct, 25)) / 100;   // its walk %: 75 + its stats' (FUN_00573cb0)
+                monster.walk_pct = std::max(kMonsterVelocityPct + pet.speed_pct, 25);   // its walk %: 75 + its stats' (FUN_00573cb0); monster_update's past the step
+                const auto walk_speed = cells_per_sec(float(kind.velocity)) * float(monster.walk_pct) / 100;
                 const int stride = int(std::lround(walk_speed * elapsed * 5 * 4096));
                 const int aidel = kind.diff[std::size_t(monster.difficulty)].aidel;
                 const auto walk_ends = [&] {                  // NU: FUN_005a73e0 files its think AIDel frames on (0: 15)
@@ -737,6 +756,23 @@ auto Fight::pets_turn(std::uint32_t now_ms, float elapsed, const Crowd& crowd, b
                 if (auto& struck = foes[monsters.size() + k]; struck.hits > 0 || struck.soft_hits > 0 || struck.blocked || struck.knocked_from)
                     struck_players[k]->pet_hits.push_back(std::move(struck));
         }
+        // Each pet's animation rate as the client draws it (UnitState::rate_pct, the view's play_rate). game.exe's
+        // client rates a monster unit with FUN_00623f50 at each mode's start (FUN_00624390's type-1 arm, 0x6244de)
+        // and, on a move command (S->C 0x67 / 0x68: the host unit's stat 0x43, FUN_0053b910 / FUN_0053b7f0), first
+        // takes that walk % as its own (FUN_004aff60, 0x4b0d42..0x4b0d7a); its frame step adds the rate each frame
+        // (FUN_004bcbb0, 0x4bcda1). Only a player look sets a pet apart (below). A walk's % is pet_walking's (a
+        // revived monster's, monster_update's or its walk back's above); the client keeps the last one through the
+        // other modes.
+        // ponytail: a pet drawn as a player class (player_look: the Shadows, the Valkyrie, the Decoy) is rated as
+        // that class's player (FUN_00645270 in FUN_00623f50): not ported, it keeps its AnimData speed.
+        for (auto& pet : actor->pets) {
+            if (pet.mirror || player_look(*game_data, pet)) continue;
+            auto& monster = pet.monster;
+            const auto& ai_name = game_data->monsters.types[std::size_t(monster.type)].ai_name;
+            const bool revived = !d2d::rules::traced_pet_ai(ai_name) && ai_name != "NecroPet";
+            if (!revived && (monster.mode == "WL" || monster.mode == "RN")) monster.walk_pct = pet_walk_pct(pet, 0);
+            monster.unit.rate_pct = anim_rate_pct(*game_data, monster, monster.mode);
+        }
         std::vector<int> born_ids;                                         // as the monsters' own (Fight::world): a minion's owner by its place
         for (auto& young : born) {
             if (young.owner_born >= 0 && std::size_t(young.owner_born) < born_ids.size()) young.party_owner = born_ids[std::size_t(young.owner_born)];
@@ -781,10 +817,8 @@ auto Fight::pet_walking(Pet& pet, std::uint32_t now_ms, float /* elapsed: a turn
                         velocity = game_data->walk_velocity[cls];
                         if (monster.mode == "RN") run_pct = d2d::rules::run_percent(game_data->walk_velocity[cls], game_data->run_velocity[cls]);
                     }
-                // The walk %: velocitypercent from 75, as any monster unit's (FUN_00573cb0, 0x573f16; merc_turn), + the rest.
-                const int sum = kMonsterVelocityPct + run_pct + monster.move_pct + pet.speed_pct + pet_buff_stat(pet, d2d::d2s::kVelocityPercent);   // Burst of Speed's on a Shadow
                 const UnitState* walk_at = pet.to_owner ? &actor->player : pet.chase ? foe_at : nullptr;
-                if (walk_on(*level, unit, path_velocity(velocity, std::max(sum, 25)), crowd, walk_at)) return true;
+                if (walk_on(*level, unit, path_velocity(velocity, pet_walk_pct(pet, run_pct)), crowd, walk_at)) return true;
             }
             pet.chase = pet.to_owner = false;
             set_mode(*game_data, monster, "NU", now_ms);

@@ -188,7 +188,8 @@ def main():
               (left, top - 1), (left, top), (left, bottom), (left, bottom + 1)]
     sweep = [(gate, cx, cy, width, height) for gate in (0, 1)
              for cx, cy in points for width, height in ((800, 600), (640, 480))]
-    cases = sweep[:args.count]
+    # The sweep is fixed: every gate, boundary point and screen size runs at any --count.
+    cases = [sweep[i % len(sweep)] for i in range(max(args.count, len(sweep)))]
 
     for gate, cursor_x, cursor_y, width, height in cases:
         check_case(exe, gate, cursor_x, cursor_y, width, height)

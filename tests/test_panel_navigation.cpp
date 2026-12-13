@@ -47,7 +47,7 @@ int main() try {
     const float boundary = -skillpad::kHalfPi + skillpad::kTau / 8;
     assert(skillpad::stable_wedge(std::cos(boundary + .03f), std::sin(boundary + .03f), 8, 0) == 0);
     assert(skillpad::stable_wedge(std::cos(boundary + .2f), std::sin(boundary + .2f), 8, 0) == 1);
-    pad::Mapper mapper{pad::skill_buttons_config({})};
+    pad::Mapper mapper;
     pad::Sample sample;
     sample.rx = .2f;
     assert(!mapper.step(sample, pad::Context::Game, .016f, pad::SkillUi::Wheel).aim_active);

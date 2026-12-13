@@ -208,6 +208,15 @@ distinct Ids (bugs.md #13).
   seed off the game seed (`Spawning::game`) and its look off its level's
   region (`rules::region_sets`), room spawns, a think's laid and summoned
   monsters and the quests' alike.
+- **The facing it's made with** is 0, no draw: FUN_00649d00 allocates
+  the path zeroed (+0x64 / +0x65), and FUN_005735a0's first mode request
+  (FUN_005a7e60) clears its direction byte (+0x14), which the mode's
+  start takes as the facing. Nothing else in the spawn (FUN_00574250,
+  FUN_00547d90, FUN_00552d60, FUN_005543b0, FUN_005b21b0, FUN_005b1cf0,
+  FUN_005b2830) turns it. A morph (FUN_00574370) keeps the unit's path,
+  so its facing. `tools/emu/spawn_facing.py` reads every monster the
+  room population makes (seeds 1..6; levels 2, 3, 8, 17, 41, 79, 107):
+  all 0 / 0. d2d: `make_monster`, `morph_monster`, `test_spawn_facing`.
 
 d2d: `Spawning` (components/game/gamedata/gamedata.hpp, `start_spawning`,
 `player_moved`), run by `Fight::rooms_up` every tick and on arrival. The

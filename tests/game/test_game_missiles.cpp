@@ -11,6 +11,7 @@
 #include <character_store.hpp>
 #include <combat.hpp>
 #include <d2s_items.hpp>
+#include <ds1.hpp>
 #include <fight.hpp>
 #include <gamedata.hpp>
 #include <gamedata_load.hpp>
@@ -72,6 +73,8 @@ int main() try {
         d2d::rules::Rng breath_rng{ 5 };
         Level here{};
         here.id = d2d::rules::level_ids::kBloodMoor;
+        here.ds1 = d2d::ds1::Map(16, 16, 1, 1);
+        here.walk.assign(80 * 80, 0);
         std::vector<Monster> pack{ make_monster(*data, int(shaman_row->second), 10.f, 10.f, breath_rng, 0) };
         pack[0].breath = breath->second; pack[0].breath_until = 4000; pack[0].breath_next = 0;
         std::array<Foe, 1> foes{};
@@ -93,6 +96,8 @@ int main() try {
         d2d::rules::Rng bolt_rng{ 9 };
         Level here{};
         here.id = d2d::rules::level_ids::kBloodMoor;
+        here.ds1 = d2d::ds1::Map(16, 16, 1, 1);
+        here.walk.assign(80 * 80, 0);
         std::vector<Monster> pack{ make_monster(*data, int(mephisto_row->second), 10.f, 10.f, bolt_rng, 0) };
         pack[0].skill = bolt_skill->second;
         set_mode(*data, pack[0], "A2", 0);                           // its Sk2mode
@@ -181,6 +186,8 @@ int main() try {
         d2d::rules::Rng raise_rng{ 3 };
         Level here{};
         here.id = d2d::rules::level_ids::kBloodMoor;
+        here.ds1 = d2d::ds1::Map(16, 16, 1, 1);
+        here.walk.assign(80 * 80, 0);
         std::vector<Monster> pack{ make_monster(*data, int(shaman_row->second), 10.f, 10.f, raise_rng, 0),
                                    make_monster(*data, int(fallen_row->second), 11.f, 10.f, raise_rng, 0) };
         pack[1].hit_points = 0;
@@ -608,9 +615,14 @@ int main() try {
         // A soft hit while in GH: hook 4 (FUN_005a2ba0) tests mode 3 at the hit and
         // does nothing, even when GH is over by the events; nothing is queued.
         const d2d::rules::MissileDamage flame{ .etype = 0, .elo = 1, .ehi = 1 };   // under a point: no drop
+        GameData::MissileInfo soft_row;
+        soft_row.dmg_func = 3; soft_row.dmg_par1 = 0x80;           // pSrvDmgFunc 3 under 0x80: the soft hit always passes
+        Missile soft_burner;
+        soft_burner.info = &soft_row;
+        soft_burner.seed = d2d::rules::Rng{ 5 };
         in_gh.bolts_at = 0;
         world.fight.monsters.push_back(std::move(in_gh));
-        world.fight.burn(world.fight.monsters.size() - 1, flame, 8000 * kTickMs, true);
+        world.fight.burn(world.fight.monsters.size() - 1, flame, 8000 * kTickMs, soft_burner);
         world.fight.monsters.back().mode = world.fight.monsters.back().fx_mode = "NU";
         world.fight.boss_events({}, 8000 * kTickMs);
         assert(world.fight.pending.empty() && world.fight.monsters.back().bolts_due == 0);
@@ -618,7 +630,7 @@ int main() try {
 
         // A soft hit out of GH, then a hit into GH before the events: the bolts at once
         // (event 4 at the hit), and GH's event 7 two frames on is inside the 10 frames.
-        world.fight.burn(world.fight.monsters.size() - 1, flame, 9000 * kTickMs, true);
+        world.fight.burn(world.fight.monsters.size() - 1, flame, 9000 * kTickMs, soft_burner);
         world.fight.monsters.back().mode = "GH";
         world.fight.boss_events({}, 9000 * kTickMs);
         assert(world.fight.pending.size() == 8 && world.fight.monsters.back().bolts_due == 9002 * kTickMs);

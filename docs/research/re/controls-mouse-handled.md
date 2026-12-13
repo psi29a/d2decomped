@@ -1,6 +1,6 @@
 # A mouse message on the controls screen hands its cursor point to the controls dispatcher and marks handled
 
-`FUN_004a5980` (0x4a5980..0x4a59d0, 80 bytes) takes one stack argument, a D2Win message record, and returns with
+`FUN_004a5980` (0x4a5980..0x4a59cf, 80 bytes) takes one stack argument, a D2Win message record, and returns with
 `ret 4`. It is registered for two of the mouse codes in its table: kind 0 with 0x201 (left button down) and 0x204
 (right button up).
 
@@ -58,11 +58,14 @@ else in this function reads or writes the record.
 `tools/emu/controls_mouse_handled.py` runs the real function with `FUN_0044da30`, `FUN_004a4ad0` and `FUN_00420290`
 hooked, so a case reports which calls ran (with both dispatcher arguments), the record block, `DAT_0x7c0280` read back
 against a sentinel preset, and EAX, ESI and EBP. The sweep varies the leave flag and uses cursor words with their top
-bit set, since the zero extension of those two `MOVZX` is what decides the dispatcher's arguments; the thirteen mutants
-cover the dropped gate call, its inversion, each field write, the dispatcher skipped or fed in the wrong order, a
+bit set, since the zero extension of those two `MOVZX` is what decides the dispatcher's arguments; the mutants cover
+the dropped gate call, its inversion, each field write, the dispatcher skipped or fed in the wrong order, a
 sign-extended pair of words and the two register restores.
 
 ```sh
 cd tools/emu
 .venv/bin/python controls_mouse_handled.py --exe /path/to/game.exe --mutation-check
 ```
+
+The count is not kept here: on 2026-12-12, `.venv/bin/python controls_mouse_handled.py --exe
+/path/to/game.exe --mutation-check | grep -c '^caught'` printed 14.

@@ -37,6 +37,7 @@ int main() try {
         fire.x = fire.y = 4.f;
         fire.born = 0; fire.dies = 100000;
         fire.row = d2d::rules::MissileDamage{ .etype = 0, .elo = 0x1a0, .ehi = 0x1a0 };
+        fire.seed = d2d::rules::Rng{ 0x1234 };           // made with its unit seed (FUN_00552df0), so the game seed's untouched
         std::vector<Missile> missiles;
         missiles.push_back(std::move(fire));
         std::array<Foe, 1> foes{};

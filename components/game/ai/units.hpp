@@ -622,6 +622,7 @@ struct Foe {
             blow.mdr = fighter.mdr;
             blow.sum = taken.sum;
             blow.striker = striker;
+            blow.struck_event = taken.struck_event;
             blow.life_drain_fine = taken.life_drain_fine; blow.mana_drain_fine = taken.mana_drain_fine; blow.stamina_drain_fine = taken.stamina_drain_fine;
             blows.push_back(blow);
             mana_burn += taken.mana_drain_fine;
@@ -644,7 +645,7 @@ struct Foe {
 // game.exe takes from it (pSrvDmgFunc 3's soft hit, FUN_005ad220; its
 // damage, FUN_005a89a0) step it, not the fight's rng. The fight seeds each
 // as it's made (Fight::seed_made, a game seed step); only a bare one a test
-// makes takes its first value off the rng it's given (soft_hit).
+// makes takes its first value off the game seed it's given (missile_seed).
 struct Missile {
     const GameData::MissileInfo* info = nullptr;
     float x = 0, y = 0, velocity_x = 0, velocity_y = 0;       // cells, cells/s
@@ -653,6 +654,8 @@ struct Missile {
     d2d::rules::MonStats src;                 // a monster's: its stats, A2 damage = the missile's
     int owner = -1;                           // a monster's: its Monster::id (unit +0x98, FUN_00552fd0)
     int owner_align = 0;                      // a monster's: its owner's alignment (FUN_005a8730 strikes only its foes)
+    // Its owner's unit seed where d2d keeps no unit for the owner: a chest trap's monster (FUN_00582420), shared by its shots.
+    std::shared_ptr<d2d::rules::Rng> owner_unit_seed;
     int min = 0, max = 0, attack_rating = 0, level = 1;  // the merc's: damage, attack rating, level; a skill's level
     bool friendly = false;                    // the merc's, the player's: hits monsters, not the player
     int caster = 0;                           // a friendly one's player (Fight::Hero::id), whose credit, leech and skills it carries

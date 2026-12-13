@@ -164,7 +164,8 @@ std::vector<Placed> place_chain(const std::vector<Record>& recs, const LevelDefs
     };
     // FUN_00676dd0: clear of every earlier level but its link; the town
     // only where kTownAllowed says; the Burial Grounds not on the same side
-    // of its link as another level from that link.
+    // of its link as another level from that link. Act 2's check
+    // (FUN_00676fc0) is the first loop alone.
     auto fits = [&](int index) {
         const auto& record = recs[std::size_t(index)];
         for (int j = 0; j < index; ++j)

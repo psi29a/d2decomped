@@ -22,6 +22,7 @@
 #include <drink.hpp>
 #include <hand_pick.hpp>
 #include <hit_records.hpp>
+#include <item_events.hpp>
 #include <item_price.hpp>
 #include <leap.hpp>
 #include <monsters.hpp>
@@ -1171,6 +1172,7 @@ auto Fight::land(std::size_t monster_index, const d2d::rules::Blow& blow, bool b
             if (const int slow = d2d::rules::item_slow(blow.slow, 1, special, slow_type->boss_column, false, target.boss == d2d::rules::Boss::superunique))
                 put_slow(*game_data, target, slow, now_ms);
         }
+        item_hit_events(monster_index, blow, striker, now_ms);
         if (blow.bleed) {
             target.bleed_rate = blow.bleed_fine / (256.0 * 40);                   // 256ths a frame, 40 ms a frame
             target.bleed_until = now_ms + std::uint32_t(d2d::rules::kOpenWoundsFrames) * 40;
@@ -1188,7 +1190,12 @@ auto Fight::land(std::size_t monster_index, const d2d::rules::Blow& blow, bool b
                 pet->monster.set_life_fine(int(d2d::rules::life_tap_life(pet->monster.life_fine(), pet->monster.max_life_fine(), damage_fine, pct)));
         }
         if (blow.soft) { target.left_mode = "hit"; target.struck_event = target.struck_event || target.mode != "GH"; }   // event 4 tests mode 3 at the hit
-        if (blow_hurt(*game_data, target, blow, now_ms, !blow.no_get_hit)) { killed(monster_index, now_ms); return true; }
+        // A pet's kill raises its event 9 on the pet, which wears no gear (KillRecord::none).
+        if (blow_hurt(*game_data, target, blow, now_ms, !blow.no_get_hit)) {
+            const bool by_pet = std::ranges::any_of(actor->pets, [&](const Pet& each) { return each.monster.id == striker; });
+            killed(monster_index, now_ms, true, by_pet ? KillRecord::none : blow.weapon ? KillRecord::weapon : KillRecord::other);
+            return true;
+        }
         // Knockback (result flag 8): a monster with GH and KB modes
         // (MonStats2, FUN_0046c140 bits 3 / 13; else it's a GH) goes into
         // KB (LAB_005a77d0): path type 8, 5 subtiles on from the attacker,
@@ -1231,17 +1238,29 @@ auto Fight::take_blows(Monster& struck, const Foe& foe, std::uint32_t now_ms) ->
         return false;
     }
 
+// A monster's knockback (LAB_005a77d0): with mGH and mKB (FUN_0046c140
+// bits 3 and 13), path type 8 (FUN_00648cf0) of length 5, 10 for class 0x4e
+// (FUN_00648e40, path +0x90), built by FUN_0067a000 (rules::knockback_point,
+// cut where it's blocked by rules::straight_line), then mode KB (FUN_00553570
+// 0xd) whether it moves or not. The cut asks the level's collision only;
+// game.exe's (FUN_0064d910) also holds the units standing there.
 auto Fight::knock_back(Monster& target, float from_x, float from_y, std::uint32_t now_ms) -> void {
         const auto& type_info = game_data->monsters.types[std::size_t(target.type)];
-        if (!type_info.can_get_hit || !type_info.can_knock_back) return;   // LAB_005a77d0: FUN_0046c140 bits 3 and 13
-        const float reach = type_info.base == 0x4e ? 2.f : 1.f;
-        const float dx = target.unit.x - from_x, dy = target.unit.y - from_y, distance = std::max(std::hypot(dx, dy), 0.01f);
-        const float next_x = target.unit.x + dx / distance * reach, next_y = target.unit.y + dy / distance * reach;
-        if (!level->unit_blocked(next_x, next_y, target.unit.shape)) {
-            target.leap_from_x = target.unit.x; target.leap_from_y = target.unit.y; target.leap_to_x = next_x; target.leap_to_y = next_y;
-            target.leaping = false;
-            set_mode(*game_data, target, "KB", now_ms);
-        }
+        if (!type_info.can_get_hit || !type_info.can_knock_back) return;
+        const int x = int(std::floor(target.unit.x * 5)), y = int(std::floor(target.unit.y * 5));
+        auto end = d2d::rules::knockback_point(x, y, int(std::floor(from_x * 5)), int(std::floor(from_y * 5)), type_info.base == 0x4e ? 10 : 5);
+        // game.exe's subtiles are never negative; a monster carried across
+        // levels (monsters_cross) can be, so the 16-bit point is undone into
+        // a step from (x, y), at most dist / 2 + 1 long.
+        end = { x + int(std::int16_t(end.first - x)), y + int(std::int16_t(end.second - y)) };
+        const auto blocked = [&](int at_x, int at_y) { return level->unit_blocked((float(at_x) + 0.5f) / 5, (float(at_y) + 0.5f) / 5, target.unit.shape); };
+        static_cast<void>(d2d::rules::straight_line(x, y, end, blocked));   // only the cut point matters, not whether the line was clear
+        const bool moves = end != std::pair{ x, y };
+        target.leap_from_x = target.unit.x; target.leap_from_y = target.unit.y;
+        target.leap_to_x = moves ? (float(end.first) + 0.5f) / 5 : target.unit.x;
+        target.leap_to_y = moves ? (float(end.second) + 0.5f) / 5 : target.unit.y;
+        target.leaping = false;
+        set_mode(*game_data, target, "KB", now_ms);
     }
 
 auto Fight::monster_dots(std::uint32_t now_ms, float elapsed) -> void {
@@ -1541,6 +1560,10 @@ auto Fight::hit(std::uint32_t now_ms, float reach ) -> void {
         const auto target_view = target_of(target);
         const auto frozen = freeze_on(target, target_view, blow, made.freeze_len);
         if (land(target, blow, true, now_ms, player_foe_id())) player_thorns(target, blow);
+        // Event 7 (domeleeattack, FUN_0057d4f0 0x57d60d) on the striker, hit or not, with the swing's record (hit flag
+        // 0x20): its skill on attack (195, FUN_005c0470).
+        // ponytail: game.exe raises it before FUN_0057cee0 takes the life; land has taken it here.
+        item_event_skills(d2d::rules::kStatSkillOnAttack, false, int(target), true, true, now_ms);
         stand(target, frozen, now_ms);
         if (blow.hit && charging) charge(*skill, now_ms);
         if (blow.hit && finishing) release(target, now_ms);
@@ -2126,12 +2149,52 @@ auto Fight::spot(const d2d::rules::Skill& skill, std::uint32_t now_ms, const Cas
                     if (special) ai_toggle(*game_data, monster, special);
                     if (skill.srvdofunc == ServerDoFunction::kConfuse) { monster.align = 1; set(monster, 3, 0); }
                 };
-                if (skill.srvdofunc == ServerDoFunction::kAttract || skill.srvdofunc == ServerDoFunction::kTaunt) {
+                if (skill.srvdofunc == ServerDoFunction::kTaunt) {
+                    // Taunt (FUN_005d8570): the unit cast at (FUN_00553540) when FUN_005d8510 takes it (a
+                    // monster whose think swaps_ai lets, alive, no player's) and it's an enemy (FUN_00554200,
+                    // 0x5d85cf..0x5d85f3); else the nearest within 20 subtiles of the caster (FUN_0056bbc0(..,
+                    // 0x14, FUN_005d8510) at 0x5d8601): FUN_0056b7e0's walk (dx^2 + dy^2 <= 400 on whole
+                    // subtiles, filter 0x8783) whose LAB_0056bb20 keeps a unit FUN_005d8510 takes when it's
+                    // strictly nearer (0x56bba0), so the first of equals in the walk's order: the caster's
+                    // room's near list, each room's units newest first. None: nothing.
+                    constexpr int kTauntReach = 20;
+                    constexpr std::uint32_t kTauntFilter = 0x8783;
+                    const auto taunt_takes = [&](const Monster& monster) { return monster.alive() && swaps_ai(*game_data, monster); };
+                    int taunted = -1;
+                    if (caster.target >= 0 && std::size_t(caster.target) < monsters.size())
+                        if (const auto& clicked = monsters[std::size_t(caster.target)]; taunt_takes(clicked) && !d2d::rules::friends(2, clicked.align))
+                            taunted = caster.target;
+                    if (taunted < 0 && level) {
+                        std::vector<int> rooms;
+                        for (const auto& [room_level, near_room] : near_rooms(*game_data, *level, caster.x, caster.y))
+                            if (room_level == level) rooms.push_back(near_room);
+                        restamp();                                   // the lists as they stand now (FUN_0064c2c0 re-files a unit as it changes rooms)
+                        std::vector<d2d::rules::RoomUnit> units;
+                        units.reserve(monsters.size());
+                        for (const auto& monster : monsters) units.push_back({ room_of(*level, monster.unit.x, monster.unit.y), monster.targetable(), monster.unit.room_stamp });
+                        const int from_x = int(std::floor(caster.x * 5)), from_y = int(std::floor(caster.y * 5));
+                        int best = 0x7fffffff;
+                        for (const int index : d2d::rules::room_order(units, rooms)) {
+                            const auto& monster = monsters[std::size_t(index)];
+                            const int off_x = monster.unit.x.subtile() - from_x, off_y = monster.unit.y.subtile() - from_y;
+                            if (!d2d::rules::area_reach(off_x, off_y, kTauntReach) || off_x * off_x + off_y * off_y >= best
+                                || !filter_takes(kTauntFilter, monster, caster.x, caster.y, monster.align == 2) || !taunt_takes(monster))
+                                continue;
+                            best = off_x * off_x + off_y * off_y;
+                            taunted = index;
+                        }
+                    }
+                    // The put (FUN_005c35c0, 0x5d86e8, its return unread), then FUN_005dd330(taunted, 0) at
+                    // 0x5d8718 clears its leader put or not: a neutral one is picked (FUN_005d8510 reads no
+                    // alignment; FUN_00554200 and 0x8783's 0x8000 take it) and its put refused (0x5c35e4).
+                    if (taunted >= 0) {
+                        monsters[std::size_t(taunted)].leader_lost = true;
+                        put(std::size_t(taunted));
+                    }
+                } else if (skill.srvdofunc == ServerDoFunction::kAttract) {
                     if (actor->attack_mon >= 0 && std::size_t(actor->attack_mon) < monsters.size()) {
                         auto& lure = monsters[std::size_t(actor->attack_mon)];
-                        if (skill.srvdofunc == ServerDoFunction::kTaunt) {
-                            if (lure.alive()) put(std::size_t(actor->attack_mon));
-                        } else if (lure.alive() && !lure.align && swaps_ai(*game_data, lure)) {
+                        if (lure.alive() && !lure.align && swaps_ai(*game_data, lure)) {
                             // Attract (FUN_005c3b90 -> FUN_005c31f0): evil, FUN_0056e2f0(0x13), alive.
                             put(std::size_t(actor->attack_mon));
                             lure.align = 1;
@@ -2257,6 +2320,38 @@ auto Fight::player_modes(bool held, std::uint32_t now_ms, float elapsed) -> bool
             actor->pmode = -1; actor->player.mode_ms = now_ms;
         }
         return false;
+    }
+
+// Its striker's gear item_freeze (stat 134, FUN_005bfc60), item_howl (112, FUN_005bfa10) and skill on hit (198,
+// FUN_005c0470: item_event_skills, the record's hit flag 0x20 always there for these events), domeleedamage /
+// domissiledamage as FUN_0057c6c0 raises them on a landed hit (Blow::missile: event 6), rolled on the wearer's
+// seed: the player's or the merc's (a pet's fighter has neither stat). The freeze: rules::item_freeze_length off the
+// two levels (stat 12), a record of that freeze alone through FUN_0057c6c0 (frozen_armor_freeze, the wearer's cold
+// pierce). The howl: a monster no champion, unique or superunique (FUN_005a0180 mask 0xc), a roll out of 128
+// under the value (rules::howl_roll), Howl's run for 0x14 frames (FUN_005ddd00's length at 0x5dddbf: the caller's
+// push at 0x5bfa7c).
+// ponytail: the order of these among the wearer's other event 5 / 6 hooks (crushing blow, open wounds: rolled in
+// player_blow) wasn't traced.
+auto Fight::item_hit_events(std::size_t monster_index, const d2d::rules::Blow& blow, int striker, std::uint32_t now_ms) -> void {
+        if (!blow.striker_events) return;
+        const bool by_merc = striker == merc_foe_id();
+        if (!by_merc && striker != player_foe_id()) return;
+        if (by_merc && !actor->merc) return;
+        item_freeze_howl(monster_index, blow, by_merc, now_ms);
+        item_event_skills(d2d::rules::kStatSkillOnHit, by_merc, int(monster_index), true, true, now_ms);
+    }
+
+auto Fight::item_freeze_howl(std::size_t monster_index, const d2d::rules::Blow& blow, bool by_merc, std::uint32_t now_ms) -> void {
+        constexpr int kHowlFrames = 0x14;
+        if (blow.item_freeze <= 0 && blow.item_howl <= 0) return;
+        const int striker = by_merc ? merc_foe_id() : player_foe_id();
+        auto& target = monsters[monster_index];
+        auto& seed = striker_seed(striker);
+        const int wearer_level = by_merc ? actor->merc_st.level : int(actor->character.stats.get(d2d::d2s::kLevel));
+        if (const int length = d2d::rules::item_freeze_length(blow.item_freeze, wearer_level, target.stats.level, blow.missile, seed); length > 0)
+            frozen_armor_freeze(monster_index, length, by_merc ? int(merc_gear().sum[d2d::d2s::kPassiveColdPierce]) : pierce()[2], now_ms);
+        const bool special = target.boss == d2d::rules::Boss::champion || target.boss == d2d::rules::Boss::unique || target.boss == d2d::rules::Boss::superunique;
+        if (!special && d2d::rules::howl_roll(blow.item_howl, seed)) howl_run(target, kHowlFrames, now_ms);
     }
 
 // Whirlwind ends where it was sent (or at a wall); Charge follows its

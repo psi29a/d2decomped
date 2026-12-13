@@ -28,7 +28,6 @@
 #include "platform.hpp"
 #include "render/ingame.hpp"
 #include "scene.hpp"
-#include "skills/direct.hpp"
 #include "skills/pad.hpp"
 #include "skills/tree.hpp"
 #include "skills/tree_close.hpp"
@@ -484,50 +483,6 @@ auto ClientSession::pad_pick(const PadPlayer& player_pad, const UnitState& unit,
         return {};
     }
 
-// The pad's buttons in the field: hit what is in reach in the facing, else
-// pick up / talk to what is, else swing that way. Nothing is latched: a
-// released button forgets its target. The aiming stick turns the facing
-// (and so the target) without walking; else the walk does.
-auto ClientSession::pad_act(PadPlayer& player_pad, const UnitState& unit, bool dead, bool field, int left_skill, int right_skill, const Send& out, int left_item, int right_item) -> void {
-        const auto& move = player_pad.move;
-        if (move.aim || move.active) {
-            const auto face = move.aim ? pad::world_step(move.aim_x, move.aim_y, kIsoW, kIsoH, 1.f) : pad::world_step(move.x, move.y, kIsoW, kIsoH, 1.f);
-            player_pad.face_x = face.x; player_pad.face_y = face.y;
-        }
-        const bool want = move.attack || move.attack_down || move.alt;
-        if (!want || dead || !field) { if (!want) player_pad.target = -1; return; }
-        const float hero_x = unit.x, hero_y = unit.y, face_x = player_pad.face_x, face_y = player_pad.face_y;
-        if (move.alt && right_skill == kResurrectSkill) {    // co-op: the body nearest, in reach
-            if (const auto* body = body_near(hero_x, hero_y, 4.f)) out(cmd::UseSkill{ kResurrectSkill, body->x, body->y, body->id });
-            return;
-        }
-        const bool left = !move.alt;
-        const int skill = left ? left_skill : right_skill, item = left ? left_item : right_item;
-        const PadPick pick = pad_pick(player_pad, unit, left && move.attack, pad_aim(skill, move.aim || move.active));
-        if (pick.kind == PadPick::kMonster) {
-            player_pad.target = pick.id;
-            out(skillpad::direct_cast(skill, pick.x, pick.y, pick.id, left, item));
-            return;
-        }
-        player_pad.target = -1;
-        // A hold keeps sending the skill, so the attack continues after this swing.
-        // It does not pick up or talk.
-        if (move.attack_down && !move.attack && !move.alt) {
-            if (!(level && d2d::rules::level_ids::is_town(level->id)))
-                out(skillpad::direct_cast(skill, hero_x + face_x * 3.f, hero_y + face_y * 3.f, -1, left, item));
-            return;
-        }
-        if (pick.kind == PadPick::kItem) {
-            if (&player_pad != &pad || !move.attack || !open_loot_chooser(player_pad, unit, false)) out(cmd::Pickup{ pick.id });
-            return;
-        }
-        if (pick.kind == PadPick::kThing) { out(cmd::Interact{ pick.id }); return; }
-        // Nothing in reach: the left skill swings only with a monster about (in camp A never just walks); the right one always casts (buffs, teleport).
-        const bool foe_near = std::ranges::any_of(view.monsters, [&](const auto& foe) { return foe.alive() && !foe.ally_not_interact(*scene, level ? level->id : 0) && std::hypot(foe.unit.x - hero_x, foe.unit.y - hero_y) < 10.f; });
-        if (move.alt || (move.attack && foe_near))
-            out(skillpad::direct_cast(skill, hero_x + face_x * 3.f, hero_y + face_y * 3.f, -1, left, item));
-    }
-
 auto ClientSession::pad_walk(PadPlayer& player_pad, const UnitState& unit, bool dead, bool field, const Send& out) -> void {
         const bool walk = field && player_pad.move.active && !dead;
         if (walk) {
@@ -727,29 +682,17 @@ auto ClientSession::field_play(PadPlayer& player_pad, pad::Mapper& mapper, const
                     opens.push_back(key); break;
                 default: break;
             }
-        if (actions.skill_picker) opens.push_back(pad::Key::Up);          // the picker: the wheel when skill buttons are on
+        if (actions.skill_picker) opens.push_back(pad::Key::Up);          // the wheel
         player_pad.wants_strip = actions.panel_strip;
         const bool dead = hero_there.pmode == game::kModeDT || hero_there.pmode == game::kModeDD;
         const bool field = !game_menu.open;
         pad_walk(player_pad, hero_there.player, dead && !hero_there.ghost, field, out);   // a ghost walks
-        if (mapper.config().skill_buttons) {
-            apply_skill_pad(player_pad, hero_there.player, dead, field, hero_there.character.name, int(hero_there.character.header.right_skill),
-                            hero_there.character.header.expansion(), actions, out);
-            static constexpr std::array<pad::Key, 5> kPanelKeys = {
-                pad::Key::Character, pad::Key::Inventory, pad::Key::SkillTree, pad::Key::Automap, pad::Key::QuestLog };
-            const int panel = std::exchange(player_pad.wants_panel, -1);
-            if (panel >= 0 && panel < int(kPanelKeys.size())) opens.push_back(kPanelKeys[std::size_t(panel)]);
-            return opens;
-        }
-        // Its hands' charged entries (kept while another player has the
-        // screen); one gone since is Attack / 0, as the skillbar's drop_gone.
-        auto& hands = hand_items[hero_there.id];
-        int left_skill = int(hero_there.character.header.left_skill), right_skill = int(hero_there.character.header.right_skill);
-        const auto entries = d2d::game::charged_skills(hero_there.character.items);
-        const auto gone = [&](int skill, int item) { return item >= 0 && std::ranges::none_of(entries, [&](const d2d::game::ChargedSkill& had) { return had.item == item && had.skill == skill; }); };
-        if (gone(left_skill, hands.left)) { left_skill = 0; hands.left = -1; }
-        if (gone(right_skill, hands.right)) { right_skill = 0; hands.right = -1; }
-        pad_act(player_pad, hero_there.player, dead, field, left_skill, right_skill, out, hands.left, hands.right);
+        apply_skill_pad(player_pad, hero_there.player, dead, field, hero_there.character.name, int(hero_there.character.header.right_skill),
+                        hero_there.character.header.expansion(), actions, out);
+        static constexpr std::array<pad::Key, 5> kPanelKeys = {
+            pad::Key::Character, pad::Key::Inventory, pad::Key::SkillTree, pad::Key::Automap, pad::Key::QuestLog };
+        const int panel = std::exchange(player_pad.wants_panel, -1);
+        if (panel >= 0 && panel < int(kPanelKeys.size())) opens.push_back(kPanelKeys[std::size_t(panel)]);
         return opens;
     }
 
@@ -976,11 +919,11 @@ auto ClientSession::item_use(const d2d::d2s::Item& item) const -> ItemUse {
     return item_use_action(item.code, item.quantity, potion, level && d2d::rules::level_ids::is_town(level->id), view.dead, unidentified);
 }
 
-// Skill buttons, inventory only. A shop's X stays Buy. The item in hand drops.
+// The pad's Drop, inventory only. A shop's X stays Buy. The item in hand drops.
 // A bag item is picked up and dropped in that order: if the pick-up is refused the drop matches nothing.
 // A joined game skips that pair. The drop packet needs a cursor the pickup has not filled yet.
 auto ClientSession::pad_drop(int mouse_x, int mouse_y) -> void {
-        if (!pad_config.skill_buttons || store.npc >= 0 || !inv_open) return;
+        if (store.npc >= 0 || !inv_open) return;
         if (held) { send(cmd::Drop{ held->id }); return; }
         if (!pad_drops_from_bag(net_game != nullptr)) return;
         if (const d2d::d2s::Item* item = bag_at(mouse_x, mouse_y)) {
@@ -1034,7 +977,7 @@ auto ClientSession::drive_pad_hold(Mouse& mouse, float seconds) -> void {
         const bool can_equip = query.equippable && query.bag && query.hand_empty && !query.shop && !query.identify && !query.imbue;
         const bool can_sell = query.sellable && query.bag && query.hand_empty && query.shop && !query.gamble && !query.identify && !query.imbue
                               && query.store_mode != 1 && query.store_mode != 3;
-        if (pad_playing && pad_config.skill_buttons && query.shop && query.hand_empty && scene &&
+        if (pad_playing && query.shop && query.hand_empty && scene &&
             store_item_at(*scene, store, mouse.x, mouse.y, touch_store_panel_x()) >= 0) {
             const auto& pair = pad_config.bindings[pad::Action::Trade];
             const auto button = pair[0] != pad::Bindings::kNone ? pair[0] : pair[1];
@@ -1048,7 +991,7 @@ auto ClientSession::drive_pad_hold(Mouse& mouse, float seconds) -> void {
         if (pad_playing && identify_with >= 0) {
             const bool valid = item && item->id != identify_with && !item->identified;
             pad_hold_text = identify_prompt(pad_config.bindings, pad_family, valid);
-        } else if (pad_playing && pad_config.skill_buttons && item && query.hand_empty && !query.imbue) {
+        } else if (pad_playing && item && query.hand_empty && !query.imbue) {
             const auto use = item_use(*item);
             if (!use.label.empty()) pad_hold_text = (use.kind == ItemUseKind::None ? "" : label_of(pad::Action::Interact) + " . ") + std::string(use.label) + "  ";
         }
@@ -1105,20 +1048,11 @@ auto ClientSession::pad_back(int mouse_x, int mouse_y) const -> bool {
         return !(click.cmd && std::holds_alternative<cmd::ToCursor>(*click.cmd));
     }
 
-// The field's right stick click: the right hand's skill picker (A on the
-// left skill button switches to the left's), the cursor on its skill.
-/**
- * Open the controller skill-assignment editor in Skill Buttons mode, or the existing hand picker in
- * the classic mode.
- */
+// The field's View: the skill wheel, or closes it when it is open.
 auto ClientSession::pad_open_picker() -> void {
-        if (pad_config.skill_buttons) {
-            if (skillbar.picking == 3) { close_assignment(); return; }
-            if (!pad_field() && skillbar.picking != 0) return;
-            open_assignment(0);
-            return;
-        }
-        if (pad_field()) skillbar.picking = 2;
+        if (skillbar.picking == 3) { close_assignment(); return; }
+        if (!pad_field() && skillbar.picking != 0) return;
+        open_assignment(0);
     }
 
 // A store's shoulders: the next tab with stock on it, that way round.

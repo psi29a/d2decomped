@@ -8,6 +8,7 @@
 //   unit still takes the blow.
 // - hit 55 (FUN_005acb60, baal inferno): a player loses sHitPar1 % of the mana and takes the blow; one
 //   with none takes nothing and the missile ends; a pet (a monster unit) only the blow.
+// - with no owner (FUN_005ad730's FUN_00552fd0) the unit takes no record at all.
 // The rules under them hold to game.exe's own runs: test_missile_hit_rules.
 
 #include <ai/units.hpp>
@@ -31,12 +32,14 @@ namespace {
 
 struct Leeched { int owner = -1, rolled = -1; };
 
-// One update frame at `now_ms`; the missiles left after it.
-std::size_t frame(const Level& level, std::vector<Missile>& missiles, std::span<Foe> foes, std::uint32_t now_ms, Leeched* leeched = nullptr) {
+// One update frame at `now_ms`; the missiles left after it. `owned`: its shooter's unit is found (FUN_00552fd0).
+std::size_t frame(const Level& level, std::vector<Missile>& missiles, std::span<Foe> foes, std::uint32_t now_ms, Leeched* leeched = nullptr,
+                  bool owned = true) {
     d2d::rules::Rng rng(7);
+    d2d::rules::Rng owner_seed(3);
     missiles_update(level, missiles, foes, rng, now_ms, [](float, float) { return std::vector<std::array<int, 4>>{}; },
                     [](Missile&) { return false; }, [](int) { return true; }, [](Missile&) {},
-                    [](int) -> d2d::rules::Rng* { return nullptr; }, [&](int owner, int rolled) {
+                    [&](int) -> d2d::rules::Rng* { return owned ? &owner_seed : nullptr; }, [&](int owner, int rolled) {
                         if (leeched) *leeched = { owner, rolled };
                     });
     return missiles.size();
@@ -143,6 +146,22 @@ int main() try {
         assert(foes[0].mana_drop == 0 && foes[0].damage == 4);
     }
     std::puts("OK: hits 1, 31 and 55 on a monster's missile (FUN_005a9a70, FUN_005abd70, FUN_005acb60)");
+
+    // No owner: FUN_005ad730 makes no record (its FUN_00552fd0 on the missile, 0x5ad750), so the unit
+    // takes nothing; the missile still ends on it (CollideKill).
+    {
+        GameData::MissileInfo arrow;
+        arrow.collide_kill = true;
+        std::array foes{ foe_at(4.1f, 4.1f) };
+        std::vector missiles{ shot(arrow, 3) };
+        missiles[0].owner = -1;                                  // made with no owner (FUN_0059fa30's owner null)
+        const std::size_t left = frame(open, missiles, foes, 40, nullptr, false);
+        assert(left == 0 && foes[0].damage == 0 && foes[0].hits == 0 && foes[0].blows.empty());
+        std::vector owned{ shot(arrow, 3) };
+        (void)frame(open, owned, foes, 40);
+        assert(foes[0].damage == 3);
+    }
+    std::puts("OK: a monster's missile with no owner makes no record (FUN_005ad730)");
     return 0;
 } catch (const std::exception& error) {
     std::fprintf(stderr, "test_monster_missile_hits: %s\n", error.what());

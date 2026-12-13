@@ -232,7 +232,7 @@ struct SkillBar {
     int last_slot = 0;                             // 0x7c0708: the hotkey last used
     std::array<int, 16> hotkey_items = [] { std::array<int, 16> none{}; none.fill(-1); return none; }();   // each slot's charged entry item, -1 none
     std::array<std::string, 16> hotkey_names{ "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8" };
-    // The opt-in skill-button mode, filled by ClientSession::present_skill_pad. The
+    // The pad's skill buttons, filled by ClientSession::present_skill_pad. The
     // mouse fan (picking 1 and 2) does not use these.
     bool panel_shortcuts_open = false;
     bool mode_on = false, mode_modifier = false, wheel_on = false, strip_on = false, legend_on = false;
