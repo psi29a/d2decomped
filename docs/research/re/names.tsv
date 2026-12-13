@@ -860,6 +860,7 @@ address	name	evidence
 00486ae0	inv_text_x	Panel x + 0x113 (classic) or + 0x110 (LoD). Only caller FUN_0048edf0 (unnamed-frontier.md)
 00486b30	inv_mode_allows_a	1 for inventory modes (DAT_007bcbf0) 0, 1, 2, 0xb, 0xc, 0xe, 0x13, else 0. Only caller FUN_0048ffe0 (unnamed-frontier.md)
 00486b80	inv_mode_allows_b	As inv_mode_allows_a with 0xf too. Callers FUN_00490780, FUN_00490ba0, FUN_00490fc0 (unnamed-frontier.md)
+004879d0	clear_hover_state	ECX a unit-table node: when it equals DAT_007bcbf4 (the hovered item's pointer, char-panel.md) the highlight dwords 0x721e3c..0x721e50 take -1 and 0x7bcbe4/b8/f4/f8 take 0; otherwise nothing. Called by unit_remove_from_table on a removed type 4 node before FUN_00465870 frees it (units.md). Verified clear_hover_state.py
 00487a10	inv_item_flags_scan	(From its calls and data:) walks the player's inventory (FUN_0063b2c0, FUN_0063dfa0, FUN_0063dfd0), page by FUN_00628250, setting the bytes 0x7bcc04, 0x7bcc05, 0x7bcc08. Callers FUN_0048edf0 and two more (unnamed-frontier.md)
 00487b30	inv_mode_reset	Mode 0; 0x7bcc04, 0x7bce30, 0x7bca4c, 0x7bcbd8 cleared; the DC6 0x7bcb04 freed; 0x7bca48 = 0. Callers FUN_004b8730 and two more (unnamed-frontier.md)
 00487b80	inv_mode_use_item	0x7bcc04 = 0, mode 0x13. Only caller d2d_use_item_open (unnamed-frontier.md)

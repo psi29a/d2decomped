@@ -266,6 +266,18 @@ Not covered: the callees themselves (`FUN_004ac7e0`, `FUN_004add90`,
 `00464d90` (inventory walk), `FUN_00466820` / `004667f0` (preset units).
 No original bug found in these.
 
+### The hover-state reset — `FUN_004879d0` (`clear_hover_state`)
+
+When the table walk above unlinks a type 4 node it calls this function with
+the removed node in ECX before `FUN_00465870` frees it. The body compares ECX
+against `DAT_007bcbf4`, the hovered item's pointer that char-panel.md
+describes, and when they match it clears the hover state: the six highlight
+dwords `0x721e3c..0x721e50` take `-1` ("or eax,-1", the same idiom as
+`panel_mode_state_reset` and `cube_screen_close_request` in names.tsv) and
+the four hover dwords at `0x7bcbe4`, `0x7bcbe8`, `0x7bcbf4` and `0x7bcbf8`
+take 0. A different pointer returns without touching anything; the function
+is void and calls nothing else. Verified by `tools/emu/clear_hover_state.py`.
+
 ## Client unit initialization (`FUN_00465fd0`)
 
 `FUN_00465fd0` (464 bytes, `RET 0x18`) receives the allocated unit in EAX,
