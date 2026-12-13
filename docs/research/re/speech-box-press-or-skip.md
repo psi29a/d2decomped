@@ -1,6 +1,6 @@
 # A press over the speech box is consumed on its own unit, and any other goes to the skip handler
 
-`FUN_004a17d0` (0x4a17d0..0x4a1864, 151 bytes) takes one stack argument, a D2Win message record, and returns with
+`FUN_004a17d0` (0x4a17d0..0x4a1866, 151 bytes) takes one stack argument, a D2Win message record, and returns with
 `ret 4`. It is rows 1 and 2 of the table the speech box installs on the window — codes 0x204 and 0x201, the two buttons'
 down messages — and those same rows' neighbours (Esc and Space) point at `FUN_004a1770`, which this function tail-jumps
 to when it does not consume the message.

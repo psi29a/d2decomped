@@ -1,6 +1,6 @@
 # The scroll panel's message handler consumes the record, toggles UI 0x10 and frees its three D2D objects
 
-`FUN_0049fe60` (0x49fe60..0x49fe8f, 50 bytes) takes one stack argument, a D2Win message record, and returns with
+`FUN_0049fe60` (0x49fe60..0x49fe91, 50 bytes) takes one stack argument, a D2Win message record, and returns with
 `ret 4`. It never reads that record apart from the two fields it writes.
 
 | Address | Name | What it does | XrefsTo / callers | d2d |

@@ -1,6 +1,6 @@
 # The right-button release over the NPC speech box only marks the record handled
 
-`FUN_0049da10` (0x49da10..0x49da2b, 30 bytes) is row 0 of the table the NPC speech box installs on the window. It
+`FUN_0049da10` (0x49da10..0x49da2d, 30 bytes) is row 0 of the table the NPC speech box installs on the window. It
 takes one stack argument, a D2Win message record, and returns with `ret 4`.
 
 | Address | Name | What it does | XrefsTo / callers | d2d |

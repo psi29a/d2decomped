@@ -237,7 +237,8 @@ def main():
         raise SystemExit(f"{exe} is not game.exe 1.14d")
 
     saved = emu.Emu.w_GetTickCount
-    cases = build_cases()[:args.count]
+    fixed = build_cases()                 # every latched shape, hover state and tick distance, at any --count
+    cases = [fixed[i % len(fixed)] for i in range(max(args.count, len(fixed)))]
     try:
         for case in cases:
             tick_value = case["tick"]
