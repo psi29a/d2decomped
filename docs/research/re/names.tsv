@@ -1690,6 +1690,7 @@ address	name	evidence
 0052c060	client_slot_get	Fastcall id: under 0x882d18, the client slot 0x882d34[id] unless 0 or -1. Callers FUN_0053eff0 and one more (unnamed-frontier.md)
 0052c110	client_slot_set	Slot id = the value unless it is -1 (reserved). Callers FUN_00530930 and one more (unnamed-frontier.md)
 0052c170	client_slot_alloc	(From its calls and data:) under the lock, a free slot of 0x882d34 up to DAT_00731000. Callers FUN_00530930 and one more (unnamed-frontier.md)
+0052da90	server_record_unlock	ECX a record: LeaveCriticalSection on its +0x18 lock through the import at 0x6cc214; asserts null record (line 0x1063) or null lock (0x1064). The generic twin of server_game_unlock, which takes the record from DAT_00882d34 (net-join.md)
 0052df40	server_game_unlock	Game.cpp: LeaveCriticalSection on the lock at DAT_00882d34 +0x18; asserts no game (line 0x1063) or no lock (0x1064) (frontier-ring.md)
 0052f6e0	server_game_current	Game.cpp: enters and leaves the lock 0x882d18, then DAT_00882d34 = FUN_0052e860() (frontier-ring.md)
 0052fee0	client_current_game	ECX a client id: qs_client_value's answer keys FUN_0052e860's game-table lookup; a record found must carry the id on its list (game_has_client_id) or FUN_0052da90 unlocks it and 0 returns, else the locked record returns (net-join.md)

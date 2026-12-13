@@ -432,6 +432,29 @@ model written from the disassembly; each planted defect diverges on one fixed ca
 
 Run: `cd tools/emu && .venv/bin/python client_current_game.py --exe ../../../deps/bin/game.exe --mutation-check`
 
+### `FUN_0052da90` (`server_record_unlock`) releases a record's lock
+
+ECX a record; `+0x18` holds its `CRITICAL_SECTION` pointer (the table above).
+A null record reports line 0x1063, and a record whose `+0x18` is null reports
+0x1064 — both through the shared fatal tail (formatter, report, exit(-1), no
+return). A held lock goes to `LeaveCriticalSection` through the import at
+`0x6cc214` and the function returns. Its thirteen callers are listed in that table's row; `client_current_game`
+above names three of them — the pump handlers that release a borrowed game
+with this unlock.
+
+Its twin is `server_game_unlock` (`FUN_0052df40`, frontier-ring.md): the same
+body shape with the record taken from `DAT_00882d34` instead of ECX, and the
+same two fatal lines. This entry is the generic one: it releases whatever
+record its callers hold.
+
+`tools/emu/server_record_unlock.py` watches an event log — the formatter's
+line constant, the report's text and site, exit's code, and the pointer
+`LeaveCriticalSection` receives (its import slot replaced by name) — against a
+model written from the disassembly; each planted defect diverges on one fixed
+case.
+
+Run: `cd tools/emu && .venv/bin/python server_record_unlock.py --exe ../../../deps/bin/game.exe --mutation-check`
+
 ### The server's game list
 
 A host keeps its games in two places. The slot array at `0x882d38`
