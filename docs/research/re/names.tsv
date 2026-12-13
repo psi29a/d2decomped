@@ -1496,6 +1496,7 @@ address	name	evidence
 00515300	buffer_zero	Locks the whole buffer, zeroes it, unlocks; 1, or 0 when the lock fails. Only caller FUN_00516250 (src-frontier.md)
 005155d0	sample_load_wav	Fastcall (sample, WAV bytes, size): parses it (wav_header_parse); data longer than the loop start becomes the sample's (+0x14, +0x18) and the first buffer fill; +0x30 the end for a one-shot shorter than the buffer, ... (src-frontier.md)
 005156a0	sample_play	Fastcall: Play(0, 0, looping) (+0x30), +0x1c = 1; 1, or 0 on failure (src-frontier.md)
+00515710	sample_key_get	ECX the key struct (sample_key, structs.tsv): null or a zero first word asserts line 0x2a5 then exits -1; else returns [ECX+0x1c], the sample's key (src-frontier.md)
 00515950	sample_set_position	With a 3D buffer (+0x34 bit 2), its position (+0x4c) = x, y, z. Only caller FUN_004dfc20 (src-frontier.md)
 005159b0	stream_samples_left	Under the lock: the open stream's info (sfile_handle_info) shifted right 2, else 0. Only caller FUN_004df800 (src-frontier.md)
 00515a30	sample_set_loop	+0x40 = the value. Only caller FUN_004e01b0 (src-frontier.md)
