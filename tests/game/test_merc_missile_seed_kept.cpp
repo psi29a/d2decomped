@@ -8,8 +8,6 @@
 // merc's missiles the way its one unit would. No game data.
 #include <ai/units.hpp>
 #include <fight.hpp>
-#include <gamedata.hpp>
-#include <level.hpp>
 #include <test_data.hpp>
 #include <world.hpp>
 
