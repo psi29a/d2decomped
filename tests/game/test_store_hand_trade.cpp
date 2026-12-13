@@ -3,7 +3,9 @@
 // Through the real World, at Akara's store: a potion lifted out of the belt
 // sells from the hand (FUN_00579510: the cursor's item, mode 4, leaves by
 // FUN_0055eea0), with the sale's item_gold (S->C 0x2a result 1, FUN_004b53f0
-// 0x4b5426: Sounds.txt 0xdd). Needs the data; SKIPs without it.
+// 0x4b5426: Sounds.txt 0xdd). A buy plays the stock item's dropsound
+// (FUN_004b2650 0x4b27bf keeps FUN_004c1d60 of it; FUN_004b53f0 0x4b545c
+// plays it on result 0). Needs the data; SKIPs without it.
 
 #include <character.hpp>
 #include <character_store.hpp>
@@ -11,6 +13,7 @@
 #include <d2s_items.hpp>
 #include <gamedata.hpp>
 #include <gamedata_load.hpp>
+#include <item_text.hpp>
 #include <level.hpp>
 #include <monster_ids.hpp>
 #include <npc.hpp>
@@ -85,6 +88,23 @@ int main() try {
     assert(heard("item_gold") == 1);
     std::printf("ok: a belt potion sells from the hand\n");
 
+    // Bought: the stock potion's dropsound, as the buy's answer comes.
+    actor->character.stats.values[d2d::d2s::kGold] = 100'000;
+    int stock_id = -1;
+    std::string sound;
+    for (const auto& tab : actor->store.tabs)
+        for (const auto& stocked : tab)
+            if (stock_id < 0 && stocked.code == "hp1") { stock_id = stocked.id; sound = item_sound(*data, stocked, false); }
+    assert(stock_id >= 0 && !sound.empty());
+    world.cues.due.clear();
+    world.apply(cmd::Buy{ stock_id, false }, now);
+    assert(heard(sound) == 1);
+    // Refused (no gold): no sound.
+    actor->character.stats.values[d2d::d2s::kGold] = 0;
+    world.cues.due.clear();
+    world.apply(cmd::Buy{ stock_id, false }, now);
+    assert(heard(sound) == 0);
+    std::printf("ok: a bought potion plays its dropsound\n");
     return 0;
 } catch (const std::exception& error) {
     std::fprintf(stderr, "test_store_hand_trade: %s\n", error.what());

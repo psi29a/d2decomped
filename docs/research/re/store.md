@@ -287,6 +287,14 @@ The base y is 539 (= 60 + 255 + 224):
   hand sells as the cursor's (mode 4): d2d's held item keeps the belt
   box it came from, so the World's `cmd::Sell` takes the hand's item
   before its belt and body-slot checks.
+- The answers' sounds (`FUN_004b53f0`, both through `FUN_004b9a00`):
+  result 1 (sold) plays Sounds.txt 0xdd, item_gold (`0x4b5426`); result
+  0 (bought) plays the row in `0x7c0d5b` (`0x4b545c`), then clears it.
+  The buy's sender `FUN_004b2650` stores there the stock item's
+  dropsound (`FUN_004c1d60`, `0x4b27bf`), so every buy, a Shift + right
+  click's included, plays the bought item's dropsound; the 0x9c item
+  that follows into the belt (action 0xe, `FUN_004c4130`) plays nothing
+  more. d2d: the World's `cmd::Buy` and `cmd::Sell` cue them.
 - The client (FUN_004b6390 -> FUN_004b53f0) answers 7..0x10 with an
   NPC-menu box at the mouse (FUN_00468730 / 40): the text in colour 1
   (red), line height 0x15, over "Continue" (0xd4b, height 0xf, handler

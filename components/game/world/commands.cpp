@@ -254,11 +254,15 @@ auto World::deal(const Command& command, std::uint32_t now_ms) -> bool {
             const auto& stocked = actor->store.tabs[std::size_t(actor->store.tab)][std::size_t(stock)];
             const auto& grid = game_data->inv_layout[std::size_t(actor->character.header.cls % 7)];
             const int cols = grid.cols > 0 ? grid.cols : 10, rows = grid.rows > 0 ? grid.rows : 4;
+            // The client keeps the stock item's dropsound as it asks (FUN_004b2650 0x4b27bf: FUN_004c1d60
+            // into 0x7c0d5b) and plays it on the answer "bought" (FUN_004b53f0 0x4b545c, S->C 0x2a result 0).
+            const auto bought_sound = item_sound(*game_data, stocked, false);
             const auto had = item_ids_now();
             const auto result = actor->store.gamble ? d2d::rules::store_gamble(item_rules, actor->store, stock, actor->character.items, actor->character.stats, cols, rows)
                                                     : d2d::rules::store_buy(item_rules, actor->store, stock, actor->character.items, actor->character.stats, belt.boxes, buy->fill,
                                                                             &worn_by, required_level(*game_data, stocked, worn_by.cls), cols, rows, &actor->tomes);
             if (result != d2d::rules::Trade::done) actor->events.push_back(ev::TradeResult{ result });   // a gamble's buy is a buy (C->S 0x32, FUN_00577830)
+            else cues.cue(bought_sound, now_ms, actor->player.x, actor->player.y);
             item_ids();
             tome_add_new(had);   // each copy in through the belt (FUN_0055e9b0) or the bags (FUN_00560200, page 0): FUN_0055c270
             store_ids();
