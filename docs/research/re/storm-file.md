@@ -325,6 +325,12 @@ writes the core's return back into *edx, and propagates it unchanged
 | `FUN_0041e400` | (thiscall, edx, a0, a1, a2; `ret 0xc`): the variant-2 forwarder to the word-copy core `FUN_0041dce0` (pushes constant 2). 30 bytes. No in-image CALL (data ref in the dispatch table at `0x6cfed0`). |
 
 
+## SCOMP.CPP: the buffer release
+
+| Function | What |
+|---|---|
+| `FUN_0041e510` | (ESI a buffer, one stack word; `ret 0x4`): `scomp_buffer_release`. Inside the critical section at `0x779214` it clears the marker `DAT_0x779210` when the stack word is set and otherwise frees the buffer through the Storm free `FUN_00412650` (SCOMP.CPP line 0x647); a null buffer does nothing. `FUN_0041e440` keeps `DAT_0x77920c` and `DAT_0x779210` under the same section. Callers `FUN_0041e570` (0x41e704) and `FUN_0041e720` (0x41e8ad). Verified by `tools/emu/scomp_buffer_release.py`. |
+
 ## SCOMP.CPP: the dispatcher forwarder
 
 A stdcall forwarder to the SCOMP.CPP dispatcher core `FUN_0041e720`, which walks
