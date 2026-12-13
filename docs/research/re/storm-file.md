@@ -34,6 +34,20 @@ the Win32 imports. The archive search's loose-file step is traced below (`FUN_00
 its hash lookup isn't. Not traced: MPQ sector
 decompression, the request queue's worker, the checksum arithmetic.
 
+### FUN_00415560 — the loose-file read wrapper, checked directly
+
+Beyond its stock-code role above, this wrapper now has an oracle of its own,
+`tools/emu/sfile_loose_read.py` (`--mutation-check`, whose gaps-runs line
+cites it), driving one call per case against a scripted ReadFile. It takes EAX
+the record whose + 0x110 field is the handle, and three stack arguments:
+buffer, count and a DWORD out; when EDI is not -1 it repositions first via
+`SetFilePointer(handle, EDI)`. The bytes ReadFile reports become the out word
+(when one is given), the return says whether the read filled the count, and a
+short success reports error 0x26 through `FUN_0041c340`; with the I/O-error
+policy global at 0 a failure returns at once. The retry loop and sector cache
+stay in `FUN_004154b0` / SFileReadFileEx2, covered by this document's section
+on them.
+
 ## Conventions read from the assembly
 
 - `FUN_00415950` and `FUN_00415930` are `__fastcall` and store ECX into the
