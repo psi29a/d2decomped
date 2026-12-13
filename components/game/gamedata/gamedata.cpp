@@ -191,12 +191,19 @@ const GameData::AnimTiming& GameData::composite_timing(int d2s_class, int mode, 
     return timing_of(*this, composite_timings, key, [&] { return player_cof(mpqs, comp, d2s_class, mode, gfx).timing; });
 }
 
+// FUN_00657010 (MonStats2 HDv..S8v): one leading '"' is skipped and any later
+// '"' ends the text; the list stops at an empty entry or one longer than 4
+// characters, and keeps at most 12 codes. 1.14d's lists hit none of these.
 std::vector<std::string> split_variants(std::string_view text) {
+    constexpr std::size_t kMaxVariants = 12;
     std::vector<std::string> out;
-    while (!text.empty() && (text.front() == '"' || text.back() == '"')) text = text.front() == '"' ? text.substr(1) : text.substr(0, text.size() - 1);
-    while (!text.empty()) {
+    if (text.starts_with('"')) text.remove_prefix(1);
+    text = text.substr(0, text.find('"'));
+    while (out.size() < kMaxVariants) {
         const auto comma = text.find(',');
-        out.emplace_back(text.substr(0, comma));
+        const auto entry = text.substr(0, comma);
+        if (entry.empty() || entry.size() > 4) break;
+        out.emplace_back(entry);
         if (comma == std::string_view::npos) break;
         text.remove_prefix(comma + 1);
     }
