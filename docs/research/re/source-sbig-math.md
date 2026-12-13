@@ -24,3 +24,19 @@ SRP or Warden big numbers, so no row has a counterpart.
 | `FUN_00424f50` | `sbig_pow` | dst, a, b (`RET 0xc`): `EBX` = pool (dst + 0x14), `FUN_00424640(dst, a, b)`; dst = a ** b, exponentiation by squaring. Run: `cd tools/emu && .venv/bin/python sbig_pow.py --exe /path/to/game.exe --mutation-check` (core hooked, forwarding only) | no counterpart (as `sbig_pow_mod`) |
 | `FUN_00424f70` | `sbig_pow_2` | dst, a, b (`RET 0xc`): pool = dst + 0x14 as the fourth stack arg, `FUN_00424700(dst, a, b, pool)`; dst = a ** b, exponentiation by squaring. Run: `cd tools/emu && .venv/bin/python sbig_pow_2.py --exe /path/to/game.exe --mutation-check` (core hooked, forwarding only) | no counterpart (as `sbig_pow_mod`) |
 | `FUN_00424f90` | `sbig_square` | dst, a (`RET 8`): `FUN_00424b00(dst, a, pool)`; dst = a² | no counterpart (as `sbig_pow_mod`) |
+
+## Core of `sbig_mul_mod`: `FUN_004245f0` (`sbig_mul_mod_core`)
+
+The wrapper row above calls this core, which has its own oracle:
+`tools/emu/sbig_mul_mod_core.py` (its `gaps-runs` line cites it). It is called
+with `ESI` pointing at the result number's embedded scratch pool (number
++ `0x14`, slot counter at + `0x154`), `EDX` carrying b, and the stack
+arguments dst, a, c in that order; it returns normally (`RET 0xc`). The body
+takes one temporary from the pool's top of the counter, calls the multiply
+core `FUN_004242c0(temporary, a, b, pool)` for a × b, then calls the divide
+core `FUN_00423dc0(temporary, dst, c, pool)`, giving dst the remainder and
+the quotient back to the temporary, and restores the counter to its entry
+value. Each random case up to 320 bits (moduli non-zero) compares dst with
+Python's (a × b) mod c, requires the pool counter at its entry value after
+the call, and `--mutation-check` plants model defects such as ignoring the
+reduction or keeping the quotient for the remainder.
