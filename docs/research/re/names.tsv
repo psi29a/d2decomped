@@ -165,6 +165,7 @@ address	name	evidence
 0041fdf0	slog_dump	Log id, data, size (ret 0xc): hex dump, 8 bytes a line (%04x: offset, %02x bytes, then the text, 0 as a space, others outside 0x20..0x7e as .); committed, flushed from 0xc000 (source-frontier.md)
 0041ffc0	slog_flush	Log id (ret 4): FUN_0041fa40 on its record: all its text, pending part too, to WriteFile and FlushFileBuffers; both lengths 0 (source-frontier.md)
 0041fff0	slog_flush_all	No arguments: FUN_0041fa40 on every log record, bucket by bucket under its section. Callers FUN_0041beb0 and slog_destroy (source-frontier.md)
+00420040	slog_cs_init	no args, RET: loads the InitializeCriticalSection import word [0x6cc210] and calls it four times with 0x779238 + k*0x18, the SLog sections slog_unlock later releases through LeaveCriticalSection; makes no writes of its own and returns the callee's last answer (slog-cs-init.md). Sole caller storm_init
 00420070	slog_pend	Log id, format, ... (cdecl): back to the committed length +0x10, a stamped vsprintf line and CR LF, not committed: the next pend replaces it (source-frontier.md)
 004200e0	slog_set_indent	Log id, value (ret 8): the indent +0x14 becomes the value; returns the old indent, 0 with no record (source-frontier.md)
 00420120	slog_add_indent	Log id, step (ret 8): the indent +0x14 grows by the step; returns the old indent, 0 with no record. Only caller FUN_00518c70 (source-frontier.md)
