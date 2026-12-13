@@ -862,6 +862,23 @@ it, and it walks at MonStats Velocity x that % (at least 25, FUN_00623f50).
 d2d: `Fight::pet_walking`'s sum and the revived monster's walk back to its owner
 from `kMonsterVelocityPct`; V: `tools/emu/walk_velocity.py` (pet cases).
 
+**Its animation rate** is a monster unit's on the client too. S->C 0xac makes it
+(FUN_00466360), whose stat set-up FUN_004ae8d0 sets velocitypercent to 75
+(0x4ae99a). A move command (0x67 / 0x68) carries the host unit's stat 0x43
+(FUN_0053b910 at 0x53b9a9, FUN_0053b7f0 at 0x53b8c6, clamped to a signed word);
+the client's unit command FUN_004aff60 takes one that isn't 0 as its own stat
+0x43 and re-rates the unit (0x4b0d38..0x4b0d7a: FUN_006272b0 by the
+difference, FUN_00623f50). A mode's start re-rates it as well (FUN_00624390,
+type 1: FUN_00623f50 at 0x6244c0 / 0x6244de), and the frame step FUN_004bcbb0
+adds the rate (unit +0x4c) to the frame position each frame (0x4bcda1). No
+step tests an owner, so a skeleton's walk plays at its walk base x the walk %
+(3/4 of its AnimData speed on a plain follow). d2d: `pets_turn` sets each pet's
+`walk_pct` and `UnitState::rate_pct` (`anim_rate_pct`), which the view draws;
+V: `tools/emu/pet_anim_rates.py` (`test_pet_anim_rate --pet-anim-rate`). Not
+ported: a pet holding a state of States gfxtype 2 (a Shadow, the Valkyrie's 0x5d set
+by its do FUN_005dc1e0 at 0x5dc32f, the Decoy's dopplezon), rated as that player
+class through FUN_00645270.
+
 ## PetType lookup and client RosterPets helpers
 
 Verified natively in `tools/emu/roster_pet_helpers.py` (`cd tools/emu && uv run
