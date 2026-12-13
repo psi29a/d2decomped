@@ -105,7 +105,8 @@ std::string gem_shrine(const Tables& tables, std::vector<d2s::Item>& items, Rng&
 
 // The act's two marker levels (0x6e1988: act 1 Blood Moor and Catacombs 4, 2
 // Lut Gholein .. , by area level) split a third each way: under lo + third
-// A, under lo + 2 thirds B, else C.
+// A, under lo + 2 thirds B, else C. The class is FUN_00654e80's lookup
+// (difficulty, act, chest), each clamped as here (0..2, 0..4, 0..2).
 std::string chest_tc(int act, int difficulty, int alvl, int lo_alvl, int hi_alvl) {
     const int third = (std::abs(hi_alvl - lo_alvl) + 1) / 3;
     const int cls = alvl < lo_alvl + third ? 0 : alvl < lo_alvl + 2 * third ? 1 : 2;

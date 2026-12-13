@@ -1,6 +1,6 @@
 # Object event 11: a red portal's twin in its hell, then both rooms flagged
 
-`FUN_00581410` (region 0x581410..0x58148e, 122 bytes) is a fastcall with no stack argument of its own (plain `ret`):
+`FUN_00581410` (region 0x581410..0x581489, 122 bytes) is a fastcall with no stack argument of its own (plain `ret`):
 the first argument (the game) travels in ECX and an object (a red portal) in EDX. It reads that object's room, derives
 the destination level from the room's level id (0x6f -> 0x7d, 0x70 -> 0x7e, else 0x7f), has `FUN_0056cf40` make the
 portal's twin there, flags the twin's data byte with the low bits set, and marks two rooms (bit 0x400000).

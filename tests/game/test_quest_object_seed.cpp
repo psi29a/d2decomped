@@ -2,48 +2,66 @@
 // test-links: game
 // A quest's object (the last portals, the Ancients' farewell, Fana) is made as FUN_00555230 makes any
 // object: its unit seed {a game seed step, 666} (FUN_00552df0), its init (FUN_0054f5d0) on the game's
-// object seed; the fight's rng takes no part. Needs the game data; SKIPs without it.
+// object seed (a PreOperate row's rand(14)); the fight's rng takes no part.
+// Made-up objects.txt rows (test_data.hpp): the rule, not the game's numbers.
 
 #include <character.hpp>
+#include <ds1.hpp>
 #include <gamedata.hpp>
-#include <gamedata_load.hpp>
 #include <level.hpp>
-#include <level_ids.hpp>
-#include <quests_act5.hpp>
 #include <rules.hpp>
+#include <test_data.hpp>
+#include <txt.hpp>
 #include <world.hpp>
 
 #include <cassert>
 #include <cstdio>
-#include <cstdlib>
 #include <exception>
-#include <filesystem>
+#include <memory>
+#include <span>
+#include <string>
+#include <utility>
 
-namespace fs = std::filesystem;
 using namespace d2d::game;
 
+namespace {
+
+d2d::txt::Table table(const std::string& text) {
+    return d2d::txt::Table(std::as_bytes(std::span(text.data(), text.size())));
+}
+
+bool same(const d2d::rules::Rng& left, const d2d::rules::Rng& right) { return left.low == right.low && left.high == right.high; }
+
+}  // namespace
+
 int main() try {
-    const char* mpq_dir = std::getenv("D2_MPQ_DIR");
-    const char* patch = std::getenv("D2_PATCH_INSTALLER");
-    if (!mpq_dir || !fs::exists(fs::path(mpq_dir) / "d2data.mpq")) { std::puts("SKIP: no d2data.mpq (D2_MPQ_DIR)"); return D2D_TEST_SKIPPED; }
-    auto loaded = load_game_data(mpq_dir, patch ? fs::path(patch) : fs::path{}, 0x1234);
-    if (!loaded || !loaded->patched || !loaded->builder) { std::puts("SKIP: needs the 1.14d data (D2_PATCH_INSTALLER)"); return D2D_TEST_SKIPPED; }
+    constexpr int kPlain = 561, kPreOperate = 565;
+    d2d::test::TestData fixture;
+    auto& data = fixture.data;
+    auto builder = std::make_shared<GameData::LevelBuilder>();
+    builder->objects = table("Id\tToken\tInitFn\tPreOperate\n561\tfw\t0\t0\n565\tlp\t0\t1\n");
+    builder->obj_row["561"] = 0;
+    builder->obj_row["565"] = 1;
+    data.builder = std::move(builder);
     Character character;
     character.name = "Pilgrim";
-    World world(&*loaded, -1, -1);
+    World world(&data, -1, -1);
     world.enter(character);
-    Level arreat = *loaded->level(d2d::rules::level_ids::kArreatSummit);
-    world.level = &arreat;
-    for (const int oid : { d2d::rules::RiteQuest::kFarewell, d2d::rules::EveQuest::kLastPortal, d2d::rules::PrisonQuest::kFana }) {
-        const auto before = arreat.npcs.size();
-        const auto fight_rng = world.fight.rng;
+    Level open;
+    open.ds1 = d2d::ds1::Map(8, 8, 1, 1);
+    open.walk.assign(40 * 40, 0);
+    world.level = &open;
+    for (const int oid : { kPlain, kPreOperate }) {
+        const auto before = open.npcs.size();
+        const auto fight_rng = world.fight.rng, objects = world.fight.spawning.objects;
         auto expected = world.fight.spawning.game;
         const auto unit_seed = expected.next();
-        world.make_quest_object(arreat, oid, 50, 50);
-        assert(arreat.npcs.size() == before + 1);
-        assert(arreat.npcs.back().seed.low == unit_seed && arreat.npcs.back().seed.high == 666);
-        assert(world.fight.spawning.game.low == expected.low && world.fight.spawning.game.high == expected.high);
-        assert(world.fight.rng.low == fight_rng.low && world.fight.rng.high == fight_rng.high);
+        world.make_quest_object(open, oid, 20, 20);
+        assert(open.npcs.size() == before + 1);
+        assert(open.npcs.back().seed.low == unit_seed && open.npcs.back().seed.high == 666);
+        assert(same(world.fight.spawning.game, expected));
+        assert(same(world.fight.spawning.objects, objects) == (oid == kPlain));   // only PreOperate draws on the object seed
+        assert(same(world.fight.rng, fight_rng));
     }
     std::puts("OK: a quest's object takes a game seed step as its unit seed, its init the object seed's (FUN_00555230)");
     return 0;

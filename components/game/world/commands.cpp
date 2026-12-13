@@ -254,11 +254,15 @@ auto World::deal(const Command& command, std::uint32_t now_ms) -> bool {
             const auto& stocked = actor->store.tabs[std::size_t(actor->store.tab)][std::size_t(stock)];
             const auto& grid = game_data->inv_layout[std::size_t(actor->character.header.cls % 7)];
             const int cols = grid.cols > 0 ? grid.cols : 10, rows = grid.rows > 0 ? grid.rows : 4;
+            // The client keeps the stock item's dropsound as it asks (FUN_004b2650 0x4b27bf: FUN_004c1d60
+            // into 0x7c0d5b) and plays it on the answer "bought" (FUN_004b53f0 0x4b545c, S->C 0x2a result 0).
+            const auto bought_sound = item_sound(*game_data, stocked, false);
             const auto had = item_ids_now();
             const auto result = actor->store.gamble ? d2d::rules::store_gamble(item_rules, actor->store, stock, actor->character.items, actor->character.stats, cols, rows)
                                                     : d2d::rules::store_buy(item_rules, actor->store, stock, actor->character.items, actor->character.stats, belt.boxes, buy->fill,
                                                                             &worn_by, required_level(*game_data, stocked, worn_by.cls), cols, rows, &actor->tomes);
             if (result != d2d::rules::Trade::done) actor->events.push_back(ev::TradeResult{ result });   // a gamble's buy is a buy (C->S 0x32, FUN_00577830)
+            else cues.cue(bought_sound, now_ms, actor->player.x, actor->player.y);
             item_ids();
             tome_add_new(had);   // each copy in through the belt (FUN_0055e9b0) or the bags (FUN_00560200, page 0): FUN_0055c270
             store_ids();
@@ -266,19 +270,23 @@ auto World::deal(const Command& command, std::uint32_t now_ms) -> bool {
         }
         if (const auto* sell = std::get_if<cmd::Sell>(&command)) {
             if (actor->store.npc < 0) return true;
-            if (actor->held && actor->held->id == sell->item) { actor->character.items.push_back(std::move(*actor->held)); actor->held.reset(); }
+            // The cursor's item (mode 4) leaves by FUN_0055eea0, wherever it was lifted from: it
+            // already left its belt box or body slot at the lift (C->S 0x24, FUN_00560cd0).
+            const bool from_hand = actor->held && actor->held->id == sell->item;
+            if (from_hand && !d2d::rules::sellable(item_rules, *actor->held)) { actor->events.push_back(ev::TradeResult{ d2d::rules::Trade::refused }); return true; }
+            if (from_hand) { actor->character.items.push_back(std::move(*actor->held)); actor->held.reset(); }
             const auto found = std::ranges::find(actor->character.items, sell->item, &d2d::d2s::Item::id);
             if (found == actor->character.items.end()) return true;
             if (!d2d::rules::sellable(item_rules, *found)) { actor->events.push_back(ev::TradeResult{ d2d::rules::Trade::refused }); return true; }
             // Not stored nor on the cursor: off its body slot first (FUN_00579510
             // -> FUN_00560cd0, the item's body slot). A belt item has none and
             // something else on the cursor stops it: no sale, no message.
-            const bool worn = found->location == d2d::d2s::item_location::kEquipped;
-            if (found->location == d2d::d2s::item_location::kBelt || (worn && actor->held)) return true;
+            const bool worn = !from_hand && found->location == d2d::d2s::item_location::kEquipped;
+            if ((!from_hand && found->location == d2d::d2s::item_location::kBelt) || (worn && actor->held)) return true;
             const bool belt = worn && found->slot == d2d::d2s::body_location::kBelt;
             // A sold scroll or tome leaves its count as it was (FUN_00579510 calls no FUN_0055c6e0);
             // one sold from the hand left it at the lift (FUN_00560420).
-            d2d::rules::wield_leaves(item_rules, actor->character.items, *found);   // FUN_00560cd0 -> FUN_0063d2b0
+            if (!from_hand) d2d::rules::wield_leaves(item_rules, actor->character.items, *found);   // FUN_00560cd0 -> FUN_0063d2b0
             if (const auto over = d2d::rules::store_sell(item_rules, actor->store, std::size_t(found - actor->character.items.begin()), actor->character.items, actor->character.stats); over > 0) {
                 loot.enter(level);
                 loot.put({ .code = "gld", .gold = int(over) }, actor->player.x, actor->player.y, 1, fight.spawning.game, now_ms);

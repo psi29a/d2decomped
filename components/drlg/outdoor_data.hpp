@@ -53,6 +53,7 @@ template <class Read> void load_outdoor_assets(OutdoorAssets& assets, Read&& rea
         const auto bytes = read(std::string(R"(data\global\excel\)") + name);
         return bytes ? d2d::txt::Table(*bytes, false, name) : d2d::txt::Table{};
     };
+    // A LvlPrest / LvlTypes file name as FUN_0061e4a0 fixes it: '/' to '\', after DATA\GLOBAL\TILES.
     auto ds1 = [&](std::string_view rel) -> const d2d::ds1::Map* {
         if (rel.empty() || rel == "0") return nullptr;
         std::string path = R"(data\global\tiles\)";
@@ -114,6 +115,7 @@ template <class Read> RoomDt1s load_room_dt1s(OutdoorAssets& assets, Read&& read
         if (!bytes) return nullptr;
         return &assets.dt1s.emplace_back(dt1_heads(std::move(name), *bytes));
     };
+    // FUN_0061eaa0's row `type`: 1.14d's Ids are the compiled row numbers. Its names were fixed by FUN_0061e4a0.
     for (std::size_t row = 0; row < assets.lvl_types.size(); ++row)
         if (to_int(assets.lvl_types.get(row, "Id"), -1) == type)
             for (int i = 0; i < 32; ++i) dt1s.by_bit[std::size_t(i)] = load(std::string(assets.lvl_types.get(row, "File " + std::to_string(i + 1))));

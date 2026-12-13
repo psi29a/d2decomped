@@ -11,6 +11,7 @@
 #include <character_store.hpp>
 #include <combat.hpp>
 #include <d2s_items.hpp>
+#include <ds1.hpp>
 #include <fight.hpp>
 #include <gamedata.hpp>
 #include <gamedata_load.hpp>
@@ -72,6 +73,8 @@ int main() try {
         d2d::rules::Rng breath_rng{ 5 };
         Level here{};
         here.id = d2d::rules::level_ids::kBloodMoor;
+        here.ds1 = d2d::ds1::Map(16, 16, 1, 1);
+        here.walk.assign(80 * 80, 0);
         std::vector<Monster> pack{ make_monster(*data, int(shaman_row->second), 10.f, 10.f, breath_rng, 0) };
         pack[0].breath = breath->second; pack[0].breath_until = 4000; pack[0].breath_next = 0;
         std::array<Foe, 1> foes{};
@@ -93,6 +96,8 @@ int main() try {
         d2d::rules::Rng bolt_rng{ 9 };
         Level here{};
         here.id = d2d::rules::level_ids::kBloodMoor;
+        here.ds1 = d2d::ds1::Map(16, 16, 1, 1);
+        here.walk.assign(80 * 80, 0);
         std::vector<Monster> pack{ make_monster(*data, int(mephisto_row->second), 10.f, 10.f, bolt_rng, 0) };
         pack[0].skill = bolt_skill->second;
         set_mode(*data, pack[0], "A2", 0);                           // its Sk2mode
@@ -181,6 +186,8 @@ int main() try {
         d2d::rules::Rng raise_rng{ 3 };
         Level here{};
         here.id = d2d::rules::level_ids::kBloodMoor;
+        here.ds1 = d2d::ds1::Map(16, 16, 1, 1);
+        here.walk.assign(80 * 80, 0);
         std::vector<Monster> pack{ make_monster(*data, int(shaman_row->second), 10.f, 10.f, raise_rng, 0),
                                    make_monster(*data, int(fallen_row->second), 11.f, 10.f, raise_rng, 0) };
         pack[1].hit_points = 0;

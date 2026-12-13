@@ -104,6 +104,7 @@ struct MonType {
     std::string base_w;                         // BaseW
     std::array<std::vector<std::string>, 16> parts;   // HDv..S8v components, per layer present
     std::array<std::uint8_t, 16> choices{};     // HDv..S8v list lengths, every layer (MonStats2 +0x15)
+    int inferno_len = 0;                        // InfernoLen (MonStats2 +0x108): a breath's end to its mode's
     int pieces = 0;                             // TotalPieces (MonStats2 +0xec)
     int spawn_col = 0;                          // spawnCol (MonStats2 +10): FUN_005b2a00's collision mask
 };

@@ -28,6 +28,9 @@ std::vector<Unit> ds1_units(const d2d::ds1::Map& map, const UnitIds& ids) {
         if (unit.type == unit_type::kMonster) {
             if (version < 5) continue;
             unit.mode = 1;
+            // The act's MonPreset rows (FUN_00659b40), then the row's id by its kind
+            // (FUN_00659b80: a MonPlace row past MonStats and SuperUniques, a
+            // superunique past MonStats; game.exe keeps n for any other kind).
             const auto& table = ids.monpreset[std::size_t(act)];
             if (unit.id >= 0 && unit.id < int(table.size())) {
                 const auto [kind, id] = table[std::size_t(unit.id)];

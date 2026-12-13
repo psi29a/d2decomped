@@ -31,6 +31,7 @@ add_library(rules STATIC
     items/durability_alert.cpp
     items/ground_expiry.cpp
     items/hand_pick.cpp
+    items/item_events.cpp
     items/replenish.cpp
     items/set_list.cpp
     items/shop_action.cpp

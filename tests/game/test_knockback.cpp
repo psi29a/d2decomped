@@ -97,7 +97,8 @@ int main(int argc, char** argv) try {
     // A monster with MonStats2 mGH and mKB (LAB_005a77d0's FUN_0046c140 bits 3 / 13) goes into
     // KB, drawn and timed by its GH COF (MonMode.txt's token; no monster has a KB one). It
     // slides a subtile a frame till the path's end or the mode's (LAB_005a8630 steps, then
-    // asks FUN_006217c0), so a KB of n frames moves min(n, 5) subtiles. One without mKB doesn't.
+    // asks FUN_006217c0), so a KB of n frames moves min(n, 3) subtiles: the path (FUN_0067a000)
+    // ends 5 / 2 + 1 subtiles on along the larger axis. One without mKB doesn't.
     d2d::rules::Rng rng{ 3 };
     const auto knock = [&](std::string_view type_id) -> Monster& {
         const auto type = data->monsters.by_id.find(std::string(type_id));
@@ -118,14 +119,41 @@ int main(int argc, char** argv) try {
         assert(length > 0);
         for (std::uint32_t frame = 1; frame * 40 < length; ++frame) {
             assert(knock_slide(monster, 1000 + frame * 40));
-            assert(close_to(std::hypot(monster.unit.x - from_x, monster.unit.y - from_y), std::min(0.2f * float(frame), 1.f)));
+            assert(close_to(std::hypot(monster.unit.x - from_x, monster.unit.y - from_y), std::min(0.2f * float(frame), 0.6f)));
         }
         assert(!knock_slide(monster, monster.mode_until));                // KB over where the slide got to
-        assert(close_to(std::hypot(monster.unit.x - from_x, monster.unit.y - from_y), std::min(0.2f * float(length) / 40, 1.f)));
+        assert(close_to(std::hypot(monster.unit.x - from_x, monster.unit.y - from_y), std::min(0.2f * float(length) / 40, 0.6f)));
     }
     const auto unknocked = std::ranges::find_if(data->monsters.types, [](const auto& type) { return type.can_get_hit && !type.can_knock_back; });
     assert(unknocked != data->monsters.types.end());
     assert(knock(unknocked->id).mode != "KB");
+
+    // A monster carried across levels (monsters_cross) can stand at negative
+    // subtiles, collision then read from the neighbour: the knockback still
+    // goes away from the attacker, though FUN_0067a000's point is 16-bit.
+    // The level is its own west neighbour here, so both knocks see one map.
+    const float width = float(world.level->ds1.width());
+    const auto centre = [](float spot) { return (std::floor(spot * 5) + 0.5f) / 5; };   // a subtile's middle: the shift keeps its subtile
+    const float zombie_x = centre(hero.player.x + away.first * 0.6f), zombie_y = centre(hero.player.y + away.second * 0.6f);
+    const auto knock_at = [&](float shift) -> std::pair<float, float> {
+        const auto type = data->monsters.by_id.find("zombie1");
+        assert(type != data->monsters.by_id.end());
+        Monster made = make_monster(*data, type->second, 10, 10, rng, 0);
+        made.unit.x = zombie_x - shift; made.unit.y = zombie_y;
+        fight.monsters.clear();
+        fight.add_monster(std::move(made));
+        auto& struck = fight.monsters.back();
+        fight.knock_back(struck, centre(hero.player.x) - shift, centre(hero.player.y), 1000);
+        assert(struck.mode == "KB");
+        return { struck.leap_to_x - struck.unit.x, struck.leap_to_y - struck.unit.y };
+    };
+    const auto east = knock_at(0);
+    assert(east.first != 0 || east.second != 0);
+    world.level->nearby.push_back({ world.level, -int(width), 0 });
+    assert(zombie_x - width < 0);
+    const auto west = knock_at(width);
+    world.level->nearby.pop_back();
+    assert(close_to(west.first, east.first) && close_to(west.second, east.second));
     fight.monsters.clear();
 
     // The player: KB (drawn as GH) lasts the slide, 5 frames, whatever FHR's get-hit.

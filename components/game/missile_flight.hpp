@@ -545,17 +545,18 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
             // avoid and evade on the struck unit's.
             const auto owner_foe = std::ranges::find_if(foes, [&](const Foe& other) { return other.monster && other.monster->id == missile.owner; });
             // The owner is a foe only while the monsters are (Fight::world's gate); else a unit d2d doesn't keep
-            // (Missile::owner_unit_seed), else its seed by its id. With no owner FUN_005ad730 makes no record at
+            // (Missile::owner_unit_seed, stamped on a pet's in-flight missiles as it's dropped at its DT's end:
+            // Fight::pets_turn), else its seed by its id. With no owner FUN_005ad730 makes no record at
             // all (its FUN_00552fd0 on the missile, 0x5ad750): the unit takes nothing.
-            // ponytail: an owner d2d has dropped (a pet gone at its DT's end) is still a unit, a corpse, in
-            // game.exe; its to-hit rolls on the game seed here.
             d2d::rules::Rng* const owner_unit = owner_foe != foes.end() && owner_foe->seed ? owner_foe->seed
                                                 : missile.owner_unit_seed                  ? missile.owner_unit_seed.get()
                                                                                            : owner_seed(missile.owner);
             if (owner_unit || missile.owner >= 0) {
-                const auto taken = d2d::rules::monster_blow(foe.fighter, foe.level, foe.motion(), missile.src, true, owner_unit ? *owner_unit : game_seed,
-                                                            true, false, false, foe.seed,
-                                                            missile.seed ? &*missile.seed : nullptr);
+                auto taken = d2d::rules::monster_blow(foe.fighter, foe.level, foe.motion(), missile.src, true, owner_unit ? *owner_unit : game_seed,
+                                                      true, false, false, foe.seed,
+                                                      missile.seed ? &*missile.seed : nullptr);
+                // ponytail: a MissileSkill row's share is its firing skill's (FUN_0064a280), which a monster's missile doesn't keep: none here.
+                taken.struck_event = missile.info->weapon_share > 0;
                 const std::size_t records = foe.blows.size();
                 foe.take(taken, missile.owner);
                 // Hit 55's drain goes with its record: Energy Shield charges the frame's records in order (Fight::absorb).

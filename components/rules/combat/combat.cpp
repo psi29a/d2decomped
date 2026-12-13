@@ -2,6 +2,7 @@
 // The bodies of combat.hpp's functions; the older ones' notes are in the header, newer ones' above their definitions.
 #include "combat.hpp"
 
+#include "item_events.hpp"
 #include "item_price.hpp"
 #include "missile_damage.hpp"
 #include "monsters.hpp"
@@ -240,6 +241,7 @@ Fighter make_fighter(const Tables& tables, const d2d::d2s::Item* weapon, const d
     fighter.mastery_crit = int(stat(kPassiveMasteryMeleeCritical)); fighter.weapon_block = int(stat(kPassiveWeaponBlock));
     fighter.open_wounds = int(stat(kOpenWounds));
     fighter.item_slow = int(stat(kItemSlow));
+    fighter.item_freeze = int(stat(kStatFreeze)); fighter.item_howl = int(stat(kStatHowl));
     fighter.knockback = stat(kKnockback) > 0;
     fighter.prevent_heal = stat(kPreventHeal) > 0;
     fighter.ignore_target_def = int(stat(kIgnoreTargetDefense)); fighter.target_def_pct = int(stat(kTargetDefensePercent));
@@ -1188,6 +1190,8 @@ Blow player_blow(const Fighter& attacker, const Target& struck, int clvl, Rng& r
     const bool moves_all = swing.function.func == int(MissileDamageFunction::kMoveAll) && swing.function.pct > 0 && swing.function.type >= 0;
     const Target target = bypassed(struck, moves_all ? 0 : fighter.bypass);   // FUN_005a91c0 clears the record's 0x700 flags
     Blow blow{ .hit_class = fighter.hit_class | swing.hit_class };
+    blow.weapon = true;                          // a weapon record: hit flag 0x20 (FUN_0057b7d0; a missile's weapon share, 0x5ad893)
+    blow.striker_events = fighter.hit_events;
     // A player struck (player_target): its defense with stat 33 / 32, a swing at it running unrolled (FUN_0057ec10).
     const bool player = target.unit_type == 0;
     Target aimed = target;
@@ -1300,6 +1304,7 @@ Blow player_blow(const Fighter& attacker, const Target& struck, int clvl, Rng& r
     const int stun = swing.stun_ticks > 0 ? swing.stun_ticks : fighter.stun_len * swing.srcdam / 128;
     if (swing.smite) {
         blow.slow = fighter.item_slow;   // a Smite is a melee record too: event 5 carries item_slow's func 19
+        blow.item_freeze = fighter.item_freeze; blow.item_howl = fighter.item_howl;
         blow.damage = phys;
         blow.knockback = swing.knockback;
         blow.stun_ticks = std::min(stun, 250);
@@ -1438,6 +1443,8 @@ Blow player_blow(const Fighter& attacker, const Target& struck, int clvl, Rng& r
     blow.mana = leech_fine(fine, after_crush, fighter.mana_steal, target.mana_steal_divisor);
     blow.bleed = fighter.open_wounds > 0 && rng(100) < fighter.open_wounds;
     blow.slow = fighter.item_slow;   // its gear's domeleedamage / domissiledamage (event 5 / 6) carry item_slow's func 19
+    blow.item_freeze = fighter.item_freeze; blow.item_howl = fighter.item_howl;
+    blow.missile = swing.missile;
     if (blow.bleed) blow.bleed_fine = open_wounds_fine(clvl, target.special);
     blow.knockback = fighter.knockback || swing.knockback;
     blow.stun_ticks = std::min(stun, 250);
@@ -1614,6 +1621,7 @@ Taken monster_blow(const Fighter& defender, int dlvl, Motion motion, const MonSt
 Taken blast_damage(const Fighter& defender, int phys_fine, int elem_type, int elem_fine, int chill_frames, bool prime_evil) {
     Taken taken;
     taken.hit = true;
+    taken.struck_event = false;            // an area's record (FUN_0057e090 -> FUN_005ad730): its blast missile's share wasn't traced
     const int pair_pct = prime_evil ? defender.prime_evil_pct : 100;
     const auto pair_scaled = [&](int fine) { return pair_pct != 100 && fine > 0 ? mul_div(fine, pair_pct, 100) : fine; };
     taken.raw = pair_scaled(phys_fine);
@@ -1731,7 +1739,7 @@ int gain_exp(d2d::d2s::Stats& stats, std::int64_t exp, const std::vector<std::in
         ++gained;
         stats.values[kStatPts] += gains.stat_per_level;
         stats.values[kSkillPts] += 1;
-        for (auto [cur, max, per_level] : { std::tuple{ kLife, kMaxLife, gains.life_per_level },
+        for (const auto& [cur, max, per_level] : { std::tuple{ kLife, kMaxLife, gains.life_per_level },
                                     std::tuple{ kStamina, kMaxStamina, gains.stamina_per_level },
                                     std::tuple{ kMana, kMaxMana, gains.mana_per_level } }) {
             stats.values[std::size_t(max)] += std::int64_t(per_level) * 64;

@@ -114,7 +114,8 @@ def model(cfg, claim=None):
     sets = [(p, 0x15, shifted_add(cfg["v15"], cfg["x17"]), 0),
             (p, 0x16, shifted_add(cfg["v16"], cfg["x18"]), 0)]
     if claim == "no_clamp":
-        raw = lambda b, d: s32((b + ((d << 8) & M32) - 0x100) & M32) & M32
+        def raw(b, d):
+            return s32((b + ((d << 8) & M32) - 0x100) & M32) & M32
         sets = [(p, 0x15, raw(cfg["v15"], cfg["x17"]), 0), (p, 0x16, raw(cfg["v16"], cfg["x18"]), 0)]
     if claim == "secondary_ids_swapped":
         gets[2], gets[3] = (cfg["x"], 0x18, 0), (cfg["x"], 0x17, 0)
@@ -197,16 +198,17 @@ def main():
     install(machine, rig)
 
     cfgs = make_cfgs()
-    made = 0
-    while made < args.count:
-        cfg = dict(cfgs[made % len(cfgs)])
+    fixed = cfgs[:18]                     # the six bases times the three v15/x17/x18 triples
+    # The eighteen fixed configurations always run, whatever --count says.
+    cases = [cfgs[i % len(cfgs)] for i in range(max(args.count, len(fixed)))]
+    for number, base in enumerate(cases):
+        cfg = dict(base)
         wire(machine, rig, cfg)
         try:
             run_and_check(machine, rig, cfg)
         except CaseFailure as err:
-            raise SystemExit(f"base case failed (cfg {cfg}): {err}") from None
-        made += 1
-    print(f"ok: {made} cases for FUN_005a2e00 secondary_damage_apply")
+            raise SystemExit(f"base case {number} failed (cfg {cfg}): {err}") from None
+    print(f"ok: {len(cases)} cases for FUN_005a2e00 secondary_damage_apply")
 
     if args.mutation_check:
         claims = ("type_word_ignored", "positive_gate_ignored", "obj_field_ignored",
@@ -216,6 +218,7 @@ def main():
             for base in cfgs:
                 cfg = dict(base)
                 wire(machine, rig, cfg)
+                run_and_check(machine, rig, cfg)          # the witness, without the mutation
                 try:
                     run_and_check(machine, rig, cfg, claim=claim)
                 except CaseFailure:

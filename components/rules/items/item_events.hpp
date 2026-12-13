@@ -1,0 +1,74 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The item stats that act through unit events (ItemStatCost itemevent1..2 /
+// itemeventfunc1..2, the handler table 0x7325b0): what each handler does
+// with its stat's value. Where they fire is the fight's (components/game).
+// docs/research/re/skills.md "Item stats" has the trace; tests/test_item_events.cpp
+// the cases from tools/emu/item_events.py.
+#pragma once
+
+#include "rules.hpp"
+
+#include <d2s_items.hpp>
+
+#include <cstdint>
+#include <optional>
+#include <span>
+#include <vector>
+
+namespace d2d::rules {
+
+// ItemStatCost rows that carry an item event.
+inline constexpr int kStatHowl = 112, kStatDamageToMana = 114, kStatFreeze = 134, kStatManaAfterKill = 138,
+                     kStatHealAfterDemonKill = 139, kStatSkillOnAttack = 195, kStatSkillOnKill = 196,
+                     kStatSkillOnHit = 198, kStatSkillOnGetHit = 201;
+
+// One skill an event stat casts: the layer's skill and level, its chance
+// summed over every item with that same layer.
+struct EventSkill {
+    int skill = 0, level = 0, chance = 0;
+    friend bool operator==(const EventSkill&, const EventSkill&) = default;
+};
+
+// Stat `stat`'s event skills in `props` (worn gear's), one per layer in
+// the order first met, the chance its layer's sum.
+[[nodiscard]] std::vector<EventSkill> event_skills(std::span<const d2d::d2s::ItemProp> props, int stat);
+
+// The sum of `stat` over `props`.
+[[nodiscard]] int event_value(std::span<const d2d::d2s::ItemProp> props, int stat);
+
+// What an event skill does: `fired` the handler's answer (the roll passed
+// and the skill has a row), `cast` a cast goes out; `by_other` the other
+// unit casts it on itself (an ItemTgtDo row), else the wearer on the other
+// or, with none, at its own spot (`at_spot`); `item_flag` the cast helpers'
+// last argument (FUN_0056f7f0's ItemEffect switch).
+struct EventCast {
+    bool fired = false, cast = false, by_other = false, at_spot = false, item_flag = false;
+    friend bool operator==(const EventCast&, const EventCast&) = default;
+};
+
+// Skill on attack / kill / hit (FUN_005c0470). `record`: the event has a
+// hit record; `record_flag_20`: its hit flags (+0) have 0x20. `row`: the
+// skill has a Skills.txt row. Rolls the wearer's seed only when it may cast.
+[[nodiscard]] EventCast event_cast(int chance, bool record, bool record_flag_20, bool other, bool row, bool item_tgt_do, Rng& seed);
+
+// Skill when struck (FUN_005c05a0): the record must allow a get-hit
+// (result flag 4); the wearer casts, the helpers' flag 0.
+[[nodiscard]] EventCast get_hit_cast(int chance, bool record_gets_hit, bool other, bool row, Rng& seed);
+
+// Freeze target (FUN_005bfc60): the freeze length (frames) its record
+// carries, 0 none. `missile`: the event is domissiledamage (6).
+[[nodiscard]] int item_freeze_length(int value, int wearer_level, int other_level, bool missile, Rng& seed);
+
+// Hit causes the monster to flee (FUN_005bfa10): the roll out of 128.
+[[nodiscard]] bool howl_roll(int value, Rng& seed);
+
+// A stat that tops up a pool (256ths) up to `most` and what it came to:
+// mana after a kill (FUN_005c0130), life after a demon's (FUN_005c0260),
+// both + value points. None written when the pool is full or the value 0.
+[[nodiscard]] std::optional<int> pool_after_kill(int pool, int most, int value);
+
+// Damage taken goes to mana (FUN_005bfbb0): mana (256ths) after a hit
+// whose record total (+0x4c, 256ths) was `total`; none written without one.
+[[nodiscard]] std::optional<int> mana_from_damage(int mana, int most, int total, int value);
+
+}  // namespace d2d::rules

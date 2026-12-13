@@ -105,6 +105,7 @@ enum class ServerStartFunction : int {
     kMaggotDown = 45,              // FUN_005cb270: flags 0xe off, its 0x1000 lifted
     kSubmerge = 51,                // FUN_005cc1d0: flags 0xe off (a tentacle, a swamp dweller under)
     kEmerge = 52,                  // FUN_005cc220: flags 0xe back
+    kBreath = 53,                  // FUN_005cc240: the breath's end calc2 frames on (at least 1), state 0xc on
     kMosquito = 55,                // FUN_005cd910: its bites, calc1 + rand(calc2 - calc1)
     kStackingStrike = 56,          // Feral Rage, Maul
     kRabies = 57,
@@ -367,6 +368,11 @@ struct Skill {
     std::array<int, 6> aurastat{ -1, -1, -1, -1, -1, -1 };   // aurastat1..6 (ItemStatCost ids)
     Calc auralen, aurarange;               // auralencalc (+0x60, ticks), aurarangecalc (+0x64, subtiles)
     std::uint32_t aura_filter = 0;         // aurafilter (+0x50): the units an aura takes (aura_filter.hpp)
+    // A cast from an item's event (FUN_005fda80, FUN_0056f7f0): ItemEffect (+0x16a; 0 none goes, over 1 the do in
+    // srvdofunc's place), ItemTarget (+0x120: 1 itself, 2 a random open spot, 3 a corpse, 4 a found target) and
+    // ItemTgtDo (bit 29, +7 & 0x20: the struck unit casts it on itself).
+    int item_effect = 0, item_target = 0;
+    bool item_tgt_do = false;
     std::string aurastate, auratarget;     // aurastate (+0x80), auratargetstate (+0x82): States.txt names
     // auraevent1..3 (Events.txt names) and auraeventfunc1..3: the unit events FUN_0056e740 hooks onto the summon
     // or the state's wearer, each with its function, slot n of the table at 0x7325b0 (23: Blood Golem's life steal).

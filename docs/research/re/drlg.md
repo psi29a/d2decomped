@@ -711,9 +711,14 @@ Max[5] +0x144. For each chosen row (FUN_006704e0 loads the DS1):
   Trials random spots (`rand(w−gw)+1`, `rand(h−gh)+1`); first that fits
   gets stamped.
 - CheckAll 1 (FUN_0066ff50): DS1 substitution type 1 stamps every group
-  at every inner spot that fits; type 2 looks for an exact match of the
-  group (FUN_0066fe00) and, `rand % 100 > Prob[theme]`, stamps variant
-  `rand(group.variants)`, which sits (gw+1)·(k+1) to the right.
+  at every inner spot (1 .. w − gw) that fits; type 2 looks at every spot
+  (0 .. w − gw) for an exact match of the group (FUN_0066fe00: the same
+  orientation in every cell, each floor with bit 2 and wall with bit 1 the
+  group has present with the same 0x3f0ff00 bits) and, `rand % 100 >
+  Prob[theme]`, stamps variant `rand(group.variants)`, read (gw+1)·(k+1) to
+  the right (FUN_0066fad0's source x; the objects still come from the group
+  itself). No LvlSub row in 1.14d sets CheckAll (stubs.md), so this never
+  runs on stock data; d2d ports it for data that does.
 - fits (FUN_0066fcf0): every group cell with a floor (or a wall) needs a
   plain grass floor under it and no wall.
 - stamp (FUN_0066fad0): floors SET | 0x80, walls and orientations SET
@@ -1734,7 +1739,7 @@ Conditions those results hold under, so they aren't overstated:
 | Act 3+ outdoors and mazes; the Barracks' cross-level link to 27 (FUN_0066b790) | not ported |
 | Preset units that roll to stay (FUN_00667620) | ported outdoors (`stays`, units.hpp); diffed on Cold Plains' Cottages 2, whose row has Pops: presets with Scan or Pops roll at generation on the level seed (FUN_00667970), the rest on the seed of the room that copies them (room +0x14, the whole {low, high} — a maze room's was stepped once, so its high word isn't 666; diffed on the Jail and Catacombs). In the preset record's order, one step each — monsters 0xcc, 0xcd, 0x173, 0x174 kept when `low % 3 == 0`; MonPlace 0x21 when `low & 3`, 0x22 when odd, 0x23 when `!(low & 3)`, 0x24 always; objects 0xc4 / 0x105 when even, 0x245 when `low & 3`. It runs after the room's DT1 list and before its tiles (FUN_0061b730), whose seed FUN_0066ee40 resets, so tiles don't shift. Act 1: the Crypt, Jail, Catacombs, Fence Fill 1, Cottages 2 |
 | Units in other acts: the act 2 / act 4 MonPreset remaps, type-4 units (NPCs by name) | not ported |
-| LvlSub CheckAll stamps | not ported (no act 1 wilderness row uses them) |
+| LvlSub CheckAll stamps | ported from the disassembly (`stamp_room`); unreachable on stock data, no LvlSub row sets CheckAll (stubs.md), so not diffed |
 | Act 2's doors (FUN_0066d9e0, the tombs' and lair's objects 0x5b / 0x5c with their rand(3)) | generated, diffed with the mazes' units (rooms up in $ORDER both sides since 2026-10-13: a door on a shared edge goes to the room that comes up to it, and its rand(3) to that room's seed; drlg-dump's units had laid the rooms in list order, so the Halls of the Dead's doors missed on some seeds) |
 | Doors in acts 3–5, tile word bit 4 on non-plain paths beyond what these levels hit | not ported |
 | Logical areas (FUN_0066ccb0 / FUN_0066d110; room_tiles.hpp `logic_areas`) | diffed bit-exact on every Logicals room of act 1, seeds 1-3; ids as game.exe gives them, merged across rooms (FUN_0066d040; monsters.md "Area ids"), `area_ids.py` at every tile |
@@ -2496,3 +2501,66 @@ candidate, the cost bound, a full node pool and a randomized direction draw.
 Collision, direction selection and backtracking are hooked; the oracle checks
 arguments, resulting grid costs, allocated child fields and the random seed.
 It does not check a general search or d2d parity.
+
+## Oracle-only helpers d2d does the same
+
+These DRLG helpers each had an oracle against a model but no d2d
+citation. Each was read in Ghidra against the d2d code that does the same step
+and is now cited there. game.exe's grid reads and ops don't check the range
+themselves (their callers test `FUN_0067c4a0` first); `Cells::get` and
+`Cells::op` check it too. Not cited: pool, allocator, free and
+record-accessor code (d2d keeps its rooms, levels and grids in vectors),
+the distance helpers `FUN_00678b10`, `FUN_00678b40` and `FUN_0067a550`
+(no callers; d2d's road search writes the same min + 2 max inline).
+The rest weren't compared here.
+
+| game.exe | What d2d does the same | d2d |
+|---|---|---|
+| `FUN_00642230` | the Act 2 boss tomb (act +0x94), through `FUN_0061aeb0` | `Act2::join` (`roll_act2_tombs(...).boss`), `components/game/world/quests/act2.cpp` |
+| `FUN_00666ec0` | a preset room's picked file, the cell's `(flags >> 16) & 0xf` | the plain-room pass in `generate_outdoor`, `components/drlg/outdoor.cpp` |
+| `FUN_00666fd0` | a LvlPrest row's SizeX (+0x28) | `Gen::cells_of` |
+| `FUN_00666fe0` | a LvlPrest row's SizeY (+0x2c) | `Gen::cells_of` |
+| `FUN_0066b900` | a room clear of every listed room but its neighbour, gap 0 | `generate_maze`'s `place`, `components/drlg/maze.cpp` |
+| `FUN_0066b9d0` | a point in a room, right and bottom edges inclusive | `logic_areas`' `mark` and `flood`, `merge_areas`' `join`, `components/drlg/room_tiles.hpp` |
+| `FUN_0066bab0` | a room's level id, under `FUN_0061a1b0` | `start_level`'s `area_level`, `components/rules/monsters/monsters.cpp` |
+| `FUN_0066bfd0` | LevelDefs Intensity / Red / Green / Blue (+0x88..+0x8b), under `FUN_00619d70` | `level_light`, `components/game/gamedata/gamedata.cpp` |
+| `FUN_0066cf30` | a room's Logicals area list (+0x64 record's +0x30), under `FUN_0061ad50` | `areas_of`, `components/game/gamedata/gamedata.cpp` |
+| `FUN_0066f990` | a LvlSub row's groups from a rolled start (0 when `BordType` isn't 0), stopping at the first stamp when it is | `Gen::border_subs`, `components/drlg/outdoor.cpp` |
+| `FUN_006707a0` | each LvlSub row of the type whose `mask` bit is set | `stamp_room`, `components/drlg/outdoor.cpp` |
+| `FUN_00673ff0` | a contact's bit, `1 << (slot + 4)`, 0 past slot 7 | `Gen::contact_bit`, `Gen::waypoint` |
+| `FUN_00674160` | a substituted floor cell clears both grids (op 3, value 0) | `Gen::sub_apply` |
+| `FUN_006741a0` | a substituted empty cell: def grid 0, flags 0x100 (op 3) | `Gen::sub_apply` |
+| `FUN_006741e0` | a cell is taken when its flags have 0x400 | `Gen::sub_match` |
+| `FUN_00674200` | a cell is free when its flags have none of 0x1b81 | `Gen::free_cell` |
+| `FUN_006755c0` | a barricade edge's def: the 0x6f06f0 pairs (881 / 957 + kind) | `Gen::barricade_borders` |
+| `FUN_00676fc0` | Act 2's chain check: clear of every earlier record but its link | `place_chain`'s `fits` (its first loop), `components/drlg/drlg.cpp` |
+| `FUN_00678ad0` | the act's layout by act number | the `layouts.actN_layout` calls, `components/game/gamedata/gamedata_load.cpp` |
+| `FUN_00678b80` | the 5x5 direction index under `FUN_00678cf0` | `Gen::dirval` |
+| `FUN_0067b1c0` | the search pather's next node of 200, none when the pool is spent | `search_path`'s `relax`, `components/rules/monsters/monsters.hpp` |
+| `FUN_0067c430` | grid op 0, OR (the table at 0x749bac: or, and, xor, set, set-if-zero, and-not) | `Cells::op`, `components/drlg/outdoor.cpp` |
+| `FUN_0067c480` | a grid with cells | `logic_areas`' `flood` (`orients.empty()`) |
+| `FUN_0067c4a0` | a cell inside the grid | `Cells::in` |
+| `FUN_0067c4f0` | a grid op through the table at 0x749bac | `Cells::op` |
+| `FUN_0067c570` | a cell's value | `Cells::get` |
+| `FUN_0067c890` | op 0 along a list of cells inside the grid | `Gen::roads` (0x80 along each road) |
+| `FUN_0067d280` | the signs of an outline step | `Gen::borders`, `Gen::barricade_borders` |
+| `FUN_0067d7a0` | a plain room on a road (maze record +0x54 & 0x80), under `FUN_0066ba90` | the room check `open` (FUN_00552560), `components/game/objgroups.cpp` |
+| `FUN_0067dce0` | the barricade column: 5 for the Frozen Tundra (117), else 4 | `Gen::barricade_borders` |
+
+## Knockback (path type 8) against d2d
+
+The path table at 0x6eb6d8 (read by FUN_00649970) gives path type 8
+FUN_0067a000. A monster's knockback (LAB_005a77d0) sets path type 8
+(FUN_00648cf0), its length byte +0x90 to 5, or 10 for class 0x4e
+(FUN_00648e40), builds the path, and sets mode 0xd (FUN_00553570) whether
+the path moved or not. The end point is `dist / 2 + 1` subtiles along the
+larger axis of the attacker-to-target vector, then cut by FUN_00679720 at
+the last free subtile. d2d's `Fight::knock_back` pushed 1 tile (2 for 0x4e)
+along the Euclidean direction and skipped the knockback when that spot was
+blocked. It now uses `rules::knockback_point` and `rules::straight_line`.
+`tools/emu/knockback_point.py` checks the end point against game.exe
+(`tests/test_knockback_point.cpp`). The cut asks the level's collision
+only; game.exe's FUN_0064d910 also counts the units standing there.
+Path types 0 and 16 (FUN_0067ad00, with FUN_0067aaa0, FUN_0067a740,
+FUN_0067a690, FUN_0067a9f0 and FUN_0067a4a0) have no d2d counterpart and
+weren't compared here.

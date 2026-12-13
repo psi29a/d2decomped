@@ -29,6 +29,7 @@ Pick your Diablo II install from the list, then press **Launch**.
 | Start fullscreen | tick **Fullscreen** |
 | Play it from Steam (Linux, Steam Deck) | exit Steam, then **Add to Steam**: adds or updates the shortcut and its library art |
 | Send crash reports | tick the crash-reports box (off by default) |
+| Update D2D | **Check for updates**: asks GitHub for the latest release only when you click it. From the Windows zip, the Linux tar.gz or the macOS .dmg's D2D.app it downloads the new package, checks its SHA-256, replaces D2D's files and starts again; your saves and settings stay. An AppImage, the Flatpak or a distro's package gets the release page ([self-update.md](../../docs/design/self-update.md)) |
 | Check where things went | the settings are in `d2d.cfg`: `data =`, `patch =`, `fullscreen =` (folder per OS: [d2d's README](../d2d/README.md)) |
 
 ## When it breaks

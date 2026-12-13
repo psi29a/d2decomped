@@ -52,6 +52,24 @@ namespace {
 // How far off (cells) the dead foe a revived pet's think holds with no monster about.
 constexpr float kNoFoeOff = 1000.f;
 
+// A pet's walk % (stat 0x43): velocitypercent from 75, as any monster unit's (FUN_00573cb0, 0x573f16; merc_turn),
+// + its think's pace, its own velocitypercent and its buffs' (Burst of Speed's on a Shadow) and `run_pct`; at
+// least 25 (FUN_00623f50, 0x62414e).
+int pet_walk_pct(const Fight::Pet& pet, int run_pct) {
+    return std::max(kMonsterVelocityPct + run_pct + pet.monster.move_pct + pet.speed_pct + Fight::pet_buff_stat(pet, d2d::d2s::kVelocityPercent), 25);
+}
+
+// Whether game.exe rates and draws the pet as a player class (FUN_00645270 in FUN_00623f50 / FUN_00624390: a held
+// state of States gfxtype 2): the Valkyrie's 0x5d (valkyrie), which its do sets (FUN_005dc1e0, 0x5dc32f), and the
+// aurastate of the others' summoning skill (the Decoy's dopplezon, a Shadow's shadowwarrior / shadowmaster).
+bool player_look(const GameData& game_data, const Fight::Pet& pet) {
+    const auto* summoning = game_data.skills.get(pet.skill);
+    if (!summoning) return false;
+    if (summoning->srvdofunc == d2d::rules::ServerDoFunction::kValkyrie) return true;
+    const auto state = summoning->aurastate.empty() ? game_data.states.end() : game_data.states.find(summoning->aurastate);
+    return state != game_data.states.end() && state->second.gfx_type == 2;
+}
+
 // FUN_00645460: a skill's kind, Skills.txt range — none 0, h2h 1, rng 2,
 // both 1, 2 when the unit's composite holds a bow or crossbow
 // (FUN_0064f460: weapon class 1 / 7). A Shadow wears its owner's gear
@@ -508,7 +526,22 @@ auto Fight::pets_turn(std::uint32_t now_ms, float elapsed, const Crowd& crowd, b
                 set_mode(*game_data, pet.monster, "DT", now_ms);
             }
         prison_falls(actor->pets, *game_data, now_ms);
-        std::erase_if(actor->pets, [&](const Pet& pet) { return !pet.monster.alive() && pet.monster.mode == "DT" && now_ms >= pet.monster.mode_until && !blast_due(pet.monster); });
+        // FUN_0057d9b0 rolls to-hit on whatever unit pointer it's given, dead or not (no mode
+        // test): a pet's corpse keeps its own seed in game.exe past this point, so an in-flight
+        // missile it owns must keep one too, once the pet itself is about to go (missile_flight.hpp
+        // "an owner d2d has dropped").
+        std::erase_if(actor->pets, [&](const Pet& pet) {
+            if (pet.monster.alive() || pet.monster.mode != "DT" || now_ms < pet.monster.mode_until || blast_due(pet.monster)) return false;
+            std::shared_ptr<d2d::rules::Rng> retained;   // one seed per pet: its missiles share the roll sequence a single unit would give
+            for (auto& missile : missiles)
+                // A revived pet's shot keys its owner-lookup on Missile::owner (missile_flight.hpp); a
+                // Shadow's bow Attack (fire, launch) on Missile::striker (Fight::owner_seed) instead.
+                if ((missile.owner == pet.monster.id || missile.striker == pet.monster.id) && !missile.owner_unit_seed) {
+                    if (!retained) retained = std::make_shared<d2d::rules::Rng>(pet.monster.seed);
+                    missile.owner_unit_seed = retained;
+                }
+            return true;
+        });
         for (const auto& made : std::exchange(actor->pet_summons, {}))            // a Shadow's traps and Blade Sentinel from last turn
             if (const auto* skill = game_data->skills.get(made.skill)) {
                 if (skill->srvdofunc == ServerDoFunction::kBladeSentinel) blade_sentinel(*skill, made.level, made.from_x, made.from_y, made.x, made.y, made.caster_level, now_ms);
@@ -525,7 +558,10 @@ auto Fight::pets_turn(std::uint32_t now_ms, float elapsed, const Crowd& crowd, b
             if (!monster.alive() || pet.where != level) continue;
             unit.turns_on = true;                                        // a monster unit's turn, a step a frame (turn_frame)
             if (!unit.walking) turn_frame(unit);
-            pet_breath(pet, now_ms);
+            const auto& ai_name = game_data->monsters.types[std::size_t(monster.type)].ai_name;
+            const bool traced = d2d::rules::traced_pet_ai(ai_name);
+            const bool revived = !traced && ai_name != "NecroPet";       // a revived monster: its own think runs its modes (monster_update)
+            if (!revived) pet_breath(pet, now_ms);                         // a revived one's breath is its update's (breathe), below
             pet_skill_damage(pet);                                          // its swings at the owner's level now
             for (const auto& buff : pet.buffs)                              // a Shadow's Blade Shield, as the player's
                 if (const auto* skill = game_data->skills.get(buff.skill); skill && skill->srvdofunc == ServerDoFunction::kBladeShield && now_ms >= pet.blade_next) {
@@ -541,11 +577,9 @@ auto Fight::pets_turn(std::uint32_t now_ms, float elapsed, const Crowd& crowd, b
             }
             if (monster.mode == "KB") { if (d2d::game::knock_slide(monster, now_ms)) continue; set_mode(*game_data, monster, "GH", now_ms); }   // knocked back, then its get-hit
             // An Inferno Sentry's breath holds its skill's mode (FUN_005cc240 / do 95), and a monster thinks only once
-            // its mode ends: no shot is spent before the breath is over.
-            if (monster.breath >= 0) continue;
-            const auto& ai_name = game_data->monsters.types[std::size_t(monster.type)].ai_name;
-            const bool traced = d2d::rules::traced_pet_ai(ai_name);
-            const bool revived = !traced && ai_name != "NecroPet";       // a revived monster: its own think runs its modes (monster_update)
+            // its mode ends: no shot is spent before the breath is over. A revived monster's goes on in its update
+            // (monster_update's breathe), which holds its think and owner step the same way (due, below).
+            if (monster.breath >= 0 && !revived) continue;
             if (pet.aura >= 0) pet_aura(pet, now_ms);
             if (pet.idle) continue;                            // Decoy stands where it was cast
             if (pet.seq && (monster.mode == "GH" || monster.mode == "KB" || monster.mode == "DT")) pet.seq = nullptr;   // struck: the sequence is cut
@@ -616,7 +650,8 @@ auto Fight::pets_turn(std::uint32_t now_ms, float elapsed, const Crowd& crowd, b
                 const auto sub = [](float cells) { return int(std::floor(cells * 5)); };
                 const int own_x = sub(unit.x), own_y = sub(unit.y), owner_x = sub(actor->player.x), owner_y = sub(actor->player.y);
                 const int gap = d2d::rules::near_distance(owner_x - own_x, owner_y - own_y, kind.size);
-                const auto walk_speed = cells_per_sec(float(kind.velocity)) * float(std::max(kMonsterVelocityPct + pet.speed_pct, 25)) / 100;   // its walk %: 75 + its stats' (FUN_00573cb0)
+                monster.walk_pct = std::max(kMonsterVelocityPct + pet.speed_pct, 25);   // its walk %: 75 + its stats' (FUN_00573cb0); monster_update's past the step
+                const auto walk_speed = cells_per_sec(float(kind.velocity)) * float(monster.walk_pct) / 100;
                 const int stride = int(std::lround(walk_speed * elapsed * 5 * 4096));
                 const int aidel = kind.diff[std::size_t(monster.difficulty)].aidel;
                 const auto walk_ends = [&] {                  // NU: FUN_005a73e0 files its think AIDel frames on (0: 15)
@@ -631,7 +666,8 @@ auto Fight::pets_turn(std::uint32_t now_ms, float elapsed, const Crowd& crowd, b
                 pet.homing = false;
                 // The step is its think's first (FUN_005b1740 -> FUN_005b10e0): it runs when a think is due.
                 const bool due = monster.think_pending() && now_ms >= monster.next_act && !monster.uninterruptable() && now_ms >= monster.frozen_until
-                                 && now_ms >= monster.stunned_until;   // stunned, FUN_005b10e0 stands it 3 first (monster_update)
+                                 && now_ms >= monster.stunned_until    // stunned, FUN_005b10e0 stands it 3 first (monster_update)
+                                 && monster.breath < 0;                 // a breath holds its mode: no think till it ends (breathe)
                 bool backed = false;
                 if (due && !monster.leader_lost && kind.can_walk && !dead() && gap <= 1) {   // FUN_005defe0: 0x13 off on each axis, away
                     const int away_x = own_x < owner_x ? -1 : owner_x < own_x ? 1 : 0, away_y = own_y < owner_y ? -1 : owner_y < own_y ? 1 : 0;
@@ -737,6 +773,23 @@ auto Fight::pets_turn(std::uint32_t now_ms, float elapsed, const Crowd& crowd, b
                 if (auto& struck = foes[monsters.size() + k]; struck.hits > 0 || struck.soft_hits > 0 || struck.blocked || struck.knocked_from)
                     struck_players[k]->pet_hits.push_back(std::move(struck));
         }
+        // Each pet's animation rate as the client draws it (UnitState::rate_pct, the view's play_rate). game.exe's
+        // client rates a monster unit with FUN_00623f50 at each mode's start (FUN_00624390's type-1 arm, 0x6244de)
+        // and, on a move command (S->C 0x67 / 0x68: the host unit's stat 0x43, FUN_0053b910 / FUN_0053b7f0), first
+        // takes that walk % as its own (FUN_004aff60, 0x4b0d42..0x4b0d7a); its frame step adds the rate each frame
+        // (FUN_004bcbb0, 0x4bcda1). Only a player look sets a pet apart (below). A walk's % is pet_walking's (a
+        // revived monster's, monster_update's or its walk back's above); the client keeps the last one through the
+        // other modes.
+        // ponytail: a pet drawn as a player class (player_look: the Shadows, the Valkyrie, the Decoy) is rated as
+        // that class's player (FUN_00645270 in FUN_00623f50): not ported, it keeps its AnimData speed.
+        for (auto& pet : actor->pets) {
+            if (pet.mirror || player_look(*game_data, pet)) continue;
+            auto& monster = pet.monster;
+            const auto& ai_name = game_data->monsters.types[std::size_t(monster.type)].ai_name;
+            const bool revived = !d2d::rules::traced_pet_ai(ai_name) && ai_name != "NecroPet";
+            if (!revived && (monster.mode == "WL" || monster.mode == "RN")) monster.walk_pct = pet_walk_pct(pet, 0);
+            monster.unit.rate_pct = anim_rate_pct(*game_data, monster, monster.mode);
+        }
         std::vector<int> born_ids;                                         // as the monsters' own (Fight::world): a minion's owner by its place
         for (auto& young : born) {
             if (young.owner_born >= 0 && std::size_t(young.owner_born) < born_ids.size()) young.party_owner = born_ids[std::size_t(young.owner_born)];
@@ -781,10 +834,8 @@ auto Fight::pet_walking(Pet& pet, std::uint32_t now_ms, float /* elapsed: a turn
                         velocity = game_data->walk_velocity[cls];
                         if (monster.mode == "RN") run_pct = d2d::rules::run_percent(game_data->walk_velocity[cls], game_data->run_velocity[cls]);
                     }
-                // The walk %: velocitypercent from 75, as any monster unit's (FUN_00573cb0, 0x573f16; merc_turn), + the rest.
-                const int sum = kMonsterVelocityPct + run_pct + monster.move_pct + pet.speed_pct + pet_buff_stat(pet, d2d::d2s::kVelocityPercent);   // Burst of Speed's on a Shadow
                 const UnitState* walk_at = pet.to_owner ? &actor->player : pet.chase ? foe_at : nullptr;
-                if (walk_on(*level, unit, path_velocity(velocity, std::max(sum, 25)), crowd, walk_at)) return true;
+                if (walk_on(*level, unit, path_velocity(velocity, pet_walk_pct(pet, run_pct)), crowd, walk_at)) return true;
             }
             pet.chase = pet.to_owner = false;
             set_mode(*game_data, monster, "NU", now_ms);

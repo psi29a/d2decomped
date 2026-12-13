@@ -493,6 +493,11 @@ struct GameData {
                          std::string dmg_calc_text; int dmg_calc = -1;   // DmgCalc1 (+0x90): its misscalc operand, -1 none (each shipped row is one operand)
                          bool next_hit = false; int next_delay = 0;   // NextHit: its hit puts state 0x56 on the unit for NextDelay frames
                          bool last_collide = false;                   // LastCollide (+4 bit 0): it passes the unit it last struck by
+                         // FUN_0064b860's weapon share for a row that isn't MissileSkill: its SrcDamage (+0x12d) with no Skill
+                         // (+0x194), else that Skill's SrcDam (+0x1a5) unless its own SrcDamage is -1. Over 0 the damage block
+                         // has flag 1, the missile flag 1 (FUN_0064ac60), its hits hit flag 0x20 (0x5ad893): the owner's
+                         // event 6 and the struck unit's event 2 run (FUN_0057c6c0 0x57c7b7..0x57c7bb). load_skills sets it.
+                         int weapon_share = 0;
                          bool missile_skill = false;                  // MissileSkill (+5 bit 7): its damage is the missile's own skill's, over 0 (Fight::damage_skill)
                          // The one-unit-a-frame, skip-the-last-unit rule (FUN_005ae1f0, FUN_005a8730) for a srvdofunc 1 or 3 row (3: the standing
                          // clouds, FUN_005ae480 -> FUN_005ae1f0; tools/emu/standing_rehit.py) with LastCollide and not NextHit, Pierce rows

@@ -75,6 +75,8 @@ struct Fighter {
     int stun_len = 0;                               // stat 66 (gear), ticks
     int crushing = 0, deadly = 0, critical = 0, open_wounds = 0;   // chances, %
     int item_slow = 0;                    // item_slow (stat 150): gear's event 19 (FUN_005c0310) slows the unit a landed hit strikes
+    int item_freeze = 0, item_howl = 0;   // item_freeze (134, event 14 FUN_005bfc60), item_howl (112, event 8 FUN_005bfa10): gear's on a landed hit
+    bool hit_events = true;               // its blows raise its event 5 / 6 (a fan's side missile's don't: missile_owner_event_fighter)
     int mastery_crit = 0;                           // stat 344, the weapon's mastery (FUN_00645830)
     int bypass = 0;                                 // the record's 0x100 / 0x200 / 0x400: skill_bypass_undead / _demons / _beasts (103, 104, 106; Sanctuary's)
     int weapon_block = 0;                           // stat 348, two claws only (FUN_0057dca0)
@@ -262,6 +264,7 @@ struct StruckBlow {
     // Result flag 4: FUN_0057cee0 tests the get-hit only with it. A burner's record (pSrvDoFunc 5) has 1 alone:
     // FUN_005ad730 sets 4 for a row with GetHit (Missiles.txt +4 bit 0x40, FUN_00661b20), and the flames have none.
     bool landed = true;
+    bool struck_event = true;            // the struck unit's event 1 / 2 runs on it (Taken::struck_event)
     int striker = -1;                    // the Monster::id it came from, -1 none: the killer when it takes the life under a point
     int life_drain_fine = 0, mana_drain_fine = 0, stamina_drain_fine = 0;   // a monster's drains (Taken's; Mana Burn's in the mana), 256ths
     // The target's mana (256ths) its mana drain found, once an Energy Shield charged this record and the earlier
@@ -429,6 +432,10 @@ struct Blow {
     bool hit = false, blocked = false, crushing = false, deadly = false, bleed = false, knockback = false;
     int bleed_fine = 0;                  // Open Wounds' life regeneration if `bleed`, 256ths a frame, for kOpenWoundsFrames (open_wounds_fine)
     int slow = 0;                        // the striker's item_slow when it landed (gear's event 19, FUN_005c0310): Fight::land slows the target
+    int item_freeze = 0, item_howl = 0;  // the striker's item_freeze / item_howl when it landed (Fighter's): Fight::land rolls them
+    bool missile = false;                // a missile's record: its striker's events are 6 (domissiledamage), not 5
+    bool weapon = false;                 // hit flag 0x20: a weapon's record (player_blow), what a kill's skill on kill asks
+    bool striker_events = false;         // its striker's event 5 / 6 runs on it (FUN_0057c6c0): a weapon's, not a fan's side
     int damage = 0, poison = 0, poison_ticks = 0, chill_ticks = 0;
     int life = 0, mana = 0;              // leeched life and mana in 256ths (FUN_0057c420), what the attacker gains
     int phys = 0;                        // the physical rolled, before resistance (Dragon Tail's fire is a share of it)
@@ -669,6 +676,9 @@ struct Taken { bool hit = false, blocked = false, dodged = false; int damage = 0
              int crush_fine = 0;      // a player's Crushing Blow in 256ths: FUN_005bffc0 takes the life itself, no part of `damage` or the record
              // A monster's El drains (record +0x38 life, +0x3c mana, +0x40 stamina; 256ths, the life drain also in `damage`) and its stun (+0x44, frames).
              int life_drain_fine = 0, mana_drain_fine = 0, stamina_drain_fine = 0, stun_ticks = 0;
+             // The struck unit's event 1 / 2 runs on it (FUN_0057c6c0 0x57c7a5..0x57c7f3): a melee record that landed; a
+             // missile's only with hit flag 0x20 (MissileInfo::weapon_share); an area blast's: not traced, none.
+             bool struck_event = true;
              std::optional<int> sum; };   // element_fine: each field after the reduction in 256ths, under 0 kept; sum: the record total before the clamp; `damage` / `frac` are it clamped   // by element type: the rolls before the resistance and what they dealt after it (whole points)
 enum class Motion : std::uint8_t { standing, walking, running };
 // The defender's rolls on a monster's blow (FUN_0057dfb0 / FUN_0057dd60, on `defence`, its seed):

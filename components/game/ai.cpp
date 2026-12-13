@@ -11,6 +11,7 @@
 #include "skill_text.hpp"
 #include "spawning.hpp"
 
+#include <breath.hpp>
 #include <chat_commands.hpp>
 #include <combat.hpp>
 #include <d2s_items.hpp>
@@ -278,6 +279,8 @@ bool walk_on(const Level& level, UnitState& unit, int velocity, const Crowd& cro
 // A random unique's name (the client's FUN_004ac870): on {name seed, 666},
 // a suffix then a prefix into string 0x6b9 ("%0 %1"); then rand(100) < 50
 // builds it again, appellation, suffix, prefix, into 0x6ba ("%0 %1 %2").
+// Each part is FUN_00653f10 (suffix), FUN_00653ed0 (prefix) or FUN_00653f50
+// (appellation): rand(its table's row count) on that seed, the row's Name.
 std::string unique_name(const GameData& game_data, int name_seed) {
     const auto& [pre, suf, app] = game_data.unique_names;
     if (pre.empty() || suf.empty()) return "?";
@@ -409,6 +412,9 @@ void set_mode(const GameData& game_data, Monster& monster, std::string_view mode
     const bool into_death = mode == "DT" && monster.mode != "DT";
     // DT's start (FUN_005a6ff0) puts the unit's id on its room's ring of four (FUN_0061afa0, 0x5a7042..0x5a704d).
     if (into_death) start_dying(monster);
+    // A mode's start clears the unit's events 0 and 1 (FUN_005a7c20 -> FUN_00553990, 0x5a7de7): a breath's next run
+    // with them, so a new mode (a get-hit, a knockback) ends the breath.
+    monster.breath = -1;
     // FUN_005a68e0: a last command 0x13 or over loses 0x10 and the new one is dropped: a hit's 0x13
     // is 3 (GH), so it reads as got hit through one more mode.
     if (monster.left_mode == "hit") monster.left_mode = "GH";
@@ -783,12 +789,10 @@ bool nest_spot_free(const GameData& game_data, const Level& level, const Crowd& 
     else if (matches_base(0x14e)) { x -= 2; y -= 2; mask = 0x1c0; }
     else if (matches_base(0x210)) { x += 2; y += 4; }
     else return true;
-    if (room_of(level, (float(x) + 0.5f) / 5, (float(y) + 0.5f) / 5) < 0) return false;
-    for (const auto& [off_x, off_y] : { std::pair{ 0, 0 }, std::pair{ -1, 0 }, std::pair{ 1, 0 }, std::pair{ 0, -1 }, std::pair{ 0, 1 } }) {
-        const float at_x = (float(x + off_x) + 0.5f) / 5, at_y = (float(y + off_y) + 0.5f) / 5;
-        if (level.blocked(at_x, at_y, mask & 0x0fff) || ((mask & 0x1000) && crowd.at(at_x, at_y, nullptr))) return false;
-    }
-    return true;
+    const float cell_x = (float(x) + 0.5f) / 5, cell_y = (float(y) + 0.5f) / 5;
+    if (room_of(level, cell_x, cell_y) < 0) return false;
+    const UnitShape probe{ 1, 2, mask };
+    return !level.unit_blocked(cell_x, cell_y, probe) && !crowd.at(cell_x, cell_y, probe, nullptr);
 }
 
 
@@ -1374,10 +1378,15 @@ auto ThinkCtx::use(std::string_view mode, int skill) -> void {     // FUN_005dea
     monster.skill_frame = 0; monster.skill_x = target_x; monster.skill_y = target_y; monster.at_point = false;
     attack_starts(game_data, monster, mode);
     // srvst 59 (FUN_005d1280, Imp Inferno): its end calc1 frames from the start (the roll on its seed now), state 0xc on.
-    if (const auto* fire = game_data.skills.get(skill); fire && fire->srvstfunc == d2d::rules::ServerStartFunction::kImpInferno) {
+    // srvst 53 (FUN_005cc240, a breath: MegademonInferno, FetishInferno, DiabLight): its end calc2 frames on (at least
+    // 1, rules::breath_end), state 0xc on.
+    if (const auto* fire = game_data.skills.get(skill); fire && (fire->srvstfunc == d2d::rules::ServerStartFunction::kImpInferno
+                                                                 || fire->srvstfunc == d2d::rules::ServerStartFunction::kBreath)) {
         d2d::rules::CalcEnv env;
         env.rng = &monster.seed;
-        monster.breath_until = now_ms + std::uint32_t(std::max(d2d::rules::eval_calc(game_data.skills, fire->calc[0], env, skill, skill_level(game_data, monster, skill)), 1)) * 40;
+        const auto& calc = fire->srvstfunc == d2d::rules::ServerStartFunction::kBreath ? fire->calc[1] : fire->calc[0];
+        const int length = d2d::rules::eval_calc(game_data.skills, calc, env, skill, skill_level(game_data, monster, skill));
+        monster.breath_until = std::uint32_t(d2d::rules::breath_end(int(now_ms / 40), length)) * 40;
         monster.breath_state = true;
     }
 }
@@ -2191,6 +2200,39 @@ void countess_firewall(const GameData& game_data, const Monster& monster, int at
     missiles.push_back(std::move(burner));
 }
 
+// One run of a breath's do (srvdofunc 95 FUN_005cc4e0, DiabLight's 152 FUN_005cc690): a flame at its foe, its range
+// calc1, under 1 its row's Param2 + lvl - 1, 1..255, its animation rate AnimLen << 8 / range (FUN_005cc2e0 ->
+// FUN_00621780); then rules::breath_step: again calc3 frames on while it's before the end its start set (srvst 53)
+// with state 0xc on, its mode held (rules::breath_mode_end), else the breath ends and its mode InfernoLen frames on
+// (FUN_005cc3b0), or at its own end if that's sooner. No flame made, it ends.
+// ponytail: FUN_0056d2c0's point not found (no target, none on its path) ends it too; d2d's breath always has a foe.
+// ponytail: it doesn't think while the breath goes on (monster_update holds it), as before; game.exe's think during a
+// held breath (Diablo's turns state 0xc off, FUN_00639db0) isn't traced.
+void breathe(const GameData& game_data, Monster& monster, const Foe& foe, std::uint32_t now_ms, std::vector<Missile>& missiles) {
+    const auto* cast = game_data.skills.get(monster.breath);
+    if (!cast) { monster.breath = -1; return; }
+    const int lvl = skill_level(game_data, monster, monster.breath);
+    const std::size_t sent = missiles.size();
+    andariel_missile(game_data, monster, cast->srvmissilea, foe.x - monster.unit.x, foe.y - monster.unit.y, now_ms, missiles, lvl, cast);
+    const bool made = missiles.size() > sent;
+    if (made) {
+        auto& flame = missiles.back();
+        int range = d2d::rules::eval_calc(game_data.skills, cast->calc[0], {}, monster.breath, lvl);
+        if (range < 1) range = flame.info->param2 - 1 + lvl;
+        range = std::clamp(range, 1, 255);
+        flame.dies = now_ms + std::uint32_t(range) * 40;
+        flame.anim_rate = flame.info->anim_len * 256 / range;
+    }
+    const int calc3 = d2d::rules::eval_calc(game_data.skills, cast->calc[2], {}, monster.breath, lvl);
+    const int inferno_len = game_data.monsters.types[std::size_t(monster.type)].inferno_len;
+    const auto step = d2d::rules::breath_step(int(now_ms / 40), int(monster.breath_until / 40), calc3, made, monster.breath_state, inferno_len);
+    const int mode_end = d2d::rules::breath_mode_end(monster.mode_until == std::numeric_limits<std::uint32_t>::max() ? d2d::rules::kModeHeld : int(monster.mode_until / 40), step);
+    monster.mode_until = mode_end == d2d::rules::kModeHeld ? std::numeric_limits<std::uint32_t>::max() : std::uint32_t(mode_end) * 40;
+    if (step.next >= 0) { monster.breath_next = std::uint32_t(step.next) * 40; return; }
+    monster.breath = -1;
+    monster.next_act = std::max(monster.next_act, monster.mode_until);
+}
+
 }  // namespace
 
 bool monster_update(const GameData& game_data, const Level& level, Monster& monster, std::span<Foe> foes, d2d::rules::Rng& rng,
@@ -2278,38 +2320,27 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
     if (monster.stun_until != 0 && now_ms >= monster.stun_until) monster.stun_until = monster.stunned_until = 0;
     // A riding imp sits on its mount (FUN_00621ce0's bind).
     if (monster.riding && monster.bound >= 0 && std::size_t(monster.bound) < pack.size()) { unit.x = pack[std::size_t(monster.bound)].unit.x; unit.y = pack[std::size_t(monster.bound)].unit.y; }
-    // A breath under way (FUN_005cc4e0 re-run, FUN_005417d0 type 0): a flame
-    // every calc3 frames (at least 1) at its foe till its end; the mode held.
-    // Imp Inferno's (FUN_005d1350, event 1): every 3 frames, each flame's
-    // range calc2 + its row's Param2 (FUN_0064a2b0 / FUN_0064a330).
-    // The others' (FUN_005cc4e0, DiabLight's FUN_005cc690 -> FUN_005cc2e0):
-    // calc1 frames, or under 1 its row's Param2 + lvl - 1; 1..255.
-    // The others' animation rate is AnimLen << 8 / range (FUN_00621780).
-    // Frozen, its re-run (event 0 / 1) is dropped and the breath ends.
+    // A breath under way (its do re-run, FUN_005417d0 type 0): breathe() below. Imp Inferno's (FUN_005d1350, event
+    // 0, its event 1 cleared): every 3 frames till its end, each flame's range calc2 + its row's Param2 (FUN_0064a2b0 /
+    // FUN_0064a330). Frozen, its re-run is dropped and the breath ends. While it goes on, the monster does nothing else.
     if (monster.breath >= 0) {
-        if (now_ms >= monster.breath_until || (frozen && now_ms >= monster.breath_next)) monster.breath = -1;
+        const auto* cast = game_data.skills.get(monster.breath);
+        const bool inferno = cast && cast->srvdofunc == d2d::rules::ServerDoFunction::kImpInferno;
+        if (!cast || (inferno && now_ms >= monster.breath_until) || (frozen && now_ms >= monster.breath_next)) monster.breath = -1;
         else if (now_ms >= monster.breath_next) {
-            if (const auto* cast = game_data.skills.get(monster.breath)) {
+            if (!inferno) breathe(game_data, monster, foe, now_ms, missiles);
+            else {
                 const int lvl = skill_level(game_data, monster, monster.breath);
-                const bool inferno = cast->srvdofunc == d2d::rules::ServerDoFunction::kImpInferno;
                 const std::size_t sent = missiles.size();
                 andariel_missile(game_data, monster, cast->srvmissilea, foe.x - unit.x, foe.y - unit.y, now_ms, missiles, lvl, cast);
                 if (missiles.size() > sent) {
                     auto& flame = missiles.back();
-                    int range = 0;
-                    if (inferno) range = std::max(d2d::rules::eval_calc(game_data.skills, cast->calc[1], {}, monster.breath, lvl) + flame.info->param2, 1);
-                    else {
-                        range = d2d::rules::eval_calc(game_data.skills, cast->calc[0], {}, monster.breath, lvl);
-                        if (range < 1) range = flame.info->param2 - 1 + lvl;
-                        range = std::clamp(range, 1, 255);
-                    }
-                    flame.dies = now_ms + std::uint32_t(range) * 40;
-                    if (!inferno) flame.anim_rate = flame.info->anim_len * 256 / range;
+                    flame.dies = now_ms + std::uint32_t(std::max(d2d::rules::eval_calc(game_data.skills, cast->calc[1], {}, monster.breath, lvl) + flame.info->param2, 1)) * 40;
                 }
-                monster.breath_next = now_ms + std::uint32_t(inferno ? 3 : std::max(d2d::rules::eval_calc(game_data.skills, cast->calc[2], {}, monster.breath, lvl), 1)) * 40;
+                monster.breath_next = now_ms + 3 * 40;
             }
-            return false;
         }
+        if (monster.breath >= 0) return false;
     }
     if (monster.mode == "KB") {                                     // knocked back (Fight::land)
         if (knock_slide(monster, now_ms)) return false;
@@ -2752,13 +2783,18 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
                 }
                 monster.seq_once = true;
             } else if (skill("Resurrect") || skill("Resurrect2")) {           // srvdofunc 97 (FUN_005ccb10 / FUN_005cc960): the corpse back at full life
-                // FUN_005cc960 puts no state on it: a raised monster gets unit
-                // flags 0x4020000 (no experience, no drop). FUN_005ccb10's
-                // overlay is the skill's srvoverlay (+0x4e), none for Resurrect
-                // and Resurrect2 (their healing is a castoverlay, the client's).
+                // FUN_005ccb10 resolves the corpse (FUN_00553540 != 0 -> flag 0x40,
+                // seq_once), re-checks usable corpse and FUN_0064d910(0x3c01), then calls
+                // FUN_005cc960: unit flags 0x4020000 (no experience, no drop), no state.
+                // FUN_005ccb10's overlay is srvoverlay (+0x4e), none for Resurrect and
+                // Resurrect2 (their healing is a castoverlay, the client's).
                 if (monster.skill_unit >= 0 && std::size_t(monster.skill_unit) < pack.size()) {
+                    monster.seq_once = true;
                     auto& raised = pack[std::size_t(monster.skill_unit)];
-                    if (raised.usable_corpse()) {
+                    UnitShape place = raised.unit.shape;
+                    place.mask = 0x3c01;
+                    if (raised.usable_corpse() && !level.unit_blocked(raised.unit.x, raised.unit.y, place)
+                        && !live_crowd_at(crowd, pack, raised.unit.x, raised.unit.y, place, &raised.unit)) {
                         raised.no_exp = raised.no_drop = true;
                         raised.hit_points = raised.stats.hit_points;
                         raised.life_frac = raised.max_life_frac;
@@ -3072,19 +3108,15 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
                         }
                 } else if (cast->srvdofunc == ServerDoFunction::kMonsterBreath || cast->srvdofunc == ServerDoFunction::kDiabLight || cast->srvdofunc == ServerDoFunction::kImpInferno) {
                     // DiabLight: the same start (srvst 53) and its bolts while state 0xc's on (FUN_005cc690).
-                    // FUN_005cc240 / FUN_005cc4e0: state 0xc, its end calc2 frames on; a
-                    // flame now and every calc3 frames after (the breath below).
-                    // Imp Inferno (FUN_005d1280 / FUN_005d1350): its end set at the
-                    // start (srvst 59, the think's use), a flame every 3 frames.
+                    // FUN_005cc4e0 / FUN_005cc690: its first run now (breathe), its end
+                    // set as the cast began (srvst 53, the think's use). Imp Inferno
+                    // (FUN_005d1280 / FUN_005d1350): its end set at the start too
+                    // (srvst 59), a flame every 3 frames.
                     monster.breath = monster.skill;
                     monster.breath_state = true;
-                    if (cast->srvdofunc != ServerDoFunction::kImpInferno) {
-                        d2d::rules::CalcEnv env;
-                        env.rng = &monster.seed;
-                        monster.breath_until = now_ms + std::uint32_t(std::max(d2d::rules::eval_calc(game_data.skills, cast->calc[1], env, monster.skill, lvl), 1)) * 40;
-                    }
                     monster.breath_next = now_ms;
-                    monster.next_act = std::max(monster.next_act, monster.breath_until);
+                    if (cast->srvdofunc != ServerDoFunction::kImpInferno) breathe(game_data, monster, foe, now_ms, missiles);
+                    else monster.next_act = std::max(monster.next_act, monster.breath_until);
                 } else if (cast->srvdofunc == ServerDoFunction::kMissileAtTarget) {
                     // FUN_005ca3e0: its srvmissilea at the target (MonBlizzard's centre),
                     // or at its point (the hell meteor's), when the missile's Size
