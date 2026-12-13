@@ -614,6 +614,31 @@ case names), so a callee's fatal with the same line is not taken for the functio
   15 bytes and a NUL, no padding.
 - Not covered here: `FUN_00537b50` (the area-change fan-out, 442 bytes), `FUN_005389a0` (the ping average) and `FUN_00539da0` (1211 bytes).
 
+### The class byte at record `+8`: `FUN_006657c0`
+
+The lookup the record-creation paragraph above names: `tools/emu/class_row_lookup.py`
+verifies it against game.exe, scripting its globals. Fastcall (type in ECX, slot
+index in EDX), plain `ret`, EAX zero-extended. It reads the dword at
+`[0x96d500 + 4*EDX]` as a row base, adds type − 1, compares that index signed
+against the count at `[0x96d604]` and returns the byte at `[0x96d600] + idx ×
+0xf0 + 0x1e`. A type below 1 aborts on assert id `0xf5`; an index at or past the
+count on id `0xf8`, through `assert_caller_address` (argument pushed, function
+ignores it), the report to `0x408a60` with the string at `0x6cc837` and exit −1.
+
+The three globals are zero until `d2d_chartemplate_txt_load` runs: it loads
+chartemplate.txt into records of 0xf0 (`[0x96d600]`, count `[0x96d604]`) and then
+`FUN_00664b10` walks the rows, storing each new key byte's running row count as
+the row base for that key. The caller is `d2d_client_create` alone (XrefsTo): at
+`0x539abe` it passes the class argument byte (record `+0xc`) as type and the game
+info byte `[game + 0x1d28] + 0xc`, via `FUN_0053fea0`, as the slot, and stores AL
+at record `+8`.
+
+The oracle scripts the globals with a fake row-base table, count and data block,
+so both abort paths run under hooks on `assert_caller_address`, the report and the
+exit call, each observed as an event. 50 cases pass; `--mutation-check` plants
+four defects (bound check ignored, type minus one forgotten, stride 8 instead of
+0xf0, class byte at the row start) and catches each.
+
 ## Compression (S->C only)
 
 The compression is canonical Huffman over bytes. Only the 256 code lengths are stored.
