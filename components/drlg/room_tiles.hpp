@@ -24,6 +24,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <map>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -328,5 +329,38 @@ std::vector<BuiltRoom> level_room_tiles(const std::vector<Outdoor::RoomSeed>& ma
                                                const std::array<WarpSlot, 8>& slots, std::vector<std::string>& notes,
                                                const std::vector<std::size_t>& order = {}, std::vector<BuiltRoom> outside = {}, std::size_t up_count = SIZE_MAX,
                                                const std::vector<std::size_t>& come_up_steps = {});
+
+// level_room_tiles a room at a time, as game.exe brings its rooms up
+// (FUN_0061b730): the walk's state kept between rooms. rooms() is the
+// level's list (newest first) then the rooms next door; a room not up
+// yet holds no tiles. `data` and `dt1s` must outlive it.
+class RoomLayer {
+public:
+    RoomLayer(const std::vector<Outdoor::RoomSeed>& made, const std::vector<PlainRoom>& plain, const OutdoorData& data,
+              const RoomDt1s& dt1s, int level, const std::array<WarpSlot, 8>& slots);
+    // A room up next door, its shares' owners already rooms() indices. `step`:
+    // it comes up before the first of the level's rooms brought up later; none: up now.
+    void add_outside(BuiltRoom room, std::optional<std::size_t> step);
+    // List index `room_index` up at `step`; `merge`: its spawn areas join the up rooms' (merge_areas).
+    void bring_up(std::size_t room_index, std::size_t step, bool merge, std::vector<std::string>& notes);
+    [[nodiscard]] std::vector<BuiltRoom>& rooms() noexcept { return rooms_; }
+    [[nodiscard]] const std::vector<BuiltRoom>& rooms() const noexcept { return rooms_; }
+    [[nodiscard]] std::size_t own() const noexcept { return own_; }
+    // The rooms, each with its tile seed and DT1 list as they stand (BuiltRoom::tile_seed, tile_dt1s).
+    [[nodiscard]] std::vector<BuiltRoom> release() &&;
+
+private:
+    const OutdoorData* data_;
+    const RoomDt1s* dt1s_;
+    int level_;
+    std::array<WarpSlot, 8> slots_;
+    std::vector<BuiltRoom> rooms_;
+    std::size_t own_ = 0;
+    std::vector<d2d::rules::Rng> rngs_;                       // each room's tile seed: a later room re-picking a shared tile rolls the owner's
+    std::vector<std::vector<const Dt1File*>> lists_;
+    std::vector<std::optional<std::size_t>> outside_steps_;   // by rooms() index less own()
+    std::map<std::pair<int, int>, std::vector<Unit>> preset_units_;   // by the preset's origin: units no room has taken yet
+    std::uint32_t next_label_ = 0;                            // level +0x1dc: the next area label (logic_areas)
+};
 
 }  // namespace d2d::drlg
