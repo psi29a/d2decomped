@@ -91,6 +91,7 @@ class Rig:
 def compare(rig, seed, count, mutation=None):
     """Runs the cases on game.exe and the model; returns the first difference or None."""
     rng = random.Random(seed)
+    count = max(count, len(FIXED_CASES))
     for number in range(count):
         if number < len(FIXED_CASES):
             field, types = FIXED_CASES[number]
@@ -128,7 +129,7 @@ def main():
     difference = compare(rig, args.seed, args.count)
     if difference:
         raise SystemExit(f"FAIL {difference}")
-    print(f"ok: {args.count} calls of FUN_{CORE:08x}")
+    print(f"ok: {max(args.count, len(FIXED_CASES))} calls of FUN_{CORE:08x}")
     if args.mutation_check:
         for mutation in MUTATIONS:
             caught = compare(rig, args.seed, args.count, mutation)
