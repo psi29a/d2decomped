@@ -574,7 +574,7 @@ def main():
         try:
             run_case(machine, state, case, None)
         except CaseFailure as error:
-            raise SystemExit(f"case {index}: FAIL: {error}")
+            raise SystemExit(f"case {index}: FAIL: {error}") from error
     print(f"ok: {len(cases)} cases")
 
     if args.mutation_check:
