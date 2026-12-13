@@ -4,8 +4,8 @@
 `631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf`), read from the disassembly of
 `0x44c4d0..0x44c514` with `objdump -d`, 2026-12-09. `XrefsTo 0x44c4d0` listed no direct call site
 (measured 2026-12-09), so a table-installed handler reaches it. The two selected callees,
-`FUN_004692b0` and `FUN_00469330`, are unnamed in names.tsv; the analysis below is what they do to the
-callback slots they read.
+`FUN_004692b0` (`press_callback_invoker`, its own section below) and `FUN_00469330`, are the press-side
+pair; the analysis below is what they do to the callback slots they read.
 
 ```sh
 cd tools/emu
@@ -67,6 +67,22 @@ So this function dispatches into the press-side handler of one of two control co
 lists as mouse buttons. What the record word at `+0xa` means beyond selecting between them is not
 established by this trace: structs.tsv names no field there, and it sits in the upper half of the
 dword at `+0x8`, which that file names `wParam`.
+
+### `FUN_004692b0` (`press_callback_invoker`) invokes `DAT_007a7414`
+
+No arguments, verified from the disassembly of `0x4692b0..0x4692e9`: it reads `DAT_007a7414`; a null
+pointer returns at once. A stored pointer goes to `IsBadCodePtr` (the import at `0x6cc34c`, resolved
+with pefile); the report on line 0x350 plus `FUN_00681e09(-1)` follows a failed check, and a good one is
+tail-jumped into.
+
+`tools/emu/press_callback_invoker.py` writes both globals per case (the press one holds a marker
+address, the other 0 or a second marker), scripts `IsBadCodePtr` through its import slot, and gives each
+marker address a recording stub-slot handler — jumping into the STUB region lands in emu's own RET
+machinery. The observations are the event log: the `IsBadCodePtr` argument, the report's line and text,
+exit's code, and which marker address got jumped into; three fixed cases walk null, bad code and a good
+pointer, and five planted defects diverge on one fixed case each.
+
+Run: `cd tools/emu && .venv/bin/python press_callback_invoker.py --exe ../../../deps/bin/game.exe --mutation-check`
 
 ## Oracle
 
