@@ -2100,10 +2100,17 @@ at row 10, two rows on (`Fight::press_open`, `inferno_client_start`).
   `FUN_0056e2f0(unit, 0x13)`, alive, out of town, hostile; d2d: `swaps_ai`).
   **6** (FUN_005db1c0, Inner Sight / Slow Missiles) round the caster. **71**
   (FUN_005d8570, Taunt) on a monster past `FUN_005d8510` (`FUN_0056e2f0(unit,
-  0xc)`, alive, not player-owned) and `FUN_005c35c0` / `FUN_005c3420` (or the
-  nearest within 20); after the put, taken or not, FUN_005dd330(monster, 0) at
-  0x5d8718 clears its leader (monster-ai.md, `tools/emu/taunt_leader.py`,
-  `tools/emu/curse_gates.py`, `test_curse_gates`).
+  0xc)`, alive, not player-owned) and `FUN_005c35c0` / `FUN_005c3420`: the
+  unit cast at (`FUN_00553540`) when `FUN_005d8510` and `FUN_00554200` take
+  it, else the nearest within 20 subtiles of the caster (`FUN_0056bbc0` at
+  0x5d8601: `FUN_0056b7e0` with filter 0x8783, dx^2 + dy^2 <= 400, and
+  `LAB_0056bb20` keeping a unit `FUN_005d8510` takes only when strictly
+  nearer, so the first of equals in the walk's order; none: nothing;
+  `tools/emu/taunt_pick.py`, `test_taunt_pick`); after the put, taken or
+  not, FUN_005dd330(monster, 0) at 0x5d8718 clears its leader, a neutral
+  one's too, whose put `FUN_005c35c0` refuses at 0x5c35e4 (monster-ai.md,
+  `tools/emu/taunt_leader.py`, `tools/emu/curse_gates.py`,
+  `test_curse_gates`).
 - War cries: do **68** (FUN_005d83e0): a nova of srvmissilea (FUN_0056d400)
   and the state on the caster (FUN_005d8290). Hit **18** (FUN_005ab0b0):
   the state on an ally it reaches. **21** (FUN_005ab500, Battle Cry): the
