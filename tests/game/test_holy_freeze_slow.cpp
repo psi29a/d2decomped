@@ -6,7 +6,9 @@
 // (`seq frame n level1 level2 level3 level4`, a pulse a line) and prints each
 // with `| velocity attackrate other velocity' attackrate' other'`, the
 // player's velocity_pct, sias and other_rate less their values with no boss,
-// at the pulse's frame and the next. Without arguments it skips (rc 77).
+// at the pulse's frame and the next. Without arguments it runs made-up rows
+// (test_data.hpp): a pulse puts the list, a lower level is refused while it
+// lasts, it ends the frame after the next pulse, the -50 floor.
 
 #include <ai.hpp>
 #include <ai/units.hpp>
@@ -14,15 +16,19 @@
 #include <character.hpp>
 #include <character_store.hpp>
 #include <d2s_items.hpp>
+#include <ds1.hpp>
 #include <fight.hpp>
 #include <gamedata.hpp>
 #include <gamedata_load.hpp>
 #include <level.hpp>
 #include <level_ids.hpp>
 #include <rules.hpp>
+#include <skills.hpp>
+#include <test_data.hpp>
 #include <world.hpp>
 
 #include <array>
+#include <cassert>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -85,10 +91,93 @@ int slow_cases(const GameData& data, World& world) {
     return 0;
 }
 
+
+// Made-up rows: a Holy Freeze (do 81) of velocitypercent, attackrate and other_animrate -5 x level, perdelay 50;
+// bosses two subtiles from the player on an open level out of town.
+void made_up_checks() {
+    using d2d::rules::Calc;
+    d2d::test::TestData test;
+    test.monster(1, "boss");
+    constexpr int kHolyFreeze = 114;
+    auto& skill = test.skill(kHolyFreeze, "Holy Freeze");
+    skill.srvdofunc = d2d::rules::ServerDoFunction::kHolyFreeze;
+    skill.aura = true;
+    skill.aura_filter = 0x4a283;
+    skill.aurastate = "holywind";
+    skill.auratarget = "holywindcold";
+    skill.aurarange.code = { { Calc::Const, 10 } };
+    skill.perdelay_calc.code = { { Calc::Const, 50 } };
+    skill.aurastat.fill(-1);
+    for (std::size_t k = 0; k < 3; ++k) {
+        skill.aurastat[k] = int(d2d::d2s::kVelocityPercent) + int(k);
+        skill.aura_calc[k].code = { { Calc::Const, 0 }, { Calc::Operand, 16 }, { Calc::Const, 5 }, { Calc::Mul, 0 }, { Calc::Sub, 0 } };
+    }
+    Level level;
+    level.id = d2d::rules::level_ids::kBloodMoor;
+    level.ds1 = d2d::ds1::Map(40, 40, 1, 1);
+    level.walk.assign(std::size_t(40 * 5 * 40 * 5), 0);
+    World world(&test.data, -1, -1);
+    auto& fight = world.fight;
+    auto& hero = *world.actor;
+    world.level = &level;
+    fight.enter(&level);
+    hero.player.x = hero.player.y = 20.1f;
+    hero.character.stats.values[d2d::d2s::kMaxLife] = hero.character.stats.values[d2d::d2s::kLife] = 100 << 8;
+    hero.character.stats.values[d2d::d2s::kLevel] = 10;
+    fight.update_fighters(40);
+    const int pace = hero.player_combat.velocity_pct, rate = hero.player_combat.sias, other = hero.other_rate;
+    const auto boss = [&](int lvl) {
+        Monster monster;
+        monster.type = 1;
+        monster.hit_points = monster.stats.hit_points = 1000;
+        monster.stats.level = 10;
+        monster.unit.x = hero.player.x + 0.4f; monster.unit.y = hero.player.y;
+        monster.aura = kHolyFreeze;
+        monster.aura_lvl = lvl;
+        return monster;
+    };
+    const auto look_at = [&](int frame, bool pulse) {
+        const auto now_ms = std::uint32_t(frame) * 40;
+        if (pulse) {
+            std::vector<Foe> foes{ fight.player_foe(now_ms) };
+            fight.monster_auras(foes, now_ms);
+        }
+        fight.update_fighters(now_ms);
+        return std::array{ hero.player_combat.velocity_pct - pace, hero.player_combat.sias - rate, hero.other_rate - other };
+    };
+    using Got = std::array<int, 3>;
+    fight.monsters = { boss(4) };
+    const Got got1 = look_at(100, false);   // in reach, no pulse yet: nothing
+    assert(got1 == (Got{ 0, 0, 0 }));
+    const Got got2 = look_at(101, true);   // its pulse puts the list
+    assert(got2 == (Got{ -20, -20, -20 }));
+    fight.monsters.clear();
+    const Got got3 = look_at(102, true);   // gone, its list lasts
+    assert(got3 == (Got{ -20, -20, -20 }));
+    fight.monsters = { boss(2) };
+    const Got got4 = look_at(151, true);   // a lower level refused while it lasts
+    assert(got4 == (Got{ -20, -20, -20 }));
+    const Got got5 = look_at(152, true);   // the frame after the pulse: ended
+    assert(got5 == (Got{ 0, 0, 0 }));
+    const Got got6 = look_at(201, true);   // the lower one's next pulse
+    assert(got6 == (Got{ -10, -10, -10 }));
+    fight.monsters.push_back(boss(12));
+    fight.monsters.back().aura_next = 251 * 40;                      // in step with the other's pulses
+    const Got got7 = look_at(202, true);   // in reach between pulses: nothing yet
+    assert(got7 == (Got{ -10, -10, -10 }));
+    const Got got8 = look_at(251, true);   // a higher level replaces it, held to -50 but other_animrate
+    assert(got8 == (Got{ -50, -50, -60 }));
+    std::printf("OK: a boss's Holy Freeze list goes on with its pulse, a lower one refused, ended the frame after the next pulse\n");
+}
+
 }  // namespace
 
 int main(int argc, char** argv) try {
-    if (argc < 2 || std::string_view(argv[1]) != "--holy-freeze-slow") { std::printf("SKIP: needs --holy-freeze-slow < CASES\n"); return D2D_TEST_SKIPPED; }
+    if (argc < 2) {
+        made_up_checks();
+        return 0;
+    }
+    if (std::string_view(argv[1]) != "--holy-freeze-slow") { std::fputs("usage: test_holy_freeze_slow [--holy-freeze-slow < CASES]\n", stderr); return 1; }
     const char* mpq_dir = std::getenv("D2_MPQ_DIR");
     if (!mpq_dir || !fs::exists(fs::path(mpq_dir) / "d2data.mpq")) { std::fputs("--holy-freeze-slow needs D2_MPQ_DIR\n", stderr); return 1; }
     const char* patch = std::getenv("D2_PATCH_INSTALLER");
