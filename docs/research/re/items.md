@@ -772,3 +772,28 @@ or client-state parity. Recheck with
 | `FUN_004c45c0` | Dispatches a ground-item packet by unit mode: mode 2 uses `004c44d0`; mode 4 uses `004c43e0`. |
 | `FUN_004c4620` | For packet field `+6 == -1`, either clears flag 4 on the located unit or scans the global byte list for a matching action byte and calls `FUN_00455f20`; other packet forms scan the same list and call `FUN_00468010` when a unit is found. The action/UI meaning is not established here. |
 | `FUN_004c4990` | Parses a saved-item record and inserts or creates it in the located unit's inventory. On successful insertion, clears the cursor when the item flag allows, updates inventory links, and invokes the `004c0d20` item/equipment refresh path. |
+
+### Verified in the emulator: `FUN_004c1a70` (`item_unit_free`)
+
+The table row above sketches it; this is what `tools/emu/item_unit_free.py`
+pins down against game.exe 1.14d. Fastcall ECX the unit, plain `ret`, no
+return value claimed; the callee that pops nothing runs first
+(`gfx_record_free`). The eight callees are hooked as recorders or scripted
+deciders, so no game code below this function executes in the run.
+
+In order: `item_has_inventory(unit)` decides the inventory path — on a
+nonzero answer `FUN_00466cb0(unit, 0)` unlinks the inventory items from the
+`0x7a6670` buckets (word 0 here; the monster-path sibling `FUN_004aed30`
+passes 1), then `inv_free([unit + 0x60])` frees the block and `+0x60` is
+zeroed. When `[0x7a0634]`, the global act pointer, is set: `FUN_00623830`
+detaches the unit's map presence, `unit_room(unit)` answers the room in EAX,
+and `room_has_unit(room, unit)` gates a final `FUN_0064c370(unit)`. The stack
+words each callee pops are its own (`RET 4`, and `RET 8` for
+`room_has_unit`), matching the caller's plain pushes with no `ADD ESP`.
+
+The only caller is FreeAny's type-4 arm, `FUN_00465870` at `0x465918`
+(XrefsTo): `case 4` calls this and then `item_data_free(0, unit)` before the
+shared tail. The oracle scripts the act pointer and `+0x60` per case; 50
+cases pass, and `--mutation-check` plants five defects (act gate inverted,
+inventory gate inverted, unlink word 1, map detach dropped, room-release gate
+ignored) and catches each.
