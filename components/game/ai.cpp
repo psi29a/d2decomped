@@ -3658,7 +3658,12 @@ void finish_unit_seed(const GameData& game_data, Monster& monster) {
 // lands: a unique's or superunique's 3 in 4 on its own seed (a draw's low 2
 // bits), Amplify Damage (skill 66) at level mlvl / 5 + 1 on every foe within
 // its aurarangecalc (1..40 subtiles) of the one struck (FUN_0056dbc0 round
-// FUN_0056d2c0's target; FUN_005a23d0, enemies only).
+// FUN_0056d2c0's target; FUN_005a23d0, enemies only). Within is whole
+// subtiles: the unit finder's FUN_0065aa40 takes dx^2 + dy^2 <= r^2 off each
+// path's +2 / +6 (0x65aadd), as rules::area_reach; tools/emu/cursed_hit.py.
+// ponytail: the centre is the boss's target (FUN_00553540, else its path's
+// point), here the unit struck, which a missile's hit can differ from; and a
+// monster foe (converted, confused) FUN_00554200 calls an enemy isn't cursed.
 
 // Poison hit (FUN_005a1e00): poisonmindam / maxdam (stats 57 / 58) =
 // MonLvl damage x MonUMod constants rows 0x10 / 0x13 + difficulty, or
@@ -3670,8 +3675,10 @@ void cursed_hit(const GameData& game_data, Monster& monster, std::span<Foe> foes
     const int curse_level = std::max(monster.stats.level / 5 + 1, 1);
     const auto* amplify = game_data.skills.get(66);
     const int radius = std::clamp(amplify ? d2d::rules::eval_calc(game_data.skills, amplify->aurarange, {}, 66, curse_level) : 1, 1, 40);
+    const auto subtile = [](float cells) { return int(std::floor(cells * 5)); };
     for (auto& near_foe : foes)
-        if (near_foe.alive && !near_foe.monster && std::hypot(near_foe.x - struck.x, near_foe.y - struck.y) * 5 <= float(radius))
+        if (near_foe.alive && !near_foe.monster
+            && d2d::rules::area_reach(subtile(near_foe.x) - subtile(struck.x), subtile(near_foe.y) - subtile(struck.y), radius))
             near_foe.cursed = { 66, curse_level };
 }
 

@@ -6,8 +6,8 @@
 // each with `| low lvl i j ..`: the boss's seed low after ai.cpp's
 // cursed_hit, the level of the Amplify Damage put (`-` none) and the foes it
 // was put on, ascending. Typed-in rows (test_data.hpp); no game data.
-// Without arguments, fixed cases: the radius held to 40, a dead unit and a
-// unit past it left out.
+// Without arguments, fixed cases: the area is whole subtiles round the
+// struck unit's subtile, dx^2 + dy^2 <= r^2 (FUN_0065aa40, 0x65aadd).
 
 #include <ai.hpp>
 #include <ai/units.hpp>
@@ -102,6 +102,21 @@ int hit_cases() {
     return 0;
 }
 
+// game.exe's answers (tools/emu/cursed_hit.py inc): the boss's seed and level, the radius, the unit struck and the units, then
+// the seed's low after the hook, the level put (-1 none) and the units put on as a bit mask.
+struct FrozenCase {
+    std::uint32_t low, high;
+    int mlvl, radius, struck;
+    std::vector<Unit> units;
+    std::uint32_t low_after;
+    int level;
+    unsigned cursed_mask;
+};
+
+const std::vector<FrozenCase> kFrozen = {
+#include "../cursed_hit_cases.inc"
+};
+
 // A unit at subtile `x`, `y` plus `fraction` 65536ths of one on each.
 Unit at(int x, int y, std::uint32_t fraction = 0, bool alive = true) {
     return { (std::uint32_t(x) << 16) + fraction, (std::uint32_t(y) << 16) + fraction, alive };
@@ -111,13 +126,28 @@ Unit at(int x, int y, std::uint32_t fraction = 0, bool alive = true) {
 int checks() {
     const auto cursed = [](const std::vector<Unit>& units) { return hit(d2d::rules::Rng(3), 24, 3, 0, units).cursed; };
     using Indices = std::vector<int>;
+    const Indices far_end = cursed({ at(200, 200), at(203, 200, 0xFFFF) });
+    assert((far_end == Indices{ 0, 1 }));                       // 3.99 x 0.99 off (4.1): whole 3 x 0, in
+    const Indices diagonal = cursed({ at(200, 200), at(202, 202, 0xE000) });
+    assert((diagonal == Indices{ 0, 1 }));                      // 2.9 x 2.9 (4.1 off): 4 + 4 <= 9, in
+    const Indices whole_out = cursed({ at(200, 200, 0xFFFF), { (203u << 16), (202u << 16) } });
+    assert((whole_out == Indices{ 0 }));                        // 2.0 x 1.0 off (2.24): 9 + 4 > 9, out
     const Indices past = cursed({ at(200, 200, 0xFFFF), at(204, 200) });
     assert((past == Indices{ 0 }));                             // whole 4 > 3: out, however near
     const Indices corpse = cursed({ at(200, 200), at(201, 200, 0, false) });
     assert((corpse == Indices{ 0 }));                           // a dead one isn't found
     const auto clamp = hit(d2d::rules::Rng(3), 24, 99, 0, { at(200, 200), at(240, 200), at(241, 200) });
     assert((clamp.cursed == Indices{ 0, 1 } && clamp.level == 24 / 5 + 1));   // the radius held to 40
-    std::puts("OK: a Cursed boss's hook: radius held to 40, the dead and the far left out (FUN_005a2530)");
+    for (const auto& frozen : kFrozen) {
+        d2d::rules::Rng seed;
+        seed.low = frozen.low;
+        seed.high = frozen.high;
+        const auto result = hit(seed, frozen.mlvl, frozen.radius, frozen.struck, frozen.units);
+        unsigned mask = 0;
+        for (const int index : result.cursed) mask |= 1u << index;
+        assert(result.low == frozen.low_after && result.level == frozen.level && mask == frozen.cursed_mask);   // game.exe's answer
+    }
+    std::puts("OK: a Cursed boss curses by whole subtiles round the struck unit's (FUN_0056dbc0, FUN_0065aa40)");
     return 0;
 }
 
