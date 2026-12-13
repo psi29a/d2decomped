@@ -2763,7 +2763,7 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
                     UnitShape place = raised.unit.shape;
                     place.mask = 0x3c01;
                     if (raised.usable_corpse() && !level.unit_blocked(raised.unit.x, raised.unit.y, place)
-                        && !crowd.at(raised.unit.x, raised.unit.y, place, &raised.unit)) {
+                        && !live_crowd_at(crowd, pack, raised.unit.x, raised.unit.y, place, &raised.unit)) {
                         raised.no_exp = raised.no_drop = true;
                         raised.hit_points = raised.stats.hit_points;
                         raised.life_frac = raised.max_life_frac;

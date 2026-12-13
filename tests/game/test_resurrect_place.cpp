@@ -101,6 +101,7 @@ void build_fixture(d2d::test::TestData& fixture, int pattern, bool flying) {
     auto& shaman = fixture.monster(kShamanRow, "fallenshaman1");
     shaman.ai_name = "FallenShaman";
     shaman.size = 2;
+    shaman.killable = true;
     shaman.can_walk = true;
     shaman.velocity = 4;
     shaman.skill[0] = "Resurrect";
@@ -114,6 +115,7 @@ void build_fixture(d2d::test::TestData& fixture, int pattern, bool flying) {
     body.base = 0;
     body.ai_name = "Fallen";
     body.size = size;
+    body.killable = true;
     body.can_walk = !flying;
     data.mon_npc[kCorpseRow].shape = UnitShape::monster(size, false, flying, false);
 }
@@ -219,6 +221,128 @@ int main() try {
                 assert(raised == (row.want_ok != 0));
                 assert(once == (row.want_once != 0));
             }
+            ++checked;
+        }
+    }
+
+    // Live-occupancy refresh (CodeRabbit review on PR #1077): stale pointers in
+    // `crowd` to pack monsters that died later in the same frame do not block,
+    // same-frame raised pack monsters added after `crowd` was built do block,
+    // and non-pack units + active `crowd.held` leap landing marks are preserved.
+    {
+        d2d::test::TestData fixture;
+        build_fixture(fixture, 1, false);
+        const auto& data = fixture.data;
+        Level level = make_level();
+        std::array<Foe, 1> foes{};
+        foes[0].x = sub_centre(kCasterX);
+        foes[0].y = sub_centre(kCasterY - 10);
+        foes[0].size = 2;
+        foes[0].alive = true;
+        foes[0].threat = 14;
+        std::vector<Missile> shots;
+
+        auto make_pair = [&](d2d::rules::Rng& spawn) {
+            std::vector<Monster> pack{ make_monster(data, kShamanRow, sub_centre(kCasterX), sub_centre(kCasterY), spawn, 0),
+                                       make_monster(data, kCorpseRow, sub_centre(kCorpseX), sub_centre(kCorpseY), spawn, 0),
+                                       make_monster(data, kCorpseRow, sub_centre(kCorpseX), sub_centre(kCorpseY), spawn, 0) };
+            pack[0].id = 1; pack[0].leader = 0; pack[0].aware = true; pack[0].first_sight = true;
+            pack[1].id = 2; pack[1].leader = 0; pack[1].hit_points = 0; pack[1].mode = "DD";
+            pack[2].id = 3; pack[2].leader = 0;
+            return pack;
+        };
+
+        // 1. Stale dead monster retained in `crowd` must NOT block think or cast.
+        for (int phase = 0; phase < 2; ++phase) {
+            d2d::rules::Rng spawn{ 1 };
+            d2d::rules::Rng rng{ 1 };
+            auto pack = make_pair(spawn);
+            pack[2].hit_points = 0;
+            pack[2].mode = "DT";
+            Crowd crowd;
+            crowd.units.push_back(&pack[0].unit);
+            crowd.units.push_back(&pack[2].unit);
+            if (phase == 0) {
+                monster_update(data, level, pack[0], foes, rng, 40000, 0.04f, crowd, shots, pack);
+                assert(pack[0].skill == kResurrectSkill);
+            } else {
+                pack[0].skill = kResurrectSkill;
+                pack[0].skill_unit = 1;
+                pack[0].seq_done = 0;
+                pack[0].seq_once = false;
+                pack[0].unit.mode_ms = 0;
+                pack[0].mode = "S1";
+                monster_update(data, level, pack[0], foes, rng, 80, 0.04f, crowd, shots, pack);
+                assert(pack[1].alive());
+                assert(pack[0].seq_once);
+            }
+            ++checked;
+        }
+
+        // 2. Monster raised earlier in the same frame (in `pack`, absent from `crowd`) MUST block think and cast.
+        for (int phase = 0; phase < 2; ++phase) {
+            d2d::rules::Rng spawn{ 1 };
+            d2d::rules::Rng rng{ 1 };
+            auto pack = make_pair(spawn);
+            pack[2].mode = "NU";
+            Crowd crowd;
+            crowd.units.push_back(&pack[0].unit);
+            if (phase == 0) {
+                monster_update(data, level, pack[0], foes, rng, 40000, 0.04f, crowd, shots, pack);
+                assert(pack[0].skill != kResurrectSkill);
+            } else {
+                pack[0].skill = kResurrectSkill;
+                pack[0].skill_unit = 1;
+                pack[0].seq_done = 0;
+                pack[0].seq_once = false;
+                pack[0].unit.mode_ms = 0;
+                pack[0].mode = "S1";
+                monster_update(data, level, pack[0], foes, rng, 80, 0.04f, crowd, shots, pack);
+                assert(!pack[1].alive());
+                assert(pack[0].seq_once);
+            }
+            ++checked;
+        }
+
+        // 3. Non-pack live unit (`0x2000` merc) and active `crowd.held` leap landing mark are preserved.
+        {
+            d2d::rules::Rng spawn{ 1 };
+            d2d::rules::Rng rng{ 1 };
+            auto pack = make_pair(spawn);
+            pack[2].hit_points = 0;
+            pack[2].mode = "DD";
+            UnitState merc{ .x = Fine::centre(kCorpseX), .y = Fine::centre(kCorpseY),
+                            .shape = UnitShape::monster(2, true, false, false) };
+            Crowd crowd;
+            crowd.units.push_back(&pack[0].unit);
+            crowd.units.push_back(&merc);
+            auto arm_cast = [&] {
+                pack[0].skill = kResurrectSkill;
+                pack[0].skill_unit = 1;
+                pack[0].seq_done = 0;
+                pack[0].seq_once = false;
+                pack[0].unit.mode_ms = 0;
+                pack[0].mode = "S1";
+            };
+            arm_cast();
+            monster_update(data, level, pack[0], foes, rng, 80, 0.04f, crowd, shots, pack);
+            assert(!pack[1].alive());
+            ++checked;
+
+            crowd.units.pop_back();
+            UnitState leap_mark{ .x = Fine::centre(kCorpseX), .y = Fine::centre(kCorpseY),
+                                 .shape = UnitShape::monster(2, false, false, false) };
+            bool leaping = true;
+            crowd.held.emplace_back(&leap_mark, &leaping);
+            arm_cast();
+            monster_update(data, level, pack[0], foes, rng, 80, 0.04f, crowd, shots, pack);
+            assert(!pack[1].alive());
+            ++checked;
+
+            leaping = false;
+            arm_cast();
+            monster_update(data, level, pack[0], foes, rng, 80, 0.04f, crowd, shots, pack);
+            assert(pack[1].alive());
             ++checked;
         }
     }
