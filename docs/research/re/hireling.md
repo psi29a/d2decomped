@@ -120,7 +120,11 @@ dword, and the expansion flag:
 - `FUN_00663750(name id)` gets the id's act; `FUN_005531c0(0x735)` /
   `(0x737)` is a quest-bit style check (not traced further this batch)
   that picks the class byte from `EDX+0x18` or, when it's set, from
-  `FUN_005382b0() & 0xff` instead.
+  `FUN_005382b0() & 0xff` instead. `tools/emu/hireling_act.py` verifies the
+  wrapper's own flow with both lookups hooked on scripted rows: a first hit
+  answers `[[row]+0xc] - 1` without touching `hireling_by_name`, a miss
+  retries through it with the stack word as key, and with both missing EAX
+  stays at zero. Five planted defects are each caught by one fixed case.
 - With the player's game (`+0x70`) or a resolved act: the row is either
   `d2d_merc_hireling_row(game, name id & 0xffff, 1)` (an exact id — the
   save/join path) or, when the level word is `-1` (`(short)param_5`, no
