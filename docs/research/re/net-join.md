@@ -413,6 +413,48 @@ Read from each function's disassembly, with the callers from
 | `FUN_0052f940` | ECX: a record, EDX: a name. When the probe `FUN_0052f8b0(EDX)` is nonzero, the name is copied as it is to `+0x2a` (`FUN_004135d0`, bound 0x7fffffff). Otherwise the name is copied into a 16-byte buffer, cut to 11 bytes when its length is 13 to 15 (a longer name is copied whole), and the candidates are tried in order: name + `~%d` with EDX itself (the pointer, not a count; the format at `0x6e0754` is `~%d`), then `name~1` to `name~98` (format `%s~%d` at `0x6e074c`). The first candidate the probe accepts (nonzero) is copied to `+0x2a`. `name~99` is not copied: the fatal report (line 0x263) follows it either way. A name of 16 or more bytes is copied past the 16-byte buffer, and the first candidate can run past it too (bugs.md #112) | `FUN_00530930`, `FUN_00530bf0` |
 | `FUN_00530820` | ECX: a table object (mask at `+0x24`, bucket base at `+0x1c`, a list head at `+8`, a node base at `+4`); stack a0 (the key), a2, a3 (`ret 0x10`; a1 is not read). The bucket is `a0 & mask` (`FUN_00530600` is called on it, but both branches use the same index). Its address (`[+0x1c] + bucket * 12`) goes to vtable slot 1 (`[*ECX + 4]`) with a2 and a3, which returns a record's address. The record's link is at the record plus the dword at `+4` (the link's offset in a record); a result of 0 takes the head at `+8` as the link. A link already in a list is taken out first, then it is put in the list at `+8` (the pointers at +0 and +4 of the link), and a0 is stored at the record's first dword (`mov [eax], ecx` at `0x5308ad`). The result is not tested before that store | `FUN_005308c0`, `FUN_005308f0`, `FUN_00530930`, `FUN_00530bf0` |
 
+### `FUN_0052fee0` (`client_current_game`) borrows a client's game, locked
+
+ECX a client id — its three call sites pass one: `FUN_0053f3d0`, the class-1 pump handler described above,
+passes the dword at its argument's start and logs "[ProcessClientMessage] Client %d is not in any game" when
+the answer is 0; `FUN_005389a0`, which keeps a latency average on the pong path, compares the id with the
+records on its game's client list; `FUN_005306e0` logs it as the clientid of a `[JOIN 3]` character received
+from CS. The id goes to `FUN_0052b610` (`qs_client_value`, one pushed word) and its answer is looked up by
+`FUN_0052e860`, which answers with the game record whose lock `+0x18` it entered, or 0 ("The server's game
+list" below). The record comes back in EAX only when its client list carries this id (`FUN_005381c0`,
+`game_has_client_id`: ECX the record, EDX the id) — locked, for its caller to release with `FUN_0052da90`,
+whose caller list includes these three handlers. A membership miss unlocks that record first; a zero lookup
+answer runs no test and no unlock; either failure leaves 0 in EAX.
+
+`tools/emu/client_current_game.py` hooks the four callees with scripted replies and compares the run — call
+order, the key of the lookup, which record and id reach the membership test and the unlock, and EAX — with a
+model written from the disassembly; each planted defect diverges on one fixed case.
+
+Run: `cd tools/emu && .venv/bin/python client_current_game.py --exe ../../../deps/bin/game.exe --mutation-check`
+
+### `FUN_0052da90` (`server_record_unlock`) releases a record's lock
+
+ECX a record; `+0x18` holds its `CRITICAL_SECTION` pointer (the table above).
+A null record reports line 0x1063, and a record whose `+0x18` is null reports
+0x1064 — both through the shared fatal tail (formatter, report, exit(-1), no
+return). A held lock goes to `LeaveCriticalSection` through the import at
+`0x6cc214` and the function returns. Its thirteen callers are listed in that table's row; `client_current_game`
+above names three of them — the pump handlers that release a borrowed game
+with this unlock.
+
+Its twin is `server_game_unlock` (`FUN_0052df40`, frontier-ring.md): the same
+body shape with the record taken from `DAT_00882d34` instead of ECX, and the
+same two fatal lines. This entry is the generic one: it releases whatever
+record its callers hold.
+
+`tools/emu/server_record_unlock.py` watches an event log — the formatter's
+line constant, the report's text and site, exit's code, and the pointer
+`LeaveCriticalSection` receives (its import slot replaced by name) — against a
+model written from the disassembly; each planted defect diverges on one fixed
+case.
+
+Run: `cd tools/emu && .venv/bin/python server_record_unlock.py --exe ../../../deps/bin/game.exe --mutation-check`
+
 ### The server's game list
 
 A host keeps its games in two places. The slot array at `0x882d38`
@@ -571,6 +613,31 @@ case names), so a callee's fatal with the same line is not taken for the functio
   the first record whose id is nonzero (bugs.md 96). The copies use `FUN_004135d0(dest, name, 0x10)`: at most
   15 bytes and a NUL, no padding.
 - Not covered here: `FUN_00537b50` (the area-change fan-out, 442 bytes), `FUN_005389a0` (the ping average) and `FUN_00539da0` (1211 bytes).
+
+### The class byte at record `+8`: `FUN_006657c0`
+
+The lookup the record-creation paragraph above names: `tools/emu/class_row_lookup.py`
+verifies it against game.exe, scripting its globals. Fastcall (type in ECX, slot
+index in EDX), plain `ret`, EAX zero-extended. It reads the dword at
+`[0x96d500 + 4*EDX]` as a row base, adds type − 1, compares that index signed
+against the count at `[0x96d604]` and returns the byte at `[0x96d600] + idx ×
+0xf0 + 0x1e`. A type below 1 aborts on assert id `0xf5`; an index at or past the
+count on id `0xf8`, through `assert_caller_address` (argument pushed, function
+ignores it), the report to `0x408a60` with the string at `0x6cc837` and exit −1.
+
+The three globals are zero until `d2d_chartemplate_txt_load` runs: it loads
+chartemplate.txt into records of 0xf0 (`[0x96d600]`, count `[0x96d604]`) and then
+`FUN_00664b10` walks the rows, storing each new key byte's running row count as
+the row base for that key. The caller is `d2d_client_create` alone (XrefsTo): at
+`0x539abe` it passes the class argument byte (record `+0xc`) as type and the game
+info byte `[game + 0x1d28] + 0xc`, via `FUN_0053fea0`, as the slot, and stores AL
+at record `+8`.
+
+The oracle scripts the globals with a fake row-base table, count and data block,
+so both abort paths run under hooks on `assert_caller_address`, the report and the
+exit call, each observed as an event. 50 cases pass; `--mutation-check` plants
+four defects (bound check ignored, type minus one forgotten, stride 8 instead of
+0xf0, class byte at the row start) and catches each.
 
 ## Compression (S->C only)
 

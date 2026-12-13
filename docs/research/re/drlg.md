@@ -1464,6 +1464,10 @@ parity claim is made.
   entry with zero at `+8` returns null; otherwise the record at entry `+0x10`
   is returned. `FUN_00463ee0` and `FUN_0045b1e0` read its rectangle origin
   `+4/+8`, extents `+0xc/+0x10`, and drawing offset `+0x14/+0x18`.
+  `tools/emu/room_unit_type_record.py` verifies the search on synthetic rooms
+  — a match on a later node, rejection by the zero flag, an empty list, the
+  null key pointer and a key word whose high bytes differ — with five planted
+  defects, each caught by at least one fixed case.
 - `FUN_006196e0(room1, &count)` returns the third tile array, at
   `[[room1+8]+0x10]`, and writes its count from `[[room1+8]+0x14]`. Its caller
   `FUN_004dd7c0` iterates the result in `0x30`-byte strides.
@@ -1522,6 +1526,10 @@ hooked to check wrapper forwarding; no d2d parity claim is made.
   `1..count-1` produce `id & 0xffffff00`. A valid id returns
   `((id * 0x220) & 0xffffff00) | row_byte`: the original `MOV AL` leaves the
   upper 24 bits of the scaled id intact. The callers consume only `AL`.
+  `tools/emu/lvlprest_animate.py` runs the stock getter on synthetic rows with
+  one extra row past the count, so an off-by-one bound or a dropped signed
+  check claims a byte where the real code returns `AL = 0`; its five planted
+  defects are each caught by one fixed case.
 
 A combined 63-case original-code check under `tools/emu` exercised these eight
 functions and the two environment accessors in lighting.md "Environment

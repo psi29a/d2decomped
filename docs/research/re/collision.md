@@ -4233,6 +4233,26 @@ Re-check: `python3 tools/ghidra/fn.py 004dc270 004dc2b0 0055b780 0055b790`;
 disassemble `0055b790`..`0055b7d8` (the callback address is the immediate
 at `0055b79e`).
 
+### `FUN_004dc270` (`player_list_head_new`) allocates and zeroes a client list head
+
+Verified from the disassembly of `004dc270..004dc2aa`: the batch-25 bullet
+above holds, with its calls confirmed in order — `FUN_0040b380(4, 0x6db9a4,
+0x25, 0)` (the allocator's own `RET 0x8` takes the line and the extra), a null
+answer reports line `0x27` through `d2d_assert_caller_address` plus
+`FUN_00408a60(&DAT_006cc837, ...)` and exits with -1, and the fresh head is
+stored 0 and returned in EAX. The sibling free (`FUN_004dc2b0`) remains
+unverified.
+
+`tools/emu/player_list_head_new.py` hooks the allocator, the report and the
+exit and scripts the answer: a good one returns a pointer into the STUB region
+pre-filled with a sentinel (so a skipped zero shows up in the head's first
+dword), a null one walks the fatal tail. Observations are the allocation's size,
+file string, line and extra, the report's line and text, exit's code, then EAX
+and the stored dword; two fixed cases walk both answers and five planted defects
+diverge on one fixed case each.
+
+Run: `cd tools/emu && .venv/bin/python player_list_head_new.py --exe ../../../deps/bin/game.exe --mutation-check`
+
 ### Four state-table callbacks: `FUN_004d8960`, `FUN_004d9090`, `FUN_004d9360` and a tier helper `FUN_004d8a30` (batch 25)
 
 The first three are entries of the state set-callback table at `0x72a690`
@@ -4874,6 +4894,15 @@ right before it). Callers: set `0056d89b`, `0056d8bb`, `0056d90d`; get
 absence of a unit-type test means a non-monster unit would have its
 `unit+0x14 + 0x40` written; the callers were not checked for that.
 
+`tools/emu/necro_pet_id_set.py` verifies the setter on synthetic units and
+data blocks: a null unit is recorded asserting line `0xa32` with the empty
+string at `DAT_006cc837`, then exiting with `-1`; a valid call stores EDX at
+`+0x40` while EAX comes back pointing at the block `unit+0x14` names. Its
+mutation check plants five defects (a store at `+0x44`, a 16-bit-truncated
+value, the pointer read from `unit+0x18`, the unit returned instead of the
+data block, and the getter's line number) and requires divergence on at least
+one fixed case.
+
 d2d: a `git grep` for the necro-pet and sparkly names in `components/` and
 `apps/` finds nothing. No disagreement found.
 
@@ -5151,7 +5180,8 @@ and `0x21f` call `FUN_0058ec00(unit, 3 or 1, +0x4c)`; class `0x138` writes the b
 `0x4000000` and bit `2` sets `0x20000` again.
 
 d2d: no port (it keeps no inactive-monster list). Not traced: the `FUN_005a0180` mask meanings (decompile names are
-leads), the AI command id `10` meaning, `FUN_00544f20`'s effect, and the `FUN_005424f0` caller context.
+leads), the AI command id `10` meaning, and the `FUN_005424f0` caller context. Traced since: `FUN_00544f20`'s effect
+is quests-act3.md's carrier-release gate (verified by `tools/emu/quest_bound_carrier_release.py`).
 
 Re-check: `python3 tools/ghidra/fn.py 005421a0 00541fe0 00541e20`; disassemble `005422e5`..`0054231c` for the call order.
 
@@ -5186,3 +5216,29 @@ select the signs of fixed five-cell x and y offsets. This
 is not a random coordinate selection. The created unit type and final two
 spawn arguments are fixed at 0 and 1. The row field at `+2` and the table's
 gameplay role are not identified here.
+
+### The collision-grid cell stamp used by missiles and surfacing: `FUN_0064cb90` (batch 31)
+
+`tools/emu/room_collision_grid_word_or.py` verifies this function against
+game.exe with both lookups hooked. It takes four stack dwords (`RET 0x10`):
+the room record a0, x in a1, y in a2 and a flag word in a3 (only its low
+word reaches memory). `FUN_00463740(room, x, y)` picks the cell record for
+that point; `room_collision_grid_get` (`FUN_0061a010`) returns the grid at
+the cell's `+0x20`. From the grid fields at `+0`, `+4` and `+8` the index is
+`(y - [g+4]) * [g+8] - [g+0] + x` in 32-bit wrap, and a3's low word is ORed
+into that 16-bit cell of the array at `[g+0x20]`. No bounds check runs: a
+bad index writes wherever it lands. A null from any lookup stops the
+function; so does a null base at `[g+0x20]`, and `FUN_00463740`'s own guard
+returns 0 for a null room record, which takes the same stopping path.
+
+Callers (XrefsTo): `d2d_missile_do_stamp_then_strike` (`005ae504`, OR of
+0x40 on the missile's subtile) and two sites in `FUN_004afce0` on surfacing
+(`004afe9e` ORs 0x1000, `004aff07` ORs 0x100), both reading x/y from the
+unit type as collision.md documents for that function. The clear twin at
+`0064cbe0` (NOT then AND) is out of scope for this oracle; the sibling
+bit-setters `FUN_0064d060`..`FUN_0064de30` are described in
+unnamed-frontier.md.
+
+Re-check: `python3 tools/ghidra/fn.py 0064cb90`; disassemble
+`0064cb90`..`0064cbd7`; oracle with
+`cd tools/emu && .venv/bin/python room_collision_grid_word_or.py --exe <game.exe> --mutation-check`.

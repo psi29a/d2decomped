@@ -134,6 +134,7 @@ digit in a string is a colour change.
 | `FUN_00505200` | `composite_layers` | Stack composite: its byte `+5` (fatal when null, line 0xd61). No caller (stubs.md) | not compared |
 | `FUN_00505230` | `composite_frames` | Stack composite: its `+0xc` (fatal when null, line 0xd6b). Only caller `FUN_00449050` | not compared |
 | `FUN_00505260` | `composite_set_frame` | Frame `+8` = the value (negative as 0) when under frames × 256. Only caller `FUN_00438ad0` | not compared |
+| `FUN_005052b0` | `composite_set_14` | Two stack words (`ret 8`): the composite (fatal when null, line 0xd81), and a dword stored at its `+0x14`. Callers `FUN_004380f0`, `FUN_00438560`, `FUN_00439210`, `FUN_0043dc50` and `FUN_00447bb0`, which comcallback.md reads as writing the chat list's figure slots 0x3c apart | no counterpart: d2d has no Battle.net chat screen |
 | `FUN_005052f0` | `composite_set_18` | `+0x18` = the value (asserts the composite). Only caller `FUN_004380f0` | not compared |
 | `FUN_00505330` | `composite_flags` | Stack composite: its `+0` (fatal when null, line 0xd95). Callers `FUN_00447560`, `FUN_004477a0`, `FUN_00448050`, `FUN_00448c70` (comcallback.md) | no counterpart: d2d has no Battle.net chat screen |
 | `FUN_00505360` | `composite_set_0` | `+0` = the value (asserts). Only caller `FUN_004380f0` | not compared |
@@ -187,6 +188,7 @@ music").
 | `FUN_00515300` | `buffer_zero` | Locks the whole buffer, zeroes it, unlocks; 1, or 0 when the lock fails. Only caller `FUN_00516250` | no counterpart (as `sample_stream_fill`) |
 | `FUN_005155d0` | `sample_load_wav` | Fastcall (sample, WAV bytes, size): parses it (`wav_header_parse`); data longer than the loop start becomes the sample's (`+0x14`, `+0x18`) and the first buffer fill; `+0x30` the end for a one-shot shorter than the buffer, else -1; 1. Callers `FUN_004e01b0`, `ui_sound_play` | no counterpart (as `sample_stream_fill`) |
 | `FUN_005156a0` | `sample_play` | Fastcall: `Play(0, 0, looping)` (`+0x30`), `+0x1c` = 1; 1, or 0 on failure | no counterpart (as `sample_stream_fill`) |
+| `FUN_00515710` | `sample_key_get` | ECX the key struct (`sample_key`, structs.tsv): a null pointer or a zero first word asserts line 0x2a5 then exits -1; otherwise it returns `[ECX+0x1c]`, the sample's key. Callers `FUN_004df890`, `FUN_004df9e6` (`sample_slot_lowest`), `d2d_sample_slot_pick`, `d2d_ui_sound_play`, `FUN_00514fb0`, `FUN_00515020` | no counterpart: a `git grep` for the sample-key names finds nothing in d2d |
 | `FUN_00515950` | `sample_set_position` | With a 3D buffer (`+0x34` bit 2), its position (`+0x4c`) = x, y, z. Only caller `FUN_004dfc20` | no counterpart (as `sample_stream_fill`) |
 | `FUN_005159b0` | `stream_samples_left` | Under the lock: the open stream's info (`sfile_handle_info`) shifted right 2, else 0. Only caller `FUN_004df800` | no counterpart (as `sample_stream_fill`) |
 | `FUN_00515a30` | `sample_set_loop` | `+0x40` = the value. Only caller `FUN_004e01b0` | no counterpart (as `sample_stream_fill`) |

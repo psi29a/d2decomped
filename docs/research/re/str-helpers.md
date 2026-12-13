@@ -2,8 +2,9 @@
 
 `game.exe` 1.14d (SHA-256
 `631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf`), read from
-the disassembly of `0x413510..0x41354d`, `0x413ac0..0x413b2a` and
-`0x413b30..0x413b7d` with the Ghidra `Disasm` script, 2026-12-04.  Three
+the disassembly of `0x413510..0x41354d`, `0x413ac0..0x413b2a`,
+`0x413b30..0x413b7d` (Ghidra `Disasm`, 2026-12-04) and
+`0x414370..0x41449e` (2026-12-13).  Three
 nearby helpers of the runtime string set share one shape: a
 `PUSH EBP` frame, a null test on the first stack argument (`MOV ECX,[EBP+8]` /
 `NEG` / `SBB ECX,ECX` / `JNZ`), and on the null side `PUSH 0x57` /
@@ -18,6 +19,7 @@ cd tools/emu
 .venv/bin/python str_find_char_pick.py --exe /path/to/game.exe --mutation-check
 .venv/bin/python str_to_int_signed.py --exe /path/to/game.exe --mutation-check
 .venv/bin/python str_to_int.py --exe /path/to/game.exe --mutation-check
+.venv/bin/python str_to_int64.py --exe /path/to/game.exe --mutation-check
 ```
 
 d2d has no counterpart of the rows below (they reimplement C library
@@ -28,6 +30,7 @@ behaviour).
 | `FUN_00413510` | `str_find_char_pick` | stdcall, three stack arguments (string `S`, byte `c`, selector `last`), `ret 0xc`: a null `S` calls `FUN_0041c340(0x57)` and returns 0; else `last` nonzero calls `FUN_004134d0(S, c)` and `last` zero calls `str_find_char(S, c)` — `c` is pushed first and `S` second, so the callee reads `S` at its first stack word and `c` at its second — and the callee's EAX is the result. The selector is compared with 0 and passed to neither callee. XrefsTo: 0 (2026-12-04) | no counterpart |
 | `FUN_00413ac0` | `str_to_int_signed` | stdcall, one stack argument (string `S`), `ret 0x4`: a null `S` calls `FUN_0041c340(0x57)` and returns 0; else `ESI` is set when `byte [S]` equals `0x2d` and `EDX` skips that byte, then the run of ASCII digits from there (`MOVSX` of the byte minus `0x30`, unsigned below `0xa`) is accumulated as `value * 10 + digit` modulo 2^32 and negated when the `-` was there. A first character that is not a digit gives 0; a second character that is not a digit leaves the first digit's value. XrefsTo: 2 — `FUN_004144c0` and `FUN_004146f0` (2026-12-04) | no counterpart |
 | `FUN_00413b30` | `str_to_int` | stdcall, one stack argument (string `S`), `ret 0x4`: a null `S` calls `FUN_0041c340(0x57)` and returns 0; else the run of ASCII digits at the start of `S` (`MOVSX` of the byte minus `0x30`, unsigned below `0xa`) accumulates as `value * 10 + digit` modulo 2^32. It is the twin of `str_to_int_signed` without that function's `0x2d` test and `NEG EAX`, so a leading `-` is an ordinary non-digit and the result stays unsigned. A first character that is not a digit gives 0; a second character that is not a digit leaves the first digit's value. XrefsTo: 0 (2026-12-04) | no counterpart |
+| `FUN_00414370` | `str_to_int64` | stdcall, one stack argument (string `S`), `ret 0x4`: a null `S` calls `FUN_0041c340(0x57)` and returns 0 in `EDX:EAX`; else `ESI` is set when `byte [S]` equals `0x2d` and that flag is stored over the argument word at `[EBP + 0x8]`, `EDI` skipping the byte, then the run of ASCII digits from there (`MOVSX` of the byte minus `0x30`, unsigned below `0xa`) accumulates as `value * 10 + digit` in the 32-bit `ESI`. Once `ESI` reaches `0x19999999` the partial is folded into the 64-bit `EBX:[EBP-4]` as `accumulator * 10**count + partial`, `count` being the digits since the last fold; `10**count` comes from the x87 squaring loop at `0x4143ff`, `FADD 0.5` and the truncation of `FUN_00683006`, then the product goes through `FUN_00684c60`, and a `count` of 19 or more gives the integer indefinite `0x8000000000000000`. At the end a non-zero accumulator takes one more fold whose power of ten comes from `FUN_00414260` (`int_pow_cdecl`) instead of that x87 loop, and a zero accumulator leaves `ESI` as the result; the pair is negated in `EDX:EAX` when the `-` was there. A first character that is not a digit gives 0; a second character that is not a digit leaves the first digit's value. XrefsTo: 0 (2026-12-13). Run: `cd tools/emu && .venv/bin/python str_to_int64.py --exe /path/to/game.exe --mutation-check` | no counterpart |
 | `FUN_0043cc00` | `str_find_char_reg_pick` | One stack argument (the selector at `[EBP + 0x8]`), read before the two pushes, `ret 0x4` (the callee cleaning it): selector 0 calls `str_find_char` (`FUN_00413490`) and any other value calls `FUN_004134d0` — `PUSH EDX` then `PUSH ECX` hand the incoming registers over, so the callee reads `ECX`'s value at its first stack word and `EDX`'s at its second, the pair `str_find_char_pick` builds from its own arguments. Both scanners pop those two words (`RET 0x8`) and the function gives their `EAX`. The selector reaches neither callee. XrefsTo: 0 (2026-12-05). Run: `cd tools/emu && .venv/bin/python str_find_char_reg_pick.py --exe /path/to/game.exe --mutation-check` | no counterpart |
 
 ## The disassembly of `FUN_00413510`
@@ -148,4 +151,136 @@ behaviour).
 00413b77  JC 0x00413b65
 00413b79  POP EBP
 00413b7a  RET 0x4
+```
+
+## The disassembly of `FUN_00414370`
+
+125 instructions, `0x414370..0x41449e`.
+
+```text
+00414370  PUSH EBP
+00414371  MOV EBP,ESP
+00414373  SUB ESP,0x8
+00414376  PUSH EBX
+00414377  PUSH EDI
+00414378  MOV EDI,dword ptr [EBP + 0x8]
+0041437b  MOV EAX,EDI
+0041437d  NEG EAX
+0041437f  SBB EAX,EAX
+00414381  XOR EBX,EBX
+00414383  CMP EAX,EBX
+00414385  JNZ 0x0041439a
+00414387  PUSH 0x57
+00414389  CALL 0x0041c340
+0041438e  POP EDI
+0041438f  XOR EAX,EAX
+00414391  XOR EDX,EDX
+00414393  POP EBX
+00414394  MOV ESP,EBP
+00414396  POP EBP
+00414397  RET 0x4
+0041439a  XOR EAX,EAX
+0041439c  CMP byte ptr [EDI],0x2d
+0041439f  SETZ AL
+004143a2  CMP EAX,EBX
+004143a4  MOV dword ptr [EBP + 0x8],EAX
+004143a7  JZ 0x004143ac
+004143a9  ADD EDI,0x1
+004143ac  PUSH ESI
+004143ad  MOVSX ESI,byte ptr [EDI]
+004143b0  SUB ESI,0x30
+004143b3  CMP ESI,0xa
+004143b6  MOV dword ptr [EBP + -0x4],EBX ; MOV
+004143b9  MOV EDX,EDI
+004143bb  JNC 0x00414481
+004143c1  MOVSX EAX,byte ptr [EDI + 0x1] ; MOVSX
+004143c5  ADD EDI,0x1
+004143c8  SUB EAX,0x30
+004143cb  CMP EAX,0xa
+004143ce  JNC 0x00414487
+004143d4  FLD double ptr [0x006cd040]
+004143da  FLD1
+004143dc  FLD double ptr [0x006cef10]
+004143e2  LEA ECX,[ESI + ESI*0x4]
+004143e5  LEA ESI,[EAX + ECX*0x2]
+004143e8  ADD EDI,0x1
+004143eb  CMP ESI,0x19999999
+004143f1  JC 0x0041443b
+004143f3  MOV ECX,EDI
+004143f5  FLD ST2
+004143f7  SUB ECX,EDX
+004143f9  MOV EAX,ECX
+004143fb  JNS 0x004143ff
+004143fd  NEG EAX
+004143ff  FLD ST2
+00414401  TEST AL,0x1
+00414403  JZ 0x00414407
+00414405  FMUL ST1
+00414407  SHR EAX,0x1
+00414409  JZ 0x00414411
+0041440b  FLD ST1
+0041440d  FMULP ST2
+0041440f  JMP 0x00414401
+00414411  TEST ECX,ECX
+00414413  FSTP ST1
+00414415  JGE 0x00414419
+00414417  FDIVR ST0,ST2
+00414419  FADD ST0,ST1
+0041441b  CALL 0x00683006
+00414420  MOV ECX,dword ptr [EBP + -0x4] ; MOV
+00414423  PUSH ECX
+00414424  PUSH EBX
+00414425  PUSH EDX
+00414426  PUSH EAX
+00414427  CALL 0x00684c60
+0041442c  XOR ECX,ECX
+0041442e  ADD EAX,ESI
+00414430  ADC EDX,ECX
+00414432  MOV dword ptr [EBP + -0x4],EDX ; MOV
+00414435  MOV EBX,EAX
+00414437  XOR ESI,ESI
+00414439  MOV EDX,EDI
+0041443b  MOVSX EAX,byte ptr [EDI]
+0041443e  SUB EAX,0x30
+00414441  CMP EAX,0xa
+00414444  JC 0x004143e2
+00414446  MOV EAX,EBX
+00414448  FSTP ST1
+0041444a  OR EAX,dword ptr [EBP + -0x4]
+0041444d  FSTP ST0
+0041444f  JZ 0x00414485
+00414451  SUB EDI,EDX
+00414453  PUSH EDI
+00414454  SUB ESP,0x8
+00414457  FSTP double ptr [ESP]
+0041445a  CALL 0x00414260
+0041445f  FADD double ptr [0x006cef10]
+00414465  ADD ESP,0xc
+00414468  CALL 0x00683006
+0041446d  MOV ECX,dword ptr [EBP + -0x4] ; MOV
+00414470  PUSH ECX
+00414471  PUSH EBX
+00414472  PUSH EDX
+00414473  PUSH EAX
+00414474  CALL 0x00684c60
+00414479  XOR ECX,ECX
+0041447b  ADD EAX,ESI
+0041447d  ADC EDX,ECX
+0041447f  JMP 0x0041448b
+00414481  XOR ESI,ESI
+00414483  JMP 0x00414487
+00414485  FSTP ST0
+00414487  MOV EAX,ESI
+00414489  XOR EDX,EDX
+0041448b  CMP dword ptr [EBP + 0x8],0x0
+0041448f  POP ESI
+00414490  JZ 0x00414499
+00414492  NEG EAX
+00414494  ADC EDX,0x0
+00414497  NEG EDX
+00414499  POP EDI
+0041449a  POP EBX
+0041449b  MOV ESP,EBP
+0041449d  POP EBP
+0041449e  RET 0x4
 ```

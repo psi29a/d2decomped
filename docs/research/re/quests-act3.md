@@ -223,6 +223,23 @@ d2d: `rules::GoldenBirdQuest`; the carrier is the first boss the World sees
 on an act 3 level; its items' event 4 is `World::item_event` (pickup, corpse
 taken, death, a save's corpse; not a gift). `tests/quests_d2d.py` plays it.
 
+### The carrier-release gate — `FUN_00544f20` (`quest_bound_carrier_release`)
+
+Verified from the disassembly of `0x544f20..0x544f5d`: EDX a unit, ECX a game
+pointer the body leaves unread. Null at `[unit+0x74]` returns at once; otherwise the room step
+`FUN_00620bb0(unit)` feeds `FUN_0061a1b0`, whose answer goes to `FUN_006427f0`,
+and its return's low byte must be 2 (the act index, Act 3). The record through
+the pointer at unit +0x74 must then carry the word `+0xe0` = 0x14 and the byte
+`+0xa` = 1 for the tail jump into `FUN_005bacf0` (above) with ECX the record
+and EDX the unit. The one caller is `FUN_005a0180`'s mask-1 leg of
+`FUN_005421a0`'s type flags (collision.md batch 28).
+
+`tools/emu/quest_bound_carrier_release.py` hooks the three chained callees with
+scripted answers and the jump target records what it receives; five planted
+defects diverge on one fixed case each.
+
+Run: `cd tools/emu && .venv/bin/python quest_bound_carrier_release.py --exe ../../../deps/bin/game.exe --mutation-check`
+
 ## Khalim's Will (a3q2.cpp)
 
 Cain's (245) all; state 1 entering the Great Marsh (77), 2 Cain told (543:

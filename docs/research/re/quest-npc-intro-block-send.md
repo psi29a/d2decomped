@@ -54,3 +54,30 @@ different from the mode; random tails fill the rest. Mutants:
 | `id_from_second` | the switch reads the second entry's id | cases with differing entries |
 
 Each mutant is caught at the default count and at `--count 1`.
+## The constructor (FUN_0058fa20)
+
+A thiscall on the record in ECX with a plain `ret` and no frame of its own;
+`XrefsTo 0x58fa20` on 2026-12-13 lists one DATA reference, `0073188c -> 0058fa20`
+outside any function, and no call. It clears the 0x3c bytes at +0xa0 through
+`memset` (0x681ef0, the caller pops), stores `quest_npc_intro_block_send` at the
+sub-object's offset 0, and fills the record's slots below. EAX leaves as the
+clear callee leaves it.
+
+| Offset | Value      | Slot                                                        |
+|--------|------------|-------------------------------------------------------------|
+| +0xa0  | `0x58f8f0` | the sub-object's first word                                  |
+| +0xcc  | `0x58f870` | the mode handler: `[edx+0x14]` and `[edx+0x18]` through a 8-entry jump table |
+| +0xdc  | `0x7361f8` | four record-id pairs (94/b, 93/2d, 9a/24, 96/18), then zeros |
+| +0xa   | 1          | a flag byte                                                    |
+| +0xb   | 0          | a flag byte                                                    |
+| +0xc   | 0          | a flag byte                                                    |
+| +0x18  | 0          | a dword                                                        |
+| +0xe0  | `0x2a`     | the kind                                                       |
+| +0xe8  | `0x58f9b0` | `quest_record_byte_clear`, `ret 0xc`                           |
+| +0xec  | `0x58f9c0` | `quest_intro_bit_gate`, `ret 0xc`                              |
+
+`tools/emu/quest_intro_record_construct.py` pre-fills the record with a known image,
+runs the constructor and compares the clear's three arguments, the answer and the
+whole 0x100-byte image, so a write the disassembly does not show reads as a
+difference in a byte the constructor leaves alone. Fifteen mutants are caught at the
+default count and at `--count 1`.

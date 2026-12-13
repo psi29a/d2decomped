@@ -58,6 +58,21 @@ including an out-of-range and a negative value (42 getter calls). The
 invalid-index path is read from the instructions, not run by this oracle.
 The corresponding d2d bounds are `rules::falloff_range` in `sound_mix.hpp`.
 
+### Row and field getters (`FUN_00481860`, `FUN_00481890`)
+
+`d2d_sound_row` (0x481860) returns the record pointer
+`DAT_007bc9a0 + id * 0x8e`, or 0 when `id < 0`, `id >= DAT_007bc9a4` or the
+table is absent. Its sibling `FUN_00481890` runs the same bounds checks and
+returns the dword at record +0x60 — the group's first row from the loader
+fields above. Its out-of-range path zeroes ECX and reads absolute address
+0x60, so an invalid index or absent table leads to a null dereference rather
+than a 0 result; only the pointer getter returns 0 for those cases.
+`tools/emu/sound_group_first_row.py` maps the low page and plants a sentinel
+dword at 0x60 so that read runs on synthetic rows in both branches, including
+negative indices through the signed jump. The port keeps each group's first
+row at record +0x60 as the loader sets it (`gamedata_load.cpp`), so this
+getter's valid-index value matches a field the port already stores.
+
 ### Group reference counts (`FUN_004822b0`, `FUN_00482370`)
 
 `FUN_004822b0` takes the sound id in ECX and an adjustment in EDX. For a

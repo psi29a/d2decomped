@@ -224,6 +224,27 @@ camp's rooms are 8×8 splits row by row, the level's list newest first
 (town-start.md "The camp populating"), and closeness stands in for the
 border flags.
 
+### MonStats2 `+0x15` accessor — FUN_006647c0 (`monster_layer_choice_count`)
+
+Verified from the disassembly of `0x6647c0..0x6647f8`: two stack words, `RET 8`
+— a type entry whose first dword must be 1 (the callers pass their region
+entry; both check that tag themselves before the loop), then a layer index.
+An index at or past 16 skips the body, and a bad entry or tag gives 0; below
+the bound the class goes to `FUN_00451fe0` (collision.md's MonStats2 row
+lookup) and the byte at that row's `+0x15 + idx` returns — one of MonStats2's
+HDv..S8v list lengths named above; a missing row gives 0. Callers: the look
+roll `FUN_005739d0` (above) and the S→C monster-info builder `FUN_0053e2e0`
+(net-packets.md), each looping over the sixteen layers.
+
+`tools/emu/monster_layer_choice_count.py` hooks the lookup with a scripted row
+pointer, fills a STUB-region block whose bytes the function reads for real, and
+compares the call log plus EAX against a model that indexes the same bytes by
+offset; five planted defects (a dropped tag check, a dropped index bound, the
+wrong class field, a one-byte-off base, a found row yielding 0) diverge on one
+fixed case each.
+
+Run: `cd tools/emu && .venv/bin/python monster_layer_choice_count.py --exe ../../../deps/bin/game.exe --mutation-check`
+
 ## Room population — FUN_0054ec90
 
 Per area of the room's list (FUN_0061ad50: id +0x28 set, +0x20 clear, rect
