@@ -525,7 +525,10 @@ auto Fight::pets_turn(std::uint32_t now_ms, float elapsed, const Crowd& crowd, b
             if (!monster.alive() || pet.where != level) continue;
             unit.turns_on = true;                                        // a monster unit's turn, a step a frame (turn_frame)
             if (!unit.walking) turn_frame(unit);
-            pet_breath(pet, now_ms);
+            const auto& ai_name = game_data->monsters.types[std::size_t(monster.type)].ai_name;
+            const bool traced = d2d::rules::traced_pet_ai(ai_name);
+            const bool revived = !traced && ai_name != "NecroPet";       // a revived monster: its own think runs its modes (monster_update)
+            if (!revived) pet_breath(pet, now_ms);                         // a revived one's breath is its update's (breathe), below
             pet_skill_damage(pet);                                          // its swings at the owner's level now
             for (const auto& buff : pet.buffs)                              // a Shadow's Blade Shield, as the player's
                 if (const auto* skill = game_data->skills.get(buff.skill); skill && skill->srvdofunc == ServerDoFunction::kBladeShield && now_ms >= pet.blade_next) {
@@ -541,11 +544,9 @@ auto Fight::pets_turn(std::uint32_t now_ms, float elapsed, const Crowd& crowd, b
             }
             if (monster.mode == "KB") { if (d2d::game::knock_slide(monster, now_ms)) continue; set_mode(*game_data, monster, "GH", now_ms); }   // knocked back, then its get-hit
             // An Inferno Sentry's breath holds its skill's mode (FUN_005cc240 / do 95), and a monster thinks only once
-            // its mode ends: no shot is spent before the breath is over.
-            if (monster.breath >= 0) continue;
-            const auto& ai_name = game_data->monsters.types[std::size_t(monster.type)].ai_name;
-            const bool traced = d2d::rules::traced_pet_ai(ai_name);
-            const bool revived = !traced && ai_name != "NecroPet";       // a revived monster: its own think runs its modes (monster_update)
+            // its mode ends: no shot is spent before the breath is over. A revived monster's goes on in its update
+            // (monster_update's breathe), which holds its think and owner step the same way (due, below).
+            if (monster.breath >= 0 && !revived) continue;
             if (pet.aura >= 0) pet_aura(pet, now_ms);
             if (pet.idle) continue;                            // Decoy stands where it was cast
             if (pet.seq && (monster.mode == "GH" || monster.mode == "KB" || monster.mode == "DT")) pet.seq = nullptr;   // struck: the sequence is cut
@@ -631,7 +632,8 @@ auto Fight::pets_turn(std::uint32_t now_ms, float elapsed, const Crowd& crowd, b
                 pet.homing = false;
                 // The step is its think's first (FUN_005b1740 -> FUN_005b10e0): it runs when a think is due.
                 const bool due = monster.think_pending() && now_ms >= monster.next_act && !monster.uninterruptable() && now_ms >= monster.frozen_until
-                                 && now_ms >= monster.stunned_until;   // stunned, FUN_005b10e0 stands it 3 first (monster_update)
+                                 && now_ms >= monster.stunned_until    // stunned, FUN_005b10e0 stands it 3 first (monster_update)
+                                 && monster.breath < 0;                 // a breath holds its mode: no think till it ends (breathe)
                 bool backed = false;
                 if (due && !monster.leader_lost && kind.can_walk && !dead() && gap <= 1) {   // FUN_005defe0: 0x13 off on each axis, away
                     const int away_x = own_x < owner_x ? -1 : owner_x < own_x ? 1 : 0, away_y = own_y < owner_y ? -1 : owner_y < own_y ? 1 : 0;

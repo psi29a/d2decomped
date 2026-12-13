@@ -630,7 +630,8 @@ auto Fight::summon_one(const d2d::rules::Skill& skill, int type, int lvl, const 
 // Param2 + level - 1, 1..255 (its animation that many frames, FUN_00621780); while the frame is before the
 // end and state 0xc holds it runs again calc3 frames on (at least 1), else the mode ends (FUN_005cc3b0).
 // ponytail: a monster's breath flames before it checks the end, its mode held till the end + InfernoLen
-// (rules::breath_step, monster_update's breathe); the Inferno Sentry's here still checks first.
+// (rules::breath_step, monster_update's breathe, a revived monster's too); the Inferno Sentry's here still checks
+// first.
 auto Fight::pet_breath(Pet& pet, std::uint32_t now_ms) -> void {
         auto& monster = pet.monster;
         if (monster.breath < 0) return;
