@@ -4233,6 +4233,26 @@ Re-check: `python3 tools/ghidra/fn.py 004dc270 004dc2b0 0055b780 0055b790`;
 disassemble `0055b790`..`0055b7d8` (the callback address is the immediate
 at `0055b79e`).
 
+### `FUN_004dc270` (`player_list_head_new`) allocates and zeroes a client list head
+
+Verified from the disassembly of `004dc270..004dc2aa`: the batch-25 bullet
+above holds, with its calls confirmed in order — `FUN_0040b380(4, 0x6db9a4,
+0x25, 0)` (the allocator's own `RET 0x8` takes the line and the extra), a null
+answer reports line `0x27` through `d2d_assert_caller_address` plus
+`FUN_00408a60(&DAT_006cc837, ...)` and exits with -1, and the fresh head is
+stored 0 and returned in EAX. The sibling free (`FUN_004dc2b0`) remains
+unverified.
+
+`tools/emu/player_list_head_new.py` hooks the allocator, the report and the
+exit and scripts the answer: a good one returns a pointer into the STUB region
+pre-filled with a sentinel (so a skipped zero shows up in the head's first
+dword), a null one walks the fatal tail. Observations are the allocation's size,
+file string, line and extra, the report's line and text, exit's code, then EAX
+and the stored dword; two fixed cases walk both answers and five planted defects
+diverge on one fixed case each.
+
+Run: `cd tools/emu && .venv/bin/python player_list_head_new.py --exe ../../../deps/bin/game.exe --mutation-check`
+
 ### Four state-table callbacks: `FUN_004d8960`, `FUN_004d9090`, `FUN_004d9360` and a tier helper `FUN_004d8a30` (batch 25)
 
 The first three are entries of the state set-callback table at `0x72a690`
