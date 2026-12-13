@@ -727,3 +727,25 @@ party (deviations.md 7). Not ported: the 0x75 / 0x8d / 0x7f packets
 themselves (the View carries what they say), the state-7 gates, and the
 walk's order (game.exe's player hash, here join order), which orders only
 the lines.
+
+### The one-way hostile stamp itself: `FUN_005a60e0` (batch 31)
+
+`tools/emu/party_add_and_set_hostile.py` verifies this function against
+game.exe with both internals hooked as recorders. It takes the self unit in
+ECX, the other unit in EDX and one stack pointer X; `ret 4`, no return value.
+It adds the pair with `FUN_0055b140` (the registers preserved, X on the
+stack), then stamps the hostile bit: `FUN_0055b260` with the same registers
+and the stack words X, 8 (mask), 1 (on). The roster paragraph above already
+describes it as the one-way setter; this is its body.
+
+The stock guard aborts when the other unit is null or its first dword is
+nonzero (assert id 0x24, message at `0x6cc837`, exit with -1). The oracle
+runs those two paths under hooks on the error/exit calls, observing each
+abort as an event instead of letting it end the run. Callers (XrefsTo):
+`d2d_party_hostile_check` twice per unit pair at `0x5a5de0` and `0x5a5dea`,
+with the operands swapped between the two calls, and `FUN_005a5d50` twice
+likewise.
+
+Re-check: `python3 tools/ghidra/fn.py 005a60e0`; disassemble `005a60e0`..
+`005a612a`; oracle with
+`cd tools/emu && .venv/bin/python party_add_and_set_hostile.py --exe <game.exe> --mutation-check`.
