@@ -26,6 +26,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <format>
+#include <memory>
 #include <optional>
 #include <span>
 #include <string>
@@ -321,7 +322,20 @@ auto Fight::merc_turn(std::uint32_t now_ms, float /* elapsed: a turn is a frame 
         if (actor->merc_buff.skill >= 0 && now_ms >= actor->merc_buff.until) actor->merc_buff = {};
         if (actor->merc_cry.skill >= 0 && now_ms >= actor->merc_cry.until) { actor->merc_cry = {}; actor->merc->hit_points = std::min(actor->merc->hit_points, merc_max_life()); }
         if (actor->merc->mode == "DT") {
-            if (now_ms >= actor->merc->mode_until) { actor->merc.reset(); actor->character.header.merc_dead = true; d2d::log::info("the merc died"); }
+            // FUN_0057d9b0 rolls to-hit on whatever unit pointer it's given, dead or not (no mode
+            // test): the merc's corpse keeps its own seed in game.exe past this point, the same as a
+            // dropped pet's (Fight::pets_turn), so an in-flight missile it owns must keep one too.
+            if (now_ms >= actor->merc->mode_until) {
+                std::shared_ptr<d2d::rules::Rng> retained;
+                // Missile::by_merc alone doesn't say whose merc, in co-op (missiles is the whole fight's, every
+                // hero's): Missile::caster (launch's actor->id) picks out this hero's own.
+                for (auto& missile : missiles)
+                    if (missile.by_merc && missile.caster == actor->id && !missile.owner_unit_seed) {
+                        if (!retained) retained = std::make_shared<d2d::rules::Rng>(actor->merc->seed);
+                        missile.owner_unit_seed = retained;
+                    }
+                actor->merc.reset(); actor->character.header.merc_dead = true; d2d::log::info("the merc died");
+            }
             return;
         }
         if (actor->merc->mode == "KB") { if (d2d::game::knock_slide(*actor->merc, now_ms)) return; set("GH"); }   // knocked back, then its get-hit (as a monster's)

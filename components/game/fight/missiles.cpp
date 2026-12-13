@@ -607,6 +607,10 @@ auto Fight::owner_seed(const Missile& missile) -> d2d::rules::Rng& {
         if (missile.striker >= 0)
             for (auto& pet : actor->pets)
                 if (pet.monster.id == missile.striker) return pet.monster.seed;
+        // An owner d2d no longer keeps (the merc's Fight::merc_turn, a revived pet's Fight::pets_turn,
+        // both at their DT's end) still has its own seed in game.exe (missile_flight.hpp "an owner d2d
+        // has dropped"): Missile::owner_unit_seed, stamped there, before the fight's own.
+        if (missile.owner_unit_seed) return *missile.owner_unit_seed;
         return actor->seed;
     }
 
