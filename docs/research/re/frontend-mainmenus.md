@@ -518,6 +518,83 @@ writes each text, a line per `\n`, in colour 0 or 4.
   the product of three of `GetDiskFreeSpaceA`'s outputs is below 5000
   (`0x436a72`).
 
+## The message handler (`FUN_0043b9f0`, `bnet_message_box`)
+
+ECX a `{code, text}` pair of dwords. It reserves 0x100c bytes with the stack
+probe at `0x6831b0`, zeroes three 0x400-byte buffers, switches on `code - 1`
+over 27 entries and raises one of the boxes above. `FUN_0043bf40` passes a code
+it took from `EAX`, and the login exchange calls it with a zeroed pair
+(`0x43bfe2`), which lands on the default row.
+
+| Code | Title | Text | Third text | Mode | Callback | Flag |
+|---|---|---|---|---|---|---|
+| default, 28 and up | 0x1480 | 0x1445 | 0x1446 | 2 | 0x4336c0 | 1 |
+| 1 | 0x147d | 0x1443 | 0x1444 | 2 | 0x4336c0 | 1 |
+| 2 | 0x147e | 0x143f | | 1 | 0x4336c0 | 1 |
+| 3 | 0x147f | 0x1442 | 0x144a | 2 | 0x4336c0 | 1 |
+| 4 | 0x147f | 0x144f | | 1 | 0x4336c0 | 1 |
+| 5 | 0x147f | 0x1452 | | 1 | 0x4336c0 | 1 |
+| 6 | wide block | | | | | |
+| 7 | 0x147f | 0x2aa0 | 0x144a | 2 | 0x4336c0 | 1 |
+| 8 | 0x147f | 0x2aa1 | | 1 | 0x4336c0 | 1 |
+| 9 | 0x147f | 0x1452 | | 1 | 0x4336c0 | 1 |
+| 10 | wide block | | | | | |
+| 11 | 0x147f | 0x14ec | | 1 | 0x4336c0 | 1 |
+| 12 | 0x147f | 0x1445 | 0x1446 | 2 | 0x4336c0 | 1 |
+| 13 | 0x147c | 0x1458 | | 1 | 0x435330 | 0 |
+| 14 | compare block | | | | | |
+| 15 | 0x147c | 0x1459 | | 1 | 0x435330 | 0 |
+| 16 | 0x1480 | 0x14e5 | | 1 | 0x4336c0 | 1 |
+| 17 | 0x1480 | 0x14ea | | 1 | 0x4336c0 | 1 |
+| 18 | 0x1480 | 0x14e3 | | 1 | 0x4336c0 | 1 |
+| 19 | 0x1481 | 0x146f | | 1 | 0x4301a0 | 0 |
+| 20 | 0x1481 | 0x1470 | | 1 | 0x4301a0 | 0 |
+| 21 | 0x1481 | 0x1471 | | 1 | 0x4301a0 | 0 |
+| 22 | 0x1481 | 0x1477 | | 1 | 0x4301a0 | 0 |
+| 23 | 0x1481 | 0x1472 | | 1 | 0x4301a0 | 0 |
+| 24 | 0x1481 | 0x1473 | | 1 | 0x4301a0 | 0 |
+| 25 | 0x1481 | 0x1474 | | 1 | 0x4301a0 | 0 |
+| 26 | 0x1481 | 0x1475 | | 1 | 0x4301a0 | 0 |
+| 27 | quick block | | | | | |
+
+- The tail loads the text, then the third text when the row gives one, then the
+  title, each through `FUN_00524a30` into a buffer of 0x400 units
+  (`FUN_00526790`). The mode picks the box: 1 raises `FUN_00433130` with the
+  title and the text, 2 raises `FUN_004331c0` with the third text as its second
+  line (empty when the row has none). The branch for a mode of 0, which would
+  call `FUN_00433450`, has no way in: each case sets the mode before the tail.
+- **Code 6 and its twin 10** (`0x43bae1`) run `FUN_00403040` on the record
+  buffer with 2, 0x200 and 0x42f530 (`ret 0x10`), then a null `text` is the
+  internal-error path at line 0x2ad followed by `exit(-1)`. Otherwise
+  `narrow_to_wide` converts `text` into that buffer, the strings 0x147f,
+  0x1450 (0x2aa2 for code 10) and 0x1451 fill the three buffers and
+  `FUN_004332b0` raises the box with the wide text as its second line.
+- **Code 14** (`0x43bcd8`) compares `0x77abf4` with `DAT_0x7795d4 + 0x8d`
+  through `FUN_00413550`. A match steps the count at `DAT_0x70cc4c` by one, a
+  mismatch copies 0x10 units through `FUN_004135d0` and sets it to 1. Below 2
+  the text is 0x1457; at 2 or above `FUN_0042ff10` takes 1 and the text becomes
+  0x2b63.
+- **Code 27** (`0x43bdaa`) copies `text` into a buffer through `FUN_00526e40`,
+  loads 0x147c as the title and raises `FUN_00433130` with 0x435330, returning
+  straight away.
+- Codes 3, 4 and 6 pick their ids with `(code == base) ? 0 : mask`: the mask
+  turns 0x1442 into 0x2aa0, 0x144f into 0x2aa1 and 0x1450 into 0x2aa2 on codes
+  7, 8 and 10.
+- The flag runs `FUN_00449ad0` and the client's `+0x10` slot on the way out;
+  codes 13..15 and 19..26 clear it, and `text` is only read by codes 6, 10 and
+  27.
+
+`tools/emu/bnet_message_box.py` hooks the constructor, the TBL lookup, the three
+copy helpers, the three boxes, the compare pair, the count setter, the clear,
+the internal-error pair and exit, presets the count, the compare base and a
+client object whose `+0x10` slot is a stand-in, and records the calls in order
+with the count and the answer. The 18 mutants move the switch bound, shift the
+index, drop the id idiom, drop the title or the third text, swap the two
+buffers, raise the wrong box for a mode of 2, take the wrong callback or flag,
+drop the clear or the client call, move the count threshold or drop its two
+writes, drop the null-text guard, drop code 27's early return, change code 6's
+second id and move the wide conversion after the copies.
+
 ## The functions
 
 | Address | Reading | Callers |
@@ -567,6 +644,7 @@ writes each text, a line per `\n`, in colour 0 or 4.
 | `FUN_004378d0` | GET NEW PASSWORD's SEND | records 0x12c, 0x131, 0x134 |
 | `FUN_0043b8e0` | Login exchange: the create check | `FUN_0043c180` (a screen run) |
 | `FUN_0043b940` | Login exchange: the change check | `FUN_0043c180` (a screen run) |
+| `FUN_0043b9f0` | The message box a code picks | `FUN_0043bf40`, `FUN_0043bf60`, `FUN_0043c180` |
 | `FUN_0043bf40` | `{EAX, ECX}` to `FUN_0043b9f0` | `FUN_0043c180` |
 | `FUN_0043c180` | The login exchange: create, change, log in, register | `FUN_004361b0`, `FUN_00435030`, `LAB_00436280`, `FUN_00434a00` |
 | `FUN_0043c540` | New character: save header and stat string | `FUN_004365b0` |
