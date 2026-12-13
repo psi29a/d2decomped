@@ -1323,15 +1323,21 @@ bool teleport_mod(const GameData& game_data, const Level& level, Monster& monste
     if ((monster.boss != d2d::rules::Boss::unique && monster.boss != d2d::rules::Boss::superunique) || !std::ranges::contains(monster.mods, d2d::rules::umod::teleport)
         || monster.seed.next() % 100 >= 40) return false;
     const auto& type_info = game_data.monsters.types[std::size_t(monster.type)];
-    const bool low = std::int64_t(monster.hit_points) * 100 < std::int64_t(monster.stats.hit_points) * 30;
-    const bool melee = type_info.melee || type_info.base == 10 || type_info.base == 0x159 || type_info.base == 0x22d;
+    const int cur_hp = monster.life_fine() >> 8;
+    const int max_hp = monster.max_life_fine() >> 8;
+    const bool low = max_hp <= 0 || std::int64_t(cur_hp) * 100 < std::int64_t(max_hp) * 30;
+    const auto base_is = [&](std::size_t bin_id) {
+        return bin_id < game_data.mon_bin.size() && type_info.base >= 0 && type_info.base == int(game_data.mon_bin[bin_id]);
+    };
+    const bool melee = type_info.melee || base_is(10) || base_is(0x159) || base_is(0x22d);
     if (!low && (melee || distance >= 10)) return false;
     if (monster.seed(100) >= 15) return false;
     const int teleport = skill_id(game_data, "MonTeleport");
     if (teleport < 0) return false;
     const auto spot = room_free_spot(game_data, level, crowd, rooms_in_play, monster.type, room_of(level, monster.unit.x, monster.unit.y));
-    if (!spot) return false;
-    if (low && monster.seed(100) < 25 && now_ms >= monster.no_heal_until) heal(monster, monster.stats.level);
+    if (!spot || d2d::rules::level_ids::is_town(level.id)) return false;
+    if (low && monster.seed(100) < 25 && now_ms >= monster.no_heal_until)
+        heal_fine(monster, std::int64_t(monster.stats.level) << 8);
     monster.skill = teleport;
     monster.skill_sound = teleport;
     monster.skill_x = spot->first; monster.skill_y = spot->second; monster.at_point = true;
