@@ -4874,6 +4874,15 @@ right before it). Callers: set `0056d89b`, `0056d8bb`, `0056d90d`; get
 absence of a unit-type test means a non-monster unit would have its
 `unit+0x14 + 0x40` written; the callers were not checked for that.
 
+`tools/emu/necro_pet_id_set.py` verifies the setter on synthetic units and
+data blocks: a null unit is recorded asserting line `0xa32` with the empty
+string at `DAT_006cc837`, then exiting with `-1`; a valid call stores EDX at
+`+0x40` while EAX comes back pointing at the block `unit+0x14` names. Its
+mutation check plants five defects (a store at `+0x44`, a 16-bit-truncated
+value, the pointer read from `unit+0x18`, the unit returned instead of the
+data block, and the getter's line number) and requires divergence on at least
+one fixed case.
+
 d2d: a `git grep` for the necro-pet and sparkly names in `components/` and
 `apps/` finds nothing. No disagreement found.
 
