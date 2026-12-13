@@ -516,7 +516,9 @@ auto Fight::pets_turn(std::uint32_t now_ms, float elapsed, const Crowd& crowd, b
             if (pet.monster.alive() || pet.monster.mode != "DT" || now_ms < pet.monster.mode_until || blast_due(pet.monster)) return false;
             std::shared_ptr<d2d::rules::Rng> retained;   // one seed per pet: its missiles share the roll sequence a single unit would give
             for (auto& missile : missiles)
-                if (missile.owner == pet.monster.id && !missile.owner_unit_seed) {
+                // A revived pet's shot keys its owner-lookup on Missile::owner (missile_flight.hpp); a
+                // Shadow's bow Attack (fire, launch) on Missile::striker (Fight::owner_seed) instead.
+                if ((missile.owner == pet.monster.id || missile.striker == pet.monster.id) && !missile.owner_unit_seed) {
                     if (!retained) retained = std::make_shared<d2d::rules::Rng>(pet.monster.seed);
                     missile.owner_unit_seed = retained;
                 }

@@ -5,7 +5,9 @@
 // past its DT's end. Fight::pets_turn stamps that seed onto any in-flight
 // missile the pet owns before dropping it (missile_flight.hpp "an owner
 // d2d has dropped"), sharing one retained seed across a pet's missiles
-// the way its one unit would. No game data.
+// the way its one unit would — both kinds: a revived pet's shot
+// (Missile::owner) and a Shadow's bow Attack (Missile::striker). No game
+// data.
 #include <ai/units.hpp>
 #include <fight.hpp>
 #include <gamedata.hpp>
@@ -39,13 +41,16 @@ int main() try {
     pet.monster.mode_until = 1000;
     pet.monster.seed = d2d::rules::Rng{ 0xC0FFEE };
 
-    world.fight.missiles.reserve(2);   // so the later references below survive both emplace_backs
+    world.fight.missiles.reserve(3);   // so the later references below survive every emplace_back
     auto& missile = world.fight.missiles.emplace_back();
     missile.owner = pet.monster.id;
     assert(!missile.owner_unit_seed);
     auto& other = world.fight.missiles.emplace_back();   // a second missile from the same pet: one unit, one seed, in game.exe
     other.owner = pet.monster.id;
     assert(!other.owner_unit_seed);
+    auto& shot = world.fight.missiles.emplace_back();    // a Shadow's bow Attack (Fight::fire, launch): Missile::striker, not owner
+    shot.striker = pet.monster.id;
+    assert(!shot.owner_unit_seed);
 
     const Crowd crowd;
     world.fight.pets_turn(1000, 0.04f, crowd);
@@ -54,6 +59,7 @@ int main() try {
     assert(missile.owner_unit_seed != nullptr);
     assert(missile.owner_unit_seed->low == 0xC0FFEEu && missile.owner_unit_seed->high == 666u);
     assert(other.owner_unit_seed == missile.owner_unit_seed);             // shared, not a second copy at the same state
+    assert(shot.owner_unit_seed == missile.owner_unit_seed);              // the striker-keyed shot shares it too
     missile.owner_unit_seed->next();
     assert(other.owner_unit_seed->low == missile.owner_unit_seed->low);   // rolling one advances the other too
     std::puts("OK: a dropped pet's seed is kept for its in-flight missile's to-hit roll");

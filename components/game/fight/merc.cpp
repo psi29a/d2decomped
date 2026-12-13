@@ -327,8 +327,10 @@ auto Fight::merc_turn(std::uint32_t now_ms, float /* elapsed: a turn is a frame 
             // dropped pet's (Fight::pets_turn), so an in-flight missile it owns must keep one too.
             if (now_ms >= actor->merc->mode_until) {
                 std::shared_ptr<d2d::rules::Rng> retained;
+                // Missile::by_merc alone doesn't say whose merc, in co-op (missiles is the whole fight's, every
+                // hero's): Missile::caster (launch's actor->id) picks out this hero's own.
                 for (auto& missile : missiles)
-                    if (missile.by_merc && !missile.owner_unit_seed) {
+                    if (missile.by_merc && missile.caster == actor->id && !missile.owner_unit_seed) {
                         if (!retained) retained = std::make_shared<d2d::rules::Rng>(actor->merc->seed);
                         missile.owner_unit_seed = retained;
                     }
