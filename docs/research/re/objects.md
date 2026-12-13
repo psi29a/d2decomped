@@ -665,8 +665,8 @@ Findings along the way:
 - Gold piles (InitFn 28, FUN_0054f8c0 -> FUN_00559300): the spot nearest
   (x + 2, y + 3) clear of 0x3e01 whose walk back to the pile's try is
   clear of 0x801 (FUN_0064dea0 -> FUN_0066a670). The walk steps by
-  `data\global\expfield.d2` (FUN_0066a2a0 loads it: a 10-byte header,
-  then 256 x 256 directions 0..7 toward the centre, 8 at it; dx/dy tables
+  `data\global\expfield.d2` (FUN_0066a700 reads it into FUN_0066a2b0: a
+  10-byte header, width at +2 and height at +6, then 256 x 256 directions 0..7 toward the centre, 8 at it; dx/dy tables
   at 0x749780 / 0x7497a4).
   Each pile is item `gld ` (0x20646c67, cached at 0x88c6f8) made by
   FUN_00558d90 at ilvl the area level (less 1 above 1), its coins the
