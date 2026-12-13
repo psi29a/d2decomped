@@ -329,6 +329,8 @@ int item_price(const Tables& tables, const d2d::d2s::Item& item, const std::stri
     if (sell && item.ethereal && found != tables.item_base.end() && !found->second.no_durability && found->second.durability > 0
         && max_durability(item) != 0 && !indestructible(tables, item) && item.durability <= 0)
         price = 0;
+    // The vendor's npc.txt row (FUN_00656900: by its MonStats class). game.exe
+    // has no price without one (fatal, Items.cpp line 0xcdc); d2d skips the mults.
     const auto price_row = tables.npc_prices.find(npc_id);
     const int diff = header.active_difficulty();
     if (price_row != tables.npc_prices.end()) {
