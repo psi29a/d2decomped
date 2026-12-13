@@ -105,6 +105,7 @@ enum class ServerStartFunction : int {
     kMaggotDown = 45,              // FUN_005cb270: flags 0xe off, its 0x1000 lifted
     kSubmerge = 51,                // FUN_005cc1d0: flags 0xe off (a tentacle, a swamp dweller under)
     kEmerge = 52,                  // FUN_005cc220: flags 0xe back
+    kBreath = 53,                  // FUN_005cc240: the breath's end calc2 frames on (at least 1), state 0xc on
     kMosquito = 55,                // FUN_005cd910: its bites, calc1 + rand(calc2 - calc1)
     kStackingStrike = 56,          // Feral Rage, Maul
     kRabies = 57,
