@@ -3631,3 +3631,32 @@ parity is claimed. Recheck the bodies with
 | `FUN_004d9480` | Validates a skill-tree row and skill index, calculates the effective skill level, then walks the row's two signed-short overlay intervals. In each interval it keeps a regular stride of rows based on the skill level and stat `0xa9`, adding a missing overlay or removing the others. |
 | `FUN_004d9630` | Removes every overlay row in the two inclusive intervals stored at skill-tree row offsets `+2..+4` and `+6..+8`. |
 | `FUN_004d96b0` | Validates the row's skill index and initializes a zeroed `0x5c`-byte argument record for `FUN_004cd540`, storing that skill index at local offset `+0x10`, the row's `+0x38` value (or 0 if negative) at `+0x2c`, and flag 1 at `+0x30`. The consumer's record semantics are not established here. |
+
+### The calc compiler's tag-to-arity lookup: `FUN_006c1820` (batch 31)
+
+`tools/emu/calc_tag_arity.py` verifies this function against game.exe. It is
+the arity lookup the shunting-yard compiler runs when an operator is popped
+("The calc-text compiler" above). Inputs: the token class byte in AL, a
+callback pointer in EDX and one stack pointer; `RET 4`. The index is
+`(tag - 1)` unsigned and only the low byte of the tag reaches it; past 21 the
+answer is 0. The 22 class bytes at `0x6c1880` map tags through the five-entry
+jump table at `0x6c186c`:
+
+| tags | answer |
+|---|---|
+| 1 | null callback: 2; otherwise the callback's EAX |
+| 2..9 | 0 |
+| 10..20 | 2 |
+| 21 | 1 |
+| 22 | 3 |
+
+Callers (XrefsTo): `FUN_006c18a0` (the emitter, `006c18f2`) and `FUN_006c1ae0`
+(the compiler's pop path, `006c1be5`); both pass the tag in AL with a callback
+in EDX. The oracle supplies a stub callback whose answer comes from a scratch
+dword it writes, so the dynamic answer is covered per case as well; the clear
+path (a null callback) yields 2 rather than faulting.
+
+Re-check: `python3 tools/ghidra/fn.py 006c1820`; disassemble `006c1820`..
+`006c1867` and read the table bytes at `0x6c186c` (five dwords) and `0x6c1880`
+(22 bytes); oracle with
+`cd tools/emu && .venv/bin/python calc_tag_arity.py --exe <game.exe> --mutation-check`.
