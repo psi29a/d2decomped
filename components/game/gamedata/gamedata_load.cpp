@@ -162,7 +162,8 @@ void load_monsters(GameData& game_data, const d2d::mpq::Stack& mpqs) {
     };
     const auto monstats = txt("MonStats"), ms2 = txt("MonStats2"), monlvl = txt("MonLvl"), levels_table = txt("Levels"), objgroup = txt("objgroup"), objects = txt("objects");
     for (std::size_t row_index = 0; row_index < objects.size(); ++row_index) game_data.obj_subclass.push_back(std::uint8_t(std::atoi(std::string(objects.get(row_index, "SubClass")).c_str())));
-    // FUN_0066a2a0: expfield.d2, a 256 x 256 step-toward-centre direction table past a 10-byte header.
+    // expfield.d2 (FUN_0066a700 reads it, FUN_0066a2b0 keeps it): a step-toward-centre direction table past a
+    // 10-byte header whose width (+2) and height (+6) are both 256 in 1.14d.
     if (auto bytes = mpqs.try_read(R"(data\global\expfield.d2)"); bytes && bytes->size() >= 10 + 0x10000) {
         const auto* field = reinterpret_cast<const std::uint8_t*>(bytes->data()) + 10;
         game_data.field.assign(field, field + 0x10000);
