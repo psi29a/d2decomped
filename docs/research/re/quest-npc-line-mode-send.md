@@ -35,3 +35,31 @@ pushed kind-first. Mutants `no_range_check`, `intro_result_ignored` and
 `kind_inverted` are each caught at the default count and at `--count 1`. Harness
 lesson: `emu.call(limit=...)` counts instructions — this long path needs a generous
 limit (50,000), not T252's leaf-sized 40.
+## The constructor (FUN_005985d0)
+
+A thiscall on the record in ECX with a plain `ret` and no frame of its own;
+`XrefsTo 0x5985d0` on 2026-12-13 lists no reference, call or data. It clears the
+0x3c bytes at +0xa0 through `memset` (0x681ef0, the caller pops), stores
+`quest_npc_line_mode_send` at the sub-object's offset 0, and fills the record's
+slots below. EAX leaves as the clear callee leaves it.
+
+| Offset | Value      | Slot                                                        |
+|--------|------------|-------------------------------------------------------------|
+| +0xa0  | `0x5984c0` | the sub-object's first word                                  |
+| +0xcc  | `0x5983e0` | the handler                                                   |
+| +0xdc  | `0x738d60` | nine record-id pairs (c7/cb, c6/be, b0/dd, c8/e6, d2/f1, b2/107, af/d7, ca/112, b1/11d), then zeros |
+| +0xa   | 1          | a flag byte                                                    |
+| +0xb   | 0          | a flag byte                                                    |
+| +0xc   | 0          | a flag byte                                                    |
+| +0x18  | 0          | a dword                                                        |
+| +0xe0  | `0x2a`     | the kind                                                       |
+| +0xe8  | `0x5985b0` | `ret 0xc`: stores 0 at its second stack argument, answers 0    |
+| +0xec  | `0x5985c0` | `ret 0xc`: answers 0                                           |
+
+`tools/emu/quest_npc_record_construct.py` pre-fills the record with a known image,
+runs the constructor and compares the clear's three arguments, the answer and the
+whole 0x100-byte image, so a write the disassembly does not show reads as a
+difference in a byte the constructor leaves alone. Fifteen mutants are caught at the
+default count and at `--count 1`. Harness lesson: hooking `memset` with a stack count
+of 3 unwinds the caller's own `ADD ESP,0xc` and the `ret` then reads past the return
+address; the caller pops here, so the hook takes 0.
