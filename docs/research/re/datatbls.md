@@ -430,7 +430,7 @@ have a step d2d does the same, cited where it does it:
 |---|---|---|
 | `FUN_0061e4a0` | A LvlPrest / LvlTypes file name: `/` to `\`, after `DATA\GLOBAL\TILES` | `components/drlg/outdoor_data.hpp` |
 | `FUN_0061eaa0` | LvlTypes row n: d2d finds it by Id, and 1.14d's 36 Ids are the compiled row numbers | `load_room_dt1s` |
-| `FUN_00653ed0` / `00653f10` / `00653f50` | A unique's prefix / suffix / appellation: rand(row count) on the seed, in `FUN_004ac870`'s order | `unique_name` (`components/game/ai.cpp`) |
+| `FUN_00653ed0` / `00653f10` / `00653f50` | A unique's prefix / suffix / appellation: rand(row count) on the seed. `FUN_004ac870` draws the suffix, then the prefix; when `FUN_0045c390` < 50, a second pass draws the appellation, suffix, then prefix | `unique_name` (`components/game/ai.cpp`) |
 | `FUN_00654e80` | The chest treasure class by (difficulty, act, chest), each clamped | `rules::chest_tc` |
 | `FUN_00656900` | The vendor's npc.txt row (none is fatal in `FUN_0062efb0`, line 0xcdc; d2d skips the mults) | `rules.cpp` prices |
 | `FUN_00656fc0` | MonStats' MonSound row, the last fallback | `rules::boss_sound` |
