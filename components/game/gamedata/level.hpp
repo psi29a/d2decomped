@@ -93,6 +93,7 @@ struct Level {
     // shadows, roofs; the DT1's `type` field disambiguates orientations
     // that share (style, seq). First matching tile wins across DT1s.
     std::unordered_map<std::uint64_t, const d2d::dt1::Tile*> tile_lookup;
+    std::size_t lookup_dt1s = 0;                       // how many of `dt1s` tile_lookup holds (finish_level)
     // The DT1 tile game.exe's room pass gives each cell (drlg
     // level_room_tiles, proven against game.exe): layer 0 wall, 1 floor,
     // 2 shadow, in the order the rooms add them. Filled for generated

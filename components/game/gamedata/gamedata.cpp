@@ -1103,8 +1103,11 @@ void finish_level(Level& level) {
     // The camp's stays the first match only when its DT1 list doesn't line up with the
     // preset's (a DT1 the MPQs lack), which game.exe never runs on: a DT1 it can't open
     // fails FUN_00600790's header check (FUN_0060a390, version 7) and the game exits.
-    for (const auto& dt1 : level.dt1s)
-        for (const auto& tile : dt1.tiles()) level.tile_lookup.try_emplace(tile_key(tile.style, tile.sequence, tile.type), &tile);
+    // Each DT1 once: a level laid again keeps its lookup.
+    if (level.lookup_dt1s > level.dt1s.size()) level.lookup_dt1s = 0;
+    for (std::size_t file = level.lookup_dt1s; file < level.dt1s.size(); ++file)
+        for (const auto& tile : level.dt1s[file].tiles()) level.tile_lookup.try_emplace(tile_key(tile.style, tile.sequence, tile.type), &tile);
+    level.lookup_dt1s = level.dt1s.size();
     // Collision grid from the same tiles the renderer draws: floors
     // (type 0) and walls/objects, but not shadows (13) or roofs (15).
     // A tile's 25 DT1 subtile flags OR straight into the grid, rows stored
@@ -1325,6 +1328,15 @@ std::vector<d2d::drlg::BuiltRoom> lay_tiles(Level& level, const std::vector<d2d:
     for (std::size_t k = 0; k < built.size(); ++k)
         for (const auto& share : built[k].shares) shares.push_back({ step_of(int(k)), &share });
     std::ranges::stable_sort(shares, {}, &Share::step);
+    std::vector<std::vector<std::vector<std::size_t>>> sharers(built.size());   // each tile's, in `shares` order
+    for (std::size_t at = 0; at < shares.size(); ++at) {
+        const auto& share = *shares[at].at;
+        if (share.owner < 0 || std::size_t(share.owner) >= built.size() || share.tile < 0 || std::size_t(share.tile) >= built[std::size_t(share.owner)].tiles.size()) continue;
+        auto& owner_tiles = sharers[std::size_t(share.owner)];
+        if (owner_tiles.empty()) owner_tiles.resize(built[std::size_t(share.owner)].tiles.size());
+        owner_tiles[std::size_t(share.tile)].push_back(at);
+    }
+    const std::vector<std::size_t> no_sharers;
     level.patches.clear();
     for (const auto& [step, at] : shares) {
         const auto& tile = built[std::size_t(at->owner)].tiles[std::size_t(at->tile)];
@@ -1371,8 +1383,8 @@ std::vector<d2d::drlg::BuiltRoom> lay_tiles(Level& level, const std::vector<d2d:
             };
             std::uint8_t pops = pops_of(tile.word);
             bool stamped = false;                                                           // the stamp: the first sharer that changed it
-            for (const auto& [step, at] : shares) {
-                if (std::size_t(at->owner) != owner || std::size_t(at->tile) != index) continue;
+            for (const auto at_index : sharers[owner].empty() ? no_sharers : sharers[owner][index]) {
+                const auto& [step, at] = shares[at_index];
                 group |= group_of(at->word);                                                // each sharer's layer OR'd in
                 pops |= pops_of(at->word);
                 if (holding < 0 || step <= step_of(holding)) cell |= cell_of(at->word);
