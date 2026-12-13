@@ -3174,34 +3174,52 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
                     if (const auto spot = free_spot_near(level, crowd, &unit, monster.skill_x, monster.skill_y, unit.shape.size, 0x1c09))
                         std::tie(unit.x, unit.y) = std::pair{ (float(spot->first) + 0.5f) / 5, (float(spot->second) + 0.5f) / 5 };
                 } else if (cast->srvdofunc == ServerDoFunction::kImpTeleport) {
-                    // FUN_005d1ab0. Riding: off at the free spot nearest its point
-                    // (FUN_005d19d0: state 0x8f off, unbound; under 10 % life it dies
-                    // (FUN_0057ccb0), else flags 0xe back, its own think). At a unit
-                    // (its mount, BaseId siegebeast1 / barricadetower, unbound, alive):
-                    // onto its spot and up (FUN_005d18e0: state 0x8f, bound, flags 0xe
-                    // off, special 16 and its init, rules::imp_ride_pick). Else MonTeleport.
-                    // Off: FUN_00554ea0's search (FUN_0064e7b0, its size, mask
-                    // 0x1c09; none: it stays, off all the same). Up: exactly onto
-                    // the mount's spot (FUN_00554ea0 with flag 1: no search).
-                    auto* mount = monster.skill_unit >= 0 && std::size_t(monster.skill_unit) < pack.size() ? &pack[std::size_t(monster.skill_unit)] : nullptr;
-                    const int mount_base = mount ? game_data.monsters.types[std::size_t(mount->type)].base : -1;
-                    if (monster.riding) {
-                        if (const auto spot = free_spot_near(level, crowd, &unit, monster.skill_x, monster.skill_y, unit.shape.size, 0x1c09))
-                            std::tie(unit.x, unit.y) = std::pair{ (float(spot->first) + 0.5f) / 5, (float(spot->second) + 0.5f) / 5 };
-                        if (monster.bound >= 0 && std::size_t(monster.bound) < pack.size()) pack[std::size_t(monster.bound)].bound = -1;
-                        monster.bound = -1; monster.riding = false;
-                        if (std::int64_t(monster.hit_points) * 100 / std::max(monster.stats.hit_points, 1) < 10) {
-                            monster.hit_points = 0;                            // no loot, no experience
-                            set_mode(game_data, monster, "DT", now_ms);
-                        } else ai_toggle(game_data, monster, 0);
-                    } else if (mount && mount->alive() && mount->bound < 0 && type_info.base == 0x1ec && (mount_base == 0x1b3 || mount_base == 0x1b9)) {
-                        unit.x = mount->unit.x; unit.y = mount->unit.y;
-                        mount->bound = pack_index(pack, monster) < pack.size() ? int(pack_index(pack, monster)) : -1; monster.bound = monster.skill_unit;
-                        monster.riding = true;
-                        ai_toggle(game_data, monster, 16);
-                        monster.ai_state2 = d2d::rules::imp_ride_pick(monster.seed, !type_info.skill[2].empty(), !type_info.skill[4].empty());
-                    } else if (!mount) {
-                        std::tie(unit.x, unit.y) = level.nearest_free((float(monster.skill_x) + 0.5f) / 5, (float(monster.skill_y) + 0.5f) / 5);
+                    // FUN_005d1ab0: requires a valid aurastate (+0x80).
+                    // Bound (FUN_00552fd0): free_spot_near(0x1c09) then FUN_005d19d0
+                    // (BaseId 0x1ec imp1 on 0x1b3 barricadetower / 0x1b9 siegebeast1:
+                    // state 0x8f off, unbound, < 10 % whole HP dies else flags 0xe +
+                    // special 0). Target unit unbound and alive (!DT/DD): direct onto
+                    // its spot (flag 1), then FUN_005d18e0 (BaseId check -> state
+                    // 0x8f, bound, flags 0xe off, special 16, imp_ride_pick). No
+                    // target: MonTeleport (FUN_005ccc80, mask 0x1c09).
+                    if (!cast->aurastate.empty() && game_data.states.contains(cast->aurastate)) {
+                        const auto base_is = [&](int base, std::size_t bin_id) {
+                            return base >= 0 && bin_id < game_data.mon_bin.size() && base == int(game_data.mon_bin[bin_id]);
+                        };
+                        const auto teleport_0x1c09 = [&] {
+                            if (const auto spot = free_spot_near(level, crowd, &unit, monster.skill_x, monster.skill_y, unit.shape.size, 0x1c09))
+                                std::tie(unit.x, unit.y) = std::pair{ (float(spot->first) + 0.5f) / 5, (float(spot->second) + 0.5f) / 5 };
+                        };
+                        auto* mount = monster.skill_unit >= 0 && std::size_t(monster.skill_unit) < pack.size() ? &pack[std::size_t(monster.skill_unit)] : nullptr;
+                        if (monster.bound >= 0 && std::size_t(monster.bound) < pack.size()) {
+                            teleport_0x1c09();
+                            auto& bound = pack[std::size_t(monster.bound)];
+                            const int bound_base = bound.type >= 0 && std::size_t(bound.type) < game_data.monsters.types.size()
+                                                 ? game_data.monsters.types[std::size_t(bound.type)].base : -1;
+                            if (base_is(type_info.base, 0x1ec) && (base_is(bound_base, 0x1b3) || base_is(bound_base, 0x1b9))) {
+                                bound.bound = -1; monster.bound = -1; monster.riding = false;
+                                const int life_pct = monster.stats.hit_points > 0
+                                                   ? int(std::int64_t(monster.hit_points) * 100 / monster.stats.hit_points) : 0;
+                                if (life_pct < 10) {
+                                    monster.hit_points = 0; monster.life_frac = 0;   // no loot, no experience
+                                    set_mode(game_data, monster, "DT", now_ms);
+                                } else ai_toggle(game_data, monster, 0);
+                            }
+                        } else if (!mount) {
+                            teleport_0x1c09();
+                        } else if (mount->bound < 0 && mount->alive() && mount->mode != "DT" && mount->mode != "DD"
+                                   && (level.rooms.empty() || room_of(level, mount->unit.x, mount->unit.y) >= 0)) {
+                            unit.x = mount->unit.x; unit.y = mount->unit.y;
+                            const int mount_base = mount->type >= 0 && std::size_t(mount->type) < game_data.monsters.types.size()
+                                                 ? game_data.monsters.types[std::size_t(mount->type)].base : -1;
+                            if (base_is(type_info.base, 0x1ec) && (base_is(mount_base, 0x1b3) || base_is(mount_base, 0x1b9))) {
+                                mount->bound = pack_index(pack, monster) < pack.size() ? int(pack_index(pack, monster)) : -1;
+                                monster.bound = monster.skill_unit;
+                                monster.riding = true;
+                                ai_toggle(game_data, monster, 16);
+                                monster.ai_state2 = d2d::rules::imp_ride_pick(monster.seed, !type_info.skill[2].empty(), !type_info.skill[4].empty());
+                            }
+                        }
                     }
                 } else if (cast->srvdofunc == ServerDoFunction::kImpFireMissile) {
                     // FUN_005d2090 -> FUN_0056ecb0: its srvmissilea's row + TransLvl
