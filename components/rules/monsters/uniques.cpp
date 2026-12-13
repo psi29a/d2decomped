@@ -144,7 +144,7 @@ std::vector<Immunity> immunity_lines(std::string_view monstats_id, const std::ar
 // superunique's own SuperUniques MonSound (record +0x18) when set (the
 // Countess's, the Smith's); else, for flag 8 or 0x10 (champions, uniques,
 // superuniques, minions), MonStats UMonSound (+0x16) when set (zombies:
-// zombieunique); else MonStats MonSound (+0x14).
+// zombieunique); else MonStats MonSound (+0x14, FUN_00656fc0).
 const std::string& boss_sound(const MonType& type, Boss kind, const std::string& superunique_sound) {
     if (kind == Boss::superunique && !superunique_sound.empty()) return superunique_sound;
     if (kind != Boss::none && !type.usound.empty()) return type.usound;
