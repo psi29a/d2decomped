@@ -490,8 +490,14 @@ struct ObjectRooms {
         // Vilemother1's (298) is always free here: FUN_005b2a00 passes its
         // flag 1 (push 1 at 0x5b2d8a), which skips it.
         const int base = info ? info->base : -1;
+        const auto base_is = [&](std::size_t bin_id) {
+            if (base < 0) return false;
+            return game_data.mon_bin.empty()
+                ? base == int(bin_id)
+                : (bin_id < game_data.mon_bin.size() && base == int(game_data.mon_bin[bin_id]));
+        };
         if (const auto nest = [&](int dx, int dy, int mask) { return hit_shape(x + dx, y + dy, 2, mask); };
-            (base == 206 && nest(0, 3, 0x3c01)) || (base == 228 && nest(0, 2, 0x3c01)) || (base == 334 && nest(-2, -2, 0x1c0)) || (base == 528 && nest(2, 4, 0x3c01)))
+            (base_is(0xce) && nest(0, 3, 0x3c01)) || (base_is(0xe4) && nest(0, 2, 0x3c01)) || (base_is(0x14e) && nest(-2, -2, 0x1c0)) || (base_is(0x210) && nest(2, 4, 0x3c01)))
             return false;
         return size_of(type) <= 3 && !hit_shape(x, y, size_of(type), col > 0 && col < 4 ? kMask[col] : 0x3c01);
     }
