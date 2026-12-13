@@ -1396,6 +1396,7 @@ address	name	evidence
 004f6920	renderer_wall_tile_9c	slot +0x9c (dt1.md, video-drivers.md)
 004f6950	renderer_wall_tile_a0	slot +0xa0 (gdi-driver.md "Wall tile draw")
 004f6980	renderer_shadow_tile	slot +0xa4 (lighting.md "Tile shadows")
+004f6bb0	tile_iso_light_blit	Blits 15 iso tile rows through the light ramp (ramp 0x7ca320, blend table 0x7d2348); row offset/width/mask tables at 0x72db48 / 0x72db84 / 0x72dbc0, stride from DAT_007d544c. Caller FUN_004f8850 picks it against the RLE blitter on flag bit 2 (+8) (tile-iso-light-blit.md)
 004f6f60	tile_rle_blit_a	(From its data:) a DT1 block blitter on the frame buffer (DAT_007d544c). Callers FUN_004f8050 and one more (unnamed-frontier.md)
 004f7580	tile_blit_iso	(From its data:) a tile blit with clipping against the view (0x7c97a0, 0x7ca318, 0x7d2334, 0x7d233c). Callers FUN_004f8050, FUN_004f88b0 (unnamed-frontier.md)
 004f7850	tile_blit_iso_lit	(From its data:) as tile_blit_iso with the light tables (0x7ca320, 0x7d2348). Callers FUN_004f8120, FUN_004f89f0 (unnamed-frontier.md)
