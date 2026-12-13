@@ -622,6 +622,7 @@ struct Foe {
             blow.mdr = fighter.mdr;
             blow.sum = taken.sum;
             blow.striker = striker;
+            blow.struck_event = taken.struck_event;
             blow.life_drain_fine = taken.life_drain_fine; blow.mana_drain_fine = taken.mana_drain_fine; blow.stamina_drain_fine = taken.stamina_drain_fine;
             blows.push_back(blow);
             mana_burn += taken.mana_drain_fine;

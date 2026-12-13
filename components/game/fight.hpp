@@ -796,9 +796,12 @@ struct Fight {
     // monsters about the boss; Radament's and Mephisto's death missiles.
     void quest_death(Monster& boss, std::uint32_t now_ms);
 
+    // What the killer's kill event (9) carries for its gear: none raised (a reflected record, a monster's or a
+    // pet's kill), no record (a death by its life alone), a weapon hit's record (hit flag 0x20), another's.
+    enum class KillRecord : std::uint8_t { none, no_record, weapon, other };
     // Monster i died (the player's or the merc's doing): the player gets the
     // experience, its pack may scatter, it drops its loot.
-    void killed(std::size_t monster_index, std::uint32_t now_ms, bool credit = true);
+    void killed(std::size_t monster_index, std::uint32_t now_ms, bool credit = true, KillRecord record = KillRecord::no_record);
     // A monster as a foe of the monsters' side (a converted one's, a revived pet's), and those blows landing on it.
     [[nodiscard]] auto monster_foe(Monster& monster, std::uint32_t now_ms) -> Foe;
     void land_on_monster(std::size_t monster_index, const Foe& foe, std::uint32_t now_ms, bool by_pet = false);
@@ -814,6 +817,7 @@ struct Fight {
     // unit event 0x5b on a level-up (FUN_00553380) isn't traced or played.
     void merc_share(const Monster& monster);
     bool merc_blow = false;                // the blow being landed is the merc's (its strike, arrow or skill missile)
+    bool item_summoned = false;            // item_cast summoned: the missile pass puts its pet foes' seeds back (tick)
     // The players in the game (game_players: the /players count when it's larger) and those of them alive (the
     // party on the level: one screen), for NoDrop (Loot::drop); alone, game_players() and 1.
     [[nodiscard]] std::pair<int, int> drop_counts();
@@ -1064,6 +1068,22 @@ struct Fight {
     void pets_cross(const Level* from, const Level* destination, float dx, float dy, bool listed_only = false);
     // An item's reanimate: rolled on the actor's kill, risen as its corpse settles in DD.
     void reanimate_roll(Monster& monster);
+    // Howl's run (FUN_005ddd00): Terror's state for `frames`, special AI 11.
+    void howl_run(Monster& howled, int frames, std::uint32_t now_ms);
+    // An item event's cast (rules::EventCast): `skill` at `level` by the player or its merc, at monster `target`
+    // (-1 none: at the caster's own spot), `item_flag` the helpers' last argument (ItemEffect's do in srvdofunc's).
+    struct ItemCast { int skill = 0, level = 0, target = -1; bool merc = false, item_flag = false; };
+    // Whether it went out: no mana, no delay, no animation.
+    bool item_cast(const ItemCast& cast, std::uint32_t now_ms);
+    // The wearer's (the player's, or the merc's) skills of event stat `stat` (195 on attack, 196 on kill, 198 on
+    // hit), each rolled and cast at monster `other`; `record` / `record_flag_20` as rules::event_cast takes them.
+    void item_event_skills(int stat, bool merc, int other, bool record, bool record_flag_20, std::uint32_t now_ms);
+    // A landed blow's striker's gear events (Blow::striker_events): freeze target and the monster fleeing
+    // (Blow::item_freeze / item_howl), its skills on hit.
+    void item_hit_events(std::size_t monster_index, const d2d::rules::Blow& blow, int striker, std::uint32_t now_ms);
+    void item_freeze_howl(std::size_t monster_index, const d2d::rules::Blow& blow, bool by_merc, std::uint32_t now_ms);
+    // The killer's other kill events (9): its gear's mana after kill and heal after demon kill.
+    void kill_events(const Monster& monster, KillRecord record, std::uint32_t now_ms);
     void reanimate_rise(std::uint32_t now_ms, const Crowd& crowd);
     // The player moved from `from` to (x, y) on `destination` (a warp, a portal, a waypoint): each pet by
     // its PetType (rules::relocated_pet); those that come along cross as pets_cross.
@@ -1210,6 +1230,8 @@ struct Fight {
     // One record's strike events on its striker: Iron Maiden's record back, then Thorns'.
     void iron_maiden_back(const d2d::rules::StruckBlow& blow, std::uint32_t now_ms);
     void thorns_back(const d2d::rules::StruckBlow& blow, std::uint32_t now_ms);
+    // The struck player's own event 1 / 2 on one record: its gear's damage to mana.
+    void struck_events(const d2d::rules::StruckBlow& blow, std::uint32_t now_ms);
     // A monster's record on the player with a life or mana drain heals its striker (FUN_0057c420).
     void drain_heal(const d2d::rules::StruckBlow& blow, DrainPreview& preview);
     // The same on a merc or a pet, which keep no mana or stamina: the life drain of the physical, at most `target_life`.

@@ -696,6 +696,7 @@ void load_skills(GameData& game_data, const d2d::mpq::Stack& mpqs) {
                 skill_row.aurastat[std::size_t(i)] = found->second;
         }
         skill_row.auralen = calc("auralencalc"); skill_row.aurarange = calc("aurarangecalc"); skill_row.aura_filter = std::uint32_t(number("aurafilter"));
+        skill_row.item_effect = number("ItemEffect"); skill_row.item_target = number("ItemTarget"); skill_row.item_tgt_do = number("ItemTgtDo") != 0;
         skill_row.srvoverlay = text("srvoverlay"); skill_row.cast_overlay = text("castoverlay"); skill_row.item_cast_overlay = text("ItemCastOverlay");
         skill_row.prg_overlay = text("prgoverlay");
         skill_row.aurastate = text("aurastate"); skill_row.auratarget = text("auratargetstate");
@@ -801,6 +802,13 @@ void load_skills(GameData& game_data, const d2d::mpq::Stack& mpqs) {
                 else bad.push_back(name + " DmgCalc1: " + missile_info.dmg_calc_text);
             } else bad.push_back(name + " DmgCalc1: " + missile_info.dmg_calc_text);
         }
+    for (auto& [name, missile_info] : game_data.missiles) {
+        if (missile_info.missile_skill) continue;
+        if (missile_info.skill.empty()) { missile_info.weapon_share = missile_info.src_damage & 0xff; continue; }
+        const auto found = skill_tables.by_name.find(missile_info.skill);
+        const auto* row = found != skill_tables.by_name.end() ? skill_tables.get(found->second) : nullptr;
+        missile_info.weapon_share = row && (missile_info.src_damage & 0xff) != 0xff ? row->srcdam_raw & 0xff : 0;
+    }
     d2d::log::info("  Skills: {} rows, {} calcs, {} unreadable", skill_tables.rows.size(), calcs, bad.size());
     for (const auto& failed : bad) d2d::log::info("  not implemented: calc {}", failed);
 }

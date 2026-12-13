@@ -19,6 +19,7 @@
 #include <combat.hpp>
 #include <d2s.hpp>
 #include <d2s_items.hpp>
+#include <item_events.hpp>
 #include <item_price.hpp>
 #include <level_ids.hpp>
 #include <melee_reach.hpp>
@@ -42,6 +43,7 @@
 #include <format>
 #include <functional>
 #include <iterator>
+#include <limits>
 #include <map>
 #include <optional>
 #include <span>
@@ -597,7 +599,8 @@ auto Fight::world(bool in_moor, std::uint32_t now_ms, float elapsed, const Crowd
             // Each player's side: the player and the merc, then everyone's
             // pets; the monsters (Confuse, Attract) after them.
             restamp();
-            struct Side { Hero* hero; std::size_t at = 0, pets = 0; };
+            // pets .. pets_end: this side's pet foes, the next side's after them (rebind_pet_foes stops at pets_end).
+            struct Side { Hero* hero; std::size_t at = 0, pets = 0, pets_end = 0; };
             std::vector<Side> sides;
             std::vector<Foe> foes;
             for (Hero* hero : heroes) {
@@ -610,6 +613,7 @@ auto Fight::world(bool in_moor, std::uint32_t now_ms, float elapsed, const Crowd
                 act_as(*side.hero);
                 side.pets = foes.size();
                 for (auto& pet : actor->pets) foes.push_back(pet_foe(pet));
+                side.pets_end = foes.size();
                 for (std::size_t k = side.pets; k < foes.size(); ++k) foes[k].a3q5_done = zealots_spare();
             }
             // A boss's enemy aura takes the pets too: FUN_00554200 puts a summon on its owner's side (FUN_0058f0d0).
@@ -650,7 +654,7 @@ auto Fight::world(bool in_moor, std::uint32_t now_ms, float elapsed, const Crowd
                 // What its think made takes its unit seed off the game seed now, in the order made, as game.exe
                 // seeds a missile as it's made (a visual-only one none).
                 seed_missiles(made_from);
-                if (thorns_kill) killed(i, now_ms);              // on a player's thorns
+                if (thorns_kill) killed(i, now_ms, true, KillRecord::none);   // on a player's thorns: a reflected record raises no event 9
             }
             const auto monster_blows = [&] {
                 for (std::size_t i = allies; i < foes.size(); ++i) land_on_monster(i - allies, foes[i], now_ms);
@@ -706,9 +710,13 @@ auto Fight::world(bool in_moor, std::uint32_t now_ms, float elapsed, const Crowd
                         const auto base = monster.target(*game_data).res, now = target_of(i, monster.align != 2).res;   // none on its side
                         for (std::size_t k = 0; k < 6; ++k) monster.res_cut[k] = std::min(monster.res_cut[k], now[k] - base[k]);
                     }
-                for (std::size_t k = 0; k < actor->pets.size(); ++k) {
-                    auto& pet = actor->pets[k];
-                    const auto& foe = foes[side.pets + k];
+                // Each pet foe's own pet, found by id: an item's summon since the foes were made (item_cast, from a
+                // kill in monster_dots or Blade Shield's hit in buff_tick) adds to or drops from the pets (CodeRabbit on #1068).
+                for (std::size_t slot = side.pets; slot < side.pets_end; ++slot) {
+                    auto& foe = foes[slot];
+                    const auto owned = std::ranges::find(actor->pets, foe.id, [](const Pet& candidate) { return candidate.monster.id; });
+                    if (owned == actor->pets.end()) continue;
+                    auto& pet = *owned;
                     for (const auto& blow : foe.blows) {   // a record a blow, as the monsters'
                         unit_drain_heal(blow, pet.monster.alive() ? pet.monster.life_fine() : 0);
                         pet_hurt(pet, blow.damage, now_ms, blow.hit_class, blow.marked, blow.frac);
@@ -719,15 +727,15 @@ auto Fight::world(bool in_moor, std::uint32_t now_ms, float elapsed, const Crowd
                     clay_slows(pet, foe, now_ms);
                     if (const auto curse = monster_curse(foe.cursed, now_ms); curse.skill >= 0 && pet.monster.alive()) { pet.curse = curse; pet_buffs(pet); }
                     if (foe.flashed >= 0) d2d::rules::add_one_shot(pet.monster.one_shots, foe.flashed, now_ms);
-                    pet_blows_taken[side.pets + k] = foe.blows.size();
-                    pet_crushes_taken[side.pets + k] = foe.crushed.size();
-                    foes[side.pets + k].poison = foes[side.pets + k].poison_ticks = 0;   // taken: what's left after the missiles is theirs
-                    foes[side.pets + k].knocked_from.reset();
+                    pet_blows_taken[slot] = foe.blows.size();
+                    pet_crushes_taken[slot] = foe.crushed.size();
+                    foe.poison = foe.poison_ticks = 0;   // taken: what's left after the missiles is theirs
+                    foe.knocked_from.reset();
                 }
                 pets_turn(now_ms, elapsed, crowd, false);     // their regeneration after the missiles' blows, below
                 // pets_turn may drop pets (and shift the rest): each pet foe's seed back on its own pet, found by
                 // id; one gone is no longer there to strike (CodeRabbit on #815).
-                rebind_pet_foes(std::span(foes).subspan(side.pets), actor->pets);
+                rebind_pet_foes(std::span(foes).subspan(side.pets, side.pets_end - side.pets), actor->pets);
                 player_shots(now_ms);
                 hurricane_debris(now_ms);                    // the client player tick's state funcs (FUN_004c72f0)
             }
@@ -756,7 +764,19 @@ auto Fight::world(bool in_moor, std::uint32_t now_ms, float elapsed, const Crowd
             // Hit 55 (FUN_005acb60) reads the mana as it stands when the missile lands: Prayer's payments
             // (aura_pulse) come after player_foe's copy.
             for (const auto& side : sides) foes[side.at].mana = int(side.hero->character.stats.values[d2d::d2s::kMana]);
+            // An item's summon in the pass (item_cast, on a hit or a kill) adds to or drops from its side's pets: each
+            // pet foe's seed back on its pet, found by id, before the next missile can strike one (CodeRabbit on #1068).
+            const auto rebind_summoned = [&] {
+                if (!item_summoned) return;
+                item_summoned = false;
+                for (const auto& side : sides) rebind_pet_foes(std::span(foes).subspan(side.pets, side.pets_end - side.pets), side.hero->pets);
+            };
+            struct AfterStrike {
+                const decltype(rebind_summoned)& rebind;
+                ~AfterStrike() { rebind(); }
+            };
             missiles_update(*level, missiles, foes, spawning.game, now_ms, reach, [&](Missile& missile) {
+                const AfterStrike after{ rebind_summoned };
                 if (Hero* caster = hero_of(missile.caster)) act_as(*caster);
                 merc_blow = casting_merc = missile.by_merc;
                 const bool moving = missile.velocity_x != 0 || missile.velocity_y != 0;
@@ -804,6 +824,7 @@ auto Fight::world(bool in_moor, std::uint32_t now_ms, float elapsed, const Crowd
                 return pet && pet->alive();
             },
             [&](Missile& missile) {                       // its flight over: the hit with no unit, as where its Range runs out
+                const AfterStrike after{ rebind_summoned };
                 if (missile.row && !missile.row_cloud) { shrine_potion_burst(missile, now_ms); return; }   // AlwaysExplode
                 if (missile.skill < 0 || !missile.info || !std::ranges::contains(kNoUnitHit, missile.info->hit_func)) return;
                 if (Hero* caster = hero_of(missile.caster)) act_as(*caster);
@@ -861,7 +882,7 @@ auto Fight::world(bool in_moor, std::uint32_t now_ms, float elapsed, const Crowd
                 // A monster's missile that struck a pet (missiles_update: Foe::take, monprop_hit) after the pet loop read
                 // its foe: those blows, Crushing Blows, poison and knockback now, in the pet loop's order, the pet found
                 // by its id (pets_turn may have dropped or added some).
-                for (std::size_t slot = side.pets; slot < allies && foes[slot].pet; ++slot) {
+                for (std::size_t slot = side.pets; slot < side.pets_end; ++slot) {
                     const auto& foe = foes[slot];
                     const auto pet = std::ranges::find_if(actor->pets, [&](const Pet& owned) { return owned.monster.id == foe.id; });
                     if (pet == actor->pets.end()) continue;
@@ -965,7 +986,8 @@ auto Fight::land_on_monster(std::size_t monster_index, const Foe& foe, std::uint
         for (const int shooter : foe.shot_by)
             if (const auto found = std::ranges::find(revived_ids, shooter, &std::pair<int, int>::first); found != revived_ids.end() && !shot_owner) shot_owner = hero_of(found->second);
         if (!dead) return;
-        const auto kill = [&] { killed(monster_index, now_ms, by_pet || shot_owner || cursed(struck) || std::ranges::any_of(foe.melee_by, [&](int striker) { const int at_index = this->monster_index(striker); return at_index >= 0 && cursed(monsters[std::size_t(at_index)]); })); };
+        // The killer is a monster or a pet, with no gear: its event 9 has nothing to roll (KillRecord::none).
+        const auto kill = [&] { killed(monster_index, now_ms, by_pet || shot_owner || cursed(struck) || std::ranges::any_of(foe.melee_by, [&](int striker) { const int at_index = this->monster_index(striker); return at_index >= 0 && cursed(monsters[std::size_t(at_index)]); }), KillRecord::none); };
         if (!shot_owner) { kill(); return; }
         Hero& acting = *actor;
         act_as(*shot_owner);
@@ -1103,8 +1125,33 @@ auto Fight::iron_maiden_back(const d2d::rules::StruckBlow& blow, std::uint32_t n
         if (const auto back = d2d::rules::iron_maiden_fine(true, false, false, physical, striker.reflect_pct, 0, 0)) {
             const int fine = d2d::rules::resisted_fine(*back, std::max(striker.target(*game_data).res[0], -100));
             const bool out_of_gh = striker.mode != "GH";
-            if (hurt(*game_data, striker, fine >> 8, now_ms, fine & 255, maiden->hit_class, false, 0, record_gets_hit(maiden->result_flags | 0x20))) { killed(std::size_t(index), now_ms); return; }   // FUN_005c5f50's record: ResultFlags | 0x20, a GH only with flag 4 (FUN_0057cee0)
+            if (hurt(*game_data, striker, fine >> 8, now_ms, fine & 255, maiden->hit_class, false, 0, record_gets_hit(maiden->result_flags | 0x20))) { killed(std::size_t(index), now_ms, true, KillRecord::none); return; }   // FUN_005c5f50's record: ResultFlags | 0x20, a GH only with flag 4 (FUN_0057cee0)
             if (out_of_gh) striker.struck_event = true;   // 0x4021: FUN_0057cee0's 0x4000 branch raises event 4
+        }
+    }
+
+// The struck player's own event 1 / 2 (FUN_0057c6c0 0x57c7ed..0x57c7f3, after its striker's 5 / 6, before the
+// striker's heal at 0x57c826), for a record that raises it (StruckBlow::struck_event). item_damagetomana (stat
+// 114, FUN_005bfbb0): a player wearer, the record total (+0x4c) above 0, mana under the most: mana + MulDiv(total,
+// value, 100) (rules::mana_from_damage), overlay 0x98 (stealmana).
+auto Fight::struck_events(const d2d::rules::StruckBlow& blow, std::uint32_t now_ms) -> void {
+        constexpr int kStealMana = 0x98;
+        if (!blow.struck_event) return;
+        auto& values = actor->character.stats.values;
+        const auto clamped = [](std::int64_t value) { return int(std::clamp<std::int64_t>(value, std::numeric_limits<int>::min(), std::numeric_limits<int>::max())); };
+        if (const auto mana = d2d::rules::mana_from_damage(clamped(values[d2d::d2s::kMana]), clamped(values[d2d::d2s::kMaxMana]), clamped(d2d::rules::blow_total(blow)),
+                                                          int(actor->psum[d2d::rules::kStatDamageToMana]))) {
+            values[d2d::d2s::kMana] = *mana;
+            d2d::rules::add_one_shot(actor->one_shots, kStealMana, now_ms);
+        }
+        // Skill when struck (stat 201, FUN_005c05a0): the record's result flag 4 (StruckBlow::landed), a roll on the
+        // wearer's seed (FUN_0045c3e0), cast by the player on its striker, or at its own spot with none, flag 0.
+        // ponytail: a struck merc's gear isn't asked.
+        const int other = blow.striker >= 0 ? monster_index(blow.striker) : -1;
+        for (const auto& event_skill : d2d::rules::event_skills(gear_props(*game_data, actor->character.items), d2d::rules::kStatSkillOnGetHit)) {
+            const auto* row = game_data->skills.get(event_skill.skill);
+            if (d2d::rules::get_hit_cast(event_skill.chance, blow.landed, other >= 0, row != nullptr, actor->seed).cast)
+                static_cast<void>(item_cast({ .skill = event_skill.skill, .level = event_skill.level, .target = other }, now_ms));   // a refused cast is no cast
         }
     }
 
@@ -1120,7 +1167,7 @@ auto Fight::thorns_back(const d2d::rules::StruckBlow& blow, std::uint32_t now_ms
             if (!striker.alive()) return;
             const int back_fine = std::max(d2d::rules::resisted_fine(*back, std::max(striker.target(*game_data).res[0], -100)), 0);
             const bool out_of_gh = striker.mode != "GH";
-            if (hurt(*game_data, striker, back_fine >> 8, now_ms, back_fine & 255, 0, false, 0, record_gets_hit(0x4021))) { killed(std::size_t(index), now_ms); return; }
+            if (hurt(*game_data, striker, back_fine >> 8, now_ms, back_fine & 255, 0, false, 0, record_gets_hit(0x4021))) { killed(std::size_t(index), now_ms, true, KillRecord::none); return; }
             if (out_of_gh) striker.struck_event = true;   // 0x4021: FUN_0057cee0's 0x4000 branch raises event 4
             return;
         }
@@ -1309,11 +1356,14 @@ auto Fight::hurt_side(std::span<Foe> side, std::uint32_t now_ms) -> void {
         frozen_armor_events(foe, now_ms);                    // after the absorbs, as FUN_0057dbf0 runs 0xb first (0x57dc43)
         // FUN_0057c6c0 takes the records one at a time (FUN_0057d4f0, 0x57d5c7): a record's strike events
         // (0x57c7cc..0x57c7f3: Iron Maiden's domeleedamage, Thorns'), then its striker's heal (FUN_0057c420, 0x57c826),
-        // before the next record's.
+        // before the next record's. Once a record took the life, the player is in death mode and FUN_0057c6c0 returns
+        // at FUN_005541b0 (modes 0 / 0x11) for the rest: their own events (struck_events) raise nothing.
+        // ponytail: Iron Maiden's and Thorns' returns still answer the records after the lethal one.
         auto preview = drain_preview();
         for (const auto& blow : foe.blows) {
             iron_maiden_back(blow, now_ms);
             thorns_back(blow, now_ms);
+            if (!preview.over) struck_events(blow, now_ms);
             drain_heal(blow, preview);
         }
         // Mana Burn and the El drains (FUN_0057aa60 / FUN_0057aaa0: under one point left is none).

@@ -1,0 +1,132 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// An item event's cast: the skill an item stat casts on attack, hit, kill or when struck (rules::event_cast,
+// rules::get_hit_cast) going out from the player or its merc, as game.exe's FUN_005fdca0 / FUN_005fdd60 send it.
+
+#include "fight.hpp"
+
+#include "ai/units.hpp"
+#include "character.hpp"
+#include "gamedata.hpp"
+#include "level.hpp"
+
+#include <item_events.hpp>
+#include <rules.hpp>
+#include <skills.hpp>
+
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <utility>
+
+namespace d2d::game {
+
+using d2d::rules::ServerDoFunction;
+
+// FUN_005fdca0 (ECX the caster, EDX the skill; level, the target unit, the flag) and FUN_005fdd60 (the same with
+// x, y for the unit): nothing for a caster in state 0x36 (uninterruptable, FUN_00639df0) or with no game
+// (FUN_00554010). FUN_005fda80 then needs the skill's ItemEffect (+0x16a) not 0 and settles the target by its
+// ItemTarget (+0x120):
+//   1 the caster itself (Enchant);
+//   2 a spot rolled about the caster (FUN_005fd850, Teleport): up to 10 tries of x, y = the caster's subtile +
+//     its seed's next low dword % 40 - 20, x then y, the first that FUN_0064d870 finds open; none, no cast;
+//   3 a corpse (FUN_0056e390: the units within 10 of the caster's own spot, filter FUN_0056e370, the first),
+//     none, no cast (Poison Explosion);
+//   4 with no target, the unit at caster +0xa0 when caster +0xc8 has 0x20000 (FUN_00553010; Bone Spirit, Fist
+//     of the Heavens).
+// A row with +8 & 2 runs its start (FUN_0056f640) first; then FUN_0056f7f0(skill, level, 0: no cost, 1: an item,
+// flag): no test that the caster has the skill; a skill not InTown stops in town; the do is srvdofunc, or
+// ItemEffect over 1 with the flag; a srvmissile goes too, aimed through the target with the flag. Nothing is paid
+// and no delay starts. ItemEffect 36 (FUN_005d4db0, Nova and Frost Nova) is the ring of srvmissilea (FUN_0056d400)
+// centred on the target, the caster its owner (EDX at 0x5d4e53, the target the first stack word), none without
+// one; 151 (FUN_005ca260, Chain Lightning) is do 26's bolt at the target (dx, dy = target - caster where do 26
+// passes 0, 0). With flag 0 (a cast when struck, or by the struck unit) the do is srvdofunc's, so a Nova is the
+// caster's own.
+// ponytail: ItemTarget 2's point test is FUN_0064d870 with the caster's pattern (FUN_00649180) and its path's
+// mask (FUN_00648c10), not traced for a player: d2d asks Level::unit_blocked. ItemTarget 3's walk is taken as
+// corpse_near's (nearest within 2 cells, not FUN_0056e370's first), ItemTarget 4's stored target (+0xa0) as none,
+// and a start function (+8 & 2) as the do's own checks. The merc casts its missiles and curses (Caster's
+// spot kinds) only; the helpers' packets (0x99 / 0x9a: ItemCltEffect on a joined client) aren't sent.
+auto Fight::item_cast(const ItemCast& cast, std::uint32_t now_ms) -> bool {
+        const auto* skill = cast.skill > 0 ? game_data->skills.get(cast.skill) : nullptr;
+        if (!skill || skill->item_effect == 0 || cast.level < 1) return false;
+        if (cast.merc ? !actor->merc || !actor->merc->alive() || actor->merc->uninterruptable() : dead() || uninterruptable()) return false;
+        const float from_x = cast.merc ? float(actor->merc->unit.x) : actor->player.x;
+        const float from_y = cast.merc ? float(actor->merc->unit.y) : actor->player.y;
+        int target = cast.target >= 0 && std::size_t(cast.target) < monsters.size() ? cast.target : -1;
+        float to_x = target >= 0 ? float(monsters[std::size_t(target)].unit.x) : from_x;
+        float to_y = target >= 0 ? float(monsters[std::size_t(target)].unit.y) : from_y;
+        auto& seed = cast.merc ? actor->merc->seed : actor->seed;
+        switch (skill->item_target) {
+            case 1: target = -1; to_x = from_x; to_y = from_y; break;
+            case 2: {
+                const int at_x = int(std::floor(from_x * 5)), at_y = int(std::floor(from_y * 5));
+                std::optional<std::pair<int, int>> open;
+                for (int tries = 0; tries < 10 && !open; ++tries) {
+                    const int spot_x = int(seed.next() % 40u) - 20 + at_x;
+                    const int spot_y = int(seed.next() % 40u) - 20 + at_y;
+                    if (!level->unit_blocked((float(spot_x) + 0.5f) / 5, (float(spot_y) + 0.5f) / 5)) open = std::pair{ spot_x, spot_y };
+                }
+                if (!open) return false;
+                target = -1;
+                to_x = (float(open->first) + 0.5f) / 5; to_y = (float(open->second) + 0.5f) / 5;
+                break;
+            }
+            case 3: {
+                const int corpse = corpse_near(from_x, from_y, skill->srvstfunc);
+                if (corpse < 0) return false;
+                target = corpse;
+                to_x = monsters[std::size_t(corpse)].unit.x; to_y = monsters[std::size_t(corpse)].unit.y;
+                break;
+            }
+            default: break;
+        }
+        if (in_town(level) && !skill->in_town) return false;
+        const int effect = cast.item_flag && skill->item_effect > 1 ? skill->item_effect : 0;
+        constexpr int kTargetRing = 36;
+        Caster caster{ from_x, from_y, cast.level, target, to_x, to_y, cast.merc };
+        if (effect == kTargetRing) {
+            if (target < 0) return false;
+            caster.x = to_x; caster.y = to_y;                   // FUN_0056d400's centre: the target
+            fire(*skill, now_ms, caster);
+            return true;
+        }
+        if (missile_skill(*skill)) { fire(*skill, now_ms, caster); return true; }
+        if (cast.merc) {
+            if (!spot_skill(*skill) || (skill->srvdofunc != ServerDoFunction::kCurse && skill->srvdofunc != ServerDoFunction::kConfuse)) return false;
+            spot(*skill, now_ms, caster);
+            return true;
+        }
+        // The player's do reads its own target and cast point (Hero::attack_mon, cast_x / cast_y): the cast's for it.
+        struct Keep {
+            Hero& hero;
+            int attack_mon;
+            float cast_x, cast_y;
+            ~Keep() { hero.attack_mon = attack_mon; hero.cast_x = cast_x; hero.cast_y = cast_y; }
+        } keep{ *actor, actor->attack_mon, actor->cast_x, actor->cast_y };
+        actor->attack_mon = target;
+        actor->cast_x = to_x; actor->cast_y = to_y;
+        if (spot_skill(*skill)) spot(*skill, now_ms, caster);
+        else if (summon_skill(*skill)) { summon(*skill, cast.level, to_x, to_y, now_ms); item_summoned = true; }   // the missile pass rebinds its pet foes
+        else if (!start_state(*skill, cast.level, now_ms)) return false;
+        return true;
+    }
+
+// FUN_005c0470 for each of the wearer's layers of the stat (rules::event_skills), on the wearer's seed (+0x20): an
+// ItemTgtDo row is cast by the other on itself; no row on these stats has one in 1.14d's Skills.txt (only Teleport,
+// a skill when struck), so d2d casts none for it.
+// ponytail: the order of the wearer's hooks on one event (FUN_0055b800 files them as the stats change) wasn't
+// traced: the layers go in the gear's order, after the freeze and the howl.
+auto Fight::item_event_skills(int stat, bool merc, int other, bool record, bool record_flag_20, std::uint32_t now_ms) -> void {
+        if (merc && (!actor->merc || !actor->merc->alive())) return;
+        const auto props = gear_props(*game_data, merc ? actor->character.merc_items : actor->character.items);
+        for (const auto& event_skill : d2d::rules::event_skills(props, stat)) {
+            const auto* row = game_data->skills.get(event_skill.skill);
+            auto& seed = merc ? actor->merc->seed : actor->seed;
+            const auto cast = d2d::rules::event_cast(event_skill.chance, record, record_flag_20, other >= 0, row != nullptr, row && row->item_tgt_do, seed);
+            if (cast.cast && !cast.by_other)
+                static_cast<void>(item_cast({ .skill = event_skill.skill, .level = event_skill.level, .target = other, .merc = merc, .item_flag = cast.item_flag }, now_ms));   // a refused cast is no cast
+        }
+    }
+
+}  // namespace d2d::game
