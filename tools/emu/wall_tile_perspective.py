@@ -5,7 +5,7 @@ r"""Verify FUN_006b8950 (wall_tile_perspective) in stock game.exe 1.14d.
 
 # gaps-runs: 006b8950
 
-FUN_006b8950 (0x6b8950..0x6b8de0) draws one wall tile's blocks through the
+FUN_006b8950 (0x6b8950..0x6b8de7) draws one wall tile's blocks through the
 perspective pipeline. EAX is the mode word FUN_006b7fd0 keeps, and five stack
 words follow (`ret 0x14`): the tile set, the x shift, the z shift, the light
 table and the alpha byte.

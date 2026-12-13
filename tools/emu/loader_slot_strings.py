@@ -5,7 +5,7 @@ r"""Verify FUN_005234d0 (loader_slot_strings) in stock game.exe 1.14d.
 
 # gaps-runs: 005234d0
 
-FUN_005234d0 (0x5234d0..0x5239b1) takes no argument and fills three registered
+FUN_005234d0 (0x5234d0..0x5239b8) takes no argument and fills three registered
 slot pairs: a size word and a buffer pointer for each of three names.
 
     if (DAT_0x882744 != 0 || DAT_0x882750 != 0) -> the internal-error path

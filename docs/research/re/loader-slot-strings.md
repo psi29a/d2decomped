@@ -6,7 +6,7 @@ in `slot_string_pair_check` (slot-string-pair-check.md) and `0x521e75` in `FUN_0
 built-in name tables, and it refuses to run when either of the first two pointers is
 already set.
 
-## The disassembly (0x5234d0..0x5239b1)
+## The disassembly (0x5234d0..0x5239b8)
 
 | Address  | Instruction                                | Role                                                    |
 |----------|--------------------------------------------|---------------------------------------------------------|

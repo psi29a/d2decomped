@@ -5,7 +5,7 @@ r"""Verify FUN_0043b9f0 (bnet_message_box) in stock game.exe 1.14d.
 
 # gaps-runs: 0043b9f0
 
-FUN_0043b9f0 (0x43b9f0..0x43bee0) takes one register argument, ECX pointing at
+FUN_0043b9f0 (0x43b9f0..0x43becf) takes one register argument, ECX pointing at
 a {code, text} pair, and raises one Battle.net message box for that code.
 
     index = code - 1
