@@ -5,6 +5,7 @@
 // rules::knockback_point. No game data needed at runtime. With a file
 // argument (knockback_point.py's `gen` cases) it prints each line with
 // d2d's answer instead, to diff with the oracle's `game` output.
+#include <case_input.hpp>
 #include <monsters.hpp>
 
 #include <cassert>
@@ -13,6 +14,7 @@
 #include <fstream>
 #include <iterator>
 #include <sstream>
+#include <stdexcept>
 #include <string>
 #include <utility>
 
@@ -45,9 +47,15 @@ int main(int argc, char** argv) try {
         }
         std::string line;
         while (std::getline(input, line)) {
+            if (line.find_first_not_of(" \t\r") == std::string::npos) continue;
+            // knockback_point.py's `gen` ranges: 16-bit subtiles, the attacker
+            // up to 40000 off either way, a length byte. Else the line throws.
             std::istringstream fields(line);
             Case row{};
-            if (!(fields >> row.x >> row.y >> row.from_x >> row.from_y >> row.dist)) continue;
+            using d2d::test::read_in;
+            if (!read_in(fields, row.x, 0, 0xffff) || !read_in(fields, row.y, 0, 0xffff) || !read_in(fields, row.from_x, -0x10000, 0x1ffff)
+                || !read_in(fields, row.from_y, -0x10000, 0x1ffff) || !read_in(fields, row.dist, 0, 0xff))
+                throw std::invalid_argument("a malformed case line: " + line);
             const auto [end_x, end_y] = answer(row);
             std::printf("%d %d %d %d %d %d %d\n", row.x, row.y, row.from_x, row.from_y, row.dist, end_x, end_y);
         }
