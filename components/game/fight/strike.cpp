@@ -1242,6 +1242,10 @@ auto Fight::knock_back(Monster& target, float from_x, float from_y, std::uint32_
         if (!type_info.can_get_hit || !type_info.can_knock_back) return;
         const int x = int(std::floor(target.unit.x * 5)), y = int(std::floor(target.unit.y * 5));
         auto end = d2d::rules::knockback_point(x, y, int(std::floor(from_x * 5)), int(std::floor(from_y * 5)), type_info.base == 0x4e ? 10 : 5);
+        // game.exe's subtiles are never negative; a monster carried across
+        // levels (monsters_cross) can be, so the 16-bit point is undone into
+        // a step from (x, y), at most dist / 2 + 1 long.
+        end = { x + int(std::int16_t(end.first - x)), y + int(std::int16_t(end.second - y)) };
         const auto blocked = [&](int at_x, int at_y) { return level->unit_blocked((float(at_x) + 0.5f) / 5, (float(at_y) + 0.5f) / 5, target.unit.shape); };
         static_cast<void>(d2d::rules::straight_line(x, y, end, blocked));   // only the cut point matters, not whether the line was clear
         const bool moves = end != std::pair{ x, y };
