@@ -28,8 +28,8 @@ lead byte (`unit >> shift | lead`, `0x5261ca–0x5261d8`) and one `0x80 |`
 six-bit byte per 6 of shift (`0x5261e0–0x5261f0`); it returns the bytes
 written, -1 past the table, which no 16-bit unit reaches: one byte under
 0x80, two under 0x800, else three. `FUN_005263e0` (ECX the byte output, EDX
-the units, a byte capacity on the stack) and `FUN_00526430` loop it over a
-string. d2d: `tbl::append_unit` (`text_units.hpp`); `tools/emu/utf8_encode.py
+the units, a byte capacity on the stack) and `FUN_00526430` (`utf8_units_len`,
+the byte count that write needs) loop it over a string. d2d: `tbl::append_unit` (`text_units.hpp`); `tools/emu/utf8_encode.py
 --mutation-check` runs every unit 0..0xffff through it.
 
 The font map affects the separate sizing helper `FUN_00527d50`, not the UTF-8
@@ -199,6 +199,7 @@ JPN/KOR use a different glyph pipeline entirely (multi-byte).
 | `0x525fb0` | `FUN_00525fb0` | Sibling helper: formats an integer with comma separators. |
 | `0x526100` | `FUN_00526100` | Decodes one UTF-8 sequence to one 16-bit unit and returns its byte length. |
 | `0x526320` | `FUN_00526320` | Converts a complete NUL-terminated UTF-8 value. |
+| `0x526430` | `FUN_00526430` | `utf8_units_len`: the UTF-8 byte length of a NUL-terminated run of 16-bit units, up to the signed count in EDX. A run that starts with 0 gives 0 and the encoder's -1 ends it early. Verified by `tools/emu/utf8_units_len.py`. |
 | `0x526e40` | `FUN_00526e40` | Copies NUL-terminated UTF-8 into at most n 16-bit units through `FUN_006c7410`. |
 | `0x5276e0` | `FUN_005276e0` | 1 for a lead byte: from 0x20 and outside every `default.map` range. |
 | `0x527790` | `FUN_00527790` | Loads `default.map` and its mapping/multibyte tables. |
