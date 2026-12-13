@@ -5,6 +5,9 @@ namespace d2 {
 
 inline constexpr auto kAppVersion   = "@D2D_VERSION@";
 inline constexpr auto kUpdateApiUrl = "@D2LAUNCHER_UPDATE_URL@";
+// The release package CPack names for this build: d2d-<version>-<system>-<processor>.<ext>.
+inline constexpr auto kPackageSystem    = "@CMAKE_SYSTEM_NAME@";
+inline constexpr auto kPackageProcessor = "@CMAKE_SYSTEM_PROCESSOR@";
 inline constexpr auto kPatchUrl     = "@D2_PATCH_URL@";
 inline constexpr auto kSentryDsn    = "@d2d_sentry_dsn@";
 
