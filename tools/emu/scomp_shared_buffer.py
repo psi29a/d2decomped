@@ -280,11 +280,13 @@ def main():
     check_all(None)
     for note in errors[base:]:
         print(f"FAIL {note}")
-    if len(errors) == base:
+    failed = len(errors) > base
+    if not failed:
         print(f"ok: {len(cases)} cases for FUN_0041e440 (scomp_shared_buffer)")
 
+    caught = 0
+    missed = 0
     if args.mutation_check:
-        caught = 0
         for mutation in MUTATIONS:
             before = len(errors)
             check_all(mutation)
@@ -293,10 +295,12 @@ def main():
                 print(f"caught FUN_0041e440.{mutation}: {errors[before]}")
             else:
                 print(f"FAIL mutation {mutation} not caught")
-                errors.append(f"mutation {mutation} not caught")
+                missed += 1
         print(f"ok: {caught} mutations caught for FUN_0041e440" if caught == len(MUTATIONS)
               else f"FAIL: {caught} of {len(MUTATIONS)} mutations caught")
-    raise SystemExit(1 if errors else 0)
+    # The caught mutants put their notes in errors; only a baseline failure or a
+    # missed mutant is a failure of this run.
+    raise SystemExit(1 if failed or missed else 0)
 
 
 if __name__ == "__main__":
