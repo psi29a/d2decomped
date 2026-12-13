@@ -3011,6 +3011,7 @@ address	name	evidence
 00643470	pair_scale_and_offset	Four stack args (ret 0x10): *out3 = wrap((a-b)*16) - 16, *out4 = wrap((a+b)*8) + 16. No branch. Leaf measured 2026-12-05.
 006434a0	pair_scaled_by_5	Four stack args (ret 0x10): *out3 = wrap(a*5), *out4 = wrap(b*5). No branch. Leaf measured 2026-12-05.
 006434c0	pair_div_5_signed_bias	Four stack args (ret 0x10): *out3 = f(a), *out4 = f(b) with f(x) = trunc(x/5) for x >= 0 and trunc(x/5) - 1 below. Leaf measured 2026-12-05.
+00643510	pair_affine_floor_div_32	Two pointers (ret 8): *pa = floor(wrap32(2b+a)/32), *pb = floor(wrap32(2b-a)/32) with a=*pa, b=*pb; SAR-by-5 floors. Callers FUN_0045aff0, FUN_00476bc0, FUN_004da350 (the step tail gfx.md reads as mapping the draw offset back to a position). frontier-ring.md
 00643580	skill_param_by_level	Fastcall (skill, level ≥ 1): +0x160 + (level − 1) × +0x164 of its Skills.txt row (data tables +0xb98, 0x23c bytes, count +0xba0); 0 otherwise. Only caller d2d_skills_calc_operand (unnamed-frontier.md)
 00643620	unit_state_list_set	stack on, EDI unit, EBX state: on makes or finds the state's stat list (FUN_006256b0 / FUN_006251f0, FUN_00626e10), off detaches and frees it
 00643690	skill_passivestate	(skill id) -> Skills record +0x94 passivestate if > 0, else 0 (also for an id outside [0, [0x744304]+0xba0)); skills.md "Skill accessors"
