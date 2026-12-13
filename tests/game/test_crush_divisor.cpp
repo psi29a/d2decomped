@@ -48,7 +48,7 @@ std::int64_t crush_of(const GameData& data, int row, int kind, int players) {
 // whatever the kind, a superunique too, and without the player share at any count (4 players would give 10 to a plain unique
 // too); each player after the first adds a share of the divisor from FUN_005738f0's table (2 players +50 percent, 3 +100, 8 +350).
 struct Pin { std::string_view id; int kind, players; std::int64_t crush; };
-constexpr std::array<Pin, 14> kPins{ {
+constexpr std::array<Pin, 17> kPins{ {
     { "zombie1", 0, 1, 16777216 },
     { "zombie1", 1, 1, 16777216 },
     { "zombie1", 2, 1, 16777216 },
@@ -63,6 +63,9 @@ constexpr std::array<Pin, 14> kPins{ {
     { "quillrat1", 2, 3, 8388608 },
     { "roguehire", 0, 4, 6710886 },
     { "roguehire", 3, 1, 6710886 },
+    { "act5hire1", 0, 4, 6710886 },
+    { "act5hire2", 0, 4, 6710886 },
+    { "act5hire2", 3, 1, 6710886 },
 } };
 
 }   // namespace
@@ -90,12 +93,14 @@ int main(int argc, char** argv) try {
             if (line.empty() || line[0] == '#') continue;
             std::istringstream words(line);
             long case_id = 0, row = 0, kind = 0, players = 0;
-            if (!(words >> case_id >> row >> kind >> players) || kind < 0 || kind > 4 || row < 0 || row >= long(data->monsters.types.size())
+            if (!(words >> case_id >> row >> kind >> players) || kind < 0 || kind > 4 || row < 0 || row >= long(data->mon_bin.size())
                 || players < 1 || players > 8) {                                    // a game's 1 to 8 players
                 std::fprintf(stderr, "FAIL: bad case line: %s\n", line.c_str());
                 return 1;
             }
-            std::printf("%ld %lld\n", case_id, static_cast<long long>(crush_of(*data, int(row), int(kind), int(players))));
+            const std::size_t mon_row = data->mon_bin[std::size_t(row)];
+            assert(mon_row < data->monsters.types.size());
+            std::printf("%ld %lld\n", case_id, static_cast<long long>(crush_of(*data, int(mon_row), int(kind), int(players))));
         }
         return 0;
     }
