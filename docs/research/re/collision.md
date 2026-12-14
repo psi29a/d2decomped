@@ -1554,9 +1554,10 @@ unit, no stack arguments, in the order `FUN_00480810` calls them:
   plain `RET`): the missile's per-frame step. A null unit, an out-of-range
   or missing Missiles.txt row (`unit+4`, the same `PTR_DAT_00744304+0xb64`
   table at `0x1a4` per row missiles.md already reads throughout) end in a
-  tail call to `FUN_004cd390(unit)` (a cleanup/removal-sound step: gated on
-  the row's `+0x12` and unit `+0xc4` bit 0x15, calls `FUN_00621150`,
-  `FUN_00465f00`/`FUN_00465ee0`; not traced further here). With a row:
+  tail call to `FUN_004cd390(unit)` (the shared despawn cleanup: gated on
+  the row's `+0x12` and unit `+0xc4` bit 0x15, it drops queued sounds,
+  restarts the held light through `FUN_00621150`/`FUN_00474470` and removes
+  the unit from table A or B; traced by tools/emu/unit_despawn_cleanup.py). With a row:
   `FUN_004cd1c0()` runs first when the row's `+0x131` byte is set (reads
   unaffected `EBX` directly rather than a passed argument — a sound-chance
   check against the row's `+0x130` byte and the unit's own seed state,
