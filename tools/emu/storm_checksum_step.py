@@ -17,7 +17,8 @@ h starts at *acc when acc is non-null and at 0 otherwise. Bit 0 of the mode ORs
     idx = (byte ^ h) & 0xff
     h   = (h >> 8) ^ table[idx]          # table: 256 dwords at 0x708448
 
-and bit 2 negates h. The model below keeps that loop; the fixed and random cases
+and bit 2 complements h (`h ^= 0xffffffff`, a bitwise NOT, not a negation).
+The model below keeps that loop; the fixed and random cases
 cover reseeds, plain feeds, finalize and null-accumulator calls.
 """
 import argparse
@@ -85,12 +86,16 @@ def check_case(machine, case):
         sentinel = machine.r32(0x5A5A1000 + (case["index"] & 0xFFFF))
         if sentinel != 0xDDDDDDDD:
             raise CaseFailure("a null-accumulator call wrote somewhere it must not")
+        if machine.r32(ACC) != case["seed"]:
+            raise CaseFailure("a null-accumulator call wrote through *acc")
+        if bytes(machine.read(case["buf"], len(case["data"]))) != case["data"]:
+            raise CaseFailure("a null-accumulator call changed the input bytes")
 
 
 MUTATIONS = {
     "reseed_to_zero": "bit 0 seeds the hash with 0 instead of all ones",
     "reseed_none": "bit 0 leaves the incoming seed alone",
-    "no_invert": "bit 2 does not negate h",
+    "no_invert": "bit 2 does not complement h",
     "index_without_xor": "the table index is just the byte, without the running h",
     "shift_by_four": "the hash shifts right by 4 instead of 8",
     "table_off_by_one": "the table index runs one slot off",
