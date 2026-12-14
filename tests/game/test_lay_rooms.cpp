@@ -6,7 +6,8 @@
 // a time come out as all of them brought up at once in the same order;
 // every cell of a room not up holds the first lay's picks and walk; and
 // rooms going down (an order that isn't the last one's start) lay the rest
-// again from scratch. River of Flame (presets) and the Blood Moor (plain
+// again from scratch. The shuffled order must change some up room's
+// picks, or relevel laid nothing. River of Flame (presets) and the Blood Moor (plain
 // rooms). Needs the game data; SKIPs without it.
 
 #include <dt1.hpp>
@@ -135,6 +136,20 @@ void first_lay_kept(const Level& laid, const Level& first, const std::vector<std
     check(cells > 0, what + ": no cell of a room not up looked at");
 }
 
+// Some cell of a room in `came_up` laid other than the first lay: relevel did lay it again.
+bool relaid(const Level& laid, const Level& first, const std::vector<std::size_t>& came_up) {
+    const auto laid_ids = tile_ids(laid), first_ids = tile_ids(first);
+    const int width = laid.ds1.width();
+    for (int y = 0; y < laid.ds1.height(); ++y)
+        for (int x = 0; x < width; ++x) {
+            const int room = room_holding(laid, x, y);
+            if (room < 0 || !std::ranges::contains(came_up, std::size_t(room))) continue;
+            const auto cell = std::size_t(y) * std::size_t(width) + std::size_t(x);
+            if (cell_keys(laid, laid_ids, cell) != cell_keys(first, first_ids, cell)) return true;
+        }
+    return false;
+}
+
 void check_level(GameData& data, int id) {
     const auto build = [&] { return build_level(data, *data.builder, id); };
     const auto by_rooms = build(), at_once = build(), first = build(), down_fresh = build();
@@ -150,6 +165,7 @@ void check_level(GameData& data, int id) {
         relevel(*by_rooms, came_up);
     }
     relevel(*at_once, came_up);
+    check(relaid(*by_rooms, *first, came_up), name + ": no room up laid other than the first lay");
     same_lay(*by_rooms, *at_once, name + ", a room at a time");
     first_lay_kept(*by_rooms, *first, came_up, name + ", rooms up");
 
