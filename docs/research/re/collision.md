@@ -3097,16 +3097,26 @@ Re-check: `python3 tools/ghidra/fn.py 004adce0 004add80 004ae3c0`; disassemble
   Ghidra's `CheckCatapultFiringPosition` is a lead; the class numbers
   are as read.
 - **`FUN_004aed30`** (0x97 bytes, `004aed30`..`004aedc6`, fastcall ECX
-  unit, plain `RET`): null returns. In order: `FUN_0046ec10` (ECX the
+  unit, plain `RET`; named `client_unit_free` in names.tsv): null returns.
+  In order: `FUN_0046ec10` (ECX the
   unit), `FUN_00466cb0(unit, 1)`, free the inventory (`FUN_0063ac40` on
   `+0x60`, then `+0x60 = 0`); when the global act pointer `0x7a0634` is set:
   `FUN_00649f50`, `FUN_0064c370` (path collision and room removal) and
   `FUN_00464930(unit)`; free the path (`FUN_00648460(0, +0x2c)`, `+0x2c =
   0`); swap the light map (`FUN_00643a00(unit, 0)`) and free a returned
-  one with `FUN_004743d0`; for a monster with monster data whose `+0x2c`
-  pointer is set, free that block (`FUN_0040b3c0` with the string at
+  one with `FUN_004743d0`; last, when the type word at `+0` is 1 and the
+  monster data pointer at `+0x14` holds a nonzero dword at its own `+0x2c`,
+  report that block (`FUN_0040b3c0` with the string at
   `0x6da5c8`, `".\UNIT\Monster.cpp"`, line `0x66`) and zero it. Single
   caller `FUN_00465870` (`FreeAny`) at `00465903`.
+  `Disasm 0x4aed30..0x4aedc6` on 2026-12-14 confirmed the order above,
+  including the type-word test that the first pass of this note left out;
+  `XrefsTo 0x4aed30` on 2026-12-14 lists the one call and `DumpBytes
+  0x6da5c8` reads `.\UNIT\Monster.cpp`. `tools/emu/client_unit_free.py`
+  stubs every callee, controls the act pointer and the unit words, and its
+  `--mutation-check` catches five defects (`act_gate_inverted`,
+  `inv_word_kept`, `sound_free_unconditional`, `err_line_off_by_one`,
+  `path_args_swapped`).
 
 d2d: not ported; d2d has no client unit pool.
 
