@@ -2443,6 +2443,7 @@ address	name	evidence
 005b1bc0	bucketed_entry_node_find	Fastcall (ECX entry with +0 in {0,1} and +0xd0 a bucket index, EDX structure with list heads at +0x10f8): first node of that bucket's forward list (next +8) whose dword +0 equals ECX, else 0. Caller FUN_005b1c00 ORs/ANDs bits into the node's +4. No other caller found (measured 2026-12-05)
 005b2f70	place_monster_at_unit	Five stack words (unit, class, count, radius, request word) into the 40-byte block FUN_005b2a00 reads; spot from the static path for types 2/4/5, else path_get_x/y (monsters.md "Placing a pack at a unit")
 005b30e0	quest_callback_pack	pack registers and seven stack arguments into callback record for FUN_005b2a00
+005b3570	spawn_random_monster	Caller is the message-39 handler FUN_005ac1d0; fastcall ECX unit EDX room with two stack words (ret 8), level record from FUN_0061a1b0/FUN_0061db70, one seed_rand_below draw picks the entry slot and mode bit 0 against [0x6ce268] selects it for FUN_005b2a00 (spawn-random-monster.md); tools/emu/spawn_random_monster.py
 005b3750	act4_opening_alert	NPC 0x16f and word 0x18 bit 0 gate the low-byte result
 005b43f0	izual_search_gate	quest 0x16 data gate and player iteration
 005b4da0	diablo_act4_share_gate	quest bit, room and act gate player share callback
