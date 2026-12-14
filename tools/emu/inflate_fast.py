@@ -326,15 +326,15 @@ def pack(case):
             _, length, distance = token
             sym = length_symbol(length)
             out.code(lit.codes[sym], lens[sym])
-            out.value(0, ops[sym] & 0xF)
+            out.value(length - LEN_BASE[sym - 257], ops[sym] & 0xF)
             dsym = distance_symbol(distance)
             out.code(dist.codes[dsym], dist.top)
-            out.value(0, dops[dsym] & 0xF)
+            out.value(distance - DIST_BASE[dsym], dops[dsym] & 0xF)
         elif kind == "badmatch":
             _, length = token
             sym = length_symbol(length)
             out.code(lit.codes[sym], lens[sym])
-            out.value(0, ops[sym] & 0xF)
+            out.value(length - LEN_BASE[sym - 257], ops[sym] & 0xF)
             out.code(dist.codes[30], dist.top)
         else:
             raise SystemExit(f"unknown token {token}")
@@ -484,7 +484,7 @@ def model_run(case, mutation=None):
                 distance += hold & ((1 << dextra) - 1)
                 hold >>= (dextra + d.get("dist_shift", 0)) & 31
                 bits -= dextra
-            room = out_pos - bound
+            room = (out_pos - bound) & 0xFFFFFFFF   # unsigned compare, as the listing does
             if distance <= room:
                 src = distance + d.get("direct_src", 0)
                 for _i in range(length):
@@ -636,17 +636,17 @@ def tail_lits(count):
 def fixed_cases():
     lit = ("lit", 0x41)
     return [
-        Case("literals", tokens=[("lit", 0x41), ("lit", 0x42), ("lit", 0x43)]),
-        Case("end_of_block", tokens=[lit, ("lit", 0x44), ("eob",)]),
-        Case("direct_short", tokens=[lit, ("match", 4, 1)]),
+        Case("literals", tokens=[("lit", 0x41), ("lit", 0x42), ("lit", 0x43)] + tail_lits(20)),
+        Case("end_of_block", tokens=[lit, ("lit", 0x44), ("eob",)] + tail_lits(20)),
+        Case("direct_short", tokens=[lit, ("match", 4, 1)] + tail_lits(20)),
         Case("direct_long", tokens=[("match", 20, 1)]),
         Case("direct_edge", tokens=[("lit", 7), ("lit", 7), ("lit", 7),
-                                    ("match", 6, 3)]),
+                                    ("match", 6, 3)] + tail_lits(20)),
         Case("direct_distinct",
              tokens=[("lit", 0x20), ("lit", 0x21), ("lit", 0x22),
                      ("lit", 0x23), ("match", 4, 3)] + tail_lits(20)),
-        Case("length_extra", tokens=[("match", 12, 1), ("match", 30, 1)]),
-        Case("distance_extra", tokens=[("match", 8, 20), ("match", 9, 300)]),
+        Case("length_extra", tokens=[("match", 12, 1), ("match", 30, 1)] + tail_lits(20)),
+        Case("distance_extra", tokens=[("match", 8, 20), ("match", 9, 300)] + tail_lits(20)),
         Case("dist_repeat", tokens=[("match", 258, 1)]),
         Case("end_of_block",
              tokens=[("lit", 0x20), ("eob",)] + tail_lits(20)),
@@ -663,10 +663,10 @@ def fixed_cases():
              + tail_lits(20), wnext=0, whave=512),
         Case("window_surplus_ge_length", tokens=[("match", 4, 9)],
              wnext=200, whave=512),
-        Case("window_surplus_one", tokens=[("lit", 2), ("lit", 2), ("match", 5, 3)],
-             wnext=100, whave=512),
+        Case("window_surplus_one", tokens=[("lit", 2), ("lit", 2), ("match", 5, 3)]
+             + tail_lits(20), wnext=100, whave=512),
         Case("window_surplus_edge", tokens=[("lit", 3), ("lit", 3), ("lit", 3),
-                                            ("match", 7, 4)],
+                                            ("match", 7, 4)] + tail_lits(20),
              wnext=64, whave=512),
         Case("far_error", tokens=[("match", 6, 600)], wnext=10, whave=32, far=1),
         Case("far_unchecked", tokens=[("match", 6, 600)], wnext=10, whave=32, far=0),
@@ -676,12 +676,13 @@ def fixed_cases():
              wnext=8, whave=8),
         Case("invalid_literal", tokens=[lit, ("badlit",)] + tail_lits(20),
              eob_op=0x40),
-        Case("second_level", tokens=[("lit", 0x5A), ("lit", 0x5B), ("match", 5, 2)],
+        Case("second_level", tokens=[("lit", 0x5A), ("lit", 0x5B), ("match", 5, 2)]
+             + tail_lits(20), lit_root=5),
+        Case("second_level_end", tokens=[("lit", 0x10), ("eob",)] + tail_lits(20),
              lit_root=5),
-        Case("second_level_end", tokens=[("lit", 0x10), ("eob",)], lit_root=5),
-        Case("preset_bits", tokens=[("lit", 0x30), ("lit", 0x31)],
+        Case("preset_bits", tokens=[("lit", 0x30), ("lit", 0x31)] + tail_lits(20),
              hold=0b101, bits=3),
-        Case("start_offset", tokens=[("lit", 1), ("lit", 1), ("match", 5, 2)],
+        Case("start_offset", tokens=[("lit", 1), ("lit", 1), ("match", 5, 2)] + tail_lits(20),
              start=1000),
         Case("input_bound", tokens=[("lit", 1), ("lit", 2), ("lit", 3),
                                     ("lit", 4), ("lit", 5)],
@@ -689,8 +690,9 @@ def fixed_cases():
         Case("output_bound", tokens=[("match", 9, 1), ("match", 9, 1)],
              avail_out=300),
         Case("two_matches", tokens=[("match", 10, 1), ("match", 11, 5),
-                                    ("match", 12, 9)], wnext=128, whave=256),
-        Case("small_window", tokens=[("lit", 4), ("match", 8, 7)],
+                                    ("match", 12, 9)] + tail_lits(20),
+             wnext=128, whave=256),
+        Case("small_window", tokens=[("lit", 4), ("match", 8, 7)] + tail_lits(20),
              wsize=256, wnext=64, whave=256),
     ]
 
