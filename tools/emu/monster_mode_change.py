@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-or-lent
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Verify FUN_00554340 (monster_mode_change) in stock game.exe 1.14d.
 
     cd tools/emu && .venv/bin/python monster_mode_change.py --exe /path/to/game.exe --mutation-check
