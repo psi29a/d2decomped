@@ -282,8 +282,12 @@ there; Act 5 is outside todo.md.
   3dfx 4, opengl 5, d3d 6, rave 7. So neither software mode gets here. They
   fill 6 × 6 vertices of 12 bytes, the raised-roof rule the same: a non-zero
   height gives each +0xc and the environment's RGB. `FUN_004de260` adds
-  `FUN_004f6760`, which asserts driver 4 or more and perspective on. d2d copies
-  the software path, so it isn't affected. The driver has its own test
+  `FUN_004f6760`, which asserts driver 4 or more and perspective on. For
+  `FUN_004de190` (the floor/roof vertex fill for a 0x100 material) each projected
+  vertex's +4 slot picks up a signed offset from `DAT_0071146c` — negated when EAX
+  is 1, positive when 2 — and with the corner flag set only the four corners go;
+  traced by tools/emu/vertex_grid_project.py (names vertex_grid_project). d2d
+  copies the software path, so it isn't affected. The driver has its own test
   (`FUN_00405c30`: 3dfx 4, window 1, d3d 6, else 3), so opengl, rave or d3d
   with window send this table to a software driver. A default setup doesn't: the config starts
   zeroed, D2.ini's VIDEO keys default to 0 (switches.md), and the registry's `Render` is
