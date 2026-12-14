@@ -4648,6 +4648,11 @@ present, runs it there.
 d2d: no function carries this address (store logic is in `rules.hpp`). Not
 traced: the meaning of the mode values and of the `+7` byte's name.
 
+The oracle `tools/emu/npc_trade_repair.py` runs game.exe's own code with the seven
+callees hooked as recorders; it checks the branch path (null npc or record, the three
+special classes, the restock branch, mode 0 against a proxy) and that record `+0x40`
+receives the npc's guid.
+
 Re-check: disassemble `00579430`..`0057950a`.
 ### Client missile hit callbacks that scan or fan out: `FUN_004cf150`, `FUN_004d04d0`, `FUN_004d05e0` (batch 27)
 
