@@ -32,6 +32,10 @@ class CaseFailure(Exception):
     pass
 
 
+def _u32(v):
+    return v & 0xFFFFFFFF
+
+
 def base_mode(case):
     """What FUN_00621190 must answer for the scripted unit fields."""
     if case["unit"] == 0:
@@ -51,7 +55,7 @@ def predict(case):
     events = []
     if case["type"] == 0:                   # the player gate, on [unit]'s own value
         events.append(("transform", case["unit"], 0xB0D, case["type"],
-                       case["class_id"], base_mode(case)))
+                       _u32(case["class_id"]), base_mode(case)))
     override = case["override_applies"] and case["type"] == 0   # the scenario only scripts it there
     answer = case["transformed_type"] if override else base_type(case)
     return events, answer
@@ -62,9 +66,9 @@ def mutated(name, case):
     eff_type = 0 if name == "null_unit_player_path" and case["unit"] == 0 else case["type"]
     gate = eff_type != 0 if name == "player_gate_inverted" else eff_type == 0
     events = []
-    typ, cls = eff_type, case["class_id"]
+    typ, cls = eff_type, _u32(case["class_id"])
     if name == "type_class_swapped":        # the two pointers exchange places
-        typ, cls = case["class_id"], eff_type
+        typ, cls = _u32(case["class_id"]), eff_type
     if gate:
         events.append(("transform", case["unit"], 0xB0D, typ, cls, base_mode(case)))
     override = case["override_applies"] and case["type"] == 0   # what scenario scripts
@@ -157,6 +161,8 @@ FIXED_CASES = [
      "transformed_type": 0, "override_applies": False},      # not the player: no call
     {"unit": 0, "type": 6, "class_id": -1, "fallback": 0, "flag_word": 0, "mode_field": 0,
      "transformed_type": 0, "override_applies": False},      # null unit: type 6, no call
+    {"unit": UNIT, "type": 0, "class_id": -1, "fallback": 3, "flag_word": 0, "mode_field": 0x99,
+     "transformed_type": 2, "override_applies": True},       # player with class 0xffffffff
     {"unit": UNIT, "type": 4, "class_id": 12, "fallback": 77, "flag_word": 0, "mode_field": 9,
      "transformed_type": 5, "override_applies": False},      # a mode answer would differ from the type
 ]
