@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-or-lent
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Verify FUN_00639e30 (unit_second_state_bit) in stock game.exe 1.14d.
 
     cd tools/emu && .venv/bin/python unit_second_state_bit.py --exe /path/to/game.exe --mutation-check
