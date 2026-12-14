@@ -195,6 +195,27 @@ the lists by the records their code links:
 | `0x708378` | `0x70837c` | events, `.?AUEVENTREC@@` (0xc plus extra) | `0x708380` |
 | `0x708384` | `0x708388` | audio streams, `.?AUAUDIOSTREAM@@` (0x50 plus extra) | `0x70838c` |
 
+**The request release, FUN_0041a020 (sfile_request_release)** — traced 2026-12-14.
+One request in ECX, plain RET. It drops two references: the file at `[req+0xc]`
+(count word +0x144) and the stream at `[req+0x30]` (count word +0x4c); a count
+that lands on 0 runs FUN_00419070 / FUN_004199a0 respectively, then SMemFree
+with the tag string "delete". Then it unlinks its embedded queue link P=`[req]`,
+C=`[req+4]`: while C reads signed-negative the slot is ~C, else `req + C - [P+4]`;
+the slot takes P, `[P+4]` takes C again, and the pair clears. Requests append after
+the head, so each node stores {prev at +0, next at +4} with the newest one's next
+being ~head: 0x708364 points at itself in the static image and the slot beside it
+holds that complement. Removing the newest takes the negative branch and puts the
+previous node back into the global head; removing a middle or front node collapses
+the slot arithmetic to the neighbour, because `[prev+4]` still names the node being
+removed while it is queued. The same formula runs in the worker's dequeue (0x41a623)
+and inside the enqueue path;
+`FUN_00417e90` below is this idiom as a helper, and both destructors above embed
+it too. Callers: FUN_0041aad0 (0x41af27), FUN_0041a300 (0x41a3fc), FUN_0041a0e0
+(0x41a0e6), FUN_0041a2c0 (0x41a2e4) and the worker itself (0x41a7ea). **Verified**:
+`tools/emu/sfile_request_release.py` runs it with the three callees hooked (200
+cases, mutation check); the tail/middle/formula unlink shapes each land where the
+disassembly says.
+
 ### Reached code
 
 | Function | What it does |
