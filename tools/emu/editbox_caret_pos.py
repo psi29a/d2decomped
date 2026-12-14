@@ -493,6 +493,34 @@ def describe(key, got, want):
     return f"got={got!r} want={want!r}"
 
 
+MEMSET_CRT = (0x681EF0, 0x681F70)      # the CRT memset the stalled walk keeps calling
+
+
+def loop_stall(rig, run, got):
+    """A bare-LF fixture must stall in the walk's scan, not stop anywhere.
+
+    The walk has read the line height and narrowed the text, then loops on the
+    same non-advancing path; a further slice of instructions must neither reach
+    the return stub nor advance the walk's counters.
+    """
+    if got["returned"]:
+        return "a bare linefeed stopped the walk"
+    if got["heights"] != 2 or got["copied"] == 0 or got["font"] != (FONT_ID,):
+        return "the walk stalled before it measured the line and narrowed the text"
+    machine = rig.machine
+    eip = machine.mu.reg_read(UC_X86_REG_EIP)
+    in_walk = FUNC <= eip < FUNC + 0x35B
+    in_memset = MEMSET_CRT[0] <= eip < MEMSET_CRT[1]
+    if not (in_walk or in_memset):
+        return f"the budget ran out outside the LF scan (eip {eip:#x})"
+    machine.mu.emu_start(eip, emu.RET_MAGIC, count=20000)
+    if machine.mu.reg_read(UC_X86_REG_EIP) == emu.RET_MAGIC:
+        return "the scan got past its stall"
+    if rig.heights != 2 or rig.copied != got["copied"]:
+        return "the stalled walk advanced after the budget ran out"
+    return None
+
+
 def check(exe, seed, count, mutation=None):
     """Run the fixed cases then random ones; compare the run against the
     model key by key. Return a message on the first difference, else
@@ -507,9 +535,9 @@ def check(exe, seed, count, mutation=None):
         except RuntimeError as err:
             return f"case {number} FUN_{FUNC:08x} did not return: {err}"
         if run.get("loop"):
-            if got["returned"]:
-                return (f"case {number} FUN_{FUNC:08x}: a bare linefeed "
-                        f"stopped the walk")
+            stalled = loop_stall(rig, run, got)
+            if stalled:
+                return f"case {number} FUN_{FUNC:08x}: {stalled}"
             continue
         try:
             want = model(run, mutation)
