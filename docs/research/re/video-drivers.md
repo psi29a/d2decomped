@@ -170,7 +170,7 @@ those are what the 3D modes add.
 |---|---|---|---|
 | `+0x00` | (`FUN_004f52e0`) | The first start-up call: 0 is "Error 1" | `0x510020`; GDI returns 1 |
 | `+0x04` | (`FUN_004f52e0`) | Start: ECX to `0x7c9148`, EDX the game's callback table `DAT_007c914c` (lighting.md); GDI makes the critical section `DAT_007c9134` | `0x511ce0` |
-| `+0x08` | `FUN_004f5050` | Shut down; then "Error 21..25" when start-up had failed | `0x511b80` |
+| `+0x08` | `FUN_004f5050` | Shut down; then "Error 21..25" when start-up had failed | `0x511b80` (`ddraw_driver_shutdown`, frontier-ring.md) |
 | `+0x0c` | `FUN_004f5610` | Open the window's surfaces, after `CreateWindowExA` (GDI: an 8-bit DIB section of the resolution and a palette, `FUN_006c7c10`) | `0x5115e0` |
 | `+0x10` | `FUN_004f5900` | Close them, before `DestroyWindow` | `0x511b30` |
 | `+0x14` | `FUN_004f5fa0` | Activated / deactivated (GDI: sets `DAT_007c9144`, which makes `+0x18` refuse) | `0x511c20` |
