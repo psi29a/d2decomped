@@ -17,9 +17,12 @@ through vtable slots: +0x50 with (driver, DAT_0x7c9140, 0x11), +0x54 with
 (driver, width, height, 8), +0x18 up to four times with (driver, a 0x6c byte
 stack descriptor, an out pointer and 0), the surface's +0x30 with
 (surface, &4, &DAT_0x88127c), its +0x58 with (surface, the descriptor) and its
-+0x7c with (surface, DAT_0x881290). A nonzero answer at any step is reported
-with FUN_005103b0 and then FUN_00410610, and the function returns 0. The
-success path stores 1 at DAT_0x881264 and 0 at DAT_0x881268.
++0x7c with (surface, DAT_0x881290). A nonzero answer from the cooperative
+call (slot +0x50) is logged with FUN_005103b0 and the function returns 0,
+except the busy answer it tolerates, which falls through to the display-mode
+setup. A nonzero answer at any step after that is reported with FUN_005103b0
+and then FUN_00410610, and the function returns 0. The success path stores 1
+at DAT_0x881264 and 0 at DAT_0x881268.
 
 The oracle hooks the five helpers the body calls (0x408090, 0x408a60,
 0x681e09, 0x681ef0, 0x5103b0, 0x410610) and plants stubs in the vtable slots of
@@ -183,9 +186,10 @@ def model(spec, tables, objects, mutation=None):
         after[G_MODE_H] = tables[1][spec["flag"]]
 
     if mutation == "coop_arguments_swapped":
-        calls.append(("coop", COOP_FLAGS, spec["hwnd"]))
+        calls.append(("coop", "driver", COOP_FLAGS, spec["hwnd"]))
     else:
-        calls.append(("coop", spec["hwnd"], COOP_FLAGS - 1 if mutation == "coop_flags_wrong" else COOP_FLAGS))
+        calls.append(("coop", "driver", spec["hwnd"],
+                      COOP_FLAGS - 1 if mutation == "coop_flags_wrong" else COOP_FLAGS))
     answer = spec["coop"]
     if mutation == "coop_result_ignored":
         accepted = True
@@ -198,7 +202,7 @@ def model(spec, tables, objects, mutation=None):
 
     if mutation != "mode_call_skipped":
         bpp = 7 if mutation == "mode_bpp_wrong" else 8
-        calls.append(("mode", after[G_MODE_W], after[G_MODE_H], bpp))
+        calls.append(("mode", "driver", after[G_MODE_W], after[G_MODE_H], bpp))
     answer = 0 if mutation == "mode_result_ignored" else spec["mode"]
     if answer != 0:
         return report(calls, MSG_MODE, answer, after, mutation)
@@ -229,7 +233,7 @@ def model(spec, tables, objects, mutation=None):
         out = G_PRIMARY
         if mutation == "primary_out_swapped":
             out = G_RENDER
-        calls.append(("create", tuple(buf), out))
+        calls.append(("create", "driver", tuple(buf), out, 0))
         made = index + 1
         answer = 0 if mutation == "create_result_ignored" else plan[index]
         if answer == 0:
@@ -245,7 +249,7 @@ def model(spec, tables, objects, mutation=None):
         if mutation != "attach_skipped":
             caps = 0x40 if mutation == "attach_caps_wrong" else 4
             out = G_PRIMARY if mutation == "attach_out_wrong" else G_BACK
-            calls.append(("attach", caps, out))
+            calls.append(("attach", "surface", caps, out))
             answer = 0 if mutation == "attach_result_ignored" else spec["attach"]
             if answer != 0:
                 return report(calls, MSG_ATTACH, answer, after, mutation)
@@ -254,7 +258,7 @@ def model(spec, tables, objects, mutation=None):
 
     calls.append(("memset", BUF_SIZE))
     buf = descriptor(0, 0, 0, 0 if mutation == "desc_size_dropped" else BUF_SIZE)
-    calls.append(("desc", buf))
+    calls.append(("desc", "surface", buf))
     answer = 0 if mutation == "desc_result_ignored" else spec["desc"]
     if answer != 0:
         return report(calls, MSG_DESC, answer, after, mutation)
@@ -264,7 +268,7 @@ def model(spec, tables, objects, mutation=None):
         last = 0 if mutation == "render_last_wrong" else 0x840
         size = 0 if mutation == "render_size_dropped" else BUF_SIZE
         out = G_PRIMARY if mutation == "render_out_swapped" else G_RENDER
-        calls.append(("create", descriptor(0, caps, last, size), out))
+        calls.append(("create", "driver", descriptor(0, caps, last, size), out, 0))
         answer = 0 if mutation == "render_result_ignored" else plan[min(made, len(plan) - 1)]
         if answer != 0:
             return report(calls, MSG_RENDER, answer, after, mutation)
@@ -272,7 +276,7 @@ def model(spec, tables, objects, mutation=None):
             after[out] = objects["primary" if out == G_PRIMARY else "render"]
 
     if mutation != "palette_skipped":
-        calls.append(("palette", 0 if mutation == "palette_arg_zeroed" else spec["pal"]))
+        calls.append(("palette", "surface", 0 if mutation == "palette_arg_zeroed" else spec["pal"]))
         answer = 0 if mutation == "palette_result_ignored" else spec["palette"]
         if answer != 0:
             return report(calls, MSG_PALETTE, answer, after, mutation)
@@ -436,6 +440,13 @@ def main():
                "render": machine.alloc(4)}      # the interfaces the stubs hand out
     driver = machine.alloc(4)         # the driver and surface stand-ins
     surface, back, render = objects["primary"], objects["back"], objects["render"]
+
+    def receiver(ptr):
+        if ptr == driver:
+            return "driver"
+        if ptr == surface:
+            return "surface"
+        return f"other:{ptr:#x}"
     driver_table = machine.alloc(4 * 0x80)
     surface_table = machine.alloc(4 * 0x80)
     stubs = {slot: machine.alloc(8) for slot in (0x18, 0x30, 0x50, 0x54, 0x58, 0x7C)}
@@ -449,10 +460,10 @@ def main():
     machine.w32(surface_table + 0x58, stubs[0x58])
     machine.w32(surface_table + 0x7C, stubs[0x7C])
 
-    def stub_create(e):               # vtable slot +0x18: the descriptor and an out pointer
+    def stub_create(e):               # vtable slot +0x18: the descriptor, an out pointer and 0
         words = tuple(e.r32(e.arg(1) + 4 * i) for i in range(BUF_DWORDS))
         out = e.arg(2)
-        state["calls"].append(("create", words, out))
+        state["calls"].append(("create", receiver(e.arg(0)), words, out, e.arg(3)))
         answer = state["creates"].pop(0)
         if answer == 0:
             machine.w32(out, objects["primary" if out == G_PRIMARY else "render"])
@@ -460,26 +471,26 @@ def main():
 
     def stub_attach(e):               # vtable slot +0x30: the caps word and an out pointer
         out = e.arg(2)
-        state["calls"].append(("attach", e.r32(e.arg(1)), out))
+        state["calls"].append(("attach", receiver(e.arg(0)), e.r32(e.arg(1)), out))
         if state["attach"] == 0:
             machine.w32(out, objects["back"])
         return state["attach"]
 
     def stub_desc(e):                 # vtable slot +0x58: the descriptor comes back filled
         words = tuple(e.r32(e.arg(1) + 4 * i) for i in range(BUF_DWORDS))
-        state["calls"].append(("desc", words))
+        state["calls"].append(("desc", receiver(e.arg(0)), words))
         return state["desc"]
 
     def stub_palette(e):              # vtable slot +0x7c
-        state["calls"].append(("palette", e.arg(1)))
+        state["calls"].append(("palette", receiver(e.arg(0)), e.arg(1)))
         return state["palette"]
 
     def stub_coop(e):                 # vtable slot +0x50: the handle and the flags
-        state["calls"].append(("coop", e.arg(1), e.arg(2)))
+        state["calls"].append(("coop", receiver(e.arg(0)), e.arg(1), e.arg(2)))
         return state["coop"]
 
     def stub_mode(e):                 # vtable slot +0x54: width, height and bpp
-        state["calls"].append(("mode", e.arg(1), e.arg(2), e.arg(3)))
+        state["calls"].append(("mode", receiver(e.arg(0)), e.arg(1), e.arg(2), e.arg(3)))
         return state["mode"]
 
     machine.hook(stubs[0x18], stub_create, 4)
@@ -516,7 +527,7 @@ def main():
         if len(got_calls) != len(want_calls):
             raise SystemExit(f"case {number} ({describe(spec)}): {len(got_calls)} calls, want "
                              f"{len(want_calls)}: got {got_calls!r}")
-        for i, (got, want) in enumerate(zip(got_calls, want_calls)):
+        for i, (got, want) in enumerate(zip(got_calls, want_calls, strict=True)):
             if got != want:
                 raise SystemExit(f"case {number} ({describe(spec)}): call {i} differs: "
                                  f"got {got!r}, want {want!r}")
