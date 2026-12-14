@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-or-lent
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Verify FUN_004cb950 (boss_unique_ambient_sound) in stock game.exe 1.14d.
 
     cd tools/emu && .venv/bin/python boss_unique_ambient_sound.py --exe /path/to/game.exe --mutation-check
@@ -74,6 +74,10 @@ class CaseFailure(Exception):
     pass
 
 
+class Budget(SystemExit):
+    """The guest ran out of instruction budget before its return stub."""
+
+
 def _u32(v):
     return v & 0xFFFFFFFF
 
@@ -86,6 +90,7 @@ class Rig:
         self.ticks = []                 # every tick read, in order
         self.queues = []                # (ecx, edx, arg) triples of QUEUE calls
         self.setters = []               # (eax unit, arg) pairs of SET_TIME calls
+        self.categories = []            # (ecx, edx, arg0, arg1) of CATEGORY calls
 
     def install(self):
         m = self.machine
@@ -100,6 +105,9 @@ class Rig:
             return value
 
         def category(e):
+            self.categories.append((_u32(e.mu.reg_read(UC_X86_REG_ECX)),
+                                    _u32(e.mu.reg_read(UC_X86_REG_EDX)),
+                                    _u32(e.arg(0)), _u32(e.arg(1))))
             self.cat = _u32(self.script["cat"])
             return _u32(self.script["cat"])
 
@@ -168,6 +176,7 @@ def verify(machine, rig, cfg, claim=None):
     rig.ticks.clear()
     rig.queues.clear()
     rig.setters.clear()
+    rig.categories.clear()
 
     unit, row = cfg["unit"], cfg["row"]
     type_ok = bool(unit) and _u32(cfg["type_byte"]) == 1
@@ -185,13 +194,15 @@ def verify(machine, rig, cfg, claim=None):
 
     rig.script = {"row": row, "ticks": list(cfg["ticks"]), "cat": cfg["cat"]}
     machine.w32(THROTTLE_GLOBAL, _u32(cfg["last"]))     # at verify time: builds may not be the last word on it
-    before_page = machine.read(row, 0x10) if row else b""
+    before_page = machine.read(row, 0x90) if row else b""
     last_before = machine.r32(THROTTLE_GLOBAL)
 
     try:
         machine.call(FUNC, regs={"eax": unit}, limit=CALL_LIMIT)
     except RuntimeError as err:
         raise CaseFailure(f"the call faulted: {err}") from None
+    if machine.mu.reg_read(emu.UC_X86_REG_EIP) != emu.RET_MAGIC:
+        raise Budget("the call ran out of budget before its return stub")
 
     def require(label, got, want):
         if got != want:
@@ -200,11 +211,15 @@ def verify(machine, rig, cfg, claim=None):
     # the row getter runs whenever the type gate passed, before any tick read
     if type_ok:
         require("row-getter calls", rig.row_calls, [unit])
+    else:
+        require("row-getter calls", rig.row_calls, [])
 
     if gate:
         want_cat = _u32(cfg["cat"] - 6) if claim == "category_drop_six" else cfg["cat"]
         row_field = cfg["other_word"] if claim == "row_field_at_7c" else cfg["row_word"]
+        require("category calls", rig.categories, [(3, 0, 0, 0)])
         require("queue calls", rig.queues, [(row_field, unit, _u32(want_cat + 6))])
+        require("tick reads", rig.ticks, [_u32(t) for t in cfg["ticks"][:3]])
         setter_arg = cfg["ticks"][2] if claim == "tick_order_swapped" else cfg["ticks"][1]
         if claim == "setter_dropped":
             require("setter calls", rig.setters, [])
@@ -224,7 +239,7 @@ def verify(machine, rig, cfg, claim=None):
     else:
         require("throttle stamp untouched", stamp, last_before)
 
-    page_now = machine.read(row, 0x10) if row else b""
+    page_now = machine.read(row, 0x90) if row else b""
     if before_page != page_now:
         raise CaseFailure("the row page changed")
 
@@ -233,6 +248,8 @@ def run_case(machine, rig, cfg, claim=None):
     try:
         verify(machine, rig, cfg, claim=claim)
     except CaseFailure as err:
+        raise SystemExit(f"case failed (unit {cfg['unit']}, shape {cfg['shape']}): {err}") from None
+    except Budget as err:
         raise SystemExit(f"case failed (unit {cfg['unit']}, shape {cfg['shape']}): {err}") from None
 
 
