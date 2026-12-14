@@ -678,7 +678,7 @@ LCG step is `s = s * 0x6ac690c5 + high`, standard drlg step):
 | 2 | 00552b50 | |
 | 3 | 00551470 | |
 | 4 | 00551850 | |
-| 5 | 00551c00 | |
+| 5 | 00551c00 | scatter populate: rect spots, walk to a free one (objgroup-scatter-populate.md) |
 | 6 | 00551690 | |
 | 7 | 00551200 | CorpseOnStick 0x39 or 0x3a (the object seed's low bit) at the points of one of 4 layouts: (dx, dy) lists at 0x731d9c (6), 0x731dd0 (5), 0x731dfc (5), 0x731e28 (7), paired with their counts at 0x731eb4; the file's counts are 0 and LAB_006caf30 copies them in at startup from the word after each list |
 | 8 | 005516c0 | |
