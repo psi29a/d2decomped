@@ -57,16 +57,22 @@ class Rig:
     def __init__(self, exe):
         self.machine = emu.Emu(exe)
         self.events = []           # one record per case
+        self.dat_addr = 0          # the scripted input addresses of the last case
+        self.pl2_addr = 0
+        self.load_result = 0       # what the hooked loader answers
 
     def install(self):
         m = self.machine
 
         def load(e):
             esp = e.mu.reg_read(UC_X86_REG_ESP)
-            dat = e.cstr(e.r32(esp + 4)).encode("ascii")
-            pl2 = e.cstr(e.r32(esp + 8)).encode("ascii")
-            self.events.append(("load", dat, pl2))
-            return 0
+            dat_ptr, pl2_ptr = e.r32(esp + 4), e.r32(esp + 8)
+            dat = e.cstr(dat_ptr).encode("ascii")
+            pl2 = e.cstr(pl2_ptr).encode("ascii")
+            self.events.append(("load", dat, pl2,
+                                "input" if dat_ptr == self.dat_addr else "other",
+                                "input" if pl2_ptr == self.pl2_addr else "other"))
+            return self.load_result
 
         def colours(e):
             self.events.append(("colours",))
@@ -80,10 +86,12 @@ class Rig:
         m = self.machine
         self.events.clear()
         dat, pl2 = 0, 0
+        self.load_result = case.get("load_ret", 0)
         if case["dat"] is not None:
             dat = m.put(case["dat"] + b"\x00")
         if case["pl2"] is not None:
             pl2 = m.put(case["pl2"] + b"\x00")
+        self.dat_addr, self.pl2_addr = dat, pl2
         ret = m.call(FUNC, dat, pl2, limit=CALL_LIMIT)
         if m.mu.reg_read(emu.UC_X86_REG_EIP) != emu.RET_MAGIC:
             raise SystemExit(f"FUN_{FUNC:08x} did not return within the budget")
@@ -98,12 +106,12 @@ def model(case, mutation=None):
         dat, pl2 = DATA_DIR + b"\\" + ACT1_DAT, DATA_DIR + b"\\" + ACT1_PL2
         if mutation == "act1_paths_swapped":
             dat, pl2 = pl2, dat
-        events.append(("load", dat, pl2))
+        events.append(("load", dat, pl2, "other", "other"))
     else:
-        events.append(("load", case["dat"], case["pl2"]))
+        events.append(("load", case["dat"], case["pl2"], "input", "input"))
     if mutation == "load_args_swapped" and case["dat"] not in (0, None):
         last = events[-1]
-        events[-1] = ("load", last[2], last[1])
+        events[-1] = ("load", last[2], last[1], last[4], last[3])
     if mutation != "colours_skipped":
         events.append(("colours",))
     want_ret = 0 if mutation == "returns_zero" else 1
@@ -114,6 +122,8 @@ FIXED_CASES = [
     {"dat": None, "pl2": None},                                        # the Act 1 default pair
     {"dat": b"D:\\a\\pal.dat", "pl2": b"D:\\a\\pal.pl2"},              # an explicit distinct pair
     {"dat": b"", "pl2": b""},                                          # empty strings: non-null, passed through
+    {"dat": b"E:\\b\\pal.dat", "pl2": b"E:\\b\\pal.pl2",
+     "load_ret": 1},                                                   # a nonzero loader answer
 ]
 
 
