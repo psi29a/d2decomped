@@ -118,7 +118,10 @@ void add_resist(Fighter& fighter, std::size_t element, int value) {
 // Builds the Fighter from the worn weapon / shield, the summed item stats
 // (`sum`: everything worn and carried; `weapon_sum`: the weapon and what's
 // socketed in it), the character's stats and class; defense and
-// resistances come from the char panel's sums.
+// resistances come from the char panel's sums. Strength and dexterity are
+// the unit's totals, its own (`stats`) + `sum`'s: FUN_0057b420,
+// FUN_00622560 and FUN_00622720 read them through FUN_00625480, the totals
+// FUN_006266c0 keeps (FUN_00626200: every list's, the gear's in).
 
 //   damage (FUN_0057b420): the weapon's min/max with its own enhanced
 //     damage 18 / 17 (+219 per level) — op 13 stats, which only touch the
@@ -148,7 +151,7 @@ Fighter make_fighter(const Tables& tables, const d2d::d2s::Item* weapon, const d
     Fighter fighter;
     const auto stat = [&](int id) { return sum[std::size_t(id)]; };
     const auto weapon_stat = [&](int id) { return weapon_sum[std::size_t(id)]; };
-    const std::int64_t clvl = std::max<std::int64_t>(stats.get(kLevel), 1), str = stats.get(kStr), dex = stats.get(kDex);
+    const std::int64_t clvl = std::max<std::int64_t>(stats.get(kLevel), 1), str = stats.get(kStr) + stat(kStr), dex = stats.get(kDex) + stat(kDex);
     const ItemBase* weapon_base = nullptr;
     if (weapon && item_usable(*weapon)) if (const auto found = tables.item_base.find(weapon->code); found != tables.item_base.end()) weapon_base = &found->second;   // a broken or 0x4000 one's stats are off (FUN_0055f850, FUN_0055dbc0)
     if (weapon) if (const auto found = tables.item_base.find(weapon->code); found != tables.item_base.end() && found->second.hit_class) fighter.hit_class = found->second.hit_class;

@@ -94,11 +94,11 @@ auto Fight::merc_fighter() const -> d2d::rules::Fighter {
         merc_state_stats(sum);
         Stats stats;
         stats.values[kLevel] = actor->merc_st.level;
-        stats.values[kStr] = actor->merc_st.str + sum[kStr];
-        stats.values[kDex] = actor->merc_st.dex + sum[kDex];
+        stats.values[kStr] = actor->merc_st.str;                         // its own: make_fighter adds the sum's
+        stats.values[kDex] = actor->merc_st.dex;
         d2d::rules::ClassGains gains;
         gains.to_hit = 35;                                                // make_fighter's (dex - 7) x 5: a monster's dex x 5
-        std::int64_t defense = actor->merc_st.def + item_def + sum[kArmorClass] + per_level * actor->merc_st.level / 8 + stats.values[kDex] / 4;
+        std::int64_t defense = actor->merc_st.def + item_def + sum[kArmorClass] + per_level * actor->merc_st.level / 8 + (actor->merc_st.dex + sum[kDex]) / 4;
         if (const auto* skill = actor->merc_buff.skill >= 0 ? game_data->skills.get(actor->merc_buff.skill) : nullptr) {
             const d2d::rules::CalcEnv env{ [](int) { return 0; }, [](int) { return 0; }, [](int) { return 0; }, actor->merc_st.level, nullptr };
             for (std::size_t k = 0; k < skill->aurastat.size(); ++k)
