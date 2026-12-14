@@ -64,4 +64,4 @@ supplies the three per-difficulty npc-flag pointers it allocates at
 `+0x60..+0x68`, and the loop copies the save's eight-byte sets into them
 with `FUN_00572540` / `FUN_00572550`, skipping 0x34 bytes of cursor. Sole
 caller `FUN_0056b180`; a nonzero return is its error path. Oracle:
-`tools/emu/d2s_load_npc_flags.py --mutation-check`.
+`cd tools/emu && .venv/bin/python d2s_load_npc_flags.py --exe <game.exe> --mutation-check`.
