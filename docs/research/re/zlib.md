@@ -166,7 +166,7 @@ splitting the leaves of a binary tree.
 | `FUN_0042be10` | `send_tree` | the same limits; sends the repeat codes 16, 17, 18 | `send_all_trees` |
 | `FUN_0042c390` | `send_all_trees` | `lcodes - 257` and `dcodes - 1` in 5 bits, `blcodes - 4` in 4; `send_tree` | `_tr_flush_block` |
 | `FUN_0042c600` | `_tr_tally` | distance 0 counts a literal, else `matches`++ and the `_length_code` / `_dist_code` tables (`0x6d15d8`, `0x6d13d8`); returns `last_lit == lit_bufsize - 1`. The compressors use the inline macros instead | none |
-| `FUN_0042c6a0` | `compress_block` | the two trees as stack arguments (`ret 8`), `END_BLOCK` 256 | `_tr_flush_block` |
+| `FUN_0042c6a0` | `compress_block` | the two trees as stack arguments (`ret 8`), `END_BLOCK` 256: the state in `EAX` holds the output at `+0x8` and the bytes written at `+0x14`, the symbol bytes at `+0x1698` with their count at `+0x16a0` and the distance words at `+0x16a4`; a zero distance word is a literal, else the symbol byte is a length whose `_length_code` selects tree entry 257 + code, its extra bits (`_extra_lbits`, `base_length`) then the distance code (`_dist_code`, the `0x6d14d8` table at `(distance - 1) >> 7` above 0x100) and its extra bits (`_extra_dbits`, `base_dist`); the bit buffer is the word at `+0x16b8` with its bit count at `+0x16bc` | `_tr_flush_block` |
 | `FUN_0042cab0` | `detect_data_type` | the black-list mask `0xf3ffc07f`, the white-listed bytes 9, 10, 13 | `_tr_flush_block` |
 | `FUN_0042cb40` | `bi_flush` | `bi_valid` 16: a short out; 8 or more: a byte out | `_tr_flush_bits`, `_tr_align` |
 | `FUN_0042cbc0` | `bi_windup` | `bi_valid` over 8: a short out; over 0: a byte | `copy_block`, `_tr_flush_block` |
@@ -179,6 +179,12 @@ splitting the leaves of a binary tree.
 | `FUN_0042d150` | `_tr_flush_bits` | a tail jump to `bi_flush` | `deflatePrime`, `flush_pending`, the five `deflate_*` |
 | `FUN_0042d160` | `_tr_align` | `STATIC_TREES << 1` in 3 bits, `END_BLOCK`, `bi_flush` | `deflate` |
 | `FUN_0042d250` | `_tr_flush_block` | `detect_data_type`, `build_tree`, `build_bl_tree`, the stored / static (`static_ltree` `0x6d0ee0`, `static_dtree` `0x6d1360`) / dynamic choice, `init_block`, `bi_windup` on the last block | the five `deflate_*` |
+
+`tools/emu/deflate_compress_block.py` runs `compress_block` (`FUN_0042c6a0`)
+over synthetic trees, symbol arrays and states: it compares the output bytes,
+the bit buffer, the bit count and the byte count, with literals, matches whose
+length and distance need extra bits and distances above 0x100 that take the
+second `_dist_code` table.
 
 ## adler32.c, crc32.c and zutil.c
 
