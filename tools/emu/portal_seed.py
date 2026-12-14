@@ -10,7 +10,9 @@ and zeroed allocation, stub path placement, room links, lighting, graphics
 and registration. The synthetic room starts at a specified point in its
 stream. This does not assume which other units arrived before the packet.
 """
+import argparse
 import struct
+from pathlib import Path
 
 from unicorn.x86_const import UC_X86_REG_EAX, UC_X86_REG_EIP
 
@@ -63,6 +65,9 @@ def check(machine, room, start, mode, number):
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--rooms", type=Path, help="convert pre-assignment room states (objects.md) to TP1")
+    args = parser.parse_args()
     machine = drlg.boot()
     room = machine.alloc(0x100)
     machine.hook(0x465420, lambda e: room, 0)
@@ -71,6 +76,21 @@ def main():
     machine.stub(1, {0x44dcc0: 0, 0x61a1b0: 1})
     machine.stub(0, {0x623520: 1, 0x620ae0: 4, 0x620a70: 4, 0x64c350: 2,
                      0x4dc510: 0, 0x4bc580: 3, 0x470610: 0, 0x623830: 1})
+    if args.rooms:
+        rows = []
+        for number, line in enumerate(args.rooms.read_text(encoding="ascii").splitlines(), 1):
+            fields = line.split()
+            if len(fields) != 9 or fields[0] != "ROOM1" or fields[6] not in ("1", "2"):
+                parser.error(f"invalid room assignment at line {number}")
+            start = tuple(int(word, 16) for word in fields[7:])
+            if any(not 0 <= word <= 0xffffffff for word in start):
+                parser.error(f"invalid room seed at line {number}")
+            seed, _, _, _ = check(machine, room, start, int(fields[6]), number)
+            rows.append(" ".join(["TP1", *fields[1:7], f"{seed[0]:x}"]))
+        if not rows:
+            parser.error("empty room trace")
+        print("\n".join(rows))
+        return
     for start in ((0x13579bdf, 666), (1, 666), (0xffffffff, 0x12345678)):
         for mode in (1, 2):
             seed = start

@@ -23,6 +23,8 @@
 #include <cstdint>
 #include <cstdio>
 #include <exception>
+#include <sstream>
+#include <stdexcept>
 
 int main() try {
     d2d::game::Npc portal;
@@ -100,6 +102,32 @@ int main() try {
     d2d::client::assign_portals(view, {}, portal, 100, 768);
     assert(view.portals.front().animation.open == 210 && !view.portals.front().animation.opening_ms);
     assert(camp.client_rooms[0].low == 0x6ac6935fu);
+    // Replay the first assignment after unrelated units advanced the room.
+    view.level = &level;
+    view.portals = { { 2, 3, 1, 100, 0 } };
+    level.client_rooms[0] = d2d::rules::Rng{ 1 };
+    std::stringstream trace;
+    d2d::client::assign_portals(view, {}, portal, 100, 768, { 3, nullptr, &trace });
+    assert(trace.str() == "TP1 3 0 0 2 3 1 6ac6935f\n");
+    trace << "TP1 3 0 0 2 3 2 6ac6935f\n";
+    view.portals.front().born = 105;   // the replay clock differs
+    d2d::client::assign_portals(view, {}, portal, 110, 768, { 3, &trace });
+    const auto replayed = view.portals.front().animation;
+    assert(replayed.start == 110 && replayed.opening == 210 && replayed.open == 193 && replayed.opening_ms == 760);
+    assert(level.client_rooms[0].low == 0x2f2ed81bu);
+    const auto retained = view.portals;
+    d2d::client::assign_portals(view, retained, portal, 120, 768, { 3, &trace });
+    // Re-entry in ON before the nominal opening expires.
+    d2d::client::assign_portals(view, {}, portal, 140, 768, { 3, &trace });
+    assert(view.portals.front().animation.open == 210 && !view.portals.front().animation.opening_ms);
+    for (const char* row : { "", "TP1 4 0 0 2 3 2 1", "TP1 3 0 0 2 3 3 1",
+                             "TP1 3 0 0 2 3 1 100000000" }) {
+        std::istringstream bad(row);
+        try {
+            d2d::client::assign_portals(view, {}, portal, 140, 768, { 3, &bad });
+            assert(false);
+        } catch (const std::runtime_error&) {}
+    }
     std::puts("ok");
     return 0;
 } catch (const std::exception& error) {

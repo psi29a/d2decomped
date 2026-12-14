@@ -567,6 +567,24 @@ cells.
   byte, so a newly seen field end uses its nominal age to infer OP or ON.
   The room stream depends on client unit arrival order (units.md), which
   can differ from d2d's order, especially in the camp without placed-unit draws.
+  For deterministic runs set `D2D_PORTAL_RECORD` to a fresh file path.
+  The client appends one line per assignment, including re-entry. On a
+  separate run set only `D2D_PORTAL_REPLAY` to that file. Keep the same
+  map, positions and portal assignment order. Missing, malformed or mismatched
+  assignments stop playback. A shorter run can leave unused rows.
+  The space-separated columns are `TP1 mapSeed level slot x y mode
+  unitLowHex`. Time starts at the local assignment tick. Mode 1 starts
+  opening and 2 starts open. The final word is the unit's initial +0x28
+  seed in hex. Replay still advances the local room once per new portal.
+
+  To use original room captures, keep the matching d2d identity
+  columns, use the actual 0x51 mode and replace the last word with both
+  pre-assignment room words (+0x6c, +0x70) in hex. Change TP1 to ROOM1.
+  For example, `ROOM1 3 2 0 2 3 1 1 29a` gives
+  `TP1 3 2 0 2 3 1 6ac6935f` via
+  `uv run python portal_seed.py --rooms rooms.txt > portals.txt`.
+  This runs the original handler on each supplied state. Recording d2d
+  alone preserves its inferred values and cannot recover missing game history.
 - **Going through** (OperateFn 15, `FUN_00584870`): out by the linked portal.
   Refused within 5 s of the player's hostility time (player data +0x160; not
   in single player) and to other parties' portals. Arriving at the portal

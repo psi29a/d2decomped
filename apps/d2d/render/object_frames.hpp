@@ -6,6 +6,7 @@
 #include <world.hpp>
 
 #include <cstdint>
+#include <iosfwd>
 #include <span>
 #include <string_view>
 
@@ -15,9 +16,16 @@ namespace d2d::client {
 
 struct Unit;
 
+struct PortalTrace {
+    std::uint32_t map_seed = 0;
+    std::istream* replay = nullptr;
+    std::ostream* record = nullptr;
+};
+
 // Seed newly assigned town portals once, before the client draws or lights them.
 void assign_portals(d2d::game::View& view, std::span<const d2d::game::View::Portal> previous,
-                    const d2d::game::Npc& look, std::uint32_t now, std::uint32_t server_open_ms);
+                    const d2d::game::Npc& look, std::uint32_t now, std::uint32_t server_open_ms,
+                    PortalTrace trace = {});
 
 // Puts the object's FrameCnt, Start and FrameDelta for `mode`
 // on the unit, and holds the last frame where CycleAnim doesn't loop.

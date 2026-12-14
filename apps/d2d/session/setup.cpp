@@ -39,8 +39,10 @@
 #include <cstdlib>
 #include <filesystem>
 #include <format>
+#include <fstream>
 #include <optional>
 #include <span>
+#include <stdexcept>
 #include <string>
 #include <unordered_map>
 #include <utility>
@@ -89,7 +91,22 @@ auto ClientSession::take_view(std::span<const std::uint8_t> bytes, const View* l
         }
         if (ready) {
             const auto previous = view.level == previous_level ? std::span<const View::Portal>(previous_portals) : std::span<const View::Portal>{};
-            assign_portals(view, previous, scene->town_portal, now_ms, kPortalOpenMs);
+            // The trace covers one process, including any level changes.
+            static const char* const replay = std::getenv("D2D_PORTAL_REPLAY");
+            static const char* const record = std::getenv("D2D_PORTAL_RECORD");
+            if (record && replay) throw std::runtime_error("Choose either portal recording or replay");
+            static std::ifstream input;
+            static std::ofstream output;
+            if (replay && !input.is_open()) {
+                input.open(replay);
+                if (!input) throw std::runtime_error("Cannot open D2D_PORTAL_REPLAY");
+            }
+            if (record && !output.is_open()) {
+                output.open(record, std::ios::app);
+                if (!output) throw std::runtime_error("Cannot open D2D_PORTAL_RECORD");
+            }
+            assign_portals(view, previous, scene->town_portal, now_ms, kPortalOpenMs,
+                           { scene->map_seed, replay ? &input : nullptr, record ? &output : nullptr });
         }
         if (local && !net_game && local->merc && view.merc) view.merc->fhr = local->merc->fhr;   // the wire has none: a local game keeps what World::view() computed
         if (local && !net_game && local->party_pets.size() == view.party_pets.size())             // nor a party merc's
