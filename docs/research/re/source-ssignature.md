@@ -80,6 +80,46 @@ after the `ret`, the four argument slots after the call (only the `a4` slot
 changes), and sentinels for a heap buffer and for the caller's words above the
 frame. `EIP` must be at the return sentinel.
 
+## The feeder itself — `FUN_0041d420` (traced 2026-12-14)
+
+The middle callee of the chain above, traced with `Disasm 0x41d420 0x41d530`
+(body 168 bytes, ending `RET 0x4` at `0x41d4c5`) and `XrefsTo` on
+2026-12-14 (two calls: the reading loop of `FUN_00415bb0` at `0x415cdf`,
+which feeds 0x10000-byte reads, and the builder itself at `0x41d7f0`).
+Fastcall ECX the object from `FUN_0041d3b0`, EDX a pointer to N bytes of data
+and one stack word N; it has no return value. It reads three words of the
+object: `[+8]` the count A staged so far, `[+0xc]` the tail length Q (the word
+`FUN_0041d410` returns, built as W0 + 4) and `[+0x10]` the staging buffer B
+(capacity Q, allocated by the builder).
+
+With N ≥ Q it hashes the staged bytes through `sha1_update` when A is non-zero,
+then the middle N − Q bytes straight from EDX, stages the last Q bytes of the
+chunk with `storm_mem_copy_memcpy` and sets A := Q. With N < Q it computes
+D = A − Q + N: while D > 0 it hashes D bytes from the buffer start — inside the
+valid region here, because N < Q makes D < A — left-shifts the survivors with
+`storm_mem_move`, then appends the chunk at B + (A − D), landing on exactly Q
+staged bytes; while D ≤ 0 nothing is hashed or moved and the chunk is simply
+appended at B + A. Both paths end with `ADD [+8], N` over the post-shift count,
+so a run from a fresh object stays inside the buffer: D > 0 normalises to Q and
+D ≤ 0 implies A + N ≤ Q. That is why `FUN_0041d6d0` can demand A == Q and a
+buffer starting with the `NGIS` dword at finalize time.
+
+The three callees cited by address in the 2026-12-04 note now have rows of
+their own (`sha1_update`, `storm_mem_move`, `storm_mem_copy_memcpy`); this
+function is named `tail_window_feed`. The oracle hooks the three callees
+(`nstack` 2 for `sha1_update`, 3 for the two copiers) while copy and move
+perform the real byte transfer, and checks call order, each hashed source and
+count, both copy/move layouts, the final A word and the whole buffer against a
+per-case model:
+
+```sh
+cd tools/emu && .venv/bin/python tail_window_feed.py --exe /path/to/game.exe --mutation-check
+```
+
+`--mutation-check` catches five planted defects (gate inclusivity on D == 0,
+the empty-staging skip, the tail source, the move size and the final count).
+d2d has no counterpart of this stager.
+
 ## FUN_0047f950 — the copy twin of the header check
 
 Trace date: 2026-12-08. Measured with `Disasm 0x47f950 0x47f98a` (24 instructions) and
