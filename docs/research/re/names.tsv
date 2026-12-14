@@ -2158,7 +2158,8 @@ address	name	evidence
 00568db0	oldsave_stub0	return 0. Only caller FUN_00534020 (player-frontier.md)
 005697b0	items_write_at	Writes the items (FUN_00531bb0) from *cursor up to end; a negative count returns 3, else advances the cursor and returns 0. Callers FUN_005697f0, FUN_00569ad0 (player-frontier.md)
 00569ec0	hotkey_decode	A save's hotkey word pair: 0xffff → skill -1, left 0, item -1; else skill = low 12 bits, left = bit 15, item = the second word (0 → -1). Only caller the header check FUN_0056a090 (player-frontier.md)
-00569f20	player_join_init	FUN_005378e0, FUN_00553180, the client's name onto the player, FUN_00552df0, FUN_00624690(unit, 1), player data +0x50, +0x54, +0x58, +0x5c = 0. Callers FUN_00569f80, FUN_0056a090 (player-frontier.md)
+00569f20	player_join_init
+0056a470	d2s_load_npc_flags	fastcall ECX unit, three stack dwords (ret 0xc): word tag at *arg0 must be 0x7701 and arg0's P+0x34 must fit in arg1 else 0x11; then player_data's +0x60..+0x68 pointers get the save's eight-byte sets via FUN_00572540/FUN_00572550 (three difficulties, copy at P+4+i*8 then link at P+0x1c+i*8); cursor := P+0x34; 0 on success. Sole caller FUN_0056b180 at 0x56b249. Verified with tools/emu/d2s_load_npc_flags.py (d2s-header.md)	FUN_005378e0, FUN_00553180, the client's name onto the player, FUN_00552df0, FUN_00624690(unit, 1), player data +0x50, +0x54, +0x58, +0x5c = 0. Callers FUN_00569f80, FUN_0056a090 (player-frontier.md)
 0056af20	inv_nth_item_id	Fastcall (_, unit, n): the unit id of the n-th (from 1) item in its inventory list, -1 if none. Only caller FUN_0056af80 (player-frontier.md)
 0056af31	inv_nth_item_id_tail	PlrSave2.cpp (frontier-ring.md)
 0056b3e0	unit_takes_filter	ECX caster, EDX target, stack flags: by target type (player 0x1, monster 0x2, object 0x10, missile 0x8, item 0x20) then 0x80/0x400 unit flags, 0x100 town, 0x10000/0x8000/0x20000, state 0x56, 0x200 line (skills.md "aurafilter")
