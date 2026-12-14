@@ -1491,8 +1491,9 @@ unit, no stack arguments, in the order `FUN_00480810` calls them:
   monster's per-frame step. A null unit, a non-monster (`*unit != 1`), a unit
   with state 1 active (`FUN_00639df0(unit, 1)`) unless `FUN_00464820()` is
   zero, or a mode (`+0x10`) of 0x10 or over, each return with nothing done.
-  Otherwise `piVar2 = FUN_004af400()` (no visible argument; a global, not a
-  per-unit table row) gates the rest: a null result returns. `FUN_004af4c0()`
+  Otherwise `piVar2 = FUN_004af400(unit)` — the mode-row pick traced below,
+  which reads the unit from EDI — gates the rest: a null result returns.
+  `FUN_004af4c0()`
   runs next, then, only when `*piVar2 == 1`, `local_8 = FUN_004807c0(unit)`
   (the frame-step helper `FUN_00480810`'s own write-up names, shared with
   the player's class-1/2 step) is called and its result kept.
@@ -1528,12 +1529,35 @@ unit, no stack arguments, in the order `FUN_00480810` calls them:
   elsewhere: `object_sounds.hpp`, `fight/setup.cpp`, `world/tick.cpp`,
   `world.hpp`; `FUN_004bdff0` below ends the same way, the shared
   object/unique-boss "ambient sound" tail; the missile and item steps
-  below do not call either). **Not traced**: `FUN_004af400`'s own
-  global and what `piVar2[0]`/`piVar2[1]`/`piVar2[2]` mean beyond the two
-  switches read here; `FUN_00649ef0`'s own effect; the MonStats flag 2 /
+  below do not call either). **Not traced**: what `piVar2[1]` means here (the
+  parallel player rows use their +0x4 to step an animation counter, line 1444
+  above); `FUN_00649ef0`'s own effect; the MonStats flag 2 /
   flag 9 (`FUN_004638a0`) semantics (also unresolved at line 1054 above).
   d2d: not ported as a function; no disagreement found, nothing here was
   compared against a d2d equivalent.
+- **`FUN_004af400`** (191 bytes, `004af400`..`004af4be`, plain `RET`, one unit
+  in EDI; traced 2026-12-14): the monster mode row pick —
+  `monster_mode_row`. A null unit or one whose type is not 1 returns 0, and so
+  does a mode (`+0x10`) at or past 0x10. Two class/mode pairs bypass the
+  lookup: classes 0xf3 and 0x14d in mode 0xb return 0x725328, and classes
+  0x21f, 0x220 and 0x23a in mode 0xa return 0x725334 (single static rows). A
+  failed MonStats2 lookup returns 0 as well. Otherwise the unit's class (`+4`)
+  goes to `FUN_00451fe0` (the MonStats→MonStats2 row fetch, read at collision.md:1686):
+  a row whose eight-byte field at `+0x104` carries the mode's bit — byte
+  `mode>>3`, bit `mode&7`, tested against the power-of-two masks at `0x6ce268`
+  (the same table `monstats2_mode_flag_test` and the Fog reads use) selects
+  the row table at `0x7252e0`; without the bit, the table at `0x725220`. Both
+  tables hold 16 stride-12 rows, one per mode. Mode 0 adds one more path: with
+  the flag bit clear, a unit that `monster_base_is_78` (0x63e8d0, named in
+  frontier-ring.md) answers for takes the `0x7252e0` base as well. The rows
+  carry the three dword fields line 1444 above reads off the player's parallel
+  table at `0x711e00` (row[0] gates the `FUN_004807c0` call, row[2] selects
+  the "over" handling the two switches here read), and combat.md:925 names row
+  3 of the second table a get-hit row. The oracle is
+  `tools/emu/monster_mode_row.py` (fake MonStats/MonStats2 tables behind
+  game.exe's own pointer at 0x744304, as act5_search.py does; 200 cases,
+  9 mutants each caught by a fixed case). d2d: not ported as a function; the
+  caller has no d2d equivalent found either.
 - **`FUN_004bdff0`** (fastcall ECX unit; 0x30 bytes, `004bdff0`..`004be01c`,
   plain `RET`): the object's per-frame step. `FUN_004bcbb0(unit)` runs
   first — the object's own cof/frame-rate advance, already fully ported
