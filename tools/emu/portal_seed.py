@@ -25,9 +25,8 @@ def step(seed):
     return product & 0xFFFFFFFF, product >> 32
 
 
-def check(machine, room, start, mode, number):
-    unit, packet = machine.alloc(0x200), machine.alloc(14)
-    machine.hook(0x620290, lambda e: unit, 2)
+def check(machine, room, unit, start, mode, number):
+    packet = machine.alloc(14)
     machine.w32(room + 0x6c, start[0])
     machine.w32(room + 0x70, start[1])
     machine.mu.mem_write(packet, struct.pack("<BBIHHHBB", 0x51, 2, number, 59, 17, 31, mode, 0))
@@ -70,6 +69,9 @@ def main():
     args = parser.parse_args()
     machine = drlg.boot()
     room = machine.alloc(0x100)
+    # A single hook follows the current assignment across the whole trace.
+    unit = 0
+    machine.hook(0x620290, lambda e: unit, 2)
     machine.hook(0x465420, lambda e: room, 0)
     machine.hook(0x465f20, lambda e: e.mu.reg_read(UC_X86_REG_EAX), 0)
     machine.hook(0x40b380, lambda e: e.alloc(0x38), 2)
@@ -85,7 +87,8 @@ def main():
             start = tuple(int(word, 16) for word in fields[7:])
             if any(not 0 <= word <= 0xffffffff for word in start):
                 parser.error(f"invalid room seed at line {number}")
-            seed, _, _, _ = check(machine, room, start, int(fields[6]), number)
+            unit = machine.alloc(0x200)
+            seed, _, _, _ = check(machine, room, unit, start, int(fields[6]), number)
             rows.append(" ".join(["TP1", *fields[1:7], f"{seed[0]:x}"]))
         if not rows:
             parser.error("empty room trace")
@@ -95,7 +98,8 @@ def main():
         for mode in (1, 2):
             seed = start
             for number in range(1, 4):
-                seed, first, ticks, opened = check(machine, room, seed, mode, number)
+                unit = machine.alloc(0x200)
+                seed, first, ticks, opened = check(machine, room, unit, seed, mode, number)
                 print(f"{seed[0]:08x} {mode} {first} {ticks} {opened}")
 
 

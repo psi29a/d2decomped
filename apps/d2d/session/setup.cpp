@@ -40,6 +40,7 @@
 #include <filesystem>
 #include <format>
 #include <fstream>
+#include <ios>
 #include <optional>
 #include <span>
 #include <stdexcept>
@@ -195,6 +196,11 @@ std::filesystem::path automap_dir(const World& world) { return world.characters 
  * controller panel shortcuts alongside other screen state.
  */
 auto ClientSession::enter() -> void {
+        // The camp can survive a new game with the same map seed and difficulty.
+        if (scene && scene->town.rooms.empty()) {
+            scene->town.client_rooms.clear();
+            scene->town.client_room_starts.clear();
+        }
         shake = {}; quest_quakes.clear(); shake_rng = d2d::rules::Rng{ 666 };
         automap.cells.clear();                    // a new game: what the files beside the save kept
         for (auto& tree : automap.trees) tree.clear();

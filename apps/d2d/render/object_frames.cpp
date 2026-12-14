@@ -14,7 +14,9 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <ios>
 #include <limits>
+#include <ostream>
 #include <span>
 #include <sstream>
 #include <stdexcept>
