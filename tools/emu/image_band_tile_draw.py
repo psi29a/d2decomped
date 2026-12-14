@@ -305,33 +305,34 @@ def main():
             report(number, control, f"control block: first difference at +{at:#x}", mutation)
 
     errors = []
+    notes = []
 
     def report(number, control, why, mutation):
         note = f"case {number} {control}: {why}"
-        errors.append(note if mutation is None else f"{mutation}: {note}")
+        (errors if mutation is None else notes).append(note)
 
     def check_all(mutation):
+        notes.clear()
         for number, control in enumerate(cases):
             kind, *rest = model(control, mutation)
             got, whole = run_case(control)
             want = (kind, *rest, whole)
             compare(number, control, got, want, mutation)
+        return list(notes)
 
-    base = len(errors)
     check_all(None)
-    for note in errors[base:]:
+    for note in errors:
         print(f"FAIL {note}")
-    if len(errors) == base:
+    if not errors:
         print(f"ok: {len(cases)} cases for FUN_004fd470 (image_band_tile_draw)")
 
     if args.mutation_check:
         caught = 0
         for mutation in MUTATIONS:
-            before = len(errors)
-            check_all(mutation)
-            if len(errors) > before:
+            found = check_all(mutation)
+            if found:
                 caught += 1
-                print(f"caught FUN_004fd470.{mutation}: {errors[before]}")
+                print(f"caught FUN_004fd470.{mutation}: {found[0]}")
             else:
                 print(f"FAIL mutation {mutation} not caught")
                 errors.append(f"mutation {mutation} not caught")
