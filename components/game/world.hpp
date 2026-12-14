@@ -201,7 +201,18 @@ struct View {
     // The player's town portal where they stand (which 0: where it was cast,
     // 1: its twin in town), leading to level `to`.
     // closed_ms: an object 189's mode 4 (rules::CainQuest::portal_mode), 0 not due.
-    struct Portal { float x = 0, y = 0; int destination = 0; std::uint32_t born = 0; int which = 0; std::uint32_t closed_ms = 0; };
+    struct Portal {
+        float x = 0, y = 0;
+        int destination = 0;
+        std::uint32_t born = 0;
+        int which = 0;
+        std::uint32_t closed_ms = 0;
+        // Client only, never sent. A new assignment starts its own animation.
+        struct Animation {
+            std::uint32_t start = 0, opening_ms = 0;
+            std::uint16_t opening = 0, open = 0;
+        } animation{};
+    };
     std::vector<Portal> portals;
     // The player's corpses where they stand: their look when they fell.
     struct Corpse { float x = 0, y = 0; int dir = 0; GameData::Appearance gfx{}; int which = 0; };
@@ -570,7 +581,7 @@ struct World {
     // nobody's own), [13] its twin in the camp. [14], [16], [18]: the preset
     // red portals of the Frigid Highlands, the Arreat Plateau and the Frozen
     // Tundra (object 60, InitFn 12), [15], [17], [19] their twins in Abaddon,
-    // the Pit of Acheron and the Infernal Pit (red_portal_made). From [20] on,
+    // the Pit of Acheron and the Infernal Pit (red_portal_made). From [22] on,
     // the other players' town portals, a pair each (Player::portal_pair).
     // A portal's other end is k ^ 1.
     struct Portal { const Level* level = nullptr; float x = 0, y = 0; std::uint32_t born = 0; };

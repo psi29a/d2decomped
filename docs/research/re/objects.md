@@ -546,9 +546,27 @@ cells.
   mode 2. The Cairn Stones' portal (object 60, `FUN_0056d130` to level 38)
   takes the same path: Tristram's twin stands by Tristram's one spawn tile
   (type 11; drlg.md "Spawn tiles and the start spot"), not at a preset.
-- **The object:** OP 15 frames at FrameDelta 200 (768 ms), then ON looping
+- **The object:** OP 15 frames at nominal FrameDelta 200, then ON looping
   (CycleAnim2); Lit1 18 / Lit2 19, (120, 120, 255); its COF's HD layer is
   transparent with draw effect 3 (additive), TR opaque. OperateRange 2.
+- **Client seed (object 59).** The sender takes the current mode at
+  `0x57204a`. The cast side starts in OP (`0x56d259`), its town twin in
+  ON (`0x56d104`). Packet 0x51 carries no seed. The handler at `0x45cbd0` calls
+  `FUN_00466300` and `FUN_00465fd0` advances the room1 pair at +0x6c
+  once. Its new low word and 666 start the unit's own stream. Each step
+  is low × 0x6ac690c5 + high, split into low and high 32-bit words.
+  `FUN_004bc720` calls `FUN_00624390` at 0x4bc7e1. With Sync 0 the
+  first mode gets 188 + (next low % 25). `FUN_004bcbb0` tests the counter
+  before adding the delta. On the tick after reaching frame 14, the
+  transition at 0x4bcc97 draws again. An assignment already in ON uses
+  only the first roll. The looping frames consume no further rolls.
+  Run `uv run python portal_seed.py` from tools/emu with 1.14d data.
+  From room {1, 666} the first unit seed is {0x6ac6935f, 666}, OP 210,
+  ON 193 on tick 19. A direct ON assignment instead gets 210.
+  d2d keeps these rates across snapshots. Its view has no server mode
+  byte, so a newly seen field end uses its nominal age to infer OP or ON.
+  The room stream depends on client unit arrival order (units.md), which
+  can differ from d2d's order, especially in the camp without placed-unit draws.
 - **Going through** (OperateFn 15, `FUN_00584870`): out by the linked portal.
   Refused within 5 s of the player's hostility time (player data +0x160; not
   in single player) and to other parties' portals. Arriving at the portal

@@ -15,18 +15,21 @@
 #include "panels/storage_close.hpp"
 #include "platform.hpp"
 #include "render/ingame.hpp"
+#include "render/object_frames.hpp"
 #include "scene.hpp"
 #include "skills/list.hpp"
 #include "ui.hpp"
 
 #include <cues.hpp>
 #include <d2s_items.hpp>
+#include <level.hpp>
 #include <level_ids.hpp>
 #include <log.hpp>
 #include <quest_log_send.hpp>
 #include <quests.hpp>
 #include <rules.hpp>
 #include <shake.hpp>
+#include <spawning.hpp>
 #include <userdir.hpp>
 
 #include <algorithm>
@@ -67,9 +70,26 @@ auto ClientSession::publish() -> void {
 
 // Applies a replicated View; a change in its quest-log state stands in for the log sends not made at their own sites (FUN_00544190).
 auto ClientSession::take_view(std::span<const std::uint8_t> bytes, const View* local) -> bool {
+        const auto previous_portals = view.portals;
+        const auto* previous_level = view.level;
         if (!apply_view(*scene, bytes, view)) {
             d2d::log::warn("a View didn't apply ({} bytes)", bytes.size());
             return false;
+        }
+        // The camp uses preset rooms, absent from Level::rooms. Rebuild
+        // their initial client seeds in the order the rooms came up.
+        bool ready = true;
+        if (view.level == &scene->town && view.level->rooms.empty() && view.level->client_rooms.empty() && !view.portals.empty()) {
+            const auto& levels = world.fight.spawning.levels;
+            const auto state = levels.find(view.level);
+            const std::vector<std::size_t> empty;
+            const auto starts = d2d::game::camp_room1_seeds(*scene, state == levels.end() ? empty : state->second.client_order);
+            if (!starts) ready = false;   // builder busy: retry on the next snapshot
+            else for (auto start : *starts) view.level->client_rooms.emplace_back(start);
+        }
+        if (ready) {
+            const auto previous = view.level == previous_level ? std::span<const View::Portal>(previous_portals) : std::span<const View::Portal>{};
+            assign_portals(view, previous, scene->town_portal, now_ms, kPortalOpenMs);
         }
         if (local && !net_game && local->merc && view.merc) view.merc->fhr = local->merc->fhr;   // the wire has none: a local game keeps what World::view() computed
         if (local && !net_game && local->party_pets.size() == view.party_pets.size())             // nor a party merc's
