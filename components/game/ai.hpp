@@ -268,6 +268,10 @@ void poison_hit(const GameData& game_data, Monster& monster, int difficulty, boo
 // each clearing it at its end (Monster::uninterruptable).
 bool swaps_ai(const GameData& game_data, const Monster& monster);
 bool curse_takes(const GameData& game_data, const Monster& monster);
+// The search the AI driver's step 2 (FUN_005b1650) runs before a monster's think, by its search type: 0 none (the
+// think runs), 1 FUN_005de890 (a miss: rules::search_missed, no think), 2 FUN_005dd7f0 (the think runs either way),
+// 4 / 5 FUN_005de9d0 (a miss: search_missed; 4 no think, 5 the think with no target).
+int search_type(std::string_view ai_name, int special, bool other);
 // The AI search's pick for `monster` among `foes`: its index, or -1.
 int search_foe(const GameData& game_data, const Level& level, Monster& monster, std::span<Foe> foes, const Crowd& crowd);
 // The Cursed umod's hit hook, on a melee or missile hit that lands.
