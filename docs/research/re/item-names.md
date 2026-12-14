@@ -127,9 +127,21 @@ adjective starting with '[' becomes its form after that tag up to the next
 '[' (`FUN_0048be00`); a noun alone loses its first four units; an adjective
 alone takes its "[ms]" form. The format is then the text after the ':'.
 Each argument in turn replaces the first "%<its number>" (`FUN_004834e0`).
-d2d: `item_format` (test_hover_codes). Not ported: `FUN_004834a0` (the base
-and unique names after a gender tag), the ear and body part names, the
-"(name)" of an affix with no string id.
+d2d: `item_format` (test_hover_codes). Not ported: the ear and body part
+names, the "(name)" of an affix with no string id.
+
+A name on a line of its own loses its gender tag: `FUN_004834a0` finds the
+last ']' and, when the unit three before it is '[', returns what follows
+(else the whole name). `FUN_0048c060` calls it on the base of a runeword
+(0x48c157), an unidentified or plain item (0x48c52b), a set, rare or unique
+item (0x48c859, 0x48c961, 0x48c997, 0x48ca6d, 0x48ce45), and on the unique's
+own name (0x48c9d4, 0x48ca08); a set's own name goes through `FUN_0048be80`
+alone and keeps any tag. A unique whose Items row has SkipName (+0x144: the
+Items.txt loader's field table at 0x6324d5 names "SkipName", 0x6e9640, at
+0x144, 0x6324eb) gets no base line (0x48c988); in 1.14d that's the Hellforge
+Hammer, the Horadric Staff, the Staff of the Kings, Khalim's two flails and
+the Viper Amulet. d2d: `after_gender_tag`, `ItemBase::skip_name`
+(test_item_name_tags).
 
 **A set item** (`FUN_0048d1d0`, UI\inv.cpp; `FUN_0048dd90` hands it an
 identified quality-5 item, 0x48d1c4): its own lines as above, then, appended

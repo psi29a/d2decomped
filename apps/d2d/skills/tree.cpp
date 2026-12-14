@@ -54,7 +54,7 @@ int skill_tab_at(int mouse_x, int mouse_y, int panel_right) {
 
 void draw_skill_tree(std::vector<std::uint8_t>& framebuffer, const Scene& scene, int cls, int tab,
                      const std::array<std::uint8_t, 30>& levels, const d2d::d2s::Stats& stats, const std::array<int, 4>& attributes, const d2d::rules::CalcEnv& env,
-                     int pressed, int mouse_x, int mouse_y, int panel_right) {
+                     int pressed, int mouse_x, int mouse_y, int panel_right, SkillTreeTip* late_tip) {
     if (cls < 0 || cls > 6) return;
     const auto& pal = scene.act_pal.entries().empty() ? scene.pal : scene.act_pal;
     // Text colours are the PL2 shifts (FUN_004f64b0): 1 red, 3 blue, 5 grey.
@@ -119,13 +119,20 @@ void draw_skill_tree(std::vector<std::uint8_t>& framebuffer, const Scene& scene,
         const int lvl = env.level ? env.level(skill) : levels[std::size_t(hover)];
         const int points = levels[std::size_t(hover)];
         const bool learned = std::ranges::any_of(levels, [](std::uint8_t level) { return level > 0; });   // FUN_004ed480: points in any class skill
-        const auto lines = d2d::game::skill_tree_tip(scene, env, skill, lvl, points >= list[std::size_t(hover)].max_level, points == 0 && lvl > 0, learned);
+        auto lines = d2d::game::skill_tree_tip(scene, env, skill, lvl, points >= list[std::size_t(hover)].max_level, points == 0 && lvl > 0, learned);
         int text_w = 0;
         for (const auto& line : lines) text_w = std::max(text_w, scene.font.measure(line.text));
         // FUN_005019c0: the font's height x DAT_0072e004 x the lines / 10, 16 a line for Font16 in the Latin languages.
         const int tip_height = scene.font.tbl_height() * d2d::game::language_font_scales(scene.language).line * int(lines.size()) / 10;
-        draw_hover_lines(framebuffer, scene, lines, d2d::rules::skill_tree_tip_box(icon_x, icon_y, text_w, tip_height, int(kScreenWidth), int(kScreenHeight)));
+        // FUN_004eef00 only keeps the text (FUN_00502280); FUN_00503000 draws it at the frame's end.
+        SkillTreeTip tip{ std::move(lines), d2d::rules::skill_tree_tip_box(icon_x, icon_y, text_w, tip_height, int(kScreenWidth), int(kScreenHeight)) };
+        if (late_tip) *late_tip = std::move(tip);
+        else draw_skill_tree_tip(framebuffer, scene, tip);
     }
+}
+
+void draw_skill_tree_tip(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const SkillTreeTip& tip) {
+    if (!tip.lines.empty()) draw_hover_lines(framebuffer, scene, tip.lines, tip.box);
 }
 
 }  // namespace d2d::client

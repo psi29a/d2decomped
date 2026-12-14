@@ -10,6 +10,7 @@
 
 #include "palette.hpp"
 
+#include <array>
 #include <cstdint>
 #include <unordered_map>
 
@@ -29,17 +30,24 @@ public:
         colour.a = 0xFF;
         return colour;
     }
+    // A frame has few colours, and a full-screen blend (the warp fade) asks for each many times.
     [[nodiscard]] std::uint8_t index_of(Rgba colour) {
-        const auto [found, made] = indices_.try_emplace(key(colour), std::uint8_t(0));
+        const std::uint32_t colour_key = key(colour);
+        auto& recent = recent_[(colour_key ^ colour_key >> 11) % recent_.size()];
+        if (recent.key == colour_key) return recent.index;
+        const auto [found, made] = indices_.try_emplace(colour_key, std::uint8_t(0));
         if (made) found->second = base_.nearest(colour.r, colour.g, colour.b);
+        recent = { colour_key, found->second };
         return found->second;
     }
 
 private:
     static std::uint32_t key(Rgba colour) { return std::uint32_t(colour.r) << 16 | std::uint32_t(colour.g) << 8 | colour.b; }
+    struct Recent { std::uint32_t key = 0xffffffffU; std::uint8_t index = 0; };   // no colour has that key
     const Pl2* pl2_;
     Palette base_;
     std::unordered_map<std::uint32_t, std::uint8_t> indices_;
+    std::array<Recent, 4096> recent_{};
 };
 
 // The blender in use (the act palette's), null for none.

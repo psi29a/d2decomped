@@ -263,6 +263,15 @@ void adjective_form(std::string& adjective, std::string_view tag) {
 
 }  // namespace
 
+// FUN_004834a0: the text after its last ']' when the unit three before
+// that ']' is '[', a gender tag ("[fs]"); else all of it.
+std::string after_gender_tag(std::string text) {
+    const std::u16string units = d2d::tbl::text_units(text);
+    const auto close = units.rfind(u']');
+    if (close == std::u16string::npos || close <= 2 || units[close - 3] != u'[') return text;
+    return d2d::tbl::units_text(std::u16string_view(units).substr(close + 1));
+}
+
 // FUN_0048be80 (out, format, args..., 0). A ':' in the format ends its
 // grammar part: 'a' and 'n' before it, each followed by an argument's
 // number, are an adjective and a noun. A noun's first four units are its
@@ -445,20 +454,23 @@ std::string name_text(const GameData& game_data, const d2d::d2s::Item& item, int
     const auto info = game_data.rules.item_info.find(item.code);
     const std::string base = str(info != game_data.rules.item_info.end() && !info->second.namestr.empty()
                                      ? std::string_view(info->second.namestr) : std::string_view(item.code));
+    // A base on a line of its own loses its gender tag (FUN_004834a0 at 0x48c157,
+    // 0x48c52b, 0x48c859, 0x48c961, 0x48c997, 0x48ca6d, 0x48ce45); in a format it's the noun.
+    const std::string plain_base = after_gender_tag(base);
     const auto is_type = [&](std::string_view want) {
         return info != game_data.rules.item_info.end() && d2d::rules::type_is(game_data.rules, info->second.type, want);
     };
     std::vector<std::string> parts;   // top first
     auto two = [&](std::string name) {
         if (!name.empty()) parts.push_back(std::move(name));
-        parts.push_back(base);
+        parts.push_back(plain_base);
     };
     if (item.runeword) {
         // Flag 0x4000000 (0x48c0c5) before all else; its name gold over the base.
         const int rank = item.runeword_id == 2718 ? 48 - 27 : item.runeword_id - 27;   // 2718: Delirium's odd ID
-        parts = { d2d::tbl::colour_code(kTextGold) + str(name_at(names.runeword, rank)), base };
+        parts = { d2d::tbl::colour_code(kTextGold) + str(name_at(names.runeword, rank)), plain_base };
     } else if (!item.identified) {
-        parts = { base };                                  // flag 0x10 clear (0x48c1ea): the base name
+        parts = { plain_base };                            // flag 0x10 clear (0x48c1ea): the base name
     } else switch (item.quality) {
         case 1: {                                          // LowqualityFormat (0x6b0): its LowQualityItems name, the base
             static constexpr const char* kLow[] = { "Crude", "Cracked", "Damaged", "Low Quality" };
@@ -472,14 +484,22 @@ std::string name_text(const GameData& game_data, const d2d::d2s::Item& item, int
             if (item.socketed && !item.socketed_items.empty() && !is_type("scro") && !is_type("book") && !is_type("play") && !is_type("body"))
                 parts = { item_format(string_id(game_data, 0x6b3), { string_id(game_data, 0x6c0), base }) };
             else
-                parts = { base };
+                parts = { plain_base };
             break;
         case 3: parts = { item_format(string_id(game_data, 0x6af), { string_id(game_data, 0x6bf), base }) }; break;   // HiqualityFormat, "Superior"
         case 4:                                            // MagicFormat (0x6b2): prefix, base, suffix (0x48cde8), slot 0 of each (FUN_00627ec0, FUN_00627f80)
             parts = { item_format(string_id(game_data, 0x6b2), { str(name_at(names.prefix, item.prefix)), base, str(name_at(names.suffix, item.suffix)) }) };
             break;
         case 5: two(str(name_at(names.set, item.set_id))); break;
-        case 7: two(str(name_at(names.unique, item.unique_id))); break;
+        case 7: {
+            // The unique's name loses its tag too (0x48c9d4, 0x48ca08); an Items row with
+            // SkipName (+0x144, 0x48c988) names no base under it.
+            std::string unique = after_gender_tag(str(name_at(names.unique, item.unique_id)));
+            const auto row = game_data.rules.item_base.find(item.code);
+            if (!unique.empty() && row != game_data.rules.item_base.end() && row->second.skip_name) parts = { std::move(unique) };
+            else two(std::move(unique));
+            break;
+        }
         case 6: case 8: {                                  // RareFormat (0x6b6): its two names
             // The ids at item data +0x32 and +0x34 (FUN_00627fe0, FUN_00628040).
             // FUN_00634260: one list, every RareSuffix row then every RarePrefix
@@ -493,7 +513,7 @@ std::string name_text(const GameData& game_data, const d2d::d2s::Item& item, int
             two(item_format(string_id(game_data, 0x6b6), { str(rare_at(item.rare1)), str(rare_at(item.rare2)) }));
             break;
         }
-        default: parts = { base }; break;
+        default: parts = { plain_base }; break;
     }
     if (item.personalized && !item.owner.empty()) parts.front() = item.owner + "'s " + parts.front();
     // Bottom-up: the last part first. A part with "\n" in it (the Scroll of

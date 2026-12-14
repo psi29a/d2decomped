@@ -60,6 +60,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <format>
+#include <functional>
 #include <initializer_list>
 #include <memory>
 #include <optional>
@@ -419,6 +420,18 @@ auto ClientSession::draw_view(std::vector<std::uint8_t>& framebuffer, std::vecto
         }
         std::vector<HudHover> hud_hovers;   // the bars' hover texts, drawn after the mini-panel as FUN_00503000 does
         KeptHover item_tip;                 // the inventory's / stash's / cube's hovered item, drawn as late
+        SkillTreeTip tree_tip;              // and the skill tree's
+        const std::function<void()> draw_tree = [&] {
+            if (!tree_open) return;
+            draw_skill_tree(framebuffer, *scene, int(kUiToSaveClass[ui_cls]), tree_tab, character.stats.skills, character.stats, d2d::game::attribute_totals(character), tip_env(),
+                            skill_pressed, held ? -1 : mouse.x, held ? -1 : mouse.y, kTreeR, &tree_tip);
+            if (scene->store_buttons.frames_per_direction() <= 11) return;
+            const auto close = skill_tree_close(character.character_class, tree_tab, kTreeR);
+            const auto& frame = scene->store_buttons.frame(0, tree_close_down ? 11 : 10);
+            // FUN_004ab530 supplies the cel's bottom-left; sprite offsets are not a new hit box.
+            blit_sprite(framebuffer, frame, scene->act_pal.entries().empty() ? scene->pal : scene->act_pal,
+                close.left, close.bottom - int(frame.height) + 1);
+        };
         int holy_shield = 0;
         if (const auto skill = scene->skills.by_name.find("Holy Shield"); skill != scene->skills.by_name.end() && std::ranges::contains(view.buffs, skill->second))
             holy_shield = d2d::game::skill_level(*scene, character, skill->second, {});
@@ -469,7 +482,7 @@ auto ClientSession::draw_view(std::vector<std::uint8_t>& framebuffer, std::vecto
                       !(pmode == kModeDD && !view.corpses.empty()),    // dead, the corpse lies there instead
                       &player_look, alt_held || pad_show_items || touch_show_loot_labels() || function_held(keys::kShowItems),   // Alt, or a slot bound to Show Items
                       Hud{ view.poisoned, view.running, run_down, character.header.weapon_set != 0, coop_hud_hidden() || touch_compact,
-                          left_panel_open(), inv_open || tree_open, view.stamina_blue, view.stamina_shrine, std::move(belt_names), &character.header, frame_ms / 40, pad_bar, &hud_hovers, view.life_preview, view.mana_preview, life_text, mana_text, holy_shield, run_key_names, false, false, touch_compact, view.uninterruptable, &item_tip, panel_tohit_class, panel_behit_class, &durability_icons, &ammo_icons, &use_marks, warp_fade.alpha(frame_ms), &warp_label }, wide, { hero_x - cam_x, hero_y - cam_y }, view.ghost, alert_clocks, object_flashes, npc_ids);
+                          left_panel_open(), inv_open || tree_open, view.stamina_blue, view.stamina_shrine, std::move(belt_names), &character.header, frame_ms / 40, pad_bar, &hud_hovers, view.life_preview, view.mana_preview, life_text, mana_text, holy_shield, run_key_names, false, false, touch_compact, view.uninterruptable, &item_tip, panel_tohit_class, panel_behit_class, &durability_icons, &ammo_icons, &use_marks, warp_fade.alpha(frame_ms), &warp_label, &draw_tree }, wide, { hero_x - cam_x, hero_y - cam_y }, view.ghost, alert_clocks, object_flashes, npc_ids);
         warp_taken_level = view.level;
         warp_taken = warp_label.shown ? warp_label.warp : -1;
         for (const auto& body : view.bodies)                       // local co-op: a body being raised
@@ -558,16 +571,6 @@ auto ClientSession::draw_view(std::vector<std::uint8_t>& framebuffer, std::vecto
         if (quest_log.open && draw_quest_log(framebuffer, *scene, quest_log, quest_bits(), quest_state(), frame_ms, character.expansion, mouse.x, mouse.y))
             questdone_sound = true;                    // cursor_questdone
         const int tree_panel_right = kTreeR;
-        if (tree_open)
-            draw_skill_tree(framebuffer, *scene, int(kUiToSaveClass[ui_cls]), tree_tab, character.stats.skills, character.stats, d2d::game::attribute_totals(character), tip_env(),
-                            skill_pressed, held ? -1 : mouse.x, held ? -1 : mouse.y, tree_panel_right);
-        if (tree_open && scene->store_buttons.frames_per_direction() > 11) {
-            const auto close = skill_tree_close(character.character_class, tree_tab, tree_panel_right);
-            const auto& frame = scene->store_buttons.frame(0, tree_close_down ? 11 : 10);
-            // FUN_004ab530 supplies the cel's bottom-left; sprite offsets are not a new hit box.
-            blit_sprite(framebuffer, frame, scene->act_pal.entries().empty() ? scene->pal : scene->act_pal,
-                close.left, close.bottom - int(frame.height) + 1);
-        }
         if (tree_open && pad_playing && !skillbar.picking) {
             const int tree_class = std::max(character.character_class, 0);
             const int index = skill_at(*scene, tree_class, tree_tab, mouse.x, mouse.y, tree_panel_right);
@@ -603,6 +606,7 @@ auto ClientSession::draw_view(std::vector<std::uint8_t>& framebuffer, std::vecto
                 draw_hover_text(framebuffer, *scene, { { std::move(tip), kTextWhite } }, button_x - 3, button_x - 3, bottom, bottom);
             }
         draw_kept_hover(framebuffer, *scene, item_tip);   // over the panels' gold and close buttons and the stash (FUN_00503000)
+        draw_skill_tree_tip(framebuffer, *scene, tree_tip);
         draw_hud_hovers(framebuffer, *scene, hud_hovers);
         if (game_menu.open) game_menu.draw(framebuffer, *scene);
         if (pad_playing) {
