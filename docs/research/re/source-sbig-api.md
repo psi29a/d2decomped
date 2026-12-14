@@ -7,7 +7,7 @@ stdcall wrappers between the cited `SBigFromBinary` (`FUN_00423850`),
 [source-frontier.md](source-frontier.md). Each takes numbers made by
 `SBigNew`, puts the first in `ESI` or `EDI` and calls an internal
 routine; the result goes to the first number. Read from the disassembly;
-each row except `FUN_00422120`, `FUN_00423890`, `FUN_004221b0`, `FUN_00423d30` and `FUN_00423d80` is run by
+each row except `FUN_00422120`, `FUN_00422cc0`, `FUN_00423890`, `FUN_004221b0`, `FUN_00423d30` and `FUN_00423d80` is run by
 `tools/emu/sbig_api.py` (its `gaps-runs` line) on random values up to
 320 bits against Python's integers, with `--mutation-check`.
 `FUN_00422120` (`sbig_set_reserved`) is a thiscall helper next to
@@ -17,8 +17,8 @@ each row except `FUN_00422120`, `FUN_00423890`, `FUN_004221b0`, `FUN_00423d30` a
 `--mutation-check`, which checks its argument reordering with the core
 hooked. `FUN_004221b0` (`sbig_assign`) is a thiscall copy that is not in
 `sbig_api.py`; `tools/emu/sbig_assign.py` runs it with `--mutation-check`, with
-its core `FUN_004215c0` hooked. `FUN_00423d30` (`sbig_extract_pair`) is not in `sbig_api.py` either; `tools/emu/sbig_extract_pair.py` runs it with `--mutation-check`, with its core `FUN_00423770` hooked. `FUN_00423d80` (`sbig_assign_counter`) is not in `sbig_api.py` either; `tools/emu/sbig_assign_counter.py` runs it with `--mutation-check`, with its core `FUN_004215c0` hooked. Re-check with
-`tools/ghidra/fn.py <address>`. The
+its core `FUN_004215c0` hooked. `FUN_00423d30` (`sbig_extract_pair`) is not in `sbig_api.py` either; `tools/emu/sbig_extract_pair.py` runs it with `--mutation-check`, with its core `FUN_00423770` hooked. `FUN_00423d80` (`sbig_assign_counter`) is not in `sbig_api.py` either; `tools/emu/sbig_assign_counter.py` runs it with `--mutation-check`, with its core `FUN_004215c0` hooked.
+`FUN_00422cc0` (`sbig_zero_used_count`) is the thiscall body behind `sbig_set_zero` and the first step of `sbig_from_str`; `tools/emu/sbig_zero_used_count.py` runs it with `--mutation-check`, with its grow step and resize helpers hooked. Re-check with `tools/ghidra/fn.py <address>`. The
 **d2d** column is as in [game-frontier.md](game-frontier.md): d2d has no
 SRP or Warden big numbers, so no row has a counterpart.
 
@@ -29,6 +29,7 @@ SRP or Warden big numbers, so no row has a counterpart.
 | `FUN_004221b0` | `sbig_assign` | `ECX` dst, src (`RET 4`): thiscall form of `sbig_copy` — unless dst is src, the digits via `FUN_004215c0` (src `+4`, `+8`); then `+0xc` and `+0x10` copied; returns dst. Run: `cd tools/emu && .venv/bin/python sbig_assign.py --exe /path/to/game.exe --mutation-check` (core hooked) | no counterpart (as `sbig_pow_mod`) |
 | `FUN_00422780` | `sbig_is_zero_fast` | `ESI` number (`RET 0`): normalizes (`FUN_00422140`), then 1 when the number is 0, else 0; the fastcall internal behind `sbig_is_zero` | no counterpart (as `sbig_pow_mod`) |
 | `FUN_00422c60` | `sbig_base_entry_one` | `EDI` number, no return: n = `[+0x10]` + 1; when both `[+4]` and `[+0]` sit below n it grows (step from `+0xc`, or `sbig_grow_step(n)` when that is 0, size rounded up to a step multiple into `sbig_resize`), then `+4 := n` and, after `sbig_reserve(num, 0)`, the buffer entry at index `[+0x10]` becomes 1 — the pair callers read as making the number one (`sbig_set_one`, both empty-modulus paths of `sbig_pow_mod`). Run: `cd tools/emu && .venv/bin/python sbig_base_entry_one.py --exe <game.exe> --mutation-check` | no counterpart (as `sbig_pow_mod`) |
+| `FUN_00422cc0` | `sbig_zero_used_count` | `EDI` number (`RET 0`): n = `[+0x10]`; when both `[+4]` and `[+0]` sit below n it grows (step from `+0xc`, or `sbig_grow_step(n)` when that is 0, size rounded up to a step multiple into `sbig_resize`), then `+4 := n` — the digits drop out of the used range while the buffer keeps its entries. Run: `cd tools/emu && .venv/bin/python sbig_zero_used_count.py --exe <game.exe> --mutation-check` (grow step and resize hooked) | no counterpart (as `sbig_pow_mod`) |
 | `FUN_00423790` | `sbig_add` | dst, a, b (`RET 0xc`): `ESI` = dst, then `FUN_00422300(a, b)`; dst = a + b | no counterpart (as `sbig_pow_mod`) |
 | `FUN_004237b0` | `sbig_and` | dst, a, b (`RET 0xc`): `ESI` = dst, then `FUN_00422440(a, b)`; dst = a AND b | no counterpart (as `sbig_pow_mod`) |
 | `FUN_004237d0` | `sbig_copy` | dst, src (`RET 8`): unless dst is src, the digits via `sbig_set_digits` (`FUN_004215c0`, src `+4`, `+8`); then `+0xc` and `+0x10` copied; dst = src | no counterpart (as `sbig_pow_mod`) |
