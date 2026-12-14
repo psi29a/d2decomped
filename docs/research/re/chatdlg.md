@@ -5,9 +5,9 @@ callers from `game-calls.tsv` and a byte scan of game.exe for rel32 calls
 and raw pointers. `FUN_0043e310`, `FUN_0043e5f0`, `FUN_0043e610`,
 `FUN_0043e630` and `FUN_0043e660` are checked by `tools/emu/chatdlg_helpers.py
 --exe /path/to/Game.exe --mutation-check` (12 synthetic cases, 11 mutations,
-callees hooked), and `FUN_004423b0` by `tools/emu/chat_send_line.py
---exe /path/to/game.exe --mutation-check` (21 fixed cases, 20 mutations, callees
-hooked). The rest is not run in `tools/emu`. The functions use the assert
+callees hooked; run 2026-12-14), and `FUN_004423b0` by
+`tools/emu/chat_send_line.py --exe /path/to/game.exe --mutation-check`
+(21 fixed cases, 20 mutations, callees hooked; run 2026-12-14). The rest is not run in `tools/emu`. The functions use the assert
 path `.\Src\ChatDlg.cpp` (`0x6d5460`). d2d has no Battle.net screens, so
 none of this has a counterpart in d2d. frontier-ring.md already has
 `chatdlg_close_all` (`FUN_0043f8c0`) and `chatdlg_reopen` (`FUN_0043fb50`).
@@ -57,11 +57,13 @@ ends the call. What is left is a ladder of `chat_prefix_compare`
   objects (the first result turned into `1 -` it is passed to slot `+0x24` of a
   third), then shows string 0x2ba1 or 0x2ba2.
 - `/ignore ` and `/squelch ` take the text after the first space
-  (`chat_after_space`, 0x11 bytes), compare it with the string at
-  `DAT_0077bbd8 + 0x8d` (`FUN_00413590`, limit 0x7fffffff) and stop when that
-  returns 0. Otherwise the tail is widened (`FUN_00526320`, 0x22) and slot `0` of
-  the IgnoreList runs with it, for string 0x2ba3 or 0x2ba4. `/unignore ` and
-  `/unsquelch ` skip the compare and run slot `4`, for 0x2ba5 or 0x2ba6. Both
+  (`chat_after_space`, 0x11 bytes into BUF_TAIL), compare it starting one byte
+  in (BUF_TAIL + 1) with the string at `DAT_0077bbd8 + 0x8d` (`FUN_00413590`,
+  limit 0x7fffffff) and stop when that returns 0. Otherwise the tail is widened
+  (`FUN_00526320`, 0x22) into BUF_UNITS for the message, while slot `0` of the
+  IgnoreList is handed the narrow tail itself (BUF_TAIL, not the widened copy),
+  for string 0x2ba3 or 0x2ba4. `/unignore ` and `/unsquelch ` skip the compare
+  and run slot `4` with BUF_TAIL, for 0x2ba5 or 0x2ba6. Both
   format the message with the widened name (`FUN_005269d0`, 0x208), wide-copy it
   (`FUN_00526700`) and put it in the box `DAT_0077bd8c` in colour 3
   (`FUN_0043e5f0`).
