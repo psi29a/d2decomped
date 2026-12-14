@@ -1557,6 +1557,7 @@ address	name	evidence
 004fbee0	text_fit_chars	EBX wide text, width: the characters that fit before FUN_005017d0's width reaches it; the text cut there; that count. Only caller FUN_004fbf30 (src-frontier.md)
 004fc3f0	textbox_list_key	D2WinTextBox.cpp; the key handler of the text box FUN_004fc7a0 builds (frontend-text-box.md) (frontier-ring.md)
 004fc6a0	textlist_clear	Fastcall kind 4: FUN_00507fd0. Only caller FUN_0043ae30 (src-frontier.md)
+004fc6e0	textbox_scrollbar_callback	Fastcall ECX a control, EDX the callback: asserts the control (line 0x5aa) and its kind 4 (0x5ab), then tail-jumps to scrollbar_set_5c with ECX = the control's scrollbar +0x90 and EDX unchanged, so the callback lands in the bar's +0x5c. Only caller FUN_0043ae30 at 0x43af40, which passes 0x439df0 (textbox-scrollbar-callback.md)
 004fc960	textbox_destroy	D2WinTextBox.cpp: asserts a control (line 0xcb) of type 4 (0xcc); destroys its scrollbar +0x90 when set (FUN_00507ee0), FUN_004fb6a0, then FUN_004f9310 (frontier-ring.md)
 004fcf80	textlist_add_narrow	Fastcall narrow string: widened (0x400 characters) and added to the list (FUN_004fc9b0(4, 0, 0)). Callers the title, TCP/IP and character screens (src-frontier.md)
 004fd070	image_set_4_and_48	Kind 2: +0x4, +0x48 = the two values; 1. Not kind 2 raises the internal error on line 0x5f (src-frontier.md)
