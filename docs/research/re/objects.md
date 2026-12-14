@@ -228,25 +228,27 @@ first spot clear of collision mask 0x3f11 (`FUN_0064e840`), then
 `FUN_005b2f20` (radius 3, mode 8).
 
 `FUN_0064e840(ECX room, EDX &{x, y}, size, mask, &out_room)`, `ret 0xc`:
-an expanding square-ring search outward from `{x, y}`, giving up past
-ring `0x31` (`*out_room = 0`, fails). It does not start exactly at `{x,
-y}`: run for real with `size` 0, its first try is the box at `{x-1,
-y-1}` (below), not `{x, y}` itself — the ring/offset indexing
-(0x64e874..0x64e9d9) is read but its exact formula isn't re-derived
-here, only checked by running it (next paragraph). Each candidate cell
-re-finds its own room with `FUN_00463740(room, x, y)` (collision.md
-"Box") in case the ring has stepped outside the starting room's rect
-(`FUN_00619730`), then tests it: `size` `-1` reads the room's grid word
+an expanding square-ring search outward from `{x, y}`. Ring `r` = 1..49
+(`d0 = -r`, `c = r`, 0x64e866..0x64e9d9; giving up once `d0` would reach
+-50: `*out_room = 0`, fails): each ring tests Y-offsets `m` then
+X-offsets `i`, both ascending over `{d0, d0+2, .., c-2}` (step 2,
+Y-outer / X-inner — 0x64e888 the Y loop, 0x64e8d3 the X one nested
+inside it), the candidate cell `{x+i, y+m}`. A Y-row's room is cached
+across its X-offsets, re-found with `FUN_00463740(room, x, y)`
+(collision.md "Box") only when `y+m` strays outside the room's rect
+from `FUN_00619730`; a row whose room comes up empty skips straight to
+the next `m`, trying no X-offsets. Each cell re-checks the X side the
+same way, then tests it: `size` `-1` reads the room's grid word
 directly (`FUN_0061a010`, `word[(y-y0)*w - x0 + x]`, same indexing as
 collision.md "Plus") and ANDs it with `mask`, a missing room/grid/words
-answering a fixed "blocked" `0x27`; any other `size` builds a `{x -
-size/2 - 1 .. x - size/2 - 1 + size}`-square box (0x64e95a..64e970,
-`size` 0 giving the two cells `{x-1 .. x}`) and asks `FUN_0064ceb0`
-(collision.md "splits a rect across rooms") with it and `mask`. The
-first zero answer from either path wins: `*out_room` is that cell's
-room, `{x, y}` is left holding the box's own far corner (`{x1, y1}`,
-confirmed by reading it back after a hit — not necessarily the probed
-box's near corner, and not the original `{x, y}` plus a clean offset).
+answering a fixed "blocked" `0x27`; any other `size` builds a `{x + i -
+(size+2)/2 .. x + i - (size+2)/2 + size + 1}`-square box
+(0x64e956..64e97f, `size` 0 giving the two cells `{x+i-1 .. x+i}`) and
+asks `FUN_0064ceb0` (collision.md "splits a rect across rooms") with it
+and `mask`. The first zero answer from either path wins: `*out_room` is
+that cell's room, `{x, y}` is left holding the candidate cell itself
+(`{x+i, y+m}` — the box path's own far corner, not its near corner,
+and not the original `{x, y}` plus a clean offset).
 The chest-trap caller (`0x582469`) passes `size` 0 and mask `0x3f11`,
 taking the box path; the function's other two callers (`0x542789`,
 `0x5a0b2a`, both unrelated to chest traps) pass `size` 1 and mask
@@ -257,10 +259,20 @@ try is taken at once; with a small clear patch surrounded by every
 other cell blocked out to the ring bound, every try before the hit
 answered blocked, the hit is the one reported back, and the box it
 answered for sits inside the planted patch, not some other clear spot
-outside the blocked area entirely; and a fully blocked area out to the
-ring bound reports failure with no try ever answering clear. The
-grid/rect math inside its already-cited leaves (`FUN_00463740`,
-`FUN_0061a010`, `FUN_0064ceb0`) is not re-verified here.
+outside the blocked area entirely; a fully blocked area out to the
+ring bound reports failure with no try ever answering clear; a
+transpose pair at ring 3 (`{m, i}` of `{-1, 1}` against `{1, -1}`,
+equidistant from `{x, y}`) settles the Y-outer/X-inner order — `{-1,
+1}` wins, with exactly the 11 `FUN_0064ceb0` calls the derived nesting
+predicts (rings 1 and 2 in full, 1 + 4, then ring 3's first two rows
+before the hit, 3 + 3); and `size` 2's reported box (the `{x+i-2 ..
+x+i+1}` square) matches the derived formula too. The grid-word (`size`
+`-1`) path and `FUN_00463740`/`FUN_0061a010`/`FUN_0064ceb0` themselves
+are not re-verified here. d2d: ported (`World::trap_fallback_spot`,
+the box path only, `size` 0 — the only value the chest-trap caller
+uses) against the level's static grid alone; a live unit standing on
+the found spot isn't asked (ponytail, objects.cpp), unlike
+`spawn_spot`'s own `Crowd` check.
 Then `FUN_005b2f20` (radius 3, mode 8). Their AIs (the server AI table at
 0x73ca20, 16-byte rows; MonStats +0x1e is the AI, +0x56 / +0x5c / +0x62 are
 aip1..3 by difficulty) first run two frames after placement: mode 1 makes

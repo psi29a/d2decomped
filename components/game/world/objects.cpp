@@ -1085,14 +1085,38 @@ auto World::spring_trap(int trap, float x, float y, int alvl, std::uint32_t now_
             if (auto unit_seed = make_trap_monster(trap, x, y)) traps.push_back({ level, trap, x, y, alvl, now_ms + 2 * kTickMs, true, std::move(unit_seed) });
     }
 
+// FUN_0064e840's box path (ECX room, EDX &{x, y}, size and mask the chest-trap caller's own, 0 and
+// 0x3f11; the function's other two callers and its size == -1 grid-word path aren't this, so aren't
+// ported): an expanding square-ring search from the chest's subtile, ring r = 1..49
+// (0x64e866..0x64e9d9); each ring's Y-offsets then X-offsets both ascend over {-r, -r+2, .., r-2}
+// (Y outer, X inner, 0x64e888 / 0x64e8d3), the first candidate {x+i, y+m} whose 2x2 box {x+i-1,
+// x+i} x {y+m-1, y+m} clears `mask` on the level's static grid wins (0x64e956..64e97f, `size` 0).
+// ponytail: a live unit standing there isn't asked (no Crowd check, unlike spawn_spot's).
+// Oracle: tools/emu/trap_fallback_spot.py.
+std::optional<std::pair<int, int>> trap_fallback_spot(const Level& level, int x, int y, std::uint16_t mask) {
+    const auto clear = [&](int at_x, int at_y) {
+        for (int cy = at_y - 1; cy <= at_y; ++cy)
+            for (int cx = at_x - 1; cx <= at_x; ++cx)
+                if (level.blocked((float(cx) + 0.5f) / 5, (float(cy) + 0.5f) / 5, mask)) return false;
+        return true;
+    };
+    for (int ring = 1; ring <= 49; ++ring) {
+        const int bound = ring - 2;
+        for (int off_y = -ring; off_y <= bound; off_y += 2)
+            for (int i = -ring; i <= bound; i += 2)
+                if (clear(x + i, y + off_y)) return std::pair{ x + i, y + off_y };
+    }
+    return std::nullopt;
+}
+
 // FUN_00582420 (by 0x582490 / 0x5824b0 / 0x5824d0 / 0x5824f0): the trap's monster, class 0x14a / 0x146 /
 // 0x149 / 0x171, through FUN_005b3090 -> FUN_005b2a00 at the chest's subtile alone (radius -1: three draws
 // of its room's seed), mode 1, flags 0x88 (0x80: its ground not asked). Made, it takes a game seed step as
 // its unit seed (FUN_00555230 -> FUN_00552df0) and its stat init draws on that (spawn_monsters). d2d keeps
 // only that seed: the monster acts once and dies (trap_think), and its shots' to-hit rolls on it
 // (FUN_0057d9b0, ECX the owner). None made: no think, no shot.
-// ponytail: with the chest's spot refused (outside its room's rect), FUN_0064e840 (mask 0x3f11,
-// objects.md "Trap monsters") and FUN_005b2f20 at radius 3, mode 8, make it elsewhere; d2d makes none.
+// ponytail: FUN_005b2f20 (radius 3, mode 8), game.exe's last fallback past trap_fallback_spot
+// (objects.md "Trap monsters"), isn't ported; d2d still makes none once that fails too.
 auto World::make_trap_monster(int trap, float x, float y) -> std::shared_ptr<d2d::rules::Rng> {
         static constexpr std::array<int, 7> kTrapClass{ -1, 0x14a, 0x146, 0x149, 0x171, -1, 0x146 };
         if (trap <= 0 || std::size_t(trap) >= kTrapClass.size() || kTrapClass[std::size_t(trap)] < 0
@@ -1101,7 +1125,11 @@ auto World::make_trap_monster(int trap, float x, float y) -> std::shared_ptr<d2d
         if (type < 0 || std::size_t(type) >= game_data->monsters.types.size()) return nullptr;
         const int chest_x = int(std::floor(x * 5)), chest_y = int(std::floor(y * 5));
         int at_x = 0, at_y = 0;
-        if (!spawn_spot(*game_data, *level, crowd_now(), &fight.spawning.levels[level], type, chest_x, chest_y, -1, room_of(*level, x, y), at_x, at_y, true)) return nullptr;
+        if (!spawn_spot(*game_data, *level, crowd_now(), &fight.spawning.levels[level], type, chest_x, chest_y, -1, room_of(*level, x, y), at_x, at_y, true)) {
+            const auto fallback = trap_fallback_spot(*level, chest_x, chest_y, 0x3f11);
+            if (!fallback) return nullptr;
+            at_x = fallback->first; at_y = fallback->second;
+        }
         const int diff = std::clamp(actor->character.header.active_difficulty(), 0, 2);
         const auto& region = std::size_t(level->id) < fight.spawning.regions.size() ? fight.spawning.regions[std::size_t(level->id)] : d2d::rules::Region{};
         const d2d::rules::Spawn spawn{ .type = type, .x = at_x, .y = at_y, .seed = fight.spawning.game.next() };
