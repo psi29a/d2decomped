@@ -75,7 +75,7 @@ def prefix_compare(line, prefix):
     of the first case-folded difference over len(prefix) characters, 0 on a match."""
     if len(line) < len(prefix):
         return -1
-    for a, b in zip(line, prefix):
+    for a, b in zip(line, prefix, strict=False):
         low_a, low_b = chr(a).lower(), chr(b).lower()
         if low_a != low_b:
             return 1 if low_a > low_b else -1
@@ -594,7 +594,7 @@ def difference(case, machine_trace, flags):
     expected = Model(case, flags).run()
     if len(expected) != len(machine_trace):
         return f"{len(expected)} model calls vs {len(machine_trace)} machine calls"
-    for position, (want, got) in enumerate(zip(expected, machine_trace)):
+    for position, (want, got) in enumerate(zip(expected, machine_trace, strict=True)):
         if tuple(want) != tuple(got):
             return f"call {position}: model {want!r} vs machine {got!r}"
     return None
