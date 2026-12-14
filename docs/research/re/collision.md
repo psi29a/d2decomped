@@ -3309,7 +3309,11 @@ callers of `FUN_005429b0`.
   unit / type >= 6 raise 0x3ac / 0x3ad. A player first clears its
   interaction; players, monsters, objects and missiles remove their path
   collision; all types then leave the room (skipped when the flag is set)
-  and the clients are notified.
+  and the clients are notified. Verified against the disassembly
+  (`unlink_unit_from_room`, tools/emu/unlink_unit_from_room.py): type 0 runs
+  `FUN_00555500` before `FUN_00649f50`, types 1..3 run the collision removal
+  alone via the four-entry jump table at `0x5555ec`, types 4 and 5 skip both,
+  and the flag word gates only `FUN_0064c370` before `unit_hash_unlink`.
 
 Not traced: the event kinds' consumers, `FUN_00553c70`'s callers' reasons.
 
