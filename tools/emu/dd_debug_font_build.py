@@ -11,9 +11,9 @@ no arguments and ends in a plain `RET`. Steps, in order:
 
 1.  `CreateDCA("DISPLAY", 0, 0, 0)` gives the screen DC, then
     `CreateFontA(10, 0, 0, 0, 400, 0, 0, 0, 0, 0, 0, 0, 1, "Courier")` the face.
-2.  `CreateBitmap(8, 16, 1, 8, 0)` makes an 8 by 16 monochrome bitmap and
-    `SelectObject(dc, bitmap)` runs twice with the same two words, both results
-    dropped.
+2.  `CreateBitmap(8, 16, 1, 8, 0)` makes an 8 by 16 monochrome bitmap. The
+    first `SelectObject(dc, font)` selects the face from step 1 and the second
+    `SelectObject(dc, bitmap)` the bitmap; both results are dropped.
 3.  `SetTextColor(dc, DAT_0x72f7f0)`, `SetBkColor(dc, DAT_0x8815a8)` and
     `SetBkMode(dc, 2)`; `SetRect(&rect, 0, 0, 8, 16)`.
 4.  The debug allocator `FUN_0040b380` (ECX 0x3000, EDX the tag
@@ -153,6 +153,11 @@ def install(machine, state, case):
         return len(rect), 5
 
     def get_pixel(e):
+        if e.arg(0) != case["handles"][0]:
+            raise SystemExit(f"GetPixel on the wrong DC {e.arg(0):#x}")
+        want = (state["pending"] % COLS, state["pending"] // COLS)
+        if (e.arg(1), e.arg(2)) != want:
+            raise SystemExit(f"GetPixel at ({e.arg(1)}, {e.arg(2)}), want {want}")
         state["pending"] += 1
         if state["pending"] == GLYPH_BYTES:
             state["events"].append(("GetPixels", state["pending"]))
