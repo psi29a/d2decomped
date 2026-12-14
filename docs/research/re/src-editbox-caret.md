@@ -24,7 +24,7 @@ the fatal exit follows. The offsets below are the ones this function reads; the
 | +0x18   | bottom  | the box bottom edge, with the height limit derived from it       |
 | +0x40   | pad_l   | the left padding, doubled into the width limit                   |
 | +0x44   | pad_r   | the right padding, doubled into the height limit                 |
-| +0x5c   | text    | the narrow text, up to 0x100 bytes                               |
+| +0x5c   | text    | the wide text, up to 0x100 16-bit units (0x200 bytes)            |
 | +0x25c  | caret   | the caret index in the text, a byte offset                       |
 | +0x270  | font    | the font id, pushed into `set_font` before any measuring         |
 
@@ -35,8 +35,8 @@ index rather than a pixel position.
 ## The caller
 
 `FUN_004ff050` is the only caller, and it reaches the function from two sites. Both
-sites gate on bit 3 of +0x260 and then push the two slots, x first at the higher
-address and y below it, so arg0 is the x slot and arg1 the y slot. After the call
+sites gate on bit 3 of +0x260 and then push the two slots, y first and x below
+it (x at the lower address), so arg0 is the x slot and arg1 the y slot. After the call
 each site reads the font line height through `set_font`'s sibling and hands
 `x` and `y ± lineheight` to `FUN_004fe3b0` with the control, which is the caret
 placement the caller draws.
@@ -64,7 +64,9 @@ frame holds four buffers and eight words:
 
 The anchor X0 is `lineheight + pad_r - bottom + top`, built at 0x4fe04d..0x4fe060, and
 the walk condition is `signed(cur - X0) < signed(limit_h)`. With the padding at zero
-that reads as `cur - top < bottom - top`, so the loop stops at the box bottom edge.
+the line-height term stays: `cur - lineheight + bottom - top < bottom` (it cancels
+only on the right-hand side, not in `X0`), so the loop stops at the box bottom edge
+only when the accumulated height reaches it.
 
 The measuring pair is worth spelling out. `narrow_to_wide` (00526f20) converts one
 byte, and the code builds `L"_"` as the two-word unit `0x5f, 0`, converts it and
@@ -166,4 +168,5 @@ the printable range with CR and LF supplied by separate separators, a caret inde
 a box rectangle. Thirty-three mutants — the anchor terms, the base width, the two
 limits, the first gate, the width cut, the caret bounds, the caret x origin, the
 overflow advance, the break walk step, the CR/LF handling and the two clamps — are
-caught at the default count and at `--count 1`.
+caught at the default count and at `--count 1` (run 2026-12-14: `editbox_caret_pos.py
+--mutation-check`, with the default count and with `--count 1`).
