@@ -67,6 +67,7 @@ After run(const Case& input) {
         think_in.state = &out.words[0]; think_in.state2 = &out.words[1]; think_in.state3 = &out.words[2];
         think_in.in_s4 = input.aloft != 0; think_in.state_c = out.state_c != 0; think_in.cast_word = &word;
         think_in.skill[0] = input.skill1 != 0;
+        think_in.special = out.special;
         const auto act = d2d::rules::other_think(input.name, think_in);
         bool took_off = false;
         for (const auto& effect : effects) {
@@ -120,8 +121,17 @@ int toggle_cases() {
     return 0;
 }
 
-// The fixed cases: a row without an other think toggles in full every time; toggle 0 on its own think puts one with
-// an other think on it, words kept, and its next pass toggles it back (FUN_005b0e00 0x5b0e7d..0x5b0e99).
+// game.exe's answers (tools/emu/other_think_toggle.py inc): the case, then what the steps leave.
+struct FrozenCase { Case input; After after; };
+
+const std::vector<FrozenCase> kFrozen = {
+#include "../other_think_toggle_cases.inc"
+};
+
+// The fixed cases: a row without an other think toggles in full every time; any toggle on its own think puts one
+// with an other think on it, ctrl[0] the new special, words kept (FUN_005b0e00 0x5b0e7d..0x5b0e99), and its next pass
+// toggles to that special in full: a BatDemon in S4 waits, one at state 4 rises (S3), a FrogDemon dives unless the
+// special is a curse's (0x5f81df..0x5f81ef).
 int checks() {
     const After zombie = run({ .name = "Zombie", .start = 0, .words = { 4, 5, 6 }, .steps = { 10, 0, kNone } });
     assert((zombie == After{ 0, 0, { 0, 0, 0 }, 0, 2, "." }));
@@ -129,6 +139,24 @@ int checks() {
     assert((back == After{ 0, 0, { 0, 0, 0 }, 0, 1, "stand1,." }));
     const After maggot = run({ .name = "SandMaggot", .start = 0, .words = { 4, 5, 6 }, .steps = { 0, kOther, kOther } });
     assert((maggot == After{ 0, 0, { 0, 0, 6 }, 0, 1, "event1,-" }));
+    const After dim = run({ .name = "FetishShaman", .start = 0, .words = { 4, 5, 6 }, .state_c = 1, .steps = { 10, kOther, kOther } });
+    assert((dim == After{ 10, 0, { 0, 0, 0 }, 0, 1, "stand1,-" }));
+    const After aloft = run({ .name = "BatDemon", .start = 0, .words = { 2, 5, 6 }, .aloft = 1, .steps = { 11, kOther, kOther } });
+    assert((aloft == After{ 11, 1, { 1, 5, 6 }, 0, 0, "wait1,wait1" }));
+    const After rises = run({ .name = "BatDemon", .start = 0, .words = { 4, 5, 6 }, .steps = { 10, kOther, kOther } });
+    assert((rises == After{ 10, 0, { 0, 0, 0 }, 0, 1, "mode10,stand1" }));
+    const After frog = run({ .name = "FrogDemon", .start = 0, .words = { 0, 0, 2 }, .skill1 = 1, .steps = { 10, kOther, kNone } });
+    assert((frog == After{ 10, 0, { 0, 0, 0 }, 0, 1, "wait1,." }));
+    const After taunted = run({ .name = "FrogDemon", .start = 0, .words = { 0, 0, 2 }, .skill1 = 1, .steps = { 12, kOther, kOther } });
+    assert((taunted == After{ 12, 0, { 0, 0, 0 }, 0, 1, "dive,wait1" }));
+    const After eggs = run({ .name = "SandMaggot", .start = 0, .words = { 4, 5, 6 }, .steps = { 11, kOther, kNone } });
+    assert((eggs == After{ 11, 0, { 0, 0, 6 }, 0, 1, "event1,." }));
+    for (const auto& [input, after] : kFrozen) {
+        const After got = run(input);
+        if (got != after) std::fprintf(stderr, "frozen case %s: got %d %d %s\n", input.name.c_str(), got.special, got.other, got.acts.c_str());
+        assert(got == after);
+    }
+    assert(kFrozen.size() >= 100);
     std::puts("ok");
     return 0;
 }

@@ -706,13 +706,16 @@ Think countess_think(const ThinkIn& input, const CountessIn& where, std::span<co
     return roll < input.aip[0] ? Think{ MonAct::run } : Think{ MonAct::idle, input.aip[1] };
 }
 
-// On that row's think already with an other think (the row's fourth word)
-// it swaps to that, ctrl[0] = special; else the scratch words
-// (+0x14..+0x1c) are cleared and the row's think set (its init run). Only
-// a MonAI row has an other think, so it's reached by toggling 0 on a
-// monster on its own think: an AI-swapping state (Dim Vision, Terror,
-// Cloak of Shadows) whose end (FUN_005c3370, on expiry or when another
-// curse takes its place, FUN_006269f0) comes while it's back on its own.
+// On its current special's row's think (FUN_005b15d0(ctrl[0])) with that
+// row's other think (its fourth word) it swaps to that, ctrl[0] = the NEW
+// special, words kept (0x5b0e7d..0x5b0e99); else the scratch words
+// (+0x14..+0x1c) are cleared and the new row's think set (its init run).
+// Of the rows a d2d special names only the MonAI rows have an other think
+// (0x73d358's has one only in row 4, which no caller of d2d's gives), so
+// any toggle of a monster on its own think swaps it: a curse put (Dim
+// Vision, Terror), Cloak of Shadows, Howl, and the end (FUN_005c3370) of
+// one while it's back on its own. Its other think's next pass toggles to
+// ctrl[0] (other_think), a full toggle: there the special's think starts.
 // True on a full toggle, where FUN_0058ede0 also frees the AI command list
 // (AI control +0x20: Monster::ai_command, the caller's). The inits (row
 // +4) a toggle can reach: a monster swaps only as game::swaps_ai allows
@@ -723,7 +726,7 @@ Think countess_think(const ThinkIn& input, const CountessIn& where, std::span<co
 // special 16's (FUN_005e2cd0) is imp_ride_pick, run by its caller; special
 // 11's is terror_think's note; 10 and 12 have none.
 bool ai_toggle(int& special, bool& other, std::array<int*, 3> scratch, int next, bool has_other) {
-    if (next == 0 && special == 0 && !other && has_other) { other = true; return false; }
+    if (special == 0 && !other && has_other) { special = next; other = true; return false; }
     special = next; other = false;
     for (int* word : scratch) *word = 0;
     return true;
@@ -796,47 +799,46 @@ Think dim_vision_think(const ThinkIn& input, Rng& rng) {
     return { MonAct::idle, 10 };
 }
 
-// BatDemon's (FUN_005f4fd0): in S4 it waits 1 (state 1); at state 4 it rises
-// (S3, FUN_005ddf90(10, none); state 1); else it toggles back
-// (FUN_005b0e00(ctrl, ctrl[0])) and stands 1. SandMaggot's (FUN_005f1750):
-// with its AI command 14's +0x18 at 1 and a Skill1 it casts Skill1 at the
-// target (event 30; the word 0); else it toggles back keeping the third
-// scratch word, event 1. Nothing sets that word (stubs.md: FUN_005f1750's
-// cast branch), so it stays 0.
+// Each toggles to ctrl[0] (FUN_005b0e00(ctrl, [ctrl]): ThinkIn::special),
+// the special a toggle swapped it here with. BatDemon's (FUN_005f4fd0): in
+// S4 it waits 1 (state 1); at state 4 it rises (S3, FUN_005ddf90(10,
+// none); state 1); else it toggles and stands 1. SandMaggot's
+// (FUN_005f1750): with its AI command 14's +0x18 at 1 and a Skill1 it
+// casts Skill1 at the target (event 30; the word 0); else it toggles
+// keeping the third scratch word, event 1. Nothing sets that word
+// (stubs.md: FUN_005f1750's cast branch), so it stays 0.
 Think other_think(std::string_view ai_name, const ThinkIn& input) {
-    // Diablo's (FUN_005e8480): state 0xc (his lightning's) off, back to his
-    // own think (FUN_005b0e00), stands 1; his kept point stays.
+    // Diablo's (FUN_005e8480): state 0xc (his lightning's) off, toggled
+    // (FUN_005b0e00), stands 1; his kept point stays.
     if (is_diablo_other(ai_name)) {
         if (input.state_c) input.effects->push_back({ ThinkEffect::state, 0xc, 0 });
-        input.effects->push_back({ ThinkEffect::toggle, 0, 0 });
+        input.effects->push_back({ ThinkEffect::toggle, input.special, 0 });
         return { MonAct::idle, 1 };
     }
     if (ai_name == "BatDemon") {
         if (input.in_s4) { *input.state = 1; Think out{ MonAct::none }; out.wait = 1; return out; }
         if (*input.state == 4) { *input.state = 1; Think out{ MonAct::s3 }; out.unit = ThinkUnit::none; return out; }
-        input.effects->push_back({ ThinkEffect::toggle, 0, 0 });
+        input.effects->push_back({ ThinkEffect::toggle, input.special, 0 });
         return { MonAct::idle, 1 };
     }
     if (ai_name == "SandMaggot") {
         if (*input.cast_word == 1 && input.skill[0]) { *input.cast_word = 0; Think out{ MonAct::skill, 0 }; out.event = 30; return out; }
-        input.effects->push_back({ ThinkEffect::toggle, 0, 1 });
+        input.effects->push_back({ ThinkEffect::toggle, input.special, 1 });
         Think out{ MonAct::none };
         out.event = 1;
         return out;
     }
-    // FrogDemon's (FUN_005f81d0): up (state3 past 1) with a Skill1, not on
-    // a curse's think (special 10 / 11), it dives (Skill1, under, take-off);
-    // else toggled back, waits 1. The special test never fails: an other
-    // think is swapped to only on toggle 0 (the special rows, FUN_005b15d0's
-    // 0x73d358, have no fourth word), so ctrl[0] is 0 while it runs.
+    // FrogDemon's (FUN_005f81d0): up (state3 past 1) with a Skill1, ctrl[0]
+    // not a curse's (10 / 11, 0x5f81df..0x5f81ef), it dives (Skill1, under,
+    // take-off); else it toggles, waits 1.
     if (ai_name == "FrogDemon") {
-        if (input.skill[0] && *input.state3 > 1) {
+        if (input.special != 10 && input.special != 11 && input.skill[0] && *input.state3 > 1) {
             *input.state3 = 1;
             input.effects->push_back({ ThinkEffect::take_off, 0, 0 });
             Think out{ MonAct::skill, 0 }; out.wait = 12;
             return out;
         }
-        input.effects->push_back({ ThinkEffect::toggle, 0, 0 });
+        input.effects->push_back({ ThinkEffect::toggle, input.special, 0 });
         Think out{ MonAct::none }; out.wait = 1;
         return out;
     }
@@ -844,7 +846,7 @@ Think other_think(std::string_view ai_name, const ThinkIn& input) {
     // stands 1.
     if (ai_name == "FetishShaman") {
         if (input.state_c) input.effects->push_back({ ThinkEffect::state, 0xc, 0 });
-        input.effects->push_back({ ThinkEffect::toggle, 0, 0 });   // to AI control +0, 0 on an other think
+        input.effects->push_back({ ThinkEffect::toggle, input.special, 0 });
         return { MonAct::idle, 1 };
     }
     return { MonAct::untraced };
