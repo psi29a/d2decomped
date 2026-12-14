@@ -3051,6 +3051,7 @@ address	name	evidence
 0062e8d0	item_type_graphic_count	items-common-trace.md: primary type-row byte +0x23 in AL
 0062e920	itemtype_cel_variant	ItemTypes +0x23 count, +0x24 + 32 n
 0062ea80	itemtype_bytes_a_b	ItemTypes +0xa / +0xb
+006313e0	item_bitstream_serialize	Six stack arguments (ret 0x18): bitreader_init over arguments 2 and 3, then FUN_006312b0 with argument 1 in ECX, the block in EDX and arguments 4 to 6 on the stack; 0 when the block's +0x10 is set, else bitreader_bytes_used. Callers d2d_plrsave_item_read and five others (item-bitstream-serialize.md)
 00631530	items_calc_column	An Items.txt column parser (the column list FUN_006315d0, itemmode.md): an empty text or a failed compile stores −1 at record + field; otherwise the formula compiler ... (frontier-ring.md)
 00633540	items_tables_free	ItemTbls.cpp 0x1c8, 0x1cb
 00633590	items_count_ptr	returns &0x96ca58
