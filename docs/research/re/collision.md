@@ -4532,6 +4532,14 @@ Net-packets maps this to client packet `0x32`.
 d2d: no function carries this address. Not traced: what code 9 shows on the
 client.
 
+Traced as `npc_buy_relay` (2026-12-14): tools/emu/npc_buy_relay.py verifies it
+against stock game.exe with the callees hooked — a null game runs the assert /
+report block and ends it at `FUN_00681e09` (exit -1); the success branch hands the six
+stack words to `FUN_00577830` (lookup result first, then the five original
+words) and propagates its return; the failure branch reads stat `0xe` from the
+player, takes the client via `FUN_005531c0(player, 0x6e15f0)` with line `0x94c`
+on the stack and returns 1 after the packet send.
+
 Re-check: disassemble `00577f30`..`00577fd5`.
 
 ### Merc hire relay with interaction check: `FUN_00577fe0` (batch 30)
