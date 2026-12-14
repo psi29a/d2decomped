@@ -1738,6 +1738,7 @@ address	name	evidence
 00514db0	ui_sounds_init	Once sound is up (FUN_00513b50) and DAT_008817fc unset: its lock, FUN_00515ce0, eight samples (FUN_00515530) into 0x8817dc. Only caller d2d_frontend_screen_run (src-frontier.md)
 00514e10	ui_sound_load	Reads a file (FUN_00517079, line 0x77); a WAV (wav_header_parse) with format 0x5622 (22050 Hz) becomes a 0x85-byte record on the list DAT_00881800: data, size, stereo flag, its name. Only caller d2d_frontend_screen_run (src-frontier.md)
 00514ec0	ui_sound_play	Fastcall name: the list's record with that name (case-sensitive), then the first of the eight samples with the same channel count that isn't busy (FUN_00515710): reset, loaded, mixed, played. Callers FUN_00433bf0, ... (src-frontier.md)
+00514fb0	ui_sounds_busy	No argument: 0 while DAT_008817fc is clear, else 1 when one of the eight pointers at 0x8817dc has a nonzero sample_key_get key (+0x1c); the loop bound is the immediate 0x8817fc. Caller d2d_frontend_screen_run (net-join.md:973). Verified ui_sounds_busy.py
 00515060	read_dword_8817fc	Return the dword at 0x8817fc (source-leaf-routines.md)
 00515180	sample_stream_fill	Fastcall (sample, source offset, buffer offset, bytes): locks the buffer (+0x2c) and copies from the sample data, wrapping to the loop start (+0x44) when looping (+0x40), the rest zeroed; unlocks (+0x4c); a finished ... (src-frontier.md)
 00515300	buffer_zero	Locks the whole buffer, zeroes it, unlocks; 1, or 0 when the lock fails. Only caller FUN_00516250 (src-frontier.md)
