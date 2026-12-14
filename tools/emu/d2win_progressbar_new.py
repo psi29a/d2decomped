@@ -62,6 +62,7 @@ class Rig:
     def __init__(self, exe):
         self.machine = emu.Emu(exe)
         self.events = []           # one record per case
+        self.block = None          # the block the allocator handed out for this call
 
     def install(self):
         m = self.machine
@@ -76,14 +77,16 @@ class Rig:
             block = m.alloc(size, zero=False)      # dirty it so a missing store shows up
             for off in range(0, size, 4):
                 m.w32(block + off, DIRTY)
+            self.block = block
             return block
 
         def memset(e):
             esp = e.mu.reg_read(UC_X86_REG_ESP)
             dest = e.r32(esp + 4)
+            fill = e.r32(esp + 8) & 0xFF
             count = _u32(e.r32(esp + 12))
-            m.mu.mem_write(dest, b"\x00" * count)
-            self.events.append(("memset", count))
+            m.mu.mem_write(dest, bytes([fill]) * count)
+            self.events.append(("memset", count, fill, dest))
             return 0
 
         def append(e):
@@ -101,6 +104,7 @@ class Rig:
         """Write the inputs, call the function and hand back (record, words)."""
         m = self.machine
         self.events.clear()
+        self.block = None
         m.w32(FLAG_ONE_ADDR, case["flags_one"])
         m.w32(FLAG_TWO_ADDR, case["flags_two"])
         record = m.call(FUNC, case["w1"], case["w2"], regs={"ecx": case["x"], "edx": case["y"]}, limit=CALL_LIMIT)
@@ -123,7 +127,7 @@ def model(case, mutation=None):
     flags = flags_one if mutation == "flags_first_only" else _u32(flags_one | flags_two)
     handler = 0x507DB0 if mutation == "handler_pointer_wrong" else HANDLER
     words = [_u32(kind), 0, flags, _u32(x), _u32(y), _u32(w1), _u32(w2), handler] + [0] * 9
-    events = [("alloc", 0x44, LINE), ("memset", 0x44)]
+    events = [("alloc", 0x44, LINE), ("memset", 0x44, 0, "<record>")]
     if mutation != "append_skipped":
         events.append(("append", "<record>"))
     return words, events
@@ -144,11 +148,23 @@ def compare(rig, seed, count, mutation=None):
         problems = []
         if list(words) != want_words:
             problems.append(f"record words {[hex(w) for w in words]} != expected {[hex(w) for w in want_words]}")
-        want_tail = [("append", record)] if mutation != "append_skipped" else []
-        if events[:2] != want_events[:2]:
-            problems.append(f"early events {events[:2]} != expected {want_events[:2]}")
-        if events[2:] != want_tail:
-            problems.append(f"tail events {events[2:]} != expected tail {want_tail}")
+        block = rig.block
+        if block is None or record != block:
+            problems.append(f"return {record:#x} != the allocated block {block!r}")
+        norm = []
+        for ev in events:
+            if ev[0] == "memset":
+                norm.append(("memset", ev[1], ev[2],
+                             "<record>" if ev[3] == block else ev[3]))
+            elif ev[0] == "append":
+                norm.append(("append", "<record>" if ev[1] == block else ev[1]))
+            else:
+                norm.append(ev)
+        want_tail = [("append", "<record>")] if mutation != "append_skipped" else []
+        if norm[:2] != want_events[:2]:
+            problems.append(f"early events {norm[:2]} != expected {want_events[:2]}")
+        if norm[2:] != want_tail:
+            problems.append(f"tail events {norm[2:]} != expected tail {want_tail}")
         if problems:
             return f"case {number}: " + "; ".join(problems)
     return None
