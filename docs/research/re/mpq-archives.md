@@ -121,9 +121,10 @@ adapter code: pick a priority order, open the archives, and expose a
 
 ## Open threads
 
-- Identify `FUN_00517332`'s exact signature — it's not a direct Storm
-  export; likely a D2-side wrapper that adds tracking + priority
-  bookkeeping around `SFileOpenArchive`.
+- ~~Identify `FUN_00517332`'s exact signature~~ Resolved 2026-12-14: it is a
+  D2-side wrapper (`archive_open_with_retry`, archive-open-with-retry.md) that
+  allocates the tracking block, opens through `FUN_00517299` and retries via a
+  caller-supplied callback plus `Sleep(100)` on failure.
 - The read pool at `FUN_004fb010` looks like a chunked-read optimization
   for large sequential reads. Confirm before porting (may be avoidable
   with modern IO).

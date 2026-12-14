@@ -289,7 +289,16 @@ there; Act 5 is outside todo.md.
   zeroed, D2.ini's VIDEO keys default to 0 (switches.md), and the registry's `Render` is
   only written (`FUN_006b2f60`, its one reference LAB_006b2fe6, RegSetValueExA). It
   takes `-opengl`, `-rave` or `-d3d` with `-w`, by switch or D2.ini key. What the driver does
-  with the table wasn't followed. Read from the code, no oracle.
+  with the table wasn't followed. `FUN_004ddfd0` itself was traced on
+  2026-12-14 (`Disasm` of its 160 bytes; `XrefsTo` lists one caller,
+  `FUN_004de410` at `0x4de567`): EAX a mode that adds or subtracts the
+  environment offset `(g + (g < 0 ? 3 : 0)) >> 2` of `[0x71146c]` from its
+  first stack word, then fills the 6 × 6 grid of 12-byte cells — every one
+  when the third stack word is 0, only the four corners otherwise — each
+  holding `FF FF FF FF`, `((j - i) << 4)` plus that word at `+4` and
+  `word3 + (i + j) * 8` at `+8` (`tools/emu/lighting_vertex_grid.py`; its
+  `--mutation-check` catches five defects). What the driver does with the
+  table after that wasn't followed.
 - **Walls** (`FUN_004df1c0`) and **lower walls** (`FUN_004dedf0`, from
   `FUN_004df480`) take 0x6db9d8[direction] lights (6 for DT1 directions 1..9) at spots
   from the tile's cell origin (its subtile, not where it's drawn), by

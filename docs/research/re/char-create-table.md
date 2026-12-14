@@ -188,9 +188,9 @@ Two runtime primitives own the pool:
 | 5    | `FUN_005084f0` | (unknown — sub-menu marker?)    |
 | 6    | `FUN_00501290` | Button (chrome + label + click) |
 | 7    | `FUN_005075e0` | (unknown)                       |
-| 8    | `FUN_004fd9d0` | Kind-8 marker (hotspot?)        |
+| 8    | `FUN_004fd9d0` | The D2Win timer control: see "Kind 8" below |
 | 9    | `FUN_00506b70` | (unknown)                       |
-| 10   | `FUN_00507e50` | (unknown)                       |
+| 10   | `FUN_00507e50` | The kind-10 control built from `.\Src\D2WinProgressBar.cpp` (`d2win_progressbar_new`, checked by tools/emu/d2win_progressbar_new.py --mutation-check); its handler `kind10_draw_red_rect` paints one rectangle at the record's x, y |
 | 12   | `FUN_00507ca0` | (unknown)                       |
 | 13   | `FUN_004fd770` | (unknown)                       |
 
@@ -217,6 +217,20 @@ All 15 kind-3 records: the campfire (`0x70ae70`, `0x70aea0`) gives delay 1
 and draw mode 3, which d2d's frontend draws with `blit_additive`; the
 class records and the two at `0x708e30` / `0x708e60` give 0, so 5.
 Checked by `tools/emu/anim_image.py`.
+
+## Kind 8: the D2Win timer (`FUN_004fd9d0`)
+
+`.\Src\D2WinTimer.cpp`; fastcall with ECX the record's first argument and EDX
+its callback. It debug-allocates a 0x48-byte control (tagged with the source
+file, poisoned then zeroed), sets kind 8 at +0, ORs the flags word at +8 with
+the two live table words `[0x6ce268]` and `[0x6ce270]`, stores the kind-8
+handler `0x4fd860` (asserts kind 8, waits for both flag bits and calls the
+callback once whole seconds pass beyond the record's own threshold), leaves
++0x3c at 0, puts the EDX callback at +0x34, the check `0x4fd970` at +0x30,
+the ECX argument at +0x40 and the creation tick (`GetTickCount`, via
+`[0x6cc260]`) at +0x44 — then `FUN_004f9210` appends it to the control list
+and EAX hands back the record. Checked by
+`tools/emu/d2win_timer_new.py --mutation-check`.
 
 ## Char-create init — which records this screen actually shows
 

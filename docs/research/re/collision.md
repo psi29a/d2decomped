@@ -1554,9 +1554,10 @@ unit, no stack arguments, in the order `FUN_00480810` calls them:
   plain `RET`): the missile's per-frame step. A null unit, an out-of-range
   or missing Missiles.txt row (`unit+4`, the same `PTR_DAT_00744304+0xb64`
   table at `0x1a4` per row missiles.md already reads throughout) end in a
-  tail call to `FUN_004cd390(unit)` (a cleanup/removal-sound step: gated on
-  the row's `+0x12` and unit `+0xc4` bit 0x15, calls `FUN_00621150`,
-  `FUN_00465f00`/`FUN_00465ee0`; not traced further here). With a row:
+  tail call to `FUN_004cd390(unit)` (the shared despawn cleanup: the row's `+0x12`
+  word gates the queued-sound lookup and its drop, the held light is restarted
+  either way through `FUN_00621150`/`FUN_00474470`, and bit 0x15 of unit `+0xc4`
+  only picks table A or B for the unlink; traced by tools/emu/unit_despawn_cleanup.py). With a row:
   `FUN_004cd1c0()` runs first when the row's `+0x131` byte is set (reads
   unaffected `EBX` directly rather than a passed argument — a sound-chance
   check against the row's `+0x130` byte and the unit's own seed state,
@@ -2703,7 +2704,9 @@ DAT_0096c6b4`):
   EAX-implicit) to the current tick and updates `DAT_007c88bc` to it too.
   So this is "play the boss unique's ambient sound, throttled to once
   every 4+ ticks globally", with `FUN_004cb190` above as its stop
-  counterpart.
+  counterpart. Verified against stock game.exe by
+  `tools/emu/boss_unique_ambient_sound.py` on 2026-12-14 (names.tsv
+  `boss_unique_ambient_sound`).
 
 Not traced: the MonSounds.txt row's own field layout beyond the `0x94`
 stride and the five fields read here (`+0x44`, `+0x48`, `+0x4c`, `+0x50`,
@@ -3097,16 +3100,27 @@ Re-check: `python3 tools/ghidra/fn.py 004adce0 004add80 004ae3c0`; disassemble
   Ghidra's `CheckCatapultFiringPosition` is a lead; the class numbers
   are as read.
 - **`FUN_004aed30`** (0x97 bytes, `004aed30`..`004aedc6`, fastcall ECX
-  unit, plain `RET`): null returns. In order: `FUN_0046ec10` (ECX the
+  unit, plain `RET`; named `client_unit_free` in names.tsv): null returns.
+  In order: `FUN_0046ec10` (ECX the
   unit), `FUN_00466cb0(unit, 1)`, free the inventory (`FUN_0063ac40` on
   `+0x60`, then `+0x60 = 0`); when the global act pointer `0x7a0634` is set:
   `FUN_00649f50`, `FUN_0064c370` (path collision and room removal) and
   `FUN_00464930(unit)`; free the path (`FUN_00648460(0, +0x2c)`, `+0x2c =
   0`); swap the light map (`FUN_00643a00(unit, 0)`) and free a returned
-  one with `FUN_004743d0`; for a monster with monster data whose `+0x2c`
-  pointer is set, free that block (`FUN_0040b3c0` with the string at
+  one with `FUN_004743d0`; last, when the type word at `+0` is 1 and the
+  monster data pointer at `+0x14` holds a nonzero dword at its own `+0x2c`,
+  report that block (`FUN_0040b3c0` with the string at
   `0x6da5c8`, `".\UNIT\Monster.cpp"`, line `0x66`) and zero it. Single
   caller `FUN_00465870` (`FreeAny`) at `00465903`.
+  `Disasm 0x4aed30..0x4aedc6` on 2026-12-14 confirmed the order above,
+  including the type-word test that the first pass of this note left out;
+  `XrefsTo 0x4aed30` on 2026-12-14 lists the one call and `DumpBytes
+  0x6da5c8` reads `.\UNIT\Monster.cpp`. `tools/emu/client_unit_free.py`
+  stubs every callee, controls the act pointer and the unit words, and its
+  `--mutation-check` catches five defects (`act_gate_inverted`,
+  `inv_word_kept`, `sound_free_unconditional`, `err_line_off_by_one`,
+  `path_args_swapped`; run 2026-12-14: `cd tools/emu && .venv/bin/python
+  client_unit_free.py --exe <game.exe> --mutation-check`).
 
 d2d: not ported; d2d has no client unit pool.
 
@@ -3296,7 +3310,11 @@ callers of `FUN_005429b0`.
   unit / type >= 6 raise 0x3ac / 0x3ad. A player first clears its
   interaction; players, monsters, objects and missiles remove their path
   collision; all types then leave the room (skipped when the flag is set)
-  and the clients are notified.
+  and the clients are notified. Verified against the disassembly
+  (`unlink_unit_from_room`, tools/emu/unlink_unit_from_room.py): type 0 runs
+  `FUN_00555500` before `FUN_00649f50`, types 1..3 run the collision removal
+  alone via the four-entry jump table at `0x5555ec`, types 4 and 5 skip both,
+  and the flag word gates only `FUN_0064c370` before `unit_hash_unlink`.
 
 Not traced: the event kinds' consumers, `FUN_00553c70`'s callers' reasons.
 

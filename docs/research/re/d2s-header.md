@@ -52,3 +52,16 @@ to 0 when it would pass its cap: `clvl x 10000` for the purse
 the cap is kept. `World::take_character` does the same, so a save edited past
 either cap enters a game with that gold at 0. Oracle: `tools/emu/fl_gold.py`
 (539 cases, `test_load_gold --load-gold`; its row is in `tools/emu/README.md`).
+
+## NPC flags on load (`FUN_0056a470`)
+
+One of the loader chain's record readers, called at `0x56b249` after
+`FUN_0056a370` and `FUN_0056a3e0`. The save word at the cursor must be
+`0x7701` — the old loader's npc-flag tag (`oldsave_npc_flags`,
+player-frontier.md) — and the record must fit inside the size argument or
+the call returns `0x11`. Otherwise the unit's class record (`player_data`)
+supplies the three per-difficulty npc-flag pointers it allocates at
+`+0x60..+0x68`, and the loop copies the save's eight-byte sets into them
+with `FUN_00572540` / `FUN_00572550`, skipping 0x34 bytes of cursor. Sole
+caller `FUN_0056b180`; a nonzero return is its error path. Oracle:
+`cd tools/emu && .venv/bin/python d2s_load_npc_flags.py --exe <game.exe> --mutation-check`.

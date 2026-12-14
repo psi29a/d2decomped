@@ -157,6 +157,20 @@ bit of the data tables each is built from was not traced (names.tsv, the use in
 `FUN_0063a4a0`: `+0x100`, `+0x104` for a unit of type 1). The player's call has the
 boss flag 0 at `0x57f330`'s `FUN_00639fb0(unit, 0)`.
 
+The setter for that second bitmap is `FUN_00639e30` (`unit_second_state_bit`,
+stack words cleaned by the callee, `ret 0xc`): a unit, a signed state index and
+a flag. With the stat block's `0x80000000` flag bit in place, any state from 0
+up to `[0x744304]+0xc4` addresses the dword at the base `FUN_00625be0` gives
+plus `4 * (state >> 5)`; a nonzero flag ORs in the one-hot mask table at
+`0x6ce268` (`1 << (state & 31)`) and a zero flag ANDs the complementary table
+at `0x6ce2e8`. Both paths then run `FUN_0064c040(unit)`. The first bitmap's twin
+is `FUN_00639db0` (`unit_set_state_checked`, which goes through `FUN_00625a70`).
+XrefsTo on 2026-12-14: 18 call sites in 17 functions, among them
+d2d_skill_passive_refresh (skill-functions.md), the put_state helpers of hits
+16 and 19 (stats.md) and the passivestate/aurastate applications in the skill
+nodes (skills.md, Blade Shield `FUN_005d7a00`). Callers ignore the return value.
+Oracle: `tools/emu/unit_second_state_bit.py`.
+
 `FUN_0057f330` has no branches. In order it sets life stat 6 to zero
 (`FUN_00627260`), walks the unit's stat lists and removes ordinary lists whose
 state is already absent (`FUN_00627540`), runs the bitmap move above, obtains the

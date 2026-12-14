@@ -1165,6 +1165,18 @@ player-data list; kinds 0/1/2/4 use the 6/11/7/7 words at 0x7318b0, c8, f4,
 packet of the words `FUN_00572470` accepts), `FUN_00545530`, `FUN_005455b0`,
 `FUN_005456f0` (0x89), `FUN_00545780` (0x27; the tail `FUN_00661480` packs at +6 is not checked, only the opcode, kind byte and id) and `FUN_00545920` (0x5d: six bytes 5d, DL, 0, 0xc, 0, 0; an owner without a level sends nothing; the level rank byte is compared unsigned against the stack byte). The state ids of 00544f60 / 00545090 / 00545100 are the NPC-intro ids, FUN_00545830's tag 0x49 is the portal from Duriel and 00545780 is the gossip packet. Names are Redivivus candidates, verified here by the oracles.
 
+`tools/emu/quest_record_zero_init.py`: row 0's initializer of the init table at
+0x731510, `FUN_0058fb80` (thiscall, ECX a fresh record; read from the disassembly
+of 0x58fb80..0x58fbdd). It clears the callback block from +0xa0 (0x3c bytes), then
+stores +0xa0 := `0x58fad0`, byte +0xc and +0xb := 0, dword +0x18 := 0, dword
++0xe0 := 0 — its quest number stays 0 where the named-record inits store a word
+of their own — +0xcc := `0x58fa90` (the message-heard gate testing word 0x9b),
+dword +0xdc := `0x736460` (its message table), byte +0xa := 1 (open), +0xe8 :=
+`0x58fb40` (plain ret 0xc returning 0) and +0xec := `0x58fb50`
+(`quest_record_bit0_gate`, which has its own doc). It writes no +0xc8 hook, the
+property quests.md's init-table section already notes for record 0. Verified on a
+fresh junk-filled record per call, the memset thunk hooked as a recorder.
+
 ## Quest-chain SequenceFilter (`fpSequenceFilter`)
 
 Several quests chain their `fpSequenceFilter` to the next quest in the
