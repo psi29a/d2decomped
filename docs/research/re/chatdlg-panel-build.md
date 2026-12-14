@@ -78,7 +78,8 @@ The record fields this function reads are the channel name at `+0xbd`, an index 
 `+0x1ee`, a flags word at `+0x1ef`, a count byte at `+0x3c1` and a shots byte at
 `+0x3cb`.
 
-`FUN_005068a0` is cdecl with `RET 0x10` and takes four arguments pushed in this order:
+`FUN_005068a0` takes four arguments pushed in this order (`RET 0x10`: the callee
+removes the four stack words):
 the `+0x1ee` byte, `(flags >> 8) & 0x1f`, `flags & 4` and `flags & 0x20`. A nonzero
 answer is copied into BUF2 by the scan-then-copy block at `0x43df20..0x43df49`; a null
 answer skips that copy and leaves BUF2 at its zero byte. The block at
@@ -96,9 +97,9 @@ ESI (`0x43dfa5..0x43dfb8`), which resolves a message id and copies it wide into 
 
 The count comes next. `value` reads `+0x3c1` and a zero reads as 1 (`0x43dff9..0x43e006`),
 then `sprintf` at `0x6823fd` writes `" %d "` — the format string sits at `0x6d4e24` —
-into BUF2 with cdecl cleanup (`ADD ESP,0xc` at `0x43e01a`). `FUN_00526f20` narrows that
-text into the nine-unit NUM buffer, taking the source up to its NUL or to nine units and
-placing a 0 either way.
+into BUF2 with cdecl cleanup (`ADD ESP,0xc` at `0x43e01a`). `FUN_00526f20` widens that
+text into the nine-unit NUM buffer (its zero-extended bytes), taking the source up to
+its NUL or to nine units and placing a 0 either way.
 
 BUF3 is then assembled by three calls: `wide_copy` (`FUN_005267e0`) puts the string id
 `0xfd9` in it, `wide_concat` (`FUN_00526700`) appends NUM, and a second
