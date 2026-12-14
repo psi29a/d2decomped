@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-or-lent
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Verify FUN_0056a470 (d2s_load_npc_flags) in stock game.exe 1.14d.
 
     cd tools/emu && .venv/bin/python d2s_load_npc_flags.py --exe /path/to/game.exe --mutation-check
@@ -116,6 +116,7 @@ def verify(machine, rig, cfg, limit, claim=None):
     rig.script = {"pd": cfg["pd"]}
 
     p = cfg["p"]
+    machine.w32(cfg["slot"], p)              # every call starts from the record itself
     tag_ok = machine.r16(p) == TAG
     end = _u32(p + RECORD_BYTES)
     # the real gate is unsigned <=; the mutant models a strict < that also drops equality
@@ -167,8 +168,8 @@ def run_case(machine, rig, cfg, limit, claim=None):
 
 
 FIXED = (
-    ("limit_short", {"tag": TAG}, 0x10),            # P + 0x34 does not fit in arg1
-    ("bad_tag", {"tag": 0x6667}, 0x100),            # the old save's stats tag instead
+    ("limit_short", {"tag": TAG}, "short"),         # P + 0x34 does not fit in arg1
+    ("bad_tag", {"tag": 0x6667}, "wide"),           # the old save's stats tag instead
     ("boundary_ok", {"tag": TAG}, "exact"),         # the unsigned JBE accepts equality
     ("success", {"tag": TAG}, "wide"),
     ("second_cursor", {"tag": TAG}, "wide"),        # a fresh record; state is per call
@@ -199,8 +200,8 @@ def main():
         if mode == "exact":
             return _u32(p + RECORD_BYTES)           # the boundary itself
         if mode == "wide":
-            return 0x1000
-        return mode                                 # a small literal for the gate cases
+            return _u32(p + 0x1000)                 # well past the record
+        return _u32(p + RECORD_BYTES - 4)           # just under the record's end
 
     made = 0
     cases = []
