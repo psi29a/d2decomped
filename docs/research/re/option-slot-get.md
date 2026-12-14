@@ -73,3 +73,9 @@ sequence as part of the contract.
 Three planted model bugs are caught on default runs: a signed `*state` comparison (misses
 `0xFFFFFFFC`), swapping the selector-2 and selector-3 slot addresses, and storing `*state = 4`
 on the default path where the real code skips it.
+
+The setter twin `FUN_0041bfc0` (`option_slot_set`, names.tsv) has its own oracle:
+`tools/emu/option_slot_set.py --mutation-check`. It pins the `0x57` report both entry
+branches make, the size-equals-4 gate, the selector-2 power-of-two rule and the default-arm
+clearing report; five planted model bugs are caught on default runs. d2d_storm_options_setup
+calls it with selectors 2, 1 and 3 (values `0x8000`, `1`, `1`), matching the note above.
