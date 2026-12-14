@@ -11,7 +11,9 @@ it is specific to the game, and d2d ports none of it: its MPQ reader
 (`components/mpq/CMakeLists.txt`, `components/screenshot/CMakeLists.txt`).
 
 Read from capstone listings of the image (the Ghidra decompile for the big
-ones); no oracle ran, so all of it is **cited**. `tools/gaps.py` leaves the
+ones), so the rows below are **cited** readings; `FUN_0042dca0` is the one
+exception, checked bit for bit by `tools/emu/inflate_fast.py`.
+`tools/gaps.py` leaves the
 range out of its totals (`library.tsv`), except a function d2d ports. game.exe carries no symbols
 for zlib, so each name is a reading: the function has the shape of that
 zlib 1.2.8 routine, by its error strings, its constants, the state fields it
@@ -93,8 +95,47 @@ in address order.
 | `FUN_0042b300` | `syncsearch` | counts the `00 00 FF FF` pattern | `inflateSync` |
 | `FUN_0042b360` | `inflateSync` | mode 31 (`SYNC`), `syncsearch` over the bit buffer then the input, `inflateReset`, mode 11 (`TYPE`) | none |
 | `FUN_0042b490` | `inflateCopy` | allocates the state (0x1bcc) and, when there is one, the window (`1 << wbits`), freeing the state if that fails (-4); copies the stream and the state, then moves `lencode` / `distcode` into the copy when they point into the old state's `codes` | none |
-| `FUN_0042dca0` | `inflate_fast` | "invalid distance too far back", "invalid distance code", "invalid literal/length code" | `inflate` |
+| `FUN_0042dca0` | `inflate_fast` | the three messages "invalid distance too far back", "invalid distance code", "invalid literal/length code"; the `in_limit` / `out_limit` pair, the `out_p - bound` distance test and the `wnext` / `whave` window wrap; the caller guards it with `have >= 6` and `left >= 258` | `inflate` |
 | `FUN_0042e120` | `inflate_table` | `ENOUGH_LENS` 852 (0x354), `ENOUGH_DISTS` 592 (0x250), the base and extra tables from `0x6d38a8` | `inflate` |
+
+### inflate_fast, checked
+
+`tools/emu/inflate_fast.py` runs `FUN_0042dca0` in Unicorn against a model
+written from its listing, over fixed cases and random streams, with 34 planted
+model bugs it has to catch. The reading it confirms:
+
+- `inflate` (`FUN_00429bb0`) reaches it from the LEN state once
+  `have >= 6 && left >= 258` (0x42a91e and 0x42a924) and passes `start`, the
+  `avail_out` it began the call with, in EDX.
+- The bit buffer is `state->[0x38]` (hold) and `state->[0x3c]` (bits). The
+  loop refills two bytes while `bits < 15`, decodes the literal/length root at
+  `lencode[hold & lmask]` (0x42dd5f), walks the second-level loop at 0x42dd8e
+  while the entry operator is 0, and dispatches on it: 0x10 is a length, 0x40
+  is the end of the block or an error, anything else indexes a second table at
+  `val + (hold & ((1 << op) - 1))`.
+- The exit tests sit at the bottom (0x42e06e), after the symbol, so one match
+  can write past `out_limit`; that is why the caller demands 258 free bytes.
+- A distance of `out_p - bound` or less is copied straight from `out_p - dist`
+  (0x42e019). Above it the surplus is compared with `whave`: past it, the
+  `sane` flag at `state->[0x1bc0]` decides whether "invalid distance too far
+  back" is stored and the mode becomes 0x1d, and with the flag clear the
+  function still copies.
+- The window copy picks its source from `wnext`: `window - 1 + wsize - surplus`
+  when `wnext` is 0 (0x42df1b), `window - 1 + wnext - surplus` when
+  `wnext >= surplus` (0x42df96), and otherwise a first run of
+  `surplus - wnext` bytes from `window - 1 + wsize + wnext - surplus` followed
+  by `wnext` bytes from `window - 1` (0x42df42, 0x42df70). Each run is skipped
+  whole when it already covers the match, which also skips the recomputation of
+  the source at 0x42dfb2, so the closing copy reads the window pointer the
+  branch left in ECX.
+- On the way out (0x42e0c1) the whole bytes are dropped from `in_p`, `bits` is
+  masked to 3, `hold` keeps that many bits, and `next_in`, `next_out`,
+  `avail_in` and `avail_out` are rewritten from the two cursors.
+
+The two static trees are in the image and the oracle rebuilds them from the
+code lengths to compare: the literal root at `0x6d0300` (512 words, 9 bits) and
+the distance root at `0x6d0b00` (32 words, 5 bits), installed for a fixed block
+at 0x42a370.
 
 ## trees.c
 
