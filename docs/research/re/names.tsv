@@ -775,6 +775,7 @@ address	name	evidence
 004791b0	utrans_pet_colour	the 0x7a pet list's owner, the roster's flag 8 (0x46665c reads it)
 004792e0	roster_find	EDX unit id: the roster record whose +0x10 or +0x38 id list holds it; -1 and absent give 0 (verified roster_small.py)
 00479320	roster_self	the local player's record (id at FUN_00463dd0 +0xc); fatal line 0x75 without one; verified roster_small.py
+00479360	roster_find_by_id_or_name	Unit id in EDI and a NUL-terminated player name in ESI; answers the first record of the list DAT_007bb5c0 whose +0x10 id equals EDI (the id test comes first, the name stays unread) or whose +0 name equals the string in ESI, walking +0x80; 0 when the link or the head is null. Plain RET, EBX kept. Caller FUN_0047a6f0 at 0x47a731 (party.md:483, the S->C 0x5b player join). Verified roster_find_by_id_or_name.py
 004795a0	roster_next	ECX roster entry: +0x80; null gives the first (DAT_007bb5c0); verified roster_small.py
 004795c0	roster_name	ECX roster entry: entry + 0x66 (the name); null is fatal, line 0x174; verified roster_small.py
 004795f0	roster_sort_key_u16	stack head: insertion sort by the zero-terminated 16-bit units at +0, returns head (group sort)
