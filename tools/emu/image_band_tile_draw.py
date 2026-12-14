@@ -67,12 +67,14 @@ def w32(v):
 
 
 class Fatal(Exception):
-    """game.exe's fatal exit, carrying the assert line and the diagnostic words."""
+    """game.exe's fatal exit, carrying the assert line, the diagnostic words
+    and the argument the exit call was handed."""
 
-    def __init__(self, line, words):
+    def __init__(self, line, words, exit_arg):
         super().__init__(line)
         self.line = line
         self.words = words
+        self.exit_arg = exit_arg
 
 
 def model(control, mutation):
@@ -198,7 +200,8 @@ def build_block(control):
     block = bytearray(SIZE)
     for i in range(SIZE):
         block[i] = (i * 37 + control[1]) % 251 or 0x5B
-    for off, value in zip((OFF_KIND, OFF_P, OFF_W, OFF_U, OFF_H, OFF_V, OFF_A, OFF_B), control):
+    for off, value in zip((OFF_KIND, OFF_P, OFF_W, OFF_U, OFF_H, OFF_V, OFF_A, OFF_B),
+                          control, strict=True):
         struct.pack_into("<I", block, off, value & 0xFFFFFFFF)
     return bytes(block)
 
@@ -249,7 +252,8 @@ def main():
     machine.hook(DIAGNOSTIC, on_diagnostic, 3)
 
     def on_fatal(current):                    # FUN_00681E09(-1): game.exe exits here
-        raise Fatal(state["lines"][-1] if state["lines"] else -1, state.get("diag"))
+        raise Fatal(state["lines"][-1] if state["lines"] else -1, state.get("diag"),
+                    current.arg(0) & 0xFFFFFFFF)
 
     machine.hook(FATAL_EXIT, on_fatal, 1)
 
@@ -270,7 +274,7 @@ def main():
             eax = machine.call(ADDR, ecx=block, limit=LIMIT)
         except Fatal as err:
             region = machine.read(mem, GUARD + SIZE + GUARD)
-            return ("fatal", err.line, err.words, region), whole
+            return ("fatal", err.line, err.words, region, err.exit_arg), whole
         eip_after = machine.mu.reg_read(emu.UC_X86_REG_EIP)
         if eip_after != emu.RET_MAGIC:
             raise SystemExit(f"control={control}: did not return (EIP {eip_after:#x})")
@@ -289,11 +293,14 @@ def main():
             if got[2] != want[2]:
                 report(number, control, f"diagnostic words: got {got[2]}, want {want[2]}", mutation)
                 return
+            if got[4] != 0xFFFFFFFF:
+                report(number, control, f"fatal exit argument: got {got[4]:#x}, want 0xffffffff", mutation)
+                return
         elif got[1] != want[1]:
             report(number, control, f"eax: got {got[1]}, want {want[1]}", mutation)
             return
         elif got[2] != want[2]:
-            for step, (g, e) in enumerate(zip(got[2], want[2])):
+            for step, (g, e) in enumerate(zip(got[2], want[2], strict=False)):
                 if g != e:
                     report(number, control, f"call {step}: got {g}, want {e}", mutation)
                     return
