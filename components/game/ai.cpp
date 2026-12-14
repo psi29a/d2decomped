@@ -1470,8 +1470,8 @@ bool think(const GameData& game_data, const Level& level, Monster& monster, std:
     const auto& type_info = game_data.monsters.types[std::size_t(monster.type)];
     const auto& per_difficulty = type_info.diff[std::size_t(monster.difficulty)];
     const bool cursed = monster.special == 10 || monster.special == 11;   // the curse thinks run whatever its own
-    if (!cursed && !d2d::rules::traced_ai(type_info.ai_name)) return false;
-    const AiRow* row = ai_row(type_info.ai_name);
+    if (!cursed && monster.special != 15 && !d2d::rules::traced_ai(type_info.ai_name)) return false;
+    const AiRow* row = monster.special == 15 ? nullptr : ai_row(type_info.ai_name);
     const bool has_run = game_data.npc_timing(monster.npc, "RN").directions > 0;   // RN falls back to WL
     // The think's state, which each AI's parts (ai/) see through ctx.
     int x = 0, y = 0, best = 0, nearest = 0x7fffffff, target_x = 0, target_y = 0;
@@ -1780,6 +1780,8 @@ bool think(const GameData& game_data, const Level& level, Monster& monster, std:
         int word = 0;                                              // the SandMaggot's command 14 +0x18 (never set)
         input.in_s4 = monster.mode == "S4"; input.cast_word = &word;
         act = d2d::rules::other_think(type_info.ai_name, input);
+    } else if (monster.special == 15) {                           // a whipped suicide minion (FUN_005e1d30)
+        act = d2d::rules::mon_think("SuicideMinion", input, monster.seed, away);
     } else if (monster.special == 16) {                           // a riding imp (FUN_005e2d80)
         act = d2d::rules::mon_think("ImpRide", input, monster.seed, away);
     } else if (monster.special == 0xd) {                          // the Countess: rooms are the level's (FUN_0061b130)
@@ -2312,7 +2314,7 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
     // it). A mode's end (FUN_005a8030: not WL / RN) goes to NU, whose start
     // FUN_005a73e0 files the think aidel on (0: 15; stunned 0x2d) unless one
     // is pending later.
-    const bool own_think = monster.special == 10 || monster.special == 11 || d2d::rules::traced_ai(type_info.ai_name);
+    const bool own_think = monster.special == 10 || monster.special == 11 || monster.special == 15 || d2d::rules::traced_ai(type_info.ai_name);
     const auto think_due = [&] { return own_think && monster.think_pending() && now_ms >= monster.next_act && !monster.uninterruptable() && !frozen; };
     // Frozen, a mode's events due are dropped (FUN_005a7f80: 0 its strike or
     // sequence row, 1 its end): an end inside the freeze never comes, so the
@@ -2921,7 +2923,7 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
                                     morph_monster(game_data, whipped, target_type, rng, d2d::rules::game_players(players_in(foes), players_counted), level_region);
                                 whipped.aware = true;
                                 ai_toggle(game_data, whipped, 15);
-                                set_mode(game_data, whipped, cast->summode.empty() ? "NU" : cast->summode, now_ms);
+                                set_mode(game_data, whipped, cast->summode.empty() ? std::string_view("NU") : std::string_view(cast->summode), now_ms);
                                 if (cast->sumumod > 0 && cast->sumumod < 0x2b && !std::ranges::contains(whipped.mods, cast->sumumod))
                                     whipped.mods.push_back(cast->sumumod);
                                 d2d::log::info("{} whips a minion into a suicide minion", monster.npc.name);

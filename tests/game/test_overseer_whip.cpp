@@ -167,6 +167,71 @@ void build_fixture(d2d::test::TestData& fixture, const WhipCase& row) {
     }
 }
 
+void check_special15_think(bool untraced_ai) {
+    WhipCase row;
+    row.has_target = 1;
+    row.alive = 1;
+    row.target_cls = 4;
+    row.summon_base = kShortSuicideBase;
+    row.chance = 0;
+    row.lusted = 0;
+    row.sumumod = 33;
+
+    d2d::test::TestData fixture;
+    build_fixture(fixture, row);
+    // Exercise empty summode fallback ("NU" string_view literal) alongside exhausted NextInClass.
+    fixture.skill(kWhipSkill, "OverseerWhip").summode.clear();
+    auto& minion4 = fixture.data.monsters.types[std::size_t(row.target_cls)];
+    if (untraced_ai) minion4.ai_name = "UntracedTestAI";
+    minion4.melee_rng = 3;
+    minion4.diff[0].aidel = 15;
+    minion4.diff[0].aip = { 50, 15, 100, 15, 10, 0, 0, 0 };
+
+    const auto& data = fixture.data;
+    const Level level = make_level();
+    const Crowd crowd;
+    std::vector<Missile> shots;
+    d2d::rules::Rng loop_rng(7);
+    d2d::rules::Rng spawn(0x5eed);
+
+    std::vector<Monster> pack;
+    pack.push_back(make_monster(data, kCasterRow, sub_centre(20), sub_centre(20), spawn, 0));
+    pack[0].id = 1;
+    pack[0].skill = kWhipSkill;
+    pack[0].skill_unit = 1;
+    pack[0].mode = "SC";
+    pack[0].struck = false;
+    pack[0].scheduled_action_ms = 80;
+
+    pack.push_back(make_monster(data, row.target_cls, sub_centre(24), sub_centre(20), spawn, 0));
+    pack[1].id = 2;
+
+    std::array<Foe, 1> foes{};
+    foes[0].x = sub_centre(25);
+    foes[0].y = sub_centre(20);
+    foes[0].size = 2;
+    foes[0].alive = true;
+
+    monster_update(data, level, pack[0], foes, loop_rng, 80, 0.04f, crowd, shots, pack);
+    assert(pack[1].type == row.target_cls);
+    assert(pack[1].special == 15);
+    assert(pack[1].mode == "NU");
+    assert(pack[1].aware);
+    assert(pack[1].ai_state == 0);
+    assert(pack[1].curse.skill == -1);
+
+    pack[1].next_act = 200;
+    monster_update(data, level, pack[1], foes, loop_rng, 200, 0.04f, crowd, shots, pack);
+    assert(pack[1].ai_state == 15);   // SuicideMinion: aip[4] (10) + frame (200 / 40 = 5)
+    assert(pack[1].mode == "NU");
+    assert(pack[1].alive());
+
+    pack[1].next_act = 680;
+    monster_update(data, level, pack[1], foes, loop_rng, 680, 0.04f, crowd, shots, pack);
+    assert(pack[1].hit_points == 0);
+    assert(pack[1].mode == "DT");
+}
+
 }   // namespace
 
 int main() try {
@@ -238,7 +303,10 @@ int main() try {
         ++checked;
     }
 
-    std::printf("test_overseer_whip: %td assertions passed (NextInClass tier, ai_toggle 15, sumumod, seed)\n", checked);
+    check_special15_think(false);
+    check_special15_think(true);
+
+    std::printf("test_overseer_whip: %td oracle assertions + special == 15 think assertions passed\n", checked);
     return 0;
 } catch (const std::exception& error) {
     std::fprintf(stderr, "test_overseer_whip: %s\n", error.what());
