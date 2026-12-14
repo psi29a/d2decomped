@@ -150,7 +150,7 @@ def compare(rig, seed, count, mutation=None):
         {"unit": other, "client_player": client, "value": 0x2345, "stat": 3, "unit_id": 0x1234},
         {"unit": None, "client_player": client, "value": 0x3456, "stat": 7},          # null unit
     ]
-    for number in range(count):
+    for number in range(max(count, len(fixed))):
         case = fixed[number] if number < len(fixed) else random_case(rng, client, other)
         want_events = model(case, mutation)
         events = rig.run_case(case)
@@ -183,7 +183,7 @@ def main():
     difference = compare(rig, args.seed, args.count)
     if difference:
         raise SystemExit(f"FAIL {difference}")
-    print(f"ok: {args.count} calls of FUN_{FUNC:08x}")
+    print(f"ok: {max(args.count, 3)} calls of FUN_{FUNC:08x}")
     if args.mutation_check:
         for mutation in MUTATIONS:
             caught = compare(rig, args.seed, args.count, mutation)

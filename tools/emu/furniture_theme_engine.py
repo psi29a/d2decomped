@@ -5,7 +5,7 @@ Run: cd tools/emu && .venv/bin/python furniture_theme_engine.py --exe /path/to/g
 
 # gaps-runs: FUN_00552200
 
-`FUN_00552200` (0x552200..0x5523b7) is the room-theme furniture engine both `FUN_005523c0`
+`FUN_00552200` (0x552200..0x5523b6) is the room-theme furniture engine both `FUN_005523c0`
 (choice 0) and `FUN_005523e0` (choice 1) forward to. It takes the choice in EAX plus three stack
 dwords (`ret 0xc`): the caller object, the unit the furniture is placed for, and a span record whose
 four dwords at +0/+4/+8/+0xc bound the area.
@@ -442,7 +442,7 @@ def main():
     difference = check(exe, sweep(args.count, args.seed))
     if difference:
         raise SystemExit(f"FAIL {difference}")
-    print(f"ok: {args.count} cases of FUN_{ADDR:08x} ({NAME})")
+    print(f"ok: {len(sweep(args.count, args.seed))} cases of FUN_{ADDR:08x} ({NAME})")
 
     if args.mutation_check:
         random_only = []
