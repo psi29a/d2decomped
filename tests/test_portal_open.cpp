@@ -128,6 +128,11 @@ int main() try {
             assert(false);
         } catch (const std::runtime_error&) {}
     }
+    std::ostringstream history;
+    level.room1_seeds[0] = 2;
+    level.client_room_starts[0] = 1;
+    d2d::client::assign_portals(view, {}, portal, 140, 768, { 3, nullptr, nullptr, &history });
+    assert(history.str() == "RNG1 3 0 0 2 3 1 0 d58d2424 2 d58d2424 0\n");
     std::puts("ok");
     return 0;
 } catch (const std::exception& error) {

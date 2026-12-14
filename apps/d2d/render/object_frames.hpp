@@ -20,6 +20,7 @@ struct PortalTrace {
     std::uint32_t map_seed = 0;
     std::istream* replay = nullptr;
     std::ostream* record = nullptr;
+    std::ostream* history = nullptr;
 };
 
 // Seed newly assigned town portals once, before the client draws or lights them.

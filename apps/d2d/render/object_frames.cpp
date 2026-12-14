@@ -25,11 +25,11 @@ namespace d2d::client {
 
 // One row per client assignment, including re-entry. Keep the local room
 // draw independent of playback so replay only affects the portal itself.
-static void trace_portal(PortalTrace trace, int level, const d2d::game::View::Portal& portal,
+static void trace_portal(PortalTrace trace, const d2d::game::Level& level, int room, const d2d::game::View::Portal& portal,
                          d2d::rules::Rng& seed, bool& opening) {
     std::ostringstream key;
     key.precision(std::numeric_limits<float>::max_digits10);
-    key << "TP1 " << trace.map_seed << ' ' << level << ' ' << portal.which << ' '
+    key << (trace.history ? "RNG1 " : "TP1 ") << trace.map_seed << ' ' << level.id << ' ' << portal.which << ' '
         << portal.x << ' ' << portal.y << ' ';
     if (trace.replay) {
         std::string row;
@@ -44,6 +44,20 @@ static void trace_portal(PortalTrace trace, int level, const d2d::game::View::Po
             throw std::runtime_error("Invalid portal mode or seed for " + key.str());
         opening = mode == 1;
         seed = d2d::rules::Rng{ std::uint32_t(low) };
+    }
+    if (trace.history) {
+        const auto index = std::size_t(room);
+        key << (opening ? 1 : 2) << ' ' << room << ' ' << std::hex << seed.low;
+        // The low word alone can recur. Match both words against the room
+        // start in force after client_unit_seed handled any relevel.
+        if (index < level.client_rooms.size() && index < level.client_room_starts.size()) {
+            const auto& state = level.client_rooms[index];
+            key << ' ' << level.client_room_starts[index] << ' ' << state.low << ' ' << state.high;
+        } else {
+            key << " unavailable";
+        }
+        if (!(*trace.history << key.str() << std::endl))
+            throw std::runtime_error("Cannot write portal RNG history");
     }
     if (trace.record) {
         key << (opening ? 1 : 2) << ' ' << std::hex << seed.low;
@@ -78,7 +92,7 @@ void assign_portals(d2d::game::View& view, std::span<const d2d::game::View::Port
         anim.start = now;
         // FUN_0056cf40 creates the town twin (odd slot) directly in mode 2.
         bool opening = portal.which % 2 == 0 && now - portal.born < server_open_ms;
-        if (trace.record || trace.replay) trace_portal(trace, view.level->id, portal, seed, opening);
+        if (trace.record || trace.replay || trace.history) trace_portal(trace, *view.level, room, portal, seed, opening);
         if (opening) {
             anim.opening = std::uint16_t(d2d::game::object_frame_delta(look.frame_delta[1], look.sync, seed));
             if (!look.sync) seed(look.frame_delta[1] >> 3);

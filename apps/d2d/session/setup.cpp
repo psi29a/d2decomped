@@ -87,13 +87,18 @@ auto ClientSession::take_view(std::span<const std::uint8_t> bytes, const View* l
             const std::vector<std::size_t> empty;
             const auto starts = d2d::game::camp_room1_seeds(*scene, state == levels.end() ? empty : state->second.client_order);
             if (!starts) ready = false;   // builder busy: retry on the next snapshot
-            else for (auto start : *starts) view.level->client_rooms.emplace_back(start);
+            else {
+                view.level->client_room_starts.assign(starts->begin(), starts->end());
+                for (auto start : *starts) view.level->client_rooms.emplace_back(start);
+            }
         }
         if (ready) {
             const auto previous = view.level == previous_level ? std::span<const View::Portal>(previous_portals) : std::span<const View::Portal>{};
             // The trace covers one process, including any level changes.
             static const char* const replay = std::getenv("D2D_PORTAL_REPLAY");
             static const char* const record = std::getenv("D2D_PORTAL_RECORD");
+            static const char* const history = std::getenv("D2D_PORTAL_HISTORY");
+            if (history && (record || replay)) throw std::runtime_error("Run portal history capture separately");
             if (record && replay) throw std::runtime_error("Choose either portal recording or replay");
             static std::ifstream input;
             static std::ofstream output;
@@ -101,12 +106,12 @@ auto ClientSession::take_view(std::span<const std::uint8_t> bytes, const View* l
                 input.open(replay);
                 if (!input) throw std::runtime_error("Cannot open D2D_PORTAL_REPLAY");
             }
-            if (record && !output.is_open()) {
-                output.open(record, std::ios::app);
-                if (!output) throw std::runtime_error("Cannot open D2D_PORTAL_RECORD");
+            if ((record || history) && !output.is_open()) {
+                output.open(history ? history : record, std::ios::app);
+                if (!output) throw std::runtime_error("Cannot open portal trace output");
             }
             assign_portals(view, previous, scene->town_portal, now_ms, kPortalOpenMs,
-                           { scene->map_seed, replay ? &input : nullptr, record ? &output : nullptr });
+                           { scene->map_seed, replay ? &input : nullptr, record ? &output : nullptr, history ? &output : nullptr });
         }
         if (local && !net_game && local->merc && view.merc) view.merc->fhr = local->merc->fhr;   // the wire has none: a local game keeps what World::view() computed
         if (local && !net_game && local->party_pets.size() == view.party_pets.size())             // nor a party merc's

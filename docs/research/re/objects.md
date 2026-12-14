@@ -585,6 +585,18 @@ cells.
   `uv run python portal_seed.py --rooms rooms.txt > portals.txt`.
   This runs the original handler on each supplied state. Recording d2d
   alone preserves its inferred values and cannot recover missing game history.
+  To measure prior draws, set only `D2D_PORTAL_HISTORY` to a fresh path.
+  Each RNG1 line contains the same map, level, slot, position and mode,
+  followed by the room index and four hex words (unit low, room start,
+  room low and high after assignment). Run
+  `python tools/portal_history.py history.txt --draws draws.csv > rooms.txt`
+  then convert rooms.txt as above. Each CSV group starts at the room's
+  initial state (start, 666) and lists each successive state through
+  the portal draw. Separate groups can overlap. Do not sum their counts.
+  The first full pair match within --limit (default one million) determines
+  the draw number. Missing room state or a failed match stops conversion.
+  This recovers the room sequence for the recorded client. It cannot
+  identify earlier consumers or recover a different client's unseen draws.
 - **Going through** (OperateFn 15, `FUN_00584870`): out by the linked portal.
   Refused within 5 s of the player's hostility time (player data +0x160; not
   in single player) and to other parties' portals. Arriving at the portal
