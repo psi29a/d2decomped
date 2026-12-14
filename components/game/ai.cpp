@@ -916,6 +916,18 @@ static void cast_bestow(const GameData& game_data, const d2d::rules::Skill& skil
     ally.set_life_fine(int(std::min<std::int64_t>(std::max<std::int64_t>(life, 1), max_life)));
 }
 
+// Mirror FUN_0054da60: BaseId (+0x02) when steps <= 0, else walk NextInClass (+0x04)
+// `steps` times, returning -1 if `row` or any link leaves the table.
+static int next_in_class_step(std::span<const d2d::rules::MonType> types, int row, int steps) {
+    if (row < 0 || std::size_t(row) >= types.size()) return -1;
+    if (steps <= 0) return types[std::size_t(row)].base;
+    for (int step = 0; step < steps; ++step) {
+        row = types[std::size_t(row)].next_in_class;
+        if (row < 0 || std::size_t(row) >= types.size()) return -1;
+    }
+    return row;
+}
+
 void andariel_missile(const GameData& game_data, const Monster& monster, const std::string& name, float dx, float dy, std::uint32_t now_ms,
                       std::vector<Missile>& missiles, int lvl, const d2d::rules::Skill* carried) {
     const auto found = game_data.missiles.find(name);
@@ -1458,8 +1470,8 @@ bool think(const GameData& game_data, const Level& level, Monster& monster, std:
     const auto& type_info = game_data.monsters.types[std::size_t(monster.type)];
     const auto& per_difficulty = type_info.diff[std::size_t(monster.difficulty)];
     const bool cursed = monster.special == 10 || monster.special == 11;   // the curse thinks run whatever its own
-    if (!cursed && !d2d::rules::traced_ai(type_info.ai_name)) return false;
-    const AiRow* row = ai_row(type_info.ai_name);
+    if (!cursed && monster.special != 15 && !d2d::rules::traced_ai(type_info.ai_name)) return false;
+    const AiRow* row = monster.special == 15 ? nullptr : ai_row(type_info.ai_name);
     const bool has_run = game_data.npc_timing(monster.npc, "RN").directions > 0;   // RN falls back to WL
     // The think's state, which each AI's parts (ai/) see through ctx.
     int x = 0, y = 0, best = 0, nearest = 0x7fffffff, target_x = 0, target_y = 0;
@@ -1768,6 +1780,8 @@ bool think(const GameData& game_data, const Level& level, Monster& monster, std:
         int word = 0;                                              // the SandMaggot's command 14 +0x18 (never set)
         input.in_s4 = monster.mode == "S4"; input.cast_word = &word;
         act = d2d::rules::other_think(type_info.ai_name, input);
+    } else if (monster.special == 15) {                           // a whipped suicide minion (FUN_005e1d30)
+        act = d2d::rules::mon_think("SuicideMinion", input, monster.seed, away);
     } else if (monster.special == 16) {                           // a riding imp (FUN_005e2d80)
         act = d2d::rules::mon_think("ImpRide", input, monster.seed, away);
     } else if (monster.special == 0xd) {                          // the Countess: rooms are the level's (FUN_0061b130)
@@ -2300,7 +2314,7 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
     // it). A mode's end (FUN_005a8030: not WL / RN) goes to NU, whose start
     // FUN_005a73e0 files the think aidel on (0: 15; stunned 0x2d) unless one
     // is pending later.
-    const bool own_think = monster.special == 10 || monster.special == 11 || d2d::rules::traced_ai(type_info.ai_name);
+    const bool own_think = monster.special == 10 || monster.special == 11 || monster.special == 15 || d2d::rules::traced_ai(type_info.ai_name);
     const auto think_due = [&] { return own_think && monster.think_pending() && now_ms >= monster.next_act && !monster.uninterruptable() && !frozen; };
     // Frozen, a mode's events due are dropped (FUN_005a7f80: 0 its strike or
     // sequence row, 1 its end): an end inside the freeze never comes, so the
@@ -2889,19 +2903,35 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
                     // (baalthrone); no server code tests the state.
                     if (monster.skill_unit >= 0 && std::size_t(monster.skill_unit) < pack.size()) {
                         auto& whipped = pack[std::size_t(monster.skill_unit)];
-                        const bool minion = whipped.type >= 0 && game_data.monsters.types[std::size_t(whipped.type)].base == 0x1c5;
-                        const bool lusted = whipped.curse.skill == monster.skill && now_ms < whipped.curse.until;   // Bloodlust, a curse state: put_state's curse slot
-                        const int chance = d2d::rules::eval_calc(game_data.skills, cast->calc[0], {}, monster.skill, lvl);
-                        const auto summon = game_data.monsters.by_id.find(cast->summon);
-                        if (whipped.alive() && minion && chance <= monster.seed(100) && !lusted && summon != game_data.monsters.by_id.end()) {
-                            morph_monster(game_data, whipped, summon->second, rng, d2d::rules::game_players(players_in(foes), players_counted), level_region);
-                            whipped.aware = true;
-                            set_mode(game_data, whipped, cast->summode.empty() ? "NU" : cast->summode, now_ms);
-                            d2d::log::info("{} whips a minion into a suicide minion", monster.npc.name);
-                        } else if (whipped.alive()) {
-                            const int frames = std::max(d2d::rules::eval_calc(game_data.skills, cast->auralen, {}, monster.skill, lvl), 0);
-                            put_state(game_data, whipped, { monster.skill, lvl, now_ms + std::uint32_t(frames) * 40 }, now_ms);
-                            d2d::log::info("{} #{} whips {} #{} into a bloodlust ({} frames)", monster.npc.name, monster.id, whipped.npc.name, whipped.id, frames);
+                        if (whipped.alive()) {
+                            const auto& mon_types = game_data.monsters.types;
+                            const bool valid_type = whipped.type >= 0 && std::size_t(whipped.type) < mon_types.size();
+                            const int minion_base = 0x1c5 < game_data.mon_bin.size() ? int(game_data.mon_bin[0x1c5]) : -1;
+                            const bool minion = valid_type && minion_base >= 0 && mon_types[std::size_t(whipped.type)].base == minion_base;
+                            const auto* held_curse = whipped.curse.skill >= 0 && now_ms < whipped.curse.until
+                                ? game_data.skills.get(whipped.curse.skill) : nullptr;
+                            const bool lusted = held_curse && (whipped.curse.skill == monster.skill
+                                || (!cast->auratarget.empty() && held_curse->auratarget == cast->auratarget));
+                            const int chance = minion ? d2d::rules::eval_calc(game_data.skills, cast->calc[0], {}, monster.skill, lvl) : 0;
+                            if (minion && chance <= monster.seed(100) && !lusted) {
+                                // FUN_005d1e10: step spawn row by whipped TransLvl via NextInClass (FUN_0054da60);
+                                // never falls back to Bloodlust on missing/exhausted morph row.
+                                const auto summon = game_data.monsters.by_id.find(cast->summon);
+                                const int target_type = summon == game_data.monsters.by_id.end()
+                                    ? -1 : next_in_class_step(mon_types, summon->second, mon_types[std::size_t(whipped.type)].trans_lvl);
+                                if (target_type >= 0 && std::size_t(target_type) < mon_types.size())
+                                    morph_monster(game_data, whipped, target_type, rng, d2d::rules::game_players(players_in(foes), players_counted), level_region);
+                                whipped.aware = true;
+                                ai_toggle(game_data, whipped, 15);
+                                set_mode(game_data, whipped, cast->summode.empty() ? std::string_view("NU") : std::string_view(cast->summode), now_ms);
+                                if (cast->sumumod > 0 && cast->sumumod < 0x2b && !std::ranges::contains(whipped.mods, cast->sumumod))
+                                    whipped.mods.push_back(cast->sumumod);
+                                d2d::log::info("{} whips a minion into a suicide minion", monster.npc.name);
+                            } else {
+                                const int frames = std::max(d2d::rules::eval_calc(game_data.skills, cast->auralen, {}, monster.skill, lvl), 0);
+                                put_state(game_data, whipped, { monster.skill, lvl, now_ms + std::uint32_t(frames) * 40 }, now_ms);
+                                d2d::log::info("{} #{} whips {} #{} into a bloodlust ({} frames)", monster.npc.name, monster.id, whipped.npc.name, whipped.id, frames);
+                            }
                         }
                     }
                 } else if (cast->srvdofunc == ServerDoFunction::kImpregnate) {
