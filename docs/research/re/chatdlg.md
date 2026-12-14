@@ -270,7 +270,7 @@ Rows run in address order.
 
 | Function | Operation | Callers |
 |---|---|---|
-| `FUN_0043e250` | EDI text, stack colour, clear (`ret 8`): a queue node (0x10 bytes, line 0xc1d): a copy of the text (line 0xc28, `FUN_004135d0`) or 0, the colour and the flag | `FUN_0043e310` |
+| `FUN_0043e250` | EDI text, stack colour, clear (`ret 8`): a queue node (0x10 bytes, line 0xc1d): a copy of the text (line 0xc28, `FUN_004135d0`) or 0, the colour and the flag; checked directly by tools/emu/chat_queue_node_new.py --mutation-check | `FUN_0043e310` |
 | `FUN_0043e310` | ECX colour, EAX clear, EDI text: a node (`FUN_0043e250`) added at the queue's tail under the lock `0x77ae28` | `FUN_0043e4c0` (three times) |
 | `FUN_0043e3a0` | empties the queue: for each node, a set clear flag empties the box `DAT_0077bd8c` (`FUN_004fb6a0`); a text goes in line by line in its colour (`FUN_0043e1a0`) and is freed (line 0xc38); the node is freed (0xc39) and the box scrolled to its top (`FUN_004fba30`, 0) | `FUN_00441500` (`0x4418e8`) |
 | `FUN_0043e450` | ESI out, EBX size, stack FILETIME (`ret 4`): the date (`FileTimeToSystemTime`, `GetDateFormatA` with 0x400 and 2) in ESI, widened with the ANSI code page (`MultiByteToWideChar`, 0x100) and narrowed back into ESI (`FUN_005263e0`, EBX) | `FUN_0043e4c0` |
