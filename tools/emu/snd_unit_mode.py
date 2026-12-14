@@ -34,6 +34,10 @@ class CaseFailure(Exception):
     pass
 
 
+def _u32(v):
+    return v & 0xFFFFFFFF
+
+
 def base_mode(case):
     """What FUN_00621190 must answer for the scripted unit fields."""
     if case["unit"] == 0:
@@ -49,7 +53,7 @@ def predict(case):
     events = []
     if case["type"] == 0:                   # the player gate, on [unit]'s own value
         events.append(("transform", case["unit"], 0xB19, case["type"],
-                       case["class_id"], base))
+                       _u32(case["class_id"]), base))
     override = case["override_applies"] and case["type"] == 0   # the scenario only scripts it there
     answer = case["transformed"] if override else base
     return events, answer
@@ -61,9 +65,9 @@ def mutated(name, case):
     eff_type = 0 if name == "null_unit_player_path" and case["unit"] == 0 else case["type"]
     gate = eff_type != 0 if name == "player_gate_inverted" else eff_type == 0
     events = []
-    typ, cls = eff_type, case["class_id"]
+    typ, cls = eff_type, _u32(case["class_id"])
     if name == "type_class_swapped":        # the two pointers exchange places
-        typ, cls = case["class_id"], eff_type
+        typ, cls = _u32(case["class_id"]), eff_type
     if gate:
         events.append(("transform", case["unit"], 0xB19, typ, cls, base))
     answer = base
@@ -155,6 +159,8 @@ FIXED_CASES = [
      "transformed": 0, "override_applies": False},      # null unit: helper says 0
     {"unit": UNIT, "type": 0, "class_id": 5, "fallback": 6, "flag_word": 1, "mode_field": 3,
      "transformed": 3, "override_applies": True},       # override that changes nothing
+    {"unit": UNIT, "type": 0, "class_id": -1, "fallback": 2, "flag_word": 0, "mode_field": 0x99,
+     "transformed": 5, "override_applies": True},       # player with class 0xffffffff
 ]
 
 
