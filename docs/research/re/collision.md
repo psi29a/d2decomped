@@ -2703,7 +2703,9 @@ DAT_0096c6b4`):
   EAX-implicit) to the current tick and updates `DAT_007c88bc` to it too.
   So this is "play the boss unique's ambient sound, throttled to once
   every 4+ ticks globally", with `FUN_004cb190` above as its stop
-  counterpart.
+  counterpart. Verified against stock game.exe by
+  `tools/emu/boss_unique_ambient_sound.py` on 2026-12-14 (names.tsv
+  `boss_unique_ambient_sound`).
 
 Not traced: the MonSounds.txt row's own field layout beyond the `0x94`
 stride and the five fields read here (`+0x44`, `+0x48`, `+0x4c`, `+0x50`,
