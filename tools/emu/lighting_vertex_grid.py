@@ -20,8 +20,8 @@ path describes; its only caller is `FUN_004de410` at `0x4de567`. In order:
 
 ## The oracle
 
-The buffer starts as solid dirty bytes and every one of its 0x1C0 bytes is
-compared against the model afterwards, so skipped rows, swapped formulas and
+The buffer starts as solid dirty bytes and every one of its 432 bytes
+(`GRID * GRID * CELL`, `0x1b0`) is compared against the model afterwards, so skipped rows, swapped formulas and
 the corner rule all show up. The global is set per case, negatives included
 (the `+3` term only bites there).
 
@@ -71,7 +71,7 @@ class Rig:
 
 
 def model(case, mutation=None):
-    """The whole 0x1C0-byte grid a correct run leaves behind."""
+    """The whole 432-byte grid (`GRID * GRID * CELL`) a correct run leaves behind."""
     signed_g = _s32(case["g"])
     q = (signed_g + (3 if signed_g < 0 else 0)) >> 2      # CDQ/AND 3/SAR in the disasm
     w1 = case["w1"]
