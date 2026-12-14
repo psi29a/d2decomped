@@ -48,6 +48,8 @@
 namespace d2d::game {
 
 // A warp tile's spot, its destination and the client's click box (Level::warps).
+struct LevelLay;   // relevel's state (gamedata.cpp)
+
 struct LevelWarp { float x, y; int destination; float exit_x, exit_y, unit_x, unit_y; int slot = 0, pair = 0; std::array<int, 4> select{}; int room = -1, lvl_warp = -1; bool lit = false; };
 
 // A generated level's DT1s: the headers its rooms' picks read (LvlTypes
@@ -93,6 +95,7 @@ struct Level {
     // shadows, roofs; the DT1's `type` field disambiguates orientations
     // that share (style, seq). First matching tile wins across DT1s.
     std::unordered_map<std::uint64_t, const d2d::dt1::Tile*> tile_lookup;
+    std::size_t lookup_dt1s = 0;                       // how many of `dt1s` tile_lookup holds (finish_level)
     // The DT1 tile game.exe's room pass gives each cell (drlg
     // level_room_tiles, proven against game.exe): layer 0 wall, 1 floor,
     // 2 shadow, in the order the rooms add them. Filled for generated
@@ -345,6 +348,9 @@ struct Level {
     std::vector<d2d::drlg::Outdoor::RoomSeed> preset_split;
     std::vector<std::size_t> laid;                     // the order (list indices) relevel last laid its rooms in, empty: list order
     std::size_t laid_up = 0;                           // and how many of them were up (their spawn areas merged)
+    // relevel's state for a generated level: its first lay, which a room not up keeps,
+    // and the rooms up as it last laid them. Null: the camp, or not laid yet.
+    std::shared_ptr<LevelLay> lay;
     // The walk grid as the tiles alone make it (finish_level, before any
     // footprint): what room_objects' collision starts from.
     std::vector<std::uint16_t> tile_walk;

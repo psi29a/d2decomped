@@ -33,6 +33,7 @@
 #include <tile_pick.hpp>
 #include <txt.hpp>
 #include <unit_size.hpp>
+#include <units.hpp>
 #include <wav_length.hpp>
 
 #include <algorithm>
@@ -47,6 +48,7 @@
 #include <format>
 #include <functional>
 #include <future>
+#include <initializer_list>
 #include <iterator>
 #include <map>
 #include <memory>
@@ -1092,6 +1094,33 @@ void find_spawn_spots(Level& level) {
         }
 }
 
+namespace {
+
+// One cell's picks into the walk grid (finish_level): each stamped tile's
+// subtile flags, rows bottom-up, and its word's cell flags.
+void walk_cell(Level& level, int cell_x, int cell_y) {
+    const int walk_width = level.ds1.width() * 5;
+    for (const auto& pick : level.picks[std::size_t(cell_y) * std::size_t(level.ds1.width()) + std::size_t(cell_x)]) {
+        if (!pick.stamp) continue;
+        if (pick.layer == 1 || pick.layer == 2 || (pick.layer == 0 && pick.orient != 13 && pick.orient != 15))
+            for (int k = 0; k < 25; ++k)
+                level.walk[std::size_t(cell_y * 5 + 4 - k / 5) * std::size_t(walk_width) + std::size_t(cell_x * 5 + k % 5)] |= pick.stamp->subtile_flags[std::size_t(k)];
+        for (int k = 0; k < 25 && pick.cell; ++k) level.walk[std::size_t(cell_y * 5 + k / 5) * std::size_t(walk_width) + std::size_t(cell_x * 5 + k % 5)] |= pick.cell;
+    }
+}
+
+// A re-picked tile's patch on the walk grid (FUN_0064c860).
+void walk_patch(Level& level, const Level::Patch& patch) {
+    const int walk_width = level.ds1.width() * 5;
+    for (int k = 0; k < 25; ++k) {
+        auto& walk_cell = level.walk[std::size_t(patch.y * 5 + 4 - k / 5) * std::size_t(walk_width) + std::size_t(patch.x * 5 + k % 5)];
+        if (patch.old_tile) walk_cell &= std::uint8_t(~patch.old_tile->subtile_flags[std::size_t(k)]);
+        if (patch.tile) walk_cell |= patch.tile->subtile_flags[std::size_t(k)];
+    }
+}
+
+}  // namespace
+
 // The level's tile lookup (each key's first match) and its walk grid: from its picks when it has them, else its DS1.
 void finish_level(Level& level) {
     // Populate the (style, seq, type) lookup across all DT1s. First DT1
@@ -1103,8 +1132,11 @@ void finish_level(Level& level) {
     // The camp's stays the first match only when its DT1 list doesn't line up with the
     // preset's (a DT1 the MPQs lack), which game.exe never runs on: a DT1 it can't open
     // fails FUN_00600790's header check (FUN_0060a390, version 7) and the game exits.
-    for (const auto& dt1 : level.dt1s)
-        for (const auto& tile : dt1.tiles()) level.tile_lookup.try_emplace(tile_key(tile.style, tile.sequence, tile.type), &tile);
+    // Each DT1 once: a level laid again keeps its lookup.
+    if (level.lookup_dt1s > level.dt1s.size()) level.lookup_dt1s = 0;
+    for (std::size_t file = level.lookup_dt1s; file < level.dt1s.size(); ++file)
+        for (const auto& tile : level.dt1s[file].tiles()) level.tile_lookup.try_emplace(tile_key(tile.style, tile.sequence, tile.type), &tile);
+    level.lookup_dt1s = level.dt1s.size();
     // Collision grid from the same tiles the renderer draws: floors
     // (type 0) and walls/objects, but not shadows (13) or roofs (15).
     // A tile's 25 DT1 subtile flags OR straight into the grid, rows stored
@@ -1124,18 +1156,8 @@ void finish_level(Level& level) {
     };
     if (!level.picks.empty()) {
         for (int cell_y = 0; cell_y < map.height(); ++cell_y)
-            for (int cell_x = 0; cell_x < map.width(); ++cell_x)
-                for (const auto& pick : level.picks[std::size_t(cell_y) * std::size_t(map.width()) + std::size_t(cell_x)]) {
-                    if (!pick.stamp) continue;
-                    if (pick.layer == 1 || pick.layer == 2 || (pick.layer == 0 && pick.orient != 13 && pick.orient != 15)) stamp_tile(cell_x, cell_y, *pick.stamp);
-                    for (int k = 0; k < 25 && pick.cell; ++k) level.walk[std::size_t(cell_y * 5 + k / 5) * std::size_t(walk_width) + std::size_t(cell_x * 5 + k % 5)] |= pick.cell;
-                }
-        for (const auto& patch : level.patches)
-            for (int k = 0; k < 25; ++k) {
-                auto& walk_cell = level.walk[std::size_t(patch.y * 5 + 4 - k / 5) * std::size_t(walk_width) + std::size_t(patch.x * 5 + k % 5)];
-                if (patch.old_tile) walk_cell &= std::uint8_t(~patch.old_tile->subtile_flags[std::size_t(k)]);
-                if (patch.tile) walk_cell |= patch.tile->subtile_flags[std::size_t(k)];
-            }
+            for (int cell_x = 0; cell_x < map.width(); ++cell_x) walk_cell(level, cell_x, cell_y);
+        for (const auto& patch : level.patches) walk_patch(level, patch);
         level.tile_walk = level.walk;
         return;
     }
@@ -1175,6 +1197,57 @@ LevelDt1s load_level_dt1s(Level& level, d2d::mpq::Stack& mpqs, d2d::drlg::Outdoo
     return dt1s;
 }
 
+// A level next door's rooms up as camp_rooms laid them (in the laying level's
+// tiles), kept while they are the same rooms in the same order.
+struct NextDoorLay {
+    std::vector<std::size_t> came_up;                   // its rooms up (room indices), as they came up
+    std::vector<d2d::drlg::BuiltRoom> rooms;            // laid, list order, shares indexing `rooms`
+    std::vector<std::size_t> room_ids;                  // each one's room index in its level
+};
+
+// One side's rooms up as relevel last laid them: the server's (Level::picks
+// and collision) or the client's (Level::drawn).
+struct LaySide {
+    std::optional<d2d::drlg::RoomLayer> layer;          // the level's rooms, then those next door
+    std::vector<std::size_t> order;                     // the level's up, list indices, as they came up
+    std::vector<std::pair<const Level*, std::size_t>> outside;   // each layer room past own(): its level (the camp's: the town), its room
+    std::vector<Level::Near> origins;                   // where each one's level sits (camp_rooms)
+    std::vector<std::size_t> live;                      // Level::rooms indices whose cells it laid last
+};
+
+// Level::lay: a generated level's first lay, which a room not up keeps (its
+// cells' picks and walk, its tile lists, room1 seed, floors, areas and
+// units, level subtiles), and its rooms up as relevel last laid them.
+struct LevelLay {
+    const Level* owner = nullptr;                       // a copied Level's isn't its own: that one lays the old way
+    std::vector<std::vector<Level::Pick>> picks;
+    std::vector<std::uint16_t> walk;
+    std::vector<std::array<std::vector<Level::RoomTile>, 2>> room_tiles;
+    std::vector<std::uint32_t> room1_seeds;
+    std::vector<std::vector<Level::Floor>> room_floors;
+    std::vector<std::vector<d2d::drlg::Area>> room_areas;
+    std::vector<std::vector<d2d::drlg::Unit>> units;
+    // Each cell's room (Level::rooms index): the one holding it, else the
+    // first whose far edge row or column it is; -1 none.
+    std::vector<int> room_at;
+    std::vector<std::vector<std::uint32_t>> cells;      // each room's (room_at)
+    std::vector<std::vector<std::uint32_t>> edges;      // each room's edge cells that are another room's
+    LaySide server, client;
+    std::map<const Level*, std::vector<Spawning::Repick>> repicked;   // as last laid
+    std::map<const Level*, NextDoorLay> next_door;      // camp_rooms' lays, kept
+    std::map<const Level*, std::uint32_t> nearby_lays;  // each level next door's Level::lays at the last lay
+};
+
+// The cells relevel lays again (compose_tiles).
+struct LayRegion {
+    const LevelLay& lay;
+    const std::vector<char>& live;                      // by cell: a room up holds it
+    const std::vector<std::size_t>& rooms;              // Level::rooms indices whose cells it lays again
+    const std::vector<char>& rooms_up;                  // by Level::rooms index
+    const std::vector<char>& dirty;                     // by Level::rooms index: in `rooms`
+    bool room_lists;                                    // Level::room_tiles follows this grid (shown())
+};
+
 namespace {
 
 // The camp's rooms up (Spawning order) as the level next door finds them:
@@ -1196,11 +1269,32 @@ namespace {
 // Their own neighbours aren't laid with them: only their far side's tiles,
 // which aren't ours.
 std::vector<d2d::drlg::BuiltRoom> camp_rooms(const GameData& game_data, const Spawning& spawning, const Level& level,
-                                              std::vector<std::size_t>& come_up_steps, std::vector<Level::Near>& origins) {
+                                              std::vector<std::size_t>& come_up_steps, std::vector<Level::Near>& origins,
+                                              std::vector<std::pair<const Level*, std::size_t>>* ids = nullptr, std::map<const Level*, NextDoorLay>* kept = nullptr) {
     std::vector<d2d::drlg::BuiltRoom> rooms;
     const auto step_of = [&](const Level* which, std::size_t room) {
         const auto found = std::ranges::find(spawning.room_order, std::pair{ which, room });
         return found == spawning.room_order.end() ? spawning.room_order.size() : std::size_t(found - spawning.room_order.begin());
+    };
+    // One level's rooms up, laid (`lay`) or as `kept` holds them while they're the same rooms in the same order.
+    const auto lay_beside = [&](const Level* which, const std::vector<std::size_t>& came_up, const Level::Near& origin, const auto& lay) {
+        NextDoorLay fresh;
+        NextDoorLay* beside = &fresh;
+        if (kept) {
+            beside = &(*kept)[which];
+            if (beside->came_up != came_up || beside->rooms.empty()) *beside = lay();
+        } else {
+            fresh = lay();
+        }
+        const int base = int(rooms.size());               // each level's shares index its own build: re-based into `rooms`
+        for (std::size_t index = 0; index < beside->rooms.size(); ++index) {
+            d2d::drlg::BuiltRoom room = kept ? beside->rooms[index] : std::move(beside->rooms[index]);   // kept: copied, it stays
+            for (auto& share : room.shares) share.owner += base;
+            come_up_steps.push_back(step_of(which, beside->room_ids[index]));
+            origins.push_back(origin);
+            if (ids) ids->emplace_back(which, beside->room_ids[index]);
+            rooms.push_back(std::move(room));
+        }
     };
     for (const auto& beside : level.nearby) {
         const auto state = spawning.levels.find(beside.level);
@@ -1208,26 +1302,26 @@ std::vector<d2d::drlg::BuiltRoom> camp_rooms(const GameData& game_data, const Sp
         const Level& other = *beside.level;
         std::vector<std::size_t> came_up;
         for (const auto room : state->second.order) if (room < other.rooms.size() && !std::ranges::contains(came_up, room)) came_up.push_back(room);
-        std::vector<d2d::drlg::Outdoor::RoomSeed> made;   // those, in list order
-        std::vector<std::size_t> made_rooms;
-        for (std::size_t i = 0; i < other.rooms.size(); ++i)
-            if (std::ranges::contains(came_up, i)) { made.push_back(other.rooms[i]); made_rooms.push_back(i); }
-        std::vector<std::size_t> order;                   // list indices: the list is newest first
-        for (const auto room : came_up) order.push_back(made.size() - 1 - std::size_t(std::ranges::count_if(came_up, [&](std::size_t earlier) { return earlier < room; })));
-        std::vector<std::string> notes;
-        const int base = int(rooms.size());               // each level's shares index its own build: re-based into `rooms`
-        auto built = d2d::drlg::level_room_tiles(made, other.plain, other.assets->data, other.tile_dt1s.heads, other.id,
-                                                 d2d::drlg::warp_slots(*other.assets, other.id), notes, order);
-        for (std::size_t index = 0; index < built.size(); ++index) {
-            auto& room = built[index];
-            for (auto& share : room.shares) share.owner += base;
-            room.x += beside.dx, room.y += beside.dy;
-            for (auto& tile : room.tiles) tile.x += beside.dx, tile.y += beside.dy;
-            room.seed = nullptr;                          // `made` goes
-            come_up_steps.push_back(step_of(&other, made_rooms[made_rooms.size() - 1 - index]));
-            origins.push_back(beside);
-            rooms.push_back(std::move(room));
-        }
+        lay_beside(&other, came_up, beside, [&] {
+            NextDoorLay laid{ came_up, {}, {} };
+            std::vector<d2d::drlg::Outdoor::RoomSeed> made;   // those, in list order
+            std::vector<std::size_t> made_rooms;
+            for (std::size_t i = 0; i < other.rooms.size(); ++i)
+                if (std::ranges::contains(came_up, i)) { made.push_back(other.rooms[i]); made_rooms.push_back(i); }
+            std::vector<std::size_t> order;                   // list indices: the list is newest first
+            for (const auto room : came_up) order.push_back(made.size() - 1 - std::size_t(std::ranges::count_if(came_up, [&](std::size_t earlier) { return earlier < room; })));
+            std::vector<std::string> notes;
+            laid.rooms = d2d::drlg::level_room_tiles(made, other.plain, other.assets->data, other.tile_dt1s.heads, other.id,
+                                                     d2d::drlg::warp_slots(*other.assets, other.id), notes, order);
+            for (std::size_t index = 0; index < laid.rooms.size(); ++index) {
+                auto& room = laid.rooms[index];
+                room.x += beside.dx, room.y += beside.dy;
+                for (auto& tile : room.tiles) tile.x += beside.dx, tile.y += beside.dy;
+                room.seed = nullptr;                          // `made` goes
+                laid.room_ids.push_back(made_rooms[made_rooms.size() - 1 - index]);
+            }
+            return laid;
+        });
     }
     const auto& town = game_data.town;
     const auto next_door = std::ranges::find(level.nearby, &town, &Level::Near::level);
@@ -1236,31 +1330,31 @@ std::vector<d2d::drlg::BuiltRoom> camp_rooms(const GameData& game_data, const Sp
     const auto rects = room_rects(town);
     std::vector<std::size_t> came_up;                         // room indices, as they came up
     for (const auto room : state->second.order) if (room < rects.size() && !std::ranges::contains(came_up, room)) came_up.push_back(room);
-    std::vector<d2d::drlg::Outdoor::RoomSeed> made;      // those, in the order made
-    for (std::size_t i = 0; i < rects.size(); ++i) {
-        if (!std::ranges::contains(came_up, i)) continue;
-        auto& room = made.emplace_back();
-        room.x = rects[i].x - town.world_x, room.y = rects[i].y - town.world_y, room.width = rects[i].width, room.height = rects[i].height;
-        room.kind = 2, room.def = 1, room.file = std::max(0, d2d::drlg::town_file(game_data.layouts.act1_layout)), room.rolled = true;
-    }
-    std::vector<std::size_t> order;                      // list indices: the list is newest first
-    for (const auto room : came_up) order.push_back(made.size() - 1 - std::size_t(std::ranges::count_if(came_up, [&](std::size_t other) { return other < room; })));
-    std::vector<std::string> notes;
-    auto camp = d2d::drlg::level_room_tiles(made, {}, level.assets->data, {}, town.id, d2d::drlg::warp_slots(*level.assets, town.id), notes, order);
-    const int camp_base = int(rooms.size());
-    for (auto& room : camp) {
-        for (auto& share : room.shares) share.owner += camp_base;
-        room.x += next_door->dx, room.y += next_door->dy;
-        for (auto& tile : room.tiles) tile.x += next_door->dx, tile.y += next_door->dy;
-        room.seed = nullptr;                             // `made` goes
-    }
-    std::vector<std::size_t> made_rooms;
-    for (std::size_t index = 0; index < rects.size(); ++index) if (std::ranges::contains(came_up, index)) made_rooms.push_back(index);
-    for (std::size_t index = 0; index < camp.size(); ++index) {
-        come_up_steps.push_back(step_of(&town, made_rooms[made_rooms.size() - 1 - index]));
-        origins.push_back({ nullptr, next_door->dx, next_door->dy });   // laid without the camp's DT1s: it re-picks nothing
-    }
-    std::ranges::move(camp, std::back_inserter(rooms));
+    // Laid without the camp's DT1s: it re-picks nothing.
+    lay_beside(&town, came_up, Level::Near{ nullptr, next_door->dx, next_door->dy }, [&] {
+        NextDoorLay laid{ came_up, {}, {} };
+        std::vector<d2d::drlg::Outdoor::RoomSeed> made;      // those, in the order made
+        for (std::size_t i = 0; i < rects.size(); ++i) {
+            if (!std::ranges::contains(came_up, i)) continue;
+            auto& room = made.emplace_back();
+            room.x = rects[i].x - town.world_x, room.y = rects[i].y - town.world_y, room.width = rects[i].width, room.height = rects[i].height;
+            room.kind = 2, room.def = 1, room.file = std::max(0, d2d::drlg::town_file(game_data.layouts.act1_layout)), room.rolled = true;
+        }
+        std::vector<std::size_t> order;                      // list indices: the list is newest first
+        for (const auto room : came_up) order.push_back(made.size() - 1 - std::size_t(std::ranges::count_if(came_up, [&](std::size_t other) { return other < room; })));
+        std::vector<std::string> notes;
+        laid.rooms = d2d::drlg::level_room_tiles(made, {}, level.assets->data, {}, town.id, d2d::drlg::warp_slots(*level.assets, town.id), notes, order);
+        std::vector<std::size_t> made_rooms;
+        for (std::size_t index = 0; index < rects.size(); ++index) if (std::ranges::contains(came_up, index)) made_rooms.push_back(index);
+        for (std::size_t index = 0; index < laid.rooms.size(); ++index) {
+            auto& room = laid.rooms[index];
+            room.x += next_door->dx, room.y += next_door->dy;
+            for (auto& tile : room.tiles) tile.x += next_door->dx, tile.y += next_door->dy;
+            room.seed = nullptr;                             // `made` goes
+            laid.room_ids.push_back(made_rooms[made_rooms.size() - 1 - index]);
+        }
+        return laid;
+    });
     return rooms;
 }
 
@@ -1280,8 +1374,6 @@ const d2d::dt1::Tile* next_door_pick(const Level& level, const d2d::drlg::Placed
     return nullptr;
 }
 
-// The level's rooms brought up in `order` (level_room_tiles' list indices,
-// empty: list order) into its picks and patches.
 // FUN_0064c900: each room's grid takes, as it comes up (BuiltRoom::step),
 // the tiles of the near rooms already up, clipped to its rect (FUN_0064c790,
 // FUN_00619df0): a tile past its owner's rect (a maze room's shared edge)
@@ -1293,19 +1385,40 @@ const d2d::dt1::Tile* next_door_pick(const Level& level, const d2d::drlg::Placed
 // up (their levels' lays): the cell draws the new tile, and its grid takes
 // the patch if the room it lies in was up before (FUN_0064c860), else it
 // stamps the new tile when it comes up.
-std::vector<d2d::drlg::BuiltRoom> lay_tiles(Level& level, const std::vector<d2d::drlg::Outdoor::RoomSeed>& made,
-                                            const std::vector<std::size_t>& order, std::vector<std::string>& notes,
-                                            std::vector<d2d::drlg::BuiltRoom> outside = {}, std::size_t up_count = SIZE_MAX,
-                                            const std::vector<std::size_t>& come_up_steps = {},
-                                            const std::map<const Level*, std::vector<Spawning::Repick>>* repicked = nullptr) {
-    const auto& assets = *level.assets;
+// `built` (level_room_tiles' rooms, `made`'s then the rooms next door) into
+// the level's picks, patches and room tile lists: every cell, or with a
+// `region` only its rooms' cells, a cell of a room not up as its first lay
+// had it (lay_up).
+void compose_tiles(Level& level, const std::vector<d2d::drlg::Outdoor::RoomSeed>& made, const std::vector<d2d::drlg::BuiltRoom>& built,
+                   const std::map<const Level*, std::vector<Spawning::Repick>>* repicked, const LayRegion* region) {
     const auto& dt1s = level.tile_dt1s;
     const auto own = made.size();
-    auto built = d2d::drlg::level_room_tiles(made, level.plain, assets.data, dt1s.heads, level.id, d2d::drlg::warp_slots(assets, level.id), notes,
-                                             order, std::move(outside), up_count, come_up_steps);
     const int width = level.ds1.width(), height = level.ds1.height();
-    level.picks.assign(std::size_t(width) * std::size_t(height), {});
-    level.room_tiles.assign(made.size(), {});
+    const auto live = [&](int x, int y) { return !region || region->live[std::size_t(y) * std::size_t(width) + std::size_t(x)]; };
+    const bool room_lists = !region || region->room_lists;
+    if (!region) {
+        level.picks.assign(std::size_t(width) * std::size_t(height), {});
+        level.room_tiles.assign(made.size(), {});
+    } else {
+        for (const auto room : region->rooms)
+            for (const auto cell : region->lay.cells[room]) level.picks[cell] = region->live[cell] ? std::vector<Level::Pick>{} : region->lay.picks[cell];
+        if (room_lists) {
+            // A room up lists its tiles below; one not up keeps its first lay's
+            // lists, less a tile on a cell a room up now holds.
+            level.room_tiles.resize(made.size());
+            for (std::size_t room = 0; room < made.size(); ++room) {
+                if (region->rooms_up[room]) { level.room_tiles[room] = {}; continue; }
+                const bool laid_near = region->dirty[room] || std::ranges::any_of(region->lay.edges[room], [&](std::uint32_t cell) { return region->dirty[std::size_t(region->lay.room_at[cell])]; });
+                if (!laid_near) continue;
+                for (std::size_t list = 0; list < 2; ++list) {
+                    auto& listed = level.room_tiles[room][list];
+                    listed.clear();
+                    for (const auto& entry : region->lay.room_tiles[room][list])
+                        if (!region->live[entry.cell]) listed.push_back(entry);
+                }
+            }
+        }
+    }
     auto step_of = [&](int room) { return int(built[std::size_t(room)].step); };
     auto tile_of = [&](const d2d::drlg::Dt1File* file, int index) -> const d2d::dt1::Tile* {
         const auto found = file ? dt1s.archive.find(file) : dt1s.archive.end();
@@ -1325,10 +1438,20 @@ std::vector<d2d::drlg::BuiltRoom> lay_tiles(Level& level, const std::vector<d2d:
     for (std::size_t k = 0; k < built.size(); ++k)
         for (const auto& share : built[k].shares) shares.push_back({ step_of(int(k)), &share });
     std::ranges::stable_sort(shares, {}, &Share::step);
+    std::vector<std::vector<std::vector<std::size_t>>> sharers(built.size());   // each tile's, in `shares` order
+    for (std::size_t at = 0; at < shares.size(); ++at) {
+        const auto& share = *shares[at].at;
+        if (share.owner < 0 || std::size_t(share.owner) >= built.size() || share.tile < 0 || std::size_t(share.tile) >= built[std::size_t(share.owner)].tiles.size()) continue;
+        auto& owner_tiles = sharers[std::size_t(share.owner)];
+        if (owner_tiles.empty()) owner_tiles.resize(built[std::size_t(share.owner)].tiles.size());
+        owner_tiles[std::size_t(share.tile)].push_back(at);
+    }
+    const std::vector<std::size_t> no_sharers;
     level.patches.clear();
     for (const auto& [step, at] : shares) {
         const auto& tile = built[std::size_t(at->owner)].tiles[std::size_t(at->tile)];
         if (tile.x < 0 || tile.y < 0 || tile.x >= width || tile.y >= height) continue;   // a room next door's, off this level: its walk isn't ours (it wrote past level.walk)
+        if (!live(tile.x, tile.y)) continue;
         const int holding = holder(std::size_t(at->owner), tile.x, tile.y);
         if (holding >= 0 && step_of(holding) < step && (at->old_file != at->file || at->old_index != at->index))
             level.patches.push_back({ tile.x, tile.y, tile_of(at->old_file, at->old_index), tile_of(at->file, at->index) });
@@ -1353,7 +1476,7 @@ std::vector<d2d::drlg::BuiltRoom> lay_tiles(Level& level, const std::vector<d2d:
     for (std::size_t owner = 0; owner < built.size(); ++owner)
         for (std::size_t index = 0; index < built[owner].tiles.size(); ++index) {
             const auto& tile = built[owner].tiles[index];
-            if (tile.x < 0 || tile.y < 0 || tile.x >= width || tile.y >= height) continue;
+            if (tile.x < 0 || tile.y < 0 || tile.x >= width || tile.y >= height || !live(tile.x, tile.y)) continue;
             auto drawn = tile_of(tile.file, tile.index);
             if (!drawn && owner >= own) drawn = next_door_pick(level, tile);   // a room next door's (camp_rooms): as that level drew it
             if (!drawn && owner >= own)                  // not laid there: the level's first of its kind
@@ -1371,15 +1494,15 @@ std::vector<d2d::drlg::BuiltRoom> lay_tiles(Level& level, const std::vector<d2d:
             };
             std::uint8_t pops = pops_of(tile.word);
             bool stamped = false;                                                           // the stamp: the first sharer that changed it
-            for (const auto& [step, at] : shares) {
-                if (std::size_t(at->owner) != owner || std::size_t(at->tile) != index) continue;
+            for (const auto at_index : sharers[owner].empty() ? no_sharers : sharers[owner][index]) {
+                const auto& [step, at] = shares[at_index];
                 group |= group_of(at->word);                                                // each sharer's layer OR'd in
                 pops |= pops_of(at->word);
                 if (holding < 0 || step <= step_of(holding)) cell |= cell_of(at->word);
                 else if (!stamped && stamp && (at->old_file != at->file || at->old_index != at->index)) { stamp = tile_of(at->old_file, at->old_index); stamped = true; }
             }
             auto& cell_picks = level.picks[std::size_t(tile.y) * std::size_t(width) + std::size_t(tile.x)];
-            if (const auto& seed = built[owner].seed; owner < own && seed && tile.layer < 2)   // the room's floor / wall list (Level::room_tiles)
+            if (const auto& seed = built[owner].seed; room_lists && owner < own && seed && tile.layer < 2)   // the room's floor / wall list (Level::room_tiles)
                 level.room_tiles[std::size_t(seed - made.data())][tile.layer == 1 ? 0 : 1].push_back(
                     { std::uint32_t(tile.y * width + tile.x), std::uint16_t(cell_picks.size()) });
             const auto [warp_id, warp_lit] = index < warp_tags[owner].size() ? warp_tags[owner][index] : std::pair{ -1, false };
@@ -1397,7 +1520,7 @@ std::vector<d2d::drlg::BuiltRoom> lay_tiles(Level& level, const std::vector<d2d:
     std::ranges::stable_sort(taken, {}, &Spawning::Repick::step);
     for (const auto* const each : taken) {
         const auto& repick = *each;
-        if (repick.x < 0 || repick.y < 0 || repick.x >= width || repick.y >= height) continue;
+        if (repick.x < 0 || repick.y < 0 || repick.x >= width || repick.y >= height || !live(repick.x, repick.y)) continue;
         const auto* old_tile = tile_of(repick.old_file, repick.old_index);
         const auto* new_tile = tile_of(repick.file, repick.index);
         if (!old_tile || !new_tile) continue;
@@ -1414,6 +1537,19 @@ std::vector<d2d::drlg::BuiltRoom> lay_tiles(Level& level, const std::vector<d2d:
         if (holding >= 0 && std::size_t(step_of(holding)) < repick.step) level.patches.push_back({ repick.x, repick.y, old_tile, new_tile });
         else if (found->stamp == old_tile) found->stamp = new_tile;
     }
+}
+
+// The level's rooms brought up in `order` (level_room_tiles' list indices,
+// empty: list order) into its picks and patches (compose_tiles).
+std::vector<d2d::drlg::BuiltRoom> lay_tiles(Level& level, const std::vector<d2d::drlg::Outdoor::RoomSeed>& made,
+                                            const std::vector<std::size_t>& order, std::vector<std::string>& notes,
+                                            std::vector<d2d::drlg::BuiltRoom> outside = {}, std::size_t up_count = SIZE_MAX,
+                                            const std::vector<std::size_t>& come_up_steps = {},
+                                            const std::map<const Level*, std::vector<Spawning::Repick>>* repicked = nullptr) {
+    const auto& assets = *level.assets;
+    auto built = d2d::drlg::level_room_tiles(made, level.plain, assets.data, level.tile_dt1s.heads, level.id, d2d::drlg::warp_slots(assets, level.id), notes,
+                                             order, std::move(outside), up_count, come_up_steps);
+    compose_tiles(level, made, built, repicked, nullptr);
     return built;
 }
 
@@ -1432,26 +1568,295 @@ std::vector<d2d::drlg::Area> areas_of(const d2d::drlg::BuiltRoom& room) {
     return room.areas.empty() ? std::vector<d2d::drlg::Area>{ { room.x, room.y, room.x + room.width, room.y + room.height, 1, false } } : room.areas;
 }
 
+// LevelLay's cells by room: a room's own, then each cell on a room's far
+// edge (its (w+1)x(h+1) slice) that no room holds; and each room's edge
+// cells that are another room's.
+void index_room_cells(const Level& level, LevelLay& lay) {
+    const int width = level.ds1.width(), height = level.ds1.height();
+    lay.room_at.assign(std::size_t(width) * std::size_t(height), -1);
+    const auto cell_at = [&](int x, int y) { return std::size_t(y) * std::size_t(width) + std::size_t(x); };
+    const auto each_cell = [&](const d2d::drlg::Outdoor::RoomSeed& room, int extra, const auto& visit) {
+        for (int y = std::max(room.y, 0); y < std::min(room.y + room.height + extra, height); ++y)
+            for (int x = std::max(room.x, 0); x < std::min(room.x + room.width + extra, width); ++x) visit(cell_at(x, y));
+    };
+    for (std::size_t room = 0; room < level.rooms.size(); ++room)
+        each_cell(level.rooms[room], 0, [&](std::size_t cell) { if (lay.room_at[cell] < 0) lay.room_at[cell] = int(room); });
+    for (std::size_t room = 0; room < level.rooms.size(); ++room)
+        each_cell(level.rooms[room], 1, [&](std::size_t cell) { if (lay.room_at[cell] < 0) lay.room_at[cell] = int(room); });
+    lay.cells.assign(level.rooms.size(), {});
+    for (std::size_t cell = 0; cell < lay.room_at.size(); ++cell)
+        if (lay.room_at[cell] >= 0) lay.cells[std::size_t(lay.room_at[cell])].push_back(std::uint32_t(cell));
+    lay.edges.assign(level.rooms.size(), {});
+    for (std::size_t room = 0; room < level.rooms.size(); ++room)
+        each_cell(level.rooms[room], 1, [&](std::size_t cell) { if (lay.room_at[cell] >= 0 && std::size_t(lay.room_at[cell]) != room) lay.edges[room].push_back(std::uint32_t(cell)); });
+}
+
+// The rooms next door up (camp_rooms), each with its level and room, its step and where its level sits.
+struct NextDoorRooms {
+    std::vector<d2d::drlg::BuiltRoom> rooms;            // shares indexing `rooms`
+    std::vector<std::size_t> steps;
+    std::vector<Level::Near> origins;
+    std::vector<std::pair<const Level*, std::size_t>> ids;
+};
+
+// `side` brought to the level's rooms up, `order` (list indices, as they
+// came up), and the rooms next door up, `next`. When the rooms it holds
+// are all still up and every new one came up after them, only the new ones
+// are laid, onto it: game.exe's way, a room laid as it comes up against the
+// rooms up then (FUN_0061b730). Else all of them again, in their order. A
+// room next door keeps its tiles as it was added, as game.exe's do: a fresh
+// lay would take the re-picks its own level made since. False: none came
+// up or went.
+bool sync_side(const Level& level, LaySide& side, const std::vector<std::size_t>& order, const NextDoorRooms& next,
+               const Spawning* spawning, std::vector<std::string>& notes) {
+    const std::size_t count = level.rooms.size();
+    std::vector<std::size_t> steps(order.size());        // each one's place in Spawning::room_order, after them all if not there
+    for (std::size_t at = 0; at < order.size(); ++at) {
+        if (!spawning) { steps[at] = at; continue; }
+        const auto found = std::ranges::find(spawning->room_order, std::pair{ &level, count - 1 - order[at] });
+        steps[at] = found == spawning->room_order.end() ? spawning->room_order.size() : std::size_t(found - spawning->room_order.begin());
+    }
+    std::map<std::pair<const Level*, std::size_t>, std::size_t> next_at;
+    for (std::size_t index = 0; index < next.ids.size(); ++index) next_at[next.ids[index]] = index;
+    bool again = !side.layer || order.size() < side.order.size() || !std::equal(side.order.begin(), side.order.end(), order.begin());
+    if (!again) again = std::ranges::any_of(side.outside, [&](const auto& id) { return !next_at.contains(id); });
+    std::vector<std::size_t> added;                      // `next` indices not in the layer yet
+    if (!again) {
+        for (std::size_t index = 0; index < next.ids.size(); ++index)
+            if (!std::ranges::contains(side.outside, next.ids[index])) added.push_back(index);
+        std::optional<std::size_t> latest;               // the rooms laid's last step: each new one comes after it
+        for (std::size_t at = 0; at < side.order.size(); ++at) latest = std::max(latest.value_or(0), steps[at]);
+        for (const auto& id : side.outside) latest = std::max(latest.value_or(0), next.steps[next_at[id]]);
+        if (latest) {
+            for (std::size_t at = side.order.size(); at < order.size() && !again; ++at) again = steps[at] <= *latest;
+            for (const auto index : added) again = again || next.steps[index] <= *latest;
+        }
+    }
+    if (again) {
+        auto live = std::move(side.live);                // what it laid last still goes back to the first lay
+        side = LaySide{};
+        side.live = std::move(live);
+        side.layer.emplace(level.rooms, level.plain, level.assets->data, level.tile_dt1s.heads, level.id, d2d::drlg::warp_slots(*level.assets, level.id));
+        added.clear();
+        for (std::size_t index = 0; index < next.ids.size(); ++index) added.push_back(index);
+    }
+    auto& layer = *side.layer;
+    const std::size_t own = layer.own();
+    // Steps counted again (Spawning::room_order loses the rooms swept): the level's rooms take theirs; a room next door
+    // keeps its own lay's step (camp_rooms) but comes up by its place in room_order. Before bring_up, which reads them.
+    for (std::size_t at = 0; at < order.size(); ++at) layer.rooms()[order[at]].step = steps[at];
+    for (std::size_t at = 0; at < side.outside.size(); ++at)
+        layer.step_outside(own + at, spawning ? std::optional{ next.steps[next_at[side.outside[at]]] } : std::nullopt);
+    const bool changed = again || !added.empty() || order.size() != side.order.size();
+    if (changed) {
+        std::vector<int> layer_at(next.rooms.size(), -1);   // each room next door's layer index: its shares' owners
+        for (std::size_t at = 0; at < side.outside.size(); ++at) layer_at[next_at[side.outside[at]]] = int(own + at);
+        for (std::size_t at = 0; at < added.size(); ++at) layer_at[added[at]] = int(own + side.outside.size() + at);
+        for (const auto index : added) {
+            d2d::drlg::BuiltRoom room = next.rooms[index];
+            std::erase_if(room.shares, [&](const auto& share) { return share.owner < 0 || std::size_t(share.owner) >= layer_at.size() || layer_at[std::size_t(share.owner)] < 0; });
+            for (auto& share : room.shares) share.owner = layer_at[std::size_t(share.owner)];
+            layer.add_outside(std::move(room), spawning ? std::optional{ next.steps[index] } : std::nullopt);
+            side.outside.push_back(next.ids[index]);
+            side.origins.push_back(next.origins[index]);
+        }
+        for (std::size_t at = side.order.size(); at < order.size(); ++at) layer.bring_up(order[at], steps[at], true, notes);
+        side.order = order;
+    }
+    return changed;
+}
+
+// finish_level's walk grid again over `rooms`' cells: a cell of a room up
+// from its picks and the patches on it, any other as the first lay had it.
+void walk_rooms(Level& level, const LevelLay& lay, const std::vector<char>& live, const std::vector<std::size_t>& rooms) {
+    const int width = level.ds1.width(), walk_width = width * 5;
+    if (level.walk.size() != lay.walk.size() || level.tile_walk.size() != lay.walk.size()) return;
+    std::vector<char> laid(level.picks.size());
+    const auto subtiles = [&](std::uint32_t cell, const auto& visit) {
+        const int cell_x = int(cell % std::uint32_t(width)), cell_y = int(cell / std::uint32_t(width));
+        for (int row = 0; row < 5; ++row)
+            for (int column = 0; column < 5; ++column) visit(std::size_t(cell_y * 5 + row) * std::size_t(walk_width) + std::size_t(cell_x * 5 + column));
+    };
+    for (const auto room : rooms)
+        for (const auto cell : lay.cells[room]) {
+            laid[cell] = 1;
+            subtiles(cell, [&](std::size_t subtile) { level.walk[subtile] = live[cell] ? std::uint16_t(0) : lay.walk[subtile]; });
+            if (live[cell]) walk_cell(level, int(cell % std::uint32_t(width)), int(cell / std::uint32_t(width)));
+        }
+    for (const auto& patch : level.patches)
+        if (const auto cell = std::size_t(patch.y) * std::size_t(width) + std::size_t(patch.x); laid[cell] && live[cell]) walk_patch(level, patch);
+    for (const auto room : rooms)
+        for (const auto cell : lay.cells[room]) subtiles(cell, [&](std::size_t subtile) { level.tile_walk[subtile] = level.walk[subtile]; });
+}
+
+// lay_again for a generated level: each side's rooms up (sync_side) and only
+// their cells and those of the rooms up at its last lay composed again
+// (compose_tiles, walk_rooms); the rest keep the first lay's.
+// ponytail: game.exe has no tiles, collision or units for a room not up;
+// d2d's keep their first lay (list order) so arrival spots (nearest_free),
+// pathing past the rooms up and the automap work. To match it a room not up
+// would block (FUN_0064d4e0's 0x27 off a room), arrival would bring its room
+// up before it picks a spot (FUN_0056cf40), and a freed room (sweep_idle_rooms)
+// would drop its tiles and come back on a new room1 seed (drlg.md "Rooms
+// coming up").
+std::vector<const Level*> lay_up(Level& level, const std::vector<std::size_t>& came_up, const GameData* game_data, Spawning* spawning) {
+    auto& lay = *level.lay;
+    const auto& made = level.rooms;
+    const std::size_t count = made.size();
+    if (lay.room_at.empty()) index_room_cells(level, lay);
+    std::vector<std::size_t> order;                      // list indices: the list is newest first
+    std::vector<bool> taken(count);
+    for (const auto room : came_up) if (room < count && !taken[count - 1 - room]) { order.push_back(count - 1 - room); taken[count - 1 - room] = true; }
+    NextDoorRooms next;
+    if (game_data && spawning) next.rooms = camp_rooms(*game_data, *spawning, level, next.steps, next.origins, &next.ids, &lay.next_door);
+    // The client's (Level::drawn): each batch in made order, list indices; empty when it's the server's.
+    std::vector<std::size_t> client;
+    const std::map<const Level*, std::vector<Spawning::Repick>>* repicked = nullptr;   // ours the rooms next door re-picked
+    if (spawning)
+        if (const auto state = spawning->levels.find(&level); state != spawning->levels.end()) {
+            repicked = &state->second.repicked;
+            std::vector<bool> client_taken(count);
+            for (const auto room : state->second.client_order)
+                if (room < count && !client_taken[count - 1 - room]) { client.push_back(count - 1 - room); client_taken[count - 1 - room] = true; }
+            if (client == order) client.clear();
+        }
+    std::vector<std::string> notes;
+    const bool drawn_before = !level.drawn.empty(), drawn_after = !client.empty();
+    const bool server_new = sync_side(level, lay.server, order, next, spawning, notes);
+    const bool client_new = drawn_after ? sync_side(level, lay.client, client, next, spawning, notes) || !drawn_before : drawn_before;
+    const std::map<const Level*, std::vector<Spawning::Repick>> no_repicks;
+    const auto& repicks = repicked ? *repicked : no_repicks;
+    bool nearby_new = repicks != lay.repicked;           // a level next door laid again: its picks, a cell of ours may draw (next_door_pick)
+    std::map<const Level*, std::uint32_t> nearby_lays;
+    for (const auto& beside : level.nearby) nearby_lays[beside.level] = beside.level->lays;
+    for (const auto& [beside, lays] : nearby_lays) nearby_new = nearby_new || !lay.nearby_lays.contains(beside) || lay.nearby_lays.at(beside) != lays;
+    if (!server_new && !client_new && !nearby_new) return {};
+    const auto start_ms = d2d::log::ms();
+    const auto cell_count = lay.room_at.size();
+    // A side's rooms to compose: up now, up at its last lay, and `also`.
+    struct Cells { std::vector<char> rooms_up, dirty, live; std::vector<std::size_t> rooms; };
+    const auto cells_of = [&](const std::vector<std::size_t>& up_list, const std::vector<std::size_t>& before, std::initializer_list<const std::vector<std::size_t>*> also) {
+        Cells cells{ std::vector<char>(count), std::vector<char>(count), std::vector<char>(cell_count), {} };
+        const auto mark = [&](std::size_t room) { if (room < count && !cells.dirty[room]) { cells.dirty[room] = 1; cells.rooms.push_back(room); } };
+        for (const auto list : up_list) { cells.rooms_up[count - 1 - list] = 1; mark(count - 1 - list); }
+        for (const auto room : before) mark(room);
+        for (const auto* rooms : also)
+            for (const auto room : *rooms) mark(room);
+        for (std::size_t cell = 0; cell < cell_count; ++cell) cells.live[cell] = lay.room_at[cell] >= 0 && cells.rooms_up[std::size_t(lay.room_at[cell])];
+        return cells;
+    };
+    const auto up_rooms = [&](const std::vector<std::size_t>& up_list) {
+        std::vector<std::size_t> rooms;
+        for (const auto list : up_list) rooms.push_back(count - 1 - list);
+        return rooms;
+    };
+    const auto& server_rooms = lay.server.layer->rooms();
+    const bool walk_new = server_new || nearby_new || (drawn_before && !drawn_after);   // a client-only lay leaves walk alone
+    if (walk_new) {
+        const std::vector<std::size_t> none;
+        const auto server = cells_of(order, lay.server.live, { drawn_before && !drawn_after ? &lay.client.live : &none });   // the client's lists go back to picks
+        const LayRegion region{ lay, server.live, server.rooms, server.rooms_up, server.dirty, !drawn_after };
+        compose_tiles(level, made, server_rooms, repicked, &region);
+        walk_rooms(level, lay, server.live, server.rooms);
+        for (const auto room : server.rooms) {           // a room up: as laid; any other: its first lay's
+            const auto list = count - 1 - room;
+            if (server.rooms_up[room]) {
+                level.room1_seeds[room] = server_rooms[list].room1_seed;
+                level.room_floors[room] = floors_of(server_rooms[list]);   // FUN_005b2700's water spots
+                level.room_areas[room] = areas_of(server_rooms[list]);     // a Logicals room's walls take the near rooms up
+            } else {
+                level.room1_seeds[room] = lay.room1_seeds[room];
+                level.room_floors[room] = lay.room_floors[room];
+                level.room_areas[room] = lay.room_areas[room];
+            }
+        }
+        // The units again (list order): a door on a shared edge (FUN_0066d9e0) is the room's that came up to it
+        // first, and its rand(3) that room's seed.
+        level.units.clear();
+        level.unit_rooms.clear();
+        for (std::size_t list = 0; list < server_rooms.size(); ++list) {
+            const auto& built = server_rooms[list];
+            const int room = list < count ? int(count - 1 - list) : -1;
+            if (room >= 0 && !server.rooms_up[std::size_t(room)]) {
+                for (const auto& unit : lay.units[std::size_t(room)]) { level.units.push_back(unit); level.unit_rooms.push_back(room); }
+                continue;
+            }
+            for (const auto& unit : built.units) {
+                level.units.push_back({ unit.type, unit.id, unit.mode, unit.x + built.x * 5, unit.y + built.y * 5, unit.flags, unit.path, unit.actions });
+                level.unit_rooms.push_back(room);
+            }
+        }
+        lay.server.live = up_rooms(order);
+    }
+    if (!drawn_after) {
+        level.drawn.clear();
+        lay.client = LaySide{};
+    } else if (client_new || nearby_new) {               // the client's picks, collision's untouched
+        if (!drawn_before) level.drawn = lay.picks;
+        const auto client_cells = cells_of(client, lay.client.live, { drawn_before ? &lay.client.live : &lay.server.live });   // the server's lists go to drawn
+        const LayRegion region{ lay, client_cells.live, client_cells.rooms, client_cells.rooms_up, client_cells.dirty, true };
+        std::swap(level.picks, level.drawn);
+        auto server_patches = std::move(level.patches);
+        compose_tiles(level, made, lay.client.layer->rooms(), repicked, &region);
+        std::swap(level.picks, level.drawn);
+        level.patches = std::move(server_patches);
+        lay.client.live = up_rooms(client);
+    }
+    // Theirs our rooms re-picked (a share whose owner is a room next door,
+    // FUN_0066e740 -> FUN_0066d820 on that room's seed and DT1s): one tile,
+    // so that level's cell changes too.
+    std::vector<const Level*> stale;
+    if (spawning) {
+        const auto& origins = lay.server.origins;
+        std::map<const Level*, std::vector<Spawning::Repick>> theirs;
+        for (const auto& origin : origins)
+            if (origin.level) theirs[origin.level];       // each level next door: none now clears what it had from us
+        for (std::size_t room = 0; room < count && room < server_rooms.size(); ++room)
+            for (const auto& share : server_rooms[room].shares) {
+                if (share.owner < int(count) || std::size_t(share.owner) - count >= origins.size()) continue;
+                if (share.old_file == share.file && share.old_index == share.index) continue;
+                const auto& origin = origins[std::size_t(share.owner) - count];
+                if (!origin.level) continue;
+                const auto& tile = server_rooms[std::size_t(share.owner)].tiles[std::size_t(share.tile)];
+                theirs[origin.level].push_back({ tile.x - origin.dx, tile.y - origin.dy, tile.layer, tile.orient, tile.word,
+                                                 share.old_file, share.old_index, share.file, share.index, server_rooms[room].step });
+            }
+        for (auto& [beside, list] : theirs) {
+            std::ranges::stable_sort(list, {}, &Spawning::Repick::step);
+            auto& kept = spawning->levels[beside].repicked[&level];
+            if (kept != list) { kept = std::move(list); stale.push_back(beside); }
+        }
+    }
+    level.drawn_laid = std::move(client);
+    level.laid_up = order.size();
+    level.laid = std::move(order);
+    ++level.lays;
+    lay.repicked = repicks;
+    lay.nearby_lays = std::move(nearby_lays);
+    if (walk_new) stamp_footprints(level);   // over an open door's cleared footprint otherwise, until reopen_doors
+    d2d::log::info("  {}: rooms laid again ({} ms)", level.name, d2d::log::ms() - start_ms);
+    return stale;
+}
+
 }  // namespace
 
-// Its rooms brought up again, `came_up` (Level::rooms indices; the camp's:
-// room_rects indices, its rooms lay_camp_picks kept) first in that
-// order, the rest after in list order: picks, patches, the walk grid and
-// the room1 seeds as game.exe's rooms would have them, footprints stamped
-// again. game.exe's units and warps come out the same in any order
-// (tools/emu diff_drlg.py <level> units, rooms in $ORDER), its spawn areas
-// too (diff_drlg.py game: the game seed through the monsters); the object
+// Its rooms brought up, `came_up` (Level::rooms indices; the camp's:
+// room_rects indices, its rooms lay_camp_picks kept) in that order: picks,
+// patches, the walk grid and the room1 seeds as game.exe's rooms would have
+// them, footprints stamped again. A generated level lays each room as it
+// comes up, onto the rooms up then (lay_up); the camp's preset is laid
+// whole again, the rooms up first and the rest after in list order.
+// game.exe's units and warps come out the same in any order (tools/emu
+// diff_drlg.py <level> units, rooms in $ORDER), its spawn areas too
+// (diff_drlg.py game: the game seed through the monsters); the object
 // groups follow as the rooms populate (room_objects, on these seeds).
-// The whole level is laid again (Debug ~15 ms for the Stony Field) each
-// time rooms come up, where game.exe lays only the new ones: the same
-// result (rooms laid later never change earlier ones), only slower; not a
-// fidelity gap. Lay one at a time (level_room_tiles' state kept) if it hitches.
 // The levels next door whose tiles this lay re-picked differently from
 // before (their LevelState::repicked, from this level): relevel lays them again.
 static std::vector<const Level*> lay_again(Level& level, const std::vector<std::size_t>& came_up, const GameData* game_data, Spawning* spawning) {
     const bool camp = level.rooms.empty();               // the camp's 8x8 rooms (lay_camp_picks), room_rects indices
     const auto& made = camp ? level.preset_split : level.rooms;
     if (!level.assets || made.empty()) return {};
+    if (!camp && level.lay && level.lay->owner == &level) return lay_up(level, came_up, game_data, spawning);
     std::vector<std::size_t> outside_steps;
     std::vector<Level::Near> origins;                    // whose each room in `outside` is
     auto outside = game_data && spawning ? camp_rooms(*game_data, *spawning, level, outside_steps, origins) : std::vector<d2d::drlg::BuiltRoom>{};
@@ -1776,6 +2181,21 @@ std::size_t set_level_tiles(Level& level, const d2d::drlg::OutdoorAssets& assets
                 if (warp.x >= float(made[i].x) && warp.x < float(made[i].x + made[i].width) && warp.y >= float(made[i].y) && warp.y < float(made[i].y + made[i].height))
                     level.room_flags[i] |= 0x800000;
     finish_level(level);
+    // relevel's first lay (lay_up): what a room not up keeps.
+    auto lay = std::make_shared<LevelLay>();
+    lay->owner = &level;
+    lay->picks = level.picks;
+    lay->walk = level.tile_walk;
+    lay->room_tiles = level.room_tiles;
+    lay->room1_seeds = level.room1_seeds;
+    lay->room_floors = level.room_floors;
+    lay->room_areas = level.room_areas;
+    lay->units.assign(made.size(), {});
+    for (const auto& room : built)
+        if (room.seed)
+            for (const auto& unit : room.units)
+                lay->units[std::size_t(room.seed - made.data())].push_back({ unit.type, unit.id, unit.mode, unit.x + room.x * 5, unit.y + room.y * 5, unit.flags, unit.path, unit.actions });
+    level.lay = std::move(lay);
     return placed;
 }
 
