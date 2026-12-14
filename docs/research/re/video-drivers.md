@@ -349,6 +349,14 @@ setters keep the last state and skip the call when it hasn't changed.
 | `FUN_00509e10` | Slot `+0x08`, shut down: when started, frees the video buffers `FUN_0050df70`, closes (`FUN_00509aa0`), `grGlideShutdown`, frees `FUN_0050f8c0`, `FUN_0050dca0`, `FUN_0050db40`; deletes the critical section; `FreeLibrary(glide3x)`. Also reached at exit through `0x509fd0` |
 | `FUN_00509ee0` | Slot `+0x14`, activated / deactivated: fatal (0x3a3) without the critical section; inside it, a non-zero argument closes (`FUN_00509aa0`) and sets `DAT_007c9144`, zero reopens (`FUN_00509e90`, slot `+0x0c`) and clears it |
 
+`tools/emu/video_texture_shares.py` checks the sharing above against a model of the
+disassembly: it scripts the TMU count, the alignment, the mode, the four address
+pairs and the answers of the cache constructors, then compares the return value, the
+five stats dwords and the ordered callee log. Two details it pins down: the first of
+the three tail caches continues after the subtile cache with one TMU and starts at
+`0x87eaa8` (TMU 1's low address) with two or more, and each cache's stats entry
+reads that cache's own size field after the call.
+
 ### `Src/glSprite.cpp`
 
 A sprite record on the caller's stack: `+0` the cel, `+4` width, `+8`
