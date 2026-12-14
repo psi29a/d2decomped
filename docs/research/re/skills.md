@@ -2117,7 +2117,11 @@ at row 10, two rows on (`Fight::press_open`, `inferno_client_start`).
   not, FUN_005dd330(monster, 0) at 0x5d8718 clears its leader, a neutral
   one's too, whose put `FUN_005c35c0` refuses at 0x5c35e4 (monster-ai.md,
   `tools/emu/taunt_leader.py`, `tools/emu/curse_gates.py`,
-  `test_curse_gates`).
+  `test_curse_gates`). A put taken toggles it to special AI 12
+  (`FUN_005c34b0`, state 27); then, put or not, it thinks next frame with
+  the caster its path target (0x5d8728..0x5d874b), so it walks at the
+  caster and strikes him (`FUN_005e8340`; monster-ai.md "Curse thinks",
+  `tools/emu/taunt_after.py`, `test_taunt_after`, `test_taunt_think`).
 - War cries: do **68** (FUN_005d83e0): a nova of srvmissilea (FUN_0056d400)
   and the state on the caster (FUN_005d8290). Hit **18** (FUN_005ab0b0):
   the state on an ally it reaches. **21** (FUN_005ab500, Battle Cry): the

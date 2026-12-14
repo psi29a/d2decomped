@@ -2108,7 +2108,11 @@ auto Fight::spot(const d2d::rules::Skill& skill, std::uint32_t now_ms, const Cas
                 const auto set = [&](Monster& monster, int kind, int id) {
                     if (game_data->monsters.types[std::size_t(monster.type)].switch_ai) monster.set_kind = kind, monster.set_id = id, monster.set_until = until;
                 };
-                const int special = skill.srvdofunc != ServerDoFunction::kCurse ? 0 : skill.auratarget == "dimvision" ? 10 : skill.auratarget == "terror" ? 11 : 0;
+                // FUN_005c34b0 after a put with the record's +8 (do 30's dimvision / terror, FUN_005c3400; Taunt's always,
+                // 0x5d8655): the special AI by the skill's state, 0x17 dimvision 10, 0x38 terror 11, 0x1b taunt 12.
+                const bool by_state = skill.srvdofunc == ServerDoFunction::kTaunt
+                                      || (skill.srvdofunc == ServerDoFunction::kCurse && (skill.auratarget == "dimvision" || skill.auratarget == "terror"));
+                const int special = !by_state ? 0 : skill.auratarget == "dimvision" ? 10 : skill.auratarget == "terror" ? 11 : skill.auratarget == "taunt" ? 12 : 0;
                 auto put = [&](std::size_t monster_index) {
                     auto& monster = monsters[monster_index];
                     // FUN_005c35c0 -> FUN_005c3420 (curses and Taunt): requires MonStats2 mWL (can_walk), not Possessed (bit 0x20), targetable, alive, hostile (not converted).
@@ -2161,9 +2165,17 @@ auto Fight::spot(const d2d::rules::Skill& skill, std::uint32_t now_ms, const Cas
                     // The put (FUN_005c35c0, 0x5d86e8, its return unread), then FUN_005dd330(taunted, 0) at
                     // 0x5d8718 clears its leader put or not: a neutral one is picked (FUN_005d8510 reads no
                     // alignment; FUN_00554200 and 0x8783's 0x8000 take it) and its put refused (0x5c35e4).
+                    // Then, put or not, its think events dropped and one filed next frame (FUN_00540e60(unit, 2, 0) at
+                    // 0x5d8728, FUN_005417d0(unit, 2, frame + 1) at 0x5d8741), and the caster its path target
+                    // (FUN_00620c10 -> FUN_00648b90 at 0x5d874b): the unit special AI 12's think (FUN_005e8340) goes for.
                     if (taunted >= 0) {
-                        monsters[std::size_t(taunted)].leader_lost = true;
+                        auto& picked = monsters[std::size_t(taunted)];
+                        picked.leader_lost = true;
                         put(std::size_t(taunted));
+                        picked.next_act = now_ms + 40;
+                        picked.scheduled_older_think_ms.reset();
+                        const auto hero = std::ranges::find(heroes, actor);   // the foes: each hero's player, then its merc
+                        picked.chase = 2 * int(hero != heroes.end() ? hero - heroes.begin() : 0) + (caster.merc ? 1 : 0);
                     }
                 } else if (skill.srvdofunc == ServerDoFunction::kAttract) {
                     if (actor->attack_mon >= 0 && std::size_t(actor->attack_mon) < monsters.size()) {
