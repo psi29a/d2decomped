@@ -31,8 +31,8 @@ bucket. Random cases re-roll everything within safe ranges.
 
 `--mutation-check` flips one formula per defect: `perspective_ignored`,
 `scale_floor_div`, `quarter_from_old_word` and `helpers_swapped` all diverge in
-fixed case 0; `half_height_floor` needs a random case with a negative odd
-height.
+fixed case 0; `half_height_floor` in the two fixed cases with a negative odd
+height, the last of them on a y whose quotient moves.
 
 d2d has no counterpart of this function (not compared).
 """
@@ -173,7 +173,8 @@ def case_from(fixed, rng):
 FIXED_CASES = [
     (1, -137, 768, 480, 11, 22),       # on, negative x: truncation vs floor differs at once
     (0, -137, 768, 480, 11, 22),       # the off path with the same inputs
-    (1, 95, 100, -481, 11, 22),        # on, negative odd height: half of it floors differently
+    (1, 95, 100, -481, 11, 22),        # on, negative odd height
+    (1, 95, -99, -481, 11, 22),        # on, its y moves the quotient when the half floors
     (1, -81, 300, 480, 7, 8),          # on, and the /40 step moves x across a /4 bucket
 ]
 
