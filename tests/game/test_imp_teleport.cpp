@@ -239,7 +239,8 @@ void run_oracle_case(const ImpCase& row) {
     if (row.want_special >= 0) assert(pack[0].special == row.want_special);
     if (!row.riding && row.want_8f) {
         d2d::rules::Rng ref_rng = expected_pick_rng;
-        assert(pack[0].ai_state2 == d2d::rules::imp_ride_pick(ref_rng, true, true));
+        const int expected_pick = d2d::rules::imp_ride_pick(ref_rng, true, true);
+        assert(pack[0].ai_state2 == expected_pick);
     }
 }
 
