@@ -19,7 +19,7 @@ the control's method table.
 | 0x4fd55f..0x4fd57a | `LEA EDX,[EBP-0xa8]` / `PUSH EDX` / `LEA EAX,[EBP-0x50]` / `PUSH EAX` / `LEA ESI,[EBP-0x60]` / `CALL FUN_004fd340` | `tile_rect_fill(A*, state*)` with ESI pointing at the clip block (frontier-ring.md) |
 | 0x4fd58f..0x4fd59a | `MOV EAX,1` / `MOV ESP,EBP` / `POP EBP` / `RET` | the answer 1; no stack argument |
 
-Two hundred and ninety-three bytes, thiscall, no stack argument. Each of the nine calls
+Two hundred and ninety-nine bytes (0x12b, the final `RET` at 0x4fd59a), thiscall, no stack argument. Each of the nine calls
 hands `tile_rect_fill` the target pair block at `[EBP-0x50]` (`X[j], X[j+1], Y[i], Y[i+1]`),
 the clip block in ESI (`WX[j], WX[j+1], WY[i], WY[i+1]`) and the cleared local as its
 passthrough word. When `h` is 0x100 the `WX` entries read as `w`, `w+a`, `w+(0x100-a)`,
