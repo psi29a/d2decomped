@@ -53,13 +53,23 @@ in `DAT_0070ec1c`, -1 for none).
 
 **The figure token.** `FUN_00446d90` picks the composite token (the
 COF tables of src-frontier.md's `cof_path`) from the user's flags first:
-bit 1 0x13, bit 3 0x14, bit 0 0x12, bit 2 0x17, `0x101000` 0x15. Then
-the product: `CHAT` 0x16, `DRTL`, `DSHR`, `DTST` 10, `JSTR`, `STAR`,
+bit 1 0x13, and with bit 1 clear bit 3 0x14, bit 0 0x12, bit 2 0x17 and
+`0x101000` 0x15, those last four leaving at once. A text shorter than 4
+characters leaves with 7. Then the product, which the text carries the
+bytes the other way round (`CHAT` is the constant `0x43484154` and reads
+"TAHC"): `CHAT` 0x16, `DRTL`, `DSHR`, `DTST` 10, `JSTR`, `STAR`,
 `SSHR` 0xd, `SEXP` 0xe, `W2BN` 0xf, `WAR3`, `W3XP` 0x10, any other 7
-(the product stored as `UNKN`). A D2 product with no character is 0x18;
-one with no appearance is 7 (`UNKN`); with one, the class, except that
-a character with both bits 2 and 3 set is 9 for classes 0, 1, 6, 9 and
-8 for the rest. D2Comp's `composite_hover_draw` names each token.
+(the product stored as `UNKN`, `0x554e4b4e`, with the record's name
+copied from `+4` to `+0x36`). A product's token lands on the unflagged
+run — no flag bit set and a text of 4 characters or more — and that run
+is also the one that keeps the look it parsed; a flagged user (bit 1)
+reads the same fields and leaves with the default look. A D2 product
+with no character is 0x18; one with no appearance is 7 (`UNKN`); with
+one, the class, except that a character with both bits 2 and 3 set is 9
+for classes 0, 1, 6, 9 and 8 for the rest. The tail writes the 16
+appearance bytes as 0 with byte 1 kept at 1 and the 16 tints as 0xff.
+`tools/emu/bnet_figure_token.py` runs it against a model. D2Comp's
+`composite_hover_draw` names each token.
 
 **The figure's flags** (`+0` of the composite, set by `FUN_00447bb0`):
 
@@ -81,7 +91,7 @@ a character with both bits 2 and 3 set is 9 for classes 0, 1, 6, 9 and
 | Address | Reading | Callers |
 |---|---|---|
 | `FUN_00446b70` | `ESI` ad: the old ad image freed (`FUN_00506990`, `DAT_0077b098`), the data written to a new `BNetAd` temp file (`GetTempFileNameA`; `.` when there's no temp path), the last one deleted (`0x798e30`, which keeps the new name), the image loaded from it by its extension's first letter (`FUN_00506910`); `DAT_0077b0a4` = the ad's `+0`; two buffers freed (lines 0x386, 0x387); returns 1 | `FUN_00447a10` |
-| `FUN_00446d90` | `EAX` text, `EDX` user flags, `EDI` record: returns the figure token ("The figure token"). For `D2DV`, `D2ST`, `D2XP` with a character: the realm (to `,`) into `+0x46`, the character name (to `,`) into `+0x36`, then after a word (`FUN_006bbf20`) 11 appearance bytes (the rest 0xff), and when the first is set the class (byte − 1, `+0x86`), 11 tints, the level (`+0x88`), the character flags (`+0x8a`, bits 2, 3, 5, 6 into `+0xa0`, `+0xa4`, `+0xa8`, `+0xac`), a word into `+0x8c` and three bytes into `+0x94`..`+0x96` (0xff as 0). An empty part is fatal (line 0x579). Every other user, a flagged D2 one included, gets the default look (appearance 0 but byte 1 = 1, tints 0xff) | `FUN_00447fd0`, `FUN_00449050` |
+| `FUN_00446d90` | `EAX` text, `EDX` user flags, `EDI` record: the figure token in `AL` ("The figure token"). For `D2DV`, `D2ST`, `D2XP` with a character: the realm (to `,`) into `+0x46`, the character name (to `,`) into `+0x36`, then after a word (`FUN_006bbf20`) 11 appearance bytes (the rest 0xff), and when the first is set the class (byte − 1, `+0x86`), 11 tints, the level byte as a word (`+0x88`), the character flags (`+0x8a`, bits 2, 3, 5, 6 into `+0xa0`, `+0xa4`, `+0xa8`, `+0xac`), a word into `+0x8c` and three bytes into `+0x94`..`+0x96` (0xff as 0). The assert of line 0x579 stands behind `strlen(text) - 4 > 0`, which a NUL-terminated text of 4 characters does not reach. A flagged user reads those fields too and then gets the default look (appearance 0 but byte 1 = 1, tints 0xff) (`tools/emu/bnet_figure_token.py`) | `FUN_00447fd0`, `FUN_00449050` |
 | `FUN_004471b0` | `EBX` record: the figure's labels (D2Comp's `composite_set_labels`): for a `*account` name the account alone; else `*` + the account (after the `*`) and the character name (before it, 0x10 characters); the extra text from `+0x97`, the realm from `+0x46`, the level `+0x88` for D2 products (else 0), the product | `FUN_00447fd0`, `FUN_00449050` |
 | `FUN_00447400` | ECX user name, EDX character name: the alias list `DAT_00798f38` (0x48-byte entries: `+0` name, `+0x32` character name, next `+0x44`; count `DAT_00798f3c`): an entry whose name matches after its `*` gets the new character name; else a new entry (line 0x93a) goes last, the first one dropped (line 0x936) when there are 0x400 | `FUN_00449050` (at `0x4492a5`, with `+4` and `+0x36`) |
 | `FUN_00447560` | ECX name, EDX title out, stack display name out (`ret 4`): a `*account` name is shown whole; one with an `@` before its `*` is shown up to the `*`. Else, when the alias list has the name and the user list has it with title flags (0x40, 0x80), the title (`FUN_00505640(class, flags, bit 12)`). The alias's character name is copied into the display name but always overwritten (`0x447691`, then `0x4476a6`): the result is the name up to its `*`, or the whole name | `FUN_004481f0`, `FUN_00448370`, `FUN_004486f0`, `FUN_00448920`, `FUN_00448ad0` |
