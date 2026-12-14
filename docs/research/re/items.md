@@ -796,4 +796,5 @@ The only caller is FreeAny's type-4 arm, `FUN_00465870` at `0x465918`
 shared tail. The oracle scripts the act pointer and `+0x60` per case; 50
 cases pass, and `--mutation-check` plants five defects (act gate inverted,
 inventory gate inverted, unlink word 1, map detach dropped, room-release gate
-ignored) and catches each.
+ignored) and catches each (run 2026-12-14: `cd tools/emu && .venv/bin/python
+item_unit_free.py --exe <game.exe> --mutation-check`).
