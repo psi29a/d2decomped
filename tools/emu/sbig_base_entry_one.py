@@ -187,7 +187,7 @@ BUF = 0x2B100000          # its dword buffer
 FIXED_CASES = [
     {"cap": 8, "used": 8, "step": 4, "first": 3, "grow_answer": 1, "buffer": [0] * 8},
     {"cap": 2, "used": 1, "step": 0, "first": 5, "grow_answer": 7, "buffer": [0] * 8},
-    {"cap": 9, "used": 6, "step": 3, "first": 8, "grow_answer": 2, "buffer": [7] * 8},
+    {"cap": 9, "used": 6, "step": 3, "first": 8, "grow_answer": 2, "buffer": [7] * 9},
     {"cap": 4, "used": 4, "step": 1, "first": 0, "grow_answer": 1, "buffer": [9, 0, 0, 0]},
 ]
 
