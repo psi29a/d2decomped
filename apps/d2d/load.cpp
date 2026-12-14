@@ -5,6 +5,7 @@
 #include "common.hpp"
 #include "frontend/save_list.hpp"
 #include "input/cursor_anim.hpp"
+#include "input/keyconfig.hpp"
 #include "panels/gamemenu.hpp"
 #include "scene.hpp"
 #include "ui.hpp"

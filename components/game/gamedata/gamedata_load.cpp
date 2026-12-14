@@ -16,6 +16,7 @@
 #include <drlg.hpp>
 #include <drops.hpp>
 #include <dt1.hpp>
+#include <font_map.hpp>
 #include <install.hpp>
 #include <item_gen.hpp>
 #include <level_ids.hpp>
