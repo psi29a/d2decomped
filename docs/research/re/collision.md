@@ -1554,10 +1554,10 @@ unit, no stack arguments, in the order `FUN_00480810` calls them:
   plain `RET`): the missile's per-frame step. A null unit, an out-of-range
   or missing Missiles.txt row (`unit+4`, the same `PTR_DAT_00744304+0xb64`
   table at `0x1a4` per row missiles.md already reads throughout) end in a
-  tail call to `FUN_004cd390(unit)` (the shared despawn cleanup: gated on
-  the row's `+0x12` and unit `+0xc4` bit 0x15, it drops queued sounds,
-  restarts the held light through `FUN_00621150`/`FUN_00474470` and removes
-  the unit from table A or B; traced by tools/emu/unit_despawn_cleanup.py). With a row:
+  tail call to `FUN_004cd390(unit)` (the shared despawn cleanup: the row's `+0x12`
+  word gates the queued-sound lookup and its drop, the held light is restarted
+  either way through `FUN_00621150`/`FUN_00474470`, and bit 0x15 of unit `+0xc4`
+  only picks table A or B for the unlink; traced by tools/emu/unit_despawn_cleanup.py). With a row:
   `FUN_004cd1c0()` runs first when the row's `+0x131` byte is set (reads
   unaffected `EBX` directly rather than a passed argument — a sound-chance
   check against the row's `+0x130` byte and the unit's own seed state,
@@ -3119,7 +3119,8 @@ Re-check: `python3 tools/ghidra/fn.py 004adce0 004add80 004ae3c0`; disassemble
   stubs every callee, controls the act pointer and the unit words, and its
   `--mutation-check` catches five defects (`act_gate_inverted`,
   `inv_word_kept`, `sound_free_unconditional`, `err_line_off_by_one`,
-  `path_args_swapped`).
+  `path_args_swapped`; run 2026-12-14: `cd tools/emu && .venv/bin/python
+  client_unit_free.py --exe <game.exe> --mutation-check`).
 
 d2d: not ported; d2d has no client unit pool.
 
