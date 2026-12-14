@@ -2420,8 +2420,9 @@ unit's own type (`*ECX`) is neither 0 nor 1 (player or NPC), it is
 replaced with `FUN_004639d0()` — **the owner unit**, the same accessor
 `gfx.md:189` already names — and a null result also returns 0. The next
 two stack words (`param_5`/`param_6`, an x/y offset) are both required
-non-zero, or `FUN_004c52e0(unit, &param_5, &param_6)` must fill them (not
-traced further; a default offset the caller didn't supply). With the
+non-zero, or `FUN_004c52e0(unit, &param_5, &param_6)` must fill them (a
+default offset the caller didn't supply; `unit_target_point` traced it on
+2026-12-14 — see skills-frontier.md's "target point" rows). With the
 offset resolved it zeroes a 0x5c-byte block and fills the same indices the
 already-documented client-missile-spawn blocks use (`missiles.md:880`
 "Client missile spawn" family): `[0]` flag **0x521**, `[1]` the unit,
@@ -2431,9 +2432,10 @@ two stack words, `[0xb]`/`[0xc]` the last two stack words, and `[9]` the
 seventh stack word or **0x1e** (30) when it's 0 — a field not seen in any
 of the zeroed-block callers `missiles.md:880`-`995` already documents.
 `FUN_004cd540` (**make missile**, cited throughout `missiles.md`) does the
-actual spawn; its result is returned directly, untagged. Not traced:
-`FUN_004c52e0`'s own default-offset logic, and index `[9]`'s meaning
-(no caller here uses a non-zero seventh stack word).
+actual spawn; its result is returned directly, untagged. `FUN_004c52e0`'s
+default-offset logic was traced on 2026-12-14 (`unit_target_point`, see
+skills-frontier.md); still not traced: index `[9]`'s meaning (no caller here
+uses a non-zero seventh stack word).
 
 Its many callers (12 call sites, mostly `UNIT/?` and `UNIT/Monster.cpp`
 code not otherwise identified here) pass a constant row id and offset, or
