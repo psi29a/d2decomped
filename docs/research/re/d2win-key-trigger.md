@@ -67,5 +67,8 @@ handler stubs in their own memory, seeds `DAT_007d55c4` and compares the call lo
 the call leaves and both blocks byte for byte. Eleven fixed shapes cover the type
 assert, WM_CHAR, a wParam one below the key, a missing +0x24 handler at depths 1 and
 0, a missing +0x28 handler, the depth at 0 and at -1, a press handler that swaps the
-record's window, and a deep depth; 14 planted model defects are caught by each of
-those, so `--count 1` proves the same ground as the default run.
+record's window, and a deep depth. The fixed shapes together catch all 14
+planted model defects — the `WM_CHAR` shape, which skips both callbacks, cannot
+catch the stale-window one by itself — so `--count 1` proves the same ground as
+the default run. The count comes from `control6_key_trigger.py --mutation-check`
+(run 2026-12-14).
