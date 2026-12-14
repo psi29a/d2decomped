@@ -165,9 +165,12 @@ int main() try {
     // - row 529 (evilhut, bin 0x210) and variant 540 (base 529) MUST reject blocked (2, 4)
     {
         const Level blocked = make_level(true, 2, 4, 0x0400);
-        assert(try_spawn_at_spot(data, blocked, d2d_row(0x20F), big_seed));
-        assert(!try_spawn_at_spot(data, blocked, d2d_row(0x210), big_seed));
-        assert(!try_spawn_at_spot(data, blocked, d2d_row(540), big_seed));
+        const bool plain_ok = try_spawn_at_spot(data, blocked, d2d_row(0x20F), big_seed);
+        const bool hut_ok = try_spawn_at_spot(data, blocked, d2d_row(0x210), big_seed);
+        const bool variant_ok = try_spawn_at_spot(data, blocked, d2d_row(540), big_seed);
+        assert(plain_ok);
+        assert(!hut_ok);
+        assert(!variant_ok);
     }
 
     // Empty mon_bin fallback uses unshifted bin id 0x210 (528).
@@ -184,7 +187,8 @@ int main() try {
         builder->levels = make_table("Id\tThemes\tWarpDist\tPosition\n110\t0\t0\t0\n");
         sdata.builder = std::move(builder);
         const Level blocked = make_level(true, 2, 4, 0x0400);
-        assert(!try_spawn_at_spot(sdata, blocked, 528, big_seed));
+        const bool empty_bin_ok = try_spawn_at_spot(sdata, blocked, 528, big_seed);
+        assert(!empty_bin_ok);
     }
 
     std::printf("test_objgroups_nest: %td FUN_005b2a00 oracle cases + LoD/empty-bin checks passed\n", checked);
