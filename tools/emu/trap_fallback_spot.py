@@ -122,6 +122,32 @@ def check(exe):
         raise AssertionError(f"everything blocked out to the ring bound: expected failure, got room {room:#x}")
     cases += 1
 
+    # The ring/offset formula (objects.md "Trap monsters"): ring r's Y-offsets then X-offsets both
+    # ascend over {-r, -r+2, .., r-2}, Y outer / X inner. A transpose pair at ring 3 — {m, i} of
+    # {-1, 1} against {1, -1}, equidistant from {x, y} — settles the nesting order: {-1, 1} (Y
+    # before X) must win, after exactly 1 + 4 + 6 = 11 ceb0 calls (rings 1 and 2 in full, then
+    # ring 3's m = -3 row and its m = -1 row up to the hit).
+    def cell(m, i):
+        at_x, at_y = 5 + i, 5 + m   # size 0's box is {at_x - 1, at_x} x {at_y - 1, at_y}
+        return {(at_x - 1, at_y - 1), (at_x - 1, at_y), (at_x, at_y - 1), (at_x, at_y)}
+
+    patch = cell(-1, 1) | cell(1, -1)
+    room, fx, fy, log = h.run(5, 5, 0, 1, blocked={(x, y) for x in bound for y in bound} - patch)
+    calls = ceb0_calls(log)
+    if (fx, fy) != (6, 4) or len(calls) != 11:
+        raise AssertionError(f"Y-outer/X-inner order: expected (6, 4) after 11 ceb0 calls, got {(fx, fy)} after {len(calls)}")
+    cases += 1
+
+    # size 2: sz2 = 4, so the box is {at_x - 2 .. at_x + 1} x {at_y - 2 .. at_y + 1}, ring 1's
+    # single cell (m = i = -1).
+    box = (2, 2, 5, 5)
+    patch2 = {(x, y) for x in range(box[0], box[2] + 1) for y in range(box[1], box[3] + 1)}
+    room, fx, fy, log = h.run(5, 5, 2, 1, blocked={(x, y) for x in bound for y in bound} - patch2)
+    calls = ceb0_calls(log)
+    if (fx, fy) != (4, 4) or not calls or calls[-1][1:5] != box:
+        raise AssertionError(f"size 2's box: expected point (4, 4), box {box}, got {(fx, fy)}, {calls[-1] if calls else None}")
+    cases += 1
+
     # size == -1: the direct grid-word branch, word[(y - y0) * w - x0 + x] & mask.
     x0, y0, w, h_ = 0, 0, 20, 20
     words = bytearray(2 * w * h_)
