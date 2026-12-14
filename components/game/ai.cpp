@@ -2968,6 +2968,7 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
                     if (monster.skill_unit >= 0 && std::size_t(monster.skill_unit) < pack.size())
                         if (auto& host = pack[std::size_t(monster.skill_unit)]; impregnable(game_data, host)) {
                             host.impregnated = true;
+                            host.impregnate_skill = monster.skill;
                             d2d::log::info("{} impregnates {}", monster.npc.name, host.npc.name);
                         }
                 } else if (cast->srvdofunc == ServerDoFunction::kWarCry) {
