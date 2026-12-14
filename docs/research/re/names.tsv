@@ -3505,6 +3505,7 @@ address	name	evidence
 0064a190	missile_get_14	One stack word, RET 4: the request pointer, its first dword must be 3, its data at +0x14 and the flags dword at data + 0x14 come back, else 0. Getter of the field missile_set_14 writes; callers FUN_0059fa30 and FUN_005ad730 twice (missile_get_14.md)
 0064a1c0	missile_set_14	A missile's data +0x14 = the value. Only caller d2d_ai_andariel_missile (unnamed-frontier.md)
 0064a1e0	missile_set_c	The word +0xc. Callers FUN_004cd540, d2d_ai_andariel_missile (unnamed-frontier.md)
+0064a210	missile_get_c	One stack word, RET 4: the request pointer, its first dword must be 3, its data at +0x14 and then the word at data + 0xc sign-extended come back, else 0. Getter of the word missile_set_c stores; FUN_0064a280 reads the skill word at +0xa (missile_get_c.md)
 0064a240	missile_set_range	The word +0xa, clamped to 0..0x7fff. Same callers (unnamed-frontier.md)
 0064a300	missile_total_frames	unit type 3 with data (+0x14): s16 data +0xe; else 0
 0064a4e0	missile_word4_set	A missile (type 3) with data (+0x14): word +4 of it := arg 2 (frontier-ring.md)
