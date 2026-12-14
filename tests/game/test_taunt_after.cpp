@@ -147,14 +147,28 @@ int after_cases() {
     return 0;
 }
 
-// The fixed cases: a neutral monster's put is refused (0x5c35e4), so its AI and words stay.
+// game.exe's answers (tools/emu/taunt_after.py inc): the case, then what the do leaves.
+struct FrozenCase { Case input; After after; };
+
+const std::vector<FrozenCase> kFrozen = {
+#include "../taunt_after_cases.inc"
+};
+
+// The fixed cases: a taken put puts the monster on special AI 12 (FUN_005c34b0, 0x5c34fc); put or not, it thinks
+// next frame with the caster its path target (0x5d8728..0x5d874b); a refused put (neutral, 0x5c35e4; a higher
+// Taunt held) leaves its AI and words.
 int checks() {
     Scene scene;
-    const After neutral = scene.cast({ .align = 1, .prior = 0, .level = 3, .pending = 9, .words = { 4, 5, 6 } });
-    assert(neutral.special == 0 && neutral.think == 0 && (neutral.words == std::array<int, 3>{ 4, 5, 6 }));
+    const After fresh = scene.cast({ .prior = 0, .level = 3, .pending = 9, .words = { 4, 5, 6 } });
+    assert((fresh == After{ 12, 12, 2, 1, { 0, 0, 0 } }));
+    const After neutral = scene.cast({ .align = 1, .prior = 0, .level = 3, .pending = 9, .chase = 1, .words = { 4, 5, 6 } });
+    assert((neutral == After{ 0, 0, 2, 1, { 4, 5, 6 } }));
     const After higher = scene.cast({ .prior = 12, .held = 9, .level = 3, .pending = 9, .words = { 4, 5, 6 } });
-    assert(higher.special == 12 && (higher.words == std::array<int, 3>{ 4, 5, 6 }));   // a higher Taunt held: refused
-    std::puts("OK: Taunt's refused put leaves the monster's AI as it was (FUN_005c35c0, FUN_0056e970)");
+    assert((higher == After{ 12, 12, 2, 1, { 4, 5, 6 } }));
+    const After howled = scene.cast({ .prior = 11, .level = 3, .pending = 9, .words = { 4, 5, 6 } });
+    assert((howled == After{ 12, 12, 2, 1, { 0, 0, 0 } }));
+    for (const auto& frozen : kFrozen) assert(scene.cast(frozen.input) == frozen.after);   // game.exe's answer
+    std::puts("OK: Taunt's monster goes on special AI 12 at the caster, thinking next frame (FUN_005d8570, FUN_005c34b0)");
     return 0;
 }
 
