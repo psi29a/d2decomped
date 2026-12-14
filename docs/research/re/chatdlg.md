@@ -6,8 +6,11 @@ and raw pointers. `FUN_0043e310`, `FUN_0043e5f0`, `FUN_0043e610`,
 `FUN_0043e630` and `FUN_0043e660` are checked by `tools/emu/chatdlg_helpers.py
 --exe /path/to/Game.exe --mutation-check` (12 synthetic cases, 11 mutations,
 callees hooked; run 2026-12-14), and `FUN_004423b0` by
-`tools/emu/chat_send_line.py --exe /path/to/game.exe --mutation-check`
-(21 fixed cases, 20 mutations, callees hooked; run 2026-12-14). The rest is not run in `tools/emu`. The functions use the assert
+`cd tools/emu && .venv/bin/python chat_send_line.py --exe /path/to/game.exe
+--mutation-check` (21 fixed cases, 20 mutations, callees hooked; run
+2026-12-14). `FUN_0043e250` also runs under emulation, through
+`tools/emu/chat_queue_node_new.py`; the remaining functions are not run in
+`tools/emu`. The functions use the assert
 path `.\Src\ChatDlg.cpp` (`0x6d5460`). d2d has no Battle.net screens, so
 none of this has a counterpart in d2d. frontier-ring.md already has
 `chatdlg_close_all` (`FUN_0043f8c0`) and `chatdlg_reopen` (`FUN_0043fb50`).
