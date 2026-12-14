@@ -30,9 +30,11 @@ runs past either table shows up.
 `MOV EDI,EAX` keeps the font handle, `CreateBitmap` answers the bitmap and then
 `PUSH EDI; PUSH ESI; CALL SelectObject` selects the face while
 `PUSH EBX; PUSH ESI; CALL SelectObject` selects the bitmap. Both results are
-dropped, so the DC ends up holding the bitmap and the face stays selected only
-inside the two calls. The oracle records the handles and requires the pair in
-that order.
+dropped. `SelectObject` replaces the previous object of the same type, so the
+second call does not deselect the font; it is the bitmap that stays selected,
+and Microsoft documents selecting a bitmap into memory DCs only, while this DC
+comes from `CreateDCA("DISPLAY", 0, 0, 0)`. The oracle records the handles and
+requires the pair in that order; it does not model the DC's state.
 
 ## Callers
 
