@@ -2,7 +2,7 @@
 
 `game.exe` 1.14d (SHA-256
 `631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf`), read from the
-disassembly of `0x43ddd0..0x43e124` with Ghidra headless (`Disasm`) and `objdump -d`,
+disassembly of `0x43ddd0..0x43e123` with Ghidra headless (`Disasm`) and `objdump -d`,
 2026-12-13. `XrefsTo 0x43ddd0` found one call site, `0x441c89` inside `FUN_00441b70`.
 
 ```sh

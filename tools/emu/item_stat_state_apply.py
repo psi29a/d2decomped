@@ -8,7 +8,7 @@ Run: cd tools/emu && .venv/bin/python item_stat_state_apply.py --exe /path/to/ga
 
 # gaps-runs: FUN_005be7b0
 
-`FUN_005be7b0` (`0x5be7b0..0x5beaaf`, `RET 0x14`), read with Ghidra headless
+`FUN_005be7b0` (`0x5be7b0..0x5beab1`, `RET 0x14`), read with Ghidra headless
 (`Disasm 0x5be7b0 0x5beb00`) and `objdump -d`, 2026-12-13. `XrefsTo 0x5be7b0`
 lists no call site; the function is reached through the Misc.txt `pSpell` table
 at `0x741790`, where entry 4 holds a null client pointer and this address, and
@@ -375,7 +375,7 @@ class Rig:
 
 
 def model(spec, mem, mutation=None):
-    """The disassembly of 0x5be7b0..0x5beaaf, one branch per listing line."""
+    """The disassembly of 0x5be7b0..0x5beab1, one branch per listing line."""
     log = []
     queue = {key: Queue(spec["rets"].get(key, ())) for key, _addr, _n in CALLEES}
     ptrs = mem.ptrs

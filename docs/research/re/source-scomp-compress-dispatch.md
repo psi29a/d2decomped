@@ -2,7 +2,7 @@
 
 Trace date: 2026-12-13. `FUN_0041e570`, the `SOURCE/SCOMP.CPP` compressor
 dispatcher, read from the local Ghidra disassembly
-(`tools/ghidra/scripts/Disasm`, 0x41e570..0x41e714, 423 bytes) and checked
+(`tools/ghidra/scripts/Disasm`, 0x41e570..0x41e716, 423 bytes) and checked
 against game.exe 1.14d, SHA-256
 `631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf`. The
 persistent oracle is `tools/emu/scomp_compress_dispatch.py`:

@@ -11,7 +11,7 @@ which names.tsv reads as the chat front end for `00500b20 control6_set_5c`, and
 `FUN_004f93c0`. d2win-messages.md gives the message record's layout and reads
 `DAT_007d55c4` as the depth of callbacks running.
 
-## The disassembly (0x5011f0..0x501284)
+## The disassembly (0x5011f0..0x501286)
 
 | Address | Instruction | Role |
 |---------|-------------|------|

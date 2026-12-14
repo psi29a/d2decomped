@@ -1,6 +1,6 @@
 # DirectDraw window open — game.exe 1.14d
 
-`FUN_00511210` (0x511210..0x5114c8, 696 bytes) is the window-open path of the
+`FUN_00511210` (0x511210..0x5114c7, 696 bytes) is the window-open path of the
 DirectDraw driver block documented in video-drivers.md (mode 3, code
 0x510020..0x5135f0, sources `Src/ddCore.cpp`, `ddDebugFont.cpp`,
 `ddSmack.cpp`). It takes one flag in EAX (the requested mode kind: zero for
@@ -63,4 +63,4 @@ and that the null-driver arm is not taken by the paths the model exercises.
 
 | Address | Name | Evidence |
 |---|---|---|
-| `FUN_00511210` | `ddraw_surfaces_open` | 696 bytes at 0x511210..0x5114c8 (objdump listing, 222 instructions, read 2026-12-13). Fastcall-style single flag in EAX: buffer width/height globals `DAT_0x7c9138`/`DAT_0x7c913c` take 0x280/0x1e0 on zero and 0x320/0x258 otherwise, `FUN_00511df0` runs on the flag, then `DAT_0x881258`/`DAT_0x881254` are loaded from the four-row tables at 0x72f7a8 and 0x72f7b8. Seven driver steps follow through vtable slots +0x50, +0x54, +0x18 (three rounds), +0x30, +0x58, +0x18 and +0x7c on `DAT_0x881270` and `DAT_0x881278`, each with its own error string given to `FUN_005103b0`. The cooperative-level failure returns 0 with the log call only; the steps past it return 0 through 0x511494 after `FUN_00410610`. Success stores 1 at `DAT_0x881264`, clears `DAT_0x881268` and returns 1. Reached from the tail call at 0x511653 in `FUN_005115e0` and from the thunk at 0x511b60 (`XrefsTo 0x511210`, 2026-12-13). Run: `tools/emu/ddraw_surfaces_open.py --mutation-check` (2026-12-13) |
+| `FUN_00511210` | `ddraw_surfaces_open` | 696 bytes at 0x511210..0x5114c7 (objdump listing, 222 instructions, read 2026-12-13). Fastcall-style single flag in EAX: buffer width/height globals `DAT_0x7c9138`/`DAT_0x7c913c` take 0x280/0x1e0 on zero and 0x320/0x258 otherwise, `FUN_00511df0` runs on the flag, then `DAT_0x881258`/`DAT_0x881254` are loaded from the four-row tables at 0x72f7a8 and 0x72f7b8. Seven driver steps follow through vtable slots +0x50, +0x54, +0x18 (three rounds), +0x30, +0x58, +0x18 and +0x7c on `DAT_0x881270` and `DAT_0x881278`, each with its own error string given to `FUN_005103b0`. The cooperative-level failure returns 0 with the log call only; the steps past it return 0 through 0x511494 after `FUN_00410610`. Success stores 1 at `DAT_0x881264`, clears `DAT_0x881268` and returns 1. Reached from the tail call at 0x511653 in `FUN_005115e0` and from the thunk at 0x511b60 (`XrefsTo 0x511210`, 2026-12-13). Run: `tools/emu/ddraw_surfaces_open.py --mutation-check` (2026-12-13) |

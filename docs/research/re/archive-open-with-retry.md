@@ -16,7 +16,7 @@ cd tools/emu && .venv/bin/python archive_open_with_retry.py --exe /path/to/game.
 
 ## The reading
 
-122 bytes, `0x517332..0x5173a8`, fastcall ECX and EDX plus two stack words,
+122 bytes, `0x517332..0x5173ab`, fastcall ECX and EDX plus two stack words,
 `RET 0x8`. No stack cookie.
 
 ```text

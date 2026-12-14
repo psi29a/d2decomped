@@ -35,7 +35,7 @@ at +0x306c is 0x408 bytes wide.
 | +0x3068 | bump counter   | arena cursor when the slist is dry                          |
 | +0x306c | buffer         | 0x408 bytes, zeroed by the memset the function itself calls |
 
-## The disassembly (0x41ef20..0x41f34e)
+## The disassembly (0x41ef20..0x41f34d)
 
 Phase 0 drains the +0x3064 chain into the +0x3054 sentinel list, unlinking each node
 with the record's own idiom and re-inserting it at the tail.

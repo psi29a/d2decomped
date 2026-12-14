@@ -2,7 +2,7 @@
 
 `game.exe` 1.14d (SHA-256
 `631066c1649c4ea9ffe48bf97e24c00bca1f79982589adaaf`), read from the disassembly of
-`0x5be7b0..0x5beaaf` with Ghidra headless (`Disasm`) and `objdump -d`, 2026-12-13.
+`0x5be7b0..0x5beab1` with Ghidra headless (`Disasm`) and `objdump -d`, 2026-12-13.
 `XrefsTo 0x5be7b0` lists no call site.
 
 ```sh

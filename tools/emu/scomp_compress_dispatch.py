@@ -7,7 +7,7 @@ Run: cd tools/emu && .venv/bin/python scomp_compress_dispatch.py --exe /path/to/
 # gaps-runs: FUN_0041e570
 
 `FUN_0041e570` is the SCOMP.CPP compressor dispatcher at `0x41e570` (423 bytes,
-`0x41e570`..`0x41e714` plus `cc` padding).  Seven stack words come in and the
+`0x41e570`..`0x41e716` plus `cc` padding).  Seven stack words come in and the
 `RET 0x1c` gives them back:
 
     a0 [EBP+0x8]   the destination buffer

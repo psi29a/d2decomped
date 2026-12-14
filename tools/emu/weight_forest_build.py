@@ -7,7 +7,7 @@ Run: cd tools/emu && .venv/bin/python weight_forest_build.py --exe /path/to/game
 
 # gaps-runs: FUN_0041ef20
 
-`FUN_0041ef20` (1070 bytes, 0x41ef20..0x41f34e, RET 0x4) is a thiscall
+`FUN_0041ef20` (1070 bytes, 0x41ef20..0x41f34d, RET 0x4) is a thiscall
 on an SLog record: ECX carries the record and the one stack word carries
 the selector, read as `MOVZX EAX,byte [EBP+0x8]` — the low byte of the
 stack word itself. That byte picks an entry of a static table at

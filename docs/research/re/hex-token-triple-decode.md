@@ -3,7 +3,7 @@
 Rows of `build/gaps/functions.tsv` read from the local disassembly of game.exe
 1.14d (SHA-256
 `631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf`): `Disasm`
-over the function's own range `0x51ddd0..0x51df8b` and `XrefsTo` over the
+over the function's own range `0x51ddd0..0x51df8d` and `XrefsTo` over the
 function (three call sites in two functions, measured 2026-12-13). It checks a
 byte the encoder folded into a sixteen character token and then hands back three
 parsed dwords through pointers. The **d2d** column is as in
@@ -11,11 +11,11 @@ parsed dwords through pointers. The **d2d** column is as in
 
 | Address | Name | Reading | d2d |
 |---|---|---|---|
-| `FUN_0051ddd0` | `hex_token_triple_decode` | 430 bytes, `PUSH EBP` / `SUB ESP,0x48` with a `/GS` cookie at `[ebp-0x4]`, two stack words and `RET 0x8`. The token string is `[ebp+8]`, the third out pointer is `[ebp+0xc]`, and ECX and EDX carry the first two out pointers. The three dwords are zeroed on entry, a null token answers 0 at once, otherwise `FUN_004135d0` copies the token into a frame buffer, `FUN_0051dd50` (`table_hex_encode`) rewrites its first sixteen bytes as hex digits and leaves a mask byte in its output dword, a sixteen pass fold checks that mask against the digits, and a match permutes the digits, mixes them against a second frame constant and parses three frame strings with `_strtoul` base 0x10 into the three out pointers, answering 1. A mismatch answers 0 with the dwords left at zero (hex-token-triple-decode.md) | not compared |
+| `FUN_0051ddd0` | `hex_token_triple_decode` | 446 bytes, `PUSH EBP` / `SUB ESP,0x48` with a `/GS` cookie at `[ebp-0x4]`, two stack words and `RET 0x8`. The token string is `[ebp+8]`, the third out pointer is `[ebp+0xc]`, and ECX and EDX carry the first two out pointers. The three dwords are zeroed on entry, a null token answers 0 at once, otherwise `FUN_004135d0` copies the token into a frame buffer, `FUN_0051dd50` (`table_hex_encode`) rewrites its first sixteen bytes as hex digits and leaves a mask byte in its output dword, a sixteen pass fold checks that mask against the digits, and a match permutes the digits, mixes them against a second frame constant and parses three frame strings with `_strtoul` base 0x10 into the three out pointers, answering 1. A mismatch answers 0 with the dwords left at zero (hex-token-triple-decode.md) | not compared |
 
 ## `FUN_0051ddd0` (`hex_token_triple_decode`)
 
-430 bytes with `cc` padding past the `RET`. The frame holds the three saved out
+446 bytes with `cc` padding past the `RET`. The frame holds the three saved out
 pointers at `[ebp-0x44]`, `[ebp-0x48]` and `[ebp-0x40]`, the encoder's output
 dword at `[ebp-0x3c]`, two string areas at `[ebp-0x2c]` and `[ebp-0x38]` and the
 thirty-two byte buffer at `[ebp-0x24]`. `EBX`, `EDI` and `ESI` are saved below

@@ -5,7 +5,7 @@ r"""Verify FUN_00517332 (archive_open_with_retry) in stock game.exe 1.14d.
 
 # gaps-runs: 00517332
 
-FUN_00517332 (`0x517332..0x5173a8`, fastcall ECX and EDX plus two stack words,
+FUN_00517332 (`0x517332..0x5173ab`, fastcall ECX and EDX plus two stack words,
 `RET 0x8`) is the primary-archive open with a caller-driven retry. The debug
 allocator runs once with the stack dwords 0x20a and 0, ECX 0x108 and EDX the
 `.\\SRC\\Archive.cpp` tag at `0x6debb8`; word +0 of the block starts as 0 and

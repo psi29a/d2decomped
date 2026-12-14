@@ -1,6 +1,6 @@
 # The room-theme furniture engine — game.exe 1.14d
 
-`FUN_00552200` (0x552200..0x5523b7, 439 bytes) places furniture for a room theme. It takes the theme
+`FUN_00552200` (0x552200..0x5523b6, 439 bytes) places furniture for a room theme. It takes the theme
 choice in EAX plus three stack dwords (`ret 0xc`): the caller object, the unit the furniture is placed
 for, and a span record whose four dwords at `+0`/`+4`/`+8`/`+0xc` bound the area. The two wrappers
 `FUN_005523c0` (`furniture_theme_select0`, choice 0) and `FUN_005523e0` (choice 1) are its only
@@ -37,4 +37,4 @@ three stack dwords, so the caller sees no result; `furniture_theme_select0` repl
 
 | Address | Name | Evidence |
 |---|---|---|
-| `FUN_00552200` | `furniture_theme_engine` | 439 bytes at 0x552200..0x5523b7 (objdump listing read 2026-12-13). Choice in EAX plus three stack dwords (`ret 0xc`): a signed gate against `DAT_0x731eb0` (2), then the seed object at `[[caller]+0x10f0]` stepped by `0x6ac690c5` with the carry from adding its high dword, the new low bit as parity, `FUN_00640e90` on `DAT_0x731ea0[parity + choice*2]` (ids 104..107 in the image). The row's `+0xd0`/`+0xd4` margins drive one of two walks, each spot tested by `FUN_00550220` and, on a 1 answer with a unit, built by `FUN_00555230` with ECX 2 and seven stack dwords. A 1 answer with a null unit takes the internal error path at line 0xb12 (x walk) or 0xb25 (y walk). Void: no answer of its own. Callers `FUN_005523c0` at 0x5523cb and `FUN_005523e0` at 0x5523ee (`XrefsTo`, 2026-12-13). Run: `tools/emu/furniture_theme_engine.py --mutation-check` (2026-12-13) |
+| `FUN_00552200` | `furniture_theme_engine` | 439 bytes at 0x552200..0x5523b6 (objdump listing read 2026-12-13). Choice in EAX plus three stack dwords (`ret 0xc`): a signed gate against `DAT_0x731eb0` (2), then the seed object at `[[caller]+0x10f0]` stepped by `0x6ac690c5` with the carry from adding its high dword, the new low bit as parity, `FUN_00640e90` on `DAT_0x731ea0[parity + choice*2]` (ids 104..107 in the image). The row's `+0xd0`/`+0xd4` margins drive one of two walks, each spot tested by `FUN_00550220` and, on a 1 answer with a unit, built by `FUN_00555230` with ECX 2 and seven stack dwords. A 1 answer with a null unit takes the internal error path at line 0xb12 (x walk) or 0xb25 (y walk). Void: no answer of its own. Callers `FUN_005523c0` at 0x5523cb and `FUN_005523e0` at 0x5523ee (`XrefsTo`, 2026-12-13). Run: `tools/emu/furniture_theme_engine.py --mutation-check` (2026-12-13) |
