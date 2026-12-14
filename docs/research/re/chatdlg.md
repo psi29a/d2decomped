@@ -5,7 +5,9 @@ callers from `game-calls.tsv` and a byte scan of game.exe for rel32 calls
 and raw pointers. `FUN_0043e310`, `FUN_0043e5f0`, `FUN_0043e610`,
 `FUN_0043e630` and `FUN_0043e660` are checked by `tools/emu/chatdlg_helpers.py
 --exe /path/to/Game.exe --mutation-check` (12 synthetic cases, 11 mutations,
-callees hooked; the rest is not run in `tools/emu`). The functions use the assert
+callees hooked), and `FUN_004423b0` by `tools/emu/chat_send_line.py
+--exe /path/to/game.exe --mutation-check` (21 fixed cases, 20 mutations, callees
+hooked). The rest is not run in `tools/emu`. The functions use the assert
 path `.\Src\ChatDlg.cpp` (`0x6d5460`). d2d has no Battle.net screens, so
 none of this has a counterpart in d2d. frontier-ring.md already has
 `chatdlg_close_all` (`FUN_0043f8c0`) and `chatdlg_reopen` (`FUN_0043fb50`).
@@ -45,10 +47,36 @@ text, and `FUN_0043e570` queues a node that empties the box. The
 interface is the screen's `+0x225` (`bnclient_attach`, src-frontier.md),
 which `FUN_00441b70` keeps in `DAT_0077b09c` (`0x441bbf`).
 
-**What the screen checks before it sends a line.** `FUN_004423b0`, the
-handler for a typed line, first saves the line in the history
-(`FUN_0043f510`), then tries the commands `/r`, `/reply` and `/d2notify`
-(`FUN_0043e780`). `FUN_004428d0` then checks the text twice:
+**The commands a typed line runs.** `FUN_004423b0` (`chatdlg_typed_line`) takes
+the line in ECX, saves it in the history (`FUN_0043f510`), then tries `/r` and
+`/reply` (`FUN_00442180`) and `/d2notify` (`FUN_0043e780`): a non-zero result
+ends the call. What is left is a ladder of `chat_prefix_compare`
+(`FUN_0043e6e0`) tests on the command words at `0x6d5630`..`0x6d56d4`:
+
+- `/ignorepersist` runs the IgnoreList singleton's slot `+0x20` on two of its
+  objects (the first result turned into `1 -` it is passed to slot `+0x24` of a
+  third), then shows string 0x2ba1 or 0x2ba2.
+- `/ignore ` and `/squelch ` take the text after the first space
+  (`chat_after_space`, 0x11 bytes), compare it with the string at
+  `DAT_0077bbd8 + 0x8d` (`FUN_00413590`, limit 0x7fffffff) and stop when that
+  returns 0. Otherwise the tail is widened (`FUN_00526320`, 0x22) and slot `0` of
+  the IgnoreList runs with it, for string 0x2ba3 or 0x2ba4. `/unignore ` and
+  `/unsquelch ` skip the compare and run slot `4`, for 0x2ba5 or 0x2ba6. Both
+  format the message with the widened name (`FUN_005269d0`, 0x208), wide-copy it
+  (`FUN_00526700`) and put it in the box `DAT_0077bd8c` in colour 3
+  (`FUN_0043e5f0`).
+- `/filtermsg ` and `/unfiltermsg ` take a 0x104-byte tail and run slots `0xc`
+  and `0x10`, for 0x2ba7/0x2ba8 and 0x2ba9/0x2baa.
+- `/homechannel `, `/defaultchannel ` and `/home ` write the tail (0x20 bytes) as
+  the value `Default Channel` of the section `Diablo II` (`FUN_00415070`).
+  `/home` reads that value (`FUN_00414e50`) and joins the channel with
+  `FUN_004411e0`.
+- No command matches: the interface `DAT_0077b09c` runs its `+0x68`, and a zero
+  result shows string 0x14e7 through `FUN_00440140` (callback `0x43e6c0`) while a
+  non-zero result runs `+0x14` with the line.
+
+**What the screen checks before it sends a line.** `FUN_004428d0`, the handler
+for a line on its way out, checks the text twice:
 
 - `FUN_0043e860` looks for a word, at word boundaries, whose length and
   hash (`FUN_00414150`) are the two dwords at `+0x3c7` and `+0x3c3` of
@@ -310,6 +338,7 @@ Rows run in address order.
 | `FUN_004411e0` | ECX channel name: JOINCHANNEL (the interface's slot `+0x1c`, EDX 0, stack 0), `chatdlg_close_all`, the buttons `DAT_0077b074`, `DAT_0077b070`, `DAT_0077b078`, `DAT_0077b07c` raised (`FUN_005009a0`, 0), `DAT_0077bbe4` := 0 | `FUN_00441240`, `FUN_004412a0`, `FUN_00441320`, `FUN_004423b0` (`0x442618`) |
 | `FUN_00441240` | (arg; `ret 4`): 0 while the button `DAT_0077bcec` is disabled (`FUN_004f9710`); else the edit box `DAT_0077bcf4`'s text, when there is one, narrowed (0x100) and joined (`FUN_004411e0`); returns 1 | none: the Enter handler of entry 0x3c (`0x70d9b4`) and the handler of the OK button 0x3f (`0x70da40`) |
 | `FUN_00441320` | (event; `ret 4`): the channel list `DAT_0077bcfc`'s selected row (`FUN_004fb990`); none does nothing. A message 0x201 on the row last clicked (`DAT_0070eb90`) within 500 ms of it (`DAT_0077bda8`) joins the edit box's channel (`FUN_004411e0`); any other click records the row and time and puts the row's first cell in the edit box `DAT_0077bcf4` (`FUN_004ff5a0`), focus cleared (`FUN_004f91c0`, 0). Returns 0 | none: the handler of list entry 0x3e (`0x70da10`) |
+| `FUN_004423b0` | `chatdlg_typed_line`. ECX the typed line: the history takes it (`FUN_0043f510`), then `/r` and `/reply` (`FUN_00442180`) and `/d2notify` (`FUN_0043e780`) end the call on a non-zero result. The ladder of `chat_prefix_compare` tests and what each command runs is in "The commands a typed line runs" above; the tails come from `chat_after_space` (`FUN_0043f870`, 0x11, 0x20 or 0x104 bytes), the ignore-list slots are `+0x20`, `+0x24`, `0` and `4` | `FUN_004428d0` (`0x44281e`) |
 | `FUN_004429a0` | (wide line; `ret 4`): `DAT_0070cd74` := −1; an empty line returns 0; no Battle.net interface `DAT_0077b09c` is fatal (line 0x12c2); the line narrowed (0x100). With no word (`_strtok` on a copy, delimiter space) the chat edit box `DAT_0077bd94` is emptied and 1 returned; else `FUN_004428d0(line, 0)` | none: the Enter handler of entry 0x16 (`0x70d294`) |
 | `FUN_00442ae0` | ECX string: the byte after its terminator. Null is fatal (line 0xad) | `FUN_004438e0` (three sites) |
 | `FUN_00442b20` | ECX string: tests its first character `c` against the frontend record's `+0x1ef` word: with `t` = (bits 8..12) / 5 + 1, returns 1 (refuse) when, with bit 2 set, `c` is under `3` or `c` − `3` > `t`, and without it when `c` − `0` > `t`; else 0 | `FUN_004438e0` (`0x4439b1`), `FUN_00444e70` (`0x444f8f`) |
