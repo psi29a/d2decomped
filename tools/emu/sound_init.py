@@ -364,8 +364,8 @@ class Model:
             self.add(("crit", G_LOCK), RET_CRIT)
         self.g[G_HELD] = 0 if mut("lock_flag_not_set", self.f) else 1
         hr = c["hr_create"]
-        self.add(("create", G_DS), hr)
-        bad = (hr > 0) if mut("create_zero_treated_bad", self.f) else signed(hr) < 0
+        self.add(("create", 0, G_DS, 0), hr)
+        bad = (signed(hr) <= 0) if mut("create_zero_treated_bad", self.f) else signed(hr) < 0
         if bad:
             self.tag(hr)
             self.log(0x6DE7D8, (RET_TAG,))
@@ -456,7 +456,7 @@ class Model:
             gate = not gate
         if not gate:
             return False
-        self.add(("fill", 1), RET_FILL)
+        self.add(("fill", 1, ("ebp", -0x2C)), RET_FILL)
         self.add(("cbuf3", self.p["ds"], (0x14, 0x12, 0x400, 0, ("ebp", -0x2C)),
                   G_3DA, 0), self.c["hr_cbuf3"])
         if signed(self.c["hr_cbuf3"]) >= 0:
@@ -719,7 +719,7 @@ class Rig:
 
     def ds_create(self, e):
         hr = self.case["hr_create"]
-        self.trace.append(("create", e.arg(1)))
+        self.trace.append(("create", e.arg(0), e.arg(1), e.arg(2)))
         if signed(hr) >= 0:
             e.w32(e.arg(1), self.places["ds"])
         return hr
@@ -736,7 +736,8 @@ class Rig:
         return RET_SHUTDOWN
 
     def fill(self, e):
-        self.trace.append(("fill", e.mu.reg_read(UC_X86_REG_EDX)))
+        self.trace.append(("fill", e.mu.reg_read(UC_X86_REG_EDX),
+                           self.point(e, e.mu.reg_read(UC_X86_REG_ECX))))
         return RET_FILL
 
     def mode_flag(self, e):
