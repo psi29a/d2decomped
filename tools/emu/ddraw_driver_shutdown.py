@@ -72,6 +72,8 @@ class Rig:
         self.machine = emu.Emu(exe)
         self.events = []           # one record per call of this case
         self.vtable_tags = {}      # fake vtable address -> object tag ("a", "b", "c")
+        self.vtable_objects = {}   # fake vtable address -> its object pointer
+        self.cs_pointer = 0        # the critical-section pointer the last case set
 
     def install(self):
         m = self.machine
@@ -81,15 +83,22 @@ class Rig:
             return 0
 
         def destroy_stub(e):
-            tag = self.vtable_tags.get(_u32(e.mu.reg_read(UC_X86_REG_ECX)))
+            vtable = _u32(e.mu.reg_read(UC_X86_REG_ECX))
+            tag = self.vtable_tags.get(vtable)
             if tag is None:
-                raise SystemExit(f"destroy slot ran with unknown vtable {e.mu.reg_read(UC_X86_REG_ECX):#x}")
+                raise SystemExit(f"destroy slot ran with unknown vtable {vtable:#x}")
+            if e.arg(0) != self.vtable_objects[vtable]:
+                raise SystemExit(f"destroy slot for {tag} got object {e.arg(0):#x}, "
+                                 f"want {self.vtable_objects[vtable]:#x}")
             self.events.append(("destroy", tag))
             return 0
 
         def delete_cs(e):
-            esp = e.mu.reg_read(UC_X86_REG_ESP)
-            self.events.append(("delete_critical_section", _u32(e.r32(esp + 4))))
+            cs_got = _u32(e.r32(e.mu.reg_read(UC_X86_REG_ESP) + 4))
+            if cs_got != self.cs_pointer:
+                raise SystemExit(f"DeleteCriticalSection got {cs_got:#x}, "
+                                 f"want the critical section {self.cs_pointer:#x}")
+            self.events.append(("delete_critical_section", cs_got))
             return 0, 1
 
         def err(e):
@@ -121,6 +130,7 @@ class Rig:
         m = self.machine
         self.events.clear()
         self.vtable_tags = {}
+        self.vtable_objects = {}
         objects = []
         for tag in "abc":
             if case[f"obj_{tag}"]:
@@ -130,11 +140,13 @@ class Rig:
                 m.w32(vt + 8, STUB_RET)        # slot +0x08: the RET stub
                 objects.append((tag, obj))
                 self.vtable_tags[_u32(vt)] = tag
+                self.vtable_objects[_u32(vt)] = _u32(obj)
             else:
                 objects.append((tag, 0))
-        for (_tag, obj), addr in zip(objects, OBJ_GLOBALS):
+        for (_tag, obj), addr in zip(objects, OBJ_GLOBALS, strict=True):
             m.w32(addr, _u32(obj) if obj else 0)
         cs = m.alloc(0x40) if case["cs_set"] else 0
+        self.cs_pointer = _u32(cs)
         m.w32(CS_GLOBAL, _u32(cs))
         m.w32(GATE_WORD, _u32(case["gate"]))
         m.w32(WORD_9140, 7)                    # a word only the gate body touches
@@ -148,11 +160,13 @@ class Rig:
             "written": written,
             "cs": _u32(m.r32(CS_GLOBAL)),
             "word_9140": _u32(m.r32(WORD_9140)),
+            "before": {"gate": _u32(case["gate"]), "objects": list(written),
+                       "cs": _u32(cs), "word_9140": 7},
         }
         return _u32(ret), list(self.events), after
 
 
-def expected_events(case, mutation=None):
+def expected_events(case, cs_pointer, mutation=None):
     """The call log a correct run produces; only the gate body appends anything."""
     if not case["gate"]:
         return ([("direct3d_release",)] if mutation == "closed_still_releases" else [])
@@ -162,7 +176,7 @@ def expected_events(case, mutation=None):
     deinit = [("direct3d_release",)]
     events = destroys + deinit if mutation == "deinit_late" else deinit + destroys
     if case["cs_set"]:
-        events.append(("delete_critical_section", 0))     # the pointer itself, compared as a kind below
+        events.append(("delete_critical_section", cs_pointer))     # the pointer the global held
         if mutation != "cs_report_skipped":
             events.append(("line_report", ERR_LINE, 0))
     events.append(("dd_debug_font_free",))
@@ -173,7 +187,8 @@ def expected_after(case, after, mutation=None):
     """The globals after the run; a closed driver leaves every word as written."""
     if not case["gate"]:
         gate = 0 if mutation == "gate_off_clears" else _u32(case["gate"])
-        return {"gate": gate, "objects": after["objects"], "cs": after["cs"], "word_9140": after["word_9140"]}
+        return {"gate": gate, "objects": after["before"]["objects"],
+                "cs": after["before"]["cs"], "word_9140": after["before"]["word_9140"]}
     objects = [0 if case[f"obj_{tag}"] else after["written"][index] for index, tag in enumerate("abc")]
     if mutation == "last_object_kept":
         objects[2] = after["written"][2]        # the claim: [0x881270] survives its destroy slot
@@ -209,9 +224,8 @@ def compare(rig, seed, count, mutation=None):
         problems = []
         if ret != 1:
             problems.append(f"return {ret} != expected 1")
-        want_events = expected_events(case, mutation)
-        # the delete_critical_section record carries the scratch pointer; compare it as a kind only
-        norm_got = [("delete_critical_section", 0) if e[0] == "delete_critical_section" else tuple(e) for e in events]
+        want_events = expected_events(case, rig.cs_pointer, mutation)
+        norm_got = [tuple(e) for e in events]
         if norm_got != want_events:
             problems.append(f"events {norm_got} != expected {want_events}")
         want_after = expected_after(case, after, mutation)
