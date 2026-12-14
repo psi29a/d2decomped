@@ -1,7 +1,7 @@
 # Item stat state apply `FUN_005be7b0`
 
 `game.exe` 1.14d (SHA-256
-`631066c1649c4ea9ffe48bf97e24c00bca1f79982589adaaf`), read from the disassembly of
+`631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf`), read from the disassembly of
 `0x5be7b0..0x5beab1` with Ghidra headless (`Disasm`) and `objdump -d`, 2026-12-13.
 `XrefsTo 0x5be7b0` lists no call site.
 
@@ -104,8 +104,9 @@ life fraction, both reduced to a byte; a gap above 4 allocates an effect through
 ## The name
 
 `item_stat_state_apply`: the item record's stats are applied into a state on the unit.
-The three stat slots, the two calc pointers per slot and the duration calc are the item
-record layout combat.md already documents for the potion handlers.
+The three stat slots, the one calc pointer per slot (`[record + 4*i + 0xa4]`) and the
+duration calc are the item record layout combat.md already documents for the potion
+handlers.
 
 ## The oracle
 
@@ -121,10 +122,12 @@ the state count at `+0xc4`, the stat count at `+0xbd4` and the row array at `+0x
 each row is `0x144` bytes with a shift byte at `+0x18` and a source stat at `+0x32`. The
 model reads the same six blocks through the same addresses, so a mutant that reads the
 wrong offset or walks the row array with the wrong stride lands on different bytes.
-Thirty-five fixed cases cover the null record, the null skill record, both duration
+The fixed cases cover the null record, the null skill record, both duration
 signs, both state-id guards, a state already running, a state that ends before the
 clock, a span that closes on zero, a negative stat, a stat past the bound, a negative
 stat bound, a null row array, row shifts including one past five bits, both doubled
 stats, the classic scale on and off, the state build and its give-up, the fold, the
-clamp and the tail. `--mutation-check` plants sixty defects, one at a time, and each
-one falls to a fixed case.
+clamp and the tail. `--mutation-check` plants its defects one at a time and each one
+falls to a fixed case (run 2026-12-14: `tools/emu/item_stat_state_apply.py --exe
+game.exe --mutation-check` reported 60 mutants caught; `--count 1` prints the
+fixed-case count).
