@@ -124,19 +124,29 @@ The two have the same shape; the character handler uses +0x2c and
     1.
 - **`FUN_004ff050`** (ECX = an edit box, EDX = the key) asserts a control
   (0x300) of type 1 (0x302) and returns 0 when the box is not enabled and
-  shown. Shift is `GetKeyState(0x10)`.
+  shown. Shift is the high bit of `GetKeyState(0x10)`.
   - Backspace and Delete remove a character, or the selection when there
-    is one (`FUN_004fe9f0`); a CR LF pair goes together.
+    is one (`editbox_has_selection` then `FUN_004fe9f0`). That also stops
+    the removal that follows in the same key. Backspace closes a CR left in
+    front of the hole; Delete closes an LF that moves into it.
   - Home / End / Left / Right / Up / Down move the caret, extending the
-    selection with Shift. Up and Down use line moves only when bit 3 is
+    selection with Shift. Left and Right step over the second half of a
+    CR LF pair. Up and Down use line moves only when bit 3 is
     set; else they act as Home and End.
-  - Tab moves the keyboard to the next enabled box (+0x27c), or the
-    previous one (+0x278) with Shift, through `focus_control_set`
-    (unnamed-frontier.md). It returns 1.
+  - Tab moves the keyboard to the next enabled box (+0x27c) with Shift and
+    to the previous one (+0x278) without, through `focus_control_set`
+    (unnamed-frontier.md). The box itself counts as enabled. A null
+    neighbour returns 1 with the change callback skipped; a walk that runs
+    out focuses nothing and returns 1 as well.
   - Enter calls the box's enter callback (+0x264) with the text; a box
     without bit 1 returns 1 there. Esc calls it with 0 and returns 1.
   - F1 (0x70) returns 0. The other keys update the caret and the change
-    callback, and return 1.
+    callback, and return 1. A key that removed a character or dropped the
+    selection runs the filter (+0x268) first, with the caret and a pointer
+    to the key, which it may rewrite. The filter answering nonzero keeps
+    the key, as do Backspace and Delete; any other answer returns 0.
+  - Traced from the disassembly and checked against game.exe with
+    `tools/emu/editbox_key.py`.
 
 ### Esc (`FUN_004fa760`)
 
