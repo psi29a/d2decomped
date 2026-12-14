@@ -39,18 +39,23 @@ struct Act5Ai : ThinkCtx {
     // within 24 (squared 0x240; Nihlathak's 0), the first not special (data
     // +0x16 & 8, FUN_005a0180) within 20 (0x190; his 25, 0x271).
     void minion_search(int hurt_reach, int free_reach) {
-        const int minion = int(game_data.mon_bin[0x1c5]);
+        const int minion = 0x1c5 < game_data.mon_bin.size() ? int(game_data.mon_bin[0x1c5]) : -1;
         const auto lusted = [&](const Monster& other) {
             const auto* lust = game_data.skills.get(other.curse.skill);             // a curse state: put_state's curse slot
             return lust && lust->srvdofunc == d2d::rules::ServerDoFunction::kOverseerWhip && now_ms < other.curse.until;
         };
         for (const int found : near_order([&](const Monster& other) {
-                 return &other != &monster && game_data.monsters.types[std::size_t(other.type)].base == minion && other.alive() && d2d::rules::friends(monster.align, other.align) && !lusted(other);
+                 const int base = other.type >= 0 && std::size_t(other.type) < game_data.monsters.types.size()
+                                ? game_data.monsters.types[std::size_t(other.type)].base : -1;
+                 return &other != &monster && base >= 0 && base == minion
+                     && other.alive() && other.mode != "DT" && other.mode != "DD"
+                     && d2d::rules::friends(monster.align, other.align) && !lusted(other);
              })) {
             const auto& other = pack[std::size_t(found)];
             ++input.young;
             const int off_x = subtile(other.unit.x) - x, off_y = subtile(other.unit.y) - y, squared = off_x * off_x + off_y * off_y;
-            const int life = int(std::int64_t(other.hit_points) * 100 / std::max(other.stats.hit_points, 1));
+            const int max_hp = other.max_life_fine() >> 8;
+            const int life = max_hp > 0 ? int(std::int64_t(other.life_fine() >> 8) * 100 / max_hp) : 0;
             if (kin < 0 && squared <= hurt_reach && life < 50) kin = found;
             if (aid < 0 && squared <= free_reach && (other.boss == d2d::rules::Boss::none || other.boss == d2d::rules::Boss::minion)) aid = found;
         }
@@ -330,7 +335,7 @@ constexpr auto kRows = std::to_array<AiRow>({
     { .ai_name = "Minion", .search = &part_as<Act5Ai, &Act5Ai::cry_help_search>, .prep = &part_as<Act5Ai, &Act5Ai::minion> },
     { .ai_name = "Succubus", .prep = &part_as<Act5Ai, &Act5Ai::succubus> },
     { .ai_name = "SuccubusWitch", .prep = &part_as<Act5Ai, &Act5Ai::succubus> },
-    { .ai_name = "Overseer", .prep = &part_as<Act5Ai, &Act5Ai::overseer> },
+    { .ai_name = "Overseer", .prep = &part_as<Act5Ai, &Act5Ai::overseer>, .aim = &part_as<ThinkCtx, &ThinkCtx::aim_kin> },
     { .ai_name = "MinionSpawner", .prep = &part_as<Act5Ai, &Act5Ai::minion_spawner> },
     { .ai_name = "SiegeTower", .prep = &part_as<Act5Ai, &Act5Ai::siege_tower> },
     { .ai_name = "Imp", .prep = &part_as<Act5Ai, &Act5Ai::imp>, .aim = &part_as<Act5Ai, &Act5Ai::imp_aim> },
