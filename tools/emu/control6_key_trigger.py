@@ -40,6 +40,8 @@ import random
 from collections import namedtuple
 from pathlib import Path
 
+from unicorn.x86_const import UC_X86_REG_EIP
+
 import emu
 
 GAME_SHA256 = "631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf"
@@ -156,6 +158,10 @@ class Place(namedtuple("Place", "base rec ctl other")):
     guard bands, and a second window the first callback can store."""
 
 
+class Budget(Exception):
+    """The guest ran out of instruction budget before its return stub."""
+
+
 class Rig:
     def __init__(self, machine):
         self.machine = machine
@@ -184,7 +190,9 @@ class Rig:
 
     def on_down(self, current):
         record = current.arg(0)
-        self.events.append(("down", record, current.r32(DEPTH_GLOBAL)))
+        ctl = current.r32(record)                    # the record's first dword is the control
+        self.events.append(("down", record, current.r32(DEPTH_GLOBAL),
+                            current.r32(ctl + OFF_FLAG)))
         if self.state.swap:
             current.w32(record, self.place.other)
         return self.state.down_value
@@ -224,6 +232,8 @@ class Rig:
             answer = machine.call(ADDR, place.rec, limit=LIMIT)
         except Fatal as err:
             return ("fatal", err.value, list(self.events), machine.r32(DEPTH_GLOBAL))
+        if machine.mu.reg_read(UC_X86_REG_EIP) != emu.RET_MAGIC:
+            return ("budget", 0, list(self.events), machine.r32(DEPTH_GLOBAL))
         return ("ok", answer, list(self.events), machine.r32(DEPTH_GLOBAL))
 
 
@@ -254,7 +264,8 @@ def model(case, mutation, place):
     if shown <= 0 and mutation != "depth_check_removed":     # the check is a signed jg
         return (LINE_DEPTH, 0, True, depth, [], False)
 
-    log = [("down", place.ctl if mutation == "down_arg_is_control" else place.rec, depth)]
+    log = [("down", place.ctl if mutation == "down_arg_is_control" else place.rec, depth,
+            1 if flag else 0)]
     swapped = case.swap
     box = place.other if swapped else place.ctl
     if mutation == "box_stale":
@@ -271,6 +282,8 @@ def model(case, mutation, place):
 def compare(rig, number, case, got, want, mutation):
     """got is Rig.run's result, want the model's. Raises on the first difference."""
     kind = got[0]
+    if kind == "budget":
+        raise Budget(f"case {number}: the call ran out of budget instead of returning")
     if want[0]:
         if kind != "fatal":
             raise SystemExit(f"case {number} type={case.type_value:#x} msg={case.msg:#x}: "
@@ -335,6 +348,9 @@ def main():
             for number, case in enumerate(cases):
                 try:
                     check(number, case, mutation)
+                except Budget as err:
+                    rig.machine.w32(DEPTH_GLOBAL, rig.depth_saved)
+                    raise SystemExit(f"FAIL {err}") from None
                 except SystemExit as err:
                     bad = str(err)
                     break
