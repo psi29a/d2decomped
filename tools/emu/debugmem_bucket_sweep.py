@@ -118,71 +118,81 @@ class Rig:
         return _u32(ret), list(self.calls), node_of
 
 
-def simulate(case, bucket, nodes):
-    """The events and releases the sweep must produce for one bucket's chain.
+def simulate(case, bucket, nodes, accept=None):
+    """The ordered trace, final chains and releases the sweep must produce.
 
     The walk's probe starts at the bucket head and only moves when a node is
     skipped: the next round probes through that node's own next field. A
     release frees the probed node through the current probe slot, which stays.
     """
+    accept = accept or (lambda d: d["guard"] == 0 and not (d["hash"] & SIGN_BIT))
     section = SECTION_BASE + bucket * SECTION_STRIDE
-    events = [("enter", section)]
+    trace = [("enter", section)]
     releases = []
     anchor = HEAD_TABLE + bucket * 4
-    for i, node in enumerate(nodes):
-        d = case["chains"][bucket][i]
-        if d["guard"] == 0 and not (d["hash"] & SIGN_BIT):
-            nxt = _u32(nodes[i + 1]) if i + 1 < len(nodes) else 0
+    chain = list(nodes)                  # what stays linked as releases unlink nodes
+    probe = 0
+    while probe < len(chain):
+        node = chain[probe]
+        d = case["chains"][bucket][nodes.index(node)]
+        if accept(d):
+            nxt = _u32(chain[probe + 1]) if probe + 1 < len(chain) else 0
             releases.append((anchor, _u32(node), nxt))
+            trace.append(("release", anchor, _u32(node), nxt))
+            del chain[probe]             # the probe slot keeps the successor
         else:
             anchor = _u32(node)
-    events.append(("leave", section))
-    return events, releases
+            probe += 1
+    trace.append(("leave", section))
+    final = [HEAD_TABLE + bucket * 4, _u32(chain[0]) if chain else 0]
+    final_links = [(_u32(node), _u32(chain[i + 1]) if i + 1 < len(chain) else 0)
+                   for i, node in enumerate(chain)]
+    return trace, releases, final, final_links
 
 
-def expectation(case):
+def expectation(case, accept=None):
     """Every observable of one case, as the real sweep must produce them."""
-    enters, leaves, releases = [], [], []
+    enters, leaves, releases, trace = [], [], [], []
+    finals, final_links = [], []
     for bucket in sorted(case["chains"]):
         nodes = case["_nodes"][bucket]
-        events, bucket_releases = simulate(case, bucket, nodes)
-        enters.append(events[0][1])
-        leaves.append(events[-1][1])
+        bucket_trace, bucket_releases, final, links = simulate(case, bucket, nodes, accept)
+        trace.extend(bucket_trace)
+        enters.append(bucket_trace[0][1])
+        leaves.append(bucket_trace[-1][1])
         releases.extend(bucket_releases)
+        finals.append(final)
+        final_links.extend(links)
     return {
+        "trace": trace,
         "enters": enters,
         "leaves": leaves,
         "releases": releases,
+        "finals": finals,
+        "final_links": final_links,
         "sentinel_final": 0,
         "flags_keep_set": {},            # bucket -> value that must survive the sweep
     }
 
 
-def _flip_releases(exp, case, want):
-    """Re-derive the release list with a looser or stricter accept rule."""
-    releases = []
-    for bucket in sorted(case["chains"]):
-        nodes = case["_nodes"][bucket]
-        head_slot = HEAD_TABLE + bucket * 4
-        anchor = head_slot
-        for i, node in enumerate(nodes):
-            d = case["chains"][bucket][i]
-            if want(d):
-                nxt = _u32(nodes[i + 1]) if i + 1 < len(nodes) else 0
-                releases.append((anchor, _u32(node), nxt))
-            else:
-                anchor = _u32(node)
-    return {**exp, "releases": releases}
+def _reverse_releases(exp, case):
+    """The same trace with the release entries read in the opposite order."""
+    trace = list(exp["trace"])
+    spots = [i for i, e in enumerate(trace) if e[0] == "release"]
+    values = [trace[i] for i in reversed(spots)]
+    for i, value in zip(spots, values):
+        trace[i] = value
+    return {**exp, "trace": trace}
 
 
 MUTATIONS = {   # one flipped expectation each; case 0 catches every one alone
-    "guard_ignored": lambda exp, case: _flip_releases(exp, case, lambda d: True),
-    "hash_gate_dropped": lambda exp, case: _flip_releases(exp, case, lambda d: d["guard"] == 0),
+    "guard_ignored": lambda exp, case: expectation(case, accept=lambda d: True),
+    "hash_gate_dropped": lambda exp, case: expectation(case, accept=lambda d: d["guard"] == 0),
     "sentinel_not_cleared": lambda exp, case: {**exp, "sentinel_final": case["seed"]},
     "section_pointer_shifted": lambda exp, case: {**exp,
-                                                  "enters": [s + SECTION_STRIDE for s in exp["enters"]],
-                                                  "leaves": [s + SECTION_STRIDE for s in exp["leaves"]]},
-    "release_order_reversed": lambda exp, case: {**exp, "releases": list(reversed(exp["releases"]))},
+                                                  "trace": [(e[0], e[1] + SECTION_STRIDE) if e[0] in ("enter", "leave") else e
+                                                            for e in exp["trace"]]},
+    "release_order_reversed": _reverse_releases,
     "flags_left_set": lambda exp, case: {**exp, "flags_keep_set": {b: 1 for b in case["_flagged"]}},
 }
 
@@ -223,16 +233,17 @@ def compare(rig, seed, count, mutation=None):
 
         problems = []
         m = rig.machine
-        got_enters = [c[1] for c in calls if c[0] == "enter"]
-        got_leaves = [c[1] for c in calls if c[0] == "leave"]
-        got_releases = [(c[1], c[2], c[3]) for c in calls if c[0] == "release"]
-
-        if got_enters != exp["enters"]:
-            problems.append(f"enters {[hex(v) for v in got_enters]} != expected")
-        if got_leaves != exp["leaves"]:
-            problems.append(f"leaves {[hex(v) for v in got_leaves]} != expected")
-        if got_releases != exp["releases"]:
-            problems.append("released nodes or slots differ from the walk's rule")
+        got_trace = [tuple(c) for c in calls]
+        if got_trace != exp["trace"]:
+            problems.append("the ordered lock/release/leave trace differs from the walk's rule")
+        for slot, value in exp["finals"]:
+            seen = _u32(m.r32(slot))
+            if seen != value:
+                problems.append(f"bucket head at {slot:#x} holds {seen:#x}, expected {value:#x}")
+        for node, nxt in exp["final_links"]:
+            seen = _u32(m.r32(node))
+            if seen != nxt:
+                problems.append(f"node {node:#x} next holds {seen:#x}, expected {nxt:#x}")
 
         sentinel = _u32(m.r32(SENTINEL))
         if sentinel != exp["sentinel_final"]:
