@@ -1476,8 +1476,11 @@ bool think(const GameData& game_data, const Level& level, Monster& monster, std:
     const auto& type_info = game_data.monsters.types[std::size_t(monster.type)];
     const auto& per_difficulty = type_info.diff[std::size_t(monster.difficulty)];
     const bool cursed = monster.special == 10 || monster.special == 11;   // the curse thinks run whatever its own
-    if (!cursed && monster.special != 15 && !d2d::rules::traced_ai(type_info.ai_name)) return false;
-    const AiRow* row = monster.special == 15 ? nullptr : ai_row(type_info.ai_name);
+    // Special AI 12 (Taunt's, FUN_005c34b0): the special table's row 12 (0x73d358 + 0xc0: search type 0, no init, think
+    // FUN_005e8340) in place of its MonAI's, so no search (FUN_005b1650 type 0) and none of its own AI's parts.
+    const bool taunted = monster.special == 12 && !monster.other;
+    if (!cursed && monster.special != 15 && !taunted && !d2d::rules::traced_ai(type_info.ai_name)) return false;
+    const AiRow* row = monster.special == 15 || taunted ? nullptr : ai_row(type_info.ai_name);
     const bool has_run = game_data.npc_timing(monster.npc, "RN").directions > 0;   // RN falls back to WL
     // The think's state, which each AI's parts (ai/) see through ctx.
     int x = 0, y = 0, best = 0, nearest = 0x7fffffff, target_x = 0, target_y = 0;
@@ -1548,7 +1551,11 @@ bool think(const GameData& game_data, const Level& level, Monster& monster, std:
     // (|= 0xe at 0x5e156c), whatever it then does: its rise (Monster::rising) is over.
     if (type_info.ai_name == "ReanimatedHorde") monster.rising = false;
     x = subtile(unit.x); y = subtile(unit.y);
-    const auto searched = search_target(game_data, level, monster, foes, seen, crowd);
+    // Taunted, its "target" is FUN_005e8340's owner: the unit its path is at (FUN_00553540: Monster::chase, the
+    // caster after Taunt's do, then whoever it last swung at), a gone (dead) one none.
+    const bool owned = taunted && monster.chase >= 0 && std::size_t(monster.chase) < foes.size() && foes[std::size_t(monster.chase)].alive;
+    const auto searched = !taunted ? search_target(game_data, level, monster, foes, seen, crowd)
+                                   : Search{ owned ? &foes[std::size_t(monster.chase)] : nullptr, 0, 0x7fffffff };
     target = searched.target; best = searched.best; nearest = searched.nearest;
     monster.aware = target != nullptr;
     if (row && row->search) row->search(ctx);                    // its own pick (game.exe's row +0)
@@ -1565,7 +1572,7 @@ bool think(const GameData& game_data, const Level& level, Monster& monster, std:
     alone.x = unit.x; alone.y = unit.y; alone.alive = false;
     if (!target) {
         monster.chase = -1;
-        if (!row || !row->thinks_alone) {
+        if (!taunted && (!row || !row->thinks_alone)) {
             const bool has_walk = game_data.npc_timing(monster.npc, "WL").directions > 0;
             // Bit 0x40 under its own collision pattern (path +0x48, FUN_00649180), not the one subtile.
             auto on_pattern = unit.shape;
@@ -1592,12 +1599,13 @@ bool think(const GameData& game_data, const Level& level, Monster& monster, std:
     constexpr auto summoner_id = std::size_t(d2d::rules::monster_ids::kSummoner);
     const bool special = (monster.boss != Boss::none && monster.boss != Boss::minion) || type_info.boss_column
                       || (summoner_id < game_data.mon_bin.size() && monster.type == int(game_data.mon_bin[summoner_id]));
-    if (special && targeted && best < 0x14 && !target->pet && !target->monster && !monster.first_sight) {
+    // Taunted, none of step 3: the search (type 0) left the params' target (+8, zeroed at 0x5b1756) unset (0x5b13f7).
+    if (!taunted && special && targeted && best < 0x14 && !target->pet && !target->monster && !monster.first_sight) {
         monster.first_sight = monster.taunt_sound = true;
         ctx.idle(0x14);
         return true;
     }
-    if (targeted && teleport_mod(game_data, level, monster, best, crowd, rooms_in_play, now_ms)) return true;
+    if (!taunted && targeted && teleport_mod(game_data, level, monster, best, crowd, rooms_in_play, now_ms)) return true;
     // The leash: an isMelee monster (FUN_00457490 1) with a WL mode
     // (FUN_0046c140 2), its level's MonSpcWalk (+0x2f) set and its target
     // farther with no clear line (FUN_005dc640), searches near non-town rooms
@@ -1608,7 +1616,7 @@ bool think(const GameData& game_data, const Level& level, Monster& monster, std:
     const int spc_walk = std::size_t(level.id) < game_data.level_mon.size() ? game_data.level_mon[std::size_t(level.id)].spc_walk : 0;
     const auto wall805 = [&](int at_x, int at_y) { return level.blocked((float(at_x) + 0.5f) / 5, (float(at_y) + 0.5f) / 5, 0x805); };
     const auto line_clear = [&](const Foe& foe) { return d2d::rules::pet_line_clear(x, y, type_info.size, subtile(foe.x), subtile(foe.y), wall805); };
-    if (targeted && type_info.melee && game_data.npc_timing(monster.npc, "WL").directions > 0 && spc_walk > 0 && best > spc_walk && !line_clear(*target)) {
+    if (!taunted && targeted && type_info.melee && game_data.npc_timing(monster.npc, "WL").directions > 0 && spc_walk > 0 && best > spc_walk && !line_clear(*target)) {
         Foe* leashed = nullptr;
         int gap = 0x31;
         if (!d2d::rules::level_ids::is_town(level.id)) {
@@ -1691,7 +1699,18 @@ bool think(const GameData& game_data, const Level& level, Monster& monster, std:
     // Its state 0x92 (invis) skip needs no test here: only FUN_005ef620 (Baal into
     // the stairs: d2d's gone, so not alive) and FUN_0063efa0 case 0x219 (the
     // Ancients' statues: objects in d2d) set it.
-    if (monster.set_kind != 0) { second = target; input.second_dist = best; }
+    if (taunted) {
+        // FUN_005e8340: past its first walk (+0x14 set) with the owner out of reach (FUN_00622c40), FUN_005de890 (the
+        // type-1 search) and its in-melee flag: a unit it finds in melee it strikes in the owner's place.
+        input.owner = targeted;
+        if (targeted && !input.in_town && monster.ai_state != 0 && !in_melee(game_data, level, monster, *target))
+            if (const auto found = search_target(game_data, level, monster, foes, seen, crowd); found.target) {
+                second = found.target;
+                input.second_dist = found.best;
+                input.found = true;
+                input.found_melee = in_melee(game_data, level, monster, *found.target);
+            }
+    } else if (monster.set_kind != 0) { second = target; input.second_dist = best; }
     else {
         const auto list = sight_list(game_data, level, monster, foes);
         int gap = 0x7fffffff;
@@ -1782,6 +1801,8 @@ bool think(const GameData& game_data, const Level& level, Monster& monster, std:
         input.swings = !type_info.interact && game_data.npc_timing(monster.npc, "A1").directions > 0;
         input.runs = has_run; input.afraid = monster.afraid;
         act = monster.special == 10 ? d2d::rules::dim_vision_think(input, monster.seed) : d2d::rules::terror_think(input, monster.seed, away);
+    } else if (taunted) {
+        act = d2d::rules::special_think(12, input, monster.seed, away);   // FUN_005e8340 (tools/emu/ai_stationary_npc.py)
     } else if (monster.other) {
         int word = 0;                                              // the SandMaggot's command 14 +0x18 (never set)
         input.in_s4 = monster.mode == "S4"; input.cast_word = &word;
@@ -2320,7 +2341,7 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
     // it). A mode's end (FUN_005a8030: not WL / RN) goes to NU, whose start
     // FUN_005a73e0 files the think aidel on (0: 15; stunned 0x2d) unless one
     // is pending later.
-    const bool own_think = monster.special == 10 || monster.special == 11 || monster.special == 15 || d2d::rules::traced_ai(type_info.ai_name);
+    const bool own_think = monster.special == 10 || monster.special == 11 || monster.special == 15 || (monster.special == 12 && !monster.other) || d2d::rules::traced_ai(type_info.ai_name);
     const auto think_due = [&] { return own_think && monster.think_pending() && now_ms >= monster.next_act && !monster.uninterruptable() && !frozen; };
     // Frozen, a mode's events due are dropped (FUN_005a7f80: 0 its strike or
     // sequence row, 1 its end): an end inside the freeze never comes, so the
