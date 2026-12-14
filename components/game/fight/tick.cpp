@@ -675,8 +675,7 @@ auto Fight::world(bool in_moor, std::uint32_t now_ms, float elapsed, const Crowd
                     const auto* impregnate = game_data->skills.get(skill_id >= 0 ? skill_id : fallback_id);
                     int base_worm = -1;
                     if (impregnate && !impregnate->summon.empty()) {
-                        if (const auto worm = game_data->monsters.by_id.find(impregnate->summon); worm != game_data->monsters.by_id.end())
-                            base_worm = int(worm->second);
+                        base_worm = game_data->monsters.row(impregnate->summon);
                     }
                     if (base_worm < 0) {
                         constexpr std::size_t kPainwormBin = 0x227;
@@ -693,7 +692,8 @@ auto Fight::world(bool in_moor, std::uint32_t now_ms, float elapsed, const Crowd
                     auto young = make_monster(*game_data, worm_type, (float(at_x) + 0.5f) / 5, (float(at_y) + 0.5f) / 5, rng, monster.difficulty, true, game_players(), level->id,
                                               d2d::rules::Rng{ spawning.game.next() }, spawning.region(level->id));
                     young.aware = true;
-                    const std::string_view spawn_mode = impregnate && !impregnate->summode.empty()
+                    constexpr std::array<std::string_view, 16> kMonModes{ "DT", "NU", "WL", "GH", "A1", "A2", "BL", "SC", "S1", "S2", "S3", "S4", "DD", "KB", "SQ", "RN" };
+                    const std::string_view spawn_mode = impregnate && std::ranges::contains(kMonModes, std::string_view(impregnate->summode))
                         ? std::string_view(impregnate->summode) : std::string_view("NU");
                     set_mode(*game_data, young, spawn_mode, now_ms);
                     d2d::log::info("a painworm comes out of {}", monster.npc.name);

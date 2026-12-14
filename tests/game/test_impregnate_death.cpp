@@ -87,7 +87,7 @@ const char* mode_token(int mode_id) {
         case 1: return "NU";
         case 8: return "S1";
         case 9: return "S2";
-        case 15: return "S3";
+        case 15: return "RN";
         default: return "";
     }
 }
@@ -263,6 +263,22 @@ void test_cast_skill_tracking_and_short_mon_bin() {
     assert(fight.monsters.size() == 3);
     assert(fight.monsters[2].type == d2d_row(kAltBase));
     assert(fight.monsters[2].mode == "S2");
+
+    // Mixed-case summon ("Alt1" -> "alt1") resolves via Monsters::row, and invalid string summode ("bad") falls back to "NU".
+    auto& recorded = fixture.data.skills.rows[kSkillImpregnate];
+    recorded.summon = "Alt1";
+    recorded.summode = "bad";
+    Monster second_host = make_monster(data, d2d_row(kHostRaw), sub_centre(26), sub_centre(26), spawn, 0);
+    second_host.id = 12;
+    second_host.hit_points = 0;
+    second_host.mode = "DD";
+    second_host.impregnated = true;
+    second_host.impregnate_skill = kSkillImpregnate;
+    fight.monsters.push_back(std::move(second_host));
+    fight.world(true, 140, 0.04f, crowd);
+    assert(fight.monsters.size() == 5);
+    assert(fight.monsters[4].type == d2d_row(kAltBase));
+    assert(fight.monsters[4].mode == "NU");
 
     // Short mon_bin (< 0x227) with no Impregnate summon must safely skip without OOB access.
     d2d::test::TestData short_fix;
