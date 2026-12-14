@@ -801,7 +801,7 @@ def main():
     difference = compare(rig, args.seed, args.count)
     if difference:
         raise SystemExit(f"FAIL {difference}")
-    print(f"ok: {max(args.count, len(fixed_cases()))} cases of "
+    print(f"ok: {args.count + len(fixed_cases())} cases of "
           f"FUN_0042dca0 (inflate_fast)")
     if args.mutation_check:
         for mutation in MUTATIONS:
