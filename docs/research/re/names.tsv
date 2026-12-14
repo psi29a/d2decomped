@@ -3502,6 +3502,7 @@ address	name	evidence
 0064a0e0	unit_stamp	d2d_unit_stamp_by_type for a non-null unit. Only caller FUN_004aff60 (unnamed-frontier.md)
 0064a100	missile_data_alloc	0x34 bytes, +0x1c = -1 (Missile.cpp 0x22)
 0064a150	missile_data_free	Missile.cpp 0x3e
+0064a190	missile_get_14	One stack word, RET 4: the request pointer, its first dword must be 3, its data at +0x14 and the flags dword at data + 0x14 come back, else 0. Getter of the field missile_set_14 writes; callers FUN_0059fa30 and FUN_005ad730 twice (missile_get_14.md)
 0064a1c0	missile_set_14	A missile's data +0x14 = the value. Only caller d2d_ai_andariel_missile (unnamed-frontier.md)
 0064a1e0	missile_set_c	The word +0xc. Callers FUN_004cd540, d2d_ai_andariel_missile (unnamed-frontier.md)
 0064a240	missile_set_range	The word +0xa, clamped to 0..0x7fff. Same callers (unnamed-frontier.md)
