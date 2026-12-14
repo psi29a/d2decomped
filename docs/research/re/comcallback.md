@@ -2,7 +2,8 @@
 
 Traced from game.exe 1.14d: each function's disassembly and decompile,
 callers from `game-calls.tsv`, and a byte scan of game.exe for rel32 calls
-and raw pointers. Not run in `tools/emu`. The file sits between
+and raw pointers. `tools/emu/composite_user_list.py` runs `FUN_00447bb0`; the
+rest is read from the binary. The file sits between
 `0x446b70` and `0x4496b0`; ChatDlg.cpp's helpers are in chatdlg.md, and
 the figures the users stand as (D2Comp.cpp) are in src-frontier.md "D2Win:
 controls, fonts, D2Comp". d2d has no Battle.net screens, so none of this
@@ -86,6 +87,15 @@ appearance bytes as 0 with byte 1 kept at 1 and the 16 tints as 0xff.
 | 0x1000 | the character flags' bit 5 (expansion) |
 | 0x2000 | a figure outside the shown 11 whose `+0x94` byte, hardcore or expansion differs from the player's (`DAT_0077bbd8` `+0x3c2`, `+0x1ef`) |
 
+The set and the mask words come from `DAT_006ce278`..`DAT_006ce318` (0x10, 0x20
+and 0x1000 to set, their complements to clear) and the shown base from
+`DAT_006ce294` (0x800) or `DAT_006ce314` masked to 0xf.
+
+`tools/emu/composite_user_list.py` runs `FUN_00447bb0` over fake user lists:
+it hooks `FUN_005052b0` and `FUN_00505360`, then compares the sorted order,
+the slot and flag words of each call, the head written back to `DAT_00798f34`
+and the links the function leaves behind.
+
 ## The functions
 
 | Address | Reading | Callers |
@@ -101,7 +111,7 @@ appearance bytes as 0 with byte 1 kept at 1 and the 16 tints as 0xff.
 | `FUN_00447940` | As `FUN_00447870`, the code put before the text (line 0xb9b) | `FUN_00447b00` |
 | `FUN_00447a10` | The event pump ("The pieces"): 0 when there's no message, else 1 | `FUN_00441500` |
 | `FUN_00447b00` | (`EDX` name part, stack text and the name part's colour, `ESI` the text's colour; `ret 8`): both widened (0x240) and passed through `FUN_00446a90`; the name part gets its colour code before and the text's after (`FUN_00447940`, `FUN_00447870`), the text appended, and the line added to the chat box (`FUN_0043e610`) | `FUN_004481b0`, `FUN_004481f0` |
-| `FUN_00447bb0` | Sorts the user list by rank (flag 2 first, then 8, 1, 4, the rest), then sets every figure's flags ("The figure's flags"); the shown 11 are given 0x46, 0x82, … (0x3c apart, `FUN_005052b0`) | `FUN_00447fd0`, `FUN_00448bd0`, `FUN_00449050`, `FUN_004493e0` |
+| `FUN_00447bb0` | `composite_user_list`: sorts the user list by rank (flag 2 first, then 8, 1, 4, the rest), then sets each figure's flags ("The figure's flags"); the shown 11 are given 0x46, 0x82, … (0x3c apart, `FUN_005052b0`) | `FUN_00447fd0`, `FUN_00448bd0`, `FUN_00449050`, `FUN_004493e0` |
 | `FUN_00447fd0` | (`ECX` record, `EDX` user flags, `EAX` text, stack name): updates a listed user: its token (`FUN_00446d90`), name `+4`, mode 5, or 1 for a character with bit 2 and not bit 3 and with the expansion (`FUN_00408f20`) or a token under 5; the figure's look (`composite_set_look`), labels (`FUN_004471b0`) and places (`FUN_00447bb0`) | `FUN_004480d0`, `FUN_00449050` |
 | `FUN_00448050` | Clears the selection: bit 0x400 off the selected figure (fatal without one, line 0x85a), `DAT_00798f48` = 0, `DAT_0070ec1c` = -1; then the buttons (`FUN_004477a0`) unless `FUN_0043db10` | `FUN_00448c70`, `FUN_00448e30`, `FUN_00448f60`, `FUN_004493e0`, `FUN_004495a0` |
 | `FUN_004480d0` | Event 9: the user whose name matches exactly is updated (`FUN_00447fd0`), 1; 0 when none does | table entry 9 (`0x70ec44`) |
