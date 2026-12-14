@@ -169,12 +169,13 @@ def plan(state, case, mutation=None):
     if case["null_dst"] or bad_size:
         ev.append(("error", 0x56 if mutation == "error_code_56" else 0x57))
         return dict(events=ev, eax=0 if mutation != "error_path_returns_one" else 1,
-                    arena=None, size=available, frame=frame, args=args)
+                    arena=bytes(ARENA_BYTES), size=available, frame=frame, args=args)
 
     count = popcount(mask, mutation)
     args[3] = count
     if leftover(mask, mutation):
-        return dict(events=ev, eax=0, arena=None, size=available, frame=frame, args=args)
+        return dict(events=ev, eax=0, arena=bytes(ARENA_BYTES), size=available,
+                    frame=frame, args=args)
     frame[-0x0C] = 0
     frame[-0x04] = 0
 
@@ -210,7 +211,8 @@ def plan(state, case, mutation=None):
             stage = (a0 + 1) & M32 if parity else scratch
         stage = staging(stage, out, scratch, n, (a0 + 1) & M32, mutation)
         produced = case["answers"][(body - 1) % len(case["answers"])]
-        ev.append(("compress", entry_fn, stage, out, n, state["a5_slot"], a6, produced))
+        ev.append(("compress", entry_fn, stage, out, n, state["a5_slot"], a6,
+                   (n - 1) & M32, produced))
         frame[-0x08] = produced
         better = (produced + 1) < n
         if mutation == "improve_le":
@@ -243,7 +245,8 @@ def plan(state, case, mutation=None):
         else:
             spill(arena, out_i, dst_i, n)
 
-    ev.append(("release", 0 if mutation == "release_arg_zero" else frame[-0x0C], frame[-0x04]))
+    flag = 0 if mutation == "release_arg_zero" else frame[-0x0C]
+    ev.append(("release", flag, frame[-0x04], flag, n))
     return dict(events=ev, eax=0 if mutation == "returns_zero" else 1,
                 arena=bytes(arena), size=n, frame=frame, args=args)
 
@@ -362,16 +365,18 @@ def main():
 
     def release_stub(e):
         state["events"].append(("release", e.mu.reg_read(UC_X86_REG_EAX),
-                                e.mu.reg_read(UC_X86_REG_ESI)))
+                                e.mu.reg_read(UC_X86_REG_ESI), e.arg(0),
+                                machine.r32(cell)))
         return 0
 
     def compressor_stub(fn):
         def run(e):
             produced = case_answers[0][state["calls"] % len(case_answers[0])]
             state["calls"] += 1
+            edx = e.mu.reg_read(UC_X86_REG_EDX)
             state["events"].append(("compress", fn, e.mu.reg_read(UC_X86_REG_ECX), e.arg(0),
-                                    e.arg(1), e.arg(2), e.arg(3), produced))
-            machine.w32(e.mu.reg_read(UC_X86_REG_EDX), produced)
+                                    e.arg(1), e.arg(2), e.arg(3), machine.r32(edx), produced))
+            machine.w32(edx, produced)
             return 0
         return run
 
