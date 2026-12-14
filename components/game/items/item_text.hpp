@@ -65,6 +65,9 @@ std::string d2_format(std::string_view format, std::initializer_list<std::varian
 // the translations' grammar part ("a0n1:", a noun's "[fs]" gender).
 std::string item_format(std::string_view format, std::vector<std::string> args);
 
+// A name without its trailing gender tag: "[fs]Hache" -> "Hache" (FUN_004834a0).
+std::string after_gender_tag(std::string text);
+
 // An item's property list as the tooltip's text lines, by ItemStatCost
 // descfunc (the column semantics the game's item-description code uses),
 // highest descpriority first. dgrp groups (all resistances, all

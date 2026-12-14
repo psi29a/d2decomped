@@ -111,6 +111,7 @@ struct ItemBase {
     int min_1h = 0, min_2h = 0;                           // mindam (+0xfe, armor.txt's too) / weapons.txt 2handmindam (+0x102)
     std::string nightmare_upgrade, hell_upgrade;       // NightmareUpgrade / HellUpgrade ("xxx" none): a store's base in those difficulties
     bool spawnable = false;                            // spawnable (+0x133)
+    bool skip_name = false;                            // SkipName (+0x144): a unique of it names no base (FUN_0048c060, 0x48c988)
     bool nameable = false;                             // nameable (+0x145): Anya may personalize it
     int version = 0;                                   // version (+0xf6): 100 an expansion item
     std::string type2;                                 // type2 (+0x120)

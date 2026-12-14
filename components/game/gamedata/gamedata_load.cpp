@@ -1236,6 +1236,7 @@ void load_tables(GameData& game_data, const d2d::mpq::Stack& mpqs) {
                 base.min_1h = table == &misc ? 0 : number("mindam");
                 base.min_2h = table == &weapons ? number("2handmindam") : 0;
                 base.spawnable = table->get(row, "spawnable") == "1";
+                base.skip_name = table->get(row, "SkipName") == "1";
                 base.nameable = table->get(row, "Nameable") == "1";
                 base.version = number("version");
                 base.type2 = std::string(table->get(row, "type2"));
