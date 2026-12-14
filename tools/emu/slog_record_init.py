@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-or-lent
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Verify FUN_0041f4a0 (slog_record_init) in stock game.exe 1.14d.
 
     cd tools/emu && .venv/bin/python slog_record_init.py --exe /path/to/game.exe --mutation-check
@@ -92,11 +92,15 @@ def verify(machine, rig, obj, seed, claim=None):
 
     pre_b = (machine.r32(obj + SENT_B), machine.r32(obj + SENT_B + 4),
              machine.r32(obj + 0x3068))            # block B before the init runs
-    machine.call(FUNC, regs={"ecx": obj}, limit=CALL_LIMIT)
+    got = machine.call(FUNC, regs={"ecx": obj}, limit=CALL_LIMIT) & 0xFFFFFFFF
+    if machine.mu.reg_read(emu.UC_X86_REG_EIP) != emu.RET_MAGIC:
+        raise CaseFailure("the call did not reach the return stub")
 
     def require(label, got, want):
         if got != want:
             raise CaseFailure(f"{label}: got {got} want {want}")
+
+    require("return value", got, obj)
 
     # ctor inputs: ECX = object, arg0 = [obj+8], then the four constants
     a_arg0 = _u32(obj + 8) if claim != "ctor_dest_off_by_zero" else obj
