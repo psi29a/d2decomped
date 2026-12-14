@@ -1047,6 +1047,16 @@ on its own disk.
 A d2d host needs this later. `FUN_00477ca0` builds it, called from `FUN_0044f360` when the type is not 3, 7 or 9, with ECX = 0x7a05dc
 (the game name is the host character's name) and EDX = `FUN_0047a990()`.
 
+`tools/emu/logon_tcpip_packet.py` runs its own code under an emulator against a
+model of the disassembly (2026-12-14): the type byte maps from `DAT_007a0610`,
+the class/flag byte comes from `FUN_0047aa20` under `game_flags_bit8` or from
+`DAT_007a0522`, the language from `FUN_00525150`, the config fields read from the
+object at `DAT_007a0438` (+0x209 defaults to 4 then OR 0x100000) and the send is
+`FUN_0052ae50(0x2e, 0, buf)` with the two counters at `DAT_007a6af8`/`0x7a6b00`
+gaining 0x2e and 1. The builder copies `DAT_007a05c4`'s character name into offset
+0x15 last, so a long name overwrites the config fields it spans; the host-side
+check in `FUN_0052c330` (terminated strings, +0x29 < 0xf) catches that on arrival.
+
 | Off | Size | Field |
 |---|---|---|
 | 0 | 1 | 0x67 |
