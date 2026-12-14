@@ -230,7 +230,7 @@ def fixed_cases():
         case_of(),                                              # index 1, create
         case_of(kind=2),                                        # the palette body
         case_of(kind=0),                                        # index 0: no body
-        case_of(kind=4),                                        # the pair of kind 1
+        case_of(kind=4, pair_class=2, pair_key=1),              # the pair of kind 1: cache hit
         case_of(kind=3),                                        # the fill body
         case_of(kind=3, fill_on=0),                             # line 0x19a
         case_of(kind=3, count=2),                               # the fill finds no room
@@ -244,6 +244,7 @@ def fixed_cases():
         case_of(pair_class=2, pair_key=1, entry_key=0x4321),     # a miss
         case_of(pair_class=2, pair_key=1, entry_key=0x4321,
                 kind=4),                                        # a miss, kind 4
+        case_of(kind=4, pair_key=0),                            # kind 4 with no pair handle: create
         case_of(pair_class=0, pair_key=1, entry_key=0x1234),     # a class of its own
         case_of(pair_key=0, new_handle=1),                       # the first handle
         case_of(pair_key=3, capacity=4, entry_key=0x4321),       # the last entry
@@ -375,6 +376,10 @@ class Terminated(Exception):
     """The fatal block's exit(-1)."""
 
 
+class Budget(SystemExit):
+    """The guest ran out of instruction budget before its return stub."""
+
+
 class Model:
     """What the disassembly says happens, written against the same fake objects
     the rig hands the real code."""
@@ -402,7 +407,7 @@ class Model:
 
     def fatal(self, line):
         self.add(("assert", line))
-        self.add(("report", 0x6CC837, ASSERT_VALUE))
+        self.add(("report", 0x6CC837, ASSERT_VALUE, line))
         self.add(("exit", -1))
         raise Terminated()
 
@@ -726,9 +731,14 @@ class Rig:
         places["entries"] = entries = m.alloc(ENTRIES)
         places["names"][entries] = "entries"
         m.mu.mem_write(places["table"], b"\x00" * 0x40)
+        chosen = 1 if c["kind"] == 4 else c["kind"]         # the pair the kind reads
         for index in range(4):                # four {class, key} pairs, +0x18 included
-            m.w32(places["table"] + index * 8, word32(c["pair_class"]))
-            m.w32(places["table"] + index * 8 + 4, word32(c["pair_key"]))
+            if index == chosen:
+                pair_class, pair_key = c["pair_class"], c["pair_key"]
+            else:                             # other pairs must not look like the chosen one
+                pair_class, pair_key = (c["pair_class"] ^ 0x5A) & 0xFF, (c["pair_key"] ^ 0xA5A5A5A5)
+            m.w32(places["table"] + index * 8, word32(pair_class))
+            m.w32(places["table"] + index * 8 + 4, word32(pair_key))
         for handle in range(1, MAX_HANDLE + 1):
             entry = entries + handle * ENTRY_SIZE - ENTRY_SIZE
             m.w32(entry + 0x0C, word32(c["entry_key"]))
@@ -761,7 +771,7 @@ class Rig:
 
     def install(self):
         m = self.m
-        m.hook(ASSERT, lambda e: self.assert_line(e), 1)
+        m.hook(ASSERT, lambda e: self.assert_line(e), 0)
         m.hook(REPORT, lambda e: self.report(e), 0)
         m.hook(EXIT, lambda e: self.exit(e), 1)
         m.hook(ZERO, lambda e: self.zero(e), 0)      # the caller adds ESP, 0xc itself
@@ -779,7 +789,7 @@ class Rig:
         return ASSERT_VALUE
 
     def report(self, e):
-        self.trace.append(("report", e.arg(0), e.arg(1)))
+        self.trace.append(("report", e.arg(0), e.arg(1), e.arg(2)))
         return 0
 
     def exit(self, e):
@@ -833,6 +843,8 @@ class Rig:
         eax = self.m.call(FUNC, case["key"], case["fill"],
                           ecx=self.places["desc"], regs={"eax": case["kind"]},
                           limit=LIMIT)
+        if self.m.mu.reg_read(emu.UC_X86_REG_EIP) != emu.RET_MAGIC:
+            raise Budget("the call ran out of budget before its return stub")
         return (tuple(self.trace), eax, self.snapshot())
 
     def snapshot(self):
@@ -849,12 +861,12 @@ def difference(got, want):
         return (f"call count differs: got {len(g_trace)} "
                 f"({[t[0] for t in g_trace]}), want {len(w_trace)} "
                 f"({[t[0] for t in w_trace]})")
-    for number, (g, w) in enumerate(zip(g_trace, w_trace)):
+    for number, (g, w) in enumerate(zip(g_trace, w_trace, strict=True)):
         if g != w:
             return f"call {number} differs: got {g!r}, want {w!r}"
     if g_eax != w_eax:
         return f"eax: got {g_eax!r}, want {w_eax!r}"
-    for name, g, w in zip(("scratch", "fill", "entries"), g_state, w_state):
+    for name, g, w in zip(("scratch", "fill", "entries"), g_state, w_state, strict=True):
         if g != w:
             return f"the {name} buffer differs"
     return None
