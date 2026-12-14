@@ -3191,15 +3191,21 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
                                 std::tie(unit.x, unit.y) = std::pair{ (float(spot->first) + 0.5f) / 5, (float(spot->second) + 0.5f) / 5 };
                         };
                         auto* mount = monster.skill_unit >= 0 && std::size_t(monster.skill_unit) < pack.size() ? &pack[std::size_t(monster.skill_unit)] : nullptr;
-                        if (monster.bound >= 0 && std::size_t(monster.bound) < pack.size()) {
+                        if ((monster.bound >= 0 && std::size_t(monster.bound) < pack.size()) || monster.riding) {
                             teleport_0x1c09();
-                            auto& bound = pack[std::size_t(monster.bound)];
-                            const int bound_base = bound.type >= 0 && std::size_t(bound.type) < game_data.monsters.types.size()
-                                                 ? game_data.monsters.types[std::size_t(bound.type)].base : -1;
-                            if (base_is(type_info.base, 0x1ec) && (base_is(bound_base, 0x1b3) || base_is(bound_base, 0x1b9))) {
-                                bound.bound = -1; monster.bound = -1; monster.riding = false;
-                                const int life_pct = monster.stats.hit_points > 0
-                                                   ? int(std::int64_t(monster.hit_points) * 100 / monster.stats.hit_points) : 0;
+                            const bool valid_pair = [&] {
+                                if (monster.bound < 0 || std::size_t(monster.bound) >= pack.size()) return true;
+                                const auto& bound = pack[std::size_t(monster.bound)];
+                                const int bound_base = bound.type >= 0 && std::size_t(bound.type) < game_data.monsters.types.size()
+                                                     ? game_data.monsters.types[std::size_t(bound.type)].base : -1;
+                                return base_is(type_info.base, 0x1ec) && (base_is(bound_base, 0x1b3) || base_is(bound_base, 0x1b9));
+                            }();
+                            if (valid_pair) {
+                                if (monster.bound >= 0 && std::size_t(monster.bound) < pack.size()) pack[std::size_t(monster.bound)].bound = -1;
+                                monster.bound = -1; monster.riding = false;
+                                const int cur_hp = monster.life_fine() >> 8;
+                                const int max_hp = monster.max_life_fine() >> 8;
+                                const int life_pct = max_hp > 0 ? int(std::int64_t(cur_hp) * 100 / max_hp) : 0;
                                 if (life_pct < 10) {
                                     monster.hit_points = 0; monster.life_frac = 0;   // no loot, no experience
                                     set_mode(game_data, monster, "DT", now_ms);

@@ -57,7 +57,8 @@ struct ImpCase {
     int flag1_ok;
     int want_ret;
     int want_8f;
-    int want_bound;
+    int want_caster_bound;
+    int want_other_bound;
     int want_killed;
     int want_special;
     int want_teleported;
@@ -157,9 +158,11 @@ void run_oracle_case(const ImpCase& row) {
     pack[0].id = 101;
     pack[0].seed = d2d::rules::Rng(0x12345);
     pack[0].stats.hit_points = row.max_hp_pts;
-    pack[0].hit_points = row.cur_hp_pts > 0 ? row.cur_hp_pts : 1;
+    pack[0].max_life_frac = 0;
     if (row.cur_hp_pts == 0 && row.max_hp_pts <= 0) pack[0].stats.hit_points = 100;
-    pack[0].life_frac = row.cur_hp_frac;
+    const int cur_fine = (row.cur_hp_pts << 8) | row.cur_hp_frac;
+    // Keep caster alive (hit_points >= 1) while preserving exact floored whole HP (cur_fine >> 8 == 0 when cur_hp_pts == 0).
+    pack[0].set_life_fine(cur_fine > 0 ? cur_fine : 1);
     pack[0].skill = row.skill_valid ? kSkillImpTp : kSkillOther;
     pack[0].skill_x = kSkillX;
     pack[0].skill_y = kSkillY;
@@ -186,13 +189,11 @@ void run_oracle_case(const ImpCase& row) {
     if (row.has_target) {
         pack[0].skill_unit = 1;
         if (row.target_dead == 1) {
-            pack[1].hit_points = 0;
-            pack[1].mode = "DT";
+            pack[1].mode = "DT";   // positive HP isolates mount->mode != "DT"
         } else if (row.target_dead == 2) {
-            pack[1].hit_points = 0;
-            pack[1].mode = "DD";
+            pack[1].mode = "DD";   // positive HP isolates mount->mode != "DD"
         } else if (row.target_dead == 3) {
-            pack[1].hit_points = 0;
+            pack[1].hit_points = 0;   // NU mode isolates mount->alive()
         }
         if (row.target_bound) {
             pack.push_back(make_monster(data, d2d_row(0x1EC), sub_centre(kMountX + 2), sub_centre(kMountY), spawn, 0));
@@ -203,11 +204,6 @@ void run_oracle_case(const ImpCase& row) {
     } else {
         pack[0].skill_unit = -1;
     }
-
-    // For cur_hp_pts == 0 cases, match the case percentage only when caster is alive:
-    // keep cur_hp_pts == 0 test rows covered on the dead/alive edge using 1/100 (< 10%) vs explicit 0/max checks.
-    const bool zero_hp_proxy = row.riding && row.cur_hp_pts == 0 && row.max_hp_pts > 0;
-    if (zero_hp_proxy) assert(pack[0].hit_points * 100 / pack[0].stats.hit_points < 10);
 
     const d2d::rules::Rng expected_pick_rng = pack[0].seed;
     std::array<Foe, 1> foes{};
@@ -229,15 +225,8 @@ void run_oracle_case(const ImpCase& row) {
         assert(pack[0].unit.x.subtile() == kMountX && pack[0].unit.y.subtile() == kMountY);
     }
 
-    if (row.want_bound) {
-        assert(pack[0].bound == 1 && pack[1].bound == 0);
-    } else if (row.riding) {
-        assert(pack[0].bound == -1 && pack[1].bound == -1);
-    } else if (!row.target_bound) {
-        assert(pack[0].bound == -1 && pack[1].bound == -1);
-    } else {
-        assert(pack[0].bound == -1 && pack[1].bound == 2);
-    }
+    assert(pack[0].bound == (row.want_caster_bound ? 1 : -1));
+    assert(pack[1].bound == (row.want_other_bound ? (row.want_caster_bound ? 0 : 2) : -1));
 
     assert(pack[0].alive() == (row.want_killed == 0));
     if (row.want_killed) {
@@ -324,7 +313,7 @@ void test_0x1c09_masks_and_zero_max_hp() {
         };
         pack2[0].id = 1; pack2[1].id = 2;
         pack2[0].riding = true; pack2[0].bound = 1; pack2[1].bound = 0; pack2[0].special = 16;
-        pack2[0].hit_points = 10; pack2[0].stats.hit_points = 100;
+        pack2[0].stats.hit_points = 100; pack2[0].max_life_frac = 0; pack2[0].set_life_fine(10 << 8);
         pack2[0].skill = kSkillImpTp; pack2[0].skill_unit = -1;
         pack2[0].skill_x = kSkillX; pack2[0].skill_y = kSkillY;
         pack2[0].mode = "SC"; pack2[0].struck = false; pack2[0].scheduled_action_ms = 80;
@@ -342,13 +331,61 @@ void test_0x1c09_masks_and_zero_max_hp() {
         };
         pack3[0].id = 1; pack3[1].id = 2;
         pack3[0].riding = true; pack3[0].bound = 1; pack3[1].bound = 0; pack3[0].special = 16;
-        pack3[0].hit_points = 10; pack3[0].stats.hit_points = 100;
+        pack3[0].stats.hit_points = 100; pack3[0].max_life_frac = 0; pack3[0].set_life_fine(10 << 8);
         pack3[0].skill = kSkillImpTp; pack3[0].skill_unit = -1;
         pack3[0].skill_x = kSkillX; pack3[0].skill_y = kSkillY;
         pack3[0].mode = "SC"; pack3[0].struck = false; pack3[0].scheduled_action_ms = 80;
         monster_update(data, merc_level, pack3[0], foes, loop_rng, 80, 0.04f, mon_crowd, shots, pack3);
         assert(pack3[0].alive() && pack3[0].special == 0 && pack3[0].bound == -1 && pack3[1].bound == -1);
         assert(!(pack3[0].unit.x.subtile() == kSkillX && pack3[0].unit.y.subtile() == kSkillY));
+    }
+
+    // 3. Whole-HP truncation (life_fine() >> 8): 9.5/100 (hit_points=10, life_frac=128) dies,
+    // while 10.5/100 (hit_points=11, life_frac=128) survives.
+    {
+        Level level = make_level();
+        Crowd crowd;
+        for (const bool should_die : { true, false }) {
+            std::vector<Monster> pack{
+                make_monster(data, d2d_row(0x1EC), sub_centre(kCasterX), sub_centre(kCasterY), spawn, 0),
+                make_monster(data, d2d_row(0x1B9), sub_centre(kCasterX), sub_centre(kCasterY), spawn, 0),
+            };
+            pack[0].id = 1; pack[1].id = 2;
+            pack[0].riding = true; pack[0].bound = 1; pack[1].bound = 0; pack[0].special = 16;
+            pack[0].stats.hit_points = 100; pack[0].max_life_frac = 0;
+            pack[0].set_life_fine(((should_die ? 9 : 10) << 8) | 128);
+            assert(pack[0].hit_points == (should_die ? 10 : 11) && pack[0].life_frac == 128);
+            pack[0].skill = kSkillImpTp; pack[0].skill_unit = -1;
+            pack[0].skill_x = kSkillX; pack[0].skill_y = kSkillY;
+            pack[0].mode = "SC"; pack[0].struck = false; pack[0].scheduled_action_ms = 80;
+            monster_update(data, level, pack[0], foes, loop_rng, 80, 0.04f, crowd, shots, pack);
+            assert(!pack[0].riding && pack[0].bound == -1 && pack[1].bound == -1);
+            if (should_die) assert(!pack[0].alive() && pack[0].mode == "DT" && pack[0].life_frac == 0);
+            else assert(pack[0].alive() && pack[0].special == 0);
+        }
+    }
+
+    // 4. Orphaned riding imp across a level seam (riding=true, bound=-1) still dismounts
+    // and checks < 10% whole HP rather than staying untargetable.
+    {
+        Level level = make_level();
+        Crowd crowd;
+        for (const int fine_hp : { 50 << 8, (9 << 8) | 128 }) {
+            std::vector<Monster> pack{
+                make_monster(data, d2d_row(0x1EC), sub_centre(kCasterX), sub_centre(kCasterY), spawn, 0),
+            };
+            pack[0].id = 1;
+            pack[0].riding = true; pack[0].bound = -1; pack[0].special = 16;
+            pack[0].stats.hit_points = 100; pack[0].max_life_frac = 0;
+            pack[0].set_life_fine(fine_hp);
+            pack[0].skill = kSkillImpTp; pack[0].skill_unit = -1;
+            pack[0].skill_x = kSkillX; pack[0].skill_y = kSkillY;
+            pack[0].mode = "SC"; pack[0].struck = false; pack[0].scheduled_action_ms = 80;
+            monster_update(data, level, pack[0], foes, loop_rng, 80, 0.04f, crowd, shots, pack);
+            assert(!pack[0].riding && pack[0].bound == -1);
+            if (fine_hp >> 8 < 10) assert(!pack[0].alive() && pack[0].mode == "DT");
+            else assert(pack[0].alive() && pack[0].targetable() && pack[0].special == 0);
+        }
     }
 }
 
