@@ -119,6 +119,37 @@ cd tools/emu && .venv/bin/python tail_window_feed.py --exe /path/to/game.exe --m
 `--mutation-check` catches five planted defects (gate inclusivity on D == 0,
 the empty-staging skip, the tail source, the move size and the final count).
 d2d has no counterpart of this stager.
+## FUN_0041d6d0 — the checker of the built context
+
+Trace date: 2026-12-14. Measured with `Disasm 0x41d6d0..0x41d7d0` and the Ghidra
+decompile on that build; 247 bytes, RET 0x4. The persistent oracle is
+`tools/emu/strong_sig_context_check.py`:
+
+```sh
+cd tools/emu && .venv/bin/python strong_sig_context_check.py --exe /path/to/game.exe --mutation-check
+```
+
+With `S` the context (`ECX`, built by `FUN_0041d3b0` + `FUN_0041d420`: 0x78 bytes,
+the sha1 state object at `+0x18`), `EDX` and one stack word carried through:
+
+| Step | What the body does | Callee (`nstack`) |
+|---|---|---|
+| gates | `[S+8] == [S+0xc]` and `*S[4] == 0x5349474e` (the NGIS id); either failing skips to the releases with a zero answer | none run |
+| buffer A | alloca of N = `S[0]` bytes, fill with 0xbb, then the body itself writes 0x0b at A+N-1 | probe `FUN_006869d0` (0), `FUN_0041d2c0` RET 0xc (3) |
+| hash | runs on `S+0x18` with buffer A as its one stack word; the oracle records it without emulating it, so A keeps the fill pattern in the model | `FUN_00425f00` RET 0x4 (1) |
+| buffer B + copy | a second alloca of N bytes; N bytes from `S[4]+4` are copied into it | probe (0), `storm_mem_copy_memcpy` RET 0xc (3) |
+| bigints | pair ctor in stack slots `[EBP-0x10]`/`-0xc`; parse `(EDX, N)` and `(stack word, S[1])`; one modpow into buffer B; dtor | `sbig_pair_ctor` (0), `FUN_00426070` RET 0x10 (4), `FUN_004260a0` RET 8 (2), `sbig_pair_dtor` (0) |
+| compare | `mem_compare` runs for real — a pure loop returning -1/0/+1; the answer feeds NEG/SBB/ADD so the return is 1 when it is 0, else 0 | `FUN_0041d200`, not hooked |
+| releases | both paths free `S[4]` with tag `.\SOURCE\SSignature.cpp` and line 208 (0xd0), then `S` with `"delete"` and -1 | `SMemFree FUN_00412650` RET 0x10 (4) |
+
+N = 0 stays out of the cases: at that size the marker write lands at A-1, inside
+a slot the body is about to push an argument into, so its recorded arg does not
+survive; the cases below use N ≥ 1. The oracle reserves a private block per probe
+so buffers A and B stay disjoint and no push overlaps them, labels stack pointers
+by name, and moves the fill/copy bytes itself. Nine mutants — `size_gate_ignored`,
+`magic_gate_ignored`, `fill_value_swapped`, `copy_src_unoffset`, `copy_size_from_s1`,
+`parse_counts_swapped`, `dtor_missing`, `ret_on_mismatch`, `free_order_swapped` —
+each must disagree on some case; the command prints one `caught` line per mutant.
 
 ## FUN_0047f950 — the copy twin of the header check
 
