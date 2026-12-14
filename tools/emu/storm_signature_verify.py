@@ -752,7 +752,7 @@ def compare(rig, seed, count, mutation=None):
     rng = random.Random(seed)
     fixed = fixed_cases()
     total = max(count, len(fixed))
-    for index, case in enumerate(fixed + random_cases(rng, total - len(fixed))):
+    for _index, case in enumerate(fixed + random_cases(rng, total - len(fixed))):
         got = rig.run(case)
         want = model_run(case, mutation)
         if got != want:

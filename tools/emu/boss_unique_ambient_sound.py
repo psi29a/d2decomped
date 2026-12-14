@@ -266,7 +266,7 @@ def main():
         fixed.append((shape, cfg))
 
     made = 0
-    for shape, cfg in fixed:
+    for _shape, cfg in fixed:
         run_case(machine, rig, cfg, None)
         made += 1
     seed = args.seed

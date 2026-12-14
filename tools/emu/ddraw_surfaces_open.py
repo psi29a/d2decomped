@@ -440,7 +440,7 @@ def main():
     surface_table = machine.alloc(4 * 0x80)
     stubs = {slot: machine.alloc(8) for slot in (0x18, 0x30, 0x50, 0x54, 0x58, 0x7C)}
     machine.w32(driver, driver_table)
-    for name, obj in (("surface", surface), ("back", back), ("render", render)):
+    for _name, obj in (("surface", surface), ("back", back), ("render", render)):
         machine.w32(obj, surface_table)
     machine.w32(driver_table + 0x18, stubs[0x18])
     machine.w32(driver_table + 0x50, stubs[0x50])

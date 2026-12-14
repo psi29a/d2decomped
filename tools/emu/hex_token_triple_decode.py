@@ -344,7 +344,7 @@ def main():
     fixed = [token_a, token_b, mismatch, b"D2DK", b"", None]
     n_random = max(0, args.count - len(fixed))
     randoms = []
-    for i in range(n_random):
+    for _i in range(n_random):
         pick = rng.randrange(3)
         if pick == 0:
             randoms.append(rng.choice(matches))

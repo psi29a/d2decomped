@@ -132,7 +132,7 @@ class Rig:
                 self.vtable_tags[_u32(vt)] = tag
             else:
                 objects.append((tag, 0))
-        for (tag, obj), addr in zip(objects, OBJ_GLOBALS):
+        for (_tag, obj), addr in zip(objects, OBJ_GLOBALS):
             m.w32(addr, _u32(obj) if obj else 0)
         cs = m.alloc(0x40) if case["cs_set"] else 0
         m.w32(CS_GLOBAL, _u32(cs))

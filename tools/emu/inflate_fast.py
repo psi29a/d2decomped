@@ -487,7 +487,7 @@ def model_run(case, mutation=None):
             room = out_pos - bound
             if distance <= room:
                 src = distance + d.get("direct_src", 0)
-                for i in range(length):
+                for _i in range(length):
                     out_pos += 1
                     poke(written, OGUARD + out_pos + 1,
                          take(written, OGUARD + out_pos - src + 1))
@@ -530,7 +530,7 @@ def model_run(case, mutation=None):
                         poke(written, OGUARD + out_pos + 1,
                              take(win, WGUARD + start_index + i))
                 else:
-                    for i in range(length):
+                    for _i in range(length):
                         out_pos += 1
                         poke(written, OGUARD + out_pos + 1,
                              take(written, OGUARD + out_pos - distance + 1))

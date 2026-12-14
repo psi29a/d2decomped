@@ -854,7 +854,7 @@ def main():
         uncaught = []
         for mutation in MUTATIONS:
             caught_at = None
-            for index, (label, spec) in enumerate(specs):
+            for index, (_label, spec) in enumerate(specs):
                 try:
                     run_case(machine, rig, spec, mutation=mutation)
                 except (CaseFailure, RuntimeError):
