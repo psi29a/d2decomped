@@ -771,6 +771,14 @@ auto World::warp_clicked(const LevelWarp& warp, float x, float y) -> bool {
     return pixel_x >= float(select_x) && pixel_x <= float(select_x + select_dx) && pixel_y >= float(select_y) && pixel_y <= float(select_y + select_dy);
 }
 
+auto World::warp_click_spot(const LevelWarp& warp) -> std::pair<float, float> {
+    const int unit_x = int(std::floor(warp.unit_x * 5)), unit_y = int(std::floor(warp.unit_y * 5));
+    const auto [select_x, select_y, select_dx, select_dy] = warp.select;
+    const float diff = (float(select_x) + float(select_dx) / 2 + float((unit_x - unit_y) * 16)) / 80;
+    const float sum = (float(select_y) + float(select_dy) / 2 + float((unit_x + unit_y) * 8)) / 40;
+    return { (sum + diff) / 2, (sum - diff) / 2 };
+}
+
 auto World::warp_close(const LevelWarp& warp, float x, float y) -> bool {
     const auto subtile = [](float cells) { return int(std::floor(cells * 5)); };
     return d2d::rules::unit_distance(subtile(x) - subtile(warp.unit_x), subtile(y) - subtile(warp.unit_y), 2, 0) < d2d::rules::kWarpReach;

@@ -107,9 +107,7 @@ struct Start {
 Start run_start(World& world, int walk_velocity, std::uint32_t& now, const Level& level, std::size_t index, int seed, int id, int key, float dx, float dy, float dist, std::FILE* dump) {
     const auto& warp = level.warps[index];
     const int unit_x = int(std::floor(warp.unit_x * 5)), unit_y = int(std::floor(warp.unit_y * 5));
-    const float sel_x = float(warp.select[0]) + float(warp.select[2]) / 2, sel_y = float(warp.select[1]) + float(warp.select[3]) / 2;
-    const float diff = (sel_x + float((unit_x - unit_y) * 16)) / 80, sum = (sel_y + float((unit_x + unit_y) * 8)) / 40;
-    const float click_x = (sum + diff) / 2, click_y = (sum - diff) / 2;
+    const auto [click_x, click_y] = World::warp_click_spot(warp);
     Start start;
     start.unit_blocked = level.unit_blocked(warp.unit_x, warp.unit_y);
     const float start_x = warp.unit_x + dist * dx, start_y = warp.unit_y + dist * dy;

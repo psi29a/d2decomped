@@ -957,6 +957,8 @@ struct World {
     // FUN_00463ee0): its world pixel within LvlWarp's Select box from the
     // tile unit's subtile ((x - y) * 16, (x + y) * 8, FUN_00643260), edges in.
     [[nodiscard]] static bool warp_clicked(const LevelWarp& warp, float x, float y);
+    // The cell spot at the middle of the warp's Select box: a click there is on it (warp_clicked).
+    [[nodiscard]] static std::pair<float, float> warp_click_spot(const LevelWarp& warp);
     // Within reach of the warp's tile unit: rules::unit_distance (the
     // player's size 2, a warp unit's 0) under rules::kWarpReach (FUN_00641530).
     [[nodiscard]] static bool warp_close(const LevelWarp& warp, float x, float y);
