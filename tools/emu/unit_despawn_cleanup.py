@@ -73,6 +73,7 @@ class Rig:
     def __init__(self, exe):
         self.machine = emu.Emu(exe)
         self.events = []           # one record per case
+        self.unit = 0              # the unit pointer the last case built
         self.lookup_answer = 0
         self.take_answer = 0
 
@@ -128,6 +129,7 @@ class Rig:
         for row in range(8):
             m.w32(rows + row * ROW_SIZE + 0x12, case["word"] & 0xFFFFFFFF)
         unit = 0 if case["null_unit"] else m.alloc(0xD8)
+        self.unit = unit
         if unit:
             for off in range(0, 0xD8, 4):       # dirty it; only the gate fields may matter
                 m.w32(unit + off, 0xDEADBEEF)
@@ -148,14 +150,15 @@ DEFAULTS = {"null_unit": False, "type": 3, "id": 4, "a": 0, "count": 3, "word": 
             "lookup_ret": 0, "take_ret": 0, "bit21": False, "flag_word": 0}
 
 
-def mask_pointers(events):
-    """Swap every recorded unit pointer for the same placeholder on both sides."""
+def mask_pointers(events, unit):
+    """Swap the expected unit pointer for a placeholder; any other pointer stays raw."""
     out = []
     for event in events:
         if event[0] == "lookup" or event[0] == "take":
-            out.append((event[0], "<unit>", *event[2:]))
+            out.append((event[0], "<unit>" if event[1] == unit else event[1], *event[2:]))
         elif event[0] == "drop":
-            out.append((event[0], event[1], "<unit>", event[3]))
+            out.append((event[0], event[1],
+                        "<unit>" if event[2] == unit else event[2], event[3]))
         else:
             out.append(event)
     return out
@@ -181,7 +184,7 @@ def model(case, mutation=None):
     tail = [(table_name, case["id"], case["type"])]
 
     events = sound + light + tail if mutation != "take_first" else light + sound + tail
-    return mask_pointers(events)
+    return mask_pointers(events, None)
 
 
 def compare(rig, seed, count, mutation=None):
@@ -192,7 +195,7 @@ def compare(rig, seed, count, mutation=None):
         fixed = FIXED_CASES[number] if number < len(FIXED_CASES) else random_case(rng)
         case = {**DEFAULTS, **fixed}
         want_events = model(case, mutation)
-        events = mask_pointers(rig.run_case(case))
+        events = mask_pointers(rig.run_case(case), rig.unit)
         if events != want_events:
             return f"case {number}: events {events} != expected {want_events}"
     return None
