@@ -11,8 +11,10 @@ it is specific to the game, and d2d ports none of it: its MPQ reader
 (`components/mpq/CMakeLists.txt`, `components/screenshot/CMakeLists.txt`).
 
 Read from capstone listings of the image (the Ghidra decompile for the big
-ones), so the rows below are **cited** readings; `FUN_0042dca0` is the one
-exception, checked bit for bit by `tools/emu/inflate_fast.py`.
+ones), so the rows below are **cited** readings; two rows are checked:
+`FUN_0042dca0` by `tools/emu/inflate_fast.py` (bit for bit) and `FUN_0042e120`
+by `tools/emu/inflate_table.py --exe /path/to/game.exe --mutation-check`
+(27 fixed cases, 31 mutations, the table and `work[]` bytes compared).
 `tools/gaps.py` leaves the
 range out of its totals (`library.tsv`), except a function d2d ports. game.exe carries no symbols
 for zlib, so each name is a reading: the function has the shape of that
@@ -96,7 +98,7 @@ in address order.
 | `FUN_0042b360` | `inflateSync` | mode 31 (`SYNC`), `syncsearch` over the bit buffer then the input, `inflateReset`, mode 11 (`TYPE`) | none |
 | `FUN_0042b490` | `inflateCopy` | allocates the state (0x1bcc) and, when there is one, the window (`1 << wbits`), freeing the state if that fails (-4); copies the stream and the state, then moves `lencode` / `distcode` into the copy when they point into the old state's `codes` | none |
 | `FUN_0042dca0` | `inflate_fast` | the three messages "invalid distance too far back", "invalid distance code", "invalid literal/length code"; the `in_limit` / `out_limit` pair, the `out_p - bound` distance test and the `wnext` / `whave` window wrap; the caller guards it with `have >= 6` and `left >= 258` | `inflate` |
-| `FUN_0042e120` | `inflate_table` | `ENOUGH_LENS` 852 (0x354), `ENOUGH_DISTS` 592 (0x250), the base and extra tables from `0x6d38a8` | `inflate` |
+| `FUN_0042e120` | `inflate_table` | `ENOUGH_LENS` 852 (0x354), `ENOUGH_DISTS` 592 (0x250), the base and extra tables from `0x6d38a8` and `0x6d38e8`, loaded minus 0x202, beside `dbase`/`dext` at `0x6d3928`/`0x6d3968`; the oracle runs length sets through it and compares the return, `*bits`, the table move, the table bytes and `work[]` | `inflate` |
 
 ### inflate_fast, checked
 
@@ -136,6 +138,22 @@ The two static trees are in the image and the oracle rebuilds them from the
 code lengths to compare: the literal root at `0x6d0300` (512 words, 9 bits) and
 the distance root at `0x6d0b00` (32 words, 5 bits), installed for a fixed block
 at 0x42a370.
+
+**inflate_table.** `FUN_0042e120` takes the kind of table in ECX (0 the
+code-length code, 1 the length/literal code, 2 the distance code) and the
+lengths in EDX, with the number of lengths, the `code **`, the `unsigned *`
+holding the root index bits and `work[]` on the stack (`ret 0x10`).  It
+counts the lengths, clamps the requested root bits between the shortest and
+the longest code, sorts the symbols into `work[]`, then fills the root table
+and one sub-table per group of longer codes.  A set with no symbol gets
+two entries of `op` 64 and `*bits` 1; an over-subscribed or incomplete
+set gives -1; a table over `ENOUGH_LENS` 852 or `ENOUGH_DISTS` 592 gives +1
+and leaves `*bits` and `*table` alone.  The length and distance kinds read
+their base and extra values from zlib's tables, the code-length kind compares
+each symbol with 19 and takes the literal branch below it.
+`tools/emu/inflate_table.py` runs it against a model of zlib 1.2.8
+`inftrees.c` over the 27 fixed shapes and over random codes built by
+splitting the leaves of a binary tree.
 
 ## trees.c
 
