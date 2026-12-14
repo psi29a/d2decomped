@@ -20,10 +20,11 @@ The handler takes `ECX` = the item's owner, `EDX` = the unit and five stack
 words, of which only the first is read: the item's skill record. It resolves
 that record with `FUN_006335f0`, gives up when the record is missing, evaluates
 the record's `+0xb0` calc for its duration, then walks the record's three stats
-(`+0x9e` words, `+0xa4` calc pointers). A stat that evaluates to a positive
-number is folded into the state named by the record's `+0x98` word for
-`len + left` frames, the state being made on the spot when the unit does not
-carry it yet; a stat that evaluates to zero or less instead writes the raw value
+(`+0x9e` words, `+0xa4` calc pointers). A stat whose evaluated value is zero
+or less is skipped. A positive value is folded into the state named by the
+record's `+0x98` word for `len + left` frames when the record's duration is
+positive, the state being made on the spot when the unit does not carry it
+yet; with a nonpositive duration the same positive value is written directly
 onto the unit's stat list, capped by the row's source stat. Three iterations run
 at most, and the answer is 1 when at least one of them wrote something.
 
@@ -479,7 +480,7 @@ def model(spec, mem, mutation=None):
                         who = unit if mutation == "classic_scale_owner_swap" else owner
                         arg = 0 if mutation == "classic_scale_arg_zero" else value
                         note("classic_scale", who, unit, arg)
-                        value = scaled
+                        value = wrap32(scaled)
 
                 if signed(length) > 0:
                     amount = wrap32(clock + left + length)
