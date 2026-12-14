@@ -62,12 +62,14 @@ int pet_walk_pct(const Fight::Pet& pet, int run_pct) {
 // Whether game.exe rates and draws the pet as a player class (FUN_00645270 in FUN_00623f50 / FUN_00624390: a held
 // state of States gfxtype 2): the Valkyrie's 0x5d (valkyrie), which its do sets (FUN_005dc1e0, 0x5dc32f), and the
 // aurastate of the others' summoning skill (the Decoy's dopplezon, a Shadow's shadowwarrior / shadowmaster).
-bool player_look(const GameData& game_data, const Fight::Pet& pet) {
+std::optional<std::size_t> player_look(const GameData& game_data, const Fight::Pet& pet) {
+    if (pet.mirror) return 6;   // Shadow Warrior and Shadow Master
     const auto* summoning = game_data.skills.get(pet.skill);
-    if (!summoning) return false;
-    if (summoning->srvdofunc == d2d::rules::ServerDoFunction::kValkyrie) return true;
+    if (!summoning) return std::nullopt;
+    if (summoning->srvdofunc == d2d::rules::ServerDoFunction::kValkyrie) return 0;
     const auto state = summoning->aurastate.empty() ? game_data.states.end() : game_data.states.find(summoning->aurastate);
-    return state != game_data.states.end() && state->second.gfx_type == 2;
+    if (state == game_data.states.end() || state->second.gfx_type != 2) return std::nullopt;
+    return std::size_t(std::clamp(state->second.gfx_class, 0, 6));
 }
 
 // FUN_00645460: a skill's kind, Skills.txt range — none 0, h2h 1, rng 2,
@@ -780,11 +782,21 @@ auto Fight::pets_turn(std::uint32_t now_ms, float elapsed, const Crowd& crowd, b
         // (FUN_004bcbb0, 0x4bcda1). Only a player look sets a pet apart (below). A walk's % is pet_walking's (a
         // revived monster's, monster_update's or its walk back's above); the client keeps the last one through the
         // other modes.
-        // ponytail: a pet drawn as a player class (player_look: the Shadows, the Valkyrie, the Decoy) is rated as
-        // that class's player (FUN_00645270 in FUN_00623f50): not ported, it keeps its AnimData speed.
         for (auto& pet : actor->pets) {
-            if (pet.mirror || player_look(*game_data, pet)) continue;
             auto& monster = pet.monster;
+            if (const auto cls = player_look(*game_data, pet)) {
+                // ponytail: non-moving player disguises still use AnimData speed.
+                monster.unit.rate_pct = 0;
+                if (monster.mode != "WL" && monster.mode != "RN") continue;
+                // FUN_00645270 in FUN_00623f50 selects the player bases (FUN_006213d0).
+                const bool run = monster.mode == "RN";
+                const int bonus = run ? d2d::rules::run_percent(game_data->walk_velocity[*cls], game_data->run_velocity[*cls]) : 0;
+                const int rate = d2d::rules::moving_anim_rate(run, pet_walk_pct(pet, bonus));
+                const auto& timing = game_data->npc_timing(monster.npc, monster.mode);
+                const int speed = int(timing.speed ? timing.speed : timing.cof_speed ? timing.cof_speed : 256);
+                monster.unit.rate_pct = int((std::int64_t(rate) * 100 + speed - 1) / speed) - 100;
+                continue;
+            }
             const auto& ai_name = game_data->monsters.types[std::size_t(monster.type)].ai_name;
             const bool revived = !d2d::rules::traced_pet_ai(ai_name) && ai_name != "NecroPet";
             if (!revived && (monster.mode == "WL" || monster.mode == "RN")) monster.walk_pct = pet_walk_pct(pet, 0);

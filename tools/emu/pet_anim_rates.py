@@ -1,6 +1,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """The rate game.exe's client draws a pet's animation at, frame by frame, as the oracle.
 
+    uv run python pet_anim_rates.py player-looks  # class state mode velocity rate68/69 plain-advance disguised-advance
+    uv run python pet_anim_rates.py player-moves > expected.txt
+    cut -d '|' -f1 expected.txt | ../../build/tests/test_pet_anim_rate --player-moves | grep ' | ' > actual.txt
+    uv run python pet_anim_rates.py compare expected.txt actual.txt
     uv run python pet_anim_rates.py gen 100000 1 > cases.txt     # `class mode skill speed move speed_pct buff ias rate68 rate69`
     uv run python pet_anim_rates.py game < cases.txt > game.txt   # each case and `| advance`
     ../../build/tests/test_pet_anim_rate --pet-anim-rate < cases.txt | grep ' | ' > d2d.txt
@@ -41,7 +45,7 @@ import emu
 from mode_rates import Rig as RateRig
 from mode_rates import classes_and_skills
 
-USAGE = "usage: pet_anim_rates.py gen N SEED | game < CASES | compare GAME D2D"
+USAGE = "usage: pet_anim_rates.py gen N SEED | game < CASES | compare GAME D2D | player-looks | player-moves"
 
 # The player summons' MonStats rows (Skills.txt summon) and revived monsters' (Revive takes any row's corpse). Not the
 # Valkyrie or the Decoy: their state (gfxtype 2) has FUN_00645270 rate them as an Amazon, which this hooks out.
@@ -83,11 +87,19 @@ def gen(count, seed):
 
 
 class Rig(RateRig):
-    def __init__(self):
-        super().__init__()
+    def __init__(self, *, native_look=False):
+        super().__init__(native_look=native_look)
+        self.disguise = None
+        self.queried = False
         e = self.e
         e.hook(0x6272b0, self.add_stat, 4)
         self.command, self.frame, self.monster_data, self.lengths = e.alloc(0x40), e.alloc(0x40), e.alloc(0x10), e.alloc(0x200)
+
+    def state(self, e):
+        if e.arg(0) == self.unit and e.arg(1) == self.disguise:
+            self.queried = True
+            return 1
+        return super().state(e)
 
     def add_stat(self, e):
         if e.arg(0) == self.unit:
@@ -104,6 +116,9 @@ class Rig(RateRig):
         e.mu.mem_write(self.record, bytes(0x40))
         e.w32(self.unit, 1)
         e.w32(self.unit + 4, cls)
+        self.queried = False
+        if self.disguise is not None:
+            e.w32(self.unit + 0xc8, 8)
         e.w32(self.unit + 0x10, mode)
         e.w32(self.unit + 0x2c, self.path)
         e.w32(self.unit + 0x50, self.record)
@@ -179,8 +194,33 @@ def compare(game_path, d2d_path):
     sys.exit(1 if differ else 0)
 
 
+def player_looks(moving_only):
+    """Compare the same monster with and without its player disguise in FUN_00645270."""
+    rig = Rig(native_look=True)
+    for cls, state in ((356, 63), (357, 93), (417, 119), (418, 119)):
+        for mode in (MOVING if moving_only else (1, 2, 4, 5, 7, 15)):
+            for velocity in ((25, 75, 125, 175) if mode in MOVING else (75,)):
+                for rate in (50, 100, 150):
+                    case = (cls, mode, 0, 256, velocity - 75, 0, 0, 0, rate, rate)
+                    rig.disguise = None
+                    plain = rig.run_pet(*case)
+                    rig.disguise = state
+                    disguised = rig.run_pet(*case)
+                    if not rig.queried:
+                        sys.exit(f"state {state} was not checked for {cls} mode {mode}")
+                    if moving_only:
+                        # The command already includes the run bonus. pets_turn adds it to the pace.
+                        pace = velocity - 75 - (50 if mode == 15 else 0)
+                        print(cls, mode, 0, 256, pace, 0, 0, 0, rate, rate, "|", disguised)
+                    else:
+                        print(cls, state, mode, velocity, rate, plain, disguised)
+
+
 def main():
     a = sys.argv[1:]
+    if a in (["player-looks"], ["player-moves"]):
+        player_looks(a == ["player-moves"])
+        return
     if not a or (a[0], len(a)) not in {("gen", 3), ("game", 1), ("compare", 3)}:
         sys.exit(USAGE)
     if a[0] == "gen":

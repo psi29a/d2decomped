@@ -55,9 +55,9 @@ def gen(count, seed):
 
 
 class Rig:
-    def __init__(self):
+    def __init__(self, *, native_look=False):
         import drlg
-        e = self.e = drlg.boot()
+        e = self.e = drlg.boot(fresh=native_look)
         self.unit, self.record, self.path, self.instance = e.alloc(0x200), e.alloc(0x40), e.alloc(0x200), e.alloc(0x40)
         self.stats, self.skill, self.held = {}, 0, 0
         hooks = ((0x625480, self.stat, 3), (0x625500, self.stat, 3), (0x645270, lambda e: 0, 6), (0x620f00, lambda e: 0, 4),
@@ -65,6 +65,8 @@ class Rig:
                  (0x648690, lambda e: 0, 4), (0x6485f0, lambda e: 0, 0), (0x6235a0, lambda e: 0, 1), (0x623c80, lambda e: 0, 2),
                  (0x63a7b0, lambda e: 0, 2), (0x646170, lambda e: 0, 1))
         for addr, fn, nstack in hooks:
+            if native_look and addr == 0x645270:
+                continue
             e.hook(addr, fn, nstack)
 
     def stat(self, e):

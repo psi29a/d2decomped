@@ -7,7 +7,7 @@
 // with `| rate_pct`, the rate World::view hands the drawing after one
 // Fight::pets_turn. Without arguments, made-up rows (no game data): a
 // NecroPet's walk drawn at its walk % (75 from FUN_00573cb0 + the pace), its
-// other modes at their mode rate, and a Shadow, a Valkyrie and a Decoy left at their AnimData speed.
+// other modes at their mode rate, and a Shadow, Valkyrie and Decoy moving at the player's rate.
 
 #include <ai.hpp>
 #include <ai/units.hpp>
@@ -50,7 +50,7 @@ constexpr std::array<std::string_view, 16> kModes{ "DT", "NU", "WL", "GH", "A1",
 // Each case: a pet of MonStats row `cls` (run as a NecroPet, so its think holds the mode: a walk along a far path,
 // any other mode with its end and its next think far off) in mode `mode` with the case's stats and its mode
 // record's AnimData speed; one pets_turn, then the rate the view carries (view.cpp's play_rate draws it).
-int pet_cases(const GameData& data, World& world, Level& open) {
+int pet_cases(const GameData& data, World& world, Level& open, bool player_moves) {
     int cls = 0, mode = 0, skill = 0, speed = 0, move = 0, speed_pct = 0, buff = 0, ias = 0, rate68 = 0, rate69 = 0, count = 0;
     const std::uint32_t now = 1000 * 40;
     const Crowd crowd;
@@ -71,6 +71,16 @@ int pet_cases(const GameData& data, World& world, Level& open) {
         d2d::rules::Rng case_rng{ std::uint32_t(count + 1) };
         pet.monster = make_monster(data, cls, 10.5f, 10.5f, case_rng, 0);
         pet.where = &open;
+        if (player_moves) {
+            // Skills.txt summons, with the player disguise supplied by the actual skill.
+            switch (cls) {
+            case 356: pet.skill = 28; break;
+            case 357: pet.skill = 32; break;
+            case 417: pet.skill = 268; pet.mirror = true; break;
+            case 418: pet.skill = 279; pet.mirror = true; break;
+            default: throw std::invalid_argument("unexpected player-look pet: " + line);
+            }
+        }
         auto& timing = const_cast<GameData::AnimTiming&>(data.npc_timing(pet.monster.npc, mode_name));
         const auto saved_timing = timing;
         timing.speed = std::uint32_t(speed);
@@ -145,7 +155,7 @@ int fixture_rate(const Made& made) {
     monster.move_pct = made.move;
     monster.attack_pct = made.attack_pct;
     monster.mode_until = monster.next_act = 100000;
-    if (made.mode == "WL") {
+    if (made.mode == "WL" || made.mode == "RN") {
         monster.unit.walking = true;
         monster.unit.path = { { 14.5f, 3.5f } };
     }
@@ -163,12 +173,18 @@ void fixture_check() {
     const int floored = fixture_rate({ .move = -90 });                            // the floor: 25 %
     const int neutral = fixture_rate({ .mode = "NU" });
     const int attack = fixture_rate({ .mode = "A1", .attack_pct = 50 });
-    const int shadow = fixture_rate({ .mirror = true });                          // a Shadow: not rated (ponytail in pets.cpp)
-    const int valkyrie = fixture_rate({ .summoned_by = 1 });                      // a Valkyrie (state 0x5d, gfxtype 2): an Amazon's, not rated
+    const int shadow = fixture_rate({ .mirror = true });                          // a Shadow: an Assassin
+    const int valkyrie = fixture_rate({ .summoned_by = 1 });                      // a Valkyrie: an Amazon
     const int decoy = fixture_rate({ .summoned_by = 2 });                         // a Decoy (dopplezon, gfxtype 2): the same
     assert(follow == -25 && paced == -10 && catch_up == 45 && floored == -75);
     assert(neutral == 0 && attack == 50);
-    assert(shadow == 0 && valkyrie == 0 && decoy == 0);
+    // WL at 75% advances 159. RN adds 50% (9/6), so at 125% it advances 126.
+    // See pet_anim_rates.py player-looks.
+    // The view rounds up to whole percentages of the fixture's 256.
+    assert(shadow == -37 && valkyrie == -37 && decoy == -37);
+    const int run = fixture_rate({ .mode = "RN", .mirror = true });
+    const int idle = fixture_rate({ .mode = "NU", .mirror = true });
+    assert(run == -50 && idle == 0);
     std::puts("OK: a pet drawn at its walk %, its mode rate otherwise");
 }
 
@@ -176,7 +192,9 @@ void fixture_check() {
 
 int main(int argc, char** argv) try {
     if (argc < 2) { fixture_check(); return 0; }
-    if (std::string_view(argv[1]) != "--pet-anim-rate") throw std::invalid_argument("usage: test_pet_anim_rate [--pet-anim-rate < CASES]");
+    const bool player_moves = std::string_view(argv[1]) == "--player-moves";
+    if (!player_moves && std::string_view(argv[1]) != "--pet-anim-rate")
+        throw std::invalid_argument("usage: test_pet_anim_rate [--pet-anim-rate|--player-moves < CASES]");
     const char* mpq_dir = std::getenv("D2_MPQ_DIR");
     if (!mpq_dir || !fs::exists(fs::path(mpq_dir) / "d2data.mpq")) { std::puts("SKIP: --pet-anim-rate needs D2_MPQ_DIR with d2data.mpq"); return D2D_TEST_SKIPPED; }
     const char* patch = std::getenv("D2_PATCH_INSTALLER");
@@ -201,7 +219,7 @@ int main(int argc, char** argv) try {
     world.level = &open;
     world.fight.mon_level = &open;
     world.actor->player.x = world.actor->player.y = 10.f;
-    return pet_cases(*data, world, open);
+    return pet_cases(*data, world, open, player_moves);
 } catch (const std::exception& error) {
     std::fprintf(stderr, "test_pet_anim_rate: %s\n", error.what());
     return 1;

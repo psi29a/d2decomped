@@ -874,10 +874,17 @@ adds the rate (unit +0x4c) to the frame position each frame (0x4bcda1). No
 step tests an owner, so a skeleton's walk plays at its walk base x the walk %
 (3/4 of its AnimData speed on a plain follow). d2d: `pets_turn` sets each pet's
 `walk_pct` and `UnitState::rate_pct` (`anim_rate_pct`), which the view draws;
-V: `tools/emu/pet_anim_rates.py` (`test_pet_anim_rate --pet-anim-rate`). Not
-ported: a pet holding a state of States gfxtype 2 (a Shadow, the Valkyrie's 0x5d set
-by its do FUN_005dc1e0 at 0x5dc32f, the Decoy's dopplezon), rated as that player
-class through FUN_00645270.
+V: `tools/emu/pet_anim_rates.py` (`test_pet_anim_rate --pet-anim-rate`).
+
+With a player disguise (States gfxtype 2), FUN_00645270 selects the player's
+movement bases (FUN_006213d0). From tools/emu run
+`uv run python pet_anim_rates.py player-looks` on 1.14d. For MonStats
+356/357 (dopplezon, valkyrie) and 417/418 (shadowwarrior, shadowmaster),
+the command's 75% advances WL by 159 and RN by 75 at a record speed of 256.
+At 125% (the 75% base plus the 9/6 run bonus) RN advances 126.
+The Valkyrie's do sets state 0x5d (FUN_005dc1e0 at 0x5dc32f).
+The view rounds the movement rate up to whole percentages of AnimData.
+Non-moving player disguises still use the unadjusted record speed.
 
 ## PetType lookup and client RosterPets helpers
 
