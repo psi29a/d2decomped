@@ -60,6 +60,13 @@ and goes, stopping at the first step that acts:
    (local_34, the list loop's FUN_005dc530; 0x7fffffff with none, or for
    a searcher not evil) and in melee (+0x18) 0. d2d: `think`'s stand-in
    (`alone`), `rules::search_missed`; `tests/game/test_think_untargeted.cpp`.
+
+   The row is FUN_005b15d0(ctrl[0])'s (0x5b1655..0x5b1663), on its own think
+   or its other think: a monster on special 10 or 11 (Dim Vision, Cloak,
+   Terror, Howl) searches as type 1 and one on 12 (Taunt) not at all,
+   whatever its MonAI row's type (a SandMaggot's 4, a FrogDemon's 5).
+   d2d: `game::search_type`; `tools/emu/cursed_search.py`,
+   `test_cursed_search`, `test_cursed_search_think`.
 3. FUN_005b13e0: first-sight speech (FUN_005b1140, sets AI flag 0x10), the teleport mod (FUN_005b11f0), the leash. The teleport mod (with a target): under 40 on the unit's seed (% 100); then life under 30 %, or not isMelee (MonStats flag 1, FUN_00457490; BaseIds 10 bighead1, 0x159 councilmember1, 0x22d baalhighpriest count as melee) with the search's distance (+0x14) under 10; then rand(100) < 15 on its seed; then FUN_0054dc40 (20 tries: rand(width), rand(height) on the room's seed +0x6c inside its subtile rect less the first row and column, FUN_0054dac0; each tested by FUN_005b3040 → FUN_005b2a00 at radius −1); found, under 30 % life rand(100) < 25 heals its level (stat 12 << 8 into stat 6, to max) unless state 0x34; then AI command 4: skill 0xb8 (MonTeleport, S1) at the spot. d2d: `teleport_mod` (ai.cpp). First sight (FUN_005b1140, before the teleport mod): a champion, unique or superunique (data +0x16 & 8, FUN_005a0180), a MonStats boss (FUN_0063e9f0) or class 0xfa (the Summoner), its target a player (type 0) under 0x14 off (+0x14) and AI flag 0x10 unset: FUN_00553380(unit, 0x10, 0) (unit event 0x10: the client's FUN_004cbde0 plays MonSounds Taunt), the flag set (FUN_005dd230), stand 20. The leash (after it): isMelee (FUN_00457490 flag 1), a WL mode (FUN_0046c140 2), the level's MonSpcWalk (Levels +0x2f via FUN_0061db70; the Jail and Palace Cellar 1, Spider Forest, Great Marsh, Flayer Jungle, River of Flame 5) under the distance and no clear line to the target (FUN_005dc640): FUN_005dd0b0 mode 0xb (0x6e3300: kind 2 FUN_005dcf70, filter 0x5dccc0: not the target, a live player or monster with unit +0xc4 bit 2, an enemy (FUN_00554200), FUN_005dc380 under 0x31 and the nearest, threat over 1, a clear line); found, it's the target and its distance; none, wander 4. d2d: `think` (`Monster::first_sight`, `taunt_sound`; `LevelMon::spc_walk`), `tests/game/test_think_step3.cpp`.
 4. The AI's think proper (MonAI entry +4).
 
