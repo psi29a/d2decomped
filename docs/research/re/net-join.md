@@ -952,7 +952,12 @@ returned B3 chunks.
 
 - **Client**: sends C->S `[69]` (1 byte, `FUN_00477ee0`), from several callers (the menu, death, etc.).
 - **Host** (`FUN_005303d0`):
-  1. `FUN_0052ca10`: in an open game, every player is saved.
+  1. `FUN_0052ca10` (`host_save_each_player`, thiscall ECX the host): in an open game,
+     saves each player. It walks the client list at `[param_1 + 0x88]` through the `+0x4a8`
+     link and, for each client whose `client_player_unit` yields a live unit, calls
+     `serialize`; with no GS interface (`DAT_00883d50` = 0) it stops at that save per client.
+     The oracle `tools/emu/host_save_each_player.py` checks the walk and this dispatch; the
+     broadcast branch behind `+0x28` awaits its own pass with that interface traced.
   2. Queue `[05]` (DL = 5).
   3. Send all remaining B3 save chunks (below).
   4. Queue `[06]` (DL = 6).
