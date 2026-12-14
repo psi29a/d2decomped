@@ -2566,9 +2566,11 @@ unnamed `in_EAX`):
   (`neutral_time`).
 - **`FUN_004cac30`** (0x33 bytes, `004cac30`..`004cac63`, `RET 0x4`): same
   fatal check (id `0xcf2`); writes its stack argument to unit `+0x84`
-  (`step_time`'s setter). `structs.tsv` has no row yet for `neutral_time`'s
-  setter or `step_time`'s getter; neither was found at this address range
-  (not traced further).
+  (`step_time`'s setter). `structs.tsv` has no row yet for `step_time`'s
+  getter. `neutral_time`'s setter is `FUN_004cabc0`
+  (`0x4cabc0`..`0x4cabe3`, `RET 0x4`, fatal id `0xcdc`): the unit in EAX, the
+  one stack word to unit `+0x80`; measured 2026-12-14 and verified by
+  `tools/emu/neutral_time_set.py` (neutral_time_set.md).
 
 d2d: not ported as a function; no disagreement found, nothing here was
 compared against a d2d equivalent — the already-verified caller
