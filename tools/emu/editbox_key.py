@@ -788,7 +788,7 @@ def main():
     difference = compare(rig, args.seed, args.count)
     if difference:
         raise SystemExit(f"FAIL {difference}")
-    print(f"ok: {max(args.count, fixed)} cases of FUN_004ff050 (editbox_key)")
+    print(f"ok: {args.count + fixed} cases of FUN_004ff050 (editbox_key)")
     if args.mutation_check:
         for mutation in MUTATIONS:
             caught = compare(rig, args.seed, args.count, mutation)
