@@ -18,6 +18,7 @@ add_library(rules STATIC
     combat/missile_hits.cpp
     combat/missiles.cpp
     combat/mosquito.cpp
+    combat/per_level.cpp
     combat/sequences.cpp
     combat/shatter.cpp
     combat/skills.cpp

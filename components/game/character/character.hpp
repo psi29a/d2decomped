@@ -113,6 +113,7 @@ struct PanelStats {
     // the attributes' (op 8) share. Fight::update_fighters adds it.
     std::array<std::int64_t, 2> max_percent{};
     std::array<std::int64_t, 3> max_flat{};              // the items' flat max life, mana and stamina (stats 7, 9, 11)
+    std::array<std::int64_t, 3> per_level_max{};         // their per-level life, mana and stamina (216, 217, 242), 256ths
     std::array<d2d::rules::AttackLine, 2> attack{};   // the left / right skill's block, as the server sends it
     int block = 0;                               // the chance to block (FUN_00622720): the defence hover's first line (FUN_004a7180)
     std::uint8_t blue = 0, red = 0;              // the states' colours (rules::PanelColour bits)

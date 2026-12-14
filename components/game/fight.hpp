@@ -862,10 +862,11 @@ struct Fight {
     // What the merc wears (World::character.merc_items): its items' stats
     // summed (sockets, set bonuses), the weapon's own, its weapon and shield,
     // the items' own defence (after their enhanced defence), defence per level.
+    // `sum` has the per-level stats' shares at its level; life per level's apart, in 256ths.
     struct MercGear {
         d2d::rules::StatSum sum{}, weapon_sum{};
         const d2d::d2s::Item *weapon = nullptr, *shield = nullptr;
-        std::int64_t item_def = 0, per_level = 0;
+        std::int64_t item_def = 0, per_level = 0, life_per_level = 0;
     };
     [[nodiscard]] MercGear merc_gear(const Hero& hero) const;   // any player's merc (a party member's FHR)
     [[nodiscard]] MercGear merc_gear() const { return merc_gear(*actor); }

@@ -16,6 +16,7 @@
 #include <d2s_items.hpp>
 #include <merc.hpp>
 #include <monsters.hpp>
+#include <per_level.hpp>
 #include <rules.hpp>
 #include <skills.hpp>
 
@@ -161,6 +162,8 @@ auto Fight::merc_gear(const Hero& hero) const -> MercGear {
             add(gear.weapon_sum, gear.weapon->props);
             for (const auto& socketed : gear.weapon->socketed_items) add(gear.weapon_sum, socket_props(*game_data, *gear.weapon, socketed));
         }
+        // A hireling is a monster (unit type 1): op 2 takes its level too (FUN_00626200 0x6262bc).
+        gear.life_per_level = d2d::rules::add_per_level(gear.sum, hero.merc_st.level).life;
         return gear;
     }
 
@@ -176,13 +179,14 @@ auto Fight::merc_cry_stat(int stat) const -> int {
 
 auto Fight::merc_max_life() const -> int {
         // Its level-up life (stat 7) + its items' maxhp and hp per level (216,
-        // an eighth a level), the items' maxhp percent (76) on the level-up's.
-        // No vitality share: ItemStatCost op 9 (FUN_00626200) adds CharStats'
-        // life per point for a player (unit type 0) only. Its items' mana
-        // isn't kept: a cast costs a non-player nothing (FUN_0056bfe0).
+        // op 2: in 256ths, an eighth a level), the items' maxhp percent (76) on
+        // the level-up's. No vitality share: ItemStatCost op 9 (FUN_00626200)
+        // adds CharStats' life per point for a player (unit type 0) only. Its
+        // items' mana isn't kept: a cast costs a non-player nothing (FUN_0056bfe0).
         const auto gear = merc_gear();
-        return int(std::max<std::int64_t>(actor->merc_st.life + gear.sum[d2d::d2s::kMaxLife] + gear.sum[216] * actor->merc_st.level / 8
-                                              + std::int64_t(actor->merc_st.life) * (gear.sum[d2d::d2s::kMaxLifePercent] + merc_cry_stat(d2d::d2s::kMaxLifePercent)) / 100, 1));
+        const std::int64_t whole = actor->merc_st.life + gear.sum[d2d::d2s::kMaxLife]
+                                 + std::int64_t(actor->merc_st.life) * (gear.sum[d2d::d2s::kMaxLifePercent] + merc_cry_stat(d2d::d2s::kMaxLifePercent)) / 100;
+        return int(std::max<std::int64_t>((whole * 256 + gear.life_per_level) >> 8, 1));
     }
 
 // FUN_005ce1b0: the row from FUN_00645f00 for a unit not a player (0x645f17..0x645f5c): magicarrow (0x1b) at its
