@@ -204,7 +204,7 @@ void RoomLayer::bring_up(std::size_t room_index, std::size_t step, bool merge, s
         const auto& warp_slot = slots[std::size_t(style)];
         if (seq == 0 || seq == 4) {
             if (!warp_unit(warp_slot, x, y, tile_orient)) return;
-            room.wall_warps.push_back({ x, y, style });
+            room.wall_warps.push_back({ x, y, style, tile_orient == 11 });
         }
         auto& record = warp_record(warp_slot.id);
         room.tiles[tile].next = record.head;
@@ -276,7 +276,7 @@ void RoomLayer::bring_up(std::size_t room_index, std::size_t step, bool merge, s
         if (tile_word & 0x80000000u) {
             if ((tile_orient == 8 || tile_orient == 9) && (level < level_ids::kFrigidHighlands || (level > level_ids::kArreatPlateau && level != level_ids::kFrozenTundra))) { door(nullptr, tile_word, tile_orient, x, y); return; }
             if (tile_orient == 10 || tile_orient == 11) {                // FUN_0066e1c0 (the warp unit), FUN_0066e360
-                room.warps.push_back({ x, y, style });
+                room.warps.push_back({ x, y, style, tile_orient == 11 });
                 const auto& warp_slot = slots[std::size_t(style)];   // style <= 7 here: the warp slot
                 warp_unit(warp_slot, x, y, tile_orient);
                 if (!warp_slot.lit) return;

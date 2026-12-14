@@ -2167,11 +2167,14 @@ std::size_t set_level_tiles(Level& level, const d2d::drlg::OutdoorAssets& assets
                     for (std::size_t edge = 0; const char* column : { "SelectX", "SelectY", "SelectDX", "SelectDY" }) select[edge++] = d2d::drlg::to_int(assets.lvl_warp.get(k, column));
                     break;
                 }
+            // The tile unit's spot: a right wall's (orientation 11) takes the 'r' row's Offset (FUN_0066e1c0 ->
+            // FUN_0066af50('r')); Select and ExitWalk stay the room record's 'b' lookup, the id's first row (FUN_0066be10).
             const auto& slot = slots[std::size_t(warp.slot)];
+            const int off_x = warp.right ? slot.right_x : slot.off_x, off_y = warp.right ? slot.right_y : slot.off_y;
             int pair = 0;
             for (int k = 0; k < warp.slot; ++k) pair += d2d::drlg::to_int(assets.levels.get(*row, "Vis" + std::to_string(k))) == destination;
             level.warps.push_back({ float(warp.x), float(warp.y), destination, exit_x, exit_y,
-                                    (float(warp.x * 5 + slot.off_x) + 0.5f) / 5, (float(warp.y * 5 + slot.off_y) + 0.5f) / 5, warp.slot, pair, select, warp_room, wid, slot.lit });
+                                    (float(warp.x * 5 + off_x) + 0.5f) / 5, (float(warp.y * 5 + off_y) + 0.5f) / 5, warp.slot, pair, select, warp_room, wid, slot.lit });
         }
     // 0x800000 also: a room whose warp leads into a town, the town's room on
     // its near list (FUN_0066bd50, FUN_006426a0) — the Sewers' ways up.
