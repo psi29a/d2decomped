@@ -96,6 +96,7 @@ NEXT = 0x27C
 BOX_SIZE = 0x300
 BUFFER = 64              # the model's text buffer, in characters
 NONE = 0xFFFFFFFF        # the selection words' "no selection" value
+M32 = 0xFFFFFFFF
 VK_SHIFT = 0x10
 
 VK_BACK = 0x08
@@ -362,7 +363,7 @@ def model_run(case, mutation=None):
 
     if 0x08 <= key <= 0x70:
         if key == VK_BACK:
-            if p > 0 and not (flag_b or mutation == "selection_guard_dropped"):
+            if p > 0 and not (flag_b and mutation != "selection_guard_dropped"):
                 size = s.length_from(p) + 1
                 log.append(("WideLength", p))
                 log.append(("Memmove", p - 1, p, size * 2))
@@ -377,7 +378,7 @@ def model_run(case, mutation=None):
                             p -= 1
                 flag_a = True
         elif key == VK_DELETE:
-            if s.buf[p] and not (flag_b or mutation == "selection_guard_dropped"):
+            if s.buf[p] and not (flag_b and mutation != "selection_guard_dropped"):
                 size = s.length_from(p + 1) + 1
                 log.append(("WideLength", p + 1))
                 log.append(("Memmove", p, p + 1, size * 2))
@@ -428,7 +429,7 @@ def model_run(case, mutation=None):
                 third = case.range_b - height
                 if mutation == "up_scroll_args_swapped":
                     second, third = third, second
-                log.append(("Scroll", case.main, 0, second, third))
+                log.append(("Scroll", case.main, 0, second & M32, third & M32))
                 p = s.caret
             else:
                 p = 0
@@ -443,7 +444,7 @@ def model_run(case, mutation=None):
                 third = case.range_b + height
                 if mutation == "down_scroll_args_swapped":
                     second, third = third, second
-                log.append(("Scroll", case.main, 0, second, third))
+                log.append(("Scroll", case.main, 0, second & M32, third & M32))
                 p = s.caret
             else:
                 if s.buf[p]:
@@ -611,7 +612,7 @@ class Rig:
     def on_scroll(self, e):
         record = e.arg(0)
         self.log.append(("Scroll", self.label(self.machine.r32(record)),
-                         self.machine.r32(record + 4), e.arg(1), e.arg(2)))
+                         self.machine.r32(record + 4), e.arg(1) & M32, e.arg(2) & M32))
         return 0
 
     def on_caret_sync(self, e):
@@ -641,8 +642,14 @@ class Rig:
         return 0
 
     def on_enter(self, e):
-        self.log.append(("EnterCb", "text" if e.arg(0) == self.main + TEXT else "null",
-                         self.machine.r32(COUNTER)))
+        arg0 = e.arg(0)
+        if arg0 == self.main + TEXT:
+            what = "text"
+        elif arg0 == 0:
+            what = "null"
+        else:
+            what = f"other:{arg0:#x}"
+        self.log.append(("EnterCb", what, self.machine.r32(COUNTER)))
         return 0
 
     def on_filter(self, e):
