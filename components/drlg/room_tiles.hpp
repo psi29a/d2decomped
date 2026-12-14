@@ -333,7 +333,8 @@ std::vector<BuiltRoom> level_room_tiles(const std::vector<Outdoor::RoomSeed>& ma
 // level_room_tiles a room at a time, as game.exe brings its rooms up
 // (FUN_0061b730): the walk's state kept between rooms. rooms() is the
 // level's list (newest first) then the rooms next door; a room not up
-// yet holds no tiles. `data` and `dt1s` must outlive it.
+// yet holds no tiles. `data`, `dt1s` and the elements of `made` and
+// `plain` must outlive it, and its released rooms, at the same addresses.
 class RoomLayer {
 public:
     RoomLayer(const std::vector<Outdoor::RoomSeed>& made, const std::vector<PlainRoom>& plain, const OutdoorData& data,
