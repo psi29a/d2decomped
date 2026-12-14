@@ -1803,6 +1803,11 @@ class) and its subtile (x, y) in world pixels (`FUN_00643260`:
 [px + SelectX, px + SelectX + SelectDX] × [py + SelectY, py + SelectY +
 SelectDY], edges included (row +4, +8, +0xc, +0x10).
 
+`FUN_004670a0` (`cursor_perspective_adjust`) adjusts one coordinate word with
+the perspective scaling on or off and adds two view deltas from `DAT_007a5208`,
+`DAT_007a520c` and `DAT_007a5214`; checked directly by
+tools/emu/cursor_perspective_adjust.py --mutation-check.
+
 ## Dungeon.cpp leaves, run in the emulator
 
 The 74 functions of `DUNGEON\Dungeon.cpp` that were untouched or only cited
