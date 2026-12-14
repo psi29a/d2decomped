@@ -7,7 +7,8 @@
 // for each act's Pal.PL2 and compared with the file, all 65,536 cells of
 // each table. The max-component table is test_pl2_max_blend's. Then the
 // Blender (blend.hpp): each blend drawn is the table's entry for the screen's
-// and sprite's colours found back as indices, an off-palette one by its nearest;
+// and sprite's colours found back as indices, an off-palette one by its nearest
+// (through its recent-colour cache or not);
 // none installed, palette::blend is the RGB formula.
 #include <blend.hpp>
 #include <mpq.hpp>
@@ -93,6 +94,13 @@ int main() try {
             }
         const Rgba off{ 1, 2, 250, 0xFF };                 // no entry's: its nearest
         assert(blender.index_of(off) == base.nearest(1, 2, 250));
+        // More colours than the recent-colour cache has slots, asked twice: each its own nearest, sharing a slot or not.
+        for (int pass = 0; pass < 2; ++pass)
+            for (int red = 0; red < 256; red += 5)
+                for (int green = 0; green < 256; green += 5)
+                    for (const int blue : { 3, 250 })
+                        if (blender.index_of(Rgba{ std::uint8_t(red), std::uint8_t(green), std::uint8_t(blue), 0xFF })
+                            != base.nearest(std::uint8_t(red), std::uint8_t(green), std::uint8_t(blue))) ++wrong;
         std::printf("act %d Blender: %d wrong\n", act, wrong);
         assert(wrong == 0);
     }
