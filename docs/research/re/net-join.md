@@ -463,8 +463,9 @@ holds 0x400 dwords, cleared by `FUN_00530690`; a game id (a u16, game
 or −1 is empty. The value in a slot is the key for the table object at
 `DAT_00883d38`: a hash table whose lock is at `+0x50` and whose lookup
 `FUN_0052e650` runs on `+0x44`. Its records are tagged
-`.?AUSGAMEDATA@@` (`0x70f56c`). `FUN_0052e860` looks a key up and returns the
-game with its own lock (`+0x18`) held. Most of the table's helpers are
+`.?AUSGAMEDATA@@` (`0x70f56c`). `FUN_0052e860` (`server_game_find_locked`) looks a key up and returns the
+game with its own lock (`+0x18`) held, or 0 on a miss; checked directly by
+tools/emu/server_game_find_locked.py --mutation-check. Most of the table's helpers are
 the same code as the `CELLIST` table's in celcmp.md, call targets aside
 (`tools/emu`, an instruction-by-instruction compare). The template's
 own copies for this table, `0x44ed20..0x451220`, come first below: the
