@@ -39,8 +39,9 @@ at `+4`, the descriptor index at `+0x14` and a trailing dword at `+0x68`. The
 rounds differ in the index they carry (`DAT_0x881294` is set to 2, then 1,
 then 0) and in the trailing dword: 0x4218 for rounds 1 and 2, 0x4200 for round
 3, which is also the only round that leaves the pixel format at 1. `DAT_0x881294`
-therefore ends at 0 whenever the primary surface exists, and the backbuffer
-attachment step runs only when it does not. The render-target round overwrites
+therefore holds the index of the round that succeeded — 2 for the first round, 1
+for the second and 0 for the third — and the backbuffer attachment step follows
+whenever the primary surface exists (it runs only when it does not). The render-target round overwrites
 the same block without a memset, carrying the pixel format 7 and the trailing
 dword 0x840.
 
