@@ -20,14 +20,26 @@ std::vector<const Dt1File*> room_dt1_list(std::uint32_t mask, const RoomDt1s& dt
     return list;
 }
 
+// FUN_0066d820's hash buckets, built once a file instead of a scan of it
+// for every pick (a level is laid again each time rooms come up).
+void index_dt1_keys(Dt1File& file) {
+    file.by_key.clear();
+    for (int index = int(file.tiles.size()) - 1; index >= 0; --index) {
+        const auto& tile = file.tiles[std::size_t(index)];
+        file.by_key[Dt1Key{ tile.orient, tile.style, tile.seq }].push_back(index);
+    }
+}
+
 std::vector<std::pair<const Dt1File*, int>> tile_candidates(const std::vector<const Dt1File*>& list, int orient, int style, int seq) {
+    constexpr std::size_t kMost = 40;
     std::vector<std::pair<const Dt1File*, int>> candidates;
     for (const auto* file : list) {
-        for (int i = int(file->tiles.size()) - 1; i >= 0 && candidates.size() < 40; --i) {
-            const auto& tile = file->tiles[std::size_t(i)];
-            if (tile.orient == orient && tile.style == style && tile.seq == seq) candidates.emplace_back(file, i);
+        const auto bucket = file->by_key.find(Dt1Key{ orient, style, seq });
+        if (bucket == file->by_key.end()) continue;
+        for (const int index : bucket->second) {
+            if (candidates.size() >= kMost) return candidates;
+            candidates.emplace_back(file, index);
         }
-        if (candidates.size() >= 40) break;
     }
     return candidates;
 }

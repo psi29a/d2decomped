@@ -9,7 +9,9 @@
 #include <array>
 #include <cstdint>
 #include <cstring>
+#include <map>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -17,18 +19,22 @@ namespace d2d::drlg {
 
 // A DT1's tile headers, what the pick reads (0x60-byte records from +0x110).
 struct Dt1Head { int orient = 0, style = 0, seq = 0, rarity = 0, material = 0; };   // material: +6
+using Dt1Key = std::tuple<int, int, int>;               // orientation, style, sequence
 struct Dt1File {
     std::string name;                                   // lower-case file name
     std::vector<Dt1Head> tiles;                         // file order
+    std::map<Dt1Key, std::vector<int>> by_key;          // each key's tile indices, reverse file order (index_dt1_keys)
 };
+void index_dt1_keys(Dt1File& file);
 template <class Bytes> Dt1File dt1_heads(std::string name, const Bytes& bytes) {
-    Dt1File file{ std::move(name), {} };
+    Dt1File file{ std::move(name), {}, {} };
     auto read_i32 = [&](std::size_t offset) { std::int32_t value = 0; if (offset + 4 <= bytes.size()) std::memcpy(&value, bytes.data() + offset, 4); return value; };
     const int count = read_i32(0x10c), off = read_i32(0x110);
     for (int i = 0; i < count; ++i) {
         const auto header = std::size_t(off) + std::size_t(i) * 0x60;
         file.tiles.push_back({ read_i32(header + 0x14), read_i32(header + 0x18), read_i32(header + 0x1c), read_i32(header + 0x20), (read_i32(header + 4) >> 16) & 0xffff });
     }
+    index_dt1_keys(file);
     return file;
 }
 
