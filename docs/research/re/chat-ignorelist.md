@@ -57,7 +57,11 @@ mpq-archives.md already name it from call sites; this is the body).
 - `FUN_00412000` (125 bytes) sweep: clears `DAT_007788c8`, and for each of
   the 256 buckets whose flag in `DAT_007784c8[]` is set, under that bucket's
   critical section clears the flag and releases (`FUN_00411a80`) each block
-  with dword 5 == 0 and hash < 0x80000000.
+  with dword 5 == 0 and hash < 0x80000000. The release helper unlinks the probed
+  node through the current probe slot: the slot starts at the bucket head and a
+  skip moves it onto that node's own next field; a free leaves the slot pointing
+  at the freed node's successor, so the rest of the chain stays linked. Checked
+  directly by tools/emu/debugmem_bucket_sweep.py --mutation-check.
 - `FUN_00411620` (22 bytes) fatal path: `FUN_0041caf0(..., 0, 0, 1)` (the
   error report) then `ExitProcess(1)`. The decompile shows no return path.
 - `FUN_00412e40` (236 bytes): hash >= 0x80000000 is fatal; otherwise gets
