@@ -263,7 +263,7 @@ class Model:
         if value:
             return self.trace
         matched = prefix_compare(self.line, CMD[0x6D56B0]) == 0
-        self.add(("prefix", CMD[0x6D56B0], matched))
+        self.add(("prefix", self.line, CMD[0x6D56B0], matched))
         if matched or mut("persist_inverted", self.flags):
             return self.persist()
         return self.ladder()
@@ -280,24 +280,24 @@ class Model:
 
     def ladder(self):
         matched = prefix_compare(self.line, CMD[0x6D56A4]) == 0
-        self.add(("prefix", CMD[0x6D56A4], matched))
+        self.add(("prefix", self.line, CMD[0x6D56A4], matched))
         if matched:
             return self.ignore()
         matched = prefix_compare(self.line, CMD[0x6D5698]) == 0
-        self.add(("prefix", CMD[0x6D5698], matched))
+        self.add(("prefix", self.line, CMD[0x6D5698], matched))
         if matched or mut("squelch_inverted", self.flags):
             return self.ignore()
         for address in (0x6D568C, 0x6D5680):
             matched = prefix_compare(self.line, CMD[address]) == 0
-            self.add(("prefix", CMD[address], matched))
+            self.add(("prefix", self.line, CMD[address], matched))
             if matched:
                 return self.unignore()
         matched = prefix_compare(self.line, CMD[0x6D5674]) == 0
-        self.add(("prefix", CMD[0x6D5674], matched))
+        self.add(("prefix", self.line, CMD[0x6D5674], matched))
         if matched:
             return self.filter(0xC, 0x2BA7, 0x2BA8)
         matched = prefix_compare(self.line, CMD[0x6D5664]) == 0
-        self.add(("prefix", CMD[0x6D5664], matched))
+        self.add(("prefix", self.line, CMD[0x6D5664], matched))
         if matched:
             return self.filter(0x10, 0x2BA9, 0x2BAA)
         addresses = [0x6D5654, 0x6D5640]
@@ -305,11 +305,11 @@ class Model:
             addresses.append(0x6D5638)
         for address in addresses:
             matched = prefix_compare(self.line, CMD[address]) == 0
-            self.add(("prefix", CMD[address], matched))
+            self.add(("prefix", self.line, CMD[address], matched))
             if matched:
                 return self.set_channel()
         matched = prefix_compare(self.line, CMD[0x6D5630]) == 0
-        self.add(("prefix", CMD[0x6D5630], matched))
+        self.add(("prefix", self.line, CMD[0x6D5630], matched))
         if matched:
             return self.join()
         return self.unknown()
@@ -481,7 +481,7 @@ class Rig:
     def prefix(self, e):
         line = self.get(e.arg(0)).encode()
         command = self.render(e.mu.reg_read(UC_X86_REG_EAX))
-        self.add(("prefix", command, prefix_compare(line, command) == 0))
+        self.add(("prefix", line, command, prefix_compare(line, command) == 0))
         return prefix_compare(line, command)
 
     def after_space(self, e):
