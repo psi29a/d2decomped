@@ -439,6 +439,7 @@ address	name	evidence
 00451940	record_start	DAT_007a2780 = 1, DAT_007a2764 = FUN_005173d3(). Only caller FUN_0044f360 (unnamed-frontier.md)
 00451970	record_flag_set	DAT_007a2788 = 1. Only caller FUN_0044f360 (unnamed-frontier.md)
 00451980	record_get_7a2784	Returns DAT_007a2784. Only caller FUN_0044f360 (unnamed-frontier.md)
+004519c0	message_record_play	void (net-join.md): with DAT_007a2788 set and PTR_DAT_0070f7a0 a chunk, reads the frame clock FUN_0044da90; clears DAT_007a2788 once it reaches DAT_007a2774 (signed). Else walks the chunk in order calling message_record_dispatch (FUN_00451880) on each record whose stamp is <= clock, +0x1f44 index per record, stops at the first not due; chunk = 500 records of 0x10 (end +0x1f40, next +0x1f48), Q=next once index reaches 500. Caller FUN_0044efa0 (tools/emu/message_record_play.py)
 00451b30	game_wndproc	The window procedure FUN_0044b8a0 installs (d2d_set_7d55d8): FUN_004514b0(lParam); unless FUN_00451990() holds the messages (WM_CLOSE always passes), the message ... (frontier-ring.md)
 00451d10	window_control_send	Fastcall (control, kind, message, data): kinds 0, 1 FUN_00420c70, 2 FUN_00420cb0, 3 FUN_00420c90; message 0x111 (WM_COMMAND) also FUN_00420cd0; others assert (lines 0x131, 0x135). Callers FUN_00451e10, FUN_00451eb0 (unnamed-frontier.md)
 00451e70	window_handlers_install	Fastcall window: FUN_00451db0 with the 4 handler rows at 0x70f7e4, FUN_00420360; orphan (net-join.md)
