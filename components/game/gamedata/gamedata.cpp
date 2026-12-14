@@ -1642,6 +1642,11 @@ bool sync_side(const Level& level, LaySide& side, const std::vector<std::size_t>
     }
     auto& layer = *side.layer;
     const std::size_t own = layer.own();
+    // Steps counted again (Spawning::room_order loses the rooms swept): the level's rooms take theirs; a room next door
+    // keeps its own lay's step (camp_rooms) but comes up by its place in room_order. Before bring_up, which reads them.
+    for (std::size_t at = 0; at < order.size(); ++at) layer.rooms()[order[at]].step = steps[at];
+    for (std::size_t at = 0; at < side.outside.size(); ++at)
+        layer.step_outside(own + at, spawning ? std::optional{ next.steps[next_at[side.outside[at]]] } : std::nullopt);
     const bool changed = again || !added.empty() || order.size() != side.order.size();
     if (changed) {
         std::vector<int> layer_at(next.rooms.size(), -1);   // each room next door's layer index: its shares' owners
@@ -1658,11 +1663,6 @@ bool sync_side(const Level& level, LaySide& side, const std::vector<std::size_t>
         for (std::size_t at = side.order.size(); at < order.size(); ++at) layer.bring_up(order[at], steps[at], true, notes);
         side.order = order;
     }
-    // Steps counted again (Spawning::room_order loses the rooms swept): the level's rooms take theirs; a room next door
-    // keeps its own lay's step (camp_rooms) but comes up by its place in room_order.
-    for (std::size_t at = 0; at < order.size(); ++at) layer.rooms()[order[at]].step = steps[at];
-    for (std::size_t at = 0; at < side.outside.size(); ++at)
-        layer.step_outside(own + at, spawning ? std::optional{ next.steps[next_at[side.outside[at]]] } : std::nullopt);
     return changed;
 }
 
