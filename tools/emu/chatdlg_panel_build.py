@@ -53,7 +53,7 @@ from pathlib import Path
 
 import emu
 from unicorn.x86_const import (UC_X86_REG_EAX, UC_X86_REG_ECX, UC_X86_REG_EDX,
-                               UC_X86_REG_ESI)
+                               UC_X86_REG_EIP, UC_X86_REG_ESI)
 
 GAME_SHA256 = "631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf"
 FUNC = 0x43DDD0
@@ -497,6 +497,8 @@ def decode(units):
 def run(machine, rig, case, fmt, mutation=None):
     rig.reset(case)
     eax = machine.call(FUNC, limit=CALL_LIMIT)
+    if machine.mu.reg_read(UC_X86_REG_EIP) != emu.RET_MAGIC:
+        raise CaseFailure("the panel builder did not return within the budget")
     got = {
         "eax": eax,
         "resolves": list(rig.state.resolves),
@@ -534,6 +536,8 @@ def fixed_cases():
         Case(flags=0x0C00, index=7, label="ladder three"),
         Case(flags=0x2C00, count=9, label="ladder past three"),
         Case(flags=0x2000, label="wide flag, quotient zero"),
+        Case(flags=0x0400, label="wide divisor four, hi 4 (0x1424)"),
+        Case(flags=0x0420, label="wide divisor five, hi 4 (0x2b75)"),
         Case(flags=0x2040 | 0x0500, label="wide flag, quotient one"),
         Case(flags=0x2A20, label="wide flag, quotient two"),
         Case(flags=0x2F20, count=64, label="wide flag, quotient three"),
