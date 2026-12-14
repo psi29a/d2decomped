@@ -28,7 +28,9 @@ least height − 5 and at most screen height − 5; the box darkened
 (`FUN_004f6300` mode 2) and the lines centred in it (`FUN_00501a80`, 1).
 A text taller than the screen less 10 is redrawn in font 0, then 6. So
 the tree's box hangs below the icon, 5 px under it, from 24 px left of
-it.
+it. Kept for `FUN_00503000`, it goes over the control panel the frame
+draws after the tree (menu.md "The belt popup"); d2d: `SkillTreeTip`,
+drawn with the other late hovers.
 `FUN_004521c0(buffer, n)` puts colour code n in front of a block; codes
 carry on through what follows, so a coloured block is followed by a
 newline in the line's own colour.

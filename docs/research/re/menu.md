@@ -371,6 +371,12 @@ box's item (`FUN_00498870`); it doesn't toggle the popup. d2d:
 `apps/d2d/panels/belt_popup.hpp`, `ClientSession::belt_up`; the mini-panel's move:
 `belt_popup::moves_mini_panel`, `ClientSession::mini_right`.
 
+The draw order (`FUN_00456ee0`): the skill tree (`FUN_004ac690`, UI 4,
+0x457044) before the control panel (`FUN_00499450`, 0x45709e), whose belt
+draw (`FUN_00499040`, 0x4994bf) draws the popup: the popup and the HUD go
+over the tree. d2d: `Hud::under_control_panel` (render_ingame), the tree's
+tooltip kept for the late draw (`SkillTreeTip`, skill-tooltips.md).
+
 ## The pause
 
 A local game pauses under the menu: the client's frame (`FUN_0044efa0`)

@@ -626,6 +626,10 @@ void render_ingame(std::vector<std::uint8_t>& framebuffer,
                 if (hud_stats) draw_stash_gold(framebuffer, scene, *hud_stats, mouse_x, mouse_y, stash_expansion);
             }
         }
+        // FUN_00456ee0 draws the skill tree (FUN_004ac690, 0x457044) before the
+        // control panel (FUN_00499450, 0x45709e), whose belt and popup
+        // (FUN_00499040, 0x4994bf) go over it.
+        if (hud.under_control_panel) (*hud.under_control_panel)();
         if (npc_menu) draw_npc_menu(framebuffer, scene, *npc_menu, elapsed_ms);
         if (speech) draw_speech(framebuffer, scene, *speech, elapsed_ms, hud.touch_compact);
         // FUN_00456ee0 calls FUN_0049ff10 and FUN_004a0e70 in stock's panel/text draw order;
@@ -660,6 +664,7 @@ void render_ingame(std::vector<std::uint8_t>& framebuffer,
         std::fill(framebuffer.begin(), framebuffer.end(), std::uint8_t{0});
         for (std::size_t i = 3; i < framebuffer.size(); i += 4) framebuffer[i] = 0xFF;
         blit_dc6_grid(framebuffer, scene.credits_bg, scene.pal, 0, 0, scene.bg_tiles_across);
+        if (hud.under_control_panel) (*hud.under_control_panel)();
     }
 }
 

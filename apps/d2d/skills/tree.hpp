@@ -58,9 +58,14 @@ const std::vector<TreeLabel> kTreeTabs[7] = {
 // levels, red (text colour 1) when they take them away.
 // Hovered, the skill's tooltip (game::skill_tree_tip, FUN_004abf60 ->
 // FUN_004eef00) for its level with `env` (the character's skill levels).
-// The tooltip hangs under the icon (rules::skill_tree_tip_box).
+// The tooltip hangs under the icon (rules::skill_tree_tip_box). With
+// `late_tip` set it goes there instead, for the frame's late hover draw
+// (draw_skill_tree_tip), over the HUD.
+struct SkillTreeTip { std::vector<TextLine> lines; std::array<int, 4> box{}; };
 void draw_skill_tree(std::vector<std::uint8_t>& framebuffer, const Scene& scene, int cls, int tab,
                      const std::array<std::uint8_t, 30>& levels, const d2d::d2s::Stats& stats, const std::array<int, 4>& attributes,
-                     const d2d::rules::CalcEnv& env, int pressed, int mouse_x, int mouse_y, int panel_right = kTreeR);
+                     const d2d::rules::CalcEnv& env, int pressed, int mouse_x, int mouse_y, int panel_right = kTreeR,
+                     SkillTreeTip* late_tip = nullptr);
+void draw_skill_tree_tip(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const SkillTreeTip& tip);
 
 }  // namespace d2d::client
