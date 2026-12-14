@@ -867,6 +867,8 @@ From state 4 on, the flush also runs `FUN_0052d980` and `FUN_0052da00`, which se
 the normal S->C game traffic: assign player 0x59, units, items and so on (network.md, and the S->C
 packet research).
 
+`FUN_0052c410` (`joined_act_corpse_sync`, names.tsv) runs on this path and walks the joined clients: for each client other than the one passed in EDX it builds two 0x5b packets with `FUN_0053c940` and, when the client's unit holds a corpse list at `+0x60`, sends scmd 0x8e per corpse entry whose id is not -1. Verified directly by `tools/emu/joined_act_corpse_sync.py` (--mutation-check, 2026-12-14).
+
 ### Summary
 
 ```
