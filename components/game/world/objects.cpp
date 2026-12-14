@@ -1090,15 +1090,17 @@ auto World::spring_trap(int trap, float x, float y, int alvl, std::uint32_t now_
 // ported): an expanding square-ring search from the chest's subtile, ring r = 1..49
 // (0x64e866..0x64e9d9); each ring's Y-offsets then X-offsets both ascend over {-r, -r+2, .., r-2}
 // (Y outer, X inner, 0x64e888 / 0x64e8d3), the first candidate {x+i, y+m} whose 2x2 box {x+i-1,
-// x+i} x {y+m-1, y+m} clears `mask` on the level's static grid wins (0x64e956..64e97f, `size` 0).
-// ponytail: a live unit standing there isn't asked (no Crowd check, unlike spawn_spot's).
+// x+i} x {y+m-1, y+m} clears `mask` wins (0x64e956..64e97f, `size` 0). game.exe's grid words carry
+// the units' stamps too (collision.md), so a unit standing in the box under `mask` refuses it: d2d asks
+// `crowd` (a size-2 box mover covers exactly those four subtiles, Crowd::at).
 // Oracle: tools/emu/trap_fallback_spot.py.
-std::optional<std::pair<int, int>> trap_fallback_spot(const Level& level, int x, int y, std::uint16_t mask) {
+std::optional<std::pair<int, int>> trap_fallback_spot(const Level& level, const Crowd& crowd, int x, int y, std::uint16_t mask) {
+    const UnitShape box{ 2, 2, mask };
     const auto clear = [&](int at_x, int at_y) {
         for (int cy = at_y - 1; cy <= at_y; ++cy)
             for (int cx = at_x - 1; cx <= at_x; ++cx)
                 if (level.blocked((float(cx) + 0.5f) / 5, (float(cy) + 0.5f) / 5, mask)) return false;
-        return true;
+        return !crowd.at((float(at_x) + 0.5f) / 5, (float(at_y) + 0.5f) / 5, box, nullptr);
     };
     for (int ring = 1; ring <= 49; ++ring) {
         const int bound = ring - 2;
@@ -1126,7 +1128,7 @@ auto World::make_trap_monster(int trap, float x, float y) -> std::shared_ptr<d2d
         const int chest_x = int(std::floor(x * 5)), chest_y = int(std::floor(y * 5));
         int at_x = 0, at_y = 0;
         if (!spawn_spot(*game_data, *level, crowd_now(), &fight.spawning.levels[level], type, chest_x, chest_y, -1, room_of(*level, x, y), at_x, at_y, true)) {
-            const auto fallback = trap_fallback_spot(*level, chest_x, chest_y, 0x3f11);
+            const auto fallback = trap_fallback_spot(*level, crowd_now(), chest_x, chest_y, 0x3f11);
             if (!fallback) return nullptr;
             at_x = fallback->first; at_y = fallback->second;
         }

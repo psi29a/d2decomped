@@ -270,9 +270,9 @@ x+i+1}` square) matches the derived formula too. The grid-word (`size`
 `-1`) path and `FUN_00463740`/`FUN_0061a010`/`FUN_0064ceb0` themselves
 are not re-verified here. d2d: ported (`World::trap_fallback_spot`,
 the box path only, `size` 0 — the only value the chest-trap caller
-uses) against the level's static grid alone; a live unit standing on
-the found spot isn't asked (ponytail, objects.cpp), unlike
-`spawn_spot`'s own `Crowd` check.
+uses) against the level's static grid and the units standing there
+(`Crowd`: the grid words carry their stamps, so one whose bit is in
+`0x3f11` refuses the box).
 Then `FUN_005b2f20` (radius 3, mode 8). Their AIs (the server AI table at
 0x73ca20, 16-byte rows; MonStats +0x1e is the AI, +0x56 / +0x5c / +0x62 are
 aip1..3 by difficulty) first run two frames after placement: mode 1 makes
