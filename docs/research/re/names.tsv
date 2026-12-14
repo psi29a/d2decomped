@@ -2339,6 +2339,7 @@ address	name	evidence
 00586c40	stack_arg3_byte_zeroed	cdecl ret 0xc: stores one zero byte at the third stack argument pointer ([ebp+0x10]) and returns that pointer with its low byte cleared (ptr & 0xFFFFFF00). First and second arguments ignored. Xrefs and absolute-dword scan find no reference; sits between act5 quest helpers 0x586b50/0x586c50 (quests-act5.md), caller unknown. tools/emu/stack_arg3_byte_zeroed.py
 00589540	q33_kill_anya_monster_timer	ECX context: the kind 0x21 record, the unit its data +0x9c GUID finds, then A5Q3_KillMonsterInstantly on it (quests-act5.md); verified q33_kill_anya_monster_timer.py
 0058a0a0	quest25_difficulty_reward	quest 0x25 bit 7 per difficulty adds 10 to reward
+0058a2a0	ice_item_carried_check	EDI quest record, EBX unit; FUN_00558110(record+4, unit, 'ice ') hit answers 1, else FUN_00554630(unit) party word, 0xffff answers 0, else clear player(record+0x18)+0xe2, FUN_00540510(record+4, FUN_0058a270, 0), answer SETNZ of that byte (quests.md:263; ice-item-carried-check.md)
 0058a820	quest21_spawn_attempt	quest 0x21 spawns at data +0xc4/+0xc8 or advances both coordinates on missing room
 0058a8d0	quest21_position	quest 0x21 data +0x84 gates unit or stored coordinates
 0058a9f0	quest21_data84_zero	quest 0x21 lookup; record data +0x84 is zero
