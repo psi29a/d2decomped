@@ -1554,7 +1554,7 @@ bool think(const GameData& game_data, const Level& level, Monster& monster, std:
     // Taunted, its "target" is FUN_005e8340's owner: the unit its path is at (FUN_00553540: Monster::chase, the
     // caster after Taunt's do, then whoever it last swung at), a gone (dead) one none.
     const bool owned = taunted && monster.chase >= 0 && std::size_t(monster.chase) < foes.size() && foes[std::size_t(monster.chase)].alive;
-    const int search = search_type(type_info.ai_name, monster.special, monster.other);
+    const int search = search_type(type_info.ai_name, monster.special);
     const auto searched = search != 0 ? search_target(game_data, level, monster, foes, seen, crowd)
                                       : Search{ owned ? &foes[std::size_t(monster.chase)] : nullptr, 0, 0x7fffffff };
     target = searched.target; best = searched.best; nearest = searched.nearest;
@@ -1572,7 +1572,7 @@ bool think(const GameData& game_data, const Level& level, Monster& monster, std:
     Foe alone;
     alone.x = unit.x; alone.y = unit.y; alone.alive = false;
     if (!target) {
-        monster.chase = -1;
+        if (search != 0 || taunted) monster.chase = -1;            // no search (type 0) leaves its path target
         if (search == 1 || search == 4 || search == 5) {
             const bool has_walk = game_data.npc_timing(monster.npc, "WL").directions > 0;
             // Bit 0x40 under its own collision pattern (path +0x48, FUN_00649180), not the one subtile.
@@ -2293,11 +2293,13 @@ void breathe(const GameData& game_data, Monster& monster, const Foe& foe, std::u
 
 }  // namespace
 
-// Taunted (special 12 on its own think) none; else by its MonAI: an AI that thinks alone 2, the FrogDemon 5, the
-// SandMaggot 4, any other 1.
-int search_type(std::string_view ai_name, int special, bool other) {
-    if (special == 12 && !other) return 0;
-    const AiRow* row = special == 15 ? nullptr : ai_row(ai_name);
+// The row is FUN_005b15d0(ctrl[0]) (0x5b1655..0x5b1663), on its own think or its other think: a special AI's row in
+// 0x73d358 (10..12 when FUN_00623470 passes, which every toggle to them required: swaps_ai), its +0 below; special 0
+// its MonAI row's, by its AI: one that thinks alone 2, the FrogDemon 5, the SandMaggot 4, any other 1.
+constexpr std::array<int, 18> kSpecialSearch{ 0, 0, 1, 1, 0, 0, 0, 0, 1, 1, 1, 1, 0, 1, 1, 1, 1, 2 };
+int search_type(std::string_view ai_name, int special) {
+    if (special > 0 && std::size_t(special) < kSpecialSearch.size()) return kSpecialSearch[std::size_t(special)];
+    const AiRow* row = ai_row(ai_name);
     if (row && row->thinks_alone) return 2;
     if (row && row->thinks_after_miss) return 5;
     return ai_name == "SandMaggot" || ai_name == "FrogDemon" ? 4 : 1;

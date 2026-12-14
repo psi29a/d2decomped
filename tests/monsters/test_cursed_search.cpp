@@ -16,6 +16,7 @@
 #include <iostream>
 #include <sstream>
 #include <string>
+#include <vector>
 
 namespace {
 
@@ -34,7 +35,7 @@ struct After {
 
 // The search step as game::think runs it.
 After run(const Case& input) {
-    const int type = d2d::game::search_type(input.name, input.special, input.other != 0);
+    const int type = d2d::game::search_type(input.name, input.special);
     const bool searched = type != 0, found = searched && input.found != 0;
     if (found || type == 0 || type == 2) return { searched ? 1 : 0, 1, found ? 1 : 0, "-" };
     const auto miss = d2d::rules::search_missed(type, input.walk != 0, input.hit != 0, input.door != 0, input.nearest);
@@ -69,9 +70,18 @@ int search_cases() {
     return 0;
 }
 
+// game.exe's answers (tools/emu/cursed_search.py inc): the case, then the search step's outcome.
+struct FrozenCase { Case input; After after; };
+
+const std::vector<FrozenCase> kFrozen = {
+#include "../cursed_search_cases.inc"
+};
+
 // The fixed cases, on a monster's own special 0: a Zombie (type 1) that finds no one stands by the nearest player's
 // distance and skips its think; a SandMaggot (type 4) thinks again 20 frames on; a FrogDemon (type 5) also thinks;
-// Taunt's special 12 on its own think searches for no one (row 12, type 0) and thinks.
+// Taunt's special 12 on its own think searches for no one (row 12, type 0) and thinks. On a special AI the special's
+// row counts (FUN_005b15d0(ctrl[0])): a FrogDemon under Dim Vision misses as type 1 (stands, no think), a SandMaggot
+// just hit under Terror wanders, a BatDemon Taunt left on its other think runs that think with no search.
 int checks() {
     const After zombie = run({ .name = "Zombie", .special = 0, .nearest = 30, .walk = 1 });
     const After maggot = run({ .name = "SandMaggot", .special = 0, .nearest = 30, .hit = 1, .walk = 1 });
@@ -83,6 +93,18 @@ int checks() {
     assert((frog == After{ 1, 1, 0, "drop+think20" }));
     assert((found == After{ 1, 1, 1, "-" }));
     assert((taunted == After{ 0, 1, 0, "-" }));
+    const After dim = run({ .name = "FrogDemon", .special = 10, .nearest = 30, .walk = 1 });
+    const After terror = run({ .name = "SandMaggot", .special = 11, .nearest = 30, .hit = 1, .walk = 1 });
+    const After other = run({ .name = "BatDemon", .special = 12, .other = 1, .nearest = 30, .walk = 1 });
+    assert((dim == After{ 1, 0, 0, "stand20" }));
+    assert((terror == After{ 1, 0, 0, "wander5" }));
+    assert((other == After{ 0, 1, 0, "-" }));
+    for (const auto& [input, after] : kFrozen) {
+        const After got = run(input);
+        if (got != after) std::fprintf(stderr, "frozen case %s %d: got %d %d %d %s\n", input.name.c_str(), input.special, got.searched, got.thinks, got.target, got.act.c_str());
+        assert(got == after);
+    }
+    assert(kFrozen.size() >= 100);
     std::puts("ok");
     return 0;
 }
