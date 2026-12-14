@@ -6,7 +6,7 @@ r"""Verify FUN_004670a0 (cursor_perspective_adjust) in stock game.exe 1.14d.
 # gaps-runs: 004670a0
 
 FUN_004670a0 (`0x4670a0..0x467120`, EBX a pointer to one coordinate word, one
-stack pointer argument `RET 0x4`, plain RET) is the cursor coordinate adjust
+stack pointer argument, `RET 0x4`) is the cursor coordinate adjust
 drlg.md calls "the mouse plus the view's origin". The perspective flag from
 `FUN_004f51d0` picks between two paths:
 
@@ -162,7 +162,8 @@ MUTATIONS = [
 
 def case_from(fixed, rng):
     if fixed is not None:
-        return dict(zip(("perspective", "x", "y", "height", "first", "second"), fixed))
+        return dict(zip(("perspective", "x", "y", "height", "first", "second"), fixed,
+                        strict=True))
     x = rng.choice((rng.randrange(-500, 500), rng.randrange(2000)))
     y = rng.randrange(-2000, 2000)
     height = rng.choice((480, -481, 359, -2))
