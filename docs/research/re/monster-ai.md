@@ -181,7 +181,7 @@ Every missile made here (Andariel's, the Shaman's, a MissA shot, the player's sk
 
 ## Boss mods in the hit
 
-- Cursed (FUN_005a2530, unique flag set): the monster seed's next draw, `& 3` not 0, then Amplify Damage (66) at level mlvl / 5 + 1 through FUN_0056dbc0(ECX game, EDX 3; monster, level, radius, FUN_005a23d0): radius aurarangecalc (Skills +0x64, ln12: 3 + (lvl − 1)) clamped 1..40, round FUN_0056d2c0's point (the monster's target unit, else its path target). FUN_005a23d0 curses each enemy there (FUN_00554200). d2d: the player's side within the radius of the one struck.
+- Cursed (FUN_005a2530, unique flag set): the monster seed's next draw, `& 3` not 0, then Amplify Damage (66) at level mlvl / 5 + 1 through FUN_0056dbc0(ECX game, EDX 3; monster, level, radius, FUN_005a23d0): radius aurarangecalc (Skills +0x64, ln12: 3 + (lvl − 1)) clamped 1..40, round FUN_0056d2c0's point (the monster's target unit, else its path target). FUN_005a23d0 curses each enemy there (FUN_00554200). "There" is the unit finder's (FUN_0065a950 / FUN_0065ac70, flags 3: a live player or monster): dx² + dy² ≤ r² on each unit's whole subtile, path +2 / +6, against the centre's (FUN_0065aa40 0x65aadd), not the exact distance (tools/emu/cursed_hit.py). d2d: the player's side within the radius of the one struck, by whole subtiles; the centre and monster foes are its ponytail (ai.cpp cursed_hit).
 - Mana burn (FUN_005a1f90): MonLvl DM (L-DM in an expansion game) for the difficulty × MonUMod constants FUN_005a00f0(0x10 + d) / (0x13 + d), or (0x1c + d) / (0x1f + d) with the unique flag, / 100, into stats 62 / 63. Champions never get the mod.
 
 ## Confuse and Attract
