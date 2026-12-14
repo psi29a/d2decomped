@@ -1751,7 +1751,8 @@ std::vector<const Level*> lay_up(Level& level, const std::vector<std::size_t>& c
         return rooms;
     };
     const auto& server_rooms = lay.server.layer->rooms();
-    if (server_new || nearby_new || (drawn_before && !drawn_after)) {
+    const bool walk_new = server_new || nearby_new || (drawn_before && !drawn_after);   // a client-only lay leaves walk alone
+    if (walk_new) {
         const std::vector<std::size_t> none;
         const auto server = cells_of(order, lay.server.live, { drawn_before && !drawn_after ? &lay.client.live : &none });   // the client's lists go back to picks
         const LayRegion region{ lay, server.live, server.rooms, server.rooms_up, server.dirty, !drawn_after };
@@ -1832,7 +1833,7 @@ std::vector<const Level*> lay_up(Level& level, const std::vector<std::size_t>& c
     ++level.lays;
     lay.repicked = repicks;
     lay.nearby_lays = std::move(nearby_lays);
-    stamp_footprints(level);
+    if (walk_new) stamp_footprints(level);   // over an open door's cleared footprint otherwise, until reopen_doors
     d2d::log::info("  {}: rooms laid again ({} ms)", level.name, d2d::log::ms() - start_ms);
     return stale;
 }
