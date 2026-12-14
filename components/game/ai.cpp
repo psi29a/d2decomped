@@ -1218,7 +1218,7 @@ Search search_target(const GameData& game_data, const Level& level, Monster& mon
     // takes (FUN_005dd610: by id, alive, no sight test) and the think then
     // clears (FUN_005e8140 -> FUN_00573120). d2d's kind 1 matches Foe::id,
     // so it also stands for the merc or a pet (game.exe's kind 2).
-    if (monster.special == 11 && monster.ai_state3 == 0 && monster.set_kind == 0 && type_info.switch_ai && monster.chase >= 0
+    if (monster.special == 11 && !monster.other && monster.ai_state3 == 0 && monster.set_kind == 0 && type_info.switch_ai && monster.chase >= 0
         && std::size_t(monster.chase) < foes.size())
         if (const auto& chased = foes[std::size_t(monster.chase)]; chased.monster != &monster) {
             monster.set_kind = chased.monster ? 2 : 1;
@@ -1797,7 +1797,7 @@ bool think(const GameData& game_data, const Level& level, Monster& monster, std:
     };
     input.reaches = &reaches;
     using d2d::rules::MonAct;
-    if (cursed) {
+    if (cursed && !monster.other) {                                // on its other think it runs that first (ai_toggle)
         input.swings = !type_info.interact && game_data.npc_timing(monster.npc, "A1").directions > 0;
         input.runs = has_run; input.afraid = monster.afraid;
         act = monster.special == 10 ? d2d::rules::dim_vision_think(input, monster.seed) : d2d::rules::terror_think(input, monster.seed, away);
@@ -1805,7 +1805,7 @@ bool think(const GameData& game_data, const Level& level, Monster& monster, std:
         act = d2d::rules::special_think(12, input, monster.seed, away);   // FUN_005e8340 (tools/emu/ai_stationary_npc.py)
     } else if (monster.other) {
         int word = 0;                                              // the SandMaggot's command 14 +0x18 (never set)
-        input.in_s4 = monster.mode == "S4"; input.cast_word = &word;
+        input.in_s4 = monster.mode == "S4"; input.cast_word = &word; input.special = monster.special;
         act = d2d::rules::other_think(type_info.ai_name, input);
     } else if (monster.special == 15) {                           // a whipped suicide minion (FUN_005e1d30)
         act = d2d::rules::mon_think("SuicideMinion", input, monster.seed, away);

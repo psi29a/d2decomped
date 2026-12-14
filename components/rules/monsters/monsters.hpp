@@ -1153,8 +1153,9 @@ struct ThinkIn {
     // FUN_0046c140 bit 4, and not interact, MonStats flag 9), it has an RN
     // mode (bit 15), Terror's state (0x38) is on it. The other thinks': the
     // BatDemon in S4 (unit +0x10 mode 11); the SandMaggot's AI command 14
-    // +0x18 (FUN_0058efa0).
+    // +0x18 (FUN_0058efa0); its special AI (AI control +0, the toggle's).
     bool swings = true, runs = false, afraid = true, in_s4 = false;
+    int special = 0;
     // GoodNpcRanged's: in NU (unit +0x10 mode 1), in town (FUN_0061ab00 on its room).
     bool neutral = true, in_town = false;
     int* cast_word = nullptr;

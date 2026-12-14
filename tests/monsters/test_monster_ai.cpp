@@ -600,14 +600,19 @@ int main() try {
                 }
                 assert(checked > 300);
             }
-            // The AI toggle (FUN_005b0e00): a curse's think, then back; the
-            // other think only by toggling 0 on the monster's own think (two
-            // AI-swapping states, the first ending while the second is on).
+            // The AI toggle (FUN_005b0e00): on its own think, a row with an
+            // other think swaps to that for any special, ctrl[0] the new one
+            // (0x5b0e7d..0x5b0e99); its other think's toggle to ctrl[0] is a
+            // full one. A row without one toggles in full.
             {
                 int special = 0, state = 5, state2 = 6, state3 = 7;
                 bool other = false;
                 auto toggle = [&](int next, bool has_other) { return d2d::rules::ai_toggle(special, other, { &state, &state2, &state3 }, next, has_other); };
-                assert(toggle(11, true));                          // Terror on: a full toggle (FUN_0058ede0 frees the commands)
+                const bool terror_on = toggle(11, true);           // Terror on: its other think first, the words and commands kept
+                assert(!terror_on);
+                assert(special == 11 && other && state == 5 && state2 == 6 && state3 == 7);
+                const bool terror_full = toggle(11, true);         // that think's toggle: Terror's, in full (FUN_0058ede0 frees the commands)
+                assert(terror_full);
                 assert(special == 11 && !other && state == 0 && state2 == 0 && state3 == 0);
                 state = 3;
                 toggle(10, true);                                  // Cloak on: its own special, the words cleared
@@ -615,11 +620,15 @@ int main() try {
                 toggle(0, true);                                   // one ends: its own think
                 assert(special == 0 && !other);
                 state = 4;
-                assert(!toggle(0, true));                          // the other ends: the other think, the words (and commands) kept
+                const bool other_ends = toggle(0, true);           // the other ends: the other think, the words (and commands) kept
+                assert(!other_ends);
                 assert(special == 0 && other && state == 4);
                 toggle(0, true);                                   // it toggles back
                 assert(special == 0 && !other && state == 0);
-                toggle(0, false);                                  // a row without one stays on its own think
+                const bool plain_terror = toggle(11, false);       // a row without one: Terror's think at once
+                assert(plain_terror);
+                assert(special == 11 && !other);
+                toggle(0, false);                                  // and back on its own
                 assert(special == 0 && !other);
             }
             // AI control and pack minion management (FUN_0058f530 / FUN_0058f6c0).
