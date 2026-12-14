@@ -371,14 +371,14 @@ class Rig:
         self.machine = machine
         self.out = machine.alloc(OUT_ENTRIES * 4)
         self.work = machine.alloc(WORK_ENTRIES * 2)
-        self.lens = machine.alloc(max(len(c["lens"]) for c in fixed_cases()) * 2)
+        self.lens = machine.alloc(WORK_ENTRIES * 2)     # the fill write below pads up to this
         self.table_slot = machine.alloc(4)
         self.bits_slot = machine.alloc(4)
 
     def run(self, case):
         machine = self.machine
         lens = case["lens"]
-        machine.mu.mem_write(self.lens, pack16(lens) + bytes(FILL) * (WORK_ENTRIES * 2 - 2 * len(lens)))
+        machine.mu.mem_write(self.lens, pack16(lens) + bytes([FILL]) * (WORK_ENTRIES * 2 - 2 * len(lens)))
         machine.mu.mem_write(self.work, bytes([FILL]) * (WORK_ENTRIES * 2))
         machine.mu.mem_write(self.out, bytes([FILL]) * (OUT_ENTRIES * 4))
         machine.w32(self.table_slot, self.out)
