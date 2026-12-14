@@ -1939,6 +1939,7 @@ address	name	evidence
 00526540	wcs_ncmp	Wide compare of at most n characters: 0 equal, -1 or 1. 4 callers, ported: FUN_00501a80, FUN_00501df0 (unnamed-frontier.md)
 00526590	wide_casefold_strcmp	Fastcall ECX s1, EDX s2 (NUL-terminated u16), plain ret: three-way compare like wcscmp after mapping units below 0x100 through the cp1252 uppercase table at 0x730578; one string ending first decides the sign. Callers FUN_00435030 and FUN_00436910 (XrefsTo two entries, measured 2026-12-05).
 005266c0	wcs_find_char_next	wcschr (ECX string, the stack word): the first c, null when it's absent or c is 0. Its second test (0x5266e8) re-reads the matched character, never 0, so a match always comes back. Only caller FUN_0048be80 (unnamed-frontier.md)
+00526700	wcs_cat	Fastcall ECX dst, EDX src: the destination is walked to its first zero unit (unit 0 when that unit is already zero), then the source is copied unit by unit with its terminator, EAX keeping the destination. The bounded sibling FUN_00526740 is wcs_ncat; wide_copy is FUN_005267e0. Verified wide_concat.py
 00526740	wcs_ncat	Appends at most n wide characters and a NUL. Callers FUN_005269d0 and one more (unnamed-frontier.md)
 005267e0	wide_copy	ECX dst, EDX src: copies u16 units up to and including the 0
 00526800	wide_length	ECX: u16 units before the 0; null 0
