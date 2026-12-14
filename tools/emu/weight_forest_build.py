@@ -34,8 +34,11 @@ at a time, takes a node per pair, sums the two weights, stores the pair
 as the children and re-inserts the sum before the first node that
 reaches it, until the walk runs into a negative next word.
 
-The exit flag at +0x4 is written to 1 on the returns; the live return
-hands back the negative next word the walk stopped on.
+The exit flag at +0x4 is written to 1 on every return. On the
+combine-and-exit path the function returns EAX, the node it has just
+built: its 0x41f31b exit sets the flag and returns without copying ESI
+(the next link loaded at 0x41f2fb) into EAX. The other exit hands back
+the negative next word the walk stopped on.
 
 Callers: two references. XrefsTo (2026-12-12):
 `0041f78b -> 0041ef20 [UNCONDITIONAL_CALL]  in FUN_0041f740`
@@ -53,7 +56,7 @@ Provenance: disassembled 2026-12-12 with Ghidra headless (`Disasm
     0041f06e  CMP ECX,[EBP-0xc] / JC         ; the weight below the maximum
     0041f085  CMP dword [EDX+0xc],ECX / JNC  ; the chain node reaching it
     0041f27b  ADD EDX,[ESI+0xc]              ; the pair sum
-    0041f33b  MOV dword [EDX+0x4],0x1 / RET 0x4 ; the live return
+    0041f33b  MOV EDX,[EBP-4] / MOV dword [EDX+0x4],0x1 / RET 0x4 ; flag store at 0x41f340
 """
 
 import argparse
@@ -526,8 +529,10 @@ class Rig:
             m.w32(record + FLAG_OFF, 0)
         answers = []
         for idx in case["idxs"]:
-            answers.append(m.call(FUNC, idx & M32, ecx=record,
-                                  limit=CALL_LIMIT) & M32)
+            answer = m.call(FUNC, idx & M32, ecx=record, limit=CALL_LIMIT) & M32
+            if m.mu.reg_read(UC_X86_REG_EIP) != emu.RET_MAGIC:
+                raise RuntimeError(f"call for index {idx} did not return")
+            answers.append(answer)
         case.update(R=record)
         return {"eax": tuple(answers),
                 "mem": bytes(m.read(record, RECORD_SIZE))}
