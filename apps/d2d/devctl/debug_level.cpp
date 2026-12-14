@@ -239,11 +239,13 @@ void DebugVerbs::add_level() {
         session.hero.interact_npc = -1;
         return std::string("ok\n");
     });
-    add("warps", [this](const Args& /*args*/) -> Reply {   // the level's warps: index, cell, where to
+    add("warps", [this](const Args& /*args*/) -> Reply {   // the level's warps: index, cell, where to, its tile unit's spot
         if (!session.level) return std::nullopt;
         std::string out;
-        for (std::size_t i = 0; i < session.level->warps.size(); ++i)
-            out += std::format("{}\t{:.1f}\t{:.1f}\t{}\n", i, session.level->warps[i].x, session.level->warps[i].y, session.level->warps[i].destination);
+        for (std::size_t i = 0; i < session.level->warps.size(); ++i) {
+            const auto& warp = session.level->warps[i];
+            out += std::format("{}\t{:.1f}\t{:.1f}\t{}\t{:.2f}\t{:.2f}\n", i, warp.x, warp.y, warp.destination, warp.unit_x, warp.unit_y);
+        }
         return out + "ok\n";
     });
     add("wp", [this](const Args& args) -> Reply {   // activate waypoint index n

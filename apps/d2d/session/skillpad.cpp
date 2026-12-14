@@ -232,6 +232,10 @@ auto ClientSession::pick_label(const PadPick& pick) const -> std::string {
             return std::string(npc.root == "objects" ? "Use " : "Talk to ") + npc.name;
         }
     }
+    if (pick.kind == PadPick::kWarp) {
+        const auto label = warp_label_of(pick.id, view.player.x, view.player.y);
+        return label.text.empty() ? std::string("Enter") : "Enter " + label.text;
+    }
     return "Attack / Use";
 }
 
@@ -401,6 +405,7 @@ auto ClientSession::apply_skill_pad(PadPlayer& player_pad, const UnitState& unit
             if (&player_pad != &pad || !open_loot_chooser(player_pad, unit, false)) out(cmd::Pickup{ pick.id });
         }
         else if (pick.kind == PadPick::kThing) out(cmd::Interact{ pick.id });
+        else if (pick.kind == PadPick::kWarp) out(cmd::Move{ pick.x, pick.y, true });
     };
     if (actions.interact_press) interact();
     if (&player_pad == &pad && loot_chooser.open) return;
@@ -437,6 +442,7 @@ auto ClientSession::apply_skill_pad(PadPlayer& player_pad, const UnitState& unit
         player_pad.target = -1;
         if (pick.kind == PadPick::kItem) { used = true; out(cmd::Pickup{ pick.id }); return; }
         if (pick.kind == PadPick::kThing) { used = true; out(cmd::Interact{ pick.id }); return; }
+        if (pick.kind == PadPick::kWarp) { used = true; out(cmd::Move{ pick.x, pick.y, true }); return; }
         out(skillpad::direct_cast(skill, unit.x + player_pad.face_x * 3.f, unit.y + player_pad.face_y * 3.f, -1, swing));
     };
     const auto cast = [&](int skill, bool press, bool button_down, bool& used) {

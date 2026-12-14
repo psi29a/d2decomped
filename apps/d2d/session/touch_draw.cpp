@@ -56,12 +56,13 @@ touch::PotionSummary potion_summary(const Items& items) {
 
 /** True when the contextual interact chrome should accept touches and block field taps. */
 bool touch_interact_visible(const ClientSession::PadPick& pick) {
-    return pick.kind == ClientSession::PadPick::kItem || pick.kind == ClientSession::PadPick::kThing;
+    return pick.kind == ClientSession::PadPick::kItem || pick.kind == ClientSession::PadPick::kThing || pick.kind == ClientSession::PadPick::kWarp;
 }
 
 /** Short Immortal-style label for the contextual interact button. */
 std::string touch_interact_label(const ClientSession& town, const ClientSession::PadPick& pick) {
     if (pick.kind == ClientSession::PadPick::kItem) return "Get";
+    if (pick.kind == ClientSession::PadPick::kWarp) return "Enter";
     if (pick.kind != ClientSession::PadPick::kThing) return {};
     if (pick.id <= -3000) return "Get";
     if (pick.id < 0) return "Use";
