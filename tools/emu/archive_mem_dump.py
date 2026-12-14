@@ -825,7 +825,6 @@ def main():
     if hashlib.sha256(exe.read_bytes()).hexdigest() != GAME_SHA256:
         raise SystemExit(f"{exe} is not game.exe 1.14d")
 
-    strings = load_strings(exe)
     machine = emu.Emu(str(exe))
     rig = Rig(machine)
     rng = random.Random(args.seed)

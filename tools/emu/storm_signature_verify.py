@@ -307,7 +307,7 @@ class Rig:
     """The emulated FUN_004172f0 with every callee and import backed by a stub."""
 
     def __init__(self, exe):
-        machine = self.machine = emu.Emu(exe)
+        self.machine = emu.Emu(exe)
         self.case = None
         self.log = []
         self.allocs = []

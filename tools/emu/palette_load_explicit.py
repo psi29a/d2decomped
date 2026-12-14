@@ -120,7 +120,8 @@ FIXED_CASES = [
 def case_from(fixed, rng):
     if fixed is not None:
         return dict(fixed)
-    text = lambda: bytes([rng.randrange(46, 123) for _ in range(rng.randrange(0, 25))])
+    def text():
+        return bytes([rng.randrange(46, 123) for _ in range(rng.randrange(0, 25))])
     dat = None if rng.random() < 0.5 else text()
     pl2 = text()
     return {"dat": dat, "pl2": pl2}

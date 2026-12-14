@@ -206,6 +206,7 @@ def model(spec, tables, objects, mutation=None):
     plan = list(spec["creates"])
     created = 0
     made = 0                       # how many create calls the driver has answered
+    previous = None
     for index, (attempt, caps, last) in enumerate(ROUNDS):
         if index == 2 and mutation == "third_round_skipped":
             break

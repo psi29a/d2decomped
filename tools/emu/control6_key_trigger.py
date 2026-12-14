@@ -323,7 +323,7 @@ def main():
     try:
         for number, case in enumerate(cases):
             check(number, case, None)
-    except SystemExit as err:
+    except SystemExit:
         rig.machine.w32(DEPTH_GLOBAL, rig.depth_saved)
         raise
     print(f"ok: {len(cases)} cases for FUN_{ADDR:08x} (control6_key_trigger)")

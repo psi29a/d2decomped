@@ -467,7 +467,6 @@ class Model:
             kind = found
         size = 32 if self.mut("record_size_wrong") else RECORD_SIZE
         record = G_RECORD + size * kind
-        array = p["entries"]
         capacity = c["capacity"]
         handle = c["pair_key"]
 

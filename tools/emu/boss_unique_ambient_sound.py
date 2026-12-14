@@ -164,7 +164,10 @@ def build(machine, seed, force=None):
 
 
 def verify(machine, rig, cfg, claim=None):
-    rig.row_calls.clear(); rig.ticks.clear(); rig.queues.clear(); rig.setters.clear()
+    rig.row_calls.clear()
+    rig.ticks.clear()
+    rig.queues.clear()
+    rig.setters.clear()
 
     unit, row = cfg["unit"], cfg["row"]
     type_ok = bool(unit) and _u32(cfg["type_byte"]) == 1

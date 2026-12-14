@@ -77,7 +77,7 @@ import random
 from pathlib import Path
 
 from unicorn.x86_const import (UC_X86_REG_EBP, UC_X86_REG_ECX, UC_X86_REG_EIP,
-                               UC_X86_REG_EDX, UC_X86_REG_ESI)
+                               UC_X86_REG_EDX, UC_X86_REG_ESP)
 
 import emu
 
@@ -255,7 +255,8 @@ def random_case(rng):
     bad = (DSERR_UNSUPPORTED, DSERR_GENERIC, DSERR_NOINTERFACE, DSERR_INVALIDPARAM,
            DSERR_ALREADYINITIALIZED, 0xFFFF_FFFF, 1, 0x0001_0000,
            rng.getrandbits(31))
-    pick = lambda: rng.choice((DS_OK, DS_OK, DS_OK, rng.choice(bad)))
+    def pick():
+        return rng.choice((DS_OK, DS_OK, DS_OK, rng.choice(bad)))
     return case_of(
         g76c=rng.choice((0, 0, 0, 1, rng.getrandbits(32))),
         g784=rng.choice((0, 0, 0, 1, rng.getrandbits(32))),

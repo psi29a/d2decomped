@@ -85,10 +85,10 @@ def model(case, mutation=None):
     grid = bytearray(DIRTY.to_bytes(4, "little") * (GRID * GRID * CELL // 4))
     for i in rows:
         corners_only = bool(case["w4"]) and mutation != "corner_rule_ignored"
-        if corners_only and not (i in (0, GRID - 1)):
+        if corners_only and i not in (0, GRID - 1):
             continue
         for j in range(GRID):
-            if corners_only and not (j in (0, GRID - 1)):
+            if corners_only and j not in (0, GRID - 1):
                 continue
             at = (i * GRID + j) * CELL
             dx = _u32((j - i) << 4) if mutation != "dx_sign_flip" else _u32((i - j) << 4)
@@ -161,7 +161,7 @@ def main():
     difference = compare(rig, args.seed, args.count)
     if difference:
         raise SystemExit(f"FAIL {difference}")
-    print(f"ok: {args.count} grids from FUN_{FUNC:08x}")
+    print(f"ok: {max(args.count, len(FIXED_CASES)) + 20} grids from FUN_{FUNC:08x}")
     if args.mutation_check:
         for mutation in MUTATIONS:
             caught = compare(rig, args.seed, args.count, mutation)
