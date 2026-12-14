@@ -180,7 +180,7 @@ def _reverse_releases(exp, case):
     trace = list(exp["trace"])
     spots = [i for i, e in enumerate(trace) if e[0] == "release"]
     values = [trace[i] for i in reversed(spots)]
-    for i, value in zip(spots, values):
+    for i, value in zip(spots, values, strict=True):
         trace[i] = value
     return {**exp, "trace": trace}
 
