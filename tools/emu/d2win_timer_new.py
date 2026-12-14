@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-or-lent
+# SPDX-License-Identifier: GPL-3.0-or-later
 r"""Verify FUN_004fd9d0 (d2win_timer_new) in stock game.exe 1.14d.
 
     cd tools/emu && .venv/bin/python d2win_timer_new.py --exe /path/to/game.exe --mutation-check
@@ -37,7 +37,10 @@ import argparse
 import hashlib
 import os
 import random
+import struct
 from pathlib import Path
+
+from unicorn.x86_const import UC_X86_REG_EIP
 
 import emu
 
@@ -72,6 +75,7 @@ class Rig:
         self.memsets = []                 # (ptr, value, size)
         self.links = []                   # records handed to LIST_LINK
         self.block = 0                    # the junk-filled block ALLOC gave back
+        self.history = []                 # (block, expected 0x48 bytes) of earlier records
 
     def install(self):
         m = self.machine
@@ -122,6 +126,9 @@ def verify(machine, rig, arg_ecx, arg_edx, claim=None):
         if got != want:
             raise CaseFailure(f"{label}: got {got} want {want}")
 
+    if machine.mu.reg_read(UC_X86_REG_EIP) != emu.RET_MAGIC:
+        raise CaseFailure("the call did not reach the return stub")
+
     require("alloc call", rig.allocs, [(0x1C, 0, 0x48, FILE_NAME)])
     size = 0x44 if claim == "memset_size_wrong" else 0x48           # bug: one word short
     require("memset of the record", rig.memsets, [(block, 0, _u32(size))])
@@ -140,10 +147,33 @@ def verify(machine, rig, arg_ecx, arg_edx, claim=None):
     if claim == "callback_offset_swapped":        # bug: the two fields swap sides
         require("callback argument at +0x3c", machine.r32(block + 0x3C), _u32(arg_edx))
         require("slot at +0x34 stays zero", machine.r32(block + 0x34), 0)
+        slot34, slot3c = 0, _u32(arg_edx)
     else:
         require("next link zero at +0x3c", machine.r32(block + 0x3C), 0)
         require("callback argument at +0x34", machine.r32(block + 0x34), _u32(arg_edx))
+        slot34, slot3c = _u32(arg_edx), 0
     require("checker at +0x30", machine.r32(block + 0x30), CHECKER)
+
+    want = bytearray(0x48)                        # zero background, then the named fields
+    struct.pack_into("<I", want, 0x00, _u32(kind_want))
+    struct.pack_into("<I", want, 0x08, _u32(flags_want))
+    struct.pack_into("<I", want, 0x20, _u32(handler))
+    struct.pack_into("<I", want, 0x30, CHECKER)
+    struct.pack_into("<I", want, 0x34, _u32(slot34))
+    struct.pack_into("<I", want, 0x3C, _u32(slot3c))
+    struct.pack_into("<I", want, 0x40, _u32(arg_ecx))
+    struct.pack_into("<I", want, 0x44, _u32(start))
+    got = bytes(machine.read(block, 0x48))
+    if got != bytes(want):
+        bad = [o for o in range(0, 0x48, 4) if got[o:o + 4] != bytes(want)[o:o + 4]]
+        raise CaseFailure(f"record differs at {[hex(o) for o in bad]}: "
+                          f"got {got.hex()} want {bytes(want).hex()}")
+
+    if claim is None:                             # earlier records must still read the same
+        for prev, prev_want in rig.history:
+            if bytes(machine.read(prev, 0x48)) != prev_want:
+                raise CaseFailure(f"the record at {prev:#x} changed after the next constructor")
+        rig.history.append((block, bytes(want)))
 
     want_links = [] if claim == "list_link_missing" else [block]    # bug: never linked
     require("list link", rig.links, want_links)
