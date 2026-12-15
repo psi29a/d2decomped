@@ -348,7 +348,7 @@ class Rig:
             m.w32(pointer + OFF_HAS_INV, _u32(rec["has_inv"]))
             m.w32(pointer + OFF_HAS_EXP, _u32(rec["has_exp"]))
             m.w32(pointer + OFF_NEXT, 0)
-        for left, right in zip(cfg["order"], cfg["order"][1:]):
+        for left, right in zip(cfg["order"], cfg["order"][1:], strict=False):
             m.w32(records[left]["pointer"] + OFF_NEXT, records[right]["pointer"])
         player = m.alloc(PLAYER_SIZE)
         m.w32(player + PLAYER_CHAR, _u32(cfg["player"]["char"]))
