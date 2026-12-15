@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Verify game.exe 1.14d's reach check, FUN_00548ef0.
 
-Run: cd tools/emu; .venv/bin/python -u unit_reach_check.py --exe ../../../deps/bin/game.exe --mutation-check
+Run: cd tools/emu; .venv/bin/python -u unit_reach_check.py --exe /path/to/game.exe --mutation-check
 
 # gaps-runs: 00548ef0
 
@@ -23,9 +23,9 @@ dwords at +0xc and +0x10, with no null test, while the remaining types take it
 from `FUN_006488c0` and `FUN_00648900` (names.tsv's `path_get_x` and
 `path_get_y`) on that record, or 0 and 0 with no record.
 collision.md:1182 describes the same split in `FUN_00649400`. The answer is 1
-when the x distance passes the range, else 1 when the y distance does, else 0,
-both comparisons signed against the range after a JNS/NEG pair. ECX keeps the
-x distance when the x check fails and the y word otherwise. Re-check with
+when either signed distance is greater than the range in EBX, else 0, both
+comparisons signed after a JNS/NEG pair. ECX keeps the x distance only when x is
+signed-greater than the range; otherwise it holds the zero-extended y argument. Re-check with
 `"$GHIDRA_INSTALL_DIR/support/analyzeHeadless" ... -postScript Disasm 0x548ef0 0x548f7a`.
 """
 import argparse
