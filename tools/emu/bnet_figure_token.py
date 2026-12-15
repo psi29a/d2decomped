@@ -203,8 +203,8 @@ def d2_text(prod, realm, name, look, cls_byte, tint, level, cflags, last, three)
 def parse_case(prod=D2XP, flags=0, user=b"user*char", realm=b"us", name=b"hero",
                look=bytes((1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11)), cls_byte=1,
                tint=bytes((0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88, 0x99,
-                           0xAA, 0xBB)), level=7, cflags=word_bytes(0x0C),
-               last=word_bytes(0x1234), three=b"\x01\x02\x03"):
+                           0xAA, 0xBB)), level=7, cflags=bytes((0x0C, 0x00)),
+               last=bytes((0x34, 0x24)), three=b"\x01\x02\x03"):
     text = d2_text(prod, realm, name, look, cls_byte, tint, level, cflags, last, three)
     return (text, flags, user)
 
@@ -449,7 +449,7 @@ def check(machine, cases, claim=None):
     for number, case in enumerate(cases):
         got = run_case(machine, case)
         want = model(case[0], case[1], initial_record(case[2]), claim)
-        for key, value, expected in zip(("token", "record", "guard"), got, want):
+        for key, value, expected in zip(("token", "record", "guard"), got, want, strict=True):
             if value != expected:
                 return (f"case {number} FUN_{FUNC:08x} text={case[0]!r} "
                         f"flags=0x{case[1]:x}: {describe(key, value, expected)}")
