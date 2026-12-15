@@ -7,7 +7,7 @@ at `00515de2`. storm-file.md:268 already records the first caller as three words
 carries the second as `sample_open_stream`. This section is the reading of the callee
 they share: it opens a WAVE file's data chunk as an audio stream record.
 
-## The disassembly (0x41b280..0x41b64f)
+## The disassembly (0x41b280..0x41b641)
 
 | Address | Instruction | Role |
 |---------|-------------|------|
