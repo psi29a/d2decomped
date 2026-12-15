@@ -5,8 +5,8 @@ Run: cd tools/emu; .venv/bin/python -u unit_table_dispatch.py --exe ../../../dep
 
 # gaps-runs: 00463cc0
 
-collision.md:3734 describes the sweep and its callers, units.md:215 gives the
-hash table layout (table B at 0x7a5270, six types of 0x80 chain heads, a chain
+collision.md's `FUN_00463cc0` entry (lines 3773-3787) describes the sweep
+and its callers, units.md:215 gives the hash table layout (table B at 0x7a5270, six types of 0x80 chain heads, a chain
 through +0xe4, the type at +0 and the id at +0xc) and unit_client.py covers the
 walkers around it. Read from the disassembly (0x463cc0..0x463d6f, 45
 instructions) and from the three callees, FUN_00480810, FUN_0046d780 and
@@ -91,7 +91,7 @@ LINE = 0x5A
 OTHER_LINE = 0x5B
 FILE = 0x6CC837
 OTHER_FILE = 0x6DD070
-CALLER = 0x1B1B1B1B
+CALLER = 0x463D5A                                  # the return address of the CALL to FUN_00408090 at 0x463d55
 OTHER_CALLER = 0x2C2C2C2C
 EXIT_CODE = 0xFFFFFFFF
 MONSTER = 1
@@ -128,21 +128,23 @@ class Node:
 
     def write(self, machine):
         machine.mu.mem_write(self.address, pattern(NODE_SIZE))
-        machine.w32(self.address + NODE_TYPE, self.kind)
-        machine.w32(self.address + NODE_CLASS, self.alt_kind)
-        machine.w32(self.address + NODE_ID, self.guid)
-        machine.w32(self.address + NODE_ALT_ID, self.alt_guid)
-        machine.w32(self.address + NODE_NEXT, self.next.address if self.next else 0)
+        unit = machine.view("unit", self.address)
+        unit.type = self.kind
+        unit.id = self.guid
+        unit.player_next = self.next.address if self.next else 0
+        machine.w32(self.address + NODE_CLASS, self.alt_kind)        # decoy for a wrong-offset read
+        machine.w32(self.address + NODE_ALT_ID, self.alt_guid)       # decoy for a wrong-offset read
         machine.w32(self.address + NODE_ALT_NEXT, self.alt_next.address if self.alt_next else 0)
 
 
 class Case:
     """One sweep: the head array, the client table chains and the spare nodes."""
 
-    def __init__(self, machine, chains=None, heads=()):
+    def __init__(self, machine, chains=None, heads=(), pending=None):
         chains = dict(chains or {})
         self.nodes = []
         self.chains = {}
+        self.pending = None
         self.spares = []
         for order, (index, spec) in enumerate(sorted(chains.items())):
             group = [Node(kind, guid, index) for kind, guid in spec]
@@ -154,6 +156,11 @@ class Case:
             self.spares.append(spare)
             self.nodes.append(spare)
             group[0].alt_next = spare
+        if pending is not None:
+            kind, guid = pending
+            node = Node(kind, guid, 0xFF)
+            self.nodes.append(node)
+            self.pending = (bucket(kind, guid), node)
         self.array = machine.alloc(BUCKETS * 4)
         self.slots = [None] * BUCKETS
         for slot, head in heads:
@@ -194,6 +201,10 @@ class Case:
             index = (kind << 7) | (guid & 0x7F)
         table = TABLE_A if claim == "table_base_wrong" else TABLE_B
         group = self.chains.get((table, index), [])
+        if table == TABLE_B and self.pending is not None and self.pending[0] == index:
+            if claim == "unit_check_after_lookup":
+                return None                   # lookup ran before the check hook filled the bucket
+            group = [self.pending[1]]
         if claim == "lookup_first_node":
             return group[0] if group else None
         for candidate in group:
@@ -227,6 +238,7 @@ def simulate(case, claim=None):
                     line = OTHER_LINE if claim == "fatal_line_wrong" else LINE
                     file_string = OTHER_FILE if claim == "fatal_file_wrong" else FILE
                     caller = OTHER_CALLER if claim == "fatal_caller_wrong" else CALLER
+                    events.append(("caller", caller))
                     if claim != "fatal_report_dropped":
                         events.append(("report", file_string, caller, line))
                     code = 0 if claim == "fatal_exit_code_wrong" else EXIT_CODE
@@ -240,11 +252,9 @@ def simulate(case, claim=None):
                 if target_node.kind in (MONSTER, OBJECT):
                     if name == "think" and claim != "think_dropped" or name == "object" and claim != "object_dropped":
                         dispatch.append((name, target_node.address))
-            if check is not None and claim != "unit_check_after_lookup":
+            if check is not None:
                 events.append(check)
             events += dispatch
-            if check is not None and claim == "unit_check_after_lookup":
-                events.append(check)
             node = node.alt_next if claim == "next_link_offset_wrong" else node.next
     return events, None
 
@@ -275,6 +285,9 @@ class World:
 
     def on_check(self, machine):
         self.events.append(("check", machine.mu.reg_read(UC_X86_REG_ECX)))
+        if self.case.pending is not None:
+            index, node = self.case.pending
+            machine.w32(TABLE_B + 4 * index, node.address)
         return 0
 
     def on_monster(self, machine):
@@ -286,8 +299,9 @@ class World:
         return 0
 
     def on_caller(self, machine):
-        self.events.append(("caller", machine.arg(0)))
-        return CALLER
+        ret = machine.r32(machine.mu.reg_read(UC_X86_REG_ESP))
+        self.events.append(("caller", ret))
+        return ret
 
     def on_report(self, machine):
         self.events.append(("report", machine.arg(0), machine.arg(1), machine.arg(2)))
@@ -316,7 +330,6 @@ def verify(machine, world, case, claim=None):
     except CaseFailure:
         raise
     mu = machine.mu
-    world.events = [event for event in world.events if event[0] != "caller"]
     if stopped != ("halt" if want_code is not None else "ret"):
         diffs.append(f"the run stopped {stopped}, the model wants "
                      f"{'halt' if want_code is not None else 'ret'}")
@@ -371,6 +384,7 @@ def fixed_cases(machine):
              heads=[(9, bucket(MONSTER, 5)), (10, bucket(OBJECT, 6)), (11, bucket(3, 7))]),
         Case(machine, chains={bucket(MONSTER, 0x55): [(MONSTER, 0x55)]},
              heads=[(12, bucket(MONSTER, 0x55))]),                 # an id over the low mask
+        Case(machine, heads=[(13, (MONSTER, 5))], pending=(MONSTER, 5)),  # the check hook fills the empty bucket: lookup after check finds it
     ]
 
 
