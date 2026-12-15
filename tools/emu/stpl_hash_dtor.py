@@ -329,7 +329,7 @@ def verify(machine, world, case, claim=None):
         diffs.append(f"FS:[0] left at {left_fs:#x}, the model wants {want_fs:#x}")
     for name, register in zip(REGISTERS, (UC_X86_REG_EAX, UC_X86_REG_EBX, UC_X86_REG_ECX,
                                           UC_X86_REG_EDX, UC_X86_REG_ESI, UC_X86_REG_EDI,
-                                          UC_X86_REG_EBP)):
+                                          UC_X86_REG_EBP), strict=True):
         if mu.reg_read(register) != want_regs[name]:
             diffs.append(f"{name.upper()} left at {mu.reg_read(register):#x}, "
                          f"the model wants {want_regs[name]:#x}")
@@ -396,7 +396,7 @@ def main():
         try:
             verify(machine, world, case)
         except (CaseFailure, RuntimeError) as exc:
-            raise SystemExit(f"case {index} failed: {describe_case(case)}: {exc}")
+            raise SystemExit(f"case {index} failed: {describe_case(case)}: {exc}") from None
         if args.count <= 16:
             print(f"case {index} ok")
     print(f"ok: {len(cases)} cases for FUN_{FUNC:08x} {NAME}")
