@@ -265,8 +265,9 @@ at `0x7b9548` sits between the third and the fourth slot and the function
 leaves it alone.
 
 The oracle is `tools/emu/view_ramp_tables_init.py`; it hooks the copy and the
-four builders, so it claims the calls the function makes rather than the tables
-they build, and the internal-error trio, so a guard case ends where game.exe
+builders `view_ramp_dwords`, `view_ramp_bytes` and `block_ptr_grid_build` (the
+caller invokes them five times), so it claims the calls the function makes
+rather than the tables they build, and the internal-error trio, so a guard case ends where game.exe
 ends it:
 
 ```sh
