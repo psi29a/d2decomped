@@ -40,18 +40,20 @@ their pops at 0x4cb2b2. The walk then has nothing to do and returns 0.
 
 `FUN_00481890` turns a sound index into the first row of its group, so the
 comparison asks whether the node's sound belongs to the same group as the unit's
-current sound set. A unit with no sound set compares against zero, which matches
-a node whose index is out of the table's range: `sound_group_first_row` reads
-absolute address 0x60 for those, per names.tsv row 00481890.
+current sound set. The oracle's scripted hook supplies zero for an invalid sound
+index; the real helper's invalid-index path reads absolute address 0x60, and
+`sound_group_first_row` expects a nonzero sentinel there, so that read does not
+establish a zero result or a matching group.
 
 ## What the oracle pins
 
 The oracle compares the call sequence with each call's ECX, EDX and stack words,
-six registers, ESP at the `RET 8` and the value the call returns, over 32 cases:
-10 fixed cases plus 22 random ones with their own chain length, row values,
-voices, mode and sound set.
+six registers, ESP at the `RET 8` and the value the call returns, over 32 cases at the default `--count` (run 2026-12-15: `tools/emu/unit_neutral_sound_fade.py --exe /path/to/game.exe --mutation-check` reports `ok: 32 cases`);
+10 fixed cases leave the rest up to `--count` random with their own chain length,
+row values, voices, mode and sound set.
 
-Twenty-eight planted model defects, each caught by the fixed cases alone: the
+The `--mutation-check` run prints one `caught` line per planted model defect, each
+caught by the fixed cases alone: the
 node list read at `+0x74`, the sound-set call dropped or aimed at a node's
 handle, the set's group word read at `+0x64` or kept when the unit has no set,
 the resolve and the row call each dropped or aimed at the wrong word, the group
