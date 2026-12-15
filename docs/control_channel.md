@@ -90,7 +90,7 @@ name order. A new sub-verb goes in its area's file where its name sorts.
 | `debug presets`            | `<i>\t<object id>\t<x>\t<y>\t<hidden>\t<name>` per object / NPC the level placed, `ok` | Hidden (quest-gated) ones too; `i` for `cmd interact`. |
 | `debug itemat <id>`        | `ok <x> <y>` / `err ...` | Carried item `id`'s box middle on screen, the inventory panel open (a click there picks it). |
 | `debug goto <level> [<player>]` | `ok <x> <y>` / `err no such level` / `err no such player` | Arrive on Levels.txt id `level` at a free cell by its middle (quest tests); with a name, that player (a LAN host's joiner goes alone). |
-| `debug warps`               | `<i>\t<x>\t<y>\t<to>` per warp, `ok` | The level's warps (cave mouths, stairs): cell and the Levels.txt Id they lead to. |
+| `debug warps`               | `<i>\t<x>\t<y>\t<to>\t<unit_x>\t<unit_y>` per warp, `ok` | The level's warps (cave mouths, stairs): cell, the Levels.txt Id they lead to, and the tile unit's spot a click walks to. |
 | `debug objects`             | `<i>\t<x>\t<y>\t<shrine\|chest>\t<row\|trap>\t<locked\|->\t<mode>` per object, `ok` | The level's shrines (Shrines.txt row) and chests (trap type 0..8, locked), and their mode now. |
 | `debug portals`             | `<which>\t<level>\t<x>\t<y>` per open portal, `ok` | The player's portals: 0 where it was cast, 1 its twin in camp (cells). |
 | `debug net`                 | `host <x> <y> local <x> <y> apart <d> units <n> trade <state> self <id>`, then `player\t<id>\t<name>\t<x>\t<y>` per other player, `ok` | A joined game: where the host has the player and where d2d does (act subtiles), how far apart, how many host units d2d knows, the trade's state; the other players (cells). |

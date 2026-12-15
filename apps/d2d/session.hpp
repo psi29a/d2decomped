@@ -350,6 +350,7 @@ struct ClientSession {
     const Level* warp_taken_level = nullptr;
     int warp_taken = -1;
     auto warp_under_cursor(int hover_x, int hover_y, float view_x, float view_y) const -> WarpLabel;
+    auto warp_label_of(int warp_index, float view_x, float view_y) const -> WarpLabel;
     auto event_text(const NetGame::Event& event) const -> std::string;
     auto party_text(int sub, const std::string& who) const -> std::string;
     auto draw_chat(std::vector<std::uint8_t>& framebuffer, bool left_open, bool right_open) const -> void;
@@ -418,7 +419,7 @@ struct ClientSession {
     // The pad's walk and its buttons for the hero at `unit` (`field`: no
     // panel or menu is up), the commands out through `out`.
     void pad_walk(PadPlayer& player_pad, const UnitState& unit, bool dead, bool field, const Send& out);
-    struct PadPick { enum Kind { kNone, kMonster, kItem, kThing } kind = kNone; int id = -1; float x = 0, y = 0; };
+    struct PadPick { enum Kind { kNone, kMonster, kItem, kThing, kWarp } kind = kNone; int id = -1; float x = 0, y = 0; };
     PadPick contextual_pick;
     [[nodiscard]] PadPick pad_pick(const PadPlayer& player_pad, const UnitState& unit, bool uses, const pad::Aim& aim = {}, bool monsters = true) const;
     // The pad's reach for `skill`: a ranged one's (it fires a missile, srvmissile, or its Skills.txt

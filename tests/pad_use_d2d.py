@@ -821,4 +821,15 @@ if skill_buttons:
     finally:
         cmd("pad 0 righttrigger up"); frames(5)
 
-print("ok: pad Attack/Use takes portals and waypoints" + ("; wheel inventory and both tomes work" if skill_buttons else ""))
+# A cave mouth: Interact (the right stick's click) facing one takes it, as a click on it does.
+until("the player can act in the Cold Plains", lambda: level() == 3 and state()["pad_field"] == "1" and state()["pmode"] == "-")
+cave = next(row for line in cmd("debug warps").splitlines() if len(row := line.split("\t")) == 6)
+cave_to, unit_x, unit_y = int(cave[3]), float(cave[4]), float(cave[5])
+start = next((unit_x + dx * 2.5, unit_y + dy * 2.5) for dx, dy in ((1, 0), (0, 1), (-1, 0), (0, -1), (1, 1), (-1, -1), (1, -1), (-1, 1))
+             if cmd(f"debug blocked {unit_x + dx * 2.5} {unit_y + dy * 2.5}").split()[1] == "0")
+cmd(f"debug warp {start[0]} {start[1]}"); frames(5)
+face(unit_x, unit_y)
+press("rightstick")
+until(f"Interact takes the warp to level {cave_to}", lambda: level() == cave_to)
+
+print("ok: pad Attack/Use takes portals, waypoints and cave mouths" + ("; wheel inventory and both tomes work" if skill_buttons else ""))

@@ -465,7 +465,10 @@ auto ClientSession::draw_view(std::vector<std::uint8_t>& framebuffer, std::vecto
                 npc_ids.push_back(host_npc ? host_npc->id : 0);
             }
         // The cursor's warp: its name (render_ingame), and its record lit while the cursor stays on it (world_view).
-        auto warp_label = warp_under_cursor(hover_x, hover_y, cam_x, cam_y);
+        WarpLabel warp_label;
+        if (pad_target) {
+            if (const PadPick pick = pad_action_pick(); pick.kind == PadPick::kWarp) warp_label = warp_label_of(pick.id, cam_x, cam_y);
+        } else warp_label = warp_under_cursor(hover_x, hover_y, cam_x, cam_y);
         const auto* taken = warp_label.warp >= 0 && warp_taken_level == view.level && warp_label.warp == warp_taken ? &view.level->warps[std::size_t(warp_label.warp)] : nullptr;
         warp_label.kept = taken != nullptr;
         g_drawn.warp_glow = taken && taken->lit ? WarpGlow{ view.level, taken->room, taken->lvl_warp } : WarpGlow{};

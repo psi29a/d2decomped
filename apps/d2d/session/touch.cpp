@@ -71,7 +71,7 @@ touch::PotionSummary potion_summary(const Items& items) {
 
 /** True when the contextual interact chrome should accept touches and block field taps. */
 bool touch_interact_visible(const ClientSession::PadPick& pick) {
-    return pick.kind == ClientSession::PadPick::kItem || pick.kind == ClientSession::PadPick::kThing;
+    return pick.kind == ClientSession::PadPick::kItem || pick.kind == ClientSession::PadPick::kThing || pick.kind == ClientSession::PadPick::kWarp;
 }
 
 
@@ -223,6 +223,7 @@ void ClientSession::cast_resolved(PadPlayer& player_pad, const touch::Target& ta
         if (pick.kind == PadPick::kItem) {
             if (!open_loot_chooser(player_pad, view.player, true)) send(cmd::Pickup{ pick.id });
         } else if (pick.kind == PadPick::kThing) send(cmd::Interact{ pick.id });
+        else if (pick.kind == PadPick::kWarp) send(cmd::Move{ pick.x, pick.y, true });
         return;
     }
     if (!scene || !skill_known(character.name, target.skill)) return;
@@ -882,7 +883,8 @@ bool ClientSession::touch_event(std::int64_t finger, touch::Phase phase, float x
         if (phase == touch::Phase::Down && touch_interact_visible(touch_interact_pick) && chrome.interact.contains(x, y)) {
             if (touch_interact_pick.kind == PadPick::kItem) {
                 touch_get_hold.begin(finger, wall_ms); touch_get_inside = true;
-            } else send(cmd::Interact{ touch_interact_pick.id });
+            } else if (touch_interact_pick.kind == PadPick::kWarp) send(cmd::Move{ touch_interact_pick.x, touch_interact_pick.y, true });
+            else send(cmd::Interact{ touch_interact_pick.id });
             return true;
         }
         if (phase == touch::Phase::Down && !touch::chrome_hit(x, y, touch_interact_visible(touch_interact_pick), true, touch_input.belt_expanded)) {
