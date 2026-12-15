@@ -2039,12 +2039,21 @@ auto Fight::aura_pulse(std::uint32_t now_ms) -> void {
                     else enemy_pulse(*merc_skill, actor->merc_levels[k], merc_env, actor->merc->unit.x, actor->merc->unit.y, {}, merc_foe_id(), now_ms);   // its Holy Freeze
                 }
         }
-        const auto* skill = game_data->skills.get(actor->aura);
-        if (!skill || !skill->aura || now_ms < actor->aura_next || dead()) return;
-        const int lvl = skill_level ? skill_level(actor->aura) : 1;
-        if (lvl < 1) return;
+        if (const auto* skill = game_data->skills.get(actor->aura); skill && skill->aura && now_ms >= actor->aura_next && !dead())
+            if (const int lvl = skill_level ? skill_level(actor->aura) : 1; lvl >= 1) {
+                actor->aura_next = aura_due(*skill, lvl, now_ms);
+                player_aura_pulse(*skill, lvl, now_ms);
+            }
+        // The gear's (unit event 9, FUN_0056fe40), each on its own clock.
+        gear_auras_worn(now_ms);
+        for (std::size_t k = 0; k < actor->gear_auras.size(); ++k)
+            if (now_ms >= actor->gear_auras[k].next) gear_aura_pulse(k, now_ms);
+    }
+
+// The player's aura's do function at `lvl`: its own (aura_pulse) or its gear's (gear_aura_pulse).
+auto Fight::player_aura_pulse(const d2d::rules::Skill& skill_row, int lvl, std::uint32_t now_ms) -> void {
+        const auto* skill = &skill_row;
         const auto env = calc_env();
-        actor->aura_next = aura_due(*skill, lvl, now_ms);
         if (skill->srvdofunc == ServerDoFunction::kFriendlyAura) {
             prayer_pulse(*skill, lvl, env, actor->player.x, actor->player.y, true);
             return;
@@ -2175,13 +2184,21 @@ auto Fight::filter_line(std::uint32_t filter, float from_x, float from_y, float 
         return !d2d::rules::sight_blocked(sub(from_x), sub(from_y), 0, sub(to_x), sub(to_y), 0, wall);
     }
 
+// The player's aura or one of its gear's (the merc's gear's from the merc).
 auto Fight::in_aura(const Monster& monster) -> bool {
-        const auto* skill = game_data->skills.get(actor->aura);
-        if (!skill || !skill->aura) return false;
-        const int radius = d2d::rules::eval_calc(game_data->skills, skill->aurarange, calc_env(), skill->id, skill_level ? skill_level(actor->aura) : 1);
-        return radius > 0
-            && d2d::rules::area_reach(monster.unit.x.subtile() - actor->player.x.subtile(), monster.unit.y.subtile() - actor->player.y.subtile(), radius)
-            && aura_takes(*skill, monster, actor->player.x, actor->player.y, monster.align == 2);
+        const auto over = [&](const d2d::rules::Skill& skill, int lvl, const d2d::rules::CalcEnv& env, const auto& holder) {
+            const int radius = d2d::rules::eval_calc(game_data->skills, skill.aurarange, env, skill.id, lvl);
+            return radius > 0 && d2d::rules::area_reach(monster.unit.x.subtile() - holder.x.subtile(), monster.unit.y.subtile() - holder.y.subtile(), radius)
+                && aura_takes(skill, monster, holder.x, holder.y, monster.align == 2);
+        };
+        const auto env = calc_env();
+        if (const auto* skill = game_data->skills.get(actor->aura); skill && skill->aura && over(*skill, skill_level ? skill_level(actor->aura) : 1, env, actor->player)) return true;
+        return std::ranges::any_of(actor->gear_auras, [&](const Hero::GearAura& worn) {
+            const auto* skill = worn.next != Hero::GearAura::kDropped ? game_data->skills.get(worn.skill) : nullptr;
+            if (!skill) return false;
+            if (!worn.merc) return over(*skill, worn.level, env, actor->player);
+            return actor->merc && over(*skill, worn.level, merc_calc_env(), actor->merc->unit);
+        });
     }
 
 // Monster i as the player's blows see it: an enemy aura's aurastats

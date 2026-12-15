@@ -2930,6 +2930,45 @@ Cited from the decompile (no oracle run); re-check with
   states a pulse puts (FUN_005cf010 lasts it to the next pulse + 1). Every
   1.14d aura's perdelay is 50; the Druid spirits' auras and the masteries
   have none, so 5. d2d: `rules::aura_next_frame`, `Fight::aura_due`.
+- **The gear's auras** (item_aura, stat 151; traced 2026-12-15). The
+  unit's stat callback FUN_0055b800 (ItemMode.cpp; ECX game, EDX unit,
+  stack item, key = stat << 16 | layer, old, new) has case 0x97: a new
+  value above 0 calls FUN_005bf510(unit, the item's unit id (+0xc), the
+  layer = the skill, the new value); 0 calls FUN_005bf5d0(unit, item id,
+  skill). FUN_005bf510 (FUN_0055b800 is its only caller) takes a row with the aura flag
+  (+4 & 0x20, mask 0x6ce27c) and an aurastate (+0x80) under the States
+  count: it drops the unit's event 9 keyed by that item id
+  (FUN_00540e60(9, id)), arms a new one at FUN_0056cd50's frame for that
+  level (`FUN_005417d0(9, frame, id, skill)`, 0x5bf59c) and, when the row
+  has **`immediate`** (+5 & 0x80, mask 0x6ce284: Skills.txt flag bit 15,
+  the loader FUN_00613f80's column entry at 0x6154dc, type 0x1a), casts at
+  once (`d2d_ai_castable(skill, value, 1, 1, 0)`, 0x5bf5bc). In 1.14d
+  Might, Concentration, Defiance, Fanaticism and Vigor have it; Holy Fire,
+  Holy Freeze, Holy Shock, Sanctuary, Conviction, Meditation, Thorns,
+  Cleansing and Redemption don't. FUN_005bf5d0 clears the aurastate
+  (FUN_00639db0(unit, state, 0)), unlinks and frees its list, and drops
+  the event. Event 9 is slot 9 of both event tables (player 0x6e1810 + 0x24,
+  monster 0x6e2490 + 0x24: FUN_0056fe40 in each), so a merc's gear works
+  the same. FUN_0056fe40 (ECX game, EDX unit, stack item id, skill): with
+  the aurastate in range and the unit not dead (FUN_005541b0: a player in
+  mode 0 or 0x11, a monster in 0 or 0xc), the level is FUN_00625480(unit,
+  0x97, skill), every item's value at that layer summed; above 0 it casts
+  (`d2d_ai_castable(skill, level, 1, 1, 0)`, the aura's do function as
+  the player's own aura's) and re-arms (FUN_0056ce70, called from here
+  alone, with a = the item id); otherwise, or when dead, it drops the event
+  (FUN_00540e60(9, id)) and the aura stays off until the stat changes again.
+  The 1.14d items with it: Azurewrath (Sanctuary) and 17 spawnable
+  runewords (Bramble, Doom, Dragon, Dream, Edge, Exile, Faith, Beast,
+  Hand of Justice, Harmony, Ice, Infinity, Insight, Last Wish, Lawbringer,
+  Phoenix, Pride); Plague's Cleansing is on a row not enabled. d2d:
+  `rules::item_auras` (the summed level a skill), `Fight::gear_auras_worn`
+  (Hero::gear_auras, the player's and the merc's, armed on a new skill or
+  level, cast at once with `immediate`), `Fight::gear_aura_pulse`
+  (dropped while its holder is dead, armed again when it lives), and
+  `Fight::auras_of` (their effects as the holder's own aura's;
+  `gear_aura_states` their look); test_gear_auras. Not ported: game.exe
+  keys each event by its item, so two items with one aura pulse twice (at
+  the summed level), and a merc's Redemption (Phoenix) has no corpse walk.
 - **An enemy aura's mana** (FUN_005cf3a0, do 66; FUN_005d0e90, do 82, the
   same): the cost is FUN_00644b10 (Sanctuary's: mana 1, manashift 8, one
   point; every other do 65 / 66 / 81 / 82 aura costs 0). The party's list

@@ -266,6 +266,15 @@ struct Fight {
         std::vector<Pet> pets;
         std::uint32_t aura_next = 0;           // its next pulse
         std::uint32_t merc_aura_next = 0;      // the merc's aura's next pulse
+        // The gear's auras (item_aura, stat 151): the player's (`merc` false) and the merc's, each pulsing
+        // on its own clock (unit event 9), kept in step with what's worn (Fight::gear_auras_worn).
+        struct GearAura {
+            static constexpr std::uint32_t kDropped = 0xffffffff;   // its event dropped (its holder dead): no pulse, no effect
+            int skill = 0, level = 0;
+            bool merc = false;
+            std::uint32_t next = 0;
+        };
+        std::vector<GearAura> gear_auras;
         // The skill the player attacks with (Skills.txt id; 0 Attack), the one
         // this swing uses (Attack when it's not built or can't be paid for),
         // and the strikes still to come (Dragon Talon's kicks, Zeal's hits).
@@ -842,11 +851,15 @@ struct Fight {
     // The friendly auras (do 65) covering (x, y) cells: the player's, the
     // merc's and a totem's, each while (x, y) is within its aurarangecalc
     // subtiles of its holder, at the holder's level and calc env.
-    struct AuraOn { const d2d::rules::Skill* skill = nullptr; int level = 0; d2d::rules::CalcEnv env; };
+    // `by_hero`: the hero itself holds it (its own aura or its gear's), so its passivestats are its too.
+    struct AuraOn { const d2d::rules::Skill* skill = nullptr; int level = 0; d2d::rules::CalcEnv env; bool by_hero = false; };
     [[nodiscard]] std::vector<AuraOn> friendly_auras(float x, float y, const Monster* taker = nullptr) const;
     // The aura states on a unit at (x, y) whose own aura is `own_aura` (0 none), by
     // States.txt name, for its look: its own aura's, then the friendly auras it stands in.
     [[nodiscard]] std::vector<std::string_view> aura_states_on(float x, float y, int own_aura, const Monster* taker = nullptr) const;
+    // The aurastates of `hero`'s gear's enemy auras (do 66 / 81) on their holder (the merc's with `merc`):
+    // FUN_005cf3a0 / FUN_005d0920 put each on its caster as they pulse; a friendly one's is auras_of's.
+    [[nodiscard]] std::vector<std::string_view> gear_aura_states(const Hero& hero, bool merc) const;
     // The same names from a list of auras (auras_of's, several heroes' joined).
     [[nodiscard]] std::vector<std::string_view> aura_states_of(int own_aura, const std::vector<AuraOn>& auras) const;
     // Whether an aura's filter takes the unit asked about, from its holder's spot (from_x, from_y).
@@ -1012,6 +1025,14 @@ struct Fight {
     static constexpr std::array<int, 16> kNoUnitHit{ 1, 2, 3, 4, 9, 13, 14, 20, 22, 26, 29, 36, 47, 48, 51, 56 };
     // The aura's pulse, every perdelay ticks while it's on.
     void aura_pulse(std::uint32_t now_ms);
+    // One pulse of an aura the player holds (its own or its gear's) at level `lvl`.
+    void player_aura_pulse(const d2d::rules::Skill& skill, int lvl, std::uint32_t now_ms);
+    // Hero::gear_auras after the gear (stat 151): a new aura or a new level arms its
+    // clock, and casts at once when the skill is `immediate`; one no longer worn goes.
+    void gear_auras_worn(std::uint32_t now_ms);
+    // Hero::gear_auras[index]'s pulse (unit event 9) and its cast.
+    void gear_aura_pulse(std::size_t index, std::uint32_t now_ms);
+    void gear_aura_cast(const d2d::rules::Skill& skill, int lvl, bool merc, std::uint32_t now_ms);
     // When an aura pulsing now (at level `lvl`) pulses next, ms (FUN_0056cda0).
     [[nodiscard]] std::uint32_t aura_due(const d2d::rules::Skill& skill, int lvl, std::uint32_t now_ms) {
         return std::uint32_t(d2d::rules::aura_next_frame(int(now_ms / 40), calc(skill, skill.perdelay_calc, lvl))) * 40;
