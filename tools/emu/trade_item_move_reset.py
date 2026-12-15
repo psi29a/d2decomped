@@ -408,7 +408,7 @@ def model(cfg, claim=None):
             if claim == "to_cursor_flags_wrong":
                 words = (0, FLAG_0X20, OVERRIDE, ALLOW_OCCUPIED)
             if claim == "to_cursor_order_swapped":
-                words = (words[1], words[0], words[2], words[3])
+                words = (words[0], words[1], words[3], words[2])
             game = player if claim == "to_cursor_game_wrong" else cfg["game"]
             events.append(("to_cursor", game, owner, ident, cell) + words)
 
@@ -498,29 +498,34 @@ def verify(rig, cfg, machine, claim=None):
 
 
 FIXED = (
-    ("pair_busy", dict(pair_flag=1, pair_record=GAME + 0x400)),
-    ("pair_flag_clear", dict(pair_flag=0, pair_record=GAME + 0x400)),
-    ("pair_record_null", dict(pair_flag=3, pair_record=0)),
+    ("pair_busy", dict(pair_flag=1, pair_record=GAME + 0x400, partner=PARTNER, item_id=0)),
+    ("pair_flag_clear", dict(pair_flag=0, pair_record=GAME + 0x400, partner=PARTNER)),
+    ("pair_record_null", dict(pair_flag=3, pair_record=0, partner=PARTNER)),
     ("nobody_to_trade", dict(pair_flag=0, pair_record=0, partner=0)),
-    ("saved_copy_missing", dict(pair_flag=0, pair_record=0, found=0)),
-    ("saved_copy_moved", dict(pair_flag=0, pair_record=0, found=1, to_cursor=1)),
-    ("cursor_move_refused", dict(pair_flag=0, pair_record=0, found=1, to_cursor=0)),
-    ("null_item", dict(pair_flag=0, pair_record=0, item=0, found=1)),
-    ("state_ready_both", dict(pair_flag=0, pair_record=0, state_a=STATE_READY,
-                              state_b=STATE_READY)),
-    ("state_ready_first", dict(pair_flag=0, pair_record=0, state_a=STATE_READY,
-                               state_b=STATE_OPEN)),
-    ("state_ready_second", dict(pair_flag=0, pair_record=0, state_a=STATE_OPEN,
-                                state_b=STATE_READY)),
-    ("state_open_both", dict(pair_flag=0, pair_record=0, state_a=STATE_OPEN,
-                             state_b=STATE_OPEN)),
-    ("state_five_both", dict(pair_flag=0, pair_record=0, state_a=5, state_b=5)),
-    ("zero_tick", dict(pair_flag=0, pair_record=0, tick=0)),
-    ("wrapping_tick", dict(pair_flag=0, pair_record=0, tick=0xFFFFFFFF)),
-    ("zero_saved_id", dict(pair_flag=0, pair_record=0, found=1, found_value=0)),
+    ("saved_copy_missing", dict(pair_flag=0, pair_record=0, partner=PARTNER, found=0)),
+    ("saved_copy_moved", dict(pair_flag=0, pair_record=0, partner=PARTNER, found=1,
+                              to_cursor=1)),
+    ("cursor_move_refused", dict(pair_flag=0, pair_record=0, partner=PARTNER, found=1,
+                                 to_cursor=0)),
+    ("null_item", dict(pair_flag=0, pair_record=0, partner=PARTNER, item=0, found=1)),
+    ("state_ready_both", dict(pair_flag=0, pair_record=0, partner=PARTNER,
+                              state_a=STATE_READY, state_b=STATE_READY)),
+    ("state_ready_first", dict(pair_flag=0, pair_record=0, partner=PARTNER,
+                               state_a=STATE_READY, state_b=STATE_OPEN)),
+    ("state_ready_second", dict(pair_flag=0, pair_record=0, partner=PARTNER,
+                                state_a=STATE_OPEN, state_b=STATE_READY)),
+    ("state_open_both", dict(pair_flag=0, pair_record=0, partner=PARTNER,
+                             state_a=STATE_OPEN, state_b=STATE_OPEN)),
+    ("state_five_both", dict(pair_flag=0, pair_record=0, partner=PARTNER,
+                             state_a=5, state_b=5)),
+    ("zero_tick", dict(pair_flag=0, pair_record=0, partner=PARTNER, tick=0)),
+    ("wrapping_tick", dict(pair_flag=0, pair_record=0, partner=PARTNER,
+                           tick=0xFFFFFFFF)),
+    ("zero_saved_id", dict(pair_flag=0, pair_record=0, partner=PARTNER, found=1,
+                           found_value=0)),
     ("partner_is_player", dict(pair_flag=0, pair_record=0, partner=PLAYER)),
-    ("long_deadlines", dict(pair_flag=0, pair_record=0, deadline_a=0xFFFFFFF0,
-                            deadline_b=1)),
+    ("long_deadlines", dict(pair_flag=0, pair_record=0, partner=PARTNER,
+                            deadline_a=0xFFFFFFF0, deadline_b=1)),
 )
 
 
@@ -592,12 +597,23 @@ def main():
             for index, (_label, overrides) in enumerate(FIXED):
                 cfg = build(machine, args.seed + 900000 + index, **overrides)
                 try:
+                    verify(rig, cfg, machine)
+                except CaseFailure:
+                    continue
+                cfg = build(machine, args.seed + 900000 + index, **overrides)
+                try:
                     verify(rig, cfg, machine, claim=claim)
                 except CaseFailure:
                     caught = True
                     break
             probe = 0
             while not caught and probe < 60:
+                cfg = build(machine, args.seed + 9000 + probe)
+                try:
+                    verify(rig, cfg, machine)
+                except CaseFailure:
+                    probe += 1
+                    continue
                 cfg = build(machine, args.seed + 9000 + probe)
                 try:
                     verify(rig, cfg, machine, claim=claim)
