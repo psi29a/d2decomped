@@ -22,9 +22,10 @@ Re-check with `python3 tools/ghidra/fn.py 005718c0`.
 | +0x10 | value | the stack dword |
 
 names.tsv row 0046bc70 (`countdown_unit_id_set`) reads unit `+0xc` as the unit id
-and gives 0xffffffff for a null pointer; the body here reads that word
-unconditionally, so a null unit reaches the list stores at unit `+0xec` with the
-pointer still null. Row 0053bee0 (`scmd_set_unit_stat`) uses 0x9e for the S->C
+and gives 0xffffffff for a null pointer; the body here guards the pointer the
+same way — when the unit is null it writes 0xffffffff into node `+8` at
+0x57191d..0x571922 — and the first access to the unit is the `[unit+0xec]` read
+at 0x571933, which faults on a null pointer before any list store is reached. Row 0053bee0 (`scmd_set_unit_stat`) uses 0x9e for the S->C
 stat byte and rejects a stat of 0xff or more, the same bound this function
 applies to the code byte.
 
