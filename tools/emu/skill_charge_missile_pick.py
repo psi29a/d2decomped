@@ -14,7 +14,7 @@ charge-up flag) from the image. Read from the disassembly
 `tools/emu/skill_charge_missile_pick.py` (`--mutation-check`), which hooks both
 callees, seeds the data table at 0x744304 and the Skills rows, then compares
 the call log, the answer, ESP and EIP with a model. Re-check with
-`"$GHIDRA_INSTALL_DIR/support/analyzeHeadless" ... -postScript Disasm 0x4f21b0 0x4f2260`.
+`"$GHIDRA_INSTALL_DIR/support/analyzeHeadless" ... -postScript Disasm 0x4f21b0 0x4f2260 /tmp/d.txt`.
 
 ECX the unit and EDX the Skills row index, a plain `RET`. The row is
 `[tables+0xb98] + index*0x23c` with the row count at `[tables+0xba0]`; a
@@ -192,8 +192,11 @@ def simulate(case, claim=None):
     events = []
     row = case.row_for(case.index)
     if row is None:
-        if claim in ("index_negative_ignored", "index_bound_off_by_one", "row_base_null_ignored"):
+        if case.index < 0 and claim == "index_negative_ignored":
             row = case.rows[0]
+        elif 0 <= case.index == case.row_count and claim == "index_bound_off_by_one" \
+                and case.index < len(case.rows):
+            row = case.rows[case.index]
         else:
             return events, -1
     if case.base == 0 and claim != "row_base_null_ignored":
@@ -316,7 +319,7 @@ def fixed_cases(machine):
         Case(machine, index=0, rows=[Row(0, aurastat=-1)] + [Row(i) for i in range(1, 5)]),
         Case(machine, index=0, rows=[Row(0, aurastat=32)] + [Row(i) for i in range(1, 5)]),
         Case(machine, unit=0),                                             # a null unit
-        Case(machine, row_count=1, rows=[Row(0)]),                         # a single row table
+        Case(machine, row_count=1, rows=[Row(0)], index=0),                # a single row table
         Case(machine, index=3, state_count=8, stat_count=8, charge_answer=4),
     ]
 
