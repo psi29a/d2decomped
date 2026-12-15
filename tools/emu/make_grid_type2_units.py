@@ -47,7 +47,7 @@ answer is 1.
     00552087  AND AL,0x3
     00552089  NEG AL                          ; CF = (low bits != 0)
     00552094  SBB EAX,EAX
-    00552096  AND EAX,0xfffffffc              ; 0 or 0xfffffff8
+    00552096  AND EAX,0xfffffffc              ; 0 or 0xfffffffc
     00552099  ADD EAX,0xb                     ; step 11 or 7
     005520ae  PUSH EDX                        ; row+0xd4
     005520af  PUSH EAX                        ; row+0xd0
@@ -593,10 +593,10 @@ class Rig:
         rect_image[8:12] = dword(rect_a)
         rect_image[12:16] = dword(rect_c)
         mu.mem_write(RECT, bytes(rect_image))
-        cell_image = bytearray(pattern(CELL_SIZE, seed))
-        cell_image[0:4] = dword(lo)
-        cell_image[4:8] = dword(hi)
-        mu.mem_write(CELL, bytes(cell_image))
+        mu.mem_write(CELL, pattern(CELL_SIZE, seed))
+        cell = machine.view("seed", CELL)
+        cell.low = lo
+        cell.high = hi
         row_image = bytearray(pattern(ROW_SIZE, seed))
         row_image[ROW_D0_OFF:ROW_D0_OFF + 4] = dword(row_d0)
         row_image[ROW_D4_OFF:ROW_D4_OFF + 4] = dword(row_d4)
@@ -715,8 +715,11 @@ def main():
     parser.add_argument("--count", type=int, default=300)
     parser.add_argument("--mutation-check", action="store_true")
     options = parser.parse_args()
-    exe = options.exe or Path(os.environ.get("D2D_GAME_EXE", ""))
-    if not exe or not Path(exe).is_file():
+    exe = options.exe
+    if exe is None:
+        env = os.environ.get("D2_GAME_EXE") or os.environ.get("D2D_GAME_EXE")
+        exe = Path(env) if env else Path(emu.data_path()) / "bin" / "game.exe"
+    if not exe.is_file():
         raise SystemExit("pass --exe /path/to/game.exe (1.14d)")
     digest = hashlib.sha256(Path(exe).read_bytes()).hexdigest()
     if digest != SHA256:
