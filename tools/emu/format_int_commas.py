@@ -28,7 +28,7 @@ The order the instructions show:
                                    ; one unit and drops one from the capacity word
     0052600f  CALL FUN_00687605     ; the magnitude through the decimal converter,
                                    ; as an unsigned dword (INT_MIN after negation is
-                                   ; 0x80000000, so "-2,147,483,648")
+                                   ; 0x80000000, so "--2,147,483,648")
     length n of that string; q = (n-1)//3 through the 0x55555556 reciprocal; total
                                    ; = n + q units for the digits; a zero answer exits
                                    ; to the fallback
@@ -168,7 +168,7 @@ def expected(case, mutation=None):
     if not signed_cap > 2:
         events.extend([("assert", ASSERT_LINE), ("report", REPORT_FILE, 0xCAFEBABE),
                        ("exit", -1)])
-    # gate: star fallback when the text plus its NUL slot does not fit; a signed
+    # gate: star fallback when the text plus its NUL slot does not fit; a negative
     # value gives up one more unit of budget than an unsigned one.
     width = s32(cap) - 1
     if negative and mutation not in ("sign_phase_dropped", "sign_cap_not_adjusted"):
