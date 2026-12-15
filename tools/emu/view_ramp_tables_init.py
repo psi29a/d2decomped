@@ -2,8 +2,7 @@
 # SPDX-License-Identifier: MIT
 """FUN_00475df0: the five view ramp tables are built once, behind five guards.
 
-    cd tools/emu && .venv/bin/python view_ramp_tables_init.py \
-        --exe ../../../deps/bin/game.exe --mutation-check
+    cd tools/emu && .venv/bin/python view_ramp_tables_init.py --mutation-check
 
 The reading (Ghidra `Disasm 0x475df0 0x475eb0`, 2026-12-15) is: five image
 dwords at 0x7b953c, 0x7b9540, 0x7b9544, 0x7b954c and 0x7b9550 each carry a
@@ -222,8 +221,9 @@ class World:
         return pointer
 
     def on_assert(self, machine):
+        ret = machine.r32(machine.mu.reg_read(UC_X86_REG_ESP))
         self.events.append(("assert", machine.arg(0)))
-        return CASE_RETURN
+        return ret
 
     def on_report(self, machine):
         self.events.append(("report", machine.arg(0), machine.arg(1)))
