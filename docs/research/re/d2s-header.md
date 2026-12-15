@@ -65,3 +65,31 @@ supplies the three per-difficulty npc-flag pointers it allocates at
 with `FUN_00572540` / `FUN_00572550`, skipping 0x34 bytes of cursor. Sole
 caller `FUN_0056b180`; a nonzero return is its error path. Oracle:
 `cd tools/emu && .venv/bin/python d2s_load_npc_flags.py --exe <game.exe> --mutation-check`.
+
+## Status check on read (`FUN_00569d80`)
+
+The header reader calls it with the status word from +0x24, the client
+record it holds in `ECX` and one stack word, and returns the answer
+straight back. `player_status_check` weighs four things in order and
+answers 0 when the status fits:
+
+- status bit 0x20 against the record's word at +0x70: bit set with the
+  word clear answers 8, bit clear with the word set answers 9.
+- with the clock flag at `0x883d54` set, the vtable at `0x883d50` runs
+  its +0x54 entry to fill a FILETIME on the frame; status bit 0x40 then
+  compares the stack word's FILETIME at +0x190 against it with
+  `CompareFileTime` and the record's +0x74 word: a positive answer
+  wants that word clear (25 when set), and the other roads want it set
+  (26 when clear).
+- status bit 4 picks the flags check: clear, `FUN_0053fd40` runs on the
+  record and its word carrying bit 0x800 answers 12; set, status bit 8
+  answers 10 with the call skipped, and otherwise the flags word has to
+  carry that bit or the answer is 11.
+- status bits 8..12 give a level, weighed against the record's byte at
+  +0x6d: below 2, a level under 4 answers 13 (under 5 while bit 0x20 is
+  set); from 2 up, under 8 answers 14 (under 10 while that bit is set).
+  The record byte 0 fits whatever the level.
+
+Oracle: `cd tools/emu && .venv/bin/python player_status_check.py --exe
+<game.exe> --mutation-check` (the clock vtable and `CompareFileTime`
+are the oracle's, `FUN_0053fd40` is hooked).
