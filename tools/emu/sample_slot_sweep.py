@@ -8,7 +8,7 @@
 # gaps-runs: 004df890
 
 The second sweep over the 16 sample slots at 0x7c8a78 described in
-sample-slot-lowest.md, and the tail call of `d2d_sound_start_sound_ticks_due`
+`tools/emu/sample_slot_lowest.py`, and the tail call of `d2d_sound_start_sound_ticks_due`
 at 0x482c55. It takes no argument.
 
 Each 32-byte slot holds a buffer object at +0 and the record playing it at +8.
@@ -99,8 +99,12 @@ class Case:
     def __init__(self, name, slots, row_flag=0, at=None):
         self.name = name
         self.slots = [blank_slot()] * SLOTS
-        for offset, slot in enumerate(slots):
-            self.slots[offset if at is None else at] = slot
+        if isinstance(at, dict):
+            for index, slot in at.items():
+                self.slots[index] = slot
+        else:
+            for offset, slot in enumerate(slots):
+                self.slots[offset if at is None else at] = slot
         self.row_flag = row_flag & 0xFF
 
 
@@ -127,10 +131,11 @@ class World:
         machine.mu.mem_write(self.row + ROW_FLAG, bytes([case.row_flag]))
         for index, slot in enumerate(case.slots):
             base = SLOT_BASE + index * STRIDE
-            machine.w32(base, slot.buf)
-            machine.w32(base + 8, slot.rec)
+            slot_view = machine.view("sample_slot", base)
+            slot_view.key_ptr = slot.buf
+            slot_view.record_ptr = slot.rec
             if slot.rec:
-                machine.w32(slot.rec + REC_ID, slot.sound_id)
+                machine.view("sample_record", slot.rec).match = slot.sound_id
                 for offset, value in zip((REC_COUNTER, REC_STATE, REC_LEFT), JUNK, strict=True):
                     machine.w32(slot.rec + offset, value)
 
@@ -295,8 +300,7 @@ def random_cases(rng, machine, count):
                                      key=rng.choice((0, 0, 1, rng.getrandbits(32))),
                                      streaming=rng.choice((0, 0, 1, 2)),
                                      left=rng.getrandbits(16))
-        cases.append(Case("random", [picks[i] for i in sorted(picks)],
-                          rng.choice((0, 0, 1))))
+        cases.append(Case("random", (), rng.choice((0, 0, 1)), at=picks))
     return cases
 
 
