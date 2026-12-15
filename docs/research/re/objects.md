@@ -273,7 +273,11 @@ the box path only, `size` 0 — the only value the chest-trap caller
 uses) against the level's static grid and the units standing there
 (`Crowd`: the grid words carry their stamps, so one whose bit is in
 `0x3f11` refuses the box).
-Then `FUN_005b2f20` (radius 3, mode 8). Their AIs (the server AI table at
+Then, with a spot found (`0x582475`), `FUN_005b2f20` -> `FUN_005b2a00`
+round it: that spot and the room `FUN_0064e840` gave (ECX game, EDX
+room; stack x, y, class, mode 1, radius 3, flags 8, so its ground is
+asked, unlike the first try's 0x88). Not the monster at the spot itself:
+d2d's `make_trap_monster` calls `spawn_spot` with radius 3 there. Their AIs (the server AI table at
 0x73ca20, 16-byte rows; MonStats +0x1e is the AI, +0x56 / +0x5c / +0x62 are
 aip1..3 by difficulty) first run two frames after placement: mode 1 makes
 `FUN_00573780` queue event 2 at game frame + 2. The driver runs

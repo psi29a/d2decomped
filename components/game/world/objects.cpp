@@ -1116,9 +1116,10 @@ std::optional<std::pair<int, int>> trap_fallback_spot(const Level& level, const 
 // of its room's seed), mode 1, flags 0x88 (0x80: its ground not asked). Made, it takes a game seed step as
 // its unit seed (FUN_00555230 -> FUN_00552df0) and its stat init draws on that (spawn_monsters). d2d keeps
 // only that seed: the monster acts once and dies (trap_think), and its shots' to-hit rolls on it
-// (FUN_0057d9b0, ECX the owner). None made: no think, no shot.
-// ponytail: FUN_005b2f20 (radius 3, mode 8), game.exe's last fallback past trap_fallback_spot
-// (objects.md "Trap monsters"), isn't ported; d2d still makes none once that fails too.
+// (FUN_0057d9b0, ECX the owner). Refused there, FUN_0064e840 finds a box clear of 0x3f11
+// (trap_fallback_spot) and the monster is made through FUN_005b2f20 -> FUN_005b2a00 round that spot
+// (0x582475: the spot and the room FUN_0064e840 gave, mode 1, radius 3, flags 8: its ground asked).
+// None made: no think, no shot.
 auto World::make_trap_monster(int trap, float x, float y) -> std::shared_ptr<d2d::rules::Rng> {
         static constexpr std::array<int, 7> kTrapClass{ -1, 0x14a, 0x146, 0x149, 0x171, -1, 0x146 };
         if (trap <= 0 || std::size_t(trap) >= kTrapClass.size() || kTrapClass[std::size_t(trap)] < 0
@@ -1128,9 +1129,11 @@ auto World::make_trap_monster(int trap, float x, float y) -> std::shared_ptr<d2d
         const int chest_x = int(std::floor(x * 5)), chest_y = int(std::floor(y * 5));
         int at_x = 0, at_y = 0;
         if (!spawn_spot(*game_data, *level, crowd_now(), &fight.spawning.levels[level], type, chest_x, chest_y, -1, room_of(*level, x, y), at_x, at_y, true)) {
-            const auto fallback = trap_fallback_spot(*level, crowd_now(), chest_x, chest_y, 0x3f11);
+            const Crowd crowd = crowd_now();
+            const auto fallback = trap_fallback_spot(*level, crowd, chest_x, chest_y, 0x3f11);
             if (!fallback) return nullptr;
-            at_x = fallback->first; at_y = fallback->second;
+            const int fallback_room = room_of(*level, (float(fallback->first) + 0.5f) / 5, (float(fallback->second) + 0.5f) / 5);
+            if (!spawn_spot(*game_data, *level, crowd, &fight.spawning.levels[level], type, fallback->first, fallback->second, 3, fallback_room, at_x, at_y)) return nullptr;
         }
         const int diff = std::clamp(actor->character.header.active_difficulty(), 0, 2);
         const auto& region = std::size_t(level->id) < fight.spawning.regions.size() ? fight.spawning.regions[std::size_t(level->id)] : d2d::rules::Region{};

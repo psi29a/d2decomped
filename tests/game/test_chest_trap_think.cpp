@@ -83,6 +83,17 @@ int main() try {
     world.spring_traps(made_at + 1000 + 2 * kTickMs);
     assert(world.fight.missiles.empty());
     std::puts("OK: Trap-Missile waits two frames and fires only through aip1");
+
+    // Its room not in play: FUN_005b3090 places nothing, FUN_0064e840 finds a box beside it, and FUN_005b2f20
+    // (0x582475) places nothing in that room either: no monster, no game seed step.
+    auto& rooms_up = world.fight.spawning.levels[&moor].rooms_up;
+    const auto chest_room = std::size_t(room_of(moor, trap_x, trap_y));
+    assert(chest_room < rooms_up.size());
+    rooms_up[chest_room] = false;
+    const auto seed_before = world.fight.spawning.game;
+    world.spring_trap(2, trap_x, trap_y, 8, made_at + 2000);
+    assert(world.fight.spawning.game.low == seed_before.low);
+    std::puts("OK: a trap in a room not in play makes no monster round its fallback spot");
     return 0;
 } catch (const std::exception& error) {
     std::fprintf(stderr, "test_chest_trap_think: %s\n", error.what());
