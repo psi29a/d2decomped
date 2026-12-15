@@ -1258,6 +1258,10 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
             actor->interact_npc = actor->pick_item = -1;                                   // a missile, Teleport, Corpse Explosion at the spot
             const auto facing = actor->player.facing;
             if (fight.cast_missile(use_skill.skill, use_skill.x, use_skill.y, now_ms)) {
+                if (skill->srvdofunc == ServerDoFunction::kFistOfTheHeavens) {
+                    actor->attack_mon = -1;
+                    if (pvp) actor->cast_player = struck_player->id;
+                }
                 actor->player.walking = false;
                 if (direct && use_skill.x == actor->player.x && use_skill.y == actor->player.y) actor->player.facing = facing;   // no turn at its own spot
             }

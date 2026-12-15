@@ -195,6 +195,7 @@ struct Fight {
         // FUN_00549d00), the seed of its missiles' pierce charges (FUN_0059f940).
         std::uint32_t pierce_idx = 0;
         float cast_x = 0, cast_y = 0;          // where a missile skill was sent
+        int cast_player = -1;                  // player id at cast start, independent of subsequent clicks
         int cast_item = -1;                    // a summon's target item (a unit of type 4: Iron Golem's), its unit id; -1 none
         int aura = 0;                          // the aura on (ClientSession: the right skill when it's one)
         // State 0x55 (nomanaregen): on while the player's Prayer pays for a
@@ -688,7 +689,7 @@ struct Fight {
     // its damage, attack rating and level).
     // pet: a summon's cast; unit_id its Monster::id, the striker its hits
     // record (FUN_00621d50 keeps the summon's own unit).
-    struct Caster { float x = 0, y = 0; int level = 1, target = -1; float to_x = 0, to_y = 0; bool merc = false, pet = false; int unit_id = -1; };
+    struct Caster { float x = 0, y = 0; int level = 1, target = -1; float to_x = 0, to_y = 0; bool merc = false, pet = false; int unit_id = -1; int target_player = -1; };
     [[nodiscard]] int striker_of(const Caster& caster) const { return caster.unit_id >= 0 ? caster.unit_id : caster.merc ? merc_foe_id() : player_foe_id(); }
     [[nodiscard]] Caster player_caster(int skill) const;
     // The caster's unit seed: the merc's, the summon's (Caster::unit_id) or the player's.
@@ -956,7 +957,9 @@ struct Fight {
     // the player's spends its ammo first.
     void fire(const d2d::rules::Skill& skill, std::uint32_t now_ms) {   // the player's: its ammo spent first
         if (needs_ammo(skill)) spend_ammo();
-        fire(skill, now_ms, player_caster(skill.id));
+        auto caster = player_caster(skill.id);
+        caster.target_player = actor->cast_player;
+        fire(skill, now_ms, caster);
     }
     void fire(const d2d::rules::Skill& skill, std::uint32_t now_ms, const Caster& caster);
     // A lobbed row that lands (hit function 36: Fire Blast, Shock Web) comes

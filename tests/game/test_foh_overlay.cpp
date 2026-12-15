@@ -15,6 +15,8 @@
 #include <level.hpp>
 #include <level_ids.hpp>
 #include <overlays.hpp>
+#include <player_relations.hpp>
+#include <protocol.hpp>
 #include <rules.hpp>
 #include <world.hpp>
 
@@ -80,6 +82,49 @@ int main() try {
         world.tick({}, now, now - kTickMs);
     }
     assert(std::ranges::contains(target.one_shots, hand, &d2d::rules::OneShot::row));
+    // Player target through the command path, distinct from a monster slot.
+    auto& rival = world.add_player();
+    rival.own_screen = true;
+    world.act_as(rival);
+    world.take_character(character);
+    world.act_as(*actor);
+    rival.player.x = actor->player.x + 2.f;
+    rival.player.y = actor->player.y;
+    actor->relations.add(actor->id, rival.id, false);
+    rival.relations.add(rival.id, actor->id, false);
+    actor->relations.set(actor->id, rival.id, d2d::rules::kRelationHostile, true);
+    fight.monsters.clear();
+    fight.missiles.clear();
+    fight.pending.clear();
+    for (int i = 0; i < 50; ++i) {
+        now += kTickMs;
+        world.tick({}, now, now - kTickMs);
+    }
+    assert(fight.may_strike(rival));
+    assert(fight.hero_of(rival.id) == &rival);
+    fight.skill_level = [](int) { return 1; };
+    actor->character.stats.values[d2d::d2s::kMana] = 100 << 8;
+    world.apply(cmd::UseSkill{ .skill = fist, .x = rival.player.x, .y = rival.player.y, .unit = rival.id, .unit_type = 0 }, now);
+    for (int i = 0; i < 40 && rival.one_shots.empty(); ++i) {
+        now += kTickMs;
+        world.tick({}, now, now - kTickMs);
+    }
+    assert(std::ranges::contains(rival.one_shots, hand, &d2d::rules::OneShot::row));
+    const auto found = std::ranges::find(fight.missiles, fist, &Missile::skill);
+    assert(found != fight.missiles.end() && found->target == -1 && found->target_id == rival.id);
+    assert(found->x == rival.player.x && found->y == rival.player.y);
+    auto delayed = *found;
+    rival.player.x += 1.f;
+    fight.pending.clear();
+    rival.player_blows.clear();
+    fight.burst(delayed, delayed.dies);
+    assert(rival.player_blows.size() == 1);
+    assert(fight.pending.size() == 1 && fight.pending.front().x == delayed.x);
+    actor->relations.set(actor->id, rival.id, d2d::rules::kRelationHostile, false);
+    auto peaceful = *found;
+    fight.pending.clear();
+    fight.burst(peaceful, peaceful.dies);
+    assert(rival.player_blows.size() == 1 && fight.pending.empty());
     std::printf("OK: Fist of the Heavens puts handofgod (row %d) on its target\n", hand);
     return 0;
 } catch (const std::exception& error) {
