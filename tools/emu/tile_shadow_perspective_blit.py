@@ -446,7 +446,7 @@ def model_case(case, mutation=None):
                 by = _s32(by + 0x8000)
                 if slot - GRID >= 15 * 0x20:          # CMP ESI,0x971630; JL while below
                     break
-            tr.append(("final",))
+            tr.append(("final", "obj", 5, 0x1C4, 0x971450, 0xF, 0x74C0D0, 0x16, 0x1C))
             drawn_any = True
 
     return tr, (1 if drawn_any else 0)
@@ -473,7 +473,7 @@ class Rig:
         e.mu.mem_write(TAB, b"".join(struct.pack("<i", tab_fill(i)) for i in range(0x2000)))
         e.w32(WIDTH_G, WIDTH)
         e.w32(HEIGHT_G, HEIGHT)
-        e.mu.mem_write(0x971738, bytes((5, 6, 7)))    # selector bytes; only the first two matter
+        e.mu.mem_write(0x971738, bytes((5, 6, 7)))    # selector bytes for the three palette lookups (all three used)
         e.mu.mem_write(CTAB, bytes(ctab_fill(k) for k in range(0x10000)))
 
         obj = e.alloc(8)                         # object -> method table indirection
@@ -507,11 +507,14 @@ class Rig:
         def on_code(mu, addr, size, _):
             if addr in stubs:
                 sp = mu.reg_read(unicorn.x86_const.UC_X86_REG_ESP)
-                words = struct.unpack("<4I", mu.mem_read(sp + 4, 16))
                 if stubs[addr] == "bnd":
+                    words = struct.unpack("<4I", mu.mem_read(sp + 4, 16))
                     self.trace.append(("bnd", words[2] & M))
                 else:
-                    self.trace.append(("final",))
+                    words = list(struct.unpack("<8I", mu.mem_read(sp + 4, 32)))
+                    if words[0] == e.r32(OBJ_G):
+                        words[0] = "obj"
+                    self.trace.append(("final", *words))
 
         e.mu.hook_add(UC_HOOK_CODE, on_code)
 
