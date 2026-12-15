@@ -15,9 +15,9 @@ insert and returns 1 only when the table must rehash. In order it does:
 * the walk: `edx` starts as `[bucket + 8]`, kept only when its signed value is
   at least one; each step adds 1 to the budget and stops once that reaches 14 —
   the budget goes back to 0, stpl_hash_rehash runs with the table in `ECX` and
-  the answer is 1. The next selector comes from `[bucket] + edx` plus four; the
-  rig keeps `[bucket]` at 0, so a chain word read as the previous step is its
-  own link slot at `+4`. A signed word below one ends the chain. Bucket slots
+  the answer is 1. The next selector comes from `[bucket] + edx` plus four:
+  with `[bucket]` at 0 the next word is at `edx + 4`, and with the bucket word
+  at 4 it is at `edx + 8`. A signed word below one ends the chain. Bucket slots
   are 12 bytes apart from `[T+0x1c]`, and the only caller is FUN_00610BE0
   (stpl_hash_insert, names.tsv).
 
@@ -98,16 +98,23 @@ class Rig:
         b = self.buckets + case["h"] * BUCKET_STRIDE
         head = self.node_a if case["head"] == "node" else case["head"]
         decoy = self.node_a if case["decoy"] == "node" else case["decoy"]
-        m.w32(b, 0)                               # [bucket+0]: the walk offset stays zero
+        bucket_word = _u32(case.get("bucket", 0))
+        m.w32(b, bucket_word)                     # [bucket+0]: the selector offset the walk adds
         m.w32(b + DECOY_SLOT, _u32(decoy))        # a different word at the wrong slot
         m.w32(b + HEAD_SLOT, _u32(head))          # where the real walk starts
+        link = 4 + bucket_word                    # the link slot the walk reads next
+        trap = 8 - bucket_word                    # the other slot, holding a shorter chain
         if case["chain"] == "loop":               # the node points back on itself
-            m.w32(self.node_a + 4, self.node_a)
+            m.w32(self.node_a + link, self.node_a)
+            m.w32(self.node_a + trap, -7)
         elif case["chain"] == "die1":
-            m.w32(self.node_a + 4, -7)
+            m.w32(self.node_a + link, -7)
+            m.w32(self.node_a + trap, self.node_b)
+            m.w32(self.node_b + trap, -7)
         elif case["chain"] == "die2":
-            m.w32(self.node_a + 4, self.node_b)
-            m.w32(self.node_b + 4, -7)
+            m.w32(self.node_a + link, self.node_b)
+            m.w32(self.node_b + link, -7)
+            m.w32(self.node_a + trap, -7)
         m.w32(self.table + COUNTER_OFF, _u32(case["counter"]))
         m.w32(self.table + MASK_OFF, _u32(case["mask"]))
         m.w32(self.table + BUCKETS_OFF, self.buckets)
@@ -132,7 +139,7 @@ class Model:
     def run(self, case, mutation=None):
         m = self.rig.machine
         mask = _u32(case["mask"])
-        passes = mask <= GUARD if mutation != "guard_boundary_wrong" else mask < GUARD - 1
+        passes = mask <= GUARD if mutation != "guard_boundary_wrong" else mask <= GUARD + 1
         counter = _u32(case["counter"])
         events = []
         if not passes:
@@ -152,7 +159,7 @@ class Model:
                 if mutation != "rehash_call_skipped":
                     events.append(("rehash", self.rig.table))
                 return 1, counter, events
-            e = _s32(m.r32(e + 4))                # [bucket] is zero, so the word read is the link slot at +4
+            e = _s32(m.r32(e + 4 + _u32(case.get("bucket", 0))))   # [bucket] + edx + 4
         return 0, counter, events
 
 
@@ -165,6 +172,8 @@ def fixed_cases():
         {"chain": "die2", "h": 5, "head": "node", "decoy": -9, "mask": 0x7, "counter": 6},    # two steps, then the chain dies
         {"chain": "dead", "h": 4, "head": 0, "decoy": -9, "mask": 0x1, "counter": 4},         # budget just over three
         {"chain": "loop", "h": 7, "head": "node", "decoy": -9, "mask": 0x100, "counter": 1},   # self-link rehashes at step 14
+        {"chain": "die2", "h": 8, "head": "node", "decoy": -9, "mask": GUARD, "counter": 6, "bucket": 4},  # bucket word 4: walk reads +8, the trap at +4 dies in one step
+        {"chain": "die1", "h": 9, "head": "node", "decoy": -9, "mask": 0x3FF, "counter": 9},  # guard: 0x3ff rejects; guard_boundary_wrong enters
     ]
 
 
@@ -176,6 +185,7 @@ def make_case(rng):
         "h": rng.randrange(0, 33),
         "head": "node" if chain != "dead" else rng.choice((-3, -7, -9)),
         "decoy": "node" if chain == "dead" else -9,
+        "bucket": rng.choice((0, 4)),
         "mask": mask,
         "counter": rng.randrange(0, 14),
     }
