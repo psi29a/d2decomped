@@ -265,7 +265,7 @@ def model(case, mutation=None):
         st["eax"] = RET_SCMD
 
     def fits_call():
-        log.append(("fits", pool, A, B))
+        log.append(("fits", pool, A, B, 0))
         st["eax"] = fits & M32
         return fits
 
@@ -540,7 +540,7 @@ class Rig:
         return RET_SCMD
 
     def _fits(self, e):
-        self.state["log"].append(("fits", e.arg(0), e.arg(1), e.arg(2)))
+        self.state["log"].append(("fits", e.arg(0), e.arg(1), e.arg(2), e.r32(e.arg(3))))
         case = self.state["case"]
         e.w32(e.arg(3), case["out"] & M32)
         return case["fits"] & M32
@@ -605,10 +605,11 @@ class Rig:
         rec2 = m.alloc(0x20)
         pd1 = m.alloc(0x100)
         pd2 = m.alloc(0x100)
-        m.w32(game + 0x1C, pool)
-        m.w32(game + 0xA8, case["seed"] & M32)
-        m.w32(A + 0xC8, case["flagA"] & M32)
-        m.w32(B + 0xC8, case["flagB"] & M32)
+        gv = m.view("game", game)
+        gv.pool = pool
+        gv.frame = case["seed"] & M32
+        m.view("unit", A).flags_ex = case["flagA"] & M32
+        m.view("unit", B).flags_ex = case["flagB"] & M32
         m.w32(rec1 + 0xC, case["field3"] & M32)
         m.w32(rec2 + 0xC, case["field4"] & M32)
         m.w32(pd1 + 0x50, case["state1"] & M32)
@@ -619,12 +620,16 @@ class Rig:
                     rec1=rec1, rec2=rec2, pool=pool)
         self.state = {"case": case, "log": [], "giA": 0, "giB": 0,
                       "clients": {A: CLIENT_A, B: CLIENT_B}}
+        if case.get("stack_sentinel"):
+            base = emu.STACK + emu.STACK_SIZE - 0x1000
+            m.mu.mem_write(base - 0x80, (case["stack_sentinel"] & M32).to_bytes(4, "little") * 24)
         eax = m.call(FUNC, game, B, pd1, pd2, limit=CALL_LIMIT,
                      regs={"eax": A})
-        mem = {"flagA": m.r32(A + 0xC8), "flagB": m.r32(B + 0xC8),
+        mem = {"flagA": m.view("unit", A).flags_ex,
+               "flagB": m.view("unit", B).flags_ex,
                "state1": m.r32(pd1 + 0x50), "state2": m.r32(pd2 + 0x50),
                "field1": m.r32(rec1 + 0xC), "field2": m.r32(rec2 + 0xC),
-               "seed_g": m.r32(game + 0xA8)}
+               "seed_g": gv.frame}
         return {"eax": eax & M32, "log": tuple(self.state["log"]),
                 "mem": mem}
 
@@ -663,9 +668,11 @@ def fixed_cases():
         # 9: the fit answers 0 with out 1, exit E
         case(field3=0x100, field4=0x200, goldA=0x1000, goldB=0x2000,
              capA=0x7FFFFFFF, capB=0x7FFFFFFF, fits=0, out=1),
-        # 10: the fit answering 0 zeroes both offers
+        # 10: the fit answering 0 zeroes both offers; the preset slot starts with
+        # a nonzero stack sentinel so a missing zeroing shows in the fits record
         case(field3=0x100, field4=0x200, goldA=0x1000, goldB=0x2000,
-             capA=0x7FFFFFFF, capB=0x7FFFFFFF, fits=0, out=0),
+             capA=0x7FFFFFFF, capB=0x7FFFFFFF, fits=0, out=0,
+             stack_sentinel=0xA5A5A5A5),
         # 11: the success path with both offers
         case(field3=0x100, field4=0x200, goldA=0x1000, goldB=0x2000,
              capA=0x7FFFFFFF, capB=0x7FFFFFFF, flagA=0x00400000,
