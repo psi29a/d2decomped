@@ -381,7 +381,7 @@ auto ClientSession::send(const Command& command) -> void {
             if (hover->npc >= 0 && std::size_t(hover->npc) < level->npcs.size()) {
                 const auto& door = level->npcs[std::size_t(hover->npc)];
                 if (const auto* object = net_game->nearest(2, -1, subtile_x(door.x), subtile_y(door.y), 4.f))
-                    net_game->send_items({ d2d::net::d2gs::c2s::door_hover(object->id) });
+                    net_game->send_plain({ d2d::net::d2gs::c2s::door_hover(object->id) });
             }
             return;
         } else if (const auto* panel_use = std::get_if<cmd::ObjectItem>(&command)) {
