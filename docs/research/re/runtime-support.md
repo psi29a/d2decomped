@@ -155,6 +155,44 @@ no oracle ran: all of it is **cited**, none proven. d2d ports none of it
 - d2d: not ported (no error box, no pool system, no error-reporter
   record; its crash reports are the launcher's own).
 
+## The report body (`FUN_00408900`)
+
+- **`FUN_00408900`** (cdecl; the words at `[EBP+8]`, `[EBP+0xc]`, `[EBP+0x10]`
+  and `[EBP+0x14]` an error class, a file, a line and a format, and the words
+  behind them the format's arguments): the report the error system writes for
+  one class. `FUN_00408b20` reaches it for its null format with
+  `(6, &DAT_006cc837, 0x8de, "Unrecoverable internal error %08x", ...)`.
+  - `MOV EAX,0x2008` then `CALL FUN_006831b0` (`__alloca_probe`) makes room
+    for two 0x1000 buffers, `[EBP-0x1004]` the reason and `[EBP-0x2004]` the
+    box, and the cookie sits at `[EBP-0x4]`.
+  - A class of 0xa takes the file from `0x6cd068`
+    (`".\Src\ErrorManager.cpp"`). `error_reentry_log` (`FUN_004088c0`) then runs
+    with the file, the line and the format word, and an answer that is not 0
+    leaves at the epilogue.
+  - `DAT_0074f0c8` goes to 1 and a null format word becomes `0x6ccbd4`
+    (`"<no reason given>"`). `FUN_00410740` logs the empty string `0x6cc837`
+    under the format `0x6ffc58` (`"%s"`) with the text `0x6cd278`
+    (`"---finished error callback---\n"`), and `log_shutdown` (`FUN_0040f960`)
+    runs after it.
+  - The classes 2, 5 and 6 leave that flag up; the others clear it at
+    `0x408a0e`. `FUN_004013a0` (`IsDebuggerPresent() == 1`, win32.tsv) skips
+    the report.
+  - The reason format fills `[EBP-0x1004]`. `FUN_00408000` returns a tail of
+    the file: `DAT_0074f0d4` holds
+    `strlen(".\Src\ErrorManager.cpp") - strlen("Fog\Src\ErrorManager.cpp")`,
+    clamped at 0, and drops that many characters from the front.
+    `"[%s] (%s) failed at %s(%i)"` (`0x6cd25c`) fills `[EBP-0x2004]` from the
+    class name the table at `0x706654` gives (index 0 `"No Error"`, 1
+    `"Unknown Error"`, 2 `"Out of Memory Error"`, 3 `"File Read Error"`,
+    5 `"Assertion Failure"`, 6 `"Halt"`), the reason, that tail and the line:
+    the line is the word `PUSH ESI` at `0x4089bc` leaves beside the six
+    arguments, which the `ADD ESP,0x1c` at `0x4089ea` removes with them.
+  - `FUN_00408660` (Storm's error callback, `ret 0x10`) takes the box in ECX,
+    the reason in EDX and four words with the line in the second.
+  - Checked directly by `tools/emu/error_class_report.py --mutation-check`
+    (14 mutants caught, 2026-12-15).
+- d2d: not ported.
+
 ## The pool's sorted block list (`FUN_00409370`, `FUN_00409490`)
 
 A pool (ESI in both; `FUN_00409dd0` makes one) keeps its blocks sorted by a
