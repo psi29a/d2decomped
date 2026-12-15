@@ -324,7 +324,7 @@ def check(exe, seed, count, mutation=None):
         want = expected(raw, rig.unit, rig.room, mutation)
         if got["kind"] != want["kind"]:
             return f"case {number} FUN_{FUNC:08x}: kind: got={got['kind']} want={want['kind']}"
-        for key in ("asserts", "reports", "block"):
+        for key in ("asserts", "reports", "block", "exit"):
             if got[key] != want[key]:
                 return (f"case {number} FUN_{FUNC:08x}: {key}: {describe(key, got[key], want[key])}")
         if want["kind"] == "success":
