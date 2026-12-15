@@ -150,8 +150,8 @@ def compare(rig, seed, count, mutation=None):
             value = operand(rng)
             counter, dirty = rng.choice((0, 0, 1, 2, 3)), rng.random() < 0.5
             alias = rng.random() < 0.5
-        dest = rig.number(0)
         source = rig.number(value)
+        dest = source if alias else rig.number(0)
         used_before = rig.machine.r32(source + USED)
         before, after = rig.square(dest, source, counter, dirty)
         got = rig.value(dest)
@@ -165,12 +165,17 @@ def compare(rig, seed, count, mutation=None):
             return (f"case {number} FUN_{CORE:08x}: pool counter {after:#x} != "
                     f"expected {expected_after:#x}")
         used = machine.r32(dest + USED)
-        expected_used = 2 * used_before if doubled else used_before
+        expected_first = 5 if alias and dirty else 0
+        if doubled:
+            expected_used = expected_first + 2 * used_before
+        else:
+            expected_used = expected_first + used_before
         if used != expected_used:
             return (f"case {number} FUN_{CORE:08x}: used count {used:#x} != "
                     f"expected {expected_used:#x}")
-        if machine.r32(dest + FIRST) != 0:
-            return f"case {number} FUN_{CORE:08x}: first index {machine.r32(dest + FIRST):#x}"
+        if machine.r32(dest + FIRST) != expected_first:
+            return (f"case {number} FUN_{CORE:08x}: first index "
+                    f"{machine.r32(dest + FIRST):#x} != expected {expected_first:#x}")
         if machine.r32(dest + CAPACITY) < used:
             return (f"case {number} FUN_{CORE:08x}: capacity "
                     f"{machine.r32(dest + CAPACITY):#x} below the used count {used:#x}")
