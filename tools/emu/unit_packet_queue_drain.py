@@ -380,9 +380,12 @@ def main():
                 arm(rig, cfg)
                 try:
                     verify(machine, rig, cfg)
-                except CaseFailure:
-                    probe += 1
-                    continue
+                except CaseFailure as err:
+                    if probe < len(FIXED):
+                        label = f"fixed {FIXED[probe][0]} (seed {704_219 + probe * 91})"
+                    else:
+                        label = f"seed {seed + 9000 + probe}"
+                    raise SystemExit(f"baseline probe failed ({label}): {err}") from None
                 if probe < len(FIXED):
                     cfg = build(machine, 704_219 + probe * 91, **FIXED[probe][1])
                 else:
