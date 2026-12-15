@@ -558,8 +558,8 @@ struct World {
     struct ObjectEvent { const Level* level = nullptr; int npc = -1; std::uint32_t due = 0; std::uint8_t count = 0; };
     std::vector<ObjectEvent> object_events;
     void object_events_frame(std::uint32_t now_ms);
-    // `hovered`: a hover's last change (FUN_005845d0), which restarts its animation but not `when`.
-    struct Door { int mode = 0; std::uint32_t when = 0; std::uint32_t hovered = 0; };
+    // `hovered`: a hover's last change (FUN_005845d0; none yet: empty), which restarts its animation but not `when`.
+    struct Door { int mode = 0; std::uint32_t when = 0; std::optional<std::uint32_t> hovered; };
     std::map<std::pair<const Level*, int>, Door> doors;   // doors used: their mode (0..7), when it changed
     // The orb's mist lands on the Durance's stairs then (hit 35, FUN_005abee0): they go to mode 1.
     struct StairsDue { const Level* level = nullptr; std::uint32_t at_ms = 0; };

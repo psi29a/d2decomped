@@ -648,9 +648,10 @@ auto World::tick_level(std::span<const Order> orders, std::uint32_t now_ms, std:
         }
         object_events_frame(now_ms);
         slime_doors_on(now_ms);
-        for (const auto& [key, door] : doors)                  // doors in the mode they were left in
+        // Doors in the mode they were left in, animated from the later of the click and the hover (wrap-aware).
+        for (const auto& [key, door] : doors)
             if (key.first == level && std::size_t(key.second) < npc_states.size())
-                std::tie(npc_states[std::size_t(key.second)].mode, npc_states[std::size_t(key.second)].mode_ms) = std::pair{ kObjectModes[std::size_t(door.mode)], std::max(door.when, door.hovered) };
+                std::tie(npc_states[std::size_t(key.second)].mode, npc_states[std::size_t(key.second)].mode_ms) = std::pair{ kObjectModes[std::size_t(door.mode)], door.hovered && std::int32_t(*door.hovered - door.when) > 0 ? *door.hovered : door.when };
         // The Rogue camp's bonfire (and three sound emitters): the client sets
         // EnvEffect objects NU by day, OP otherwise, at birth and each time the
         // day's type changes (FUN_004bc5e0 via FUN_004bc720 / FUN_004646c0).
