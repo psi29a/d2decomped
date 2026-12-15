@@ -624,7 +624,7 @@ class Rig:
             base = emu.STACK + emu.STACK_SIZE - 0x1000
             m.mu.mem_write(base - 0x80, (case["stack_sentinel"] & M32).to_bytes(4, "little") * 24)
         eax = m.call(FUNC, game, B, pd1, pd2, limit=CALL_LIMIT,
-                     regs={"eax": A})
+                     ecx=case.get("stack_sentinel", 0), regs={"eax": A})
         mem = {"flagA": m.view("unit", A).flags_ex,
                "flagB": m.view("unit", B).flags_ex,
                "state1": m.r32(pd1 + 0x50), "state2": m.r32(pd2 + 0x50),
@@ -668,8 +668,9 @@ def fixed_cases():
         # 9: the fit answers 0 with out 1, exit E
         case(field3=0x100, field4=0x200, goldA=0x1000, goldB=0x2000,
              capA=0x7FFFFFFF, capB=0x7FFFFFFF, fits=0, out=1),
-        # 10: the fit answering 0 zeroes both offers; the preset slot starts with
-        # a nonzero stack sentinel so a missing zeroing shows in the fits record
+        # 10: the fit answering 0 zeroes both offers; incoming ECX carries the
+        # sentinel the prologue pushes into the out slot, so a missing zeroing
+        # shows in the fits record
         case(field3=0x100, field4=0x200, goldA=0x1000, goldB=0x2000,
              capA=0x7FFFFFFF, capB=0x7FFFFFFF, fits=0, out=0,
              stack_sentinel=0xA5A5A5A5),
