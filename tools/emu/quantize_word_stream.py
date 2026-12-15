@@ -573,9 +573,9 @@ def main():
                 cfg = force_probe(tbl_read, cfg, claim, probe)
                 try:
                     verify(machine, tbl_read, cfg)          # stock must agree on this fixture
-                except CaseFailure:
-                    probe += 1
-                    continue
+                except CaseFailure as err:
+                    raise SystemExit(f"baseline probe failed (seed {args.seed + 9000 + probe}, "
+                                     f"claim {claim}): {err}") from None
                 try:
                     verify(machine, tbl_read, cfg, claim=claim)
                 except (CaseFailure, ModelFailure) as err:
