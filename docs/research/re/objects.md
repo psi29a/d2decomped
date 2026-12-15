@@ -942,7 +942,7 @@ nothing (`door_mode`).
 
 d2d: `rules::door_hover_sends`, `rules::in_square_reach`,
 `rules::door_hover_mode` (shrines.cpp). Verified: `tools/emu/door_hover.py`
-runs all three on stock game.exe (`test_door_hover`, 3000 frozen cases).
+runs all three on stock game.exe (`test_door_hover` on the frozen cases prints their count).
 The client sends `cmd::DoorHover` from the frame's hovered object
 (session/draw.cpp, `door_hover_sent` per door); a joined game sends 0x3d
 for the host's object. `World::door_hover` takes IsDoor objects only (d2d
