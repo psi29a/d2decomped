@@ -97,13 +97,13 @@ def simulate(case, mutation=None):
     if not owner_matches:
         return [("toggle", a, b, 0)], 0, None
 
+    flags = machine.r32(l + 0x10)
     k = machine.r32(a + 0x5C)
     if k == 0:
-        return [], 0, None
+        return [], 0, flags
     if mutation != "expand_gate_off" and not (machine.r32(k + 0x10) & FLAG_EXPANDED):
-        return [], 0, None
+        return [], 0, flags
 
-    flags = machine.r32(l + 0x10)
     if flags & FLAG_ON:
         return [], 0, flags
 
@@ -165,6 +165,8 @@ def run_case(machine, rig, case, mutation=None):
     machine.mu.mem_write(MASK_ADDR, bytes([case["mask"] & 0xFF]))   # the global read
     rig.events.clear()
     eax = machine.call(ADDR, case["a"], case["b"], limit=10_000)
+    if machine.mu.reg_read(emu.UC_X86_REG_EIP) != emu.RET_MAGIC:
+        raise SystemExit(f"FUN_{ADDR:08x} did not return within the budget")
 
     if rig.events != want_events:
         raise CaseFailure(f"events {rig.events}, want {want_events}")
