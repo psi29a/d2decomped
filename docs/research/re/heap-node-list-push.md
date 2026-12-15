@@ -5,7 +5,8 @@ Rows of `build/gaps/functions.tsv` read from the local disassembly of game.exe
 `631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf`): `Disasm`
 over the function's own range, `DumpBytes` for its bytes and `XrefsTo` over the
 function. The critical section `0x7790cc` is the one
-[storm-file.md](storm-file.md) line 47 says guards the message-facility list.
+[storm-file.md](storm-file.md)'s "Conventions read from the assembly" section
+says guards the message-facility list.
 
 | Address | Name | Reading | d2d |
 |---|---|---|---|
@@ -85,14 +86,16 @@ the PE's import table, read locally with `pefile`.
 
 [game-frontier.md](game-frontier.md) line 49 records the arguments
 `FUN_0041c2f0(0xfff, dll, 0)`: the language DLL handle is pushed onto the list
-with the marker `0xfff` in the node's word and 0 in its dword.
+with the marker `0xfff` in the node's first word and the DLL handle at `+4`; the third argument 0 is unused.
 
 ## the oracle
 
-`tools/emu/heap_node_list_push.py` runs the entry over 300 cases (6 fixed) and
-hooks `FUN_0041c1a0`, `FUN_0041c1e0`, `GetProcessHeap` and `HeapAlloc`, so the
+`tools/emu/heap_node_list_push.py` runs the entry over its fixed and random
+cases and hooks `FUN_0041c1a0`, `FUN_0041c1e0`, `GetProcessHeap` and `HeapAlloc`, so the
 block address, the head and the four calls are observables. It compares the four
 calls with their words, the 12 byte block inside a 0x20 byte buffer, the head at
 `0x7790e8`, the seven registers, `ESP`, the 0x20 bytes below and at the entry
 `ESP` and a guard buffer. `--mutation-check` plants one defect at a time in the
-model: 35 of them, each caught.
+model; `cd tools/emu && .venv/bin/python heap_node_list_push.py --exe
+/path/to/game.exe --mutation-check` prints the case and caught-mutation totals
+(run 2026-12-15).
