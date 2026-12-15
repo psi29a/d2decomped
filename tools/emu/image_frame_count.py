@@ -28,7 +28,7 @@ Run: cd tools/emu && .venv/bin/python image_frame_count.py --exe /path/to/game.e
     004fd1e3  POP EBP
     004fd1e4  RET 0x4
 
-One cdecl stack word, a control. Its first word must be 2 or the internal error
+One stack word, a control, popped by the callee's `RET 0x4`. Its first word must be 2 or the internal error
 raises (line 0xa9, `FUN_00408090` then `FUN_00408a60`, then `FUN_00681e09(-1)`).
 Otherwise the control's `+4` goes to `FUN_006019f0` — the frame count
 `chat_cels_set` (`FUN_00504d30`) reads for `DAT_0087e848` — and its answer is
@@ -78,7 +78,7 @@ STOCK = ("558bec8b4508833802741f68a9000000e8cbaef0ff506837c86c00"
 KIND = 0x02                               # the control kind the entry demands
 KIND_AT = 0x00                            # inside the control
 FRAME_AT = 0x04                           # the control's frame count source
-FRAME_CALL = 0x006019F0                   # FUN_006019f0, cdecl, takes its word
+FRAME_CALL = 0x006019F0                   # FUN_006019f0, takes its word and pops it (the hook pops one)
 ADDRESS_CALL = 0x408090                   # FUN_00408090, hands back its call site
 REPORT = 0x408A60                         # FUN_00408a60, the diagnostic
 FATAL_EXIT = 0x681E09                     # FUN_00681e09, exit(-1)
