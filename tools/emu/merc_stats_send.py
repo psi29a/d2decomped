@@ -120,6 +120,8 @@ class Rig:
         self.machine = machine
         self.trace = []
         self.answers = {}
+        self.send_replies = []
+        self.send_index = 0
 
     def install(self):
         m = self.machine
@@ -142,6 +144,10 @@ class Rig:
 
     def send(self, e):
         self.trace.append(("send", _reg(e, "ECX"), _reg(e, "EDX"), _u32(e.arg(0))))
+        if self.send_index < len(self.send_replies):
+            answer = self.send_replies[self.send_index]
+            self.send_index += 1
+            return answer
         return self.answers["send"]
 
     def run(self, cfg):
@@ -149,6 +155,8 @@ class Rig:
         machine = self.machine
         self.trace = []
         self.answers = {"merc": cfg["merc"], "send": cfg["send_answer"]}
+        self.send_replies = list(cfg.get("send_replies", ()))
+        self.send_index = 0
         for which, _address in TABLES:
             self.answers[which] = cfg[which]
         answer = machine.call(FUNC, cfg["flag_word"], ecx=cfg["owner"],
@@ -225,7 +233,8 @@ def model(cfg, claim=None):
         if claim != "send_dropped" or index != 3:
             events.append(("send", unit, target, value))
 
-    answer = cfg["send_answer"] if merc else 0
+    answer = cfg["send_replies"][-1] if cfg.get("send_replies") else cfg["send_answer"]
+    answer = answer if merc else 0
     if claim == "answer_not_taken":
         answer = 0
     return events, answer
@@ -252,6 +261,10 @@ FIXED = (
     ("small_stats", dict(merc=OWNER + 0x400)),
     ("wide_stats", dict(merc=OWNER + 0x800)),
     ("zero_answer", dict(merc=OWNER + 0x400, send_answer=0)),
+    ("distinct_last_sends", dict(merc=OWNER + 0x400,
+                                 send_replies=(0x11111111,) * 12 + (0x22222222, 0x33333333))),
+    ("last_reply_zero", dict(merc=OWNER + 0x400,
+                             send_replies=(0x11111111,) * 12 + (0x22222222, 0))),
 )
 
 
