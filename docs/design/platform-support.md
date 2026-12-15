@@ -25,7 +25,7 @@ tested on representative hardware.
   Toolchain and language-library support must be checked per target rather
   than assumed.
 - Current CI covers Linux/macOS/Windows desktop builds (macOS for Apple
-  silicon and, on `macos-15-intel`, Intel) and Linux Flatpak bundles for
+  silicon and, on `macos-15-intel` for a release tag only, Intel) and Linux Flatpak bundles for
   x86_64 and aarch64. These jobs do not by themselves certify
   native Windows ARM64, Android, iOS, iPadOS, Switch, or Switch 2 support.
 - Native dependencies include SDL3, OpenAL, StormLib, zlib, and FFmpeg for

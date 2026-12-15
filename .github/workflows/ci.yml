@@ -28,11 +28,33 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       code: ${{ steps.diff.outputs.code }}
+      matrix: ${{ steps.platforms.outputs.matrix }}
     steps:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
           fetch-depth: 0
+
+      # build's platforms. A matrix entry can't be skipped on its own, so the list is made
+      # here: Intel Macs build for a release (a tag) only, not for a pull request or main.
+      - name: Platforms to build
+        id: platforms
+        run: |
+          # libsdl3-dev is only in 25.04+; ubuntu-latest (24.04) lacks it.
+          # Intel Macs: macOS 15's Homebrew bottles, so the .dmg needs 15 or later.
+          # Windows ARM64 is native (docs/design/platform-support.md), not x64 emulated:
+          # "Check the package's architecture" fails a binary of any other kind.
+          platforms='[
+            {"os": "ubuntu-26.04", "name": "Linux (GCC)"},
+            {"os": "macos-latest", "name": "macOS (Clang)"},
+            {"os": "macos-15-intel", "name": "macOS Intel (Clang)", "artifact_suffix": "-Intel", "release_only": true},
+            {"os": "windows-latest", "name": "Windows (MSVC)", "arch": "x64"},
+            {"os": "windows-11-arm", "name": "Windows ARM64 (MSVC)", "arch": "arm64", "artifact_suffix": "-ARM64"}
+          ]'
+          release=false
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then release=true; fi
+          echo "matrix=$(jq -c --argjson release "$release" \
+            '{include: map(select($release or (.release_only | not)) | del(.release_only))}' <<<"$platforms")" >> "$GITHUB_OUTPUT"
 
       - name: Anything that builds?
         id: diff
@@ -83,26 +105,8 @@ jobs:
       FFMPEG_BUILD: "ffmpeg-n9.0.1-11-ge47273f4d9-${{ matrix.arch == 'arm64' && 'winarm64' || 'win64' }}-lgpl-shared-9.0"
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          # libsdl3-dev is only in 25.04+; ubuntu-latest (24.04) lacks it.
-          - os: ubuntu-26.04
-            name: Linux (GCC)
-          - os: macos-latest
-            name: macOS (Clang)
-          # Intel Macs. macOS 15's Homebrew bottles: the .dmg needs 15 or later.
-          - os: macos-15-intel
-            name: macOS Intel (Clang)
-            artifact_suffix: -Intel
-          - os: windows-latest
-            name: Windows (MSVC)
-            arch: x64
-          # Native ARM64 (docs/design/platform-support.md), not x64 emulated:
-          # "Check the package's architecture" fails a binary of any other kind.
-          - os: windows-11-arm
-            name: Windows ARM64 (MSVC)
-            arch: arm64
-            artifact_suffix: -ARM64
+      # changes' "Platforms to build": os, name, and arch / artifact_suffix where they're needed.
+      matrix: ${{ fromJSON(needs.changes.outputs.matrix) }}
 
     steps:
       - uses: actions/checkout@v5
