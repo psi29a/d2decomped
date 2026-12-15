@@ -7,7 +7,7 @@ reads the room's primary unit list as the chain at room1 `+0x74`, sorted by
 room1 `+0x74` by `FUN_006206b0`'s y value (links `+0xe8`), then returns its
 head"), and reads `FUN_00619f60` as the accessor that hands back room1 `+0x74`
 (drlg.md:1490). This row adds the reading from the disassembly and the oracle
-run. Read from the disassembly (148 bytes, 0x64c0c0..0x64c152), from the head
+run. Read from the disassembly (148 bytes, 0x64c0c0..0x64c153), from the head
 accessor `FUN_00619f60` (0x619f60..0x619f83) and from the key `FUN_006206b0`
 (0x6206b0..0x6206fe). Run by `tools/emu/room_unit_list_sort.py`
 (`--mutation-check`), which hooks the two helpers, seeds a room, a head cell and
