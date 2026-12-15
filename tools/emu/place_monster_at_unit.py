@@ -143,8 +143,9 @@ def build(machine, seed, **overrides):
     unit = _u32(machine.alloc(0x100))
     path = _u32(machine.alloc(0x40)) if cfg["has_path"] else 0
     record = _u32(machine.alloc(0x40)) if cfg["has_record"] else 0
-    machine.w32(unit, _u32(cfg["unit_type"]))
-    machine.w32(unit + PATH_FIELD, path)
+    unit_view = machine.view("unit", unit)
+    unit_view.type = _u32(cfg["unit_type"])
+    unit_view.path = path
     if path:
         machine.w32(path + STATIC_X, _u32(cfg["static_x"]))
         machine.w32(path + STATIC_Y, _u32(cfg["static_y"]))
@@ -178,11 +179,11 @@ def expected(cfg, claim):
         elif gate == "type_three_static" and unit_type == 3:
             static = True
         if static:
-            return (dynamic_value if offset_wrong else static_value), False
+            return (dynamic_value if offset_wrong else static_value), None
         if not path and not null_call:
-            return 0, False                     # a null path gives 0 without a call
+            return 0, None                      # a null path gives 0 without a call
         if getter_dropped:
-            return 0, False
+            return 0, None
         return dynamic_value, unit if unit_arg else path
 
     gate_x = ("dropped" if claim == "x_static_gate_dropped" else
@@ -202,16 +203,16 @@ def expected(cfg, claim):
                              claim == "x_dynamic_getter_dropped",
                              claim == "x_getter_unit_arg",
                              _u32(cfg["static_x"]), _u32(cfg["spot_x"]))
-    if x_called:
-        log.append(("getx", unit if claim == "x_getter_unit_arg" else path))
+    if x_called is not None:
+        log.append(("getx", x_called))
 
     y_value, y_called = spot(gate_y, claim == "y_null_path_getter",
                              claim == "y_static_offset_wrong",
                              claim == "y_dynamic_getter_dropped",
                              claim == "y_getter_unit_arg",
                              _u32(cfg["static_y"]), _u32(cfg["spot_y"]))
-    if y_called:
-        log.append(("gety", unit if claim == "y_getter_unit_arg" else path))
+    if y_called is not None:
+        log.append(("gety", y_called))
 
     if claim == "room_lookup_after_spot":
         log.append(room_entry)
@@ -275,13 +276,15 @@ def run_case(machine, rig, cfg, claim=None):
 
 # deterministic fixed cases: each name forces the fields that exercise one source
 FIXED = (
-    ("type_zero_dynamic", {"unit_type": 0}),
+    ("type_zero_dynamic", {"unit_type": 0, "has_path": True}),
+    ("type_one_dynamic", {"unit_type": 1, "has_path": True}),
     ("type_two_static", {"unit_type": 2}),
     ("type_four_static", {"unit_type": 4}),
     ("type_five_static", {"unit_type": 5}),
-    ("type_three_dynamic", {"unit_type": 3}),
+    ("type_three_dynamic", {"unit_type": 3, "has_path": True}),
     ("null_path_dynamic", {"unit_type": 1, "has_path": False}),
-    ("type_seven_dynamic", {"unit_type": 7}),
+    ("type_six_dynamic", {"unit_type": 6, "has_path": True}),
+    ("type_seven_dynamic", {"unit_type": 7, "has_path": True}),
     ("null_path_type_six", {"unit_type": 6, "has_path": False}),
     ("no_record", {"has_record": False, "unit_type": 0}),
     ("request_word", {"unit_type": 0, "request": 0x40, "radius": 3}),
