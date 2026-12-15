@@ -26,7 +26,7 @@ dword back after the run. Fixed cases cover a held first key, a first key
 that is not held with a held second, a first slot without a key and a held
 second, two slots without a key, a first key of 0xffff with a held second,
 two keys of 0xffff, a second key whose word carries bit 7 only, and a first
-key that is not held with a second slot without a key; 20 more are random.
+key that is not held with a second slot without a key; the rest up to `--count` are random.
 `--mutation-check` plants defects in the model and requires each to be caught.
 """
 import argparse
