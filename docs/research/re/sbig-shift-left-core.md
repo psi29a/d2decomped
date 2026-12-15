@@ -16,7 +16,7 @@ step; a width of zero digits skips the loop. Each accumulated word is written
 into EDI's ring at its own base `[EDI+0x10]` plus the running index: positions
 past EDI's count grow the destination first — the step from `sbig_grow_step`
 (0x4210a0) when `[EDI+0xc]` is 0, rounded up by `sbig_resize` (0x4216e0), with
-the old digits copied through FUN_0041d300 — and the number ends with a
+the new part zero-filled through FUN_0041d300 — and the number ends with a
 renormalisation call to FUN_00422140. A shift count of 32 skips the low-word
 merge entirely (s = 0).
 
