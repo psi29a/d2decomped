@@ -312,9 +312,9 @@ taken as it comes. The other types call `path_get_x` / `path_get_y` on
 The four callers push the same five words with the unit last and a count of 1.
 `FUN_0054e1e0` (the champion company, place-unit-then-company.md) passes
 radius 4 and its caller tests the answer for 0 before the champion mods
-(FUN_005a48c0); `FUN_005a0c00` (a unique's minions) passes radius 0x40 with
-the request word 0x40, and takes `FUN_005b23c0` on the same four words when
-its record is null; `FUN_0054df80` and `FUN_0054e090` pass radius 3 with a
+(FUN_005a48c0); `FUN_005a0c00` (a unique's minions) passes radius 3 with
+the request word 0x40 (0x5a0c69..0x5a0c75), and takes `FUN_005b23c0` on the
+same five words when its record is null; `FUN_0054df80` and `FUN_0054e090` pass radius 3 with a
 request word of 0.
 
 Modelled by tools/emu/place_monster_at_unit.py.
