@@ -315,7 +315,7 @@ def main():
     difference = compare(rig, args.seed, args.count)
     if difference:
         raise SystemExit(f"FAIL {difference}")
-    print(f"ok: {max(args.count, 3)} runs of FUN_{FUNC:08x}")
+    print(f"ok: {max(args.count, 6)} runs of FUN_{FUNC:08x}")
     if args.mutation_check:
         for mutation in MUTATIONS:
             caught = compare(rig, args.seed, args.count, mutation)
