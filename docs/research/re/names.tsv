@@ -877,6 +877,7 @@ address	name	evidence
 00480320	warden_tick	FUN_0044efa0 per frame: module +0xc, then FUN_00480230
 004803c0	warden_init	ECX seed: shutdown, seed = ECX, API = FUN_00518c10 (0 gives 0), loads the built-in module and starts it; verified by warden_client.py
 00480490	unit_path_ptr_touch	ECX unit, plain RET: FUN_00650590(unit+0x2c); sole caller FUN_004ae1d0; collision.md "Replaying a path-target action"
+004804e0	client_position_correction	ECX unit, EDX reported x, stack y/a/b/c (ret 0x10): stores the word pair at unit+0x8c, picks a subtiles tolerance from a and from the unit, and corrects or re-paths when the gap is outside it; verified by position_correction.py (position-correction.md)
 004817f0	get_7bc9b0	Returns DAT_007bc9b0. 5 sound callers (FUN_004ba020, FUN_004ba8f0, FUN_004dcaa0) (unnamed-frontier.md)
 00481800	get_7bc9b4	Returns DAT_007bc9b4. 4 sound callers (unnamed-frontier.md)
 00481810	get_7bc99c	Returns DAT_007bc99c. Callers FUN_004dcaa0, FUN_004dcd40 and one more (unnamed-frontier.md)
