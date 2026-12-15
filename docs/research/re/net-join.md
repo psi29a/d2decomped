@@ -60,8 +60,8 @@ config +0x19) is the only write to the word in the code.
   static buffer at 0x75d040, which is the answer. A result with no address falls back (0x40e11f): the
   error thunk 0x6b0168 must report 0x276d (10093), `FUN_0040d890` — the `WSAStartup(0x101)` wrapper,
   `NEG EAX; SBB EAX,EAX; ADD EAX,1` — must return non-zero, and the resolver runs a second time; that
-  second result sets a flag which makes the copy follow the teardown thunk 0x6b0138, also taken when the
-  second result has no address. The other ways out return 0. The two thunks 0x6b013e and 0x6b0138 are
+  second result sets a flag which makes the teardown thunk 0x6b0138 follow the copy, and the thunk is
+  also taken when the second result has no address. The other ways out return 0. The two thunks 0x6b013e and 0x6b0138 are
   unnamed here: the delay-import slots at 0x6cc5xx hold 0x800000xx markers, so `game-functions.tsv` lists
   them as `Ordinal_1260` and `Ordinal_11660`. Callers: `FUN_00434790` (0x434828) and `FUN_0052a680`
   (0x52a6e8). `tools/emu/host_address_string.py` hooks the scan, the resolver, the error, the startup
