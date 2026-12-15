@@ -13,10 +13,10 @@ requires the flags word at `+0x8` to carry the bit the dwords at 0x6ce268 and
 0x6ce270 ask for (the entry tests 0x6ce270 first), reads GetTickCount through
 `CALL [0x6cc260]`, turns both that tick and the stamp at `+0x44` into
 thousandths with the 0x10624dd3 multiply-and-shift-6 pair, and takes the
-difference mod 2^32. When the difference is above the interval at `+0x40`
-(unsigned) and the callback slot at `+0x34` is filled, it pushes the address of
-a stack word holding the control and calls the callback, which cleans the word;
-the entry answers 1 on this half and 0 when the flags word turns it away.
+difference mod 2^32. When the flags pass it answers 1 either way; the
+unsigned difference above the interval at `+0x40` and a filled callback slot at
+`+0x34` gate only the callback, which runs with the address of a stack word
+holding the control (the callback cleans the word).
 
     004fd860  PUSH EBP
     004fd861  MOV EBP,ESP
@@ -73,9 +73,9 @@ the entry answers 1 on this half and 0 when the flags word turns it away.
 runtime-support.md "The internal-error path" describes the four-call sequence;
 the oracle hooks the three callees and the exit hook raises, since the real code
 does not pass it. The kind 8 at `+0`, the flags at `+0x8` and the callback at
-`+0x34` are the family's, as in the siblings scrollbar_reset and
-scrollbar_method_run_callback, which take the control itself in ECX the same
-way. The two dwords at 0x6ce268 and 0x6ce270 come from the bit table
+`+0x34` are the family's, as in the sibling scrollbar_reset, which takes the control itself in ECX;
+the sibling scrollbar_method_run_callback takes a holder on the stack and reads
+the control from the holder's first word. The two dwords at 0x6ce268 and 0x6ce270 come from the bit table
 (bit-ops.md); the oracle reads their live values and folds them into the cases.
 `XrefsTo 0x4fd860` on 2026-12-11 lists the one data reference at `0x4fda20` in
 `FUN_004fd9d0`, the table the sibling scrollbar_method_run_callback names.
@@ -521,7 +521,7 @@ class Rig:
         mu.mem_write(CONTROL, pattern(CONTROL_SIZE, seed))
         machine.w32(CONTROL + KIND_WORD, kind)
         machine.w32(CONTROL + FLAGS, flags)
-        machine.w32(CONTROL + FLAGS_ALT, flags_alt)
+        machine.w32(CONTROL + FLAGS_ALT, flags_alt)     # scaffold word, not a control field
         machine.w32(CONTROL + CALLBACK, CALLBACK_SLOT if has_callback else 0)
         machine.w32(CONTROL + INTERVAL, interval)
         machine.w32(CONTROL + LAST, last)
@@ -614,8 +614,11 @@ def main():
     parser.add_argument("--count", type=int, default=300)
     parser.add_argument("--mutation-check", action="store_true")
     options = parser.parse_args()
-    exe = options.exe or Path(os.environ.get("D2D_GAME_EXE", ""))
-    if not exe or not Path(exe).is_file():
+    exe = options.exe
+    if exe is None:
+        env = os.environ.get("D2_GAME_EXE") or os.environ.get("D2D_GAME_EXE")
+        exe = Path(env) if env else Path(emu.data_path()) / "bin" / "game.exe"
+    if not exe.is_file():
         raise SystemExit("pass --exe /path/to/game.exe (1.14d)")
     digest = hashlib.sha256(Path(exe).read_bytes()).hexdigest()
     if digest != SHA256:
