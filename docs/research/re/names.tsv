@@ -1083,6 +1083,7 @@ address	name	evidence
 004ae110	monster_data_list	ECX unit: monster data + 0x30 (the modifier list); 0 for a non-monster or no data; verified by unit_client.py
 004ae170	monster_data_state_gate_addr	ECX unit: returns the address of monster data +0x34, not dereferenced; callers FUN_0046ce40, FUN_0046d110; collision.md "Two more monster type-data accessors"
 004ae1d0	monster_replay_path_target	naked ESI unit: in mode 1-0xb/0xd-0xf, FUN_00465bf0(unit, 0), FUN_00480490(unit), tail-calls FUN_00480e70(unit, 1); sole caller FUN_004aff60; collision.md "Replaying a path-target action"
+004ae210	monster_light_apply	ECX unit: a monster gets a light at +0x64, radius max(MonStats2 +0x11e, gear light AL), colour from +0x11f..+0x121; Den of Evil forces radius 3; callers FUN_004ae8d0, FUN_004aff60, FUN_00478bb0, FUN_004aedd0; monster-light.md
 004ae320	monster_type_test_04	ECX unit: a monster gives FUN_004ac7e0(unit, 4), else 0; verified by unit_client.py
 004ae340	monster_type_test_40	ECX unit: a monster gives FUN_004ac7e0(unit, 0x40), else 0; verified by unit_client.py
 004ae360	monster_type_test_08	ECX unit: a monster gives FUN_004ac7e0(unit, 8), else 0; verified by unit_client.py
