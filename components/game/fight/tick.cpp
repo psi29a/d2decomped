@@ -48,6 +48,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 #include <tuple>
 #include <unordered_map>
 #include <utility>
@@ -668,20 +669,36 @@ auto Fight::world(bool in_moor, std::uint32_t now_ms, float elapsed, const Crowd
             // FUN_005b23c0 -> FUN_005b2a00 radius 1 in the dead one's room,
             // spawn_spot; none: no worm).
             for (auto& monster : monsters)
-                if (!monster.alive() && std::exchange(monster.impregnated, false))
-                    if (const auto* impregnate = game_data->skills.get(game_data->skills.by_name.contains("Impregnate") ? game_data->skills.by_name.at("Impregnate") : -1)) {
-                        const auto worm = game_data->monsters.by_id.find(impregnate->summon);
-                        const int worm_type = level_monster(*game_data, *level, worm != game_data->monsters.by_id.end() ? int(worm->second) : int(game_data->mon_bin[0x227]));
-                        int at_x = 0, at_y = 0;
-                        if (!spawn_spot(*game_data, *level, crowd, &spawning.levels[level], worm_type, int(std::floor(monster.unit.x * 5)), int(std::floor(monster.unit.y * 5)), 1,
-                                        room_of(*level, monster.unit.x, monster.unit.y), at_x, at_y)) continue;
-                        auto young = make_monster(*game_data, worm_type, (float(at_x) + 0.5f) / 5, (float(at_y) + 0.5f) / 5, rng, monster.difficulty, true, game_players(), level->id,
-                                                  d2d::rules::Rng{ spawning.game.next() }, spawning.region(level->id));
-                        young.aware = true;
-                        set_mode(*game_data, young, impregnate->summode.empty() ? "NU" : impregnate->summode, now_ms);
-                        d2d::log::info("a painworm comes out of {}", monster.npc.name);
-                        born.push_back(std::move(young));
+                if (!monster.alive() && std::exchange(monster.impregnated, false)) {
+                    const int skill_id = std::exchange(monster.impregnate_skill, -1);
+                    const int fallback_id = game_data->skills.by_name.contains("Impregnate") ? game_data->skills.by_name.at("Impregnate") : -1;
+                    const auto* impregnate = game_data->skills.get(skill_id >= 0 ? skill_id : fallback_id);
+                    int base_worm = -1;
+                    if (impregnate && !impregnate->summon.empty()) {
+                        base_worm = game_data->monsters.row(impregnate->summon);
                     }
+                    if (base_worm < 0) {
+                        constexpr std::size_t kPainwormBin = 0x227;
+                        if (kPainwormBin < game_data->mon_bin.size()) base_worm = int(game_data->mon_bin[kPainwormBin]);
+                        else if (game_data->mon_bin.empty() && kPainwormBin < game_data->monsters.types.size()) base_worm = int(kPainwormBin);
+                    }
+                    if (base_worm < 0) continue;
+                    const int worm_type = level_monster(*game_data, *level, base_worm);
+                    if (worm_type < 0 || std::size_t(worm_type) >= game_data->monsters.types.size()
+                        || std::size_t(worm_type) >= game_data->mon_npc.size()) continue;
+                    int at_x = 0, at_y = 0;
+                    if (!spawn_spot(*game_data, *level, crowd, &spawning.levels[level], worm_type, int(std::floor(monster.unit.x * 5)), int(std::floor(monster.unit.y * 5)), 1,
+                                    room_of(*level, monster.unit.x, monster.unit.y), at_x, at_y)) continue;
+                    auto young = make_monster(*game_data, worm_type, (float(at_x) + 0.5f) / 5, (float(at_y) + 0.5f) / 5, rng, monster.difficulty, true, game_players(), level->id,
+                                              d2d::rules::Rng{ spawning.game.next() }, spawning.region(level->id));
+                    young.aware = true;
+                    constexpr std::array<std::string_view, 16> kMonModes{ "DT", "NU", "WL", "GH", "A1", "A2", "BL", "SC", "S1", "S2", "S3", "S4", "DD", "KB", "SQ", "RN" };
+                    const std::string_view spawn_mode = impregnate && std::ranges::contains(kMonModes, std::string_view(impregnate->summode))
+                        ? std::string_view(impregnate->summode) : std::string_view("NU");
+                    set_mode(*game_data, young, spawn_mode, now_ms);
+                    d2d::log::info("a painworm comes out of {}", monster.npc.name);
+                    born.push_back(std::move(young));
+                }
             foes.resize(allies);
             std::vector<int> born_ids;
             for (auto& young : born) {

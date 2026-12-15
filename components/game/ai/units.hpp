@@ -373,6 +373,7 @@ struct Monster {
     int command_foe = -1, command_until = 0;
     int command_corpse = -1;                  // AI command 0xe's unit: the corpse its fetish shaman raises (a Monster::id)
     bool impregnated = false;                 // state 0x6e (Impregnate, do 133): dead, a painworm comes out (FUN_005d21b0)
+    int impregnate_skill = -1;                // skill id on state 0x6e's statlist (FUN_006260e0 in FUN_005d21b0)
     // A skill's sequence (MonSeq.txt): its next row, and the shot done
     // (unit flag 0x40: no more of its events 1 / 2, FUN_005a8670).
     int seq_done = 0;
