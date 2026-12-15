@@ -1542,7 +1542,7 @@ unit, no stack arguments, in the order `FUN_00480810` calls them:
   lookup: classes 0xf3 and 0x14d in mode 0xb return 0x725328, and classes
   0x21f, 0x220 and 0x23a in mode 0xa return 0x725334 (single static rows). A
   failed MonStats2 lookup returns 0 as well. Otherwise the unit's class (`+4`)
-  goes to `FUN_00451fe0` (the MonStats→MonStats2 row fetch, read at collision.md:1686):
+  goes to `FUN_00451fe0` (the MonStats→MonStats2 row fetch, see "A per-mode MonStats2 flag test: `FUN_004afbc0`" below):
   a row whose eight-byte field at `+0x104` carries the mode's bit — byte
   `mode>>3`, bit `mode&7`, tested against the power-of-two masks at `0x6ce268`
   (the same table `monstats2_mode_flag_test` and the Fog reads use) selects
@@ -1555,8 +1555,9 @@ unit, no stack arguments, in the order `FUN_00480810` calls them:
   the "over" handling the two switches here read), and combat.md:925 names row
   3 of the second table a get-hit row. The oracle is
   `tools/emu/monster_mode_row.py` (fake MonStats/MonStats2 tables behind
-  game.exe's own pointer at 0x744304, as act5_search.py does; 200 cases,
-  9 mutants each caught by a fixed case). d2d: not ported as a function; the
+  game.exe's own pointer at 0x744304, as act5_search.py does); `cd tools/emu &&
+  .venv/bin/python monster_mode_row.py --exe /path/to/game.exe --mutation-check`
+  prints the case and caught-mutation totals (run 2026-12-15). d2d: not ported as a function; the
   caller has no d2d equivalent found either.
 - **`FUN_004bdff0`** (fastcall ECX unit; 0x30 bytes, `004bdff0`..`004be01c`,
   plain `RET`): the object's per-frame step. `FUN_004bcbb0(unit)` runs
@@ -2886,8 +2887,10 @@ effects). No disagreement found.
 
 `tools/emu/monster_mod_slot_call.py` runs `FUN_004add90` in stock game.exe with
 the table filled by recorder stubs and checks the ordered calls (index, ECX,
-EDX and the pushed flag), EAX and the stack against the reading above: 32 cases
-on 2026-12-15, and 23 planted defects each caught by a fixed case.
+EDX and the pushed flag), EAX and the stack against the reading above.
+`cd tools/emu && .venv/bin/python monster_mod_slot_call.py --exe
+/path/to/game.exe --mutation-check` prints the case and caught-mutation totals
+(run 2026-12-15).
 
 Not traced: the other table entries; when slots 0, 1 and 3 run in play;
 what gating, if any, limits slot 2 on a dead unit per tick.
