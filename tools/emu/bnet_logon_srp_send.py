@@ -7,8 +7,8 @@
 
 1. FUN_005221f0 (0x5221f0..0x52230a) takes ECX a user name, EDX a password and
    one stack word holding another password, and answers 0. `logon_word_send_pick`
-   (FUN_0051c350, its word 1 branch) calls it after clearing the 0x56 and 0x52
-   reply slots; srp-sha.md names the two SRP helpers it calls.
+   (FUN_0051c350, its word 1 branch) calls it after FUN_00520c00 clears the two reply arrays at index
+   0x56; srp-sha.md names the two SRP helpers it calls.
 2. It zeroes the SRP client record at 0x882680 (0xbc bytes, through
    `FUN_0041d300`) and the counter at 0x882538, copies the three strings into
    0x100-byte buffers with `FUN_004135d0` and uppercases those three buffers
