@@ -335,7 +335,7 @@ class Rig:
         HeapAlloc words are gone and the four incoming words are still there."""
         self.calls.append(("post", tuple(current.arg(index)
                                          for index in range(4))))
-        self.post_head = struct.unpack("<I", bytes(current.read(HEAD, 4)))[0]
+        self.post_head = current.r32(HEAD)
         self.post_record = bytes(current.read(self.block_at, RECORD_SIZE))
         return 0x88880000
 
