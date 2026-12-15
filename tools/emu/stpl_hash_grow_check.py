@@ -230,7 +230,7 @@ def main():
     difference = compare(rig, model, args.seed, args.count)
     if difference:
         raise SystemExit(f"FAIL {difference}")
-    print(f"ok: {args.count} calls of FUN_{FUNC:08x}")
+    print(f"ok: {max(args.count, len(fixed_cases())) + 20} calls of FUN_{FUNC:08x}")
     if args.mutation_check:
         for mutation in MUTATIONS:
             caught = compare(rig, model, args.seed, args.count, mutation)
