@@ -357,7 +357,7 @@ def walk_model(case, mutation, calls, addrs, values):
     stored = []
     count = 0
     fatal_entry = None
-    for addr, value in zip(addrs, values):
+    for addr, value in zip(addrs, values, strict=True):
         if mutation == "predicate_ecx_is_container":
             calls.append(("predicate", (CONTAINER, arg4)))
         elif mutation == "predicate_edx_is_zero":
@@ -531,7 +531,7 @@ class Rig:
         self.calls = []
         self.bad = 1 if bad else 0
         addrs = entry_addrs(len(values))
-        self.matches = dict(zip(addrs, values))
+        self.matches = dict(zip(addrs, values, strict=True))
         mu.mem_write(CONTAINER, bytes(CONTAINER_SIZE))
         machine.w32(CONTAINER + HEAD_OFFSET, addrs[0] if addrs else 0)
         for number, addr in enumerate(addrs):
@@ -601,7 +601,7 @@ def main():
     difference = check(exe, args.seed, args.count)
     if difference:
         raise SystemExit(f"FAIL {difference}")
-    print(f"ok: {args.count} cases for FUN_{FUNC:08x} {NAME} ({fixed} of them fixed)")
+    print(f"ok: {max(args.count, len(fixed_cases()))} cases for FUN_{FUNC:08x} {NAME} ({fixed} of them fixed)")
     if args.mutation_check:
         for mutation in MUTATIONS:
             caught = check(exe, args.seed, args.count, mutation)
