@@ -752,6 +752,7 @@ or client-state parity. Recheck with
 | `FUN_004c0ff0` | Parallel item-unit constructor using packet data at `+0xd`, with the same saved-header / bitstream flow and post-read identified / optional requirement handling as `004c0f20`. |
 | `FUN_004c1160` | Fills an output record with unit stats `6`, `8`, and `10`, plus left/right skill class and node IDs; absent skills use `-1` class and zero node ID. |
 | `FUN_004c1a70` | Frees graphics state and, when the unit has an inventory, its inventory object. If the global teardown flag is set, also detaches the unit from its room and releases associated room-side data. |
+| `FUN_004c1c90` | Frees a located item from a unit: the worn spot (`FUN_00627d40`) picks a hand refresh for spots 4 and 5, the inventory head and the record go to `FUN_0063ad90` (out of its grid), and the tail removes the record's id and type from table A through `FUN_00465ee0`. Verified in the emulator below. |
 | `FUN_004c1f30` | Handles a client stat update for a located unit. A special stat id `0xcc` updates a local item value; otherwise it applies the stat when flagged and refreshes the local player's derived state. Positive stat `0x46` clears two item flags when present. |
 | `FUN_004c20b0` | Parses a saved-item packet, requires the local player and inventory, creates an item with `004c0f20`, assigns it as the cursor item, updates inventory links, and refreshes the client. Missing required player/inventory state asserts at lines `0xb0c` / `0xb13`. |
 | `FUN_004c2340` | Parses the alternate saved-item packet form, removes a matching prior unit, creates the new item with `004c0ff0`, sets its mode to `0x46`, assigns it to the cursor, and updates the inventory/client. |
@@ -798,3 +799,35 @@ cases pass, and `--mutation-check` plants five defects (act gate inverted,
 inventory gate inverted, unlink word 1, map detach dropped, room-release gate
 ignored) and catches each (run 2026-12-14: `cd tools/emu && .venv/bin/python
 item_unit_free.py --exe <game.exe> --mutation-check`).
+
+### Verified in the emulator: `FUN_004c1c90` (`client_item_free`)
+
+This is what `tools/emu/client_item_free.py` pins down against game.exe 1.14d.
+**ESI** the unit, one stack argument the item record, **ECX** whatever the caller
+left (`RET 4`; the answer is whatever `FUN_00465ee0` returns). The eleven callees
+are hooked as recorders or scripted deciders, so no game code below this function
+runs in the run.
+
+In order: `FUN_00627d40(record)` reads the worn spot (items-common-trace.md, the
+byte at item data `+0x44`; the record's own type at `+0` has to be 4 and its item
+data at `+0x14` non-null, else 0). A 4 or 5 is a hand, and then
+`FUN_0063d2b0([unit + 0x60], record)`, `FUN_00623d60(unit, record)`,
+`gfx_layer_flags_clear(unit, that byte)` and `inv_slot_item_by_mode(unit,
+[unit + 0x60], &record, spot)` run; the third argument is the address of the
+argument slot (`LEA EAX,[EBP + 8]` at `0x4c1cce`). The head and the record then go
+to `FUN_0063ad90`, which takes the item out of a grid
+(detach-item-from-container.md); a null result ends the body. With `[unit]` 0 the
+head goes to `FUN_0063bef0` and its result is dropped, then
+`FUN_006280a0(found, 0x100, 0x96, 0x6dab78)` runs; a null result there releases the
+item's stats through `FUN_006277f0(unit, found)` (inventory.md: the stats detach
+`FUN_0063aaf0` uses), and `FUN_0063be30(head, spot)` closes the body. The tail
+hands `unit_remove_table_a` the record's id (`+0xc`) and type (`+0`), or -1 and 6
+for a null record.
+
+Callers: `FUN_004c2e90` (`0x4c2efd`) and `FUN_004c3980` (`0x4c3a08`, `0x4c3a25`),
+the second the other player's weapon switch (weapon-switch.md), which passes the
+item `client_unit_find` located by id and the item of the parsed body slot. Neither
+call site sets ECX, so the value the getter runs with comes from the preceding
+call; that getter reads its stack argument only. 38 defects are planted and caught
+(run 2026-12-15: `cd tools/emu && .venv/bin/python client_item_free.py --exe
+<game.exe> --mutation-check`, and the same at `--count 1`).
