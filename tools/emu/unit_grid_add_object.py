@@ -17,7 +17,7 @@ was under 3000 writes an entry in that slot:
 | +0x04 | the spot x × 8 |
 | +0x08 | the spot y × 8 |
 | +0x0c | the unit |
-| +0x10 | 0, then the cell's chain link |
+| +0x10 | the cell's chain link (0 when the entry ends the chain) |
 
 The count still goes up when it was 3000 or more: that path skips the entry,
 the grid flag and the cell. The spot comes from the unit's path, on the gate
@@ -28,8 +28,9 @@ Then `DAT_006ce274` (8) is OR'd into the grid's first dword and the entry is
 appended to the cell's chain at `cell+0x10`, walking to the tail. The answer
 is the old chain tail, the count on the skipped path and 0 on an empty chain.
 
-At a count of 3000 - 1 the slot lands over the count itself, so the x word
-replaces it after the increment.
+At a count of 3000 - 1 the entry is the last of the array (grid + 0xea50 to
+grid + 0xea63, x at grid + 0xea54), and the count at grid + 0xea64, just past
+the array, becomes 3000 with the insertion.
 
 The one caller `FUN_004dd7c0` (the grid fill) adds a kind 0 entry for a unit
 and, when its flags_ex bit 0x80 is set (an object drawn, lighting.md), this
@@ -43,7 +44,8 @@ The two spot getters are hooked and answer from a script. The grid, the unit
 and the cell are planted, the call runs, and the model computes the counter,
 the grid flag, the five entry dwords, the chain and the answer before the call
 and compares after it. The model writes its dwords in the program's order, so
-the slot that lands over the count comes out as the engine leaves it.
+the last free slot and the count just past the array come out as the engine
+leaves them.
 
 `--mutation-check` flips one expectation per defect, checked against the fixed
 list first so `--count 1` reaches it.
@@ -129,8 +131,9 @@ def build(machine, seed, **overrides):
     cell = _u32(machine.alloc(0x20))
     machine.w32(grid + GRID_COUNT, _u32(cfg["count"]))
     machine.w32(grid + GRID_FLAG, _u32(cfg["flags"]))
-    machine.w32(unit, _u32(cfg["unit_type"]))
-    machine.w32(unit + PATH_FIELD, path)
+    unit_view = machine.view("unit", unit)
+    unit_view.type = _u32(cfg["unit_type"])
+    unit_view.path = path
     if path:
         machine.w32(path + STATIC_X, _u32(cfg["static_x"]))
         machine.w32(path + STATIC_Y, _u32(cfg["static_y"]))
@@ -243,7 +246,7 @@ def expected(cfg, claim):
     else:
         link_at = cell + (0x14 if claim == "cell_head_ignored" else CELL_LINK)
         mem[link_at] = 0 if claim == "cell_tail_link_zeroed" else entry
-        chain = [] if claim == "cell_tail_link_zeroed" else [entry]
+        chain = [] if claim in ("cell_tail_link_zeroed", "cell_head_ignored") else [entry]
 
     answer = nodes[-1] if nodes else 0
     if claim == "retval_is_entry":
@@ -325,7 +328,7 @@ FIXED = (
     ("limit_reached", {"count": 0xBB8, "chain": 2}),
     ("limit_passed", {"count": 0xBB9}),
     ("count_wrapped", {"count": 0xFFFFFFFF, "chain": 1}),
-    ("flag_already_set", {"count": 9, "flags": 0x30, "chain": 1}),
+    ("flag_already_set", {"count": 9, "flags": 0x38, "chain": 1}),
 )
 
 
@@ -349,13 +352,9 @@ def main():
     rig = Rig(machine)
     rig.install()
 
-    fixed = []
-    for index, (name, over) in enumerate(FIXED):
-        cfg = build(machine, 404_606 + index * 97, **over)
-        fixed.append((name, cfg))
-
     made = 0
-    for _name, cfg in fixed:
+    for index, (_name, over) in enumerate(FIXED):
+        cfg = build(machine, 404_606 + index * 97, **over)
         run_case(machine, rig, cfg, None)
         made += 1
     seed = args.seed
@@ -387,8 +386,17 @@ def main():
             caught = False
             probe = 0
             while not caught and probe < 60:      # fixed cases first, then random probes
-                if probe < len(fixed):
-                    cfg = dict(fixed[probe][1])
+                if probe < len(FIXED):
+                    cfg = build(machine, 404_606 + probe * 97, **FIXED[probe][1])
+                else:
+                    cfg = build(machine, args.seed + 9000 + probe)
+                try:
+                    verify(machine, rig, cfg)
+                except CaseFailure:
+                    probe += 1
+                    continue
+                if probe < len(FIXED):
+                    cfg = build(machine, 404_606 + probe * 97, **FIXED[probe][1])
                 else:
                     cfg = build(machine, args.seed + 9000 + probe)
                 try:
