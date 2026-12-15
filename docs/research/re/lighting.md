@@ -70,6 +70,27 @@ The environment struct is 0x38 bytes. `FUN_0061be40` makes it, and
 - **Ambient sound:** day while the phase index is 1..3 (`FUN_004e42e0`
   via `FUN_0061c220`), so 0° to 180°; else night.
 
+### The colour blend (`FUN_0061bce0`)
+
+The ambient bytes +0x18..+0x1a come from blending between two day-cycle
+keyframes: `0x744438` when the stack word is 3, else `0x7443f0` when the flag
+at environment +0x30 is zero and `0x744480` when it is not; light_step_set
+names the same records. Each entry is
+12 bytes — a time-like dword and RGB at +8..+0xa. With n = phase [0], j wraps
+to 0 when n + 1 reaches 6; from times ti/tj, scale s and the base time B the
+blend runs on `D/V` with D = B − (ti × s) and V = ((tj × s) − (ti × s)), both
+wrapped to int32. Each channel is its entry byte plus `trunc(diff × W + 0.5)`,
+where diff is the keyframe's byte difference per channel and W a single shared
+quotient; V of 0 truncates each channel indefinite (0x80000000). An index past
+5 would read beyond the table; the oracle keeps its cases below that.
+
+Two details cost time to find. The decompiler shows the flag test as EBX[0xc]
+while the instruction reads [EBX+0x30], and objdump plus Ghidra label the D8 C1
+sequence a multiply while it adds (probed through stored results: it is FADD).
+The oracle `tools/emu/phase_colour_blend.py` models this; it runs one
+emulator per case because state from an earlier call in the same process shifts
+the +0x1a byte by one that FNINIT before each call does not clear.
+
 ### Environment accessors
 
 `FUN_0061aa60(game)` returns the environment record at game `+4` and asserts
@@ -282,8 +303,12 @@ there; Act 5 is outside todo.md.
   3dfx 4, opengl 5, d3d 6, rave 7. So neither software mode gets here. They
   fill 6 × 6 vertices of 12 bytes, the raised-roof rule the same: a non-zero
   height gives each +0xc and the environment's RGB. `FUN_004de260` adds
-  `FUN_004f6760`, which asserts driver 4 or more and perspective on. d2d copies
-  the software path, so it isn't affected. The driver has its own test
+  `FUN_004f6760`, which asserts driver 4 or more and perspective on. For
+  `FUN_004de190` (the floor/roof vertex fill for a 0x100 material) each projected
+  vertex's +4 slot picks up a signed offset from `DAT_0071146c` — negated when EAX
+  is 1, positive when 2 — and with the corner flag set only the four corners go;
+  traced by tools/emu/vertex_grid_project.py (names vertex_grid_project). d2d
+  copies the software path, so it isn't affected. The driver has its own test
   (`FUN_00405c30`: 3dfx 4, window 1, d3d 6, else 3), so opengl, rave or d3d
   with window send this table to a software driver. A default setup doesn't: the config starts
   zeroed, D2.ini's VIDEO keys default to 0 (switches.md), and the registry's `Render` is

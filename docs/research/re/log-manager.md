@@ -86,7 +86,7 @@ list head.
 - **`FUN_0040ffd0`** stops the log thread: sets `DAT_0075e830`, waits up
   to 30 s for the thread `DAT_0075d2e8`, closes it, and under the section
   `0x75e838` empties the queue (`FUN_0040fed0`) and clears its state.
-  Its caller is `FUN_00407de0` (runtime-support.md).
+  Its caller is the unnamed `_atexit` cleanup at `0x407f20` (runtime-support.md).
 
 ## The CPU lines
 
@@ -119,6 +119,8 @@ The logging start-up `FUN_004076b0` (runtime-support.md) calls
   sections of 0x18 bytes at `0x88c7a8` (an array constructor, with
   `0x40eb60` as the destructor).
 - **`FUN_0040eb30`** returns at once; four unwind funclets call it.
+
+- **`FUN_004107a0`** (`log_shutdown_import_call`): twelve bytes, `PUSH 0x75e880`, `CALL dword ptr [0x006cc1fc]` and a bare `RET`, then four `cc`. The push is the body's only stack change and the call site at `0x407f43` is followed by no `ADD ESP`, so the imported call takes the word. The slot is a shared import (`XrefsTo 0x6cc1fc` on 2026-12-09 lists about fifty reads, from `FUN_00409c80`, `d2d_shutdown_881764`, `__mtdeletelocks` and `FUN_0040d8e0` among others), so the oracle claims the word and the slot and names no API behind them. The word is the address `FUN_004109d0` pushes through the slot `0x006cc210` as well. The call site `0x407f43` lies in the unnamed `_atexit` cleanup at `0x407f20` (77 bytes, `0x407f20`..`0x407f6c`; `game-functions.tsv` has no row there), whose run calls the queue flush `FUN_0040f8a0` just before and the log-thread stop `FUN_0040ffd0` just after. Run `cd tools/emu && .venv/bin/python log_shutdown_import_call.py --exe /path/to/game.exe --mutation-check`.
 
 ## No caller
 

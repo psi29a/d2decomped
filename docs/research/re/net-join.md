@@ -51,6 +51,24 @@ config +0x19) is the only write to the word in the code.
   - a blocking `connect`. On failure the socket (`DAT_00730ae0`) is set to -1.
 
   **The port is fixed at 4000.** No option changes it.
+
+  `FUN_0040e0d0` (the `host_address_string` row of `names.tsv`) takes the host in **ECX**. The sscanf-like
+  `FUN_00684bd5` runs it against `"%d.%d.%d.%d"` at 0x6cdea4; a return of 4 means the host was already a
+  dotted quad and that same pointer comes back (0x40e0ff). Otherwise the name goes to the resolver thunk
+  0x6b0192, whose result carries an address list at +0xc: when the list and its first entry are both
+  present, the entry's word goes to 0x6b013e and the text it returns is copied, NUL included, into the
+  static buffer at 0x75d040, which is the answer. A result with no address falls back (0x40e11f): the
+  error thunk 0x6b0168 must report 0x276d (10093), `FUN_0040d890` — the `WSAStartup(0x101)` wrapper,
+  `NEG EAX; SBB EAX,EAX; ADD EAX,1` — must return non-zero, and the resolver runs a second time; that
+  second result sets a flag which makes the teardown thunk 0x6b0138 follow the copy, and the thunk is
+  also taken when the second result has no address. The other ways out return 0. The two thunks 0x6b013e and 0x6b0138 are
+  unnamed here: the delay-import slots at 0x6cc5xx hold 0x800000xx markers, so `game-functions.tsv` lists
+  them as `Ordinal_1260` and `Ordinal_11660`. Callers: `FUN_00434790` (0x434828) and `FUN_0052a680`
+  (0x52a6e8). `tools/emu/host_address_string.py` hooks the scan, the resolver, the error, the startup
+  wrapper, the text call and the teardown, seeds a host with two resolver results and compares the call
+  log, the answer, the registers, the teardown order and the buffer against a model written from the
+  disassembly; each planted defect diverges on one fixed case (29 of them on 2026-12-15).
+  Run: `cd tools/emu && .venv/bin/python host_address_string.py --exe ../../../deps/bin/game.exe --mutation-check`
 - **Connect wait** (`FUN_0052b050`) waits 100 ms for the connect thread. On success it sets `DAT_00882d04` = 1 and starts the receive thread
   (`FUN_0052ab00`, priority 1). It returns 2 for success, 0 for failure and 1 while still pending.
   `FUN_0044bad0` gives up after 10000 ms (0x2711) and calls `FUN_0044e380`, the disconnect.
@@ -92,7 +110,17 @@ config +0x19) is the only write to the word in the code.
 - **Send** (`FUN_0052ae50(len, flag, buf)`). The local modes deliver through `FUN_0052b690`. TCP goes to `FUN_0052ae00`,
   a single `send`. **C->S traffic has no length header and is not compressed.** The server
   frames it by id and size.
-- **Close** (`FUN_0052a7e0`) sets `DAT_00882d00`, waits 6 s for the thread, frees the queues and closes the socket.
+- **Close** (`FUN_0052a7e0`, no arguments, plain `RET`) sets `DAT_00882d00`, waits 6 s for the thread, frees the
+  queues and closes the socket. Under the lock at `0x882ce8` it frees `DAT_00882b34` (`.\SRC\Client.cpp` line
+  0xda) when that word is not null, zeroes it and sets `DAT_00882d00` to 1 before leaving the lock. Then
+  `WaitForSingleObject(DAT_00882cd8, 6000)`, the two queue frees with the lock in ECX and the list heads in EDX
+  (system first), `DeleteCriticalSection`, and the local-mode test `FUN_0052b7e0`: when it answers 0 the socket
+  word `DAT_00730ae0` goes to `FUN_0040d880` (`closesocket`, safesock.md) and is set to -1, after which the tail
+  jump at `0x52a882` calls `WSAGetLastError` (import `0x6cc598` through the thunk at `0x6b0168`).
+  `tools/emu/net_close_sequence.py` replaces the five import stubs by name and hooks the four local helpers, and
+  compares the event log, the three global words, EAX, ESP and EIP against a model written from the
+  disassembly; each planted defect diverges on one fixed case (30 of them on 2026-12-15).
+  Run: `cd tools/emu && .venv/bin/python net_close_sequence.py --exe ../../../deps/bin/game.exe --mutation-check`
 - **Queue free** (`FUN_0052b8b0`, ECX a lock, EDX the list head; called twice by `FUN_0052a7e0`, `0x52a840` and
   `0x52a84f`): under the lock, frees each node (next at +0x20c; `.\SRC\D2Net.cpp` line 0x5d); returns 1.
 - **A checked local send** (`FUN_0052adc0`, DX the length, one stack argument): the length above 0x204 is the internal
@@ -549,6 +577,7 @@ pointers. Not run in `tools/emu`. Rows run in address order.
 | `FUN_0052e770` | ECX game key: closes the game. With the table set, enters its lock and looks the key up; a miss leaves the lock. With a GS interface (`DAT_00883d50`, its slot 0 set) calls slot 0 (game `+0x90`, frames `+0xa8` / 25); a bad code pointer is fatal (line 0x107c). A game without a lock is fatal (0x108d); else enters it, tears the game down (`FUN_0052c7f0`, act1-end.md) and deletes the record, leaving the table lock (`FUN_0052e5d0`, −1) | `FUN_0052e9c0` (`0x52ea90`), `FUN_0052fd90` (`0x52fe7c`, the empty-game close), `FUN_005645e0` (`0x564671`) |
 | `FUN_0052e8e0` | (client; `ret 4`): the game list. For each live slot whose game is found, one S->C 0xB2 (`FUN_0053b1b0`: ECX client, EDX game id `+0x28`, then the u16 `+0x8c` and a copy of the name `+0x2a`); then one with id 0xffff, 0 and an empty string | `FUN_0052e9b0` |
 | `FUN_0052e9b0` | ECX client: `FUN_0052e8e0(client)` | `FUN_0053f100`, C->S 0x6a (`0x53f2ba`) |
+| `FUN_0052e9c0` | the server's close-everything pass: a task-system teardown (`FUN_00564890`, Task.cpp, its only caller), then each live key of the 1024-slot table at `0x882d38`..`0x883d38` (values 0 and −1 are empty slots): a null `server_game_find_locked` result asserts line 0x1206; per client on the record's list (`+0x88`, next `+0x4a8`) packet B0 and 06 queues, the unit send, and while `client_save_ready` holds at record byte `+0x6a` in {1, 2} a spin over `FUN_0052e110`, then `FUN_00539da0`'s remove-and-save; last a null `+0x18` lock word asserts line 0x1064 instead of the usual leave and `FUN_0052e770`. Returns `0x883d38` | `FUN_0044cf20` (`0x44d04d`), `FUN_0044efa0` (`0x44f2f9`, under a `DAT_007a0610` test) |
 | `FUN_0052eb50` | (out, n; `ret 8`): zeroes n + 1 u16; for each live game, `out[min(+0x8c, n)]` + 1 | orphan (stubs.md) |
 | `FUN_0052ebe0` | (out, n; `ret 8`): zeroes n u16; for each live game, `out[min(+0xa8 / 7500, n − 1)]` + 1: the games by age in 7500-frame (5-minute) steps | orphan (stubs.md) |
 | `FUN_0052ec90` | (game id; `ret 4`): game `+0x8c`. No game: fatal line 0x12c6 | orphan (stubs.md) |
@@ -839,6 +868,8 @@ From state 4 on, the flush also runs `FUN_0052d980` and `FUN_0052da00`, which se
 the normal S->C game traffic: assign player 0x59, units, items and so on (network.md, and the S->C
 packet research).
 
+`FUN_0052c410` (`joined_act_corpse_sync`, names.tsv) runs on this path and walks the joined clients: for each client other than the one passed in EDX it builds two 0x5b packets with `FUN_0053c940` and, when the client's unit holds a corpse list at `+0x60`, sends scmd 0x8e per corpse entry whose id is not -1. Verified directly by `tools/emu/joined_act_corpse_sync.py` (--mutation-check, 2026-12-14).
+
 ### Summary
 
 ```
@@ -922,7 +953,12 @@ returned B3 chunks.
 
 - **Client**: sends C->S `[69]` (1 byte, `FUN_00477ee0`), from several callers (the menu, death, etc.).
 - **Host** (`FUN_005303d0`):
-  1. `FUN_0052ca10`: in an open game, every player is saved.
+  1. `FUN_0052ca10` (`host_save_each_player`, thiscall ECX the host): in an open game,
+     saves each player. It walks the client list at `[param_1 + 0x88]` through the `+0x4a8`
+     link and, for each client whose `client_player_unit` yields a live unit, calls
+     `serialize`; with no GS interface (`DAT_00883d50` = 0) it stops at that save per client.
+     The oracle `tools/emu/host_save_each_player.py` checks the walk and this dispatch; the
+     broadcast branch behind `+0x28` awaits its own pass with that interface traced.
   2. Queue `[05]` (DL = 5).
   3. Send all remaining B3 save chunks (below).
   4. Queue `[06]` (DL = 6).
@@ -962,7 +998,7 @@ It takes no arguments and always returns 1. Its calls, in order (0x4fa550..0x4fa
 | `FUN_00507140` | Closes the front end's pentspin sprite: `FUN_004faae0` (CloseFile, mpq-archives.md) on the dword `DAT_0087e96c` (menu.md says `FUN_005070d0` loads it), then stores 0 there. No arguments, no return value. | `python3 tools/ghidra/fn.py 00507140`, `uv run --project tools/emu python tools/emu/disasm.py 507140` |
 | `FUN_005015f0` | Releases the font table (`Src/D2WinFont.cpp` in `game-srcfiles.tsv`). Entries are 0x14 bytes, 14 of them: dword +0 at 0x841da8 + 0x14 * n, dword +4 at 0x841dac + 0x14 * n, until the pointer reaches 0x841ec4. Per entry: a non-zero +0 is closed with `FUN_004faae0` (CloseFile, mpq-archives.md) and zeroed; a non-zero +4 is freed with the debug free `FUN_0040b3c0(ptr, ".\Src\D2WinFont.cpp", 0x135, 0)` and zeroed. Then one more `FUN_004faae0` on the dword `DAT_00841da4`, set to 0. The other three dwords of an entry are not touched. Also called by `FUN_00456d80`. What loads the entries is not traced. | `python3 tools/ghidra/fn.py 005015f0`, `uv run --project tools/emu python tools/emu/disasm.py 5015f0` |
 | `FUN_004f59a0` | A getter: `mov eax, [0x7c8cbc]`, no arguments. `FUN_004fa550` pushes 0x21 before the call and never pops it: the 0x21 is the count argument of `FUN_00506e00` (`ret 4`), and the getter's result goes to that function's ECX. It is the window handle: `FUN_004f90a0` passes the getter's result to `GetWindowRect` as the HWND. | `python3 tools/ghidra/fn.py 004f59a0`, `uv run --project tools/emu python tools/emu/disasm.py 4fa550` |
-| `FUN_00506e00` | Removes a table of message handlers. ECX = the owner (a null ECX raises internal-error line 0x5a), EDX = the table, one stack dword = the count (`ret 4`); `FUN_004fa550` passes `DAT_007c8cbc`, 0x72dc48 and 0x21. The table is 33 entries of 12 bytes (kind, code, handler address). Per entry it calls `FUN_00506cf0(owner, kind, code, handler)`, which for a null owner raises line 0x30 and by kind calls `FUN_00420ab0` with a tag: kind 0 tag 0x534d5347, kind 1 0x534d5348, kind 3 0x534d5349, kind 2 0x534d534a (any other kind does nothing). `FUN_00420ab0` ends in `FUN_00426720(tag, object, code, handler)`, which looks the (tag, object) pair up in a hash (`DAT_00779300`) and unlinks the entry with that code, and that handler when non-zero, from its list (a critical section around it). Kind 0 with code 0x111, 0x101 or 0x100 raises lines 0x34, 0x35, 0x36 instead; the table has none. Entries of 0x72dc48 in order: kind 0 codes 0x200, 0xa0, 0x2a3, 0x201, 0x202, 0x204, 0x205, 0x102; kind 3 codes 0x8, 0x25, 0x27, 0x24, 0x23, 0x2e, 0x26, 0x28, 0x21, 0x22, 0xd, 0x52, 0x4e, 0x48, 0x1b, 0x9, 0x20, 0x11, 0x70, 0x4d; kind 0 codes 0x1c, 0x112; kind 2 codes 0x2c, 0x11; kind 0 code 0x20a. The mirror is `FUN_00506da0` (same arguments; null owner line 0x4d) calling `FUN_00506c40` (null owner line 0x13, lines 0x17..0x19 for the three window messages) per entry, which goes to `FUN_00420bf0`/`00420c10`/`00420c30`/`00420c50`; `FUN_004f8fe0` calls it with `FUN_004f59a0`, 0x72dc48 and 0x21 (0x4f8ff9..0x4f9011). That the 420bf0 family adds to the hash `FUN_00426720` removes from is not read. | `python3 tools/ghidra/fn.py 00506e00 00506cf0 00426720`, `uv run --project tools/emu python tools/emu/disasm.py 506e00`, table: `uv run --project tools/emu python -c "import sys; sys.path.insert(0,'tools/emu'); import emu; e=emu.Emu(); print([hex(e.r32(0x72dc48+4*i)) for i in range(99)])"` |
+| `FUN_00506e00` | Removes a table of message handlers. ECX = the owner (a null ECX raises internal-error line 0x5a), EDX = the table, one stack dword = the count (`ret 4`); `FUN_004fa550` passes `DAT_007c8cbc`, 0x72dc48 and 0x21. The table is 33 entries of 12 bytes (kind, code, handler address). Per entry it calls `FUN_00506cf0(owner, kind, code, handler)`, which for a null owner raises line 0x30 and by kind calls `FUN_00420ab0` with a tag: kind 0 tag 0x534d5347, kind 1 0x534d5348, kind 3 0x534d5349, kind 2 0x534d534a (any other kind does nothing). `FUN_00420ab0` ends in `FUN_00426720(tag, object, code, handler)`, which looks the (tag, object) pair up in a hash (`DAT_00779300`) and unlinks the entry with that code, and that handler when non-zero, from its list (a critical section around it). Kind 0 with code 0x111, 0x101 or 0x100 raises lines 0x34, 0x35, 0x36 instead; the table has none. Entries of 0x72dc48 in order: kind 0 codes 0x200, 0xa0, 0x2a3, 0x201, 0x202, 0x204, 0x205, 0x102; kind 3 codes 0x8, 0x25, 0x27, 0x24, 0x23, 0x2e, 0x26, 0x28, 0x21, 0x22, 0xd, 0x52, 0x4e, 0x48, 0x1b, 0x9, 0x20, 0x11, 0x70, 0x4d; kind 0 codes 0x1c, 0x112; kind 2 codes 0x2c, 0x11; kind 0 code 0x20a. The mirror is `FUN_00506da0` (same arguments; null owner line 0x4d) calling `FUN_00506c40` (null owner line 0x13, lines 0x17..0x19 for the three window messages) per entry, which goes to `FUN_00420bf0`/`00420c10`/`00420c30`/`00420c50`; `FUN_004f8fe0` calls it with `FUN_004f59a0`, 0x72dc48 and 0x21 (0x4f8ff9..0x4f9011). That the 420bf0 family adds to the hash `FUN_00426720` removes from is not read. Verified directly by `tools/emu/handler_table_unlink.py` (--mutation-check, 2026-12-14). | `python3 tools/ghidra/fn.py 00506e00 00506cf0 00426720`, `uv run --project tools/emu python tools/emu/disasm.py 506e00`, table: `uv run --project tools/emu python -c "import sys; sys.path.insert(0,'tools/emu'); import emu; e=emu.Emu(); print([hex(e.r32(0x72dc48+4*i)) for i in range(99)])"` |
 
 `FUN_004fa550` itself (0x4fa550..0x4fa581): store 0 in `DAT_007d55c4`; `FUN_004f9290`; `FUN_00507140`; `FUN_005015f0`; push 0x21; `FUN_004f59a0` (result to ECX); `mov edx, 0x72dc48`; `FUN_00506e00`; return 1. So it frees the D2Win list's leading nodes, closes the pentspin and the font table, then removes the 33 handlers. It reads no argument, and `FUN_00442150` and `FUN_004359d0` return other globals after it (`DAT_0077bda0`, `DAT_007795e8`). d2d: not ported (`git grep -n 004fa550 components apps tests` finds nothing); d2d has no handler registry to unwind.
 
@@ -973,6 +1009,7 @@ It takes no arguments and always returns 1. Its calls, in order (0x4fa550..0x4fa
 | `FUN_004359d0` | The front-end screen run (d2d: `apps/d2d/frontend/frontend.hpp:23` calls it the character-select init; only its tail is read here, and that reads the same, cited from the decompile, no oracle run). ECX = the record, kept in `DAT_007795d4`. Same frame as `FUN_00442150`: `FUN_004f8fe0` first, `FUN_004f90a0(1)` on each path, then the screen. The tail (0x4359d0 C lines after `LAB_00435c4a`): `FUN_004f9180(&LAB_004309b0)`, `FUN_004fa590(&LAB_00430bb0)`, `FUN_00515020`, a `Sleep(0)` loop while `FUN_00514fb0` is non-zero, `FUN_00515070`, `FUN_0042f480`, `FUN_0042ef50`, `FUN_00524e40`; it zeroes the six dwords at record +0xa5, +0xa9, +0xad, +0xb1, +0xb5, +0xb9; `FUN_004fa550`; returns `DAT_007795e8`. Its only reference is a data word at 0x70896c. d2d: it ports the screen's layout, not this shutdown (`frontend.hpp:23`, `scene.hpp:60` cite it for the init and the background draw). | `python3 tools/ghidra/fn.py 004359d0`, `python3 tools/ghidra/calls.py 004359d0` |
 | `FUN_00442150` | ECX = a record pointer, kept in `DAT_0077bbd8`. Calls `FUN_004f8fe0` (the D2Win setup: font 1, pentspin load `FUN_005070d0`, the handler table `FUN_00506da0` on 0x72dc48 x 0x21), `FUN_004f90a0(1)` (resizes the window; failure prints "Failed to resize window... this is fatal!" and exits -1), `FUN_00441b70` (the screen itself: it clears `DAT_0077bda0`, reads the screen object at record +0x225 into `DAT_0077b09c`, null raises line 0xce7, and sets `DAT_0077bda0` to 4 when that object's method +0x68 returns 0), then `FUN_004fa550`. Returns `DAT_0077bda0`. Its only reference is a data word at 0x70cd14. The same shape as `FUN_004359d0`, which keeps ECX in `DAT_007795d4`, ends in `FUN_004fa550` and returns `DAT_007795e8`. | `python3 tools/ghidra/fn.py 00442150 004f8fe0 004f90a0`, `python3 tools/ghidra/calls.py 00442150` |
 | `FUN_00451880` | ECX = a 0x10-byte window-message record: +0 a frame stamp, +4 the message, +8 wParam, +0xc lParam. Raises internal-error line 0x12a unless +0 equals the frame clock `FUN_0044da90` (`DAT_007a0498`). Then `FUN_00420b00(hwnd, message, wParam, lParam, &0, &0)` with the window handle from `FUN_004f59a0`: that dispatches through the handler hash. It looks up tag 0x534d5347 with (hwnd, message), and then, by message, tag 0x534d5348 with the low word of wParam for 0x111 (WM_COMMAND), 0x534d5349 with wParam for 0x100 (key down), 0x534d534a with wParam for 0x101 (key up); if the window is not `DAT_007792f4` it repeats once with window 0; message 0x82 also calls `FUN_00420a10`. So the kinds of the 0x72dc48 table (above) are: 0 any message, 1 a command id, 3 a key down, 2 a key up. The only caller, `FUN_004519c0`, walks a queue (`PTR_DAT_0070f7a0`: chunks of 500 records of 0x10 bytes, index at chunk +0x1f44, end index at +8000, next chunk at +0x1f48; line 0x189 if the index passes 499) and plays the records in order while their stamp is due, stopping at the first one that is not (none at all once the clock `FUN_0044da90` reaches `DAT_007a2774`, which also clears `DAT_007a2788`); who fills the queue is not traced. | `python3 tools/ghidra/fn.py 00451880 00420b00 004519c0`, `uv run --project tools/emu python tools/emu/disasm.py 451880` |
+| `FUN_004519c0` | Void, no arguments: with `DAT_007a2788` set and `PTR_DAT_0070f7a0` pointing at a chunk, it reads the frame clock `FUN_0044da90`; once that reaches `DAT_007a2774` (signed) it clears `DAT_007a2788` and returns. Otherwise it walks the chunk's records in order, calling `FUN_00451880` on each whose stamp is due (`<=` clock), advancing the index at +0x1f44 per record and stopping at the first that is not; a chunk holds 500 records of 0x10 bytes (stamp at +0, end index at +0x1f40, next chunk at +0x1f48), and once the index reaches 500 with a next chunk present it points `PTR_DAT_0070f7a0` there. Only caller `FUN_0044efa0`. tools/emu/message_record_play.py walks it (names message_record_play) | `python3 tools/ghidra/fn.py 004519c0`, tools/emu/message_record_play.py |
 | `FUN_00451f10` | No arguments, 12 bytes: `FUN_004f59a0`, then `FUN_00420360(hwnd)`, which calls `FUN_00426370(tag, hwnd)` for tags 0x534d5348, 0x534d5349, 0x534d534a, 0x534d5347 and returns 1. `FUN_00426370` finds the (tag, window) node in the handler hash and, under the critical section, pushes a new level on it: a 0x10-byte record allocated at `.\SOURCE\SEVT.CPP` line 0x11c, whose +0xc holds the node's previous list (`node[3]`), becomes `node[3]`; it sets `DAT_007792f8`. So handlers added from now on sit above the existing ones. Its only caller is `FUN_0044f360` (the game's run function), at line 46 of the C: after `GetVersionEx`, `FUN_00475df0` and `FUN_00483310`, before `FUN_004680b0`. | `python3 tools/ghidra/fn.py 00451f10 00420360 00426370`, `python3 tools/ghidra/calls.py 00451f10` |
 | `FUN_00451f20` | The pair of `FUN_00451f10`: `FUN_004f59a0`, then `FUN_00420320(hwnd)`, which calls `FUN_004269c0(tag, hwnd)` for the same four tags. `FUN_004269c0` finds the node and reads the top level's +0xc (the level below): when it is 0 it calls `FUN_00426810(tag, window)`; otherwise it calls `FUN_00426210` and makes that lower level `node[3]` again. It sets `DAT_007792f8`. Its caller is the call at 0x44d569, in the unlisted function at 0x44d550 (`FUN_00475ef0`, `FUN_00468170`, `FUN_00451850`, `FUN_004794b0`, `FUN_00478a50`, `FUN_00451f20`, return 1), which is not in `game-functions.tsv`. What `FUN_00426210` and `FUN_00426810` do is not read. | `python3 tools/ghidra/fn.py 00451f20 00420320 004269c0`, `uv run --project tools/emu python tools/emu/disasm.py 44d550` |
 | call at 0x460557 (`FUN_004f59a0`; inside a function whose start is not in `game-functions.tsv`, between `FUN_00460480` and `FUN_00460730`) | The getter's result goes to ECX of `FUN_00451db0` with EDX 0x711d40 and a pushed count of 4 (0x460555..0x460563). `FUN_00451db0` is the register side of the same shape as `FUN_00506da0` (null ECX line 0x153; per 12-byte entry `FUN_00451c70(code, handler)`); `FUN_00451e10` (null line 0x166) takes the same arguments to undo it, and the code runs `FUN_00451bb0(0x460490)` between the two (0x460568..0x460580). The table at 0x711d40: kind 0 code 0x201 handler 0x45fe30; kind 0 code 0x202 handler 0x45fed0; kind 3 code 0x1b handler 0x45ffb0; kind 3 code 0xd handler 0x45ff70, i.e. with the tags above a mouse-down, a mouse-up, and key-down 0x1b and 0xd for the span of that call. That `FUN_00451e10` undoes `FUN_00451db0` is by its shape; its body past the first entry is not read. | `uv run --project tools/emu python tools/emu/disasm.py 460540`, `python3 tools/ghidra/fn.py 00451db0 00451e10` |
@@ -1027,6 +1064,16 @@ on its own disk.
 
 A d2d host needs this later. `FUN_00477ca0` builds it, called from `FUN_0044f360` when the type is not 3, 7 or 9, with ECX = 0x7a05dc
 (the game name is the host character's name) and EDX = `FUN_0047a990()`.
+
+`tools/emu/logon_tcpip_packet.py` runs its own code under an emulator against a
+model of the disassembly (2026-12-14): the type byte maps from `DAT_007a0610`,
+the class/flag byte comes from `FUN_0047aa20` under `game_flags_bit8` or from
+`DAT_007a0522`, the language from `FUN_00525150`, the config fields read from the
+object at `DAT_007a0438` (+0x209 defaults to 4 then OR 0x100000) and the send is
+`FUN_0052ae50(0x2e, 0, buf)` with the two counters at `DAT_007a6af8`/`0x7a6b00`
+gaining 0x2e and 1. The builder copies `DAT_007a05c4`'s character name into offset
+0x15 last, so a long name overwrites the config fields it spans; the host-side
+check in `FUN_0052c330` (terminated strings, +0x29 < 0xf) catches that on arrival.
 
 | Off | Size | Field |
 |---|---|---|

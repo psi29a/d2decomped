@@ -122,3 +122,20 @@ The d2d column is as in [game-frontier.md](game-frontier.md).
 | `FUN_00645390` | `skill_node_stamp` | Stack unit, flag, skill id: the unit's own node of that skill (owner `+0x34` = -1; fatal string 0xa52 when none). The value is the path's target x + 3 × y (`FUN_00648a00`, `FUN_00648a10`) for flag 0, else (type << 16) + unit id. Param 1 (`+0x18`) equal to it adds 7 to param 2 (`+0x1c`); else both take it. Then `FUN_00650e40`. No caller (stubs.md) | not compared |
 | `FUN_00645a90` | `diminishing_step_up` | `ECX` level L, `EDX` min, stack max: v = (110·L / (L + 6))·(max − min) / 100 + min; when v is at most level L − 1's (110·(L − 1) / (L + 5)) step + min + 1, it calls itself for L − 1 and adds 1, else min(v, max). Its only call is its own (`0x645af8`). No caller (stubs.md) | not compared |
 | `FUN_00647320` | `skill_item_grant_set` | (unit, owner, skill, level, value, remove): for a player with a skill list and a good skill. Adding (remove 0): the node of that skill and owner `+0x34` takes level `+0x28`, `+0x3c` = 1, `+0x38` = value; else a new 0x40-byte node (line 0x5fe) appended, `+8` the row's byte `+0x10` when it is 7, 8, 10, 11 or 18 (player modes attack 1, attack 2, cast, throw, sequence), else 10. Removing: the left and right skill set back (`FUN_00643bc0`, `FUN_00643c50`) when they are that skill and owner, the list's `+0x10` cleared, the node unlinked and freed (line 0x5e7). Reached through the jump at `0x647534` (`FUN_00647530`), called by `player_stat_change_hook` and `FUN_0055b800` (ItemMode.cpp: item skills) | not compared: d2d decides only whether one is granted (item_grants_skill, components/rules/skills.cpp) |
+
+## The target-point resolver `FUN_004c52e0` (traced 2026-12-14)
+
+Rows above ask for "the target point" without defining it; this function was
+traced on 2026-12-14 (`Disasm` of its 162 bytes, `XrefsTo` on 2026-12-14
+listing 54 calls). Fastcall ECX the unit, EDX the x-out pointer,
+one stack word the y-out pointer (`RET 4`, answers 1): `unit_target_checked`
+runs first. With no target it takes the unit's own path word at `[unit+0x2c]`
+through `FUN_00648a00` and `FUN_00648a10`; a target whose type word is 2, 4 or
+5 reads its path's pair at `+0xc`/`+0x10` directly (a null `+0x2c` faults on
+that read at `0xc`), and any other type goes through `path_get_x`/`path_get_y`
+only with a non-null path, zeros when `[target+0x2c]` is null. A zero in
+either stored word sends `FUN_004c51e0` the same three arguments before the 1
+is returned (the oracle records that call without running its body).
+`tools/emu/unit_target_point.py` checks branch order, getter inputs and both
+output words; its `--mutation-check` prints one `caught` line per planted
+defect.

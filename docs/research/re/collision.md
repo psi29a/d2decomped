@@ -1491,8 +1491,9 @@ unit, no stack arguments, in the order `FUN_00480810` calls them:
   monster's per-frame step. A null unit, a non-monster (`*unit != 1`), a unit
   with state 1 active (`FUN_00639df0(unit, 1)`) unless `FUN_00464820()` is
   zero, or a mode (`+0x10`) of 0x10 or over, each return with nothing done.
-  Otherwise `piVar2 = FUN_004af400()` (no visible argument; a global, not a
-  per-unit table row) gates the rest: a null result returns. `FUN_004af4c0()`
+  Otherwise `piVar2 = FUN_004af400(unit)` — the mode-row pick traced below,
+  which reads the unit from EDI — gates the rest: a null result returns.
+  `FUN_004af4c0()`
   runs next, then, only when `*piVar2 == 1`, `local_8 = FUN_004807c0(unit)`
   (the frame-step helper `FUN_00480810`'s own write-up names, shared with
   the player's class-1/2 step) is called and its result kept.
@@ -1528,12 +1529,36 @@ unit, no stack arguments, in the order `FUN_00480810` calls them:
   elsewhere: `object_sounds.hpp`, `fight/setup.cpp`, `world/tick.cpp`,
   `world.hpp`; `FUN_004bdff0` below ends the same way, the shared
   object/unique-boss "ambient sound" tail; the missile and item steps
-  below do not call either). **Not traced**: `FUN_004af400`'s own
-  global and what `piVar2[0]`/`piVar2[1]`/`piVar2[2]` mean beyond the two
-  switches read here; `FUN_00649ef0`'s own effect; the MonStats flag 2 /
+  below do not call either). **Not traced**: what `piVar2[1]` means here (the
+  parallel player rows use their +0x4 to step an animation counter, line 1444
+  above); `FUN_00649ef0`'s own effect; the MonStats flag 2 /
   flag 9 (`FUN_004638a0`) semantics (also unresolved at line 1054 above).
   d2d: not ported as a function; no disagreement found, nothing here was
   compared against a d2d equivalent.
+- **`FUN_004af400`** (191 bytes, `004af400`..`004af4be`, plain `RET`, one unit
+  in EDI; traced 2026-12-14): the monster mode row pick —
+  `monster_mode_row`. A null unit or one whose type is not 1 returns 0, and so
+  does a mode (`+0x10`) at or past 0x10. Two class/mode pairs bypass the
+  lookup: classes 0xf3 and 0x14d in mode 0xb return 0x725328, and classes
+  0x21f, 0x220 and 0x23a in mode 0xa return 0x725334 (single static rows). A
+  failed MonStats2 lookup returns 0 as well. Otherwise the unit's class (`+4`)
+  goes to `FUN_00451fe0` (the MonStats→MonStats2 row fetch, see "A per-mode MonStats2 flag test: `FUN_004afbc0`" below):
+  a row whose eight-byte field at `+0x104` carries the mode's bit — byte
+  `mode>>3`, bit `mode&7`, tested against the power-of-two masks at `0x6ce268`
+  (the same table `monstats2_mode_flag_test` and the Fog reads use) selects
+  the row table at `0x7252e0`; without the bit, the table at `0x725220`. Both
+  tables hold 16 stride-12 rows, one per mode. Mode 0 adds one more path: with
+  the flag bit clear, a unit that `monster_base_is_78` (0x63e8d0, named in
+  frontier-ring.md) answers for takes the `0x7252e0` base as well. The rows
+  carry the three dword fields line 1444 above reads off the player's parallel
+  table at `0x711e00` (row[0] gates the `FUN_004807c0` call, row[2] selects
+  the "over" handling the two switches here read), and combat.md:925 names row
+  3 of the second table a get-hit row. The oracle is
+  `tools/emu/monster_mode_row.py` (fake MonStats/MonStats2 tables behind
+  game.exe's own pointer at 0x744304, as act5_search.py does); `cd tools/emu &&
+  .venv/bin/python monster_mode_row.py --exe /path/to/game.exe --mutation-check`
+  prints the case and caught-mutation totals (run 2026-12-15). d2d: not ported as a function; the
+  caller has no d2d equivalent found either.
 - **`FUN_004bdff0`** (fastcall ECX unit; 0x30 bytes, `004bdff0`..`004be01c`,
   plain `RET`): the object's per-frame step. `FUN_004bcbb0(unit)` runs
   first — the object's own cof/frame-rate advance, already fully ported
@@ -2396,8 +2421,9 @@ unit's own type (`*ECX`) is neither 0 nor 1 (player or NPC), it is
 replaced with `FUN_004639d0()` — **the owner unit**, the same accessor
 `gfx.md:189` already names — and a null result also returns 0. The next
 two stack words (`param_5`/`param_6`, an x/y offset) are both required
-non-zero, or `FUN_004c52e0(unit, &param_5, &param_6)` must fill them (not
-traced further; a default offset the caller didn't supply). With the
+non-zero, or `FUN_004c52e0(unit, &param_5, &param_6)` must fill them (a
+default offset the caller didn't supply; `unit_target_point` traced it on
+2026-12-14 — see skills-frontier.md's "target point" rows). With the
 offset resolved it zeroes a 0x5c-byte block and fills the same indices the
 already-documented client-missile-spawn blocks use (`missiles.md:880`
 "Client missile spawn" family): `[0]` flag **0x521**, `[1]` the unit,
@@ -2407,9 +2433,10 @@ two stack words, `[0xb]`/`[0xc]` the last two stack words, and `[9]` the
 seventh stack word or **0x1e** (30) when it's 0 — a field not seen in any
 of the zeroed-block callers `missiles.md:880`-`995` already documents.
 `FUN_004cd540` (**make missile**, cited throughout `missiles.md`) does the
-actual spawn; its result is returned directly, untagged. Not traced:
-`FUN_004c52e0`'s own default-offset logic, and index `[9]`'s meaning
-(no caller here uses a non-zero seventh stack word).
+actual spawn; its result is returned directly, untagged. `FUN_004c52e0`'s
+default-offset logic was traced on 2026-12-14 (`unit_target_point`, see
+skills-frontier.md); still not traced: index `[9]`'s meaning (no caller here
+uses a non-zero seventh stack word).
 
 Its many callers (12 call sites, mostly `UNIT/?` and `UNIT/Monster.cpp`
 code not otherwise identified here) pass a constant row id and offset, or
@@ -2540,9 +2567,11 @@ unnamed `in_EAX`):
   (`neutral_time`).
 - **`FUN_004cac30`** (0x33 bytes, `004cac30`..`004cac63`, `RET 0x4`): same
   fatal check (id `0xcf2`); writes its stack argument to unit `+0x84`
-  (`step_time`'s setter). `structs.tsv` has no row yet for `neutral_time`'s
-  setter or `step_time`'s getter; neither was found at this address range
-  (not traced further).
+  (`step_time`'s setter). `structs.tsv` has no row yet for `step_time`'s
+  getter. `neutral_time`'s setter is `FUN_004cabc0`
+  (`0x4cabc0`..`0x4cabe3`, `RET 0x4`, fatal id `0xcdc`): the unit in EAX, the
+  one stack word to unit `+0x80`; measured 2026-12-14 and verified by
+  `tools/emu/neutral_time_set.py` (neutral_time_set.md).
 
 d2d: not ported as a function; no disagreement found, nothing here was
 compared against a d2d equivalent — the already-verified caller
@@ -2855,6 +2884,13 @@ are the client halves of `monsters.md`'s mods 17 / 20 / 29 / 11.
 d2d: the server rules these mirror are ported (`Fight::boss_events`, see
 below); the client dispatch table itself is not (d2d renders its own
 effects). No disagreement found.
+
+`tools/emu/monster_mod_slot_call.py` runs `FUN_004add90` in stock game.exe with
+the table filled by recorder stubs and checks the ordered calls (index, ECX,
+EDX and the pushed flag), EAX and the stack against the reading above.
+`cd tools/emu && .venv/bin/python monster_mod_slot_call.py --exe
+/path/to/game.exe --mutation-check` prints the case and caught-mutation totals
+(run 2026-12-15).
 
 Not traced: the other table entries; when slots 0, 1 and 3 run in play;
 what gating, if any, limits slot 2 on a dead unit per tick.
@@ -3596,6 +3632,12 @@ Re-check: disassemble `004667f0`..`0046681f`, `00466820`..`0046686e`, `00466300`
 
 **EAX** unit, **EDI** Objects row, **EBX** click x, stack click y, `RET 4`. The unit's map x and y come from the static path (`+0x2c` then `+0xc` / `+0x10`) for unit types 2, 4 and 5 (`0x463feb`..`0x464000`), otherwise `FUN_006488c0` / `FUN_00648900` on the dynamic path (0 when the path is null). `FUN_00643260` turns the pair into screen coordinates. The row's `+0x1a0` and `+0x1a4` are added as left and top, `+0x1a8` and `+0x1ac` are width and height; returns 1 when `left <= x <= left + width` and `top <= y <= top + height` (inclusive).
 
+`tools/emu/click_inside_sprite_rect.py` hooks `path_get_x`, `path_get_y` and the screen transform, seeds a
+unit, its path and an Objects row, and compares the call log, the answer, the seven registers and the
+words the function leaves with a model written from the disassembly; each planted defect diverges on one
+fixed case (25 of them on 2026-12-15).
+Run: `cd tools/emu && .venv/bin/python click_inside_sprite_rect.py --exe ../../../deps/bin/game.exe --mutation-check`
+
 d2d: no match in `components/` or `apps/`. Not traced: column names of Objects at those four offsets, callers.
 
 Re-check: disassemble `00463fe0`..`00464096`.
@@ -3742,6 +3784,11 @@ These four lie in `UNIT\Player.cpp`'s address range, client side.
   (ECX the client unit; critters.md "Thinking"), an object (type 2)
   `FUN_004bdee0`. The callback runs on the **client** twin, not on the
   list's unit. Caller: `FUN_00465aa0`, which passes the list.
+  `tools/emu/unit_table_dispatch.py` hooks the three callees and the internal-error
+  trio, seeds a head array and the client chains, and compares the call log, the
+  halt and the registers with a model written from the disassembly; each planted
+  defect diverges on one fixed case (24 of them on 2026-12-15).
+  Run: `cd tools/emu && .venv/bin/python unit_table_dispatch.py --exe ../../../deps/bin/game.exe --mutation-check`
 
 d2d: no client/server twin tables exist in d2d (one shared world), so none
 of these are ported by name; `git grep` for allied-count or
@@ -4488,6 +4535,14 @@ Net-packets maps this to client packet `0x32`.
 d2d: no function carries this address. Not traced: what code 9 shows on the
 client.
 
+Traced as `npc_buy_relay` (2026-12-14): tools/emu/npc_buy_relay.py verifies it
+against stock game.exe with the callees hooked — a null game runs the assert /
+report block and ends it at `FUN_00681e09` (exit -1); the success branch hands the six
+stack words to `FUN_00577830` (lookup result first, then the five original
+words) and propagates its return; the failure branch reads stat `0xe` from the
+player, takes the client via `FUN_005531c0(player, 0x6e15f0)` with line `0x94c`
+on the stack and returns 1 after the packet send.
+
 Re-check: disassemble `00577f30`..`00577fd5`.
 
 ### Merc hire relay with interaction check: `FUN_00577fe0` (batch 30)
@@ -4595,6 +4650,11 @@ present, runs it there.
 
 d2d: no function carries this address (store logic is in `rules.hpp`). Not
 traced: the meaning of the mode values and of the `+7` byte's name.
+
+The oracle `tools/emu/npc_trade_repair.py` runs game.exe's own code with the seven
+callees hooked as recorders; it checks the branch path (null npc or record, the three
+special classes, the restock branch, mode 0 against a proxy) and that record `+0x40`
+receives the npc's guid.
 
 Re-check: disassemble `00579430`..`0057950a`.
 ### Client missile hit callbacks that scan or fan out: `FUN_004cf150`, `FUN_004d04d0`, `FUN_004d05e0` (batch 27)
@@ -5091,6 +5151,11 @@ list is sorted by x in descending order, and nodes with equal x but another y ar
 `create == 0` it returns the exact node or 0 (`NEG/SBB/AND`, `00541d68`..`00541d6f`); with `create != 0` and no
 exact hit it zeroes the three sub-lists, links the new node before the stop node and either behind the
 previous node or as the new act head, and returns it.
+
+`tools/emu/inactive_node_find_or_add.py` hooks the pool allocator, seeds a game block, its act head and a
+chain of nodes, and compares the call log, the words written, the answer and the registers with a model
+written from the disassembly; each planted defect diverges on one fixed case (24 of them on 2026-12-15).
+Run: `cd tools/emu && .venv/bin/python inactive_node_find_or_add.py --exe ../../../deps/bin/game.exe --mutation-check`
 
 `FUN_00541de0` (`00541de0`..`00541e19`, **ESI** room, stack `(game, create)`, `RET 8`, no result used): reads
 the room coordinates (`FUN_00619730`; x start at `[EBP-0x20]` goes to EBX, y start at `[EBP-0x1c]`), the level
