@@ -72,7 +72,8 @@ NAMED_CHUNKS = {
     "over_limit": [make_chunk(0, 3, None, [10, 20, 30])],
     "tail": [make_chunk(0, 10, None, [5, 6, 7])],
     # a first chunk that reaches index 500 and switches to a fresh second one
-    "switch": [make_chunk(498, 500, 1, [0x100, 0x200]), make_chunk(0, 2, None, [])],
+    "switch": [make_chunk(498, 500, 1, [0x100, 0x200]),
+               make_chunk(0, 2, None, [0x300, FAR])],
 }
 
 FIXED_CASES = [
