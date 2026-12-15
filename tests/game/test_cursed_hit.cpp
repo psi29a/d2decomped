@@ -2,7 +2,8 @@
 // test-links: game
 // Whom a Cursed boss's hit hook (FUN_005a2530) curses. `--cursed-hit` is the
 // d2d side of tools/emu/cursed_hit.py: it reads its cases (`low high mlvl
-// radius struck n (type x y alive) x n`, x and y in 16.16 subtiles) and prints
+// radius struck target n (type x y alive) x n`, x and y in 16.16 subtiles,
+// the target the boss's Monster::chase) and prints
 // each with `| low lvl i j ..`: the boss's seed low after ai.cpp's
 // cursed_hit, the level of the Amplify Damage put (`-` none) and the foes it
 // was put on, ascending. Typed-in rows (test_data.hpp); no game data.
@@ -41,8 +42,8 @@ struct Result {
     bool operator==(const Result&) const = default;
 };
 
-// The boss's hook on one hit: a unique Cursed boss of level `mlvl`, Amplify Damage's aurarange `radius`.
-Result hit(d2d::rules::Rng seed, int mlvl, int radius, int struck, const std::vector<Unit>& units) {
+// The boss's hook on one hit: a unique Cursed boss of level `mlvl`, Amplify Damage's aurarange `radius`, its chase `target`.
+Result hit(d2d::rules::Rng seed, int mlvl, int radius, int struck, int target, const std::vector<Unit>& units) {
     d2d::test::TestData test;
     test.skill(kAmplify, "Amplify Damage").aurarange.code = { { d2d::rules::Calc::Const, radius } };
     Monster boss;
@@ -50,6 +51,7 @@ Result hit(d2d::rules::Rng seed, int mlvl, int radius, int struck, const std::ve
     boss.mods = { d2d::rules::umod::curse };
     boss.stats.level = mlvl;
     boss.seed = seed;
+    boss.chase = target;
     std::vector<Foe> foes(units.size());
     for (std::size_t k = 0; k < units.size(); ++k) {
         Fine x, y;
@@ -76,12 +78,13 @@ int hit_cases() {
         if (line.empty()) continue;
         std::istringstream fields(line);
         d2d::rules::Rng seed;
-        int mlvl = 0, radius = 0, struck = 0, count = 0;
+        int mlvl = 0, radius = 0, struck = 0, target = 0, count = 0;
         constexpr int kMaxUnits = 8;
         constexpr std::uint32_t kLast = 500u * 65536 - 1;           // the test level's 500 subtiles, 16.16
         const bool head = d2d::test::read_in(fields, seed.low, 0u, 0xFFFFFFFFu) && d2d::test::read_in(fields, seed.high, 0u, 0xFFFFFFFFu)
             && d2d::test::read_in(fields, mlvl, 0, 1000) && d2d::test::read_in(fields, radius, -1000, 1000)
-            && d2d::test::read_in(fields, struck, 0, kMaxUnits - 1) && d2d::test::read_in(fields, count, 1, kMaxUnits) && struck < count;
+            && d2d::test::read_in(fields, struck, 0, kMaxUnits - 1) && d2d::test::read_in(fields, target, 0, kMaxUnits - 1)
+            && d2d::test::read_in(fields, count, 1, kMaxUnits) && struck < count && target < count;
         std::vector<Unit> units(head ? std::size_t(count) : 0);
         bool read = head;
         for (auto& unit : units) {
@@ -94,7 +97,7 @@ int hit_cases() {
             std::fprintf(stderr, "malformed case: %s\n", line.c_str());
             return 1;
         }
-        const auto result = hit(seed, mlvl, radius, struck, units);
+        const auto result = hit(seed, mlvl, radius, struck, target, units);
         std::string shown = std::to_string(result.low) + (result.level < 0 ? " -" : " " + std::to_string(result.level));
         for (const int index : result.cursed) shown += " " + std::to_string(index);
         std::printf("%s | %s\n", line.c_str(), shown.c_str());
@@ -124,7 +127,7 @@ Unit at(int x, int y, std::uint32_t fraction = 0, bool alive = true) {
 
 // The fixed cases: radius 3 round the first unit, a seed whose draw curses (Rng(3): low & 3 is 1).
 int checks() {
-    const auto cursed = [](const std::vector<Unit>& units) { return hit(d2d::rules::Rng(3), 24, 3, 0, units).cursed; };
+    const auto cursed = [](const std::vector<Unit>& units) { return hit(d2d::rules::Rng(3), 24, 3, 0, 0, units).cursed; };
     using Indices = std::vector<int>;
     const Indices far_end = cursed({ at(200, 200), at(203, 200, 0xFFFF) });
     assert((far_end == Indices{ 0, 1 }));                       // 3.99 x 0.99 off (4.1): whole 3 x 0, in
@@ -136,13 +139,13 @@ int checks() {
     assert((past == Indices{ 0 }));                             // whole 4 > 3: out, however near
     const Indices corpse = cursed({ at(200, 200), at(201, 200, 0, false) });
     assert((corpse == Indices{ 0 }));                           // a dead one isn't found
-    const auto clamp = hit(d2d::rules::Rng(3), 24, 99, 0, { at(200, 200), at(240, 200), at(241, 200) });
+    const auto clamp = hit(d2d::rules::Rng(3), 24, 99, 0, 0, { at(200, 200), at(240, 200), at(241, 200) });
     assert((clamp.cursed == Indices{ 0, 1 } && clamp.level == 24 / 5 + 1));   // the radius held to 40
     for (const auto& frozen : kFrozen) {
         d2d::rules::Rng seed;
         seed.low = frozen.low;
         seed.high = frozen.high;
-        const auto result = hit(seed, frozen.mlvl, frozen.radius, frozen.struck, frozen.units);
+        const auto result = hit(seed, frozen.mlvl, frozen.radius, frozen.struck, frozen.struck, frozen.units);
         unsigned mask = 0;
         for (const int index : result.cursed) mask |= 1u << index;
         assert(result.low == frozen.low_after && result.level == frozen.level && mask == frozen.cursed_mask);   // game.exe's answer
