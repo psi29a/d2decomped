@@ -361,7 +361,7 @@ def random_cases(rng, machine, count):
 
 def describe_case(case):
     """One line naming the case, for a failure message."""
-    return (f"object {case.object:#x}, ecx in {case.incoming['ecx']:#x}, "
+    return (f"object {case.object:#x}, ecx in {case.object:#x}, "
             f"ebp in {case.incoming['ebp']:#x}, fs {case.fs:#x}")
 
 
