@@ -54,7 +54,7 @@ Run: cd tools/emu && .venv/bin/python list_filter_collect.py --exe /path/to/game
     0065a7fa  PUSH 0x78
     0065a7fc  JMP 0x0065a7ad
 
-Cdecl, `RET 0x10`: (container, out, filter, arg). `ESI` takes the list head
+`RET 0x10` pops the four stack arguments: (container, out, filter, arg). `ESI` takes the list head
 at `container + 0x74`. `IsBadCodePtr` (`[0x6cc34c]`, the import the table
 names) checks the filter first, before the head is even looked at: a bad
 filter raises the internal error on line 0x72 (the caller-address hook
