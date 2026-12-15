@@ -389,11 +389,11 @@ def verify(rig, cfg, machine, claim=None):
         if got["state"][name] != want[name]:
             raise CaseFailure(f"{name} got=0x{got['state'][name]:08x} "
                               f"want=0x{want[name]:08x}")
-    for index, (seen, expected) in enumerate(zip(got["state"]["chain"], want["chain"])):
+    for index, (seen, expected) in enumerate(zip(got["state"]["chain"], want["chain"], strict=True)):
         if seen != expected:
             raise CaseFailure(f"chain {index} got=0x{seen:08x} want=0x{expected:08x}")
     if got["state"]["entry"] != want["entry"]:
-        at = next(i for i, (a, b) in enumerate(zip(got["state"]["entry"], want["entry"]))
+        at = next(i for i, (a, b) in enumerate(zip(got["state"]["entry"], want["entry"], strict=True))
                   if a != b)
         raise CaseFailure(f"entry byte 0x{at:03x} got=0x{got['state']['entry'][at]:02x} "
                           f"want=0x{want['entry'][at]:02x}")
@@ -459,7 +459,7 @@ def main():
                   "draw_dropped", "answer_wrong")
         for claim in claims:
             caught = False
-            for index, (name, overrides) in enumerate(FIXED):
+            for index, (_label, overrides) in enumerate(FIXED):
                 cfg = build(machine, args.seed + 900000 + index, **overrides)
                 try:
                     verify(rig, cfg, machine, claim=claim)
