@@ -16,7 +16,7 @@ The block is the 20-byte struct names.tsv describes for `bitreader_init`
 
 | Address  | Instruction                                | Role                                                    |
 |----------|--------------------------------------------|---------------------------------------------------------|
-| 0x6313e3 | `MOV EAX,[EBP+0x10]` / `MOV ECX,[EBP+0xc]` | the buffer and the byte count, arguments 3 and 2         |
+| 0x6313e3 | `MOV EAX,[EBP+0x10]` / `MOV ECX,[EBP+0xc]` | the byte count and the buffer, arguments 3 and 2         |
 | 0x6313e9 | `SUB ESP,0x14`                             | the 20-byte block in the frame                           |
 | 0x6313ec | `PUSH EAX` / `PUSH ECX` / `PUSH EDX`       | `bitreader_init(&block, buffer, bytes)`, arguments pushed last first |
 | 0x6313f7 | `MOV EAX,[EBP+0x1c]` … `MOV ECX,[EBP+0x8]` | argument 6, 5, then argument 1 into ECX                   |
@@ -41,7 +41,7 @@ and bit length as `bitreader_init` left them — the answer, the stack the
 `ret 0x18` leaves and the preserved EBX/ESI/EDI/EBP. Run it as `cd tools/emu &&
 .venv/bin/python item_bitstream_serialize.py --exe <game.exe> --mutation-check`:
 `ok: 32 cases for FUN_006313e0 item_bitstream_serialize` with 13 `caught` lines
-and `mutants ok`, and the same 13 at `--count 1` (`ok: 7 cases`). The mutants
+and `mutants ok`, and the same 13 at `--count 1` (`ok: 7 cases`) (run 2026-12-15). The mutants
 `this_slot_wrong`, `first_argument_is_the_reader`, `stack_arguments_shifted`,
 `third_stack_argument_dropped` and `edx_not_the_reader` bend what reaches the
 serializer; `init_bytes_and_buffer_swapped` and `init_bits_not_scaled` bend the
