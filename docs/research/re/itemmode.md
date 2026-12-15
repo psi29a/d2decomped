@@ -166,9 +166,19 @@ Where game.exe calls them:
 | The stash's operate (`FUN_005bf0c0`, object 0x10b, both branches), its close button (`FUN_00564d50` 0x12), the cube's close (`FUN_00566ae0` 0x17) or end (`FUN_00567330` from `FUN_005350f0` / `FUN_005351c0`, interaction 4 on a `box `), a trade (`FUN_00567c70`, `FUN_005679e0`) | `FUN_0055fa40` | rebuilt: the cube's drop out; the belt's too when a stored item has the same skill (a skill only the belt feeds keeps its count) |
 
 Between rebuilds the count drifts from what the player carries (bugs.md
-155). d2d has no stash or cube close command and no trade between
-players in its World, so only the stash's operate rebuilds (the
-`ponytail:` note at `World::tome_rebuild`).
+155). d2d rebuilds at the stash's operate and at the stash's and the
+Cube's close (`cmd::CloseStorage`, C->S 0x4f 0x12 / 0x17, sent as either
+panel shuts in a game d2d's World runs; a joined game sends its host the
+Cube's close, 0x17, but not the stash's). Its World has no trade between players and no interaction
+end, so those don't (the `ponytail:` note at `World::tome_rebuild`).
+
+An Identify scroll or tome read by its skill (srvdofunc 113) is used as a
+click on it: `FUN_005bf240` runs books.txt pSpell 1's pair at `0x741790`,
+whose first `FUN_005be130` sends the use cursor (S->C 0x3f; d2d
+`ev::UseCursor`) and whose second `FUN_005be230` identifies at the
+client's pick (C->S 0x27). Town Portal's (pSpell 2) has only the second,
+`FUN_005be290`. Re-check: `tools/emu`, `emu.Emu().r32(0x741790 + 8 * n)` and
+`emu.Emu().r32(0x741790 + 8 * n + 4)`, the pair's first and second.
 
 ## Items.cpp
 

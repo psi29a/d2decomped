@@ -260,7 +260,10 @@ on one stream of operations; `rules::NpcTalkers`
   no one; Tristram's Cain (class 0x92) adds no one once a1q4's +0x93 is
   set (FUN_00594610); a talker listed already answers 1. Else {talker,
   state 0} goes on the head, then the hire list's roll (FUN_00576770), the
-  quest hook FUN_00543d10 and the NPC's info message (0x27).
+  quest hook FUN_00543d10 and the NPC's info message (0x27). +0x93 is set
+  when a talk with Tristram Cain closes (FUN_005921b0). d2d: the item in
+  the hand and +0x93 are asked (`TalkGate::busy` / `cain_done`); its World
+  keeps no interaction or +0x4c.
 - **Chat** (FUN_00572e60, C->S 0x2f through FUN_0054b930): the talker's
   node goes from state 0 to 1.
 - **End** (FUN_00572f20, C->S 0x30 through FUN_0054b9f0): after the quests'
