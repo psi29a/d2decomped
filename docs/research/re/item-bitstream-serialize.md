@@ -12,7 +12,7 @@ The block is the 20-byte struct names.tsv describes for `bitreader_init`
 `bitreader_bytes_used` (`FUN_00410e90`): +8, plus 1 when +0xc is set — unless
 +0x10 is set, and then the call answers 0.
 
-## The disassembly (0x6313e0..0x631428)
+## The disassembly (0x6313e0..0x63142a)
 
 | Address  | Instruction                                | Role                                                    |
 |----------|--------------------------------------------|---------------------------------------------------------|
