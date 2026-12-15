@@ -1280,16 +1280,15 @@ inline constexpr std::array<std::array<int, 8>, 8> kTurretTurn{ { { 0, 0, 1, 2, 
 // across the way (by the offset's signs), centred on it.
 std::vector<std::array<int, 4>> turret_fan(int x, int y, int to_x, int to_y, int count);
 
-// A search that found no one. FUN_005de890 (search type 1): with a WL
+// A search that found no one, by the search type (FUN_005b1650's case). FUN_005de890 (type 1): with a WL
 // mode (MonStats2 mode bits, FUN_0046c140(class, 2)), one just hit (its
 // last mode GH, FUN_005dd2b0) or standing on collision bit 0x40
 // (FUN_0064d910) wanders 5 (FUN_005de200); else it stands 10, nearest - 10
-// from 25 off, 25 from 35. Types 4 / 5 (SandMaggot, FrogDemon:
-// FUN_005de9d0) take no hit into account and think again 20 frames on
-// (FUN_00540e60 drops its think events, FUN_005417d0 files event 2), its
-// mode going on.
+// from 25 off, 25 from 35. Types 4 / 5 (FUN_005de9d0) take no hit into
+// account and think again 20 frames on (FUN_00540e60 drops its think
+// events, FUN_005417d0 files event 2), its mode going on.
 struct SearchMiss { bool wander = false; int stand = 0; bool mode_kept = false; };
-SearchMiss search_missed(std::string_view ai_name, bool has_walk, bool got_hit, bool on_0x40, int nearest);
+SearchMiss search_missed(int type, bool has_walk, bool got_hit, bool on_0x40, int nearest);
 
 // The Countess (special AI 0xd, FUN_005e5c50; FUN_005b15d0 runs it in
 // place of her CorruptRogue think). Home is where she first thought

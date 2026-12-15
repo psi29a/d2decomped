@@ -670,8 +670,8 @@ std::vector<std::array<int, 4>> turret_fan(int x, int y, int to_x, int to_y, int
     return out;
 }
 
-SearchMiss search_missed(std::string_view ai_name, bool has_walk, bool got_hit, bool on_0x40, int nearest) {
-    const bool type_4_5 = ai_name == "SandMaggot" || ai_name == "FrogDemon";
+SearchMiss search_missed(int type, bool has_walk, bool got_hit, bool on_0x40, int nearest) {
+    const bool type_4_5 = type == 4 || type == 5;
     if (has_walk && ((!type_4_5 && got_hit) || on_0x40)) return { .wander = true };
     if (type_4_5) return { .stand = 20, .mode_kept = true };
     return { .stand = nearest < 25 ? 10 : nearest < 35 ? nearest - 10 : 25 };

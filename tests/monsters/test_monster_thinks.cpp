@@ -55,11 +55,13 @@ int main() try {
             }
         }
         // No one found: type 1 (FUN_005de890) wanders when just hit, types 4 / 5 (FUN_005de9d0) don't and stand 20.
-        assert(search_missed("Zombie", true, true, false, 40).wander && !search_missed("SandMaggot", true, true, false, 40).wander);
-        assert(search_missed("FrogDemon", true, false, true, 40).wander && !search_missed("Zombie", false, true, true, 40).wander);
-        assert(search_missed("Zombie", true, false, false, 30).stand == 20 && search_missed("Zombie", true, false, false, 10).stand == 10);
-        assert(search_missed("Zombie", true, false, false, 40).stand == 25 && search_missed("SandMaggot", true, false, false, 10).stand == 20);
-        assert(search_missed("SandMaggot", true, false, false, 10).mode_kept && !search_missed("Zombie", true, false, false, 10).mode_kept);
+        const auto hit_1 = search_missed(1, true, true, false, 40), hit_4 = search_missed(4, true, true, false, 40);
+        const auto door_5 = search_missed(5, true, false, true, 40), no_walk_1 = search_missed(1, false, true, true, 40);
+        const auto near_30 = search_missed(1, true, false, false, 30), near_10 = search_missed(1, true, false, false, 10);
+        const auto far_1 = search_missed(1, true, false, false, 40), near_4 = search_missed(4, true, false, false, 10);
+        assert(hit_1.wander && !hit_4.wander && door_5.wander && !no_walk_1.wander);
+        assert(near_30.stand == 20 && near_10.stand == 10 && far_1.stand == 25 && near_4.stand == 20);
+        assert(near_4.mode_kept && !near_10.mode_kept);
         int zombie_pace = 0;
         think_in = { .aip = { 30, 10, 0, 20 }, .dist = 12, .state = &state, .pace = &zombie_pace };   // Zombie: out of aip2, wanders 3 (4 steps), in the Burial Grounds runs
         Rng roll{ 5 };
