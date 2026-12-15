@@ -130,7 +130,7 @@ def want(case, mutation=None):
     return {"ret": 1, "codes": codes + [CLEAR_CODE], "stored": stored}
 
 
-OBSERVABLES = ("ret", "codes", "kept")
+OBSERVABLES = ("ret", "codes", "words")
 
 MUTATIONS = ("size_guard_ignored", "swapped_targets_1_3", "power_of_two_check_dropped",
              "power_of_two_formula_broken", "out_of_range_returns_zero")
@@ -154,16 +154,22 @@ class Rig:
 
     def run(self, case):
         m = self.machine
-        for addr, sentinel in SENTINELS.items():
+        value = case["value"] & M32
+        sentinels = {addr: (sentinel ^ M32 if sentinel == value else sentinel)
+                     for addr, sentinel in SENTINELS.items()}
+        for addr, sentinel in sentinels.items():
             m.w32(addr, sentinel)
         self.codes = []
         value_addr = m.alloc(4)
-        m.w32(value_addr, case["value"] & M32)
+        m.w32(value_addr, value)
         pointer = 0 if case["null_pointer"] else value_addr
 
         ret = m.call(FUNC, case["selector"], pointer, case["size"], limit=1_000_000) & M32
-        kept = {addr: (m.r32(addr) & M32) == sentinel for addr, sentinel in SENTINELS.items()}
-        return {"ret": ret, "codes": list(self.codes), "kept": kept}
+        if m.mu.reg_read(emu.UC_X86_REG_EIP) != emu.RET_MAGIC:
+            raise SystemExit(f"FUN_{FUNC:08x} did not return within the budget")
+        words = {addr: m.r32(addr) & M32 for addr in SENTINELS}
+        return {"ret": ret, "codes": list(self.codes), "words": words,
+                "sentinels": sentinels}
 
 
 def check(exe, seed, count, mutation=None):
@@ -174,11 +180,12 @@ def check(exe, seed, count, mutation=None):
     for number, case in enumerate(cases):
         got = rig.run(case)
         expected = want(case, mutation)
-        exp_kept = {addr: not (expected["stored"] and expected["stored"][0] == addr)
-                    for addr in SENTINELS}
+        stored = expected["stored"]
+        exp_words = {addr: (stored[1] if stored and stored[0] == addr else sentinel)
+                     for addr, sentinel in got["sentinels"].items()}
         for key in OBSERVABLES:
             g = got[key]
-            w = expected[key] if key != "kept" else exp_kept
+            w = expected[key] if key != "words" else exp_words
             if g != w:
                 return f"case {number} FUN_{FUNC:08x} inputs={case!r} {key}: {describe(key, g, w)}"
     return None
