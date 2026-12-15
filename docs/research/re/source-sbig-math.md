@@ -74,3 +74,32 @@ of the two arguments and of the sixteen pool slots, the pool top and the value l
 in `EAX` against the model. `--mutation-check` plants defects in the model, such as
 dropping an alias test, the normalizations, a reserve block or one of the two
 cleanup copies, and requires each to be caught.
+
+## Core of `sbig_square`: `FUN_00424b00` (`sbig_square_core`)
+
+`FUN_00424f90` (`sbig_square`) and `FUN_00425150` (`sbig_pow_mod`, twice, at
+`00425278` and `00425291`) call this core, which has its own oracle:
+`tools/emu/sbig_square_core.py` (its `gaps-runs` line cites it). Three stack
+arguments (dst, a, pool) with `RET 0xc` at `00424e3b`, `0x2ce` bytes.
+
+With dst and a the same number the core takes one temporary from the pool
+(`00424b13`: slot = `[pool+0x140]`, the temporary at `pool + slot * 0x14`,
+counter + 1), squares into it and copies the digits back at `00424e0f` through
+`sbig_set_digits` (FUN_004215c0), taking `[dst+0xc]` and `[dst+0x10]` from the
+temporary and putting the counter back at `00424e2e`. With the two apart it
+squares dst in place and the counter stays put. A temporary whose first index
+`+0x10` is above both its used count `+4` and its capacity `+0` goes through
+the resize prologue at `00424b37` (`sbig_grow_step` FUN_004210a0, then
+`sbig_resize` FUN_004216e0) before the digits are cleared at `00424b6d`.
+
+The product itself is the schoolbook one: for each digit i of a the inner loop
+runs j over 0..i, reads `a[i]` with `sbig_digit` (FUN_004212d0) and `a[i+j]`
+from the buffer directly (`00424ba6`, past the used count it reads 0), folds
+the 64-bit product into the running digit with `sbig_add_carry` (FUN_00420eb0)
+and grows dst through `sbig_resize` plus the zero-fill of FUN_0041d300 whenever
+the position reaches past `+4`. The oracle runs the core over real numbers built
+by `SBigNew`/`SBigFromBinary`, aliased and apart, over pool counters of 0 to 3
+and over dirty pool slots, and compares the digits read back with Python's
+a × a, the counter at its entry value, the used count at twice a's, the first
+index still 0 and the capacity at least the used count; `--mutation-check`
+plants defects in the model and in those expectations.
