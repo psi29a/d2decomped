@@ -188,16 +188,18 @@ def compare(rig, seed, count, mutation=None):
         problems = []
         if len(events) != len(want_events):
             problems.append(f"made {len(events)} callee calls, expected {len(want_events)}")
-        for index, (got, want) in enumerate(zip(events, want_events)):
+        for index, (got, want) in enumerate(zip(events, want_events, strict=False)):
             if got != want:
                 problems.append(f"call {index}: game.exe made {got}, model expected {want}")
         if final_a != _u32(want_a):
             problems.append(f"A word {final_a:#x} != expected {_u32(want_a):#x}")
         if after != want_buf:
-            for index, (got, want) in enumerate(zip(after, want_buf)):
+            for index, (got, want) in enumerate(zip(after, want_buf, strict=False)):
                 if got != want:
                     problems.append(f"buffer byte {index}: {got:#02x} != expected {want:#02x}")
                     break
+            if len(after) != len(want_buf):
+                problems.append(f"buffer length {len(after)} != expected {len(want_buf)}")
         if problems:
             return f"case {number}: " + "; ".join(problems)
     return None
@@ -227,7 +229,7 @@ def main():
     difference = compare(rig, args.seed, args.count)
     if difference:
         raise SystemExit(f"FAIL {difference}")
-    print(f"ok: {args.count} calls of FUN_{FUNC:08x}")
+    print(f"ok: {max(args.count, len(FIXED_CASES)) + 20} calls of FUN_{FUNC:08x}")
     if args.mutation_check:
         for mutation in MUTATIONS:
             caught = compare(rig, args.seed, args.count, mutation)
