@@ -13,7 +13,7 @@ Re-check with
 
 | Address | Name | Reading | d2d |
 |---|---|---|---|
-| `FUN_00610aa0` | `stpl_hash_dtor` | Fastcall on the object in ECX, no stack word, ending on a bare `RET`. An SEH frame opens (the state word -1, the handler 0x6ca3b9, the previous `FS:[0]`, the pushed ECX, EBX, ESI, EDI and the cookie at 0x749de0 XORed with EBP) and `[this]` takes the vtable 0x6e62dc. `FUN_0060eb70` (`stpl_bucket_drain`) runs on +4 with the stack word 0 and `FUN_0060ee60` (its twin walker) runs on +0x54 with the stack word 0, both cleaning the word they take. `FUN_00610550` (`stpl_list_dtor`) runs on +0x54 and `FUN_0060fd90` (`stpl_table_teardown`) on +0x2c and then on +4, three bare-`RET` callees. `[this]` then takes 0x6e6248, the base IgnoreList vtable h-strings.md reads at `FUN_0060dd50`, and the frame closes: `FS:[0]` is read back from the frame slot at EBP-0xc and the four pops run ECX, EDI, ESI, EBX. Its one call site (XrefsTo, measured today) is `d2d_stpl_hash_delete` at 0x610d36 | not compared with d2d yet |
+| `FUN_00610aa0` | `stpl_hash_dtor` | Fastcall on the object in ECX, no stack word, ending on a bare `RET`. An SEH frame opens (the state word -1, the handler 0x6ca3b9, the previous `FS:[0]`, the pushed ECX, EBX, ESI, EDI and the cookie at 0x749de0 XORed with EBP) and `[this]` takes the vtable 0x6e62dc. `FUN_0060eb70` (`stpl_bucket_drain`) runs on +4 with the stack word 0 and `FUN_0060ee60` (its twin walker) runs on +0x54 with the stack word 0, both cleaning the word they take. `FUN_00610550` (`stpl_list_dtor`) runs on +0x54 and `FUN_0060fd90` (`stpl_table_teardown`) on +0x2c and then on +4, three bare-`RET` callees. `[this]` then takes 0x6e6248, the base IgnoreList vtable h-strings.md reads at `FUN_0060dd50`, and the frame closes: `FS:[0]` is read back from the frame slot at EBP-0xc and the four pops run ECX, EDI, ESI, EBX. Its one call site (XrefsTo via analyzeHeadless, measured 2026-12-15) is `d2d_stpl_hash_delete` at 0x610d36 | not compared with d2d yet |
 
 ## The callees and their stack words
 
@@ -40,7 +40,8 @@ Nothing in the function reads it back, so each hooked call records it and the
 events carry it next to the object, the stack word and the vtable the object
 holds at that moment.
 
-Thirty-five planted model defects, each caught: the two vtable stores dropped
+The `--mutation-check` run (`tools/emu/stpl_hash_dtor.py --exe /path/to/game.exe --mutation-check`,
+2026-12-15) prints one `caught` line per planted model defect, each caught: the two vtable stores dropped
 or the last one writing the first one's value, each of the five calls dropped,
 the drain, the twin walker and the list dtor each handed the object instead of
 their field, the field offsets 4 and 8 for the drain and the table teardown,
@@ -50,8 +51,9 @@ call, the handler word or the cookie word lost, the pushed-ECX slot lost, the
 two return-address slots swapped, `FS:[0]` left pointing at the frame, the last
 helper's answer lost, ECX taken as restored to the object, EBX, ESI, EDI and
 EBP taken as clobbered, ESP left four bytes off and a write past the object.
-Eight fixed cases and 24 more are random, each with its own object block,
-incoming registers, TEB word and frame sentinels.
+Eight fixed cases and the rest up to `--count` are random (the 2026-12-15 default run printed
+`ok: 32 cases for FUN_00610aa0 stpl_hash_dtor`), each with its own object block, incoming
+registers, TEB word and frame sentinels.
 
 Two details the cases pin through the real code: the epilogue pops ECX from the
 cookie slot, so ECX leaves holding `cookie ^ EBP` while the slot the prologue
