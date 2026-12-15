@@ -172,7 +172,7 @@ def links_for(case, claim=None):
     link_address, link = 0, 0
     if case.tail:
         link_address = case.old + (4 if claim == "tail_link_offset_wrong" else 0)
-        link = SEED_BYTES if claim == "tail_link_dropped" else case.node.to_bytes(4, "little")
+        link = SEED_BYTES[:4] if claim == "tail_link_dropped" else case.node.to_bytes(4, "little")
     return head_address, head, tail_address, tail, link_address, link
 
 
