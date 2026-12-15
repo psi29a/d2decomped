@@ -93,7 +93,7 @@ class Rig:
         def reset(e):
             self.events.append((EV_RESET, _u32(e.mu.reg_read(UC_X86_REG_ECX)),
                                 _u32(e.mu.reg_read(UC_X86_REG_EDX)), _u32(e.arg(0))))
-            return 1              # the fallback's answer is ignored by FUN_004c52e0
+            return 0x5EED        # a sentinel the wrapper must not forward (it answers 1)
 
         m.hook(CHECKED, checked, 0)
         m.hook(TARGET_PATH_X, getter(EV_TARGET_X, "x"), 1)
@@ -107,18 +107,20 @@ class Rig:
         m = self.machine
         self.events.clear()
         self.dyn_x, self.dyn_y = _u32(case["dyn_x"]), _u32(case["dyn_y"])
-        unit = m.alloc(0x40)                      # zero-filled; only +0x2c is read from it
+        unit = m.alloc(0x40)                      # zero-filled; only its path is read
         target = 0 if case["target_null"] else m.alloc(0x40)
         self.target_addr = target
         t_path = 0
         if target:
-            m.w32(target, _u32(case["t_type"]))   # the type word lives at [target]
+            target_view = m.view("unit", target)
+            target_view.type = _u32(case["t_type"])
             t_path = 0 if case["t_path_zero"] else m.alloc(0x40)
-            m.w32(target + 0x2C, _u32(t_path))
-            if t_path:
-                m.w32(t_path + 0xC, _u32(case["t_static_x"]))   # the pair a static type reads
-                m.w32(t_path + 0x10, _u32(case["t_static_y"]))
-        m.w32(unit + 0x2C, _u32(case["own_word"]))
+            target_view.path = _u32(t_path)
+            if t_path and case["t_type"] in STATIC_TYPES:
+                path_view = m.view("static_path", t_path)
+                path_view.x = _u32(case["t_static_x"])
+                path_view.y = _u32(case["t_static_y"])
+        m.view("unit", unit).path = _u32(case["own_word"])
         x_out = m.alloc(8)                        # both output slots start zeroed;
         y_out = m.alloc(8)                        # only word +0 of each is written
         ret = m.call(FUNC, _u32(y_out), ecx=unit, edx=x_out, limit=CALL_LIMIT)
