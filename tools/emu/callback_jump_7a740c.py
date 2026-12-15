@@ -7,7 +7,7 @@ Run: cd tools/emu && .venv/bin/python callback_jump_7a740c.py --exe /path/to/gam
 
 # gaps-runs: FUN_00469270
 
-`FUN_00469230` (58 bytes, 0x469270..0x4692a9) takes no argument and has no frame:
+`FUN_00469270` (58 bytes, 0x469270..0x4692a9) takes no argument and has no frame:
 it loads the callback at `DAT_007a740c`, and a null one leaves through the plain
 `RET` at its last byte with `EAX` still 0. A callback that is not null is handed
 to `IsBadCodePtr`, the import the pointer at `0x6cc34c` holds and whose stub the
@@ -19,26 +19,26 @@ does not read, the address it returns goes with `&DAT_006cc837` and `0x345` to
 `FUN_00408a60`, and `FUN_00681e09` ends the run with `-1` (runtime-support.md "The
 internal-error path"). A callback the import calls good is tail-jumped to with
 `JMP dword ptr [0x7a740c]`, so the run ends inside the callback and the callback's
-`EAX` is the answer. gated_record_setup.py:14 lists the two callers, `FUN_0044c470`
-and its twin `FUN_0044c4a0`, which push no argument.
+`EAX` is the answer. gated_record_setup.py:14 lists the caller `FUN_0044c470`,
+which pushes no argument.
 
-    00469230  MOV EAX,[0x007a740c]       ; a1 10 6b 7a 00   the callback
-    00469235  TEST EAX,EAX               ; 85 c0
-    00469237  JZ 0x00469269              ; 74 30            null: return
-    00469239  PUSH EAX                   ; 50               the import's argument
-    0046923a  CALL dword ptr [0x006cc34c] ; ff 15           IsBadCodePtr
-    00469240  TEST EAX,EAX               ; 85 c0
-    00469242  JZ 0x00469263              ; 74 1f            good: jump
-    00469244  PUSH 0x345                 ; 68 39 03 00 00   the line
-    00469249  CALL 0x00408090            ; e8 42 ee f9 ff
-    0046924e  PUSH EAX                   ; 50
-    0046924f  PUSH 0x6cc837              ; 68 37 c8 6c 00   &DAT_006cc837
-    00469254  CALL 0x00408a60            ; e8 07 f8 f9 ff
-    00469259  ADD ESP,0xc                ; 83 c4 0c
-    0046925c  PUSH -0x1                  ; 6a ff
-    0046925e  CALL 0x00681e09            ; e8 a6 8b 21 00   the fatal exit
-    00469263  JMP dword ptr [0x007a740c] ; ff 25 10 6b 7a 00
-    00469269  RET                        ; c3
+    00469270  MOV EAX,[0x007a740c]       ; a1 0c 74 7a 00   the callback
+    00469275  TEST EAX,EAX               ; 85 c0
+    00469277  JZ 0x004692a9              ; 74 30            null: return
+    00469279  PUSH EAX                   ; 50               the import's argument
+    0046927a  CALL dword ptr [0x006cc34c] ; ff 15 4c c3 6c 00  IsBadCodePtr
+    00469280  TEST EAX,EAX               ; 85 c0
+    00469282  JZ 0x004692a3              ; 74 1f            good: jump
+    00469284  PUSH 0x345                 ; 68 45 03 00 00   the line
+    00469289  CALL 0x00408090            ; e8 02 ee f9 ff
+    0046928e  PUSH EAX                   ; 50
+    0046928f  PUSH 0x6cc837              ; 68 37 c8 6c 00   &DAT_006cc837
+    00469294  CALL 0x00408a60            ; e8 c7 f7 f9 ff
+    00469299  ADD ESP,0xc                ; 83 c4 0c
+    0046929c  PUSH -0x1                  ; 6a ff
+    0046929e  CALL 0x00681e09            ; e8 66 8b 21 00   the fatal exit
+    004692a3  JMP dword ptr [0x007a740c] ; ff 25 0c 74 7a 00
+    004692a9  RET                        ; c3
 
 `XrefsTo 0x469270` on 2026-12-10 lists one call site, `FUN_0044c470` at 0x44c47c.
 The import and the callback are both hooked, so what this claims is the order of
