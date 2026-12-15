@@ -24,7 +24,7 @@ import hashlib
 import random
 from pathlib import Path
 
-from unicorn.x86_const import UC_X86_REG_EAX, UC_X86_REG_EBP, UC_X86_REG_EDI, UC_X86_REG_EDX
+from unicorn.x86_const import UC_X86_REG_EDI
 from unicorn.x86_const import UC_X86_REG_EIP, UC_X86_REG_ESI
 
 import emu
@@ -155,7 +155,6 @@ def verify(machine, module, scene, case, claim=None):
     module.calls.clear()
     module.path = case.path
     module.reported = case.reported
-    before = scene.image()
     eax = machine.call(ADDR, ecx=scene.buffer, edx=case.size,
                        regs={"esi": 0x5150, "edi": 0x6162}, limit=4000)
     want_result, want_bytes = model(case, claim)
