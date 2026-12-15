@@ -1086,6 +1086,9 @@ array. d2d: reads the same as "Rects and units" above, cited from the decompile,
 - **Clear by shape, `FUN_0064eba0`** (room, x, y, shape, bits): the twin of
   `FUN_0064ea00`. With a room, shape 1 calls `FUN_0064db70`, 2 `FUN_0064da40`
   and 3 `FUN_0064dbc0` (point, plus, box clears; the same order as the set).
+  Shape 3 builds its 3x3 block as `(x-1, y-1)` then `(x+1, y+1)` at `EBP-0x10`
+  and hands it with the bits to `coll_cell_clear_rec` (**Verified**:
+  `tools/emu/coll_clear_shape3_box.py`).
   No room or another shape: nothing. Callers: `FUN_00648c30`, `FUN_00649560`,
   `FUN_005adf10`, `FUN_005b01f0`, `FUN_0064ed20`. The pairing of 1 / 2 / 3 to
   point / plus / box is read from the set side and from `FUN_0064ec10`
