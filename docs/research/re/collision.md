@@ -93,7 +93,8 @@ the `Crowd` (ai.hpp), each with its `UnitShape` (gamedata.hpp).
   square (`FUN_0064ddf0`), 0 nothing. So a unit is in the doorway when its
   plus (or 3x3) meets the rect, and a pattern-0 unit (SizeX 0: rats,
   hydras) never is. Then a second test with 0x8000 alone (an object
-  stamped there).
+  stamped there). C->S 0x3d (`FUN_005845d0`, a door under the cursor) asks
+  the same 0x8180 test with no 500 ms gate (objects.md).
 - The Maggot Lair's slime door (objects 229 / 230, OperateFn 29,
   `FUN_005821a0`) has no doorway test: in any mode but 0 (unit +0x10,
   0x5821aa) it does nothing; shut, it goes to mode 1

@@ -37,6 +37,7 @@ std::vector<std::uint8_t> encode(const Command& command) {
         else if constexpr (std::is_same_v<T, cmd::UseItem>) out.u8(opcode::kUseItem).i32(message.item);
         else if constexpr (std::is_same_v<T, cmd::ReadScroll>) out.u8(opcode::kReadScroll).i32(message.item);
         else if constexpr (std::is_same_v<T, cmd::ObjectItem>) out.u8(opcode::kObjectItem).i32(message.npc).i32(message.item).u8(message.place ? 3 : 2);
+        else if constexpr (std::is_same_v<T, cmd::DoorHover>) out.u8(opcode::kDoorHover).i32(message.npc);
         else if constexpr (std::is_same_v<T, cmd::ToCursor>) out.u8(opcode::kToCursor).i32(message.item);
         else if constexpr (std::is_same_v<T, cmd::Drop>) out.u8(opcode::kDrop).i32(message.item);
         else if constexpr (std::is_same_v<T, cmd::ToGrid>) out.u8(opcode::kToGrid).i32(message.panel).i32(message.col).i32(message.row);
@@ -107,6 +108,7 @@ std::optional<Command> decode(std::span<const std::uint8_t> bytes) {
         case opcode::kUseItem: command = cmd::UseItem{ i32() }; break;
         case opcode::kReadScroll: command = cmd::ReadScroll{ i32() }; break;
         case opcode::kObjectItem: { const int npc = i32(), item = i32(); command = cmd::ObjectItem{ npc, item, byte() == 3 }; break; }
+        case opcode::kDoorHover: command = cmd::DoorHover{ i32() }; break;
         case opcode::kToCursor: command = cmd::ToCursor{ i32() }; break;
         case opcode::kDrop: command = cmd::Drop{ i32() }; break;
         case opcode::kToGrid: { const int panel = i32(), col = i32(); command = cmd::ToGrid{ panel, col, i32() }; break; }
