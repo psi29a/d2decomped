@@ -42,6 +42,7 @@ import random
 from pathlib import Path
 
 import emu
+from unicorn.x86_const import UC_X86_REG_EIP
 
 FUNC = 0x52C410
 NAME = "joined_act_corpse_sync"
@@ -98,7 +99,7 @@ def plan(case, mutation=None):
             value = entry["id"]
             events.append(("cid", entry["node"], value))
             if value != -1 or mutation == "send_scmd_on_minus_one":
-                events += [("sread", u), ("scmd", "T", case["field_c"].get(u, 0), value)]
+                events += [("sread", u), ("scmd", "T", case["field_c"].get(u, 0), value, 1)]
 
     tail = [("notify", "T", u_self, "T"), ("finish", "W")]
     if mutation != "epilogue_missing":
@@ -152,7 +153,7 @@ def random_case(rng):
     units = {node: (f"u{node[1:]}" if rng.random() < 0.7 else None) for node in chain if node != "T"}
     corpses = {}
     field_c = {}
-    for u in set(units.values()):
+    for u in sorted({v for v in units.values() if v is not None}):
         if u is None or rng.random() < 0.35:
             continue
         entries = [{"node": f"L{u[1:]}_{k}", "id": -1 if rng.random() < 0.3 else rng.randrange(0, 64)}
@@ -225,7 +226,8 @@ class Rig:
 
     def _scmd(self, e):
         value = e.mu.reg_read(emu.UC_X86_REG_EDX) & 0xFFFFFFFF
-        self.events.append(("scmd", self._label(e.mu.reg_read(emu.UC_X86_REG_ECX)), value, e.arg(0)))
+        self.events.append(("scmd", self._label(e.mu.reg_read(emu.UC_X86_REG_ECX)), value,
+                            e.arg(0), e.arg(1) & 0xFF))
         return 0
 
     def _finish(self, e):
@@ -245,6 +247,7 @@ class Rig:
         # events recorded after this marker are discarded (the run falls through).
         self.events.append(("fatal", e.arg(0)))
         self.stopped = True
+        e.mu.emu_stop()
         return 0
 
     def run(self, case):
@@ -262,7 +265,7 @@ class Rig:
         self.addr2lbl = {w: "W", t: "T"}
 
         # a block per unit, its corpse root at +0x60; SELF only needs to map.
-        for u in set(case["units"].values()):
+        for u in sorted({v for v in case["units"].values() if v is not None}):
             if u is not None and u != case["u_self"]:
                 block = m.alloc(0x70)
                 self.lbl2addr[u] = block
@@ -325,7 +328,8 @@ class Rig:
             cut = next(i for i, ev in enumerate(events) if ev[0] == "fatal") + 1
             events = events[:cut]             # drop whatever the fall-through recorded after it
             ret = None
-        return {"ret": ret, "events": events, "stopped": self.stopped}
+        return {"ret": ret, "events": events, "stopped": self.stopped,
+                "eip": m.mu.reg_read(UC_X86_REG_EIP)}
 
 
 def check(exe, seed, count, mutation=None):
@@ -336,6 +340,9 @@ def check(exe, seed, count, mutation=None):
     for number, case in enumerate(cases):
         got = rig.run(case)
         expected = plan(case, mutation)
+        if not got["stopped"] and got["eip"] != emu.RET_MAGIC:
+            return (f"case {number} FUN_{FUNC:08x} did not return: "
+                    f"eip=0x{got['eip']:08x}")
         if got["ret"] != expected["ret"]:
             return f"case {number} FUN_{FUNC:08x} inputs={case!r} ret: got={got['ret']!r} want={expected['ret']!r}"
         g, w = got["events"], expected["events"]
