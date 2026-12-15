@@ -1779,6 +1779,7 @@ address	name	evidence
 00527720	tbl_buffers_free	Frees 0x882b28, 0x882b24, 0x882b2c (delete[]). Only caller FUN_00524e40 (unnamed-frontier.md)
 00529f50	sha1_init_b	The SHA-1 initial state and a zero count (the copy beside the SRP code). 7 callers (unnamed-frontier.md)
 0052a040	sha1_final_b	(From its calls:) the SHA-1 padding and digest through FUN_00529f80. 7 callers (unnamed-frontier.md)
+0052a7e0	net_close_sequence	Closes the client net link: the debug free under the lock at 0x882ce8, DAT_00882d00 = 1, WaitForSingleObject 6 s, the two queue frees, DeleteCriticalSection, then closesocket on DAT_00730ae0 and the WSAGetLastError tail call (net-join.md). Callers FUN_00434790 (0x4348a8, 0x434904) and the call at 0x44bda5
 0052b780	c2s_send_af	Fastcall: the two-byte C->S [AF xx] (FUN_0052b330). Only caller FUN_0052a750 (src-frontier.md)
 0052b810	net_stub_52b810	Returns. Only caller FUN_0052a750 (src-frontier.md)
 0052be20	stub_52be20	Returns. 6 callers, among them FUN_0052d440 (unnamed-frontier.md)

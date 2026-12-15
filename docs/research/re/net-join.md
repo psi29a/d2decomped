@@ -110,7 +110,17 @@ config +0x19) is the only write to the word in the code.
 - **Send** (`FUN_0052ae50(len, flag, buf)`). The local modes deliver through `FUN_0052b690`. TCP goes to `FUN_0052ae00`,
   a single `send`. **C->S traffic has no length header and is not compressed.** The server
   frames it by id and size.
-- **Close** (`FUN_0052a7e0`) sets `DAT_00882d00`, waits 6 s for the thread, frees the queues and closes the socket.
+- **Close** (`FUN_0052a7e0`, no arguments, plain `RET`) sets `DAT_00882d00`, waits 6 s for the thread, frees the
+  queues and closes the socket. Under the lock at `0x882ce8` it frees `DAT_00882b34` (`.\SRC\Client.cpp` line
+  0xda) when that word is not null, zeroes it and sets `DAT_00882d00` to 1 before leaving the lock. Then
+  `WaitForSingleObject(DAT_00882cd8, 6000)`, the two queue frees with the lock in ECX and the list heads in EDX
+  (system first), `DeleteCriticalSection`, and the local-mode test `FUN_0052b7e0`: when it answers 0 the socket
+  word `DAT_00730ae0` goes to `FUN_0040d880` (`closesocket`, safesock.md) and is set to -1, after which the tail
+  jump at `0x52a882` calls `WSAGetLastError` (import `0x6cc598` through the thunk at `0x6b0168`).
+  `tools/emu/net_close_sequence.py` replaces the five import stubs by name and hooks the four local helpers, and
+  compares the event log, the three global words, EAX, ESP and EIP against a model written from the
+  disassembly; each planted defect diverges on one fixed case (30 of them on 2026-12-15).
+  Run: `cd tools/emu && .venv/bin/python net_close_sequence.py --exe ../../../deps/bin/game.exe --mutation-check`
 - **Queue free** (`FUN_0052b8b0`, ECX a lock, EDX the list head; called twice by `FUN_0052a7e0`, `0x52a840` and
   `0x52a84f`): under the lock, frees each node (next at +0x20c; `.\SRC\D2Net.cpp` line 0x5d); returns 1.
 - **A checked local send** (`FUN_0052adc0`, DX the length, one stack argument): the length above 0x204 is the internal
