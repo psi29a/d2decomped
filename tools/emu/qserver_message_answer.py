@@ -6,7 +6,7 @@ Run: cd tools/emu && .venv/bin/python qserver_message_answer.py --exe /path/to/g
 
 # gaps-runs: FUN_0052cc20
 
-`FUN_0052cc20` (0x52cc20..0x52cecb, **ECX** a message packet, plain `RET`) is the class-2
+`FUN_0052cc20` (0x52cc20..0x52cec8, **ECX** a message packet, plain `RET`) is the class-2
 handler of the pump. The packet's first word names a client and the byte at +5 picks an action
 through the index table at 0x52cee0 into the jump table at 0x52cecc:
 
@@ -215,13 +215,13 @@ MUTATIONS = ("name_limit_off_by_one", "head_fields_swapped", "sum_addend_dropped
 def describe(got, want_calls, want_payload):
     """Where the packet or the call log first differs."""
     if got["calls"] != want_calls:
-        for index, (a, b) in enumerate(zip(got["calls"], want_calls)):
+        for index, (a, b) in enumerate(zip(got["calls"], want_calls, strict=True)):
             if a != b:
                 return f"call {index}: got {a!r} want {b!r}"
         return f"{len(got['calls'])} calls against {len(want_calls)} wanted"
     if len(got["payload"]) != len(want_payload):
         return f"packet length: got {len(got['payload']):#x} bytes want {len(want_payload):#x}"
-    for offset, (a, b) in enumerate(zip(got["payload"], want_payload)):
+    for offset, (a, b) in enumerate(zip(got["payload"], want_payload, strict=True)):
         if a != b:
             return f"packet +{offset:#x}: got {a:#04x} want {b:#04x}"
     return "no difference"
