@@ -1320,7 +1320,7 @@ address	name	evidence
 004ed0d0	skilldesc_line_2d	Kind 0x2d: for a value above 1, FUN_004e7c30(0x10d5, 0) and two strings; 1 (ui-module-frontier.md)
 004eda80	skill_attack_rating	(player, hand): the hand's skill -> SkillDesc descatt (+0x14) handler in table 0x72d7f8, returns its first rating; 0 if none
 004efc50	missile_row_150	Fastcall index: the Missiles.txt row's +0x150 (0x23c bytes a row), the unchecked row for an index out of range. Callers d2d_rules_find_potion, d2d_skills_calc_operand and one more (unnamed-frontier.md)
-004f4f40	monster_skill_sound	Disasm 0x4f4f40..0x4f4fd2 + jump table 0x4f4fd4; tools/emu/monster_skill_sound.py
+004f4f40	monster_skill_sound	Disasm 0x4f4f40..0x4f4fd1 + jump table 0x4f4fd4; tools/emu/monster_skill_sound.py
 004f5050	renderer_shutdown	slot +0x08, then the Error 21..25 box when start-up had failed (video-drivers.md)
 004f5140	renderer_mode	returns DAT_007c8cb0, the driver mode 1/3/4/6 (video-drivers.md) Oracle renderer_mode.py; measured 2026-12-11.
 004f5160	renderer_resolution	returns DAT_007c8cb8, the resolution index for FUN_004f5570 (video-drivers.md)
@@ -2759,7 +2759,7 @@ address	name	evidence
 00610830	stpl_list_grow_thunk_b	Nine bytes, PUSH EBP / MOV EBP,ESP / POP EBP then JMP 0x006100b0: the frame cancels, the sibling list grower takes the object in ECX and the count in the one stack word (ret 4) and XrefsTo lists no reference (unnamed-frontier.md)
 00610840	stpl_hash_grow_check	144 bytes, one callee: fastcall on the table in ECX with the bucket index as its stack word and RET 4. A mask at or above 0x3ff answers 0 touching nothing; otherwise [T+0x10] is set to 0 when it holds 3 or less, else reduced by 3. The walk starts at [bucket+8] of the bucket at [T+0x1c]+h*12, kept only when its signed value is at least one; each step adds 1 to the budget until an unsigned value above 13 resets it to 0, calls FUN_006101b0 (stpl_hash_rehash) with the table and answers 1. The next selector comes from [bucket]+step plus four, so a zero delta makes each word its own link slot at +4; a signed word below one ends the chain. XrefsTo 0x610840 on 2026-12-14 lists one call, FUN_00610be0 (d2d_stpl_hash_insert) at 0x610bf1, which re-masks after a 1. tools/emu/stpl_hash_grow_check.py hooks the rehash and compares the return value, the budget word, the mask word and the call log
 006108d0	ignorelist_rehash	ECX an ignore table: drains each bucket chain into a local list, grows the record array to twice its size via FUN_006100b0, then moves each node under the new mask; twin of FUN_006101b0 shifted +0x720 (ignorelist-rehash.md)
-00610aa0	stpl_hash_dtor	Disasm 0x610aa0..0x610b2a; four hooked helpers; tools/emu/stpl_hash_dtor.py (stpl-hash-dtor.md)
+00610aa0	stpl_hash_dtor	Disasm 0x610aa0..0x610b29; four hooked helpers; tools/emu/stpl_hash_dtor.py (stpl-hash-dtor.md)
 00610b30	stpl_list_ctor_b	(From its calls:) FUN_0060ecb0, FUN_006100b0. Only caller d2d_ignorelist_ctor (unnamed-frontier.md)
 00610be0	stpl_hash_insert	FUN_00610840 grow check, virtual +4 node, linked last, +0 hash, +0x14 key
 00610ca0	stpl_hash_grow_check	mask <= 0x3fe; chain count at +0x10 (-3); > 0xd -> FUN_006108d0
