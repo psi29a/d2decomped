@@ -7,8 +7,9 @@ Run: cd tools/emu && .venv/bin/python inactive_unit_save.py --exe /path/to/game.
 # gaps-runs: FUN_00542e10
 # gaps-runs: FUN_00542e30
 
-`FUN_00542e10` (0x542e10..0x54307a, **EAX** unit, stack `game`, `RET 4`) is what this oracle
-models. `FUN_00542e30` is the `JNE` target at 0x542e1c: the body below, minus the type-1
+`FUN_00542e10` (0x542e10..0x542e2f, 32 bytes, **EAX** unit, stack `game`, `RET 4`) is the
+entry this oracle models; it falls into `FUN_00542e30` (0x542e30..0x54307a, 587 bytes), the
+`JNE` target at 0x542e1c: the body below, minus the type-1
 dispatch that collision.md batch 28 already traces in outline. What it adds are the field
 offsets that section leaves open.
 
@@ -152,6 +153,8 @@ def fixed_cases():
         key=(9, 9), static=False, nodes=((9, 9), (0, 0)), path=True)                        # exact match
     add(kind=1, cls=2, mode=0, guid=0, spark=0, obj_lvl=0, flags=(0, 0), act=3, key=(0, 0),
         static=False, nodes=(), path=False)                                                # parks
+    add(kind=2, cls=0x10, mode=0, guid=0, spark=0xAB, obj_lvl=0, flags=(0, 0), act=2,
+        key=(9, 9), static=True, nodes=((5, 5), (9, 9)), path=True, txt=0)                 # spark byte
     return cases
 
 
