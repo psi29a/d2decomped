@@ -103,6 +103,7 @@ SOCKET = 0x6F6F6F6F
 LOCAL_ANSWER = 1
 CLOSE_OK = 0
 CLOSE_FAIL = 0xFFFFFFFF
+INSIDE_RETURN = 0x52A887          # the RET after the tail JMP at 0x52a882
 WSA_ANSWER = 0x7A7A7A7A
 MASK = 0xFFFFFFFF
 ENTRY_BYTES = 4
@@ -198,7 +199,8 @@ def simulate(case, claim=None):
     answer = case.close_answer
     if case.close_answer == CLOSE_FAIL or claim == "wsa_called_when_close_ok":
         if claim != "wsa_not_tail_called":
-            events.append(("wsa", case.wsa_answer))
+            ret = INSIDE_RETURN if claim == "wsa_not_tail_called" else emu.RET_MAGIC
+            events.append(("wsa", case.wsa_answer, ret))
             answer = case.wsa_answer
     return events, (block_word, flag_word, socket_word & MASK), answer
 
@@ -253,7 +255,8 @@ class World:
         return 0
 
     def on_wsa(self, machine):
-        self.events.append(("wsa", self.case.wsa_answer))
+        ret = machine.r32(machine.mu.reg_read(UC_X86_REG_ESP))
+        self.events.append(("wsa", self.case.wsa_answer, ret))
         return self.case.wsa_answer
 
     def on_free(self, machine):
@@ -314,8 +317,8 @@ def fixed_cases(machine):
         Case(machine),                                                   # a block, a failed close
         Case(machine, block=0),                                          # no block to free
         Case(machine, local_answer=0),                                   # a remote mode, a failed close
-        Case(machine, close_answer=CLOSE_OK),                            # a close that answered 0
-        Case(machine, close_answer=5),                                   # a close that answered 5
+        Case(machine, local_answer=0, close_answer=CLOSE_OK),            # remote, a close that answered 0
+        Case(machine, local_answer=0, close_answer=5),                   # remote, a close that answered 5
         Case(machine, block=0, local_answer=0, close_answer=CLOSE_OK),    # the short path
         Case(machine, handle=0x11, socket=0x22),                          # other handle and socket
         Case(machine, block=0, local_answer=1),                           # a local mode with no block
