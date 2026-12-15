@@ -29,7 +29,7 @@ The key travels by value: `FUN_00558110` compares the stack word against an item
 code it reads through `FUN_00628590` (0x558139), so 0x20656369 is the four
 characters rather than a pointer. `FUN_00554630` (31 bytes) answers 0xffff when
 the unit has no +0x80 member or its +0 word is set, and otherwise tails into
-`FUN_00540710`. The callback the walk runs, `FUN_0058a270`, pushes the same key
+`FUN_00540710`. The callback the walk runs, at `0x58a270`, pushes the same key
 into `FUN_00558110` for the member in ECX, takes `FUN_00543640(member, 3)` and
 sets the byte at its +0x18 plus 0xe2 — the byte this function clears before the
 walk and tests after it.
