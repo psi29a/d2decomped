@@ -40,11 +40,12 @@ answer, ESP (entry + 4 + 4), the return into the magic address and ESI, EDI and 
 
 Fixed cases cover both archive names with the open succeeding and failing, both
 values of `DAT_0074c82c`, a null callback, a null name, a name pointer, a stack word
-of 2 and one with the high bit set. Thirteen planted defects — the stack-word test
-inverted, either name used for both branches, the name addresses swapped, the handle
-not stored or stored at the neighbouring word, either answer flipped, the callback
-dropped or kept when `DAT_0074c82c` is set, the priority off by one, EDX forwarded
-as zero and the handle returned instead of 1 — are each caught.
+of 2 and one with the high bit set. The `--mutation-check` run (`tools/emu/video_archive_open.py --exe /path/to/game.exe --mutation-check`,
+2026-12-15) prints one `caught` line per planted defect — the stack-word test inverted,
+either name used for both branches, the name addresses swapped, the handle not stored or
+stored at the neighbouring word, either answer flipped, the callback dropped or kept when
+`DAT_0074c82c` is set, the priority off by one, EDX forwarded as zero and the handle
+returned instead of 1.
 
 | address | name | notes |
 | --- | --- | --- |
