@@ -91,16 +91,14 @@ buffer.  The real `strrchr` at `0x4134d0` runs behind it, so the cut comes from
 game.exe.  The buffer is filled with `0x2e` (`.`) past the size, which is what
 makes a missing NUL visible.
 
-The seven fixed cases are a plain path, a path with no separator, the API
+The fixed cases are a plain path, a path with no separator, the API
 returning 0, the length equal to the size, a separator at the end, a separator
-first and a 4-byte buffer holding only three characters of the path.  The
-random cases draw a root, a file name, one of four buffer sizes and a reported
-length that is sometimes 0 or equal to the size.  Each case checks `EIP` at the
+first and a 4-byte buffer holding only three characters of the path; the rest
+up to `--count` are random and draw a root, a file name, one of four buffer
+sizes and a reported length that is sometimes 0 or equal to the size.  Each case checks `EIP` at the
 return sentinel, `EAX`, the whole buffer, the arguments the import saw and
-`ESI`/`EDI` across the pushes.  Seven mutants are planted in the model:
-`zero_return_ignored`, `size_compare_dropped`, `cut_dropped`,
-`cut_at_separator`, `first_separator`, `no_separator_fails` and
-`api_handle_wrong`.  The run prints `ok: 32 cases for FUN_00406b60
-exe_folder_fill`, one `caught FUN_00406b60.<claim>` line per mutant and
-`mutants ok`; `--count 1` gives the seven fixed cases with the same seven
-mutants.
+`ESI`/`EDI` across the pushes.  The `--mutation-check` run (`tools/emu/exe_folder_fill.py --exe /path/to/game.exe --mutation-check`,
+2026-12-15) prints `ok: 32 cases for FUN_00406b60 exe_folder_fill`, one `caught
+FUN_00406b60.<claim>` line per mutant (`zero_return_ignored`, `size_compare_dropped`,
+`cut_dropped`, `cut_at_separator`, `first_separator`, `no_separator_fails` and
+`api_handle_wrong`) and `mutants ok`; `--count 1` gives the fixed-case run with the same caught lines.
