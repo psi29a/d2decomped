@@ -51,6 +51,7 @@ own code; not compared).
 import argparse
 import hashlib
 import random
+import struct
 from pathlib import Path
 
 import emu
@@ -70,6 +71,8 @@ DIRTY = 0xDEADBEEF         # what store targets are preset with before each run
 CALL_LIMIT = 200_000
 
 ENTRY_ZEROES = (0x7A0684, 0x7A0688, 0x7A062C, 0x7A0628, 0x7A0608, 0x7A0624, 0x7A0664)
+CLEAR_START = 0x7A0480
+CLEAR_SIZE = 0x80
 STORE_ADDRESSES = (0x7A0524, 0x7A05F8, 0x7A0620, 0x7A0484, 0x7A0498, 0x7A0494,
                    0x7A04FC, 0x7A0638, 0x7A0674, 0x7A061C)
 
@@ -96,15 +99,15 @@ class Rig:
             return 0
         return hook
 
-    def logger(self, name, ecx=0, edx=0, words=()):
-        """A callee whose register pair (None = not set by the target) and pushed words are known."""
+    def logger(self, name, ecx=False, edx=False, words=()):
+        """A callee whose registers to record (live reads) and pushed words are known."""
         def hook(e):
             esp = e.mu.reg_read(UC_X86_REG_ESP)
             record = [name]
-            if ecx is not None:
-                record.append(_u32(ecx))
-            if edx is not None:
-                record.append(_u32(edx))
+            if ecx:
+                record.append(_u32(e.mu.reg_read(UC_X86_REG_ECX)))
+            if edx:
+                record.append(_u32(e.mu.reg_read(UC_X86_REG_EDX)))
             record += [_u32(e.r32(esp + 4 + 4 * i)) for i in range(len(words))]
             self.events.append(tuple(record))
             return 0
@@ -133,20 +136,22 @@ class Rig:
             return self.indirect_ret
 
         m.hook(MEMSET, memset_clear, 0)
-        m.hook(POOL_CREATE, self.logger("pool_create", None, None, (0x7A0488, POOL_NAME, 0x40000, 0x1000)), 0)
-        m.hook(0x463D90, self.logger("g463d90", ecx=0, edx=None), 0)
+        m.hook(POOL_CREATE, self.logger("pool_create", False, False, (0x7A0488, POOL_NAME, 0x40000, 0x1000)), 0)
+        m.hook(0x463D90, self.logger("g463d90", ecx=True, edx=False), 0)
         m.hook(0x44DBE0, self.names_only("flags_check"), 0)
         m.hook(0x476B10, view_create, 0)
         m.hook(0x47F1D0, self.names_only("resolution_apply"), 0)
         m.hook(0x456550, self.names_only("loading_screen_begin"), 0)
-        m.hook(0x4565E0, self.logger("g4565e0", ecx=1, edx=None), 0)
-        m.hook(0x4781D0, self.logger("g4781d0", ecx=1, edx=None), 0)
-        m.hook(0x5173D3, self.logger("register_table", ecx=FN_TABLE, edx=None), 0)
+        m.hook(0x4565E0, self.logger("g4565e0", ecx=True, edx=False), 0)
+        m.hook(0x4781D0, self.logger("g4781d0", ecx=True, edx=False), 0)
+        m.hook(0x5173D3, self.logger("register_table", ecx=True, edx=False), 0)
         m.hook(0x476EA0, self.names_only("g476ea0"), 0)
         m.hook(0x600B80, self.names_only("free8_6009c0"), 0)
         def label_lookup(e):
             esp = e.mu.reg_read(UC_X86_REG_ESP)
-            record = ["label_lookup", 8, LBL_STR, _u32(e.r32(esp + 4)), _u32(e.r32(esp + 8))]
+            record = ["label_lookup", _u32(e.mu.reg_read(UC_X86_REG_ECX)),
+                      _u32(e.mu.reg_read(UC_X86_REG_EDX)),
+                      _u32(e.r32(esp + 4)), _u32(e.r32(esp + 8))]
             self.events.append(tuple(record))
             return self.label_ret
 
@@ -163,7 +168,7 @@ class Rig:
         m.hook(0x457300, live_ecx_words("g457300", ()), 0)   # ECX comes from [0x7a0488], zero after the clear
         m.hook(0x44BBA0, get_flag, 0)
         m.hook(0x4760A0, live_ecx_words("g4760a0", (0,)), 1)   # ECX is loaded from [0x7a0640] at the site
-        m.hook(0x45AEA0, self.logger("g45aea0", ecx=0, edx=None), 0)
+        m.hook(0x45AEA0, self.logger("g45aea0", ecx=True, edx=False), 0)
         for name, addr in (("clear_7a7470", 0x46D750), ("nop_473ce0", 0x473CE0), ("g46bf90", 0x46BF90)):
             m.hook(addr, self.names_only(name), 0)
         m.hook(0x40B380, label_lookup, 2)
@@ -181,6 +186,7 @@ class Rig:
         m.w32(FN_POINTER, stub)
         for address in (VIEW_PTR,) + STORE_ADDRESSES + ENTRY_ZEROES:
             m.w32(address, DIRTY)
+        m.mu.mem_write(CLEAR_START, b"\xA5" * CLEAR_SIZE)
         self.view_ret = case["view_ret"]
         self.flag_ret = case["flag_ret"]
         self.indirect_ret = case["indirect_ret"]
@@ -268,6 +274,15 @@ def model(case, mutation=None):
     return events, stores
 
 
+def expected_clear_range(want_stores):
+    """The cleared range after the boot: zeros plus the later stores inside it."""
+    image = bytearray(CLEAR_SIZE)
+    for address in STORE_ADDRESSES + (VIEW_PTR,):
+        if CLEAR_START <= address < CLEAR_START + CLEAR_SIZE:
+            struct.pack_into("<I", image, address - CLEAR_START, _u32(want_stores[address]))
+    return bytes(image)
+
+
 def compare(rig, seed, count, mutation=None):
     """Runs the fixed and random cases on game.exe; returns the first difference or None."""
     rng = random.Random(seed)
@@ -286,8 +301,10 @@ def compare(rig, seed, count, mutation=None):
         for address in ENTRY_ZEROES:
             if _u32(m.r32(address)) != 0:
                 return f"case {number}: entry store [0x{address:07x}] not zeroed"
-        if rng.getrandbits(1):   # dirty the cleared range between cases so residue shows up
-            m.mu.mem_write(0x7A0480, b"\xA5" * 0x80)
+        got_range = bytes(m.mu.mem_read(CLEAR_START, CLEAR_SIZE))
+        want_range = expected_clear_range(want_stores)
+        if got_range != want_range:
+            return f"case {number}: cleared range differs from the expected image"
     return None
 
 
