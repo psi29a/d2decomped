@@ -42,9 +42,10 @@ id 0x2b29 is untraced, so this oracle scripts it.
 
 The observables of a case are the full event list (each hooked callee with its
 targets, stack arguments and frame offsets), the final mapped units handed to
-FUN_005009d0 and the record pointer it receives. Every string helper runs as a
-scripted equivalent — narrow bytes are treated as one unit each, which matches
-the cp1252 reading of the table above; FUN_00526800 (wide_length) runs for real.
+FUN_005009d0 and the record pointer it receives. Every string helper is a
+synthetic stub, not an equivalent: narrow bytes are widened one unit per byte
+and the copy reads bytes, so this check covers call ordering and the uppercase
+loop, not the real string conversion. FUN_00526800 (wide_length) runs for real.
 Fixed cases walk the boundaries (empty name or label, a name longer than the
 copy cap, a 0xFF byte, an accented-only string, the format size cap exactly met);
 random cases draw short names and labels from ASCII, cp1252 letters and 0xFF.
