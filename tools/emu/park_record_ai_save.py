@@ -175,8 +175,9 @@ class Rig:
         self.table = machine.alloc(0xA88 + CLASS_RECORD * CLASS_COUNT)
         self.records = self.table + 0xA88
         machine.w32(TABLE_HOLDER, self.table)
-        machine.w32(self.table + TABLE_BASE, self.records)
-        machine.w32(self.table + TABLE_COUNT, CLASS_COUNT)
+        tables = machine.view("data_tables", self.table)
+        tables.monstats = self.records
+        tables.spawn_class_count = CLASS_COUNT
         machine.w32(SUPER_WORD, 0x13579BDF)
         machine.w32(UNIQUE_BIT, 0x100)
         machine.w32(OTHER_BIT, 0x200)
@@ -218,10 +219,11 @@ class Rig:
         machine.mu.mem_write(self.record, b"\0" * 0x80)
         machine.mu.mem_write(self.monster, b"\0" * 0x40)
         machine.mu.mem_write(self.command, b"\0" * 0x40)
-        machine.w32(self.unit, cfg["type"])
-        machine.w32(self.unit + 0x4, cfg["class"])
-        machine.w32(self.unit + FLAG_WORD, cfg["flags"])
-        machine.w32(self.unit + MONSTER_WORD, cfg["monster"])
+        unit_view = machine.view("unit", self.unit)
+        unit_view.type = cfg["type"]
+        unit_view["class"] = cfg["class"]
+        unit_view.flags = cfg["flags"]
+        unit_view.data = cfg["monster"]
         machine.w32(self.record + 0x18, cfg["type_flags"])
         machine.mu.mem_write(self.record + 0x3C, struct.pack("<H", cfg["boss"]))
         machine.mu.mem_write(self.monster + MONSTER_BYTE, bytes([cfg["monster_byte"]]))
