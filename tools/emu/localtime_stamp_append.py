@@ -230,8 +230,12 @@ def model(case, mutation=None):
         above[0:4] = dword(0)
 
     target = pattern(0x20, seed)
+    target_two = pattern(0x20, seed)
     if mutation == "target_written":
-        target = b"\x00" * 4 + target[4:]
+        if buffer_at == TARGET:
+            target = b"\x00" * 4 + target[4:]
+        else:
+            target_two = b"\x00" * 4 + target_two[4:]
     guard = pattern(0x20, seed)
     if mutation == "guard_written":
         guard = b"\x00" * 4 + guard[4:]
@@ -245,7 +249,7 @@ def model(case, mutation=None):
     return {"calls": tuple(calls),
             "registers": dict((n, registers[n]) for n in REGISTERS),
             "esp": esp, "below": bytes(below), "above": bytes(above),
-            "target": target, "guard": guard}
+            "target": target, "target_two": target_two, "guard": guard}
 
 
 MUTATIONS = ("local_call_skipped", "stamp_call_skipped",
@@ -329,6 +333,7 @@ class Rig:
                 "below": bytes(mu.mem_read(WINDOW_BASE, STACK_WINDOW)),
                 "above": bytes(mu.mem_read(ENTRY_ESP, STACK_WINDOW)),
                 "target": bytes(mu.mem_read(TARGET, 0x20)),
+                "target_two": bytes(mu.mem_read(TARGET_TWO, 0x20)),
                 "guard": bytes(mu.mem_read(GUARD, 0x20))}
 
 
