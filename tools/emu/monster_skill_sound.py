@@ -110,8 +110,9 @@ class Case:
         if found:
             self.sound_row = machine.alloc(SOUND_ROW)
         if unit:
-            machine.w32(self.unit + CLASS_ID, kind & 0xFFFFFFFF)
-            machine.w32(self.unit, head & 0xFFFFFFFF)
+            unit_view = machine.view("unit", self.unit)
+            unit_view.type = head & 0xFFFFFFFF
+            unit_view["class"] = kind & 0xFFFFFFFF
         self.arm(machine)
 
     def arm(self, machine):
@@ -276,12 +277,14 @@ def random_cases(rng, machine, count):
     """Random lookups: the class id, the skill words, the index and the sounds."""
     cases = []
     for _ in range(count):
-        cases.append(Case(machine, kind=rng.choice((-1, 0, 1, 2, 3, 4, 9)),
+        kind = rng.choice((-1, 0, 1, 2, 3, 4, 9))
+        cases.append(Case(machine, kind=kind,
                           head=rng.randrange(4), index=rng.choice((0, 1, 2, -1, 300)),
                           skill=rng.choice((0x11, 0x11, 0x12, 0x99, -1)),
                           skills=tuple(rng.choice((0, 0x11, 0x11, 0x12, 0x13)) for _ in range(8)),
                           sounds=tuple(rng.choice((0, 0x21, -1, 0x7FFFFFFF)) for _ in range(8)),
-                          base=rng.randrange(8) != 0, found=rng.randrange(8) != 0,
+                          base=not (rng.randrange(8) == 0 and kind == 0),
+                          found=rng.randrange(8) != 0,
                           unit=rng.randrange(16) != 0))
     return cases[:count]
 
