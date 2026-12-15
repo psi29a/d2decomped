@@ -876,7 +876,10 @@ classic one (FUN_0055a550). FUN_00557450 and its helpers branch on it (`FUN_0062
   (its low at entry, 0x29a) (`FUN_00650e40`), no x2 in FUN_00557450, remade magic. Not traced:
   `FUN_00625480` / `FUN_006253b0` (hooked in the oracle) and the order of a Sets row's members.
 - Magic and rare affixes (`FUN_005c18e0` / `FUN_005c1940` → `FUN_005c12f0`; `EDX` 1, the
-  spawnable test): the coin; the rows of version < 100, spawnable (`+0x54`), level (`+0x58`)
+  spawnable test). Both routes first read the record's `+0x30` word through `item_data_30`
+  (`FUN_0062a670`): a zero takes the classic `FUN_005c12f0` with six words (item, flag and the
+  first four incoming words), any other value takes the expansion `FUN_005c1560` with seven
+  (magic_pick_route.py). The coin; the rows of version < 100, spawnable (`+0x54`), level (`+0x58`)
   at most ilvl + 2 (1..99), that `FUN_0065e620` takes (a version-0 item: none when stackable
   or throwable), 0x1ff at most; `rand(count)` (`0x472280`, `EDX` 0) over them: no weights,
   max level, rare column, class or group test.
