@@ -198,6 +198,7 @@ def guard_of(case, mutation):
 def calls_of(case, mutation):
     """The ordered calls the entry makes, with the words each one took."""
     calls = []
+    answers = answers_of(case)
     if guard_of(case, mutation):
         site = 0 if mutation == "address_site_is_not_the_return_address" else ADDRESS_RETURN
         if mutation != "address_call_missing":
@@ -219,7 +220,11 @@ def calls_of(case, mutation):
             attributes = THREAD_GLOBAL if mutation == "thread_attributes_is_not_null" else 0
             flags = 1 if mutation == "creation_flags_is_not_zero" else 0
             pointer = 0 if mutation == "thread_id_pointer_is_not_the_slot" else THREAD_ID_SLOT
-            calls.append(("thread", (attributes, 0, start, 0, flags, pointer)))
+            event = dword(answers["event"])
+            if mutation == "event_global_is_not_written":
+                event = pattern(4, case[0])
+            calls.append(("thread", (attributes, 0, start, 0, flags, pointer,
+                                      int.from_bytes(event, "little"))))
     return tuple(calls)
 
 
@@ -408,8 +413,10 @@ class Rig:
     def on_import(self, current, kind):
         """CreateEventA or CreateThread: the words pushed, and a handle."""
         count = 4 if kind == "event" else 6
-        self.calls.append((kind, tuple(current.arg(index)
-                                       for index in range(count))))
+        words = tuple(current.arg(index) for index in range(count))
+        if kind == "thread":
+            words = words + (current.r32(EVENT_GLOBAL),)
+        self.calls.append((kind, words))
         answer = self.answers[kind]
         if kind == "thread":
             slot = current.arg(5)
