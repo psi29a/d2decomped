@@ -26,7 +26,7 @@ walks over the eleven body slots, then a tail:
    0x4000 mode 0, stores `FUN_00623d60`'s AL byte for the wield bookkeeping, skips items whose
    `FUN_00627d40` byte is 0xb/0xc, runs the wield pair (`FUN_0063d2b0`, fastcall
    `FUN_0046f280`), then either the update path (word `[item+0x10] == 1` and a zero
-   word: `FUN_004c0d20` with pushed 1) and then `FUN_0063d1d0` on every path. A completing slot raises
+   word: `FUN_004c0d20` with pushed 1) and then `FUN_0063d1d0`. A completing slot raises
    the retry flag; while it stays up and the counter (starts at 0x64) is nonzero the
    pass runs again. The loop tail stores `[EBP-0xc] = 1` for any slot reaching the
    body, skipped ones included.
