@@ -36,7 +36,9 @@ the magic address and the preserved registers.
 
 Fixed cases cover both range edges, the interior, the two values just outside the
 range, a multiple of four, a gate that is not one, zero, a zero record id, negative
-gates that are and are not multiples of four and a negative value inside the range.
+gates that are and are not multiples of four, and a case named
+`negative_gate_outside_the_range_multiple_of_four` (0xffffffd0 is outside 0xc9..0xe0
+and takes the multiple-of-four path).
 Fifteen planted defects — range edges off by one, the second forward dropped, either
 magnitude wrong, the two-bit test dropped, moved to another bit or inverted, the sign
 path refused, the record id forwarded wrong or replaced by the gate, either register
