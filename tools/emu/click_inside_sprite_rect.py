@@ -122,8 +122,9 @@ class Case:
     def arm(self, machine):
         """Seed the unit, the path and the row."""
         machine.mu.mem_write(self.unit, pattern(UNIT_SIZE))
-        machine.w32(self.unit + UNIT_TYPE, self.kind)
-        machine.w32(self.unit + UNIT_PATH, self.path)
+        unit = machine.view("unit", self.unit)
+        unit.type = self.kind
+        unit.path = self.path
         if self.path:
             machine.mu.mem_write(self.path, pattern(PATH_SIZE))
             machine.w32(self.path + STATIC_X, self.static_words[0])
@@ -276,10 +277,11 @@ def verify(machine, world, case, claim=None):
         diffs.append(f"ESP left at {left:#x}, the model wants {want_esp:#x}")
     if mu.reg_read(UC_X86_REG_EIP) != emu.RET_MAGIC:
         diffs.append(f"the run stopped at {mu.reg_read(UC_X86_REG_EIP):#x}")
-    for offset, want in ((UNIT_TYPE, case.kind), (UNIT_PATH, 0 if claim == "unit_field_written" else case.path)):
-        got = machine.r32(case.unit + offset)
+    unit = machine.view("unit", case.unit)
+    for name, want in (("type", case.kind), ("path", 0 if claim == "unit_field_written" else case.path)):
+        got = getattr(unit, name)
         if got != want & WORD_MASK:
-            diffs.append(f"the unit word at {offset:#x} left at {got:#x}, the model wants "
+            diffs.append(f"the unit field {name} left at {got:#x}, the model wants "
                          f"{want & WORD_MASK:#x}")
     for offset, value in zip((ROW_LEFT, ROW_TOP, ROW_WIDTH, ROW_HEIGHT), case.rect, strict=True):
         got = machine.r32(case.row + offset)
@@ -302,10 +304,10 @@ def fixed_cases(machine):
         Case(machine, kind=1, path=0),                                   # a null path
         Case(machine, kind=1, click=(0, 0x30), rect=(0x40, 0x20, 0x60, 0x30)),   # x below the left
         Case(machine, kind=1, click=(0x50, 0), rect=(0x40, 0x20, 0x60, 0x30)),   # y below the top
-        Case(machine, kind=1, click=(0x200, 0x30), rect=(0x40, 0x20, 0x10, 0x30)),  # x past the right
+        Case(machine, kind=1, click=(0x200, 0x50), rect=(0x40, 0x20, 0x10, 0x30)),  # x past the right, y inside
         Case(machine, kind=1, click=(0x50, 0x200), rect=(0x40, 0x20, 0x60, 0x10)),  # y past the bottom
-        Case(machine, kind=1, click=(0x40, 0x20), rect=(0x40, 0x20, 0x60, 0x30)),   # on the left and the top
-        Case(machine, kind=1, click=(0xa0, 0x50), rect=(0x40, 0x20, 0x60, 0x30)),   # on the right and the bottom
+        Case(machine, kind=1, click=(3, 69), rect=(0x40, 0x20, 0x60, 0x30)),         # on the left and the top (bounds 3,69..99,117)
+        Case(machine, kind=1, click=(99, 117), rect=(0x40, 0x20, 0x60, 0x30)),       # on the right and the bottom
         Case(machine, kind=1, click=(-1, 0x30), rect=(0, 0, 0x60, 0x30)),           # a negative click x
         Case(machine, kind=1, click=(0x10, 0x80), rect=(0x40, 0x20, 0x10, 0x60)),   # a narrow, tall rectangle
         Case(machine, kind=1, click=(0x62, 0x50), rect=(0x40, 0x20, 0x60, 0x30)),   # inside the shifted edge
@@ -317,14 +319,15 @@ def random_cases(rng, machine, count):
     cases = []
     for _ in range(count):
         kind = rng.choice((0, 1, 2, 3, 4, 5, 6, 7))
-        cases.append(Case(machine,
-                          kind=kind,
-                          path_words=(rng.randrange(-8, 16), rng.randrange(-8, 16)),
-                          path=0 if rng.randrange(6) == 0 else None,
-                          static_words=(rng.randrange(-8, 16), rng.randrange(-8, 16)),
-                          rect=(rng.randrange(-0x40, 0x80), rng.randrange(-0x40, 0x80),
-                                rng.randrange(0, 0x80), rng.randrange(0, 0x80)),
-                          click=(rng.randrange(-0x80, 0xC0), rng.randrange(-0x80, 0xC0))))
+        path_words = (rng.randrange(-8, 16), rng.randrange(-8, 16))
+        null_draw = rng.randrange(6) == 0
+        static_words = (rng.randrange(-8, 16), rng.randrange(-8, 16))
+        rect = (rng.randrange(-0x40, 0x80), rng.randrange(-0x40, 0x80),
+                rng.randrange(0, 0x80), rng.randrange(0, 0x80))
+        click = (rng.randrange(-0x80, 0xC0), rng.randrange(-0x80, 0xC0))
+        cases.append(Case(machine, kind=kind, path_words=path_words,
+                          path=0 if (null_draw and kind not in STATIC_TYPES) else None,
+                          static_words=static_words, rect=rect, click=click))
     return cases[:count]
 
 
