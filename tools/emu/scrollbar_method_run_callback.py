@@ -61,7 +61,6 @@ import random
 import struct
 from pathlib import Path
 
-from unicorn import x86_const
 from unicorn.x86_const import (UC_X86_REG_EAX, UC_X86_REG_EBX, UC_X86_REG_EBP,
                                UC_X86_REG_ECX, UC_X86_REG_EDX, UC_X86_REG_EDI,
                                UC_X86_REG_ESI, UC_X86_REG_EIP, UC_X86_REG_ESP)
@@ -497,12 +496,13 @@ def check(exe, seed, count, mutation=None):
 
 
 def fixed_cases():
-    """Five shapes: the kind 8 with both words and a callback, the kind 8 with
+    """Six shapes: the kind 8 with both words and a callback, the kind 8 with
     an empty callback slot, the refused second word, a third word the entry does
-    not ask for, and a kind of 7."""
+    not ask for, a kind of 7 and a kind above 8 (so `tag >= 8` differs from
+    `tag == 8`)."""
     return [(8, 0x100, 0x20, True, 3), (8, 0x100, 0x20, False, 5),
             (8, STATE_REFUSED, 0x20, True, 7), (8, 0x100, 0x21, True, 11),
-            (7, 0x100, 0x20, True, 13)]
+            (7, 0x100, 0x20, True, 13), (9, 0x100, 0x20, True, 17)]
 
 
 def random_case(rng):
@@ -529,7 +529,7 @@ def main():
     message = check(exe, options.seed, options.count)
     if message:
         raise SystemExit(f"FAIL {message}")
-    print(f"ok: {options.count} cases for FUN_{FUNC:08x} {NAME} "
+    print(f"ok: {max(options.count, len(fixed_cases()))} cases for FUN_{FUNC:08x} {NAME} "
           f"({len(fixed_cases())} of them fixed)")
     if options.mutation_check:
         for name in MUTATIONS:
