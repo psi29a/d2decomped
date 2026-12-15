@@ -3,7 +3,7 @@
 The random-monster pick behind one game message (message 39 handler FUN_005ac1d0 is among
 the callers). It is a fastcall with EDX = room, ECX = unit and two stack words (a, b), so
 it cleans 8 bytes: the epilogue is `RET 0x8` at 0x5b3635. The range covered by the entry
-is 0x5b3570..0x5b368a, 263 bytes of instructions.
+is 0x5b3570..0x5b3693, 291 bytes of instructions.
 
 The arguments: [ebp-8] keeps the room, [ebp-c] the unit, and the two stack words land at
 [ebp+8]/[ebp+0xc]. Two helper calls precede the pick: FUN_0061a1b0 turns the room into a
@@ -51,7 +51,7 @@ mappings that compare is defensive; a model sees in-range entries only.
 The tail at 0x5b3647 packs a spawn record at [ebp-0x34]: nine dwords
 (unit, room, 0, selected word, 1, 0, a, b, 5) followed by one word and two untouched stack
 bytes, with the record pointer in ECX for `CALL FUN_005b2a00`. The answer is whether that
-callee returned zero: `NEG EAX` / `SBB EAX,EAX` turn nonzero into 1 and zero into 0. On the
+callee returned nonzero: `NEG EAX` / `SBB EAX,EAX` / `NEG EAX` turn nonzero into 1 and zero into 0. On the
 success path the registers leave as eax = answer, ecx = record address (frame-relative),
 edx = unit, esp = caller stack + 12.
 
