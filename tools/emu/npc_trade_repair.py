@@ -231,8 +231,9 @@ class Rig:
         npc = 0
         if case["npc"]:
             npc = m.alloc(0x100)
-            m.w32(npc + CLASS_OFF, case["class"])
-            m.w32(npc + GUID_OFF, case["guid"])
+            npc_view = m.view("unit", npc)
+            npc_view["class"] = case["class"]
+            npc_view.id = case["guid"]
         if case["rec"]:
             m.mu.mem_write(rec + 0x27, bytes([case["rec27"] & 0xFF]))
 
@@ -242,8 +243,8 @@ class Rig:
         if self.rec_ptr and case["npc"]:           # the record was handed out and used
             rec_writes[0x1C] = m.r32(rec + 0x1C) & 0xFFFFFFFF
             rec_writes[0x40] = m.r32(rec + 0x40) & 0xFFFFFFFF
-            rec_writes[0x27] = m.r32(rec + 0x27) & 0xFF
-            rec_writes[0x20] = m.r32(rec + 0x20) & 0xFF
+            rec_writes[0x27] = m.mu.mem_read(rec + 0x27, 1)[0]
+            rec_writes[0x20] = m.mu.mem_read(rec + 0x20, 1)[0]
         return {"events": list(self.events), "rec_writes": rec_writes}
 
 
