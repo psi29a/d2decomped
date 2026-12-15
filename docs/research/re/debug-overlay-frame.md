@@ -2,7 +2,7 @@
 
 `game.exe` 1.14d (SHA-256
 `631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf`), read from the disassembly of
-`0x477980..0x477bba` with Ghidra headless, 2026-12-15. The function takes no stack word and no
+`0x477980..0x477bb9` with Ghidra headless, 2026-12-15. The function takes no stack word and no
 register argument. Its one caller is the world draw `FUN_0044c990`, which reaches it at `0x44cb22`;
 net-join.md lists `FUN_0044c990` as entry 0 of the table at `0x70ef0c`, the step the client's frame
 runs to draw.
