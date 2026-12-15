@@ -182,7 +182,9 @@ second scroll.
   quest timer that finds that same corpse monster by its stored GUID
   (`nAnyaCorpseGUID`) and runs `A5Q3_KillMonsterInstantly` on it — the
   cleanup once the rescued-Anya NPC has taken over from the
-  frozen-monster placeholder.
+  frozen-monster placeholder. **Verified**: `tools/emu/q33_kill_anya_monster_timer.py`
+  — the kind 0x21 record from `FUN_00543640`, the unit `FUN_00552f60(record +4, 1,
+  data +0x9c)` finds, then `FUN_00589340` with that unit in `ESI` and the record in `EDI`.
 
 The coordinate getter `FUN_0058a7d0` looks up record 0x21 and copies data
 +0xb8 / +0xbc to its output only when the record exists, +9 and data +0xb2
