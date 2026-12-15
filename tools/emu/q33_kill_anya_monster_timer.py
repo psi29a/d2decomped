@@ -102,8 +102,8 @@ class Rig:
 
     def kill(self, machine):
         mu = machine.mu
-        self.calls.append(("kill", mu.reg_read(UC_X86_REG_EAX), mu.reg_read(UC_X86_REG_ECX),
-                           mu.reg_read(UC_X86_REG_EDX)))
+        self.calls.append(("kill", mu.reg_read(UC_X86_REG_ESI), mu.reg_read(UC_X86_REG_EDI),
+                           mu.reg_read(UC_X86_REG_ECX), mu.reg_read(UC_X86_REG_EDX)))
         return self.answer
 
     def run(self, case, edi, esi):
@@ -120,11 +120,17 @@ class Rig:
         machine.w32(self.record + RECORD_DATA, self.data)
         machine.w32(self.data + GUID, case.guid)
         machine.w32(self.data + GUID_DECOY, case.guid ^ 0xA5A5)
-        machine.call(FUNC, ecx=case.base, edx=EVENT, regs={"edi": edi, "esi": esi}, limit=CALL_LIMIT)
+        machine.call(FUNC, ecx=entry_context(case), edx=EVENT,
+                     regs={"edi": edi, "esi": esi}, limit=CALL_LIMIT)
         mu = machine.mu
         return {"calls": tuple(self.calls), "returned": mu.reg_read(UC_X86_REG_EAX),
                 "edi": mu.reg_read(UC_X86_REG_EDI), "esi": mu.reg_read(UC_X86_REG_ESI),
                 "esp": mu.reg_read(UC_X86_REG_ESP), "eip": mu.reg_read(UC_X86_REG_EIP)}
+
+
+def entry_context(case):
+    """The entry ECX quest context, distinct from the record's game field."""
+    return case.base ^ 0x13579BDF
 
 
 def fixed_cases():
@@ -146,9 +152,9 @@ def random_case(rng):
                 pick(words), pick(words), pick(words))
 
 
-def model(case, edi, esi, mutation=None):
+def model(case, edi, esi, record, mutation=None):
     """What FUN_00589540 should do, from the disassembly only."""
-    context = case.edx_after if mutation == "ecx_is_the_event" else case.base
+    context = case.edx_after if mutation == "ecx_is_the_event" else entry_context(case)
     if case.record_null:
         return {"calls": (("record", context, KIND),),
                 "returned": case.answer if mutation == "record_null_answers" else 0,
@@ -165,7 +171,7 @@ def model(case, edi, esi, mutation=None):
     kill = case.found or mutation == "kill_when_missing"
     if kill and mutation != "kill_not_called":
         ecx = case.base if mutation == "kill_sees_the_base" else case.ecx_after
-        calls.append(("kill", case.found, ecx, case.edx_after))
+        calls.append(("kill", case.found, record, ecx, case.edx_after))
     returned = 0
     if kill and mutation != "kill_not_called":
         returned = 0 if mutation == "answer_dropped" else case.answer
@@ -194,7 +200,7 @@ def check(rig, seed, count, mutation=None):
         edi = rig.rng.randrange(1, 1 << 32)
         esi = rig.rng.randrange(1, 1 << 32)
         got = rig.run(case, edi, esi)
-        want = model(case, edi, esi, mutation)
+        want = model(case, edi, esi, rig.record, mutation)
         for key in KEYS:
             if got[key] != want[key]:
                 return (f"case {number} FUN_{FUNC:08x} inputs={tuple(case)!r} {key}: "
