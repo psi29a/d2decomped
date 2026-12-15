@@ -470,7 +470,7 @@ def sweep(rig, seed, count, claim=None):
     for number in range(count):
         cfg = make_case(rig.machine, random.Random(seed + number))
         try:
-            difference = verify(rig, cfg, stack_top, claim)
+            verify(rig, cfg, stack_top, claim)
         except CaseFailure as error:
             return f"case {number} (seed {seed + number}): {error}"
     return None
