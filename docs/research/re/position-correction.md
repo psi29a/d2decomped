@@ -2,7 +2,7 @@
 
 `game.exe` 1.14d (SHA-256
 `631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf`), read from the disassembly of
-`0x4804e0..0x48075c` with Ghidra headless, 2026-12-15. net-packets.md's "Position correction" section
+`0x4804e0..0x48075e` with Ghidra headless, 2026-12-15. net-packets.md's "Position correction" section
 lists the tolerance table this document fills in; the packet side of that table is the C→S movement
 report, and the command side is `client_unit_command`.
 
