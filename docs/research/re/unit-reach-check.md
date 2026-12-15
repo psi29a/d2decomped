@@ -16,7 +16,7 @@ the getter calls back after the run. Re-check with
 
 | Address | Name | Reading | d2d |
 |---|---|---|---|
-| `FUN_00548ef0` | `unit_reach_check` | EAX the unit, EBX the subtiles range, two stack words (RET 8): x at [EBP+8] and y at [EBP+0xc], each read as a word. The unit's type dword picks where the position comes from — 2, 4 or 5 read the record's dwords at +0xc and +0x10 straight out of `[unit+0x2c]` with no null test, the remaining types call `FUN_006488c0` (`path_get_x`) and `FUN_00648900` (`path_get_y`) on that record, and a null record gives 0 and 0 with no call. The x difference is made a magnitude by a JNS/NEG pair and compared signed with EBX, then the y difference the same way; 1 when a comparison passes the range, else 0. ECX keeps the x magnitude when the x comparison fails and the y word otherwise, EDX keeps the x word. | not compared with d2d yet |
+| `FUN_00548ef0` | `unit_reach_check` | EAX the unit, EBX the subtiles range, two stack words (RET 8): x at [EBP+8] and y at [EBP+0xc], each read as a word. The unit's type dword picks where the position comes from — 2, 4 or 5 read the record's dwords at +0xc and +0x10 straight out of `[unit+0x2c]` with no null test, the remaining types call `FUN_006488c0` (`path_get_x`) and `FUN_00648900` (`path_get_y`) on that record, and a null record gives 0 and 0 with no call. The x difference is made a magnitude by a JNS/NEG pair and compared signed with EBX, then the y difference the same way; 1 when a comparison passes the range, else 0. ECX holds the x magnitude only when the x difference is signed-greater than the range; otherwise ECX holds the zero-extended y word, while EDX keeps the x word. | not compared with d2d yet |
 
 ## The two position getters
 
@@ -30,7 +30,7 @@ pops EDI and ESI before the comparisons and EBP with the `RET 8`.
 
 ## The callers
 
-XrefsTo lists twelve call sites in ten functions: `FUN_00548f80` (three, inside
+XrefsTo on 2026-12-15 lists twelve call sites in ten functions: `FUN_00548f80` (three, inside
 the click range step names.tsv's `click_check` row describes), `FUN_00549570`,
 `d2d_location_check` (0x5496f0, `location_check`), `FUN_0054b1e0`,
 `FUN_0054b560`, `FUN_0054b930`, `FUN_0054bf60`, `FUN_0054c520`,
@@ -43,11 +43,14 @@ then its x (word [EBX+1]), which fixes the two stack slots.
 
 The oracle compares the getter call sequence with the record each call was
 handed, the answer, EBX, ECX, EDX, ESI, EDI and EBP after the run, ESP at the
-`RET 8` and the value the call returns, over 32 cases: 11 fixed cases plus 21
-random ones with their own unit block, record, decoy record, type, range,
-subtiles and getter answers.
+`RET 8` and the value the call returns, over the cases printed by
+`tools/emu/unit_reach_check.py --exe /path/to/game.exe --mutation-check` (run
+2026-12-15: `ok: 32 cases`; 11 fixed cases leave the rest up to `--count` random
+with their own unit block, record, decoy record, type, range, subtiles and getter
+answers).
 
-Twenty-eight planted model defects, each caught by the fixed cases alone: the
+The `--mutation-check` run prints one `caught` line per planted model defect, each
+caught by the fixed cases alone: the
 type read one dword below its slot, the type gate dropped, 3 admitted to the
 static set and the static set turned into 2, 3 and 5, the record taken from +0x28
 where a decoy record waits, the static pair read from the wrong slot or with the
@@ -63,5 +66,5 @@ taken as clobbered.
 Two details the cases pin through the real code: a static type whose +0x2c slot
 is null faults on the read at +0xc, so the case list keeps a record for those
 types, and the top-bit case (a static x of 0x80000011 against a word of 0x11)
-leaves ECX at 0x80000000, which the signed comparison passes and an unsigned one
-would refuse.
+leaves ECX at 0x22: signed INT_MIN does not exceed the range, so ECX holds the
+zero-extended y argument, while an unsigned comparison would have refused it.
