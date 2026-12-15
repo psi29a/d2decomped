@@ -29,7 +29,8 @@
    the same way when both `+4` and `+0` sit below it and without the zero
    fill. A number with no digits left (`a +0x10` at or above `a +4`) skips the
    loop and leaves the result without digits. The body leaves `ESI` on the
-   result, so its callers reload it (0x425451, `MOV ESI,[EBP-0x14]`).
+   result; the core `FUN_00425350` reloads it at 0x425451 (`MOV ESI,[EBP-0x14]`)
+   and `FUN_004255e0` at 0x425694 (`MOV ESI,[EBP+0x10]`) and 0x4256c9 (`MOV ESI,EBX`).
 
 ## The oracle
 
