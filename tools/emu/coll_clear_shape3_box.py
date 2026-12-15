@@ -6,7 +6,7 @@ Run: cd tools/emu && .venv/bin/python coll_clear_shape3_box.py --exe /path/to/ga
 
 # gaps-runs: FUN_0064dbc0
 
-`FUN_0064dbc0` (`0x64dbc0..0x64dbf0`, 49 bytes) is shape 3 of the stamp family
+`FUN_0064dbc0` (`0x64dbc0..0x64dbf2`, 51 bytes) is shape 3 of the stamp family
 (collision.md; `grid_clear_shape_bits` reaches it at 0x64ebf0 with the stamp's x
 in `EAX`, its y and its bits on the stack).  It takes `EAX` as the x, two stack
 dwords — the y at `[EBP+8]` and the bits at `[EBP+0xc]` — and `ret 0x8`:
