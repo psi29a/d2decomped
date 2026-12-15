@@ -2614,8 +2614,9 @@ convention (confirmed in disassembly):
   exhausted list returns 0. So `FUN_004ca900(unit, soundIndex)` answers
   "is a sound in this category already playing on this unit", returning
   the matching node data (not traced further) or 0.
-- **`FUN_004caa10`** (0x5c bytes, `004caa10`..`004caa6c`, plain `RET`;
-  ECX the unit only, no EDX): same null-unit fatal check (id `0xc2c`) as
+- **`FUN_004caa10`** (`unit_sound_nodes_stop`, 0x5c bytes,
+  `004caa10`..`004caa6c`, plain `RET`; ECX the unit only, no EDX): same
+  null-unit fatal check (id `0xc2c`) as
   `FUN_004ca900`. With a unit it walks the same `+0x78` node list; for
   each node, `FUN_004b9ca0` resolves it the same way, then
   `FUN_004818f0(resolved)` reads the Sounds.txt-shaped row's `+0x3e` byte
@@ -2627,7 +2628,9 @@ convention (confirmed in disassembly):
   traced. `structs.tsv` has no row yet for unit `+0x78`; from
   this pair it is the head of the unit's own linked list of active-sound
   nodes, distinct from the `+0x7c`/`+0x80`/`+0x84` cooldown scalars
-  above — added here as `sound_nodes`.
+  above — added here as `sound_nodes`. The walk, the gate branch and the
+  stop call are verified by `tools/emu/unit_sound_nodes_stop.py`, which hooks
+  the three callees and compares the ordered resolve/gate/stop log.
 
 Not traced: `FUN_004b9ca0`'s and `FUN_004ba790`'s own global sound-node
 format (`DAT_007c5458`'s `+4`/`+8` fields beyond "an id" and "a resolved
