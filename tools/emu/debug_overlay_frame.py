@@ -273,7 +273,7 @@ class Rig:
         line = e.cstr(fmt)
         words = [_u32(e.arg(3 + i)) for i in range(len(_specs(line)))]
         values = tuple(e.cstr(word) if spec == "s" else word
-                       for spec, word in zip(_specs(line), words))
+                       for spec, word in zip(_specs(line), words, strict=True))
         self.events.append(("text", x, y, line, values))
         return 0
 
@@ -582,7 +582,7 @@ def main():
     if args.mutation_check:
         for claim in CLAIMS:
             caught = False
-            for index, (name, overrides) in enumerate(FIXED):
+            for index, (_label, overrides) in enumerate(FIXED):
                 cfg = build(args.seed + 900000 + index, **overrides)
                 try:
                     verify(rig, cfg, machine, claim=claim)
