@@ -491,7 +491,7 @@ def _describe(key, got, want):
                 return f"events[{i}]: got={left!r} want={right!r}"
         return f"events: count got={len(got)} want={len(want)}"
     if key == "fields":
-        for name, g, w in zip(("type", "mode", "path"), got, want):
+        for name, g, w in zip(("type", "mode", "path"), got, want, strict=True):
             if g != w:
                 return f"unit {name}: got=0x{g:08x} want=0x{w:08x}"
     return (f"{key}: got=0x{got:08x} want=0x{want:08x}" if isinstance(got, int)
@@ -652,7 +652,7 @@ def main():
     if args.mutation_check:
         for claim in CLAIMS:
             caught = False
-            for index, (name, overrides) in enumerate(FIXED):
+            for index, (_label, overrides) in enumerate(FIXED):
                 cfg = build(args.seed + 900000 + index, **overrides)
                 try:
                     verify(rig, cfg, machine, claim=claim)
