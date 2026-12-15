@@ -4,8 +4,9 @@
 `631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf`), read from the disassembly of
 `0x44c520..0x44c564` with `objdump -d`, 2026-12-09. `XrefsTo 0x44c520` listed no direct call site
 (measured 2026-12-09), so a table-installed handler reaches it. The two selected callees,
-`FUN_004692f0` and `FUN_00469370`, are unnamed in names.tsv; they are the release-side counterparts of
-the pair described in [press-callback-dispatch.md](press-callback-dispatch.md).
+`FUN_004692f0` (`release_callback_invoker`, its own section below) and `FUN_00469370`, are the
+release-side pair; the analysis below is what they do to the callback slots they read, mirroring the
+pair described in [press-callback-dispatch.md](press-callback-dispatch.md).
 
 ```sh
 cd tools/emu
@@ -43,7 +44,7 @@ otherwise tail-jumps into the pointer.
 
 | Invoker | Pointer read | Constant pushed before reporting |
 |---|---|---|
-| `FUN_004692f0` (word 1) | `DAT_007a6b14` | `0x35d` |
+| `FUN_004692f0` (`release_callback_invoker`, word 1) | `DAT_007a6b14` | `0x35d` |
 | `FUN_00469370` (word 2) | `DAT_007a6f8c` | `0x375` |
 
 Those two globals are the second half of the pair that [controls.md](controls.md)'s key table feeds:
@@ -57,6 +58,24 @@ So this function dispatches into the release-side handler of one of those two co
 the press side, what the record word at `+0xa` means beyond selecting between the invokers is not
 established here: structs.tsv names no field there and places it in the upper half of the dword at
 `+0x8`, which that file names `wParam`.
+
+### `FUN_004692f0` (`release_callback_invoker`) invokes `DAT_007a6b14`
+
+No arguments, read from the disassembly of `0x4692f0..0x46932a`: it reads `DAT_007a6b14`; a null
+pointer returns at once. A stored pointer goes to `IsBadCodePtr` (the import at `0x6cc34c`); a failed
+check reports through `FUN_00408090` (the line constant `0x35d` in, a site dword out) and
+`FUN_00408a60` (text and site), then exits through `FUN_00681e09(-1)`. A good pointer is tail-jumped
+into. The three pushes are cleaned by one `ADD ESP,0xc`, so both helpers leave their arguments in place.
+
+`tools/emu/release_callback_invoker.py` writes the two globals per case (this one holds a marker
+address, the sibling `DAT_007a6f8c` either 0 or a second marker), scripts `IsBadCodePtr` through its
+import slot, and gives each marker address a recording stub-slot handler — jumping into the STUB region
+lands in emu's own RET machinery. The observations are the event log: the `IsBadCodePtr` argument, the
+report's line and text, exit's code, and which marker address got jumped into. Four fixed cases walk
+null, bad code, a good pointer and a null release pointer beside a filled sibling; six planted defects
+diverge on one fixed case each.
+
+Run: `cd tools/emu && .venv/bin/python release_callback_invoker.py --exe ../../../deps/bin/game.exe --mutation-check`
 
 ## Oracle
 
