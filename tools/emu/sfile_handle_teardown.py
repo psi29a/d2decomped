@@ -208,7 +208,7 @@ def expected(cfg, claim, state):
     def free(ptr, line, kind):
         if not ptr or claim == f"{kind}_free_dropped":
             return
-        wrong_line = {"sector": LINE_BUFFER, "buffer": LINE_SECTOR, "name": LINE_NAME}[kind]
+        wrong_line = {"sector": LINE_BUFFER, "buffer": LINE_SECTOR, "name": LINE_SECTOR}[kind]
         log.append(("free", ptr, FILE_DELETE if claim == f"{kind}_free_file_wrong" else FILE_SFILE,
                     wrong_line if claim == f"{kind}_free_line_wrong" else line))
 
@@ -241,10 +241,9 @@ def expected(cfg, claim, state):
         bias = _signed(state[record + BEFORE_FIELD])
         if succ:
             if bias >= 0:
-                if claim == "negative_bias_not_decoded":
-                    target = bias                # the raw value, which sits outside the heap
-                else:
-                    target = bias + record - state[succ + BEFORE_FIELD]
+                target = bias + record - state[succ + BEFORE_FIELD]
+            elif claim == "negative_bias_not_decoded":
+                target = _u32(bias)               # the raw negative word, without the NOT
             elif claim == "negative_bias_decode_wrong":
                 target = -bias
             else:
@@ -363,7 +362,19 @@ def main():
             caught = False
             probe = 0
             while not caught and probe < 60:      # fixed cases first, then random probes
-                cfg = dict(fixed[probe][1]) if probe < len(fixed) else build(machine, seed + 9000 + probe)
+                if probe < len(FIXED):
+                    cfg = build(machine, 428_407 + probe * 89, **FIXED[probe][1])
+                else:
+                    cfg = build(machine, seed + 9000 + probe)
+                try:
+                    verify(machine, rig, cfg)
+                except CaseFailure:
+                    probe += 1
+                    continue
+                if probe < len(FIXED):
+                    cfg = build(machine, 428_407 + probe * 89, **FIXED[probe][1])
+                else:
+                    cfg = build(machine, seed + 9000 + probe)
                 try:
                     verify(machine, rig, cfg, claim=claim)
                 except CaseFailure:
