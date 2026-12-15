@@ -32,7 +32,7 @@ vertex colour with the real `FUN_006b9780` from the colour argument and
 the bound with its low byte replaced by the alpha, reading the table at
 0x971740 (row = the colour's low byte), copies the four 32-byte
 vertices into the ring buffer object at [0x970f3c] locked with
-(obj, 0x21, &slot), blits with the device vtable +0x88
+(obj, 0x21, &slot, 0), blits with the device vtable +0x88
 (dev, 6, ringobj, offset, 4, 0x1c) and advances the offset at
 [0x970f40] by 4, wrapping to 0 past 0x2b. A tex, lock or cull stop
 leaves the ring untouched; the answer is 1, except 0 when the cel load
@@ -61,7 +61,7 @@ Provenance: disassembled 2026-12-12 with Ghidra headless (`Disasm
     006b6938  FLDZ                     ; the cull window, 0.0 persistent
     006b6949  FCOM
     ...
-    006b69ff  CALL EDX                 ; the ring lock (obj, 0x21, &slot)
+    006b69ff  CALL EDX                 ; the ring lock (obj, 0x21, &slot, 0)
     ...
     006b6a55  CALL EAX                 ; the device blit
     ...
@@ -296,7 +296,7 @@ def model(case, mutation=None):
                             f32bits(ST[i][0]), f32bits(ST[i][1]))
     ring = bytearray(zeros)
     ring[off0 * 0x20:off0 * 0x20 + 0x80] = quad
-    log += [("lock", True, 0x21)]
+    log += [("lock", True, 0x21, 0)]
     if case["lock_fail"]:
         if mutation == "lock_fail_draws":
             log += [("unlock", True), ("blit", True, True, 6, off0, 4, 0x1C)]
@@ -351,7 +351,7 @@ class Rig:
         self.ring_buf = m.alloc(RING_LEN)
         self.dev_obj = m.alloc(16)
         self.dev_vt = m.alloc(0x90)       # slot at +0x88 (blit)
-        lock = self._slot(self._lock, 3)
+        lock = self._slot(self._lock, 4)
         unlock = self._slot(self._unlock, 1)
         blit = self._slot(self._blit, 6)
         m.w32(self.ring_obj, self.ring_vt)
@@ -417,7 +417,7 @@ class Rig:
         return 0
 
     def _lock(self, e):
-        self.log.append(("lock", e.arg(0) == self.ring_obj, e.arg(1)))
+        self.log.append(("lock", e.arg(0) == self.ring_obj, e.arg(1), e.arg(3)))
         if self.case["lock_fail"]:
             return 1
         e.w32(e.arg(2), self.ring_buf)
