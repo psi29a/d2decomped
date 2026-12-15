@@ -397,10 +397,16 @@ class Rig:
         obj = machine.alloc(OBJ_SIZE)
         path = None if not case["path"] else machine.alloc(PATH_SIZE)
         self.case.update(room_ptr=room, row_ptr=row, obj_ptr=obj, path_ptr=path)
-        for addr, value in ((0x00, case["kind"]), (0x04, case["cls"]), (0x0C, case["guid"]),
-                            (0x10, case["mode"]), (0x14, obj), (0x2C, path or 0),
-                            (0xB8, case["obj_lvl"]), (0xC4, case["flags"][0]), (0xC8, case["flags"][1])):
-            machine.w32(unit + addr, value)
+        unit_view = machine.view("unit", unit)
+        unit_view.type = case["kind"]
+        unit_view["class"] = case["cls"]
+        unit_view.id = case["guid"]
+        unit_view.mode = case["mode"]
+        unit_view.data = obj
+        unit_view.path = path or 0
+        unit_view.flags = case["flags"][0]
+        unit_view.flags_ex = case["flags"][1]
+        machine.w32(unit + 0xB8, case["obj_lvl"])
         machine.w32(unit + 0x78, case["spark"])
         machine.w32(game + FRAME_WORD, case["frame"])
         machine.w32(row + ROW_A_OFF, case["row"][0])
@@ -492,8 +498,13 @@ def main():
     if hashlib.sha256(exe.read_bytes()).hexdigest() != SHA256:
         raise SystemExit(f"{exe} is not the game.exe 1.14d this oracle reads")
     if args.mutation_check:
+        effective = max(args.count, 12)
+        baseline = check(exe, args.seed, effective)
+        if baseline is not None:
+            print(f"FAIL baseline: {baseline}")
+            return 1
         for mutation in MUTATIONS:
-            found = check(exe, args.seed, max(args.count, 12), mutation)
+            found = check(exe, args.seed, effective, mutation)
             if found is None:
                 print(f"FAIL mutation {mutation} not caught")
                 return 1
