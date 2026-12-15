@@ -54,5 +54,7 @@ argument order is the patch name, the text and the length.
 
 `ECX` and `EDX` are not claimed by the oracle: the two imports are replaced by
 handlers that cannot show what the real ones leave in them. `tools/emu/bnftp_store_patch_name.py`
-checks 300 cases (6 of them fixed) and `--mutation-check` plants 36 defects, one
-at a time, and requires each to be caught.
+checks its fixed and random cases, and `--mutation-check` plants its defects,
+one at a time, requiring each to be caught; `cd tools/emu && .venv/bin/python
+bnftp_store_patch_name.py --exe /path/to/game.exe --mutation-check` prints the
+case and caught-mutation totals (run 2026-12-15).
