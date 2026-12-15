@@ -7,7 +7,7 @@ collision.md:2577 names the resolve helper the walk uses and collision.md:2589
 names `FUN_004ba790` as the stop-sound entry point, and collision.md:2594
 records the unit `+0x78` node list as the head of the unit's own linked list of
 active-sound nodes. This row adds the reading from the disassembly and the
-oracle run. Read from the disassembly (153 bytes, 0x4cb220..0x4cb2b9), from
+oracle run. Read from the disassembly (153 bytes, 0x4cb220..0x4cb2b8), from
 `FUN_00481890` (`sound_group_first_row`, names.tsv row 00481890: the group's
 first row of the Sounds.txt-shaped table) and from `FUN_004b9be0`
 (`sound_handle_voiced`, names.tsv row 004b9be0). Run by
