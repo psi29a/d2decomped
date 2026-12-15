@@ -52,9 +52,7 @@ import struct
 from pathlib import Path
 
 from unicorn import x86_const
-from unicorn.x86_const import (UC_X86_REG_EAX, UC_X86_REG_EBX, UC_X86_REG_EBP,
-                               UC_X86_REG_ECX, UC_X86_REG_EDX, UC_X86_REG_EDI,
-                               UC_X86_REG_ESI, UC_X86_REG_ESP, UC_X86_REG_EIP)
+from unicorn.x86_const import (UC_X86_REG_EAX, UC_X86_REG_ECX, UC_X86_REG_ESP, UC_X86_REG_EIP)
 
 import emu
 
@@ -329,7 +327,7 @@ def main():
     difference = check(exe, args.seed, args.count)
     if difference:
         raise SystemExit(f"FAIL {difference}")
-    print(f"ok: {args.count} cases for FUN_{FUNC:08x} {NAME} ({fixed} of them fixed)")
+    print(f"ok: {max(args.count, len(fixed_cases()))} cases for FUN_{FUNC:08x} {NAME} ({fixed} of them fixed)")
     if args.mutation_check:
         for mutation in MUTATIONS:
             caught = check(exe, args.seed, args.count, mutation)
