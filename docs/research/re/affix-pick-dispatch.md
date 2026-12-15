@@ -10,7 +10,7 @@ stack words, and a plain `RET 0x10` takes those four words with the return.
 `FUN_005565e0` at 0x556616 and 0x556660, and `FUN_00556a60` at 0x556a83,
 0x556aa9, 0x556ade and 0x556b02.
 
-## The disassembly (0x5c18e0..0x5c192f)
+## The disassembly (0x5c18e0..0x5c1930)
 
 | Address  | Instruction                                | Role                                                     |
 |----------|--------------------------------------------|----------------------------------------------------------|
