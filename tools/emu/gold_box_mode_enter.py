@@ -6,7 +6,7 @@ Run: cd tools/emu && .venv/bin/python gold_box_mode_enter.py --exe /path/to/game
 
 # gaps-runs: FUN_004898a0
 
-`FUN_004898a0` (`0x4898a0..0x4898cb`, 43 bytes) takes no stack argument and
+`FUN_004898a0` (`0x4898a0..0x4898ca`, 43 bytes) takes no stack argument and
 `ret`s plainly.  Its four call sites in the gold-box opener `FUN_00454150`
 (0x454200, 0x454215, 0x45422a, 0x45423f) each set `ECX` to the mode 1..4 first,
 and no instruction reads it:
