@@ -865,6 +865,26 @@ charges at the bow (`seed_pierce`) and spends them the same way
 (`plain_missile_hits`), passing the unit it struck last (LastCollide) and,
 as the skill path does, any unit on its `struck` list.
 
+## Pierce charges, client copy — FUN_004cd420 (EAX the owner, the missile on the stack)
+
+Cited. The client's copy of the seed above, tail-called by `FUN_004cd540` at
+0x4cda63 with the missile it just built (ESI) and that missile's owner
+(`[EDI+4]`), which the caller has just passed to `FUN_00621ce0`. The owner gate
+holds as in FUN_0059f940 (null, type 0 or 1; any other type returns), the row
+comes from `FUN_0064a3e0` (a type 3 missile's `+4`, 0 for any other type, so a
+non-missile lands on row 0) against the same tables header, and the same Pierce
+byte is tested (byte +4 & the mask at 0x6ce270, 4). The chance is skill_pierce
+plus item_pierce, and one case differs: an owner that is a player and *not* the
+client's own (`FUN_00463dd0`, client_player) takes a flat chance of 100 and a
+seed of 0, so another player's volley is drawn from a fixed state. The rest
+seed {the owner's stat 0x148, 666} and draw `% 100` while the draw is under the
+chance (signed compare), at most 4 times, then set the missile's stat 0x148 to
+the count. An index at or past the row count leaves the row at 0 and the flag
+test reads address 4; the one call site cannot reach that.
+
+Re-check: `cd tools/emu && .venv/bin/python pierce_charges_command.py --exe
+/path/to/game.exe --mutation-check` (19 mutants caught).
+
 `FUN_00597e20(game, monster, client)` sends one client a monster's mode
 change (`FUN_00598220` calls it for each client while unit +0xc4 bit 0 is
 set; `FUN_00571f90` when a client is given the unit). Its default branch,
