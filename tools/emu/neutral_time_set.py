@@ -22,6 +22,7 @@ and the exit code.
 """
 import argparse
 import hashlib
+import os
 import random
 from pathlib import Path
 
@@ -160,6 +161,7 @@ def verify(machine, reporter, scene, case, entry_sp, claim=None):
     reporter.exited = False
     reporter.exit_code = None
     before = scene.image()
+    baseline = machine.view("unit", scene.block).neutral_time
     eax = machine.call(ADDR, case.value, regs={"eax": case.unit}, limit=200)
     want = model(case, claim)
     if machine.mu.reg_read(UC_X86_REG_EIP) != emu.RET_MAGIC and not reporter.exited:
@@ -183,8 +185,12 @@ def verify(machine, reporter, scene, case, entry_sp, claim=None):
     if eax != want["eax"]:
         raise CaseFailure(f"{describe(case)}: EAX {eax:#x}, model wants {want['eax']:#x}")
     offset = want["offset"]
-    got = machine.r32(scene.block + offset)
-    old = int.from_bytes(before[offset:offset + 4], "little")
+    if offset == FIELD:
+        got = machine.view("unit", scene.block).neutral_time
+        old = baseline
+    else:                                   # the wrong-offset claim keeps an explicit offset
+        got = machine.r32(scene.block + offset)
+        old = int.from_bytes(before[offset:offset + 4], "little")
     if got != (old if want["value"] is None else want["value"]):
         raise CaseFailure(f"{describe(case)}: the word at +{offset:#x} is {got:#x}, "
                           f"model wants {(old if want['value'] is None else want['value']):#x}")
@@ -202,14 +208,17 @@ def verify(machine, reporter, scene, case, entry_sp, claim=None):
 
 def main():
     parser = argparse.ArgumentParser(description="the neutral_time setter")
-    parser.add_argument("--exe", default="../../../deps/bin/game.exe")
+    parser.add_argument("--exe", type=Path, help="game.exe 1.14d")
     parser.add_argument("--count", type=int, default=32)
     parser.add_argument("--seed", type=int, default=20261214)
     parser.add_argument("--mutation-check", action="store_true")
     args = parser.parse_args()
 
-    exe = Path(args.exe)
-    if not exe.exists():
+    exe = args.exe
+    if exe is None:
+        env = os.environ.get("D2_GAME_EXE") or os.environ.get("D2D_GAME_EXE")
+        exe = Path(env) if env else Path(emu.data_path()) / "bin" / "game.exe"
+    if not exe.is_file():
         raise SystemExit(f"no {exe}")
     digest = hashlib.sha256(exe.read_bytes()).hexdigest()
     if digest != GAME_SHA256:
