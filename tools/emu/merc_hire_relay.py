@@ -151,7 +151,6 @@ CLAIMS = (
 def fixed_cases(machine):
     """Cases: a match, a mismatch, the null combinations and both refusals."""
     npc = machine.alloc(0x20)
-    unit = machine.alloc(0x20)
     return [
         Case(machine, npc, npc, guid=0x77, name=0x11),
         Case(machine, npc, machine.alloc(0x20), gold=0x2500),
@@ -286,7 +285,7 @@ def main():
         try:
             verify(machine, world, case)
         except (CaseFailure, RuntimeError) as exc:
-            raise SystemExit(f"case {index} failed: {describe(case)}: {exc}")
+            raise SystemExit(f"case {index} failed: {describe(case)}: {exc}") from None
         if args.count <= 16:
             print(f"case {index} ok")
     print(f"ok: {len(cases)} cases for FUN_00577fe0 merc_hire_relay")
