@@ -783,7 +783,7 @@ Think minion_melee_think(bool in_melee, Rng& rng) {
 // Diablo's FUN_005e8480 also 147 UberDiablo's, the same code FUN_005fcf30
 // 135 BaalCrab's, 140 BaalCrabClone's and 145 UberBaal's, and FUN_005e5280
 // (that less the kept point's restore, which no toggle of d2d's drops) 61
-// Hireable's, 128 Nihlathak's and 152's. A boss reaches one when Cloak of
+// Hireable's and 128 Nihlathak's. A boss reaches one when Cloak of
 // Shadows' callback toggles it (monster-ai.md "Curse thinks").
 bool is_diablo_other(std::string_view ai_name) {
     return ai_name == "Diablo" || ai_name == "UberDiablo" || ai_name == "BaalCrab" || ai_name == "BaalCrabClone" || ai_name == "UberBaal"
