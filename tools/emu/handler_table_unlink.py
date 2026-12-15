@@ -49,7 +49,7 @@ import random
 from pathlib import Path
 
 import emu
-from unicorn.x86_const import UC_X86_REG_ESP
+from unicorn.x86_const import UC_X86_REG_ESP, UC_X86_REG_EIP
 
 FUNC = 0x426720
 NAME = "handler_table_unlink"
@@ -58,6 +58,7 @@ TABLE_PTR = 0x779300          # -> the bucket array
 BUCKET_COUNT = 0x779304       # the number of buckets, masked with -1
 RESULT_FLAG = 0x7792F8        # set to 1 when a record is unlinked
 N = 4                         # buckets in every case; mask is N-1
+ENTRY_ESP = emu.STACK + emu.STACK_SIZE - 0x1000 - 20   # RET_MAGIC and four arguments
 
 
 def _slot_index(code, count):
@@ -114,15 +115,18 @@ def random_case(rng):
     """A draw over the same fields; slot records land where the real index points."""
     count = rng.randrange(1, 5)
     code = rng.getrandbits(4)
-    idx = _slot_index(code, count)
     handler = rng.choice([0, rng.randrange(0, 9)])
     sub_kind = rng.choice(["valid", "zero_count"])
-    records = []
     if sub_kind == "valid":
+        idx = _slot_index(code, count)
         records = [{"code": code, "handler": rng.randrange(0, 9)} for _ in range(rng.randrange(0, 3))]
+        slot_records = {idx: records}
+    else:
+        count = 0
+        slot_records = {}
     return {"match": rng.random() < 0.75, "decoy_same_tag": rng.random() < 0.4,
             "sub": sub_kind, "count": count, "code": code, "handler": handler,
-            "remaining": rng.randrange(0, 6), "slot_records": {idx: records}}
+            "remaining": rng.randrange(0, 6), "slot_records": slot_records}
 
 
 def want(case, mutation=None):
@@ -133,11 +137,11 @@ def want(case, mutation=None):
 
     found = case["match"]                       # decoys never carry the full (tag, object) key
     if not found:
-        return {"ret": 0, "flag": 0, "remaining": None, "freed": []}
+        return {"ret": 0, "flag": 0, "remaining": None, "freed": [], "kept": []}
 
     if case["sub"] == "zero_count":
         # the count guard exits before any write; the remaining field is untouched.
-        return {"ret": 0, "flag": 0, "remaining": case["remaining"], "freed": []}
+        return {"ret": 0, "flag": 0, "remaining": case["remaining"], "freed": [], "kept": []}
 
     idx = code & case["count"] if mutation == "mask_off_by_one" else _slot_index(code, case["count"])
     records = case["slot_records"].get(idx, [])
@@ -154,21 +158,28 @@ def want(case, mutation=None):
             if mutation == "stop_after_first_match":
                 break
 
+    kept = [rec for rec in records if not any(rec is gone for gone in freed)]
     remaining = case["remaining"]
     if freed and mutation != "no_remaining_decrement":
         remaining -= len(freed)
     ret = 1 if freed else 0
     flag = 1 if freed else 0
-    return {"ret": ret, "flag": flag, "remaining": remaining, "freed": freed}
+    return {"ret": ret, "flag": flag, "remaining": remaining, "freed": freed,
+            "kept": kept}
 
 
-OBSERVABLES = ("ret", "flag", "remaining", "freed")
+OBSERVABLES = ("ret", "flag", "remaining", "freed", "slot_head", "slot_links")
 
 MUTATIONS = ("mask_off_by_one", "handler_wildcard_dropped", "stop_after_first_match",
              "no_remaining_decrement")
 
 
 def describe(key, got, want_value):
+    if key in ("freed", "slot_links", "slot_head"):
+        if key == "slot_head" and isinstance(got, int):
+            return f"got={got:#x} want={want_value:#x}"
+        if key == "slot_links":
+            return f"got={tuple(hex(a) for a in got)} want={tuple(hex(a) for a in want_value)}"
     if key == "freed":
         g = [(c, h) for (c, h) in got]
         w = [(c, h) for (c, h) in want_value]
@@ -183,6 +194,8 @@ class Rig:
         self.machine = emu.Emu(exe)
         self.freed = None
         self.sub_addr = 0
+        self.rec_addr = {}
+        self.list_base = 0
         self.machine.hook(FREE_THUNK, self._free, 0)   # bare RET; the caller pops its own word
 
     def _free(self, e):
@@ -220,12 +233,15 @@ class Rig:
         # the sub struct exists only when a matching node could reach it; records land at
         # their own slots (a zero-count struct trips the count guard without any write).
         self.sub_addr = 0
+        self.rec_addr = {}
+        self.list_base = 0
         self.freed = []
         if target is not None and case["match"]:
             sub = m.alloc(0x10)
             self.sub_addr = sub
             m.w32(target + 0xc, sub)
             list_base = m.alloc(case["count"] * 4 if case["count"] else 4)
+            self.list_base = list_base
             m.w32(sub + 0, list_base)
             m.w32(sub + 4, case["count"])
             m.w32(sub + 8, case["remaining"])
@@ -233,15 +249,32 @@ class Rig:
                 prev = 0
                 for rec in reversed(records):         # head-first spec, linked back to front
                     r = m.alloc(0x18)
+                    self.rec_addr[id(rec)] = r
                     m.w32(r + 0, rec["code"]); m.w32(r + 8, rec["handler"])
                     m.w32(r + 0xc, prev); prev = r
                 if slot_idx < case["count"]:
                     m.w32(list_base + slot_idx * 4, prev)
 
         ret = m.call(FUNC, tag, obj, code, case["handler"], limit=1_000_000) & 0xFFFFFFFF
+        eip = m.mu.reg_read(UC_X86_REG_EIP)
+        esp = m.mu.reg_read(UC_X86_REG_ESP)
         flag = m.r32(RESULT_FLAG) & 0xFFFFFFFF
         remaining = m.s32(self.sub_addr + 8) if self.sub_addr else None
-        return {"ret": ret, "flag": flag, "remaining": remaining, "freed": list(self.freed)}
+        slot_head = 0
+        slot_links = []
+        if self.sub_addr and case["count"]:
+            idx = _slot_index(code, case["count"])
+            head = m.r32(self.list_base + idx * 4)
+            slot_head = head
+            seen = set()
+            at = head
+            while at and at not in seen:
+                seen.add(at)
+                slot_links.append(at)
+                at = m.r32(at + 0xc)
+        return {"ret": ret, "flag": flag, "remaining": remaining, "freed": list(self.freed),
+                "slot_head": slot_head, "slot_links": tuple(slot_links),
+                "eip": eip, "esp": esp}
 
 
 def check(exe, seed, count, mutation=None):
@@ -253,9 +286,21 @@ def check(exe, seed, count, mutation=None):
         got = rig.run(case)
         expected = want(case, mutation)
         exp_freed = [(r["code"], r["handler"]) for r in expected["freed"]]
+        exp_links = tuple(rig.rec_addr[id(r)] for r in expected["kept"])
+        exp_head = exp_links[0] if exp_links else 0
+        if (got["eip"], got["esp"]) != (emu.RET_MAGIC, ENTRY_ESP + 20):
+            return (f"case {number} FUN_{FUNC:08x} inputs={case!r} did not return cleanly: "
+                    f"eip={got['eip']:#x} esp={got['esp']:#x}")
         for key in OBSERVABLES:
             g = got[key]
-            w = exp_freed if key == "freed" else expected[key]
+            if key == "freed":
+                w = exp_freed
+            elif key == "slot_links":
+                w = exp_links
+            elif key == "slot_head":
+                w = exp_head
+            else:
+                w = expected[key]
             if g != w:
                 return f"case {number} FUN_{FUNC:08x} inputs={case!r} {key}: {describe(key, g, w)}"
     return None
