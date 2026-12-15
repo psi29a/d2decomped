@@ -66,9 +66,10 @@ section at the object's `+0x4`:
 The object is the one `critical_section_object_init` (FUN_006c1f60) sets up:
 `+0x1c` the chain head, `+0x20` the tail, `+0x4` the critical section, and
 `+0` the flag this function raises when the head entry is bigger than the
-stack word. `memcpy` is `FUN_006829c0` (game-functions.tsv), a cdecl copy of
-`[ESP+8]` bytes from `[ESP+4]` to `ECX`'s first stack word — here the `EDX`
-buffer — so `ADD ESP,0xc` here takes the words back. `FUN_0040b3c0(line, 0)`
+stack word. `memcpy` is `FUN_006829c0` (game-functions.tsv), a cdecl copy: at callee
+entry `[ESP+4]` is the destination, `[ESP+8]` the source and `[ESP+0xc]` the
+length (the destination is `ECX`'s first stack word — here the `EDX` buffer),
+so `ADD ESP,0xc` here takes the words back. `FUN_0040b3c0(line, 0)`
 frees the block in `ECX` with the `EDX` tag (`critical_section_object_clear`
 frees with the same tag, frontier-ring.md:34). Only caller
 `member_170_call_guarded` (FUN_006bc120, unnamed-frontier.md:514) at
