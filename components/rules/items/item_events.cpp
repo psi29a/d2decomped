@@ -72,6 +72,15 @@ EventCast get_hit_cast(int chance, bool record_gets_hit, bool other, bool row, R
     return { .fired = true, .cast = true, .at_spot = !other };
 }
 
+// FUN_005c0670: a value under 1 does nothing; one LCG step of the wearer's seed (+0x20) % 100 under the value,
+// before the skill's bounds test against the Skills table's count (+0xba0) and base (+0xb98); no record or row-bit
+// test. The wearer casts on the other (FUN_005fdca0) or at its own spot (FUN_005fdd60), the last argument 0.
+EventCast death_level_cast(int chance, bool other, bool row, Rng& seed) {
+    if (chance < 1) return {};
+    if (int(seed.next() % 100u) >= chance || !row) return {};
+    return { .fired = true, .cast = true, .at_spot = !other };
+}
+
 // FUN_005bfc60 (0x5bfc9b..0x5bfd75): chance = 5 x (4 x max(value - 1, 0) - other's level + 10 + wearer's
 // level), the wearer's level 6 less and the whole / 3 for event 6; held to 0..100. One step of the wearer's
 // seed % 100 under it freezes for 25 + 2 x (chance - roll), held to 25..250.

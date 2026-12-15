@@ -4,7 +4,7 @@
     uv run python item_events.py game [--exe game.exe]   # each case line + game.exe's answer
     uv run python item_events.py inc [--exe game.exe] > ../../tests/item_events_cases.inc
 
-Seven handlers from the table 0x7325b0 run for real on 500 generated cases
+Nine handlers from the table 0x7325b0 run for real on 500 generated cases
 each (seed 1), ECX the game, EDX the event, then wearer, other, hit record
 and key (stat << 16 | layer) on the stack. Hooked: the stat reads
 (0x625500 the key's value, 0x625480 life 6 / mana 8 / level 12),
@@ -16,7 +16,8 @@ cast helpers (0x5fdca0, 0x5fdd60) and the spot's x / y (0x648a00, 0x648a10).
 The seeds (+0x20 / +0x24), FUN_00472210, FUN_0045c3e0, FUN_00483360 and the
 memset run for real. The data tables' shift (+0xc6c) and mask (+0xc70) for
 a layer's skill and level are set at run time: the oracle sets them to
-FUN_0065f470's packing (6, 0x3f), the value d2d assumes.
+FUN_0065f470's packing (6, 0x3f), the value d2d assumes. The Skills table's
+count (+0xba0) is set to 1.14d's 357 rows, its base (+0xb98) to a block.
 
 A row is `function, inputs[8], outputs[6]`:
   0 FUN_005c0130 mana after kill: wearer type, other, value, mana, max
@@ -35,6 +36,10 @@ A row is `function, inputs[8], outputs[6]`:
        1 other), skill, level, last argument; then a 2nd row: seed lo after
   6 FUN_005c05a0 skill when struck: other, record, result flags, layer, value,
     row, seed lo -> as 5
+  8 FUN_005c01d0 heal after kill: other, value, life, max
+    -> result, life written (-1 none), overlay
+  9 FUN_005c0670 skill on death / level-up: other, layer, value, seed lo
+    -> as 5; then a 7 row: seed lo after
 """
 import argparse
 import hashlib
@@ -47,6 +52,7 @@ SHA256 = "631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf"
 CASES = 500
 GAME = 0x1000
 HIGH = 666   # every unit seed's high word starts at 666 (FUN_00650e40)
+SKILL_ROWS = 357   # 1.14d's Skills.txt rows: the bound FUN_005c0670 tests
 
 
 def signed(value):
@@ -59,6 +65,8 @@ def rig(machine):
     machine.w32(0x744304, tables)
     machine.w32(tables + 0xC6C, 6)
     machine.w32(tables + 0xC70, 0x3F)
+    machine.w32(tables + 0xB98, machine.alloc(0x40))
+    machine.w32(tables + 0xBA0, SKILL_ROWS)
     state = {}
 
     def stat(current):
@@ -185,6 +193,22 @@ def run(machine):
             cast = state["cast"]
             yield function, (has_other, has_record, flags, layer, value, has_row, tgt_do, low), (result, *cast)
             yield 7, (function,), (machine.r32(wearer + 0x20),)
+    for _ in range(CASES):   # FUN_005c01d0
+        has_other, value = rng.choice((1, 1, 1, 0)), value_of(rng)
+        life, most = pool_of(rng)
+        reset(state, value=value, most=most, stats={(wearer, 6): life})
+        machine.w32(wearer, rng.randrange(2))
+        result = machine.call(0x5C01D0, wearer, other if has_other else 0, 0, 86 << 16, 0, ecx=GAME, edx=9)
+        yield 8, (has_other, value, life, most), (result, state["written"], state["overlay"])
+    for _ in range(CASES):   # FUN_005c0670
+        layer = rng.choice((rng.randrange(1 << 16), rng.randrange(SKILL_ROWS << 6), rng.randrange(SKILL_ROWS << 6)))
+        has_other, value, low = rng.choice((1, 1, 0)), value_of(rng), rng.randrange(1 << 32)
+        event, stat = rng.choice(((10, 197), (12, 199)))
+        reset(state, value=value)
+        seeded(machine, wearer, low)
+        result = machine.call(0x5C0670, wearer, other if has_other else 0, 0, stat << 16 | layer, 0, ecx=GAME, edx=event)
+        yield 9, (has_other, layer, value, low), (result, *state["cast"])
+        yield 7, (9,), (machine.r32(wearer + 0x20),)
 
 
 def main():

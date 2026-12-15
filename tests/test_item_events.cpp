@@ -4,8 +4,9 @@
 // 1.14d's own, run by tools/emu/item_events.py: 500 cases each of
 // FUN_005c0130 (mana after kill), FUN_005c0260 (heal after demon kill),
 // FUN_005bfbb0 (damage to mana), FUN_005bfc60 (freeze), FUN_005bfa10
-// (howl), FUN_005c0470 (skill on attack / kill / hit) and FUN_005c05a0
-// (skill when struck), the seeds after each. Then the gear's sums.
+// (howl), FUN_005c0470 (skill on attack / kill / hit), FUN_005c05a0
+// (skill when struck), FUN_005c01d0 (heal after kill) and FUN_005c0670
+// (skill on death / level-up), the seeds after each. Then the gear's sums.
 #include <item_events.hpp>
 #include <rules.hpp>
 
@@ -34,6 +35,7 @@ const Row kRows[] = {
 };
 
 constexpr int kHigh = 666;
+constexpr int kSkillRows = 357;   // the Skills table's count the oracle sets (+0xba0)
 
 bool same(const Row& row, std::initializer_list<int> got) {
     std::size_t index = 0;
@@ -99,6 +101,21 @@ std::size_t check_row(std::size_t index) {
         const auto cast = row.function == 5 ? d2d::rules::event_cast(inputs[4], record, (inputs[2] & 0x20) != 0, inputs[0] != 0, inputs[5] != 0, inputs[6] != 0, seed)
                                             : d2d::rules::get_hit_cast(inputs[4], record && (inputs[2] & 4) != 0, inputs[0] != 0, inputs[5] != 0, seed);
         if (!same_cast(row, cast, inputs[3])) fail();
+        if (index + 1 >= std::size(kRows) || kRows[index + 1].function != 7 || kRows[index + 1].out[0] != static_cast<int>(seed.low)) {
+            std::fprintf(stderr, "test_item_events: row %zu's seed differs from game.exe\n", index);
+            assert(false);
+        }
+        return 2;
+    }
+    case 8: {   // other, value, life, max
+        const auto life = inputs[0] != 0 ? d2d::rules::pool_after_kill(inputs[2], inputs[3], inputs[1]) : std::nullopt;
+        if (!same(row, { life ? 1 : 0, written(life), life ? 1 : 0 })) fail();
+        return 1;
+    }
+    case 9: {   // other, layer, value, seed
+        auto seed = seed_of(inputs[3]);
+        const auto cast = d2d::rules::death_level_cast(inputs[2], inputs[0] != 0, ((inputs[1] & 0xffff) >> 6) < kSkillRows, seed);
+        if (!same_cast(row, cast, inputs[1])) fail();
         if (index + 1 >= std::size(kRows) || kRows[index + 1].function != 7 || kRows[index + 1].out[0] != static_cast<int>(seed.low)) {
             std::fprintf(stderr, "test_item_events: row %zu's seed differs from game.exe\n", index);
             assert(false);
