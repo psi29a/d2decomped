@@ -27,7 +27,7 @@ import os
 import random
 from pathlib import Path
 
-from unicorn.x86_const import (UC_X86_REG_EAX, UC_X86_REG_EBP, UC_X86_REG_EBX,
+from unicorn.x86_const import (UC_X86_REG_EBP, UC_X86_REG_EBX,
                                UC_X86_REG_ECX, UC_X86_REG_EDX, UC_X86_REG_EDI,
                                UC_X86_REG_EIP, UC_X86_REG_ESI, UC_X86_REG_ESP)
 
@@ -131,7 +131,7 @@ class Case:
             machine.w32(self.path + SUBTILE_X, self.path_words[0])
             machine.w32(self.path + SUBTILE_Y, self.path_words[1])
         machine.mu.mem_write(self.row, pattern(ROW_SIZE))
-        for offset, value in zip((ROW_LEFT, ROW_TOP, ROW_WIDTH, ROW_HEIGHT), self.rect):
+        for offset, value in zip((ROW_LEFT, ROW_TOP, ROW_WIDTH, ROW_HEIGHT), self.rect, strict=True):
             machine.w32(self.row + offset, value)
 
 
@@ -281,7 +281,7 @@ def verify(machine, world, case, claim=None):
         if got != want & WORD_MASK:
             diffs.append(f"the unit word at {offset:#x} left at {got:#x}, the model wants "
                          f"{want & WORD_MASK:#x}")
-    for offset, value in zip((ROW_LEFT, ROW_TOP, ROW_WIDTH, ROW_HEIGHT), case.rect):
+    for offset, value in zip((ROW_LEFT, ROW_TOP, ROW_WIDTH, ROW_HEIGHT), case.rect, strict=True):
         got = machine.r32(case.row + offset)
         if got != value & WORD_MASK:
             diffs.append(f"the row word at {offset:#x} left at {got:#x}, the model wants "
@@ -358,7 +358,7 @@ def main():
         try:
             verify(machine, world, case)
         except (CaseFailure, RuntimeError) as exc:
-            raise SystemExit(f"case {index} failed: {describe(case)}: {exc}")
+            raise SystemExit(f"case {index} failed: {describe(case)}: {exc}") from exc
         if args.count <= 20:
             print(f"case {index} ok")
     print(f"ok: {len(cases)} cases for FUN_{FUNC:08x} {NAME}")
