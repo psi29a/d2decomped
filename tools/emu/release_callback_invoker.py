@@ -28,7 +28,7 @@ import os
 import random
 from pathlib import Path
 
-from unicorn.x86_const import UC_X86_REG_EIP
+from unicorn.x86_const import UC_X86_REG_EIP, UC_X86_REG_ESP
 
 import emu
 
@@ -63,8 +63,8 @@ class World:
         machine.hook(FORMATTER, self._fmt, 0)
         machine.hook(REPORT, self._report, 0)
         machine.hook(EXIT, self._exit, 1)
-        machine.slots[free] = ("enter_1", lambda e: (self._enter(e), 1))
-        machine.slots[free + 16] = ("enter_2", lambda e: (self._enter(e), 1))
+        machine.slots[free] = ("enter_1", lambda e: (self._enter(e), 0))
+        machine.slots[free + 16] = ("enter_2", lambda e: (self._enter(e), 0))
         self.marker_a, self.marker_b = free, free + 16
         found = False
         for a, (name, _) in list(machine.slots.items()):
@@ -145,6 +145,11 @@ def check_case(world, ctx, mutation=None):
     diffs = []
     if not halted:
         diffs.append("instruction cap: the run neither returned nor exited")
+    if not world.exited:
+        sp = machine.mu.reg_read(UC_X86_REG_ESP)
+        sp_want = emu.STACK + emu.STACK_SIZE - 0x1000
+        if sp != sp_want:
+            diffs.append(f"ESP {sp:#x}, want {sp_want:#x}")
     if got != want:
         diffs.append(f"events: got {got}, model says {want}")
     if diffs:
