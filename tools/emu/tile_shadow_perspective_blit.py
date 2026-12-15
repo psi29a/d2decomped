@@ -421,7 +421,7 @@ def model_case(case, mutation=None):
             ox_i, oy_i = project(_s32(x_shifted + edi_base + cx_add),
                                  _s32(y_shifted + esi_base + cy_add), mutation)
             corners.append((f32bits(ox_i), f32bits(oy_i)))
-        for addr, (gx_bits, gy_bits) in zip(CORNER_ADDRS, corners):
+        for addr, (gx_bits, gy_bits) in zip(CORNER_ADDRS, corners, strict=True):
             emit(addr, gx_bits)                # FILD out_x; FSTP the grid slot...
             emit(addr + 4, gy_bits)            # ...and the frame dword it read back
 
@@ -539,7 +539,7 @@ class Rig:
             self.recording = False
 
         after = tuple((name, e.read(addr, size)) for name, addr, size in regions)
-        dirty = tuple(n1 for (n1, b1), (n2, a2) in zip(before, after) if b1 != a2)
+        dirty = tuple(n1 for (n1, b1), (n2, a2) in zip(before, after, strict=True) if b1 != a2)
         got = {"trace": tuple(self.trace), "eip": eax_ret(e), "eax": eax, "dirty": dirty}
         return got
 
@@ -596,7 +596,7 @@ def check(rig, seed, count, mutation=None):
         want_trace, want_eax = model_case(case, mutation)
         want = {"trace": tuple(want_trace), "eip": emu.RET_MAGIC, "eax": want_eax, "dirty": ()}
         if got["trace"] != want["trace"]:
-            first = next((k for k, (g, w) in enumerate(zip(got["trace"], want["trace"]))
+            first = next((k for k, (g, w) in enumerate(zip(got["trace"], want["trace"], strict=False))
                           if g != w), min(len(got["trace"]), len(want["trace"])))
             return (f"case {number} FUN_{FUNC:08x}: trace[{first}] got={got['trace'][first:first+1]} "
                     f"want={want['trace'][first:first+1]}")
