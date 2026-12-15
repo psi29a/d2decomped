@@ -211,7 +211,7 @@ def model(cfg, claim=None):
         if budget <= 0 and claim == "outer_exit_nonpositive":
             break
 
-        def ninth():
+        def ninth(arm=arm):
             if claim == "tail_tables_swapped":
                 point = (RING[arm][1], RING[arm][0])
             else:
@@ -341,7 +341,7 @@ def main():
     if args.mutation_check:
         for claim in CLAIMS:
             caught = False
-            for index, (name, overrides) in enumerate(FIXED):
+            for index, (_label, overrides) in enumerate(FIXED):
                 cfg = build(machine, args.seed + 900000 + index, **overrides)
                 try:
                     verify(machine, rig, cfg, claim=claim)
