@@ -60,7 +60,7 @@ at `0x44bd9b` in the unanalyzed thunk at `0x44bd90`, which stores
 `GetTickCount()` into it, loads `MOV ECX,0x44bd20` (the one data reference
 `XrefsTo 0x44bd20` lists, at `0x44bd96`; no call) and runs `FUN_00451bb0`
 with that callback, then for game types 0/1/6/8 calls `FUN_0052b2a0`
-(qs_shutdown, net-join.md) before tail-jumping `FUN_0044b480`.
+(qs_shutdown, net-join.md) before tail-jumping `0x44b480`.
 
 The oracle hooks the three callees, takes the GetTickCount slot over, seeds
 the three globals, and runs `FUN_0045c850` for real over a buffer the read
@@ -478,7 +478,7 @@ def main():
     difference = check(exe, args.seed, args.count)
     if difference:
         raise SystemExit(f"FAIL {difference}")
-    print(f"ok: {args.count} cases for FUN_{FUNC:08x} {NAME} ({fixed} of them fixed)")
+    print(f"ok: {max(args.count, len(fixed_cases()))} cases for FUN_{FUNC:08x} {NAME} ({fixed} of them fixed)")
     if args.mutation_check:
         for mutation in MUTATIONS:
             caught = check(exe, args.seed, args.count, mutation)
