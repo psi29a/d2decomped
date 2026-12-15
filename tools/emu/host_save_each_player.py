@@ -22,7 +22,7 @@ decompile on 2026-12-14):
     0052ca17  MOV ESI,[ECX+0x88]                  ; head; null ends the walk at once
     loop:
     0052ca30  MOV EBX,[ESI+0x4a8]                 ; the next link, saved in the frame
-    0052ca36  PUSH 0; PUSH ESI; CALL client_player_unit   ; cdecl(node, force=0), RET 8 -> a unit or null
+    0052ca36  PUSH 0; PUSH ESI; CALL client_player_unit   ; stack args (node, force=0), RET 8 -> a unit or null
     0052ca45  JZ advance                          ; no unit -> the next node
               PUSH 0; MOV ECX,ESI; CALL client_name       ; thiscall(node) -> +0xd, bare RET
     0052ca54  ... serialize(game=[param_1], unit in EDX, name on the stack, 0); it cleans its two stack words
@@ -52,13 +52,13 @@ import os
 import random
 from pathlib import Path
 
-from unicorn.x86_const import UC_X86_REG_EDX
+from unicorn.x86_const import UC_X86_REG_EDX, UC_X86_REG_EIP
 
 import emu
 
 FUNC = 0x52CA10
 NAME = "host_save_each_player"
-CLIENT_PLAYER_UNIT = 0x537860    # cdecl(node, force): client +0x4a8... the live unit or null; RET 8
+CLIENT_PLAYER_UNIT = 0x537860    # stack args (node, force): client +0x4a8... the live unit or null; RET 8 (callee pops 8 bytes)
 CLIENT_NAME = 0x538830           # thiscall(node) -> node +0xd; bare RET
 SERIALIZE = 0x532400             # serialize(game=ECX, unit=EDX, name, 0); RET 8 (two stack words)
 IFACE = 0x883D50                 # the game-server interface; 0 keeps the broadcast branch out
@@ -146,7 +146,7 @@ class Rig:
         self.machine.hook(SERIALIZE, self._serialize, 2)              # game in ECX, unit in EDX, two stack words
 
     def _player_unit(self, e):
-        node = e.arg(0)                             # cdecl: the node is the first stack word
+        node = e.arg(0)                             # the node is the first stack word (the callee pops both)
         idx = self.index_of_addr[node]
         self.visited.append(idx)
         if self.has_unit[idx]:
@@ -191,6 +191,9 @@ def check(exe, seed, count, mutation=None):
             if got[key] != expected[key]:
                 return (f"case {number} FUN_{FUNC:08x} inputs={case!r} {key}: "
                         f"{describe(key, got[key], expected[key])}")
+        eip = rig.machine.mu.reg_read(UC_X86_REG_EIP)
+        if eip != emu.RET_MAGIC:
+            return (f"case {number} FUN_{FUNC:08x} did not return: eip=0x{eip:08x}")
     return None
 
 
