@@ -79,8 +79,9 @@ answers 0 when the status fits:
   its +0x54 entry to fill a FILETIME on the frame; status bit 0x40 then
   compares the stack word's FILETIME at +0x190 against it with
   `CompareFileTime` and the record's +0x74 word: a positive answer
-  wants that word clear (25 when set), and the other roads want it set
-  (26 when clear).
+  answers 25 when that word is clear and carries on when it is set;
+  the other roads (including a skipped compare) answer 26 when it is
+  set and carry on when it is clear.
 - status bit 4 picks the flags check: clear, `FUN_0053fd40` runs on the
   record and its word carrying bit 0x800 answers 12; set, status bit 8
   answers 10 with the call skipped, and otherwise the flags word has to
