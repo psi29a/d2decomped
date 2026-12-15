@@ -52,8 +52,8 @@ memory lines at `0x477b0e`.
 004779f4  RET
 ```
 
-The window test is unsigned: a tick that wrapped past `0x7bb394` gives a difference above `0x3e8` and
-rolls the window. The counter block runs with the switch off too, so the frames and the skips keep
+The window test is unsigned: a wrap does not itself close the window; for start `0xfffffff0` and
+tick `0x10`, the unsigned difference is `0x20`, so the window stays open. The counter block runs with the switch off too, so the frames and the skips keep
 counting while nothing is drawn; only the opening (which needs the switch) and the closing are
 skipped. On the rollover arm EAX holds the frames just published, and on the other arm it still holds
 the tick, which is what the function returns when the switch is off.
@@ -137,7 +137,7 @@ The tail ends with the one-byte stub `FUN_00481850` (debug-overlay-noop.md) at `
 
 | Address | Name | Reading | d2d |
 |---|---|---|---|
-| `FUN_00477980` | `debug_overlay_frame` | The frame's overlay call: a one-second window over the frame count published through `0x7bb390`, the skip count `0x7bb39c` reset when the overlay opens at `0x7bb3a0` and cleared when `/framerate`'s switch at `0x7bb3a4` goes off, then ten debug lines through `FUN_004f6890` — the rate, the ping, two `MEMORYSTATUS` lines, the video mode's word and the five memory lines `/fps` can hold off. Caller `FUN_0044c990` (`0x44cb22`); 1 site measured 2026-12-15 | not ported |
+| `FUN_00477980` | `debug_overlay_frame` | The frame's overlay call: a one-second window over the frame count published through `0x7bb390`, the skip count `0x7bb39c` reset when the overlay opens (the opening tick at `0x7bb3a0`) and `0x7bb3a0` itself cleared to 0 when `/framerate`'s switch at `0x7bb3a4` goes off, then ten debug lines through `FUN_004f6890` — the rate, the ping, two `MEMORYSTATUS` lines, the video mode's word and the five memory lines `/fps` can hold off. Caller `FUN_0044c990` (`0x44cb22`); 1 site measured 2026-12-15 | not ported |
 
 ## Oracle
 
@@ -149,9 +149,10 @@ with EAX, EBX, EBP, the ESP a plain `RET` leaves and EIP on the harness marker.
 
 The cases cover the window on both sides of `0x3e8` ms and across a wrapped tick, the window opening
 and closing, the switch off, the tail flag set and the mode table's seven words plus the two arms that
-reach "Unknown". Thirty-seven defects are planted one at a time in the model — the window test, the
-counter resets, the line order, the two memory words, the mode indexing and the tail gate among them —
-and the run catches each one at the default count and at `--count 1`.
+reach "Unknown". The `debug_overlay_frame.py --exe /path/to/game.exe --mutation-check` run (2026-12-15)
+plants one defect at a time in the model — the window test, the counter resets, the line order, the
+two memory words, the mode indexing and the tail gate among them — and prints one `caught` line per
+mutant at the default count and at `--count 1`.
 
 ```sh
 cd tools/emu
