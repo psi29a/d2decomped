@@ -40,7 +40,7 @@ import random
 import struct
 from pathlib import Path
 
-from unicorn.x86_const import (UC_X86_REG_EBX, UC_X86_REG_EDX, UC_X86_REG_EIP,
+from unicorn.x86_const import (UC_X86_REG_EBX, UC_X86_REG_EIP,
                                UC_X86_REG_ESI, UC_X86_REG_ESP, UC_X86_REG_EDI)
 
 import emu
@@ -119,7 +119,7 @@ class Case:
         machine.w32(self.game + TABLE_BASE, self.base)
         machine.w32(self.game + TABLE_COUNT, self.count)
         machine.w32(GAME_POINTER, self.game)
-        for address, (index, index_next, skills, shifted) in self.rows.items():
+        for address, (index, index_next, skills, _shifted) in self.rows.items():
             write_word(machine, address + INDEX_WORD, index)
             write_word(machine, address + INDEX_WORD + 2, index_next)
             for slot, value in enumerate(skills):
@@ -318,7 +318,7 @@ def main():
         try:
             verify(machine, world, case)
         except (CaseFailure, RuntimeError) as exc:
-            raise SystemExit(f"case {index} failed: {describe(case)}: {exc}")
+            raise SystemExit(f"case {index} failed: {describe(case)}: {exc}") from None
         if args.count <= 16:
             print(f"case {index} ok")
     print(f"ok: {len(cases)} cases for FUN_004f4f40 monster_skill_sound")
