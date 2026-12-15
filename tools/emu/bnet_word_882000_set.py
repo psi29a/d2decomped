@@ -26,8 +26,11 @@ stand-in slot in each and records the record each call is handed.
 The record each call takes is `0x882004`, the section `bnqueue_init`
 (`FUN_005201e0`) initialises through slot `0x6cc210` and `bnqueue_push`
 (`FUN_00520210`) and `bnet_set_first_once` (`FUN_005204a0`) take as well
-(names.tsv). ESI comes back as it went in, so the answer is 1 and ECX still
-holds the value that was stored. `XrefsTo 0x520550` on 2026-12-10 lists two
+(names.tsv). The routine saves its input in ESI before EnterCriticalSection and does
+not restore ECX after LeaveCriticalSection: the original ECX surviving is an
+observation under the oracle's import stand-ins, which leave ECX alone, not a
+postcondition of the routine. ESI comes back as it went in and the answer is
+1. `XrefsTo 0x520550` on 2026-12-10 lists two
 calls, `FUN_00520fe0` at `0x52106a` and `FUN_005212d0` at `0x521581`.
 `DumpBytes 0x520550 0x520576 38` on 2026-12-10.
 """
@@ -330,8 +333,11 @@ def main():
     parser.add_argument("--count", type=int, default=300)
     parser.add_argument("--mutation-check", action="store_true")
     options = parser.parse_args()
-    exe = options.exe or Path(os.environ.get("D2D_GAME_EXE", ""))
-    if not exe or not Path(exe).is_file():
+    exe = options.exe
+    if exe is None:
+        env = os.environ.get("D2_GAME_EXE") or os.environ.get("D2D_GAME_EXE")
+        exe = Path(env) if env else Path(emu.data_path()) / "bin" / "game.exe"
+    if not exe.is_file():
         raise SystemExit("pass --exe /path/to/game.exe (1.14d)")
     digest = hashlib.sha256(Path(exe).read_bytes()).hexdigest()
     if digest != SHA256:
