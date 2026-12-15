@@ -20,8 +20,9 @@ writes, so it reads `tos-unicode_<code>.txt`.
    0x430400. A `DAT_0077932c` set by then sends the function to
    `FUN_0042f3f0` and 0.
 3. The member at +0x68 answers; a zero answer means the name is not on its
-   way, so a 0x14e3-byte block goes to `FUN_00433380` with the proc 0x4336c0
-   and the function answers 0.
+   way, so string id 0x14e3 is looked up through `FUN_00524a30` (a wide-string
+   pointer) and handed to `FUN_00433380` with the proc 0x4336c0; the function
+   answers 0.
 4. Otherwise `FUN_0042f3f0` and `FUN_00430390` run, records 0x4d and 0x4e are
    registered and the file is opened through `FUN_00406960` (CreateFileA,
    access 0x80000000, five further dwords 0, 0, 3, 0x8000000, 0). A -1 answer
@@ -48,8 +49,9 @@ writes, so it reads `tos-unicode_<code>.txt`.
 8. A line whose words are a single space value is dropped, the rest go to the
    record 0x4e box through `FUN_004fc9b0` with three zero dwords.
 9. The text block is freed (line 0xcb4), the box is finished through
-   `FUN_004fba30`, records 0x4f, 0x50 and 0x51 are registered, a 0x143c-byte
-   block goes to the record 0x51 box, records 0x52 and 0x53 follow and EAX is
+   `FUN_004fba30`, records 0x4f, 0x50 and 0x51 are registered, string id 0x143c
+   is looked up through `FUN_00524a30` and its wide-string pointer goes to the
+   record 0x51 box, records 0x52 and 0x53 follow and EAX is
    1.
 
 ## The oracle
@@ -81,6 +83,7 @@ import random
 from pathlib import Path
 
 import emu
+from unicorn.x86_const import UC_X86_REG_EIP
 from unicorn.x86_const import UC_X86_REG_ECX, UC_X86_REG_EDX
 
 GAME_SHA256 = "631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf"
@@ -100,7 +103,7 @@ DELETE_FILE = 0x406990         # DeleteFileA wrapper
 MEM_ALLOC = 0x40B380           # (size, tag, line, flags), ret 8
 MEM_FREE = 0x40B3C0            # (ptr, tag, line, flags), ret 8
 MEMSET = 0x681EF0
-NEW = 0x524A30                 # operator new, the size in ECX
+TEXT_BY_ID = 0x524A30          # FUN_00524a30, string lookup by id (id in ECX)
 MEASURE = 0x501820             # the line width in pixels
 CHAR_TEST = 0x526D30           # (source words, index)
 BOX_ADD = 0x4FC9B0             # D2WinTextBox append, three zero dwords
@@ -131,8 +134,8 @@ WIDTH_LIMIT = 0x21C
 LINE_WORDS = 200               # the line buffer holds 0x190 bytes
 SPACE = 0x20
 RECORD_IDS = (0x4D, 0x4E, 0x4F, 0x50, 0x51, 0x52, 0x53)
-BOM_LE = b"\xfe\xff"              # a UTF-16LE file starts with this word
-BOM_BE = b"\xff\xfe"              # a UTF-16BE file starts with this word
+BOM_LE = b"\xff\xfe"              # a UTF-16LE file starts with this word
+BOM_BE = b"\xfe\xff"              # a UTF-16BE file starts with this word
 CALL_LIMIT = 400000
 LOOP_CAP = 20000
 
@@ -346,12 +349,17 @@ def model(cfg, ctx, claim=None):
         if claim == "narrow_tail_cleared" and words and len(data) >= count:
             words = list(words)
             words[-1] = 0
-    if claim == "bom_le_dropped" or claim == "bom_be_swap_dropped" \
-            or claim == "bom_strip_dropped":
-        if kind in ("le", "be"):
-            kind, words, count = "narrow", narrow_words(data, cfg["size"]), cfg["size"]
-            out["alloc"].append((2 * cfg["size"] + 1, LINE_WIDE))
-            out["free"].append((LINE_FREE_OLD, 0))
+    if claim == "bom_le_dropped" and kind == "le":
+        kind, words, count = "narrow", narrow_words(data, cfg["size"]), cfg["size"]
+        out["alloc"].append((2 * cfg["size"] + 1, LINE_WIDE))
+        out["free"].append((LINE_FREE_OLD, 0))
+    if claim == "bom_be_swap_dropped" and kind == "be":
+        count = (cfg["size"] - 2) >> 1
+        words = body_words(data, count)
+    if claim == "bom_strip_dropped" and kind in ("le", "be"):
+        count = cfg["size"] >> 1
+        words = ([0xFEFF] + list(words))[:count]
+        words += [0] * max(0, count - len(words))
     out["add"] = run_lines(cfg, words, count, out, claim=claim)
     out["free"].append((LINE_FREE, 0))
     out["done"] = [(0x4E, 0)]
@@ -487,7 +495,7 @@ class Rig:
         def mem_alloc(e):
             size = _u32(m.mu.reg_read(UC_X86_REG_ECX))
             block = m.alloc(size + 0x40)
-            self.log["alloc"].append((size, _u32(m.mu.reg_read(UC_X86_REG_EDX)),
+            self.log["alloc"].append((block, size, _u32(m.mu.reg_read(UC_X86_REG_EDX)),
                                       _u32(e.arg(0)), _u32(e.arg(1))))
             return block
 
@@ -503,10 +511,10 @@ class Rig:
             self.log["memset"].append((dst, value, count))
             return dst
 
-        def new(e):
-            size = _u32(m.mu.reg_read(UC_X86_REG_ECX))
-            self.log["new"].append(size)
-            return m.alloc(size + 0x40)
+        def text_by_id(e):
+            string_id = _u32(m.mu.reg_read(UC_X86_REG_ECX))
+            self.log["new"].append(string_id)
+            return m.alloc(0x40)
 
         def measure(e):
             n = len(_words(m, _u32(m.mu.reg_read(UC_X86_REG_ECX)), LINE_WORDS + 2))
@@ -553,7 +561,7 @@ class Rig:
         m.hook(MEM_ALLOC, mem_alloc, 2)
         m.hook(MEM_FREE, mem_free, 2)
         m.hook(MEMSET, memset, 0)
-        m.hook(NEW, new, 0)
+        m.hook(TEXT_BY_ID, text_by_id, 0)
         m.hook(MEASURE, measure, 0)
         m.hook(CHAR_TEST, char_test, 0)
         m.hook(BOX_ADD, box_add, 3)
@@ -592,6 +600,8 @@ def verify(machine, rig, cfg, claim=None):
     want = model(cfg, ctx, claim=claim)
     rig.clear()
     eax = _u32(machine.call(FUNC, limit=CALL_LIMIT))
+    if machine.mu.reg_read(UC_X86_REG_EIP) != emu.RET_MAGIC:
+        raise CaseFailure(f"target did not return: eip=0x{machine.mu.reg_read(UC_X86_REG_EIP):08x}")
 
     def require(label, got, expected):
         if got != expected:
@@ -614,16 +624,18 @@ def verify(machine, rig, cfg, claim=None):
     require("reads", [n for (_h, _b, _c, _o, n) in rig.log["read"]], want["read"])
     require("handle closes", rig.log["close"], want["close"])
     require("name deletes", [p for (_p, p) in rig.log["delete"]], want["delete"])
-    require("allocations", [(s, l) for (s, _t, l, _f) in rig.log["alloc"]], want["alloc"])
-    require("frees", [(l,) for (_p, _t, l, _f) in rig.log["free"]],
-            [(l,) for (l, _n) in want["free"]])
+    require("allocations", [(s, l) for (_b, s, _t, l, _f) in rig.log["alloc"]], want["alloc"])
+    blocks = [b for (b, _s, _t, _l, _f) in rig.log["alloc"]]
+    free_lines = [l for (l, _n) in want["free"]]
+    expected_frees = list(zip(blocks, free_lines, strict=True))
+    require("frees", [(p, l) for (p, _t, l, _f) in rig.log["free"]], expected_frees)
     require("line clears", len(rig.log["memset"]), want["memset"])
     require("width queries", len(rig.log["measure"]), want["measure"])
     require("trim probes", len(rig.log["char_test"]), want["char_test"])
     require("box appends", rig.log["add"], want["add"])
     require("box finish", rig.log["done"], want["done"])
     require("dialog blocks", rig.log["dialog"], want["dialog"])
-    require("new blocks", rig.log["new"], want["new"])
+    require("string lookups", rig.log["new"], want["new"])
     if rig.path_ptr:
         head = machine.r16(rig.path_ptr)
         first = want["path"][0] | (want["path"][1] << 8) if len(want["path"]) >= 2 else 0
