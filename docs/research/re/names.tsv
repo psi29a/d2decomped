@@ -1991,6 +1991,7 @@ address	name	evidence
 005415e0	event_add_untimed	EBX event id (< 15), EAX unit, EDI game: a node (FUN_00540df0) flagged 4, frame -1, callback and both arguments, pushed on the unit class's untimed list. Callers FUN_00541650, FUN_00541680 and FUN_005416b0 with frame -1 (game-frontier.md)
 00541800	event_add_timed_wrap	FUN_005416b0(arg2, arg5, arg6, arg7). Only caller FUN_00554ea0 (unnamed-frontier.md)
 00541830	guarded_id_byte_store	Void helper: ECX pointer, DL id byte, value on the stack (ret 4); stores the value at ([p+0x14]+4+id) only when p is non-null, the dword at +0 equals 1, id < 16 and [p+0x14] is non-null. No callers or pointer references found (measured 2026-12-05).
+00541d20	inactive_node_find_or_add	stack (game, act, y, create) with the **x in EBX** (RET 0x10): walks the act's inactive list (game+0xd8+act*4, node +0x14) for the exact x/y pair and stops at the first node whose x is smaller; with create and no exact hit it allocates a 0x18 node (line 0x424, pool game+0x1c), clears +0x8..+0x10, links it before the stop node and returns it. Verified inactive_node_find_or_add.py (collision.md)
 00543520	player_quest_flags	fastcall (ECX game, EDX player): player data (FUN_006221a0) +0x10 + game +0x6d * 4, the pointer FUN_0065c310 tests (drops.md "A player's quest flags")
 00543590	quest_free_list	free each node through game pool +0x1c, following node +4
 00543800	quest_state_destroy	free quest records, extra list, quest buffer and state using game pool

@@ -5136,6 +5136,11 @@ list is sorted by x in descending order, and nodes with equal x but another y ar
 exact hit it zeroes the three sub-lists, links the new node before the stop node and either behind the
 previous node or as the new act head, and returns it.
 
+`tools/emu/inactive_node_find_or_add.py` hooks the pool allocator, seeds a game block, its act head and a
+chain of nodes, and compares the call log, the words written, the answer and the registers with a model
+written from the disassembly; each planted defect diverges on one fixed case (24 of them on 2026-12-15).
+Run: `cd tools/emu && .venv/bin/python inactive_node_find_or_add.py --exe ../../../deps/bin/game.exe --mutation-check`
+
 `FUN_00541de0` (`00541de0`..`00541e19`, **ESI** room, stack `(game, create)`, `RET 8`, no result used): reads
 the room coordinates (`FUN_00619730`; x start at `[EBP-0x20]` goes to EBX, y start at `[EBP-0x1c]`), the level
 (`FUN_0061a1b0`) and the act (`FUN_006427f0`), and tail-calls the lookup. No direct call to it is in
