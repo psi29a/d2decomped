@@ -91,6 +91,7 @@ def scenario(machine, case):
     machine.mu.mem_write(owner, bytes([OWNER_FILL]) * OWNER_SIZE)
     case["game"] = game
     case["owner"] = owner
+    case["owner_arg"] = 0 if case.get("null_owner") else owner
     nodes = []
     for _index, node in enumerate(case["owners"]):
         at = machine.alloc(NODE_SIZE)
