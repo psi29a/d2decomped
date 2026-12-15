@@ -6,7 +6,7 @@ Run: cd tools/emu && .venv/bin/python client_save_send.py --exe /path/to/game.ex
 
 # gaps-runs: FUN_0052e110
 
-`FUN_0052e110` (0x52e110..0x52e267, 327 bytes; ESI a client live-in and one stack
+`FUN_0052e110` (0x52e110..0x52e256, 327 bytes, final RET 4 at 0x52e254; ESI a client live-in and one stack
 argument that only the drop path consumes, `RET 4`) flushes the buffered game-state
 save in opcode-0xb3 chunks. net-join.md's Send section describes it as "one chunk
 per six calls". XrefsTo on 2026-12-15 found four callers: FUN_0052e9c0 (0x52ea54),
