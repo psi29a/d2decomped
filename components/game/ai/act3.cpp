@@ -73,15 +73,27 @@ struct Act3Ai : ThinkCtx {
     // (squared 2500), itself too, not under Confuse / Attract / Conversion
     // (FUN_006259b0 0). Both friends (FUN_00650d70), live, in near order.
     void heal_search(bool priest) {
+        const auto bin_base = [&](std::size_t bin_id) -> int {
+            if (bin_id < game_data.mon_bin.size()) return int(game_data.mon_bin[bin_id]);
+            return game_data.mon_bin.empty() ? int(bin_id) : -1;
+        };
+        const int zealot_base = bin_base(235);
+        const int cantor_base = bin_base(238);
         int weakest = 75;
         for (const int found : near_order([&](const Monster& other) {
-                 return other.alive() && d2d::rules::friends(monster.align, other.align) && (priest ? &other != &monster && other.align != 2 : other.align == 0);
+                 return !other.gone && other.mode != "DT" && other.mode != "DD"
+                     && d2d::rules::friends(monster.align, other.align)
+                     && (priest ? &other != &monster && other.align != 2 : other.align == 0);
              })) {
             const auto& other = pack[std::size_t(found)];
             const int off_x = subtile(other.unit.x) - x, off_y = subtile(other.unit.y) - y, squared = off_x * off_x + off_y * off_y;
-            const int life = int(std::int64_t(other.hit_points) * 100 / std::max(other.stats.hit_points, 1));
-            const int base = game_data.monsters.types[std::size_t(other.type)].base;
-            if (priest && (base == 235 || base == 238) && squared <= input.aip[5] * input.aip[5] && life < 61) { aid = found; input.kin_dist = squared; }
+            const int max_hp = other.max_life_fine() >> 8;
+            const int life = max_hp > 0 ? int(std::int64_t(other.life_fine() >> 8) * 100 / max_hp) : 0;
+            const int base = other.type >= 0 && std::size_t(other.type) < game_data.monsters.types.size()
+                           ? game_data.monsters.types[std::size_t(other.type)].base : -1;
+            if (priest && base >= 0 && (base == zealot_base || base == cantor_base) && squared <= input.aip[5] * input.aip[5] && life < 61) {
+                aid = found; input.kin_dist = squared;
+            }
             if (!priest && squared <= 2500 && life < weakest) { aid = found; weakest = life; input.kin_dist = squared; }
         }
         input.aid = aid >= 0;
