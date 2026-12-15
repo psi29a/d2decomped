@@ -67,13 +67,15 @@ The frame: `PUSH EBP` puts the saved frame at `ENTRY_ESP - 4`, `SUB ESP,0x8`
 leaves the two frequency halves at `[EBP-0x8]`/`[EBP-0x4]`, and the two
 register pushes reach `EBP - 0x10`. Each callee call pushes its return word
 one word lower, so the deepest word the entry writes is `EBP - 0x24` (the
-divide and the memset return words, both at the same depth). The stack window
-below the entry is placed under that.
+divide and the memset return words, both at the same depth). The 0x20-byte stack
+window below the entry is placed under that as an untouched guard: it ends at
+ENTRY_ESP - 0x2c, above the deepest word the entry writes (ENTRY_ESP - 0x28).
 
 The observables are the four calls with their words, the two scale globals,
 the tick global, the whole 0x18000-byte block, a guard below the block (the
 two scale globals and the word before them), a guard above it, the seven
-registers, `ESP`, and the words at and below the entry `ESP`. `--mutation-check`
+registers, `ESP`, the words at the entry `ESP` and an untouched guard below
+the deepest frame word. `--mutation-check`
 plants one defect at a time in the model and requires each of them to be
 caught. Checks game.exe only.
 """
@@ -116,7 +118,7 @@ SP_INIT = emu.STACK + emu.STACK_SIZE - 0x1000
 ENTRY_ESP = SP_INIT - 4                            # the return word alone
 FRAME_EBP = ENTRY_ESP - 4                          # PUSH EBP
 STACK_WINDOW = 0x10
-BELOW_BASE = FRAME_EBP - 0x48                      # under the callee return words
+BELOW_BASE = FRAME_EBP - 0x48                      # an untouched guard below the deepest frame word
 BELOW_SIZE = 0x20
 ESP_AFTER_RET = ENTRY_ESP + 4
 
@@ -172,11 +174,13 @@ def pattern(size, seed):
 
 
 def block_pattern(seed):
-    """The 0x18000-byte block as the oracle seeds it, built once per seed."""
-    out = BLOCK_CACHE.get(seed)
+    """The 0x18000-byte block as the oracle seeds it. Only seed & 0x7f changes
+    pattern(), so the cache is keyed by those seven bits."""
+    key = seed & 0x7F
+    out = BLOCK_CACHE.get(key)
     if out is None:
-        out = pattern(BLOCK_SIZE, seed)
-        BLOCK_CACHE[seed] = out
+        out = pattern(BLOCK_SIZE, key)
+        BLOCK_CACHE[key] = out
     return out
 
 
