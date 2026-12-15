@@ -13,7 +13,9 @@ Run: cd tools/emu && .venv/bin/python perf_frequency_float.py --exe /path/to/gam
 
 so the body is `PUSH EBP`, `MOV EBP,ESP`, `SUB ESP,0x8`, `LEA EAX,[EBP - 0x8]`,
 `PUSH EAX`, `CALL dword ptr [0x006cc254]`, `FILD qword ptr [EBP - 0x8]`,
-`MOV ESP,EBP`, `POP EBP` and `RET`, then nine `cc` bytes up to `FUN_004f6190`.
+`MOV ESP,EBP`, `POP EBP` and `RET`, then nine `cc` bytes up to `0x4f6130`,
+the end of the verified padding (`FUN_004f6190` is `renderer_present`, the
+next function, not the end of this byte range).
 
 `0x006cc254` is the `QueryPerformanceFrequency` slot of the PE import directory;
 it takes the address of a 64-bit counter and fills it, and it pops its own word,
