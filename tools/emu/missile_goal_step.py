@@ -397,9 +397,9 @@ def main():
                 if claim in ("move_args_swapped", "tail_registers_swapped", "seed_add_wrong"):
                     try:
                         verify(machine, rig, cfg)       # stock must reach the chain on this fixture
-                    except CaseFailure:
-                        probe += 1
-                        continue
+                    except CaseFailure as err:
+                        raise SystemExit(f"baseline probe failed (seed {args.seed + 9000 + probe}, "
+                                         f"claim {claim}): {err}") from None
                 try:
                     verify(machine, rig, cfg, claim=claim)
                 except CaseFailure:
