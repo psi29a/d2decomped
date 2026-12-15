@@ -7,6 +7,7 @@
 // door_hover_cases.inc). With a file argument (door_hover.py's `gen` cases) it
 // prints the lines `door_hover.py game` prints, to diff.
 
+#include <case_input.hpp>
 #include <shrines.hpp>
 
 #include <array>
@@ -55,13 +56,27 @@ int main(int argc, char** argv) try {
     if (argc == 2) {
         std::ifstream file(argv[1]);
         if (!file) throw std::runtime_error(std::string("can't read ") + argv[1]);
+        // Each line: its kind's name, then exactly its fields (send 4, reach 6, toggle 2); anything else throws.
         for (std::string text; std::getline(file, text);) {
+            if (text.find_first_not_of(" \t\r") == std::string::npos) continue;
             std::istringstream fields(text);
             std::string name;
             fields >> name;
+            std::string rest;
+            std::getline(fields, rest);
+            std::istringstream values(rest);
             Row row{};
-            row[0] = name == "send" ? 0u : name == "reach" ? 1u : 2u;
-            for (std::size_t index = 1; index < 7 && fields >> row[index]; ++index) {}
+            bool read = false;
+            if (name == "send") {
+                read = d2d::test::read_case(values, row[1], row[2], row[3], row[4]);
+            } else if (name == "reach") {
+                row[0] = 1;
+                read = d2d::test::read_case(values, row[1], row[2], row[3], row[4], row[5], row[6]);
+            } else if (name == "toggle") {
+                row[0] = 2;
+                read = d2d::test::read_case(values, row[1], row[2]);
+            }
+            if (!read) throw std::invalid_argument("a malformed case line: " + text);
             std::cout << answer(row) << '\n';
         }
         return 0;
