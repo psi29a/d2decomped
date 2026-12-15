@@ -50,3 +50,33 @@ numbers, so no row has a counterpart.
 | `FUN_00421b00` | `sbig_bytes_reserve_d` | `ECX` array, n, round flag (`RET 8`): as `sbig_bytes_reserve` with `FUN_00421240` and `sbig_bytes_resize_d` | no counterpart (as `sbig_grow_step`) |
 | `FUN_00421ba0` | `sbig_assign_with_step` | `ECX` number, source (`RET 4`): as `sbig_assign`, then the grow step `+0xc` copied too (also for itself); returns the number | no counterpart (as `sbig_grow_step`) |
 | `FUN_00421f60` | `sbig_bytes_append_d` | `ECX` array, n, source (`RET 8`): as `sbig_bytes_append` (`FUN_004218b0`) with `sbig_bytes_grow_step_2` (`FUN_00421240`) and `sbig_bytes_resize_d` (`FUN_00421770`) in place of `sbig_bytes_grow_step` and `sbig_bytes_resize`: the used count `+4` plus n above the entry count `+0` resizes to that count rounded up to the step `+0xc` (or to the answer of `sbig_bytes_grow_step_2` with it when that step is 0), then n bytes are read from the source to `+8` + the used count `+4` + i, a destination of 0 writing nothing, then `+4` grows by n; the used count before the append is what stays in EAX (reloaded at `0x421fcc` on both paths). Only caller `FUN_00423bc0` (`0x423bf0`, XrefsTo 2026-12-05). Run: `cd tools/emu && .venv/bin/python sbig_bytes_append_d.py --exe /path/to/game.exe --mutation-check` | no counterpart (as `sbig_grow_step`) |
+
+## The subtract-a-dword body (`FUN_00422fc0`)
+
+The rows above carry the number records this body reads: `sbig_dec`
+(`FUN_00423800`) loads `EAX` = 1 and calls it with the number as its one stack
+word, and the `sbig_pow_mod` core `FUN_004255e0` calls it with `EAX` = 1 and 2.
+The result number travels in `ESI`, which the body leaves holding it, so its
+callers reload `ESI` after the call (0x425451).
+
+The running word starts at −`EAX`: `NOT EAX; ADD EAX,1` gives its low word and
+`NOT EBX` (0xFFFFFFFF) plus that carry gives its high word, the sign of `EAX`.
+Over the source's digits, read from `+0x10` while that index stays below `+4`,
+each round adds a digit and stores the sum's low word into the result buffer at
+the result's `+0x10` + i. The word kept for the next round is the carry word
+held as its sign, 0 or −1, so the borrow walks down through the zero digits and
+stops at the first non-zero one; the last carry word is dropped.
+
+A slot whose index sits at or above the result's used count `+4` grows the
+result first: the slot count becomes the new `+4`, `sbig_resize`
+(`FUN_004216e0`) takes it rounded up to a multiple of `+0xc` — or of
+`sbig_grow_step` (`FUN_004210a0`), which keeps 0x40 at `+0xc` from 0x40 on —
+when that count is above the entry count `+0`, and the memset `FUN_0041d300`
+zero-fills the new part. After the loop the used count becomes the result's
+`+0x10` + the digit count, grown the same way when both `+4` and `+0` sit below
+it and without the zero fill. A source with no digits (`+0x10` at or above
+`+4`) skips the loop and leaves the result without digits.
+
+Checked directly by `tools/emu/sbig_sub_dword.py --mutation-check` (16 mutants
+caught, 2026-12-15).
+- d2d: no counterpart (as the other rows here).
