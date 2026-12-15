@@ -50,12 +50,14 @@ class CaseFailure(Exception):
 class Case:
     """One open: the stack word, the callback and name registers, and the answers."""
 
-    def __init__(self, flag, callback, name, flag_word, answer):
+    def __init__(self, flag, callback, name, flag_word, answer, prior_x=0, prior_plain=0):
         self.flag = flag & 0xFFFFFFFF
         self.callback = callback & 0xFFFFFFFF
         self.name = name & 0xFFFFFFFF
         self.flag_word = flag_word & 0xFFFFFFFF
         self.answer = answer & 0xFFFFFFFF
+        self.prior_x = prior_x & 0xFFFFFFFF
+        self.prior_plain = prior_plain & 0xFFFFFFFF
 
 
 class World:
@@ -71,8 +73,8 @@ class World:
         self.calls = []
         self.answer = case.answer
         self.machine.w32(FLAG_WORD, case.flag_word)
-        self.machine.w32(HANDLE_X, 0)
-        self.machine.w32(HANDLE_PLAIN, 0)
+        self.machine.w32(HANDLE_X, case.prior_x)
+        self.machine.w32(HANDLE_PLAIN, case.prior_plain)
 
     def open_archive(self, machine):
         """One open: the name in ECX, the forwarded EDX and two stack words."""
@@ -110,7 +112,7 @@ def model(case, claim=None):
     priority = PRIORITY - 1 if claim == "priority_wrong" else PRIORITY
     calls = [(name, forwarded, callback, priority)]
 
-    globals_after = {HANDLE_X: 0, HANDLE_PLAIN: 0}
+    globals_after = {HANDLE_X: case.prior_x, HANDLE_PLAIN: case.prior_plain}
     if claim != "handle_not_stored":
         address = HANDLE_X if claim == "handle_stored_at_the_wrong_address" else store
         globals_after[address] = case.answer
@@ -146,8 +148,8 @@ def fixed_cases():
     return [
         ("x_opened", Case(1, CALLBACK_IN, NAME_IN, 0, 0x200000)),
         ("plain_opened", Case(0, CALLBACK_IN, NAME_IN, 0, 0x200000)),
-        ("x_open_failed", Case(1, CALLBACK_IN, NAME_IN, 0, 0)),
-        ("plain_open_failed", Case(0, CALLBACK_IN, NAME_IN, 0, 0)),
+        ("x_open_failed", Case(1, CALLBACK_IN, NAME_IN, 0, 0, prior_x=0xCAFE, prior_plain=0xBEEF)),
+        ("plain_open_failed", Case(0, CALLBACK_IN, NAME_IN, 0, 0, prior_x=0xCAFE, prior_plain=0xBEEF)),
         ("flag_word_set_plain", Case(0, CALLBACK_IN, NAME_IN, 1, 0x200000)),
         ("flag_word_set_x", Case(1, CALLBACK_IN, NAME_IN, 1, 0x200000)),
         ("no_callback", Case(1, 0, NAME_IN, 0, 0x200000)),
