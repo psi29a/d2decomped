@@ -8,7 +8,7 @@
 // cursed_hit, the level of the Amplify Damage put (`-` none) and the foes it
 // was put on, ascending. Typed-in rows (test_data.hpp); no game data.
 // Without arguments, fixed cases: the area is whole subtiles round the
-// struck unit's subtile, dx^2 + dy^2 <= r^2 (FUN_0065aa40, 0x65aadd).
+// target's subtile (FUN_0056d2c0), dx^2 + dy^2 <= r^2 (FUN_0065aa40, 0x65aadd).
 
 #include <ai.hpp>
 #include <ai/units.hpp>
@@ -105,11 +105,11 @@ int hit_cases() {
     return 0;
 }
 
-// game.exe's answers (tools/emu/cursed_hit.py inc): the boss's seed and level, the radius, the unit struck and the units, then
+// game.exe's answers (tools/emu/cursed_hit.py inc): the boss's seed and level, the radius, the unit struck, its target and the units, then
 // the seed's low after the hook, the level put (-1 none) and the units put on as a bit mask.
 struct FrozenCase {
     std::uint32_t low, high;
-    int mlvl, radius, struck;
+    int mlvl, radius, struck, target;
     std::vector<Unit> units;
     std::uint32_t low_after;
     int level;
@@ -141,16 +141,20 @@ int checks() {
     assert((corpse == Indices{ 0 }));                           // a dead one isn't found
     const auto clamp = hit(d2d::rules::Rng(3), 24, 99, 0, 0, { at(200, 200), at(240, 200), at(241, 200) });
     assert((clamp.cursed == Indices{ 0, 1 } && clamp.level == 24 / 5 + 1));   // the radius held to 40
+    const auto shot = hit(d2d::rules::Rng(3), 24, 3, 1, 0, { at(200, 200), at(230, 200), at(231, 200) });
+    assert((shot.cursed == Indices{ 0 }));                      // a shot struck unit 1: round the target, unit 0
+    const auto dead_target = hit(d2d::rules::Rng(3), 24, 3, 1, 0, { at(200, 200, 0, false), at(202, 200), at(230, 200) });
+    assert((dead_target.cursed == Indices{ 1 }));               // its dead target is still the centre
     for (const auto& frozen : kFrozen) {
         d2d::rules::Rng seed;
         seed.low = frozen.low;
         seed.high = frozen.high;
-        const auto result = hit(seed, frozen.mlvl, frozen.radius, frozen.struck, frozen.struck, frozen.units);
+        const auto result = hit(seed, frozen.mlvl, frozen.radius, frozen.struck, frozen.target, frozen.units);
         unsigned mask = 0;
         for (const int index : result.cursed) mask |= 1u << index;
         assert(result.low == frozen.low_after && result.level == frozen.level && mask == frozen.cursed_mask);   // game.exe's answer
     }
-    std::puts("OK: a Cursed boss curses by whole subtiles round the struck unit's (FUN_0056dbc0, FUN_0065aa40)");
+    std::puts("OK: a Cursed boss curses by whole subtiles round its target (FUN_0056d2c0, FUN_0065aa40)");
     return 0;
 }
 

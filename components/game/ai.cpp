@@ -3747,13 +3747,15 @@ void finish_unit_seed(const GameData& game_data, Monster& monster) {
 // The Cursed umod's hit hook (FUN_005a2530), on a melee or missile hit that
 // lands: a unique's or superunique's 3 in 4 on its own seed (a draw's low 2
 // bits), Amplify Damage (skill 66) at level mlvl / 5 + 1 on every foe within
-// its aurarangecalc (1..40 subtiles) of the one struck (FUN_0056dbc0 round
-// FUN_0056d2c0's target; FUN_005a23d0, enemies only). Within is whole
-// subtiles: the unit finder's FUN_0065aa40 takes dx^2 + dy^2 <= r^2 off each
-// path's +2 / +6 (0x65aadd), as rules::area_reach; tools/emu/cursed_hit.py.
-// ponytail: the centre is the boss's target (FUN_00553540, else its path's
-// point), here the unit struck, which a missile's hit can differ from; and a
-// monster foe (converted, confused) FUN_00554200 calls an enemy isn't cursed.
+// its aurarangecalc (1..40 subtiles) of its target (FUN_0056dbc0 round
+// FUN_0056d2c0: FUN_00553540, path +0x58, Monster::chase, dead or not; not
+// itself), whichever unit was struck: a missile's hit runs the shooter's hook
+// (0x5ad8c6 -> 0x57c83f) without it. FUN_005a23d0: enemies only. Within is
+// whole subtiles: the unit finder's FUN_0065aa40 takes dx^2 + dy^2 <= r^2 off
+// each path's +2 / +6 (0x65aadd), as rules::area_reach; tools/emu/cursed_hit.py.
+// ponytail: with no target game.exe takes its path's point (+0x10 / +0x12),
+// here the unit struck; and a monster foe (converted, confused) FUN_00554200
+// calls an enemy isn't cursed.
 
 // Poison hit (FUN_005a1e00): poisonmindam / maxdam (stats 57 / 58) =
 // MonLvl damage x MonUMod constants rows 0x10 / 0x13 + difficulty, or
@@ -3766,9 +3768,11 @@ void cursed_hit(const GameData& game_data, Monster& monster, std::span<Foe> foes
     const auto* amplify = game_data.skills.get(66);
     const int radius = std::clamp(amplify ? d2d::rules::eval_calc(game_data.skills, amplify->aurarange, {}, 66, curse_level) : 1, 1, 40);
     const auto subtile = [](float cells) { return int(std::floor(cells * 5)); };
+    const bool targeted = monster.chase >= 0 && std::size_t(monster.chase) < foes.size() && foes[std::size_t(monster.chase)].monster != &monster;
+    const Foe& centre = targeted ? foes[std::size_t(monster.chase)] : struck;
     for (auto& near_foe : foes)
         if (near_foe.alive && !near_foe.monster
-            && d2d::rules::area_reach(subtile(near_foe.x) - subtile(struck.x), subtile(near_foe.y) - subtile(struck.y), radius))
+            && d2d::rules::area_reach(subtile(near_foe.x) - subtile(centre.x), subtile(near_foe.y) - subtile(centre.y), radius))
             near_foe.cursed = { 66, curse_level };
 }
 
