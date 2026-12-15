@@ -18,7 +18,7 @@ W-relative (the model's address space; the rig adds the allocation base):
     +0x9c   literal bit widths, continuing into the length-group entries at +0x100+
     +0x3a2 code words; the match length reads land at +0x19a+L and +0x59e+2L
     +0x1fca output buffer, 0x802 bytes up to +0x27cc; +4 byte count (CNT), +8 bit offset
-    +0x9ac final-code bit count and +0x3a1 its value: both zero on the traced path
+    +0x3a1 final-code bit count and +0x9ac its value: both zero on the traced path
 
 Each round reads up to 0x1000 bytes through the read callback into `W+D+off+0x29d0`,
 indexes the range (`FUN_006b1290`), then walks the cursor: a position with no match,
