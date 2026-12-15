@@ -26,13 +26,16 @@ opcode in DL, the upper byte of EDX being whatever the client call left.
 
 ## What the oracle pins
 
-Twenty-one planted model defects, each caught: a dropped NPC query or lookup,
-the lookup type 2 instead of 1 and the guid replaced by the NPC, the null test
-dropped, the match dropped or inverted, the game, player, NPC and name words of
-the hire call each wrong, the stat call dropped and its id 0xd, the client call
-dropped with its file, line, code and gold each wrong, and the send dropped
-with its opcode 0x2b and its target being the player instead of the client.
-Fixed cases cover a match, a mismatch, a null lookup with a null and with a
-real NPC, a null NPC, and refusals with gold zero and nonzero; 22 more are
-random at the default --count 32. ESP after the call is checked at entry + 12, which pins the `RET 8`
-and the stack words each hooked callee pops.
+Run
+`cd tools/emu && .venv/bin/python merc_hire_relay.py --exe /path/to/game.exe --mutation-check`:
+its `ok:` line prints the tested case count, and the mutation run prints one
+`caught` line per planted model defect, ending `mutants ok`. Those defects are:
+a dropped NPC query or lookup, the lookup type 2 instead of 1 and the guid
+replaced by the NPC, the null test dropped, the match dropped or inverted, the
+game, player, NPC and name words of the hire call each wrong, the stat call
+dropped and its id 0xd, the client call dropped with its file, line, code and
+gold each wrong, and the send dropped with its opcode 0x2b and its target being
+the player instead of the client. The fixed cases cover a match, a mismatch, a
+null lookup with a null and with a real NPC, a null NPC, and refusals with gold
+zero and nonzero. ESP after the call is checked at entry + 12, which pins the
+`RET 8` and the stack words each hooked callee pops.
