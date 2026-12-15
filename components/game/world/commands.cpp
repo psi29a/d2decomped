@@ -741,6 +741,10 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
             if (!select->left) if (const auto* skill = game_data->skills.get(select->skill)) actor->aura = skill->aura ? select->skill : 0;
             return;
         }
+        if (std::holds_alternative<cmd::CloseStorage>(command)) {
+            tome_rebuild();
+            return;
+        }
         if (std::holds_alternative<cmd::Transmute>(command)) {
             // What it makes goes into the cube (page 3) by FUN_00560200, which adds; what it
             // used up leaves no count (the cube's close rebuilds them, FUN_00566ae0).

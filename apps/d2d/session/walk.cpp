@@ -453,17 +453,8 @@ auto ClientSession::walk(const Mouse& mouse, bool over_ui, Audio& audio, std::ui
         // The NPC the client's talking with (it stands meanwhile), when that changes:
         // an item panel keeps the talk till it shuts (FUN_004b3fe0). Asked again once
         // the frame's windows opened, so a menu shut before the next frame is told too.
-        // Each report goes as its player's order: the queue on `net` takes whoever has
-        // the screen when the tick drains it, which may have changed by then. A LAN
-        // client's go through `net` to the host (one player, its own).
-        const auto talk_order = [&](int player_id, int npc) {
-            if (lan_client || player_id == hero.id) {
-                if (lan_client) net.send(cmd::Chat{ npc });
-                else lead_orders.emplace_back(cmd::Chat{ npc });
-            } else if (const auto seat = std::ranges::find(coop, player_id, &CoopPlayer::id); seat != coop.end()) {
-                seat->orders.emplace_back(cmd::Chat{ npc });
-            }   // a partner gone: World dropped their talk as they left
-        };
+        // Each report goes as its player's order (order_as).
+        const auto talk_order = [&](int player_id, int npc) { order_as(player_id, cmd::Chat{ npc }); };
         const auto report_talk = [&] {
             const int owner = focus_id();
             const int talk = npc_menu.npc >= 0 ? npc_menu.npc : speech.npc >= 0 ? speech.npc : use_item.open() ? use_item.npc : store.npc;

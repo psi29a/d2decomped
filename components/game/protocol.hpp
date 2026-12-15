@@ -45,6 +45,8 @@ struct Pickup { int item = -1; bool to_cursor = false; };
 struct Resurrect {};
 // 0x4f button 0x18: the Cube's Transmute (FUN_00566ae0 -> FUN_005665f0).
 struct Transmute {};
+// 0x4f button 0x12 / 0x17: the stash / the Cube shut (FUN_00564d50 / FUN_00566ae0): the tome counts rebuilt.
+struct CloseStorage { bool cube = false; };
 // 0x4f button 0x13 / 0x14 (FUN_00564d50): `amount` gold from the stash to
 // the inventory (none over clvl x 10000 carried) / into the stash (up to
 // its 2,500,000).
@@ -157,7 +159,7 @@ using Command = std::variant<cmd::Move, cmd::UseSkill, cmd::Interact, cmd::Picku
                              cmd::StatPoint, cmd::SkillPoint, cmd::SelectSkill, cmd::UseBelt, cmd::UseItem, cmd::ReadScroll,
                              cmd::ToCursor, cmd::Drop, cmd::ToGrid, cmd::ToBody, cmd::ToBelt, cmd::Socket, cmd::ScrollToBook, cmd::Stack, cmd::ToCube,
                              cmd::OpenTrade, cmd::OpenHire, cmd::Buy, cmd::Sell, cmd::Repair, cmd::Identify, cmd::IdentifyWith, cmd::Hire, cmd::ResurrectMerc, cmd::CloseTrade, cmd::Respec,
-                             cmd::Run, cmd::Chat, cmd::QuestMessage, cmd::Waypoint, cmd::Caravan, cmd::Imbue, cmd::ObjectItem, cmd::Transmute, cmd::StashGold, cmd::DropGold, cmd::SwapWeapons, cmd::MercItem, cmd::AutoBelt, cmd::EquipFromBag, cmd::DismissEffect, cmd::Say, cmd::PartyScreen>;
+                             cmd::Run, cmd::Chat, cmd::QuestMessage, cmd::Waypoint, cmd::Caravan, cmd::Imbue, cmd::ObjectItem, cmd::Transmute, cmd::CloseStorage, cmd::StashGold, cmd::DropGold, cmd::SwapWeapons, cmd::MercItem, cmd::AutoBelt, cmd::EquipFromBag, cmd::DismissEffect, cmd::Say, cmd::PartyScreen>;
 
 // The wire form of a command (what a transport carries): its id byte —
 // game.exe's packet id where there's one to match — then its fields,

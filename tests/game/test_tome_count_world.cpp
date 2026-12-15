@@ -6,8 +6,9 @@
 // (FUN_00560420), the stash's too; a put on a free spot adds, but not in
 // the stash (FUN_00560200); a scroll onto a tome adds 1 to the tome's
 // skill (FUN_0055ef20 -> FUN_0055c070), from the hand or off the ground
-// (FUN_00560020); the View carries the counts.
-// Needs the data; SKIPs without it.
+// (FUN_00560020); the View carries the counts; the stash's close counts again (FUN_0055fa40).
+// The closes' rebuild runs on made-up tables too (test_data.hpp); the rest needs the data and
+// SKIPs that part without it.
 
 #include <character.hpp>
 #include <character_store.hpp>
@@ -18,6 +19,7 @@
 #include <level.hpp>
 #include <protocol.hpp>
 #include <rules.hpp>
+#include <test_data.hpp>
 #include <tome_count.hpp>
 #include <world.hpp>
 
@@ -45,15 +47,46 @@ int id_of(const World& world, const std::string& code, int panel) {
     return found->id;
 }
 
+// The stash's close (C->S 0x4f 0x12, FUN_00564d50) and the Cube's (0x17, FUN_00566ae0) count the
+// bags again (FUN_0055fa40): every stored scroll and tome zeroes its skill, then those on page 0 add.
+void close_rebuilds() {
+    d2d::test::TestData fixture;
+    auto& tables = fixture.data.rules;
+    constexpr int kScrollSkill = 217, kBookSkill = 218;
+    tables.book_skills = { std::pair{ kScrollSkill, kBookSkill } };
+    tables.item_info["tsc"].type = "scro";
+    tables.item_info["tbk"].type = "book";
+    World world(&fixture.data, -1, -1);
+    auto& actor = *world.actor;
+    const auto stored = [](const char* code, int panel, int quantity) {
+        d2d::d2s::Item item;
+        item.code = code;
+        item.tome = 0;
+        item.quantity = quantity;
+        item.location = d2d::d2s::item_location::kStored;
+        item.panel = panel;
+        return item;
+    };
+    actor.character.items = { stored("tbk", d2d::d2s::item_panel::kInventory, 5), stored("tsc", d2d::d2s::item_panel::kStash, 0) };
+    for (const bool cube : { false, true }) {
+        actor.tomes.set(kBookSkill, 2);              // short of the bags' 5
+        actor.tomes.set(kScrollSkill, 1);            // the stash's scroll, counted
+        world.apply(cmd::CloseStorage{ cube }, 1000);
+        assert(actor.tomes.count(kBookSkill) == 5);
+        assert(actor.tomes.count(kScrollSkill) == 0);
+    }
+}
+
 }  // namespace
 
 int main() try {
+    close_rebuilds();
     const char* mpq_dir = std::getenv("D2_MPQ_DIR");
-    if (!mpq_dir || !fs::exists(fs::path(mpq_dir) / "d2data.mpq")) { std::printf("SKIP: no d2data.mpq (D2_MPQ_DIR)\n"); return D2D_TEST_SKIPPED; }
+    if (!mpq_dir || !fs::exists(fs::path(mpq_dir) / "d2data.mpq")) { std::printf("ok: the closes' rebuild; SKIP: the rest, no d2data.mpq (D2_MPQ_DIR)\n"); return 0; }
     const char* patch = std::getenv("D2_PATCH_INSTALLER");
     auto data = load_game_data(mpq_dir, patch ? fs::path(patch) : fs::path{}, 0x1234);
     assert(data && !data->town.walk.empty());
-    if (!data->patched) { std::printf("SKIP: needs the 1.14d data (D2_PATCH_INSTALLER)\n"); return D2D_TEST_SKIPPED; }
+    if (!data->patched) { std::printf("ok: the closes' rebuild; SKIP: the rest needs the 1.14d data (D2_PATCH_INSTALLER)\n"); return 0; }
     const auto& tables = data->rules;
 
     d2d::rules::Rng rng(7);
@@ -131,7 +164,17 @@ int main() try {
     const auto view = world.view();
     assert(view.tome_counts == actor->tomes.entries);
 
-    std::printf("ok: tome counts follow the moves (join, lifts, puts, a scroll into a tome, a pickup)\n");
+    // The stash's close (C->S 0x4f 0x12, FUN_00564d50) counts the bags again (FUN_0055fa40): the tome that went
+    // into the stash and back left its count short of what the bags hold.
+    auto rebuilt = actor->tomes;
+    static_cast<void>(d2d::rules::tome_rebuild(data->rules, rebuilt, actor->character.items));   // the changes it reports: only the counts are checked
+    assert(rebuilt.entries != actor->tomes.entries);
+    world.apply(cmd::CloseStorage{ false }, now);
+    assert(actor->tomes.entries == rebuilt.entries);
+    world.apply(cmd::CloseStorage{ true }, now);   // the Cube's (0x17, FUN_00566ae0): the same rebuild
+    assert(actor->tomes.entries == rebuilt.entries);
+
+    std::printf("ok: tome counts follow the moves (join, lifts, puts, a scroll into a tome, a pickup) and the stash's close\n");
     return 0;
 } catch (const std::exception& error) {
     std::fprintf(stderr, "test_tome_count_world: %s\n", error.what());

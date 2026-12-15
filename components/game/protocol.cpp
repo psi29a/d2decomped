@@ -27,6 +27,7 @@ std::vector<std::uint8_t> encode(const Command& command) {
         else if constexpr (std::is_same_v<T, cmd::SwapWeapons>) out.u8(opcode::kSwapWeapons);
         else if constexpr (std::is_same_v<T, cmd::MercItem>) out.u8(opcode::kMercItem).i32(message.slot);
         else if constexpr (std::is_same_v<T, cmd::Transmute>) out.u8(opcode::kButton).u16(0x18);
+        else if constexpr (std::is_same_v<T, cmd::CloseStorage>) out.u8(opcode::kButton).u16(message.cube ? 0x17 : 0x12);
         else if constexpr (std::is_same_v<T, cmd::DropGold>) out.u8(opcode::kDropGold).i32(message.amount);
         else if constexpr (std::is_same_v<T, cmd::StashGold>) out.u8(opcode::kButton).u16(message.deposit ? 0x14 : 0x13).i32(message.amount);
         else if constexpr (std::is_same_v<T, cmd::StatPoint>) out.u8(opcode::kStatPoint).i32(message.stat).i32(message.count);
@@ -94,6 +95,7 @@ std::optional<Command> decode(std::span<const std::uint8_t> bytes) {
         case opcode::kButton: {
             const auto button = input.get<std::uint16_t>();
             if (button == 0x18) command = cmd::Transmute{};
+            else if (button == 0x12 || button == 0x17) command = cmd::CloseStorage{ button == 0x17 };
             else if (button == 0x13 || button == 0x14) command = cmd::StashGold{ i32(), button == 0x14 };
             else return std::nullopt;
             break;
