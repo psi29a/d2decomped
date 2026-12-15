@@ -15,15 +15,15 @@ the two context dwords and the registers back after the run. Re-check with
 
 | Address | Name | Reading | d2d |
 |---|---|---|---|
-| `FUN_006c1a50` | `calc_operand_emit` | One stack word, the cursor (RET 4): EAX the cursor is replaced by it, ECX the buffer base, ESI the buffer size, EDX the value and EDI a context. The value's width comes from two unsigned tests, `(EDX + 0x80) <= 0xFF` then `(EDX + 0x8000) <= 0xFFFF`, so a value in 0..0x7F or 0xFFFFFF80..0xFFFFFFFF emits op 4 with the low byte, 0x80..0x7FFF or 0xFFFF8001..0xFFFFFF7F emits op 5 with the low word and the rest emits op 6 with the dword. The cursor's signed offset from ECX, plus 0, 3 or 5 for those three widths, is compared with ESI; a test that passes writes the op byte and the value at the cursor, steps the cursor by 2, 3 or 5, adds 1 to the dword at [EDI+0x144] and returns the new cursor. A test that fails writes a zero byte at ECX and returns 0, leaving the cursor and the counter alone. | not compared with d2d yet |
+| `FUN_006c1a50` | `calc_operand_emit` | One stack word, the cursor (RET 4): EAX the cursor is replaced by it, ECX the buffer base, ESI the buffer size, EDX the value and EDI a context. The value's width comes from two unsigned tests, `(EDX + 0x80) <= 0xFF` then `(EDX + 0x8000) <= 0xFFFF`, so a value in 0..0x7F or 0xFFFFFF80..0xFFFFFFFF emits op 4 with the low byte, 0x80..0x7FFF or 0xFFFF8000..0xFFFFFF7F emits op 5 with the low word and the rest emits op 6 with the dword. The cursor's signed offset from ECX, plus 0, 3 or 5 for those three widths, is compared with ESI; a test that passes writes the op byte and the value at the cursor, steps the cursor by 2, 3 or 5, adds 1 to the dword at [EDI+0x144] and returns the new cursor. A test that fails writes a zero byte at ECX and returns 0, leaving the cursor and the counter alone. | not compared with d2d yet |
 
 ## The width tests and their wrap
 
 The two tests add a constant and compare unsigned, so the high values wrap into
 the low classes: 0xFFFFFFFF adds 0x80 to give 0x7F and takes the 1-byte form,
-and 0xFFFF8001 adds 0x8000 to give 1 and takes the 2-byte form. The value bytes
+and 0xFFFF8000 adds 0x8000 to give 0 and takes the 2-byte form. The value bytes
 written are the low byte, the low word or the whole dword, so those two cases
-write 0xFF and 0x8001. The oracle pins both.
+write 0xFF and 0x8000. The oracle pins both.
 
 ## The room test and the failed emit
 
@@ -44,10 +44,12 @@ base passes and a cursor well past the end does not.
 
 The oracle compares the whole buffer byte for byte, the counter at +0x144 and
 the decoy dword at +0x140, the seven registers, ESP at the `RET 4` and the value
-the call returns, over 32 cases: 15 fixed cases plus 17 random ones with their
-own buffer, cursor, size, value and counter.
+the call returns, over the cases printed by `tools/emu/calc_operand_emit.py --exe /path/to/game.exe --mutation-check`
+(run 2026-12-15: `ok: 32 cases`, 15 fixed cases plus 17 random ones with their own
+buffer, cursor, size, value and counter).
 
-Thirty-four planted model defects, each caught by the fixed cases alone: the
+The `--mutation-check` run (2026-12-15) prints one `caught` line per planted model
+defect, each caught by the fixed cases alone: the
 wrap of the two width tests dropped and each of the two bounds moved by one, the
 three op bytes replaced by a neighbour of another width, the value byte or word
 taken from the high half and the dword written big-endian, the room offset taken
