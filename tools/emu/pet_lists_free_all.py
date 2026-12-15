@@ -327,9 +327,12 @@ def main():
                 rig.line_value = cfg["line_value"]
                 try:
                     verify(machine, rig, cfg)
-                except CaseFailure:
-                    probe += 1
-                    continue
+                except CaseFailure as err:
+                    if probe < len(FIXED):
+                        label = f"fixed {FIXED[probe][0]} (seed {574_613 + probe * 97})"
+                    else:
+                        label = f"seed {seed + 7000 + probe}"
+                    raise SystemExit(f"baseline probe failed ({label}): {err}") from None
                 if probe < len(FIXED):
                     cfg = build(machine, 574_613 + probe * 97, **FIXED[probe][1])
                 else:
