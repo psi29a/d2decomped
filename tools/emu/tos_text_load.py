@@ -5,7 +5,7 @@
 
 # gaps-runs: 00433810
 
-FUN_00433810 (`0x433810..0x433bcb`, 947 bytes, no arguments, `RET`, EAX the
+FUN_00433810 (`0x433810..0x433bcb`, 956 bytes, no arguments, `RET`, EAX the
 answer) loads one per-language text file and lays its lines out over UI text
 boxes. The name is built in three pieces from the statics `tos-unicode_`
 (0x6d48e8) and `.txt` (0x6d48e0) around the folder code that `FUN_00525260`
