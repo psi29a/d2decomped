@@ -89,7 +89,7 @@ class World:
     def build(self, case):
         """Write the chain into the heap and answer the head pointer."""
         self.head = 0
-        for index, record in enumerate(case.records):
+        for _index, record in enumerate(case.records):
             record.addr = self.machine.alloc(RECORD_SIZE)
         for index, record in enumerate(case.records):
             addr = record.addr
