@@ -814,33 +814,40 @@ auto World::tick_level(std::span<const Order> orders, std::uint32_t now_ms, std:
                         }
                         // The talk's start lists the player among the NPC's talkers (FUN_00548b00
                         // case 1 -> FUN_00573020 -> FUN_00572c10): not while it's with another
-                        // NPC (FUN_00554d00) or the NPC is dying (mode 0 / 0xc).
-                        // ponytail: FUN_00535060's busy (an interaction, FUN_0063c1e0 of the
-                        // inventory, player data +0x4c) and Tristram Cain's a1q4 +0x93
-                        // (FUN_00594610) aren't asked: no talker is refused for them.
+                        // NPC (FUN_00554d00), the NPC is dying (mode 0 / 0xc) or the player is busy
+                        // (FUN_00535060: an item in the hand, FUN_0063c1e0 of the inventory), nor
+                        // with Tristram Cain once a talk with him closed (a1q4 +0x93, FUN_00594610).
+                        // ponytail: FUN_00535060's other two (an interaction, FUN_00554100; player
+                        // data +0x4c) aren't kept by d2d's World.
                         const d2d::rules::TalkGate gate{ .interacting = actor->talking[0] >= 0 && actor->talking[0] != actor->interact_npc,
-                                                         .dying = state.mode == "DT" || state.mode == "DD" };
+                                                         .dying = state.mode == "DT" || state.mode == "DD",
+                                                         .busy = actor->held.has_value(),
+                                                         .cain_done = npc.hc_idx == d2d::rules::CainQuest::kCain && cain.tristram_talked };
                         const auto joined = npc_talkers[{ level->id, actor->interact_npc }].add(actor->id, gate);
                         // A hire NPC rolls its list as the player joins its talkers (FUN_00572c10 ->
                         // FUN_00576770: classes 0x96 Kashya, 0xc6 Greiz, 0xfc Asheara, 0x203 Qual-Kehk;
                         // FUN_00576070 once, its +0x21), so a free merc (FUN_00579180) finds it rolled.
                         constexpr std::array kHireNpcs{ d2d::rules::monster_ids::kKashya, 0xc6, d2d::rules::monster_ids::kAsheara, d2d::rules::act5_detail::kQualKehk };
                         if (joined == d2d::rules::Join::added && std::ranges::contains(kHireNpcs, npc.hc_idx)) hire_list(act());
-                        auto lines = quest_talk(npc.hc_idx);
-                        // Its greeting as the menu opens (FUN_004b66b0, kind 0), unless it has news to tell;
-                        // one with a talk record only once a stay in town (its +0x15, Player::greeted), and
-                        // its return line (kind 2) when S->C 0x91 named it (+0x12, Player::returning, taken
-                        // even when it doesn't greet). That one sends C->S 0x4d: its bit off (FUN_005724c0).
-                        const bool gated = has_talk_record(npc.hc_idx);
-                        if (!std::ranges::any_of(lines, &d2d::rules::QuestMsg::greet)) {
-                            const int kind = gated && std::erase(actor->returning, npc.hc_idx) > 0 ? 2 : 0;
-                            if (!(gated && std::ranges::contains(actor->greeted, npc.hc_idx))) {
-                                if (gated) actor->greeted.push_back(npc.hc_idx);
-                                cues.cue_on(unit_key(kSoundOnMonster, -1 - actor->interact_npc), greet_sound(npc, kind), now_ms, actor->player.x, actor->player.y);
-                                if (kind == 2) d2d::rules::NpcReturns::heard(congrats(), npc.hc_idx);
+                        // Refused, the talk doesn't open: FUN_00572c10 sends its quest talk and its
+                        // menu (FUN_00543d10, FUN_0053d670) only for a talker it adds.
+                        if (joined != d2d::rules::Join::refused) {
+                            auto lines = quest_talk(npc.hc_idx);
+                            // Its greeting as the menu opens (FUN_004b66b0, kind 0), unless it has news to tell;
+                            // one with a talk record only once a stay in town (its +0x15, Player::greeted), and
+                            // its return line (kind 2) when S->C 0x91 named it (+0x12, Player::returning, taken
+                            // even when it doesn't greet). That one sends C->S 0x4d: its bit off (FUN_005724c0).
+                            const bool gated = has_talk_record(npc.hc_idx);
+                            if (!std::ranges::any_of(lines, &d2d::rules::QuestMsg::greet)) {
+                                const int kind = gated && std::erase(actor->returning, npc.hc_idx) > 0 ? 2 : 0;
+                                if (!(gated && std::ranges::contains(actor->greeted, npc.hc_idx))) {
+                                    if (gated) actor->greeted.push_back(npc.hc_idx);
+                                    cues.cue_on(unit_key(kSoundOnMonster, -1 - actor->interact_npc), greet_sound(npc, kind), now_ms, actor->player.x, actor->player.y);
+                                    if (kind == 2) d2d::rules::NpcReturns::heard(congrats(), npc.hc_idx);
+                                }
                             }
+                            actor->events.push_back(ev::OpenUI{ ev::OpenUI::talk, actor->interact_npc, std::move(lines) });
                         }
-                        actor->events.push_back(ev::OpenUI{ ev::OpenUI::talk, actor->interact_npc, std::move(lines) });
                     }
                     actor->player.walking = false; actor->interact_npc = -1;
                 } else if (state.hidden || (!busy && !actor->player.walking && from_x == to_x && from_y == to_y)) {
