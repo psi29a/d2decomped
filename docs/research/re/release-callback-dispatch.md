@@ -61,7 +61,7 @@ established here: structs.tsv names no field there and places it in the upper ha
 
 ### `FUN_004692f0` (`release_callback_invoker`) invokes `DAT_007a6b14`
 
-No arguments, read from the disassembly of `0x4692f0..0x46932a`: it reads `DAT_007a6b14`; a null
+No arguments, read from the disassembly of `0x4692f0..0x469329`: it reads `DAT_007a6b14`; a null
 pointer returns at once. A stored pointer goes to `IsBadCodePtr` (the import at `0x6cc34c`); a failed
 check reports through `FUN_00408090` (the line constant `0x35d` in, a site dword out) and
 `FUN_00408a60` (text and site), then exits through `FUN_00681e09(-1)`. A good pointer is tail-jumped
