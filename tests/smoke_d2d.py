@@ -535,7 +535,15 @@ try:
     # level one); clear the ones in play on arrival (the player stands still,
     # so no more rooms populate).
     cmd("debug wp 1")
-    wp = next(r.split("\t") for r in cmd("npcs").splitlines()[:-1] if r.split("\t")[0] == "Waypoint")
+    # The control channel returns the localized object name. The zhTW
+    # installation (language 9) calls the waypoint 小站 in both levels.
+    def waypoint_row(names):
+        rows = [line.split("\t") for line in cmd("npcs").splitlines()[:-1]]
+        matches = [row for row in rows if row[0] in names]
+        assert len(matches) == 1, f"expected one waypoint, found {matches}"
+        return matches[0]
+
+    wp = waypoint_row(("Waypoint", "小站"))
     for _ in range(180):
         cmd(f"cmd waypoint {wp[4]} 3"); frames(5)
         lv = cmd("debug level").split()
@@ -544,7 +552,7 @@ try:
     assert lv[1] == "3", f"waypoint travel didn't reach the Cold Plains: {lv}"
     cmd("debug kill"); frames(2)
     assert not [m for m in cmd("monsters").splitlines()[:-1] if m.split("\t")[6] not in ("DT", "DD")], "debug kill left the Cold Plains' monsters"
-    there = next(r.split("\t") for r in cmd("npcs").splitlines()[:-1] if r.split("\t")[0] == "Waypoint")
+    there = waypoint_row((wp[0],))
     assert abs(float(there[5]) - float(lv[2])) < 3 and abs(float(there[6]) - float(lv[3])) < 3, (there, lv)
     for _ in range(30):
         cmd(f"cmd waypoint {there[4]} 1"); frames(30)
