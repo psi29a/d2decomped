@@ -10,7 +10,7 @@ handed. Re-check with
 
 | Address | Name | Reading | d2d |
 |---|---|---|---|
-| `FUN_0057faf0` | `corpse_take_permitted` | Takes the corpse in EAX and the taker in ESI, the caller's own registers, with the game pointer as its one stack argument. Three guards run first and each one is the internal error path of runtime-support.md: a null taker aborts at line 0x38d, a null corpse at 0x38e and a taker whose first dword is not 0 at 0x38f. Then `FUN_0063d450` of the record at corpse + 0x60 gives an owner id; when the taker's own id at + 0xc equals it the answer is 1 with no further call. Otherwise `FUN_00552f60` (game, type 0, that owner id) names a unit and, when one is found, `FUN_0055b300(unit, taker, 1)` answers with its value; no unit found answers 0. One caller (XrefsTo, measured today): `player_take_corpse` at 0x57fb90 | not compared with d2d yet |
+| `FUN_0057faf0` | `corpse_take_permitted` | Takes the corpse in EAX and the taker in ESI, the caller's own registers, with the game pointer as its one stack argument. Three guards run first and each one is the internal error path of runtime-support.md: a null taker aborts at line 0x38d, a null corpse at 0x38e and a taker whose first dword is not 0 at 0x38f. Then `FUN_0063d450` of the record at corpse + 0x60 gives an owner id; when the taker's own id at + 0xc equals it the answer is 1 with no further call. Otherwise `FUN_00552f60` (game, type 0, that owner id) names a unit and, when one is found, `FUN_0055b300(unit, taker, 1)` answers with its value; no unit found answers 0. One caller (XrefsTo, measured 2026-12-15): `player_take_corpse` at 0x57fb90 | not compared with d2d yet |
 
 ## The three callees
 
@@ -38,7 +38,7 @@ null result dropped, the relation call dropped, its operands swapped, its mask
 Fixed cases cover the owner match, a match and a mismatch with the loot bit set
 and clear, a lookup that finds nothing, a null record, a null game pointer, an
 answer with bits above the mask and a negative one, and each of the three
-guards; 20 more are random.
+guards; 17 more are random at the default --count 32.
 
 Two details the cases pin through the real code: the answer is the relation
 test's value taken as it comes, so bits above the mask survive, and the owner
