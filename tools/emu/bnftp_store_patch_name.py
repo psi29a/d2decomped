@@ -12,9 +12,9 @@ text to store and `EDX` its length, and it leaves with a bare `RET` answering 1.
 It saves `ESI` and `EDI`, takes the critical section at `0x881f64` through the
 import the pointer at `0x6cc218` holds, `EnterCriticalSection`, copies `EDX`
 bytes from `ECX` into the patch name at `0x881d60` with `FUN_0041d2a0`, the
-`storm_mem_copy` wrapper [names.tsv](names.tsv) describes, zeroes the download
+`storm_mem_copy` wrapper [names.tsv](../../docs/research/re/names.tsv) describes, zeroes the download
 percent at `0x881c50` and releases the section through `0x6cc214`,
-`LeaveCriticalSection`. [bnclient.md](../bnclient.md) "BnDownload.cpp: BNFTP and
+`LeaveCriticalSection`. [bnclient.md](../../docs/research/re/bnclient.md) "BnDownload.cpp: BNFTP and
 patching" lists the three globals: `0x881c50` is the percent shown, and the
 section `0x881f64` guards the patch name at `0x881d60`.
 
@@ -401,8 +401,11 @@ def main():
     parser.add_argument("--count", type=int, default=300)
     parser.add_argument("--mutation-check", action="store_true")
     options = parser.parse_args()
-    exe = options.exe or Path(os.environ.get("D2D_GAME_EXE", ""))
-    if not exe or not Path(exe).is_file():
+    exe = options.exe
+    if exe is None:
+        env = os.environ.get("D2_GAME_EXE") or os.environ.get("D2D_GAME_EXE")
+        exe = Path(env) if env else Path(emu.data_path()) / "bin" / "game.exe"
+    if not exe.is_file():
         raise SystemExit("pass --exe /path/to/game.exe (1.14d)")
     digest = hashlib.sha256(Path(exe).read_bytes()).hexdigest()
     if digest != SHA256:
