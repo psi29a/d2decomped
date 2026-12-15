@@ -109,10 +109,13 @@ void test_input_life_pct_abyss_knight(const Level& level, const Crowd& crowd) {
     };
 
     // 12799 fine -> whole 49/100 (49% < 50), whereas rounded-up hit_points is 50 (50% not < 50).
-    assert(run(12799, 25600) == kSkill2);
-    assert(run(12800, 25600) != kSkill2);
+    const int below = run(12799, 25600);
+    const int exact = run(12800, 25600);
     // Sub-point max HP (255 fine -> max_hp = 0) yields 0% (< 50), whereas hit_points / max_hp would give 100%.
-    assert(run(255, 255) == kSkill2);
+    const int subpoint_max = run(255, 255);
+    assert(below == kSkill2);
+    assert(exact != kSkill2);
+    assert(subpoint_max == kSkill2);
 }
 
 void test_self_life_pct_succubus(const Level& level, const Crowd& crowd) {
@@ -151,8 +154,10 @@ void test_self_life_pct_succubus(const Level& level, const Crowd& crowd) {
     };
 
     // 13055 fine -> whole 50/100 (50% <= 50), whereas rounded-up hit_points is 51 (51% not <= 50).
-    assert(run(13055, 25600) == kSkill2);
-    assert(run(13056, 25600) != kSkill2);
+    const int below = run(13055, 25600);
+    const int above = run(13056, 25600);
+    assert(below == kSkill2);
+    assert(above != kSkill2);
 }
 
 }   // namespace
