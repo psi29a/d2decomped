@@ -125,7 +125,8 @@ class Rig:
             return 1
 
         def link(e):
-            self.log.append(("link", _u32(e.arg(0))))
+            pet = _u32(e.arg(0))
+            self.log.append(("link", pet, _u32(e.r32(pet + 0xC8))))
             return 1
 
         def event2(e):
@@ -151,8 +152,8 @@ class Rig:
 def build(machine, seed, **overrides):
     """A pet, a path, a game with its five act pointers and up to three rooms."""
     rng = random.Random(seed)
-    cfg = {"has_path": True, "has_room_in": True, "room_change": True,
-           "tail_act_differs": True, "x": rng.choice((0x14, 0x28, 0x64)),
+    cfg = {"has_path": True, "has_room_in": True, "has_room_before": True,
+           "room_change": True, "tail_act_differs": True, "x": rng.choice((0x14, 0x28, 0x64)),
            "y": rng.choice((0x28, 0x64, 0)), "pet_type": rng.choice((1, 7, 2)),
            "pet_mode": rng.choice((0, 0xC, 1, 5, 0xB)),
            "pet_act_old": rng.choice((0, 1, 2, 3)), "flags_ex_old": rng.choice((0, 0x8000_0000, 0x40))}
@@ -163,25 +164,36 @@ def build(machine, seed, **overrides):
     path = _u32(machine.alloc(0x40)) if cfg["has_path"] else 0
     rooms = [_u32(machine.alloc(0x20)) for _ in range(3)]
     room_in = rooms[1] if cfg["has_room_in"] else 0
-    room_before = rooms[0]
+    room_before = rooms[0] if cfg["has_room_before"] else 0
     room_after = rooms[2] if cfg["tail_act_differs"] else room_before
 
     act_in = rng.choice((0, 1, 2, 3, 4))
     tail_act = rng.choice((0, 4, 2)) if cfg["tail_act_differs"] else act_in
     for i, ptr in enumerate((0x21_0000, 0x22_0000, 0x23_0000, 0x24_0000, 0x25_0000)):
         machine.w32(game + ACT_SLOTS + i * 4, ptr)
-    machine.w32(game + ACT_SLOT_BEFORE, 0x20_0000)
-    machine.w32(pet, _u32(cfg["pet_type"]))
-    machine.w32(pet + 0x10, _u32(cfg["pet_mode"]))
-    machine.w32(pet + 0x2C, path)
-    machine.w32(pet + 0xC8, _u32(cfg["flags_ex_old"]))
+    machine.w32(game + ACT_SLOT_BEFORE, 0x20_0000)     # sentinel, not part of the array
+    pet_view = machine.view("unit", pet)
+    pet_view.type = _u32(cfg["pet_type"])
+    pet_view.mode = _u32(cfg["pet_mode"])
+    pet_view.path = path
+    pet_view.flags_ex = _u32(cfg["flags_ex_old"])
     machine.w32(pet + 0x18, _u32(cfg["pet_act_old"]))
 
-    levels = {room_before: 0x101, room_in: 0x202, room_after: 0x303}
+    levels = {}
+    if room_before:
+        levels[room_before] = 0x101
+    if room_in:
+        levels[room_in] = 0x202
+    if room_after:
+        levels[room_after] = 0x303
     acts = {0x101: 1, 0x202: act_in, 0x303: tail_act}
     if not cfg["room_change"]:
         room_in = room_before
-        levels = {room_before: 0x101, room_after: 0x303}
+        levels = {}
+        if room_before:
+            levels[room_before] = 0x101
+        if room_after:
+            levels[room_after] = 0x303
         acts = {0x101: 1, 0x303: tail_act}
 
     return dict(cfg, pet=pet, game=game, path=path, room_in=room_in,
@@ -256,10 +268,18 @@ def expected(cfg, claim):
         log.append(("level", room_after))
         log.append(("act", level_after))
 
-    links = 1 if claim == "link_first_dropped" else 2
-    if claim == "link_second_dropped":
-        links = 1
-    log.extend([("link", pet)] * links)
+    flags_old = _u32(cfg["flags_ex_old"])
+    flags = flags_old
+    if claim == "flag_bit_wrong":
+        flags |= 0x8000
+    elif claim != "flag_bit_dropped":
+        flags |= PET_FLAG_BIT
+    link_events = [("link", pet, flags_old), ("link", pet, flags)]
+    if claim == "link_first_dropped":
+        link_events = link_events[1:]
+    elif claim == "link_second_dropped":
+        link_events = link_events[:1]
+    log.extend(link_events)
     if claim != "event2_dropped":
         swapped = claim == "event2_args_swapped"
         log.append(("event2", pet if swapped else game, game if swapped else pet))
@@ -280,13 +300,6 @@ def expected(cfg, claim):
         act_ptr = _u32(cfg["slot_before"])           # bug: the array is read one word early
     else:
         act_ptr = _u32(cfg["slots"][act_after % 5])
-    flags = _u32(cfg["flags_ex_old"])
-    if claim == "flag_bit_dropped":
-        pass                                        # bug: the flag is not set
-    elif claim == "flag_bit_wrong":
-        flags |= 0x8000                             # bug: the wrong bit
-    else:
-        flags |= PET_FLAG_BIT
     return log, act_byte, act_ptr, flags
 
 
@@ -298,7 +311,7 @@ def verify(machine, rig, cfg, claim=None):
 
     machine.w32(_u32(cfg["pet"]) + 0x18, _u32(cfg["pet_act_old"]))
     machine.w32(_u32(cfg["pet"]) + 0x1C, 0)
-    machine.w32(_u32(cfg["pet"]) + 0xC8, _u32(cfg["flags_ex_old"]))
+    machine.view("unit", _u32(cfg["pet"])).flags_ex = _u32(cfg["flags_ex_old"])
     machine.call(FUNC, _u32(cfg["game"]), _u32(cfg["x"]), _u32(cfg["y"]),
                  ecx=_u32(cfg["pet"]), regs={"eax": _u32(cfg["room_in"])},
                  limit=CALL_LIMIT)
@@ -310,10 +323,11 @@ def verify(machine, rig, cfg, claim=None):
             raise CaseFailure(f"{label}: got {got} want {want}")
 
     pet = _u32(cfg["pet"])
+    pet_view = machine.view("unit", pet)
     require("call log", rig.log, want_log)
-    require("act byte", machine.read(pet + 0x18, 1)[0], want_act)
+    require("act byte", machine.read(pet + 0x18, 1)[0], want_act & 0xFF)
     require("act pointer", machine.r32(pet + 0x1C), want_ptr)
-    require("flags_ex", machine.r32(pet + 0xC8), want_flags)
+    require("flags_ex", pet_view.flags_ex, want_flags)
 
 
 def run_case(machine, rig, cfg, claim=None):
@@ -329,8 +343,8 @@ FIXED = (
     ("same_room_equal_act", {"has_path": True, "room_change": False, "tail_act_differs": False,
                              "pet_type": 1, "pet_mode": 0xC}),
     ("null_room", {"has_room_in": False, "pet_act_old": 1, "pet_type": 7, "pet_mode": 1}),
-    ("null_room_no_pet_room", {"has_room_in": False, "room_change": False,
-                               "pet_type": 1, "pet_mode": 0}),
+    ("null_room_no_pet_room", {"has_room_in": False, "has_room_before": False,
+                               "room_change": False, "pet_type": 1, "pet_mode": 0}),
     ("null_path", {"has_path": False, "pet_type": 7, "pet_mode": 3}),
     ("equal_act_room_change", {"tail_act_differs": True}),
     ("class_block_mode_zero", {"pet_type": 1, "pet_mode": 0}),
@@ -373,7 +387,13 @@ def main():
         made += 1
     seed = args.seed
     while made < args.count:
-        cfg = build(machine, seed + made)
+        choice = random.Random(seed + made)
+        cfg = build(machine, seed + made,
+                    has_path=choice.random() < 0.75,
+                    has_room_in=choice.random() < 0.75,
+                    has_room_before=choice.random() < 0.85,
+                    room_change=choice.random() < 0.5,
+                    tail_act_differs=choice.random() < 0.5)
         try:
             verify(machine, rig, cfg)
         except CaseFailure as err:
@@ -402,7 +422,13 @@ def main():
                 if probe < len(fixed):
                     cfg = dict(fixed[probe][1])
                 else:
-                    cfg = build(machine, args.seed + 9000 + probe)
+                    choice = random.Random(args.seed + 9000 + probe)
+                    cfg = build(machine, args.seed + 9000 + probe,
+                                has_path=choice.random() < 0.75,
+                                has_room_in=choice.random() < 0.75,
+                                has_room_before=choice.random() < 0.85,
+                                room_change=choice.random() < 0.5,
+                                tail_act_differs=choice.random() < 0.5)
                 try:
                     verify(machine, rig, cfg, claim=claim)
                 except CaseFailure:
