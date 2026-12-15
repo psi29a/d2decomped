@@ -135,7 +135,7 @@ buffer as a cel descriptor with the frame word at +0, the handle at +0x34 and
 activates the renderer, runs one callback over the control list, and with a
 window procedure installed stops there; otherwise it asks for the buffer size,
 begins the frame, clears, draws the `DAT_007d55b0` handle twelve times (the
-descriptor's +0 counting 1 to 12) at four columns of 0x100 in two rows of
+descriptor's +0 counting 0 to 11) at four columns of 0x100 in two rows of
 0x100 and then one row at the buffer height less 1, runs the controls' +0x1c
 callback twice (the ones without bit 3 of +8, then the ones with it), calls
 `FUN_004f9870`, fades the whole buffer when `DAT_007d55e8` is set, draws the
