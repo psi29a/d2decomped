@@ -61,7 +61,7 @@ ItemCltEffect values are 10 and 96, and the only clteventfunc in States.txt is c
   table at `0x744304` and the Skills rows, and compares the call log and the
   answer with a model written from the disassembly; each planted defect diverges
   on one fixed case (27 of them on 2026-12-15).
-  Run: `cd tools/emu && .venv/bin/python skill_charge_missile_pick.py --exe ../../../deps/bin/game.exe --mutation-check`
+  Run: `cd tools/emu && .venv/bin/python skill_charge_missile_pick.py --mutation-check`
 - **"State 12".** Several entries test or set state 12 (`inferno` in
   States.txt) with `FUN_00639df0` / `d2d_unit_set_state_checked`.
 
