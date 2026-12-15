@@ -828,6 +828,9 @@ struct Fight {
     // The acting player's share of a kill: its level penalty (kill_exp),
     // item_addexperience, the experience (levels gained, their sound).
     void gain_exp(std::int64_t share, const Monster& monster, std::uint32_t now_ms);
+    // After rules::gain_exp raised the acting player's level from `before`'s: the panel at the
+    // new level, the maxima raised by what it adds to the gear's share, and the refill to them.
+    void levelled_up(const d2d::d2s::Stats& before);
     struct Kill { int type; float x, y; int level; int super = -1; int id = -1; int killer = 0; };   // super: its SuperUniques row; id: its unit id; killer: the player's (Hero::id), 0 a monster's
     std::vector<Kill> kills;                       // since the World last looked (its quests' death hooks)
     std::vector<int> cloaks;                       // Cloak of Shadows' state (153) put on a player or a Shadow since then: its auralen
