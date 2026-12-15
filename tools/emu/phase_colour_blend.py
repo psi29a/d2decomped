@@ -20,7 +20,7 @@ a rate at +4, and this function reads a time-like dword at +0 plus three bytes
 at +8..+0xa). Table selection from the disassembly at 0x61bce5..0x61bd2d:
 
     stack arg == 3          -> 0x744438 (first)
-    else env +0xc != 0      -> 0x744480 (third)
+    else env +0x30 != 0      -> 0x744480 (third)
     else                     -> 0x7443f0 (second)
 
 The body, seen in the disassembly of 0x61bce0..0x61bde4 (Disasm on
@@ -181,11 +181,11 @@ def plan(case, read_entry, mutation=None):
 def fixed_cases():
     """Specs; each also drives at least one mutant to disagree."""
     return [
-        # the plain second-table path: arg != 3 and env +0xc == 0.
+        # the plain second-table path: arg != 3 and env +0x30 == 0.
         {"n": 2, "scale": 128, "base": 45000, "flag": 0, "arg": 7},
         # stack arg 3 selects the first table instead.
         {"n": 4, "scale": 128, "base": 45000, "flag": 1, "arg": 3},
-        # a nonzero env +0xc selects the third table (the arg is ignored).
+        # a nonzero env +0x30 selects the third table (the arg is ignored).
         {"n": 1, "scale": -96, "base": -20000, "flag": 0x5A1, "arg": 9},
         # n = 5 wraps j to entry 0 of the same table.
         {"n": 5, "scale": 64, "base": 30000, "flag": 0, "arg": 2},
