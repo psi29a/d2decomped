@@ -52,6 +52,6 @@ inputs; `party_word_not_masked` and `party_test_inverted` bend the party test an
 `flag_read_before_the_walk` and `answer_is_the_flag_byte` bend what comes back.
 
 Fixed cases cover a direct hit, no party word, a party walk that finds nothing,
-one that sets the flag, a flag already set on entry, a party word whose high half
-is set with the low word 0x1, a walk that leaves the byte at 2, and a case where
+one that sets the flag, a flag already set on entry, a party word 0x1ffff whose high half is set and whose low word is 0xffff, which
+takes the no-party return, a walk that leaves the byte at 2, and a case where
 the unit already holds the item and has a party word.
