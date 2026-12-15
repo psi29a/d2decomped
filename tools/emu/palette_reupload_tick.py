@@ -102,25 +102,27 @@ def model(case, claim=None):
     globals_after = {REQUEST: case.request, ACTIVE: case.active,
                      LAST: case.last, COUNT: case.count}
     calls = []
+    reads = 0
     if not case.request:
         if claim == "request_test_dropped":
             pass                            # the request is ignored, the body goes on
         else:
-            return globals_after, calls, 0
+            return globals_after, calls, 0, reads
     if not case.active or (claim == "active_test_inverted" and case.active):
         if claim != "request_not_cleared":
             globals_after[REQUEST] = 0
         calls.append(UPLOAD_SLOT)
-        return globals_after, calls, UPLOAD_ANSWER
+        return globals_after, calls, UPLOAD_ANSWER, reads
 
     first = case.ticks[0] if case.ticks else 0
     second = case.ticks[1] if len(case.ticks) > 1 else first
     elapsed = (first - case.last) & 0xFFFFFFFF
     wait = STEP + 1 if claim == "threshold_low_by_one" else STEP
+    reads = 1
     if elapsed <= wait:
         if claim == "too_soon_answer_wrong":
-            return globals_after, calls, 0
-        return globals_after, calls, elapsed
+            return globals_after, calls, 0, reads
+        return globals_after, calls, elapsed, reads
 
     if claim != "last_tick_not_stored":
         globals_after[LAST] = first if claim == "second_tick_not_read" else second
@@ -146,7 +148,8 @@ def model(case, claim=None):
     if claim != "upload_dropped":
         calls.append(0 if claim == "upload_slot_wrong" else UPLOAD_SLOT)
     answer = 0 if claim == "upload_dropped" else UPLOAD_ANSWER
-    return globals_after, calls, answer
+    reads = 1 if claim == "second_tick_not_read" else 2
+    return globals_after, calls, answer, reads
 
 
 CLAIMS = (
@@ -207,7 +210,7 @@ def verify(machine, world, case, claim=None):
     """One real call against the model, or against a bent model when a claim is given."""
     world.reset(case)
     sp = entry_stack()
-    globals_after, calls, want_answer = model(case, claim)
+    globals_after, calls, want_answer, want_reads = model(case, claim)
     answer = machine.call(ADDR, limit=CALL_LIMIT, regs={"esi": ESI_IN, "ebp": EBP_IN})
     diffs = []
     for address, want in globals_after.items():
@@ -216,6 +219,8 @@ def verify(machine, world, case, claim=None):
             diffs.append(f"[{address:#x}] left at {left:#x}, the model wants {want:#x}")
     if world.calls != calls:
         diffs.append(f"the uploads were {world.calls}, the model wants {calls}")
+    if world.read != want_reads:
+        diffs.append(f"the tick reads were {world.read}, the model wants {want_reads}")
     if answer != want_answer:
         diffs.append(f"EAX left at {answer:#x}, the model wants {want_answer:#x}")
     left = machine.mu.reg_read(UC_X86_REG_ESP)
