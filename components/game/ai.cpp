@@ -1335,9 +1335,7 @@ bool teleport_mod(const GameData& game_data, const Level& level, Monster& monste
     if ((monster.boss != d2d::rules::Boss::unique && monster.boss != d2d::rules::Boss::superunique) || !std::ranges::contains(monster.mods, d2d::rules::umod::teleport)
         || monster.seed.next() % 100 >= 40) return false;
     const auto& type_info = game_data.monsters.types[std::size_t(monster.type)];
-    const int cur_hp = monster.life_fine() >> 8;
-    const int max_hp = monster.max_life_fine() >> 8;
-    const bool low = max_hp <= 0 || std::int64_t(cur_hp) * 100 < std::int64_t(max_hp) * 30;
+    const bool low = monster.life_pct() < 30;
     const auto base_is = [&](std::size_t bin_id) {
         return bin_id < game_data.mon_bin.size() && type_info.base >= 0 && type_info.base == int(game_data.mon_bin[bin_id]);
     };
@@ -1651,7 +1649,7 @@ bool think(const GameData& game_data, const Level& level, Monster& monster, std:
     input.self_x = x; input.self_y = y;
     input.in_melee = targeted && in_melee(game_data, level, monster, *target);
     input.got_hit = monster.got_hit();
-    input.life_pct = int(std::int64_t(monster.hit_points) * 100 / std::max(monster.stats.hit_points, 1));   // FUN_00621f20
+    input.life_pct = monster.life_pct();   // FUN_00621f20
     for (std::size_t skill = 0; skill < 3; ++skill) input.skill[skill] = !type_info.skill[skill].empty();
     bool rally = false;
     input.command = &monster.ai_command; input.rally = &rally;
@@ -1752,7 +1750,7 @@ bool think(const GameData& game_data, const Level& level, Monster& monster, std:
         input.lines_clear = d2d::rules::pet_line_clear(x, y, type_info.size, target_x, target_y, wall805);
         if (const auto* own = game_data.skills.get(skill_id(game_data, type_info.skill[0]))) input.skill1_range = own->par[0];
         input.self_dead = monster.mode == "DT" || monster.mode == "DD";
-        input.self_life_pct = int(std::int64_t(monster.hit_points) * 100 / std::max(monster.stats.hit_points, 1));
+        input.self_life_pct = monster.life_pct();
         input.target_life_pct = target->life_pct;
         input.target_max_life = target->max_life; input.target_max_mana = target->max_mana;
         input.target_cursed = std::ranges::any_of(target->states, [&](std::string_view state) {
@@ -3274,10 +3272,7 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
                             if (valid_pair) {
                                 if (monster.bound >= 0 && std::size_t(monster.bound) < pack.size()) pack[std::size_t(monster.bound)].bound = -1;
                                 monster.bound = -1; monster.riding = false;
-                                const int cur_hp = monster.life_fine() >> 8;
-                                const int max_hp = monster.max_life_fine() >> 8;
-                                const int life_pct = max_hp > 0 ? int(std::int64_t(cur_hp) * 100 / max_hp) : 0;
-                                if (life_pct < 10) {
+                                if (monster.life_pct() < 10) {
                                     monster.hit_points = 0; monster.life_frac = 0;   // no loot, no experience
                                     set_mode(game_data, monster, "DT", now_ms);
                                 } else ai_toggle(game_data, monster, 0);

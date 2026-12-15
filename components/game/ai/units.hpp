@@ -495,6 +495,11 @@ struct Monster {
         life_frac = int(std::int64_t(hit_points) * 256 - life);
     }
     [[nodiscard]] int max_life_fine() const { return int(std::int64_t(stats.hit_points) * 256 - max_life_frac); }
+    // FUN_00621f20: whole-point life percentage ((stat 6 >> 8) * 100 / (max_life >> 8)), 0 when max whole HP <= 0.
+    [[nodiscard]] int life_pct() const {
+        const int max_hp = max_life_fine() >> 8;
+        return max_hp > 0 ? int(std::int64_t(life_fine() >> 8) * 100 / max_hp) : 0;
+    }
     [[nodiscard]] bool alive() const { return hit_points > 0 && !gone; }
     // A corpse the corpse searches take (FUN_0063a770, 0x63a770: no `udead`
     // state on it): dead, in DD, not used (raised, eaten, exploded: corpse_used

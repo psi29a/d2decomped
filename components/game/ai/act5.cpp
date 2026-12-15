@@ -16,7 +16,6 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
-#include <cstdint>
 #include <cstdlib>
 #include <span>
 
@@ -54,8 +53,7 @@ struct Act5Ai : ThinkCtx {
             const auto& other = pack[std::size_t(found)];
             ++input.young;
             const int off_x = subtile(other.unit.x) - x, off_y = subtile(other.unit.y) - y, squared = off_x * off_x + off_y * off_y;
-            const int max_hp = other.max_life_fine() >> 8;
-            const int life = max_hp > 0 ? int(std::int64_t(other.life_fine() >> 8) * 100 / max_hp) : 0;
+            const int life = other.life_pct();
             if (kin < 0 && squared <= hurt_reach && life < 50) kin = found;
             if (aid < 0 && squared <= free_reach && (other.boss == d2d::rules::Boss::none || other.boss == d2d::rules::Boss::minion)) aid = found;
         }
