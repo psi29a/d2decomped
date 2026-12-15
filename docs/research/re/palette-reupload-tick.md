@@ -35,12 +35,12 @@ registers.
 
 Fixed cases cover a clear request, a request with the active flag clear, the 2000 ms
 edge and one past it, counts of 5, 2, 1 and 0, a negative count, a wrapping tick and
-a case where the two tick reads differ. Fifteen planted defects — the request test
-dropped, either flag not cleared, the active test inverted, the timing threshold off
-by one, the stamp not stored or taken from the first read, the count not decremented,
-incremented or written at another word, the active flag cleared on each path or only
-once the count runs out, the upload dropped or given another word, and the
-too-soon path answering 0 — are each caught.
+a case where the two tick reads differ. The `--mutation-check` run (`tools/emu/palette_reupload_tick.py --mutation-check`, 2026-12-15)
+prints one `caught` line per planted defect — the request test dropped, either flag not
+cleared, the active test inverted, the timing threshold off by one, the stamp not stored or
+taken from the first read, the count not decremented, incremented or written at another word,
+the active flag cleared on each path or only once the count runs out, the upload dropped or
+given another word, and the too-soon path answering 0.
 
 | address | name | notes |
 | --- | --- | --- |
