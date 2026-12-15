@@ -17,7 +17,7 @@ and places through `FUN_005b2a00`. The order:
     005b3588  CALL 0x0061db70            ; level record (hooked, a fake Levels row)
     005b358f  MOV AL,[EBX + 0x33]        ; N; zero takes the first assert (id 0x4f0)
     005b35c3  CALL 0x0045c3e0            ; seed_rand_below([room+0x6c], N): start index in [0, N)
-              at each attempt ESI walks (start + attempts) mod N; word = MOVSX [EBX + 0x36 + ESI*2]
+              at each attempt ESI walks (start + attempts + 1) mod N; word = MOVSX [EBX + 0x36 + ESI*2]
               ECX = word out of [0, [+0xa80]) ? null : [[+0xa78] + word * 0x1a8]
     005b3616  TEST byte ptr [ECX + 0xc], DAT_6ce268   ; bit set selects; else attempts < N retries
     005b3638  the scan ran out -> the second assert (id 0x507); both asserts report through
@@ -120,12 +120,13 @@ def expected(case, unit, room, mutation=None):
     count, entries, modes, object_count, state, a, b, r = case
     mask = MASK_ADDR_VALUE["mask"]
     residue = pattern(WINDOW, 3)[RESIDUE_AT:RESIDUE_AT + 2]
-    base = {"block": None, "answer": None, "registers": {}, "state": state}
+    base = {"block": None, "answer": None, "registers": {}, "state": state, "exit": None}
     if count == 0:
         wanted = ASSERT_EMPTY
         if mutation == "empty_id_is_exhausted":
             wanted = ASSERT_EXHAUSTED
-        return dict(base, kind="fatal", asserts=(wanted,), reports=((FILE_STRING, 0),))
+        return dict(base, kind="fatal", asserts=(wanted,), reports=((FILE_STRING, 0),),
+                    exit=0xFFFFFFFF)
     start, advanced = draw_seed(state, count)
     if mutation == "seed_state_untouched":
         advanced = state
@@ -154,7 +155,8 @@ def expected(case, unit, room, mutation=None):
             wanted = ASSERT_EXHAUSTED
             if mutation == "exhausted_id_is_empty":
                 wanted = ASSERT_EMPTY
-            return dict(base, kind="fatal", asserts=(wanted,), reports=((FILE_STRING, 0),), state=advanced)
+            return dict(base, kind="fatal", asserts=(wanted,), reports=((FILE_STRING, 0),),
+                        state=advanced, exit=0xFFFFFFFF)
 
 
 MASK_ADDR_VALUE = {"mask": 1}               # overwritten per rig run from the machine
@@ -221,6 +223,7 @@ class Rig:
         MASK_ADDR_VALUE["mask"] = machine.mu.mem_read(MASK_ADDR, 1)[0]
         self.case = None
         self.asserts, self.reports, self.blocks, self.stopped = [], [], [], False
+        self.exit_args = []
         machine.hook(ROOM_LEVEL_ID, self.on_level_id, 1)
         machine.hook(LEVEL_RECORD, lambda current: self.rec, 1)
         machine.hook(PLACE, self.on_place, 0)
@@ -255,6 +258,7 @@ class Rig:
 
     def on_exit(self, current):
         """FUN_00681e09(-1): the run stops here."""
+        self.exit_args.append(current.arg(0) & MASK)
         self.stopped = True
         self.machine.mu.emu_stop()
         return 0
@@ -265,6 +269,7 @@ class Rig:
         self.case = case
         count, entries, modes, object_count, state, a, b, r = case
         self.asserts, self.reports, self.blocks, self.stopped = [], [], [], False
+        self.exit_args = []
         fill = pattern(WINDOW, 3)
         mu.mem_write(ENTRY_ESP - WINDOW, fill)
         mu.mem_write(self.room + 0x6C, struct.pack("<II", *state))
@@ -282,6 +287,7 @@ class Rig:
                   "asserts": tuple(self.asserts), "reports": tuple(self.reports),
                   "block": self.blocks[0] if self.blocks else None,
                   "answer": answer & MASK if not self.stopped else None,
+                  "exit": self.exit_args[0] if self.exit_args else None,
                   "state": struct.unpack("<II", mu.mem_read(self.room + 0x6C, 8)),
                   "registers": {"eax": answer & MASK, "edx": mu.reg_read(UC_X86_REG_EDX) & MASK,
                                 "ecx": mu.reg_read(UC_X86_REG_ECX) & MASK,
@@ -294,10 +300,12 @@ def describe(key, got, want):
     if key in ("block", "state", "asserts", "reports"):
         left = got if isinstance(got, tuple) or isinstance(got, bytes) else repr(got).encode()
         right = want if isinstance(want, tuple) or isinstance(want, bytes) else repr(want).encode()
+        def item(value):
+            return f"0x{value:02x}" if isinstance(value, int) else repr(value)
         for position in range(min(len(left), len(right))):
             if left[position] != right[position]:
-                return (f"first difference at +{position}: got=0x{left[position]:02x} "
-                        f"want=0x{right[position]:02x} (length {len(left)}/{len(right)})")
+                return (f"first difference at +{position}: got={item(left[position])} "
+                        f"want={item(right[position])} (length {len(left)}/{len(right)})")
         return f"prefix equal, length got={len(left)} want={len(right)}"
     if isinstance(got, int) and isinstance(want, int):
         return f"got=0x{got:08x} want=0x{want:08x}"
