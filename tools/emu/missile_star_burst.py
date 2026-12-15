@@ -45,8 +45,8 @@ Each case checks the ordered missile trace and how the run ended against a
 Python model. The fixed cases cover a count of 0 (eight missiles, the ninth
 of each arm), 1 (the single first missile), the small counts that stop the
 pairs part way through an arm, the counts that fill four arms, 40 (the last
-count the guard lets through) and 41 with a negative one, which takes the
-internal-error path. Seventeen planted bugs are checked: the guard dropped
+count the guard lets through), 41 (the internal-error exit) and a negative
+count of -8 (a normal return with eight missiles). Seventeen planted bugs are checked: the guard dropped
 and its threshold one higher, the first missile dropped, its two words
 swapped, the ninth missile moved ahead of the pairs, six arms, three
 quadrants, a pair costing 1, the ninth costing nothing, the swapped form
@@ -167,6 +167,9 @@ class Rig:
                               limit=CALL_LIMIT)
         except Fatal:
             self.ended = "exit"
+        else:
+            if self.machine.mu.reg_read(emu.UC_X86_REG_EIP) != emu.RET_MAGIC:
+                raise SystemExit(f"FUN_{FUNC:08x} did not return within the budget")
         return list(self.trace), self.ended
 
 
