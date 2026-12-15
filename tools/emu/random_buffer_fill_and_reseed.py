@@ -9,8 +9,8 @@ Run: cd tools/emu && .venv/bin/python random_buffer_fill_and_reseed.py --exe /pa
 
 `FUN_00522bc0` (86 bytes, 0x522bc0..0x522c16) takes a buffer in `ECX` and a count
 in `EDX`. It seeds the CRT with 5387, fills the buffer with `rand()` bytes until
-`count - 1` of them are stored, writes a 0 at `buffer + count - 1` and then seeds
-the CRT again with `time(NULL)`. A `rand()` whose low byte is 0 is dropped without
+`count - 1` of them are stored, then calls `time(NULL)` and reseeds the CRT, and
+only after that writes a 0 at `buffer + count - 1`. A `rand()` whose low byte is 0 is dropped without
 advancing the cursor, so the loop keeps calling until the cursor reaches
 `count - 1`. `EAX` comes back holding the count.
 
