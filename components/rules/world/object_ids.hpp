@@ -77,6 +77,7 @@ inline constexpr int kEvilUrn = 68;         // FUN_00586520: object 466
 
 // objects.txt rows (Id).
 namespace object_ids {
+inline constexpr int kTyraelDoor = 153;        // InitFn 38, FUN_0059dad0
 inline constexpr int kExplodingBarrel = 11;   // Barrel (BarrelExploding)
 inline constexpr int kStoneAlpha = 17;        // the Cairn stone the portal opens by
 inline constexpr int kGibbet = 26;

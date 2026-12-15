@@ -61,9 +61,6 @@ auto World::act2_enter(const Level& from, const Level& into) -> void {
         arcane.enter(quests(), from.id, into.id, actor->id);
         summoner.enter(from.id, into.id, actor->id);
         tombs.enter(quests(), from.id, into.id, actor->id);
-        if (into.id == tombs.true_tomb)   // the orifice's InitFn 21 (FUN_0059db50): the level's rooms all come up
-            for (std::size_t index = 0; index < into.npcs.size(); ++index)
-                if (into.npcs[index].operate_fn == d2d::rules::operate_fn::kOrifice && tombs.orifice_seen()) operated.try_emplace({ &into, int(index) }, now);
         if (tainted.enter(from.id, into.id, actor->id))   // FUN_0059edc0: FUN_004bc500(quest seed, 15, 17)
             tainted.dark_in = d2d::rules::store_range(fight.spawning.quests, d2d::rules::TaintedSunQuest::kDarkLow, d2d::rules::TaintedSunQuest::kDarkHigh);
         if (into.id == d2d::rules::TaintedSunQuest::kTemple)   // the altar's InitFn 20 (FUN_0059a3f0): the level's rooms all come up
@@ -131,7 +128,30 @@ auto World::act2_quest_step() -> void {
 // 0: npc_collapse, DT then DD), for good; every player (FUN_0059c750 -> FUN_005537d0) with the quest's
 // bit 13 gets unit event 0x36, act2_complete_tombs (LAB_0059c710).
 auto World::tyrael_frame() -> void {
-        if (level->id != d2d::rules::SevenTombsQuest::kLair || !tombs.tyrael_portal || tombs.tyrael_gone) return;
+        // InitFn 21 (0x59db50) runs when the orifice's room comes up,
+        // which can be long after entering the true tomb on a saved game.
+        if (level->id == tombs.true_tomb && tombs.later && tombs.staff_placed && !tombs.timer_started) {
+            const auto orifice = std::ranges::find(level->npcs, d2d::rules::operate_fn::kOrifice, &Npc::operate_fn);
+            if (orifice != level->npcs.end() && tombs.orifice_seen())
+                operated.try_emplace({ level, int(orifice - level->npcs.begin()) }, now);
+        }
+        if (level->id != d2d::rules::SevenTombsQuest::kLair) return;
+        // InitFn 38 (FUN_0059dad0): a door first seen after the kill is
+        // already ON. An existing door finishes OP on its event-1 frame.
+        if (tombs.duriel_dead || !tombs.open) {
+            for (std::size_t i = 0; i < level->npcs.size(); ++i) {
+                const auto& door = level->npcs[i];
+                if (door.object_id != d2d::rules::object_ids::kTyraelDoor) continue;
+                const auto state = doors.find({ level, int(i) });
+                if (state == doors.end()) set_door_mode(int(i), 2, now);
+                else if (state->second.mode == 1) {
+                    const auto due = state->second.when + std::uint32_t(door.op_frames) * kTickMs;
+                    if (now >= due) set_door_mode(int(i), 2, due);
+                }
+                break;
+            }
+        }
+        if (!tombs.tyrael_portal || tombs.tyrael_gone) return;
         for (std::size_t i = 0; i < level->npcs.size() && i < npc_states.size(); ++i) {
             const auto& npc = level->npcs[i];
             if (npc.hc_idx != d2d::rules::SevenTombsQuest::kTyrael) continue;
@@ -172,6 +192,11 @@ auto World::act2_kill(const Fight::Kill& kill, std::uint32_t now_ms) -> void {
         if (kill.type == d2d::rules::monster_ids::kRadament) radament_died(kill, now_ms);
         if (kill.type == d2d::rules::SevenTombsQuest::kDuriel) {     // FUN_0059d050: each player in the Lair (FUN_0059cfb0)
             each_player([&](Player&) { tombs.duriel_died(quests(), level->id == d2d::rules::SevenTombsQuest::kLair); });
+            // FUN_0059d050 at 0x59d15c: the registered prison door starts opening now.
+            if (level->id == d2d::rules::SevenTombsQuest::kLair) {
+                const auto door = std::ranges::find(level->npcs, d2d::rules::object_ids::kTyraelDoor, &Npc::object_id);
+                if (door != level->npcs.end()) set_door_mode(int(door - level->npcs.begin()), 1, now_ms);
+            }
             d2d::log::info("The Seven Tombs: Duriel is dead");
         }
         // The Summoner (FUN_0059c150): each player by him (his room or one next to it) takes part
