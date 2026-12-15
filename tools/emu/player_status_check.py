@@ -344,7 +344,7 @@ def main():
                   "level_byte_dropped", "level_cuts_moved", "fit_answers_one")
         for claim in claims:
             caught = False
-            for index, (name, overrides) in enumerate(FIXED):
+            for index, (_label, overrides) in enumerate(FIXED):
                 cfg = build(machine, args.seed + 900000 + index, rig.table, **overrides)
                 try:
                     verify(rig, cfg, machine, claim=claim)
