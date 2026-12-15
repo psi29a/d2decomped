@@ -8,7 +8,7 @@ holds the row count that `shrines_count` (`FUN_00641500`) returns
 (unnamed-frontier.md). The body answers `base + index * 0xb8` once the index is
 below the count and not negative, so a row is 184 bytes.
 
-## The disassembly (0x6414b0..0x6414f5)
+## The disassembly (0x6414b0..0x6414f7)
 
 | Address  | Instruction                       | Role                                                     |
 |----------|-----------------------------------|----------------------------------------------------------|
