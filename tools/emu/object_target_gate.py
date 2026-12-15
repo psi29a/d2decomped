@@ -121,7 +121,7 @@ def model(case, claim=None):
     """The recorded calls and the answer, from the case alone."""
     calls = []
     answer = 0
-    if case.target and selectable(case, claim):
+    if claim == "null_target_not_abandoned" or (case.target and selectable(case, claim)):
         if claim != "position_test_dropped":
             calls.append(("POSITION", case.player, case.action, case.target))
         said = (not case.in_position) if claim == "in_position_answer_inverted" else case.in_position
