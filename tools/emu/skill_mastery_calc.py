@@ -7,8 +7,9 @@ Run: cd tools/emu && .venv/bin/python skill_mastery_calc.py --exe /path/to/game.
 
 # gaps-runs: FUN_00647e00
 
-FUN_00647e00 (0x647e00..0x647ed5, cdecl, RET 0x10; four stack words at
-[EBP+8], [EBP+0xc], [EBP+0x10] and [EBP+0x14]) picks the passive calc for a
+FUN_00647e00 (0x647e00..0x647ed5) takes four stack words at [EBP+8],
+[EBP+0xc], [EBP+0x10] and [EBP+0x14] and pops them itself (callee-cleanup,
+RET 0x10). It picks the passive calc for a
 skill's mastery stat. Its caller FUN_00646460 calls it three times per cast, so
 the doc entry in skills.md frames it as the math / madm / macr passive (the
 to-hit / damage / crit mastery stat, melee codes 0x156..0x158 and throw
@@ -37,15 +38,16 @@ Ghidra decompile on 2026-12-14):
               while word != EDI and word != EBX: EAX++, ECX += 2, while EAX < 5
     00647ea3  a match found in the five -> if index < 5 ...
     00647eb1  skill_calc_at(param_1, [row + 0xa4 + idx*4], param_2, param_3)
-              ( cdecl, RET 0x10); its result is returned.
+              (callee-cleanup, RET 0x10); its result is returned.
     otherwise the scan runs out -> return 0.
 
 The oracle builds a synthetic table at the pointer in 0x744304 (+0xb98 the row
 block base, +0xba0 the count), fills the selected row's five +0x98 words and its
 +0xa4 dword block, runs game.exe's own code and hooks skill_calc_at (0x646ca0) as
 a recorder that returns a sentinel. The observables are the value FUN_00647e00
-returns (the sentinel when it reached skill_calc_at, else 0) and the calc offset
-it handed to skill_calc_at (+0xa4 + idx*4), which pins the matched tag index. A
+returns (the sentinel when it reached skill_calc_at, else 0) and the full
+skill_calc_at call (unit, calc offset +0xa4 + idx*4, skill index, level), which
+pins the matched tag index and the arguments handed over. A
 mutant plants one wrong rule in the model and is caught when the run disagrees on
 a case. Checks game.exe only; d2d has no counterpart yet.
 """
@@ -60,7 +62,7 @@ import emu
 
 FUNC = 0x647E00
 NAME = "skill_mastery_calc"
-SKILL_CALC_AT = 0x646CA0        # skill_calc_at(unit, offset, skill, level); cdecl, RET 0x10
+SKILL_CALC_AT = 0x646CA0        # skill_calc_at(unit, offset, skill, level); callee-cleanup, RET 0x10
 GLOBAL = 0x744304              # the shared table-base pointer
 BASE_FIELD = 0xB98            # +0xb98 the Skills.txt row-block base
 COUNT_FIELD = 0xBA0           # +0xba0 the number of rows
@@ -142,7 +144,7 @@ def want(case, mutation=None):
 
     limit_index = count + 1 if mutation == "count_guard_off_by_one" else count
     if sidx < 0 or sidx >= limit_index:
-        return (0, None)
+        return (0, [])
 
     if selector in PAIRS:
         melee, throw = PAIRS[selector]
@@ -151,10 +153,10 @@ def want(case, mutation=None):
     elif mutation == "invalid_selector_passes":
         melee, throw = PAIRS[2]
     else:
-        return (0, None)
+        return (0, [])
 
     if level < 1 and mutation != "level_guard_drop":
-        return (0, None)
+        return (0, [])
 
     scan_stop = 4 if mutation == "scan_limit_four" else 5
     idx = None
@@ -163,13 +165,13 @@ def want(case, mutation=None):
             idx = i
             break
     if idx is None:
-        return (0, None)
+        return (0, [])
 
     off = offsets[0] if mutation == "offset_ignores_index" else offsets[idx]
-    return (SENTINEL, off)
+    return (SENTINEL, [(UNIT_MAGIC, off, sidx, level)])
 
 
-OBSERVABLES = ("ret", "offset")
+OBSERVABLES = ("ret", "calls")
 
 MUTATIONS = ("count_guard_off_by_one", "level_guard_drop", "invalid_selector_passes",
              "scan_limit_four", "offset_ignores_index", "selector_codes_swap")
@@ -209,8 +211,10 @@ class Rig:
             m.mu.mem_write(row + TAGS_OFF, struct.pack("<5H", *(tag & 0xFFFF for tag in case["tags"])))
             m.mu.mem_write(row + OFFSET_BASE, struct.pack("<5I", *case["offsets"]))
         ret = m.call(FUNC, UNIT_MAGIC, sidx, case["level"], case["selector"], limit=CALL_LIMIT)
-        offset = self.recorded[1] if self.recorded is not None else None
-        return {"ret": ret & 0xFFFFFFFF, "offset": offset}
+        if m.mu.reg_read(emu.UC_X86_REG_EIP) != emu.RET_MAGIC:
+            raise SystemExit(f"FUN_{FUNC:08x} did not return within the budget")
+        calls = [self.recorded] if self.recorded is not None else []
+        return {"ret": ret & 0xFFFFFFFF, "calls": calls}
 
 
 def check(exe, seed, count, mutation=None):
@@ -222,8 +226,8 @@ def check(exe, seed, count, mutation=None):
     cases.extend(random_case(rng) for _ in range(max(0, count - len(cases))))
     for number, case in enumerate(cases):
         got = rig.run(case)
-        want_ret, want_offset = want(case, mutation)
-        expected = {"ret": want_ret, "offset": want_offset}
+        want_ret, want_calls = want(case, mutation)
+        expected = {"ret": want_ret, "calls": want_calls}
         for key in OBSERVABLES:
             if got[key] != expected[key]:
                 return (f"case {number} FUN_{FUNC:08x} inputs={case!r} {key}: "
