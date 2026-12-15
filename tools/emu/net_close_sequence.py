@@ -198,10 +198,9 @@ def simulate(case, claim=None):
         socket_word = BLOCK_ANSWER
     answer = case.close_answer
     if case.close_answer == CLOSE_FAIL or claim == "wsa_called_when_close_ok":
-        if claim != "wsa_not_tail_called":
-            ret = INSIDE_RETURN if claim == "wsa_not_tail_called" else emu.RET_MAGIC
-            events.append(("wsa", case.wsa_answer, ret))
-            answer = case.wsa_answer
+        ret = INSIDE_RETURN if claim == "wsa_not_tail_called" else emu.RET_MAGIC
+        events.append(("wsa", case.wsa_answer, ret))
+        answer = case.wsa_answer
     return events, (block_word, flag_word, socket_word & MASK), answer
 
 
