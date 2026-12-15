@@ -377,7 +377,7 @@ def verify(machine, rig, cfg, stack_top, claim=None):
     if after != stack_top:
         raise CaseFailure(f"the RET left ESP {after - stack_top:+#x} off the stack top")
     if rig.events != want_log:
-        for index, (g, w) in enumerate(zip(rig.events, want_log)):
+        for index, (g, w) in enumerate(zip(rig.events, want_log, strict=False)):
             if g != w:
                 raise CaseFailure(f"event {index}: got {g} want {w}")
         raise CaseFailure(f"{len(rig.events)} events want {len(want_log)}: "
