@@ -389,7 +389,7 @@ def fixed_cases():
     cases.append(parse_case(look=bytes((0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0xAA))))
     cases.append(parse_case(realm=b"", name=b""))           # both parts empty
     cases.append(parse_case(realm=b"a" * 12, name=b"b" * 16))
-    cases.append(parse_case(cflags=word_bytes(0xFF80)))     # the reader's mask
+    cases.append(parse_case(cflags=b"\x80\x81"))          # the reader's mask: both input bytes have their high bit set
     cases.append(parse_case(cflags=word_bytes(0x20)))       # bit 5 without bit 6
     cases.append(parse_case(cflags=word_bytes(0x04)))       # bit 2 without bit 3
     cases.append(parse_case(cflags=word_bytes(0x08)))       # bit 3 without bit 2
@@ -423,7 +423,7 @@ def random_case(rng):
 
 def run_case(machine, case):
     text, flags, user = case
-    text_buf = machine.alloc(len(text) + GUARD)
+    text_buf = machine.alloc(len(text) + 1 + GUARD)         # text, the NUL and the guard
     machine.mu.mem_write(text_buf, text + b"\x00" + b"\xCC" * GUARD)
     record = machine.alloc(RECORD_SIZE + GUARD)
     machine.mu.mem_write(record + USER_NAME, user + b"\x00")
