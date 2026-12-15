@@ -9,8 +9,8 @@ The step the missile per-frame entry FUN_004d2c70 calls while the Missiles.txt
 row's +0x131 byte is set, read in collision.md:1561. It takes the unit in EBX,
 the caller's own register, not an argument: the row is the table at
 `[0x744304] + 0xb64`, one 0x1a4 block per row, with the count at +0xb6c and
-the index at unit + 4. When the unit's flags at +0x44 carry either of 0x300
-and its light record at +0x64 exists, the row's +0x130 byte is compared with
+the index at unit + 4. When neither 0x100 nor 0x200 is set in the unit's
+flags at +0x44 and its light record at +0x64 exists, the row's +0x130 byte is compared with
 `FUN_00474350` of that record, the light's radius, and a roll of the unit's
 seed at +0x20 below the row's +0x131 byte is added to it and handed to
 `FUN_00474290`, which writes the light record's +0x1c.
@@ -181,7 +181,7 @@ def random_cases(rng, machine, count):
     for _ in range(count):
         rows = tuple((rng.randrange(0, 256), rng.randrange(0, 8))
                      for _ in range(rng.randrange(1, 4)))
-        table_count = rng.randrange(1, len(rows) + 2)
+        table_count = rng.randrange(1, len(rows) + 1)
         index = rng.randrange(-2, len(rows) + 2)
         in_range = 0 <= index < table_count
         cases.append(Case(machine, rows, index, count=table_count,
@@ -221,9 +221,10 @@ class World:
         for index, (base, count) in enumerate(case.rows):
             machine.mu.mem_write(case.block + STRIDE * index + BASE,
                                  struct.pack("<BB", base & 0xFF, count & 0xFF))
-        machine.w32(case.unit + INDEX, case.index)
-        machine.w32(case.unit + SEED, case.low)
-        machine.w32(case.unit + SEED + 4, case.high)
+        unit_view = machine.view("unit", case.unit)
+        unit_view["class"] = case.index & 0xFFFFFFFF
+        unit_view.seed_low = case.low
+        unit_view.seed_high = case.high
         machine.w32(case.unit + FLAGS, case.flags)
         machine.w32(case.unit + LIGHT, case.record)
         if case.record:
