@@ -319,7 +319,21 @@ def main():
             caught = False
             probe = 0
             while not caught and probe < 60:      # fixed cases first, then random probes
-                cfg = dict(fixed[probe][1]) if probe < len(fixed) else build(machine, seed + 7000 + probe)
+                if probe < len(FIXED):
+                    cfg = build(machine, 574_613 + probe * 97, **FIXED[probe][1])
+                else:
+                    cfg = build(machine, seed + 7000 + probe)
+                rig.player_data = cfg["data"]
+                rig.line_value = cfg["line_value"]
+                try:
+                    verify(machine, rig, cfg)
+                except CaseFailure:
+                    probe += 1
+                    continue
+                if probe < len(FIXED):
+                    cfg = build(machine, 574_613 + probe * 97, **FIXED[probe][1])
+                else:
+                    cfg = build(machine, seed + 7000 + probe)
                 rig.player_data = cfg["data"]
                 rig.line_value = cfg["line_value"]
                 try:
