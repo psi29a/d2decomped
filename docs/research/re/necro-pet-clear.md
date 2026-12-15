@@ -10,7 +10,7 @@ Disasm 0x56d840 0x56d8c4`.
 
 | Address | Name | Reading | d2d |
 |---|---|---|---|
-| `FUN_0056d840` | `necro_pet_clear` | ESI the unit, EDI the game pointer, ECX spilled by the prologue and ESP put back from EBP by the epilogue. A null unit reports line 0xfa8 and exits -1. `FUN_00554070` reads the pet id at unit[+0x14]+0x40 and `FUN_00552f60` looks the object up with the game in ECX, type 1 in EDX and that id on the stack; a miss clears the id. On a hit, object +0xc8 bit 8 set runs `FUN_00555600(game, object)` with the bit in EAX, and clear stores 0x4000000 into +0xc4 and runs `FUN_0057ccb0` with the unit and 1 on the stack. Both paths end at `FUN_00554040(unit, -1)`, and the value that call returns is the answer. Its one call site (XrefsTo, measured today) is `FUN_0056d8d0` at 0x56d8f5 | not compared with d2d yet |
+| `FUN_0056d840` | `necro_pet_clear` | ESI the unit, EDI the game pointer, ECX spilled by the prologue and ESP put back from EBP by the epilogue. A null unit reports line 0xfa8 and exits -1. `FUN_00554070` reads the pet id at unit[+0x14]+0x40 and `FUN_00552f60` looks the object up with the game in ECX, type 1 in EDX and that id on the stack; a miss clears the id. On a hit, object +0xc8 bit 8 set runs `FUN_00555600(game, object)` with the bit in EAX, and clear stores 0x4000000 into +0xc4 and runs `FUN_0057ccb0` with the unit and 1 on the stack. Both paths end at `FUN_00554040(unit, -1)`, and the value that call returns is the answer. Its one call site (XrefsTo, measured 2026-12-15) is `FUN_0056d8d0` at 0x56d8f5 | not compared with d2d yet |
 
 ## The callees
 
@@ -41,8 +41,8 @@ plus four; the two stack words left on the stack and EBP left moved. Fixed
 cases cover a null unit, a miss, a hit with bit 8 set, a hit with bit 8
 clear, a hit whose flag word carries bits 8 and 9 with +0xc4 already
 0xffffffff, a hit whose bit 8 is clear with +0xcc carrying bit 8, a hit with
-+0xc4 at 0xffffffff and a hit with a zero id and a zero game pointer; 20 more
-are random.
++0xc4 at 0xffffffff and a hit with a zero id and a zero game pointer; 24 more
+are random at the default --count 32.
 
 Two details the cases pin through the real code: the bit reaches the free as
 EAX while EDX keeps the object, so the shift, the mask and the register pair
