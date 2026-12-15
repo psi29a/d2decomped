@@ -73,9 +73,9 @@ def words_with(preset):
 class Rig:
     """Runs one scripted case against the two hooked callees."""
 
-    def __init__(self, machine, case):
+    def __init__(self, machine):
         self.machine = machine
-        self.case = case
+        self.case = None
         self.log = []
         machine.hook(POINT_LOOKUP, self.on_lookup, 1)
         machine.hook(GRID_GET, self.on_grid, 0)
@@ -184,6 +184,7 @@ def predict(case, mutation):
 def check(rig, case, mutation=None):
     want = predict(case, mutation)
     machine = rig.machine
+    rig.case = case
     rig.log = []
     eax = machine.call(ADDR, case["mask"], ecx=case["room"],
                        regs={"eax": case["y"], "edi": case["x"]}, limit=LIMIT)
@@ -276,9 +277,9 @@ def main():
     while len(cases) < args.count:
         cases.append(random_case(rng))
 
+    rig = Rig(machine)
     for case_index, spec in enumerate(cases):
         case = build(machine, spec)
-        rig = Rig(machine, case)
         try:
             check(rig, case)
         except CaseFailure as e:
@@ -295,7 +296,6 @@ def main():
             fresh = dict(spec)
             fresh.setdefault("words", [0] * WORDS)
             case = build(machine, fresh)
-            rig = Rig(machine, case)
             try:
                 check(rig, case, mutation=name)
             except CaseFailure:
