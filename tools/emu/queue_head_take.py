@@ -252,7 +252,6 @@ def copies_of(case, mutation):
 def calls_of(case, mutation):
     """The ordered callee calls the entry should make."""
     head = head_of(case)
-    nxt = next_of(case)
     calls = []
     if mutation != "enter_call_missing":
         calls.append(("enter", (OBJ_CS,)))
@@ -283,7 +282,6 @@ def calls_of(case, mutation):
 def registers_of(case, mutation):
     incoming = incoming_of(case)
     head = head_of(case)
-    nxt = next_of(case)
     copy = copies_of(case, mutation)
     size = size_of(case)
     registers = dict(incoming)
@@ -477,11 +475,12 @@ def check(rig, case, want):
     if got["esp"] != want["esp"]:
         return describe(f"{label} esp", got["esp"], want["esp"])
     if got["below"] != want["below"]:
-        for i, (a, b) in enumerate(zip(got["below"], want["below"])):
+        for i, (a, b) in enumerate(zip(got["below"], want["below"], strict=False)):
             if a != b:
                 return (f"{label} below: first difference at +0x{i:x}: "
                         f"got=0x{a:02x} want=0x{b:02x} "
                         f"(length {len(got['below'])}/{len(want['below'])})")
+        return f"{label} below: length {len(got['below'])} != {len(want['below'])}"
     return None
 
 
