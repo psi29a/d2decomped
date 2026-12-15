@@ -514,12 +514,16 @@ lines after Tyrael, 13 took part, 14 by others, 15 closed.
 - **Tyrael** is the Lair's DS1 preset (`1:251`, NpcStationary) by
   objects 352 / 353; he stands there from the start, and leaves once his
   portal is open and no player is within 12 of him (monster-ai.md).
-- **Tyrael's door object** (`Objects_InitFn38_TyraelsDoor`,
-  `FUN_0059dad0`): records the object's GUID and sets
-  `bAllPlayersLeft`; while the quest isn't introduced yet, the object's
-  update flag is forced hidden (mode 2), otherwise it follows
-  `nDurielState` (the data byte read by the InitFn-21 orifice code
-  above). No `QuestRecord` bit.
+- **Tyrael's door object** (153, InitFn 38, `FUN_0059dad0`): registers
+  the door and initializes it in mode 0 while Duriel is alive. Duriel's
+  death (`FUN_0059d050`, at `0x59d15c`) starts mode 1 on a loaded door
+  and schedules the end of its animation 12 frames later. A door first
+  loaded after the kill or with the quest completed starts in mode 2.
+- When the staff was placed in an earlier game, the orifice can load
+  after the player enters the true tomb. InitFn 21 (`0x59db50`)
+  schedules `FUN_0059d870` when the object appears. The callback creates
+  object 100 already open. See `tools/emu/duriel_prison.py` and
+  `tests/game/test_duriel_way_down.cpp`.
 - **The tomb map marker**: `Q14_SendTombLevelInfo` (`FUN_0059d6a0`)
   sends S->C **0x50** QuestSpecial type 0xd carrying (true tomb's level
   id − 0x42), from `Dungeon::GetHoradricStaffTombLevelId(act)`, so the
@@ -552,7 +556,7 @@ as `ev::UniqueEvent`: `rules::staff_show`, the client's
 5, 13). The way down is drawn as object 100 (SJ): OP for 20 ticks (the
 client's counter, `object_op_ticks`), then ON; from an earlier game ON at
 once (0x59d976). Gaps:
-Tyrael's prison (data+0x2c) isn't opened; the log override (data+0x10 /
+The log override (data+0x10 /
 +0x14) isn't traced. Meshif's Sail East is below; the rewarded list is a
 player list.
 
