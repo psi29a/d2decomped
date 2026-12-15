@@ -180,7 +180,7 @@ class Rig:
         machine.w32(SUPER_WORD, 0x13579BDF)
         machine.w32(UNIQUE_BIT, 0x100)
         machine.w32(OTHER_BIT, 0x200)
-        for address, value in zip(MASKS, MASK_VALUES):
+        for address, value in zip(MASKS, MASK_VALUES, strict=True):
             machine.w32(address, value)
 
     def install(self):
@@ -373,7 +373,7 @@ def verify(rig, cfg, claim=None):
     events, fields = model(cfg, claim)
     got = rig.run(cfg)
     if got["events"] != tuple(events):
-        at = next((i for i, (a, b) in enumerate(zip(got["events"], events)) if a != b),
+        at = next((i for i, (a, b) in enumerate(zip(got["events"], events, strict=False)) if a != b),
                   min(len(got["events"]), len(events)))
         raise CaseFailure(f"event {at} got {list(got['events'])[at] if at < len(got['events']) else None} "
                           f"want {list(events)[at] if at < len(events) else None}")
@@ -475,7 +475,7 @@ def main():
                   "monster_null_dropped", "monster_byte_wrong", "monster_zero_dropped")
         for claim in claims:
             caught = False
-            for index, (name, overrides) in enumerate(FIXED):
+            for index, (_label, overrides) in enumerate(FIXED):
                 cfg = build(rig, args.seed + 900000 + index, **fixups(overrides))
                 try:
                     verify(rig, cfg, claim=claim)
