@@ -40,7 +40,7 @@ from pathlib import Path
 
 from unicorn.x86_const import (UC_X86_REG_EBX, UC_X86_REG_EBP, UC_X86_REG_EIP,
                                UC_X86_REG_ESI, UC_X86_REG_ESP, UC_X86_REG_EDI,
-                               UC_X86_REG_ECX, UC_X86_REG_EDX)
+                               UC_X86_REG_ECX)
 
 import emu
 
@@ -131,7 +131,7 @@ class World:
             machine.w32(base + 8, slot.rec)
             if slot.rec:
                 machine.w32(slot.rec + REC_ID, slot.sound_id)
-                for offset, value in zip((REC_COUNTER, REC_STATE, REC_LEFT), JUNK):
+                for offset, value in zip((REC_COUNTER, REC_STATE, REC_LEFT), JUNK, strict=True):
                     machine.w32(slot.rec + offset, value)
 
     def sound_row(self, machine):
@@ -370,7 +370,7 @@ def main():
                 verify(machine, world, case)
             except (CaseFailure, RuntimeError) as exc:
                 raise SystemExit(f"case {index} {case.name} failed: "
-                                 f"{describe(case)}: {exc}")
+                                 f"{describe(case)}: {exc}") from None
             if args.count <= 16:
                 print(f"case {index} {case.name} ok")
         print(f"ok: {len(cases)} cases for FUN_004df890 sample_slot_sweep")
