@@ -372,7 +372,7 @@ def check(exe, seed, count, mutation=None):
 
 
 def _first_diff(got, want):
-    for i, (g, w) in enumerate(zip(got, want)):
+    for i, (g, w) in enumerate(zip(got, want, strict=False)):
         if g != w:
             return f"event {i}: got {g}, want {w}"
     return f"length {len(got)} vs {len(want)}"
@@ -419,7 +419,7 @@ def random_case(rng):
     records = {}
     ready_answers = {}
     taken_cids = set()
-    for off, key in keys:
+    for _off, key in keys:
         if key in (0, -1) or key in records:
             continue
         clients = []
