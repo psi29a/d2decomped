@@ -5,7 +5,7 @@
 
 # gaps-runs: 0041b280
 
-FUN_0041b280 (`0x41b280..0x41b64f`, 962 bytes, seven stack dwords at
+FUN_0041b280 (`0x41b280..0x41b641`, 962 bytes, seven stack dwords at
 [EBP+8]..[EBP+0x20], `ret 0x1c`) opens a WAVE file as a Storm audio stream:
 
 1. A zero size gives error 0x57, and a null Storm API table (`DAT_00778f20`)
