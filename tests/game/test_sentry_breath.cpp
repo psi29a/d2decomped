@@ -2,7 +2,8 @@
 // test-links: game
 // The Inferno Sentry's breath (mon inferno sentry, do 95): its start (FUN_005cc240) sets its end calc2
 // frames on and state 0xc; FUN_005cc4e0 makes one flame at the target, its range calc1 (else Param2 +
-// level - 1, 1..255), and runs again calc3 frames on till the end. Not eight at once. The REAL
+// level - 1, 1..255), and runs again calc3 frames on till a run at or past the end, its mode held InfernoLen
+// frames after (rules::breath_step, as a monster's breath). Not eight at once. The REAL
 // Fight::trap_fire and Fight::pet_breath. Needs the game data.
 #include <ai.hpp>
 #include <ai/units.hpp>
@@ -72,14 +73,13 @@ int main() try {
     fight.trap_fire(pet, 0, now);
     assert(fight.missiles.size() == 1 && pet.monster.breath == breath.id && pet.monster.breath_until == now + std::uint32_t(lasts) * 40);
     assert(fight.missiles.front().aim_at == std::make_pair(float(fight.monsters.front().unit.x), float(fight.monsters.front().unit.y)));
-    std::size_t flames = 1;
-    for (int frame = 1; frame <= lasts + 2; ++frame) {
-        fight.pet_breath(pet, now + std::uint32_t(frame) * 40);
-        if (frame < lasts && frame % every == 0) ++flames;
-    }
+    // rules::breath_step: each run flames, then goes again calc3 frames on while it was before the end, so the
+    // last flame is the first run at or past the end (tools/emu/breath_schedule.py, test_breath_schedule).
+    const int runs = (lasts + every - 1) / every + 1, last_run = (runs - 1) * every;
+    for (int frame = 1; frame <= last_run + 2; ++frame) fight.pet_breath(pet, now + std::uint32_t(frame) * 40);
     std::printf("the breath at level 5: %d frames, a flame every %d: %zu flames\n", lasts, every, fight.missiles.size());
-    assert(fight.missiles.size() == flames && pet.monster.breath < 0);
-    std::puts("OK: the Inferno Sentry breathes one flame every calc3 frames till its end");
+    assert(fight.missiles.size() == std::size_t(runs) && pet.monster.breath < 0);
+    std::puts("OK: the Inferno Sentry breathes one flame every calc3 frames, the last at or past its end");
     // While it breathes its think doesn't run (the breath holds its mode): no shot is spent till the breath ends
     // (CodeRabbit on #815). A real Inferno Sentry, the world's own pets_turn.
     actor->pets.clear();
@@ -90,15 +90,27 @@ int main() try {
     auto& trap = actor->pets.back();
     assert(trap.shot_skill == breath.id);                       // its Skill1's breath, not Fire Trauma's bombs (trap_shot)
     fight.missiles.clear();
+    set_mode(*data, trap.monster, "A1", now);                   // as its think shoots: A1, its action frame's do taken
+    trap.monster.struck = true;
     fight.trap_fire(trap, 0, now);
     assert(trap.monster.breath >= 0);
     const auto shots_left = trap.ctrl[1];
     const std::uint32_t breath_end = trap.monster.breath_until;
-    for (std::uint32_t at = now + 40; at < breath_end; at += 40) {
-        world->tick({}, at, at - 40);
+    std::uint32_t tick_ms = now + 40;
+    for (; trap.monster.breath >= 0 && tick_ms < breath_end + 40u * std::uint32_t(every + 1); tick_ms += 40) {
+        world->tick({}, tick_ms, tick_ms - 40);
         assert(trap.ctrl[1] == shots_left);                     // no shot spent mid-breath
     }
-    std::puts("OK: no shot is spent while its breath runs");
+    assert(trap.monster.breath < 0);
+    // Its mode is held InfernoLen frames past the run that ended it (FUN_005cc3b0): no shot spent in those either.
+    const int inferno_len = data->monsters.types[std::size_t(trap.monster.type)].inferno_len;
+    const std::uint32_t mode_end = tick_ms - 40 + std::uint32_t(inferno_len) * 40;
+    assert(trap.monster.mode_until == mode_end);
+    for (; tick_ms < mode_end; tick_ms += 40) {
+        world->tick({}, tick_ms, tick_ms - 40);
+        assert(trap.ctrl[1] == shots_left);
+    }
+    std::printf("OK: no shot is spent while its breath runs, nor its InfernoLen (%d) frames after\n", inferno_len);
     return 0;
 } catch (const std::exception& error) {
     std::printf("test_sentry_breath: %s\n", error.what());

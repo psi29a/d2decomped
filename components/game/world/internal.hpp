@@ -16,9 +16,9 @@ namespace d2d::game {
 void grow_states(std::vector<UnitState>& states, const Level& level);
 
 // A chest trap's fallback spot (FUN_0064e840's box path, size 0 and mask 0x3f11): the first
-// {x + i, y + m} whose 2x2 box clears `mask` on the level's static grid, searching rings r = 1..49
-// outward (objects.cpp "Trap monsters"). None: nullopt.
-std::optional<std::pair<int, int>> trap_fallback_spot(const Level& level, int x, int y, std::uint16_t mask);
+// {x + i, y + m} whose 2x2 box clears `mask` on the level's static grid and of `crowd`'s units,
+// searching rings r = 1..49 outward (objects.cpp "Trap monsters"). None: nullopt.
+std::optional<std::pair<int, int>> trap_fallback_spot(const Level& level, const Crowd& crowd, int x, int y, std::uint16_t mask);
 
 // A blast's damage taken: life under one point after it is 0.
 void take_blast(std::int64_t& life, int taken);

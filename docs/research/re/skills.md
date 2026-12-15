@@ -2614,8 +2614,11 @@ at row 10, two rows on (`Fight::press_open`, `inferno_client_start`).
   and element (FUN_0056e0c0), plus the weapon's at SrcDam (FUN_0057b7d0,
   32 / 128), HitClass +0x1a5. **125** (FUN_005d1170, Wake
   of Fire's shot): its maker row toward the target. **95**
-  (FUN_005cc4e0, Inferno Sentry's shot): one flame a frame, its reach
-  from the monster's own bytes (+0x9a / +0x9b), for calc3 frames.
+  (FUN_005cc4e0, Inferno Sentry's shot): a monster breath's do, the
+  sentry's as any monster's (monster-ai.md, `rules::breath_step`): a
+  flame each calc3 frames, the last at the first run at or past the
+  end calc2 set, its mode held till then and its MonStats2 InfernoLen
+  frames on (`Fight::pet_breath`).
 - Built: those as `prg` 37 / 40 / 41 / 143, `summon` walls / vines /
   spirits, self casts 116 / 124 / 54 (`buff_tick`: Armageddon, Hurricane,
   Blade Shield), the werebeast melee (st 56 / 57 / 58, do 120 / 121 /

@@ -9,6 +9,7 @@
 #include "internal.hpp"
 #include "level.hpp"
 
+#include <breath.hpp>
 #include <combat.hpp>
 #include <d2s.hpp>
 #include <d2s_items.hpp>
@@ -30,6 +31,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <functional>
+#include <limits>
 #include <optional>
 #include <span>
 #include <string>
@@ -627,39 +629,46 @@ auto Fight::summon_one(const d2d::rules::Skill& skill, int type, int lvl, const 
     }
 
 // FUN_005cc4e0: a flame (srvmissilea) at the target, its range FUN_005cc2e0's: calc1, or under 1 its row's
-// Param2 + level - 1, 1..255 (its animation that many frames, FUN_00621780); while the frame is before the
-// end and state 0xc holds it runs again calc3 frames on (at least 1), else the mode ends (FUN_005cc3b0).
-// ponytail: a monster's breath flames before it checks the end, its mode held till the end + InfernoLen
-// (rules::breath_step, monster_update's breathe, a revived monster's too); the Inferno Sentry's here still checks
-// first.
+// Param2 + level - 1, 1..255 (its animation that many frames, FUN_00621780); then rules::breath_step, as a
+// monster's breath (ai.cpp breathe, the same do 95): again calc3 frames on while the frame is before the end and
+// state 0xc holds, its mode held (rules::breath_mode_end), else the breath ends and its mode InfernoLen frames on
+// (FUN_005cc3b0), or at its own end if that's sooner. No flame made, it ends.
 auto Fight::pet_breath(Pet& pet, std::uint32_t now_ms) -> void {
         auto& monster = pet.monster;
-        if (monster.breath < 0) return;
-        if (now_ms >= monster.breath_until || !monster.breath_state) { monster.breath = -1; monster.breath_state = false; return; }
-        if (now_ms < monster.breath_next) return;
+        if (monster.breath < 0 || now_ms < monster.breath_next) return;
         const auto* skill = game_data->skills.get(monster.breath);
         const auto found = skill ? game_data->missiles.find(skill->srvmissilea) : game_data->missiles.end();
         if (!skill || found == game_data->missiles.end()) { monster.breath = -1; return; }
         const int lvl = pet.shot_level;
-        monster.breath_next = now_ms + std::uint32_t(std::max(d2d::rules::eval_calc(game_data->skills, skill->calc[2], calc_env(), skill->id, lvl), 1)) * 40;
         int foe_size = 0;
         const UnitState* foe_at = pet_foe_unit(pet, foe_size);           // its monster, or its hostile player (Pet::target_hero)
-        if (!foe_at || (pet.target >= 0 && !monsters[std::size_t(pet.target)].alive())) return;
-        const auto& missile_info = found->second;
-        int range = d2d::rules::eval_calc(game_data->skills, skill->calc[0], calc_env(), skill->id, lvl);
-        if (range < 1) range = missile_info.param2 - 1 + lvl;
-        range = std::clamp(range, 1, 255);
-        const float dx = foe_at->x - monster.unit.x, dy = foe_at->y - monster.unit.y, dist = std::max(std::hypot(dx, dy), 0.01f);
-        const float speed = missile_speed(missile_info, lvl);
-        Missile flame{ &missile_info, monster.unit.x, monster.unit.y, dx / dist * speed, dy / dist * speed, missile_facing(monster.unit.x, monster.unit.y, dx, dy), now_ms,
-                       now_ms + std::uint32_t(range) * 40, {} };
-        flame.friendly = true; flame.caster = actor->id; flame.level = lvl; flame.striker = monster.id;
-        flame.aim_at = { foe_at->x, foe_at->y };
-        const auto owner = game_data->skills.by_name.find(missile_info.skill);
-        flame.skill = owner != game_data->skills.by_name.end() ? owner->second : skill->id;
-        flame.anim_rate = missile_info.anim_len * 256 / range;
-        seed_made(flame);
-        missiles.push_back(std::move(flame));
+        const bool made = foe_at && !(pet.target >= 0 && !monsters[std::size_t(pet.target)].alive());
+        if (made) {
+            const auto& missile_info = found->second;
+            int range = d2d::rules::eval_calc(game_data->skills, skill->calc[0], calc_env(), skill->id, lvl);
+            if (range < 1) range = missile_info.param2 - 1 + lvl;
+            range = std::clamp(range, 1, 255);
+            const float dx = foe_at->x - monster.unit.x, dy = foe_at->y - monster.unit.y, dist = std::max(std::hypot(dx, dy), 0.01f);
+            const float speed = missile_speed(missile_info, lvl);
+            Missile flame{ &missile_info, monster.unit.x, monster.unit.y, dx / dist * speed, dy / dist * speed, missile_facing(monster.unit.x, monster.unit.y, dx, dy), now_ms,
+                           now_ms + std::uint32_t(range) * 40, {} };
+            flame.friendly = true; flame.caster = actor->id; flame.level = lvl; flame.striker = monster.id;
+            flame.aim_at = { foe_at->x, foe_at->y };
+            const auto owner = game_data->skills.by_name.find(missile_info.skill);
+            flame.skill = owner != game_data->skills.by_name.end() ? owner->second : skill->id;
+            flame.anim_rate = missile_info.anim_len * 256 / range;
+            seed_made(flame);
+            missiles.push_back(std::move(flame));
+        }
+        const int calc3 = d2d::rules::eval_calc(game_data->skills, skill->calc[2], calc_env(), skill->id, lvl);
+        const int inferno_len = monster.type >= 0 && std::size_t(monster.type) < game_data->monsters.types.size() ? game_data->monsters.types[std::size_t(monster.type)].inferno_len : 0;
+        const auto step = d2d::rules::breath_step(int(now_ms / 40), int(monster.breath_until / 40), calc3, made, monster.breath_state, inferno_len);
+        constexpr auto kHeld = std::numeric_limits<std::uint32_t>::max();
+        const int mode_end = d2d::rules::breath_mode_end(monster.mode_until == kHeld ? d2d::rules::kModeHeld : int(monster.mode_until / 40), step);
+        monster.mode_until = mode_end == d2d::rules::kModeHeld ? kHeld : std::uint32_t(mode_end) * 40;
+        if (step.next >= 0) { monster.breath_next = std::uint32_t(step.next) * 40; return; }
+        monster.breath = -1;
+        monster.breath_state = false;
     }
 
 // A trap's shot (its shot skill's missile) at monster `target`.

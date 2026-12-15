@@ -1090,15 +1090,17 @@ auto World::spring_trap(int trap, float x, float y, int alvl, std::uint32_t now_
 // ported): an expanding square-ring search from the chest's subtile, ring r = 1..49
 // (0x64e866..0x64e9d9); each ring's Y-offsets then X-offsets both ascend over {-r, -r+2, .., r-2}
 // (Y outer, X inner, 0x64e888 / 0x64e8d3), the first candidate {x+i, y+m} whose 2x2 box {x+i-1,
-// x+i} x {y+m-1, y+m} clears `mask` on the level's static grid wins (0x64e956..64e97f, `size` 0).
-// ponytail: a live unit standing there isn't asked (no Crowd check, unlike spawn_spot's).
+// x+i} x {y+m-1, y+m} clears `mask` wins (0x64e956..64e97f, `size` 0). game.exe's grid words carry
+// the units' stamps too (collision.md), so a unit standing in the box under `mask` refuses it: d2d asks
+// `crowd` (a size-2 box mover covers exactly those four subtiles, Crowd::at).
 // Oracle: tools/emu/trap_fallback_spot.py.
-std::optional<std::pair<int, int>> trap_fallback_spot(const Level& level, int x, int y, std::uint16_t mask) {
+std::optional<std::pair<int, int>> trap_fallback_spot(const Level& level, const Crowd& crowd, int x, int y, std::uint16_t mask) {
+    const UnitShape box{ 2, 2, mask };
     const auto clear = [&](int at_x, int at_y) {
         for (int cy = at_y - 1; cy <= at_y; ++cy)
             for (int cx = at_x - 1; cx <= at_x; ++cx)
                 if (level.blocked((float(cx) + 0.5f) / 5, (float(cy) + 0.5f) / 5, mask)) return false;
-        return true;
+        return !crowd.at((float(at_x) + 0.5f) / 5, (float(at_y) + 0.5f) / 5, box, nullptr);
     };
     for (int ring = 1; ring <= 49; ++ring) {
         const int bound = ring - 2;
@@ -1114,9 +1116,10 @@ std::optional<std::pair<int, int>> trap_fallback_spot(const Level& level, int x,
 // of its room's seed), mode 1, flags 0x88 (0x80: its ground not asked). Made, it takes a game seed step as
 // its unit seed (FUN_00555230 -> FUN_00552df0) and its stat init draws on that (spawn_monsters). d2d keeps
 // only that seed: the monster acts once and dies (trap_think), and its shots' to-hit rolls on it
-// (FUN_0057d9b0, ECX the owner). None made: no think, no shot.
-// ponytail: FUN_005b2f20 (radius 3, mode 8), game.exe's last fallback past trap_fallback_spot
-// (objects.md "Trap monsters"), isn't ported; d2d still makes none once that fails too.
+// (FUN_0057d9b0, ECX the owner). Refused there, FUN_0064e840 finds a box clear of 0x3f11
+// (trap_fallback_spot) and the monster is made through FUN_005b2f20 -> FUN_005b2a00 round that spot
+// (0x582475: the spot and the room FUN_0064e840 gave, mode 1, radius 3, flags 8: its ground asked).
+// None made: no think, no shot.
 auto World::make_trap_monster(int trap, float x, float y) -> std::shared_ptr<d2d::rules::Rng> {
         static constexpr std::array<int, 7> kTrapClass{ -1, 0x14a, 0x146, 0x149, 0x171, -1, 0x146 };
         if (trap <= 0 || std::size_t(trap) >= kTrapClass.size() || kTrapClass[std::size_t(trap)] < 0
@@ -1126,9 +1129,11 @@ auto World::make_trap_monster(int trap, float x, float y) -> std::shared_ptr<d2d
         const int chest_x = int(std::floor(x * 5)), chest_y = int(std::floor(y * 5));
         int at_x = 0, at_y = 0;
         if (!spawn_spot(*game_data, *level, crowd_now(), &fight.spawning.levels[level], type, chest_x, chest_y, -1, room_of(*level, x, y), at_x, at_y, true)) {
-            const auto fallback = trap_fallback_spot(*level, chest_x, chest_y, 0x3f11);
+            const Crowd crowd = crowd_now();
+            const auto fallback = trap_fallback_spot(*level, crowd, chest_x, chest_y, 0x3f11);
             if (!fallback) return nullptr;
-            at_x = fallback->first; at_y = fallback->second;
+            const int fallback_room = room_of(*level, (float(fallback->first) + 0.5f) / 5, (float(fallback->second) + 0.5f) / 5);
+            if (!spawn_spot(*game_data, *level, crowd, &fight.spawning.levels[level], type, fallback->first, fallback->second, 3, fallback_room, at_x, at_y)) return nullptr;
         }
         const int diff = std::clamp(actor->character.header.active_difficulty(), 0, 2);
         const auto& region = std::size_t(level->id) < fight.spawning.regions.size() ? fight.spawning.regions[std::size_t(level->id)] : d2d::rules::Region{};
