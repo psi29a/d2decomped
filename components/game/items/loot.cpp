@@ -11,10 +11,12 @@
 #include "spawning.hpp"
 
 #include <colour_text.hpp>
+#include <combat.hpp>
 #include <d2s_items.hpp>
 #include <drops.hpp>
 #include <log.hpp>
 #include <monster_ids.hpp>
+#include <per_level.hpp>
 #include <quests.hpp>
 #include <rules.hpp>
 #include <uniques.hpp>
@@ -66,12 +68,14 @@ auto Loot::drop(Monster& monster, d2d::rules::Rng& game_seed, std::uint32_t now_
     // The killer's magic find (stat 80) and gold find (79) and its
     // owner's (FUN_005589a0, FUN_0058f0d0): the player's gear, + the
     // merc's for its kill (a pet has none); no 1.14d skill or state
-    // gives either, the wisps' dance aside.
-    int magic_find = merc_find, gold_find = merc_gold;
-    for (const auto& prop : gear_props(*game_data, character->items)) {
-        if (prop.stat == d2d::d2s::kMagicFind) magic_find += prop.value;
-        if (prop.stat == d2d::d2s::kGoldFind) gold_find += prop.value;
-    }
+    // gives either, the wisps' dance aside. Both read the unit's totals
+    // (FUN_005585d0 / FUN_005589a0 -> FUN_00625500), so the gear's per-level
+    // finds (239, 240: op 2) are in at the player's level.
+    d2d::rules::StatSum gear{};
+    for (const auto& prop : gear_props(*game_data, character->items))
+        if (prop.stat >= 0 && std::size_t(prop.stat) < gear.size()) gear[std::size_t(prop.stat)] += prop.value;
+    d2d::rules::add_per_level(gear, character->stats.get(d2d::d2s::kLevel));
+    int magic_find = merc_find + int(gear[d2d::d2s::kMagicFind]), gold_find = merc_gold + int(gear[d2d::d2s::kGoldFind]);
     if (now_ms < blessed_until) magic_find += blessed_find;   // the wisps' dance (Fight::wisp_blessing)
     constexpr int kMost = 6;
     std::vector<d2d::rules::Drop> drops;

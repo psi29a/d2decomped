@@ -616,6 +616,28 @@ matter for the maxima:
   give 162 by their states, Increased Stamina 163 as a passive. d2d:
   `Fight::update_fighters` (`stamina_share`), the case in
   `tests/game/test_game.cpp`.
+- op 2 (the per-level stats, ItemStatCost rows 216..250 but the
+  item-local 214, 215, 218, 219 (op 4 / 5), 0x6262bc..0x626328): for a
+  list whose unit is a player or monster (+8 type 0 / 1), the op base
+  (`level`, `FUN_00624f60` on the unit's own list) >> the base's ValShift
+  (+0x18); over 0, with the source's total (the whole unit's, every
+  item summed first) not 0, adds (total x base) >> op param (32-bit
+  IMUL, SAR). The param is 3 (eighths) but for to-hit, to-hit % and
+  the demon / undead to-hit (224, 225, 245, 246: halves). An item's stat
+  is << its ValShift in memory: 216 / 217 (8) land in maxhp / maxmana's
+  256ths whole, 242 (0) as 256ths (bugs.md #160). `FUN_006266c0` stores
+  each total (`FUN_00625150`) and recomputes the targets (+0x58), and
+  `FUN_00625480` / `FUN_00625500` read them back (`FUN_00624f60`), so the
+  damage's str / dex (`FUN_0057b420`), the attack rating (`FUN_00622560`),
+  block (`FUN_00622720`), magic / gold find (`FUN_005585d0`,
+  `FUN_005589a0`) see the gear's and the per-level shares. d2d:
+  `rules::add_per_level` (per_level.cpp) on `panel_stats`'s sum (the
+  maxima's in `PanelStats::per_level_max`, joined to `Fight::item_max`
+  outside op 11's base), `player_fighter`'s (again for the kick and the
+  panel's base with the weapon's stats off), the merc's gear at its
+  level and the killer's finds (`Loot::drop`); `make_fighter` adds the
+  sum's str / dex to the saved ones. test_per_level,
+  test_per_level_panel, test_gear_attributes.
 
 Checked live 2026-10-19: Miriam (sorceress, 409 own max mana, +466 flat
 from charms, rings, belt and boots, +27 energy, +42% from belt and

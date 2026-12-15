@@ -16,6 +16,7 @@
 #include <d2s_items.hpp>
 #include <merc.hpp>
 #include <monsters.hpp>
+#include <per_level.hpp>
 #include <rules.hpp>
 #include <skills.hpp>
 
@@ -94,11 +95,11 @@ auto Fight::merc_fighter() const -> d2d::rules::Fighter {
         merc_state_stats(sum);
         Stats stats;
         stats.values[kLevel] = actor->merc_st.level;
-        stats.values[kStr] = actor->merc_st.str + sum[kStr];
-        stats.values[kDex] = actor->merc_st.dex + sum[kDex];
+        stats.values[kStr] = actor->merc_st.str;                         // its own: make_fighter adds the sum's
+        stats.values[kDex] = actor->merc_st.dex;
         d2d::rules::ClassGains gains;
         gains.to_hit = 35;                                                // make_fighter's (dex - 7) x 5: a monster's dex x 5
-        std::int64_t defense = actor->merc_st.def + item_def + sum[kArmorClass] + per_level * actor->merc_st.level / 8 + stats.values[kDex] / 4;
+        std::int64_t defense = actor->merc_st.def + item_def + sum[kArmorClass] + per_level * actor->merc_st.level / 8 + (actor->merc_st.dex + sum[kDex]) / 4;
         if (const auto* skill = actor->merc_buff.skill >= 0 ? game_data->skills.get(actor->merc_buff.skill) : nullptr) {
             const d2d::rules::CalcEnv env{ [](int) { return 0; }, [](int) { return 0; }, [](int) { return 0; }, actor->merc_st.level, nullptr };
             for (std::size_t k = 0; k < skill->aurastat.size(); ++k)
@@ -161,6 +162,8 @@ auto Fight::merc_gear(const Hero& hero) const -> MercGear {
             add(gear.weapon_sum, gear.weapon->props);
             for (const auto& socketed : gear.weapon->socketed_items) add(gear.weapon_sum, socket_props(*game_data, *gear.weapon, socketed));
         }
+        // A hireling is a monster (unit type 1): op 2 takes its level too (FUN_00626200 0x6262bc).
+        gear.life_per_level = d2d::rules::add_per_level(gear.sum, hero.merc_st.level).life;
         return gear;
     }
 
@@ -176,13 +179,14 @@ auto Fight::merc_cry_stat(int stat) const -> int {
 
 auto Fight::merc_max_life() const -> int {
         // Its level-up life (stat 7) + its items' maxhp and hp per level (216,
-        // an eighth a level), the items' maxhp percent (76) on the level-up's.
-        // No vitality share: ItemStatCost op 9 (FUN_00626200) adds CharStats'
-        // life per point for a player (unit type 0) only. Its items' mana
-        // isn't kept: a cast costs a non-player nothing (FUN_0056bfe0).
+        // op 2: in 256ths, an eighth a level), the items' maxhp percent (76) on
+        // the level-up's. No vitality share: ItemStatCost op 9 (FUN_00626200)
+        // adds CharStats' life per point for a player (unit type 0) only. Its
+        // items' mana isn't kept: a cast costs a non-player nothing (FUN_0056bfe0).
         const auto gear = merc_gear();
-        return int(std::max<std::int64_t>(actor->merc_st.life + gear.sum[d2d::d2s::kMaxLife] + gear.sum[216] * actor->merc_st.level / 8
-                                              + std::int64_t(actor->merc_st.life) * (gear.sum[d2d::d2s::kMaxLifePercent] + merc_cry_stat(d2d::d2s::kMaxLifePercent)) / 100, 1));
+        const std::int64_t whole = actor->merc_st.life + gear.sum[d2d::d2s::kMaxLife]
+                                 + std::int64_t(actor->merc_st.life) * (gear.sum[d2d::d2s::kMaxLifePercent] + merc_cry_stat(d2d::d2s::kMaxLifePercent)) / 100;
+        return int(std::max<std::int64_t>((whole * 256 + gear.life_per_level) >> 8, 1));
     }
 
 // FUN_005ce1b0: the row from FUN_00645f00 for a unit not a player (0x645f17..0x645f5c): magicarrow (0x1b) at its

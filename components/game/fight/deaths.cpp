@@ -666,14 +666,45 @@ auto Fight::gain_exp(std::int64_t share, const Monster& monster, std::uint32_t n
         const auto save_class = std::size_t(std::max(actor->character.character_class, 0));
         const auto exp = d2d::rules::kill_award(int(std::min<std::int64_t>(share, 0x7fffffff)), int(actor->character.stats.get(d2d::d2s::kLevel)), monster.stats.level,
                                                 int(actor->psum[d2d::d2s::kAddExperience]), game_data->exp_ratio, game_data->exp_ratio_shift, game_data->max_level);   // item_addexperience: the experience shrine
+        const auto before = actor->character.stats;
         const int levels_gained = d2d::rules::gain_exp(actor->character.stats, exp, game_data->exp_next, game_data->class_gains[save_class], game_data->max_level);
         d2d::log::info("{} killed {} (+{} exp){}", actor->character.name, monster.npc.name, exp, levels_gained ? std::format(", level {}", actor->character.stats.get(d2d::d2s::kLevel)) : "");
         if (levels_gained) {
-            actor->character.panel = panel_stats(*game_data, actor->character.header, actor->character.items, actor->character.stats);
+            levelled_up(before);
             // The server's unit sound event 2 (FUN_00570880 → FUN_00553380),
             // sent to the player alone as S→C 0x2C; the client plays
             // Sounds.txt 7, cursor_level_up, not placed (FUN_004cb9c0).
             cues.cue(d2d::rules::sound_ids::kCursorLevelUp, now_ms, actor->player.x, actor->player.y);
+        }
+    }
+
+// The level-up's refill (FUN_00570880: FUN_00625d10 / 25d60 / 25db0) reads the maxima at the new
+// level: game.exe recomputes the totals keyed on the level stat as it changes (FUN_006266c0, op 2's
+// base `level`), so the gear's per-level life, mana and stamina (216, 217, 242) and the shares of
+// its per-level vitality and energy (op 9 / op 8) are in them before the refill. rules::gain_exp
+// refilled to the old ones; update_fighters keeps item_max[k] as the gear's share it last added,
+// so the growth goes into both and the next frame adds nothing twice. The items' max life / mana %
+// (76 / 77, op 11) is of the raw maximum, which the level's own gain raised: its share grows too.
+// Battle Orders' share raises the current with it in update_fighters. Life only above 0.
+auto Fight::levelled_up(const d2d::d2s::Stats& before) -> void {
+        using namespace d2d::d2s;
+        const auto was = panel_stats(*game_data, actor->character.header, actor->character.items, before);
+        actor->character.panel = panel_stats(*game_data, actor->character.header, actor->character.items, actor->character.stats);
+        const auto& now = actor->character.panel;
+        constexpr std::array<std::pair<std::size_t, std::size_t>, 3> kMax{ { { kMaxLife, kLife }, { kMaxMana, kMana }, { kMaxStamina, kStamina } } };
+        const std::array<std::int64_t, 2> orders{ actor->bo_life, actor->bo_mana };
+        auto& values = actor->character.stats.values;
+        for (std::size_t k = 0; k < kMax.size(); ++k) {
+            std::int64_t grown = (now.bonus[kMax[k].first] - was.bonus[kMax[k].first]) * 256 + now.per_level_max[k] - was.per_level_max[k];
+            if (k < orders.size()) {                      // update_fighters' item_share, of the raw maximum then and now
+                const auto share = [&](std::int64_t maximum, const PanelStats& panel) {
+                    return (maximum - actor->item_max[k] - orders[k] + panel.max_flat[k] * 256) * panel.max_percent[k] / 100;
+                };
+                grown += share(values[kMax[k].first], now) - share(before.values[kMax[k].first], was);
+            }
+            values[kMax[k].first] += grown;
+            actor->item_max[k] += grown;
+            if (kMax[k].second != kLife || values[kLife] > 0) values[kMax[k].second] = values[kMax[k].first];
         }
     }
 

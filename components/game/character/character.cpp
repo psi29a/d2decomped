@@ -4,10 +4,12 @@
 
 #include "gamedata.hpp"
 
+#include <combat.hpp>
 #include <d2s.hpp>
 #include <d2s_items.hpp>
 #include <item_gen.hpp>
 #include <item_price.hpp>
+#include <per_level.hpp>
 #include <quests_act5.hpp>
 #include <rules.hpp>
 #include <set_list.hpp>
@@ -224,7 +226,7 @@ PanelStats panel_stats(const GameData& game_data, const d2d::d2s::Header& header
     PanelStats panel;
     const auto lvl = stats.get(d2d::d2s::kLevel);
     if (lvl >= 0 && std::size_t(lvl) + 1 < game_data.exp_next.size()) panel.next = game_data.exp_next[std::size_t(lvl)];
-    std::array<std::int64_t, d2d::d2s::kMaxManaPercent + 1> sum{};
+    d2d::rules::StatSum sum{};
     auto add = [&](const std::vector<d2d::d2s::ItemProp>& props) {
         for (const auto& prop : props) if (prop.stat >= 0 && std::size_t(prop.stat) < sum.size()) sum[std::size_t(prop.stat)] += prop.value;
     };
@@ -252,6 +254,10 @@ PanelStats panel_stats(const GameData& game_data, const d2d::d2s::Header& header
         if (passive.stat >= 0 && passive.stat < 64) sum[std::size_t(passive.stat)] += passive.value;
         if (passive.stat == d2d::d2s::kSkillArmorPercent) skill_def += passive.value;
     }
+    // The per-level stats (ItemStatCost op 2) onto their targets: the attributes, and through
+    // vitality and energy the maxima, the resistances; the maxima's own in 256ths (update_fighters).
+    const auto maxima = d2d::rules::add_per_level(sum, lvl);
+    panel.per_level_max = { maxima.life, maxima.mana, maxima.stamina };
     for (std::size_t i = 0; i < 12; ++i) panel.bonus[i] = sum[i];
     panel.max_percent = { sum[d2d::d2s::kMaxLifePercent], sum[d2d::d2s::kMaxManaPercent] };
     panel.max_flat = { sum[d2d::d2s::kMaxLife], sum[d2d::d2s::kMaxMana], sum[d2d::d2s::kMaxStamina] };

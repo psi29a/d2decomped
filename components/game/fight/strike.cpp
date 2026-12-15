@@ -27,6 +27,7 @@
 #include <leap.hpp>
 #include <monsters.hpp>
 #include <overlays.hpp>
+#include <per_level.hpp>
 #include <pets.hpp>
 #include <points.hpp>
 #include <rules.hpp>
@@ -134,6 +135,12 @@ auto Fight::player_fighter(d2d::rules::Fighter* kick ,
             add(weapon_sum, weapon->props);
             for (const auto& item : weapon->socketed_items) add(weapon_sum, socket_props(*game_data, *weapon, item));
         }
+        // The per-level stats (ItemStatCost op 2) onto their targets, from the whole sum; the kick's and the
+        // panel's base below take theirs again from what's left with the weapon's stats off (FUN_006266c0
+        // recomputes a target as its source changes). Their maxima are panel_stats'.
+        const std::int64_t clvl = actor->character.stats.get(kLevel);
+        const d2d::rules::StatSum unfolded = kick ? sum : d2d::rules::StatSum{};
+        d2d::rules::add_per_level(sum, clvl);
         if (sum_out) *sum_out = sum;
         const auto fighter_stats = [](const d2d::rules::StatSum& gear) {
             d2d::rules::StatSum stats = gear;                // the record's own copy, adjusted
@@ -178,9 +185,10 @@ auto Fight::player_fighter(d2d::rules::Fighter* kick ,
         }
         fighter.half_freeze = sum[kHalfFreezeDuration] > 0; fighter.cannot_freeze = sum[kCannotBeFrozen] > 0;
         if (kick) {                                          // the weapon's stats off, its attack rating kept
-            auto bare = sum;
+            auto bare = unfolded;
             for (std::size_t i = 0; i < bare.size(); ++i) bare[i] -= weapon_sum[i];
-            const auto weapon_off = bare;                        // the panel's: the wielded weapon alone off (FUN_004e9040 -> FUN_00627910)
+            auto weapon_off = bare;                              // the panel's: the wielded weapon alone off (FUN_004e9040 -> FUN_00627910)
+            d2d::rules::add_per_level(weapon_off, clvl);
             // FUN_00646280 (0x646300..): the other hand's item too when it is a weapon (type 0x2d), usable and its
             // stats on (FUN_00629bb0, FUN_0062a4e0, FUN_00625820), as FUN_004ebb50 does.
             for (const auto& item : actor->character.items) {
@@ -193,6 +201,7 @@ auto Fight::player_fighter(d2d::rules::Fighter* kick ,
                 for (const auto& socketed : item.socketed_items) add(other, socket_props(*game_data, item, socketed));
                 for (std::size_t i = 0; i < bare.size(); ++i) bare[i] -= other[i];
             }
+            d2d::rules::add_per_level(bare, clvl);
             *kick = d2d::rules::make_fighter(game_data->rules, nullptr, shield, fighter_stats(bare), {}, actor->character.stats, gains,
                                              int(actor->character.panel.defense), res, boots);
             kick->record_poison_len = record_length(bare);
@@ -344,7 +353,8 @@ auto Fight::update_fighters(std::uint32_t now_ms) -> void {
         // the raw maximum (own + the items' flat +life / +mana), not of the
         // attributes' op 8 share. Battle Orders' part raises life and mana
         // with it; the items' maxima follow what's worn, life and mana only
-        // stay under them.
+        // stay under them. The per-level maxima (216, 217, 242: op 2, in
+        // 256ths) join the items' share, outside the % base as the op 8 share.
         {
             constexpr std::array<std::pair<int, int>, 3> kMax{ { { kMaxLife, kLife }, { kMaxMana, kMana }, { kMaxStamina, kStamina } } };
             constexpr std::array<std::size_t, 3> kBonus{ kMaxLife, kMaxMana, kMaxStamina };
@@ -353,7 +363,7 @@ auto Fight::update_fighters(std::uint32_t now_ms) -> void {
             for (std::size_t k = 0; k < 3; ++k) {
                 auto& maximum = actor->character.stats.values[std::size_t(kMax[k].first)];
                 auto& current = actor->character.stats.values[std::size_t(kMax[k].second)];
-                std::int64_t want = actor->character.panel.bonus[kBonus[k]] * 256;
+                std::int64_t want = actor->character.panel.bonus[kBonus[k]] * 256 + actor->character.panel.per_level_max[k];
                 if (k < 2) {                              // Miriam: (409 + 466) mana +42% + 54 = the host's 1296
                     const std::int64_t raw = maximum - actor->item_max[k] - *bo_share[k] + actor->character.panel.max_flat[k] * 256;
                     const std::int64_t item_share = raw * actor->character.panel.max_percent[k] / 100;

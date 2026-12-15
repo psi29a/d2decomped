@@ -118,20 +118,23 @@ void add_resist(Fighter& fighter, std::size_t element, int value) {
 // Builds the Fighter from the worn weapon / shield, the summed item stats
 // (`sum`: everything worn and carried; `weapon_sum`: the weapon and what's
 // socketed in it), the character's stats and class; defense and
-// resistances come from the char panel's sums.
+// resistances come from the char panel's sums. Strength and dexterity are
+// the unit's totals, its own (`stats`) + `sum`'s: FUN_0057b420,
+// FUN_00622560 and FUN_00622720 read them through FUN_00625480, the totals
+// FUN_006266c0 keeps (FUN_00626200: every list's, the gear's in).
 
 //   damage (FUN_0057b420): the weapon's min/max with its own enhanced
 //     damage 18 / 17 (+219 per level) — op 13 stats, which only touch the
 //     item they're on — plus 21 / 22 (+218 per level) flat and 111 on both;
 //     then one percentage: 25 damagepercent + str x StrBonus / 100 +
 //     dex x DexBonus / 100 (at least -90). Barehanded 1-2 and no stat bonus.
-//   attack rating (FUN_00622560): (dex - 7) x 5 + ToHitFactor + 19 (+224
-//     per level), x (1 + 119 %)
+//   attack rating (FUN_00622560): (dex - 7) x 5 + ToHitFactor + 19, x (1 +
+//     119 %)
 //   block (FUN_00622720, a shield only): (shield block + BlockFactor + 20) x
 //     (dex - 15) / (clvl x 2), at most 75
 //   elements: 48/49 fire, 50/51 lightning, 54/55 cold (56 ticks), 57/58
 //     poison per tick in 256ths (59 ticks), 52/53 magic
-//   136 crushing blow, 141 (+250 per level) deadly strike, 337 critical
+//   136 crushing blow, 141 deadly strike, 337 critical
 //   strike, 135 open wounds, 81 knockback, 60/62 life/mana steal, 93 IAS
 //   (weapon speed WSM), 96 FRW, 99 FHR, 102 FBR, 33 / 32 defense vs melee /
 //   missiles, 338 / 339 / 340 dodge / avoid / evade, 36 damage reduced %
@@ -148,7 +151,7 @@ Fighter make_fighter(const Tables& tables, const d2d::d2s::Item* weapon, const d
     Fighter fighter;
     const auto stat = [&](int id) { return sum[std::size_t(id)]; };
     const auto weapon_stat = [&](int id) { return weapon_sum[std::size_t(id)]; };
-    const std::int64_t clvl = std::max<std::int64_t>(stats.get(kLevel), 1), str = stats.get(kStr), dex = stats.get(kDex);
+    const std::int64_t clvl = std::max<std::int64_t>(stats.get(kLevel), 1), str = stats.get(kStr) + stat(kStr), dex = stats.get(kDex) + stat(kDex);
     const ItemBase* weapon_base = nullptr;
     if (weapon && item_usable(*weapon)) if (const auto found = tables.item_base.find(weapon->code); found != tables.item_base.end()) weapon_base = &found->second;   // a broken or 0x4000 one's stats are off (FUN_0055f850, FUN_0055dbc0)
     if (weapon) if (const auto found = tables.item_base.find(weapon->code); found != tables.item_base.end() && found->second.hit_class) fighter.hit_class = found->second.hit_class;
@@ -203,7 +206,7 @@ Fighter make_fighter(const Tables& tables, const d2d::d2s::Item* weapon, const d
     fighter.demon_pct = int(stat(kDemonDamagePercent));
     fighter.min = int(std::max<std::int64_t>((low + low * pct / 100) >> 8, 1));
     fighter.max = int(std::max<std::int64_t>((high + high * pct / 100) >> 8, fighter.min));
-    fighter.ar_base = int(dex * 5 - 35 + gains.to_hit + stat(kToHit) + stat(kToHitPerLevel) * clvl / 8);
+    fighter.ar_base = int(dex * 5 - 35 + gains.to_hit + stat(kToHit));
     fighter.ar_pct = int(stat(kToHitPercent) + stat(kPassiveMasteryMeleeToHit));
     fighter.ar_base_bare = fighter.ar_base;
     fighter.mastery_tohit = int(stat(kPassiveMasteryMeleeToHit));
@@ -235,7 +238,7 @@ Fighter make_fighter(const Tables& tables, const d2d::d2s::Item* weapon, const d
     fighter.record_poison_len = int(stat(kPoisonLength));   // a player's: player_fighter's, before poison_count
     fighter.poison_mastery = int(stat(kPassivePoisonMastery));
     fighter.stun_len = int(stat(kStunLength));
-    fighter.crushing = int(stat(kCrushingBlow)); fighter.deadly = int(stat(kDeadlyStrike) + stat(kDeadlyStrikePerLevel) * clvl / 8); fighter.critical = int(stat(kPassiveCriticalStrike));
+    fighter.crushing = int(stat(kCrushingBlow)); fighter.deadly = int(stat(kDeadlyStrike)); fighter.critical = int(stat(kPassiveCriticalStrike));
     // FUN_0057b7d0 (a player's or hireling's record) / FUN_0064b860 (a SrcDamage missile's, 0x64bcbb..0x64bcf3).
     fighter.bypass = (stat(kBypassUndead) != 0 ? 0x100 : 0) | (stat(kBypassDemons) != 0 ? 0x200 : 0) | (stat(kBypassBeasts) != 0 ? 0x400 : 0);
     fighter.mastery_crit = int(stat(kPassiveMasteryMeleeCritical)); fighter.weapon_block = int(stat(kPassiveWeaponBlock));
