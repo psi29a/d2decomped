@@ -34,7 +34,7 @@ from pathlib import Path
 
 from unicorn.x86_const import (UC_X86_REG_EAX, UC_X86_REG_EBP, UC_X86_REG_EBX,
                                UC_X86_REG_EIP,
-                               UC_X86_REG_ECX, UC_X86_REG_EDX, UC_X86_REG_EDI,
+                               UC_X86_REG_ECX, UC_X86_REG_EDI,
                                UC_X86_REG_ESI, UC_X86_REG_ESP)
 
 import emu
@@ -422,7 +422,7 @@ def main():
         try:
             verify(machine, world, case)
         except (CaseFailure, RuntimeError) as exc:
-            raise SystemExit(f"case {index} failed: {describe(case)}: {exc}")
+            raise SystemExit(f"case {index} failed: {describe(case)}: {exc}") from exc
         if args.count <= 16:
             print(f"case {index} ok")
     print(f"ok: {len(cases)} cases for FUN_{FUNC:08x} {NAME}")
