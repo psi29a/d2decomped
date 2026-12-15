@@ -197,7 +197,7 @@ def build(machine, seed, **overrides):
 
     ms2 = _u32(machine.alloc(0x140))
     machine.mu.mem_write(ms2 + CAP_BYTE, bytes([cfg["cap"] & 0xFF]))
-    for offset, value in zip(COLOUR, (cfg["red"], cfg["green"], cfg["blue"])):
+    for offset, value in zip(COLOUR, (cfg["red"], cfg["green"], cfg["blue"]), strict=True):
         machine.mu.mem_write(ms2 + offset, bytes([value & 0xFF]))
 
     if cfg["null_unit"]:
@@ -400,7 +400,7 @@ def main():
     if args.mutation_check:
         for claim in CLAIMS:
             caught = False
-            for index, (name, overrides) in enumerate(FIXED):
+            for index, (_label, overrides) in enumerate(FIXED):
                 cfg = build(machine, args.seed + 900000 + index, **overrides)
                 try:
                     verify(machine, rig, cfg, claim=claim)
