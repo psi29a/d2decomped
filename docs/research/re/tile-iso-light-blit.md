@@ -34,15 +34,18 @@ after each row's writes.
 
 ## A signedness slip stays invisible
 
-A port that treats s1/s2 as unsigned where the binary uses SAR would differ from the
-traced model by exactly 2^25 per negative selector — but both scales multiply by 2^5, so
-the difference lands as 2^35 ≡ 0 (mod 2^32) and changes nothing observable. The oracle's
-model notes this at its shift site instead of carrying a decoy for it.
+A port that treats s1 as unsigned where the binary uses SAR would differ from the
+traced model by 2^25 per negative selector; s1 passes through both `<< 5` stages, so
+the difference lands as 2^35 ≡ 0 (mod 2^32) and changes nothing observable. The
+same slip on s2 passes through only the final `<< 5`: with `s1=0, s2=-1` the
+arithmetic shift gives T = 0xffffffe0 and the logical shift gives 0x3fffffe0, a
+difference of 2^30, so it is visible. The oracle's model notes the s1 case at its
+shift site instead of carrying a decoy for it.
 
 ## Verification
 
 tools/emu/tile_iso_light_blit.py runs the function on game.exe 1.14d against a model
-transcribed from 0x4f6bb0..0x4f6f14: baseline 60 cases plus seed sweeps 7/999/31415,
+transcribed from 0x4f6bb0..0x4f6f14: baseline 60 cases (measured 2026-12-15 with `cd tools/emu && .venv/bin/python tile_iso_light_blit.py --exe <game.exe> --mutation-check`; the case count on the run) plus seed sweeps 7/999/31415,
 `--mutation-check` with nine planted defects (selector_preupdate, term_scale_half,
 palette_index_swap, width_table_wrong_source, stride_dropped, row_limit_short,
 first_row_skipped, src_off_by_one, width_clamp_fallback), each caught at the default
