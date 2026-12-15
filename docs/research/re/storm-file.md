@@ -384,6 +384,20 @@ ref (XrefsTo: 0).
 | `FUN_0041ea20` | (a0, a1, a2, a3; `ret 0x10`): a stdcall forwarder to the SCOMP.CPP dispatcher core `FUN_0041e720`. EAX = a0, ECX = a2, callee stack[0..4] = a0, a1, a2, a3, 0; propagates the core's EAX unchanged. 30 bytes. No in-image CALL or data ref (XrefsTo: 0). |
 
 
+## SCOMP.CPP: the dispatcher core
+
+`FUN_0041e720` is the core the stdcall forwarder above calls. It takes five stack words
+(a0 destination, a1 pointer to the size, a2 source, a3 source size, a4 a handler word) and
+answers 1 or 0 with `RET 0x14`. The caller's a2 and a3 slots are reused as locals, so the
+words the caller left in them change during a run.
+
+| Function | What |
+|---|---|
+| `FUN_0041e720` | (a0 destination, a1 size in/out, a2 source, a3 source size, a4; `ret 0x14`): the SCOMP.CPP dispatcher core. A null destination, a requested size below the source size, a null source or a zero source size pushes 0x57, calls `FUN_0041c340` and answers 0. A source size equal to the requested size copies the source to the destination with `FUN_0041d2a0` (skipped when the two pointers are equal) and answers 1. Otherwise the source's first byte is the method byte and the payload is the source size minus one bytes behind it: the bits 0x8, 0x2, 0x1, the sign bit and 0x40 are counted and cleared in that order, a bit outside 0xcb answers 0 with the count left in the reused a3 slot, and the a2 slot becomes the work buffer. Two bits or more, or one bit whose payload range overlaps the destination, borrow the shared buffer (`FUN_0041e440`, EAX = the requested size, EBX = the marker word). The {mask, function} table at `0x6cfecc`..`0x6cfee8` runs from `0x6cfee8` down by 8 while its mask bit is set: an entry stages on the destination while the method count is odd and on the work buffer while it is even, the count steps down per entry, the staged range is clamped against the previous entry's buffer and size and the shared buffer, and the entry runs as function(staged, a size word preloaded with the requested size, the previous buffer, the previous size, a4; `ret 0xc`). The produced buffer copies to the destination when the two differ, the size the last entry wrote goes back through a1, the buffer is given back through `FUN_0041e510` and the answer is 1. A method byte of 0 runs no entry and copies the payload as it stands. Caller `FUN_0041ea20` |
+
+Verified by `tools/emu/scomp_dispatch_core.py --mutation-check`.
+
+
 ## PKWARE implode and explode (`0x6b01b0..0x6b1290`)
 
 The library behind `FUN_00415240`'s sector decompression above: its
