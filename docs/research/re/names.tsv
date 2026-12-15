@@ -1958,6 +1958,7 @@ address	name	evidence
 00526800	wide_length	ECX: u16 units before the 0; null 0
 00526940	wcs_str	wcsstr; null for a null side. 5 callers, ported: FUN_0048be00, FUN_005269d0 (unnamed-frontier.md)
 00526f20	narrow_to_wide	ECX dst u16*, EDX src bytes, stack count (ret 4): each byte zero-extended, stops at the NUL or count; then dst[i] = 0, or dst[count-1] = 0 when src[count] is not 0 (cursor-units.md)
+005272b0	label_compose	dest in ECX, name in EDX, stack p1, lim, style (ret 0xc): when p1 + name + 5 words exceed lim it copies only p1 into dest (or leaves dest untouched and returns len(p1)); otherwise a jump table keyed by a remap of style assembles dest from the two strings — " de ", " di ", possessive pieces chosen by last-character predicates on sets "s"/"sz" or a first-character predicate over "aeiou", or a bracketed "(name) " form. Callers item_text_ear_name (FUN_00484c90), player_name_label (FUN_00452af0). tools/emu/label_compose.py (label_compose.md)
 00527720	tbl_buffers_free	Frees 0x882b28, 0x882b24, 0x882b2c (delete[]). Only caller FUN_00524e40 (unnamed-frontier.md)
 00527790	load_font_map	Loads KAMAP ranges and entries from default.map; only the low bytes of entry pairs are stored (language.md; unicode_kamap.py).
 00527ae0	compare_unsigned_at_2	Compare unsigned fields at offset 2 by subtraction (source-leaf-routines.md)
