@@ -959,6 +959,9 @@ struct World {
     [[nodiscard]] static bool warp_clicked(const LevelWarp& warp, float x, float y);
     // The cell spot at the middle of the warp's Select box: a click there is on it (warp_clicked).
     [[nodiscard]] static std::pair<float, float> warp_click_spot(const LevelWarp& warp);
+    // Whether its Select box has an area: LvlWarp's 0 x 0 ones (the sewer trapdoors, the temple stairs, Arreat
+    // Summit's) are taken through an object by them, not a click.
+    [[nodiscard]] static bool warp_has_click_box(const LevelWarp& warp);
     // Within reach of the warp's tile unit: rules::unit_distance (the
     // player's size 2, a warp unit's 0) under rules::kWarpReach (FUN_00641530).
     [[nodiscard]] static bool warp_close(const LevelWarp& warp, float x, float y);

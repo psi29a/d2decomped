@@ -29,6 +29,10 @@ int main() try {
             if (World::warp_clicked(warp, spot_x + 5.f, spot_y + 5.f)) throw std::runtime_error("a spot 5 cells off is on the Select box");
             ++checked;
         }
+    // LvlWarp's 0 x 0 boxes (rows 19, 50, 60, 61, 64, 79, 80) have no click: the pad doesn't aim at them.
+    Level::Warp boxless{};
+    boxless.select = { -10, -10, 0, 0 };
+    if (World::warp_has_click_box(boxless) || !World::warp_has_click_box(Level::Warp{ .select = kBoxes[0] })) throw std::runtime_error("a warp's click box");
     std::printf("OK: warp_click_spot, %d boxes\n", checked);
     return 0;
 } catch (const std::exception& error) {

@@ -479,9 +479,11 @@ auto ClientSession::pad_pick(const PadPlayer& player_pad, const UnitState& unit,
             if (portal.which < int(d2d::game::World::kGamePortals)) things.push_back({ -2000 - portal.which, portal.x, portal.y });
         for (const auto& corpse : view.corpses) things.push_back({ -3000 - corpse.which, corpse.x, corpse.y });
         // A cave mouth or stairs: the mouse clicks its Select box (World::warp_clicked), the pad aims at its tile unit.
+        // One with no box goes through the object by it (a trapdoor, the temple stairs), already a thing above.
         constexpr int kWarpIds = -5000;
         if (level)
-            for (std::size_t i = 0; i < level->warps.size(); ++i) things.push_back({ kWarpIds - int(i), level->warps[i].unit_x, level->warps[i].unit_y });
+            for (std::size_t i = 0; i < level->warps.size(); ++i)
+                if (d2d::game::World::warp_has_click_box(level->warps[i])) things.push_back({ kWarpIds - int(i), level->warps[i].unit_x, level->warps[i].unit_y });
         const int pick = pad::pick_target(hero_x, hero_y, face_x, face_y, things, -1, pad::Aim{ 4.5f, 4.5f, -0.2f });
         if (pick < 0) return {};
         const auto& thing = things[std::size_t(pick)];

@@ -779,6 +779,8 @@ auto World::warp_click_spot(const LevelWarp& warp) -> std::pair<float, float> {
     return { (sum + diff) / 2, (sum - diff) / 2 };
 }
 
+auto World::warp_has_click_box(const LevelWarp& warp) -> bool { return warp.select[2] > 0 && warp.select[3] > 0; }
+
 auto World::warp_close(const LevelWarp& warp, float x, float y) -> bool {
     const auto subtile = [](float cells) { return int(std::floor(cells * 5)); };
     return d2d::rules::unit_distance(subtile(x) - subtile(warp.unit_x), subtile(y) - subtile(warp.unit_y), 2, 0) < d2d::rules::kWarpReach;
