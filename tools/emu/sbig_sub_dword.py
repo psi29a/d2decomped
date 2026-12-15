@@ -275,7 +275,7 @@ def verify(rig, cfg, machine, claim=None):
     if got != events:
         raise CaseFailure(f"events {got!r} want {events!r}")
     labels = (CAP, USED, BUF, STEP, FIRST)
-    for offset, want in zip(labels, want_fields):
+    for offset, want in zip(labels, want_fields, strict=True):
         got_field = machine.r32(cfg["dst"] + offset)
         if got_field != want:
             raise CaseFailure(f"the result record +{offset:#x}: "
@@ -375,7 +375,7 @@ def main():
                   "step_store_ignored")
         for claim in claims:
             caught = False
-            for index, (name, overrides) in enumerate(FIXED):
+            for index, (_label, overrides) in enumerate(FIXED):
                 cfg = build(machine, args.seed + 900000 + index, **overrides)
                 try:
                     verify(rig, cfg, machine, claim=claim)
