@@ -45,10 +45,10 @@ the function stores nothing, that ordered event list plus the two predicates'
 scripted answers is the whole observable. The model rebuilds the selection from
 the bits above: which sends fire for a given pair of flag words, whether bit 16
 or bit 11 wins for the pkt-11 value, the identity compare against the player
-unit, the "already sent" gate on `[EBP+0xc]`, and the five tail codes. Five
-fixed cases cover each branch (player is the unit, distinct player, null unit);
-300 random cases per run re-roll the flag words, fixtures, predicates and the
-sent flag.
+unit, the "already sent" gate on `[EBP+0xc]`, and the five tail codes. The fixed cases from `fixed_cases()` cover each branch (player is the unit,
+distinct player, null unit); the oracle adds random cases up to `--count`
+(default 24 in total) that re-roll the flag words, fixtures, predicates and the
+sent flag. Run 2026-12-15: `cd tools/emu && .venv/bin/python unit_state_burst.py --exe <game.exe> --mutation-check`.
 
 Six mutants are planted in the model: `pkt11_value_inverted` (the pushed value
 flips), `player_identity_check_dropped`, `sent_flag_ignored`,
