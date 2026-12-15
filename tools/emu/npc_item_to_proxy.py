@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Verify game.exe 1.14d's move of an item into the NPC proxy inventory, FUN_00576650.
 
-Run: cd tools/emu; .venv/bin/python -u npc_item_to_proxy.py --exe ../../../deps/bin/game.exe --mutation-check
+Run: cd tools/emu; .venv/bin/python -u npc_item_to_proxy.py --exe /path/to/game.exe --mutation-check
 
 # gaps-runs: 00576650
 
@@ -72,7 +72,7 @@ class Case:
 
     def __init__(self, machine, proxy=0, flag=0, guid=0, keep=0x40,
                  item=True, npc=True, command=0, detached=0, plant=0):
-        self.item = machine.alloc(ITEM) if item else 0
+        self.item = machine.alloc(max(ITEM, PERSISTENT + 4)) if item else 0
         self.npc = machine.alloc(ITEM) if npc else 0
         self.game = machine.alloc(8)
         self.player = machine.alloc(ITEM)
@@ -115,7 +115,8 @@ def model(stack, case, claim=None):
     if claim == "move_zero_wrong":
         args[3] = 1
     if claim != "move_call_dropped":
-        events.append(("move",) + tuple(args))
+        move_regs = (case.npc, case.game) if claim == "move_operands_swapped" else (case.game, case.npc)
+        events.append(("move",) + move_regs + tuple(args))
     take = bool(case.flag)
     if claim == "flag_test_dropped":
         take = True
@@ -157,6 +158,8 @@ class World:
         """Arm the rig with one case's answers."""
         self.events = []
         self.case = case
+        if case.item:
+            self.machine.w32(case.item + PERSISTENT, case.keep)
 
     def on_find(self, machine):
         self.events.append(("find", machine.mu.reg_read(UC_X86_REG_ECX),
@@ -164,7 +167,9 @@ class World:
         return self.case.proxy
 
     def on_move(self, machine):
-        self.events.append(("move", machine.arg(0), machine.arg(1), machine.arg(2),
+        self.events.append(("move", machine.mu.reg_read(UC_X86_REG_ECX) & 0xFFFFFFFF,
+                            machine.mu.reg_read(UC_X86_REG_EDX) & 0xFFFFFFFF,
+                            machine.arg(0), machine.arg(1), machine.arg(2),
                             machine.arg(3), machine.arg(4), machine.arg(5)))
         return 0
 
@@ -230,6 +235,7 @@ CLAIMS = (
     "move_inventory_wrong",
     "move_zero_wrong",
     "move_call_dropped",
+    "move_operands_swapped",
     "flag_test_dropped",
     "flag_branch_inverted",
     "or_dropped",
