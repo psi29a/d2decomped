@@ -144,7 +144,7 @@ would use them:
 ## The logon step: `FUN_005221f0` (ECX the user, EDX a password, one stack word)
 
 Cited. `logon_word_send_pick` (`FUN_0051c350`, its reply word 1 branch, after
-`FUN_00520c00` clears the 0x56 and 0x52 slots) calls it and answers with the 0
+`FUN_00520c00` clears the two reply arrays at index 0x56) calls it and answers with the 0
 it returns. The body zeroes the record at `0x882680` (`0xbc` bytes,
 `FUN_0041d300`) and the counter at `0x882538`, copies ECX, EDX and the stack
 word into `0x100`-byte buffers with `FUN_004135d0` and uppercases those three
@@ -157,4 +157,4 @@ and `FUN_0051c5c0` sends id `0x55` with A, that copy and its NUL, a size of
 `strlen + 0x21`.
 
 Re-check: `cd tools/emu && .venv/bin/python bnet_logon_srp_send.py --exe
-/path/to/game.exe --mutation-check` (17 mutants caught).
+/path/to/game.exe --mutation-check` (17 mutants caught, run 2026-12-15).
