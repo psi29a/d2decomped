@@ -187,7 +187,7 @@ Two runtime primitives own the pool:
 | 4    | `FUN_004fc7a0` | Hitbox                         |
 | 5    | `FUN_005084f0` | (unknown — sub-menu marker?)    |
 | 6    | `FUN_00501290` | Button (chrome + label + click) |
-| 7    | `FUN_005075e0` | (unknown)                       |
+| 7    | `FUN_005075e0` | The kind-7 list control: `list_control_new` (list-control-new.md) |
 | 8    | `FUN_004fd9d0` | The D2Win timer control: see "Kind 8" below |
 | 9    | `FUN_00506b70` | (unknown)                       |
 | 10   | `FUN_00507e50` | The kind-10 control built from `.\Src\D2WinProgressBar.cpp` (`d2win_progressbar_new`, checked by tools/emu/d2win_progressbar_new.py --mutation-check); its handler `kind10_draw_red_rect` paints one rectangle at the record's x, y |
