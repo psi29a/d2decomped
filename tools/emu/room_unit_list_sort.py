@@ -8,7 +8,7 @@ Run: cd tools/emu; .venv/bin/python -u room_unit_list_sort.py --exe ../../../dep
 drlg.md:1479 reads it: `FUN_00619ea0(room1)` calls `FUN_0064c0c0` to sort the
 primary unit list at room1 +0x74 by `FUN_006206b0`'s y value (links +0xe8),
 then returns its head. This row adds the reading from the disassembly and the
-oracle run. Read from the disassembly (148 bytes, 0x64c0c0..0x64c152), from
+oracle run. Read from the disassembly (148 bytes, 0x64c0c0..0x64c153), from
 `FUN_00619f60` (the head-cell accessor drlg.md:1490 reads as returning room1
 +0x74) and from the key `FUN_006206b0` (the unit's type picks the record's word
 at +0x8 or `FUN_006489d0` on it). Run by `tools/emu/room_unit_list_sort.py`
@@ -92,7 +92,7 @@ class Case:
         self.keys = list(keys)
         self.head = 0 if head else (self.nodes[0] if self.nodes else 0)
         self.links = {node: self.next_of(index) for index, node in enumerate(self.nodes)}
-        self.key_map = {node: key & MASK for node, key in zip(self.nodes, self.keys)}
+        self.key_map = {node: key & MASK for node, key in zip(self.nodes, self.keys, strict=True)}
 
     def next_of(self, index):
         """The node after this one in the starting chain, or zero at the tail."""
@@ -376,7 +376,7 @@ def main():
         try:
             verify(machine, world, case)
         except (CaseFailure, RuntimeError) as exc:
-            raise SystemExit(f"case {index} failed: {describe(case)}: {exc}")
+            raise SystemExit(f"case {index} failed: {describe(case)}: {exc}") from None
         if args.count <= 16:
             print(f"case {index} ok")
     print(f"ok: {len(cases)} cases for FUN_{FUNC:08x} {NAME}")
