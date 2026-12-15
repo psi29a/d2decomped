@@ -398,8 +398,13 @@ def main():
     if hashlib.sha256(exe.read_bytes()).hexdigest() != SHA256:
         raise SystemExit(f"{exe} is not the game.exe 1.14d this oracle reads")
     if args.mutation_check:
+        effective = max(args.count, 12)
+        baseline = check(exe, args.seed, effective)
+        if baseline is not None:
+            print(f"FAIL baseline: {baseline}")
+            return 1
         for mutation in MUTATIONS:
-            found = check(exe, args.seed, max(args.count, 12), mutation)
+            found = check(exe, args.seed, effective, mutation)
             if found is None:
                 print(f"FAIL mutation {mutation} not caught")
                 return 1
