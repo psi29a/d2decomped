@@ -25,11 +25,12 @@ module uses twice: `XrefsTo 0x75e880` lists this push and one more, the `DATA`
 reference at `0x4109d6` inside `FUN_004109d0`, which pushes the same address
 through a different slot, `0x006cc210`.
 
-`XrefsTo 0x4107a0` lists one call, at `0x407f43`, which `game-functions.tsv`
-places inside `FUN_00407de0`: the run there calls `FUN_0040f8a0` (the queue
-flush) just before and `FUN_0040ffd0` (the log-thread stop, whose caller
-log-manager.md names as `FUN_00407de0`) just after, so this call sits between
-the flush and the stop.
+`XrefsTo 0x4107a0` lists one call, at `0x407f43`, which lies in the unnamed
+function at `0x407f20` (0x407f20..0x407f6c, 77 bytes; the `_atexit` cleanup
+runtime-support.md records, with no row in `game-functions.tsv`): its run calls
+`FUN_0040f8a0` (the queue flush) just before and `FUN_0040ffd0` (the log-thread
+stop, log-manager.md) just after, so this call sits between the flush and the
+stop.
 
 The observables of a case: which slot fired and the view it got (its `ESP`, the
 word, `ECX`, `EDX`), the `EAX` the run ends with, the `ESP` the run ends with
