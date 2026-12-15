@@ -7,8 +7,8 @@ Run: cd tools/emu && .venv/bin/python scrollbar_method_run_callback.py --exe /pa
 
 # gaps-runs: FUN_004fd970
 
-`FUN_004fd970` (84 bytes, 0x4fd970..0x4fd9c4) is a cdecl on one stack word with
-a `RET 4`. It reads a control through the word its argument points at, insists
+`FUN_004fd970` (84 bytes, 0x4fd970..0x4fd9c4) takes one stack argument, the
+holder pointer, which the routine's `RET 4` pops. It reads a control through the word its argument points at, insists
 the control's kind is 8, and then runs the control's callback when the argument's
 second word is not 0x102 and its third word is 0x20. It answers 1 when it takes
 that path and 0 when either of the two argument words sends it away.
@@ -520,8 +520,11 @@ def main():
     parser.add_argument("--count", type=int, default=300)
     parser.add_argument("--mutation-check", action="store_true")
     options = parser.parse_args()
-    exe = options.exe or Path(os.environ.get("D2D_GAME_EXE", ""))
-    if not exe or not Path(exe).is_file():
+    exe = options.exe
+    if exe is None:
+        env = os.environ.get("D2_GAME_EXE") or os.environ.get("D2D_GAME_EXE")
+        exe = Path(env) if env else Path(emu.data_path()) / "bin" / "game.exe"
+    if not exe.is_file():
         raise SystemExit("pass --exe /path/to/game.exe (1.14d)")
     digest = hashlib.sha256(Path(exe).read_bytes()).hexdigest()
     if digest != SHA256:
