@@ -18,6 +18,7 @@ symbol for these functions.
 |---|---|---|---|
 | `FUN_00475b80` | `view_ramp_bytes` | Two arguments on the stack, cleaned by the callee (`RET 0x8`): the row count `[EBP+0x8]` and the column count `[EBP+0xc]`. It asks `0x517993` for `rows * rows * columns + 3` bytes, the size in `ECX` (`0x517993` is the VirtualAlloc wrapper: `PUSH 0x40`, `PUSH 0x3000`, `PUSH ECX`, `PUSH 0`, `CALL`, `RET`, so it pops nothing), and returns that pointer in `EAX`. A zero row count returns it without writing (`CMP ESI,0; JBE`). Otherwise the pointer receives `rows * rows * columns` bytes, the allocation less the 3: row `0..rows-1`, block `0..rows-1`, and in each block `columns` bytes taken from an accumulator that starts at `row << 16` and adds `(block - row) * 0x10000 / columns` — truncated towards zero — per byte, the byte being `(accumulator + (accumulator < 0 ? 0xffff : 0)) >> 16` as a byte. XrefsTo on 2026-12-05: three call sites, in `0x475df0`, which passes the row count `0x20` with the column counts `0x10`, `0x20` and `0x28` and stores the pointers in `DAT_007b9540`, `DAT_007b9544` and the slot after `DAT_007b954c`; `view_create` asserts `DAT_007b953c`, `DAT_007b9540` and `DAT_007b9544` (frontier-ring.md). The rows and the columns the oracle runs stay at 16 or below, so the accumulator stays non-negative for those arguments | no counterpart |
 | `FUN_00475c40` | `view_ramp_dwords` | Two arguments on the stack, cleaned by the callee (`RET 0x8`): the row count `[EBP+0x8]` and the column count `[EBP+0xc]`. It asks `0x517993` for `rows * rows * (columns + 1) * 4` bytes, the size in `ECX`, and returns that pointer in `EAX`. A zero row count returns it without writing (`CMP EBX,0; JBE 0x475d13`, the epilogue that skips the `POP EDI` of the `PUSH EDI` at `0x475c78`). Otherwise the pointer receives `rows * rows * (columns + 1)` dwords, the allocation exactly: row `0..rows-1`, block `0..rows-1`, `columns` dwords of `0x7b5c10 + (byte << 8)` and then one more dword of the same block carrying that block's last byte. The accumulator starts at `row << 16` and adds `(block - row) * 0x10000 / columns`, truncated towards zero, once per step, the byte being `(accumulator + (accumulator < 0 ? 0xffff : 0)) >> 16` as a byte. The `MOV CL,[EBP+0xf]` at `0x475c75` reads the high byte of the column count and the first step of the block overwrites `CL` before the dword after the block reads it. XrefsTo on 2026-12-05: one call site, in `0x475df0`, which passes the row count `0x20` and the column count `8` and stores the pointer in `DAT_007b953c`, the slot `view_create` asserts | no counterpart |
+| `FUN_00475df0` | `view_ramp_tables_init` | No argument and no register read: the five image dwords `DAT_007b953c`, `DAT_007b9540`, `DAT_007b9544`, `DAT_007b954c` and `DAT_007b9550` are each tested for 0 in that order, and the first one that is not 0 takes the internal-error path (`PUSH` the line `0xca`, `0xcb`, `0xcc`, `0xcd` or `0xce`, `CALL 0x408090`, `PUSH EAX`, `PUSH 0x6cc837`, `CALL 0x408a60`, `ADD ESP,0xc`, `PUSH -1`, `CALL 0x681e09`, which does not return). With the five at 0 the function copies the `0x3100` bytes of `0x81ea68` over `0x7b5c10` through `0x4fb1c0` (ECX the target), then calls `view_ramp_dwords(0x20, 8)`, `view_ramp_bytes(0x20, 0x10)`, `view_ramp_bytes(0x20, 0x20)`, `block_ptr_grid_build(0x20, 0x20)` and `view_ramp_bytes(0x20, 0x28)`, storing each pointer in the slot of the same position; `EAX` at the `RET` is the last pointer and the word at `0x7b9548` keeps its value. The one call site is `0x44f3dc` in `FUN_0044f360`, which frontier-ring.md ties to leaving the game. Verified view_ramp_tables_init.py | no counterpart |
 | `FUN_004fb1c0` | `fixed_memcpy_3100` | Twenty bytes, no stack word of its own: `PUSH 0x3100`, `PUSH 0x81ea68`, `PUSH ECX`, `CALL 0x006829c0`, `ADD ESP,0xc` and `RET`. The callee is `memcpy` (game-functions.tsv), a cdecl function of three stack words, so the three pushes hand it the destination in `ECX`, the fixed source `0x81ea68` and the fixed length `0x3100`, and `ADD ESP,0xc` takes them back, leaving the bare `RET` to put `ESP` 4 bytes above the entry `ESP`. The destination is the only argument that varies. `XrefsTo 0x4fb1c0` on 2026-12-09 lists one `UNCONDITIONAL_CALL`, at `0x475e5d` in `FUN_00475df0`, which sets `MOV ECX,0x7b5c10` first: the copy lays the `0x3100` bytes of `0x81ea68` over `0x7b5c10`; `view_ramp_dwords` does not read that table, it stores `0x7b5c10 + (byte << 8)` in its rows, pointers into the table the copy fills. item-names.md reads `0x81ea68` as the table `FUN_004fb1e0` fills with 49 shift tables of 256 bytes, and `0x3100` is 49 * `0x100`. | no counterpart |
 
 ## The disassembly of `FUN_00475b80`
@@ -169,7 +170,7 @@ symbol for these functions.
 ```
 
 `0x517993` has no `names.tsv` row; it is cited by address. `0x475df0`, the
-caller, has none either.
+caller, is read below.
 
 
 ## The fixed copy at `FUN_004fb1c0`
@@ -199,3 +200,81 @@ registers `memcpy` is entered with, the return word and the three pushed words
 under the entry `ESP`, the destination bytes the thunk leaves alone and the
 seven registers with the model of the reading. `--mutation-check` plants one
 defect at a time and the run names the count.
+
+## The caller `FUN_00475df0`
+
+`00475df0`..`00475ea8`, 185 bytes, read with `Disasm 0x475df0 0x475eb0` on
+2026-12-15. It takes no stack word and no register: the plain `RET` leaves
+`ESP` at the entry `ESP` + 4.
+
+```text
+00475df0  CMP dword ptr [0x007b953c],0x0        ; the first guard
+00475df7  JZ 0x00475e18
+00475df9  PUSH 0xca
+00475dfe  CALL 0x00408090                       ; shared by the five guards
+00475e03  PUSH EAX
+00475e04  PUSH 0x6cc837
+00475e09  CALL 0x00408a60
+00475e0e  ADD ESP,0xc
+00475e11  PUSH -0x1
+00475e13  CALL 0x00681e09
+00475e18  CMP dword ptr [0x007b9540],0x0        ; the second guard
+00475e1f  JZ 0x00475e28
+00475e21  PUSH 0xcb
+00475e26  JMP 0x00475dfe
+00475e28  CMP dword ptr [0x007b9544],0x0        ; the third guard
+00475e2f  JZ 0x00475e38
+00475e31  PUSH 0xcc
+00475e36  JMP 0x00475dfe
+00475e38  CMP dword ptr [0x007b954c],0x0        ; the fourth guard
+00475e3f  JZ 0x00475e48
+00475e41  PUSH 0xcd
+00475e46  JMP 0x00475dfe
+00475e48  CMP dword ptr [0x007b9550],0x0        ; the fifth guard
+00475e4f  JZ 0x00475e58
+00475e51  PUSH 0xce
+00475e56  JMP 0x00475dfe
+00475e58  MOV ECX,0x7b5c10
+00475e5d  CALL 0x004fb1c0                       ; the 0x3100-byte copy
+00475e62  PUSH 0x8
+00475e64  PUSH 0x20
+00475e66  CALL 0x00475c40                       ; view_ramp_dwords(0x20, 8)
+00475e6b  PUSH 0x10
+00475e6d  PUSH 0x20
+00475e6f  MOV [0x007b953c],EAX
+00475e74  CALL 0x00475b80                       ; view_ramp_bytes(0x20, 0x10)
+00475e79  PUSH 0x20
+00475e7b  PUSH 0x20
+00475e7d  MOV [0x007b9540],EAX
+00475e82  CALL 0x00475b80                       ; view_ramp_bytes(0x20, 0x20)
+00475e87  PUSH 0x20
+00475e89  PUSH 0x20
+00475e8b  MOV [0x007b9544],EAX
+00475e90  CALL 0x00475d30                       ; block_ptr_grid_build(0x20, 0x20)
+00475e95  PUSH 0x28
+00475e97  PUSH 0x20
+00475e99  MOV [0x007b954c],EAX
+00475e9e  CALL 0x00475b80                       ; view_ramp_bytes(0x20, 0x28)
+00475ea3  MOV [0x007b9550],EAX
+00475ea8  RET
+```
+
+The guards run in address order and the first non-zero one wins, so a run that
+takes the internal-error path leaves the five slots as it found them. The word
+at `0x7b9548` sits between the third and the fourth slot and the function
+leaves it alone.
+
+The oracle is `tools/emu/view_ramp_tables_init.py`; it hooks the copy and the
+four builders, so it claims the calls the function makes rather than the tables
+they build, and the internal-error trio, so a guard case ends where game.exe
+ends it:
+
+```sh
+cd tools/emu && .venv/bin/python view_ramp_tables_init.py --exe /path/to/game.exe --mutation-check
+```
+
+It checks the executable hash, the call log with the arguments each callee is
+entered with, the five slot words, the four image words around the slots, the
+word at `0x7b9548`, the return value in `EAX`, the six registers and the `ESP`
+the `RET` leaves. `--mutation-check` plants one defect at a time and the run
+names the count.
