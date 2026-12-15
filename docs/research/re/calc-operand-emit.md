@@ -5,7 +5,7 @@ reads operand emit as the pair `FUN_006c19c0` / `FUN_006c1a50` (skills.md:225:
 "small values emit op 4 (1-byte operand id), larger ones 5 (2-byte) or 6
 (4-byte)") and routes the ternary `:` token through this one (skills.md:204).
 This row adds the reading from the disassembly and the oracle run. Read from the
-disassembly (144 bytes, 0x6c1a50..0x6c1adc), from its twin `FUN_006c19c0`
+disassembly (143 bytes, 0x6c1a50..0x6c1ade), from its twin `FUN_006c19c0`
 (0x6c19c0..0x6c1a50, the same body with ops 7, 8 and 9) and from the one caller
 XrefsTo lists, `FUN_006c1ae0` at 0x6c1cb1, the skillcalc compiler. Run by
 `tools/emu/calc_operand_emit.py` (`--mutation-check`), which seeds a buffer with
