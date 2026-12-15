@@ -117,12 +117,12 @@ class Case:
 
     def arm(self, machine):
         """Seed the image words the function reads and writes."""
-        for slot, value in zip(SLOTS, self.values):
+        for slot, value in zip(SLOTS, self.values, strict=True):
             machine.w32(slot, value)
         machine.w32(GAP, self.gap)
-        for address, value in zip(BELOW, self.below):
+        for address, value in zip(BELOW, self.below, strict=True):
             machine.w32(address, value)
-        for address, value in zip(ABOVE, self.above):
+        for address, value in zip(ABOVE, self.above, strict=True):
             machine.w32(address, value)
 
 
@@ -263,7 +263,7 @@ def verify(machine, world, case, claim=None):
             if left != want_slots[index] & WORD_MASK:
                 diffs.append(f"the slot {slot:#x} left at {left:#x}, the model wants "
                              f"{want_slots[index] & WORD_MASK:#x}")
-        for address, want in zip(BELOW + ABOVE, want_untouched):
+        for address, want in zip(BELOW + ABOVE, want_untouched, strict=True):
             left = machine.r32(address)
             if left != want & WORD_MASK:
                 diffs.append(f"the word {address:#x} left at {left:#x}, the model wants {want & WORD_MASK:#x}")
@@ -346,7 +346,7 @@ def main():
         try:
             verify(machine, world, case)
         except (CaseFailure, RuntimeError) as exc:
-            raise SystemExit(f"case {index} failed: {describe(case)}: {exc}")
+            raise SystemExit(f"case {index} failed: {describe(case)}: {exc}") from None
         if args.count <= 16:
             print(f"case {index} ok")
     print(f"ok: {len(cases)} cases for FUN_{FUNC:08x} {NAME}")
