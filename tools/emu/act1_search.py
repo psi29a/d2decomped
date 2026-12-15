@@ -14,7 +14,7 @@
 
 Runs real Game.exe FUN_005f1380, FUN_005dcda0, FUN_00463860, FUN_005b0bd0,
 FUN_005dc380, FUN_005a0180, FUN_0058f0d0, and FUN_00552f60 unhooked; only
-leaf unit accessors 0x6259B0, 0x63A770, and 0x63A320 are hooked.
+leaf unit accessors 0x6259B0, 0x63A770, 0x63A320, 0x625480, and 0x625D10 are hooked.
 """
 import random
 import struct
@@ -264,7 +264,7 @@ class Harness:
         e.w32(self.game + mon_bucket_off + (2 & 0x7F) * 4, self.cand)
 
         self.ctx = e.alloc(0x20)
-        self.state = {"align": 0, "udead": 0, "shatter": 0}
+        self.state = {"align": 0, "udead": 0, "shatter": 0, "cur_fine": 0}
         st = self.state
 
         def hook_align(h) -> int:
@@ -283,11 +283,27 @@ class Harness:
             target_unit = self.searcher if self._cand_is_self else self.cand
             return int(bool(st["shatter"]) and unit == target_unit)
 
+        def hook_stat(h) -> int:
+            esp = h.mu.reg_read(UC_X86_REG_ESP)
+            unit = h.r32(esp + 4)
+            stat_id = h.r32(esp + 8)
+            target_unit = self.searcher if self._cand_is_self else self.cand
+            if unit == target_unit and stat_id == 6:
+                return st["cur_fine"]
+            return 25600
+
+        def hook_max_hp(h) -> int:
+            esp = h.mu.reg_read(UC_X86_REG_ESP)
+            _unit = h.r32(esp + 4)
+            return 25600
+
         # Leaf unit accessors only; FUN_005f1380, FUN_005dcda0, FUN_00463860,
         # FUN_005b0bd0, FUN_005dc380, FUN_005a0180, FUN_0058f0d0, and FUN_00552f60 run unhooked.
         e.hook(0x6259B0, hook_align, 1)
         e.hook(0x63A770, hook_udead, 1)
         e.hook(0x63A320, hook_hide, 1)
+        e.hook(0x625480, hook_stat, 3)
+        e.hook(0x625D10, hook_max_hp, 1)
         self._cand_is_self = False
 
     def run(self, spec: CaseSpec) -> int:
@@ -337,6 +353,7 @@ class Harness:
         self.state["align"] = spec.cand_align
         self.state["udead"] = spec.cand_udead
         self.state["shatter"] = spec.cand_shatter
+        self.state["cur_fine"] = spec.cur_fine
 
         ctx = self.ctx
         e.w32(ctx + 0x00, 0)
