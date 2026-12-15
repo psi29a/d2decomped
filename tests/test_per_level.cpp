@@ -7,6 +7,7 @@
 // op 2 rows over the whole 32-bit range (per_level_cases.inc). With a cases
 // file argument (per_level_op.py's `gen` output) it prints its `game` lines.
 
+#include <case_input.hpp>
 #include <combat.hpp>
 #include <per_level.hpp>
 
@@ -17,7 +18,7 @@
 #include <cstdio>
 #include <exception>
 #include <fstream>
-#include <sstream>
+#include <stdexcept>
 #include <string>
 
 namespace {
@@ -31,7 +32,7 @@ struct Case {
 // merc's gear, the finds). False when d2d's table has another row for the source.
 bool answer(const Case& test, std::int64_t& total) {
     const auto rows = d2d::rules::per_level_rows();
-    const auto row = std::ranges::find(rows, int(test.source), &d2d::rules::PerLevelRow::source);
+    const auto row = std::ranges::find_if(rows, [&](const d2d::rules::PerLevelRow& each) { return each.source == test.source; });   // no narrowing
     if (row == rows.end() || row->target != test.target || row->shift != test.param || row->value_shift != test.value_shift) return false;
     d2d::rules::StatSum sum{};
     sum[std::size_t(row->source)] = test.value;
@@ -53,20 +54,20 @@ int main(int argc, char** argv) try {
     using namespace d2d::rules;
     if (argc > 1) {
         std::ifstream input(argv[1]);
-        for (std::string line; std::getline(input, line);) {
-            std::istringstream fields(line);
-            Case test;
-            if (!(fields >> test.source >> test.target >> test.param >> test.value_shift >> test.value >> test.level >> test.raw >> test.unit_type)) continue;
+        if (!input) throw std::runtime_error(std::string("can't open ") + argv[1]);
+        int differs = 0;
+        for (Case test; d2d::test::read_case(input, test.source, test.target, test.param, test.value_shift, test.value, test.level, test.raw, test.unit_type);) {
             std::int64_t total = 0;
             if (!answer(test, total)) {
-                std::printf("table differs for source %lld\n", static_cast<long long>(test.source));
+                std::fprintf(stderr, "table differs for source %lld\n", static_cast<long long>(test.source));
+                ++differs;
                 continue;
             }
             std::printf("%lld\t%lld\t%lld\t%lld\t%lld\t%lld\n", static_cast<long long>(test.source), static_cast<long long>(test.value),
                         static_cast<long long>(test.level), static_cast<long long>(test.raw), static_cast<long long>(test.unit_type),
                         static_cast<long long>(total));
         }
-        return 0;
+        return differs == 0 ? 0 : 1;
     }
     const Case cases[] = {
 #include "per_level_cases.inc"
@@ -105,11 +106,13 @@ int main(int argc, char** argv) try {
     // Sandstorm Trek's stam/lvl 8 at level 99: 99 256ths, not a whole point.
     StatSum trek{};
     trek[242] = 8;
-    assert(add_per_level(trek, 99).stamina == 99);
+    const auto trek_maxima = add_per_level(trek, 99);
+    assert(trek_maxima.stamina == 99);
     // No level, no share (the base must be over 0).
     StatSum none{};
     none[220] = 8;
-    assert(add_per_level(none, 0).life == 0 && none[0] == 0);
+    const auto none_maxima = add_per_level(none, 0);
+    assert(none_maxima.life == 0 && none[0] == 0);
     std::puts("ok");
     return 0;
 } catch (const std::exception& error) {

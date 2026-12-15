@@ -114,7 +114,7 @@ def op2_rows():
     text = machine.mpq_file("data\\global\\excel\\ItemStatCost.txt").decode("latin-1")
     lines = [line.rstrip("\r") for line in text.split("\n") if line.strip("\r")]
     head = lines[0].split("\t")
-    table = [dict(zip(head, line.split("\t"))) for line in lines[1:]]
+    table = [dict(zip(head, line.split("\t"), strict=False)) for line in lines[1:]]
     ids = {row["Stat"]: int(row["ID"]) for row in table if row.get("ID")}
     rows = []
     for row in table:

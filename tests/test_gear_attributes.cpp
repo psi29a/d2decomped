@@ -42,7 +42,8 @@ int main() try {
     // The gear's points are the only ones when the save's are 0.
     d2d::d2s::Stats bare;
     bare.values[d2d::d2s::kLevel] = 1;
-    assert(make_fighter(tables, &hax, nullptr, gear, none, bare, {}, 0, {}).phys_pct == 30 + 40 / 2);
+    const Fighter gear_only = make_fighter(tables, &hax, nullptr, gear, none, bare, {}, 0, {});
+    assert(gear_only.phys_pct == 30 + 40 / 2);
     std::puts("ok");
     return 0;
 } catch (const std::exception& error) {
