@@ -546,9 +546,57 @@ cells.
   mode 2. The Cairn Stones' portal (object 60, `FUN_0056d130` to level 38)
   takes the same path: Tristram's twin stands by Tristram's one spawn tile
   (type 11; drlg.md "Spawn tiles and the start spot"), not at a preset.
-- **The object:** OP 15 frames at FrameDelta 200 (768 ms), then ON looping
+- **The object:** OP 15 frames at nominal FrameDelta 200, then ON looping
   (CycleAnim2); Lit1 18 / Lit2 19, (120, 120, 255); its COF's HD layer is
   transparent with draw effect 3 (additive), TR opaque. OperateRange 2.
+- **Client seed (object 59).** The sender takes the current mode at
+  `0x57204a`. The cast side starts in OP (`0x56d259`), its town twin in
+  ON (`0x56d104`). Packet 0x51 carries no seed. The handler at `0x45cbd0` calls
+  `FUN_00466300` and `FUN_00465fd0` advances the room1 pair at +0x6c
+  once. Its new low word and 666 start the unit's own stream. Each step
+  is low × 0x6ac690c5 + high, split into low and high 32-bit words.
+  `FUN_004bc720` calls `FUN_00624390` at 0x4bc7e1. With Sync 0 the
+  first mode gets 188 + (next low % 25). `FUN_004bcbb0` tests the counter
+  before adding the delta. On the tick after reaching frame 14, the
+  transition at 0x4bcc97 draws again. An assignment already in ON uses
+  only the first roll. The looping frames consume no further rolls.
+  Run `uv run python portal_seed.py` from tools/emu with 1.14d data.
+  From room {1, 666} the first unit seed is {0x6ac6935f, 666}, OP 210,
+  ON 193 on tick 19. A direct ON assignment instead gets 210.
+  d2d keeps these rates across snapshots. Its view has no server mode
+  byte, so a newly seen field end uses its nominal age to infer OP or ON.
+  The room stream depends on client unit arrival order (units.md), which
+  can differ from d2d's order, especially in the camp without placed-unit draws.
+  For deterministic runs set `D2D_PORTAL_RECORD` to a fresh file path.
+  The client appends one line per assignment, including re-entry. On a
+  separate run set only `D2D_PORTAL_REPLAY` to that file. Keep the same
+  map, positions and portal assignment order. Missing, malformed or mismatched
+  assignments stop playback. A shorter run can leave unused rows.
+  The space-separated columns are `TP1 mapSeed level slot x y mode
+  unitLowHex`. Time starts at the local assignment tick. Mode 1 starts
+  opening and 2 starts open. The final word is the unit's initial +0x28
+  seed in hex. Replay still advances the local room once per new portal.
+
+  To use original room captures, keep the matching d2d identity
+  columns, use the actual 0x51 mode and replace the last word with both
+  pre-assignment room words (+0x6c, +0x70) in hex. Change TP1 to ROOM1.
+  For example, `ROOM1 3 2 0 2 3 1 1 29a` gives
+  `TP1 3 2 0 2 3 1 6ac6935f` via
+  `uv run python portal_seed.py --rooms rooms.txt > portals.txt`.
+  This runs the original handler on each supplied state. Recording d2d
+  alone preserves its inferred values and cannot recover missing game history.
+  To measure prior draws, set only `D2D_PORTAL_HISTORY` to a fresh path.
+  Each RNG1 line contains the same map, level, slot, position and mode,
+  followed by the room index and four hex words (unit low, room start,
+  room low and high after assignment). Run
+  `python tools/portal_history.py history.txt --draws draws.csv > rooms.txt`
+  then convert rooms.txt as above. Each CSV group starts at the room's
+  initial state (start, 666) and lists each successive state through
+  the portal draw. Separate groups can overlap. Do not sum their counts.
+  The first full pair match within --limit (default one million) determines
+  the draw number. Missing room state or a failed match stops conversion.
+  This recovers the room sequence for the recorded client. It cannot
+  identify earlier consumers or recover a different client's unseen draws.
 - **Going through** (OperateFn 15, `FUN_00584870`): out by the linked portal.
   Refused within 5 s of the player's hostility time (player data +0x160; not
   in single player) and to other parties' portals. Arriving at the portal

@@ -15,18 +15,21 @@
 #include "panels/storage_close.hpp"
 #include "platform.hpp"
 #include "render/ingame.hpp"
+#include "render/object_frames.hpp"
 #include "scene.hpp"
 #include "skills/list.hpp"
 #include "ui.hpp"
 
 #include <cues.hpp>
 #include <d2s_items.hpp>
+#include <level.hpp>
 #include <level_ids.hpp>
 #include <log.hpp>
 #include <quest_log_send.hpp>
 #include <quests.hpp>
 #include <rules.hpp>
 #include <shake.hpp>
+#include <spawning.hpp>
 #include <userdir.hpp>
 
 #include <algorithm>
@@ -36,8 +39,11 @@
 #include <cstdlib>
 #include <filesystem>
 #include <format>
+#include <fstream>
+#include <ios>
 #include <optional>
 #include <span>
+#include <stdexcept>
 #include <string>
 #include <unordered_map>
 #include <utility>
@@ -67,9 +73,46 @@ auto ClientSession::publish() -> void {
 
 // Applies a replicated View; a change in its quest-log state stands in for the log sends not made at their own sites (FUN_00544190).
 auto ClientSession::take_view(std::span<const std::uint8_t> bytes, const View* local) -> bool {
+        const auto previous_portals = view.portals;
+        const auto* previous_level = view.level;
         if (!apply_view(*scene, bytes, view)) {
             d2d::log::warn("a View didn't apply ({} bytes)", bytes.size());
             return false;
+        }
+        // The camp uses preset rooms, absent from Level::rooms. Rebuild
+        // their initial client seeds in the order the rooms came up.
+        bool ready = true;
+        if (view.level == &scene->town && view.level->rooms.empty() && view.level->client_rooms.empty() && !view.portals.empty()) {
+            const auto& levels = world.fight.spawning.levels;
+            const auto state = levels.find(view.level);
+            const std::vector<std::size_t> empty;
+            const auto starts = d2d::game::camp_room1_seeds(*scene, state == levels.end() ? empty : state->second.client_order);
+            if (!starts) ready = false;   // builder busy: retry on the next snapshot
+            else {
+                view.level->client_room_starts.assign(starts->begin(), starts->end());
+                for (auto start : *starts) view.level->client_rooms.emplace_back(start);
+            }
+        }
+        if (ready) {
+            const auto previous = view.level == previous_level ? std::span<const View::Portal>(previous_portals) : std::span<const View::Portal>{};
+            // The trace covers one process, including any level changes.
+            static const char* const replay = std::getenv("D2D_PORTAL_REPLAY");
+            static const char* const record = std::getenv("D2D_PORTAL_RECORD");
+            static const char* const history = std::getenv("D2D_PORTAL_HISTORY");
+            if (history && (record || replay)) throw std::runtime_error("Run portal history capture separately");
+            if (record && replay) throw std::runtime_error("Choose either portal recording or replay");
+            static std::ifstream input;
+            static std::ofstream output;
+            if (replay && !input.is_open()) {
+                input.open(replay);
+                if (!input) throw std::runtime_error("Cannot open D2D_PORTAL_REPLAY");
+            }
+            if ((record || history) && !output.is_open()) {
+                output.open(history ? history : record, std::ios::app);
+                if (!output) throw std::runtime_error("Cannot open portal trace output");
+            }
+            assign_portals(view, previous, scene->town_portal, now_ms, kPortalOpenMs,
+                           { scene->map_seed, replay ? &input : nullptr, record ? &output : nullptr, history ? &output : nullptr });
         }
         if (local && !net_game && local->merc && view.merc) view.merc->fhr = local->merc->fhr;   // the wire has none: a local game keeps what World::view() computed
         if (local && !net_game && local->party_pets.size() == view.party_pets.size())             // nor a party merc's
@@ -153,6 +196,11 @@ std::filesystem::path automap_dir(const World& world) { return world.characters 
  * controller panel shortcuts alongside other screen state.
  */
 auto ClientSession::enter() -> void {
+        // The camp can survive a new game with the same map seed and difficulty.
+        if (scene && scene->town.rooms.empty()) {
+            scene->town.client_rooms.clear();
+            scene->town.client_room_starts.clear();
+        }
         shake = {}; quest_quakes.clear(); shake_rng = d2d::rules::Rng{ 666 };
         automap.cells.clear();                    // a new game: what the files beside the save kept
         for (auto& tree : automap.trees) tree.clear();

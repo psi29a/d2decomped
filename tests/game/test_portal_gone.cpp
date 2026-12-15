@@ -64,6 +64,9 @@ int main() try {
     walker.take_portal = int(pair + 2);
     world.close_portal_pair(pair);
     assert(walker.take_portal == int(pair + 2));
+    const auto& partner = world.add_player();
+    assert(partner.portal_pair > World::kGamePortals && partner.portal_pair % 2 == 0);
+    assert(World::portal_object(partner.portal_pair) == 59);
     std::printf("OK: a closed pair drops a walk to either end, keeps another pair's\n");
     return 0;
 } catch (const std::exception& error) {

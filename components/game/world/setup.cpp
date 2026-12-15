@@ -127,8 +127,9 @@ auto World::act_as(Player& player) -> void {
 auto World::add_player() -> Player& {
     auto& player = *players.emplace_back(std::make_unique<Player>());
     player.id = next_player_id++;                    // a unit id: never reused in a game, so no quest list holds a leaver's
-    // The first player's town portal is [0] / [1]; the others' the first free pair from [8].
-    for (std::size_t pair = kGamePortals; players.size() > 1; pair += 2)
+    // The view reserves kGamePortals for object 189. Keep that pair free
+    // so the second player's portal gets town portal timing and appearance.
+    for (std::size_t pair = kGamePortals + 2; players.size() > 1; pair += 2)
         if (std::ranges::none_of(players, [&](const auto& other) { return other.get() != &player && other->portal_pair == pair; })) {
             player.portal_pair = pair;
             if (portal.size() < pair + 2) portal.resize(pair + 2);

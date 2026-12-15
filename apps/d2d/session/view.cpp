@@ -152,12 +152,17 @@ const Npc& portal_look(const Scene& scene, int which) {
     }
 }
 
-// A portal's mode and when it began: a town portal OP for its 768 ms, then
+// A portal's mode and when it began: a town portal OP for its client counter, then
 // ON; the way down to Duriel OP for its client counter (object_op_ticks:
 // 16 frames at FrameDelta 200, 20 ticks), then ON (quests-act2.md "The
 // way down"); object 189 by its events (rules::CainQuest::portal_mode: OP
 // 25 frames, ON, S1 the 25 before its mode 4, then S2 held).
 std::pair<std::string_view, std::uint32_t> portal_mode(const Scene& scene, const View::Portal& portal, std::uint32_t now_ms) {
+    if (portal.animation.open) {
+        const auto& anim = portal.animation;
+        if (now_ms - anim.start < anim.opening_ms) return { "OP", anim.start };
+        return { "ON", anim.start + anim.opening_ms };
+    }
     if (portal.which != int(d2d::game::World::kGamePortals)) {
         const std::uint32_t open_ms = d2d::game::World::portal_object(std::size_t(portal.which)) == 100
             ? std::uint32_t(std::max(d2d::game::object_op_ticks(scene.duriel_portal), 0)) * d2d::game::kTickMs : kPortalOpenMs;
@@ -226,16 +231,13 @@ void view_units(const Scene& scene, const View& view, float camera_x, float came
         out.push_back({ corpse.x, corpse.y, &anim, corpse.dir, corpse_name, now_ms - (anim.length_ms() - 1), -3000 - corpse.which });
         out.back().pick_rank = 1;                              // a dead player (FUN_00464820)
     }
-    // Town portals: opening (OP, FrameCnt1 15 at FrameDelta 200/256 a tick:
-    // 768 ms), then ON; named by where they lead (-2000 - which). Tristram
+    // Town portals: opening, then ON. Named by where they lead (-2000 - which). Tristram
     // Cain's (which kGamePortals, object 189: its token tP is TP's files, MPQ names
     // being case-blind) has no name: Selectable0..2 all 0.
     // The name is the destination's own (FUN_00454f30 -> FUN_00453e70: level_title), not its Levels.txt key.
     // Each steps at its objects.txt row, as a placed object (object_timing):
     // animdata's TPOPHTH runs 15 frames at 256 (600 ms), and drawn at that
-    // OP wrapped back to its first frames until ON at 768 ms.
-    // ponytail: TP has Sync 0, so game.exe varies each portal's FrameDelta
-    // a little on its unit seed (FUN_00624390); d2d keeps it as written.
+    // OP wrapped back to its first frames. The room draw is in assign_portals.
     for (const auto& portal : view.portals) {
         const std::string* title = portal.which < int(d2d::game::World::kGamePortals) ? level_title(scene, view, portal.destination) : nullptr;
         const auto [mode, mode_ms] = portal_mode(scene, portal, now_ms);
@@ -243,6 +245,7 @@ void view_units(const Scene& scene, const View& view, float camera_x, float came
         out.push_back({ portal.x, portal.y, &scene.npc_anim(look, mode), 0, title,
                         mode_ms, -2000 - portal.which });
         object_timing(look, mode, out.back());
+        if (portal.animation.open) out.back().frame_delta = mode == "OP" ? portal.animation.opening : portal.animation.open;
         out.back().shadow = false;
         out.back().pick_rank = -6;                             // an object
     }
