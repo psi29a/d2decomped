@@ -24,7 +24,8 @@ Four facts the disassembly fixes:
 - `FUN_004135d0` copies the name at snapshot+0x28 into the packet with a 0x80 limit, so the
   packet holds at most 0x7f bytes of name plus one NUL.
 - The counter at `0x883d64` is raised on 0xfa and lowered on 0xfb by emu's own Interlocked
-  stubs, which makes it observable in the send log rather than needing a hook of its own.
+  stubs; each case resets it, and the snapshot payload's +0xad/+0xb5/+0x113 fields carry the
+  resulting counter value (the send log itself does not record the counter).
 
 ## What it does
 
