@@ -507,11 +507,10 @@ class Rig:
         def on_code(mu, addr, size, _):
             if addr in stubs:
                 sp = mu.reg_read(unicorn.x86_const.UC_X86_REG_ESP)
+                words = list(struct.unpack("<8I", mu.mem_read(sp + 4, 32)))
                 if stubs[addr] == "bnd":
-                    words = struct.unpack("<4I", mu.mem_read(sp + 4, 16))
                     self.trace.append(("bnd", words[2] & M))
                 else:
-                    words = list(struct.unpack("<8I", mu.mem_read(sp + 4, 32)))
                     if words[0] == e.r32(OBJ_G):
                         words[0] = "obj"
                     self.trace.append(("final", *words))
