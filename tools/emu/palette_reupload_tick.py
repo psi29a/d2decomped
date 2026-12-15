@@ -23,7 +23,7 @@ import hashlib
 import random
 from pathlib import Path
 
-from unicorn.x86_const import (UC_X86_REG_EAX, UC_X86_REG_EBP, UC_X86_REG_EIP,
+from unicorn.x86_const import (UC_X86_REG_EBP, UC_X86_REG_EIP,
                                UC_X86_REG_ESI, UC_X86_REG_ESP)
 
 import emu
