@@ -55,7 +55,7 @@ wide name — and its caller discards the frame with `ADD ESP,0x1c` afterwards.
 
 A probe on 2026-12-15 (reading the 256 words at 0x730578 in the emulator) shows
 that table is the cp1252 uppercase mapping: a-z fold to A-Z, the accented runs
-map to their unaccented capitals, unit 0 is the only entry that maps to zero and
+map to their uppercase counterparts, unit 0 is the only entry that maps to zero and
 no entry reaches 0x100 or above. The loop therefore uppercases in one pass and
 the length it re-reads from FUN_00526800 each round stays at the same value; ascii_casefold_equal
 (names.tsv) uses the same table.
@@ -74,11 +74,12 @@ The record at `DAT_007795ac` is the gateway entry kept across the title build
 ## Oracle
 
 `tools/emu/bnet_gateway_label.py` runs the function's own bytes with each callee
-hooked as a scripted equivalent (narrow bytes are one unit each; `FUN_00526800`
-runs for real). The Name hook's cleanup count of two stack words reproduces the
+replaced by a synthetic stub, not an equivalent (narrow bytes are widened one
+unit per byte and the copy reads bytes; `FUN_00526800` runs for real). It checks
+call ordering and the uppercase loop, not real string conversion. The Name hook's cleanup count of two stack words reproduces the
 residue above exactly. Checks: the whole event list — targets, frame offsets and
 sizes at each callee — and the final mapped units together with the record and
 kind handed to `FUN_005009d0`. Twelve fixed cases cover the copy cap, the format
 cap met exactly, empty name or label, 0xFF bytes and accented-only strings; random
 cases draw short strings from ASCII, cp1252 letters and 0xFF. Nine planted
-deviations are caught by `--mutation-check` on seeds 1 and 7.
+deviations are caught by `--mutation-check` on seeds 1 and 7 (run 2026-12-15).
