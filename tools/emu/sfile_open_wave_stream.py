@@ -72,7 +72,7 @@ import struct
 from pathlib import Path
 
 import emu
-from unicorn.x86_const import UC_X86_REG_ECX
+from unicorn.x86_const import UC_X86_REG_ECX, UC_X86_REG_EIP, UC_X86_REG_ESP
 
 GAME_SHA256 = "631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf"
 FUNC = 0x41B280
@@ -132,6 +132,8 @@ def build_image(cfg):
         image += bytes(max(0, cfg["fmt_size"] - len(body)))
         if cfg["data_chunk"]:
             image += b"data" + struct.pack("<I", cfg["data_size"]) + bytes(cfg["data_size"])
+    if cfg.get("short_image"):
+        return bytes(image[:11])
     tail = cfg["trunc"]
     return bytes(image[:-tail] if tail else image)
 
@@ -140,7 +142,7 @@ def model(cfg, ctx, claim=None):
     """What stock code leaves behind, with `claim` bent into a defect."""
     out = {"eax": 0, "errors": [], "locks": [], "closes": [], "allocs": [], "fills": 0,
            "reads": [], "seeks": [], "dispatch": None, "callbacks": [], "kicks": 0,
-           "events": [], "streams": [], "stream": None, "buffer_size": 0,
+           "events": [], "trace": [], "streams": [], "stream": None, "buffer_size": 0,
            "default": _u32(cfg["default_buf"]), "buffer": _u32(cfg["buf"]),
            "open": _u32(cfg["open_stream"]), "count": _u32(cfg["open_count"]),
            "sub": _u32(cfg["sub_state"])}
@@ -289,6 +291,11 @@ def model(cfg, ctx, claim=None):
         out["callbacks"].append((0x34, 0))
     out["kicks"] = 0 if claim == "worker_kick_missing" else 1
     out["events"] = [] if claim == "set_event_missing" else [_u32(cfg["event"])]
+    out["trace"] = []
+    if claim != "worker_kick_missing":
+        out["trace"].append(("kick",))
+    if claim != "set_event_missing":
+        out["trace"].append(("set_event", _u32(cfg["event"])))
     out["eax"] = 1
     return out
 
@@ -321,7 +328,7 @@ class Rig:
     def clear(self):
         self.log = {"errors": [], "locks": [], "closes": [], "allocs": [], "fills": [],
                     "reads": [], "seeks": [], "dispatch": [], "callbacks": [],
-                    "kicks": [], "events": [], "streams": []}
+                    "kicks": [], "events": [], "streams": [], "trace": []}
 
     def slot(self, name, handler):
         addr = emu.STUB + 16 * (len(self.m.slots) + 1)
@@ -375,6 +382,7 @@ class Rig:
 
         def worker_kick(e):
             self.log["kicks"].append(1)
+            self.log["trace"].append(("kick",))
             return 0
 
         def dispatch(e):
@@ -410,6 +418,7 @@ class Rig:
 
         def set_event(e):
             self.log["events"].append(_u32(e.arg(0)))
+            self.log["trace"].append(("set_event", _u32(e.arg(0))))
             return (0, 1)
 
         for iat, name, handler in ((IAT_ENTER, "EnterCriticalSection", locked("in")),
@@ -464,6 +473,11 @@ def verify(machine, rig, cfg, claim=None):
     eax = _u32(machine.call(FUNC, ctx["handle"], _u32(cfg["size"]), _u32(cfg["flags"]),
                             _u32(cfg["chunk_want"]), _u32(cfg["limit_a"]),
                             _u32(cfg["limit_b"]), ctx["callback"], limit=CALL_LIMIT))
+    if machine.mu.reg_read(UC_X86_REG_EIP) != emu.RET_MAGIC:
+        raise CaseFailure(f"target did not return: eip=0x{machine.mu.reg_read(UC_X86_REG_EIP):08x}")
+    base_sp = emu.STACK + emu.STACK_SIZE - 0x1000
+    if machine.mu.reg_read(UC_X86_REG_ESP) != base_sp:
+        raise CaseFailure(f"ret 0x1c stack: ESP=0x{machine.mu.reg_read(UC_X86_REG_ESP):08x}, want 0x{base_sp:08x}")
 
     def require(label, got, expected):
         if got != expected:
@@ -480,6 +494,7 @@ def verify(machine, rig, cfg, claim=None):
     require("stream records", rig.log["streams"], want["streams"])
     require("worker kicks", len(rig.log["kicks"]), want["kicks"])
     require("SetEvent", rig.log["events"], want["events"])
+    require("worker trace", rig.log["trace"], want["trace"])
     require("buffer size global", machine.r32(G_BUFFER_SIZE), want["buffer_size"])
     require("default size global", machine.r32(G_DEFAULT_SIZE), want["default"])
     require("buffer global", machine.r32(G_BUFFER), want["buffer"])
@@ -513,7 +528,11 @@ def verify(machine, rig, cfg, claim=None):
         for off, value in sorted(want["stream"].items()):
             # +0x48 is a byte store, the three bytes above it keep their junk
             got = machine.r32(rig.stream_block + off)
-            require(f"record +{off:#x}", got & 0xFF if off == 0x48 else got, _u32(value))
+            if off == 0x48:
+                want_dword = (ctx["junk"][off] & 0xFFFFFF00) | (_u32(value) & 0xFF)
+                require(f"record +{off:#x}", got, want_dword)
+            else:
+                require(f"record +{off:#x}", got, _u32(value))
 
 
 def run_case(machine, rig, cfg, claim=None):
@@ -536,13 +555,14 @@ FIXED = (
     ("already_open", {"open_stream": 1, "open_count": 7}),
     ("bad_riff", {"riff_bad": 1}),
     ("bad_wave", {"riff_bad": 2}),
-    ("short_image", {"trunc": 0x40}),
+    ("short_image", {"short_image": True}),
+    ("truncated_payload", {"trunc": 0x40}),
     ("no_chunks", {"chunks": False}),
     ("tiny_fmt", {"fmt_size": 8}),
     ("no_data_chunk", {"data_chunk": False}),
     ("member_state", {"sub_state": 1}),
     ("buffer_alloc", {"default_buf": 0, "buf": 0}),
-    ("loop_flag", {"flags": (1 << 0x12) | 0x20 | 0x40, "callback": True,
+    ("loop_flag", {"flags": (1 << 0x12) | 0x20 | 0x40 | 1, "callback": True,
                    "limit_b": LIMIT_NONE}),
     ("no_member", {"sub": False, "flags": 1}),
 )
