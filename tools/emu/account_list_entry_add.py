@@ -81,6 +81,7 @@ CONTROL_SIZE = 0x50                          # the words read and written
 BLOCK = emu.HEAP + 0x20000                   # the block the allocator answers
 BLOCK_SIZE = 0x38                            # the size the entry asks for
 SOURCE = emu.HEAP + 0x30000                  # a stand-in for the EDX string
+START_EBX = emu.HEAP + 0x50000               # the incoming EBX, distinct from EDX
 SOURCE_SIZE = 0x40
 HEAD = emu.HEAP + 0x40000                    # a stand-in for the head so far
 HEAD_SIZE = 0x10
@@ -178,7 +179,7 @@ def incoming_of(case):
     """The registers the entry sees; ECX the control and EDX the source."""
     (_, _, seed) = case
     low = seed & 0xFFFF
-    return {"eax": 0x1A000000 + low, "ebx": SOURCE, "ecx": CONTROL,
+    return {"eax": 0x1A000000 + low, "ebx": START_EBX, "ecx": CONTROL,
             "edx": SOURCE, "esi": 0x5E000000 + low, "edi": 0x6F000000 + low,
             "ebp": 0x2A2A0000 + low}
 
@@ -225,7 +226,7 @@ def below_of(case, mutation):
             count = 0x33
         if mutation != "copy_count_word_missing":
             below[COPY_COUNT:COPY_COUNT + 4] = dword(count)
-        source = incoming["ebx"]
+        source = incoming["edx"]          # MOV EBX,EDX copies EDX over EBX
         if mutation == "copy_source_is_not_ebx":
             source = 0
         if mutation != "copy_source_word_missing":
@@ -315,7 +316,7 @@ def model(case, answers, mutation=None):
         count = COUNT
         if mutation == "copy_count_is_not_0x32":
             count = 0x33
-        source = incoming["ebx"]
+        source = incoming["edx"]          # MOV EBX,EDX copies EDX over EBX
         if mutation == "copy_source_is_not_ebx":
             source = 0
         dest = BLOCK
