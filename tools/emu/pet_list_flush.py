@@ -79,7 +79,7 @@ NODE_SIZE = 0x20
 LIST_HEAD, LIST_A, LIST_B = 0x0, 0x4, 0x8
 LIST_SIZE = 0x10
 UNIT_SIZE, UNIT_FIELD = 0x40, 0xC
-GAME_SIZE, GAME_FIELD = 0x40, 0x1C
+GAME_SIZE = 0x40
 DESCRIPTOR = 0x574410
 TAG = 0x6E15D8
 PACKET_SIZE = 0xDB
@@ -237,14 +237,17 @@ def build(machine, seed, **overrides):
     cfg["game"] = machine.alloc(GAME_SIZE)
     cfg["listing"] = machine.alloc(LIST_SIZE)
     cfg["allocator"] = rng.randint(0, 0xFFFFFFFF)
-    machine.w32(cfg["game"] + GAME_FIELD, cfg["allocator"])
+    machine.view("game", cfg["game"]).pool = cfg["allocator"]
     machine.w32(cfg["listing"] + LIST_A, cfg["count_a"])
     machine.w32(cfg["listing"] + LIST_B, cfg["count_b"])
 
     nodes = []
-    for _ in range(cfg["n_nodes"]):
+    for index in range(cfg["n_nodes"]):
         node = machine.alloc(NODE_SIZE)
-        flags = rng.choice((0, 0, 1, rng.randint(0, 0xFFFFFFFF)))
+        if "node_flags" in cfg:
+            flags = cfg["node_flags"][index]
+        else:
+            flags = rng.choice((0, 0, 1, rng.randint(0, 0xFFFFFFFF)))
         ident, word = rng.randint(0, 0xFFFFFFFF), rng.randint(0, 0xFFFF)
         machine.w32(node + NODE_FLAGS, flags)
         machine.w32(node + NODE_ID, ident)
@@ -255,13 +258,21 @@ def build(machine, seed, **overrides):
     machine.w32(cfg["listing"] + LIST_HEAD, nodes[0][0] if nodes else 0)
     cfg["nodes"] = nodes
 
-    cfg["create"] = [machine.alloc(UNIT_SIZE) for _ in nodes]
+    if "create" not in overrides:
+        cfg["create"] = [machine.alloc(UNIT_SIZE) for _ in nodes]
+    else:
+        cfg["create"] = list(cfg["create"])
     cfg["unit_fields"] = {}
     for unit in cfg["create"]:
+        if not unit:
+            continue
         field = rng.randint(0, 0xFFFFFFFF)
         machine.w32(unit + UNIT_FIELD, field)
         cfg["unit_fields"][unit] = field
-    cfg["room"] = [rng.choice((0, 1)) for _ in range(2 * cfg["n_nodes"] + 1)]
+    if "room" not in overrides:
+        cfg["room"] = [rng.choice((0, 1)) for _ in range(2 * cfg["n_nodes"] + 1)]
+    else:
+        cfg["room"] = list(cfg["room"])
     cfg["count"] = [rng.randint(0, 4) for _ in nodes]
     cfg["packet"] = [machine.alloc(0x100) for _ in nodes]
     return cfg
@@ -291,7 +302,11 @@ def model(cfg, claim=None):
         else:
             events.append(("create", ident, 1, cfg["game"]))
             unit = _answer(cfg, "create", index)
-            if unit and claim != "null_unit_kept":
+            if not unit and claim == "null_unit_kept":
+                events.append(("block", DESCRIPTOR, cfg["game"], (ident, 0, 0, 0, 0, 0, 0)))
+                events.append(("room", 0, 0))
+                continue
+            if unit:
                 events.append(("block", DESCRIPTOR, cfg["game"],
                                (ident,) * BLOCK_WORDS if claim == "block_zeroes_dropped"
                                else (ident, 0, 0, 0, 0, 0, 0)))
@@ -310,7 +325,7 @@ def model(cfg, claim=None):
                         events.append(("room", unit, unit))
                         second = _answer(cfg, "room", room_seen)
                         room_seen += 1
-                        if second and claim != "extra_block_kept":
+                        if second or claim == "extra_block_kept":
                             events.append(("extra", unit, unit, 0, LOCAL_OUT))
                             if claim != "extra2_dropped":
                                 events.append(("extra2", cfg["game"], unit))
@@ -375,8 +390,10 @@ FIXED = (
     ("one_node", dict(spawn=1, send_flag=1, n_nodes=1)),
     ("three_nodes", dict(spawn=1, send_flag=1, n_nodes=3)),
     ("null_unit", dict(spawn=1, send_flag=1, n_nodes=2, create=(0, 0))),
-    ("room_zero", dict(spawn=1, send_flag=1, n_nodes=2, room=(1, 0, 0, 0, 0))),
-    ("room_one", dict(spawn=1, send_flag=1, n_nodes=2, room=(1, 1, 1, 1, 1))),
+    ("room_zero", dict(spawn=1, send_flag=1, n_nodes=2, node_flags=(0, 0),
+                       room=(1, 0, 0, 0, 0))),
+    ("room_one", dict(spawn=1, send_flag=1, n_nodes=2, node_flags=(0, 0),
+                      room=(1, 1, 1, 1, 1))),
     ("counts_run_out", dict(spawn=1, send_flag=1, n_nodes=1, count_a=1, count_b=0)),
     ("counts_left", dict(spawn=1, send_flag=1, n_nodes=1, count_a=5, count_b=3)),
     ("no_send_flag", dict(spawn=1, send_flag=0, n_nodes=1, count_a=0)),
