@@ -66,10 +66,12 @@ so the tick the entry leaves is the one written after the block is cleared.
 The frame: `PUSH EBP` puts the saved frame at `ENTRY_ESP - 4`, `SUB ESP,0x8`
 leaves the two frequency halves at `[EBP-0x8]`/`[EBP-0x4]`, and the two
 register pushes reach `EBP - 0x10`. Each callee call pushes its return word
-one word lower, so the deepest word the entry writes is `EBP - 0x24` (the
-divide and the memset return words, both at the same depth). The 0x20-byte stack
-window below the entry is placed under that as an untouched guard: it ends at
-ENTRY_ESP - 0x2c, above the deepest word the entry writes (ENTRY_ESP - 0x28).
+one word lower: the divide's four arguments put its return word at `EBP - 0x24`,
+the deepest word the entry writes; `memset`, with three stack arguments, leaves
+its return word at `EBP - 0x20`, and the `GetTickCount` call's return word is at
+`EBP - 0x14`. The 0x20-byte stack window below the entry is placed under that as
+an untouched guard: it ends at ENTRY_ESP - 0x2c, below the deepest word the entry
+writes (ENTRY_ESP - 0x28).
 
 The observables are the four calls with their words, the two scale globals,
 the tick global, the whole 0x18000-byte block, a guard below the block (the
