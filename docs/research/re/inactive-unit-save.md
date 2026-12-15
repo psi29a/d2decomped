@@ -30,10 +30,11 @@ Three facts that fix what the decompilation left open:
 
 ## What it does
 
-The scan runs from the head of `game+0xd8 + act*4` down the `+0x14` links, and stops on the
-first node whose x equals the key or is smaller than it. An exact (x, y) pair reuses that node;
-otherwise a new one takes the found node's place, its `+0x14` pointing at whatever came after
-the stop. With no parent in front of it the act's head word moves instead. A type-4 unit hands
+The scan runs from the head of `game+0xd8 + act*4` down the `+0x14` links. An equal-x node with
+a different y does not stop the walk; it stops on the first node whose x is smaller than the key,
+and an exact (x, y) pair reuses that node. Otherwise a new node takes the found node's place, its
+`+0x14` pointing at the stopped node itself (for key `(11, 1)` with head `(10, 2)`, at the old
+head, not at what follows it). With no parent in front of it the act's head word moves instead. A type-4 unit hands
 that node to `FUN_00541b10` and stops there.
 
 The record is zeroed, then `+0` and `+4` take the path coordinates, `+8` the unit type, `+c`
