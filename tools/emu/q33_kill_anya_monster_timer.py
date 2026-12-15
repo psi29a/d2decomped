@@ -6,7 +6,7 @@ Run: cd tools/emu && .venv/bin/python q33_kill_anya_monster_timer.py --exe /path
 
 # gaps-runs: FUN_00589540
 
-`FUN_00589540` (`0x589540..0x589577`, 55 bytes) is `Q33_KillAnyaMonsterTimer`
+`FUN_00589540` (`0x589540..0x589576`, 55 bytes) is `Q33_KillAnyaMonsterTimer`
 of quests-act5.md, the a5q3 cleanup that runs on the frozen-Anya monster's
 event. `ECX` is the quest context and the incoming `EDX` event is dropped on the
 floor:
