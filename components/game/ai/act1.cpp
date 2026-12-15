@@ -31,31 +31,41 @@ struct Act1Ai : ThinkCtx {
     }
     // A Shaman's corpse (FUN_005dd0b0, the last found): a unique's
     // (FUN_005a0180 mask 8, not 4; FUN_005f1380) any Fallen's or Shaman's
-    // not unique; else its own group's (FUN_005dcda0) comparing linear
-    // FUN_005dc380 (near_distance(..., type_info.size)) against aip4 * aip4.
-    // Either way in DD, not yet gone. A unique's (FUN_005f1440) walks the
-    // near rooms (FUN_005dd0b0 mode 1: near_order), the rest its group
-    // (mode 9: FUN_005dd050 -> FUN_0058f380 on FUN_005dcda0).
+    // (FUN_00463860 BaseId 0x13 / 0x3a) with align == 0 (FUN_006259b0), not
+    // unique/champion, within squared distance <= aip4 * aip4; else its own
+    // group's (FUN_005dcda0) comparing linear FUN_005dc380 (near_distance(...,
+    // type_info.size)) against aip4 * aip4 without inspecting align or BaseId.
+    // Either way non-self, !gone, in DD mode (mode 0xc), not corpse_used, not
+    // shattered (selectable bit +0xc4 bit 1 cleared by FUN_005a6520 on hide
+    // deaths). A unique's (FUN_005f1440) walks the near rooms (FUN_005dd0b0
+    // mode 1: near_order), the rest its group (mode 9: FUN_005dd050 ->
+    // FUN_0058f380 on FUN_005dcda0).
     // The group list runs newest first (FUN_0058f100 adds at its head, as
     // each member is made), so its last match is the first in pack order.
-    // A usable corpse has no udead state (FUN_0063a770, monster-ai.md): usable_corpse's corpse_used holds the
-    // ones that reach a corpse here (raised, revived, eaten, exploded, redeemed, a vine's, and a death in freeze
-    // or shatter, deaths.cpp).
-    // FUN_005f1380 also wants the corpse selectable (+0xc4 bit 1). Every monster is made with it
-    // (FUN_00574250: | 0xa); the server takes it off only at a death in a hide state (FUN_005a6520
-    // with FUN_0063a320: freeze, shatter, uberminion), at Redemption (FUN_005d0c40 / FUN_005d0d70)
-    // and while a horde rises (flags 0xe, back at its next think). A Fallen or Shaman corpse meets
-    // only the first two, which corpse_used holds.
     void fallen_shaman() {
         auto unique = [](const Monster& other) { return other.boss == Boss::unique || other.boss == Boss::superunique; };
-        const auto corpse_for = [&](const Monster& other) {
-            if (!other.usable_corpse()) return false;
-            const int off_x = subtile(other.unit.x) - x, off_y = subtile(other.unit.y) - y;
-            const int base = game_data.monsters.types[std::size_t(other.type)].base;
-            return unique(monster) ? d2d::rules::shaman_corpse_reach(base, other.boss == Boss::champion, unique(other), off_x, off_y, input.aip[3])
-                                   : other.leader == int(self) && d2d::rules::near_distance(off_x, off_y, type_info.size) <= input.aip[3] * input.aip[3];
+        const auto bin_base = [&](std::size_t bin_id) -> int {
+            if (bin_id < game_data.mon_bin.size()) return int(game_data.mon_bin[bin_id]);
+            return game_data.mon_bin.empty() ? int(bin_id) : -1;
         };
-        if (unique(monster)) {
+        const int fallen_base = bin_base(0x13);
+        const int shaman_base = bin_base(0x3a);
+        const bool is_unique = unique(monster);
+        const auto corpse_for = [&](const Monster& other) {
+            if (&other == &monster || other.gone || other.mode != "DD" || other.corpse_used || other.shatter) return false;
+            const int off_x = subtile(other.unit.x) - x, off_y = subtile(other.unit.y) - y;
+            if (!is_unique) {
+                return other.leader == int(self)
+                    && d2d::rules::near_distance(off_x, off_y, type_info.size) <= input.aip[3] * input.aip[3];
+            }
+            if (other.align != 0 || other.type < 0 || std::size_t(other.type) >= game_data.monsters.types.size()) return false;
+            const int raw_base = game_data.monsters.types[std::size_t(other.type)].base;
+            const int mapped_base = raw_base >= 0 && raw_base == fallen_base ? 19
+                                  : raw_base >= 0 && raw_base == shaman_base ? 58
+                                                                             : -1;
+            return d2d::rules::shaman_corpse_reach(mapped_base, other.boss == Boss::champion, unique(other), off_x, off_y, input.aip[3]);
+        };
+        if (is_unique) {
             if (const auto order = near_order(corpse_for); !order.empty()) corpse = order.back();
         } else
             for (std::size_t i = 0; i < pack.size() && corpse < 0; ++i)
