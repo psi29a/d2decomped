@@ -233,7 +233,7 @@ def check_case(machine, case, rig):
     want = predict(case)
     try:
         got = run(machine, case)
-    except FatalAbort as abort:
+    except FatalAbort:
         got = ("halt", rig.line)
     diffs = []
     if got[0] != want[0] or got[1] != want[1]:
@@ -248,7 +248,7 @@ def check_case(machine, case, rig):
     for base, image in case["before"]:
         after = machine.read(base, len(image))
         if after != image:
-            spot = next(i for i, (a, b) in enumerate(zip(after, image)) if a != b)
+            spot = next(i for i, (a, b) in enumerate(zip(after, image, strict=True)) if a != b)
             diffs.append(f"the block at {base:#010x} changed at +{spot:#x}: "
                          f"{after[spot]:#02x} -> {image[spot]:#02x}")
     if diffs:
