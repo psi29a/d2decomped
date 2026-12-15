@@ -104,10 +104,10 @@ class Case:
         machine.mu.mem_write(self.decoy, pattern(NODE_SIZE))
         machine.w32(self.decoy + LINK, 0)
         machine.w32(self.decoy + ALT_LINK, 0)
-        machine.w32(self.room + ROOM_SLOT, 0)
+        machine.view("room", self.room).units = 0
         for node in self.nodes:
             machine.mu.mem_write(node, pattern(NODE_SIZE))
-            machine.w32(node + LINK, self.links[node])
+            machine.view("unit", node).room_next = self.links[node]
             machine.w32(node + ALT_LINK, 0)
         machine.w32(self.cell, self.head)
         machine.w32(self.cell + CELL_SLOT, self.decoy)
@@ -279,11 +279,15 @@ def verify(machine, world, case, claim=None):
     diffs = []
     if world.events != want_events:
         diffs.append(f"the calls were {show(world.events)}, the model wants {show(want_events)}")
-    for node in case.nodes + [case.decoy]:
-        got = machine.r32(node + LINK)
+    for node in case.nodes:
+        got = machine.view("unit", node).room_next
         if got != want_link.get(node, 0):
             diffs.append(f"the link of {node:#x} left at {got:#x}, "
                          f"the model wants {want_link.get(node, 0):#x}")
+    got = machine.r32(case.decoy + LINK)
+    if got != want_link.get(case.decoy, 0):
+        diffs.append(f"the link of {case.decoy:#x} left at {got:#x}, "
+                     f"the model wants {want_link.get(case.decoy, 0):#x}")
     got = machine.r32(case.cell)
     if got != want_cell:
         diffs.append(f"the head cell left at {got:#x}, the model wants {want_cell:#x}")
