@@ -17,8 +17,8 @@ which hooks the allocator, seeds a game block with a chain of nodes and compares
 the call log, the answer, the written words and the registers with a model.
 Re-check with `"$GHIDRA_INSTALL_DIR/support/analyzeHeadless" ... -postScript Disasm 0x541d20 0x541dd0`.
 
-**EBX** the x key, one stack triple: the game (`RET 0x10`, so four stack words:
-the game, the act index, the y key and the insert flag). The list head is the
+**EBX** the x key; four stack arguments (the game, the act index, the y key
+and the insert flag) popped by the routine's `RET 0x10`. The list head is the
 dword at `game + 0xd8 + 4 * act`. The walk saves the previous node, stops when
 the x key is above the node's x, and matches on x then y. With the flag clear it
 answers the found node (the `neg`/`sbb`/`and` idiom) or 0. With the flag set a
@@ -77,6 +77,7 @@ POOL_FIELD = 0x1C                               # the allocation pool
 NODE_X = 0x0
 NODE_Y = 0x4
 NODE_NEXT = 0x14
+NODE_FIELD_OFFSETS = {"zero_08": 0x8, "zero_0c": 0xC, "zero_10": 0x10}
 NODE_SIZE = 0x18
 ALLOC = 0x40B430                                # FUN_0040b430, alloc_checked
 FILE = 0x6E0BC8                                 # ".\UNIT\SUnitInactive.cpp"
@@ -243,6 +244,9 @@ def verify(machine, world, case, claim=None):
     world.reset(case)
     want_events, want_words, want_answer, previous = simulate(case, claim)
     diffs = []
+    before_game = bytes(machine.read(case.game, GAME_SIZE))
+    before_nodes = [bytes(machine.read(node.address, NODE_SIZE)) for node in case.nodes]
+    before_block = bytes(machine.read(case.block, NODE_SIZE))
     answer = machine.call(FUNC, case.game, case.act, case.y, case.flag, ecx=case.x,
                           regs={"ebx": case.x}, limit=CALL_LIMIT)
     mu = machine.mu
@@ -270,6 +274,32 @@ def verify(machine, world, case, claim=None):
         want = 0 if claim == "link_after_previous_dropped" else case.block & WORD_MASK
         if link != want:
             diffs.append(f"the previous next left at {link:#x}, the model wants {want:#x}")
+    if claim is None:
+        after_game = bytes(machine.read(case.game, GAME_SIZE))
+        after_block = bytes(machine.read(case.block, NODE_SIZE))
+        if want_words is None:
+            if after_game != before_game:
+                diffs.append("a lookup without insert changed the game block")
+            for existing, before in zip(case.nodes, before_nodes, strict=True):
+                if bytes(machine.read(existing.address, NODE_SIZE)) != before:
+                    diffs.append(f"a lookup without insert changed node 0x{existing.address:x}")
+            if after_block != before_block:
+                diffs.append("a lookup without insert changed the unused node block")
+        else:
+            head_off = LIST_FIELD + 4 * case.act
+            changed = [i for i in range(GAME_SIZE)
+                       if before_game[i] != after_game[i] and not (head_off <= i < head_off + 4)]
+            if changed:
+                diffs.append(f"the insert changed game bytes outside the act head: {changed[:8]}")
+            for existing, before in zip(case.nodes, before_nodes, strict=True):
+                after = bytes(machine.read(existing.address, NODE_SIZE))
+                if existing is previous:
+                    changed = [i for i in range(NODE_SIZE)
+                               if before[i] != after[i] and not (NODE_NEXT <= i < NODE_NEXT + 4)]
+                    if changed:
+                        diffs.append(f"the previous node changed outside its next link: {changed[:8]}")
+                elif after != before:
+                    diffs.append(f"the insert changed an existing node at 0x{existing.address:x}")
     left = mu.reg_read(UC_X86_REG_ESP)
     want_esp = entry_stack() + (4 if claim == "ret_word_wrong" else ENTRY_BYTES)
     if left != want_esp:
