@@ -188,8 +188,8 @@ MUTATIONS = ("send_missing", "id_is_createaccount", "length_off_by_one",
 
 
 def fixed_cases():
-    """Eight shapes from the boundaries: empty strings, case mixtures, a string
-    past the 0xFF cut, tick 0 and an all-ones word."""
+    """Nine shapes from the boundaries: empty strings, case mixtures, strings
+    past the 0xFF cut on every field, tick 0 and an all-ones word."""
     upper = b"ABCdef123!@#"
     mixed = b"Qz9kLp2vRmQz9kLp2vRm"
     lower = b"abcd.efg+hij"
@@ -203,6 +203,7 @@ def fixed_cases():
         (b"C" * 0xFF, b"A" * 0xFF, b"B" * 0xFF, 0xF00D_FACE, 0x7FFFFFFF),
         (b"\x01\x02\x03", b"\xff\xfe", b"\x04\x05", 0xCDEF0123, 0x13579BDF),
         (b"x" * 10, b"z" * 8, b"y" * 9, 0x2468ACE0, 0xA5A5A5A5),
+        (long_string, b"packet string", lower, 0x0BADF00D, 0x12345678),
     ]
 
 
@@ -296,13 +297,13 @@ class Rig:
         p_string, a_string, b_string, tick, word, registers = case
         self.current = {"tick": tick}
         self.sends, self.hashes = [], []
-        for address, text in zip(self.buffers, (p_string, a_string, b_string)):
+        for address, text in zip(self.buffers, (p_string, a_string, b_string), strict=True):
             mu.mem_write(address, text + b"\x00" + b"\xCD" * SLACK)
         machine.w32(TOKEN, word)
-        answer = machine.call(FUNC, self.buffers[2], ecx=self.buffers[0], edx=self.buffers[1],
-                              limit=CALL_LIMIT, regs=registers)
+        machine.call(FUNC, self.buffers[2], ecx=self.buffers[0], edx=self.buffers[1],
+                     limit=CALL_LIMIT, regs=registers)
         result = {"sends": tuple(self.sends), "hashes": tuple(self.hashes),
-                  "inputs": b"".join(bytes(mu.mem_read(a, len(text) + 1 + SLACK)) for a, text in zip(self.buffers, (p_string, a_string, b_string))),
+                  "inputs": b"".join(bytes(mu.mem_read(a, len(text) + 1 + SLACK)) for a, text in zip(self.buffers, (p_string, a_string, b_string), strict=True)),
                   "esp": mu.reg_read(UC_X86_REG_ESP), "eip": mu.reg_read(UC_X86_REG_EIP)}
         result.update(dict((name, mu.reg_read(getattr(x86_const, "UC_X86_REG_" + name.upper())))
                            for name in REGISTERS))
