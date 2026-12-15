@@ -19,7 +19,7 @@ past thirteen collisions in a chain, and while the mask at `+0x24` stays under 0
 zeroes the counter and calls this pass.
 
 The table: `[ECX+0x24]` is the bucket mask, `[ECX+0x1c]` the record array, and the
-twelve-byte descriptor at `+0x14` holds `+0` capacity, `+4` count, `+8` array and `+0xc`
+sixteen-byte descriptor at `+0x14` holds `+0` capacity, `+4` count, `+8` array and `+0xc`
 stride (`FUN_006100b0` divides by that stride). A bucket is a list header `{4,
 terminator.prev_link, terminator.next_node}` whose terminator link sits at bucket `+4`,
 and a node's embedded link at `+4` holds its previous link and its next node, the
@@ -587,8 +587,13 @@ def main():
     if hashlib.sha256(exe.read_bytes()).hexdigest() != SHA256:
         raise SystemExit(f"{exe} is not the game.exe 1.14d this oracle reads")
     if args.mutation_check:
+        effective = max(args.count, 12)
+        baseline = check(exe, args.seed, effective)
+        if baseline is not None:
+            print(f"FAIL baseline: {baseline}")
+            return 1
         for mutation in MUTATIONS:
-            found = check(exe, args.seed, max(args.count, 12), mutation)
+            found = check(exe, args.seed, effective, mutation)
             if found is None:
                 print(f"FAIL mutation {mutation} not caught")
                 return 1
