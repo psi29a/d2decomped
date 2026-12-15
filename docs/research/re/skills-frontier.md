@@ -126,14 +126,16 @@ The d2d column is as in [game-frontier.md](game-frontier.md).
 ## The target-point resolver `FUN_004c52e0` (traced 2026-12-14)
 
 Rows above ask for "the target point" without defining it; this function was
-traced on 2026-12-14 (`Disasm` of its 162 bytes, `XrefsTo` listing 54 calls —
-the gap map's T445 counted 52). Fastcall ECX the unit, EDX the x-out pointer,
+traced on 2026-12-14 (`Disasm` of its 162 bytes, `XrefsTo` on 2026-12-14
+listing 54 calls). Fastcall ECX the unit, EDX the x-out pointer,
 one stack word the y-out pointer (`RET 4`, answers 1): `unit_target_checked`
 runs first. With no target it takes the unit's own path word at `[unit+0x2c]`
 through `FUN_00648a00` and `FUN_00648a10`; a target whose type word is 2, 4 or
-5 reads its path's pair at `+0xc`/`+0x10` directly, and any other type goes
-through `path_get_x`/`path_get_y` on `[target+0x2c]`, zeros when that word is
-null. A zero in either stored word sends `FUN_004c51e0` the same three
-arguments before the 1 is returned. `tools/emu/unit_target_point.py` checks
-branch order, getter inputs and both output words; its `--mutation-check`
-catches five planted defects.
+5 reads its path's pair at `+0xc`/`+0x10` directly (a null `+0x2c` faults on
+that read at `0xc`), and any other type goes through `path_get_x`/`path_get_y`
+only with a non-null path, zeros when `[target+0x2c]` is null. A zero in
+either stored word sends `FUN_004c51e0` the same three arguments before the 1
+is returned (the oracle records that call without running its body).
+`tools/emu/unit_target_point.py` checks branch order, getter inputs and both
+output words; its `--mutation-check` prints one `caught` line per planted
+defect.
