@@ -165,8 +165,8 @@ MUTATIONS = ("empty_id_is_exhausted", "seed_state_untouched", "draw_ignored",
 
 
 def fixed_cases():
-    """Twelve shapes: the empty list, an exhausted scan and the eight start
-    indices of one eight-entry list, plus multi-attempt scans and edge values."""
+    """Thirteen shapes: the empty list, an exhausted scan, the eight start
+    indices of one eight-entry list, two multi-hit lists, plus edge values."""
     entries8 = [0, 1, 2, 3, 4, 5, 6, 7]
     cases = []
     # every start index of an 8-entry list: the modes make exactly entry (start + 3) select
@@ -175,6 +175,19 @@ def fixed_cases():
         modes[(start + 3) % 8] = 1            # mask bit 0 set, so only this object selects
         cases.append((8, entries8, modes, 8, seed_for(8, start),
                       (0xAAAA0000 + start) & MASK, (0xBBBB0000 - start) & MASK, 7))
+    # two selectable entries: the drawn start 4 reaches entry 5, a zero start entry 2
+    modes2 = [0] * 8
+    modes2[2] = 1
+    modes2[5] = 1
+    cases.append((8, entries8, modes2, 8, seed_for(8, 4),
+                  0x55550000, 0x66660000, 1))
+    # two adjacent selectable entries at the drawn start 0: the normal scan picks
+    # entry 1 first, a scan that reads before advancing picks entry 0
+    modes3 = [0] * 8
+    modes3[0] = 1
+    modes3[1] = 1
+    cases.append((8, entries8, modes3, 8, seed_for(8, 0),
+                  0x77770000, 0x88880000, 5))
     # an empty list: the first assert, and a scan that runs out
     cases.append((0, [], [], 1, (1, 2), 0x11111111, 0x22222222, -1))
     cases.append((3, [0, 1, 2], [0] * 3, 3, (5, 6), 0x33333333, 0x44444444, 0))
