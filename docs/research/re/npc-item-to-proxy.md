@@ -10,7 +10,7 @@ read back of the item's +0xc8 after the run. Re-check with
 
 | Address | Name | Reading | d2d |
 |---|---|---|---|
-| `FUN_00576650` | `npc_item_to_proxy` | ECX the player, EDX the NPC, and three stack arguments: the item, the game and a flag. A null item or a null NPC returns at once with the incoming EAX. `FUN_00536c50(game, player, npc)` then names the player's proxy inventory for that vendor and a null answer returns too. `FUN_00560420` (`c2s_19_to_cursor`) runs with the item's id at +0xc, the address of the item's own stack slot, two zeros, that inventory and a zero, ECX the game and EDX the NPC. With the flag nonzero, bit 0x10 goes into the item's +0xc8, then `FUN_00621000(npc, 1)`, `FUN_0063cc70(inventory, item)` and `FUN_00628170(item, 1, 1)`; with it zero, `FUN_00557fd0(game, item)` detaches and frees the item. The value the last call leaves is the value returned. One caller (XrefsTo, measured today): `FUN_00576f50` at 0x576fff | not compared with d2d yet |
+| `FUN_00576650` | `npc_item_to_proxy` | ECX the player, EDX the NPC, and three stack arguments: the item, the game and a flag. A null item or a null NPC returns at once with the incoming EAX. `FUN_00536c50(game, player, npc)` then names the player's proxy inventory for that vendor and a null answer returns too. `FUN_00560420` (`c2s_19_to_cursor`) runs with the item's id at +0xc, the address of the item's own stack slot, two zeros, that inventory and a zero, ECX the game and EDX the NPC. With the flag nonzero, bit 0x10 goes into the item's +0xc8, then `FUN_00621000(npc, 1)`, `FUN_0063cc70(inventory, item)` and `FUN_00628170(item, 1, 1)`; with it zero, `FUN_00557fd0(game, item)` detaches and frees the item. The value the last call leaves is the value returned. One caller (XrefsTo, measured 2026-12-15): `FUN_00576f50` at 0x576fff | not compared with d2d yet |
 
 ## The callees
 
@@ -41,7 +41,7 @@ operands swapped, the detach dropped or its operands swapped and the three
 stack words left on the stack. Fixed cases cover a flag set and clear, a null
 item, a null NPC, an inventory that is null with either flag, an id that
 differs from the dword after it and a +0xc8 that already carries other bits;
-20 more are random.
+23 more are random at the default --count 32.
 
 Two details the cases pin through the real code: the second word of the move is
 the address of the caller's own item argument on the stack, so the callee can
