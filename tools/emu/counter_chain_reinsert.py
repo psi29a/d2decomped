@@ -16,12 +16,16 @@ nonpositive, or on the end marker: with counter `0x7ffffff8` and key `0x80000008
 the difference is `0x10`, so the walk continues even though a direct signed
 comparison would stop. The record's own links, which live 0xc past the key, are
 spliced into a chain of other records. The chain hangs off the header: word `+8`
-of the header is the first record and word `+8` of the header is also the end
-marker, so a header whose `+8` reads itself holds no record. Each record keeps its
-key 0xc below its links, its successor at `+0` and its predecessor at `+4`. The
-record is put in front of that one. The two lines `0x6c` and `0x6d` guard a
-null record found by the walk and a null link slot; a chain the entry can walk
-keeps both non-zero, and the hooks below record that neither runs.
+of the header holds the link address of the first record (0xc past the record
+base), or the address `header + 8` when the chain is empty, and that same
+`header + 8` address is the end marker, so a header whose `+8` reads itself
+holds no record. Each record keeps its key at its base and its link pair 0xc
+above, the successor at `+0` of the link address and the predecessor at `+4`.
+The record is put in front of the record whose link address the walk stopped on.
+The two lines `0x6c` and `0x6d` guard a zero walk result in EAX and a zero link
+slot; the record in EDX is dereferenced by the first instruction and a null
+link during the walk, before the EAX test. A chain the entry can walk keeps both
+non-zero, and the hooks below record that neither runs.
 
     00564400  ADD dword ptr [EDX],EAX    ; the record's counter takes the delta
     00564402  MOV EAX,dword ptr [ECX + 0x8]
@@ -63,8 +67,9 @@ keeps both non-zero, and the hooks below record that neither runs.
     00564459  RET
 
 ESI and EDI come back as they went in, so the entry answers with EAX holding the
-record it landed in front of, ECX its own link slot and EDX that record's old
-predecessor. `XrefsTo 0x564400` on 2026-12-10 lists two calls, both in
+link address it landed in front of (a record's link address, or the end-marker
+address `header + 8`), ECX the new record's link slot (`EDX + 0xc`) and EDX the
+old predecessor link address. `XrefsTo 0x564400` on 2026-12-10 lists two calls, both in
 `FUN_005645e0` (GAME/Task.cpp per game-srcfiles.tsv): one at `0x564754` with a
 delta of `0x28` and one at `0x5647ff` with a delta of 0 under
 `EnterCriticalSection`. Each reads word `+0` of the header afterwards and the
