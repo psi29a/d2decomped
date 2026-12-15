@@ -130,13 +130,14 @@ def build(machine, seed, **overrides):
     cfg.update(overrides)
 
     record = _u32(machine.alloc(0x40))
-    machine.w32(record + UNIT_TYPE, _u32(cfg["found_kind"]))
+    record_view = machine.view("unit", record)
+    record_view.type = _u32(cfg["found_kind"])
     player_room = _u32(machine.alloc(0x10))
     found_room = _u32(machine.alloc(0x10))
     player_level = _u32(machine.alloc(0x10))
     found_level = _u32(machine.alloc(0x10))
     step = _u32(machine.alloc(0x20))
-    machine.w32(record + UNIT_STEP, 0 if cfg.get("no_path") else step)
+    record_view.path = 0 if cfg.get("no_path") else step
     machine.w32(step + STEP_X, _u32(cfg["x"]))
     machine.w32(step + STEP_Y, _u32(cfg["y"]))
     return dict(cfg, record=record, player_room=player_room, found_room=found_room,
@@ -187,13 +188,13 @@ def expected(machine, cfg, claim):
     if left != right and claim != "act_check_dropped":
         return log, 2
 
-    unit_kind = _signed(_u32(machine.r32(found + UNIT_TYPE)))
+    unit_kind = _signed(_u32(machine.view("unit", found).type))
     fixed = unit_kind in FIXED_KINDS
     if claim == "kind_branch_swapped":
         fixed = not fixed
     elif claim == "kind_branch_loose":
         fixed = True
-    step = _u32(machine.r32(found + UNIT_STEP))
+    step = _u32(machine.view("unit", found).path)
     if fixed:
         field = STEP_Y if claim == "x_field_wrong" else STEP_X
         other = STEP_X if claim == "y_field_wrong" else STEP_Y
@@ -254,7 +255,7 @@ FIXED = (
     ("walk_player", {"found_kind": 0}),
     ("walk_monster", {"found_kind": 1}),
     ("walk_object", {"found_kind": 2}),
-    ("walk_missile", {"found_kind": 3}),
+    ("walk_missile", {"kind": 3, "found_kind": 3}),
     ("walk_item", {"found_kind": 4}),
     ("walk_high", {"found_kind": 6}),
     ("walk_no_path", {"found_kind": 1, "no_path": True}),
