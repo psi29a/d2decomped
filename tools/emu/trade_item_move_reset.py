@@ -332,9 +332,11 @@ def model(cfg, claim=None):
     player = cfg["player"]
     partner = cfg["partner"]
     state_a = cfg["state_a"]
-    # a partner that is the player reads the same player data twice
+    # a partner that is the player reads the same player data twice: the reopen
+    # test sees PD_A, while PD_B keeps its own word untouched
     shared = partner == PLAYER
     state_b = state_a if shared else cfg["state_b"]
+    state_b_field = cfg["state_b"]
     deadline_a = cfg["deadline_a"]
     deadline_b = cfg["deadline_b"]
 
@@ -365,7 +367,7 @@ def model(cfg, claim=None):
             events.append(("conn", unit, line))
             events.append(("send77", unit, code))
         if claim != "guard_returns_dropped":
-            return events, _fields(state_a, state_b, deadline_a, deadline_b)
+            return events, _fields(state_a, state_b_field, deadline_a, deadline_b)
 
     # the partner lookup
     if claim != "find_leg_dropped":
@@ -385,7 +387,7 @@ def model(cfg, claim=None):
             events.append(("conn", unit, line))
             events.append(("send77", unit, code))
         if claim != "find_returns_dropped":
-            return events, _fields(state_a, state_b, deadline_a, deadline_b)
+            return events, _fields(state_a, state_b_field, deadline_a, deadline_b)
 
     # the saved copy to the cursor
     key = _u32(cfg["item_id"]) if cfg["item"] else 0xFFFFFFFF
@@ -470,12 +472,13 @@ def model(cfg, claim=None):
             events.append(("send77", first, CODE_OPEN))
             events.append(("conn", second, LINE_FINAL_PARTNER))
             events.append(("send77", second, CODE_OPEN))
-            if claim == "final_call_argument_wrong":
-                state_a = STATE_OPEN
-            else:
-                state_a = STATE_OPEN
+            state_a = STATE_OPEN
+            if shared:
                 state_b = STATE_OPEN
-    return events, _fields(state_a, state_b, deadline_a, deadline_b)
+            elif claim != "final_call_argument_wrong":
+                state_b = STATE_OPEN
+                state_b_field = STATE_OPEN
+    return events, _fields(state_a, state_b_field, deadline_a, deadline_b)
 
 
 def _fields(state_a, state_b, deadline_a, deadline_b):
@@ -598,8 +601,9 @@ def main():
                 cfg = build(machine, args.seed + 900000 + index, **overrides)
                 try:
                     verify(rig, cfg, machine)
-                except CaseFailure:
-                    continue
+                except CaseFailure as err:
+                    raise SystemExit(f"fixed case {_label} baseline failed "
+                                     f"(seed {args.seed + 900000 + index}): {err}") from None
                 cfg = build(machine, args.seed + 900000 + index, **overrides)
                 try:
                     verify(rig, cfg, machine, claim=claim)
@@ -611,9 +615,9 @@ def main():
                 cfg = build(machine, args.seed + 9000 + probe)
                 try:
                     verify(rig, cfg, machine)
-                except CaseFailure:
-                    probe += 1
-                    continue
+                except CaseFailure as err:
+                    raise SystemExit(f"baseline probe failed (seed {args.seed + 9000 + probe}): "
+                                     f"{err}") from None
                 cfg = build(machine, args.seed + 9000 + probe)
                 try:
                     verify(rig, cfg, machine, claim=claim)
