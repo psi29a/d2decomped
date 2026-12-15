@@ -73,9 +73,9 @@ The environment struct is 0x38 bytes. `FUN_0061be40` makes it, and
 ### The colour blend (`FUN_0061bce0`)
 
 The ambient bytes +0x18..+0x1a come from blending between two day-cycle
-keyframes: the table `0x7443f0`, `0x744438` or `0x744480`, chosen by the stack
-word being 3 (first) or otherwise by the flag at environment +0x30 being zero
-or not (second or third); light_step_set names the same records. Each entry is
+keyframes: `0x744438` when the stack word is 3, else `0x7443f0` when the flag
+at environment +0x30 is zero and `0x744480` when it is not; light_step_set
+names the same records. Each entry is
 12 bytes — a time-like dword and RGB at +8..+0xa. With n = phase [0], j wraps
 to 0 when n + 1 reaches 6; from times ti/tj, scale s and the base time B the
 blend runs on `D/V` with D = B − (ti × s) and V = ((tj × s) − (ti × s)), both
