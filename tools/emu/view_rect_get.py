@@ -5,7 +5,7 @@ Run: cd tools/emu && .venv/bin/python view_rect_get.py --exe /path/to/game.exe -
 
 # gaps-runs: FUN_00476070
 
-`FUN_00476070` (`0x476070..0x476091`, `RET 0xc`) reads four dwords out of a
+`FUN_00476070` (`0x476070..0x476093`, `RET 0xc`) reads four dwords out of a
 view record and hands them to four caller-owned slots:
 
 ```text
@@ -95,7 +95,7 @@ class Rig:
     def run(self, cfg):
         m = self.machine
         m.w32(self.record, cfg["tag"])
-        for offset, value in zip(FIELDS, cfg["fields"]):
+        for offset, value in zip(FIELDS, cfg["fields"], strict=True):
             m.w32(self.record + offset, value)
         m.w32(self.record + 0x14, cfg["sentinel"])
         for slot in self.slots:
@@ -193,7 +193,7 @@ def main():
     if args.mutation_check:
         for claim in CLAIMS:
             caught = False
-            for index, (name, overrides) in enumerate(FIXED):
+            for index, (_label, overrides) in enumerate(FIXED):
                 cfg = build(args.seed + 900000 + index, **overrides)
                 try:
                     verify(rig, cfg, claim)
