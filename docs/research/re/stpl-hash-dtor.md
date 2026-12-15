@@ -4,7 +4,7 @@ One function traced here, `build/gaps/functions.tsv` row `00610aa0`. stpl-bucket
 already names it as the caller that passes flag 0 to `FUN_0060eb70`, and
 names.tsv's `stpl_hash_delete` row (0x610d30) lists it as the step that runs
 before the `delete` string. This row adds the reading from the disassembly and
-the oracle run. Read from the disassembly (138 bytes, 0x610aa0..0x610b2a) and
+the oracle run. Read from the disassembly (138 bytes, 0x610aa0..0x610b29) and
 its four callees; run by `tools/emu/stpl_hash_dtor.py` (`--mutation-check`),
 which hooks the four helpers, seeds the object, the frame sentinels and the TEB
 word, and reads the object, the frame and the registers back after the run.
