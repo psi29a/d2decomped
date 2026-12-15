@@ -2,6 +2,8 @@
 # SPDX-License-Identifier: MIT
 """FUN_004e84f0: the cost line the SkillDesc mana row asks for.
 
+# gaps-runs: 004e84f0
+
     cd tools/emu && .venv/bin/python charge_cost_line.py \
         --exe ../../../deps/bin/game.exe --mutation-check
 
@@ -24,8 +26,9 @@ and the value when the value it was given is not zero. Re-check with
     tools/ghidra/project D2Decomp -process game.exe -noanalysis -readOnly \
         -scriptPath tools/ghidra/scripts -postScript Disasm 0x4e84f0 0x4e85d0 /tmp/d.txt
 
-The two text helpers are recorded stand-ins; the UTF-8 decoder and wsprintfA run
-for real, so the digits in the buffer are game.exe's own. What the stand-ins copy
+The two text helpers are recorded stand-ins; the UTF-8 decoder runs as stock
+code, while wsprintfA is routed by Emu to its Python formatter stand-in, so the
+digits in the buffer do not independently verify the native formatter's output. What the stand-ins copy
 is the source text into the buffer, so the final contents say whether the pieces
 landed in order (label-row-build.py records pointers only; here the order is the
 claim). The string ids resolve to planted texts: the TBL tables load from
@@ -265,8 +268,6 @@ def simulate(case, texts, claim=None):
         events.append(("text_for_id", tid))
 
     parts = sources(case, claim)
-    if claim == "last_append_dropped":
-        parts = parts[:-1]
     last = f"text_{ID_NEWLINE:04x}"
     for index, (label, _added) in enumerate(parts):
         # the 0xf9e text is resolved between the fifth and the sixth append (0x4e8597);
@@ -274,8 +275,13 @@ def simulate(case, texts, claim=None):
         if label == last and index and not early and claim != "last_lookup_dropped":
             events.append(("text_for_id", ID_NEWLINE + 1 if claim == "newline_id_wrong"
                            else ID_NEWLINE))
-        dest = "scratch" if claim == "append_dst_wrong" and index == 0 else "dest"
-        events.append(("wide_append", dest, label))
+        if claim == "append_dst_wrong" and index == 0:
+            events.append(("wide_append", "other", "scratch", label))
+        else:
+            events.append(("wide_append", "dest", label))
+    if claim == "last_append_dropped" and not early and claim != "last_lookup_dropped":
+        events.append(("text_for_id", ID_NEWLINE + 1 if claim == "newline_id_wrong"
+                       else ID_NEWLINE))
 
     head = [] if claim == "prefix_overwritten" else units_of(case.prefix)
     for _label, added in parts:
@@ -328,7 +334,11 @@ class World:
     def on_append(self, machine):
         dest = self.reg(machine, UC_X86_REG_ECX)
         src = self.reg(machine, UC_X86_REG_EDX)
-        self.events.append(("wide_append", "dest", label_for(self.texts, src)))
+        label = label_for(self.texts, src)
+        if dest == self.case.dest:
+            self.events.append(("wide_append", "dest", label))
+        else:
+            self.events.append(("wide_append", "other", dest, label))
         self.append(machine, dest, src)
         return 0
 
