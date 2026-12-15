@@ -12,7 +12,7 @@ through the global playing-sound list and `FUN_004ba790` is the stop-sound
 entry point, and collision.md:2594 records the unit `+0x78` node list as the
 head of the unit's own active-sound nodes. This row adds the reading from the
 disassembly and the oracle run. Read from the disassembly (153 bytes,
-0x4cb220..0x4cb2b9), from `FUN_00481890` (`sound_group_first_row`, names.tsv
+0x4cb220..0x4cb2b8), from `FUN_00481890` (`sound_group_first_row`, names.tsv
 row 00481890) and from `FUN_004b9be0` (`sound_handle_voiced`, names.tsv row
 004b9be0). Run by `tools/emu/unit_neutral_sound_fade.py` (`--mutation-check`),
 which hooks the six helpers the body calls, seeds a unit, its sound-set record
@@ -390,7 +390,7 @@ def main():
         try:
             verify(machine, world, case)
         except (CaseFailure, RuntimeError) as exc:
-            raise SystemExit(f"case {index} failed: {describe(case)}: {exc}")
+            raise SystemExit(f"case {index} failed: {describe(case)}: {exc}") from None
         if args.count <= 16:
             print(f"case {index} ok")
     print(f"ok: {len(cases)} cases for FUN_{FUNC:08x} {NAME}")
