@@ -9,7 +9,7 @@ and records the registers and stack words it is handed. Re-check with
 
 | Address | Name | Reading | d2d |
 |---|---|---|---|
-| `FUN_00577fe0` | `merc_hire_relay` | `__fastcall(game, player)` with the NPC guid at `[EBP + 8]` and the merc name word at `[EBP + 0xc]`, `RET 8`. Asks `FUN_00554d00` for the interacted NPC and `FUN_00552f60(game, 1, guid)` for the unit; when that returns nonzero and equals the NPC, forwards `FUN_005770e0(game, player, npc, name)`. Otherwise reads the player's gold with `unit_stat_value(player, 0xe, 0, -1, 0)`, takes a client from `FUN_005531c0(player, 0x6e15f0, 0x9ad, 9, gold)` and sends opcode 0x2a through `FUN_0053d740`. One caller (XrefsTo, measured today): `scmd_hire_merc` at 0x54bbef, the C->S 0x36 handler whose names.tsv row reads the guid at +1 and the merc id at +5 | not compared with d2d yet |
+| `FUN_00577fe0` | `merc_hire_relay` | `__fastcall(game, player)` with the NPC guid at `[EBP + 8]` and the merc name word at `[EBP + 0xc]`, `RET 8`. Asks `FUN_00554d00` for the interacted NPC and `FUN_00552f60(game, 1, guid)` for the unit; when that returns nonzero and equals the NPC, forwards `FUN_005770e0(game, player, npc, name)`. Otherwise reads the player's gold with `unit_stat_value(player, 0xe, 0, -1, 0)`, takes a client from `FUN_005531c0(player, 0x6e15f0, 0x9ad, 9, gold)` and sends opcode 0x2a through `FUN_0053d740`. One caller (XrefsTo, measured 2026-12-15): `scmd_hire_merc` at 0x54bbef, the C->S 0x36 handler whose names.tsv row reads the guid at +1 and the merc id at +5 | not compared with d2d yet |
 
 ## The two halves
 
@@ -33,6 +33,6 @@ the hire call each wrong, the stat call dropped and its id 0xd, the client call
 dropped with its file, line, code and gold each wrong, and the send dropped
 with its opcode 0x2b and its target being the player instead of the client.
 Fixed cases cover a match, a mismatch, a null lookup with a null and with a
-real NPC, a null NPC, and refusals with gold zero and nonzero; 20 more are
-random. ESP after the call is checked at entry + 12, which pins the `RET 8`
+real NPC, a null NPC, and refusals with gold zero and nonzero; 22 more are
+random at the default --count 32. ESP after the call is checked at entry + 12, which pins the `RET 8`
 and the stack words each hooked callee pops.
