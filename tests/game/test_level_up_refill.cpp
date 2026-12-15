@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // test-links: game
 // The level-up's refill (FUN_00570880) fills to the maxima at the new level:
-// the gear's per-level life (216, op 2) at it, not the last frame's
-// (Fight::levelled_up). Over hand-made tables.
+// the gear's per-level life (216, op 2) at it, and the items' max life %
+// (76) of the grown raw maximum, not the last frame's (Fight::levelled_up).
+// Over hand-made tables.
 #include <cues.hpp>
 #include <d2s_items.hpp>
 #include <fight.hpp>
@@ -57,6 +58,16 @@ int main() try {
     values[kLevel] = 12;
     fight.levelled_up(dead);
     assert(values[kMaxLife] == 114 * 256 && values[kLife] == 0 && values[kMana] == values[kMaxMana]);
+    // The items' max life % (76) of the raw maximum: 50 % of 100 own life, then of 102.
+    helm.props = { { .stat = 76, .value = 50 } };
+    values[kLevel] = 10;
+    hero.item_max[0] = 50 * 256;
+    values[kMaxLife] = values[kLife] = 150 * 256;
+    const auto percent = hero.character.stats;
+    values[kLevel] = 11;
+    values[kMaxLife] = values[kLife] = 152 * 256;             // rules::gain_exp's 2 life, refilled
+    fight.levelled_up(percent);
+    assert(values[kMaxLife] == 153 * 256 && values[kLife] == 153 * 256 && hero.item_max[0] == 51 * 256);
     std::puts("ok");
     return 0;
 } catch (const std::exception& error) {

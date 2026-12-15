@@ -683,16 +683,25 @@ auto Fight::gain_exp(std::int64_t share, const Monster& monster, std::uint32_t n
 // base `level`), so the gear's per-level life, mana and stamina (216, 217, 242) and the shares of
 // its per-level vitality and energy (op 9 / op 8) are in them before the refill. rules::gain_exp
 // refilled to the old ones; update_fighters keeps item_max[k] as the gear's share it last added,
-// so the growth goes into both and the next frame adds nothing twice. Life only above 0.
+// so the growth goes into both and the next frame adds nothing twice. The items' max life / mana %
+// (76 / 77, op 11) is of the raw maximum, which the level's own gain raised: its share grows too.
+// Battle Orders' share raises the current with it in update_fighters. Life only above 0.
 auto Fight::levelled_up(const d2d::d2s::Stats& before) -> void {
         using namespace d2d::d2s;
         const auto was = panel_stats(*game_data, actor->character.header, actor->character.items, before);
         actor->character.panel = panel_stats(*game_data, actor->character.header, actor->character.items, actor->character.stats);
         const auto& now = actor->character.panel;
         constexpr std::array<std::pair<std::size_t, std::size_t>, 3> kMax{ { { kMaxLife, kLife }, { kMaxMana, kMana }, { kMaxStamina, kStamina } } };
+        const std::array<std::int64_t, 2> orders{ actor->bo_life, actor->bo_mana };
         auto& values = actor->character.stats.values;
         for (std::size_t k = 0; k < kMax.size(); ++k) {
-            const std::int64_t grown = (now.bonus[kMax[k].first] - was.bonus[kMax[k].first]) * 256 + now.per_level_max[k] - was.per_level_max[k];
+            std::int64_t grown = (now.bonus[kMax[k].first] - was.bonus[kMax[k].first]) * 256 + now.per_level_max[k] - was.per_level_max[k];
+            if (k < orders.size()) {                      // update_fighters' item_share, of the raw maximum then and now
+                const auto share = [&](std::int64_t maximum, const PanelStats& panel) {
+                    return (maximum - actor->item_max[k] - orders[k] + panel.max_flat[k] * 256) * panel.max_percent[k] / 100;
+                };
+                grown += share(values[kMax[k].first], now) - share(before.values[kMax[k].first], was);
+            }
             values[kMax[k].first] += grown;
             actor->item_max[k] += grown;
             if (kMax[k].second != kLife || values[kLife] > 0) values[kMax[k].second] = values[kMax[k].first];
