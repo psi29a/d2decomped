@@ -12,7 +12,7 @@ the flag back after the run. Re-check with
 
 | Address | Name | Reading | d2d |
 |---|---|---|---|
-| `FUN_0044ce90` | `keyconfig_stand_still_held` | No arguments; the prologue saves the caller's ESI and loads it from the pointer at 0x6cc460, the `GetAsyncKeyState` import. Two passes over the Stand Still action, 0x24 per controls.md: slot 1 then slot 0. `FUN_00469d90` (ECX the function, EDX the slot) steps the pass on when it reports a key, `FUN_00469aa0` gives that slot's key unless it is 0xffff, and the key goes to the import, whose word's bit 15 is the held bit. The first pass stores 1 at 0x7a0664 and returns on a held key; the second stores 1 or 0 by its own key, and the two routes that reach no key store 0. Its one call site (XrefsTo, measured today) is `FUN_0044efa0` at 0x44f04c | not compared with d2d yet |
+| `FUN_0044ce90` | `keyconfig_stand_still_held` | No arguments; the prologue saves the caller's ESI and loads it from the pointer at 0x6cc460, the `GetAsyncKeyState` import. Two passes over the Stand Still action, 0x24 per controls.md: slot 1 then slot 0. `FUN_00469d90` (ECX the function, EDX the slot) steps the pass on when it reports a key, `FUN_00469aa0` gives that slot's key unless it is 0xffff, and the key goes to the import, whose word's bit 15 is the held bit. The first pass stores 1 at 0x7a0664 and returns on a held key; the second stores 1 or 0 by its own key, and the two routes that reach no key store 0. Its one call site (XrefsTo via analyzeHeadless, measured 2026-12-15) is `FUN_0044efa0` at 0x44f04c | not compared with d2d yet |
 
 ## The callees
 
@@ -31,7 +31,7 @@ replaces the slot entry rather than patching code.
 
 ## What the oracle pins
 
-Twenty-two planted model defects, each caught: the first pass asking slot 0,
+The `--mutation-check` run (`tools/emu/keyconfig_stand_still_held.py --exe /path/to/game.exe --mutation-check`, run 2026-12-15) prints one `caught` line per planted model defect, each caught: the first pass asking slot 0,
 the second asking slot 1, the function id 0x25, the `FUN_00469d90` call
 dropped or a zero answer treated as a key, the `FUN_00469aa0` call dropped,
 the import call dropped or given the key plus one, the no-key word 0xfffe or
@@ -44,7 +44,8 @@ cases cover a held first key, a first key that is not held with a held
 second, a first slot without a key and a held second, two slots without a
 key, a first key of 0xffff with a held second, two keys of 0xffff, a second
 key whose word carries bit 7 only, and a first key that is not held with a
-second slot without a key; 20 more are random.
+second slot without a key; the rest up to `--count` are random (the run prints the case total, 32
+at the default count on 2026-12-15).
 
 Two details the cases pin through the real code: the two passes reach the
 same action id through different encodings, `lea ecx,[edx+0x23]` after
