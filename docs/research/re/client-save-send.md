@@ -3,7 +3,7 @@
 The net-family save sender: it flushes the buffered game-state save of one client in
 opcode-0xb3 chunks over the connection. The function takes ESI as a live-in client
 pointer and one stack argument that only its drop path consumes; `RET 4` ends the
-range 0x52e110..0x52e267, which holds 327 bytes. net-join.md's Send section describes its cadence as
+range 0x52e110..0x52e256, which holds 327 bytes (the final `RET 4` starts at 0x52e254). net-join.md's Send section describes its cadence as
 one chunk per six calls, sent "from each flush when FUN_00538fc0 finds flag 0x10
 set and a buffer". XrefsTo on 2026-12-15 found four callers: `FUN_0052e9c0` (0x52ea54),
 `FUN_0052e320` (0x52e386), `FUN_0052e2a0` (0x52e301) and `FUN_005303d0` (0x530481).
@@ -69,5 +69,5 @@ the fourth) reaches the drop unchanged.
 the event list, the counter/sent/error fields and the exact chunk bytes against a Python
 model. The nine mutants — wrong opcode, a 254 cap, an inverted first flag, the sent value
 in place of the size word, payload copied from the buffer head, the error counter left as-is on success,
-a drop threshold of four, a reload to six, and a send length without the header — each of them caught on seed 1 at 300 cases. Measured 2026-12-15 on game.exe sha256 631066c1…adaaf;
+a drop threshold of four, a reload to six, and a send length without the header — each of them caught on seed 1 at 300 cases. Measured 2026-12-15 on game.exe sha256 631066c1…adaaf with `cd tools/emu && .venv/bin/python client_save_send.py --exe <game.exe> --mutation-check`;
 gaps status: oracle.
