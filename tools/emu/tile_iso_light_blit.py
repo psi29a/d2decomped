@@ -36,7 +36,7 @@ Within a writing row the bytes go out high to low, j = w-1 down to 0.  Skipped r
 still advance both selectors and the destination accumulator.
 
 The oracle controls its inputs instead of waiting for game state: the ramp window
-[0x7c9320, 0x7d1320), the palette span at 0x7d2348 (0x10000 bytes) and the mask
+[0x7be320, 0x7d1320), the palette span at 0x7d2348 (0x10000 bytes) and the mask
 buffer are filled with one deterministic formula each, shared by the rig and the
 model; the three row arrays and the stride global keep their real .data values
 unless a case overrides them.  STRIDE_G sits inside the palette span, so its four
@@ -219,8 +219,9 @@ def model_case(statics, case, mutation=None):
 
         # two stages, as the prologue does them: SAR/SHL on s1 first, ADD the plain
         # s2 >> 7, then SHL again; every step wraps mod 2^32.  A signedness slip on
-        # sel1/sel2 is invisible here by construction — a 2^25 difference survives
-        # both <<5 stages as 2^35 == 0 (mod 2^32) — so no such decoy exists
+        # sel1 is invisible here by construction — a 2^25 difference survives both
+        # <<5 stages as 2^35 == 0 (mod 2^32) — while sel2 passes only the last <<5,
+        # where the same slip would change T by 2^30; no such decoy exists
         a = sel1 >> 7
         b = sel2 >> 7
         first_shift = 4 if mutation == "term_scale_half" else 5   # decoy: halve the s1 scaling
@@ -284,6 +285,8 @@ class Rig:
         m.mu.mem_write(SRC_LO, self.ramp_expect)
         self.pal_expect = bytes(pal_fill(k) for k in range(PAL_SPAN))
         m.mu.mem_write(PAL, self.pal_expect)
+        self.D = m.alloc(DST_SIZE)
+        self.M = m.alloc(MASK_SIZE)
 
     def _globals_state(self, case):
         """What the array/stride globals should hold around this case's call."""
@@ -307,10 +310,10 @@ class Rig:
         m.mu.mem_write(AR_A, packed)
         m.w32(STRIDE_G, stride_u)
 
-        D = m.alloc(DST_SIZE)
+        D = self.D
         dst_init = bytes(dst_fill(k - CENTER, dstseed) for k in range(DST_SIZE))
         m.mu.mem_write(D, dst_init)
-        M = m.alloc(MASK_SIZE)
+        M = self.M
         mask_init = bytes(mask_fill(k, p1seed) for k in range(MASK_SIZE))
         m.mu.mem_write(M, mask_init)
 
