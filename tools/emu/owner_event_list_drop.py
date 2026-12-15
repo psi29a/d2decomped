@@ -92,7 +92,7 @@ def scenario(machine, case):
     case["game"] = game
     case["owner"] = owner
     nodes = []
-    for index, node in enumerate(case["owners"]):
+    for _index, node in enumerate(case["owners"]):
         at = machine.alloc(NODE_SIZE)
         machine.mu.mem_write(at, bytes([NODE_FILL]) * NODE_SIZE)
         machine.w32(at + NODE_OWNER_OFF, node)
@@ -189,7 +189,7 @@ def compare(machine, case, want, got):
     for base, image in expected_nodes(case):
         after = machine.read(base, NODE_SIZE)
         if after != image:
-            spot = next(i for i, (a, b) in enumerate(zip(after, image)) if a != b)
+            spot = next(i for i, (a, b) in enumerate(zip(after, image, strict=True)) if a != b)
             diffs.append(f"the node at {base:#010x} differs at +{spot:#x}: "
                          f"{after[spot]:#02x} want {image[spot]:#02x}")
     after_head = machine.r32(case["owner"] + OWNER_LIST_OFF)
