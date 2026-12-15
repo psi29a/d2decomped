@@ -182,7 +182,8 @@ def build(machine, seed, **overrides):
         machine.w32(base + ID_PLAIN, _u32(slot["plain"]))
         machine.w32(base + ID_SIZE, _u32(slot["size"]))
         machine.w32(base + ID_UNIT, _u32(slot["handler"]))
-    return dict(cfg, record=record, buffer=buffer)
+    original = bytes(machine.mu.mem_read(buffer, room))
+    return dict(cfg, record=record, buffer=buffer, original=original)
 
 
 def arm(rig, cfg):
@@ -284,9 +285,10 @@ def verify(machine, rig, cfg, claim=None):
 
     room = _u32(cfg["stride"]) * len(cfg["slots"])
     if room:
-        clean = bytes(machine.mu.mem_read(_u32(cfg["buffer"]), room)) == bytes(room)
-        if clean != want_state["zeroed"]:
-            raise CaseFailure(f"buffer: zeroed {clean} want {want_state['zeroed']}")
+        want_bytes = bytes(room) if want_state["zeroed"] else cfg["original"]
+        got_bytes = bytes(machine.mu.mem_read(_u32(cfg["buffer"]), room))
+        if got_bytes != want_bytes:
+            raise CaseFailure(f"buffer: differs from {'zeroed' if want_state['zeroed'] else 'original'} bytes")
     got_count = _u32(machine.r32(_u32(cfg["record"]) + COUNT_FIELD))
     if got_count != want_state["count"]:
         raise CaseFailure(f"count: got {got_count} want {want_state['count']}")
@@ -348,13 +350,12 @@ def main():
     rig = Rig(machine)
     rig.install()
 
-    fixed = []
-    for index, (name, over) in enumerate(FIXED):
+    made = 0
+    for index, (_name, over) in enumerate(FIXED):
         cfg = build(machine, 704_219 + index * 91, **over)
         arm(rig, cfg)
         run_case(machine, rig, cfg, None)
-        fixed.append((name, cfg))
-    made = len(fixed)
+        made += 1
 
     seed = args.seed
     while made < args.count:
@@ -372,7 +373,20 @@ def main():
             caught = False
             probe = 0
             while not caught and probe < 60:      # fixed cases first, then random probes
-                cfg = dict(fixed[probe][1]) if probe < len(fixed) else build(machine, seed + 9000 + probe)
+                if probe < len(FIXED):
+                    cfg = build(machine, 704_219 + probe * 91, **FIXED[probe][1])
+                else:
+                    cfg = build(machine, seed + 9000 + probe)
+                arm(rig, cfg)
+                try:
+                    verify(machine, rig, cfg)
+                except CaseFailure:
+                    probe += 1
+                    continue
+                if probe < len(FIXED):
+                    cfg = build(machine, 704_219 + probe * 91, **FIXED[probe][1])
+                else:
+                    cfg = build(machine, seed + 9000 + probe)
                 arm(rig, cfg)
                 try:
                     verify(machine, rig, cfg, claim=claim)
