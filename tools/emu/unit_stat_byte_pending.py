@@ -150,6 +150,7 @@ class Case:
             machine.w32(self.unit + LIST_HEAD, 0)
             machine.w32(self.unit + LIST_TAIL, 0)
         machine.mu.mem_write(self.node, b"\0" * NODE_BLOCK)
+        machine.w32(self.node + NODE_NEXT, SENTINEL)
 
 
 def entry_stack():
@@ -218,11 +219,14 @@ def simulate(case, claim=None):
     if claim == "refresh_before_link":
         seen_head = case.old if case.listed else 0
         seen_tail = case.old if case.listed else 0
+        seen_old_next = SENTINEL
     else:
         seen_head = head
         seen_tail = tail
+        seen_old_next = old_next
     if claim != "refresh_dropped":
-        events.append(("refresh", refresh, seen_head & MASK, seen_tail & MASK))
+        events.append(("refresh", refresh, seen_head & MASK, seen_tail & MASK,
+                       seen_old_next & MASK))
     return events, fields, (head & MASK, tail & MASK, old_next & MASK), False
 
 
@@ -268,9 +272,12 @@ class World:
     def on_refresh(self, machine):
         """FUN_0064c040(unit on the stack): the refresh, with the list words it sees."""
         case = self.case
+        seen_old_next = (self.machine.r32(case.old + NODE_NEXT)
+                         if case.listed else 0)
         self.events.append(("refresh", machine.arg(0),
                             self.machine.r32(case.unit + LIST_HEAD),
-                            self.machine.r32(case.unit + LIST_TAIL)))
+                            self.machine.r32(case.unit + LIST_TAIL),
+                            seen_old_next))
         return REFRESH_ANSWER
 
 
