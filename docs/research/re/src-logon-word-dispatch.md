@@ -93,8 +93,8 @@ goes with the return word. `FUN_00520c00` is the clear half of the reply arrays:
 `MOV CL,imm` again leaves the object in the high bytes of `ECX` for the call.
 The two senders end in `RET 0x4` at `0x522307` and `0x51a8e5`; `FUN_0051a7d0`
 is the 0x31 CHANGEPASSWORD sender ([battlenet.md](../../design/battlenet.md)
-line 55). It has its own names.tsv row and its own oracle below; `FUN_005221f0`
-has neither yet.
+line 55). It has its own names.tsv row (line 1770) and its own oracle
+`tools/emu/bnet_logon_srp_send.py`; `FUN_005221f0` has both too.
 
 ## `FUN_0051a7d0` (`logon_change_password_send`)
 
