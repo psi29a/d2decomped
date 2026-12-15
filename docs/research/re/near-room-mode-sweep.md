@@ -9,7 +9,7 @@ load and leaves the near-list accessor native. Re-check with
 
 | Address | Name | Reading | d2d |
 |---|---|---|---|
-| `FUN_004608c0` | `near_room_mode_sweep` | No arguments. Takes the client player (`FUN_00463de0`) and its room (`FUN_004646a0`), returns when either is null, reads the room's near list through `FUN_00619790`, then for each near room walks the unit list at room + 0x74 through unit + 0xe8. A unit whose type word at + 0 is 1 gets the state test `FUN_00639df0(unit, 0x3f)`; when that returns nonzero, `gfx_unit_mode_load` (`FUN_00470610`) runs on it with EDX zero. Two callers (XrefsTo, measured today): 0x460d3e in `FUN_00460bf0` and 0x460dd2 in `FUN_00460d50`, the player unit init and its free documented in unit-player-trace.md | not compared with d2d yet |
+| `FUN_004608c0` | `near_room_mode_sweep` | No arguments. Takes the client player (`FUN_00463de0`) and its room (`FUN_004646a0`), returns when either is null, reads the room's near list through `FUN_00619790`, then for each near room walks the unit list at room + 0x74 through unit + 0xe8. A unit whose type word at + 0 is 1 gets the state test `FUN_00639df0(unit, 0x3f)`; when that returns nonzero, `gfx_unit_mode_load` (`FUN_00470610`) runs on it with EDX zero. Two callers (XrefsTo, measured 2026-12-15): 0x460d3e in `FUN_00460bf0` and 0x460dd2 in `FUN_00460d50`, the player unit init and its free documented in unit-player-trace.md | not compared with d2d yet |
 
 ## The near list (native in the oracle)
 
