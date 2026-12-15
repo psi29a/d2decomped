@@ -230,7 +230,7 @@ def sources(case, claim=None):
     if claim == "empty_text_appended":                      # an empty text still adds a unit
         emptied = (ID_SECOND, None, ID_SEP, ID_FIRST, ID_FIFTH, ID_NEWLINE)
         parts = [(label, [0] if tid in case.empties else added)
-                 for (label, added), tid in zip(parts, emptied)]
+                 for (label, added), tid in zip(parts, emptied, strict=True)]
     drops = {"first_append_dropped": 0, "number_append_dropped": 1,
              "separator_append_dropped": 2, "fifth_append_dropped": 4,
              "last_append_dropped": 5}
@@ -459,7 +459,7 @@ def main():
         try:
             verify(machine, world, case, texts)
         except (CaseFailure, RuntimeError) as exc:
-            raise SystemExit(f"case {index} failed: {describe(case)}: {exc}")
+            raise SystemExit(f"case {index} failed: {describe(case)}: {exc}") from None
         if args.count <= 20:
             print(f"case {index} ok")
     print(f"ok: {len(cases)} cases for FUN_{FUNC:08x} {NAME}")
