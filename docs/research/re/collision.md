@@ -1170,8 +1170,8 @@ EAX); read the asm for them.
   (one subtile), any other `FUN_0064d060` (the rect box above). Callers
   `FUN_00620a70`, `FUN_00649400` (unit type 2, size from `FUN_00620510` /
   `FUN_006205a0`, oracle: `tools/emu/units_small.py check_unit_size_y`, units.md), `FUN_00649f70`. d2d: reads the same, cited from the decompile, no oracle run, as
-  `set_footprint` (gamedata.hpp:1051), which cites it; `FUN_0064caf0` was
-  not read here.
+  `set_footprint` (gamedata.hpp:1051), which cites it; `FUN_0064caf0`
+  is read in its own section below.
 - **Stamp a unit, `FUN_00649400`** (unit): by the unit's type (first
   dword). Types 0 and 1 (player, monster): `FUN_0064ea90(room, x, y,
   pattern, bits)` with the room of `FUN_00620bb0`, x / y the path's
@@ -5329,3 +5329,22 @@ unnamed-frontier.md.
 Re-check: `python3 tools/ghidra/fn.py 0064cb90`; disassemble
 `0064cb90`..`0064cbd7`; oracle with
 `cd tools/emu && .venv/bin/python room_collision_grid_word_or.py --exe <game.exe> --mutation-check`.
+
+### The one-subtile stamp `FUN_0064caf0` (batch 31)
+
+`tools/emu/collision_cell_word_or.py` verifies this function against game.exe with both lookups
+hooked. It is the register-convention sibling of `FUN_0064cb90`: ECX the room record (inherited from
+the caller), EDI the x, EAX the y and one stack dword (`ret 0x4`) the mask, of which only the low
+word reaches memory. The point lookup gets the same three inputs as the twin — the function pushes
+its y and puts x in EDX for `FUN_00463740(room, x, y)` — and `room_collision_grid_get`
+(`FUN_0061a010`) returns that cell's grid. The index is `(y - [g+4]) * [g+8] - [g+0] + x` in 32-bit
+wrap and the mask word is ORed into word `index` of the array at `[g+0x20]`, with no bounds check: a
+negative index writes below the array. A zero from the point lookup, a zero grid, or a null base
+stops the function; the first two leave EAX 0 and the null base leaves EAX on the grid record, while
+the write path leaves EAX on the cell address.
+
+Its caller `FUN_0064de30` (`grid_set_footprint_bits`) takes this branch for a 1 x 1 footprint and
+`FUN_0064d060` for any other size (see "An object's footprint" above).
+
+Re-check: disassemble `0064caf0`..`0064cb2e`; oracle with
+`cd tools/emu && .venv/bin/python collision_cell_word_or.py --exe <game.exe> --mutation-check`.
