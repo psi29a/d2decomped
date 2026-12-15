@@ -69,8 +69,9 @@ struct BuiltRoom {
     struct Chain { bool floor; int head = -1; };
     std::vector<Chain> chains;
     // Hidden warp tiles (orientation 10/11, style = the level's warp slot):
-    // level-relative cell and slot — where the warp unit stands (FUN_0066e1c0).
-    struct Warp { int x, y, slot; };
+    // level-relative cell and slot — where the warp unit stands (FUN_0066e1c0);
+    // right: orientation 11, whose unit takes LvlWarp's 'r' row offset.
+    struct Warp { int x, y, slot; bool right = false; };
     std::vector<Warp> warps;
     // Units for the server (room +0x5c): room-relative subtiles, newest first.
     std::vector<Unit> units;
