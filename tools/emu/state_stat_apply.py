@@ -180,11 +180,9 @@ def build(machine, seed, **overrides):
     for row in range(count + 1):
         machine.mu.mem_write(rows + ROW_SIZE * row + SEND_ROW, bytes([_u32(cfg["row_flag"]) & 0xFF]))
         machine.mu.mem_write(rows + ROW_SIZE * row + OTHER_ROW, bytes([_u32(cfg["row_other"]) & 0xFF]))
-    table = _u32(machine.alloc(0x20))
+    table = _u32(machine.alloc(ISC_COUNT + 4))
     machine.w32(table + ISC_COUNT, _u32(cfg["isc_count"]))
     machine.w32(table + ISC_BASE, base)
-    machine.w32(TABLES, table)
-    machine.mu.mem_write(SEND_MASK, bytes([_u32(cfg["send_mask"]) & 0xFF]))
 
     return dict(cfg, unit=unit, passed=passed, found=found, new=new, rows=rows, table=table)
 
@@ -290,6 +288,8 @@ def verify(machine, rig, cfg, claim=None):
     ret = _u32(machine.call(FUNC, _u32(cfg["state"]), _u32(cfg["stat"]), _u32(cfg["value"]),
                             _u32(cfg["param"]), ecx=_u32(cfg["unit"]), edx=_u32(cfg["passed"]),
                             limit=CALL_LIMIT))
+    if machine.mu.reg_read(emu.UC_X86_REG_EIP) != emu.RET_MAGIC:
+        raise SystemExit(f"FUN_{FUNC:08x} did not return within the budget")
     if ret != want_ret:
         raise CaseFailure(f"return: got {ret:08x} want {want_ret:08x}")
     if rig.log != want_log:
@@ -314,7 +314,7 @@ FIXED = (
                     "has_base": True, "send_mask": 0xFF, "row_flag": 0x20}),
     ("handed_list", {"has_passed": True, "stat": 0x161, "has_base": True}),
     ("align_created", {"has_passed": False, "has_found": False, "stat": ALIGN_STAT, "value": 2,
-                       "has_base": True, "send_mask": 0xFF, "row_flag": 0x20}),
+                       "isc_count": 0x200, "has_base": True, "send_mask": 0xFF, "row_flag": 0x20}),
     ("align_found", {"has_passed": False, "has_found": True, "stat": ALIGN_STAT, "value": 2,
                      "get_result": 9, "has_base": True, "send_mask": 0xFF, "row_flag": 0x20}),
     ("align_handed", {"has_passed": True, "stat": ALIGN_STAT, "value": 2, "get_result": 9}),
@@ -363,6 +363,8 @@ def main():
     rig.install()
 
     def arm(cfg):
+        machine.w32(TABLES, _u32(cfg["table"]))
+        machine.mu.mem_write(SEND_MASK, bytes([_u32(cfg["send_mask"]) & 0xFF]))
         rig.find_result = cfg["found"]
         rig.new_result = cfg["new"]
         rig.get_result = _u32(cfg["get_result"])
@@ -391,7 +393,20 @@ def main():
             caught = False
             probe = 0
             while not caught and probe < 60:      # fixed cases first, then random probes
-                cfg = dict(fixed[probe][1]) if probe < len(fixed) else build(machine, seed + 7000 + probe)
+                if probe < len(FIXED):
+                    cfg = build(machine, 499_701 + probe * 89, **FIXED[probe][1])
+                else:
+                    cfg = build(machine, seed + 7000 + probe)
+                arm(cfg)
+                try:
+                    verify(machine, rig, cfg)
+                except CaseFailure:
+                    probe += 1
+                    continue
+                if probe < len(FIXED):
+                    cfg = build(machine, 499_701 + probe * 89, **FIXED[probe][1])
+                else:
+                    cfg = build(machine, seed + 7000 + probe)
                 arm(cfg)
                 try:
                     verify(machine, rig, cfg, claim=claim)
