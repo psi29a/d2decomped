@@ -11,7 +11,8 @@ window to the desktop for the frontend: its callers are d2d_frontend_screen_run
 diagnostic block — FUN_00408090 (a caller-address check, unnamed in names.tsv)
 with 0x232 pushed, then FUN_00408a60 with the empty string at 0x6cc837 and that
 result, ADD ESP clears the three dwords, a -1 goes into the exit thunk
-FUN_00681e09 — and then continues; a non-zero pointer there skips it. Then arg1 goes into [0x7c8cb8] and [0x7c8cb4] is compared against 1: unless
+FUN_00681e09, which does not return; a non-zero pointer in [0x7c8cc0] skips
+the block. Then arg1 goes into [0x7c8cb8] and [0x7c8cb4] is compared against 1: unless
 it equals exactly 1 the function returns there. Otherwise it asks GetClientRect for
 the window handle from [0x7c8cbc], and when the client area exceeds 800×600 in
 either axis (signed) leaves the window alone; otherwise SystemParametersInfoA
@@ -98,6 +99,10 @@ PRESET_ADDRESSES = (DIAG_PTR, FIT_FLAG, HWND_G, ARG1_G, RES_HEIGHT_DELTA,
                     WINRECT_GLOBAL, WINRECT_GLOBAL + 4, WINRECT_GLOBAL + 8, WINRECT_GLOBAL + 12)
 
 
+class Fatal(Exception):
+    """The exit thunk FUN_00681e09 does not return in the oracle."""
+
+
 class Rig:
     """Runs FUN_004f5bc0 on game.exe with the imports and helper scripted."""
 
@@ -138,7 +143,7 @@ class Rig:
 
     def fatal(self, e):
         self.events.append(("fatal", u32(e.arg(0))))
-        return FATAL_RETURN
+        raise Fatal(u32(e.arg(0)))
 
     def get_client_rect(self, e):
         rect = u32(e.arg(1))
@@ -196,7 +201,10 @@ class Rig:
         m.w32(DIAG_PTR, u32(case["diag"]))
         m.w32(FIT_FLAG, u32(case["flag"]))
         m.w32(HWND_G, u32(case["hwnd"]))
-        m.call(FUNC, case["arg1"], limit=200_000)
+        try:
+            m.call(FUNC, case["arg1"], limit=200_000)
+        except Fatal:
+            return list(self.events)
         if m.mu.reg_read(emu.UC_X86_REG_EIP) != emu.RET_MAGIC:
             raise SystemExit(f"FUN_{FUNC:08x} did not return within the budget")
         return list(self.events)
@@ -207,7 +215,7 @@ def fixed_cases():
         {"arg1": 0x11, "diag": DIRTY, "flag": 1, "hwnd": 0x0001_00CE,         # the plain path: nothing clamps
          "client": (10, 20, 410, 280), "workarea": (0, 0, 1024, 768),
          "window": (5, 7, 435, 327), "margins": (16, 39), "res_size": (400, 260)},
-        {"arg1": 0x22, "diag": 0, "flag": 1, "hwnd": 0x0001_00CE,             # a zero gate runs the triad, then fits
+        {"arg1": 0x22, "diag": 0, "flag": 1, "hwnd": 0x0001_00CE,             # a zero gate runs the triad and exits
          "client": (30, 40, 530, 390), "workarea": (0, 0, 800, 600),
          "window": (1, 2, 901, 702), "margins": (0, 0), "res_size": (520, 380)},
         {"arg1": 0x33, "diag": DIRTY, "flag": 5, "hwnd": 0x0001_00CE,         # a flag other than 1: arg1 stored only
@@ -246,17 +254,18 @@ def random_case(rng):
 def model(case, mutation=None):
     """The expected hook log and store values for one case."""
     events = []
+    stores = dict.fromkeys(PRESET_ADDRESSES, DIRTY)     # untouched globals keep the dirty fill
+    stores[DIAG_PTR] = u32(case["diag"])                # the three read-only globals stay as preset...
+    stores[FIT_FLAG] = u32(case["flag"])
+    stores[HWND_G] = u32(case["hwnd"])
     if not case["diag"]:
         events.append(("assert", 0x232))
         answer = 0x1BADB002 if mutation == "diag_report_args_wrong" else 0xCAFEBABE
         events.append(("report", EMPTY_STRING, answer, 0x232))
         events.append(("fatal", u32(-1)))
-    stores = dict.fromkeys(PRESET_ADDRESSES, DIRTY)     # untouched globals keep the dirty fill
-    stores[DIAG_PTR] = u32(case["diag"])                # the three read-only globals stay as preset...
-    stores[FIT_FLAG] = u32(case["flag"])
-    stores[HWND_G] = u32(case["hwnd"])
-    stores[ARG1_G] = u32(case["arg1"])                  # ...and arg1 lands here on both branches
+        return events, stores
 
+    stores[ARG1_G] = u32(case["arg1"])                  # arg1 lands here on the fitting paths
     runs = (case["flag"] == 1) if mutation != "flag_gate_inverted" else (case["flag"] != 1)
     if not runs:
         return events, stores
