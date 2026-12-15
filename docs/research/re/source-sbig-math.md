@@ -68,10 +68,15 @@ with one reserve block inside. It finishes with the divide core
 and first index back through `FUN_004215c0` for dst and for the base and lowers the
 pool top by two.
 
-Each random case up to 320 bits runs the real core with its twelve callees hooked
-and compares the ordered callee log, the five fields and the buffer bytes of dst,
-of the two arguments and of the sixteen pool slots, the pool top and the value left
-in `EAX` against the model. `--mutation-check` plants defects in the model, such as
+The oracle generates synthetic number headers and buffers, stubs the arithmetic
+callees rather than checking exponentiation results for 320-bit operands, and
+records a call-sequence and state-transcription check: each random case runs the
+real core with its twelve callees hooked and compares the ordered callee log, four
+header fields (count, used, step, first) and the buffer bytes of dst, of the two
+unmodified arguments and of the sixteen pool slots, the pool top and the value left
+in `EAX` against the model; the buffer pointer itself is not compared. The
+`--mutation-check` run checks the unmutated baseline across the mutation sweep's
+seed range before accepting catches, then plants defects in the model, such as
 dropping an alias test, the normalizations, a reserve block or one of the two
 cleanup copies, and requires each to be caught.
 
