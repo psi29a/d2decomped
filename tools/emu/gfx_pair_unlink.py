@@ -164,11 +164,11 @@ def dword(value):
 
 
 def incoming_of(case):
-    """The registers the entry sees; ECX and EDX are both live here."""
-    (_, _, _, _, _, seed) = case
+    """The registers the entry sees; ECX and EDX come from the case."""
+    (_, _, _, ecx, edx, seed) = case
     low = seed & 0xFFFF
     return {"eax": 0x1A000000 + low, "ebx": 0x2B000000 + low,
-            "ecx": 0x0C0C0000 + low, "edx": 0x0D0D0000 + low,
+            "ecx": ecx, "edx": edx,
             "esi": 0x5E000000 + low, "edi": 0x6F000000 + low,
             "ebp": 0x2A2A0000 + low}
 
