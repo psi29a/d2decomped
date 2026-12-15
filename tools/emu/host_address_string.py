@@ -14,9 +14,10 @@ when that list and its first entry are both present the first entry's word is
 handed to 0x6b013e and the text it returns is copied, NUL included, into the
 static buffer at 0x75d040, which is then the answer. A resolver result that
 fails to yield an address falls back: 0x6b0168 must report 0x276d (10093,
-WSAEWOULDBLOCK), `FUN_0040d890` the WSAStartup wrapper must return non-zero, and
-the resolver runs a second time; that second result sets a flag which makes the
-copy follow 0x6b0138, a teardown also taken when the second result fails. Every
+WSANOTINITIALISED), `FUN_0040d890` the WSAStartup wrapper must return non-zero, and
+the resolver runs a second time; that second result sets a flag which makes
+the teardown thunk 0x6b0138 follow the copy; the thunk is also taken when the
+second result fails. Every
 other way out returns 0. Re-check with
 
     tools/ghidra/project D2Decomp -process game.exe -noanalysis -readOnly \
@@ -86,7 +87,7 @@ HOSTENT_LIST = 0xC                                    # the address list field
 LIST_SIZE = 8
 ENTRY_SIZE = 8
 QUAD_SCANNED = 4
-WOULD_BLOCK = 0x276D                                  # 10093, the error the fallback waits for
+NOT_INITIALISED = 0x276D                              # 10093 WSANOTINITIALISED, the error the fallback waits for
 BLOCK_SIZE = 0x20
 BUF_SIZE = 64
 ENTRY_BYTES = 4                                       # the return word, no stack arguments
@@ -109,7 +110,7 @@ class Case:
     """One host: the string, the two resolver results, the text and the fallback answers."""
 
     def __init__(self, machine, host=b"d2.example.com", scanned=0, first="ok", second="ok",
-                 text=b"10.0.0.1", address=0x0100A8C0, last_error=WOULD_BLOCK, wsa=1):
+                 text=b"10.0.0.1", address=0x0100A8C0, last_error=NOT_INITIALISED, wsa=1):
         self.host = host
         self.scanned = scanned
         self.first = first
@@ -194,7 +195,7 @@ def simulate(case, claim=None):
 
     if claim != "last_error_call_dropped":
         events.append(("last_error", case.last_error))
-    wanted = 0x276E if claim == "last_error_value_wrong" else WOULD_BLOCK
+    wanted = 0x276E if claim == "last_error_value_wrong" else NOT_INITIALISED
     if case.last_error != wanted and claim != "last_error_test_dropped":
         return events, 0, None, want_buffer(case, 0)
     if claim != "wsa_call_dropped":
@@ -247,6 +248,7 @@ class World:
         self.events = []
         self.case = case
         self.lookups = 0
+        self.buffer_at_teardown = None
         case.arm(self.machine)
 
     def on_scan(self, machine):
@@ -276,6 +278,7 @@ class World:
         return self.case.text_block
 
     def on_teardown(self, machine):
+        self.buffer_at_teardown = bytes(machine.read(BUFFER, BUF_SIZE))
         self.events.append(("teardown",))
         return 0
 
@@ -310,6 +313,11 @@ def verify(machine, world, case, claim=None):
         diffs.append(f"ESP left at {left:#x}, the model wants {want_esp:#x}")
     if mu.reg_read(UC_X86_REG_EIP) != emu.RET_MAGIC:
         diffs.append(f"the run stopped at {mu.reg_read(UC_X86_REG_EIP):#x}")
+    if world.buffer_at_teardown is not None and world.buffer_at_teardown != want_buf:
+        diffs.append(f"the buffer at {BUFFER:#x} holds "
+                     f"{world.buffer_at_teardown[:12].hex()} when the teardown runs; "
+                     f"the model wants {want_buf[:12].hex()} there (the copy runs before "
+                     f"the successful retry's teardown)")
     got_buf = machine.read(BUFFER, BUF_SIZE)
     if got_buf != want_buf:
         diffs.append(f"the buffer at {BUFFER:#x} holds {got_buf[:12].hex()}, the model wants "
@@ -352,7 +360,7 @@ def random_cases(rng, machine, count):
                           second=rng.choice(SHAPES),
                           text=bytes(rng.randrange(0x30, 0x3A) for _ in range(rng.randrange(0, 16))),
                           address=rng.randrange(0, 1 << 32),
-                          last_error=rng.choice((0, WOULD_BLOCK, 0x276E, 0x2745)),
+                          last_error=rng.choice((0, NOT_INITIALISED, 0x276E, 0x2745)),
                           wsa=rng.randrange(2)))
     return cases[:count]
 
