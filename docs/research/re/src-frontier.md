@@ -75,7 +75,7 @@ digit in a string is a colour change.
 | `FUN_004fa410` | `d2win_stub_4fa410` | Returns. Callers `FUN_0042f480`, `FUN_0042fab0`, `FUN_00435230` | no counterpart (empty) |
 | `FUN_004fa460` | `d2win_get_7d55e0` | Returns `DAT_007d55e0`. Callers `FUN_004ff620`, `FUN_004ffe50`, `FUN_00508370` | not compared |
 | `FUN_004fa4b0` | `d2win_get_7d55d4` | Returns `DAT_007d55d4`. Only caller the button draw `FUN_00500db0` | not compared |
-| `FUN_004fb590` | `d2win_stub_4fb590` | Returns. Callers `FUN_0043ae30`, `FUN_0043b080` | no counterpart (empty) |
+| `FUN_004fb590` | `d2win_stub_4fb590` | DAT_00841b70 = ECX, no return value. Callers `FUN_0043ae30`, `FUN_0043b080` | no counterpart (empty) |
 | `FUN_004fb740` | `textlist_set_extra` | Kind 4: `+0xa0`, `+0xa4` = the two values; 1. Callers `FUN_00431c90`, `FUN_00435580`, `FUN_004380f0`, `FUN_00438560` | not compared |
 | `FUN_004fbe90` | `textlist_count` | `EAX` kind 4: the number of lines on its list (`+0x50`, next `+0x1c`). Only caller `FUN_004fc9b0` | not compared |
 | `FUN_004fbee0` | `text_fit_chars` | `EBX` wide text, width: the characters that fit before `FUN_005017d0`'s width reaches it; the text cut there; that count. Only caller `FUN_004fbf30` | not compared |

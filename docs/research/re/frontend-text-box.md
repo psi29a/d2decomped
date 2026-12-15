@@ -8,7 +8,7 @@ It does not lay out the rows itself.
 
 | Address | Evidence |
 |---|---|
-| `FUN_004fb5a0` | Selects extra row spacing by language/font; the English path supplies 4. |
+| `FUN_004fb5a0` | `textbox_row_spacing`: EAX the font id; stores DAT_0072de90, the extra row space, and answers a dword. Korean 7 and Chinese 9 select the font, read the font line height and store 8 above 13 or 6 plus one above 7 (the low path reads the height twice); Chinese then drops to 3 while DAT_00841b70 is up. Japanese 6 and Polish 10 store 4, or 0 with that flag; the other languages store 4. The two CJK branches tail-jump back into `set_font` with the first call's answer and return it; Japanese returns what it stored; Polish and the rest return the language id the failed getter test left in EAX. `tools/emu/textbox_row_spacing.py --mutation-check` |
 | `FUN_004fbab0` | Computes visible-row capacity: `(inner_height - pitch) / pitch + 1`, with division toward zero and pitch = font height + spacing for these boxes. |
 | `FUN_004fbf30` | Draws kind-4 linked rows. Initial baseline is bottom - height + top margin + font height. Each row advances by font height + control +0xa8, plus the selected per-row extra (+0xa0/+0xa4). A following row must fit the remaining height; the first row is drawn regardless. |
 | `FUN_004fc7a0` | Creates the control, stores margins at +0x40/+0x44 and spacing at +0xa8, and installs the drawing callback. |
@@ -19,6 +19,13 @@ It does not lay out the rows itself.
 | `FUN_005017d0` | Measures text by summing glyph-record byte +3; ignores linefeed. |
 | `FUN_00501a40` | Reads the font TBL header byte +10 as line height. |
 | `FUN_00501a80` | Sends each glyph to the sprite drawer at the text baseline, advancing by its width. |
+
+The row spacing comes from `textbox_row_spacing`, which reads the language id
+([language.md](language.md)) and DAT_00841b70. The character screen raises
+that flag through `d2win_stub_4fb590` (`FUN_0043ae30` stores 1, then 0 again),
+so the Chinese and Japanese steps apply there. `FUN_004fc7a0` keeps the value
+at the box's +0xa8 and `FUN_004fbab0` adds it to the font height for the row
+pitch; the English 4 is the value the port's constant matches.
 
 Centred rows use `x + max(0, (width - row_width) / 2)`, with integer
 division toward zero. Horizontal margins constrain wrapping, not that
