@@ -89,6 +89,7 @@ BLOCKED_AT, MISSILE_AT = 0x64CB30, 0x4CDBA0
 
 ROW_COUNT = 0x250
 CALL_LIMIT = 400_000
+MODEL_DROP_LIMIT = 20_000
 ESP_AFTER_RET = emu.STACK + emu.STACK_SIZE - 0x1000
 
 
@@ -141,6 +142,10 @@ def _reg(e, name):
 
 class CaseFailure(Exception):
     """One case that does not match the model."""
+
+
+class IncompleteRun(RuntimeError):
+    """The target or the model stopped before finishing the case."""
 
 
 def build(seed, **overrides):
@@ -231,7 +236,11 @@ class Rig:
         point = (_u32(e.arg(1)), _u32(e.arg(2)))
         self.events.append(("blocked", _u32(e.arg(0)), point[0], point[1],
                             _u32(e.arg(3))))
-        return 0x1234 if point in self.cfg["blocked"] else 0
+        if point in self.cfg["blocked"]:
+            return 0x1234
+        if point in self.cfg.get("high_only", ()):
+            return 0x10000
+        return 0
 
     def missile(self, e):
         self.events.append(("missile", _reg(e, "ECX"), _reg(e, "EDX"),
@@ -337,6 +346,8 @@ def model(cfg, claim=None):
     # 0x4af9a7: one drop at a time.
     drops = 0
     while True:
+        if drops >= MODEL_DROP_LIMIT:
+            raise IncompleteRun(f"model drop work limit reached after {drops} drops")
         events.append(("velocity", cfg["path"]))
         walking = cfg["has_path"] and claim != "slot_ignores_the_path"
         if walking:
@@ -387,6 +398,8 @@ def model(cfg, claim=None):
 def verify(rig, cfg, machine, claim=None):
     """Run one case and compare the run with the model, field by field."""
     got = rig.run(cfg)
+    if got["eip"] != emu.RET_MAGIC:
+        raise IncompleteRun(f"target did not return: eip=0x{got['eip']:08x}")
     want = model(cfg, claim)
     for key in ("events", "seed", "eax", "esp", "eip"):
         if got[key] != want[key]:
@@ -413,38 +426,50 @@ FIXED = (
     ("three_drops", dict(cls=1, stats2_row=2, bleed=3, seed_lo=0x1234, seed_hi=0,
                          count=3, flag=0, stat=0, has_path=False, room=0x400,
                          path=False)),
-    ("throttle_pass", dict(cls=1, stats2_row=2, bleed=2, seed_lo=25, seed_hi=0,
-                           count=1, flag=1, stat=0, has_path=False, path=False)),
-    ("throttle_stop", dict(cls=1, stats2_row=2, bleed=2, seed_lo=26, seed_hi=0,
-                           count=1, flag=1, stat=0, has_path=False, path=False)),
-    ("throttle_carry", dict(cls=1, stats2_row=2, bleed=2, seed_lo=0xFFFFFFF0,
-                            seed_hi=0xFFFFFFFF, count=1, flag=1, stat=0,
-                            has_path=False, path=False)),
+    ("throttle_pass", dict(type=0, mode=0, cls=1, stats2_row=2, bleed=2,
+                           seed_lo=120, seed_hi=0, count=1, flag=1, stat=0,
+                           has_path=False, path=False)),
+    ("throttle_stop", dict(type=0, mode=0, cls=1, stats2_row=2, bleed=2,
+                           seed_lo=1, seed_hi=0, count=1, flag=1, stat=0,
+                           has_path=False, path=False)),
+    ("throttle_carry", dict(type=0, mode=0, cls=1, stats2_row=2, bleed=2,
+                            seed_lo=0xFFFFFFF0, seed_hi=0xFFFFFFFF, count=1,
+                            flag=1, stat=0, has_path=False, path=False)),
     ("stagger_pass", dict(type=1, mode=3, cls=1, stats2_row=2, bleed=2,
-                          seed_lo=3, seed_hi=0, count=1, flag=1, stat=0,
+                          seed_lo=73, seed_hi=0, count=1, flag=1, stat=0,
                           has_path=False, path=False)),
     ("stagger_stop", dict(type=1, mode=3, cls=1, stats2_row=2, bleed=2,
-                          seed_lo=4, seed_hi=0, count=1, flag=1, stat=0,
+                          seed_lo=13, seed_hi=0, count=1, flag=1, stat=0,
                           has_path=False, path=False)),
     ("stagger_alone", dict(type=1, mode=3, cls=1, stats2_row=2, bleed=2,
-                           seed_lo=3, seed_hi=0, count=1, flag=0, stat=0,
+                           seed_lo=1, seed_hi=0, count=1, flag=0, stat=0,
                            has_path=False, path=False)),
     ("stagger_other_mode", dict(type=1, mode=4, cls=1, stats2_row=2, bleed=2,
                                 seed_lo=7, seed_hi=0, count=1, flag=0, stat=0,
                                 has_path=False, path=False)),
-    ("stat_overrides", dict(cls=1, stats2_row=2, bleed=2, seed_lo=9, seed_hi=0,
-                            count=1, flag=0, stat=3, has_path=False, path=False)),
-    ("class_negative", dict(cls=-1, stats2_row=2, bleed=2, count=1, flag=0)),
-    ("class_past_the_end", dict(cls=ROW_COUNT, stats2_row=2, bleed=2, count=1,
-                                flag=0)),
-    ("row_negative", dict(cls=1, stats2_row=-1, bleed=2, count=1, flag=0)),
-    ("row_past_the_end", dict(cls=1, stats2_row=ROW_COUNT, bleed=2, count=1,
-                              flag=0)),
-    ("row_table_missing", dict(cls=1, stats2_row=0, bleed=2, stats2_base=False,
-                               count=1, flag=0)),
-    ("bleed_zero", dict(cls=1, stats2_row=2, bleed=0, count=1, flag=0)),
-    ("count_zero", dict(cls=1, stats2_row=2, bleed=2, count=0, flag=0)),
-    ("count_negative", dict(cls=1, stats2_row=2, bleed=2, count=-4, flag=0)),
+    ("stat_overrides", dict(type=0, mode=0, cls=1, stats2_row=2, bleed=2,
+                            seed_lo=9, seed_hi=0, count=1, flag=0, stat=3,
+                            has_path=False, path=False)),
+    ("class_negative", dict(type=0, mode=0, cls=-1, stats2_row=2, bleed=2,
+                            count=1, flag=0, stat=0, has_path=False, path=False)),
+    ("class_past_the_end", dict(type=0, mode=0, cls=ROW_COUNT, stats2_row=2,
+                                bleed=2, count=1, flag=0, stat=0,
+                                has_path=False, path=False)),
+    ("row_negative", dict(type=0, mode=0, cls=1, stats2_row=-1, bleed=2,
+                          count=1, flag=0, stat=0, has_path=False, path=False)),
+    ("row_past_the_end", dict(type=0, mode=0, cls=1, stats2_row=ROW_COUNT,
+                              bleed=2, count=1, flag=0, stat=0,
+                              has_path=False, path=False)),
+    ("row_table_missing", dict(type=0, mode=0, cls=1, stats2_row=0, bleed=2,
+                               stats2_base=False, count=1, flag=0, stat=0,
+                               has_path=False, path=False)),
+    ("bleed_zero", dict(type=0, mode=0, cls=1, stats2_row=2, bleed=0, count=1,
+                        flag=0, stat=0, has_path=False, path=False)),
+    ("count_zero", dict(type=0, mode=0, cls=1, stats2_row=2, bleed=2, count=0,
+                        flag=0, stat=0, has_path=False, path=False)),
+    ("count_negative", dict(type=0, mode=0, cls=1, stats2_row=2, bleed=2,
+                            count=-4, flag=0, stat=0, has_path=False,
+                            path=False)),
     ("slot_from_the_path", dict(cls=1, stats2_row=2, bleed=2, seed_lo=0x90,
                                 seed_hi=1, count=2, flag=0, stat=0,
                                 has_path=True, direction=0x78, path=True,
@@ -459,12 +484,17 @@ FIXED = (
                                   seed_hi=0, count=1, flag=0, stat=0,
                                   has_path=True, direction=255, path=True,
                                   raw_x=100, raw_y=100)),
-    ("scan_blocked_once", dict(type=0, cls=1, stats2_row=2, bleed=2, seed_lo=3,
-                               seed_hi=0, count=1, flag=0, stat=0,
+    ("scan_blocked_once", dict(type=0, mode=0, cls=1, stats2_row=2, bleed=2,
+                               seed_lo=3, seed_hi=0, count=1, flag=0, stat=0,
                                has_path=False, path=True, path_x=100,
                                path_y=100,
-                               blocked=((100 + OFFSETS_X[3],
-                                         100 + OFFSETS_Y[3]),))),
+                               blocked=((100 + OFFSETS_X[7],
+                                         100 + OFFSETS_Y[7]),))),
+    ("high_bits_are_clear", dict(type=0, mode=0, cls=1, stats2_row=2, bleed=2,
+                                 seed_lo=3, seed_hi=0, count=1, flag=0, stat=0,
+                                 has_path=False, path=True, path_x=100,
+                                 path_y=100, high_only=((100 + OFFSETS_X[7],
+                                                         100 + OFFSETS_Y[7]),))),
     ("scan_runs_out", dict(type=0, cls=1, stats2_row=2, bleed=2, seed_lo=3,
                            seed_hi=0, count=2, flag=0, stat=0, has_path=False,
                            path=True, path_x=100, path_y=100,
@@ -555,6 +585,8 @@ def main():
             verify(rig, cfg, machine)
         except CaseFailure as err:
             raise SystemExit(f"fixed case {name} failed: {err}") from None
+        except IncompleteRun as err:
+            raise SystemExit(f"fixed case {name}: incomplete emulation: {err}") from None
         made += 1
     while made < args.count:
         cfg = build(args.seed + made)
@@ -562,31 +594,36 @@ def main():
             verify(rig, cfg, machine)
         except CaseFailure as err:
             raise SystemExit(f"random case {made} failed: {err}") from None
+        except IncompleteRun as err:
+            raise SystemExit(f"random case {made}: incomplete emulation: {err}") from None
         made += 1
     print(f"ok: {made} cases for FUN_{FUNC:08x} {NAME}")
 
     if args.mutation_check:
-        for claim in CLAIMS:
-            caught = False
-            for index, (_label, overrides) in enumerate(FIXED):
-                cfg = build(args.seed + 900000 + index, **overrides)
-                try:
-                    verify(rig, cfg, machine, claim=claim)
-                except CaseFailure:
-                    caught = True
-                    break
-            probe = 0
-            while not caught and probe < 60:
-                cfg = build(args.seed + 9000 + probe)
-                try:
-                    verify(rig, cfg, machine, claim=claim)
-                except CaseFailure:
-                    caught = True
-                    break
-                probe += 1
-            if not caught:
-                raise SystemExit(f"mutant {claim} was not caught")
-            print(f"caught FUN_{FUNC:08x}.{claim}")
+        try:
+            for claim in CLAIMS:
+                caught = False
+                for index, (_label, overrides) in enumerate(FIXED):
+                    cfg = build(args.seed + 900000 + index, **overrides)
+                    try:
+                        verify(rig, cfg, machine, claim=claim)
+                    except CaseFailure:
+                        caught = True
+                        break
+                probe = 0
+                while not caught and probe < 60:
+                    cfg = build(args.seed + 9000 + probe)
+                    try:
+                        verify(rig, cfg, machine, claim=claim)
+                    except CaseFailure:
+                        caught = True
+                        break
+                    probe += 1
+                if not caught:
+                    raise SystemExit(f"mutant {claim} was not caught")
+                print(f"caught FUN_{FUNC:08x}.{claim}")
+        except IncompleteRun as err:
+            raise SystemExit(f"incomplete emulation during mutation check: {err}") from None
         print("mutants ok")
 
 
