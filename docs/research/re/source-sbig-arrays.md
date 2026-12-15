@@ -55,9 +55,12 @@ numbers, so no row has a counterpart.
 
 The rows above carry the number records this body reads: `sbig_dec`
 (`FUN_00423800`) loads `EAX` = 1 and calls it with the number as its one stack
-word, and the `sbig_pow_mod` core `FUN_004255e0` calls it with `EAX` = 1 and 2.
+word; the `sbig_pow_mod` core `FUN_00425350` calls it with `EAX` = 1 at
+0x425447..0x42544c and reloads `ESI` at 0x425451 (`MOV ESI,[EBP-0x14]`);
+`FUN_004255e0` calls it with `EAX` = 2 at 0x425682 and `EAX` = 1 at 0x4256a8,
+reloading `ESI` at 0x425694 (`MOV ESI,[EBP+0x10]`) and 0x4256c9 (`MOV ESI,EBX`).
 The result number travels in `ESI`, which the body leaves holding it, so its
-callers reload `ESI` after the call (0x425451).
+callers reload `ESI` after the call.
 
 The running word starts at −`EAX`: `NOT EAX; ADD EAX,1` gives its low word and
 `NOT EBX` (0xFFFFFFFF) plus that carry gives its high word, the sign of `EAX`.
