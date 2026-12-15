@@ -4,9 +4,11 @@
 // (198) as a blow that raises the striker's event 5 / 6 lands (FUN_0057c6c0), skill on attack (195) on the melee
 // swing's event 7 hit or miss (FUN_0057d4f0 0x57d60d), skill on kill (196) on event 9 with no record or a weapon's
 // (hit flag 0x20) and not another's, skill when struck (201) on the struck player's event 1 / 2 with result flag 4
-// (FUN_0057c6c0 0x57c7f3). Each here is a Nova at a chance of 100: with the item flag (on hit, attack, kill) its
-// ring is centred on the other unit (ItemEffect 36, FUN_005d4db0); when struck (flag 0) on the wearer. Needs the
-// game data; SKIPs without it.
+// (FUN_0057c6c0 0x57c7f3); skill on death (197, FUN_005c0670) on the dying player's event 10 before its death
+// mode, skill on level-up (199) on event 12 after the refill (FUN_0057e510 0x57e58a). Each here is a Nova at a
+// chance of 100: with the item flag (on hit, attack, kill) its ring is centred on the other unit (ItemEffect 36,
+// FUN_005d4db0); when struck, on death and on level-up (flag 0) on the wearer. Needs the game data; SKIPs
+// without it.
 
 #include <ai.hpp>
 #include <ai/units.hpp>
@@ -147,7 +149,25 @@ int main() try {
         fight.struck_events(struck, now);
         assert(fight.pending.empty());
     }
-    std::puts("OK: skill on hit, attack, kill and when struck (FUN_005c0470, FUN_005c05a0)");
+
+    // On level-up: after the refill, with no other.
+    wear(d2d::rules::kStatSkillOnLevelUp);
+    {
+        fight.pending.clear();
+        const auto before = actor->character.stats;
+        fight.levelled_up(before, now);
+        assert(ring_at(actor->player.x, actor->player.y));
+    }
+
+    // On death: as the killing blow takes the life, before the death mode; the killer is the other.
+    wear(d2d::rules::kStatSkillOnDeath);
+    {
+        const auto& killer = zombie();
+        actor->struck_by = { 1, killer.id };
+        fight.die(now);
+        assert(ring_at(actor->player.x, actor->player.y) && fight.dead());
+    }
+    std::puts("OK: skill on hit, attack, kill, when struck, on death and on level-up (FUN_005c0470, FUN_005c05a0, FUN_005c0670)");
     return 0;
 } catch (const std::exception& error) {
     std::printf("test_item_event_casts: %s\n", error.what());

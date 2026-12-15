@@ -18,6 +18,7 @@
 #include <d2s_items.hpp>
 #include <drink.hpp>
 #include <hire.hpp>
+#include <item_events.hpp>
 #include <item_price.hpp>
 #include <level_ids.hpp>
 #include <merc.hpp>
@@ -903,9 +904,17 @@ auto Fight::dead() const -> bool { return actor->pmode == kModeDT || actor->pmod
 
 // FUN_0057f330 -> FUN_00639fb0: start the player's death and prune the modeled
 // player states without touching the living merc's independent state bitmap.
+// Before it, the killed event (10) on the player with its killer the other: a hit's
+// that took the life (FUN_0057c6c0 0x57c95e; Sacrifice's price too, FUN_005ce8e0's
+// own record), a poison's (FUN_005a6920 0x5a6aeb): the gear's skills on death (stat
+// 197, death_level_skills), cast before the death mode.
+// ponytail: a killer not a monster (a player, an object) is taken as none: the skill
+// goes at the player's own spot, where game.exe casts it on that unit.
 auto Fight::die(std::uint32_t now_ms) -> void {
     actor->character.stats.values[d2d::d2s::kLife] = 0;
     actor->killer = std::exchange(actor->struck_by, {});
+    const auto killer_at = actor->killer.kind == 1 ? std::ranges::find(monsters, actor->killer.id, &Monster::id) : monsters.end();
+    death_level_skills(d2d::rules::kStatSkillOnDeath, false, killer_at != monsters.end() ? int(killer_at - monsters.begin()) : -1, now_ms);
     set_pmode(kModeDT, now_ms);
     actor->attack_mon = actor->attack_player = -1;
     actor->smove = {};           // a Whirlwind / Charge / Leap cut short isn't resumed by the next attack mode

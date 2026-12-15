@@ -129,4 +129,18 @@ auto Fight::item_event_skills(int stat, bool merc, int other, bool record, bool 
         }
     }
 
+// FUN_005c0670 (item event 30: killed, 10; levelup, 12) for each of the wearer's layers of stat 197 / 199, on the
+// wearer's seed: the roll alone, the skill bounded by the Skills table, cast by the wearer, the helpers' flag 0.
+// ponytail: the merc's own death (event 10 on it) doesn't come here: its gear's skills on death aren't cast.
+auto Fight::death_level_skills(int stat, bool merc, int other, std::uint32_t now_ms) -> void {
+        if (merc && (!actor->merc || !actor->merc->alive())) return;
+        const auto props = gear_props(*game_data, merc ? actor->character.merc_items : actor->character.items);
+        for (const auto& event_skill : d2d::rules::event_skills(props, stat)) {
+            auto& seed = merc ? actor->merc->seed : actor->seed;
+            const auto cast = d2d::rules::death_level_cast(event_skill.chance, other >= 0, game_data->skills.get(event_skill.skill) != nullptr, seed);
+            if (cast.cast)
+                static_cast<void>(item_cast({ .skill = event_skill.skill, .level = event_skill.level, .target = other, .merc = merc }, now_ms));   // a refused cast is no cast
+        }
+    }
+
 }  // namespace d2d::game

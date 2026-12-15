@@ -2246,7 +2246,7 @@ at row 10, two rows on (`Fight::press_open`, `inferno_client_start`).
     0x55b8b9). Each item handler below reads its value with
     FUN_00625500(unit, key >> 16, key) and gives 0 for a value under 1
     unless noted. "Wearer" is the first stack argument, "other" the second.
-    d2d: what handlers 8, 13, 14, 17, 18, 20 and 21 do with their values is
+    d2d: what handlers 8, 13, 14, 17, 18, 20, 21, 28 and 30 do with their values is
     `rules/items/item_events.hpp` (V: `tools/emu/item_events.py`, its
     `CASES` a handler, 500 on 2026-12-12, in `tests/item_events_cases.inc`,
     `test_item_events`); 31
@@ -2431,7 +2431,16 @@ at row 10, two rows on (`Fight::press_open`, `inferno_client_start`).
     killed, levelup): 20's skill, level and roll, the skill only bounded
     against the Skills table ([0x744304]+0xba0 rows of 0x23c), no hit or
     row-bit test; the wearer casts it on other, or at its own spot with no
-    other, the last argument 0.
+    other, the last argument 0. Event 10 (killed) goes on the victim, then
+    9 on the killer, as a hit takes the life (FUN_0057c6c0 0x57c95e; also
+    Sacrifice's price, FUN_005ce8e0's own record) or a poison does
+    (FUN_005a6920 0x5a6aeb); the cast helpers read only the caster's room
+    (FUN_00554010: +0x80), so a dying wearer casts. Event 12 (levelup), no
+    other, after the refill: FUN_0057e510 (0x57e58a: once for a gain that
+    moves the level, however many), the merc's FUN_0057e860 (0x57e979).
+    d2d: `rules::death_level_cast`, `Fight::death_level_skills` from
+    `Fight::die` (before the death mode), `levelled_up` and `merc_share`
+    (`test_item_event_casts`).
   - **31** item_reanimate (stat 155, FUN_005c09e0, kill): other a monster
     not champion or unique (mask 0xc); FUN_0045c3e0(wearer seed, 100) under
     the value; from the wearer up the owner chain (FUN_0058f0d0) to the

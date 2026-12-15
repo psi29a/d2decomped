@@ -488,7 +488,7 @@ auto Fight::killed(std::size_t monster_index, std::uint32_t now_ms, bool credit,
         // <= 0x1900, FUN_0057e5a0) share it by level (rules::party_shares) —
         // one of them leaves it all the killer's, none nobody's.
         Hero& killer = *actor;
-        if (!monster.no_exp) merc_share(monster);
+        if (!monster.no_exp) merc_share(monster, now_ms);
         if (monster.no_exp) {
         } else if (heroes.size() == 1 || killer.party < 0) {
             gain_exp(monster.stats.exp, monster, now_ms);
@@ -627,7 +627,9 @@ auto Fight::reanimate_rise(std::uint32_t now_ms, const Crowd& crowd) -> void {
         }
     }
 
-auto Fight::merc_share(const Monster& monster) -> void {
+// A level gained raises the merc's levelup event (12) after FUN_00572840 (FUN_0057e860, 0x57e979), no other:
+// its gear's skills on level-up (death_level_skills).
+auto Fight::merc_share(const Monster& monster, std::uint32_t now_ms) -> void {
         auto& header = actor->character.header;
         if (!actor->merc || !actor->merc->alive() || monster.stats.exp <= 0) return;
         const int merc_level = actor->merc_st.level;
@@ -646,6 +648,7 @@ auto Fight::merc_share(const Monster& monster) -> void {
             // and its life (stat 6, 0x5729dc) to the same value, its items' max life left out.
             actor->merc->set_life_fine(actor->merc_st.life * 256);
             d2d::log::info("{}'s mercenary reaches level {}", actor->character.name, actor->merc_st.level);
+            death_level_skills(d2d::rules::kStatSkillOnLevelUp, true, -1, now_ms);
         }
     }
 
@@ -674,7 +677,7 @@ auto Fight::gain_exp(std::int64_t share, const Monster& monster, std::uint32_t n
         const int levels_gained = d2d::rules::gain_exp(actor->character.stats, exp, game_data->exp_next, game_data->class_gains[save_class], game_data->max_level);
         d2d::log::info("{} killed {} (+{} exp){}", actor->character.name, monster.npc.name, exp, levels_gained ? std::format(", level {}", actor->character.stats.get(d2d::d2s::kLevel)) : "");
         if (levels_gained) {
-            levelled_up(before);
+            levelled_up(before, now_ms);
             // The server's unit sound event 2 (FUN_00570880 → FUN_00553380),
             // sent to the player alone as S→C 0x2C; the client plays
             // Sounds.txt 7, cursor_level_up, not placed (FUN_004cb9c0).
@@ -690,7 +693,9 @@ auto Fight::gain_exp(std::int64_t share, const Monster& monster, std::uint32_t n
 // so the growth goes into both and the next frame adds nothing twice. The items' max life / mana %
 // (76 / 77, op 11) is of the raw maximum, which the level's own gain raised: its share grows too.
 // Battle Orders' share raises the current with it in update_fighters. Life only above 0.
-auto Fight::levelled_up(const d2d::d2s::Stats& before) -> void {
+// Then the levelup event (12, FUN_0057e510 0x57e58a: every experience gain that moves the level, once however
+// many it moves) with no other: the gear's skills on level-up (stat 199) at the player's own spot.
+auto Fight::levelled_up(const d2d::d2s::Stats& before, std::uint32_t now_ms) -> void {
         using namespace d2d::d2s;
         const auto was = panel_stats(*game_data, actor->character.header, actor->character.items, before);
         actor->character.panel = panel_stats(*game_data, actor->character.header, actor->character.items, actor->character.stats);
@@ -710,6 +715,7 @@ auto Fight::levelled_up(const d2d::d2s::Stats& before) -> void {
             actor->item_max[k] += grown;
             if (kMax[k].second != kLife || values[kLife] > 0) values[kMax[k].second] = values[kMax[k].first];
         }
+        death_level_skills(d2d::rules::kStatSkillOnLevelUp, false, -1, now_ms);
     }
 
 auto Fight::merc_strike(std::size_t target, const d2d::rules::Swing& swing, std::uint32_t now_ms) -> void {

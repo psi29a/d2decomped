@@ -818,9 +818,9 @@ struct Fight {
     // Every revived pet's unit id and its owner (Hero::id), this game: a kill by its shot is that hero's after the
     // pet is gone too (game.exe's unit outlives it).
     std::vector<std::pair<int, int>> revived_ids;
-    // The killer's merc's share of it (rules::merc_kill_exp) and its level; the owner's
-    // unit event 0x5b on a level-up (FUN_00553380) isn't traced or played.
-    void merc_share(const Monster& monster);
+    // The killer's merc's share of it (rules::merc_kill_exp) and its level, its gear's skills on
+    // level-up; the owner's unit event 0x5b on a level-up (FUN_00553380) isn't traced or played.
+    void merc_share(const Monster& monster, std::uint32_t now_ms);
     bool merc_blow = false;                // the blow being landed is the merc's (its strike, arrow or skill missile)
     bool item_summoned = false;            // item_cast summoned: the missile pass puts its pet foes' seeds back (tick)
     // The players in the game (game_players: the /players count when it's larger) and those of them alive (the
@@ -830,8 +830,9 @@ struct Fight {
     // item_addexperience, the experience (levels gained, their sound).
     void gain_exp(std::int64_t share, const Monster& monster, std::uint32_t now_ms);
     // After rules::gain_exp raised the acting player's level from `before`'s: the panel at the
-    // new level, the maxima raised by what it adds to the gear's share, and the refill to them.
-    void levelled_up(const d2d::d2s::Stats& before);
+    // new level, the maxima raised by what it adds to the gear's share, the refill to them, then
+    // the gear's skills on level-up.
+    void levelled_up(const d2d::d2s::Stats& before, std::uint32_t now_ms);
     struct Kill { int type; float x, y; int level; int super = -1; int id = -1; int killer = 0; };   // super: its SuperUniques row; id: its unit id; killer: the player's (Hero::id), 0 a monster's
     std::vector<Kill> kills;                       // since the World last looked (its quests' death hooks)
     std::vector<int> cloaks;                       // Cloak of Shadows' state (153) put on a player or a Shadow since then: its auralen
@@ -1089,6 +1090,9 @@ struct Fight {
     // The wearer's (the player's, or the merc's) skills of event stat `stat` (195 on attack, 196 on kill, 198 on
     // hit), each rolled and cast at monster `other`; `record` / `record_flag_20` as rules::event_cast takes them.
     void item_event_skills(int stat, bool merc, int other, bool record, bool record_flag_20, std::uint32_t now_ms);
+    // The wearer's skills of stat 197 (on death) or 199 (on level-up), each rolled and cast at monster `other`
+    // (-1 none: at the wearer's own spot).
+    void death_level_skills(int stat, bool merc, int other, std::uint32_t now_ms);
     // A landed blow's striker's gear events (Blow::striker_events): freeze target and the monster fleeing
     // (Blow::item_freeze / item_howl), its skills on hit.
     void item_hit_events(std::size_t monster_index, const d2d::rules::Blow& blow, int striker, std::uint32_t now_ms);
