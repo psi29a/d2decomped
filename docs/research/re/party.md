@@ -64,6 +64,30 @@ first), and a `pSub` list of `D2UnitPartyControlSubSub` (one per member:
 Confirmed directly (already cited): FUN_00540290 FindPartyControlSub
 (net-host.md:132) returns the `D2UnitPartyControlSub` matching an id by
 walking the control's list, as described there; no correction needed.
+The trace below adds the register convention and the halt path.
+
+### The id lookup itself: `FUN_00540290` (batch 31)
+
+The game pointer arrives in EAX and the id in CX; a plain `ret` hands back
+the sub. The body reads the control list at `[game + 0x1d2c]`, takes its
+first sub from `[list + 4]`, compares the low word of `[sub]` against CX and
+follows `[sub + 8]` on a miss — the `pPrev` link of the section above —
+returning the sub on a hit and 0 when the chain runs out. A null list
+pointer halts on line 0xd2 through the reporter (the empty string 0x6cc837,
+then exit -1), the same shape as the halts listed above.
+
+Two details matter for a port. The compare reads a word, so the high half of
+the id dword is left unread and a query above 0xffff still matches on its low
+word. The walk carries no bound: it stops on the id or on a null link.
+
+The caller FUN_005405a0 (FindUnitWithFilter) loads its ECX into EDI, keeps
+the party id FUN_00554630 returned in ECX, and calls with EAX = EDI when
+that id is not 0xffff; FUN_00540460 (CountPartyControlSubSize) inlines the
+same walk against `[ecx + 0x1d2c]` and compares DX, which is where the "no
+such party" -1 comes from. Re-checked by `tools/emu/party_control_sub_find.py
+--mutation-check`, which scripts a game block, a control block and a sub
+chain and compares the returned pointer, the halt's line, text and exit code,
+and the untouched blocks.
 
 Five more functions in the same file support the per-level and gold-split
 math already described below and in net-host.md:
