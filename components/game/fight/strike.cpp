@@ -1201,7 +1201,8 @@ auto Fight::land(std::size_t monster_index, const d2d::rules::Blow& blow, bool b
 // of one, sets off Lightning Enchanted's bolts.
 auto Fight::struck_event(Monster& target, bool knockback) const -> void {
         if (!target.alive() || target.mode == "GH") return;
-        if (const auto* type_info = target.type >= 0 ? &game_data->monsters.types[std::size_t(target.type)] : nullptr;
+        if (const auto* type_info = (target.type >= 0 && std::size_t(target.type) < game_data->monsters.types.size())
+                                  ? &game_data->monsters.types[std::size_t(target.type)] : nullptr;
             knockback && type_info && type_info->can_get_hit && type_info->can_knock_back) return;
         target.struck_event = true;
     }
@@ -1223,21 +1224,28 @@ auto Fight::take_blows(Monster& struck, const Foe& foe, std::uint32_t now_ms) ->
     }
 
 // A monster's knockback (LAB_005a77d0): with mGH and mKB (FUN_0046c140
-// bits 3 and 13), path type 8 (FUN_00648cf0) of length 5, 10 for class 0x4e
-// (FUN_00648e40, path +0x90), built by FUN_0067a000 (rules::knockback_point,
-// cut where it's blocked by rules::straight_line), then mode KB (FUN_00553570
-// 0xd) whether it moves or not. The cut asks the level's collision only;
-// game.exe's (FUN_0064d910) also holds the units standing there.
+// bits 3 and 13, bounds-checking target.type), skips DT mode (0x5a7814), else
+// path type 8 (FUN_00648cf0) of length 5, 10 for mon_bin[0x4e] BaseId
+// sandleaper1 (FUN_00463860 -> FUN_00648e40, path +0x90), built by FUN_0067a000
+// (rules::knockback_point, cut where it's blocked by rules::straight_line),
+// then mode KB (FUN_00553570 0xd) whether it moves or not. The cut asks the
+// level's collision only; game.exe's (FUN_0064d910) also holds the units standing there.
 auto Fight::knock_back(Monster& target, float from_x, float from_y, std::uint32_t now_ms) -> void {
+        if (target.type < 0 || std::size_t(target.type) >= game_data->monsters.types.size()) return;
         const auto& type_info = game_data->monsters.types[std::size_t(target.type)];
-        if (!type_info.can_get_hit || !type_info.can_knock_back) return;
+        if (!type_info.can_get_hit || !type_info.can_knock_back || target.mode == "DT") return;
+        constexpr std::size_t kSandLeaperBinId = 0x4e;
+        const int sandleaper_base = kSandLeaperBinId < game_data->mon_bin.size() ? int(game_data->mon_bin[kSandLeaperBinId])
+                                  : game_data->mon_bin.empty()                   ? int(kSandLeaperBinId)
+                                                                                 : -1;
+        const int distance = type_info.base >= 0 && type_info.base == sandleaper_base ? 10 : 5;
         const int x = int(std::floor(target.unit.x * 5)), y = int(std::floor(target.unit.y * 5));
-        auto end = d2d::rules::knockback_point(x, y, int(std::floor(from_x * 5)), int(std::floor(from_y * 5)), type_info.base == 0x4e ? 10 : 5);
+        auto end = d2d::rules::knockback_point(x, y, int(std::floor(from_x * 5)), int(std::floor(from_y * 5)), distance);
         // game.exe's subtiles are never negative; a monster carried across
         // levels (monsters_cross) can be, so the 16-bit point is undone into
         // a step from (x, y), at most dist / 2 + 1 long.
         end = { x + int(std::int16_t(end.first - x)), y + int(std::int16_t(end.second - y)) };
-        const auto blocked = [&](int at_x, int at_y) { return level->unit_blocked((float(at_x) + 0.5f) / 5, (float(at_y) + 0.5f) / 5, target.unit.shape); };
+        const auto blocked = [&](int at_x, int at_y) { return level && level->unit_blocked((float(at_x) + 0.5f) / 5, (float(at_y) + 0.5f) / 5, target.unit.shape); };
         static_cast<void>(d2d::rules::straight_line(x, y, end, blocked));   // only the cut point matters, not whether the line was clear
         const bool moves = end != std::pair{ x, y };
         target.leap_from_x = target.unit.x; target.leap_from_y = target.unit.y;
