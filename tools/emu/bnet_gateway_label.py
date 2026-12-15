@@ -311,7 +311,7 @@ def describe(got, want):
     """The first difference between two event lists."""
     if len(got) != len(want):
         return f"event count got={len(got)} want={len(want)}"
-    for number, (left, right) in enumerate(zip(got, want)):
+    for number, (left, right) in enumerate(zip(got, want, strict=True)):
         if left != right:
             return f"event {number}: got={left!r} want={right!r}"
     return None
