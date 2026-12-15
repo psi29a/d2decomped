@@ -8,15 +8,18 @@ Run: cd tools/emu && .venv/bin/python counter_chain_reinsert.py --exe /path/to/g
 # gaps-runs: FUN_00564400
 
 `FUN_00564400` (90 bytes, 0x564400..0x56445a) is a fastcall over ECX, a list
-header and EDX, a record. EAX is a delta. The delta goes into the record's first
-word, the walk then reads that word as the new value of the record's key, and the
-record's own links, which live 0xc past the key, are spliced into a chain of
-other records. The chain hangs off the header: word `+8` of the header is the
-first record and word `+8` of the header is also the end marker, so a header
-whose `+8` reads itself holds no record. Each record keeps its key 0xc below its
-links, its successor at `+0` and its predecessor at `+4`, and the walk stops on
-the first record whose key does not sit above the counter, or on the end marker.
-The record is put in front of that one. The two lines `0x6c` and `0x6d` guard a
+header and EDX, a record. EAX is a delta. The delta is added to the record's first
+word (`ADD dword ptr [EDX],EAX`), and the walk uses the resulting 32-bit word as
+the counter. For each record it subtracts the counter from the record's key, wraps
+the result to 32 bits and stops on the first record whose difference is signed
+nonpositive, or on the end marker: with counter `0x7ffffff8` and key `0x80000008`
+the difference is `0x10`, so the walk continues even though a direct signed
+comparison would stop. The record's own links, which live 0xc past the key, are
+spliced into a chain of other records. The chain hangs off the header: word `+8`
+of the header is the first record and word `+8` of the header is also the end
+marker, so a header whose `+8` reads itself holds no record. Each record keeps its
+key 0xc below its links, its successor at `+0` and its predecessor at `+4`. The
+record is put in front of that one. The two lines `0x6c` and `0x6d` guard a
 null record found by the walk and a null link slot; a chain the entry can walk
 keeps both non-zero, and the hooks below record that neither runs.
 
@@ -150,13 +153,19 @@ def incoming_of(seed):
             "ebp": 0x7FFE0000 + low}
 
 
+EQUAL_STOP = -2                       # stop_index value: record 0's key equals the counter
+
+
 def chain_keys(acc, length, stop_index):
     """One key per record. The records below `stop_index` sit above the counter;
-    the record at `stop_index` sits one below it, so the walk stops there."""
+    the record at `stop_index` sits one below it, so the walk stops there; a
+    `stop_index` of EQUAL_STOP puts record 0's key equal to the counter."""
     keys = []
     for index in range(length):
         if index == stop_index:
             keys.append((acc - 1) & MASK)
+        elif stop_index == EQUAL_STOP and index == 0:
+            keys.append(acc)
         else:
             keys.append((acc + 0x10 * (index + 1)) & MASK)
     return keys
@@ -523,12 +532,12 @@ def check(exe, seed, count, mutation=None):
 
 
 def fixed_cases():
-    """Five shapes: the walk stopping on the second record, running to the end
+    """Six shapes: the walk stopping on the second record, running to the end
     marker with no delta, stopping on the first record across a counter wrap, an
-    empty chain and a negative delta."""
+    empty chain, a negative delta, and a record whose key equals the counter."""
     return [(0x00000064, 0x28, 3, 1, 3), (0x12345678, 0x00, 5, -1, 5),
             (0xFFFFFFF0, 0x20, 2, 0, 7), (0x00000000, 0x00, 0, -1, 11),
-            (0x000000C8, 0xFFFFFFFC, 4, 2, 13)]
+            (0x000000C8, 0xFFFFFFFC, 4, 2, 13), (0x00000050, 0x10, 2, EQUAL_STOP, 17)]
 
 
 def random_case(rng):
