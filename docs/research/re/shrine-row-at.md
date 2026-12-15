@@ -40,9 +40,9 @@ answering with the caller's return address 0x6414c8), `FUN_00408a60` (inert) and
 and a count, then checks the event list, the returned pointer or the exit value,
 the row block byte for byte, the stack the `ret 4` leaves, the preserved
 EBX/ESI/EDI/EBP/ECX/EDX and the stop at `RET_MAGIC`. Run it as `cd tools/emu &&
-.venv/bin/python shrine_row_at.py --exe <game.exe> --mutation-check`: `ok: 32
-cases for FUN_006414b0 shrine_row_at` with 12 `caught` lines and `mutants ok`,
-and the same 12 at `--count 1` (`ok: 11 cases`). The mutants `large_index_allowed`
+.venv/bin/python shrine_row_at.py --exe <game.exe> --mutation-check` (run
+2026-12-15): `ok: 32 cases for FUN_006414b0 shrine_row_at` with 12 `caught` lines
+and `mutants ok`, and the same 12 at `--count 1` (`ok: 11 cases`). The mutants `large_index_allowed`
 and `negative_index_allowed` drop one of the two checks, `no_bounds_check` drops
 both, `large_line_wrong` and `negative_line_wrong` swap the line constants,
 `report_text_wrong`, `caller_return_ignored` and `exit_value_wrong` bend the
