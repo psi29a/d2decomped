@@ -101,8 +101,10 @@ class World:
         return self.case.party
 
     def _walk(self, machine):
+        entry_flag = self.machine.mu.mem_read(self.case.player + FLAG_OFF, 1)[0]
         self.events.append(("walk", machine.mu.reg_read(UC_X86_REG_ECX) & 0xFFFFFFFF,
-                            machine.arg(0) & 0xFFFFFFFF, machine.arg(1) & 0xFFFFFFFF))
+                            machine.arg(0) & 0xFFFFFFFF, machine.arg(1) & 0xFFFFFFFF,
+                            entry_flag))
         self.machine.mu.mem_write(self.case.player + FLAG_OFF,
                                   struct.pack("<B", self.case.flag_after))
         return 0
@@ -153,7 +155,8 @@ def model(case, claim=None):
             second = 1
         if claim == "walk_words_swapped":
             callback, second = second, callback
-        events.append(("walk", case.list, callback, second))
+        entry_flag = case.flag_before if claim == "flag_not_cleared_before_walk" else 0
+        events.append(("walk", case.list, callback, second, entry_flag))
     flag = case.flag_before if claim == "flag_read_before_the_walk" else case.flag_after
     answer = flag if claim == "answer_is_the_flag_byte" else (1 if flag else 0)
     return events, answer
@@ -170,6 +173,7 @@ CLAIMS = (
     "party_call_skipped",
     "walk_skipped",
     "flag_read_before_the_walk",
+    "flag_not_cleared_before_walk",
     "answer_is_the_flag_byte",
     "callback_address_wrong",
     "walk_second_word_not_zero",
