@@ -60,10 +60,12 @@ void draw_hover_text(std::vector<std::uint8_t>& framebuffer, const Scene& scene,
     const d2d::font::Font* font = &scene.font;
     for (const d2d::font::Font* smaller : { &scene.font_small, &scene.font_tiny })
         if (line_height(*font) * int(lines.size()) > int(kScreenHeight) - 10 && smaller->tbl_height() > 0) font = smaller;
-    const int pitch = line_height(*font);
+    const auto scales = d2d::game::language_font_scales(scene.language);
+    const int pitch = font->tbl_height() * scales.pitch / 10;
+    const int lift = font->tbl_height() * scales.lift / 10;
     int width = 0;
     for (const auto& line : lines) width = std::max(width, font->measure(line.text));
-    const int height = pitch * int(lines.size());
+    const int height = line_height(*font) * int(lines.size());
     int box_x = std::clamp((left + right) / 2 - width / 2 - 2, 0, std::max(0, int(kScreenWidth) - width - 4));
     int box_y = bottom - height - 2;
     if (box_y < 0) box_y = std::min(top, int(kScreenHeight) - height - 4);
@@ -72,7 +74,9 @@ void draw_hover_text(std::vector<std::uint8_t>& framebuffer, const Scene& scene,
             auto* pixel = &framebuffer[(std::size_t(y) * kScreenWidth + std::size_t(x)) * 4];
             pixel[0] = std::uint8_t(pixel[0] / 4); pixel[1] = std::uint8_t(pixel[1] / 4); pixel[2] = std::uint8_t(pixel[2] / 4);
         }
-    int y = box_y + 2;
+    // FUN_00503000 lifts the last line from the box bottom. FUN_00501a80
+    // lays the preceding lines above it at the language's line-break pitch.
+    int y = glyph_top(*font, box_y + height + 2 - lift) - pitch * (int(lines.size()) - 1);
     for (const auto& line : lines) {
         const int line_width = font->measure(line.text);
         const int x = box_x + 2 + (width - line_width) / 2;

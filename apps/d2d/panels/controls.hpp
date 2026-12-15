@@ -78,8 +78,8 @@ private:
     void scroll_by(int step);              // FUN_004a4500
     [[nodiscard]] int thumb_y() const;
     void mouse_frame(const Scene& scene, const Mouse& mouse, std::uint32_t now_ms, Result& result);
-    void key(std::uint16_t key, std::uint32_t now_ms, Result& result);
-    void button(int which, Result& result);
+    void key(const Scene& scene, std::uint16_t key, std::uint32_t now_ms, Result& result);
+    void button(const Scene& scene, int which, Result& result);
     void refuse(std::uint16_t id, std::uint32_t now_ms) { message = id; message_ms = now_ms; pad_message.clear(); }
     // The pad page's rows: its settings, then each pad::Action.
     void pad_edit(pad::Button button, std::uint32_t now_ms);

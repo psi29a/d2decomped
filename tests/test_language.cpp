@@ -33,6 +33,11 @@ int main() try {
         assert(language_font_folder(id) == kFonts[id]);
         assert(language_chat_font_folder(id) == (id == 12 ? "KOR" : kFonts[id]));
     }
+    assert(language_font_map_folder(6) == "JPN");
+    assert(language_font_map_folder(7) == "KOR");
+    assert(language_font_map_folder(9) == "LATIN");
+    assert(language_font_map_folder(10) == "LATIN2");
+    assert(language_font_map_folder(11) == "CYR");
 
     // The glyph finder: LAB_00501650's index for 0..5 and 12 (but 12's FontInGameChat), FUN_00501690's
     // search for the rest (FUN_00502c60, d2d_set_font).

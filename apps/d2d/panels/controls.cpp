@@ -209,11 +209,11 @@ std::vector<std::pair<int, int>> ControlsUI::buttons(const Scene& scene) const {
 // The buttons' handlers (0x7246da): Cancel (0x4a5040) the keys back and to
 // the menu, Default (0x4a5010, FUN_00469a60) the defaults in, Accept
 // (0x4a5020) kept and back to the game.
-void ControlsUI::button(int which, Result& result) {
+void ControlsUI::button(const Scene& scene, int which, Result& result) {
     if (which == 0) { table = backup; pad = pad_backup; clicks = clicks_backup; result = kCancel; }
     else if (which == 1) {
         if (pad_page) pad = pad::Config{};
-        else { table = keys::defaults(); if (click_rows) clicks = keys::kNoClicks; }
+        else { table = scene.default_keys; if (click_rows) clicks = keys::kNoClicks; }
     }
     else if (which == 2) {
         if (!pad::clashes(pad.bindings).empty()) { pad_message = "Two actions share a button"; message = 0; message_ms = now_; return; }
@@ -288,7 +288,7 @@ bool ControlsUI::assign_key(std::uint16_t key, std::uint16_t& refused) {
 
 // A key (FUN_004a5a40..FUN_004a63b0): editing, it goes in (Esc stops);
 // else the arrows move, Delete clears, Enter edits, Esc cancels.
-void ControlsUI::key(std::uint16_t key, std::uint32_t now_ms, Result& result) {
+void ControlsUI::key(const Scene& scene, std::uint16_t key, std::uint32_t now_ms, Result& result) {
     if (editing) {
         if (key == 0x1b) { editing = false; latch = false; return; }
         if (pad_page) return;                       // the pad page takes a pad's button
@@ -313,7 +313,7 @@ void ControlsUI::key(std::uint16_t key, std::uint32_t now_ms, Result& result) {
     if (key == 0x27) { column = 0; return; }
     if (key == 0x2e || key == 0x0d || key == 0x1b) {
         if (!latch) { latch = true; return; }
-        if (key == 0x1b) { button(0, result); return; }
+        if (key == 0x1b) { button(scene, 0, result); return; }
         if (row_action(sel) == keys::kSeparator) return;
         if (key == 0x2e) {
             if (pad_page) { if (kPadRows[std::size_t(sel)].kind == kPadAction) pad.bindings[pad::Action(kPadRows[std::size_t(sel)].index)][column == 1 ? 0 : 1] = pad::Bindings::kNone; }
@@ -386,7 +386,7 @@ void ControlsUI::mouse_frame(const Scene& scene, const Mouse& mouse, std::uint32
             editing = true;
             if (pad_page) pad_edit(pad::Button::Count, now_ms);
         }
-        if (press == kButtonPress && hover_button == press_button && press_button != kNoButton) button(press_button, result);
+        if (press == kButtonPress && hover_button == press_button && press_button != kNoButton) button(scene, press_button, result);
         press = kNone;
     }
     if (mouse.wheel != 0) {                                    // FUN_004a59d0 / FUN_004a63b0
@@ -406,7 +406,7 @@ ControlsUI::Result ControlsUI::input(const Scene& scene, const std::vector<std::
     now_ = now_ms;
     if (editing && pad_page && pad_press != pad::Button::Count && pad_press != pad::Button::Start) { pad_edit(pad_press, now_ms); return result; }
     if (editing && pad_page && pad_press == pad::Button::Start) { editing = false; return result; }
-    for (const auto key_now : keys_now) key(key_now, now_ms, result);
+    for (const auto key_now : keys_now) key(scene, key_now, now_ms, result);
     if (result == kStay) mouse_frame(scene, mouse, now_ms, result);
     if (result != kStay) { open = false; editing = false; }
     return result;

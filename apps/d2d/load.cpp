@@ -5,6 +5,7 @@
 #include "common.hpp"
 #include "frontend/save_list.hpp"
 #include "input/cursor_anim.hpp"
+#include "input/keyconfig.hpp"
 #include "panels/gamemenu.hpp"
 #include "scene.hpp"
 #include "ui.hpp"
@@ -162,6 +163,13 @@ std::optional<d2d::font::Font> try_font(const Scene& scene, const d2d::mpq::Stac
 // Stock's individual UI loads use FUN_004520c0: prefix DATA\\GLOBAL\\UI\\,
 // then FUN_004788b0 appends .dc6. This port names the complete MPQ members.
 void load_ui_sprites(Scene& scene, const d2d::mpq::Stack& mpqs) {
+    // FUN_004698d0 takes the localized archive defaults when the key
+    // header and table validate. Older shipped tables use version 0x24.
+    if (const auto bytes = mpqs.try_read(std::format(R"(data\local\CMD\{}\default.key)", game::language_code(scene.language)))) {
+        const auto table = keys::read_default(std::span<const std::uint8_t>(
+            reinterpret_cast<const std::uint8_t*>(bytes->data()), bytes->size()));
+        if (table && keys::valid(*table)) scene.default_keys = *table;
+    }
     auto txt = [&](const char* name) {
         auto bytes = mpqs.try_read(std::string(R"(data\global\excel\)") + name + ".txt");
         return bytes ? d2d::txt::Table(*bytes, false, std::string(name) + ".txt") : d2d::txt::Table{};

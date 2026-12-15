@@ -3,8 +3,9 @@
 
     uv run python unicode_kamap.py
 
-FUN_00527790 (pool ECX, name EDX) reads a font's `default.map`: "KAMAP\\n", a
-version line ended by 0x1a within 40 bytes, four bytes, then a u16 entry count,
+FUN_00527790 (pool ECX, name EDX) reads a font's `default.map`: "KAMAP" in
+the first five bytes, a version field starting at offset 6 and ending in
+0x1a within 40 bytes, four bytes, then a u16 entry count,
 a u8 range count, that many (first, last) byte ranges, the entries as u16
 pairs, and the entry count's u16 code table. It keeps only the low byte of
 each pair's two u16s (`movzx byte` at 0x527953 / 0x52795a). FUN_005276e0 (byte
@@ -64,7 +65,14 @@ def parse(raw):
     entries_at = start + 3 + 2 * range_count
     entries = [struct.unpack_from("<HH", raw, entries_at + 4 * i) for i in range(count)]
     codes = list(struct.unpack_from(f"<{count}H", raw, entries_at + 4 * count))
-    return raw[6:marker].split(b"\n")[0].decode(), ranges, entries, codes
+    # The loader tokenizes the buffer in place but copies from its start,
+    # ignoring strtok's returned pointer. Leading newlines survive, as does
+    # the marker if no newline follows the start of the first token.
+    version = raw[6:marker + 1].split(b"\0", 1)[0]
+    token_end = version.find(b"\n", len(version) - len(version.lstrip(b"\n")))
+    if token_end >= 0:
+        version = version[:token_end]
+    return version.decode(), ranges, entries, codes
 
 
 def build(version, ranges, entries, codes):
@@ -199,6 +207,19 @@ def main():
     require(loader.load(build(*synthetic)) == 0xBE, "synthetic map not loaded")
     require(loaded(machine) == ("T1", [(0x41, 0x5A)], [(0x34, 0xE9), (0x41, 0x42)], [0x0107, 0xBEEF]),
             f"synthetic map read as {loaded(machine)!r}")
+    leading_newline = (b"\nT2", *synthetic[1:])
+    require(loader.load(build(*leading_newline)) == 0xBE, "leading-newline map not loaded")
+    require(loaded(machine)[0] == parse(build(*leading_newline))[0] == "\nT2\x1a",
+            "version must retain the leading newline and marker")
+    require(loader.load(build(b"T3\n", [(0x30, 0x39)], [(0x41, 0x41)], [0])) == 0xBE,
+            "capacity test map not loaded")
+    text = b"ABCD"
+    capacity = count(machine, text, len(text) + 1) + 1
+    require(capacity == 3, "two lead-byte pairs must leave room for two units and a NUL")
+    output = machine.alloc(capacity * 2)
+    machine.call(DECODE, capacity, ecx=output, edx=machine.put(text + b"\0"), limit=INSTRUCTION_LIMIT)
+    require(tuple(machine.r16(output + 2 * index) for index in range(capacity)) == (0x41, 0x42, 0),
+            "TBL decode must stop at the KAMAP-derived capacity")
     old = (machine.r32(RANGES), machine.r32(ENTRIES), machine.r32(CODES))
     cases += 1
 

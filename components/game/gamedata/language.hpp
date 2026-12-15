@@ -44,6 +44,17 @@ inline constexpr std::string_view language_chat_font_folder(int id) {
     return id == 12 ? "KOR" : language_font_folder(id);
 }
 
+// FUN_005259c0 picks the KAMAP folder independently of the glyph font.
+inline constexpr std::string_view language_font_map_folder(int id) {
+    switch (id) {
+    case 6: return "JPN";
+    case 7: return "KOR";
+    case 10: return "LATIN2";
+    case 11: return "CYR";
+    default: return "LATIN";
+    }
+}
+
 // Whether a font finds its glyphs by FUN_00501690's binary search (true)
 // or LAB_00501650's index (false): FUN_00502c60 gives ids 0..5 and 12 the
 // index, the rest the search; with id 12 (DAT_00841ec6) d2d_set_font

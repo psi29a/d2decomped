@@ -19,6 +19,7 @@ components/game/gamedata/language.hpp holds:
   DAT_0072e000 / 0072e004 / 0072e008, language_font_scales): ids 0..13.
 - FUN_0042fd10 (a localized path's fallback): the code's folder, then ENG,
   or CHI when the id is 0. Every id, with each of the three present.
+- FUN_00432ef0: language 9 changes exactly 16 frontend record bottoms.
 
 HOOKED: the file read FUN_00517079 (answers from the script), the free
 FUN_0040b3c0, Storm's open FUN_004192f0 (logs the path, answers from the
@@ -46,6 +47,7 @@ LANGUAGE_ID = 0x525150
 LANGUAGE_CODE = 0x525260
 FONT_SETUP = 0x502C60
 PATH_FALLBACK = 0x42FD10
+FRONTEND_POSITIONS = 0x432EF0
 READ_FILE = 0x517079
 FREE = 0x40B3C0
 STORM_OPEN = 0x4192F0
@@ -55,6 +57,7 @@ FONT_DIR, FINDER, CHAT_FROM_KOR = 0x841D8C, 0x841DA0, 0x841EC6
 FONT_LOADED, INDICATORS_LOADED = 0x841DBC, 0x841DA4
 LATIN_FINDER, SEARCH_FINDER = 0x501650, 0x501690
 FONT_NUMBERS = 0x72E000   # three u32: pitch, line, lift
+FRONTEND_RECORDS = 0x708D10
 
 CODES = ["ENG", "ESP", "DEU", "FRA", "POR", "ITA", "JPN", "KOR", "SIN", "CHI", "POL", "RUS", "ENG"]
 FONTS = {6: "JPN", 7: "KOR", 8: "CHI", 9: "CHI", 10: "LATIN2", 11: "CYR", 12: "LATIN"}
@@ -235,12 +238,40 @@ def check_fallback(engine):
     return cases
 
 
+def check_frontend_positions(engine):
+    """Compare every record byte after the language-9 adjustment."""
+    record_size = 0x30
+    pool_size = record_size * 0x13A
+    original = engine.read(FRONTEND_RECORDS, pool_size)
+    bottoms = {
+        0x1A: 334, 0x1B: 388, 0x1C: 442, 0x1F: 240, 0x20: 344,
+        0x51: 155, 0x5F: 156, 0xBD: 575, 0xBF: 555, 0xC1: 575,
+        0xC3: 595, 0xC9: 506, 0xCA: 555, 0xD3: 555, 0x103: 70, 0x10C: 238,
+    }
+    if broken("frontend_join_unchanged"):
+        bottoms[0x10C] = 250
+    for language in range(14):
+        engine.mu.mem_write(FRONTEND_RECORDS, original)
+        engine.w32(READ_ONCE, 1)
+        engine.w32(CACHED_ID, language)
+        expected = bytearray(original)
+        if language == 9:
+            for record, bottom in bottoms.items():
+                offset = record * record_size + 8
+                expected[offset:offset + 4] = bottom.to_bytes(4, "little")
+        engine.call(FRONTEND_POSITIONS, limit=CALL_LIMIT)
+        require(engine.read(FRONTEND_RECORDS, pool_size) == expected,
+                f"FUN_00432ef0 id {language}: frontend record pool differs")
+    return 14
+
+
 def run(exe):
     engine = new_engine(exe)
-    return check_ids(engine) + check_codes(engine) + check_fonts(engine) + check_fallback(engine)
+    return check_ids(engine) + check_codes(engine) + check_fonts(engine) + check_fallback(engine) + check_frontend_positions(engine)
 
 
-MUTATIONS = ("id_limit_13", "code_pol_is_plk", "font_rus_latin", "finder_pol_latin", "scales_rus_latin", "fallback_always_eng")
+MUTATIONS = ("id_limit_13", "code_pol_is_plk", "font_rus_latin", "finder_pol_latin", "scales_rus_latin",
+             "fallback_always_eng", "frontend_join_unchanged")
 
 
 def main():

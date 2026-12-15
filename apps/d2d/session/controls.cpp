@@ -48,7 +48,7 @@
 namespace d2d::client {
 
 // The character's key config (FUN_0046aae0): its <name>.key when that's
-// whole, else the save folder's default.key, else the built-in table;
+// whole, else the save folder's default.key, else the install defaults;
 // then kept as <name>.key.
 /**
  * Load character key bindings with the shared/default fallback, then load independent controller
@@ -59,7 +59,7 @@ auto ClientSession::load_keys() -> void {
             std::ifstream file(path, std::ios::binary);
             return std::vector<std::uint8_t>{ std::istreambuf_iterator<char>(file), {} };
         };
-        key_table = keys::defaults();
+        key_table = scene->default_keys;
         if (!key_dir.empty()) {
             if (const auto own = keys::read_character(read(key_dir / (character.name + ".key")))) { key_table = *own; }
             else {
