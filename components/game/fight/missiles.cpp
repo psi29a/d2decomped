@@ -513,6 +513,7 @@ auto Fight::cast_missile(int skill, float target_x, float target_y, std::uint32_
         // and the skill entry's +0x18 at 0, so its first do makes no flame (breath_do).
         if (skill_row->srvdofunc == ServerDoFunction::kBreath) { actor->burning = now_ms + 20 * 40; actor->channel_armed = false; }
         actor->swing_skill = skill;
+        actor->cast_player = -1;
         actor->cast_x = target_x; actor->cast_y = target_y;
         turn_toward(target_x, target_y);
         // A spot skill whose anim is an attack sequence (Double Throw) runs it (start_sequence: the 30-point
@@ -810,6 +811,15 @@ auto Fight::fire(const d2d::rules::Skill& skill, std::uint32_t now_ms, const Cas
             // stored level and only extends an equal one, so of two sources the higher level's stands.
             if (!caster.merc && !caster.pet) missile.influence = concentration_share(caster.x, caster.y, skill.par[0]);
         } else if (skill.srvdofunc == ServerDoFunction::kFistOfTheHeavens) {                      // Fist of the Heavens (FUN_005d0670): on the target
+            // FUN_005d0670 saves both unit type and id. For type 0 keep the
+            // hero id in target_id, separate from the monster index.
+            if (caster.target_player >= 0) {
+                auto* player = hero_of(caster.target_player);
+                if (!player || !may_strike(*player)) return;
+                launch(missile_info, skill, lvl, player->player.x, player->player.y, 0, 0, range, now_ms).target_id = player->id;
+                if (const int overlay = game_data->overlay_row(skill.srvoverlay); overlay >= 0) d2d::rules::add_one_shot(player->one_shots, overlay, now_ms);
+                return;
+            }
             if (target < 0) return;
             auto& target_monster = monsters[std::size_t(target)];
             launch(missile_info, skill, lvl, target_monster.unit.x, target_monster.unit.y, 0, 0, range, now_ms).target = target;
@@ -1885,9 +1895,16 @@ auto Fight::burst(Missile& missile, std::uint32_t now_ms, int struck) -> void {
                 // sHitPar2 (else max(calc4, 1)), spawning HitSubMissile1 from the missile.
                 if (!sub) break;
                 const Hero* owner = hero_of(missile.caster);
-                if (!owner || missile.target < 0 || std::size_t(missile.target) >= monsters.size()) break;
-                if (const auto& target = monsters[std::size_t(missile.target)]; target.targetable() && target.align != 2)
-                    strike(missile, std::size_t(missile.target), now_ms);
+                if (!owner) break;
+                if (missile.target < 0) {
+                    auto* player = hero_of(missile.target_id);
+                    if (!player) break;
+                    if (may_strike(*player)) missile_on_player(missile, *player, now_ms, {}, nullptr, true);
+                } else {
+                    if (std::size_t(missile.target) >= monsters.size()) break;
+                    if (const auto& target = monsters[std::size_t(missile.target)]; target.targetable() && target.align != 2)
+                        strike(missile, std::size_t(missile.target), now_ms);
+                }
                 const UnitState& from = missile.by_merc && owner->merc ? owner->merc->unit : owner->player;
                 const int burst_radius = radius(missile_info.hit_par1, skill->aurarange);
                 int count = radius(missile_info.hit_par2, skill->calc[3]);
@@ -1897,13 +1914,25 @@ auto Fight::burst(Missile& missile, std::uint32_t now_ms, int struck) -> void {
                     for (const auto& [room_level, near_room] : near_rooms(*game_data, *level, from.x, from.y))
                         if (room_level == level) rooms.push_back(near_room);
                     restamp();
-                    units.reserve(monsters.size());
+                    units.reserve(monsters.size() + heroes.size());
                     for (const auto& monster : monsters) units.push_back({ room_of(*level, monster.unit.x, monster.unit.y), monster.alive(), monster.unit.room_stamp });
+                    for (const auto* hero : heroes) units.push_back({ room_of(*level, hero->player.x, hero->player.y), may_strike(*hero), hero->player.room_stamp });
                 }
                 const int origin_x = int(std::floor(missile.x * 5)), origin_y = int(std::floor(missile.y * 5));
                 const std::uint32_t filter = skill->aura_filter != 0 ? skill->aura_filter : 0xa683;
                 for (const int index : d2d::rules::room_order(units, rooms)) {
                     if (count <= 0) break;
+                    // FUN_0056b3e0 tests Undead only for monsters. Players
+                    // share the same room walk and bolt limit.
+                    if (std::size_t(index) >= monsters.size()) {
+                        const auto& player = heroes[std::size_t(index) - monsters.size()]->player;
+                        if (d2d::rules::area_reach(player.x.subtile() - origin_x, player.y.subtile() - origin_y, burst_radius)
+                            && player_takes(filter, player.x, player.y, false, false, from.x, from.y)) {
+                            sub_at(missile.x, missile.y, player.x - missile.x, player.y - missile.y);
+                            --count;
+                        }
+                        continue;
+                    }
                     const auto& monster = monsters[std::size_t(index)];
                     if (d2d::rules::area_reach(monster.unit.x.subtile() - origin_x, monster.unit.y.subtile() - origin_y, burst_radius)
                         && filter_takes(filter, monster, from.x, from.y, monster.align == 2)) {
