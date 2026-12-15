@@ -256,7 +256,7 @@ runs with four zero words and a 0 answer leaves through the list free
 With the cel handle `DAT_007d55b0` clear nothing is drawn; with one, a
 0x48-byte descriptor is zeroed, takes the handle at +0x34 and 0 at +0x40,
 and `FUN_004f6480` draws it twelve times with `-1`, `5` and `0` while the
-descriptor's +0 counts from 1 (0x4f998e, 0x4f99c8): four columns of 0x100
+descriptor's +0 starts at 0 and increments after each draw, frames 0 to 11 (0x4f998e, 0x4f99c8): four columns of 0x100
 in the rows 0x100 and 0x200, then the same four columns at the buffer
 height less 1. The controls' +0x1c callback then runs twice, the ones
 whose +8 has bit 3 (`DAT_006ce274`, the constant 8) clear before
