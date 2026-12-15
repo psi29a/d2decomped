@@ -744,6 +744,7 @@ auto ClientSession::take_focus(int id) -> void {
         hand_items[focus_id()] = { skillbar.left_item, skillbar.right_item, skillbar.hotkey_items };   // the last owner's charged entries, kept
         // Whatever the last owner had open shuts (it's theirs, not the next one's).
         inv_open = char_open = stash_open = cube_open = tree_open = belt_open = false;
+        report_storage_closes();                      // as the last owner's
         quest_log.open = false; automap.open = false; skillbar.picking = 0;
         npc_menu = {}; speech = {}; waypoint = {}; store = {}; use_item = {}; menu_after_speech = -1;
         focus = id == hero.id ? 0 : id;
@@ -760,6 +761,27 @@ auto ClientSession::take_focus(int id) -> void {
         slide_from.clear();                          // a new View, not the next tick: nothing slides into it
         publish();
         d2d::log::info("co-op: the screen is {}'s", owner.character.name);
+    }
+
+// The queue on `net` takes whoever has the screen when the tick drains it, which may have
+// changed by then. A LAN client's go through `net` to the host (one player, its own).
+auto ClientSession::order_as(int player_id, Command command) -> void {
+        if (lan_client) net.send(command);
+        else if (player_id == hero.id) lead_orders.push_back(std::move(command));
+        else if (const auto seat = std::ranges::find(coop, player_id, &CoopPlayer::id); seat != coop.end())
+            seat->orders.push_back(std::move(command));
+        // a partner gone: World dropped their orders as they left
+    }
+
+// Shut, by its button or any other way, the World hears it (C->S 0x4f 0x12 / 0x17), sampled
+// once a frame after all of the last frame's panel changes, so an open and an Escape on the
+// next frame still make a close; and again just before the stash or the Cube opens, so a close
+// and a reopen in one frame (the Quest Log's key, then a right-click on the Cube) still make
+// one. A joined game's Cube close goes to its host (net.cpp); its stash close isn't sent there.
+auto ClientSession::report_storage_closes() -> void {
+        const bool report = have_world && !net_game;
+        if (std::exchange(stash_was_open, stash_open) && !stash_open && report) order_as(focus_id(), cmd::CloseStorage{ false });
+        if (std::exchange(cube_was_open, cube_open) && !cube_open && report) order_as(focus_id(), cmd::CloseStorage{ true });
     }
 
 /**

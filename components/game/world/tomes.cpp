@@ -41,10 +41,12 @@ auto World::tome_add(const d2d::d2s::Item& item) -> void { tome_apply(d2d::rules
 auto World::tome_remove(const d2d::d2s::Item& item) -> void { tome_apply(d2d::rules::tome_update(game_data->rules, actor->tomes, item, false)); }
 
 // FUN_0055fa40. Its zeroing pass clears no hand; its adds can't reach 0.
-// ponytail: game.exe rebuilds at the stash's operate (FUN_005bf0c0, run
-// here), its close button (FUN_00564d50 0x12), the cube's close
-// (FUN_00566ae0 0x17, FUN_00567330) and a trade's end (FUN_00567c70);
-// d2d's client sends no close and its World has no trades.
+// game.exe rebuilds at the stash's operate (FUN_005bf0c0), its close
+// button (FUN_00564d50 0x12) and the Cube's close (FUN_00566ae0 0x17):
+// cmd::CloseStorage. Both also end the interaction (FUN_00554190), which
+// d2d's World doesn't keep.
+// ponytail: a trade's end (FUN_00567c70) and FUN_00567330 rebuild too;
+// d2d's World has no trades.
 auto World::tome_rebuild() -> void {
         for (const auto& change : d2d::rules::tome_rebuild(game_data->rules, actor->tomes, actor->character.items)) tome_apply(change);
     }
@@ -55,9 +57,10 @@ auto World::tome_rebuild() -> void {
 // its ScrollSkill. Stored (node kind 1, any page) it's read as a use
 // (FUN_0055e170); in the belt (2) as a belt use (FUN_00562390); worn, or
 // none at all, nothing happens (no portal). A belt scroll read drops its
-// column (FUN_0055edc0, in World::read_portal).
-// ponytail: the read is a Town Portal one only (books.txt pSpell 2,
-// FUN_005be290, World::read_portal).
+// column (FUN_0055edc0, in World::read_portal). The use runs its books.txt
+// pSpell's pair at 0x741790 (FUN_005bf240): Town Portal's (2) FUN_005be290
+// (World::read_portal); Identify's (1) first FUN_005be130, the use cursor
+// sent (S->C 0x3f, ev::UseCursor), the identify itself at the client's pick.
 auto World::read_skill_item(int skill, std::uint32_t now_ms) -> void {
         const auto& tables = game_data->rules;
         auto& items = actor->character.items;
@@ -71,6 +74,7 @@ auto World::read_skill_item(int skill, std::uint32_t now_ms) -> void {
         if (found == items.end()) return;
         if (found->location != d2d::d2s::item_location::kStored && found->location != d2d::d2s::item_location::kBelt) return;
         if (found->code == "tsc" || found->code == "tbk") read_portal(found, now_ms);
+        else if (found->code == "isc" || found->code == "ibk") actor->events.push_back(ev::UseCursor{ found->id });
     }
 
 auto World::item_ids_now() const -> std::vector<int> {

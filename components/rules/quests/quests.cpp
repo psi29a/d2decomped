@@ -1261,8 +1261,9 @@ auto CainQuest::said(QuestBits& quest_bits, int npc, int string, bool bks, int p
     return Said::ring;
 }
 
-// The talk with `npc` closed (FUN_005921b0).
+// The talk with `npc` closed (FUN_005921b0): Tristram Cain's sets +0x93.
 auto CainQuest::talk_closed(QuestBits& quest_bits, int npc) -> void {
+    if (npc == kCain) tristram_talked = true;
     if (npc != kAkara) return;
     if (akara_log) { log = 1; akara_log = false; news = true; mark(quest_bits); }      // flag 1 (0x5921e9)
     if (decipher_log) { log = 3; mark(quest_bits); decipher_log = false; news = true; }   // flag 1 (0x59221f)

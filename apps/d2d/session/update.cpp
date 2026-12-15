@@ -98,6 +98,7 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
         skillbar.coop = coop_partners();                    // Resurrect on the right-hand picker
         if (skillbar.right == kResurrectSkill && !skillbar.usable(kResurrectSkill, false)) skillbar.right = 0;   // co-op over: Attack
         skillbar.drop_gone();                                       // a charged entry used up or taken off
+        report_storage_closes();                            // last frame's, before the screen can change hands
         // A partner's screen with nothing of theirs open goes back to the first player.
         if (focus_id() != hero.id && focus_keys.empty() && pad_field() && !game_menu.open && !automap.open && !waypoint.open) take_focus(hero.id);
         auto keys_this_frame = frame_keys;               // and a partner's that took the screen
@@ -669,7 +670,10 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
                                                 { inv_open, stash_open, cube_open, belt_up.shown, character.expansion }, mouse.x, mouse.y);
             const auto* to_cursor = click.cmd ? std::get_if<cmd::ToCursor>(&*click.cmd) : nullptr;
             const auto used = to_cursor ? std::ranges::find(character.items, to_cursor->item, &d2d::d2s::Item::id) : character.items.end();
-            if (identify_with >= 0) identify_with = -1;                  // a right-click drops the pick
+            if (identify_with >= 0) {                                    // a right-click drops the pick, and casts nothing:
+                identify_with = -1;                                      // the right-hand skill could be the scroll's own
+                mouse.rpress_this_frame = false;
+            }
             else if (used != character.items.end() && (used->code == "bks" || used->code == "bkd")) {
                 // FUN_00487740 -> FUN_0049ff90: no use (C->S 0x20); the scroll
                 // opens (UI 0x10) and a bkd asks for the order (C->S 0x3e).
@@ -784,7 +788,10 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
                 if (mouse.x >= rect[0] && mouse.x < rect[0] + rect[2] && mouse.y >= rect[1] && mouse.y < rect[1] + rect[3]
                     && !d2d::rules::use_marked(use_marks, item.id)) {   // FUN_00487740's Transmogrify branch: once a mark
                     if (net_game) send(cmd::UseItem{ item.id });  // the host opens it (0x20 -> 0x77 0x15)
-                    else { cube_open = true; stash_open = char_open = false; }
+                    else {
+                        report_storage_closes();                // a close earlier this frame first
+                        cube_open = true; stash_open = char_open = false;
+                    }
                     d2d::rules::use_mark(use_marks, item.id);    // FUN_00478680, then FUN_004c21f0 (0x487830)
                 }
             }

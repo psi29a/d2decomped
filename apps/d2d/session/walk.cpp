@@ -33,6 +33,7 @@
 #include <quests.hpp>
 #include <shake.hpp>
 #include <skills.hpp>
+#include <sound_ids.hpp>
 #include <warp_fade.hpp>
 #include <wear.hpp>
 #include <weather.hpp>
@@ -453,17 +454,8 @@ auto ClientSession::walk(const Mouse& mouse, bool over_ui, Audio& audio, std::ui
         // The NPC the client's talking with (it stands meanwhile), when that changes:
         // an item panel keeps the talk till it shuts (FUN_004b3fe0). Asked again once
         // the frame's windows opened, so a menu shut before the next frame is told too.
-        // Each report goes as its player's order: the queue on `net` takes whoever has
-        // the screen when the tick drains it, which may have changed by then. A LAN
-        // client's go through `net` to the host (one player, its own).
-        const auto talk_order = [&](int player_id, int npc) {
-            if (lan_client || player_id == hero.id) {
-                if (lan_client) net.send(cmd::Chat{ npc });
-                else lead_orders.emplace_back(cmd::Chat{ npc });
-            } else if (const auto seat = std::ranges::find(coop, player_id, &CoopPlayer::id); seat != coop.end()) {
-                seat->orders.emplace_back(cmd::Chat{ npc });
-            }   // a partner gone: World dropped their talk as they left
-        };
+        // Each report goes as its player's order (order_as).
+        const auto talk_order = [&](int player_id, int npc) { order_as(player_id, cmd::Chat{ npc }); };
         const auto report_talk = [&] {
             const int owner = focus_id();
             const int talk = npc_menu.npc >= 0 ? npc_menu.npc : speech.npc >= 0 ? speech.npc : use_item.open() ? use_item.npc : store.npc;
@@ -647,6 +639,13 @@ auto ClientSession::handle(const Event& event, Audio& audio, std::uint32_t frame
         }
         if (const auto* quake = std::get_if<ev::QuestQuake>(&event)) { quest_quakes.push_back({ quake->kind, frame_ms }); return; }
         if (const auto* stones = std::get_if<ev::StoneOrder>(&event)) { scroll.order = stones->order; return; }   // 0x7bf098, 0x7bf254 = 0
+        if (const auto* cursor = std::get_if<ev::UseCursor>(&event)) {   // S->C 0x3f: the identify cursor, as a right-click on the scroll
+            if (scene && std::ranges::contains(character.items, cursor->item, &d2d::d2s::Item::id)) {
+                identify_with = cursor->item;
+                audio.play_sfx(*scene, d2d::rules::sound_ids::kCursorIdentifyReady, 1.f, 0);
+            }
+            return;
+        }
         if (const auto* ambient_dip = std::get_if<ev::AmbientDip>(&event)) {
             if (ambient_dip->level == d2d::rules::level_ids::kStonyField) cairn_opened(frame_ms);
             else dip.start(ambient_dip->fade_in, ambient_dip->hold, ambient_dip->back, ambient_dip->level);
@@ -684,7 +683,11 @@ auto ClientSession::handle(const Event& event, Audio& audio, std::uint32_t frame
             return;
         }
         const auto& open_ui = std::get<ev::OpenUI>(event);
-        if (open_ui.kind == ev::OpenUI::stash) { stash_open = inv_open = true; char_open = quest_log.open = false; return; }
+        if (open_ui.kind == ev::OpenUI::stash) {
+            report_storage_closes();                // a close earlier this frame first
+            stash_open = inv_open = true; char_open = quest_log.open = false;
+            return;
+        }
         if (open_ui.kind == ev::OpenUI::trade) { inv_open = true; char_open = stash_open = cube_open = quest_log.open = false; return; }
         if (open_ui.kind == ev::OpenUI::hire) {
             npc_menu = open_hire_menu(*scene, open_ui.npc, hire_offers, character.stats.get(d2d::d2s::kGold) + character.stats.get(d2d::d2s::kGoldBank));

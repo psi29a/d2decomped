@@ -743,6 +743,7 @@ struct CainQuest {
     bool decipher_log = false, portal_made = false, tree_used = false;                                     // +0x64, +0x45, +0x58
     bool rescued_flag = false;  // the game's flag (4, 13): Cain rescued game-wide
     bool spot_noted = false;    // +0x67: Cain's AI noted the spot (FUN_005944b0)
+    bool tristram_talked = false;   // +0x93: a talk with Tristram Cain closed; no new talker joins him (FUN_00594610)
     int spot_x = 0, spot_y = 0; // +0x9c / +0xa0: it, in subtiles (FUN_005943b0 moves it on 3 and 3 when no room holds it)
     bool news = false;          // the log sent to each player (FUN_00544300 flag 1, FUN_005920d0) since the World last took it
     quest::Players missed, thanked;   // lists A (+0xb4: missed the rescue) and B (+0x138: heard Cain's thanks)
