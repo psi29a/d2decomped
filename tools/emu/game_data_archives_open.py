@@ -19,7 +19,7 @@
    globals cleared, and 1 when both handles came back.
 4. The expansion check answering 1 and the stack pointer 0 also take the
    long road: five opens, the first two of a null path with the 0x3e8
-   timeout and the last three of the path with the key as their second
+   timeout and the last three of the path with the handle as their second
    word and the 0xbb8 timeout. The stack pointer runs its `+0x211` entry
    first, and an answer of 0 sends the body down the short road.
 5. The five handles are then weighed in the order `0x7d5610`, `0x7d5628`,
