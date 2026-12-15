@@ -40,10 +40,12 @@ import random
 from pathlib import Path
 
 import emu
+from unicorn.x86_const import UC_X86_REG_EIP, UC_X86_REG_ESP
 
 GAME_SHA256 = "631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf"
 ADDR = 0x4AF400
 BASE78 = 0x63E8D0              # monster_base_is_78 (unit, flag), RET 8
+SP_INIT = emu.STACK + emu.STACK_SIZE - 0x1000   # ESP after the bare RET
 TAB_A = 0x725220               # default per-mode rows, stride 12
 TAB_B = 0x7252E0               # rows for MonStats2-flagged modes, stride 12
 SPECIAL_A_ADDR = 0x725328      # the row for classes 0xf3/0x14d in mode 0xb
@@ -88,10 +90,11 @@ def build_tables(machine, ids, ms2_flags, n_declared, m_declared):
         machine.w32(ms2 + 0x104 + i * MS2_ROW_STRIDE, flags & 0xFFFF_FFFF)
         machine.w32(ms2 + 0x108 + i * MS2_ROW_STRIDE, (flags >> 32) & 0xFFFF_FFFF)
     tables = machine.alloc(0xC00)
-    machine.w32(tables + 0xA78, mono)
-    machine.w32(tables + 0xA80, n_declared)
-    machine.w32(tables + 0xA90, ms2)
-    machine.w32(tables + 0xA98, m_declared)
+    dt = machine.view("data_tables", tables)
+    dt.monstats = mono
+    dt.spawn_class_count = n_declared
+    dt.monstats2 = ms2
+    dt.monstats2_count = m_declared
     machine.w32(0x744304, tables)
 
 
@@ -113,9 +116,9 @@ def make_case(machine, spec):
         ms2_flags[7] |= 1 << bit
     if kind == "cls_over":                          # class past the declared MonStats count
         case.update(kind=kind, n=4, m=16)
-        flags = [0] * 16
-        flags[7] = 1 << spec.get("mode", 2)
-        build_tables(machine, ids, flags, case["n"], case["m"])
+        ms2_flags = [0] * 16
+        ms2_flags[7] = 1 << spec.get("mode", 2)
+        build_tables(machine, ids, ms2_flags, case["n"], case["m"])
     elif kind == "id_over":                         # MonStats2 index past the declared count
         case.update(kind=kind, n=8, m=8)
         ids = list(ids)
@@ -218,13 +221,20 @@ def run_case(machine, rig, case, mutation=None):
     want = expected(case, mutation)
     got_unit = 0 if case["null"] else case["unit"]
     eax = machine.call(ADDR, regs={"edi": got_unit}, limit=1000)
+    mu = machine.mu
+    if mu.reg_read(UC_X86_REG_EIP) != emu.RET_MAGIC:
+        raise CaseFailure(f"mode {case['mode']:#x} class {case['cls']:#x}: did not return, "
+                          f"eip=0x{mu.reg_read(UC_X86_REG_EIP):08x}")
+    if mu.reg_read(UC_X86_REG_ESP) != SP_INIT:
+        raise CaseFailure(f"mode {case['mode']:#x} class {case['cls']:#x}: "
+                          f"esp=0x{mu.reg_read(UC_X86_REG_ESP):08x} != 0x{SP_INIT:08x}")
     if eax != want:
         raise CaseFailure(f"mode {case['mode']:#x} class {case['cls']:#x}: "
                           f"eax {eax:#x} != {want:#x}")
     row = lookup_row(case)
     base78_asked = (not case["null"] and case["type"] == 1 and case["mode"] == 0
                     and row is not None and not bit_of(case, row))
-    if bool(rig.calls) != base78_asked:
+    if len(rig.calls) != int(base78_asked):
         raise CaseFailure(f"monster_base_is_78 called {len(rig.calls)}x, expected "
                           f"{int(base78_asked)}")
     for asked_unit, asked_mode in rig.calls:
