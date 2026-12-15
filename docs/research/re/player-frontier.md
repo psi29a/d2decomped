@@ -52,6 +52,33 @@ NPC flags, `gf` stats, `if` skills, `JM` items. d2d reads versions 92..96
 (0x5c..0x60) only (components/d2s/d2s.hpp:147); whether 1.14d's own
 client offers an older save to upload isn't traced.
 
+## Repositioning a pet (`FUN_00574cc0`)
+
+`FUN_005754b0` runs on an act change (act1-end.md:703, and as
+`FUN_005754b0(x, y)` at act1-end.md:870), from the teleport `FUN_00554ea0`
+and from `FUN_005773d0`. It takes the game in ECX and a spot in its two
+stack words, with the unit whose player data (`FUN_006221a0`) holds the pet
+lists in EDX. Per PetType row it walks the row's list
+(`pet_list_each_live`), releases the pets beyond 0x640 of that unit
+(`pets_release_far`) or frees the row (`pet_list_free`).
+
+`pet_list_each_live` resolves each node's pet id with `FUN_00552f60` and
+calls `FUN_00574cc0` with the pet in ECX, the room of that unit in EAX and
+the game, x and y on the stack (`ret 0xc`). `FUN_00574cc0` re-points one
+pet. `FUN_00620bb0(pet)` answers the pet's room; when the incoming room has
+an act (`FUN_0061a1b0` into `FUN_006427f0`) that differs from the byte at
+`+0x18`, `FUN_00650be0(pet+0x2c, pet, 0, 0, 0)` takes it off its path, and
+the placement `FUN_00650be0(pet+0x2c, pet, room, x, y)` runs with the
+incoming room, a null one included. A room other than the pet's sets
+`FUN_00620fa0(pet, 1)` and runs `FUN_00554670(game, pet, the old room)`.
+The pet's room is read a second time for the act byte at `+0x18` and for
+the act pointer `game+0xbc+act*4` at `+0x1c`, the two words an act change
+writes too (act1-end.md:699); `FUN_0064c040` links the pet into its room's
+list on each side of `+0xc8` bit 0x10000 (act1-end.md:702) and
+`FUN_00573780(game, pet)` queues its event 2 (objects.md:279). A zero
+answer from `FUN_0063ea40` with a path at `+0x2c` restamps it through
+`FUN_00648c30(path, 0x100)`. `tools/emu/pet_reposition.py` verifies it.
+
 ## Rows in address order
 
 | Address | Name | Reading | d2d |
@@ -134,7 +161,8 @@ client offers an older save to upload isn't traced.
 | `FUN_005746d0` | `pet_lists_free_all` | Fastcall (_, player): no player data is fatal (line 0x14f). With pet lists (`+0x44`): for each PetType row from 1, `FUN_00574570(player, the row's list, row == 7, 0)`; then two frees (PlayerPets.cpp lines 0x161, 0x162) and `+0x44` = 0. Callers `FUN_005349d0`, `FUN_00539da0`, `FUN_00575af0` | no counterpart: d2d's pets are owned values |
 | `FUN_005749b0` | `pet_record_set` | (owner, PetType row, pet id, 3 dwords): copies the dwords into that pet's node (`+8`, `+0xc`, `+0x10`) in the owner's list for the row (player data `+0x44`, 12 bytes a row). Callers `FUN_00533c70`, `FUN_0056aa50` | not compared |
 | `FUN_00574c60` | `pet_list_free` | Frees each node of a row's list (`FUN_00574450`, line 0x4a5) and zeroes its head and count. Only caller `FUN_005754b0` | no counterpart: d2d's pets are owned values |
-| `FUN_00574d90` | `pet_list_each_live` | Each node without bit 0 whose unit exists: `FUN_00574cc0`. Only caller `FUN_005754b0` | not compared |
+| `FUN_00574cc0` | `pet_reposition` | ECX the pet, EAX the room to place it in, then the game, x and y on the stack (`ret 0xc`). `FUN_00620bb0(pet)` answers its room; a room argument whose act (`FUN_0061a1b0` into `FUN_006427f0`) differs from the byte at `+0x18` detaches it with `FUN_00650be0(pet+0x2c, pet, 0, 0, 0)`, then `FUN_00650be0(pet+0x2c, pet, room, x, y)` places it with the incoming room, null included. Another room sets `FUN_00620fa0(pet, 1)` and runs `FUN_00554670(game, pet, the old room)`; the pet's room is read again for `+0x18` and for the act pointer `game+0xbc+act*4` at `+0x1c`, then `FUN_0064c040` on each side of `+0xc8` bit 0x10000 and `FUN_00573780(game, pet)`. A zero answer from `FUN_0063ea40` with a path restamps it (`FUN_00648c30(path, 0x100)`). See "Repositioning a pet". Only caller `pet_list_each_live` | not compared |
+| `FUN_00574d90` | `pet_list_each_live` | Each node without bit 0 whose unit exists: `pet_reposition`. Only caller `FUN_005754b0` | not compared |
 | `FUN_00575070` | `pet_merc_alive` | Fastcall (_, player): 1 when a node of PetType row 7's list (`+0x54`; none with fewer than 8 rows) has a unit (`FUN_00552f60`), else 0. No call, jump or pointer (byte-scanned) | no counterpart (orphan) |
 | `FUN_005752b0` | `pet_release_check` | Fastcall (_, player, unit): no player data is fatal (line 0x2d3). With pet lists: the unit's PetType (`FUN_00574a20`); unless 7, `FUN_005750e0(id, 0)`; then 1 when the id is in that row's list, else 0. Only caller `FUN_005431f0` | not compared |
 | `FUN_00575380` | `pets_release_far` | Each live node whose unit is farther than the third argument (`FUN_006492a0`) from the given unit: released (`FUN_005750e0(id, 1)`). Only caller `FUN_005754b0` | not compared |
