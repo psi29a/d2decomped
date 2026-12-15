@@ -104,9 +104,12 @@ so a run from a fresh object stays inside the buffer: D > 0 normalises to Q and
 D ≤ 0 implies A + N ≤ Q. That is why `FUN_0041d6d0` can demand A == Q and a
 buffer starting with the `NGIS` dword at finalize time.
 
-The three callees cited by address in the 2026-12-04 note now have rows of
-their own (`sha1_update`, `storm_mem_move`, `storm_mem_copy_memcpy`); this
-function is named `tail_window_feed`. The oracle hooks the three callees
+The context-chain routines cited by address in the 2026-12-04 note are
+`FUN_0041d3b0` (the builder, still without a row), `FUN_0041d420` (the feeder,
+`tail_window_feed`) and `FUN_0041d6d0` (the checker, `strong_sig_context_check`).
+The feeder's helpers have rows too: `sha1_update` (names.tsv:319),
+`storm_mem_move` (`FUN_0041d2e0`, names.tsv:140) and `storm_mem_copy`
+(`FUN_0041d2a0`, names.tsv:139). This function is named `tail_window_feed`. The oracle hooks the three callees
 (`nstack` 2 for `sha1_update`, 3 for the two copiers) while copy and move
 perform the real byte transfer, and checks call order, each hashed source and
 count, both copy/move layouts, the final A word and the whole buffer against a
@@ -116,8 +119,9 @@ per-case model:
 cd tools/emu && .venv/bin/python tail_window_feed.py --exe /path/to/game.exe --mutation-check
 ```
 
-`--mutation-check` catches five planted defects (gate inclusivity on D == 0,
-the empty-staging skip, the tail source, the move size and the final count).
+`--mutation-check` prints one `caught` line per planted defect (gate
+inclusivity on D == 0, the empty-staging skip, the tail source, the move size
+and the final count).
 d2d has no counterpart of this stager.
 ## FUN_0041d6d0 — the checker of the built context
 
@@ -146,7 +150,7 @@ N = 0 stays out of the cases: at that size the marker write lands at A-1, inside
 a slot the body is about to push an argument into, so its recorded arg does not
 survive; the cases below use N ≥ 1. The oracle reserves a private block per probe
 so buffers A and B stay disjoint and no push overlaps them, labels stack pointers
-by name, and moves the fill/copy bytes itself. Nine mutants — `size_gate_ignored`,
+by name, and moves the fill/copy bytes itself. The mutants — `size_gate_ignored`,
 `magic_gate_ignored`, `fill_value_swapped`, `copy_src_unoffset`, `copy_size_from_s1`,
 `parse_counts_swapped`, `dtor_missing`, `ret_on_mismatch`, `free_order_swapped` —
 each must disagree on some case; the command prints one `caught` line per mutant.
