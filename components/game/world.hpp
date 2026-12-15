@@ -126,8 +126,11 @@ struct Message { enum Kind : std::uint8_t { chat, joined, left, slain, party, ho
 // client's quest event table 0x7129d8 runs it; 3, the staff in the orifice
 // (FUN_0059dd80): its light show (0x46b100).
 struct UniqueEvent { int event = 0; };
+// An item's use cursor (S->C 0x3f, FUN_005be130: books.txt pSpell 1's first step): an Identify scroll or tome
+// read through its skill; the client picks the item to identify with it (C->S 0x27, FUN_005be230).
+struct UseCursor { int item = -1; };
 }  // namespace ev
-using Event = std::variant<ev::LevelChanged, ev::Reassigned, ev::Lightning, ev::QuestQuake, ev::OpenUI, ev::Speech, ev::QuestNews, ev::MusicCue, ev::TradeResult, ev::AmbientDip, ev::ServiceResult, ev::Message, ev::StoneOrder, ev::UniqueEvent>;
+using Event = std::variant<ev::LevelChanged, ev::Reassigned, ev::Lightning, ev::QuestQuake, ev::OpenUI, ev::Speech, ev::QuestNews, ev::MusicCue, ev::TradeResult, ev::AmbientDip, ev::ServiceResult, ev::Message, ev::StoneOrder, ev::UniqueEvent, ev::UseCursor>;
 
 // What a client is told after each tick (the S -> C side, network.md):
 // everything it draws and clicks on. In-process these are copies; a LAN

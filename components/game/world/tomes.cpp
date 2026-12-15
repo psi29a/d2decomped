@@ -57,9 +57,10 @@ auto World::tome_rebuild() -> void {
 // its ScrollSkill. Stored (node kind 1, any page) it's read as a use
 // (FUN_0055e170); in the belt (2) as a belt use (FUN_00562390); worn, or
 // none at all, nothing happens (no portal). A belt scroll read drops its
-// column (FUN_0055edc0, in World::read_portal).
-// ponytail: the read is a Town Portal one only (books.txt pSpell 2,
-// FUN_005be290, World::read_portal).
+// column (FUN_0055edc0, in World::read_portal). The use runs its books.txt
+// pSpell's pair at 0x741790 (FUN_005bf240): Town Portal's (2) FUN_005be290
+// (World::read_portal); Identify's (1) first FUN_005be130, the use cursor
+// sent (S->C 0x3f, ev::UseCursor), the identify itself at the client's pick.
 auto World::read_skill_item(int skill, std::uint32_t now_ms) -> void {
         const auto& tables = game_data->rules;
         auto& items = actor->character.items;
@@ -73,6 +74,7 @@ auto World::read_skill_item(int skill, std::uint32_t now_ms) -> void {
         if (found == items.end()) return;
         if (found->location != d2d::d2s::item_location::kStored && found->location != d2d::d2s::item_location::kBelt) return;
         if (found->code == "tsc" || found->code == "tbk") read_portal(found, now_ms);
+        else if (found->code == "isc" || found->code == "ibk") actor->events.push_back(ev::UseCursor{ found->id });
     }
 
 auto World::item_ids_now() const -> std::vector<int> {

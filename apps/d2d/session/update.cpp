@@ -670,7 +670,10 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
                                                 { inv_open, stash_open, cube_open, belt_up.shown, character.expansion }, mouse.x, mouse.y);
             const auto* to_cursor = click.cmd ? std::get_if<cmd::ToCursor>(&*click.cmd) : nullptr;
             const auto used = to_cursor ? std::ranges::find(character.items, to_cursor->item, &d2d::d2s::Item::id) : character.items.end();
-            if (identify_with >= 0) identify_with = -1;                  // a right-click drops the pick
+            if (identify_with >= 0) {                                    // a right-click drops the pick, and casts nothing:
+                identify_with = -1;                                      // the right-hand skill could be the scroll's own
+                mouse.rpress_this_frame = false;
+            }
             else if (used != character.items.end() && (used->code == "bks" || used->code == "bkd")) {
                 // FUN_00487740 -> FUN_0049ff90: no use (C->S 0x20); the scroll
                 // opens (UI 0x10) and a bkd asks for the order (C->S 0x3e).
