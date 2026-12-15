@@ -460,7 +460,12 @@ class Rig:
         self.calls = []
         self.exit_esp = 0
         self.answers = answers_of(case)
-        mu.mem_write(CONTROL, control_of(case, None))
+        seed = bytearray(pattern(CONTROL_SIZE, case[4]))
+        seed[TAG_OFFSET:TAG_OFFSET + 4] = dword(case[0])
+        if runs_of(case, None):
+            seed[HANDLE_OFFSET:HANDLE_OFFSET + 4] = dword(~case[3] & MASK)
+            seed[LAST_OFFSET:LAST_OFFSET + 4] = dword(~case[2] & MASK)
+        mu.mem_write(CONTROL, bytes(seed))
         mu.mem_write(GUARD, pattern(GUARD_SIZE, case[4]))
         mu.mem_write(ENTRY_ESP - STACK_WINDOW, pattern(STACK_WINDOW, case[4]))
         mu.mem_write(ENTRY_ESP, pattern(STACK_WINDOW, case[4]))
