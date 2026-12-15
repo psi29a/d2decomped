@@ -7,7 +7,7 @@ the packet's x (u16 +1) and y (u16 +3)", player-frontier.md:107 calls it the
 reach check of `c2s_use_belt`, and collision.md:1182 describes the same type
 split in `FUN_00649400`. names.tsv's `location_check` row (0x5496f0) names it as
 the range step that check runs. This row adds the reading from the disassembly
-and the oracle run. Read from the disassembly (140 bytes, 0x548ef0..0x548f7a)
+and the oracle run. Read from the disassembly (140 bytes, 0x548ef0..0x548f7b)
 and its two callees; run by `tools/emu/unit_reach_check.py`
 (`--mutation-check`), which hooks the two position getters, seeds the unit, its
 record and a decoy record, and reads the answer, the seven registers, ESP and
