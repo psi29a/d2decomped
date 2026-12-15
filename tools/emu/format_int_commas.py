@@ -89,7 +89,8 @@ def s32(value):
 
 
 def fixed_cases():
-    """Plain numbers, the sign, clamp boundaries and the negative-capacity asserts."""
+    """Plain numbers, the sign, clamp boundaries, the negative-capacity asserts and
+    the one-unit slack a negative sign needs."""
     return [
         {"value": 0, "cap": 128},                          # "0"
         {"value": -7, "cap": 128},                         # "-7"
@@ -104,6 +105,7 @@ def fixed_cases():
         {"value": 1234567, "cap": 11},                     # exactly enough for digits and NUL slot
         {"value": -1234567, "cap": 8},                     # the sign word shrinks the budget
         {"value": -1234567, "cap": 10},                    # without the shrink this would format
+        {"value": -1234567, "cap": 11},                    # one more unit: only the sign-less width fits
         {"value": 7, "cap": -1},                           # negative capacity: assert, then a
                                                           # negative budget forces the fallback
         {"value": -5, "cap": 2},                           # assert plus sign plus fallback: "-*"
@@ -215,7 +217,7 @@ def describe(got, want):
     """The first difference between two event lists."""
     if len(got) != len(want):
         return f"event count got={len(got)} want={len(want)}"
-    for number, (left, right) in enumerate(zip(got, want)):
+    for number, (left, right) in enumerate(zip(got, want, strict=True)):
         if left != right:
             return f"event {number}: got={left!r} want={right!r}"
     return None
@@ -233,7 +235,7 @@ def check(exe, seed, count, mutation=None):
         difference = describe(got["events"], want_events)
         if difference:
             return f"case {number} FUN_{FUNC:08x}: {difference}"
-        for index, (left, right) in enumerate(zip(got["units"], want_units)):
+        for index, (left, right) in enumerate(zip(got["units"], want_units, strict=True)):
             if left != right:
                 return (f"case {number} FUN_{FUNC:08x}: units[{index}] got={hex(left)} "
                         f"want={hex(right)} (value={case['value']:#x} cap={case['cap']})")
