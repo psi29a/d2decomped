@@ -32,4 +32,5 @@ order reversed, the walk dropped, the struct passed to the callback in place of
 the node, and the callback stand-in's second argument taken from the callback
 address rather than the pushed packet word. Fixed cases cover the empty list,
 each kind value, a mixed list, a long list, both fatal lines, a null callback
-and a packet of 0xFFFFFFFF; 20 more are random.
+and a packet of 0xFFFFFFFF; the 13 fixed cases leave the rest up to `--count`
+random (the oracle prints the total; run 2026-12-15: 32 cases).
