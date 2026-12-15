@@ -189,6 +189,12 @@ Opened open_container(int operate, int object_id, bool locked, bool sparkle, Rng
 // stands in it is an 0x8000 object (`blocker`: SubClass & 4, Npc::stamp).
 // -1: no change; 4 never changes again.
 int door_mode(int mode, bool occupied, bool blocker = false, bool key = false);
+// The client under the cursor's door (C->S 0x3d): whether it sends now; a send stamps `last_ms`.
+bool door_hover_sends(bool door, int mode, std::uint32_t now_ms, std::uint32_t& last_ms);
+// The host's answer to C->S 0x3d: the door's new mode, -1 none. `taken`: anyone or anything in its doorway.
+int door_hover_mode(int mode, bool taken);
+// C->S range gate: (target_x, target_y), their low words, within `range` of (unit_x, unit_y) on both axes.
+bool in_square_reach(std::uint32_t unit_x, std::uint32_t unit_y, std::uint32_t target_x, std::uint32_t target_y, std::int32_t range);
 // Whether a unit with collision pattern `pattern` at subtile (unit_x, unit_y) stands in a door's doorway, the
 // size_x x size_y rect centred on (door_x, door_y).
 bool in_doorway(int pattern, int unit_x, int unit_y, int door_x, int door_y, int size_x, int size_y);

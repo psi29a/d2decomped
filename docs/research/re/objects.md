@@ -908,6 +908,42 @@ magic shrine `qo` (1 frame of 13), the jungle shrines' glows `jy` / `js`
 (13 of 20). d2d draws nothing there too, also where the frame is past
 the COF's own frames (`render_world`).
 
+## A door under the cursor (C->S 0x3d)
+
+The client's cursor unit set (`FUN_00466de0`, EAX the unit) runs each
+frame the pick keeps a unit (cursor-units.md). For an object whose IsDoor
+holds (`FUN_00621a70`: Objects.txt +0x13a), not in mode 4, it sends C->S
+0x3d {u32 the object's id} (`FUN_00478680`, CL 0x3d, EDX the id) when the
+client unit's +0xd4 is more than 500 ms back (unsigned; `JBE 0x1f4` at
+0x466f49), logs "msg at %d" (OutputDebugStringA) and stamps +0xd4. So a
+door under a still cursor is sent about twice a second. `+0xd4` here is
+the client's own unit, not the server's.
+
+On the host, 0x3d's handler `FUN_0054bf10` (size 5, else 3) runs
+`FUN_00548f80` with range 10: the object by id (none: 1), the player's and
+the object's act (`FUN_006427f0` of their levels; different: 2), then
+`FUN_00548ef0` (EAX the player, EBX the range, stack the object's x and y
+words): |dx| and |dy| (each made positive by NEG, signed compare) at most
+the range, else 1. Only 0 goes on, to `FUN_005845d0`: the object by id
+(`FUN_00552f60`, none is fatal 0xd37), its room, place and size, then in
+modes 0, 2 and 5 the doorway test `FUN_0064d800(room, x, y, SizeX, SizeY,
+0x8180)` (collision.md), read as a short. Mode 2 with it taken goes to 5,
+mode 5 with it clear back to 2 (`FUN_00624690`: the mode, its animation
+from the start, the unit marked for update); mode 0 throws the answer
+away. Unlike the click (`FUN_00581d40`) there is no 500 ms gate, +0xd4
+isn't stamped and the footprint isn't moved (`FUN_00623830` /
+`FUN_00620a70`). The handler doesn't check IsDoor: the client sends 0x3d
+only for doors.
+
+So an open door with someone in its doorway shows S3 (mode 5) while a
+player's cursor is on it, and goes back to ON once the doorway is clear,
+without a click. A click on a door in 5 with the doorway still taken does
+nothing (`door_mode`).
+
+d2d: `rules::door_hover_sends`, `rules::in_square_reach`,
+`rules::door_hover_mode` (shrines.cpp). Verified: `tools/emu/door_hover.py`
+runs all three on stock game.exe (`test_door_hover`, 3000 frozen cases).
+
 
 ## Traced by oracle: region data and ObjMode handlers (game.exe 1.14d)
 
