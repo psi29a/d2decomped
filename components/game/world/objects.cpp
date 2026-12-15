@@ -701,13 +701,17 @@ auto World::operate_door(int npc_index, std::uint32_t now_ms) -> void {
 
 // FUN_0064d800 over the door's rect: each unit by its collision pattern's own
 // bits (rules::in_doorway; a player's is the plus), then an 0x8000 object
-// stamped there (the same rect).
+// stamped there (the same rect). Mask 0x8180 takes every unit's own bit, so
+// every player on this level and their merc counts, not only the one acting.
 auto World::doorway(const Npc& door) const -> Doorway {
         auto in_door = [&](int pattern, float x, float y) {
             return d2d::rules::in_doorway(pattern, int(x * 5), int(y * 5), int(door.x * 5), int(door.y * 5), door.size_x, door.size_y);
         };
         Doorway out;
-        out.occupied = in_door(1, actor->player.x, actor->player.y) || (actor->merc && in_door(actor->merc->unit.shape.pattern, actor->merc->unit.x, actor->merc->unit.y));
+        for (const auto& player : players)
+            if (here(*player))
+                out.occupied = out.occupied || in_door(1, player->player.x, player->player.y)
+                               || (player->merc && in_door(player->merc->unit.shape.pattern, player->merc->unit.x, player->merc->unit.y));
         if (fight.mon_level == level)
             for (const auto& monster : fight.monsters) out.occupied = out.occupied || (monster.alive() && in_door(monster.unit.shape.pattern, monster.unit.x, monster.unit.y));
         for (int row = 0; row < door.size_y && !out.blocker; ++row)

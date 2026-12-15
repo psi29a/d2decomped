@@ -871,7 +871,7 @@ struct World {
     // A door, trap door, secret door, slime door or gate (rules::door_mode): its new mode,
     // footprint and sound.
     void operate_door(int npc_index, std::uint32_t now_ms);
-    // Who's in a door's doorway (FUN_0064d800, mask 0x8180): a unit by its own bits, an 0x8000 object (`blocker`).
+    // Who's in a door's doorway (FUN_0064d800, mask 0x8180): any player, merc or monster here by its own bits, an 0x8000 object (`blocker`).
     struct Doorway { bool occupied = false; bool blocker = false; };
     [[nodiscard]] Doorway doorway(const Npc& door) const;
     // A door to `mode` (0 shut, 1 opening, 2 open...): its footprint and sound.

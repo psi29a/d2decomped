@@ -5,7 +5,7 @@
 // with a monster in its doorway shows S3 (mode 5), and ON again once it's
 // clear; its footprint and its 500 ms clock (+0xd4, Door::when) stay; a door
 // more than 10 subtiles off on an axis, a shut door and an object without
-// IsDoor are left alone. No game data.
+// IsDoor are left alone; another player in the doorway counts. No game data.
 #include <character.hpp>
 #include <ds1.hpp>
 #include <gamedata.hpp>
@@ -95,6 +95,18 @@ int main() try {
     world.apply(cmd::DoorHover{ 99 }, 1800);
     world.apply(cmd::DoorHover{ -1 }, 1800);
     std::puts("OK: a shut door, an object without IsDoor and a bad index are left alone");
+
+    // Another player in the doorway counts too (mask 0x8180: every unit's own bit), the monster gone.
+    stand(2.1f);
+    actor.player.x = 9.1f;
+    world.apply(cmd::DoorHover{ open }, 1900);
+    assert(mode(open) == 2);
+    auto& other = world.add_player();
+    other.player.x = 8.1f;
+    other.player.y = 8.1f;
+    world.apply(cmd::DoorHover{ open }, 2000);
+    assert(mode(open) == 5);
+    std::puts("OK: another player in the doorway counts as well as the one hovering");
     return 0;
 } catch (const std::exception& error) {
     std::fprintf(stderr, "test_door_hover_world: %s\n", error.what());
