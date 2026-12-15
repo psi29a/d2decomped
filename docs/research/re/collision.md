@@ -3218,8 +3218,12 @@ only throttled caller).
 
 Not traced: which MonStats2 column `+0x11d` is, stat 0x8c's row in
 ItemStatCost, missile 0x12's row. d2d: no equivalent (`git grep` finds no
-blood-trail code); not ported. Cited, not oracle-checked: the function
-needs rooms, collision and the missile allocator.
+blood-trail code); not ported. **Verified**: `tools/emu/blood_trail.py` runs
+`004af890` for real, with the eight calls it makes hooked (the stat 0x8c read,
+the path-velocity test, the direction byte, the room, the two path
+coordinates, the collision-mask test and the missile spawn), the unit, its
+path and a fake excel block owned by the oracle; the planted model defects are
+each caught by a mismatch.
 
 Re-check: `python3 tools/ghidra/fn.py 004af890`; disassemble `004af890`..
 `004afb5b`; read 32 bytes at `006da610` and `006da5f0`.
