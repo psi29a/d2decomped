@@ -323,7 +323,7 @@ def random_case(rng):
         try:
             lo, hi = _dst_span(case)
             ptr_ok = all(RAMP_LO + 0x40 <= p < RAMP_HI - 0x40 for p in _ptr_track(case))
-        except Exception:
+        except IndexError:
             continue
         if lo >= 0 and hi < DST_SIZE and ptr_ok:
             return case
@@ -359,7 +359,7 @@ def check(rig, seed, count, mutation=None):
         got = rig.run(case)
         want = {"trace": model_case(case, mutation), "eip": emu.RET_MAGIC, "dirty": ()}
         if got["trace"] != want["trace"]:
-            first = next((k for k, (g, w) in enumerate(zip(got["trace"], want["trace"]))
+            first = next((k for k, (g, w) in enumerate(zip(got["trace"], want["trace"], strict=False))
                           if g != w), min(len(got["trace"]), len(want["trace"])))
             return (f"case {number} FUN_{FUNC:08x}: trace[{first}] got={got['trace'][first:first+1]} "
                     f"want={want['trace'][first:first+1]}")
