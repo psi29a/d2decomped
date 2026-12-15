@@ -2856,6 +2856,11 @@ d2d: the server rules these mirror are ported (`Fight::boss_events`, see
 below); the client dispatch table itself is not (d2d renders its own
 effects). No disagreement found.
 
+`tools/emu/monster_mod_slot_call.py` runs `FUN_004add90` in stock game.exe with
+the table filled by recorder stubs and checks the ordered calls (index, ECX,
+EDX and the pushed flag), EAX and the stack against the reading above: 32 cases
+on 2026-12-15, and 23 planted defects each caught by a fixed case.
+
 Not traced: the other table entries; when slots 0, 1 and 3 run in play;
 what gating, if any, limits slot 2 on a dead unit per tick.
 
