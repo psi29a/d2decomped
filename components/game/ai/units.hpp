@@ -520,8 +520,16 @@ struct Monster {
         built.special = boss != d2d::rules::Boss::none && boss != d2d::rules::Boss::minion;
         built.boss = type_info.boss_column;
         built.superunique = boss == d2d::rules::Boss::superunique;
-        built.hireling = type == 0x10f || type == 0x152 || type == 0x167 || type == 0x230 || type == 0x231;
+        built.hireling = is_hireling(game_data);
         return built;
+    }
+    [[nodiscard]] bool is_hireling(const GameData& game_data) const {
+        static constexpr std::array<std::size_t, 5> kHirelingBins{ 0x10f, 0x152, 0x167, 0x230, 0x231 };
+        if (type < 0) return false;
+        if (game_data.mon_bin.empty()) return std::ranges::any_of(kHirelingBins, [&](std::size_t bin_id) { return type == int(bin_id); });
+        return std::ranges::any_of(kHirelingBins, [&](std::size_t bin_id) {
+            return bin_id < game_data.mon_bin.size() && type == int(game_data.mon_bin[bin_id]);
+        });
     }
     // Crushing Blow's life divisor on it (FUN_005bffc0): 10 for a hireling
     // (FUN_0063ee90's classes 0x10f, 0x152, 0x167, 0x230, 0x231); else 4, 8
@@ -530,7 +538,7 @@ struct Monster {
     // set the bit; a unique has 1 | 8, a champion 1 | 4 | 8), raised by its
     // monster_playercount share (FUN_005738f0: 0 for one player, +50 % each after).
     [[nodiscard]] int crush_divisor(const GameData& game_data) const {
-        if (type == 0x10f || type == 0x152 || type == 0x167 || type == 0x230 || type == 0x231) return 10;
+        if (is_hireling(game_data)) return 10;
         const auto& type_info = game_data.monsters.types[std::size_t(type)];
         const bool superunique = boss == d2d::rules::Boss::superunique;
         const int divisor = type_info.boss_column || superunique ? 8 : 4;
