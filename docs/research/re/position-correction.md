@@ -20,8 +20,9 @@ thirteen short wrappers between `0x45cd40` and `0x45dc50`, plus `FUN_00460830`, 
 
 ## The three early outs
 
-`0x4804ec..0x48050a` tests the reported point and the unit, and returns the caller's EAX untouched
-when any of three things holds.
+`0x4804ec..0x48050a` tests the reported point and the unit and returns early when any of three
+things holds: the zero-x and zero-y paths leave the caller's EAX untouched, while a nonzero answer
+from `FUN_00464820` remains in EAX.
 
 ```text
 004804e9  MOV DI,DX                       ; the reported x
@@ -83,8 +84,9 @@ The other branch sets 15 first at `0x4805b5` and then narrows it. When `unit+0` 
 ## The two gaps
 
 `0x4805f5..0x480628` measures the reported point against the reference. Each gap is a signed
-difference with the sign bit cleared by a `JNS` / `NEG` pair, so a reference of `0x7fffffff` gives a
-negative difference whose magnitude is taken as itself.
+difference with the sign bit cleared by a `JNS` / `NEG` pair; for x `1` and reference `0x80000001`
+the difference is `0x80000000` (INT_MIN), still negative after `NEG`, whose magnitude is taken as
+itself.
 
 ```text
 004805fa  SUB EAX,[EBP - 0xc]             ; x - reference x
@@ -124,9 +126,9 @@ and both gaps inside, the near block at `0x480678` runs.
 
 `FUN_006492a0` is `(x2-x1)^2 + (y2-y1)^2` in 32 bits, the two `IMUL`s wrapping. Both comparisons are
 signed, so a square that wrapped past `0x80000000` reads as a small or negative distance and takes the
-near block. `0x4806d7` only restores EDI to the reported x before falling into the tail; the flag is
-left as it was, which on the `JGE` arms means the near block's last gate still sees it clear (see
-below).
+near block. `0x4806d7` only restores EDI to the reported x before falling into the tail; both `JGE`
+instructions branch to that tail at `0x4806d7`, past the near block's flag gate at `0x480678..0x4806d5`,
+so that gate cannot drop these reports.
 
 ## The near block
 
@@ -200,9 +202,9 @@ that follow.
 
 The model recomputes the tolerance, the two gaps, both square distances, the screen basis and the
 tail, and predicts the event list, the dword at `unit+0x8c`, the unit's type / mode / path fields,
-EAX and the ESP a `RET 0x10` leaves. EAX is the last answer the function saw: the caller's on the
-three early returns, `FUN_00643260`'s read of the reported x inside the near block, and the cell or
-the last call's answer in the tail.
+EAX and the ESP a `RET 0x10` leaves. EAX is the last answer the function saw: the caller's on the zero-x and zero-y early returns,
+`FUN_00464820`'s nonzero answer on the town-check return, `FUN_00643260`'s read of the reported x
+inside the near block, and the cell or the last call's answer in the tail.
 
 Cases cover both zero guards, the town answer, each tolerance row including the moving table's two
 arms and its out-of-range fall-through, the gaps on either side of the tolerance, the square-distance
@@ -220,7 +222,7 @@ Re-check:
   -process game.exe -noanalysis -readOnly -scriptPath tools/ghidra/scripts \
   -postScript XrefsTo 0x4804e0 /tmp/bk-x.txt
 cd tools/emu && .venv/bin/python position_correction.py \
-  --exe ../../../deps/bin/game.exe --mutation-check
+  --exe /path/to/game.exe --mutation-check
 ```
 
 `d2d` writes the packet's point into the unit without a tolerance, which the oracle does not compare.
