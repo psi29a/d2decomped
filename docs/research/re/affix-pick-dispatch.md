@@ -45,7 +45,7 @@ and the words it saw in order, the answer, the stack the `RET 0x10` leaves and
 the preserved EBX/ESI/EDI/EBP. Run it as `cd tools/emu && .venv/bin/python
 affix_pick_dispatch.py --exe <game.exe> --mutation-check`: `ok: 32 cases for
 FUN_005c18e0 affix_pick_dispatch` with 14 `caught` lines and `mutants ok`, and
-the same 14 at `--count 1` (`ok: 7 cases`). The mutants `quality_test_dropped`,
+the same 14 at `--count 1` (`ok: 7 cases`) (run 2026-12-15). The mutants `quality_test_dropped`,
 `quality_test_inverted` and `quality_word_not_masked` bend the choice;
 `selector_dropped` and `first_argument_is_the_selector` bend the two registers;
 `stack_args_rotated`, `stack_args_reversed`,
