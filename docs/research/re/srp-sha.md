@@ -140,3 +140,21 @@ would use them:
 - `FUN_00528ac0` (record, M1 from the client): S (`FUN_005281d0`, its
   only caller), K, M1; 1 when the client's M1 equals it.
 - `FUN_00528c60` (record): M2 into `+0xfc`.
+
+## The logon step: `FUN_005221f0` (ECX the user, EDX a password, one stack word)
+
+Cited. `logon_word_send_pick` (`FUN_0051c350`, its reply word 1 branch, after
+`FUN_00520c00` clears the 0x56 and 0x52 slots) calls it and answers with the 0
+it returns. The body zeroes the record at `0x882680` (`0xbc` bytes,
+`FUN_0041d300`) and the counter at `0x882538`, copies ECX, EDX and the stack
+word into `0x100`-byte buffers with `FUN_004135d0` and uppercases those three
+buffers (`FUN_004141e0`: a-z to A-Z, the other bytes as they are).
+`FUN_00528660` then runs on the uppercased user and the *stack* password,
+writing a salt at `0x882640` and a verifier at `0x882660`; `FUN_005286d0` runs
+on the uppercased user and the *EDX* password and leaves A at `0x8826e0`. A
+last copy of the user name, in its own case, lands `0x20` bytes past that A,
+and `FUN_0051c5c0` sends id `0x55` with A, that copy and its NUL, a size of
+`strlen + 0x21`.
+
+Re-check: `cd tools/emu && .venv/bin/python bnet_logon_srp_send.py --exe
+/path/to/game.exe --mutation-check` (17 mutants caught).
