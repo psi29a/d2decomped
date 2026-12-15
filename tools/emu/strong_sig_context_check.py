@@ -15,7 +15,7 @@ The body, seen in the disassembly of 0x41d6d0..0x41d7c4 (Disasm + decompile on
 2026-12-14), with N = S[0] and S+0x18 the sha1 state object the builder initialized:
 
     1. gates, both tests before any call: [S+8] == [S+0xc] and *S[4] == 0x5349474e
-       (the NGIS id). Either failing skips to step 6 with a zero answer.
+       (the NGIS id). Either failing skips to step 7 with a zero answer.
     2. an N-byte buffer A is alloca'd through the probe at 0x6869d0 and filled with
        0xbb by FUN_0041d2c0 (RET 0xc); the code itself then writes 0x0b at A+N-1.
     3. the hash step 0x425f00 runs on S+0x18 with A as its stack word (RET 0x4); it
@@ -272,7 +272,7 @@ class Rig:
         for label, addr in (("S", s), ("sig_blk", blk), ("sig_pay", blk + 4), ("d", d), ("w", w)):
             self.addr2lbl[addr] = label
 
-        m.w32(s, case["n"])                         # S[0]..S[4]
+        m.w32(s, case["n"])
         m.w32(s + 4, case["s1"])
         m.w32(s + 8, case["len_a"])
         m.w32(s + 0xC, case["len_b"])
