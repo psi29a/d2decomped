@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Verify game.exe 1.14d's necromancer pet clear, FUN_0056d840.
 
-Run: cd tools/emu; .venv/bin/python -u necro_pet_clear.py --exe ../../../deps/bin/game.exe --mutation-check
+Run: cd tools/emu; .venv/bin/python -u necro_pet_clear.py --exe /path/to/game.exe --mutation-check
 
 # gaps-runs: 0056d840
 
