@@ -53,7 +53,8 @@ starts at 0, so a byte below the running one is the internal error at line
 `0x5c` with the word `0x6CC837`. The store `[EAX*4 + 0x96d500]` runs for a byte
 above the running one and only that: an equal byte skips it. The `memset`
 clears `0x100` bytes, which is `0x40` dwords, while the store can reach
-`0x96d500 + 0x3fc`, so the upper half of the table keeps whatever was there.
+`0x96d500 + 0x3fc`, so entries 0x40 through 0xff (the upper three quarters)
+keep whatever was there.
 `XrefsTo 0x664b10` on 2026-12-10 lists one call,
 `0066572b -> 00664b10 [UNCONDITIONAL_CALL]`, in `FUN_00664b80`
 (`chartemplate_txt_load`, names.tsv), which loads chartemplate.txt.
