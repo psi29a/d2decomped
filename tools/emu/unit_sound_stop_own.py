@@ -83,6 +83,7 @@ class Rig:
         machine.hook(STOP, self.on_stop, 1)
         machine.hook(ADDRESS_CALL, self.on_address, 0)
         machine.hook(REPORT, self.on_report, 0)
+        self.exit_status = None
         machine.hook(FATAL_EXIT, self.on_exit, 0)
 
     def on_type(self, machine):
@@ -121,6 +122,7 @@ class Rig:
         return 0
 
     def on_exit(self, machine):
+        self.exit_status = machine.arg(0) & 0xFFFFFFFF
         raise Fatal(machine.arg(0))
 
 
@@ -189,6 +191,7 @@ def run_case(machine, rig, case, mutation=None):
     want_events, want_fatal = simulate(case, mutation)
     rig.events.clear()
     got_fatal = False
+    rig.exit_status = None
     try:
         machine.call(ADDR, case["x"], limit=10_000)
     except Fatal:
@@ -197,6 +200,8 @@ def run_case(machine, rig, case, mutation=None):
         raise CaseFailure(f"events {rig.events}, want {want_events}")
     if got_fatal != want_fatal:
         raise CaseFailure(f"fatal {got_fatal}, want {want_fatal}")
+    if got_fatal and rig.exit_status != 0xFFFFFFFF:
+        raise CaseFailure(f"exit status {rig.exit_status:#x}, want 0xffffffff")
 
 
 # The five fixed cases. Each entry is (item_key, group); matches list pairs of
