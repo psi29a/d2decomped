@@ -57,7 +57,7 @@ One function per row here; tables sorted by address. Verified with tools/emu/edi
   The stand-ins read the frame through EBP so each measured pointer resolves to a display index
   or the '_' buffer, and each event carries the width answer, which also pins what the native
   helpers really put into the buffer. Seven mutants planted in the model are caught at
-  --count 1 and at the default count.
+  --count 1 and at the default count (run 2026-12-15: `cd tools/emu && .venv/bin/python editbox_view_window_adjust.py --exe <game.exe> --mutation-check`).
 - Signedness matters twice here: the limit arithmetic wraps as a 32-bit word compared with
   CMP/JGE (a caret==L case can drive the working limit negative), and the clamp path's SETL
   test is signed, so a caret of 0 keeps start at 0 rather than −1.
