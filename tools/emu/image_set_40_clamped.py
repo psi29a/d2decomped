@@ -221,6 +221,15 @@ def clamp_of(case, mutation):
     return value & MASK
 
 
+def input_control_of(case):
+    """The control as the case arms it: for a body run +0x40 is seeded with a word
+    guaranteed to differ from the expected store, so a missing store shows."""
+    image = bytearray(control_of(case, None))
+    if runs_of(case, None):
+        image[CLAMP_OFFSET:CLAMP_OFFSET + 4] = dword((clamp_of(case, None) ^ MASK) & MASK)
+    return bytes(image)
+
+
 def below_of(case, mutation):
     """The 0x20 bytes below the entry ESP: the saved registers and, once the
     body runs, the words the frame call and the error path leave."""
@@ -427,7 +436,7 @@ class Rig:
         self.calls = []
         self.exit_esp = 0
         self.answer = case[3]
-        mu.mem_write(CONTROL, control_of(case, None))
+        mu.mem_write(CONTROL, input_control_of(case))
         mu.mem_write(GUARD, pattern(GUARD_SIZE, case[4]))
         mu.mem_write(ENTRY_ESP - STACK_WINDOW, pattern(STACK_WINDOW, case[4]))
         mu.mem_write(ENTRY_ESP, pattern(STACK_WINDOW, case[4]))
