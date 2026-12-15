@@ -126,12 +126,13 @@ def incoming_of(seed):
 
 
 def fixed_cases():
-    """Five shapes: a null object, a null field, a zero guard dword and two
-    guard dwords that let the pair through."""
+    """Six shapes: a null object, a null field, a zero guard dword and three
+    guard dwords that let the pair through, including 0x100 whose low byte is zero."""
     return [(True, False, 1, 91),
             (False, True, 1, 92),
             (False, False, 0, 93),
             (False, False, 1, 94),
+            (False, False, 0x100, 96),
             (False, False, 0x7F, 95)]
 
 
@@ -147,8 +148,6 @@ def object_of(case):
     (object_null, sub_null, guard, seed) = case
     image = bytearray(pattern(OBJECT_SIZE, seed))
     image[FIELD:FIELD + 4] = dword(0 if sub_null else SUB)
-    if not object_null and not sub_null and guard:
-        image[OBJECT_FLAG:OBJECT_FLAG + 4] = dword(1)
     return bytes(image)
 
 
@@ -157,8 +156,6 @@ def sub_of(case):
     (object_null, sub_null, guard, seed) = case
     image = bytearray(pattern(SUB_SIZE, seed))
     image[SUB_GUARD:SUB_GUARD + 4] = dword(guard)
-    if not object_null and not sub_null and guard:
-        image[SUB_FLAG:SUB_FLAG + 4] = dword(1)
     return bytes(image)
 
 
@@ -200,6 +197,12 @@ def model(case, mutation=None):
         section = SUB if mutation == "enter_argument_is_the_sub" else SUB + SECTION
         first = () if mutation == "enter_call_missing" else (("enter", (section,)),)
         last = () if mutation == "leave_call_missing" else (("leave", (section,)),)
+        calls = ()
+        init_inner = int.from_bytes(pattern(SUB_SIZE, seed)[SUB_FLAG:SUB_FLAG + 4], "little")
+        enter_rec = ("enter", (section,), 1, init_inner)
+        leave_rec = ("leave", (section,), 1, 1)
+        first = () if mutation == "enter_call_missing" else (enter_rec,)
+        last = () if mutation == "leave_call_missing" else (leave_rec,)
         calls = first + last
 
     below = bytearray(pattern(STACK_WINDOW, seed))
@@ -210,22 +213,19 @@ def model(case, mutation=None):
                 else LEAVE_RET_WORD
             below[RET_WORD:RET_WORD + 4] = dword(shown)
 
-    obj = object_of(case)
-    sub = sub_of(case)
+    obj = bytearray(object_of(case))
+    sub = bytearray(sub_of(case))
+    if runs:
+        obj[OBJECT_FLAG:OBJECT_FLAG + 4] = dword(0 if mutation == "object_flag_is_zero" else 1)
+        sub[SUB_FLAG:SUB_FLAG + 4] = dword(0 if mutation == "sub_flag_is_zero" else 1)
     if mutation == "object_flag_offset_is_not_124":
-        obj = bytearray(obj)
         obj[OBJECT_FLAG:OBJECT_FLAG + 4] = pattern(4, seed)
         obj[0x120:0x124] = dword(1)
-        obj = bytes(obj)
     if mutation == "sub_flag_offset_is_not_2c":
-        sub = bytearray(sub)
         sub[SUB_FLAG:SUB_FLAG + 4] = pattern(4, seed)
         sub[0x28:0x2C] = dword(1)
-        sub = bytes(sub)
-    if mutation == "object_flag_is_zero":
-        obj = obj[:OBJECT_FLAG] + dword(0) + obj[OBJECT_FLAG + 4:]
-    if mutation == "sub_flag_is_zero":
-        sub = sub[:SUB_FLAG] + dword(0) + sub[SUB_FLAG + 4:]
+    obj = bytes(obj)
+    sub = bytes(sub)
     if mutation == "object_written":
         obj = b"\x00" * 4 + obj[4:]
     if mutation == "sub_written":
@@ -306,12 +306,16 @@ class Rig:
 
     def on_enter(self, current):
         """EnterCriticalSection is stdcall on one word."""
-        self.calls.append(("enter", (current.arg(0),)))
+        self.calls.append(("enter", (current.arg(0),),
+                           current.r32(OBJECT + OBJECT_FLAG),
+                           current.r32(SUB + SUB_FLAG)))
         return (ENTER_RETURN, 1)
 
     def on_leave(self, current):
         """LeaveCriticalSection is stdcall on one word."""
-        self.calls.append(("leave", (current.arg(0),)))
+        self.calls.append(("leave", (current.arg(0),),
+                           current.r32(OBJECT + OBJECT_FLAG),
+                           current.r32(SUB + SUB_FLAG)))
         return (LEAVE_RETURN, 1)
 
     def run(self, case):
