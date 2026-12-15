@@ -5,7 +5,7 @@ a monster plays when it starts one of its skills. unit-sounds.md:203 already
 names it as "the matching MonSounds Skill1..4 for a monster" inside Charge's
 `FUN_004c9b40`, and unit-sounds.md:279 lists it under "Not ported". This row
 adds the reading from the disassembly and the oracle run. Read from the
-disassembly (146 bytes, 0x4f4f40..0x4f4fd2 plus the four-entry jump table at
+disassembly (146 bytes, 0x4f4f40..0x4f4fd1 plus the four-entry jump table at
 0x4f4fd4) and its one callee; run by `tools/emu/monster_skill_sound.py`
 (`--mutation-check`), which builds the MonStats block, the rows and a
 monsounds row, hooks the row getter and records the index it is handed.
