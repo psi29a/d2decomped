@@ -86,6 +86,14 @@ def pal_fill(index):
     return ((index >> 8) * 53 + (index & 0xFF) * 131 + 17) & 0xFF
 
 
+def pal_byte(index, stride):
+    """The palette byte at an index, including the stride word stamped inside it."""
+    offset = index - (STRIDE_G - PAL)
+    if 0 <= offset < 4:
+        return (stride >> (8 * offset)) & 0xFF
+    return pal_fill(index)
+
+
 # ---- the model ----------------------------------------------------------------
 
 M = 0xFFFFFFFF
@@ -154,7 +162,7 @@ def model_case(case, mutation=None):
                     index = ((ramp_byte << 8) | mask) & 0xFFFF
                     if mutation == "pal_index_swapped":
                         index = ((mask << 8) | ramp_byte) & 0xFFFF
-                    writes.append((dst + i, pal_fill(index)))
+                    writes.append((dst + i, pal_byte(index, stride)))
             tail = 0 if mutation == "src_advance_dropped" else n   # ADD ESI/EDI/EAX,ECX
             dst += tail
             pos += tail
@@ -193,6 +201,8 @@ class Rig:
         if span_lo < -MARGIN or span_hi >= DST_SIZE + MARGIN:
             raise AssertionError(f"case {tuple(case)!r}: dst span [{span_lo:#x},{span_hi:#x}] overflows")
 
+        if len(ctrl) > CTRL_SIZE:
+            raise AssertionError(f"case {tuple(case)!r}: control stream exceeds {CTRL_SIZE} bytes")
         ctrl_bytes = bytes(ctrl) + b"\x00" * (CTRL_SIZE - len(ctrl))
         m.mu.mem_write(self.CTRL, ctrl_bytes)
         m.w32(STRIDE_G, stride & M)
@@ -249,7 +259,7 @@ def _dst_span(case):
             top = base + min(b1, 32)
             if hi is None or top > hi:
                 hi = top
-            dst += b1
+            dst = base + b1
             pos += b1                     # the tail skips the n mask bytes
     return (lo or 0), (hi if hi is not None else 0)
 
@@ -318,6 +328,8 @@ def random_case(rng):
                           rng.choice((0, 1, 1, 2, 3, 9, 17, 32, 33, 64, 0xB0)))
                          for _ in range(rng.randrange(1, 4))])
         ctrl = _row_builder(rows)
+        if len(ctrl) > CTRL_SIZE:
+            continue
 
         case = (t1, a2, t2, a4, count, s, stride, ctrl)
         try:
@@ -335,6 +347,8 @@ def _ptr_track(case):
     t1, t2 = case[0] & M, case[2] & M
     pos, count = 0, case[4]
     ptrs = []
+    ptr = _pointer(t1, t2, s, False)
+    ptrs.append(ptr)
     while count != 0 and pos < len(ctrl):
         b0, b1 = ctrl[pos], ctrl[pos + 1] if pos + 1 < len(ctrl) else 0
         pos += 2
@@ -342,8 +356,15 @@ def _ptr_track(case):
             t1 = (t1 + case[1]) & M
             t2 = (t2 + case[3]) & M
             count = (count - 1) & M
-        ptrs.append(_pointer(t1, t2, s, False))
-        ptrs.append(ptrs[-1] + b1 & M)
+            ptr = _pointer(t1, t2, s, False)
+            ptrs.append(ptr)
+        else:
+            ptr = (ptr + b0) & M
+            ptrs.append(ptr)
+            if b1:
+                ptrs.append((ptr + b1 - 1) & M)
+            pos += b1
+            ptr = (ptr + b1) & M
     return ptrs
 
 
