@@ -11,7 +11,8 @@ The function opens on three globals: `[0x7c8cc0]`, the renderer table pointer th
 renderer_start stores there (video-drivers.md); a zero makes it run the diagnostic
 block first — FUN_00408090 with 0x232 pushed, then FUN_00408a60 with the empty
 string at `0x6cc837` and that answer, `ADD ESP, 0xc` clearing the three dwords, a
--1 into the exit thunk FUN_00681e09 — after which execution continues. Then the
+-1 into the exit thunk FUN_00681e09, which does not return. A non-zero pointer
+skips the block. Then the
 argument is stored into `[0x7c8cb8]`, the layout word help-screen-close-release.md
 reads through FUN_004f5160, and `[0x7c8cb4]` (the windowed-flag slot os_cursor_hide
 and renderer_ready test, client-frontier.md / unnamed-frontier.md) is compared
@@ -24,7 +25,7 @@ client area exceeds 800×600 in either axis; SystemParametersInfoA(SPI_GETWORKAR
 into a zeroed local rect; `renderer_resolution_size` (0x4f5570) with the argument,
 whose two answers land as the right/bottom words of another stack rect whose
 left/top are zero; that rect adjusted by AdjustWindowRectEx with style 0xcb0000 —
-the windowed style renderer_open_window uses — expanding right and bottom only.
+the windowed style renderer_open_window uses — expanding both corners by the border and caption margins.
 The position then comes out of the same numbers: each axis difference through the
 CDQ/SUB/SAR pair (arithmetic halving), added to the work area's left/top, clamped
 at zero from below by a JNS/XOR pair. SetWindowPos places the handle with those
