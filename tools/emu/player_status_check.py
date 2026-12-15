@@ -17,9 +17,10 @@
 3. With the clock flag at 0x883d54 set, the vtable at 0x883d50 runs its +0x54
    entry to fill a FILETIME on the frame. The status bit 0x40 then compares the
    FILETIME at the stack word's +0x190 against it with `CompareFileTime`
-   (the import slot 0x6cc390): a positive answer demands the record's +0x74
-   word to be clear (25 when it is not), and any other road through the block
-   demands that word to be set (26 when it is clear).
+   (the import slot 0x6cc390): a positive answer answers 25 when the record's
+   +0x74 word is clear and carries on when it is set; any other road through
+   the block (including when bit 0x40 skips the compare) answers 26 when that
+   word is set and carries on when it is clear.
 4. The status bit 4 splits the flags check. Clear, and `FUN_0053fd40` runs on
    the record: its word carrying bit 0x800 answers 12, and clear carries on.
    Set, and bit 8 of the status answers 10 with the call skipped, otherwise the
@@ -208,9 +209,11 @@ def model(cfg, claim=None):
         if asked:
             events.append(("compare", _u32(cfg["pointer"] + FILE_TIME), frame_time(),
                            cfg["clock_time"]))
-        answer = 0 if claim == "compare_dropped" else cfg["compare"]
-        if claim == "compare_sign_flipped":
-            answer = -answer
+            answer = 0 if claim == "compare_dropped" else cfg["compare"]
+            if claim == "compare_sign_flipped":
+                answer = -answer
+        else:
+            answer = 0
         if answer > 0:
             if cfg["rec_time"] == 0 and claim != "time_checks_dropped":
                 return events, (26 if claim == "time_codes_swapped" else 25)
@@ -289,10 +292,12 @@ FIXED = (
                          rec_level=0, clock_off=True, flags_word=0)),
     ("level_low_byte", dict(status=0x0100, rec_pair=0, rec_time=0, rec_level=1,
                             clock_off=True)),
-    ("level_high_byte", dict(status=0x0300, rec_pair=0, rec_time=0, rec_level=2,
-                             clock_off=True)),
+    ("level_high_byte", dict(status=0x2300, rec_pair=0, rec_time=0, rec_level=2,
+                             clock_off=True, flags_word=0)),
     ("level_pair_cut", dict(status=PAIR_BIT | 0x0400, rec_pair=1, rec_time=0,
                             rec_level=1, clock_off=True)),
+    ("level_cut_four", dict(status=0x0300, rec_pair=0, rec_time=0, rec_level=1,
+                            clock_off=True, flags_word=0)),
 )
 
 
