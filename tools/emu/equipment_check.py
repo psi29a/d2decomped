@@ -611,7 +611,7 @@ def check(rig, seed, count, mutation=None):
         got = rig.run(case)
         want = model_case(case, mutation)
         if got["log"] != want:
-            first = next((k for k, (a, b) in enumerate(zip(got["log"], want))
+            first = next((k for k, (a, b) in enumerate(zip(got["log"], want, strict=False))
                           if a != b), min(len(got["log"]), len(want)))
             g = got["log"][first:first + 1]
             w = want[first:first + 1]
@@ -679,7 +679,7 @@ def main():
     difference = check(rig, args.seed, args.count)
     if difference:
         raise SystemExit(f"FAIL {difference}")
-    print(f"ok: {args.count} cases for FUN_{FUNC:08x}")
+    print(f"ok: {max(args.count, len(fixed_cases()))} cases for FUN_{FUNC:08x}")
     if args.mutation_check:
         for mutation in MUTATIONS:
             caught = check(rig, args.seed, args.count, mutation)
