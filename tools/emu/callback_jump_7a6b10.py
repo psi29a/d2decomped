@@ -19,8 +19,8 @@ does not read, the address it returns goes with `&DAT_006cc837` and `0x339` to
 `FUN_00408a60`, and `FUN_00681e09` ends the run with `-1` (runtime-support.md "The
 internal-error path"). A callback the import calls good is tail-jumped to with
 `JMP dword ptr [0x7a6b10]`, so the run ends inside the callback and the callback's
-`EAX` is the answer. gated_record_setup.py:14 lists the two callers, `FUN_0044c4a0`
-and its twin `FUN_0044c470`, which push no argument.
+`EAX` is the answer. gated_record_setup.py:14 lists the caller `FUN_0044c4a0`,
+which pushes no argument.
 
     00469230  MOV EAX,[0x007a6b10]       ; a1 10 6b 7a 00   the callback
     00469235  TEST EAX,EAX               ; 85 c0
