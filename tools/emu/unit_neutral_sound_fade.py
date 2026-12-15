@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Verify game.exe 1.14d's neutral-sound fade, FUN_004cb220.
 
-Run: cd tools/emu; .venv/bin/python -u unit_neutral_sound_fade.py --exe ../../../deps/bin/game.exe --mutation-check
+Run: cd tools/emu; .venv/bin/python -u unit_neutral_sound_fade.py --exe /path/to/game.exe --mutation-check
 
 # gaps-runs: 004cb220
 
@@ -336,7 +336,7 @@ def fixed_cases(machine):
     return [
         Case(machine),                                             # mode 0, two of three match
         Case(machine, mode=1),                                     # the fade mode, nothing voiced
-        Case(machine, voiced=(1, 0, 1)),                           # the fade mode, mixed voices
+        Case(machine, mode=1, voiced=(1, 0, 0)),                  # the fade mode, mixed voices
         Case(machine, rows=(8, 9, 10)),                            # no node in the current group
         Case(machine, has_set=False),                              # a unit with no sound set
         Case(machine, rows=(7,)),                                  # a single matching node
