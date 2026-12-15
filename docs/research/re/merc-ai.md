@@ -168,8 +168,8 @@ layer 0 — `FUN_00625480` for 0xc, 0x6, 0xd and 0x1e, `FUN_006253b0` for
 0x18 into 0x16, in that order. Each total goes out as a unit stat set
 packet (`FUN_005718c0`, net-packets.md:335) naming the hireling and the
 stat: so the client sees 0x15 and 0x16 carry the pairs, and the five
-callers (`FUN_00533f40`, `FUN_0056b338`, `FUN_005733f0`, `FUN_00579be0`,
-`FUN_0057e950`) can repeat the sync after a change (`tools/emu/merc_stats_send.py`).
+callers (`0x533f40`, `0x56b338`, `0x5733f0`, `0x579be0`,
+`0x57e950`) can repeat the sync after a change (`tools/emu/merc_stats_send.py`).
 
 ## Its life regeneration
 
