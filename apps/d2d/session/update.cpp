@@ -788,7 +788,10 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
                 if (mouse.x >= rect[0] && mouse.x < rect[0] + rect[2] && mouse.y >= rect[1] && mouse.y < rect[1] + rect[3]
                     && !d2d::rules::use_marked(use_marks, item.id)) {   // FUN_00487740's Transmogrify branch: once a mark
                     if (net_game) send(cmd::UseItem{ item.id });  // the host opens it (0x20 -> 0x77 0x15)
-                    else { cube_open = true; stash_open = char_open = false; }
+                    else {
+                        report_storage_closes();                // a close earlier this frame first
+                        cube_open = true; stash_open = char_open = false;
+                    }
                     d2d::rules::use_mark(use_marks, item.id);    // FUN_00478680, then FUN_004c21f0 (0x487830)
                 }
             }

@@ -683,7 +683,11 @@ auto ClientSession::handle(const Event& event, Audio& audio, std::uint32_t frame
             return;
         }
         const auto& open_ui = std::get<ev::OpenUI>(event);
-        if (open_ui.kind == ev::OpenUI::stash) { stash_open = inv_open = true; char_open = quest_log.open = false; return; }
+        if (open_ui.kind == ev::OpenUI::stash) {
+            report_storage_closes();                // a close earlier this frame first
+            stash_open = inv_open = true; char_open = quest_log.open = false;
+            return;
+        }
         if (open_ui.kind == ev::OpenUI::trade) { inv_open = true; char_open = stash_open = cube_open = quest_log.open = false; return; }
         if (open_ui.kind == ev::OpenUI::hire) {
             npc_menu = open_hire_menu(*scene, open_ui.npc, hire_offers, character.stats.get(d2d::d2s::kGold) + character.stats.get(d2d::d2s::kGoldBank));

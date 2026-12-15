@@ -763,8 +763,9 @@ auto ClientSession::order_as(int player_id, Command command) -> void {
 
 // Shut, by its button or any other way, the World hears it (C->S 0x4f 0x12 / 0x17), sampled
 // once a frame after all of the last frame's panel changes, so an open and an Escape on the
-// next frame still make a close. A joined game's Cube close goes to its host (net.cpp); its
-// stash close isn't sent there.
+// next frame still make a close; and again just before the stash or the Cube opens, so a close
+// and a reopen in one frame (the Quest Log's key, then a right-click on the Cube) still make
+// one. A joined game's Cube close goes to its host (net.cpp); its stash close isn't sent there.
 auto ClientSession::report_storage_closes() -> void {
         const bool report = have_world && !net_game;
         if (std::exchange(stash_was_open, stash_open) && !stash_open && report) order_as(focus_id(), cmd::CloseStorage{ false });
