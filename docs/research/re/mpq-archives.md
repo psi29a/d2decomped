@@ -48,10 +48,35 @@ Range `0x004fa9b0–0x004fb100` (thin C++ wrappers around Storm).
 | `0x4fad10` | `int OpenExpansionMpq(...)`                                      | Opens `d2exp.mpq` under one of two priority slots (`DAT_007d5614` or `DAT_007d562c`) depending on a flag. |
 | `0x4fad70` | `void CloseExpansionMpqs()`                                      | Walks 6 handles, closes each via `FUN_005173ac` (Storm close wrapper).                                   |
 | `0x4fae00` | `void CloseAllMpqs()`                                            | Closes the 8 primary handles + calls `CloseExpansionMpqs`. Full teardown.                                |
-| `0x4faec0` | `int InstallOptionalMpqs(name, expName, ?, callbackTable)`       | Installs `d2exp.mpq` (or `d2delta.mpq` — needs confirmation) with optional callback (VTBL slot `+0x211`). |
+| `0x4faec0` | `int game_data_archives_open(ECX key, EDX handle, path, table)`  | Opens five archives into the globals `0x7d5610/5628/5604/5618/562c`; the `table` pointer's `+0x211` entry decides the short road. See "The optional archives". |
 | `0x4fb010` | `void InitFilePools()`                                           | Sets up an array of 49 × 256-byte and 13 × 256-byte scratch buffers — used by `SFileReadFile` chunked reads. |
 | `0x4fb0c0` | `void* SlotAt(int)`                                              | `return &DAT_007d6468 + i * 256;` — 256-byte slot lookup into the read-pool array.                       |
 | `0x4fb0d0` | `void MaybeReleasePool()`                                        | Timed pool release: if 0x7d1 (2001 ms) since last use, decrement refcount and free.                     |
+
+## The optional archives (`FUN_004faec0`)
+
+`game_data_archives_open` takes `ECX` a key and `EDX` a handle plus two stack
+words, a path and a pointer, and `RET 8`. `FUN_00406d20` (`get_74c82c`)
+nonzero clears the key and the handle, and the global `0x7d562c` is cleared
+before anything else runs.
+
+- `FUN_00408f20`, the expansion check, answering 0 sends the body down the
+  short road: two opens of the path with the key and the `0x3e8` timeout into
+  `0x7d5610` and `0x7d5628`, `0x7d5604` and `0x7d5618` cleared, and 1 when both
+  handles came back.
+- The pointer's `+0x211` entry runs when the pointer is nonzero; an answer of 0
+  takes that same short road, and the pointer being 0 skips the call.
+- The long road opens five: `0x6dc77c` and `0x6dc7b4` of a null path with the
+  key and `0x3e8`, then `0x6dc7a4`, `0x6dc798` and `0x6dc788` of the path with
+  the handle and `0xbb8`. The handles land in `0x7d5610`, `0x7d5628`,
+  `0x7d5604`, `0x7d5618` and `0x7d562c`.
+- The five are then weighed in that order, the last one by the open's own
+  return: a zero anywhere runs `FUN_004fad70` (`CloseExpansionMpqs`) and
+  answers 0, and a clean set answers 1.
+
+Oracle: `cd tools/emu && .venv/bin/python game_data_archives_open.py --exe
+<game.exe> --mutation-check` (the four helpers and the `+0x211` entry are the
+oracle's, and the five globals are poisoned before each run).
 
 ## The client's DC6 loaders — `.\CORE\ARCHIVE.CPP`
 
