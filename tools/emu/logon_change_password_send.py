@@ -8,7 +8,7 @@ Run: cd tools/emu && .venv/bin/python logon_change_password_send.py --exe /path/
 # gaps-runs: FUN_0051a7d0
 
 `FUN_0051a7d0` (280 bytes, `0x51a7d0..0x51a8e8`, one stack argument, `RET 0x4`)
-is the sender of logon message 0x31, CHANGEPASSWORD ([battlenet.md](../../design/battlenet.md),
+is the sender of logon message 0x31, CHANGEPASSWORD ([battlenet.md](../../docs/design/battlenet.md),
 src-logon-word-dispatch.md). `ECX` carries a string that ends up in the packet
 as-is (up to 0xFF bytes plus the NUL), `EDX` a string whose lowercase copy is
 hashed first, and the stack argument a third string hashed last. In order:
@@ -33,7 +33,7 @@ The packet is `tick || word || digest2 || digest3 || string1`: a 0x30-byte
 prefix plus the NUL-terminated copy of `ECX`'s string, and the send's length
 argument equals that whole size. The hash `FUN_005209d0` runs under a SHA-1
 replacement hook like bnsend.py; `DAT_008818bc` is the reply word
-`logon_reply_word_set` stores ([src-logon-reply-words.md](src-logon-reply-words.md)).
+`logon_reply_word_set` stores ([src-logon-reply-words.md](../../docs/research/re/src-logon-reply-words.md)).
 The string copy `FUN_004135d0` and `strlen` `FUN_00413750` run for real, and its
 return value is the number of bytes written before the NUL (its epilogue at
 `0x4136c3`: `SUB EAX,[EBP+8]; ADD EAX,EDI`). The answer is 1 (`MOV EAX,0x1` at
