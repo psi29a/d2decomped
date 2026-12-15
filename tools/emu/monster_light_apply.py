@@ -93,6 +93,7 @@ LIGHT_SLOT = 0x64
 CALL_LIMIT = 20000
 POISON = 0xA5A5A5A5
 OLD_LIGHT = 0x31313131
+ROOM_ADDRESS = 0x52525252
 NEW_LIGHT = 0x41414141
 
 
@@ -127,11 +128,11 @@ class Rig:
             return s["gear"]
 
         def room(e):
-            t.append(("room",))
+            t.append(("room", _u32(e.arg(0))))
             return s["room"]
 
         def level(e):
-            t.append(("level",))
+            t.append(("level", _u32(e.arg(0))))
             return s["level"]
 
         def quest(e):
@@ -143,7 +144,8 @@ class Rig:
             return s["client"]
 
         def light_new(e):
-            t.append(("light_new", _u32(e.mu.reg_read(UC_X86_REG_EDX)), e.arg(0),
+            t.append(("light_new", _u32(e.mu.reg_read(UC_X86_REG_ECX)),
+                      _u32(e.mu.reg_read(UC_X86_REG_EDX)), e.arg(0),
                       e.arg(1), e.arg(2), e.arg(3), e.arg(4)))
             return s["light"]
 
@@ -157,8 +159,8 @@ class Rig:
 
         m.hook(MS2_ROW, ms2_row, 0)
         m.hook(GEAR_LIGHT, gear, 1)
-        m.hook(UNIT_ROOM, room, 0)
-        m.hook(ROOM_LEVEL, level, 0)
+        m.hook(UNIT_ROOM, room, 1)
+        m.hook(ROOM_LEVEL, level, 1)
         m.hook(QUEST_BYTE, quest, 2)
         m.hook(FLAG_ANY, flag_any, 0)
         m.hook(LIGHT_NEW, light_new, 5)
@@ -191,8 +193,9 @@ def build(machine, seed, **overrides):
     rows = _u32(machine.alloc(ROWS * ROW_STRIDE))
     for i in range(ROWS):
         machine.mu.mem_write(rows + i * ROW_STRIDE + ROW_FLAG, bytes([cfg["row_flag"] & 0xFF]))
-    machine.w32(header + MONSTATS_BASE, rows)
-    machine.w32(header + MONSTATS_COUNT, ROWS)
+    tables = machine.view("data_tables", header)
+    tables.monstats = rows
+    tables.spawn_class_count = ROWS
     machine.w32(TABLES, header)
 
     ms2 = _u32(machine.alloc(0x140))
@@ -204,8 +207,9 @@ def build(machine, seed, **overrides):
         unit = 0
     else:
         unit = _u32(machine.alloc(0x100))
-        machine.w32(unit + 0x0, cfg["kind"])
-        machine.w32(unit + 0x4, cfg["cls"])
+        unit_view = machine.view("unit", unit)
+        unit_view.type = cfg["kind"]
+        unit_view["class"] = cfg["cls"]
         machine.w32(unit + LIGHT_SLOT, cfg["old_light"])
 
     cfg["unit"] = unit
@@ -241,8 +245,8 @@ def model(cfg, claim=None):
     trace.append(("gear", _u32(cfg["gear"])))
 
     cap = cfg["cap"]
-    trace.append(("room",))
-    trace.append(("level",))
+    trace.append(("room", _u32(unit)))
+    trace.append(("level", ROOM_ADDRESS))
 
     den = cfg["level"] == DEN
     if claim == "den_level_dropped":
@@ -275,11 +279,11 @@ def model(cfg, claim=None):
                 return trace, kept
             radius = 1                        # the planted model builds one anyway
 
-    trace.append(("light_new", 1 if claim == "light_mode_one" else 0, radius,
+    trace.append(("light_new", _u32(unit), 1 if claim == "light_mode_one" else 0, radius,
                   0 if claim == "light_alpha_dropped" else 0xFF,
                   cfg["red"], cfg["green"], cfg["blue"]))
     if claim == "colour_byte_late":
-        trace[-1] = ("light_new", trace[-1][1], radius, trace[-1][3],
+        trace[-1] = ("light_new", trace[-1][1], trace[-1][2], radius, trace[-1][4],
                      cfg["green"], cfg["blue"], 0)
 
     if cfg["old_light"] and claim != "old_light_kept":
@@ -291,7 +295,7 @@ def model(cfg, claim=None):
 
 def verify(machine, rig, cfg, claim=None):
     rig.state.update(
-        ms2=cfg["ms2"], gear=cfg["gear"], room=0x52525252, level=cfg["level"],
+        ms2=cfg["ms2"], gear=cfg["gear"], room=ROOM_ADDRESS, level=cfg["level"],
         quest=cfg["quest"], client=cfg["client"], light=NEW_LIGHT,
     )
     del rig.trace[:]
