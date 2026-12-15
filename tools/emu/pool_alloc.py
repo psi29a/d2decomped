@@ -190,7 +190,7 @@ class Rig:
         ended, answer = "return", 0
         try:
             answer = machine.call(FUNC, cfg["file"], cfg["line"],
-                                  ecx=DEFAULT_POOL if cfg["null_pool"] else cfg["pool"],
+                                  ecx=0 if cfg["null_pool"] else cfg["pool"],
                                   edx=cfg["size"], limit=CALL_LIMIT)
         except Fatal:
             ended = "exit"
@@ -230,7 +230,10 @@ def build(machine, seed, **overrides):
     cfg["message"] = rng.randint(0x400000, 0x600000)
     cfg["data"] = machine.alloc(BLOCK_SIZE * 16)
     cfg["bits"] = machine.alloc(BITS_SIZE)
-    cfg["block"] = machine.alloc(BLOCK_SIZE)
+    scripted_block = cfg.get("block")
+    cfg["fixture_block"] = machine.alloc(BLOCK_SIZE)
+    cfg["block"] = cfg["fixture_block"] if scripted_block is None else scripted_block
+    fixture = cfg["block"] if cfg["block"] else cfg["fixture_block"]
     cfg["next"] = machine.alloc(BLOCK_SIZE) if cfg["has_next"] else 0
     cfg["prev"] = machine.alloc(BLOCK_SIZE) if cfg["has_prev"] else 0
     pool = DEFAULT_POOL if cfg["null_pool"] else cfg["pool"]
@@ -247,11 +250,11 @@ def build(machine, seed, **overrides):
                     rng.choice((0x10, 0x20, 0x30, 0x40)))
         machine.w32(pool + CLASS_FIRST + index * CLASS_SIZE + CLASS_HEAD, head)
         machine.w32(pool + CLASS_FIRST + index * CLASS_SIZE + CLASS_TAIL, tail)
-    machine.w32(cfg["block"] + BLOCK_DATA, cfg["data"])
-    machine.w32(cfg["block"] + BLOCK_BITS, cfg["bits"])
-    machine.w32(cfg["block"] + BLOCK_USED, cfg["used"])
-    machine.w32(cfg["block"] + BLOCK_PREV, cfg["prev"])
-    machine.w32(cfg["block"] + BLOCK_NEXT, cfg["next"])
+    machine.w32(fixture + BLOCK_DATA, cfg["data"])
+    machine.w32(fixture + BLOCK_BITS, cfg["bits"])
+    machine.w32(fixture + BLOCK_USED, cfg["used"])
+    machine.w32(fixture + BLOCK_PREV, cfg["prev"])
+    machine.w32(fixture + BLOCK_NEXT, cfg["next"])
     for block, used in ((cfg["next"], cfg["next_used"]),):
         if block:
             machine.w32(block + BLOCK_DATA, cfg["data"] + 0x400)
@@ -278,9 +281,9 @@ def build(machine, seed, **overrides):
     cfg["word"] = word
     watch = {header + CLASS_HEAD: machine.r32(header + CLASS_HEAD),
              header + CLASS_TAIL: machine.r32(header + CLASS_TAIL),
-             cfg["block"] + BLOCK_USED: cfg["used"],
-             cfg["block"] + BLOCK_PREV: cfg["prev"],
-             cfg["block"] + BLOCK_NEXT: cfg["next"],
+             fixture + BLOCK_USED: cfg["used"],
+             fixture + BLOCK_PREV: cfg["prev"],
+             fixture + BLOCK_NEXT: cfg["next"],
              word: 0}
     if cfg["next"]:
         watch[cfg["next"] + BLOCK_PREV] = 0
