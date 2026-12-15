@@ -33,7 +33,7 @@ import os
 import random
 from pathlib import Path
 
-from unicorn.x86_const import (UC_X86_REG_EAX, UC_X86_REG_EBX, UC_X86_REG_ECX,
+from unicorn.x86_const import (UC_X86_REG_EAX, UC_X86_REG_EBX,
                                UC_X86_REG_EDX, UC_X86_REG_EIP, UC_X86_REG_ESI,
                                UC_X86_REG_ESP)
 
@@ -286,8 +286,8 @@ def verify(machine, world, case, claim=None):
     diffs = []
     stopped = False
     try:
-        answer = machine.call(FUNC, case.value, ecx=case.unit, edx=case.code,
-                              limit=CALL_LIMIT, regs={"ebx": KEEP_EBX, "esi": KEEP_ESI})
+        machine.call(FUNC, case.value, ecx=case.unit, edx=case.code,
+                     limit=CALL_LIMIT, regs={"ebx": KEEP_EBX, "esi": KEEP_ESI})
     except FatalExit:
         stopped = True
     if stopped != want_fatal:
@@ -394,7 +394,7 @@ def main():
         try:
             verify(machine, world, case)
         except (CaseFailure, RuntimeError) as exc:
-            raise SystemExit(f"case {index} failed: {describe(case)}: {exc}")
+            raise SystemExit(f"case {index} failed: {describe(case)}: {exc}") from None
         if args.count <= 16:
             print(f"case {index} ok")
     print(f"ok: {len(cases)} cases for FUN_{FUNC:08x} {NAME}")
