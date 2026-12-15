@@ -25,8 +25,8 @@ The oracle replaces the IsBadCodePtr import, the report and the exit, leaves
 `FUN_00408090` native and puts a stand-in at the callback, which records the
 node and the packet it is handed. Fixed cases cover the empty list, each kind,
 a mixed list, both fatal lines, a null callback with nothing to call and a long
-list; 20 more are random. `--mutation-check` plants defects in the model and
-requires each to be caught.
+list; the 13 fixed cases leave the rest up to `--count` random. `--mutation-check`
+plants defects in the model and requires each to be caught.
 """
 import argparse
 import hashlib
