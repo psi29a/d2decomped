@@ -9,7 +9,7 @@ traced against game.exe 1.14d and modeled by an oracle that runs the real bytes.
 
 ## Evidence
 
-`objdump -d -M intel` over `0x52cc20..0x52cecb` on 2026-12-15, cross-checked with Ghidra's
+`objdump -d -M intel` over `0x52cc20..0x52cec8` on 2026-12-15, cross-checked with Ghidra's
 decompilation of the same range and with a run of the oracle below. The dispatch reads two
 tables: the byte table at `0x52cee0` maps opcode 1 to index 0, 0xfa..0xfc to indices 1..3,
 0xfd back to index 0, and the opcodes left in that range to index 4, which is the epilogue. Both return sites are plain `ret`.
