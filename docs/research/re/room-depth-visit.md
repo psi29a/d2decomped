@@ -33,7 +33,7 @@ stops early, and the callback's answer when it runs (the scan leaves depth + 1
 in EAX on the way). The table at 0x744384 was read on 2026-12-14 and holds
 0x61b2c0, 0x61b2d0, 0x61bb10, 0x61b320, 0x61b530, 0x61b540, 0x61b550 and
 0x61b560 for depths 0 to 7, then 0; drlg.md:1552 names depth 3 as
-`FUN_0061b320`, depth 2 as `FUN_0061bb10` and depth 1 as `FUN_0061b2d0`.
+`FUN_0061b320`, depth 2 as `0x61bb10` and depth 1 as `FUN_0061b2d0`.
 
 ## The oracle
 
