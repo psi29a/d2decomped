@@ -274,7 +274,7 @@ def verify(rig, cfg, machine, claim=None):
     if code != want_code:
         raise CaseFailure(f"the answer {code:#x} want {want_code:#x}")
     for name, slot, got_slot, want in zip(("A", "B", "C", "D", "E"), SLOTS, slots,
-                                          want_slots):
+                                          want_slots, strict=True):
         if got_slot != want:
             raise CaseFailure(f"the global {name} {slot:#x}: {got_slot:#x} "
                               f"want {want:#x}")
@@ -351,7 +351,7 @@ def main():
                   "short_clear_dropped", "teardown_dropped", "fail_answers_one")
         for claim in claims:
             caught = False
-            for index, (name, overrides) in enumerate(FIXED):
+            for index, (_label, overrides) in enumerate(FIXED):
                 cfg = build(machine, args.seed + 900000 + index, rig.ui, **overrides)
                 try:
                     verify(rig, cfg, machine, claim=claim)
