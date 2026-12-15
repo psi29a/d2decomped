@@ -51,6 +51,24 @@ config +0x19) is the only write to the word in the code.
   - a blocking `connect`. On failure the socket (`DAT_00730ae0`) is set to -1.
 
   **The port is fixed at 4000.** No option changes it.
+
+  `FUN_0040e0d0` (the `host_address_string` row of `names.tsv`) takes the host in **ECX**. The sscanf-like
+  `FUN_00684bd5` runs it against `"%d.%d.%d.%d"` at 0x6cdea4; a return of 4 means the host was already a
+  dotted quad and that same pointer comes back (0x40e0ff). Otherwise the name goes to the resolver thunk
+  0x6b0192, whose result carries an address list at +0xc: when the list and its first entry are both
+  present, the entry's word goes to 0x6b013e and the text it returns is copied, NUL included, into the
+  static buffer at 0x75d040, which is the answer. A result with no address falls back (0x40e11f): the
+  error thunk 0x6b0168 must report 0x276d (10093), `FUN_0040d890` — the `WSAStartup(0x101)` wrapper,
+  `NEG EAX; SBB EAX,EAX; ADD EAX,1` — must return non-zero, and the resolver runs a second time; that
+  second result sets a flag which makes the copy follow the teardown thunk 0x6b0138, also taken when the
+  second result has no address. The other ways out return 0. The two thunks 0x6b013e and 0x6b0138 are
+  unnamed here: the delay-import slots at 0x6cc5xx hold 0x800000xx markers, so `game-functions.tsv` lists
+  them as `Ordinal_1260` and `Ordinal_11660`. Callers: `FUN_00434790` (0x434828) and `FUN_0052a680`
+  (0x52a6e8). `tools/emu/host_address_string.py` hooks the scan, the resolver, the error, the startup
+  wrapper, the text call and the teardown, seeds a host with two resolver results and compares the call
+  log, the answer, the registers, the teardown order and the buffer against a model written from the
+  disassembly; each planted defect diverges on one fixed case (29 of them on 2026-12-15).
+  Run: `cd tools/emu && .venv/bin/python host_address_string.py --exe ../../../deps/bin/game.exe --mutation-check`
 - **Connect wait** (`FUN_0052b050`) waits 100 ms for the connect thread. On success it sets `DAT_00882d04` = 1 and starts the receive thread
   (`FUN_0052ab00`, priority 1). It returns 2 for success, 0 for failure and 1 while still pending.
   `FUN_0044bad0` gives up after 10000 ms (0x2711) and calls `FUN_0044e380`, the disconnect.
