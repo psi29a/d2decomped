@@ -5254,6 +5254,15 @@ boss number (`+0x3c`) are written (`005422fa`..`0054231c`), so for this fresh re
 live there. `FUN_00541e20` tests the same condition after the flags are set, so a boss-6 unique's command
 arguments are restored but not saved by this path.
 
+| Function | What |
+|---|---|
+| `FUN_00541e20` | (ESI unit, EBX record, stack game; `ret 4`): the restore half of the park, traced with the save in prose above. |
+| `FUN_00541fe0` | (EAX unit, EDI record, EBX game; plain `ret`): the save half. The class record of `unit+4` comes from the table at `[0x744304]` (`+0xa78` base, `+0xa80` count, `0x1a8` per record), and a class outside it leaves the record pointer at 0, which the next read faults on. Unit flag bit 0x1a sets record `+0x4c` to `[0x7314c0]` and ORs `[0x7314c4]` into `+0x50`; bit 0x11 writes the same word again and ORs `[0x7314c8]`. The class record's monstats byte `+0xd` against `[0x6ce26c]`, `[0x6ce268]`, `[0x6ce270]` (in that order) fetches AI command 10 (`FUN_0058efa0(game, unit, 10, 0)`); its `+0xc` copies into `+0x4c` and `+0x10` into `+0x50` only when `+0xc` is not 0, and the map-AI field (`FUN_0058f000(unit)`, then `FUN_00666120` with EDI+0x24) moves whenever its first dword is not 0. Classes `0x10b` and `0xf3`, or `+0x18 & 0x800` with the word at `+0x3c` equal to 6, fetch command 10 once more and copy both arguments with no zero test. A unit of type 1 reads the class record's word at `+2` as its base id (the class itself when the record is 0); base `0x44` takes `FUN_0058ec50(unit, 3)` and base `0x21f` takes `FUN_0058ec50(unit, 1)` into `+0x4c`. Classes `0x138` and `0x137` take the monster-data byte at `+0xe` (the pointer at `unit+0x14`, 0 without one) into `+0x4c`, the last store of the run. |
+| `FUN_005421a0` | (EAX unit, stack game; `ret 4`): the caller that allocates the `0x5c` record and parks it; see the prose above. |
+
+Verified by `tools/emu/park_record_ai_save.py --mutation-check` (the save half; the class table, the two flag words and the three monstats masks are written with case values).
+
+
 `FUN_00541e20` (`00541e20`..`00541fd3`): **ESI** unit, **EBX** record, stack `game`, `RET 4`, caller
 `FUN_005424f0`. Mirror of the save: the same monstats-mask test creates command 10 with `+0xc`/`+0x10` from the
 record's `+0x4c`/`+0x50` (and `+0x14 = 0`) and hands the record's map-AI list back (`FUN_0058f000`,
