@@ -120,7 +120,13 @@ class Case:
 
 def member_words(case, node, claim=None):
     """The member words of a node, with the offset and count a claim bends."""
-    row = list(case.rows[case.nodes.index(node)])
+    if node == case.decoy_node:
+        raw = bytearray(pattern(DECOY_SIZE))
+        raw[0:4] = (0x5151).to_bytes(4, "little")
+        row = [int.from_bytes(raw[off:off + MEMBER_STRIDE], "little")
+               for off in range(0, MEMBER_COUNT * MEMBER_STRIDE, MEMBER_STRIDE)]
+    else:
+        row = list(case.rows[case.nodes.index(node)])
     if claim == "member_offset_wrong":
         return row[1:] + [SIXTH_WORD]
     if claim == "member_count_four":
