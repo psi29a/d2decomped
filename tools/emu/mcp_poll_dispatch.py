@@ -53,7 +53,20 @@ def wrap32(value):
 class Rig:
     """Scripts the connection word and the table, and hooks the guarded read."""
 
-    def __init__(self, machine, case):
+    def __init__(self, machine):
+        self.machine = machine
+        self.log = []
+        self.payload = b""
+        self.count = 0
+        self.answer = 0
+        self.buffer = 0
+        self.handler_addr = emu.STUB + 16 * (len(machine.slots) + 1)
+        machine.slots[self.handler_addr] = ("mcp_reply_handler", self.on_handler)
+        machine.hook(RECV, self.on_recv, 3)
+
+    def set_case(self, case):
+        """Point the shared stubs at one case without allocating new hook slots."""
+        machine = self.machine
         self.log = []
         self.payload = bytes(case["payload"])
         self.count = case["count"]
@@ -63,14 +76,7 @@ class Rig:
         for slot in range(ID_MAX):
             machine.w32(TABLE + 4 * slot, 0)
         for slot in case["armed"]:
-            machine.w32(TABLE + 4 * slot, self.handler(machine))
-        machine.hook(RECV, self.on_recv, 3)
-
-    def handler(self, machine):
-        """A stub address the table can hold: the real dispatch calls it."""
-        address = emu.STUB + 16 * (len(machine.slots) + 1)
-        machine.slots[address] = ("mcp_reply_handler", self.on_handler)
-        return address
+            machine.w32(TABLE + 4 * slot, self.handler_addr)
 
     def on_recv(self, e):
         connection = wrap32(e.arg(0))
@@ -200,20 +206,20 @@ def run(machine, case, rig):
     return (wrap32(value), list(rig.log))
 
 
-def check_case(machine, case):
+def check_case(machine, case, rig):
     scenario(machine, case)
     want = predict(case)
-    rig = Rig(machine, case)
+    rig.set_case(case)
     diffs = compare(machine, case, want, run(machine, case, rig))
     if diffs:
         raise SystemExit(f"case FAIL: {'; '.join(diffs)}")
 
 
-def mutated_check(machine, name, case):
+def mutated_check(machine, name, case, rig):
     """One bent-expectation run against the real function; None when it matches."""
     scenario(machine, case)
     bent = mutated_predict(name, case)
-    rig = Rig(machine, case)
+    rig.set_case(case)
     got = run(machine, case, rig)
     if got == bent:
         return None
@@ -242,9 +248,10 @@ def main():
     while len(cases) < args.count:
         cases.append(make_case(rng))
 
+    rig = Rig(machine)
     for index, case in enumerate(cases):
         try:
-            check_case(machine, case)
+            check_case(machine, case, rig)
         except SystemExit as stop:
             raise SystemExit(f"case {index}: {stop}") from None
     print(f"ok: {len(cases)} cases for FUN_{FUNC:08x} mcp_poll_dispatch")
@@ -256,7 +263,7 @@ def main():
     for name, reason in MUTATIONS.items():
         caught_at = None
         for index, case in enumerate(FIXED_CASES):
-            problem = mutated_check(machine, name, case)
+            problem = mutated_check(machine, name, case, rig)
             if problem is not None:
                 caught_at = f"fixed case {index} ({reason}): {problem}"
                 break
