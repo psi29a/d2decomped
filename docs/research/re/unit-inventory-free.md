@@ -22,11 +22,12 @@
 00555c55 CALL FUN_0063c1e0              ; the cursor item follows the same rule
 ```
 
-Four hundred and twenty-three bytes, ECX a game, EDX a unit, plain RET. collision.md batch 29
+Four hundred and three bytes (0x555ae0..0x555c72 inclusive), ECX a game, EDX a unit, plain RET. collision.md batch 29
 traced this teardown alongside `FUN_00555770`; the three failure paths (null unit at line
-`0x9d6`, null item at `0x9e9`, refused detach at `0xa07`) each runs the assert triad and then falls
-through into the inventory-head reload, so the function continues with whatever EDX the last
-callee left — which is why the oracle redirects EDX to an empty scratch unit at each triad.
+`0x9d6`, null item at `0x9e9`, refused detach at `0xa07`) each runs the assert triad. `FUN_00681e09`
+does not return, so the real function does not reach the inventory-head reload from these paths. The
+oracle's `EXIT_THUNK` hook returns instead, after it sets EDX to an empty scratch unit, so the run ends
+at the epilogue.
 
 The middle block runs only for type-4 items: the unequip pass, then a grid-type test on the node.
 Grid 3 sends the item through `FUN_0063c110` + `FUN_0063be30`; any other grid asks the active-charm
@@ -46,7 +47,7 @@ cd tools/emu
 
 | Address | Name | Reading | d2d |
 |---|---|---|---|
-| `FUN_00555ae0` | `unit_inventory_free` | ECX a game, EDX a unit. Walks the inventory at `unit+0x60` node by node; type-4 items get the unequip pass plus either the grid-3 body move or the charm build into `FUN_0063bcf0`. Each item is detached through `FUN_0063ad90` and freed via `FUN_00555600` when its type is below 6; the cursor item ends the same way. The triads at lines `0x9d6`, `0x9e9` and `0xa07` fall through into a fresh walk, which an empty EDX target ends. Callers per gaps: three, in `.\UNIT\SUnit.cpp` | no counterpart found in the tree; d2d owns its memory |
+| `FUN_00555ae0` | `unit_inventory_free` | ECX a game, EDX a unit. Walks the inventory at `unit+0x60` node by node; type-4 items get the unequip pass plus either the grid-3 body move or the charm build into `FUN_0063bcf0`. Each item is detached through `FUN_0063ad90` and freed via `FUN_00555600` when its type is below 6; the cursor item ends the same way. In game.exe the triads at lines `0x9d6`, `0x9e9` and `0xa07` end the run (FUN_00681e09 does not return); only the oracle's EXIT_THUNK returns and continues into a fresh walk with an empty EDX target. Callers via `grep -nE '^00555ae0' build/gaps/functions.tsv` (three rows, run 2026-12-15; in `.\UNIT\SUnit.cpp`) | no counterpart found in the tree; d2d owns its memory |
 
 ## What belongs to it
 
