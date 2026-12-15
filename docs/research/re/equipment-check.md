@@ -15,7 +15,7 @@ walks over the eleven body slots, then a tail:
    it (marker word 4 at +0, else zero); `FUN_0063e020` must answer byte 1 from
    data+0x69. Gear-active (`FUN_0062ff70`) and an eligibility word (`FUN_00625820`,
    keep when zero) gate the can-wear fastcall `FUN_004c10e0` (ECX unit, EDX item).
-   A zero answer runs the red path: `FUN_006280d0(item, 0x4000, 0)` then the update
+   A nonzero answer runs the red path: `FUN_006280d0(item, 0x4000, 0)` then the update
    black box `FUN_004c0d20` (EDI = unit, one pushed dword). `FUN_0063dfa0` advances.
 2. **pass A** — flag tests (`FUN_006280a0`) on 0x100/0x203 and 0x4000/0x208; a set
    flag needs the 0x625820 word nonzero to continue. A nonzero can-wear answer skips
@@ -23,10 +23,10 @@ walks over the eleven body slots, then a tail:
    `FUN_004c1290` (ESI owner, EDI item) and marks `[EBP-0xc]`.
 3. **pass B** — flag tests 0x100/0x226 (skip when set) and 0x4000/0x22a (set
    continues; clear needs the word zero). Can-wear nonzero continues: clears flag
-   0x4000 mode 0, keeps `FUN_00623d60`'s byte as a retry flag, skips items whose
+   0x4000 mode 0, stores `FUN_00623d60`'s AL byte for the wield bookkeeping, skips items whose
    `FUN_00627d40` byte is 0xb/0xc, runs the wield pair (`FUN_0063d2b0`, fastcall
    `FUN_0046f280`), then either the update path (word `[item+0x10] == 1` and a zero
-   word: `FUN_004c0d20` with pushed 1) or `FUN_0063d1d0`. A completing slot raises
+   word: `FUN_004c0d20` with pushed 1) and then `FUN_0063d1d0` on every path. A completing slot raises
    the retry flag; while it stays up and the counter (starts at 0x64) is nonzero the
    pass runs again. The loop tail stores `[EBP-0xc] = 1` for any slot reaching the
    body, skipped ones included.
