@@ -43,5 +43,6 @@ at default count and at `--count 1`, both green; seeds 7, 42 and 1337 pass too.
 
 The two transcriptions that took a while to pin down are worth recording: ESI is a
 single cursor (run offsets accumulate inside a row but reset to the stride-advanced
-row origin at each zero pair), and a run consumes b0 + n bytes of stream behind its
-pair, so later rows read past where naive pair-by-pair layouts stop.
+row origin at each zero pair), and a run consumes the two-byte pair followed by n mask bytes
+(`b0` advances the destination and ramp pointers, not the stream), so later rows
+read past where naive pair-by-pair layouts stop.
