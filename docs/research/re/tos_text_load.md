@@ -31,7 +31,7 @@ into lines and lays those lines over two UI text records.
 | 0x433b55..0x433b6e | `MOV ECX,[EBP+-0xc]` / `PUSH 0x0` / `PUSH 0xcb4` / `CALL FUN_0040b3c0` / `MOV ECX,[EBP+-0x10]` / `XOR EDX,EDX` / `CALL FUN_004fba30` | the tail: the text block is freed (line 0xcb4) and the record 0x4e box is finished |
 | 0x433b73..0x433bcb | `MOV ECX,0x4f` / `0x50` / `0x51` / `CALL FUN_0042f430` / three `PUSH 0x0` / `MOV ECX,0x143c` / `CALL FUN_00524a30` / `MOV EDX,EAX` / `MOV ECX,ESI` / `CALL FUN_004fc9b0` / `MOV ECX,0x52` / `0x53` / `POP ESI` / `POP EDI` / `MOV EAX,0x1` / `POP EBX` / `MOV ESP,EBP` / `POP EBP` / `RET` | records 0x4f, 0x50 and 0x51 are registered, a 0x143c-byte block goes to the record 0x51 box, records 0x52 and 0x53 follow, and EAX is 1. The three pops undo the ESI, EDI and EBX saves in that order |
 
-Nine hundred and forty-seven bytes and no stack words. `[EBP-0x2a4]` holds the folder
+Nine hundred and fifty-six bytes and no stack words. `[EBP-0x2a4]` holds the folder
 code, `[EBP-0x94]` the 0x80-byte name, `[EBP-0x224]` the 0x190-byte line buffer (200
 words, so the fill counter stops at 200), `[EBP-0x14]` the byte count ReadFile wrote,
 `[EBP-0xc]` the text block, `[EBP-0x10]` the record 0x4e handle, `[EBP-0x8]` the scan
