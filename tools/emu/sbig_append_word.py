@@ -173,7 +173,7 @@ def run_case(machine, rig, case, mutation=None):
 
     got_buffer = [machine.r32(case["data"] + i * 4) for i in range(BUF_WORDS)]
     if got_buffer != want_buffer:
-        for i, (g, w) in enumerate(zip(got_buffer, want_buffer)):
+        for i, (g, w) in enumerate(zip(got_buffer, want_buffer, strict=True)):
             if g != w:
                 raise CaseFailure(f"buffer word {i} = {g:#x}, want {w:#x}")
 
