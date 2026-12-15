@@ -106,8 +106,10 @@ def pattern(size):
 class Case:
     """One dispatch: a unit, a second unit and a slot."""
 
-    def __init__(self, machine, slot=0, mods=tuple(range(MOD_COUNT)), flag_byte=0x08,
+    def __init__(self, machine, slot=0, mods=None, flag_byte=0x08,
                  unit_type=MONSTER_TYPE, no_data=False, nulls=()):
+        if mods is None:
+            mods = tuple(range(MOD_COUNT))
         self.slot = slot
         self.mods = tuple(list(mods) + [0x10] * MOD_COUNT)[:MOD_COUNT]
         self.alt = tuple((mod + 1) & 0xFF for mod in self.mods)
@@ -241,8 +243,8 @@ def verify(machine, world, case, claim=None):
     world.reset(case)
     want_events, want_answer = simulate(case, claim)
     diffs = []
-    answer = machine.call(FUNC, case.unit, case.unit2, case.slot, limit=CALL_LIMIT,
-                          regs={"ebx": KEEP_EBX, "esi": KEEP_ESI, "edi": KEEP_EDI})
+    machine.call(FUNC, case.unit, case.unit2, case.slot, limit=CALL_LIMIT,
+                 regs={"ebx": KEEP_EBX, "esi": KEEP_ESI, "edi": KEEP_EDI})
     mu = machine.mu
     if world.events != want_events:
         diffs.append(f"the calls were {show(world.events)}, the model wants {show(want_events)}")
@@ -328,7 +330,7 @@ def main():
         try:
             verify(machine, world, case)
         except (CaseFailure, RuntimeError) as exc:
-            raise SystemExit(f"case {index} failed: {describe(case)}: {exc}")
+            raise SystemExit(f"case {index} failed: {describe(case)}: {exc}") from exc
         if args.count <= 16:
             print(f"case {index} ok")
     print(f"ok: {len(cases)} cases for FUN_{FUNC:08x} {NAME}")
