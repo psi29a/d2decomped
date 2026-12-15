@@ -903,8 +903,9 @@ Cited. The client's copy of the seed above, tail-called by `FUN_004cd540` at
 holds as in FUN_0059f940 (null, type 0 or 1; any other type returns), the row
 comes from `FUN_0064a3e0` (a type 3 missile's `+4`, 0 for any other type, so a
 non-missile lands on row 0) against the same tables header, and the same Pierce
-byte is tested (byte +4 & the mask at 0x6ce270, 4). The chance is skill_pierce
-plus item_pierce, and one case differs: an owner that is a player and *not* the
+byte is tested (byte +4 & the mask at 0x6ce270, 4). When both Pierce stats are zero the routine returns at once, before the
+remote-player case, leaving the missile stat at 0 with no draw. The chance is
+skill_pierce plus item_pierce, and one case differs: an owner that is a player and *not* the
 client's own (`FUN_00463dd0`, client_player) takes a flat chance of 100 and a
 seed of 0, so another player's volley is drawn from a fixed state. The rest
 seed {the owner's stat 0x148, 666} and draw `% 100` while the draw is under the
