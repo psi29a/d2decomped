@@ -154,7 +154,7 @@ def event_of(lock, held, mutation):
     entered = held if mutation == "eax_is_index" else (held * 3) & M32
     if mutation == "eax_not_recorded":
         entered = 0
-    return (SLOT, lock, delta, site, entered)
+    return (SLOT, lock, delta, site, entered, held)
 
 
 def model(case, mutation):
@@ -257,7 +257,7 @@ class Rig:
         mu = machine.mu
         esp = mu.reg_read(UC_X86_REG_ESP)
         self.events += ((SLOT, machine.arg(0), esp - ENTRY_ESP, machine.r32(esp),
-                         mu.reg_read(UC_X86_REG_EAX)),)
+                         mu.reg_read(UC_X86_REG_EAX), machine.r32(CELL)),)
         return SENTINEL, 1
 
     def run(self, case):
