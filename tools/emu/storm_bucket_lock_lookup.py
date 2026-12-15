@@ -195,7 +195,7 @@ def model(case, mutation=None):
                       else record))
     if leaves and mutation != "leave_call_missing":
         calls.append(("leave", LOCK_TABLE if mutation == "leave_argument_is_not_the_record"
-                      else record))
+                      else record, bucket))
 
     esp = ESP_AFTER_RET
     if mutation == "enter_takes_no_word":
@@ -388,8 +388,8 @@ class Rig:
         return (0, 1)
 
     def on_leave(self, current):
-        """LeaveCriticalSection: the same record on the stack."""
-        self.calls.append(("leave", current.arg(0)))
+        """LeaveCriticalSection: the record on the stack and the index-out cell."""
+        self.calls.append(("leave", current.arg(0), current.r32(INDEX_CELL)))
         return (0, 1)
 
     def run(self, case):
@@ -401,7 +401,8 @@ class Rig:
         mu.mem_write(CHAIN, chain_bytes(chain_keys(key, length, match_index)))
         mu.mem_write(GUARD, pattern(GUARD_SIZE, seed))
         mu.mem_write(INDEX_CELL, pattern(INDEX_WORDS_SIZE, seed))
-        mu.mem_write(LOCK_TABLE, pattern(RECORD_SIZE, seed))
+        lock_at = LOCK_TABLE + (key & BUCKET_MASK) * RECORD_SIZE
+        mu.mem_write(lock_at, pattern(RECORD_SIZE, seed))
         mu.mem_write(HEAD_TABLE, pattern(HEAD_SIZE, seed))
         machine.w32(HEAD_TABLE + (key & BUCKET_MASK) * 4, CHAIN if length else 0)
         machine.call(FUNC, INDEX_CELL, release_flag, limit=CALL_LIMIT,
@@ -412,7 +413,7 @@ class Rig:
                 "esp": mu.reg_read(UC_X86_REG_ESP),
                 "win": bytes(mu.mem_read(WIN_BASE, WIN_SIZE)),
                 "nodes": bytes(mu.mem_read(CHAIN, length * NODE_SIZE)),
-                "lock": bytes(mu.mem_read(LOCK_TABLE, RECORD_SIZE)),
+                "lock": bytes(mu.mem_read(lock_at, RECORD_SIZE)),
                 "heads": bytes(mu.mem_read(HEAD_TABLE, HEAD_SIZE)),
                 "index_words": bytes(mu.mem_read(INDEX_CELL, INDEX_WORDS_SIZE)),
                 "guard": bytes(mu.mem_read(GUARD, GUARD_SIZE)),
