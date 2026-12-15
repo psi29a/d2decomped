@@ -72,10 +72,11 @@ address, the sibling `DAT_007a6f8c` either 0 or a second marker), scripts `IsBad
 import slot, and gives each marker address a recording stub-slot handler — jumping into the STUB region
 lands in emu's own RET machinery. The observations are the event log: the `IsBadCodePtr` argument, the
 report's line and text, exit's code, and which marker address got jumped into. Four fixed cases walk
-null, bad code, a good pointer and a null release pointer beside a filled sibling; six planted defects
-diverge on one fixed case each.
+null, bad code, a good pointer and a null release pointer beside a filled sibling; the
+`release_callback_invoker.py --exe /path/to/game.exe --mutation-check` run (2026-12-15) prints one
+`caught` line for each of the six planted defects, which diverge on one fixed case each.
 
-Run: `cd tools/emu && .venv/bin/python release_callback_invoker.py --exe ../../../deps/bin/game.exe --mutation-check`
+Run: `cd tools/emu && .venv/bin/python release_callback_invoker.py --exe /path/to/game.exe --mutation-check`
 
 ## Oracle
 
