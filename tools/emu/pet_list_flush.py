@@ -250,7 +250,7 @@ def build(machine, seed, **overrides):
         machine.w32(node + NODE_ID, ident)
         machine.w32(node + NODE_WORD, word)
         nodes.append((node, flags, ident, word))
-    for (earlier, *_), (later, *_) in zip(nodes, nodes[1:]):
+    for (earlier, *_), (later, *_) in zip(nodes, nodes[1:], strict=False):
         machine.w32(earlier + NODE_NEXT, later)
     machine.w32(cfg["listing"] + LIST_HEAD, nodes[0][0] if nodes else 0)
     cfg["nodes"] = nodes
@@ -431,7 +431,7 @@ def main():
                   "free_dropped", "free_tag_dropped", "head_kept")
         for claim in claims:
             caught = False
-            for index, (name, overrides) in enumerate(FIXED):
+            for index, (_label, overrides) in enumerate(FIXED):
                 cfg = build(machine, args.seed + 900000 + index, **overrides)
                 try:
                     verify(rig, cfg, machine, claim=claim)
