@@ -10,8 +10,9 @@ FUN_00447bb0 takes no argument and works on four globals: the user list at
 0x798f34, the count of shown users at 0x798f44, the selected user at 0x798f48 and the
 player at 0x77bbd8.
 
-It sorts first. The list's first record stays at the front, each following record is
-inserted into the sorted part, and the rank of a record comes from its user flags at
+It sorts first. The first record seeds the sorted list and each following record is
+inserted into the sorted part, so a later higher-rank record can move ahead of it; the
+rank of a record comes from its user flags at
 +0x90: 4 for bit 2, else 3 for bit 8, else 2 for bit 1, else 1 for bit 4, else 0. A
 record goes before the first sorted record of a lower rank and lands at the end when
 none is, so equal ranks keep their order; the sorted head goes back to 0x798f34.
@@ -26,7 +27,10 @@ and 12, or 5, 10 and 15 with the expansion). A shown figure adds 0x100 at an odd
 index; one outside the window adds 0x2000 when the player's byte at +0x3c2 differs
 from the record's +0x94, or when the player's character bit 2 or bit 5 disagrees with
 the record's +0xa0 and +0xa8. Bit 0x200 follows the user flags' bit 5 and 0x400 the
-selected record. FUN_00505360 stores the word at the composite.
+selected record. The 0x800 flag comes from the user flags meeting 0x9 (bit 0 or
+bit 3): a shown record with user flag 0x1 and no other flags starts at 0x80f, not
+0xf, and a hidden record with that flag also gets 0x800. FUN_00505360 stores the
+word at the composite.
 
 The oracle builds a list of fake records, sets the four globals, hooks the two setters
 and checks the sorted order, the calls with their arguments, the head written back to
@@ -102,7 +106,7 @@ def rank_claimed(rec, claim):
 
 
 def sort_order(keys, records, claim=None):
-    """Insertion sort by descending rank; the first record keeps the front."""
+    """Insertion sort by descending rank; the first record seeds the sorted list."""
     if not keys:
         return []
     order = [keys[0]]
