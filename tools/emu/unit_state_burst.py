@@ -240,12 +240,14 @@ def fixed_cases(f):
          "flags_c4": 0x8500, "flags_c8": 0x1_0001, "words_any": 1, "getter_a2": 1},
         {"unit": self_unit, "sent_flag": 1, "player": other_unit,                 # bit 11 with a distinct player: value 0; bit 8, bit 10 and bit 15 each fire
          "flags_c4": 0x9_400, "flags_c8": 0x800, "words_any": 0, "getter_a2": 0},
-        {"unit": self_unit, "sent_flag": 1, "player": other_unit,                 # unit equal to the player: no pkt-11
+        {"unit": self_unit, "sent_flag": 1, "player": self_unit,                  # unit equal to the player: no pkt-11
          "flags_c4": 0x1_0000, "flags_c8": 0x900, "words_any": 7, "getter_a2": 3},
         {"unit": other_unit, "sent_flag": 0, "player": self_unit,                 # a second client record and control block value
          "flags_c4": 0, "flags_c8": 1, "words_any": 0xFFFFFFFE, "getter_a2": 0},
         {"unit": None, "sent_flag": 1, "player": other_unit,                      # null unit: the unconditional calls and the tail only
          "flags_c4": 0xF7FF, "flags_c8": 0xFFFF, "words_any": 0xFFFFFFFE, "getter_a2": 3},
+        {"unit": self_unit, "sent_flag": 1, "player": self_unit,                   # already sent: the +0xc8 block stays silent
+         "flags_c4": 0, "flags_c8": 1, "words_any": 0, "getter_a2": 0},
     ]
 
 
@@ -349,7 +351,7 @@ def main():
     difference = compare(rig, args.seed, args.count)
     if difference:
         raise SystemExit(f"FAIL {difference}")
-    print(f"ok: {max(args.count, 3)} calls of FUN_{FUNC:08x}")
+    print(f"ok: {max(args.count, 6)} calls of FUN_{FUNC:08x}")
     if args.mutation_check:
         for mutation in MUTATIONS:
             caught = compare(rig, args.seed, args.count, mutation)
