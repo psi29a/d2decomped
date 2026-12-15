@@ -32,7 +32,7 @@ calls this pass. `chat-ignorelist.md` line 382 lists that chain; `names.tsv` kee
 ## What it does
 
 The table object holds the mask at `+0x24`, the record array at `+0x1c`, and a
-twelve-byte descriptor at `+0x14` (`capacity`, `count`, `array`, `stride`). Each
+sixteen-byte descriptor at `+0x14` (`capacity`, `count`, `array`, `stride`). Each
 record is a list header whose terminator link sits at `+4`; nodes embed their links at
 `+4` with the negative encoding of `h-lists.md`.
 
