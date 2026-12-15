@@ -3596,6 +3596,12 @@ Re-check: disassemble `004667f0`..`0046681f`, `00466820`..`0046686e`, `00466300`
 
 **EAX** unit, **EDI** Objects row, **EBX** click x, stack click y, `RET 4`. The unit's map x and y come from the static path (`+0x2c` then `+0xc` / `+0x10`) for unit types 2, 4 and 5 (`0x463feb`..`0x464000`), otherwise `FUN_006488c0` / `FUN_00648900` on the dynamic path (0 when the path is null). `FUN_00643260` turns the pair into screen coordinates. The row's `+0x1a0` and `+0x1a4` are added as left and top, `+0x1a8` and `+0x1ac` are width and height; returns 1 when `left <= x <= left + width` and `top <= y <= top + height` (inclusive).
 
+`tools/emu/click_inside_sprite_rect.py` hooks `path_get_x`, `path_get_y` and the screen transform, seeds a
+unit, its path and an Objects row, and compares the call log, the answer, the seven registers and the
+words the function leaves with a model written from the disassembly; each planted defect diverges on one
+fixed case (25 of them on 2026-12-15).
+Run: `cd tools/emu && .venv/bin/python click_inside_sprite_rect.py --exe ../../../deps/bin/game.exe --mutation-check`
+
 d2d: no match in `components/` or `apps/`. Not traced: column names of Objects at those four offsets, callers.
 
 Re-check: disassemble `00463fe0`..`00464096`.
