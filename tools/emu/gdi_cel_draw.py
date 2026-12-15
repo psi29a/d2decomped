@@ -19,7 +19,8 @@ four of its five driver arguments.
    `cel_box_screen_overlap`: `offset_x + x` under the buffer width
    `DAT_007c9138`, `width + offset_x + x` not negative, `offset_y + y` not
    negative, `offset_y + y - height` under the buffer height `DAT_007c913c`. A
-   test that fails returns 0, and the offset_y getter never runs.
+   test that fails returns 0; only a horizontal rejection returns before the
+   offset_y getter, a vertical rejection has already read it.
 3. `FUN_006c8250(kind, &frame)` writes the dword at `[kind*4 + 0x74c5a0]` over
    the frame word and answers the blend entry. The frame's old low byte picks
    `[[0x7c9150] + 0xc + (byte >> 3) * 4]`; a byte of 0xff picks none, and kind
@@ -160,7 +161,14 @@ def build(machine, seed, **overrides):
 
 
 def arm(rig, cfg):
-    """Point the rig at the case's scripted answers."""
+    """Point the rig, and the image globals, at the case's configuration."""
+    m = rig.machine
+    m.w32(TABLE, _u32(cfg["table"]))
+    m.w32(BUFFER_W, _u32(cfg["buffer_w"]))
+    m.w32(BUFFER_H, _u32(cfg["buffer_h"]))
+    m.w32(BUFFER, _u32(cfg["buffer"]))
+    m.w32(ORIGIN_X, _u32(cfg["origin_x"]))
+    m.w32(ORIGIN_Y, _u32(cfg["origin_y"]))
     rig.answers = {"read": 1 if cfg["read_ok"] else 0, "width": _u32(cfg["width"]),
                    "height": _u32(cfg["height"]), "offset_x": _u32(cfg["offset_x"]),
                    "offset_y": _u32(cfg["offset_y"]), "blend_word": _u32(cfg["blend_word"]),
@@ -282,7 +290,8 @@ FIXED = (
     ("culled_x", {"offset_x": 40, "x": 760, "buffer_w": 800}),
     ("culled_width", {"width": -80, "offset_x": 12, "x": 0}),
     ("culled_y", {"offset_y": -30, "y": 0}),
-    ("culled_height", {"offset_y": 0, "y": 600, "height": 8, "buffer_h": 600}),
+    ("culled_height", {"read_ok": True, "offset_x": 0, "x": 10, "width": 64,
+                       "offset_y": 0, "y": 608, "height": 8, "buffer_h": 600}),
     ("draw_plain", {"offset_x": 0, "offset_y": 0, "x": 10, "y": 10, "width": 64,
                     "height": 44, "frame": 8, "kind": 3}),
     ("draw_frame_end", {"frame": 0xFF}),
@@ -344,7 +353,20 @@ def main():
             caught = False
             probe = 0
             while not caught and probe < 60:      # fixed cases first, then random probes
-                cfg = dict(fixed[probe][1]) if probe < len(fixed) else build(machine, seed + 7000 + probe)
+                if probe < len(FIXED):
+                    cfg = build(machine, 688_451 + probe * 73, **FIXED[probe][1])
+                else:
+                    cfg = build(machine, seed + 7000 + probe)
+                arm(rig, cfg)
+                try:
+                    verify(machine, rig, cfg)
+                except CaseFailure:
+                    probe += 1
+                    continue
+                if probe < len(FIXED):
+                    cfg = build(machine, 688_451 + probe * 73, **FIXED[probe][1])
+                else:
+                    cfg = build(machine, seed + 7000 + probe)
                 arm(rig, cfg)
                 try:
                     verify(machine, rig, cfg, claim=claim)
