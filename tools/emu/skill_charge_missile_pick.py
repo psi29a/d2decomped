@@ -149,7 +149,7 @@ class Row:
         word(machine, address + AURASTAT_ALT, self.alt_stat)
         word(machine, address + AURASTATE_ALT, self.alt_state)
         for offset, value in zip((CLTMISSILE, CLTMISSILE_A, CLTMISSILE_A + 2, CLTMISSILE_A + 4),
-                                 self.missiles):
+                                 self.missiles, strict=True):
             word(machine, address + offset, value)
 
 
@@ -276,7 +276,7 @@ def verify(machine, world, case, claim=None):
     world.reset(case)
     want_events, want_answer = simulate(case, claim)
     diffs = []
-    answer = machine.call(FUNC, ecx=case.unit, edx=case.index & SIGN_MASK, limit=CALL_LIMIT)
+    machine.call(FUNC, ecx=case.unit, edx=case.index & SIGN_MASK, limit=CALL_LIMIT)
     mu = machine.mu
     if world.events != want_events:
         diffs.append(f"the calls were {show(world.events)}, the model wants {show(want_events)}")
@@ -375,7 +375,7 @@ def main():
         try:
             verify(machine, world, case)
         except (CaseFailure, RuntimeError) as exc:
-            raise SystemExit(f"case {index} failed: {describe(case)}: {exc}")
+            raise SystemExit(f"case {index} failed: {describe(case)}: {exc}") from None
         if args.count <= 16:
             print(f"case {index} ok")
     print(f"ok: {len(cases)} cases for FUN_{FUNC:08x} {NAME}")
