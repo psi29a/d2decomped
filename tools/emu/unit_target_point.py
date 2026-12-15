@@ -205,7 +205,7 @@ def compare(rig, seed, count, mutation=None):
             problems.append(f"returned {ret} instead of 1")
         if len(events) != len(want_events):
             problems.append(f"made {len(events)} callee calls, expected {len(want_events)}")
-        for index, (got, want) in enumerate(zip(events, want_events)):
+        for index, (got, want) in enumerate(zip(events, want_events, strict=False)):
             if got != want:
                 problems.append(f"call {index}: game.exe made {got}, model expected {want}")
         if stored != want_xy:
@@ -239,7 +239,7 @@ def main():
     difference = compare(rig, args.seed, args.count)
     if difference:
         raise SystemExit(f"FAIL {difference}")
-    print(f"ok: {args.count} calls of FUN_{FUNC:08x}")
+    print(f"ok: {max(args.count, len(FIXED_CASES)) + 20} calls of FUN_{FUNC:08x}")
     if args.mutation_check:
         for mutation in MUTATIONS:
             caught = compare(rig, args.seed, args.count, mutation)
