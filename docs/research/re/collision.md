@@ -3742,6 +3742,11 @@ These four lie in `UNIT\Player.cpp`'s address range, client side.
   (ECX the client unit; critters.md "Thinking"), an object (type 2)
   `FUN_004bdee0`. The callback runs on the **client** twin, not on the
   list's unit. Caller: `FUN_00465aa0`, which passes the list.
+  `tools/emu/unit_table_dispatch.py` hooks the three callees and the internal-error
+  trio, seeds a head array and the client chains, and compares the call log, the
+  halt and the registers with a model written from the disassembly; each planted
+  defect diverges on one fixed case (24 of them on 2026-12-15).
+  Run: `cd tools/emu && .venv/bin/python unit_table_dispatch.py --exe ../../../deps/bin/game.exe --mutation-check`
 
 d2d: no client/server twin tables exist in d2d (one shared world), so none
 of these are ported by name; `git grep` for allied-count or

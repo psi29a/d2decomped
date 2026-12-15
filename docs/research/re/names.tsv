@@ -564,6 +564,7 @@ address	name	evidence
 004639b0	unit_find_table_b	ECX id, EDX type: FUN_00463940 on table B (0x7a5270) + type * 0x200 with bucket id & 0x7f (table B); verified by unit_client.py
 00463c70	unit_tables_clear	zeroes the 0x300 dwords of both unit hash tables (table A 0x7a5e70, table B 0x7a5270); verified by unit_client.py
 00463c90	unit_table_each	stack table (0x80 chain heads), EBX callback: calls it with ECX = each node, reading the next link first; verified by unit_client.py
+00463cc0	unit_table_dispatch	Stack: 128 chain heads (the caller passes the client table lists 007a5470 / 007a5670 / 007a5870), RET 4: per node FUN_00480810, then the client table 007a5270 bucket (type<<7)+(id&0x7f) lookup by id; a type mismatch is fatal 0x5a, a monster goes to FUN_0046d780 and an object to FUN_004bdee0 (collision.md). Caller FUN_00465aa0
 00463dd0	client_player	no args: returns [0x7a6a70], the client's own player (collision.md "The client's command switch"; skills.md:1793)
 00463de0	client_player_b	no args: same body as FUN_00463dd0, returns [0x7a6a70] (skills.md:1806)
 00463e20	unit_gfx_set_34	ECX unit (null fatal line 0x563), EDX flags: tail jump to FUN_0046f1c0 with ECX = unit +0x54 (gfx_set_34); verified by unit_client.py
