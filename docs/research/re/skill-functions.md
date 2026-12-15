@@ -52,9 +52,16 @@ ItemCltEffect values are 10 and 96, and the only clteventfunc in States.txt is c
 - **`FUN_004f21b0`** (cited, missiles.md; ECX unit, EDX skill) picks the
   client missile. With no row it returns −1. For a charge-up (flags `+4` bit 2, the
   byte at `0x6ce270`) with a valid aurastate (`+0x80`) and aurastat1
-  (`+0x54`), and that state on the unit (`FUN_006256b0`), it returns
-  cltmissilea/b/c by the state's charge count (`FUN_00625d00`, held to
-  1..3). Otherwise it returns cltmissilea.
+  (`+0x54`, below the stat count at `[tables+0xbd4]`), and that state on the
+  unit (`FUN_006256b0`), it returns cltmissilea/b/c by the state's charge count
+  (`FUN_00625d00`, held to 1..3). Otherwise it returns cltmissilea. The row base
+  is `[tables+0xb98]` with the row count at `[tables+0xba0]`, the aurastate is
+  held below `[tables+0xc4]`, the state count.
+  `tools/emu/skill_charge_missile_pick.py` hooks the two callees, seeds the data
+  table at `0x744304` and the Skills rows, and compares the call log and the
+  answer with a model written from the disassembly; each planted defect diverges
+  on one fixed case (27 of them on 2026-12-15).
+  Run: `cd tools/emu && .venv/bin/python skill_charge_missile_pick.py --exe ../../../deps/bin/game.exe --mutation-check`
 - **"State 12".** Several entries test or set state 12 (`inferno` in
   States.txt) with `FUN_00639df0` / `d2d_unit_set_state_checked`.
 
