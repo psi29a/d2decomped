@@ -162,7 +162,7 @@ life, its items' max life left out, and one above that loses the rest
 
 `FUN_005726c0` takes its owner in ECX and asks it for the hireling
 (`FUN_00574ec0`, index 7, flag 0); with none it returns without sending
-(0x5726e8..0x5726f4). With one it reads fourteen stats of the hireling at
+(0x5726ce..0x572831). With one it reads fourteen stats of the hireling at
 layer 0 — `FUN_00625480` for 0xc, 0x6, 0xd and 0x1e, `FUN_006253b0` for
 0x0, 0x2, 0x7, 0x1f, 0x27, 0x29, 0x2b and 0x2d — adding 0x17 into 0x15 and
 0x18 into 0x16, in that order. Each total goes out as a unit stat set
