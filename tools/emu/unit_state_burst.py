@@ -190,8 +190,9 @@ class Rig:
         self.events.clear()
         unit = case["unit"]                       # a fixture pointer from compare, or None
         if unit is not None:
-            m.w32(unit + C4_OFF, case["flags_c4"])
-            m.w32(unit + C8_OFF, case["flags_c8"])
+            unit_view = m.view("unit", unit)
+            unit_view.flags = case["flags_c4"]
+            unit_view.flags_ex = case["flags_c8"]
         self.player = case["player"]              # what 0x537860 answers this run
         self.words_any = case["words_any"]
         self.getter_a2 = case["getter_a2"]
@@ -248,6 +249,8 @@ def fixed_cases(f):
          "flags_c4": 0xF7FF, "flags_c8": 0xFFFF, "words_any": 0xFFFFFFFE, "getter_a2": 3},
         {"unit": self_unit, "sent_flag": 1, "player": self_unit,                   # already sent: the +0xc8 block stays silent
          "flags_c4": 0, "flags_c8": 1, "words_any": 0, "getter_a2": 0},
+        {"unit": self_unit, "sent_flag": 0, "player": other_unit,                  # +0xc4 bit 0 sends mode while +0xc8 bit 0 is clear
+         "flags_c4": 1, "flags_c8": 0, "words_any": 0, "getter_a2": 0},
     ]
 
 
@@ -291,7 +294,7 @@ def model(case, mutation=None):
 
     words_answer = _u32(case["words_any"])
     if mutation == "stats_gate_inverted":
-        words_answer ^= 1
+        words_answer = int(not words_answer)
     events.append(("words_any", ux))
     if words_answer:
         events.append(("stats_both", ux, client, 0))
