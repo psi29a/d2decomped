@@ -240,6 +240,31 @@ Else:
   +0x40 bit 3 for a positive count or bit 4 for a negative one, runs its
   +0x34 callback with a fresh record. Returns 0.
 
+## The frame (`FUN_004f98e0`)
+
+The frame the front end draws, with no argument and a plain `RET`
+(0x4f98e0..0x4f9a72, `tools/emu/d2win_frame_draw.py`). It calls
+`renderer_activate`'s wrapper `FUN_004f6070` and stops when `DAT_007c9340`
+comes back set (0x4f98ed); otherwise it runs the +0x20 callback of each
+control in the list at `DAT_007d55bc`, and stops there too when the window
+procedure `DAT_007d55d8` is set (0x4f9919, the one `set_7d55d8` stores is
+`FUN_00451b30`, frontier-ring.md). On it, `renderer_buffer_size`
+`FUN_004f59b0` writes its two words, `renderer_begin_frame` `FUN_004f60f0`
+runs with four zero words and a 0 answer leaves through the list free
+`FUN_004f9290`, and `renderer_clear` `FUN_004f63b0` follows with 0.
+
+With the cel handle `DAT_007d55b0` clear nothing is drawn; with one, a
+0x48-byte descriptor is zeroed, takes the handle at +0x34 and 0 at +0x40,
+and `FUN_004f6480` draws it twelve times with `-1`, `5` and `0` while the
+descriptor's +0 counts from 1 (0x4f998e, 0x4f99c8): four columns of 0x100
+in the rows 0x100 and 0x200, then the same four columns at the buffer
+height less 1. The controls' +0x1c callback then runs twice, the ones
+whose +8 has bit 3 (`DAT_006ce274`, the constant 8) clear before
+`FUN_004f9870` and the ones with it after; `DAT_007d55e8` set adds
+`renderer_rect_alpha` `FUN_004f6340` over the whole buffer with the alpha
+0x7f (0x4f9a2b). The cursor draw, `renderer_present` `FUN_004f6190` and
+the list free close the frame, and its answer is the list free's.
+
 ## The cursor draw (`FUN_004f97e0`)
 
 Called from the per-frame draw `FUN_004f98e0` after the controls' draws
