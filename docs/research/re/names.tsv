@@ -1192,6 +1192,7 @@ address	name	evidence
 004ca8a0	unit_sound_list_add	ECX unit (null fatal line 0xc2c), EDX item: tail jump to FUN_00516950 with ECX = unit + 0x78; verified by unit_client.py
 004ca8d0	unit_sound_list_call	ECX unit (null fatal line 0xc2c), EDX item: tail jump to FUN_00516980 with ECX = unit + 0x78; verified by unit_client.py
 004cabc0	neutral_time_set	The unit in EAX, one stack word, RET 0x4: a null unit is fatal on message id 0xcdc (site 0x4cabd1), otherwise the word goes to unit +0x80 (neutral_time, structs.tsv:345); the getter of that word is FUN_004cab90 (collision.md:2518). Callers FUN_004cb460 and FUN_004cc380. Verified neutral_time_set.py
+004cb220	unit_neutral_sound_fade	Two stack words, the unit and a mode (ret 8): walks the +0x78 active-sound node list and, for each node whose sound group matches the unit's sound set word at +0x68, stops it (mode 0, or a voiced sound) or fades it with FUN_004b9ef0(handle, 0, 0, 6). Verified unit_neutral_sound_fade.py (unit-sounds.md:503)
 004cb950	boss_unique_ambient_sound	(unit in EAX, plain RET): only when FUN_004ca320 answers 1 and the row getter FUN_004ca410 is non-null, a tick read minus [0x7c88bc] >= 4 unsigned queues FUN_004b9a00(row+0x78, unit, FUN_004e40a0 category + 6), then FUN_004cab60(unit, tick) and the stamp over [0x7c88bc]. Sole caller FUN_004cbde0 case 0x11; collision.md batch 8. tools/emu/boss_unique_ambient_sound.py
 004ccf20	lightmap_quality_set	ECX: stores the dword at 0x72a348; verified by unit_client.py
 004ccf30	lightmap_quality_get	the dword at 0x72a348; verified by unit_client.py
