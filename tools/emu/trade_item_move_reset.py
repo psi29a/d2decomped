@@ -487,7 +487,7 @@ def verify(rig, cfg, machine, claim=None):
     events, fields = model(cfg, claim)
     got = rig.run(cfg)
     if got["events"] != tuple(events):
-        at = next((i for i, (a, b) in enumerate(zip(got["events"], events)) if a != b),
+        at = next((i for i, (a, b) in enumerate(zip(got["events"], events, strict=False)) if a != b),
                   min(len(got["events"]), len(events)))
         raise CaseFailure(f"event {at} got {list(got['events'])[at] if at < len(got['events']) else None} "
                           f"want {list(events)[at] if at < len(events) else None}")
@@ -589,7 +589,7 @@ def main():
                   "final_call_argument_wrong")
         for claim in claims:
             caught = False
-            for index, (name, overrides) in enumerate(FIXED):
+            for index, (_label, overrides) in enumerate(FIXED):
                 cfg = build(machine, args.seed + 900000 + index, **overrides)
                 try:
                     verify(rig, cfg, machine, claim=claim)
