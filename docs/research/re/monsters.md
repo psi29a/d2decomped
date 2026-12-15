@@ -286,6 +286,39 @@ seed: parity bit picks the axis, `rand(c)` the offset, two sign bits), the
 first spot inside the room whose collision (FUN_0064d9b0, MonStats2
 spawnCol → mask 0x3c01 / 0x1c0 / 0x3f11 / 0) is clear.
 
+## Placing a pack at a unit — FUN_005b2f70
+
+`FUN_005b2f70(game, record, unit, class, count, radius, request)` (`ret 0x14`)
+fills the 40-byte block `FUN_005b2a00` reads, calls it and hands its answer
+back. The block, in the order `FUN_005b2a00` consumes it:
+
+| block | value |
+|---|---|
+| +0x00 | the game |
+| +0x04 | `unit_roomtype(unit)`, the room to place in |
+| +0x08 | the record (a null record picks a spot inside that room) |
+| +0x0c | the MonStats class |
+| +0x10 | the count |
+| +0x14 | 0 |
+| +0x18 / +0x1c | the spot x / y |
+| +0x20 | the radius |
+| +0x24 | the low word of the request word |
+
+The spot is the one a unit already stands on. A type at `[unit]` of 2, 4 or 5
+reads the static path: x at `path+0xc`, y at `path+0x10`, the path pointer
+taken as it comes. The other types call `path_get_x` / `path_get_y` on
+`unit+0x2c`, and a null path gives 0 for both without a call.
+
+The four callers push the same five words with the unit last and a count of 1.
+`FUN_0054e1e0` (the champion company, place-unit-then-company.md) passes
+radius 4 and its caller tests the answer for 0 before the champion mods
+(FUN_005a48c0); `FUN_005a0c00` (a unique's minions) passes radius 0x40 with
+the request word 0x40, and takes `FUN_005b23c0` on the same four words when
+its record is null; `FUN_0054df80` and `FUN_0054e090` pass radius 3 with a
+request word of 0.
+
+Modelled by tools/emu/place_monster_at_unit.py.
+
 ## Champions and uniques
 
 - **The roll** (FUN_005be020, room seed) per spawn hit: while the level has

@@ -2441,6 +2441,7 @@ address	name	evidence
 005b1a20	targets_free	Fastcall (game, unit): for a player or monster whose +0xd0 isn't 0xb, frees the target list at game +0x10f8 + (its +0xd0) * 4 (line 0xe8), setting each listed unit's +0xd0 to 0xb. Callers the unit removal ... (game-frontier.md)
 005b1b70	ten_slot_targets_free	Fastcall (arg with target-list heads at +0x10f8): walks ten consecutive slot dwords from +0x10f8 and for each non-null slot calls targets_free(arg, node first dword), which itself requires the node word to be nonzero; reads one more dword at +0x1120 and discards it; returns nothing stored, caller cleanup; no xref (ten-slot-targets-free.md); tools/emu/ten_slot_targets_free.py
 005b1bc0	bucketed_entry_node_find	Fastcall (ECX entry with +0 in {0,1} and +0xd0 a bucket index, EDX structure with list heads at +0x10f8): first node of that bucket's forward list (next +8) whose dword +0 equals ECX, else 0. Caller FUN_005b1c00 ORs/ANDs bits into the node's +4. No other caller found (measured 2026-12-05)
+005b2f70	place_monster_at_unit	Five stack words (unit, class, count, radius, request word) into the 40-byte block FUN_005b2a00 reads; spot from the static path for types 2/4/5, else path_get_x/y (monsters.md "Placing a pack at a unit")
 005b30e0	quest_callback_pack	pack registers and seven stack arguments into callback record for FUN_005b2a00
 005b3750	act4_opening_alert	NPC 0x16f and word 0x18 bit 0 gate the low-byte result
 005b43f0	izual_search_gate	quest 0x16 data gate and player iteration
