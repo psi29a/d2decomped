@@ -2,7 +2,7 @@
 
 The sound tick's end-of-sweep over the 16 sample slots. `d2d_sound_start_sound_ticks_due`
 ends in it with an unconditional call at `0x482c55`, and it is the second of the two
-sweeps over the same array described in `sample-slot-lowest.md`.
+sweeps over the same array described in `unnamed-frontier.md:184`.
 
 ## Shape
 
@@ -42,18 +42,19 @@ ended with state 2 and a counter of 0, and streaming slots also stop their buffe
 run natively, then compares the call sequence, the 16 slot words left behind and the
 record fields `+0x2c`, `+0x30` and `+0x41` against a model, with EIP, ESP and EBX, EBP,
 ESI and EDI kept. The rig writes the slot region before each case and restores it at
-the end. Twelve fixed cases cover the empty world, each skip leg, the release with and
+the end. The fixed cases cover the empty world, each skip leg, the release with and
 without a buffer, the last slot, a busy world, a streaming answer of 2 and a zero count;
-20 more are random. `--mutation-check` plants 15 defects in the model — the loop bound,
-the null-record test, three row-flag readings, the key and streaming tests, the release
-dropped, three record field writes, the slot clear, the samples-left offset, the helper
-order and the release base — and requires each to be caught.
+the rest up to `--count` are random. `--mutation-check` plants defects in the model — the
+loop bound, the null-record test, three row-flag readings, the key and streaming tests, the
+release dropped, three record field writes, the slot clear, the samples-left offset, the
+helper order and the release base — and prints one `caught` line per mutant; the run
+(`.venv/bin/python -u sample_slot_sweep.py --exe /path/to/game.exe --mutation-check`,
+2026-12-15) reports `ok: 32 cases for FUN_004df890 sample_slot_sweep`, then the caught
+lines and `mutants ok`.
 
 ```
 cd tools/emu
 (ulimit -v 8000000; timeout 600 .venv/bin/python -u sample_slot_sweep.py \
-    --exe ../../../deps/bin/game.exe --mutation-check)
+    --exe /path/to/game.exe --mutation-check)
 ```
 
-Reports `ok: 32 cases for FUN_004df890 sample_slot_sweep`, then 15 `caught` lines and
-`mutants ok`.
