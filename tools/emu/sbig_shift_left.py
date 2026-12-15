@@ -15,7 +15,7 @@ walks the output word range and for each position combines digit i shifted left
 by s with digit i-1 shifted right by 32 - s into the accumulator, writing one
 word per step into EDI's ring at its base [EDI+0x10]. Positions past either
 end read as zero. Growing the destination is internal: a word past [EDI+4]
-rounds up through sbig_grow_step (0x4210a0) / sbig_resize (0x4216e0), copies
+rounds up through sbig_grow_step (0x4210a0) / sbig_resize (0x4216e0), zero-fills
 with FUN_0041d300, then the number is re-normalised by FUN_00422140.
 
 ## The oracle
