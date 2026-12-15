@@ -91,12 +91,10 @@ def step_choice(num, wanted):
     if step:
         return step
     if wanted < 0x40:
-        step = wanted
-        rest = (wanted - 1) & wanted
-        while rest:
-            rest = (rest - 1) & rest
-            step = rest
-        return 1 if step < 1 else step
+        step = 1
+        while (step << 1) <= wanted:
+            step <<= 1
+        return step
     num.step = 0x40
     return 0x40
 
@@ -494,6 +492,9 @@ def main():
         raise SystemExit(f"FAIL {difference}")
     print(f"ok: {args.count} cases of the SBig power core FUN_{FUNC:08x}")
     if args.mutation_check:
+        baseline = sweep(rig, args.seed + 9000, MUTANT_CASES)
+        if baseline:
+            raise SystemExit(f"FAIL mutation baseline {baseline}")
         for claim in CLAIMS:
             caught = sweep(rig, args.seed + 9000, MUTANT_CASES, claim)
             if not caught:
