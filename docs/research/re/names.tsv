@@ -1350,6 +1350,7 @@ address	name	evidence
 004f5a30	renderer_ready	A renderer (DAT_007c8cc0) and not DAT_007c8cb4. Callers FUN_00468770 and two more (unnamed-frontier.md)
 004f5a50	renderer_set_windowed	windowed = !arg, then slot +0x2c, which every driver answers 0 (video-drivers.md)
 004f5aa0	renderer_change_resolution	resizes a small window, then slot +0x24 (video-drivers.md)
+004f5bc0	frontend_screen_fit	Stack argument is a resolution index, stored in DAT_007c8cb8 (the layout word FUN_004f5160 reads); the fit runs only when DAT_007c8cb4 equals 1 and the client area stays within 800x600: GetClientRect -> SystemParametersInfoA(SPI_GETWORKAREA) -> renderer_resolution_size + AdjustWindowRectEx(0xcb0000) margins -> SetWindowPos with x/y clamped at 0 and flag 0x14; a zero DAT_007c8cc0 runs the assert triad first (line 0x232); tail re-runs renderer_resolution_size into DAT_007c9168/c and GetWindowRects the handle into DAT_007c9160, height delta into DAT_007c9270. Callers d2d_frontend_screen_run (x2, both pass 1) and FUN_004f9cc0 (variable), XrefsTo measured 2026-12-15 (frontend-screen-fit.md). Verified tools/emu/frontend_screen_fit.py
 004f5d50	renderer_flush_caches	slot +0xd4: the 3D drivers' floor, subtile and texture caches (video-drivers.md)
 004f5d60	renderer_cutscene_mode	slot +0x34; GDI answers 0, so -w plays no startup videos (video-drivers.md)
 004f5d90	renderer_cutscene_setup	slot +0x38 (video.md's playback call; GDI ret 4) (video-drivers.md)
