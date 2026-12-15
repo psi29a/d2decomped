@@ -12,14 +12,15 @@ Run: cd tools/emu && .venv/bin/python interlocked_compare_exchange_forward.py --
     55 8b ec 8b 45 10 8b 4d 0c 8b 55 08 50 51 52 ff 15 a0 c3 6c 00 5d c3 cc ...
 
 so the body is `PUSH EBP`, `MOV EBP,ESP`, the three stack words loaded into
-`EDX` (`[EBP+8]`), `ECX` (`[EBP+0xc]`) and `EAX` (`[EBP+0x10]`), those three
-pushed in that order, `CALL dword ptr [0x006cc3a0]`, `POP EBP` and `RET`, then
+`EDX` (`[EBP+8]`, the destination), `ECX` (`[EBP+0xc]`, the exchange value)
+and `EAX` (`[EBP+0x10]`, the comparand), pushed `EAX`, `ECX`, `EDX` in that
+order, `CALL dword ptr [0x006cc3a0]`, `POP EBP` and `RET`, then
 nine `cc` bytes of padding up to 0x51bea0. The import table names 0x6cc3a0 as
 the KERNEL32 `InterlockedCompareExchange` slot, a stdcall function of three
-stack words: the pushes hand it the first stack word as the destination
-pointer, the second as the comparand and the third as the exchange value, and
-the bare `RET` leaves `ESP` 4 bytes above the entry `ESP`, so the callee takes
-the three words back.
+stack words (Destination, Exchange, Comparand): the import receives `EDX` as
+the destination pointer, `ECX` as the exchange value and `EAX` as the
+comparand, and the bare `RET` leaves `ESP` 4 bytes above the entry `ESP`, so
+the callee takes the three words back.
 
 `XrefsTo 0x51be80` on 2026-12-10 lists no reference, so this thunk is reached
 through a pointer or not at all.
@@ -101,8 +102,8 @@ def incoming_of(index):
 
 
 def arguments_of(index):
-    """The three stack words: the destination pointer, the comparand and the
-    exchange value, each distinct so a swap shows."""
+    """The three stack words: the destination pointer, the exchange value and
+    the comparand, each distinct so a swap shows."""
     low = index & 0xFFFF
     return (DEST, 0x3C000000 + low, 0x4D000000 + low)
 
