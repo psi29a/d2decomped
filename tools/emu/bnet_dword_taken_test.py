@@ -395,8 +395,11 @@ def main():
     parser.add_argument("--count", type=int, default=300)
     parser.add_argument("--mutation-check", action="store_true")
     options = parser.parse_args()
-    exe = options.exe or Path(os.environ.get("D2D_GAME_EXE", ""))
-    if not exe or not Path(exe).is_file():
+    exe = options.exe
+    if exe is None:
+        env = os.environ.get("D2_GAME_EXE") or os.environ.get("D2D_GAME_EXE")
+        exe = Path(env) if env else Path(emu.data_path()) / "bin" / "game.exe"
+    if not exe.is_file():
         raise SystemExit("pass --exe /path/to/game.exe (1.14d)")
     digest = hashlib.sha256(Path(exe).read_bytes()).hexdigest()
     if digest != SHA256:
