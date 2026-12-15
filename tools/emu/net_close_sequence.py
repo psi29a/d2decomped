@@ -285,7 +285,7 @@ def verify(machine, world, case, claim=None):
     world.reset(case)
     want_events, want_words, want_answer = simulate(case, claim)
     diffs = []
-    answer = machine.call(FUNC, limit=CALL_LIMIT)
+    machine.call(FUNC, limit=CALL_LIMIT)
     mu = machine.mu
     if world.events != want_events:
         diffs.append(f"the calls were {show(world.events)}, the model wants {show(want_events)}")
@@ -366,7 +366,7 @@ def main():
         try:
             verify(machine, world, case)
         except (CaseFailure, RuntimeError) as exc:
-            raise SystemExit(f"case {index} failed: {describe(case)}: {exc}")
+            raise SystemExit(f"case {index} failed: {describe(case)}: {exc}") from exc
         if args.count <= 16:
             print(f"case {index} ok")
     print(f"ok: {len(cases)} cases for FUN_{FUNC:08x} {NAME}")
