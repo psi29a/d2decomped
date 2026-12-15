@@ -188,7 +188,7 @@ no oracle ran: all of it is **cited**, none proven. d2d ports none of it
     the line is the word `PUSH ESI` at `0x4089bc` leaves beside the six
     arguments, which the `ADD ESP,0x1c` at `0x4089ea` removes with them.
   - `FUN_00408660` (Storm's error callback, `ret 0x10`) takes the box in ECX,
-    the reason in EDX and four words with the line in the second.
+    the reason in EDX and four words with the line in the third (`arg(2)`).
   - Checked directly by `tools/emu/error_class_report.py --mutation-check`
     (14 mutants caught, 2026-12-15).
 - d2d: not ported.
