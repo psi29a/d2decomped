@@ -335,6 +335,8 @@ class Rig:
         HeapAlloc words are gone and the four incoming words are still there."""
         self.calls.append(("post", tuple(current.arg(index)
                                          for index in range(4))))
+        self.post_head = struct.unpack("<I", bytes(current.read(HEAD, 4)))[0]
+        self.post_record = bytes(current.read(self.block_at, RECORD_SIZE))
         return 0x88880000
 
     def run(self, case):
@@ -344,6 +346,8 @@ class Rig:
         (first, second, third, head, seed) = case
         incoming = incoming_of(seed)
         self.calls = []
+        self.post_head = None
+        self.post_record = None
         self.block_at = record_at_of(seed)
         mu.mem_write(self.block_at, pattern(RECORD_SIZE, seed))
         mu.mem_write(GUARD, pattern(RECORD_SIZE, seed))
@@ -353,6 +357,8 @@ class Rig:
         machine.call(FUNC, first, second, third, limit=CALL_LIMIT,
                      regs=dict((name, incoming[name]) for name in REGISTERS))
         found = {"calls": tuple(self.calls),
+                 "post_head": self.post_head,
+                 "post_record": self.post_record,
                  "record": bytes(mu.mem_read(self.block_at, RECORD_SIZE)),
                  "head": struct.unpack("<I", bytes(mu.mem_read(HEAD, 4)))[0],
                  "esp": mu.reg_read(UC_X86_REG_ESP),
@@ -381,6 +387,11 @@ def check(exe, seed, count, mutation=None):
                 return (f"case {number} FUN_{FUNC:08x} first=0x{case[0]:08x} "
                         f"second=0x{case[1]:08x} head=0x{case[3]:08x} "
                         f"{key}: {describe(key, got[key], want[key])}")
+        if got["post_head"] != want["head"] or got["post_record"] != want["record"]:
+            return (f"case {number} FUN_{FUNC:08x} first=0x{case[0]:08x} "
+                    f"the node is not published at the post call: head "
+                    f"0x{got['post_head']:#x} (want 0x{want['head']:#x}), record "
+                    f"{got['post_record'][:12].hex()} (want {want['record'][:12].hex()})")
         eip = rig.machine.mu.reg_read(UC_X86_REG_EIP)
         if eip != emu.RET_MAGIC:
             return (f"case {number} FUN_{FUNC:08x} did not return: "
