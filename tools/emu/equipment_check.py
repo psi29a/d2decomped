@@ -25,8 +25,8 @@ walk when an inventory record exists, then a tail:
 - node walk: `FUN_0063b2c0` takes the first cursor, `FUN_0063dfd0` validates it
   (marker word 4 at +0, else zero), `FUN_0063e020` must answer byte 1 from data+0x69,
   then gear-active (0x62ff70) and an eligibility word (0x625820) gate the can-wear
-  check (fastcall `FUN_004c10e0`, unit ECX, item EDX). A zero can-wear answer runs
-  the red path: `FUN_006280d0(item, 0x4000, 0)` then the update black box
+  check (fastcall `FUN_004c10e0`, unit ECX, item EDX). A nonzero can-wear answer
+  runs the red path: `FUN_006280d0(item, 0x4000, 0)` then the update black box
   `FUN_004c0d20` (EDI=unit, one pushed dword). The cursor advances with
   `FUN_0063dfa0`.
 - pass A (slots): flag tests through `FUN_006280a0(item, flag, line, file)` for
@@ -39,9 +39,9 @@ walk when an inventory record exists, then a tail:
   continues; clear needs the 0x625820 word zero). Can-wear nonzero continues:
   clears flag 0x4000 (mode 0), stores `FUN_00623d60`'s AL byte, skips items whose
   data byte (`FUN_00627d40`) is 0xb/0xc, runs the wield bookkeeping pair
-  (0x63d2b0 inv/item, fastcall 0x46f280 unit/byte) and then either the update path
-  (when [item+0x10]==1 and the 0x625820 word is zero: `FUN_004c0d20` with EDI=unit
-  and pushed 1) or `FUN_0063d1d0` (inv, item). A completing slot raises the retry
+  (0x63d2b0 inv/item, fastcall 0x46f280 unit/byte), the update path when
+  [item+0x10]==1 and the 0x625820 word is zero (`FUN_004c0d20` with EDI=unit and
+  pushed 1), and then `FUN_0063d1d0` (inv, item) on every path. A completing slot raises the retry
   flag; while it stays up and the retry counter (starts at 0x64) is nonzero the
   whole pass runs again.
 - pass C (slots): only items whose quality word (`FUN_00627e70`) equals 5 continue,
