@@ -47,6 +47,7 @@ import random
 from pathlib import Path
 
 import emu
+from unicorn.x86_const import UC_X86_REG_EIP
 
 FUNC = 0x477CA0
 NAME = "logon_tcpip_packet"
@@ -126,7 +127,7 @@ def fixed_cases():
          "aa20_val": 9, "locale_val": 3, "o207": 0x1234, "o209": 0x100004,
          "o20d": 1, "o20e": 2, "o20f": 3, "o210": 7, "charname": b"1.14d\0"},
         # the bit-8 branch: aa20's answer wins over the global byte (they differ).
-        {"name": b"", "product": 6, "bit8": True, "flag_byte": 5,
+        {"name": b"\0", "product": 6, "bit8": True, "flag_byte": 5,
          "aa20_val": 9, "locale_val": 0, "o207": 0xABCD, "o209": 1,
          "o20d": 4, "o20e": 6, "o20f": 8, "o210": 2, "charname": b"xp\0"},
         # the zero default: O+0x209 == 0 must reach the buffer as 0x100004.
@@ -137,16 +138,17 @@ def fixed_cases():
         {"name": b"abcdefghijklmnopqrs\0", "product": 3, "bit8": False, "flag_byte": 2,
          "aa20_val": 4, "locale_val": 5, "o207": 9, "o209": 0x100004,
          "o20d": 6, "o20e": 7, "o20f": 8, "o210": 9, "charname": b"1.15c\0"},
-        # a long charname that clobbers the fields it overlaps (bytes 37..44).
+        # 16 non-NUL bytes then the NUL: the copy reaches and zeroes byte 37, the
+        # low byte of o207, which starts nonzero (0xFFFF).
         {"name": b"Zed\0", "product": 6, "bit8": False, "flag_byte": 1,
          "aa20_val": 2, "locale_val": 4, "o207": 0xFFFF, "o209": 0x100004,
-         "o20d": 3, "o20e": 4, "o20f": 5, "o210": 6, "charname": b"v1.14dfinal\0"},
+         "o20d": 3, "o20e": 4, "o20f": 5, "o210": 6, "charname": b"ABCDEFGHIJKLMNOP\0"},
     ]
 
 
 def random_case(rng):
     name = bytes(rng.randrange(0x20, 0x7F) for _ in range(rng.randrange(0, 20))) + b"\0"
-    charname_pool = (b"1.14d\0", b"xp\0", b"v9\0", b"", b"d2goldbeta\0", b"q\0")
+    charname_pool = (b"1.14d\0", b"xp\0", b"v9\0", b"\0", b"d2goldbeta\0", b"q\0")
     return {"name": name,
             "product": rng.choice((0, 6, 8, rng.randrange(0, 16))),
             "bit8": rng.random() < 0.5,
@@ -211,6 +213,7 @@ class Rig:
 
         ret = m.call(FUNC, ecx=name_ptr, limit=2_000_000)
         return {"ret": ret & 0xFFFFFFFF, "events": list(self.events),
+                "eip": m.mu.reg_read(UC_X86_REG_EIP),
                 "snapshot": self.snapshot,
                 "counter_a": (m.r32(COUNTER_A) - counter_a) & 0xFFFFFFFF,
                 "counter_b": (m.r32(COUNTER_B) - counter_b) & 0xFFFFFFFF}
@@ -224,6 +227,8 @@ def check(exe, seed, count, mutation=None):
     for number, case in enumerate(cases):
         got = rig.run(case)
         expected = plan(case, mutation)
+        if got["eip"] != emu.RET_MAGIC:
+            return f"case {number} FUN_{FUNC:08x} did not return: eip=0x{got['eip']:08x}"
         if got["events"] != [("send", 0x2E, 0)]:
             return f"case {number} FUN_{FUNC:08x} inputs={case!r} send events: got={got['events']!r}"
         snap = got["snapshot"] or b""
