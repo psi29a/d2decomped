@@ -6,7 +6,7 @@
 // FUN_005bfbb0 (damage to mana), FUN_005bfc60 (freeze), FUN_005bfa10
 // (howl), FUN_005c0470 (skill on attack / kill / hit), FUN_005c05a0
 // (skill when struck), FUN_005c01d0 (heal after kill) and FUN_005c0670
-// (skill on death / level-up), the seeds after each. Then the gear's sums.
+// (skill on death / level-up), the seeds after each. Then the gear's sums, item_aura's too.
 #include <item_events.hpp>
 #include <rules.hpp>
 
@@ -145,6 +145,14 @@ void check_sums() {
     assert(d2d::rules::event_skills(props, 201).size() == 1);
     assert(d2d::rules::event_value(props, 138) == 5);
     assert(d2d::rules::event_value(props, 114) == 0);
+    // item_aura (151): the layer is the skill, its value the level (FUN_0055b800 case 0x97), summed over the
+    // items (FUN_0056fe40's FUN_00625480); none at 0.
+    const std::vector<ItemProp> auras = { { .stat = 151, .param = 98, .value = 9 }, { .stat = 151, .param = 122, .value = 12 },
+                                          { .stat = 151, .param = 98, .value = 8 }, { .stat = 151, .param = 102, .value = 0 } };
+    const auto worn = d2d::rules::item_auras(auras);
+    assert(worn.size() == 2);
+    assert((worn[0] == d2d::rules::ItemAura{ 98, 17 }));
+    assert((worn[1] == d2d::rules::ItemAura{ 122, 12 }));
 }
 
 }  // namespace
