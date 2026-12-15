@@ -48,7 +48,7 @@ struct Act5Ai : ThinkCtx {
                  const int base = other.type >= 0 && std::size_t(other.type) < game_data.monsters.types.size()
                                 ? game_data.monsters.types[std::size_t(other.type)].base : -1;
                  return &other != &monster && base >= 0 && base == minion
-                     && other.alive() && other.mode != "DT" && other.mode != "DD"
+                     && !other.gone && other.mode != "DT" && other.mode != "DD"
                      && d2d::rules::friends(monster.align, other.align) && !lusted(other);
              })) {
             const auto& other = pack[std::size_t(found)];

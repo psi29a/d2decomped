@@ -158,7 +158,7 @@ Monster make_candidate(const GameData& data, const MinionSearchCase& row, d2d::r
         cand.max_life_frac = cand.stats.hit_points * 256 - max_fine;
     }
     const int cur_fine = row.cur_hp_pts * 256 + row.cur_hp_frac;
-    cand.set_life_fine(cur_fine > 0 ? cur_fine : 1);
+    cand.set_life_fine(cur_fine);
     if (row.bloodlust) cand.curse = { kWhipSkill, 1, kNow + 5000 };
     return cand;
 }
@@ -388,6 +388,31 @@ void test_independent_hurt_and_free_selection(const Level& level) {
         pack.push_back(make_candidate(fixture.data, champ_hurt, spawn));
         pack.push_back(make_candidate(fixture.data, norm_free, spawn));
         pack[2].id = 3;
+
+        monster_update(fixture.data, level, pack[0], foes, loop_rng, kNow, 0.04f, crowd, shots, pack);
+        assert(pack[0].skill == kWhipSkill && pack[0].skill_unit == 2 && pack[0].mode == "S3");
+    }
+
+    // Mode-only liveness (FUN_0063ea40): NU at 0 fine HP is counted, while gone is skipped.
+    {
+        overseer_type.diff[0].aip = { 0, 0, 100, 30, 0, 0, 0, 0 };
+        const MinionSearchCase zero_hp_nu{ 0, 0x240, 0x190, 0, 1, 0, 0, 0, 0, 3, 0, 0, 0, 100, 0, 1, 1, 1, "zero_hp_nu" };
+        std::vector<Monster> pack;
+        pack.push_back(make_monster(fixture.data, kSearcherRow, subtile_center(kOriginX), subtile_center(kOriginY), spawn, 0));
+        pack[0].id = 1;
+        pack[0].aware = true;
+
+        Monster gone_cand = make_candidate(fixture.data, norm_free, spawn);
+        gone_cand.id = 2;
+        gone_cand.gone = true;
+        gone_cand.unit.room_stamp = 2;
+
+        Monster zero_cand = make_candidate(fixture.data, zero_hp_nu, spawn);
+        zero_cand.id = 3;
+        zero_cand.unit.room_stamp = 1;
+
+        pack.push_back(std::move(gone_cand));
+        pack.push_back(std::move(zero_cand));
 
         monster_update(fixture.data, level, pack[0], foes, loop_rng, kNow, 0.04f, crowd, shots, pack);
         assert(pack[0].skill == kWhipSkill && pack[0].skill_unit == 2 && pack[0].mode == "S3");
