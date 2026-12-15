@@ -35,7 +35,7 @@ import os
 import random
 from pathlib import Path
 
-from unicorn.x86_const import (UC_X86_REG_EAX, UC_X86_REG_EBP, UC_X86_REG_EBX,
+from unicorn.x86_const import (UC_X86_REG_EBP, UC_X86_REG_EBX,
                                UC_X86_REG_ECX, UC_X86_REG_EDX, UC_X86_REG_EDI,
                                UC_X86_REG_EIP, UC_X86_REG_ESI, UC_X86_REG_ESP)
 
@@ -200,10 +200,8 @@ def simulate(case, claim=None):
     link = 0 if claim == "node_next_wrong" else (node.address if node else 0)
     if previous is None:
         head = case.old_head if claim == "head_store_dropped" else case.block
-        link_target = None
     else:
         head = case.old_head
-        link_target = 0 if claim == "link_after_previous_dropped" else case.block
     answer = head if claim == "answer_is_old_head" else case.block
     cleared = claim != "node_clears_missing"
     return events, (head, written_x, written_y, link, cleared), answer, previous
@@ -351,7 +349,7 @@ def main():
         try:
             verify(machine, world, case)
         except (CaseFailure, RuntimeError) as exc:
-            raise SystemExit(f"case {index} failed: {describe(case)}: {exc}")
+            raise SystemExit(f"case {index} failed: {describe(case)}: {exc}") from exc
         if args.count <= 16:
             print(f"case {index} ok")
     print(f"ok: {len(cases)} cases for FUN_{FUNC:08x} {NAME}")
