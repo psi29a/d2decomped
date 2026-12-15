@@ -176,13 +176,13 @@ class Rig:
         machine = self.machine
         chunks = NAMED_CHUNKS.get(case["name"]) if case.get("name") else case["chunks"]
         bases = [machine.alloc(CHUNK_SIZE) for _ in chunks]
-        for base, chunk in zip(bases, chunks):
+        for base, chunk in zip(bases, chunks, strict=True):
             stamps = chunk["stamps"][:SLOTS]
             for slot in range(SLOTS):
                 machine.w32(base + slot * STAMP_STRIDE, stamps[slot] & 0xFFFFFFFF)
             machine.w32(base + IDX_OFF, chunk["index"])
             machine.w32(base + END_OFF, chunk["end"])
-        for base, chunk in zip(bases, chunks):
+        for base, chunk in zip(bases, chunks, strict=True):
             link = chunk["next"]
             machine.w32(base + NEXT_OFF, bases[link] if link is not None else 0)
 
