@@ -16,8 +16,8 @@ a multiple of 4 calls it once with 0x14; any other gate is a no-op. Its caller
 The body calls nothing but `FUN_004cea00`, so the oracle hooks it, records every
 (unit, missile, row, magnitude) it receives and answers a fixed word. The real call
 then checks that list, the EAX the wrapper leaves behind — the last forwarded call's
-result, or the incoming EAX when nothing was forwarded — the `RET 0x8` stack and the
-preserved EBX, ESI, EDI and EBP.
+result, or on the no-op path the gate-derived result masked() gives — the
+`RET 0x8` stack and the preserved EBX, ESI, EDI and EBP.
 """
 import argparse
 import hashlib
@@ -176,7 +176,7 @@ def fixed_cases():
         ("zero_row_in_the_range", Case(0, 0xCD)),
         ("negative_gate_multiple_of_four", Case(0x22, 0x80000004)),
         ("negative_gate_not_a_multiple", Case(0x22, 0x80000002)),
-        ("negative_gate_in_the_range", Case(1, 0xFFFFFFD0)),
+        ("negative_gate_outside_the_range_multiple_of_four", Case(1, 0xFFFFFFD0)),
     ]
 
 
