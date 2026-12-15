@@ -320,6 +320,8 @@ def main():
     parser.add_argument("--seed", type=int, default=20261215)
     parser.add_argument("--mutation-check", action="store_true")
     args = parser.parse_args()
+    if args.count <= 0:
+        raise SystemExit("--count must be greater than 0")
 
     digest = hashlib.sha256(Path(args.exe).read_bytes()).hexdigest()
     if digest != SHA256:
