@@ -14,7 +14,7 @@ Re-check with
 
 | Address | Name | Reading | d2d |
 |---|---|---|---|
-| `FUN_004f4f40` | `monster_skill_sound` | Fastcall, ECX the unit and EDX the skill id, both saved before the work. A null unit answers 0. The unit's dword at `+4` is the MonStats class id (collision.md's table); a negative one answers 0, and so does one at or above the count the block the pointer at 0x744304 names keeps at `+0xa80`. The row is that block's `+0xa78` base plus the class id times 0x1a8, and a row address of 0 answers 0 too. The row's signed word at `+0x14` goes to `FUN_00656f90` (names.tsv's `monsounds_row`, datatbls.md's "A monsounds row", 0x94 rows), and a null answer stops the run at 0. Then the eight signed words at row `+0x170 + 2i`, the monster's Skill1..Skill8 per objects.md, are compared with the skill id in order; a match at slot 0..3 takes the dword at monsounds `+0x44 + 4*slot` through the jump table at 0x4f4fd4 (0x4f4fa8, 0x4f4fad, 0x4f4fb2, 0x4f4fb7 reading `+0x44`, `+0x48`, `+0x4c`, `+0x50`), a match at slot 4..7 is passed over, and the loop ends at slot 8. The answer is `max(EDX, 0)`: `SETL` then `SUB EAX,1` and `AND EAX,EDX`. EBX, EDI and ESI are saved and restored; the two pushes are popped. Its one call site (XrefsTo, measured today) is `FUN_004c9b40` at 0x4c9c1b, reached when the unit's `+0` dword is 1, with EDX the caller's own second argument | not compared with d2d yet |
+| `FUN_004f4f40` | `monster_skill_sound` | Fastcall, ECX the unit and EDX the skill id, both saved before the work. A null unit answers 0. The unit's dword at `+4` is the MonStats class id (collision.md's table); a negative one answers 0, and so does one at or above the count the block the pointer at 0x744304 names keeps at `+0xa80`. The row is that block's `+0xa78` base plus the class id times 0x1a8, and a row address of 0 answers 0 too. The row's signed word at `+0x14` goes to `FUN_00656f90` (names.tsv's `monsounds_row`, datatbls.md's "A monsounds row", 0x94 rows), and a null answer stops the run at 0. Then the eight signed words at row `+0x170 + 2i`, the monster's Skill1..Skill8 per objects.md, are compared with the skill id in order; a match at slot 0..3 takes the dword at monsounds `+0x44 + 4*slot` through the jump table at 0x4f4fd4 (0x4f4fa8, 0x4f4fad, 0x4f4fb2, 0x4f4fb7 reading `+0x44`, `+0x48`, `+0x4c`, `+0x50`), a match at slot 4..7 is passed over, and the loop ends at slot 8. The answer is `max(EDX, 0)`: `SETL` then `SUB EAX,1` and `AND EAX,EDX`. EBX, EDI and ESI are saved and restored; the two pushes are popped. Its one call site (XrefsTo, measured 2026-12-15) is `FUN_004c9b40` at 0x4c9c1b, reached when the unit's `+0` dword is 1, with EDX the caller's own second argument | not compared with d2d yet |
 
 ## The caller
 
@@ -47,7 +47,7 @@ slots matching, a match at slot 5, a negative sound, a class id of -1 and of
 the count, an index word of 0xffff whose neighbour differs, a zero base with a
 class id of 0, a null unit, a null monsounds row, a unit whose `+0` differs
 from its `+4`, a skill list shifted by one word and a hit with four distinct
-sounds; 20 more are random.
+sounds; 18 more are random at the default --count 32.
 
 Two details the cases pin through the real code: the class bound is a signed
 `JGE` against the count while the class id itself is only rejected when
