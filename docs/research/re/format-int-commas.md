@@ -34,9 +34,10 @@ INT64_MIN path.
 The string length n drives the comma count through the 0x55555556 reciprocal
 (division by three): q = (n-1)//3 and total = n + q units for the digits plus one
 slot each for commas, computed at 0x526033..0x526044. An empty conversion result
-(or total below 1) exits to the fallback. The signed gate then compares total
-against the capacity word minus the two units already taken (one for a negative
-sign, one reserved slot):
+(or total below 1) exits to the fallback. The gate then compares total
+against the capacity word minus one reserved slot, and minus one more only when
+the value is negative (for value=5 and capacity=3 the width is 2 and "5" is
+formatted; the same capacity with a negative value falls back):
 
     0052604b  ADD EBX,-1
     00526050  CMP EAX,EBX / JGE    ; not enough room: the fallback
@@ -56,8 +57,7 @@ a slot is left (0x526078..0x52609e).
 
 `tools/emu/format_int_commas.py` plants a filler pattern over the output window,
 hooks the assert pair, the report and the exit, runs one case per call and diffs
-the event list and the exact unit window against a Python model. Fifteen fixed
-cases cover "0", "-7", the no-comma length three, both comma counts, INT_MAX,
+the event list and the exact unit window against a Python model. The fixed cases returned by `fixed_cases()` cover "0", "-7", the no-comma length three, both comma counts, INT_MAX,
 INT_MIN's unsigned magnitude, capacities on each side of the gate in units, an
 assert case with a negative budget, and "-*" from (-5, 2); random cases then draw
 dwords against small or large capacities. The nine mutants — a comma after two
