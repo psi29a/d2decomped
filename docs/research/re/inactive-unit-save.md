@@ -5,13 +5,13 @@ traced against game.exe 1.14d and modeled by an oracle that runs the real bytes.
 
 | Address | Name | Notes | Counterpart |
 | --- | --- | --- | --- |
-| `FUN_00542e10` | `inactive_unit_save` | EAX unit, stack game, RET 4 (the tail is `ret 0x4`). A type-1 unit goes to `FUN_005421a0` and returns; otherwise it looks its act's list up by x then y, allocates a 0x18 node when the pair is new (line 0x22e) or reuses the one it found, links it in front of the node the scan stopped on, then stores a 0x34-byte record (line 0x244) on `node+0x10` | collision.md batch 28 traces the shape; this file pins its field offsets |
-| `FUN_00542e30` | `inactive_unit_save_body` | The `JNE` target at `0x542e1c`, i.e. the same body below the type-1 dispatch, not a call target (XrefsTo finds one conditional jump) | same model; both entry points are declared in the oracle |
+| `FUN_00542e10` | `inactive_unit_save` | EAX unit, stack game, RET 4 (the tail is `ret 0x4`); 32 bytes at `0x542e10..0x542e2f`, falling into the body `0x542e30..0x54307a` (587 bytes). A type-1 unit goes to `FUN_005421a0` and returns; otherwise it looks its act's list up by x then y, allocates a 0x18 node when the pair is new (line 0x22e) or reuses the one it found, links it in front of the node the scan stopped on, then stores a 0x34-byte record (line 0x244) on `node+0x10` | collision.md batch 28 traces the shape; this file pins its field offsets |
+| `FUN_00542e30` | `inactive_unit_save_body` | The `JNE` target at `0x542e1c`, i.e. the same body below the type-1 dispatch (`0x542e30..0x54307a`, 587 bytes), not a call target (XrefsTo finds one conditional jump) | same model; both entry points are declared in the oracle |
 
 ## Evidence
 
-`objdump -d -M intel` over `0x542e10..0x54307a` on 2026-12-15, cross-checked with Ghidra's
-decompilation of the same range and with a run of the oracle below. XrefsTo on `0x542e30`
+`objdump -d -M intel` over `0x542e10..0x542e2f` (the 32-byte entry) and `0x542e30..0x54307a` (the 587-byte body) on 2026-12-15, cross-checked with Ghidra's
+decompilation of the same two ranges and with a run of the oracle below. XrefsTo on `0x542e30`
 returns only the conditional jump at `0x542e1c`. Both return sites are `ret 0x4`, which is how
 the two stack words this call leaves behind are accounted for.
 
