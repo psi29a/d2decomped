@@ -2423,7 +2423,7 @@ at row 10, two rows on (`Fight::press_open`, `inferno_client_start`).
     `Fight::clay_slows`, `put_slow`; V: `tools/emu/clay_slow.py`
     (`test_clay_slow --clay-slow`).
   - **28** item_healafterkill (stat 86, FUN_005c01d0, kill): 18 without
-    the demon test.
+    the demon test. d2d: `Fight::kill_events` (`test_item_kill_events`).
   - **29** item_restinpeace (stat 108, FUN_005c0770, kill): state 172
     (restinpeace) on the victim (FUN_00639db0(other, 0xac, 1)); it reads no
     value.

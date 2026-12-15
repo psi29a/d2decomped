@@ -557,8 +557,9 @@ auto Fight::reanimate_roll(Monster& monster) -> void {
 // other and no record (0x5a6af4..0x5a6aff): a poison's kill too. A hit's kill raises them in FUN_0057c6c0 with the
 // hit's record (0x57c945..0x57c970), and none for a record whose result flags have 0x20 (a reflected one: Iron
 // Maiden's, thorns'); the killer of a monster's or a pet's kill is that unit, with no gear (KillRecord::none).
-// Two of its item handlers top up a pool: item_manaafterkill (stat 138, FUN_005c0130) only on a player killer's mana (0x5c0145); item_healafterdemonkill
-// (stat 139, FUN_005c0260) on any killer's life, the victim a demon (FUN_0063e940: MonStats +0xd & 0x20). Each
+// Three of its item handlers top up a pool: item_manaafterkill (stat 138, FUN_005c0130) only on a player killer's mana (0x5c0145);
+// item_healafterkill (stat 86, FUN_005c01d0) on any killer's life; item_healafterdemonkill (stat 139, FUN_005c0260) the
+// same, the victim a demon (FUN_0063e940: MonStats +0xd & 0x20). Each
 // value is its stat over the killer's gear (rules::event_value), the new pool rules::pool_after_kill, its
 // overlay 0x98 (stealmana) / 0x97 (steallife) on the killer (FUN_00621e40).
 // Skill on kill (stat 196, FUN_005c0470) rolls with the record the kill carries: none (rolls), a weapon's (hit flag
@@ -577,17 +578,20 @@ auto Fight::kill_events(const Monster& monster, KillRecord record, std::uint32_t
                 d2d::rules::add_one_shot(actor->one_shots, kStealMana, now_ms);
             }
         item_event_skills(d2d::rules::kStatSkillOnKill, merc_blow, int(&monster - monsters.data()), record != KillRecord::no_record, record == KillRecord::weapon, now_ms);
-        if (monster.type < 0 || !game_data->monsters.types[std::size_t(monster.type)].demon) return;
-        const int heal = d2d::rules::event_value(props, d2d::rules::kStatHealAfterDemonKill);
-        if (merc_blow) {
-            if (const auto life = d2d::rules::pool_after_kill(actor->merc->life_fine(), merc_max_life() << 8, heal)) {
-                actor->merc->set_life_fine(*life);
-                d2d::rules::add_one_shot(actor->merc->one_shots, kStealLife, now_ms);
+        const auto top_up_life = [&](int heal) {
+            if (merc_blow) {
+                if (const auto life = d2d::rules::pool_after_kill(actor->merc->life_fine(), merc_max_life() << 8, heal)) {
+                    actor->merc->set_life_fine(*life);
+                    d2d::rules::add_one_shot(actor->merc->one_shots, kStealLife, now_ms);
+                }
+            } else if (const auto life = d2d::rules::pool_after_kill(pool(values[d2d::d2s::kLife]), pool(values[d2d::d2s::kMaxLife]), heal)) {
+                values[d2d::d2s::kLife] = *life;
+                d2d::rules::add_one_shot(actor->one_shots, kStealLife, now_ms);
             }
-        } else if (const auto life = d2d::rules::pool_after_kill(pool(values[d2d::d2s::kLife]), pool(values[d2d::d2s::kMaxLife]), heal)) {
-            values[d2d::d2s::kLife] = *life;
-            d2d::rules::add_one_shot(actor->one_shots, kStealLife, now_ms);
-        }
+        };
+        top_up_life(d2d::rules::event_value(props, d2d::rules::kStatHealAfterKill));
+        if (monster.type < 0 || !game_data->monsters.types[std::size_t(monster.type)].demon) return;
+        top_up_life(d2d::rules::event_value(props, d2d::rules::kStatHealAfterDemonKill));
     }
 
 // Event 0xd as the death ends (mode 0's end, 0x5a72b0: into DD) runs
