@@ -173,18 +173,19 @@ def build(machine, seed, **overrides):
     for i, flag in enumerate((cfg["row_flag"], cfg["row_flag_one"])):
         machine.mu.mem_write(rows + i * ROW_STRIDE + ROW_FLAG, bytes([flag & 0xFF]))
     machine.w32(header + MISSILE_ROWS, rows)
-    machine.w32(header + ROW_COUNT, ROWS)
+    machine.view("data_tables", header).missile_count = ROWS
     machine.w32(TABLES, header)
 
     if cfg["null_owner"]:
         owner = 0
     else:
         owner = _u32(machine.alloc(0x100))
-        machine.w32(owner + 0x0, cfg["kind"])
+        machine.view("unit", owner).type = cfg["kind"]
 
     missile = _u32(machine.alloc(0x100))
-    machine.w32(missile + 0x0, cfg["missile_type"])
-    machine.w32(missile + ROW_INDEX, cfg["row"])
+    missile_view = machine.view("unit", missile)
+    missile_view.type = cfg["missile_type"]
+    missile_view["class"] = cfg["row"]
 
     cfg["owner"] = owner
     cfg["missile"] = missile
@@ -288,32 +289,48 @@ def verify(rig, cfg, claim=None):
 
 
 FIXED = (
-    ("player_own", dict(kind=PLAYER, row_flag=ROW_FLAG, skill=20, item=10, idx=7,
+    ("player_own", dict(null_owner=False, kind=PLAYER, missile_type=MISSILE, row=0,
+                        row_flag=ROW_FLAG, row_flag_one=ROW_FLAG, skill=20, item=10, idx=7,
                         client_player=True)),
-    ("player_remote", dict(kind=PLAYER, row_flag=ROW_FLAG, skill=20, item=10, idx=7,
+    ("player_remote", dict(null_owner=False, kind=PLAYER, missile_type=MISSILE, row=0,
+                           row_flag=ROW_FLAG, row_flag_one=ROW_FLAG, skill=20, item=10, idx=7,
                            client_player=False)),
-    ("monster_owner", dict(kind=MONSTER, row_flag=ROW_FLAG, skill=0, item=30, idx=666,
+    ("monster_owner", dict(null_owner=False, kind=MONSTER, missile_type=MISSILE, row=0,
+                           row_flag=ROW_FLAG, row_flag_one=ROW_FLAG, skill=0, item=30, idx=666,
                            client_player=True)),
-    ("null_owner", dict(null_owner=True, kind=PLAYER, row_flag=ROW_FLAG, skill=5,
-                        item=5, idx=1, client_player=True)),
-    ("owner_type_two", dict(kind=2, row_flag=ROW_FLAG, skill=5, item=5, idx=1)),
-    ("owner_type_four", dict(kind=4, row_flag=ROW_FLAG, skill=5, item=5, idx=1)),
-    ("row_without_pierce", dict(kind=MONSTER, row_flag=0, skill=20, item=10, idx=7)),
-    ("row_other_flag", dict(kind=MONSTER, row_flag=8, skill=20, item=10, idx=7)),
-    ("missile_not_type_three", dict(kind=MONSTER, missile_type=2, row=1, row_flag=0,
-                                    row_flag_one=ROW_FLAG, skill=12, item=8, idx=9)),
-    ("missile_row_one", dict(kind=MONSTER, row=1, row_flag=0, row_flag_one=ROW_FLAG,
-                             skill=12, item=8, idx=9)),
-    ("chance_zero", dict(kind=MONSTER, row_flag=ROW_FLAG, skill=0, item=0, idx=7)),
-    ("chance_negative", dict(kind=MONSTER, row_flag=ROW_FLAG, skill=-30, item=10, idx=7)),
-    ("chance_one", dict(kind=MONSTER, row_flag=ROW_FLAG, skill=1, item=0, idx=0)),
-    ("chance_max", dict(kind=MONSTER, row_flag=ROW_FLAG, skill=0x7FFFFFFF, item=0,
+    ("null_owner", dict(null_owner=True, kind=PLAYER, missile_type=MISSILE, row=0,
+                        row_flag=ROW_FLAG, row_flag_one=ROW_FLAG, skill=5, item=5, idx=1,
+                        client_player=True)),
+    ("owner_type_two", dict(null_owner=False, kind=2, missile_type=MISSILE, row=0,
+                            row_flag=ROW_FLAG, row_flag_one=ROW_FLAG, skill=5, item=5, idx=1)),
+    ("owner_type_four", dict(null_owner=False, kind=4, missile_type=MISSILE, row=0,
+                             row_flag=ROW_FLAG, row_flag_one=ROW_FLAG, skill=5, item=5, idx=1)),
+    ("row_without_pierce", dict(null_owner=False, kind=MONSTER, missile_type=MISSILE, row=0,
+                                row_flag=0, row_flag_one=ROW_FLAG, skill=20, item=10, idx=7)),
+    ("row_other_flag", dict(null_owner=False, kind=MONSTER, missile_type=MISSILE, row=0,
+                            row_flag=8, row_flag_one=ROW_FLAG, skill=20, item=10, idx=7)),
+    ("missile_not_type_three", dict(null_owner=False, kind=MONSTER, missile_type=2, row=1,
+                                    row_flag=0, row_flag_one=ROW_FLAG, skill=12, item=8, idx=9)),
+    ("missile_row_one", dict(null_owner=False, kind=MONSTER, missile_type=MISSILE, row=1,
+                             row_flag=0, row_flag_one=ROW_FLAG, skill=12, item=8, idx=9)),
+    ("chance_zero", dict(null_owner=False, kind=MONSTER, missile_type=MISSILE, row=0,
+                         row_flag=ROW_FLAG, row_flag_one=ROW_FLAG, skill=0, item=0, idx=7)),
+    ("chance_negative", dict(null_owner=False, kind=MONSTER, missile_type=MISSILE, row=0,
+                             row_flag=ROW_FLAG, row_flag_one=ROW_FLAG, skill=-30, item=10,
+                             idx=7)),
+    ("chance_one", dict(null_owner=False, kind=MONSTER, missile_type=MISSILE, row=0,
+                        row_flag=ROW_FLAG, row_flag_one=ROW_FLAG, skill=1, item=0, idx=0)),
+    ("chance_max", dict(null_owner=False, kind=MONSTER, missile_type=MISSILE, row=0,
+                        row_flag=ROW_FLAG, row_flag_one=ROW_FLAG, skill=0x7FFFFFFF, item=0,
                         idx=0x11)),
-    ("seed_zero", dict(kind=MONSTER, row_flag=ROW_FLAG, skill=50, item=50, idx=0)),
-    ("seed_large", dict(kind=MONSTER, row_flag=ROW_FLAG, skill=50, item=50,
+    ("seed_zero", dict(null_owner=False, kind=MONSTER, missile_type=MISSILE, row=0,
+                       row_flag=ROW_FLAG, row_flag_one=ROW_FLAG, skill=50, item=50, idx=0)),
+    ("seed_large", dict(null_owner=False, kind=MONSTER, missile_type=MISSILE, row=0,
+                        row_flag=ROW_FLAG, row_flag_one=ROW_FLAG, skill=50, item=50,
                         idx=0x7FFFFFFF)),
-    ("remote_big_chance", dict(kind=PLAYER, row_flag=ROW_FLAG, skill=90, item=90, idx=3,
-                               client_player=False)),
+    ("remote_big_chance", dict(null_owner=False, kind=PLAYER, missile_type=MISSILE, row=0,
+                               row_flag=ROW_FLAG, row_flag_one=ROW_FLAG, skill=90, item=90,
+                               idx=3, client_player=False)),
 )
 
 
