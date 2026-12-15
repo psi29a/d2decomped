@@ -244,7 +244,7 @@ def verify(machine, case, claim=None):
     diffs = []
     left = bytes(mu.mem_read(case.block, case.length))
     if left != want_data:
-        for index, (got, want) in enumerate(zip(left, want_data)):
+        for index, (got, want) in enumerate(zip(left, want_data, strict=False)):
             if got != want:
                 diffs.append(f"byte {index:#x} of the buffer left at {got:#x}, "
                              f"the model wants {want:#x}")
@@ -343,7 +343,7 @@ def main():
         try:
             verify(machine, case)
         except (CaseFailure, RuntimeError) as exc:
-            raise SystemExit(f"case {index} failed: {describe(case)}: {exc}")
+            raise SystemExit(f"case {index} failed: {describe(case)}: {exc}") from None
         if args.count <= 16:
             print(f"case {index} ok")
     print(f"ok: {len(cases)} cases for FUN_{FUNC:08x} {NAME}")
