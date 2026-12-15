@@ -194,7 +194,8 @@ def fixed_cases():
             (9, 0x13579BDF, 0x30, 0, 0, -1, 0x0F0F0F0F),
             (10, 0x0FFF0000, 0, 0, 0, 0x80000000, 0x12121212),
             (11, 0, 1, 2, 3, -1, 0x34343434),
-            (12, 0x77777777, 0xF0, 0xE0, 0xD0, -1, 0x56565656))
+            (12, 0x77777777, 0xF0, 0xE0, 0xD0, -1, 0x56565656),
+            (13, 0x2468ACE0, 0, 0, 0, 0xFFFFFFFF, 0x99AABBCC))
 
 
 def random_case(rng):
@@ -296,8 +297,8 @@ def registers_of(incoming, case, cookie, mutation, ended, result):
         registers["eax"] = 0
         registers["esi"] = handle
         registers["ebp"] = ENTRY_ESP - 4
-        registers["edx"] = w1 if (result == -1 and handle != 0) else handle
-        if result == -1 and handle != 0:
+        registers["edx"] = w1 if ((result & MASK) == MASK and handle != 0) else handle
+        if (result & MASK) == MASK and handle != 0:
             registers["ecx"] = handle
     else:
         registers["eax"] = result
@@ -353,7 +354,7 @@ def model(case, mutation=None):
     (seed, handle, w1, w2, w3, result, cookie) = case
     incoming = incoming_of(seed)
     calls = []
-    failed_seek = result == -1
+    failed_seek = (result & MASK) == MASK
     if handle == 0 and mutation != "handle_check_ignored":
         calls.extend(triad_calls(LINE_ZERO, mutation))
         return {"calls": tuple(calls), "ended": "exit", "exit_value": 0xFFFFFFFF,
