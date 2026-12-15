@@ -16,7 +16,7 @@ block, and reads the ordered calls, the registers and the stack back after the
 run. Re-check with
 `"$GHIDRA_INSTALL_DIR/support/analyzeHeadless" ... -postScript Disasm 0x4add90 0x4ade40`.
 
-cdecl with three stack words (`RET 0xc`): unit, unit2 and slot. A null unit, a
+Three stack arguments (unit, unit2 and slot), popped by the routine's `RET 0xc`. A null unit, a
 unit whose first dword is not 1 or a null data block at unit `+0x14` returns at
 once. The data block gives the flag `(byte[+0x16] >> 3) & 1` and the nine mod
 ids at `+0x1c..+0x24`. For each id `m` the body reads the dword at
@@ -131,18 +131,19 @@ class Case:
     def arm(self, machine):
         """Write the unit, its data block and the table the dispatch walks."""
         machine.mu.mem_write(self.unit, pattern(UNIT_SIZE))
-        machine.w32(self.unit + UNIT_TYPE, self.unit_type)
-        machine.w32(self.unit + UNIT_TYPE + 4, self.unit_alt)
-        machine.w32(self.unit + DATA_OFFSET, self.data)
+        unit = machine.view("unit", self.unit)
+        unit.type = self.unit_type
+        unit["class"] = self.unit_alt
+        unit.data = self.data
         machine.mu.mem_write(self.unit2, pattern(UNIT_SIZE))
         if self.data:
             machine.mu.mem_write(self.data, pattern(DATA_SIZE))
-            machine.w32(self.data + FLAG_OFFSET, self.flag_byte)
-            machine.w32(self.data + FLAG_ALT, (self.flag_byte ^ 0x08))
+            machine.mu.mem_write(self.data + FLAG_OFFSET, bytes([self.flag_byte & 0xFF]))
+            machine.mu.mem_write(self.data + FLAG_ALT, bytes([self.flag_byte ^ 0x08]))
             for step, mod in enumerate(self.mods):
-                machine.w32(self.data + LIST_OFFSET + step, mod)
+                machine.mu.mem_write(self.data + LIST_OFFSET + step, bytes([mod & 0xFF]))
             for step, mod in enumerate(self.alt):
-                machine.w32(self.data + ALT_LIST_OFFSET + step, mod)
+                machine.mu.mem_write(self.data + ALT_LIST_OFFSET + step, bytes([mod & 0xFF]))
         for index in range(TABLE_SLOTS):
             machine.w32(TABLE + 4 * index, self.entry(index))
 
