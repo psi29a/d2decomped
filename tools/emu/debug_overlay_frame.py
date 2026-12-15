@@ -263,10 +263,10 @@ class Rig:
         return self.cfg["now"], 0
 
     def mem_status(self, e):
-        block = _reg(e, "EDX")
+        block = e.r32(e.mu.reg_read(UC_X86_REG_ESP) + 4)
         e.mu.mem_write(block, struct.pack("<8I", MEM_BLOCK, *self.cfg["mem"]))
         self.events.append(("mem",))
-        return 0, 0
+        return 0, 1
 
     def text(self, e):
         x, y, fmt = _u32(e.arg(0)), _u32(e.arg(1)), _u32(e.arg(2))
