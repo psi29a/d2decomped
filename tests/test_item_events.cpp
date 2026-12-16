@@ -4,8 +4,9 @@
 // 1.14d's own, run by tools/emu/item_events.py: 500 cases each of
 // FUN_005c0130 (mana after kill), FUN_005c0260 (heal after demon kill),
 // FUN_005bfbb0 (damage to mana), FUN_005bfc60 (freeze), FUN_005bfa10
-// (howl), FUN_005c0470 (skill on attack / kill / hit) and FUN_005c05a0
-// (skill when struck), the seeds after each. Then the gear's sums.
+// (howl), FUN_005c0470 (skill on attack / kill / hit), FUN_005c05a0
+// (skill when struck), FUN_005c01d0 (heal after kill) and FUN_005c0670
+// (skill on death / level-up), the seeds after each. Then the gear's sums, item_aura's too.
 #include <item_events.hpp>
 #include <rules.hpp>
 
@@ -34,6 +35,7 @@ const Row kRows[] = {
 };
 
 constexpr int kHigh = 666;
+constexpr int kSkillRows = 357;   // the Skills table's count the oracle sets (+0xba0)
 
 bool same(const Row& row, std::initializer_list<int> got) {
     std::size_t index = 0;
@@ -105,6 +107,21 @@ std::size_t check_row(std::size_t index) {
         }
         return 2;
     }
+    case 8: {   // other, value, life, max
+        const auto life = inputs[0] != 0 ? d2d::rules::pool_after_kill(inputs[2], inputs[3], inputs[1]) : std::nullopt;
+        if (!same(row, { life ? 1 : 0, written(life), life ? 1 : 0 })) fail();
+        return 1;
+    }
+    case 9: {   // other, layer, value, seed
+        auto seed = seed_of(inputs[3]);
+        const auto cast = d2d::rules::death_level_cast(inputs[2], inputs[0] != 0, ((inputs[1] & 0xffff) >> 6) < kSkillRows, seed);
+        if (!same_cast(row, cast, inputs[1])) fail();
+        if (index + 1 >= std::size(kRows) || kRows[index + 1].function != 7 || kRows[index + 1].out[0] != static_cast<int>(seed.low)) {
+            std::fprintf(stderr, "test_item_events: row %zu's seed differs from game.exe\n", index);
+            assert(false);
+        }
+        return 2;
+    }
     default: fail(); return 1;
     }
 }
@@ -128,6 +145,14 @@ void check_sums() {
     assert(d2d::rules::event_skills(props, 201).size() == 1);
     assert(d2d::rules::event_value(props, 138) == 5);
     assert(d2d::rules::event_value(props, 114) == 0);
+    // item_aura (151): the layer is the skill, its value the level (FUN_0055b800 case 0x97), summed over the
+    // items (FUN_0056fe40's FUN_00625480); none at 0.
+    const std::vector<ItemProp> auras = { { .stat = 151, .param = 98, .value = 9 }, { .stat = 151, .param = 122, .value = 12 },
+                                          { .stat = 151, .param = 98, .value = 8 }, { .stat = 151, .param = 102, .value = 0 } };
+    const auto worn = d2d::rules::item_auras(auras);
+    assert(worn.size() == 2);
+    assert((worn[0] == d2d::rules::ItemAura{ 98, 17 }));
+    assert((worn[1] == d2d::rules::ItemAura{ 122, 12 }));
 }
 
 }  // namespace

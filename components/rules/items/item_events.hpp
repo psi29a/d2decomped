@@ -18,9 +18,12 @@
 namespace d2d::rules {
 
 // ItemStatCost rows that carry an item event.
-inline constexpr int kStatHowl = 112, kStatDamageToMana = 114, kStatFreeze = 134, kStatManaAfterKill = 138,
+inline constexpr int kStatHealAfterKill = 86, kStatHowl = 112, kStatDamageToMana = 114, kStatFreeze = 134, kStatManaAfterKill = 138,
                      kStatHealAfterDemonKill = 139, kStatSkillOnAttack = 195, kStatSkillOnKill = 196,
-                     kStatSkillOnHit = 198, kStatSkillOnGetHit = 201;
+                     kStatSkillOnDeath = 197, kStatSkillOnHit = 198, kStatSkillOnLevelUp = 199,
+                     kStatSkillOnGetHit = 201;
+// item_aura: not an item event, but the stat callback's (FUN_0055b800 case 0x97) unit event 9.
+inline constexpr int kStatItemAura = 151;
 
 // One skill an event stat casts: the layer's skill and level, its chance
 // summed over every item with that same layer.
@@ -35,6 +38,17 @@ struct EventSkill {
 
 // The sum of `stat` over `props`.
 [[nodiscard]] int event_value(std::span<const d2d::d2s::ItemProp> props, int stat);
+
+// One aura the gear gives (item_aura, stat 151): the layer's skill and the
+// unit's stat at that layer, every item's with it summed.
+struct ItemAura {
+    int skill = 0, level = 0;
+    friend bool operator==(const ItemAura&, const ItemAura&) = default;
+};
+
+// The auras in `props` (worn gear's), one per skill in the order first met,
+// those whose sum is above 0 (FUN_0056fe40 pulses only those).
+[[nodiscard]] std::vector<ItemAura> item_auras(std::span<const d2d::d2s::ItemProp> props);
 
 // What an event skill does: `fired` the handler's answer (the roll passed
 // and the skill has a row), `cast` a cast goes out; `by_other` the other
@@ -54,6 +68,11 @@ struct EventCast {
 // Skill when struck (FUN_005c05a0): the record must allow a get-hit
 // (result flag 4); the wearer casts, the helpers' flag 0.
 [[nodiscard]] EventCast get_hit_cast(int chance, bool record_gets_hit, bool other, bool row, Rng& seed);
+
+// Skill on death / level-up (FUN_005c0670): the roll alone, no record or
+// ItemTgtDo test; `row`: the skill is in the Skills table. The wearer casts
+// on the other, or at its own spot with none, the helpers' flag 0.
+[[nodiscard]] EventCast death_level_cast(int chance, bool other, bool row, Rng& seed);
 
 // Freeze target (FUN_005bfc60): the freeze length (frames) its record
 // carries, 0 none. `missile`: the event is domissiledamage (6).

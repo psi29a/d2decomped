@@ -251,7 +251,7 @@ auto World::act5_kill(const Fight::Kill& kill, std::uint32_t now_ms) -> void {
                 const auto save_class = std::size_t(std::max(actor->character.character_class, 0));
                 const auto before = stats;
                 if (exp > 0 && d2d::rules::gain_exp(stats, exp, next, game_data->class_gains[save_class], game_data->max_level))
-                    fight.levelled_up(before);
+                    fight.levelled_up(before, now_ms);
                 d2d::log::info("Rite of Passage: +{} exp", exp);
             });
             // Object 561 where the last fell (FUN_00555230): OperateFn 69, their farewell.

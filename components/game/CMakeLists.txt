@@ -21,6 +21,7 @@ add_library(game STATIC
     effect_policy.cpp
     fight/deaths.cpp
     fight/direct.cpp
+    fight/gear_auras.cpp
     fight/item_casts.cpp
     fight/merc.cpp
     fight/missiles.cpp

@@ -329,6 +329,7 @@ struct Skill {
     int do_sound_a = 0, do_sound_b = 0, clt_do_func = 0;
     std::array<int, 3> clt_prg_func{};     // cltprgfunc1..3 (+0xf6: the client's charge 1..3, table 0x727ba8)
     bool st_success_only = false, st_sound_delay = false, weapon_sound = false;
+    bool immediate = false;                // Skills.txt `immediate` (flag bit 15, +5 & 0x80; loader FUN_00613f80 0x6154dc): an aura from gear casts as it's worn (FUN_005bf510)
     bool interrupt = false;                // Skills.txt `interrupt` (the row's flags byte +7 against the mask at 0x6ce284): 0, a hit never puts the user in a get-hit (FUN_0057eec0)
     int srcdam_raw = 0;                    // SrcDam as written: a missile's weapon share (FUN_0064b860), 0 none
     int weapsel = 0;                       // +0x168: which hand's weapon a two-handed class swings (FUN_00535bc0)

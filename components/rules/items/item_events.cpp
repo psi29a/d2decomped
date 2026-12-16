@@ -51,6 +51,21 @@ int event_value(std::span<const d2d::d2s::ItemProp> props, int stat) {
     return wrap(sum);
 }
 
+// FUN_0055b800 (ItemMode.cpp), the unit's stat callback, case 0x97: the key's layer (low 16 bits) is the
+// skill, the new value the level; FUN_0056fe40 reads FUN_00625480(unit, 0x97, skill), the layer's sum.
+std::vector<ItemAura> item_auras(std::span<const d2d::d2s::ItemProp> props) {
+    std::vector<ItemAura> out;
+    for (const auto& prop : props) {
+        if (prop.stat != kStatItemAura) continue;
+        const int skill = prop.param & 0xffff;
+        const auto found = std::ranges::find(out, skill, &ItemAura::skill);
+        if (found != out.end()) found->level = wrap(std::int64_t(found->level) + prop.value);
+        else out.push_back({ skill, prop.value });
+    }
+    std::erase_if(out, [](const ItemAura& aura) { return aura.level <= 0; });
+    return out;
+}
+
 // FUN_005c0470: a value under 1 does nothing (0x5c049d); with a record whose hit flags lack 0x20 nothing is
 // rolled (0x5c04cc); else one step of the wearer's seed (+0x20) % 100 under the value, and a row
 // (FUN_0045c4b0), fire. An ItemTgtDo row (Skills.txt bit 29, +7 & 0x20 at 0x5c0524) goes only with an other,
@@ -69,6 +84,15 @@ EventCast event_cast(int chance, bool record, bool record_flag_20, bool other, b
 EventCast get_hit_cast(int chance, bool record_gets_hit, bool other, bool row, Rng& seed) {
     if (chance < 1 || !record_gets_hit) return {};
     if (seed(100) >= chance || !row) return {};
+    return { .fired = true, .cast = true, .at_spot = !other };
+}
+
+// FUN_005c0670: a value under 1 does nothing; one LCG step of the wearer's seed (+0x20) % 100 under the value,
+// before the skill's bounds test against the Skills table's count (+0xba0) and base (+0xb98); no record or row-bit
+// test. The wearer casts on the other (FUN_005fdca0) or at its own spot (FUN_005fdd60), the last argument 0.
+EventCast death_level_cast(int chance, bool other, bool row, Rng& seed) {
+    if (chance < 1) return {};
+    if (int(seed.next() % 100u) >= chance || !row) return {};
     return { .fired = true, .cast = true, .at_spot = !other };
 }
 
