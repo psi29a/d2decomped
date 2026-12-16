@@ -403,11 +403,12 @@ the buffer (`FUN_00413750`) is not 0x21. What the consumer of the summary does i
 ### More Game.cpp functions
 
 Read from each function's disassembly, with the callers from
-`game-calls.tsv`. Not run in `tools/emu`. Rows run in address order.
+`game-calls.tsv`. The first row is run in `tools/emu` (`threshold_count.py`,
+measured 2026-12-16); the rest are not. Rows run in address order.
 
 | Function | Operation | Callers |
 |---|---|---|
-| `FUN_0044cca0` | ECX n, stack m (`ret 4`): returns the count of the tests (m < 7), (n > 1), (n > 9), (n > 0x13), (n > 0x1d), signed compares, as a byte | `FUN_0044efa0` |
+| `FUN_0044cca0` | `threshold_count`: ECX n, stack m (`ret 4`): returns the count of the tests (m < 7), (n > 1), (n > 9), (n > 0x13), (n > 0x1d), signed compares, as a byte. Verified by `tools/emu/threshold_count.py` (measured 2026-12-16) | `FUN_0044efa0` (the main loop, `0x44f1c5`, with a scaled counter as n and `DAT_007a04a8` as m) |
 | `FUN_0044cd70` | no args: `now` = `GetTickCount` (import at `0x6cc260`). When `DAT_007a049c` is below `now`: calls `FUN_00477dd0` (a C->S sender, its packet not traced here), `DAT_007a04a0` := now, `DAT_007a049c` := now + 5000. The bit test of `[[0x7a0438] + 0x1ef]` sets flags and nothing branches on it | `FUN_004565e0` |
 | `FUN_0044ce90` | no args: `DAT_007a0664` := 1 when, first pass, `FUN_00469d90` (ECX 0x24, EDX 1) is nonzero and the key from `FUN_00469aa0` (ECX 0x24, EDX 1; 0xffff means none) is down in `GetAsyncKeyState` (the import at `0x6cc460`; the high bit of the 16-bit result). Otherwise the same pass with EDX 0; otherwise `DAT_007a0664` := 0. The two callees are not read beyond these arguments | `FUN_0044efa0` |
 | `FUN_0044d080` | no args: when `DAT_0070ef18` is 5, `FUN_0044b440` with ECX 2. Returns `DAT_0070ef18` | `FUN_0044b8a0` (call); `0070ee60` is a data reference |
