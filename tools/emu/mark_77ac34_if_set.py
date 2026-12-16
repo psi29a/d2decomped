@@ -9,8 +9,8 @@ from _leaf_rig import main
 def model(c):
     """Set bit 1 at 0x77ac34 only for nonzero ECX."""
     c.c = c.v
-    c.put(0x77ac34, c.w)
     if c.c:
+        c.put(0x77ac34, c.w)
         c.store(0x77ac34, c.w | 2)
     return c.a
 
