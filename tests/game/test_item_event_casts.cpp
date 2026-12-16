@@ -167,6 +167,24 @@ int main() try {
         fight.die(now);
         assert(ring_at(actor->player.x, actor->player.y) && fight.dead());
     }
+    // A killer that crossed an edge and came back is in the list twice (monsters_cross): a skill at it (Meteor,
+    // do 28 at the target's spot) goes at the copy still here, not the `gone` one it left.
+    {
+        actor->pmode = kModeNU;
+        auto& props = actor->character.items[staff_index].props;
+        std::erase_if(props, [](const d2d::d2s::ItemProp& prop) { return prop.stat == d2d::rules::kStatSkillOnDeath; });
+        props.push_back(d2d::d2s::ItemProp{ .stat = d2d::rules::kStatSkillOnDeath, .param = data.skills.by_name.at("Meteor") << 6 | 5, .value = 100 });
+        auto& left = zombie();
+        left.gone = true;
+        auto here = left;
+        here.gone = false;
+        here.unit.x = actor->player.x + 3; here.unit.y = actor->player.y - 2;
+        const float here_x = here.unit.x, here_y = here.unit.y;
+        fight.monsters.push_back(std::move(here));
+        actor->struck_by = { 1, 9100 };
+        fight.die(now);
+        assert(!fight.pending.empty() && std::hypot(fight.pending.back().x - here_x, fight.pending.back().y - here_y) < 0.05f);
+    }
     std::puts("OK: skill on hit, attack, kill, when struck, on death and on level-up (FUN_005c0470, FUN_005c05a0, FUN_005c0670)");
     return 0;
 } catch (const std::exception& error) {

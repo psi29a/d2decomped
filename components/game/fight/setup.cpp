@@ -913,8 +913,7 @@ auto Fight::dead() const -> bool { return actor->pmode == kModeDT || actor->pmod
 auto Fight::die(std::uint32_t now_ms) -> void {
     actor->character.stats.values[d2d::d2s::kLife] = 0;
     actor->killer = std::exchange(actor->struck_by, {});
-    const auto killer_at = actor->killer.kind == 1 ? std::ranges::find(monsters, actor->killer.id, &Monster::id) : monsters.end();
-    death_level_skills(d2d::rules::kStatSkillOnDeath, false, killer_at != monsters.end() ? int(killer_at - monsters.begin()) : -1, now_ms);
+    death_level_skills(d2d::rules::kStatSkillOnDeath, false, actor->killer.kind == 1 ? monster_index(actor->killer.id) : -1, now_ms);
     set_pmode(kModeDT, now_ms);
     actor->attack_mon = actor->attack_player = -1;
     actor->smove = {};           // a Whirlwind / Charge / Leap cut short isn't resumed by the next attack mode
