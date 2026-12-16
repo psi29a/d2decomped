@@ -17,14 +17,15 @@ FUN_00625790 (item, 0, 0x40) and, when a list comes back, removes it with
 FUN_006277e0 (item, list) and frees it with FUN_00626cd0 (list). It then
 trims one trailing newline from the label: wide_length gives the unit count
 and, when the last unit is 0xa, that word becomes 0. The return leaks the
-path: the unit count after a trim, the address past the last unit (label +
-2 * count - 2) without one. The twin FUN_004e6720 builds into a local
+path: after a trim it is the pre-trim unit count (the trimmed newline still
+counted), and without one it is label + 2 * count - 2, the address of the
+last unit (the word before the label for an empty one). The twin FUN_004e6720 builds into a local
 buffer with kind 5 and appends. Sole caller FUN_004e6850.
 
 The oracle hooks the mod applier, the properties builder and the three stat
 list calls (each logs its arguments; the find-or-create answers the case's
 list or 0); wide_length runs for real on the label. It compares the five
-logs, the label buffer after the call, the word before the label (an empty
+logs (the remove and free calls also in one ordered trace), the label buffer after the call, the word before the label (an empty
 label reads and trims it) and the return value.
 """
 import argparse
@@ -66,6 +67,7 @@ class Rig:
         self.find_log = []
         self.remove_log = []
         self.free_log = []
+        self.trace = []
         machine.hook(MOD_APPLY, self.on_mods, 6)
         machine.hook(PROPS_BUILD, self.on_props, 3)
         machine.hook(LIST_FIND, self.on_find, 3)
@@ -89,10 +91,12 @@ class Rig:
 
     def on_remove(self, e):
         self.remove_log.append([e.arg(0), e.arg(1)])
+        self.trace.append(("remove", [e.arg(0), e.arg(1)]))
         return 0
 
     def on_free(self, e):
         self.free_log.append([e.arg(0)])
+        self.trace.append(("free", [e.arg(0)]))
         return 0
 
 
@@ -161,12 +165,18 @@ def predict(case, bend=None):
         ret = case["label"] + 2 * count - 2
         if bend == "return_length_on_no_strip":
             ret = count
+    trace = []
+    if remove_log and free_log:
+        trace = [("remove", remove_log[0]), ("free", free_log[0])]
+        if bend == "order_reversed":
+            trace = [("free", free_log[0]), ("remove", remove_log[0])]
     return {
         "mod_log": mod_log,
         "props_log": props_log,
         "find_log": find_log,
         "remove_log": remove_log,
         "free_log": free_log,
+        "trace": trace,
         "label_after": label_after,
         "slack_after": slack_after,
         "ret": ret,
@@ -185,6 +195,7 @@ MUTATIONS = {
     "empty_probe_zero": "an empty label probes 0 instead of the slack word",
     "return_pointer_on_strip": "the return is the address past the last unit after a trim",
     "return_length_on_no_strip": "the return is the unit count without a trim",
+    "order_reversed": "the model frees the list before removing it",
 }
 
 
@@ -232,6 +243,7 @@ def observe(machine, case, rig, ret):
         "find_log": rig.find_log,
         "remove_log": rig.remove_log,
         "free_log": rig.free_log,
+        "trace": rig.trace,
         "label_after": [machine.r16(label + 2 * i) for i in range(width)],
         "slack_after": machine.r16(case["slack"]),
         "ret": ret,
