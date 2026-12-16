@@ -33,7 +33,7 @@ struct Act2Ai : ThinkCtx {
         int kin_dist = std::numeric_limits<int>::max();
         for (const int pack_index : near_order([&](const Monster& other) { return &other != &monster; })) {
             const auto& other = pack[std::size_t(pack_index)];
-            if (!other.alive()) continue;
+            if (other.gone || other.mode == "DT" || other.mode == "DD") continue;
             const bool match = any_type
                 ? other.align == 0
                 : (other.type >= 0 && std::size_t(other.type) < game_data.monsters.types.size()
@@ -47,29 +47,35 @@ struct Act2Ai : ThinkCtx {
     void panther() { kin_near(false); }
     void sand_raider() { kin_near(true); }
     // The Greater Mummy's (FUN_005f2a00) within aip5: the count, a corpse
-    // (DD, not raised) and a hurt one, the last found; friends
-    // (FUN_00650d70) with align != 2 (FUN_006259b0), selectable and not
-    // udead before counting in_reach, an lUndead (MonStats +0xd & 8) not
-    // special (FUN_005a0180, 8: champion/unique/superunique). Radament's
-    // (FUN_005f2b10, class 0xe5): within aip5 + 10, any undead
-    // (FUN_0063e990) in every difficulty, and specials too on Normal only:
-    // the unique test is skipped only while the difficulty byte is 0 (the
-    // search block's +0x18, set at 0x5f2c6e).
+    // (DD, not raised) and a hurt one (FUN_00625480 != FUN_00625d10, !DT), the
+    // last found; friends (FUN_00650d70) with align != 2 (FUN_006259b0),
+    // selectable and not udead before counting in_reach, an lUndead (MonStats
+    // +0xd & 8) not special (FUN_005a0180, 8: champion/unique/superunique).
+    // Radament's (FUN_005f2b10, class 0xe5): within aip5 + 10, any undead
+    // (FUN_0063e990) in every difficulty, and specials too on Normal only: the
+    // unique test is skipped only while the difficulty byte is 0 (the search
+    // block's +0x18, set at 0x5f2c6e).
     void greater_mummy() {
+        const std::size_t radament_bin_id = std::size_t(d2d::rules::monster_ids::kRadament);
+        const int radament_row = radament_bin_id < game_data.mon_bin.size()
+            ? int(game_data.mon_bin[radament_bin_id])
+            : (game_data.mon_bin.empty() ? d2d::rules::monster_ids::kRadament : -1);
+        const bool radament = monster.type >= 0 && monster.type == radament_row;
+        const int reach = input.aip[4] + (radament ? 10 : 0);
         for (const int pack_index : near_order([&](const Monster& other) { return &other != &monster; })) {
             const auto& other = pack[std::size_t(pack_index)];
+            if (other.gone) continue;
             if (!d2d::rules::friends(monster.align, other.align) || other.align == 2) continue;
             if (other.corpse_used || other.shatter) continue;
-            const int off_x = subtile(other.unit.x) - x, off_y = subtile(other.unit.y) - y, squared = off_x * off_x + off_y * off_y;
-            const bool radament = monster.type == d2d::rules::monster_ids::kRadament;
+            if (other.type < 0 || std::size_t(other.type) >= game_data.monsters.types.size()) continue;
             const auto& other_type = game_data.monsters.types[std::size_t(other.type)];
             if (!(radament ? other_type.undead : other_type.low_undead)) continue;
             if (!(radament && monster.difficulty == 0) && other.boss != d2d::rules::Boss::none && other.boss != d2d::rules::Boss::minion) continue;
-            const int reach = input.aip[4] + (radament ? 10 : 0);
+            const int off_x = subtile(other.unit.x) - x, off_y = subtile(other.unit.y) - y, squared = off_x * off_x + off_y * off_y;
             if (squared > reach * reach) continue;
             ++input.in_reach;
-            if (other.usable_corpse()) corpse = pack_index;
-            else if (other.alive() && other.hit_points < other.stats.hit_points) aid = pack_index;
+            if (other.mode == "DD") corpse = pack_index;
+            else if (other.life_fine() != other.max_life_fine() && other.mode != "DT") aid = pack_index;
         }
         input.corpse = corpse >= 0; input.aid = aid >= 0;
         corpse_place();
