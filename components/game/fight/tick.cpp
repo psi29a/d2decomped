@@ -1161,14 +1161,20 @@ auto Fight::struck_events(const d2d::rules::StruckBlow& blow, std::uint32_t now_
             values[d2d::d2s::kMana] = *mana;
             d2d::rules::add_one_shot(actor->one_shots, kStealMana, now_ms);
         }
-        // Skill when struck (stat 201, FUN_005c05a0): the record's result flag 4 (StruckBlow::landed), a roll on the
-        // wearer's seed (FUN_0045c3e0), cast by the player on its striker, or at its own spot with none, flag 0.
-        // ponytail: a struck merc's gear isn't asked.
+        get_hit_casts(blow, false, now_ms);
+    }
+
+// Skill when struck (stat 201, FUN_005c05a0): the record's result flag 4 (StruckBlow::landed), a roll on the
+// wearer's seed (FUN_0045c3e0), cast by the wearer on its striker, or at its own spot with none, flag 0. The merc
+// files the same hooks: the monster stat initialiser (FUN_00573cb0) installs FUN_0055b800 as a player's does.
+auto Fight::get_hit_casts(const d2d::rules::StruckBlow& blow, bool merc, std::uint32_t now_ms) -> void {
+        if (!blow.struck_event || (merc && (!actor->merc || !actor->merc->alive()))) return;
         const int other = blow.striker >= 0 ? monster_index(blow.striker) : -1;
-        for (const auto& event_skill : d2d::rules::event_skills(gear_props(*game_data, actor->character.items), d2d::rules::kStatSkillOnGetHit)) {
+        auto& seed = merc ? actor->merc->seed : actor->seed;
+        for (const auto& event_skill : d2d::rules::event_skills(gear_props(*game_data, merc ? actor->character.merc_items : actor->character.items), d2d::rules::kStatSkillOnGetHit)) {
             const auto* row = game_data->skills.get(event_skill.skill);
-            if (d2d::rules::get_hit_cast(event_skill.chance, blow.landed, other >= 0, row != nullptr, actor->seed).cast)
-                static_cast<void>(item_cast({ .skill = event_skill.skill, .level = event_skill.level, .target = other }, now_ms));   // a refused cast is no cast
+            if (d2d::rules::get_hit_cast(event_skill.chance, blow.landed, other >= 0, row != nullptr, seed).cast)
+                static_cast<void>(item_cast({ .skill = event_skill.skill, .level = event_skill.level, .target = other, .merc = merc }, now_ms));   // a refused cast is no cast
         }
     }
 
@@ -1229,6 +1235,7 @@ auto Fight::hurt_side(std::span<Foe> side, std::uint32_t now_ms) -> void {
             const std::int64_t max_life = std::int64_t(merc_max_life()) << 8;
             for (const auto& blow : side[1].blows) {
                 if (life < 0x100) break;
+                get_hit_casts(blow, true, now_ms);   // its event 1 / 2 (0x57c7f3), before the striker's heal
                 unit_drain_heal(blow, life);
                 if (const std::int64_t took = d2d::rules::blow_absorbed(blow); took > 0) life = std::max(std::min(life + took, max_life), life);
                 life -= std::max<std::int64_t>(d2d::rules::blow_total(blow), 0);
