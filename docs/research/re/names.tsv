@@ -416,6 +416,7 @@ address	name	evidence
 00449c10	read_dword_7992e8	Return the dword at 0x7992e8 (source-leaf-routines.md)
 00449c20	publish_arg_7992e8	Copy the stack argument to 0x7992e8 and EAX (source-leaf-routines.md)
 00449c30	read_dword_7992e0	Return the dword at 0x7992e0 (source-leaf-routines.md)
+00449c40	publish_arg_7992e0	Copy the stack argument to 0x7992e0 and EAX (source-leaf-routines.md)
 00449e50	set_798f7c	Stores its stack argument in DAT_00798f7c (RET 4), the create queue flag; FUN_0043f850, FUN_0043fe40 and FUN_00441b70 (twice) pass 0, the MCP 0x14 reply at 0x44b15b passes 1 (frontier-ring.md, mcp-connect.md)
 0044b220	set_799308	Stores ECX in DAT_00799308 (frontier-ring.md)
 0044b6b0	app_args_init	Runs the init table 0x6d5be0; with no video option (FUN_0044d9f0), the registry's Default Command Line parsed (FUN_006c4fb0); the user name (GetUserNameA, noname on failure) into 0x7a05c4. Only caller the app start ... (unnamed-frontier.md)
