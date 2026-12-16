@@ -1380,6 +1380,7 @@ address	name	evidence
 004db570	cof_layer_tint	FUN_0062c100 unless broken, unusable or 'lit ' (GfxUtil.cpp 0x656, 0x657)
 004db670	gfx_unit_layer_ready	on screen, COF loaded, FUN_004db0d0
 004db7b0	cof_build_params	fills the cel request by unit type: tokens, layer scan, item class (GfxUtil.cpp 0x2f0)
+004dbb80	cof_lit_params	"lit " params for one cel request: record scan at [EDX+0x14], tables 0x7c8920/0x7c8980, token pad (cof-lit-params.md) Verified with tools/emu/cof_lit_params.py
 004dbe20	cof_frames_256	A COF request for the unit's token and mode (d2d_cof_build_params, FUN_006001f0); its frame count × 256. Only caller FUN_00470390 (unnamed-frontier.md)
 004dbfe0	hold_500ms	DAT_007c89cc = now + 500. Only caller FUN_004654c0 (unnamed-frontier.md)
 004dc000	screen_fade_draw	While DAT_007c89cc (set 500 ms ahead by hold_500ms, FUN_004dbfe0) is in the future, draws d2d_renderer_rect_alpha(x0, 0, x1, DAT_00711470 − 0x2f, 0, time left × 255 / ... (frontier-ring.md)
