@@ -105,6 +105,9 @@ def check(image, entry, length, cleanup, model, count, seed, mutations):
     rng = random.Random(seed)
     caught = set()
     required = {"flip result bit", "wrong stack cleanup"}
+    # Direct dword getters must distinguish real input-dependent errors.
+    # A zero-only sample, for example, cannot rule out a stuck-zero result.
+    direct_load = length == 6 and code[0] == 0xa1 and code[-1] == 0xc3
     for index in range(count):
         case = Case(index, rng)
         answer = model(case) & MASK
@@ -146,6 +149,16 @@ def check(image, entry, length, cleanup, model, count, seed, mutations):
                 "flip result bit": (answer ^ 1, *expected[1:]),
                 "wrong stack cleanup": (answer, case.stores, expected[2] + 4, saved, STOP),
             }
+            if direct_load:
+                variants = {
+                    "zero result": 0,
+                    "incoming eax": case.a,
+                    "low word only": case.v & 0xffff,
+                    "reversed bytes": int.from_bytes(case.v.to_bytes(4, "little"), "big"),
+                }
+                required.update(variants)
+                for name, value in variants.items():
+                    mutants[name] = (value, *expected[1:])
             if case.stores:
                 address, width, value = case.stores[-1]
                 prefix = case.stores[:-1]
