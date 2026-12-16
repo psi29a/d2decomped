@@ -1,0 +1,125 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Run short leaf functions against independent register and store models."""
+import argparse
+import hashlib
+import os
+import random
+from pathlib import Path
+
+import pefile
+import unicorn as uc
+from unicorn import x86_const as x
+
+SHA256 = "631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf"
+MASK = 0xffffffff
+STACK = 0x30000800
+STOP = 0x31000000
+P, Q, R = 0x20000100, 0x21000100, 0x22000100
+REGS = (x.UC_X86_REG_EAX, x.UC_X86_REG_ECX, x.UC_X86_REG_EDX,
+        x.UC_X86_REG_EBX, x.UC_X86_REG_ESI, x.UC_X86_REG_EDI, x.UC_X86_REG_EBP)
+EDGES = (0, 1, MASK, 2, 0x80000000, 0x7fffffff, 0xff, 0x100, 0xffff, 0x10000)
+
+
+class Case:
+    """Inputs and expected non-stack stores, in execution order."""
+
+    def __init__(self, index, rng):
+        self.i = index
+        self.v = EDGES[index] if index < len(EDGES) else rng.getrandbits(32)
+        self.w = rng.getrandbits(32)
+        self.a, self.c, self.d = (rng.getrandbits(32) for _ in range(3))
+        self.args = ()
+        self.inputs = []
+        self.stores = []
+
+    def put(self, address, value, width=4):
+        self.inputs.append((address, width, value))
+
+    def store(self, address, value, width=4):
+        self.stores.append((address, width, value % (1 << (8 * width))))
+
+
+def check(image, entry, length, cleanup, model, count, seed, mutations):
+    cpu = uc.Uc(uc.UC_ARCH_X86, uc.UC_MODE_32)
+    page = entry & ~4095
+    cpu.mem_map(page, 8192)
+    cpu.mem_write(entry, image.get_data(entry - image.OPTIONAL_HEADER.ImageBase, length))
+    cpu.mem_map(STOP, 4096)
+    mapped = set()
+    actual = []
+    visited = set()
+
+    def record(_, access, address, width, value, data):
+        if not STACK - 32 <= address < STACK:
+            actual.append((address, width, value % (1 << (width * 8))))
+
+    def trace(_, address, size, data):
+        visited.update(range(address, address + size))
+
+    cpu.hook_add(uc.UC_HOOK_MEM_WRITE, record)
+    cpu.hook_add(uc.UC_HOOK_CODE, trace)
+    rng = random.Random(seed)
+    caught = set()
+    required = {"flip result bit", "wrong stack cleanup"}
+    for index in range(count):
+        case = Case(index, rng)
+        answer = model(case) & MASK
+        saved = tuple(rng.getrandbits(32) for _ in range(4))
+        for reg, value in zip(REGS, (case.a, case.c, case.d, *saved)):
+            cpu.reg_write(reg, value & MASK)
+        cpu.reg_write(x.UC_X86_REG_ESP, STACK)
+        cpu.reg_write(x.UC_X86_REG_EFLAGS, 2)
+        for offset, value in enumerate((STOP, *case.args)):
+            case.put(STACK + 4 * offset, value)
+        for address, width, value in case.inputs + case.stores:
+            for base in {address & ~4095, (address + width - 1) & ~4095} - mapped:
+                cpu.mem_map(base, 4096)
+                mapped.add(base)
+        for base in mapped:
+            cpu.mem_write(base, bytes([index % 256]) * 4096)
+        for address, width, value in case.inputs:
+            cpu.mem_write(address, (value & MASK).to_bytes(4, 'little')[:width])
+        actual.clear()
+        cpu.emu_start(entry, STOP, count=64)
+        got = (cpu.reg_read(REGS[0]), actual, cpu.reg_read(x.UC_X86_REG_ESP),
+               tuple(cpu.reg_read(reg) for reg in REGS[3:]), cpu.reg_read(x.UC_X86_REG_EIP))
+        expected = (answer, case.stores, STACK + 4 + cleanup, saved, STOP)
+        if got != expected:
+            raise AssertionError(f"{entry:08x} case {index}: {got} != {expected}")
+        if mutations:
+            # Feed alternate predictions through the same tuple comparison.
+            mutants = {
+                "flip result bit": (answer ^ 1, *expected[1:]),
+                "wrong stack cleanup": (answer, case.stores, expected[2] + 4, saved, STOP),
+            }
+            if case.stores:
+                address, width, value = case.stores[-1]
+                prefix = case.stores[:-1]
+                mutants["missing store"] = (answer, prefix, *expected[2:])
+                bad = prefix + [(address, width, value ^ 1)]
+                mutants["wrong store value"] = (answer, bad, *expected[2:])
+                required.update(mutants)
+            for name, prediction in mutants.items():
+                if got != prediction:
+                    caught.add(name)
+    if visited != set(range(entry, entry + length)):
+        raise AssertionError(f"{entry:08x}: incomplete instruction coverage")
+    if mutations and required - caught:
+        raise AssertionError(f"surviving mutations: {required - caught}")
+    print(f"ok {entry:08x}: {count} cases, {length} bytes covered", sorted(caught))
+
+
+def main(entry, length, cleanup, model):
+    parser = argparse.ArgumentParser(description=model.__doc__)
+    parser.add_argument("--exe", default=os.environ.get("D2_GAME_EXE"))
+    parser.add_argument("--count", type=int, default=300)
+    parser.add_argument("--seed", type=int, default=1)
+    parser.add_argument("--mutation-check", action="store_true")
+    args = parser.parse_args()
+    if not args.exe or not 1 <= args.count <= 100000:
+        parser.error("supply --exe or D2_GAME_EXE and a count from 1 to 100000")
+    data = Path(args.exe).read_bytes()
+    if hashlib.sha256(data).hexdigest() != SHA256:
+        parser.error("expected game.exe 1.14d")
+    check(pefile.PE(data=data, fast_load=True), entry, length, cleanup,
+          model, args.count, args.seed, args.mutation_check)

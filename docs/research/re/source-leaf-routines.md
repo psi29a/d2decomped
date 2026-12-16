@@ -1,0 +1,17 @@
+# Short routines in game.exe 1.14d
+
+Each row names a separate emulator test. With D2_GAME_EXE set to the local
+1.14d executable, run the named Python file from tools/emu with
+`--count 300 --seed 1 --mutation-check` and repeat with seed 37.
+
+The shared rig checks the image hash, executes original instructions with
+synthetic inputs and compares EAX, return address, stack cleanup, preserved
+EBX/ESI/EDI/EBP and ordered stores outside the stack scratch area. It requires
+every instruction byte to execute across the cases. This does not establish
+all paths, valid game inputs, caller intent or parity with the port.
+Addresses under Reference are sites from game-calls.tsv, in hexadecimal.
+Cleanup excludes the return address. Sizes and cleanup are in bytes.
+
+| Address | Oracle | Size | Cleanup | Reference | Observation |
+|---|---|---:|---:|---|---|
+| `FUN_00401070` | `init_sparse_fields_808.py` | 29 | 0 | call `004082e0` | Install 0x6ff984 and zero fields at +4, +8, +0x408 and +0x808. |
