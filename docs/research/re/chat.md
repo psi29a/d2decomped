@@ -135,7 +135,8 @@ tiles). `FUN_00649d00` and `FUN_0064fb90` set the dynamic pair from the
 pixel. The corner `0x7bf214` / `0x7bf218` is the view's `+0x24` / `+0x28`
 (`FUN_004a0e70` copies it with `FUN_004760c0`); `FUN_0044c990` sets it
 (`FUN_004760a0`) to the player's point less half the view's rect
-(`FUN_00476070`: `+4..+0x10`, {0, 0, W, H - 40} with no side panel), plus
+(`FUN_00476070`: `+4..+0x10`, {0, 0, W, H - 40} with no side panel;
+**Verified**: `tools/emu/view_rect_get.py` runs the four copies for real), plus
 the shake (`FUN_00476d40`). So the point lands where d2d's floors put the
 camera, `kFloorViewY` = (H - 40) / 2, 12 rows above `kViewY` (H/2 - 8),
 where d2d draws a unit's feet (that row is still in unverified.md). x is
