@@ -6,7 +6,7 @@ Run: cd tools/emu && .venv/bin/python menu_message_lines.py --exe /path/to/game.
 
 # gaps-runs: FUN_004330a0
 
-`FUN_004330a0` (0x4330a0..0x433123, 134 bytes, `RET 8`, the callee cleaning
+`FUN_004330a0` (0x4330a0..0x433125, 134 bytes, `RET 8`, the callee cleaning
 its two stack words):
 
     PUSH EBP ; MOV EBP,ESP ; SUB ESP,0x800 ; PUSH ESI ; PUSH EDI
@@ -61,7 +61,7 @@ import os
 import random
 from pathlib import Path
 
-from unicorn.x86_const import UC_X86_REG_ECX, UC_X86_REG_EDX
+from unicorn.x86_const import UC_X86_REG_ECX, UC_X86_REG_EDX, UC_X86_REG_EIP, UC_X86_REG_ESP
 
 import emu
 
@@ -118,6 +118,12 @@ class Rig:
         self.events = []
         answer = machine.call(FUNC, box, colour, edx=src,
                               regs={"ebx": ebx}, limit=CALL_LIMIT)
+        eip = machine.mu.reg_read(UC_X86_REG_EIP)
+        if eip != emu.RET_MAGIC:
+            raise RuntimeError(f"FUN_{FUNC:08x} did not return cleanly: eip=0x{eip:08x}")
+        esp = machine.mu.reg_read(UC_X86_REG_ESP)
+        if esp != emu.STACK + emu.STACK_SIZE - 0x1000:
+            raise RuntimeError(f"FUN_{FUNC:08x} left ESP at 0x{esp:08x}")
         return {"returned": True, "eax": answer, "events": list(self.events)}
 
 
