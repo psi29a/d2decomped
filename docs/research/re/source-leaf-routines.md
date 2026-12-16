@@ -86,3 +86,4 @@ Cleanup excludes the return address. Sizes and cleanup are in bytes.
 | `FUN_004b1670` | `read_dword_7c0d2d.py` | 6 | 0 | call `004bfc50` | Return the dword at 0x7c0d2d. |
 | `FUN_004b32e0` | `read_dword_7c0d47.py` | 6 | 0 | call `004a1950` | Return the dword at 0x7c0d47. |
 | `FUN_004b6410` | `init_packed_726df9.py` | 35 | 0 | call `004b66b0` | Write two unaligned dwords and a word then return one. |
+| `FUN_004b8580` | `optional_field_44.py` | 12 | 0 | call `004b1a87` | Return ECX+0x44 contents or minus one for null. |

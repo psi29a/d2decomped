@@ -1181,6 +1181,7 @@ address	name	evidence
 004b7c60	dialog_keys_cache	Two bound keys (d2d_keyconfig_key_of, each below 0xe0) into 0x7273f4 and 0x727400. Callers FUN_004b7cd0, FUN_004b7eb0 (ui-module-frontier.md)
 004b7cd0	dialog_open	Fastcall: npc_dialog_window_flag, FUN_004898d0, mouse reset; refuses a null callback or a positive fifth argument; a 0xb10-byte dialog (line 0x396) pushed on DAT_007c0e54: tick count, the background ... (ui-module-frontier.md)
 004b82f0	dialog_select_line	ECX NPC window, EDX line: stores +0x44 for -1 or a selectable line, halts otherwise (npc-menu.md "The selected line")
+004b8580	optional_field_44	Return ECX+0x44 contents or minus one for null (source-leaf-routines.md)
 004b85e0	dialog_count	Returns DAT_007c0e5c. Callers FUN_00453910 (a dialog up refuses UI 5) and FUN_004b8cb0 (ui-module-frontier.md)
 004b8920	trade_reset	DAT_007c0e78 = 0, DAT_007c0e68 = 0, byte DAT_007c0e80 = 1 (frontier-ring.md)
 004b8a10	trade_state_open	1 when DAT_007c0e7c is 1 or 2 (frontier-ring.md)
