@@ -11,8 +11,8 @@ def model(c):
     c.args = (c.p, c.q)
     left = c.v
     right = c.v if c.i % 3 == 0 else c.w
-    c.put(c.p + 2, left)
-    c.put(c.q + 2, right)
+    c.put(c.p + 2, left, 2)
+    c.put(c.q + 2, right, 2)
     return (left & 0xffff) - (right & 0xffff)
 
 
