@@ -65,6 +65,12 @@ class Rig:
         machine.hook(DEBUG_FREE, self.on_free, 2)
         machine.hook(FILE_READ, self.on_read, 3)
 
+    def reset(self, data):
+        self.path_log = []
+        self.free_log = []
+        self.read_log = []
+        self.data = data
+
     def on_path(self, e):
         ebx = e.mu.reg_read(UC_X86_REG_EBX)
         edi = e.mu.reg_read(UC_X86_REG_EDI)
@@ -198,9 +204,18 @@ def first_diff(want, got):
     return None
 
 
+def rig_for(machine, case):
+    """One Rig per emulator: its three hooks are installed once."""
+    rig = getattr(machine, "_font_entry_load_rig", None)
+    if rig is None:
+        rig = machine._font_entry_load_rig = Rig(machine, case["data"])
+    rig.reset(case["data"])
+    return rig
+
+
 def check_case(machine, case):
     build_case(machine, case)
-    rig = Rig(machine, case["data"])
+    rig = rig_for(machine, case)
     got_ret = machine.call(FUNC, regs={"eax": case["font_id"]}, limit=LIMIT)
     eip = machine.mu.reg_read(UC_X86_REG_EIP)
     if eip != emu.RET_MAGIC:
@@ -218,7 +233,7 @@ def mutated_check(machine, name, case):
     """One bent-expectation run against the real function; None when it matches."""
     build_case(machine, case)
     bent = mutated_predict(name, case)
-    rig = Rig(machine, case["data"])
+    rig = rig_for(machine, case)
     got_ret = machine.call(FUNC, regs={"eax": case["font_id"]}, limit=LIMIT)
     eip = machine.mu.reg_read(UC_X86_REG_EIP)
     if eip != emu.RET_MAGIC:
