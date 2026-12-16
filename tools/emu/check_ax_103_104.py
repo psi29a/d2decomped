@@ -13,8 +13,10 @@ def model(c):
     c.c = c.i % 7
     c.d = c.q if c.i % 3 else 0
     entry = (0, 0x10000, c.w)[(c.i // 8) % 3]
+    if ax not in (0x103, 0x104):
+        return 1
     c.put(0x71269c + c.c * 12, entry)
-    if (c.a & 0xffff) not in (0x103, 0x104) or not entry:
+    if not entry:
         return 1
     if c.d:
         c.store(c.q, 0xf8a, 2)
