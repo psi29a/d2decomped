@@ -6,7 +6,7 @@ Run: cd tools/emu && .venv/bin/python roster_record_fill.py --exe /path/to/game.
 
 # gaps-runs: FUN_004793c0
 
-`FUN_004793c0` (0x4793c0..0x479460, 0xa3 bytes, RET 0x1c — seven stack
+`FUN_004793c0` (0x4793c0..0x479462, 0xa3 bytes, RET 0x1c — seven stack
 arguments; the record arrives in **EAX**, the first string in **EDI**, the
 second in **EBX**; `FUN_0047a6f0` calls it from 0x47a75d and 0x47a822 to
 fill a party-roster record, party.md "S->C 0x5b player joins"):
@@ -56,6 +56,7 @@ import random
 from pathlib import Path
 
 import emu
+from unicorn.x86_const import UC_X86_REG_EIP, UC_X86_REG_ESP
 
 FUNC = 0x4793C0
 SHA256 = "631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf"
@@ -225,7 +226,14 @@ class Rig:
         self.world = {"dest": dest, "s1": p1, "s2": p2, "s3": p3}
         answer = m.call(FUNC, f10, f1c, w20, w22, f30, w44, p3,
                         regs={"eax": dest, "edi": p1, "ebx": p2},
-                        limit=LIMIT) & MASK
+                        limit=LIMIT)
+        eip = m.mu.reg_read(UC_X86_REG_EIP)
+        if eip != emu.RET_MAGIC:
+            raise RuntimeError(f"FUN_{FUNC:08x} did not return cleanly: eip=0x{eip:08x}")
+        esp = m.mu.reg_read(UC_X86_REG_ESP)
+        if esp != emu.STACK + emu.STACK_SIZE - 0x1000:
+            raise RuntimeError(f"FUN_{FUNC:08x} left ESP at 0x{esp:08x}")
+        answer &= MASK
         plain = (s2 == "")
         record = {"f10": m.r32(dest + 0x10), "f1c": m.r32(dest + 0x1c),
                   "d20": m.r32(dest + 0x20), "f30": m.r32(dest + 0x30),
