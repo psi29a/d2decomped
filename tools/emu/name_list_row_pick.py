@@ -23,7 +23,7 @@ item_rare_roll):
     count2 = (72*[T] - cur + base) / 72
     count2 <= 0: return 0 (the low word of EAX is zeroed)
     scan: walk = cur, i = 0; while i < count2: when 0x65e710 (item, walk)
-      is non-zero and fewer than 512 rows are kept, keep (i + count1,
+      is non-zero and fewer than 511 rows (0x1ff) are kept, keep (i + count1,
       walk); walk += 72, i += 1
     kept none: return 0
     0x627d90 (item): the record word [item] == 4 and non-null:
@@ -56,7 +56,7 @@ the filter call count (the scan count).
 
 The fixed cases take a prefix-range pick (selector 1), a suffix-range pick
 (selector 0), a null section a and b, an empty range, a reversed range
-(count2 <= 0), no row passing, the 512 cap, an item word other than 4 with
+(count2 <= 0), no row passing, the 511 cap, an item word other than 4 with
 no row passing, a single row, unaligned section offsets (the division
 rounds toward zero), a larger multi-row pick and a large selector value.
 `--mutation-check` plants one defect per run; a mutant must be caught by a
@@ -257,7 +257,7 @@ def case(selector=1, nrow=9, sec_a_off=144, sec_b_off=360, allow=None,
 
 def fixed_cases():
     """The prefix-range pick; the suffix-range pick; a null section a and b;
-    an empty range; a reversed range; no row passing; the 512 cap; an item
+    an empty range; a reversed range; no row passing; the 511 cap; an item
     word other than 4 with no row passing; a single row; unaligned section
     offsets; a larger multi-row pick; a large selector value."""
     return [
