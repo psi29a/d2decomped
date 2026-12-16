@@ -45,3 +45,4 @@ Cleanup excludes the return address. Sizes and cleanup are in bytes.
 | `FUN_00449e40` | `read_dword_798f7c.py` | 6 | 0 | call `00441b70` | Return the dword at 0x798f7c. |
 | `FUN_0044b850` | `read_1ef_mask_04.py` | 16 | 0 | call `00453100` | Return bit 2 in place from byte +0x1ef via 0x7a0438. |
 | `FUN_0044be80` | `set_dword_7a0660.py` | 7 | 0 | call `0047e720` | Store ECX at 0x7a0660. |
+| `FUN_0044be90` | `read_dword_7a0660.py` | 6 | 0 | call `0047e750` | Return the dword at 0x7a0660. |

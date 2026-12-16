@@ -440,6 +440,7 @@ address	name	evidence
 0044bd20	net_watchdog_check	Disasm 0x44bd20..0x44bd8e + tools/emu/net_watchdog_check.py oracle 2026-12-11
 0044be30	word_high_byte_set	Fastcall record in ECX, the byte in DL: the word at +0 is masked 0xe0ff, ORed with DL << 8 and stored as a word, so the high byte becomes DL and the low byte is kept; ESI restored, EAX's upper half kept. No call site (frontier-small-44.md)
 0044be80	set_dword_7a0660	Store ECX at 0x7a0660 (source-leaf-routines.md)
+0044be90	read_dword_7a0660	Return the dword at 0x7a0660 (source-leaf-routines.md)
 0044bf00	global_70f234_get	no args: returns the dword at 0x70f234; FUN_00461250 command 8 tests its bit 8 (collision.md "The client's command switch")
 0044bf10	global_70f2bc_get	no args: returns the dword at 0x70f2bc; FUN_00461250 command 8 tests its bit 8 (collision.md "The client's command switch")
 0044bf30	get_7a0650	Returns DAT_007a0650 (frontier-ring.md)
