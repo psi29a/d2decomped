@@ -1,4 +1,7 @@
 address	name	evidence
+00401070	init_sparse_fields_808	Install 0x6ff984 and zero fields at +4, +8, +0x408 and +0x808 (source-leaf-routines.md)
+00401210	field_04_nonzero	Test the dword at ECX+4 for nonzero (source-leaf-routines.md)
+00402c10	compare_unsigned_at_0	Compare unsigned fields at offset 0 returning minus one, zero or one (source-leaf-routines.md)
 00402fe0	entry_table_zero	Zeroes a 256-entry table of stride 0x228 at the base in EAX: dword at +4, then dwords/words/bytes around base+0x212 (X-0x20e, X-0xa/-0x6, words X-2/X, dwords X+2..X+0x12, bytes X-0x20a and X-0x10a). Only caller FUN_00402ee0 (unnamed-frontier.md)
 00403040	vector_ctor_iterator	calls arg 4 arg 3 times (the MSVC array constructor loop)
 00404110	bounded_str_copy	Copies from EDI into the buffer at EDX with ECX as budget; plain RET. Copies the NUL too: on a NUL with budget left it returns without a further write, else one NUL is written at the copy end and a scan follows to the next NUL; every exit returns (final scan position - source start) - 1. Callers FUN_00403fa0 and FUN_004040b0
@@ -349,12 +352,18 @@ address	name	evidence
 00426cf0	sevt_list_compact	one argument in ECX (a Storm intrusive-list object), no EBP frame, plain RET: the head is at +8, each node keeps its previous link at +0 and its offset at +4; walks the list, and for each node with a non-zero previous link computes a target (off + (node - elem[4]) when off is non-negative (signed), else ~off), writes the previous link into the target, sets elem[4] = off, and zeroes the node's two link fields (MOV EAX,[ECX+8]; TEST EAX,EAX; JLE 0x426d2a; MOV EDI,[EAX]; TEST EDI,EDI; JZ 0x426cf2; MOV ESI,[EAX+4]; TEST ESI,ESI; JGE 0x426d0a; NOT ESI; JMP 0x426d11; MOV [ESI],EDI; MOV [EDX+4],ESI; MOV [EAX],0; MOV [EAX+4],0; JMP 0x426cf2; POP EDI; POP ESI; RET). Two call sites: 0x426d33 inside FUN_00426d30 and 0x6cb385 (global 0x7088e8) (sevt-cpp.md)
 00426d30	sevt_list_compact_relink	No arguments, no frame, no return value: the list object pointer is in ECX. Calls FUN_00426cf0(ECX) (the list-compact walk, hooked by the oracle because it does not return on a live list whose stores miss obj+8), then reloads ESI from [obj+4] (the previous link); when that link is zero it returns unchanged, else it computes a target ([obj+8] + (obj+4) - [esi+4] when [obj+8] is non-negative (signed), else ~[obj+8]), writes the previous link at that target, writes [obj+8] into [esi+4], and zeroes [obj+4] and [obj+8]. EAX at the RET is obj+4 (the LEA), whatever the callee returned. No callers in the image (XrefsTo: 0) (sevt-cpp.md)
 00426e80	break_cmd_add	Under 0x77930c: a 12-byte AUBREAKCMD node holding the argument pushed on the list 0x7088ec. Only caller FUN_00420290 (unnamed-frontier.md)
+00427420	append_be_word	Append the low word of ECX high byte first and advance the cursor twice (source-leaf-routines.md)
 0042dca0	inflate_fast	the three inflate messages "invalid distance too far back", "invalid distance code", "invalid literal/length code"; the out_p - bound distance test, the wnext / whave window wrap and the in_limit / out_limit pair; checked by tools/emu/inflate_fast.py
 0042e120	inflate_table	ECX the kind of table (0 code-lengths, 1 lengths, 2 distances), EDX the lengths, then the count, the code **, the root-bits unsigned * and work[] on the stack (ret 0x10). Counts the lengths, clamps the root bits between the shortest and longest code, sorts the symbols into work[], fills the root table and its sub-tables; ENOUGH_LENS 852 and ENOUGH_DISTS 592 give +1, an over-subscribed or incomplete set gives -1, a set with no symbol gives two op 64 entries and *bits 1. Checked by tools/emu/inflate_table.py --mutation-check (zlib.md)
 0042e5b0	sevt_jmp_686900	4 instructions, 9 bytes: PUSH EBP; MOV EBP,ESP; POP EBP; JMP 0x686900; the PUSH/POP restores EBP and leaves ESP unchanged, so EIP becomes the jump target and nothing else changes. No arguments, no return. The target 0x686900 (FUN_00686900) is in the CRT region; it reads two string pointers and was not traced further. No callers in the image (XrefsTo: 0) (sevt-trampolines.md)
 0042e5d0	words_byteswap	ECX words, EDX count: swaps the two bytes of each word (ROL 8) (frontier-ring.md)
 0042e600	sevt_word_store	stdcall ret 0x4: one stack argument and a pointer in ECX; stores the low 16 bits of the argument into *ECX (MOV CX,word ptr [EBP+0x8]; MOV word ptr [EAX],CX). The return value is not set. No callers in the image (XrefsTo: 0) (sevt-cpp.md)
 0042e650	sevt_table_store	stdcall ret 0x4: one stack argument (the destination pointer) and a source word at *ECX; when that word is below 0x100, stores the table word at 0x730578 + 2 * word into *arg, otherwise stores the source word itself (CMP AX,0x100; JAE; MOVZX EAX,AX / MOVZX ECX,[EAX*2+0x730578]; MOV EAX,[EBP+0x8]; MOV word ptr [EAX],CX). No callers in the image (XrefsTo: 0) (sevt-cpp.md)
+0042e680	arg_read_offset_8	Read dword at argument plus 8 (source-leaf-routines.md)
+0042e690	arg_read_offset_12	Read dword at argument plus 12 (source-leaf-routines.md)
+0042e6a0	set_dword_7795bc	Store ECX at 0x7795bc (source-leaf-routines.md)
+0042e6b0	set_dword_779954	Store 1 at 0x779954 (source-leaf-routines.md)
+0042f6d0	read_dword_779974	Return the dword at 0x779974 (source-leaf-routines.md)
 0042f990	bnet_progress_display_set	Clears the record DAT_00779978, clamps the client DAT_0077abf0 slot +0x4c answer to 100, sets its percent of the control DAT_0077997c frame count with image_set_40_clamped and gives "%d%%" to FUN_004fcff0 when the record is set. Caller 0x43b868 (src-frontier.md)
 0042fa20	sevt_connect_aborted_set	No arguments, no frame, no lock: MOV dword ptr [0x0077932c],0; RET; zeroes the global that FUN_0042fa30 reads. One call site: 0x43bfb0 inside FUN_0043bf60 (sevt-cpp.md)
 0042fa30	sevt_connect_aborted_get	No arguments, no frame, no lock: MOV EAX,[0x0077932c]; RET; returns the dword at 0x77932c. Two call sites: 0x43b85f (the ret 4 routine at 0x43b850, which tests the result with TEST EAX,EAX; JNE) and 0x43c053 (inside FUN_0043bf60) (sevt-cpp.md)
@@ -386,6 +395,7 @@ address	name	evidence
 00434a00	frontend_char_enter	Copies the name string into record DAT_007795d4+0xbd and a second string into +0xd5, stores the flag word at +0x1ef, runs char_create_class_flags; DAT_007795ec picks the arm: 1/3 gate on the interface method at DAT_0077abf0+0x68 (zero answers run FUN_0043c4f0/FUN_0043bf60 then FUN_0043c180), 0/2 the config dance into +0x209 and FUN_004f9190, other states the realm poll chain (FUN_00449c00 / FUN_00449ad0 / FUN_00449b30) or the connecting screen. Callers FUN_00439840, FUN_00439af0 (src-frontier.md). Verified frontend_char_enter.py
 004359d0	frontend_screen_run	ECX record -> DAT_007795d4; FUN_004f8fe0 first, FUN_004f90a0(1), screen body; tail FUN_004f9180 / FUN_004fa590 / FUN_00515020..70 / FUN_00524e40, zeroes record +0xa5..+0xb9 (6 dwords), FUN_004fa550; returns DAT_007795e8; data ref 0x70896c (net-join.md "Who calls the shutdown")
 00435e00	frontend_ret1_00435580	FUN_00435580, then 1. Only caller FUN_00439840 (src-frontier.md)
+00436ea0	read_dword_7799d8	Return the dword at 0x7799d8 (source-leaf-routines.md)
 00437a20	realm_known	EDI name: 1 when it matches (case-insensitive, FUN_00413590) one of the realm names, else 0. Callers FUN_0043a0d0, FUN_0043b080 (src-frontier.md)
 00437d00	char_select_block_addr	No arg, no frame: the six bytes b8 40 9a 77 00 c3 are MOV EAX,0x00779a40 then RET, so the answer is that immediate with no read and no write; two call sites inside FUN_00435e10 (XrefsTo 2026-12-05).
 00437d20	char_select_strings_init	Once (DAT_00779da8): seven strings converted, then the 0x80-word slots from 0x779df0 to 0x77abf0 filled (FUN_005264f0), 1 at the first failure. Only caller FUN_00438ad0 (src-frontier.md)
@@ -402,9 +412,11 @@ address	name	evidence
 0043b830	frontend_flag_77ac04_get	No arg, no frame: the six bytes read DAT_0077ac04 into EAX and write nothing; one call site at 0x437528 (XrefsTo 2026-12-05).
 0043b840	frontend_flag_77ac08_get	No arg, no frame: the six bytes read DAT_0077ac08 into EAX and write nothing; one call site in FUN_00435330 at 0x435354 (XrefsTo 2026-12-05).
 0043b9f0	bnet_message_box	ECX a {code, text} pair: the stack probe at 0x6831b0 reserves 0x100c, three 0x400-unit buffers are zeroed and `code - 1` switches over 27 entries (table at 0x43bed0), past which the default row is title 0x1480, text 0x1445, third 0x1446. The tail loads the text, the third text and the title through FUN_00524a30/FUN_00526790 and raises FUN_00433130 (mode 1) or FUN_004331c0 (mode 2); codes 6 and 10 build the wide text with FUN_00403040 + narrow_to_wide and raise FUN_004332b0 (a null text is the internal error at line 0x2ad then exit(-1)), code 14 compares 0x77abf4 with [0x7795d4]+0x8d and keeps a count in [0x70cc4c], code 27 copies the text with FUN_00526e40 and returns early. The callback is 0x4336c0, or 0x435330 for codes 13..15 and 0x4301a0 for codes 19..26, which also clear the flag that runs FUN_00449ad0 and the client's +0x10 slot. Six call sites in FUN_0043bf60, FUN_0043c180 and FUN_0043bf40 (XrefsTo, measured 2026-12-13); (frontend-mainmenus.md); tools/emu/bnet_message_box.py
+0043c6a0	mark_77ac34_if_set	Set bit 1 at 0x77ac34 only for nonzero ECX (source-leaf-routines.md)
 0043cc00	str_find_char_reg_pick	One stack argument (the selector at [EBP+8]), read before the two pushes, ret 4: selector 0 calls str_find_char (0x413490), any other value FUN_004134d0; PUSH EDX then PUSH ECX, so the callee reads ECX's value at its first stack word and EDX's at its second, both pop those two words (RET 8) and their EAX is the result. 0 callers (str-helpers.md)
 0043d990	chat_edit_focus	No argument and no frame: DAT_0077bd94 (the chat edit box control) is read into EAX and, when it is not 0, pushed to focus_control_set (FUN_004f91c0, ret 4) whose answer the function gives back; a zero slot gives 0 with no call and keeps its value. 3 call sites (src-frontier.md)
 0043d9b0	chat_request_id_callback	EBP frame, one stack argument (ret 4): the request id word DAT_0070cd60 is incremented with the JZ at 0x43d9c4 back on the ADD (0xffff gives 1, 0 is skipped) and stored as a word, then the argument at [EBP+8] goes to the callback DAT_0077bda4, which pops its own word; the answer is dropped and 1 is returned. No call site (src-frontier.md)
+0043db10	read_dword_77bbf8	Return the dword at 0x77bbf8 (source-leaf-routines.md)
 0043dc30	record_realm_gate	No argument, no frame: DAT_0077bbd8 (the frontend record) is read with no null test and its +0x22d byte compared with 0; a zero byte gives 0, else 0x449b30 (the realm test, chatdlg.md) nonzero gives 0 and its 0 gives -1. callers FUN_00445c70 at 0x445df0 and FUN_00445ff0 at 0x445ff4 (call scan, 2026-12-05) (src-frontier.md)
 0043dd00	indexed_message_copy	Two registers in and no stack argument: EAX an index, ESI the destination. CMP EAX,6 then a read-only dword jump table at 0x43dda8 selects one of seven message IDs (0x0fab, 0x0faa, 0x0fa9, 0x0fa8, 0x0fa7, 0x2771, 0x2772) while any word above 6 takes ID 0x1507; FUN_00524a30 resolves that ID, its pointer travels in EDX and the function tail-jumps to wide_copy (FUN_005267e0). Caller FUN_0043ddd0 at 0x43dfb8 reads an index byte at record+0x1ee - see indexed-message-copy.md
 0043ddd0	chatdlg_panel_build	No argument and a plain RET: clears the seventeen control slots DAT_0077b058..DAT_0077b098, resolves eleven descriptors with FUN_004f93c0 (five tab buttons into DAT_0077b070..DAT_0077b080, a sprite and a marker, two buttons into DAT_0077b050/DAT_0077b054, the chat box 0x70d1e0 into DAT_0077bc40), disables DAT_0077b074 with FUN_004f96f0, then adds four lines to DAT_0077bc40 - title, the record count formatted with " %d " and the indexed message, a status line 0x2b74 and a ladder pick chosen by ((flags>>8)&0x1f) divided by ((flags&0x20)|0x80)>>5 - and labels DAT_0077bd98 with 0x2b73 when 0x70d2a0 resolves. Caller FUN_00441b70 at 0x441c89 on a zero record byte at +0x361 (chatdlg-panel-build.md)
@@ -415,22 +427,45 @@ address	name	evidence
 00441500	bnet_poll	One stack word it leaves unread (`RET 4`): one poll of the battle.net client. `SetRect` fills a 20-byte local, `FUN_004f97b0` picks `DAT_0077bc18` or `DAT_0077bc14` for `FUN_004f9160`, a state-2 pending word past `0x7530` reports `0x1415` and clears the state, then the state word `DAT_0077bbe4` picks a block: state 1 raises the serial `DAT_0070cd60` and hands the new peer word to the interface slot `+0x34`, state 2 accepts (command 0 writes `client + 0x19`, `+0x1d`, `+0x229` and the name at `+0x37`, sets `DAT_0077bda0`, calls the slot `+0x3c`, `FUN_004f9160` and `FUN_004f9190`), state 3 switches on the word at `+4` of the packet from `FUN_00449d50`. Three tail timers (`DAT_0077bdc0` and `DAT_0077bdbc` at `0x3a98`, `DAT_0077bdb8` at `0x3e8`) then `FUN_0043e3a0`; the work flag `FUN_00447a10 | FUN_00449b70` sends the poll back to the dispatch. Both command tables are read out of the image at `0x44199c` and `0x441a4c`. No caller; `FUN_00441b70` pushes the address to `FUN_004fa590` at `0x441fa1` (bn-poll.md)
 00442150	d2win_screen_run	ECX record -> DAT_0077bbd8; FUN_004f8fe0 (setup), FUN_004f90a0(1), FUN_00441b70 (body), FUN_004fa550; returns DAT_0077bda0; referenced by a data word at 0x70cd14 (net-join.md "Who calls the shutdown")
 004423b0	chatdlg_typed_line	ECX the typed line: FUN_0043f510 keeps it in the history, then a ladder of chat_prefix_compare tests picks the command (chatdlg.md "The commands a typed line runs"); XrefsTo: one call, FUN_004428d0 at 0x44281e
+004435d0	third_arg_ascii_range	Accept first byte of argument three from 32 through 127 inclusive (source-leaf-routines.md)
 00446d90	bnet_figure_token	EAX text, EDX user flags, EDI record: the figure token in AL (comcallback.md "The figure token"); the flag ladder, the product switch over the four-byte product the text carries little-endian, the D2 character parse into +0x46, +0x36, +0x66, +0x76, +0x86, +0x88, +0x8a, +0x8c and +0x94, and the tail's default look. Callers FUN_00447fd0 and FUN_00449050; tools/emu/bnet_figure_token.py
 00447bb0	composite_user_list	No argument: sorts the DAT_00798f34 list (link +0xb0) by the rank of the user flags +0x90 (bit 2 -> 4, bit 8 -> 3, bit 1 -> 2, bit 4 -> 1, else 0), each record after the first going before the first sorted record of a lower rank, then walks the sorted list writing each figure's flags with FUN_00505360 and, for the shown 11 (DAT_00798f44 .. +0xb), their slot with FUN_005052b0 (0x46 then 0x3c apart); the sorted head goes back to DAT_00798f34 (comcallback.md)
+00449bf0	publish_arg_79929c	Copy the stack argument to 0x79929c and EAX (source-leaf-routines.md)
+00449c10	read_dword_7992e8	Return the dword at 0x7992e8 (source-leaf-routines.md)
+00449c20	publish_arg_7992e8	Copy the stack argument to 0x7992e8 and EAX (source-leaf-routines.md)
+00449c30	read_dword_7992e0	Return the dword at 0x7992e0 (source-leaf-routines.md)
+00449c40	publish_arg_7992e0	Copy the stack argument to 0x7992e0 and EAX (source-leaf-routines.md)
+00449c50	read_dword_799298	Return the dword at 0x799298 (source-leaf-routines.md)
+00449c60	publish_arg_799298	Copy the stack argument to 0x799298 and EAX (source-leaf-routines.md)
+00449c70	read_dword_7992f0	Return the dword at 0x7992f0 (source-leaf-routines.md)
+00449c80	publish_arg_7992f0	Copy the stack argument to 0x7992f0 and EAX (source-leaf-routines.md)
+00449c90	publish_arg_799100	Copy the stack argument to 0x799100 and EAX (source-leaf-routines.md)
+00449cc0	publish_arg_7992a0	Copy the stack argument to 0x7992a0 and EAX (source-leaf-routines.md)
+00449d90	publish_arg_7992a8	Copy the stack argument to 0x7992a8 and EAX (source-leaf-routines.md)
+00449db0	publish_arg_798f5c	Copy the stack argument to 0x798f5c and EAX (source-leaf-routines.md)
+00449dd0	publish_arg_798f84	Copy the stack argument to 0x798f84 and EAX (source-leaf-routines.md)
+00449e20	read_dword_799104	Return the dword at 0x799104 (source-leaf-routines.md)
+00449e40	read_dword_798f7c	Return the dword at 0x798f7c (source-leaf-routines.md)
 00449b70	mcp_poll_dispatch	No argument, bare ret: DAT_00798fb4 (the realm connection) null returns 0; else the connection, a 0x400-byte stack buffer and 0x400 go to FUN_006bc120 (member_170_call_guarded), and a nonzero low word of the count sends the buffer and that word to FUN_0044b190, which calls the handler at 0x70ed00 + 4 * id for an id (buffer[0]) under 0x1a. Returns 1 whatever the handler answered. Callers in game-calls.tsv: 0x432fa0, 0x432fe0, 0x433020, 0x433060, 0x43dbf0, bnet_poll, 0x443880, FUN_0044efa0 (mcp-connect.md)
 00449e50	set_798f7c	Stores its stack argument in DAT_00798f7c (RET 4), the create queue flag; FUN_0043f850, FUN_0043fe40 and FUN_00441b70 (twice) pass 0, the MCP 0x14 reply at 0x44b15b passes 1 (frontier-ring.md, mcp-connect.md)
 0044b220	set_799308	Stores ECX in DAT_00799308 (frontier-ring.md)
 0044b6b0	app_args_init	Runs the init table 0x6d5be0; with no video option (FUN_0044d9f0), the registry's Default Command Line parsed (FUN_006c4fb0); the user name (GetUserNameA, noname on failure) into 0x7a05c4. Only caller the app start ... (unnamed-frontier.md)
 0044b7a0	get_7a0438	Returns DAT_007a0438, the launch record. Only caller FUN_0044e5a0 (unnamed-frontier.md)
 0044b820	launch_game_name	The launch record's +0x37 string when not empty, else null. Only caller FUN_00459e90 (unnamed-frontier.md)
+0044b850	read_1ef_mask_04	Return bit 2 in place from byte +0x1ef via 0x7a0438 (source-leaf-routines.md)
 0044b860	launch_flag_8	The launch record's word +0x1ef gets bit 3. Only caller FUN_00453910 (unnamed-frontier.md)
 0044b880	set_quit_program	ECX -> DAT_0070ee8c, the flag FUN_0044b8a0 sets to 1 at 0x44b946 and tests at 0x44b98a after shutdown (0 = back to the menus, return 3 / 4); callers pass 0 (net-join.md "The client's leave flags")
 0044bba0	get_7a0460	Returns DAT_007a0460; the client's game start FUN_0044e200 sets DAT_007a0620 to whether it's nonzero (frontier-ring.md)
 0044bd20	net_watchdog_check	Disasm 0x44bd20..0x44bd8e + tools/emu/net_watchdog_check.py oracle 2026-12-11
 0044be30	word_high_byte_set	Fastcall record in ECX, the byte in DL: the word at +0 is masked 0xe0ff, ORed with DL << 8 and stored as a word, so the high byte becomes DL and the low byte is kept; ESI restored, EAX's upper half kept. No call site (frontier-small-44.md)
+0044be80	set_dword_7a0660	Store ECX at 0x7a0660 (source-leaf-routines.md)
+0044be90	read_dword_7a0660	Return the dword at 0x7a0660 (source-leaf-routines.md)
+0044bea0	set_dword_7a0664	Store ECX at 0x7a0664 (source-leaf-routines.md)
+0044bef0	set_dword_7a0658	Store 1 at 0x7a0658 (source-leaf-routines.md)
 0044bf00	global_70f234_get	no args: returns the dword at 0x70f234; FUN_00461250 command 8 tests its bit 8 (collision.md "The client's command switch")
 0044bf10	global_70f2bc_get	no args: returns the dword at 0x70f2bc; FUN_00461250 command 8 tests its bit 8 (collision.md "The client's command switch")
 0044bf30	get_7a0650	Returns DAT_007a0650 (frontier-ring.md)
+0044bfe0	nonzero_7a066c	Test dword 0x7a066c for nonzero (source-leaf-routines.md)
 0044c400	cursor_step_by_record_delta	One stack argument (ret 0x4), a record pointer, gated on DAT_007a061c: with it zero the whole body is skipped. Otherwise it adds the record's signed word at +0xa to the cursor at DAT_007a06f8; when |cursor| reaches 0x78 the rescaled value sign(c)*floor(|c|/120) goes to FUN_004693b0 in ECX (unnamed: acts on non-negative words only) and the cursor is reset to 0, otherwise it stays as the new cursor. Either arm then sets +0x18 = 1, clears +0x1c and calls FUN_00420290 - see cursor-step-by-record-delta.md
 0044c470	gated_record_setup	One stack argument (ret 4), a record pointer: while DAT_007a061c is not 0 it calls 0x469270 (no argument), stores +0x18 = 1 and +0x1c = 0, pushes the record to FUN_00420290 (break_cmd_add, which cleans it) and gives back that call's answer; a zero gate skips both calls and both stores. No call site (frontier-small-44.md)
 0044c4a0	gated_record_setup_7a6b10	Twin of gated_record_setup with CALL 0x469230 (the callback at DAT_007a6b10, assert line 0x339) in place of 0x469270: the same gate DAT_007a061c, the stores +0x18 = 1 and +0x1c = 0 and the record pushed to FUN_00420290 (break_cmd_add, which cleans it). No call site (frontier-small-44.md)
@@ -441,13 +476,23 @@ address	name	evidence
 0044c6e0	net_drain	Reads packets until none (FUN_0052a8b0, 0x200 bytes, then FUN_0045c850), then the second queue (FUN_0052a890, FUN_0045f7b0), yielding between. Only caller FUN_0044efa0 (unnamed-frontier.md)
 0044c820	light_preset_set	With no light record (DAT_007a0634 0): 0x7a060e = 1, FUN_0061c240(…, FUN_004646a0(5, 0, 1), 5, 0, 1). Only caller FUN_004a2cb0 (unnamed-frontier.md)
 0044c860	set_left_game	ECX -> DAT_007a0674, set to 1 after the client sent C->S 0x69; its only reader (0x44c870 at 0x45ca6f) turns an unasked end in game types 7 / 9 into FUN_0044e380(8) (net-join.md "The client's leave flags")
+0044c930	select_70ef0c_entry	Publish ECX and its indexed dword from 0x70ef0c (source-leaf-routines.md)
+0044ce40	set_dword_7a04fc	Store ECX at 0x7a04fc (source-leaf-routines.md)
+0044ce50	read_dword_7a04fc	Return the dword at 0x7a04fc (source-leaf-routines.md)
+0044ce70	read_dword_7a04d0	Return the dword at 0x7a04d0 (source-leaf-routines.md)
 0044ce90	keyconfig_stand_still_held	No args, two passes over action 0x24 (Stand Still), slot 1 then slot 0: FUN_00469d90 reports a key, FUN_00469aa0 gives it unless 0xffff, GetAsyncKeyState (pointer 0x6cc460) bit 15 is the held bit. DAT_007a0664 := 1 on a held first key, else the second pass's verdict, else 0. Caller FUN_0044efa0 (net-join.md)
 0044d100	beta_screens_step	Game.cpp; installed by FUN_0044f360 (leaving the game) (frontier-ring.md)
+0044d510	set_dword_7a062c	Store 1 at 0x7a062c (source-leaf-routines.md)
+0044d530	set_dword_7a0628	Store ECX at 0x7a0628 (source-leaf-routines.md)
+0044d540	read_dword_7a05f4	Return the dword at 0x7a05f4 (source-leaf-routines.md)
 0044da40	mouse_buttons_reset	0x70f234 = 0x70f2bc = 0x10 (both buttons up), 0x7a0650 / 0x7a0654 / 0x7a066c / 0x7a0670 = 0, then jumps to FUN_00466fe0 (collision.md "The mouse-button state words")
 0044dae0	client_fps	Returns DAT_007a04a8, the frames drawn over the last 3 s / 3. Only caller FUN_00475780 picks the light quality from it (≤ 9, ≤ 12, ≤ 15) (game-frontier.md)
+0044db10	read_dword_7a04c4	Return the dword at 0x7a04c4 (source-leaf-routines.md)
 0044db30	game_type	returns DAT_007a0610, the game type copied from config +0x19 at 0x44d630: 0x468960 (Party key) wants nonzero, 0x486d10 passes 0 and 1 (net-join.md "Game types")
 0044dbe0	game_flag_file_check	Game.cpp: once (DAT_007a05fc 0), when FUN_00516e46(local, 1) opens, reads one byte (d2d_file_read_error_name(&c, 1)), closes (FUN_00516e84), and a '1' sets DAT_007a05fc (frontier-ring.md)
+0044dc70	write_byte_7a060c	Copy CL to 0x7a060c (source-leaf-routines.md)
 0044dc80	set_expansion_flag	Fastcall CL → DAT_007a04f4, the dword FUN_0044dcc0 (is_expansion) reads. Only caller the S->C 0x01 handler 0x45c8b0, with packet byte +6 (disassembly: MOV CL,[ESI+0x6]) (game-frontier.md)
+0044dc90	set_dword_7a04f8	Store ECX at 0x7a04f8 (source-leaf-routines.md)
 0044dca0	ladder_or_one	no args, 24 bytes: game type at 0x7a0610 is 2 or 3 returns dword 0x7a04f8 (S->C 0x01 byte +7, ladder), else 1 (net-join.md)
 0044dcc0	is_expansion	returns DAT_007a04f4; skill_tips.py:28 sets it to 1 for an expansion game
 0044e200	game_boot_init	No arguments, plain RET; the subsystem boot sequence once per launch (caller FUN_0044f360). Zeroes seven globals, clears [0x7a0480..+0x80] via _memset, builds a Storm pool on it (FUN_00409dd0), then calls in fixed order: view_create when the stored view at [0x7a0640] is zero, resolution_apply, loading_screen_begin, FUN_004781d0 for game types 6..9 ([0x7a0610]), the table at 0x44c850 via FUN_005173d3, two indirect calls through [0x6cc260] storing into [0x7a0524]/[0x7a05f8], get_7a0460 flag at [0x7a0620], FUN_0040b380 label into [0x7a0638], unit_tables_clear, client_start_room and chat_history_reset. Run by tools/emu/game_boot_init.py - see game-boot-init.md
@@ -461,7 +506,9 @@ address	name	evidence
 00451940	record_start	DAT_007a2780 = 1, DAT_007a2764 = FUN_005173d3(). Only caller FUN_0044f360 (unnamed-frontier.md)
 00451970	record_flag_set	DAT_007a2788 = 1. Only caller FUN_0044f360 (unnamed-frontier.md)
 00451980	record_get_7a2784	Returns DAT_007a2784. Only caller FUN_0044f360 (unnamed-frontier.md)
+00451990	read_dword_7a2788	Return the dword at 0x7a2788 (source-leaf-routines.md)
 004519c0	message_record_play	void (net-join.md): with DAT_007a2788 set and PTR_DAT_0070f7a0 a chunk, reads the frame clock FUN_0044da90; clears DAT_007a2788 once it reaches DAT_007a2774 (signed). Else walks the chunk in order calling message_record_dispatch (FUN_00451880) on each record whose stamp is <= clock, +0x1f44 index per record, stops at the first not due; chunk = 500 records of 0x10 (end +0x1f40, next +0x1f48), Q=next once index reaches 500. Caller FUN_0044efa0 (tools/emu/message_record_play.py)
+00451ab0	publish_presence_70f7e0	Publish whether field +8 is nonzero and clear field +0x18 (source-leaf-routines.md)
 00451b30	game_wndproc	The window procedure FUN_0044b8a0 installs (d2d_set_7d55d8): FUN_004514b0(lParam); unless FUN_00451990() holds the messages (WM_CLOSE always passes), the message ... (frontier-ring.md)
 00451d10	window_control_send	Fastcall (control, kind, message, data): kinds 0, 1 FUN_00420c70, 2 FUN_00420cb0, 3 FUN_00420c90; message 0x111 (WM_COMMAND) also FUN_00420cd0; others assert (lines 0x131, 0x135). Callers FUN_00451e10, FUN_00451eb0 (unnamed-frontier.md)
 00451e70	window_handlers_install	Fastcall window: FUN_00451db0 with the 4 handler rows at 0x70f7e4, FUN_00420360; orphan (net-join.md)
@@ -507,6 +554,7 @@ address	name	evidence
 00456ee0	panel_draw_order	in-game UI draw: belt (FUN_00499450), picker, level buttons, globes in that order
 00457440	nop_457440	Returns at once (frontier-ring.md)
 00457460	unit_flags_c4_toggle	ECX unit, EDX mask, stack enabled: nonnull unit +0xc4 OR mask when enabled is nonzero, else AND inverse mask; null is a no-op (client-frontier.md)
+004576c0	resolve_state_7a51a8	When both selectors equal one replace state with two for zero input or zero otherwise (source-leaf-routines.md)
 004576f0	automap_fade_value_set	ECX the value: when DAT_007a5150 is 1 and the value is 1 the value comes from DAT_007a51ac instead (0 when that dword is not 0, 2 when it is 0), then FUN_004150e0 takes 0x6cc8b8 "Diablo II", 0x6d66a0 "AutoMapFade", 0 and the value (ret 0x10); DAT_007a51ac and DAT_007a51a8 both take the value (ui-module-frontier.md)
 00457740	automap_centers_value_get	No argument and no frame: EAX takes DAT_007113e0 (the AutoMap Centers value automap_centers_value_set fills) and a plain RET gives it back, the ESP the call leaves is the entry ESP + 4. One caller FUN_0047d480, which keeps the answer at [ECX+0x124] (ui-module-frontier.md)
 00457750	automap_centers_value_set	ECX the value: FUN_004150e0 takes 0x6cc8b8 "Diablo II", 0x6d66ac "AutoMap Centers", 0 and the value (four stack words, cleaned by the callee, ret 0x10), then DAT_007113e0 takes the value and EAX is that value, not the callee's answer (ui-module-frontier.md)
@@ -516,6 +564,7 @@ address	name	evidence
 004577f0	automap_party_name_value_set	ECX the value: FUN_004150e0 takes 0x6cc8b8 "Diablo II", 0x6d66dc "AutoMap Party Name", 0 and the value (four stack words, cleaned by the callee, ret 0x10), then DAT_007113e8 takes the value and EAX is that value, not the callee's answer (ui-module-frontier.md)
 00457e40	automap_cell_make	Five stack words (ret 0x14): the cell FUN_00457c30 answers takes [EBP+0x18] as the dword at +0 and the words at [EBP+0x8], [EBP+0xc], [EBP+0x10] as the words at +4, +6, +8; FUN_00457b00 runs with ECX the cell and EDX the dword [EBP+0x14] (the fourth argument); EAX is its answer (ui-module-frontier.md)
 00458cd0	automap_layer_switch	One stack word (ret 4): FUN_004584c0 then FUN_00458680 run on the map DAT_007a5164 holds on entry, DAT_007a5164 takes the word, then FUN_00458750 loads the new map; EAX is the load's answer (ui-module-frontier.md)
+00459140	set_dword_7a51a4	Store 2 at 0x7a51a4 (source-leaf-routines.md)
 0045a620	automap_colours_init	Eleven automap colours 0x7a51b0..0x7a51ba from the palette: (0,0,255), (255,0,0), (255,0,255), (0,255,0), (0x44,0x70,0x74), (0x48,0xa0,0x34), (0xf4,0xf4,0xf4), (0x80,0x80,0x80), (0xf4,0xf4,0), (0,0,255), (0,255,0). ... (ui-module-frontier.md)
 0045a710	automap_size_option_get	No argument and no frame: EAX takes DAT_007a5150 (the automap size option automap_size_option stores) and a plain RET gives it back, the ESP the call leaves is the entry ESP + 4. One caller FUN_0047d3b0, which keeps the answer at [ECX+0x124] (ui-module-frontier.md)
 0045a720	automap_size_option	ECX the option: stored in DAT_007a5150 when it differs from the one held, DAT_00711254 takes 0x14 for the option 1 else 0xa, 0x45a2b0 runs on the option minus one, then a tail jump to 0x457640 with ECX = 1 (ui-module-frontier.md)
@@ -558,6 +607,7 @@ address	name	evidence
 004602e0	frame_click_gate	one stack word record (ret 4): DAT_007a524c and 0x7a5250 take 0, then a non-zero DAT_007a5248 tests the two frame rectangles (0x468730, 0x468740) and stores 1 at 0x7a5258 and 0x7a525c and 0 at 0x7a5248, a zero gate runs the clear clicks 0x44da70; record +0x18 = 1 and +0x1c = 0, then 0x420290
 004603e0	frame_click_reset	one stack word record (ret 4): 1 at DAT_007a5258 and 0 at DAT_007a5248, then the clear clicks 0x44da70, then record +0x18 = 1 and +0x1c = 0 and 0x420290; no test, only EBP pushed
 00460430	frame_cels_release	three words DAT_007a523c, 0x7a5244 and 0x7a5240 in that order, each to 0x478a00 in ECX when non-zero and then 0; no frame, tail JMP to 0x454740, ECX left holding DAT_007a5240
+00460480	set_dword_7a5238	Store ECX at 0x7a5238 (source-leaf-routines.md)
 004608c0	near_room_mode_sweep	No args: client player FUN_00463de0 then its room FUN_004646a0, each null ends the sweep; the near list of the room (FUN_00619790: array +0, count +0x24) is walked, and for each of its units of type 1 in state 0x3f (FUN_00639df0) gfx_unit_mode_load runs with EDX 0 (near-room-mode-sweep.md)
 004609f0	player_stat_change_hook	EDX unit, stack source, stat<<16|layer, unused, value; RET 0x10: stats 0x59 / 0x5a forward, 0x61 / 0x6b add or remove the layer's skill, 0xcc the charged skill (unit-player-trace.md)
 00460bf0	client_player_unit_init	ECX unit, EDX room, stack x, y; RET 8: path, inventory, stat hook FUN_004609f0, stats 0x43..0x45 = 100, light, player data (unit-player-trace.md)
@@ -581,6 +631,7 @@ address	name	evidence
 00463260	client_run_stamina_stop	EAX unit, from FUN_00463390 in mode 3: the local player at stat 10 (stamina) 0 re-walks to its target or spot in walk mode (collision.md "The client's command switch")
 00463390	client_player_tick	ECX unit: per-frame step by the 12-byte mode rows at 0x711e00; walk / skill handling, frame step, end of mode, then FUN_00463260 in mode 3 (collision.md "The client's command switch")
 00463720	unit_flags_any	ECX unit, EDX mask: unit +0xc8 & mask != 0; null unit false
+00463810	type_one_read_44	Type one with nonnull link at +20, read at link plus 44 (4 bytes, fallback 0) (source-leaf-routines.md)
 00463830	monstats_base_id	ECX class id: the signed word at +2 (BaseId) of the 0x1a8-byte MonStats row (table +0xa78, count +0xa80); a bad index or no row returns the id itself; verified by unit_client.py
 00463900	monster_class_valid	ECX class id: itself when 0 <= id < MonStats count (+0xa80 of 0x744304's block), else -1; verified by unit_client.py
 00463940	unit_find_in_chain	EAX bucket, EDX table, ECX id, stack type: first node of the +0xe4 chain with +0xc == id; its +0 type must equal the stack type, else fatal line 0x5a; none = 0; verified by unit_client.py
@@ -632,6 +683,8 @@ address	name	evidence
 00467e90	cursor_row_length	EAX row: the cursor table row's +8 frames << 8 (client-frontier.md)
 00467f20	cursor_click_left	Keeps the click's x, y (0x7a6ab0, 0x7a6aac) and tick; marks the event unhandled (+0x18); unless the cursor state is 5, a state with a handler (table 0x712020, 0x1c bytes) moves to state 5 with mode 4. 4 callers, ... (unnamed-frontier.md)
 00467fa0	cursor_click_right	As cursor_click_left; state 5 goes to mode 5, else state 1. 5 callers, among them FUN_0048b7c0, FUN_004a6840, FUN_004a6920 (unnamed-frontier.md)
+00468010	publish_pair_mode_six	Publish ECX and EDX with both mode fields set to six (source-leaf-routines.md)
+00468040	publish_mode_seven_eight	Publish ECX with mode seven for zero EDX or eight otherwise (source-leaf-routines.md)
 004680a0	client_cursor_item	returns the exact client cursor-unit pointer at 0x7a6abc; no branch or callee (client-frontier.md)
 004684c0	cursor_draw	With a cursor up (DAT_007a6b08): an item cursor (kind 4, states 5..7) draws the item's cel centred on the mouse (d2d_gfx_item_cel_draw); else the state's draw function (0x712024 + mode × 0x1c). Callers FUN_0044c990, ... (unnamed-frontier.md)
 00468820	stub_468820	Returns. Only caller FUN_0044c990 (unnamed-frontier.md)
@@ -641,6 +694,7 @@ address	name	evidence
 004692b0	press_callback_invoker	No args: reads DAT_007a7414, the press-side callback FUN_004694a0 installs; null returns, a stored pointer goes to IsBadCodePtr (import 0x6cc34c), which failing reports line 0x350 then exit(-1), and good code is tail-jumped into. Called from press_callback_dispatch word 1 (press-callback-dispatch.md)
 004692f0	release_callback_invoker	No args: reads DAT_007a6b14, the release-side callback FUN_004694a0 installs; null returns, a stored pointer goes to IsBadCodePtr (import 0x6cc34c), which failing reports line 0x35d then exit(-1), and good code is tail-jumped into. Called from release_callback_dispatch word 1 (release-callback-dispatch.md); verified by release_callback_invoker.py
 004693b0	callback_for_sign	ECX signed: positive takes DAT_0x7a7404, negative DAT_0x7a7408, zero neither; null returns, IsBadCodePtr failure reports the internal error (line 0x383/0x38b) and exits, else tail-jumps into the slot (sign-callback-dispatch.md); tools/emu/callback_for_sign.py
+00469420	check_ax_103_104	Accept AX 0x103 or 0x104 with a nonzero table entry and optionally write 0xf8a (source-leaf-routines.md)
 00469450	key_flag_compare	left [p+0] vs right [p+0] signed, tie broken by the [p+6] flags (src-key-compare.md)
 00469650	keyconfig_file_path	Builds <save dir><account>\<user>.key (0x7a0500, 0x7a05c4) and probes it (FUN_00406960); missing, the save folder's <user>.key. Callers FUN_00469780, FUN_0046aae0 (unnamed-frontier.md)
 00469aa0	keyconfig_key_of	ECX function, EDX slot: the key (low word) of the first of the 114 records at 0x7a6f90 that matches, else 0xffff (controls.md; ui_client_helpers.py)
@@ -736,6 +790,7 @@ address	name	evidence
 00472310	float_abs_caller_cleans	the FUN_004722f0 body with a plain RET: the stack float's sign bit cleared, stored back over its slot, the answer in ST0 and the word left for the caller (src-float-abs.md)
 004723c0	client_end_free3	FUN_006bca90 three times (its arguments are in registers) (frontier-ring.md)
 00472bd0	client_cels_free	Frees (FUN_00478a00) and clears each set slot of 0x7a89b0..0x7a89bc and 0x7a893c..0x7a8948 (frontier-ring.md)
+00472c50	initialize_once_7a8a08	Initialize three globals and save ECX only if 0x7a8a08 is clear (source-leaf-routines.md)
 00472da0	splash_spawn	ECX, EDX draw point, stack subtile << 16: slot from pool DAT_007a89fc (0x200 x 0x18; -1 ends it before any roll), diamond spot, kind (low & 1) + 2 (weather.md)
 00472ec0	bubble_spawn	ECX, EDX draw point, stack subtile << 16: slot from pool DAT_007a8a00 (0x80 x 0x18; -1 ends it before any roll), diamond spot y - 30, kind 2 (weather.md)
 00473770	player_level_flag	With the client's player: its level's FUN_0061dc20 byte (after FUN_0061dba0) is nonzero. Only caller FUN_004de730 (unnamed-frontier.md)
@@ -841,6 +896,8 @@ address	name	evidence
 0047a640	roster_local_loot_to	ECX record: FUN_004dc440(local, record, 1) nonzero
 0047a670	roster_class_check	ECX record: 0 for class 0, 1 or 6, else 1; null 1 (+0x1c)
 0047a690	roster_set_life	ECX id, DL zero-extended and stored as a dword at record +0x14 (clears +0x15..+0x17; the party life bar); verified roster_small.py
+0047a990	read_dword_712efc	Return the dword at 0x712efc (source-leaf-routines.md)
+0047a9a0	set_dword_712efc	Store ECX at 0x712efc (source-leaf-routines.md)
 0047aa30	game_flags_bit8	Bit 8 of the S->C 0x01 flags DAT_00712efc. Callers the join request d2d_c2s_join_request and one more (unnamed-frontier.md)
 0047aca0	ime_message_status	Reads the IME mode at DAT_007bb5dc, writes the byte 1 at DAT_007bb5e0 and the zero words at DAT_007bc850 and DAT_007bb5f8, sets DAT_007bb5f0 to 4 (mode 9) or 5 (mode 8), then record +0x18 = 1 and +0x1c = 0 and FUN_00420290 (ret 4). One stack word (ret 4); no callers.
 0047b3b0	chat_prefix_compare	EAX prefix, stack line (ret 4): -1 when shorter, else toupper on sign-extended bytes, 0 / 1 / -1; verified chat_helpers.py (chat-commands.md)
@@ -897,11 +954,14 @@ address	name	evidence
 004817f0	get_7bc9b0	Returns DAT_007bc9b0. 5 sound callers (FUN_004ba020, FUN_004ba8f0, FUN_004dcaa0) (unnamed-frontier.md)
 00481800	get_7bc9b4	Returns DAT_007bc9b4. 4 sound callers (unnamed-frontier.md)
 00481810	get_7bc99c	Returns DAT_007bc99c. Callers FUN_004dcaa0, FUN_004dcd40 and one more (unnamed-frontier.md)
+00481820	read_dword_7bc9bc	Return the dword at 0x7bc9bc (source-leaf-routines.md)
 00481830	sounds_stop_all	FUN_004df800, then FUN_004baab0. Callers the game end FUN_0044f360, FUN_00482ef0 (unnamed-frontier.md)
 00481840	set_7bc9cc	Stores ECX in DAT_007bc9cc (frontier-ring.md)
 00481850	debug_overlay_noop	One byte, C3: a RET with no operand and an empty body - no argument consumed, no global read or written, EAX left as the caller had it. Caller FUN_00477980 (the FPS/debug overlay, net-join.md) at 0x477bac inside the DAT_007bb3ac == 0 branch that prints the memory lines, just before FUN_00477760; grep over a full objdump lists 1 site (measured 2026-12-09) - see debug-overlay-noop.md
 00481860	sound_row	ECX id: id*0x8e + DAT_007bc9a0, 0 when id < 0 or >= DAT_007bc9a4 (Sounds.txt's records, music.md)
 00481890	sound_group_first_row	ECX id: [DAT_007bc9a0 + id*0x8e + 0x60], the group's first row; when id < 0 or >= DAT_007bc9a4 it reads absolute address 0x60 with ECX zeroed; 0 when no table (sound.md)
+004818c0	table_8e_byte_61	Read byte +61 at stride 142. Invalid indices use a synthetic mapped low page. Only AL replaced (source-leaf-routines.md)
+004818f0	table_8e_byte_62	Read byte +62 at stride 142. Invalid indices use a synthetic mapped low page. Zero extended (source-leaf-routines.md)
 00482ca0	aux_bnet_bits_save	(From its calls and data:) reads and writes the registry's Diablo II\Aux Battle.net as %d.%d.%d.%d with DAT_00721d98. Only caller FUN_00482ef0 (unnamed-frontier.md)
 00482e00	file_open_probe_2	Another copy of file_open_probe (FUN_0042fce0): ECX the name, 0x4192f0 with (0, ECX, 0, the frame slot the pushed ECX occupies), a non-zero answer closes the record stored there and returns 1; the same 44 bytes with the jump targets relative to this start (source-frontier.md)
 00482e30	endgame_archive_open	(From its calls and data:) opens a file under DATA\LOCAL in the language folder (FUN_00525260, FUN_004192f0) from 0x6d41a0 / 0x6d41a4, closes it (FUN_004198d0). Only caller FUN_00482ef0 (unnamed-frontier.md)
@@ -931,6 +991,7 @@ address	name	evidence
 004879d0	clear_hover_state	ECX a unit-table node: when it equals DAT_007bcbf4 (the hovered item's pointer, char-panel.md) the highlight dwords 0x721e3c..0x721e50 take -1 and 0x7bcbe4/b8/f4/f8 take 0; otherwise nothing. Called by unit_remove_from_table on a removed type 4 node before FUN_00465870 frees it (units.md). Verified clear_hover_state.py
 00487a10	inv_item_flags_scan	(From its calls and data:) walks the player's inventory (FUN_0063b2c0, FUN_0063dfa0, FUN_0063dfd0), page by FUN_00628250, setting the bytes 0x7bcc04, 0x7bcc05, 0x7bcc08. Callers FUN_0048edf0 and two more (unnamed-frontier.md)
 00487b30	inv_mode_reset	Mode 0; 0x7bcc04, 0x7bce30, 0x7bca4c, 0x7bcbd8 cleared; the DC6 0x7bcb04 freed; 0x7bca48 = 0. Callers FUN_004b8730 and two more (unnamed-frontier.md)
+00487b70	set_dword_7bcc0c	Store 1 at 0x7bcc0c (source-leaf-routines.md)
 00487b80	inv_mode_use_item	0x7bcc04 = 0, mode 0x13. Only caller d2d_use_item_open (unnamed-frontier.md)
 00487be0	inv_mode_normal	Four tab slots cleared, mode 1, then FUN_0063c1e0 (the cursor item) and FUN_00468070. Callers FUN_004917c0 and two more (unnamed-frontier.md)
 00487c20	inv_mode_leave_trade	From mode 5 only: as inv_mode_normal. Callers FUN_004b2650, FUN_004b2e30 (unnamed-frontier.md)
@@ -953,6 +1014,7 @@ address	name	evidence
 004897a0	trade_screen_offer_closes	One stack argument (ret 0x4), a message record. When DAT_007bcbf0 equals 0xb (the trade screen, net-packets.md/menu.md): sets +0x18 = 1 and +0x1c = 0, calls FUN_00420290(record), then reads UI flag 5 via ui_flag_get ([ECX*4+0x7a27c0]) and calls the argumentless FUN_004b8cb0 (sends C->S 0x4f close, net-packets.md "The trade close wait") only when that word is 0. Body equals trade_screen_record_handled plus this trailing flag test; XrefsTo found no static caller. Measured 2026-12-09. Verified trade_screen_offer_closes.py
 004897e0	panel_pair_store	Fastcall over ECX and EDX: writes the first argument to DAT_007bcd34 and the second to DAT_007bce14 whatever route the body takes, then calls FUN_004b9a00(id, 0, 0, 0, 0) (ui-module-frontier.md: the sound start, thiscall with the id in ECX and ret 0xc) with id 3 when one side of the old pair was empty and both arguments arrived, id 1 otherwise; the call is skipped only when neither global was set and nothing arrives, or the pair was already set both ways. EDX is zeroed at 0x489823 so the second argument never reaches the sound. FUN_00489360 clears these globals before opening the trade panel (gamedata.hpp:311). XrefsTo found no call site and no absolute pointer. Measured 2026-12-09. Verified panel_pair_store.py
 00489840	inv_mode_not_123	0 in modes 1, 2, 3, else 1. Only caller FUN_00497a40 (unnamed-frontier.md)
+00489870	read_dword_7bcc48	Return the dword at 0x7bcc48 (source-leaf-routines.md)
 004898a0	gold_box_mode_enter	The mode 1..4 the gold-box opener FUN_00454150 passes in ECX is dropped: 0x7bce2c becomes 1, a UI state 0x7bcbf0 of 0xd folds to the stash 0xc, and the UI switch FUN_00455f20 runs with kind 5 and the stack dword 0. Callers the four mode arms of FUN_00454150 (menu.md, store.md)
 00489920	in_gold_button	ESI y, EDI x in the gold button's box (classic height − 0x103..− 0xf2, LoD − 0x1c7..− 0x1b6, from the panel y; x panel + 0x49..0x96). Callers FUN_00489ac0, FUN_00492510 (unnamed-frontier.md)
 00489ce0	stash_screen_hover_clear	One stack argument (ret 0x4), a message record. When DAT_007bcbf0 equals 0xc (menu.md: the stash, set by FUN_00489e00): +0x18 = 1, +0x1c = 0, FUN_00420290(record), then with UI flag 5 clear calls FUN_00455f20(0x19, 1, 0) (thiscall, ret 0x4; the stash UI id per menu.md) and FUN_00478600(0x4f, 0x12, 0, 0), then leaves six dwords 0x721e3c..0x721e50 at -1 via "or eax,-1" (the same idiom as panel_mode_state_reset) and DAT_007bcbe4/DAT_007bcbe8/DAT_007bcbf4/DAT_007bcbf8 at 0. A set chat flag skips everything past the notify. XrefsTo found no direct call site. Measured 2026-12-09. Verified stash_screen_hover_clear.py
@@ -990,6 +1052,7 @@ address	name	evidence
 00496cf0	skill_buttons_draw	Left skill (line 0x289) and right skill (line 0x294): one at level under 1 is unset (FUN_006470f0, FUN_00643bc0 / FUN_00643c50); then each button (FUN_00496be0) at x 0x75 and width − 0xa5. Only caller the HUD ... (ui-module-frontier.md)
 004972b0	hud_colours_init	0x7bef6c..0x7bef6f = the palette's (0x80,0,0), (0,0x80,0), (0,0,0x80), (0x80,0x80,0). Callers d2d_ui_dc6_load, FUN_00454740, FUN_004977c0, d2d_belt_key_labels (ui-module-frontier.md)
 00497920	belt_hover_item	EDI inventory: with a cursor item and DAT_007bef94, the belt box under it (DAT_0072235c): an empty box takes a beltable item, else d2d_inv_belt_slot_for; each path highlights the box (FUN_004978d0). Only caller ... (ui-module-frontier.md)
+004979e0	nonzero_7befa0	Test dword 0x7befa0 for nonzero (source-leaf-routines.md)
 00497c50	ammo_alert_icon	Stack frame (ret 4): Panel\Invwarn (0x7bef24) frame at width - 0x37 less 0x28 for each of the six columns 0x7befb4 taken this frame, bottom 0x9b (0xb9 / 0xe4 with the automap up), mode 5 (char-panel.md "Ammunition alerts")
 00497cf0	durability_alert_icon	EAX state, ECX quiver, EDX shield, stack slot: Panel\DuroIcon frame state * 11 + the slot's (jump table 0x497dd4), drawn at width - 0x3c, bottom 0x6e (0x8c / 0xb7 with the automap up) (char-panel.md "Durability alerts")
 00497e00	ammo_alerts_draw	Draws frame 2 when a hand's item shoots and the other hand's is not of that type, then each hand's low stack by its Items qntwarning (table 0x722380; a nonmagic one counts the inventory page's stacks of its code) (char-panel.md "Ammunition alerts")
@@ -999,6 +1062,7 @@ address	name	evidence
 00498a20	item_use_check	Fastcall (_, Items row): a row with +0x129 or +0x12a set selects the item text (returns 0); else a row without +0x11d plays the "impossible" voice and returns 0; else 1. Only caller FUN_00498a90 (ui-module-frontier.md)
 00498d50	panel_flag_set	panel.cpp: ECX < 4 stores DL in byte 0x7befb0 + ECX; 4 and up do nothing (frontier-ring.md)
 00498d60	panel_hover_reset	panel.cpp: DAT_0072235c, DAT_00722360, DAT_00722364 = −1 (the first is belt_hover_item's box) and DAT_007bef94, DAT_007befa8, DAT_007befac = 0 (frontier-ring.md)
+00498e90	set_dword_7bef98	Store 1 at 0x7bef98 (source-leaf-routines.md)
 00499040	belt_key_labels	SetFont(1) at 0x499053, then the belt slots' key names
 00499d10	belt_box_click_handled	One stack argument (ret 4), a message record: the two gates DAT_0x7a0620 and FUN_00463df0 send it out unmarked; else the belt slot test (FUN_00498dc0) then the box under its y word, cursor state 6 runs FUN_00453ec0 and state 8 sends FUN_00478680(0x4c, -1), a hit takes the item with FUN_00498a90 and notifies (belt-box-click-handled.md)
 00499e30	black_index_init	DAT_007bf034 = the palette's (0,0,0). Callers d2d_ui_dc6_load, FUN_00454740, FUN_00494eb0, FUN_004a7ae0 (ui-module-frontier.md)
@@ -1038,6 +1102,8 @@ address	name	evidence
 004a18c0	speech_box_syskeydown_forward	One stack argument (ret 4): EAX = the record, then its wParam (+0x8) against 0x73. Equal: return with no write. Otherwise push the record and call FUN_004a1870 (the character row above it). Stores nothing in the record either way; one absolute pointer at VA 0x722650, the row-6 slot (speech-box-syskeydown-forward.md)
 004a2550	quest_log_resources_release	DC6 handle slots and array release (ui-small-frontier.md)
 004a2600	quest_log_resources_release_thunk	tail jump FUN_004a2550 (ui-small-frontier.md)
+004a2610	in_rect_230_391	Set AL for inclusive rectangle (230, 391) through (259, 423) (source-leaf-routines.md)
+004a2690	in_rect_278_392	Set AL for inclusive rectangle (278, 392) through (313, 425) (source-leaf-routines.md)
 004a26b0	quest_log_close	state reset, resources release, UI 15 close (ui-small-frontier.md)
 004a3120	stored_unit_alive	No args; AL only. Flag byte DAT_0x7c0260 zero gives 0; else FUN_004639b0 (unit_find_table_b, ECX = DAT_0x7c0261 id, EDX type 1), nonzero record gives 1. The pair of globals is written by FUN_004a3150 after each critter spawn; only call site FUN_004bde40 at 0x4bde50. Verified stored_unit_alive.py
 004a3150	spawn_from_player_counter	Entry registers ECX/EDX; gate DAT_0x7c025f zero disables everything. Else replaces the player's words +0x20/+0x24 with u32*w0*0x6ac690c5+w1 (carry into high), then 2..4 iterations ((lo*0xaaaaaaab)>>32>>1 gives r, n=r+2) call critter_make per i with type bit i&1 (ECX stays 0x95, EDX = entry ECX + t, stack holds entry EDX + t and 1); each iteration stores -1 or [result+0xc] into DAT_0x7c0261 and sets DAT_0x7c0260 = 1. Callers FUN_004bde40 at 0x4bdea8, 0x4bdeb8, 0x4bdecc (call and pointer scan, 2026-12-04). Verified spawn_from_player_counter.py
@@ -1087,6 +1153,7 @@ address	name	evidence
 004ac740	colour_rec_ptr	Fastcall: a kind-1 record's +0x14 block + 0x1c; 0 for a null record, another kind or no block (0x4ac750). Callers the monster colour FUN_00466360 and one more (unnamed-frontier.md)
 004ac780	colour_rec_set_14	A kind-1 record's block +0x14 word = the value. Callers FUN_00466360 and one more (unnamed-frontier.md)
 004ac7a0	colour_rec_set_26	Block +0x26 word = the value. Only caller FUN_00466360 (unnamed-frontier.md)
+004ac7c0	type_one_read_38	Type one with nonnull link at +20, read at link plus 38 (2 bytes, fallback 0) (source-leaf-routines.md)
 004ac810	colour_rec_flags	Block +0x16 word: the bits set or cleared by the third argument. Callers FUN_00466360 and one more (unnamed-frontier.md)
 004ac840	colour_rec_flag_100	Block +0x16 bit 0x100 set or cleared. Only caller FUN_004aff60 (unnamed-frontier.md)
 004add90	monster_mod_slot_call	cdecl (unit, unit2, slot), RET 0xc: *unit must be 1, data at +0x14, flag (data[+0x16] >> 3) & 1; for each of the 9 ids at data +0x1c calls 0x724e28 + 4*(slot + id*5) with ECX the unit (unit2 for slot 4), EDX the id, the flag pushed (collision.md:2811; verified monster_mod_slot_call.py)
@@ -1098,6 +1165,8 @@ address	name	evidence
 004ae080	monster_flags_masked	ECX unit, DX mask: a monster's data +0x28 word & mask; 0 for a non-monster or no data; verified by unit_client.py
 004ae0a0	monster_data_set_monstats_row	ECX unit, EDX AI-control word: writes monster data +0x28's low 16 bits, then sets monster data +0x0 to the class's MonStats row address (0 out of range); callers FUN_00466360, FUN_004ae8d0, FUN_004aedd0; collision.md "Two more monster type-data accessors"
 004ae110	monster_data_list	ECX unit: monster data + 0x30 (the modifier list); 0 for a non-monster or no data; verified by unit_client.py
+004ae130	type_one_read_60	Type one with nonnull link at +20, read at link plus 60 (4 bytes, fallback -1) (source-leaf-routines.md)
+004ae150	type_one_write_60	Type one with nonnull link at +20, write at link plus 60 (source-leaf-routines.md)
 004ae170	monster_data_state_gate_addr	ECX unit: returns the address of monster data +0x34, not dereferenced; callers FUN_0046ce40, FUN_0046d110; collision.md "Two more monster type-data accessors"
 004ae1d0	monster_replay_path_target	naked ESI unit: in mode 1-0xb/0xd-0xf, FUN_00465bf0(unit, 0), FUN_00480490(unit), tail-calls FUN_00480e70(unit, 1); sole caller FUN_004aff60; collision.md "Replaying a path-target action"
 004ae210	monster_light_apply	ECX unit: a monster gets a light at +0x64, radius max(MonStats2 +0x11e, gear light AL), colour from +0x11f..+0x121; Den of Evil forces radius 3; callers FUN_004ae8d0, FUN_004aff60, FUN_00478bb0, FUN_004aedd0; monster-light.md
@@ -1112,6 +1181,7 @@ address	name	evidence
 004af890	monster_blood_trail	Fastcall ECX unit, EDX default count, one stack flag (RET 4): the bleed throttle and the hit-stagger gate, the MonStats2 +0x11d byte, then `count` blood missiles (id 0x12 + roll) round the unit, one seed draw per drop and a scan of the 8 collision cells; verified by blood_trail.py
 004afbc0	monstats2_mode_flag_test	ECX unit, naked EAX struct {+0 bit index, +4 gate}: tests a MonStats2 row's +0x104 byte array via FUN_00451fe0; two call sites in FUN_004aff60; collision.md "A per-mode MonStats2 flag test"
 004b1640	npc_talk_target	EAX unit: none clears DAT_007c0d29; else set, with its id (+0xc) and class (+4). Callers FUN_004b6dd0 and one more (unnamed-frontier.md)
+004b1670	read_dword_7c0d2d	Return the dword at 0x7c0d2d (source-leaf-routines.md)
 004b1830	npc_line_pick	Fastcall line id: the table 0x72739c (DAT_00725c04 rows) gives a replacement; else the quest's next line (FUN_00661400) not already said (the up-to-9 list 0x7c0d9a), 0xffff when none. Callers FUN_004b6dd0 and two more (unnamed-frontier.md)
 004b1980	npc_line_said	A line id onto the said list (at most 9). Only caller FUN_004b6dd0 (unnamed-frontier.md)
 004b1a10	npc_class_listed	EAX class: 1 for 0x92, 0x20f, 0x219..0x21b, 0x209, 0x10a, 0x17a, 0xfb, 0x179, 0x14b, 0x196, 0x198. Callers FUN_004b6dd0 and one more (unnamed-frontier.md)
@@ -1129,6 +1199,7 @@ address	name	evidence
 004b2a60	npc_item_watch_d	As npc_item_watch_c (frontier-ring.md)
 004b2a80	cursor_item_gone	ECX an item id: when the pointed-at record (FUN_00467a10) is an item (type 4) with that id, DAT_007c0d29 (the talk target) is set and d2d_client_unit_find finds it, ... (frontier-ring.md)
 004b2e20	npc_menu_open	npcmenu.cpp: DAT_007c0c6b ≠ 0 (frontier-ring.md)
+004b32e0	read_dword_7c0d47	Return the dword at 0x7c0d47 (source-leaf-routines.md)
 004b3470	npc_talk_active	1 when DAT_007c0d29, the talked-to unit exists (d2d_client_unit_find) and DAT_007c0c6b is 1. Callers FUN_004a66e0, FUN_004a6790 (ui-module-frontier.md)
 004b34a0	npc_menu_any_open	1 when any of eight dwords 0x7c0d5f..0x7c0d7b (4 apart) is set. Callers FUN_00488e70, the tooltip FUN_0048dd90 (ui-module-frontier.md)
 004b3500	store_gamble_mode	no args: returns the exact dword at 0x7c0db0; store code treats nonzero as gamble mode (client-frontier.md)
@@ -1137,16 +1208,20 @@ address	name	evidence
 004b3de0	npc_talk_end	DAT_007c0c6b = 0, FUN_00487990, FUN_004b3c20, FUN_00455f20(0). Callers FUN_004b3f10, FUN_004b4fd0, the greeting FUN_004b66b0, FUN_004b6a30 (ui-module-frontier.md)
 004b4070	npc_box_close	The close callback FUN_004b5ad0 passes to the box builder FUN_004b7eb0 (frontier-ring.md)
 004b5c20	hire_list_close	The hire list's close callback: when DAT_007c0d77, FUN_004b8020, the box's virtual call (1), both cleared; FUN_004b4830; 1. Passed by FUN_004b5c60 to FUN_004b7eb0 (ui-module-frontier.md)
+004b6410	init_packed_726df9	Write two unaligned dwords and a word then return one (source-leaf-routines.md)
 004b7970	dialog_key_is_ok	EAX dialog, ESI key: with +0x20 clear, 1 when the key is either of two bound keys (d2d_keyconfig_key_of). Callers FUN_004b79d0, FUN_004b7a90 (ui-module-frontier.md)
 004b7b40	dialogs_init	DAT_007c0e58 = 0. Only caller FUN_00456970 (ui-module-frontier.md)
 004b7b50	dialogs_free	When DAT_007c0e58, FUN_00451e10 on controls 0xe and 1, 0x7c0e4c − 1; frees the dialog list DAT_007c0e54 (next +0xb0c, line 0x333). Only caller FUN_00456d80 (ui-module-frontier.md)
 004b7c60	dialog_keys_cache	Two bound keys (d2d_keyconfig_key_of, each below 0xe0) into 0x7273f4 and 0x727400. Callers FUN_004b7cd0, FUN_004b7eb0 (ui-module-frontier.md)
 004b7cd0	dialog_open	Fastcall: npc_dialog_window_flag, FUN_004898d0, mouse reset; refuses a null callback or a positive fifth argument; a 0xb10-byte dialog (line 0x396) pushed on DAT_007c0e54: tick count, the background ... (ui-module-frontier.md)
 004b82f0	dialog_select_line	ECX NPC window, EDX line: stores +0x44 for -1 or a selectable line, halts otherwise (npc-menu.md "The selected line")
+004b8580	optional_field_44	Return ECX+0x44 contents or minus one for null (source-leaf-routines.md)
 004b85e0	dialog_count	Returns DAT_007c0e5c. Callers FUN_00453910 (a dialog up refuses UI 5) and FUN_004b8cb0 (ui-module-frontier.md)
 004b8920	trade_reset	DAT_007c0e78 = 0, DAT_007c0e68 = 0, byte DAT_007c0e80 = 1 (frontier-ring.md)
 004b8a10	trade_state_open	1 when DAT_007c0e7c is 1 or 2 (frontier-ring.md)
 004b9060	text_buffer_7c0e84	Returns &DAT_007c0e84. Only caller FUN_0048edf0 (ui-module-frontier.md)
+004b90f0	read_dword_7c0e78	Return the dword at 0x7c0e78 (source-leaf-routines.md)
+004b9100	read_dword_7c0e68	Return the dword at 0x7c0e68 (source-leaf-routines.md)
 004b9180	trade_close_wait	1 while DAT_007c0e7c == 7 (C->S 0x4f 2 sent, no reply); 30 s after DAT_007c0e70 it closes the panel and runs the leave sequence (net-packets.md "The trade close wait", bugs.md #109)
 004b93a0	float_clamp	(value, low, high) floats: max(value, low), then min(that, high), returned on the FPU. Caller FUN_004b98f0 (unit-sounds.md), which clamps two coordinates to ±2000.0 ... (frontier-ring.md)
 004b93f0	sound_slot_alloc	The first free 0x59-byte slot of 0x7c0ed0..0x7c5458: zeroed, in use, FUN_00516950, a new serial (DAT_007c5460 + 1) at +8. Only caller the sound start FUN_004b9a00 (ui-module-frontier.md)
@@ -1158,7 +1233,14 @@ address	name	evidence
 004b9d50	sound_of_unit	Fastcall unit: the first playing sound with that unit at +8, through FUN_004df900; 0 for none. Only caller FUN_004dcaa0 (ui-module-frontier.md)
 004ba950	sounds_stop_52_71	Fastcall (unit, unit): each playing sound of id 0x34..0x47 not from either unit is flagged +0x3d, and its row's +0x40 fade (FUN_004b9ef0) when in state 1. Only caller FUN_004e42e0 (ui-module-frontier.md)
 004ba9d0	sounds_stop_72_201	As sounds_stop_52_71 for ids 0x48..0xc9. Only caller FUN_004e42e0 (ui-module-frontier.md)
+004bac50	return_zero_plain	Clear EAX with caller cleanup (source-leaf-routines.md)
+004bac60	assign_arg_offset_36	Store argument at ECX plus 36 and return it (source-leaf-routines.md)
+004bad70	return_zero_pop_four	Clear EAX and discard one argument (source-leaf-routines.md)
+004bb200	assign_arg_offset_32	Store argument at ECX plus 32 and return it (source-leaf-routines.md)
+004bb990	assign_arg_offset_24	Store argument at ECX plus 24 and return it (source-leaf-routines.md)
 004bbbb0	editbox_ctor	EditBoxImplementation: the slider DATA\GLOBAL\ui\menu\textslid, two text buffers of (max + 1) words (lines 0x5d, 0x5e), position, width (else 10 digits' width × (max + 2) / 10), lines (else 1, one-line mode). Only ... (ui-module-frontier.md)
+004bbf90	classify_fields_34_38	Return one for nonzero +0x34 else twice the truth of +0x38 (source-leaf-routines.md)
+004bc160	consume_state_30	Clear active state and consume the first one at +0x34 or +0x38 (source-leaf-routines.md)
 004bc480	spinner_ctor	SpinnerWrapper: a 0x54-byte spinner (FUN_004bc340) with the four arguments at +8. Only caller FUN_00454150 (unnamed-frontier.md)
 004bd650	object_client_dispatch	EDI object: its data (d2d_object_data_8) byte 0 picks a row of 0x6da8c0 (0x14 bytes, count DAT_0072779c); the row's function runs when set (frontier-ring.md)
 004bd730	clientfn_seed_start	ClientFn 2 of the 19-entry table at 0x7277f0 (objects.md "ClientFn"); fastcall ECX object, AL 1. One advance of the 64-bit seed at +0x20/+0x24 (lo*0x6ac690c5+hi, carry into the high word) behind the one-shot byte +0xc8, stamping seed&0x3f into +0xd4; a stamp whose low six bits are clear and a state other than 1 sets +0x10=1 and calls FUN_00624390(object); +0xd4 += 1; in state 2 a second advance adds seed&0x3f to +0xd4, sets state 0 and calls FUN_00624390 again. Verified clientfn_seed_start.py
@@ -1175,9 +1257,13 @@ address	name	evidence
 004bdfd0	rec_14_plus_28	Fastcall: *(arg + 0x14) + 0x28. Only caller FUN_00454f30 (unnamed-frontier.md)
 004bdfe0	unit_name_copy	Copies at most 0x10 characters from EDX to ECX's data (+0x14) +0x28 (FUN_004135d0) (frontier-ring.md)
 004be060	ui_cel_free_7c546c	Frees the DC6 0x7c546c. Only caller FUN_00456d80 (unnamed-frontier.md)
+004be080	install_6da6c0	Set the first dword at ECX to 0x6da6c0 (source-leaf-routines.md)
+004be0a0	read_word_180748	Zero extend the word at ECX+0x180748 (source-leaf-routines.md)
+004bec30	read_dword_180738	Load the dword at ECX+0x180738 (source-leaf-routines.md)
 004c0100	ui_cels_free_7c5494	FUN_004c0090 when DAT_007c5474; frees the DC6s at 0x7c5494, 0x7c5498. Only caller FUN_00456d80 (ui-module-frontier.md)
 004c1350	equipment_check	EBX unit: node walk over [unit+0x60], three body-slot passes with flag tests, can-wear fastcall 0x4c10e0 and a quality-5 pass, then look refresh (tools/emu/equipment_check.py, equipment-check.md)
 004c1a70	item_unit_free	FreeAny's type-4 arm (call 0x465918): gfx_record_free on the unit, then when item_has_inventory answers nonzero FUN_00466cb0(unit, 0) with inv_free of +0x60 and the pointer zeroed; when [0x7a0634] is set FUN_00623830 detaches the map, then unit_room/room_has_unit gate FUN_0064c370. verified item_unit_free.py
+004c1e30	clear_words_7c78a8	Clear words at 0x7c78a8 and 0x7c78ac (source-leaf-routines.md)
 004c1c90	client_item_free	ESI the unit, one stack argument the item record (type 4 at +0, id at +0xc), RET 4, the answer is FUN_00465ee0's. FUN_00627d40 gives the worn spot; 4 or 5 runs FUN_0063d2b0, FUN_00623d60, gfx_layer_flags_clear and FUN_0063e490 with the argument slot address. FUN_0063ad90 takes the item out of its grid and null ends the body; [unit] 0 adds FUN_0063bef0 (result dropped), FUN_006280a0(found, 0x100, 0x96, 0x6dab78), a null result there FUN_006277f0, then FUN_0063be30. Tail unit_remove_table_a(id, type), or -1 and 6 for a null record. Callers FUN_004c2e90 (0x4c2efd), FUN_004c3980 (0x4c3a08, 0x4c3a25) (items.md "Verified in the emulator")
 004c52e0	unit_target_point	Fastcall ECX unit, EDX the x-out pointer and one stack word the y-out pointer (RET 4), answers 1. unit_target_checked first: null takes its own path word at [unit+0x2c] through FUN_00648a00 and FUN_00648a10. A target gives a static pair for type 2, 4 or 5 ([target+0x2c]+0xc and +0x10), zeros when its +0x2c is zero, else the path getters. If either stored word ends up zero FUN_004c51e0 runs with the same three arguments (its own fallback). XrefsTo on 2026-12-14 lists 54 unconditional calls. tools/emu/unit_target_point.py
 004c5470	cast_to_target_in_range	The target pair (FUN_004c52e0); with both set and within 10000 of the player (FUN_006492a0): FUN_004cdb40(x, y, a, b). 8 callers, among them FUN_004f0160 (unnamed-frontier.md)
@@ -1284,6 +1370,7 @@ address	name	evidence
 004dc270	player_list_head_new	No args: FUN_0040b380 for a 4-byte head attributed to .\UNIT\PlayerList.cpp line 0x25; null reports line 0x27 then exit(-1); the fresh head is stored 0 and returned. Caller FUN_0047a6f0 (collision.md batch 25)
 004dc510	unit_gfx_record_init	Fastcall unit: a new gfx record (d2d_gfx_record_new) at +0x54; by unit type 0..2 the mode's graphics load (d2d_gfx_unit_mode_load), 3 and 4 nothing; none asserts (line 0x16). 4 callers, ported: FUN_00465fd0, the ... (unnamed-frontier.md)
 004dc580	iso_box_outline_draw	ECX an object, plain RET: u16 at +0x8c/+0x8e rewritten by FUN_00643260 to (x-y)<<4 and (x+y)*8, four renderer_line calls with (x2,y2,x1,y1,0xff,0xff) and the +0x10/+8/-0x10 offsets around the [0x7a5208]-8 / [0x7a520c]-[0x7a5214] origins, then renderer_rect_mode(x, y, x+4, y+4, 0xff, 5); null ECX is the fatal CALL 0x681e09, trapped and never reached (iso-box-outline-draw.md)
+004dcf10	clear_sparse_eab0	Clear four dwords relative to ECX and return zero (source-leaf-routines.md)
 004dcf70	unit_grid_contains	(EAX x, ECX y, grid): inside the view's unit grid (origin +0xea68/+0xea6c, size +0xea78 square). Only caller the grid fill FUN_004dd7c0 (unnamed-frontier.md)
 004dcfa0	unit_grid_add_unit	Fastcall grid, EAX unit: the next of 3000 0x14-byte entries (count +0xea64): kind 0, the unit, its position × 8. Only caller FUN_004dd7c0 (unnamed-frontier.md)
 004dd550	unit_grid_add_tile	EDI grid, EBX room: an entry of kind 1 at the room's corner × 5 plus the tile's spot (FUN_00619730), × 8; the grid's flag 8; appended to the cell's chain (+0x10). Only caller FUN_004dd7c0 (unnamed-frontier.md)
@@ -1297,6 +1384,7 @@ address	name	evidence
 004dedb0	direction_spot_lookup	Stdcall RET 0x8: index from [EAX]; stores 0x6db9d8[index] into arg1's target and returns index*0x30 + (arg2 == 0 ? 0x72a9e8 : 0x72abc8), the two per-direction light-spot arrays of lighting.md. No callers (scanner, XrefsTo) (call and pointer scan, 2026-12-04). Verified direction_spot_lookup.py
 004df6c0	sound_env_set	Fastcall: a new environment (≠ DAT_0072ade4): FUN_00481920; in sound mode 2 (FUN_00514c90) or for 0, with FUN_00513b70, FUN_00513c50; kept in DAT_0072ade4. Callers FUN_004e42e0 and one more (unnamed-frontier.md)
 004df770	object_field_four_equality	thiscall, one stack argument (ret 4): EDX = [ECX+4], sete al against [EBP+8]; EAX is 1 when that dword equals the argument and 0 otherwise. No callee, no write to the object or the argument, ECX not stored. XrefsTo found no reference and no absolute pointer in the initialised data sections (measured 2026-12-09) (object-field-four-equality.md). Verified with tools/emu/object_field_four_equality.py
+004df870	read_dword_7c8c78	Return the dword at 0x7c8c78 (source-leaf-routines.md)
 004df890	sample_slot_sweep	No argument, tail call of d2d_sound_start_sound_ticks_due (0x482c55). Sweeps the 16 slots at 0x7c8a78 in steps of 0x20: skips a null record, then sound_row on the record's +4 id and skips when the row's +0x3e byte is set, then sample_key_get on the buffer and skips on a nonzero key, then sample_streaming on the buffer; a nonzero answer releases the slot through FUN_004df7b0 (stream_samples_left into record +0x41, sample_stop on the buffer, +0x30 = 2, +0x2c = 0, record word cleared), else the same two record writes and the clear. Sample-slot-lowest.md
 004df980	sound_state_enabled	No args, returns EAX 0/1. Gate DAT_0x7c8c78 zero gives 0 with no call; else sound_get_8817ac (FUN_00514c90) must be exactly 1 or 2 for a 1. Call sites: FUN_0047ce50 at 0x47ce53 (stores into +0x124) and the tail jump at 0x47ce60. Verified sound_state_enabled.py
 004df9b0	sound_state_exact	No args, returns EAX 0/1. Gate DAT_0x7c8c78 zero gives 0 with no call; else sound_get_8817ac (FUN_00514c90) must be exactly 2 for a 1. Only call site: FUN_0047ced0 at 0x47ced3 (stores into +0x124). Verified sound_state_enabled.py (shared)
@@ -1328,6 +1416,7 @@ address	name	evidence
 004e5a20	detail_query_dispatch	EAX object, stack selector and wide output buffer (RET 0x8): zeroes a 0x200 local buffer, maps selector-0x11 through the 43-byte table at 0x4e5e64 into the jump table at 0x4e5e28, then returns one field, formats a guarded pair, scales a divisor triple, reads a flag or a counter, or builds a text from 0xfa1/0xf9b/0xfa2 and 0x2727; the tail appends the buffer to the output and returns 1. Only caller FUN_004e60a0. Verified with tools/emu/detail_query_dispatch.py (source-detail-query-dispatch.md)
 004e5e90	item_prop_line_format	Table walker for the item property lines: EAX a record-table base (the sole caller FUN_004e60a0 at 0x4e60e8 passes 0x72d6c0, six 16-byte records {code@+0, kind@+4=1, strid@+8/+0xa, flag@+0xc=2}, count global right after at 0x72d720), [ebp+8] a unit p, [ebp+0xc] the destination D, RET 0x8 returning the final counter. Per record whose +0 word equals FUN_00629da0(p)'s row code: stat 0x47 via FUN_00625480 (p,0x47,0), shifted down 8 when the matched code is in {6..11}, positive-gated; rec+8 text resolved via FUN_00524a30, formatted through FUN_00413a40 (dst -0x3c, size 0xa, fmt 0x6d6454) and FUN_00526320 (into -0x1c, n=9), then wide_copy/append into two 0x100 frame buffers and a final append of BufLo into D. Kind==1 and flag(rec+0xc)==2 guards reach the assert-then-fatal arm (lines 0x141/0x13d) off the normal path; ESI is constant 0, so the CMP EDI,ESI tests are against zero. tools/emu/item_prop_line_format.py
 004e6720	item_text_stat_line	(From its calls:) one stat line for the item text: the stat (FUN_00625790, FUN_00626cd0, FUN_006277e0), formatted (FUN_004e6410, FUN_0065fec0), appended. Only caller FUN_004e6850 (unnamed-frontier.md)
+004e6c50	bound_index_a80	Return index if nonnegative and below count at +0xa80 else minus one (source-leaf-routines.md)
 004e6ff0	skill_value_for_text	(From its calls:) the player's skill (FUN_00639df0), its stats (FUN_006256b0, FUN_00625d00) and FUN_004e6ca0. 3 callers, among them FUN_004e86f0 (unnamed-frontier.md)
 004e7120	damage_add_listed_skills	walks tables+0x16c (count +0x170): per id the stat list's stats 0x15e / 0x15f (skill, level) add SkillDesc calc min / max (+0x20 / +0x2c) or EMin / EMax (char-panel.md)
 004e72d0	skill_length_text	(From its calls:) a skill's lengths (FUN_00644d50, FUN_00644e40, d2d_skills_length_bonus) into three outputs. 8 callers, among them FUN_004eddd0 (unnamed-frontier.md)
@@ -1342,7 +1431,9 @@ address	name	evidence
 004ecc80	skilldesc_line_42	Kind 0x42: a string formatted (FUN_005269d0, 0x100 characters) with the argument, then two (ui-module-frontier.md)
 004ed0d0	skilldesc_line_2d	Kind 0x2d: for a value above 1, FUN_004e7c30(0x10d5, 0) and two strings; 1 (ui-module-frontier.md)
 004eda80	skill_attack_rating	(player, hand): the hand's skill -> SkillDesc descatt (+0x14) handler in table 0x72d7f8, returns its first rating; 0 if none
+004efc20	row_23c_field_332	Check signed index and read offset 332 at stride 572 or return zero (source-leaf-routines.md)
 004efc50	missile_row_150	Fastcall index: the Missiles.txt row's +0x150 (0x23c bytes a row), the unchecked row for an index out of range. Callers d2d_rules_find_potion, d2d_skills_calc_operand and one more (unnamed-frontier.md)
+004f4110	row_23c_field_348	Check signed index and read offset 348 at stride 572 or return zero (source-leaf-routines.md)
 004f4f40	monster_skill_sound	Disasm 0x4f4f40..0x4f4fd1 + jump table 0x4f4fd4; tools/emu/monster_skill_sound.py
 004f21b0	skill_charge_missile_pick	ECX unit, EDX the Skills row index: cltmissilea/b/c (row +0xea/+0xec/+0xee) picked by the charge count of the row's aurastate (+0x80) and aurastat1 (+0x54), else cltmissilea; -1 with no row (skill-functions.md). Called by d2d_client_skill_missile_short (004e3720) and the client skill entries near 0x4efcf0..0x4f4d90
 004f5050	renderer_shutdown	slot +0x08, then the Error 21..25 box when start-up had failed (video-drivers.md)
@@ -1350,6 +1441,7 @@ address	name	evidence
 004f5160	renderer_resolution	returns DAT_007c8cb8, the resolution index for FUN_004f5570 (video-drivers.md)
 004f5170	renderer_perspective_allowed	returns DAT_0072da4c, 0 below mode 4 (video-drivers.md; menu.md's perspective enabled test) Oracle renderer_perspective_allowed.py; measured 2026-12-11.
 004f5180	video_aspect_get	no argument, no frame: mov eax,[ds:0x72da7c] then ret; EAX is that word and nothing is written. Only caller FUN_004f9cc0 (Src/Src/D2WinMain.cpp) at 0x4f9e00, which tests the answer against zero. The other instruction in the binary that touches this word is video_aspect_free (FUN_004f5280), which stores 0; its meaning beyond that was not traced here (video-aspect-get.md). Verified with tools/emu/video_aspect_get.py
+004f51c0	signed_min_four_7c8cb0	Test signed global against four inclusive (source-leaf-routines.md)
 004f51d0	renderer_perspective_on	DAT_0072da48 while DAT_0072da4c (video-drivers.md "What the 3D drivers add")
 004f51e0	renderer_set_perspective	sets DAT_0072da48; FUN_00405c30 (-per) and the Perspective row FUN_0047d130 (video-drivers.md)
 004f5210	get_light_option	Returns DAT_0072da50. 4 callers, ported: FUN_00473470, FUN_00475780, FUN_004de730 (unnamed-frontier.md)
@@ -1435,6 +1527,8 @@ address	name	evidence
 004f9130	renderer_slot_d4	The renderer's slot +0xd4. Only caller FUN_0044f360 (unnamed-frontier.md)
 004f9140	set_7d55b0	DAT_007d55b0 = the value; 1. 4 callers, among them FUN_0043b080 (unnamed-frontier.md)
 004f9160	set_7d5594	DAT_007d5594 = the value; 1. 5 callers, among them d2d_frontend_screen_run (unnamed-frontier.md)
+004f9180	publish_arg_7d55ec	Copy the stack argument to 0x7d55ec and EAX (source-leaf-routines.md)
+004f91a0	write_second_arg_04	Write second argument at first plus four and return one (source-leaf-routines.md)
 004f91c0	focus_control_set	The focused control DAT_007d55c8: set; a different one first loses focus (FUN_004fdcc0). 18 callers (unnamed-frontier.md)
 004f9200	get_7d55cc	Returns DAT_007d55cc. Callers FUN_004ff620 and two more (unnamed-frontier.md)
 004f9250	d2win_list_append	Appends the node in ECX to the list rooted at DAT_0x7d55c0 (next at +0x3c): zeroes its next, then either adopts it as head or walks to the last link and splices after. Returns 1; called twice by FUN_004f9310 (unnamed-frontier.md)
@@ -1446,6 +1540,7 @@ address	name	evidence
 004fa460	d2win_get_7d55e0	Returns DAT_007d55e0. Callers FUN_004ff620, FUN_004ffe50, FUN_00508370 (src-frontier.md)
 004fa4b0	d2win_get_7d55d4	Returns DAT_007d55d4. Only caller the button draw FUN_00500db0 (src-frontier.md)
 004fa550	d2win_shutdown	no args, returns 1: DAT_007d55c4 = 0, FUN_004f9290, FUN_00507140, FUN_005015f0, then FUN_00506e00 on 0x72dc48 x 0x21; called at the end of FUN_004359d0, by FUN_00442150 and after state 1 of FUN_0044b8a0 (net-join.md "D2Win shutdown")
+004fb0c0	address_stride_100	Add ECX times 256 to 0x7d6468 (source-leaf-routines.md)
 004fad10	video_archive_open	Fastcall: ECX a callback address, EDX forwarded, one stack word picks the archive — nonzero opens the string at 0x6dc788 (d2Xvideo.mpq) and keeps the block at 0x7d562c, zero opens 0x6d4c78 (d2video.mpq) at 0x7d5614. Calls FUN_00406d20 (get_74c82c) first and passes the callback as 0 when DAT_0074c82c is set; the open is FUN_00517332(name, EDX, callback, 1000) and a zero answer returns 0, a nonzero one returns 1. RET 0x4; ESI, EDI and EBP kept. Callers FUN_00434320 to FUN_004344a0 and FUN_00482ef0 (mpq-archives.md:111). Verified video_archive_open.py
 004fb0d0	palette_reupload_tick	Plain RET. DAT_0072de50 clear: return. DAT_00841b68 clear: clear the request, upload and return. Else GetTickCount (slot read from 0x6cc260) minus DAT_00841b6c of 0x7d0 or less returns with that difference in EAX; past it a second read stamps DAT_00841b6c, DAT_007d5638 drops by one and the upload FUN_004f63d0(0x81e668) runs, with both flags cleared once the signed count is no longer above zero (loading-screen.md:123). Verified palette_reupload_tick.py
 004faec0	game_data_archives_open	fastcall ECX key, EDX handle, two stack words (ret 8): path and a pointer. get_74c82c nonzero clears the key and the handle and 0x7d562c is cleared at entry; the expansion check FUN_00408f20 answering 0, or the pointer's +0x211 entry answering 0, takes the short road (two opens of the path into 0x7d5610 and 0x7d5628, the other two globals cleared), otherwise five opens run (0x6dc77c and 0x6dc7b4 of a null path with the key and 0x3e8, then 0x6dc7a4, 0x6dc798 and 0x6dc788 of the path with the handle and 0xbb8). A zero handle anywhere runs FUN_004fad70 and answers 0, a clean set answers 1. Verified with tools/emu/game_data_archives_open.py
@@ -1477,6 +1572,7 @@ address	name	evidence
 004fd970	scrollbar_method_run_callback	One stack argument (the holder pointer), popped by RET 4: the control behind the argument's first word must have kind 8, the argument's second word must differ from 0x102 and its third word must be 0x20; then the control's +0x34 callback runs with the argument and the entry answers 1, else 0 (scrollbar_method_run_callback.py)
 004fd9d0	d2win_timer_new	fastcall ECX record, EDX callback (plain RET): debug alloc tagged ".\Src\D2WinTimer.cpp", memset 0x48; kind 8 at +0, flags ORed with [0x6ce268]/[0x6ce270] at +8, handler 0x4fd860 at +0x20, next 0 at +0x3c, callback at +0x34, 0x4fd970 at +0x30, ECX arg at +0x40, GetTickCount at +0x44; appended to the control list via FUN_004f9210; record in EAX. Kind-8 row of FUN_004f93c0's dispatch (char-create-table.md). Verified with tools/emu/d2win_timer_new.py	Kind 8: +0x30 = 0. Callers FUN_0042ffe0, FUN_0043a0d0, FUN_0043b080 (src-frontier.md)
 004fda50	scrollbar_set_default_cb	Kind 8: +0x20 = FUN_004fd8f0. Same callers (src-frontier.md)
+004fda80	word_equals_ff	Test word at ECX for exactly 255 (source-leaf-routines.md)
 004fdaa0	control_destroy_type1	Asserts a control (line 0x6e) of type 1 (0x70), then FUN_004f9310 (frontier-ring.md)
 004fdad0	editbox_set_filter	Kind 1: +0x268 = the value. Callers the TCP/IP, character create and chat screens (src-frontier.md)
 004fdb00	editbox_set_26c	Kind 1: +0x26c = the value. Same family of callers (src-frontier.md)
@@ -1592,10 +1688,17 @@ address	name	evidence
 00508310	scrollbar_clear	Control slot 10 that the scrollbar builder FUN_005084f0 (char-select.md) fills (frontier-ring.md)
 00508610	popup_row_add	Cdecl row source, the open popup list at DAT_0087e974 (type 0xb, line 0x74): copies 0x84 bytes into slot +0x40 of the eight-entry array at +0x44, set_font 1, the FUN_00501820 width keeps +0x14 the larger, +0x40 count up, +0x18 count x 20, 1 or 0 when full (popup_row_add.py)
 005087a0	popup_list_draw	Fastcall type-0xb popup list: mask at +8 must set bits in both 0x6ce270/0x6ce268 else 0; rect {c-5,d-e-5,f+c+5,d+5} to FUN_004f62a0/FUN_004f6300, set_font(1), then rows from +0x44 in 0x84 steps through d2d_common_glyph_top with flags 3 on the selected row (+0x464); returns 1. No xref (popup-list-draw.md); tools/emu/popup_list_draw.py
+005093f0	scaled_entry_87eba0	Shift the indexed dword left eight places (source-leaf-routines.md)
+00509650	read_dword_87efe8	Return the dword at 0x87efe8 (source-leaf-routines.md)
 00509670	video_texture_shares	glCore.cpp: the Glide open shares the card's texture memory: three cache slot sizes from the grGet(0x24) alignment, one grTexMinAddress/grTexMaxAddress pair per TMU summed, under 3670016.0 the video-memory message and 0; otherwise the video area or the free space, the floor and subtile caches and three texture caches, their sizes to 0x7c90c8/+0xc/+0x18..+0x20, then FUN_0050b7b0 and FUN_00604a30 with 0x50fcb0, and 1
 0050acc0	glide_unit_cel_draw	Unit cel draw, slot +0x80: record from FUN_0050a260 (0 fails at once), sizes FUN_0050a2d0, the four corners from FUN_0050dd60 on the offsets FUN_0050dd30 picks (record +0x04/+0x08, perspective +0x14/+0x18), the fourth stack argument shifts the corners a quarter of the screen width left (1) or right (2), cull 0 <= x < width and 0 <= y < height - 47, texture FUN_0050a450(arg5, 0, 1), blend FUN_0050abf0, the state helpers FUN_005094b0(1) and FUN_005095d0(1), the colour FUN_0050dc30 into the four 0x1c-byte vertices at 0x87eff8, then grDrawVertexArray through 0x87eac4 (5, 4, buf, 0x1c) and 0x87eab4 (2), returns 1 when culled too (video-drivers.md, glide_unit_cel_draw.py)
+0050bf40	read_link_7c9148	Read field +20 through 0x7c9148 (source-leaf-routines.md)
 0050cf70	wall_tile_blocks_perspective	A wall tile's blocks with perspective: EAX the side, then the tile set, the x shift, the z shift and the light table. FUN_0050c690 fills the view rectangle and the margin word; a state word past 9 raises 0x1b4 and a tile whose first word shifted right 5 is past 4 raises 0x1bc. The six words at 0x72f3a0 + 12 * (state * 6 + column) give the block's two ends less dy, FUN_0050dd60 projects each end twice (the second 0x20 further), four x87 blocks ask left <= s, s < right, top <= t and t < bottom of one corner each, and a kept tile lights five vertex slots at 0x880490 with a 0x54 stride through FUN_0050dc30 before two calls of 4, 10 with the lists 0x72f350 and 0x72f378. Callers FUN_0050d410 at 0x50d472 and FUN_0050d4c0 at 0x50d507 (video-drivers.md). Verified wall_tile_blocks_perspective.py
 0050d6a0	glide_floor_tile	Glide floor or roof tile upload, slot +0x7c: bind FUN_0050fad0 (a 0 answer returns at once), the state helpers FUN_005094b0(1), FUN_00509500 (1 with the fifth word's low byte 0xff else 4, then grConstantColorValue of that byte) and FUN_005095d0 (2 with the seventh word nonzero else 1), the 36 12-byte points or the four corners 0, 5, 35, 30 into the buffer at 0x880678 (colour 0xff000000 | T[b0*256+b1] << 16 | T[b0*256+b2] << 8 | T[b0*256+b3], T the table at 0x880b5c, x and y as floats), then grDrawVertexArray through 0x87eb18 (video-drivers.md, glide_floor_tile.py)
+0050dbc0	write_triplet_880b58	Store DL, stack byte and CL in consecutive bytes (source-leaf-routines.md)
+0050ea40	append_link_20	Append ECX to EAX list with node links at +20 and +24 (source-leaf-routines.md)
+0050ef40	append_link_12	Append ECX to EAX list with node links at +12 and +16 (source-leaf-routines.md)
+0050ef80	unlink_head_0c	Remove first node, repairing the back link or clearing the tail (source-leaf-routines.md)
 005103b0	ddraw_error_log	Logs ***** DirectDraw error: %s - %s (0x%x) with the name of a DirectDraw result (DD_OK and about 90 DDERR codes), except DDERR_SURFACEBUSY and DDERR_SURFACELOST. Only caller FUN_005122e0 (src-frontier.md)
 00511210	ddraw_surfaces_open	Window-open path of the DirectDraw driver (video-drivers.md mode 3): the flag in EAX picks the buffer size globals DAT_0x7c9138/DAT_0x7c913c (0x280/0x1e0 or 0x320/0x258), runs FUN_00511df0 and loads DAT_0x881258/DAT_0x881254 from the tables at 0x72f7a8/0x72f7b8; then seven driver steps through vtable slots +0x50, +0x54, +0x18 (three descriptor rounds setting DAT_0x881294 to 2, 1 and 0), +0x30, +0x58, +0x18 and +0x7c, each with its own error string to FUN_005103b0. The cooperative-level failure returns 0 with the log call only; later failures return 0 through 0x511494 after FUN_00410610. Success stores 1 at DAT_0x881264, clears DAT_0x881268, returns 1. Reached from the tail call at 0x511653 in FUN_005115e0 and from the thunk at 0x511b60. Verified ddraw_surfaces_open.py
 00511a80	direct3d_release	Releases the Direct3D state when DAT_0x881264 is nonzero: three rounds of FUN_00512ed0 then FUN_00511870 (ECX zero), then the interface pointers DAT_0x881280, DAT_0x88127c and DAT_0x881278 released through vtable slot +0x8 (thiscall plus one stack argument, both the pointer) and cleared; finally the function at [[DAT_0x7c914c]] is called with all arguments zero and DAT_0x881264/DAT_0x881268 are zeroed. A plain RET that touches nothing when the gate is 0. Callers inside FUN_00511c20 at 0x511c68, FUN_00511b80 at 0x511b8f and thunks 0x511b1c/0x511b30/0x511b6c (measured 2026-12-04). Verified direct3d_release.py
@@ -1614,6 +1717,7 @@ address	name	evidence
 00513b60	sound_get_88176c	Returns DAT_0088176c. Callers FUN_004dfc20, FUN_004e0050 (src-frontier.md) Oracle sound_get_88176c.py; measured 2026-12-11.
 00513b70	sound_get_881770	Returns DAT_00881770. Callers FUN_004df630, FUN_004dfc20, FUN_004e0050 (src-frontier.md) Oracle sound_get_881770.py; measured 2026-12-11.
 00513b90	sound_3d_mode	Returns DAT_00881774 (1 and 2 pick the 3D paths in sample_set_pan / sample_set_far). Callers FUN_005157b0, the mix FUN_00515890 (src-frontier.md) Oracle sound_3d_mode.py; measured 2026-12-11.
+00513bb0	read_dword_72f830	Return the dword at 0x72f830 (source-leaf-routines.md)
 00513bc0	sound_3d_flag_set	The mode in ECX: no object at DAT_008816d8 returns 0; the mode 1 arm calls [vtable + 0x10] with the record 0x6de480, the kind 2 and +0.0, the other arm with 0x6de460, the kind 2 and the word 0xffffd8f0, then the kind 3 with the same slot; a result that is not negative stores 1 at DAT_00881778 (what FUN_00513ba0 returns) and returns 1. Only caller FUN_005140d0 (src-frontier.md)
 00513ed0	ds_error_tag	The result code in ECX: a chain of signed CMPs, plus the LEA/byte/jump tables for 0x8878001e..0x88780078, answer the DS_OK/DSERR_* tag pointer in 0x6de4e8..0x6de624 or 0; no stack argument, plain RET, writes no memory. Caller FUN_005140d0 pushes the tag into log_printf (src-frontier.md)
 00514060	shutdown_881764	DAT_00881764 = 0; FUN_00515ce0, FUN_005147b0, FUN_00515120, FUN_00513af0; releases the objects DAT_00881748 and DAT_00881768 (vtable +8) and clears them; deletes the ... (frontier-ring.md)
@@ -1633,6 +1737,7 @@ address	name	evidence
 00514db0	ui_sounds_init	Once sound is up (FUN_00513b50) and DAT_008817fc unset: its lock, FUN_00515ce0, eight samples (FUN_00515530) into 0x8817dc. Only caller d2d_frontend_screen_run (src-frontier.md)
 00514e10	ui_sound_load	Reads a file (FUN_00517079, line 0x77); a WAV (wav_header_parse) with format 0x5622 (22050 Hz) becomes a 0x85-byte record on the list DAT_00881800: data, size, stereo flag, its name. Only caller d2d_frontend_screen_run (src-frontier.md)
 00514ec0	ui_sound_play	Fastcall name: the list's record with that name (case-sensitive), then the first of the eight samples with the same channel count that isn't busy (FUN_00515710): reset, loaded, mixed, played. Callers FUN_00433bf0, ... (src-frontier.md)
+00515060	read_dword_8817fc	Return the dword at 0x8817fc (source-leaf-routines.md)
 00515180	sample_stream_fill	Fastcall (sample, source offset, buffer offset, bytes): locks the buffer (+0x2c) and copies from the sample data, wrapping to the loop start (+0x44) when looping (+0x40), the rest zeroed; unlocks (+0x4c); a finished ... (src-frontier.md)
 00515300	buffer_zero	Locks the whole buffer, zeroes it, unlocks; 1, or 0 when the lock fails. Only caller FUN_00516250 (src-frontier.md)
 005155d0	sample_load_wav	Fastcall (sample, WAV bytes, size): parses it (wav_header_parse); data longer than the loop start becomes the sample's (+0x14, +0x18) and the first buffer fill; +0x30 the end for a one-shot shorter than the buffer, ... (src-frontier.md)
@@ -1806,6 +1911,7 @@ address	name	evidence
 00523020	align_64_plus_8	Thiscall with no stack argument, plain `ret`. Zero ECX first runs a diagnostic block: FUN_00408090 with 0xf2 pushed (its result passed on), FUN_00408a60 with the result and the empty string at 0x6cc837, ADD ESP clears the three dwords, then -1 into FUN_00681e09; execution continues afterwards. ECX is rounded up to the next multiple of 64 when the low six bits are nonzero (otherwise unchanged) and that value plus 8 is returned in EAX. Sole caller FUN_00523060 at 0x5230b9 (XrefsTo, measured 2026-12-05), which checks the result against a size field at [EBP+0x8] with asserts 0x105-0x108.
 005234d0	loader_slot_strings	Argument-free: the guard at 0x5234e3/0x5234f0 reports an internal error and exits when [0x882744] or [0x882750] is set; three (size word, pointer) pairs are filled from FUN_006823fd ("%s\%s.gid", "%s\%s.clh") and FUN_00523480, and when an answer is zero the 20-byte table at 0x6e0234 is walked through an index list (start 4, limit 0x13) into FUN_0041b650 with size 0x400; FUN_0051bec0 gates a third block that permutes the 26 bytes at 0x6e020c (limit 0x1a) into [0x882754]/[0x88274c]; each load ends in the shared tail (FUN_005232b0 keeps, FUN_00416710 frees) and the way out clears [0x730190]; two callers 0x51e281 and 0x521e75 (XrefsTo, measured 2026-12-13); (loader-slot-strings.md); tools/emu/loader_slot_strings.py
 00523a00	loader_word_get	MOV EAX,[0x730190] then RET (6 bytes, no callee); one caller FUN_0051e0b0 at 0x51e0ea; the only write is 0 at 0x523966 in FUN_005234d0 (unnamed-frontier.md)
+00523aa0	read_dword_882750	Return the dword at 0x882750 (source-leaf-routines.md)
 00523ab0	loader_word_pick	TEST ECX,ECX then EAX = 0x88274c for a nonzero ECX and 0x882744 for 0, then RET; five calls in FUN_0051e0b0, FUN_0051e270 and FUN_0051e340; FUN_005234d0 and FUN_005239c0 write the two words (unnamed-frontier.md)
 00524140	record_span_store	EDX = [EBX+0x14] + EAX*8 becomes the new cursor and the counter at [EBX+0x18] gains 1 when the signed CMP reads it below the old cursor, plus EAX sar 0x1d; for EAX at least 0x40 the rounds EAX shr 6 each copy 0x40 bytes from the stack word into the buffer at [EBX+0x1c] and call FUN_00523af0 (unnamed-frontier.md)
 005241a0	record_882760_clear	PUSH 0x114, PUSH 0, PUSH 0x882760, CALL memset 0x681ef0, ADD ESP,0xc; RET. Same three callers as record_882760_take (unnamed-frontier.md)
@@ -1838,6 +1944,7 @@ address	name	evidence
 00526f20	narrow_to_wide	ECX dst u16*, EDX src bytes, stack count (ret 4): each byte zero-extended, stops at the NUL or count; then dst[i] = 0, or dst[count-1] = 0 when src[count] is not 0 (cursor-units.md)
 00527720	tbl_buffers_free	Frees 0x882b28, 0x882b24, 0x882b2c (delete[]). Only caller FUN_00524e40 (unnamed-frontier.md)
 00527790	load_font_map	Loads KAMAP ranges and entries from default.map; only the low bytes of entry pairs are stored (language.md; unicode_kamap.py).
+00527ae0	compare_unsigned_at_2	Compare unsigned fields at offset 2 by subtraction (source-leaf-routines.md)
 00529f50	sha1_init_b	The SHA-1 initial state and a zero count (the copy beside the SRP code). 7 callers (unnamed-frontier.md)
 0052a040	sha1_final_b	(From its calls:) the SHA-1 padding and digest through FUN_00529f80. 7 callers (unnamed-frontier.md)
 0052a7e0	net_close_sequence	Closes the client net link: the debug free under the lock at 0x882ce8, DAT_00882d00 = 1, WaitForSingleObject 6 s, the two queue frees, DeleteCriticalSection, then closesocket on DAT_00730ae0 and the WSAGetLastError tail call (net-join.md). Callers FUN_00434790 (0x4348a8, 0x434904) and the call at 0x44bda5
@@ -1847,10 +1954,14 @@ address	name	evidence
 0052c060	client_slot_get	Fastcall id: under 0x882d18, the client slot 0x882d34[id] unless 0 or -1. Callers FUN_0053eff0 and one more (unnamed-frontier.md)
 0052c110	client_slot_set	Slot id = the value unless it is -1 (reserved). Callers FUN_00530930 and one more (unnamed-frontier.md)
 0052c170	client_slot_alloc	(From its calls and data:) under the lock, a free slot of 0x882d34 up to DAT_00731000. Callers FUN_00530930 and one more (unnamed-frontier.md)
+0052c320	publish_arg_731004	Copy the stack argument to 0x731004 and EAX (source-leaf-routines.md)
 0052c410	joined_act_corpse_sync	thiscall ECX owner W (its list head at +0x88, nodes linked through +0x4a8), EDX a pointer T the walk skips, plain RET: u_self = client_player_unit(T, 0), else line 0x5a1 assert and the fatal path; for each other node, client_player_unit(node, 0) then two FUN_0053c940 calls (the S->C 0x5b builder, net-join.md), then when [u+0x60] is a corpse root it walks the tagged list through FUN_0063d570/0063d630/0063d610 and sends scmd 0x8e (FUN_0053dfb0) per entry whose id differs from -1, carrying the null-safe read of [u+0xc]; after the list one more FUN_0053c940(T, u_self, T) then FUN_0053fc70(W, T). Runs in JOIN 6 when a client's load completes (net-join.md "Start act"); checked directly by tools/emu/joined_act_corpse_sync.py
 0052ca10	host_save_each_player	(host in ECX): walks the client list at [param_1+0x88] through +0x4a8 and serializes each client that has a live player unit (client_player_unit then serialize); the broadcast branch needs DAT_00883d50
 0052cc20	qserver_message_answer	ECX a message packet, plain RET: the byte at +5 picks an action through the index table at 0x52cee0 (opcode 1 and 0xfd build a snapshot reply of 0x165 or 0xbd bytes, 0xfa raises the counter at 0x883d64 and answers with an ip text, 0xfb drops then lowers it, 0xfc answers alone, anything else goes straight to the epilogue). The snapshot path calls the method the server object at 0x883d50 holds at +0x30 and shuffles its result into a packet: ten dwords from +0x0..+0x24 with four bytes between them, eight dwords moved down from +0xf0 to +0xc1, two sums (+0xb0 with +0xac at packet +0xad, +0xbc plus snapshot+0xb8 minus the counter at +0xb5 and on its own at +0x113), a word copy and a 0x4a memset before FUN_0052b330 sends it (qserver-message-answer.md)
 0052da90	server_record_unlock	ECX a record: LeaveCriticalSection on its +0x18 lock through the import at 0x6cc214; asserts null record (line 0x1063) or null lock (0x1064). The generic twin of server_game_unlock, which takes the record from DAT_00882d34 (net-join.md)
+0052daf0	return_one_plain	Return one without stack arguments consumed (source-leaf-routines.md)
+0052df40	server_game_unlock	Game.cpp: LeaveCriticalSection on the lock at DAT_00882d34 +0x18; asserts no game (line 0x1063) or no lock (0x1064) (frontier-ring.md)
+0052dfa0	publish_arg_883d44	Copy the stack argument to 0x883d44 and EAX (source-leaf-routines.md)
 0052ded0	client_list_each	__fastcall(this, callback) with one pushed packet word: a null this reports line 0x1578 and a callback that IsBadCodePtr rejects reports 0x1579, each ending in exit -1; the walk reads the list at [this + 0x88] through +0x4a8 and calls callback(node in ECX, packet in EDX) for nodes whose dword +4 is 4; RET 4 (client-list-each.md)
 0052df40	server_game_unlock	Game.cpp: LeaveCriticalSection on the lock at DAT_00882d34 +0x18; asserts no game (line 0x1063) or no lock (0x1064) (frontier-ring.md)
 0052e110	client_save_send	ESI a client plus one stack argument that only the drop path consumes (RET 4): gates on client_save_ready, then sends the buffered save as opcode-0xb3 chunks — counter at +0x184 reloads to 5, length clamps signed-below-256, first-chunk flag and total size in the seven-byte header; success moves the +0x188 accumulator, clears +0x1c4 and frees once fully flushed, failures step +0x1c4 into a drop (FUN_0052caf0) at three. Callers FUN_0052e9c0, FUN_0052e320, FUN_0052e2a0, FUN_005303d0 (client-save-send.md) Oracle client_save_send.py
@@ -1877,6 +1988,7 @@ address	name	evidence
 00535af0	party_flags_test_callback	Stack record: FUN_0055b300 (player_relation_flags_test) on record+4 with mask 8 and the EDX it was entered with; a nonzero answer sets record+0 to 1. Callback of FUN_00535b10 (unnamed-frontier.md)
 00535b10	player_party_lookup	Fastcall (game, player): for a player unit, a 2-dword query (FUN_005538d0); its first dword. Only caller FUN_00584870 (unnamed-frontier.md)
 00535b50	party_flags_test_reversed_callback	Stack record: FUN_0055b300 (player_relation_flags_test) with the EDX it was entered with as self and record+4 as other, mask 8; a nonzero answer sets record+0 to 1. Callback of FUN_00535b80 (unnamed-frontier.md)
+00535e80	type_one_read_48	Type one with nonnull link at +20, read at link plus 48 (4 bytes, fallback 0) (source-leaf-routines.md)
 00537730	server_locks_delete	DeleteCriticalSection on 0x8846a8 and 0x8846c0; DAT_008846d8 = 0 (frontier-ring.md)
 00537860	client_player_unit	(client, force): client +0x174, revalidated through FUN_00552f60(game +0x1a8, type +0x16c, id +0x170) unless +0x3d4 bit 0 or force; a null client asserts 0xfb (items.md)
 00537930	s2c_send_unit_ref	EAX unit: FUN_0053b3d0(type, id), (6, -1) for none. Only caller FUN_00539760 (unnamed-frontier.md)
@@ -2045,6 +2157,7 @@ address	name	evidence
 0053f580	player_arena_free	Arena.cpp: asserts the player's data (line 0x52); frees its +0x34 (FUN_0040b480, .\GAME\Arena.cpp line 0x57) and clears it (frontier-ring.md)
 0053f5d0	game_arena_type	The game's arena block's first dword (asserts the block). Only caller FUN_0053ac70 (unnamed-frontier.md)
 0053fa90	player_arena_clear	A player's arena record (player data +0x34) +4 = 0 (asserts, lines 0xc5, 0xc9). Only caller FUN_00553220 (unnamed-frontier.md)
+0053fae0	clear_link_bit_400	Clear mask 0x400 at linked field +8 when link exists (source-leaf-routines.md)
 0053fca0	game_arena_flag4	The arena block's flags +8 bit 2. Only caller FUN_0052d440 (unnamed-frontier.md)
 00540290	party_control_sub_find	EAX game, CX id (plain ret): walks the control list at [game+0x1d2c] from [list+4], compares the low word of [sub] with CX and follows [sub+8]; 0 when no sub carries the id, halt on line 0xd2 when the list pointer is null. Caller FUN_005405a0 (party.md "Party ids and member lists")
 00540650	unit_gold_pickup_share	ECX unit, EAX amount, two stack output dwords (RET 8): writes how much of the amount fits the purse — cap via FUN_00622e70 (stat 12 x 10000, wrapping in 32 bits) minus current gold stat 14 read through FUN_00625480(unit, 14, 0) — then the rest as overflow. The caller is the shared loop in FUN_00540900 at 0x540a9f (it adds out1 to the unit's gold with FUN_0053ff00 and keeps the remainder for the next picker); the same computation is also inlined twice in that function. Checked directly by tools/emu/unit_gold_pickup_share.py --mutation-check (party.md "Gold picked up")
@@ -2091,6 +2204,7 @@ address	name	evidence
 00545cd0	quest_level_warning	level record quest byte and predicate select warning when global enabled
 00545d40	quest_record_ctor	ESI record: memset 0xf8, +0/+4/+8/+9=1/+0x9c=0; verified quest_small.py
 005466b0	quest_item_give	QUESTS.CPP 0x9d2: FUN_00633640 row, FUN_00559ce0 at the player's level, FUN_00560200 into the inventory else FUN_00558aa0 on the ground
+00546f90	indexed_link_10f0	Index dwords at linked base plus 72 (source-leaf-routines.md)
 00547300	objgroup_list_a_full	Fastcall (game, level): the level's spawn record (game +0x10f0 → +0x48 + level × 4): list A (+0x18, at most 4) full, or its count above the record's +8 / 8 (signed, rounded toward 0; jg at 0x547320). Only caller FUN_005516c0 (unnamed-frontier.md)
 00547360	objgroup_list_b_full	As objgroup_list_a_full for list B (+0x14, at most 10). Only caller FUN_00552b50 (unnamed-frontier.md)
 00547390	objgroup_count_inc	The level record's +0x10 + 1. Only caller FUN_00552b50 (unnamed-frontier.md)
@@ -2163,6 +2277,7 @@ address	name	evidence
 00552a40	free_all_objects	As free_all_players for the chains at +0x1520 (frontier-ring.md)
 00552aa0	game_value_180x2	Fastcall game: +0x180 × 2. Callers FUN_005858a0 and two more (unnamed-frontier.md)
 00552ab0	return_2	return 2. Callers FUN_005858a0 and two more (unnamed-frontier.md)
+00552d60	type_one_write_80	Type one with nonnull link at +20, write at link plus 80 (source-leaf-routines.md)
 00552db0	unit_hash_next	ECX unit's +0xe4; asserts a null unit (line 0xde) (frontier-ring.md)
 00552ee0	unit_serial_next	Fastcall (game, type above 5): the counter +0x90 + type × 4 + 1, skipping -1 (to 1). Only caller FUN_00555230 (unnamed-frontier.md)
 00552f30	unit_hash_slot_ptr	ECX type, EAX id-like value, offset on the stack (ret 4): returns table[0x6e10e0][type] + (id & 0x7f)*4 + offset for types below five, else null; same structure as unit_list_insert_point and unit_hash_unlink. No callers found (XrefsTo, measured 2026-12-05).
@@ -2172,7 +2287,9 @@ address	name	evidence
 00554040	necro_pet_id_set	ECX unit, EDX value: stores the dword at [unit+0x14]+0x40 (the necromancer pet id) and returns that block in EAX; a null unit asserts line 0xa32 then exits -1 (collision.md batch 29; tools/emu/necro_pet_id_set.py)
 00554120	unit_set_interaction	stdcall (unit, type, id): if byte +0x6c is 0, +0x64 = id, +0x68 = type, +0x6c = 1; else nothing (a busy player logs a sprintf to a dead buffer) (act1-end.md "Operate")
 00554340	monster_mode_change	unit in ESI, old mode byte in EDI, new mode in EBX (ret 4; caller FUN_005543b0 forwards its own first stack word): null unit, type != 1 or a null [unit+0x80] exits; with the stack word nonzero monster_mode_count runs on [unit+0x80]+0xf0 (answer unused); equal modes exit; room from FUN_00620bb0 gates mode-2 notifies — EDI at 2 to FUN_00619ee0(room), otherwise only EBX at 2 to FUN_00619f20(room); a zero answer from FUN_0063ea40 re-patterns the footprint via FUN_00649ca0. Verified with tools/emu/monster_mode_change.py (frontier-ring.md)
+00554650	or_when_nibble_clear	OR EDX into +96 only when mask 0xf0 is clear (source-leaf-routines.md)
 00555580	unlink_unit_from_room	fastcall ECX unit, EDX game, stack flag (ret 4): null unit or type >= 6 raise 0x3ac/0x3ad then exit(-1); types 0..3 remove path collision (type 0 first clears its interaction), the flag skips FUN_0064c370 room removal when set, and unit_hash_unlink runs for every type. Sole caller FUN_00555600 at 0x55563f. Verified with tools/emu/unlink_unit_from_room.py (collision.md)
+00555c90	row_address_e4	Return base plus 228 times signed in-range index else zero (source-leaf-routines.md)
 00555ae0	unit_inventory_free	ECX a game, EDX a unit: walks the inventory at unit+0x60; type-4 items get FUN_0055c730 plus either the grid-3 body move (FUN_0063c110/FUN_0063be30) or the charm build into FUN_0063bcf0; detach via FUN_0063ad90, free via FUN_00555600 below type 6; cursor item last (collision.md batch 29)
 00555cd0	counted_pair_push	ECX int counter cell, EDX buffer, two dwords on the stack (ret 8): while the signed counter is below 0x3ff stores the first dword at buf + counter*8 + 4 and the second at buf + counter*8, then adds one to the counter. No callers or pointer references found (XrefsTo empty plus a byte scan of game.exe for the address, measured 2026-12-05).
 00555d00	counted_pair_slot	EAX the index, ECX the base, one stack dword the count (ret 4): signed compare, over it gives 0, at or under it gives base + index*8 truncated to 32 bits by LEA; writes no memory. Neighbour of counted_pair_push (00555cd0) which fills stride-8 buffers this way; no callers and no data pointer found (measured 2026-12-09) (counted-pair-slot.md). Verified with tools/emu/counted_pair_slot.py
@@ -2329,6 +2446,8 @@ address	name	evidence
 00571580	unit_stats_send_both	FUN_005711d0, then unit_stats_packet (asserts the unit). Only caller FUN_00598220 (unnamed-frontier.md)
 005715a0	unit_state_send_b2	Fastcall unit: the stat sublist flagged 0x80's stat 0xb2, when a valid state, sent as S->C 0x11 (d2d_scmd_0x11). Only caller FUN_00598220 (unnamed-frontier.md)
 00571620	unit_overhead_send	(From its calls:) the unit's overhead text (FUN_006611e0, FUN_00661220) sent to the client (FUN_0053b3d0, FUN_0053c750). 4 callers, ported: FUN_00571f90, FUN_00598220 (unnamed-frontier.md)
+00572520	copy_pair_via_0	Follow two links from ECX+0 and copy two dwords to EDX (source-leaf-routines.md)
+00572530	copy_pair_via_4	Follow two links from ECX+4 and copy two dwords to EDX (source-leaf-routines.md)
 00571a10	unit_msg_queue_push	ECX unit, EDX byte: 0x14 bytes from alloc_checked for the owner at unit +8 with the .\UNIT\SUnitMsg.cpp tag at line 0x2d9; node +4 = 0xab, +8 the low byte of the unit's first dword, +0xc the unit's +0xc, +0x10 the byte; joined at unit +0xec (head) and +0xf0 (tail) with FUN_0064c040(unit)
 005718c0	unit_stat_byte_pending	SUnitMsg.cpp: a 0x14 node (opcode byte 0x9e, unit id +0xc, code byte from DX, stack dword) linked onto the unit's +0xec/+0xf0 list, then FUN_0064c040(unit); code 0xff or more fatal (line 0x2ad) (unit-stat-byte-pending.md)
 005726c0	merc_stats_send	Fastcall (owner in ECX): the owner's hireling (FUN_00574ec0, index 7); with none it returns without sending. It reads fourteen stats of the hireling (FUN_00625480, FUN_006253b0 at layer 0), sums 0x17 into 0x15 and 0x18 into 0x16, and sends each with the unit stat set packet FUN_005718c0 (net-packets.md:335). 5 callers, ported: 0x533f40, 0x56b338, 0x5733f0, 0x579be0, 0x57e950 (merc-ai.md)
@@ -2336,6 +2455,7 @@ address	name	evidence
 005736a0	monster_free	Fastcall (game, monster): FUN_0057c980; unless its MonStats row's +0xd bit 1: its inventory freed, its overhead text, its AI control (type 1), FUN_005a64d0, FUN_00572bc0, FUN_00540ee0. Callers the unit removal ... (unnamed-frontier.md)
 00573750	unit_path_target_drop	Fastcall (a1 game passthrough, a2 unit in EDX, stack dword): when the stack dword equals FUN_00553540's target value for the unit, FUN_00620c10(unit, 0) clears the unit's target and then FUN_00648b90 runs on the pointer at unit +0x2c with 0. Caller FUN_0053aaa0 (player-frontier.md), for list entries of kind 1; twin unit_target_clear_if is FUN_00534ab0
 005738d0	merc_events_clear	FUN_00540e60(2, 0) and (3, 0). Callers FUN_00533c70, FUN_0053a9b0, FUN_0056aa50 and one more (unnamed-frontier.md)
+00573910	table_or_linear_09	Below nine signed use table else ten times index plus 260 (source-leaf-routines.md)
 00573ae0	monster_data_any	ECX: 1 when a byte of the monster data's +4..+0x13 is nonzero, else 0 (frontier-ring.md)
 00573c00	run_class_matched_monsters_in_act_rooms	Fastcall (game in ECX, class id #1 in EDX, stack: a second class id and a level id): d2d_level_act_index of the level id picks a slot of game+0xbc; through FUN_0061a180 and the rooms' +0x7c chain, each room whose d2d_room_level_id matches (or when the level id is 0) walks its +0x74 unit list by +0xe8; a type-1 unit whose class at +4 equals either id, with FUN_005541b0 and FUN_006259b0 both 0, gets FUN_005a7e60's record built with the align result and run via FUN_005a7c20(game, record, 1). Orphan (run-class-matched-monsters-in-act-rooms.md)
 00574540	pet_slot	EAX row, stack +0x44 struct: 0 when row < 0 or >= [0x744304]+0xbf0, else *struct + row * 0xc (pet-ai.md "The owner's pet lists")
@@ -2380,6 +2500,7 @@ address	name	evidence
 00581ad0	unit_flags_send	EDX unit, by its flags +0xc4: bit 0 FUN_00581a20, bit 10 FUN_00571740, bit 8 d2d_unit_overhead_send; +0xc8 bit 0 FUN_00597890(stack, 0); then FUN_00571cd0 always (frontier-ring.md)
 00586680	state_step_chance_round	Fastcall (record in ECX), plain ret. Advances the u64 LCG seed block at [[ecx+0xc]]: new = state*0x6AC690C5 + state_hi (same rule as FUN_005869f0, objects.md); if the low word mod 100 is <= 20 it tails into d2d_object_round via FUN_00585b90(ECX=record, EDX=0) and returns that value, else 0. No caller found anywhere (strict orphan; creation site of the event id unknown). tools/emu/state_step_chance_round.py
 005868a0	object_barrel_opened	OperateFn 5, op = (game, object, operator, seed, id): a player operator kicks (skill id 1 node FUN_006439b0, FUN_00580a70 at the barrel as type 2), then the undead draw (% 10000 over 0x1fff: FUN_005474c0, FUN_00582280), the % 100 < 0x15 round, event 1 (FUN_005417d0) (drops.md, collision.md "The pending interact's fields")
+00586b30	bounded_word_ae0	Read indexed word up to index 65 unsigned else minus one (source-leaf-routines.md)
 00586c40	stack_arg3_byte_zeroed	cdecl ret 0xc: stores one zero byte at the third stack argument pointer ([ebp+0x10]) and returns that pointer with its low byte cleared (ptr & 0xFFFFFF00). First and second arguments ignored. Xrefs and absolute-dword scan find no reference; sits between act5 quest helpers 0x586b50/0x586c50 (quests-act5.md), caller unknown. tools/emu/stack_arg3_byte_zeroed.py
 00589540	q33_kill_anya_monster_timer	ECX context: the kind 0x21 record, the unit its data +0x9c GUID finds, then A5Q3_KillMonsterInstantly on it (quests-act5.md); verified q33_kill_anya_monster_timer.py
 0058a0a0	quest25_difficulty_reward	quest 0x25 bit 7 per difficulty adds 10 to reward
@@ -2417,6 +2538,7 @@ address	name	evidence
 0058fb80	quest_record_zero_init	thiscall (ECX a fresh record, plain ret): row 0's initializer of the quest init table at 0x731510 — clears the callback block from +0xa0 (0x3c), stores +0xa0/+0xcc/+0xdc/+0xe8/+0xec hooks, zeroes +0xb/+0xc/+0x18/+0xe0, sets the open byte +0xa to 1; no +0xc8 hook and quest number stays 0 (quests.md). Verified tools/emu/quest_record_zero_init.py
 005901e0	quest_data88_get	record ECX: dword at data +0x88
 00591cd0	quest_item_party_check	checks item code 0x206d6468 then party callback and quest data +0xa0
+00592f80	mark_and_copy_28	Set byte +73 and copy argument field +12 or minus one into +40 (source-leaf-routines.md)
 00597a20	invmode_changed_pending	unit +0xc8 bits 0x16/0x17, or a changed-list id that FUN_00552f60 still finds
 00597c70	merc_send_57	When FUN_00573540 and a record (FUN_005a0120): S->C 0x57 (d2d_scmd_0x57) with its words and a flag test. Only caller FUN_00598220 (unnamed-frontier.md)
 005984c0	quest_npc_line_mode_send	owner-ish ECX, descriptor P in EDX, plain ret: id [[P+8]+4] must land 0xAF..0xD2 and the byte table at 0x598580 maps it to a mode (0xAF:7 0xB1:1 0xB2:3 0xC6:7 0xC7:2 0xC8:4 0xCA:7 0xD2:0, else exit); FUN_005723c0([P+0xc], [P+0], id) must answer 0; then FUN_00543790(owner, [P+0x14], kind, id) with kind 1 when [[P+0xc]+4] equals the mode. Stored by FUN_005985d0 at sub-object +0 of record +0xa0. tools/emu/quest_npc_line_mode_send.py
@@ -2427,7 +2549,10 @@ address	name	evidence
 0059f840	free_all_missiles	As free_all_players for the chains at +0x1920 (frontier-ring.md)
 0059f8e0	missile_free	Fastcall (game, missile): its data freed (d2d_missile_data_free), FUN_00540ee0 (asserts). Only caller FUN_00555600 (unnamed-frontier.md)
 0059fee0	missile_send	(From its calls:) a missile's position and target (FUN_0064a210, FUN_0064a380, FUN_0064a3e0) into a packet (d2d_scmd_copy_32). Only caller FUN_00571f90 (unnamed-frontier.md)
+005a0120	type_one_address_28	Type one with nonnull link at +20, address at link plus 28 (source-leaf-routines.md)
+005a0140	type_one_read_20	Type one with nonnull link at +20, read at link plus 20 (2 bytes, fallback 5382) (source-leaf-routines.md)
 005a0180	monster_flag_test	fastcall (ECX unit, DX mask): a monster (type 1) with data whose +0x16 & mask is non-zero; 2 superunique (FUN_005a03a0), 4 champion, 8 unique by the class pick (drops.md "A monster flag test")
+005a0200	type_one_write_38	Type one with nonnull link at +20, write at link plus 38 (source-leaf-routines.md)
 005a0260	umod_count	ECX: the non-zero bytes before the first 0, at most 9 (a monster mod list)
 005a02e0	monster_umod_add	EAX monster, byte mod: the first free of 9 mod bytes (+0x1c of its record) set. Only caller d2d_uniques_roll_boss (unnamed-frontier.md)
 005a0380	monster_data_byte1c	ECX: a monster's data byte +0x1c ≠ 0; false for anything else (frontier-ring.md)
@@ -2478,6 +2603,7 @@ address	name	evidence
 005b0640	missile_goal_step	No caller or data ref recorded: control-block row lookup bails 2 for null holder, negative handle, limit or zero row; pick from FUN_0064a3b0 must leave remainder zero against max(1,row[+0x38]); then one LCG step (mul 0x6ac690c5) over the seed block at holder+0x20 written by FUN_00650e40 with target x and 666, two sign-picked halves of the d2d_missile_target_y dword through div-by-4 +3 bias clamped to 1 added to FUN_0045ae20/adf0 reads, mover (holder[+0x2c],b,a), route, set data 28 from the seed low word and 2c from the packed halves; answer from FUN_005ae1f0(saved param, holder) (missile-goal-step.md); tools/emu/missile_goal_step.py
 005b0a40	missile_do_36	Missiles.txt do 36 (data ref 0x73c7f8 on the pSrvDoFunc base 0x73c768): both getters (FUN_0064a380 word +0x10, FUN_0064a730 target x) run unconditionally; a zero x and a value at most 100 (signed) enter a body that sets data 28 to 1, takes the room, searches kind 0x24 via FUN_005444b0(game), spawns FUN_0058e920 on a hit and always flags the room; tail jmp into FUN_005ae1f0 (missiles.md); tools/emu/missile_do_36.py
 005b0aa0	missile_do_37	Missiles.txt do 37 (data ref 0x73c7fc on the pSrvDoFunc base 0x73c768): guards answer 2 for a null holder, negative id, over-range id or zero row; then three blocks over row fields +0x18/+0x1a/+0x1c against compares +0x38/+0x3c/+0x40 (each fires on a positive word and FUN_0064a3b0(holder) equal to the dword), collecting kind-accessor answers, the field word and live record values into FUN_0056ede0 after FUN_00552fd0; tail jmp into FUN_005ae1f0 whose answer is the return (missile-do-37.md); tools/emu/missile_do_37.py
+005b0d60	read_ecx_dword	Read the dword at ECX (source-leaf-routines.md)
 005b0d70	ai_params_set	Fastcall: +0x14, +0x18, +0x1c = the three values, each skipped when -0x29a. Callers d2d_pet_variant, FUN_005ca910, FUN_005d8570 (unnamed-frontier.md)
 005b14e0	unit_rng_threshold_step	cdecl, one stack arg (record A): predicate FUN_005dd2b0 on the unit or a signed counter below 4 resets via FUN_005b0e00(*A, 0) then finalizes; x above 10 with a zero word at (*A)+0x14 sets it and calls FUN_005df530(v8, 0xc); otherwise the unit's +0x20/+0x24 pair advances by the 0x6ac690c5 LCG (act1-end.md), a low byte below 0x4d runs FUN_005de200(4) and returns, else a second step clears the word when it lands under 0x1a and FUN_005de080(10) finishes; no xref (unit-rng-threshold-step.md); tools/emu/unit_rng_threshold_step.py
 005b1a20	targets_free	Fastcall (game, unit): for a player or monster whose +0xd0 isn't 0xb, frees the target list at game +0x10f8 + (its +0xd0) * 4 (line 0xe8), setting each listed unit's +0xd0 to 0xb. Callers the unit removal ... (game-frontier.md)
@@ -2519,6 +2645,7 @@ address	name	evidence
 005c2fb0	item_low_quality_if_v0	An item whose data +0x30 is 0: FUN_005c2af0, then FUN_005c2d40. Only caller FUN_00557450 (unnamed-frontier.md)
 005c2ff0	paladin_blast_eighth	Fastcall (_, unit): a player of class 3 takes a hit (flags 0x1000, 4) of max life / 8 (d2d_objects_take_blast, FUN_0057cee0). Callers FUN_005c56c0 and one more (unnamed-frontier.md)
 005c31f0	unit_can_be_raised	A unit not a pet, with FUN_0056e2f0, no FUN_005541b0, in a room without FUN_0061ab00, and FUN_00554200. Callers FUN_005c3bcc and one more (unnamed-frontier.md)
+005c3400	is_23_or_56	Accept ECX equal to 23 or 56 (source-leaf-routines.md)
 005c3de0	confuse_unit	per-unit Confuse: FUN_005c3d50 test, d2d_states_put_state, descriptor stats set, alignment 1 (FUN_005543b0), list 9, kind 3, event 10; monster-ai.md "Confuse and Attract"
 005c4180	pet_variant	caster seed (+0x20) & 3 into monster data +0xf (skeletal mage element)
 005c4430	raise_pet_look	ECX owner, EDX pet; skill id, level: class 363 -> FUN_005c4300, 364 -> FUN_005c43d0 (pet-ai.md)
@@ -2658,7 +2785,9 @@ address	name	evidence
 006008d0	dt1_for_each_tile	Walks the DT1 cache headed by DAT_008adbb4 and calls a callback (ECX tile, EDX word) for each 0x60-step tile of each node's DT1, returning the call count; a null callback or head answers 0. XrefsTo: none (dt1.md)
 00600960	dt1_owner_of_tile	one stack word, a tile address (ret 4): walks DAT_008adbb4, takes each node's DT1 at +0x104, its tile count at +0x10c and its tiles at +0x110, and compares the word against each tile address with a 0x60 step; a match answers that DT1, a signed count of 0 or less skips the array, and running out of nodes answers 0
 00600b80	free8_6009c0	FUN_006009c0 eight times (its arguments are in registers) (frontier-ring.md)
+00600c00	set_range_741f08	Store argument only in range one through five (source-leaf-routines.md)
 00600c70	cel_dir32_table_get	32-step cel direction/frame lookup (ret 0x8): first stack arg row (a 32-step direction, 0..31), second a direction-count mask; col = FUN_00517abb(mask) (0 when mask is 0, else bsf(mask)+1, the lowest set bit's index); the table 0x006e3a20 at col*32 + row (32 dwords per column). The 32-step sibling of FUN_00600c90 (SHL 0x6, table 0x6e45a0). No callers; not compared (celcmp.md)
+00600d30	is_pair_8_16	Accept only arguments eight and sixteen (source-leaf-routines.md)
 00600ee0	zero_word_internal_error	two stack words (ret 8): a zero first word runs the internal-error path (FUN_00408090 with line 0x29c, FUN_00408a60 with &DAT_006cc837 and the call site, then FUN_00681e09(-1)); a word that is not 0 returns with no call
 00604c20	tile_get_20	A tile record's +0x20 (null asserts). FUN_0066d440 walks frames by it; FUN_0066d820 sums it as pick weights (src-frontier.md)
 00604cb0	tile_get_8	A tile record's +8. Only caller the automap FUN_004dd7c0 (src-frontier.md)
@@ -3134,8 +3263,10 @@ address	name	evidence
 006385d0	itemstatcost_free	ItemTbls.cpp 0x763
 00638630	properties_load	"properties" 0x2e (ItemTbls.cpp 0x796)
 00638aa0	properties_free	rows 0x96bcd4, link 0x96bcd8
+00638ac0	compare_unsigned_at_4	Compare unsigned fields at offset 4 returning minus one, zero or one (source-leaf-routines.md)
 00638ae0	gamble_load	"gamble" 0xc, Items +0xfd (ItemTbls.cpp 0x7db, 0x7e0)
 00638c80	gamble_free	ItemTbls.cpp 0x80d
+00638cc0	address_96cab0	Return fixed address 0x96cab0 (source-leaf-routines.md)
 00638cd0	itemtype_is_a	Equiv1/Equiv2 walk, 0x7d deep
 00638d80	itemtypes_load	"itemtypes" 0xe4, bit matrix (ItemTbls.cpp 0x884, 0x893)
 006393e0	itemtypes_free	ItemTbls.cpp 0x8a7
@@ -3221,6 +3352,7 @@ address	name	evidence
 0063e510	unit_worn_look	(unit, codes, tints): walks the worn items (unit type 4, mode 1) and fills two 16-byte per-layer arrays; tint = FUN_0062c100 + 1, 0xff for none (items.md)
 0063e780	byte_at_7455c0	One stack word, RET 0x4: MOVZX takes its low byte as an index 0..255 and the byte at 0x7455c0 + index is the answer. Sibling FUN_0063e7a0 reads 0x745600 (the 8-way step table) and FUN_0063e7c0 reads 0x745640. verified byte_at_7455c0.py
 0063e7c0	byte_at_745640	One stack word, RET 0x4: MOVZX takes its low byte as an index 0..255 and the byte at 0x745640 + index is the answer. Same 17 bytes as FUN_0063e780 (0x7455c0) and FUN_0063e7a0 (0x745600). verified byte_at_745640.py
+0063e7e0	lookup_signed_byte_pair	Sign extend two indexed bytes into separate output dwords (source-leaf-routines.md)
 0063e860	unit_is_town_or_owned	(unit in ECX): type 1 whose MonStats row +0xd has npc (1) or inTown (4), else unit +0xc4 bit 31 (a player's pet) (collision.md "Building a path")
 0063e8d0	monster_base_is_78	(unit, flag), RET 8: a monster's MonStats base id (row +2; other units −1) compared with 78 when MonStats has more than 78 rows, else with −1; 1 when equal and the ... (frontier-ring.md)
 0063e940	monster_is_demon	unit type 1, class in range, MonStats record (0x1a8 each) byte +0xd & 0x20 (missiles.md "Monster class test: demon")
@@ -3433,6 +3565,7 @@ address	name	evidence
 00659c30	sounds_free	rows 0x96bdc4, link 0x96bdc8
 00659c60	monseq_load	"monseq" 6 (MonsterTbls.cpp 0xcc3, 0xccc)
 00659de0	monseq_free	MonsterTbls.cpp 0xcea; verified by monster_loaders.py
+00659e30	bounded_row_96c7b4	Return base plus twelve times signed in-range argument else zero (source-leaf-routines.md)
 00659e60	monequip_load	"monequip" 0x1c, MonStats +0x2a (MonsterTbls.cpp 0xd1c)
 0065a190	monster_tables_free	monequip .. unique names
 0065a390	treasure_classes_load	MonsterTbls.cpp 0x60e, 0x616; verified by monster_loaders.py
@@ -3474,6 +3607,7 @@ address	name	evidence
 006611c0	deref_first_dword	no xrefs: answers the dword at arg0 and writes no other register, with no null check. verified deref_first_dword.py (unnamed-frontier.md)
 00661210	set_field_0c	(record, value): +0xc := value (frontier-ring.md)
 00661220	overhead_byte_8	The byte +8 of an overhead record. Callers FUN_004a0b30 and one more (unnamed-frontier.md)
+00661230	copy_second_byte_08	Copy low byte of second argument to first plus eight (source-leaf-routines.md)
 006617b0	code4_pad	Copies a code (ECX) into 4 bytes at EAX, padding with spaces after its end; longer codes keep 4 (frontier-ring.md)
 006619a0	missiles_calc_column	A Missiles.txt column parser (FUN_00661b20's list, missiles.md), as items_calc_column with the operand callbacks LAB_00661800, FUN_00661880 (the misscalc identifier, ... (frontier-ring.md)
 00661a30	missiles_row_field_clamp	no xrefs and no dword in the image holds it: reads a field of one Missiles.txt record ([0x744304]+0xb64, 0x1a4 each, count +0xb6c) at the offset EDI by a kind code (signed/unsigned byte, word, dword), clamps it signed into [low, high] and writes it back only when it was outside (datatbls.md). verified missiles_row_field_clamp.py (unnamed-frontier.md)
@@ -3529,6 +3663,7 @@ address	name	evidence
 0066af80	room_unit_type_record	ECX room (list at +0x4c, next +4), EDX pointer whose +4 dword gives the type, null for -1: returns the first record whose id equals that byte (zero-extended) when its entry's +8 is nonzero, 0 otherwise (drlg.md; tools/emu/room_unit_type_record.py)
 0066b030	level_pair_link	No xrefs and no dword in the image holds it: thiscall (act, kind) with two stack words and `RET 0x8` walks the two `FUN_0066c040` Vis lists for the other word up to eight times, linking the two levels with `FUN_0066aec0` and bringing up one room of each with `FUN_0061b730` (unnamed-frontier.md)
 0066b9d0	room_rect_contains	fastcall (rect, x, y): rect = {x, y, w, h} ints; true when rx <= x <= rx+w and ry <= y <= ry+h (edges inclusive); callers FUN_0066c3d0, FUN_0066c870, FUN_0066cf60, FUN_0066e4c0
+0066ba70	select_mask_48	Selector one returns one, two returns mask 0x80000 from +40, others return zero (source-leaf-routines.md)
 0066baa0	room_has_waypoint	fastcall (room2): +0x28 & 0x30000; only caller FUN_0066ad80 (the arrival waypoint search)
 0066d750	anim_propagate_frame	frame of the first near room (+0x8 array, +0x2c count) with an animation list (+0x54 tiles, +4) in ECX, 0 if none; written to every animation node (+8) of EDX's near rooms
 0066ece0	room_tiles_count_words	thiscall (room, shared, skipFirst, skipLast): per cell of the (w+1)x(h+1) word grid, block +0x18 += word&1 (wall), +0x20 += word&2 or (shared and FUN_0066b980 hit) (floor), +0x28 += word&0x8000000 (shadow)
