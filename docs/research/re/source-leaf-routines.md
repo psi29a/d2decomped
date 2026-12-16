@@ -97,3 +97,4 @@ Cleanup excludes the return address. Sizes and cleanup are in bytes.
 | `FUN_004bbf90` | `classify_fields_34_38.py` | 23 | 0 | data `006da868` | Return one for nonzero +0x34 else twice the truth of +0x38. |
 | `FUN_004bc160` | `consume_state_30.py` | 45 | 4 | data `006da84c` | Clear active state and consume the first one at +0x34 or +0x38. |
 | `FUN_004be080` | `install_6da6c0.py` | 7 | 0 | call `004badd0` | Set the first dword at ECX to 0x6da6c0. |
+| `FUN_004be0a0` | `read_word_180748.py` | 8 | 0 | data `006dab20` | Zero extend the word at ECX+0x180748. |
