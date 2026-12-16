@@ -505,6 +505,22 @@ Init, +0x74 Taunt, +0x78 Flee, +0x7c.. CvtMo / CvtSk / CvtTgt.
   the AI sends. d2d plays each MonSounds Taunt on S2 and the Fallen's Flee
   when it retreats after a nearby unit dies.
 
+### The dying stop, FUN_004cb2c0 (unit_sound_stop_own)
+
+One unit pointer at [EBP+8], RET 4, no value worth checking. First
+GetSndUnitType (FUN_004ca320): without type 1 it does nothing. Then
+d2d_uniques_boss_sound(X) gives a MonSounds row R; a null R ends the
+function, and a null X asserts at line 0xc2c instead. The walk visits the
+unit's playing-sounds queue at +0x78 (nodes of {item at +0, next at +4}).
+Per entry it searches the DAT_007c5458 list for the item (FUN_004b9ca0) and
+takes that group's first row with sound_group_first_row (FUN_00481890); when
+the row equals any field of R among +0x4, +0x1c, +0x34, +0x68, +0x44, +0x48,
++0x4c, +0x50, +0x70, +0x74 and +0x78 it stops the entry with FUN_004ba790
+(item in ECX, X in EDX, 1 on the stack). **Verified**:
+`tools/emu/unit_sound_stop_own.py` runs the function with its five callees
+hooked (200 cases, mutation check). The callers are FUN_004cc410 and
+FUN_004cc5b0 in mode DD.
+
 ## Objects (0x7295f8)
 
 By objects.txt Id: 8 sounds, one as the object enters each mode

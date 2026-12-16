@@ -198,7 +198,7 @@ JPN/KOR use a different glyph pipeline entirely (multi-byte).
 | `0x5255c0` | `FUN_005255c0` | Formats an unsigned 64-bit number with a K/M/B/T short-form suffix. |
 | `0x525920` | `FUN_00525920` | Opens a TBL through `FUN_00517079`, checks its CRC and node offsets. |
 | `0x5259c0` | `FUN_005259c0` | Loads the selected language's tables, allocates offset and decoded-data arrays, and populates the globals below. |
-| `0x525fb0` | `FUN_00525fb0` | Sibling helper: formats an integer with comma separators. |
+| `0x525fb0` | `FUN_00525fb0` | Signed sibling helper: formats one integer as UTF-16 units with commas (format-int-commas.md, verified by `tools/emu/format_int_commas.py`). |
 | `0x526100` | `FUN_00526100` | Decodes one UTF-8 sequence to one 16-bit unit and returns its byte length. |
 | `0x526320` | `FUN_00526320` | Converts a complete NUL-terminated UTF-8 value. |
 | `0x526430` | `FUN_00526430` | `utf8_units_len`: the UTF-8 byte length of a NUL-terminated run of 16-bit units, up to the signed count in EDX. A run that starts with 0 gives 0 and the encoder's -1 ends it early. Verified by `tools/emu/utf8_units_len.py`. |

@@ -482,6 +482,7 @@ auto World::deal(const Command& command, std::uint32_t now_ms) -> bool {
         // called in each of FUN_00579d60's three branches), with no room on the ground at the
         // player (FUN_00555da0 / FUN_00558aa0).
         if (const auto* given = std::get_if<cmd::ObjectItem>(&command)) { object_item(*given, now_ms); return true; }
+        if (const auto* hover = std::get_if<cmd::DoorHover>(&command)) { door_hover(hover->npc, now_ms); return true; }
         if (const auto* imbue = std::get_if<cmd::Imbue>(&command)) {
             if (std::size_t(imbue->npc) >= level->npcs.size() || !actor->held || actor->held->id != imbue->item) return true;
             const int service_npc = level->npcs[std::size_t(imbue->npc)].hc_idx;

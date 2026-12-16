@@ -14,7 +14,6 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
-#include <cstdint>
 #include <limits>
 #include <span>
 #include <string_view>
@@ -87,8 +86,7 @@ struct Act3Ai : ThinkCtx {
              })) {
             const auto& other = pack[std::size_t(found)];
             const int off_x = subtile(other.unit.x) - x, off_y = subtile(other.unit.y) - y, squared = off_x * off_x + off_y * off_y;
-            const int max_hp = other.max_life_fine() >> 8;
-            const int life = max_hp > 0 ? int(std::int64_t(other.life_fine() >> 8) * 100 / max_hp) : 0;
+            const int life = other.life_pct();
             const int base = other.type >= 0 && std::size_t(other.type) < game_data.monsters.types.size()
                            ? game_data.monsters.types[std::size_t(other.type)].base : -1;
             if (priest && base >= 0 && (base == zealot_base || base == cantor_base) && squared <= input.aip[5] * input.aip[5] && life < 61) {

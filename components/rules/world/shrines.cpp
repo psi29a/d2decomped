@@ -130,6 +130,43 @@ int door_mode(int mode, bool occupied, bool blocker, bool key) {
     return !occupied && !blocker ? 0 : blocker ? 4 : mode == 5 ? -1 : 5;
 }
 
+// The cursor's unit set (FUN_00466de0, each frame the pick keeps one): an
+// object whose IsDoor holds (FUN_00621a70, Objects.txt +0x13a), not in mode
+// 4, sends C->S 0x3d {u32 its id} (FUN_00478680, CL 0x3d) when the client
+// unit's +0xd4 is more than 500 ms back (unsigned: `JBE 0x1f4` at 0x466f49),
+// and the send stamps +0xd4. Checked by tools/emu/door_hover.py ("send").
+bool door_hover_sends(bool door, int mode, std::uint32_t now_ms, std::uint32_t& last_ms) {
+    if (!door || mode == 4 || now_ms - last_ms <= 500) return false;
+    last_ms = now_ms;
+    return true;
+}
+
+// FUN_005845d0 (C->S 0x3d's handler FUN_0054bf10, after the range gate):
+// modes 0, 2 and 5 test the doorway (FUN_0064d800, mask 0x8180, read as a
+// short); open (2) with it taken goes to 5, 5 with it clear back to 2
+// (FUN_00624690); 0 does nothing with the answer. No 500 ms gate, and unlike
+// the click (FUN_00581d40) neither +0xd4 nor the footprint changes.
+// Checked by tools/emu/door_hover.py ("toggle").
+int door_hover_mode(int mode, bool taken) {
+    if (mode == 2 && taken) return 5;
+    if (mode == 5 && !taken) return 2;
+    return -1;
+}
+
+// FUN_00548ef0 (EAX the unit, EBX the range, stack the target's words): the
+// unit's place (a type 2 / 4 / 5's static path +0xc / +0x10, else
+// FUN_006488c0 / FUN_00648900) less the target's, each made positive by NEG
+// (0x80000000 stays negative, so in reach), must be at most the range
+// (signed). C->S 0x3d asks it with range 10 (FUN_00548f80, after the same
+// act). Checked by tools/emu/door_hover.py ("reach").
+bool in_square_reach(std::uint32_t unit_x, std::uint32_t unit_y, std::uint32_t target_x, std::uint32_t target_y, std::int32_t range) {
+    const auto apart = [](std::uint32_t own, std::uint32_t target) {
+        const std::uint32_t difference = own - (target & 0xffffu);
+        return static_cast<std::int32_t>(static_cast<std::int32_t>(difference) < 0 ? 0u - difference : difference);
+    };
+    return apart(unit_x, target_x) <= range && apart(unit_y, target_y) <= range;
+}
+
 // Whether a unit with collision pattern `pattern` at subtile (unit_x, unit_y)
 // stands in a door's doorway, the size_x x size_y rect centred on (door_x,
 // door_y) (FUN_0064d800, mask 0x8180): the own bit it stamps (FUN_0064ea90)

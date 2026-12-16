@@ -96,6 +96,7 @@ on them.
 | `FUN_004165a0` | SFileSetFilePointer(handle, offset, high, method). A non-null `high` pointing at non-zero: error 0x57, return -1, no lock. Loose: `SetFilePointer(os, offset, NULL, method)`. Archive: method 0 sets, 1 adds, 2 is end-relative; a negative move past zero (method 1) or past the start from the end (method 2) clamps to 0; other methods leave the position. Clears +0x13c / +0x140. Returns the position. |
 | `FUN_00417f10` | The archive search (archive in ECX, out entry, name, flags, out archive, out path; read from the code, not run). Walks the archives from `0x70835c` by priority, skipping one whose +0x258 is positive. For each, when flags & 3 and the archive's +0x114 is 0 (or no archive is open), `FUN_00415b00` looks for the loose file; found, it returns with the path (2, a loose file, to `FUN_004192f0`). Else the archive's hash lookup (`FUN_004155d0`). So with flag bit 0 a loose file wins at the first archive. +0x114 is the opener's flags bit 2 (`FUN_0041ba60` at `0x41bc34`); D2's `FUN_00517299` passes 2 or 3, so it is 0. Flag bit 0 is game.exe's `-direct` (switches.md "-direct and -txt") |
 | `FUN_00418f20` | The record constructor (fastcall ECX object, three stack dwords, `ret 0xc`). `SMemAlloc` with size = second argument + 0x158, file `0x7083c0`, line −2 and the third argument ORed with 8; on a real block it zeroes +0/+4/+0x10c/+0x114/+0x12c/+0x138 and writes −1 at +0x110 (archive-member handle marker). With a nonzero first argument the list linker `FUN_00417b80` runs with the record — even when the allocation was null, the first argument and 0; EAX hands back the record or 0. Two call sites in SFileOpenFileEx's builder `FUN_004192f0` (0x4193db, 0x41953f). Run: `cd tools/emu && .venv/bin/python sfile_record_new.py --exe <game.exe> --mutation-check`. |
+| `FUN_00419070` | `sfile_handle_teardown`, the teardown `SFileCloseFile` runs once the record reference count hits zero. Fastcall ECX the record, plain `ret`. Six steps: the OS handle at +0x110 goes to the import the slot `0x6cc134` holds (the `CloseHandle` stub) when it is not -1, the marker `FUN_00418f20` leaves for an archive member; the archive at +0x114 gets its +0x11c dword cleared; the sector table (+0x12c) and the cache buffer (+0x138) go through the Storm free `FUN_00412650` with `.\SOURCE\SFILE.CPP` and the lines 0x14b and 0x14c; the archive reference count at +0x148 drops by one and at zero `FUN_00418a50` runs on the archive, which is then freed with the tag `delete` and the line -1; the name duplicate (+0x10c) is freed with the line 0x14e; the record leaves its list. The node keeps the successor at +0 and the predecessor at +4, the predecessor stored negated outside the heap: the slot the two decode to (`bias + record - successor.bias`, or `NOT bias`) takes the successor, the successor takes the record's before word as stored, and a nonzero successor slot gates the two clears of the record's links. Run: `cd tools/emu && .venv/bin/python sfile_handle_teardown.py --exe <game.exe> --mutation-check`. |
 | `FUN_004192f0` | SFileOpenFileEx(archive, name, flags, out handle). Clears `*out`; null out pointer, null-name pointer test and empty name give error 0x57 and 0 (a null name pointer is read before the test and faults). Calls `FUN_00417f10(archive, name, flags, &archive, &path)`: 0 = not found, 2 = loose file, other = archive member. Loose: `CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, SEQUENTIAL_SCAN, 0)`; flag 4 returns the raw handle, otherwise builds a record with the path duplicate. Archive with flag 4: reopens the archive file and seeks to the block offset, storing the handle (-1 on failure, error 2). Archive otherwise: base name after the last `:` then last `\`, hashed with MPQ type 3; if entry flags & 0x20000 the key is `(key + offset - archive +0x130) ^ size`; sector count is size / sector size rounded up; sector table allocated (`SFILE.CPP` 0x1231) only when flags & 0xff00; cache buffer (0x123c); checksum flag copies global `0x7790b0` only when the entry has a checksum; archive reference count rises. Returns 0, 1 or 2 and calls the open callback (`0x779060`, context `0x779064`) with the name on success. |
 | `FUN_004198d0` | SFileCloseFile. Unlinks the record, decrements +0x144, and at zero runs `FUN_00419070` (closes the OS handle, frees the sector table, buffer and drops the archive reference, closing the archive at zero) and frees the record with tag `delete`. A null handle operates on the default list head link `0x708370` and clears it (both dwords become 0): an original quirk, observed, confidence high. |
 | `FUN_00419980` | SFileOpenFile(name, out): `FUN_004192f0(0, name, flags, out)` with flags from `FUN_00418b50` (`0x779058` bits 0 and 1, plus bit 0 when `0x70835c <= 0` and `0x779058 == 0`). |
@@ -193,6 +194,27 @@ the lists by the records their code links:
 | `0x70836c` | `0x708370` | files (above) | `0x708370` |
 | `0x708378` | `0x70837c` | events, `.?AUEVENTREC@@` (0xc plus extra) | `0x708380` |
 | `0x708384` | `0x708388` | audio streams, `.?AUAUDIOSTREAM@@` (0x50 plus extra) | `0x70838c` |
+
+**The request release, FUN_0041a020 (sfile_request_release)** — traced 2026-12-14.
+One request in ECX, plain RET. It drops two references: the file at `[req+0xc]`
+(count word +0x144) and the stream at `[req+0x30]` (count word +0x4c); a count
+that lands on 0 runs FUN_00419070 / FUN_004199a0 respectively, then SMemFree
+with the tag string "delete". Then it unlinks its embedded queue link P=`[req]`,
+C=`[req+4]`: while C reads signed-negative the slot is ~C, else `req + C - [P+4]`;
+the slot takes P, `[P+4]` takes C again, and the pair clears. Requests append after
+the head, so each node stores {prev at +0, next at +4} with the newest one's next
+being ~head: 0x708364 points at itself in the static image and the slot beside it
+holds that complement. Removing the newest takes the negative branch and puts the
+previous node back into the global head; removing a middle or front node collapses
+the slot arithmetic to the neighbour, because `[prev+4]` still names the node being
+removed while it is queued. The same formula runs in the worker's dequeue (0x41a623)
+and inside the enqueue path;
+`FUN_00417e90` below is this idiom as a helper, and both destructors above embed
+it too. Callers: FUN_0041aad0 (0x41af27), FUN_0041a300 (0x41a3fc), FUN_0041a0e0
+(0x41a0e6), FUN_0041a2c0 (0x41a2e4) and the worker itself (0x41a7ea). **Verified**:
+`tools/emu/sfile_request_release.py` runs it with the three callees hooked (200
+cases, mutation check); the tail/middle/formula unlink shapes each land where the
+disassembly says.
 
 ### Reached code
 
@@ -360,6 +382,20 @@ ref (XrefsTo: 0).
 | Function | What |
 |---|---|
 | `FUN_0041ea20` | (a0, a1, a2, a3; `ret 0x10`): a stdcall forwarder to the SCOMP.CPP dispatcher core `FUN_0041e720`. EAX = a0, ECX = a2, callee stack[0..4] = a0, a1, a2, a3, 0; propagates the core's EAX unchanged. 30 bytes. No in-image CALL or data ref (XrefsTo: 0). |
+
+
+## SCOMP.CPP: the dispatcher core
+
+`FUN_0041e720` is the core the stdcall forwarder above calls. It takes five stack words
+(a0 destination, a1 pointer to the size, a2 source, a3 source size, a4 a handler word) and
+answers 1 or 0 with `RET 0x14`. The caller's a2 and a3 slots are reused as locals, so the
+words the caller left in them change during a run.
+
+| Function | What |
+|---|---|
+| `FUN_0041e720` | (a0 destination, a1 size in/out, a2 source, a3 source size, a4; `ret 0x14`): the SCOMP.CPP dispatcher core. A null destination, a requested size below the source size, a null source or a zero source size pushes 0x57, calls `FUN_0041c340` and answers 0. A source size equal to the requested size copies the source to the destination with `FUN_0041d2a0` (skipped when the two pointers are equal) and answers 1. Otherwise the source's first byte is the method byte and the payload is the source size minus one bytes behind it: the bits 0x8, 0x2, 0x1, the sign bit and 0x40 are counted and cleared in that order, a bit outside 0xcb answers 0 with the count left in the reused a3 slot, and the a2 slot becomes the work buffer. Two bits or more, or one bit whose payload range overlaps the destination, borrow the shared buffer (`FUN_0041e440`, EAX = the requested size, EBX = the marker word). The {mask, function} table at `0x6cfecc`..`0x6cfee8` runs from `0x6cfee8` down by 8 while its mask bit is set: an entry stages on the destination while the method count is odd and on the work buffer while it is even, the count steps down per entry, the staged range is clamped against the previous entry's buffer and size and the shared buffer, and the entry runs as function(staged, a size word preloaded with the requested size, the previous buffer, the previous size, a4; `ret 0xc`). The produced buffer copies to the destination when the two differ, the size the last entry wrote goes back through a1, the buffer is given back through `FUN_0041e510` and the answer is 1. A method byte of 0 runs no entry and copies the payload as it stands. Caller `FUN_0041ea20` |
+
+Verified by `tools/emu/scomp_dispatch_core.py --mutation-check`.
 
 
 ## PKWARE implode and explode (`0x6b01b0..0x6b1290`)

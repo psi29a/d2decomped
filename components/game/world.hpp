@@ -558,7 +558,8 @@ struct World {
     struct ObjectEvent { const Level* level = nullptr; int npc = -1; std::uint32_t due = 0; std::uint8_t count = 0; };
     std::vector<ObjectEvent> object_events;
     void object_events_frame(std::uint32_t now_ms);
-    struct Door { int mode = 0; std::uint32_t when = 0; };
+    // `hovered`: a hover's last change (FUN_005845d0; none yet: empty), which restarts its animation but not `when`.
+    struct Door { int mode = 0; std::uint32_t when = 0; std::optional<std::uint32_t> hovered; };
     std::map<std::pair<const Level*, int>, Door> doors;   // doors used: their mode (0..7), when it changed
     // The orb's mist lands on the Durance's stairs then (hit 35, FUN_005abee0): they go to mode 1.
     struct StairsDue { const Level* level = nullptr; std::uint32_t at_ms = 0; };
@@ -841,6 +842,9 @@ struct World {
     void operate(int npc_index, std::uint32_t now_ms, int force = -1);
     // C->S 0x44 from the orifice's item panel (FUN_005852e0): cmd::ObjectItem.
     void object_item(const cmd::ObjectItem& given, std::uint32_t now_ms);
+    // C->S 0x3d, a door under a player's cursor (FUN_0054bf10 -> FUN_005845d0): open with its doorway taken
+    // it shows S3, S3 with it clear ON again; its footprint and 500 ms clock stay.
+    void door_hover(int npc_index, std::uint32_t now_ms);
     int shrine_code(int row) const { return row > 0 && std::size_t(row) < game_data->shrines.size() ? game_data->shrines[std::size_t(row)].code : 0; }
     // The OperateFns `operate` handles; one-shot ones stay used (operated):
     // containers, stands, wells, bookshelves, shrines, traps and doors.
@@ -867,6 +871,9 @@ struct World {
     // A door, trap door, secret door, slime door or gate (rules::door_mode): its new mode,
     // footprint and sound.
     void operate_door(int npc_index, std::uint32_t now_ms);
+    // Who's in a door's doorway (FUN_0064d800, mask 0x8180): any player, merc or monster here by its own bits, an 0x8000 object (`blocker`).
+    struct Doorway { bool occupied = false; bool blocker = false; };
+    [[nodiscard]] Doorway doorway(const Npc& door) const;
     // A door to `mode` (0 shut, 1 opening, 2 open...): its footprint and sound.
     void set_door_mode(int npc_index, int mode, std::uint32_t now_ms);
     // A barricade door died: the blocker object on its spot opens (mode 2), its footprint out.

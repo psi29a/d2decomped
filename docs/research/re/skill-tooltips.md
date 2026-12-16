@@ -141,6 +141,25 @@ at, op) (`FUN_00646c60`: s's op at this skill's `at`) and miss(row, op)
 (`FUN_0064b340`, misscalc operands; inside miss() a name is first a
 Missiles.txt row).
 
+## The cost line `FUN_004e84f0` (`charge_cost_line`)
+
+The fmt 1 row asks it for a line of its own when the value handed to the row is
+not zero: `FUN_004e85c0` at 0x4e85ed is the one call site (`XrefsTo`, measured
+2026-12-15), and it passes the buffer in ESI and the value on the stack. The body
+has no branch (Ghidra `Disasm 0x4e84f0 0x4e85d0`). `FUN_00524a30` resolves 0x5300,
+0x5304, 0x5305 and 0xf9b up front, kept in EDI, EBX, `[EBP-8]` and `[EBP-4]`;
+eight dwords at `[EBP-0x28]` are zeroed; `wsprintfA` (the import at `[0x6cc468]`)
+writes the value as "%d" (the string at 0x6d57bc) into the 0x20-byte scratch at
+`[EBP-0x48]` and `FUN_00526320` (utf8_to_units) decodes at most 0x20 bytes of it
+into that eight-dword array. `FUN_00526700` then appends six times into ESI, in
+this order: the 0x5304 text, the number, the 0xf9b text, the 0x5300 text, the
+0x5305 text, and the 0xf9e text, that last id resolved between the fifth and the
+sixth append. The tail returns 1 and keeps ESI, EBX and EDI. 0x5300..0x5305 sit
+past 0x4e20, so they come from expansionstring.tbl and 0xf9b / 0xf9e from
+string.tbl (tbl-strings.md); the words behind those ids live in the locale `.tbl`
+files, which need the MPQ folder this checkout has none of. Verified by
+`tools/emu/charge_cost_line.py --mutation-check`.
+
 ## The oracle
 
 `tools/emu/skill_tips.py [levels] [difficulty]` loads the string tables
