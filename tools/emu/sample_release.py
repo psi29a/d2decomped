@@ -27,7 +27,7 @@ import struct
 from pathlib import Path
 
 import emu
-from unicorn.x86_const import (UC_X86_REG_ECX, UC_X86_REG_ESP)
+from unicorn.x86_const import (UC_X86_REG_ECX, UC_X86_REG_EIP, UC_X86_REG_ESP)
 
 GAME_SHA256 = "631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf"
 FUNC = 0x516070                # the release block itself
@@ -168,7 +168,7 @@ def compare(case, want, got):
     if log != want_log:
         diffs.append(f"the calls are {log}, the model says {want_log}")
     if image != want_image:
-        spot = next((i for i, (a, b) in enumerate(zip(image, want_image)) if a != b), -1)
+        spot = next((i for i, (a, b) in enumerate(zip(image, want_image, strict=True)) if a != b), -1)
         diffs.append(f"the sample differs at byte {spot:#x}")
     return diffs
 
@@ -176,6 +176,12 @@ def compare(case, want, got):
 def run(machine, case, rig):
     """One call; the observables are EAX, the call log and the sample after."""
     value = machine.call(FUNC, regs={"esi": case["sample"]}, limit=LIMIT)
+    eip = machine.mu.reg_read(UC_X86_REG_EIP)
+    if eip != emu.RET_MAGIC:
+        raise SystemExit(f"FUN_{FUNC:08x} did not return cleanly: eip=0x{eip:08x}")
+    esp = machine.mu.reg_read(UC_X86_REG_ESP)
+    if esp != emu.STACK + emu.STACK_SIZE - 0x1000:
+        raise SystemExit(f"FUN_{FUNC:08x} left ESP at 0x{esp:08x}")
     return (wrap32(value), list(rig.log), machine.read(case["sample"], SAMPLE_SIZE))
 
 
