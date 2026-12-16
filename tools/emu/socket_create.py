@@ -15,7 +15,7 @@ docs/design/battlenet.md):
     block = FUN_0040b380(ECX 0x194, EDX file 0x6fc418, line 0x245, 0)
     block == 0: return 0, nothing initialized
     FUN_00681ef0(block, 0, 0x194)            ; memset, the caller cleans
-    FUN_004135d0(block + 8, name, 0x104)     ; memcpy, ret 0xc
+    FUN_004135d0(block + 8, name, 0x104)     ; bounded string copy, ret 0xc
     arg3 zero:   FUN_004135d0(block + 0x128, 0x6cced8, 0x40)
     arg3 set:    FUN_004135d0(block + 0x128, arg3, 4)
     block + 0x10c = arg2
@@ -23,7 +23,11 @@ docs/design/battlenet.md):
     block + 0x118 = 2, block + 0x11c = 0
     return block
 
-The allocator, the memset, the memcpy, the critical-section init and the
+`FUN_004135d0` is a bounded string copy: it writes at most n - 1 characters,
+stops at an earlier source NUL, writes a NUL at the stop position and leaves
+the bytes after it unchanged.
+
+The allocator, the memset, the string copy, the critical-section init and the
 assert triad are hooked. The hooks perform their memory effects (the init
 writes a marker at +4 in place of the import call) and record their
 arguments. The object block comes from the emu heap pre-filled with a
@@ -58,7 +62,7 @@ REPORT = 0x408A60                # the internal-error report
 FATAL = 0x681E09                 # exit(-1), does not return
 ALLOC = 0x40B380                 # the debug allocator (size ECX, file EDX)
 MEMSET = 0x681EF0                # cdecl: dst, val, n; the caller cleans
-COPY = 0x4135D0                  # memcpy: dst, src, n; ret 0xc
+COPY = 0x4135D0                  # bounded string copy: dst, src, n; ret 0xc
 CRITINIT = 0x6C1F60              # critical_section_object_init, fastcall ECX
 EMPTY_STRING = 0x6CC837
 ASSERT_RET = 0xCAFEBABE          # what the assert hook hands back
@@ -146,7 +150,12 @@ class Rig:
     def on_copy(self, e):
         dst, src, n = e.arg(0), e.arg(1), e.arg(2)
         self.calls.append(("copy", dst, src, n))
-        e.mu.mem_write(dst, e.read(src, n))
+        if n:
+            data = e.read(src, n - 1)
+            stop = data.find(b"\x00")
+            if stop >= 0:
+                data = data[:stop]
+            e.mu.mem_write(dst, data + b"\x00")
         return dst
 
     def on_critinit(self, e):
@@ -228,6 +237,18 @@ def random_case(rng):
     return (name, arg2, arg3, rng.random() < 0.1)
 
 
+def bounded_copy(region, dst, src, n):
+    """FUN_004135d0's rule: at most n-1 bytes up to a NUL, then a NUL."""
+    if not n:
+        return
+    data = src[:n - 1]
+    stop = data.find(b"\x00")
+    if stop >= 0:
+        data = data[:stop]
+    region[dst:dst + len(data)] = data
+    region[dst + len(data)] = 0
+
+
 def model(case, mutation=None):
     """What the function should do, from the disassembly and the case only."""
     name = case["name"]
@@ -266,8 +287,7 @@ def model(case, mutation=None):
     copy_n = 0x100 if mutation == "name_copy_n_wrong" else NAME_LEN
     if mutation != "name_copy_dropped":
         calls.append(("copy", block + NAME_FIELD, case["name_buf"], copy_n))
-        field = name + b"\x00" * (NAME_LEN - len(name))
-        region[NAME_FIELD:NAME_FIELD + copy_n] = field[:copy_n]
+        bounded_copy(region, NAME_FIELD, name + b"\x00", copy_n)
 
     use_default = case["arg3"] is None
     if mutation == "branch_swapped":
@@ -275,14 +295,13 @@ def model(case, mutation=None):
     if use_default:
         default_n = 0x38 if mutation == "default_n_wrong" else 0x40
         calls.append(("copy", block + DEF_FIELD, DEFAULT_SRC, default_n))
-        region[DEF_FIELD:DEF_FIELD + default_n] = case["default_block"][:default_n]
+        bounded_copy(region, DEF_FIELD, case["default_block"], default_n)
     elif case["arg3"] is None:
         # branch_swapped with a null arg3: the model reads nothing
         calls.append(("copy", block + DEF_FIELD, 0, 4))
     else:
         calls.append(("copy", block + DEF_FIELD, case["arg3_buf"], 4))
-        region[DEF_FIELD:DEF_FIELD + 4] = \
-            case["arg3"].to_bytes(4, "little")
+        bounded_copy(region, DEF_FIELD, case["arg3"].to_bytes(4, "little"), 4)
 
     off = 0x110 if mutation == "arg2_off_wrong" else ARG2_FIELD
     region[off:off + 4] = (case["arg2"] & M32).to_bytes(4, "little")
