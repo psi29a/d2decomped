@@ -53,6 +53,9 @@ class Rig:
         machine.hook(DESTROY, self.on_destroy, 1)   # both callees are stdcall RET 4: one argument
         machine.hook(ESC_SET, self.on_esc, 1)
 
+    def reset(self):
+        self.calls = []
+
     def on_destroy(self, e):
         slot = e.arg(0)
         self.calls.append(("destroy", slot, e.r32(slot)))
@@ -175,9 +178,18 @@ def first_diff(want, got):
     return None
 
 
+def rig_for(machine):
+    """One Rig per emulator: its two hooks are installed once."""
+    rig = getattr(machine, "_chatdlg_controls_release_rig", None)
+    if rig is None:
+        rig = machine._chatdlg_controls_release_rig = Rig(machine, None)
+    rig.reset()
+    return rig
+
+
 def run_case(machine, case):
     build_case(machine, case)
-    rig = Rig(machine, case)
+    rig = rig_for(machine)
     ret = machine.call(FUNC, limit=LIMIT)
     eip = machine.mu.reg_read(UC_X86_REG_EIP)
     if eip != emu.RET_MAGIC:
