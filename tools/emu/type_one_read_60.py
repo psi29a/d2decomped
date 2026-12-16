@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Oracle for FUN_004ae130 in game.exe 1.14d.
+
+# gaps-runs: FUN_004ae130
+"""
+from _leaf_rig import P, Q, main
+
+
+def model(c):
+    """Type one with nonnull link at +20, read at link plus 60 (4 bytes, fallback -1)."""
+    c.c = P if c.i % 5 else 0
+    kind = 1 if c.i % 4 else 2
+    link = Q if c.i % 3 else 0
+    c.put(P, kind)
+    c.put(P + 20, link)
+    valid = c.c and kind == 1 and link
+    c.put(Q + 60, c.v, 4)
+    value = c.v if valid else -1
+    return value
+
+
+if __name__ == "__main__":
+    main(0x004ae130, 24, 0, model)
