@@ -69,7 +69,10 @@ call. 17 fixed cases take the three pair keys, both sign keys with a
 null and a set release field, the `0x39` bound, a negative index, the
 114th record, an empty table, two records on one key and the out-of-range
 keys; 15 planted model faults, caught at `--count 60` and `--count 1`.
-Trace 2026-12-16.
+Run `cd tools/emu && .venv/bin/python keyconfig_install_callbacks.py --exe
+<game.exe> --mutation-check`: `ok: 60 cases for FUN_004694a0
+keyconfig_install_callbacks` with 15 `caught` lines and `mutants ok`; the same
+15 at `--count 1` (`ok: 17 cases`). Trace 2026-12-16.
 
 ## Files
 
