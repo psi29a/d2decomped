@@ -279,6 +279,10 @@ MUTATIONS = ("fatal_code_wrong", "fatal_path_dropped",
 OBSERVABLES = ("calls", "fatal", "eax", "pdata44", "struct0", "array")
 
 
+class EmuFailure(RuntimeError):
+    """The emulator could not complete a case: never a mutation catch."""
+
+
 def check(rig, seed, count, mutation=None):
     """Run the fixed cases then random ones; return a message on the first
     difference between the run and the model, else None."""
@@ -293,7 +297,7 @@ def check(rig, seed, count, mutation=None):
             eax, fatal = rig.run(case)
             got = rig.observe(case, eax, fatal)
         except (RuntimeError, struct.error) as err:
-            return f"case {number} FUN_{FUNC:08x} spec={spec!r}: {err}"
+            raise EmuFailure(f"case {number} FUN_{FUNC:08x} spec={spec!r}: {err}") from None
         want = model(case, mutation)
         for key in OBSERVABLES:
             if got[key] != want[key]:
@@ -318,13 +322,20 @@ def main():
     if hashlib.sha256(exe.read_bytes()).hexdigest() != SHA256:
         raise SystemExit(f"{exe} is not game.exe 1.14d")
     rig = Rig(str(exe))
-    difference = check(rig, args.seed, args.count)
+    try:
+        difference = check(rig, args.seed, args.count)
+    except EmuFailure as err:
+        raise SystemExit(f"FAIL {err}") from None
     if difference:
         raise SystemExit(f"FAIL {difference}")
     print(f"ok: {rig.cases_run} cases for FUN_{FUNC:08x} pet_lists_alloc")
     if args.mutation_check:
+        fixed = len(fixed_cases())
         for mutation in MUTATIONS:
-            caught = check(rig, args.seed, args.count, mutation)
+            try:
+                caught = check(rig, args.seed, fixed, mutation)
+            except EmuFailure as err:
+                raise SystemExit(f"FAIL mutation {mutation}: {err}") from None
             if not caught:
                 raise SystemExit(f"FAIL mutation {mutation} not caught")
             print(f"caught FUN_{FUNC:08x}.{mutation}: {caught[:140]}")
