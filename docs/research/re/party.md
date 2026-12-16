@@ -488,8 +488,8 @@ link, the same as the roster list `DAT_007bb5c0`.
   as an inlined strcmp of unsigned bytes (two per loop pass). `+0` is the player
   name: `FUN_004793c0`, which `FUN_0047a6f0` calls to fill a record, copies it
   there (and to `+0x66`, or `"%s {%s}"` with the account). Verified by
-  `tools/emu/roster_record_fill.py`: the record also takes six stack fields at
-  `+0x10`/`+0x1c` (dwords) and `+0x20`/`+0x22`/`+0x44` (words), the account
+  `tools/emu/roster_record_fill.py`: the record also takes the six stack fields at
+  `+0x10`/`+0x1c`/`+0x30` (dwords) and `+0x20`/`+0x22`/`+0x44` (words), the account
   string at `+0x46` and the seventh argument's string at `+0x4a`. 0x712efc is the u32
   game flags of S->C 0x01 (net-join.md); what bit 1 means is not traced. Then `FUN_00479860` sorts the group chain ascending by
   its word `+0`.
