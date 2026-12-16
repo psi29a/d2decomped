@@ -912,6 +912,7 @@ address	name	evidence
 0047a640	roster_local_loot_to	ECX record: FUN_004dc440(local, record, 1) nonzero
 0047a670	roster_class_check	ECX record: 0 for class 0, 1 or 6, else 1; null 1 (+0x1c)
 0047a690	roster_set_life	ECX id, DL zero-extended and stored as a dword at record +0x14 (clears +0x15..+0x17; the party life bar); verified roster_small.py
+0047a6b0	roster_life_byte	The player id in ECX, plain RET: roster_find's record's +0x14 word (the party life bar, the width source of player_name_label/pet_owner_label), 0 for the local player's own id (client_player's +0xc, -1 with no client) and for an absent record. roster_field_14 reads the same word without the local check. Verified roster_life_byte.py. Measured 2026-12-16. (roster_life_byte.md)
 0047a990	read_dword_712efc	Return the dword at 0x712efc (source-leaf-routines.md)
 0047a9a0	set_dword_712efc	Store ECX at 0x712efc (source-leaf-routines.md)
 0047aa30	game_flags_bit8	Bit 8 of the S->C 0x01 flags DAT_00712efc. Callers the join request d2d_c2s_join_request and one more (unnamed-frontier.md)
