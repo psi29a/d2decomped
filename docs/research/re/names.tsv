@@ -3465,6 +3465,7 @@ address	name	evidence
 00659c30	sounds_free	rows 0x96bdc4, link 0x96bdc8
 00659c60	monseq_load	"monseq" 6 (MonsterTbls.cpp 0xcc3, 0xccc)
 00659de0	monseq_free	MonsterTbls.cpp 0xcea; verified by monster_loaders.py
+00659e30	bounded_row_96c7b4	Return base plus twelve times signed in-range argument else zero (source-leaf-routines.md)
 00659e60	monequip_load	"monequip" 0x1c, MonStats +0x2a (MonsterTbls.cpp 0xd1c)
 0065a190	monster_tables_free	monequip .. unique names
 0065a390	treasure_classes_load	MonsterTbls.cpp 0x60e, 0x616; verified by monster_loaders.py
