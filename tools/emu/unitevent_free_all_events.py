@@ -25,6 +25,7 @@ leaves.
 """
 import argparse
 import hashlib
+import os
 import random
 from pathlib import Path
 
@@ -214,6 +215,10 @@ def describe(case):
             f"nodes={[n.address for n in case.nodes]}")
 
 
+class AbiFailure(CaseFailure):
+    """The call itself went wrong (stack, registers or return): not a model mismatch."""
+
+
 def verify(machine, world, case, claim=None):
     """One real call against the model, or against a bent model when a claim is given."""
     world.events = []
@@ -236,20 +241,20 @@ def verify(machine, world, case, claim=None):
                 raise CaseFailure(f"{describe(case)}: the node at {address:#x} changed")
     left = machine.mu.reg_read(UC_X86_REG_ESP)
     if left != sp + 4:
-        raise CaseFailure(f"{describe(case)}: ESP left at {left:#x}, the model wants {sp + 4:#x}")
+        raise AbiFailure(f"{describe(case)}: ESP left at {left:#x}, the model wants {sp + 4:#x}")
     for register, want in ((UC_X86_REG_EBX, 0x5150), (UC_X86_REG_ESI, 0x8182),
                            (UC_X86_REG_EDI, 0x9192)):
         if machine.mu.reg_read(register) != want:
-            raise CaseFailure(f"{describe(case)}: register {register:#x} moved")
+            raise AbiFailure(f"{describe(case)}: register {register:#x} moved")
     if machine.mu.reg_read(UC_X86_REG_EIP) != emu.RET_MAGIC:
-        raise CaseFailure(f"{describe(case)}: the run stopped at "
-                          f"{machine.mu.reg_read(UC_X86_REG_EIP):#x}")
+        raise AbiFailure(f"{describe(case)}: the run stopped at "
+                         f"{machine.mu.reg_read(UC_X86_REG_EIP):#x}")
     return 0
 
 
 def main():
     parser = argparse.ArgumentParser(description="the unit event list teardown")
-    parser.add_argument("--exe", default="../../../deps/bin/game.exe")
+    parser.add_argument("--exe", type=Path, help="game.exe 1.14d")
     parser.add_argument("--count", type=int, default=32)
     parser.add_argument("--seed", type=int, default=20261214)
     parser.add_argument("--mutation-check", action="store_true")
@@ -257,7 +262,10 @@ def main():
     if args.count < 1:
         raise SystemExit("--count must be at least 1")
 
-    exe = Path(args.exe)
+    exe = args.exe
+    if exe is None:
+        env = os.environ.get("D2_GAME_EXE")
+        exe = Path(env) if env else Path(emu.data_path()) / "bin" / "game.exe"
     if not exe.exists():
         raise SystemExit(f"no {exe}")
     digest = hashlib.sha256(exe.read_bytes()).hexdigest()
@@ -283,6 +291,8 @@ def main():
             for number, (name, case) in enumerate(cases):
                 try:
                     verify(machine, world, case, claim)
+                except AbiFailure as err:
+                    raise SystemExit(f"mutant {claim} replay broke the ABI: {err}") from None
                 except CaseFailure as err:
                     found = (number, name, str(err))
                     break
