@@ -61,6 +61,7 @@ import random
 from pathlib import Path
 
 import emu
+from unicorn.x86_const import UC_X86_REG_EIP, UC_X86_REG_ESP
 
 FUNC = 0x52D720
 TIME_GET_TIME = 0x6CC260                 # the IAT slot of GetTickCount
@@ -116,6 +117,12 @@ class Rig:
         machine.w32(GLOBAL_LAST, g_last)
         self.events = []
         answer = machine.call(FUNC, regs={"esi": self.struct}, limit=CALL_LIMIT)
+        eip = machine.mu.reg_read(UC_X86_REG_EIP)
+        if eip != emu.RET_MAGIC:
+            raise RuntimeError(f"FUN_{FUNC:08x} did not return cleanly: eip=0x{eip:08x}")
+        esp = machine.mu.reg_read(UC_X86_REG_ESP)
+        if esp != emu.STACK + emu.STACK_SIZE - 0x1000:
+            raise RuntimeError(f"FUN_{FUNC:08x} left ESP at 0x{esp:08x}")
         return {
             "eax": answer,
             "events": list(self.events),
@@ -223,7 +230,7 @@ def random_case(rng, rig):
 
 def describe(key, got, want):
     if key in ("struct", "globals"):
-        for i, (left, right) in enumerate(zip(got, want)):
+        for i, (left, right) in enumerate(zip(got, want, strict=True)):
             if left != right:
                 return f"{key}[{i}]: got={left!r} want={right!r}"
         return f"{key} got={got!r} want={want!r}"
