@@ -44,7 +44,7 @@ the slot table, and the return value is the last count answer.
 
 ## Oracle
 
-`tools/emu/palshift_dat_open.py` runs the real bytes with the eight callees hooked; it compares
+`tools/emu/palshift_dat_open.py` runs the real bytes with the callees hooked; it compares
 the call log (paths included as the bytes handed to `file_open`), the answer, `DAT_0x7b957c`,
 the whole block and the seeded slot-table buffer. The frame region under the entry ESP is zeroed
 before each run: two of the string scans stop on a zero they find there, so an untouched frame
