@@ -8,7 +8,9 @@ from _leaf_rig import main
 
 def model(c):
     """Accept only arguments eight and sixteen."""
-    c.args = (4 * (c.i % 4), c.i % 19)
+    first = (0, 4, 8, 12, 0x108, 0x10008, 0x10004)
+    second = (0, 15, 16, 17, 0x110, 0x10010)
+    c.args = (first[c.i % len(first)], second[(c.i // len(first)) % len(second)])
     return int(c.args == (8, 16))
 
 
