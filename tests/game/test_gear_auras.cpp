@@ -10,6 +10,7 @@
 #include <ai/units.hpp>
 #include <character.hpp>
 #include <character_store.hpp>
+#include <combat.hpp>
 #include <d2s_items.hpp>
 #include <fight.hpp>
 #include <gamedata.hpp>
@@ -182,6 +183,18 @@ int main() try {
     assert(!fight.monsters.back().alive());
     assert(actor.merc->hit_points == 15 && player_life == player_before);
     std::printf("OK: the merc's gear aura's kill heals the merc after the kill, not the player\n");
+
+    // Its Holy Fire's passivestats (firemindam / firemaxdam: FUN_005cf3a0 onto the caster's list) go on the merc's
+    // own blows, once cast; none on the player's.
+    const auto elem_max = [](const d2d::rules::Fighter& fighter) {
+        int total = 0;
+        for (const auto& range : fighter.elem_stats) total += range.second;
+        return total;
+    };
+    assert(elem_max(fight.merc_fighter()) > 0);
+    actor.gear_auras[0].cast = false;
+    assert(elem_max(fight.merc_fighter()) == 0);
+    std::printf("OK: the merc's gear Holy Fire adds its fire to the merc's blows\n");
     return 0;
 } catch (const std::exception& error) {
     std::fprintf(stderr, "test_gear_auras: %s\n", error.what());
