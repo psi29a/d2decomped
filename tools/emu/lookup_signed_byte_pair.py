@@ -10,6 +10,7 @@ def model(c):
     """Sign extend two indexed bytes into separate output dwords."""
     idx = c.i % 256
     c.args = ((c.v & 0xffffff00) | idx, c.p, c.q)
+    c.arg_widths = (1, 4, 4)
     x = c.v & 255
     y = c.w & 255
     c.put(0x6ea998 + idx, x, 1)
