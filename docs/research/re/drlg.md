@@ -750,8 +750,8 @@ likewise, 2: x = 8⌊x/8⌋−5, 3: y likewise, 4: unchanged (level-relative).
    (−r,0), (0,r), (0,−r), (r,0) (0x6f2810 / 0x6f2800): the first in-grid
    cell free of 0x1b81 (FUN_00674200). Every D[i] = that cell's centre,
    dir 4. River levels (flag 0x10) take the bridge from FUN_0067fc20
-   instead: D.x = centre + 8, dir 0 when left of A[i], else dir 2. C[i]
-   = snap(D[i]).
+   (`outdoor_river_bridge`, frontier-ring.md) instead: D.x = centre + 8,
+   dir 0 when left of A[i], else dir 2. C[i] = snap(D[i]).
 3. per end (FUN_006817d0), cells s = B/8, g = C/8: adjacent (|dx|+|dy| ≤
    1) → the list [s, g]. Else **IDA\*** (FUN_00681630) on a 900-node
    pool: h = min + 2·max of |dx|, |dy|; bound 1.5h, +5 per pass while
