@@ -2594,7 +2594,8 @@ unnamed `in_EAX`):
 - **`FUN_004cac30`** (0x33 bytes, `004cac30`..`004cac63`, `RET 0x4`): same
   fatal check (id `0xcf2`); writes its stack argument to unit `+0x84`
   (`step_time`'s setter). `structs.tsv` has no row yet for `step_time`'s
-  getter. `neutral_time`'s setter is `FUN_004cabc0`
+  getter. Measured 2026-12-16 and verified by `tools/emu/step_time_set.py`
+  (step_time_set.md). `neutral_time`'s setter is `FUN_004cabc0`
   (`0x4cabc0`..`0x4cabe3`, `RET 0x4`, fatal id `0xcdc`): the unit in EAX, the
   one stack word to unit `+0x80`; measured 2026-12-14 and verified by
   `tools/emu/neutral_time_set.py` (neutral_time_set.md).
