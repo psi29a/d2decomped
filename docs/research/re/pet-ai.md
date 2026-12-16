@@ -653,7 +653,9 @@ A player's pets live in its player data (`FUN_006221a0(unit)`, unit
 `+0x14`) at `+0x44`: a pointer to a struct whose first word points to an
 array of one 0xc-byte slot per PetType.txt row (the row count is
 `[0x744304]+0xbf0`; `FUN_00575af0` allocates it, `PlayerPets.cpp` lines
-0xa2 / 0xa6, and zeroes `count * 0xc` bytes).
+0xa2 / 0xa6, and zeroes `count * 0xc` bytes). `tools/emu/pet_lists_alloc.py`
+verifies that build: the allocator and zero-fill hooks, the free branch on
+old lists and the fatal path on a null player data.
 
 - **`FUN_00574540`** (`pet_slot`): the row number in EAX, the `+0x44`
   struct as its one stack argument. 0 when the row is under 0 or at least
