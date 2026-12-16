@@ -24,3 +24,4 @@ Cleanup excludes the return address. Sizes and cleanup are in bytes.
 | `FUN_0042e6b0` | `set_dword_779954.py` | 11 | 0 | call `00437550` | Store 1 at 0x779954. |
 | `FUN_0042f6d0` | `read_dword_779974.py` | 6 | 0 | call `0043b8bb` | Return the dword at 0x779974. |
 | `FUN_00436ea0` | `read_dword_7799d8.py` | 6 | 0 | call `0043c180` | Return the dword at 0x7799d8. |
+| `FUN_0043c6a0` | `mark_77ac34_if_set.py` | 12 | 0 | call `00435e10` | Set bit 1 at 0x77ac34 only for nonzero ECX. |
