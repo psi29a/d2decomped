@@ -63,7 +63,7 @@ an unconditional call.
 
 `tools/emu/press_callback_tail_jump.py` scripts three callback slots per case —
 `DAT_007a7410`, the word-1 pointer `DAT_007a7414` and the release pointer
-`DAT_006f8c` — so a slot mix-up has a value to collide with.  `IsBadCodePtr` is
+`DAT_007a6f8c` — so a slot mix-up has a value to collide with.  `IsBadCodePtr` is
 scripted through its import slot at `0x6cc34c`, the three report callees
 (`0x408090`, `0x408a60`, `0x681e09`) are replaced by recording stand-ins, and each
 of the three marker addresses gets a stub-slot handler, since jumping into the
