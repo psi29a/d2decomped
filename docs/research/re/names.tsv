@@ -2206,6 +2206,7 @@ address	name	evidence
 00552a40	free_all_objects	As free_all_players for the chains at +0x1520 (frontier-ring.md)
 00552aa0	game_value_180x2	Fastcall game: +0x180 × 2. Callers FUN_005858a0 and two more (unnamed-frontier.md)
 00552ab0	return_2	return 2. Callers FUN_005858a0 and two more (unnamed-frontier.md)
+00552d60	type_one_write_80	Type one with nonnull link at +20, write at link plus 80 (source-leaf-routines.md)
 00552db0	unit_hash_next	ECX unit's +0xe4; asserts a null unit (line 0xde) (frontier-ring.md)
 00552ee0	unit_serial_next	Fastcall (game, type above 5): the counter +0x90 + type × 4 + 1, skipping -1 (to 1). Only caller FUN_00555230 (unnamed-frontier.md)
 00552f30	unit_hash_slot_ptr	ECX type, EAX id-like value, offset on the stack (ret 4): returns table[0x6e10e0][type] + (id & 0x7f)*4 + offset for types below five, else null; same structure as unit_list_insert_point and unit_hash_unlink. No callers found (XrefsTo, measured 2026-12-05).
