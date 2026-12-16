@@ -13,10 +13,10 @@ def model(c):
     head = (0, c.r, c.r + 64, 0)[c.i % 4]
     tail = 0 if c.i % 4 == 0 else c.r
     c.put(c.p + 12, head)
-    c.put(c.p + 16, tail)
+    c.put(c.p + 16, tail, readable=bool(head))
     if head and head != tail:
-        c.put(head + 20, tail)
-        c.put(tail + 24, head)
+        c.put(head + 20, tail, readable=False)
+        c.put(tail + 24, head, readable=False)
     if head:
         c.store(tail + 20, c.q)
         c.store(c.q + 24, tail)
