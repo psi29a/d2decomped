@@ -2018,7 +2018,11 @@ auto Fight::spot(const d2d::rules::Skill& skill, std::uint32_t now_ms, const Cas
                 break;
             }
             case ServerDoFunction::kCorpseExplosion: case ServerDoFunction::kPoisonExplosion: {
-                const int corpse_index = corpse_near(actor->cast_x, actor->cast_y, skill.srvstfunc);
+                // FUN_00553540: the cast's target unit; a cast with no corpse as its target searches the cast point.
+                const int targeted = actor->attack_mon;
+                const bool on_corpse = targeted >= 0 && std::size_t(targeted) < monsters.size()
+                                    && monsters[std::size_t(targeted)].usable_corpse() && corpse_takes(skill.srvstfunc, monsters[std::size_t(targeted)]);
+                const int corpse_index = on_corpse ? targeted : corpse_near(actor->cast_x, actor->cast_y, skill.srvstfunc);
                 if (corpse_index < 0) break;
                 auto& corpse = monsters[std::size_t(corpse_index)];
                 corpse.corpse_used = true;

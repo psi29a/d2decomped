@@ -10,6 +10,7 @@
 #include "level.hpp"
 
 #include <item_events.hpp>
+#include <monsters.hpp>
 #include <rules.hpp>
 #include <skills.hpp>
 
@@ -18,6 +19,7 @@
 #include <cstdint>
 #include <optional>
 #include <utility>
+#include <vector>
 
 namespace d2d::game {
 
@@ -30,8 +32,8 @@ using d2d::rules::ServerDoFunction;
 //   1 the caster itself (Enchant);
 //   2 a spot rolled about the caster (FUN_005fd850, Teleport): up to 10 tries of x, y = the caster's subtile +
 //     its seed's next low dword % 40 - 20, x then y, the first that FUN_0064d870 finds open; none, no cast;
-//   3 a corpse (FUN_0056e390: the units within 10 of the caster's own spot, filter FUN_0056e370, the first),
-//     none, no cast (Poison Explosion);
+//   3 a corpse (FUN_0056e390: the units within 10 subtiles of the caster's own spot in the walk's order, filter
+//     FUN_0056e370, the first), none, no cast (Poison Explosion);
 //   4 with no target, the unit at caster +0xa0 when caster +0xc8 has 0x20000 (FUN_00553010; Bone Spirit, Fist
 //     of the Heavens).
 // A row with +8 & 2 runs its start (FUN_0056f640) first; then FUN_0056f7f0(skill, level, 0: no cost, 1: an item,
@@ -43,8 +45,7 @@ using d2d::rules::ServerDoFunction;
 // passes 0, 0). With flag 0 (a cast when struck, or by the struck unit) the do is srvdofunc's, so a Nova is the
 // caster's own.
 // ponytail: ItemTarget 2's point test is FUN_0064d870 with the caster's pattern (FUN_00649180) and its path's
-// mask (FUN_00648c10), not traced for a player: d2d asks Level::unit_blocked. ItemTarget 3's walk is taken as
-// corpse_near's (nearest within 2 cells, not FUN_0056e370's first), ItemTarget 4's stored target (+0xa0) as none,
+// mask (FUN_00648c10), not traced for a player: d2d asks Level::unit_blocked. ItemTarget 4's stored target (+0xa0) as none,
 // and a start function (+8 & 2) as the do's own checks. The merc casts its missiles and curses (Caster's
 // spot kinds) only; the helpers' packets (0x99 / 0x9a: ItemCltEffect on a joined client) aren't sent.
 auto Fight::item_cast(const ItemCast& cast, std::uint32_t now_ms) -> bool {
@@ -73,8 +74,25 @@ auto Fight::item_cast(const ItemCast& cast, std::uint32_t now_ms) -> bool {
                 break;
             }
             case 3: {
-                const int corpse = corpse_near(from_x, from_y, skill->srvstfunc);
-                if (corpse < 0) return false;
+                // FUN_0056e390's walk (filter 0x1002, radius 10): the caster's room's near list, each room's units
+                // newest first; the first that FUN_0056e370 takes (blast_takes, whatever the skill).
+                if (!level) return false;
+                constexpr int kCorpseReach = 10;
+                std::vector<int> rooms;
+                for (const auto& [room_level, near_room] : near_rooms(*game_data, *level, from_x, from_y))
+                    if (room_level == level) rooms.push_back(near_room);
+                restamp();
+                const int at_x = int(std::floor(from_x * 5)), at_y = int(std::floor(from_y * 5));
+                std::vector<d2d::rules::RoomUnit> units;
+                units.reserve(monsters.size());
+                for (const auto& monster : monsters)
+                    units.push_back({ room_of(*level, monster.unit.x, monster.unit.y),
+                                      monster.usable_corpse() && corpse_takes(d2d::rules::ServerStartFunction::kCorpseBlast, monster)
+                                          && d2d::rules::area_reach(monster.unit.x.subtile() - at_x, monster.unit.y.subtile() - at_y, kCorpseReach),
+                                      monster.unit.room_stamp });
+                const auto order = d2d::rules::room_order(units, rooms);
+                if (order.empty()) return false;
+                const int corpse = order.front();
                 target = corpse;
                 to_x = monsters[std::size_t(corpse)].unit.x; to_y = monsters[std::size_t(corpse)].unit.y;
                 break;

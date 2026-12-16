@@ -194,6 +194,31 @@ int main() try {
         fight.pending.clear();
     }
 
+    // ItemTarget 3 (Poison Explosion): FUN_0056e390's walk takes the first corpse in the room's newest-first order
+    // within 10 subtiles, not the nearest: the later corpse, though the earlier lies closer. The do takes that
+    // corpse (FUN_00553540), not another on the same spot.
+    for (const float first_off : { 0.6f, 1.f }) {
+        const int explosion = data.skills.by_name.at("Poison Explosion");
+        assert(data.skills.get(explosion)->item_target == 3);
+        fight.monsters.clear();
+        fight.pending.clear();
+        for (const float off : { first_off, 1.f }) {
+            auto& corpse = fight.monsters.emplace_back();
+            corpse.type = data.monsters.row("zombie1");
+            corpse.npc = data.mon_npc[std::size_t(corpse.type)];
+            corpse.id = 9200 + int(fight.monsters.size());
+            corpse.stats.hit_points = 50;
+            corpse.hit_points = 0;
+            corpse.unit.x = actor->player.x + off; corpse.unit.y = actor->player.y;
+            set_mode(data, corpse, "DD", now);
+        }
+        assert(room_of(open, fight.monsters[0].unit.x, fight.monsters[0].unit.y) == room_of(open, fight.monsters[1].unit.x, fight.monsters[1].unit.y));
+        const bool cast = fight.item_cast({ .skill = explosion, .level = 5, .item_flag = true }, now);
+        assert(cast && !fight.monsters[0].corpse_used && fight.monsters[1].corpse_used);
+        fight.monsters.clear();
+        fight.pending.clear();
+    }
+
     // On level-up: after the refill, with no other.
     wear(d2d::rules::kStatSkillOnLevelUp);
     {
