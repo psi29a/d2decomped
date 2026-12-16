@@ -1374,14 +1374,38 @@ auto Fight::hurt_side(std::span<Foe> side, std::uint32_t now_ms) -> void {
         // FUN_0057c6c0 takes the records one at a time (FUN_0057d4f0, 0x57d5c7): a record's strike events
         // (0x57c7cc..0x57c7f3: Iron Maiden's domeleedamage, Thorns'), then its striker's heal (FUN_0057c420, 0x57c826),
         // before the next record's. Once a record took the life, the player is in death mode and FUN_0057c6c0 returns
-        // at FUN_005541b0 (modes 0 / 0x11) for the rest: their own events (struck_events) raise nothing.
-        // ponytail: Iron Maiden's and Thorns' returns still answer the records after the lethal one.
+        // at FUN_005541b0 (modes 0 / 0x11) for the rest: their strike events (Iron Maiden's) and their own
+        // (struck_events) raise nothing. Thorns (FUN_005d10c0) still answers them: FUN_0057d4f0 calls it after
+        // FUN_0057c6c0 (0x57d64a), and neither it nor FUN_00622c40 asks whether the struck unit is dead.
+        // What a record's events change in the live stats the preview takes too, before that record's take. A striker's
+        // death that levels the player up sets them to the max (levelled_up): game.exe had taken the records before off
+        // the life by then, so the frame's take here drops them.
         auto preview = drain_preview();
-        for (const auto& blow : foe.blows) {
-            iron_maiden_back(blow, now_ms);
+        std::size_t refilled = 0;
+        for (std::size_t record = 0; record < foe.blows.size(); ++record) {
+            const auto& blow = foe.blows[record];
+            const auto live = drain_preview();
+            const auto level_before = actor->character.stats.get(d2d::d2s::kLevel);
+            const bool was_over = preview.over;
+            if (!was_over) iron_maiden_back(blow, now_ms);
             thorns_back(blow, now_ms);
-            if (!preview.over) struck_events(blow, now_ms);
+            if (!was_over) struck_events(blow, now_ms);
+            const auto after = drain_preview();
+            if (!was_over && actor->character.stats.get(d2d::d2s::kLevel) != level_before) {
+                preview = after;
+                refilled = record;
+            } else {
+                preview.life += after.life - live.life; preview.mana += after.mana - live.mana;
+                preview.stamina += after.stamina - live.stamina; preview.max_life += after.max_life - live.max_life;
+            }
             drain_heal(blow, preview);
+        }
+        if (refilled > 0) {
+            std::int64_t dropped = 0;
+            for (std::size_t record = 0; record < refilled; ++record) dropped += (std::int64_t(foe.blows[record].damage) << 8) + foe.blows[record].frac;
+            const std::int64_t left = std::max<std::int64_t>((std::int64_t(foe.damage) << 8) + foe.frac - dropped, 0);
+            foe.damage = int(left >> 8); foe.frac = int(left & 255);
+            foe.blows.erase(foe.blows.begin(), foe.blows.begin() + std::ptrdiff_t(refilled));
         }
         // Mana Burn and the El drains (FUN_0057aa60 / FUN_0057aaa0: under one point left is none).
         for (const auto& [drained, stat] : { std::pair{ foe.mana_burn, d2d::d2s::kMana }, std::pair{ foe.stamina_drain, d2d::d2s::kStamina } }) {

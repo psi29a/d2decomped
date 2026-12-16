@@ -89,7 +89,7 @@ int strike_check(const GameData& data) {
     std::vector<Missile> missiles;
     for (std::uint32_t frame = 1; frame <= 1000 && foes[0].hits == 0; ++frame)
         monster_update(data, here, zombie, foes, rng, frame * 40, 0.04f, crowd, missiles, pack);
-    assert(foes[0].hits == 1 && !foes[0].blows.empty());
+    assert(foes[0].hits == 1 && foes[0].blows.size() == 1);
     const auto blow = foes[0].blows.back();
     assert(blow.reflect && zombie.hit_points == 100000 && zombie.life_frac == 0);   // not yet: the absorbs come first
 
@@ -102,18 +102,19 @@ int strike_check(const GameData& data) {
     character.header = made.header; character.stats = made.stats; character.items = made.items;
     world.enter(character);
     auto& fight = world.fight;
-    const auto resolve = [&](int pool) {
+    const auto resolve = [&](int pool, std::int64_t life = std::int64_t(100000) << 8, int records = 1) {
         fight.monsters.clear();
         fight.monsters.push_back(zombie);
         auto& actor = *world.actor;
-        actor.character.stats.values[d2d::d2s::kLife] = actor.character.stats.values[d2d::d2s::kMaxLife] = 100000 << 8;
+        actor.character.stats.values[d2d::d2s::kMaxLife] = std::int64_t(100000) << 8;
+        actor.character.stats.values[d2d::d2s::kLife] = life;
         const int bone_armor = data.skills.by_name.at("Bone Armor");
         actor.self_states.clear();
         actor.absorb_pool = pool; actor.absorb_frac = 0; actor.absorb_skill = pool > 0 ? bone_armor : -1;
         if (pool > 0) actor.self_states.push_back({ bone_armor, 1, 1u << 30 });
         std::array<Foe, 2> side{};
         side[0] = foes[0];
-        side[0].blows = { blow };
+        for (int record = 1; record < records; ++record) side[0].take_from(foes[0]);
         fight.hurt_side(side, 5000);
         const auto& struck = fight.monsters[0];
         return (std::int64_t(100000 - struck.hit_points) << 8) + struck.life_frac;   // life_frac: the 256ths of damage carried (hurt)
@@ -182,6 +183,71 @@ int strike_check(const GameData& data) {
     const std::int64_t off_merc = boss_lost(true);
     assert(off_pet > 0 && off_merc == d2d::rules::mul_div(int(off_pet), data.hireling_boss_pct[0], 100));   // Andariel's res[0] is 0
     std::printf("OK: a merc's Iron Maiden on a boss takes the boss share (%lld vs %lld/256)\n", static_cast<long long>(off_merc), static_cast<long long>(off_pet));
+
+    // A reflection that kills its striker can level the player up, and the refill comes before that record's take
+    // (FUN_0057d4f0: the events, then FUN_0057cee0): a second record, from another zombie, still reflects.
+    {
+        using namespace d2d::d2s;
+        fight.monsters.clear();
+        auto& weak = fight.monsters.emplace_back(zombie);
+        weak.stats.hit_points = weak.hit_points = 1;
+        auto& other = fight.monsters.emplace_back(zombie);
+        other.id = 0x7004;
+        auto& actor = *world.actor;
+        auto& values = actor.character.stats.values;
+        const auto level = std::size_t(actor.character.stats.get(kLevel));
+        assert(level < data.exp_next.size() && data.exp_next[level] > 0);
+        values[kExp] = data.exp_next[level] - 1;
+        values[kLife] = 1 << 8;
+        actor.self_states.clear(); actor.absorb_pool = 0;
+        std::array<Foe, 2> side{};
+        side[0] = foes[0];
+        auto second_foe = foes[0];
+        second_foe.blows[0].striker = second_foe.striker_id = other.id;
+        side[0].take_from(second_foe);
+        assert(lost >= 256 && d2d::rules::blow_total(blow) > 0);
+        fight.hurt_side(side, 7000);
+        const std::int64_t both = 2 * ((std::int64_t(foes[0].damage) << 8) + foes[0].frac);
+        assert(!fight.monsters[0].alive() && std::size_t(actor.character.stats.get(kLevel)) == level + 1 && values[kLife] == values[kMaxLife] - both);
+        assert((std::int64_t(100000 - fight.monsters[1].hit_points) << 8) + fight.monsters[1].life_frac == lost);
+        std::puts("OK: a level-up off the first reflection keeps the player alive for the second");
+    }
+    // A level-up on a later record: game.exe took the earlier records off before the refill, so only the records from
+    // the levelling one on come off the new max, and the one after still reflects.
+    {
+        using namespace d2d::d2s;
+        fight.monsters.clear();
+        const std::array<int, 3> ids{ 0x7004, 0x7001, 0x7005 };
+        for (const int id : ids) {
+            auto& rotter = fight.monsters.emplace_back(zombie);
+            rotter.id = id;
+        }
+        fight.monsters[1].stats.hit_points = fight.monsters[1].hit_points = 1;
+        auto& actor = *world.actor;
+        auto& values = actor.character.stats.values;
+        const auto level = std::size_t(actor.character.stats.get(kLevel));
+        assert(level < data.exp_next.size() && data.exp_next[level] > 0);
+        values[kExp] = data.exp_next[level] - 1;
+        const std::int64_t one = (std::int64_t(foes[0].damage) << 8) + foes[0].frac;
+        values[kLife] = 2 * one + 0x100;
+        std::array<Foe, 2> side{};
+        for (const int id : ids) {
+            auto record = foes[0];
+            record.blows[0].striker = record.striker_id = id;
+            if (id == ids[0]) side[0] = record;
+            else side[0].take_from(record);
+        }
+        fight.hurt_side(side, 8000);
+        assert(!fight.monsters[1].alive() && std::size_t(actor.character.stats.get(kLevel)) == level + 1 && values[kLife] == values[kMaxLife] - 2 * one);
+        assert((std::int64_t(100000 - fight.monsters[2].hit_points) << 8) + fight.monsters[2].life_frac == lost);
+        std::puts("OK: a level-up on the second record drops the first's take and the third still reflects");
+    }
+
+    // Past the record that took the player's life FUN_0057c6c0 returns at FUN_005541b0, so a second record raises no
+    // domeleedamage: one reflection, not two. Last: the player stays dead.
+    const std::int64_t lost_once = resolve(0, 1 << 8, 2);
+    assert(lost_once == lost && world.actor->character.stats.values[d2d::d2s::kLife] == 0);
+    std::puts("OK: no reflection off a record after the lethal one");
     return 0;
 }
 
