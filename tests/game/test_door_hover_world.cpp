@@ -10,6 +10,7 @@
 #include <ds1.hpp>
 #include <gamedata.hpp>
 #include <level.hpp>
+#include <level_ids.hpp>
 #include <npc.hpp>
 #include <protocol.hpp>
 #include <test_data.hpp>
@@ -107,6 +108,30 @@ int main() try {
     world.apply(cmd::DoorHover{ open }, 2000);
     assert(mode(open) == 5);
     std::puts("OK: another player in the doorway counts as well as the one hovering");
+
+    // A first hover past the clock's 2^31 (Door{ was, 0 }, then the hover's
+    // time) still starts the door's animation at the hover.
+    world.doors.erase({ &hall, open });
+    world.apply(cmd::DoorHover{ open }, 0x80000000u);
+    const World::Door hovered = world.doors.at({ &hall, open });
+    assert(hovered.mode == 5 && hovered.when == 0 && hovered.hovered == 0x80000000u);
+    {
+        // The tick publishes it (a town the tick can run: test_player_walk_turn's).
+        d2d::test::TestData wrap;
+        auto& town = wrap.data.town;
+        town.id = d2d::rules::level_ids::kRogueEncampment;
+        town.ds1 = d2d::ds1::Map(16, 16, 1, 1);
+        town.walk.assign(std::size_t(16 * 5) * std::size_t(16 * 5), 0);
+        auto& door = town.npcs.emplace_back();
+        door.root = "objects"; door.mode = "ON"; door.door = true;
+        door.x = 8.1f; door.y = 8.1f; door.size_x = 3; door.size_y = 3;
+        World ticked(&wrap.data, 4, 4);
+        ticked.doors[{ ticked.level, 0 }] = hovered;
+        ticked.npc_states.resize(town.npcs.size());
+        ticked.tick({}, 0x80000028u, 0x80000000u);
+        assert(ticked.npc_states.at(0).mode == "S3" && ticked.npc_states.at(0).mode_ms == 0x80000000u);
+    }
+    std::puts("OK: a hover past the clock's 2^31 starts the animation at the hover");
     return 0;
 } catch (const std::exception& error) {
     std::fprintf(stderr, "test_door_hover_world: %s\n", error.what());
