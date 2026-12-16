@@ -41,3 +41,4 @@ Cleanup excludes the return address. Sizes and cleanup are in bytes.
 | `FUN_00449d90` | `publish_arg_7992a8.py` | 15 | 4 | call `0044aefb` | Copy the stack argument to 0x7992a8 and EAX. |
 | `FUN_00449db0` | `publish_arg_798f5c.py` | 15 | 4 | call `0044af1b` | Copy the stack argument to 0x798f5c and EAX. |
 | `FUN_00449dd0` | `publish_arg_798f84.py` | 15 | 4 | call `0044af30` | Copy the stack argument to 0x798f84 and EAX. |
+| `FUN_00449e20` | `read_dword_799104.py` | 6 | 0 | call `004453b0` | Return the dword at 0x799104. |
