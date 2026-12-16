@@ -54,7 +54,7 @@ import random
 from pathlib import Path
 
 from unicorn.x86_const import (UC_X86_REG_ECX, UC_X86_REG_EDX,
-                               UC_X86_REG_ESI)
+                               UC_X86_REG_EIP, UC_X86_REG_ESI, UC_X86_REG_ESP)
 
 import emu
 
@@ -163,8 +163,15 @@ class Rig:
 
     def run(self, case):
         """The call; the function returns on each path."""
-        return self.machine.call(FUNC, case["tick"], ecx=case["tick"],
-                                 limit=CALL_LIMIT)
+        answer = self.machine.call(FUNC, case["tick"], ecx=case["tick"],
+                                   limit=CALL_LIMIT)
+        eip = self.machine.mu.reg_read(UC_X86_REG_EIP)
+        if eip != emu.RET_MAGIC:
+            raise RuntimeError(f"FUN_{FUNC:08x} did not return cleanly: eip=0x{eip:08x}")
+        esp = self.machine.mu.reg_read(UC_X86_REG_ESP)
+        if esp != emu.STACK + emu.STACK_SIZE - 0x1000 - 4:
+            raise RuntimeError(f"FUN_{FUNC:08x} left ESP at 0x{esp:08x}")
+        return answer
 
     def observe(self, case, eax):
         return {"calls": list(self.calls), "eax": eax,
