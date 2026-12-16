@@ -89,3 +89,4 @@ Cleanup excludes the return address. Sizes and cleanup are in bytes.
 | `FUN_004b8580` | `optional_field_44.py` | 12 | 0 | call `004b1a87` | Return ECX+0x44 contents or minus one for null. |
 | `FUN_004b90f0` | `read_dword_7c0e78.py` | 6 | 0 | call `0048edf0` | Return the dword at 0x7c0e78. |
 | `FUN_004b9100` | `read_dword_7c0e68.py` | 6 | 0 | call `0048edf0` | Return the dword at 0x7c0e68. |
+| `FUN_004bac50` | `return_zero_plain.py` | 3 | 0 | data `006da720` | Clear EAX with caller cleanup. |
