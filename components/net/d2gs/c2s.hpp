@@ -359,6 +359,14 @@ inline auto npc_action(std::uint32_t action, std::uint32_t id, std::uint32_t ext
     put_u8(out, 0x38); put_u32(out, action); put_u32(out, id); put_u32(out, extra);
     return out;
 }
+// 0x3d: the door `id` under the cursor (FUN_00466de0 -> FUN_00478680, 5
+// bytes), at most each 500 ms; the host (54bf10 -> FUN_005845d0), within 10
+// subtiles, switches it between ON and S3 by its doorway.
+inline auto door_hover(std::uint32_t id) -> Bytes {
+    Bytes out;
+    put_u8(out, 0x3d); put_u32(out, id);
+    return out;
+}
 // 0x44: an object's item panel (FUN_00478700, 17 bytes, from the panel's
 // first button FUN_004bfaf0 and its cancel 0x4c02f0 / FUN_004c0150): our
 // unit, the object's, the item (0 to cancel), the action: 3 place, 2 shut.

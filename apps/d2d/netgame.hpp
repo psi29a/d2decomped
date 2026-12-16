@@ -124,6 +124,8 @@ struct NetGame {
     // An item's use (0x20) waits for the host's player to stop: a walking
     // player's is dropped (FUN_0054d750); the rest go now.
     auto send_items(const std::vector<d2d::net::Bytes>& packets) -> void;
+    // Packets that aren't item traffic, sent now; items_quiet's clock stays (a door hover repeats each 500 ms).
+    auto send_plain(const std::vector<d2d::net::Bytes>& packets) -> void;
     auto holding() const -> bool { return !when_still.empty(); }   // an item's use waits: don't walk the host's player on
     // No item traffic in flight: nothing asked or sent for a second, no item heard for one, no trade,
     // no pick-up or buy asked in the last kPickAnswerMs that the host hasn't answered:

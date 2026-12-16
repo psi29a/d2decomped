@@ -685,18 +685,7 @@ auto World::operate_door(int npc_index, std::uint32_t now_ms) -> void {
                 if (warp != level->warps.end()) actor->take_warp = int(warp - level->warps.begin());
             }
         } else if (now_ms - state.when >= 500) {       // a door (FUN_00581d40): is anyone in the doorway?
-            // Each unit by its collision pattern's own bits (rules::in_doorway); a player's is the plus.
-            auto in_door = [&](int pattern, float x, float y) {
-                return d2d::rules::in_doorway(pattern, int(x * 5), int(y * 5), int(door.x * 5), int(door.y * 5), door.size_x, door.size_y);
-            };
-            bool occupied = in_door(1, actor->player.x, actor->player.y) || (actor->merc && in_door(actor->merc->unit.shape.pattern, actor->merc->unit.x, actor->merc->unit.y));
-            if (fight.mon_level == level)
-                for (const auto& monster : fight.monsters) occupied = occupied || (monster.alive() && in_door(monster.unit.shape.pattern, monster.unit.x, monster.unit.y));
-            // An 0x8000 object stamped in the doorway (the same rect, FUN_0064d800).
-            bool blocker = false;
-            for (int row = 0; row < door.size_y && !blocker; ++row)
-                for (int column = 0; column < door.size_x && !blocker; ++column)
-                    blocker = level->blocked((float(int(door.x * 5) - door.size_x / 2 + column) + 0.5f) / 5, (float(int(door.y * 5) - door.size_y / 2 + row) + 0.5f) / 5, 0x8000);
+            const auto [occupied, blocker] = doorway(door);
             bool key = false;                                // locked (FUN_0055f140: a key from the inventory, as a chest's)
             if (state.mode == 6) {
                 const auto found = std::ranges::find_if(actor->character.items, [](const d2d::d2s::Item& item) { return item.location == d2d::d2s::item_location::kStored && item.panel == d2d::d2s::item_panel::kInventory && item.code == "key"; });
@@ -708,6 +697,53 @@ auto World::operate_door(int npc_index, std::uint32_t now_ms) -> void {
             mode = d2d::rules::door_mode(state.mode, occupied, blocker, key);
         }
         if (mode >= 0) set_door_mode(npc_index, mode, now_ms);
+    }
+
+// FUN_0064d800 over the door's rect: each unit by its collision pattern's own
+// bits (rules::in_doorway; a player's is the plus), then an 0x8000 object
+// stamped there (the same rect). Mask 0x8180 takes every unit's own bit, so
+// every player on this level and their merc counts, not only the one acting.
+auto World::doorway(const Npc& door) const -> Doorway {
+        auto in_door = [&](int pattern, float x, float y) {
+            return d2d::rules::in_doorway(pattern, int(x * 5), int(y * 5), int(door.x * 5), int(door.y * 5), door.size_x, door.size_y);
+        };
+        Doorway out;
+        for (const auto& player : players)
+            if (here(*player))
+                out.occupied = out.occupied || in_door(1, player->player.x, player->player.y)
+                               || (player->merc && in_door(player->merc->unit.shape.pattern, player->merc->unit.x, player->merc->unit.y));
+        if (fight.mon_level == level)
+            for (const auto& monster : fight.monsters) out.occupied = out.occupied || (monster.alive() && in_door(monster.unit.shape.pattern, monster.unit.x, monster.unit.y));
+        for (int row = 0; row < door.size_y && !out.blocker; ++row)
+            for (int column = 0; column < door.size_x && !out.blocker; ++column)
+                out.blocker = level->blocked((float(int(door.x * 5) - door.size_x / 2 + column) + 0.5f) / 5, (float(int(door.y * 5) - door.size_y / 2 + row) + 0.5f) / 5, 0x8000);
+        return out;
+    }
+
+// C->S 0x3d (FUN_0054bf10): the range gate FUN_00548f80 (the door by id, the
+// same act: d2d's npc is on the player's level; then FUN_00548ef0, range 10
+// subtiles on each axis), then FUN_005845d0 (rules::door_hover_mode): the
+// mode by FUN_00624690, which restarts the animation (Door::hovered) but
+// leaves the footprint and +0xd4 (Door::when) as they were. game.exe's host
+// doesn't ask IsDoor (its client sends 0x3d only for one); d2d's takes
+// IsDoor objects only, as d2d keeps their modes in `doors`. A door nobody
+// used is in its preset mode (an open one too).
+auto World::door_hover(int npc_index, std::uint32_t now_ms) -> void {
+        if (npc_index < 0 || std::size_t(npc_index) >= level->npcs.size()) return;
+        const auto& door = level->npcs[std::size_t(npc_index)];
+        if (!door.door) return;
+        const auto subtile = [](float cell) { return std::uint32_t(int(cell * 5)); };
+        if (!d2d::rules::in_square_reach(subtile(actor->player.x), subtile(actor->player.y), subtile(door.x), subtile(door.y), 10)) return;
+        const std::pair<const Level*, int> key{ level, npc_index };
+        const auto found = doors.find(key);
+        const int was = found != doors.end() ? found->second.mode : mode_index(door.mode);
+        const auto [occupied, blocker] = doorway(door);
+        const int mode = d2d::rules::door_hover_mode(was, occupied || blocker);
+        if (mode < 0) return;
+        auto& state = found != doors.end() ? found->second : doors.emplace(key, Door{ was, 0 }).first->second;
+        state.mode = mode;
+        state.hovered = now_ms;
+        d2d::log::info("door {}: mode {} (hover)", npc_index, kObjectModes[std::size_t(mode)]);
     }
 
 auto World::reduced_prices() const -> int {

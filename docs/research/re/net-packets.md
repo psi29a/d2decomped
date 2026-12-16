@@ -1035,7 +1035,7 @@ skill to the others only (0x4c / 0x4d), not back to it.
 | 2f start NPC chat | 9 | u32 type, u32 NPC id | `54b930` → `FUN_00572e60` | `cmd::Chat{npc}` |
 | 30 end NPC chat | 9 | the same | `54b9f0` → `FUN_00572f20`, first `FUN_00543d50`: every quest's "talk closed" (+0xa8, event 2) | `cmd::Chat{-1}` / `CloseTrade`; a joined d2d opens (0x2f) and shuts (0x30) every NPC talk, as game.exe's client does |
 | 31 quest message heard | 9 | u32 NPC id, u32 message (+5; the client's `FUN_004786a0` zero-extends the u16) | `54ba90` → `FUN_005443b0`: the NPC by id (type 1), every record of the player's act gets +0xcc; no open chat needed | `cmd::QuestMessage`; a joined d2d sends it with the host's NPC (an object's for the Moldy Tome). The client sends it as a quest line starts (0x4b4812) and again when one playing is cut (0x4b4670 / 0x4b46d0) |
-| 3d operate object | 5 | u32 object id | `54bf10` → `FUN_005845d0` | in `Interact` |
+| 3d operate object | 5 | u32 object id | `54bf10` → `FUN_005845d0`: a door under the cursor (`FUN_00466de0`, each 500 ms), within 10, between ON and S3 by its doorway (objects.md "A door under the cursor") | `cmd::DoorHover`; a joined d2d sends it for the host's object (`c2s::door_hover`) |
 | 3f phrase | 3 | u16 phrase (0x19..0x20) | `54c070` | none |
 | 40 update quests | 1 | — | `54c0c0` → `FUN_00546040` | none |
 | 41 resurrect | 1 | — | `54c0e0` (dead only) | `cmd::Resurrect` |

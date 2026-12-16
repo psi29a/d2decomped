@@ -216,6 +216,7 @@ auto ClientSession::enter() -> void {
         critters.clear();                         // a new game's map: its own critters
         critters_level = -1;
         critter_rooms.clear();
+        door_hover_sent.clear();                  // a new game's units: +0xd4 starts at 0 (FUN_00466de0's 500 ms)
         entry_level = 0;                          // its first level shows no "entering" art
         entry_until = 0;
         mini = {};

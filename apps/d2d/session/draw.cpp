@@ -34,6 +34,7 @@
 #include <d2s_items.hpp>
 #include <durability_alert.hpp>
 #include <font.hpp>
+#include <gamedata.hpp>
 #include <hire.hpp>
 #include <hover_box.hpp>
 #include <level.hpp>
@@ -43,10 +44,12 @@
 #include <log.hpp>
 #include <monster_ids.hpp>
 #include <panel_view.hpp>
+#include <protocol.hpp>
 #include <quests.hpp>
 #include <quests_act5.hpp>
 #include <rules.hpp>
 #include <shake.hpp>
+#include <shrines.hpp>
 #include <staff_show.hpp>
 #include <text_units.hpp>
 #include <userdir.hpp>
@@ -529,6 +532,13 @@ auto ClientSession::draw_view(std::vector<std::uint8_t>& framebuffer, std::vecto
             }
         }
         if (pad_target) hovered_npc = pad_hover_npc(pad_action_pick());
+        // FUN_00466de0 on the unit the cursor took: a door (IsDoor) not in mode 4 sends C->S 0x3d
+        // at most each 500 ms (rules::door_hover_sends); the host switches it between ON and S3.
+        if (hovered_npc >= 0 && std::size_t(hovered_npc) < level->npcs.size() && std::size_t(hovered_npc) < view.npc_states.size()
+            && level->npcs[std::size_t(hovered_npc)].door) {
+            const int shown_mode = d2d::game::mode_index(view.npc_states[std::size_t(hovered_npc)].mode);
+            if (d2d::rules::door_hover_sends(true, shown_mode, frame_ms, door_hover_sent[{ level, hovered_npc }])) send(cmd::DoorHover{ hovered_npc });
+        }
         if (const int hovered = hovered_monster(); hovered >= 0) {        // FUN_00466de0: the unit the cursor took,
             // picked this frame against this view (a later publish can refill the index)
             const int hover_class = view.monsters[std::size_t(hovered)].type;
