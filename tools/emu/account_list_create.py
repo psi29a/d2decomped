@@ -7,7 +7,7 @@ Run: cd tools/emu && .venv/bin/python account_list_create.py --exe /path/to/game
 
 # gaps-runs: FUN_00507ca0
 
-FUN_00507ca0 (stdcall, `ret 0x10`, 197 bytes 0x507ca0..0x507d62): ECX = X
+FUN_00507ca0 (stdcall, `ret 0x10`, 197 bytes 0x507ca0..0x507d64): ECX = X
 (the record's +4), EDX = Y (the record's +8); then four stack words a=record+0xc
 (W), b=record+0x10 (H), c=record+0x2c (a sub-table id), d=record+0x28 (a pointer
 to a two-dword pair, or 0).  It allocates 0x58 bytes (D2WinAccountList.cpp line
