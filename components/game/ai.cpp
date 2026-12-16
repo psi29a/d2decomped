@@ -3756,9 +3756,10 @@ void finish_unit_seed(const GameData& game_data, Monster& monster) {
 // (0x5ad8c6 -> 0x57c83f) without it. FUN_005a23d0: enemies only. Within is
 // whole subtiles: the unit finder's FUN_0065aa40 takes dx^2 + dy^2 <= r^2 off
 // each path's +2 / +6 (0x65aadd), as rules::area_reach; tools/emu/cursed_hit.py.
+// A monster foe the boss is hostile to (FUN_00554200: a converted one) is
+// cursed too (Fight::land_on_monster puts it).
 // ponytail: with no target game.exe takes its path's point (+0x10 / +0x12),
-// here the unit struck; and a monster foe (converted, confused) FUN_00554200
-// calls an enemy isn't cursed.
+// here the unit struck.
 
 // Poison hit (FUN_005a1e00): poisonmindam / maxdam (stats 57 / 58) =
 // MonLvl damage x MonUMod constants rows 0x10 / 0x13 + difficulty, or
@@ -3774,7 +3775,7 @@ void cursed_hit(const GameData& game_data, Monster& monster, std::span<Foe> foes
     const bool targeted = monster.chase >= 0 && std::size_t(monster.chase) < foes.size() && foes[std::size_t(monster.chase)].monster != &monster;
     const Foe& centre = targeted ? foes[std::size_t(monster.chase)] : struck;
     for (auto& near_foe : foes)
-        if (near_foe.alive && !near_foe.monster
+        if (near_foe.alive && !near_foe.friend_of(monster.align)
             && d2d::rules::area_reach(subtile(near_foe.x) - subtile(centre.x), subtile(near_foe.y) - subtile(centre.y), radius))
             near_foe.cursed = { 66, curse_level };
 }

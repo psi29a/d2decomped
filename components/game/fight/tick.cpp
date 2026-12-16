@@ -993,6 +993,9 @@ auto Fight::pet_owner(int id) const -> Hero* {
 auto Fight::land_on_monster(std::size_t monster_index, const Foe& foe, std::uint32_t now_ms, bool by_pet) -> void {
         const auto cursed = [&](const Monster& monster) { return monster.curse.skill >= 0 && now_ms < monster.curse.until; };
         auto& struck = monsters[monster_index];
+        // A monster's curse on it (a Cursed boss's Amplify Damage, cursed_hit): its put (FUN_0056e970), as a pet's.
+        if (const auto curse = monster_curse(foe.cursed, now_ms); curse.skill >= 0 && struck.alive())
+            static_cast<void>(put_state(*game_data, struck, { curse.skill, curse.level, curse.until }, now_ms));   // a refused put is no curse
         const bool was_alive = struck.alive();
         bool dead = was_alive && take_blows(struck, foe, now_ms);
         for (const int divisor : foe.crushed)
