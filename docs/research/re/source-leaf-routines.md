@@ -131,3 +131,4 @@ Cleanup excludes the return address. Sizes and cleanup are in bytes.
 | `FUN_00554650` | `or_when_nibble_clear.py` | 21 | 0 | call `005a5560` | OR EDX into +96 only when mask 0xf0 is clear. |
 | `FUN_00555c90` | `row_address_e4.py` | 36 | 0 | call `0062e660` | Return base plus 228 times signed in-range index else zero. |
 | `FUN_00572520` | `copy_pair_via_0.py` | 15 | 0 | call `00569490` | Follow two links from ECX+0 and copy two dwords to EDX. |
+| `FUN_00572530` | `copy_pair_via_4.py` | 16 | 0 | call `00569490` | Follow two links from ECX+4 and copy two dwords to EDX. |
