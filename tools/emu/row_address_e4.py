@@ -14,10 +14,14 @@ def model(c):
     count = counts[(c.i // len(indices)) % len(counts)]
     index = indices[c.i % len(indices)]
     c.c = index
+    if index < 0:
+        return 0
     c.put(0x744304, c.p)
     c.put(c.p + 0xbfc, count)
+    if index >= count:
+        return 0
     c.put(c.p + 0xbf8, c.q)
-    return c.q + index * 228 if 0 <= index < count else 0
+    return c.q + index * 228
 
 
 if __name__ == "__main__":
