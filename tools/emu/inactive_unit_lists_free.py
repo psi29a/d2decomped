@@ -7,7 +7,7 @@ Run: cd tools/emu && .venv/bin/python inactive_unit_lists_free.py --exe /path/to
 # gaps-runs: FUN_00543080
 
 `FUN_00543080` (`FreeAllInactiveLists` per collision.md batch 20;
-0x543080..0x543137, 0xb7 bytes, fastcall the game in **ECX**, bare `RET`;
+0x543080..0x543137, 0xb8 bytes, fastcall the game in **ECX**, bare `RET`;
 its one call site is `FUN_0052c7f0`):
 
     EBX = ECX                                  ; the game
@@ -65,7 +65,8 @@ import random
 from pathlib import Path
 
 import emu
-from unicorn.x86_const import UC_X86_REG_ECX, UC_X86_REG_EDX, UC_X86_REG_EAX
+from unicorn.x86_const import (UC_X86_REG_EAX, UC_X86_REG_ECX, UC_X86_REG_EDX,
+                               UC_X86_REG_EIP, UC_X86_REG_ESP)
 
 FUNC = 0x543080
 WRAPPER = 0x40B480                # the free wrapper: ECX pool, EDX target, file, line, flags (ret 0xc)
@@ -267,7 +268,14 @@ class Rig:
         for ai in range(ACTS):
             m.w32(g + GAME_LIST + ai * 4, heads[ai])
         self.world = {"game": g, "acts": built}
-        answer = m.call(FUNC, ecx=g, limit=LIMIT) & MASK
+        answer = m.call(FUNC, ecx=g, limit=LIMIT)
+        eip = m.mu.reg_read(UC_X86_REG_EIP)
+        if eip != emu.RET_MAGIC:
+            raise RuntimeError(f"FUN_{FUNC:08x} did not return cleanly: eip=0x{eip:08x}")
+        esp = m.mu.reg_read(UC_X86_REG_ESP)
+        if esp != emu.STACK + emu.STACK_SIZE - 0x1000:
+            raise RuntimeError(f"FUN_{FUNC:08x} left ESP at 0x{esp:08x}")
+        answer &= MASK
         return {"eax": answer, "calls": list(self.calls)}
 
 
