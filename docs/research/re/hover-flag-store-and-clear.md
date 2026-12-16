@@ -38,12 +38,13 @@ Clearing a span would take the panel mode with it.
 
 ## The oracle
 
-`tools/emu/hover_flag_store_and_clear.py` seeds the fifteen dwords the body may
-write with random values, calls the function with a random flag and a random
-EAX, and compares them against a model computed from those seeds. Five dwords
-outside the two blocks are watched as guards — `0x721e38`, `0x721e54`,
-`0x7bcbec`, `0x7bcbf0` and `0x7bcbfc` — so a write that runs past an edge shows
-up even when the values inside the blocks are right. It also checks the
+`tools/emu/hover_flag_store_and_clear.py` seeds the eleven writable dwords (the
+flag, six highlights and four hover values) and the five guard dwords outside
+the two blocks — `0x721e38`, `0x721e54`, `0x7bcbec`, `0x7bcbf0` and `0x7bcbfc` —
+sixteen watched addresses, with random values, calls the function with a
+random flag and a random EAX, and compares them against a model computed from
+those seeds. The guards make a write that runs past an edge show up even when
+the values inside the blocks are right. It also checks the
 returned EAX, the preserved EBX/ESI/EDI/EBP/ECX, `ESP` after the plain `RET`
 and the stop at `RET_MAGIC`. Run it as `cd tools/emu && .venv/bin/python
 hover_flag_store_and_clear.py --exe <game.exe> --mutation-check`: `ok: 32 cases
