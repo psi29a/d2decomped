@@ -8,7 +8,7 @@ Run: cd tools/emu && .venv/bin/python list_control_new.py --exe /path/to/game.ex
 
 # gaps-runs: FUN_005075e0
 
-`FUN_005075e0` (510 bytes, 0x5075e0..0x5077f0, `RET 0x10`) builds the kind-7
+`FUN_005075e0` (521 bytes, 0x5075e0..0x5077e8, `RET 0x10`) builds the kind-7
 control that `D2WinList.cpp` serves. `FUN_004f93c0`, the record processor of
 char-create-table.md, reaches it from the kind-7 arm at 0x4f9504 with a
 0x30-byte descriptor:
@@ -583,7 +583,7 @@ def verify(rig, cfg, machine, claim=None):
     if want["fatal"]:
         raise CaseFailure("the model expects the abort arm and the run returned")
     if got["events"] != tuple(events):
-        at = next((i for i, (a, b) in enumerate(zip(got["events"], events)) if a != b),
+        at = next((i for i, (a, b) in enumerate(zip(got["events"], events, strict=False)) if a != b),
                   min(len(got["events"]), len(events)))
         raise CaseFailure(f"event {at} got "
                           f"{list(got['events'])[at] if at < len(got['events']) else None} "
