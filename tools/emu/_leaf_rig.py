@@ -36,10 +36,13 @@ class Case:
         self.a, self.c, self.d = (rng.getrandbits(32) for _ in range(3))
         self.args = ()
         self.inputs = []
+        self.prefill = []
         self.stores = []
 
-    def put(self, address, value, width=4):
-        self.inputs.append((address, width, value))
+    def put(self, address, value, width=4, *, readable=True):
+        """Seed memory. A stale field can exist without permitting a load."""
+        target = self.inputs if readable else self.prefill
+        target.append((address, width, value))
 
     def store(self, address, value, width=4):
         self.stores.append((address, width, value % (1 << (8 * width))))
@@ -126,12 +129,16 @@ def check(image, entry, length, cleanup, model, count, seed, mutations):
         cpu.reg_write(x.UC_X86_REG_EFLAGS, 2)
         for offset, value in enumerate((STOP, *case.args)):
             case.put(STACK + 4 * offset, value)
-        for address, width, value in case.inputs + case.stores:
+        for address, width, value in case.prefill + case.inputs + case.stores:
             for base in {address & ~4095, (address + width - 1) & ~4095} - mapped:
                 cpu.mem_map(base, 4096)
                 mapped.add(base)
         for base in mapped:
             cpu.mem_write(base, bytes([index % 256]) * 4096)
+        # Prefill is observable memory, but only a later store can make
+        # these bytes valid for a subsequent load in this case.
+        for address, width, value in case.prefill:
+            cpu.mem_write(address, (value & MASK).to_bytes(4, 'little')[:width])
         initialized.clear()
         for address, width, value in case.inputs:
             initialized.update(range(address, address + width))

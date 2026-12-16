@@ -8,8 +8,9 @@ The shared rig checks the image hash, executes original instructions with
 synthetic inputs and compares EAX, return address, stack cleanup, preserved
 EBX/ESI/EDI/EBP, stack saves and ordered non-stack stores. ECX and EDX
 must retain their inputs on paths that write no alias of the register.
-A read must
-use bytes initialized by that case or written by the routine. The rig requires
+A read must use bytes declared readable by that case or already written
+by the routine. The list models also seed stale fields without allowing a
+read of their previous values. The rig requires
 every instruction byte and both feasible outcomes of each conditional jump
 across the cases. At 0x4435e5 the taken edge is impossible because the
 sign-extended byte is at most 127. Small case counts can fail coverage.
