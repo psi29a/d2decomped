@@ -24,6 +24,7 @@ import struct
 from pathlib import Path
 
 import emu
+from unicorn.x86_const import UC_X86_REG_EIP, UC_X86_REG_ESP
 
 GAME_SHA256 = "631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf"
 FUNC = 0x5DD2D0               # the membership test itself
@@ -173,6 +174,12 @@ def run(machine, case):
     """One call; the observable is EAX."""
     record = build_case(machine, case)
     value = machine.call(FUNC, ecx=record, edx=case["value"], limit=LIMIT)
+    eip = machine.mu.reg_read(UC_X86_REG_EIP)
+    if eip != emu.RET_MAGIC:
+        raise SystemExit(f"FUN_{FUNC:08x} did not return cleanly: eip=0x{eip:08x}")
+    esp = machine.mu.reg_read(UC_X86_REG_ESP)
+    if esp != emu.STACK + emu.STACK_SIZE - 0x1000:
+        raise SystemExit(f"FUN_{FUNC:08x} left ESP at 0x{esp:08x}")
     return wrap32(value)
 
 
