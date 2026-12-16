@@ -129,3 +129,4 @@ Cleanup excludes the return address. Sizes and cleanup are in bytes.
 | `FUN_00546f90` | `indexed_link_10f0.py` | 11 | 0 | call `00552560` | Index dwords at linked base plus 72. |
 | `FUN_00552d60` | `type_one_write_80.py` | 20 | 0 | call `005b2a00` | Type one with nonnull link at +20, write at link plus 80. |
 | `FUN_00554650` | `or_when_nibble_clear.py` | 21 | 0 | call `005a5560` | OR EDX into +96 only when mask 0xf0 is clear. |
+| `FUN_00555c90` | `row_address_e4.py` | 36 | 0 | call `0062e660` | Return base plus 228 times signed in-range index else zero. |
