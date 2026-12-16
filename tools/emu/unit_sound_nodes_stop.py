@@ -49,6 +49,11 @@ class Rig:
         machine.hook(GATE, self.on_gate, 0)
         machine.hook(STOP, self.on_stop, 1)
 
+    def reset(self, case):
+        self.log = []
+        self.resolve_map = {node["data"]: node["resolved"] for node in case["nodes"]}
+        self.gate_map = {node["resolved"]: node["gate"] for node in case["nodes"]}
+
     def on_resolve(self, e):
         data = e.mu.reg_read(UC_X86_REG_ECX)
         resolved = self.resolve_map[data]
@@ -165,10 +170,19 @@ FIXED_CASES = [
 ]
 
 
+def rig_for(machine, case):
+    """One Rig per emulator: its three hooks are installed once."""
+    rig = getattr(machine, "_unit_sound_nodes_stop_rig", None)
+    if rig is None:
+        rig = machine._unit_sound_nodes_stop_rig = Rig(machine, case)
+    rig.reset(case)
+    return rig
+
+
 def check_case(machine, case):
     build_case(machine, case)
     want = predict(case)
-    rig = Rig(machine, case)
+    rig = rig_for(machine, case)
     machine.call(FUNC, ecx=case["unit"], limit=LIMIT)
     eip = machine.mu.reg_read(UC_X86_REG_EIP)
     if eip != emu.RET_MAGIC:
@@ -185,7 +199,7 @@ def mutated_check(machine, name, case):
     """One bent-expectation run against the real function; None when it matches."""
     build_case(machine, case)
     bent = mutated_predict(name, case)
-    rig = Rig(machine, case)
+    rig = rig_for(machine, case)
     machine.call(FUNC, ecx=case["unit"], limit=LIMIT)
     eip = machine.mu.reg_read(UC_X86_REG_EIP)
     if eip != emu.RET_MAGIC:
