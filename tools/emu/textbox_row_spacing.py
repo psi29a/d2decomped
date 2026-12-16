@@ -294,7 +294,7 @@ def main():
     if args.mutation_check:
         for claim in CLAIMS:
             caught = False
-            for name, overrides in FIXED:
+            for _name, overrides in FIXED:
                 cfg = build(machine, args.seed + 900000, **overrides)
                 try:
                     verify(machine, rig, cfg, claim=claim)
