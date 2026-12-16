@@ -35,7 +35,8 @@ import struct
 from pathlib import Path
 
 import emu
-from unicorn.x86_const import UC_X86_REG_ECX, UC_X86_REG_EDX
+from unicorn.x86_const import (UC_X86_REG_ECX, UC_X86_REG_EDX,
+                               UC_X86_REG_EIP, UC_X86_REG_ESP)
 
 GAME_SHA256 = "631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf"
 FUNC = 0x4e67d0               # socket_filler_line itself
@@ -249,6 +250,12 @@ def check_case(machine, case):
     rig = Rig(machine, case)
     ret = machine.call(FUNC, case["a1"], case["label"], case["a3"], case["str"],
                        ecx=case["item"], edx=case["data"], limit=LIMIT)
+    eip = machine.mu.reg_read(UC_X86_REG_EIP)
+    if eip != emu.RET_MAGIC:
+        raise SystemExit(f"FUN_{FUNC:08x} did not return cleanly: eip=0x{eip:08x}")
+    esp = machine.mu.reg_read(UC_X86_REG_ESP)
+    if esp != emu.STACK + emu.STACK_SIZE - 0x1000:
+        raise SystemExit(f"FUN_{FUNC:08x} left ESP at 0x{esp:08x}")
     got = observe(machine, case, rig, ret)
     want = predict(case)
     diff = first_diff(want, got)
@@ -262,6 +269,12 @@ def mutated_check(machine, name, case):
     rig = Rig(machine, case)
     ret = machine.call(FUNC, case["a1"], case["label"], case["a3"], case["str"],
                        ecx=case["item"], edx=case["data"], limit=LIMIT)
+    eip = machine.mu.reg_read(UC_X86_REG_EIP)
+    if eip != emu.RET_MAGIC:
+        raise SystemExit(f"FUN_{FUNC:08x} did not return cleanly: eip=0x{eip:08x}")
+    esp = machine.mu.reg_read(UC_X86_REG_ESP)
+    if esp != emu.STACK + emu.STACK_SIZE - 0x1000:
+        raise SystemExit(f"FUN_{FUNC:08x} left ESP at 0x{esp:08x}")
     got = observe(machine, case, rig, ret)
     want = predict(case, bend=name)
     diff = first_diff(want, got)
