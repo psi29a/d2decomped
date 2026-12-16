@@ -178,6 +178,8 @@ def main():
     parser.add_argument("--seed", type=int, default=20261214)
     parser.add_argument("--mutation-check", action="store_true")
     args = parser.parse_args()
+    if args.count < 1:
+        raise SystemExit("--count must be at least 1")
 
     exe = Path(args.exe)
     if not exe.exists():
@@ -198,7 +200,7 @@ def main():
             verify(machine, scene, case)
         except CaseFailure as err:
             raise SystemExit(f"case {number} {name} failed: {err}") from None
-    print(f"ok: {len(cases)} cases for FUN_00526700 wide_concat")
+    print(f"ok: {len(cases)} cases for FUN_00526700 wcs_cat")
 
     if args.mutation_check:
         for claim in CLAIMS:
