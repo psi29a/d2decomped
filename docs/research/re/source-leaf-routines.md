@@ -18,3 +18,4 @@ Cleanup excludes the return address. Sizes and cleanup are in bytes.
 | `FUN_00401210` | `field_04_nonzero.py` | 9 | 0 | call `00407a80` | Test the dword at ECX+4 for nonzero. |
 | `FUN_00402c10` | `compare_unsigned_at_0.py` | 28 | 0 | data `00402ee0` | Compare unsigned fields at offset 0 returning minus one, zero or one. |
 | `FUN_00427420` | `append_be_word.py` | 39 | 0 | call `00428c60` | Append the low word of ECX high byte first and advance the cursor twice. |
+| `FUN_0042e680` | `arg_read_offset_8.py` | 13 | 4 | data `0070458c` | Read dword at argument plus 8. |
