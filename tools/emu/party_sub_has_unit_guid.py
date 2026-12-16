@@ -225,7 +225,7 @@ def verify(machine, world, case, claim=None):
                           f"{want_answer:#x}")
     if case.sub and machine.read(case.sub, SUB_SIZE) != case.sub_image:
         raise CaseFailure(f"{describe(case)}: the sub block moved")
-    for node, image in zip(case.nodes, case.node_images):
+    for node, image in zip(case.nodes, case.node_images, strict=True):
         if machine.read(node, NODE_SIZE) != image:
             raise CaseFailure(f"{describe(case)}: a member node moved")
     if not want_halt:
@@ -250,6 +250,8 @@ def main():
     parser.add_argument("--seed", type=int, default=20261214)
     parser.add_argument("--mutation-check", action="store_true")
     args = parser.parse_args()
+    if args.count < 1:
+        raise SystemExit("--count must be at least 1")
 
     exe = Path(args.exe)
     if not exe.exists():
