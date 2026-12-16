@@ -111,3 +111,4 @@ Cleanup excludes the return address. Sizes and cleanup are in bytes.
 | `FUN_004fb0c0` | `address_stride_100.py` | 11 | 0 | call `00470ec0` | Add ECX times 256 to 0x7d6468. |
 | `FUN_004fda80` | `word_equals_ff.py` | 24 | 0 | call `004feae0` | Test word at ECX for exactly 255. |
 | `FUN_005093f0` | `scaled_entry_87eba0.py` | 11 | 0 | call `0050bf50` | Shift the indexed dword left eight places. |
+| `FUN_00509650` | `read_dword_87efe8.py` | 6 | 0 | call `0050b7b0` | Return the dword at 0x87efe8. |
