@@ -58,7 +58,7 @@ import random
 from pathlib import Path
 
 import emu
-from unicorn.x86_const import UC_X86_REG_ECX, UC_X86_REG_EDX
+from unicorn.x86_const import UC_X86_REG_ECX, UC_X86_REG_EDX, UC_X86_REG_EIP, UC_X86_REG_ESP
 
 FUNC = 0x5418C0
 LEVEL = 0x61A1B0                 # room_level_id: room -> level id (ret 4)
@@ -313,7 +313,14 @@ class Rig:
         m.w32(o2, SENT_OUT)
         self.world = {"game": g, "room": room, "heads": heads, "nodes": nodes}
         answer = m.call(FUNC, o1, o2, regs={"eax": room, "ebx": g},
-                        limit=LIMIT) & MASK
+                        limit=LIMIT)
+        eip = m.mu.reg_read(UC_X86_REG_EIP)
+        if eip != emu.RET_MAGIC:
+            raise RuntimeError(f"FUN_{FUNC:08x} did not return cleanly: eip=0x{eip:08x}")
+        esp = m.mu.reg_read(UC_X86_REG_ESP)
+        if esp != emu.STACK + emu.STACK_SIZE - 0x1000:
+            raise RuntimeError(f"FUN_{FUNC:08x} left ESP at 0x{esp:08x}")
+        answer &= MASK
         return {"eax": answer, "calls": list(self.calls),
                 "out": (m.r32(o1), m.r32(o2)),
                 "slot": m.r32(g + GAME_LIST + (act_r & 0xFF) * 4),
