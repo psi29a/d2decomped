@@ -348,6 +348,7 @@ address	name	evidence
 0042e690	arg_read_offset_12	Read dword at argument plus 12 (source-leaf-routines.md)
 0042e6a0	set_dword_7795bc	Store ECX at 0x7795bc (source-leaf-routines.md)
 0042e6b0	set_dword_779954	Store 1 at 0x779954 (source-leaf-routines.md)
+0042f6d0	read_dword_779974	Return the dword at 0x779974 (source-leaf-routines.md)
 0042f990	bnet_progress_display_set	Clears the record DAT_00779978, clamps the client DAT_0077abf0 slot +0x4c answer to 100, sets its percent of the control DAT_0077997c frame count with image_set_40_clamped and gives "%d%%" to FUN_004fcff0 when the record is set. Caller 0x43b868 (src-frontier.md)
 0042fa20	sevt_connect_aborted_set	No arguments, no frame, no lock: MOV dword ptr [0x0077932c],0; RET; zeroes the global that FUN_0042fa30 reads. One call site: 0x43bfb0 inside FUN_0043bf60 (sevt-cpp.md)
 0042fa30	sevt_connect_aborted_get	No arguments, no frame, no lock: MOV EAX,[0x0077932c]; RET; returns the dword at 0x77932c. Two call sites: 0x43b85f (the ret 4 routine at 0x43b850, which tests the result with TEST EAX,EAX; JNE) and 0x43c053 (inside FUN_0043bf60) (sevt-cpp.md)
