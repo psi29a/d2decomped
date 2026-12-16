@@ -120,3 +120,4 @@ Cleanup excludes the return address. Sizes and cleanup are in bytes.
 | `FUN_00513bb0` | `read_dword_72f830.py` | 6 | 0 | call `00516140` | Return the dword at 0x72f830. |
 | `FUN_00515060` | `read_dword_8817fc.py` | 6 | 0 | call `004fa160` | Return the dword at 0x8817fc. |
 | `FUN_00523aa0` | `read_dword_882750.py` | 6 | 0 | call `0051e0b0` | Return the dword at 0x882750. |
+| `FUN_00527ae0` | `compare_unsigned_at_2.py` | 21 | 0 | data `00527b00` | Compare unsigned fields at offset 2 by subtraction. |

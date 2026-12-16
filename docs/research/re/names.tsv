@@ -1884,6 +1884,7 @@ address	name	evidence
 00526f20	narrow_to_wide	ECX dst u16*, EDX src bytes, stack count (ret 4): each byte zero-extended, stops at the NUL or count; then dst[i] = 0, or dst[count-1] = 0 when src[count] is not 0 (cursor-units.md)
 00527720	tbl_buffers_free	Frees 0x882b28, 0x882b24, 0x882b2c (delete[]). Only caller FUN_00524e40 (unnamed-frontier.md)
 00527790	load_font_map	Loads KAMAP ranges and entries from default.map; only the low bytes of entry pairs are stored (language.md; unicode_kamap.py).
+00527ae0	compare_unsigned_at_2	Compare unsigned fields at offset 2 by subtraction (source-leaf-routines.md)
 00529f50	sha1_init_b	The SHA-1 initial state and a zero count (the copy beside the SRP code). 7 callers (unnamed-frontier.md)
 0052a040	sha1_final_b	(From its calls:) the SHA-1 padding and digest through FUN_00529f80. 7 callers (unnamed-frontier.md)
 0052a7e0	net_close_sequence	Closes the client net link: the debug free under the lock at 0x882ce8, DAT_00882d00 = 1, WaitForSingleObject 6 s, the two queue frees, DeleteCriticalSection, then closesocket on DAT_00730ae0 and the WSAGetLastError tail call (net-join.md). Callers FUN_00434790 (0x4348a8, 0x434904) and the call at 0x44bda5
