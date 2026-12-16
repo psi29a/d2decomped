@@ -464,6 +464,7 @@ address	name	evidence
 0044d100	beta_screens_step	Game.cpp; installed by FUN_0044f360 (leaving the game) (frontier-ring.md)
 0044d510	set_dword_7a062c	Store 1 at 0x7a062c (source-leaf-routines.md)
 0044d530	set_dword_7a0628	Store ECX at 0x7a0628 (source-leaf-routines.md)
+0044d540	read_dword_7a05f4	Return the dword at 0x7a05f4 (source-leaf-routines.md)
 0044da40	mouse_buttons_reset	0x70f234 = 0x70f2bc = 0x10 (both buttons up), 0x7a0650 / 0x7a0654 / 0x7a066c / 0x7a0670 = 0, then jumps to FUN_00466fe0 (collision.md "The mouse-button state words")
 0044dae0	client_fps	Returns DAT_007a04a8, the frames drawn over the last 3 s / 3. Only caller FUN_00475780 picks the light quality from it (≤ 9, ≤ 12, ≤ 15) (game-frontier.md)
 0044db30	game_type	returns DAT_007a0610, the game type copied from config +0x19 at 0x44d630: 0x468960 (Party key) wants nonzero, 0x486d10 passes 0 and 1 (net-join.md "Game types")
