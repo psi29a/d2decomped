@@ -12,7 +12,8 @@ def model(c):
     arg = c.r if c.i % 3 else 0
     c.args = (arg,)
     c.put(c.p + 24, c.q)
-    c.put(c.r + 12, c.v)
+    if arg:
+        c.put(arg + 12, c.v)
     c.store(c.q + 73, 1, 1)
     c.store(c.q + 40, c.v if arg else -1)
     return c.q
