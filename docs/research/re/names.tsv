@@ -1388,6 +1388,7 @@ address	name	evidence
 004eda80	skill_attack_rating	(player, hand): the hand's skill -> SkillDesc descatt (+0x14) handler in table 0x72d7f8, returns its first rating; 0 if none
 004efc20	row_23c_field_332	Check signed index and read offset 332 at stride 572 or return zero (source-leaf-routines.md)
 004efc50	missile_row_150	Fastcall index: the Missiles.txt row's +0x150 (0x23c bytes a row), the unchecked row for an index out of range. Callers d2d_rules_find_potion, d2d_skills_calc_operand and one more (unnamed-frontier.md)
+004f4110	row_23c_field_348	Check signed index and read offset 348 at stride 572 or return zero (source-leaf-routines.md)
 004f5050	renderer_shutdown	slot +0x08, then the Error 21..25 box when start-up had failed (video-drivers.md)
 004f5140	renderer_mode	returns DAT_007c8cb0, the driver mode 1/3/4/6 (video-drivers.md) Oracle renderer_mode.py; measured 2026-12-11.
 004f5160	renderer_resolution	returns DAT_007c8cb8, the resolution index for FUN_004f5570 (video-drivers.md)

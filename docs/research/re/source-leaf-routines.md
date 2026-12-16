@@ -104,3 +104,4 @@ Cleanup excludes the return address. Sizes and cleanup are in bytes.
 | `FUN_004df870` | `read_dword_7c8c78.py` | 6 | 0 | call `00482c20` | Return the dword at 0x7c8c78. |
 | `FUN_004e6c50` | `bound_index_a80.py` | 24 | 0 | call `0054e600` | Return index if nonnegative and below count at +0xa80 else minus one. |
 | `FUN_004efc20` | `row_23c_field_332.py` | 43 | 0 | call `004f2b20` | Check signed index and read offset 332 at stride 572 or return zero. |
+| `FUN_004f4110` | `row_23c_field_348.py` | 43 | 0 | call `004f4a30` | Check signed index and read offset 348 at stride 572 or return zero. |
