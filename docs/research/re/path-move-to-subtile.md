@@ -21,10 +21,11 @@ row from the caller side; the oracle below pins the packing and the count write.
 | 0x650c01 | `CALL FUN_00650910`                      | EAX arg1, the two dwords on the stack                     |
 | 0x650c08 | `TEST EAX,EAX` / `JNZ`                   | a zero answer returns there with the record untouched      |
 | 0x650c0f | `MOV dword [ESI+0x28],0`                 | the path point count of the record goes to 0              |
-| 0x650c16 | `MOV EAX,1`                              | the answer is the constant 1, the callee's own value      |
+| 0x650c16 | `MOV EAX,1`                              | the answer is the constant 1, not the callee's stack value |
 
-No instruction reads `[EBP+0xc]`, so the unit argument of arg2 stays unused here;
-the callers pass their unit or missile for the callee's benefit. The callee
+No instruction reads `[EBP+0xc]`, and arg2 is not passed on: the wrapper
+neither reads nor forwards the unit argument to `FUN_00650910`, which receives
+only the record, the room and the packed coordinates. The callee
 `FUN_00650910` reads the pair back the same way — its `[EBP+0xc]` low word is x,
 its `[EBP+0xe]` high word is y, its `[EBP+8]` the room — and works on the
 record's own fields (+0x1c room, +2/+6 subtile, +0x30 owner, +0x34 flags,
@@ -42,7 +43,8 @@ blocks byte for byte, `ESP` after the `RET 0x14`, the restored EBX/ESI/EDI/EBP
 and the stop at `RET_MAGIC`. Run it as
 `cd tools/emu && .venv/bin/python path_move_to_subtile.py --exe <game.exe> --mutation-check`:
 `ok: 32 cases for FUN_00650be0 path_move_to_subtile` with 12 `caught` lines and
-`mutants ok`, and the same 12 at `--count 1` (`ok: 7 cases`). The mutants
+`mutants ok`, and the same 12 at `--count 1` (`ok: 7 cases`); `| grep -c
+'^caught'` prints the 12, and the runs are of 2026-12-16. The mutants
 `gate_inverted`, `gate_never` and `gate_always` bend the answer test,
 `points_not_cleared` and `points_offset_wrong` the count write,
 `returns_the_move_answer` the constant, `packed_halves_swapped`,
