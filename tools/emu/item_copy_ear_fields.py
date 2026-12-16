@@ -35,7 +35,7 @@ import struct
 from pathlib import Path
 
 import emu
-from unicorn.x86_const import UC_X86_REG_ESP
+from unicorn.x86_const import UC_X86_REG_EIP, UC_X86_REG_ESP
 
 GAME_SHA256 = "631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf"
 FUNC = 0x567070               # item_copy_ear_fields itself
@@ -202,6 +202,12 @@ def check_case(machine, case):
     want_log, want_block = predict(case)
     rig = Rig(machine, case["answer"])
     machine.call(FUNC, case["arg"], regs={"esi": case["dest"], "edi": case["src"]}, limit=LIMIT)
+    eip = machine.mu.reg_read(UC_X86_REG_EIP)
+    if eip != emu.RET_MAGIC:
+        raise SystemExit(f"FUN_{FUNC:08x} did not return cleanly: eip=0x{eip:08x}")
+    esp = machine.mu.reg_read(UC_X86_REG_ESP)
+    if esp != emu.STACK + emu.STACK_SIZE - 0x1000:
+        raise SystemExit(f"FUN_{FUNC:08x} left ESP at 0x{esp:08x}")
     got_log = list(rig.log)
     if got_log != want_log:
         raise SystemExit(f"case {case}: class-type log {got_log}, the model says {want_log}")
@@ -219,6 +225,12 @@ def mutated_check(machine, name, case):
     bent_log, bent_block = mutated_predict(name, case)
     rig = Rig(machine, case["answer"])
     machine.call(FUNC, case["arg"], regs={"esi": case["dest"], "edi": case["src"]}, limit=LIMIT)
+    eip = machine.mu.reg_read(UC_X86_REG_EIP)
+    if eip != emu.RET_MAGIC:
+        raise SystemExit(f"FUN_{FUNC:08x} did not return cleanly: eip=0x{eip:08x}")
+    esp = machine.mu.reg_read(UC_X86_REG_ESP)
+    if esp != emu.STACK + emu.STACK_SIZE - 0x1000:
+        raise SystemExit(f"FUN_{FUNC:08x} left ESP at 0x{esp:08x}")
     got_log = list(rig.log)
     if got_log != bent_log:
         return f"the real run logged {got_log}, the bent model says {bent_log}"
