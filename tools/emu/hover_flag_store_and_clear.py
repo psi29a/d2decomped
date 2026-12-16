@@ -206,6 +206,8 @@ def main():
     parser.add_argument("--seed", type=int, default=20261214)
     parser.add_argument("--mutation-check", action="store_true")
     args = parser.parse_args()
+    if args.count < 1:
+        raise SystemExit("--count must be at least 1")
 
     exe = Path(args.exe)
     if not exe.exists():
