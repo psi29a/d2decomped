@@ -24,7 +24,8 @@ import hashlib
 import random
 from pathlib import Path
 
-from unicorn.x86_const import UC_X86_REG_EAX, UC_X86_REG_EIP, UC_X86_REG_ESI
+from unicorn.x86_const import (UC_X86_REG_EAX, UC_X86_REG_EIP, UC_X86_REG_ESP,
+                               UC_X86_REG_ESI)
 
 import emu
 
@@ -155,6 +156,9 @@ def verify(machine, scene, case, claim=None):
     want = model(case, claim)
     if machine.mu.reg_read(UC_X86_REG_EIP) != emu.RET_MAGIC:
         raise CaseFailure(f"{describe(case)}: the call did not return")
+    esp = machine.mu.reg_read(UC_X86_REG_ESP)
+    if esp != emu.STACK + emu.STACK_SIZE - 0x1000:
+        raise CaseFailure(f"{describe(case)}: the call left ESP at {esp:#x}")
     want_bytes = block(want)
     if dst_after != want_bytes:
         raise CaseFailure(f"{describe(case)}: the destination is {dst_after[:16].hex(' ')}, "
