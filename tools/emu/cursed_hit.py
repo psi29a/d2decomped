@@ -1,17 +1,18 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Whom a Cursed boss's hit hook (MonUMod 7's event 3, FUN_005a2530) curses in stock game.exe 1.14d: Amplify Damage
-round the unit struck, by whole subtiles.
+round the boss's target (FUN_0056d2c0), whatever unit was struck, by whole subtiles.
 
     export D2_MPQ_DIR=/path/to/data                                  # its bin/game.exe
-    uv run python cursed_hit.py gen 20000 1 > cases.txt              # `low high mlvl radius struck n (type x y alive) x n`
+    uv run python cursed_hit.py gen 20000 1 > cases.txt              # `low high mlvl radius struck target n (type x y alive) x n`
     uv run python cursed_hit.py game < cases.txt > game.txt          # each case and `| low lvl i j ..`
     ../../build/tests/test_cursed_hit --cursed-hit < cases.txt > d2d.txt
     uv run python cursed_hit.py compare game.txt d2d.txt             # `N cases, M differ`; exit 1 on a difference
     uv run python cursed_hit.py inc 150 1 > ../../tests/cursed_hit_cases.inc   # game.exe's answers, frozen for CI
 
 A case: the boss's unit seed (+0x20 low, +0x24 high), its level (stat 12), what Amplify Damage's aurarangecalc gives
-(row 0x42's +0x64, FUN_00646ca0; FUN_005a2530 holds it to 1..40 at 0x5a25b2..0x5a25bc), the index of the unit struck
-and n units, each a player (type 0) or a monster on the player's side (type 1: the merc, a pet) at x, y in 16.16
+(row 0x42's +0x64, FUN_00646ca0; FUN_005a2530 holds it to 1..40 at 0x5a25b2..0x5a25bc), the index of the unit struck,
+the index of the boss's target (its path +0x58, FUN_00553540: the struck unit for a melee hit, any unit, dead too, for
+a missile's: FUN_005ad730 hands FUN_0057c6c0 the missile's owner, 0x5ad8c6, whose hook runs at 0x57c83f) and n units, each a player (type 0) or a monster on the player's side (type 1: the merc, a pet) at x, y in 16.16
 subtiles (path +0 / +4: the fraction in the low word, the subtile in the high), alive (mode 1) or dead (a player's
 mode 0x11, a monster's 0xc). The unit struck is alive. Each line: the case, then the boss's seed low after the hook,
 the level of the curse put (`-` none) and the units it was put on, by index, ascending.
@@ -22,13 +23,14 @@ subtiles), the unit finder FUN_0065a950 / FUN_0065ac70 / FUN_0065aa00 with its o
 rect, FUN_00619730), its unit test FUN_0065aa40 (dx^2 + dy^2 <= r^2 on whole subtiles, 0x65aadd; a player needs
 mask 1 and a mode not 0 / 0x11, a monster mask 2 and a mode not 0 / 0xc), then FUN_005a23d0 on each unit found, which
 builds Amplify Damage's record and asks FUN_0056e970 to put it.
-Hooked (inputs): FUN_00553540 (the boss's target: the unit struck, as for a melee hit), FUN_00625480 (stat 12: the
+Hooked (inputs): FUN_00553540 (the boss's target: the case's target unit), FUN_00625480 (stat 12: the
 case's level), FUN_00646ca0 (the radius at +0x64; 0 for the record's length and value), FUN_00620bb0 and FUN_00463740
 (one room of 500 x 500 subtiles holds every unit), FUN_00619790 (that room alone), FUN_00554200 (every unit an enemy
 of the boss), FUN_0056e970 (the put: records the record's +4 unit and +0xc level; returns 0, so no stats are set),
 FUN_0040b430 / FUN_0040b480 / FUN_0040b4b0 (the finder list's memory). The Skills table is a fake one behind
 game.exe's pointer at 0x744304.
-d2d's side: ai.cpp cursed_hit on a unique Cursed boss with Skills row 66's aurarange a constant, one Foe a unit.
+d2d's side: ai.cpp cursed_hit on a unique Cursed boss with Skills row 66's aurarange a constant, one Foe a unit, the
+target its Monster::chase.
 """
 import random
 import sys
@@ -45,17 +47,19 @@ DEAD_MODES = {PLAYER: (0x11, 0), MONSTER: (0xC, 0)}
 
 
 def cases(count, seed):
-    """Case lines: the struck unit away from the level's edge, the rest about it, many within a subtile of the radius."""
+    """Case lines: the target away from the level's edge, the rest about it, many within a subtile of the radius; the
+    unit struck the target (a melee hit) or another live one (a missile's)."""
     rng = random.Random(seed)
     for _ in range(count):
         radius = rng.choice((rng.randint(-3, 45), rng.randint(1, 12), rng.randint(1, 40)))
         n = rng.randint(1, MAX_UNITS)
-        struck = rng.randrange(n)
+        target = rng.randrange(n)
+        struck = target if rng.random() < 0.4 else rng.randrange(n)
         sx, sy = rng.randint(150, 350), rng.randint(150, 350)
         reach = min(max(radius, 1), 40)
         units = []
         for k in range(n):
-            if k == struck:
+            if k == target:
                 x, y = sx, sy
             elif rng.random() < 0.6:                           # about the radius's edge
                 dx = rng.randint(-reach - 1, reach + 1)
@@ -65,10 +69,10 @@ def cases(count, seed):
             else:
                 x, y = sx + rng.randint(-45, 45), sy + rng.randint(-45, 45)
             raw_x, raw_y = (x << 16) | rng.randrange(0x10000), (y << 16) | rng.randrange(0x10000)
-            alive = 1 if k == struck else int(rng.random() < 0.85)
+            alive = 1 if k == struck else int(rng.random() < 0.85)     # a dead target too: FUN_00553490 drops only one not found, or an item
             units.append((rng.choice((PLAYER, MONSTER)), raw_x, raw_y, alive))
         low, high = rng.getrandbits(32), rng.choice((666, rng.getrandbits(32)))
-        yield " ".join(map(str, (low, high, rng.randint(0, 110), radius, struck, n, *(v for unit in units for v in unit))))
+        yield " ".join(map(str, (low, high, rng.randint(0, 110), radius, struck, target, n, *(v for unit in units for v in unit))))
 
 
 def gen(count, seed):
@@ -114,9 +118,9 @@ class Rig:
         return self.e.mu.reg_read(getattr(emu, "UC_X86_REG_" + name))
 
     def target(self, e):
-        """FUN_00553540(game, boss): its target, the unit struck."""
+        """FUN_00553540(game, boss): its target, the case's."""
         assert e.arg(0) == self.game and e.arg(1) == self.boss
-        return self.units[self.case["struck"]][0]
+        return self.units[self.case["target"]][0]
 
     def stat(self, e):
         """FUN_00625480(boss, 12, 0): its level."""
@@ -134,8 +138,8 @@ class Rig:
         return self.room
 
     def room_at(self, e):
-        """FUN_00463740(ECX room, EDX x, y): the room at the centre, which must be the struck unit's subtile."""
-        sx, sy = self.case["units"][self.case["struck"]][1:3]
+        """FUN_00463740(ECX room, EDX x, y): the room at the centre, which must be the target's subtile."""
+        sx, sy = self.case["units"][self.case["target"]][1:3]
         assert self.reg("ECX") == self.room and self.reg("EDX") == sx >> 16 and e.arg(0) == sy >> 16
         return self.room
 
@@ -205,15 +209,15 @@ def parse(line):
         v = [int(x) for x in line.split()]
     except ValueError:
         return None
-    if len(v) < 6 or not 1 <= v[5] <= MAX_UNITS or len(v) != 6 + 4 * v[5] or not 0 <= v[4] < v[5]:
+    if len(v) < 7 or not 1 <= v[6] <= MAX_UNITS or len(v) != 7 + 4 * v[6] or not 0 <= v[4] < v[6] or not 0 <= v[5] < v[6]:
         return None
     if not (0 <= v[0] < 1 << 32 and 0 <= v[1] < 1 << 32 and 0 <= v[2] <= 1000 and -1000 <= v[3] <= 1000):
         return None
-    units = [tuple(v[6 + 4 * k:10 + 4 * k]) for k in range(v[5])]
+    units = [tuple(v[7 + 4 * k:11 + 4 * k]) for k in range(v[6])]
     if any(kind not in (PLAYER, MONSTER) or alive not in (0, 1) or not all(0 <= c < SPAN << 16 for c in (x, y))
            for kind, x, y, alive in units) or not units[v[4]][3]:
         return None
-    return {"low": v[0], "high": v[1], "mlvl": v[2], "radius": v[3], "struck": v[4], "units": units}
+    return {"low": v[0], "high": v[1], "mlvl": v[2], "radius": v[3], "struck": v[4], "target": v[5], "units": units}
 
 
 def game():
@@ -232,14 +236,14 @@ def game():
 def inc(count, seed):
     """tests/cursed_hit_cases.inc: each case with game.exe's answer, as the test's initializers."""
     print("// Stock game.exe 1.14d, FUN_005a2530 -> FUN_0056dbc0 -> FUN_0065aa40; generated by tools/emu/cursed_hit.py inc.\n"
-          "// low, high, mlvl, radius, struck, { {x, y, alive} ... } (16.16 subtiles), the seed's low after, the level put (-1 none),"
+          "// low, high, mlvl, radius, struck, target, { {x, y, alive} ... } (16.16 subtiles), the seed's low after, the level put (-1 none),"
           " the indices put on as a bit mask")
     rig = Rig()
     for line in cases(count, seed):
         case = parse(line)
         low, level, put = rig.run(case)
         units = ", ".join(f"{{ {x}u, {y}u, {'true' if alive else 'false'} }}" for _, x, y, alive in case["units"])
-        print(f"    {{ {case['low']}u, {case['high']}u, {case['mlvl']}, {case['radius']}, {case['struck']}, {{ {units} }},"
+        print(f"    {{ {case['low']}u, {case['high']}u, {case['mlvl']}, {case['radius']}, {case['struck']}, {case['target']}, {{ {units} }},"
               f" {low}u, {-1 if level is None else level}, {sum(1 << k for k in put)} }},")
 
 
