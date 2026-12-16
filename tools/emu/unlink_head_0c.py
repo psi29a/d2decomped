@@ -9,10 +9,17 @@ from _leaf_rig import P, Q, R, main
 def model(c):
     """Remove first node, repairing the back link or clearing the tail."""
     c.d = P
-    head = Q if c.i % 3 else 0
-    next_node = R if c.i % 3 == 2 else 0
+    size = c.i % 4
+    head = Q if size else 0
+    next_node = R if size >= 2 else 0
+    tail = (0, Q, R, R + 64)[size]
     c.put(P + 12, head)
-    c.put(P + 16, next_node or head)
+    c.put(P + 16, tail)
+    if next_node:
+        c.put(R + 16, Q)
+        c.put(R + 12, tail if size == 3 else 0)
+    if size == 3:
+        c.put(tail + 16, R)
     if head:
         c.put(Q + 12, next_node)
         c.store(P + 12, next_node)
