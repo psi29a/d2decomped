@@ -1187,6 +1187,7 @@ address	name	evidence
 004b8a10	trade_state_open	1 when DAT_007c0e7c is 1 or 2 (frontier-ring.md)
 004b9060	text_buffer_7c0e84	Returns &DAT_007c0e84. Only caller FUN_0048edf0 (ui-module-frontier.md)
 004b90f0	read_dword_7c0e78	Return the dword at 0x7c0e78 (source-leaf-routines.md)
+004b9100	read_dword_7c0e68	Return the dword at 0x7c0e68 (source-leaf-routines.md)
 004b9180	trade_close_wait	1 while DAT_007c0e7c == 7 (C->S 0x4f 2 sent, no reply); 30 s after DAT_007c0e70 it closes the panel and runs the leave sequence (net-packets.md "The trade close wait", bugs.md #109)
 004b93a0	float_clamp	(value, low, high) floats: max(value, low), then min(that, high), returned on the FPU. Caller FUN_004b98f0 (unit-sounds.md), which clamps two coordinates to ±2000.0 ... (frontier-ring.md)
 004b93f0	sound_slot_alloc	The first free 0x59-byte slot of 0x7c0ed0..0x7c5458: zeroed, in use, FUN_00516950, a new serial (DAT_007c5460 + 1) at +8. Only caller the sound start FUN_004b9a00 (ui-module-frontier.md)
