@@ -9,6 +9,7 @@ from _leaf_rig import main
 def model(c):
     """Clear EAX and discard one argument."""
     c.args = (c.v,)
+    c.arg_widths = (0,)
     return 0
 
 
