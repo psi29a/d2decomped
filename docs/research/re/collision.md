@@ -2584,7 +2584,9 @@ unnamed `in_EAX`):
 - **`FUN_004cab30`** (0x27 bytes, `004cab30`..`004cab57`, plain `RET`, no
   stack args): a null unit (EAX) is fatal (`FUN_00408090(0xcbb)` message,
   `FUN_00408a60`, `FUN_00681e09(-1)`, no return); otherwise returns the
-  dword at unit `+0x7c` — `structs.tsv`'s `sound_time` row.
+  dword at unit `+0x7c` — `structs.tsv`'s `sound_time` row. Measured
+  2026-12-16 and verified by `tools/emu/sound_time_get.py`
+  (sound_time_get.md).
 - **`FUN_004cab60`** (0x30 bytes, `004cab60`..`004cab90`, `RET 0x4`): same
   null-unit fatal check (message id `0xcc6`); otherwise writes its one
   stack argument to unit `+0x7c` (`sound_time`'s setter).
