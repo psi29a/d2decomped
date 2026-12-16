@@ -14,6 +14,9 @@ def model(c):
     next_node = c.r if size >= 2 else 0
     tail = (0, c.q, c.r, c.r + 64)[size]
     c.put(c.p + 12, head)
+    # An empty head wins even if the tail has not been cleared.
+    if not head and c.i % 8 == 4:
+        tail = c.r
     c.put(c.p + 16, tail)
     if next_node:
         c.put(c.r + 16, c.q)
