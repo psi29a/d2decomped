@@ -26,3 +26,4 @@ Cleanup excludes the return address. Sizes and cleanup are in bytes.
 | `FUN_00436ea0` | `read_dword_7799d8.py` | 6 | 0 | call `0043c180` | Return the dword at 0x7799d8. |
 | `FUN_0043c6a0` | `mark_77ac34_if_set.py` | 12 | 0 | call `00435e10` | Set bit 1 at 0x77ac34 only for nonzero ECX. |
 | `FUN_0043db10` | `read_dword_77bbf8.py` | 6 | 0 | call `00448050` | Return the dword at 0x77bbf8. |
+| `FUN_004435d0` | `third_arg_ascii_range.py` | 38 | 12 | data `00445ff0` | Accept first byte of argument three from 32 through 127 inclusive. |
