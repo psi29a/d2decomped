@@ -2957,7 +2957,7 @@ Cited from the decompile (no oracle run); re-check with
   the player's own aura's) and re-arms (FUN_0056ce70, called from here
   alone, with a = the item id); otherwise, or when dead, it drops the event
   (FUN_00540e60(9, id)) and the aura stays off until the stat changes again.
-  The 1.14d items with it: Azurewrath (Sanctuary) and 17 spawnable
+  The 1.14d items with it: Azurewrath (Sanctuary) and the spawnable
   runewords (Bramble, Doom, Dragon, Dream, Edge, Exile, Faith, Beast,
   Hand of Justice, Harmony, Ice, Infinity, Insight, Last Wish, Lawbringer,
   Phoenix, Pride); Plague's Cleansing is on a row not enabled. d2d:
@@ -2965,8 +2965,11 @@ Cited from the decompile (no oracle run); re-check with
   (Hero::gear_auras, the player's and the merc's, armed on a new skill or
   level, cast at once with `immediate`), `Fight::gear_aura_pulse`
   (dropped while its holder is dead, armed again when it lives), and
-  `Fight::auras_of` (their effects as the holder's own aura's;
-  `gear_aura_states` their look); test_gear_auras. Not ported: game.exe
+  `Fight::auras_of` (their effects as the holder's own aura's, from the
+  first cast: at once with `immediate`, else the first pulse;
+  `gear_aura_states` their look); a kill by the merc's pulse is the
+  merc's (`merc_blow`), and the merc's enemy aura puts its passivestats
+  on the merc (`merc_aura_passives`); test_gear_auras. Not ported: game.exe
   keys each event by its item, so two items with one aura pulse twice (at
   the summed level), and a merc's Redemption (Phoenix) has no corpse walk.
 - **An enemy aura's mana** (FUN_005cf3a0, do 66; FUN_005d0e90, do 82, the
