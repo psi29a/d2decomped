@@ -867,6 +867,7 @@ address	name	evidence
 0047a640	roster_local_loot_to	ECX record: FUN_004dc440(local, record, 1) nonzero
 0047a670	roster_class_check	ECX record: 0 for class 0, 1 or 6, else 1; null 1 (+0x1c)
 0047a690	roster_set_life	ECX id, DL zero-extended and stored as a dword at record +0x14 (clears +0x15..+0x17; the party life bar); verified roster_small.py
+0047a990	read_dword_712efc	Return the dword at 0x712efc (source-leaf-routines.md)
 0047aa30	game_flags_bit8	Bit 8 of the S->C 0x01 flags DAT_00712efc. Callers the join request d2d_c2s_join_request and one more (unnamed-frontier.md)
 0047aca0	ime_message_status	Reads the IME mode at DAT_007bb5dc, writes the byte 1 at DAT_007bb5e0 and the zero words at DAT_007bc850 and DAT_007bb5f8, sets DAT_007bb5f0 to 4 (mode 9) or 5 (mode 8), then record +0x18 = 1 and +0x1c = 0 and FUN_00420290 (ret 4). One stack word (ret 4); no callers.
 0047b3b0	chat_prefix_compare	EAX prefix, stack line (ret 4): -1 when shorter, else toupper on sign-extended bytes, 0 / 1 / -1; verified chat_helpers.py (chat-commands.md)
