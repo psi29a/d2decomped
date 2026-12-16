@@ -237,7 +237,6 @@ class Rig:
                 n = m.alloc(NODE_SIZE, zero=False)
                 m.mu.mem_write(n, bytes([FILL]) * NODE_SIZE)
                 units = []
-                uprev = 0
                 for _ in range(unit_count):
                     u = m.alloc(UNIT_SIZE, zero=False)
                     m.mu.mem_write(u, bytes([FILL]) * UNIT_SIZE)
@@ -247,7 +246,6 @@ class Rig:
                 if units:
                     m.w32(units[-1], 0)
                 records = []
-                rprev = 0
                 for _ in range(rec_count):
                     r = m.alloc(REC_SIZE, zero=False)
                     m.mu.mem_write(r, bytes([FILL]) * REC_SIZE)
