@@ -71,11 +71,12 @@ reached from the `JL`.
 ```
 
 An empty table is the same guard with a different line, and otherwise the
-listed instructions copy slot 1 into slot 0, slot 2 into slot 1 and slot 3 into
-slot 2, then drop the count by 1.  Slot 4 is not copied to slot 3, which keeps
-the value moved there from slot 2: with A..E in the five slots the four counted
-slots become B, C, D, D.  The pop is therefore queue-like (FIFO) rather than a
-stack pop: after pushing A then B, it returns A.
+listed instructions load slots 1, 2 and 3, drop the count by 1 at `0x44b4b9`
+(before the shifted slots are written), then copy slot 1 into slot 0, slot 2
+into slot 1 and slot 3 into slot 2.  Slot 3 is never written, so it keeps its
+own original value: with A..E in the five slots the four counted slots become
+B, C, D, D.  The pop is therefore queue-like (FIFO) rather than a stack pop:
+after pushing A then B, it returns A.
 
 Callers of `FUN_0044b440` (XrefsTo, 2026-12-14): `FUN_0044f360` at `0x44f753`
 and `FUN_0044d080` at `0x44d08d`.  [net-join.md](net-join.md):385 records the
