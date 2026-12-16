@@ -8,7 +8,8 @@ from _leaf_rig import main
 
 def model(c):
     """Read indexed word up to index 65 unsigned else minus one."""
-    c.c = c.i % 69 - 1
+    indices = (-1, 0x10000, 0x10041, 0x80000001)
+    c.c = indices[c.i] if c.i < len(indices) else c.i % 69 - 1
     if not 0 <= c.c <= 65:
         return -1
     c.put(0x744304, c.p)
