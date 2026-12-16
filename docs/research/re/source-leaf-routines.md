@@ -141,3 +141,4 @@ Cleanup excludes the return address. Sizes and cleanup are in bytes.
 | `FUN_005b0d60` | `read_ecx_dword.py` | 3 | 0 | call `005421a0` | Read the dword at ECX. |
 | `FUN_005c3400` | `is_23_or_56.py` | 20 | 0 | call `005c37c0` | Accept ECX equal to 23 or 56. |
 | `FUN_00600c00` | `set_range_741f08.py` | 23 | 4 | call `004547b0` | Store argument only in range one through five. |
+| `FUN_00600d30` | `is_pair_8_16.py` | 37 | 8 | call `006000b0` | Accept only arguments eight and sixteen. |
