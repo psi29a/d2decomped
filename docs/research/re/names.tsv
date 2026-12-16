@@ -2555,6 +2555,7 @@ address	name	evidence
 005c2fb0	item_low_quality_if_v0	An item whose data +0x30 is 0: FUN_005c2af0, then FUN_005c2d40. Only caller FUN_00557450 (unnamed-frontier.md)
 005c2ff0	paladin_blast_eighth	Fastcall (_, unit): a player of class 3 takes a hit (flags 0x1000, 4) of max life / 8 (d2d_objects_take_blast, FUN_0057cee0). Callers FUN_005c56c0 and one more (unnamed-frontier.md)
 005c31f0	unit_can_be_raised	A unit not a pet, with FUN_0056e2f0, no FUN_005541b0, in a room without FUN_0061ab00, and FUN_00554200. Callers FUN_005c3bcc and one more (unnamed-frontier.md)
+005c3400	is_23_or_56	Accept ECX equal to 23 or 56 (source-leaf-routines.md)
 005c3de0	confuse_unit	per-unit Confuse: FUN_005c3d50 test, d2d_states_put_state, descriptor stats set, alignment 1 (FUN_005543b0), list 9, kind 3, event 10; monster-ai.md "Confuse and Attract"
 005c4180	pet_variant	caster seed (+0x20) & 3 into monster data +0xf (skeletal mage element)
 005c4430	raise_pet_look	ECX owner, EDX pet; skill id, level: class 363 -> FUN_005c4300, 364 -> FUN_005c43d0 (pet-ai.md)
