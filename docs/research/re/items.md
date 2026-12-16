@@ -800,6 +800,39 @@ inventory gate inverted, unlink word 1, map detach dropped, room-release gate
 ignored) and catches each (run 2026-12-14: `cd tools/emu && .venv/bin/python
 item_unit_free.py --exe <game.exe> --mutation-check`).
 
+### Verified in the emulator: `FUN_004c0d20` (`item_update_apply`)
+
+The table row above sketches it; this is what
+`tools/emu/item_update_apply.py` pins down against game.exe 1.14d. One
+stack word (`RET 4`, read back at `[EBP+8]`), EDI the update block and
+ESI the item block go in as registers. The ten callees and the three
+assert helpers are hooked as recorders or scripted deciders, so no game
+code below this function executes.
+
+In order: `FUN_00629bb0(item, 0x14)` then, on a zero answer,
+`FUN_00629bb0(item, 0x4a)`; a hit takes the gem or rune path, both
+missing take `FUN_00663cc0(item, EDI, 0, 0)`. The gem and rune paths
+share a shape: `[EDI]` must be 4 (assert lines 0x30 / 0x3a), the id is
+`[ESI+4]` or -1 for a null ESI, `FUN_006335f0(id)` the record line
+(0x32 / 0x3c), line `+0xf0` the gem index, `FUN_006372c0` the row
+(0x34 / 0x3e), `FUN_00629a40(EDI, 0)` the gem-apply type, then
+`FUN_0065fec0` with kind 2 / 5 and the second word 0 / EDI. The tail
+runs `FUN_006280a0(item, 0x4000, 0x48, Item.cpp)` (a nonzero answer
+returns); `[EDI]` zero takes the recalc path — `FUN_0063bef0([EDI+0x60])`,
+`FUN_006235a0(EDI)` (a zero answer joins the last path), a local that
+drops to 0 on a `FUN_00629bb0(item, 0x2d)` hit, then
+`FUN_006280a0(item, 0x100, 0x64, str)` and `FUN_00627910(EDI, item,
+local)` unless the check answers nonzero with the stack word zero. The
+last path uses tag 0x70 and the flag 1.
+
+The oracle scripts the mode word, both blocks, the line and the ten
+answers per case; 18 fixed cases and `--mutation-check` plants 18
+defects (mode asserts skipped or reline'd, the exit dropped, the null-ESI
+id, the id and gem-index offsets, the kinds and second word swapped, the
+gem-apply type and the fallback dropped, the tail gates inverted, the
+recalc local, the tags and the last flag) and catches each (run
+2026-12-16: `cd tools/emu && .venv/bin/python item_update_apply.py
+--exe <game.exe> --mutation-check`).
 ### Verified in the emulator: `FUN_004c1c90` (`client_item_free`)
 
 This is what `tools/emu/client_item_free.py` pins down against game.exe 1.14d.
