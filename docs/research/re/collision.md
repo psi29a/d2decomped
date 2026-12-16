@@ -2164,6 +2164,14 @@ equivalent was checked against this re-register check.
 Re-check: `python3 tools/ghidra/fn.py 00465f20 00463940 00465e80
 00463a50`; disassemble `00465f20`..`00465fc1` to confirm the
 EAX-implicit unit argument and the `FUN_00463940` register setup.
+
+Verified by `tools/emu/unit_reregister_check.py` against stock 1.14d:
+the seven callees (`FUN_00463a50`, `FUN_00463940`, `FUN_00465e80`,
+`FUN_00465870`, the assert at `0x408090`, `AppError` at `0x408a60`,
+`exit` at `0x681e09`) are hooked and `FUN_00465f20` runs under Unicorn;
+the answer and the callee trace match a model built from the inputs
+alone, over 12 fixed cases plus random ones, and the mutation check
+catches planted faults. XrefsTo lists the three callers named above.
 ### Toggling a skill's render effect on a mode gate: `FUN_004d8520` / `FUN_004d85c0` (batch 11)
 
 Two near-identical UNIT/PlrSkills.cpp functions, each with its own 5-byte
