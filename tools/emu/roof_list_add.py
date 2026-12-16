@@ -45,8 +45,8 @@ of entries, each with its own tile block. The state observable reads the
 grid's flag word, its count, the five dwords of the new entry, the header's
 head and the chain walked from it.
 
-The fixed cases cover the count cap (3001), the last count below the cap
-(2999), the empty list, the single-entry append and its no-compare quirk,
+The fixed cases cover the exact count cap (3000), the first count above the cap
+(3001), the last count below the cap (2999), the empty list, the single-entry append and its no-compare quirk,
 the insert before the head, a mid-chain insert, the equal group, the tail
 append and the group bits above 16. `--mutation-check` plants one defect
 per run; a mutant must be caught by a fixed case.
@@ -59,7 +59,7 @@ import os
 import random
 from pathlib import Path
 
-from unicorn.x86_const import UC_X86_REG_EIP
+from unicorn.x86_const import UC_X86_REG_EIP, UC_X86_REG_ESP
 
 import emu
 
@@ -110,6 +110,7 @@ class Rig:
         self.machine = emu.Emu(exe)
         self.calls = []
         self.rect4 = (0, 0, 0, 0)
+        self.grid = None
         self.machine.hook(RECT_CALL, self.on_rect, 2)
 
     def on_rect(self, e):
@@ -127,12 +128,20 @@ class Rig:
         self.calls = []
         self.rect4 = tuple(spec["rect4"])
         m.w32(FLAG_GLOBAL, spec["glob"])
-        grid = m.alloc(GRID_BYTES)
+        if self.grid is None:
+            # the scratch blocks are allocated once and reset for each case
+            self.grid = m.alloc(GRID_BYTES)
+            self.room = m.alloc(0x10, zero=False)
+            self.tile = m.alloc(TILE_BYTES, zero=False)
+            self.etiles = [m.alloc(TILE_BYTES, zero=False) for _ in range(8)]
+            self.entries_block = [m.alloc(ENTRY_SIZE) for _ in range(8)]
+            self.header = m.alloc(HEADER_BYTES)
+        grid, room, tile, header = self.grid, self.room, self.tile, self.header
+        m.mu.mem_write(grid, bytes(GRID_BYTES))      # zeroed, then seeded
         m.w32(grid, spec["flag0"])
         m.w32(grid + COUNT_OFF, spec["count"])
-        room = m.alloc(0x10, zero=False)
+        m.mu.mem_write(header, bytes(HEADER_BYTES))
         m.mu.mem_write(room, pattern(0x10, SEED + 0x91))
-        tile = m.alloc(TILE_BYTES, zero=False)
         m.mu.mem_write(tile, pattern(TILE_BYTES, SEED + 0x23))
         m.w32(tile + TILE_X_OFF, spec["x"])
         m.w32(tile + TILE_Y_OFF, spec["y"])
@@ -140,10 +149,11 @@ class Rig:
         entries = []
         for i, espec in enumerate(spec["entries"]):
             gflags = espec["flags"]
-            etile = m.alloc(TILE_BYTES, zero=False)
+            etile = self.etiles[i]
             m.mu.mem_write(etile, pattern(TILE_BYTES, SEED + 0x37 + 0x13 * i))
             m.w32(etile + TILE_FLAGS_OFF, gflags)
-            entry = m.alloc(ENTRY_SIZE)
+            entry = self.entries_block[i]
+            m.mu.mem_write(entry, bytes(ENTRY_SIZE))
             m.w32(entry, 1)
             m.w32(entry + TILE_X_OFF + 4, etile)      # +0xc: the entry's tile
             entries.append({"addr": entry, "tile": etile, "flags": gflags,
@@ -151,7 +161,6 @@ class Rig:
         for i, e in enumerate(entries):
             e["next"] = entries[i + 1]["addr"] if i + 1 < len(entries) else 0
             m.w32(e["addr"] + NEXT_OFF, e["next"])
-        header = m.alloc(HEADER_BYTES)
         m.w32(header + HEAD_OFF, entries[0]["addr"] if entries else 0)
         return dict(spec, grid=grid, room=room, tile=tile, entries=entries,
                     header=header)
@@ -163,6 +172,9 @@ class Rig:
                      regs={"eax": case["tile"]}, limit=CALL_LIMIT)
         if m.mu.reg_read(UC_X86_REG_EIP) != emu.RET_MAGIC:
             raise RuntimeError("did not return")
+        esp = m.mu.reg_read(UC_X86_REG_ESP)
+        if esp != emu.STACK + emu.STACK_SIZE - 0x1000:
+            raise RuntimeError(f"FUN_{FUNC:08x} left ESP at 0x{esp:08x}")
         return eax
 
     def observe(self, case, eax):
@@ -198,8 +210,10 @@ def fixed_cases():
     mid-chain insert with a non-null predecessor; the equal group; the
     tail append after an uncompared last node; the group bits above 16."""
     return [
+        case(count=CAP, flag0=0x55AA0000, glob=8,
+             flags=(1 << 14) | (5 << 17)),                       # exactly the cap
         case(count=0xBB9, flag0=0x55AA0000, glob=8,
-             flags=(1 << 14) | (5 << 17)),                       # the cap
+             flags=(1 << 14) | (5 << 17)),                       # above the cap
         case(count=0xBB7, glob=2, flags=1 << 14,
              entries=[ent(0 << 14)]),                            # below the cap
         case(count=0, flag0=0, glob=8),                          # empty list
@@ -347,6 +361,10 @@ def brief(value, limit=240):
     return text if len(text) <= limit else text[:limit] + "...)"
 
 
+class EmuFailure(RuntimeError):
+    """The emulator could not complete a case: never a mutation catch."""
+
+
 def check(rig, seed, count, mutation=None):
     """Run the fixed cases then random ones; return a message on the first
     difference between the run and the model, else None."""
@@ -361,7 +379,7 @@ def check(rig, seed, count, mutation=None):
             eax = rig.run(case)
             got = rig.observe(case, eax)
         except RuntimeError as err:
-            return f"case {number} FUN_{FUNC:08x} spec={spec!r}: {err}"
+            raise EmuFailure(f"case {number} FUN_{FUNC:08x} spec={spec!r}: {err}") from None
         want = model(case, mutation)
         for name in OBSERVABLES:
             if got[name] != want[name]:
@@ -386,13 +404,20 @@ def main():
     if hashlib.sha256(exe.read_bytes()).hexdigest() != SHA256:
         raise SystemExit(f"{exe} is not game.exe 1.14d")
     rig = Rig(str(exe))
-    difference = check(rig, args.seed, args.count)
+    try:
+        difference = check(rig, args.seed, args.count)
+    except EmuFailure as err:
+        raise SystemExit(f"FAIL {err}") from None
     if difference:
         raise SystemExit(f"FAIL {difference}")
     print(f"ok: {rig.cases_run} cases for FUN_{FUNC:08x} roof_list_add")
     if args.mutation_check:
+        fixed = len(fixed_cases())
         for mutation in MUTATIONS:
-            caught = check(rig, args.seed, args.count, mutation)
+            try:
+                caught = check(rig, args.seed, fixed, mutation)
+            except EmuFailure as err:
+                raise SystemExit(f"FAIL mutation {mutation}: {err}") from None
             if not caught:
                 raise SystemExit(f"FAIL mutation {mutation} not caught")
             print(f"caught FUN_{FUNC:08x}.{mutation}: {caught[:140]}")
