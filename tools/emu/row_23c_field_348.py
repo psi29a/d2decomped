@@ -8,15 +8,22 @@ from _leaf_rig import P, Q, main
 
 def model(c):
     """Check signed index and read offset 348 at stride 572 or return zero."""
-    index = c.i % 6 - 1
+    count = (3, 0, -1, 1, 5, 0x7fffffff)[(c.i // 8) % 6]
+    index = (-1, 0, 1, 2, 3, 4, 5, -0x80000000)[c.i % 8]
     c.c = index
-    base = 0 if index == 0 and c.i % 7 == 0 else Q
+    # Separate a null computed row from a null table base.
+    # An index of one cancels this synthetic base in 32-bit arithmetic.
+    base = Q
+    if index == 0 and c.i % 7 == 0:
+        base = 0
+    elif index == 1 and c.i % 7 == 0:
+        base = (-572) & 0xffffffff
     c.put(0x744304, P)
-    c.put(P + 0xba0, 3)
+    c.put(P + 0xba0, count)
     c.put(P + 0xb98, base)
-    if not 0 <= index < 3:
+    if not 0 <= index < count:
         return 0
-    row = base + 572 * index
+    row = (base + 572 * index) & 0xffffffff
     if not row:
         return 0
     c.put(row + 348, c.v)
