@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Oracle for FUN_004bbf90 in game.exe 1.14d.
+
+# gaps-runs: FUN_004bbf90
+"""
+from _leaf_rig import P, main
+
+
+def model(c):
+    """Return one for nonzero +0x34 else twice the truth of +0x38."""
+    first = c.i % 2
+    second = c.i % 3
+    c.c = P
+    c.put(P + 52, first)
+    c.put(P + 56, second)
+    return 1 if first else 2 * bool(second)
+
+
+if __name__ == "__main__":
+    main(0x004bbf90, 23, 0, model)

@@ -94,3 +94,4 @@ Cleanup excludes the return address. Sizes and cleanup are in bytes.
 | `FUN_004bad70` | `return_zero_pop_four.py` | 5 | 4 | data `006da708` | Clear EAX and discard one argument. |
 | `FUN_004bb200` | `assign_arg_offset_32.py` | 13 | 4 | data `006da7c4` | Store argument at ECX plus 32 and return it. |
 | `FUN_004bb990` | `assign_arg_offset_24.py` | 13 | 4 | data `006da7bc` | Store argument at ECX plus 24 and return it. |
+| `FUN_004bbf90` | `classify_fields_34_38.py` | 23 | 0 | data `006da868` | Return one for nonzero +0x34 else twice the truth of +0x38. |

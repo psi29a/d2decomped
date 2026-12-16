@@ -1205,6 +1205,7 @@ address	name	evidence
 004bb200	assign_arg_offset_32	Store argument at ECX plus 32 and return it (source-leaf-routines.md)
 004bb990	assign_arg_offset_24	Store argument at ECX plus 24 and return it (source-leaf-routines.md)
 004bbbb0	editbox_ctor	EditBoxImplementation: the slider DATA\GLOBAL\ui\menu\textslid, two text buffers of (max + 1) words (lines 0x5d, 0x5e), position, width (else 10 digits' width × (max + 2) / 10), lines (else 1, one-line mode). Only ... (ui-module-frontier.md)
+004bbf90	classify_fields_34_38	Return one for nonzero +0x34 else twice the truth of +0x38 (source-leaf-routines.md)
 004bc480	spinner_ctor	SpinnerWrapper: a 0x54-byte spinner (FUN_004bc340) with the four arguments at +8. Only caller FUN_00454150 (unnamed-frontier.md)
 004bd650	object_client_dispatch	EDI object: its data (d2d_object_data_8) byte 0 picks a row of 0x6da8c0 (0x14 bytes, count DAT_0072779c); the row's function runs when set (frontier-ring.md)
 004bd730	clientfn_seed_start	ClientFn 2 of the 19-entry table at 0x7277f0 (objects.md "ClientFn"); fastcall ECX object, AL 1. One advance of the 64-bit seed at +0x20/+0x24 (lo*0x6ac690c5+hi, carry into the high word) behind the one-shot byte +0xc8, stamping seed&0x3f into +0xd4; a stamp whose low six bits are clear and a state other than 1 sets +0x10=1 and calls FUN_00624390(object); +0xd4 += 1; in state 2 a second advance adds seed&0x3f to +0xd4, sets state 0 and calls FUN_00624390 again. Verified clientfn_seed_start.py
