@@ -20,3 +20,4 @@ Cleanup excludes the return address. Sizes and cleanup are in bytes.
 | `FUN_00427420` | `append_be_word.py` | 39 | 0 | call `00428c60` | Append the low word of ECX high byte first and advance the cursor twice. |
 | `FUN_0042e680` | `arg_read_offset_8.py` | 13 | 4 | data `0070458c` | Read dword at argument plus 8. |
 | `FUN_0042e690` | `arg_read_offset_12.py` | 13 | 4 | data `0070455c` | Read dword at argument plus 12. |
+| `FUN_0042e6a0` | `set_dword_7795bc.py` | 7 | 0 | call `00437550` | Store ECX at 0x7795bc. |
