@@ -8,10 +8,11 @@ from _leaf_rig import main
 
 def model(c):
     """Accept AX 0x103 or 0x104 with a nonzero table entry and optionally write 0xf8a."""
-    c.a = (c.v & 0xffff0000) | (0x102 + c.i % 4)
+    ax = (0x102, 0x103, 0x104, 0x105, 3, 4, 0x203, 0x204)[c.i % 8]
+    c.a = (c.v & 0xffff0000) | ax
     c.c = c.i % 7
     c.d = c.q if c.i % 3 else 0
-    entry = c.w if c.i % 5 else 0
+    entry = (0, 0x10000, c.w)[(c.i // 8) % 3]
     c.put(0x71269c + c.c * 12, entry)
     if (c.a & 0xffff) not in (0x103, 0x104) or not entry:
         return 1
