@@ -39,6 +39,10 @@ the per-row code short at `+2` and the count shorts at `+0x62+2*idx`), the
 global at `0x744304` and the unit block per case; the four helpers are
 hooked and answer from the case spec. The observable is the logged call
 list with its arguments (the function is void). 9 fixed cases; 18 planted
-model defects, each caught at `--count 1` and at the default count.
+model defects, each caught at `--count 1` and at the default count. The
+commands `cd tools/emu && .venv/bin/python monster_scatter_spawn.py --exe
+<game.exe> --mutation-check` print `ok: 60 cases for FUN_004af1b0
+monster_scatter_spawn` and 18 `caught` lines (`| grep -c '^caught'` prints the
+18); `--count 1` prints `ok: 9 cases`.
 
 Trace date: 2026-12-16.
