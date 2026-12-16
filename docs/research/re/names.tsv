@@ -3563,6 +3563,7 @@ address	name	evidence
 0066af80	room_unit_type_record	ECX room (list at +0x4c, next +4), EDX pointer whose +4 dword gives the type, null for -1: returns the first record whose id equals that byte (zero-extended) when its entry's +8 is nonzero, 0 otherwise (drlg.md; tools/emu/room_unit_type_record.py)
 0066b030	level_pair_link	No xrefs and no dword in the image holds it: thiscall (act, kind) with two stack words and `RET 0x8` walks the two `FUN_0066c040` Vis lists for the other word up to eight times, linking the two levels with `FUN_0066aec0` and bringing up one room of each with `FUN_0061b730` (unnamed-frontier.md)
 0066b9d0	room_rect_contains	fastcall (rect, x, y): rect = {x, y, w, h} ints; true when rx <= x <= rx+w and ry <= y <= ry+h (edges inclusive); callers FUN_0066c3d0, FUN_0066c870, FUN_0066cf60, FUN_0066e4c0
+0066ba70	select_mask_48	Selector one returns one, two returns mask 0x80000 from +40, others return zero (source-leaf-routines.md)
 0066baa0	room_has_waypoint	fastcall (room2): +0x28 & 0x30000; only caller FUN_0066ad80 (the arrival waypoint search)
 0066d750	anim_propagate_frame	frame of the first near room (+0x8 array, +0x2c count) with an animation list (+0x54 tiles, +4) in ECX, 0 if none; written to every animation node (+8) of EDX's near rooms
 0066ece0	room_tiles_count_words	thiscall (room, shared, skipFirst, skipLast): per cell of the (w+1)x(h+1) word grid, block +0x18 += word&1 (wall), +0x20 += word&2 or (shared and FUN_0066b980 hit) (floor), +0x28 += word&0x8000000 (shadow)

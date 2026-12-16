@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Oracle for FUN_0066ba70 in game.exe 1.14d.
+
+# gaps-runs: FUN_0066ba70
+"""
+from _leaf_rig import P, main
+
+
+def model(c):
+    """Selector one returns one, two returns mask 0x80000 from +40, others return zero."""
+    c.c = P
+    mode = c.i % 4
+    c.put(P + 72, mode)
+    c.put(P + 40, c.v)
+    return (c.v & 0x80000) if mode == 2 else int(mode == 1)
+
+
+if __name__ == "__main__":
+    main(0x0066ba70, 31, 0, model)
