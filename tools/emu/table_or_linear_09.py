@@ -8,9 +8,10 @@ from _leaf_rig import main
 
 def model(c):
     """Below nine signed use table else ten times index plus 260."""
-    c.c = c.i % 15 - 1
+    edges = (0x10000, 0x10009, 0x7fffffff, -0x80000000)
+    c.c = edges[c.i] if c.i < len(edges) else c.i % 15 - 1
     if c.c < 9:
-        c.put(0x6e15b4 + c.c * 4, c.v)
+        c.put((0x6e15b4 + c.c * 4) & 0xffffffff, c.v)
         return c.v
     return c.c * 10 + 260
 
