@@ -82,3 +82,4 @@ Cleanup excludes the return address. Sizes and cleanup are in bytes.
 | `FUN_004a2690` | `in_rect_278_392.py` | 27 | 0 | call `004a3e40` | Set AL for inclusive rectangle (278, 392) through (313, 425). |
 | `FUN_004ac7c0` | `type_one_read_38.py` | 25 | 0 | call `00466360` | Type one with nonnull link at +20, read at link plus 38 (2 bytes, fallback 0). |
 | `FUN_004ae130` | `type_one_read_60.py` | 24 | 0 | call `004b3380` | Type one with nonnull link at +20, read at link plus 60 (4 bytes, fallback -1). |
+| `FUN_004ae150` | `type_one_write_60.py` | 20 | 0 | call `00466360` | Type one with nonnull link at +20, write at link plus 60. |

@@ -1134,6 +1134,7 @@ address	name	evidence
 004ae0a0	monster_data_set_monstats_row	ECX unit, EDX AI-control word: writes monster data +0x28's low 16 bits, then sets monster data +0x0 to the class's MonStats row address (0 out of range); callers FUN_00466360, FUN_004ae8d0, FUN_004aedd0; collision.md "Two more monster type-data accessors"
 004ae110	monster_data_list	ECX unit: monster data + 0x30 (the modifier list); 0 for a non-monster or no data; verified by unit_client.py
 004ae130	type_one_read_60	Type one with nonnull link at +20, read at link plus 60 (4 bytes, fallback -1) (source-leaf-routines.md)
+004ae150	type_one_write_60	Type one with nonnull link at +20, write at link plus 60 (source-leaf-routines.md)
 004ae170	monster_data_state_gate_addr	ECX unit: returns the address of monster data +0x34, not dereferenced; callers FUN_0046ce40, FUN_0046d110; collision.md "Two more monster type-data accessors"
 004ae1d0	monster_replay_path_target	naked ESI unit: in mode 1-0xb/0xd-0xf, FUN_00465bf0(unit, 0), FUN_00480490(unit), tail-calls FUN_00480e70(unit, 1); sole caller FUN_004aff60; collision.md "Replaying a path-target action"
 004ae320	monster_type_test_04	ECX unit: a monster gives FUN_004ac7e0(unit, 4), else 0; verified by unit_client.py
