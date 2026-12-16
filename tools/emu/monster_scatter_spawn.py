@@ -299,7 +299,7 @@ def fixed_cases():
         case(code=7, count2=3),                            # f6 code gate
         case(count2=-3),                                   # f7 negative count
         case(class_=1, count2=1, index=0, x0=0, t0=0,      # f8 zero-state LCG
-             unit_type=2, value=0x33, xbase=0x44, ybase=0x55),
+             unit_type=1, value=0x33, xbase=0x44, ybase=0x55),
         case(count2=0),                                    # f9 zero count
     ]
 
