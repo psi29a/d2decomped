@@ -47,15 +47,23 @@ def check(image, entry, length, cleanup, model, count, seed, mutations):
     cpu.mem_map(STOP, 4096)
     mapped = set()
     actual = []
+    initialized = set()
+
+    def read(_, access, address, width, value, data):
+        if not initialized.issuperset(range(address, address + width)):
+            raise AssertionError(
+                f"{entry:08x} case {index}: undeclared {width}-byte read at {address:#x}")
     visited = set()
 
     def record(_, access, address, width, value, data):
+        initialized.update(range(address, address + width))
         if not STACK - 32 <= address < STACK:
             actual.append((address, width, value % (1 << (width * 8))))
 
     def trace(_, address, size, data):
         visited.update(range(address, address + size))
 
+    cpu.hook_add(uc.UC_HOOK_MEM_READ, read)
     cpu.hook_add(uc.UC_HOOK_MEM_WRITE, record)
     cpu.hook_add(uc.UC_HOOK_CODE, trace)
     rng = random.Random(seed)
@@ -77,7 +85,9 @@ def check(image, entry, length, cleanup, model, count, seed, mutations):
                 mapped.add(base)
         for base in mapped:
             cpu.mem_write(base, bytes([index % 256]) * 4096)
+        initialized.clear()
         for address, width, value in case.inputs:
+            initialized.update(range(address, address + width))
             cpu.mem_write(address, (value & MASK).to_bytes(4, 'little')[:width])
         actual.clear()
         cpu.emu_start(entry, STOP, count=64)
