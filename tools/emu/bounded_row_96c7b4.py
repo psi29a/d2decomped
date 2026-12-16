@@ -14,9 +14,13 @@ def model(c):
     count = counts[(c.i // len(indices)) % len(counts)]
     idx = indices[c.i % len(indices)]
     c.args = (idx,)
+    if idx < 0:
+        return 0
     c.put(0x96c7b8, count)
+    if idx >= count:
+        return 0
     c.put(0x96c7b4, c.q)
-    return c.q + 12 * idx if 0 <= idx < count else 0
+    return c.q + 12 * idx
 
 
 if __name__ == "__main__":
