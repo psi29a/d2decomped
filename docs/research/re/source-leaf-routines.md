@@ -77,3 +77,4 @@ Cleanup excludes the return address. Sizes and cleanup are in bytes.
 | `FUN_00487b70` | `set_dword_7bcc0c.py` | 11 | 0 | jump `004b2640` | Store 1 at 0x7bcc0c. |
 | `FUN_00489870` | `read_dword_7bcc48.py` | 6 | 0 | call `004b2650` | Return the dword at 0x7bcc48. |
 | `FUN_004979e0` | `nonzero_7befa0.py` | 12 | 0 | call `0047eb50` | Test dword 0x7befa0 for nonzero. |
+| `FUN_00498e90` | `set_dword_7bef98.py` | 11 | 0 | call `00456ee0` | Store 1 at 0x7bef98. |
