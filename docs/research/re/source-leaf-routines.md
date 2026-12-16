@@ -8,14 +8,18 @@ The shared rig checks the image hash, executes original instructions with
 synthetic inputs and compares EAX, return address, stack cleanup, preserved
 EBX/ESI/EDI/EBP, stack saves and ordered non-stack stores. ECX and EDX
 must retain their inputs on paths that write no alias of the register.
-A read must use bytes declared readable by that case or already written
-by the routine. The list models also seed stale fields without allowing a
-read of their previous values. The rig requires
-every instruction byte and both feasible outcomes of each conditional jump
+Each case declares the input bytes it expects the routine to read, including
+the return address and any stack argument bytes used on that path. The
+trace must cover those bytes and may also read bytes the routine has
+written. Stale links and unused argument bytes remain in memory without
+granting permission to read them. This checks byte coverage, not the
+number or order of loads.
+
+The rig requires every instruction byte and both feasible outcomes of each conditional jump
 across the cases. At 0x4435e5 the taken edge is impossible because the
 sign-extended byte is at most 127. Small case counts can fail coverage.
-These checks do not establish
-all paths, valid game inputs, caller intent or parity with the port.
+These checks do not establish all paths, valid game inputs, caller intent
+or parity with the port.
 Reference gives the hexadecimal caller column from game-calls.tsv.
 ExportCalls.java uses the containing function's entry point when known,
 otherwise the reference address itself. A data reference can be an

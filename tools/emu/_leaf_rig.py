@@ -79,13 +79,16 @@ def check(image, entry, length, cleanup, model, count, seed, mutations):
     mapped = set()
     actual = []
     initialized = set()
+    unread = set()
 
     visited = set()
     stack_writes = []
     previous = None
 
     def read(_, access, address, width, value, data):
-        if not initialized.issuperset(range(address, address + width)):
+        touched = range(address, address + width)
+        unread.difference_update(touched)
+        if not initialized.issuperset(touched):
             raise AssertionError(
                 f"{entry:08x} case {index}: undeclared {width}-byte read at {address:#x}")
 
@@ -154,6 +157,8 @@ def check(image, entry, length, cleanup, model, count, seed, mutations):
         for address, width, value in case.inputs:
             initialized.update(range(address, address + width))
             cpu.mem_write(address, (value & MASK).to_bytes(4, 'little')[:width])
+        unread.clear()
+        unread.update(initialized)
         untouched.update((1, 2))
         stack_writes.clear()
         previous = None
@@ -164,6 +169,9 @@ def check(image, entry, length, cleanup, model, count, seed, mutations):
             ip = cpu.reg_read(x.UC_X86_REG_EIP)
             raise AssertionError(
                 f"{entry:08x} seed {seed} case {index} at {ip:#x}: {exc}") from exc
+        if unread:
+            raise AssertionError(
+                f"{entry:08x} seed {seed} case {index}: unread input bytes {sorted(unread)}")
         for i in untouched:
             if cpu.reg_read(REGS[i]) != ((case.a, case.c, case.d)[i] & MASK):
                 raise AssertionError(f"{entry:08x} case {index}: changed {('eax', 'ecx', 'edx')[i]}")
