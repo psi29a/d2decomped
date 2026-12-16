@@ -24,8 +24,9 @@ Run: cd tools/emu && .venv/bin/python view_blocks_free.py --exe /path/to/game.ex
 The release wrapper, the assert, the report, the exit and the tail callee
 are hooked: each hook records its arguments and answers from the case. The
 six globals sit at their image addresses and are saved at rig start and
-restored around each case. The oracle reads back the call list, EAX, the
-fatal code and the six globals after the run. `--mutation-check` plants one
+restored around each case. The oracle reads back the call list (the tail call also carries the six
+globals it is entered with, expected zeroed), EAX, the fatal code and the
+six globals after the run. `--mutation-check` plants one
 defect per run; each mutant must be caught by a fixed case. Fixed fixtures
 cover the early return, each of the four gates, two zero gates at once (the
 first one in address order wins), a plain teardown and a teardown with the
@@ -42,7 +43,7 @@ import os
 import random
 from pathlib import Path
 
-from unicorn.x86_const import UC_X86_REG_ECX, UC_X86_REG_EIP
+from unicorn.x86_const import UC_X86_REG_ECX, UC_X86_REG_EIP, UC_X86_REG_ESP
 
 import emu
 
@@ -112,7 +113,8 @@ class Rig:
         return 0
 
     def on_tail(self, e):
-        self.calls.append(("tail",))
+        # the six globals as the tail callee sees them (expected zeroed)
+        self.calls.append(("tail", tuple(e.r32(a) for a in ZEROED)))
         return self.tail_answer
 
     def setup(self, spec):
@@ -139,6 +141,9 @@ class Rig:
         eip = self.machine.mu.reg_read(UC_X86_REG_EIP)
         if eip != emu.RET_MAGIC:
             raise RuntimeError(f"did not return (EIP {eip:#x})")
+        esp = self.machine.mu.reg_read(UC_X86_REG_ESP)
+        if esp != emu.STACK + emu.STACK_SIZE - 0x1000:
+            raise RuntimeError(f"FUN_{FUNC:08x} left ESP at 0x{esp:#x}")
         return eax, None
 
     def observe(self, case, eax, fatal):
@@ -235,7 +240,7 @@ def model(case, mutation=None):
         values[addr] = 0
     if mutation == "tail_dropped":
         return result(calls, None, 0, values)
-    calls.append(("tail",))
+    calls.append(("tail", tuple(0 for _ in ZEROED)))
     eax = 0 if mutation == "eax_track_dropped" else case["tail_answer"]
     return result(calls, None, eax, values)
 
@@ -255,6 +260,10 @@ def brief(value, limit=240):
     return text if len(text) <= limit else text[:limit] + "...)"
 
 
+class EmuFailure(RuntimeError):
+    """The emulator could not complete a case: never a mutation catch."""
+
+
 def check(rig, seed, count, mutation=None):
     """Run the fixed cases then random ones; return a message on the first
     difference between the run and the model, else None."""
@@ -269,7 +278,7 @@ def check(rig, seed, count, mutation=None):
             eax, fatal = rig.run(case)
             got = rig.observe(case, eax, fatal)
         except RuntimeError as err:
-            return f"case {number} FUN_{FUNC:08x} spec={spec!r}: {err}"
+            raise EmuFailure(f"case {number} FUN_{FUNC:08x} spec={spec!r}: {err}") from None
         finally:
             for addr, value in rig.saved_globals.items():
                 rig.machine.w32(addr, value)
@@ -297,13 +306,20 @@ def main():
     if hashlib.sha256(exe.read_bytes()).hexdigest() != SHA256:
         raise SystemExit(f"{exe} is not game.exe 1.14d")
     rig = Rig(str(exe))
-    difference = check(rig, args.seed, args.count)
+    try:
+        difference = check(rig, args.seed, args.count)
+    except EmuFailure as err:
+        raise SystemExit(f"FAIL {err}") from None
     if difference:
         raise SystemExit(f"FAIL {difference}")
     print(f"ok: {rig.cases_run} cases for FUN_{FUNC:08x} view_blocks_free")
     if args.mutation_check:
+        fixed = len(fixed_cases())
         for mutation in MUTATIONS:
-            caught = check(rig, args.seed, args.count, mutation)
+            try:
+                caught = check(rig, args.seed, fixed, mutation)
+            except EmuFailure as err:
+                raise SystemExit(f"FAIL mutation {mutation}: {err}") from None
             if not caught:
                 raise SystemExit(f"FAIL mutation {mutation} not caught")
             print(f"caught FUN_{FUNC:08x}.{mutation}: {caught[:140]}")
