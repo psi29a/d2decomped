@@ -49,3 +49,4 @@ Cleanup excludes the return address. Sizes and cleanup are in bytes.
 | `FUN_0044bea0` | `set_dword_7a0664.py` | 7 | 0 | call `00463d90` | Store ECX at 0x7a0664. |
 | `FUN_0044bef0` | `set_dword_7a0658.py` | 11 | 0 | call `00461dc0` | Store 1 at 0x7a0658. |
 | `FUN_0044bfe0` | `nonzero_7a066c.py` | 12 | 0 | call `00499bb0` | Test dword 0x7a066c for nonzero. |
+| `FUN_0044c930` | `select_70ef0c_entry.py` | 19 | 0 | call `00460550` | Publish ECX and its indexed dword from 0x70ef0c. |
