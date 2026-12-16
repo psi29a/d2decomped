@@ -143,7 +143,7 @@ def check(image, entry, length, cleanup, model, count, seed, mutations):
                 case.put(address, value, readable=False)
             if width:
                 case.put(address, value, width)
-        for address, width, value in case.prefill + case.inputs + case.stores:
+        for address, width, _ in case.prefill + case.inputs + case.stores:
             for base in {address & ~4095, (address + width - 1) & ~4095} - mapped:
                 cpu.mem_map(base, 4096)
                 mapped.add(base)
