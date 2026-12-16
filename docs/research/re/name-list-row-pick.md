@@ -16,8 +16,8 @@ as drops.md reads it), returning that row's index in the table plus 1:
           selector 0: count2 = ([T+0xc] - [T+8]) / 72, else
           count2 = (72*[T] - cur + base) / 72 ; count2 <= 0: return 0
           scan: walk = cur, i = 0; while i < count2: when
-          FUN_0065e710 (item, walk) is non-zero and fewer than 512 rows
-          are kept, keep (i + count1, walk); walk += 0x48, i += 1
+          FUN_0065e710 (item, walk) is non-zero and fewer than 511 rows
+          (0x1ff) are kept, keep (i + count1, walk); walk += 0x48, i += 1
           kept none: return 0
           FUN_00627d90 (item): the record word [item] == 4 and non-null:
           [item+0x14] + 4, else 0
