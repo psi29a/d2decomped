@@ -17,12 +17,12 @@ def model(c):
     # An empty head wins even if the tail has not been cleared.
     if not head and c.i % 8 == 4:
         tail = c.r
-    c.put(c.p + 16, tail)
+    c.put(c.p + 16, tail, readable=False)
     if next_node:
-        c.put(c.r + 16, c.q)
-        c.put(c.r + 12, tail if size == 3 else 0)
+        c.put(c.r + 16, c.q, readable=False)
+        c.put(c.r + 12, tail if size == 3 else 0, readable=False)
     if size == 3:
-        c.put(tail + 16, c.r)
+        c.put(tail + 16, c.r, readable=False)
     if head:
         c.put(c.q + 12, next_node)
         c.store(c.p + 12, next_node)
