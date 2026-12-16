@@ -9,7 +9,10 @@ synthetic inputs and compares EAX, return address, stack cleanup, preserved
 EBX/ESI/EDI/EBP and ordered stores outside the stack scratch area. It requires
 every instruction byte to execute across the cases. This does not establish
 all paths, valid game inputs, caller intent or parity with the port.
-Addresses under Reference are sites from game-calls.tsv, in hexadecimal.
+Reference gives the hexadecimal caller column from game-calls.tsv.
+ExportCalls.java uses the containing function's entry point when known,
+otherwise the reference address itself. A data reference can be an
+address taken in code or held in a table and does not imply execution.
 Cleanup excludes the return address. Sizes and cleanup are in bytes.
 
 | Address | Oracle | Size | Cleanup | Reference | Observation |
