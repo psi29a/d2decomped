@@ -1121,6 +1121,7 @@ address	name	evidence
 004ac740	colour_rec_ptr	Fastcall: a kind-1 record's +0x14 block + 0x1c; 0 for a null record, another kind or no block (0x4ac750). Callers the monster colour FUN_00466360 and one more (unnamed-frontier.md)
 004ac780	colour_rec_set_14	A kind-1 record's block +0x14 word = the value. Callers FUN_00466360 and one more (unnamed-frontier.md)
 004ac7a0	colour_rec_set_26	Block +0x26 word = the value. Only caller FUN_00466360 (unnamed-frontier.md)
+004ac7c0	type_one_read_38	Type one with nonnull link at +20, read at link plus 38 (2 bytes, fallback 0) (source-leaf-routines.md)
 004ac810	colour_rec_flags	Block +0x16 word: the bits set or cleared by the third argument. Callers FUN_00466360 and one more (unnamed-frontier.md)
 004ac840	colour_rec_flag_100	Block +0x16 bit 0x100 set or cleared. Only caller FUN_004aff60 (unnamed-frontier.md)
 004add90	monster_mod_slot_call	cdecl (unit, unit2, slot), RET 0xc: *unit must be 1, data at +0x14, flag (data[+0x16] >> 3) & 1; for each of the 9 ids at data +0x1c calls 0x724e28 + 4*(slot + id*5) with ECX the unit (unit2 for slot 4), EDX the id, the flag pushed (collision.md:2811; verified monster_mod_slot_call.py)

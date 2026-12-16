@@ -80,3 +80,4 @@ Cleanup excludes the return address. Sizes and cleanup are in bytes.
 | `FUN_00498e90` | `set_dword_7bef98.py` | 11 | 0 | call `00456ee0` | Store 1 at 0x7bef98. |
 | `FUN_004a2610` | `in_rect_230_391.py` | 27 | 0 | call `004a3e40` | Set AL for inclusive rectangle (230, 391) through (259, 423). |
 | `FUN_004a2690` | `in_rect_278_392.py` | 27 | 0 | call `004a3e40` | Set AL for inclusive rectangle (278, 392) through (313, 425). |
+| `FUN_004ac7c0` | `type_one_read_38.py` | 25 | 0 | call `00466360` | Type one with nonnull link at +20, read at link plus 38 (2 bytes, fallback 0). |
