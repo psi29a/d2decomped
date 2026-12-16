@@ -156,6 +156,28 @@ int main() try {
     fight.aura_pulse(201 * 40);
     assert(actor.gear_auras[0].next == Fight::Hero::GearAura::kDropped && fight.friendly_auras(actor.player.x, actor.player.y).empty());
     std::printf("OK: the merc's gear's Meditation from the merc, none while it's dead\n");
+
+    // A kill by the merc's gear's Holy Fire is the merc's (FUN_0057c6c0's event 9 on the striker): its gear's heal
+    // after kill (stat 86) tops up its life, not the player's, though the player's gear has it too.
+    actor.merc->hit_points = 10;
+    actor.merc->mode = "NU";
+    actor.merc_st.life = 200;
+    auto merc_fire = actor.character.items[std::size_t(weapon)];
+    merc_fire.props.push_back({ .stat = d2d::rules::kStatItemAura, .param = holy_fire, .value = 14 });
+    merc_fire.props.push_back({ .stat = d2d::rules::kStatHealAfterKill, .param = 0, .value = 5 });
+    actor.character.merc_items = { merc_fire };
+    actor.character.items[std::size_t(weapon)].props.push_back({ .stat = d2d::rules::kStatHealAfterKill, .param = 0, .value = 5 });
+    auto& player_life = actor.character.stats.values[d2d::d2s::kLife];
+    player_life = actor.character.stats.values[d2d::d2s::kMaxLife] / 2;
+    const auto player_before = player_life;
+    fight.monsters.push_back(make_monster(*data, int(zombie), actor.merc->unit.x + 1, actor.merc->unit.y, make_rng, 0));
+    fight.monsters.back().hit_points = fight.monsters.back().stats.hit_points = 1;
+    fight.aura_pulse(210 * 40);
+    assert(actor.gear_auras.size() == 1 && actor.gear_auras[0].merc && actor.gear_auras[0].next == 251 * 40);
+    fight.aura_pulse(251 * 40);
+    assert(!fight.monsters.back().alive());
+    assert(actor.merc->hit_points == 15 && player_life == player_before);
+    std::printf("OK: the merc's gear aura's kill heals the merc after the kill, not the player\n");
     return 0;
 } catch (const std::exception& error) {
     std::fprintf(stderr, "test_gear_auras: %s\n", error.what());

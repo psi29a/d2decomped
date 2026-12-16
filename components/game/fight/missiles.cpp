@@ -2118,6 +2118,10 @@ auto Fight::enemy_pulse(const d2d::rules::Skill& skill, int lvl, const d2d::rule
         // FUN_005cf3a0 (0x5cf4fa..0x5cf508) and FUN_005d0920 (0x5d0a80..0x5d0a8e):
         // in town, return before FUN_0056e0c0 rolls caster->seed or FUN_0056b7e0 walks.
         if (in_town(level)) return;
+        // A kill by the merc's pulse is the merc's: FUN_0057c6c0 raises event 9 on the striker, the merc, so its
+        // gear's kill events (kill_events: heal after kill on its life) and its exp share go by merc_blow.
+        struct Keep { bool& flag; bool was; ~Keep() { flag = was; } } keep{ merc_blow, merc_blow };
+        merc_blow = striker == merc_foe_id();
         const auto damage = d2d::rules::MissileDamage{ .etype = skill.etype,
                                                    .elo = d2d::rules::elem_damage(game_data->skills, skill, env, lvl, false, 0, true),
                                                    .ehi = d2d::rules::elem_damage(game_data->skills, skill, env, lvl, true, 0, true),
