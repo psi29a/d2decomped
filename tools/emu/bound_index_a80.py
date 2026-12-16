@@ -8,11 +8,12 @@ from _leaf_rig import P, main
 
 def model(c):
     """Return index if nonnegative and below count at +0xa80 else minus one."""
-    index = c.i % 6 - 1
+    count = (3, 0, -1, 1, 5, 0x7fffffff)[(c.i // 8) % 6]
+    index = (-1, 0, 1, 2, 3, 4, 5, -0x80000000)[c.i % 8]
     c.c = index
     c.put(0x744304, P)
-    c.put(P + 0xa80, 3)
-    return index if 0 <= index < 3 else -1
+    c.put(P + 0xa80, count)
+    return index if 0 <= index < count else -1
 
 
 if __name__ == "__main__":
