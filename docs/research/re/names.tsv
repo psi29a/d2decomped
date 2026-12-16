@@ -3168,6 +3168,7 @@ address	name	evidence
 006385d0	itemstatcost_free	ItemTbls.cpp 0x763
 00638630	properties_load	"properties" 0x2e (ItemTbls.cpp 0x796)
 00638aa0	properties_free	rows 0x96bcd4, link 0x96bcd8
+00638ac0	compare_unsigned_at_4	Compare unsigned fields at offset 4 returning minus one, zero or one (source-leaf-routines.md)
 00638ae0	gamble_load	"gamble" 0xc, Items +0xfd (ItemTbls.cpp 0x7db, 0x7e0)
 00638c80	gamble_free	ItemTbls.cpp 0x80d
 00638cd0	itemtype_is_a	Equiv1/Equiv2 walk, 0x7d deep
