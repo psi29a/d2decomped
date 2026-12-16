@@ -8,14 +8,17 @@ from _leaf_rig import P, Q, R, main
 
 def model(c):
     """Follow two links from ECX+0 and copy two dwords to EDX."""
-    c.c, c.d = P, P + 64
+    c.c = P
+    c.d = (P + 64, R, R + 4)[c.i % 3]
     c.put(P + 0, Q)
     c.put(Q, R)
     c.put(R, c.v)
     c.put(R + 4, c.w)
     c.store(c.d, c.v)
-    c.store(c.d + 4, c.w)
-    return c.w
+    # The first store can overwrite the second source before it is read.
+    second = c.v if c.d == R + 4 else c.w
+    c.store(c.d + 4, second)
+    return second
 
 
 if __name__ == "__main__":
