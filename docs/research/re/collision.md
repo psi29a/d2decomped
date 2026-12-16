@@ -2590,7 +2590,8 @@ unnamed `in_EAX`):
   stack argument to unit `+0x7c` (`sound_time`'s setter).
 - **`FUN_004cab90`** (0x2a bytes, `004cab90`..`004cabba`, plain `RET`):
   same fatal check (id `0xcd1`); returns the dword at unit `+0x80`
-  (`neutral_time`).
+  (`neutral_time`). Measured 2026-12-16 and verified by
+  `tools/emu/neutral_time_get.py` (neutral_time_get.md).
 - **`FUN_004cac30`** (0x33 bytes, `004cac30`..`004cac63`, `RET 0x4`): same
   fatal check (id `0xcf2`); writes its stack argument to unit `+0x84`
   (`step_time`'s setter). `structs.tsv` has no row yet for `step_time`'s
