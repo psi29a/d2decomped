@@ -1374,13 +1374,20 @@ auto Fight::hurt_side(std::span<Foe> side, std::uint32_t now_ms) -> void {
         // FUN_0057c6c0 takes the records one at a time (FUN_0057d4f0, 0x57d5c7): a record's strike events
         // (0x57c7cc..0x57c7f3: Iron Maiden's domeleedamage, Thorns'), then its striker's heal (FUN_0057c420, 0x57c826),
         // before the next record's. Once a record took the life, the player is in death mode and FUN_0057c6c0 returns
-        // at FUN_005541b0 (modes 0 / 0x11) for the rest: their own events (struck_events) raise nothing.
-        // ponytail: Iron Maiden's and Thorns' returns still answer the records after the lethal one.
+        // at FUN_005541b0 (modes 0 / 0x11) for the rest: their strike events (Iron Maiden's) and their own
+        // (struck_events) raise nothing. Thorns (FUN_005d10c0) still answers them: FUN_0057d4f0 calls it after
+        // FUN_0057c6c0 (0x57d64a), and neither it nor FUN_00622c40 asks whether the struck unit is dead.
+        // What a record's events change in the live stats (a striker's death levelling the player up refills them)
+        // the preview takes too, before that record's take.
         auto preview = drain_preview();
         for (const auto& blow : foe.blows) {
-            iron_maiden_back(blow, now_ms);
+            const auto live = drain_preview();
+            if (!preview.over) iron_maiden_back(blow, now_ms);
             thorns_back(blow, now_ms);
             if (!preview.over) struck_events(blow, now_ms);
+            const auto after = drain_preview();
+            preview.life += after.life - live.life; preview.mana += after.mana - live.mana;
+            preview.stamina += after.stamina - live.stamina; preview.max_life += after.max_life - live.max_life;
             drain_heal(blow, preview);
         }
         // Mana Burn and the El drains (FUN_0057aa60 / FUN_0057aaa0: under one point left is none).
