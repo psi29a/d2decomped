@@ -467,6 +467,7 @@ address	name	evidence
 0044d540	read_dword_7a05f4	Return the dword at 0x7a05f4 (source-leaf-routines.md)
 0044da40	mouse_buttons_reset	0x70f234 = 0x70f2bc = 0x10 (both buttons up), 0x7a0650 / 0x7a0654 / 0x7a066c / 0x7a0670 = 0, then jumps to FUN_00466fe0 (collision.md "The mouse-button state words")
 0044dae0	client_fps	Returns DAT_007a04a8, the frames drawn over the last 3 s / 3. Only caller FUN_00475780 picks the light quality from it (≤ 9, ≤ 12, ≤ 15) (game-frontier.md)
+0044db10	read_dword_7a04c4	Return the dword at 0x7a04c4 (source-leaf-routines.md)
 0044db30	game_type	returns DAT_007a0610, the game type copied from config +0x19 at 0x44d630: 0x468960 (Party key) wants nonzero, 0x486d10 passes 0 and 1 (net-join.md "Game types")
 0044dbe0	game_flag_file_check	Game.cpp: once (DAT_007a05fc 0), when FUN_00516e46(local, 1) opens, reads one byte (d2d_file_read_error_name(&c, 1)), closes (FUN_00516e84), and a '1' sets DAT_007a05fc (frontier-ring.md)
 0044dc80	set_expansion_flag	Fastcall CL → DAT_007a04f4, the dword FUN_0044dcc0 (is_expansion) reads. Only caller the S->C 0x01 handler 0x45c8b0, with packet byte +6 (disassembly: MOV CL,[ESI+0x6]) (game-frontier.md)
