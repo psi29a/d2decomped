@@ -9,7 +9,7 @@ from _leaf_rig import P, Q, main
 def model(c):
     """Sign extend two indexed bytes into separate output dwords."""
     idx = c.i % 256
-    c.args = (idx, P, Q)
+    c.args = ((c.v & 0xffffff00) | idx, P, Q)
     x = c.v & 255
     y = c.w & 255
     c.put(0x6ea998 + idx, x, 1)
