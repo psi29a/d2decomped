@@ -115,3 +115,4 @@ Cleanup excludes the return address. Sizes and cleanup are in bytes.
 | `FUN_0050bf40` | `read_link_7c9148.py` | 9 | 0 | call `0050b690` | Read field +20 through 0x7c9148. |
 | `FUN_0050dbc0` | `write_triplet_880b58.py` | 27 | 4 | call `00508fe0` | Store DL, stack byte and CL in consecutive bytes. |
 | `FUN_0050ea40` | `append_link_20.py` | 29 | 0 | call `0050ebe0` | Append ECX to EAX list with node links at +20 and +24. |
+| `FUN_0050ef40` | `append_link_12.py` | 29 | 0 | call `0050f0f0` | Append ECX to EAX list with node links at +12 and +16. |
