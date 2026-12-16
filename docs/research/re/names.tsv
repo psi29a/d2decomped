@@ -3171,6 +3171,7 @@ address	name	evidence
 00638ac0	compare_unsigned_at_4	Compare unsigned fields at offset 4 returning minus one, zero or one (source-leaf-routines.md)
 00638ae0	gamble_load	"gamble" 0xc, Items +0xfd (ItemTbls.cpp 0x7db, 0x7e0)
 00638c80	gamble_free	ItemTbls.cpp 0x80d
+00638cc0	address_96cab0	Return fixed address 0x96cab0 (source-leaf-routines.md)
 00638cd0	itemtype_is_a	Equiv1/Equiv2 walk, 0x7d deep
 00638d80	itemtypes_load	"itemtypes" 0xe4, bit matrix (ItemTbls.cpp 0x884, 0x893)
 006393e0	itemtypes_free	ItemTbls.cpp 0x8a7
