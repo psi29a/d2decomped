@@ -9,7 +9,8 @@ from _leaf_rig import P, Q, main
 def model(c):
     """Type one with nonnull link at +20, write at link plus 38."""
     c.c = P if c.i % 5 else 0
-    kind = 1 if c.i % 4 else 2
+    # Include tags that look like type one after truncation.
+    kind = (1, 0, 1, 2, 1, 3, 0x10001, 0xffffffff)[c.i % 8]
     link = Q if c.i % 3 else 0
     c.put(P, kind)
     c.put(P + 20, link)
