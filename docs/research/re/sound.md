@@ -203,6 +203,17 @@ it every pass of its message loop, whose `Sleep(10)` is skipped while
 the window is active, so the menu's duck (20 steps of 5) runs out in 20
 passes, a few ms on a fast machine.
 
+`FUN_00482b40` (`sound_load_sweep`) is the tick's load pass: at most once
+per 25 ticks (tick 0 skips the interval check), it walks the Sounds.txt
+rows 1 through 2933 (stride 0x8e off `DAT_007bc9a0`), starts a load with
+`FUN_00482970(id, 1)` for a state-0 row (+0x86) with a size (+0x8a) or a
+cached sample (+0x4c) while the pending count `DAT_007bc9c8` is under 15
+and 250 ticks passed since the last eviction `DAT_007bc9c4`, and runs the
+completion step `FUN_00481720` for a state-1 row whose async request
+(row +0x82) reports done through `FUN_0040a7f0`; the tick it ran at lands
+in `DAT_007bc9c0`. `tools/emu/sound_load_sweep.py` verifies that pass
+against the disassembly.
+
 Both are applied in `FUN_004dfc20`, on the instance's 0..255 volume
 (+0x1c), in this order, each a whole percent with the product truncated
 (`* 0x51eb851f, sar 5`): Music Vol rows x music / 100 (0x4dfc84), every
