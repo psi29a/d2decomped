@@ -28,3 +28,4 @@ Cleanup excludes the return address. Sizes and cleanup are in bytes.
 | `FUN_0043db10` | `read_dword_77bbf8.py` | 6 | 0 | call `00448050` | Return the dword at 0x77bbf8. |
 | `FUN_004435d0` | `third_arg_ascii_range.py` | 38 | 12 | data `00445ff0` | Accept first byte of argument three from 32 through 127 inclusive. |
 | `FUN_00449bf0` | `publish_arg_79929c.py` | 15 | 4 | call `0044a1d0` | Copy the stack argument to 0x79929c and EAX. |
+| `FUN_00449c10` | `read_dword_7992e8.py` | 6 | 0 | call `00432fa5` | Return the dword at 0x7992e8. |
