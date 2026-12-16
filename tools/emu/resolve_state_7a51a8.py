@@ -13,8 +13,8 @@ def model(c):
     value = (0, 0x10000, c.w)[(c.i // 20) % 3]
     c.put(0x7a5150, flag)
     c.put(0x7a51a8, state)
-    c.put(0x7a51ac, value)
     if flag == state == 1:
+        c.put(0x7a51ac, value)
         state = 0 if value else 2
         c.store(0x7a51a8, state)
     return state
