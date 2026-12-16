@@ -42,7 +42,8 @@ import random
 import struct
 from pathlib import Path
 
-from unicorn.x86_const import (UC_X86_REG_ECX, UC_X86_REG_EDX)
+from unicorn.x86_const import (UC_X86_REG_ECX, UC_X86_REG_EDX, UC_X86_REG_EIP,
+                               UC_X86_REG_ESP)
 
 import emu
 
@@ -178,6 +179,12 @@ class Rig:
         try:
             eax = self.machine.call(FUNC, ecx=case["unit"],
                                     edx=case["arg2"], limit=CALL_LIMIT)
+            eip = self.machine.mu.reg_read(UC_X86_REG_EIP)
+            if eip != emu.RET_MAGIC:
+                raise RuntimeError(f"FUN_{FUNC:08x} did not return cleanly: eip=0x{eip:08x}")
+            esp = self.machine.mu.reg_read(UC_X86_REG_ESP)
+            if esp != emu.STACK + emu.STACK_SIZE - 0x1000:
+                raise RuntimeError(f"FUN_{FUNC:08x} left ESP at 0x{esp:08x}")
             return eax, None
         except FatalStop:
             return None, self.fatal_code
