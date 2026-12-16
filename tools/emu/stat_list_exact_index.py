@@ -24,7 +24,7 @@ import random
 import struct
 from pathlib import Path
 
-from unicorn.x86_const import UC_X86_REG_EAX, UC_X86_REG_EBX, UC_X86_REG_EBP, UC_X86_REG_EDI
+from unicorn.x86_const import UC_X86_REG_EBX, UC_X86_REG_EBP, UC_X86_REG_EDI
 from unicorn.x86_const import UC_X86_REG_ESI
 
 import emu
