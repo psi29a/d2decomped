@@ -91,3 +91,4 @@ Cleanup excludes the return address. Sizes and cleanup are in bytes.
 | `FUN_004b9100` | `read_dword_7c0e68.py` | 6 | 0 | call `0048edf0` | Return the dword at 0x7c0e68. |
 | `FUN_004bac50` | `return_zero_plain.py` | 3 | 0 | data `006da720` | Clear EAX with caller cleanup. |
 | `FUN_004bac60` | `assign_arg_offset_36.py` | 13 | 4 | data `006da724` | Store argument at ECX plus 36 and return it. |
+| `FUN_004bad70` | `return_zero_pop_four.py` | 5 | 4 | data `006da708` | Clear EAX and discard one argument. |
