@@ -692,7 +692,7 @@ def main():
     if args.mutation_check:
         for claim in CLAIMS:
             caught = False
-            for index, (name, overrides) in enumerate(FIXED):
+            for index, (_name, overrides) in enumerate(FIXED):
                 cfg = build(machine, args.seed + 900000 + index, **overrides)
                 try:
                     verify(rig, cfg, machine, claim=claim)
