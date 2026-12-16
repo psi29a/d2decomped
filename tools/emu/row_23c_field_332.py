@@ -8,15 +8,19 @@ from _leaf_rig import main
 
 def model(c):
     """Check signed index and read offset 332 at stride 572 or return zero."""
-    count = (3, 0, -1, 1, 5, 0x7fffffff)[(c.i // 8) % 6]
-    index = (-1, 0, 1, 2, 3, 4, 5, -0x80000000)[c.i % 8]
+    # Cross the word boundary on both sides of the signed limit.
+    indices = (-1, 0, 1, 2, 3, 4, 5, -0x80000000, 0x10000, 0x10001, 0x7ffffffe)
+    counts = (3, 0, -1, 1, 5, 0x10001, 0x7fffffff)
+    count = counts[(c.i // len(indices)) % len(counts)]
+    index = indices[c.i % len(indices)]
     c.c = index
     # Separate a null computed row from a null table base.
     # An index of one cancels this synthetic base in 32-bit arithmetic.
+    cycle = c.i // (len(indices) * len(counts))
     base = c.q
-    if index == 0 and c.i % 7 == 0:
+    if index == 0 and cycle % 3 == 1:
         base = 0
-    elif index == 1 and c.i % 7 == 0:
+    elif index == 1 and cycle % 3 == 2:
         base = (-572) & 0xffffffff
     c.put(0x744304, c.p)
     c.put(c.p + 0xba0, count)
