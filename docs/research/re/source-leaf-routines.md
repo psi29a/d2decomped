@@ -6,7 +6,8 @@ Each row names a separate emulator test. With D2_GAME_EXE set to the local
 
 The shared rig checks the image hash, executes original instructions with
 synthetic inputs and compares EAX, return address, stack cleanup, preserved
-EBX/ESI/EDI/EBP and ordered stores outside the stack scratch area. It requires
+EBX/ESI/EDI/EBP, stack saves and ordered non-stack stores. A read must
+use bytes initialized by that case or written by the routine. The rig requires
 every instruction byte to execute across the cases. This does not establish
 all paths, valid game inputs, caller intent or parity with the port.
 Reference gives the hexadecimal caller column from game-calls.tsv.

@@ -54,11 +54,21 @@ def check(image, entry, length, cleanup, model, count, seed, mutations):
             raise AssertionError(
                 f"{entry:08x} case {index}: undeclared {width}-byte read at {address:#x}")
     visited = set()
+    stack_writes = []
+    # Most leaves either have no frame or save EBP. Two save index
+    # registers instead. Keep the expected saves separate from heap writes.
+    prologue = bytes(cpu.mem_read(entry, 1))
+    if entry == 0x427420:
+        pushes = (1, 2)  # ESI, EDI
+    elif entry == 0x50ef80:
+        pushes = (1,)  # ESI
+    else:
+        pushes = (3,) if prologue == b"\x55" else ()  # EBP
 
     def record(_, access, address, width, value, data):
         initialized.update(range(address, address + width))
-        if not STACK - 32 <= address < STACK:
-            actual.append((address, width, value % (1 << (width * 8))))
+        writes = stack_writes if STACK - 32 <= address < STACK else actual
+        writes.append((address, width, value % (1 << (width * 8))))
 
     def trace(_, address, size, data):
         visited.update(range(address, address + size))
@@ -89,8 +99,12 @@ def check(image, entry, length, cleanup, model, count, seed, mutations):
         for address, width, value in case.inputs:
             initialized.update(range(address, address + width))
             cpu.mem_write(address, (value & MASK).to_bytes(4, 'little')[:width])
+        stack_writes.clear()
         actual.clear()
         cpu.emu_start(entry, STOP, count=64)
+        expected_stack = [(STACK - 4 * n, 4, saved[r]) for n, r in enumerate(pushes, 1)]
+        if stack_writes != expected_stack:
+            raise AssertionError(f"{entry:08x} case {index}: {stack_writes} != {expected_stack}")
         got = (cpu.reg_read(REGS[0]), actual, cpu.reg_read(x.UC_X86_REG_ESP),
                tuple(cpu.reg_read(reg) for reg in REGS[3:]), cpu.reg_read(x.UC_X86_REG_EIP))
         expected = (answer, case.stores, STACK + 4 + cleanup, saved, STOP)
