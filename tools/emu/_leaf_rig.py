@@ -54,12 +54,14 @@ def check(image, entry, length, cleanup, model, count, seed, mutations):
     decoder = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
     decoder.detail = True
     instructions = list(decoder.disasm(code, entry))
-    # Check caller-saved inputs as well when the routine never writes
-    # any alias of that register. A partial write also counts as a clobber.
-    written = {ins.reg_name(reg) for ins in instructions for reg in ins.regs_access()[1]}
-    untouched = [i for i, aliases in ((1, {"ecx", "cx", "cl", "ch"}),
-                                      (2, {"edx", "dx", "dl", "dh"}))
-                 if not written.intersection(aliases)]
+    # A conditional write only exempts paths that execute it.
+    aliases = {"ecx": 1, "cx": 1, "cl": 1, "ch": 1,
+               "edx": 2, "dx": 2, "dl": 2, "dh": 2}
+    clobbers = {}
+    for ins in instructions:
+        written = {ins.reg_name(reg) for reg in ins.regs_access()[1]}
+        clobbers[ins.address] = {aliases[name] for name in written if name in aliases}
+    untouched = set()
     remaining = set()
     for ins in instructions:
         if ins.group(capstone.CS_GRP_JUMP):
@@ -100,6 +102,7 @@ def check(image, entry, length, cleanup, model, count, seed, mutations):
 
     def trace(_, address, size, data):
         nonlocal previous
+        untouched.difference_update(clobbers[address])
         remaining.discard((previous, address))
         previous = address
         visited.update(range(address, address + size))
@@ -133,6 +136,7 @@ def check(image, entry, length, cleanup, model, count, seed, mutations):
         for address, width, value in case.inputs:
             initialized.update(range(address, address + width))
             cpu.mem_write(address, (value & MASK).to_bytes(4, 'little')[:width])
+        untouched.update((1, 2))
         stack_writes.clear()
         previous = None
         actual.clear()
