@@ -4,7 +4,9 @@
 
 Each frame the client sorts a room's tiles into lists (`FUN_004dd7c0`):
 - group bits 14..16 of the tile's flags 0 (floors): plain;
-- orientation 15 (roofs): the roof list (`FUN_004dd460`), by group;
+- orientation 15 (roofs): the roof list (`FUN_004dd460`, `roof_list_add`), by
+  group — verified against a model (2026-12-16), Run:
+  `cd tools/emu && .venv/bin/python roof_list_add.py --exe /path/to/game.exe --mutation-check`;
 - orientations 16..19 (lower walls): their own list (`FUN_004dd350`);
 - every other wall: `FUN_004dd180`, which fades it.
 
