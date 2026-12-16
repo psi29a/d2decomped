@@ -19,7 +19,7 @@ XrefsTo gave four callers: `item_text_ear_name` (0x484c90), `item_text_ear_name2
 Three facts that fix what the callers left open:
 
 - The capacity gate compares in words with signed tests: it switches to the block table
-  when `len(p1) + len(name) + 5 <= lim`, copies p1 alone when the limit still fits p1, and
+  when `len(p1) + len(name) + 5 <= lim`, copies p1 alone when `len(p1) < lim` (strict: at equal length the destination is left untouched and `len(p1)` is answered), and
   otherwise writes nothing and answers `len(p1)`.
 - Style is remapped through the byte table before the jump: styles 0 and 12 share the first
   block, style 4 reaches the default bracket block and style 5 the " di " block; any style
