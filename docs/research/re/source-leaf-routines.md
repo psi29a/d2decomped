@@ -23,3 +23,4 @@ Cleanup excludes the return address. Sizes and cleanup are in bytes.
 | `FUN_0042e6a0` | `set_dword_7795bc.py` | 7 | 0 | call `00437550` | Store ECX at 0x7795bc. |
 | `FUN_0042e6b0` | `set_dword_779954.py` | 11 | 0 | call `00437550` | Store 1 at 0x779954. |
 | `FUN_0042f6d0` | `read_dword_779974.py` | 6 | 0 | call `0043b8bb` | Return the dword at 0x779974. |
+| `FUN_00436ea0` | `read_dword_7799d8.py` | 6 | 0 | call `0043c180` | Return the dword at 0x7799d8. |
