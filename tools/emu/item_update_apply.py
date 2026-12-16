@@ -370,7 +370,7 @@ def fixed_cases():
              ans_class=1, a2d=0, ans_b=1),        # f13 gate: word 0 runs
         case(a14=0, a4a=0, edi_word=0, bx_mode=0,
              ans_class=1),                        # f14 bx 0 skips 0x2d
-        case(edi_word=5, ans_c=1, arg=1),         # f15 last path gate
+        case(edi_word=5, ans_c=1, arg=1, a14=0, a4a=0),  # f15 last path gate
         case(a14=0, a4a=0, edi_word=0, bx_mode=2,
              ans_class=1, a2d=1, ans_b=1, arg=1),  # f16 recalc gate runs
         case(a14=0, a4a=0, edi_word=5),           # f17 [EDI] 5, last path
