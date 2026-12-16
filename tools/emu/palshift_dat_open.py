@@ -32,7 +32,7 @@ names.tsv): each id below the count that equals the block's first dword puts the
 block's pointer at [DAT_0x7b9578] + 4 + id * 8 (that global is a pointer; the
 oracle seeds it with its own table buffer), and the answer is the last count.
 
-The oracle hooks the eight callees and compares the call log, the answer,
+The oracle hooks the callees and compares the call log, the answer,
 DAT_0x7b957c, the block's bytes and the seeded table buffer. Before each run the
 stack under the entry ESP is filled with zeros: the function copies a fixed string
 into its frame and then scans that frame for the terminator, so an untouched frame
@@ -299,10 +299,18 @@ def fixed_cases():
 
 
 def random_cases(rng, n):
-    return [Case(rng.getrandbits(32) & 0xFFFF, rng.getrandbits(32), rng.random() < 0.75,
-                 bytes(rng.getrandbits(8) for _ in range(DATA)),
-                 bytes(rng.getrandbits(8) for _ in range(3)), rng.randrange(SLOTS),
-                 rng.getrandbits(32), rng.random() < 0.15, False) for _ in range(n)]
+    cases = []
+    for _ in range(n):
+        opens = rng.random() < 0.75
+        node_set = rng.random() < 0.15
+        handle = rng.getrandbits(32)
+        if opens or node_set:
+            handle = handle or 1          # a success flag always has a live handle
+        cases.append(Case(rng.getrandbits(32) & 0xFFFF, handle, opens,
+                          bytes(rng.getrandbits(8) for _ in range(DATA)),
+                          bytes(rng.getrandbits(8) for _ in range(3)), rng.randrange(SLOTS),
+                          rng.getrandbits(32), node_set, False))
+    return cases
 
 
 def compare(number, case, got, want):
