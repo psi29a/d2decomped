@@ -16,3 +16,4 @@ Cleanup excludes the return address. Sizes and cleanup are in bytes.
 |---|---|---:|---:|---|---|
 | `FUN_00401070` | `init_sparse_fields_808.py` | 29 | 0 | call `004082e0` | Install 0x6ff984 and zero fields at +4, +8, +0x408 and +0x808. |
 | `FUN_00401210` | `field_04_nonzero.py` | 9 | 0 | call `00407a80` | Test the dword at ECX+4 for nonzero. |
+| `FUN_00402c10` | `compare_unsigned_at_0.py` | 28 | 0 | data `00402ee0` | Compare unsigned fields at offset 0 returning minus one, zero or one. |
