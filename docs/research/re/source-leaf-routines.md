@@ -93,3 +93,4 @@ Cleanup excludes the return address. Sizes and cleanup are in bytes.
 | `FUN_004bac60` | `assign_arg_offset_36.py` | 13 | 4 | data `006da724` | Store argument at ECX plus 36 and return it. |
 | `FUN_004bad70` | `return_zero_pop_four.py` | 5 | 4 | data `006da708` | Clear EAX and discard one argument. |
 | `FUN_004bb200` | `assign_arg_offset_32.py` | 13 | 4 | data `006da7c4` | Store argument at ECX plus 32 and return it. |
+| `FUN_004bb990` | `assign_arg_offset_24.py` | 13 | 4 | data `006da7bc` | Store argument at ECX plus 24 and return it. |
