@@ -12,7 +12,7 @@ cd tools/emu && .venv/bin/python slot_push_five.py --exe /path/to/game.exe --mut
 
 | Address | Name | Reading | d2d |
 |---|---|---|---|
-| `FUN_0044b440` | `slot_push_five` | ECX a value: stores it in slot `DAT_007a044c` of the table at `0x7a0424` and writes `DAT_007a044c + 1`; at a count of 5 or more it reports and does not return | not ported |
+| `FUN_0044b440` | `slot_push_five` | ECX a value: stores it at `0x7a0424 + count * 4` (the count is `DAT_007a044c`) and writes `DAT_007a044c + 1`; at a count of 5 or more it reports and does not return | not ported |
 
 ## `FUN_0044b440` (`slot_push_five`)
 
@@ -37,16 +37,17 @@ cd tools/emu && .venv/bin/python slot_push_five.py --exe /path/to/game.exe --mut
 ```
 
 The value arrives in `ECX` and the slot is `count * 4`, so the table at
-`0x7a0424` holds five dwords and the count at `0x7a044c` sits right behind the
-last one, at `0x7a0424 + 0x28`.  On the store path the function answers the new
-count in `EAX` and touches nothing else.
+`0x7a0424` holds five dwords (offsets `0x00`..`0x13`, addresses
+`0x7a0424`..`0x7a0437`).  The count at `0x7a044c` is at `0x7a0424 + 0x28`, not
+right behind the slots: there is a gap of `0x14` bytes.  On the store path the
+function answers the new count in `EAX` and touches nothing else.
 
 The report path is the overflow guard: a count already at 5 means the table holds
 its five entries, so the function reports and stops.  `FUN_00408090` is
 `assert_caller_address` (names.tsv:17, runtime-support.md "The internal-e..."),
 which answers its own return address, so the pair `PUSH 0xaa; CALL` hands `0xaa`
-(170) to the reporter together with the address `0x44b454`.  `FUN_00408a60` takes
-the name at `0x6cc837` and that line.  `DumpBytes 0x6cc837 0x6cc870` on
+(170) to the assert and the address `0x44b454` on to the reporter.  `FUN_00408a60`
+takes the name at `0x6cc837` and that caller address `0x44b454`.  `DumpBytes 0x6cc837 0x6cc870` on
 2026-12-14 shows the byte at `0x6cc837` is `00` and `"Diablo II.EXE"` starts at
 `0x6cc838`, so the name the reporter is handed is the empty string: the pointer
 sits on the NUL in front of the text.  Then `PUSH -1; CALL 0x681e09`; Ghidra
@@ -69,9 +70,12 @@ reached from the `JL`.
 0044b4d8  RET
 ```
 
-An empty table is the same guard with a different line, and otherwise the four
-loaded slots move down one and the count drops by 1.  The two functions are the
-push and the pop of a five-deep stack of dwords.
+An empty table is the same guard with a different line, and otherwise the
+listed instructions copy slot 1 into slot 0, slot 2 into slot 1 and slot 3 into
+slot 2, then drop the count by 1.  Slot 4 is not copied to slot 3, which keeps
+the value moved there from slot 2: with A..E in the five slots the four counted
+slots become B, C, D, D.  The pop is therefore queue-like (FIFO) rather than a
+stack pop: after pushing A then B, it returns A.
 
 Callers of `FUN_0044b440` (XrefsTo, 2026-12-14): `FUN_0044f360` at `0x44f753`
 and `FUN_0044d080` at `0x44d08d`.  [net-join.md](net-join.md):385 records the
