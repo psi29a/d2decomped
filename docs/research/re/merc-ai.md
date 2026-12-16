@@ -158,6 +158,19 @@ a merc whose level a kill raises (`FUN_0057e860`) has its new level-up
 life, its items' max life left out, and one above that loses the rest
 (d2d `Fight::merc_share`; `tools/emu/merc_levelup.py`).
 
+## Its stats sent to the client (FUN_005726c0)
+
+`FUN_005726c0` takes its owner in ECX and asks it for the hireling
+(`FUN_00574ec0`, index 7, flag 0); with none it returns without sending
+(0x5726ce..0x572831). With one it reads fourteen stats of the hireling at
+layer 0 — `FUN_00625480` for 0xc, 0x6, 0xd and 0x1e, `FUN_006253b0` for
+0x0, 0x2, 0x7, 0x1f, 0x27, 0x29, 0x2b and 0x2d — adding 0x17 into 0x15 and
+0x18 into 0x16, in that order. Each total goes out as a unit stat set
+packet (`FUN_005718c0`, net-packets.md:335) naming the hireling and the
+stat: so the client sees 0x15 and 0x16 carry the pairs, and the five
+callers (`0x533f40`, `0x56b338`, `0x5733f0`, `0x579be0`,
+`0x57e950`) can repeat the sync after a change (`tools/emu/merc_stats_send.py`).
+
 ## Its life regeneration
 
 The level-up (`FUN_00572840`; its callers: the save's merc `FUN_00533c70`,

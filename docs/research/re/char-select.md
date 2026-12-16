@@ -172,6 +172,21 @@ clears `0x779dd8`, then reads the mode `DAT_007795ec` (written by
   Then `FUN_00438f70` scans the save folder.
 - Every mode then runs `FUN_00439210` and the drawer `FUN_00438560`.
 
+The line builder, `FUN_0043a460(name, line, kind, type)` (`RET 0x10`,
+giving 1): a 0x350-byte block from the debug allocator (`.\Src\CharSel.cpp`
+line 0xbaf), the first wide string narrowed into it at +0 with a 0x100 byte
+capacity (`FUN_005263e0`), the second copied wide at +0x100 (`wide_copy`),
+the face bytes at +0x300 cleared with +0x301 set to 1, the tint bytes at
++0x310 filled with 0xff, the portrait composite `FUN_005066c0(type, 5,
++0x300, +0x310)` kept at +0x338 with `kind` at +0x334, layer 0
+(`FUN_005051a0`), frame 0 (`composite_set_frame`) and mode 5
+(`composite_set_mode`), then the block appended to the list threaded through
++0x34c behind `0x779dbc`, `0x779dc4` bumped and `FUN_00438560` run. The
+four call sites push `(name, line, 1, 0xc)` twice and `(name, line, 2,
+0x12)` twice, the second pair from `char_select_count_line`
+(`FUN_0043a610`) and `FUN_0043aab0`. `tools/emu/char_select_line_add.py`
+runs the builder on random cases.
+
 The save folder scan, `FUN_00438f70`:
 
 - `FindFirstFileA("<save dir>*.d2s")` (the folder from `FUN_00407050`,

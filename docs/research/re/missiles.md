@@ -335,6 +335,36 @@ PrimePoisonNova (do 99, FUN_005ccd10) has its own 16 (0x6e31e8 / 0x6e31a8,
 the second at Param2 << 6. Re-check: `cd tools/emu && uv run python -c
 "import emu,struct; e=emu.Emu(); print(struct.unpack('<64i', e.read(0x6e1288, 256)))"`.
 
+## A star burst — FUN_0056d4e0 (the helper of hit 38 and 45)
+
+`FUN_0056d4e0` (0x56d4e0..0x56d5eb; ECX game, EDX a count, one params block on
+the stack) makes a burst out of that one block: it writes a pair of offsets
+into params[7] / params[8] and runs `FUN_0059fa30`, again and again. Hit 38
+(`005ac0a0`) counts (level − 1) × Param2 + Param1 and falls back to the skill's
+calc4, at least 1; hit 45 (`005ac480`) passes Param1. Both zero the 0x5c block,
+set flags 3 and the path callback `0x5ac040` (hit 45 only when Param2 is set).
+
+The count is checked first. `(count − 1) × 0x66666667` keeps its high word,
+`SAR 1` with the sign bit added back, and a quotient over 7 runs the
+internal-error path (line 0xf0d, DAT_006cc837, `FUN_00681e09(-1)`); a count of
+40 is the last one through. Then (14, −14) goes into the two words, the last
+row of the ring table below, and the first missile is made.
+
+The stack word then becomes a budget of count − 1, and seven arms run while it
+is not exactly 0. An arm lays up to four pairs, two missiles at a time, while
+the budget is over 0: the magnitudes at 0x6e14f4 / 0x6e14c8 (18/8, 20/2,
+17/11, 20/4, 15/13, 19/6, 18/9) against the signs at 0x6e1510 (−1, 1, 1, −1)
+and 0x6e14e4 (−1, −1, 1, 1), the second missile of a pair taking the two
+factors swapped — eight points on a circle of 20 subtiles. A ninth missile per
+arm comes from the two-word table at 0x6e14a8 / 0x6e1488: (20, 0), (−20, 0),
+(0, 20), (0, −20), (14, 14), (−14, 14), (−14, −14). A pair costs 2 of the
+budget and the ninth costs 1, so the budget decides how far the ring gets while
+the arms run to the end unless it lands on exactly 0.
+
+d2d carries the nova's 64 as `rules::kNovaRing`
+(`components/rules/combat/missiles.hpp`); this burst's two tables have no row
+there yet. `tools/emu/missile_star_burst.py --mutation-check` proves the trace.
+
 ## Its frame direction — FUN_00620100 → FUN_006487f0, FUN_00600c90
 
 A missile faces the 64-step direction its path holds at +0x64 (FUN_0059fa30
@@ -864,6 +894,27 @@ tests/game/test_merc_pierce.cpp). A merc's plain arrow takes its
 charges at the bow (`seed_pierce`) and spends them the same way
 (`plain_missile_hits`), passing the unit it struck last (LastCollide) and,
 as the skill path does, any unit on its `struck` list.
+
+## Pierce charges, client copy — FUN_004cd420 (EAX the owner, the missile on the stack)
+
+Cited. The client's copy of the seed above, tail-called by `FUN_004cd540` at
+0x4cda63 with the missile it just built (ESI) and that missile's owner
+(`[EDI+4]`), which the caller has just passed to `FUN_00621ce0`. The owner gate
+holds as in FUN_0059f940 (null, type 0 or 1; any other type returns), the row
+comes from `FUN_0064a3e0` (a type 3 missile's `+4`, 0 for any other type, so a
+non-missile lands on row 0) against the same tables header, and the same Pierce
+byte is tested (byte +4 & the mask at 0x6ce270, 4). When both Pierce stats are zero the routine returns at once, before the
+remote-player case, leaving the missile stat at 0 with no draw. The chance is
+skill_pierce plus item_pierce, and one case differs: an owner that is a player and *not* the
+client's own (`FUN_00463dd0`, client_player) takes a flat chance of 100 and a
+seed of 0, so another player's volley is drawn from a fixed state. The rest
+seed {the owner's stat 0x148, 666} and draw `% 100` while the draw is under the
+chance (signed compare), at most 4 times, then set the missile's stat 0x148 to
+the count. An index at or past the row count leaves the row at 0 and the flag
+test reads address 4; the one call site cannot reach that.
+
+Re-check: `cd tools/emu && .venv/bin/python pierce_charges_command.py --exe
+/path/to/game.exe --mutation-check` (19 mutants caught).
 
 `FUN_00597e20(game, monster, client)` sends one client a monster's mode
 change (`FUN_00598220` calls it for each client while unit +0xc4 bit 0 is

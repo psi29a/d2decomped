@@ -162,9 +162,13 @@ m3en m3ex m3el, 35..37 m1rn m2rn m3rn, 38 edns, 39 edxs, 40 ulvl, 41 blvl,
 - `edmn` / `edmx` are elemental damage in whole points (`edns` / `edxs` in
   256ths), `mps` = mana cost × 25 / 2, `ulvl` = character level, `blvl` =
   base skill level.
-- `math` / `madm` / `macr` (FUN_00647e00): the skill's passive calc for
-  its to-hit / damage / crit mastery stat (0x156..0x158 melee, 0x159..0x15b
-  throw).
+- `math` / `madm` / `macr` (FUN_00647e00, `skill_mastery_calc`): the skill's
+  passive calc for its to-hit / damage / crit mastery stat (0x156..0x158 melee,
+  0x159..0x15b throw). Its fourth argument picks the code pair (0/1/2), it scans
+  the row's five +0x98 words for the melee or throw tag, and hands the +0xa4
+  offset (`+idx*4`) to FUN_00646ca0 (`skill_calc_at`); a null row, an index past
+  the count at [0x744304]+0xba0, level <= 0 or no matching tag yield 0. See
+  `tools/emu/skill_mastery_calc.py`.
 The keywords aren't in game.exe's strings: they come from skillcalc.txt /
 misscalc.txt, which FUN_00612750 loads, so game.exe can compile the calc
 text itself (see below). 1.14d also ships the compiled .bin.
