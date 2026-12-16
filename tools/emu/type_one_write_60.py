@@ -12,8 +12,10 @@ def model(c):
     # Include tags that look like type one after truncation.
     kind = (1, 0, 1, 2, 1, 3, 0x10001, 0xffffffff)[c.i % 8]
     link = c.q if c.i % 3 else 0
-    c.put(c.p, kind)
-    c.put(c.p + 20, link)
+    if c.c:
+        c.put(c.p, kind)
+    if c.c and kind == 1:
+        c.put(c.p + 20, link)
     valid = c.c and kind == 1 and link
     if valid:
         c.store(c.q + 60, c.d, 4)
