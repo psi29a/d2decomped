@@ -55,7 +55,7 @@ import random
 from pathlib import Path
 
 import emu
-from unicorn.x86_const import UC_X86_REG_ECX
+from unicorn.x86_const import UC_X86_REG_ECX, UC_X86_REG_EIP, UC_X86_REG_ESP
 
 GAME_SHA256 = "631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf"
 FUNC = 0x4FB5A0
@@ -204,12 +204,19 @@ def verify(machine, rig, cfg, claim=None):
     rig.answer = _u32(cfg["font_answer"])
     rig.reset()
 
-    got = _u32(machine.call(FUNC, regs={"eax": _u32(cfg["font_id"])}, limit=CALL_LIMIT))
+    answer = machine.call(FUNC, regs={"eax": _u32(cfg["font_id"])}, limit=CALL_LIMIT)
+    eip = machine.mu.reg_read(UC_X86_REG_EIP)
+    if eip != emu.RET_MAGIC:
+        raise CaseFailure(f"{cfg!r}: did not return cleanly: eip=0x{eip:08x}")
+    esp = machine.mu.reg_read(UC_X86_REG_ESP)
+    if esp != emu.STACK + emu.STACK_SIZE - 0x1000:
+        raise CaseFailure(f"{cfg!r}: left ESP at 0x{esp:08x}")
+    got = _u32(answer)
     spacing = _u32(machine.r32(SPACING))
     want = model(cfg, claim)
     seen = (spacing, got, tuple(rig.fonts), rig.heights)
     problems = [f"{name}: {g} != {w}" for name, g, w
-                in zip(("spacing", "eax", "fonts", "heights"), seen, want) if g != w]
+                in zip(("spacing", "eax", "fonts", "heights"), seen, want, strict=True) if g != w]
     if problems:
         raise CaseFailure(f"{cfg!r}: " + "; ".join(problems))
 
