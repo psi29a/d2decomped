@@ -8,7 +8,10 @@ The shared rig checks the image hash, executes original instructions with
 synthetic inputs and compares EAX, return address, stack cleanup, preserved
 EBX/ESI/EDI/EBP, stack saves and ordered non-stack stores. A read must
 use bytes initialized by that case or written by the routine. The rig requires
-every instruction byte to execute across the cases. This does not establish
+every instruction byte and both feasible outcomes of each conditional jump
+across the cases. At 0x4435e5 the taken edge is impossible because the
+sign-extended byte is at most 127. Small case counts can fail coverage.
+These checks do not establish
 all paths, valid game inputs, caller intent or parity with the port.
 Reference gives the hexadecimal caller column from game-calls.tsv.
 ExportCalls.java uses the containing function's entry point when known,

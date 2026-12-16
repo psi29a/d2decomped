@@ -6,6 +6,7 @@ import os
 import random
 from pathlib import Path
 
+import capstone
 import pefile
 import unicorn as uc
 from unicorn import x86_const as x
@@ -43,18 +44,34 @@ def check(image, entry, length, cleanup, model, count, seed, mutations):
     cpu = uc.Uc(uc.UC_ARCH_X86, uc.UC_MODE_32)
     page = entry & ~4095
     cpu.mem_map(page, 8192)
-    cpu.mem_write(entry, image.get_data(entry - image.OPTIONAL_HEADER.ImageBase, length))
+    code = image.get_data(entry - image.OPTIONAL_HEADER.ImageBase, length)
+    cpu.mem_write(entry, code)
+    decoder = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
+    decoder.detail = True
+    instructions = list(decoder.disasm(code, entry))
+    remaining = set()
+    for ins in instructions:
+        if ins.group(capstone.CS_GRP_JUMP):
+            remaining.add((ins.address, ins.address + ins.size))
+            remaining.add((ins.address, ins.operands[0].imm))
+    # After rejecting signed bytes below 32, no sign-extended byte
+    # reaches 128. The second rejection edge cannot be exercised.
+    if entry == 0x4435d0:
+        remaining.remove((0x4435e5, 0x4435f0))
     cpu.mem_map(STOP, 4096)
     mapped = set()
     actual = []
     initialized = set()
 
+    visited = set()
+    stack_writes = []
+    previous = None
+
     def read(_, access, address, width, value, data):
         if not initialized.issuperset(range(address, address + width)):
             raise AssertionError(
                 f"{entry:08x} case {index}: undeclared {width}-byte read at {address:#x}")
-    visited = set()
-    stack_writes = []
+
     # Most leaves either have no frame or save EBP. Two save index
     # registers instead. Keep the expected saves separate from heap writes.
     prologue = bytes(cpu.mem_read(entry, 1))
@@ -71,6 +88,9 @@ def check(image, entry, length, cleanup, model, count, seed, mutations):
         writes.append((address, width, value % (1 << (width * 8))))
 
     def trace(_, address, size, data):
+        nonlocal previous
+        remaining.discard((previous, address))
+        previous = address
         visited.update(range(address, address + size))
 
     cpu.hook_add(uc.UC_HOOK_MEM_READ, read)
@@ -100,6 +120,7 @@ def check(image, entry, length, cleanup, model, count, seed, mutations):
             initialized.update(range(address, address + width))
             cpu.mem_write(address, (value & MASK).to_bytes(4, 'little')[:width])
         stack_writes.clear()
+        previous = None
         actual.clear()
         cpu.emu_start(entry, STOP, count=64)
         expected_stack = [(STACK - 4 * n, 4, saved[r]) for n, r in enumerate(pushes, 1)]
@@ -128,6 +149,9 @@ def check(image, entry, length, cleanup, model, count, seed, mutations):
                     caught.add(name)
     if visited != set(range(entry, entry + length)):
         raise AssertionError(f"{entry:08x}: incomplete instruction coverage")
+    if remaining:
+        missing = ", ".join(f"{src:#x}->{dst:#x}" for src, dst in sorted(remaining))
+        raise AssertionError(f"{entry:08x}: uncovered branches {missing} (increase --count)")
     if mutations and required - caught:
         raise AssertionError(f"surviving mutations: {required - caught}")
     print(f"ok {entry:08x}: {count} cases, {length} bytes covered", sorted(caught))
