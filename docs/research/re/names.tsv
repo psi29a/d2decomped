@@ -1394,6 +1394,7 @@ address	name	evidence
 004f5160	renderer_resolution	returns DAT_007c8cb8, the resolution index for FUN_004f5570 (video-drivers.md)
 004f5170	renderer_perspective_allowed	returns DAT_0072da4c, 0 below mode 4 (video-drivers.md; menu.md's perspective enabled test) Oracle renderer_perspective_allowed.py; measured 2026-12-11.
 004f5180	video_aspect_get	no argument, no frame: mov eax,[ds:0x72da7c] then ret; EAX is that word and nothing is written. Only caller FUN_004f9cc0 (Src/Src/D2WinMain.cpp) at 0x4f9e00, which tests the answer against zero. The other instruction in the binary that touches this word is video_aspect_free (FUN_004f5280), which stores 0; its meaning beyond that was not traced here (video-aspect-get.md). Verified with tools/emu/video_aspect_get.py
+004f51c0	signed_min_four_7c8cb0	Test signed global against four inclusive (source-leaf-routines.md)
 004f51d0	renderer_perspective_on	DAT_0072da48 while DAT_0072da4c (video-drivers.md "What the 3D drivers add")
 004f51e0	renderer_set_perspective	sets DAT_0072da48; FUN_00405c30 (-per) and the Perspective row FUN_0047d130 (video-drivers.md)
 004f5210	get_light_option	Returns DAT_0072da50. 4 callers, ported: FUN_00473470, FUN_00475780, FUN_004de730 (unnamed-frontier.md)

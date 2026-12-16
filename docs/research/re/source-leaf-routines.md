@@ -105,3 +105,4 @@ Cleanup excludes the return address. Sizes and cleanup are in bytes.
 | `FUN_004e6c50` | `bound_index_a80.py` | 24 | 0 | call `0054e600` | Return index if nonnegative and below count at +0xa80 else minus one. |
 | `FUN_004efc20` | `row_23c_field_332.py` | 43 | 0 | call `004f2b20` | Check signed index and read offset 332 at stride 572 or return zero. |
 | `FUN_004f4110` | `row_23c_field_348.py` | 43 | 0 | call `004f4a30` | Check signed index and read offset 348 at stride 572 or return zero. |
+| `FUN_004f51c0` | `signed_min_four_7c8cb0.py` | 13 | 0 | call `004d97f0` | Test signed global against four inclusive. |
