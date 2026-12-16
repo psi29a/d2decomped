@@ -659,6 +659,7 @@ address	name	evidence
 00467e90	cursor_row_length	EAX row: the cursor table row's +8 frames << 8 (client-frontier.md)
 00467f20	cursor_click_left	Keeps the click's x, y (0x7a6ab0, 0x7a6aac) and tick; marks the event unhandled (+0x18); unless the cursor state is 5, a state with a handler (table 0x712020, 0x1c bytes) moves to state 5 with mode 4. 4 callers, ... (unnamed-frontier.md)
 00467fa0	cursor_click_right	As cursor_click_left; state 5 goes to mode 5, else state 1. 5 callers, among them FUN_0048b7c0, FUN_004a6840, FUN_004a6920 (unnamed-frontier.md)
+00468010	publish_pair_mode_six	Publish ECX and EDX with both mode fields set to six (source-leaf-routines.md)
 004680a0	client_cursor_item	returns the exact client cursor-unit pointer at 0x7a6abc; no branch or callee (client-frontier.md)
 004684c0	cursor_draw	With a cursor up (DAT_007a6b08): an item cursor (kind 4, states 5..7) draws the item's cel centred on the mouse (d2d_gfx_item_cel_draw); else the state's draw function (0x712024 + mode × 0x1c). Callers FUN_0044c990, ... (unnamed-frontier.md)
 00468820	stub_468820	Returns. Only caller FUN_0044c990 (unnamed-frontier.md)

@@ -65,3 +65,4 @@ Cleanup excludes the return address. Sizes and cleanup are in bytes.
 | `FUN_00459140` | `set_dword_7a51a4.py` | 11 | 0 | call `004654c0` | Store 2 at 0x7a51a4. |
 | `FUN_00460480` | `set_dword_7a5238.py` | 7 | 0 | call `00482ef0` | Store ECX at 0x7a5238. |
 | `FUN_00463810` | `type_one_read_44.py` | 23 | 0 | call `00464a60` | Type one with nonnull link at +20, read at link plus 44 (4 bytes, fallback 0). |
+| `FUN_00468010` | `publish_pair_mode_six.py` | 28 | 0 | call `004c4620` | Publish ECX and EDX with both mode fields set to six. |
