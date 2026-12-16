@@ -39,9 +39,9 @@ keep whatever was there.  Offsets are relative to the record's start
 | Offset | Width | Value | What the docs say about it |
 |---|---|---|---|
 | +0x0 | dword | 1 | the record's first field, 1 for both button records |
-| +0x8 | word | `0xd08` | the string the button shows: [store.md](store.md):128 gives 0xd07 for buy and 0xd08 for sell |
+| +0x8 | word | `0xd08` | the string the button shows: [store.md](store.md):129-130 gives 0xd07 for buy and 0xd08 for sell |
 | +0xa | dword | 3 | [menu.md](menu.md):77 calls `0x7bc9ea` the store-state table that `FUN_00488b00` and `FUN_00488f10` copy from |
-| +0xe | word | 4 | the id `FUN_00488e10` (`tabs_select_by_id`) compares against its argument, [frontier-ring.md](frontier-ring.md):231 |
+| +0xe | word | 4 | the id `FUN_00488e10` (`tabs_select_by_id`) compares against its argument, [frontier-ring.md](frontier-ring.md):234 |
 | +0x10 | dword | 4 | 3 for the buy record, 4 for this one |
 
 `ECX` holds the constant 4 that fills the +0xe word and the +0x10 dword.  No
@@ -52,7 +52,7 @@ the offset when the function returns.
 
 `0x00487e20` (55 bytes) is the buy record: the same shape with `0xd07` at +8, 2
 at +0xa, 2 at +0xe and 3 at +0x10.  `0x00487ea0` (`store_tab_reset`,
-names.tsv:891) writes the same five offsets with 0 at +8, 1 at +0xa, 0 at +0xe
+names.tsv:1019) writes the same five offsets with 0 at +8, 1 at +0xa, 0 at +0xe
 and 1 at +0x10, and 0 at +0.  The three scale the index by 20 and the three read
 nothing.
 
