@@ -3,12 +3,12 @@
 // The item stats that cast a skill (FUN_005c0470, FUN_005c05a0) from the events that raise them: skill on hit
 // (198) as a blow that raises the striker's event 5 / 6 lands (FUN_0057c6c0), skill on attack (195) on the melee
 // swing's event 7 hit or miss, before the take (FUN_0057d4f0 0x57d60d), skill on kill (196) on event 9 with no
-// record or a weapon's (hit flag 0x20) and not another's, skill when struck (201) on the struck player's event
-// 1 / 2 with result flag 4 (FUN_0057c6c0 0x57c7f3); skill on death (197, FUN_005c0670) on the dying player's
-// event 10 before its death mode, skill on level-up (199) on event 12 after the refill (FUN_0057e510 0x57e58a).
-// Each here is a Nova at a chance of 100: with the item flag (on hit, attack, kill) its ring is centred on the
-// other unit (ItemEffect 36, FUN_005d4db0); when struck, on death and on level-up (flag 0) on the wearer. Needs
-// the game data; SKIPs without it.
+// record or a weapon's (hit flag 0x20) and not another's, skill when struck (201) on the struck player's or merc's
+// event 1 / 2 with result flag 4 (FUN_0057c6c0 0x57c7f3); skill on death (197, FUN_005c0670) on the dying
+// player's event 10 before its death mode, skill on level-up (199) on event 12 after the refill (FUN_0057e510
+// 0x57e58a). Each here is a Nova at a chance of 100: with the item flag (on hit, attack, kill) its ring is centred
+// on the other unit (ItemEffect 36, FUN_005d4db0); when struck, on death and on level-up (flag 0) on the wearer.
+// Needs the game data; SKIPs without it.
 
 #include <ai.hpp>
 #include <ai/units.hpp>
@@ -27,6 +27,7 @@
 #include <world.hpp>
 
 #include <algorithm>
+#include <array>
 #include <cassert>
 #include <cmath>
 #include <cstddef>
@@ -164,6 +165,33 @@ int main() try {
         struck.landed = false;
         fight.struck_events(struck, now);
         assert(fight.pending.empty());
+    }
+    // The merc's gear too (FUN_00573cb0 installs the same stat hook): a record on it in hurt_side, its own ring.
+    {
+        const auto& striker = zombie();
+        actor->merc = Monster{};
+        actor->merc->mode = "NU";
+        actor->merc_st = {};
+        actor->merc_st.level = 20;
+        actor->merc_st.life = 1000;
+        actor->merc->set_life_fine(1000 << 8);
+        actor->merc->unit.x = actor->player.x - 2.f; actor->merc->unit.y = actor->player.y;
+        d2d::d2s::Item armor;
+        armor.location = d2d::d2s::item_location::kEquipped;
+        armor.slot = d2d::d2s::body_location::kTorso;
+        armor.props.push_back(d2d::d2s::ItemProp{ .stat = d2d::rules::kStatSkillOnGetHit, .param = nova << 6 | 5, .value = 100 });
+        actor->character.merc_items = { std::move(armor) };
+        std::array<Foe, 2> side{};
+        side[1] = fight.merc_foe(now);
+        d2d::rules::StruckBlow struck;
+        struck.damage = 5;
+        struck.striker = striker.id;
+        side[1].blows.push_back(struck);
+        fight.hurt_side(side, now);
+        assert(ring_at(actor->merc->unit.x, actor->merc->unit.y));
+        actor->merc.reset();
+        actor->character.merc_items.clear();
+        fight.pending.clear();
     }
 
     // On level-up: after the refill, with no other.
