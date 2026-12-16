@@ -144,3 +144,4 @@ Cleanup excludes the return address. Sizes and cleanup are in bytes.
 | `FUN_00600d30` | `is_pair_8_16.py` | 37 | 8 | call `006000b0` | Accept only arguments eight and sixteen. |
 | `FUN_00638ac0` | `compare_unsigned_at_4.py` | 30 | 0 | data `00638ae0` | Compare unsigned fields at offset 4 returning minus one, zero or one. |
 | `FUN_00638cc0` | `address_96cab0.py` | 6 | 0 | call `00578790` | Return fixed address 0x96cab0. |
+| `FUN_0063e7e0` | `lookup_signed_byte_pair.py` | 35 | 12 | call `004ae7b0` | Sign extend two indexed bytes into separate output dwords. |
