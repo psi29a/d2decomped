@@ -16,9 +16,10 @@ def model(c):
     index = indices[c.i % len(indices)]
     c.c = index
     c.put(0x7bc9a0, base)
-    c.put(0x7bc9a4, count)
     if not base:
         return 0
+    if index >= 0:
+        c.put(0x7bc9a4, count)
     record = (base + 142 * index) & 0xffffffff if 0 <= index < count else 0
     c.put(record + 61, c.v, 1)
     return (c.p & ~255) | (c.v & 255)
