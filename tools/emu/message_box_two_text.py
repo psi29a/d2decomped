@@ -51,7 +51,7 @@ import struct
 from pathlib import Path
 
 from unicorn.x86_const import (UC_X86_REG_EBX, UC_X86_REG_ECX, UC_X86_REG_EDX,
-                               UC_X86_REG_EIP)
+                               UC_X86_REG_EIP, UC_X86_REG_ESP)
 
 import emu
 
@@ -135,6 +135,9 @@ class Rig:
                edx=case["text"], limit=CALL_LIMIT)
         if m.mu.reg_read(UC_X86_REG_EIP) != emu.RET_MAGIC:
             raise RuntimeError("did not return")
+        esp = m.mu.reg_read(UC_X86_REG_ESP)
+        if esp != emu.STACK + emu.STACK_SIZE - 0x1000:
+            raise RuntimeError(f"FUN_{FUNC:08x} left ESP at 0x{esp:08x}")
 
     def observe(self, case):
         return {"calls": list(self.calls),
