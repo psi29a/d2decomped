@@ -762,8 +762,20 @@ unit's death).
   (`FUN_005d9460`).
 - **Leap Attack** (Korlic: srvstfunc 41 `FUN_005da540`, do 78
   `FUN_005da7e0`): a landing spot by the target (`FUN_00645ca0`); none, in
-  reach a plain attack. Flags 0x1080, state 0x12, the target's state 0x36
-  cleared (`FUN_00570420`). Events by flags: 0x100 take off
+  reach a plain attack. Flags 0x1080, state 0x12, and a call to
+  `FUN_00570420` (`leap_stun`) only when the target has state 0x36.
+  Verified against a model (2026-12-16): the function returns when the
+  target has state 0x36, so through this caller the body does not run;
+  as read it skips a null target, a non-monster (type word not 1), a
+  unique-flag target (monster_flag_test mask 8) or a MonStats boss, and
+  else extends the target's stat list for state len (`FUN_006256b0`) to
+  frame [owner+0xa8] + len with event 0xc, or when none, makes a list
+  (`FUN_006251f0` kind 2, expiry frame +0x64 literal) with state word
+  0x15, end routine `0x56e900`, hangs it on the target, sets state 0x15
+  and queues event 0xc, then mode 1 on the target (`FUN_005a7e60` /
+  `FUN_005a7c20`) and target `+0xc4` bit 0 clear. Run: `cd tools/emu &&
+  .venv/bin/python leap_stun.py --exe /path/to/game.exe --mutation-check`.
+  Events by flags: 0x100 take off
   (`FUN_005da120` / `FUN_005da490`), 0x80 fly (`FUN_005d9f70`), 0x200
   strike (`FUN_005da660`: to-hit, knockback, calc1 % more damage, the
   element).
