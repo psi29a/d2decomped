@@ -30,7 +30,7 @@ import struct
 from pathlib import Path
 
 import emu
-from unicorn.x86_const import UC_X86_REG_EAX, UC_X86_REG_ESP
+from unicorn.x86_const import UC_X86_REG_EAX, UC_X86_REG_EIP, UC_X86_REG_ESP
 
 GAME_SHA256 = "631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf"
 FUNC = 0x540df0               # event_node_new itself
@@ -153,7 +153,7 @@ FIXED_CASES = [
 
 
 def node_diff(got, want):
-    off = next((i for i, (a, b) in enumerate(zip(got, want)) if a != b), -1)
+    off = next((i for i, (a, b) in enumerate(zip(got, want, strict=True)) if a != b), -1)
     return f"node byte +{off:#x} is {got[off]:#02x}, the model says {want[off]:#02x}"
 
 
@@ -162,6 +162,12 @@ def check_case(machine, case):
     want_log, want_node, want_unit_dc, want_old28 = predict(case)
     rig = Rig(machine, case["node"])
     got_ret = machine.call(FUNC, ecx=case["game"], regs={"eax": case["unit"]}, limit=LIMIT)
+    eip = machine.mu.reg_read(UC_X86_REG_EIP)
+    if eip != emu.RET_MAGIC:
+        raise SystemExit(f"FUN_{FUNC:08x} did not return cleanly: eip=0x{eip:08x}")
+    esp = machine.mu.reg_read(UC_X86_REG_ESP)
+    if esp != emu.STACK + emu.STACK_SIZE - 0x1000:
+        raise SystemExit(f"FUN_{FUNC:08x} left ESP at 0x{esp:08x}")
     got_log = list(rig.log)
     got_node = bytes(machine.mu.mem_read(case["node"], NODE_BLOCK))
     if got_log != want_log:
@@ -184,6 +190,12 @@ def mutated_check(machine, name, case):
     bent_log, bent_node, bent_unit_dc, bent_old28 = mutated_predict(name, case)
     rig = Rig(machine, case["node"])
     got_ret = machine.call(FUNC, ecx=case["game"], regs={"eax": case["unit"]}, limit=LIMIT)
+    eip = machine.mu.reg_read(UC_X86_REG_EIP)
+    if eip != emu.RET_MAGIC:
+        raise SystemExit(f"FUN_{FUNC:08x} did not return cleanly: eip=0x{eip:08x}")
+    esp = machine.mu.reg_read(UC_X86_REG_ESP)
+    if esp != emu.STACK + emu.STACK_SIZE - 0x1000:
+        raise SystemExit(f"FUN_{FUNC:08x} left ESP at 0x{esp:08x}")
     got_log = list(rig.log)
     got_node = bytes(machine.mu.mem_read(case["node"], NODE_BLOCK))
     if got_log != bent_log:
