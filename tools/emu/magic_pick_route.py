@@ -10,14 +10,17 @@ and returns with `ret 0x14` (drops.md, "Magic and rare affixes"). It pushes the
 item into `item_data_30` (FUN_0062a670, which asserts the item, that its word
 at +0 is 4, and that its record pointer at +0x14 is filled, then hands back the
 word at record +0x30). A zero there picks the classic generator FUN_005c12f0;
-any other value picks the expansion generator FUN_005c1560. Both routes then
-push the same seven words - item, flag, and the five incoming words in order -
-and call the generator, whose answer becomes this call's EAX.
+any other value picks the expansion generator FUN_005c1560. Both routes push
+item, flag and then incoming words in order, but not the same count: the
+classic generator takes six words (item, flag and the first four incoming
+words, `ret 0x18`), the expansion generator seven (all five incoming words,
+`ret 0x1c`), and the generator's answer becomes this call's EAX.
 
 The item and its record are real blocks here, so `item_data_30` runs for real
-and the compare reads the fixture's own word. The two generators are hooked with
-nstack 7 (each ends in `ret 0x1c`), logging the seven words they received. The
-comparison covers EAX, that ordered log and both blocks after the call.
+and the compare reads the fixture's own word. The two generators are hooked
+(classic with nstack 6, expansion with nstack 7), logging the words each
+received. The comparison covers EAX, that ordered log and both blocks after
+the call.
 """
 import argparse
 import hashlib
@@ -31,8 +34,8 @@ from unicorn.x86_const import UC_X86_REG_EIP, UC_X86_REG_ESP
 
 GAME_SHA256 = "631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf"
 FUNC = 0x5C1940                # the route itself
-CLASSIC = 0x5C12F0             # FUN_005c12f0: hooked, seven words
-EXPANSION = 0x5C1560           # FUN_005c1560: hooked, seven words
+CLASSIC = 0x5C12F0             # FUN_005c12f0: hooked, six words (RET 0x18)
+EXPANSION = 0x5C1560           # FUN_005c1560: hooked, seven words (RET 0x1c)
 CLASSIC_WORDS = 6              # what FUN_005c12f0 pops
 EXPANSION_WORDS = 7            # what FUN_005c1560 pops
 ITEM_SIZE = 0x20
@@ -100,8 +103,10 @@ def mutated_predict(name, case):
         other = "expansion" if log[0][0] == "classic" else "classic"
         log = [(other, log[0][1])]
     elif name == "word_test_uses_the_dword":
-        other = "expansion" if case["word"] & 0xFFFF == 0 else "classic"
-        log = [(other, log[0][1])]
+        # the whole dword decides: only a zero dword picks the classic route
+        other = "classic" if case["word"] == 0 else "expansion"
+        words = case["words"][:CLASSIC_WORDS - 2] if other == "classic" else case["words"]
+        log = [(other, (case["item"], case["flag"], *words))]
     elif name == "both_routes_use_the_classic":
         log = [("classic", log[0][1])]
     elif name == "both_routes_use_the_expansion":
