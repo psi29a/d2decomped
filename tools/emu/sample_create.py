@@ -6,7 +6,7 @@ Run: cd tools/emu && .venv/bin/python sample_create.py --exe /path/to/game.exe -
 
 # gaps-runs: FUN_00515530
 
-`FUN_00515530` (0x515530..0x5155cf, 159 bytes, bare `RET`, two saved
+`FUN_00515530` (0x515530..0x5155c1, 146 bytes, bare `RET`, two saved
 registers), the sound sample constructor (`sample_create`) of
 `Src\D2SoundSmp.cpp`:
 
@@ -63,7 +63,8 @@ import os
 import random
 from pathlib import Path
 
-from unicorn.x86_const import UC_X86_REG_EAX, UC_X86_REG_ECX, UC_X86_REG_EDX
+from unicorn.x86_const import (UC_X86_REG_EAX, UC_X86_REG_ECX, UC_X86_REG_EDX,
+                               UC_X86_REG_EIP, UC_X86_REG_ESP)
 
 import emu
 
@@ -180,6 +181,12 @@ class Rig:
         self.obj = obj
         answer = machine.call(FUNC, ecx=flags & MASK, edx=payload & MASK,
                               limit=CALL_LIMIT)
+        eip = machine.mu.reg_read(UC_X86_REG_EIP)
+        if eip != emu.RET_MAGIC:
+            raise RuntimeError(f"FUN_{FUNC:08x} did not return cleanly: eip=0x{eip:08x}")
+        esp = machine.mu.reg_read(UC_X86_REG_ESP)
+        if esp != emu.STACK + emu.STACK_SIZE - 0x1000:
+            raise RuntimeError(f"FUN_{FUNC:08x} left ESP at 0x{esp:08x}")
         return {"eax": answer & MASK, "g804": machine.r32(G804),
                 "log": list(self.log), "obj": obj}
 
