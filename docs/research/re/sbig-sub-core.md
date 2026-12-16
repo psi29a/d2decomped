@@ -38,9 +38,12 @@ stop path      n2 = wd + i; when n2 is above both the count and the
 A digit is skipped only when both operands ran out, so the iteration
 count is max(a-remainder, b-remainder, 0) and the exhausted operand's
 missing digits read as 0. When at least one digit is written, the
-in-loop gate fires on the last word and leaves dst's count at wd + i,
-so the stop-path grow branch runs only for an empty operand pair (wd
-above both the count and the capacity).
+in-loop gate (`wd + i >= count`) may fire on the last word: when it
+does, dst's count becomes wd + i + 1; when it does not (count already
+above wd + i, e.g. count 10 with wd 0 and one digit written), the count
+already covers the word. The stop path then sets dst's count to
+wd + i unconditionally, and its grow branch runs only for an empty
+operand pair (wd above both the count and the capacity).
 
 For a >= b, the region sbig_sub runs in, the written words are the
 little-endian difference a - b. The function also runs for other inputs;
