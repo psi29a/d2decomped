@@ -9,7 +9,7 @@ game.exe 1.14d and modeled by an oracle that runs the real bytes.
 
 ## Evidence
 
-Ghidra `Disasm` over `0x5272b0..0x527635` on 2026-12-15, plus raw-byte reads of the image
+Ghidra `Disasm` over `0x5272b0..0x527625` on 2026-12-15, plus raw-byte reads of the image
 (pefile) for the remap table at `0x527644` (`[0, 1, 2, 3, 6, 4, 6, 6, 6, 6, 5, 6, 0]`), the
 dword jump table at `0x527628` (the seven block entries) and the connector records at
 `0x6e0384..0x6e03ae` (" di ", "aeiou", "s ", "sz", " de ", "' " as a word plus NUL, "s").
