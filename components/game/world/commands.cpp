@@ -328,7 +328,12 @@ auto World::deal(const Command& command, std::uint32_t now_ms) -> bool {
             return true;
         }
         // A Scroll of Identify (isc, used up) or a Tome (ibk, a charge, stat
-        // 0x46) on an unidentified item (FUN_00561ed0).
+        // 0x46) on an unidentified item (FUN_00561ed0). Nothing with an item
+        // in the hand (FUN_0063c1e0, 0x561fc6). Its interaction test
+        // (FUN_005678a0) is a trade's between players, which d2d's World has
+        // none of. An item off the bags and body (mode 2 and up, 0x561fe7)
+        // isn't read: a stored tome loses a charge all the same (floored at
+        // 0, 0x562047), a belt scroll stays.
         // An empty tome (type 0x12, stat 0x46 under 1: 0x5620a5) does nothing
         // either: no sound or message, only the inventory's flag 4 cleared
         // (FUN_0055bf50) and S->C 0x7c ending its stat list.
@@ -336,14 +341,19 @@ auto World::deal(const Command& command, std::uint32_t now_ms) -> bool {
             auto& items = actor->character.items;
             const auto scroll = std::ranges::find(items, with->scroll, &d2d::d2s::Item::id);
             const auto item = std::ranges::find(items, with->item, &d2d::d2s::Item::id);
-            if (scroll == items.end() || item == items.end() || scroll == item || item->identified) return true;
+            if (scroll == items.end() || item == items.end() || scroll == item || actor->held) return true;
+            if (item->location != d2d::d2s::item_location::kStored && item->location != d2d::d2s::item_location::kEquipped) {
+                const auto* info = d2d::rules::info_of(item_rules, *scroll);
+                const bool book = info && d2d::rules::type_is(item_rules, info->type, "book");
+                if (book && scroll->location == d2d::d2s::item_location::kStored) scroll->quantity = std::max(scroll->quantity - 1, 0);
+                return true;
+            }
+            if (item->identified) return true;
             if (scroll->code == "ibk" && scroll->quantity > 0) --scroll->quantity;
             else if (scroll->code != "isc") return true;
             item->identified = true;
             // The read (FUN_005bf240 answered): the tome's charge (0x56214b) or the scroll
             // (0x562211, 0x5621d6 from the belt) takes its skill's count one down (FUN_0055e0d0).
-            // ponytail: an item off the bags and body (mode 2 and up) is identified with no count
-            // change (0x561fe8 .. 0x562052); d2d's target is always in the list.
             tome_apply(d2d::rules::tome_used(actor->tomes, d2d::rules::tome_skill(item_rules, *scroll)));
             cues.cue(d2d::rules::sound_ids::kCursorIdentifyItem, now_ms, actor->player.x, actor->player.y);
             if (scroll->code == "isc") items.erase(scroll);

@@ -180,6 +180,14 @@ client's pick (C->S 0x27). Town Portal's (pSpell 2) has only the second,
 `FUN_005be290`. Re-check: `tools/emu`, `emu.Emu().r32(0x741790 + 8 * n)` and
 `emu.Emu().r32(0x741790 + 8 * n + 4)`, the pair's first and second.
 
+The pick itself (C->S 0x27, `FUN_00561ed0`) reads nothing while an item
+is in the hand (`FUN_0063c1e0`, 0x561fc6) or the player is in a trade
+(`FUN_005678a0`). On a target off the bags and body (mode 2 and up,
+0x561fe7) nothing is read either: a belt scroll goes back, and a stored
+tome loses a charge anyway (stat 0x46 down to 0 at the least, 0x562047)
+with its count unchanged. d2d: `cmd::IdentifyWith`
+(`tests/game/test_tome_count_world.cpp`).
+
 ## Items.cpp
 
 | Address | What |
