@@ -9,10 +9,15 @@ from _leaf_rig import P, Q, R, main
 def model(c):
     """Append ECX to EAX list with node links at +12 and +16."""
     c.a, c.c = P, Q
-    old = R if c.i % 2 else 0
-    c.put(P + 12, old)
-    c.put(P + 16, old)
-    if old:
+    size = c.i % 3
+    head = (0, R, R + 64)[size]
+    tail = R if size else 0
+    c.put(P + 12, head)
+    c.put(P + 16, tail)
+    if size == 2:
+        c.put(head + 12, tail)
+        c.put(tail + 16, head)
+    if tail:
         c.store(R + 12, Q)
         c.store(Q + 16, R)
     else:
