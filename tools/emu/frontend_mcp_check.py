@@ -52,6 +52,7 @@ class Rig:
     """One case: the helper answers, the result word, and the call log."""
 
     def __init__(self, machine, case):
+        self.machine = machine
         self.log = []
         self.answers = {"live": case["live"], "type": case["kind"], "close": 0,
                         "before": case["before"], "setup": case["setup"], "next": 1}
@@ -62,6 +63,12 @@ class Rig:
         machine.hook(SCREEN_BEFORE, self.on_before, 0)
         machine.hook(SCREEN_SETUP, self.on_setup, 0)
         machine.hook(SCREEN_NEXT, self.on_next, 1)
+
+    def reset(self, case):
+        self.log = []
+        self.answers = {"live": case["live"], "type": case["kind"], "close": 0,
+                        "before": case["before"], "setup": case["setup"], "next": 1}
+        self.machine.w32(RESULT_WORD, case["result"])
 
     def note(self, entry, key):
         """Record one helper call and hand back the answer the case picked."""
@@ -203,8 +210,17 @@ def run(machine, case, rig):
     return (wrap32(value), list(rig.log), machine.r32(RESULT_WORD))
 
 
+def rig_for(machine, case):
+    """One Rig per emulator: its six hooks are installed once."""
+    rig = getattr(machine, "_frontend_mcp_check_rig", None)
+    if rig is None:
+        rig = machine._frontend_mcp_check_rig = Rig(machine, case)
+    rig.reset(case)
+    return rig
+
+
 def check_case(machine, case):
-    rig = Rig(machine, case)
+    rig = rig_for(machine, case)
     want = predict(case)
     diffs = compare(case, want, run(machine, case, rig))
     if diffs:
@@ -214,7 +230,7 @@ def check_case(machine, case):
 
 def mutated_check(machine, name, case):
     """One bent-expectation run against the real function; None when it matches."""
-    rig = Rig(machine, case)
+    rig = rig_for(machine, case)
     bent = mutated_predict(name, case)
     got = run(machine, case, rig)
     if got == bent:
