@@ -12,8 +12,10 @@ def model(c):
     second = (0, 1, 2, 0x10000, 0x80000000)[(c.i // 4) % 5]
     c.c = c.p
     c.put(c.p + 52, first)
+    if first:
+        return 1
     c.put(c.p + 56, second)
-    return 1 if first else 2 * bool(second)
+    return 2 * bool(second)
 
 
 if __name__ == "__main__":
