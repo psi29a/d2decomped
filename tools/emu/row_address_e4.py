@@ -8,8 +8,11 @@ from _leaf_rig import main
 
 def model(c):
     """Return base plus 228 times signed in-range index else zero."""
-    count = (3, 0, -1, 1, 5, 0x7fffffff)[(c.i // 8) % 6]
-    index = (-1, 0, 1, 2, 3, 4, 5, -0x80000000)[c.i % 8]
+    # Cross the word boundary on both sides of the signed limit.
+    indices = (-1, 0, 1, 2, 3, 4, 5, -0x80000000, 0x10000, 0x10001, 0x7ffffffe)
+    counts = (3, 0, -1, 1, 5, 0x10001, 0x7fffffff)
+    count = counts[(c.i // len(indices)) % len(counts)]
+    index = indices[c.i % len(indices)]
     c.c = index
     c.put(0x744304, c.p)
     c.put(c.p + 0xbfc, count)
