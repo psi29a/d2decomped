@@ -38,7 +38,7 @@ FUN_00442180 once (0x4421a2, `/r` and `/reply`) and FUN_004423b0 eleven
 times (the command ladder of chatdlg.md "The commands a typed line runs").
 
 The CRT's toupper (0x685385) runs for real straight off the image's static
-ctype table (checked 2026-12-16: 'a' -> 'A', 'z' and 0x80 unchanged), so no
+ctype table (checked 2026-12-16: 'a' -> 'A', 'z' -> 'Z', 0x80 unchanged), so no
 `crt_init` is needed; the case writes the two strings into one scratch
 buffer and compares the signed and raw EAX plus the scratch window (the
 function writes nothing). `--mutation-check` plants one defect at a time in
