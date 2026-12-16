@@ -421,7 +421,7 @@ def rand_spec(rnd):
 
 def difference(actual_log, actual_raw, eax, mlog, mres, meax, i):
     if actual_log != mlog:
-        for j, (a, b) in enumerate(zip(actual_log, mlog)):
+        for j, (a, b) in enumerate(zip(actual_log, mlog, strict=False)):
             if a != b:
                 return f"case {i}: log entry {j} is {a}, expected {b}"
         return f"case {i}: log has {len(actual_log)} entries, expected {len(mlog)}"
