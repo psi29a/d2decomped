@@ -2,13 +2,13 @@
 // test-links: game
 // The item stats that cast a skill (FUN_005c0470, FUN_005c05a0) from the events that raise them: skill on hit
 // (198) as a blow that raises the striker's event 5 / 6 lands (FUN_0057c6c0), skill on attack (195) on the melee
-// swing's event 7 hit or miss (FUN_0057d4f0 0x57d60d), skill on kill (196) on event 9 with no record or a weapon's
-// (hit flag 0x20) and not another's, skill when struck (201) on the struck player's event 1 / 2 with result flag 4
-// (FUN_0057c6c0 0x57c7f3); skill on death (197, FUN_005c0670) on the dying player's event 10 before its death
-// mode, skill on level-up (199) on event 12 after the refill (FUN_0057e510 0x57e58a). Each here is a Nova at a
-// chance of 100: with the item flag (on hit, attack, kill) its ring is centred on the other unit (ItemEffect 36,
-// FUN_005d4db0); when struck, on death and on level-up (flag 0) on the wearer. Needs the game data; SKIPs
-// without it.
+// swing's event 7 hit or miss, before the take (FUN_0057d4f0 0x57d60d), skill on kill (196) on event 9 with no
+// record or a weapon's (hit flag 0x20) and not another's, skill when struck (201) on the struck player's event
+// 1 / 2 with result flag 4 (FUN_0057c6c0 0x57c7f3); skill on death (197, FUN_005c0670) on the dying player's
+// event 10 before its death mode, skill on level-up (199) on event 12 after the refill (FUN_0057e510 0x57e58a).
+// Each here is a Nova at a chance of 100: with the item flag (on hit, attack, kill) its ring is centred on the
+// other unit (ItemEffect 36, FUN_005d4db0); when struck, on death and on level-up (flag 0) on the wearer. Needs
+// the game data; SKIPs without it.
 
 #include <ai.hpp>
 #include <ai/units.hpp>
@@ -123,6 +123,22 @@ int main() try {
         actor->attack_mon = 0;
         fight.hit(now, 5.f);
         assert(ring_at(target.unit.x, target.unit.y));
+    }
+    // A killing swing raises it before FUN_0057cee0 takes the life (0x57d60d, 0x57d658), so before the kill's
+    // event 9: the attack's Nova is made before the kill's Frost Nova.
+    {
+        auto& props = actor->character.items[staff_index].props;
+        props.push_back(d2d::d2s::ItemProp{ .stat = d2d::rules::kStatSkillOnKill, .param = data.skills.by_name.at("Frost Nova") << 6 | 5, .value = 100 });
+        bool killed = false;
+        for (int swing = 0; swing < 64 && !killed; ++swing) {
+            auto& target = zombie();
+            target.hit_points = 1;
+            actor->attack_mon = 0;
+            fight.hit(now, 5.f);
+            killed = !target.alive();
+        }
+        assert(killed && fight.pending.size() > 64);
+        assert(fight.pending.front().info->name == "nova" && fight.pending.back().info->name == "frostnova");
     }
 
     // On kill: with no record or a weapon's record, not with another's.

@@ -727,8 +727,7 @@ auto Fight::merc_strike(std::size_t target, const d2d::rules::Swing& swing, std:
         auto own = actor->merc ? &actor->merc->seed : &rng;              // the hireling's seed (+0x20)
         const auto blow = d2d::rules::player_blow(fighter, struck, actor->merc_st.level, *own, swing, nullptr, &monsters[target].seed);
         merc_blow = true;
-        const bool landed = land(target, blow, false, now_ms, merc_foe_id());
-        item_event_skills(d2d::rules::kStatSkillOnAttack, true, int(target), true, true, now_ms);   // event 7, as the player's (Fight::hit)
+        const bool landed = land(target, blow, false, now_ms, merc_foe_id(), true);   // event 7, as the player's (Fight::hit)
         merc_blow = false;
         // A MonProp thorns monster's flat value back on the merc, a melee
         // striker as the player is (FUN_005bf670 -> FUN_0057c1e0: flat DR before % DR).

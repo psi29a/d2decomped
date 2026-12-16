@@ -630,7 +630,8 @@ struct Fight {
     // A hit on monster i (the player's or the merc's): blocked, it blocks; otherwise the damage, life/mana leech
     // (the player's), poison and bleeding over time, a chill, a knockback.
     // `striker`: the Foe::id it came from (-1 none), kept even on a miss or
-    bool land(std::size_t monster_index, const d2d::rules::Blow& blow, bool by_player, std::uint32_t now_ms, int striker);
+    // A melee swing's `attack_event` raises the player's event 7 (skill on attack) before the take, hit or not.
+    bool land(std::size_t monster_index, const d2d::rules::Blow& blow, bool by_player, std::uint32_t now_ms, int striker, bool attack_event = false);
     void player_thorns(std::size_t target, const d2d::rules::Blow& blow);   // a MonProp thorns monster's flat value back on the player's melee blow that landed, through the whole hero's DR
     void merc_strike(std::size_t target, const d2d::rules::Swing& swing, std::uint32_t now_ms);   // the merc's melee blow on a monster, and its thorns back
     // Clay Golem's damagedinmelee event, on a pet whose summoning skill hooks it.
