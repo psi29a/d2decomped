@@ -146,3 +146,4 @@ Cleanup excludes the return address. Sizes and cleanup are in bytes.
 | `FUN_00638cc0` | `address_96cab0.py` | 6 | 0 | call `00578790` | Return fixed address 0x96cab0. |
 | `FUN_0063e7e0` | `lookup_signed_byte_pair.py` | 35 | 12 | call `004ae7b0` | Sign extend two indexed bytes into separate output dwords. |
 | `FUN_00659e30` | `bounded_row_96c7b4.py` | 40 | 4 | call `00663310` | Return base plus twelve times signed in-range argument else zero. |
+| `FUN_00661230` | `copy_second_byte_08.py` | 16 | 8 | call `0049f410` | Copy low byte of second argument to first plus eight. |
