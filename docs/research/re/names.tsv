@@ -2465,6 +2465,7 @@ address	name	evidence
 005a0120	type_one_address_28	Type one with nonnull link at +20, address at link plus 28 (source-leaf-routines.md)
 005a0140	type_one_read_20	Type one with nonnull link at +20, read at link plus 20 (2 bytes, fallback 5382) (source-leaf-routines.md)
 005a0180	monster_flag_test	fastcall (ECX unit, DX mask): a monster (type 1) with data whose +0x16 & mask is non-zero; 2 superunique (FUN_005a03a0), 4 champion, 8 unique by the class pick (drops.md "A monster flag test")
+005a0200	type_one_write_38	Type one with nonnull link at +20, write at link plus 38 (source-leaf-routines.md)
 005a0260	umod_count	ECX: the non-zero bytes before the first 0, at most 9 (a monster mod list)
 005a02e0	monster_umod_add	EAX monster, byte mod: the first free of 9 mod bytes (+0x1c of its record) set. Only caller d2d_uniques_roll_boss (unnamed-frontier.md)
 005a0380	monster_data_byte1c	ECX: a monster's data byte +0x1c ≠ 0; false for anything else (frontier-ring.md)

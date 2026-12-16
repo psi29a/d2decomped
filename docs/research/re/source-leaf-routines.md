@@ -137,3 +137,4 @@ Cleanup excludes the return address. Sizes and cleanup are in bytes.
 | `FUN_00592f80` | `mark_and_copy_28.py` | 37 | 4 | call `005436b0` | Set byte +73 and copy argument field +12 or minus one into +40. |
 | `FUN_005a0120` | `type_one_address_28.py` | 23 | 0 | call `0053e2e0` | Type one with nonnull link at +20, address at link plus 28. |
 | `FUN_005a0140` | `type_one_read_20.py` | 26 | 0 | call `0053e2e0` | Type one with nonnull link at +20, read at link plus 20 (2 bytes, fallback 5382). |
+| `FUN_005a0200` | `type_one_write_38.py` | 21 | 0 | call `005a49b0` | Type one with nonnull link at +20, write at link plus 38. |
