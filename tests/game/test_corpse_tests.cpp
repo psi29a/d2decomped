@@ -105,7 +105,10 @@ int pick_check() {
            && fight.corpse_near(spot_x, spot_y) == no_corpse);
     const int champion = corpse(0, d2d::rules::Boss::champion, 0.1f), plain = corpse(0, d2d::rules::Boss::none, 0.5f);
     assert(fight.corpse_near(spot_x, spot_y, Start::kRevive) == plain);
-    assert(fight.cast_missile(74, spot_x, spot_y, 1000));
+    // A corpse a held swing still targets isn't the cast's: its do searches the cast point.
+    hero.attack_mon = corpse(0, d2d::rules::Boss::none, 20.f);
+    const bool cast = fight.cast_missile(74, spot_x, spot_y, 1000);
+    assert(cast && hero.attack_mon < 0);
     assert(fight.corpse_near(spot_x, spot_y, Start::kRaiseSkeleton) == champion);
     fight.monsters[std::size_t(champion)].shatter = true;
     assert(fight.corpse_near(spot_x, spot_y, Start::kRaiseSkeleton) == plain);

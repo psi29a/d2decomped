@@ -515,6 +515,7 @@ auto Fight::cast_missile(int skill, float target_x, float target_y, std::uint32_
         actor->swing_skill = skill;
         actor->cast_player = -1;
         actor->cast_x = target_x; actor->cast_y = target_y;
+        if (skill_row->srvstfunc == d2d::rules::ServerStartFunction::kCorpseBlast) actor->attack_mon = -1;   // its do takes the corpse at the point, not one still targeted
         turn_toward(target_x, target_y);
         // A spot skill whose anim is an attack sequence (Double Throw) runs it (start_sequence: the 30-point
         // rate, rules::sequence_sias) and its do on each event (player_modes). One whose sequence counts as a
