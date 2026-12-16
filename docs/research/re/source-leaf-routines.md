@@ -100,3 +100,4 @@ Cleanup excludes the return address. Sizes and cleanup are in bytes.
 | `FUN_004be0a0` | `read_word_180748.py` | 8 | 0 | data `006dab20` | Zero extend the word at ECX+0x180748. |
 | `FUN_004bec30` | `read_dword_180738.py` | 7 | 0 | data `006dab18` | Load the dword at ECX+0x180738. |
 | `FUN_004c1e30` | `clear_words_7c78a8.py` | 15 | 0 | call `00461010` | Clear words at 0x7c78a8 and 0x7c78ac. |
+| `FUN_004dcf10` | `clear_sparse_eab0.py` | 24 | 0 | call `00476b10` | Clear four dwords relative to ECX and return zero. |
