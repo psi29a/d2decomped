@@ -218,7 +218,6 @@ def verify(machine, world, case, claim=None):
     world.exited = False
     world.answer = case.answer
     write_case(world, case)
-    sp = entry_stack()
     answer = machine.call(ADDR, ecx=0 if case.control is None else case.control,
                           edx=case.value, limit=200,
                           regs={"ebx": 0x5150, "esi": 0x8182, "edi": 0x9192})
