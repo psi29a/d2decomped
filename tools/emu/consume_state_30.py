@@ -15,18 +15,18 @@ def model(c):
     first = tags[(c.i // 4) % len(tags)]
     second = tags[(c.i // 20) % len(tags)]
     c.put(c.p + 48, active)
-    c.put(c.p + 52, first)
-    c.put(c.p + 56, second)
     if not active:
         return 0
+    c.put(c.p + 52, first)
     c.store(c.p + 64, 0)
     c.store(c.p + 48, 0)
     if first == 1:
         c.store(c.p + 52, 0)
-    elif second == 1:
-        c.store(c.p + 56, 0)
     else:
-        return 0
+        c.put(c.p + 56, second)
+        if second != 1:
+            return 0
+        c.store(c.p + 56, 0)
     return 1
 
 
