@@ -117,3 +117,4 @@ Cleanup excludes the return address. Sizes and cleanup are in bytes.
 | `FUN_0050ea40` | `append_link_20.py` | 29 | 0 | call `0050ebe0` | Append ECX to EAX list with node links at +20 and +24. |
 | `FUN_0050ef40` | `append_link_12.py` | 29 | 0 | call `0050f0f0` | Append ECX to EAX list with node links at +12 and +16. |
 | `FUN_0050ef80` | `unlink_head_0c.py` | 46 | 0 | call `0050efe0` | Remove first node, repairing the back link or clearing the tail. |
+| `FUN_00513bb0` | `read_dword_72f830.py` | 6 | 0 | call `00516140` | Return the dword at 0x72f830. |
