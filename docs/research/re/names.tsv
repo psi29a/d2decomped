@@ -459,6 +459,7 @@ address	name	evidence
 0044c860	set_left_game	ECX -> DAT_007a0674, set to 1 after the client sent C->S 0x69; its only reader (0x44c870 at 0x45ca6f) turns an unasked end in game types 7 / 9 into FUN_0044e380(8) (net-join.md "The client's leave flags")
 0044c930	select_70ef0c_entry	Publish ECX and its indexed dword from 0x70ef0c (source-leaf-routines.md)
 0044ce40	set_dword_7a04fc	Store ECX at 0x7a04fc (source-leaf-routines.md)
+0044ce50	read_dword_7a04fc	Return the dword at 0x7a04fc (source-leaf-routines.md)
 0044d100	beta_screens_step	Game.cpp; installed by FUN_0044f360 (leaving the game) (frontier-ring.md)
 0044da40	mouse_buttons_reset	0x70f234 = 0x70f2bc = 0x10 (both buttons up), 0x7a0650 / 0x7a0654 / 0x7a066c / 0x7a0670 = 0, then jumps to FUN_00466fe0 (collision.md "The mouse-button state words")
 0044dae0	client_fps	Returns DAT_007a04a8, the frames drawn over the last 3 s / 3. Only caller FUN_00475780 picks the light quality from it (≤ 9, ≤ 12, ≤ 15) (game-frontier.md)
