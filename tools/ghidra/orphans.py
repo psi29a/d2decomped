@@ -120,14 +120,18 @@ def entries(text):
     return found
 
 
-def stub_orphans():
-    """The entries of stubs.md's rows whose kind (third cell) starts "orphan"."""
+def orphan_rows(text):
+    """The entries of a stubs table's rows whose kind (third cell) starts "orphan"."""
     found = set()
-    for line in (RE_DIR / "stubs.md").read_text(encoding="utf-8").splitlines():
-        cells = line.split("|")
+    for line in text.splitlines():
+        cells = re.split(r"(?<!\\)\|", line)   # a cell's own pipes are escaped: \|
         if line.startswith("|") and len(cells) > 3 and cells[3].strip().startswith("orphan"):
             found.update(entries(cells[1]))
     return found
+
+
+def stub_orphans():
+    return orphan_rows((RE_DIR / "stubs.md").read_text(encoding="utf-8"))
 
 
 def main(argv):
