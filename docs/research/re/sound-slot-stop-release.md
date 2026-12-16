@@ -37,7 +37,8 @@ return dword, the three blocks byte for byte, the restored ESI, `ESP` after the
 plain `RET` and the stop at `RET_MAGIC`. Run it as
 `cd tools/emu && .venv/bin/python sound_slot_stop_release.py --exe <game.exe> --mutation-check`:
 `ok: 32 cases for FUN_004df7b0 sound_slot_stop_release` with 13 `caught` lines
-and `mutants ok`, and the same 13 at `--count 1` (`ok: 7 cases`). The mutants
+and `mutants ok`, and the same 13 at `--count 1` (`ok: 7 cases`) — runs of
+2026-12-16. The mutants
 `stop_before_the_count`, `samples_left_not_called` and `sample_stop_skipped`
 bend the call order, `samples_left_takes_the_sound` and
 `sample_stop_takes_the_sound` the callee's argument, `object_gate_ignores` and
