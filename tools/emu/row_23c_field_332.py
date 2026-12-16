@@ -14,6 +14,12 @@ def model(c):
     count = counts[(c.i // len(indices)) % len(counts)]
     index = indices[c.i % len(indices)]
     c.c = index
+    if index < 0:
+        return 0
+    c.put(0x744304, c.p)
+    c.put(c.p + 0xba0, count)
+    if index >= count:
+        return 0
     # Separate a null computed row from a null table base.
     # An index of one cancels this synthetic base in 32-bit arithmetic.
     cycle = c.i // (len(indices) * len(counts))
@@ -22,11 +28,7 @@ def model(c):
         base = 0
     elif index == 1 and cycle % 3 == 2:
         base = (-572) & 0xffffffff
-    c.put(0x744304, c.p)
-    c.put(c.p + 0xba0, count)
     c.put(c.p + 0xb98, base)
-    if not 0 <= index < count:
-        return 0
     row = (base + 572 * index) & 0xffffffff
     if not row:
         return 0
