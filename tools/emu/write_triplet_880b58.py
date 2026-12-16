@@ -9,6 +9,7 @@ from _leaf_rig import main
 def model(c):
     """Store DL, stack byte and CL in consecutive bytes."""
     c.args = (c.v,)
+    c.arg_widths = (1,)
     c.store(0x880b5a, c.c, 1)
     c.store(0x880b58, c.d, 1)
     c.store(0x880b59, c.v, 1)
