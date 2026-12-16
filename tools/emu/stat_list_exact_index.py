@@ -24,8 +24,8 @@ import random
 import struct
 from pathlib import Path
 
-from unicorn.x86_const import UC_X86_REG_EBX, UC_X86_REG_EBP, UC_X86_REG_EDI
-from unicorn.x86_const import UC_X86_REG_ESI
+from unicorn.x86_const import (UC_X86_REG_EBX, UC_X86_REG_EBP, UC_X86_REG_EDI,
+                               UC_X86_REG_EIP, UC_X86_REG_ESI, UC_X86_REG_ESP)
 
 import emu
 
@@ -215,6 +215,12 @@ def verify(machine, case, claim=None):
     answer = machine.call(ADDR, ecx=ECX_IN, edx=0x5678, limit=4000,
                           regs={"eax": scene.list, "edi": as_u32(case.key),
                                 "ebx": 0x5150, "esi": 0x6162})
+    eip = machine.mu.reg_read(UC_X86_REG_EIP)
+    if eip != emu.RET_MAGIC:
+        raise CaseFailure(f"{describe(case)}: did not return cleanly: eip=0x{eip:08x}")
+    esp = machine.mu.reg_read(UC_X86_REG_ESP)
+    if esp != emu.STACK + emu.STACK_SIZE - 0x1000:
+        raise CaseFailure(f"{describe(case)}: left ESP at 0x{esp:08x}")
     after = scene.bytes_read
     if after != before:
         raise CaseFailure(f"{describe(case)}: the list or the array changed")
@@ -240,6 +246,8 @@ def main():
     parser.add_argument("--seed", type=int, default=20261214)
     parser.add_argument("--mutation-check", action="store_true")
     args = parser.parse_args()
+    if args.count < 1:
+        raise SystemExit("--count must be at least 1")
 
     exe = Path(args.exe)
     if not exe.exists():
