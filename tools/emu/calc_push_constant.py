@@ -6,7 +6,7 @@ Run: cd tools/emu && .venv/bin/python calc_push_constant.py --exe /path/to/game.
 
 # gaps-runs: FUN_006c19c0
 
-`FUN_006c19c0` (0x6c19c0..0x6c1a4c, 143 bytes, `RET 0x4`, one stack word), the
+`FUN_006c19c0` (0x6c19c0..0x6c1a4e, 143 bytes, `RET 0x4`, one stack word), the
 Skills.txt calc compiler's push-constant emitter (`calc_push_constant`), the
 VM ops 7 / 8 / 9 of skills.md ("push a 1 / 2 / 4-byte constant"):
 
@@ -53,7 +53,7 @@ import random
 from pathlib import Path
 
 from unicorn.x86_const import (UC_X86_REG_EBX, UC_X86_REG_EDX, UC_X86_REG_EDI,
-                               UC_X86_REG_ESI)
+                               UC_X86_REG_EIP, UC_X86_REG_ESI, UC_X86_REG_ESP)
 
 import emu
 
@@ -136,6 +136,12 @@ class Rig:
         cursor = region + delta
         answer = machine.call(FUNC, cursor, ecx=ecx, edx=edx, limit=CALL_LIMIT,
                               regs={"ebx": ebx_in, "esi": esi, "edi": ctx})
+        eip = machine.mu.reg_read(UC_X86_REG_EIP)
+        if eip != emu.RET_MAGIC:
+            raise RuntimeError(f"FUN_{FUNC:08x} did not return cleanly: eip=0x{eip:08x}")
+        esp = machine.mu.reg_read(UC_X86_REG_ESP)
+        if esp != emu.STACK + emu.STACK_SIZE - 0x1000:
+            raise RuntimeError(f"FUN_{FUNC:08x} left ESP at 0x{esp:08x}")
         answer &= MASK
         return {"eax": answer,
                 "window": bytes(machine.read(cursor, WINDOW)),
