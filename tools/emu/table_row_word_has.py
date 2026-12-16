@@ -6,7 +6,7 @@
 # gaps-runs: 005dd2d0
 
 FUN_005dd2d0 takes the record in ECX and the search value in EDX and answers with
-a plain RET. It returns 0 unless, in order: the record is present; its kind word at
+a plain RET. It returns 0 unless, in order: the record is present; its kind dword at
 +0 equals 1; its index at +4 is non-negative and below the count at
 [[DAT_00744304] + 0xa80]. The row is then [[DAT_00744304] + 0xa78] + index * 0x1a8,
 and when that row is nonzero the function scans the eight sign-extended words at
@@ -48,6 +48,11 @@ def sign16(value):
     return value - 0x10000 if value & 0x8000 else value
 
 
+def signed32(value):
+    value &= 0xFFFFFFFF
+    return value - 0x100000000 if value & 0x80000000 else value
+
+
 def build_case(machine, case):
     """Lay out the tables block, the rows, and the record; publish DAT_00744304."""
     tables = machine.alloc(TABLES_BLOCK)
@@ -82,7 +87,7 @@ def predict(case):
     if index >= case["row_count"]:
         return 0
     for word in case["words"][index]:
-        if sign16(word) == sign16(case["value"]):
+        if sign16(word) == signed32(case["value"]):
             return 1
     return 0
 
@@ -94,18 +99,19 @@ def mutated_predict(name, case):
         return predict(dict(case, kind=1))
     if name == "only_first_word_checked":
         if in_range:
-            return 1 if sign16(case["words"][case["index"]][0]) == sign16(case["value"]) else 0
+            return 1 if sign16(case["words"][case["index"]][0]) == signed32(case["value"]) else 0
         return 0
     if name == "list_length_is_nine":
         if in_range:
             words = list(case["words"][case["index"]]) + [0]
-            return 1 if any(sign16(w) == sign16(case["value"]) for w in words) else 0
+            return 1 if any(sign16(w) == signed32(case["value"]) for w in words) else 0
         return 0
     if name == "offset_is_one_seventy_two":
         if in_range:
-            # the list read one word early: the word at row + 0x16e, zero here.
-            words = [0] + case["words"][case["index"]]
-            return 1 if any(sign16(w) == sign16(case["value"]) for w in words) else 0
+            # the list read one word early: the word at row + 0x16e, zero here,
+            # then the original first seven words (the eighth is not read)
+            words = [0] + case["words"][case["index"]][:7]
+            return 1 if any(sign16(w) == signed32(case["value"]) for w in words) else 0
         return 0
     if name == "word_zero_extended":
         if in_range:
@@ -167,6 +173,8 @@ FIXED_CASES = [
      "words": [[9, 9, 9, 9, 9, 9, 9, 9], [3, 1, 2, 3, 4, 5, 6, 7]], "value": 3},  # second row matches
     {"kind": 1, "index": 0, "row_count": 1,
      "words": [[-3, 1, 2, 3, 4, 5, 6, 7]], "value": -3},   # negative word, sign-extended match
+    {"kind": 1, "index": 0, "row_count": 1,
+     "words": [[-3, 1, 2, 3, 4, 5, 6, 7]], "value": 65533},  # 0xfffd does not match -3
 ]
 
 
