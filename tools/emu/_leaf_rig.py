@@ -199,7 +199,10 @@ def main(entry, length, cleanup, model):
     args = parser.parse_args()
     if not args.exe or not 1 <= args.count <= 100000:
         parser.error("supply --exe or D2_GAME_EXE and a count from 1 to 100000")
-    data = Path(args.exe).read_bytes()
+    try:
+        data = Path(args.exe).read_bytes()
+    except OSError as exc:
+        parser.error(f"cannot read game executable: {exc}")
     if hashlib.sha256(data).hexdigest() != SHA256:
         parser.error("expected game.exe 1.14d")
     check(pefile.PE(data=data, fast_load=True), entry, length, cleanup,
