@@ -226,7 +226,7 @@ This **resolves the "which of 0x6436e0 / 0x6436f0 is min vs max" question**: tab
 
 **Identifier → operand** (`FUN_006119f0` for skillcalc, `FUN_00661880` for misscalc): packs the first four chars of the identifier as a little-endian `uint32` (padded with `' '` if shorter) and looks it up in `FUN_006bd130(skillcalc[], key, 1)`. Identifiers longer than 4 chars are effectively truncated at 4 for lookup — which matches how skillcalc.txt keys `ln12`, `par1`, `edmn` etc. all fit in 4 bytes. `*param_2` returns 1 for "found in the special keyword tables" (`skills`, `events`, `states`, `hitclass`, `colors`), else 0 for "operand".
 
-Operand-emit is via `FUN_006c19c0` / `FUN_006c1a50`: small values emit op 4 (1-byte operand id), larger ones 5 (2-byte) or 6 (4-byte). The operand id is the skillcalc.txt row number (matches d2d's compiler and the runtime table already documented in **The calc language** above).
+Operand-emit is via `FUN_006c1a50`: small values emit op 4 (1-byte operand id), larger ones 5 (2-byte) or 6 (4-byte). The operand id is the skillcalc.txt row number (matches d2d's compiler and the runtime table already documented in **The calc language** above). The constant-push form `FUN_006c19c0` emits ops 7 / 8 / 9 (1-, 2- and 4-byte constants) with a signed room check against the buffer limit; verified by `tools/emu/calc_push_constant.py`.
 
 **Traced in full (2026-10-02)**, from FUN_006c11c0 / FUN_006c18a0 /
 FUN_006119f0 and checked black-box: tools/emu can run the compiler itself
