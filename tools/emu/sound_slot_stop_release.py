@@ -181,7 +181,7 @@ def write_case(world, case):
     machine = world.machine
     case.slot = machine.alloc(SLOT_SIZE)
     machine.mu.mem_write(case.slot, bytes([FILL]) * SLOT_SIZE)
-    for name, address, size in (("sample_block", case.sample, SAMPLE_SIZE),
+    for _name, address, size in (("sample_block", case.sample, SAMPLE_SIZE),
                                 ("sound_block", case.sound, SOUND_SIZE)):
         if address:
             machine.mu.mem_write(address, bytes([FILL]) * size)
