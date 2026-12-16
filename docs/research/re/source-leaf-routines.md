@@ -126,3 +126,4 @@ Cleanup excludes the return address. Sizes and cleanup are in bytes.
 | `FUN_0052dfa0` | `publish_arg_883d44.py` | 15 | 4 | call `0044d5dd` | Copy the stack argument to 0x883d44 and EAX. |
 | `FUN_00535e80` | `type_one_read_48.py` | 23 | 0 | call `00537230` | Type one with nonnull link at +20, read at link plus 48 (4 bytes, fallback 0). |
 | `FUN_0053fae0` | `clear_link_bit_400.py` | 18 | 0 | call `0053b000` | Clear mask 0x400 at linked field +8 when link exists. |
+| `FUN_00546f90` | `indexed_link_10f0.py` | 11 | 0 | call `00552560` | Index dwords at linked base plus 72. |
