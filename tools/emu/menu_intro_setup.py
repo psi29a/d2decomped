@@ -61,6 +61,10 @@ class Rig:
         machine.hook(CUTSCENE_SETUP, self.on_setup, 3)   # stdcall RET 0xc: three arguments
         machine.hook(TITLE_BUILD, self.on_build, 0)
 
+    def reset(self, case):
+        self.calls = []
+        self.case = case
+
     def on_enum(self, e):
         self.calls.append([ENUM])
         return 0
@@ -203,9 +207,18 @@ def first_diff(want, got):
     return None
 
 
+def rig_for(machine, case):
+    """One Rig per emulator: its five hooks are installed once."""
+    rig = getattr(machine, "_menu_intro_setup_rig", None)
+    if rig is None:
+        rig = machine._menu_intro_setup_rig = Rig(machine, case)
+    rig.reset(case)
+    return rig
+
+
 def run_case(machine, case):
     build_case(machine, case)
-    rig = Rig(machine, case)
+    rig = rig_for(machine, case)
     ret = machine.call(FUNC, limit=LIMIT)
     eip = machine.mu.reg_read(UC_X86_REG_EIP)
     if eip != emu.RET_MAGIC:
