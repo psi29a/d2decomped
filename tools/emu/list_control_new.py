@@ -44,9 +44,11 @@ The body, in order:
     0050766b  MOV dword ptr [ESI + 0x40],ECX   ; the font id
     0050766e  MOV ECX,dword ptr [ECX*0x4 + 0x6dd024]
     00507678  MOV dword ptr [ESI + 0x44],ECX   ; that font's line height
-    00507682  SAR ECX,0x2
-    00507687  MOV dword ptr [ESI + 0x48],ECX
-    0050768d  LEA ECX,[ECX + EDX*0x2]          ; height + 2 * (height >> 2)
+    00507682  SAR ECX,0x2                      ; the quarter = height >> 2
+    00507685  MOV EDX,ECX                      ; EDX takes the quarter
+    00507687  MOV dword ptr [ESI + 0x48],ECX   ; +0x48 = the quarter
+    0050768a  MOV ECX,dword ptr [ESI + 0x44]   ; ECX = the line height h
+    0050768d  LEA ECX,[ECX + EDX*0x2]          ; divisor = h + 2 * quarter
     00507690  CDQ                              ; EAX is still the height word
     00507691  IDIV ECX
     005076a6  SUB EAX,0x1
@@ -54,7 +56,9 @@ The body, in order:
     005076ac  MOV ECX,dword ptr [EDI]
     005076ae  CALL 0x00502ef0                  ; set_font(the font id)
 
-The divisor is the line height of the style's font plus twice its quarter, and
+The divisor is the line height of the style's font (`[ESI+0x44]`, reloaded into
+ECX at 0x50768a) plus twice its quarter (copied to EDX at 0x507685 and shifted
+twice at 0x50768d: `h + 2 * (h >> 2)`, 44 for font 2's 30), and
 the dividend is the height word from `[EBP+0xc]`: EAX survives the field stores
 untouched, so +0x58 holds that height divided by the span, less one. The table
 at 0x6dd024 holds 8, 0x10, 0x1e and 0x2a for fonts 0..3 and zeros after that,
