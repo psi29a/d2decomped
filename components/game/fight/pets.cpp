@@ -200,7 +200,7 @@ auto Fight::pet_foe(Pet& pet) const -> Foe {
         foe.pet = true; foe.size = type_info.size; foe.threat = type_info.threat; foe.id = pet.monster.id; foe.listed = pet.listed; foe.room_stamp = pet.monster.unit.room_stamp;
         foe.seed = &pet.monster.seed;
         monster_foe_props(*game_data, pet.monster, foe);
-        foe.life_pct = int(std::int64_t(pet.monster.hit_points) * 100 / std::max(pet.monster.stats.hit_points, 1));
+        foe.life_pct = pet.monster.life_pct();
         const auto& own = type_info.diff[std::size_t(pet.monster.difficulty)].res;
         std::array<int, 5> res{ own[0] + pet_buff_stat(pet, d2d::d2s::kDamageResist), own[1] };
         for (std::size_t k = 0; k < 3; ++k) res[k + 2] = pet.res[k] + pet_buff_stat(pet, kResists[k]);
@@ -412,7 +412,7 @@ auto Fight::shadow_nova(Pet& pet, std::uint32_t now_ms) -> void {
         if (found == game_data->missiles.end() || !nova) return;
         const auto& missile_info = found->second;
         const auto& shadow = pet.monster;
-        const int life_percent = shadow.stats.hit_points > 0 ? std::max(shadow.hit_points, 0) * 100 / shadow.stats.hit_points : 0;
+        const int life_percent = shadow.life_pct();
         const int lvl = d2d::rules::shadow_nova_level(cast_level(0x10c), life_percent);
         const float speed = missile_speed(missile_info, 0);
         const auto ring = std::make_shared<std::vector<int>>();
@@ -1492,7 +1492,7 @@ auto Fight::pet_think_turn(Pet& pet, std::uint32_t now_ms, float elapsed, const 
             for (std::size_t k = 0; k < 3; ++k) { master.fixed[k] = type_info.diff[k].aip[0]; master.fixed[k + 3] = type_info.diff[k].aip[1]; }
             master.aip3 = per_difficulty.aip[2];
             master.scan = d2d::rules::shadow_scan(units, 0, owner_index);
-            master.life = monster.hit_points * 100 / std::max(monster.stats.hit_points, 1);
+            master.life = monster.life_pct();
             master.left = pet.left_skill >= 0;
             master.town = town;
             master.charged = !pet.charges.empty();                         // FUN_0063a2b0: a progressive_* state on it
