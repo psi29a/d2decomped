@@ -15,3 +15,4 @@ Cleanup excludes the return address. Sizes and cleanup are in bytes.
 | Address | Oracle | Size | Cleanup | Reference | Observation |
 |---|---|---:|---:|---|---|
 | `FUN_00401070` | `init_sparse_fields_808.py` | 29 | 0 | call `004082e0` | Install 0x6ff984 and zero fields at +4, +8, +0x408 and +0x808. |
+| `FUN_00401210` | `field_04_nonzero.py` | 9 | 0 | call `00407a80` | Test the dword at ECX+4 for nonzero. |
