@@ -1108,18 +1108,23 @@ void apply_monster_foe_poison(Monster& target, int poison, int poison_ticks, std
 // aloft) or converted (FUN_00554200); no thorns come back then.
 // `striker`: the Foe::id it came from (-1 none), kept even on a miss or
 // a block (FUN_0057c6c0 → FUN_00621d50, before the result's flags).
-auto Fight::land(std::size_t monster_index, const d2d::rules::Blow& blow, bool by_player, std::uint32_t now_ms, int striker) -> bool {
+// Event 7 (domeleeattack, FUN_0057d4f0 0x57d60d) goes to the striker after FUN_0057c6c0's hit events and before
+// FUN_0057cee0 takes the life (0x57d658), so its skill on attack rolls before a kill's skill on kill.
+auto Fight::land(std::size_t monster_index, const d2d::rules::Blow& blow, bool by_player, std::uint32_t now_ms, int striker, bool attack_event) -> bool {
         using namespace d2d::d2s;
         auto& target = monsters[monster_index];
-        if (!target.targetable()) return false;                     // under the sand, aloft: nothing reaches it
-        if (target.align == 2) return false;                        // converted: no foe of the player's side (FUN_00554200)
+        const auto raise_attack_event = [&] {
+            if (attack_event) item_event_skills(d2d::rules::kStatSkillOnAttack, striker == merc_foe_id(), int(monster_index), true, true, now_ms);
+        };
+        if (!target.targetable()) { raise_attack_event(); return false; }   // under the sand, aloft: nothing reaches it
+        if (target.align == 2) { raise_attack_event(); return false; }      // converted: no foe of the player's side (FUN_00554200)
         if (target.alive()) target.struck_by = striker;             // FUN_00621d50: not once it's dying (FUN_005541b0)
         // Prevent Monster Heal (FUN_0057d810, run as the to-hit roll passes):
         // a player's only, not on the ubers (hcIdx 704..709); state 0x34
         // for 120 000 frames.
         if (blow.prevent_heal && striker == player_foe_id() && (target.type < 704 || target.type > 709)) target.no_heal_until = now_ms + 120'000u * 40;
-        if (blow.blocked && !blow.hit) { block_anim(*game_data, target, now_ms); return false; }
-        if (!blow.hit) return false;
+        if (blow.blocked && !blow.hit) { raise_attack_event(); block_anim(*game_data, target, now_ms); return false; }
+        if (!blow.hit) { raise_attack_event(); return false; }
         target.hit_class = blow.hit_class;
         if (by_player && striker != merc_foe_id()) {   // the merc's own blows (its skill missiles too) leech for it alone (below)
             auto& life = actor->character.stats.values[kLife];
@@ -1195,6 +1200,7 @@ auto Fight::land(std::size_t monster_index, const d2d::rules::Blow& blow, bool b
             else if (const auto pet = std::ranges::find_if(actor->pets, [&](const Pet& each) { return each.monster.id == striker; }); pet != actor->pets.end() && pet->monster.alive())
                 pet->monster.set_life_fine(int(d2d::rules::life_tap_life(pet->monster.life_fine(), pet->monster.max_life_fine(), damage_fine, pct)));
         }
+        raise_attack_event();
         if (blow.soft) { target.left_mode = "hit"; target.struck_event = target.struck_event || target.mode != "GH"; }   // event 4 tests mode 3 at the hit
         // A pet's kill raises its event 9 on the pet, which wears no gear (KillRecord::none).
         if (blow_hurt(*game_data, target, blow, now_ms, !blow.no_get_hit)) {
@@ -1573,11 +1579,9 @@ auto Fight::hit(std::uint32_t now_ms, float reach ) -> void {
         auto& blow = made.blow;
         const auto target_view = target_of(target);
         const auto frozen = freeze_on(target, target_view, blow, made.freeze_len);
-        if (land(target, blow, true, now_ms, player_foe_id())) player_thorns(target, blow);
-        // Event 7 (domeleeattack, FUN_0057d4f0 0x57d60d) on the striker, hit or not, with the swing's record (hit flag
-        // 0x20): its skill on attack (195, FUN_005c0470).
-        // ponytail: game.exe raises it before FUN_0057cee0 takes the life; land has taken it here.
-        item_event_skills(d2d::rules::kStatSkillOnAttack, false, int(target), true, true, now_ms);
+        // Event 7 (land's attack_event) on the striker, hit or not, with the swing's record (hit flag 0x20): its skill
+        // on attack (195, FUN_005c0470).
+        if (land(target, blow, true, now_ms, player_foe_id(), true)) player_thorns(target, blow);
         stand(target, frozen, now_ms);
         if (blow.hit && charging) charge(*skill, now_ms);
         if (blow.hit && finishing) release(target, now_ms);
@@ -2014,7 +2018,11 @@ auto Fight::spot(const d2d::rules::Skill& skill, std::uint32_t now_ms, const Cas
                 break;
             }
             case ServerDoFunction::kCorpseExplosion: case ServerDoFunction::kPoisonExplosion: {
-                const int corpse_index = corpse_near(actor->cast_x, actor->cast_y, skill.srvstfunc);
+                // FUN_00553540: the cast's target unit; a cast with no corpse as its target searches the cast point.
+                const int targeted = actor->attack_mon;
+                const bool on_corpse = targeted >= 0 && std::size_t(targeted) < monsters.size()
+                                    && monsters[std::size_t(targeted)].usable_corpse() && corpse_takes(skill.srvstfunc, monsters[std::size_t(targeted)]);
+                const int corpse_index = on_corpse ? targeted : corpse_near(actor->cast_x, actor->cast_y, skill.srvstfunc);
                 if (corpse_index < 0) break;
                 auto& corpse = monsters[std::size_t(corpse_index)];
                 corpse.corpse_used = true;
@@ -2357,7 +2365,9 @@ auto Fight::player_modes(bool held, std::uint32_t now_ms, float elapsed) -> bool
 // under the value (rules::howl_roll), Howl's run for 0x14 frames (FUN_005ddd00's length at 0x5dddbf: the caller's
 // push at 0x5bfa7c).
 // ponytail: the order of these among the wearer's other event 5 / 6 hooks (crushing blow, open wounds: rolled in
-// player_blow) wasn't traced.
+// player_blow): each (stat, layer) key's hook goes on at the head of the unit's list (FUN_005c0ad0) as its total
+// turns nonzero, and FUN_005c0c30 walks from the head: the newest key first; the order FUN_0055b800 runs as an item's
+// stats join the wearer's (StatsEx's callback, FUN_00626d40) isn't traced.
 auto Fight::item_hit_events(std::size_t monster_index, const d2d::rules::Blow& blow, int striker, std::uint32_t now_ms) -> void {
         if (!blow.striker_events) return;
         const bool by_merc = striker == merc_foe_id();

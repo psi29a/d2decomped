@@ -6,9 +6,9 @@
 // (FUN_00560420), the stash's too; a put on a free spot adds, but not in
 // the stash (FUN_00560200); a scroll onto a tome adds 1 to the tome's
 // skill (FUN_0055ef20 -> FUN_0055c070), from the hand or off the ground
-// (FUN_00560020); the View carries the counts; the stash's close counts again (FUN_0055fa40).
-// The closes' rebuild runs on made-up tables too (test_data.hpp); the rest needs the data and
-// SKIPs that part without it.
+// (FUN_00560020); the View carries the counts; the stash's close counts again (FUN_0055fa40); an
+// identify's gates (FUN_00561ed0). The closes' rebuild and the identify's gates run on made-up
+// tables too (test_data.hpp); the rest needs the data and SKIPs that part without it.
 
 #include <character.hpp>
 #include <character_store.hpp>
@@ -77,16 +77,56 @@ void close_rebuilds() {
     }
 }
 
+// An identify (C->S 0x27, FUN_00561ed0) reads nothing with an item in the hand (0x561fc6), nor on
+// an item off the bags and body (0x561fe7), where a stored tome still loses a charge (0x562047).
+void identify_gates() {
+    d2d::test::TestData fixture;
+    auto& tables = fixture.data.rules;
+    constexpr int kScrollSkill = 217, kBookSkill = 218;
+    tables.book_skills = { std::pair{ kScrollSkill, kBookSkill } };
+    tables.item_info["isc"].type = "scro";
+    tables.item_info["ibk"].type = "book";
+    World world(&fixture.data, -1, -1);
+    auto& actor = *world.actor;
+    const auto made = [](int id, const char* code, int location, int quantity) {
+        d2d::d2s::Item item;
+        item.id = id;
+        item.code = code;
+        item.tome = 0;
+        item.quantity = quantity;
+        item.location = location;
+        item.panel = d2d::d2s::item_panel::kInventory;
+        return item;
+    };
+    constexpr int kTome = 1, kTarget = 2;
+    namespace where = d2d::d2s::item_location;
+    for (const int target_at : { where::kStored, where::kBelt }) {
+        auto target = made(kTarget, "rin", target_at, 0);
+        target.identified = false;
+        actor.character.items = { made(kTome, "ibk", where::kStored, 3), std::move(target) };
+        actor.held = made(3, "rin", where::kCursor, 0);
+        world.apply(cmd::IdentifyWith{ kTome, kTarget }, 1000);
+        assert(actor.character.items[0].quantity == 3 && !actor.character.items[1].identified);
+        actor.held.reset();
+        actor.tomes.set(kBookSkill, 3);
+        world.apply(cmd::IdentifyWith{ kTome, kTarget }, 1000);
+        assert(actor.character.items[0].quantity == 2);
+        assert(actor.character.items[1].identified == (target_at == where::kStored));
+        assert(actor.tomes.count(kBookSkill) == (target_at == where::kStored ? 2 : 3));
+    }
+}
+
 }  // namespace
 
 int main() try {
     close_rebuilds();
+    identify_gates();
     const char* mpq_dir = std::getenv("D2_MPQ_DIR");
-    if (!mpq_dir || !fs::exists(fs::path(mpq_dir) / "d2data.mpq")) { std::printf("ok: the closes' rebuild; SKIP: the rest, no d2data.mpq (D2_MPQ_DIR)\n"); return 0; }
+    if (!mpq_dir || !fs::exists(fs::path(mpq_dir) / "d2data.mpq")) { std::printf("ok: the closes' rebuild, the identify's gates; SKIP: the rest, no d2data.mpq (D2_MPQ_DIR)\n"); return 0; }
     const char* patch = std::getenv("D2_PATCH_INSTALLER");
     auto data = load_game_data(mpq_dir, patch ? fs::path(patch) : fs::path{}, 0x1234);
     assert(data && !data->town.walk.empty());
-    if (!data->patched) { std::printf("ok: the closes' rebuild; SKIP: the rest needs the 1.14d data (D2_PATCH_INSTALLER)\n"); return 0; }
+    if (!data->patched) { std::printf("ok: the closes' rebuild, the identify's gates; SKIP: the rest needs the 1.14d data (D2_PATCH_INSTALLER)\n"); return 0; }
     const auto& tables = data->rules;
 
     d2d::rules::Rng rng(7);

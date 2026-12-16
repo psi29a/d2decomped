@@ -630,7 +630,8 @@ struct Fight {
     // A hit on monster i (the player's or the merc's): blocked, it blocks; otherwise the damage, life/mana leech
     // (the player's), poison and bleeding over time, a chill, a knockback.
     // `striker`: the Foe::id it came from (-1 none), kept even on a miss or
-    bool land(std::size_t monster_index, const d2d::rules::Blow& blow, bool by_player, std::uint32_t now_ms, int striker);
+    // A melee swing's `attack_event` raises the player's event 7 (skill on attack) before the take, hit or not.
+    bool land(std::size_t monster_index, const d2d::rules::Blow& blow, bool by_player, std::uint32_t now_ms, int striker, bool attack_event = false);
     void player_thorns(std::size_t target, const d2d::rules::Blow& blow);   // a MonProp thorns monster's flat value back on the player's melee blow that landed, through the whole hero's DR
     void merc_strike(std::size_t target, const d2d::rules::Swing& swing, std::uint32_t now_ms);   // the merc's melee blow on a monster, and its thorns back
     // Clay Golem's damagedinmelee event, on a pet whose summoning skill hooks it.
@@ -1271,6 +1272,8 @@ struct Fight {
     void thorns_back(const d2d::rules::StruckBlow& blow, std::uint32_t now_ms);
     // The struck player's own event 1 / 2 on one record: its gear's damage to mana.
     void struck_events(const d2d::rules::StruckBlow& blow, std::uint32_t now_ms);
+    // The struck player's or merc's skill when struck (stat 201) on one record.
+    void get_hit_casts(const d2d::rules::StruckBlow& blow, bool merc, std::uint32_t now_ms);
     // A monster's record on the player with a life or mana drain heals its striker (FUN_0057c420).
     void drain_heal(const d2d::rules::StruckBlow& blow, DrainPreview& preview);
     // The same on a merc or a pet, which keep no mana or stamina: the life drain of the physical, at most `target_life`.

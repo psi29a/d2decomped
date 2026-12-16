@@ -963,7 +963,8 @@ auto Fight::monster_foe(Monster& monster, std::uint32_t now_ms) -> Foe {
     }
 
 // Hit 31 (firehead, FUN_005abd70) writes stat 6 on the owner FUN_00552fd0 finds: a wild Vampire or a revived one.
-// A dead one is left as it is (ponytail: not traced whether game.exe's finds a dead owner).
+// ponytail: game.exe's heals a dead owner too while its unit stays (no mode test in FUN_005abd70 or FUN_00552f60's
+// hash walk): the corpse's stat 6 goes up. d2d's Monster::alive() reads the life, so a dead one is left.
 auto Fight::leech_shooter(int owner, int rolled) -> void {
         const int index = monster_index(owner);
         Monster* shooter = index >= 0 ? &monsters[std::size_t(index)] : pet_monster(owner);
@@ -993,6 +994,9 @@ auto Fight::pet_owner(int id) const -> Hero* {
 auto Fight::land_on_monster(std::size_t monster_index, const Foe& foe, std::uint32_t now_ms, bool by_pet) -> void {
         const auto cursed = [&](const Monster& monster) { return monster.curse.skill >= 0 && now_ms < monster.curse.until; };
         auto& struck = monsters[monster_index];
+        // A monster's curse on it (a Cursed boss's Amplify Damage, cursed_hit): its put (FUN_0056e970), as a pet's.
+        if (const auto curse = monster_curse(foe.cursed, now_ms); curse.skill >= 0 && struck.alive())
+            static_cast<void>(put_state(*game_data, struck, { curse.skill, curse.level, curse.until }, now_ms));   // a refused put is no curse
         const bool was_alive = struck.alive();
         bool dead = was_alive && take_blows(struck, foe, now_ms);
         for (const int divisor : foe.crushed)
@@ -1161,14 +1165,20 @@ auto Fight::struck_events(const d2d::rules::StruckBlow& blow, std::uint32_t now_
             values[d2d::d2s::kMana] = *mana;
             d2d::rules::add_one_shot(actor->one_shots, kStealMana, now_ms);
         }
-        // Skill when struck (stat 201, FUN_005c05a0): the record's result flag 4 (StruckBlow::landed), a roll on the
-        // wearer's seed (FUN_0045c3e0), cast by the player on its striker, or at its own spot with none, flag 0.
-        // ponytail: a struck merc's gear isn't asked.
+        get_hit_casts(blow, false, now_ms);
+    }
+
+// Skill when struck (stat 201, FUN_005c05a0): the record's result flag 4 (StruckBlow::landed), a roll on the
+// wearer's seed (FUN_0045c3e0), cast by the wearer on its striker, or at its own spot with none, flag 0. The merc
+// files the same hooks: the monster stat initialiser (FUN_00573cb0) installs FUN_0055b800 as a player's does.
+auto Fight::get_hit_casts(const d2d::rules::StruckBlow& blow, bool merc, std::uint32_t now_ms) -> void {
+        if (!blow.struck_event || (merc && (!actor->merc || !actor->merc->alive()))) return;
         const int other = blow.striker >= 0 ? monster_index(blow.striker) : -1;
-        for (const auto& event_skill : d2d::rules::event_skills(gear_props(*game_data, actor->character.items), d2d::rules::kStatSkillOnGetHit)) {
+        auto& seed = merc ? actor->merc->seed : actor->seed;
+        for (const auto& event_skill : d2d::rules::event_skills(gear_props(*game_data, merc ? actor->character.merc_items : actor->character.items), d2d::rules::kStatSkillOnGetHit)) {
             const auto* row = game_data->skills.get(event_skill.skill);
-            if (d2d::rules::get_hit_cast(event_skill.chance, blow.landed, other >= 0, row != nullptr, actor->seed).cast)
-                static_cast<void>(item_cast({ .skill = event_skill.skill, .level = event_skill.level, .target = other }, now_ms));   // a refused cast is no cast
+            if (d2d::rules::get_hit_cast(event_skill.chance, blow.landed, other >= 0, row != nullptr, seed).cast)
+                static_cast<void>(item_cast({ .skill = event_skill.skill, .level = event_skill.level, .target = other, .merc = merc }, now_ms));   // a refused cast is no cast
         }
     }
 
@@ -1229,6 +1239,7 @@ auto Fight::hurt_side(std::span<Foe> side, std::uint32_t now_ms) -> void {
             const std::int64_t max_life = std::int64_t(merc_max_life()) << 8;
             for (const auto& blow : side[1].blows) {
                 if (life < 0x100) break;
+                get_hit_casts(blow, true, now_ms);   // its event 1 / 2 (0x57c7f3), before the striker's heal
                 unit_drain_heal(blow, life);
                 if (const std::int64_t took = d2d::rules::blow_absorbed(blow); took > 0) life = std::max(std::min(life + took, max_life), life);
                 life -= std::max<std::int64_t>(d2d::rules::blow_total(blow), 0);
@@ -1374,13 +1385,20 @@ auto Fight::hurt_side(std::span<Foe> side, std::uint32_t now_ms) -> void {
         // FUN_0057c6c0 takes the records one at a time (FUN_0057d4f0, 0x57d5c7): a record's strike events
         // (0x57c7cc..0x57c7f3: Iron Maiden's domeleedamage, Thorns'), then its striker's heal (FUN_0057c420, 0x57c826),
         // before the next record's. Once a record took the life, the player is in death mode and FUN_0057c6c0 returns
-        // at FUN_005541b0 (modes 0 / 0x11) for the rest: their own events (struck_events) raise nothing.
-        // ponytail: Iron Maiden's and Thorns' returns still answer the records after the lethal one.
+        // at FUN_005541b0 (modes 0 / 0x11) for the rest: their strike events (Iron Maiden's) and their own
+        // (struck_events) raise nothing. Thorns (FUN_005d10c0) still answers them: FUN_0057d4f0 calls it after
+        // FUN_0057c6c0 (0x57d64a), and neither it nor FUN_00622c40 asks whether the struck unit is dead.
+        // What a record's events change in the live stats (a striker's death levelling the player up refills them)
+        // the preview takes too, before that record's take.
         auto preview = drain_preview();
         for (const auto& blow : foe.blows) {
-            iron_maiden_back(blow, now_ms);
+            const auto live = drain_preview();
+            if (!preview.over) iron_maiden_back(blow, now_ms);
             thorns_back(blow, now_ms);
             if (!preview.over) struck_events(blow, now_ms);
+            const auto after = drain_preview();
+            preview.life += after.life - live.life; preview.mana += after.mana - live.mana;
+            preview.stamina += after.stamina - live.stamina; preview.max_life += after.max_life - live.max_life;
             drain_heal(blow, preview);
         }
         // Mana Burn and the El drains (FUN_0057aa60 / FUN_0057aaa0: under one point left is none).

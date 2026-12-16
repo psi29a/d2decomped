@@ -17,6 +17,7 @@
 #include <test_data.hpp>
 #include <uniques.hpp>
 
+#include <array>
 #include <cassert>
 #include <cstdint>
 #include <cstdio>
@@ -155,6 +156,30 @@ int checks() {
         assert(result.low == frozen.low_after && result.level == frozen.level && mask == frozen.cursed_mask);   // game.exe's answer
     }
     std::puts("OK: a Cursed boss curses by whole subtiles round its target (FUN_0056d2c0, FUN_0065aa40)");
+
+    // A monster in reach is cursed when the boss is hostile to it (FUN_00554200: a converted one), not when it's of
+    // the boss's side.
+    {
+        d2d::test::TestData test;
+        test.skill(kAmplify, "Amplify Damage").aurarange.code = { { d2d::rules::Calc::Const, 3 } };
+        Monster boss;
+        boss.boss = d2d::rules::Boss::unique;
+        boss.mods = { d2d::rules::umod::curse };
+        boss.stats.level = 24;
+        boss.seed = d2d::rules::Rng(3);
+        std::array<Monster, 2> others{};
+        others[0].align = 2;                                        // converted
+        std::vector<Foe> foes(3);
+        for (std::size_t k = 0; k < foes.size(); ++k) {
+            foes[k].x = 40.f + float(k) * 0.2f;
+            foes[k].y = 40.f;
+            foes[k].alive = true;
+            if (k > 0) foes[k].monster = &others[k - 1];
+        }
+        cursed_hit(test.data, boss, foes, foes[0]);
+        assert(foes[0].cursed.skill == kAmplify && foes[1].cursed.skill == kAmplify && foes[2].cursed.skill < 0);
+        std::puts("OK: a converted monster in reach is cursed, one of the boss's side isn't");
+    }
     return 0;
 }
 

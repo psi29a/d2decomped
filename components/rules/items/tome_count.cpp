@@ -72,12 +72,8 @@ int tome_skill(const Tables& tables, const d2d::d2s::Item& item) {
 // 0x22, FUN_0053c520). At 0 each hand on that entry goes to Attack: the
 // left (FUN_00620190, 0x55c229 with EDX 1), then the right (FUN_006201d0,
 // EDX 0).
-// ponytail: an add with no entry first adds the contribution to stat 5
-// (skill points left, 0x55c176) and learns the skill (FUN_00570080,
-// which takes its point back) before it looks again (fatal 0x225 when
-// that fails); a removal with no entry is fatal (0x230). Every character
-// starts with the four book skills, so d2d makes the entry with the
-// contribution and lets a removal with none go.
+// Its no-entry branches (learn at 0x55c176, fatal 0x230) can't run with
+// 1.14d's tables: stubs.md.
 std::optional<TomeChange> tome_update(const Tables& tables, TomeCounts& counts, const d2d::d2s::Item& item, bool add) {
     const int skill = tome_skill(tables, item);
     if (skill < 0) return std::nullopt;
@@ -115,8 +111,8 @@ std::optional<TomeChange> tome_fill(const Tables& tables, TomeCounts& counts, d2
 // FUN_0055f9c0 (ECX player, EDX item): an item with a skill sets its
 // entry's count to 0 and sends it (line 0x1962), the kind byte the
 // player's unit type. No hand is cleared.
-// ponytail: with no entry it sets 0 on a null entry (FUN_00645120 asserts,
-// line 0xdad); d2d lets it go.
+// With no entry it asserts (FUN_00645120, line 0xdad), which 1.14d's
+// tables never reach: stubs.md.
 std::optional<TomeChange> tome_zero(const Tables& tables, TomeCounts& counts, const d2d::d2s::Item& item) {
     const int skill = tome_skill(tables, item);
     if (skill < 0 || !counts.has(skill)) return std::nullopt;
