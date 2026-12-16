@@ -124,3 +124,4 @@ Cleanup excludes the return address. Sizes and cleanup are in bytes.
 | `FUN_0052c320` | `publish_arg_731004.py` | 15 | 4 | call `0044d86b` | Copy the stack argument to 0x731004 and EAX. |
 | `FUN_0052daf0` | `return_one_plain.py` | 6 | 0 | call `0053f100` | Return one without stack arguments consumed. |
 | `FUN_0052dfa0` | `publish_arg_883d44.py` | 15 | 4 | call `0044d5dd` | Copy the stack argument to 0x883d44 and EAX. |
+| `FUN_00535e80` | `type_one_read_48.py` | 23 | 0 | call `00537230` | Type one with nonnull link at +20, read at link plus 48 (4 bytes, fallback 0). |
