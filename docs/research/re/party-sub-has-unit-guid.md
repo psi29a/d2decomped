@@ -17,7 +17,7 @@ member, no-op"), measured 2026-12-14.
 | 0x5402ee | `PUSH -1` / `CALL FUN_00681e09`         | the exit, which does not return                           |
 | 0x5402f3 | `MOV EAX,[EAX+4]` / `TEST` / `JZ`       | the sub's member list; empty answers 0                    |
 | 0x540300 | `CMP dword [EAX],ECX` / `JZ`            | a node's `nUnitGUID` at +0 against the GUID asked for     |
-| 0x540304 | `MOV EAX,[EAX+4]` / `JNZ`               | its `pNext` at +4, the loop back to 0x540300               |
+| 0x540304 | `MOV EAX,[EAX+4]` / `TEST EAX,EAX` / `JNZ` | its `pNext` at +4: the `TEST` sets the flags, non-null loops back to 0x540300, null falls through to 0x54030b |
 | 0x54030b | `XOR EAX,EAX`                           | the list ran out: 0                                       |
 | 0x54030e | `MOV EAX,1`                             | a member: 1                                               |
 
@@ -36,7 +36,8 @@ EBX/ESI/EDI/EBP/ECX, `ESP` after the plain `RET` and the stop at `RET_MAGIC`.
 Run it as `cd tools/emu && .venv/bin/python party_sub_has_unit_guid.py --exe
 <game.exe> --mutation-check`: `ok: 32 cases for FUN_005402d0
 party_sub_has_unit_guid` with 12 `caught` lines and `mutants ok`, and the same
-12 at `--count 1` (`ok: 7 cases`). The mutants `null_sub_returns_zero`,
+12 at `--count 1` (`ok: 7 cases`); `| grep -c '^caught'` prints the 12, and the
+runs are of 2026-12-16. The mutants `null_sub_returns_zero`,
 `line_constant_wrong`, `report_text_wrong`, `caller_return_ignored` and
 `exit_value_wrong` bend the error path, while `first_member_only`,
 `search_from_the_second`, `guid_offset_wrong`, `next_offset_wrong`,
