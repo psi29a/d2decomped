@@ -24,8 +24,10 @@ LAB_xxxxxxxx, 0x4b35b0 or a bare 00xxxxxx, mapped to the function holding it):
 Library code Ghidra named by its signature (the CRT), the stubs/orphans in
 stubs.md, the Win32 wrappers in win32.tsv (tools/ghidra/win32.py: plumbing
 SDL3 and the C++ library replace) and the library code Ghidra didn't name, by
-the ranges in library.tsv (zlib, the rest of the CRT), are kept out of the
-totals; a function in one of those ranges that d2d ports counts again. The
+the ranges in library.tsv (zlib, the rest of the CRT), and the plumbing in
+replaced.tsv (game.exe's own allocators, logging, caches and the like, where a
+doc row says what of d2d's own replaces it), are kept out of the totals; a
+function in one of those ranges, or in replaced.tsv, that d2d ports counts again. The
 frontier is every untouched function that a ported or verified one calls: the
 best next things to read. Blocking is every function not verified yet that
 listed gaps name, the most first.
@@ -253,6 +255,11 @@ def unnamed_library(address, status, ranges):
     return status not in ("ported", "verified") and any(first <= address <= last for first, last in ranges)
 
 
+def replaced_by_d2d(address, status, replaced):
+    """In replaced.tsv and not ported: plumbing d2d does its own way, so there's nothing to port."""
+    return status not in ("ported", "verified") and address in replaced
+
+
 def module_of(path):
     head, _, tail = path.rpartition("/")
     return (head or tail).upper()
@@ -365,6 +372,7 @@ def build(with_issues):
             for h in map(funcs.holding, addresses(g["row"].get("Address", ""))) if h}
     platform = {int(a, 16) for a, *_ in read_tsv("win32.tsv", optional=True)}
     library_ranges = [(int(first, 16), int(last, 16)) for first, last, *_ in read_tsv("library.tsv", optional=True)]
+    replaced = {int(a, 16) for a, *_ in read_tsv("replaced.tsv", optional=True)}
 
     # Per function.
     records = []
@@ -376,28 +384,30 @@ def build(with_issues):
         ported_callers = sum(1 for c in callers[a] if info[c]["kinds"] & {2, 3})
         out = library or a in dead | platform   # left out already, so not counted again as unnamed library code
         unnamed = not out and unnamed_library(a, status, library_ranges)
+        d2d_replaces = not out and not unnamed and replaced_by_d2d(a, status, replaced)
         records.append({
             "address": f"{a:08x}", "size": entry["size"], "status": status,
             "library": library, "dead": a in dead, "platform": a in platform,
-            "unnamed_library": unnamed,
+            "unnamed_library": unnamed, "replaced": d2d_replaces,
             "file": path, "file_inferred": a not in files and bool(path), "module": module_of(path) if path else "",
             "callers": len(callers[a]), "callees": len(callees[a]), "ported_callers": ported_callers,
-            "frontier": status == "untouched" and not out and not unnamed and ported_callers > 0,
+            "frontier": status == "untouched" and not out and not unnamed and not d2d_replaces and ported_callers > 0,
             "refs": entry["refs"], "gaps": entry["gaps"],
             # Two d2d functions citing one address: neither name is the whole of it.
             "d2d_name": f"d2d_{traced[a]}" if a in traced else next(iter(entry["d2d"])) if len(entry["d2d"]) == 1 else "",
         })
 
     counted = [r for r in records
-               if not r["library"] and not r["dead"] and not r["platform"] and not r["unnamed_library"]]
+               if not r["library"] and not r["dead"] and not r["platform"] and not r["unnamed_library"] and not r["replaced"]]
     totals = {s: {"functions": sum(1 for r in counted if r["status"] == s),
                   "bytes": sum(r["size"] for r in counted if r["status"] == s)} for s in LEVELS}
     totals["library"] = sum(1 for r in records if r["library"])
     totals["dead"] = sum(1 for r in records if r["dead"])
     totals["platform"] = sum(1 for r in records if r["platform"])
     totals["unnamed_library"] = sum(1 for r in records if r["unnamed_library"])
-    # Left out on purpose (the four above): counted as done, its own band on the page.
-    out_of_scope = [r for r in records if r["library"] or r["dead"] or r["platform"] or r["unnamed_library"]]
+    totals["replaced"] = sum(1 for r in records if r["replaced"])
+    # Left out on purpose (the five above): counted as done, its own band on the page.
+    out_of_scope = [r for r in records if r["library"] or r["dead"] or r["platform"] or r["unnamed_library"] or r["replaced"]]
     totals["out_of_scope"] = {"functions": len(out_of_scope), "bytes": sum(r["size"] for r in out_of_scope)}
     modules = collections.defaultdict(lambda: dict.fromkeys(LEVELS, 0))
     for r in counted:
@@ -411,7 +421,8 @@ def build(with_issues):
     # loaders (DATATBLS, EXCEL): d2d reads the tables its own way.
     port_next = sorted((r for r in counted if r["status"] == "oracle" and r["module"].split("/")[0] not in ("DATATBLS", "EXCEL")),
                        key=lambda r: (-len(r["gaps"]), -r["ported_callers"], r["size"]))
-    # Only Win32 plumbing is out of scope: the renderers, Storm and Battle.net stay counted (Bret, 2026-11-16).
+    # Only Win32 plumbing is out of scope: the renderers, Storm and Battle.net stay counted (Bret, 2026-11-16);
+    # and plumbing a doc row shows d2d replacing (replaced.tsv), from any of them (Bret, 2026-12-17).
     # Library code Ghidra didn't name (library.tsv) is out too, like the CRT it did name (#998).
     remaining = {"gaps": sum(g["gap"] for g in gaps), "frontier": len(frontier),
                  "untouched": totals["untouched"]["functions"], "cited": totals["cited"]["functions"],
@@ -561,7 +572,7 @@ def write(out, summary, records, frontier):
     with open(os.path.join(out, "gaps.json"), "w", encoding="utf-8") as f:
         json.dump(summary, f, indent=1)
     columns = ("address", "size", "status", "module", "file", "callers", "callees", "ported_callers",
-               "frontier", "library", "dead", "platform", "unnamed_library", "gaps", "refs")
+               "frontier", "library", "dead", "platform", "unnamed_library", "replaced", "gaps", "refs")
     # For tools/ghidra/scripts/ApplySymbols.java: a name where d2d has one, a comment where d2d cites it.
     taken = collections.Counter(r["d2d_name"] for r in records if r["d2d_name"])
     with open(os.path.join(out, "symbols.tsv"), "w", encoding="utf-8") as f:
@@ -598,8 +609,9 @@ def write(out, summary, records, frontier):
     md.append(f"\nOut of scope ({t['out_of_scope']['functions']:,} functions, {t['out_of_scope']['bytes']:,} code bytes, "
               f"counted as done and not in the table above): {t['library']:,} library functions (named by Ghidra's signatures), "
               f"{t['dead']} stubs/orphans ([stubs.md]({repo}{RE_DIR}/stubs.md)), {t['platform']} Win32 wrappers "
-              f"([win32.tsv]({repo}{RE_DIR}/win32.tsv)) and {t['unnamed_library']} functions of library code Ghidra "
-              f"didn't name ([library.tsv]({repo}{RE_DIR}/library.tsv)). \"Cited\" means someone "
+              f"([win32.tsv]({repo}{RE_DIR}/win32.tsv)), {t['unnamed_library']} functions of library code Ghidra "
+              f"didn't name ([library.tsv]({repo}{RE_DIR}/library.tsv)) and {t.get('replaced', 0)} functions of "
+              f"plumbing d2d replaces ([replaced.tsv]({repo}{RE_DIR}/replaced.tsv)). \"Cited\" means someone "
               f"wrote the address down, not that it's understood; \"oracle\" that an oracle or test runs it "
               f"but no d2d code cites it, so it isn't done.\n")
     md.append(done_line(summary["remaining"]) + "\n")
