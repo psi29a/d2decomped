@@ -963,7 +963,8 @@ auto Fight::monster_foe(Monster& monster, std::uint32_t now_ms) -> Foe {
     }
 
 // Hit 31 (firehead, FUN_005abd70) writes stat 6 on the owner FUN_00552fd0 finds: a wild Vampire or a revived one.
-// A dead one is left as it is (ponytail: not traced whether game.exe's finds a dead owner).
+// ponytail: game.exe's heals a dead owner too while its unit stays (no mode test in FUN_005abd70 or FUN_00552f60's
+// hash walk): the corpse's stat 6 goes up. d2d's Monster::alive() reads the life, so a dead one is left.
 auto Fight::leech_shooter(int owner, int rolled) -> void {
         const int index = monster_index(owner);
         Monster* shooter = index >= 0 ? &monsters[std::size_t(index)] : pet_monster(owner);
