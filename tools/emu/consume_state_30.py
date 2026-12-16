@@ -11,7 +11,7 @@ def model(c):
     c.c = P
     c.args = (c.w,)
     active = c.i % 3
-    first = c.i % 2
+    first = (0, 1, 2, 0xffffffff)[c.i % 4]
     second = c.i % 5
     c.put(P + 48, active)
     c.put(P + 52, first)
