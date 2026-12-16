@@ -923,6 +923,7 @@ address	name	evidence
 004817f0	get_7bc9b0	Returns DAT_007bc9b0. 5 sound callers (FUN_004ba020, FUN_004ba8f0, FUN_004dcaa0) (unnamed-frontier.md)
 00481800	get_7bc9b4	Returns DAT_007bc9b4. 4 sound callers (unnamed-frontier.md)
 00481810	get_7bc99c	Returns DAT_007bc99c. Callers FUN_004dcaa0, FUN_004dcd40 and one more (unnamed-frontier.md)
+00481820	read_dword_7bc9bc	Return the dword at 0x7bc9bc (source-leaf-routines.md)
 00481830	sounds_stop_all	FUN_004df800, then FUN_004baab0. Callers the game end FUN_0044f360, FUN_00482ef0 (unnamed-frontier.md)
 00481840	set_7bc9cc	Stores ECX in DAT_007bc9cc (frontier-ring.md)
 00481850	debug_overlay_noop	One byte, C3: a RET with no operand and an empty body - no argument consumed, no global read or written, EAX left as the caller had it. Caller FUN_00477980 (the FPS/debug overlay, net-join.md) at 0x477bac inside the DAT_007bb3ac == 0 branch that prints the memory lines, just before FUN_00477760; grep over a full objdump lists 1 site (measured 2026-12-09) - see debug-overlay-noop.md

@@ -71,3 +71,4 @@ Cleanup excludes the return address. Sizes and cleanup are in bytes.
 | `FUN_00472c50` | `initialize_once_7a8a08.py` | 41 | 0 | call `004e3c50` | Initialize three globals and save ECX only if 0x7a8a08 is clear. |
 | `FUN_0047a990` | `read_dword_712efc.py` | 6 | 0 | call `0044f360` | Return the dword at 0x712efc. |
 | `FUN_0047a9a0` | `set_dword_712efc.py` | 7 | 0 | call `0045c8b0` | Store ECX at 0x712efc. |
+| `FUN_00481820` | `read_dword_7bc9bc.py` | 6 | 0 | call `004b9760` | Return the dword at 0x7bc9bc. |
