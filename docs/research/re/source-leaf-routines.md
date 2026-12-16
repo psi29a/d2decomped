@@ -68,3 +68,4 @@ Cleanup excludes the return address. Sizes and cleanup are in bytes.
 | `FUN_00468010` | `publish_pair_mode_six.py` | 28 | 0 | call `004c4620` | Publish ECX and EDX with both mode fields set to six. |
 | `FUN_00468040` | `publish_mode_seven_eight.py` | 42 | 0 | call `00488b00` | Publish ECX with mode seven for zero EDX or eight otherwise. |
 | `FUN_00469420` | `check_ax_103_104.py` | 44 | 0 | call `00469c20` | Accept AX 0x103 or 0x104 with a nonzero table entry and optionally write 0xf8a. |
+| `FUN_00472c50` | `initialize_once_7a8a08.py` | 41 | 0 | call `004e3c50` | Initialize three globals and save ECX only if 0x7a8a08 is clear. |
