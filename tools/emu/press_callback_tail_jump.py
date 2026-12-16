@@ -216,7 +216,6 @@ def verify(machine, world, case, claim=None):
     write_slots(world, case)
     world.events = []
     world.exited = False
-    sp = entry_stack()
     answer = machine.call(ADDR, ecx=0x6162, edx=0x7172, limit=200,
                           regs={"ebx": 0x5150, "esi": 0x8182, "edi": 0x9192})
     want_events, want_eax, want_sp = model(case, claim)
