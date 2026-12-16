@@ -3319,8 +3319,13 @@ x/y holding that room's despawned units, items and monsters.
   the room's level → act and its coordinates, walks the act's list while
   `room.xStart <= node.x` (so the list is sorted by x descending: an
   inference from the exit condition) and on an exact x and y match unlinks
-  the node, returns its unit and item chains, and frees the node (line
-  0xb6). No match leaves both null.
+  the node and returns its unit and item chains. The disassembly then calls
+  the memory free wrapper (line 0xb6) with the matched node still in **EDX**
+  and the pool pointer at game+0x1c — the pool `FUN_00541d20` allocates its
+  nodes from — in **ECX**; the wrapper saves EDX and hands its address to
+  the freer at `0x409ab0`, the same convention `FUN_00543080` uses to free
+  each record and node. No match leaves both null.
+  Verified by `inactive_node_remove_by_room.py` (2026-12-16).
 - `FUN_00541ac0` (`RestoreInactiveItemList`; **EBX** game, stack room,
   **EAX** chain, `RET 4`): per record, restores the item unless its
   despawn timer is nonzero and already passed (`timer != 0 && frame >
