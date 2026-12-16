@@ -6,7 +6,8 @@ assert strings in `game-srcfiles.tsv` place `0x6c1f80`, `0x6c1ff0` and
 `0x6c1fd0` carries no string of its own and works on the same object (it takes
 the section at `+0x4` and reads the flag `FUN_006c2090` writes at `+0`).
 
-A socket keeps one of these queues at its `+0x170`: `FUN_006bc120` pops
+A socket keeps one of these queues at its `+0x170`, built by `socket_create`
+(`FUN_006bc6a0`, below): `FUN_006bc120` pops
 through it (`FUN_006c2090`), `FUN_006bc150` appends to it twice, and
 `FUN_006bc780` drains it when the socket goes away. The object:
 
@@ -92,6 +93,26 @@ or one whose `+0x24` is zero, is left in place. `tools/emu/socket_destroy.py`
 runs the stock destructor with the real drain in it and checks the call order
 (close, free per node, delete the section, optional holder free, free the
 socket) and the holder field.
+
+## CREATE: FUN_006bc6a0
+
+Three stack words (`RET 0xc`): the name buffer, a dword and an optional word.
+A null name reaches the assert triad at line 0x242 and `strlen >= 0x103` the
+one at 0x243 (both end in `FUN_00681e09(-1)`). The socket comes from
+`FUN_0040b380` (0x194 bytes, file `0x6fc418` — the word `socket_destroy` frees
+it with — line 0x245); a 0 answer returns 0 with nothing initialized. The body
+memsets the socket, copies the name to +8 (0x104 bytes), stores the second
+word at +0x10c, writes +0x118 = 2 and +0x11c = 0, and initializes the queue at
++0x170 through `FUN_006c1f60` (`critical_section_object_init`). A null third
+word copies the 0x40-byte block at `0x6cced8` to +0x128; otherwise those 4
+bytes are copied there. The sole caller `FUN_0044a070` builds the "clt->mcp"
+connection (docs/design/battlenet.md); `bnet_conn_set_dispatch`
+(`FUN_006bc010`) later writes +0x168/+0x16c on it.
+`tools/emu/socket_create.py` runs the stock constructor over both branches,
+the two fatal gates and a failed allocation, and checks the 0x194-byte socket
+layout against the model:
+
+    cd tools/emu && .venv/bin/python socket_create.py --exe /path/to/game.exe --mutation-check
 
 ## Re-check
 
