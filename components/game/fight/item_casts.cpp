@@ -132,6 +132,8 @@ auto Fight::item_event_skills(int stat, bool merc, int other, bool record, bool 
 // FUN_005c0670 (item event 30: killed, 10; levelup, 12) for each of the wearer's layers of stat 197 / 199, on the
 // wearer's seed: the roll alone, the skill bounded by the Skills table, cast by the wearer, the helpers' flag 0.
 // ponytail: the merc's own death (event 10 on it) doesn't come here: its gear's skills on death aren't cast.
+// ponytail: item_cast's merc casts missiles and curses only, so its level-up Blaze / Venom (Hand of Justice, Phoenix,
+// Rainbow Facet) is dropped: d2d's merc keeps no self states (Blaze's fire trail, Venom's poison on its blows).
 auto Fight::death_level_skills(int stat, bool merc, int other, std::uint32_t now_ms) -> void {
         if (merc && (!actor->merc || !actor->merc->alive())) return;
         const auto props = gear_props(*game_data, merc ? actor->character.merc_items : actor->character.items);
