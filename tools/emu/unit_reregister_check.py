@@ -12,14 +12,14 @@ unit-table re-register check on creation"):
 
     PUSH EBP ; MOV EBP,ESP ; PUSH ECX ; PUSH ESI
     MOV ESI,EAX                                   ; ESI = the unit
-    CALL 0x463a50                                 ; insert (ESI): 0 when the id is
-    TEST EAX,EAX ; JNZ done                       ; already in the unit's table, else non-zero
-    MOV EDX,[ESI]          ; type                 ; insert said 0: look the unit's own
-    MOV ECX,[ESI+0xc]      ; id                   ; type/id up in table A
-    PUSH EDX                 ; the type
-    SHL EDX,9 ; ADD EDX,0x7a5e70                  ; table = 0x7a5e70 + type << 9
-    AND EAX,0x7f                                   ; bucket = id & 0x7f
-    CALL 0x463940                                 ; unit_find_in_chain (EAX,EDX,ECX, type)
+    CALL 0x463a50                                 ; insert (ESI): the caller tests the result
+    TEST EAX,EAX ; JNZ done                       ; non-zero: answer the unit as given
+    MOV EDX,[ESI]          ; type                 ; zero: look the unit's own type/id up
+    MOV ECX,[ESI+0xc]      ; id                   ; in table A
+    PUSH EDX                 ; the type (4th argument)
+    MOV EAX,ECX ; AND EAX,0x7f                    ; bucket = id & 0x7f in EAX
+    SHL EDX,9 ; ADD EDX,0x7a5e70                  ; table = 0x7a5e70 (table A) + type << 9
+    CALL 0x463940                                 ; unit_find_in_chain (EAX bucket, EDX table, ECX id, type)
     CMP EAX,ESI ; JNZ checked                     ; the entry IS this unit:
     PUSH 0x1c6 ; CALL 0x408090                    ;   assert_caller_address(0x1c6)
     PUSH EAX ; PUSH 0x6cc837 ; CALL 0x408a60      ;   AppError with the result and the text
@@ -28,10 +28,13 @@ unit-table re-register check on creation"):
     TEST EAX,EAX ; JZ free                        ; no entry: free and answer 0
     MOV ECX,[EAX+0xc4] ; MOV EDI,[EAX]            ; the entry's flags and type
     MOV EAX,[EAX+0xc]      ; the entry's id
-    SHR ECX,0x15 ; AND ECX,1 ; SHL EDX,9          ; bit 21 of +0xc4 picks the table
-    ADD EDX, bit ? 0x7a5270 : 0x7a5e70
-    AND ECX,0x7f                                   ; bucket from the entry's id
-    CALL 0x465e80                                 ; unit_remove_from_table (ECX,EDX,EDI,EBX)
+    SHR ECX,0x15 ; MOV EDX,EDI ; SHL EDX,9        ; ECX >>= 21; EDX = type << 9
+    AND ECX,1 ; MOV EBX,EAX ; MOV ECX,EAX         ; ECX = bit 21; EBX = id (4th arg), ECX = id
+    JE table_a                                    ; bit 21 clear: table A, else table B
+    ADD EDX,0x7a5270 ; JMP mask                   ; table B
+    table_a: ADD EDX,0x7a5e70                     ; table A
+    mask: AND ECX,0x7f                            ; bucket = id & 0x7f
+    CALL 0x465e80                                 ; unit_remove_from_table (ECX bucket, EDX table, EDI type, EBX id)
     CALL 0x463a50                                 ; insert (ESI) again
     TEST EAX,EAX ; JNZ done                       ; in now: answer the unit
     free:
@@ -39,8 +42,9 @@ unit-table re-register check on creation"):
     XOR ESI,ESI
     done: MOV EAX,ESI ; POP ESI ; MOV ESP,EBP ; POP EBP ; RET
 
-So: the insert either takes (answer = the unit) or reports the id already
-present, and then table A decides. The entry being this very unit is the
+So: the insert either takes (answer = the unit) or its zero branch runs
+(the callee's zero condition is untraced, collision.md) and then table A
+decides. The entry being this very unit is the
 double-registration assert (0x1c6, the AppError text at 0x6cc837 — an empty
 string in this image — and exit -1); under the oracle's hooks the exit
 stands in returns 0 and the walk falls into the free path. A different
@@ -79,7 +83,7 @@ SHA256 = "631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf"
 MASK = 0xFFFFFFFF
 LIMIT = 200_000
 
-INSERT = 0x463A50              # insert unit (ESI): 0 when the id is already in its table
+INSERT = 0x463A50              # insert unit (ESI): the caller tests its result (zero condition untraced)
 FIND = 0x463940                # unit_find_in_chain: EAX bucket, EDX table, ECX id, stack type
 REMOVE = 0x465E80              # unit_remove_from_table: ECX bucket, EDX table, EDI type, EBX id
 FREE = 0x465870                # client unit free (ESI)
