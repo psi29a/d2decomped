@@ -3,7 +3,7 @@
 
 # gaps-runs: FUN_004e6c50
 """
-from _leaf_rig import P, main
+from _leaf_rig import main
 
 
 def model(c):
@@ -11,8 +11,8 @@ def model(c):
     count = (3, 0, -1, 1, 5, 0x7fffffff)[(c.i // 8) % 6]
     index = (-1, 0, 1, 2, 3, 4, 5, -0x80000000)[c.i % 8]
     c.c = index
-    c.put(0x744304, P)
-    c.put(P + 0xa80, count)
+    c.put(0x744304, c.p)
+    c.put(c.p + 0xa80, count)
     return index if 0 <= index < count else -1
 
 

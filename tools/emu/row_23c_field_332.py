@@ -3,7 +3,7 @@
 
 # gaps-runs: FUN_004efc20
 """
-from _leaf_rig import P, Q, main
+from _leaf_rig import main
 
 
 def model(c):
@@ -13,14 +13,14 @@ def model(c):
     c.c = index
     # Separate a null computed row from a null table base.
     # An index of one cancels this synthetic base in 32-bit arithmetic.
-    base = Q
+    base = c.q
     if index == 0 and c.i % 7 == 0:
         base = 0
     elif index == 1 and c.i % 7 == 0:
         base = (-572) & 0xffffffff
-    c.put(0x744304, P)
-    c.put(P + 0xba0, count)
-    c.put(P + 0xb98, base)
+    c.put(0x744304, c.p)
+    c.put(c.p + 0xba0, count)
+    c.put(c.p + 0xb98, base)
     if not 0 <= index < count:
         return 0
     row = (base + 572 * index) & 0xffffffff

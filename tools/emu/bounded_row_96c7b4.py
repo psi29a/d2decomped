@@ -3,7 +3,7 @@
 
 # gaps-runs: FUN_00659e30
 """
-from _leaf_rig import Q, main
+from _leaf_rig import main
 
 
 def model(c):
@@ -12,8 +12,8 @@ def model(c):
     idx = (-1, 0, 1, 2, 3, 4, 5, -0x80000000)[c.i % 8]
     c.args = (idx,)
     c.put(0x96c7b8, count)
-    c.put(0x96c7b4, Q)
-    return Q + 12 * idx if 0 <= idx < count else 0
+    c.put(0x96c7b4, c.q)
+    return c.q + 12 * idx if 0 <= idx < count else 0
 
 
 if __name__ == "__main__":

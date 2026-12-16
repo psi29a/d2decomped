@@ -3,19 +3,19 @@
 
 # gaps-runs: FUN_005a0120
 """
-from _leaf_rig import P, Q, main
+from _leaf_rig import main
 
 
 def model(c):
     """Type one with nonnull link at +20, address at link plus 28."""
-    c.c = P if c.i % 5 else 0
+    c.c = c.p if c.i % 5 else 0
     # Include tags that look like type one after truncation.
     kind = (1, 0, 1, 2, 1, 3, 0x10001, 0xffffffff)[c.i % 8]
-    link = Q if c.i % 3 else 0
-    c.put(P, kind)
-    c.put(P + 20, link)
+    link = c.q if c.i % 3 else 0
+    c.put(c.p, kind)
+    c.put(c.p + 20, link)
     valid = c.c and kind == 1 and link
-    return Q + 28 if valid else 0
+    return c.q + 28 if valid else 0
 
 
 if __name__ == "__main__":

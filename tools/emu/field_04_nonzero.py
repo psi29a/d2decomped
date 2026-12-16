@@ -3,13 +3,13 @@
 
 # gaps-runs: FUN_00401210
 """
-from _leaf_rig import P, main
+from _leaf_rig import main
 
 
 def model(c):
     """Test the dword at ECX+4 for nonzero."""
-    c.c = P
-    c.put(P + 4, c.v)
+    c.c = c.p
+    c.put(c.p + 4, c.v)
     return int(c.v != 0)
 
 

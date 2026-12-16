@@ -3,13 +3,13 @@
 
 # gaps-runs: FUN_004bec30
 """
-from _leaf_rig import P, main
+from _leaf_rig import main
 
 
 def model(c):
     """Load the dword at ECX+0x180738."""
-    c.c = P
-    c.put(P + 0x180738, c.v)
+    c.c = c.p
+    c.put(c.p + 0x180738, c.v)
     return c.v
 
 

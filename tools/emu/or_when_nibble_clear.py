@@ -3,16 +3,16 @@
 
 # gaps-runs: FUN_00554650
 """
-from _leaf_rig import P, main
+from _leaf_rig import main
 
 
 def model(c):
     """OR EDX into +96 only when mask 0xf0 is clear."""
-    c.c = P
-    c.put(P + 96, c.v)
+    c.c = c.p
+    c.put(c.p + 96, c.v)
     if c.v & 0xf0:
         return 0
-    c.store(P + 96, c.v | c.d)
+    c.store(c.p + 96, c.v | c.d)
     return 1
 
 

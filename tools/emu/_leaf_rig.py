@@ -15,7 +15,6 @@ SHA256 = "631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf"
 MASK = 0xffffffff
 STACK = 0x30000800
 STOP = 0x31000000
-P, Q, R = 0x20000100, 0x21000100, 0x22000100
 REGS = (x.UC_X86_REG_EAX, x.UC_X86_REG_ECX, x.UC_X86_REG_EDX,
         x.UC_X86_REG_EBX, x.UC_X86_REG_ESI, x.UC_X86_REG_EDI, x.UC_X86_REG_EBP)
 EDGES = (0, 1, MASK, 2, 0x80000000, 0x7fffffff, 0xff, 0x100, 0xffff, 0x10000)
@@ -26,6 +25,12 @@ class Case:
 
     def __init__(self, index, rng):
         self.i = index
+        # Rotate independently of the models' small case cycles. A valid
+        # pointer can have a zero low word, even when its peers do not.
+        offsets = (0, 0x100, 0x24, 0x204)
+        self.p = 0x20000000 + offsets[(index // 7) % 4]
+        self.q = 0x21000000 + offsets[(index // 11 + 1) % 4]
+        self.r = 0x22000000 + offsets[(index // 13 + 2) % 4]
         self.v = EDGES[index] if index < len(EDGES) else rng.getrandbits(32)
         self.w = rng.getrandbits(32)
         self.a, self.c, self.d = (rng.getrandbits(32) for _ in range(3))

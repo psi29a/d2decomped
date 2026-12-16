@@ -3,13 +3,13 @@
 
 # gaps-runs: FUN_004be0a0
 """
-from _leaf_rig import P, main
+from _leaf_rig import main
 
 
 def model(c):
     """Zero extend the word at ECX+0x180748."""
-    c.c = P
-    c.put(P + 0x180748, c.v, 2)
+    c.c = c.p
+    c.put(c.p + 0x180748, c.v, 2)
     return c.v & 0xffff
 
 

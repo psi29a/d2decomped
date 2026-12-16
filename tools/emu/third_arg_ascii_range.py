@@ -3,16 +3,16 @@
 
 # gaps-runs: FUN_004435d0
 """
-from _leaf_rig import P, main
+from _leaf_rig import main
 
 
 def model(c):
     """Accept first byte of argument three from 32 through 127 inclusive."""
-    c.args = (c.v, c.w, P)
+    c.args = (c.v, c.w, c.p)
     # The first signed comparison rejects negative bytes. After sign
     # extension the later >= 128 branch is therefore unreachable.
     b = (c.i + 97) % 256
-    c.put(P, b, 1)
+    c.put(c.p, b, 1)
     return int(32 <= b < 128)
 
 

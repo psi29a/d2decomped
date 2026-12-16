@@ -3,21 +3,21 @@
 
 # gaps-runs: FUN_00427420
 """
-from _leaf_rig import P, Q, main
+from _leaf_rig import main
 
 
 def model(c):
     """Append the low word of ECX high byte first and advance the cursor twice."""
-    c.a = P
+    c.a = c.p
     c.c = c.v
     pos = c.i % 31
-    c.put(P + 8, Q)
-    c.put(P + 20, pos)
-    c.store(Q + pos, c.v >> 8, 1)
-    c.store(P + 20, pos + 1)
-    c.store(Q + pos + 1, c.v, 1)
-    c.store(P + 20, pos + 2)
-    return P
+    c.put(c.p + 8, c.q)
+    c.put(c.p + 20, pos)
+    c.store(c.q + pos, c.v >> 8, 1)
+    c.store(c.p + 20, pos + 1)
+    c.store(c.q + pos + 1, c.v, 1)
+    c.store(c.p + 20, pos + 2)
+    return c.p
 
 
 if __name__ == "__main__":

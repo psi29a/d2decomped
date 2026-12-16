@@ -3,14 +3,14 @@
 
 # gaps-runs: FUN_004bb990
 """
-from _leaf_rig import P, main
+from _leaf_rig import main
 
 
 def model(c):
     """Store argument at ECX plus 24 and return it."""
-    c.c = P
+    c.c = c.p
     c.args = (c.v,)
-    c.store(P + 24, c.v)
+    c.store(c.p + 24, c.v)
     return c.v
 
 

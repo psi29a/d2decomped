@@ -3,14 +3,14 @@
 
 # gaps-runs: FUN_00546f90
 """
-from _leaf_rig import P, Q, main
+from _leaf_rig import main
 
 
 def model(c):
     """Index dwords at linked base plus 72."""
-    c.c, c.d = P, c.i % 9
-    c.put(P + 0x10f0, Q)
-    c.put(Q + 72 + 4 * c.d, c.v)
+    c.c, c.d = c.p, c.i % 9
+    c.put(c.p + 0x10f0, c.q)
+    c.put(c.q + 72 + 4 * c.d, c.v)
     return c.v
 
 

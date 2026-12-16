@@ -3,14 +3,14 @@
 
 # gaps-runs: FUN_004dcf10
 """
-from _leaf_rig import P, main
+from _leaf_rig import main
 
 
 def model(c):
     """Clear four dwords relative to ECX and return zero."""
-    c.c = P
+    c.c = c.p
     for offset in (0xeab0, 0xea9c, 0x38, 0xeaa8):
-        c.store(P + offset, 0)
+        c.store(c.p + offset, 0)
     return 0
 
 

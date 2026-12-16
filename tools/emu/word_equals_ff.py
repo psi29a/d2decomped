@@ -3,13 +3,13 @@
 
 # gaps-runs: FUN_004fda80
 """
-from _leaf_rig import P, main
+from _leaf_rig import main
 
 
 def model(c):
     """Test word at ECX for exactly 255."""
-    c.c = P
-    c.put(P, c.v, 2)
+    c.c = c.p
+    c.put(c.p, c.v, 2)
     return int((c.v & 65535) == 255)
 
 

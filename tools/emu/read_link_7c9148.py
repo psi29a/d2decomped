@@ -3,13 +3,13 @@
 
 # gaps-runs: FUN_0050bf40
 """
-from _leaf_rig import P, main
+from _leaf_rig import main
 
 
 def model(c):
     """Read field +20 through 0x7c9148."""
-    c.put(0x7c9148, P)
-    c.put(P + 20, c.v)
+    c.put(0x7c9148, c.p)
+    c.put(c.p + 20, c.v)
     return c.v
 
 

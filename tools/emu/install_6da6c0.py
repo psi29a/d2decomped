@@ -3,13 +3,13 @@
 
 # gaps-runs: FUN_004be080
 """
-from _leaf_rig import P, main
+from _leaf_rig import main
 
 
 def model(c):
     """Set the first dword at ECX to 0x6da6c0."""
-    c.c = P
-    c.store(P, 0x6da6c0)
+    c.c = c.p
+    c.store(c.p, 0x6da6c0)
     return c.a
 
 

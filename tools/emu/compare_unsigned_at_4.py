@@ -3,16 +3,16 @@
 
 # gaps-runs: FUN_00638ac0
 """
-from _leaf_rig import P, Q, main
+from _leaf_rig import main
 
 
 def model(c):
     """Compare unsigned fields at offset 4 returning minus one, zero or one."""
-    c.args = (P, Q)
+    c.args = (c.p, c.q)
     left = c.v
     right = c.v if c.i % 3 == 0 else c.w
-    c.put(P + 4, left)
-    c.put(Q + 4, right)
+    c.put(c.p + 4, left)
+    c.put(c.q + 4, right)
     return (left > right) - (left < right)
 
 

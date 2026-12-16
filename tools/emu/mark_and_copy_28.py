@@ -3,19 +3,19 @@
 
 # gaps-runs: FUN_00592f80
 """
-from _leaf_rig import P, Q, R, main
+from _leaf_rig import main
 
 
 def model(c):
     """Set byte +73 and copy argument field +12 or minus one into +40."""
-    c.d = P
-    arg = R if c.i % 3 else 0
+    c.d = c.p
+    arg = c.r if c.i % 3 else 0
     c.args = (arg,)
-    c.put(P + 24, Q)
-    c.put(R + 12, c.v)
-    c.store(Q + 73, 1, 1)
-    c.store(Q + 40, c.v if arg else -1)
-    return Q
+    c.put(c.p + 24, c.q)
+    c.put(c.r + 12, c.v)
+    c.store(c.q + 73, 1, 1)
+    c.store(c.q + 40, c.v if arg else -1)
+    return c.q
 
 
 if __name__ == "__main__":

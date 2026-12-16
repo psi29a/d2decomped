@@ -3,7 +3,7 @@
 
 # gaps-runs: FUN_00586b30
 """
-from _leaf_rig import P, main
+from _leaf_rig import main
 
 
 def model(c):
@@ -11,8 +11,8 @@ def model(c):
     c.c = c.i % 69 - 1
     if not 0 <= c.c <= 65:
         return -1
-    c.put(0x744304, P)
-    c.put(P + 0xae0 + 2 * c.c, c.v, 2)
+    c.put(0x744304, c.p)
+    c.put(c.p + 0xae0 + 2 * c.c, c.v, 2)
     return c.v & 65535
 
 

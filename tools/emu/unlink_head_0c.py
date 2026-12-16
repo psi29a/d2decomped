@@ -3,29 +3,29 @@
 
 # gaps-runs: FUN_0050ef80
 """
-from _leaf_rig import P, Q, R, main
+from _leaf_rig import main
 
 
 def model(c):
     """Remove first node, repairing the back link or clearing the tail."""
-    c.d = P
+    c.d = c.p
     size = c.i % 4
-    head = Q if size else 0
-    next_node = R if size >= 2 else 0
-    tail = (0, Q, R, R + 64)[size]
-    c.put(P + 12, head)
-    c.put(P + 16, tail)
+    head = c.q if size else 0
+    next_node = c.r if size >= 2 else 0
+    tail = (0, c.q, c.r, c.r + 64)[size]
+    c.put(c.p + 12, head)
+    c.put(c.p + 16, tail)
     if next_node:
-        c.put(R + 16, Q)
-        c.put(R + 12, tail if size == 3 else 0)
+        c.put(c.r + 16, c.q)
+        c.put(c.r + 12, tail if size == 3 else 0)
     if size == 3:
-        c.put(tail + 16, R)
+        c.put(tail + 16, c.r)
     if head:
-        c.put(Q + 12, next_node)
-        c.store(P + 12, next_node)
-        c.store((next_node or P) + 16, 0)
-        c.store(Q + 12, 0)
-        c.store(Q + 16, 0)
+        c.put(c.q + 12, next_node)
+        c.store(c.p + 12, next_node)
+        c.store((next_node or c.p) + 16, 0)
+        c.store(c.q + 12, 0)
+        c.store(c.q + 16, 0)
     return head
 
 

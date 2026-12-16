@@ -3,16 +3,16 @@
 
 # gaps-runs: FUN_004bbf90
 """
-from _leaf_rig import P, main
+from _leaf_rig import main
 
 
 def model(c):
     """Return one for nonzero +0x34 else twice the truth of +0x38."""
     first = (0, 1, 2, 0x80000000)[c.i % 4]
     second = c.i % 3
-    c.c = P
-    c.put(P + 52, first)
-    c.put(P + 56, second)
+    c.c = c.p
+    c.put(c.p + 52, first)
+    c.put(c.p + 56, second)
     return 1 if first else 2 * bool(second)
 
 

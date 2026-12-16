@@ -3,15 +3,15 @@
 
 # gaps-runs: FUN_0066ba70
 """
-from _leaf_rig import P, main
+from _leaf_rig import main
 
 
 def model(c):
     """Selector one returns one, two returns mask 0x80000 from +40, others return zero."""
-    c.c = P
+    c.c = c.p
     mode = c.i % 4
-    c.put(P + 72, mode)
-    c.put(P + 40, c.v)
+    c.put(c.p + 72, mode)
+    c.put(c.p + 40, c.v)
     return (c.v & 0x80000) if mode == 2 else int(mode == 1)
 
 

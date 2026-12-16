@@ -3,13 +3,13 @@
 
 # gaps-runs: FUN_004f91a0
 """
-from _leaf_rig import P, main
+from _leaf_rig import main
 
 
 def model(c):
     """Write second argument at first plus four and return one."""
-    c.args = (P, c.v)
-    c.store(P + 4, c.v)
+    c.args = (c.p, c.v)
+    c.store(c.p + 4, c.v)
     return 1
 
 

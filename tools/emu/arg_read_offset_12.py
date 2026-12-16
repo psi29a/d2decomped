@@ -3,13 +3,13 @@
 
 # gaps-runs: FUN_0042e690
 """
-from _leaf_rig import P, main
+from _leaf_rig import main
 
 
 def model(c):
     """Read dword at argument plus 12."""
-    c.args = (P,)
-    c.put(P + 12, c.v)
+    c.args = (c.p,)
+    c.put(c.p + 12, c.v)
     return c.v
 
 

@@ -3,13 +3,13 @@
 
 # gaps-runs: FUN_004b8580
 """
-from _leaf_rig import P, main
+from _leaf_rig import main
 
 
 def model(c):
     """Return ECX+0x44 contents or minus one for null."""
-    c.c = P if c.i % 2 else 0
-    c.put(P + 0x44, c.v)
+    c.c = c.p if c.i % 2 else 0
+    c.put(c.p + 0x44, c.v)
     return c.v if c.c else -1
 
 
