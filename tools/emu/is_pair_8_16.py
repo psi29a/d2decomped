@@ -11,6 +11,7 @@ def model(c):
     first = (0, 4, 8, 12, 0x108, 0x10008, 0x10004)
     second = (0, 15, 16, 17, 0x110, 0x10010)
     c.args = (first[c.i % len(first)], second[(c.i // len(first)) % len(second)])
+    c.arg_widths = (4, 4 if c.args[0] == 8 else 0)
     return int(c.args == (8, 16))
 
 
