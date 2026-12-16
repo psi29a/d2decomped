@@ -433,6 +433,7 @@ address	name	evidence
 0044b6b0	app_args_init	Runs the init table 0x6d5be0; with no video option (FUN_0044d9f0), the registry's Default Command Line parsed (FUN_006c4fb0); the user name (GetUserNameA, noname on failure) into 0x7a05c4. Only caller the app start ... (unnamed-frontier.md)
 0044b7a0	get_7a0438	Returns DAT_007a0438, the launch record. Only caller FUN_0044e5a0 (unnamed-frontier.md)
 0044b820	launch_game_name	The launch record's +0x37 string when not empty, else null. Only caller FUN_00459e90 (unnamed-frontier.md)
+0044b850	read_1ef_mask_04	Return bit 2 in place from byte +0x1ef via 0x7a0438 (source-leaf-routines.md)
 0044b860	launch_flag_8	The launch record's word +0x1ef gets bit 3. Only caller FUN_00453910 (unnamed-frontier.md)
 0044b880	set_quit_program	ECX -> DAT_0070ee8c, the flag FUN_0044b8a0 sets to 1 at 0x44b946 and tests at 0x44b98a after shutdown (0 = back to the menus, return 3 / 4); callers pass 0 (net-join.md "The client's leave flags")
 0044bba0	get_7a0460	Returns DAT_007a0460; the client's game start FUN_0044e200 sets DAT_007a0620 to whether it's nonzero (frontier-ring.md)
