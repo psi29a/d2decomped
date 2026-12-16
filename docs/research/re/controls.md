@@ -46,6 +46,31 @@ bytes over the table. Short of 0x47a bytes, or no MPQ copy at all, it instead tr
 own MPQ copy as one of its cases — confirms both gates refuse that file,
 and that a correct one of either kind replaces the table.
 
+## Installing the callback slots (`FUN_004694a0`)
+
+After the table changes, the eight control callback slots are reset and
+reinstalled from it: `DAT_007a6b10`/`DAT_007a740c` (key `0x100`),
+`DAT_007a7414`/`DAT_007a6b14` (`0x101`), `DAT_007a7410`/`DAT_007a6f8c`
+(`0x102`) take the press and release fields of the function's handler
+triple, and `DAT_007a7404`/`DAT_007a7408` (`0x103`/`0x104`, the sign
+callbacks of [sign-callback-dispatch.md](sign-callback-dispatch.md))
+take the press field when the triple's release field is null — a set
+release field resets that record's key to `0xffff` instead. Records with
+a key of `0xdf` or less, a function index of `0x39` or more (signed) or
+a key past `0x104` are left alone. The walk covers the 114 records at
+`0x7a6f90` and makes no calls.
+
+Oracle: `tools/emu/keyconfig_install_callbacks.py` (model of
+`FUN_004694a0`). Each case writes a handler-region mirror around
+`0x712698`, the 114-record key table (a no-zero pattern with the case's
+records over it) and distinct decoys for the eight slots; the
+observables are the eight slot values and the key table image after the
+call. 17 fixed cases take the three pair keys, both sign keys with a
+null and a set release field, the `0x39` bound, a negative index, the
+114th record, an empty table, two records on one key and the out-of-range
+keys; 15 planted model faults, caught at `--count 60` and `--count 1`.
+Trace 2026-12-16.
+
 ## Files
 
 - `<save dir>\<name>.key`: u16 0x25, then the table (0x476 bytes),
