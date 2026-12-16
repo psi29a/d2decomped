@@ -46,7 +46,8 @@ from collections import namedtuple
 from pathlib import Path
 
 import emu
-from unicorn.x86_const import UC_X86_REG_ECX, UC_X86_REG_EDX, UC_X86_REG_EAX
+from unicorn.x86_const import (UC_X86_REG_EAX, UC_X86_REG_ECX, UC_X86_REG_EDX,
+                               UC_X86_REG_EIP, UC_X86_REG_ESP)
 
 GAME_SHA256 = "631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf"
 ADDR = 0x477170
@@ -192,6 +193,12 @@ class Rig:
         self.events = []
         self.state = case
         answer = machine.call(ADDR, ecx=case.klass, limit=LIMIT)
+        eip = machine.mu.reg_read(UC_X86_REG_EIP)
+        if eip != emu.RET_MAGIC:
+            raise SystemExit(f"FUN_{ADDR:08x} did not return cleanly: eip=0x{eip:08x}")
+        esp = machine.mu.reg_read(UC_X86_REG_ESP)
+        if esp != emu.STACK + emu.STACK_SIZE - 0x1000:
+            raise SystemExit(f"FUN_{ADDR:08x} left ESP at 0x{esp:08x}")
         return (answer, list(self.events), machine.r32(HEAD), machine.read(self.block, SIZE),
                 machine.read(self.tbl, SLOTS * 8))
 
@@ -335,7 +342,6 @@ def main():
         raise SystemExit(f"{exe} is not game.exe 1.14d")
 
     rig = Rig(emu.Emu(str(exe)))
-    pass
     rng = random.Random(args.seed)
     cases = list(fixed_cases()) + random_cases(rng, args.count - len(fixed_cases()))
 
@@ -345,10 +351,9 @@ def main():
 
     for number, case in enumerate(cases):
         check(number, case, None)
-    print(f"ok: {len(cases)} cases for FUN_{ADDR:08x} (palshift_dat_open)")
+    print(f"ok: {len(cases)} cases for FUN_{ADDR:08x} palshift_dat_open")
 
     if args.mutation_check:
-        caught = 0
         for mutation in MUTATIONS:
             bad = None
             for number, case in enumerate(cases):
@@ -359,9 +364,8 @@ def main():
                     break
             if bad is None:
                 raise SystemExit(f"FAIL mutation {mutation} not caught")
-            caught += 1
             print(f"caught FUN_{ADDR:08x}.{mutation}: {bad}")
-        print(f"ok: {caught} mutations caught for FUN_{ADDR:08x}")
+        print("mutants ok")
 
 
 if __name__ == "__main__":
