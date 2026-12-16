@@ -133,8 +133,10 @@ auto Fight::item_cast(const ItemCast& cast, std::uint32_t now_ms) -> bool {
 // FUN_005c0470 for each of the wearer's layers of the stat (rules::event_skills), on the wearer's seed (+0x20): an
 // ItemTgtDo row is cast by the other on itself; no row on these stats has one in 1.14d's Skills.txt (only Teleport,
 // a skill when struck), so d2d casts none for it.
-// ponytail: the order of the wearer's hooks on one event (FUN_0055b800 files them as the stats change) wasn't
-// traced: the layers go in the gear's order, after the freeze and the howl.
+// ponytail: the order of the wearer's hooks on one event: each (stat, layer) key's hook goes on at the head of the
+// unit's list (FUN_005c0ad0) as its total turns nonzero, and FUN_005c0c30 walks from the head: the newest key first.
+// The order FUN_0055b800 runs as an item's stats join the wearer's (StatsEx's callback, FUN_00626d40) isn't traced,
+// so the layers go in the gear's order, after the freeze and the howl.
 auto Fight::item_event_skills(int stat, bool merc, int other, bool record, bool record_flag_20, std::uint32_t now_ms) -> void {
         if (merc && (!actor->merc || !actor->merc->alive())) return;
         const auto props = gear_props(*game_data, merc ? actor->character.merc_items : actor->character.items);

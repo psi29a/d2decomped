@@ -2247,7 +2247,13 @@ at row 10, two rows on (`Fight::press_open`, `inferno_client_start`).
     (FUN_005c0b50(2, key)); else, unless FUN_005c0be0(2, key) finds them,
     it calls FUN_0056e740 with node +0xc = key, +0x10 = 0, owner kind (+4)
     2 and key (+8), where key is the stat << 16 | its layer (0x55b897,
-    0x55b8b9). Each item handler below reads its value with
+    0x55b8b9). FUN_005c0ad0 links each new hook at the head of the
+    unit's list (+0x90, the next at +0x1c), and FUN_005c0c30 raises an
+    event by walking from the head, so of the hooks on one event the key
+    filed last runs first; a key already filed isn't filed again while
+    its value stays over 0. The order FUN_0055b800 runs in as an item's
+    stats join the wearer's (the StatsEx callback FUN_00626d40 stores at
+    +0x5c) isn't traced. Each item handler below reads its value with
     FUN_00625500(unit, key >> 16, key) and gives 0 for a value under 1
     unless noted. "Wearer" is the first stack argument, "other" the second.
     d2d: what handlers 8, 13, 14, 17, 18, 20, 21, 28 and 30 do with their values is

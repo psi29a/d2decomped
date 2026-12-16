@@ -2365,7 +2365,9 @@ auto Fight::player_modes(bool held, std::uint32_t now_ms, float elapsed) -> bool
 // under the value (rules::howl_roll), Howl's run for 0x14 frames (FUN_005ddd00's length at 0x5dddbf: the caller's
 // push at 0x5bfa7c).
 // ponytail: the order of these among the wearer's other event 5 / 6 hooks (crushing blow, open wounds: rolled in
-// player_blow) wasn't traced.
+// player_blow): each (stat, layer) key's hook goes on at the head of the unit's list (FUN_005c0ad0) as its total
+// turns nonzero, and FUN_005c0c30 walks from the head: the newest key first; the order FUN_0055b800 runs as an item's
+// stats join the wearer's (StatsEx's callback, FUN_00626d40) isn't traced.
 auto Fight::item_hit_events(std::size_t monster_index, const d2d::rules::Blow& blow, int striker, std::uint32_t now_ms) -> void {
         if (!blow.striker_events) return;
         const bool by_merc = striker == merc_foe_id();
