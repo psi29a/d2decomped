@@ -70,3 +70,4 @@ Cleanup excludes the return address. Sizes and cleanup are in bytes.
 | `FUN_00469420` | `check_ax_103_104.py` | 44 | 0 | call `00469c20` | Accept AX 0x103 or 0x104 with a nonzero table entry and optionally write 0xf8a. |
 | `FUN_00472c50` | `initialize_once_7a8a08.py` | 41 | 0 | call `004e3c50` | Initialize three globals and save ECX only if 0x7a8a08 is clear. |
 | `FUN_0047a990` | `read_dword_712efc.py` | 6 | 0 | call `0044f360` | Return the dword at 0x712efc. |
+| `FUN_0047a9a0` | `set_dword_712efc.py` | 7 | 0 | call `0045c8b0` | Store ECX at 0x712efc. |
