@@ -49,6 +49,12 @@ def check(image, entry, length, cleanup, model, count, seed, mutations):
     decoder = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
     decoder.detail = True
     instructions = list(decoder.disasm(code, entry))
+    # Check caller-saved inputs as well when the routine never writes
+    # any alias of that register. A partial write also counts as a clobber.
+    written = {ins.reg_name(reg) for ins in instructions for reg in ins.regs_access()[1]}
+    untouched = [i for i, aliases in ((1, {"ecx", "cx", "cl", "ch"}),
+                                      (2, {"edx", "dx", "dl", "dh"}))
+                 if not written.intersection(aliases)]
     remaining = set()
     for ins in instructions:
         if ins.group(capstone.CS_GRP_JUMP):
@@ -123,6 +129,9 @@ def check(image, entry, length, cleanup, model, count, seed, mutations):
         previous = None
         actual.clear()
         cpu.emu_start(entry, STOP, count=64)
+        for i in untouched:
+            if cpu.reg_read(REGS[i]) != ((case.a, case.c, case.d)[i] & MASK):
+                raise AssertionError(f"{entry:08x} case {index}: changed {('eax', 'ecx', 'edx')[i]}")
         expected_stack = [(STACK - 4 * n, 4, saved[r]) for n, r in enumerate(pushes, 1)]
         if stack_writes != expected_stack:
             raise AssertionError(f"{entry:08x} case {index}: {stack_writes} != {expected_stack}")

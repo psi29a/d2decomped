@@ -6,7 +6,7 @@ Each row names a separate emulator test. With D2_GAME_EXE set to the local
 
 The shared rig checks the image hash, executes original instructions with
 synthetic inputs and compares EAX, return address, stack cleanup, preserved
-EBX/ESI/EDI/EBP, stack saves and ordered non-stack stores. A read must
+EBX/ESI/EDI/EBP, ECX and EDX when no alias is written, stack saves and ordered non-stack stores. A read must
 use bytes initialized by that case or written by the routine. The rig requires
 every instruction byte and both feasible outcomes of each conditional jump
 across the cases. At 0x4435e5 the taken edge is impossible because the
