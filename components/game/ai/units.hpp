@@ -673,6 +673,7 @@ struct Missile {
     int min = 0, max = 0, attack_rating = 0, level = 1;  // the merc's: damage, attack rating, level; a skill's level
     bool friendly = false;                    // the merc's, the player's: hits monsters, not the player
     int caster = 0;                           // a friendly one's player (Fight::Hero::id), whose credit, leech and skills it carries
+    int skill_share = 0;                      // a MissileSkill row's weapon share: its firing skill's SrcDam (FUN_0064a280, FUN_0064b860)
     bool by_merc = false;                     // a merc's skill: its weapon damage, attack rating and level, no synergies
     int striker = -1;                         // a summon's (a Shadow's): its Monster::id, whom its hits are struck by
     int pet = -1;                             // a pet's shot (its Monster::id): a player it strikes is struck by the pet

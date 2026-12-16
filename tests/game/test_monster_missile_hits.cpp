@@ -9,13 +9,14 @@
 // - hit 55 (FUN_005acb60, baal inferno): a player loses sHitPar1 % of the mana and takes the blow; one
 //   with none takes nothing and the missile ends; a pet (a monster unit) only the blow.
 // - with no owner (FUN_005ad730's FUN_00552fd0) the unit takes no record at all.
+// - a MissileSkill row's hit runs the struck unit's event 2 by its firing skill's share (FUN_0064a280).
 // The rules under them hold to game.exe's own runs: test_missile_hit_rules.
 
 #include <ai/units.hpp>
 #include <ds1.hpp>
 #include <gamedata.hpp>
-#include <missile_flight.hpp>
 #include <level_ids.hpp>
+#include <missile_flight.hpp>
 #include <rules.hpp>
 
 #include <array>
@@ -105,7 +106,6 @@ int main() try {
         assert(left == 0);
         assert(foes[0].damage == 6 && foes[0].hits == 1);
     }
-
     {
         // In a town the walk's filter 0x100 (not in a town room) takes no one.
         Level town = open;
@@ -116,6 +116,7 @@ int main() try {
         frame(town, missiles, foes, 40);
         assert(foes[0].damage == 0 && foes[0].hits == 0 && foes[1].damage == 0);
     }
+
     // Hit 31: the owner's leech, then the blow.
     GameData::MissileInfo firehead;
     firehead.hit_func = 31; firehead.collide_kill = true;
@@ -173,6 +174,22 @@ int main() try {
         assert(foes[0].damage == 3);
     }
     std::puts("OK: a monster's missile with no owner makes no record (FUN_005ad730)");
+
+    // A MissileSkill row (firearrow) takes its weapon share from the skill that fired it (MonFireArrow's SrcDam
+    // 128): its record carries hit flag 0x20, so the struck unit's event 2 runs; with no share it doesn't.
+    {
+        GameData::MissileInfo arrow;
+        arrow.collide_kill = true;
+        arrow.missile_skill = true;
+        for (const int share : { 0, 128 }) {
+            std::array foes{ foe_at(4.1f, 4.1f) };
+            std::vector missiles{ shot(arrow, 3) };
+            missiles[0].skill_share = share;
+            (void)frame(open, missiles, foes, 40);
+            assert(foes[0].blows.size() == 1 && foes[0].blows[0].struck_event == (share > 0));
+        }
+    }
+    std::puts("OK: a MissileSkill row's share is its firing skill's (FUN_0064a280)");
     return 0;
 } catch (const std::exception& error) {
     std::fprintf(stderr, "test_monster_missile_hits: %s\n", error.what());

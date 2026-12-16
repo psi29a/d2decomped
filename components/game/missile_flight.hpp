@@ -556,8 +556,7 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
                 auto taken = d2d::rules::monster_blow(foe.fighter, foe.level, foe.motion(), missile.src, true, owner_unit ? *owner_unit : game_seed,
                                                       true, false, false, foe.seed,
                                                       missile.seed ? &*missile.seed : nullptr);
-                // ponytail: a MissileSkill row's share is its firing skill's (FUN_0064a280), which a monster's missile doesn't keep: none here.
-                taken.struck_event = missile.info->weapon_share > 0;
+                taken.struck_event = missile.info->weapon_share > 0 || missile.skill_share > 0;
                 const std::size_t records = foe.blows.size();
                 foe.take(taken, missile.owner);
                 // Hit 55's drain goes with its record: Energy Shield charges the frame's records in order (Fight::absorb).

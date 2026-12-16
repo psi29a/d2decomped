@@ -966,6 +966,9 @@ void andariel_missile(const GameData& game_data, const Monster& monster, const s
     missiles.back().level = lvl; missiles.back().aim_at = { monster.unit.x + dx, monster.unit.y + dy }; missiles.back().owner = monster.id;
     missiles.back().owner_align = monster.align;
     if (carried) missiles.back().skill = carried->id;
+    // A MissileSkill row (firearrow, coldarrow: MonFireArrow's, MonColdArrow's) takes its weapon share from the skill
+    // that fired it, unless its own SrcDamage is -1: over 0 its hits carry hit flag 0x20 (MissileInfo::weapon_share).
+    if (carried && missile_info.missile_skill && (missile_info.src_damage & 0xff) != 0xff) missiles.back().skill_share = carried->srcdam_raw & 0xff;
     // Hit 1's area (FUN_005a9a70): sHitPar1, else the missile's skill's calc1 (FUN_00646ca0 with the owner; here
     // with no unit env, as the casts' other calcs) as made; the hit reads it then.
     if (missile_info.hit_func == 1)
