@@ -930,6 +930,7 @@ address	name	evidence
 00481860	sound_row	ECX id: id*0x8e + DAT_007bc9a0, 0 when id < 0 or >= DAT_007bc9a4 (Sounds.txt's records, music.md)
 00481890	sound_group_first_row	ECX id: [DAT_007bc9a0 + id*0x8e + 0x60], the group's first row; when id < 0 or >= DAT_007bc9a4 it reads absolute address 0x60 with ECX zeroed; 0 when no table (sound.md)
 004818c0	table_8e_byte_61	Read byte +61 at stride 142. Invalid indices use a synthetic mapped low page. Only AL replaced (source-leaf-routines.md)
+004818f0	table_8e_byte_62	Read byte +62 at stride 142. Invalid indices use a synthetic mapped low page. Zero extended (source-leaf-routines.md)
 00482ca0	aux_bnet_bits_save	(From its calls and data:) reads and writes the registry's Diablo II\Aux Battle.net as %d.%d.%d.%d with DAT_00721d98. Only caller FUN_00482ef0 (unnamed-frontier.md)
 00482e00	file_open_probe_2	Another copy of file_open_probe (FUN_0042fce0): ECX the name, 0x4192f0 with (0, ECX, 0, the frame slot the pushed ECX occupies), a non-zero answer closes the record stored there and returns 1; the same 44 bytes with the jump targets relative to this start (source-frontier.md)
 00482e30	endgame_archive_open	(From its calls and data:) opens a file under DATA\LOCAL in the language folder (FUN_00525260, FUN_004192f0) from 0x6d41a0 / 0x6d41a4, closes it (FUN_004198d0). Only caller FUN_00482ef0 (unnamed-frontier.md)
