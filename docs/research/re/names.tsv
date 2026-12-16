@@ -2462,6 +2462,7 @@ address	name	evidence
 0059f840	free_all_missiles	As free_all_players for the chains at +0x1920 (frontier-ring.md)
 0059f8e0	missile_free	Fastcall (game, missile): its data freed (d2d_missile_data_free), FUN_00540ee0 (asserts). Only caller FUN_00555600 (unnamed-frontier.md)
 0059fee0	missile_send	(From its calls:) a missile's position and target (FUN_0064a210, FUN_0064a380, FUN_0064a3e0) into a packet (d2d_scmd_copy_32). Only caller FUN_00571f90 (unnamed-frontier.md)
+005a0120	type_one_address_28	Type one with nonnull link at +20, address at link plus 28 (source-leaf-routines.md)
 005a0180	monster_flag_test	fastcall (ECX unit, DX mask): a monster (type 1) with data whose +0x16 & mask is non-zero; 2 superunique (FUN_005a03a0), 4 champion, 8 unique by the class pick (drops.md "A monster flag test")
 005a0260	umod_count	ECX: the non-zero bytes before the first 0, at most 9 (a monster mod list)
 005a02e0	monster_umod_add	EAX monster, byte mod: the first free of 9 mod bytes (+0x1c of its record) set. Only caller d2d_uniques_roll_boss (unnamed-frontier.md)
