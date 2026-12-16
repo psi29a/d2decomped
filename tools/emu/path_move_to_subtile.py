@@ -12,9 +12,10 @@ docs/research/re/path.md, at unit +0x2c and on a missile's own path), a unit
 pointer the body reads nothing of, a room, and the two subtile words. The body
 packs the two subtiles into one dword — the low word from the fourth argument,
 the high word from the fifth, each cut to 16 bits — then calls FUN_00650910
-with EAX the record and those two dwords on the stack. A zero answer returns
-0 and touches the record; a non-zero answer zeroes the path point count at
-+0x28 and returns 1.
+with EAX the record and those two dwords on the stack. A zero answer from the
+callee returns 0 and leaves the record unchanged; a non-zero answer zeroes the
+path point count at +0x28 and returns the constant 1 (not the callee's stack
+return value).
 
 The oracle hooks the move as a recorder, scripts the record and the unit block,
 and checks the call tuple, the return dword, both blocks byte for byte, the
