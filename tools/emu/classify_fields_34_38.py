@@ -8,7 +8,7 @@ from _leaf_rig import P, main
 
 def model(c):
     """Return one for nonzero +0x34 else twice the truth of +0x38."""
-    first = c.i % 2
+    first = (0, 1, 2, 0x80000000)[c.i % 4]
     second = c.i % 3
     c.c = P
     c.put(P + 52, first)
