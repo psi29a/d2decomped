@@ -257,7 +257,7 @@ auto Fight::update_fighters(std::uint32_t now_ms) -> void {
         };
         if (own_aura && own_aura->aura) add_own_enemy(own_aura, own_aura_lvl);
         for (const auto& worn : actor->gear_auras)
-            if (!worn.merc && worn.next != Hero::GearAura::kDropped) add_own_enemy(game_data->skills.get(worn.skill), worn.level);
+            if (!worn.merc && worn.on()) add_own_enemy(game_data->skills.get(worn.skill), worn.level);
         const auto has_active_state = [&](std::string_view name) {
             if (own_aura && own_aura_lvl >= 1 && own_aura->aurastate == name) return true;
             if (std::ranges::any_of(own_enemy, [&](const auto& held) { return held.first->aurastate == name; })) return true;
@@ -695,11 +695,12 @@ auto Fight::auras_of(const Hero& from, float x, float y, bool enemy, const AuraF
             return { base, levels, [&from](int id) { return id >= 0 && std::size_t(id) < from.psum.size() ? int(from.psum[std::size_t(id)]) : 0; }, int(from.character.stats.get(kLevel)), nullptr };
         };
         add(from.aura, levels ? levels(from.aura) : 1, hero_env(), from.player.x, from.player.y, true);
-        // Its gear's (stat 151, gear_auras_worn) at the stat's level, while their pulses run: the player's
-        // from the player, the merc's from the merc in the merc's env.
+        // Its gear's (stat 151, gear_auras_worn) at the stat's level, once cast and while their pulses run
+        // (FUN_005bf510 casts only an `immediate` row; another's state comes with its first pulse, FUN_0056fe40):
+        // the player's from the player, the merc's from the merc in the merc's env.
         const bool merc_here = from.merc && from.merc->alive() && from.merc->mode != "DT";
         for (const auto& worn : from.gear_auras) {
-            if (worn.next == Hero::GearAura::kDropped) continue;
+            if (!worn.on()) continue;
             if (!worn.merc) add(worn.skill, worn.level, hero_env(), from.player.x, from.player.y, true);
             else if (merc_here) add(worn.skill, worn.level, { no_skills, no_skills, no_skills, from.merc_st.level, nullptr }, from.merc->unit.x, from.merc->unit.y);
         }

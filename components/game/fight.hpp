@@ -272,7 +272,10 @@ struct Fight {
             static constexpr std::uint32_t kDropped = 0xffffffff;   // its event dropped (its holder dead): no pulse, no effect
             int skill = 0, level = 0;
             bool merc = false;
+            bool cast = false;                    // it has cast (at once if `immediate`, else on its first pulse)
             std::uint32_t next = 0;
+            // Its effects are on: it has cast and its event still runs.
+            [[nodiscard]] bool on() const { return cast && next != kDropped; }
         };
         std::vector<GearAura> gear_auras;
         // The skill the player attacks with (Skills.txt id; 0 Attack), the one

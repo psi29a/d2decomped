@@ -124,12 +124,14 @@ int main() try {
     actor.character.items[std::size_t(weapon)].props.push_back({ .stat = d2d::rules::kStatItemAura, .param = holy_fire, .value = 14 });
     fight.aura_pulse(140 * 40);
     assert(actor.gear_auras.size() == 1 && actor.gear_auras[0].next == 151 * 40 && burnt.hit_points == 100000);
+    // Not cast yet (FUN_005bf510 casts only an `immediate` row): no state on the zombie, no look, till its pulse.
+    assert(!fight.in_aura(burnt) && fight.gear_aura_states(actor, false).empty());
+    fight.aura_pulse(151 * 40);
+    assert(burnt.hit_points < 100000 && actor.gear_auras[0].next == 201 * 40);
     assert(fight.in_aura(burnt));
     const auto states = fight.gear_aura_states(actor, false);
     assert(states.size() == 1 && states[0] == "holyfire");
-    fight.aura_pulse(151 * 40);
-    assert(burnt.hit_points < 100000 && actor.gear_auras[0].next == 201 * 40);
-    std::printf("OK: a gear's Holy Fire burns on its pulse, not as it's worn\n");
+    std::printf("OK: a gear's Holy Fire burns and shows from its first pulse, not as it's worn\n");
     std::erase_if(actor.character.items[std::size_t(weapon)].props, [](const d2d::d2s::ItemProp& prop) { return prop.stat == d2d::rules::kStatItemAura; });
     fight.monsters.clear();
 
@@ -144,6 +146,8 @@ int main() try {
     actor.character.merc_items = { merc_weapon };
     fight.aura_pulse(160 * 40);
     assert(actor.gear_auras.size() == 1 && actor.gear_auras[0].merc && actor.gear_auras[0].next == 201 * 40);
+    assert(fight.friendly_auras(actor.player.x, actor.player.y).empty());   // not immediate: from its first pulse
+    fight.aura_pulse(201 * 40);
     {
         const auto covering = fight.friendly_auras(actor.player.x, actor.player.y);
         assert(covering.size() == 1 && covering[0].skill->id == meditation && covering[0].level == 12 && !covering[0].by_hero);
@@ -153,7 +157,7 @@ int main() try {
     actor.merc->unit.x = actor.player.x + 1;
     actor.merc->hit_points = 0;
     actor.merc->mode = "DT";
-    fight.aura_pulse(201 * 40);
+    fight.aura_pulse(251 * 40);
     assert(actor.gear_auras[0].next == Fight::Hero::GearAura::kDropped && fight.friendly_auras(actor.player.x, actor.player.y).empty());
     std::printf("OK: the merc's gear's Meditation from the merc, none while it's dead\n");
 
@@ -172,9 +176,9 @@ int main() try {
     const auto player_before = player_life;
     fight.monsters.push_back(make_monster(*data, int(zombie), actor.merc->unit.x + 1, actor.merc->unit.y, make_rng, 0));
     fight.monsters.back().hit_points = fight.monsters.back().stats.hit_points = 1;
-    fight.aura_pulse(210 * 40);
-    assert(actor.gear_auras.size() == 1 && actor.gear_auras[0].merc && actor.gear_auras[0].next == 251 * 40);
-    fight.aura_pulse(251 * 40);
+    fight.aura_pulse(260 * 40);
+    assert(actor.gear_auras.size() == 1 && actor.gear_auras[0].merc && actor.gear_auras[0].next == 301 * 40);
+    fight.aura_pulse(301 * 40);
     assert(!fight.monsters.back().alive());
     assert(actor.merc->hit_points == 15 && player_life == player_before);
     std::printf("OK: the merc's gear aura's kill heals the merc after the kill, not the player\n");

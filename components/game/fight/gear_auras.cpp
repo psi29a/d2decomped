@@ -37,6 +37,7 @@ auto Fight::gear_aura_pulse(std::size_t index, std::uint32_t now_ms) -> void {
         const bool alive = worn.merc ? actor->merc && actor->merc->alive() : !dead();
         if (!skill || !alive) { worn.next = Hero::GearAura::kDropped; return; }
         worn.next = aura_due(*skill, worn.level, now_ms);
+        worn.cast = true;
         gear_aura_cast(*skill, worn.level, worn.merc, now_ms);
     }
 
@@ -80,11 +81,15 @@ auto Fight::gear_auras_worn(std::uint32_t now_ms) -> void {
             // The same level and still pulsing (or dropped while its holder is dead): its clock goes on.
             if (had != actor->gear_auras.end() && had->level == aura.level && (had->next != Hero::GearAura::kDropped || !alive)) {
                 aura.next = had->next;
+                aura.cast = had->cast;
                 continue;
             }
             if (!alive) { aura.next = Hero::GearAura::kDropped; continue; }
             const auto* row = game_data->skills.get(aura.skill);
             aura.next = aura_due(*row, aura.level, now_ms);
+            // A new level re-arms it (FUN_005bf510) but leaves what its pulses put; a new one casts at once only if
+            // `immediate`, else its effects wait for its first pulse.
+            aura.cast = row->immediate || (had != actor->gear_auras.end() && had->on());
             if (row->immediate) cast_now.push_back(k);
         }
         actor->gear_auras = std::move(worn);
@@ -97,7 +102,7 @@ auto Fight::gear_auras_worn(std::uint32_t now_ms) -> void {
 auto Fight::gear_aura_states(const Hero& hero, bool merc) const -> std::vector<std::string_view> {
         std::vector<std::string_view> out;
         for (const auto& worn : hero.gear_auras) {
-            const auto* skill = worn.merc == merc && worn.next != Hero::GearAura::kDropped ? game_data->skills.get(worn.skill) : nullptr;
+            const auto* skill = worn.merc == merc && worn.on() ? game_data->skills.get(worn.skill) : nullptr;
             if (skill && (skill->srvdofunc == ServerDoFunction::kEnemyAura || skill->srvdofunc == ServerDoFunction::kHolyFreeze)
                 && !std::ranges::contains(out, std::string_view(skill->aurastate)))
                 out.emplace_back(skill->aurastate);

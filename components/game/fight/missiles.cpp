@@ -2198,7 +2198,7 @@ auto Fight::in_aura(const Monster& monster) -> bool {
         const auto env = calc_env();
         if (const auto* skill = game_data->skills.get(actor->aura); skill && skill->aura && over(*skill, skill_level ? skill_level(actor->aura) : 1, env, actor->player)) return true;
         return std::ranges::any_of(actor->gear_auras, [&](const Hero::GearAura& worn) {
-            const auto* skill = worn.next != Hero::GearAura::kDropped ? game_data->skills.get(worn.skill) : nullptr;
+            const auto* skill = worn.on() ? game_data->skills.get(worn.skill) : nullptr;
             if (!skill) return false;
             if (!worn.merc) return over(*skill, worn.level, env, actor->player);
             return actor->merc && over(*skill, worn.level, merc_calc_env(), actor->merc->unit);
