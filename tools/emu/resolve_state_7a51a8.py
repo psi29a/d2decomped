@@ -8,7 +8,7 @@ from _leaf_rig import main
 
 def model(c):
     """When both selectors equal one replace state with two for zero input or zero otherwise."""
-    flag = c.i % 2
+    flag = (0, 1, 2, 0xffffffff)[c.i % 4]
     state = 1 if c.i % 3 else c.v
     value = 0 if c.i % 5 == 0 else c.w
     c.put(0x7a5150, flag)
