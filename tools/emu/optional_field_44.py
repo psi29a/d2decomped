@@ -9,8 +9,10 @@ from _leaf_rig import main
 def model(c):
     """Return ECX+0x44 contents or minus one for null."""
     c.c = c.p if c.i % 2 else 0
+    if not c.c:
+        return -1
     c.put(c.p + 0x44, c.v)
-    return c.v if c.c else -1
+    return c.v
 
 
 if __name__ == "__main__":
