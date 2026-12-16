@@ -52,6 +52,7 @@ import random
 from pathlib import Path
 
 import emu
+from unicorn.x86_const import UC_X86_REG_EIP, UC_X86_REG_ESP
 
 FUNC = 0x43E6E0
 MASK = 0xFFFFFFFF
@@ -135,7 +136,14 @@ class Rig:
         machine.mu.mem_write(line_at, line + b"\0")
         machine.mu.mem_write(prefix_at, prefix + b"\0")
         answer = machine.call(FUNC, line_at, regs={"eax": prefix_at},
-                              limit=LIMIT) & MASK
+                              limit=LIMIT)
+        eip = machine.mu.reg_read(UC_X86_REG_EIP)
+        if eip != emu.RET_MAGIC:
+            raise RuntimeError(f"FUN_{FUNC:08x} did not return cleanly: eip=0x{eip:08x}")
+        esp = machine.mu.reg_read(UC_X86_REG_ESP)
+        if esp != emu.STACK + emu.STACK_SIZE - 0x1000:
+            raise RuntimeError(f"FUN_{FUNC:08x} left ESP at 0x{esp:08x}")
+        answer &= MASK
         signed = answer - (1 << 32) if answer & 0x80000000 else answer
         return {"eax": signed, "raw": answer,
                 "mem": bytes(machine.read(self.scratch, WINDOW))}
