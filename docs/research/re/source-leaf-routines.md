@@ -75,3 +75,4 @@ Cleanup excludes the return address. Sizes and cleanup are in bytes.
 | `FUN_004818c0` | `table_8e_byte_61.py` | 42 | 0 | call `004ca900` | Read byte +61 at stride 142. Invalid indices use a synthetic mapped low page. Only AL replaced. |
 | `FUN_004818f0` | `table_8e_byte_62.py` | 42 | 0 | call `004caa10` | Read byte +62 at stride 142. Invalid indices use a synthetic mapped low page. Zero extended. |
 | `FUN_00487b70` | `set_dword_7bcc0c.py` | 11 | 0 | jump `004b2640` | Store 1 at 0x7bcc0c. |
+| `FUN_00489870` | `read_dword_7bcc48.py` | 6 | 0 | call `004b2650` | Return the dword at 0x7bcc48. |
