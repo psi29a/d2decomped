@@ -71,7 +71,7 @@ class Scene:
     def __init__(self, machine, case):
         self.machine = machine
         self.blocks = []
-        for key, decoy in zip(case.keys, case.decoys):
+        for key, decoy in zip(case.keys, case.decoys, strict=True):
             block = machine.alloc(KEY_SIZE)
             machine.w32(block, KEY_JUNK)              # +0x0: the getter's guard
             machine.w32(block + 0x4, 0xC0FFEE11)      # +0x4: read by nothing here
@@ -206,6 +206,8 @@ def main():
     parser.add_argument("--seed", type=int, default=20261214)
     parser.add_argument("--mutation-check", action="store_true")
     args = parser.parse_args()
+    if args.count < 1:
+        raise SystemExit("--count must be at least 1")
 
     exe = Path(args.exe)
     if not exe.exists():
