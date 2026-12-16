@@ -494,7 +494,7 @@ copies the string into a zeroed stack buffer via `FUN_00526790` (cap
 0x400 words), overwrites each `\n` word with NUL, draws the lines with
 `FUN_004fc9b0` (box control, line, colour, EBX pass-through, 0) and the
 non-empty remainder after the last `\n`, and returns 1. The 14 call
-sites sit in `FUN_00433130` (2), `FUN_004331c0` (4), `FUN_004332b0` (4),
+sites (XrefsTo 0x4330a0, checked 2026-12-16) sit in `FUN_00433130` (2), `FUN_004331c0` (4), `FUN_004332b0` (4),
 `FUN_00433380`, `FUN_00433460`, `FUN_00434e00` and `FUN_00435180`.
 Verified by `tools/emu/menu_message_lines.py`.
 
