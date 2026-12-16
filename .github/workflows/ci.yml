@@ -28,6 +28,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       code: ${{ steps.diff.outputs.code }}
+      builds: ${{ steps.builds.outputs.builds }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -62,6 +63,29 @@ jobs:
             echo "code=false" >> "$GITHUB_OUTPUT"
           fi
 
+      # The build matrix. Intel Macs only build a release (a tag): pull requests and pushes to main skip them.
+      # GitHub's exclude can't drop an include-only entry, so the list is made here.
+      - name: Which builds?
+        id: builds
+        env:
+          RELEASE: ${{ startsWith(github.ref, 'refs/tags/') }}
+        run: |
+          # libsdl3-dev is only in 25.04+; ubuntu-latest (24.04) lacks it.
+          # Intel Macs: macOS 15's Homebrew bottles, so the .dmg needs 15 or later.
+          # Windows ARM64 is native (docs/design/platform-support.md), not x64 emulated:
+          # "Check the package's architecture" fails a binary of any other kind.
+          builds=$(jq -c --argjson release "$RELEASE" '[.[] | select($release or .os != "macos-15-intel")]' <<'EOF'
+          [
+            { "os": "ubuntu-26.04", "name": "Linux (GCC)" },
+            { "os": "macos-latest", "name": "macOS (Clang)" },
+            { "os": "macos-15-intel", "name": "macOS Intel (Clang)", "artifact_suffix": "-Intel" },
+            { "os": "windows-latest", "name": "Windows (MSVC)", "arch": "x64" },
+            { "os": "windows-11-arm", "name": "Windows ARM64 (MSVC)", "arch": "arm64", "artifact_suffix": "-ARM64" }
+          ]
+          EOF
+          )
+          echo "builds=$builds" >> "$GITHUB_OUTPUT"
+
   build:
     name: ${{ matrix.name }}
     needs: changes
@@ -84,25 +108,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          # libsdl3-dev is only in 25.04+; ubuntu-latest (24.04) lacks it.
-          - os: ubuntu-26.04
-            name: Linux (GCC)
-          - os: macos-latest
-            name: macOS (Clang)
-          # Intel Macs. macOS 15's Homebrew bottles: the .dmg needs 15 or later.
-          - os: macos-15-intel
-            name: macOS Intel (Clang)
-            artifact_suffix: -Intel
-          - os: windows-latest
-            name: Windows (MSVC)
-            arch: x64
-          # Native ARM64 (docs/design/platform-support.md), not x64 emulated:
-          # "Check the package's architecture" fails a binary of any other kind.
-          - os: windows-11-arm
-            name: Windows ARM64 (MSVC)
-            arch: arm64
-            artifact_suffix: -ARM64
+        include: ${{ fromJSON(needs.changes.outputs.builds) }}
 
     steps:
       - uses: actions/checkout@v5
