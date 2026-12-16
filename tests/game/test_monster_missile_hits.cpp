@@ -3,7 +3,7 @@
 // A monster missile's server hit functions through the REAL missiles_update (missile_flight.hpp):
 // - hit 1 (FUN_005a9a70, impfireball): the unit it struck takes no blow of its own; its record, rolled
 //   once, lands on every foe within the radius, the struck one too, and on none with ResultFlags 0
-//   (catapult cold ball); where its flight ends with no unit it goes off the same.
+//   (catapult cold ball) or in a town (filter 0x100); where its flight ends with no unit it goes off the same.
 // - hit 31 (FUN_005abd70, firehead): its owner is handed the element's roll for its life, and the
 //   unit still takes the blow.
 // - hit 55 (FUN_005acb60, baal inferno): a player loses sHitPar1 % of the mana and takes the blow; one
@@ -15,6 +15,7 @@
 #include <ds1.hpp>
 #include <gamedata.hpp>
 #include <missile_flight.hpp>
+#include <level_ids.hpp>
 #include <rules.hpp>
 
 #include <array>
@@ -105,6 +106,16 @@ int main() try {
         assert(foes[0].damage == 6 && foes[0].hits == 1);
     }
 
+    {
+        // In a town the walk's filter 0x100 (not in a town room) takes no one.
+        Level town = open;
+        town.id = d2d::rules::level_ids::kRogueEncampment;
+        std::array foes{ foe_at(4.1f, 4.1f), foe_at(4.7f, 4.1f) };
+        std::vector missiles{ shot(fireball, 10) };
+        missiles[0].area_radius = 5;
+        frame(town, missiles, foes, 40);
+        assert(foes[0].damage == 0 && foes[0].hits == 0 && foes[1].damage == 0);
+    }
     // Hit 31: the owner's leech, then the blow.
     GameData::MissileInfo firehead;
     firehead.hit_func = 31; firehead.collide_kill = true;

@@ -162,10 +162,11 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
     // to each unit the walk finds (FUN_0056bad0, filter 0x8583: the owner's foes) within the radius of the
     // missile's subtile (rules::area_reach). Each takes the sink's (FUN_0056b9c0): ResultFlags 0 nothing at all
     // (catapult cold ball: bugs.md); else the avoid / evade (FUN_0057dfb0, can-block 0) and, with none, the
-    // record (FUN_0057c6c0) through blast_damage. tools/emu/monster_hits.py, test_missile_hit_rules.
-    // ponytail: the walk's out-of-town test (filter 0x100) isn't asked here (its room reach refuses none: bugs.md 114).
+    // record (FUN_0057c6c0) through blast_damage. tools/emu/monster_hits.py, test_missile_hit_rules. The filter's
+    // 0x100 takes no unit in a town room (rules::kNotInTown, FUN_0061ab00): the foes all stand in the missile's level.
     const auto area_hit = [&](Missile& missile) {
         if (!missile.info || !missile.area_radius || missile.owner < 0 || missile.visual_only) return;
+        if (d2d::rules::level_ids::is_town(level.id)) { missile.area_radius.reset(); return; }
         const int radius = *std::exchange(missile.area_radius, std::nullopt);   // once: a unit's hit or its flight's end
         const int rolled = element_roll(missile);
         const int flags = missile.info->result_flags;
