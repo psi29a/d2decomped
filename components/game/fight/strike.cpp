@@ -247,8 +247,20 @@ auto Fight::update_fighters(std::uint32_t now_ms) -> void {
         const auto active_friendly = friendly_auras(actor->player.x, actor->player.y);
         const auto* own_aura = actor->aura > 0 ? game_data->skills.get(actor->aura) : nullptr;
         const int own_aura_lvl = own_aura && own_aura->aura ? (skill_level ? skill_level(actor->aura) : 1) : 0;
+        // The player's own enemy auras (do 66 / 81): its own and its gear's, one a state, the higher level's.
+        std::vector<std::pair<const d2d::rules::Skill*, int>> own_enemy;
+        const auto add_own_enemy = [&](const d2d::rules::Skill* skill, int lvl) {
+            if (!skill || lvl < 1 || (skill->srvdofunc != ServerDoFunction::kEnemyAura && skill->srvdofunc != ServerDoFunction::kHolyFreeze)) return;
+            const auto held = std::ranges::find_if(own_enemy, [&](const auto& had) { return had.first->aurastate == skill->aurastate; });
+            if (held == own_enemy.end()) own_enemy.emplace_back(skill, lvl);
+            else if (lvl > held->second) *held = { skill, lvl };
+        };
+        if (own_aura && own_aura->aura) add_own_enemy(own_aura, own_aura_lvl);
+        for (const auto& worn : actor->gear_auras)
+            if (!worn.merc && worn.on()) add_own_enemy(game_data->skills.get(worn.skill), worn.level);
         const auto has_active_state = [&](std::string_view name) {
             if (own_aura && own_aura_lvl >= 1 && own_aura->aurastate == name) return true;
+            if (std::ranges::any_of(own_enemy, [&](const auto& held) { return held.first->aurastate == name; })) return true;
             for (const auto& aura : active_friendly) {
                 const std::string_view aura_state = !aura.skill->auratarget.empty() ? aura.skill->auratarget : aura.skill->aurastate;
                 if (aura_state == name || aura.skill->aurastate == name) return true;
@@ -306,7 +318,7 @@ auto Fight::update_fighters(std::uint32_t now_ms) -> void {
             // passivestate (Fanaticism) and mana > cost, passivestat1..5 is written onto the
             // caster's aurastate stat list via FUN_00627150 (overwriting any same aurastat,
             // e.g. Fanaticism's damagepercent = ln56 replaces party ln56/2).
-            if (aura.skill->id == actor->aura && aura.skill->passive_state.empty()
+            if ((aura.by_hero || aura.skill->id == actor->aura) && aura.skill->passive_state.empty()
                 && actor->character.stats.values[kMana] > d2d::rules::mana_formula(*aura.skill, aura.level)) {
                 for (std::size_t k = 0; k < aura.skill->passive_stat.size(); ++k) {
                     const int id = aura.skill->passive_stat[k];
@@ -323,15 +335,15 @@ auto Fight::update_fighters(std::uint32_t now_ms) -> void {
         }
         // FUN_005cf3a0 (0x5cf46d..0x5cf4f5: Holy Fire, Holy Shock) and FUN_005d0920
         // (0x5d0a16..0x5d0a7b: Holy Freeze) put passivestat1..5 onto the caster's aurastate
-        // list via FUN_0056b740 -> FUN_005cedc0 only while that aura is active (and mana >= cost).
-        if (own_aura && own_aura_lvl >= 1 && own_aura->passive_state.empty()
-            && (own_aura->srvdofunc == ServerDoFunction::kEnemyAura || own_aura->srvdofunc == ServerDoFunction::kHolyFreeze)
-            && actor->character.stats.values[kMana] >= d2d::rules::mana_formula(*own_aura, own_aura_lvl)) {
+        // list via FUN_0056b740 -> FUN_005cedc0 only while that aura is active (and mana >= cost);
+        // a gear aura's pulse is the same do function (FUN_0056fe40 -> FUN_0056f7f0).
+        for (const auto& [enemy_aura, enemy_lvl] : own_enemy) {
+            if (!enemy_aura->passive_state.empty() || actor->character.stats.values[kMana] < d2d::rules::mana_formula(*enemy_aura, enemy_lvl)) continue;
             std::vector<std::pair<int, int>> entries;
-            for (std::size_t k = 0; k < own_aura->passive_stat.size(); ++k) {
-                const int id = own_aura->passive_stat[k];
+            for (std::size_t k = 0; k < enemy_aura->passive_stat.size(); ++k) {
+                const int id = enemy_aura->passive_stat[k];
                 if (id <= 0 || id == kLife || std::size_t(id) >= st_sum.size()) continue;
-                const int value = d2d::rules::eval_calc(game_data->skills, own_aura->passive_calc[k], env, own_aura->id, own_aura_lvl);
+                const int value = d2d::rules::eval_calc(game_data->skills, enemy_aura->passive_calc[k], env, enemy_aura->id, enemy_lvl);
                 if (value == 0) continue;
                 const auto existing = std::ranges::find(entries, id, &std::pair<int, int>::first);
                 if (existing != entries.end()) existing->second = value;
@@ -665,7 +677,7 @@ auto Fight::auras_of(const Hero& from, float x, float y, bool enemy, const AuraF
         const std::function<int(int)> base = acting ? skill_base : std::function<int(int)>([this, &from](int id) { return skill_base_level(*game_data, from.character, id); });
         const std::function<int(int)> levels = acting ? skill_level
                                                       : std::function<int(int)>([this, &from](int id) { return hero_level ? hero_level(from, id) : skill_base_level(*game_data, from.character, id); });
-        const auto add = [&](int skill_id, int lvl, d2d::rules::CalcEnv&& env, float from_x, float from_y) {
+        const auto add = [&](int skill_id, int lvl, d2d::rules::CalcEnv&& env, float from_x, float from_y, bool by_hero = false) {
             const auto* skill = game_data->skills.get(skill_id);
             const bool kind = enemy ? skill && skill->aura && (skill->srvdofunc == ServerDoFunction::kEnemyAura || skill->srvdofunc == ServerDoFunction::kHolyFreeze)
                                     : skill && skill->srvdofunc == ServerDoFunction::kFriendlyAura;
@@ -676,14 +688,24 @@ auto Fight::auras_of(const Hero& from, float x, float y, bool enemy, const AuraF
             if (enemy ? (radius <= 0 || !d2d::rules::area_reach(target_x - origin_x, target_y - origin_y, radius))
                       : std::hypot(from_x - x, from_y - y) * 5 > float(radius)) return;
             if (!takes(*skill, from_x, from_y)) return;
-            out.push_back({ skill, lvl, std::move(env) });
+            out.push_back({ skill, lvl, std::move(env), by_hero });
         };
         const auto no_skills = [](int) { return 0; };
-        add(from.aura, levels ? levels(from.aura) : 1,
-            { base, levels, [&from](int id) { return id >= 0 && std::size_t(id) < from.psum.size() ? int(from.psum[std::size_t(id)]) : 0; }, int(from.character.stats.get(kLevel)), nullptr },
-            from.player.x, from.player.y);
+        const auto hero_env = [&]() -> d2d::rules::CalcEnv {
+            return { base, levels, [&from](int id) { return id >= 0 && std::size_t(id) < from.psum.size() ? int(from.psum[std::size_t(id)]) : 0; }, int(from.character.stats.get(kLevel)), nullptr };
+        };
+        add(from.aura, levels ? levels(from.aura) : 1, hero_env(), from.player.x, from.player.y, true);
+        // Its gear's (stat 151, gear_auras_worn) at the stat's level, once cast and while their pulses run
+        // (FUN_005bf510 casts only an `immediate` row; another's state comes with its first pulse, FUN_0056fe40):
+        // the player's from the player, the merc's from the merc in the merc's env.
+        const bool merc_here = from.merc && from.merc->alive() && from.merc->mode != "DT";
+        for (const auto& worn : from.gear_auras) {
+            if (!worn.on()) continue;
+            if (!worn.merc) add(worn.skill, worn.level, hero_env(), from.player.x, from.player.y, true);
+            else if (merc_here) add(worn.skill, worn.level, { no_skills, no_skills, no_skills, from.merc_st.level, nullptr }, from.merc->unit.x, from.merc->unit.y);
+        }
         // The merc's (its AI's pick, merc_turn), at its level for that skill (mercs have no synergies).
-        if (from.merc && from.merc->alive() && from.merc->mode != "DT")
+        if (merc_here)
             for (std::size_t k = 0; k < from.merc_ids.size(); ++k)
                 if (from.merc_ids[k] == from.merc_aura && from.merc_aura > 0)
                     add(from.merc_aura, from.merc_levels[k], { no_skills, no_skills, no_skills, from.merc_st.level, nullptr }, from.merc->unit.x, from.merc->unit.y);
@@ -1201,7 +1223,8 @@ auto Fight::land(std::size_t monster_index, const d2d::rules::Blow& blow, bool b
 // of one, sets off Lightning Enchanted's bolts.
 auto Fight::struck_event(Monster& target, bool knockback) const -> void {
         if (!target.alive() || target.mode == "GH") return;
-        if (const auto* type_info = target.type >= 0 ? &game_data->monsters.types[std::size_t(target.type)] : nullptr;
+        if (const auto* type_info = (target.type >= 0 && std::size_t(target.type) < game_data->monsters.types.size())
+                                  ? &game_data->monsters.types[std::size_t(target.type)] : nullptr;
             knockback && type_info && type_info->can_get_hit && type_info->can_knock_back) return;
         target.struck_event = true;
     }
@@ -1223,21 +1246,28 @@ auto Fight::take_blows(Monster& struck, const Foe& foe, std::uint32_t now_ms) ->
     }
 
 // A monster's knockback (LAB_005a77d0): with mGH and mKB (FUN_0046c140
-// bits 3 and 13), path type 8 (FUN_00648cf0) of length 5, 10 for class 0x4e
-// (FUN_00648e40, path +0x90), built by FUN_0067a000 (rules::knockback_point,
-// cut where it's blocked by rules::straight_line), then mode KB (FUN_00553570
-// 0xd) whether it moves or not. The cut asks the level's collision only;
-// game.exe's (FUN_0064d910) also holds the units standing there.
+// bits 3 and 13, bounds-checking target.type), skips DT mode (0x5a7814), else
+// path type 8 (FUN_00648cf0) of length 5, 10 for mon_bin[0x4e] BaseId
+// sandleaper1 (FUN_00463860 -> FUN_00648e40, path +0x90), built by FUN_0067a000
+// (rules::knockback_point, cut where it's blocked by rules::straight_line),
+// then mode KB (FUN_00553570 0xd) whether it moves or not. The cut asks the
+// level's collision only; game.exe's (FUN_0064d910) also holds the units standing there.
 auto Fight::knock_back(Monster& target, float from_x, float from_y, std::uint32_t now_ms) -> void {
+        if (target.type < 0 || std::size_t(target.type) >= game_data->monsters.types.size()) return;
         const auto& type_info = game_data->monsters.types[std::size_t(target.type)];
-        if (!type_info.can_get_hit || !type_info.can_knock_back) return;
+        if (!type_info.can_get_hit || !type_info.can_knock_back || target.mode == "DT") return;
+        constexpr std::size_t kSandLeaperBinId = 0x4e;
+        const int sandleaper_base = kSandLeaperBinId < game_data->mon_bin.size() ? int(game_data->mon_bin[kSandLeaperBinId])
+                                  : game_data->mon_bin.empty()                   ? int(kSandLeaperBinId)
+                                                                                 : -1;
+        const int distance = type_info.base >= 0 && type_info.base == sandleaper_base ? 10 : 5;
         const int x = int(std::floor(target.unit.x * 5)), y = int(std::floor(target.unit.y * 5));
-        auto end = d2d::rules::knockback_point(x, y, int(std::floor(from_x * 5)), int(std::floor(from_y * 5)), type_info.base == 0x4e ? 10 : 5);
+        auto end = d2d::rules::knockback_point(x, y, int(std::floor(from_x * 5)), int(std::floor(from_y * 5)), distance);
         // game.exe's subtiles are never negative; a monster carried across
         // levels (monsters_cross) can be, so the 16-bit point is undone into
         // a step from (x, y), at most dist / 2 + 1 long.
         end = { x + int(std::int16_t(end.first - x)), y + int(std::int16_t(end.second - y)) };
-        const auto blocked = [&](int at_x, int at_y) { return level->unit_blocked((float(at_x) + 0.5f) / 5, (float(at_y) + 0.5f) / 5, target.unit.shape); };
+        const auto blocked = [&](int at_x, int at_y) { return level && level->unit_blocked((float(at_x) + 0.5f) / 5, (float(at_y) + 0.5f) / 5, target.unit.shape); };
         static_cast<void>(d2d::rules::straight_line(x, y, end, blocked));   // only the cut point matters, not whether the line was clear
         const bool moves = end != std::pair{ x, y };
         target.leap_from_x = target.unit.x; target.leap_from_y = target.unit.y;

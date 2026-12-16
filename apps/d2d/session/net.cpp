@@ -376,6 +376,14 @@ auto ClientSession::send(const Command& command) -> void {
             if (net_chat_npc == net_game->trade_npc) net_chat_npc = 0;
             net_game->trade_npc = 0;
             net_game->store_items.clear();
+        } else if (const auto* hover = std::get_if<cmd::DoorHover>(&command)) {
+            // C->S 0x3d {the host's object} (FUN_00478680); the host's door mode comes back to us.
+            if (hover->npc >= 0 && std::size_t(hover->npc) < level->npcs.size()) {
+                const auto& door = level->npcs[std::size_t(hover->npc)];
+                if (const auto* object = net_game->nearest(2, -1, subtile_x(door.x), subtile_y(door.y), 4.f))
+                    net_game->send_plain({ d2d::net::d2gs::c2s::door_hover(object->id) });
+            }
+            return;
         } else if (const auto* panel_use = std::get_if<cmd::ObjectItem>(&command)) {
             // An object's item panel (FUN_00478700): C->S 0x44 {our unit, the host's
             // object, the cursor item or 0, the action: 3 place, 2 shut}; the host answers S->C 0x58.

@@ -852,6 +852,33 @@ array of one 0xc-byte slot per PetType.txt row (the row count is
   function (the flag comes from `FUN_005c55c0`, collision.md). d2d:
   `summon_one` does the Revive life and level by `rules::revive_life` (the oracle above); the
   registration and the missing clamp are the `pet_add` notes above.
+- **`FUN_00574570`** (`pet_list_flush`, `PLAYER/PlayerPets.cpp`; oracle
+  `tools/emu/pet_list_flush.py`): EAX the owner (the callers pass the player)
+  and four stack words: a word the callers forward from their EDX, the row's
+  slot from `pet_slot`, a spawn flag and a send flag; it answers with the slot
+  pointer. It walks the slot's chain
+  along each node's `+0x14` (node flags `+0`, id `+4`, word `+0xc`), one node
+  per step. With the spawn flag clear the node's id goes to `FUN_00574450` and
+  on to the tail. Set, `FUN_00552f60(owner, 1, id)` builds the unit (a 0 answer
+  leaves the node), a seven-dword block whose first word is that id goes to
+  `FUN_005538d0(owner, 0x574410, block)` (ECX the owner, EDX the per-client
+  callback, the block on the stack) and `FUN_00620bb0(unit)` feeds
+  `FUN_0061a270(unit, 1, its answer)`. The send flag clear runs
+  `FUN_00555600(owner, unit)` and takes
+  the tail; set, a node whose flags carry bit 0 keeps its place, and otherwise
+  bit 0 is set, the slot's head word takes the node, and a nonzero
+  `FUN_00620bb0(unit)` answer runs `FUN_005a7e60(unit, 0, local)`,
+  `FUN_00552fd0(owner, unit)` and `FUN_005a7c20(owner, local, 1)` over a frame
+  local. Either way the node is then counted with `FUN_006637b0`, a 0xdb-byte
+  packet is taken through `FUN_005531c0(forwarded word, 0x6e15d8, 0xdb)` (the
+  tag is the string `.\PLAYER\PlayerPets.cpp`) and sent with `scmd_0x9b`
+  (`FUN_0053e0e0`) carrying the node's word and the count's answer. The tail
+  drops the slot's two counts (`+4`, `+8`) by one and frees the node with
+  `FUN_0040b480(owner +0x1c, node, 0x6e15d8, 0xe8, 0)`; a spawn flag together
+  with a send flag skips that tail, so the nodes it walks stay in their slot.
+  When the chain ends, a count of 0 at `+4` clears the head word. Callers
+  `pet_lists_free_all` (spawn `row == 7`, send 0) and `pet_lists_refit` (both
+  `row == 7`).
 
 ## Walk %
 

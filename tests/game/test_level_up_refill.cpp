@@ -46,7 +46,7 @@ int main() try {
     values[kMaxLife] = values[kLife] = 112 * 256;
     values[kMaxMana] = 52 * 256;
     values[kMana] = 10 * 256;
-    fight.levelled_up(before);
+    fight.levelled_up(before, 0);
     assert(hero.character.panel.per_level_max[0] == (8 << 8) * 11 >> 3);
     assert(values[kMaxLife] == 113 * 256 && values[kLife] == 113 * 256);   // the level's life share in, and full
     assert(hero.item_max[0] == 11 * 256);                                   // so the next frame adds nothing more
@@ -56,7 +56,7 @@ int main() try {
     values[kMana] = 0;
     const auto dead = hero.character.stats;
     values[kLevel] = 12;
-    fight.levelled_up(dead);
+    fight.levelled_up(dead, 0);
     assert(values[kMaxLife] == 114 * 256 && values[kLife] == 0 && values[kMana] == values[kMaxMana]);
     // The items' max life % (76) of the raw maximum: 50 % of 100 own life, then of 102.
     helm.props = { { .stat = 76, .value = 50 } };
@@ -66,7 +66,7 @@ int main() try {
     const auto percent = hero.character.stats;
     values[kLevel] = 11;
     values[kMaxLife] = values[kLife] = 152 * 256;             // rules::gain_exp's 2 life, refilled
-    fight.levelled_up(percent);
+    fight.levelled_up(percent, 0);
     assert(values[kMaxLife] == 153 * 256 && values[kLife] == 153 * 256 && hero.item_max[0] == 51 * 256);
     std::puts("ok");
     return 0;

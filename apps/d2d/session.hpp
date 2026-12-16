@@ -794,6 +794,8 @@ struct ClientSession {
     std::map<int, HandItems> hand_items;
     void load_hands(int id);                      // the skillbar's items from hand_items[id] (none yet: -1)
     int   hovered_npc = -1;                // Level::npcs index under the cursor (last frame); <= -10: monster -10 - i
+    // Each door's last C->S 0x3d (the client unit's +0xd4, FUN_00466de0), by level and Level::npcs index.
+    std::map<std::pair<const Level*, int>, std::uint32_t> door_hover_sent;
     // The char panel's hover monsters (FUN_00466de0, as the cursor takes a unit): a monster not a MonStats
     // npc, Align not 1, MonStats2 isAtt sets the to-hit one (0x711f90), not inert as well the be-hit one
     // (0x711f94); a new game starts both at 0x13 (FUN_00467a00).

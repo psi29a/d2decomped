@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // test-links: game
 // The kill event's item stats on the player (FUN_005a6920 raises event 9 on the killer): mana after kill
-// (stat 138, FUN_005c0130) tops up mana by its points on any kill, heal after demon kill (stat 139,
-// FUN_005c0260) life on a demon's, neither past the maximum; each plays its overlay (0x98 / 0x97). A kill that
+// (stat 138, FUN_005c0130) tops up mana by its points on any kill, heal after kill (stat 86, FUN_005c01d0) life
+// on any kill, heal after demon kill (stat 139, FUN_005c0260) life on a demon's too, none past the maximum; each
+// plays its overlay (0x98 / 0x97). A kill that
 // raises no event 9 on the player (a reflected record's, FUN_0057c6c0 0x57c949; a pet's) tops up nothing. Needs the game data; SKIPs without it.
 
 #include <ai.hpp>
@@ -56,6 +57,7 @@ int main() try {
         wand->props.push_back(d2d::d2s::ItemProp{ .stat = d2d::rules::kStatManaAfterKill, .value = 2 });
         wand->props.push_back(d2d::d2s::ItemProp{ .stat = d2d::rules::kStatManaAfterKill, .value = 3 });
         wand->props.push_back(d2d::d2s::ItemProp{ .stat = d2d::rules::kStatHealAfterDemonKill, .value = 7 });
+        wand->props.push_back(d2d::d2s::ItemProp{ .stat = d2d::rules::kStatHealAfterKill, .value = 4 });
     }
     character.panel = panel_stats(data, character.header, character.items, character.stats);
     auto world = std::make_unique<World>(&data, -1, -1);
@@ -85,16 +87,16 @@ int main() try {
     assert(!data.monsters.types[std::size_t(data.monsters.row("zombie1"))].demon);
     assert(data.monsters.types[std::size_t(data.monsters.row("fallen1"))].demon);
 
-    // A zombie: 5 mana (both items' 2 + 3), no life.
+    // A zombie: 5 mana (both items' 2 + 3), 4 life (heal after kill alone).
     values[d2d::d2s::kMana] = 256;
     values[d2d::d2s::kLife] = 256;
     kill("zombie1");
     assert(values[d2d::d2s::kMana] == 256 + 5 * 256 && shown(0x98));
-    assert(values[d2d::d2s::kLife] == 256 && !shown(0x97));
+    assert(values[d2d::d2s::kLife] == 256 + 4 * 256 && shown(0x97));
 
-    // A Fallen, a demon: life too, 7 points.
+    // A Fallen, a demon: both heals, 4 + 7 points.
     kill("fallen1");
-    assert(values[d2d::d2s::kLife] == 256 + 7 * 256 && shown(0x97));
+    assert(values[d2d::d2s::kLife] == 256 + 15 * 256 && shown(0x97));
 
     // A kill that raises no event 9 on the player: nothing.
     values[d2d::d2s::kMana] = 256;
@@ -107,7 +109,7 @@ int main() try {
     values[d2d::d2s::kLife] = max_life;
     kill("fallen1");
     assert(values[d2d::d2s::kMana] == max_mana && values[d2d::d2s::kLife] == max_life && shown(0x98) && !shown(0x97));
-    std::puts("OK: mana after kill and heal after demon kill top up the killer (FUN_005c0130, FUN_005c0260)");
+    std::puts("OK: mana after kill, heal after kill and after a demon's top up the killer (FUN_005c0130, FUN_005c01d0, FUN_005c0260)");
     return 0;
 } catch (const std::exception& error) {
     std::printf("test_item_kill_events: %s\n", error.what());

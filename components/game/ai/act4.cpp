@@ -76,24 +76,35 @@ struct Act4Ai : ThinkCtx {
             input.lay_ok = input.skill[0] && nest_spot_free(game_data, level, crowd, monster.type, lay_x, lay_y, false);
         }
     }
-    // FUN_005fa690: usable corpse with align == 0 (FUN_006259b0) within aip6 squared.
+    // FUN_005fa690: usable soft (MonStats2 +4 bit 0xc) corpse in DT/DD with
+    // align == 0 (FUN_006259b0) within aip6 squared.
     void regurgitator() {
-        const auto [found, found_squared] = nearest_kin([](const Monster& other) { return other.usable_corpse() && other.align == 0; },
-                                                        input.aip[5] * input.aip[5], true);
+        const auto [found, found_squared] = nearest_kin([&](const Monster& other) {
+            return !other.gone && (other.mode == "DT" || other.mode == "DD") && !other.corpse_used && !other.shatter
+                && other.align == 0 && other.type >= 0 && std::size_t(other.type) < game_data.monsters.types.size()
+                && game_data.monsters.types[std::size_t(other.type)].soft;
+        }, input.aip[5] * input.aip[5], true);
         corpse = found;
         input.corpse = found >= 0;
         take(found, found_squared);
-        const auto after = std::ranges::find(pack, monster.ai_state2, &Monster::id);   // FUN_00552f60(state2)
+        const auto after = std::ranges::find_if(pack, [&](const Monster& other) { return other.id == monster.ai_state2 && !other.gone; });   // FUN_00552f60(state2)
         input.command_unit = after != pack.end() && !after->corpse_used;
         input.leader_mode = after != pack.end() && after->mode == "DD" ? 12 : 0;
         if (after != pack.end()) { input.kin_x = subtile(after->unit.x); input.kin_y = subtile(after->unit.y); }
     }
-    // FUN_005fae40: living knight sharing BaseId 0x136 (doomknight1),
-    // friends(monster.align, other.align) and other.align == 0, within 50.
+    // FUN_005fae40: living knight (!DT/!DD via FUN_0063ea40) sharing BaseId
+    // 0x136 (doomknight1), friends and align == 0, within 50.
     void oblivion_knight() {
+        constexpr std::size_t kKnightBinId = 0x136;
+        const int knight_base = kKnightBinId < game_data.mon_bin.size()
+            ? int(game_data.mon_bin[kKnightBinId])
+            : (game_data.mon_bin.empty() ? int(kKnightBinId) : -1);
         const auto [found, found_squared] = nearest_kin([&](const Monster& other) {
-            return other.alive() && d2d::rules::friends(monster.align, other.align) && other.align == 0
-                && game_data.monsters.types[std::size_t(other.type)].base == 0x136;
+            const int base = other.type >= 0 && std::size_t(other.type) < game_data.monsters.types.size()
+                           ? game_data.monsters.types[std::size_t(other.type)].base : -1;
+            return !other.gone && other.mode != "DT" && other.mode != "DD"
+                && d2d::rules::friends(monster.align, other.align) && other.align == 0
+                && knight_base >= 0 && base == knight_base;
         }, 2500);
         kin = found;
         input.kin = found >= 0;

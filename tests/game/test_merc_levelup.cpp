@@ -116,7 +116,7 @@ int merc_levelup_cases(const GameData& game_data) {
         monster.stats.exp = mexp;
         monster.stats.level = mlvl;
         rig.fight.merc_blow = blow != 0;
-        rig.fight.merc_share(monster);
+        rig.fight.merc_share(monster, 0);
         rig.fight.merc_blow = false;
         std::printf("%d %d %u %d %d %d %d %d %d %d %d %u %d %d\n", hid, merc_level, exp, mexp, mlvl, plvl, blow, addexp, gear, life, base,
                     rig.hero.character.header.merc_exp, rig.hero.merc_st.level, rig.hero.merc->life_fine());
@@ -141,18 +141,18 @@ int levelup_checks() {
     assert(hero.merc_st.level == 1 && hero.merc_st.life == 100);
     hero.merc->set_life_fine(400 * 256 + 7);
     rig.fight.merc_blow = true;
-    rig.fight.merc_share(monster);                                      // the cap: (1,200 - 200) >> 6 = 15, twice that added
+    rig.fight.merc_share(monster, 0);                                      // the cap: (1,200 - 200) >> 6 = 15, twice that added
     assert(hero.character.header.merc_exp == 1220 && hero.merc_st.level == 2);
     assert(hero.merc->life_fine() == 110 * 256);                        // its new level-up life, not 610 with its gear, nor the 400 it had
     rig.make(1, 200, 500, 0, 10);
     hero.merc->set_life_fine(300 * 256 + 7);
-    rig.fight.merc_share(monster);
+    rig.fight.merc_share(monster, 0);
     assert(hero.character.header.merc_exp == 230 && hero.merc_st.level == 1);
     assert(hero.merc->life_fine() == 300 * 256 + 7);                    // no level-up: its life stays
     rig.fight.merc_blow = false;                                        // its owner's blow: 15 x 86 / 256 = 5, twice that
     rig.make(1, 1199, 0, 0, 10);
     hero.merc->set_life_fine(20 * 256);
-    rig.fight.merc_share(monster);
+    rig.fight.merc_share(monster, 0);
     assert(hero.character.header.merc_exp == 1209 && hero.merc_st.level == 2);
     assert(hero.merc->life_fine() == 110 * 256);                        // the same on its owner's kill
     std::puts("OK: a merc's level-up sets its life to its new level-up life, its gear's left out");

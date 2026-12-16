@@ -93,7 +93,45 @@ goes with the return word. `FUN_00520c00` is the clear half of the reply arrays:
 `MOV CL,imm` again leaves the object in the high bytes of `ECX` for the call.
 The two senders end in `RET 0x4` at `0x522307` and `0x51a8e5`; `FUN_0051a7d0`
 is the 0x31 CHANGEPASSWORD sender ([battlenet.md](../../design/battlenet.md)
-line 55), and neither sender has a names.tsv row.
+line 55). It has its own names.tsv row (line 1770) and its own oracle
+`tools/emu/bnet_logon_srp_send.py`; `FUN_005221f0` has both too.
+
+## `FUN_0051a7d0` (`logon_change_password_send`)
+
+The sender the word 0 branch runs, `0x51a7d0..0x51a8e8` (280 bytes), takes
+`ECX`, `EDX` and one stack word and sends logon message 0x31:
+
+| step | site | what it does |
+|---|---|---|
+| copy EDX's string into bufA | `0x51a7f8` | `FUN_004135d0(bufA, EDX, 0x100)`; at most 0xFF bytes plus the NUL |
+| lowercase bufA | `0x51a813` | `CharLowerBuffA` via `[0x6cc518]`, length = `strlen(bufA)` |
+| tick and word | `0x51a819/25` | `GetTickCount` (via `[0x6cc260]`) to `[EBP-0x120]`; the reply word `DAT_008818bc` (`logon_reply_word_set`) to `[EBP-0x11C]` |
+| digest 1 | `0x51a83d` | `FUN_005209d0(out=[EBP-0x118], data=bufA, len=len1)` — the old broken SHA-1 under a SHA-1 hook in the oracle |
+| copy the stack word's string | `0x51a84f` | overwrites bufA; `CharLowerBuffA` again at `0x51a86a` |
+| digest 2 | `0x51a896` | `XSHA1(out=[EBP-0x248], data=[EBP-0x120], len=0x1c)`: tick, word and digest 1 together |
+| digest 3 | `0x51a8a8` | `XSHA1(out=[EBP-0x234], data=bufA, len=len2)` of the lowered stack-string copy |
+| send | `0x51a8cb` | `FUN_0051c5c0` with `CL = 0x31`, `EDX = [EBP-0x250]`, and a stack length: `ECX`'s string copied to `[EBP-0x220]` at `0x51a8ba`, its return value (the bytes before the NUL) plus `0x31` |
+
+The packet is therefore `tick || word || digest2 || digest3 || ECX's copy of
+the string`, 0x30 prefix bytes plus the NUL-terminated copy, and the send's
+length argument covers that whole size. The answer is 1 (`MOV EAX,0x1` at `0x51a8d7`)
+whatever the send returns; the stack-cookie check at `0x51a8dd` leaves `ECX` at
+the cookie value `DAT_00749de0`. [bnclient.md](bnclient.md) places it with the 0x31 message but outside the
+BnSend.cpp senders, and [src-logon-reply-words.md](src-logon-reply-words.md)
+already lists its read of the reply word at `0x51a825`.
+
+The oracle is `tools/emu/logon_change_password_send.py`: the string copy and
+`strlen` run for real, `CharLowerBuffA` and `GetTickCount` are scripted from
+the slot table, `FUN_005209d0` runs under a SHA-1 hook that logs its inputs and
+`FUN_0051c5c0` is logged with the bytes it is handed. The observables are the
+send record (id, data, length), the three hash inputs in order, the input string
+buffers untouched, and the seven registers plus `ESP`; the reply word is written
+before each call so its read site is observable.
+
+```
+cd tools/emu
+.venv/bin/python logon_change_password_send.py --exe "$D2_GAME_EXE" --count 300 --mutation-check
+```
 
 The oracle is `tools/emu/logon_word_send_pick.py`, with the four callees hooked:
 

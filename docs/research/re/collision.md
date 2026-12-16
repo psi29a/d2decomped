@@ -93,7 +93,8 @@ the `Crowd` (ai.hpp), each with its `UnitShape` (gamedata.hpp).
   square (`FUN_0064ddf0`), 0 nothing. So a unit is in the doorway when its
   plus (or 3x3) meets the rect, and a pattern-0 unit (SizeX 0: rats,
   hydras) never is. Then a second test with 0x8000 alone (an object
-  stamped there).
+  stamped there). C->S 0x3d (`FUN_005845d0`, a door under the cursor) asks
+  the same 0x8180 test with no 500 ms gate (objects.md).
 - The Maggot Lair's slime door (objects 229 / 230, OperateFn 29,
   `FUN_005821a0`) has no doorway test: in any mode but 0 (unit +0x10,
   0x5821aa) it does nothing; shut, it goes to mode 1
@@ -1086,6 +1087,9 @@ array. d2d: reads the same as "Rects and units" above, cited from the decompile,
 - **Clear by shape, `FUN_0064eba0`** (room, x, y, shape, bits): the twin of
   `FUN_0064ea00`. With a room, shape 1 calls `FUN_0064db70`, 2 `FUN_0064da40`
   and 3 `FUN_0064dbc0` (point, plus, box clears; the same order as the set).
+  Shape 3 builds its 3x3 block as `(x-1, y-1)` then `(x+1, y+1)` at `EBP-0x10`
+  and hands it with the bits to `coll_cell_clear_rec` (**Verified**:
+  `tools/emu/coll_clear_shape3_box.py`).
   No room or another shape: nothing. Callers: `FUN_00648c30`, `FUN_00649560`,
   `FUN_005adf10`, `FUN_005b01f0`, `FUN_0064ed20`. The pairing of 1 / 2 / 3 to
   point / plus / box is read from the set side and from `FUN_0064ec10`
@@ -1170,8 +1174,8 @@ EAX); read the asm for them.
   (one subtile), any other `FUN_0064d060` (the rect box above). Callers
   `FUN_00620a70`, `FUN_00649400` (unit type 2, size from `FUN_00620510` /
   `FUN_006205a0`, oracle: `tools/emu/units_small.py check_unit_size_y`, units.md), `FUN_00649f70`. d2d: reads the same, cited from the decompile, no oracle run, as
-  `set_footprint` (gamedata.hpp:1051), which cites it; `FUN_0064caf0` was
-  not read here.
+  `set_footprint` (gamedata.hpp:1051), which cites it; `FUN_0064caf0`
+  is read in its own section below.
 - **Stamp a unit, `FUN_00649400`** (unit): by the unit's type (first
   dword). Types 0 and 1 (player, monster): `FUN_0064ea90(room, x, y,
   pattern, bits)` with the room of `FUN_00620bb0`, x / y the path's
@@ -3218,8 +3222,12 @@ only throttled caller).
 
 Not traced: which MonStats2 column `+0x11d` is, stat 0x8c's row in
 ItemStatCost, missile 0x12's row. d2d: no equivalent (`git grep` finds no
-blood-trail code); not ported. Cited, not oracle-checked: the function
-needs rooms, collision and the missile allocator.
+blood-trail code); not ported. **Verified**: `tools/emu/blood_trail.py` runs
+`004af890` for real, with the eight calls it makes hooked (the stat 0x8c read,
+the path-velocity test, the direction byte, the room, the two path
+coordinates, the collision-mask test and the missile spawn), the unit, its
+path and a fake excel block owned by the oracle; the planted model defects are
+each caught by a mismatch.
 
 Re-check: `python3 tools/ghidra/fn.py 004af890`; disassemble `004af890`..
 `004afb5b`; read 32 bytes at `006da610` and `006da5f0`.
@@ -5254,6 +5262,15 @@ boss number (`+0x3c`) are written (`005422fa`..`0054231c`), so for this fresh re
 live there. `FUN_00541e20` tests the same condition after the flags are set, so a boss-6 unique's command
 arguments are restored but not saved by this path.
 
+| Function | What |
+|---|---|
+| `FUN_00541e20` | (ESI unit, EBX record, stack game; `ret 4`): the restore half of the park, traced with the save in prose above. |
+| `FUN_00541fe0` | (EAX unit, EDI record, EBX game; plain `ret`): the save half. The class record of `unit+4` comes from the table at `[0x744304]` (`+0xa78` base, `+0xa80` count, `0x1a8` per record), and a class outside it leaves the record pointer at 0, which the next read faults on. Unit flag bit 0x1a sets record `+0x4c` to `[0x7314c0]` and ORs `[0x7314c4]` into `+0x50`; bit 0x11 writes the same word again and ORs `[0x7314c8]`. The class record's monstats byte `+0xd` against `[0x6ce26c]`, `[0x6ce268]`, `[0x6ce270]` (in that order) fetches AI command 10 (`FUN_0058efa0(game, unit, 10, 0)`); its `+0xc` copies into `+0x4c` and `+0x10` into `+0x50` only when `+0xc` is not 0, and the map-AI field (`FUN_0058f000(unit)`, then `FUN_00666120` with EDI+0x24) moves whenever its first dword is not 0. Classes `0x10b` and `0xf3`, or `+0x18 & 0x800` with the word at `+0x3c` equal to 6, fetch command 10 once more and copy both arguments with no zero test. A unit of type 1 reads the class record's word at `+2` as its base id (the class itself when the record is 0); base `0x44` takes `FUN_0058ec50(unit, 3)` and base `0x21f` takes `FUN_0058ec50(unit, 1)` into `+0x4c`. Classes `0x138` and `0x137` take the monster-data byte at `+0xe` (the pointer at `unit+0x14`, 0 without one) into `+0x4c`, the last store of the run. |
+| `FUN_005421a0` | (EAX unit, stack game; `ret 4`): the caller that allocates the `0x5c` record and parks it; see the prose above. |
+
+Verified by `tools/emu/park_record_ai_save.py --mutation-check` (the save half; the class table, the two flag words and the three monstats masks are written with case values).
+
+
 `FUN_00541e20` (`00541e20`..`00541fd3`): **ESI** unit, **EBX** record, stack `game`, `RET 4`, caller
 `FUN_005424f0`. Mirror of the save: the same monstats-mask test creates command 10 with `+0xc`/`+0x10` from the
 record's `+0x4c`/`+0x50` (and `+0x14 = 0`) and hands the record's map-AI list back (`FUN_0058f000`,
@@ -5325,3 +5342,22 @@ unnamed-frontier.md.
 Re-check: `python3 tools/ghidra/fn.py 0064cb90`; disassemble
 `0064cb90`..`0064cbd7`; oracle with
 `cd tools/emu && .venv/bin/python room_collision_grid_word_or.py --exe <game.exe> --mutation-check`.
+
+### The one-subtile stamp `FUN_0064caf0` (batch 31)
+
+`tools/emu/collision_cell_word_or.py` verifies this function against game.exe with both lookups
+hooked. It is the register-convention sibling of `FUN_0064cb90`: ECX the room record (inherited from
+the caller), EDI the x, EAX the y and one stack dword (`ret 0x4`) the mask, of which only the low
+word reaches memory. The point lookup gets the same three inputs as the twin — the function pushes
+its y and puts x in EDX for `FUN_00463740(room, x, y)` — and `room_collision_grid_get`
+(`FUN_0061a010`) returns that cell's grid. The index is `(y - [g+4]) * [g+8] - [g+0] + x` in 32-bit
+wrap and the mask word is ORed into word `index` of the array at `[g+0x20]`, with no bounds check: a
+negative index writes below the array. A zero from the point lookup, a zero grid, or a null base
+stops the function; the first two leave EAX 0 and the null base leaves EAX on the grid record, while
+the write path leaves EAX on the cell address.
+
+Its caller `FUN_0064de30` (`grid_set_footprint_bits`) takes this branch for a 1 x 1 footprint and
+`FUN_0064d060` for any other size (see "An object's footprint" above).
+
+Re-check: disassemble `0064caf0`..`0064cb2e`; oracle with
+`cd tools/emu && .venv/bin/python collision_cell_word_or.py --exe <game.exe> --mutation-check`.

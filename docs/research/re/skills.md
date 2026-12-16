@@ -162,9 +162,13 @@ m3en m3ex m3el, 35..37 m1rn m2rn m3rn, 38 edns, 39 edxs, 40 ulvl, 41 blvl,
 - `edmn` / `edmx` are elemental damage in whole points (`edns` / `edxs` in
   256ths), `mps` = mana cost × 25 / 2, `ulvl` = character level, `blvl` =
   base skill level.
-- `math` / `madm` / `macr` (FUN_00647e00): the skill's passive calc for
-  its to-hit / damage / crit mastery stat (0x156..0x158 melee, 0x159..0x15b
-  throw).
+- `math` / `madm` / `macr` (FUN_00647e00, `skill_mastery_calc`): the skill's
+  passive calc for its to-hit / damage / crit mastery stat (0x156..0x158 melee,
+  0x159..0x15b throw). Its fourth argument picks the code pair (0/1/2), it scans
+  the row's five +0x98 words for the melee or throw tag, and hands the +0xa4
+  offset (`+idx*4`) to FUN_00646ca0 (`skill_calc_at`); a null row, an index past
+  the count at [0x744304]+0xba0, level <= 0 or no matching tag yield 0. See
+  `tools/emu/skill_mastery_calc.py`.
 The keywords aren't in game.exe's strings: they come from skillcalc.txt /
 misscalc.txt, which FUN_00612750 loads, so game.exe can compile the calc
 text itself (see below). 1.14d also ships the compiled .bin.
@@ -2246,7 +2250,7 @@ at row 10, two rows on (`Fight::press_open`, `inferno_client_start`).
     0x55b8b9). Each item handler below reads its value with
     FUN_00625500(unit, key >> 16, key) and gives 0 for a value under 1
     unless noted. "Wearer" is the first stack argument, "other" the second.
-    d2d: what handlers 8, 13, 14, 17, 18, 20 and 21 do with their values is
+    d2d: what handlers 8, 13, 14, 17, 18, 20, 21, 28 and 30 do with their values is
     `rules/items/item_events.hpp` (V: `tools/emu/item_events.py`, its
     `CASES` a handler, 500 on 2026-12-12, in `tests/item_events_cases.inc`,
     `test_item_events`); 31
@@ -2330,7 +2334,8 @@ at row 10, two rows on (`Fight::press_open`, `inferno_client_start`).
     (0x5c0347..0x5c044f). A superunique carries +0x16 & 8 too (FUN_005a09e0 0x5a0b61 ->
     FUN_005a0320 0x5a0375, before flag 2 at 0x5a4a99), so the 75 is
     only for the flag 2 alone. A Clay Golem carries it (aura event 27
-    below); gear's on a player isn't in d2d.
+    below). d2d: the gear's, `Fighter::item_slow` -> `Blow::slow` ->
+    `Fight::land` (`rules::item_slow`).
   - **20** item_skillonattack / onkill / onhit (stats 195, 196, 198;
     FUN_005c0470; domeleeattack, domissileattack, kill, domeleedamage,
     domissiledamage): the skill is the layer >> [0x744304]+0xc6c, the level
@@ -2423,7 +2428,7 @@ at row 10, two rows on (`Fight::press_open`, `inferno_client_start`).
     `Fight::clay_slows`, `put_slow`; V: `tools/emu/clay_slow.py`
     (`test_clay_slow --clay-slow`).
   - **28** item_healafterkill (stat 86, FUN_005c01d0, kill): 18 without
-    the demon test.
+    the demon test. d2d: `Fight::kill_events` (`test_item_kill_events`).
   - **29** item_restinpeace (stat 108, FUN_005c0770, kill): state 172
     (restinpeace) on the victim (FUN_00639db0(other, 0xac, 1)); it reads no
     value.
@@ -2431,7 +2436,16 @@ at row 10, two rows on (`Fight::press_open`, `inferno_client_start`).
     killed, levelup): 20's skill, level and roll, the skill only bounded
     against the Skills table ([0x744304]+0xba0 rows of 0x23c), no hit or
     row-bit test; the wearer casts it on other, or at its own spot with no
-    other, the last argument 0.
+    other, the last argument 0. Event 10 (killed) goes on the victim, then
+    9 on the killer, as a hit takes the life (FUN_0057c6c0 0x57c95e; also
+    Sacrifice's price, FUN_005ce8e0's own record) or a poison does
+    (FUN_005a6920 0x5a6aeb); the cast helpers read only the caster's room
+    (FUN_00554010: +0x80), so a dying wearer casts. Event 12 (levelup), no
+    other, after the refill: FUN_0057e510 (0x57e58a: once for a gain that
+    moves the level, however many), the merc's FUN_0057e860 (0x57e979).
+    d2d: `rules::death_level_cast`, `Fight::death_level_skills` from
+    `Fight::die` (before the death mode), `levelled_up` and `merc_share`
+    (`test_item_event_casts`).
   - **31** item_reanimate (stat 155, FUN_005c09e0, kill): other a monster
     not champion or unique (mask 0xc); FUN_0045c3e0(wearer seed, 100) under
     the value; from the wearer up the owner chain (FUN_0058f0d0) to the
@@ -2920,6 +2934,48 @@ Cited from the decompile (no oracle run); re-check with
   states a pulse puts (FUN_005cf010 lasts it to the next pulse + 1). Every
   1.14d aura's perdelay is 50; the Druid spirits' auras and the masteries
   have none, so 5. d2d: `rules::aura_next_frame`, `Fight::aura_due`.
+- **The gear's auras** (item_aura, stat 151; traced 2026-12-15). The
+  unit's stat callback FUN_0055b800 (ItemMode.cpp; ECX game, EDX unit,
+  stack item, key = stat << 16 | layer, old, new) has case 0x97: a new
+  value above 0 calls FUN_005bf510(unit, the item's unit id (+0xc), the
+  layer = the skill, the new value); 0 calls FUN_005bf5d0(unit, item id,
+  skill). FUN_005bf510 (FUN_0055b800 is its only caller) takes a row with the aura flag
+  (+4 & 0x20, mask 0x6ce27c) and an aurastate (+0x80) under the States
+  count: it drops the unit's event 9 keyed by that item id
+  (FUN_00540e60(9, id)), arms a new one at FUN_0056cd50's frame for that
+  level (`FUN_005417d0(9, frame, id, skill)`, 0x5bf59c) and, when the row
+  has **`immediate`** (+5 & 0x80, mask 0x6ce284: Skills.txt flag bit 15,
+  the loader FUN_00613f80's column entry at 0x6154dc, type 0x1a), casts at
+  once (`d2d_ai_castable(skill, value, 1, 1, 0)`, 0x5bf5bc). In 1.14d
+  Might, Concentration, Defiance, Fanaticism and Vigor have it; Holy Fire,
+  Holy Freeze, Holy Shock, Sanctuary, Conviction, Meditation, Thorns,
+  Cleansing and Redemption don't. FUN_005bf5d0 clears the aurastate
+  (FUN_00639db0(unit, state, 0)), unlinks and frees its list, and drops
+  the event. Event 9 is slot 9 of both event tables (player 0x6e1810 + 0x24,
+  monster 0x6e2490 + 0x24: FUN_0056fe40 in each), so a merc's gear works
+  the same. FUN_0056fe40 (ECX game, EDX unit, stack item id, skill): with
+  the aurastate in range and the unit not dead (FUN_005541b0: a player in
+  mode 0 or 0x11, a monster in 0 or 0xc), the level is FUN_00625480(unit,
+  0x97, skill), every item's value at that layer summed; above 0 it casts
+  (`d2d_ai_castable(skill, level, 1, 1, 0)`, the aura's do function as
+  the player's own aura's) and re-arms (FUN_0056ce70, called from here
+  alone, with a = the item id); otherwise, or when dead, it drops the event
+  (FUN_00540e60(9, id)) and the aura stays off until the stat changes again.
+  The 1.14d items with it: Azurewrath (Sanctuary) and the spawnable
+  runewords (Bramble, Doom, Dragon, Dream, Edge, Exile, Faith, Beast,
+  Hand of Justice, Harmony, Ice, Infinity, Insight, Last Wish, Lawbringer,
+  Phoenix, Pride); Plague's Cleansing is on a row not enabled. d2d:
+  `rules::item_auras` (the summed level a skill), `Fight::gear_auras_worn`
+  (Hero::gear_auras, the player's and the merc's, armed on a new skill or
+  level, cast at once with `immediate`), `Fight::gear_aura_pulse`
+  (dropped while its holder is dead, armed again when it lives), and
+  `Fight::auras_of` (their effects as the holder's own aura's, from the
+  first cast: at once with `immediate`, else the first pulse;
+  `gear_aura_states` their look); a kill by the merc's pulse is the
+  merc's (`merc_blow`), and the merc's enemy aura puts its passivestats
+  on the merc (`merc_aura_passives`); test_gear_auras. Not ported: game.exe
+  keys each event by its item, so two items with one aura pulse twice (at
+  the summed level), and a merc's Redemption (Phoenix) has no corpse walk.
 - **An enemy aura's mana** (FUN_005cf3a0, do 66; FUN_005d0e90, do 82, the
   same): the cost is FUN_00644b10 (Sanctuary's: mana 1, manashift 8, one
   point; every other do 65 / 66 / 81 / 82 aura costs 0). The party's list

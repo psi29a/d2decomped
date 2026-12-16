@@ -123,6 +123,9 @@ struct Imbue { int npc = -1; int item = -1; };
 // item `item` into object `npc` (place, action 3: FUN_004bfaf0) or the
 // panel cancelled (action 2: FUN_004c02f0 / FUN_004c0150, no item).
 struct ObjectItem { int npc = -1; int item = -1; bool place = false; };
+// 0x3d (FUN_00466de0): the door `npc` under the cursor, sent at most each 500 ms
+// (rules::door_hover_sends); the host may switch it between ON and S3 (FUN_005845d0).
+struct DoorHover { int npc = -1; };
 // 0x53 / 0x54: run or walk.
 struct Run { bool running = false; };
 // 0x2f: the NPC the player's talking with (its menu, speech or store open;
@@ -159,7 +162,7 @@ using Command = std::variant<cmd::Move, cmd::UseSkill, cmd::Interact, cmd::Picku
                              cmd::StatPoint, cmd::SkillPoint, cmd::SelectSkill, cmd::UseBelt, cmd::UseItem, cmd::ReadScroll,
                              cmd::ToCursor, cmd::Drop, cmd::ToGrid, cmd::ToBody, cmd::ToBelt, cmd::Socket, cmd::ScrollToBook, cmd::Stack, cmd::ToCube,
                              cmd::OpenTrade, cmd::OpenHire, cmd::Buy, cmd::Sell, cmd::Repair, cmd::Identify, cmd::IdentifyWith, cmd::Hire, cmd::ResurrectMerc, cmd::CloseTrade, cmd::Respec,
-                             cmd::Run, cmd::Chat, cmd::QuestMessage, cmd::Waypoint, cmd::Caravan, cmd::Imbue, cmd::ObjectItem, cmd::Transmute, cmd::CloseStorage, cmd::StashGold, cmd::DropGold, cmd::SwapWeapons, cmd::MercItem, cmd::AutoBelt, cmd::EquipFromBag, cmd::DismissEffect, cmd::Say, cmd::PartyScreen>;
+                             cmd::Run, cmd::Chat, cmd::QuestMessage, cmd::Waypoint, cmd::Caravan, cmd::Imbue, cmd::ObjectItem, cmd::Transmute, cmd::CloseStorage, cmd::StashGold, cmd::DropGold, cmd::SwapWeapons, cmd::MercItem, cmd::AutoBelt, cmd::EquipFromBag, cmd::DismissEffect, cmd::Say, cmd::PartyScreen, cmd::DoorHover>;
 
 // The wire form of a command (what a transport carries): its id byte —
 // game.exe's packet id where there's one to match — then its fields,
@@ -241,6 +244,7 @@ inline constexpr std::uint8_t kNpcDeal = 0x38;
 inline constexpr std::uint8_t kStatPoint = 0x3a;
 inline constexpr std::uint8_t kSkillPoint = 0x3b;
 inline constexpr std::uint8_t kSelectSkill = 0x3c;
+inline constexpr std::uint8_t kDoorHover = 0x3d;
 inline constexpr std::uint8_t kReadScroll = 0x3e;
 inline constexpr std::uint8_t kResurrect = 0x41;
 inline constexpr std::uint8_t kObjectItem = 0x44;

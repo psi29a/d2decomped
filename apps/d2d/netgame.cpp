@@ -230,6 +230,10 @@ auto NetGame::send_items(const std::vector<d2d::net::Bytes>& packets) -> void {
     }
 }
 
+auto NetGame::send_plain(const std::vector<d2d::net::Bytes>& packets) -> void {
+    if (session.state() == d2d::net::JoinState::InGame) send(packets);
+}
+
 auto NetGame::closed() const -> bool {
     const auto state = session.state();
     return socket_gone || state == d2d::net::JoinState::Closed || state == d2d::net::JoinState::Refused || state == d2d::net::JoinState::Desync;

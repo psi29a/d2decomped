@@ -88,7 +88,8 @@ auto World::view() const -> View {
         // totems', each its aurafilter takes on that unit (FUN_0056b7e0 -> FUN_0056b3e0) as `owner`'s side. FUN_00554de0
         // stands a pet or merc for its owner; two players are one side when the same or in one party.
         const auto allied = [](const Player& one, const Player& other) { return &one == &other || (one.party >= 0 && one.party == other.party); };
-        const auto states_over = [&](float x, float y, int own_aura, const Player& owner, const Monster* pet, bool dead) {
+        // `gear`: whose gear's enemy auras also show their aurastate on it (Fight::gear_aura_states), -1 none, 0 the player, 1 its merc.
+        const auto states_over = [&](float x, float y, int own_aura, const Player& owner, const Monster* pet, bool dead, int gear = -1) {
             std::vector<Fight::AuraOn> auras;
             for (const auto& source : players)
                 if (here(*source)) {
@@ -98,12 +99,16 @@ auto World::view() const -> View {
                     });
                     std::ranges::move(found, std::back_inserter(auras));
                 }
-            return fight.aura_states_of(own_aura, auras);
+            auto states = fight.aura_states_of(own_aura, auras);
+            if (gear >= 0)
+                for (const auto state : fight.gear_aura_states(owner, gear == 1))
+                    if (!std::ranges::contains(states, state)) states.push_back(state);
+            return states;
         };
         if (actor->merc && actor->merc_npc) {
             view.merc = View::Merc{ actor->merc->unit, actor->merc_npc, actor->merc->mode, 0, actor->merc->one_shots, {}, actor->merc->id, actor->merc->type };
             if (actor->merc->alive() && actor->merc->mode != "DT")   // its own aura runs while it lives (Fight::auras_at)
-                view.merc->states = states_over(actor->merc->unit.x, actor->merc->unit.y, actor->merc_aura, *actor, &*actor->merc, false);
+                view.merc->states = states_over(actor->merc->unit.x, actor->merc->unit.y, actor->merc_aura, *actor, &*actor->merc, false, 1);
             const auto fighter = fight.merc_fighter();
             view.merc->fhr = fighter.fhr;
             const auto gear = fight.merc_gear();
@@ -136,7 +141,7 @@ auto World::view() const -> View {
                 const bool live = player->merc->alive() && player->merc->mode != "DT";
                 view.party_pets.push_back({ player->merc->npc, player->merc->unit, player->merc->mode, "hireable", 100, {},
                                             int(fight.merc_gear(*player).sum[std::size_t(d2d::d2s::kFasterGetHitRate)]),
-                                            live ? states_over(player->merc->unit.x, player->merc->unit.y, player->merc_aura, *player, &*player->merc, false) : std::vector<std::string_view>{},
+                                            live ? states_over(player->merc->unit.x, player->merc->unit.y, player->merc_aura, *player, &*player->merc, false, 1) : std::vector<std::string_view>{},
                                             player->merc->id, std::uint32_t(player->id), player->merc->type });
             }
             for (const auto& pet : player->pets)
@@ -153,7 +158,7 @@ auto World::view() const -> View {
         for (const auto& player : players)                    // the others in the game, as their client draws them
             if (player.get() != actor && here(*player)) {
                 const int cls = std::max(player->character.character_class, 0);
-                auto states = states_over(player->player.x, player->player.y, player->aura, *player, nullptr, player->ghost);
+                auto states = states_over(player->player.x, player->player.y, player->aura, *player, nullptr, player->ghost, 0);
                 for (const auto& state : player->self_states)
                     if (const auto* skill = now < state.until ? game_data->skills.get(state.skill) : nullptr; skill && !std::ranges::contains(states, std::string_view(skill->aurastate)))
                         states.push_back(skill->aurastate);
@@ -262,7 +267,7 @@ auto World::view() const -> View {
                                      dismiss_effects && state.instance != 0 && skill && dismissible_self_effect(skill->name) });
         }
         view.aura = actor->aura;
-        view.aura_states = states_over(actor->player.x, actor->player.y, actor->aura, *actor, nullptr, actor->ghost);
+        view.aura_states = states_over(actor->player.x, actor->player.y, actor->aura, *actor, nullptr, actor->ghost, 0);
         view.gold_lost = int(actor->gold_lost);
         view.hand_status = actor->hand_status;
         for (const auto& state : actor->self_states) view.buffs.push_back(state.skill);
