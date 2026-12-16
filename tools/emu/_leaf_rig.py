@@ -140,7 +140,12 @@ def check(image, entry, length, cleanup, model, count, seed, mutations):
         stack_writes.clear()
         previous = None
         actual.clear()
-        cpu.emu_start(entry, STOP, count=64)
+        try:
+            cpu.emu_start(entry, STOP, count=64)
+        except uc.UcError as exc:
+            ip = cpu.reg_read(x.UC_X86_REG_EIP)
+            raise AssertionError(
+                f"{entry:08x} seed {seed} case {index} at {ip:#x}: {exc}") from exc
         for i in untouched:
             if cpu.reg_read(REGS[i]) != ((case.a, case.c, case.d)[i] & MASK):
                 raise AssertionError(f"{entry:08x} case {index}: changed {('eax', 'ecx', 'edx')[i]}")
