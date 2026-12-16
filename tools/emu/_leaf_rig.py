@@ -35,6 +35,7 @@ class Case:
         self.w = rng.getrandbits(32)
         self.a, self.c, self.d = (rng.getrandbits(32) for _ in range(3))
         self.args = ()
+        self.arg_widths = None
         self.inputs = []
         self.prefill = []
         self.stores = []
@@ -127,8 +128,18 @@ def check(image, entry, length, cleanup, model, count, seed, mutations):
             cpu.reg_write(reg, value & MASK)
         cpu.reg_write(x.UC_X86_REG_ESP, STACK)
         cpu.reg_write(x.UC_X86_REG_EFLAGS, 2)
-        for offset, value in enumerate((STOP, *case.args)):
-            case.put(STACK + 4 * offset, value)
+        case.put(STACK, STOP)
+        widths = (4,) * len(case.args) if case.arg_widths is None else case.arg_widths
+        for slot, (value, width) in enumerate(zip(case.args, widths, strict=True), 1):
+            # RET may discard a whole slot even if the body reads a byte
+            # or skips it. Preserve all input bits for truncation checks.
+            if width not in (0, 1, 2, 4):
+                raise ValueError(f"invalid argument width {width}")
+            address = STACK + 4 * slot
+            if width < 4:
+                case.put(address, value, readable=False)
+            if width:
+                case.put(address, value, width)
         for address, width, value in case.prefill + case.inputs + case.stores:
             for base in {address & ~4095, (address + width - 1) & ~4095} - mapped:
                 cpu.mem_map(base, 4096)
