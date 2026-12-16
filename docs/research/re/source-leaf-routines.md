@@ -107,3 +107,4 @@ Cleanup excludes the return address. Sizes and cleanup are in bytes.
 | `FUN_004f4110` | `row_23c_field_348.py` | 43 | 0 | call `004f4a30` | Check signed index and read offset 348 at stride 572 or return zero. |
 | `FUN_004f51c0` | `signed_min_four_7c8cb0.py` | 13 | 0 | call `004d97f0` | Test signed global against four inclusive. |
 | `FUN_004f9180` | `publish_arg_7d55ec.py` | 15 | 4 | call `004359d0` | Copy the stack argument to 0x7d55ec and EAX. |
+| `FUN_004f91a0` | `write_second_arg_04.py` | 21 | 8 | call `0043f560` | Write second argument at first plus four and return one. |
