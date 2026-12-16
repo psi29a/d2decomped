@@ -69,8 +69,8 @@ import emu
 
 SHA256 = "631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf"
 FUNC = 0x4DBB80                  # cof_lit_params
-FN_ASSERT_ADDR = 0x408090        # FUN_00408090 assert_caller_address (ret 4)
-FN_ASSERT_FMT = 0x408A60         # FUN_00408a60 (ret 8)
+FN_ASSERT_ADDR = 0x408090        # FUN_00408090 assert_caller_address (hooked cdecl: the caller cleans)
+FN_ASSERT_FMT = 0x408A60         # FUN_00408a60 (hooked cdecl: the caller cleans)
 FN_ABORT = 0x681E09              # FUN_00681e09 (ret 4)
 FN_QUERY = 0x4638A0              # FUN_004638a0, ECX in (ret 4)
 FN_PARAM = 0x664930             # FUN_00664930, three stack args (ret 0xc)
@@ -248,8 +248,7 @@ class Rig:
         m.w32(record, len(spec["entries"]) | 0xEEEE0000)
         for k, entry in enumerate(spec["entries"]):
             m.w32(record + ENTRY_OFF + STRIDE * k, entry | 0xEE000000)
-        pat = m.put(bytes((0x40 + 3 * i) & 0xFF for i in range(PAT_LEN)))
-        m.w32(pat, spec["word"])
+        pat = m.put(bytes(pat_bytes(spec)))
         arg2 = m.alloc(0x20)
         m.w32(arg2 + 0x10, spec["arg2_val"])
         m.w32(TAB1 + 4 * spec["b5"], spec["tab1"])
