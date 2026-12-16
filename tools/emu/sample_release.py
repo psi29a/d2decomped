@@ -54,9 +54,14 @@ def free_stub(machine):
 class Rig:
     """One case: the sample, its fake vtables, and the call log."""
 
-    def __init__(self, machine, case):
+    def __init__(self, machine, case=None):
+        self.machine = machine
         self.log = []
+        self.stubs = {}
         machine.hook(SAMPLE_STOP, self.on_stop, 0)
+
+    def reset(self):
+        self.log = []
 
     def on_stop(self, e):
         self.log.append(("stop", e.mu.reg_read(UC_X86_REG_ECX)))
@@ -69,15 +74,20 @@ class Rig:
         return (0, 1)
 
     def object_at(self, machine, case, offset):
-        """One owned object with its own vtable, or 0 when the case leaves it empty."""
+        """One owned object with its own vtable, or 0 when the case leaves it empty.
+        The block, its vtable and the STUB entry are allocated once per offset."""
         if not case["fields"][offset]:
             return 0
-        block = machine.alloc(0x10)
-        vtable = machine.alloc(0x10)
+        if offset not in self.stubs:
+            block = machine.alloc(0x10)
+            vtable = machine.alloc(0x10)
+            address = free_stub(machine)
+            machine.slots[address] = (f"release_{offset:x}",
+                                      lambda e, slot=offset: self.release(e, slot))
+            self.stubs[offset] = (block, vtable, address)
+        block, vtable, address = self.stubs[offset]
         machine.mu.mem_write(vtable, bytes(0x10))
-        address = free_stub(machine)
-        machine.slots[address] = (f"release_{offset:x}",
-                                  lambda e, slot=offset: self.release(e, slot))
+        machine.mu.mem_write(block, bytes(0x10))
         machine.w32(vtable + 8, address)
         machine.w32(block, vtable)
         return block
@@ -185,10 +195,19 @@ def run(machine, case, rig):
     return (wrap32(value), list(rig.log), machine.read(case["sample"], SAMPLE_SIZE))
 
 
+def rig_for(machine):
+    """One Rig per emulator: the sample_stop hook and the STUB entries are made once."""
+    rig = getattr(machine, "_sample_release_rig", None)
+    if rig is None:
+        rig = machine._sample_release_rig = Rig(machine)
+    rig.reset()
+    return rig
+
+
 def check_case(machine, case):
     case["objects"] = {}
     case["vtables"] = {}
-    case["rig"] = Rig(machine, case)
+    case["rig"] = rig_for(machine)
     for offset in FIELDS:
         block = case["rig"].object_at(machine, case, offset)
         case["objects"][offset] = block
@@ -204,7 +223,7 @@ def mutated_check(machine, name, case):
     """One bent-expectation run against the real function; None when it matches."""
     case["objects"] = {}
     case["vtables"] = {}
-    case["rig"] = Rig(machine, case)
+    case["rig"] = rig_for(machine)
     for offset in FIELDS:
         block = case["rig"].object_at(machine, case, offset)
         case["objects"][offset] = block
