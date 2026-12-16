@@ -1202,6 +1202,7 @@ address	name	evidence
 004bac50	return_zero_plain	Clear EAX with caller cleanup (source-leaf-routines.md)
 004bac60	assign_arg_offset_36	Store argument at ECX plus 36 and return it (source-leaf-routines.md)
 004bad70	return_zero_pop_four	Clear EAX and discard one argument (source-leaf-routines.md)
+004bb200	assign_arg_offset_32	Store argument at ECX plus 32 and return it (source-leaf-routines.md)
 004bbbb0	editbox_ctor	EditBoxImplementation: the slider DATA\GLOBAL\ui\menu\textslid, two text buffers of (max + 1) words (lines 0x5d, 0x5e), position, width (else 10 digits' width × (max + 2) / 10), lines (else 1, one-line mode). Only ... (ui-module-frontier.md)
 004bc480	spinner_ctor	SpinnerWrapper: a 0x54-byte spinner (FUN_004bc340) with the four arguments at +8. Only caller FUN_00454150 (unnamed-frontier.md)
 004bd650	object_client_dispatch	EDI object: its data (d2d_object_data_8) byte 0 picks a row of 0x6da8c0 (0x14 bytes, count DAT_0072779c); the row's function runs when set (frontier-ring.md)
