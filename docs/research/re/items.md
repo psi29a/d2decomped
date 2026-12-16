@@ -811,7 +811,7 @@ code below this function executes.
 
 In order: `FUN_00629bb0(item, 0x14)` then, on a zero answer,
 `FUN_00629bb0(item, 0x4a)`; a hit takes the gem or rune path, both
-missing take `FUN_00663cc0(item, EDI, 0, 0)`. The gem and rune paths
+missing take `FUN_00663cc0(EDI, ESI, 0, 0)` (update block, item block, 0, 0). The gem and rune paths
 share a shape: `[EDI]` must be 4 (assert lines 0x30 / 0x3a), the id is
 `[ESI+4]` or -1 for a null ESI, `FUN_006335f0(id)` the record line
 (0x32 / 0x3c), line `+0xf0` the gem index, `FUN_006372c0` the row
@@ -819,16 +819,21 @@ share a shape: `[EDI]` must be 4 (assert lines 0x30 / 0x3a), the id is
 `FUN_0065fec0` with kind 2 / 5 and the second word 0 / EDI. The tail
 runs `FUN_006280a0(item, 0x4000, 0x48, Item.cpp)` (a nonzero answer
 returns); `[EDI]` zero takes the recalc path — `FUN_0063bef0([EDI+0x60])`,
-`FUN_006235a0(EDI)` (a zero answer joins the last path), a local that
-drops to 0 on a `FUN_00629bb0(item, 0x2d)` hit, then
+`FUN_006235a0(EDI)` (a zero answer joins the last path), then, only
+when `FUN_0063bef0`'s answer is nonzero and differs from ESI, the
+`FUN_00629bb0(item, 0x2d)` lookup that drops the local (which starts at
+1) to 0 on a hit; otherwise the local stays 1. Then
 `FUN_006280a0(item, 0x100, 0x64, str)` and `FUN_00627910(EDI, item,
 local)` unless the check answers nonzero with the stack word zero. The
-last path uses tag 0x70 and the flag 1.
+last path uses tag 0x70 and the flag 1, with the same return gate: a
+nonzero `FUN_006280a0(item, 0x100, 0x70, str)` answer and a zero stack
+word return without calling `FUN_00627910`.
 
 The oracle scripts the mode word, both blocks, the line and the ten
 answers per case; 18 fixed cases and `--mutation-check` plants 18
 defects (mode asserts skipped or reline'd, the exit dropped, the null-ESI
-id, the id and gem-index offsets, the kinds and second word swapped, the
+id, the id and gem-index offsets, the kinds swapped (the second word is 0
+on the gem path and EDI on the rune path), the
 gem-apply type and the fallback dropped, the tail gates inverted, the
 recalc local, the tags and the last flag) and catches each (run
 2026-12-16: `cd tools/emu && .venv/bin/python item_update_apply.py
