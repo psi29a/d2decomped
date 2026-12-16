@@ -6,7 +6,7 @@ Run: cd tools/emu && .venv/bin/python unit_reregister_check.py --exe /path/to/ga
 
 # gaps-runs: FUN_00465f20
 
-`FUN_00465f20` (0x465f20..0x465fc1, 0xa1 bytes, plain RET, the unit arrives
+`FUN_00465f20` (0x465f20..0x465fc0, 0xa1 bytes, plain RET, the unit arrives
 in **EAX** — `MOV ESI,EAX` at entry, no ECX/EDX move; collision.md "The
 unit-table re-register check on creation"):
 
@@ -71,7 +71,8 @@ from pathlib import Path
 
 import emu
 from unicorn.x86_const import (UC_X86_REG_EAX, UC_X86_REG_EBX, UC_X86_REG_ECX,
-                               UC_X86_REG_EDX, UC_X86_REG_EDI, UC_X86_REG_ESI)
+                               UC_X86_REG_EDX, UC_X86_REG_EDI, UC_X86_REG_EIP,
+                               UC_X86_REG_ESI, UC_X86_REG_ESP)
 
 FUNC = 0x465F20
 SHA256 = "631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf"
@@ -238,7 +239,14 @@ class Rig:
         self.entry = self.block(case[5], case[6],
                                 FLAG_BIT if case[7] else 0) \
             if case[4] == "other" else self.block(case[5], case[6], 0)
-        answer = m.call(FUNC, regs={"eax": self.unit}, limit=LIMIT) & MASK
+        answer = m.call(FUNC, regs={"eax": self.unit}, limit=LIMIT)
+        eip = m.mu.reg_read(UC_X86_REG_EIP)
+        if eip != emu.RET_MAGIC:
+            raise RuntimeError(f"FUN_{FUNC:08x} did not return cleanly: eip=0x{eip:08x}")
+        esp = m.mu.reg_read(UC_X86_REG_ESP)
+        if esp != emu.STACK + emu.STACK_SIZE - 0x1000:
+            raise RuntimeError(f"FUN_{FUNC:08x} left ESP at 0x{esp:08x}")
+        answer &= MASK
         return {"answer": self.token(answer), "calls": list(self.calls)}
 
 
