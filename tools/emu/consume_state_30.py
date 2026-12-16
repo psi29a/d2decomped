@@ -10,6 +10,7 @@ def model(c):
     """Clear active state and consume the first one at +0x34 or +0x38."""
     c.c = c.p
     c.args = (c.w,)
+    c.arg_widths = (0,)
     active = (0, 1, 2, 0x10000)[c.i % 4]
     tags = (0, 1, 2, 0xffffffff, 0x10001)
     first = tags[(c.i // 4) % len(tags)]
