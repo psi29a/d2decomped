@@ -63,3 +63,4 @@ Cleanup excludes the return address. Sizes and cleanup are in bytes.
 | `FUN_00451ab0` | `publish_presence_70f7e0.py` | 31 | 4 | data `00451eb0` | Publish whether field +8 is nonzero and clear field +0x18. |
 | `FUN_004576c0` | `resolve_state_7a51a8.py` | 40 | 0 | call `00459440` | When both selectors equal one replace state with two for zero input or zero otherwise. |
 | `FUN_00459140` | `set_dword_7a51a4.py` | 11 | 0 | call `004654c0` | Store 2 at 0x7a51a4. |
+| `FUN_00460480` | `set_dword_7a5238.py` | 7 | 0 | call `00482ef0` | Store ECX at 0x7a5238. |
