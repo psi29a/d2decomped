@@ -161,16 +161,22 @@ def check(image, entry, length, cleanup, model, count, seed, mutations):
                     "low word only": case.v & 0xffff,
                     "reversed bytes": int.from_bytes(case.v.to_bytes(4, "little"), "big"),
                 }
-                required.update(variants)
                 for name, value in variants.items():
                     mutants[name] = (value, *expected[1:])
-            if case.stores:
-                address, width, value = case.stores[-1]
-                prefix = case.stores[:-1]
-                mutants["missing store"] = (answer, prefix, *expected[2:])
-                bad = prefix + [(address, width, value ^ 1)]
-                mutants["wrong store value"] = (answer, bad, *expected[2:])
-                required.update(mutants)
+            for slot, (address, width, value) in enumerate(case.stores):
+                # Include the trace length so a short path cannot satisfy
+                # the controls for a longer path with the same prefix.
+                label = f"{slot + 1}/{len(case.stores)}"
+                missing = case.stores[:slot] + case.stores[slot + 1:]
+                mutants[f"missing store {label}"] = (answer, missing, *expected[2:])
+                bad = case.stores.copy()
+                bad[slot] = (address, width, value ^ 1)
+                mutants[f"wrong value {label}"] = (answer, bad, *expected[2:])
+                if slot and case.stores[slot - 1] != case.stores[slot]:
+                    swapped = case.stores.copy()
+                    swapped[slot - 1], swapped[slot] = swapped[slot], swapped[slot - 1]
+                    mutants[f"out of order {label}"] = (answer, swapped, *expected[2:])
+            required.update(mutants)
             for name, prediction in mutants.items():
                 if got != prediction:
                     caught.add(name)
