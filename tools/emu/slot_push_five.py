@@ -11,8 +11,9 @@ FUN_0044b440 takes the value in ECX.  It reads the count at 0x7a044c and, while
 that count is below 5, stores the value in the slot `count * 4` of the table at
 0x7a0424 and writes count + 1 back.  At a count of 5 or more it takes the report
 path: `FUN_00408090` (`assert_caller_address`, names.tsv:17) with the line 0xaa,
-`FUN_00408a60` with the name at 0x6cc837 and that line, then `FUN_00681e09` with
--1, which does not return, so the table and the count stay as they were.
+which answers its own return address 0x44b454; `FUN_00408a60` with the name at
+0x6cc837 and that address 0x44b454, then `FUN_00681e09` with -1, which does not
+return, so the table and the count stay as they were.
 
 The oracle hooks the three callees, so the report path is observable, and checks
 the table and the count byte for byte after each call.
@@ -35,11 +36,11 @@ COUNT = 0x7A044C               # the count, at TABLE + 0x28
 SLOTS = 5
 REGION = 64                    # bytes of the table the oracle compares
 FILL = 0x5A                    # the filler byte the region starts as
-LINE = 0xAA                    # the line the report path hands to FUN_00408a60
+LINE = 0xAA                    # the line the report path hands to FUN_00408090
 NAME = 0x6CC837                # the name it hands over: the byte there is a NUL
 FATAL = -1                     # the code FUN_00681e09 is called with
 ASSERT_CALLER = 0x408090       # assert_caller_address: answers its own return address
-REPORT = 0x408A60              # takes the name and the line
+REPORT = 0x408A60              # takes the name and the caller address
 FATAL_CALL = 0x681E09          # does not return
 
 
