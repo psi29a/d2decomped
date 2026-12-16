@@ -9,7 +9,7 @@ takes the record in ECX and the search value in EDX and answers with a plain RET
 | Address | Instruction | Role |
 |---------|-------------|------|
 | 0x5dd2d0 / 0x5dd2d2 | `TEST ECX,ECX`, `JZ` | a null record answers 0 (0x5dd300) |
-| 0x5dd2d4..0x5dd2d9 | `MOV EAX,[ECX]`, `CMP EAX,0x1`, `JNZ` | only records whose kind word at +0 is 1 continue |
+| 0x5dd2d4..0x5dd2d9 | `MOV EAX,[ECX]`, `CMP EAX,0x1`, `JNZ` | only records whose kind dword at +0 is 1 continue |
 | 0x5dd2db..0x5dd2e0 | `MOV EAX,[ECX+0x4]`, `TEST`, `JL` | the index at +4 must be non-negative |
 | 0x5dd2e2..0x5dd2ee | `MOV ECX,[DAT_00744304]`, `CMP EAX,[ECX+0xa80]`, `JGE` | the index must sit below the row count at `[DAT_00744304] + 0xa80` |
 | 0x5dd2f0..0x5dd2fe | `IMUL EAX,EAX,0x1a8`, `ADD EAX,[ECX+0xa78]`, `TEST`, `JNZ` | the row is `[DAT_00744304] + 0xa78` plus index times the 0x1a8 stride; a zero row answers 0 |
