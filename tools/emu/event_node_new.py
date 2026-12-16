@@ -11,9 +11,9 @@ the node and grows a new block through FUN_00540bb0 when none has a free
 node), then initialises the node: +0x8 = unit, +0x24 = the unit's current
 event node (the null-safe getter FUN_00553980 reads unit +0xdc), that node's
 +0x28 points back at the new node, +0x28 = 0, and the null-safe setter
-FUN_00553970 stores the new node at unit +0xdc. +0x10 takes the unit's class
-field (unit +0) or 6 for a null unit; +0xc takes the unit's frame field
-(unit +0xc) or -1 for a null unit; the word at +2 has bits 1 and 2 cleared.
+FUN_00553970 stores the new node at unit +0xdc. +0x10 takes the unit's type
+field (unit +0, structs.tsv unit.type) or 6 for a null unit; +0xc takes the
+unit's id field (unit +0xc, structs.tsv unit.id) or -1 for a null unit; the word at +2 has bits 1 and 2 cleared.
 It returns the node.
 
 The oracle hooks the fetch FUN_00540c30 (a stdcall with RET 4: game on the
@@ -66,8 +66,8 @@ def build_case(machine, case):
     unit = 0
     if not case["unit_null"]:
         unit = machine.alloc(UNIT_BLOCK)
-        machine.w32(unit + 0x0, case["u_class"])
-        machine.w32(unit + 0xC, case["u_frame"])
+        machine.w32(unit + 0x0, case["u_type"])
+        machine.w32(unit + 0xC, case["u_id"])
         if old:
             machine.w32(unit + 0xDC, old)
     case["node"] = node
@@ -83,8 +83,8 @@ def predict(case):
     node[0x2:0x4] = struct.pack("<H", 0 & 0xFFFD)   # the fetch zeroes the node, so the mask is a no-op
     node[0x8:0xC] = struct.pack("<I", case["unit"])
     old = case["old"]
-    node[0xC:0x10] = struct.pack("<I", 0xFFFFFFFF if case["unit_null"] else case["u_frame"])
-    node[0x10:0x14] = struct.pack("<I", 6 if case["unit_null"] else case["u_class"])
+    node[0xC:0x10] = struct.pack("<I", 0xFFFFFFFF if case["unit_null"] else case["u_id"])
+    node[0x10:0x14] = struct.pack("<I", 6 if case["unit_null"] else case["u_type"])
     node[0x24:0x28] = struct.pack("<I", old)
     if case["unit_null"]:
         return log, bytes(node), None, None
@@ -97,17 +97,17 @@ def mutated_predict(name, case):
     node = bytearray(node_b)
     if name == "fetch_arg_wrong":
         log = [[case["node"], case["manager"]]]
-    elif name == "class_field_wrong":
+    elif name == "type_field_wrong":
         if not case["unit_null"]:
-            node[0x10:0x14] = struct.pack("<I", (case["u_class"] + 1) & 0xFFFFFFFF)
-    elif name == "null_unit_class_zero":
+            node[0x10:0x14] = struct.pack("<I", (case["u_type"] + 1) & 0xFFFFFFFF)
+    elif name == "null_unit_type_zero":
         if case["unit_null"]:
             node[0x10:0x14] = struct.pack("<I", 0)
-    elif name == "frame_field_wrong":
+    elif name == "id_field_wrong":
         if case["unit_null"]:
             node[0xC:0x10] = struct.pack("<I", 0)
         else:
-            node[0xC:0x10] = struct.pack("<I", (case["u_frame"] + 1) & 0xFFFFFFFF)
+            node[0xC:0x10] = struct.pack("<I", (case["u_id"] + 1) & 0xFFFFFFFF)
     elif name == "unit_field_not_set":
         node[0x8:0xC] = struct.pack("<I", 0)
     elif name == "unit_link_skipped":
@@ -119,9 +119,9 @@ def mutated_predict(name, case):
 
 MUTATIONS = {
     "fetch_arg_wrong": "the fetch is called with the node block instead of the game block",
-    "class_field_wrong": "the class field at +0x10 takes the unit class field plus one",
-    "null_unit_class_zero": "a null unit still writes 0 as the class field at +0x10",
-    "frame_field_wrong": "the frame field at +0xc takes the unit frame field plus one, or 0 for a null unit",
+    "type_field_wrong": "the type field at +0x10 takes the unit type field plus one",
+    "null_unit_type_zero": "a null unit still writes 0 as the type field at +0x10",
+    "id_field_wrong": "the id field at +0xc takes the unit id field plus one, or 0 for a null unit",
     "unit_field_not_set": "the node field +0x8 is left 0 instead of taking the unit",
     "unit_link_skipped": "the unit's +0xdc is left pointing at the old node instead of the new one",
     "old_forward_link_skipped": "the old node's +0x28 back-pointer is left 0 instead of the new node",
@@ -131,24 +131,24 @@ MUTATIONS = {
 def make_case(rng):
     return {
         "unit_null": rng.random() < 0.25,
-        "u_class": rng.randrange(1 << 32),
-        "u_frame": rng.randrange(1 << 32),
+        "u_type": rng.randrange(1 << 32),
+        "u_id": rng.randrange(1 << 32),
         "want_old": rng.random() < 0.5,
         "manager": rng.randrange(1 << 32),
     }
 
 
 FIXED_CASES = [
-    # a unit with class 3 and frame 0x1234, and an old event node
-    {"unit_null": False, "u_class": 3, "u_frame": 0x1234, "want_old": True, "manager": 0x5A5A},
-    # a unit with class 0 and frame 0, no old node
-    {"unit_null": False, "u_class": 0, "u_frame": 0, "want_old": False, "manager": 0},
-    # a null unit: class 6 and frame -1, no old node
-    {"unit_null": True, "u_class": 0, "u_frame": 0, "want_old": False, "manager": 7},
+    # a unit with type 3 and id 0x1234, and an old event node
+    {"unit_null": False, "u_type": 3, "u_id": 0x1234, "want_old": True, "manager": 0x5A5A},
+    # a unit with type 0 and id 0, no old node
+    {"unit_null": False, "u_type": 0, "u_id": 0, "want_old": False, "manager": 0},
+    # a null unit: type 6 and id -1, no old node
+    {"unit_null": True, "u_type": 0, "u_id": 0, "want_old": False, "manager": 7},
     # a unit with both fields 0xFFFFFFFF and an old node
-    {"unit_null": False, "u_class": 0xFFFFFFFF, "u_frame": 0xFFFFFFFF, "want_old": True, "manager": 0x12345678},
-    # a unit with class 6 and frame 0 and an old node
-    {"unit_null": False, "u_class": 6, "u_frame": 0, "want_old": True, "manager": 3},
+    {"unit_null": False, "u_type": 0xFFFFFFFF, "u_id": 0xFFFFFFFF, "want_old": True, "manager": 0x12345678},
+    # a unit with type 6 and id 0 and an old node
+    {"unit_null": False, "u_type": 6, "u_id": 0, "want_old": True, "manager": 3},
 ]
 
 
