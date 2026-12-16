@@ -532,6 +532,7 @@ address	name	evidence
 00451f60	unit_class_id	(unit in ECX): -1 for a null unit, else unit +4 (items.md)
 00451f70	unit_mode	ECX unit: +0x10 (structs.tsv unit.mode); null 0
 00451f80	monstats_row	(id): 0 when id < 0 or >= count at [0x744304]+0xa80, else [0x744304]+0xa78 + id * 0x1a8; no assert (items.md)
+00452040	states_row	ECX state id: [0x744304]+0xbc + id * 0x3c, 0 when id < 0 or >= [0x744304]+0xc4 (the States.txt count); no assert; three calls in FUN_00625a70, FUN_00453470, FUN_0056d790. Run by tools/emu/states_row.py --mutation-check
 00452090	clear_messages_handler	One stack argument (ret 0x4): FUN_004a01e0 (the chat lines' time out) first, then the record's +0x18 = 1 and +0x1c = 0 and the record pushed to FUN_00420290 (src-frontier.md)
 004520c0	ui_dc6_load	ECX relative name: `DATA\\GLOBAL\\UI\\` + name to FUN_004788b0 with EDX 0; returns its cel pointer (client-frontier.md)
 00452130	ui_colours_init	FUN_00483960, FUN_00499e10, FUN_00499e30, FUN_004ab2f0, FUN_00497250, FUN_00497270, FUN_004972b0, FUN_00497290. Only caller FUN_0044e100 (unnamed-frontier.md)
