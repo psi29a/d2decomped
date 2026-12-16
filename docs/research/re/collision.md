@@ -3338,9 +3338,14 @@ x/y holding that room's despawned units, items and monsters.
   otherwise looks up the inactive node for (act, x, y) and returns 1 for a
   monster record of that class with type-flag bit 4; else 0. The act comes
   from the *argument* room's level, not the found room.
-- `FUN_00543080` (`FreeAllInactiveLists`; fastcall ECX game): for each of
-  the 5 acts frees every node's unit chain (line 0x29a), item chain
-  (0x2a4), monster list (`FreeInactiveMonsterList`) and the node (0x2ab).
+- `FUN_00543080` (`FreeAllInactiveLists`; fastcall ECX game): for the list
+  of each of the 5 acts frees the item chain at node +0x10 (records linked
+  through +0x30, line 0x29a), then the unit chain at node +8 (linked
+  through +0, line 0x2a4), then runs `FreeInactiveMonsterList`
+  (`FUN_00541cd0`, the node in EAX, its list at node +0xc) and finally frees
+  the node itself (line 0x2ab). Each free goes through the free wrapper
+  `0x40b480` with the pool at game+0x1c in ECX and the target in EDX.
+  Verified by `inactive_unit_lists_free.py` (2026-12-16).
 
 Not traced: the record layouts beyond the offsets the decompile uses, the
 callers of `FUN_005429b0`.
