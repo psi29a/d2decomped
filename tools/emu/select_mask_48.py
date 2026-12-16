@@ -9,7 +9,7 @@ from _leaf_rig import main
 def model(c):
     """Selector one returns one, two returns mask 0x80000 from +40, others return zero."""
     c.c = c.p
-    mode = c.i % 4
+    mode = (0, 1, 2, 3, 5, 6, 0x10001, 0x10002)[c.i % 8]
     c.put(c.p + 72, mode)
     c.put(c.p + 40, c.v)
     return (c.v & 0x80000) if mode == 2 else int(mode == 1)
