@@ -1174,6 +1174,7 @@ address	name	evidence
 004b3de0	npc_talk_end	DAT_007c0c6b = 0, FUN_00487990, FUN_004b3c20, FUN_00455f20(0). Callers FUN_004b3f10, FUN_004b4fd0, the greeting FUN_004b66b0, FUN_004b6a30 (ui-module-frontier.md)
 004b4070	npc_box_close	The close callback FUN_004b5ad0 passes to the box builder FUN_004b7eb0 (frontier-ring.md)
 004b5c20	hire_list_close	The hire list's close callback: when DAT_007c0d77, FUN_004b8020, the box's virtual call (1), both cleared; FUN_004b4830; 1. Passed by FUN_004b5c60 to FUN_004b7eb0 (ui-module-frontier.md)
+004b6410	init_packed_726df9	Write two unaligned dwords and a word then return one (source-leaf-routines.md)
 004b7970	dialog_key_is_ok	EAX dialog, ESI key: with +0x20 clear, 1 when the key is either of two bound keys (d2d_keyconfig_key_of). Callers FUN_004b79d0, FUN_004b7a90 (ui-module-frontier.md)
 004b7b40	dialogs_init	DAT_007c0e58 = 0. Only caller FUN_00456970 (ui-module-frontier.md)
 004b7b50	dialogs_free	When DAT_007c0e58, FUN_00451e10 on controls 0xe and 1, 0x7c0e4c − 1; frees the dialog list DAT_007c0e54 (next +0xb0c, line 0x333). Only caller FUN_00456d80 (ui-module-frontier.md)
