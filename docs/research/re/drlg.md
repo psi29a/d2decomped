@@ -1530,7 +1530,10 @@ hooked to check wrapper forwarding; no d2d parity claim is made.
   `tools/emu/lvlprest_animate.py` runs the stock getter on synthetic rows with
   one extra row past the count, so an off-by-one bound or a dropped signed
   check claims a byte where the real code returns `AL = 0`; its five planted
-  defects are each caught by one fixed case.
+  defects are each caught by one fixed case. Its FillBlanks sibling
+  `FUN_0061dbe0` is oracled by tools/emu/lvlprest_fill_blanks.py
+  (lvlprest-fill-blanks.md, added 2026-12-17): same range rules, the byte at
+  +7, and the same five defect shapes.
 
 A combined 63-case original-code check under `tools/emu` exercised these eight
 functions and the two environment accessors in lighting.md "Environment
