@@ -3,7 +3,7 @@
 One function traced here, `build/gaps/functions.tsv` row `004fad70`, the
 teardown of the optional archives that mpq-archives.md's table names
 `CloseExpansionMpqs()` (Src/D2WinArchive.cpp). Read from the disassembly
-(131 bytes, 0x4fad70..0x4fadf3, a plain `RET`); run by
+(131 bytes, 0x4fad70..0x4fadf2, a plain `RET`); run by
 `tools/emu/close_expansion_mpqs.py` (`--mutation-check`), which hooks the
 Storm close wrapper as a recorder, writes the six handle globals per case
 and reads the call list, the globals and the registers back after the run.
