@@ -19,7 +19,7 @@ far take it from their own constructors (FUN_004c0ff0, items.md:752), and at
 | 0x4c255f  | `PUSH -1; CALL 0x681e09`             | exit -1 through the CRT's doexit; the stock exit does not return, while the oracle's exit hook returns and execution reaches 0x4c2566 |
 | 0x4c2566  | `XOR EAX,EAX; CMP [EBP+0xc],EAX`     | the second stack word gates the room lookup; zero skips it with EDX left at 0 |
 | 0x4c256d  | `TEST BX,BX / TEST DI,DI`            | both 16-bit coordinates zero also skip the lookup even with the gate set |
-| 0x4c257d  | `CALL 0x465420`                      | the room finder (collision.md:2026): ECX the full 16-bit x = MOVZX ECX,BX, EDX the full 16-bit y = MOVZX EDX,DI; its answer becomes the dispatcher's EDX |
+| 0x4c257d  | `CALL 0x465420`                      | the room finder (collision.md:2026): ECX the 16-bit x (MOVZX ECX,BX) and EDX the 16-bit y (MOVZX EDX,DI); its answer becomes the dispatcher's EDX |
 | 0x4c2585  | pushes `0`, `[EBP+8]`, the two 16-bit coordinate words     | the first stack word is a location code — cursor-units.md:119 speaks of the modes this pair reaches in `FUN_004c1910` |
 | 0x4c2594  | `CALL 0x4c1910`                      | the mode dispatcher with ECX the object, EDX the room-or-zero and four words (the x word on top, the y word, the code, 0); it exits `RET 0x10` at 0x4c1a45 |
 | 0x4c259e  | `CALL 0x628280`                      | two words (the object on top, then the third stack word): a type-4 gate stores the stamp's low byte at the sub-object's +0x14 plus 0x45 (`RET 0x8`) |
