@@ -22,7 +22,7 @@ The **d2d** column is as in [game-frontier.md](game-frontier.md).
 
 ## `FUN_00467000` (`warp_pick_drop`)
 
-158 bytes, `0x467000..0x46709f`, `55 8b ec 56 8b f0 85 f6 0f 84 89 00 00 00
+158 bytes, `0x467000..0x46709d`, `55 8b ec 56 8b f0 85 f6 0f 84 89 00 00 00
 83 3e 05 0f 85 80 00 00 00 8b 45 0c 50 8b ce e8 be ce ff ff 85 c0 74 71
 8b 4d 14 8b 55 10 51 8b ce e8 ac ce ff ff …` (`DumpBytes 0x467000 0x4670a0
 0x10 /tmp/bk732-b.txt`):
