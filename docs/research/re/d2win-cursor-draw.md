@@ -105,8 +105,9 @@ The CRT `memset` `0x681ef0` (cel-descriptor-draw.md "the callee") zeroes
 writes that global, with 0 (d2win-messages.md) — `+0x34` takes the cel from
 `EBX`, and `+0x40` is stored 0 by `MOV dword ptr [EBP - 0x8],0x0`
 (`c7 45 f8 00 00 00 00`) although the memset had already zeroed it. The six
-words the slot receives, pushed in order, are the record, the clamped x, the
-clamped y − 1, `-1`, `5` and `0`; `FUN_004f6480` removes them with its own
+words the slot receives, in stack order, are the record, the clamped x, the
+clamped y − 1, `-1`, `5` and `0`; the caller pushes them in the opposite order
+(`0`, `5`, `-1`, y, x, then record); `FUN_004f6480` removes them with its own
 `RET 0x18`, so the caller adds nothing to `ESP` after the call. At the `RET`:
 `EAX` is the slot's answer, `ECX` still holds the record's address and `EDX`
 still holds the clamped y − 1; `EBX`, `ESI` and `EDI` are the entry values.
