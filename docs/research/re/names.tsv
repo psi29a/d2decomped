@@ -1679,6 +1679,7 @@ address	name	evidence
 004fdad0	editbox_set_filter	Kind 1: +0x268 = the value. Callers the TCP/IP, character create and chat screens (src-frontier.md)
 004fdb00	editbox_set_26c	Kind 1: +0x26c = the value. Same family of callers (src-frontier.md)
 004fdc70	editbox_has_selection	EAX kind 1: 0 when +0x54 is -1 or equals +0x58, else 1. Callers FUN_004fd9d0, FUN_004ffe50 (src-frontier.md)
+004fdcc0	editbox_selection_clear	Fastcall (kind-1 control, no stack words): null runs line 0x1a4 and kind != 1 line 0x1a6 through the internal error then exit(-1); a valid box writes -1 over +0x54 and 0 over +0x58, the selection pair editbox_has_selection reads. focus_control_set calls it when another control takes the focus; six other callers (editbox-selection-clear.md)
 004fdd50	editbox_set_48	Kind 1: +0x48 = the value (src-frontier.md)
 004fdd90	editbox_text	Kind 1: its text at +0x5c. Callers the name checks (d2d_character_name_character_name_allows, FUN_00430620) and nine screens (src-frontier.md)
 004fddd0	editbox_pair_link	Fastcall two boxes: each first word must be 1 and neither pointer may be 0, else the internal error with the line 0x48a, 0x48c, 0x48e or 0x490. Then +0x278 = the second box and +0x27c = the first (src-frontier.md)
