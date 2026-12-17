@@ -9,26 +9,28 @@ FUN_004c2540 is the placement tail eight item-action handlers call (items.md
 documents the callers; XrefsTo on 2026-12-17 lists FUN_004c2c80, FUN_004c3070,
 FUN_004c3380, FUN_004c3760, FUN_004c3f60, FUN_004c42a0, FUN_004c44d0 and
 FUN_004c4740). ECX/ESI an item-unit object — the callers fetch it from their own
-constructors — BX and DI carry a byte pair the room finder reads as x and y
-(collision.md:2026), then three stack words (RET 0xc): a location code, a gate
-and a stamp value. With ESI zero the assert trio runs — `assert_caller_address`
+constructors — BX and DI carry 16-bit coordinates the room finder reads as x and y
+(MOVZX ECX,BX and MOVZX EDX,DI; collision.md:2026), then three stack words
+(RET 0xc): a location code, a gate and a stamp value. With ESI zero the assert trio runs — `assert_caller_address`
 (FUN_00408090) with line 0xac pushed, its answer and the word at 0x6cc837 (an
 empty string in the table) to AppError (FUN_00408a60), then exit -1 through
-FUN_00681e09 — and the code falls through anyway; the game's own exits do not
-return, so the oracle hooks the trio and lets execution continue.
+FUN_00681e09 — and the code falls through anyway; the stock exit does not
+return, so the oracle hooks the trio and lets execution continue to the
+dispatcher.
 
     PUSH EBP ; MOV EBP,ESP ; TEST ESI,ESI ; JNZ 0x4c2566   ; the assert block
     XOR EAX,EAX ; CMP [EBP+0xc],EAX ; JZ 0x4c2582          ; the gate word
-    TEST BX,BX ; JNZ 0x4c2577 ; TEST DI,DI ; JZ 0x4c2582   ; both bytes zero skip
+    TEST BX,BX ; JNZ 0x4c2577 ; TEST DI,DI ; JZ 0x4c2582   ; both 16-bit coords zero skip
     MOVZX ECX,BX ; MOVZX EDX,DI ; CALL 0x465420            ; room under (x, y)
     MOV ECX,[EBP+8] ; PUSH 0 ; PUSH ECX                    ; the location code
-    MOVZX EDX,DI ; MOVZX ECX,BX ; PUSH EDX ; PUSH ECX      ; then the byte pair
+    MOVZX EDX,DI ; MOVZX ECX,BX ; PUSH EDX ; PUSH ECX      ; then the 16-bit pair
     MOV EDX,EAX ; MOV ECX,ESI ; CALL 0x4c1910              ; the mode dispatcher
     MOV EDX,[EBP+0x10] ; PUSH EDX ; PUSH ESI ; CALL 0x628280
     POP EBP ; RET 0xc
 
 The room finder FUN_00465420 runs only when the gate word is non-zero and at
-least one byte is non-zero; its answer becomes the dispatcher's EDX, skipped
+least one 16-bit coordinate is non-zero; its answer becomes the dispatcher's EDX,
+skipped
 paths leave EDX zero. The dispatcher (RET 0x10 over its four words) and the tail
 FUN_00628280 (RET 0x8: a type-4 object gate stores the stamp's low byte at the
 sub-object's +0x14 +0x45) are hooked, each answering a fresh random value; the
@@ -37,12 +39,13 @@ alive across their calls — the code re-reads each of them after the dispatcher
 which the hooks honour by not touching registers; the oracle checks they come
 back as it sent them.
 
-Five fixed cases cover a normal placement, a zero gate, both bytes zero with the
-set, a null object and a lone x byte; random padding covers the rest up to 60.
-Six planted defects — a lost both-bytes-zero guard, a dropped room answer, the
-byte pair swapped into the dispatcher, the stamp word replaced by the gate, a
-null object returning early as the game would and an assert line off by one —
-each diverge on a fixed case. Checks game.exe only; d2d has no counterpart yet.
+Six fixed cases cover a normal placement, a zero gate, both 16-bit coordinates
+zero with the gate set, a null object, a lone x coordinate and BX=0x100 (which
+still triggers the lookup and passes 0x100); random padding covers the rest up
+to 60. Planted defects — a lost both-coordinates-zero guard, a dropped room
+answer, the coordinate pair swapped into the dispatcher, the stamp word replaced
+by the gate, a null object returning early as the game would and an assert line
+off by one — each diverge on a fixed case. Checks game.exe only; d2d has no counterpart yet.
 """
 import argparse
 import hashlib
@@ -81,7 +84,7 @@ class CaseFailure(Exception):
 
 
 def fixed_cases():
-    """A normal placement, both skip paths, a null object and a lone x byte."""
+    """A normal placement, both skip paths, a null object and a lone x coordinate."""
     obj = 0x20001234
     return [
         {"esi": obj, "bx": 5, "di": 9, "z": 3, "y": 1, "x": 0x7A},
@@ -89,11 +92,12 @@ def fixed_cases():
         {"esi": obj + 0x40, "bx": 0, "di": 0, "z": 8, "y": 0x80000000, "x": 0xFF},
         {"esi": 0, "bx": 2, "di": 4, "z": 1, "y": 2, "x": 0x3C},
         {"esi": obj + 0x80, "bx": 9, "di": 0, "z": 6, "y": 1, "x": 0x11},
+        {"esi": obj + 0xc0, "bx": 0x100, "di": 0, "z": 2, "y": 1, "x": 0x22},
     ]
 
 
 def random_case(rnd):
-    """Random objects, byte pairs (often zero), gates, codes and stamps."""
+    """Random objects, 16-bit coordinate pairs (often zero), gates, codes and stamps."""
     esi = 0 if rnd.random() < 0.25 else 0x20000000 + rnd.randrange(0x1000, 0x40000) * 4
     bx = rnd.choice([0, 0, rnd.randrange(256)])
     di = rnd.choice([0, 0, rnd.randrange(256)])
@@ -225,10 +229,13 @@ def main():
     """Parse the arguments, verify the exe and run (with --mutation-check, then each defect)."""
     global mutation
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--exe", type=Path, default=Path(os.environ.get("D2_MPQ_DIR", ".")) / "bin" / "game.exe")
+    parser.add_argument("--exe", type=Path, help="game.exe 1.14d")
     parser.add_argument("--count", type=int, default=60)
     parser.add_argument("--mutation-check", action="store_true")
     args = parser.parse_args()
+    if args.exe is None:
+        env = os.environ.get("D2_GAME_EXE")
+        args.exe = Path(env) if env else Path(emu.data_path()) / "bin" / "game.exe"
     count = max(args.count, len(fixed_cases()))
     if hashlib.sha256(args.exe.read_bytes()).hexdigest() != SHA256:
         raise SystemExit("requires stock game.exe 1.14d (1.14.3.71)")
