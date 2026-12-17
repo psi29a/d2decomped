@@ -5,7 +5,7 @@ Run: cd tools/emu; .venv/bin/python -u gold_piles_owner.py --exe ../../../deps/b
 
 # gaps-runs: 0057f390
 
-Read from the disassembly (127 bytes, 0x57f390..0x57f410) and from the
+Read from the disassembly (127 bytes, 0x57f390..0x57f40e) and from the
 helpers it calls. names.tsv row 0062b400 gives `item_unit_type`, row
 00629ed0 `item_data_set_c` (item data +0xc, the owner id; items-common-
 trace.md), and items.md:363 names this function as the writer that gives
