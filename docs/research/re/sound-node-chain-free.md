@@ -9,7 +9,7 @@ with EBX = `LEA [EDI+0x28]`, the head word of a list embedded in the slot) and
 at 0x6deb68 reads `.\Src\D2SoundUtil.cpp`, which also anchors the allocator twin:
 `FUN_00516a70` debug-allocates an 8-byte node from the same string (line 0x120)
 and zeroes its +4 word. So nodes are `{key@0, next@4}` linked through +4, and
-collision.md:4279-4284 documents the `FUN_0040b380`/`FUN_0040b3c0` pair as this
+collision.md:4301-4308 documents the `FUN_0040b380`/`FUN_0040b3c0` pair as this
 debug allocator/free idiom.
 
 ## The disassembly (0x516a10..0x516a66)
