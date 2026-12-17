@@ -1857,6 +1857,8 @@ d2d::d2s::Item roll_item(const Tables& tables, const std::string& code, int ilvl
         if (type == "bowq" || type == "xboq") stack(base.max_stack);
         else if (info && info->kind == 1) { durability(); item.defense = base.minac + seed(base.maxac - base.minac + 1); }   // FUN_00556360: draws when minac == maxac too
         else if (info && info->kind == 2) { if (base.stackable) stack(base.max_stack); durability(); }
+        // A misc stack's bound (0x557d85): spawnstack (Items +0xec, FUN_00629660 -> FUN_00629620) when it's
+        // nonzero and not under minstack (signed), else the larger of minstack and maxstack.
         else if (base.stackable) stack(base.spawn_stack < base.min_stack || base.spawn_stack == 0 ? std::max(base.min_stack, base.max_stack) : base.spawn_stack);
     } else if (found != tables.item_base.end()) {
         if (info && info->kind == 1) item.defense = rng.range(found->second.minac, found->second.maxac);
