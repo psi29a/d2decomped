@@ -951,10 +951,10 @@ int monster_mode(std::string_view token, int unknown) {
 // always clear there: its one caller is unit creation (FUN_00555230 at
 // 005553fe) on a unit FUN_00620290 zeroes, and the one write of it
 // (0054f406, FUN_0054f370: preset 580) comes after that returns.
-void add_object(const GameData& game_data, const d2d::txt::Table& objects, const std::unordered_map<std::string, std::size_t>& obj_row,
-                Level& into, int oid, int spot_x, int spot_y, d2d::rules::Rng& rgn) {
+std::optional<Npc> object_npc(const GameData& game_data, const d2d::txt::Table& objects, const std::unordered_map<std::string, std::size_t>& obj_row,
+                               int level_id, int oid, int spot_x, int spot_y, d2d::rules::Rng& rgn) {
     const auto found = obj_row.find(std::to_string(oid));
-    if (oid == 0 || found == obj_row.end()) return;
+    if (oid == 0 || found == obj_row.end()) return std::nullopt;
     const auto row = found->second;
     Npc npc;
     npc.root   = "objects";
@@ -963,11 +963,11 @@ void add_object(const GameData& game_data, const d2d::txt::Table& objects, const
     npc.mode2 = objects.get(row, "Mode2") == "1";
     if (objects.get(row, "Mode1") == "1") npc.op_frames = std::atoi(std::string(objects.get(row, "FrameCnt1")).c_str());
     if (objects.get(row, "InitFn") == "1") {      // a shrine: which one (FUN_0054f9d0; its row kept at data +8, FUN_00621bb0)
-        npc.shrine = d2d::rules::roll_shrine(game_data.shrines, std::atoi(std::string(objects.get(row, "Parm0")).c_str()), into.id, rgn);
+        npc.shrine = d2d::rules::roll_shrine(game_data.shrines, std::atoi(std::string(objects.get(row, "Parm0")).c_str()), level_id, rgn);
     }
     if (objects.get(row, "InitFn") == "3" || objects.get(row, "InitFn") == "57") {      // a chest: its trap and lock (FUN_0054fcb0; 57: FUN_0054fd90)
         const auto& area_levels = game_data.area_level;
-        const int mlvl1 = std::size_t(into.id) < area_levels.size() ? area_levels[std::size_t(into.id)][3] : 1;
+        const int mlvl1 = std::size_t(level_id) < area_levels.size() ? area_levels[std::size_t(level_id)][3] : 1;
         const auto chest = d2d::rules::roll_chest(mlvl1, objects.get(row, "Lockable") == "1", rgn);
         npc.trap = chest.trap; npc.locked = chest.locked; npc.seed = d2d::rules::Rng{ chest.seed };
         npc.sparkle = objects.get(row, "InitFn") == "57";
@@ -975,7 +975,7 @@ void add_object(const GameData& game_data, const d2d::txt::Table& objects, const
     }
     if (objects.get(row, "InitFn") == "2") {      // a trap alone (FUN_0054fbb0)
         const auto& area_levels = game_data.area_level;
-        npc.trap = d2d::rules::roll_trap(std::size_t(into.id) < area_levels.size() ? area_levels[std::size_t(into.id)][3] : 1, rgn);
+        npc.trap = d2d::rules::roll_trap(std::size_t(level_id) < area_levels.size() ? area_levels[std::size_t(level_id)][3] : 1, rgn);
     }
     if (objects.get(row, "InitFn") == "27") npc.trap = rgn.next() % 1000 <= 0x14c ? 3 : 0;   // a goo pile (FUN_0054fc50): trap 3, 333 in 1000
     // The gold placeholder (InitFn 28, FUN_0054f8c0): ON (its first call,
@@ -1011,9 +1011,9 @@ void add_object(const GameData& game_data, const d2d::txt::Table& objects, const
     // on (InitFn 17 activates it where the player has it: game.exe's list, d2d's town rule).
     const int init_fn = std::atoi(std::string(objects.get(row, "InitFn")).c_str());
     if (!init_mode) {
-        if (init_fn == 8 || (init_fn == 10 && into.id != d2d::rules::level_ids::kRogueEncampment)) init_mode = "ON";
+        if (init_fn == 8 || (init_fn == 10 && level_id != d2d::rules::level_ids::kRogueEncampment)) init_mode = "ON";
         else if (init_fn == 12 || init_fn == 14 || init_fn == 59) init_mode = "OP";
-        else if (init_fn == 17 && d2d::rules::level_ids::is_town(into.id)) init_mode = "ON";
+        else if (init_fn == 17 && d2d::rules::level_ids::is_town(level_id)) init_mode = "ON";
     }
     const bool lit_mode = npc.preoperated || (init_mode && std::string_view(init_mode) == "ON");
     npc.mode   = init_mode && !npc.preoperated ? init_mode : lit_mode ? "ON" : "NU";
@@ -1048,10 +1048,15 @@ void add_object(const GameData& game_data, const d2d::txt::Table& objects, const
     npc.size_y = d2d::rules::unit_size_y(int(d2d::rules::UnitType::kObject), std::atoi(std::string(objects.get(row, "SizeY")).c_str()));   // FUN_006205a0
     for (std::size_t layer = 0; layer < 16; ++layer)
         if (objects.get(row, kLayerCode[layer]) == "1") npc.comp[layer] = "lit";
-    if (npc.code.empty()) return;
+    if (npc.code.empty()) return std::nullopt;
     npc.x = (float(spot_x) + 0.5f) / 5;
     npc.y = (float(spot_y) + 0.5f) / 5;
-    into.npcs.push_back(std::move(npc));
+    return npc;
+}
+
+void add_object(const GameData& game_data, const d2d::txt::Table& objects, const std::unordered_map<std::string, std::size_t>& obj_row,
+                Level& into, int oid, int spot_x, int spot_y, d2d::rules::Rng& rgn) {
+    if (auto npc = object_npc(game_data, objects, obj_row, into.id, oid, spot_x, spot_y, rgn)) into.npcs.push_back(std::move(*npc));
 }
 
 // An Animate preset's tiles (Act 4's lava): FUN_0066d440 lists frames 1..n-1 after the room's other tiles, hidden

@@ -62,4 +62,54 @@ bool rolled_unit(const Unit& unit, const UnitIds& ids) {
     return unit.type == unit_type::kObject && (unit.id == 0xc4 || unit.id == 0x105 || unit.id == 0x245);
 }
 
+// FUN_006663c0, which FUN_00667890 runs on the client's DRLG only (room flag 0x40000, from act +0x8c bit 0:
+// FUN_00642ae0, FUN_0066b3e0) the first time a room of the preset comes up. A grid over the DS1's first floor
+// layer, rows width + 1 apart (FUN_0067cd30); along its first row, each cell of main index 2 / sub-index 0x18
+// gets a sound column (FUN_006661a0) and the river rows (FUN_00666220) from it, and the scan skips the four
+// columns after it. Def 27 takes one of each from the column left of the preset. Units in the order made;
+// FUN_0066bf30 puts each at the front of the preset's list. tools/emu/drlg_river.py runs it on the presets.
+std::vector<Unit> river_rows(int def, const d2d::ds1::Map& map, int preset_x, int preset_y, int width, int height) {
+    namespace object_ids = d2d::rules::object_ids;
+    std::vector<Unit> made;
+    if (map.floors().empty()) return made;
+    const auto& floor = map.floors().front().cells;
+    const auto cell = [&](int x, int y) -> std::uint32_t {             // FUN_0067c570
+        const long index = long(y) * (width + 1) + x;
+        return index >= 0 && std::size_t(index) < floor.size() ? d2d::ds1::Map::word(floor[std::size_t(index)]) : 0u;
+    };
+    const auto main_index = [](std::uint32_t word) { return int(word >> 20 & 0x3f); };
+    const auto sub_index = [](std::uint32_t word) { return int(word >> 8 & 0xff); };
+    // FUN_006661a0: a sound every 8 tiles down the column, over the DS1's height less one (its +0x10).
+    const auto sounds = [&](int column) {
+        for (int y = preset_y * 5; y < (preset_y + map.height() - 1) * 5; y += 40)
+            made.push_back({ unit_type::kObject, object_ids::kRiverSound, 0, column * 5, y, 1 });
+    };
+    // FUN_00666220: on every row, River1, three River2 and River3 a subtile column apart from the tile left of
+    // `column`; after a floor cell of main index 4 with one of these sub-indices, three rows go by.
+    constexpr std::array kRow{ object_ids::kRiver1, object_ids::kRiver2, object_ids::kRiver2, object_ids::kRiver2, object_ids::kRiver3 };
+    constexpr std::array kBanks{ 0, 4, 8, 0x10, 0x1d, 0x27 };
+    const auto rows = [&](int column) {
+        for (int row = 0; row < height; ++row) {
+            const int x = (preset_x + column) * 5 - 5, y = (preset_y + row) * 5;
+            for (std::size_t step = 0; step < kRow.size(); ++step)
+                made.push_back({ unit_type::kObject, kRow[step], 0, x + int(step) * 5, y, 1 });
+            const auto word = cell(std::max(column, 0), row);
+            if (main_index(word) == 4 && std::ranges::contains(kBanks, sub_index(word))) row += 3;
+        }
+    };
+    if (def == 27) {
+        sounds(preset_x);
+        rows(-1);
+        return made;
+    }
+    for (int column = 0; column < width; ++column) {
+        const auto word = cell(column, 0);
+        if (main_index(word) != 2 || sub_index(word) != 0x18) continue;
+        sounds(preset_x + column + 1);
+        rows(column);
+        column += 4;
+    }
+    return made;
+}
+
 }  // namespace d2d::drlg

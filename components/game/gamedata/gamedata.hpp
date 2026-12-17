@@ -523,6 +523,7 @@ struct GameData {
                        };
     std::unordered_map<std::string, MissileInfo> missiles;
     std::array<Npc, 2> trap_fires;                         // objects 162 / 160, ON (a chest's traps 5 and 7)
+    std::array<Npc, 3> river_objects;                   // River1..3 (objects 40..42): the client's river rows (drlg::river_rows)
     Npc afterglow;                                         // object 131 (9b), OP: the "vile dog afterglow" the Dark Wanderer leaves
     Npc town_portal;                                       // object 59 (TP): a town portal's look and light
     Npc red_portal;                                        // object 60 (PP): a permanent (red) portal's (World::portal_object)

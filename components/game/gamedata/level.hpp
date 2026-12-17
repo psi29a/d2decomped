@@ -413,6 +413,9 @@ d2d::rules::Rng client_unit_seed(const Level& level, int room);
 // object order: as the level is built, then as each room's objects are made.
 void seed_client_units(Level& level);
 
+// Objects.txt row `oid` as an object of level `level_id` at subtile (spot_x, spot_y); none for a row without a Token.
+std::optional<Npc> object_npc(const GameData& game_data, const d2d::txt::Table& objects, const std::unordered_map<std::string, std::size_t>& obj_row,
+                              int level_id, int oid, int spot_x, int spot_y, d2d::rules::Rng& rgn);
 void add_object(const GameData& game_data, const d2d::txt::Table& objects, const std::unordered_map<std::string, std::size_t>& obj_row,
                 Level& into, int oid, int spot_x, int spot_y, d2d::rules::Rng& rgn);
 void finish_level(Level& level);

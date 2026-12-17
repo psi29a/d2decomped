@@ -214,6 +214,8 @@ auto ClientSession::enter() -> void {
         subtitles.clear();                        // the last game's voice lines, keyed by its unit ids
         cues.due.clear();                         // ... and its sounds still due, which would bring theirs back
         critters.clear();                         // a new game's map: its own critters
+        river_objects.clear();
+        river_presets.clear();
         critters_level = -1;
         critter_rooms.clear();
         door_hover_sent.clear();                  // a new game's units: +0xd4 starts at 0 (FUN_00466de0's 500 ms)
