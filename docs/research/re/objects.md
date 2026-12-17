@@ -684,6 +684,14 @@ LCG step is `s = s * 0x6ac690c5 + high`, standard drlg step):
 | 8 | 005516c0 | |
 | 9 | 00551580 | |
 
+`tools/emu/population_entered.py` checks the population end to end: every
+level but the towns, seeds 1-2, Normal, each on a fresh boot, game.exe's
+object groups, their drops, monsters and collision against d2d's
+`drlg-dump` (`diff_drlg.compare`), with a code hook on each ported
+population function in its `ENTERED` table; each must be entered outside
+the table load and every run must match. It shows equal end results for
+those seeds, not each body step by step.
+
 Each PopulateFn draws from the **object seed** (game+0x10f0, `objrgn.cpp`,
 FUN_00546c60) — not the room seed — to pick a subtile and place the unit
 via FUN_00555230, which itself steps the game seed once (per monsters.md
