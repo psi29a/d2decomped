@@ -67,6 +67,7 @@ def fixed_cases():
         {"unit": False, "kind": 1, "old": 2, "new": 3},            # null unit
         {"unit": True, "kind": 1, "old": 7, "new": 7},             # equal bytes
         {"unit": True, "kind": 1, "old": 0x1FE, "new": 0x1FE},     # equal with high garbage
+        {"unit": True, "kind": 1, "old": 0x105, "new": 0x205},     # equal low bytes, different high bits
         {"unit": True, "kind": 1, "room_null": True, "old": 2, "new": 3},
         {"unit": True, "kind": 1, "old": 0x105, "new": 0x202},     # truncation: 5 -> 2
     ]
@@ -171,10 +172,13 @@ def main():
     """Parse the arguments, verify the exe and run (with --mutation-check, then each defect)."""
     global mutation
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--exe", type=Path, default=Path(os.environ.get("D2_MPQ_DIR", ".")) / "bin" / "game.exe")
+    parser.add_argument("--exe", type=Path, help="game.exe 1.14d")
     parser.add_argument("--count", type=int, default=60)
     parser.add_argument("--mutation-check", action="store_true")
     args = parser.parse_args()
+    if args.exe is None:
+        env = os.environ.get("D2_GAME_EXE")
+        args.exe = Path(env) if env else Path(emu.data_path()) / "bin" / "game.exe"
     count = max(args.count, len(fixed_cases()))
     if hashlib.sha256(args.exe.read_bytes()).hexdigest() != GAME_SHA256:
         raise SystemExit("requires stock game.exe 1.14d (1.14.3.71)")
