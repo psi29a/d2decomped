@@ -50,4 +50,4 @@ the current record's count and other words, the whole buffer region and the sour
 block left behind. Six planted defects — a flipped capacity comparison, a dropped
 growth on either path, a slot index off by one, a strict size gate and an unchanged
 count — each diverge on a fixed case; caught at the default count and at
-`--count 1`. No counterpart in d2d: the client's packet queue is not ported.
+`--count 1` (run 2026-12-17: `cd tools/emu && .venv/bin/python unit_packet_enqueue.py --exe /path/to/game.exe --mutation-check`). No counterpart in d2d: the client's packet queue is not ported.
