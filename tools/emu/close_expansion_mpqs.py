@@ -84,7 +84,7 @@ class Case:
 
     def arm(self, machine):
         """Write the six archive-handle globals."""
-        for address, handle in zip(GLOBALS, self.handles):
+        for address, handle in zip(GLOBALS, self.handles, strict=True):
             machine.w32(address, handle)
 
 
@@ -166,7 +166,7 @@ def verify(machine, world, case, claim=None):
     diffs = []
     if world.events != want_events:
         diffs.append(f"the calls were {show(world.events)}, the model wants {show(want_events)}")
-    for address, wanted in zip(GLOBALS, want_after):
+    for address, wanted in zip(GLOBALS, want_after, strict=True):
         got = machine.r32(address)
         if got != wanted:
             diffs.append(f"the global {address:#x} left at {got:#x}, "
