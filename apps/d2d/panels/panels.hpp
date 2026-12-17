@@ -492,13 +492,13 @@ inline int quest_button_at(int mouse_x, int mouse_y) {
     if (panel_x >= 0xe6 && panel_x < 0xe6 + 0x1e && panel_y >= 0x187 && panel_y < 0x187 + 0x21) return 2;
     return 0;
 }
-// The tab under the cursor (FUN_004a26f0): the top 0x1c rows, 0x40 a tab
-// (0x50 in the classic game).
-inline int quest_tab_at(int mouse_x, int mouse_y, bool expansion) {
-    const int panel_x = mouse_x - kCharPanelX, panel_y = mouse_y - kCharPanelY;
+// The tab under a point in the panel (FUN_004a26f0): the top 0x1c rows, 0x40 a tab (0x50 in the classic game),
+// each tab both edges in, so a shared edge is the left tab's.
+constexpr int quest_tab_of(int panel_x, int panel_y, bool expansion) {
     if (panel_y < 0 || panel_y >= 0x1c || panel_x < 0 || panel_x >= 0x140) return -1;
-    return panel_x / (expansion ? 0x40 : 0x50);
+    return panel_x == 0 ? 0 : (panel_x - 1) / (expansion ? 0x40 : 0x50);
 }
+inline int quest_tab_at(int mouse_x, int mouse_y, bool expansion) { return quest_tab_of(mouse_x - kCharPanelX, mouse_y - kCharPanelY, expansion); }
 inline int quest_slot_at(int mouse_x, int mouse_y) {
     const int panel_x = mouse_x - kCharPanelX, panel_y = mouse_y - kCharPanelY;
     for (int slot = 0; slot < 6; ++slot) {
