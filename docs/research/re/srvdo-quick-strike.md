@@ -31,7 +31,7 @@ The **d2d** column is as in [game-frontier.md](game-frontier.md).
 
 | Address | Name | Reading | d2d |
 |---|---|---|---|
-| `FUN_005cbfc7` | `srvdo_quick_strike` | The branch of the srvdofunc 92 handler (`FUN_005cbf90`: ECX the game context, EDX the unit, stack the skill id and a level, `ret 8`). The guards answer 0 for a negative id, an id at or above the count at `[[0x744304]+0xba0]` or a null row (base `+0xb98` plus id × `0x23c`). The branch takes the target (`FUN_00553540`, 0 answers 0), runs the pair `FUN_0057d4f0(context, unit, target, 0)` and `FUN_0057c9f0(context, unit, target)`, reads the signed short at the row's `+0x48`, replaces a negative one with `FUN_0063e6b0(context, unit, unit, 1)` when the unit's first word is 1, checks the value against the limit at `+0xb6c`, fires `FUN_0056ecb0(context, value, unit, skill, level, 0, 0, 0, 1)` and answers 1. Run: `cd tools/emu && .venv/bin/python srvdo_quick_strike.py --exe /path/to/game.exe --mutation-check` | not compared |
+| `FUN_005cbfc7` | `srvdo_quick_strike` | The branch of the srvdofunc 92 handler (`FUN_005cbf90`: ECX the game context, EDX the unit, stack the skill id and a level, `ret 8`). The guards answer 0 for a negative id, an id at or above the count at `[[0x744304]+0xba0]` or a null row (base `+0xb98` plus id × `0x23c`). The branch takes the target (`FUN_00553540`, 0 answers 0), runs the pair `FUN_0057d4f0(context, unit, target, 0)` and `FUN_0057c9f0(context, unit, target)`, reads the signed short at the row's `+0x48`, replaces a negative one with `FUN_0063e6b0(context, unit, unit, 1)` when the unit's first word is 1, checks the value against the limit at `+0xb6c`, fires `FUN_0056ecb0(context, value, unit, skill, level, 0, 0, 0, 0, 1)` and answers 1. Run: `cd tools/emu && .venv/bin/python srvdo_quick_strike.py --exe /path/to/game.exe --mutation-check` | not compared |
 
 ## The reading
 
@@ -138,11 +138,11 @@ the offset the `FUN_005c9640` row reads as srvmissilea (skills.md:1207 gives
 srvmissile as `+0x46`); the limit at `+0xb6c` is the same gate
 `strike_approach_gate` checks (names.tsv).
 
-The branch's prologue saves EBX, ESI (already the unit) and ECX (the context)
-and the epilogues restore them in the shuffled order EBX ← the context, EDI ←
-the unit, ESI ← the saved EBX; the guard path at `0x5cbfbd` instead restores
-the entry EDI and ESI the parent pushed. The oracle checks the picture per
-path.
+The branch's prologue saves EBX, ESI (already the unit) and ECX (the context);
+the target callee `FUN_00553540` cleans its two stack words with `ret 8`, so
+the epilogues restore the entry EBX, EDI and ESI (saved by the parent and the
+branch); the guard path at `0x5cbfbd` also restores the entry EDI and ESI.
+The oracle checks the picture per path.
 
 ## Verification
 
@@ -158,7 +158,7 @@ row base, a null target, a negative short with a type-2 unit and with a null
 unit, the type-1 fallback answering and answering below zero, a value at the
 limit and one below it, a null unit argument with a non-negative short, the
 last row and a zero short; random cases add other ids, table fields, row
-shorts and fallback answers. Twenty-seven planted bugs are checked:
+shorts and fallback answers. Planted bugs are checked:
 `unit_call_dropped`, `unit_returns_zero`, `unit_args_swapped`,
 `apply_dropped`, `apply_args_wrong`, `apply_ctx_wrong`, `unlink_dropped`,
 `unlink_args_wrong`, `row_offset_wrong`, `row_unsigned`, `row_base_ignored`,
