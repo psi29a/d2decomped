@@ -122,6 +122,20 @@ game.exe host, `apps/d2d/netgame.cpp` only mirrors the wire results (S→C
 0x8b/0x8d/0x75/0x7f) into `NetGame::Unit::party` / `party_life` / `area` /
 `relation` (`apps/d2d/netgame.hpp`).
 
+### The member count itself: `FUN_00540460` (batch 32)
+
+The name is `count_party_control_sub_size` (names.tsv); XrefsTo measured the
+one call site `00540868`, in `FUN_005407a0` (PARTY_RemoveUnitFromParty,
+2026-12-17). The game pointer arrives in ECX and the sub id in DX, with a
+plain `ret` and no prologue. The body inlines the id lookup above against
+`[ecx + 0x1d2c]`, the same word compare against DX, and on a hit counts the
+member chain at `[sub + 4]` — each member's next link sits at +4, one count
+per non-null step — handing the count in EAX. A miss hands -1; a null list
+halts on line 0xd2 through the reporter, the empty string 0x6cc837, then
+exit -1. ECX comes back 0 on the hit and the miss paths alike, EDX keeps the
+incoming id, and the high half of the id dword stays unread.
+**Verified**: `tools/emu/count_party_control_sub_size.py --mutation-check`.
+
 ## The unit relation list (server) — `.\UNIT\PlayerList.cpp`
 
 The roster above (`DAT_007bb5c0`) is the *client's* mirror; the host keeps
