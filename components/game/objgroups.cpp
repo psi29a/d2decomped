@@ -387,14 +387,32 @@ struct ObjectRooms {
             --left;
         }
     }
-    // FUN_00551200: a spot for one of 4 layouts (0x731eb4), each of them empty in 1.14d.
+    // FUN_00551200: CorpseOnStick (57 or 58, the object seed's low bit) at each point of one of 4 layouts, each
+    // clear of its own size, round a spot with 5 clear, then FUN_00551150 at it. The layouts' points are at
+    // 0x731d9c, 0x731dd0, 0x731dfc and 0x731e28 (dx, dy pairs); 0x731eb4 pairs each with its count, which the file
+    // leaves 0 and LAB_006caf30 copies in at startup from the word after each list.
     void layout(int id, int prob) {
+        struct Layout { int count; std::array<std::pair<int, int>, 7> points; };
+        static constexpr Layout kLayouts[] = {
+            { 6, { { { -4, 0 }, { 0, 0 }, { 4, 0 }, { 8, 0 }, { 0, 4 }, { 0, -4 } } } },
+            { 5, { { { -8, 0 }, { -4, 0 }, { 0, 0 }, { 4, 0 }, { 8, 0 } } } },
+            { 5, { { { 0, -8 }, { 0, -4 }, { 0, 0 }, { 0, 4 }, { 0, 8 } } } },
+            { 7, { { { -7, -5 }, { -5, -3 }, { -3, -1 }, { 0, 0 }, { 3, -1 }, { 5, -3 }, { 7, -5 } } } },
+        };
+        constexpr int kCorpseOnStick = 57;
         if (!gate(prob)) return;
-        rgn(4);
+        const auto& chosen = kLayouts[std::size_t(rgn(4))];
         const int size_x = obj(id, "SizeX"), size_y = obj(id, "SizeY");
         for (int tries = 8; tries > 0; --tries) {
             const int x = room.x + rgn(room.w - size_x - 1), y = room.y + rgn(room.h - size_y - 1);
-            if (fits_wide(x, y, 5, 5)) return;                                                     // its list (0x731eb4) is empty: nothing to place
+            if (!fits_wide(x, y, 5, 5)) continue;
+            for (int k = 0; k < chosen.count; ++k) {
+                const int at_x = x + chosen.points[std::size_t(k)].first, at_y = y + chosen.points[std::size_t(k)].second;
+                if (!fits_wide(at_x, at_y, size_x, size_y)) continue;
+                make(kCorpseOnStick + int(rgn.next() & 1), at_x, at_y, true);
+                companion(std::pair{ at_x, at_y });
+            }
+            return;
         }
     }
     // FUN_00551580: the room seed's gate, then the first at_random that lands.
