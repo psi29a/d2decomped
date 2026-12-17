@@ -3645,7 +3645,7 @@ Re-check: disassemble `00464d20`..`00464d89` and `00464d90`..`00464e0f`.
 
 **ECX** unit, **EDX** overlay id, stack duration, `RET 4`. A null unit does nothing. Calls `FUN_00470390` with (type, duration, ...) = (1, duration) when the duration is positive, else (2, 0); ECX/EDX are not reloaded, so the unit and overlay id pass through. Then overlay id 0x97 calls `FUN_004b9a00(unit, sound 0x18c)` and id 0x98 calls it with 0x18d (the decompiler's overlay names steallife / stealmana are leads; the ids and sound numbers are from the disassembly at `0x464e7c`..`0x464eab`). Caller `FUN_004aff60`; opcode 0x11 handler is listed in `net-packets.md`.
 
-d2d: no match in `components/` or `apps/`. Not traced: `FUN_004b9a00`'s argument meanings and the overlay table rows 0x97 and 0x98.
+d2d: no match in `components/` or `apps/`. `FUN_004b9a00` queues a Sounds.txt row (sound ECX, unit EDX, delay on; unit-sounds.md:21), so 0x18c / 0x18d are Sounds.txt rows; the overlay table rows 0x97 and 0x98 stay untraced. **Verified**: `tools/emu/unit_overlay_play.py --mutation-check` (2026-12-17, 13 planted defects caught); XrefsTo measured five call sites, the five in `FUN_004aff60`.
 
 Re-check: disassemble `00464e50`..`00464eb3`.
 
