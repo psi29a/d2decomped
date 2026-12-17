@@ -4,9 +4,12 @@
 #include "missile_hits.hpp"
 
 #include "points.hpp"
+#include "rules.hpp"
 
 #include <algorithm>
+#include <cstdint>
 #include <optional>
+#include <utility>
 
 namespace d2d::rules {
 
@@ -44,6 +47,85 @@ std::optional<int> inferno_mana(bool player, int mana, int hit_par1) {
 int inferno_return(bool player, int mana, int hit_par1) {
     if (!player) return 2;
     return hit_par1 <= 0 || mana <= 0 ? 1 : 2;
+}
+
+namespace {
+
+// FUN_005ab700's tables: x at 0x6e2618, y at 0x6e25f8 (params [7] / [8], flag 2: from the start).
+constexpr int kEightX[] = { 0, 2, 2, 2, 0, -2, -2, -2 };
+constexpr int kEightY[] = { 2, 2, 0, -2, -2, -2, 0, 2 };
+
+// FUN_0056d4e0's tables: the pairs' magnitudes (0x6e14f4 / 0x6e14c8) and signs (0x6e1510 /
+// 0x6e14e4), and each arm's last missile (0x6e14a8 / 0x6e1488).
+constexpr int kStarFar[] = { 18, 20, 17, 20, 15, 19, 18 };
+constexpr int kStarNear[] = { 8, 2, 11, 4, 13, 6, 9 };
+constexpr int kStarSignX[] = { -1, 1, 1, -1 };
+constexpr int kStarSignY[] = { -1, -1, 1, 1 };
+constexpr int kStarLastX[] = { 20, -20, 0, 0, 14, -14, -14 };
+constexpr int kStarLastY[] = { 0, 0, 20, -20, 14, 14, -14 };
+
+}  // namespace
+
+// FUN_005ab700 (from FUN_005ab820, stride sHitPar1 at least 1): FUN_0059fa30 for entry 0 and
+// every stride'th on while the byte offset is under 0x20 (tools/emu/missmode.py 5ab700).
+SubtileOffsets eight_ways(int stride) {
+    SubtileOffsets ways;
+    const int step = std::max(stride, 1);
+    for (int way = 0; way < 8; way += step) ways.emplace_back(kEightX[way], kEightY[way]);
+    return ways;
+}
+
+// FUN_005ac0a0 / FUN_005ac250: (level - 1) x sHitPar2 (+0x50) + sHitPar1 (+0x4c) under 1 takes
+// the skill's calc4 (+0x144, FUN_00646ca0), at least 1; a skill out of the table returns 1, no
+// missile (tools/emu/missmode.py 5ac0a0 / 5ac250).
+std::optional<int> burst_count(int level, int hit_par1, int hit_par2, std::optional<int> calc4) {
+    const int count = (level - 1) * hit_par2 + hit_par1;
+    if (count >= 1) return count;
+    if (!calc4) return std::nullopt;
+    return std::max(*calc4, 1);
+}
+
+// FUN_0056d4e0: (count - 1) / 5 over 7 halts on the internal error (line 0xf0d, 0x56d50c); then
+// (14, -14) first, and a budget of count - 1. Seven arms run while it isn't exactly 0: pairs while
+// it's over 0 (four at most, each the two factors and then them swapped, costing 2), then the
+// arm's last one whatever the budget (costing 1). tools/emu/missile_star_burst.py
+// (tests/star_burst_cases.inc).
+SubtileOffsets star_offsets(int count) {
+    SubtileOffsets made;
+    if ((count - 1) / 5 > 7) return made;
+    made.emplace_back(14, -14);
+    int budget = count - 1;
+    for (int arm = 0; arm < 7 && budget != 0; ++arm) {
+        for (int quarter = 0; quarter < 4 && budget > 0; ++quarter, budget -= 2) {
+            made.emplace_back(kStarSignX[quarter] * kStarFar[arm], kStarSignY[quarter] * kStarNear[arm]);
+            made.emplace_back(kStarSignX[quarter] * kStarNear[arm], kStarSignY[quarter] * kStarFar[arm]);
+        }
+        made.emplace_back(kStarLastX[arm], kStarLastY[arm]);
+        --budget;
+    }
+    return made;
+}
+
+// FUN_005d5bf0 (ECX game, EDX the unit; stack owner, row, count, radius, skill, level): the target
+// is the unit's target unit's spot, else its path's target point (FUN_0056d2c0); the unit's seed
+// (+0x20) set to {target x, 666} (FUN_00650e40, 0x5d5c21). A count of 1 or less or a radius under 2
+// (0x5d5c4b / 0x5d5c67) sends one at the target (0x5d5d44); else each of `count` takes x then y as
+// rand(2 x radius) + target - radius (0x5d5c89 / 0x5d5ca0) and is sent when its squared distance
+// from the unit is 4 or more (FUN_006492a0, 0x5d5d1c).
+SubtileOffsets scatter_targets(Rng& seed, std::pair<int, int> start, std::pair<int, int> target, int count, int radius) {
+    seed = Rng{ std::uint32_t(target.first) };
+    SubtileOffsets sent;
+    if (count <= 1 || radius < 2) {
+        sent.push_back(target);
+        return sent;
+    }
+    for (int draw = 0; draw < count; ++draw) {
+        const int spot_x = seed(2 * radius) + target.first - radius;
+        const int spot_y = seed(2 * radius) + target.second - radius;
+        const int apart_x = spot_x - start.first, apart_y = spot_y - start.second;
+        if (apart_x * apart_x + apart_y * apart_y >= 4) sent.emplace_back(spot_x, spot_y);
+    }
+    return sent;
 }
 
 }  // namespace d2d::rules
