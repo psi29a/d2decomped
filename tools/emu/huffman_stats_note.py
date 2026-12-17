@@ -31,9 +31,8 @@ import os
 import random
 from pathlib import Path
 
-from unicorn.x86_const import (UC_X86_REG_EBX, UC_X86_REG_EBP, UC_X86_REG_ECX,
-                               UC_X86_REG_EDX, UC_X86_REG_EIP, UC_X86_REG_ESI,
-                               UC_X86_REG_ESP, UC_X86_REG_EDI)
+from unicorn.x86_const import (UC_X86_REG_EBX, UC_X86_REG_EBP, UC_X86_REG_EIP,
+                               UC_X86_REG_ESI, UC_X86_REG_ESP, UC_X86_REG_EDI)
 
 import emu
 
@@ -122,7 +121,7 @@ def qwords(machine, addr, size):
 
 
 def deltas(before, after):
-    return [(a - b) & 0xFFFFFFFFFFFFFFFF for a, b in zip(after, before)]
+    return [(a - b) & 0xFFFFFFFFFFFFFFFF for a, b in zip(after, before, strict=True)]
 
 
 def verify(machine, case, table, claim=None):
