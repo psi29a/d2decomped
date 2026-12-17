@@ -227,7 +227,7 @@ def simulate(world, case, claim):
             if claim != "slot_zeroing_dropped":
                 slots_after = [0] * 8
 
-        order = list(zip(nodes, datas))
+        order = list(zip(nodes, datas, strict=True))
         if claim == "chain_order_reversed":
             order.reverse()
         last = 0
