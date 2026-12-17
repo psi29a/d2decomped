@@ -2091,7 +2091,7 @@ d2d::d2s::Item roll_item(const Tables& tables, const std::string& code, int ilvl
         // 2), a quest item's too.
         if (!classic && quality == 7 && special_row >= 0 && found_uniques && base) {
             if (found_uniques->size() <= std::size_t(special_row)) found_uniques->resize(std::size_t(special_row) + 1);
-            if (!base->quest && (*found_uniques)[std::size_t(special_row)]) special_row = -1;
+            if (!base->quest && unique_found(*found_uniques, special_row)) special_row = -1;
             else if (!list[std::size_t(special_row)].nolimit) (*found_uniques)[std::size_t(special_row)] = true;
         }
         if (special_row >= 0) {
