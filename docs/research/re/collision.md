@@ -2376,6 +2376,10 @@ behaviour is the part of this system with a d2d equivalent
 (`components/game/ai.hpp:589`); no disagreement found with how
 `FUN_004d2d70` uses this lighter dispatch.
 
+Named `unit_event_dispatch` (names.tsv); XrefsTo measured 1 call site, at
+`004d2eff` in `FUN_004d2d70` (2026-12-17). **Verified**:
+`tools/emu/unit_event_dispatch.py --mutation-check`.
+
 Re-check: `python3 tools/ghidra/fn.py 004dc210 005c0c30 004d2d70`;
 disassemble `004dc210`..`004dc262` to confirm the ECX=match/EDX=unit
 fastcall and that the indirect call passes the callback its own ECX/EDX.
