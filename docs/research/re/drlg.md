@@ -2337,6 +2337,19 @@ preset branches FUN_00667970 takes only for levels not listed, difficulty above
 Normal) are not compared, and the run used the `drlg-dump` of an existing
 build (2026-10-29) rather than one from this tree.
 
+## The ported generator's smaller functions, every level
+
+`tools/emu/drlg_entered.py` runs the same check wider: every level 1-136,
+seeds 1-3, d2d's `drlg-dump` against game.exe for the level and tile dump,
+the rooms' units brought up in shuffled order, and the rooms' seeds
+(`diff_drlg.compare`), with a code hook on the entry of each ported DRLG
+function in its `ENTERED` table. Every one must be entered by a level's
+generation (the table load's entries aren't counted), and every run must
+match; `--mutation-check` corrupts d2d's side three ways on level 2.
+The table holds the functions cited from `components/drlg/` that the run
+enters; FUN_00665860, FUN_006658e0 and FUN_0066ceb0, ported but never entered, stay out. The same limit as above:
+equal end results for those seeds, not each body step by step, at Normal.
+
 ## Record, teardown and list helpers, round two, run in the emulator
 
 `tools/emu/drlg_more.py` (same harness; `--mutation-check` 6 ways). FUN_0067cd90
