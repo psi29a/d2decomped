@@ -4212,7 +4212,11 @@ line (an item-flag test, `items.md` / `act1-end.md` use it with 0x10 and
   `FUN_006277f0(owner, item)` unconditionally, and finishes with
   `FUN_0046f280(owner, stack argument)` (clear layer flags: 20 / 16 / 8
   slots by unit type, nothing when the second argument is 16 or more).
-  Callers: `004c1350`, `004c2270`.
+  Callers: `004c1350` (`equipment_check`) and `004c2270` (XrefsTo measured
+  2 call sites, 2026-12-17). Named `detach_item_from_owner` (names.tsv):
+  the null owner and null item guards return with EAX at the caller's value
+  while the null head guard returns the 0 it loaded into EAX first.
+  **Verified**: `tools/emu/detach_item_from_owner.py --mutation-check`.
 - **`FUN_004c18b0`** (0x56 bytes, `004c18b0`..`004c1906`, plain `RET`):
   **EAX** an item unit. A local volume dword starts at 0xc and its address
   goes to **EDI** for `FUN_004c16d0` (called with the unit in **ESI**, body
