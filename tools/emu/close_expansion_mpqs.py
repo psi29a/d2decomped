@@ -5,7 +5,7 @@ Run: cd tools/emu; .venv/bin/python -u close_expansion_mpqs.py --exe ../../../de
 
 # gaps-runs: 004fad70
 
-Read from the disassembly (131 bytes, 0x4fad70..0x4fadf3, a plain RET) and
+Read from the disassembly (131 bytes, 0x4fad70..0x4fadf2, a plain RET) and
 from mpq-archives.md, whose table names it CloseExpansionMpqs. The body keeps
 the incoming ESI, zeroes it, then walks six archive-handle globals in the
 order 0x7d5628, 0x7d5610, 0x7d5614, 0x7d5604, 0x7d5618, 0x7d562c: a nonzero
