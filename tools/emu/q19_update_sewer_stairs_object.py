@@ -14,7 +14,7 @@ lever's timer event (the one XrefsTo site, 0x544c89, in
 The record's byte 0 is the gate: anything but 1 returns at once. Then
 `FUN_00552f60` (the object lookup: ECX the game, EDX the type 2, the stack
 word the record's +4 id) re-finds the stairs object. A 0 answer stores the
-mode 2 at record +8 and returns. A found object gets `FUN_00624690`
+mode 2 at record +8 and returns 0. A found object gets `FUN_00624690`
 (SetMode, stdcall: the object and the stored mode); when the stored mode is
 already 2 nothing more happens and the answer is 2. Otherwise record +8
 takes 2, `FUN_00640e90` (objects_row, stdcall: the index at object +4) gives
@@ -22,7 +22,7 @@ the row, and `FUN_005417d0` (the event queue, stdcall: ECX the game, EDX the
 object and four stack words: the type 1, the frame, and two zeros) schedules
 the stairs' operate event at (row +0xdc shrunk by 8) + game +0xa8. The value
 left in EAX is the queue's answer on that path, 2 on the already-mode-2
-path and the incoming EAX elsewhere.
+path, 0 on a lookup miss, and the incoming EAX when the gate is closed.
 
 The rig hooks the four callees and reads the record back after the run, so
 the lookup quintuple, the SetMode pair, the row index, the queued frame and
