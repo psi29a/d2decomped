@@ -1838,7 +1838,7 @@ d2d::d2s::Item roll_item(const Tables& tables, const std::string& code, int ilvl
     d2d::d2s::Item item;
     item.code = code;
     item.fresh = true;                                     // its stats are the make's till a save and load (weapon_base_damage)
-    item.version = classic ? 0 : 101;                      // item data +0x30 (FUN_0055a550: game +0x78)
+    item.version = classic ? 0 : 101;                      // item data +0x30 (FUN_0055a550: game +0x78; read back by FUN_0062a670)
     item.identified = true;
     item.ilvl = std::max(ilvl, 1);                         // FUN_00628220: at least 1, no cap (Uber Diablo's are 110)
     const auto* info = info_of(tables, item);
@@ -1883,6 +1883,10 @@ d2d::d2s::Item roll_item(const Tables& tables, const std::string& code, int ilvl
     // tiers by ilvl, at level 1-3 (low: 1). A drop's percent add is 0; a record with
     // kStaffPercent (Charsi's imbue) adds its item level to the count roll (a zero count
     // becomes one: 0x5c0ffa) and half of it to each level roll (0x5c11bd..0x5c11d6).
+    // FUN_005c1260 picks the class: the item's own type's StaffMods (ItemTypes
+    // +0x1f, FUN_0062bbd0; 7 with no type row), nothing at 7 or more; then item
+    // data +0x30 (FUN_0062a670) 0 takes the classic FUN_005c0d70, which is
+    // `classic` here, as the version above is set from it.
     auto staff_mods = [&] {
         if (!item_type || item_type->staff_mods >= 7) return;
         auto percent = [&] { return int(rng.next() % 100); };
