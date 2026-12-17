@@ -64,7 +64,7 @@ def read_cases(path):
         f = line.split()
         try:
             c = {'id': int(f[0]), 'name': f[1], 'difficulty': int(f[2]), 'variant': int(f[3])}
-            ok = len(f) == 4 and 0 <= c['difficulty'] <= 2 and c['variant'] >= 0
+            ok = len(f) == 4 and 0 <= c['difficulty'] <= 2 and 0 <= c['variant'] <= 255
         except (ValueError, IndexError):
             ok = False
         if not ok:

@@ -10,6 +10,7 @@
 
 #include <ai.hpp>
 #include <ai/units.hpp>
+#include <case_input.hpp>
 #include <gamedata.hpp>
 #include <gamedata_load.hpp>
 #include <rules.hpp>
@@ -106,7 +107,10 @@ int main(int argc, char** argv) try {
         return D2D_TEST_SKIPPED;
     }
     // Runs without any data: the no-data exit is the skip code, never 0.
-    if (!oracle) assert(exit_without_data(fs::path("no/such/data/dir"), false) == D2D_TEST_SKIPPED);
+    if (!oracle) {
+        const int no_data_code = exit_without_data(fs::path("no/such/data/dir"), false);
+        assert(no_data_code == D2D_TEST_SKIPPED);
+    }
     const char* mpq_dir = std::getenv("D2_MPQ_DIR");
     const char* home = std::getenv("HOME");
     const fs::path data_dir = mpq_dir ? fs::path(mpq_dir) : fs::path(home ? home : "") / "Workspace/private/diablo2";
@@ -122,23 +126,29 @@ int main(int argc, char** argv) try {
         while (std::getline(cases, line)) {
             if (line.empty() || line[0] == '#') continue;
             std::istringstream words(line);
-            long id = 0, difficulty = 0, variant = 0;
+            long id = 0;
+            int difficulty = 0, variant = 0;
             std::string name;
-            if (!(words >> id >> name >> difficulty >> variant) || difficulty < 0 || difficulty > 2) {
+            // The variant is one byte of the monster's data (monster_block.py writes it with bytes([variant])), the difficulty 0..2.
+            if (!(words >> id >> name) || !d2d::test::read_in(words, difficulty, 0, 2) || !d2d::test::read_in(words, variant, 0, 255)) {
                 std::fprintf(stderr, "FAIL: bad case line: %s\n", line.c_str());
                 return 1;
             }
-            std::printf("%ld %d\n", id, block_of(*data, name, int(difficulty), int(variant)));
+            std::printf("%ld %d\n", id, block_of(*data, name, difficulty, variant));
         }
         return 0;
     }
-    for (const auto& pin : kPins) assert(block_of(*data, pin.name, pin.difficulty, pin.variant) == pin.chance);
+    for (const auto& pin : kPins) {
+        const int got = block_of(*data, pin.name, pin.difficulty, pin.variant);
+        assert(got == pin.chance);
+    }
     // The cap of 75 (0x62280e), game.exe with Mephisto's stat 20 set to each value (monster_block.py cap; V run).
     const auto mephisto = data->monsters.by_id.find("mephisto");
     assert(mephisto != data->monsters.by_id.end());
     for (const auto& [value, chance] : std::array<std::pair<int, int>, 7>{ { { 0, 0 }, { 1, 1 }, { 74, 74 }, { 75, 75 }, { 76, 75 }, { 90, 75 }, { 200, 75 } } }) {
         data->monsters.types[mephisto->second].diff[0].to_block = value;
-        assert(block_of(*data, "mephisto", 0, 0) == chance);
+        const int got = block_of(*data, "mephisto", 0, 0);
+        assert(got == chance);
     }
     std::printf("ok\n");
     return 0;
