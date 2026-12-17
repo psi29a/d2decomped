@@ -4,8 +4,9 @@ One function traced here, `build/gaps/functions.tsv` row `00571840`, the
 builder of the 0x9a "skill at x, y" item on the per-unit queue SUnitMsg.cpp
 keeps. Read from the disassembly (0x571840..0x5718bc, `RET 0x10`) and its
 two callees; run by `tools/emu/unit_msg_skill_at_xy.py` (`--mutation-check`),
-which hooks both callees, records the words they are handed and reads the
-record and the two queue links back after the run. Re-check with
+which hooks both callees, records the words they are handed, snapshots the
+record and the two queue links inside the link hook and reads them back after
+the run. Re-check with
 `"$GHIDRA_INSTALL_DIR/support/analyzeHeadless" ... -postScript Disasm 0x571840 0x5718c0`.
 
 | Address | Name | Reading | d2d |
@@ -36,7 +37,7 @@ and the cases pass a unit.
 
 ## What the oracle pins
 
-Twenty-seven planted model defects, each caught: the allocation owner forced
+Planted model defects, each caught: the allocation owner forced
 to 0, the size 0x18, the line 0x29c, the flag 1; the opcode byte 0x99, the
 next dword left at 1, the skill id plus one or masked to its low byte, the
 level plus one or masked to 0x7f, x and y swapped, x or y masked to their low
@@ -47,4 +48,4 @@ on the empty queue; the notify call dropped, given the record in place of the
 unit, or its answer plus one; EBX, ESI, EDI or EBP taken as clobbered. Fixed
 cases cover the empty queue, a queue with a head and a null tail, a queue
 with both ends, oversized words, a null pool, zeroed fields and a both-ends
-queue with a large skill id and word-boundary x, y; 33 more are random.
+queue with a large skill id and word-boundary x, y; the rest are random padding.
