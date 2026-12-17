@@ -33,16 +33,24 @@ auto Day::set(int new_phase, int new_time, bool dark) -> void {
     if (eclipse) dim();
 }
 
+auto FrameRate::tick(std::uint32_t now_ms) -> void {
+    if (now_ms - since_ms <= 3000) return;
+    fps = frames / 3;
+    debug_rate = debug_frames / 3;
+    since_ms = now_ms;
+    frames = debug_frames = 0;
+}
+
 // A frame drawn at `now_ms`: the quality to light it with.
 auto LightQuality::frame(int option, std::uint32_t now_ms) -> int {
-    if (!counting) { counting = true; since_ms = now_ms; }
-    if (now_ms - since_ms > 3000) { fps = frames / 3; since_ms = now_ms; frames = 0; }
-    ++frames;
+    if (!counting) { counting = true; rate.since_ms = now_ms; }
+    rate.tick(now_ms);
+    ++rate.frames;
     int wanted = option > 0 ? 2 : 0;
     if (option > 0) {                    // fps: FUN_0044dae0's DAT_007a04a8 (0x47579d)
-        if (fps <= 9) wanted = 0;
-        else if (fps <= 12) wanted = 1;
-        else if (fps <= 15) { if (level >= 1) return level; wanted = 1; }
+        if (rate.fps <= 9) wanted = 0;
+        else if (rate.fps <= 12) wanted = 1;
+        else if (rate.fps <= 15) { if (level >= 1) return level; wanted = 1; }
     }
     if (wanted != level) {
         if (changed && now_ms - changed_ms <= 2000) return level;
