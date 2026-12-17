@@ -699,6 +699,13 @@ The compression is canonical Huffman over bytes. Only the 256 code lengths are s
 - **Decompress** (`FUN_0040b260(dst=ECX, cap=EDX, src, n)`) works through a 32-bit window. It stops when the next code
   would need more bits than were loaded. The padding can never decode as a symbol, because the
   all-zero prefixes belong to the longest (11-bit) codes.
+- **Stats** (`FUN_0040b130(buf=ECX, n=EDX)`, statistics only, called from `FUN_0052b330`):
+  bumps the per-symbol 64-bit histogram at 0x75b7a0 (stride 8) and sums the code lengths into a
+  bit total; the encoded size is `(bits + 7) >> 3 + 1`, plus one more byte when that reaches
+  0xf0 (where the header word count becomes 2), and the three 64-bit totals at 0x75bfa0,
+  0x75bfa8 and 0x75bfb0 take the raw length, the encoded size and the header count — a zero
+  length still adds the encoded byte and the header word. Verified by
+  tools/emu/huffman_stats_note.py.
 - **Custom table**: the server may send `AF 81 <128 bytes>` at any time (client `FUN_0052a8d0`).
   Unmodified game.exe hosts never send it; no sender was found in the server code.
 
