@@ -58,7 +58,7 @@ config +0x19) is the only write to the word in the code.
   0x6b0192, whose result carries an address list at +0xc: when the list and its first entry are both
   present, the entry's word goes to 0x6b013e and the text it returns is copied, NUL included, into the
   static buffer at 0x75d040, which is the answer. A result with no address falls back (0x40e11f): the
-  error thunk 0x6b0168 must report 0x276d (10093), `FUN_0040d890` — the `WSAStartup(0x101)` wrapper,
+  error thunk 0x6b0168 must report 0x276d (10093), `FUN_0040d890` — the `WSAStartup(0x101)` wrapper (winsock-startup.md),
   `NEG EAX; SBB EAX,EAX; ADD EAX,1` — must return non-zero, and the resolver runs a second time; that
   second result sets a flag which makes the teardown thunk 0x6b0138 follow the copy, and the thunk is
   also taken when the second result has no address. The other ways out return 0. The two thunks 0x6b013e and 0x6b0138 are

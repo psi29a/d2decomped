@@ -31,7 +31,7 @@ and its own LAN games use `components/net`.
 In address order.
 
 - **`FUN_0040d880`** (ECX = a socket): `closesocket`.
-- **`FUN_0040d890`**: `WSAStartup(1.1)`, the result dropped.
+- **`FUN_0040d890`**: `WSAStartup(1.1)`, the result dropped (winsock-startup.md)
 - **`FUN_0040d8e0`** (`fastcall`: ECX = the address text, EDX = the port;
   stack: a thread procedure, its argument, the name, flags; `ret 0x10`)
   connects.
