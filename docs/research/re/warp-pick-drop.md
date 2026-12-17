@@ -84,8 +84,7 @@ The **d2d** column is as in [game-frontier.md](game-frontier.md).
 ```
 
 The unit is dereferenced only for the type word at `[ESI]`; the two hit
-tests read it through the helpers. `RET 0x10` leaves ESP at the entry ESP
-plus the four bytes of the return address.
+tests read it through the helpers. `RET 0x10` advances ESP by `0x14` from function entry: four bytes for the return address plus sixteen bytes of argument cleanup.
 
 ## The helpers
 
@@ -123,17 +122,15 @@ global, not the flag.
 
 `XrefsTo 0x467000` on 2026-12-17 lists one call site, `00467c30 ->
 00467000 [UNCONDITIONAL_CALL]` in `FUN_00467ac0`, the cursor pick walk
-cursor-units.md:294 describes. The setup at `0x467c19..0x467c30`: EBX — the
-player, from `client_playerno` (`FUN_00463dd0`, called at `0x467b2c`) — is
-pushed first, then `[ebp-0x28]` (the player's screen y, `FUN_0045ae20` at
-`0x467b72`), `[ebp-0x14]` and `[ebp-0x10]` (the cursor's x and y, written by
-`FUN_00467130` at `0x467ae2`), with EDX loaded from `[ebp-0x2c]` (the
-player's screen x, `FUN_0045adf0` at `0x467b68`) and `MOV EDI,0x7a6aa0` at
-`0x467c29`. The same caller sets `DAT_007a6aa0` to 1 at `0x467b56` when the
-player's room (`FUN_00620bb0`) differs from `DAT_007a6aa4` — the room change
-that re-arms the flag — and gates its entry on `DAT_007a6a98` being 0
-(zeroed by `clear_7a6a98`, `FUN_00466ff0`). A 1 answer at `0x467c35` jumps
-to `0x467d4d`, skipping the candidate; the walk itself is cursor-units.md's.
+cursor-units.md:294 describes. The setup at `0x467c19..0x467c30`: it pushes `[ebp-0x10]` (the cursor's y,
+written by `FUN_00467130` at `0x467ae2`) first, then `[ebp-0x14]` (the cursor's
+x), then `[ebp-0x28]` (the player's screen y, `FUN_0045ae20` at `0x467b72`),
+and finally EBX — the player, from `client_playerno` (`FUN_00463dd0`, called
+at `0x467b2c`) — last, so at the callee `[EBP+8]` is the player's unit,
+`[EBP+0xc]` the player's screen y, `[EBP+0x10]` the cursor's x and
+`[EBP+0x14]` the cursor's y. `0x467c23` loads EDX from `[ebp-0x2c]` (the
+player's screen x, `FUN_0045adf0` at `0x467b68`), and `0x467c29` sets
+`MOV EDI,0x7a6aa0`.
 
 ## Reproducing
 
