@@ -2573,6 +2573,7 @@ address	name	evidence
 0057f070	player_event_ret1	return 1. In the player event table (0x6e1810 → FUN_005811d0) and FUN_006c9900 (player-frontier.md)
 0057f4f0	cursor_item_to_corpse	ESI player, EBX item: S->C 0x42 (line 0x27d) clears the cursor, the cursor item unset, the item flagged and on the changed list, FUN_00621000(player, 1). Only caller the death FUN_0057f700, pass -1 (player-frontier.md)
 0057f540	death_drop_no_corpse	See "Too many corpses" (player-frontier.md)
+0057f690	player_corpses_prune	EAX player (the corpse inventory at +0x60), stack game: drops the nodes whose unit FUN_00552f60 misses, via inv_corpse_remove, and answers how many were kept; the death wrapper FUN_0057f700 counts them before the 15 cap (player-frontier.md); verified by corpse_prune.py
 0057faf0	corpse_take_permitted	EAX corpse, ESI taker, stack game: guards on the taker, the corpse and the taker's first dword, then the owner id of the record at corpse +0x60 (FUN_0063d450) against the taker's own +0xc, else FUN_00552f60(game, 0, owner) and FUN_0055b300(unit, taker, 1) (corpse-take-permission.md)
 0057fb70	player_take_corpse	ECX game, EDX taker, stack corpse: corpse state 7 and FUN_0057faf0, stat 0xd back to the owner only (FUN_0057eab0), items FUN_00562f30, then FUN_0063d4e0 / FUN_00555600 once emptied (collision.md "The pending interact's fields")
 005801e0	player_skill_pair	EBX unit, ESI 4 dwords: right skill's node id, left's node id (lines 0x57a, 0x56e), right skill id, left skill id (FUN_00643ad0); none: 0 and -1. Only caller FUN_00580310 (player-frontier.md)
