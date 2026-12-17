@@ -33,7 +33,9 @@ FUN_0041f980)`, `(0x02, FUN_0041e1f0)`, `(0x08, FUN_0041df40)`. The counter
 clears bits in the order 0x40, the sign bit, 0x1, 0x2, 0x8 while the table walks
 in its own order, and the table order is the order the entries run in. `FUN_0041e360`
 and `FUN_0041e3c0` are the two callers of `quantize_word_stream` (`FUN_0041da60`)
-recorded in `names.tsv`; the three further entries carry no row on main.
+recorded in `names.tsv`; `FUN_0041e360` carries the row `storm_quantize_forward_1`
+with its oracle and reading in storm-quantize-forward-1.md. The three further
+entries carry no row on main.
 
 ## Staging, and the zero work pointer
 
