@@ -974,6 +974,12 @@ void andariel_missile(const GameData& game_data, const Monster& monster, const s
     if (missile_info.hit_func == 1)
         missiles.back().area_radius = d2d::rules::area_hit_radius(missile_info.hit_par1, carried != nullptr,
                                                                   carried ? d2d::rules::eval_calc(game_data.skills, carried->calc[0], {}, carried->id, lvl) : 0);
+    // Hit 38's count (FUN_005ac0a0): (lvl - 1) x sHitPar2 + sHitPar1, else the skill's calc4
+    // (FUN_00646ca0 with the owner; here with no unit env, as hit 1's) as made; the hit reads it then.
+    if (missile_info.hit_func == 38) {
+        const std::optional<int> calc4 = carried ? std::optional<int>{ d2d::rules::eval_calc(game_data.skills, carried->calc[3], {}, carried->id, lvl) } : std::nullopt;
+        missiles.back().hit_count = d2d::rules::burst_count(lvl, missile_info.hit_par1, missile_info.hit_par2, calc4);
+    }
 }
 
 // A monster turned into MonStats row `type` in place (FUN_00574370: the same unit id,

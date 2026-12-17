@@ -362,8 +362,28 @@ budget and the ninth costs 1, so the budget decides how far the ring gets while
 the arms run to the end unless it lands on exactly 0.
 
 d2d carries the nova's 64 as `rules::kNovaRing`
-(`components/rules/combat/missiles.hpp`); this burst's two tables have no row
-there yet. `tools/emu/missile_star_burst.py --mutation-check` proves the trace.
+(`components/rules/combat/missiles.hpp`), and this burst as
+`rules::star_offsets` (`components/rules/combat/missile_hits.cpp`; none for a
+count over 40, where game.exe halts). `tools/emu/missile_star_burst.py
+--mutation-check` proves the trace; its `--inc` writes game.exe's offsets for
+every count 1..40 (`tests/star_burst_cases.inc`), which
+`tests/game/test_catapult_hits.cpp` holds `rules::star_offsets` to.
+
+A count of 4 (the catapults' charged ball at level 1: sHitPar1 4, sHitPar2 2)
+makes 12: the first, two pairs, then each arm's last (the budget is then
+below 0, never exactly 0, so all seven arms run).
+
+The callback `0x5ac040` (hit 38's; it isn't a function in Ghidra) is
+`FUN_005c9290`'s body without the index: the missile's frames
+(`FUN_0064a300`) at most 255, not cut to 77; its seed (+0x20) set to {its
+path's target x, 666} (`FUN_00648a00`, `FUN_00650e40`); path type 10
+(`FUN_00648cf0`) with those frames (`FUN_00648e70`); and `FUN_00649970`.
+So each bolt wanders as Charged Bolt's of index 0. d2d: `Missile::bolt` 0
+(catapultchargedballbolt's Range, 20, is under 77, so the cut d2d's bolts
+take changes nothing).
+
+Re-check: `python3 tools/ghidra/fn.py 005c9290`, and the bytes at
+`0x5ac040..0x5ac093`.
 
 ## Its frame direction — FUN_00620100 → FUN_006487f0, FUN_00600c90
 

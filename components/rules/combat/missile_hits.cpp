@@ -46,4 +46,48 @@ int inferno_return(bool player, int mana, int hit_par1) {
     return hit_par1 <= 0 || mana <= 0 ? 1 : 2;
 }
 
+namespace {
+
+// FUN_0056d4e0's tables: the pairs' magnitudes (0x6e14f4 / 0x6e14c8) and signs (0x6e1510 /
+// 0x6e14e4), and each arm's last missile (0x6e14a8 / 0x6e1488).
+constexpr int kStarFar[] = { 18, 20, 17, 20, 15, 19, 18 };
+constexpr int kStarNear[] = { 8, 2, 11, 4, 13, 6, 9 };
+constexpr int kStarSignX[] = { -1, 1, 1, -1 };
+constexpr int kStarSignY[] = { -1, -1, 1, 1 };
+constexpr int kStarLastX[] = { 20, -20, 0, 0, 14, -14, -14 };
+constexpr int kStarLastY[] = { 0, 0, 20, -20, 14, 14, -14 };
+
+}  // namespace
+
+// FUN_005ac0a0 / FUN_005ac250: (level - 1) x sHitPar2 (+0x50) + sHitPar1 (+0x4c) under 1 takes
+// the skill's calc4 (+0x144, FUN_00646ca0), at least 1; a skill out of the table returns 1, no
+// missile (tools/emu/missmode.py 5ac0a0 / 5ac250).
+std::optional<int> burst_count(int level, int hit_par1, int hit_par2, std::optional<int> calc4) {
+    const int count = (level - 1) * hit_par2 + hit_par1;
+    if (count >= 1) return count;
+    if (!calc4) return std::nullopt;
+    return std::max(*calc4, 1);
+}
+
+// FUN_0056d4e0: (count - 1) / 5 over 7 halts on the internal error (line 0xf0d, 0x56d50c); then
+// (14, -14) first, and a budget of count - 1. Seven arms run while it isn't exactly 0: pairs while
+// it's over 0 (four at most, each the two factors and then them swapped, costing 2), then the
+// arm's last one whatever the budget (costing 1). tools/emu/missile_star_burst.py
+// (tests/star_burst_cases.inc).
+SubtileOffsets star_offsets(int count) {
+    SubtileOffsets made;
+    if ((count - 1) / 5 > 7) return made;
+    made.emplace_back(14, -14);
+    int budget = count - 1;
+    for (int arm = 0; arm < 7 && budget != 0; ++arm) {
+        for (int quarter = 0; quarter < 4 && budget > 0; ++quarter, budget -= 2) {
+            made.emplace_back(kStarSignX[quarter] * kStarFar[arm], kStarSignY[quarter] * kStarNear[arm]);
+            made.emplace_back(kStarSignX[quarter] * kStarNear[arm], kStarSignY[quarter] * kStarFar[arm]);
+        }
+        made.emplace_back(kStarLastX[arm], kStarLastY[arm]);
+        --budget;
+    }
+    return made;
+}
+
 }  // namespace d2d::rules

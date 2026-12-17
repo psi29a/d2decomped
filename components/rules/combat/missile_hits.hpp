@@ -6,8 +6,13 @@
 #pragma once
 
 #include <optional>
+#include <utility>
+#include <vector>
 
 namespace d2d::rules {
+
+// A spot or an offset in subtiles, {x, y}.
+using SubtileOffsets = std::vector<std::pair<int, int>>;
 
 // Hit 1 (impfireball, vampirefireball, the arrows' blasts): the area's radius in subtiles,
 // sHitPar1 when over 0, else the missile's skill's calc1 at least 1; none with no skill.
@@ -27,5 +32,14 @@ inline int leech_return(bool collide_kill) { return collide_kill ? 3 : 2; }
 // (1..100) of it, at least 1, at most what's left; none when nothing is drained.
 std::optional<int> inferno_mana(bool player, int mana, int hit_par1);
 int inferno_return(bool player, int mana, int hit_par1);
+
+// Hits 38 and 40 (the catapults' charged and spike balls): how many, (level - 1) x sHitPar2 +
+// sHitPar1, else the missile's skill's calc4 at least 1; none when that's needed and there's
+// no skill (`calc4` empty).
+std::optional<int> burst_count(int level, int hit_par1, int hit_par2, std::optional<int> calc4);
+
+// Hit 38's star: the offsets from the start of the missiles made for `count`, in order. It
+// makes more than `count` (every arm ends on one), and none for a count over 40.
+SubtileOffsets star_offsets(int count);
 
 }  // namespace d2d::rules
