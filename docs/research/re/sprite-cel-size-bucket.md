@@ -33,8 +33,8 @@ as sentinels and whose float slots hold junk, then models the bucket chain, the
 product and the four floats. Fixed cases cover both sides small, the equality
 boundary, one side past its bucket, a mid-range pair, an oversized pair leaving
 the fields unset and a negative side; random cases mix signed sides around zero
-with oversized values. Six planted defects — unsigned comparisons, only the
+with oversized values. Run `cd tools/emu && .venv/bin/python sprite_cel_size_bucket.py --exe /path/to/game.exe --mutation-check --count 60` and `--count 1` (2026-12-17): six planted defects — unsigned comparisons, only the
 first side checked, strict boundaries, the largest bucket winning, the product
 taken from the old fields and the floats skipped on the unset path — each
-diverge on a fixed case at both `--count 60` and `--count 1`. Checks game.exe
+diverge on a fixed case. Checks game.exe
 only.
