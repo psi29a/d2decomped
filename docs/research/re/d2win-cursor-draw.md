@@ -19,7 +19,7 @@ The **d2d** column is as in [game-frontier.md](game-frontier.md).
 
 ## `FUN_004f97e0` (`d2win_cursor_draw`)
 
-138 bytes, `0x4f97e0..0x4f986a`, `55 8b ec 83 ec 48 53 8b 1d 94 55 7d 00 85
+138 bytes, `0x4f97e0..0x4f9869`, `55 8b ec 83 ec 48 53 8b 1d 94 55 7d 00 85
 db 74 74 83 3d 3c dc 72 00 00 74 6b …` (`DumpBytes 0x4f97e0 0x4f986a 0x20
 /tmp/bk727-b.txt`):
 
