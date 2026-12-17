@@ -4,13 +4,15 @@
 
     uv run python open_wounds.py gen 20000 7 > cases.tsv
     uv run python open_wounds.py game cases.tsv > g.tsv           # game.exe, under the emulator
-    g++ -O2 -std=c++23 -I../../components/rules -I../../components -I../../components/d2s -I../../components/txt -o open_wounds_harness open_wounds_harness.cpp ../../build/components/rules/librules.a \\
+    g++ -O2 -std=c++23 -I../../components/rules -I../../components/rules/combat -I../../components/rules/monsters -I../../components/rules/items \\
+          -I../../components/rules/world -I../../components/rules/ai -I../../components/rules/quests -I../../components/rules/sound -I../../components/rules/ui \\
+          -I../../components -I../../components/d2s -I../../components/txt -o open_wounds_harness open_wounds_harness.cpp ../../build/components/rules/librules.a \\
         && ./open_wounds_harness < cases.tsv > d.tsv
     uv run python open_wounds.py compare cases.tsv g.tsv d.tsv     # exit 1 on a difference, an empty file or a malformed line
 
 A case line: `id level kind event word`: `level` the attacker's level (stat 12), `kind` the struck unit (0 a player, 1 a
 monster), `event` 5 (melee) or 6 (a missile), `word` the monster's data word +0x16 (its flags: 2 and 4 and 8 and 0x10
-are the bits the spawners set; FUN_005a0180 tests a mask on it). `game` runs the item event handler for stat 135
+are the bits the spawners set; FUN_005a0180 tests a mask on it). `game` runs the item event handler for stat 135 (and fails unless its level bracket, FUN_005bfda0, ran inside it)
 (FUN_005bfe60: the event table at 0x7325b0, entry 15, the neighbour of Crushing Blow's FUN_005bffc0) with the chance at
 100 and prints `id applied value duration stat state`: what it hands FUN_0056e970 (the timed stat change): the
 stat (0x4a, life regeneration), its value (negative: 256ths of life a frame), the duration in frames and the state.
@@ -60,6 +62,7 @@ def signed(value):
 
 def game(path):
     import monster_damage
+    from unicorn import UC_HOOK_CODE
     from unicorn.x86_const import UC_X86_REG_ECX
 
     oracle = monster_damage.Oracle()
@@ -76,6 +79,11 @@ def game(path):
 
     e.hook(0x625500, chance, 3)
     e.hook(APPLY, apply, 0)
+    brackets = [0]                                     # FUN_005bfda0, the level bracket, runs natively inside the handler
+
+    def bracket(uc, address, size, user):
+        brackets[0] += 1
+    e.mu.hook_add(UC_HOOK_CODE, bracket, None, 0x5BFDA0, 0x5BFDA0)
     data = e.alloc(0x40)
     attacker_addr = oracle.attacker
     seen["attacker"] = attacker_addr
@@ -96,6 +104,8 @@ def game(path):
             print(index, 0, 0, 0, 0, 0)
         else:
             print(index, 1, signed(record[6]), record[4], record[5], record[7])
+    if not brackets[0]:
+        raise SystemExit("game: FUN_005bfda0 never entered")
 
 
 def compare(cases, gfile, dfile):
