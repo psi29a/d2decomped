@@ -11,6 +11,7 @@
 #include <cstdint>
 #include <optional>
 #include <span>
+#include <utility>
 #include <vector>
 
 namespace d2d::rules {
@@ -44,33 +45,92 @@ std::vector<EventSkill> event_skills(std::span<const d2d::d2s::ItemProp> props, 
     return out;
 }
 
-// A key's hook goes on as its total turns nonzero (FUN_0055b800 -> FUN_0056e740 -> FUN_005c0ad0, at the head of
-// unit +0x90) and comes off at 0; FUN_005c0c30 walks from the head. An item's list pushes its sorted entries up as
-// it's hung (FUN_00626e10), smallest key first, so of one item the largest key runs first, and a key two items
-// share was filed by the one hung first. FUN_00625500 reads the key's total: one hook a key.
-std::vector<ItemHook> item_hooks(std::span<const HungProp> props, std::span<const int> stats) {
-    struct Filed { ItemHook hook; std::uint64_t hung; };
-    std::vector<Filed> filed;
+namespace {
+
+std::uint32_t hook_key(const d2d::d2s::ItemProp& prop) { return std::uint32_t(prop.stat) << 16 | (std::uint32_t(prop.param) & 0xffffu); }
+
+// Each key's total over `props` (32-bit wrapping, as the stat list's add), with the first item that gives it.
+struct KeyTotal { std::uint32_t key; int total; std::uint64_t hung; };
+std::vector<KeyTotal> key_totals(std::span<const HungProp> props) {
+    std::vector<KeyTotal> totals;
     for (const auto& given : props) {
-        const auto& prop = given.prop;
-        const auto hung = given.hung;
-        if (!std::ranges::contains(stats, prop.stat)) continue;
-        const auto found = std::ranges::find_if(filed, [&](const Filed& had) { return had.hook.stat == prop.stat && had.hook.layer == prop.param; });
-        if (found == filed.end()) {
-            filed.push_back({ { prop.stat, prop.param, prop.value }, hung });
-            continue;
-        }
-        found->hook.value = wrap(std::int64_t(found->hook.value) + prop.value);
-        found->hung = std::min(found->hung, hung);
+        const auto key = hook_key(given.prop);
+        const auto found = std::ranges::find(totals, key, &KeyTotal::key);
+        if (found == totals.end()) totals.push_back({ key, given.prop.value, given.hung });
+        else { found->total = wrap(std::int64_t(found->total) + given.prop.value); found->hung = std::min(found->hung, given.hung); }
     }
-    const auto key = [](const ItemHook& hook) { return std::uint32_t(hook.stat) << 16 | (std::uint32_t(hook.layer) & 0xffffu); };
-    std::ranges::stable_sort(filed, [&](const Filed& left, const Filed& right) {
-        return left.hung != right.hung ? left.hung > right.hung : key(left.hook) > key(right.hook);
-    });
+    return totals;
+}
+
+}  // namespace
+
+// A key's hook goes on as its total turns nonzero (FUN_0055b800 -> FUN_0056e740 -> FUN_005c0ad0, at the head of
+// unit +0x90) and comes off at 0 (FUN_005c0b50); FUN_005c0c30 walks from the head. An item's list pushes its sorted
+// entries up as it's hung (FUN_00626e10), smallest key first. FUN_00625500 reads the key's total: one hook a key.
+void file_hooks(std::span<const HungProp> props, HookFiling& filed) {
+    const auto totals = key_totals(props);
+    const auto live = [&](std::uint32_t key) {
+        const auto found = std::ranges::find(totals, key, &KeyTotal::key);
+        return found != totals.end() && found->total != 0;
+    };
+    std::erase_if(filed, [&](std::uint32_t key) { return !live(key); });
+    std::vector<KeyTotal> fresh;
+    for (const auto& each : totals)
+        if (each.total != 0 && !std::ranges::contains(filed, each.key)) fresh.push_back(each);
+    std::ranges::sort(fresh, [](const KeyTotal& left, const KeyTotal& right) { return left.hung != right.hung ? left.hung < right.hung : left.key < right.key; });
+    for (const auto& each : fresh) filed.push_back(each.key);
+}
+
+// FUN_0055f500: FUN_006277f0 pushes the item's entries back negated, then FUN_00627910 pushes them up again.
+void relink_hooks(std::span<const HungProp> props, HookFiling& filed) {
+    file_hooks(props, filed);
+    auto totals = key_totals(props);
+    std::vector<std::uint64_t> items;
+    for (const auto& given : props) if (!std::ranges::contains(items, given.hung)) items.push_back(given.hung);
+    std::ranges::sort(items);
+    for (const auto hung : items) {
+        std::vector<std::pair<std::uint32_t, int>> own;              // its keys, smallest first, with its share
+        for (const auto& given : props) {
+            if (given.hung != hung) continue;
+            const auto key = hook_key(given.prop);
+            const auto found = std::ranges::find(own, key, &std::pair<std::uint32_t, int>::first);
+            if (found == own.end()) own.emplace_back(key, given.prop.value);
+            else found->second = wrap(std::int64_t(found->second) + given.prop.value);
+        }
+        std::ranges::sort(own);
+        std::vector<std::uint32_t> dropped;
+        for (const auto& [key, share] : own) {
+            auto& total = std::ranges::find(totals, key, &KeyTotal::key)->total;
+            const bool was = total != 0;
+            total = wrap(std::int64_t(total) - share);
+            if (was && total == 0) { std::erase(filed, key); dropped.push_back(key); }
+        }
+        for (const auto& [key, share] : own) {
+            auto& total = std::ranges::find(totals, key, &KeyTotal::key)->total;
+            const bool was = total != 0;
+            total = wrap(std::int64_t(total) + share);
+            if (!was && total != 0 && !std::ranges::contains(filed, key)) filed.push_back(key);
+        }
+    }
+}
+
+std::vector<ItemHook> item_hooks(std::span<const HungProp> props, std::span<const int> stats, const HookFiling& filed) {
     std::vector<ItemHook> out;
-    out.reserve(filed.size());
-    for (const auto& each : filed) out.push_back(each.hook);
+    for (auto at = filed.rbegin(); at != filed.rend(); ++at) {
+        const int stat = int(*at >> 16), layer = int(*at & 0xffffu);
+        if (!std::ranges::contains(stats, stat)) continue;
+        int total = 0;
+        for (const auto& given : props)
+            if (hook_key(given.prop) == *at) total = wrap(std::int64_t(total) + given.prop.value);
+        out.push_back({ stat, layer, total });
+    }
     return out;
+}
+
+std::vector<ItemHook> item_hooks(std::span<const HungProp> props, std::span<const int> stats) {
+    HookFiling filed;
+    file_hooks(props, filed);
+    return item_hooks(props, stats, filed);
 }
 
 EventSkill event_skill(const ItemHook& hook) {

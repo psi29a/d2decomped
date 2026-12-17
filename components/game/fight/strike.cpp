@@ -2375,7 +2375,7 @@ auto Fight::item_hit_events(std::size_t monster_index, const d2d::rules::Blow& b
         if (by_merc && !actor->merc) return;
         constexpr std::array kHitStats{ d2d::rules::kStatHowl, d2d::rules::kStatFreeze, d2d::rules::kStatSkillOnHit };
         bool froze = false, howled = false;
-        for (const auto& hook : d2d::rules::item_hooks(gear_hung_props(*game_data, by_merc ? actor->character.merc_items : actor->character.items), kHitStats)) {
+        for (const auto& hook : worn_hooks(by_merc, kHitStats)) {
             if (hook.stat == d2d::rules::kStatFreeze && !froze) { froze = true; item_freeze(monster_index, blow, by_merc, now_ms); }
             else if (hook.stat == d2d::rules::kStatHowl && !howled) { howled = true; item_howl(monster_index, blow, by_merc, now_ms); }
             else if (hook.stat == d2d::rules::kStatSkillOnHit && (!by_merc || actor->merc->alive()))

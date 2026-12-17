@@ -19,6 +19,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <utility>
 #include <vector>
 
@@ -135,11 +136,21 @@ auto Fight::item_cast(const ItemCast& cast, std::uint32_t now_ms) -> bool {
 // ItemTgtDo row is cast by the other on itself; no row on these stats has one in 1.14d's Skills.txt (only Teleport,
 // a skill when struck), so d2d casts none for it.
 // Its layers in the order the wearer's hooks run: the newest key first (rules::item_hooks).
-auto Fight::worn_event_skills(int stat, bool merc) const -> std::vector<d2d::rules::EventSkill> {
+auto Fight::file_worn_hooks(bool merc) -> void {
+        d2d::rules::file_hooks(gear_hung_props(*game_data, merc ? actor->character.merc_items : actor->character.items), merc ? actor->merc_hook_filing : actor->hook_filing);
+    }
+
+auto Fight::worn_hooks(bool merc, std::span<const int> stats) -> std::vector<d2d::rules::ItemHook> {
+        const auto props = gear_hung_props(*game_data, merc ? actor->character.merc_items : actor->character.items);
+        auto& filed = merc ? actor->merc_hook_filing : actor->hook_filing;
+        d2d::rules::file_hooks(props, filed);
+        return d2d::rules::item_hooks(props, stats, filed);
+    }
+
+auto Fight::worn_event_skills(int stat, bool merc) -> std::vector<d2d::rules::EventSkill> {
         const std::array stats{ stat };
         std::vector<d2d::rules::EventSkill> out;
-        for (const auto& hook : d2d::rules::item_hooks(gear_hung_props(*game_data, merc ? actor->character.merc_items : actor->character.items), stats))
-            out.push_back(d2d::rules::event_skill(hook));
+        for (const auto& hook : worn_hooks(merc, stats)) out.push_back(d2d::rules::event_skill(hook));
         return out;
     }
 

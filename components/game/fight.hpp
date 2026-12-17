@@ -285,6 +285,8 @@ struct Fight {
         // Each item's stat 151 at a skill, as last seen: a change is the stat callback's (FUN_0055b800 case 0x97).
         struct GearAuraSource { int skill = 0, item = -1; bool merc = false; int value = 0; };
         std::vector<GearAuraSource> gear_aura_sources;
+        // The order its gear's event hooks were filed in, the player's and the merc's (rules::file_hooks).
+        d2d::rules::HookFiling hook_filing, merc_hook_filing;
         // The skill the player attacks with (Skills.txt id; 0 Attack), the one
         // this swing uses (Attack when it's not built or can't be paid for),
         // and the strikes still to come (Dragon Talon's kicks, Zeal's hits).
@@ -1128,7 +1130,11 @@ struct Fight {
     void item_event_skills(int stat, bool merc, int other, bool record, bool record_flag_20, std::uint32_t now_ms);
     void item_event_skill(const d2d::rules::EventSkill& event_skill, bool merc, int other, bool record, bool record_flag_20, std::uint32_t now_ms);
     // The player's or the merc's event skills of `stat`, in the order its hooks run (rules::item_hooks).
-    [[nodiscard]] std::vector<d2d::rules::EventSkill> worn_event_skills(int stat, bool merc) const;
+    [[nodiscard]] std::vector<d2d::rules::EventSkill> worn_event_skills(int stat, bool merc);
+    // Its hooks of `stats` in its event walk's order, its filing brought up to its gear first.
+    [[nodiscard]] std::vector<d2d::rules::ItemHook> worn_hooks(bool merc, std::span<const int> stats);
+    // Its hook filing brought up to its gear (rules::file_hooks): a tick's look, as the stat callback would see it.
+    void file_worn_hooks(bool merc);
     // The wearer's skills of stat 197 (on death) or 199 (on level-up), each rolled and cast at monster `other`
     // (-1 none: at the wearer's own spot).
     void death_level_skills(int stat, bool merc, int other, std::uint32_t now_ms);

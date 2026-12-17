@@ -180,8 +180,9 @@ std::vector<d2d::d2s::ItemProp> gear_props(const GameData& game_data, const std:
     return out;
 }
 
-// When each item's list went on: its stamp (rules::stats_on, the moves that put its stats on; a level gained relinks
-// the worn items in the order they were put on, FUN_0055f500, which keeps that order), then its place in `items`.
+// When each item's list went on: its stamp (rules::stats_on, the moves that put its stats on), then its place in
+// `items`. rules::file_hooks keeps the filing itself (Fight::Hero::hook_filing): a stamp alone can't say where a key
+// two items share stays when one comes off, nor what a level's relink (FUN_0055f500) moves.
 // ponytail: a loaded character's items (stamp 0) are taken as hung in the save's order, a socketed item's and a
 // set's own list with its item, the full sets' bonuses as the newest piece's: those aren't traced (skills.md "Item stats").
 std::vector<d2d::rules::HungProp> gear_hung_props(const GameData& game_data, const std::vector<d2d::d2s::Item>& items) {
