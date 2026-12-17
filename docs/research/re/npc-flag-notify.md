@@ -35,8 +35,9 @@ stack words), `FUN_0055f590` (one), `FUN_00621000` (two) and `FUN_0063cc70`
 an arena whose +0x60 word carries a chosen inventory value. For each case it
 compares the call log with a Python model, the +0xc8 word afterwards, the
 returned EAX (the last stub's answer along the taken path), the post-call ESP
-after `RET 0xc` and the incoming ESI/EDI sentinels; random padding covers the
-remaining cases up to the fixed set's size. Six planted defects — a dropped
+after `RET 0xc` and the incoming ESI/EDI sentinels; random padding brings the
+total to the requested `--count` (at least the fixed set's size). Six planted
+defects — a dropped
 gate, a missing OR bit, an ignored check answer, a zeroed notify flag word,
 reversed inv_changed_add arguments and a wrong set mask — each diverge on a
 fixed case and are caught at the default count and at `--count 1`. Checks
