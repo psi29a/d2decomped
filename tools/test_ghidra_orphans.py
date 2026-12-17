@@ -68,6 +68,11 @@ class OrphansTests(unittest.TestCase):
         self.assertEqual(orphans.entries(row), [0x41d880, 0x41d8d0])
         self.assertEqual(orphans.entries("0041d880 FUN_0041d8d0 0x41d900"), [0x41d880, 0x41d8d0, 0x41d900])
 
+    def test_an_escaped_pipe_in_a_row_leaves_its_kind_in_place(self):
+        text = ("| `FUN_006207f0` | \\|dx\\| / \\|dy\\| | orphan (no call, jump or pointer) |\n"
+                "| `FUN_00620830` | used | unreachable |")
+        self.assertEqual(orphans.orphan_rows(text), {0x6207f0})
+
 
 if __name__ == "__main__":
     unittest.main()
