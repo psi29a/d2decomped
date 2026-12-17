@@ -106,14 +106,24 @@ MUTATIONS = {
 
 
 class Rig:
-    """Runs one scripted case against the two hooked callees."""
+    """Runs scripted cases against the two hooked callees, once per emulator."""
 
-    def __init__(self, machine, case):
+    def __init__(self, machine):
         self.machine = machine
-        self.case = case
+        self.case = None
         self.calls = {"lookup": 0, "grid": 0}
         machine.hook(POINT_LOOKUP, self.on_lookup, 1)
         machine.hook(GRID_GET, self.on_grid, 0)
+
+    @classmethod
+    def use(cls, machine, case):
+        rig = getattr(machine, "_collision_grid_rig", None)
+        if rig is None:
+            rig = cls(machine)
+            machine._collision_grid_rig = rig
+        rig.case = case
+        rig.calls = {"lookup": 0, "grid": 0}
+        return rig
 
     def on_lookup(self, e):
         # A faithful stand-in for the real callee's guard: null ECX returns 0.
@@ -142,11 +152,14 @@ def scenario(machine, case):
         if case.get("use_grid"):
             g0, g4, g8 = case["grid_fields"]
             grid = machine.alloc(0x24)
-            machine.w32(grid + 0, wrap32(g0))
-            machine.w32(grid + 4, wrap32(g4))
-            machine.w32(grid + 8, wrap32(g8))
-            if not case.get("base_null"):
-                machine.w32(grid + 0x20, span)     # a null base stops the write too
+            view = machine.view("grid", grid)
+            view.x = wrap32(g0)
+            view.y = wrap32(g4)
+            view.w = wrap32(g8)
+            view.cells = span
+            if case.get("base_null"):
+                view.cells = 0                     # a null base stops the write too
+            else:
                 # A null room record never reaches this far: the lookup guard returns 0.
                 case["writes"] = case["room_arg"] != 0
             case["grid"] = grid
@@ -175,7 +188,7 @@ def check_case(machine, case):
     info = scenario(machine, case)
     want_image = expected_image(case)              # from inputs, before the call
 
-    rig = Rig(machine, case)
+    rig = Rig.use(machine, case)
     machine.call(ADDR, case["room_arg"], case["x"], case["y"], case["mask"])
     got_image = bytes(machine.read(info["span"], 2 * WORDS))
 
@@ -261,6 +274,8 @@ FIXED_CASES = [
                grid_fields=(10, -2, 64)),                       # point lookup returns null
     fixed_case(use_grid=False, room_arg=0, x=5, y=5, mask=0x0020,
                grid_fields=(3, -1, 2)),                         # null room record stops at the guard
+    fixed_case(use_grid=False, room_arg=0x2A2A2A2A, x=5, y=5, mask=0x0020,
+               grid_fields=(3, -1, 2)),                         # grid getter returns null on a live room
     fixed_case(base_null=True, room_arg=0x2A2A2A2A, x=6, y=1, mask=0x0800,
                grid_fields=(5, -3, 8)),                         # grid exists but no base array
 ]
@@ -273,7 +288,7 @@ FIXED_CASES[1]["words"][7] = 0x007F                  # bit 6 set; the dword mask
 def mutated_check(machine, name, case):
     """One bent-expectation run against the real function; None when it matches."""
     info = scenario(machine, case)
-    Rig(machine, case)                              # the same hooks as check_case
+    Rig.use(machine, case)                          # the same hooks as check_case
     machine.call(ADDR, case["room_arg"], case["x"], case["y"], case["mask"])
     got_image = bytes(machine.read(info["span"], 2 * WORDS))
     want_image = expected_image(case, bend=name)
