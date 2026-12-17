@@ -14,7 +14,7 @@ one is queued here and run later in the frame by `FUN_0045fa40`
     EBX       a byte length, 0..0xffff (MOVZX from the caller's frame word)
     [EBP+8]   the address of `length` bytes to copy; RET 0x4 pops it
 
-## The disassembly (0x45f730..0x45f799, next function 0x45f7b0)
+## The disassembly (0x45f730..0x45f79b, next function 0x45f7b0)
 
 | Address   | Instruction                          | Reading                                                |
 |-----------|--------------------------------------|--------------------------------------------------------|
