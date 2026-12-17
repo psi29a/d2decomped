@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // test-links: rules
-// The search pather (FUN_0067b850, path type 1) and a player's path (FUN_00679ed0, type 7) against game.exe's own
-// runs on random walls (search_paths_cases.inc, tools/emu/search_paths.py): monsters.hpp search_path / player_path
-// give the same points. A wall game.exe didn't ask about is open here, as it was there.
+// The search pather (FUN_0067b850, path type 1), a player's path (FUN_00679ed0, type 7) and the wall pather
+// (FUN_0067c2d0, type 0xf; `nearby` is its steps) against game.exe's own runs on random walls
+// (search_paths_cases.inc, tools/emu/search_paths.py): monsters.hpp search_path / player_path / wall_path give the
+// same points. A wall game.exe didn't ask about is open here, as it was there.
 #include <monsters.hpp>
 
 #include <cstdio>
@@ -41,7 +42,8 @@ int main() try {
         const auto blocked = [&](int x, int y) { return walls.contains({ x, y }); };
         const auto want = spots(route.points);
         const auto got = route.kind == 0 ? d2d::rules::search_path(0, 0, route.to_x, route.to_y, route.to_unit != 0, blocked)
-                                         : d2d::rules::player_path(0, 0, route.to_x, route.to_y, route.nearby, route.to_unit != 0, blocked);
+                         : route.kind == 1 ? d2d::rules::player_path(0, 0, route.to_x, route.to_y, route.nearby, route.to_unit != 0, blocked)
+                                           : d2d::rules::wall_path(0, 0, route.to_x, route.to_y, route.nearby, route.to_unit != 0, blocked);
         if (got != want) {
             std::fprintf(stderr, "case %d (kind %d, to %d,%d near %d unit %d): d2d %zu points, game.exe %zu\n", checked, route.kind, route.to_x,
                          route.to_y, route.nearby, route.to_unit, got.size(), want.size());
@@ -49,7 +51,7 @@ int main() try {
         }
         ++checked;
     }
-    std::printf("OK: %d search and player paths as game.exe's\n", checked);
+    std::printf("OK: %d search, player and wall paths as game.exe's\n", checked);
     return 0;
 } catch (const std::exception& error) {
     std::fprintf(stderr, "test_search_paths: %s\n", error.what());

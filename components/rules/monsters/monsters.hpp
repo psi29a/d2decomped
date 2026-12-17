@@ -784,8 +784,11 @@ std::vector<std::pair<int, int>> wall_path(int x, int y, int to_x, int to_y, int
         if (budget > 0x50) return false;
         auto last = [](const Tracer& tracer) { return tracer.points.empty() ? P{ tracer.done ? 1 : 0, 0 } : tracer.points.back(); };
         const int to_left = distance2(last(left)), to_right = distance2(last(right)), from_start = distance2({ x, y });
-        const Tracer& best = to_left < to_right ? left : right;
-        if (from_start < std::min(to_left, to_right) || (to_left >= to_right && from_start < to_right)) return false;
+        // FUN_0067bdf0's end: the right tracer only when strictly nearer, a tie the left's (the one that steps first);
+        // nothing when the start is nearer than the one taken.
+        const bool take_right = to_right < to_left;
+        const Tracer& best = take_right ? right : left;
+        if (from_start < (take_right ? to_right : to_left)) return false;
         line.resize(std::size_t(index));
         line.insert(line.end(), best.points.begin(), best.points.end());
         index = count = int(line.size());
