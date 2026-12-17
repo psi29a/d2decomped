@@ -1175,7 +1175,7 @@ auto Fight::get_hit_casts(const d2d::rules::StruckBlow& blow, bool merc, std::ui
         if (!blow.struck_event || (merc && (!actor->merc || !actor->merc->alive()))) return;
         const int other = blow.striker >= 0 ? monster_index(blow.striker) : -1;
         auto& seed = merc ? actor->merc->seed : actor->seed;
-        for (const auto& event_skill : d2d::rules::event_skills(gear_props(*game_data, merc ? actor->character.merc_items : actor->character.items), d2d::rules::kStatSkillOnGetHit)) {
+        for (const auto& event_skill : worn_event_skills(d2d::rules::kStatSkillOnGetHit, merc)) {
             const auto* row = game_data->skills.get(event_skill.skill);
             if (d2d::rules::get_hit_cast(event_skill.chance, blow.landed, other >= 0, row != nullptr, seed).cast)
                 static_cast<void>(item_cast({ .skill = event_skill.skill, .level = event_skill.level, .target = other, .merc = merc }, now_ms));   // a refused cast is no cast

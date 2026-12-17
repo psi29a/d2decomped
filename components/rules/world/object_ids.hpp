@@ -81,6 +81,8 @@ inline constexpr int kTyraelDoor = 153;        // InitFn 38, FUN_0059dad0
 inline constexpr int kExplodingBarrel = 11;   // Barrel (BarrelExploding)
 inline constexpr int kStoneAlpha = 17;        // the Cairn stone the portal opens by
 inline constexpr int kGibbet = 26;
+inline constexpr int kRiver1 = 40, kRiver2 = 41, kRiver3 = 42;   // the river's drawn water (drlg river_rows)
+inline constexpr int kRiverSound = 65;        // "invisible river sound1"
 inline constexpr int kMephistoBridge = 341;   // InitFn 45: rises over the lava once he's dead (a3q6)
 inline constexpr int kHellgate = 342;         // InitFn 44: the red portal to Act 4 (a3q6)
 inline constexpr int kGidbinnStand = 251;     // InitFn 39 (FUN_005b9d40): the Docks' stand Ormus puts the Gidbinn on (a3q3)

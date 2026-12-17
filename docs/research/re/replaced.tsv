@@ -1,0 +1,107 @@
+address	replacement	doc
+00406ba0	d2d takes the install from its launcher settings	unnamed-frontier.md `install_path_get`
+004091b0	the C++ allocator	frontier-ring.md `pool_size_class`
+00409ab0	d2d owns its memory	src-frontier.md `pool_free_block`
+0040a4c0	d2d reads synchronously	src-frontier.md `async_data_finish`
+0040a7f0	d2d reads synchronously	src-frontier.md `async_data_done`
+0040f960	d2d logs through `d2d::log`	unnamed-frontier.md `log_shutdown`
+00410610	d2d logs through `d2d::log`	unnamed-frontier.md `log_printf`
+00410660	d2d logs through `d2d::log`	unnamed-frontier.md `log_printf_to`
+00411210	d2d reads its clock through `std::chrono`	unnamed-frontier.md `timer_scale_init`
+00411710	Storm	unnamed-frontier.md `storm_handle_lock`
+00413490	the standard library	unnamed-frontier.md `str_find_char`
+00413550	the standard library	unnamed-frontier.md `str_ncmp`
+00413a00	the standard library	unnamed-frontier.md `vsnprintf_cut`
+004141e0	the standard library	unnamed-frontier.md `str_upper`
+00414200	the standard library	unnamed-frontier.md `crt_call_6864e1`
+00414b00	d2d keeps settings in d2d.cfg	unnamed-frontier.md `reg_load_value`
+00414c70	d2d keeps settings in d2d.cfg	unnamed-frontier.md `reg_set_value`
+00414d90	d2d keeps settings in d2d.cfg	unnamed-frontier.md `reg_key_check`
+00415070	d2d keeps settings in d2d.cfg	unnamed-frontier.md `reg_set_string`
+00418140	d2d's sounds come from StormLib reads	source-frontier.md `sfile_handle_info`
+00419a80	StormLib	source-frontier.md `sfile_close`
+0041a930	Storm	frontier-ring.md `sfile_close_checked`
+0041ba60	StormLib	source-frontier.md `sfile_open_plain`
+0041d200	the standard library	source-frontier.md `mem_compare`
+0041fb40	d2d logs through `d2d::log`	source-frontier.md `slog_indent_pad`
+0041fb80	d2d logs through `d2d::log`	source-frontier.md `slog_newline`
+0041fba0	d2d logs through `d2d::log`	source-frontier.md `slog_stamp`
+0041fce0	d2d logs through `d2d::log`	source-frontier.md `slog_unlock`
+0041fd40	d2d logs through `d2d::log`	source-frontier.md `slog_open`
+00420120	d2d logs through `d2d::log`	source-frontier.md `slog_add_indent`
+00420190	d2d logs through `d2d::log`	source-frontier.md `slog_printf`
+00451330	d2d reads its strings from the MPQ tables and loads no DLL	game-frontier.md `lng_dll_load`
+00451b30	SDL owns the window	frontier-ring.md `game_wndproc`
+00451d10	d2d has no Win32 window controls	unnamed-frontier.md `window_control_send`
+004545c0	d2d has no Win32 window controls	ui-module-frontier.md `npc_dialog_window_flag`
+00454980	d2d has no Win32 window controls	ui-module-frontier.md `window_controls_set`
+0045f9f0	d2d's units own their state	game-frontier.md `unit_server_cmd_free`
+0046ac70	d2d reads SDL key events and keeps its keys in d2d.cfg	ui-module-frontier.md `keys_start`
+0046acb0	d2d has no Win32 window controls	unnamed-frontier.md `keys_stop`
+0047dfd0	d2d's sprites are owned values	unnamed-frontier.md `gamemenu_cels_free`
+00486980	d2d's sprites are owned values	unnamed-frontier.md `inv_cels_free`
+004892f0	d2d's sprites are owned values	unnamed-frontier.md `inv_cels_free_b`
+00494ee0	d2d's sprites are owned values	ui-module-frontier.md `ui_cels_free_7beeec`
+00496990	d2d's sprites are owned values	ui-module-frontier.md `ui_cels_free_7bef0c`
+0049f3d0	d2d's units own their text	ui-module-frontier.md `unit_text_free`
+004a51e0	d2d's sprites are owned values	ui-module-frontier.md `ui_cel_free_7c02bc`
+004a5d00	d2d has no Win32 window controls	ui-module-frontier.md `keyconfig_open_windows`
+004a5d70	d2d has no Win32 window controls	ui-module-frontier.md `keyconfig_close_windows`
+004a6480	d2d's sprites are owned values	ui-module-frontier.md `ui_cels_free_7c02dc`
+004b24a0	d2d's sprites are owned values	unnamed-frontier.md `npc_ui_end`
+004b7b40	d2d's sprites are owned values	ui-module-frontier.md `dialogs_init`
+004b7b50	d2d's sprites are owned values	ui-module-frontier.md `dialogs_free`
+004be060	d2d's sprites are owned values	unnamed-frontier.md `ui_cel_free_7c546c`
+004c0100	d2d's sprites are owned values	ui-module-frontier.md `ui_cels_free_7c5494`
+004e4130	the standard library	unnamed-frontier.md `sqrt_float`
+004e5a20	d2d assembles panel text in C++	source-detail-query-dispatch.md `detail_query_dispatch`
+004f59f0	d2d draws the hand itself and hides or shows the OS cursor through SDL (`Window::show_cursor` / `hide_cursor`, window.hpp), by its own rules	client-frontier.md `os_cursor_hide`
+004fdd90	d2d has no edit box object; its name check takes the typed name as an argument (components/d2s/character_name.hpp)	src-frontier.md `editbox_text`
+005011f0	d2d's front end reads SDL events itself and has no D2Win control callbacks	d2win-key-trigger.md `control6_key_trigger`
+005028a0	d2d's strings own their memory	src-frontier.md `text_list_free`
+005103b0	d2d has no DirectDraw driver	src-frontier.md `ddraw_error_log`
+00512430	d2d draws its debug text with its own font	source-dddebugfont-build.md `dd_debug_font_build`
+00512700	d2d has no DirectDraw driver	src-frontier.md `ddraw_get_14`
+00513ed0	d2d has no DirectSound driver	src-frontier.md `ds_error_tag`
+00515180	d2d streams through OpenAL	src-frontier.md `sample_stream_fill`
+00515300	d2d streams through OpenAL	src-frontier.md `buffer_zero`
+005155d0	d2d streams through OpenAL	src-frontier.md `sample_load_wav`
+005156a0	d2d streams through OpenAL	src-frontier.md `sample_play`
+00515950	d2d streams through OpenAL	src-frontier.md `sample_set_position`
+005159b0	d2d streams through OpenAL	src-frontier.md `stream_samples_left`
+00515a30	d2d streams through OpenAL	src-frontier.md `sample_set_loop`
+00515a60	d2d streams through OpenAL	src-frontier.md `sample_set_loop_start`
+00515a90	d2d streams through OpenAL	src-frontier.md `sample_set_far`
+00515b40	d2d streams through OpenAL	src-frontier.md `sample_set_pan`
+00515d70	d2d streams through OpenAL	src-frontier.md `sample_open_stream`
+00515e40	d2d streams through OpenAL	src-frontier.md `sample_close_stream`
+00515ee0	d2d streams through OpenAL	src-frontier.md `sample_stop`
+00515fd0	d2d streams through OpenAL	src-frontier.md `sample_restore`
+00516eab	StormLib	src-frontier.md `file_open_error_name`
+00516f14	StormLib	src-frontier.md `file_seek_checked`
+00516f85	StormLib	src-frontier.md `file_read_error_name`
+005266c0	the standard library	unnamed-frontier.md `wcs_find_char_next`
+00526740	the standard library	unnamed-frontier.md `wcs_ncat`
+00526940	the standard library	unnamed-frontier.md `wcs_str`
+0052df40	d2d's host has one thread	frontier-ring.md `server_game_unlock`
+00540bb0	d2d keeps a unit's timers on the unit	game-frontier.md `event_block_alloc`
+00540ee0	d2d keeps the event list on the unit it owns	game-frontier.md `owner_event_list_drop`
+00540f60	d2d keeps a unit's timers on the unit	game-frontier.md `events_run_class0`
+005415e0	d2d keeps a unit's timers on the unit	game-frontier.md `event_add_untimed`
+005746d0	d2d's pets are owned values	player-frontier.md `pet_lists_free_all`
+005ff4a0	d2d keeps decoded sprites in memory	src-frontier.md `spritecache_take_slot`
+005ff5b0	d2d keeps decoded sprites in memory	src-frontier.md `spritecache_touch`
+005ffa20	d2d keeps decoded sprites in memory	src-frontier.md `spritecache_read_dir`
+00606d10	d2d decodes the whole frame (`decode_rle`, components/dc6/dc6.hpp) and skips no rows	src-frontier.md `dc6_skip_rows`
+0060f500	d2d has no virtual clear of this sub-object	unnamed-frontier.md `stpl_object_clear_54`
+0060f930	d2d has no thunk of this freer	unnamed-frontier.md `stpl_bucket_array_free_thunk`
+00610080	d2d has no thunk of this unlinker	unnamed-frontier.md `stpl_records_free_thunk`
+006101b0	d2d has no rehash pass	unnamed-frontier.md `stpl_hash_rehash`
+00610550	d2d has no destructor of this list	unnamed-frontier.md `stpl_list_dtor`
+006107d0	d2d has no second object clear of this shape	unnamed-frontier.md `stpl_object_clear_b`
+00610800	d2d has no second flagged delete of this shape	unnamed-frontier.md `stpl_delete_flagged_b`
+00610840	d2d has no grow check of this hash table	unnamed-frontier.md `stpl_hash_grow_check`
+0061b540	d2d has no second thunk of this target	unnamed-frontier.md `call_61b4f0_b`
+0066eee0	BuiltRoom::tiles, a vector	drlg.md "Room tiles (RoomTile.cpp)"
+006b1a30	library	frontier-ring.md `throw_hresult`
+006c9a38	the standard library	unnamed-frontier.md `str_len`

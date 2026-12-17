@@ -278,6 +278,15 @@ struct Fight {
             [[nodiscard]] bool on() const { return cast && next != kDropped; }
         };
         std::vector<GearAura> gear_auras;
+        // Unit event 9, one an item (FUN_005bf510 keys it by the item whose list changed the stat): its own clock,
+        // each pulse at the stat's summed level. `next` kDropped: dropped while its holder was dead.
+        struct GearAuraEvent { int skill = 0, item = -1; bool merc = false; std::uint32_t next = 0; };
+        std::vector<GearAuraEvent> gear_aura_events;
+        // Each item's stat 151 at a skill, as last seen: a change is the stat callback's (FUN_0055b800 case 0x97).
+        struct GearAuraSource { int skill = 0, item = -1; bool merc = false; int value = 0; };
+        std::vector<GearAuraSource> gear_aura_sources;
+        // The order its gear's event hooks were filed in, the player's and the merc's (rules::file_hooks).
+        d2d::rules::HookFiling hook_filing, merc_hook_filing;
         // The skill the player attacks with (Skills.txt id; 0 Attack), the one
         // this swing uses (Attack when it's not built or can't be paid for),
         // and the strikes still to come (Dragon Talon's kicks, Zeal's hits).
@@ -1031,10 +1040,14 @@ struct Fight {
     void aura_pulse(std::uint32_t now_ms);
     // One pulse of an aura the player holds (its own or its gear's) at level `lvl`.
     void player_aura_pulse(const d2d::rules::Skill& skill, int lvl, std::uint32_t now_ms);
-    // Hero::gear_auras after the gear (stat 151): a new aura or a new level arms its
-    // clock, and casts at once when the skill is `immediate`; one no longer worn goes.
+    // Hero::gear_auras after the gear (stat 151): an item's change arms that item's
+    // pulse, and casts at once when the skill is `immediate`; a total of 0 turns the aura off.
     void gear_auras_worn(std::uint32_t now_ms);
-    // Hero::gear_auras[index]'s pulse (unit event 9) and its cast.
+    // The stat callback for one item's change: `total` the new sum at that skill.
+    void gear_aura_changed(int skill, bool merc, int item, int total, std::uint32_t now_ms);
+    // A level gained relinks the player's items (FUN_0055f500): each aura item off, then on.
+    void gear_auras_relinked(std::uint32_t now_ms);
+    // Hero::gear_aura_events[index]'s pulse (unit event 9) and its cast.
     void gear_aura_pulse(std::size_t index, std::uint32_t now_ms);
     void gear_aura_cast(const d2d::rules::Skill& skill, int lvl, bool merc, std::uint32_t now_ms);
     // When an aura pulsing now (at level `lvl`) pulses next, ms (FUN_0056cda0).
@@ -1115,13 +1128,23 @@ struct Fight {
     // The wearer's (the player's, or the merc's) skills of event stat `stat` (195 on attack, 196 on kill, 198 on
     // hit), each rolled and cast at monster `other`; `record` / `record_flag_20` as rules::event_cast takes them.
     void item_event_skills(int stat, bool merc, int other, bool record, bool record_flag_20, std::uint32_t now_ms);
+    void item_event_skill(const d2d::rules::EventSkill& event_skill, bool merc, int other, bool record, bool record_flag_20, std::uint32_t now_ms);
+    // The player's or the merc's event skills of `stat`, in the order its hooks run (rules::item_hooks).
+    [[nodiscard]] std::vector<d2d::rules::EventSkill> worn_event_skills(int stat, bool merc);
+    // Its hooks of `stats` in its event walk's order, its filing brought up to its gear first.
+    [[nodiscard]] std::vector<d2d::rules::ItemHook> worn_hooks(bool merc, std::span<const int> stats);
+    // Its hook filing brought up to its gear (rules::file_hooks): a tick's look, as the stat callback would see it.
+    void file_worn_hooks(bool merc);
+    // Both wearers' hook filings and gear auras brought up to what they wear now.
+    void gear_worn(std::uint32_t now_ms);
     // The wearer's skills of stat 197 (on death) or 199 (on level-up), each rolled and cast at monster `other`
     // (-1 none: at the wearer's own spot).
     void death_level_skills(int stat, bool merc, int other, std::uint32_t now_ms);
     // A landed blow's striker's gear events (Blow::striker_events): freeze target and the monster fleeing
     // (Blow::item_freeze / item_howl), its skills on hit.
     void item_hit_events(std::size_t monster_index, const d2d::rules::Blow& blow, int striker, std::uint32_t now_ms);
-    void item_freeze_howl(std::size_t monster_index, const d2d::rules::Blow& blow, bool by_merc, std::uint32_t now_ms);
+    void item_freeze(std::size_t monster_index, const d2d::rules::Blow& blow, bool by_merc, std::uint32_t now_ms);
+    void item_howl(std::size_t monster_index, const d2d::rules::Blow& blow, bool by_merc, std::uint32_t now_ms);
     // The killer's other kill events (9): its gear's mana after kill, heal after kill and after a demon's.
     void kill_events(const Monster& monster, KillRecord record, std::uint32_t now_ms);
     void reanimate_rise(std::uint32_t now_ms, const Crowd& crowd);

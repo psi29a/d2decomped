@@ -67,4 +67,11 @@ bool stays(const Unit& unit, const UnitIds& ids, Seed& seed) {
     return unit.id == 0x245 ? (low & 3) != 0 : (low & 1) == 0;
 }
 
+// The river rows a client makes in act 1's town, river and Tristram
+// presets (LvlPrest Def 1, 3, 26..28, 300): objects River1..3 (0x28..0x2a)
+// across the water and invisible river sounds (0x41) down it, flagged as
+// the client's own (flags bit 0). `width` / `height`: the preset's, tiles.
+inline constexpr bool river_preset(int def) { return def == 1 || def == 3 || (def >= 26 && def <= 28) || def == 300; }
+std::vector<Unit> river_rows(int def, const d2d::ds1::Map& map, int preset_x, int preset_y, int width, int height);
+
 }  // namespace d2d::drlg

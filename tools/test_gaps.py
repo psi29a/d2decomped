@@ -126,6 +126,15 @@ machine.call(0x4010c0)
         self.assertFalse(gaps.unnamed_library(0x42e121, "cited", ranges))
         self.assertFalse(gaps.unnamed_library(0x42a000, "cited", []))          # a tree from before library.tsv
 
+    def test_replaced_plumbing_leaves_out_only_what_d2d_doesnt_port(self):
+        replaced = {0x409ab0}
+        self.assertTrue(gaps.replaced_by_d2d(0x409ab0, "cited", replaced))
+        self.assertTrue(gaps.replaced_by_d2d(0x409ab0, "oracle", replaced))     # checked, still not d2d's
+        self.assertFalse(gaps.replaced_by_d2d(0x409ab0, "ported", replaced))    # a port counts again
+        self.assertFalse(gaps.replaced_by_d2d(0x409ab0, "verified", replaced))
+        self.assertFalse(gaps.replaced_by_d2d(0x409ac0, "cited", replaced))
+        self.assertFalse(gaps.replaced_by_d2d(0x409ab0, "cited", set()))        # a tree from before replaced.tsv
+
     def test_tables_skip_headers_and_stop_at_a_heading(self):
         lines = ["# Title", "| What | Where |", "|---|---|", "| a | FUN_00401000 |", "",
                  "## Traced", "| What |", "|---|", "| b |"]
@@ -184,7 +193,7 @@ machine.call(0x4010c0)
     def test_written_badge_tracks_byte_weighted_gap_map(self):
         totals = {status: {"functions": 1, "bytes": size} for status, size in
                   zip(gaps.LEVELS, (5, 5, 40, 30, 20))}
-        totals.update(library=0, dead=0, platform=0, unnamed_library=0, out_of_scope={"functions": 0, "bytes": 0})
+        totals.update(library=0, dead=0, platform=0, unnamed_library=0, replaced=0, out_of_scope={"functions": 0, "bytes": 0})
         summary = {"totals": totals, "generated": {"commit": "abc", "date": "2026-01-01"},
                    "remaining": {}, "modules": {}, "port_next": [], "blocking": [], "gaps": [],
                    "oracles": {"scripts": [], "missing": {}}, "credits": []}

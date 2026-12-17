@@ -14,10 +14,12 @@
 #include <rules.hpp>
 #include <skills.hpp>
 
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <utility>
 #include <vector>
 
@@ -133,20 +135,44 @@ auto Fight::item_cast(const ItemCast& cast, std::uint32_t now_ms) -> bool {
 // FUN_005c0470 for each of the wearer's layers of the stat (rules::event_skills), on the wearer's seed (+0x20): an
 // ItemTgtDo row is cast by the other on itself; no row on these stats has one in 1.14d's Skills.txt (only Teleport,
 // a skill when struck), so d2d casts none for it.
-// ponytail: the order of the wearer's hooks on one event: each (stat, layer) key's hook goes on at the head of the
-// unit's list (FUN_005c0ad0) as its total turns nonzero, and FUN_005c0c30 walks from the head: the newest key first.
-// The order FUN_0055b800 runs as an item's stats join the wearer's (StatsEx's callback, FUN_00626d40) isn't traced,
-// so the layers go in the gear's order, after the freeze and the howl.
+// Its layers in the order the wearer's hooks run: the newest key first (rules::item_hooks).
+auto Fight::file_worn_hooks(bool merc) -> void {
+        d2d::rules::file_hooks(gear_hung_props(*game_data, merc ? actor->character.merc_items : actor->character.items), merc ? actor->merc_hook_filing : actor->hook_filing);
+    }
+
+// The stat callbacks come as each item moves (FUN_0055dbc0 after each server move), so a move's change is seen
+// before the next one can undo it.
+auto Fight::gear_worn(std::uint32_t now_ms) -> void {
+        file_worn_hooks(false);
+        if (actor->merc) file_worn_hooks(true);
+        gear_auras_worn(now_ms);
+    }
+
+auto Fight::worn_hooks(bool merc, std::span<const int> stats) -> std::vector<d2d::rules::ItemHook> {
+        const auto props = gear_hung_props(*game_data, merc ? actor->character.merc_items : actor->character.items);
+        auto& filed = merc ? actor->merc_hook_filing : actor->hook_filing;
+        d2d::rules::file_hooks(props, filed);
+        return d2d::rules::item_hooks(props, stats, filed);
+    }
+
+auto Fight::worn_event_skills(int stat, bool merc) -> std::vector<d2d::rules::EventSkill> {
+        const std::array stats{ stat };
+        std::vector<d2d::rules::EventSkill> out;
+        for (const auto& hook : worn_hooks(merc, stats)) out.push_back(d2d::rules::event_skill(hook));
+        return out;
+    }
+
 auto Fight::item_event_skills(int stat, bool merc, int other, bool record, bool record_flag_20, std::uint32_t now_ms) -> void {
         if (merc && (!actor->merc || !actor->merc->alive())) return;
-        const auto props = gear_props(*game_data, merc ? actor->character.merc_items : actor->character.items);
-        for (const auto& event_skill : d2d::rules::event_skills(props, stat)) {
-            const auto* row = game_data->skills.get(event_skill.skill);
-            auto& seed = merc ? actor->merc->seed : actor->seed;
-            const auto cast = d2d::rules::event_cast(event_skill.chance, record, record_flag_20, other >= 0, row != nullptr, row && row->item_tgt_do, seed);
-            if (cast.cast && !cast.by_other)
-                static_cast<void>(item_cast({ .skill = event_skill.skill, .level = event_skill.level, .target = other, .merc = merc, .item_flag = cast.item_flag }, now_ms));   // a refused cast is no cast
-        }
+        for (const auto& event_skill : worn_event_skills(stat, merc)) item_event_skill(event_skill, merc, other, record, record_flag_20, now_ms);
+    }
+
+auto Fight::item_event_skill(const d2d::rules::EventSkill& event_skill, bool merc, int other, bool record, bool record_flag_20, std::uint32_t now_ms) -> void {
+        const auto* row = game_data->skills.get(event_skill.skill);
+        auto& seed = merc ? actor->merc->seed : actor->seed;
+        const auto cast = d2d::rules::event_cast(event_skill.chance, record, record_flag_20, other >= 0, row != nullptr, row && row->item_tgt_do, seed);
+        if (cast.cast && !cast.by_other)
+            static_cast<void>(item_cast({ .skill = event_skill.skill, .level = event_skill.level, .target = other, .merc = merc, .item_flag = cast.item_flag }, now_ms));   // a refused cast is no cast
     }
 
 // FUN_005c0670 (item event 30: killed, 10; levelup, 12) for each of the wearer's layers of stat 197 / 199, on the
@@ -156,8 +182,7 @@ auto Fight::item_event_skills(int stat, bool merc, int other, bool record, bool 
 // Rainbow Facet) is dropped: d2d's merc keeps no self states (Blaze's fire trail, Venom's poison on its blows).
 auto Fight::death_level_skills(int stat, bool merc, int other, std::uint32_t now_ms) -> void {
         if (merc && (!actor->merc || !actor->merc->alive())) return;
-        const auto props = gear_props(*game_data, merc ? actor->character.merc_items : actor->character.items);
-        for (const auto& event_skill : d2d::rules::event_skills(props, stat)) {
+        for (const auto& event_skill : worn_event_skills(stat, merc)) {
             auto& seed = merc ? actor->merc->seed : actor->seed;
             const auto cast = d2d::rules::death_level_cast(event_skill.chance, other >= 0, game_data->skills.get(event_skill.skill) != nullptr, seed);
             if (cast.cast)

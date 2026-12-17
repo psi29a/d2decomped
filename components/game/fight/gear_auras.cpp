@@ -15,6 +15,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <iterator>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -32,13 +33,24 @@ namespace d2d::game {
 // stays off until its holder lives and wears it again (gear_auras_worn).
 // ponytail: a merc's Redemption (Phoenix) pulses nothing: d2d's merc has no corpse walk.
 auto Fight::gear_aura_pulse(std::size_t index, std::uint32_t now_ms) -> void {
-        auto& worn = actor->gear_auras[index];
-        const auto* skill = game_data->skills.get(worn.skill);
-        const bool alive = worn.merc ? actor->merc && actor->merc->alive() : !dead();
-        if (!skill || !alive) { worn.next = Hero::GearAura::kDropped; return; }
-        worn.next = aura_due(*skill, worn.level, now_ms);
-        worn.cast = true;
-        gear_aura_cast(*skill, worn.level, worn.merc, now_ms);
+        auto& event = actor->gear_aura_events[index];
+        const auto* skill = game_data->skills.get(event.skill);
+        const bool alive = event.merc ? actor->merc && actor->merc->alive() : !dead();
+        const auto aura = std::ranges::find_if(actor->gear_auras, [&](const Hero::GearAura& worn) { return worn.skill == event.skill && worn.merc == event.merc; });
+        if (!skill || !alive) {
+            event.next = Hero::GearAura::kDropped;
+            if (aura != actor->gear_auras.end() && std::ranges::all_of(actor->gear_aura_events, [&](const Hero::GearAuraEvent& armed) {
+                    return armed.skill != event.skill || armed.merc != event.merc || armed.next == Hero::GearAura::kDropped; }))
+                aura->next = Hero::GearAura::kDropped;
+            return;
+        }
+        if (aura == actor->gear_auras.end()) { event.next = Hero::GearAura::kDropped; return; }   // the stat at 0: dropped, gone next look
+        event.next = aura_due(*skill, aura->level, now_ms);
+        aura->cast = true;
+        aura->next = Hero::GearAura::kDropped;
+        for (const auto& armed : actor->gear_aura_events)
+            if (armed.skill == aura->skill && armed.merc == aura->merc) aura->next = std::min(aura->next, armed.next);
+        gear_aura_cast(*skill, aura->level, event.merc, now_ms);
     }
 
 // FUN_0056f7f0 for a gear aura: the player's do function as its own aura's, the merc's at its spot and level.
@@ -60,42 +72,91 @@ auto Fight::gear_aura_cast(const d2d::rules::Skill& skill, int lvl, bool merc, s
 // value, 1, 1, 0)). A value of 0 calls FUN_005bf5d0: the aurastate off,
 // its list freed, the event dropped. d2d keeps one entry a skill and holder
 // (the player's gear, the merc's) and arms it again when its level changes.
-// ponytail: game.exe keys event 9 by the item, so a second item with the same aura arms a second pulse
-// (both at the summed level); d2d pulses once.
+// The stat callback's owner is the item whose list pushed the change (FUN_00626e10 / FUN_006269f0 pass the list's
+// +0x44), so each item has its own event: a second item with the same aura pulses a second time, both at the summed
+// level, and one taken off while another keeps the sum above 0 leaves its event running. A sum of 0 turns the aura off
+// (FUN_005bf5d0). The callbacks come in the gear's order.
 auto Fight::gear_auras_worn(std::uint32_t now_ms) -> void {
-        std::vector<Hero::GearAura> worn;
+        std::vector<Hero::GearAuraSource> sources;
         const auto add = [&](const std::vector<d2d::d2s::Item>& items, bool merc) {
-            for (const auto& aura : d2d::rules::item_auras(gear_props(*game_data, items))) {
-                const auto* row = game_data->skills.get(aura.skill);
+            for (const auto& [prop, hung, item] : gear_hung_props(*game_data, items)) {
+                if (prop.stat != d2d::rules::kStatItemAura) continue;
+                const int skill = prop.param & 0xffff;
+                const auto* row = game_data->skills.get(skill);
                 if (!row || !row->aura || row->aurastate.empty() || !game_data->states.contains(row->aurastate)) continue;
-                worn.push_back({ .skill = aura.skill, .level = aura.level, .merc = merc });
+                const auto had = std::ranges::find_if(sources, [&](const Hero::GearAuraSource& source) { return source.skill == skill && source.merc == merc && source.item == item; });
+                if (had != sources.end()) had->value += prop.value;
+                else sources.push_back({ .skill = skill, .item = item, .merc = merc, .value = prop.value });
             }
         };
         add(actor->character.items, false);
         if (actor->merc) add(actor->character.merc_items, true);
-        std::vector<std::size_t> cast_now;
-        for (std::size_t k = 0; k < worn.size(); ++k) {
-            auto& aura = worn[k];
-            const bool alive = aura.merc ? actor->merc->alive() : !dead();
-            const auto had = std::ranges::find_if(actor->gear_auras, [&](const Hero::GearAura& old) { return old.skill == aura.skill && old.merc == aura.merc; });
-            // The same level and still pulsing (or dropped while its holder is dead): its clock goes on.
-            if (had != actor->gear_auras.end() && had->level == aura.level && (had->next != Hero::GearAura::kDropped || !alive)) {
-                aura.next = had->next;
-                aura.cast = had->cast;
-                continue;
-            }
-            if (!alive) { aura.next = Hero::GearAura::kDropped; continue; }
-            const auto* row = game_data->skills.get(aura.skill);
-            aura.next = aura_due(*row, aura.level, now_ms);
-            // A new level re-arms it (FUN_005bf510) but leaves what its pulses put; a new one casts at once only if
-            // `immediate`, else its effects wait for its first pulse.
-            aura.cast = row->immediate || (had != actor->gear_auras.end() && had->on());
-            if (row->immediate) cast_now.push_back(k);
+        const auto total = [&](int skill, bool merc) {
+            int sum = 0;
+            for (const auto& source : actor->gear_aura_sources) if (source.skill == skill && source.merc == merc) sum += source.value;
+            return sum;
+        };
+        const auto changed = [&](const Hero::GearAuraSource& source) {
+            const auto had = std::ranges::find_if(actor->gear_aura_sources, [&](const Hero::GearAuraSource& old) { return old.skill == source.skill && old.merc == source.merc && old.item == source.item; });
+            return had == actor->gear_aura_sources.end() || had->value != source.value;
+        };
+        std::vector<Hero::GearAuraSource> calls;                // in the gear's order, then the ones taken off
+        for (const auto& source : sources) if (changed(source)) calls.push_back(source);
+        for (const auto& old : actor->gear_aura_sources)
+            if (std::ranges::none_of(sources, [&](const Hero::GearAuraSource& source) { return source.skill == old.skill && source.merc == old.merc && source.item == old.item; }))
+                calls.push_back({ .skill = old.skill, .item = old.item, .merc = old.merc, .value = 0 });
+        actor->gear_aura_sources = std::move(sources);
+        for (const auto& call : calls) gear_aura_changed(call.skill, call.merc, call.item, total(call.skill, call.merc), now_ms);
+        // A holder alive again: its events dropped while it was dead run again.
+        for (auto& event : actor->gear_aura_events) {
+            const bool alive = event.merc ? actor->merc && actor->merc->alive() : !dead();
+            const auto* row = game_data->skills.get(event.skill);
+            if (event.next == Hero::GearAura::kDropped && alive && row && total(event.skill, event.merc) > 0) event.next = aura_due(*row, total(event.skill, event.merc), now_ms);
         }
-        actor->gear_auras = std::move(worn);
-        for (const std::size_t index : cast_now) {
-            const auto& aura = actor->gear_auras[index];
-            if (const auto* row = game_data->skills.get(aura.skill)) gear_aura_cast(*row, aura.level, aura.merc, now_ms);
+        for (auto& aura : actor->gear_auras) {
+            aura.next = Hero::GearAura::kDropped;
+            for (const auto& event : actor->gear_aura_events)
+                if (event.skill == aura.skill && event.merc == aura.merc) aura.next = std::min(aura.next, event.next);
+        }
+    }
+
+// FUN_005bf510 (a sum above 0): the item's event dropped and armed again at that level, an `immediate` row cast at
+// once; FUN_005bf5d0 (0): the aurastate off, its list freed, the event dropped. Neither looks at the holder's life.
+auto Fight::gear_aura_changed(int skill, bool merc, int item, int total, std::uint32_t now_ms) -> void {
+        const auto* row = game_data->skills.get(skill);
+        if (!row) return;
+        auto aura = std::ranges::find_if(actor->gear_auras, [&](const Hero::GearAura& worn) { return worn.skill == skill && worn.merc == merc; });
+        if (total <= 0) {
+            std::erase_if(actor->gear_aura_events, [&](const Hero::GearAuraEvent& event) { return event.skill == skill && event.merc == merc; });
+            if (aura != actor->gear_auras.end()) actor->gear_auras.erase(aura);
+            return;
+        }
+        if (aura == actor->gear_auras.end()) {
+            actor->gear_auras.push_back({ .skill = skill, .level = total, .merc = merc, .next = Hero::GearAura::kDropped });
+            aura = std::prev(actor->gear_auras.end());
+        }
+        aura->level = total;
+        const auto event = std::ranges::find_if(actor->gear_aura_events, [&](const Hero::GearAuraEvent& had) { return had.skill == skill && had.merc == merc && had.item == item; });
+        const std::uint32_t next = aura_due(*row, total, now_ms);
+        if (event != actor->gear_aura_events.end()) event->next = next;
+        else actor->gear_aura_events.push_back({ .skill = skill, .item = item, .merc = merc, .next = next });
+        aura->next = std::min(aura->next, next);
+        if (!row->immediate) return;
+        aura->cast = true;
+        gear_aura_cast(*row, total, merc, now_ms);
+    }
+
+// FUN_0055f500 after a level: each contributing item's list taken off (FUN_006277f0) and hung again (FUN_00627910)
+// in the inventory's order, so each aura item's change comes twice, the sum without it, then with it.
+// ponytail: only the player's level; a merc's (FUN_0054d130's relink) isn't run.
+auto Fight::gear_auras_relinked(std::uint32_t now_ms) -> void {
+        const auto sources = actor->gear_aura_sources;
+        for (const auto& source : sources) {
+            if (source.merc) continue;
+            int sum = 0;
+            for (const auto& other : sources) if (other.skill == source.skill && !other.merc) sum += other.value;
+            gear_aura_changed(source.skill, false, source.item, sum - source.value, now_ms);
+            gear_aura_changed(source.skill, false, source.item, sum, now_ms);
         }
     }
 

@@ -18,6 +18,7 @@
 #include "panels/store.hpp"
 #include "platform.hpp"
 #include "render/ingame.hpp"
+#include "render/object_frames.hpp"
 #include "render/overhead.hpp"
 #include "render/tile_blit.hpp"
 #include "render/unit_slide.hpp"
@@ -264,6 +265,15 @@ auto ClientSession::draw_view(std::vector<std::uint8_t>& framebuffer, std::vecto
             if (std::size_t(critter.row) < world.game_data->mon_npc.size() && std::abs(critter.x - cam_x) < 14 && std::abs(critter.y - cam_y) < 14) {
                 const auto& anim = scene->npc_anim(world.game_data->mon_npc[std::size_t(critter.row)], critter.walking ? std::string_view("WL") : std::string_view("NU"));
                 if (anim.length_ms() > 0) extra.push_back({ critter.x, critter.y, &anim, critter.dir, nullptr, critter.mode_ms, -3 });
+            }
+        for (const auto& river : river_objects)                   // the river rows: objects of their own, never hovered
+            if (std::size_t(river.kind) < world.game_data->river_objects.size() && std::abs(river.x - cam_x) < 14 && std::abs(river.y - cam_y) < 14) {
+                const auto& object = world.game_data->river_objects[std::size_t(river.kind)];
+                const auto& anim = scene->npc_anim(object, "NU");
+                if (anim.length_ms() == 0) continue;
+                extra.push_back({ river.x, river.y, &anim, 0, nullptr, river.made_ms, -3 });
+                extra.back().object = true;
+                object_timing(object, "NU", extra.back());
             }
         // The host's overhead messages (0x26 type 5): a shrine's comes as
         // its string id in decimal ("3684", ShrMsg1). Each stays

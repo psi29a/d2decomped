@@ -39,6 +39,33 @@ struct EventSkill {
 // The sum of `stat` over `props`.
 [[nodiscard]] int event_value(std::span<const d2d::d2s::ItemProp> props, int stat);
 
+// A worn prop and when its item's list went on the wearer (`hung`: later is newer).
+struct HungProp {
+    d2d::d2s::ItemProp prop;
+    std::uint64_t hung = 0;
+    int item = -1;                        // the item whose list it came on (its unit id); -1 a full set's bonus
+};
+// One of the wearer's hooks: a (stat, layer) key and its total over the gear.
+struct ItemHook {
+    int stat = 0, layer = 0, value = 0;
+    friend bool operator==(const ItemHook&, const ItemHook&) = default;
+};
+// The wearer's hook keys (stat << 16 | layer) in the order they were filed, oldest first
+// (docs/research/re/skills.md "Item stats").
+using HookFiling = std::vector<std::uint32_t>;
+// `filed` brought up to the gear: a key whose total went to 0 comes off, a new one goes on,
+// those of items hung earlier first and of one item the smallest key first.
+void file_hooks(std::span<const HungProp> props, HookFiling& filed);
+// A level gained (FUN_0055f500): each item's list off and on again, in the order the items
+// were hung: a key only it kept up is filed anew, one another item keeps stays where it was.
+void relink_hooks(std::span<const HungProp> props, HookFiling& filed);
+// The hooks of `stats` in the order the wearer's event walk runs them: the key filed last first.
+[[nodiscard]] std::vector<ItemHook> item_hooks(std::span<const HungProp> props, std::span<const int> stats, const HookFiling& filed);
+// The same with every key filed now, from nothing.
+[[nodiscard]] std::vector<ItemHook> item_hooks(std::span<const HungProp> props, std::span<const int> stats);
+// An event skill stat's hook as the skill it casts.
+[[nodiscard]] EventSkill event_skill(const ItemHook& hook);
+
 // One aura the gear gives (item_aura, stat 151): the layer's skill and the
 // unit's stat at that layer, every item's with it summed.
 struct ItemAura {

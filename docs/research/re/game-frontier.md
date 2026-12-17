@@ -10,7 +10,10 @@ decompile and, where the decompiler drops registers, the disassembly
 
 **d2d** column: *matches* (d2d does the same at that site), *no
 counterpart* (d2d has no such state or step, with why), *not compared*
-(the reading stands, d2d's side wasn't followed).
+(the reading stands, d2d's side wasn't followed). A *no counterpart* whose why
+names what of d2d's own does the work (its allocator, `d2d::log`, StormLib,
+SDL) also goes in [replaced.tsv](replaced.tsv), which `tools/gaps.py` keeps
+out of its totals; one whose why is a feature d2d lacks stays counted.
 
 ## The client's pet list (`0x7bb5bc`)
 
