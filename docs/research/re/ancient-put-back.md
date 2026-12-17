@@ -31,8 +31,8 @@ sits at `[F-0x2c]` and a 12-word mode buffer lives at `[EBP-0x20]`.
 | 0x58bf28  | `CALL 0x623830`                      | detaches the map (the wording item_unit_free's row uses) |
 | 0x58bf2e  | `CALL 0x64c370`                      | removes it from the room; that answer's upper word survives — the exit is `MOV AL,1`, so EAX = (answer & 0xffffff00) \| 1 |
 
-The caller ORs the register with -1 anyway, so only the fact of a hit matters
-upstream; the surviving upper bits are recorded because the function returns them.
+The caller reads the answer as a boolean, 1 for a hit and 0 for a miss; the
+function nevertheless returns the surviving upper bits, recorded here.
 
 ## The oracle
 
@@ -42,7 +42,7 @@ back out of the saved-EDI slot, the state test and unmake log their arguments,
 unit_room answers per call from a scripted pair, the mode record runs through
 two logging hooks, and the room event logs (room, x, y). The model predicts both
 stack tricks — the id through the saved slot and the leftover words as the event
-node's x=1/y=id — plus the buffer address at `[entry ESP - 0x28]` and the final
+node's x=1/y=id — plus the buffer address at `[entry ESP - 0x24]` (machine.call's `base - 0x28`) and the final
 EAX formula. Five fixed cases cover a miss, the state present with its unmake,
 the state absent, a found-but-roomless Ancient and the plain hit with its room; random
 padding brings the total to 60. Six planted defects — a miss answering 1, the
