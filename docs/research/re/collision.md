@@ -4259,7 +4259,11 @@ push of a line constant, `FUN_00408090`, `FUN_00408a60("", ...)` and the exit
   `FUN_004caa10`, uses). Walks the list at unit `+0x78`; for each node it
   reads the key at `+0` and the next pointer at `+4` before the call, then
   calls `FUN_004ba790(key, unit, flag)` (**ECX** key, **EDX** unit, flag on
-  the stack), so a call that unlinks the node is safe. Caller: `00465870`.
+  the stack), so a call that unlinks the node is safe. Both paths return EAX 0
+  and the function stores nothing. Named `unit_sound_stop_flagged`. Caller:
+  `FUN_00465870`, four call sites `0x46589e` (flag 0), `0x4658e2`, `0x46590f`
+  and `0x46594f` (flag 1; XrefsTo 2026-12-17). **Verified**:
+  `tools/emu/unit_sound_stop_flagged.py --mutation-check`.
 - **`FUN_004caaa0`** (0x30 bytes): **EAX** unit, stack byte, `RET 4`, line
   `0xc9a`; stores the byte at unit `+0x70`.
 - **`FUN_004cab00`** (0x30 bytes): **EAX** unit, stack dword, `RET 4`, line
