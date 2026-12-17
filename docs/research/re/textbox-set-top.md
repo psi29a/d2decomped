@@ -12,7 +12,7 @@ frontend-text-box.md: `+0x48` the first row (a line holds five cell pointers, a
 colour at `+0x14` and the next line at `+0x1c`), `+0x54` the line count, `+0x90`
 the scrollbar; `+0x50`/`+0x58` are the cached top row's node and its index.
 
-## The disassembly (0x4fba30..0x4fbaa8)
+## The disassembly (0x4fba30..0x4fbaa3)
 
 | Address   | Instruction                          | Reading                                                |
 |-----------|--------------------------------------|--------------------------------------------------------|
