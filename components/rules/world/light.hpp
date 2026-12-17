@@ -112,6 +112,16 @@ constexpr int border_room_light(int level_id, int level_light, int day_light, in
     return day_light;
 }
 
+// The client's frame rate (FUN_0044cce0, each game loop): once over 3000 ms have passed since the last window,
+// the frames drawn in it over 3 (0x7a04a8, read by FUN_0044dae0) and the debug overlay's count over 3 (0x7a04b0,
+// FUN_0044daf0), both counts cleared. A game starts at 25.
+struct FrameRate {
+    int fps = 25, frames = 0;              // 0x7a04a8, 0x7a04ac
+    int debug_rate = 0, debug_frames = 0;  // 0x7a04b0, 0x7a04b4
+    std::uint32_t since_ms = 0;            // 0x7a04b8
+    void tick(std::uint32_t now_ms);
+};
+
 // Light Quality (FUN_00475780, each frame from FUN_00475800). `option`: the
 // Video Options row, 0 Low (0x72da50 set, 0x72a348 clear: always 0), 1 Medium
 // and 2 High (0x72da50 clear: both start at 2; LAB_0047cfcf / cfc1 / cfb1).
@@ -124,8 +134,7 @@ struct LightQuality {
     int level = 0;                         // 0x7b567c
     std::uint32_t changed_ms = 0;          // 0x7b5678
     bool changed = false;
-    int fps = 25, frames = 0;              // 0x7a04a8, 0x7a04ac
-    std::uint32_t since_ms = 0;            // 0x7a04b8
+    FrameRate rate;
     bool counting = false;
     // A frame drawn at `now_ms`: the quality to light it with.
     int frame(int option, std::uint32_t now_ms);

@@ -207,7 +207,7 @@ int main() try {
     for (int frame = 0; frame < 33; ++frame) quality.frame(2, now_ms += 91);
     now_ms += 91;
     const int slow = quality.frame(2, now_ms);
-    assert(slow == 1 && quality.fps == 11);
+    assert(slow == 1 && quality.rate.fps == 11);
     now_ms += 91;
     const int held = quality.frame(0, now_ms);
     assert(held == 1);                                            // Low inside 2000 ms: held

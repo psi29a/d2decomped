@@ -493,6 +493,12 @@ Record: +4 Attack1, +8 Att1Del, +0xc Att1Prb, +0x10 Weapon1, +0x14 Wea1Del,
 Init, +0x74 Taunt, +0x78 Flee, +0x7c.. CvtMo / CvtSk / CvtTgt.
 
 - S1..S4 play Skill1..4 (FUN_004cb890); GH and KB the hit sound.
+  FUN_004cb890 holds one sound: Skill 0xa84 (Sounds.txt `creature_chicken_1`, the chicken's
+  MonSounds Skill1, the only row with it) within 0x19 client frames (FUN_0044db00) of the unit's
+  last mode sound (+0x7c). No chicken reaches an S mode in 1.14d: the server never makes one
+  (FUN_0054e490), and the client critters' moves (FUN_0046c960 / FUN_0046c7d0 from FUN_0046ccd0)
+  hand FUN_004aff60 a walk whose mode argument FUN_0046c960 never reads. So the hold never
+  applies, and d2d keeps none (traced 2026-12-17).
 - **Init** as the monster first shows, outside town (FUN_004cc380).
 - **Neutral** (FUN_004cb460), standing, walking or running: a 1-in-15 roll
   (the client's seed) when it's 30 + rand(90) ticks after any monster's last
