@@ -2240,6 +2240,18 @@ FUN_0066f050 and the allocator.
   type 4 with sub-type 0, 4, 8, 0x10, 0x1d or 0x27. FUN_006663c0(map, pool in
   EAX) fills a floor-layer grid, and for Def 0x1b places once globally (x = -1),
   else for every type 2 / sub-type 0x18 cell places at that column and skips 4.
+- Who runs them: FUN_00667890, the first time a room of a preset comes up,
+  for LvlPrest Def 1, 3, 26..28 and 300 when the room has flag 0x40000.
+  FUN_0066b3e0 sets that from level +4 bit 0x10, which FUN_00642ae0 sets
+  from act +0x8c bit 0: the client's DRLG only. The record is the
+  preset's (room +0x20 → +8): +0xc its DS1, whose +0x10 is the file's
+  height − 1, +0x3c its first floor layer. The units are objects 0x28..0x2a
+  (Objects.txt River1..3, drawn: Trans 7, 8 frames, FrameDelta0 128) and 0x41
+  ("invisible river sound1"), flags 1; the client's room bring-up
+  (FUN_00466820) makes each unit with flags bit 0 as a client-only unit.
+  `tools/emu/drlg_river.py` runs FUN_006663c0 for real (only FUN_0066bf30
+  hooked) on the 18 DS1s of those Defs; d2d: `drlg::river_rows`,
+  tests/test_drlg_river.cpp.
 - FUN_00666990(room, pool) allocates 0x30 bytes once (line 0x7ac) for at most
   six navigation points, taken from wall grid cells of type 10 with sub-type
   0x17 to 0x1b, stored as world x + 2, y + 2, and records the count at +0xf4.
