@@ -1724,6 +1724,20 @@ std::uint32_t exp_after_award(std::uint32_t exp, std::int32_t award, std::uint32
     return std::min(exp + std::uint32_t(award), cap);
 }
 
+// FUN_00611800 (class, level): the bin's row level + 1, the class's column (a class past 0..6 reads 0's; every
+// column is the Amazon's in 1.14d). It checks no level; d2d answers -1 past the table.
+std::int64_t exp_of_level(const std::vector<std::int64_t>& exp_next, int level) {
+    return level >= 0 && std::size_t(level) < exp_next.size() ? exp_next[std::size_t(level)] : -1;
+}
+
+// FUN_00611860 (class, exp): from the row of level 0, a level for each threshold at or under `exp` (unsigned),
+// stopping at the class's MaxLvl (the bin's row 0).
+int level_of_exp(const std::vector<std::int64_t>& exp_next, int max_level, std::uint32_t exp) {
+    int level = 0;
+    while (std::size_t(level) < exp_next.size() && exp >= std::uint32_t(exp_next[std::size_t(level)]) && level < max_level) ++level;
+    return level;
+}
+
 // Adds an award and its lastexp stat, then applies FUN_0057e510's level-up effects.
 int gain_exp(d2d::d2s::Stats& stats, std::int64_t exp, const std::vector<std::int64_t>& exp_next, const ClassGains& gains, int max_level) {
     using namespace d2d::d2s;
@@ -1736,8 +1750,7 @@ int gain_exp(d2d::d2s::Stats& stats, std::int64_t exp, const std::vector<std::in
     int gained = 0;
     for (;;) {
         const auto lvl = stats.get(kLevel);
-        if (lvl < 1 || std::size_t(lvl) >= exp_next.size() || exp_next[std::size_t(lvl)] <= 0
-            || stats.values[kExp] < exp_next[std::size_t(lvl)] || lvl >= 99) break;
+        if (lvl < 1 || lvl >= level_of_exp(exp_next, max_level, std::uint32_t(stats.values[kExp]))) break;
         ++stats.values[kLevel];
         ++gained;
         stats.values[kStatPts] += gains.stat_per_level;
