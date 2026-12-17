@@ -180,7 +180,7 @@ def expected(cfg, tables, claim=None):
 def make_tree(rng, size, wide=()):
     """A code/length table: each entry's code fits its length."""
     tree = []
-    for symbol in range(size):
+    for _ in range(size):
         length = rng.randrange(1, 16)
         code = rng.randrange(1 << length)
         tree.append((code, length))
