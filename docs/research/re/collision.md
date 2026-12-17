@@ -2207,7 +2207,7 @@ same `.\UNIT\PlrSkills.cpp` for both). The row's own `+0x2e` short field
 then picks one of two calls, each with the unit and the original EDX value
 forwarded and a literal third argument: `0x43` ('C') gates on
 `skill_get_flags` (`FUN_006446a0`, `names.tsv:1299`) bit 0 before calling
-**`FUN_004c9060`**; `0x4c` ('L') calls **`FUN_004c9990`** unconditionally.
+**`FUN_004c9990`**; `0x4c` ('L') calls **`FUN_004c9060`** unconditionally.
 The literal third argument is the only other difference between the pair:
 `FUN_004d8520` passes 1, `FUN_004d85c0` passes 0.
 
