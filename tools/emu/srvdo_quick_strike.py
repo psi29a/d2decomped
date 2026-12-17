@@ -21,7 +21,7 @@ signed short at the row's `+0x48` and, when it is negative and the unit's
 first word is 1, replaces it with `FUN_0063e6b0(context, unit, unit, 1)`
 (council-s1.md: the mode's missile-field selector). The value is checked
 against the limit at `+0xb6c` (the `strike_approach_gate` pattern), then
-`FUN_0056ecb0(context, value, unit, skill, level, 0, 0, 0, 1)` fires the
+`FUN_0056ecb0(context, value, unit, skill, level, 0, 0, 0, 0, 1)` fires the
 missile and the handler answers 1; each failed gate answers 0. Re-check with
 
     "$GHIDRA_INSTALL_DIR/support/analyzeHeadless" tools/ghidra/project \
@@ -34,16 +34,15 @@ The oracle runs the real parent so the branch executes with its genuine
 inherited frame, and hooks the five callees as recorders: the unit getter
 answers the case's fake target, the pair helpers and the missile answer 0,
 the selector answers the case's fallback. Each case checks the ordered
-events, EAX, the register picture at the `ret` (the branch's push/pop
-shuffle: EBX the entry ECX, EDI the unit argument — the parent had already
-overwritten ESI with it — and ESI the entry EBX; the guard path restores
-the entry EDI/ESI instead), ESP (the `ret 8` balance) and
+events, EAX, the register picture at the `ret` (once `FUN_00553540`'s
+`ret 8` has cleaned its two stack words, the epilogues restore the entry EBX,
+EDI and ESI), ESP (the `ret 8` balance) and
 EIP == RET_MAGIC. Fixed cases cover a plain success, a negative id, an id at
 the count, a null row base, a null target, a negative short with a type-2
 unit and with a null unit, the type-1 fallback answering and answering
 below zero, a value at the limit and one below it, a null unit argument with
-a non-negative short, the last row and a zero short. Twenty-seven planted
-bugs are checked: the unit call dropped, answering 0 and its arguments
+a non-negative short, the last row and a zero short. Planted bugs are
+checked: the unit call dropped, answering 0 and its arguments
 swapped; the pair helpers dropped, their flags and their contexts wrong; the
 row short read at +0x4a, read unsigned and read from row 0; the fallback
 skipped, called for any type, its second word wrong and its answer ignored;
@@ -146,9 +145,9 @@ def simulate(world, case, claim=None):
 
     def branch_fail(ecx, edx):
         # the parent set ESI = EDX before the branch, so the saved EDI slot holds U
-        regs = {"EBX": C, "ECX": ecx, "EDX": edx, "ESI": E_BX, "EDI": U, "EBP": 0}
+        regs = {"EBX": E_BX, "ECX": ecx, "EDX": edx, "ESI": E_ESI, "EDI": E_EDI, "EBP": 0}
         if claim == "epilogue_shuffle_wrong":
-            regs["EDI"] = E_EDI
+            regs["EDI"] = U
         return events, 0, regs
 
     skill = case.skill_id
@@ -205,9 +204,9 @@ def simulate(world, case, claim=None):
     fired = case.row_short if claim == "missile_value_wrong" else value
     if claim != "missile_dropped":
         events.append(("missile", 0 if claim == "missile_ctx_wrong" else C, fired, *words))
-    regs = {"EBX": C, "ECX": C, "EDX": fired, "ESI": E_BX, "EDI": U, "EBP": 0}
+    regs = {"EBX": E_BX, "ECX": C, "EDX": fired, "ESI": E_ESI, "EDI": E_EDI, "EBP": 0}
     if claim == "epilogue_shuffle_wrong":
-        regs["EDI"] = E_EDI
+        regs["EDI"] = U                    # an unpopped/shuffled register instead of entry EDI
     return events, 0 if claim == "eax_wrong" else 1, regs
 
 
@@ -224,7 +223,7 @@ class World:
         self.fakes = [machine.alloc(0x20) for _ in range(4)]
         machine.w32(TABLE_GLOBAL, self.table)
         m = machine
-        m.hook(GET_UNIT, self.on_unit, 0)
+        m.hook(GET_UNIT, self.on_unit, 2)
         m.hook(APPLY, self.on_apply, 2)
         m.hook(UNLINK, self.on_unlink, 1)
         m.hook(SELECT, self.on_select, 2)
@@ -240,7 +239,7 @@ class World:
         m.w32(self.table + LIMIT_OFF, case.limit)
         m.w32(self.table + LIMIT_FIELD_OFF, case.limit_b68)
         if case.unit_arg:
-            m.mu.mem_write(case.unit_arg, struct.pack("<I", case.unit_type))
+            m.view("unit", case.unit_arg).type = case.unit_type
         m.mu.mem_write(self.rows + ROW_SHORT_OFF, struct.pack("<H", ROW0_SHORT))
         if not case.base_zero and 0 <= case.skill_id < case.count:
             row = self.rows + case.skill_id * ROW_SIZE
