@@ -33,8 +33,8 @@ values the model computes), the 0x200-byte record span against the writes the
 model applies in the same order, EAX (the second delete's answer), ECX and
 EDX (the last values the body set), EBX/ESI/EDI/EBP (restored to 0), ESP (the
 `ret 0xc` balance) and EIP == RET_MAGIC. Fixed cases cover a plain account,
-empty user, empty password, both empty, a user and a password past the 0x100
-record slots (the copy has no cap, so they overflow into the next fields), a
+empty user, empty password, both empty, a user and a password past the 0x20-byte
+credential slots (the copy has no cap, so they overflow into the next fields), a
 user overlapping the a slot, high bytes, a of zero, g of 1, N of 1, a of 0xff
 bytes and matching texts. Twenty-five planted bugs are checked: the two copies
 dropped, their size wrong, their destinations swapped, a 0x100 truncation
