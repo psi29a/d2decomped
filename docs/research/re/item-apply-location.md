@@ -32,8 +32,9 @@ touching registers.
 ## The oracle
 
 `tools/emu/item_apply_location.py` hooks the assert trio, the room finder, the
-dispatcher and the tail — the first three with no stack words (the caller cleans),
-the last two with their real pops (4 and 2) — each answering a fresh random value
+dispatcher and the tail: ASSERTER, APP_ERROR and INNER take no stack words (the
+caller cleans), EXITER takes one (the `-1` it is called with), and the dispatcher
+and the tail take their real pops (4 and 2). Each answers a fresh random value
 per case; the function's own EAX is then the tail's answer. No object memory is
 needed because nothing dereferences the object. The model reproduces the event
 order: the assert block on a null object followed by the rest of the path, the
