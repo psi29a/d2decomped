@@ -10,7 +10,7 @@ documents its `(size, file, line, flags)` stdcall shape and gateway-ini.md:172
 shows the same call elsewhere. The initializer it finishes with is `sha1_init`,
 `FUN_00425d90` (names.tsv).
 
-## The disassembly (0x41d3b0..0x41d40c)
+## The disassembly (0x41d3b0..0x41d40e)
 
 | Address   | Instruction                          | Reading                                                |
 |-----------|--------------------------------------|--------------------------------------------------------|
