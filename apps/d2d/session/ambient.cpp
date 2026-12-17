@@ -16,9 +16,11 @@
 #include <log.hpp>
 #include <monster_ids.hpp>
 #include <monsters.hpp>
+#include <object_ids.hpp>
 #include <outdoor.hpp>
 #include <quests.hpp>
 #include <rules.hpp>
+#include <units.hpp>
 #include <weather.hpp>
 
 #include <algorithm>
@@ -72,6 +74,31 @@ auto ClientSession::den_tick(std::uint32_t frame_ms) -> void {
         d2d::log::info("Den of Evil: {} light beams in {} rooms", den_beams.size(), level->rooms.size());
     }
 
+// FUN_00466820: the room's own units with flags bit 0, which only the client's DRLG gives a room. Of those d2d
+// makes act 1's river rows (FUN_006663c0), each by the room of its preset that holds it; one in no room of its
+// preset is never made, as game.exe's room takes only its own preset's units (FUN_00666710).
+// ponytail: the river sounds (object 0x41, "invisible river sound1") aren't made: d2d plays no object's sound.
+auto ClientSession::river_up(const d2d::drlg::Outdoor::RoomSeed& room, std::uint32_t frame_ms) -> void {
+    namespace object_ids = d2d::rules::object_ids;
+    if (room.kind != 2 || !d2d::drlg::river_preset(room.def) || !level->assets || room.file < 0 || room.file >= 6) return;
+    const auto preset = level->assets->data.presets.find(room.def);
+    if (preset == level->assets->data.presets.end()) return;
+    const auto* map = preset->second.maps[std::size_t(room.file)];
+    if (!map) return;
+    auto made = river_presets.find({ room.preset_x, room.preset_y });
+    if (made == river_presets.end()) {
+        const int width = preset->second.width ? preset->second.width : map->width() - 1;
+        const int height = preset->second.height ? preset->second.height : map->height() - 1;
+        made = river_presets.emplace(std::pair{ room.preset_x, room.preset_y },
+                                     d2d::drlg::river_rows(room.def, *map, room.preset_x, room.preset_y, width, height)).first;
+    }
+    for (const auto& unit : made->second) {
+        if (unit.id < object_ids::kRiver1 || unit.id > object_ids::kRiver3) continue;
+        if (unit.x < room.x * 5 || unit.y < room.y * 5 || unit.x >= (room.x + room.width) * 5 || unit.y >= (room.y + room.height) * 5) continue;
+        river_objects.push_back({ unit.id - object_ids::kRiver1, (float(unit.x) + 0.5f) / 5, (float(unit.y) + 0.5f) / 5, frame_ms });
+    }
+}
+
 auto ClientSession::critter_tick(std::uint32_t frame_ms) -> void {
         namespace ids = d2d::rules::monster_ids;
         const auto& game_data = *world.game_data;
@@ -95,9 +122,12 @@ auto ClientSession::critter_tick(std::uint32_t frame_ms) -> void {
                         break;
                     }
             }
+            river_up(room, frame_ms);
         };
         if (level->id != critters_level) {
             critters.clear();                              // the last level's go at once
+            river_objects.clear();
+            river_presets.clear();
             critters_level = level->id;
             critter_rooms.clear();
             client_rooms = {};

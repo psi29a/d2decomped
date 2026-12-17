@@ -52,6 +52,7 @@
 #include <light.hpp>
 #include <loading_screen.hpp>
 #include <npc_alert.hpp>
+#include <outdoor.hpp>
 #include <overlays.hpp>
 #include <panel_view.hpp>
 #include <quests.hpp>
@@ -987,6 +988,14 @@ struct ClientSession {
     int critters_level = -1;
     std::vector<bool> critter_rooms;               // by Level::rooms index: its critters made
     d2d::rules::ClientRooms client_rooms;          // the critter level's room lists (FUN_0046c570)
+    // Act 1's river rows (drlg::river_rows): River1..3, each made as the room
+    // of its own preset that holds it comes up, after the room's critters
+    // (FUN_00466820, the client's units with flags bit 0). Drawn, never told
+    // to the host. `kind` indexes GameData::river_objects.
+    struct RiverObject { int kind = 0; float x = 0, y = 0; std::uint32_t made_ms = 0; };
+    std::vector<RiverObject> river_objects;
+    std::map<std::pair<int, int>, std::vector<d2d::drlg::Unit>> river_presets;   // by preset origin, its rows as made
+    void river_up(const d2d::drlg::Outdoor::RoomSeed& room, std::uint32_t frame_ms);
     void critter_tick(std::uint32_t frame_ms);
     // NPC `npc`'s menu, placed by its feet on screen as render_world
     // projects them.

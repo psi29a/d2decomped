@@ -193,6 +193,11 @@ void DebugVerbs::add_level() {
         d2d::game::relevel(level, came_up, session.world.game_data, &session.world.fight.spawning);   // the camp's rooms next door kept; `debug tiles server` shows it
         return std::format("ok {}\n", came_up.size());
     });
+    add("rivers", [this](const Args& /*args*/) -> Reply {   // the client's river rows: River1..3 (0..2), cell, made at (ms)
+        std::string out;
+        for (const auto& river : session.river_objects) out += std::format("{}\t{:.2f}\t{:.2f}\t{}\n", river.kind, river.x, river.y, river.made_ms);
+        return out + "ok\n";
+    });
     add("tiles", [this](const Args& args) -> Reply {   // every picked tile: `x y wall|floor|shadow o<orientation> <dt1>:<index>` (whisper town's form, level cells)
         if (!session.level) return std::nullopt;
         const auto& level = *session.level;
