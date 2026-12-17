@@ -1368,7 +1368,10 @@ their work is not claimed).
   delegates are hooked in the oracle).
 - **Cast `FUN_00549ad0`** (ECX unit, EAX skill, stack game, x, y; `ret 0xc`): no
   unit, mode 0 (death) or 0x11 (dead) answer 2. A dual-wield unit (`FUN_006235a0`)
-  swaps the skill through `FUN_00549960`. Usability (`FUN_00647960`) of 1, 2 or 4
+  swaps the skill through `FUN_00549960` (`dual_wield_skill_swap`, verified
+  against a model (2026-12-16), Run:
+  `cd tools/emu && .venv/bin/python dual_wield_skill_swap.py --exe /path/to/game.exe --mutation-check`).
+  Usability (`FUN_00647960`) of 1, 2 or 4
   (signed, above 0) together with bit 4 of skills.txt byte +7 (the byte mask at
   0x6ce278) retries with the basic attack (`FUN_006439b0(unit, 0, -1)`) and asks
   again. No skill mode (`FUN_00643860`) or any other usability answers 2; usability 1

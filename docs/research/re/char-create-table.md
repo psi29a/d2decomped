@@ -187,11 +187,11 @@ Two runtime primitives own the pool:
 | 4    | `FUN_004fc7a0` | Hitbox                         |
 | 5    | `FUN_005084f0` | (unknown — sub-menu marker?)    |
 | 6    | `FUN_00501290` | Button (chrome + label + click) |
-| 7    | `FUN_005075e0` | (unknown)                       |
+| 7    | `FUN_005075e0` | The kind-7 list control: `list_control_new` (list-control-new.md) |
 | 8    | `FUN_004fd9d0` | The D2Win timer control: see "Kind 8" below |
 | 9    | `FUN_00506b70` | (unknown)                       |
 | 10   | `FUN_00507e50` | The kind-10 control built from `.\Src\D2WinProgressBar.cpp` (`d2win_progressbar_new`, checked by tools/emu/d2win_progressbar_new.py --mutation-check); its handler `kind10_draw_red_rect` paints one rectangle at the record's x, y |
-| 12   | `FUN_00507ca0` | (unknown)                       |
+| 12   | `FUN_00507ca0` | The account list (`D2WinAccountList.cpp`): see "Kind 12" below |
 | 13   | `FUN_004fd770` | (unknown)                       |
 
 So there is no "drawer that iterates the master table". Each kind's
@@ -231,6 +231,21 @@ the ECX argument at +0x40 and the creation tick (`GetTickCount`, via
 `[0x6cc260]`) at +0x44 — then `FUN_004f9210` appends it to the control list
 and EAX hands back the record. Checked by
 `tools/emu/d2win_timer_new.py --mutation-check`.
+## Kind 12: the account-list control (`FUN_00507ca0`)
+
+`FUN_004f93c0` passes a kind-12 record to `FUN_00507ca0`
+(`.\Src\D2WinAccountList.cpp`; stdcall, ECX x = record +4, EDX y = +8, then
++0xc / +0x10 the size, +0x2c a sub-table id, +0x28 a pointer to a two-dword
+pair or 0). It allocates a 0x58-byte control (line 0x24) through the debug
+allocator `FUN_0040b380`, zeroes it and sets type 12, the two state masks ORed
+(`DAT_006ce268 | DAT_006ce270`), x, y, the size, the sub-table id at +0x4c, the
+draw handler `0x507b30`, the grid-select handler `0x507a10` (named
+`slot_store_at_index` in names.tsv), and at +0x50 / +0x54 either the pair's two
+dwords or `{1, 0}` when the pointer is 0. Then `FUN_004f9210` adds it to the
+control list — the same tail as the other D2Win constructors, and it pairs with
+`account_list_destroy` (`FUN_00507af0`, type 0xc). No kind-12 record sits in the
+image's static record pool, so `tools/emu/account_list_create.py` builds each
+case's inputs itself.
 
 ## Char-create init — which records this screen actually shows
 

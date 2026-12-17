@@ -680,9 +680,17 @@ LCG step is `s = s * 0x6ac690c5 + high`, standard drlg step):
 | 4 | 00551850 | |
 | 5 | 00551c00 | |
 | 6 | 00551690 | |
-| 7 | 00551200 | |
+| 7 | 00551200 | CorpseOnStick 0x39 or 0x3a (the object seed's low bit) at the points of one of 4 layouts: (dx, dy) lists at 0x731d9c (6), 0x731dd0 (5), 0x731dfc (5), 0x731e28 (7), paired with their counts at 0x731eb4; the file's counts are 0 and LAB_006caf30 copies them in at startup from the word after each list |
 | 8 | 005516c0 | |
 | 9 | 00551580 | |
+
+`tools/emu/population_entered.py` checks the population end to end: every
+level but the towns, seeds 1-2, Normal, each on a fresh boot, game.exe's
+object groups, their drops, monsters and collision against d2d's
+`drlg-dump` (`diff_drlg.compare`), with a code hook on each ported
+population function in its `ENTERED` table; each must be entered outside
+the table load and every run must match. It shows equal end results for
+those seeds, not each body step by step.
 
 Each PopulateFn draws from the **object seed** (game+0x10f0, `objrgn.cpp`,
 FUN_00546c60) — not the room seed — to pick a subtile and place the unit
