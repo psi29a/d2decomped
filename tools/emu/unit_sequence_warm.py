@@ -49,7 +49,8 @@ MASK32 = 0xFFFFFFFF
 UNIT_SIZE = 0x20
 
 MUTATIONS = ("shift_missing", "first_row_skipped", "mode_load_skipped",
-             "out_offset_wrong", "row_to_incremented", "extra_iteration")
+             "out_offset_wrong", "row_to_incremented", "extra_iteration",
+             "delayed_store")
 
 mutation = None
 
@@ -98,7 +99,11 @@ def model(case, unit):
             to_arg = (row + 1) << 8
         log.append(("row", seq, from_arg & MASK32, to_arg & MASK32))
         if not (mutation == "mode_load_skipped" and row == max(rows - 1, 0)):
-            log.append(("mode_load", unit, 0))
+            if mutation == "delayed_store":
+                model_mode = SENTINEL if row == 0 else ROW_BASE + (row - 1) * 0x100
+            else:
+                model_mode = ROW_BASE + row * 0x100
+            log.append(("mode_load", unit, 0, model_mode & MASK32))
     store = None
     if rows > 0:
         value = ROW_BASE + (rows - 1) * 0x100
@@ -170,7 +175,8 @@ def check(machine, count):
     def mode_load(_emu):
         """gfx_unit_mode_load: log the pair and answer a fixed word."""
         state["log"].append(("mode_load", _emu.mu.reg_read(UC_X86_REG_ECX) & MASK32,
-                             _emu.mu.reg_read(UC_X86_REG_EDX) & MASK32))
+                             _emu.mu.reg_read(UC_X86_REG_EDX) & MASK32,
+                             _emu.r32((_emu.mu.reg_read(UC_X86_REG_ECX) & MASK32) + 0x10) & MASK32))
         return state["mode_ret"]
 
     machine.hook(SEQ_GET, seq_get, 0)
@@ -190,10 +196,13 @@ def main():
     """Parse the arguments, verify the exe and run (with --mutation-check, then each defect)."""
     global mutation
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--exe", type=Path, default=Path(os.environ.get("D2_MPQ_DIR", ".")) / "bin" / "game.exe")
+    parser.add_argument("--exe", type=Path, help="game.exe 1.14d")
     parser.add_argument("--count", type=int, default=60)
     parser.add_argument("--mutation-check", action="store_true")
     args = parser.parse_args()
+    if args.exe is None:
+        env = os.environ.get("D2_GAME_EXE")
+        args.exe = Path(env) if env else Path(emu.data_path()) / "bin" / "game.exe"
     count = max(args.count, len(fixed_cases()))
     if hashlib.sha256(args.exe.read_bytes()).hexdigest() != GAME_SHA256:
         raise SystemExit("requires stock game.exe 1.14d (1.14.3.71)")
