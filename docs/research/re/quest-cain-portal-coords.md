@@ -17,7 +17,7 @@ data block's bytes:
 | +0x96  | camp-side Cain portal exists         |
 | +0xa8 / +0xac | portal x / y                  |
 
-## The disassembly (0x594360..0x5943ac, one stack argument, `ret 4`)
+## The disassembly (0x594360..0x5943ae, one stack argument, `ret 4`)
 
 | Address   | Instruction                            | Reading                                          |
 |-----------|----------------------------------------|--------------------------------------------------|
