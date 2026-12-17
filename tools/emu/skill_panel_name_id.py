@@ -18,7 +18,7 @@ the "str alt" field — comes back in AX. Any failed step answers 0x1506 instead
 The oracle scripts those four table slots and both row arrays in memory, then
 models each step; fixed cases cover a valid middle index, a negative index, an
 index at the Skills count, a negative SkillDesc short whose unsigned reading
-would fit, a SkillDesc at its own count and a null Skills base. Six planted
+would fit, a SkillDesc at its own count, a null Skills base and a null SkillDesc base at index 0. Seven planted
 defects — clamping a negative index, each of the two counts letting one past,
 an unsigned read of the short, the wrong row stride and reading +0x10 instead
 of +0xe — each diverge on a fixed case. Checks game.exe only: d2d has no
@@ -40,6 +40,8 @@ TABLES_SLOT = 0x744304           # the dword the walk loads as `tables`
 DEFAULT_ID = 0x1506             # "an evil force", char-panel.md's Name row
 SKILLS_STRIDE = 0x23C
 DESC_STRIDE = 0x120
+SKILLS_CAP = 12                    # reallocated storage, enough for the fixed/random counts
+DESC_CAP = 33002                   # covers the 33000-entry signed/unsigned fixed case
 STACK_BASE = emu.STACK + emu.STACK_SIZE - 0x1000
 
 
@@ -60,9 +62,16 @@ def build(machine, case):
     """Script the table slots and both row arrays; return nothing."""
     n1 = case["skills_count"]                 # [tables+0xba0]
     n2 = case["desc_count"]                   # [tables+0xb94]
-    tables = machine.alloc(0xBB0)
-    skills_base = 0 if case.get("_null_skills") else machine.alloc((n1 + 2) * SKILLS_STRIDE)
-    desc_base = machine.alloc((n2 + 2) * DESC_STRIDE) if n2 else 0
+    storage = getattr(machine, "_skill_panel_storage", None)
+    if storage is None:
+        storage = {"tables": machine.alloc(0xBB0),
+                   "skills": machine.alloc(SKILLS_CAP * SKILLS_STRIDE),
+                   "desc": machine.alloc(DESC_CAP * DESC_STRIDE)}
+        machine._skill_panel_storage = storage
+    assert n1 + 2 <= SKILLS_CAP and n2 + 2 <= DESC_CAP
+    tables = storage["tables"]
+    skills_base = 0 if case.get("_null_skills") else storage["skills"]
+    desc_base = 0 if (not n2 or case.get("_null_desc_base")) else storage["desc"]
     machine.w32(tables + 0xB8C, desc_base)
     machine.w32(tables + 0xB94, n2)
     machine.w32(tables + 0xB98, skills_base)
@@ -70,7 +79,7 @@ def build(machine, case):
     for i in range(n1 + 2 if skills_base else 0):   # extra rows serve the count bends
         desc = case["_row_descs"][i] if i < len(case["_row_descs"]) else -1
         machine.mu.mem_write(skills_base + i * SKILLS_STRIDE + 0x194, struct.pack("<H", desc & 0xFFFF))
-    for i in range(n2 + 2):                   # each entry's name word is distinct
+    for i in range(n2 + 2 if desc_base else 0):       # each entry's name word is distinct
         word = 0x8000 | (i & 0x3FFF)
         machine.w32(desc_base + i * DESC_STRIDE + 0xE, word)
     machine.w32(TABLES_SLOT, tables)
@@ -108,6 +117,8 @@ def predict(machine, case, mutation=None):
         return DEFAULT_ID                     # the SkillDesc count gate
     stride = 0xE0 if mutation == "entry_stride_wrong" else DESC_STRIDE
     entry = wrap32(desc_base + desc * stride)
+    if entry == 0:
+        return DEFAULT_ID                     # the computed SkillDesc row is null
     off = 0x10 if mutation == "entry_word_offset_wrong" else 0xE
     value = int.from_bytes(machine.read(entry + off, 2), "little")
     return value
@@ -157,6 +168,8 @@ def fixed_cases():
          "_row_descs": [0, 5, 1]},                            # desc 5 == the gate
         {"tag": "null Skills base", "idx": 0, "skills_count": 2, "desc_count": 4,
          "_row_descs": [1], "_null_skills": True},           # row 0 is the null pointer itself
+        {"tag": "null SkillDesc base", "idx": 0, "skills_count": 2, "desc_count": 4,
+         "_row_descs": [0], "_null_desc_base": True},        # computed SkillDesc row is null
     ]
 
 
