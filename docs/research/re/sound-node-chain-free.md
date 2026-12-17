@@ -39,8 +39,9 @@ a zero head is a no-op.
 logs each free with its node pointer, file string, line and extra word, and
 scripts chains of 0..3 nodes in a fake arena. For each case it checks the free
 log against the model round by round, the cleared head word, the post-call ESP
-and the incoming ESI/EDI sentinels; random padding covers the remaining cases up
-to the fixed set's size. Six planted defects — one node only, reversed order,
+and the incoming ESI/EDI sentinels; random padding brings the total to the
+requested `--count` (at least the fixed set's size). Six planted defects — one
+node only, reversed order,
 the tail unfreed, swapped stack words, a wrong file pointer and a junk free for
 an empty chain — each diverge on a fixed case and are caught at the default
 count and at `--count 1`. Checks game.exe only; d2d has no counterpart yet.
