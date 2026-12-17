@@ -183,16 +183,22 @@ struct LightGrid {
     // takes the shade of its neighbour toward the light, or a blend of the
     // two by the angle (FUN_00474b50 / FUN_00474c00) — a blocked neighbour
     // passes its 16 on. `blocked(subtile x, y)`: its collision has 0x22.
-    template <class Blocked> static std::vector<int> shade_square(int x, int y, int radius, Blocked&& blocked) {
+    // `from_corner`: sampled from the square's corner as the player's stamp does, else centred on the light's subtile.
+    template <class Blocked> static std::vector<int> shade_square(int x, int y, int radius, Blocked&& blocked, bool from_corner = false) {
         constexpr int kShadeGrid = 64, kShadeCenter = 32;
         // A square that leaves the 64 x 64 (radius 248 and up) is none here; game.exe's overruns
         // its buffers (lighting.md "Static-light shadow cache"), and d2d's lights stop at 18 x 8.
         if (radius < 1 || radius >> 3 >= kShadeCenter - 1) return {};
         std::vector<int> blocking(kShadeGrid * kShadeGrid, 0), shaded(kShadeGrid * kShadeGrid, 0);
         const int light_x = x >> 3, light_y = y >> 3, radius_cells = radius >> 3, side = radius * 2 >> 3;   // the light's square
+        // FUN_00474a70 (the player's) samples from ((x − x & 7) − radius) >> 3, a subtile up and left of
+        // (x >> 3) − radius_cells unless the radius is a multiple of 8; FUN_004750f0 (a static light's) round the
+        // light's own subtile.
+        const int square_x = from_corner ? ((x - (x & 7)) - radius) >> 3 : light_x - radius_cells;
+        const int square_y = from_corner ? ((y - (y & 7)) - radius) >> 3 : light_y - radius_cells;
         for (int row = 0; row <= side; ++row)
             for (int col = 0; col <= side; ++col)
-                blocking[std::size_t((kShadeCenter - radius_cells + row) * kShadeGrid + kShadeCenter - radius_cells + col)] = blocked(light_x - radius_cells + col, light_y - radius_cells + row) ? 16 : 0;
+                blocking[std::size_t((kShadeCenter - radius_cells + row) * kShadeGrid + kShadeCenter - radius_cells + col)] = blocked(square_x + col, square_y + row) ? 16 : 0;
         auto cell = [&](int idx) { return blocking[std::size_t(idx)] ? blocking[std::size_t(idx)] : shaded[std::size_t(idx)]; };
         auto shade = [&](int from_x, int from_y, int row, int col) {
             int dx = x - from_x, dy = y - from_y;

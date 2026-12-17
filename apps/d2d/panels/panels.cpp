@@ -566,11 +566,6 @@ void draw_hud_hovers(std::vector<std::uint8_t>& framebuffer, const Scene& scene,
     for (const auto& hover : hovers) draw_hover_text(framebuffer, scene, { hover.line }, hover.centre, hover.centre, hover.bottom, hover.bottom);
 }
 
-bool over_run_button(int mouse_x, int mouse_y) {
-    const int width = int(kScreenWidth), height = int(kScreenHeight);
-    return mouse_x >= width / 2 - 0x91 && mouse_x <= width / 2 - 0x80 && mouse_y >= height - 0x1c && mouse_y <= height - 8;
-}
-
 // UI 6 / 7 latch on when points are unspent and their panel is shut, off
 // when none are left; drawn only while not hidden (FUN_004a6a00 /
 // FUN_004a6d50), so on screen that's points and panel shut. The panel
@@ -584,16 +579,6 @@ LevelButtons level_buttons(const d2d::d2s::Stats& stats, bool left_open, bool ri
     if (stats.get(d2d::d2s::kStatPts) != 0 && !char_open) out.stats_x = left_open ? width / 2 + 0x28 : 0x28;
     if (stats.get(d2d::d2s::kSkillPts) > 0 && !tree_open) out.skills_x = (right_open ? width - width / 2 : width) - 0x49;
     return out;
-}
-
-bool over_stats_button(int x, int mouse_x, int mouse_y) {
-    const int height = int(kScreenHeight);
-    return x >= 0 && mouse_x > x && mouse_x < x + 0x22 && mouse_y > height - 0x8b && mouse_y < height - 0x66;
-}
-
-bool over_skills_button(int x, int mouse_x, int mouse_y) {
-    const int height = int(kScreenHeight);
-    return x >= 0 && mouse_x > x && mouse_x < x + 0x21 && mouse_y > height - 0x8a && mouse_y < height - 0x66;
 }
 
 void draw_level_buttons(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const LevelButtons& buttons, int mouse_x, int mouse_y) {
