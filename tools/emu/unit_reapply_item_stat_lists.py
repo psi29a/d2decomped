@@ -66,7 +66,7 @@ class Case:
     """One reapply: the unit, the inventory walk and the layer words."""
 
     def __init__(self, machine, unit_on=True, inv_on=True, types=(4, 5, 4),
-                 owner_ok=(1, 1, 1), item_null=(), out_value=0x2A,
+                 owner_ok=(1, 1, 1), item_null=(), out_value=0x2A, out_values=None,
                  detach_result=0x11, update_result=0x22, first_zero=False):
         self.first_zero = first_zero
         self.unit = machine.alloc(UNIT_SIZE + GUARD_SIZE) if unit_on else 0
@@ -78,11 +78,13 @@ class Case:
                 self.items.append(0)
             else:
                 block = machine.alloc(ITEM_SIZE + GUARD_SIZE)
-                machine.w32(block, item_type & 0xFFFFFFFF)
+                machine.view("unit", block).type = item_type & 0xFFFFFFFF
                 self.items.append(block)
         self.types = tuple(types)
         self.owner_ok = tuple(1 if flag else 0 for flag in owner_ok)
         self.out_value = out_value & 0xFFFFFFFF
+        self.out_values = tuple(v & 0xFFFFFFFF for v in out_values) if out_values else tuple(
+            self.out_value for _ in types)
         self.detach_result = detach_result & 0xFFFFFFFF
         self.update_result = update_result & 0xFFFFFFFF
         self.arm(machine)
@@ -92,7 +94,7 @@ class Case:
         if self.unit:
             machine.mu.mem_write(self.unit + UNIT_SIZE,
                                  bytes((GUARD_FILL,)) * GUARD_SIZE)
-            machine.w32(self.unit + 0x60, self.inv)
+            machine.view("unit", self.unit).inventory = self.inv
         if self.inv:
             machine.mu.mem_write(self.inv + INV_SIZE,
                                  bytes((GUARD_FILL,)) * GUARD_SIZE)
@@ -146,11 +148,11 @@ def predict(case, claim=None):
                         pair = (item, case.unit)
                     calls.append(("detach",) + pair)
                 if claim != "update_dropped":
-                    out = case.out_value
+                    out = case.out_values[index]
                     if claim == "update_out_zero":
                         out = 0
                     elif claim == "update_out_wrong":
-                        out = (case.out_value + 1) & 0xFFFFFFFF
+                        out = (case.out_values[index] + 1) & 0xFFFFFFFF
                     triple = (case.unit, item, out)
                     if claim == "update_args_swapped":
                         triple = (item, case.unit, out)
@@ -204,7 +206,7 @@ class World:
         self.calls.append(("owner", machine.arg(0)))
         index = self.item_of[machine.arg(0)]
         if self.case.owner_ok[index]:
-            machine.w32(machine.arg(1), self.case.out_value)
+            machine.w32(machine.arg(1), self.case.out_values[index])
             return 1
         return 0
 
@@ -226,7 +228,7 @@ def verify(machine, world, case, claim=None):
     if world.calls != want_calls:
         diffs.append(f"the calls were {world.calls}, the model wants {want_calls}")
     if case.unit:
-        inv_after = machine.r32(case.unit + 0x60)
+        inv_after = machine.view("unit", case.unit).inventory
         if inv_after != want_inv:
             diffs.append(f"the inventory word is {inv_after:#x}, "
                          f"the model wants {want_inv:#x}")
@@ -294,6 +296,7 @@ def fixed_cases(machine):
         Case(machine, types=(4,), owner_ok=(0,)),                  # no stat list found
         Case(machine, types=(4,), item_null=(0,)),                 # a null item
         Case(machine, types=(4, 4), owner_ok=(0, 1), out_value=0x77),  # the two-node mix
+        Case(machine, types=(4, 4), owner_ok=(1, 1), out_values=(0x66, 0x77)),  # two owners, distinct layers
         Case(machine, types=(4, 5), first_zero=True),               # the first node missing
     ]
 
@@ -323,7 +326,7 @@ def describe(case):
     return (f"unit {case.unit:#x}, inv {case.inv:#x}, nodes {len(case.nodes)}, "
             f"types {case.types}, owner_ok {case.owner_ok}, "
             f"null items {tuple(i for i, item in enumerate(case.items) if not item)}, "
-            f"layer {case.out_value:#x}")
+            f"layers {case.out_values}")
 
 
 def main():
