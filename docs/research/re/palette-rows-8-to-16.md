@@ -11,7 +11,7 @@ XrefsTo on 2026-12-17 finds two callers: `d3d_sprite_texture` (named, names.tsv 
 for `FUN_006b5d40`) calls at 0x6b6107 and an unnamed `FUN_006bba00` at 0x6bbae5;
 each pushes four stack words, only three of which this function reads.
 
-## The disassembly (0x6b1dc0..0x6b1e20)
+## The disassembly (0x6b1dc0..0x6b1e1f)
 
 | Address   | Instruction                          | Reading                                                |
 |-----------|--------------------------------------|--------------------------------------------------------|
