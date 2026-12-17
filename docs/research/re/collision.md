@@ -4402,7 +4402,10 @@ sets bit `0x4` of the `+0xc8` flag word. It then calls `0055f590(item,
 1)`. Last it calls `0063cc70(unit +0x60, item)`, adding the item to the
 unit's update list. Callers: `FUN_00579430` at `005794dd` (EDX = the NPC's
 own inventory, `[ESI+0x60]`) and at `005794fe` (EDX = the proxy inventory
-from `00536c50`).
+from `00536c50`). The name is `npc_item_list_repair` (names.tsv); XrefsTo
+measured the two call sites `005794dd` and `005794fe`, both in
+`FUN_00579430` (2026-12-17). **Verified**:
+`tools/emu/npc_item_list_repair.py --mutation-check`.
 
 d2d: no function carries this address. Not traced: what `0055f590` returns
 and whether it tolerates a null item (the `JZ` at `00576c53` skips only the
