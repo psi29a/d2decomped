@@ -5,7 +5,7 @@ label at `+0x64`", the font word at `+0x60`). bnet-gateway-label.md documents on
 hand-off into it ("the unlabeled text setter"): the gateway entry kept at
 `DAT_007795ac`, EDX = 0xa, the mapped wide buffer and a zero stack word.
 
-## The disassembly (0x5009d0..0x500a12, fastcall + two stack words, RET 8)
+## The disassembly (0x5009d0..0x500a11, fastcall + two stack words, RET 8)
 
 | Address   | Instruction                            | Reading                                         |
 |-----------|----------------------------------------|-------------------------------------------------|
