@@ -9,7 +9,7 @@ The caller takes the answer as found/not-found: 0 returns 45; on 1 it demands a
 nonzero second out word (fatal line 0x1538) and then turns the two timing words
 into milliseconds with an `IMUL` by the speed word and the 0x51eb851f divide.
 
-## The disassembly (0x66aa80..0x66aafd)
+## The disassembly (0x66aa80..0x66aafb)
 
 | Address   | Instruction                          | Reading                                                |
 |-----------|--------------------------------------|--------------------------------------------------------|
