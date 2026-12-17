@@ -195,6 +195,7 @@ int main() try {
     actor.gear_auras[0].cast = false;
     assert(elem_max(fight.merc_fighter()) == 0);
     std::printf("OK: the merc's gear Holy Fire adds its fire to the merc's blows\n");
+
     return 0;
 } catch (const std::exception& error) {
     std::fprintf(stderr, "test_gear_auras: %s\n", error.what());

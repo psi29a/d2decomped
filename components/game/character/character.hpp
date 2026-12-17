@@ -8,6 +8,7 @@
 
 #include <d2s.hpp>
 #include <d2s_items.hpp>
+#include <item_events.hpp>
 #include <rules.hpp>
 #include <skills.hpp>
 
@@ -68,6 +69,8 @@ int armor_speed(const GameData& game_data, const d2d::d2s::Item& item);
 // Everything the character's gear gives: worn items (slots 1..10), what's
 // socketed in them, their set bonuses on, inventory charms.
 std::vector<d2d::d2s::ItemProp> gear_props(const GameData& game_data, const std::vector<d2d::d2s::Item>& items);
+// gear_props, each with when its item's list went on the wearer (rules::item_hooks orders the event hooks by it).
+std::vector<d2d::rules::HungProp> gear_hung_props(const GameData& game_data, const std::vector<d2d::d2s::Item>& items);
 
 // A skill an item's charges give (stat 204, item_charged_skill: param
 // skill << 6 | level, value max << 8 | left). game.exe keeps one skill
