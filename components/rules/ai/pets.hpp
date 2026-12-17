@@ -856,6 +856,10 @@ void death_sentry_think(PetBrain<World>& brain) {
 // dword at 0x73d07c): +0x14 -1 (its first think sets its last frame), +0x18 1,
 // +0x1c 0 (its missile not made yet).
 inline std::array<int, 3> blade_sentinel_init() { return { -1, 1, 0 }; }
+// The sentries' init (FUN_005ea290, MonAI 101 / 104): +0x14 the game frame, +0x18 -1; +0x1c as it was.
+inline void sentry_init(std::array<int, 3>& ctrl, int frame) { ctrl[0] = frame; ctrl[1] = -1; }
+// Vines' and CycleOfLife's init (FUN_005ec6a0): +0x14 0; the rest as they were.
+inline void vine_init(std::array<int, 3>& ctrl) { ctrl[0] = 0; }
 
 // MonAI 102 BladeCreeper (FUN_005ea540: Blade Sentinel). +0x14 its last
 // frame (Skill1's calc on), then it dies. Its missile is made once (+0x1c).
