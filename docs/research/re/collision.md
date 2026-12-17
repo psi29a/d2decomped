@@ -5138,7 +5138,10 @@ Re-check: `python3 tools/ghidra/fn.py 0055b350 0055b3a0 0055b3f0 0055b440
 - **`FUN_0055b620`** (`0055b620`..`0055b64e`, **EDX** the new player, plain
   `RET`): null unit asserts line `0x14f`; otherwise `FUN_005538d0(game, 0x55b540,
   unit)` with ECX still the game. Sole caller: `0052d5e1`
-  (`UpdateClients` in the db). ECX is not tested.
+  (`UpdateClients` in the db). ECX is not tested. Traced with
+  tools/emu/joiner_relations_broadcast.py (joiner-relations-broadcast.md,
+  added 2026-12-17): the oracle pins the three forwarded words, EAX as the
+  iterator's answer and the fatal path's line, text, site and exit code.
 - **`FUN_0055b650`** (`0055b650`..`0055b6b4`, **ECX** game, **EDX**
   player, plain `RET`): walks the player's list; for each node whose `+0xc`
   field is exactly 2 (the pending-invite value), looks the player up

@@ -2458,6 +2458,7 @@ address	name	evidence
 0055b440	player_relation_party_send	send the matching node's low +0xc byte through FUN_0053ddc0 (party.md)
 0055b4c0	player_relation_flags_send	send the matching node's low 16 flags through FUN_0053de20, S-to-C 0x8c (party.md)
 0055b540	player_relations_join_sync	add both ways, update party bools, send both and all self relation flags (party.md)
+0055b620	joiner_relations_broadcast	ECX game (forwarded untested), EDX new player: pushes the unit and calls FUN_005538d0(game, 0x55b540 = player_relations_join_sync, unit); a null unit asserts line 0x14f then exits -1. Caller 0052d5e1 join flush (collision.md batch 29; tools/emu/joiner_relations_broadcast.py)
 0055b6c0	player_relation_hostile_stamp	self ECX, other EDX: pair +8, or player data +0x160 for null other (party.md; player_relations.py)
 0055b720	player_relation_hostile_stamp_set	self ECX, other EDX, stamp stack: pair +8 if present, self +0x160 = GetTickCount (party.md; player_relations.py)
 0055b7e0	monster_stats_of	ECX unit: type 1 with unit +0x14 set, the first dword there (FUN_005c5f50 reads Drain, record +0xa0 by difficulty, off it); 0 for a null unit, a player or no data (cited, decompile and FUN_005c5f50's asm)
