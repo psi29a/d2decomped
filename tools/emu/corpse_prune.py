@@ -5,7 +5,7 @@
 
 # gaps-runs: FUN_0057f690
 
-FUN_0057f690 (`0x57f690..0x57f700`, 112 bytes) prunes a player's corpse list
+FUN_0057f690 (`0x57f690..0x57f6ff`, 112 bytes) prunes a player's corpse list
 (player-frontier.md "Too many corpses"). EAX is the player unit, one stack word
 w1 = [EBP+8] the game pointer and `RET 4` pops w1 alone; ECX/EDX arrive unused.
 Its only caller is the death wrapper FUN_0057f700 at 0x57f71c, which prunes and
