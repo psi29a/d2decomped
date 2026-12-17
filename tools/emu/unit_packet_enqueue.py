@@ -22,7 +22,7 @@ address of `length` bytes to copy into the unit's queue.
     keep: MOV EAX,[0x7a5230]                ; DAT_007a5230, the cached slot size
           CMP EBX,EAX ; JLE ok              ; a length over the slot is fatal
             PUSH 0x127f ; CALL 0x408090     ; assert_caller_address, line 4735
-            PUSH EAX ; PUSH 0x6cc837 ; CALL 0x408a60 ; AppError(answer, "")
+            PUSH EAX ; PUSH 0x6cc837 ; CALL 0x408a60 ; AppError("", answer)
             ADD ESP,0xc ; PUSH -1 ; CALL 0x681e09 ; the game's exit does not return;
                                             the oracle hooks it and lets the code on
     ok:   MOV EDX,[ESI+4] ; MOV ECX,[EBP+8]
@@ -35,9 +35,9 @@ address of `length` bytes to copy into the unit's queue.
 
 The growth (EAX and EDI the unit at the call; with no record it allocates a zeroed
 16-byte record, then a buffer of slot × (count + 5) with the old contents copied,
-net-packets.md:975) and the copy (`0x6829c0`, destination, source and size pushed
-in that order and the callee pops nothing, gamedata-record-copy.md:21; it bounds-
-checks the pair first, 0x6829d0..0x6829da) are hooked, logged with each argument
+net-packets.md:975) and the copy (`0x6829c0`, which receives `(dest, source, size)`;
+the caller pushes `size`, then `source`, then `dest`, and the callee pops nothing,
+gamedata-record-copy.md:21; it bounds-checks the pair first, 0x6829d0..0x6829da) are hooked, logged with each argument
 and — for the copy — performed by the hook itself. The assert trio answers scripted
 values; the exit hook's answer becomes EAX, which on the fatal branch is also the
 multiplier: nothing reloads the slot-size word after that branch joins the enqueue
@@ -187,7 +187,7 @@ def model(case):
          and rec["count"] + 1 == rec["cap"])
     if grew:
         if not dropped:
-            log.append(("grow", case["unit"]))
+            log.append(("grow", case["unit"], case["unit"]))
         rec = case["rec1"]
     length = case["length"]
     over = length >= case["slot"] if mutation == "size_gate_strict" else length > case["slot"]
@@ -228,7 +228,7 @@ class Rig:
 
     def grow(self, machine):
         mu = machine.mu
-        self.log.append(("grow", mu.reg_read(UC_X86_REG_EDI)))
+        self.log.append(("grow", mu.reg_read(UC_X86_REG_EAX), mu.reg_read(UC_X86_REG_EDI)))
         return self.script["rec1"]
 
     def assert_caller(self, machine):
@@ -318,10 +318,13 @@ def main():
     global mutation
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--exe", type=Path, default=Path(os.environ.get("D2_MPQ_DIR", ".")) / "bin" / "game.exe")
+    parser.add_argument("--exe", type=Path, help="game.exe 1.14d")
     parser.add_argument("--count", type=int, default=60)
     parser.add_argument("--mutation-check", action="store_true")
     args = parser.parse_args()
+    if args.exe is None:
+        env = os.environ.get("D2_GAME_EXE")
+        args.exe = Path(env) if env else Path(emu.data_path()) / "bin" / "game.exe"
     count = max(args.count, len(fixed_specs()))
     if hashlib.sha256(args.exe.read_bytes()).hexdigest() != SHA256:
         raise SystemExit("requires stock game.exe 1.14d (1.14.3.71)")
