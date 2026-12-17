@@ -5,7 +5,7 @@ Run: cd tools/emu; .venv/bin/python -u room_tile_entry_flags_or.py --exe ../../.
 
 # gaps-runs: 0064c700
 
-Read from the disassembly (0x64c700..0x64c77e, RET 8) and from collision.md
+Read from the disassembly (0x64c700..0x64c780, RET 8) and from collision.md
 ("The grid (FUN_0064c900)"): the room's collision grid record keeps a word
 row stride at +8 and the u16 cell array at +0x20, the two words the siblings
 room_tile_flags_or (0x64c580) and room_tile_flags_andnot (0x64c640) read too.
