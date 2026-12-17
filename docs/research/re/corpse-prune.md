@@ -11,7 +11,7 @@ list head at 0x63d570 and the node's next link at 0x63d610, are one-instruction
 accessors of inventory +0x34 and node +0xc. The unit lookup FUN_00552f60 takes
 (the game) in ECX, type 0 in EDX and the id on the stack (collision.md).
 
-## The disassembly (0x57f690..0x57f700)
+## The disassembly (0x57f690..0x57f6ff)
 
 | Address   | Instruction                          | Reading                                                |
 |-----------|--------------------------------------|--------------------------------------------------------|
