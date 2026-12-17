@@ -15,7 +15,8 @@ of the room (`FUN_00619660/6a0/6e0`), `FUN_0064c790`:
 - adds bits from the tile entry's own flags (+0x14 of a 0x30 record):
   0x02 → 0x10, 0x40 → 0x01, 0x80 → 0x04, over the whole tile
   (`FUN_0064c700`): FUN_0066db20's tile flags, each word sharing the
-  tile ORs its own in.
+  tile ORs its own in. The OR over the tile's 5x5 subtiles is verified by
+  `tools/emu/room_tile_entry_flags_or.py` (room-tile-entry-flags-or.md).
 
 The grid lives at room1 +0x20 (`{x, y, w, h}` in subtiles, then the room's
 tile rect; u16 cells from +0x24, row-major). It's made with the room1
