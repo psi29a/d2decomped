@@ -36,9 +36,8 @@ import os
 import random
 from pathlib import Path
 
-from unicorn.x86_const import (UC_X86_REG_EBX, UC_X86_REG_EBP, UC_X86_REG_ECX,
-                               UC_X86_REG_EDX, UC_X86_REG_EIP, UC_X86_REG_ESI,
-                               UC_X86_REG_ESP, UC_X86_REG_EDI)
+from unicorn.x86_const import (UC_X86_REG_EBX, UC_X86_REG_EBP, UC_X86_REG_EIP,
+                               UC_X86_REG_ESI, UC_X86_REG_ESP, UC_X86_REG_EDI)
 
 import emu
 
@@ -275,7 +274,7 @@ def random_cases(rng, machine, count):
         search = rng.choice(pool)
         length = rng.randrange(0, 5)
         headers = []
-        for index in range(length):
+        for _ in range(length):
             ident = search if rng.random() < 0.4 else rng.choice(pool)
             headers.append((ident, rng.choice((0, 4, 8, 0x10, rng.randrange(0x100)))))
         if rng.random() < 0.7:
