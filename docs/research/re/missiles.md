@@ -362,8 +362,62 @@ budget and the ninth costs 1, so the budget decides how far the ring gets while
 the arms run to the end unless it lands on exactly 0.
 
 d2d carries the nova's 64 as `rules::kNovaRing`
-(`components/rules/combat/missiles.hpp`); this burst's two tables have no row
-there yet. `tools/emu/missile_star_burst.py --mutation-check` proves the trace.
+(`components/rules/combat/missiles.hpp`), and this burst as
+`rules::star_offsets` (`components/rules/combat/missile_hits.cpp`; none for a
+count over 40, where game.exe halts). `tools/emu/missile_star_burst.py
+--mutation-check` proves the trace; its `--inc` writes game.exe's offsets for
+every count 1..40 (`tests/star_burst_cases.inc`), which
+`tests/game/test_catapult_hits.cpp` holds `rules::star_offsets` to.
+
+A count of 4 (the catapults' charged ball at level 1: sHitPar1 4, sHitPar2 2)
+makes 12: the first, two pairs, then each arm's last (the budget is then
+below 0, never exactly 0, so all seven arms run).
+
+The callback `0x5ac040` (hit 38's; it isn't a function in Ghidra) is
+`FUN_005c9290`'s body without the index: the missile's frames
+(`FUN_0064a300`) at most 255, not cut to 77; its seed (+0x20) set to {its
+path's target x, 666} (`FUN_00648a00`, `FUN_00650e40`); path type 10
+(`FUN_00648cf0`) with those frames (`FUN_00648e70`); and `FUN_00649970`.
+So each bolt wanders as Charged Bolt's of index 0. d2d: `Missile::bolt` 0
+(catapultchargedballbolt's Range, 20, is under 77, so the cut d2d's bolts
+take changes nothing).
+
+Re-check: `python3 tools/ghidra/fn.py 005c9290`, and the bytes at
+`0x5ac040..0x5ac093`.
+
+## A scatter round a spot — FUN_005d5bf0 (hit 40, Shock Web)
+
+ECX game, EDX a unit; stack owner, row, count, radius, skill, level (ret
+0x18). `FUN_0056d2c0` gives the target: the unit's target unit's spot
+(`FUN_00553540`), else its path's target point (path +0x10 / +0x12); none
+returns 0. The unit's seed (+0x20) is set to {target x, 666}
+(`FUN_00650e40`, 0x5d5c21). The params block: flags 0x420 (from the start
+unit [2], the target as is; flag 0x400 the Range the frames to get there),
+[1] owner, [2] the unit, [4] row, [0xb] / [0xc] skill and level.
+
+- A count of 1 or less (0x5d5c4b) or a radius under 2 (0x5d5c67): one
+  missile at the target (0x5d5d44), no draw.
+- Else `count` times: x = rand(2 x radius) + target x − radius (0x5d5c89),
+  then y the same (0x5d5ca0), on that seed: −r..r − 1 round the target. It
+  is sent when its squared distance from the unit's own spot (path +0x2 /
+  +0x6) is 4 or more (`FUN_006492a0`, 0x5d5d1c): a spot (1, 1) off it is
+  dropped, (2, 0) is sent.
+
+Hit 40 (`FUN_005ac250`, the catapults' spike ball) hands it its count and
+count / 4, the ball as the unit: its target point is a subtile on from it
+(`FUN_0056ede0` made it at a point), and catapult spike ball's count is its
+skill's calc4 (Skills.txt Catapult Spike Ball: `ln12`, 20 + 5 per level).
+Each catapult spike in air (hit 36, `FUN_005abf70`) lays a catapult spike
+on ground where it comes down.
+
+d2d: `rules::scatter_targets` (`components/rules/combat/missile_hits.cpp`),
+sent by `missiles_update`'s `hit_spawn` for hit 40, and hit 36's spike there
+for a monster's missile. `tools/emu/scatter_targets.py --mutation-check` runs
+game.exe's own on 300 cases; its `--inc` writes them
+(`tests/scatter_targets_cases.inc`, checked by
+`tests/game/test_catapult_hits.cpp`). Shock Web's (`Fight::fire`,
+kShockField) is the older reading: rand(2r + 1) on the caster's seed as it
+is, no distance test. Not changed here.
 
 ## Its frame direction — FUN_00620100 → FUN_006487f0, FUN_00600c90
 
@@ -1068,14 +1122,21 @@ start unit's subtile (as in `FUN_005ab2a0`), [7] / [8] the offset from the
 tables `0x6e2618` / `0x6e25f8`, [10] the row's field `+0x38` << 7 as the
 velocity, skill and level in [0xb] / [0xc] and the level - 1 in [0xd]. The
 offset index steps `param_7 * 4` bytes over 0x20, so a step of 1 makes 8
-(the 8 table entries), 2 makes 4. The return paths I read in the decompile return 1. The order of the register and stack arguments is
-not settled from the decompile, so the skill / level / step roles are the
-most likely reading, not proven.
+(the 8 table entries), 2 makes 4. The return paths I read in the decompile return 1. The stack order is
+(start unit, row, skill, level, step): `tools/emu/missmode.py` (case
+`5ab700`) runs it with each and checks every `FUN_0059fa30` block. The
+tables (read from the image): x `0x6e2618` = 0, 2, 2, 2, 0, −2, −2, −2;
+y `0x6e25f8` = 2, 2, 0, −2, −2, −2, 0, 2: the eight ways two subtiles out,
+from straight down clockwise on screen.
 
 Re-check: `python3 tools/ghidra/fn.py 005ab700`,
-`python3 tools/ghidra/fn.py 0059fa30`.
+`python3 tools/ghidra/fn.py 0059fa30`,
+`cd tools/emu && uv run python missmode.py`.
 
-d2d: not ported (no mention of the tables or of 0x6e2618).
+d2d: `rules::eight_ways` (`components/rules/combat/missile_hits.cpp`), sent
+by `missiles_update`'s `eight_ring` (`components/game/missile_flight.hpp`):
+the sub at Param1 << 7 x 75 / 100, its Range on by (SubStop − SubStart) x
+(level − 1) for a SubLoop sub (flag 8). `tests/game/test_catapult_hits.cpp`.
 
 ## Server hit function 25 — FUN_005ab820
 
@@ -1089,7 +1150,15 @@ eight, step 1 = 8 missiles, 2 = 4) with the missile's skill and level
 
 Re-check: `python3 tools/ghidra/fn.py 005ab820`.
 
-d2d: not ported. `Fight::burst` has no case 25.
+Its one row is pantherpotgreen (Missiles.txt row 239: HitSubMissile1
+rancidgascloud, sHitPar1 1), the Night Slinger's (slinger6) MissA1: eight
+gas clouds where the pot strikes a unit or comes down.
+
+d2d: `missiles_update` (`components/game/missile_flight.hpp`): `eight_ring`
+from the struck foe's subtile before the hit's damage, or at its flight's end
+(`hit_spawn`) from the pot's own; nothing without an owner. `Fight::burst`
+(a player's missiles) has no case 25: no player skill's row uses it.
+`tests/game/test_catapult_hits.cpp`.
 
 ## Server hit function 26 — FUN_005ab8d0 (Grim Ward's start)
 

@@ -188,6 +188,26 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
             foe.struck_by(missile.info->hit_class);
         }
     };
+    // Hit 25 (FUN_005ab820 -> FUN_005ab700: pantherpotgreen), on the unit it struck or where its flight
+    // ended: with an owner (FUN_00552fd0), from that unit's subtile, else its own (flags 0x1f: [5] / [6]),
+    // HitSubMissile1 at every sHitPar1'th (at least 1) of the eight ways (rules::eight_ways) as the
+    // target from there (flag 2), at the sub's Param1 << 7 (flags 4 | 0x10, then x 75 / 100), its skill
+    // and level, and level - 1 in [0xd] (flag 8): a SubLoop sub's Range runs on by (SubStop - SubStart)
+    // x it. It returns 3: the hit's damage, and it ends. tools/emu/missmode.py 5ab700 / 5ab820.
+    const auto eight_ring = [&](const Missile& missile, int at_x, int at_y) {
+        const auto* sub = missile.info ? missile.info->hit_sub_info : nullptr;
+        if (!sub || missile.info->hit_func != 25 || missile.owner < 0) return;
+        const int loops = sub->sub_loop ? (sub->sub_stop - sub->sub_start) * std::max(missile.level - 1, 0) : 0;
+        const float speed = missile_speed((sub->param1 << 7) * 75 / 100);
+        const float from_x = (float(at_x) + 0.5f) / 5, from_y = (float(at_y) + 0.5f) / 5;
+        for (const auto& [way_x, way_y] : d2d::rules::eight_ways(missile.info->hit_par1)) {
+            const float span = std::hypot(float(way_x), float(way_y));
+            Missile cloud = missile_from(missile, *sub, from_x, from_y, float(way_x) / span * speed, float(way_y) / span * speed, now_ms);
+            cloud.dies += std::uint32_t(std::max(loops, 0)) * 40;
+            cloud.aim_at = offset_target(from_x, from_y, way_x, way_y);
+            laid.push_back(std::move(cloud));
+        }
+    };
     // A monster's guided one (missile do 7, FUN_005ae780: Bone Spirit), before its step: rules::guided_frame, its foe's
     // distance FUN_006416d0's (each axis less half the sizes, (short + 2 long) / 2; the missile's Size 1 halves to 0).
     // When it ends, FUN_005adbb0 frees it (FUN_00555600): no hit function (FUN_005adf10 isn't run), no
@@ -532,6 +552,7 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
                 return true;
             }
             if (hit_func == 31 && missile.owner >= 0) leech(missile.owner, element_roll(missile));
+            if (hit_func == 25) eight_ring(missile, int(std::floor(foe.x * 5)), int(std::floor(foe.y * 5)));
             if (hit_func == 55) {
                 const bool player = !foe.monster && !foe.pet;   // unit type 0 (the merc is a monster)
                 const int hit_par1 = missile.info->hit_par1;
@@ -598,12 +619,70 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
     // ways of 0x6e2510 / 0x6e24d0's even entries at Param1 << 7, and every
     // sHitPar1'th odd one at Param2 << 7 (FUN_0059fa30 flags 0x14: x 75 / 100). Both lay nothing
     // without an owner (FUN_00552fd0 gates each, FUN_005acdf0 / FUN_005acf20: missile.owner < 0).
-    const auto hit_spawn = [&](const Missile& missile) {
+    // Hit 36 (FUN_005abf70: the catapults' spike in the air) with no unit: HitSubMissile1 where it is
+    // (FUN_0056ede0, its skill and level), whatever its owner; the spike on the ground.
+    // Hit 38 (FUN_005ac0a0: the catapults' charged ball): with an owner, a star of its count
+    // (Missile::hit_count; FUN_0056d4e0, rules::star_offsets) of HitSubMissile1 from its subtile (flags 3:
+    // [5] / [6] its x / y, FUN_0045adf0 / FUN_0045ae20; flag 2, the target that offset on) at the sub's own
+    // velocity, its skill and level. Each wanders as Charged Bolt's: the create callback 0x5ac040 is
+    // FUN_005c9290's path type 10 on {its target x, 666} (FUN_00650e40), with no index added and its frames
+    // at most 255, uncut (catapultchargedballbolt's Range is 20): Missile::bolt 0.
+    // Hit 40 (FUN_005ac250: the spike ball): with an owner, FUN_005d5bf0 for its count and a quarter of it:
+    // rules::scatter_targets round its target point (FUN_0056d2c0: a missile made at a point aims a subtile on),
+    // on its own seed; each spot gets one HitSubMissile1 from it (flags 0x420: from its spot, the target
+    // as is), its Range the frames to get there (flag 0x400, FUN_0056ee90: FUN_006417f0's distance, at least
+    // 1, << 16 over the path velocity << 4).
+    const auto hit_spawn = [&](Missile& missile) {
         const auto* sub = missile.info ? missile.info->hit_sub_info : nullptr;
-        if (!sub || (missile.info->hit_func != 58 && missile.info->hit_func != 59) || missile.owner < 0) return;
+        if (!sub) return;
+        const int hit_func = missile.info->hit_func;
+        const int at_x = int(std::floor(missile.x * 5)), at_y = int(std::floor(missile.y * 5));
+        const float from_x = (float(at_x) + 0.5f) / 5, from_y = (float(at_y) + 0.5f) / 5;
+        const bool monsters = !missile.friendly && !missile.visual_only;   // a player's goes off in Fight::burst
+        if (monsters && hit_func == 36) {
+            laid.push_back(missile_from(missile, *sub, missile.x, missile.y, 0, 0, now_ms));
+            return;
+        }
+        if (missile.owner < 0) return;
+        if (monsters && hit_func == 25) {
+            eight_ring(missile, at_x, at_y);
+            return;
+        }
+        if (monsters && hit_func == 38 && missile.hit_count) {
+            const float speed = missile_speed(*sub, missile.level);
+            for (const auto& [off_x, off_y] : d2d::rules::star_offsets(*missile.hit_count)) {
+                const float span = std::max(std::hypot(float(off_x), float(off_y)), 0.01f);
+                Missile bolt = missile_from(missile, *sub, from_x, from_y, float(off_x) / span * speed, float(off_y) / span * speed, now_ms);
+                bolt.aim_at = offset_target(missile.x, missile.y, off_x, off_y);
+                bolt.bolt = 0;
+                laid.push_back(std::move(bolt));
+            }
+            return;
+        }
+        if (monsters && hit_func == 40 && missile.hit_count) {
+            const int origin_x = level.world_x * 5, origin_y = level.world_y * 5;
+            const int to_x = missile.aim_at ? int(std::floor(missile.aim_at->first * 5)) : at_x + 1;
+            const int to_y = missile.aim_at ? int(std::floor(missile.aim_at->second * 5)) : at_y + 1;
+            const int velocity = d2d::rules::missile_velocity(sub->vel, sub->vel_lev, missile.level);
+            if (!missile.seed) missile.seed.emplace();       // set anew from the target below
+            const auto spots = d2d::rules::scatter_targets(*missile.seed, { origin_x + at_x, origin_y + at_y }, { origin_x + to_x, origin_y + to_y },
+                                                           *missile.hit_count, *missile.hit_count / 4);
+            for (const auto& [spot_x, spot_y] : spots) {
+                const int off_x = spot_x - origin_x - at_x, off_y = spot_y - origin_y - at_y;
+                const float span = std::max(std::hypot(float(off_x), float(off_y)), 0.01f), speed = missile_speed(velocity);
+                Missile spike = missile_from(missile, *sub, from_x, from_y, float(off_x) / span * speed, float(off_y) / span * speed, now_ms);
+                spike.aim_at = offset_target(missile.x, missile.y, off_x, off_y);
+                if (velocity > 0) {
+                    const int apart = std::max(d2d::rules::ai_distance(off_x, off_y), 1);
+                    spike.dies = now_ms + std::uint32_t(std::max(int((std::int64_t(apart) << 16) / (std::int64_t(velocity) << 4)), 1)) * 40;
+                }
+                laid.push_back(std::move(spike));
+            }
+            return;
+        }
+        if (hit_func != 58 && hit_func != 59) return;
         const int spread = std::max(missile.info->hit_par1, 1);
         if (missile.info->hit_func == 58) {
-            const int at_x = int(std::floor(missile.x * 5)), at_y = int(std::floor(missile.y * 5));
             d2d::rules::Rng spot{ std::uint32_t(at_x) };
             int spot_x = at_x - spread + spot(2 * spread + 1);
             int spot_y = at_y - spread + spot(2 * spread + 1);
@@ -617,7 +696,6 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
             return;
         }
         const auto ring = [&](int first, int step, int velocity) {
-            const int at_x = int(std::floor(missile.x * 5)), at_y = int(std::floor(missile.y * 5));
             for (int way = first; way < 16; way += step) {
                 const int dx = kRingWayX[std::size_t(way)], dy = kRingWayY[std::size_t(way)];
                 const float span = std::hypot(float(dx), float(dy));
