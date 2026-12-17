@@ -1096,6 +1096,14 @@ array. d2d: reads the same as "Rects and units" above, cited from the decompile,
   point / plus / box is read from the set side and from `FUN_0064ec10`
   (plus `FUN_0064da40` and point `FUN_0064db70` for patterns 1 / 3); the
   bodies of the three clears were not read here. d2d: not ported.
+- **Point clear, `FUN_0064db70`** (ECX room, EBX x, EAX bits, stack y): the clear twin of the
+  point above. The same lookup chain — `FUN_00463740` picks the cell, `FUN_0061a010` reads the
+  grid — the index `(y - y0) * w - x0 + x`, then the low word of `~bits` is ANDed into
+  `word[index]` of the array at +0x20. A null cell or grid stops with EAX 0; a null word array
+  stops with EAX on the grid record; the write path returns the word address. Callers (xref run
+  2026-12-17, three sites in two functions): the shape-1 arm of `FUN_0064eba0` at 0x64ebc4 and
+  the pattern clear `FUN_0064ec10` at 0x64ec56 / 0x64ecad. **Verified**:
+  `tools/emu/grid_clear_point_bits.py --mutation-check`.
 - **Restamp a path's bits, `FUN_00648c30`** (path, new bits): the path is
   the unit's +0x2c record: room +0x1c, x +2, y +6 (words), the owner
   at +0x30 (its first dword is the unit type), shapes +0x44 and +0x48, the
