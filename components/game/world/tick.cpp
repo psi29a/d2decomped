@@ -762,6 +762,7 @@ auto World::tick_level(std::span<const Order> orders, std::uint32_t now_ms, std:
                     const auto base = wielded ? game_data->rules.item_base.find(wielded->code) : game_data->rules.item_base.end();
                     actor->player_combat.bow = wielded && base != game_data->rules.item_base.end() && base->second.wclass == "bow";   // FUN_00623c60 1
                 }
+                else if (std::holds_alternative<cmd::MercItem>(command)) fight.gear_worn(now_ms);   // the merc's: FUN_0054d130, its own lists off or on
             }
             // Busy as the commands left it: one can cut a sequence (Fight::cut_sequence), then pick up or talk this tick.
             const bool busy = actor->pmode >= 0 && !actor->ghost;
