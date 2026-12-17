@@ -51,8 +51,11 @@ NODE_SIZE = 8                                  # a pre-queued dummy record
 GUARD_SIZE = 16
 GUARD_FILL = 0x6B
 POISON = 0xCC                                  # what the allocator block starts as
-POOL_MARKER = 0x33440001                       # what the rig leaves at unit +8
+POOL_MARKER = 0x33440001                       # what the rig leaves at the unit's pool
 FIRST_MARKER = 0x11111111                      # what the rig leaves at a dummy's +0
+UNIT_POOL_OFF = 0x08                           # unit +0x8: the allocator pool
+UNIT_HEAD_OFF = 0xEC                           # unit +0xec: message list head
+UNIT_TAIL_OFF = 0xF0                           # unit +0xf0: message list tail
 KEEP_EBX = 0x12345678                           # a register the run must keep
 KEEP_ESI = 0x9ABCDEF0                           # a register the run must restore
 KEEP_EDI = 0x51525354                           # a register the run must restore
@@ -88,9 +91,9 @@ class Case:
         """Put the blocks back the way the queue starts from."""
         machine.mu.mem_write(self.unit + UNIT_SIZE,
                              bytes((GUARD_FILL,)) * GUARD_SIZE)
-        machine.w32(self.unit + 8, self.pool)
-        machine.w32(self.unit + 0xEC, self.first_node or 0)
-        machine.w32(self.unit + 0xF0, self.last_node or 0)
+        machine.w32(self.unit + UNIT_POOL_OFF, self.pool)
+        machine.w32(self.unit + UNIT_HEAD_OFF, self.first_node or 0)
+        machine.w32(self.unit + UNIT_TAIL_OFF, self.last_node or 0)
         if self.first_node:
             machine.w32(self.first_node, FIRST_MARKER)
         if self.last_node:
@@ -175,11 +178,13 @@ class World:
         self.machine = machine
         self.calls = []
         self.case = None
+        self.link_snapshot = None
         machine.hook(ALLOC, self.on_alloc, 3)
         machine.hook(LINK, self.on_link, 1)
 
     def reset(self, case):
         self.calls = []
+        self.link_snapshot = None
         self.case = case
         case.arm(self.machine)
 
@@ -191,6 +196,11 @@ class World:
 
     def on_link(self, machine):
         self.calls.append(("link", machine.arg(0)))
+        rec = bytes(machine.read(self.case.rec, REC_SIZE))
+        head = machine.r32(self.case.unit + UNIT_HEAD_OFF)
+        tail = machine.r32(self.case.unit + UNIT_TAIL_OFF)
+        prev_next = machine.r32(self.case.last_node) if self.case.last_node else None
+        self.link_snapshot = (rec, head, tail, prev_next)
         return self.case.link_result
 
 
@@ -203,16 +213,20 @@ def verify(machine, world, case, claim=None):
     diffs = []
     if world.calls != want_calls:
         diffs.append(f"the calls were {world.calls}, the model wants {want_calls}")
+    if world.link_snapshot is not None:
+        want_snapshot = (want_rec, want_head, want_tail, want_next if case.last_node else None)
+        if world.link_snapshot != want_snapshot:
+            diffs.append(f"the state at link was {world.link_snapshot}, the model wants {want_snapshot}")
     rec_after = machine.read(case.rec, REC_SIZE)
     for offset in range(REC_SIZE):
         if rec_after[offset] != want_rec[offset]:
             diffs.append(f"the record byte +{offset:#x} is {rec_after[offset]:#x}, "
                          f"the model wants {want_rec[offset]:#x}")
             break
-    head_after = machine.r32(case.unit + 0xEC)
+    head_after = machine.r32(case.unit + UNIT_HEAD_OFF)
     if head_after != want_head:
         diffs.append(f"the head is {head_after:#x}, the model wants {want_head:#x}")
-    tail_after = machine.r32(case.unit + 0xF0)
+    tail_after = machine.r32(case.unit + UNIT_TAIL_OFF)
     if tail_after != want_tail:
         diffs.append(f"the tail is {tail_after:#x}, the model wants {want_tail:#x}")
     if case.last_node:
