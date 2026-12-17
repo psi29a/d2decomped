@@ -2,7 +2,7 @@
 
 One function traced here, `build/gaps/functions.tsv` row `00571840`, the
 builder of the 0x9a "skill at x, y" item on the per-unit queue SUnitMsg.cpp
-keeps. Read from the disassembly (0x571840..0x5718c0, `RET 0x10`) and its
+keeps. Read from the disassembly (0x571840..0x5718bc, `RET 0x10`) and its
 two callees; run by `tools/emu/unit_msg_skill_at_xy.py` (`--mutation-check`),
 which hooks both callees, records the words they are handed and reads the
 record and the two queue links back after the run. Re-check with
