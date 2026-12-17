@@ -8,7 +8,7 @@ says the audio-stream record "comes from `FUN_00419700`"). The three sibling
 constructors at storm-file.md:284 (archive, event and request) have the same
 shape with different constants.
 
-## The disassembly (0x419700..0x41974f)
+## The disassembly (0x419700..0x419751)
 
 | Address   | Instruction                                | Reading                                              |
 |-----------|--------------------------------------------|------------------------------------------------------|
