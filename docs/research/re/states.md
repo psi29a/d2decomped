@@ -147,7 +147,9 @@ mode (`FUN_0057f330`, from `FUN_00580ec0` and `FUN_0057fca0`: life stat 6 to 0,
 (`FUN_005a6520`: with `FUN_0063e9f0`'s boss test, a MonStats boss). A unit's stat
 block (`+0x5c`, flag `0x80000000`) holds two state bitmaps, (states + 31) / 32
 dwords each: the first at `+0x58` (`FUN_00625bb0`, the one `FUN_00625b70`
-tests), the second behind it (`FUN_00625be0`, `FUN_00639e30` / `FUN_00639e90`).
+tests), the second behind it (`FUN_00625be0`, `FUN_00639e30` / `FUN_00639e90`;
+its null-checked wrapper `FUN_00639f70` is oracled by
+tools/emu/state_second_base_checked.py, state-second-base-checked.md).
 Per dword: second |= ~keep & first, then first &= keep, with keep the States.txt
 mask data tables `+0x108` (`bossstaydeath`) for a nonzero boss flag, else `+0x104`
 (`monstaydeath`) for a unit whose type is not 0, else `+0x100` (`plrstaydeath`);
