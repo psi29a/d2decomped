@@ -9,7 +9,7 @@ FUN_005564d0 is the found test drops.md names for the unique-item picks:
 "quality 7 and the bit". ECX is a game context (or null), EDX an item. It asks
 FUN_00627e70 for the item's quality word — anything but 7 (unique) answers 0
 without further calls; then FUN_00629da0 for the item's UniqueItems row index,
-which with a null game context also answers 0. A row index at or above 0x1000
+which with a null game context also answers 0. A row index strictly greater than 0x1000
 answers 1 (the real caller rejects such indices before marking anyway).
 Otherwise the answer is the found-bit word at [game + 0x1b24 + (index >> 5) * 4]
 masked by 1 << (index & 31), the mask table at 0x6ce268 holding 1 << i. The only
@@ -39,7 +39,7 @@ ROW_INDEX = 0x629DA0
 MASK32 = 0xFFFFFFFF
 WORDS_BASE = 0x1B24             # the found-bit words live at game + this offset
 UNIQUE_QUALITY = 7              # drops.md: "quality 7 and the bit"
-INDEX_LIMIT = 0x1000            # indices at or above this answer 1
+INDEX_LIMIT = 0x1000            # indices strictly greater than this answer 1
 LAST_WORD = INDEX_LIMIT >> 5    # word index 0x80 is read for index 0x1000 itself
 ITEM_JUNK = 0x3A5B6C7D          # the item pointer the callees only log
 ESI_IN, EDI_IN = 0xF1F2F3F4, 0xFEEDFACE
@@ -155,10 +155,13 @@ def main():
     """Parse the arguments, verify the exe and run (with --mutation-check, then each defect)."""
     global mutation
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--exe", type=Path, default=Path(os.environ.get("D2_MPQ_DIR", ".")) / "bin" / "game.exe")
+    parser.add_argument("--exe", type=Path, help="game.exe 1.14d")
     parser.add_argument("--count", type=int, default=60)
     parser.add_argument("--mutation-check", action="store_true")
     args = parser.parse_args()
+    if args.exe is None:
+        env = os.environ.get("D2_GAME_EXE")
+        args.exe = Path(env) if env else Path(emu.data_path()) / "bin" / "game.exe"
     count = max(args.count, len(fixed_cases()))
     if hashlib.sha256(args.exe.read_bytes()).hexdigest() != GAME_SHA256:
         raise SystemExit("requires stock game.exe 1.14d (1.14.3.71)")
