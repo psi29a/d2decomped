@@ -44,6 +44,39 @@ std::vector<EventSkill> event_skills(std::span<const d2d::d2s::ItemProp> props, 
     return out;
 }
 
+// A key's hook goes on as its total turns nonzero (FUN_0055b800 -> FUN_0056e740 -> FUN_005c0ad0, at the head of
+// unit +0x90) and comes off at 0; FUN_005c0c30 walks from the head. An item's list pushes its sorted entries up as
+// it's hung (FUN_00626e10), smallest key first, so of one item the largest key runs first, and a key two items
+// share was filed by the one hung first. FUN_00625500 reads the key's total: one hook a key.
+std::vector<ItemHook> item_hooks(std::span<const HungProp> props, std::span<const int> stats) {
+    struct Filed { ItemHook hook; std::uint64_t hung; };
+    std::vector<Filed> filed;
+    for (const auto& given : props) {
+        const auto& prop = given.prop;
+        const auto hung = given.hung;
+        if (!std::ranges::contains(stats, prop.stat)) continue;
+        const auto found = std::ranges::find_if(filed, [&](const Filed& had) { return had.hook.stat == prop.stat && had.hook.layer == prop.param; });
+        if (found == filed.end()) {
+            filed.push_back({ { prop.stat, prop.param, prop.value }, hung });
+            continue;
+        }
+        found->hook.value = wrap(std::int64_t(found->hook.value) + prop.value);
+        found->hung = std::min(found->hung, hung);
+    }
+    const auto key = [](const ItemHook& hook) { return std::uint32_t(hook.stat) << 16 | (std::uint32_t(hook.layer) & 0xffffu); };
+    std::ranges::stable_sort(filed, [&](const Filed& left, const Filed& right) {
+        return left.hung != right.hung ? left.hung > right.hung : key(left.hook) > key(right.hook);
+    });
+    std::vector<ItemHook> out;
+    out.reserve(filed.size());
+    for (const auto& each : filed) out.push_back(each.hook);
+    return out;
+}
+
+EventSkill event_skill(const ItemHook& hook) {
+    return { (hook.layer & 0xffff) >> kLevelBits, hook.layer & kLevelMask, hook.value };
+}
+
 int event_value(std::span<const d2d::d2s::ItemProp> props, int stat) {
     std::int64_t sum = 0;
     for (const auto& prop : props)

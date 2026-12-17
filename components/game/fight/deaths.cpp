@@ -564,9 +564,8 @@ auto Fight::reanimate_roll(Monster& monster) -> void {
 // overlay 0x98 (stealmana) / 0x97 (steallife) on the killer (FUN_00621e40).
 // Skill on kill (stat 196, FUN_005c0470) rolls with the record the kill carries: none (rolls), a weapon's (hit flag
 // 0x20: rolls), another's (none rolled), the victim the other: item_event_skills.
-// ponytail: the order of a killer's event-9 hooks: each (stat, layer) key's hook goes on at the head of the unit's
-// list (FUN_005c0ad0) as its total turns nonzero, and FUN_005c0c30 walks from the head: the newest key first. The
-// order FUN_0055b800 runs as an item's stats join the wearer's (StatsEx's callback, FUN_00626d40) isn't traced.
+// ponytail: a killer's event-9 hooks run the newest key first (rules::item_hooks): skill on kill's layers keep that
+// order (item_event_skills), but these four stats run in this fixed order, not their hooks'.
 auto Fight::kill_events(const Monster& monster, KillRecord record, std::uint32_t now_ms) -> void {
         constexpr int kStealLife = 0x97, kStealMana = 0x98;
         if (merc_blow && (!actor->merc || !actor->merc->alive())) return;

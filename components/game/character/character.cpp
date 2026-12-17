@@ -7,6 +7,7 @@
 #include <combat.hpp>
 #include <d2s.hpp>
 #include <d2s_items.hpp>
+#include <item_events.hpp>
 #include <item_gen.hpp>
 #include <item_price.hpp>
 #include <per_level.hpp>
@@ -21,6 +22,7 @@
 #include <bit>
 #include <cstddef>
 #include <cstdint>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -175,6 +177,27 @@ std::vector<d2d::d2s::ItemProp> gear_props(const GameData& game_data, const std:
     }
     const auto sets = set_props(game_data, items);
     out.insert(out.end(), sets.begin(), sets.end());
+    return out;
+}
+
+// When each item's list went on: its stamp (rules::stats_on, the moves that put its stats on; a level gained relinks
+// the worn items in the order they were put on, FUN_0055f500, which keeps that order), then its place in `items`.
+// ponytail: a loaded character's items (stamp 0) are taken as hung in the save's order, a socketed item's and a
+// set's own list with its item, the full sets' bonuses as the newest piece's: those aren't traced (skills.md "Item stats").
+std::vector<d2d::rules::HungProp> gear_hung_props(const GameData& game_data, const std::vector<d2d::d2s::Item>& items) {
+    std::vector<d2d::rules::HungProp> out;
+    std::uint64_t newest = 0;
+    for (std::size_t index = 0; index < items.size(); ++index) {
+        const auto& item = items[index];
+        if (!gear_active(item)) continue;
+        const std::uint64_t hung = std::uint64_t(item.set_stamp) << 32 | index;
+        newest = std::max(newest, hung);
+        const auto add = [&](std::span<const d2d::d2s::ItemProp> props) { for (const auto& prop : props) out.push_back({ prop, hung }); };
+        add(item.props);
+        for (const auto& socketed : item.socketed_items) add(socket_props(game_data, item, socketed));
+        add(set_bonus_props(game_data, items, item));
+    }
+    for (const auto& prop : set_props(game_data, items)) out.push_back({ prop, newest });
     return out;
 }
 

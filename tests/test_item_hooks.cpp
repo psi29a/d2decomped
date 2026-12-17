@@ -1,0 +1,44 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// test-links: rules
+// rules::item_hooks: the wearer's item event hooks in the order its event
+// walk runs them (docs/research/re/skills.md "Item stats").
+#include <item_events.hpp>
+
+#include <array>
+#include <cassert>
+#include <cstdint>
+#include <cstdio>
+#include <exception>
+#include <vector>
+
+int main() try {
+    using d2d::rules::HungProp;
+    using d2d::rules::ItemHook;
+    constexpr int kHit = d2d::rules::kStatSkillOnHit;
+    const auto prop = [](int stat, int layer, int value, std::uint64_t hung) { return HungProp{ { stat, layer, value }, hung }; };
+    const std::array hit{ kHit };
+    {   // One item: its keys go on smallest first, so the largest runs first.
+        const std::vector gear{ prop(kHit, 3 * 64 + 2, 10, 0), prop(kHit, 5 * 64 + 1, 20, 0) };
+        assert((d2d::rules::item_hooks(gear, hit) == std::vector<ItemHook>{ { kHit, 5 * 64 + 1, 20 }, { kHit, 3 * 64 + 2, 10 } }));
+    }
+    {   // Two items: the one hung later runs first, whatever the keys.
+        const std::vector gear{ prop(kHit, 100, 10, 1), prop(kHit, 50, 20, 2) };
+        assert((d2d::rules::item_hooks(gear, hit) == std::vector<ItemHook>{ { kHit, 50, 20 }, { kHit, 100, 10 } }));
+    }
+    {   // A key two items share was filed by the first hung, and runs once on their total.
+        const std::vector gear{ prop(kHit, 70, 5, 1), prop(kHit, 80, 9, 2), prop(kHit, 70, 7, 3) };
+        assert((d2d::rules::item_hooks(gear, hit) == std::vector<ItemHook>{ { kHit, 80, 9 }, { kHit, 70, 12 } }));
+    }
+    {   // Across stats, one item: skill on hit (198), then the freeze (134), then the howl (112); other stats left out.
+        const std::array stats{ d2d::rules::kStatHowl, d2d::rules::kStatFreeze, kHit };
+        const std::vector gear{ prop(d2d::rules::kStatHowl, 0, 8, 4), prop(d2d::rules::kStatFreeze, 0, 2, 4), prop(kHit, 64 + 3, 5, 4), prop(7, 0, 30, 4) };
+        assert((d2d::rules::item_hooks(gear, stats) == std::vector<ItemHook>{ { kHit, 64 + 3, 5 }, { d2d::rules::kStatFreeze, 0, 2 }, { d2d::rules::kStatHowl, 0, 8 } }));
+        const auto skill = d2d::rules::event_skill(d2d::rules::item_hooks(gear, stats).front());
+        assert(skill.skill == 1 && skill.level == 3 && skill.chance == 5);
+    }
+    std::printf("item_hooks: ok\n");
+    return 0;
+} catch (const std::exception& error) {
+    std::printf("FAIL: %s\n", error.what());
+    return 1;
+}

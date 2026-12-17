@@ -2364,28 +2364,40 @@ auto Fight::player_modes(bool held, std::uint32_t now_ms, float elapsed) -> bool
 // pierce). The howl: a monster no champion, unique or superunique (FUN_005a0180 mask 0xc), a roll out of 128
 // under the value (rules::howl_roll), Howl's run for 0x14 frames (FUN_005ddd00's length at 0x5dddbf: the caller's
 // push at 0x5bfa7c).
+// The three run in the order the wearer's hooks do (rules::item_hooks): the newest key first, so of one item skill on
+// hit (198), then the freeze (134), then the howl (112). The freeze and the howl take the values the blow carried.
 // ponytail: the order of these among the wearer's other event 5 / 6 hooks (crushing blow, open wounds: rolled in
-// player_blow): each (stat, layer) key's hook goes on at the head of the unit's list (FUN_005c0ad0) as its total
-// turns nonzero, and FUN_005c0c30 walks from the head: the newest key first; the order FUN_0055b800 runs as an item's
-// stats join the wearer's (StatsEx's callback, FUN_00626d40) isn't traced.
+// player_blow) isn't kept.
 auto Fight::item_hit_events(std::size_t monster_index, const d2d::rules::Blow& blow, int striker, std::uint32_t now_ms) -> void {
         if (!blow.striker_events) return;
         const bool by_merc = striker == merc_foe_id();
         if (!by_merc && striker != player_foe_id()) return;
         if (by_merc && !actor->merc) return;
-        item_freeze_howl(monster_index, blow, by_merc, now_ms);
-        item_event_skills(d2d::rules::kStatSkillOnHit, by_merc, int(monster_index), true, true, now_ms);
+        constexpr std::array kHitStats{ d2d::rules::kStatHowl, d2d::rules::kStatFreeze, d2d::rules::kStatSkillOnHit };
+        bool froze = false, howled = false;
+        for (const auto& hook : d2d::rules::item_hooks(gear_hung_props(*game_data, by_merc ? actor->character.merc_items : actor->character.items), kHitStats)) {
+            if (hook.stat == d2d::rules::kStatFreeze && !froze) { froze = true; item_freeze(monster_index, blow, by_merc, now_ms); }
+            else if (hook.stat == d2d::rules::kStatHowl && !howled) { howled = true; item_howl(monster_index, blow, by_merc, now_ms); }
+            else if (hook.stat == d2d::rules::kStatSkillOnHit && (!by_merc || actor->merc->alive()))
+                item_event_skill(d2d::rules::event_skill(hook), by_merc, int(monster_index), true, true, now_ms);
+        }
+        if (!froze) item_freeze(monster_index, blow, by_merc, now_ms);   // a blow made before its gear came off
+        if (!howled) item_howl(monster_index, blow, by_merc, now_ms);
     }
 
-auto Fight::item_freeze_howl(std::size_t monster_index, const d2d::rules::Blow& blow, bool by_merc, std::uint32_t now_ms) -> void {
-        constexpr int kHowlFrames = 0x14;
-        if (blow.item_freeze <= 0 && blow.item_howl <= 0) return;
-        const int striker = by_merc ? merc_foe_id() : player_foe_id();
-        auto& target = monsters[monster_index];
-        auto& seed = striker_seed(striker);
+auto Fight::item_freeze(std::size_t monster_index, const d2d::rules::Blow& blow, bool by_merc, std::uint32_t now_ms) -> void {
+        if (blow.item_freeze <= 0) return;
+        auto& seed = striker_seed(by_merc ? merc_foe_id() : player_foe_id());
         const int wearer_level = by_merc ? actor->merc_st.level : int(actor->character.stats.get(d2d::d2s::kLevel));
-        if (const int length = d2d::rules::item_freeze_length(blow.item_freeze, wearer_level, target.stats.level, blow.missile, seed); length > 0)
+        if (const int length = d2d::rules::item_freeze_length(blow.item_freeze, wearer_level, monsters[monster_index].stats.level, blow.missile, seed); length > 0)
             frozen_armor_freeze(monster_index, length, by_merc ? int(merc_gear().sum[d2d::d2s::kPassiveColdPierce]) : pierce()[2], now_ms);
+    }
+
+auto Fight::item_howl(std::size_t monster_index, const d2d::rules::Blow& blow, bool by_merc, std::uint32_t now_ms) -> void {
+        constexpr int kHowlFrames = 0x14;
+        if (blow.item_howl <= 0) return;
+        auto& target = monsters[monster_index];
+        auto& seed = striker_seed(by_merc ? merc_foe_id() : player_foe_id());
         const bool special = target.boss == d2d::rules::Boss::champion || target.boss == d2d::rules::Boss::unique || target.boss == d2d::rules::Boss::superunique;
         if (!special && d2d::rules::howl_roll(blow.item_howl, seed)) howl_run(target, kHowlFrames, now_ms);
     }

@@ -1115,13 +1115,17 @@ struct Fight {
     // The wearer's (the player's, or the merc's) skills of event stat `stat` (195 on attack, 196 on kill, 198 on
     // hit), each rolled and cast at monster `other`; `record` / `record_flag_20` as rules::event_cast takes them.
     void item_event_skills(int stat, bool merc, int other, bool record, bool record_flag_20, std::uint32_t now_ms);
+    void item_event_skill(const d2d::rules::EventSkill& event_skill, bool merc, int other, bool record, bool record_flag_20, std::uint32_t now_ms);
+    // The player's or the merc's event skills of `stat`, in the order its hooks run (rules::item_hooks).
+    [[nodiscard]] std::vector<d2d::rules::EventSkill> worn_event_skills(int stat, bool merc) const;
     // The wearer's skills of stat 197 (on death) or 199 (on level-up), each rolled and cast at monster `other`
     // (-1 none: at the wearer's own spot).
     void death_level_skills(int stat, bool merc, int other, std::uint32_t now_ms);
     // A landed blow's striker's gear events (Blow::striker_events): freeze target and the monster fleeing
     // (Blow::item_freeze / item_howl), its skills on hit.
     void item_hit_events(std::size_t monster_index, const d2d::rules::Blow& blow, int striker, std::uint32_t now_ms);
-    void item_freeze_howl(std::size_t monster_index, const d2d::rules::Blow& blow, bool by_merc, std::uint32_t now_ms);
+    void item_freeze(std::size_t monster_index, const d2d::rules::Blow& blow, bool by_merc, std::uint32_t now_ms);
+    void item_howl(std::size_t monster_index, const d2d::rules::Blow& blow, bool by_merc, std::uint32_t now_ms);
     // The killer's other kill events (9): its gear's mana after kill, heal after kill and after a demon's.
     void kill_events(const Monster& monster, KillRecord record, std::uint32_t now_ms);
     void reanimate_rise(std::uint32_t now_ms, const Crowd& crowd);

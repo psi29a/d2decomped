@@ -39,6 +39,22 @@ struct EventSkill {
 // The sum of `stat` over `props`.
 [[nodiscard]] int event_value(std::span<const d2d::d2s::ItemProp> props, int stat);
 
+// A worn prop and when its item's list went on the wearer (`hung`: later is newer).
+struct HungProp {
+    d2d::d2s::ItemProp prop;
+    std::uint64_t hung = 0;
+};
+// One of the wearer's hooks: a (stat, layer) key and its total over the gear.
+struct ItemHook {
+    int stat = 0, layer = 0, value = 0;
+    friend bool operator==(const ItemHook&, const ItemHook&) = default;
+};
+// The hooks of `stats` in the order the wearer's event walk runs them: the
+// key filed last first (docs/research/re/skills.md "Item stats").
+[[nodiscard]] std::vector<ItemHook> item_hooks(std::span<const HungProp> props, std::span<const int> stats);
+// An event skill stat's hook as the skill it casts.
+[[nodiscard]] EventSkill event_skill(const ItemHook& hook);
+
 // One aura the gear gives (item_aura, stat 151): the layer's skill and the
 // unit's stat at that layer, every item's with it summed.
 struct ItemAura {
