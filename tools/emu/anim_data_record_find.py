@@ -5,7 +5,7 @@
 
 # gaps-runs: 0066aa80
 
-FUN_0066aa80 (`0x66aa80..0x66aafd`, `ret 0x10`) reads the timing of one
+FUN_0066aa80 (`0x66aa80..0x66aafb`, `ret 0x10`) reads the timing of one
 AnimData.d2 record and its event frame, by name. The four stack words are a
 name buffer (the COF name the callers build — FUN_0066aa20 passes the address
 of an out slot built by FUN_0064fa00, unnamed-frontier.md:518) and three out
