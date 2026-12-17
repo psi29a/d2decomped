@@ -393,6 +393,7 @@ static std::string dump_game(d2d::game::GameData& game, std::uint32_t seed, cons
 static std::string dump_npcs(d2d::game::GameData& game, std::uint32_t seed, int thinks, int lid) {
     d2d::game::set_map_seed(game, seed, dump_difficulty());
     auto spawning = d2d::game::start_spawning(game, dump_difficulty());
+    spawning.quest_records = false;                      // npcs.py's game has none (objgroups.QUEST_STUBS)
     std::unique_ptr<d2d::game::Level> built;
     if (lid != level_ids::kRogueEncampment) built = d2d::game::build_level(game, *game.builder, lid);
     auto& town = built ? *built : game.town;

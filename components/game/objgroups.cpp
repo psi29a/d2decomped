@@ -74,6 +74,7 @@ struct ObjectRooms {
     d2d::rules::Rng game;                               // the game seed (game +0xd0): a step per unit made
     std::array<std::uint8_t, 96> game_quests{};         // Spawning's
     bool tombs_open = false;                             // Spawning's
+    bool quest_records = true;                           // Spawning's
     int tombs_state = 0;                                 // Spawning's
     bool orb_smashed = false;                            // Spawning's
     bool wanderer_seen = false;                          // Spawning's
@@ -1140,7 +1141,7 @@ struct ObjectRooms {
                 // when the game's first player has seen him (Spawning::wanderer_seen).
                 // His walk: ai/act3.cpp's DarkWanderer.
                 if (init == 43 && !wanderer_seen) { auto east = unit; east.x += 7; monster_or_npc(0x170, east, 0, false); }
-                if (init == 18 || init == 19) palace_init(init, unit);
+                if ((init == 18 || init == 19) && quest_records) palace_init(init, unit);
                 // Harrogath's markers (a new game's quest records): InitFn 71 (FUN_00587840,
                 // object 543, record 0x1f) Larzuk (0x1ff), rules::larzuk_marker: FUN_00545340's
                 // spot round it (size 2, mask 0x100, 100 rings; none: no Larzuk), then once,
@@ -1407,6 +1408,7 @@ void ObjectRooms::load(Spawning& spawning, std::size_t room_index) {
     tomb_symbols = spawning.tomb_symbols;
     game_quests = spawning.game_quests;
     tombs_open = spawning.tombs_open;
+    quest_records = spawning.quest_records;
     tombs_state = spawning.tombs_state;
     orb_smashed = spawning.orb_smashed;
     wanderer_seen = spawning.wanderer_seen;

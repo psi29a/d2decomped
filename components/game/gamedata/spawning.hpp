@@ -138,6 +138,9 @@ struct Spawning {
     std::array<std::uint8_t, 96> game_quests{};
     // The Seven Tombs record (13, FUN_00543640): +9 open, +0xc its state, as a2q4's palace inits read it.
     bool tombs_open = false;
+    // Off only for tools/emu's bare games, which have no quest records (objgroups.py QUEST_STUBS): a2q4's palace
+    // InitFns (18 0x5448b0, 19 0x5448e0) find none and make nothing.
+    bool quest_records = true;
     int tombs_state = 0;
     std::uint8_t room_sweep_frame = 0;                      // FUN_0052d870 calls FUN_0052d240 every 12th frame
     // a3q5's record 0x13, its data +0xc: Khalim's Will done by a player at the

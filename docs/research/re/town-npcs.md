@@ -288,6 +288,11 @@ on one stream of operations; `rules::NpcTalkers`
 NPCs (the game made, the camp populated), its effects hooked; `drlg-dump
 ... npcs` runs `rules::npc_think` the same way. `THINKS=150 uv run python
 diff_drlg.py 1-40 0 npcs`: 40/40.
+npcs.py's game has no quest records (objgroups.py `QUEST_STUBS` answers
+0x5448b0 and 0x5448e0 with 0), so Lut Gholein's palace InitFns 18
+and 19 make no Jerhyn and no guard there; `drlg-dump ... npcs` turns
+`Spawning::quest_records` off to match. `diff_drlg.py 1-20 40 npcs`: 20/20
+(2026-12-17).
 
 ## In d2d
 
