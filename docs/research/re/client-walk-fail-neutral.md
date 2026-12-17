@@ -19,7 +19,7 @@ The **d2d** column is as in [game-frontier.md](game-frontier.md).
 
 ## `FUN_00460830` (`client_walk_fail_neutral`)
 
-141 bytes, `0x460830..0x4608bd`, `55 8b ec 8b ce e8 36 06 02 00 83 7d 08 00
+141 bytes, `0x460830..0x4608bc`, `55 8b ec 8b ce e8 36 06 02 00 83 7d 08 00
 74 79 e8 9b 35 00 00 3b f0 75 70 8b 06 83 f8 02 57 74 …` (`DumpBytes
 0x460830 0x4608bd 0x20 /tmp/bk728-b.txt`):
 
