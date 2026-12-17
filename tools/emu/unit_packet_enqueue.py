@@ -5,7 +5,7 @@
 
 # gaps-runs: FUN_0045f730
 
-FUN_0045f730 (`0x45f730..0x45f799`, 108 bytes) is the queue tail of the packet
+FUN_0045f730 (`0x45f730..0x45f79b`, 108 bytes) is the queue tail of the packet
 handler `FUN_0045f7b0`: an S -> C packet for a known unit that waits for the frame
 (net-packets.md:52). EDI the unit, EBX a byte length — the caller takes it from a
 word of its own frame and zero-extends it — and one stack word, RET 0x4: the
