@@ -3792,6 +3792,7 @@ address	name	evidence
 0065fd20	mod_type4_triple_check	slot 23 of the func table at 0x7462f8 (drops.md, xref 0x746354): answers 1 only when arg1 and arg0 are nonzero, the dword at arg0 is 4, the call at 0x62a8d0 answers 0 and the call at 0x629930 answers nonzero; the call at 0x65e4d0 runs last. verified mod_type4_triple_check.py (unnamed-frontier.md)
 00660290	belts_txt_load	Loads belts.txt (numboxes, box1..16 left / right / top / bottom). Only caller FUN_00619300 (unnamed-frontier.md)
 00660c60	belts_free	Frees the belts table. Only caller d2d_tables_unload_all (unnamed-frontier.md)
+00660cb0	belt_record_copy	(belt, resolution, out) RET 0xc: copies the 0x108-byte belt record of row belt + res × 7 of table 0x96d4f8 (belts_txt_load) to out; asserts line 0x83 when base + belt × 0x108 is 0. Callers read the numboxes byte at +4; belt_spill_items passes the item_belt_index row or 2 with no belt
 00660d10	belt_box_rect	(belt, resolution, out, box): row belt + res × 7 (0x108 bytes)'s box n rectangle; asserts (lines 0x79, 0x7a, 0x8f). 4 callers, among them d2d_belt_key_labels (unnamed-frontier.md)
 006611c0	deref_first_dword	no xrefs: answers the dword at arg0 and writes no other register, with no null check. verified deref_first_dword.py (unnamed-frontier.md)
 006611e0	overhead_text_copy	Two stack words, RET 8: copies the NUL-terminated string at record + 0x10 into the caller buffer, terminator included, and returns one past it. Callers unit_overhead_send, FUN_004a0b30 and FUN_004a0d20, each taking the record from unit + 0xa4 (overhead_text_copy.md)

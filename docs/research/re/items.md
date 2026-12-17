@@ -103,7 +103,7 @@ The server runs it in two cases:
   calls it with no belt, so Belts.txt row 2 (one row) is used.
 
 It reads the belt's row (`FUN_00621ed0`, its Belts.txt index;
-`FUN_00660cb0`) for `numboxes`. Then, for box 0 up to 15, each item in a
+`FUN_00660cb0`, `belt_record_copy`) for `numboxes`. Then, for box 0 up to 15, each item in a
 box at or past `numboxes`:
 
 1. Comes out of the belt (`FUN_0063ad90`), and the client is told
