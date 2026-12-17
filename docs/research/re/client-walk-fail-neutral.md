@@ -114,9 +114,13 @@ holds the `[unit+0x2c]` pointer, which the y dispatch left there; on a
 getter-type gate it holds the unit. Otherwise the body pushes y and three
 zeros, sets EDX to x and ECX to the unit, and calls
 `client_position_correction` (`FUN_004804e0`, position-correction.md), which
-removes the four words with its own `RET 0x10` and answers. At the `RET`:
-EAX is that answer, EDX holds x, ECX the unit, ESI the unit, and EBX/EDI/EBP
-are the entry values.
+removes the four words with its own `RET 0x10` and answers. At the `RET`, EAX
+is that answer, ESI is the unit and EBX/EDI/EBP are the entry values, but ECX
+and EDX depend on the exit arm: on the own-player arm, CL is set to 0x5f and
+EDX is loaded with the unit's live x from `FUN_0045adf0` before `FUN_004785d0`
+runs, so ECX keeps the unit's high bytes with low byte 0x5f and EDX holds the
+live x, not the reported x; on the other arm ECX remains the unit and EDX the
+reported x.
 
 ## The callers
 
