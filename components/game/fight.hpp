@@ -278,6 +278,13 @@ struct Fight {
             [[nodiscard]] bool on() const { return cast && next != kDropped; }
         };
         std::vector<GearAura> gear_auras;
+        // Unit event 9, one an item (FUN_005bf510 keys it by the item whose list changed the stat): its own clock,
+        // each pulse at the stat's summed level. `next` kDropped: dropped while its holder was dead.
+        struct GearAuraEvent { int skill = 0, item = -1; bool merc = false; std::uint32_t next = 0; };
+        std::vector<GearAuraEvent> gear_aura_events;
+        // Each item's stat 151 at a skill, as last seen: a change is the stat callback's (FUN_0055b800 case 0x97).
+        struct GearAuraSource { int skill = 0, item = -1; bool merc = false; int value = 0; };
+        std::vector<GearAuraSource> gear_aura_sources;
         // The skill the player attacks with (Skills.txt id; 0 Attack), the one
         // this swing uses (Attack when it's not built or can't be paid for),
         // and the strikes still to come (Dragon Talon's kicks, Zeal's hits).
@@ -1031,10 +1038,14 @@ struct Fight {
     void aura_pulse(std::uint32_t now_ms);
     // One pulse of an aura the player holds (its own or its gear's) at level `lvl`.
     void player_aura_pulse(const d2d::rules::Skill& skill, int lvl, std::uint32_t now_ms);
-    // Hero::gear_auras after the gear (stat 151): a new aura or a new level arms its
-    // clock, and casts at once when the skill is `immediate`; one no longer worn goes.
+    // Hero::gear_auras after the gear (stat 151): an item's change arms that item's
+    // pulse, and casts at once when the skill is `immediate`; a total of 0 turns the aura off.
     void gear_auras_worn(std::uint32_t now_ms);
-    // Hero::gear_auras[index]'s pulse (unit event 9) and its cast.
+    // The stat callback for one item's change: `total` the new sum at that skill.
+    void gear_aura_changed(int skill, bool merc, int item, int total, std::uint32_t now_ms);
+    // A level gained relinks the player's items (FUN_0055f500): each aura item off, then on.
+    void gear_auras_relinked(std::uint32_t now_ms);
+    // Hero::gear_aura_events[index]'s pulse (unit event 9) and its cast.
     void gear_aura_pulse(std::size_t index, std::uint32_t now_ms);
     void gear_aura_cast(const d2d::rules::Skill& skill, int lvl, bool merc, std::uint32_t now_ms);
     // When an aura pulsing now (at level `lvl`) pulses next, ms (FUN_0056cda0).

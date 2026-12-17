@@ -195,6 +195,41 @@ int main() try {
     actor.gear_auras[0].cast = false;
     assert(elem_max(fight.merc_fighter()) == 0);
     std::printf("OK: the merc's gear Holy Fire adds its fire to the merc's blows\n");
+
+    // One event an item (FUN_005bf510 keys it by the item whose list changed the stat): a second item with the same
+    // aura arms a second pulse at the summed level; one taken off while the other keeps the sum up re-arms its own,
+    // and both keep pulsing; a level gained (FUN_0055f500) re-arms each item's.
+    for (auto& item : actor.character.items) std::erase_if(item.props, [](const d2d::d2s::ItemProp& prop) { return prop.stat == d2d::rules::kStatItemAura; });
+    for (auto& item : actor.character.merc_items) std::erase_if(item.props, [](const d2d::d2s::ItemProp& prop) { return prop.stat == d2d::rules::kStatItemAura; });
+    fight.aura_pulse(400 * 40);
+    assert(actor.gear_auras.empty() && actor.gear_aura_events.empty());
+    int other = -1;
+    for (std::size_t index = 0; index < actor.character.items.size(); ++index)
+        if (int(index) != weapon && actor.character.items[index].location == d2d::d2s::item_location::kEquipped) other = int(index);
+    assert(other >= 0);
+    auto& first = actor.character.items[std::size_t(weapon)];
+    auto& second = actor.character.items[std::size_t(other)];
+    first.id = 501;
+    second.id = 502;
+    const auto& meditation_row = *data->skills.get(meditation);
+    first.props.push_back({ .stat = d2d::rules::kStatItemAura, .param = meditation, .value = 5 });
+    fight.aura_pulse(410 * 40);
+    second.props.push_back({ .stat = d2d::rules::kStatItemAura, .param = meditation, .value = 4 });
+    fight.aura_pulse(420 * 40);
+    const auto event_of = [&](int item) {
+        const auto found = std::ranges::find(actor.gear_aura_events, item, &Fight::Hero::GearAuraEvent::item);
+        assert(found != actor.gear_aura_events.end());
+        return found->next;
+    };
+    assert(actor.gear_auras.size() == 1 && actor.gear_auras[0].level == 9 && actor.gear_aura_events.size() == 2);
+    assert(event_of(501) == fight.aura_due(meditation_row, 5, 410 * 40) && event_of(502) == fight.aura_due(meditation_row, 9, 420 * 40));
+    std::erase_if(first.props, [](const d2d::d2s::ItemProp& prop) { return prop.stat == d2d::rules::kStatItemAura; });
+    fight.aura_pulse(430 * 40);
+    assert(actor.gear_auras.size() == 1 && actor.gear_auras[0].level == 4 && actor.gear_aura_events.size() == 2);
+    assert(event_of(501) == fight.aura_due(meditation_row, 4, 430 * 40));
+    fight.gear_auras_relinked(440 * 40);
+    assert(event_of(502) == fight.aura_due(meditation_row, 4, 440 * 40));
+    std::printf("OK: an event an item: two items pulse twice, one taken off still pulses, a level re-arms them\n");
     return 0;
 } catch (const std::exception& error) {
     std::fprintf(stderr, "test_gear_auras: %s\n", error.what());

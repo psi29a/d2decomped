@@ -192,12 +192,12 @@ std::vector<d2d::rules::HungProp> gear_hung_props(const GameData& game_data, con
         if (!gear_active(item)) continue;
         const std::uint64_t hung = std::uint64_t(item.set_stamp) << 32 | index;
         newest = std::max(newest, hung);
-        const auto add = [&](std::span<const d2d::d2s::ItemProp> props) { for (const auto& prop : props) out.push_back({ prop, hung }); };
+        const auto add = [&](std::span<const d2d::d2s::ItemProp> props) { for (const auto& prop : props) out.push_back({ prop, hung, item.id }); };
         add(item.props);
         for (const auto& socketed : item.socketed_items) add(socket_props(game_data, item, socketed));
         add(set_bonus_props(game_data, items, item));
     }
-    for (const auto& prop : set_props(game_data, items)) out.push_back({ prop, newest });
+    for (const auto& prop : set_props(game_data, items)) out.push_back({ prop, newest, -1 });
     return out;
 }
 

@@ -2047,8 +2047,8 @@ auto Fight::aura_pulse(std::uint32_t now_ms) -> void {
             }
         // The gear's (unit event 9, FUN_0056fe40), each on its own clock.
         gear_auras_worn(now_ms);
-        for (std::size_t k = 0; k < actor->gear_auras.size(); ++k)
-            if (now_ms >= actor->gear_auras[k].next) gear_aura_pulse(k, now_ms);
+        for (std::size_t k = 0; k < actor->gear_aura_events.size(); ++k)
+            if (now_ms >= actor->gear_aura_events[k].next) gear_aura_pulse(k, now_ms);
     }
 
 // The player's aura's do function at `lvl`: its own (aura_pulse) or its gear's (gear_aura_pulse).

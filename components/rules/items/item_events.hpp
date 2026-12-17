@@ -43,6 +43,7 @@ struct EventSkill {
 struct HungProp {
     d2d::d2s::ItemProp prop;
     std::uint64_t hung = 0;
+    int item = -1;                        // the item whose list it came on (its unit id); -1 a full set's bonus
 };
 // One of the wearer's hooks: a (stat, layer) key and its total over the gear.
 struct ItemHook {

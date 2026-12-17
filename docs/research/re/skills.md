@@ -3001,9 +3001,16 @@ Cited from the decompile (no oracle run); re-check with
   first cast: at once with `immediate`, else the first pulse;
   `gear_aura_states` their look); a kill by the merc's pulse is the
   merc's (`merc_blow`), and the merc's enemy aura puts its passivestats
-  on the merc (`merc_aura_passives`); test_gear_auras. Not ported: game.exe
-  keys each event by its item, so two items with one aura pulse twice (at
-  the summed level), and a merc's Redemption (Phoenix) has no corpse walk.
+  on the merc (`merc_aura_passives`); test_gear_auras. The callback's item
+  is the owner of the list that pushed the change (FUN_00626e10 and
+  FUN_006269f0 pass the list's +0x44 down FUN_00626920 to FUN_006250b0),
+  so each item has its own event: two items with one aura pulse twice,
+  both at the summed level; one taken off while another keeps the sum
+  above 0 re-arms its own event, which goes on pulsing; a level gained
+  (FUN_0055f500: each item off, then on) re-arms each. d2d: one
+  `Hero::GearAuraEvent` an item (`Fight::gear_aura_changed`,
+  `gear_auras_relinked`). Not ported: a merc's Redemption (Phoenix) has
+  no corpse walk, and a merc's level-up relink.
 - **An enemy aura's mana** (FUN_005cf3a0, do 66; FUN_005d0e90, do 82, the
   same): the cost is FUN_00644b10 (Sanctuary's: mana 1, manashift 8, one
   point; every other do 65 / 66 / 81 / 82 aura costs 0). The party's list
