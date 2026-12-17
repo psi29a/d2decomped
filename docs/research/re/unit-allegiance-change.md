@@ -13,7 +13,7 @@ stat 0xac (172), alignment — "player 0x61, state 105 (alignment) with stat 172
 — goes to this function with the old byte in DL and the new value pushed
 (0x4d9e01..0x4d9e0a).
 
-## The disassembly (0x463c00..0x463c53)
+## The disassembly (0x463c00..0x463c55)
 
 | Address   | Instruction                                | Reading                                              |
 |-----------|--------------------------------------------|------------------------------------------------------|
