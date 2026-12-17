@@ -756,6 +756,7 @@ auto World::tick_level(std::span<const Order> orders, std::uint32_t now_ms, std:
                 // FUN_005616a0 -> FUN_0055c5c0); a mend's is in deal / replenish_frame.
                 if (worn() != worn_before || actor->character.header.weapon_set != header_before) {
                     hand_skills(now_ms);
+                    fight.gear_worn(now_ms);
                     // A later cast in this batch picks its missile by the weapon class (Fight::skill_missile): refresh it as update_fighters does.
                     const auto* wielded = d2d::rules::wielded_weapon(game_data->rules, actor->character.items);
                     const auto base = wielded ? game_data->rules.item_base.find(wielded->code) : game_data->rules.item_base.end();

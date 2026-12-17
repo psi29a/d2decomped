@@ -716,7 +716,8 @@ auto Fight::levelled_up(const d2d::d2s::Stats& before, std::uint32_t now_ms) -> 
             actor->item_max[k] += grown;
             if (kMax[k].second != kLife || values[kLife] > 0) values[kMax[k].second] = values[kMax[k].first];
         }
-        // The level's last step, FUN_0055f500, before its caller's event: each item off and on again.
+        // The level's last step, FUN_0055f500, before its caller's event: each item worn now off and on again.
+        gear_worn(now_ms);
         d2d::rules::relink_hooks(gear_hung_props(*game_data, actor->character.items), actor->hook_filing);
         gear_auras_relinked(now_ms);
         death_level_skills(d2d::rules::kStatSkillOnLevelUp, false, -1, now_ms);

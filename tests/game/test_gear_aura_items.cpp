@@ -3,8 +3,10 @@
 // A gear aura's event 9 is the item's (FUN_005bf510 keyed by the owner of the
 // list that changed the stat, docs/research/re/skills.md "The gear's auras"):
 // two items with one aura pulse twice at the summed level, one taken off while
-// the other keeps the sum up goes on, a level's relink re-arms each. Made-up
-// data (test_data.hpp): the rule, not the game's numbers.
+// the other keeps the sum up goes on, a level's relink re-arms each but not one
+// taken off since the last tick. A hook's key taken off and put back between
+// ticks is filed newest (Fight::gear_worn after each move). Made-up data
+// (test_data.hpp): the rule, not the game's numbers.
 #include <character.hpp>
 #include <d2s.hpp>
 #include <d2s_items.hpp>
@@ -14,9 +16,12 @@
 #include <world.hpp>
 
 #include <algorithm>
+#include <array>
 #include <cassert>
 #include <cstdio>
 #include <exception>
+#include <utility>
+#include <vector>
 
 int main() try {
     using d2d::game::Fight;
@@ -77,7 +82,31 @@ int main() try {
     fight.gear_auras_worn(450 * 40);
     const bool off = actor.gear_auras.empty() && actor.gear_aura_events.empty();
     assert(off);
-    std::printf("OK: an event an item: two items pulse twice, one taken off still pulses, a level re-arms them, 0 ends it\n");
+
+    second.props.push_back({ .stat = d2d::rules::kStatItemAura, .param = kMeditation, .value = 3 });
+    fight.gear_auras_worn(460 * 40);
+    std::erase_if(second.props, [](const d2d::d2s::ItemProp& prop) { return prop.stat == d2d::rules::kStatItemAura; });
+    const auto before = actor.character.stats;
+    fight.levelled_up(before, 470 * 40);
+    const bool not_back = actor.gear_auras.empty() && actor.gear_aura_events.empty();
+    assert(not_back);
+
+    constexpr int kHit = d2d::rules::kStatSkillOnHit;
+    constexpr int kFirstKey = 3 * 64 + 1, kSecondKey = 5 * 64 + 1;
+    const std::array hit{ kHit };
+    first.props.push_back({ .stat = kHit, .param = kFirstKey, .value = 10 });
+    second.props.push_back({ .stat = kHit, .param = kSecondKey, .value = 10 });
+    fight.gear_worn(480 * 40);
+    const auto filed = fight.worn_hooks(false, hit);
+    assert((filed == std::vector<d2d::rules::ItemHook>{ { kHit, kSecondKey, 10 }, { kHit, kFirstKey, 10 } }));
+    auto taken = std::move(first.props);
+    first.props.clear();
+    fight.gear_worn(480 * 40);
+    first.props = std::move(taken);
+    fight.gear_worn(480 * 40);
+    const auto refiled = fight.worn_hooks(false, hit);
+    assert((refiled == std::vector<d2d::rules::ItemHook>{ { kHit, kFirstKey, 10 }, { kHit, kSecondKey, 10 } }));
+    std::printf("OK: an event an item: two items pulse twice, one taken off still pulses, a level re-arms the worn ones, 0 ends it; a hook off and on is newest\n");
     return 0;
 } catch (const std::exception& error) {
     std::fprintf(stderr, "test_gear_aura_items: %s\n", error.what());

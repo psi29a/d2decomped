@@ -1135,6 +1135,8 @@ struct Fight {
     [[nodiscard]] std::vector<d2d::rules::ItemHook> worn_hooks(bool merc, std::span<const int> stats);
     // Its hook filing brought up to its gear (rules::file_hooks): a tick's look, as the stat callback would see it.
     void file_worn_hooks(bool merc);
+    // Both wearers' hook filings and gear auras brought up to what they wear now.
+    void gear_worn(std::uint32_t now_ms);
     // The wearer's skills of stat 197 (on death) or 199 (on level-up), each rolled and cast at monster `other`
     // (-1 none: at the wearer's own spot).
     void death_level_skills(int stat, bool merc, int other, std::uint32_t now_ms);

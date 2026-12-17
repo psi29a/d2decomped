@@ -140,6 +140,14 @@ auto Fight::file_worn_hooks(bool merc) -> void {
         d2d::rules::file_hooks(gear_hung_props(*game_data, merc ? actor->character.merc_items : actor->character.items), merc ? actor->merc_hook_filing : actor->hook_filing);
     }
 
+// The stat callbacks come as each item moves (FUN_0055dbc0 after each server move), so a move's change is seen
+// before the next one can undo it.
+auto Fight::gear_worn(std::uint32_t now_ms) -> void {
+        file_worn_hooks(false);
+        if (actor->merc) file_worn_hooks(true);
+        gear_auras_worn(now_ms);
+    }
+
 auto Fight::worn_hooks(bool merc, std::span<const int> stats) -> std::vector<d2d::rules::ItemHook> {
         const auto props = gear_hung_props(*game_data, merc ? actor->character.merc_items : actor->character.items);
         auto& filed = merc ? actor->merc_hook_filing : actor->hook_filing;
