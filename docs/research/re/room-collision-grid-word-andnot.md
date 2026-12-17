@@ -6,7 +6,7 @@ with: "The clear twin at `0064cbe0` (NOT then AND)" of `FUN_0064cb90`
 the same document describes each sibling reading the room's grid through
 `FUN_0061a010` ("`{x0, y0, w, h, .., +0x20 words}`").
 
-## The shape (0x64cbe0..0x64cc25, four stack dwords, RET 0x10)
+## The shape (0x64cbe0..0x64cc27, four stack dwords, RET 0x10)
 
 | Address   | Instruction                              | Reading                                                |
 |-----------|------------------------------------------|--------------------------------------------------------|
