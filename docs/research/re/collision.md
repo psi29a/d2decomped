@@ -4217,7 +4217,10 @@ line (an item-flag test, `items.md` / `act1-end.md` use it with 0x10 and
   unit, three stack words). If the id from `FUN_004c16d0` is above 0 it
   queues `FUN_004b9a00(id, unit, volume, 0, 0)`; a non-zero return (a
   channel) is then given `FUN_004b9b50(channel, 0xb4)` (**ECX** channel,
-  **EDX** 0xb4). Callers: `004c1910`, `004c25b0`.
+  **EDX** 0xb4). Callers: `004c1910`, `004c25b0`. The name is
+  `queue_item_sound` (names.tsv); XrefsTo measured the two call sites
+  `004c1990` and `004c2638` (2026-12-17). **Verified**:
+  `tools/emu/queue_item_sound.py --mutation-check`.
 
 d2d: `git grep` finds none of the three addresses in `components/` or
 `apps/`. Not traced: `FUN_004c16d0` (how the id and volume are picked),
