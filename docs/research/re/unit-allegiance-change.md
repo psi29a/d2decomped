@@ -42,7 +42,7 @@ answer, and checks the returned EAX, the post-call ESP after `ret 4` and the
 incoming EBX/ESI/EDI sentinels. Fixed cases cover null unit, non-monster type,
 equal bytes (with high-half garbage to pin the zero-extension), a null room, the
 increase and decrease arms and the neither-is-2 arm; random padding runs to
-`--count` (default 60). Six planted defects — type gate dropped, equality gate
+`--count` (default 60). Planted defects — type gate dropped, equality gate
 dropped, null room treated as present, counter branches swapped, repattern
 skipped when neither byte is 2 and a wrong final answer — each diverge on a
 fixed case.

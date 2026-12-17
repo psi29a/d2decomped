@@ -112,10 +112,10 @@ and A slots before the pool and the export write over them), EAX (the second
 delete's answer), ECX and EDX (the last values the body set), EBX/ESI/EDI/EBP
 (restored to 0), ESP (the `ret 0xc` balance) and EIP == RET_MAGIC. Fixed cases
 cover a plain account, an empty user, an empty password, both empty, a user and
-a password past the `0x100` slots, a user overlapping the a slot, high bytes,
+a password past the `0x20` credential slots, a user overlapping the a slot, high bytes,
 a of zero, g of 1, N of 1 (A exports as zeros), a of 0xff bytes, matching texts
 and a of 2; random cases add other lengths, pool bytes and context numbers.
-Twenty-five planted bugs are checked: `user_copy_dropped`, `pass_copy_dropped`,
+Run `cd tools/emu && .venv/bin/python srp_client_start.py --exe /path/to/game.exe --mutation-check` (2026-12-17): twenty-five planted bugs are checked — `user_copy_dropped`, `pass_copy_dropped`,
 `copy_size_wrong`, `copy_dst_swapped`, `copy_truncated`, `rng_dropped`,
 `rng_n_wrong`, `rng_out_wrong`, `import_n_wrong`, `import_big_endian`,
 `new_dropped`, `new_u_wrong`, `powmod_dropped`, `powmod_base_wrong`,
