@@ -11,7 +11,7 @@ buffer, EDX the length, plain `RET`.
 
 Per byte it bumps the 64-bit histogram entry of that symbol (the table at
 0x75b7a0, stride 8) and adds the symbol's Huffman code length (the byte at
-0x7076c0) to a bit total. The encoded size is `(bits + 7) >> 3 + 1`, and
+0x7076c0) to a bit total. The encoded size is `((bits + 7) >> 3) + 1`, and
 when that reaches 0xf0 one more byte joins it and the header word count
 becomes 2 (the caller's 1- or 2-byte length header). Three 64-bit totals at
 0x75bfa0 then take the raw length, the encoded size and the header count;
