@@ -854,6 +854,8 @@ bool meets_requirements(const Tables& tables, const d2d::d2s::Item& item, const 
 // Can `it` be worn in body slot `slot` by `w` at all (slot, class, stat and
 // level requirements, identified: FUN_0062eaf0), ignoring what's already
 // equipped?
+// The slot test is FUN_0062ed50's: the item's own type's BodyLoc1 / BodyLoc2
+// (ItemTypes +0xa / +0xb, FUN_0062ea80; both 0 with no type row).
 bool can_wear(const Tables& tables, const d2d::d2s::Item& item, int slot, const Wearer& wearer, int required_level) {
     const auto* info = info_of(tables, item);
     if (!info || !item.identified) return false;
