@@ -9,7 +9,7 @@ items.md:77 reads it as setting or clearing the mask bits of an entry in the
 item flags word (`unit +0x18`), "for the 0/non-0 third argument", and
 equipment-check.md uses the same call with flag 0x4000.
 
-## The disassembly (0x5762c0..0x576318)
+## The disassembly (0x5762c0..0x57631a)
 
 | Address   | Instruction                          | Reading                                              |
 |-----------|--------------------------------------|------------------------------------------------------|
