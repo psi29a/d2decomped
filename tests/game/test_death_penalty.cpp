@@ -5,6 +5,7 @@
 // `--death-penalty CASES` prints, per case `id class diff level exp gold bank`, `id gold bank exp exp_lost
 // gold_lost pile`: the cases of tools/emu/death_penalty.py, to diff against game.exe's.
 
+#include <case_input.hpp>
 #include <character.hpp>
 #include <character_store.hpp>
 #include <d2s.hpp>
@@ -22,6 +23,7 @@
 #include <exception>
 #include <filesystem>
 #include <fstream>
+#include <sstream>
 #include <string>
 #include <string_view>
 
@@ -69,10 +71,23 @@ int main(int argc, char** argv) try {
     if (argc > 2 && std::string_view(argv[1]) == "--death-penalty") {
         std::ifstream cases(argv[2]);
         if (!cases) { std::fprintf(stderr, "death-penalty: cannot open %s\n", argv[2]); return 1; }
-        std::string id;
-        std::int64_t cls = 0, difficulty = 0, level = 0, exp = 0, gold = 0, bank = 0;
-        while (cases >> id >> cls >> difficulty >> level >> exp >> gold >> bank) {
-            const auto got = died(int(cls), int(difficulty), level, exp, gold, bank);
+        std::string line;
+        while (std::getline(cases, line)) {
+            if (line.find_first_not_of(" \t\r") == std::string::npos) continue;
+            std::istringstream fields(line);
+            std::string id;
+            int cls = 0, difficulty = 0;
+            std::int64_t level = 0, exp = 0, gold = 0, bank = 0;
+            // Each field is checked against its range before it indexes anything (the class 0..6, the difficulty 0..2,
+            // a level 1..99, the stats as the game's unsigned words).
+            constexpr std::int64_t kWord = 0xffffffffLL;
+            if (!(fields >> id) || !d2d::test::read_in(fields, cls, 0, 6) || !d2d::test::read_in(fields, difficulty, 0, 2) ||
+                !d2d::test::read_in(fields, level, std::int64_t(1), std::int64_t(99)) || !d2d::test::read_in(fields, exp, std::int64_t(0), kWord) ||
+                !d2d::test::read_in(fields, gold, std::int64_t(0), kWord) || !d2d::test::read_in(fields, bank, std::int64_t(0), kWord)) {
+                std::fprintf(stderr, "death-penalty: bad case line: %s\n", line.c_str());
+                return 1;
+            }
+            const auto got = died(cls, difficulty, level, exp, gold, bank);
             std::printf("%s %lld %lld %lld %lld %lld %lld\n", id.c_str(), (long long)got.gold, (long long)got.bank, (long long)got.exp,
                         (long long)got.exp_lost, (long long)got.gold_lost, (long long)got.pile);
         }
