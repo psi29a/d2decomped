@@ -20,7 +20,7 @@ The **d2d** column is as in [game-frontier.md](game-frontier.md).
 
 ## The reading
 
-`FUN_005286d0` (`0x5286d0..0x528753`, 134 bytes, read 2026-12-17 with
+`FUN_005286d0` (`0x5286d0..0x528755`, 134 bytes, read 2026-12-17 with
 `Disasm`) is
 
     005286d0  PUSH EBP
