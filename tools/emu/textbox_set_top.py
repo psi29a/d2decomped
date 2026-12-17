@@ -5,7 +5,7 @@
 
 # gaps-runs: FUN_004fba30
 
-FUN_004fba30 (`0x4fba30..0x4fbaa8`, 116 bytes) sets the top visible row of a
+FUN_004fba30 (`0x4fba30..0x4fbaa3`, 116 bytes) sets the top visible row of a
 kind-4 text box (frontend-text-box.md). ECX is the control, EDX the wanted top
 and the function answers 1 with a plain RET. Its callers span the UI: chatdlg
 scrolls its boxes with it (`FUN_004fba30`, 0), the realm list restores a kept
