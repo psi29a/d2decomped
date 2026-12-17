@@ -117,8 +117,9 @@ counts it down. So the first world frame after an act load starts from
 black, not from the loading image.
 
 Other callers of `loading_screen_end`: `FUN_0044e380` (leaving the game,
-which also starts a 2500 ms timer `0x7a0684` / `0x7a0688`, read by
-`FUN_0044f360`) and `FUN_00456300`.
+which also starts a 2500 ms timer `0x7a0684` / `0x7a0688`; `tick_window_check`
+(FUN_0044e040, game-frontier.md) checks that pair, and `FUN_0044f360` reads
+it) and `FUN_00456300`.
 
 ### Not a fade: `FUN_004fb0d0` / `palette_fade_start`
 
