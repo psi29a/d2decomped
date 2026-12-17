@@ -363,13 +363,20 @@ int max_durability(const d2d::d2s::Item& item) {
     return (item.max_durability + flat) * (100 + pct) / 100;
 }
 
+// A gem or rune going into a socket, FUN_0055c2c0 (ItemTypes 0x14 / 0x4a),
+// takes the Gems.txt mods its parent's gemapplytype names: FUN_00629a40 ->
+// FUN_00629a00, Items +0x13e of the parent's class, which FUN_0065fec0
+// (kinds 2 / 5) hands FUN_0065c6d0 to pick the row's weaponMod (+0x30),
+// helmMod (+0x60) or shieldMod (+0x90) block. A type of 3 or more is fatal
+// there (line 0x8f); here it adds none.
 std::vector<d2d::d2s::ItemProp> socket_props(const Tables& tables, const d2d::d2s::Item& parent, const d2d::d2s::Item& filled) {
     auto out = filled.props;
     const auto found = tables.gem_props.find(filled.code);
-    const auto info = tables.item_info.find(parent.code);
-    if (found == tables.gem_props.end() || info == tables.item_info.end()) return out;
-    const int slot_kind = info->second.kind == 2 ? 0 : type_is(tables, info->second.type, "shld") ? 2 : 1;
-    const auto& add = found->second[std::size_t(slot_kind)];
+    const auto base = tables.item_base.find(parent.code);
+    if (found == tables.gem_props.end() || base == tables.item_base.end()) return out;
+    const int apply_type = base->second.gem_apply_type;
+    if (apply_type < 0 || std::size_t(apply_type) >= found->second.size()) return out;
+    const auto& add = found->second[std::size_t(apply_type)];
     out.insert(out.end(), add.begin(), add.end());
     return out;
 }

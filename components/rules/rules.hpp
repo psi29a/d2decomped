@@ -104,6 +104,7 @@ struct ItemBase {
     bool autobelt = false;                             // misc.txt autobelt (Items +0x131): a pickup takes a free belt column
     bool multibuy = false;                             // misc.txt multibuy (Items +0x1a5): shift + right click fills (FUN_004b2650)
     int gem_sockets = 0, auto_prefix = 0, magic_lvl = 0;  // gemsockets (+0x138), auto prefix (+0xf8), magic lvl (+0x140)
+    int gem_apply_type = 0;                               // gemapplytype (+0x13e): which of a socketed gem's mod sets it takes
     bool has_inv = false, no_durability = false;          // hasinv (+0x137), nodurability (+0x113)
     bool useable = false;                                 // useable (+0x11d, FUN_00628c20): a right click uses it
     bool quest_diff = false;                              // questdiffcheck (+0x12b): stat 356 = the difficulty made in
@@ -215,8 +216,8 @@ struct Hireling {
 
 struct Tables {
     std::unordered_map<std::string, ItemType> types;       // by type code
-    // gems.txt socket bonuses by gem/rune code, per slot kind (weapon,
-    // helm/armour, shield), already resolved through Properties.txt.
+    // gems.txt socket bonuses by gem/rune code: weaponMod, helmMod, shieldMod
+    // (by the parent's ItemBase::gem_apply_type), resolved through Properties.txt.
     std::unordered_map<std::string, std::array<std::vector<d2d::d2s::ItemProp>, 3>> gem_props;
     std::unordered_map<std::string, ItemInfo> item_info;   // by item code
     std::unordered_map<std::string, ItemBase> item_base;   // by item code
