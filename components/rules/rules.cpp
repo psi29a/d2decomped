@@ -856,6 +856,14 @@ bool meets_requirements(const Tables& tables, const d2d::d2s::Item& item, const 
 // equipped?
 // The slot test is FUN_0062ed50's: the item's own type's BodyLoc1 / BodyLoc2
 // (ItemTypes +0xa / +0xb, FUN_0062ea80; both 0 with no type row).
+// FUN_0063de60 asks FUN_0062eaf0 with its third argument 1, which takes the
+// strength and dexterity the item's socketed children give (FUN_0062b450:
+// stats 0 / 2, a parent with Items hasinv +0x137) off the wearer's, but
+// FUN_0062b450 counts them only for a parent in mode 1 (worn). The server's
+// callers hand FUN_0063de60 an item they first check is on the cursor, mode
+// 4 (FUN_005606b0, FUN_00560f00, FUN_00561220, FUN_00563d20), or on the
+// ground, mode 3 (FUN_00563560); FUN_00560cd0 hands it none. So nothing
+// comes off, as here.
 bool can_wear(const Tables& tables, const d2d::d2s::Item& item, int slot, const Wearer& wearer, int required_level) {
     const auto* info = info_of(tables, item);
     if (!info || !item.identified) return false;
