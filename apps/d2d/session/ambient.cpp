@@ -20,6 +20,7 @@
 #include <outdoor.hpp>
 #include <quests.hpp>
 #include <rules.hpp>
+#include <spawning.hpp>
 #include <units.hpp>
 #include <weather.hpp>
 
@@ -130,14 +131,24 @@ auto ClientSession::critter_tick(std::uint32_t frame_ms) -> void {
             river_presets.clear();
             critters_level = level->id;
             critter_rooms.clear();
+            lan_rooms_up.clear();
             client_rooms = {};
         }
+        // A LAN joiner's own World doesn't tick (the host's View is its game), so its Spawning brings no room up:
+        // the rooms the host puts up round its player (the near list player_moved brings up) come up here.
+        if (lan_client)
+            for (const auto& near_room : d2d::game::automap_rooms(game_data, *level, view.player.x, view.player.y)) {
+                if (near_room.level != level || near_room.room < 0) continue;
+                if (lan_rooms_up.size() <= std::size_t(near_room.room)) lan_rooms_up.resize(std::size_t(near_room.room) + 1, false);
+                lan_rooms_up[std::size_t(near_room.room)] = true;
+            }
         // FUN_0044c750: a room's critters as it comes up on the client, when
         // the host adds it; d2d's rooms come up the same way (Spawning's `up`).
         // The camp keeps no rooms: a room's seed is its DRLG room's (by
         // level_room's index, as keep_camp_seeds), made from the map seed.
-        if (const auto state = world.fight.spawning.levels.find(level); state != world.fight.spawning.levels.end()) {
-            const auto& rooms_up = state->second.rooms_up;
+        const auto state = world.fight.spawning.levels.find(level);
+        if (lan_client || state != world.fight.spawning.levels.end()) {
+            const auto& rooms_up = lan_client ? lan_rooms_up : state->second.rooms_up;
             if (critter_rooms.size() < rooms_up.size()) critter_rooms.resize(rooms_up.size(), false);
             std::optional<std::vector<d2d::drlg::Outdoor::RoomSeed>> camp;
             for (std::size_t index = 0; index < rooms_up.size(); ++index) {

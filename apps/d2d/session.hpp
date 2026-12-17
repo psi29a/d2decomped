@@ -987,6 +987,7 @@ struct ClientSession {
     std::vector<Critter> critters;
     int critters_level = -1;
     std::vector<bool> critter_rooms;               // by Level::rooms index: its critters made
+    std::vector<bool> lan_rooms_up;                // a LAN joiner's: by Level::rooms index, come up round its player
     d2d::rules::ClientRooms client_rooms;          // the critter level's room lists (FUN_0046c570)
     // Act 1's river rows (drlg::river_rows): River1..3, each made as the room
     // of its own preset that holds it comes up, after the room's critters
