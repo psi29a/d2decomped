@@ -2242,6 +2242,7 @@ address	name	evidence
 00547390	objgroup_count_inc	The level record's +0x10 + 1. Only caller FUN_00552b50 (unnamed-frontier.md)
 00547400	objgroup_list_a_add	Appends (x, y) to list A (+0x20, 8 bytes each) while under 4. Only caller FUN_005516c0 (unnamed-frontier.md)
 00547490	objgroup_list_b_add	Appends (x, y) to list B (+0x40) while under 10. Only caller FUN_00552b50 (unnamed-frontier.md)
+00547d90	spawn_count_or_unit_mark	ECX array base (dwords at index*4 point at per-level records), EDX room, stack unit and flag (ret 8): zero flag → FUN_0061a1b0(room) level id, record +0x2cc += 1; nonzero flag → FUN_00573570(unit, 2, 1) marks the monster data +0x5c. Only caller 005b2e71 in the monster placement (monsters.md "later in the spawn"; tools/emu/spawn_count_or_unit_mark.py)
 00547dd0	monster_mode_count	EDX unit (stack old and new modes): for a monster (type 1) not dead (FUN_005541b0) and not FUN_00573540, the record ECX[FUN_00573520()] (unless its byte +0x2d8) ... (frontier-ring.md)
 00547e50	monster_count_2d0	The same record's +0x2d0 grows by 1 when the monster isn't FUN_00573540 and its alignment (FUN_006259b0) is 0 (frontier-ring.md)
 00547e90	level_monster_count_dec	Unless FUN_00573540, the level's record (FUN_00573520) +0x2d0 − 1 for a unit that isn't a pet (FUN_006259b0 0). Only caller FUN_005cc960 (unnamed-frontier.md)

@@ -294,7 +294,8 @@ States: 1 not given, 2 given, 3 in the Den, 4 cleared, 5 rewarded.
   flags are marked as above.
 - **A monster dies** (`FUN_00590260`):
   - Remaining = the Den level's +0x2cc − +0x2d0. Those counters move with
-    monster modes (`FUN_00547d90`..`FUN_00547ed0`).
+    monster modes (`FUN_00547d90`..`FUN_00547ed0`); `FUN_00547d90` is oracled
+    by tools/emu/spawn_count_or_unit_mark.py (spawn-count-or-unit-mark.md).
   - Only once every room of the Den has populated: the level's record
     (`FUN_00547bb0(.., 8)`) +4, the rooms populated so far (objects.md:
     bumped per eligible room), at least `FUN_0061abf0` → `FUN_00642be0`
