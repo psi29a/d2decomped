@@ -37,7 +37,7 @@ plants words in a fake game's bit array at +0x1b24, and checks the returned
 dword, the callee call log (one call when the quality gate fails, two otherwise,
 in that order), the post-call ESP after the plain RET and the incoming ESI/EDI
 sentinels. Fixed cases cover the quality gate, both word-index directions, the
-strictly-past-limit boundary at 0x1000 itself, a huge index and a null game;
+equality boundary at 0x1000 itself (it reads the found-bit word and does not take the strictly-past-limit branch), a huge index and a null game;
 random padding runs to `--count` (default 60). Six planted defects — quality gate
 ignored, index limit off by one, null game answering 1, a wrong word stride, a
 constant mask instead of the bit's own and a failed test answering 1 — each
