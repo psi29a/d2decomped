@@ -331,7 +331,7 @@ network flush.
 |---|---|---|---|
 | `FUN_00571c60` | 0x23 set skill | 0x10 | skill slot, skill id, owner GUID |
 | `FUN_005717c0` | 0x99 skill on a unit | 0x14 | skill id, skill level, target type, target GUID, a byte |
-| `FUN_00571840` | 0x9a skill at x, y | 0x14 | skill id, skill level, x, y, a byte |
+| `FUN_00571840` | 0x9a skill at x, y | 0x14 | `unit_msg_skill_at_xy`: ECX unit, EDX skill id, stack level byte, x word, y word, flag byte: +4 = 0x9a, +8 u16 skill, +0xa u8 level, +0xc u16 x, +0xe u16 y, +0x10 u8 flag, +0 dword 0. Line 0x29b. One caller `FUN_005fdd60` (unit-msg-skill-at-xy.md) |
 | `FUN_005718c0` | 0x9e unit stat set | 0x14 | unit GUID, stat id (asserts ≤ 0xfe), value |
 | `FUN_00571960` | 0xa1 unit stat delta | 0x18 | unit GUID, stat id (asserts ≤ 0xfe), old value, new value — queued only when old != new |
 | `FUN_00571aa0` | 0xa3 a skill's effect | 0x28 | ECX source unit, EDX target unit (null allowed), five stack words (`ret 0x14`): +8 u8 a4, +0xa u16 a0 (the Skills.txt row), +0xc u16 a1 (the skill level the do function was given, at `FUN_005c8080`; 1 at `FUN_005d2a10`), +0x10 source type, +0x14 source id, +0x18 target type, +0x1c target id (−1 with no target; the type stays 0), +0x20 u32 a2, +0x24 u32 a3. Line 0x2ea. Callers: `FUN_005c8080` (srvdofunc 123, Volcano; a2, a3 are the two words `FUN_0056d2c0` fills, a4 `FUN_0045c390`), `FUN_005c8520` (States.txt srvactivefunc 146, Armageddon), `FUN_005ca4d0` (srvdofunc 29, Thunder Storm), `FUN_005d2a10` (passes 1, 0, 0, 0 after the skill), `FUN_005d5220` (a finisher's release) |

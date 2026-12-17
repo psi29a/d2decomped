@@ -2550,6 +2550,7 @@ address	name	evidence
 00571580	unit_stats_send_both	FUN_005711d0, then unit_stats_packet (asserts the unit). Only caller FUN_00598220 (unnamed-frontier.md)
 005715a0	unit_state_send_b2	Fastcall unit: the stat sublist flagged 0x80's stat 0xb2, when a valid state, sent as S->C 0x11 (d2d_scmd_0x11). Only caller FUN_00598220 (unnamed-frontier.md)
 00571620	unit_overhead_send	(From its calls:) the unit's overhead text (FUN_006611e0, FUN_00661220) sent to the client (FUN_0053b3d0, FUN_0053c750). 4 callers, ported: FUN_00571f90, FUN_00598220 (unnamed-frontier.md)
+00571840	unit_msg_skill_at_xy	ECX unit, EDX skill id; stack level byte, x word, y word, flag byte: 0x14 record from alloc_checked (.\UNIT\SUnitMsg.cpp line 0x29b), +4 = 0x9a, +8 word skill, +0xa byte level, +0xc word x, +0xe word y, +0x10 byte flag, +0 dword 0; joined at unit +0xec (head) and +0xf0 (tail) with FUN_0064c040(unit) (unit-msg-skill-at-xy.md)
 00572520	copy_pair_via_0	Follow two links from ECX+0 and copy two dwords to EDX (source-leaf-routines.md)
 00572530	copy_pair_via_4	Follow two links from ECX+4 and copy two dwords to EDX (source-leaf-routines.md)
 00571a10	unit_msg_queue_push	ECX unit, EDX byte: 0x14 bytes from alloc_checked for the owner at unit +8 with the .\UNIT\SUnitMsg.cpp tag at line 0x2d9; node +4 = 0xab, +8 the low byte of the unit's first dword, +0xc the unit's +0xc, +0x10 the byte; joined at unit +0xec (head) and +0xf0 (tail) with FUN_0064c040(unit)
