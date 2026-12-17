@@ -32,5 +32,5 @@ answer. Random padding covers the remaining cases up to the fixed set's size.
 Six planted defects — a missing second allocation, an unstored out slot, the
 stack word at the wrong offset, a tail link without the +4, sha1 initialised on
 the block start and a wrong first-allocation size — each diverge on a fixed case
-and are caught at the default count and at `--count 1`. Checks game.exe only;
+and are caught at the default count and at `--count 1` (run 2026-12-17: `cd tools/emu && .venv/bin/python sig_record_build.py --exe /path/to/game.exe --mutation-check`). Checks game.exe only;
 d2d has no counterpart yet.
