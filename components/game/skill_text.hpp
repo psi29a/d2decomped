@@ -46,11 +46,16 @@ inline std::string tenths(int whole, int tenth, bool plus) {
     return signed_number(whole, plus) + (tenth != 0 ? "." + std::to_string(tenth) : std::string{});
 }
 
-// An element's damage label (FUN_004e6f60 by game.exe's EType; d2d's etype
-// order is fire, lightning, cold, poison, magic).
+// A damage label by game.exe's EType (FUN_004e6f60): 1 fire, 2 lightning, 3 magic, 4 cold, 5 poison, 6 0xdc4;
+// another, none (0).
+constexpr std::uint16_t etype_label(int game_etype) {
+    constexpr std::array<std::uint16_t, 6> kLabel{ 0x10a1, 0x10a3, 0x10c3, 0x10a2, 0x10a4, 0xdc4 };
+    return game_etype >= 1 && game_etype <= 6 ? kLabel[std::size_t(game_etype - 1)] : std::uint16_t(0);
+}
+// The same by d2d's etype order (fire, lightning, cold, poison, magic); another, fire's.
 inline std::uint16_t element_label(int etype) {
-    static constexpr std::array<std::uint16_t, 5> kLabel{ 0x10a1, 0x10a3, 0x10a2, 0x10a4, 0x10c3 };
-    return etype >= 0 && etype < 5 ? kLabel[std::size_t(etype)] : std::uint16_t(0x10a1);
+    constexpr std::array<int, 5> kGameEtype{ 1, 2, 4, 5, 3 };
+    return etype_label(etype >= 0 && etype < 5 ? kGameEtype[std::size_t(etype)] : 1);
 }
 
 inline std::string range(int low, int high) { return low == high || (low == 0 && high == 0) ? std::to_string(low) : std::to_string(low) + "-" + std::to_string(high); }
