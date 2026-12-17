@@ -46,7 +46,7 @@ characters. Companion to [[char-create-table]] and [[frontend-menu-table]]
   `0x7797cc` = `ui\FrontEnd\joingamescrollbars.dc6` (6 frames, 12×14:
   f0/f2 up normal/pressed, f1/f3 down normal/pressed, f4 thumb, f5 blank).
   Change callback wired by `FUN_004fc6e0(0xa7, 0x439df0)`; enabled via
-  `FUN_004fc5e0` only when `total - visible > 0`.
+  `FUN_004fc5e0` (`textlist_set_scroll_range`, textlist-set-scroll-range.md) only when `total - visible > 0`.
 - `0x439df0` (on change): `offset += 2 * (pos - last_pos)`, clamp to
   `[0, total - 1]`, redraw. **One scrollbar step = one row = 2 characters.**
 - `0x439e60(n)`: `pos += n` then set — the wheel / key nudge entry.
