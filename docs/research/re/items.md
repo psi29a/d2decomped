@@ -362,8 +362,8 @@ are), both without the mend: an item's owner id is set only as it goes
 into an inventory, to that inventory's owner when it's a player (type 0;
 `FUN_0063afd0` -> `FUN_00629ed0`), else -1, and back to -1 as it leaves
 one (`FUN_0063aaf0`). So the merc's items and one dropped from an
-inventory have no player owner. The only other writer, `FUN_0057f390`,
-gives an owner id to the gold piles `FUN_0055a090` makes (from
+inventory have no player owner. The only other writer, `FUN_0057f390`
+(gold-piles-owner.md), gives an owner id to the gold piles `FUN_0055a090` makes (from
 `FUN_0057f700`); gold has no replenish stat. A vendor's stock (the open
 window, the kept stock and gamble lists) runs too, unowned as the merc's.
 `FUN_0055f900(game, owner, item)` (ECX, EDX, stack; `tools/emu/mend_flags.py`
