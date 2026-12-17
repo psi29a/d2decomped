@@ -193,9 +193,17 @@ void DebugVerbs::add_level() {
         d2d::game::relevel(level, came_up, session.world.game_data, &session.world.fight.spawning);   // the camp's rooms next door kept; `debug tiles server` shows it
         return std::format("ok {}\n", came_up.size());
     });
-    add("rivers", [this](const Args& /*args*/) -> Reply {   // the client's river rows: River1..3 (0..2), cell, made at (ms)
+    // The client's river rows: River1..3 (0..2), cell, made at (ms); then each sound object: `sound`, cell, in sight
+    // (14 cells of the player), its loop wanted this frame (object_sounds).
+    add("rivers", [this](const Args& /*args*/) -> Reply {
         std::string out;
         for (const auto& river : session.river_objects) out += std::format("{}\t{:.2f}\t{:.2f}\t{}\n", river.kind, river.x, river.y, river.made_ms);
+        for (std::size_t i = 0; i < session.river_sounds.size(); ++i) {
+            const auto& river = session.river_sounds[i];
+            const bool in_sight = std::abs(river.x - session.view.player.x) < 14 && std::abs(river.y - session.view.player.y) < 14;
+            const bool wanted = std::ranges::contains(session.object_loops, -1 - 0x100000 - int(i));
+            out += std::format("sound\t{:.2f}\t{:.2f}\t{}\t{}\n", river.x, river.y, int(in_sight), int(wanted));
+        }
         return out + "ok\n";
     });
     add("tiles", [this](const Args& args) -> Reply {   // every picked tile: `x y wall|floor|shadow o<orientation> <dt1>:<index>` (whisper town's form, level cells)

@@ -46,6 +46,7 @@
 #include <level_ids.hpp>
 #include <log.hpp>
 #include <monsters.hpp>
+#include <object_ids.hpp>
 #include <object_sounds.hpp>
 #include <rules.hpp>
 #include <search_enemy.hpp>
@@ -575,6 +576,17 @@ auto ClientSession::object_sounds(const Audio& audio, std::uint32_t frame_ms, fl
                 object_loops.push_back(owner);
                 if (!audio.owner_playing(owner) && !std::ranges::contains(cues.due, owner, &d2d::game::Cues::Cue::owner)) cues.cue_on(object_unit, loop, frame_ms, state.x, state.y, owner);
             }
+        }
+        // The river's sound objects, client units of their own (river_up), in NU from the start: their loop alone.
+        constexpr int kRiverOwners = 0x100000;                   // owners and sound units past any level's objects
+        const int river_loop = d2d::rules::object_loop(d2d::rules::object_ids::kRiverSound, d2d::game::mode_index("NU"));
+        for (std::size_t i = 0; river_loop > 0 && i < river_sounds.size(); ++i) {
+            const auto& river = river_sounds[i];
+            if (std::abs(river.x - sight_x) >= 14 || std::abs(river.y - sight_y) >= 14) continue;
+            const int owner = -1 - kRiverOwners - int(i);
+            object_loops.push_back(owner);
+            if (!audio.owner_playing(owner) && !std::ranges::contains(cues.due, owner, &d2d::game::Cues::Cue::owner))
+                cues.cue_on(d2d::game::unit_key(d2d::game::kSoundOnObject, kRiverOwners + int(i)), river_loop, frame_ms, river.x, river.y, owner);
         }
     }
 

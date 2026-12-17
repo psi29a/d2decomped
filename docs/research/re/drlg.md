@@ -2251,7 +2251,11 @@ FUN_0066f050 and the allocator.
   (FUN_00466820) makes each unit with flags bit 0 as a client-only unit.
   `tools/emu/drlg_river.py` runs FUN_006663c0 for real (only FUN_0066bf30
   hooked) on the 18 DS1s of those Defs; d2d: `drlg::river_rows`,
-  tests/test_drlg_river.cpp.
+  tests/test_drlg_river.cpp. 0x41's sounds are its client object loop (Sounds.txt
+  2599 `object_river`, any mode, the table at 0x7295f8): d2d keeps them as
+  `river_sounds`, not drawn, looped in sight as the level's objects
+  (`ClientSession::object_sounds`); `debug rivers` lists them,
+  tests/smoke_d2d.py checks the camp's.
 - FUN_00666990(room, pool) allocates 0x30 bytes once (line 0x7ac) for at most
   six navigation points, taken from wall grid cells of type 10 with sub-type
   0x17 to 0x1b, stored as world x + 2, y + 2, and records the count at +0xf4.
