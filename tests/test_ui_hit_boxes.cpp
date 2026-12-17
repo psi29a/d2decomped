@@ -5,11 +5,13 @@
 // The HUD's hit boxes and the skill tree's icon spots against game.exe at 800x600 (ui_hit_boxes_cases.inc,
 // tools/emu/ui_hit_boxes.py): the run button (FUN_00497440), the New Stats / New Skills buttons (FUN_004a6580,
 // FUN_004a6630: game.exe's mode is the side open, d2d's the socket's x level_buttons gives), and an icon's
-// left by column (FUN_004aaa50) and bottom by row (FUN_004aa9c0).
+// left by column (FUN_004aaa50) and bottom by row (FUN_004aa9c0); the quest log's tab under a point (FUN_004a26f0,
+// quest_tab_of) and whether a move inside a list's box asks for its row (FUN_004beb70, rules::list_contains).
 #include "common.hpp"
 #include "panels/panels.hpp"
 #include "skills/tree.hpp"
 
+#include <hire_list.hpp>
 #include <rules.hpp>
 
 #include <cstdio>
@@ -29,6 +31,12 @@ int d2d_answer(const HitCase& hit) {
     case 0: return d2d::client::over_run_button(hit.first, hit.second) ? 1 : 0;
     case 1: return d2d::client::over_stats_button(hit.first == 2 ? kWidth / 2 + 0x28 : 0x28, hit.second, hit.third) ? 1 : 0;
     case 2: return d2d::client::over_skills_button((hit.first == 1 ? kWidth - kWidth / 2 : kWidth) - 0x49, hit.second, hit.third) ? 1 : 0;
+    case 5: return d2d::client::quest_tab_of(hit.first, hit.second, hit.third != 0);
+    case 6: {
+        const auto packed = unsigned(hit.answer);
+        const d2d::rules::ListBox box{ .x = hit.third & 0xffff, .y = hit.third >> 16, .width = int(packed & 0xffff), .height = int(packed >> 16 & 0x7fff) };
+        return int((packed & 0x7fffffffu) | (d2d::rules::list_contains(box, hit.first, hit.second) ? 0x80000000u : 0u));
+    }
     case 3: {
         d2d::rules::ClassSkill icon;
         icon.col = hit.first;
