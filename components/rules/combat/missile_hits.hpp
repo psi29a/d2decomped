@@ -11,6 +11,8 @@
 
 namespace d2d::rules {
 
+struct Rng;
+
 // A spot or an offset in subtiles, {x, y}.
 using SubtileOffsets = std::vector<std::pair<int, int>>;
 
@@ -41,5 +43,11 @@ std::optional<int> burst_count(int level, int hit_par1, int hit_par2, std::optio
 // Hit 38's star: the offsets from the start of the missiles made for `count`, in order. It
 // makes more than `count` (every arm ends on one), and none for a count over 40.
 SubtileOffsets star_offsets(int count);
+
+// Hit 40's scatter round the target spot (and Shock Web's): the spots the missiles are sent at,
+// from a unit at the start spot, `seed` that unit's (set anew from the target's x). A count
+// under 2 or a radius under 2 sends one, at the target; else `count` draws, each spot kept
+// only when it's 2 subtiles or more from the start.
+SubtileOffsets scatter_targets(Rng& seed, std::pair<int, int> start, std::pair<int, int> target, int count, int radius);
 
 }  // namespace d2d::rules

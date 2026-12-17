@@ -385,6 +385,40 @@ take changes nothing).
 Re-check: `python3 tools/ghidra/fn.py 005c9290`, and the bytes at
 `0x5ac040..0x5ac093`.
 
+## A scatter round a spot — FUN_005d5bf0 (hit 40, Shock Web)
+
+ECX game, EDX a unit; stack owner, row, count, radius, skill, level (ret
+0x18). `FUN_0056d2c0` gives the target: the unit's target unit's spot
+(`FUN_00553540`), else its path's target point (path +0x10 / +0x12); none
+returns 0. The unit's seed (+0x20) is set to {target x, 666}
+(`FUN_00650e40`, 0x5d5c21). The params block: flags 0x420 (from the start
+unit [2], the target as is; flag 0x400 the Range the frames to get there),
+[1] owner, [2] the unit, [4] row, [0xb] / [0xc] skill and level.
+
+- A count of 1 or less (0x5d5c4b) or a radius under 2 (0x5d5c67): one
+  missile at the target (0x5d5d44), no draw.
+- Else `count` times: x = rand(2 x radius) + target x − radius (0x5d5c89),
+  then y the same (0x5d5ca0), on that seed: −r..r − 1 round the target. It
+  is sent when its squared distance from the unit's own spot (path +0x2 /
+  +0x6) is 4 or more (`FUN_006492a0`, 0x5d5d1c): a spot (1, 1) off it is
+  dropped, (2, 0) is sent.
+
+Hit 40 (`FUN_005ac250`, the catapults' spike ball) hands it its count and
+count / 4, the ball as the unit: its target point is a subtile on from it
+(`FUN_0056ede0` made it at a point), and catapult spike ball's count is its
+skill's calc4 (Skills.txt Catapult Spike Ball: `ln12`, 20 + 5 per level).
+Each catapult spike in air (hit 36, `FUN_005abf70`) lays a catapult spike
+on ground where it comes down.
+
+d2d: `rules::scatter_targets` (`components/rules/combat/missile_hits.cpp`),
+sent by `missiles_update`'s `hit_spawn` for hit 40, and hit 36's spike there
+for a monster's missile. `tools/emu/scatter_targets.py --mutation-check` runs
+game.exe's own on 300 cases; its `--inc` writes them
+(`tests/scatter_targets_cases.inc`, checked by
+`tests/game/test_catapult_hits.cpp`). Shock Web's (`Fight::fire`,
+kShockField) is the older reading: rand(2r + 1) on the caster's seed as it
+is, no distance test. Not changed here.
+
 ## Its frame direction — FUN_00620100 → FUN_006487f0, FUN_00600c90
 
 A missile faces the 64-step direction its path holds at +0x64 (FUN_0059fa30

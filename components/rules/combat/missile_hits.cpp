@@ -4,9 +4,12 @@
 #include "missile_hits.hpp"
 
 #include "points.hpp"
+#include "rules.hpp"
 
 #include <algorithm>
+#include <cstdint>
 #include <optional>
+#include <utility>
 
 namespace d2d::rules {
 
@@ -88,6 +91,28 @@ SubtileOffsets star_offsets(int count) {
         --budget;
     }
     return made;
+}
+
+// FUN_005d5bf0 (ECX game, EDX the unit; stack owner, row, count, radius, skill, level): the target
+// is the unit's target unit's spot, else its path's target point (FUN_0056d2c0); the unit's seed
+// (+0x20) set to {target x, 666} (FUN_00650e40, 0x5d5c21). A count of 1 or less or a radius under 2
+// (0x5d5c4b / 0x5d5c67) sends one at the target (0x5d5d44); else each of `count` takes x then y as
+// rand(2 x radius) + target - radius (0x5d5c89 / 0x5d5ca0) and is sent when its squared distance
+// from the unit is 4 or more (FUN_006492a0, 0x5d5d1c).
+SubtileOffsets scatter_targets(Rng& seed, std::pair<int, int> start, std::pair<int, int> target, int count, int radius) {
+    seed = Rng{ std::uint32_t(target.first) };
+    SubtileOffsets sent;
+    if (count <= 1 || radius < 2) {
+        sent.push_back(target);
+        return sent;
+    }
+    for (int draw = 0; draw < count; ++draw) {
+        const int spot_x = seed(2 * radius) + target.first - radius;
+        const int spot_y = seed(2 * radius) + target.second - radius;
+        const int apart_x = spot_x - start.first, apart_y = spot_y - start.second;
+        if (apart_x * apart_x + apart_y * apart_y >= 4) sent.emplace_back(spot_x, spot_y);
+    }
+    return sent;
 }
 
 }  // namespace d2d::rules

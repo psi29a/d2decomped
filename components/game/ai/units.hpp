@@ -721,7 +721,7 @@ struct Missile {
     bool flight_over = false;                 // its flight ended (missile_fly false): its hit with no unit goes off
     std::uint32_t last_hit_ms = ~0u;          // when
     std::optional<int> area_radius;           // a monster's hit 1 (rules::area_hit_radius, as made): its area in subtiles, none to walk
-    std::optional<int> hit_count;             // a monster's hit 38 (rules::burst_count, as made): how many it sends, none to send
+    std::optional<int> hit_count;             // a monster's hit 38 / 40 (rules::burst_count, as made): how many it sends, none to send
     const GameData::MissileInfo* sub = nullptr;          // a monster's spawner's SubMissile1 (the Countess's firewall maker)
     // Its flight in act subtiles, 16.16 (rules::MissileFlight), from its
     // first step: toward `aim_at` (cells, FUN_0059fa30's target point) when
