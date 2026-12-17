@@ -10,7 +10,7 @@ where that happens. ESI carries an item-unit object — the two call sites read 
 far take it from their own constructors (FUN_004c0ff0, items.md:752), and at
 0x4c3534 both coordinate bytes are zeroed after the push.
 
-## The disassembly (0x4c2540..0x4c25a4)
+## The disassembly (0x4c2540..0x4c25a6)
 
 | Address   | Instruction                          | Reading                                                |
 |-----------|--------------------------------------|--------------------------------------------------------|
