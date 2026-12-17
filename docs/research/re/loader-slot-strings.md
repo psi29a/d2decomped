@@ -46,7 +46,9 @@ Each load passes a size of 0x400 into the size word before calling `FUN_0041b650
 (`ret 0x14`, arguments name, buffer, size word, 1, 0). The answer then goes through one
 shared tail: a zero buffer or a zero size stores zero, a nonzero answer from `FUN_005232b0`
 (the terminator helper) keeps the buffer, and a zero answer frees it through `FUN_00416710`
-(`ret 4`).
+(`ret 4`). That tail is `FUN_00523480` (`loader_slot_file_load`, the first and second slots'
+entry point): EAX the size word, ECX the name; the 0x400 prefill and the free helper's
+ignored answer are pinned by `tools/emu/loader_slot_file_load.py --mutation-check`.
 
 ## The permuted names
 
