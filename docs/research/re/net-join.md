@@ -496,7 +496,19 @@ or −1 is empty. The value in a slot is the key for the table object at
 game with its own lock (`+0x18`) held, or 0 on a miss; checked directly by
 `cd tools/emu && .venv/bin/python server_game_find_locked.py --exe <game.exe> --mutation-check`. Most of the table's helpers are
 the same code as the `CELLIST` table's in celcmp.md, call targets aside
-(`tools/emu`, an instruction-by-instruction compare). The template's
+(`tools/emu`, an instruction-by-instruction compare). The lookup itself is
+named `hash_table_lookup` (names.tsv): ECX the table, the stack key and a
+second word the body skips (`RET 8`); the bucket `key & +0x24` in
+`[ECX+0x1c]` is 12 bytes with the link offset at +0, a skipped word at +4
+and the record head at +8; a head that is 0 or negative (signed) answers 0,
+records compare `+0` against the key and chain through
+`[offset + record + 4]` while positive, and the answer is the record or 0
+(EDX carries the last offset sum, -1 on a first-record hit). XrefsTo
+measured 5 call sites (2026-12-17): `FUN_0052e6b0`, `FUN_0052e710`,
+`FUN_0052e770`, `FUN_0052e860` (`server_game_find_locked`) and
+`FUN_0052e6d0`. **Verified**: `tools/emu/hash_table_lookup.py --mutation-check`.
+
+The template's
 own copies for this table, `0x44ed20..0x451220`, come first below: the
 four vtables are `TSHashTable` `0x6d5e5c`, `TSHashTableReuse` `0x6d5e70`,
 `TSExportTableSimple` `0x6d5e84` and `TSExportTableSync` `0x6d5e98`, four
