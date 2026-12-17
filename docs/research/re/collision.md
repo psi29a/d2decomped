@@ -4519,7 +4519,9 @@ Re-check: disassemble `005773d0`..`00577462`.
 `00625820(item, &out)` (Ghidra: owner lookup) and, when that returns nonzero,
 `006277f0(unit, item)` followed by `00627910(unit, item, out)`. So it
 re-applies each item's stat list to the unit. "ProcessGambleResult" is a
-guess with no support in the body.
+guess with no support in the body. Verified by
+`tools/emu/unit_reapply_item_stat_lists.py`, which pins the walk order, the
+type gate, the layer word and the detach/reattach pairs.
 
 d2d: no function carries this address (`npc-menu.md` notes it as not ported).
 Not traced: the stat-list semantics of the three callees.
