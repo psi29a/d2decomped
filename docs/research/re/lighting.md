@@ -437,6 +437,16 @@ from the code, no oracle.
 - Walls shadow the player's and objects' lights (`stamp_shadowed`, as
   `FUN_00474d70`: the rings, the blend toward the light, 16 behind a
   blocked subtile); monsters' and missiles' lights (type 1) aren't.
+  `FUN_00474a70` samples the player's square from ((x − x & 7) − r) >> 3
+  (and the same on y): a subtile up and left of (x >> 3) − (r >> 3) unless
+  r is a multiple of 8, so the blocked map sits that one subtile off the
+  light's own; `FUN_004750f0` (a static light) samples round the unit's
+  subtile. `FUN_00474d70` clears only the first 0x1000 bytes of its 64 × 64
+  int shade table (0x7a8a50), so an edge row or column of an even-sided
+  square, past the rings it fills (2 .. r >> 3), keeps what an earlier stamp
+  left there; d2d starts each square clear (not modelled).
+  `tools/emu/light_shadow.py` (tables cleared per case) against
+  `LightGrid::stamp_shadowed`: tests/test_light_shadow.cpp.
   At quality 1 or 0 the player's light is a plain stamp too (Light Quality above).
 - Light types from their callers of `FUN_00474160`: the player
   (0x460cf0) and a monster's light-radius stat (0x4ae2ee,

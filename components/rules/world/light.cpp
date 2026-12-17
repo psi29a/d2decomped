@@ -99,7 +99,7 @@ auto LightGrid::stamp(int x, int y, int radius, int intensity) -> void {
 // A light that walls shadow (types 0: the player, objects; FUN_00474d70
 // at light quality 2): shade_square round it, then stamp_shaded.
 auto LightGrid::stamp_shadowed(int x, int y, int radius, int intensity) -> void {
-    stamp_shaded(x, y, radius, intensity, shade_square(x, y, radius, [&](int subtile_x, int subtile_y) { return is_blocked(subtile_x, subtile_y); }));
+    stamp_shaded(x, y, radius, intensity, shade_square(x, y, radius, [&](int subtile_x, int subtile_y) { return is_blocked(subtile_x, subtile_y); }, true));
 }
 
 }
