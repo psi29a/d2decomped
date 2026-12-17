@@ -35,12 +35,13 @@ explained there either.
 length getters (no stack words), `FUN_00663410` (seven) and gfx_unit_mode_load
 (no stack words) — scripts a sequence pointer and a length word per case, and
 writes a distinct first-output value per row from the reader stub. For each case
-it compares the tagged call log with a Python model, the +0x10 store afterwards
-with a stray-write trap at +0x14, the returned EAX — the mode-load stub's answer
+it compares the tagged call log (including the unit's +0x10 value seen by each
+mode-load hook) with a Python model, the +0x10 store afterwards with a
+stray-write trap at +0x14, the returned EAX — the mode-load stub's answer
 along the loop path and the length word when the guard skips it — and the
 post-call ESP after the plain RET; random padding covers the remaining cases up
-to the fixed set's size, which includes a zero count and a negative one. Six
-planted defects — an unshifted row argument, a skipped first row, dropped mode
-loads, a wrong store offset, an incremented "to" argument and one extra
-iteration — each diverge on a fixed case and are caught at the default count and
+to the fixed set's size, which includes a zero count and a negative one. Planted
+defects — an unshifted row argument, a skipped first row, dropped mode
+loads, a wrong store offset, an incremented "to" argument, one extra iteration
+and a delayed store — each diverge on a fixed case and are caught at the default count and
 at `--count 1`. Checks game.exe only; d2d has no counterpart yet.
