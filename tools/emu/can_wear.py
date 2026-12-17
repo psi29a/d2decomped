@@ -239,10 +239,13 @@ def main():
     global mutation
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--exe", type=Path, default=Path(os.environ.get("D2_MPQ_DIR", ".")) / "bin" / "game.exe")
+    parser.add_argument("--exe", type=Path, help="game.exe 1.14d")
     parser.add_argument("--count", type=int, default=60)
     parser.add_argument("--mutation-check", action="store_true")
     args = parser.parse_args()
+    if args.exe is None:
+        env = os.environ.get("D2_GAME_EXE")
+        args.exe = Path(env) if env else Path(emu.data_path()) / "bin" / "game.exe"
     count = max(args.count, len(fixed_specs()))
     if hashlib.sha256(args.exe.read_bytes()).hexdigest() != SHA256:
         raise SystemExit("requires stock game.exe 1.14d (1.14.3.71)")
