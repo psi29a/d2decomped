@@ -492,6 +492,7 @@ address	name	evidence
 0044ce70	read_dword_7a04d0	Return the dword at 0x7a04d0 (source-leaf-routines.md)
 0044ce90	keyconfig_stand_still_held	No args, two passes over action 0x24 (Stand Still), slot 1 then slot 0: FUN_00469d90 reports a key, FUN_00469aa0 gives it unless 0xffff, GetAsyncKeyState (pointer 0x6cc460) bit 15 is the held bit. DAT_007a0664 := 1 on a held first key, else the second pass's verdict, else 0. Caller FUN_0044efa0 (net-join.md)
 0044d100	beta_screens_step	Game.cpp; installed by FUN_0044f360 (leaving the game) (frontier-ring.md)
+0044d390	text_center_x	ECX text pointer, EDX centre x, plain RET: zeroes the 0xc8-byte local buffer, FUN_00524a30(text) gives the fill value, FUN_005267e0(buffer, value) fills it, FUN_00501820(buffer) gives width W; returns centre - W/2 with the sign added before the SAR so W/2 truncates toward zero; callers FUN_0044d3e0 and FUN_0044e770 (net-join.md; tools/emu/text_center_x.py)
 0044d510	set_dword_7a062c	Store 1 at 0x7a062c (source-leaf-routines.md)
 0044d530	set_dword_7a0628	Store ECX at 0x7a0628 (source-leaf-routines.md)
 0044d540	read_dword_7a05f4	Return the dword at 0x7a05f4 (source-leaf-routines.md)
