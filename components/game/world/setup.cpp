@@ -270,6 +270,7 @@ auto World::congrats() -> std::uint64_t& { return actor->character.header.congra
 auto World::item_ids() -> void {
         for (auto& item : actor->character.items) if (item.id < 0) item.id = loot.next_id++;
         if (actor->held && actor->held->id < 0) actor->held->id = loot.next_id++;
+        for (auto& item : actor->character.merc_items) if (item.id < 0) item.id = loot.next_id++;   // units too: its gear auras key by them
     }
 
 // A store's stock items are units too (the vendor's inventory, the player's gamble list): each its id
