@@ -894,6 +894,22 @@ is at row + 0x10 + (b >> 3). The masks `gadwBitMasks[k] = 1 << k` are at `0x6ce2
 |---|---|
 | `states_tbls.py` | `FUN_00611d60`, `00611dc0`, `00611e60` |
 
+### The states row getter (`states_row.py`)
+
+`FUN_00452040` (`states_row`, 37 bytes, GAME/Record.cpp) is the bounded row
+getter of the states slot: ECX the state id, the row pointer
+`[0x744304]+0xbc + id * 0x3c` for `0 <= id < [0x744304]+0xc4` (signed), 0
+outside that; the same shape as `monstats_row` (0x451f80) and `skill_row`
+(0x45c4b0), no assert. The three calls are `FUN_00625a70` (0x625b13, the
+state bit set and clear in the unit's state words), `FUN_00453470`
+(0x453535) and `FUN_0056d790` (0x56d7d6, the srvactivefunc runner of state
+event 5, skills.md); d2d cites the first and the last (gamedata.cpp:78,
+units.hpp:479, fight/states.cpp:480) and reads the row fields itself. Run by
+`tools/emu/states_row.py` (--mutation-check, 2026-12-16): a fake tables
+struct with decoy dwords beside base and count, the returned pointer and
+both memory images compared against a model; 8 mutants, each caught by the
+fixed cases (a wrapping id, id -1, id == count, a negative count).
+
 ## Fourteen more functions, run in the emulator
 
 `tools/emu/datatbls_finish.py` (`--mutation-check` 54 ways, 2,150 cases): each

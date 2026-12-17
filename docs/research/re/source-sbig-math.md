@@ -25,6 +25,47 @@ SRP or Warden big numbers, so no row has a counterpart.
 | `FUN_00424f70` | `sbig_pow_2` | dst, a, b (`RET 0xc`): pool = dst + 0x14 as the fourth stack arg, `FUN_00424700(dst, a, b, pool)`; dst = a ** b, exponentiation by squaring. Run: `cd tools/emu && .venv/bin/python sbig_pow_2.py --exe /path/to/game.exe --mutation-check` (core hooked, forwarding only) | no counterpart (as `sbig_pow_mod`) |
 | `FUN_00424f90` | `sbig_square` | dst, a (`RET 8`): `FUN_00424b00(dst, a, pool)`; dst = a² | no counterpart (as `sbig_pow_mod`) |
 
+## Core of `sbig_mul`: `FUN_004242c0` (`sbig_mul_core`)
+
+The wrapper row above calls this core, and so do the cores of `sbig_mul_mod`
+(`FUN_004245f0`), `sbig_pow` (`FUN_00424640`, at two sites), `sbig_pow_2`
+(`FUN_00424700`) and the divide forwarder `FUN_00424fb0`. It has its own
+oracle: `tools/emu/sbig_mul_core.py` (its `gaps-runs` line cites it). Four
+stack arguments dst, a, b, pool with `RET 0x10`; the pool is the scratch area
+embedded in the result number (number + `0x14`, slot counter at + `0x140`,
+slots of `0x14` bytes).
+
+When dst aliases a or b the core takes one slot from the pool's counter top,
+multiplies into that temporary and copies the digits back through
+`sbig_set_digits` (`FUN_004215c0`), taking + `0xc` and + `0x10` from the
+temporary and putting the counter back at `004245df`; with two different
+numbers it multiplies dst in place and leaves the counter alone. A temporary
+whose first index + `0x10` sits above both its used count + `4` and its
+capacity + `0` goes through the resize prologue at `004242f4` (the grow step
+of `sbig_grow_step` `FUN_004210a0`, then `sbig_resize` `FUN_004216e0`, the
+size rounded up to a multiple of the step) before the digits are walked.
+
+The product itself is the schoolbook one: for each digit i of a, read with
+`sbig_digit` (`FUN_004212d0`), the inner loop runs k over the digits of b and
+folds the 64-bit product into the running digit at position first + i + k,
+reading the digit already there and adding it with a 64-bit carry chain, and
+grows dst through `sbig_resize` plus the zero-fill of `FUN_0041d300` whenever
+the position reaches past + `4`. After each row the row's carry is stored one
+position past the row's last one, and the next row absorbs it as the digit
+already there; at the end the used count of dst is its first index plus the
+digit counts of a and b.
+
+The oracle runs the core over real numbers built by `SBigNew`/`SBigFromBinary`,
+with dst apart from both operands or aliased to one of them, over pool
+counters of 0 to 3 and over dirty pool slots (a first index above the used
+count and the capacity), and compares the digits read back with Python's
+a × b, the counter at its entry value, the used count at the first index plus
+the two digit counts, the first index (0, or 5 on a dirty slot) and the
+capacity at least the used count; `--mutation-check` plants defects in the
+model and in those expectations, such as adding a to the product, keeping it
+one digit high or low, losing the counter restore, shortening the used count
+by one or clearing a dirty slot's first index, and requires each to be caught.
+
 ## Core of `sbig_mul_mod`: `FUN_004245f0` (`sbig_mul_mod_core`)
 
 The wrapper row above calls this core, which has its own oracle:

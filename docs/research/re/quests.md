@@ -294,7 +294,8 @@ States: 1 not given, 2 given, 3 in the Den, 4 cleared, 5 rewarded.
   flags are marked as above.
 - **A monster dies** (`FUN_00590260`):
   - Remaining = the Den level's +0x2cc − +0x2d0. Those counters move with
-    monster modes (`FUN_00547d90`..`FUN_00547ed0`).
+    monster modes (`FUN_00547d90`..`FUN_00547ed0`); `FUN_00547d90` is oracled
+    by tools/emu/spawn_count_or_unit_mark.py (spawn-count-or-unit-mark.md).
   - Only once every room of the Den has populated: the level's record
     (`FUN_00547bb0(.., 8)`) +4, the rooms populated so far (objects.md:
     bumped per eligible room), at least `FUN_0061abf0` → `FUN_00642be0`
@@ -601,6 +602,18 @@ record +0x18 before the record. It then frees the list at state +0x10 (next
 and frees the state itself. All frees use the pool at game +0x1c. The state
 pointer in the game is not cleared here. `tools/emu/quest_destroy.py` checks
 24 acyclic synthetic cases, with allocator and buffer free hooked.
+
+`FUN_005424f0` (named `quest_panel_build`) takes a quest record in EDX and the
+game in ECX and builds the panel listing for one quest page. It reads the room
+table global at [0x744304], walks the record's node chain (next +0xc), and for
+each node reads the word flags at node +0x18 and +0x14 to choose a branch. The
+low-byte bits select a panel builder (panel_b, panel_a, else panel_c); the
++0x100 bit routes to a room drop with a room link, and the +0x400 bit with a
+negative low byte marks the entry done. Each visited node is freed through the
+record pool when the +0x24 word bit is set. The internal-error trap reached on
+malformed flags is left off the working path. `tools/emu/quest_panel_build.py`
+checks 10 fixed cases plus randomized chains against stock with the panel
+builders, room helpers and node free hooked.
 
 `tools/emu/quest_frontier.py` checks these nine functions on synthetic records
 against stock 1.14d (216 cases, nine deliberate model defects caught). The

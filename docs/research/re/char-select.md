@@ -55,6 +55,19 @@ characters. Companion to [[char-create-table]] and [[frontend-menu-table]]
   `0x439da0` down (if `visible + offset < total`), also dragging the
   selection along.
 
+`0x439e60` = `char_select_scrollbar_nudge` (names.tsv): it reads
+`DAT_00779c84`, adds its one stack argument to the position reported by
+`FUN_004fc620` (scrollbar_pos) with a 32-bit wrap, and hands the sum to
+`FUN_004fc660` (scrollbar_set_pos, which clamps to the range); it returns
+whatever the setter leaves in EAX. The three calls in `FUN_00439e90` push ±1
+after the new offset went into `DAT_00779dc8` (`PUSH 0x1` at 0x439f19 and
+0x439f3d, `PUSH -0x1` at 0x439f99). Run by
+`tools/emu/char_select_scrollbar_nudge.py` --mutation-check, 2026-12-16: both
+accessors hooked with scripted replies, the widget global's neighborhood
+seeded with decoy dwords, and the call log, EAX and memory compared against a
+model; 8 mutants, each caught by the fixed cases. d2d: the keyboard port at
+`apps/d2d/main.cpp:1705` moves `csu.scroll` directly.
+
 ## Slot contents (`FUN_004380f0`, list built by `FUN_00438ad0`)
 
 - Kind-4 records are text boxes. The dispatcher (`FUN_004f93c0`) passes

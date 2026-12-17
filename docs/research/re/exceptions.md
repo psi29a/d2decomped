@@ -194,6 +194,26 @@ ECX = the process handle, EDX = the context, stack = the module list.
   and after it. A null output, or a result that does not fit, is a fatal
   internal error.
 
+Measured by `tools/emu/annotated_stack_dump.py` (2026-12-14), which runs
+`FUN_0040bcf0` under the emulator against a model of those rules and
+catches 26 planted claims:
+
+- The dump hands `SymGetSymFromAddr` a record of its own on the stack:
+  0x18 in its first dword, 0x100 at +0x10, and it reads the symbol name
+  back at +0x14. The displacement comes from the dword pointer passed
+  beside the record.
+- The pad `((0x10 - used) * 9 >> 2) + 2` spaces puts a chunk of 4, 8, 12
+  or 16 bytes at the same 38 columns: nine per group of four bytes, then
+  the pad. A hit stops the chunk after its own group, so `used` stays on
+  a group boundary.
+- `FUN_004113e0` compares its byte signed (`CMP AL, 0x20` then `JL`), so
+  a byte of 0x80 and up escapes like a control byte. The budget is
+  `size - 1` and each `\xHH` spends three of its units.
+- The second module search walks the list the first one just walked, so
+  the dword it looks for is in it and the 0x3a5 assert sits out of reach.
+- The `"<unreadable>"` copy lands in the line buffer and the loop ends
+  there, so that text stays out of the log.
+
 ## No caller
 
 These four have no call, jump or pointer to them in game.exe (a byte scan

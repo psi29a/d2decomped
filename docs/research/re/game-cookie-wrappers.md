@@ -1,0 +1,70 @@
+# GAME: the cookie wrappers at `FUN_005178e9` and `FUN_0051793e` — game.exe 1.14d
+
+Rows of `build/gaps/functions.tsv` read from the local disassembly of game.exe
+1.14d (SHA-256
+`631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf`): `Disasm`
+over each function's own range, `DumpBytes` for its bytes and `XrefsTo` over it
+(`grep -nE '^005178|^005179' build/gaps/functions.tsv` lists the rows). Neither
+address has a names.tsv row for its callees, and the two wrappers differ only in
+the function they run last. The **d2d** column is as in
+[game-frontier.md](game-frontier.md).
+
+| Address | Name | Reading | d2d |
+|---|---|---|---|
+| `FUN_005178e9` | `cookie_wrapper_5173ef` | 85 bytes, a plain `RET`, a `0x404`-byte frame holding two `0x200`-byte buffers and the cookie at `[EBP-0x4]`. `FUN_00517804` takes the first stack word, the second buffer and a count of `0x200`; the pointer at `0x6cc4ac` then runs with the two buffers and the address of the caller's second stack word; `FUN_005173ef` runs on the first buffer; `FUN_00681a48` checks the cookie. `XrefsTo` on 2026-12-10 lists no reference (cookie_wrapper_5173ef.py) | not compared |
+
+## `FUN_005178e9` (`cookie_wrapper_5173ef`)
+
+85 bytes, `0x5178e9..0x51793e` (`DumpBytes 0x5178e9 0x51793e 85`):
+
+```
+005178e9  PUSH EBP
+005178ea  MOV EBP,ESP
+005178ec  SUB ESP,0x404
+005178f2  MOV EAX,dword ptr [0x00749de0]   ; the cookie
+005178f7  XOR EAX,EBP
+005178f9  MOV dword ptr [EBP - 0x4],EAX
+005178fc  MOV ECX,dword ptr [EBP + 0x8]
+005178ff  PUSH 0x200
+00517904  LEA EDX,[EBP - 0x204]
+0051790a  CALL 0x00517804
+0051790f  LEA EAX,[EBP + 0xc]
+00517912  PUSH EAX
+00517913  LEA EAX,[EBP - 0x204]
+00517919  PUSH EAX
+0051791a  LEA EAX,[EBP - 0x404]
+00517920  PUSH EAX
+00517921  CALL dword ptr [0x006cc4ac]
+00517927  LEA ECX,[EBP - 0x404]
+0051792d  CALL 0x005173ef
+00517932  MOV ECX,dword ptr [EBP - 0x4]
+00517935  XOR ECX,EBP
+00517937  CALL 0x00681a48
+0051793c  LEAVE
+0051793d  RET
+```
+
+The frame is exactly the two buffers plus the cookie word: `0x200 + 0x200 + 4`
+is the `0x404` the `SUB` reserves, and `[EBP-0x4]` sits at the top of it.
+`[EBP+0xc]` is one word past the first stack word, so the third argument of the
+indirect call is an address in the caller's frame. `FUN_00517804` returns through
+`RET 0x4` at `0x517868`, so the count is gone before the three pushes that
+follow; those three words and the indirect call's return word are what the window
+below the frame shows. `FUN_005173ef` ends in a plain `RET` at `0x51740a`, and
+the cookie check pushes over the same slot its return word used, so that slot
+ends up holding `0x51793c`. `LEAVE` restores `ESP` from `EBP`, which is why the
+wrapper needs no `ADD ESP` after any of the four calls. The pointer at `0x6cc4ac`
+is filled by the loader; the file holds `0x303f78`, so the oracle stores its own
+stand-in there and the wrapper's three stack words are the ones it pushed.
+
+The oracle is `tools/emu/cookie_wrapper_5173ef.py`, with the four callees hooked:
+
+```
+cd tools/emu
+.venv/bin/python cookie_wrapper_5173ef.py --exe "$D2_GAME_EXE" --count 300 --mutation-check
+```
+
+The observables of a case are the four call records and their words, the seven
+registers the wrapper leaves, the `ESP` the `RET` leaves, the `0x42c` bytes from
+below the frame up to the cookie, a scratch buffer that stays put, and the
+return word with the two stack words above the entry.

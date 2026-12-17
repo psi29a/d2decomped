@@ -17,7 +17,7 @@ after the call, so slots answer with nstack 0 like the other boundaries here).
 | +0x10  | DMASK, the dictionary mask (0xf/0x1f/0x3f)                      |
 | +0x14  | type, written to the buffer header as a byte                    |
 | +0x18  | D, the dictionary size                                          |
-| +0x1c  | DISTLENS, 0x40 bytes copied from 0x74bab0                       |
+| +0x1c  | DISTLENS, 0x40 bytes copied from 0x74bab0 by the forward copy FUN_006b1160 (implode-forward-copy.md) |
 | +0x5c  | DISTCODES, 0x40 bytes copied from 0x74baf0                      |
 | +0x9c  | LITBITS, literal bit widths; the length groups continue at +0x100 |
 | +0x3a2 | code words for those entries                                    |
@@ -45,7 +45,7 @@ them apart; with D ≠ 0x1000 the first round increments K twice. The cursor wal
 
 A match emits its length pair, then the distance's high bits and its low two or
 dictionary bits (`DBITS` of `DMASK & W[0]` past the two-byte case). Between blocks
-the window slides (`+0x27cc ← +0x37cc`, D+0x204 bytes) and the cursor rebases by
+the window slides (`+0x27cc ← +0x37cc`, D+0x204 bytes, run through the forward copy FUN_006b1160, implode-forward-copy.md) and the cursor rebases by
 −0x1000. At the end the final code goes out (n = byte `+0x3a1`, value = word `+0x9ac`,
 both zero on the traced path), CNT bumps when a bit offset remains, and the buffer
 reaches the write callback with the count pointer at +4.

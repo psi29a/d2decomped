@@ -58,7 +58,7 @@ config +0x19) is the only write to the word in the code.
   0x6b0192, whose result carries an address list at +0xc: when the list and its first entry are both
   present, the entry's word goes to 0x6b013e and the text it returns is copied, NUL included, into the
   static buffer at 0x75d040, which is the answer. A result with no address falls back (0x40e11f): the
-  error thunk 0x6b0168 must report 0x276d (10093), `FUN_0040d890` — the `WSAStartup(0x101)` wrapper,
+  error thunk 0x6b0168 must report 0x276d (10093), `FUN_0040d890` — the `WSAStartup(0x101)` wrapper (winsock-startup.md),
   `NEG EAX; SBB EAX,EAX; ADD EAX,1` — must return non-zero, and the resolver runs a second time; that
   second result sets a flag which makes the teardown thunk 0x6b0138 follow the copy, and the thunk is
   also taken when the second result has no address. The other ways out return 0. The two thunks 0x6b013e and 0x6b0138 are
@@ -403,15 +403,16 @@ the buffer (`FUN_00413750`) is not 0x21. What the consumer of the summary does i
 ### More Game.cpp functions
 
 Read from each function's disassembly, with the callers from
-`game-calls.tsv`. Not run in `tools/emu`. Rows run in address order.
+`game-calls.tsv`. The first row is run in `tools/emu` (`threshold_count.py`,
+measured 2026-12-16); the rest are not. Rows run in address order.
 
 | Function | Operation | Callers |
 |---|---|---|
-| `FUN_0044cca0` | ECX n, stack m (`ret 4`): returns the count of the tests (m < 7), (n > 1), (n > 9), (n > 0x13), (n > 0x1d), signed compares, as a byte | `FUN_0044efa0` |
-| `FUN_0044cd70` | no args: `now` = `GetTickCount` (import at `0x6cc260`). When `DAT_007a049c` is below `now`: calls `FUN_00477dd0` (a C->S sender, its packet not traced here), `DAT_007a04a0` := now, `DAT_007a049c` := now + 5000. The bit test of `[[0x7a0438] + 0x1ef]` sets flags and nothing branches on it | `FUN_004565e0` |
+| `FUN_0044cca0` | `threshold_count`: ECX n, stack m (`ret 4`): returns the count of the tests (m < 7), (n > 1), (n > 9), (n > 0x13), (n > 0x1d), signed compares, as a byte. Verified by `tools/emu/threshold_count.py` (measured 2026-12-16) | `FUN_0044efa0` (the main loop, `0x44f1c5`, with a scaled counter as n and `DAT_007a04a8` as m) |
+| `FUN_0044cd70` | `ping_throttle`: no args: `now` = `GetTickCount` (import at `0x6cc260`). When `DAT_007a049c` is below `now`: calls `FUN_00477dd0` (a C->S sender, its packet not traced here), `DAT_007a04a0` := now, `DAT_007a049c` := now + 5000. The bit test of `[[0x7a0438] + 0x1ef]` sets flags and nothing branches on it. Verified by `tools/emu/ping_throttle.py` (measured 2026-12-16) | `FUN_004565e0` (`0x456600`) |
 | `FUN_0044ce90` | no args: `DAT_007a0664` := 1 when, first pass, `FUN_00469d90` (ECX 0x24, EDX 1) is nonzero and the key from `FUN_00469aa0` (ECX 0x24, EDX 1; 0xffff means none) is down in `GetAsyncKeyState` (the import at `0x6cc460`; the high bit of the 16-bit result). Otherwise the same pass with EDX 0; otherwise `DAT_007a0664` := 0. The two callees are not read beyond these arguments | `FUN_0044efa0` |
 | `FUN_0044d080` | no args: when `DAT_0070ef18` is 5, `FUN_0044b440` with ECX 2. Returns `DAT_0070ef18` | `FUN_0044b8a0` (call); `0070ee60` is a data reference |
-| `FUN_0044d390` | ECX: a text pointer, EDX: a centre x. Zeroes a 0xc8-byte buffer; `FUN_00524a30(ECX)` gives the value that `FUN_005267e0(buffer, EDX)` takes; `FUN_00501820(buffer)` gives a width W. Returns EDX minus W/2 with the sign added before the shift, so W/2 rounds toward zero. The three callees are not read beyond these arguments | `FUN_0044d3e0`, `FUN_0044e770` |
+| `FUN_0044d390` | ECX: a text pointer, EDX: a centre x. Named `text_center_x`. Zeroes a 0xc8-byte buffer; `FUN_00524a30(ECX)` gives the value that `FUN_005267e0(buffer, EDX)` takes; `FUN_00501820(buffer)` gives a width W. Returns EDX minus W/2 with the sign added before the shift, so W/2 rounds toward zero. The three callees are not read beyond these arguments. **Verified**: `tools/emu/text_center_x.py --mutation-check` | `FUN_0044d3e0`, `FUN_0044e770` |
 | `FUN_0044d510` | `DAT_007a062c` := 1 | `FUN_00482ef0` |
 | `FUN_0044d530` | ECX: `DAT_007a0628` := ECX | `FUN_00482ef0`, `FUN_004a2cb0` |
 | `FUN_0044d540` | returns `DAT_007a05f4` | `FUN_00477f70` |
@@ -495,7 +496,19 @@ or −1 is empty. The value in a slot is the key for the table object at
 game with its own lock (`+0x18`) held, or 0 on a miss; checked directly by
 `cd tools/emu && .venv/bin/python server_game_find_locked.py --exe <game.exe> --mutation-check`. Most of the table's helpers are
 the same code as the `CELLIST` table's in celcmp.md, call targets aside
-(`tools/emu`, an instruction-by-instruction compare). The template's
+(`tools/emu`, an instruction-by-instruction compare). The lookup itself is
+named `hash_table_lookup` (names.tsv): ECX the table, the stack key and a
+second word the body skips (`RET 8`); the bucket `key & +0x24` in
+`[ECX+0x1c]` is 12 bytes with the link offset at +0, a skipped word at +4
+and the record head at +8; a head that is 0 or negative (signed) answers 0,
+records compare `+0` against the key and chain through
+`[offset + record + 4]` while positive, and the answer is the record or 0
+(EDX carries the last offset sum, -1 on a first-record hit). XrefsTo
+measured 5 call sites (2026-12-17): `FUN_0052e6b0`, `FUN_0052e710`,
+`FUN_0052e770`, `FUN_0052e860` (`server_game_find_locked`) and
+`FUN_0052e6d0`. **Verified**: `tools/emu/hash_table_lookup.py --mutation-check`.
+
+The template's
 own copies for this table, `0x44ed20..0x451220`, come first below: the
 four vtables are `TSHashTable` `0x6d5e5c`, `TSHashTableReuse` `0x6d5e70`,
 `TSExportTableSimple` `0x6d5e84` and `TSExportTableSync` `0x6d5e98`, four
@@ -985,6 +998,16 @@ four steps inline, in another order (quit flag, we-left flag, 0x69, leave flag).
 |---|---|---|
 | `DAT_0070ee8c` (`FUN_0044b880`, `mov [0x70ee8c], ecx`) | The quit-program flag. `FUN_0044b8a0` (the game's run function) sets it to 1 at 0x44b946 before its state loop. After state 1 (shutdown: `FUN_004fa550` .. `FUN_0044bb80`) it tests it at 0x44b98a: nonzero returns 0 (and `DAT_007a0440` = 0); zero returns 3 for config +0x19 of 2, 3, 6 or 7, else 4, so the front end comes back up. Every caller read here passes 0 (0x4b91c3, 0x4b4527, 0x4b9250, 0x44dd60, 0x44e3f3): leaving a game goes back to the menus, it doesn't quit. | `python3 tools/ghidra/fn.py 0044b880`, `fn.py 0044b8a0`, `uv run --project tools/emu python tools/emu/disasm.py 4b9180` |
 | `DAT_007a0674` (`FUN_0044c860`, `mov [0x7a0674], ecx`) | The "we left" flag: the client's own leave (C->S 0x69) has gone out. Set to 1 by the leave sequence (ECX 1 at 0x4b91cf, 0x4b4533, 0x4b9257), by `FUN_0044dd60` (0x44dd67) and by the message handler at 0x44e0b0 right after its `FUN_00477ee0` (0x44e0eb); set to 0 with `DAT_007a061c` at 0x44e366. Its getter (0x44c870, not a Ghidra function) has one caller, the code at 0x45ca60 (follows the S->C handler at 0x45ca30): in game types 7 and 9 with the flag clear it calls the disconnect `FUN_0044e380` with reason 8, i.e. a host-side end of the game that we didn't ask for is a disconnect with reason 8, and one we asked for isn't. | `python3 tools/ghidra/fn.py 0044c860`, `fn.py 0044e380`, `uv run --project tools/emu python tools/emu/disasm.py 45ca60 25` |
+
+`FUN_0044dd60` (33 bytes, GAME/Game.cpp) runs that sequence inline: `xor
+ecx, ecx`, then `FUN_0044b880` (ECX 0), `mov [0x7a0674], 1`, `FUN_00477ee0`,
+`mov [0x7a0620], 1`, plain RET. Its one caller is `FUN_00482ef0` at 0x4832ca,
+in the `[EBP-8] == 7` branch. Verified directly by
+`tools/emu/leave_game_inline.py` (--mutation-check, 2026-12-16): the oracle
+runs `set_quit_program` stock, hooks the send with a per-case answer, seeds the
+three flag neighborhoods with decoy dwords and compares the call log (ECX, ESP
+and the quit flag at the send), the echoed EAX and the final memory images
+against a model. Seven mutants, each caught by the fixed cases.
 
 ### D2Win shutdown (`FUN_004fa550`)
 
