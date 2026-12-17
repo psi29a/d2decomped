@@ -76,10 +76,11 @@ listed instructions load slots 1, 2 and 3, drop the count by 1 at `0x44b4b9`
 into slot 1 and slot 3 into slot 2.  The pop does not write slot 3, so it keeps its
 own original value: with A..E in the five slots the four counted slots become
 B, C, D, D.  The pop is therefore queue-like (FIFO) rather than a stack pop:
-after pushing A then B, it returns A.
+after pushing A then B, it returns A.  At the five-entry limit, successive pops
+return A, B, C, D, D, not A, B, C, D, E.
 
 Callers of `FUN_0044b440` (XrefsTo, 2026-12-14): `FUN_0044f360` at `0x44f753`
-and `FUN_0044d080` at `0x44d08d`.  [net-join.md](net-join.md):385 records the
+and `FUN_0044d080` at `0x44d08d`.  [net-join.md](net-join.md):413 records the
 second: "`FUN_0044d080`: no args: when `DAT_0070ef18` is 5, `FUN_0044b440` with
 ECX 2".
 
@@ -94,8 +95,8 @@ the path that does not return stays observable.  Each case then compares the
 whole 64 bytes with the model, which path ran, and on the store path `EAX` (the
 new count) plus `EBX`, `ESI`, `EDI` and `EDX` coming back as they went in.
 
-The eight fixed cases are the counts 0 to 7, which covers the four reachable
-stores and the three counts that take the report path, and the random cases draw
+The eight fixed cases are the counts 0 to 7, which cover five counts that take
+the store path and three that take the report path, and the random cases draw
 a count in that range with a random value.  Eight mutants are planted in the
 model: `bound_off_by_one`, `counter_not_incremented`, `store_slot_not_written`,
 `wrong_table_base`, `index_stride_wrong`, `report_line_wrong`,
