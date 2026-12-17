@@ -27,7 +27,16 @@ TCP / Battle.net game uses.
   1,500 frames / 60 s at 25 fps, runs `FUN_00558b90` then `FUN_00542ac0`
   for acts `0..4` with ECX = game, EDX = act; oracle
   `tools/emu/server_loop_helpers.py`). The other subsystems aren't traced
-  one by one.
+  one by one. The second call, `FUN_0052d720`, samples the frame rate: it
+  reads `GetTickCount` (`[0x6cc260]`), and while `tick - (game +0xb4)` stays
+  below 0x3e8 it only counts (`game +0xb0` += 1) and returns the tick. At
+  0x3e8 or above it stores `rate = ((game +0xb0) * 0x3e8, wrapped) / elapsed`
+  into `game +0xac` and `DAT_00731010`, restarts the count at 1 and the
+  stamp, calls `FUN_0040a040(game +0x1c)` (the protected dword: +0x17a8 of
+  its argument under the lock at +4, or of 0x74f104 for a zero argument), and
+  updates `DAT_00883d68`/`DAT_00883d48`: when `tick - DAT_00883d68` is past
+  0x2710 both take the tick and that answer, else `DAT_00883d48` only grows
+  to the answer. Verified by `tools/emu/frame_rate_sample.py`.
 - **Flush** (`FUN_0052fd90`): at most every 40 ms (0x28) unless forced.
   Each game is locked, and each client's queued outgoing packets are sent
   (`FUN_0052e320` → `FUN_0052b330`; three failures in a row drop the

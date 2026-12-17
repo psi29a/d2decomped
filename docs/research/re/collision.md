@@ -2164,6 +2164,14 @@ equivalent was checked against this re-register check.
 Re-check: `python3 tools/ghidra/fn.py 00465f20 00463940 00465e80
 00463a50`; disassemble `00465f20`..`00465fc1` to confirm the
 EAX-implicit unit argument and the `FUN_00463940` register setup.
+
+Verified by `tools/emu/unit_reregister_check.py` against stock 1.14d:
+the seven callees (`FUN_00463a50`, `FUN_00463940`, `FUN_00465e80`,
+`FUN_00465870`, the assert at `0x408090`, `AppError` at `0x408a60`,
+`exit` at `0x681e09`) are hooked and `FUN_00465f20` runs under Unicorn;
+the answer and the callee trace match a model built from the inputs
+alone, over 12 fixed cases plus random ones, and the mutation check
+catches planted faults. XrefsTo lists the three callers named above.
 ### Toggling a skill's render effect on a mode gate: `FUN_004d8520` / `FUN_004d85c0` (batch 11)
 
 Two near-identical UNIT/PlrSkills.cpp functions, each with its own 5-byte
@@ -2614,8 +2622,9 @@ convention (confirmed in disassembly):
   exhausted list returns 0. So `FUN_004ca900(unit, soundIndex)` answers
   "is a sound in this category already playing on this unit", returning
   the matching node data (not traced further) or 0.
-- **`FUN_004caa10`** (0x5c bytes, `004caa10`..`004caa6c`, plain `RET`;
-  ECX the unit only, no EDX): same null-unit fatal check (id `0xc2c`) as
+- **`FUN_004caa10`** (`unit_sound_nodes_stop`, 0x5c bytes,
+  `004caa10`..`004caa6c`, plain `RET`; ECX the unit only, no EDX): same
+  null-unit fatal check (id `0xc2c`) as
   `FUN_004ca900`. With a unit it walks the same `+0x78` node list; for
   each node, `FUN_004b9ca0` resolves it the same way, then
   `FUN_004818f0(resolved)` reads the Sounds.txt-shaped row's `+0x3e` byte
@@ -2627,7 +2636,9 @@ convention (confirmed in disassembly):
   traced. `structs.tsv` has no row yet for unit `+0x78`; from
   this pair it is the head of the unit's own linked list of active-sound
   nodes, distinct from the `+0x7c`/`+0x80`/`+0x84` cooldown scalars
-  above — added here as `sound_nodes`.
+  above — added here as `sound_nodes`. The walk, the gate branch and the
+  stop call are verified by `tools/emu/unit_sound_nodes_stop.py`, which hooks
+  the three callees and compares the ordered resolve/gate/stop log.
 
 Not traced: `FUN_004b9ca0`'s and `FUN_004ba790`'s own global sound-node
 format (`DAT_007c5458`'s `+4`/`+8` fields beyond "an id" and "a resolved
@@ -3308,8 +3319,13 @@ x/y holding that room's despawned units, items and monsters.
   the room's level → act and its coordinates, walks the act's list while
   `room.xStart <= node.x` (so the list is sorted by x descending: an
   inference from the exit condition) and on an exact x and y match unlinks
-  the node, returns its unit and item chains, and frees the node (line
-  0xb6). No match leaves both null.
+  the node and returns its unit and item chains. The disassembly then calls
+  the memory free wrapper (line 0xb6) with the matched node still in **EDX**
+  and the pool pointer at game+0x1c — the pool `FUN_00541d20` allocates its
+  nodes from — in **ECX**; the wrapper saves EDX and hands its address to
+  the freer at `0x409ab0`, the same convention `FUN_00543080` uses to free
+  each record and node. No match leaves both null.
+  Verified by `inactive_node_remove_by_room.py` (2026-12-16).
 - `FUN_00541ac0` (`RestoreInactiveItemList`; **EBX** game, stack room,
   **EAX** chain, `RET 4`): per record, restores the item unless its
   despawn timer is nonzero and already passed (`timer != 0 && frame >
@@ -3322,9 +3338,14 @@ x/y holding that room's despawned units, items and monsters.
   otherwise looks up the inactive node for (act, x, y) and returns 1 for a
   monster record of that class with type-flag bit 4; else 0. The act comes
   from the *argument* room's level, not the found room.
-- `FUN_00543080` (`FreeAllInactiveLists`; fastcall ECX game): for each of
-  the 5 acts frees every node's unit chain (line 0x29a), item chain
-  (0x2a4), monster list (`FreeInactiveMonsterList`) and the node (0x2ab).
+- `FUN_00543080` (`FreeAllInactiveLists`; fastcall ECX game): for the list
+  of each of the 5 acts frees the item chain at node +0x10 (records linked
+  through +0x30, line 0x29a), then the unit chain at node +8 (linked
+  through +0, line 0x2a4), then runs `FreeInactiveMonsterList`
+  (`FUN_00541cd0`, the node in EAX, its list at node +0xc) and finally frees
+  the node itself (line 0x2ab). Each free goes through the free wrapper
+  `0x40b480` with the pool at game+0x1c in ECX and the target in EDX.
+  Verified by `inactive_unit_lists_free.py` (2026-12-16).
 
 Not traced: the record layouts beyond the offsets the decompile uses, the
 callers of `FUN_005429b0`.

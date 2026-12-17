@@ -489,12 +489,19 @@ nonzero. Both calls (`0x43673a`, `0x4367e2`) pass 0, and both come before
 Each frees the popup controls, adds a background (made modal), an OK
 button and text boxes, and keeps the callback in `DAT_007795bc`. The
 OK buttons' handler `LAB_00432060` calls it when set. `FUN_004330a0`
-writes each text, a line per `\n`, in colour 0 or 4.
+writes each text, a line per `\n`, in colour 0 or 4. `FUN_004330a0`
+copies the string into a zeroed stack buffer via `FUN_00526790` (cap
+0x400 words), overwrites each `\n` word with NUL, draws the lines with
+`FUN_004fc9b0` (box control, line, colour, EBX pass-through, 0) and the
+non-empty remainder after the last `\n`, and returns 1. The 14 call
+sites (XrefsTo 0x4330a0, checked 2026-12-16) sit in `FUN_00433130` (2), `FUN_004331c0` (4), `FUN_004332b0` (4),
+`FUN_00433380`, `FUN_00433460`, `FUN_00434e00` and `FUN_00435180`.
+Verified by `tools/emu/menu_message_lines.py`.
 
 | Function | Arguments (`ret`) | Records |
 |---|---|---|
 | `FUN_00433130` | ECX title, EDX text, stack callback (`ret 4`) | 0xe7 410x245, OK 0xe8, 0xe9 title (Font30), 0xea text (Font24) |
-| `FUN_004331c0` | ECX title, EDX text, stack second text, callback (`ret 8`) | 0xeb 485x290, OK 0xec, 0xed title (Font30); with a second text 0xef (Font24) and 0xf0 in colour 4 (Font16), else 0xee |
+| `FUN_004331c0` | ECX title, EDX text, stack second text, callback (`ret 8`) | 0xeb 485x290, OK 0xec, 0xed title (Font30); with a second text 0xef (Font24) and 0xf0 in colour 4 (Font16), else 0xee. Verified against a model (2026-12-16). Run: `cd tools/emu && .venv/bin/python message_box_two_text.py --exe /path/to/game.exe --mutation-check` |
 | `FUN_004332b0` | ECX, EDX, stack two more texts, callback (`ret 0xc`) | 0xf1 485x290, OK 0xf2, 0xf3 title (Font30), 0xf4, 0xf5 (Font24), 0xf6 in colour 4 (Font16) |
 | `FUN_00433460` | ECX text, EDX callback (`ret`) | the character palette's 0xf7 264x176, 0xfa (labelled CANCEL), 0xf9 text (Font24) |
 
