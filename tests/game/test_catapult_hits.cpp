@@ -78,28 +78,34 @@ void star_matches_game() {
         }
         assert(rows == made.size());
     }
-    assert(d2d::rules::star_offsets(41).empty());
-    assert(d2d::rules::star_offsets(4).size() == 12);   // the charged ball at level 1: two pairs, then each arm's last
+    const auto past_guard = d2d::rules::star_offsets(41);
+    assert(past_guard.empty());
+    const auto level_one = d2d::rules::star_offsets(4);
+    assert(level_one.size() == 12);   // the charged ball at level 1: two pairs, then each arm's last
 }
 
 void counts_and_ways() {
-    assert(d2d::rules::burst_count(1, 4, 2, std::nullopt) == 4);
-    assert(d2d::rules::burst_count(3, 4, 2, std::nullopt) == 8);
-    assert(d2d::rules::burst_count(2, 0, 0, 25) == 25);            // the spike ball: its calc4
-    assert(d2d::rules::burst_count(2, 0, 0, -3) == 1);
-    assert(!d2d::rules::burst_count(2, 0, 0, std::nullopt));        // no skill: nothing sent
-    assert(d2d::rules::eight_ways(1).size() == 8 && d2d::rules::eight_ways(0).size() == 8);
-    assert(d2d::rules::eight_ways(1).front() == std::pair(0, 2) && d2d::rules::eight_ways(1)[3] == std::pair(2, -2));
-    assert(d2d::rules::eight_ways(3) == (d2d::rules::SubtileOffsets{ { 0, 2 }, { 2, -2 }, { -2, 0 } }));
+    const auto first = d2d::rules::burst_count(1, 4, 2, std::nullopt), third = d2d::rules::burst_count(3, 4, 2, std::nullopt);
+    assert(first == 4 && third == 8);
+    const auto from_calc = d2d::rules::burst_count(2, 0, 0, 25), floored = d2d::rules::burst_count(2, 0, 0, -3);
+    assert(from_calc == 25 && floored == 1);                        // the spike ball: its calc4, at least 1
+    const auto no_skill = d2d::rules::burst_count(2, 0, 0, std::nullopt);
+    assert(!no_skill);                                              // no skill: nothing sent
+    const auto every = d2d::rules::eight_ways(1), unset = d2d::rules::eight_ways(0), third_way = d2d::rules::eight_ways(3);
+    assert(every.size() == 8 && unset == every);
+    assert(every.front() == std::pair(0, 2) && every[3] == std::pair(2, -2));
+    assert(third_way == (d2d::rules::SubtileOffsets{ { 0, 2 }, { 2, -2 }, { -2, 0 } }));
 }
 
 // FUN_005d5bf0: the seed set to {target x, 666}; one at the target for a count under 2 or a radius
 // under 2; else x then y as rand(2r) + target - r, each kept 2 subtiles or more from the start.
 void scatter() {
     d2d::rules::Rng seed{ 99 };
-    assert(d2d::rules::scatter_targets(seed, { 100, 100 }, { 101, 101 }, 1, 5) == (d2d::rules::SubtileOffsets{ { 101, 101 } }));
+    const auto one = d2d::rules::scatter_targets(seed, { 100, 100 }, { 101, 101 }, 1, 5);
+    assert(one == (d2d::rules::SubtileOffsets{ { 101, 101 } }));
     assert(seed.low == 101 && seed.high == 666);
-    assert(d2d::rules::scatter_targets(seed, { 100, 100 }, { 101, 101 }, 20, 1).size() == 1);
+    const auto narrow = d2d::rules::scatter_targets(seed, { 100, 100 }, { 101, 101 }, 20, 1);
+    assert(narrow == (d2d::rules::SubtileOffsets{ { 101, 101 } }));
     const auto sent = d2d::rules::scatter_targets(seed, { 100, 100 }, { 101, 101 }, 20, 5);
     d2d::rules::Rng want{ 101 };
     d2d::rules::SubtileOffsets kept;
