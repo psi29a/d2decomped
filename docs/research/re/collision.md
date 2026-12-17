@@ -5015,7 +5015,10 @@ string at `DAT_006cc837`, then exiting with `-1`; a valid call stores EDX at
 mutation check plants five defects (a store at `+0x44`, a 16-bit-truncated
 value, the pointer read from `unit+0x18`, the unit returned instead of the
 data block, and the getter's line number) and requires divergence on at least
-one fixed case.
+one fixed case. The getter itself is traced at necro-pet-id-get.md with
+tools/emu/necro_pet_id_get.py (added 2026-12-17): a null unit asserts line
+`0xa3c`, the diagnostic gets the empty string and its call site, exit(-1);
+otherwise EAX answers with `[unit+0x14]+0x40`.
 
 d2d: a `git grep` for the necro-pet and sparkly names in `components/` and
 `apps/` finds nothing. No disagreement found.
