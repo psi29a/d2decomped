@@ -293,8 +293,11 @@ def random_case(rng):
     """A random mix: gates on both sides, the latch, the scan block, the
     walk bound, the unit lookup, the probe shapes, the relocate and the
     callback."""
-    byte = lambda: rng.choice([0, 1, rng.randrange(256)])
-    word = lambda: rng.choice([0, rng.randrange(1 << 16), 0xFFFFFFFC])
+    def byte():
+        return rng.choice([0, 1, rng.randrange(256)])
+
+    def word():
+        return rng.choice([0, rng.randrange(1 << 16), 0xFFFFFFFC])
     return {"desc": {
         "rec_null": rng.randrange(8) == 0,
         "rec9": byte(),
