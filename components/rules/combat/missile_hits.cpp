@@ -51,6 +51,10 @@ int inferno_return(bool player, int mana, int hit_par1) {
 
 namespace {
 
+// FUN_005ab700's tables: x at 0x6e2618, y at 0x6e25f8 (params [7] / [8], flag 2: from the start).
+constexpr int kEightX[] = { 0, 2, 2, 2, 0, -2, -2, -2 };
+constexpr int kEightY[] = { 2, 2, 0, -2, -2, -2, 0, 2 };
+
 // FUN_0056d4e0's tables: the pairs' magnitudes (0x6e14f4 / 0x6e14c8) and signs (0x6e1510 /
 // 0x6e14e4), and each arm's last missile (0x6e14a8 / 0x6e1488).
 constexpr int kStarFar[] = { 18, 20, 17, 20, 15, 19, 18 };
@@ -61,6 +65,15 @@ constexpr int kStarLastX[] = { 20, -20, 0, 0, 14, -14, -14 };
 constexpr int kStarLastY[] = { 0, 0, 20, -20, 14, 14, -14 };
 
 }  // namespace
+
+// FUN_005ab700 (from FUN_005ab820, stride sHitPar1 at least 1): FUN_0059fa30 for entry 0 and
+// every stride'th on while the byte offset is under 0x20 (tools/emu/missmode.py 5ab700).
+SubtileOffsets eight_ways(int stride) {
+    SubtileOffsets ways;
+    const int step = std::max(stride, 1);
+    for (int way = 0; way < 8; way += step) ways.emplace_back(kEightX[way], kEightY[way]);
+    return ways;
+}
 
 // FUN_005ac0a0 / FUN_005ac250: (level - 1) x sHitPar2 (+0x50) + sHitPar1 (+0x4c) under 1 takes
 // the skill's calc4 (+0x144, FUN_00646ca0), at least 1; a skill out of the table returns 1, no

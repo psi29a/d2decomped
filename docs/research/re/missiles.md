@@ -1122,14 +1122,21 @@ start unit's subtile (as in `FUN_005ab2a0`), [7] / [8] the offset from the
 tables `0x6e2618` / `0x6e25f8`, [10] the row's field `+0x38` << 7 as the
 velocity, skill and level in [0xb] / [0xc] and the level - 1 in [0xd]. The
 offset index steps `param_7 * 4` bytes over 0x20, so a step of 1 makes 8
-(the 8 table entries), 2 makes 4. The return paths I read in the decompile return 1. The order of the register and stack arguments is
-not settled from the decompile, so the skill / level / step roles are the
-most likely reading, not proven.
+(the 8 table entries), 2 makes 4. The return paths I read in the decompile return 1. The stack order is
+(start unit, row, skill, level, step): `tools/emu/missmode.py` (case
+`5ab700`) runs it with each and checks every `FUN_0059fa30` block. The
+tables (read from the image): x `0x6e2618` = 0, 2, 2, 2, 0, −2, −2, −2;
+y `0x6e25f8` = 2, 2, 0, −2, −2, −2, 0, 2: the eight ways two subtiles out,
+from straight down clockwise on screen.
 
 Re-check: `python3 tools/ghidra/fn.py 005ab700`,
-`python3 tools/ghidra/fn.py 0059fa30`.
+`python3 tools/ghidra/fn.py 0059fa30`,
+`cd tools/emu && uv run python missmode.py`.
 
-d2d: not ported (no mention of the tables or of 0x6e2618).
+d2d: `rules::eight_ways` (`components/rules/combat/missile_hits.cpp`), sent
+by `missiles_update`'s `eight_ring` (`components/game/missile_flight.hpp`):
+the sub at Param1 << 7 x 75 / 100, its Range on by (SubStop − SubStart) x
+(level − 1) for a SubLoop sub (flag 8). `tests/game/test_catapult_hits.cpp`.
 
 ## Server hit function 25 — FUN_005ab820
 
@@ -1143,7 +1150,15 @@ eight, step 1 = 8 missiles, 2 = 4) with the missile's skill and level
 
 Re-check: `python3 tools/ghidra/fn.py 005ab820`.
 
-d2d: not ported. `Fight::burst` has no case 25.
+Its one row is pantherpotgreen (Missiles.txt row 239: HitSubMissile1
+rancidgascloud, sHitPar1 1), the Night Slinger's (slinger6) MissA1: eight
+gas clouds where the pot strikes a unit or comes down.
+
+d2d: `missiles_update` (`components/game/missile_flight.hpp`): `eight_ring`
+from the struck foe's subtile before the hit's damage, or at its flight's end
+(`hit_spawn`) from the pot's own; nothing without an owner. `Fight::burst`
+(a player's missiles) has no case 25: no player skill's row uses it.
+`tests/game/test_catapult_hits.cpp`.
 
 ## Server hit function 26 — FUN_005ab8d0 (Grim Ward's start)
 

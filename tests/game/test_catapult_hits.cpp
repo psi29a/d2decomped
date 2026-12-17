@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // test-links: game
-// A monster missile's hit functions that send more missiles (MissMode.cpp): hit 38's star (the
-// catapults' charged ball, FUN_005ac0a0 -> FUN_0056d4e0), hit 40's scatter (the spike ball,
-// FUN_005ac250 -> FUN_005d5bf0) and hit 36's spike on the ground (FUN_005abf70). The star's offsets
-// and the scatter's spots are game.exe's own, run by tools/emu/missile_star_burst.py --inc and
-// tools/emu/scatter_targets.py --inc (tests/*_cases.inc). No game data: rows typed in.
+// A monster missile's hit functions that send more missiles (MissMode.cpp): hit 25's ring of eight
+// (pantherpotgreen, FUN_005ab820 -> FUN_005ab700), hit 38's star (the catapults' charged ball,
+// FUN_005ac0a0 -> FUN_0056d4e0), hit 40's scatter (the spike ball, FUN_005ac250 -> FUN_005d5bf0) and
+// hit 36's spike on the ground (FUN_005abf70). The star's offsets and the scatter's spots are
+// game.exe's own, run by tools/emu/missile_star_burst.py --inc and tools/emu/scatter_targets.py
+// --inc (tests/*_cases.inc). No game data: rows typed in.
 
+#include <ai.hpp>
 #include <ai/units.hpp>
 #include <ds1.hpp>
 #include <gamedata.hpp>
@@ -86,6 +88,9 @@ void counts_and_ways() {
     assert(d2d::rules::burst_count(2, 0, 0, 25) == 25);            // the spike ball: its calc4
     assert(d2d::rules::burst_count(2, 0, 0, -3) == 1);
     assert(!d2d::rules::burst_count(2, 0, 0, std::nullopt));        // no skill: nothing sent
+    assert(d2d::rules::eight_ways(1).size() == 8 && d2d::rules::eight_ways(0).size() == 8);
+    assert(d2d::rules::eight_ways(1).front() == std::pair(0, 2) && d2d::rules::eight_ways(1)[3] == std::pair(2, -2));
+    assert(d2d::rules::eight_ways(3) == (d2d::rules::SubtileOffsets{ { 0, 2 }, { 2, -2 }, { -2, 0 } }));
 }
 
 // FUN_005d5bf0: the seed set to {target x, 666}; one at the target for a count under 2 or a radius
@@ -205,6 +210,43 @@ void spike_ball() {
     assert(missiles.size() == 1 && missiles[0].info == &ground && close_to(missiles[0].x, 6.1f) && missiles[0].dies == 400 + 180 * 40);
 }
 
+// Hit 25: on the foe it strikes, the ring from the foe's subtile and the pot ends; run out, from its
+// own. Each cloud at Param1 << 7 (x 75 / 100), its Range on by (SubStop - SubStart) x (level - 1).
+void green_pot() {
+    const Level open = open_level();
+    GameData::MissileInfo cloud;
+    cloud.range = 60; cloud.param1 = 2;
+    cloud.sub_loop = true; cloud.sub_start = 10; cloud.sub_stop = 19;
+    GameData::MissileInfo pot;
+    pot.hit_func = 25; pot.hit_par1 = 1; pot.collide_kill = true;
+    pot.hit_sub_info = &cloud;
+    Missile thrown = at_end(pot, 6.1f, 6.1f, 7);              // subtile (30, 30)
+    thrown.level = 3;
+    std::vector<Missile> missiles{ std::move(thrown) };
+    update(open, missiles, 400);
+    const auto ways = d2d::rules::eight_ways(1);
+    assert(missiles.size() == ways.size());
+    const float speed = missile_speed((2 << 7) * 75 / 100);
+    for (std::size_t index = 0; index < ways.size(); ++index) {
+        const auto& sent = missiles[index];
+        assert(sent.info == &cloud && sent.level == 3 && sent.aim_at);
+        assert(close_to(sent.aim_at->first, (float(30 + ways[index].first) + 0.5f) / 5) && close_to(sent.aim_at->second, (float(30 + ways[index].second) + 0.5f) / 5));
+        assert(close_to(std::hypot(sent.velocity_x, sent.velocity_y), speed));
+        assert(sent.dies == 400 + std::uint32_t(60 + 9 * 2) * 40);
+    }
+    // Into a foe at subtile (50, 50): the ring from there, and the pot is spent.
+    std::array<Foe, 1> foes{};
+    foes[0].x = foes[0].y = 10.1f;
+    Missile flying = at_end(pot, 10.1f, 10.1f, 7);
+    flying.dies = 100000;
+    flying.owner_align = 0;
+    missiles = { std::move(flying) };
+    update(open, missiles, foes, 400);
+    assert(missiles.size() == 8);
+    assert(std::ranges::all_of(missiles, [](const Missile& sent) { return sent.aim_at && sent.x == 50.5f / 5; }));
+    assert(close_to(missiles[0].aim_at->first, 50.5f / 5) && close_to(missiles[0].aim_at->second, 52.5f / 5));
+}
+
 }  // namespace
 
 int main() try {
@@ -213,7 +255,8 @@ int main() try {
     scatter();
     charged_ball();
     spike_ball();
-    std::puts("OK: hits 36, 38 and 40 send what game.exe's do");
+    green_pot();
+    std::puts("OK: hits 25, 36, 38 and 40 send what game.exe's do");
     return 0;
 } catch (const std::exception& error) {
     std::fprintf(stderr, "test_catapult_hits: %s\n", error.what());

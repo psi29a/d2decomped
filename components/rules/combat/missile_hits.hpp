@@ -35,6 +35,10 @@ inline int leech_return(bool collide_kill) { return collide_kill ? 3 : 2; }
 std::optional<int> inferno_mana(bool player, int mana, int hit_par1);
 int inferno_return(bool player, int mana, int hit_par1);
 
+// Hit 25 (pantherpotgreen): its ring of eight, the offsets from the start of every `stride`th
+// way (stride under 1 as 1), in the order they're made.
+SubtileOffsets eight_ways(int stride);
+
 // Hits 38 and 40 (the catapults' charged and spike balls): how many, (level - 1) x sHitPar2 +
 // sHitPar1, else the missile's skill's calc4 at least 1; none when that's needed and there's
 // no skill (`calc4` empty).

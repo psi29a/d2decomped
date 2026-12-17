@@ -188,6 +188,26 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
             foe.struck_by(missile.info->hit_class);
         }
     };
+    // Hit 25 (FUN_005ab820 -> FUN_005ab700: pantherpotgreen), on the unit it struck or where its flight
+    // ended: with an owner (FUN_00552fd0), from that unit's subtile, else its own (flags 0x1f: [5] / [6]),
+    // HitSubMissile1 at every sHitPar1'th (at least 1) of the eight ways (rules::eight_ways) as the
+    // target from there (flag 2), at the sub's Param1 << 7 (flags 4 | 0x10, then x 75 / 100), its skill
+    // and level, and level - 1 in [0xd] (flag 8): a SubLoop sub's Range runs on by (SubStop - SubStart)
+    // x it. It returns 3: the hit's damage, and it ends. tools/emu/missmode.py 5ab700 / 5ab820.
+    const auto eight_ring = [&](const Missile& missile, int at_x, int at_y) {
+        const auto* sub = missile.info ? missile.info->hit_sub_info : nullptr;
+        if (!sub || missile.info->hit_func != 25 || missile.owner < 0) return;
+        const int loops = sub->sub_loop ? (sub->sub_stop - sub->sub_start) * std::max(missile.level - 1, 0) : 0;
+        const float speed = missile_speed((sub->param1 << 7) * 75 / 100);
+        const float from_x = (float(at_x) + 0.5f) / 5, from_y = (float(at_y) + 0.5f) / 5;
+        for (const auto& [way_x, way_y] : d2d::rules::eight_ways(missile.info->hit_par1)) {
+            const float span = std::hypot(float(way_x), float(way_y));
+            Missile cloud = missile_from(missile, *sub, from_x, from_y, float(way_x) / span * speed, float(way_y) / span * speed, now_ms);
+            cloud.dies += std::uint32_t(std::max(loops, 0)) * 40;
+            cloud.aim_at = offset_target(from_x, from_y, way_x, way_y);
+            laid.push_back(std::move(cloud));
+        }
+    };
     // A monster's guided one (missile do 7, FUN_005ae780: Bone Spirit), before its step: rules::guided_frame, its foe's
     // distance FUN_006416d0's (each axis less half the sizes, (short + 2 long) / 2; the missile's Size 1 halves to 0).
     // When it ends, FUN_005adbb0 frees it (FUN_00555600): no hit function (FUN_005adf10 isn't run), no
@@ -531,7 +551,9 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
                 area_hit(missile);
                 return true;
             }
-            if (hit_func == 31 && missile.owner >= 0) leech(missile.owner, element_roll(missile));            if (hit_func == 55) {
+            if (hit_func == 31 && missile.owner >= 0) leech(missile.owner, element_roll(missile));
+            if (hit_func == 25) eight_ring(missile, int(std::floor(foe.x * 5)), int(std::floor(foe.y * 5)));
+            if (hit_func == 55) {
                 const bool player = !foe.monster && !foe.pet;   // unit type 0 (the merc is a monster)
                 const int hit_par1 = missile.info->hit_par1;
                 const int returned = d2d::rules::inferno_return(player, foe.mana, hit_par1);
@@ -622,6 +644,10 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
             return;
         }
         if (missile.owner < 0) return;
+        if (monsters && hit_func == 25) {
+            eight_ring(missile, at_x, at_y);
+            return;
+        }
         if (monsters && hit_func == 38 && missile.hit_count) {
             const float speed = missile_speed(*sub, missile.level);
             for (const auto& [off_x, off_y] : d2d::rules::star_offsets(*missile.hit_count)) {
