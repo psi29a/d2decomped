@@ -39,8 +39,9 @@ it compares the tagged call log (including the unit's +0x10 value seen by each
 mode-load hook) with a Python model, the +0x10 store afterwards with a
 stray-write trap at +0x14, the returned EAX — the mode-load stub's answer
 along the loop path and the length word when the guard skips it — and the
-post-call ESP after the plain RET; random padding covers the remaining cases up
-to the fixed set's size, which includes a zero count and a negative one. Planted
+post-call ESP after the plain RET; random padding brings the total to the
+requested `--count` (at least the fixed set's size), and the fixed cases include
+a zero count and a negative one. Planted
 defects — an unshifted row argument, a skipped first row, dropped mode
 loads, a wrong store offset, an incremented "to" argument, one extra iteration
 and a delayed store — each diverge on a fixed case and are caught at the default count and
