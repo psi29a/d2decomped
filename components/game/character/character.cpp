@@ -69,7 +69,7 @@ int set_lists_worn(const GameData& game_data, const std::vector<d2d::d2s::Item>&
     for (const auto& piece : items)
         if (body(piece) && (piece.flags & 0x4100u) == 0 && set_of(piece) == set && sets[std::size_t(piece.set_id)].member >= 0)
             worn |= 1u << sets[std::size_t(piece.set_id)].member;
-    const auto& row = sets[std::size_t(item.set_id)];
+    const auto& row = sets[std::size_t(item.set_id)];   // its own place: FUN_0062b3a0 (SetItems +0x2e; -1 unless quality 5 with a row)
     const unsigned others = row.member >= 0 ? worn & ~(1u << row.member) : worn;
     int lists = 0;
     for (int bit = 0; bit < 5; ++bit) {
