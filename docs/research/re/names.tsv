@@ -3759,6 +3759,7 @@ address	name	evidence
 0068b5a3	crt_output	The CRT's formatted output engine (printf core, locale). 8 callers (unnamed-frontier.md)
 0069a28d	crt_debugger_hook	_crt_debugger_hook: writes 0 to DAT_00993b20, the argument unread (crt.md)
 006b0a10	implode_main_loop	PKWARE implode main loop over the work record: reads blocks, indexes, emits literals and matches with a lookahead weigh-in, slides between blocks (tools/emu/implode_main_loop.py, implode-main-loop.md)
+006b1160	implode_forward_copy	Three stack words (destination, source, size; plain RET, the callers clean with ADD ESP,0xc): forward copy of size bytes, size>>2 dwords then the size&3 remainder bytes one at a time; EAX left at 0 because the DEC inside the byte loop walks the remainder down. Feeds the DISTLENS/DISTCODES table seeds and the implode_main_loop window slide (implode-forward-copy.md)
 006b1a30	throw_hresult	__CxxThrowException(&hr, 0x7020b4); both callers (FUN_006b1b20, FUN_006b2f60, lighting.md) pass 0x80004005 (frontier-ring.md)
 006b1b60	display_mode_matches	(record, flags): when the record's +4, +0xc, +0x10, +0x14, +0x18, +0x1c equal 0x74c028, 0x74c030..0x74c040, the flags get 0x200; returns 1 (frontier-ring.md)
 006b39b0	d3d_error_log	The Direct3D error name logger: code in EDX, context in ECX; 0 logs D3D_OK, 0x887602bc..0x88760307 jump the table at 0x6b3e94 to a D3DERR name through log_printf, other codes tail-jump to FUN_006b20e0 (video-drivers.md)
