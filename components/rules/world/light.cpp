@@ -3,7 +3,6 @@
 #include "light.hpp"
 
 #include <algorithm>
-#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
@@ -75,6 +74,16 @@ auto LightGrid::paint_border_rooms(int world_x, int world_y, std::span<const Bor
     }
 }
 
+// FUN_004744b0: its low byte into each entry's intensity, the blocked byte cleared (the whole first dword); a
+// row range or column range that's empty fills nothing.
+auto LightGrid::fill(int first_row, int last_row, int first_col, int last_col, int value) -> void {
+    for (int row = first_row; row <= last_row; ++row)
+        for (int col = first_col; col <= last_col; ++col) {
+            values[std::size_t(row * grid_size + col)] = std::uint8_t(value & 0xff);
+            blocked[std::size_t(row * grid_size + col)] = 0;
+        }
+}
+
 // FUN_00475aa0: the entry for subtile (sx, sy), clamped to the edge.
 auto LightGrid::at(int subtile_x, int subtile_y) const -> int {
     return values[std::size_t(std::clamp(subtile_y - origin_y, 0, grid_size - 1) * grid_size + std::clamp(subtile_x - origin_x, 0, grid_size - 1))];
@@ -90,8 +99,7 @@ auto LightGrid::stamp(int x, int y, int radius, int intensity) -> void {
     for (int row = 0; row <= side; ++row)
         for (int col = 0; col <= side; ++col) {
             const int cell_x = start_x + col * 8, cell_y = start_y + row * 8;
-            const int dx = std::abs(x - cell_x), dy = std::abs(y - cell_y);
-            const int distance = (std::max(dx, dy) * 0x3d7 + std::min(dx, dy) * 0x197) >> 10;
+            const int distance = light_distance(x - cell_x, y - cell_y);
             if (const int strength = (radius - distance) * step >> 16; strength > 0) add(cell_x, cell_y, strength);
         }
 }
