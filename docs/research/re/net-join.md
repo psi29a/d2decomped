@@ -431,7 +431,7 @@ measured 2026-12-16); the rest are not. Rows run in address order.
 | `FUN_0044df70` | the same code as celcmp.md's `FUN_00601e60`: n rounded up to a multiple of m | orphan (stubs.md) |
 | `FUN_0044df90` | the same code as celcmp.md's `FUN_00601e80`: a list set up with a link offset and an empty head | orphan (stubs.md) |
 | `FUN_0044dfb0` | ECX: the pair `FUN_0044dff0` takes. The milliseconds left (`base + length − GetTickCount`); 0 when the time has run out, and then both dwords are cleared | orphan (stubs.md) |
-| `FUN_0044dff0` | ECX: a pair of dwords `{+0 base, +4 length}`. Returns 1 when the length is 0 or the time has run out (`base + length` at or below `GetTickCount`, unsigned); then both dwords are cleared. Otherwise returns 0 | `FUN_00455510` |
+| `FUN_0044dff0` | ECX: a pair of dwords `{+0 base, +4 length}`. Returns 1 when the length is 0 (without clearing the pair) or when a nonzero-length deadline has expired (`base + length` at or below `GetTickCount`, unsigned; then both dwords are cleared). Otherwise returns 0 | `FUN_00455510` |
 | `FUN_0044e040` | ECX: the same pair. Returns 0 when the length is 0 or the time has run out (then cleared); otherwise 1 | `FUN_0044e380`, `FUN_0044f360` |
 | `FUN_004512c0` | (code, buffer, size): the language DLL's error text. Fatal (line 0x81) while `DAT_007a070c` is 0; then the Storm `FormatMessage` wrapper `FUN_0041c430`; when that gives no text, copies "Stupid Lng.cpp error." into the buffer and returns 0, else 1 | none: `lng_dll_load` (`FUN_00451330`, game-frontier.md) hands it to `FUN_005177b2` in ECX (`0x4513e9`); that registration is not traced |
 | `FUN_00451920` | no args: saves the recording (`FUN_00451620`, game-frontier.md), then jumps to `DAT_007a2764` when it is set | none: `record_start` (`FUN_00451940`, `0x451940`) installs it through `FUN_005173d3`, which swaps the hook at `DAT_00881834` (read at `0x517436`, not traced) and returns the old one into `DAT_007a2764`, so the old hook still runs after it |
@@ -701,7 +701,7 @@ The compression is canonical Huffman over bytes. Only the 256 code lengths are s
   all-zero prefixes belong to the longest (11-bit) codes.
 - **Stats** (`FUN_0040b130(buf=ECX, n=EDX)`, statistics only, called from `FUN_0052b330`):
   bumps the per-symbol 64-bit histogram at 0x75b7a0 (stride 8) and sums the code lengths into a
-  bit total; the encoded size is `(bits + 7) >> 3 + 1`, plus one more byte when that reaches
+  bit total; the encoded size is `((bits + 7) >> 3) + 1`, plus one more byte when that reaches
   0xf0 (where the header word count becomes 2), and the three 64-bit totals at 0x75bfa0,
   0x75bfa8 and 0x75bfb0 take the raw length, the encoded size and the header count — a zero
   length still adds the encoded byte and the header word. Verified by
