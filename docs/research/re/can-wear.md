@@ -25,15 +25,13 @@ the item's ItemTypes test.
 | 0x4c10e7  | `PUSH 0` ×4, `PUSH ESI`, `PUSH EDI`  | the lookup runs with (item, unit, four zero out words)  |
 | 0x4c10fc  | `JZ`                                 | a null record answer leaves EAX at 0 — the item fails   |
 | 0x4c1103  | `PUSH EDI; CALL 0x62e740`            | the class word; zero answers the record handle itself — no restriction |
-| 0x4c110d  | `[ESI+0x60]`, slot 4                 | `0x63bde0(inventory, 4)`: the queried item's own slot   |
-| 0x4c111c  | `JNZ`                                | another item sits there; when the item itself does, slot 5 is read instead — slots 4 and 5 are the two hands' body cells (weapon-switch.md:205) |
+| 0x4c110d  | `[ESI+0x60]`, slot 4                 | `0x63bde0(inventory, 4)`: the first lookup, regardless of the queried item's location |
+| 0x4c111c  | `JNZ`                                | another item sits there; only when slot 4 contains the queried item is slot 5 read — slots 4 and 5 are the two hands' body cells (weapon-switch.md:205) |
 | 0x4c112a  | `JZ`                                 | an empty slot answers 0 without reading the class again |
 | 0x4c112c  | second `CALL 0x62e740`, `CALL 0x629bb0` | the class word read a second time, then the ItemTypes test on (slot item, class) |
 | 0x4c1145  | tails                                | the record handle on a pass, `XOR EAX,EAX` on a failure; EBX/ESI/EDI pop back as sent while the saved ECX slot goes with `MOV ESP,EBP`; plain RET |
 
-So a class-restricted item is checked against whatever its own inventory slot
-holds (or the other of slots 4 and 5 when the item itself sits in one), while an
-unrestricted one passes with its record.
+So a class-restricted item is checked against slot 4 first (whatever occupies it, regardless of the queried item's location), and slot 5 only when slot 4 holds the queried item itself; an unrestricted one passes with its record.
 
 ## The oracle
 
