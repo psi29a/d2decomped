@@ -30,7 +30,7 @@ at 0x6cc837 and the exit follows. Each checked pile then takes
 `FUN_00629ed0(pile, value)` with the value read from the owner unit's `+0xc`
 by `FUN_00451f50` (the unit id, or -1 for a null unit; items.md:126 keeps it
 unidentified, items.md:363 reads it as the owner id here). The caller
-(`FUN_0057f700` at 0x5fac2, the PlrModes corpse walk) passes the dead unit's
+(`FUN_0057f700` at 0x57fac2, the PlrModes corpse walk) passes the dead unit's
 stat 0xe, zeroed right after the read, as the amount. The answer in EAX is
 whatever the last call left there; the caller ignores it.
 """
