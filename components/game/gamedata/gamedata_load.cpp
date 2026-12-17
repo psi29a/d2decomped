@@ -910,6 +910,10 @@ void load_npcs(GameData& game_data, const d2d::mpq::Stack& mpqs) {
         Level glow_level;
         add(glow_level, 131, 0, 0);                           // the afterglow (InitFn 59, FUN_005bd390): plays mode 1
         if (!glow_level.npcs.empty()) { game_data.afterglow = std::move(glow_level.npcs[0]); game_data.afterglow.mode = "OP"; }
+        d2d::rules::Rng river_seed{ 0 };                      // none of the three rolls (InitFn 0, no PreOperate)
+        for (std::size_t step = 0; step < game_data.river_objects.size(); ++step)
+            if (auto river = object_npc(game_data, objects, obj_row, d2d::rules::level_ids::kRogueEncampment, d2d::rules::object_ids::kRiver1 + int(step), 0, 0, river_seed))
+                game_data.river_objects[step] = std::move(*river);
         // Each look on its own: a row missing from objects.txt loses only that one.
         const auto portal = [&](int oid, Npc& look) { Level one; add(one, oid, 0, 0); if (!one.npcs.empty()) look = std::move(one.npcs[0]); };
         portal(59, game_data.town_portal);                    // the town portal
