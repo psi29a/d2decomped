@@ -5,7 +5,7 @@ table sends "a monster re-paths from where it is to the reported point" here, an
 net-packets.md reads the same call shape as the resync; the second caller is
 `FUN_00463180` at 0x4631e2 (XrefsTo 2026-12-17).
 
-## The disassembly (0x650c60..0x650ca0, RET 0x14 — five stack dwords)
+## The disassembly (0x650c60..0x650c9f, RET 0x14 — five stack dwords)
 
 | Address   | Instruction                            | Reading                                        |
 |-----------|----------------------------------------|------------------------------------------------|
