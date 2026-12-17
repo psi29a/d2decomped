@@ -31,7 +31,7 @@ Skills base plus index 0 answers the default before anything is read.
 arrays in memory with each SkillDesc entry's +0xe word distinct then models each
 gate and pointer step. Fixed cases cover a valid middle index, a negative index,
 an index at the Skills count, a negative SkillDesc short under a large SkillDesc
-count, a SkillDesc at its own count and a null Skills base; random cases vary the
+count, a SkillDesc at its own count, a null Skills base and a null SkillDesc base at index 0; random cases vary the
 counts, indices (including −1) and short values around both sign boundaries.
 Seven planted defects — clamping a negative index, each count gate letting one
 row past it, walking a null row, reading the short unsigned, the wrong row stride
