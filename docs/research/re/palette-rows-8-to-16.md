@@ -17,7 +17,7 @@ each pushes four stack words, only three of which this function reads.
 |-----------|--------------------------------------|--------------------------------------------------------|
 | 0x6b1dc3  | `PUSH ECX`, saves                    | ECX the source bytes; EDX copied to `[EBP-4]` and used as the destination cursor's base |
 | 0x6b1dc4  | `MOV EAX,[EBP+0xc]; TEST; JLE 0x6b1e1c` | the second stack word is the row count; at 0 or below the function runs to the epilogue with nothing written |
-| 0x6b1dd1  | `ECX=[EBP+0x10]; ADD ECX,ECX`        | the third stack word, doubled once and stored back: a destination stride of two pixels per palette entry |
+| 0x6b1dd1  | `ECX=[EBP+0x10]; ADD ECX,ECX`        | the third stack word (pitch in pixels), doubled once and stored back: the destination row stride in bytes, not two pixels per palette entry (pitch 4 advances the next row by 8 bytes) |
 | 0x6b1dd8  | `ESI=[EBP+8]`                        | the first stack word: the row width in bytes; the fourth word at `[EBP+0x14]` is read by no path |
 | 0x6b1de3  | `EAX=EDX, ECX=EDI; TEST ESI; JLE 0x6b1e09` | with a width of 0 or below the copy is skipped and both cursors still advance by the signed width and the doubled pitch |
 | 0x6b1df0  | `MOVZX EBX,[ECX]; MOV BX,[EBX*2+0x96fa80]; MOV [EAX],BX` | one source byte becomes one table word at the destination; cursors run, the count is ESI (the width) |
