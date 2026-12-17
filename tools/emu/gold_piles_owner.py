@@ -37,7 +37,6 @@ whatever the last call left there; the caller ignores it.
 
 import argparse
 import hashlib
-import os
 import random
 from pathlib import Path
 
@@ -182,7 +181,7 @@ def simulate(case, claim=None):
     maximum = MAX_PILES - 1 if claim == "drop_max_wrong" else MAX_PILES
     events = [("drop", unit & MASK, amount & MASK, maximum & MASK)]
 
-    pairs = list(zip(case.piles, case.classes))
+    pairs = list(zip(case.piles, case.classes, strict=True))
     if claim == "pile_order_reversed":
         pairs.reverse()
     count = len(pairs)
@@ -372,7 +371,7 @@ def main():
         try:
             verify(machine, world, case)
         except CaseFailure as exc:
-            raise SystemExit(f"case {index} failed: {exc}")
+            raise SystemExit(f"case {index} failed: {exc}") from exc
     print(f"ok: {len(cases)} cases for {FUNC:#x} {NAME}")
 
     if args.mutation_check:
