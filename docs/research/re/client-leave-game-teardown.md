@@ -22,7 +22,7 @@ The **d2d** column is as in [game-frontier.md](game-frontier.md).
 
 ## `FUN_0044c890` (`client_leave_game_teardown`)
 
-153 bytes, `0x44c890..0x44c92f`, `e8 3b 63 02 00 e8 16 a7 02 00 e8 21 91 01 00
+153 bytes, `0x44c890..0x44c928`, `e8 3b 63 02 00 e8 16 a7 02 00 e8 21 91 01 00
 a1 34 06 7a 00 85 c0 74 06 50 e8 22 e7 1c 00 c7 05 34 06 7a 00 00 00 00 00
 e8 e3 2a 1b 00 …` (`DumpBytes 0x44c890 0x44c931 0x10 /tmp/bk731-b.txt`):
 
