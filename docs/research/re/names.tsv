@@ -3939,6 +3939,7 @@ address	name	evidence
 006c00a0	qs_spam_check	+0x28 > 1000 bans; -200 a second
 006c0170	qs_shutdown	WSACleanup, every list and lock freed
 006c0360	qs_client_release	refcount 0: +0xbc8 callback, FUN_006bfcd0, FUN_006be650
+006c03a0	qs_send	send dispatch (server, client, buf, len): null server gives 0; mode +0x86c in 1/2 hands the buffer to the local callback +0xbcc(server, buf, len); otherwise qs_client_find(server, client), a miss or closing +0xc gives 0, else the NT (+0 = 1) qsnt_send or the 98 qs98_send take (server, client, buf, len). Verified qs_send.py
 006c0420	qs_close_client	"[QSrvCloseRemoteConnection] *** closesocket() err = %d ***"
 006c0530	qs_hack_list	"QSHackList() from FILE:%s  LINE:%d"
 006c0600	qs_hack_list_ip	"QSHackListIP() from FILE:%s  LINE:%d"
