@@ -48,8 +48,9 @@ class CaseFailure(Exception):
 
 
 def table_byte(index, seed):
-    """The deterministic byte the test fills TABLE_BASE+index with."""
-    return (((index * 7 + seed) & 0x7F) | 0x80) & 0xFF
+    """The deterministic byte the test fills TABLE_BASE+index with; the row contributes."""
+    row = index >> 8
+    return (((index * 7 + row * 17 + seed) & 0x7F) | 0x80) & 0xFF
 
 
 def selectors(seed):
@@ -110,6 +111,10 @@ def run_one(machine, world, case):
         sel_38, sel_39, sel_3a = case["_sel"]
         colour = ((case["alpha"] & 0xFF) << 24) | (table_byte(row + 1 + sel_3a, seed) << 16) \
             | (table_byte(row + sel_38, seed) << 8) | table_byte(row + sel_39, seed)
+    elif mutation == "row_ignored":
+        sel_38, sel_39, sel_3a = case["_sel"]
+        colour = ((case["alpha"] & 0xFF) << 24) | (table_byte(sel_3a, seed) << 16) \
+            | (table_byte(sel_38, seed) << 8) | table_byte(sel_39, seed)
     vertex = case["_vertex"]
     machine.call(FUNC, case["alpha"], ecx=vertex,
                  edx=case["row"] | case["edx_high_bits"], limit=200,
@@ -141,6 +146,7 @@ MUTATIONS = [
     ("row_stride_wrong", "the row index lands without the ×256 stride"),
     ("base_off_by_one", "the column lookup reads one byte further on"),
     ("answer_zeroed", "a success answers 0 instead of the last looked-up byte"),
+    ("row_ignored", "the light row is ignored, always reading row 0"),
 ]
 
 
