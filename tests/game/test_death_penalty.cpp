@@ -84,6 +84,14 @@ int main(int argc, char** argv) try {
     const auto start = data->exp_next[19];                 // the experience level 20 starts at
     const auto outcome = died(1, 1, 20, start + 100000, 20000, 5000);
     assert(outcome.gold == 0 && outcome.bank == 5000 && outcome.gold_lost == 5000 && outcome.pile == 15000);
+    // Within the penalty of its level's start (FUN_005359f0 0x535a63..0x535a6f): the experience is the start + 1
+    // and the corpse is told experience - start, one more than the points that went.
+    const auto near_start = died(1, 1, 20, start + 10, 0, 0);
+    assert(near_start.exp == start + 1 && near_start.exp_lost == 10);
+    // The edge of the branch: one point over the penalty, the share still reaches the start + 1 and the corpse is told the share.
+    const auto share = 5 * (data->exp_next[20] - start) / 100;       // Nightmare takes 5 percent of the level's span
+    const auto edge = died(1, 1, 20, start + share + 1, 0, 0);
+    assert(edge.exp == start + 1 && edge.exp_lost == share);
     std::printf("OK: a death takes the purse's toll and the experience share\n");
     return 0;
 } catch (const std::exception& e) {
