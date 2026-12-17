@@ -43,9 +43,8 @@ chain, a top above a two-row count (the clamp and the short-chain stop together)
 a negative top with the bar linked and an empty list whose stale words must stay;
 random padding brings the total to 60. The comparison is the ordered trio log,
 EAX = 1, ESP after the plain RET, ESI/EDI as sent, the two cached words or their
-survival and the bar's position word. Six planted defects — the top not clamped
+survival and the bar's position word. Run `cd tools/emu && .venv/bin/python textbox_set_top.py --exe /path/to/game.exe --mutation-check` (2026-12-17): six planted defects — the top not clamped
 to the count, a null-ended walk predicted to store nothing, the cache one row
 ahead of the real walk, the bar synced with the unclamped top, a negative top
-stored as 0 and EAX answering 0 instead of 1 — each diverges on a fixed case;
-caught at the default count and at `--count 1`. No counterpart in d2d: the text
+stored as 0 and EAX answering 0 instead of 1 — each diverges on a fixed case at the default count and at `--count 1`. No counterpart in d2d: the text
 box is not ported.
