@@ -1346,6 +1346,7 @@ Cited from the decompile and `tools/emu/disasm.py` (no oracle run); re-check wit
 
   The modes are set by `FUN_00480e70(unit, mode)` (command 0x13's through `FUN_00480d20`). A command 0, 1, 0x15..0x18 whose walk or
   ask fails ends at `FUN_00460830(unit, neutral mode, 1)` and returns 0; the rest return 1.
+  `tools/emu/client_walk_fail_neutral.py` now runs that ending call (client-walk-fail-neutral.md, 2026-12-17).
   Commands 0x17 / 0x18 are the same two walks as 1 / 0 but set mode 3 (RN). d2d: agrees with what collision.md:242-304,
   `strike.cpp:317` and `world/tick.cpp:441` already read (commands 0, 1, 2, 8, 0x15, 0x16, the
   neutral at a failed walk); d2d has no single command switch (not ported as a function).
