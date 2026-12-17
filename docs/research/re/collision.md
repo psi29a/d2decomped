@@ -2964,6 +2964,12 @@ ECX unit / EDX mod id / stack unique flag, `RET 4`. Each calls
 when the unit is null **or** its mode (`+0x10`) is 0 (dead), on frame 4.
 Missile makers: `FUN_004cdb40` / `FUN_004cdba0` (ECX unit, EDX missile id,
 stack x, y, skill, level); the difference between the two was not traced.
+The default-point wrapper `FUN_004c5420` (`missile_make_default_point`): ECX the unit, EDX
+the missile id, stack the skill and the level (`RET 0x8`); it fills x and y with
+`unit_target_point` (`FUN_004c52e0`), answers 0 when that answer or either offset is zero and
+otherwise returns the maker's answer untagged. Sixteen call sites in fourteen functions
+(XrefsTo 2026-12-17), among them `d2d_throne_entry_check`, `d2d_skill_client_start` and
+`d2d_client_skill_missile_short`. **Verified**: `tools/emu/missile_make_default_point.py --mutation-check`.
 
 - **`FUN_004ad0c0`** (mod 31, 0xd7 bytes): five missile id `0x52` at
   `(x, y)`, `(x+1, y+1)`, `(x+1, y-1)`, `(x-1, y+1)`, `(x-1, y-1)`, skill
