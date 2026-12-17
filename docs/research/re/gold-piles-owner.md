@@ -2,7 +2,7 @@
 
 One function traced here, `build/gaps/functions.tsv` row `0057f390`, the
 writer that gives dropped gold piles an owner id (items.md:363). Read from
-the disassembly (127 bytes, 0x57f390..0x57f410, `RET 0xc`) and from the
+the disassembly (127 bytes, 0x57f390..0x57f40e, `RET 0xc`) and from the
 helpers it calls; run by `tools/emu/gold_piles_owner.py` (`--mutation-check`),
 which hooks the gold drop, the type check, the owner store and the three
 error helpers, and reads the call list and the registers back after the run.
