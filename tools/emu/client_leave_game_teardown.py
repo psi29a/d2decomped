@@ -260,8 +260,8 @@ def verify(machine, world, case, claim):
         diffs.append(f"the run gave {describe_events(world.events)}, "
                      f"the model says {describe_events(events)}")
     for name, want in (("EAX", eax), ("ECX", ecx), ("EDX", edx)):
-        got = getattr(mu, "reg_read")({"EAX": UC_X86_REG_EAX, "ECX": UC_X86_REG_ECX,
-                                       "EDX": UC_X86_REG_EDX}[name])
+        got = mu.reg_read({"EAX": UC_X86_REG_EAX, "ECX": UC_X86_REG_ECX,
+                           "EDX": UC_X86_REG_EDX}[name])
         if got != want:
             diffs.append(f"{name} came back {got:#010x}, want {want:#010x}")
     if machine.r32(ACT_GLOBAL) != act_after:
