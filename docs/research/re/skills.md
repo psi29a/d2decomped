@@ -2251,9 +2251,31 @@ at row 10, two rows on (`Fight::press_open`, `inferno_client_start`).
     unit's list (+0x90, the next at +0x1c), and FUN_005c0c30 raises an
     event by walking from the head, so of the hooks on one event the key
     filed last runs first; a key already filed isn't filed again while
-    its value stays over 0. The order FUN_0055b800 runs in as an item's
-    stats join the wearer's (the StatsEx callback FUN_00626d40 stores at
-    +0x5c) isn't traced. Each item handler below reads its value with
+    its value stays over 0. The filing order: FUN_00626d40(unit, flags,
+    callback, arg) makes the wearer's full list (unit +0x5c) with the
+    callback at its +0x5c; FUN_006250b0, which adds a delta to a key on a
+    list as FUN_00626920 pushes it up the parents, calls it when the
+    stat's ItemStatCost +5 has bit 3. Hanging an item's list on its
+    wearer (FUN_00627910 → FUN_00626e10) pushes the item list's entries
+    up in array order, and a list's array is sorted by key (stats.md),
+    so one item's hooks are filed stat by stat, layer by layer, smallest
+    key first; across items, in the order their lists were hung. Taking a
+    list off (FUN_006277f0 / FUN_006269f0) pushes the values back
+    negated, and a key whose total reaches 0 loses its hook. So the walk
+    runs, per event, the key filed last first: of one item, its largest
+    key first; of two, the later hung item's own keys first. A list is
+    hung again (its keys whose total had gone to 0 filed anew) by every
+    stats-on (FUN_0055c2c0 → FUN_00627910) after a stats-off
+    (FUN_0055c730 → FUN_006277f0): the requirements pass FUN_0055dbc0
+    does both to each worn set piece, body slots 1..10, on every server
+    move and a join; a level gained relinks every contributing item
+    (FUN_0055f500: FUN_006277f0 then FUN_00627910, each in turn) in the
+    inventory list's order, which is the order items joined it
+    (FUN_0063af20 links at the tail, +0x10; the walk FUN_0063b2c0 /
+    FUN_0063dfa0 starts at +0xc), so worn items in the order they were
+    last put on. Not traced: the order a loaded character's items are
+    hung at the join, and when a socketed item's or a set's own list
+    pushes its keys. Each item handler below reads its value with
     FUN_00625500(unit, key >> 16, key) and gives 0 for a value under 1
     unless noted. "Wearer" is the first stack argument, "other" the second.
     d2d: what handlers 8, 13, 14, 17, 18, 20, 21, 28 and 30 do with their values is
