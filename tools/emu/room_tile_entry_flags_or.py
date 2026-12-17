@@ -133,9 +133,10 @@ class Case:
     def arm(self, machine):
         """Write the record and the guarded cell span the call reads."""
         if self.rec:
-            machine.w32(self.rec + GRID, self.stride)
-            machine.w32(self.rec + GRID_ALT, self.stride + 3)
-            machine.w32(self.rec + CELLS, self.cells)
+            grid = machine.view("grid", self.rec)
+            grid.w = self.stride
+            grid.h = self.stride + 3
+            grid.cells = self.cells
         for index in range(SPAN_WORDS):
             machine.mu.mem_write(self.block + index * 2,
                                  struct.pack("<H", self.pre_value(index)))
