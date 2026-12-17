@@ -252,7 +252,10 @@ def main():
     parser.add_argument("--mutation-check", action="store_true")
     args = parser.parse_args()
     first, last = (int(v) for v in args.seeds.split("-"))
+    if not 0 <= first <= last <= 0xFFFFFFFF:
+        parser.error(f"seeds must be FIRST-LAST with 0 <= FIRST <= LAST: {args.seeds}")
     env = dict(os.environ)
+    env["DIFFICULTY"] = "0"                             # Normal, as game.exe's side runs
     env.setdefault("D2_PATCH_INSTALLER", str(Path.home() / "Downloads/Diablo II + LoD/patch/LODPatch_114d.exe"))
     env.setdefault("ORDER", "shuffle")
     install_counters()

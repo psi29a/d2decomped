@@ -2347,7 +2347,7 @@ function in its `ENTERED` table. Every one must be entered by a level's
 generation (the table load's entries aren't counted), and every run must
 match; `--mutation-check` corrupts d2d's side three ways on level 2.
 The table holds the functions cited from `components/drlg/` that the run
-enters; three ported ones it never enters stay out. The same limit as above:
+enters; FUN_00665860, FUN_006658e0 and FUN_0066ceb0, ported but never entered, stay out. The same limit as above:
 equal end results for those seeds, not each body step by step, at Normal.
 
 ## Record, teardown and list helpers, round two, run in the emulator
