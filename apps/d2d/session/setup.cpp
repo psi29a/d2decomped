@@ -215,6 +215,7 @@ auto ClientSession::enter() -> void {
         cues.due.clear();                         // ... and its sounds still due, which would bring theirs back
         critters.clear();                         // a new game's map: its own critters
         river_objects.clear();
+        river_sounds.clear();
         river_presets.clear();
         critters_level = -1;
         critter_rooms.clear();

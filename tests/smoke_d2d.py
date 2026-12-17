@@ -598,6 +598,14 @@ try:
     assert os.path.getsize(os.path.join(saves, "Newbie.d2s")) > 0x2FD
     with open(os.path.join(saves, "Newbie.d2s"), "rb") as save:
         assert save.read()[0x24] & 0x20 == 0, "Expansion Character unticked, yet an expansion save"
+
+    # The camp's river, down its east side: its sound objects (0x41) made with the rows as their rooms come up,
+    # each looping riverloop (Sounds.txt 2599) while in sight.
+    cmd("debug warp 46 20"); frames(30)
+    sounds = [line.split("\t") for line in cmd("debug rivers").splitlines() if line.startswith("sound")]
+    assert sounds, "no river sound objects by the camp's river"
+    assert all(row[3] == row[4] for row in sounds), f"a river sound's loop wanted out of sight, or not in it: {sounds}"
+    assert any(row[3] == "1" for row in sounds), f"no river sound in sight: {sounds}"
     cmd("quit")
     assert proc.wait(timeout=10) == 0
     print("OK")

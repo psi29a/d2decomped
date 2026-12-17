@@ -995,6 +995,10 @@ struct ClientSession {
     // to the host. `kind` indexes GameData::river_objects.
     struct RiverObject { int kind = 0; float x = 0, y = 0; std::uint32_t made_ms = 0; };
     std::vector<RiverObject> river_objects;
+    // Their sounds (object 0x41, "invisible river sound1", one every 40 subtiles down the river): not drawn, each
+    // playing its loop in sight as the level's objects do (object_sounds).
+    struct RiverSound { float x = 0, y = 0; };
+    std::vector<RiverSound> river_sounds;
     std::map<std::pair<int, int>, std::vector<d2d::drlg::Unit>> river_presets;   // by preset origin, its rows as made
     void river_up(const d2d::drlg::Outdoor::RoomSeed& room, std::uint32_t frame_ms);
     void critter_tick(std::uint32_t frame_ms);
