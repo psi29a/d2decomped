@@ -3,7 +3,7 @@
 One function traced here, `build/gaps/functions.tsv` row `0064c700`, the helper
 that ORs a tile entry's own flag word over the whole tile of the room's
 collision grid (collision.md, "The grid (FUN_0064c900)"). Read from the
-disassembly (129 bytes, 0x64c700..0x64c781, `RET 8`); run by
+disassembly (129 bytes, 0x64c700..0x64c780, `RET 8`); run by
 `tools/emu/room_tile_entry_flags_or.py` (`--mutation-check`), which rigs the
 grid record and a guarded span of cell words and reads the span plus the
 registers back after the run. Re-check with
