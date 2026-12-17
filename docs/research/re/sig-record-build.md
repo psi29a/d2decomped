@@ -28,7 +28,8 @@ hands out fresh blocks and records their addresses) and `sha1_init` (none),
 scripts an out slot pre-filled with junk, two data buffers and varied stack
 words, and compares the allocation log with a Python model plus the filled
 field of the block, the out slot and the returned EAX — the sha1 stub's fixed
-answer. Random padding covers the remaining cases up to the fixed set's size.
+answer. Random padding brings the total to the requested `--count` (at least the
+fixed set's size).
 Six planted defects — a missing second allocation, an unstored out slot, the
 stack word at the wrong offset, a tail link without the +4, sha1 initialised on
 the block start and a wrong first-allocation size — each diverge on a fixed case
