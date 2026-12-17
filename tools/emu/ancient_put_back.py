@@ -34,8 +34,8 @@ function takes both from the registers, so one entry carries no stack argument.
 6. `FUN_00623830(unit)` detaches the map (item_unit_free's wording), then
    `FUN_0064c370(unit)` removes it from the room; both answers unused except
    the last one's upper word, which survives into the return: the exit is
-   `MOV AL,1`, so EAX = (that answer & 0xffffff00) | 1. The caller masks the
-   register with OR -1 anyway.
+   `MOV AL,1`, so EAX = (that answer & 0xffffff00) | 1. The caller reads the return
+   value as a boolean, 1 for a hit and 0 for a miss.
 
 ## The oracle
 
@@ -43,7 +43,7 @@ The nine callees are hooked and logged with each argument (the registers for
 the two fastcalls), the scripted answers keyed per call, and the model computes
 the log and the answer including both stack tricks: the id read back out of the
 saved-EDI slot by find, and the leftover words read as the room event's x and y.
-The buffer address in step 4 is predicted from the frame (entry ESP minus 0x28).
+The buffer address in step 4 is predicted from the frame (entry ESP minus 0x24; machine.call's base minus 0x28).
 
 `--mutation-check` flips one prediction per defect, walking the fixed list
 first so `--count 1` reaches it.
