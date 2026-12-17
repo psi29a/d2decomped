@@ -42,5 +42,5 @@ an empty string and two wrong kinds; random cases bend kind, font id, callback
 word and string length. Six planted defects — any kind accepted, the label copied
 4 bytes up, the callback word taking the text pointer, the terminator left out,
 the answer zeroed and the font slot left untouched — each diverge on a fixed case
-at both `--count 60` and `--count 1`. The argument order matters: the game pushes
-its stack word zero last, so it arrives at `[EBP+8]` beside the string.
+at both `--count 60` and `--count 1`. The argument order matters: the gateway caller pushes the literal zero first
+and the string pointer last, so the string pointer itself arrives at `[EBP+8]`.
