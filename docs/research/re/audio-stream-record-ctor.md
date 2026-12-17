@@ -1,8 +1,9 @@
 # FUN_00419700 — `audio_stream_record_ctor`
 
-storm-file.md line 243 names it: "(list, extra, flags; `ret 0xc`): allocates
-0x50 + extra bytes tagged `.?AUAUDIOSTREAM@@` (flags | 8), zeroes the link, and
-links it into the list when one is given (`FUN_00417d80`). Caller `FUN_0041b280`"
+storm-file.md line 243 currently lists the list first; the disassembly shows
+`(mode, extra, flags; ret 0xc)` with ECX the list: allocates 0x50 + extra bytes
+tagged `.?AUAUDIOSTREAM@@` (flags | 8), zeroes the link, and links it into the
+list when one is given (`FUN_00417d80`). Caller `FUN_0041b280`
 (`sfile_open_wave_stream`, whose own description in sfile-open-wave-stream.md:52
 says the audio-stream record "comes from `FUN_00419700`"). The three sibling
 constructors at storm-file.md:284 (archive, event and request) have the same
@@ -25,7 +26,7 @@ shape with different constants.
 | 0x41974b  | `POP EDI/ESI/EBP` / `RET 0xc`              | answer = record or 0; three stack words pop         |
 
 Two details beyond the storm-file line: the insert runs even when the allocation
-failed (the link word is then 0), and the first stack word serves as the insert's
+failed (the link word is then 0), and the first stack word (the insert mode) serves as the insert's
 mode argument — `FUN_00417d80`'s family takes "ECX = list, stack link, mode,
 where" (storm-file.md:238), where mode 1 links after `where` and any other value
 before it. The only call site, `sfile_open_wave_stream` at 0x41b57b, passes ECX
