@@ -87,5 +87,6 @@ record their arguments; `seed_rand_below`, the two missile getters, the two path
 zeroing run for real. The observables are the recorded calls, the spawned block, the missile's seed
 after the run, ESP and EIP. 36 fixed cases carry the row gates, both record fields and their
 signs, the tick gate, the two age gates including negative ages, the four magnitudes, both x/y
-sources and their null forms, the skill reads and the block's fields; the 30 mutants each fire on a
-fixed case, so `--count 1` carries the whole mutation set. Trace date: 2026-12-18.
+sources and their null forms, the skill reads and the block's fields. Run
+`cd tools/emu && .venv/bin/python quake_debris_spawn.py --exe /path/to/game.exe --count 1 --mutation-check`
+(2026-12-18): it reports 36 fixed cases and 30 caught mutants, each firing on a fixed case.
