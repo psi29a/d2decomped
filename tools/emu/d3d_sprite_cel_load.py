@@ -358,9 +358,10 @@ def main():
     while len(cases) < args.count:
         cases.append(make_case(rng))
 
+    rig = Rig(machine)
     for index, case in enumerate(cases):
         try:
-            check_case(machine, case, Rig(machine))
+            check_case(machine, case, rig)
         except SystemExit as stop:
             raise SystemExit(f"case {index}: {stop}") from None
     print(f"ok: {len(cases)} cases for FUN_{FUNC:08x} d3d_sprite_cel_load")
@@ -372,7 +373,6 @@ def main():
     for name, reason in MUTATIONS.items():
         caught_at = None
         for index, case in enumerate(FIXED_CASES):
-            rig = Rig(machine)
             problem = mutated_check(machine, name, case, rig)
             if problem is not None:
                 caught_at = f"fixed case {index} ({reason}): {problem}"
