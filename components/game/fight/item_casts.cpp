@@ -20,6 +20,7 @@
 #include <cstdint>
 #include <optional>
 #include <span>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -59,6 +60,9 @@ auto Fight::item_cast(const ItemCast& cast, std::uint32_t now_ms) -> bool {
         int target = cast.target >= 0 && std::size_t(cast.target) < monsters.size() ? cast.target : -1;
         float to_x = target >= 0 ? float(monsters[std::size_t(target)].unit.x) : from_x;
         float to_y = target >= 0 ? float(monsters[std::size_t(target)].unit.y) : from_y;
+        const Hero* other_player = cast.target_player >= 0 ? hero_of(cast.target_player) : nullptr;
+        if (other_player) { to_x = other_player->player.x; to_y = other_player->player.y; }
+        else if (cast.spot) std::tie(to_x, to_y) = *cast.spot;
         auto& seed = cast.merc ? actor->merc->seed : actor->seed;
         switch (skill->item_target) {
             case 1: target = -1; to_x = from_x; to_y = from_y; break;
@@ -105,6 +109,7 @@ auto Fight::item_cast(const ItemCast& cast, std::uint32_t now_ms) -> bool {
         const int effect = cast.item_flag && skill->item_effect > 1 ? skill->item_effect : 0;
         constexpr int kTargetRing = 36;
         Caster caster{ from_x, from_y, cast.level, target, to_x, to_y, cast.merc };
+        if (other_player && skill->item_target != 1 && skill->item_target != 2 && skill->item_target != 3) caster.target_player = other_player->id;
         if (effect == kTargetRing) {
             if (target < 0) return false;
             caster.x = to_x; caster.y = to_y;                   // FUN_0056d400's centre: the target
@@ -180,13 +185,17 @@ auto Fight::item_event_skill(const d2d::rules::EventSkill& event_skill, bool mer
 // ponytail: the merc's own death (event 10 on it) doesn't come here: its gear's skills on death aren't cast.
 // ponytail: item_cast's merc casts missiles and curses only, so its level-up Blaze / Venom (Hand of Justice, Phoenix,
 // Rainbow Facet) is dropped: d2d's merc keeps no self states (Blaze's fire trail, Venom's poison on its blows).
-auto Fight::death_level_skills(int stat, bool merc, int other, std::uint32_t now_ms) -> void {
+auto Fight::death_level_skills(int stat, bool merc, int other, std::uint32_t now_ms, const Hero::Striker& killer) -> void {
         if (merc && (!actor->merc || !actor->merc->alive())) return;
+        const bool killer_player = killer.kind == 0 && hero_of(killer.id), killer_object = killer.kind == 2;
         for (const auto& event_skill : worn_event_skills(stat, merc)) {
             auto& seed = merc ? actor->merc->seed : actor->seed;
-            const auto cast = d2d::rules::death_level_cast(event_skill.chance, other >= 0, game_data->skills.get(event_skill.skill) != nullptr, seed);
+            const auto cast = d2d::rules::death_level_cast(event_skill.chance, other >= 0 || killer_player || killer_object,
+                                                           game_data->skills.get(event_skill.skill) != nullptr, seed);
             if (cast.cast)
-                static_cast<void>(item_cast({ .skill = event_skill.skill, .level = event_skill.level, .target = other, .merc = merc }, now_ms));   // a refused cast is no cast
+                static_cast<void>(item_cast({ .skill = event_skill.skill, .level = event_skill.level, .target = other, .merc = merc,
+                                              .target_player = killer_player ? killer.id : -1,
+                                              .spot = killer_object ? std::optional{ std::pair{ killer.x, killer.y } } : std::nullopt }, now_ms));   // a refused cast is no cast
         }
     }
 

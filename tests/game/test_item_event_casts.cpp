@@ -254,6 +254,16 @@ int main() try {
         fight.die(now);
         assert(!fight.pending.empty() && std::hypot(fight.pending.back().x - here_x, fight.pending.back().y - here_y) < 0.05f);
     }
+    // An object that blew up (a soul trap's blast: kind 2) is the killer too: the skill goes at it (FUN_005fdca0),
+    // not at the player's own spot.
+    {
+        actor->pmode = kModeNU;
+        fight.pending.clear();
+        const float trap_x = actor->player.x - 4, trap_y = actor->player.y + 1;
+        actor->struck_by = { 2, 7, trap_x, trap_y };
+        fight.die(now);
+        assert(!fight.pending.empty() && std::hypot(fight.pending.back().x - trap_x, fight.pending.back().y - trap_y) < 0.05f);
+    }
     std::puts("OK: skill on hit, attack, kill, when struck, on death and on level-up (FUN_005c0470, FUN_005c05a0, FUN_005c0670)");
     return 0;
 } catch (const std::exception& error) {
