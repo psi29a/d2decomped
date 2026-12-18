@@ -72,7 +72,7 @@ BAR = 0x7BB3B4                   # DAT_0x7bb3b4, the loading bar width
 LIMIT = 100000
 KEYS = ("result", "log", "cbytes", "cpkts", "bar", "eax", "esp")
 RET_FREE = 0x77
-BUF_SIZE = 0x600
+BUF_SIZE = 0x2000
 # The header local sits at EBP - 0x114 and EBP is the entry ESP minus four.
 HDR_OFF = 0x11c
 
