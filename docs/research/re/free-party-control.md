@@ -46,7 +46,7 @@ post-exit reads stay observable. The model replays both walks over a word
 store — machine words in a real run, a seeded dict in the fixed-case self-check
 — and compares the recorded calls against it plus each word of the game block,
 its final +0x1d2c included. Four fixed cases cover a sub with two members
-followed by an empty one, a control whose sub list is empty, the null game
+followed by an empty one, a real control whose sub list is empty, the null game
 block and a null control slot; random cases re-roll sub and member counts. Seven
 planted defects — `frees_sub_before_members`, `members_walk_via_plus_zero`,
 `outer_next_via_plus_four`, `line_ids_shifted`, `skips_control_free`,
@@ -54,5 +54,5 @@ planted defects — `frees_sub_before_members`, `members_walk_via_plus_zero`,
 at `--count 1` (2026-12-18).
 
 ```
-cd tools/emu && .venv/bin/python free_party_control.py --exe <game.exe> --mutation-check
+cd tools/emu && .venv/bin/python free_party_control.py --exe /path/to/game.exe --mutation-check
 ```
