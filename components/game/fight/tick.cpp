@@ -1554,8 +1554,12 @@ auto Fight::hurt_side(std::span<Foe> side, std::uint32_t now_ms) -> void {
 // on a pulse (d2d's frame loop runs update_fighters before this, so the stats
 // take it a frame later; it ends on time), outlasts the boss's leaving by up to a pulse, and a weaker
 // boss pulsing while a stronger one's list lasts adds nothing.
-// ponytail: the merc's and pets' lists, and Conviction's (do 66, the same
-// put) on the foes, are still the highest level in reach each frame.
+// Conviction (do 66, FUN_005cf3a0) puts its record the same way: its callback
+// FUN_005cf2a0 (0x5cf349) -> FUN_005cedc0, length FUN_0056cd50 + 1 - now
+// (0x5cf426..0x5cf43d). The player's list (Hero::conviction) cuts its foe's
+// resistances and defense from the frame's start, and again from the pulse
+// that puts a new one, so a pulse sees the lists put before it.
+// ponytail: the merc's and pets' lists are still the highest level in reach each frame.
 auto Fight::monster_auras(std::vector<Foe>& foes, std::uint32_t now_ms) -> void {
         for (auto& monster : monsters) monster.aura_dmg = monster.aura_th = monster.aura_rate = 0;
         // Each aura's reach (its aurarange in subtiles, FUN_0056b7e0), worked out once; <= 0 walks nothing.
@@ -1580,6 +1584,13 @@ auto Fight::monster_auras(std::vector<Foe>& foes, std::uint32_t now_ms) -> void 
                 .player = !foe.pet, .dead = false, .ally = aura_monster.align == 2, .in_town = in_town(level),
                 .clear_line = filter_line(skill.aura_filter, aura_monster.unit.x, aura_monster.unit.y, foe.x, foe.y),
             });
+        };
+        // A player foe's hero, and the list a boss's enemy aura puts on it (Holy Freeze's, Conviction's), else null.
+        const auto hero_at = [&](const Foe& foe) { return foe.pet || foe.id > -2 || foe.id % 2 != 0 ? nullptr : hero_of((-2 - foe.id) / 2); };
+        const auto list_of = [](Hero& hero, const d2d::rules::Skill& skill) -> Hero::BossAura* {
+            if (skill.srvdofunc == ServerDoFunction::kHolyFreeze) return &hero.boss_aura;
+            if (skill.srvdofunc == ServerDoFunction::kEnemyAura && !skill.auratarget.empty()) return &hero.conviction;
+            return nullptr;
         };
         // A unit holds one stat list per aura state (FUN_005cedc0 -> FUN_0056e970): a higher level replaces it, an equal
         // one renews it, a lower one is refused, so of two bosses' same enemy aura over a foe (or same friendly aura
@@ -1616,11 +1627,46 @@ auto Fight::monster_auras(std::vector<Foe>& foes, std::uint32_t now_ms) -> void 
             if (reach[index] <= 0) continue;
             const std::string state = skill->auratarget.empty() ? std::to_string(skill->id) : skill->auratarget;
             for (std::size_t at = 0; at < foes.size(); ++at) {
+                if (Hero* hero = hero_at(foes[at]); hero && list_of(*hero, *skill)) continue;   // its hero's list (below)
                 if (!takes_foe(index, *skill, foes[at])) continue;
                 const auto [held, fresh] = holder[at].try_emplace(state, aura_monster.aura_lvl, index);
                 if (!fresh && aura_monster.aura_lvl > held->second.first) held->second = { aura_monster.aura_lvl, index };
             }
         }
+        // Conviction's resistances and defense on a foe (`value`: each aurastat's). With `armor`, skill_armor_percent
+        // joins it instead (a player's: FUN_006223f0 scales its bare defense once by all of them).
+        const auto cut = [](Foe& foe, const d2d::rules::Skill& skill, const auto& value, std::int64_t* armor = nullptr) {
+            for (std::size_t i = 0; i < skill.aurastat.size(); ++i) {
+                switch (skill.aurastat[i]) {
+                    case 39: d2d::rules::add_resist(foe.fighter, 0, value(i)); break;       // fireresist: on the total, then the cap
+                    case 41: d2d::rules::add_resist(foe.fighter, 1, value(i)); break;       // lightresist
+                    case 43: d2d::rules::add_resist(foe.fighter, 2, value(i)); break;       // coldresist
+                    case 171:                                                               // skill_armor_percent
+                        if (armor) *armor += value(i);
+                        else foe.fighter.defense += foe.fighter.defense * value(i) / 100;
+                        break;
+                    default: break;
+                }
+            }
+        };
+        // A player foe as it came in, and its hero's Conviction list on it while the list lasts.
+        std::vector<std::optional<d2d::rules::Fighter>> bare(foes.size());
+        const auto convict = [&](std::size_t foe_at) {
+            Hero* hero = hero_at(foes[foe_at]);
+            if (!hero) return;
+            auto& fighter = foes[foe_at].fighter;
+            auto& own = bare[foe_at];
+            if (!own) own = fighter;
+            fighter.res = own->res; fighter.res_total = own->res_total; fighter.defense = own->defense;
+            const auto& held = hero->conviction;
+            const auto* skill = now_ms < held.until ? game_data->skills.get(held.skill) : nullptr;
+            if (!skill) return;
+            const d2d::rules::CalcEnv held_env{ [](int) { return 0; }, [](int) { return 0; }, [](int) { return 0; }, held.monster_level, nullptr };
+            std::int64_t armor = 0;
+            cut(foes[foe_at], *skill, [&](std::size_t stat) { return d2d::rules::eval_calc(game_data->skills, skill->aura_calc[stat], held_env, skill->id, held.level); }, &armor);
+            if (armor != 0) fighter.defense = hero->defense(armor);
+        };
+        for (std::size_t at = 0; at < foes.size(); ++at) convict(at);
         for (std::size_t index = 0; index < monsters.size(); ++index) {
             auto& aura_monster = monsters[index];
             if (!aura_monster.alive() || !aura_monster.aura || aura_monster.aura_lvl < 1 || !near_players(aura_monster.unit.x, aura_monster.unit.y)) continue;
@@ -1643,33 +1689,23 @@ auto Fight::monster_auras(std::vector<Foe>& foes, std::uint32_t now_ms) -> void 
             }
             if (reach[index] <= 0) continue;
             const std::string state = skill->auratarget.empty() ? std::to_string(skill->id) : skill->auratarget;
-            for (std::size_t at = 0; at < foes.size(); ++at) {
-                auto& foe = foes[at];
-                if (const auto held = holder[at].find(state); held == holder[at].end() || held->second.second != index) continue;
-                for (std::size_t i = 0; i < skill->aurastat.size(); ++i) {
-                    const int value = val(skill->aura_calc[i]);
-                    switch (skill->aurastat[i]) {
-                        case 39: d2d::rules::add_resist(foe.fighter, 0, value); break;       // fireresist: on the total, then the cap
-                        case 41: d2d::rules::add_resist(foe.fighter, 1, value); break;       // lightresist
-                        case 43: d2d::rules::add_resist(foe.fighter, 2, value); break;       // coldresist
-                        case 171: foe.fighter.defense += foe.fighter.defense * value / 100; break;   // skill_armor_percent
-                        default: break;
-                    }
-                }
-            }
+            for (std::size_t at = 0; at < foes.size(); ++at)
+                if (const auto held = holder[at].find(state); held != holder[at].end() && held->second.second == index)
+                    cut(foes[at], *skill, [&](std::size_t stat) { return val(skill->aura_calc[stat]); });
             if (now_ms < aura_monster.aura_next) continue;
             aura_monster.aura_next = aura_due(*skill, aura_monster.aura_lvl, now_ms);
-            if (skill->srvdofunc == ServerDoFunction::kHolyFreeze)
-                for (const auto& foe : foes) {
-                    Hero* hero = foe.pet || foe.id > -2 || foe.id % 2 != 0 ? nullptr : hero_of((-2 - foe.id) / 2);
-                    if (!hero || !takes_foe(index, *skill, foe)) continue;
-                    auto& held = hero->boss_aura;
-                    const bool lasts = now_ms < held.until && held.skill == skill->id;
-                    if (lasts && held.level > aura_monster.aura_lvl) continue;   // refused
-                    if (!lasts || held.level != aura_monster.aura_lvl) held = { skill->id, aura_monster.aura_lvl };
-                    held.monster_level = aura_monster.stats.level;              // FUN_005cedc0 sets the stats again
-                    held.until = aura_monster.aura_next + 40;                   // the frame after its next pulse
-                }
+            for (std::size_t at = 0; at < foes.size(); ++at) {
+                Hero* hero = hero_at(foes[at]);
+                auto* list = hero ? list_of(*hero, *skill) : nullptr;
+                if (!list || !takes_foe(index, *skill, foes[at])) continue;
+                auto& held = *list;
+                const bool lasts = now_ms < held.until && held.skill == skill->id;
+                if (lasts && held.level > aura_monster.aura_lvl) continue;   // refused
+                if (!lasts || held.level != aura_monster.aura_lvl) held = { skill->id, aura_monster.aura_lvl };
+                held.monster_level = aura_monster.stats.level;              // FUN_005cedc0 sets the stats again
+                held.until = aura_monster.aura_next + 40;                   // the frame after its next pulse
+                if (list == &hero->conviction) convict(at);
+            }
             if (skill->etype < 0 || skill->etype > 2) continue;
             // FUN_0056e0c0 once a pulse (256ths, on the aura's monster's seed), before the walk:
             // every foe struck takes that roll through FUN_0056c8e0 -> FUN_0057c1e0 -> FUN_0057bf80 / FUN_0057bf10.

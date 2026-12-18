@@ -69,10 +69,14 @@ def signed(value):
 
 
 class Rig:
+    """An enemy aura's do and target callback on one player; conviction_list.py runs Conviction's (do 66) on it."""
+    SKILL, SRVDOFUNC, DO, CALLBACK = "Holy Freeze", "81", 0x5d0920, 0x5d07c0
+    STATS = (0x43, 0x44, 0x45)
+
     def __init__(self):
         import drlg
         e = self.e = drlg.boot()
-        self.skill = self.holy_freeze(e)
+        self.skill = self.aura_skill(e)
         self.game = e.alloc(0x400)
         self.casters = [e.alloc(0x200) for _ in range(SLOTS)]
         for k, caster in enumerate(self.casters):
@@ -88,19 +92,18 @@ class Rig:
         for address, fn, nstack in hooks:
             e.hook(address, fn, nstack)
 
-    @staticmethod
-    def holy_freeze(e):
+    def aura_skill(self, e):
         lines = e.mpq_file("data\\global\\excel\\skills.txt").decode("latin-1").splitlines()
         head = lines[0].split("\t")
         for line in lines[1:]:
             row = dict(zip(head, line.split("\t")))
-            if row.get("srvdofunc") == "81":
+            if row.get("skill") == self.SKILL and row.get("srvdofunc") == self.SRVDOFUNC:
                 return int(row["Id"])
-        sys.exit("no srvdofunc 81 row in Skills.txt")
+        sys.exit(f"no {self.SKILL} row of srvdofunc {self.SRVDOFUNC} in Skills.txt")
 
     def walk(self, e):
-        if e.arg(4) != 0x5d07c0:
-            sys.exit(f"area walk with callback {e.arg(4):#x}, not FUN_005d07c0")
+        if e.arg(4) != self.CALLBACK:
+            sys.exit(f"area walk with callback {e.arg(4):#x}, not FUN_{self.CALLBACK:08x}")
         self.taken = e.read(e.arg(5), 0x50)
         return 0
 
@@ -121,17 +124,17 @@ class Rig:
     def pulse(self, caster, level):
         e = self.e
         self.taken = None
-        if e.call(0x5d0920, self.skill, level, ecx=self.game, edx=caster, limit=400000) != 1 or self.taken is None:
-            sys.exit(f"FUN_005d0920 did not reach its area walk at level {level}")
+        if e.call(self.DO, self.skill, level, ecx=self.game, edx=caster, limit=400000) != 1 or self.taken is None:
+            sys.exit(f"FUN_{self.DO:08x} did not reach its area walk at level {level}")
         e.mu.mem_write(self.record, self.taken)
         e.w32(self.context, self.game)
         e.w32(self.context + 4, caster)
         e.w32(self.context + 0xc, self.record)
-        e.call(0x5d07c0, ecx=self.context, edx=self.player, limit=400000)
+        e.call(self.CALLBACK, ecx=self.context, edx=self.player, limit=400000)
 
     def totals(self):
         e = self.e
-        return [signed(e.call(0x625480, self.player, stat, 0, limit=100000)) for stat in (0x43, 0x44, 0x45)]
+        return [signed(e.call(0x625480, self.player, stat, 0, limit=100000)) for stat in self.STATS]
 
     def run(self, frame, levels):
         self.at(frame)
@@ -152,8 +155,8 @@ def parse(line):
     return seq, frame, levels[:n]
 
 
-def game():
-    rig = Rig()
+def game(rig_type=None):
+    rig = (rig_type or Rig)()
     seq_now, last = None, 0
     for line in sys.stdin:
         if not line.strip():
@@ -176,7 +179,7 @@ def integer(field):
     return True
 
 
-def rows(path):
+def rows(path, width=6, fields=3 + SLOTS):
     out = []
     with open(path, encoding="utf-8") as handle:
         for line in handle:
@@ -186,14 +189,14 @@ def rows(path):
                 sys.exit(f"malformed line in {path}: {line.strip()!r}")
             case, result = line.split("|", 1)
             case, result = case.split(), result.split()
-            if len(case) != 3 + SLOTS or len(result) != 6 or not all(integer(f) for f in case + result):
-                sys.exit(f"malformed line in {path}: {line.strip()!r} ({3 + SLOTS} case fields and 6 results, integers)")
+            if len(case) != fields or len(result) != width or not all(integer(f) for f in case + result):
+                sys.exit(f"malformed line in {path}: {line.strip()!r} ({fields} case fields and {width} results, integers)")
             out.append((case, [int(f) for f in result]))
     return out
 
 
-def compare(game_path, d2d_path):
-    game_rows, d2d_rows = rows(game_path), rows(d2d_path)
+def compare(game_path, d2d_path, width=6, fields=3 + SLOTS):
+    game_rows, d2d_rows = rows(game_path, width, fields), rows(d2d_path, width, fields)
     if not game_rows or len(game_rows) != len(d2d_rows):
         sys.exit(f"empty or unequal: {len(game_rows)} game, {len(d2d_rows)} d2d (an empty file is not a pass)")
     differ = 0
