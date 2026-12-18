@@ -27,9 +27,9 @@ What the function does, read from its disassembly on 2026-12-14:
   FUN_005502f0 (the fits check objgroups.cpp:282 ports) about it with the record's
   words at +0xd0 and +0xd4 as its two sizes. A round whose check is not 1 lowers
   the round count only.
-- The object id is the row index unless that index is 46, in which case an entry of
-  the table at 0x731d64 (count dword at 0x731d90) is drawn: once inline before the
-  spot, once through seed_rand_below (0x45c3e0) after the check.
+- A row index other than 46 draws an entry of the table at 0x731d64 (count dword
+  at 0x731d90) twice: once inline before the spot, once through seed_rand_below
+  (0x45c3e0) after the check. Row 46 keeps the literal id 46 and skips both draws.
 - FUN_00555230 (the maker, type 2 for an object) is called at the spot with
   x, y, the incoming ECX, the room, 1, 0, 0; its first answer is dropped.
 - Then a chain: while `rand(chain >> 1)` is 0 the spot walks up to
@@ -73,6 +73,7 @@ OFF_SIZE_Y = 0xD4
 OFF_STEP_X = 0x162
 OFF_STEP_Y = 0x163
 TABLE_WORDS = 16
+TABLE_COUNT_INDEX = (COUNT - TABLE) // 4   # COUNT overlaps the twelfth table word
 MULT = 0x6AC690C5
 M32 = 0xFFFF_FFFF
 KEEP64 = 0xFFFF_FFFF_FFFF_FFFF
@@ -106,7 +107,7 @@ CLAIMS = (
     "first_make_kept",
     "retry_bound_wrong",
     "retry_stop_dropped",
-    "walk_floor_dropped",
+    "walk_limit_extra",
     "dir_mask_wrong",
     "walk_axes_swapped",
     "walk_steps_swapped",
@@ -180,7 +181,8 @@ class Model:
         return self.answer("make")
 
     def table_id(self, index):
-        entries = self.cfg["entries"]
+        entries = list(self.cfg["entries"])
+        entries[TABLE_COUNT_INDEX] = self.cfg["count"]
         if self.claim == "table_index_off":
             index = (index + 1) % len(entries)
         return entries[index]
@@ -261,7 +263,7 @@ class Model:
                     break
                 step = 0
                 done = 0
-                floor = 0 if claim == "walk_floor_dropped" else WALK_FLOOR
+                floor = WALK_FLOOR + (WALK_FLOOR if claim == "walk_limit_extra" else 0)
                 limit = max(s32(left), floor)
                 while done < limit:
                     direction = self.draw() & (3 if claim == "dir_mask_wrong" else DIR_MASK)
@@ -366,6 +368,8 @@ def make_case(machine, rng):
     cfg["param"] = rng.randrange(MAX_PARAM + 1) if rng.random() < 0.25 else rng.choice((100, 128, 120, 64))
     cfg["row_index"] = rng.choice((0, 1, 3, 46, 46, 369, rng.randrange(0x400)))
     cfg["prob"] = rng.randrange(99, 1 << 32) if rng.random() < 0.75 else rng.choice((0, 1, 50, 99, 0xFFFF))
+    if cfg["prob"] == 0xFFFF:
+        cfg["prob"] = 0x10000   # high word set, low word zero: catches the 16-bit gate mask
     cfg["seed"] = (rng.getrandbits(32), rng.getrandbits(32))
     def side():
         return rng.choice((-4, 0, 1, 20, 20, 40, 40, 64, 96)) if rng.random() < 0.8 else rng.randrange(-4, 97)
