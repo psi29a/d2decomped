@@ -293,7 +293,8 @@ int main() try {
     }
     {
         // The Cursed umod's hook (FUN_005a2530), shared by melee and missile
-        // hits: 3 in 4 on the boss's seed, Amplify Damage round the one struck.
+        // hits: 3 in 4 on the boss's seed, Amplify Damage round its target (the
+        // one struck here; with none and no route planned, no one: test_cursed_hit).
         GameData no_skills;                                   // no row 66: radius 1 subtile
         Monster boss;
         boss.boss = d2d::rules::Boss::unique; boss.mods = { d2d::rules::umod::curse };
@@ -301,6 +302,8 @@ int main() try {
         std::array<Foe, 3> foes{};
         foes[1].x = 0.1f;                                     // half a subtile off
         foes[2].x = 2;
+        for (std::size_t k = 0; k < foes.size(); ++k) foes[k].id = int(k) + 1;
+        boss.chase = foes[0].id;
         for (int k = 0; k < 16; ++k) {
             for (auto& foe : foes) foe.cursed = {};
             auto expect = boss.seed;

@@ -3806,6 +3806,9 @@ void cursed_hit(const GameData& game_data, Monster& monster, std::span<Foe> foes
     const Foe* chased = chased_foe(monster, foes);
     const Foe& target = chased && chased->monster != &monster ? *chased : struck;
     const int centre_x = chased ? subtile(target.x) : subtile(monster.unit.goal_x), centre_y = chased ? subtile(target.y) : subtile(monster.unit.goal_y);
+    // FUN_0056d2c0 answers 0 unless both words are non-zero, and FUN_0056dbc0 then does nothing: an unset
+    // path point (0, 0 until a route is planned) curses no one. A chased unit's act subtiles are never 0.
+    if (!chased && (centre_x == 0 || centre_y == 0)) return;
     for (auto& near_foe : foes)
         if (near_foe.alive && !near_foe.friend_of(monster.align)
             && d2d::rules::area_reach(subtile(near_foe.x) - centre_x, subtile(near_foe.y) - centre_y, radius))

@@ -26,6 +26,7 @@
 #include <sstream>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 using namespace d2d::game;
@@ -201,6 +202,15 @@ int checks() {
         cursed_hit(test.data, boss, foes, foes[0]);
         assert(foes[0].cursed.skill < 0 && foes[1].cursed.skill == kAmplify);
         std::puts("OK: with no target the curse goes round the boss's path point");
+        // No route planned: the path's point is unset (FUN_0056d2c0 answers 0 with a zero word), no one cursed.
+        Monster unplanned = std::move(boss);
+        unplanned.unit.goal_x = 0.f;
+        unplanned.seed = d2d::rules::Rng(3);
+        std::vector<Foe> near_origin(1);
+        near_origin[0].x = 0.1f; near_origin[0].y = 10.f; near_origin[0].alive = true;
+        cursed_hit(test.data, unplanned, near_origin, near_origin[0]);
+        assert(near_origin[0].cursed.skill < 0);
+        std::puts("OK: an unset path point curses no one");
     }
     return 0;
 }
