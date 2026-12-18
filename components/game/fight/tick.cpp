@@ -765,21 +765,19 @@ auto Fight::world(bool in_moor, std::uint32_t now_ms, float elapsed, const Crowd
             std::vector<Flying> flying;
             for (auto& missile : missiles) {
                 if (!missile.info) continue;
-                const int phase = int((std::uint64_t(now_ms - missile.born) * std::uint32_t(missile.info->anim_speed)) / (40u * 16u));
-                const int length = std::max(missile.info->anim_len, 1);
-                // Client do 9 (FUN_004d39c0, Meteor's centre with its skill) plays its ProgSound once, at age CltParam1 - 2;
-                // FUN_004ba790 first stops one playing on it, and no do-9 row has a TravelSound.
-                // ponytail: the phase rule below for the other ProgSound rows (andycolumnfirebase's do 5, moltenboulder's
-                // do 47) is not traced; FUN_004d5950 plays moltenboulder's as its motion target moves.
+                // A row's ProgSound (+0x34) plays only where a client function plays it, never on a loop of its
+                // animation: do 9 (FUN_004d39c0, Meteor's centre with its skill) once at age CltParam1 - 2, FUN_004ba790
+                // first stopping one playing on it (no do-9 row has a TravelSound); do 51's recycler blast at its birth
+                // (missiles_update); the Andariel control's columns (FUN_004d5310 -> FUN_004ce850 at age 0x13b), which
+                // d2d doesn't make.
+                // ponytail: moltenboulder's (do 47, FUN_004d5950) on each bounce, as its motion target (FUN_004da2f0's
+                // count from hit 53, FUN_004d0eb0) falls a ground hit: the motion record's throw and bounce aren't ported.
                 if (missile.info->clt_do == 9) {
                     const int age = int(now_ms - missile.born) / 40;
                     if (missile.info->prog_sound > 0 && missile.clt_light_to > 0 && age == std::max(missile.info->clt_params[0], 1) - 2 && age != missile.prog_sound_phase) {
                         cues.cue_on(missile.sound ? unit_key(kSoundOnMissile, missile.sound) : 0, missile.info->prog_sound, now_ms, missile.x, missile.y);
                         missile.prog_sound_phase = age;
                     }
-                } else if (missile.info->prog_sound > 0 && phase % length == length - 2 && phase != missile.prog_sound_phase) {
-                    cues.cue_on(missile.sound ? unit_key(kSoundOnMissile, missile.sound) : 0, missile.info->prog_sound, now_ms, missile.x, missile.y);
-                    missile.prog_sound_phase = phase;
                 }
                 if (missile.sound == 0) {
                     missile.sound = ++missile_sounds;
