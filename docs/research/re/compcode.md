@@ -212,7 +212,11 @@ necromancer's head, 16 none; the token table and the per-item writer are in
   drawn as `pax`, is 34, `hal`'s entry, not 36: `compcode::look_index`,
   `tests/look_index.inc`); a one-hand weapon (component 5) in the left
   hand goes on LH; bows are component 6 (LH) wherever they're held;
-  circlets aren't drawn (0xff);
+  circlets aren't drawn (0xff). The save's look (`FUN_0063da70`) puts the
+  hands by `FUN_0063c050` instead: its component-5 item on RH and its 6 on
+  LH, a one-hand weapon by whether it's the wielded one, so a lone short
+  sword held in the left hand is on RH (`GameData::look_of`,
+  `tests/game/test_save_look.cpp`);
 - body armour: TR LG RA LA S1 S2 = 1 (lit) + its Torso, Legs, rArm, lArm,
   rSPad, lSPad tier (0..2);
 - nothing worn: the sprite uses lit for TR LG RA LA S1 S2. The save

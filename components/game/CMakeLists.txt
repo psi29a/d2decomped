@@ -35,6 +35,7 @@ add_library(game STATIC
     gamedata/function_ids.cpp
     gamedata/gamedata.cpp
     gamedata/gamedata_load.cpp
+    gamedata/gamedata_look.cpp
     items/inventory.cpp
     items/item_text.cpp
     items/loot.cpp

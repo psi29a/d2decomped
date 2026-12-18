@@ -171,29 +171,7 @@ struct GameData {
     // an itemtrans colours worn items of its itemtype (FUN_0062c100's first
     // loop: Enchant's red weapons, Venom Claws' green).
     [[nodiscard]] Appearance look_of(const std::vector<d2d::d2s::Item>& items, std::span<const std::string_view> active_states = {},
-                                     d2d::compcode::LookTarget target = d2d::compcode::LookTarget::sprite) const {
-        std::vector<d2d::compcode::Worn> worn;
-        for (const auto& item : items)
-            if (item.location == d2d::d2s::item_location::kEquipped) {
-                int colour = item_colours.of(item.quality, item.unique_id, item.set_id, item.prefix, item.suffix, item.affixes, item.class_affix,
-                                        item.socketed && !item.socketed_items.empty() ? item.socketed_items[0].code : std::string{});
-                if (const auto piece = item_pieces.find(item.code); piece != item_pieces.end() && item_types)
-                    for (const auto name : active_states)
-                        if (const auto state = states.find(std::string(name)); state != states.end() && state->second.item_colour >= 0) {
-                            const int want = item_types->index(state->second.item_type);
-                            if (item_types->isa(item_types->index(piece->second.type), want) || item_types->isa(item_types->index(piece->second.type2), want)) {
-                                colour = state->second.item_colour;
-                                break;
-                            }
-                        }
-                worn.push_back({ item.slot, item.code, colour });
-            }
-        const auto look = d2d::compcode::look(comp, item_pieces, worn, target), tints = d2d::compcode::tints(item_pieces, worn);
-        Appearance appearance;
-        std::copy(look.begin(), look.end(), appearance.begin());
-        std::copy(tints.begin(), tints.end(), appearance.begin() + 16);
-        return appearance;
-    }
+                                     d2d::compcode::LookTarget target = d2d::compcode::LookTarget::sprite) const;
     std::array<Appearance, 7>         starting_gear{};  // per d2s class, CharStats.txt
     // Kept open for lazy loads after startup. On the heap (mpq_stack owns it), so this header needn't
     // parse mpq.hpp; mpqs is it.

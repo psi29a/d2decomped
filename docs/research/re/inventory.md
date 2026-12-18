@@ -127,7 +127,8 @@ wielded hand's weapon and 6 for the other's (`FUN_0063c050`), the index
 there (0xff in both arrays when not in the table), `FUN_0063d930`'s bow
 fix-up (a crossbow's other hand to component 6, `lit ` for a bow's
 quiver on 5), and the tint from `FUN_0062c100` + 1, 0xff when there is
-none.
+none. d2d: `GameData::look_of` for `LookTarget::save` gives
+`compcode::look` each item's `FUN_0063c050` layer (`Worn::hand`).
 
 ## InvMode.cpp and the socket move (`tools/emu/inventory_mode.py`)
 

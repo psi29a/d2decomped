@@ -236,8 +236,10 @@ inline std::unordered_map<std::string, Piece> pieces(const txt::Table& weapons, 
     return out;
 }
 
-// A worn item: its body location, code and colour (Colours::of).
-struct Worn { int slot; std::string code; int colour = -1; };
+// A worn item: its body location, code and colour (Colours::of). For the
+// save's look, `hand` is the layer FUN_0063c050 names it for (5 or 6, 0
+// none).
+struct Worn { int slot; std::string code; int colour = -1; int hand = 0; };
 
 // Colours::gem from gems.txt, keeping the codes whose misc.txt type is a
 // "gem" (ItemTypes 20: not runes or jewels).
@@ -268,7 +270,8 @@ template <class F> void each_layer(const std::unordered_map<std::string, Piece>&
                 if (piece->second.tiers[std::size_t(k)] >= 0) visit(kLayer[k], worn_item, piece->second);
             continue;
         }
-        visit(piece->second.component == 5 && worn_item.slot == 5 ? 6 : piece->second.component, worn_item, piece->second);
+        const int layer = worn_item.hand != 0 ? worn_item.hand : piece->second.component == 5 && worn_item.slot == 5 ? 6 : piece->second.component;
+        visit(layer, worn_item, piece->second);
     }
 }
 
@@ -288,7 +291,8 @@ inline int look_index(const std::vector<Entry>& table, std::string_view gfx, std
 // A character's look from what it
 // wears: body locations 1 head, 3 torso, 4 right hand, 5 left hand. Each
 // item goes on its component's layer as its graphic's table index (a one-
-// hand weapon in the left hand on LH); body armour sets TR LG RA LA S1 S2 to
+// hand weapon in the left hand on LH; the save's hands by Worn::hand);
+// body armour sets TR LG RA LA S1 S2 to
 // lit + its tiers. The save writer (FUN_00568f20, LAB_0056923a)
 // initializes all layers to 0xff before overlaying worn equipment.
 // For a sprite, the six bare body layers are explicitly lit, and an item

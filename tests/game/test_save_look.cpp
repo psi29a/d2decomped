@@ -1,0 +1,75 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// test-links: game
+// The save's look from what's worn (GameData::look_of, LookTarget::save):
+// FUN_0063e510 -> FUN_0063da70 puts FUN_0063c050's component-5 item on RH
+// and its component-6 item on LH, whichever hand holds it.
+#include <compcode.hpp>
+#include <d2s_items.hpp>
+#include <gamedata.hpp>
+#include <gamedata_load.hpp>
+
+#include <cassert>
+#include <cstdio>
+#include <cstdlib>
+#include <exception>
+#include <filesystem>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace fs = std::filesystem;
+using namespace d2d::game;
+
+namespace {
+
+d2d::d2s::Item worn(std::string code, int slot, bool wielded = false) {
+    d2d::d2s::Item item;
+    item.code = std::move(code);
+    item.location = d2d::d2s::item_location::kEquipped;
+    item.slot = slot;
+    item.identified = true;
+    item.wielded = wielded;
+    return item;
+}
+
+}  // namespace
+
+int main() try {
+    const char* mpq_dir = std::getenv("D2_MPQ_DIR");
+    if (!mpq_dir) { std::printf("SKIP: D2_MPQ_DIR\n"); return D2D_TEST_SKIPPED; }
+    const fs::path data_dir = mpq_dir;
+    if (!fs::exists(data_dir / "d2data.mpq")) { std::printf("SKIP: no d2data.mpq\n"); return D2D_TEST_SKIPPED; }
+    const char* patch = std::getenv("D2_PATCH_INSTALLER");
+    auto data = load_game_data(data_dir, patch ? fs::path(patch) : fs::path{}, 0x1234);
+    if (data && !data->patched) { std::printf("SKIP: no 1.14d patch data\n"); return D2D_TEST_SKIPPED; }
+    assert(data);
+    const auto index_of = [&](const std::string& code) {
+        const auto& piece = data->item_pieces.at(code);
+        return d2d::compcode::look_index(data->comp, piece.gfx, code);
+    };
+    constexpr int kRight = 5, kLeft = 6;
+    constexpr auto kSave = d2d::compcode::LookTarget::save;
+    const int right_cell = d2d::d2s::body_location::kRightArm, left_cell = d2d::d2s::body_location::kLeftArm;
+
+    {   // a lone short sword in the left hand is the wielded weapon: FUN_0063c050's 5, so RH
+        const std::vector<d2d::d2s::Item> items = { worn("ssd", left_cell, true) };
+        const auto look = data->look_of(items, {}, kSave);
+        assert(look[kRight] == index_of("ssd") && look[kLeft] == 0xff);
+        assert(data->look_of(items)[kRight] == 0xff);   // the sprite's own rule keeps it on LH
+    }
+    {   // two one-hand weapons: the wielded one on RH, the other on LH, whichever hand holds each
+        const std::vector<d2d::d2s::Item> items = { worn("ssd", right_cell), worn("axe", left_cell, true) };
+        const auto look = data->look_of(items, {}, kSave);
+        assert(look[kRight] == index_of("axe") && look[kLeft] == index_of("ssd"));
+    }
+    {   // a shield on the right, a wand on the left: the wand is wielded, RH; the shield on SH
+        const std::vector<d2d::d2s::Item> items = { worn("buc", right_cell), worn("wnd", left_cell, true) };
+        const auto look = data->look_of(items, {}, kSave);
+        assert(look[kRight] == index_of("wnd") && look[kLeft] == 0xff && look[7] == index_of("buc"));
+    }
+    std::printf("test_save_look: ok\n");
+    return 0;
+} catch (const std::exception& error) {
+    std::fprintf(stderr, "test_save_look: %s\n", error.what());
+    return 1;
+}
