@@ -2,7 +2,7 @@
 
 `game.exe` 1.14d (SHA-256
 `631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf`), read from the disassembly of
-`0x4781d0..0x47834a`, 2026-12-18. loading-screen.md's "The bar (game types 6..9)" section records
+`0x4781d0..0x478342`, 2026-12-18. loading-screen.md's "The bar (game types 6..9)" section records
 this as the bar upload and character-save-read.md ties its input to `character_save_read`
 (`FUN_00478040`); this page re-reads the body byte by byte and ties the routine to its oracle.
 
