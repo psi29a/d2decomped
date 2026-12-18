@@ -78,7 +78,8 @@ RET_UPDATE = 0x22
 RET_RESTORE = 0x33
 RET_SCMD79 = 0x44
 RET_SCMD77 = 0x55
-RET_EVENT = 0x66
+RET_EVENT1 = 0x66
+RET_EVENT2 = 0x77
 
 # The block layout: one allocation, fixed slots, so the model can name them.
 O_GAME, O_A, O_B = 0x000, 0x100, 0x200
@@ -155,10 +156,10 @@ def parse(case, mutation, base):
     if mutation != "event_second_dropped":
         log.append(("event", rb, etyp, seed, 0, 0))
 
-    return {"result": ("ret", RET_EVENT), "log": tuple(log),
+    return {"result": ("ret", RET_EVENT2), "log": tuple(log),
             "ac8": ac8, "bc8": bc8, "r1c": r1c, "r2c": r2c,
             "pd150": state1, "pd250": state2,
-            "eax": RET_EVENT, "esp": None}
+            "eax": RET_EVENT2, "esp": None}
 
 
 class Rig:
@@ -215,7 +216,8 @@ class Rig:
         unit = machine.mu.reg_read(UC_X86_REG_EDX)
         self.events.append(("event", unit, machine.arg(0), machine.arg(1),
                             machine.arg(2), machine.arg(3)))
-        return RET_EVENT
+        channel = sum(1 for event in self.events if event[0] == "event")
+        return RET_EVENT1 if channel == 1 else RET_EVENT2
 
     def run(self, case):
         (anull, bnull, frame, c8a, c8b, rec1c, rec2c,
