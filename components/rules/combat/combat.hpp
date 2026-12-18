@@ -146,6 +146,10 @@ int moving_anim_rate(bool run, int walk_percent);
 // (1.10).
 // `ias` and weapon speed `wsm` (1.10): EIAS = effective IAS - WSM, clamped
 int attack_speed(int rate, int ias, int wsm, int sias = 0);
+// A shapeshifted player's attack rate (FUN_00646170), in place of AnimData's: `frames_256`, the frames of the
+// mode it swings from << 8 (unit +0x48), over its weapon's attack frames (`weapon_frames`, 19 with no weapon);
+// 0 (keep AnimData's) when those are below 1.
+int shifted_attack_speed(std::int32_t frames_256, int weapon_frames);
 // The tick animation frame `frame` is reached on, counted from the tick a mode starts, when it starts on frame
 // `start` and plays `speed` / 256 frames a tick.
 int frame_tick(int frame, int start, int speed);

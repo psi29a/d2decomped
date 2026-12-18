@@ -557,7 +557,12 @@ struct Fight {
     void start_cast_overlay(const d2d::rules::Skill& skill, bool from_item, d2d::rules::OneShots& shown, std::uint32_t now_ms) const;
     // What the character wears (the save's appearance, else the class's starting gear).
     [[nodiscard]] const GameData::Appearance& gfx() const;
+    // The hero's AnimData record in player mode `mode`: its disguise's monster's, else its class's in its gear.
     [[nodiscard]] const GameData::AnimTiming& player_anim(int mode) const;
+    // The monster look a Werewolf / Werebear state gives the hero in player mode `mode`, none without one.
+    [[nodiscard]] std::optional<GameData::Disguise> player_disguise(int mode) const;
+    // A shapeshifted hero's swing rate when it starts from player mode `from`, 0 for AnimData's (rules::shifted_attack_speed).
+    [[nodiscard]] int shifted_rate(int from) const;
     // A swing takes attack_ticks for the item attack speed and weapon speed; a cast takes cast_ticks (FCR),
     // get-hit and block recover faster with FHR / FBR (rules::speed_frames on the base frame count).
     void set_pmode(int mode, std::uint32_t now_ms);

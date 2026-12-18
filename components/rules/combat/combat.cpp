@@ -295,6 +295,17 @@ int attack_speed(int rate, int ias, int wsm, int sias) {
     return std::max(rate * (100 + eias) / 100, 1);
 }
 
+// FUN_00646170 (a player, its +0xc8 bit 3: a disguise held): the weapon FUN_00623990 gives
+// (19 with none) times through FUN_0062a710, the class's own A1 with that weapon's IAS and WSM
+// (FUN_0064f5b0 takes no disguise); a time below 1 gives 0. Else (+0x48 & ~0xff) / that,
+// the signed dword over it, truncated (tools/emu/shifted_speed.py). +0x48 is still the mode
+// it swings from: FUN_00624390 sets it after FUN_00623f50 has rated the new one (0x6244de,
+// then 0x6244f4).
+int shifted_attack_speed(std::int32_t frames_256, int weapon_frames) {
+    if (weapon_frames < 1) return 0;
+    return int(std::int64_t(frames_256 & ~0xff) / weapon_frames);
+}
+
 // The tick animation frame `frame` is reached on, counted from the tick a mode starts, when it starts on frame `start` and
 // plays `speed` / 256 frames a tick: FUN_005539b0 files the strike there, max(1, ceil(256 (frame - start) / speed)), and the end of the swing
 // (game.exe's floor for the end is 2 ticks: the two differ only when one tick covers the rest of the animation, no player record's case)

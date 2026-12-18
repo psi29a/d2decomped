@@ -1032,6 +1032,7 @@ void load_tables(GameData& game_data, const d2d::mpq::Stack& mpqs) {
             state.group = std::atoi(std::string(states_table.get(row, "group")).c_str());
             state.curse = states_table.get(row, "curse") == "1";
             state.restrict_form = states_table.get(row, "restrict") == "1";
+            state.melee_only = states_table.get(row, "meleeonly") == "1";   // FUN_00618100's descriptor: bit 0x26 (0x61842d)
             state.row = int(row);
             state.aura = states_table.get(row, "aura") == "1";
             state.plr_stay_death = states_table.get(row, "plrstaydeath") == "1";

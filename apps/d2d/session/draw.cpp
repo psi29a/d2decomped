@@ -402,7 +402,8 @@ auto ClientSession::draw_view(std::vector<std::uint8_t>& framebuffer, std::vecto
         // get-hit rate (rules::get_hit_frame), once through and held, and the client's mode ends a tick before the
         // server's event. A knockback slide (drawn GH) keeps its stretch.
         if (pmode == kModeGH && !view.knocked && !view.ghost) {
-            const auto& hit_anim = scene->composite(cls, kModeGH, view.gfx);
+            const auto* shown_hit = scene->disguise_anim(look_states, kModeGH);   // a wolf's GH record, as Fight::player_anim times it
+            const auto& hit_anim = shown_hit ? *shown_hit : scene->composite(cls, kModeGH, view.gfx);
             const int frames = int(hit_anim.frames ? hit_anim.frames : hit_anim.cof_frames);
             const int hit_rate = d2d::rules::get_hit_rate(int(hit_anim.speed ? hit_anim.speed : hit_anim.cof_speed), view.fhr);
             const int frame = d2d::rules::player_get_hit_frame(frames, hit_rate, int((frame_ms - unit.mode_ms) / kTickMs), int((view.pmode_until - unit.mode_ms) / kTickMs));
