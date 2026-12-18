@@ -21,7 +21,7 @@ The **d2d** column is as in [game-frontier.md](game-frontier.md).
 
 ## `FUN_00568e60` (`d2s_merc_fields`)
 
-179 bytes, `0x568e60..0x568f13`, `55 8b ec 51 53 56 57 6a 01 6a 07 8b …`
+179 bytes, `0x568e60..0x568f12`, `55 8b ec 51 53 56 57 6a 01 6a 07 8b …`
 (read from the PE image at the file offset of `0x568e60`, 2026-12-17):
 
 ```
