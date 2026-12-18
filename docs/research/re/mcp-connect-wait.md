@@ -23,7 +23,7 @@ The **d2d** column is as in [game-frontier.md](game-frontier.md).
 
 ## `FUN_00449fb0` (`mcp_connect_wait`)
 
-185 bytes, `0x449fb0..0x44a066`, `55 8b ec 83 ec 10 83 3d ec 92 79 00 00 75 13 …`
+185 bytes, `0x449fb0..0x44a068`, `55 8b ec 83 ec 10 83 3d ec 92 79 00 00 75 13 …`
 (read from the PE image at the file offset of `0x449fb0`, 2026-12-17):
 
 ```
