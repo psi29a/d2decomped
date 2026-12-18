@@ -65,8 +65,9 @@ def signed(value):
 
 
 def local_offset(dat, sel, mutation=None):
-    """The dword added in place to w1: DAT_0071146c rounded toward -inf by the
-    CDQ/AND-3/SAR trick, negated for sel 1 and kept for sel 2 (zero otherwise)."""
+    """The dword added in place to w1: DAT_0071146c divided by four with the
+    bias before SAR making it truncate toward zero (with dat -1 the result is 0),
+    negated for sel 1 and kept for sel 2 (zero otherwise)."""
     edx = 3 if signed(dat) < 0 else 0
     magnitude = signed((dat + edx) & 0xFFFFFFFF) >> 2   # SAR EAX,2 on the sum
     sign = -1 if sel == 1 else 1 if sel == 2 else 0
