@@ -11,7 +11,7 @@ in ECX, through the call at 0x4f91d5. Five other callers reach it the same way
 
 | Address   | Instruction                       | Reading                                    |
 |-----------|-----------------------------------|--------------------------------------------|
-| 0x4fdcc0  | `TEST ECX,ECX` / `JZ` skip        | a null control runs the error path         |
+| 0x4fdcc0  | `TEST ECX,ECX` / `JNZ 0x4fdce3`   | a null control falls into the error path; non-null jumps to the kind check |
 | 0x4fdcc4  | `PUSH 0x1a4`                      | the null line                              |
 | 0x4fdcc9  | `CALL FUN_00408090`               | assert helper: returns its site in EAX     |
 | 0x4fdcce  | `PUSH EAX` / `PUSH 0x6cc837`      | the report's two words                     |
@@ -38,8 +38,8 @@ focus. The internal-error path is runtime-support.md's trio: line constant,
 `tools/emu/editbox_selection_clear.py` hooks the assert helper (the line constant
 comes back as a fixed site), the report and exit(-1), then runs the real code:
 fixed cases cover a dirty pair, an already-clear pair, the null control and two
-wrong kinds; random cases bend kind, nullness and both words. Six planted defects
-— the null path reporting the kind line, the kind test inverted, any kind
-accepted, the anchor zeroed instead of -1, the two words swapped and the partner
-word left alone — each diverge on a fixed case at both `--count 60` and
-`--count 1`. d2d has no D2Win counterpart yet (no porting claim).
+wrong kinds; random cases bend kind, nullness and both words. Planted defects —
+the null path reporting the kind line, the kind test inverted, any kind
+accepted, the anchor zeroed instead of -1, the two words swapped, the partner
+word left alone and a zero exit code on the assert paths — each diverge on a
+fixed case at both `--count 60` and `--count 1`. d2d has no D2Win counterpart yet (no porting claim).
