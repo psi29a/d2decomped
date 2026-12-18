@@ -24,7 +24,7 @@ cd tools/emu
 
 | Address | Name | Reading | d2d |
 |---|---|---|---|
-| `FUN_005c7c20` | `skill_damage_apply` | EAX a skill id, ECX the row block, ESI a unit that travels as EDX; stack (target, second pointer, length, fourth word; `ret 0x10`). Zero-fills a 0x70-byte record; a signed length under 10 becomes 10 on the stack. The physical roll FUN_0056e680 leaves a flags word at +4 whose bit 0 is the hit. On a hit: `+0` OR= row[+0x130], row[+0x134] copies to `+0x60` when non-zero, skill_calc_at on row[+0x138] stores its answer at `+0xc`, then FUN_0056e0c0 runs. Then damage_len_by_etype on the clamped length, the take-blast FUN_0057dbf0(target, &record, 0x80) and FUN_0057d4f0(target, second pointer, 0); EAX leaves with the last answer. Caller FUN_005c8ad0 (skill-functions.md) | not compared: d2d folds this into its strike path (skill-functions.md srvdo rows) |
+| `FUN_005c7c20` | `skill_damage_apply` | EAX a skill id, ECX the row block, ESI a unit that travels as EDX; stack (first pointer, target, length, fourth word; `ret 0x10`). Zero-fills a 0x70-byte record; a signed length under 10 becomes 10 on the stack. The physical roll FUN_0056e680 leaves a flags word at +4 whose bit 0 is the hit. On a hit: `+0` OR= row[+0x130], row[+0x134] copies to `+0x60` when non-zero, skill_calc_at on row[+0x138] stores its answer at `+0xc`, then FUN_0056e0c0 runs. Then damage_len_by_etype on the clamped length, the take-blast FUN_0057dbf0(target, &record, 0x80) with the first pointer in ECX and the unit in EDX, and FUN_0057d4f0(target, 0) with the first pointer still in ECX and the unit in EDX; EAX leaves with the last answer. Caller FUN_005c8ad0 (skill-functions.md) | not compared: d2d folds this into its strike path (skill-functions.md srvdo rows) |
 
 ## The disassembly
 
@@ -44,9 +44,9 @@ cd tools/emu
 005c7c9b MOV [rec+0xc],EAX      ; the calc answer at +0xc, before the next call runs
 005c7c94 PUSH [EBP+0x14] / PUSH EDI / LEA EDX,[rec] / MOV ECX,ESI / CALL 0x56e0c0          ; ret 8; answer dropped
 005c7ca3 MOV EDX,[EBP+0x10] / PUSH EDI / PUSH EDX / LEA EDX,[rec] / MOV ECX,ESI / CALL 0x56c840   ; damage_len_by_etype(clamped, id); ret 8
-005c7cb2 MOV EDI,[EBP+0xc] / MOV EBX,[EBP+0x8]            ; the target and first pointer back from the frame
-005c7cb8 PUSH 0x80 / PUSH &rec / PUSH EDI / CALL 0x57dbf0   ; take-blast(target, &record, 0x80); ret 0xc
-005c7ccb PUSH 0 / PUSH EDI / CALL 0x57d4f0                ; the notify; ret 8; its answer stays in EAX
+005c7cb2 MOV EDI,[EBP+0xc] / MOV EBX,[EBP+0x8]            ; EDI the target, EBX the first pointer
+005c7cb8 PUSH 0x80 / PUSH &rec / PUSH EDI / CALL 0x57dbf0   ; ECX=EBX, EDX=ESI, take-blast(target, &record, 0x80); ret 0xc
+005c7ccb PUSH 0 / PUSH EDI / CALL 0x57d4f0                ; ECX=EBX, EDX=ESI, notify(target, 0); ret 8; its answer stays in EAX
 005c7cd7 POP EDI / POP EBX / MOV ESP,EBP / POP EBP / RET 0x10
 ```
 
@@ -59,8 +59,9 @@ reports a hit decides only the middle block: the row's `+0x130` field ORs into t
 record's flag dword, its `+0x134` field becomes the record's `+0x60` word when
 non-zero, and the skill's calc at `+0x138` runs with its answer stored at `+0xc`.
 Both tails are unconditional: the length goes to damage_len_by_etype, then the
-take-blast applies the whole record to the target with flag 0x80, then
-FUN_0057d4f0 gets a second look at the pair with zero. The function writes nothing
+take-blast applies the whole record to the target with flag 0x80 (first pointer
+in ECX, unit in EDX), then FUN_0057d4f0 gets a second look at the target with
+zero (first pointer in ECX, unit in EDX). The function writes nothing
 else; after the return EAX belongs to the last callee, and the record itself dies
 with the frame.
 
