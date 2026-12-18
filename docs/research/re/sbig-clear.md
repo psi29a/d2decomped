@@ -3,8 +3,10 @@
 Traced 2026-12-17 with tools/emu/sbig_clear.py. 129 bytes (`0x421d80..0x421e01`).
 XrefsTo found two callers, both deleters of composite records: `FUN_00424e40`
 (`sbig_delete`, names.tsv) at 0x424e4d and `FUN_00423820` (`sbig_delete_flagged`)
-at 0x423826; both call it with the pointer in ECX even when that pointer is 0,
-then free the record itself ("delete", chat-ignorelist.md:176).
+at 0x423826. `FUN_00423820` calls it unconditionally with its pointer in ECX, even when
+that pointer is 0; `FUN_00424e40` returns at 0x424e61 without calling it (or
+freeing) when its `[EBP+8]` pointer is zero, and otherwise calls it at 0x424e4d
+("delete", chat-ignorelist.md:176).
 
 ## Disassembly (0x421d80..0x421e01)
 
@@ -34,7 +36,10 @@ number's own dword buffer. EAX at the return is whatever the last executed
 callee left — measured per case by the oracle (the `.I` free's answer when +8
 is non-null, otherwise the iterator's) — and ECX comes back as the stack cookie
 XOR the frame base rather than the record. The function takes no stack arguments
-and is a plain RET; both callers ignore EAX and go on to free the record itself.
+and is a plain RET. `FUN_00423820` ignores EAX, frees the record only when its
+stack flag byte has bit 0 set and the pointer is nonzero, and returns the
+pointer in EAX; `FUN_00424e40` skips the call and free on a zero pointer and
+otherwise returns the record free's EAX.
 
 ## Oracle
 
