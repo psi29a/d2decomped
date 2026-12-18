@@ -303,6 +303,9 @@ void ai_toggle(const GameData& game_data, Monster& monster, int special);
 // A timed state on a monster: a curse state in its curse slot, any other in its state's node; and a state's end
 // (fight/).
 bool put_state(const GameData& game_data, Monster& monster, Monster::SkillState next, std::uint32_t now_ms);
+// A unit an Attract, Conversion, Mind Blast or Revive takes leaves its party (Monster::party_owner): a party's
+// owner frees every member, a member just loses its owner (fight/).
+void leave_party(std::span<Monster> monsters, Monster& unit);
 // A monster's war cry nova (do 68) this frame: its state on each ally of its owner it reaches (hit 18).
 void war_cry_reach(const GameData& game_data, const Level& level, std::span<const Missile> missiles, std::span<Monster> monsters, std::uint32_t now_ms);
 void end_state(const GameData& game_data, Monster& monster, Monster::SkillState& slot);

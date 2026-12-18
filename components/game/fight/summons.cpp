@@ -334,6 +334,7 @@ auto Fight::summon_one(const d2d::rules::Skill& skill, int type, int lvl, const 
         // the rest are spawned at their MonStats Level (FUN_005b2f20 -> FUN_005b2a00; the stat init FUN_00573cb0).
         const bool raised = skill.srvdofunc == ServerDoFunction::kRevive && corpse >= 0;
         if (raised) {
+            leave_party(monsters, monsters[std::size_t(corpse)]);    // FUN_005c5430's FUN_0056e580 (0x5c557a) as it's restored
             const auto& body = monsters[std::size_t(corpse)];
             monster.stats = body.stats;
             monster.props = body.props;
@@ -364,6 +365,10 @@ auto Fight::summon_one(const d2d::rules::Skill& skill, int type, int lvl, const 
             for (std::size_t layer = 0; layer < look.size(); ++layer)
                 if (look[layer] < type_info.parts[layer].size()) monster.npc.comp[layer] = type_info.parts[layer][look[layer]];
             monster.stats = d2d::rules::monster_stats(game_data->monsters, type, monster.difficulty, monster.seed);
+            // FUN_00573cb0 after the life: the MonProp row (FUN_00573470) on the unit seed, as a spawn's
+            // (finish_unit_seed): druidhawk's stupidity -1, irongolem's fade 16. Its oninit MonEquip pass
+            // (FUN_005d6b60 at 0x574235) draws nothing here: MonEquip's oninit is blank for every summon's rows.
+            monster.props = d2d::rules::monster_props(game_data->rules, type_info, monster.difficulty, monster.seed);
         }
         // Its life and damage straight from MonStats' columns (a Raise
         // Skeleton skeleton: 21 life, 1-2 damage in Normal; 30 / 42 in

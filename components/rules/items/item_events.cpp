@@ -204,6 +204,20 @@ int item_freeze_length(int value, int wearer_level, int other_level, bool missil
     return std::clamp((chance - roll) * 2 + 25, 25, 250);
 }
 
+// FUN_005bfaa0 (0x5bfacb..0x5bfb88): any value but 0 (FUN_00625500); chance = 5 x (wearer's level + 4 x value
+// - other's level + 6), / 3 for event 6 when above 0, held to 1..99. One step of the wearer's seed % 100
+// (FUN_0045c390) under it gives Dim Vision (FUN_005c39c0) at (chance - roll) / 5 + 1, held to 1..20.
+// The caller checks the wearer and that the other is a monster (type 1) first.
+int stupidity_level(int value, int wearer_level, int other_level, bool missile, Rng& seed) {
+    if (value == 0) return 0;
+    int chance = wrap((std::int64_t(wearer_level) + std::int64_t(value) * 4 - other_level + 6) * 5);
+    if (missile && chance > 0) chance /= 3;
+    chance = std::clamp(chance, 1, 99);
+    const int roll = int(seed.next() % 100u);
+    if (roll >= chance) return 0;
+    return std::clamp((chance - roll) / 5 + 1, 1, 20);
+}
+
 // FUN_005bfa10: FUN_00472210(seed, 0x80) is the step's low bits & 127, under the value.
 bool howl_roll(int value, Rng& seed) {
     if (value < 1) return false;

@@ -4,14 +4,15 @@
     uv run python item_events.py game [--exe game.exe]   # each case line + game.exe's answer
     uv run python item_events.py inc [--exe game.exe] > ../../tests/item_events_cases.inc
 
-Nine handlers from the table 0x7325b0 run for real on 500 generated cases
+Ten handlers from the table 0x7325b0 run for real on 500 generated cases
 each (seed 1), ECX the game, EDX the event, then wearer, other, hit record
 and key (stat << 16 | layer) on the stack. Hooked: the stat reads
 (0x625500 the key's value, 0x625480 life 6 / mana 8 / level 12),
 the maxima (0x625d10 life, 0x625d60 mana), the stat write (0x627260), the
 overlay (0x621e40), the demon test (0x63e940), the boss mask
 (0x5a0180), the skill row (0x45c4b0: its +7 byte holds ItemTgtDo), the hit
-(0x57c6c0: the record's freeze +0x34 kept), Howl's run (0x5ddd00), the
+(0x57c6c0: the record's freeze +0x34 kept), stupidity's Dim Vision
+(0x5c39c0: its unit and level kept), Howl's run (0x5ddd00), the
 cast helpers (0x5fdca0, 0x5fdd60) and the spot's x / y (0x648a00, 0x648a10).
 The seeds (+0x20 / +0x24), FUN_00472210, FUN_0045c3e0, FUN_00483360 and the
 memset run for real. The data tables' shift (+0xc6c) and mask (+0xc70) for
@@ -40,6 +41,9 @@ A row is `function, inputs[8], outputs[6]`:
     -> result, life written (-1 none), overlay
   9 FUN_005c0670 skill on death / level-up: other, layer, value, seed lo
     -> as 5; then a 7 row: seed lo after
+  10 FUN_005bfaa0 stupidity: event, wearer, other type, value, wearer level,
+    other level, seed lo -> result, Dim Vision's level (-1 none: FUN_005c39c0
+    not called), its unit the other (1 / 0), seed lo after
 """
 import argparse
 import hashlib
@@ -99,6 +103,10 @@ def rig(machine):
         state["cast"] = (2, int(current.mu.reg_read(UC_X86_REG_ECX) == other), current.mu.reg_read(UC_X86_REG_EDX), current.arg(0), current.arg(3))
         return 1
 
+    def dim_vision(current):
+        state["dim"] = (signed(current.arg(1)), int(current.arg(0) == other))
+        return 0
+
     machine.hook(0x625500, lambda current: state["value"] & 0xFFFFFFFF, 3)
     machine.hook(0x625480, stat, 3)
     machine.hook(0x625D10, lambda current: state["most"] & 0xFFFFFFFF, 1)
@@ -109,6 +117,7 @@ def rig(machine):
     machine.hook(0x5A0180, lambda current: state["boss"], 0)
     machine.hook(0x45C4B0, lambda current: row if state["row"] else 0, 0)
     machine.hook(0x57C6C0, hit, 3)
+    machine.hook(0x5C39C0, dim_vision, 2)
     machine.hook(0x5DDD00, run_away, 4)
     machine.hook(0x5FDCA0, on_unit, 3)
     machine.hook(0x5FDD60, at_spot, 4)
@@ -118,7 +127,8 @@ def rig(machine):
 
 
 def reset(state, **values):
-    state.update(value=0, stats={}, most=0, demon=0, boss=0, row=0, written=-1, overlay=0, freeze=-1, howl=(0, 0, 0, 0), cast=(0, 0, 0, 0, 0))
+    state.update(value=0, stats={}, most=0, demon=0, boss=0, row=0, written=-1, overlay=0, freeze=-1, howl=(0, 0, 0, 0), cast=(0, 0, 0, 0, 0),
+                 dim=(-1, 0))
     state.update(values)
 
 
@@ -209,6 +219,15 @@ def run(machine):
         result = machine.call(0x5C0670, wearer, other if has_other else 0, 0, stat << 16 | layer, 0, ecx=GAME, edx=event)
         yield 9, (has_other, layer, value, low), (result, *state["cast"])
         yield 7, (9,), (machine.r32(wearer + 0x20),)
+    for _ in range(CASES):   # FUN_005bfaa0
+        event, has_wearer, kind, value = rng.choice((5, 6)), rng.choice((1, 1, 1, 0)), rng.choice((1, 1, 1, 0, 2)), value_of(rng)
+        wearer_level, other_level = rng.choice((rng.randrange(1, 100), rng.randrange(-200, 200))), rng.choice((rng.randrange(1, 100), rng.randrange(-200, 200)))
+        low = rng.randrange(1 << 32)
+        reset(state, value=value, stats={(wearer, 12): wearer_level, (other, 12): other_level})
+        machine.w32(other, kind)
+        seeded(machine, wearer, low)
+        result = machine.call(0x5BFAA0, wearer if has_wearer else 0, other, 0, 113 << 16, 0, ecx=GAME, edx=event)
+        yield 10, (event, has_wearer, kind, value, wearer_level, other_level, low), (result, *state["dim"], machine.r32(wearer + 0x20))
 
 
 def main():
