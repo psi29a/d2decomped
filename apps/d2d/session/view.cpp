@@ -305,6 +305,7 @@ void view_units(const Scene& scene, const View& view, float camera_x, float came
         unit.missile_z = shot_state.motion_z;
         unit.missile_motion = shot_state.motion;
         unit.missile_dies = shot_state.dies;
+        unit.missile_born_key = shot_state.host_born;
         unit.missile_seed = shot_state.client_seed;
         out.push_back(std::move(unit));
     };

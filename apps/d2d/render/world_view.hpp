@@ -81,6 +81,7 @@ struct Unit {
     int missile_z = 0;                   // ... and its motion z, pixels down the screen (View::Shot::motion_z)
     d2d::rules::MotionRecord missile_motion;   // ... and its motion record as launched (View::Shot::motion)
     std::uint32_t missile_dies = 0;      // ... and when its Range runs out (View::Shot::dies), 0 unknown
+    std::uint32_t missile_born_key = 0;  // ... and its birth as the host stamped it (View::Shot::host_born): its fire's seed key
     std::optional<d2d::rules::Rng> missile_seed;   // ... and its client unit's seed as made (View::Shot::client_seed)
     bool hold = false;                   // plays once and stays on its last frame (an opened chest)
     std::uint8_t frames = 0, loop_from = 0;   // an object's FrameCnt / Start in its mode (Npc::frames), 0: the COF's length

@@ -233,7 +233,7 @@ auto ClientSession::lan_client_frame(const Mouse& mouse, Audio& audio, std::uint
                 for (auto cue = cues.due.begin() + std::ptrdiff_t(queued); cue != cues.due.end(); ++cue) cue->when_ms += frame_ms;   // the host's delays, on our clock
                 const std::uint32_t to_ours = lan_host_clock.follow(view.clock_ms, frame_ms);   // the missiles' times too: their animation, motion and end
                 for (auto& shot : view.missiles) {
-                    shot.born += to_ours;
+                    shot.born = lan_host_clock.born(shot.host_born, frame_ms);
                     if (shot.dies != 0) shot.dies += to_ours;
                 }
                 if (std::getenv("D2D_LAN_SOUNDS") && cues.due.size() > queued) d2d::log::info("lan: {} sounds from the host", cues.due.size() - queued);

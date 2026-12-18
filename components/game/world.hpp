@@ -197,7 +197,8 @@ struct View {
                   std::uint32_t dies = 0;      // when its Range runs out (a ground fire's frames left, rules::ground_fire_frame), 0 unknown
                   std::optional<d2d::rules::Rng> client_seed;   // its client unit's seed as made (Missile::client_seed), none yet
                   d2d::rules::MotionRecord motion;              // its motion record as launched (Missile::motion)
-                  int light = -1; };                            // its light radius now (Missile::light), -1 its row's
+                  int light = -1;                               // its light radius now (Missile::light), -1 its row's
+                  std::uint32_t host_born = 0; };               // `born` as the host stamped it: a LAN joiner moves `born`, not this
     std::vector<Shot> missiles;
     std::uint32_t clock_ms = 0;            // the host's World clock the missiles' born / dies are on (a LAN joiner moves them onto its own)
     int attack = -1, attack_skill = 0;     // the monster the player's attacking (unit id), with what

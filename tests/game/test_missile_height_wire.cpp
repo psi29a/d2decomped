@@ -36,6 +36,7 @@ int main() try {
     View received;
     assert(apply_view(game_data, encode_view(game_data, sent, encoder), received));
     assert(received.missiles.size() == 2 && received.clock_ms == 123456);
+    assert(received.missiles[0].host_born == 1200 && received.missiles[1].host_born == 1200);   // the fire's seed key, kept as sent
     assert(received.missiles[0].info == &swoosh && received.missiles[0].motion_z == -25 && received.missiles[0].dies == 2400);
     assert(received.missiles[1].motion_z == 0 && received.missiles[1].dir == 7 && received.missiles[1].born == 1200);
     assert(received.missiles[0].motion.none() && received.missiles[0].light == -1 && received.missiles[1].light == 12);

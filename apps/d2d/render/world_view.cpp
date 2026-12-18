@@ -604,7 +604,7 @@ void render_world(std::vector<std::uint8_t>& framebuffer,
                     static std::map<FireKey, std::pair<d2d::rules::Rng, std::uint32_t>> fire_seeds;   // the seed, and when it ends
                     std::erase_if(fire_seeds, [&](const auto& kept) { return kept.second.second < elapsed_ms; });
                     const auto own_seed = [&] {
-                        const FireKey key{ unit.missile, unit.mode_ms, int(std::floor(unit.x * 5)), int(std::floor(unit.y * 5)) };
+                        const FireKey key{ unit.missile, unit.missile_born_key, int(std::floor(unit.x * 5)), int(std::floor(unit.y * 5)) };
                         auto kept = fire_seeds.find(key);
                         if (kept == fire_seeds.end())
                             kept = fire_seeds.emplace(key, std::pair{ d2d::game::client_unit_seed(level, d2d::game::room_of(level, unit.x, unit.y)), unit.missile_dies }).first;

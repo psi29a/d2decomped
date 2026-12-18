@@ -42,6 +42,13 @@ struct HostClock {
         if (!set || drift > kResyncMs || drift < -kResyncMs) { to_ours = seen; set = true; }
         return to_ours;
     }
+
+    // A missile's birth on our clock, never ahead of our frame: a View that came early (less delay than the
+    // offset was taken at) carries a just-born missile that would otherwise be "born" in our future.
+    [[nodiscard]] constexpr std::uint32_t born(std::uint32_t host_born, std::uint32_t our_ms) const noexcept {
+        const std::uint32_t mapped = host_born + to_ours;
+        return std::int32_t(mapped - our_ms) > 0 ? our_ms : mapped;
+    }
 };
 
 }  // namespace d2d::rules

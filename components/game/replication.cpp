@@ -439,7 +439,7 @@ bool apply_view(const GameData& game_data, std::span<const std::uint8_t> bytes, 
             for (auto& value : motion.velocity) value = i32();
             const int light = i32();
             if (const auto found = game_data.missiles.find(name); found != game_data.missiles.end())
-                view.missiles.push_back({ &found->second, x, y, dir, born, sound, anim_rate, motion_z, dies, std::nullopt, motion, light });
+                view.missiles.push_back({ &found->second, x, y, dir, born, sound, anim_rate, motion_z, dies, std::nullopt, motion, light, born });
         }
     });
     body([&] {

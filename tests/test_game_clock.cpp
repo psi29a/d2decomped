@@ -59,6 +59,10 @@ int main() try {
     assert(shard_born + host.follow(1080, 5050) == 5000);
     assert(shard_born + host.follow(1120, 5070) == 5000);
     assert(shard_born + host.follow(1160, 6000) == 5880);
+    // A View that comes early: a missile born in its tick maps into our future; it starts now, age 0.
+    d2d::rules::HostClock early;
+    static_cast<void>(early.follow(1040, 5000));
+    assert(early.follow(1080, 5030) == 3960 && early.born(1080, 5030) == 5030 && early.born(1040, 5030) == 5000);
     d2d::rules::HostClock behind;
     assert(behind.follow(0xfffffff0u, 16) == 32);   // the host's clock wrapped: still the same offset
     return 0;
