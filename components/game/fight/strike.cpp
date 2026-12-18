@@ -1952,6 +1952,10 @@ auto Fight::spot(const d2d::rules::Skill& skill, std::uint32_t now_ms, const Cas
         };
         switch (skill.srvdofunc) {
             case ServerDoFunction::kPsychicHammer:
+                // FUN_005d3140 asks FUN_005d30f0 first (0x5d318a): the unit cast at found (FUN_00553540), neither its
+                // room nor the caster's in town (FUN_0061ab00), and a player or monster (type < 2). d2d's caster is
+                // out of town already (the cast's InTown test) and the units it casts at are monsters.
+                // ponytail: d2d also wants the monster alive, which FUN_005d30f0 doesn't ask (a corpse cast at isn't traced).
                 if (caster.target >= 0 && monsters[std::size_t(caster.target)].alive()) {
                     const auto monster_index = std::size_t(caster.target);
                     auto blow = d2d::rules::missile_blow(damage, target_of(monster_index), pierce(), seed);   // FUN_005d3140: the record, then
@@ -2277,7 +2281,10 @@ auto Fight::spot(const d2d::rules::Skill& skill, std::uint32_t now_ms, const Cas
             // (FUN_005d8100), or the monster's treasure again (FUN_005a8000,
             // a tier by Param1..4, which FUN_005a8000 never reads: the monster's
             // own class, bugs.md #44); the potion by the act and difficulty
-            // (rules::find_potion).
+            // (rules::find_potion). The potion's request (FUN_0056dab0, ECX the game, EDX the corpse,
+            // 0x5d8270): its class from the code (FUN_00633680; -1 makes nothing, never so here: the
+            // table always names one), placed from the corpse's spot (FUN_00555da0, none free: nothing),
+            // quality 2 (+0x30), its level the corpse's (FUN_00558200: stat 0xc, at least 1): loot.put's.
             case ServerDoFunction::kFindPotion: case ServerDoFunction::kFindItem: {
                 const int corpse_index = corpse_near(actor->cast_x, actor->cast_y);
                 if (corpse_index < 0) break;
