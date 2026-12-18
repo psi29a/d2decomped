@@ -1,7 +1,7 @@
 # FUN_004cac30 — `step_time_set`
 
 The unit comes in EAX, one stack word follows, and `RET 0x4` pops it. Measured
-2026-12-16 over `0x4cac30..0x4cac60` (51 bytes): a null unit is fatal on message
+2026-12-16 over `0x4cac30..0x4cac62` (51 bytes): a null unit is fatal on message
 id `0xcf2`, otherwise the word lands at unit `+0x84`, the `step_time` word of
 collision.md:2567's sound-timer cluster — structs.tsv has no row for it yet, and
 no getter of it is named either. collision.md:2562 reads the family: the
