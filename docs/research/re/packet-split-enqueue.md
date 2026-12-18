@@ -19,8 +19,8 @@ the 0xAF id split between the two queues.
 Re-check the disassembly with:
 
 ```sh
-cd d2decomped && source ../env.sh
-"$GHIDRA_INSTALL_DIR/support/analyzeHeadless" tools/ghidra/project D2Decomp \
+H=$(command -v ghidra-analyzeHeadless || echo "$(brew --prefix ghidra)/libexec/support/analyzeHeadless")
+$H tools/ghidra/project D2Decomp \
   -process game.exe -noanalysis -readOnly -scriptPath tools/ghidra/scripts \
   -postScript Disasm 0x52aeb0 0x52afd4 /tmp/bk757-d.txt
 ```
