@@ -107,12 +107,14 @@ void flight() {
     info.collide_kill = false;
     Foe passed = make_foe();
     Healed again;
-    assert(strike(info, std::pair{ 10 << 8, 20 << 8 }, passed, again) && again.calls == 1 && passed.blows.empty());
+    const bool flies_on = strike(info, std::pair{ 10 << 8, 20 << 8 }, passed, again);
+    assert(flies_on && again.calls == 1 && passed.blows.empty());
 
     info.collide_kill = false;
     Foe skill_less = make_foe();
     Healed none;
-    assert(!strike(info, std::nullopt, skill_less, none) && none.calls == 0 && skill_less.blows.empty());
+    const bool kept = strike(info, std::nullopt, skill_less, none);
+    assert(!kept && none.calls == 0 && skill_less.blows.empty());
 }
 
 // As the overseer casts it (andariel_missile): the heal range is Healing Vortex's physical at the
