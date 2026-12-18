@@ -24,8 +24,8 @@ stages:
 
 The file drop runs `FUN_00419070` (sfile_handle_teardown, names.tsv) and the
 free only when the +0x144 count reaches 0. The buffer release reads the
-vtable from the buffer, takes slot +8 and calls it thiscall with the buffer
-pushed as the stack word. The unlink is the idiom this cluster shares: the
+vtable from the buffer into ECX, takes slot +8 and calls it with the buffer
+as the stack word. The unlink is the idiom this cluster shares: the
 next `P = [stream]` gates it, the encoded previous `C = [stream+4]` resolves
 to `~C` when it is signed-negative and to `stream + C - [P+4]` otherwise,
 the slot takes `P`, `[P+4]` takes `C` and both stream words clear. The
@@ -476,7 +476,7 @@ class Rig:
         return FREE_ANS
 
     def release_call(self, machine):
-        """Take the buffer through its vtable slot, thiscall with one word."""
+        """Take the buffer through its vtable slot: vtable in ECX, one stack word."""
         self.seen += (("release", machine.mu.reg_read(UC_X86_REG_ECX),
                        machine.mu.reg_read(UC_X86_REG_EDX),
                        (machine.arg(0),), self.fs0(machine)),)
