@@ -46,10 +46,11 @@ cd tools/emu
 This is the archive member lookup storm-file.md routes file searches through:
 given a name it hashes it three ways and uses two of the answers to recognize an
 entry's stored hash pair while the first picks where in the ring to start. The
-search walks slots by index, skipping free (state -1) and reserved (-2) ones;
-within an eligible entry an exact id-and-type match ends the search immediately
-with that slot, while a slot whose zero bytes stand in for either argument is
-kept as the best partial candidate. The answer leaves as the exact slot when one
+search walks slots by index; a free slot (state -1) ends it, while reserved
+slots (state -2) and hash-mismatched entries are skipped; within an eligible
+entry an exact id-and-type match ends the search immediately with that slot,
+while a slot whose zero bytes stand in for either argument is kept as the best
+partial candidate. The answer leaves as the exact slot when one
 was hit, otherwise the last partial candidate, and -1 when nothing matched or the
 start was free.
 
@@ -57,11 +58,11 @@ start was free.
 
 `tools/emu/mpq_hash_lookup.py` replaces the hash helper with scripted answers —
 the first doubles as the start mask — and checks the walk through its answer:
-six fixed cases cover an exact match at the computed start, an empty start that
+fixed cases cover an exact match at the computed start, an empty start that
 short-circuits to -1 despite a live candidate one slot on, a zero-id wildcard,
-a zero-byte wildcard, two state -2 entries both skipped for -1, and a whole-ring
-walk whose answer is the last candidate; random cases re-roll the count, the
-start and the entry fields. Nine planted defects — `start_slot_misread`,
+a zero-byte wildcard, state -2 entries skipped for -1, and a whole-ring walk
+whose answer is the last candidate; random cases re-roll the count, the start
+and the entry fields. Planted defects — `start_slot_misread`,
 `empty_check_wrong`, `pair_check_and_or`, `state_minus2_kept`,
 `exact_records_instead_of_returning`, `id_zero_rejected`, `byte_zero_rejected`,
 `advance_without_start_check` and `answer_is_start` — each diverge on a fixed
