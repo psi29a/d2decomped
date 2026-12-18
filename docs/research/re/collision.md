@@ -5051,7 +5051,7 @@ data block, and the getter's line number) and requires divergence on at least
 one fixed case. The getter itself is traced at necro-pet-id-get.md with
 tools/emu/necro_pet_id_get.py (added 2026-12-17): a null unit asserts line
 `0xa3c`, the diagnostic gets the empty string and its call site, exit(-1);
-otherwise EAX answers with `[unit+0x14]+0x40`.
+otherwise EAX returns the dword at `[[unit+0x14]+0x40]`, not that address.
 
 d2d: a `git grep` for the necro-pet and sparkly names in `components/` and
 `apps/` finds nothing. No disagreement found.
