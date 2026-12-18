@@ -652,7 +652,7 @@ auto Fight::merc_share(const Monster& monster, std::uint32_t now_ms) -> void {
             // and its life (stat 6, 0x5729dc) to the same value, its items' max life left out.
             actor->merc->set_life_fine(actor->merc_st.life * 256);
             d2d::log::info("{}'s mercenary reaches level {}", actor->character.name, actor->merc_st.level);
-            death_level_skills(d2d::rules::kStatSkillOnLevelUp, true, -1, now_ms);
+            death_level_skills(d2d::rules::kStatSkillOnLevelUp, true, -1, now_ms, {});
         }
     }
 
@@ -723,7 +723,7 @@ auto Fight::levelled_up(const d2d::d2s::Stats& before, std::uint32_t now_ms) -> 
         gear_worn(now_ms);
         d2d::rules::relink_hooks(gear_hung_props(*game_data, actor->character.items), actor->hook_filing);
         gear_auras_relinked(now_ms);
-        death_level_skills(d2d::rules::kStatSkillOnLevelUp, false, -1, now_ms);
+        death_level_skills(d2d::rules::kStatSkillOnLevelUp, false, -1, now_ms, {});
     }
 
 auto Fight::merc_strike(std::size_t target, const d2d::rules::Swing& swing, std::uint32_t now_ms) -> void {

@@ -82,8 +82,12 @@ int main() try {
     // the drain the flight took by the frame's running mana; the life lost and the mana left, in 256ths.
     constexpr std::int64_t kLife = std::int64_t{ 2000 } << 8;   // enough that no blow kills
     // Each blow's striker is 500 + its place, with a hit class of 10 + its place and a shot_by entry, as the flight leaves them.
-    struct Frame { std::int64_t lost = 0, mana = 0; std::size_t records = 0; int hits = 0, damage = 0, hit_class = 0, striker = -1; std::size_t shot_by = 0; };
+    struct Frame { std::int64_t lost = 0, mana = 0; std::size_t records = 0; int hits = 0, damage = 0, hit_class = 0, striker = -1; std::size_t shot_by = 0;
+                   std::size_t flames = 0; };
+    GameData::MissileInfo flame_row;
+    flame_row.hit_func = 55;
     auto run = [&](std::int64_t mana, bool shield, std::initializer_list<std::pair<int, int>> blows) {
+        fight.missiles.clear();
         std::array side{ fight.player_foe(kNow), fight.merc_foe(kNow) };
         auto& foe = side[0];
         foe.fighter.dr_pct = 0; foe.fighter.dr_flat = 0; foe.fighter.mdr = 0;
@@ -100,6 +104,9 @@ int main() try {
             foe.shot_by.push_back(500 + place);
             if (pct == 0) continue;
             foe.blows.back().inferno_pct = pct;
+            foe.blows.back().inferno_born = std::uint32_t(1000 + place);
+            auto& flame = fight.missiles.emplace_back();                 // its missile, by owner and birth
+            flame.info = &flame_row; flame.owner = 500 + place; flame.born = std::uint32_t(1000 + place);
             const auto left = rules::inferno_mana(true, running, pct);
             assert(left);
             foe.mana_drop += running - *left;
@@ -115,7 +122,7 @@ int main() try {
         hero.pmode = -1;
         // As Fight::world: the dry Infernos out right after the missiles, before the hooks and hurt_side read the frame.
         fight.drop_dry_infernos(foe, kNow);
-        Frame frame{ 0, 0, foe.blows.size(), foe.hits, foe.damage, foe.hit_class, foe.striker_id, foe.shot_by.size() };
+        Frame frame{ 0, 0, foe.blows.size(), foe.hits, foe.damage, foe.hit_class, foe.striker_id, foe.shot_by.size(), fight.missiles.size() };
         assert(hero.character.stats.values[d2d::d2s::kMana] == mana && !fight.dry_absorb);   // the dry absorb put the mana back
         assert(std::ssize(hero.self_states) == (shield ? 1 : 0));
         fight.hurt_side(side, kNow);
@@ -138,12 +145,13 @@ int main() try {
         assert(frame.lost == 0 && frame.mana == 0);
         assert(frame.records == 1 && frame.hits == 1 && frame.damage == 50);
         assert(frame.hit_class == 10 && frame.striker == 500 && frame.shot_by == 1);
+        assert(frame.flames == 1);                         // the dry one ends there (FUN_005adf10 0x5ae193: returns 2)
     }
     // Two in one frame, the second finding some: 100 -> 50, 30 charged -> 20; 20 -> 10, 10 of its 30 charged, 20 through.
     {
         const auto frame = run(100 << 8, true, { { 30, 50 }, { 30, 50 } });
         assert(frame.lost == 20 << 8 && frame.mana == 0);
-        assert(frame.records == 2 && frame.hits == 2 && frame.hit_class == 11);
+        assert(frame.records == 2 && frame.hits == 2 && frame.hit_class == 11 && frame.flames == 2);
     }
     // No shield: the drains as the flight took them (50, then 25), the blows whole.
     {

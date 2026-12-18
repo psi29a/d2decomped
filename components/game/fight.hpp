@@ -310,9 +310,9 @@ struct Fight {
         // a Paladin's raise or revive (FUN_005c2ff0 -> FUN_0057cee0). Their life is in self_hurt.
         std::vector<int> self_struck;
         // Who last hurt the player (FUN_0057cee0's attacker; kind 1 a monster, id its Monster::id;
-        // 2 an object, id its Objects.txt row; -1 none), and so who killed them (FUN_00580ec0's
-        // killer, the slain message FUN_0054d8a0 names).
-        struct Striker { int kind = -1, id = -1; } struck_by, killer;
+        // 2 an object, id its Objects.txt row, at x / y cells; 0 a player, id its Hero::id; -1 none), and so who
+        // killed them (FUN_00580ec0's killer, the slain message FUN_0054d8a0 names).
+        struct Striker { int kind = -1, id = -1; float x = 0, y = 0; } struck_by, killer;
         int merc_hurt = 0;                     // life the merc lost besides the hits (thorns on its swings, its poison), taken with the monsters' hits
         // An SQ skill's sequence while it plays (sequences.hpp, for the weapon
         // class): its frames, each seq_frame_ms long, and the hits (event 1)
@@ -758,6 +758,7 @@ struct Fight {
     // with what each added: such a hit makes no record at all. Run before anything reads the frame's blows.
     void drop_dry_infernos(Foe& foe, std::uint32_t now_ms);
     bool dry_absorb = false;             // absorb on a copy (drop_dry_infernos): no sound
+    const Crowd* frame_crowd = nullptr;  // the units world() runs with, while it runs: an item cast's spot test
     void buff_events(Foe& foe, std::uint32_t now_ms);
     void frozen_armor_events(const Foe& foe, std::uint32_t now_ms);   // Frozen Armor's freeze, after the absorbs (hurt_side)
     // Chilling Armor's answer, after the frame's missiles have struck.
@@ -1138,7 +1139,10 @@ struct Fight {
     void howl_run(Monster& howled, int frames, std::uint32_t now_ms);
     // An item event's cast (rules::EventCast): `skill` at `level` by the player or its merc, at monster `target`
     // (-1 none: at the caster's own spot), `item_flag` the helpers' last argument (ItemEffect's do in srvdofunc's).
-    struct ItemCast { int skill = 0, level = 0, target = -1; bool merc = false, item_flag = false; };
+    // target: a monster index; target_player: a Hero::id; spot: a unit d2d keeps no index for (an object), its spot.
+    // dying: the merc's skill on death, cast as the killing hit takes its life (its life already 0).
+    struct ItemCast { int skill = 0, level = 0, target = -1; bool merc = false, item_flag = false; int target_player = -1;
+                      std::optional<std::pair<float, float>> spot; bool dying = false; };
     // Whether it went out: no mana, no delay, no animation.
     bool item_cast(const ItemCast& cast, std::uint32_t now_ms);
     // The wearer's (the player's, or the merc's) skills of event stat `stat` (195 on attack, 196 on kill, 198 on
@@ -1155,7 +1159,7 @@ struct Fight {
     void gear_worn(std::uint32_t now_ms);
     // The wearer's skills of stat 197 (on death) or 199 (on level-up), each rolled and cast at monster `other`
     // (-1 none: at the wearer's own spot).
-    void death_level_skills(int stat, bool merc, int other, std::uint32_t now_ms);
+    void death_level_skills(int stat, bool merc, int other, std::uint32_t now_ms, const Hero::Striker& killer);
     // A landed blow's striker's gear events (Blow::striker_events): freeze target and the monster fleeing
     // (Blow::item_freeze / item_howl), its skills on hit.
     void item_hit_events(std::size_t monster_index, const d2d::rules::Blow& blow, int striker, std::uint32_t now_ms);

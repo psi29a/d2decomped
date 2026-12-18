@@ -616,7 +616,10 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
                 const std::size_t records = foe.blows.size();
                 foe.take(taken, missile.owner);
                 // Hit 55's drain goes with its record: Energy Shield charges the frame's records in order (Fight::absorb).
-                if (hit_func == 55 && !foe.monster && !foe.pet && foe.blows.size() > records) foe.blows.back().inferno_pct = missile.info->hit_par1;
+                if (hit_func == 55 && !foe.monster && !foe.pet && foe.blows.size() > records) {
+                    foe.blows.back().inferno_pct = missile.info->hit_par1;
+                    foe.blows.back().inferno_born = missile.born;
+                }
                 if (taken.hit && missile.owner >= 0) foe.shot_by.push_back(missile.owner);
                 if (taken.hit && missile.info) foe.struck_by(missile.info->hit_class);
             }

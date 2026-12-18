@@ -147,8 +147,8 @@ auto Fight::gear_aura_changed(int skill, bool merc, int item, int total, std::ui
     }
 
 // FUN_0055f500 after a level: each contributing item's list taken off (FUN_006277f0) and hung again (FUN_00627910)
-// in the inventory's order, so each aura item's change comes twice, the sum without it, then with it.
-// ponytail: only the player's level; a merc's (FUN_0054d130's relink) isn't run.
+// in the inventory's order, so each aura item's change comes twice, the sum without it, then with it. The player's
+// only: the merc's level-up (FUN_00572840) sets its stats and relinks nothing (game-calls.tsv lists its callees).
 auto Fight::gear_auras_relinked(std::uint32_t now_ms) -> void {
         const auto sources = actor->gear_aura_sources;
         for (const auto& source : sources) {

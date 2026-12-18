@@ -1956,13 +1956,14 @@ auto Fight::spot(const d2d::rules::Skill& skill, std::uint32_t now_ms, const Cas
             case ServerDoFunction::kPsychicHammer:
                 // FUN_005d3140 asks FUN_005d30f0 first (0x5d318a): the unit cast at found (FUN_00553540), neither its
                 // room nor the caster's in town (FUN_0061ab00), and a player or monster (type < 2). d2d's caster is
-                // out of town already (the cast's InTown test) and the units it casts at are monsters.
-                // ponytail: d2d also wants the monster alive, which FUN_005d30f0 doesn't ask (a corpse cast at isn't traced).
-                if (caster.target >= 0 && monsters[std::size_t(caster.target)].alive()) {
+                // out of town already (the cast's InTown test) and the units it casts at are monsters. A corpse cast at
+                // (dead as the action frame comes) still takes both rolls on the caster's seed; the damage
+                // (FUN_0057c6c0) then stops at its dead test (FUN_005541b0) before any effect.
+                if (caster.target >= 0) {
                     const auto monster_index = std::size_t(caster.target);
                     auto blow = d2d::rules::missile_blow(damage, target_of(monster_index), pierce(), seed);   // FUN_005d3140: the record, then
                     blow.knockback = knockback_on(skill, lvl, monster_index, false, seed);                       // the knockback (0x5d327d)
-                    land(monster_index, blow, true, now_ms, striker_of(caster));
+                    if (monsters[monster_index].alive()) land(monster_index, blow, true, now_ms, striker_of(caster));
                 }
                 break;
             case ServerDoFunction::kMindBlast: {

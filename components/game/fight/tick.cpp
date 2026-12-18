@@ -547,6 +547,8 @@ auto Fight::restamp() -> void {
 
 auto Fight::world(bool in_moor, std::uint32_t now_ms, float elapsed, const Crowd& crowd) -> void {
         Hero& acting = *actor;
+        frame_crowd = &crowd;
+        struct Release { const Crowd*& held; ~Release() { held = nullptr; } } release{ frame_crowd };
         // The rooms' dying rings (ring_deaths, dying_near): every unit that can start dying, where it stands:
         // the other levels' kept monsters too (one can die as its level's turn ends, before its ring is put).
         spawning.each_unit = [this](const std::function<void(const Level&, const Monster&)>& visit) {
@@ -765,21 +767,19 @@ auto Fight::world(bool in_moor, std::uint32_t now_ms, float elapsed, const Crowd
             std::vector<Flying> flying;
             for (auto& missile : missiles) {
                 if (!missile.info) continue;
-                const int phase = int((std::uint64_t(now_ms - missile.born) * std::uint32_t(missile.info->anim_speed)) / (40u * 16u));
-                const int length = std::max(missile.info->anim_len, 1);
-                // Client do 9 (FUN_004d39c0, Meteor's centre with its skill) plays its ProgSound once, at age CltParam1 - 2;
-                // FUN_004ba790 first stops one playing on it, and no do-9 row has a TravelSound.
-                // ponytail: the phase rule below for the other ProgSound rows (andycolumnfirebase's do 5, moltenboulder's
-                // do 47) is not traced; FUN_004d5950 plays moltenboulder's as its motion target moves.
+                // A row's ProgSound (+0x34) plays only where a client function plays it, never on a loop of its
+                // animation: do 9 (FUN_004d39c0, Meteor's centre with its skill) once at age CltParam1 - 2, FUN_004ba790
+                // first stopping one playing on it (no do-9 row has a TravelSound); do 51's recycler blast at its birth
+                // (missiles_update); the Andariel control's columns (FUN_004d5310 -> FUN_004ce850 at age 0x13b), which
+                // d2d doesn't make.
+                // ponytail: moltenboulder's (do 47, FUN_004d5950) on each bounce, as its motion target (FUN_004da2f0's
+                // count from hit 53, FUN_004d0eb0) falls a ground hit: the motion record's throw and bounce aren't ported.
                 if (missile.info->clt_do == 9) {
                     const int age = int(now_ms - missile.born) / 40;
                     if (missile.info->prog_sound > 0 && missile.clt_light_to > 0 && age == std::max(missile.info->clt_params[0], 1) - 2 && age != missile.prog_sound_phase) {
                         cues.cue_on(missile.sound ? unit_key(kSoundOnMissile, missile.sound) : 0, missile.info->prog_sound, now_ms, missile.x, missile.y);
                         missile.prog_sound_phase = age;
                     }
-                } else if (missile.info->prog_sound > 0 && phase % length == length - 2 && phase != missile.prog_sound_phase) {
-                    cues.cue_on(missile.sound ? unit_key(kSoundOnMissile, missile.sound) : 0, missile.info->prog_sound, now_ms, missile.x, missile.y);
-                    missile.prog_sound_phase = phase;
                 }
                 if (missile.sound == 0) {
                     missile.sound = ++missile_sounds;
@@ -1333,6 +1333,10 @@ auto Fight::hurt_side(std::span<Foe> side, std::uint32_t now_ms) -> void {
                             : actor->merc->mode != "KB" && d2d::rules::struck_big(side[1].blows, std::int64_t(merc_max_life()) << 8, actor->merc->seed) ? std::string_view("GH")
                                                                                                    : actor->merc->mode;
             if (mode != actor->merc->mode) {
+                // Its killed event (10) as the hit takes the life (FUN_0057c6c0 0x57c95e), the last striker the other:
+                // its gear's skills on death (stat 197, FUN_005c0670), before DT.
+                if (mode == "DT")
+                    death_level_skills(d2d::rules::kStatSkillOnDeath, true, side[1].striker_id >= 0 ? monster_index(side[1].striker_id) : -1, now_ms, {});
                 if (mode == "DT") start_dying(*actor->merc);                // DT's start (FUN_005a6ff0): its room's ring
                 actor->merc->mode = mode; unit.mode_ms = now_ms; unit.walking = false; unit.path.clear();
                 actor->merc->mode_until = now_ms + (mode == "GH" ? d2d::game::get_hit_ms(game_data->npc_timing(actor->merc->npc, mode), merc_fighter().fhr) : game_data->npc_timing(actor->merc->npc, mode).length_ms());

@@ -164,6 +164,10 @@ struct GameData {
     // state gives it a monster's look (the wolf, the bear); nullopt when none does.
     struct Disguise { std::size_t row = 0; std::string_view mode; };
     [[nodiscard]] std::optional<Disguise> disguise_of(std::span<const std::string_view> held, int mode) const;
+    // A player's walk / run animation base (FUN_006213d0) and walk velocity (FUN_00621360): its class's,
+    // or under a look its MonStats row's.
+    [[nodiscard]] int move_anim_base(const std::optional<Disguise>& look, bool run) const;
+    [[nodiscard]] int move_velocity(const std::optional<Disguise>& look, int save_class) const;
     std::vector<std::uint8_t> colour_shifts;           // ACT1 PL2 +0x53500: 111 x 256
     // Items\Palette\<transform>.dat by Transform 1..8: 21 colours x 256.
     std::array<std::vector<std::uint8_t>, 9> colormaps;   // item code -> its layer, graphic, armour tiers
