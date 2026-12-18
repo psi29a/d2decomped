@@ -15,8 +15,9 @@ label offsets of the built control. The names.tsv row of `control6_set_5c`
 Re-check the disassembly with:
 
 ```sh
-H=$(command -v ghidra-analyzeHeadless || echo "$(brew --prefix ghidra)/libexec/support/analyzeHeadless")
-$H tools/ghidra/project D2Decomp \
+H="${GHIDRA_INSTALL_DIR:+$GHIDRA_INSTALL_DIR/support/analyzeHeadless}"
+if [ ! -x "$H" ]; then H=$(command -v ghidra-analyzeHeadless || command -v analyzeHeadless || echo "$(brew --prefix ghidra)/libexec/support/analyzeHeadless"); fi
+"$H" tools/ghidra/project D2Decomp \
   -process game.exe -noanalysis -readOnly -scriptPath tools/ghidra/scripts \
   -postScript Disasm 0x501290 0x5013a0 /tmp/bk755-d.txt
 ```
