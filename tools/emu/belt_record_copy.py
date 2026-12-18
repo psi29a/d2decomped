@@ -79,6 +79,9 @@ class Rig:
         machine.hook(REPORT, self.on_report, 0)
         machine.hook(EXIT, self.on_exit, 0)
 
+    def reset(self):
+        self.line = self.site = self.text = self.reported_site = self.code = None
+
     def on_line(self, e):
         self.line = e.arg(0)
         self.site = 0x5AA50000 + (e.arg(0) & 0xFFFF)
@@ -238,6 +241,7 @@ def outcome_diff(want, out_got, guard_got):
 
 
 def check_case(machine, case, rig):
+    rig.reset()
     scenario(machine, case)
     want = predict(case)
     try:
@@ -287,6 +291,7 @@ def check_case(machine, case, rig):
 
 def mutated_check(machine, name, case, rig):
     """One bent-expectation run against the real function; None when it matches."""
+    rig.reset()
     scenario(machine, case)
     bent = mutated_predict(name, case)
     try:
@@ -328,9 +333,10 @@ def main():
     while len(cases) < args.count:
         cases.append(make_case(rng))
 
+    rig = Rig(machine)
     for index, case in enumerate(cases):
         try:
-            check_case(machine, case, Rig(machine))
+            check_case(machine, case, rig)
         except SystemExit as stop:
             raise SystemExit(f"case {index}: {stop}") from None
     print(f"ok: {len(cases)} cases for FUN_{FUNC:08x} belt_record_copy")
@@ -342,7 +348,6 @@ def main():
     for name, reason in MUTATIONS.items():
         caught_at = None
         for index, case in enumerate(FIXED_CASES):
-            rig = Rig(machine)
             problem = mutated_check(machine, name, case, rig)
             if problem is not None:
                 caught_at = f"fixed case {index} ({reason}): {problem}"
