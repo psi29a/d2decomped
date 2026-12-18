@@ -106,6 +106,13 @@ weapon or shield as "its graphic's index in this table". The table is at
   `cap ` 0x25, `skp ` 0x25, ...) doesn't share 0x2d or 0x32 with the
   item's. Past entry 0xfe it starts over at the next unused one.
 
+It is D2Comp's table (`FUN_00506000`, `0x87d838`) built again: the 255
+types at `0x744ca8` (+4 of each 8-byte entry) are the first dwords of the
+first 255 12-byte records at `0x72e1e8`, which d2d's `compcode::build`
+reads as `kReservedType`. `tests/look_table.inc`
+(`tools/emu/inventory_look.py --dump-table`) is the table game.exe builds;
+`test_compcode` checks `compcode::build` against it entry for entry.
+
 `FUN_0063d900` (ESI alternategfx, EDI code) returns the first entry from 1
 to 0xfe whose code equals ESI, or else EDI, and 0 when none does. Its two
 callers pass an item record's alternategfx (`+0x90`) and code (`+0x80`), and

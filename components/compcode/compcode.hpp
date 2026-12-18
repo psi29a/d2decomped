@@ -16,6 +16,10 @@
 // lands on it; a code already present below the cursor is skipped. That
 // quirk is why claws sit at 43 ahead of the battle bows at 47.
 // Verified 29/29 against equipped items in real 1.14d saves (test_compcode).
+// The server builds the same table again for the looks it writes
+// (Inventory.cpp FUN_0063d710, 0x96cc68: the same rows and tests, and
+// 0x744ca8's reserved types are 0x72e1e8's); test_compcode checks every
+// entry against game.exe's (tools/emu/inventory_look.py --dump-table).
 // See docs/research/re/compcode.md.
 #pragma once
 

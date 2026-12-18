@@ -67,6 +67,20 @@ int main() try {
         }
     }
     assert(bad == 0);
+    // The server's own copy (Inventory.cpp FUN_0063d710, 0x96cc68), as game.exe
+    // builds it: every filled entry the same, and nothing else filled.
+    struct GameEntry { int idx; const char* code; };
+    static constexpr GameEntry kGameTable[] = {
+#include "look_table.inc"
+    };
+    std::size_t filled = 0;
+    for (const auto& entry : kGameTable) {
+        if (table[std::size_t(entry.idx)].code != entry.code)
+            std::printf("FUN_0063d710 entry %d: got '%s' want '%s'\n", entry.idx, table[std::size_t(entry.idx)].code.c_str(), entry.code);
+        assert(table[std::size_t(entry.idx)].code == entry.code);
+    }
+    for (std::size_t index = 1; index < 0xff; ++index) filled += !table[index].code.empty();
+    assert(filled == std::size(kGameTable));
     assert(d2d::compcode::kWClass[std::size_t(table[4].wclass)] == "1hs");  // hand axe
     assert(table[0].code.empty());             // 0 = no component
     assert(table[79].armor && !table[4].armor);
