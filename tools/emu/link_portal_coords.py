@@ -103,7 +103,8 @@ def unit_image(case, which, base):
 def parse(case, mutation, base):
     """The model: the log, the four data dwords per unit, EAX and the result."""
     (type1, type2, p1null, p2null, sx1, sy1, sx2, sy2, px, py,
-     r1null, r2null, rect10, rect14, unull, u2null) = case
+     r1null, r2null, rect10, rect14, unull, u2null,
+     px2, py2, rect10b, rect14b) = case
     log = []
     d1 = [SENTINEL] * 4                      # +0x18, +0x1c, +0x20, +0x24
     d2 = [SENTINEL] * 4
@@ -131,8 +132,21 @@ def parse(case, mutation, base):
             return 0, 0
         log.append(("path_x", 0 if path_null else path))
         log.append(("path_y", 0 if path_null else path))
-        vx = path if (path_null or mutation == "path_x_answer_ignored") else px
-        return vx, py
+        if mutation == "path_x_answer_ignored":
+            vx = 0 if path_null else path
+        elif path_null:
+            vx = 0
+        elif path == base + P1:
+            vx = px
+        else:
+            vx = px2
+        if path_null:
+            vy = py
+        elif path == base + P1:
+            vy = py
+        else:
+            vy = py2
+        return vx & M32, vy & M32
 
     # Blocks A/B: unit2's x and y into the unit's data at +0x20/+0x24.
     gate_type = type1 if mutation == "gate_on_wrong_unit" else type2
@@ -157,9 +171,10 @@ def parse(case, mutation, base):
     went_e = e_room != 0
     if went_e and mutation != "rect_write_dropped":
         log.append(("rect", e_room))
-        d1[0] = rect10 & M32
-        d1[1] = (rect10 if mutation == "rect_second_dword_wrong"
-                 else rect14) & M32
+        e10, e14 = ((rect10, rect14) if e_room == base + R1
+                    else (rect10b, rect14b))
+        d1[0] = e10 & M32
+        d1[1] = (e10 if mutation == "rect_second_dword_wrong" else e14) & M32
 
     # Block F: the unit's room rect into unit2's data at +0x18/+0x1c.
     went_f = False
@@ -202,12 +217,14 @@ class Rig:
         raise Halt(machine.arg(2))
 
     def on_path_x(self, machine):
-        self.events.append(("path_x", machine.arg(0)))
-        return self.answers["px"]
+        path = machine.arg(0)
+        self.events.append(("path_x", path))
+        return self.answers["px"].get(path, self.answers["px_fallback"])
 
     def on_path_y(self, machine):
-        self.events.append(("path_y", machine.arg(0)))
-        return self.answers["py"]
+        path = machine.arg(0)
+        self.events.append(("path_y", path))
+        return self.answers["py"].get(path, self.answers["py_fallback"])
 
     def on_unit_room(self, machine):
         unit = machine.arg(0)
@@ -218,20 +235,28 @@ class Rig:
         room = machine.arg(0)
         buf = machine.arg(1)
         self.events.append(("rect", room))
-        machine.w32(buf + 0x10, self.answers["rect10"])
-        machine.w32(buf + 0x14, self.answers["rect14"])
+        r10, r14 = self.answers["rect"].get(room, self.answers["rect_fallback"])
+        machine.w32(buf + 0x10, r10)
+        machine.w32(buf + 0x14, r14)
         return 0
 
     def run(self, case):
         (type1, type2, p1null, p2null, sx1, sy1, sx2, sy2, px, py,
-         r1null, r2null, rect10, rect14, unull, u2null) = case
+         r1null, r2null, rect10, rect14, unull, u2null,
+         px2, py2, rect10b, rect14b) = case
         machine = self.machine
         mu = machine.mu
         self.events = []
-        self.answers = {"px": px & M32, "py": py & M32,
-                        "room": {self.blocks["u1"]: 0 if r1null else self.blocks["r1"],
-                                 self.blocks["u2"]: 0 if r2null else self.blocks["r2"]},
-                        "rect10": rect10 & M32, "rect14": rect14 & M32}
+        p1, p2 = self.blocks["p1"], self.blocks["p2"]
+        r1, r2 = self.blocks["r1"], self.blocks["r2"]
+        self.answers = {
+            "px": {p1: px & M32, p2: px2 & M32}, "px_fallback": px & M32,
+            "py": {p1: py & M32, p2: py2 & M32}, "py_fallback": py & M32,
+            "room": {self.blocks["u1"]: 0 if r1null else r1,
+                     self.blocks["u2"]: 0 if r2null else r2},
+            "rect": {r1: (rect10 & M32, rect14 & M32),
+                     r2: (rect10b & M32, rect14b & M32)},
+            "rect_fallback": (rect10 & M32, rect14 & M32)}
         for name, size in (("u1", UNIT_SIZE), ("u2", UNIT_SIZE), ("d1", 0x80),
                            ("d2", 0x80), ("p1", 0x40), ("p2", 0x40),
                            ("r1", 0x80), ("r2", 0x80)):
@@ -265,13 +290,15 @@ class Rig:
 def case(type1=0, type2=0, p1null=False, p2null=False, sx1=0x2468, sy1=0x1357,
          sx2=0x5FFE, sy2=0x7E12, px=0x0000ABCD, py=0x0000EF01, r1null=False,
          r2null=False, rect10=0x0A0B0C0D, rect14=0x70717273, unull=False,
-         u2null=False):
+         u2null=False, px2=0x11112222, py2=0x33334444,
+         rect10b=0x1A1B1C1D, rect14b=0x60616263):
     if type1 in STATIC_TYPES:
         p1null = False
     if type2 in STATIC_TYPES:
         p2null = False
     return (type1, type2, p1null, p2null, sx1, sy1, sx2, sy2, px, py,
-            r1null, r2null, rect10, rect14, unull, u2null)
+            r1null, r2null, rect10, rect14, unull, u2null,
+            px2, py2, rect10b, rect14b)
 
 
 def fixed_cases():
@@ -295,6 +322,9 @@ def fixed_cases():
         case(type1=5, type2=5, r1null=True, r2null=True),   # static pair, no rooms
         case(rect10=0x1234, rect14=0x1234),       # both rect dwords equal
         case(type1=2, type2=6, r2null=True),      # static unit with the unit's room null
+        case(px=0x11223344, py=0x55667788, px2=0x99AABBCC, py2=0xDDEEFF00,
+             rect10=0x01020304, rect14=0x05060708,
+             rect10b=0x11121314, rect14b=0x15161718),  # distinct answers per path and room
     ]
 
 
@@ -321,11 +351,14 @@ def random_case(rng):
     sy2 = rng.getrandbits(32)
     rect10 = rng.getrandbits(32) or 1
     rect14 = rng.getrandbits(32) or 1
+    rect10b = rng.getrandbits(32) or 1
+    rect14b = rng.getrandbits(32) or 1
     return case(type1=type1, type2=type2, p1null=p1null, p2null=p2null,
                 sx1=sx1, sy1=sy1, sx2=sx2, sy2=sy2,
                 px=rng.getrandbits(32), py=rng.getrandbits(32),
+                px2=rng.getrandbits(32), py2=rng.getrandbits(32),
                 r1null=rng.randrange(2) == 0, r2null=rng.randrange(2) == 0,
-                rect10=rect10, rect14=rect14,
+                rect10=rect10, rect14=rect14, rect10b=rect10b, rect14b=rect14b,
                 unull=rng.randrange(24) == 0, u2null=rng.randrange(24) == 0)
 
 
