@@ -72,14 +72,17 @@ class Rig:
     """Hooks the reporter so a halt is observed as an event with its arguments."""
 
     def __init__(self, machine):
+        self.reset()
+        machine.hook(LINE_SITE, self.on_line, 0)
+        machine.hook(REPORT, self.on_report, 0)
+        machine.hook(EXIT, self.on_exit, 0)
+
+    def reset(self):
         self.line = None
         self.site = None
         self.text = None
         self.reported_site = None
         self.code = None
-        machine.hook(LINE_SITE, self.on_line, 0)
-        machine.hook(REPORT, self.on_report, 0)
-        machine.hook(EXIT, self.on_exit, 0)
 
     def on_line(self, e):
         self.line = e.arg(0)
@@ -258,6 +261,7 @@ def run(machine, case):
 
 
 def check_case(machine, case, rig):
+    rig.reset()
     scenario(machine, case)
     want = predict(case)
     try:
@@ -305,6 +309,7 @@ def check_case(machine, case, rig):
 
 def mutated_check(machine, name, case, rig):
     """One bent-expectation run against the real function; None when it matches."""
+    rig.reset()
     scenario(machine, case)
     bent = mutated_predict(name, case)
     try:
@@ -339,9 +344,10 @@ def main():
     while len(cases) < args.count:
         cases.append(make_case(rng))
 
+    rig = Rig(machine)
     for index, case in enumerate(cases):
         try:
-            check_case(machine, case, Rig(machine))
+            check_case(machine, case, rig)
         except SystemExit as stop:
             raise SystemExit(f"case {index}: {stop}") from None
     print(f"ok: {len(cases)} cases for FUN_{FUNC:08x} count_party_control_sub_size")
@@ -353,7 +359,6 @@ def main():
     for name, reason in MUTATIONS.items():
         caught_at = None
         for index, case in enumerate(FIXED_CASES):
-            rig = Rig(machine)
             problem = mutated_check(machine, name, case, rig)
             if problem is not None:
                 caught_at = f"fixed case {index} ({reason}): {problem}"
