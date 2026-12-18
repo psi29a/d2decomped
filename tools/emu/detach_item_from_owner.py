@@ -16,7 +16,7 @@ answer dropped; `FUN_006277f0(owner, item)` takes the item's stats off the owner
 tail is the fastcall `FUN_0046f280` (gfx_layer_flags_clear, names.tsv) with the owner and
 the stack byte, whose answer becomes the function's answer. Re-check with
 
-    tools/ghidra/project D2Decomp -process game.exe -noanalysis -readOnly \
+    "$GHIDRA_INSTALL_DIR/support/analyzeHeadless" tools/ghidra/project D2Decomp -process game.exe -noanalysis -readOnly \
         -scriptPath tools/ghidra/scripts -postScript Disasm 0x4c1290 0x4c12e5 /tmp/d.txt
 
 # gaps-runs: 004c1290
