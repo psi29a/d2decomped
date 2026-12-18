@@ -39,7 +39,8 @@ for arg in "$@"; do
         *) echo "validate-linux.sh: unknown option $arg (--asan, --all)" >&2; exit 2 ;;
     esac
 done
-cache=(-v d2d-ccache:/ccache -e CCACHE_DIR=/ccache)
+# 15 GB: the Release, ASan and worktree builds share it; at ccache's 5 GB default they evicted each other.
+cache=(-v d2d-ccache:/ccache -e CCACHE_DIR=/ccache -e CCACHE_MAXSIZE=15G)
 if [[ "$asan" == 1 ]]; then
     mounts=() envs=()
     for var in D2_MPQ_DIR D2_PATCH_INSTALLER D2_SAVES_DIR D2_GAME_EXE; do
