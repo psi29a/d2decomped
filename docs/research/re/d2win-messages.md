@@ -277,7 +277,13 @@ row 0 and cleared by rows 1 and 2):
 - it zeroes a 0x48-byte draw record with +0 = `DAT_007d55a0` (only
   `FUN_004f8f10` writes it, with 0) and +0x34 = the cel;
 - it calls `FUN_004f6480(record, x, y − 1, 0xffffffff, 5, 0)`, with a
-  negative x or y taken as 0 first.
+  negative x or y taken as 0 first, so a y of 0 or below reaches the slot
+  as −1.
+
+Traced from the disassembly (138 bytes) and checked against game.exe with
+`tools/emu/d2win_cursor_draw.py` (29 planted defects caught at the default
+count and at `--count 1`, 2026-12-17); d2win-cursor-draw.md records the
+reading.
 
 ## A getter (`FUN_004fa490`)
 

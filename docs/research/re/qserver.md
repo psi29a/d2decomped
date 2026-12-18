@@ -90,6 +90,7 @@ length, `+0x5b8` tick, `+0x5bc` next.
 | `FUN_006bfcd0` | sRemoveClient: out of both hashes, per-IP -1 |
 | `FUN_006c0170` | Shutdown: optional broadcast, stop the threads, free everything, `WSACleanup` |
 | `FUN_006c0360` | Drops a reference; at 0 the disconnect callback, remove, free |
+| `FUN_006c03a0` | Send (server, client, buf, len): a null server gives 0; modes 1/2 hand the buffer to the local callback (`+0xbcc`, server, buf, len); otherwise `FUN_006be540` looks the client up (a miss or a closing client gives 0) and the NT or 98 send takes (server, client, buf, len). Verified qs_send.py |
 | `FUN_006c0420` | QSrvCloseRemoteConnection: marks closing, `closesocket`, drops the reference |
 | `FUN_006c06b0` | Disconnect by client id |
 | `FUN_006c06d0` | QSDisconnectIP: closes that IP's client, logs |

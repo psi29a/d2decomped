@@ -15,7 +15,8 @@ of the room (`FUN_00619660/6a0/6e0`), `FUN_0064c790`:
 - adds bits from the tile entry's own flags (+0x14 of a 0x30 record):
   0x02 → 0x10, 0x40 → 0x01, 0x80 → 0x04, over the whole tile
   (`FUN_0064c700`): FUN_0066db20's tile flags, each word sharing the
-  tile ORs its own in.
+  tile ORs its own in. The OR over the tile's 5x5 subtiles is verified by
+  `tools/emu/room_tile_entry_flags_or.py` (room-tile-entry-flags-or.md).
 
 The grid lives at room1 +0x20 (`{x, y, w, h}` in subtiles, then the room's
 tile rect; u16 cells from +0x24, row-major). It's made with the room1
@@ -1346,6 +1347,7 @@ Cited from the decompile and `tools/emu/disasm.py` (no oracle run); re-check wit
 
   The modes are set by `FUN_00480e70(unit, mode)` (command 0x13's through `FUN_00480d20`). A command 0, 1, 0x15..0x18 whose walk or
   ask fails ends at `FUN_00460830(unit, neutral mode, 1)` and returns 0; the rest return 1.
+  `tools/emu/client_walk_fail_neutral.py` now runs that ending call (client-walk-fail-neutral.md, 2026-12-17).
   Commands 0x17 / 0x18 are the same two walks as 1 / 0 but set mode 3 (RN). d2d: agrees with what collision.md:242-304,
   `strike.cpp:317` and `world/tick.cpp:441` already read (commands 0, 1, 2, 8, 0x15, 0x16, the
   neutral at a failed walk); d2d has no single command switch (not ported as a function).
@@ -4517,7 +4519,9 @@ Re-check: disassemble `005773d0`..`00577462`.
 `00625820(item, &out)` (Ghidra: owner lookup) and, when that returns nonzero,
 `006277f0(unit, item)` followed by `00627910(unit, item, out)`. So it
 re-applies each item's stat list to the unit. "ProcessGambleResult" is a
-guess with no support in the body.
+guess with no support in the body. Verified by
+`tools/emu/unit_reapply_item_stat_lists.py`, which pins the walk order, the
+type gate, the layer word and the detach/reattach pairs.
 
 d2d: no function carries this address (`npc-menu.md` notes it as not ported).
 Not traced: the stat-list semantics of the three callees.

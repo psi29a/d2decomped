@@ -289,7 +289,10 @@ and log (`FUN_005bd850`: no done case) by the parts carried.
   the stairs' own operate event `FrameCnt[1] >> 8` frames out. Pairs
   with `Objects_InitFn42_SewerLever` (`FUN_005b86b0`): while the quest
   is still pre-intro, forces the lever object's update flag to 2
-  (hidden). Neither touches a `QuestRecord` bit.
+  (hidden). Neither touches a `QuestRecord` bit. Verified by
+  `tools/emu/q19_update_sewer_stairs_object.py`: the gate byte sits at
+  record+0, the flag at record+8, and each callee (lookup, SetMode, the row
+  fetch, the queue event) is hooked and compared against the model.
 
 ## The Blackened Temple (a3q5.cpp)
 

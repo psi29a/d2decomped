@@ -41,8 +41,9 @@ SRP session compatibility or network-interaction parity.
 
 ## The rest of SRP.cpp and SHA.cpp
 
-Read from the disassembly (capstone over game.exe); no oracle was run for
-this section. Big numbers are Storm SBig handles (source-module.md,
+Read from the disassembly (capstone over game.exe); the client entry
+`FUN_005286d0` carries an oracle of its own (srp-client-start.md), the rest
+was not run. Big numbers are Storm SBig handles (source-module.md,
 source-sbig-api.md); bytes go in and out little-endian, 32 at a time.
 This is the NLS exchange battlenet.md describes (0x52..0x58), with no
 multiplier on the verifier: B = v + g^b.
@@ -120,9 +121,11 @@ out): exports both, 32 bytes each, 0 when not set; no caller.
 - `FUN_00528660` (user, password, salt out, verifier out; `ret 0x10`):
   32 random bytes of salt, v = g^x mod N exported. Called by the account create,
   change and upgrade (`0x5221a6`, `0x52229d`, `0x5223d2`).
-- `FUN_005286d0` (record, user, password): both copied in, 32 random
-  bytes of a, A = g^a mod N. Called at `0x521ff6` (0x53 logon) and
-  `0x5222ba`.
+- `FUN_005286d0` (`srp_client_start`; ECX the context at `0x88273c`, then
+  record, user, password; `ret 0xc`): both copied in with the uncapped
+  `FUN_004135d0`, 32 random bytes of a, A = g^a mod N exported to `+0x60`.
+  Called at `0x521ff6` (0x53 logon) and `0x5222ba`. Run:
+  `tools/emu/srp_client_start.py` (srp-client-start.md).
 - `FUN_00528760` (record, salt, B): 0 for B = 0; else x, S, K and M1
   into the record (cited above).
 - `FUN_00528890` (record, M2 from the server): 1 when it equals
