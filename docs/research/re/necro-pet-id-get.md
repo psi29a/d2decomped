@@ -37,8 +37,8 @@ tools/emu/necro_pet_id_set.py); the only caller is `FUN_0056d840`
 The oracle builds a fake unit whose +0x14 names one data block and whose +0x18
 names a second carrying a different word, so a wrong pointer shows; hooks
 record the diagnostic's text, site and line and stop at the exit. The getter
-path checks EAX, both blocks left as they were, incoming ESI surviving and ESP
-back where the call began. Five mutants — the setter's line 0xa32 on the fatal
+path checks EAX, the observed words at data+0x40, data+0x44 and alt+0x40 left
+as they were, incoming ESI surviving and ESP back where the call began. Five mutants — the setter's line 0xa32 on the fatal
 path, +0x44 read instead of +0x40, the block returned instead of its word, the
 pointer from +0x18, and exit code 0 — each caught at the default count and at
 --count 1 (run 2026-12-17, logs /tmp/t494_mc_default.txt and /tmp/t494_mc1.txt).
