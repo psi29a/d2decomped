@@ -2,7 +2,7 @@
 
 The type-0 branch of the server's pending-interact frame code, which collision.md:575-632 already describes from the decompile as "player target, type 0". Its single call site (XrefsTo, run 2026-12-18) is FUN_00481600 at 0x4816f5 — the per-frame runner collision.md:430-437 documents as clearing the queue and dispatching on the queued target type, reached from FUN_0044efa0 while a packet set flag lives. The stack carries (action, type word, id); the resolved target arrives in EAX and stays there for the whole function; the acting player remains in ESI from the caller. UnitMode.cpp:161 is the port-side citation this trace pins down.
 
-## Disassembly (`0x481400..0x48149b`, from /tmp/t545_main.txt)
+## Disassembly (`0x481400..0x48149e`, from /tmp/t545_main.txt)
 
 | Address | Instruction | Meaning |
 | --- | --- | --- |
