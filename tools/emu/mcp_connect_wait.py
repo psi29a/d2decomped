@@ -322,6 +322,9 @@ SHAPES = (
     # 16: the large values on both sides of the 0x80 byte boundary
     (0x7F7F7F7F, CONN, 0x7F7F7F7F, 0x7F7F7F7F, [1, 1], 0,
      [0x7F7F7F00, 0x7F7F7F01, 0x7F7F7F02], [WAIT_TIMEOUT, 0], 0x7F7F7F7F),
+    # 17: the deadline wraps at 32 bits; the second tick exits with status 2
+    (0x00C0FE77, CONN, 0x0A1B0C11, 0, [1], 0,
+     [0xFFFFFFF0, 0xFFFFFFF0], [], 0x00C0FE11),
 )
 
 
@@ -459,7 +462,7 @@ def model(case, mutation=None):
     if mutation != "tick1_skipped":
         steps.append(("tick", t0))
     fw(-0x20, TICK1_RET)
-    deadline = t0 + (0x1000 if mutation == "deadline_add_is_0x1000" else DEADLINE_MS)
+    deadline = (t0 + (0x1000 if mutation == "deadline_add_is_0x1000" else DEADLINE_MS)) & MASK
     conn = mem.r32(CONN_G)
     field = 0
     ecx = arg            # the copy CALL's ECX; the loop refines it per path
@@ -532,7 +535,8 @@ def model(case, mutation=None):
                 mem.w32(STATUS_G, 0x2)
             edx = field if mutation == "edx_residual_is_field" else handle
             return finish(0, field, edx)
-        if wans == WAIT_TIMEOUT or mutation == "wait_other_loops":
+        if wans == WAIT_TIMEOUT or mutation == "wait_other_loops" or (
+                wans == 0 and mutation == "wait_zero_still_sleeps"):
             # WAIT_TIMEOUT: Sleep(10) and loop
             if mutation != "sleep_call_skipped":
                 steps.append(("sleep", 0x11 if mutation == "sleep_arg_wrong" else 0xA))
