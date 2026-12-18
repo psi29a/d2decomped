@@ -34,7 +34,7 @@ ExpPerLvl at +0x20 and `FUN_00663790`'s (L + 1) x L x L x per; drops.md:1015
 
 ## `FUN_0057eb10` (`exp_to_level_target`)
 
-244 bytes per the gaps row, `0x57eb10..0x57ec01`. Head bytes
+244 bytes per the gaps row, `0x57eb10..0x57ec03`. Head bytes
 `55 8b ec 83 ec 0c 56 8b f2 85 f6 89 4d fc 0f 84 d9 00 00 00 8b 06 85 c0
 74 09 83 f8 01 0f 85 ca` (read from the PE image at the file offset of
 `0x57eb10`, 2026-12-18):
