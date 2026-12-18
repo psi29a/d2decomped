@@ -310,19 +310,20 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
         // grows to, a lit centre's radius up one (FUN_004742d0, at most 18) on an age + 1 that 60 / n divides while
         // under n. At age 0 its CltSubMissile1 and CltSubMissile2 (meteor, meteortail; FUN_004cd540 flags 1) where it
         // stands, each launched CltParam3 x CltParam1 back across and CltParam2 x CltParam1 up at CltParam3 / -CltParam2
-        // a frame (FUN_004da1d0 / FUN_004da200): down on it as the centre's CltParam1 frames run out.
-        if (missile.info && missile.info->clt_do == 9 && missile.clt_light_to > 0 && missile.frame != frame) {
-            missile.frame = frame;
+        // a frame (FUN_004da1d0 / FUN_004da200): down on it as the centre's CltParam1 frames run out. A player's
+        // centre first comes here a frame after its age 0 (Fight::launch's `pending`): its pieces born with it.
+        if (missile.info && missile.info->clt_do == 9 && missile.clt_light_to > 0 && missile.clt_frame != frame) {
+            missile.clt_frame = frame;
             const int age = int(now_ms - missile.born) / 40;
             const int light_now = missile.light >= 0 ? missile.light : missile.info->light;
             if (missile.info->light > 0 && (age + 1) % (60 / missile.clt_light_to) == 0 && light_now < missile.clt_light_to)
                 missile.light = std::min(light_now + 1, 18);
-            if (age == 0) {
+            if (!std::exchange(missile.clt_launched, true)) {
                 const int frames = std::max(missile.info->clt_params[0], 1);
                 const int fall = std::max(missile.info->clt_params[1], 1), across = std::max(missile.info->clt_params[2], 1);
                 for (const auto* row : { missile.info->clt_sub_info, missile.info->clt_sub2_info }) {
                     if (!row) continue;
-                    Missile meteor = missile_from(missile, *row, missile.x, missile.y, 0, 0, now_ms);
+                    Missile meteor = missile_from(missile, *row, missile.x, missile.y, 0, 0, missile.born);
                     meteor.visual_only = true;
                     meteor.motion = { { -across * frames, 0, fall * frames }, { across, 0, -fall } };
                     laid.push_back(std::move(meteor));

@@ -86,6 +86,15 @@ int main() try {
         assert(landed.x == 0 && landed.y == 0 && landed.z == 0 && d2d::rules::motion_draw(piece.motion, 58).z == -25);
     }
     assert(missiles[0].light == -1);
+    assert(missiles[0].frame == -1);                  // the server burst's gate (Fight's hit 14) left for it
+
+    // A player's centre (Fight::launch's `pending`) first updates at age 1: its pieces laid then, born with it.
+    Missile late_centre = centre;
+    std::vector<Missile> late{ std::move(late_centre) };
+    update(open, late, 40);
+    assert(late.size() == 3 && late[1].born == 0 && late[2].born == 0 && late[1].dies == 60 * 40);
+    update(open, late, 80);
+    assert(late.size() == 3);
 
     // The light: 60 / 6 = every 10th frame (age + 1), up one from the row's 4 while under 6.
     std::vector<Missile> lit{ centre };
