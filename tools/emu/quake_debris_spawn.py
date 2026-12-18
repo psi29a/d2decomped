@@ -456,13 +456,12 @@ def check(rig, seed, count, mutation=None):
     for number, spec in enumerate(cases):
         got = rig.run(spec)
         want = parse(spec, mutation, rig)
-        if got["block"] is not None:
-            want["esp"] = rig.sp_init
+        want["esp"] = rig.sp_init
         for key in KEYS:
             if want[key] is not None and got[key] != want[key]:
                 return (f"case {number} FUN_{FUNC:08x} inputs={spec!r} {key}: "
                         f"{describe(key, got[key], want[key])}")
-        if got["block"] is not None and got["eip"] != emu.RET_MAGIC:
+        if got["eip"] != emu.RET_MAGIC:
             return (f"case {number} FUN_{FUNC:08x} did not return: "
                     f"eip={got['eip']:08x}")
     return None
