@@ -55,6 +55,7 @@ int main() try {
     std::vector<Missile> shots;
     std::array<Foe, 1> player{};
     player[0].x = 4.1f; player[0].y = 8.1f;
+    player[0].id = -2;                                           // a player's (Fight::player_foe_id)
     d2d::rules::Rng rng(7);
     d2d::rules::Rng spawn{ 0x5eed };
     std::vector<Monster> pack{ make_monster(*data, int(std::distance(types.begin(), throne)), 8.1f, 8.1f, spawn, 0),
@@ -87,7 +88,7 @@ int main() try {
         ++thinks;
         const bool cast = roll(100) < aip1;
         assert(cast == (baal.mode == "S3"));
-        if (cast) { assert(baal.skill == decrepify && baal.chase == 0); ++casts; }
+        if (cast) { assert(baal.skill == decrepify && baal.chase == -2); ++casts; }
         else { assert(baal.next_act == now + 10 * 40); ++stands; }
     }
     assert(casts > 0 && stands > 0);

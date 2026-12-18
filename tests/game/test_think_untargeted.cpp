@@ -49,6 +49,7 @@ int main() try {
     std::vector<Missile> shots;
     std::array<Foe, 1> player{};
     player[0].x = 1.1f; player[0].y = 1.1f;                       // far past any aidist: no target
+    player[0].id = -2;                                            // a player's Foe::id (-1 is no chase)
     d2d::rules::Rng rng(7);
     const auto thinks = [&](bool hit) -> Monster {
         d2d::rules::Rng spawn{ 0x5eed };

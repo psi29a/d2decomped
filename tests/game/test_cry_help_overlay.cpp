@@ -46,12 +46,13 @@ int main() try {
     std::vector<Missile> shots;
     std::array<Foe, 1> player{};
     player[0].x = 10.1f; player[0].y = 8.1f;
+    player[0].id = -2;                                           // a player's (Fight::player_foe_id)
     d2d::rules::Rng rng(7);
     d2d::rules::Rng spawn{ 0x5eed };
     std::vector<Monster> pack{ make_monster(*data, int(overseer->second), 8.1f, 8.1f, spawn, 0) };
     auto& caller = pack[0];
     caller.aware = true;
-    caller.chase = 0;
+    caller.chase = player[0].id;
     caller.skill = cry;
     constexpr std::uint32_t kStart = 40000;
     set_mode(*data, caller, "S1", kStart);

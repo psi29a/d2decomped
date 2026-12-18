@@ -97,6 +97,7 @@ int walk_check(const GameData& data) {
         if (!leader_alive) { pack[0].hit_points = 0; pack[0].mode = "DD"; }
         std::array<Foe, 1> player{};
         player[0].x = pack[1].unit.x + 0.4f; player[0].y = pack[1].unit.y;   // beside the minion
+        player[0].id = -2;                                                   // a player's (Fight::player_foe_id)
         pack[1].aware = true;
         monster_update(data, here, pack[1], player, rng, 40000, 0.04f, crowd, shots, pack);
         return std::move(pack[1]);
@@ -104,10 +105,10 @@ int walk_check(const GameData& data) {
     // 8 cells is 40 subtiles: over 0x14, it walks to a spot 0x13 about its leader, not at the player beside it.
     const auto distant = minion_after(8.f, true);
     assert(distant.mode == "WL" && std::abs(distant.unit.goal_x * 5 - 4.1f * 5) <= 0x13 + 1 && distant.unit.goal_x < distant.unit.x
-           && distant.path_type == 7 && distant.path_steps == 0x28 && distant.chase != 0);
+           && distant.path_type == 7 && distant.path_steps == 0x28 && distant.chase != -2);
     // 1 cell: the step doesn't act, the player beside it is its target.
     const auto close_by = minion_after(1.f, true);
-    assert(close_by.chase == 0 && !close_by.leader_lost);
+    assert(close_by.chase == -2 && !close_by.leader_lost);
     // A dead leader: +0xc cleared, never again.
     const auto lost = minion_after(8.f, false);
     assert(lost.leader_lost);

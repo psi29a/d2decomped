@@ -137,6 +137,7 @@ int main(int argc, char** argv) try {
             caster.aware = true;
             player[0].x = 10.5f; player[0].y = 8.5f;
             player[0].alive = true;
+            player[0].id = -2;                                  // a player's Foe::id: its chase names it
             int start = -1, natural = -1, mode_end = -1;
             std::vector<int> flames;
             for (int frame = 1; frame <= 600 && mode_end < 0; ++frame) {
@@ -182,6 +183,7 @@ int main(int argc, char** argv) try {
         std::array<Foe, 1> player{};
         player[0].x = 10.5f; player[0].y = 8.5f;
         player[0].alive = true;
+        player[0].id = -2;                                      // a player's Foe::id: its chase names it
         bool hit = false;
         for (std::uint32_t seed = 1; seed <= 60 && !hit; ++seed) {
             d2d::rules::Rng rng{ seed };

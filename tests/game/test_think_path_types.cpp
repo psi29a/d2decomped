@@ -85,6 +85,7 @@ int main() try {
     std::vector<Missile> shots;
     std::array<Foe, 1> player{};
     player[0].x = 8.1f; player[0].y = 9.1f;                       // subtile (40, 45): 5 north of (40, 50)
+    player[0].id = -2;                                            // a player's Foe::id
     d2d::rules::Rng rng(7);
 
     // A Skeleton archer's circle, by its seed: each type, 3 steps, the side walk at the target.
@@ -100,7 +101,7 @@ int main() try {
             monster_update(*data, here, bow, player, rng, 40000, 0.04f, crowd, shots, pack);
             if (bow.path_type != 5 && bow.path_type != 6) continue;
             ++circled[std::size_t(bow.path_type - 5)];
-            assert(bow.path_steps == 3 && bow.chase == 0);
+            assert(bow.path_steps == 3 && bow.chase == -2);
             auto want = d2d::rules::side_path(40, 50, 40, 45, 3, bow.path_type == 5 ? 2 : -2, [](int, int) { return false; });
             want.erase(want.begin());                             // its own subtile (FUN_0064fe40)
             assert(bow.steps == want);

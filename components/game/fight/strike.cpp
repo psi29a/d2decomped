@@ -2222,8 +2222,7 @@ auto Fight::spot(const d2d::rules::Skill& skill, std::uint32_t now_ms, const Cas
                         put(std::size_t(taunted));
                         picked.next_act = now_ms + 40;
                         picked.scheduled_older_think_ms.reset();
-                        const auto hero = std::ranges::find(heroes, actor);   // the foes: each hero's player, then its merc
-                        picked.chase = 2 * int(hero != heroes.end() ? hero - heroes.begin() : 0) + (caster.merc ? 1 : 0);
+                        picked.chase = caster.merc ? merc_foe_id() : player_foe_id();   // its Foe::id
                     }
                 } else if (skill.srvdofunc == ServerDoFunction::kAttract) {
                     if (actor->attack_mon >= 0 && std::size_t(actor->attack_mon) < monsters.size()) {

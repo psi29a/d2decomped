@@ -51,13 +51,14 @@ int main() try {
         for (const auto& component : caster.npc.comp) key += "/" + component;
         data.npc_timings[key] = GameData::AnimTiming{ .speed = 256, .frames = 10, .action = 5 };
         caster.aware = true;
-        caster.chase = 0;
+        caster.chase = -2;                                       // the target's Foe::id (a player's)
         caster.skill = kCurse;
         constexpr std::uint32_t kStart = 40000;
         set_mode(data, caster, "SC", kStart);
         caster.next_act = caster.mode_until + 40;                // no think till the cast's done
         std::array<Foe, 2> foes{};
         foes[0].x = 8.01f; foes[0].y = 8.01f;                    // the target: subtile (40, 40), low in it
+        foes[0].id = -2;
         foes[1].x = near_x; foes[1].y = 8.01f;
         const Crowd crowd;
         std::vector<Missile> missiles;
