@@ -235,7 +235,7 @@ def image(case):
         base = RECS + REC_SIZE * index
         words[base + REC_TYPE] = rec[0]
         words[base + REC_CLASS] = rec[1]
-    for index, node in enumerate(case["nodes"]):
+    for _index, node in enumerate(case["nodes"]):
         chain = node["chain"]
         for position, rec_index in enumerate(chain):
             following = (RECS + REC_SIZE * chain[position + 1]
