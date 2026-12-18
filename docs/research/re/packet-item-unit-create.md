@@ -2,7 +2,7 @@
 
 `game.exe` 1.14d (SHA-256
 `631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf`), read from the
-disassembly of `0x4c0ff0..0x4c0fb0` with Ghidra headless (Disasm, 2026-12-18).
+disassembly of `0x4c0ff0..0x4c10b3` with Ghidra headless (Disasm, 2026-12-18).
 Three callees already carry rows in names.tsv: `unit_create` `FUN_004661c0`,
 `item_read_bitstream` `FUN_0062e430` and the saved-header forwarder
 `FUN_0062e410`; `unit_remove_table_a` `FUN_00465ee0` appears in items.md. The
