@@ -160,7 +160,6 @@ def parse(case, mutation, rig):
     row, col, rows, base_zero = case
     frame = bytearray(rig.init)
     stream = rig.stream
-    result = None
 
     def done(value):
         return {"result": ("ret", value & M32), "frame": bytes(frame)}
