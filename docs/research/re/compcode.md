@@ -136,6 +136,39 @@ tokens the real tables hold is not checked; the fatal exit is intercepted;
 a null token-line record (index past the table) would fault in game.exe and
 is not run.
 
+### The resolver: `FUN_0064f060` (batch 20)
+
+`FUN_0064f060(unit, type, class, mode, inventory, &index)` (0x318 bytes,
+`0064f060`..`0064f378`, `ret 0x18`) answers a weapon-class token dword and
+writes that token's pointer through `&index`. Verified by
+`tools/emu/weapon_class_resolve.py` (2026-12-18): its twelve callees are
+hooked and logged, and the rig owns the unit, the inventory, two item blocks,
+a MonStats2 row, the MonStats rows behind a fake table at `0x744304` and the
+index cell, which starts at a sentinel.
+
+- **Type 0, the player.** The component scan reads the inventory's slots 4 and
+  5 through `FUN_0063bde0` and keeps an item that passes `FUN_0062a4e0`; a
+  usable slot-4 item that is not item type 4 answers 0 and leaves the index
+  cell alone, and `FUN_00628660` gives the component byte of the item kept.
+  The MonStats row is `class * 0xc4 + [[0x744304]+0xbc4]` while the class sits
+  inside `[[0x744304]+0xbc8]`, and its `+0x4c` answers when the mode is 0 or
+  0x11, no item is kept, or the component is outside 5 and 6. The class-4 and
+  class-6 blocks and the `FUN_0063d340` fallback are as above. The mapping
+  `FUN_00629fe0` gives for the held item is written into the caller's inventory
+  argument slot, which the fallback then passes to `FUN_0063d340`; a class that
+  put the row at 0 still reads its `+0x4c`, so it faults in game.exe.
+- **Type 1, the monster.** `FUN_00451fe0(class)` is a MonStats2 row (plain
+  `RET`, ECX the class); a null row answers `hth `. Modes 0 and 0xc test
+  row `+0x6` against the byte at `0x6ce268` (shipped as 1) and take `hth ` when
+  the bit is clear; otherwise row `+0x10` answers.
+- **Type 2** answers `hth `; any other type writes 0 into the index cell and
+  answers 0.
+- The token lookup `FUN_0064f020` is `weapon_class_from_token` (names.tsv),
+  one stack word over the thirteen-entry table at `0x6eb748`.
+
+Re-check: `python3 tools/ghidra/fn.py 0064f060`; disassemble
+`0064f060`..`0064f378`.
+
 ## Disguise: `FUN_00645270`, `FUN_00645190`
 
 The state transform above. **`FUN_00645270(unit, &type, &class, &mode, 2
