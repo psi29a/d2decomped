@@ -51,17 +51,17 @@ holding N (the node word or the head slot); the function calls nothing.
 the unlink block and both splices over the dwords the call sees, and compares
 the list object's and the arena's words — page 0 included, since the NULL-record
 path reads and writes through it — plus EAX and ESP (the constant `RET 0xc`
-answer). Ten fixed cases cover the empty-head complement path, the append with a
+answer). Fixed cases cover the empty-head complement path, the append with a
 roomy head word, an insert before a mid-list node, the generic splice, an
 arithmetic-path unlink followed by the mode-1 splice, the NULL-record call that
 unlinks the head itself and writes through zero, the negative-U bias path, a
 complement-path unlink combined with a generic splice, the NULL-record generic
 self-splice and a positive U; random cases re-roll the inputs, with a strict
 replay rejecting any draw whose reads or computed write targets leave the
-tracked words. Ten planted defects — `null_uses_object_base`,
+tracked words. Planted defects — `null_uses_object_base`,
 `null_head_unlink_skipped`, `decode_paths_swapped`,
 `negative_before_not_decoded`, `target_drops_succ_field`,
 `succ_takes_decoded_before`, `mode_check_off_by_one`, `generic_ignores_a3`,
 `offset_bias_skipped` and `final_store_writes_n` — diverge on a fixed case, so
-each is caught at the default count and at `--count 1`. Run:
-`cd tools/emu && .venv/bin/python sfile_list_linker.py --exe <game.exe> --mutation-check`.
+each is caught at the default count and at `--count 1` (run 2026-12-18:
+`cd tools/emu && .venv/bin/python sfile_list_linker.py --exe /path/to/game.exe --mutation-check`).
