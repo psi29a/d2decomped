@@ -37,9 +37,10 @@ answer != 0:                                                         ; 0x50a432.
 ```
 
 EDI is the sprite record and there are no stack words; the body pushes and pops ESI around the
-sizing and returns with a plain RET, EAX carrying the perspective query's answer. The ladder rounds
-each side up to a power of two from 8 to 256 with signed compares, so a negative width or height
-lands on the floor of 8. When the two ladder results differ, the smaller side is doubled up to
+sizing and returns with a plain RET, EAX carrying the perspective query's answer. The ladder clamps
+each side into 8..256 with signed compares: at most 8 gives 8, then 9..16 gives 16, 17..32 gives 32,
+33..64 gives 64, 65..128 gives 128 and anything above 128 gives 256, so a negative width or height
+lands on 8 and large sides cap at 256. When the two ladder results differ, the smaller side is doubled up to
 three times toward the larger and the count k selects the aspect index from the table of its shape:
 `0x72f258` (taller: 0, −1, −2, −3) or `0x72f268` (wider: 0, 1, 2, 3), measured at those addresses
 2026-12-18. The shrunk larger side — `th >> k` when taller, `tw >> k` when wider — then overwrites
@@ -58,7 +59,7 @@ cd tools/emu
 
 | Address | Name | Reading | d2d |
 |---|---|---|---|
-| `FUN_0050a2d0` | `glide_sprite_texture_setup` | EDI the sprite record, no stack words, plain RET. Ladders the record's `+4` width and `+8` height up to powers of two from 8 to 256 into `+0x14` / `+0x18`, stores the larger side's log2 (3..8) at `+0x30`, and for unequal sides doubles the smaller side up to three times toward the larger, overwrites the smaller side's field with `larger >> k` and stores the aspect index `0x72f258[k]` (taller) or `0x72f268[k]` (wider) at `+0x34`, 0 when square. Calls `FUN_0050dd30` (the perspective query on the link at 0x7c9148): without it `+0x20..+0x2c` are 0, `width / tw`, `1 − height / th`, 1; with it 0, 1, 0, 1. `+0x1c` is the product of the two final stored sizes; EAX is the query's answer. XrefsTo: seven call sites — `FUN_0050acc0` (`glide_unit_cel_draw`) at 0x50ace5, then `FUN_0050b0d0` 0x50b126, `FUN_0050b190` 0x50b1e6, `FUN_0050b230` 0x50b258, `FUN_0050b500` 0x50b528, `FUN_0050b690` 0x50b6a9, `FUN_0050b720` 0x50b75e (measured 2026-12-18) | no counterpart found in the tree (measured 2026-12-18) |
+| `FUN_0050a2d0` | `glide_sprite_texture_setup` | EDI the sprite record, no stack words, plain RET. Clamps the record's `+4` width and `+8` height to the 8..256 ladder steps (8, 16, 32, 64, 128, 256) into `+0x14` / `+0x18`, stores the larger side's log2 (3..8) at `+0x30`, and for unequal sides doubles the smaller side up to three times toward the larger, overwrites the smaller side's field with `larger >> k` and stores the aspect index `0x72f258[k]` (taller) or `0x72f268[k]` (wider) at `+0x34`, 0 when square. Calls `FUN_0050dd30` (the perspective query on the link at 0x7c9148): without it `+0x20..+0x2c` are 0, `width / tw`, `1 − height / th`, 1; with it 0, 1, 0, 1. `+0x1c` is the product of the two final stored sizes; EAX is the query's answer. XrefsTo: seven call sites — `FUN_0050acc0` (`glide_unit_cel_draw`) at 0x50ace5, then `FUN_0050b0d0` 0x50b126, `FUN_0050b190` 0x50b1e6, `FUN_0050b230` 0x50b258, `FUN_0050b500` 0x50b528, `FUN_0050b690` 0x50b6a9, `FUN_0050b720` 0x50b75e (measured 2026-12-18) | no counterpart found in the tree (measured 2026-12-18) |
 
 ## What belongs to it
 
