@@ -1815,7 +1815,7 @@ SelectDY], edges included (row +4, +8, +0xc, +0x10).
 one EBX points at and the one the stack pointer argument points at — with the
 perspective scaling on or off, and adds two view deltas from `DAT_007a5208`,
 `DAT_007a520c` and `DAT_007a5214`; checked directly by
-`cd tools/emu && .venv/bin/python cursor_perspective_adjust.py --exe <game.exe>
+`cd tools/emu && .venv/bin/python cursor_perspective_adjust.py --exe /path/to/game.exe
 --mutation-check`.
 
 ## Dungeon.cpp leaves, run in the emulator

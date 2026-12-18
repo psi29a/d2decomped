@@ -53,5 +53,5 @@ Eight planted defects — `origin_not_subtracted`, `swaps_w_sign`, `drops_z`,
 `--count 1` (2026-12-18).
 
 ```
-cd tools/emu && .venv/bin/python perspective_project_point.py --exe <game.exe> --mutation-check
+cd tools/emu && .venv/bin/python perspective_project_point.py --exe /path/to/game.exe --mutation-check
 ```

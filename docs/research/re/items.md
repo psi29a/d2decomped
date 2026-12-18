@@ -798,7 +798,7 @@ shared tail. The oracle scripts the act pointer and `+0x60` per case; 50
 cases pass, and `--mutation-check` plants five defects (act gate inverted,
 inventory gate inverted, unlink word 1, map detach dropped, room-release gate
 ignored) and catches each (run 2026-12-14: `cd tools/emu && .venv/bin/python
-item_unit_free.py --exe <game.exe> --mutation-check`).
+item_unit_free.py --exe /path/to/game.exe --mutation-check`).
 
 ### Verified in the emulator: `FUN_004c0d20` (`item_update_apply`)
 
@@ -837,7 +837,7 @@ on the gem path and EDI on the rune path), the
 gem-apply type and the fallback dropped, the tail gates inverted, the
 recalc local, the tags and the last flag) and catches each (run
 2026-12-16: `cd tools/emu && .venv/bin/python item_update_apply.py
---exe <game.exe> --mutation-check`).
+--exe /path/to/game.exe --mutation-check`).
 ### Verified in the emulator: `FUN_004c1c90` (`client_item_free`)
 
 This is what `tools/emu/client_item_free.py` pins down against game.exe 1.14d.
@@ -868,4 +868,4 @@ item `client_unit_find` located by id and the item of the parsed body slot. Neit
 call site sets ECX, so the value the getter runs with comes from the preceding
 call; that getter reads its stack argument only. 38 defects are planted and caught
 (run 2026-12-15: `cd tools/emu && .venv/bin/python client_item_free.py --exe
-<game.exe> --mutation-check`, and the same at `--count 1`).
+/path/to/game.exe --mutation-check`, and the same at `--count 1`).

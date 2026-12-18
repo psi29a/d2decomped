@@ -73,5 +73,5 @@ whole-byte sources, edge-heavy draws and packed random fields. Eight defects —
 (2026-12-18).
 
 ```
-cd tools/emu && .venv/bin/python life_mana_position_unpack.py --exe <game.exe> --mutation-check
+cd tools/emu && .venv/bin/python life_mana_position_unpack.py --exe /path/to/game.exe --mutation-check
 ```
