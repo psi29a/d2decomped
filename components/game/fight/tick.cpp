@@ -853,7 +853,8 @@ auto Fight::world(bool in_moor, std::uint32_t now_ms, float elapsed, const Crowd
                 if (owner >= kNpcOwner && std::size_t(owner - kNpcOwner) < level->npcs.size()) return &level->npcs[std::size_t(owner - kNpcOwner)].seed;
                 auto* pet = pet_monster(owner);
                 return pet ? &pet->seed : nullptr;
-            }, [&](int owner, int rolled) { leech_shooter(owner, rolled); });
+            }, [&](int owner, int rolled) { leech_shooter(owner, rolled); },
+            [&](const Foe& foe, const Missile& missile, d2d::rules::Rng& seed) { vortex_heals(foe, missile, seed, now_ms); });
             if (actor) {                                         // an Inferno that finds no mana makes no record: out before the hooks read them
                 Hero& was_acting = *actor;
                 for (const auto& side : sides) {
@@ -970,6 +971,46 @@ auto Fight::leech_shooter(int owner, int rolled) -> void {
         Monster* shooter = index >= 0 ? &monsters[std::size_t(index)] : pet_monster(owner);
         if (!shooter || !shooter->alive()) return;
         shooter->set_life_fine(d2d::rules::leech_life(shooter->life_fine(), shooter->max_life_fine(), rolled));
+    }
+
+// Hit 43 (FUN_005ac350, the overseers' healing vortex) writes stat 6 on the unit it struck (0x5ac463), whoever it is:
+// the row's CollideFriend lets it strike a player as well as a minion. The ProgOverlay (+0x36, healing) is a
+// one-shot on it (FUN_00621e40, 0x5ac44d) when its life wasn't at its max. Written as the missile strikes, as
+// game.exe does; the frame's blows on a player land after (hurt_side). The foes are taken as the frame began: a unit
+// an earlier missile killed this frame takes the draw (0x5ac413 comes first) but no life, so its corpse stays one.
+auto Fight::vortex_heals(const Foe& foe, const Missile& missile, d2d::rules::Rng& seed, std::uint32_t now_ms) -> void {
+        if (!missile.heal || !missile.info) return;
+        const auto [low, high] = *missile.heal;
+        const int overlay = game_data->overlay_row(missile.info->prog_overlay);
+        const auto draw_only = [&] { static_cast<void>(seed(high - low)); };
+        Monster* unit = nullptr;
+        int max_life = 0;
+        for (Hero* hero : heroes) {
+            if (foe.id == -2 - 2 * hero->id) {                  // player_foe_id
+                auto& life = hero->character.stats.values[d2d::d2s::kLife];
+                if (life <= 0) { draw_only(); return; }
+                const auto healed = d2d::rules::vortex_heal(int(life), int(hero->character.stats.values[d2d::d2s::kMaxLife]), low, high, seed);
+                life = healed.life;
+                if (healed.overlay && overlay > 0) d2d::rules::add_one_shot(hero->one_shots, overlay, now_ms);
+                return;
+            }
+            if (foe.id == -3 - 2 * hero->id && hero->merc) {     // merc_foe_id: its max life is the merc's own (merc_max_life)
+                unit = &*hero->merc;
+                Hero* const was = actor;
+                act_as(*hero);
+                max_life = merc_max_life() << 8;
+                if (was) act_as(*was);
+            }
+        }
+        if (!unit) {
+            const int index = monster_index(foe.id);
+            unit = index >= 0 ? &monsters[std::size_t(index)] : pet_monster(foe.id);
+            if (unit) max_life = unit->max_life_fine();
+        }
+        if (!unit || !unit->alive()) { draw_only(); return; }
+        const auto healed = d2d::rules::vortex_heal(unit->life_fine(), max_life, low, high, seed);
+        unit->set_life_fine(healed.life);
+        if (healed.overlay && overlay > 0) d2d::rules::add_one_shot(unit->one_shots, overlay, now_ms);
     }
 
 // A pet's monster by its unit id, any hero's (a revived pet's shot names it as its owner), or none.

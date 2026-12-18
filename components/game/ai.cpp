@@ -980,6 +980,12 @@ void andariel_missile(const GameData& game_data, const Monster& monster, const s
         const std::optional<int> calc4 = carried ? std::optional<int>{ d2d::rules::eval_calc(game_data.skills, carried->calc[3], {}, carried->id, lvl) } : std::nullopt;
         missiles.back().hit_count = d2d::rules::burst_count(lvl, missile_info.hit_par1, missile_info.hit_par2, calc4);
     }
+    // Hit 43's heal (FUN_005ac350): FUN_00647bc0 / FUN_00647d00 of the missile's skill and level with its owner
+    // (0x5ac3ee, 0x5ac407), as made. The overseers' Healing Vortex has no SrcDam, DmgSymPerCalc or kick flag,
+    // so the owner adds nothing: skill_phys. With no skill the hit heals nothing and ends (0x5ac3d2).
+    if (missile_info.hit_func == 43 && carried)
+        missiles.back().heal = std::pair{ d2d::rules::skill_phys(game_data.skills, *carried, {}, lvl, false),
+                                          d2d::rules::skill_phys(game_data.skills, *carried, {}, lvl, true) };
 }
 
 // A monster turned into MonStats row `type` in place (FUN_00574370: the same unit id,

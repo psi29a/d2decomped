@@ -34,6 +34,16 @@ bool area_hit_lands(int result_flags, bool defended) { return area_hit_rolls(res
 // max (FUN_00625d10), written whatever it came to (FUN_00627260).
 int leech_life(int life, int max_life, int rolled) { return std::min(life + std::max(rolled, 0), max_life); }
 
+// FUN_005ac350: `low` / `high` are FUN_00647bc0 / FUN_00647d00 of the missile's skill and level
+// (0x5ac3ee, 0x5ac407). The draw comes first, on the missile's seed (+0x20, FUN_0045c3e0 at
+// 0x5ac413), before the life is read (0x5ac424): a unit at its max still steps the seed. The
+// overlay when life and max (FUN_00625d10) differ (0x5ac433); the sum capped at the max
+// (0x5ac454) and written (FUN_00627260, 0x5ac463).
+VortexHeal vortex_heal(int life, int max_life, int low, int high, Rng& seed) {
+    const int drawn = seed(high - low) + low;
+    return { std::min(life + drawn, max_life), life != max_life };
+}
+
 // FUN_005acb60: a player (type 0) only; sHitPar1 1..100 (0x5acbd5..0x5acbee) of the mana through
 // FUN_00483360, at least 1, all of it when that's as much or more (0x5acc0a).
 std::optional<int> inferno_mana(bool player, int mana, int hit_par1) {

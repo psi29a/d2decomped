@@ -20,6 +20,7 @@
 #include <item_price.hpp>
 #include <level_ids.hpp>
 #include <missile_damage.hpp>
+#include <missile_hits.hpp>
 #include <missiles.hpp>
 #include <monsters.hpp>
 #include <overlays.hpp>
@@ -843,11 +844,17 @@ auto Fight::fire(const d2d::rules::Skill& skill, std::uint32_t now_ms, const Cas
             const auto throws = std::uint32_t(caster_seed(caster)(0x100));
             launch(missile_info, skill, lvl, caster.to_x, caster.to_y, 0, 0, range, now_ms).data = throws;
         } else if (skill.srvdofunc == ServerDoFunction::kShockField) {                      // Shock Web (FUN_005d5d70 -> FUN_005d5bf0): scattered round the target
-            const int count = std::max(calc(skill, skill.prgcalc[0], lvl), 1), radius = std::max(calc(skill, skill.aurarange, lvl), 1);
-            auto& seed = caster_seed(caster);                                             // FUN_005d5bf0: EDI the caster (0x5d5c86)
-            for (int k = 0; k < count; ++k) {
-                const float target_x = caster.to_x + float(int(seed(2 * radius + 1)) - radius) / 5, target_y = caster.to_y + float(int(seed(2 * radius + 1)) - radius) / 5;
-                send(target_x - caster.x, target_y - caster.y, land_range(missile_info, target_x - caster.x, target_y - caster.y));
+            // FUN_005d5d70: the count is prgcalc1 (FUN_005d3da0, skill +0x38), none sent at 0 or less (0x5d5dcf); the
+            // radius aurarangecalc (+0x64, 0x5d5ddb) as it is. FUN_005d5bf0 with the caster as the unit (EDX = EDI):
+            // its seed set to {target x, 666}, then rules::scatter_targets' draws and its 2-subtile test from the
+            // caster's subtile; each sent at its spot's centre.
+            if (const int count = calc(skill, skill.prgcalc[0], lvl); count > 0) {
+                const std::pair from{ int(std::floor(caster.x * 5)), int(std::floor(caster.y * 5)) };
+                const std::pair aimed{ int(std::floor(caster.to_x * 5)), int(std::floor(caster.to_y * 5)) };
+                for (const auto& [spot_x, spot_y] : d2d::rules::scatter_targets(caster_seed(caster), from, aimed, count, calc(skill, skill.aurarange, lvl))) {
+                    const float to_x = (float(spot_x) + 0.5f) / 5 - caster.x, to_y = (float(spot_y) + 0.5f) / 5 - caster.y;
+                    send(to_x, to_y, land_range(missile_info, to_x, to_y));
+                }
             }
         } else {
             send(dx, dy, missile_info.hit_func == 36 ? land_range(missile_info, dx, dy) : range);
