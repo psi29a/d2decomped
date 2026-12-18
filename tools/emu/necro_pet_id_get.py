@@ -20,8 +20,8 @@ The oracle builds a fake unit whose +0x14 points at one data block and whose
 pointer from the wrong offset answers with the decoy and shows; the data block
 carries a known dword at +0x40 and a sentinel at +0x44 so reading the wrong
 field also shows. Hooks record the diagnostic's text, call site and line word
-and stop the run at the exit. The getter path checks EAX, that both blocks are
-left byte for byte as they were, that incoming ESI survives and that ESP ends
+and stop the run at the exit. The getter path checks EAX, the observed words at data+0x40, data+0x44
+and alt+0x40 left as they were, that incoming ESI survives and that ESP ends
 where the call began; the fatal path checks the line, the exit code and that
 nothing was written. Fixed cases walk a valid read of 0x12345678 with a decoy
 in the +0x18 block, a null unit, and a case whose id equals its data block's
