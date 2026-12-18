@@ -722,6 +722,9 @@ std::uint32_t exp_after_award(std::uint32_t exp, std::int32_t award, std::uint32
 std::int64_t exp_of_level(const std::vector<std::int64_t>& exp_next, int level);
 // The level `exp` makes: the thresholds from level 0 it reaches, compared unsigned, at most `max_level`.
 int level_of_exp(const std::vector<std::int64_t>& exp_next, int max_level, std::uint32_t exp);
+// Experience.txt rows a table leaves out (-1) below its last one take the row before (0 for level 0), as game.exe's
+// bin has no gaps; level_of_exp then walks past them.
+void fill_exp_gaps(std::vector<std::int64_t>& exp_next);
 
 // Adds experience (exp_after_award, capped at exp_next[max_level - 1]) and
 // stores the signed 32-bit gain in stat 29; every level reached
