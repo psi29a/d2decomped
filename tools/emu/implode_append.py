@@ -12,10 +12,11 @@ buffer is the 0x802 bytes at W+0x1fca up to W+0x27cc; +4 holds the byte count
 and +8 the bit offset inside the current byte. A count above 8 makes one
 recursive call with (W, 8, v) — the low byte of v goes out first — then the
 body continues with v >> 8 and n - 8 over the state the recursive call left.
-The body ORs v << (offset & 0xff) & 0x1f into buf[count], stores the summed
-offset, and either keeps offset & 7 (advancing the count when it wrapped to
-zero) or spills v >> ((8 - offset) & 0xff) & 0x1f into the next byte by
-assignment, advancing the count. When the updated count reaches 0x800 the
+The body ORs `(v << ((offset & 0xff) & 0x1f)) & 0xff` into buf[count], stores
+the summed offset, and either keeps offset & 7 (advancing the count when it
+wrapped to zero) or spills `(v >> (((8 - offset) & 0xff) & 0x1f)) & 0xff` into
+the next byte by assignment, advancing the count; the shift count is masked to
+31 and the stored byte is truncated to its low eight bits. When the updated count reaches 0x800 the
 flush FUN_006b1210 runs on W — a recursive call can flush mid-call, and the
 body after it re-reads +8 into EAX (0x6b1101), so EAX comes back as the +8
 word standing after any recursion when no later flush ran, and as whatever
