@@ -54,7 +54,7 @@ using d2d::rules::ServerDoFunction;
 auto Fight::item_cast(const ItemCast& cast, std::uint32_t now_ms) -> bool {
         const auto* skill = cast.skill > 0 ? game_data->skills.get(cast.skill) : nullptr;
         if (!skill || skill->item_effect == 0 || cast.level < 1) return false;
-        if (cast.merc ? !actor->merc || !actor->merc->alive() || actor->merc->uninterruptable() : dead() || uninterruptable()) return false;
+        if (cast.merc ? !actor->merc || (!actor->merc->alive() && !cast.dying) || actor->merc->uninterruptable() : dead() || uninterruptable()) return false;
         const float from_x = cast.merc ? float(actor->merc->unit.x) : actor->player.x;
         const float from_y = cast.merc ? float(actor->merc->unit.y) : actor->player.y;
         int target = cast.target >= 0 && std::size_t(cast.target) < monsters.size() ? cast.target : -1;
@@ -182,11 +182,12 @@ auto Fight::item_event_skill(const d2d::rules::EventSkill& event_skill, bool mer
 
 // FUN_005c0670 (item event 30: killed, 10; levelup, 12) for each of the wearer's layers of stat 197 / 199, on the
 // wearer's seed: the roll alone, the skill bounded by the Skills table, cast by the wearer, the helpers' flag 0.
-// ponytail: the merc's own death (event 10 on it) doesn't come here: its gear's skills on death aren't cast.
+// The merc's own death (event 10 on it, its killer the other) comes here as the hit takes its life, before DT.
 // ponytail: item_cast's merc casts missiles and curses only, so its level-up Blaze / Venom (Hand of Justice, Phoenix,
 // Rainbow Facet) is dropped: d2d's merc keeps no self states (Blaze's fire trail, Venom's poison on its blows).
 auto Fight::death_level_skills(int stat, bool merc, int other, std::uint32_t now_ms, const Hero::Striker& killer) -> void {
-        if (merc && (!actor->merc || !actor->merc->alive())) return;
+        const bool dying = merc && stat == d2d::rules::kStatSkillOnDeath;
+        if (merc && (!actor->merc || (!actor->merc->alive() && !dying))) return;
         const bool killer_player = killer.kind == 0 && hero_of(killer.id), killer_object = killer.kind == 2;
         for (const auto& event_skill : worn_event_skills(stat, merc)) {
             auto& seed = merc ? actor->merc->seed : actor->seed;
@@ -195,7 +196,7 @@ auto Fight::death_level_skills(int stat, bool merc, int other, std::uint32_t now
             if (cast.cast)
                 static_cast<void>(item_cast({ .skill = event_skill.skill, .level = event_skill.level, .target = other, .merc = merc,
                                               .target_player = killer_player ? killer.id : -1,
-                                              .spot = killer_object ? std::optional{ std::pair{ killer.x, killer.y } } : std::nullopt }, now_ms));   // a refused cast is no cast
+                                              .spot = killer_object ? std::optional{ std::pair{ killer.x, killer.y } } : std::nullopt, .dying = dying }, now_ms));   // a refused cast is no cast
         }
     }
 

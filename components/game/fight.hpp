@@ -1139,8 +1139,9 @@ struct Fight {
     // An item event's cast (rules::EventCast): `skill` at `level` by the player or its merc, at monster `target`
     // (-1 none: at the caster's own spot), `item_flag` the helpers' last argument (ItemEffect's do in srvdofunc's).
     // target: a monster index; target_player: a Hero::id; spot: a unit d2d keeps no index for (an object), its spot.
+    // dying: the merc's skill on death, cast as the killing hit takes its life (its life already 0).
     struct ItemCast { int skill = 0, level = 0, target = -1; bool merc = false, item_flag = false; int target_player = -1;
-                      std::optional<std::pair<float, float>> spot; };
+                      std::optional<std::pair<float, float>> spot; bool dying = false; };
     // Whether it went out: no mana, no delay, no animation.
     bool item_cast(const ItemCast& cast, std::uint32_t now_ms);
     // The wearer's (the player's, or the merc's) skills of event stat `stat` (195 on attack, 196 on kill, 198 on

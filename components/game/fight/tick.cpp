@@ -1333,6 +1333,10 @@ auto Fight::hurt_side(std::span<Foe> side, std::uint32_t now_ms) -> void {
                             : actor->merc->mode != "KB" && d2d::rules::struck_big(side[1].blows, std::int64_t(merc_max_life()) << 8, actor->merc->seed) ? std::string_view("GH")
                                                                                                    : actor->merc->mode;
             if (mode != actor->merc->mode) {
+                // Its killed event (10) as the hit takes the life (FUN_0057c6c0 0x57c95e), the last striker the other:
+                // its gear's skills on death (stat 197, FUN_005c0670), before DT.
+                if (mode == "DT")
+                    death_level_skills(d2d::rules::kStatSkillOnDeath, true, side[1].striker_id >= 0 ? monster_index(side[1].striker_id) : -1, now_ms, {});
                 if (mode == "DT") start_dying(*actor->merc);                // DT's start (FUN_005a6ff0): its room's ring
                 actor->merc->mode = mode; unit.mode_ms = now_ms; unit.walking = false; unit.path.clear();
                 actor->merc->mode_until = now_ms + (mode == "GH" ? d2d::game::get_hit_ms(game_data->npc_timing(actor->merc->npc, mode), merc_fighter().fhr) : game_data->npc_timing(actor->merc->npc, mode).length_ms());
