@@ -54,8 +54,8 @@ the `RET` of `0x50fdec` and the caller starts at `0x50fdf0`. Head bytes
 ```
 
 The copy pushes the two lock words by value: `0x50fda1` and `0x50fda5`
-load the contents of `[EBP-0xc]`/`[EBP-0x10]`, the surface pointer and the
-stride `grLfbLock` writes into local +4/+8 — the same two words
+load the contents of `[EBP-0x10]`/`[EBP-0xc]`, the surface pointer and the
+stride `grLfbLock` writes into local +4/+8 of the local at `[EBP-0x14]` — the same two words
 `FUN_00509210` reads from its own info record (video-drivers.md:336, "the
 lock's stride"), and the slots themselves are listed at video-drivers.md:304
 (`0x87ead8` `grLfbUnlock`, `0x87eadc` `grLfbLock`). The flag `DAT_007c9140`
