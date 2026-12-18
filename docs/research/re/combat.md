@@ -988,8 +988,8 @@ V (`tools/emu/swing_start.py`, game.exe's functions run natively, 11,270 cells o
 - **+0x48 is the mode before.** The type-1 arm calls `FUN_00623f50` (0x6244de) before it stores the new record's frames
   (0x6244f4), so FUN_00646170 divides the frames of the mode the swing starts from: the stand's after a stand, the run's
   after a run. d2d: `Fight::set_pmode` takes the mode it leaves (`owner_mode` for a stand or walk) into `Fight::shifted_rate`;
-  `rules::shifted_attack_speed` is FUN_00646170's division, `tools/emu/shifted_speed.py` (4000 cases, 1708 frozen for
-  `test_shifted_speed`).
+  `rules::shifted_attack_speed` is FUN_00646170's division: `uv run python shifted_speed.py` (in tools/emu) prints the cases
+  that match (all 4000 on 2026-12-17), and its `inc` mode writes the frozen cases `test_shifted_speed` checks.
 - Not ported (`ponytail:` in `gamedata.cpp`): under a look `FUN_006213d0` takes the monster's MonStats Velocity / Run
   (+0x36 / +0x38) for a walk's or run's base, and `FUN_00623f50` sets the path's velocity from `FUN_00621360` on the same look.
   A Barbarian's or Assassin's weapon here is the skill's weapsel pick (`FUN_00623990`'s switch on Skills +0x168), d2d's the first

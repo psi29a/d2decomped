@@ -29,6 +29,7 @@
 #include <filesystem>
 #include <iterator>
 #include <string_view>
+#include <utility>
 
 namespace {
 
@@ -65,16 +66,17 @@ int main() try {
     assert(data->states.at("wolf").melee_only && data->states.at("bear").melee_only);
     assert(!data->states.at("poison").melee_only);
     const int werewolf = 223;                                                  // Skills.txt names it "Wearwolf"
-    assert(data->skills.get(werewolf)->aurastate == "wolf");
+    const auto* werewolf_row = data->skills.get(werewolf);
+    assert(werewolf_row && werewolf_row->aurastate == "wolf");
 
     d2d::rules::Rng rng(7);
-    const auto made = new_character(*data, d2d::d2s::kDruid, "Shifter", false, true, rng);
+    auto made = new_character(*data, d2d::d2s::kDruid, "Shifter", false, true, rng);
     Character hero;
     hero.character_class = d2d::d2s::kDruid;
     hero.name = "Shifter";
-    hero.header = made.header;
-    hero.stats = made.stats;
-    hero.items = made.items;
+    hero.header = std::move(made.header);
+    hero.stats = std::move(made.stats);
+    hero.items = std::move(made.items);
     hero.panel = panel_stats(*data, hero.header, hero.items, hero.stats);
     World world(&*data, -1, -1);
     world.enter(hero);
