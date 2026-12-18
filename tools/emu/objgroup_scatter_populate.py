@@ -367,7 +367,9 @@ def make_case(machine, rng):
     cfg["row_index"] = rng.choice((0, 1, 3, 46, 46, 369, rng.randrange(0x400)))
     cfg["prob"] = rng.randrange(99, 1 << 32) if rng.random() < 0.75 else rng.choice((0, 1, 50, 99, 0xFFFF))
     cfg["seed"] = (rng.getrandbits(32), rng.getrandbits(32))
-    side = lambda: rng.choice((-4, 0, 1, 20, 20, 40, 40, 64, 96)) if rng.random() < 0.8 else rng.randrange(-4, 97)
+    def side():
+        return rng.choice((-4, 0, 1, 20, 20, 40, 40, 64, 96)) if rng.random() < 0.8 else rng.randrange(-4, 97)
+
     cfg["rect"] = (rng.choice((-64, -1, 0, 8, 120, 250)), rng.choice((-64, -1, 0, 8, 120, 250)), side(), side())
     cfg["entries"] = [rng.randrange(1, 0x200) for _ in range(TABLE_WORDS)]
     cfg["count"] = rng.choice((0, 1, 2, 3, 4, 5, 8, 11, 16, M32))
