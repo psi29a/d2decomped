@@ -1,7 +1,7 @@
 # FUN_004cab30 — `sound_time_get`
 
 The unit comes in EAX and the body is a plain `RET` with no stack argument.
-Measured 2026-12-16 over `0x4cab30..0x4cab57` (39 bytes): a null unit is fatal
+Measured 2026-12-16 over `0x4cab30..0x4cab56` (39 bytes): a null unit is fatal
 on message id `0xcbb`, otherwise the dword at unit `+0x7c` comes back in EAX,
 which structs.tsv:352 names `sound_time` ("its last sound"). collision.md:2562
 reads this cluster of unit sound-timer accessors — the getters take EAX as the
