@@ -7,7 +7,7 @@ Run: cd tools/emu && .venv/bin/python d2s_merc_fields.py --exe /path/to/game.exe
 
 # gaps-runs: 00568e60
 
-`FUN_00568e60` (179 bytes, 0x568e60..0x568f13) takes the player record in
+`FUN_00568e60` (179 bytes, 0x568e60..0x568f12) takes the player record in
 `ECX`, an id in `EDX` and one stack word, the pointer to the header block
 being built (the d2s header of `FUN_00568f20`, d2s-header.md:23):
 
@@ -113,9 +113,8 @@ import struct
 from pathlib import Path
 
 from unicorn import x86_const
-from unicorn.x86_const import (UC_X86_REG_EAX, UC_X86_REG_EBX, UC_X86_REG_ECX,
-                               UC_X86_REG_EDX, UC_X86_REG_EDI, UC_X86_REG_ESP,
-                               UC_X86_REG_EIP)
+from unicorn.x86_const import (UC_X86_REG_ECX, UC_X86_REG_EDX,
+                               UC_X86_REG_ESP, UC_X86_REG_EIP)
 
 import emu
 
@@ -302,7 +301,7 @@ SHAPES = (
     (1, HIRE, 0x00889900, 0x00000007, 0x0009, 0x00020005, ROWB,
      0x0003, 9, 0x00044444, 1),
     # path C, the name index equal to NameFirst: the stored word is 0
-    (2, HIRE, 0x0099AA01, 8, 0x002A, 0x0003000B, ROWB,
+    (2, HIRE, 0x0199AA01, 8, 0x002A, 0x0003000B, ROWB,
      0x002A, 11, 0x00055555, 0),
     # path C, the large values on both sides of the 0x80 byte boundary
     (0x7F7F7F7F, HIRE, 0x7F7F7F7F, 0x7F7F7F7F, 0x7F7F, 0x7F7F7F7F, ROWB,
