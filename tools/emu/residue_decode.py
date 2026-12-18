@@ -12,7 +12,7 @@ length-keyed-entry-build.md and slot-string-pair-check.md, plus guarded_forward
 FUN_0051df90 (src-guarded-forward.md). Inputs: ECX a source pointer (null takes
 the early-out path), EDX an output word whose high bits receive the decoded
 value, and two stack words with `RET 0x8` — a second output pointer for a
-packed 32-bit word, and an 8-byte struct.
+packed 32-bit word, and a 10-byte struct (word at +0, dwords at +2 and +6).
 
 Flow, from the disassembly (read 2026-12-18):
 
@@ -20,9 +20,11 @@ Flow, from the disassembly (read 2026-12-18):
   through FUN_00681a48). With ECX zero or the struct argument zero the function
   jumps straight to the epilogue and answers the first stack word itself.
 - Otherwise residue_chain_encode writes a 52-byte window into the frame, and a
-  loop of 52 scaled_word_sum_walk calls (ECX constant 4, EDX constant 5, two
-  identical pointers plus one byte each time) consumes those bytes from the top
-  down, adding each times the scale into the accumulator at [EBP-0x48].
+  loop of 52 scaled_word_sum_walk calls (ECX=4 dword count, EDX=5 scale, two
+  identical pointers plus one byte initial carry) consumes those bytes from the
+  top down; the helper multiplies each of the four accumulator dwords by 5 in
+  turn, adds the running carry, stores the low dword into the second pointer
+  array and passes the high dword on as the next carry.
 - nibble_round_mix FUN_00522980 runs once over the four accumulator dwords and
   then FUN_005226d0 takes the accumulator address in EDX. The stored outputs
   come from those dwords: *EDX gets (v >> 10) where v is the first dword; the
@@ -40,7 +42,7 @@ below follows the docs' "residue decode" for this pair with residue_chain_encode
 Every callee is replaced and records its words plus the register inputs; the
 chain stand-in writes a scripted 52-byte window (the walk loop therefore runs
 over spec bytes from top to bottom), the walk stand-in adds byte times the ECX
-scale it receives, the mix stand-in XORs the four dwords with a scripted mask —
+value it receives (a stand-in, not the real multiply-with-carry helper), the mix stand-in XORs the four dwords with a scripted mask —
 so the stored outputs test the shift-and-pack arithmetic too — and the
 FUN_005226d0 stand-in echoes the accumulator word into its third slot, which is
 how the real function makes the answer data-dependent. The model predicts that
