@@ -58,7 +58,7 @@ import random
 import struct
 from pathlib import Path
 
-from unicorn.x86_const import UC_X86_REG_ECX, UC_X86_REG_ESP
+from unicorn.x86_const import UC_X86_REG_ECX, UC_X86_REG_EIP, UC_X86_REG_ESP
 
 import emu
 
@@ -331,6 +331,11 @@ def verify(machine, rig, cfg, claim=None):
                            regs={"eax": EAX_SENT})
     except Fatal as err:
         ended, code = "exit", err.code
+    if ended == "return":
+        if machine.mu.reg_read(UC_X86_REG_EIP) != emu.RET_MAGIC:
+            raise CaseFailure(f"the run stopped at {machine.mu.reg_read(UC_X86_REG_EIP):#x}")
+        if machine.mu.reg_read(UC_X86_REG_ESP) != emu.STACK + emu.STACK_SIZE - 0x1000:
+            raise CaseFailure(f"ESP came back {machine.mu.reg_read(UC_X86_REG_ESP):#x}")
     want_log, want_eax, want_code, stores = expected(cfg, claim)
     if rig.log != want_log:
         raise CaseFailure(f"call log: got {rig.log} want {want_log}")
@@ -370,6 +375,10 @@ FIXED = [
                       "flag": 1, "type": 1, "bits": 0x8000, "size": 3,
                       "pattern": 2, "cls": 0x26, "count": 0x200, "room": 0x2A,
                       "restamp_answer": 0x111, "stamp_answer": 0x444}),
+    ("stamp_gate_high_bit", {"unit_null": False, "path_null": False,
+                             "type": 1, "flag": 0, "bits": 0x18000, "size": 1,
+                             "pattern": 1, "cls": 0x50, "count": 0x200, "room": 0x2A,
+                             "restamp_answer": 0x111, "stamp_answer": 0x333}),
     ("null_unit", {"unit_null": True, "path_null": False,
                    "flag": 0, "type": 1, "bits": 0x8000}),
     ("null_path", {"unit_null": False, "type": 1, "flag": 0,
