@@ -12,14 +12,17 @@
 // Without arguments: summon_life on a few typed-in numbers, then, with the
 // game data, a Necromancer's Raise Skeleton through the real
 // Fight::summon_one (the corpse left out), its pet's max life to the 256th,
-// an Amazon's Decoy and a Revive above its owner's level.
+// an Amazon's Decoy, a Raven (its MonProp stupidity's Dim Vision on a hit)
+// and a Revive above its owner's level.
 
 #include <character.hpp>
 #include <character_store.hpp>
+#include <combat.hpp>
 #include <d2s_items.hpp>
 #include <fight.hpp>
 #include <gamedata.hpp>
 #include <gamedata_load.hpp>
+#include <item_events.hpp>
 #include <level.hpp>
 #include <level_ids.hpp>
 #include <monsters.hpp>
@@ -228,6 +231,28 @@ int raise_check(const GameData& data) {
     const int calc2 = std::max(d2d::rules::eval_calc(data.skills, raven_row.calc[1], world->fight.calc_env(), raven_id, 5), 1);
     world->fight.summon_one(raven_row, data.monsters.row(raven_row.summon), 5, world->fight.calc_env(), actor->player.x + 3, actor->player.y + 3, 100000);
     assert(calc2 > 40 && actor->pets.back().monster.stats.level == calc2);
+    // Its MonProp row as it's made (FUN_00573cb0 -> FUN_00573470): druidhawk's stupidity -1, the stat its hits
+    // blind with (FUN_005bfaa0).
+    assert(actor->pets.back().monster.props.stupidity == -1);
+    // Its claw landing on a level-1 zombie: Dim Vision (row 71) at the level rules::stupidity_level rolls on the
+    // Raven's seed, then its special AI 10 (FUN_005c39c0 -> FUN_005c35c0 -> FUN_005c34b0).
+    {
+        auto& raven = actor->pets.back();
+        auto& blinded = world->fight.monsters.emplace_back();
+        blinded.type = data.monsters.row("zombie1");
+        blinded.id = 777;
+        blinded.stats.level = 1;
+        blinded.stats.hit_points = blinded.hit_points = 100;
+        auto roll_seed = raven.monster.seed;
+        const int dim = d2d::rules::stupidity_level(-1, raven.monster.stats.level, 1, false, roll_seed);
+        d2d::rules::Blow claw;
+        claw.hit = true;
+        world->fight.pet_strike(raven, world->fight.monsters.size() - 1, claw, 100000);
+        assert(dim > 0 && raven.monster.seed.low == roll_seed.low);
+        assert(blinded.curse.skill == data.skills.by_name.at("Dim Vision") && blinded.curse.level == dim && blinded.curse.until > 100000);
+        assert(blinded.special == 10);
+        world->fight.monsters.pop_back();
+    }
     // Revive at 1 on a level-60 zombie's corpse: its life rolled at 60, then x 40 / 60 with the level 40
     // (FUN_005c56c0), then calc1 % (FUN_005c4470).
     const int revive_id = data.skills.by_name.at("Revive");

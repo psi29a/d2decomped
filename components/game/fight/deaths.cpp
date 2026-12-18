@@ -780,6 +780,23 @@ auto Fight::pet_strike(Pet& pet, std::size_t target, const d2d::rules::Blow& blo
             if (const int slow = d2d::rules::item_slow(pet.slow, 1, victim.target(*game_data).special, boss, false, victim.boss == d2d::rules::Boss::superunique))
                 put_slow(*game_data, victim, slow, now_ms);
         }
+        // Its stupidity's domeleedamage (stat 113 func 9, FUN_005bfaa0; the Raven's MonProp, druidhawk's -1), on
+        // its own seed against the struck monster's level (rules::stupidity_level). A level gives FUN_005c39c0's
+        // Dim Vision (Skills.txt row 71, 0x47): its auralen (+0x60) at that level over the difficulty's
+        // AiCurseDivisor (+0x1c, 0 none), put by FUN_005c35c0 with the record's +8 set: a monster not neutral
+        // (FUN_006259b0) that swaps_ai lets (FUN_0056e2f0), curse_takes (FUN_005c3420), then special AI 10 by
+        // its state (FUN_005c34b0). Neither FUN_005c39c0 nor the put (FUN_0056e970) holds the length to a floor.
+        if (auto& victim = monsters[target]; landed && pet.monster.props.stupidity != 0 && victim.type >= 0) {
+            constexpr int kDimVision = 71;
+            const int dim = d2d::rules::stupidity_level(pet.monster.props.stupidity, pet.monster.stats.level, victim.stats.level, false, pet.monster.seed);
+            if (const auto* row = game_data->skills.get(kDimVision); row && dim > 0 && victim.align != 1 && victim.align != 2
+                                                                    && swaps_ai(*game_data, victim) && curse_takes(*game_data, victim)) {
+                int length = calc(*row, row->auralen, dim);
+                if (const int divisor = game_data->curse_divisor[std::size_t(std::clamp(game_difficulty, 0, 2))]; divisor != 0) length /= divisor;
+                if (put_state(*game_data, victim, { kDimVision, dim, now_ms + std::uint32_t(std::max(length, 0)) * 40, true }, now_ms))
+                    ai_toggle(*game_data, victim, 10);
+            }
+        }
         // A MonProp thorns monster's flat value back on the pet (FUN_005bf670 -> FUN_0057c1e0),
         // through its physical resistance including active buffs/curses (Fade, Amplify Damage, Decrepify).
         if (landed && thorns > 0) {

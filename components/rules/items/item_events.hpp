@@ -18,7 +18,7 @@
 namespace d2d::rules {
 
 // ItemStatCost rows that carry an item event.
-inline constexpr int kStatHealAfterKill = 86, kStatHowl = 112, kStatDamageToMana = 114, kStatFreeze = 134, kStatManaAfterKill = 138,
+inline constexpr int kStatHealAfterKill = 86, kStatHowl = 112, kStatStupidity = 113, kStatDamageToMana = 114, kStatFreeze = 134, kStatManaAfterKill = 138,
                      kStatHealAfterDemonKill = 139, kStatSkillOnAttack = 195, kStatSkillOnKill = 196,
                      kStatSkillOnDeath = 197, kStatSkillOnHit = 198, kStatSkillOnLevelUp = 199,
                      kStatSkillOnGetHit = 201;
@@ -104,6 +104,10 @@ struct EventCast {
 // Freeze target (FUN_005bfc60): the freeze length (frames) its record
 // carries, 0 none. `missile`: the event is domissiledamage (6).
 [[nodiscard]] int item_freeze_length(int value, int wearer_level, int other_level, bool missile, Rng& seed);
+
+// Stupidity (FUN_005bfaa0): the level of the Dim Vision it puts on the
+// monster struck, 0 none. `missile`: the event is domissiledamage (6).
+[[nodiscard]] int stupidity_level(int value, int wearer_level, int other_level, bool missile, Rng& seed);
 
 // Hit causes the monster to flee (FUN_005bfa10): the roll out of 128.
 [[nodiscard]] bool howl_roll(int value, Rng& seed);

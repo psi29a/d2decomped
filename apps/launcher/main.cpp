@@ -660,6 +660,29 @@ public:
         fullscreen_->setVisible(false);
 #endif
 
+        // An .mpq that stands in for patch_d2.mpq for this launcher session
+        // only: d2d gets it as $D2_PATCH_INSTALLER, nothing is saved.
+        overrideMpq_ = new QLabel(tr("Patch override: none"), this);
+        overrideMpq_->setTextInteractionFlags(Qt::TextSelectableByMouse);
+        pickOverride_ = new QPushButton(tr("Override patch_d2.mpq..."), this);
+        pickOverride_->setToolTip(tr("d2d loads this .mpq instead of patch_d2.mpq. Not saved: pick it again each time the launcher starts."));
+        connect(pickOverride_, &QPushButton::clicked, this, &MainWindow::pickOverride);
+        clearOverride_ = new QPushButton(tr("Clear"), this);
+        clearOverride_->setEnabled(false);
+        connect(clearOverride_, &QPushButton::clicked, this, [this] {
+            override_mpq_.clear();
+            overrideMpq_->setText(tr("Patch override: none"));
+            overrideMpq_->setToolTip({});
+            clearOverride_->setEnabled(false);
+            refresh();
+        });
+#ifdef Q_OS_ANDROID
+        // Launch there is an intent, which can't carry the environment.
+        overrideMpq_->setVisible(false);
+        pickOverride_->setVisible(false);
+        clearOverride_->setVisible(false);
+#endif
+
         launch_ = new QPushButton(tr("Launch"), this);
         launch_->setDefault(true);
         connect(launch_, &QPushButton::clicked, this, &MainWindow::launch);
@@ -740,6 +763,14 @@ public:
         optionsRow->addStretch();
 #endif
         layout->addLayout(optionsRow);
+
+#ifndef Q_OS_ANDROID
+        auto* overrideRow = new QHBoxLayout;
+        overrideRow->addWidget(overrideMpq_, 1);
+        overrideRow->addWidget(pickOverride_);
+        overrideRow->addWidget(clearOverride_);
+        layout->addLayout(overrideRow);
+#endif
 
         auto* btnRow = new QHBoxLayout;
         btnRow->addWidget(fetchBins_);
@@ -1122,6 +1153,27 @@ private:
         refresh();
     }
 
+    // The session-only patch_d2.mpq stand-in (see overrideMpq_). Never
+    // persisted: launch() hands it to d2d as $D2_PATCH_INSTALLER.
+    void pickOverride() {
+        QFileDialog dlg(this, tr("Override patch_d2.mpq"), QDir::homePath(), tr("MPQ archive (*.mpq)"));
+        dlg.setFileMode(QFileDialog::ExistingFile);
+        dlg.setOptions(macos_dlg_opts() | dlg.options());
+        if (dlg.exec() != QDialog::Accepted || dlg.selectedFiles().isEmpty()) return;
+        const QString picked = QFileInfo(dlg.selectedFiles().first()).absoluteFilePath();
+        try {
+            const d2d::mpq::Archive archive(to_path(picked));
+        } catch (const std::exception&) {
+            QMessageBox::warning(this, tr("Cannot open"), tr("Not an MPQ archive (or corrupt): %1").arg(picked));
+            return;
+        }
+        override_mpq_ = picked;
+        overrideMpq_->setText(tr("Patch override: %1").arg(QFileInfo(picked).fileName()));
+        overrideMpq_->setToolTip(picked);
+        clearOverride_->setEnabled(true);
+        refresh();
+    }
+
     void refresh() {
         const auto install = classify_dir(path_);
         const bool ok = install && d2d::install::usable(*install);
@@ -1138,14 +1190,14 @@ private:
         const bool patched = !patch_path_.isEmpty() && QFileInfo(patch_path_).isFile();
         if (ok && !patch_path_.isEmpty())
             msg += "\n" + (patched ? tr("Patch layer: %1").arg(patch_path_) : tr("⚠ Patch layer missing: %1").arg(patch_path_));
-        // d2d's own order: $D2_PATCH_INSTALLER (which d2d inherits from us) when
-        // it names a file, else `patch =`. d2d reads a relative one from the
-        // engine's folder, launch()'s working directory.
+        // d2d's own order: $D2_PATCH_INSTALLER (the override, else what d2d
+        // inherits from us) when it names a file, else `patch =`. d2d reads a
+        // relative one from the engine's folder, launch()'s working directory.
         const QString engine = engineBinaryPath();
         const auto as_d2d_reads = [&engine](const QString& path) {
             return path.isEmpty() || !QDir::isRelativePath(path) || engine.isEmpty() ? path : QFileInfo(engine).dir().filePath(path);
         };
-        const QString patch_env = as_d2d_reads(qEnvironmentVariable("D2_PATCH_INSTALLER"));
+        const QString patch_env = !override_mpq_.isEmpty() ? override_mpq_ : as_d2d_reads(qEnvironmentVariable("D2_PATCH_INSTALLER"));
         const QString patch_layer = !patch_env.isEmpty() && QFileInfo(patch_env).isFile() ? patch_env : as_d2d_reads(patch_path_);
         // Launch needs 1.14d's data, which d2d refuses to start without, and the d2d binary.
         const bool has_114d = ok && d2d::install::patch_problem(install->dir, to_path(patch_layer)).empty();
@@ -1198,13 +1250,21 @@ private:
         auto* process = new QProcess(qApp);
         process->setProgram(engine);
         process->setWorkingDirectory(QFileInfo(engine).absolutePath());
+        auto environment = QProcessEnvironment::systemEnvironment();
+        bool environment_changed = false;
         if (crashReports_->isChecked() && *d2::kSentryDsn != '\0') {
             process->setArguments({ "--send-crash-reports" });
-            auto environment = QProcessEnvironment::systemEnvironment();
             environment.insert("SENTRY_DSN", QString::fromUtf8(d2::kSentryDsn));
             environment.insert("D2D_CRASH_NOTES", crashNotes_->text());
-            process->setProcessEnvironment(environment);
+            environment_changed = true;
         }
+        // d2d ranks $D2_PATCH_INSTALLER above d2d.cfg's `patch =` and the
+        // install's patch_d2.mpq (main.cpp), so the override needs no switch.
+        if (!override_mpq_.isEmpty()) {
+            environment.insert("D2_PATCH_INSTALLER", QDir::toNativeSeparators(override_mpq_));
+            environment_changed = true;
+        }
+        if (environment_changed) process->setProcessEnvironment(environment);
         // Under Steam's gamepad UI, stay alive until d2d exits: Steam ends
         // the session (and raises its own UI) when its child exits.
         const bool wait = steam_gamepad_ui();
@@ -1490,6 +1550,10 @@ private:
     QWidget* foundBox_{};
     std::vector<d2d::install::Install> installs_;
     QString patch_path_, source_ = "manual";
+    QString override_mpq_;   // pickOverride's .mpq, this session only; empty if none
+    QLabel* overrideMpq_{};
+    QPushButton* pickOverride_{};
+    QPushButton* clearOverride_{};
     QLabel* version_{};
     QPushButton* install_{};
     QPushButton* fetchBins_{};

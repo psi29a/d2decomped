@@ -661,6 +661,20 @@ std::optional<NearHolder> near_room_holder(const GameData& game_data, const Leve
     return std::nullopt;
 }
 
+// A player's Leap start (srvstfunc 40, FUN_005d9d50) asks FUN_005d9ce0 of the
+// skill's target point (FUN_0056d2c0) before FUN_005d9a10 pulls it back to
+// aurarange: the caster in a room (FUN_00620bb0), the point in that room or
+// its near list (FUN_00463740), and that room's level not a town
+// (FUN_0061ab00: FUN_006426a0 on its level id, levels 1, 40, 75, 103, 109)
+// unless the row's InTown (+5 bit 0). A refusal fails the start.
+bool leap_point_open(const GameData& game_data, const Level& level, float from_x, float from_y, int to_x, int to_y, bool skill_in_town,
+                     const Spawning* spawning) {
+    const int from = room_holding(room_rects(level), level, from_x, from_y);
+    if (from < 0) return false;
+    const auto holder = near_room_holder(game_data, level, std::size_t(from), to_x, to_y, spawning);
+    return holder && (skill_in_town || !d2d::rules::level_ids::is_town(holder->level->id));
+}
+
 std::vector<AutomapRoom> automap_rooms(const GameData& game_data, const Level& level, float x, float y) {
     const int room = room_holding(room_rects(level), level, x, y);
     if (room < 0) return {};
