@@ -377,7 +377,9 @@ def model_run(case, mutation=None):
                 if nxt == 0:
                     break
             if acc <= y < acc + height and mutation != "line_window_dropped":
-                bound = len(buf) - 1 if mutation == "caret_bound_off_by_one" else len(buf)
+                bound = len(buf) - (1 if wrapped else 0)
+                if mutation == "caret_bound_off_by_one":
+                    bound += 1 if wrapped else -1
                 index = 1
                 if x > span(buf, 1):
                     while index <= bound:
@@ -472,6 +474,8 @@ class Rig:
 
     # --- the stand-ins: each records what the body hands over and answers per case
     def on_callback(self, e):
+        if e.arg(0) != self.record:
+            raise CaseFailure(f"the callback got {e.arg(0):#x}, not the record pointer {self.record:#x}")
         self.log.append(("Callback",))
         return self.case.cb_result
 
