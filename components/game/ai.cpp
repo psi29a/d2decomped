@@ -981,7 +981,10 @@ void andariel_missile(const GameData& game_data, const Monster& monster, const s
                          now_ms + std::uint32_t(std::max(missile_info.range, 1)) * 40, stats });
     missiles.back().level = lvl; missiles.back().aim_at = { monster.unit.x + dx, monster.unit.y + dy }; missiles.back().owner = monster.id;
     missiles.back().owner_align = monster.align;
-    if (carried) missiles.back().skill = carried->id;
+    if (carried) {
+        missiles.back().skill = carried->id;
+        meteor_centre(missiles.back(), *carried, d2d::rules::eval_calc(game_data.skills, carried->calc[0], {}, carried->id, lvl), lvl);
+    }
     // A MissileSkill row (firearrow, coldarrow: MonFireArrow's, MonColdArrow's) takes its weapon share from the skill
     // that fired it, unless its own SrcDamage is -1: over 0 its hits carry hit flag 0x20 (MissileInfo::weapon_share).
     if (carried && missile_info.missile_skill && (missile_info.src_damage & 0xff) != 0xff) missiles.back().skill_share = carried->srcdam_raw & 0xff;
@@ -4381,6 +4384,16 @@ Missile missile_from(const Missile& from, const GameData::MissileInfo& info, flo
                  now_ms + std::uint32_t(std::max(info.range + info.lev_range * from.level, 1)) * 40, missile_blow(info, element, from.src.level) };
     out.level = from.level; out.owner = from.owner; out.owner_align = from.owner_align;
     return out;
+}
+
+// Client do 9 (FUN_004d39c0) and hit 18 (FUN_004cf9b0) read the centre's skill and level (FUN_0064a280 /
+// FUN_0064a210): do 9 the skill's calc1 (+0x138, FUN_00646ca0) held to 1..60, the light it grows to; hit 18
+// Param3 + (level - 1) x Param4 (+0x150 / +0x154; 0 below level 1), the Range (FUN_004cd540 flag 0x8000) of
+// its CltHitSubMissile2..4.
+void meteor_centre(Missile& centre, const d2d::rules::Skill& skill, int calc1, int lvl) {
+    if (!centre.info) return;
+    if (centre.info->clt_do == 9) centre.clt_light_to = std::clamp(calc1, 1, 60);
+    if (centre.info->clt_hit == 18) centre.clt_hit_range = lvl < 1 ? 0 : skill.par[2] + (lvl - 1) * skill.par[3];
 }
 
 // Fire Hit's and Jab's hit (FUN_005cae40, FUN_005db2d0): the swing's S1 damage

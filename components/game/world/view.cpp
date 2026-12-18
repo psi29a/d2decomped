@@ -224,7 +224,7 @@ auto World::view() const -> View {
             for (const auto& missile : fight.missiles)
                 if (missile.info && !missile.unseen)   // the server's alone (Blizzard's shards): the client shows its own
                     view.missiles.push_back({ missile.info, missile.x, missile.y, missile.dir, missile.born, missile.sound, missile.anim_rate, missile.motion_z, missile.dies,
-                                              missile.client_seeded ? std::optional{ missile.client_seed } : std::nullopt, missile.motion });
+                                              missile.client_seeded ? std::optional{ missile.client_seed } : std::nullopt, missile.motion, missile.light });
         }
         if (actor->attack_mon >= 0 && std::size_t(actor->attack_mon) < fight.monsters.size()) view.attack = fight.monsters[std::size_t(actor->attack_mon)].id;
         view.attack_skill = actor->attack_skill;

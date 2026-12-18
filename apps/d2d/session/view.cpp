@@ -546,8 +546,9 @@ Lighting frame_light(const Scene& scene, const View& view, float cam_x, float ca
         const int lit_now = int(portal_look(scene, portal.which).lit[std::size_t(d2d::game::mode_index(portal_mode(scene, portal, now).first))]) >> 1;
         lamp_static(key, portal.x, portal.y, eased(key, lit_now, lit_now), portal.born);
     }
-    for (const auto& missile : view.missiles) if (missile.info) stamp(missile.x, missile.y, missile.info->light);
-    for (const auto& missile : effects) if (missile.info) stamp(missile.x, missile.y, missile.info->light);
+    const auto shot_light = [](const View::Shot& missile) { return missile.light >= 0 ? missile.light : missile.info->light; };
+    for (const auto& missile : view.missiles) if (missile.info) stamp(missile.x, missile.y, shot_light(missile));
+    for (const auto& missile : effects) if (missile.info) stamp(missile.x, missile.y, shot_light(missile));
     // States' overlays light their unit (Overlay.txt: InitRadius growing to
     // Radius, FUN_00474160 / FUN_00474290); a plain light, its colour
     // dropped like every light's here.

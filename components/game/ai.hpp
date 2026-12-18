@@ -237,6 +237,8 @@ d2d::rules::MonStats monster_shot_stats(const GameData::MissileInfo& info, d2d::
 // `info` from (x, y) cells along (dx, dy), as `from`'s (its owner, level, monster level), with its own row's
 // blow.
 Missile missile_from(const Missile& from, const GameData::MissileInfo& info, float x, float y, float dx, float dy, std::uint32_t now_ms);
+// What a Meteor-like centre's client do 9 and hit 18 take from the skill that made it (`calc1` its calc1 at `lvl`).
+void meteor_centre(Missile& centre, const d2d::rules::Skill& skill, int calc1, int lvl);
 
 // A random unique's name.
 std::string unique_name(const GameData& game_data, int name_seed);

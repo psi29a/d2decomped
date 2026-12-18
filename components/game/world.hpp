@@ -196,7 +196,8 @@ struct View {
     struct Shot { const GameData::MissileInfo* info = nullptr; float x = 0, y = 0; int dir = 0; std::uint32_t born = 0; int sound = 0; int anim_rate = 0; int motion_z = 0;
                   std::uint32_t dies = 0;      // when its Range runs out (a ground fire's frames left, rules::ground_fire_frame), 0 unknown
                   std::optional<d2d::rules::Rng> client_seed;   // its client unit's seed as made (Missile::client_seed), none yet
-                  d2d::rules::MotionRecord motion; };                 // its motion record as launched (Missile::motion)
+                  d2d::rules::MotionRecord motion;              // its motion record as launched (Missile::motion)
+                  int light = -1; };                            // its light radius now (Missile::light), -1 its row's
     std::vector<Shot> missiles;
     int attack = -1, attack_skill = 0;     // the monster the player's attacking (unit id), with what
     std::vector<Loot::GroundItem> ground;  // the level's floor

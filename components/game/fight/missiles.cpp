@@ -576,6 +576,7 @@ auto Fight::launch(const GameData::MissileInfo& missile_info, const d2d::rules::
         if (dx != 0 || dy != 0) missile.aim_at = std::pair{ x + dx, y + dy };
         seed_pierce(missile, casting_merc);
         seed_made(missile);
+        meteor_centre(missile, skill, calc(skill, skill.calc[0], lvl), lvl);
         pending.push_back(std::move(missile));
         return pending.back();
     }

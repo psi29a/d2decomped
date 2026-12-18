@@ -2,7 +2,8 @@
 // test-links: game
 // A missile's height (Shot::motion_z: Hurricane's debris, rand(cltcalc2) up, FUN_004f1a30) crosses the
 // view codec. Every View goes through it, a local game's too (ClientSession::publish), so without it the
-// debris drew on the ground. Its motion record as launched (Shot::motion: Meteor's fall) crosses it too.
+// debris drew on the ground. Its motion record as launched (Shot::motion: Meteor's fall) and its own light
+// radius (Shot::light: the centre's growing light, the white light's 12) cross it too.
 
 #include <gamedata.hpp>
 #include <motion.hpp>
@@ -26,6 +27,7 @@ int main() try {
     View::Shot grounded = lifted;
     grounded.motion_z = 0;
     grounded.motion = { { -885, 0, 1475 }, { 15, 0, -25 } };
+    grounded.light = 12;
     sent.missiles = { lifted, grounded };
 
     ViewEncoder encoder;
@@ -34,7 +36,7 @@ int main() try {
     assert(received.missiles.size() == 2);
     assert(received.missiles[0].info == &swoosh && received.missiles[0].motion_z == -25 && received.missiles[0].dies == 2400);
     assert(received.missiles[1].motion_z == 0 && received.missiles[1].dir == 7 && received.missiles[1].born == 1200);
-    assert(received.missiles[0].motion.none());
+    assert(received.missiles[0].motion.none() && received.missiles[0].light == -1 && received.missiles[1].light == 12);
     assert(received.missiles[1].motion.position == grounded.motion.position && received.missiles[1].motion.velocity == grounded.motion.velocity);
     std::printf("OK: a missile's height round-trips the view codec\n");
     return 0;

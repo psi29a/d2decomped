@@ -719,6 +719,9 @@ struct Missile {
     float target_x = 0, target_y = 0;                     // where it was sent (Molten Boulder), a spiral's centre, the circle Hurricane's debris goes round
     int motion_z = 0;                         // its drawn height, pixels, negative up (View::Shot::motion_z): Hurricane's debris
     d2d::rules::MotionRecord motion;                // its motion record as launched (a falling Blizzard shard, Meteor's meteor), stepped each frame it lives
+    int light = -1;                           // its light radius now, subtiles (FUN_004742d0); -1 its row's Light
+    int clt_light_to = 0;                     // a client do 9 centre's: the light it grows to (meteor_centre); 0 no skill
+    int clt_hit_range = 0;                    // a client hit 18 centre's: its CltHitSubMissile2..4's Range (meteor_centre)
     int trail_loops = 0;                      // a monster's do 2: the frames its trail's SubLoop adds (FUN_0059fa30's [0xd] x the sub's loop)
     int rider = -1;                           // the unit it rides (do 20, FUN_005a99e0: Blade Sentinel's blade on its bladecreeper), a Monster::id
     int infected = -1;                        // a Rabies plague's (do 30) unit: a Monster::id, or -2 - 2 x Hero::id for a player
