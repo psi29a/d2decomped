@@ -1,6 +1,6 @@
 # sbig_add_core — FUN_00422300 (game.exe 1.14d)
 
-`FUN_00422300` (0x422300..0x422432, stdcall RET 8 with two SBig blocks a
+`FUN_00422300` (0x422300..0x422434, stdcall RET 8 with two SBig blocks a
 and b on the stack, the destination block passed implicitly in ESI by
 `sbig_add` FUN_00423790) adds a to b into the destination block
 digit-wise. It is the core behind the sbig_add row in names.tsv:293 and
