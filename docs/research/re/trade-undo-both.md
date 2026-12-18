@@ -2,7 +2,7 @@
 
 `game.exe` 1.14d (SHA-256
 `631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf`), read from the disassembly of
-`0x567b00..0x567c62`, 2026-12-18. player-frontier.md lists this routine as `trade_undo_both` and
+`0x567b00..0x567c64`, 2026-12-18. player-frontier.md lists this routine as `trade_undo_both` and
 `trade_accept_check.py` hooks it as the undo of a failed accept; this page re-reads the body and ties
 it to its own oracle.
 
