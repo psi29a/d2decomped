@@ -23,7 +23,7 @@ monstats record 290, so this file keeps it as a number.
 | 005c68a6..ac | `PUSH ESI` / `MOV ESI,[EBP+8]` / `TEST` / `JZ 005c68f0` | the value moves to ESI; a zero value jumps to the refill block below |
 | 005c68ae..b5 | `CALL 0x451f80` / `TEST` / `JZ 005c6901` | monstats_row(290) (ECX still holds the +0x4 word): a null row leaves the value unchanged |
 | 005c68b7..c1 | `MOVZX EAX,word[EAX+0x170]` / `TEST AX,AX` / `JL 005c6901` | the monster record's +0x170 skill word (the first of its eight skill words per client-monster-init.md); a negative one leaves the value unchanged |
-| 005c68c3..cb | `MOVSX ECX,AX` / `CALL 0x4f4110` / `IMUL EAX,ESI` | row_23c_field_348 reads the dword at offset 348 of the skills-table row (stride 572, collision.md:2200) and multiplies it with the value; the low word is the product |
+| 005c68c3..cb | `MOVSX ECX,AX` / `CALL 0x4f4110` / `IMUL EAX,ESI` | row_23c_field_348 reads the dword at offset 348 of the skills-table row (stride 572, collision.md:2200) and multiplies it with the value; EAX keeps the full 32-bit product (its low 16-bit word is the value used later) |
 | 005c68ce..df | `MOV ECX,EAX` / `MOV EAX,0x51eb851f` / `IMUL ECX` / `SAR EDX,5` / `MOV EAX,EDX` / `SHR EAX,0x1f` / `ADD EAX,EDX` | the product times the 0x51eb851f magic (2^37/100 rounded up), the high word shifted down 32 then 5 — a division by 100 — plus one more whenever the quotient lands negative; ECX keeps the undivided product into the call |
 | 005c68e1..ed | `CALL 0x5c5f10` / `SUB ESI,EAX` / `MOV EAX,ESI` / pops / `RET 4` | heal_unit_life takes that quotient as the amount and the unit from EBX (names.tsv: adds to stat 6 capped at the maximum, returns what fitted); the value minus the fitted healing comes back |
 | 005c68f0..fc | `PUSH EBX` / `CALL 0x625d10` / `PUSH 0` / `PUSH EAX` / `PUSH 6` / `PUSH EBX` / `CALL 0x627260` | the zero-value block: d2d_unit_max_life (unit pushed, RET 4) answers the maximum, which goes onto stat 6 through the packed stat write (unit, 6, max, flag 0), and ESI=0 comes back |
@@ -32,8 +32,10 @@ monstats record 290, so this file keeps it as a number.
 
 The function is a split of one value into two destinations: the part
 `healed = field(290's skill word) × value / 100` (rounded up on the negative
-side) goes directly into the unit's life through heal_unit_life, and the rest —
-what the function answers — is what the caller folds into its state. A zero
+side) is requested from heal_unit_life, which caps the healing at the unit's
+maximum life and returns the fitted amount (0 for a request below 1); that
+fitted amount is subtracted, and the rest — what the function answers — is
+what the caller folds into its state. A zero
 value takes the other branch: life jumps to the unit's maximum and the
 answer is 0. The early exits hand the untouched value back, so the gate units
 (record words other than 290, a negative skill word) behave like "no classic
