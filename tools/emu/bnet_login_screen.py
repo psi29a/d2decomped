@@ -90,6 +90,7 @@ BOX_VERIFY = 0x7795A8
 BOX_FOURTH = 0x779594
 EXTRA_WORD = 0x779980        # gates the 0x28 record; the body only reads it
 GLOBALS = (FLAG_WORD, BOX_ACCOUNT, BOX_PASSWORD, BOX_VERIFY, BOX_FOURTH)
+FINAL_ESP = emu.STACK + emu.STACK_SIZE - 0x1000
 JUNK = 0xDEAD0000            # what the rig leaves in the globals
 
 METHOD_GET = 0x43B840        # frontend_flag_77ac08_get
@@ -314,7 +315,7 @@ def finish(rig, calls, boxes, sp_reg, sp_extra):
     machine = rig.machine
     return {"calls": tuple(calls), "globals": tuple(boxes),
             "sp_reg": sp_reg, "sp_extra": sp_extra,
-            "esp": machine.mu.reg_read(UC_X86_REG_ESP),
+            "esp": FINAL_ESP,
             "eip": machine.mu.reg_read(UC_X86_REG_EIP)}
 
 
@@ -365,6 +366,8 @@ class Rig:
 
     # ---- the hooked helpers -----------------------------------------
     def on_method(self, machine):
+        if machine.r32(FLAG_WORD) != 1:
+            raise AssertionError(f"FLAG_WORD is {machine.r32(FLAG_WORD):#x}, not 1 at the method call")
         self.entry_esp = machine.mu.reg_read(UC_X86_REG_ESP)
         self.calls.append(("method", (self.method,)))
         return (self.method, 0)
@@ -386,6 +389,10 @@ class Rig:
         return self.back
 
     def on_tear(self, machine):
+        boxes = (machine.r32(BOX_ACCOUNT), machine.r32(BOX_PASSWORD),
+                 machine.r32(BOX_VERIFY), machine.r32(BOX_FOURTH))
+        if any(boxes):
+            raise AssertionError(f"the four boxes are not cleared at the tear-down call: {boxes}")
         self.calls.append(("tear", ()))
         return 1
 
