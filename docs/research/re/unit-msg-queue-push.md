@@ -5,7 +5,7 @@ Two functions traced here, `build/gaps/functions.tsv` rows `00571a10` and
 The push is read from the disassembly (129 bytes, a plain `RET`) and its two
 callees; run by `tools/emu/unit_msg_queue_push.py` (`--mutation-check`),
 which hooks both callees, records the words they are handed and reads the
-node and the two queue links back after the run. The post (108 bytes,
+node and the two queue links back after the run. The post (110 bytes,
 `RET 0x8`) runs by `tools/emu/unit_msg_queue_post.py` (`--mutation-check`)
 with the same rig shape. Re-check with
 `"$GHIDRA_INSTALL_DIR/support/analyzeHeadless" ... -postScript Disasm 0x571a10 0x571a90`.
