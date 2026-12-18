@@ -105,12 +105,12 @@ class Case:
                 machine.w32(node + NODE_FIELD0, field0)
                 machine.w32(node + NODE_FIELD1, field1)
                 nodes.append(node)
-            for node, (_ident, _field0, _field1, answer) in zip(nodes, self.nodes):
+            for node, (_ident, _field0, _field1, answer) in zip(nodes, self.nodes, strict=True):
                 # the slot Emu.hook would take next, so CALL EAX reaches the callback below
                 slot = emu.STUB + 16 * (len(machine.slots) + 1)
                 machine.slots[slot] = ("hook_event_cb", lambda e, a=answer: (WORLD.on_cb(e, a), CB_ARITY))
                 machine.w32(node + NODE_CALLBACK, slot)
-            for node, following in zip(nodes, nodes[1:]):
+            for node, following in zip(nodes, nodes[1:], strict=False):
                 machine.w32(node + NODE_NEXT, following)
             if nodes:
                 machine.w32(nodes[-1] + NODE_NEXT, 0)
