@@ -7,7 +7,7 @@ Run: cd tools/emu && .venv/bin/python harem_blocker_spawn.py --exe /path/to/game
 
 # gaps-runs: 0059b710
 
-`FUN_0059b710` (191 bytes, 0x59b710..0x59b7cf) takes the type 0xb chain
+`FUN_0059b710` (191 bytes, 0x59b710..0x59b7ce) takes the type 0xb chain
 entry in ECX and the event in EDX (its one caller `FUN_005449e0` at
 0x544acf passes both after the walk; bare `RET`, no stack word):
 
@@ -74,8 +74,7 @@ import struct
 from pathlib import Path
 
 from unicorn import x86_const
-from unicorn.x86_const import (UC_X86_REG_EAX, UC_X86_REG_EBX, UC_X86_REG_ECX,
-                               UC_X86_REG_EDX, UC_X86_REG_EDI, UC_X86_REG_ESI,
+from unicorn.x86_const import (UC_X86_REG_ECX, UC_X86_REG_EDX,
                                UC_X86_REG_ESP, UC_X86_REG_EIP)
 
 import emu
