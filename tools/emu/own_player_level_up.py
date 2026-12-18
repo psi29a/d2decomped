@@ -154,11 +154,13 @@ LOCAL3 = ENTRY_ESP - 8                       # [EBP-0x4]
 WINDOW = 0x30                                # the frame below the entry ESP
 ABOVE = 8                                    # the caller side of the entry ESP
 REGISTERS = ("eax", "ebx", "ecx", "edx", "esi", "edi", "ebp")
-BLOCKS = ((UNIT, UNIT_SIZE), (HEADER, HEADER_SIZE), (SEL_L, SEL_SIZE),
-          (SEL_R, SEL_SIZE), (REC_L, REC_SIZE), (REC_R, REC_SIZE),
-          (NODE1, NODE_SIZE), (NODE2, NODE_SIZE), (NODE3, NODE_SIZE),
-          (ITEM1, ITEM_SIZE), (ITEM2, ITEM_SIZE), (ITEM3, ITEM_SIZE),
-          (INV, INV_SIZE))
+BLOCKS = ((UNIT, UNIT_SIZE + EDGE), (HEADER, HEADER_SIZE + EDGE),
+          (SEL_L, SEL_SIZE + EDGE), (SEL_R, SEL_SIZE + EDGE),
+          (REC_L, REC_SIZE + EDGE), (REC_R, REC_SIZE + EDGE),
+          (NODE1, NODE_SIZE + EDGE), (NODE2, NODE_SIZE + EDGE),
+          (NODE3, NODE_SIZE + EDGE), (ITEM1, ITEM_SIZE + EDGE),
+          (ITEM2, ITEM_SIZE + EDGE), (ITEM3, ITEM_SIZE + EDGE),
+          (INV, INV_SIZE + EDGE))
 NAMES = ("unitb", "headerb", "sel_lb", "sel_rb", "rec_lb", "rec_rb",
          "node1b", "node2b", "node3b", "item1b", "item2b", "item3b",
          "invb")
