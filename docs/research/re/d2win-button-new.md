@@ -15,8 +15,8 @@ label offsets of the built control. The names.tsv row of `control6_set_5c`
 Re-check the disassembly with:
 
 ```sh
-cd d2decomped && source ../env.sh
-"$GHIDRA_INSTALL_DIR/support/analyzeHeadless" tools/ghidra/project D2Decomp \
+H=$(command -v ghidra-analyzeHeadless || echo "$(brew --prefix ghidra)/libexec/support/analyzeHeadless")
+$H tools/ghidra/project D2Decomp \
   -process game.exe -noanalysis -readOnly -scriptPath tools/ghidra/scripts \
   -postScript Disasm 0x501290 0x5013a0 /tmp/bk755-d.txt
 ```
@@ -80,8 +80,9 @@ release `FUN_00501150` pair `char-select.md:160` describes; the draw handler
 at +0x1c is `FUN_00500db0` per `frontend-menu-table.md:179`.
 
 The area pair at +0x54/+0x58 uses `sar`, so the shifts are arithmetic and a
-dimension word with its sign bit set wraps through the `add 0xff` into a
-negative quotient; +0x58 doubles +0x54 only when the word the constructor
+dimension word with its sign bit set wraps through the 32-bit `add 0xff`
+before the `sar 8` (for example `0xffffffff + 0xff = 0xfe`, whose arithmetic
+shift gives 0); +0x58 doubles +0x54 only when the word the constructor
 stored at +0x40 (w6) carries bit 0x20. The test reads +0x40 back through the
 control, so the value w6 brings in decides it at build time; the press and
 release handlers keep state at +0x40/+0x44/+0x48 afterwards
