@@ -574,7 +574,14 @@ void render_world(std::vector<std::uint8_t>& framebuffer,
                 }
             };
             draw_overs(true);
-            if (anchor_x < -200 || anchor_x > screen_w + 200 || anchor_y < -100 || anchor_y > int(kScreenHeight) + 300) continue;
+            // A missile's motion record moves its draw (FUN_004da350's offsets, FUN_00471620): culled where it's drawn.
+            d2d::rules::ScreenShift shift;
+            if (unit.missile) {
+                auto drawn = d2d::rules::motion_draw(unit.missile_motion, int((elapsed_ms - unit.mode_ms) / 40u));
+                drawn.z += unit.missile_z;
+                shift = d2d::rules::motion_screen(drawn);
+            }
+            if (anchor_x + shift.x < -200 || anchor_x + shift.x > screen_w + 200 || anchor_y + shift.y < -100 || anchor_y + shift.y > int(kScreenHeight) + 300) continue;
             std::array<int, 4> bounds{};
             if (unit.missile) {
                 const auto cel = scene.missile_cels.find(unit.missile->name);
@@ -611,10 +618,6 @@ void render_world(std::vector<std::uint8_t>& framebuffer,
                 // Lit as any unit, Trans or not: FUN_004df510 hands FUN_004dc7b0 the unit's light (FUN_00475aa0), and the cel
                 // draw (0x511fb0) takes its light table [light >> 3] under the draw mode's blend (FUN_00471ec0: Trans 1 / 2 ->
                 // draw mode 3 / 4).
-                // Its motion record's draw offsets, stepped once a frame by the client's unit tick (FUN_00480810).
-                auto drawn = d2d::rules::motion_draw(unit.missile_motion, int((elapsed_ms - unit.mode_ms) / 40u));
-                drawn.z += unit.missile_z;
-                const auto shift = d2d::rules::motion_screen(drawn);
                 if (blit_dcc_frame(framebuffer, spr.frame(d2d::game::missile_direction(unit.dir, int(dirs)), std::uint8_t(frame)), upal, anchor_x + shift.x, anchor_y + shift.y, unit.missile->trans))
                     Scene::note_drawn("missiles", unit.missile->cel_file);
                 continue;
