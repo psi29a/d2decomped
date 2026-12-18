@@ -7,7 +7,7 @@ Run: cd tools/emu && .venv/bin/python check_dead_monster_at_coords.py --exe /pat
 
 # gaps-runs: FUN_005429b0
 
-FUN_005429b0 (0x5429b0..0x542ab4, the gaps row records 263 bytes; ECX game, EDX
+FUN_005429b0 (0x5429b0..0x542ab6, the gaps row records 263 bytes; ECX game, EDX
 room, stack x, y, class, `RET 0xc`, the answer in EAX) answers whether a dead
 monster of one class lies at a point. A null game, a null room or a zero x or y
 raises the internal error with the lines 0x6da / 0x6db / 0x6dc through the trio
