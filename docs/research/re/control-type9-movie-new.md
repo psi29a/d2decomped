@@ -183,5 +183,5 @@ dirty fake block with the two flag globals driven per case, frame sentinels
 below the entry ESP and the return word plus the three arguments above it;
 it claims the allocator's size, tag, line and flag, the zeroing, the kind
 tag, the flag OR, the pair and argument stores, the two handler pointers,
-the callback slot, the two centering words (the halving rounding a negative
-delta up), the append's word and the registers the `RET` keeps.
+the callback slot, the two centering words (the halving truncating toward zero
+after dword wrapping), the append's word and the registers the `RET` keeps.
