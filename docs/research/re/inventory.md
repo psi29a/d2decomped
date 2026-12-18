@@ -115,11 +115,12 @@ reads as `kReservedType`. `tests/look_table.inc`
 
 `FUN_0063d900` (ESI alternategfx, EDI code) returns the first entry from 1
 to 0xfe whose code equals ESI, or else EDI, and 0 when none does. Its two
-callers pass an item record's alternategfx (`+0x90`) and code (`+0x80`), and
-an item with no alternategfx has ESI = 0, which equals every empty slot: a
-code that is not in the table then gets the first empty slot's index (98 on
-the 1.14d tables, 131 slots filled) instead of 0, and only an item with a
-non-zero alternategfx can come back unlisted (0). `tools/emu/inventory_look.py`
+callers pass an item record's alternategfx (`+0x90`) and code (`+0x80`). An
+item with no alternategfx would have ESI = 0, which equals every empty slot:
+a code that is not in the table would then get the first empty slot's index
+(98 on the 1.14d tables, 131 slots filled) instead of 0. No 1.14d Items row
+leaves alternategfx blank, so this never fires there (`tests/look_index.inc`,
+`--dump-index`: all 659 rows, the unlisted ones 0). `tools/emu/inventory_look.py`
 runs the build and the lookup on the real Items rows.
 `FUN_0063da70` (EAX item, unit, look,
 tints) writes one item: its component (`FUN_00628660`), 5 for the
