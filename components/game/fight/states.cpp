@@ -113,6 +113,24 @@ bool put_state(const GameData& game_data, Monster& monster, Monster::SkillState 
     return true;
 }
 
+// FUN_0056e580 on the unit taken (Attract FUN_005c3bcc, Conversion FUN_005d0350, Mind Blast FUN_005d7430,
+// Revive's corpse FUN_005c5430): its party's owner (FUN_0058f0d0: AI control +0x28 set, +0x2c's unit, a
+// monster). When that owner is the unit itself, FUN_0058f260 walks its member list (+0x34): each member's
+// +0x2c becomes -1 (+0x30 1, +0x28 the owner's), and the list empties. Otherwise FUN_0058f160 finds the unit
+// in its owner's list by id, resets it the same way and unlinks it. No owner found: nothing.
+// d2d's party is Monster::party_owner (the owner's Monster::id); the owner's own stays.
+void leave_party(std::span<Monster> monsters, Monster& unit) {
+    if (unit.party_owner < 0) return;
+    const auto owner = std::ranges::find(monsters, unit.party_owner, &Monster::id);
+    if (owner == monsters.end()) return;
+    if (&*owner != &unit) {
+        unit.party_owner = -1;
+        return;
+    }
+    for (auto& member : monsters)
+        if (&member != &unit && member.party_owner == unit.id) member.party_owner = -1;
+}
+
 void put_slow(const GameData& game_data, Monster& monster, int slow, std::uint32_t now_ms) {
     if (monster.type < 0 || std::size_t(monster.type) >= game_data.monsters.types.size()) return;
     const auto row = std::size_t(monster.type);

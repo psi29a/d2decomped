@@ -334,6 +334,7 @@ auto Fight::summon_one(const d2d::rules::Skill& skill, int type, int lvl, const 
         // the rest are spawned at their MonStats Level (FUN_005b2f20 -> FUN_005b2a00; the stat init FUN_00573cb0).
         const bool raised = skill.srvdofunc == ServerDoFunction::kRevive && corpse >= 0;
         if (raised) {
+            leave_party(monsters, monsters[std::size_t(corpse)]);    // FUN_005c5430's FUN_0056e580 (0x5c557a) as it's restored
             const auto& body = monsters[std::size_t(corpse)];
             monster.stats = body.stats;
             monster.props = body.props;

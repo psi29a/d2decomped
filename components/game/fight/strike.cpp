@@ -1800,6 +1800,7 @@ auto Fight::build_blow(const d2d::rules::Target& target, d2d::rules::Rng& struck
 // 1..max; d2d applies a minimum of one whole point during Conversion.
 auto Fight::turn_good(Monster& turned, int caster_level) -> void {
         turned.align = 2; turned.set_kind = 0; turned.chase = -1;
+        leave_party(monsters, turned);              // FUN_0056e580 (Conversion 0x5d04e4, Mind Blast 0x5d74ee)
         turned.pet_serial = ++actor->list_serial;   // FUN_005b1900: the caster's newest in its list
         if (turned.stats.level > caster_level && turned.own_level == 0) {
             turned.own_level = turned.stats.level; turned.own_max_life = turned.stats.hit_points;
@@ -2237,6 +2238,7 @@ auto Fight::spot(const d2d::rules::Skill& skill, std::uint32_t now_ms, const Cas
                             // Attract (FUN_005c3b90 -> FUN_005c31f0): evil, FUN_0056e2f0(0x13), alive.
                             put(std::size_t(actor->attack_mon));
                             lure.align = 1;
+                            leave_party(monsters, lure);   // FUN_0056e580 (0x5c3c51), after its alignment
                             within(lure.unit.x, lure.unit.y, calc(skill, skill.aurarange, lvl), [&](std::size_t index) { if (!monsters[index].align) set(monsters[index], 2, lure.id); });
                         }
                     }
