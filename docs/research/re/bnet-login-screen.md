@@ -1,9 +1,9 @@
 # FUN_00435330 — `bnet_login_screen`
 
 The realm and login screen. frontend-menu-table.md:139 has BATTLE.NET (record
-0xa, 0x11 with the expansion) reach it through `FUN_00435d30` with mode 1, and
+0xa, 0x11 with the expansion) reach it through `0x435d30` with mode 1, and
 frontend-menu-table.md:147 has OTHER MULTIPLAYER's OPEN BATTLE.NET
-(`FUN_00435d10`, mode 3) reach it the same way; frontend-mainmenus.md:273
+(`0x435d10`, mode 3) reach it the same way; frontend-mainmenus.md:273
 sends a finished new account back to it and frontend-mainmenus.md:345 a
 finished email change. frontend-char-enter.md:21 names the interface method at
 `DAT_0077abf0+0x68` (the realm front-end table) that the screen calls first.
