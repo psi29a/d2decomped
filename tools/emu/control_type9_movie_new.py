@@ -7,7 +7,7 @@ Run: cd tools/emu && .venv/bin/python control_type9_movie_new.py --exe /path/to/
 
 # gaps-runs: 00506b70
 
-`FUN_00506b70` (191 bytes, 0x506b70..0x506c2e, `RET 0xc`) takes the three
+`FUN_00506b70` (193 bytes, 0x506b70..0x506c30, `RET 0xc`) takes the three
 stack words the kind-9 row of the character-create control table pushes and
 the pair in ECX/EDX, and builds the 0x150-byte kind-9 control. The kind-9
 row of `FUN_004f93c0` (the per-kind dispatch char-create-table.md:180
@@ -77,8 +77,7 @@ import struct
 from pathlib import Path
 
 from unicorn import x86_const
-from unicorn.x86_const import (UC_X86_REG_EAX, UC_X86_REG_EBX, UC_X86_REG_ECX,
-                               UC_X86_REG_EDX, UC_X86_REG_EDI, UC_X86_REG_ESI,
+from unicorn.x86_const import (UC_X86_REG_ECX, UC_X86_REG_EDX,
                                UC_X86_REG_ESP, UC_X86_REG_EIP)
 
 import emu
