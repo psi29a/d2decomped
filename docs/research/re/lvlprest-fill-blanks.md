@@ -18,9 +18,10 @@ Traced 2026-12-17 with tools/emu/lvlprest_fill_blanks.py. 50 bytes, one caller.
 
 One stack word (stdcall, `RET 4`): a LvlPrest id. Signed id <= 0 or >= the row
 count at `[0x744304]+0xc5c` returns AL = 0 with EAX's upper 24 bits holding
-the scaled id; inside the range it answers with the byte at
-`[[0x744304]+0xc58] + id*0x220 + 7` through `MOV AL`, leaving those upper bits
-intact. This is the FillBlanks field of the row drlg.md documents for the three
+the original id (the out-of-range branch reaches `XOR AL,AL` before any `IMUL`);
+inside the range it answers with the byte at
+`[[0x744304]+0xc58] + id*0x220 + 7` through `MOV AL`, leaving the upper bits of
+the scaled row offset intact, as drlg.md gives the family rule. This is the FillBlanks field of the row drlg.md documents for the three
 LvlPrest accessors: its siblings read Animate (+5, FUN_0061dba0, oracled by
 tools/emu/lvlprest_animate.py) and KillEdge (+6, FUN_0061dc20). The only
 caller is 0x4655ec inside FUN_004654c0, which consumes AL only.
