@@ -149,7 +149,7 @@ the class id when the walk ran, and the dropped record when the free ran
 (`0x5431cf` is the last write). EBX, ESI, EDI and EBP come back as they went
 in: the pushes at `0x543146`/`0x543147` and the scan's `0x543171` are the
 pops at the epilogues `0x5431b1` and `0x5431e6`. ESP lands on the entry
-value; `RET 8` pops the return word and the two stack words.
+value plus 12 (the `RET 8` pops the return word and the two stack words).
 
 ## The callers
 
