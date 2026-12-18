@@ -55,11 +55,14 @@ One function per row here; tables sorted by address. Verified with tools/emu/edi
   rebuilt wide at `[EBP-0x42c]` through narrow_to_wide, and FUN_005017d0 measures the units
   **before** the staged one (`EDX = ESI`, 0x4fe5a5..0x4fe5ad). That width plus the `'_'` width
   above the limit sets the wrapped flag `[EBP-0x1c]` and ends the line without consuming the
-  character (0x4fe5c9), so the character opens the next line. A NUL, a CR or an LF ends the
+  character (0x4fe5c9), so the character stays staged in the buffer but opens the next line;
+  on a wrapped line the consumed length is therefore one less than the buffer length. A NUL, a CR or an LF ends the
   line; a CR is then skipped, together with an LF behind it (0x4fe65c..0x4fe66c).
 - The line holding y (`acc <= y < acc + line height`, 0x4fe5d0..0x4fe5e1) runs the caret search
   at 0x4fe5e3..0x4fe627: the index starts at 1, and while x stays above the measured prefix and
-  the index is not past the consumed length it increments and measures again. The remembered
+  the index is not past the consumed length it increments and measures again; the test is
+  `index > consumed` before the increment, so the final measured count can be consumed + 1 and
+  the caret lands at index - 1. The remembered
   caret takes the old +0x25c, and +0x25c takes `(line start - text base) + index - 1`
   (0x4fe632..0x4fe644), the first part being a pointer subtraction against `[EBP-0x12c]`.
 - A walk that places no caret takes 0x4fe684: the remembered caret is the old +0x25c and
@@ -85,9 +88,10 @@ One function per row here; tables sorted by address. Verified with tools/emu/edi
 - tools/emu/editbox_caret_at_point.py plants the box and the record and hooks the callback, the
   two assert helpers and crt_exit, focus_control_set (pinned to the box), set_font (pinned to
   the font id at +0x270), the line height, wide_length (pinned to `box+0x5c`) and both measures.
-  The measure stand-ins read the frame buffers through EBP, so each event pins what the native
-  narrow_to_wide really left in the line buffer; the GetKeyState slot is replaced per case to
-  set and clear bit 15. The rig compares the event log with the return value and the four box
+  The measure stand-ins read the frame buffers through EBP and compute widths from the scripted
+  glyph table; each event logs the prefix count and resulting width, not the character units, so
+  different contents with equal widths log the same. The callback hook is pinned to the record
+  pointer. The GetKeyState slot is replaced per case to set and clear bit 15. The rig compares the event log with the return value and the four box
   words the call may change. Twenty-one mutants planted in the model are caught at --count 1 and
   at the default count (run 2026-12-18: `cd tools/emu && .venv/bin/python editbox_caret_at_point.py
-  --exe <game.exe> --mutation-check`).
+  --exe /path/to/game.exe --mutation-check`).
