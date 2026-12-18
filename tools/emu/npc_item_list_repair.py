@@ -19,7 +19,7 @@ unit's `+0x60` inventory and the item. The answer is the last call's result
 early path) and **EDX** the file string. XrefsTo measured the two call sites
 `005794dd` and `005794fe`, both in `FUN_00579430`. Re-check:
 
-    tools/ghidra/project D2Decomp -process game.exe -noanalysis -readOnly \
+    "$GHIDRA_INSTALL_DIR/support/analyzeHeadless" tools/ghidra/project D2Decomp -process game.exe -noanalysis -readOnly \
         -scriptPath tools/ghidra/scripts -postScript Disasm 0x576c30 0x576cd0 /tmp/d.txt
 
 # gaps-runs: 00576c30
