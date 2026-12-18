@@ -332,7 +332,7 @@ class Rig:
         machine.w32(TAB_SEL, sel & M32)
         machine.w32(PAGE, page & 0xFF)
         machine.w32(GRID, GRID_BASE)
-        for addr, value in zip(RECT, CASE_B):
+        for addr, value in zip(RECT, CASE_B, strict=True):
             machine.w32(addr, value)
         mu.mem_write(REGION, bytes(seeded_region(case)))
         machine.call(FUNC, limit=LIMIT)
