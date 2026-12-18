@@ -116,8 +116,10 @@ def project(x, y, z, ox, oy, gx, gy, claim=None):
     scale = tab_fill(_word(biased) & mask)
     w_w = _word((xa - ya) if claim == "swaps_w_sign" else (ya - xa))
     out1_part = _signed(_word(_word(w_w * scale) * 724)) >> 20
-    half = lambda g: (_signed(g) >> 1 if claim == "halve_plain"
-                      else _signed(_word(g + (1 if _signed(g) < 0 else 0))) >> 1)
+    def half(g):
+        return (_signed(g) >> 1 if claim == "halve_plain"
+                else _signed(_word(g + (1 if _signed(g) < 0 else 0))) >> 1)
+
     out1 = _word(out1_part + half(gx))
     v_w = _word(zs_w * 886 - _word(t_w << 9))
     out2_part = _signed(_word((_signed(v_w) >> 10) * scale)) >> 20
