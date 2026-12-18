@@ -1,9 +1,53 @@
 address	replacement	doc
+004059d0	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
+00405a70	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
+00405c30	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
+00406040	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
+004064c0	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
+004065e0	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
+004066e0	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
+00406a10	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
+00406b20	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
+00406b60	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
 00406ba0	d2d takes the install from its launcher settings	unnamed-frontier.md `install_path_get`
+00406c40	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
+00406d30	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
+00407050	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
+004076b0	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
+00407f80	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
+00407f90	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
+00407ff0	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
+00408000	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
+004082e0	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
+00408660	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
+004088c0	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
+00408900	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
+00408a60	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
+00408ce0	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
+00409020	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
 004091b0	the C++ allocator	frontier-ring.md `pool_size_class`
+00409220	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
+00409240	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
+00409370	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
+00409490	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
+004098b0	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
 00409ab0	d2d owns its memory	src-frontier.md `pool_free_block`
+00409dd0	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
+0040a1f0	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
 0040a4c0	d2d reads synchronously	src-frontier.md `async_data_finish`
 0040a7f0	d2d reads synchronously	src-frontier.md `async_data_done`
+0040abe0	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
+0040b660	d2d's crash reports are Sentry's (off unless turned on)	exceptions.md
+0040b690	d2d's crash reports are Sentry's (off unless turned on)	exceptions.md
+0040b920	d2d's crash reports are Sentry's (off unless turned on)	exceptions.md
+0040bc50	d2d's crash reports are Sentry's (off unless turned on)	exceptions.md
+0040bcb0	d2d's crash reports are Sentry's (off unless turned on)	exceptions.md
+0040bcf0	d2d's crash reports are Sentry's (off unless turned on)	exceptions.md `annotated_stack_dump`
+0040c0f0	d2d's crash reports are Sentry's (off unless turned on)	exceptions.md
+0040c290	d2d's crash reports are Sentry's (off unless turned on)	exceptions.md
+0040c520	d2d's crash reports are Sentry's (off unless turned on)	exceptions.md
+0040cc10	d2d's crash reports are Sentry's (off unless turned on)	exceptions.md
+0040d290	d2d's crash reports are Sentry's (off unless turned on)	exceptions.md
 0040f960	d2d logs through `d2d::log`	unnamed-frontier.md `log_shutdown`
 00410610	d2d logs through `d2d::log`	unnamed-frontier.md `log_printf`
 00410660	d2d logs through `d2d::log`	unnamed-frontier.md `log_printf_to`
@@ -56,9 +100,111 @@ address	replacement	doc
 004e4130	the standard library	unnamed-frontier.md `sqrt_float`
 004e5a20	d2d assembles panel text in C++	source-detail-query-dispatch.md `detail_query_dispatch`
 004f59f0	d2d draws the hand itself and hides or shows the OS cursor through SDL (`Window::show_cursor` / `hide_cursor`, window.hpp), by its own rules	client-frontier.md `os_cursor_hide`
+004f9b60	d2d's front end reads SDL events itself (apps/d2d/frontend)	d2win-messages.md
+004f9bf0	d2d's front end reads SDL events itself (apps/d2d/frontend)	d2win-messages.md
+004f9c80	d2d's front end reads SDL events itself (apps/d2d/frontend)	d2win-messages.md
+004f9ca0	d2d's front end reads SDL events itself (apps/d2d/frontend)	d2win-messages.md
+004f9cc0	d2d's front end reads SDL events itself (apps/d2d/frontend)	d2win-messages.md
+004f9f20	d2d's front end reads SDL events itself (apps/d2d/frontend)	d2win-messages.md
+004fa340	d2d's front end reads SDL events itself (apps/d2d/frontend)	d2win-messages.md
+004fa4c0	d2d's front end reads SDL events itself (apps/d2d/frontend)	d2win-messages.md
+004fa4f0	d2d's front end reads SDL events itself (apps/d2d/frontend)	d2win-messages.md
+004fa6b0	d2d's front end reads SDL events itself (apps/d2d/frontend)	d2win-messages.md
+004fa760	d2d's front end reads SDL events itself (apps/d2d/frontend)	d2win-messages.md
 004fdd90	d2d has no edit box object; its name check takes the typed name as an argument (components/d2s/character_name.hpp)	src-frontier.md `editbox_text`
 005011f0	d2d's front end reads SDL events itself and has no D2Win control callbacks	d2win-key-trigger.md `control6_key_trigger`
 005028a0	d2d's strings own their memory	src-frontier.md `text_list_free`
+00508970	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Glide driver"
+00508fe0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Glide driver"
+005090b0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Glide driver"
+00509210	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Glide driver"
+00509300	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Glide driver"
+005093f0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Glide driver"
+00509400	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Glide driver"
+00509460	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Glide driver"
+005094b0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Glide driver"
+00509500	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Glide driver"
+005095d0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Glide driver"
+00509650	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Glide driver"
+00509670	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Glide driver"
+00509aa0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Glide driver"
+00509b60	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Glide driver"
+00509bc0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Glide driver"
+00509e10	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Glide driver"
+00509ee0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Glide driver"
+0050a0c0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Glide driver"
+0050a260	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Glide driver"
+0050a2d0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Glide driver"
+0050a450	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Glide driver"
+0050a7b0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Glide driver"
+0050a9a0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Glide driver"
+0050abf0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Glide driver"
+0050acc0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Glide driver"
+0050b0d0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Glide driver"
+0050b190	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Glide driver"
+0050b230	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Glide driver"
+0050b390	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Glide driver"
+0050b500	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Glide driver"
+0050b690	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Glide driver"
+0050b7b0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Glide driver"
+0050b9e0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Glide driver"
+0050bba0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Glide driver"
+0050bc90	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Glide driver"
+0050bd30	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Glide driver"
+0050be20	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Glide driver"
+0050bef0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Glide driver"
+0050c3a0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Glide driver"
+0050c490	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Glide driver"
+0050c630	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Glide driver"
+0050c690	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Glide driver"
+0050c890	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Glide driver"
+0050ca00	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Glide driver"
+0050cd40	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Glide driver"
+0050cdd0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Glide driver"
+0050cf70	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Glide driver"
+0050d410	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Glide driver"
+0050d490	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Glide driver"
+0050d4c0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Glide driver"
+0050d6a0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Glide driver"
+0050dbc0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Glide driver"
+0050dbe0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Glide driver"
+0050dc80	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Glide driver"
+0050dca0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Glide driver"
+0050dcd0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Glide driver"
+0050df10	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Glide driver"
+0050df70	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Glide driver"
+0050dfe0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Glide driver"
+0050e040	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Glide driver"
+0050e070	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Glide driver"
+0050e330	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Glide driver"
+0050e370	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Glide driver"
+0050e5d0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Glide driver"
+0050e890	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Glide driver"
+0050ea40	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Glide driver"
+0050eae0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Glide driver"
+0050eb60	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Glide driver"
+0050ebe0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Glide driver"
+0050ec40	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Glide driver"
+0050ecb0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Glide driver"
+0050ed10	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Glide driver"
+0050ed90	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Glide driver"
+0050ef40	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Glide driver"
+0050ef80	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Glide driver"
+0050efe0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Glide driver"
+0050f070	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Glide driver"
+0050f0f0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Glide driver"
+0050f1b0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Glide driver"
+0050f210	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Glide driver"
+0050f320	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Glide driver"
+0050f4d0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Glide driver"
+0050f570	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Glide driver"
+0050f5f0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Glide driver"
+0050f670	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Glide driver"
+0050f6d0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Glide driver"
+0050f750	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Glide driver"
+0050f7c0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Glide driver"
+0050f870	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Glide driver"
+0050f8c0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Glide driver"
 005103b0	d2d has no DirectDraw driver	src-frontier.md `ddraw_error_log`
 00512430	d2d draws its debug text with its own font	source-dddebugfont-build.md `dd_debug_font_build`
 00512700	d2d has no DirectDraw driver	src-frontier.md `ddraw_get_14`
@@ -101,7 +247,191 @@ address	replacement	doc
 006107d0	d2d has no second object clear of this shape	unnamed-frontier.md `stpl_object_clear_b`
 00610800	d2d has no second flagged delete of this shape	unnamed-frontier.md `stpl_delete_flagged_b`
 00610840	d2d has no grow check of this hash table	unnamed-frontier.md `stpl_hash_grow_check`
+006125c0	d2d reads the tables into its own containers (components/txt, gamedata_load): no free to match	datatbls.md "Where d2d does the same"
+00612ea0	d2d reads the tables into its own containers (components/txt, gamedata_load): no free to match	datatbls.md "Where d2d does the same"
+00613d30	d2d reads the tables into its own containers (components/txt, gamedata_load): no loader to match	datatbls.md "Where d2d does the same"
+00613e90	d2d reads the tables into its own containers (components/txt, gamedata_load): no free to match	datatbls.md "Where d2d does the same"
+00617c30	d2d reads the tables into its own containers (components/txt, gamedata_load): no free to match	datatbls.md "Where d2d does the same"
+00617d90	d2d reads the tables into its own containers (components/txt, gamedata_load): no loader to match	datatbls.md "Where d2d does the same"
+00618c90	d2d reads the tables into its own containers (components/txt, gamedata_load): no free to match	datatbls.md "Where d2d does the same"
+00618d90	d2d reads the tables into its own containers (components/txt, gamedata_load): no loader to match	datatbls.md "Where d2d does the same"
 0061b540	d2d has no second thunk of this target	unnamed-frontier.md `call_61b4f0_b`
+0061de00	d2d reads the tables into its own containers (components/txt, gamedata_load): no loader to match	datatbls.md "Where d2d does the same"
+0061e440	d2d reads the tables into its own containers (components/txt, gamedata_load): no free to match	datatbls.md "Where d2d does the same"
+0061e520	d2d reads the tables into its own containers (components/txt, gamedata_load): no loader to match	datatbls.md "Where d2d does the same"
+0061ea90	d2d reads the tables into its own containers (components/txt, gamedata_load): no free to match	datatbls.md "Where d2d does the same"
+0061f030	d2d reads the tables into its own containers (components/txt, gamedata_load): no free to match	datatbls.md "Where d2d does the same"
+0061f130	d2d reads the tables into its own containers (components/txt, gamedata_load): no loader to match	datatbls.md "Where d2d does the same"
+0061f300	d2d reads the tables into its own containers (components/txt, gamedata_load): no free to match	datatbls.md "Where d2d does the same"
+0061f380	d2d reads the tables into its own containers (components/txt, gamedata_load): no loader to match	datatbls.md "Where d2d does the same"
+0061f480	d2d reads the tables into its own containers (components/txt, gamedata_load): no free to match	datatbls.md "Where d2d does the same"
+0061f9c0	d2d reads the tables into its own containers (components/txt, gamedata_load): no free to match	datatbls.md "Where d2d does the same"
+0061fbf0	d2d reads the tables into its own containers (components/txt, gamedata_load): no free to match	datatbls.md "Where d2d does the same"
+006200d0	d2d reads the tables into its own containers (components/txt, gamedata_load): no free to match	datatbls.md "Where d2d does the same"
+00633540	d2d reads the tables into its own containers (components/txt, gamedata_load): no free to match	datatbls.md "Where d2d does the same"
+00633ea0	d2d reads the tables into its own containers (components/txt, gamedata_load): no free to match	datatbls.md "Where d2d does the same"
+00634220	d2d reads the tables into its own containers (components/txt, gamedata_load): no free to match	datatbls.md "Where d2d does the same"
+00634d90	d2d reads the tables into its own containers (components/txt, gamedata_load): no free to match	datatbls.md "Where d2d does the same"
+00636730	d2d reads the tables into its own containers (components/txt, gamedata_load): no free to match	datatbls.md "Where d2d does the same"
+00636770	d2d reads the tables into its own containers (components/txt, gamedata_load): no loader to match	datatbls.md "Where d2d does the same"
+00636b00	d2d reads the tables into its own containers (components/txt, gamedata_load): no free to match	datatbls.md "Where d2d does the same"
+00636b10	d2d reads the tables into its own containers (components/txt, gamedata_load): no free to match	datatbls.md "Where d2d does the same"
+00636b20	d2d reads the tables into its own containers (components/txt, gamedata_load): no free to match	datatbls.md "Where d2d does the same"
+00636b70	d2d reads the tables into its own containers (components/txt, gamedata_load): no loader to match	datatbls.md "Where d2d does the same"
+006372a0	d2d reads the tables into its own containers (components/txt, gamedata_load): no free to match	datatbls.md "Where d2d does the same"
+00637490	d2d reads the tables into its own containers (components/txt, gamedata_load): no free to match	datatbls.md "Where d2d does the same"
+006374a0	d2d reads the tables into its own containers (components/txt, gamedata_load): no free to match	datatbls.md "Where d2d does the same"
+00637500	d2d reads the tables into its own containers (components/txt, gamedata_load): no loader to match	datatbls.md "Where d2d does the same"
+006375a0	d2d reads the tables into its own containers (components/txt, gamedata_load): no free to match	datatbls.md "Where d2d does the same"
+006375b0	d2d reads the tables into its own containers (components/txt, gamedata_load): no free to match	datatbls.md "Where d2d does the same"
+006375c0	d2d reads the tables into its own containers (components/txt, gamedata_load): no free to match	datatbls.md "Where d2d does the same"
+00637620	d2d reads the tables into its own containers (components/txt, gamedata_load): no loader to match	datatbls.md "Where d2d does the same"
+006378f0	d2d reads the tables into its own containers (components/txt, gamedata_load): no free to match	datatbls.md "Where d2d does the same"
+006385d0	d2d reads the tables into its own containers (components/txt, gamedata_load): no free to match	datatbls.md "Where d2d does the same"
+00638630	d2d reads the tables into its own containers (components/txt, gamedata_load): no loader to match	datatbls.md "Where d2d does the same"
+00638aa0	d2d reads the tables into its own containers (components/txt, gamedata_load): no loader to match	datatbls.md "Where d2d does the same"
+00638ae0	d2d reads the tables into its own containers (components/txt, gamedata_load): no loader to match	datatbls.md "Where d2d does the same"
+00638c80	d2d reads the tables into its own containers (components/txt, gamedata_load): no free to match	datatbls.md "Where d2d does the same"
+00638d80	d2d reads the tables into its own containers (components/txt, gamedata_load): no loader to match	datatbls.md "Where d2d does the same"
+006393e0	d2d reads the tables into its own containers (components/txt, gamedata_load): no free to match	datatbls.md "Where d2d does the same"
+00639c90	d2d reads the tables into its own containers (components/txt, gamedata_load): no free to match	datatbls.md "Where d2d does the same"
+00639cb0	d2d reads the tables into its own containers (components/txt, gamedata_load): no free to match	datatbls.md "Where d2d does the same"
+00653e20	d2d reads the tables into its own containers (components/txt, gamedata_load): no free to match	datatbls.md "Where d2d does the same"
+00654d50	d2d reads the tables into its own containers (components/txt, gamedata_load): no free to match	datatbls.md "Where d2d does the same"
+00654f20	d2d reads the tables into its own containers (components/txt, gamedata_load): no loader to match	datatbls.md "Where d2d does the same"
+00654fc0	d2d reads the tables into its own containers (components/txt, gamedata_load): no free to match	datatbls.md "Where d2d does the same"
+00655030	d2d reads the tables into its own containers (components/txt, gamedata_load): no loader to match	datatbls.md "Where d2d does the same"
+006552e0	d2d reads the tables into its own containers (components/txt, gamedata_load): no loader to match	datatbls.md "Where d2d does the same"
+006562b0	d2d reads the tables into its own containers (components/txt, gamedata_load): no free to match	datatbls.md "Where d2d does the same"
+00656620	d2d reads the tables into its own containers (components/txt, gamedata_load): no loader to match	datatbls.md "Where d2d does the same"
+00656930	d2d reads the tables into its own containers (components/txt, gamedata_load): no loader to match	datatbls.md "Where d2d does the same"
+00658520	d2d reads the tables into its own containers (components/txt, gamedata_load): no loader to match	datatbls.md "Where d2d does the same"
+006586d0	d2d reads the tables into its own containers (components/txt, gamedata_load): no free to match	datatbls.md "Where d2d does the same"
+00659500	d2d reads the tables into its own containers (components/txt, gamedata_load): no loader to match	datatbls.md "Where d2d does the same"
+00659af0	d2d reads the tables into its own containers (components/txt, gamedata_load): no free to match	datatbls.md "Where d2d does the same"
+00659bb0	d2d reads the tables into its own containers (components/txt, gamedata_load): no loader to match	datatbls.md "Where d2d does the same"
+00659c30	d2d reads the tables into its own containers (components/txt, gamedata_load): no free to match	datatbls.md "Where d2d does the same"
+00659c60	d2d reads the tables into its own containers (components/txt, gamedata_load): no loader to match	datatbls.md "Where d2d does the same"
+00659de0	d2d reads the tables into its own containers (components/txt, gamedata_load): no free to match	datatbls.md "Where d2d does the same"
+0065a190	d2d reads the tables into its own containers (components/txt, gamedata_load): no free to match	datatbls.md "Where d2d does the same"
+0065a390	d2d reads the tables into its own containers (components/txt, gamedata_load): no loader to match	datatbls.md "Where d2d does the same"
+0065adc0	d2d reads the tables into its own containers (components/txt, gamedata_load): no loader to match	datatbls.md "Where d2d does the same"
+0065aef0	d2d reads the tables into its own containers (components/txt, gamedata_load): no loader to match	datatbls.md "Where d2d does the same"
+0065b1b0	d2d reads the tables into its own containers (components/txt, gamedata_load): no loader to match	datatbls.md "Where d2d does the same"
+0065b2e0	d2d reads the tables into its own containers (components/txt, gamedata_load): no loader to match	datatbls.md "Where d2d does the same"
+0065b350	d2d reads the tables into its own containers (components/txt, gamedata_load): no loader to match	datatbls.md "Where d2d does the same"
+0065b3c0	d2d reads the tables into its own containers (components/txt, gamedata_load): no free to match	datatbls.md "Where d2d does the same"
+00663210	d2d reads the tables into its own containers (components/txt, gamedata_load): no free to match	datatbls.md "Where d2d does the same"
+00664150	d2d reads the tables into its own containers (components/txt, gamedata_load): no loader to match	datatbls.md "Where d2d does the same"
+0066a420	d2d reads the tables into its own containers (components/txt, gamedata_load): no free to match	datatbls.md "Where d2d does the same"
+0066a4b0	d2d reads the tables into its own containers (components/txt, gamedata_load): no free to match	datatbls.md "Where d2d does the same"
+0066a500	d2d reads the tables into its own containers (components/txt, gamedata_load): no free to match	datatbls.md "Where d2d does the same"
+0066a540	d2d reads the tables into its own containers (components/txt, gamedata_load): no free to match	datatbls.md "Where d2d does the same"
+0066a830	d2d reads the tables into its own containers (components/txt, gamedata_load): no free to match	datatbls.md "Where d2d does the same"
 0066eee0	BuiltRoom::tiles, a vector	drlg.md "Room tiles (RoomTile.cpp)"
+006b1a10	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
 006b1a30	library	frontier-ring.md `throw_hresult`
+006b1b60	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
+006b1c70	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
+006b1d60	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
+006b1dc0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
+006b1ea0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
+006b2030	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
+006b3420	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
+006b3570	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
+006b3610	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
+006b39b0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
+006b4c90	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
+006b55e0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
+006b5630	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
+006b5b10	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
+006b5c80	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
+006b5cf0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
+006b5d40	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
+006b61a0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
+006b63f0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
+006b6680	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
+006b6730	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
+006b6b40	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
+006b6bf0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
+006b6c90	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
+006b6d70	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
+006b6ee0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
+006b7000	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
+006b7250	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
+006b72a0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
+006b7530	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
+006b7630	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
+006b76d0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
+006b77b0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
+006b7980	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
+006b7c90	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
+006b7d80	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
+006b7f20	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
+006b7f70	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
+006b7fd0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
+006b80a0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
+006b8220	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
+006b83a0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
+006b86f0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
+006b87a0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
+006b8950	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
+006b8df0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
+006b8e60	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
+006b8e90	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
+006b8f10	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
+006b9150	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
+006b9170	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
+006b96c0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
+006b9710	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
+006b9730	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
+006b9780	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
+006b97d0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
+006b9830	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
+006b9860	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
+006b9910	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
+006b9a10	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
+006b9a50	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
+006b9b00	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
+006b9b30	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
+006b9bb0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
+006b9bd0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
+006b9c40	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
+006b9eb0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
+006b9f00	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
+006ba010	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
+006ba420	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
+006ba5c0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
+006ba660	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
+006ba6d0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
+006ba760	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
+006ba7c0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
+006ba830	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
+006ba920	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
+006ba9a0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
+006bab30	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
+006babd0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
+006bac50	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
+006bacb0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
+006bad70	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
+006badc0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
+006bafc0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
+006bb150	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
+006bb1f0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
+006bb270	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
+006bb2d0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
+006bb390	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
+006bb3e0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
+006bbb90	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
+006bbbf0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
+006bbce0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
+006bd040	d2d reads the .txt tables itself (components/txt)	excel.md
+006bd070	d2d reads the .txt tables itself (components/txt)	excel.md
+006bd0b0	d2d reads the .txt tables itself (components/txt)	excel.md
+006bd130	d2d reads the .txt tables itself (components/txt)	excel.md
+006bd180	d2d reads the .txt tables itself (components/txt)	excel.md
+006bd230	d2d reads the .txt tables itself (components/txt)	excel.md
+006bd490	d2d reads the .txt tables itself (components/txt)	excel.md
+006bd500	d2d reads the .txt tables itself (components/txt)	excel.md
+006bd640	d2d reads the .txt tables itself (components/txt)	excel.md
 006c9a38	the standard library	unnamed-frontier.md `str_len`

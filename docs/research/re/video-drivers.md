@@ -480,7 +480,8 @@ never given out) and drops a last slot that does.
 
 ## Inside the Direct3D driver
 
-The Direct3D twins of the Glide files, by `.\Src\d3d*.cpp`. Quads go into
+The Direct3D twins of the Glide files, by `.\Src\d3d*.cpp`. Nothing here is ported either: d2d draws
+through its own renderer (docs/design/rendering.md). Quads go into
 a 44-vertex ring: the vertex buffer `DAT_00970f3c` (its vtable `+0xc`
 with flags 0x21 to get a pointer, `+0x10` to give it back), then the
 device `DAT_00970e78`'s vtable `+0x88` with (6, buffer, `DAT_00970f40`,
