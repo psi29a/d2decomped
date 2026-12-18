@@ -190,7 +190,7 @@ def model_call(case, mutation=None):
         events.append(("maxlife", u))
         stat_id = 7 if mutation == "stat_id_off_by_one" else 6
         flag = 1 if mutation == "zero_v_flag_one" else 0
-        events.append(("statset", u, stat_id, case.get("maxlife", 0) & MASK32, flag))
+        events.append(("statset", u, stat_id, wrap32(case.get("maxlife", 0)), flag))
         return {"events": events, "eax": 0}
     if not gates_ok:
         return {"events": events, "eax": v}
@@ -249,6 +249,8 @@ def fixed_cases():
         # a zero value through both gates: the max goes onto stat 6 (zero_v_flag_one,
         # stat_id_off_by_one)
         {"v": 0, "unit": True, "type": 1, "record": 290, "maxlife": 0x2345},
+        # a high-bit maximum-life word keeps the recorder's signed view (wrap32)
+        {"v": 0, "unit": True, "type": 1, "record": 290, "maxlife": 0x80000000},
         # a zero value with a failing record gate (zero_v_gates_skipped)
         {"v": 0, "unit": True, "type": 1, "record": 0x999, "maxlife": 0x111},
         # both gates pass but the monster row is null
