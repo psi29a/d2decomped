@@ -19,7 +19,7 @@ XrefsTo measured the call sites `004c1990` (in `FUN_004c1910`) and `004c2638`
 (in `FUN_004c25b0`); collision.md, batch 25, carries the same reading.
 Re-check:
 
-    tools/ghidra/project D2Decomp -process game.exe -noanalysis -readOnly \
+    "$GHIDRA_INSTALL_DIR/support/analyzeHeadless" tools/ghidra/project D2Decomp -process game.exe -noanalysis -readOnly \
         -scriptPath tools/ghidra/scripts -postScript Disasm 0x4c18b0 0x4c1910 /tmp/d.txt
 
 # gaps-runs: 004c18b0
