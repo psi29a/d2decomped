@@ -39,7 +39,9 @@ int main() try {
     const char* mpq_dir = std::getenv("D2_MPQ_DIR");
     if (!mpq_dir) { std::printf("SKIP: D2_MPQ_DIR\n"); return D2D_TEST_SKIPPED; }
     const fs::path data_dir = mpq_dir;
-    if (!d2d::install::find_file(data_dir, "d2data.mpq")) { std::printf("SKIP: no d2data.mpq\n"); return D2D_TEST_SKIPPED; }
+    constexpr const char* kArchives[] = { "d2data.mpq", "d2exp.mpq", "d2char.mpq" };   // open_game_data needs all three
+    for (const char* name : kArchives)
+        if (!d2d::install::find_file(data_dir, name)) { std::printf("SKIP: no %s\n", name); return D2D_TEST_SKIPPED; }
     const char* patch = std::getenv("D2_PATCH_INSTALLER");
     auto data = load_game_data(data_dir, patch ? fs::path(patch) : fs::path{}, 0x1234);
     if (data && !data->patched) { std::printf("SKIP: no 1.14d patch data\n"); return D2D_TEST_SKIPPED; }
