@@ -72,6 +72,7 @@ the model and requires each of them to be caught. Checks game.exe only.
 """
 import argparse
 import hashlib
+import os
 import random
 import struct
 from pathlib import Path
@@ -512,11 +513,12 @@ def main():
     parser.add_argument("--count", type=int, default=40)
     parser.add_argument("--mutation-check", action="store_true")
     args = parser.parse_args()
-    if args.exe is None:
-        parser.error("--exe is required")
     if args.count < 1:
         parser.error("--count must be at least 1")
-    exe = Path(args.exe)
+    exe = args.exe
+    env_var = os.environ.get("D2_GAME_EXE")
+    if exe is None:
+        exe = Path(env_var) if env_var else Path(emu.data_path()) / "bin" / "game.exe"
     if hashlib.sha256(exe.read_bytes()).hexdigest() != SHA256:
         raise SystemExit(f"{exe} is not the game.exe 1.14d this oracle reads")
     if args.mutation_check:
