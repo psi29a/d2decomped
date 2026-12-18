@@ -5,7 +5,7 @@ r"""pending_interact_unit_target against game.exe (FUN_00481400).
 
 # gaps-runs: 00481400
 
-FUN_00481400 (`0x481400..0x48149b`, three stack words the function pops with
+FUN_00481400 (`0x481400..0x48149e`, three stack words the function pops with
 `RET 0xc`) is the type-0 branch of the server's pending-interact frame code:
 collision.md:575-632 documents it as "player target, type 0" reached from
 FUN_00481600 at 0x4816f5 with (action, type word 0, id) on the stack, the
@@ -134,7 +134,8 @@ class Rig:
         return 0
 
     def h_range(self, e):
-        r = lambda reg: wrap32(e.mu.reg_read(reg))
+        def r(reg):
+            return wrap32(e.mu.reg_read(reg))
         self.log.append(("range", r(UC_X86_REG_EAX), r(UC_X86_REG_EBX), r(UC_X86_REG_EDI)))
         return case_value(self, "range_answer") & 1
 
