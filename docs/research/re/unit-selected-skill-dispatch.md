@@ -1,13 +1,13 @@
 # FUN_004d8520 — `unit_selected_skill_dispatch`
 
 Traced 2026-12-17 with tools/emu/unit_selected_skill_dispatch.py. 131 bytes
-(`0x4d8520..0x4d85a3`), fastcall: ECX a unit, EDX an arbitrary value, plain RET
+(`0x4d8520..0x4d85a2`), fastcall: ECX a unit, EDX an arbitrary value, plain RET
 with no stack arguments. XrefsTo found one caller, the per-unit view draw-list
 helper `FUN_004dc7b0`, at 0x4dc9ca; d2d carries it in the world-view and panels
 ports (`apps/d2d/world_view.cpp:422+`, `panels.cpp:871`). The sibling
 `FUN_004d85c0` is the same code with two differences listed below.
 
-## Disassembly (0x4d8520..0x4d85a3)
+## Disassembly (0x4d8520..0x4d85a2)
 
 | Address | Instruction | Meaning |
 | --- | --- | --- |
