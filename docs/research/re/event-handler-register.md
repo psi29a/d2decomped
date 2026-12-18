@@ -13,7 +13,7 @@ describe that loop; the sibling `FUN_00451e10` undoes it).
 
 | Address | Instruction | Meaning |
 | --- | --- | --- |
-| 00451c70..75 | `PUSH EBP` / `MOV EBP,ESP` / `TEST ECX,ECX` / `JZ block A` | a null handle takes the assert block first, before any kind dispatch |
+| 00451c70..75 | `PUSH EBP` / `MOV EBP,ESP` / `TEST ECX,ECX` / `JNZ 0x451c96` | a null handle falls into assert block A before any kind dispatch; non-null jumps to the switch |
 | 00451c77..91 | `PUSH 0x110` / `CALL 0x408090` / `PUSH EAX` / `PUSH 0x6cc837` / `CALL 0x408a60` / `ADD ESP,0xc` / `PUSH -1` / `CALL 0x681e09` | block A: line constant 0x110 through `d2d_assert_caller_address` (which returns its own continuation address, 0x451c81, into EAX), the empty string at 0x6cc837 and `0x408a60` (whose inner format is "Unrecoverable internal error %08x" at 0x6cd298), then `0x681e09(-1)` -> `0x681d27`, which the decompiler annotates no-return; execution does not reach the switch |
 | 00451c96..9b | `CMP EDX,3` / `JA default` / `JMP dword [EDX*4+0x451cf8]` | kinds 0..3 dispatch through a table (measured 2026-12-17: kind 0 -> 0x451ca2, 1 -> 0x451cc2, 2 -> 0x451cd4, 3 -> 0x451ce6); above 3 the function returns with EAX unchanged |
 | 00451ca2..cb3 | kind 0: `CMP dword [EBP+8],0x111`; equal -> `PUSH 0x114` / `JMP 0x451c7c` (block A with its own line); else three pushes and `CALL 0x420c50` | the code 0x111 diverts kind 0 into block A with line constant 0x114; net-join.md reads 0x111 as WM_COMMAND in the dispatch side |
@@ -56,7 +56,7 @@ random ones re-roll those choices. Twelve planted defects —
 `null_block_after_switch`, `null_line_is_114`, `cmd_line_is_110`,
 `marker_zeroed`, `marker_line_swapped`, `helper_table_rotated`,
 `kind0_check_dropped`, `handle_not_passed`, `code_handler_swapped`,
-`eax_from_incoming`, `fatal_falls_through` and `tag_g_one_for_kind_zero` —
+`eax_from_incoming`, `exit_code_zero` and `tag_g_one_for_kind_zero` —
 diverge on a fixed case, so each is caught at the default count and at
 `--count 1`. The harness also checks EBX/ESI/EDI return as planted sentinels and
 ESP ends balanced on the returning paths.
