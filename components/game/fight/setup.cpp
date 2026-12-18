@@ -182,6 +182,7 @@ auto Fight::new_game(int difficulty) -> void {
         actor->curses = {};
         actor->marks = {};
         actor->boss_aura = {};
+        actor->conviction = {};
         actor->chilled = 0;
         actor->stunned = 0;
         actor->slow_until = 0;

@@ -128,6 +128,7 @@ struct Fight {
         // monster_auras, read by update_fighters; the boss's level for its calcs.
         struct BossAura { int skill = -1, level = 0, monster_level = 0; std::uint32_t until = 0; };
         BossAura boss_aura;
+        BossAura conviction;               // a boss's Conviction list on the player (state conviction), put the same way: its foe's cuts
         // The player's one-shot overlays: its casts' and a monster's skill's
         // (Cry Help's srvoverlay, FUN_00621e40); the merc's and pets' are
         // their Monster::one_shots.
@@ -182,7 +183,15 @@ struct Fight {
         std::uint32_t action_ms = 0;           // the current mode's action frame, ms from its start
         float prate = 1.f;                     // the mode's animation rate (attack speed, FHR, FBR)
         d2d::rules::Fighter player_combat;                // the player in a fight, as of this frame
-        d2d::rules::Fighter pf_kick;           // the same without the weapon (kicks: FUN_00646280 takes it off)
+        // FUN_006223f0's defense: the bare one, scaled once by the states' skill_armor_percent + item_armor_percent
+        // (`armor_pct`, a boss's Conviction list's `more`), then armor_override_percent.
+        int defense_bare = 0;
+        std::int64_t armor_pct = 0, armor_override = 0;
+        auto defense(std::int64_t more = 0) const -> int {
+            const int scaled = defense_bare + int(defense_bare * (armor_pct + more) / 100);
+            return std::max(int(scaled + scaled * armor_override / 100), 0);
+        }
+        d2d::rules::Fighter pf_kick;          // the same without the weapon (kicks: FUN_00646280 takes it off)
         int attack_ar_pct = 0;                 // Attack's own to-hit %: the melee masteries even after a throw (a shrine's, FUN_00583840)
         // A Barbarian's or Assassin's two weapons, each alone (the other's stats off, FUN_00623c80): [0]
         // the right hand's, [1] the left's; `two_hands` while both hold a usable weapon.

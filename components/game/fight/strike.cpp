@@ -441,8 +441,10 @@ auto Fight::update_fighters(std::uint32_t now_ms) -> void {
             if (item.location == item_location::kEquipped && gear_active(item)) actor->player_combat.velocity_pct -= armor_speed(*game_data, item);
         for (const auto& passive : passives) if (passive.stat == kVelocityPercent && passive.itype.empty()) actor->player_combat.velocity_pct += passive.value;   // Increased Speed
         // FUN_006223f0 (0x622425..0x622439) adds both skill_armor_percent (171) and unit item_armor_percent (16) from states.
-        actor->player_combat.defense += int(actor->player_combat.defense * (st_sum[kSkillArmorPercent] + st_sum[kArmorPercent]) / 100);
-        actor->player_combat.defense = std::max(int(actor->player_combat.defense + actor->player_combat.defense * st_sum[kArmorOverridePercent] / 100), 0);
+        actor->defense_bare = actor->player_combat.defense;
+        actor->armor_pct = st_sum[kSkillArmorPercent] + st_sum[kArmorPercent];
+        actor->armor_override = st_sum[kArmorOverridePercent];
+        actor->player_combat.defense = actor->defense();
         // The char panel shows the unit's full stats (FUN_004a7d00 reads them
         // through FUN_00625480): the states' resistances (to their cap, at
         // least -100) and defense, their attributes, Battle Orders' share of
