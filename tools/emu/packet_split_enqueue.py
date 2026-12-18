@@ -154,7 +154,6 @@ def expect(case, mutation=None):
             label = case["seed_a"] + index
             walk_b.append(["S%d" % label, 0x100 + label, 0x900 + label, 0,
                            bytes([SEED_FILL]) * (0x100 + label)])
-    limit = (size & 0xFFFFFFFF) if mutation == "loop_exit_unsigned" else None
     guard = 0
     while (size & 0xFFFFFFFF) > 0 if mutation == "loop_exit_unsigned" else size > 0:
         guard += 1
@@ -424,7 +423,7 @@ def check(exe, seed, count, mutation=None):
         want = expect(case, mutation)
         values = (got["allocs"], got["parser_calls"], got["copies"], got["walk_a"],
                   got["walk_b"], got["ticks"], got["died"])
-        for key, got_v, want_v in zip(OBSERVABLES, values, want):
+        for key, got_v, want_v in zip(OBSERVABLES, values, want, strict=True):
             if got_v != want_v:
                 return (f"case {number} FUN_{FUNC:08x} inputs={case_brief(case)!r} "
                         f"{key}: {describe(key, got_v, want_v)}")
