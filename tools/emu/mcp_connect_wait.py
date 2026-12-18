@@ -7,7 +7,7 @@ Run: cd tools/emu && .venv/bin/python mcp_connect_wait.py --exe /path/to/game.ex
 
 # gaps-runs: 00449fb0
 
-`FUN_00449fb0` (185 bytes, 0x449fb0..0x44a06b) takes one stack word, the
+`FUN_00449fb0` (185 bytes, 0x449fb0..0x44a068) takes one stack word, the
 pointer to the connect parameter struct (`RET 0x4`; its one caller
 `FUN_0044a070` passes the address of `DAT_00798fb8`):
 
@@ -96,8 +96,7 @@ import struct
 from pathlib import Path
 
 from unicorn import x86_const
-from unicorn.x86_const import (UC_X86_REG_EAX, UC_X86_REG_EBX, UC_X86_REG_ECX,
-                               UC_X86_REG_EDX, UC_X86_REG_EDI, UC_X86_REG_ESI,
+from unicorn.x86_const import (UC_X86_REG_ECX, UC_X86_REG_EDX,
                                UC_X86_REG_ESP, UC_X86_REG_EIP)
 
 import emu
