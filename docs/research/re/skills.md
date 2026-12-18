@@ -3026,8 +3026,9 @@ Cited from the decompile (no oracle run); re-check with
   above 0 re-arms its own event, which goes on pulsing; a level gained
   (FUN_0055f500: each item off, then on) re-arms each. d2d: one
   `Hero::GearAuraEvent` an item (`Fight::gear_aura_changed`,
-  `gear_auras_relinked`). Not ported: a merc's Redemption (Phoenix) has
-  no corpse walk, and a merc's level-up relink.
+  `gear_auras_relinked`). A merc's level-up relinks nothing (FUN_00572840
+  calls no relink). A merc's Redemption (Phoenix) walks the corpses from the
+  merc on its seed, its life and mana up (`Fight::redemption_pulse`).
 - **An enemy aura's mana** (FUN_005cf3a0, do 66; FUN_005d0e90, do 82, the
   same): the cost is FUN_00644b10 (Sanctuary's: mana 1, manashift 8, one
   point; every other do 65 / 66 / 81 / 82 aura costs 0). The party's list

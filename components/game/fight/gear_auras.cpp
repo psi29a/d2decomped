@@ -31,7 +31,6 @@ namespace d2d::game {
 // own pulse) and the next pulse is armed (FUN_0056ce70: aura_due at that
 // level). Otherwise the event is dropped (FUN_00540e60(9, item)): the aura
 // stays off until its holder lives and wears it again (gear_auras_worn).
-// ponytail: a merc's Redemption (Phoenix) pulses nothing: d2d's merc has no corpse walk.
 auto Fight::gear_aura_pulse(std::size_t index, std::uint32_t now_ms) -> void {
         auto& event = actor->gear_aura_events[index];
         const auto* skill = game_data->skills.get(event.skill);
@@ -59,8 +58,8 @@ auto Fight::gear_aura_cast(const d2d::rules::Skill& skill, int lvl, bool merc, s
         if (!actor->merc) return;
         const auto merc_env = merc_calc_env();
         if (skill.srvdofunc == ServerDoFunction::kFriendlyAura) prayer_pulse(skill, lvl, merc_env, actor->merc->unit.x, actor->merc->unit.y);
-        else if (skill.srvdofunc != ServerDoFunction::kRedemption)
-            enemy_pulse(skill, lvl, merc_env, actor->merc->unit.x, actor->merc->unit.y, {}, merc_foe_id(), now_ms);
+        else if (skill.srvdofunc == ServerDoFunction::kRedemption) redemption_pulse(skill, lvl, true);
+        else enemy_pulse(skill, lvl, merc_env, actor->merc->unit.x, actor->merc->unit.y, {}, merc_foe_id(), now_ms);
     }
 
 // FUN_0055b800 (ItemMode.cpp), the unit's stat callback, case 0x97: a

@@ -1155,7 +1155,6 @@ auto Fight::cancel_swing() -> void {
 // max) and the total off (0x57c85e). A dead target runs nothing (FUN_005541b0, 0x57c77f), so neither does a record
 // after the one that killed it; a striker its strike events killed stays dead. The heal stops at the striker's max life
 // (FUN_006272b0 on stat 6).
-// ponytail: a merc or pet target gives no mana drain (d2d's merc keeps no mana; unit_drain_heal heals the life part).
 // Under Energy Shield, absorb took each record's mana drain after its shield charge (StruckBlow::mana_found).
 auto Fight::drain_preview() const -> DrainPreview {
         using namespace d2d::d2s;
@@ -1175,10 +1174,12 @@ auto Fight::drain_heal(const d2d::rules::StruckBlow& blow, DrainPreview& preview
     }
 
 // A merc's or a pet's record from a monster goes through the same FUN_0057c6c0 (0x57c826): the target's life caps the
-// physical the drain reads; a unit with no mana or stamina gives none of those.
-auto Fight::unit_drain_heal(const d2d::rules::StruckBlow& blow, std::int64_t target_life) -> void {
+// physical the drain reads; a unit with no mana or stamina gives none of those. A monster's stamina (stat 10) is never
+// written; a pet's mana neither (Fight::merc_mana_back: only a merc's own leech fills a non-player's).
+auto Fight::unit_drain_heal(const d2d::rules::StruckBlow& blow, std::int64_t target_life, std::int64_t* target_mana) -> void {
         if (target_life < 0x100) return;
-        const auto hit = d2d::rules::drain_hit(std::clamp<std::int64_t>(d2d::rules::physical_now(blow), 0, target_life), blow, 0, 0);
+        const auto hit = d2d::rules::drain_hit(std::clamp<std::int64_t>(d2d::rules::physical_now(blow), 0, target_life), blow, target_mana ? *target_mana : 0, 0);
+        if (target_mana) *target_mana = hit.mana;
         if (const int index = monster_index(blow.striker); index >= 0 && hit.heal > 0 && monsters[std::size_t(index)].alive())
             heal_fine(monsters[std::size_t(index)], hit.heal);
     }
@@ -1291,7 +1292,7 @@ auto Fight::hurt_side(std::span<Foe> side, std::uint32_t now_ms) -> void {
             for (const auto& blow : side[1].blows) {
                 if (life < 0x100) break;
                 get_hit_casts(blow, true, now_ms);   // its event 1 / 2 (0x57c7f3), before the striker's heal
-                unit_drain_heal(blow, life);
+                unit_drain_heal(blow, life, &actor->merc_mana);
                 if (const std::int64_t took = d2d::rules::blow_absorbed(blow); took > 0) life = std::max(std::min(life + took, max_life), life);
                 life -= std::max<std::int64_t>(d2d::rules::blow_total(blow), 0);
             }

@@ -372,6 +372,7 @@ struct Fight {
         // GH, DT), mode_until, struck, its seed (+0x20, the think's rolls),
         // next_act (its next think), move_pct (a move's pace).
         d2d::rules::MercStats merc_st;
+        std::int64_t merc_mana = 0;   // its stat 8 (256ths): its leech (merc_mana_back), a drain, its Redemption
         int   merc_target = -1;
         bool  merc_chase = false;
         // Its hireling skills (Skills.txt ids, levels: rules::merc_skill_levels),
@@ -914,7 +915,7 @@ struct Fight {
     struct MercGear {
         d2d::rules::StatSum sum{}, weapon_sum{};
         const d2d::d2s::Item *weapon = nullptr, *shield = nullptr;
-        std::int64_t item_def = 0, per_level = 0, life_per_level = 0;
+        std::int64_t item_def = 0, per_level = 0, life_per_level = 0, mana_per_level = 0;
     };
     [[nodiscard]] MercGear merc_gear(const Hero& hero) const;   // any player's merc (a party member's FHR)
     [[nodiscard]] MercGear merc_gear() const { return merc_gear(*actor); }
@@ -922,6 +923,9 @@ struct Fight {
     void merc_state_stats(d2d::rules::StatSum& sum) const;
     // Its maximum life with its gear.
     [[nodiscard]] int merc_max_life() const;
+    // Its maximum mana with its gear (256ths), and its mana leech's points onto its mana, up to that.
+    [[nodiscard]] std::int64_t merc_max_mana() const;
+    void merc_mana_back(int points);
     // The Act 1 merc's shot (RogueMissile, do 110) at `skill_lvl`, with its gear's stats 157 / 158: the Missiles row and
     // the level it's made at; null with no row.
     struct MercShot { const GameData::MissileInfo* info = nullptr; int level = 0; };
@@ -1067,6 +1071,8 @@ struct Fight {
     // Hero::gear_aura_events[index]'s pulse (unit event 9) and its cast.
     void gear_aura_pulse(std::size_t index, std::uint32_t now_ms);
     void gear_aura_cast(const d2d::rules::Skill& skill, int lvl, bool merc, std::uint32_t now_ms);
+    // Redemption's pulse (do 82) from the player or its merc: a corpse in reach may give the caster life and mana.
+    void redemption_pulse(const d2d::rules::Skill& skill, int lvl, bool merc);
     // When an aura pulsing now (at level `lvl`) pulses next, ms (FUN_0056cda0).
     [[nodiscard]] std::uint32_t aura_due(const d2d::rules::Skill& skill, int lvl, std::uint32_t now_ms) {
         return std::uint32_t(d2d::rules::aura_next_frame(int(now_ms / 40), calc(skill, skill.perdelay_calc, lvl))) * 40;
@@ -1319,8 +1325,9 @@ struct Fight {
     void get_hit_casts(const d2d::rules::StruckBlow& blow, bool merc, std::uint32_t now_ms);
     // A monster's record on the player with a life or mana drain heals its striker (FUN_0057c420).
     void drain_heal(const d2d::rules::StruckBlow& blow, DrainPreview& preview);
-    // The same on a merc or a pet, which keep no mana or stamina: the life drain of the physical, at most `target_life`.
-    void unit_drain_heal(const d2d::rules::StruckBlow& blow, std::int64_t target_life);
+    // The same on a merc or a pet, which keep no stamina: the life drain of the physical, at most `target_life`, and the
+    // mana drain of `target_mana` (the merc's; a pet has none), which it drains.
+    void unit_drain_heal(const d2d::rules::StruckBlow& blow, std::int64_t target_life, std::int64_t* target_mana = nullptr);
     // The pet foes from `pet_foes` on (Foe::pet) back on their pets by id after pets_turn dropped or moved some:
     // each one's seed its own pet's, one gone not alive.
     static void rebind_pet_foes(std::span<Foe> pet_foes, std::vector<Pet>& pets);

@@ -1563,8 +1563,10 @@ auto Fight::missile_on_player(Missile& missile, Hero& struck, std::uint32_t now_
         // The merc's: its leech heals it alone (FUN_0057a980 on the striker, as land's merc path), none for the player.
         d2d::rules::Blow merc_shot = blow;
         merc_shot.life = merc_shot.mana = 0;
-        if (land_on_player(struck, merc_shot) && blow.life > 0 && actor->merc && actor->merc->alive())
+        if (!land_on_player(struck, merc_shot)) return;
+        if (blow.life > 0 && actor->merc && actor->merc->alive())
             actor->merc->set_life_fine(int(std::min<std::int64_t>(std::int64_t(merc_max_life()) << 8, std::int64_t(actor->merc->life_fine()) + blow.life)));
+        merc_mana_back(blow.mana);
     }
 
 // A missile's hit on a monster (FUN_0064b860's record, FUN_005a89a0's hit): its swing
@@ -2076,31 +2078,8 @@ auto Fight::player_aura_pulse(const d2d::rules::Skill& skill_row, int lvl, std::
             prayer_pulse(*skill, lvl, env, actor->player.x, actor->player.y, true);
             return;
         }
-        // Redemption (do 82, FUN_005d0e90 -> FUN_0056b7e0 -> FUN_005d0d70):
-        // skipped in town (0x5d0fd9); FUN_0056b7e0 walks units within integer-subtile
-        // aurarange (none when radius <= 0) passing aurafilter (0x1102, 0 -> 0x583)
-        // and !no_aura (check_no_aura = 1 at 0x5d1004); FUN_005d0d70 gates on
-        // FUN_006456d0 (usable, unshattered corpse with MonStats2 corpseSel) before
-        // rolling calc1 % on caster->seed and restoring calc2 life and calc3 mana.
         if (skill->srvdofunc == ServerDoFunction::kRedemption) {
-            using namespace d2d::d2s;
-            if (in_town(level)) return;
-            const int radius = calc(*skill, skill->aurarange, lvl);
-            if (radius <= 0) return;
-            const int origin_x = actor->player.x.subtile(), origin_y = actor->player.y.subtile();
-            for (auto& monster : monsters) {
-                if (monster.type < 0 || std::size_t(monster.type) >= game_data->monsters.types.size()) continue;
-                const auto& type_info = game_data->monsters.types[std::size_t(monster.type)];
-                if (type_info.no_aura || monster.alive() || monster.mode != "DD" || !type_info.corpse_sel || monster.corpse_used || monster.shatter) continue;
-                if (!d2d::rules::area_reach(monster.unit.x.subtile() - origin_x, monster.unit.y.subtile() - origin_y, radius)
-                    || !aura_takes(*skill, monster, actor->player.x, actor->player.y, monster.align == 2)) continue;
-                if (int(actor->seed(100)) < calc(*skill, skill->calc[0], lvl)) {   // FUN_005d0d70: the caster's seed
-                    monster.corpse_used = true;
-                    const std::int64_t life = std::int64_t(calc(*skill, skill->calc[1], lvl)) << 8, mana = std::int64_t(calc(*skill, skill->calc[2], lvl)) << 8;
-                    actor->character.stats.values[kLife] = std::min(actor->character.stats.values[kMaxLife], actor->character.stats.values[kLife] + life);
-                    actor->character.stats.values[kMana] = std::min(actor->character.stats.values[kMaxMana], actor->character.stats.values[kMana] + mana);
-                }
-            }
+            redemption_pulse(*skill, lvl, false);
             return;
         }
         const std::array<int, 4> pierce{ int(actor->psum[d2d::d2s::kPassiveFirePierce]), int(actor->psum[d2d::d2s::kPassiveLightningPierce]), int(actor->psum[d2d::d2s::kPassiveColdPierce]), int(actor->psum[d2d::d2s::kPassivePoisonPierce]) };
@@ -2129,6 +2108,43 @@ auto Fight::player_aura_pulse(const d2d::rules::Skill& skill_row, int lvl, std::
             actor->no_mana_regen = took;
         }
         enemy_pulse(*skill, lvl, env, actor->player.x, actor->player.y, pierce, player_foe_id(), now_ms);
+    }
+
+// Redemption (do 82, FUN_005d0e90 -> FUN_0056b7e0 -> FUN_005d0d70), the player's own or a gear aura's (the merc's
+// from the merc, FUN_0056f7f0 with it the caster): skipped in town (0x5d0fd9); FUN_0056b7e0 walks units within
+// integer-subtile aurarange (none when radius <= 0) passing aurafilter (0x1102, 0 -> 0x583) and !no_aura
+// (check_no_aura = 1 at 0x5d1004); FUN_005d0d70 gates on FUN_006456d0 (usable, unshattered corpse with MonStats2
+// corpseSel) before rolling calc1 % on the caster's seed (FUN_0045c390) and setting its life to calc2 more and its
+// mana (stat 8) to calc3 more, each at most its maximum (d2d_unit_max_life, d2d_unit_max_mana).
+auto Fight::redemption_pulse(const d2d::rules::Skill& skill, int lvl, bool merc) -> void {
+        using namespace d2d::d2s;
+        if (in_town(level) || (merc && !actor->merc)) return;
+        const auto env = merc ? merc_calc_env() : calc_env();
+        const auto calc_at = [&](const d2d::rules::Calc& expr) { return d2d::rules::eval_calc(game_data->skills, expr, env, skill.id, lvl); };
+        const int radius = calc_at(skill.aurarange);
+        if (radius <= 0) return;
+        const UnitState& caster = merc ? actor->merc->unit : actor->player;
+        auto& seed = merc ? actor->merc->seed : actor->seed;
+        const int origin_x = caster.x.subtile(), origin_y = caster.y.subtile();
+        for (auto& monster : monsters) {
+            if (monster.type < 0 || std::size_t(monster.type) >= game_data->monsters.types.size()) continue;
+            const auto& type_info = game_data->monsters.types[std::size_t(monster.type)];
+            if (type_info.no_aura || monster.alive() || monster.mode != "DD" || !type_info.corpse_sel || monster.corpse_used || monster.shatter) continue;
+            if (!d2d::rules::area_reach(monster.unit.x.subtile() - origin_x, monster.unit.y.subtile() - origin_y, radius)
+                || !aura_takes(skill, monster, caster.x, caster.y, monster.align == 2)) continue;
+            if (int(seed(100)) >= calc_at(skill.calc[0])) continue;
+            monster.corpse_used = true;
+            const std::int64_t life = std::int64_t(calc_at(skill.calc[1])) << 8, mana = std::int64_t(calc_at(skill.calc[2])) << 8;
+            if (merc) {
+                const std::int64_t max_life = std::int64_t(merc_max_life()) << 8;
+                actor->merc->set_life_fine(int(std::min(max_life, std::int64_t(actor->merc->life_fine()) + life)));
+                actor->merc_mana = std::min(merc_max_mana(), actor->merc_mana + mana);
+            } else {
+                auto& values = actor->character.stats.values;
+                values[kLife] = std::min(values[kMaxLife], values[kLife] + life);
+                values[kMana] = std::min(values[kMaxMana], values[kMana] + mana);
+            }
+        }
     }
 
 auto Fight::enemy_pulse(const d2d::rules::Skill& skill, int lvl, const d2d::rules::CalcEnv& env, float x, float y, const std::array<int, 4>& pierce, int striker, std::uint32_t now_ms) -> void {

@@ -40,36 +40,58 @@ namespace d2d::game {
 
 namespace {
 
-// FUN_005cf3a0 (0x5cf46d..0x5cf4f5: Holy Fire, Holy Shock) and FUN_005d0920 (0x5d0a16..0x5d0a7b: Holy Freeze), the
-// pulse of the merc's gear's enemy aura (FUN_0056fe40 -> FUN_0056f7f0, the merc the caster): passivestat1..5 onto
-// the caster's aurastate list (FUN_0056b740 -> FUN_005cedc0), as the player's own (Fight::update_fighters).
-// Their mana cost is 0 (Skills.txt), so the mana test passes. One list a state, the higher level's.
-// ponytail: the merc's own Hireling.txt Holy Freeze puts no passives here (it didn't before the gear's auras), and a
-// friendly gear aura's passivestats (FUN_005cf010: Beast's Fanaticism) need the merc's mana > cost, not kept.
+// An aura's passivestat1..5 at its level, a stat set twice keeping the last (FUN_00627150), zeros dropped.
+auto aura_passives(const GameData& game_data, const d2d::rules::Skill& skill, int lvl, const d2d::rules::CalcEnv& env, std::size_t stat_count)
+    -> std::vector<std::pair<int, int>> {
+    std::vector<std::pair<int, int>> entries;
+    for (std::size_t k = 0; k < skill.passive_stat.size(); ++k) {
+        const int id = skill.passive_stat[k];
+        if (id <= 0 || id == d2d::d2s::kLife || std::size_t(id) >= stat_count) continue;
+        const int value = d2d::rules::eval_calc(game_data.skills, skill.passive_calc[k], env, skill.id, lvl);
+        if (value == 0) continue;
+        const auto existing = std::ranges::find(entries, id, &std::pair<int, int>::first);
+        if (existing != entries.end()) existing->second = value;
+        else entries.emplace_back(id, value);
+    }
+    return entries;
+}
+
+auto merc_env(const Fight::Hero& hero) -> d2d::rules::CalcEnv {
+    return { [](int) { return 0; }, [](int) { return 0; }, [](int) { return 0; }, hero.merc_st.level, nullptr };
+}
+
+// The merc's enemy auras, its gear's (FUN_0056fe40 -> FUN_0056f7f0, the merc the caster) and its own Hireling.txt
+// one its AI runs (an Act 2 merc's Holy Freeze), pulse through FUN_005cf3a0 (0x5cf46d..0x5cf4f5: Holy Fire, Holy
+// Shock) and FUN_005d0920 (0x5d0a16..0x5d0a7b: Holy Freeze): passivestat1..5 onto the caster's aurastate list
+// (FUN_0056b740 -> FUN_005cedc0), as the player's own (Fight::update_fighters), while mana >= cost (all 0 in
+// Skills.txt, so they pass at no mana). One list a state, the higher level's.
 auto merc_aura_passives(const GameData& game_data, const Fight::Hero& hero, d2d::rules::StatSum& sum) -> void {
+    if (!hero.merc || !hero.merc->alive() || hero.merc->mode == "DT") return;
     std::vector<std::pair<const d2d::rules::Skill*, int>> held;
-    for (const auto& worn : hero.gear_auras) {
-        const auto* skill = worn.merc && worn.on() ? game_data.skills.get(worn.skill) : nullptr;
-        if (!skill || !skill->passive_state.empty()
-            || (skill->srvdofunc != ServerDoFunction::kEnemyAura && skill->srvdofunc != ServerDoFunction::kHolyFreeze)) continue;
+    const auto hold = [&](const d2d::rules::Skill* skill, int lvl) {
+        if (!skill || lvl < 1 || !skill->passive_state.empty()
+            || (skill->srvdofunc != ServerDoFunction::kEnemyAura && skill->srvdofunc != ServerDoFunction::kHolyFreeze)
+            || hero.merc_mana < d2d::rules::mana_formula(*skill, lvl)) return;
         const auto had = std::ranges::find_if(held, [&](const auto& other) { return other.first->aurastate == skill->aurastate; });
-        if (had == held.end()) held.emplace_back(skill, worn.level);
-        else if (worn.level > had->second) *had = { skill, worn.level };
-    }
-    const d2d::rules::CalcEnv env{ [](int) { return 0; }, [](int) { return 0; }, [](int) { return 0; }, hero.merc_st.level, nullptr };
-    for (const auto& [skill, lvl] : held) {
-        std::vector<std::pair<int, int>> entries;   // FUN_00627150: a stat set twice in one list keeps the last
-        for (std::size_t k = 0; k < skill->passive_stat.size(); ++k) {
-            const int id = skill->passive_stat[k];
-            if (id <= 0 || id == d2d::d2s::kLife || std::size_t(id) >= sum.size()) continue;
-            const int value = d2d::rules::eval_calc(game_data.skills, skill->passive_calc[k], env, skill->id, lvl);
-            if (value == 0) continue;
-            const auto existing = std::ranges::find(entries, id, &std::pair<int, int>::first);
-            if (existing != entries.end()) existing->second = value;
-            else entries.emplace_back(id, value);
-        }
-        for (const auto& [id, value] : entries) sum[std::size_t(id)] += value;
-    }
+        if (had == held.end()) held.emplace_back(skill, lvl);
+        else if (lvl > had->second) *had = { skill, lvl };
+    };
+    for (const auto& worn : hero.gear_auras)
+        if (worn.merc && worn.on()) hold(game_data.skills.get(worn.skill), worn.level);
+    for (std::size_t k = 0; k < hero.merc_ids.size(); ++k)
+        if (hero.merc_aura > 0 && hero.merc_ids[k] == hero.merc_aura) hold(game_data.skills.get(hero.merc_aura), hero.merc_levels[k]);
+    const auto env = merc_env(hero);
+    for (const auto& [skill, lvl] : held)
+        for (const auto& [id, value] : aura_passives(game_data, *skill, lvl, env, sum.size())) sum[std::size_t(id)] += value;
+}
+
+// Whether the merc casts `skill` at `lvl` itself: a gear aura of its own or its AI's.
+auto merc_casts(const Fight::Hero& hero, int skill, int lvl) -> bool {
+    if (std::ranges::any_of(hero.gear_auras, [&](const Fight::Hero::GearAura& worn) { return worn.merc && worn.on() && worn.skill == skill && worn.level == lvl; }))
+        return true;
+    for (std::size_t k = 0; k < hero.merc_ids.size(); ++k)
+        if (hero.merc_aura > 0 && hero.merc_ids[k] == hero.merc_aura && skill == hero.merc_aura && hero.merc_levels[k] == lvl) return true;
+    return false;
 }
 
 }  // namespace
@@ -78,8 +100,8 @@ auto merc_aura_passives(const GameData& game_data, const Fight::Hero& hero, d2d:
 // join its stats (Fight::world drops a spent one each frame, in town too);
 // then its potions' states (Fight::world drops a spent one), and the friendly
 // auras on it (FUN_005cf010): its own, the player's, a totem's; their
-// aurastats join its stats (Prayer's life heals on a pulse); last, its gear's
-// enemy auras' passivestats (merc_aura_passives).
+// aurastats join its stats (Prayer's life heals on a pulse), its own one's
+// passivestats over them; last, its enemy auras' passivestats (merc_aura_passives).
 auto Fight::merc_state_stats(d2d::rules::StatSum& sum) const -> void {
         using namespace d2d::d2s;
         if (actor->curses[1].skill >= 0) {
@@ -90,10 +112,22 @@ auto Fight::merc_state_stats(d2d::rules::StatSum& sum) const -> void {
         for (const auto& state : actor->merc_potion_states)
             for (const auto& [id, value] : state.stats) if (id >= 0 && std::size_t(id) < sum.size()) sum[std::size_t(id)] += value;
         if (actor->merc)
-            for (const auto& aura : friendly_auras(actor->merc->unit.x, actor->merc->unit.y))
+            for (const auto& aura : friendly_auras(actor->merc->unit.x, actor->merc->unit.y)) {
+                std::vector<std::pair<int, int>> entries;
                 for (std::size_t i = 0; i < aura.skill->aurastat.size(); ++i)
                     if (const int id = aura.skill->aurastat[i]; id >= 0 && id != kLife && std::size_t(id) < sum.size())
-                        sum[std::size_t(id)] += d2d::rules::eval_calc(game_data->skills, aura.skill->aura_calc[i], aura.env, aura.skill->id, aura.level);
+                        entries.emplace_back(id, d2d::rules::eval_calc(game_data->skills, aura.skill->aura_calc[i], aura.env, aura.skill->id, aura.level));
+                // FUN_005cf010 (0x5cf152..0x5cf1cc): the caster's own friendly aura with no passivestate (a Beast's
+                // Fanaticism) and its mana (stat 8) over the cost writes passivestat1..5 over the list's same stats.
+                if (!aura.by_hero && aura.skill->passive_state.empty() && merc_casts(*actor, aura.skill->id, aura.level)
+                    && actor->merc_mana > d2d::rules::mana_formula(*aura.skill, aura.level))
+                    for (const auto& [id, value] : aura_passives(*game_data, *aura.skill, aura.level, merc_env(*actor), sum.size())) {
+                        const auto existing = std::ranges::find(entries, id, &std::pair<int, int>::first);
+                        if (existing != entries.end()) existing->second = value;
+                        else entries.emplace_back(id, value);
+                    }
+                for (const auto& [id, value] : entries) sum[std::size_t(id)] += value;
+            }
         merc_aura_passives(*game_data, *actor, sum);
     }
 
@@ -201,7 +235,9 @@ auto Fight::merc_gear(const Hero& hero) const -> MercGear {
             for (const auto& socketed : gear.weapon->socketed_items) add(gear.weapon_sum, socket_props(*game_data, *gear.weapon, socketed));
         }
         // A hireling is a monster (unit type 1): op 2 takes its level too (FUN_00626200 0x6262bc).
-        gear.life_per_level = d2d::rules::add_per_level(gear.sum, hero.merc_st.level).life;
+        const auto maxima = d2d::rules::add_per_level(gear.sum, hero.merc_st.level);
+        gear.life_per_level = maxima.life;
+        gear.mana_per_level = maxima.mana;
         return gear;
     }
 
@@ -219,12 +255,27 @@ auto Fight::merc_max_life() const -> int {
         // Its level-up life (stat 7) + its items' maxhp and hp per level (216,
         // op 2: in 256ths, an eighth a level), the items' maxhp percent (76) on
         // the level-up's. No vitality share: ItemStatCost op 9 (FUN_00626200)
-        // adds CharStats' life per point for a player (unit type 0) only. Its
-        // items' mana isn't kept: a cast costs a non-player nothing (FUN_0056bfe0).
+        // adds CharStats' life per point for a player (unit type 0) only.
         const auto gear = merc_gear();
         const std::int64_t whole = actor->merc_st.life + gear.sum[d2d::d2s::kMaxLife]
                                  + std::int64_t(actor->merc_st.life) * (gear.sum[d2d::d2s::kMaxLifePercent] + merc_cry_stat(d2d::d2s::kMaxLifePercent)) / 100;
         return int(std::max<std::int64_t>((whole * 256 + gear.life_per_level) >> 8, 1));
+    }
+
+// Stat 9 (d2d_unit_max_mana, FUN_00625d60): FUN_00572840 writes none for a hireling, so only its items' maxmana and
+// mana per level (217, op 2) hold any; their maxmana percent (77) is of that own 0.
+auto Fight::merc_max_mana() const -> std::int64_t {
+        const auto gear = merc_gear();
+        return std::max<std::int64_t>(gear.sum[d2d::d2s::kMaxMana] * 256 + gear.mana_per_level, 0);
+    }
+
+// FUN_0057aa00 (d2d_unit_mana_back): stat 8 + the points, at most stat 9; nothing for points < 1, no dead test.
+// Besides its leech only a monster's mana drain (unit_drain_heal) and its Redemption (redemption_pulse) move a
+// merc's: a non-player's cast costs nothing (FUN_0056bfe0), mana after kill is a player killer's alone (FUN_005c0130,
+// 0x5c0145) and a healer fills a merc's life alone (FUN_00578ca0).
+auto Fight::merc_mana_back(int points) -> void {
+        if (points < 1 || !actor->merc) return;
+        actor->merc_mana = std::min(merc_max_mana(), actor->merc_mana + points);
     }
 
 // FUN_005ce1b0: the row from FUN_00645f00 for a unit not a player (0x645f17..0x645f5c): magicarrow (0x1b) at its
