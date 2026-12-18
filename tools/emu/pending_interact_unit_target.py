@@ -6,7 +6,7 @@ r"""pending_interact_unit_target against game.exe (FUN_00481400).
 # gaps-runs: 00481400
 
 FUN_00481400 (`0x481400..0x48149e`, three stack words the function pops with
-`RET 0xc`) is the type-0 branch of the server's pending-interact frame code:
+`RET 0xc`) is the type-0 branch of the client-side pending-interact frame code:
 collision.md:575-632 documents it as "player target, type 0" reached from
 FUN_00481600 at 0x4816f5 with (action, type word 0, id) on the stack, the
 resolved target already in EAX and the acting player left in ESI by the caller.
@@ -17,14 +17,15 @@ splits on that answer:
 - zero: a null target abandons; otherwise bit 1 of +0xc4 must be set (the
   selectable bit, collision.md:604) or it abandons; the range-and-line gate
   FUN_00480c80(action in EAX, player in EBX, target in EDI, no stack args)
-  then either sends the unit one step back on its way (FUN_004812e0 with the
-  player in EAX, the action and the type word pushed) and answers 0 — the
-  caller retries next frame — or, positioned, answers 1.
+  then out of position calls FUN_004812e0 (player in EAX, the action and the
+  type word pushed), walks the unit toward the target and queues the action
+  again, and answers 0; in position it answers 1, which makes FUN_00481600
+  call FUN_00481030 to send the action.
 - nonzero: ECX becomes [player+0xc] when ESI is set, else -1, and
   FUN_0047a4f0(ECX, EDX = id) gates a direct send: set, it calls
   FUN_00481030 (ECX action, EDX the player, stack type/id/0) and answers 0;
   clear it runs the abandon call FUN_00467a70 with ECX zeroed. Every path but
-  the out-of-position retry answers 0.
+  the in-position answer is zeroed to 0.
 
 ## Oracle
 
@@ -37,7 +38,7 @@ the two stacked words plus EAX/EBX of the walk command. The model replays both
 branches from the scripted answers, plants +0xc4's select bit and the player's
 +0xc gate word per case, and predicts the log, the answer, the restored
 EDI sentinel and ESP. Nine fixed cases cover a null target, a clear select bit,
-the out-of-position retry, the positioned walk, a null player on the nonzero
+the in-position answer, the out-of-position walk, a null player on the nonzero
 branch (the -1 gate), both send-gate answers with a set player word and one of
 them with the id at 0; random cases re-roll the scripted answers and words. Nine
 planted defects — `zero_check_inverted`, `select_bit_wrong_mask`,
@@ -187,7 +188,7 @@ def model_call(case, mutation=None):
         return {"events": events, "eax": 0}
     range_ok = (case.get("range_answer", 0) & 1) == 1
     events.append(("range", action, player, target))
-    if range_ok:                                      # in position: the walk command runs
+    if range_ok:                                      # out of position: the walk command runs
         if mutation == "walk_args_dropped":
             events.append(("walk", player, ident, 0, 0))
         elif mutation == "walk_args_swapped":
@@ -223,10 +224,10 @@ def fixed_cases():
         # the select bit is clear: abandon before any range test (select_bit_wrong_mask)
         {"action": 6, "type": 0, "id": 4, "target": True, "select_bit": 0, "player": True,
          "first_answer": 0},
-        # in position... not: the range gate false answers 1 for the retry (retry_answer_zeroed)
+        # in position: the range gate zero answers 1 for the caller's send (retry_answer_zeroed)
         {"action": 0x13, "type": 0, "id": 2, "target": True, "select_bit": 1, "player": True,
          "first_answer": 0, "range_answer": 0},
-        # positioned: the walk command runs and the answer is 1 (walk_args_dropped/swapped)
+        # out of position: the walk command runs and the answer is 0 (walk_args_dropped/swapped)
         {"action": 0x13, "type": 0, "id": 2, "target": True, "select_bit": 1, "player": True,
          "first_answer": 0, "range_answer": 1},
         # the nonzero branch with a null player: the gate word is -1 (gate_always_minus_one)
@@ -250,7 +251,7 @@ def fixed_cases():
 MUTATIONS = [
     "zero_check_inverted",           # the first answer's zero branch is inverted
     "select_bit_wrong_mask",         # bit 2 of +0xc4 read instead of bit 1
-    "retry_answer_zeroed",           # the out-of-position retry answers 0 like the rest
+    "retry_answer_zeroed",           # the in-position answer is zeroed to 0 like the rest
     "walk_args_dropped",             # the walk command gets zeros on its stack
     "walk_args_swapped",             # type and action swap places on the walk stack
     "send_gate_ignored",             # FUN_0047a4f0's answer does not gate the send
