@@ -13,7 +13,7 @@ when that answers zero; item-stat-state.md:63-67 describes exactly this gate and
 points here for the classic-difficulty scale. No document in the repo names
 monstats record 290, so this file keeps it as a number.
 
-## Disassembly (`0x5c6870..0x5c6909`, from /tmp/t544_main.txt)
+## Disassembly (`0x5c6870..0x5c6908`, from /tmp/t544_main.txt)
 
 | Address | Instruction | Meaning |
 | --- | --- | --- |
