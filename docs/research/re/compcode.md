@@ -140,12 +140,15 @@ is not run.
 
 `FUN_0064f060(unit, type, class, mode, inventory, &index)` (0x318 bytes,
 `0064f060`..`0064f378`, `ret 0x18`) answers a weapon-class token dword and
-stores the weapon-class ID in the index cell through `&index` (for example
-`"1hs "` maps to 2). Verified by
+stores the weapon-class ID in the index cell through `&index`. The stock
+thirteen-entry token table maps `"1hs "` to 2
+(`tools/emu/weapon_class_from_token.py`). Verified by
 `tools/emu/weapon_class_resolve.py` (2026-12-18): its twelve callees are
 hooked and logged, and the rig owns the unit, the inventory, two item blocks,
 a MonStats2 row, the MonStats rows behind a fake table at `0x744304` and the
-index cell, which starts at a sentinel.
+index cell, which starts at a sentinel. Its `FUN_0064f020` hook answers
+fixed pointers (0x1107 for `"1hs "`), so the oracle checks that the resolver
+propagates the hook result, not the stock token mapping.
 
 - **Type 0, the player.** The component scan reads the inventory's slots 4 and
   5 through `FUN_0063bde0` and keeps an item that passes `FUN_0062a4e0`; a
