@@ -7,7 +7,7 @@ Run: cd tools/emu && .venv/bin/python message_box_three_text.py --exe /path/to/g
 # gaps-runs: 004332b0
 
 `message_box_three_text` raises the message box with a title and three
-texts (0x4332b0..0x43337a, ECX title, EDX text, stack the second and
+texts (0x4332b0..0x43337c, ECX title, EDX text, stack the second and
 third text and the callback, `ret 0xc`; frontend-mainmenus.md "Message
 boxes" — the 0xf1 485x290 box, OK 0xf2, title 0xf3 Font30, the texts
 0xf4 / 0xf5 Font24 and 0xf6 in colour 4 Font16):
@@ -54,7 +54,7 @@ import os
 import random
 from pathlib import Path
 
-from unicorn.x86_const import (UC_X86_REG_EAX, UC_X86_REG_EBX, UC_X86_REG_ECX,
+from unicorn.x86_const import (UC_X86_REG_EBX, UC_X86_REG_ECX,
                                UC_X86_REG_EDX, UC_X86_REG_EIP, UC_X86_REG_ESP)
 
 import emu
