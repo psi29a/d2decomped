@@ -218,7 +218,7 @@ def layout(machine, spec):
     machine.mu.mem_write(game, bytes([FILL]) * GAME_SIZE)
     machine.w32(game + POOL_FIELD, POOL)
     subs = spec["subs"]
-    if not subs or spec.get("control_null"):
+    if spec.get("control_null"):
         machine.w32(game + SLOT, 0)
         return game
     control = machine.alloc(0x40, zero=False)
