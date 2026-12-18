@@ -7,7 +7,8 @@ Run: cd tools/emu && .venv/bin/python handler_node_erase.py --exe /path/to/game.
 
 # gaps-runs: FUN_00426810
 
-FUN_00426810 (0x426810..0x4268f8, two stack words at [EBP+8] tag and
+FUN_00426810 (0x426810..0x426888 and 0x426890..0x4268ff; 233 bytes excluding
+the 7-byte padding at 0x426889..0x42688f; two stack words at [EBP+8] tag and
 [EBP+0xc] window, `RET 8`, returns a flag). net-join.md:1037 left it unread
 ("What FUN_00426210 and FUN_00426810 do is not read"); the row above it
 (names.tsv:540, the `handler_level_pop` pair) says `FUN_004269c0` calls it
@@ -16,7 +17,8 @@ hooks it as the 'clear' step of the window teardown in `FUN_00420a10`.
 
     param_1 = tag        param_2 = window
 
-The body, seen in the disassembly of 0x426810..0x4268f8 (Ghidra headless
+The body, seen in the disassembly of 0x426810..0x426888 and 0x426890..0x4268ff
+(Ghidra headless
 Disasm on 2026-12-18):
 
     0042681b  CALL EnterCriticalSection(0x77930c)
