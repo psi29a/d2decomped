@@ -188,6 +188,10 @@ std::vector<std::array<int, 4>> missile_rooms(const GameData& game_data, const L
 // room `from`'s own and its near list's (neighbour levels' rooms too).
 struct NearHolder { const Level* level; std::size_t room; };
 std::optional<NearHolder> near_room_holder(const GameData& game_data, const Level& level, std::size_t from, int x, int y, const Spawning* spawning = nullptr);
+// May a player's Leap start for the point (to_x, to_y), subtiles off `level`'s origin, from (from_x, from_y) cells:
+// the point in the caster's room or its near list, not in a town room unless the skill is InTown.
+bool leap_point_open(const GameData& game_data, const Level& level, float from_x, float from_y, int to_x, int to_y, bool skill_in_town,
+                     const Spawning* spawning = nullptr);
 // The automap's rooms (FUN_00459020): the one holding (x, y) cells and its
 // near list (FUN_00619790), itself included, in the list's order: each
 // room's level, its index (Level::rooms, or a preset level's 8x8 room in
