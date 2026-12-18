@@ -274,13 +274,25 @@ template <class F> void each_layer(const std::unordered_map<std::string, Piece>&
 
 enum class LookTarget { sprite, save };
 
+// The save's index for an item (FUN_0063d900): the first entry from 1 to
+// 0xfe holding its graphic (alternategfx: every 1.14d Items row has one) or
+// its code; 0 for none. An item whose code is
+// listed ahead of its graphic gets the code's entry: a Halberd (hal, drawn
+// as pax) is 34, not 36 (tests/look_index.inc, every Items row).
+inline int look_index(const std::vector<Entry>& table, std::string_view gfx, std::string_view code) {
+    for (std::size_t i = 1; i < table.size() && i < 0xff; ++i)
+        if (table[i].code == gfx || table[i].code == code) return int(i);
+    return 0;
+}
+
 // A character's look from what it
 // wears: body locations 1 head, 3 torso, 4 right hand, 5 left hand. Each
 // item goes on its component's layer as its graphic's table index (a one-
 // hand weapon in the left hand on LH); body armour sets TR LG RA LA S1 S2 to
 // lit + its tiers. The save writer (FUN_00568f20, LAB_0056923a)
 // initializes all layers to 0xff before overlaying worn equipment.
-// For a sprite, the six bare body layers are explicitly lit.
+// For a sprite, the six bare body layers are explicitly lit, and an item
+// is its graphic's index; the save's is look_index's (FUN_0063da70).
 // Checked against the real saves (test_compcode).
 inline std::array<std::uint8_t, 16> look(const std::vector<Entry>& table, const std::unordered_map<std::string, Piece>& pcs,
                                          const std::vector<Worn>& worn, LookTarget target = LookTarget::sprite) {
@@ -288,16 +300,20 @@ inline std::array<std::uint8_t, 16> look(const std::vector<Entry>& table, const 
     tints.fill(0xff);
     if (target == LookTarget::sprite)
         for (int lit_layer : { 1, 2, 3, 4, 8, 9 }) tints[std::size_t(lit_layer)] = 1;
-    auto index = [&](const std::string& gfx) -> std::uint8_t {
+    auto index = [&](const std::string& gfx, const std::string& code) -> std::uint8_t {
+        if (target == LookTarget::save) {
+            const int found = look_index(table, gfx, code);
+            return found == 0 ? std::uint8_t(0xff) : std::uint8_t(found);
+        }
         for (std::size_t i = 1; i < table.size() && i < 0xff; ++i) if (table[i].code == gfx) return std::uint8_t(i);
         return 0xff;
     };
-    each_layer(pcs, worn, [&](int layer, const Worn&, const Piece& piece) {
+    each_layer(pcs, worn, [&](int layer, const Worn& worn_item, const Piece& piece) {
         if (piece.component == 1) {
             // FUN_0064f500: TR torso, LG legs, RA rArm, LA lArm, S1 rSPad, S2 lSPad (Piece::tiers' order)
             static constexpr int kTier[10] = { 0, 0, 1, 2, 3, 0, 0, 0, 4, 5 };   // TR LG RA LA .. S1 S2
             tints[std::size_t(layer)] = std::uint8_t(1 + piece.tiers[std::size_t(kTier[layer])]);
-        } else tints[std::size_t(layer)] = index(piece.gfx);
+        } else tints[std::size_t(layer)] = index(piece.gfx, worn_item.code);
     });
     return tints;
 }
