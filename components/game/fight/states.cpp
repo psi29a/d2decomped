@@ -355,8 +355,9 @@ auto Fight::absorb(Foe& foe, std::uint32_t now_ms) -> int {
 // makes no record, so no hit class, get-hit, armor wear or MonProp event either. Which ones is known only by the
 // absorbs, so absorb runs on a copy of the frame (its pools, states and mana put back after) and the records it
 // marked -1 come out with what Foe::take and the flight added for them. Only under Energy Shield: with no shield
-// nothing but the drains spends the mana, and the flight's running mana already told.
-// ponytail: the missile itself flew on by that running mana; game.exe's ends there.
+// nothing but the drains spends the mana, and the flight's running mana already told. Such an Inferno's hit returns 1
+// (no record, bit 0): FUN_005adf10 goes to its end (0x5ae193) and returns 2, whatever its CollideKill, so the
+// flame ends there (the frame's flight let it on; it's taken out here, by its owner and birth).
 auto Fight::drop_dry_infernos(Foe& foe, std::uint32_t now_ms) -> void {
         using namespace d2d::d2s;
         if (!state_of("energyshield") || std::ranges::none_of(foe.blows, [](const d2d::rules::StruckBlow& blow) { return blow.inferno_pct > 0; })) return;
@@ -378,6 +379,11 @@ auto Fight::drop_dry_infernos(Foe& foe, std::uint32_t now_ms) -> void {
             foe.damage -= blow.damage; foe.frac -= blow.frac; foe.physical -= blow.physical; foe.elemental -= blow.elemental;
             foe.mana_burn -= blow.mana_drain_fine; foe.stamina_drain -= blow.stamina_drain_fine;
             if (const auto shot = std::ranges::find(foe.shot_by, blow.striker); blow.striker >= 0 && shot != foe.shot_by.end()) foe.shot_by.erase(shot);
+            const int owner = blow.striker;
+            const std::uint32_t born = blow.inferno_born;
+            std::erase_if(missiles, [&](const Missile& missile) {
+                return missile.info && missile.info->hit_func == 55 && missile.owner == owner && missile.born == born;
+            });
             foe.blows.erase(foe.blows.begin() + std::ptrdiff_t(index));
             dropped = true;
         }
