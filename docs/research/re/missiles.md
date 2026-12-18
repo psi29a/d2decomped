@@ -415,9 +415,11 @@ sent by `missiles_update`'s `hit_spawn` for hit 40, and hit 36's spike there
 for a monster's missile. `tools/emu/scatter_targets.py --mutation-check` runs
 game.exe's own on 300 cases; its `--inc` writes them
 (`tests/scatter_targets_cases.inc`, checked by
-`tests/game/test_catapult_hits.cpp`). Shock Web's (`Fight::fire`,
-kShockField) is the older reading: rand(2r + 1) on the caster's seed as it
-is, no distance test. Not changed here.
+`tests/game/test_catapult_hits.cpp`). Shock Web (Skills.txt Shock Field,
+`FUN_005d5d70`) runs it too, from `Fight::fire`: the count is prgcalc1
+(`FUN_005d3da0`, skill +0x38) and none is sent at 0 or less (0x5d5dcf); the
+radius is aurarangecalc (+0x64, 0x5d5ddb); the unit is the caster, so its
+seed is the one set to {target x, 666} (`tests/game/test_shock_web.cpp`).
 
 ## Its frame direction — FUN_00620100 → FUN_006487f0, FUN_00600c90
 
