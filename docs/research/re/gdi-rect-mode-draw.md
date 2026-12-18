@@ -68,9 +68,9 @@ at `0x6c82ac` when the mode is 6 or below; above that it answers 0. Measured at 
 | 6 | 1 | `[[0x7c9150] + 0x10c]` |
 | above 6 | the word read at that index | 0 |
 
-The words past mode 6 of the kind table read `0`, `0xffffff`, `0x1010101`, `1`, `0`, `0`, `0` for
-indices 7..13 and 0 after; the dispatch answers table 0 for each of them, so mode 13 pairs kind 1 with
-a null pointer and would translate through address 0. `cel_dispatch` only produces modes 0..5, and
+The words past mode 6 of the kind table are index 7:`0`, 8:`0xffffff`, 9:`0`, 10:`0`, 11:`0`,
+12:`0x1010101`, 13:`1`, 14:`0`, and 0 through index 16; the dispatch answers table 0 for each of
+them, so mode 13 pairs kind 1 with a null pointer and would translate through address 0. `cel_dispatch` only produces modes 0..5, and
 those are the modes the GDI driver reaches through this slot.
 
 ## The three bodies
@@ -111,7 +111,7 @@ cd tools/emu
 
 | Address | Name | Reading | d2d |
 |---|---|---|---|
-| `FUN_006c8a60` | `gdi_rect_mode_draw` | stdcall `ret 0x10`: ECX x0, EDX y0, `[ebp+8]` x1, `[ebp+0xc]` y1, `[ebp+0x10]` colour, `[ebp+0x14]` mode. `FUN_006c8250` turns the mode into a kind and a blend table, both x edges are clamped to `[0, [0x7c9138]-1]` and a flat column answers x0, then both y edges to `[0, [0x7c913c]-1]` and a flat row answers x0; `y1 < y0` takes the fatal arm (`DAT_006cc837`, the caller address `FUN_00408090` answers, then exit -1) and the pushed line `0x32` stays unread. Otherwise `dest = [0x7c9154] + y0 * width + x0` and kind 2 writes `table[(old << 8) | colour]` per pixel over the 64k table, kind 1 writes `table[old]` over the 256-entry table, and any other kind calls `FUN_00681ef0(dest, colour, x1 - x0)` per row. EAX is x0 on the flat arms, the table pointer for kind 1, `(last old << 8) | table byte` for kind 2 and the last row pointer for the fill. Renderer table slot `+0xb8` (0x74c560); one call site, `cel_dispatch` at 0x6c8c3a, and one data reference (XrefsTo, measured 2026-12-18) | no counterpart found in the tree (measured 2026-12-18) |
+| `FUN_006c8a60` | `gdi_rect_mode_draw` | stdcall `ret 0x10`: ECX x0, EDX y0, `[ebp+8]` x1, `[ebp+0xc]` y1, `[ebp+0x10]` colour, `[ebp+0x14]` mode. `FUN_006c8250` turns the mode into a kind and a blend table, both x edges are clamped to `[0, [0x7c9138]-1]` and a flat column answers x0, then both y edges to `[0, [0x7c913c]-1]` and a flat row answers x0; `y1 < y0` takes the fatal arm (`DAT_006cc837`, the caller address `FUN_00408090` answers, then exit -1) and the pushed line `0x32` stays unread. Otherwise `dest = [0x7c9154] + y0 * width + x0` and kind 2 writes `table[(old << 8) \| colour]` per pixel over the 64k table, kind 1 writes `table[old]` over the 256-entry table, and any other kind calls `FUN_00681ef0(dest, colour, x1 - x0)` per row. EAX is x0 on the flat arms, the table pointer for kind 1, `(last old << 8) \| table byte` for kind 2 and the last row pointer for the fill. Renderer table slot `+0xb8` (0x74c560); one call site, `cel_dispatch` at 0x6c8c3a, and one data reference (XrefsTo, measured 2026-12-18) | no counterpart found in the tree (measured 2026-12-18) |
 
 `tools/emu/gdi_rect_mode_draw.py` maps the PE image, installs a 40x24 buffer at `[0x7c9154]` with the
 width and height at `[0x7c9138]` / `[0x7c913c]`, a palette object at `[0x7c9150]` whose six entries
