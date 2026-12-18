@@ -25,6 +25,7 @@
 
 #include <txt.hpp>
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -238,8 +239,9 @@ inline std::unordered_map<std::string, Piece> pieces(const txt::Table& weapons, 
 
 // A worn item: its body location, code and colour (Colours::of). For the
 // save's look, `hand` is the layer FUN_0063c050 names it for (5 or 6, 0
-// none).
-struct Worn { int slot; std::string code; int colour = -1; int hand = 0; };
+// none) and `crossbow` marks the hand item whose class makes the
+// character's weapon class xbw (FUN_0064f380).
+struct Worn { int slot; std::string code; int colour = -1; int hand = 0; bool crossbow = false; };
 
 // Colours::gem from gems.txt, keeping the codes whose misc.txt type is a
 // "gem" (ItemTypes 20: not runes or jewels).
@@ -319,6 +321,13 @@ inline std::array<std::uint8_t, 16> look(const std::vector<Entry>& table, const 
             tints[std::size_t(layer)] = std::uint8_t(1 + piece.tiers[std::size_t(kTier[layer])]);
         } else tints[std::size_t(layer)] = index(piece.gfx, worn_item.code);
     });
+    // FUN_0063d930, run on each hand item FUN_0063da70 writes: with the
+    // weapon class xbw, LH (6) gets the RH component's item too, so a
+    // crossbow is on both. Its bow branch (LH's bow puts `lit ` on RH) asks
+    // for an Items row coded `lit `, which 1.14d has none of.
+    if (target == LookTarget::save && std::ranges::any_of(worn, &Worn::crossbow))
+        if (const auto right = std::ranges::find(worn, 5, &Worn::hand); right != worn.end())
+            if (const auto piece = pcs.find(right->code); piece != pcs.end()) tints[6] = index(piece->second.gfx, right->code);
     return tints;
 }
 

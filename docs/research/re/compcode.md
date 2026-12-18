@@ -216,7 +216,10 @@ necromancer's head, 16 none; the token table and the per-item writer are in
   hands by `FUN_0063c050` instead: its component-5 item on RH and its 6 on
   LH, a one-hand weapon by whether it's the wielded one, so a lone short
   sword held in the left hand is on RH (`GameData::look_of`,
-  `tests/game/test_save_look.cpp`);
+  `tests/game/test_save_look.cpp`); and with the weapon class xbw
+  (`FUN_0064f380`) `FUN_0063d930` puts RH's item on LH too, so a crossbow
+  is on both (its bow branch asks for an Items row `lit `, which 1.14d
+  lacks);
 - body armour: TR LG RA LA S1 S2 = 1 (lit) + its Torso, Legs, rArm, lArm,
   rSPad, lSPad tier (0..2);
 - nothing worn: the sprite uses lit for TR LG RA LA S1 S2. The save

@@ -128,7 +128,11 @@ there (0xff in both arrays when not in the table), `FUN_0063d930`'s bow
 fix-up (a crossbow's other hand to component 6, `lit ` for a bow's
 quiver on 5), and the tint from `FUN_0062c100` + 1, 0xff when there is
 none. d2d: `GameData::look_of` for `LookTarget::save` gives
-`compcode::look` each item's `FUN_0063c050` layer (`Worn::hand`).
+`compcode::look` each item's `FUN_0063c050` layer (`Worn::hand`), and
+marks the hand item `FUN_0064f060` takes the class from when it's a
+crossbow (`Worn::crossbow`), for `FUN_0063d930`'s LH copy. The bow
+branch's `FUN_00633640('lit ')` finds no Items row on 1.14d (no row of
+weapons, armor or misc.txt is coded `lit`), so it writes nothing.
 
 ## InvMode.cpp and the socket move (`tools/emu/inventory_mode.py`)
 

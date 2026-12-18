@@ -67,6 +67,22 @@ int main() try {
         const auto look = data->look_of(items, {}, kSave);
         assert(look[kRight] == index_of("wnd") && look[kLeft] == 0xff && look[7] == index_of("buc"));
     }
+    {   // a crossbow (weapon class xbw, FUN_0064f380) is on RH and, by FUN_0063d930, on LH too; its bolts draw nothing
+        const std::vector<d2d::d2s::Item> items = { worn("lxb", right_cell, true), worn("cqv", left_cell) };
+        const auto look = data->look_of(items, {}, kSave);
+        assert(look[kRight] == index_of("lxb") && look[kLeft] == index_of("lxb"));
+        assert(data->look_of(items)[kLeft] == 0xff);   // not the sprite's
+    }
+    {   // in the left hand it's FUN_0063c050's component 5 all the same: RH, then LH
+        const std::vector<d2d::d2s::Item> items = { worn("cqv", right_cell), worn("lxb", left_cell, true) };
+        const auto look = data->look_of(items, {}, kSave);
+        assert(look[kRight] == index_of("lxb") && look[kLeft] == index_of("lxb"));
+    }
+    {   // a bow is LH's (component 6): FUN_0063d930's bow branch wants an Items row `lit `, which 1.14d lacks
+        const std::vector<d2d::d2s::Item> items = { worn("sbw", left_cell, true), worn("aqv", right_cell) };
+        const auto look = data->look_of(items, {}, kSave);
+        assert(look[kLeft] == index_of("sbw") && look[kRight] == 0xff);
+    }
     std::printf("test_save_look: ok\n");
     return 0;
 } catch (const std::exception& error) {

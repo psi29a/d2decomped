@@ -19,7 +19,13 @@ namespace d2d::game {
 // The save's look (FUN_0063e510 -> FUN_0063da70 for a head, hand or left-
 // hand item) puts the item FUN_0063c050 names for component 5 on RH and
 // the one for 6 on LH, whichever cell holds it: a one-hand weapon by
-// whether it's the wielded one, anything else by its component.
+// whether it's the wielded one, anything else by its component. Its
+// crossbow fix-up (FUN_0063d930) asks the weapon class FUN_0064f380 ->
+// FUN_0064f060, which for a player is that of the right hand's item when
+// it's usable and component 5 or 6, else the left hand's usable item when
+// it's component 5 or 6: xbw only for a crossbow.
+// ponytail: FUN_0064f060 answers hth in the death modes (0 and 0x11), so a
+// dead player's crossbow stays on RH alone; d2d doesn't pass the mode.
 // ponytail: FUN_0063e510 runs FUN_0063da70 in inventory-list order, and a
 // FUN_0063d900 miss (0) clears that layer's tint too; compcode::tints
 // doesn't follow either (no 1.14d hand item is unlisted).
@@ -27,11 +33,19 @@ auto GameData::look_of(const std::vector<d2d::d2s::Item>& items, std::span<const
                        d2d::compcode::LookTarget target) const -> Appearance {
     const d2d::rules::WornItem* right = nullptr;
     const d2d::rules::WornItem* left = nullptr;
+    int crossbow = -1;
     std::vector<d2d::rules::WornItem> rows;
     if (target == d2d::compcode::LookTarget::save) {
         rows = d2d::rules::worn_items(rules, items);
         right = d2d::rules::worn_by_component(rows, 5);
         left = d2d::rules::worn_by_component(rows, 6);
+        const auto in_hand = [&](int cell) -> const d2d::rules::WornItem* {
+            const auto found = std::ranges::find(rows, cell, &d2d::rules::WornItem::cell);
+            return found != rows.end() && found->usable ? &*found : nullptr;
+        };
+        const auto* pick = in_hand(d2d::d2s::body_location::kRightArm);
+        if (!pick || (pick->component != 5 && pick->component != 6)) pick = in_hand(d2d::d2s::body_location::kLeftArm);
+        if (pick && (pick->component == 5 || pick->component == 6) && pick->class_key == 7) crossbow = pick->index;
     }
     std::vector<d2d::compcode::Worn> worn;
     for (std::size_t index = 0; index < items.size(); ++index) {
@@ -49,7 +63,7 @@ auto GameData::look_of(const std::vector<d2d::d2s::Item>& items, std::span<const
                     }
                 }
         const int hand = right && right->index == int(index) ? 5 : left && left->index == int(index) ? 6 : 0;
-        worn.push_back({ item.slot, item.code, colour, hand });
+        worn.push_back({ item.slot, item.code, colour, hand, crossbow == int(index) });
     }
     const auto look = d2d::compcode::look(comp, item_pieces, worn, target), tints = d2d::compcode::tints(item_pieces, worn);
     Appearance appearance;
