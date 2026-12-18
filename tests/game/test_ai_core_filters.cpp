@@ -247,7 +247,9 @@ int main() try {
             foes[0].size = 2;
             foes[0].alive = true;
             foes[0].threat = 14;
+            foes[0].id = -2;                                     // a player's (Fight::player_foe_id)
             if (!row.skip_current) {
+                foes[1].id = pack[1].id;
                 foes[1].x = pack[1].unit.x;
                 foes[1].y = pack[1].unit.y;
                 foes[1].size = row.cand_size;
@@ -257,7 +259,7 @@ int main() try {
             }
 
             monster_update(data, level, pack[0], foes, game_rng, kNow, 0.04f, crowd, shots, pack);
-            const bool leashed = pack[0].chase == 1;
+            const bool leashed = pack[0].chase == 2;              // its chase names its foe by Foe::id
             assert(leashed == (row.want_found != 0));
         }
         ++checked;
@@ -312,8 +314,9 @@ int main() try {
         foes[1].size = 2;
         foes[1].alive = true;
         foes[1].threat = 14;
+        foes[0].id = -2; foes[1].id = -4;                        // two players' (Fight::player_foe_id)
         monster_update(data, level, pack[0], foes, game_rng, 40000, 0.04f, crowd, shots, pack);
-        assert(pack[0].chase == (room1_x == 13 ? 1 : -1));
+        assert(pack[0].chase == (room1_x == 13 ? -4 : -1));
     }
 
     // Leash non-town gate (FUN_005dcf70 -> FUN_0061ab00): town room does not leash, Jail room does.
@@ -375,8 +378,9 @@ int main() try {
         foes[1].alive = true;
         foes[1].threat = 14;
         foes[1].monster = &pack[2];
+        foes[0].id = pack[1].id; foes[1].id = pack[2].id;
         monster_update(data, level, pack[0], foes, game_rng, 40000, 0.04f, crowd, shots, pack);
-        assert(pack[0].chase == (in_town ? -1 : 1));
+        assert(pack[0].chase == (in_town ? -1 : pack[2].id));
     }
 
     std::puts("OK: ai_core_filters matches Game.exe 1.14d across all 24 oracle cases + far-room/town leash checks");

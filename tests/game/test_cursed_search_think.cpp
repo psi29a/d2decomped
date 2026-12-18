@@ -51,6 +51,7 @@ int main() try {
         assert(row != data->monsters.by_id.end());
         std::array<Foe, 1> foes{};
         foes[0].x = 15.9f; foes[0].y = 6.1f;
+        foes[0].id = -2;                                         // a player's (Fight::player_foe_id)
         d2d::rules::Rng spawn{ 0x5eed };
         std::vector<Monster> pack{ make_monster(*data, int(row->second), 6.1f, 6.1f, spawn, 0) };
         auto& monster = pack[0];
@@ -70,13 +71,13 @@ int main() try {
     };
     const Monster frog = think("frogdemon1", 10, false, -1, "NU");
     const Monster maggot = think("sandmaggot1", 11, false, -1, "GH");
-    const Monster taunted = think("sandmaggot1", 12, true, 0, "NU");
+    const Monster taunted = think("sandmaggot1", 12, true, -2, "NU");
     // Type 1's miss (FUN_005de890): no hit, no bit 0x40, nearest 35 or more: stand 25, no think (no seed drawn).
     assert(frog.special == 10 && frog.mode == "NU" && frog.next_act == kNow + 25 * 40 && frog.seed.low == seed_of("frogdemon1"));
     // Just hit, with a WL: wander 5 (FUN_005de200).
     assert(maggot.special == 11 && maggot.wandering);
     // Row 12, type 0: no search, its other think (FUN_005f1750) toggles it to 12 in full, path target kept.
-    assert(taunted.special == 12 && !taunted.other && taunted.chase == 0);
+    assert(taunted.special == 12 && !taunted.other && taunted.chase == -2);
     std::puts("OK: a monster on a special AI searches by the special's row (FUN_005b1650, FUN_005b15d0(ctrl[0]))");
     return 0;
 } catch (const std::exception& error) {

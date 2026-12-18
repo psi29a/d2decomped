@@ -285,7 +285,7 @@ struct Act5Ai : ThinkCtx {
                 idle(10);
                 return true;
             }
-            monster.chase = int(target - foes.data());
+            monster.chase = target->id;
             turn_to(unit, subtile(target->x), subtile(target->y));
             monster.skill = curse;
             set_mode(game_data, monster, type_info.sk_mode[0], now_ms);

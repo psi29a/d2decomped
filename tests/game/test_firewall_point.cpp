@@ -53,9 +53,10 @@ int main() try {
         caster.aware = true;
         caster.skill = data->skills.by_name.at(skill);
         caster.skill_x = subtile(10.1f); caster.skill_y = subtile(8.1f);   // where the target stood at the start
-        caster.chase = chased ? 0 : -1;
+        caster.chase = chased ? -2 : -1;                                 // the player's Foe::id
         set_mode(*data, caster, "SC", 0);
         player[0].x = 12.3f; player[0].y = 10.5f;                        // where it is when the wall fires
+        player[0].id = -2;
         player[0].alive = target_alive;
         for (std::uint32_t frame = 1; frame <= 100 && shots.empty(); ++frame)
             monster_update(*data, here, caster, player, rng, frame * 40, 0.04f, crowd, shots, pack);

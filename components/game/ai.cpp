@@ -845,6 +845,22 @@ bool path_to(const Level& level, Monster& monster, int to_x, int to_y, bool at_f
 
 namespace {
 
+// Monster::chase's foe in this frame's list, by Foe::id (the list is built anew
+// each frame, so a place in it drifts); null when none is chased or it isn't
+// in the list this frame (no monster block, a dead pet erased), which leaves
+// the chase as it is: ids are never reused. A `gone` copy (monsters_cross)
+// only when its live one isn't there, as Fight::monster_index.
+Foe* chased_foe(const Monster& monster, std::span<Foe> foes) {
+    if (monster.chase == -1) return nullptr;                       // hand-built foes default to id -1 too
+    Foe* gone = nullptr;
+    for (auto& foe : foes) {
+        if (foe.id != monster.chase) continue;
+        if (!foe.monster || !foe.monster->gone) return &foe;
+        if (!gone) gone = &foe;
+    }
+    return gone;
+}
+
 // A move's frame (FUN_00650840): a chase checks its foe first
 // (rules::chase_check: stop at it, re-path when it's moved), then the unit
 // steps `step` cells toward its point's centre, taking the next when it
@@ -1233,11 +1249,10 @@ Search search_target(const GameData& game_data, const Level& level, Monster& mon
     // takes (FUN_005dd610: by id, alive, no sight test) and the think then
     // clears (FUN_005e8140 -> FUN_00573120). d2d's kind 1 matches Foe::id,
     // so it also stands for the merc or a pet (game.exe's kind 2).
-    if (monster.special == 11 && !monster.other && monster.ai_state3 == 0 && monster.set_kind == 0 && type_info.switch_ai && monster.chase >= 0
-        && std::size_t(monster.chase) < foes.size())
-        if (const auto& chased = foes[std::size_t(monster.chase)]; chased.monster != &monster) {
-            monster.set_kind = chased.monster ? 2 : 1;
-            monster.set_id = chased.monster ? chased.monster->id : chased.id;
+    if (monster.special == 11 && !monster.other && monster.ai_state3 == 0 && monster.set_kind == 0 && type_info.switch_ai)
+        if (const Foe* chased = chased_foe(monster, foes); chased && chased->monster != &monster) {
+            monster.set_kind = chased->monster ? 2 : 1;
+            monster.set_id = chased->monster ? chased->monster->id : chased->id;
         }
     // FUN_005dd510 (from FUN_005dd7f0): with `other` (list 9's nearest, or mode 5's secondary)
     // under 6 off and no type 2 path to `found`, mode 7's pick (another enemy of threat 2 or
@@ -1416,7 +1431,7 @@ auto ThinkCtx::walk_to(int off_x, int off_y, bool running) -> bool {   // to a s
 }
 
 auto ThinkCtx::use(std::string_view mode, int skill) -> void {     // FUN_005dead0 / FUN_005ddf90: against the target (mode ctx +8)
-    monster.chase = targeted ? int(target - foes.data()) : -1;
+    monster.chase = targeted ? target->id : -1;
     turn_to(unit, target_x, target_y);
     monster.skill = skill;                        // before set_mode: its length reads the skill's UseAttackRate
     monster.skill_sound = skill;
@@ -1514,7 +1529,8 @@ bool think(const GameData& game_data, const Level& level, Monster& monster, std:
     // whatever think is pending (that one still comes).
     bool move_ended = false;
     if (monster.mode == "WL" || monster.mode == "RN") {
-        const Foe* chased = monster.chase >= 0 && std::size_t(monster.chase) < foes.size() && foes[std::size_t(monster.chase)].alive ? &foes[std::size_t(monster.chase)] : nullptr;
+        const Foe* chased = chased_foe(monster, foes);
+        if (chased && !chased->alive) chased = nullptr;
         if (move_frame(level, monster, monster.wandering ? nullptr : chased, monster.wandering, type_info.size, monster.mode == "RN" ? run : walk, crowd)) return true;
         set_mode(game_data, monster, "NU", now_ms);
         monster.wandering = false;
@@ -1566,10 +1582,11 @@ bool think(const GameData& game_data, const Level& level, Monster& monster, std:
     x = subtile(unit.x); y = subtile(unit.y);
     // Taunted, its "target" is FUN_005e8340's owner: the unit its path is at (FUN_00553540: Monster::chase, the
     // caster after Taunt's do, then whoever it last swung at), a gone (dead) one none.
-    const bool owned = taunted && monster.chase >= 0 && std::size_t(monster.chase) < foes.size() && foes[std::size_t(monster.chase)].alive;
+    Foe* const owner = taunted ? chased_foe(monster, foes) : nullptr;
+    const bool owned = owner && owner->alive;
     const int search = search_type(type_info.ai_name, monster.special);
     const auto searched = search != 0 ? search_target(game_data, level, monster, foes, seen, crowd)
-                                      : Search{ owned ? &foes[std::size_t(monster.chase)] : nullptr, 0, 0x7fffffff };
+                                      : Search{ owned ? owner : nullptr, 0, 0x7fffffff };
     target = searched.target; best = searched.best; nearest = searched.nearest;
     monster.aware = target != nullptr;
     if (row && row->search) row->search(ctx);                    // its own pick (game.exe's row +0)
@@ -1603,7 +1620,7 @@ bool think(const GameData& game_data, const Level& level, Monster& monster, std:
         best = nearest;
     }
     targeted = target != &alone;
-    const auto chase_of = [&] { return targeted ? int(target - foes.data()) : -1; };
+    const auto chase_of = [&] { return targeted ? target->id : -1; };
     // The driver's step 3 (FUN_005b13e0). First sight (FUN_005b1140): a
     // champion, unique or superunique (data +0x16 & 8), a MonStats boss
     // (FUN_0063e9f0) or the Summoner (class 0xfa), its target a player under
@@ -2337,7 +2354,7 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
     Foe* pick = &foes[0];
     for (auto& foe : foes)
         if (!foe.monster && foe.alive && (!pick->alive || std::hypot(foe.x - unit.x, foe.y - unit.y) < std::hypot(pick->x - unit.x, pick->y - unit.y))) pick = &foe;
-    if (monster.chase >= 0 && std::size_t(monster.chase) < foes.size() && foes[std::size_t(monster.chase)].alive) pick = &foes[std::size_t(monster.chase)];
+    if (Foe* chased = chased_foe(monster, foes); chased && chased->alive) pick = chased;
     Foe& foe = *pick;
     const auto& type_info = game_data.monsters.types[std::size_t(monster.type)];
     // Its walk % this frame (the chill, its think's pace, Spider Lay's -100 % and the rest; FUN_00623f50 0x62414e:
@@ -2594,7 +2611,7 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
     const float dx = foe.x - unit.x, dy = foe.y - unit.y, dist = std::hypot(dx, dy);
     // A fire wall's point as it fires (FUN_005c9ea0): its target unit's spot now (FUN_00553540: the unit its mode was
     // set against, dead or not), else the cast's own point (the path's, FUN_00648a00 / FUN_00648a10).
-    const Foe* walled = monster.chase >= 0 && std::size_t(monster.chase) < foes.size() ? &foes[std::size_t(monster.chase)] : nullptr;
+    const Foe* walled = chased_foe(monster, foes);
     const int wall_x = walled ? subtile(walled->x) : monster.skill_x, wall_y = walled ? subtile(walled->y) : monster.skill_y;
     const auto miss = type_info.miss_a2.empty() ? game_data.missiles.end() : game_data.missiles.find(type_info.miss_a2);
     // Andariel's spray (AndrialSpray: srvstfunc 46 FUN_005cb4d0 keeps where
@@ -3599,7 +3616,7 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
         }
         const Foe* found = search_target(game_data, level, monster, foes, seen, crowd).target;
         monster.aware = foe.alive && found;
-        if (found) monster.chase = int(found - foes.data());
+        if (found) monster.chase = found->id;
         if (!monster.aware) monster.next_act = now_ms + std::uint32_t(type_info.diff[std::size_t(monster.difficulty)].aidel) * 40;
     }
     if (foe.alive && monster.aware) {
@@ -3784,8 +3801,8 @@ void cursed_hit(const GameData& game_data, Monster& monster, std::span<Foe> foes
     const auto* amplify = game_data.skills.get(66);
     const int radius = std::clamp(amplify ? d2d::rules::eval_calc(game_data.skills, amplify->aurarange, {}, 66, curse_level) : 1, 1, 40);
     const auto subtile = [](float cells) { return int(std::floor(cells * 5)); };
-    const bool targeted = monster.chase >= 0 && std::size_t(monster.chase) < foes.size() && foes[std::size_t(monster.chase)].monster != &monster;
-    const Foe& centre = targeted ? foes[std::size_t(monster.chase)] : struck;
+    const Foe* chased = chased_foe(monster, foes);
+    const Foe& centre = chased && chased->monster != &monster ? *chased : struck;
     for (auto& near_foe : foes)
         if (near_foe.alive && !near_foe.friend_of(monster.align)
             && d2d::rules::area_reach(subtile(near_foe.x) - subtile(centre.x), subtile(near_foe.y) - subtile(centre.y), radius))

@@ -52,6 +52,7 @@ int main() try {
     std::vector<Missile> shots;
     std::array<Foe, 1> player{};
     player[0].x = 10.1f; player[0].y = 8.1f;
+    player[0].id = -2;                                           // a player's Foe::id
     d2d::rules::Rng rng(7);
     d2d::rules::Rng spawn{ 0x5eed };
     std::vector<Monster> pack{ make_monster(data, 0, 8.1f, 8.1f, spawn, 0), make_monster(data, 0, 8.5f, 8.1f, spawn, 0) };
@@ -61,7 +62,7 @@ int main() try {
     for (const auto& component : caller.npc.comp) key += "/" + component;
     data.npc_timings[key] = GameData::AnimTiming{ .speed = 256, .frames = 10, .action = 5 };
     caller.aware = true;
-    caller.chase = 0;
+    caller.chase = player[0].id;
     caller.skill = 1;
     constexpr std::uint32_t kStart = 40000;
     set_mode(data, caller, "S1", kStart);

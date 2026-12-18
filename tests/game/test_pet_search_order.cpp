@@ -96,9 +96,16 @@ int main() try {
             actor->merc->unit.x = x - merc_off; actor->merc->unit.y = y;
             actor->merc->next_act = ~0u;
         }
+        // Its chase (a Foe::id) as that foe's place in the list.
+        const auto place = [&](int id) {
+            if (id == world->fight.player_foe_id()) return 0;
+            if (id == world->fight.merc_foe_id()) return 1;
+            const auto pet = std::ranges::find(actor->pets, id, [](const Fight::Hero::Pet& each) { return each.monster.id; });
+            return pet == actor->pets.end() ? -1 : 2 + int(pet - actor->pets.begin());
+        };
         for (std::uint32_t now = start + kTickMs; now <= start + 60 * kTickMs; now += kTickMs) {
             world->fight.world(true, now, 0.04f, crowd);
-            if (const int chase = world->fight.monsters[0].chase; chase >= 0) return chase;
+            if (const int chase = world->fight.monsters[0].chase; chase != -1) return place(chase);
         }
         return -1;
     };

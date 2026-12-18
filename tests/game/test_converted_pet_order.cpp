@@ -65,7 +65,7 @@ int main() try {
     const Crowd crowd;
     // Events in order: 's' a summon, 'c' a monster turned by Conversion (Fight::turn_good), all 2 cells off the hostile
     // monster. Foes: 0 the player, 1 the merc, then the summons (foe 2 on), the monsters after them (the hostile one
-    // first, then each turned one). The result is the foe the hostile monster takes on its first think.
+    // first, then each turned one). The result is the foe the hostile monster takes on its first think, by Foe::id.
     const auto chosen = [&](const std::string& events) {
         actor->pets.clear();
         actor->merc.reset();
@@ -91,7 +91,7 @@ int main() try {
         }
         for (std::uint32_t now = start + kTickMs; now <= start + 60 * kTickMs; now += kTickMs) {
             world->fight.world(true, now, 0.04f, crowd);
-            if (const int chase = world->fight.monsters[0].chase; chase >= 0) return chase;
+            if (const int chase = world->fight.monsters[0].chase; chase != -1) return chase;
         }
         return -1;
     };
@@ -100,9 +100,11 @@ int main() try {
         if (got != want) { std::printf("FAIL: %s: the monster took foe %d, game.exe's order takes %d\n", what, got, want); ++failed; }
     };
     // One summon, then a conversion: the converted monster (foe 4: the hostile monster is foe 3) is the newest, so it wins the tie.
-    expect(chosen("sc"), 4, "a summon, then a conversion");
+    const int after_conversion = chosen("sc");
+    expect(after_conversion, world->fight.monsters[1].id, "a summon, then a conversion");
     // A conversion, then a summon (foe 2): the summon is newer.
-    expect(chosen("cs"), 2, "a conversion, then a summon");
+    const int after_summon = chosen("cs");
+    expect(after_summon, actor->pets[0].monster.id, "a conversion, then a summon");
     if (failed) return 1;
     std::puts("OK: a converted monster is its caster's newest pet in the monster's search order");
     return 0;

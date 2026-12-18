@@ -52,9 +52,9 @@ Result hit(d2d::rules::Rng seed, int mlvl, int radius, int struck, int target, c
     boss.mods = { d2d::rules::umod::curse };
     boss.stats.level = mlvl;
     boss.seed = seed;
-    boss.chase = target;
     std::vector<Foe> foes(units.size());
     for (std::size_t k = 0; k < units.size(); ++k) {
+        foes[k].id = int(k) + 1;                                    // a unit id: the chase names its foe by it
         Fine x, y;
         x.raw = units[k].x;
         y.raw = units[k].y;
@@ -62,6 +62,7 @@ Result hit(d2d::rules::Rng seed, int mlvl, int radius, int struck, int target, c
         foes[k].y = y;
         foes[k].alive = units[k].alive;
     }
+    boss.chase = foes[std::size_t(target)].id;
     cursed_hit(test.data, boss, foes, foes[std::size_t(struck)]);
     Result result{ boss.seed.low };
     for (std::size_t k = 0; k < foes.size(); ++k)

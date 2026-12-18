@@ -75,20 +75,22 @@ int main() try {
     assert(zombie != data->monsters.by_id.end());
     std::vector<Monster> fight{ make_monster(*data, int(zombie->second), 8.3f, 8.1f, spawn, 0), prisoner };
     fight[1].listed = false;
+    fight[1].id = 2;                                              // a unit id (Fight::add_monster), the chase's by Foe::id
     std::array<Foe, 2> foes{};
     foes[0].x = 1.1f; foes[0].y = 1.1f;                           // the player, 50 subtiles off
+    foes[0].id = -2;
     foes[1].x = fight[1].unit.x; foes[1].y = fight[1].unit.y; foes[1].monster = &fight[1]; foes[1].id = fight[1].id; foes[1].size = 1;
     fight[0].aware = true;
     monster_update(*data, here, fight[0], foes, rng, 200000, 0.04f, crowd, shots, fight);
-    assert(fight[0].chase != 1);                                  // caged: no target
+    assert(fight[0].chase != fight[1].id);                        // caged: no target
     fight[1].wussie.door_broken = true;
     fight[1].next_act = 0;
     monster_update(*data, here, fight[1], foes, rng, 200040, 0.04f, crowd, shots, fight);
     assert(fight[1].listed && fight[1].wussie.open_portal);
     fight[0].next_act = 0;
-    for (std::uint32_t now = 200080; now < 200080 + 40 * 40 && fight[0].chase != 1; now += 40)
+    for (std::uint32_t now = 200080; now < 200080 + 40 * 40 && fight[0].chase != fight[1].id; now += 40)
         monster_update(*data, here, fight[0], foes, rng, now, 0.04f, crowd, shots, fight);
-    assert(fight[0].chase == 1);                                  // in list 8: taken
+    assert(fight[0].chase == fight[1].id);                        // in list 8: taken
 
     // Walled in on its subtile (40, 40), its portal 10 east.
     for (int at_y = 39; at_y <= 41; ++at_y)

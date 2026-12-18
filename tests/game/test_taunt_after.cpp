@@ -107,13 +107,13 @@ struct Scene {
         monster.ai_state = input.words[0]; monster.ai_state2 = input.words[1]; monster.ai_state3 = input.words[2];
         monster.thought_ms = now - 40;
         monster.next_act = now + std::uint32_t(input.pending) * 40;
-        monster.chase = input.chase ? 1 : -1;                     // the foes: the player 0, the merc 1
+        monster.chase = input.chase ? fight.merc_foe_id() : -1;   // by Foe::id: the merc
         actor.player.x = actor.player.y = (204.0f + 0.5f) / 5;
         actor.attack_mon = 0;
         level = input.level;
         fight.spot(*test.data.skills.get(kTaunt), now, fight.player_caster(kTaunt));
         const auto& after = fight.monsters[0];
-        return { after.special, after.other ? -1 : after.special, after.chase == 0 ? 2 : after.chase == 1 ? 1 : 0,
+        return { after.special, after.other ? -1 : after.special, after.chase == fight.player_foe_id() ? 2 : after.chase == fight.merc_foe_id() ? 1 : 0,
                  int((after.next_act - now) / 40), { after.ai_state, after.ai_state2, after.ai_state3 } };
     }
 };

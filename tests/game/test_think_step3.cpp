@@ -81,9 +81,10 @@ int main() try {
     std::array<Foe, 2> two{};
     two[0].x = 6.1f; two[0].y = 8.1f;                             // subtile (30, 40): 15 off
     two[1].x = 3.1f; two[1].y = 12.1f; two[1].pet = true; two[1].threat = 5;   // subtile (15, 60): 20 off
+    two[0].id = -2; two[1].id = 2;                                // a player's and a pet's Foe::id
     pack = made(d2d::rules::Boss::none);
     monster_update(*data, here, pack[0], two, rng, kNow, 0.04f, crowd, shots, pack);
-    assert(pack[0].chase == 1 && pack[0].mode == "WL");
+    assert(pack[0].chase == 2 && pack[0].mode == "WL");
     std::puts("OK: first sight stands 20 once with its taunt; the leash takes the enemy in a clear line");
     return 0;
 } catch (const std::exception& error) {

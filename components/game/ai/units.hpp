@@ -257,7 +257,7 @@ struct Monster {
     // whatever the room. Then a move's path (D2DynamicPath, unit +0x2c): its
     // points (subtiles, +0x9c), the one it's walking to (+0x24), its re-path
     // budget (+0x94) and its end when pathed (SP3 +0x18; at a foe, the foe's
-    // spot, SP2 +0x14 too); the foe a chase follows (an index into the foes).
+    // spot, SP2 +0x14 too); the foe a chase follows (its Foe::id, -1 none).
     bool sighted = false, force_sight = false;
     int area = -2;
     std::vector<std::pair<int, int>> steps;

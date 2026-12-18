@@ -45,6 +45,7 @@ int main() try {
     std::vector<Missile> shots;
     d2d::rules::Rng rng(7);
     constexpr std::uint32_t kNow = 40000;
+    constexpr int kPlayer = -2;                                  // the player's Foe::id
     // The player (foe 0) at `player_x`, the merc (foe 1) right by the monster at (6.1, 6.1); taunted: special 12,
     // the player its path target, AI word +0x14 `state`.
     const auto think = [&](const char* id, float player_x, int chase, int state) -> Monster {
@@ -53,6 +54,7 @@ int main() try {
         std::array<Foe, 2> foes{};
         foes[0].x = player_x; foes[0].y = 6.1f;
         foes[1].x = 6.5f; foes[1].y = 6.1f;
+        foes[0].id = kPlayer; foes[1].id = -3;                   // Fight::player_foe_id, merc_foe_id
         d2d::rules::Rng spawn{ 0x5eed };
         std::vector<Monster> pack{ make_monster(*data, int(row->second), 6.1f, 6.1f, spawn, 0) };
         auto& monster = pack[0];
@@ -65,12 +67,12 @@ int main() try {
         monster_update(*data, here, monster, foes, rng, kNow, 0.04f, crowd, shots, pack);
         return std::move(monster);
     };
-    const Monster first = think("zombie1", 9.1f, 0, 0);
-    assert(first.mode == "WL" && first.chase == 0 && first.ai_state == 1);   // walks at the player, not at the merc by it
-    const Monster melee = think("zombie1", 6.5f, 0, 1);
-    assert(melee.mode == "A1" && melee.chase == 0);                          // strikes the player
-    const Monster shaman = think("fallenshaman1", 6.5f, 0, 1);
-    assert(shaman.mode == "A1" && shaman.chase == 0);                        // a caster swings too
+    const Monster first = think("zombie1", 9.1f, kPlayer, 0);
+    assert(first.mode == "WL" && first.chase == kPlayer && first.ai_state == 1);   // walks at the player, not at the merc by it
+    const Monster melee = think("zombie1", 6.5f, kPlayer, 1);
+    assert(melee.mode == "A1" && melee.chase == kPlayer);                          // strikes the player
+    const Monster shaman = think("fallenshaman1", 6.5f, kPlayer, 1);
+    assert(shaman.mode == "A1" && shaman.chase == kPlayer);                        // a caster swings too
     const Monster alone = think("zombie1", 9.1f, -1, 1);
     assert(alone.special == 0 && alone.next_act == kNow + 40);               // no owner: its own think, next frame
     std::puts("OK: a taunted monster walks at and strikes its path target (special AI 12, FUN_005e8340)");
