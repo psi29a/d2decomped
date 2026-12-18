@@ -752,8 +752,8 @@ auto Fight::player_disguise(int mode) const -> std::optional<GameData::Disguise>
 // starts from (`from`: unit +0x48, which FUN_00624390 sets only after rating the new mode, 0x6244de / 0x6244f4) over
 // the weapon's time through the class's own A1 (FUN_0062a710: weapon_attack_frames), 19 with no weapon (FUN_00623990:
 // FUN_0063c9b0's usable one in hand). FUN_00646170 answers 0 for a unit with no disguise (+0xc8 bit 3, FUN_0063a400).
-// ponytail: a Barbarian's or Assassin's (FUN_006235a0) weapon is the skill's weapsel pick (Skills +0x168), here the
-// first usable one in hand as any other class's.
+// A Barbarian or an Assassin (FUN_006235a0) picks by the skill's weapsel (Skills +0x168): in a form only a restrict-1
+// or -2 skill casts (FUN_00644060), all weapsel 0, whose pick is component 5's weapon, else 6's (weapsel2_pick's).
 auto Fight::shifted_rate(int from) const -> int {
         if (!player_disguise(from)) return 0;
         bool melee_only = false;
@@ -762,7 +762,8 @@ auto Fight::shifted_rate(int from) const -> int {
                 if (const auto info = game_data->states.find(skill->aurastate); info != game_data->states.end()) melee_only = melee_only || info->second.melee_only;
         if (!melee_only) return 0;
         const auto worn = d2d::rules::worn_items(game_data->rules, actor->character.items);
-        const auto* row = d2d::rules::weapsel2_pick(worn, false, false);
+        const int cls = actor->character.character_class;
+        const auto* row = d2d::rules::weapsel2_pick(worn, cls == 4 || cls == 6, false);
         const int weapon_frames = row ? weapon_attack_frames(*game_data, actor->character.items[std::size_t(row->index)], actor->character.character_class) : 19;
         const auto& before = player_anim(from);
         return d2d::rules::shifted_attack_speed(std::int32_t(before.frames ? before.frames : before.cof_frames) << 8, weapon_frames);
