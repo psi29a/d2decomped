@@ -7,7 +7,7 @@ caller plus a carried reference.
 
 | Address | Instruction | Meaning |
 | --- | --- | --- |
-| 004fc5e0 | `TEST ECX,ECX` / `JZ` | a null control takes the error path |
+| 004fc5e0 | `TEST ECX,ECX` / `JNZ 0x4fc603` | a null control falls into the error path; non-null jumps to the kind check |
 | 004fc5e4 | `PUSH 0x582` / `CALL 0x408090` | d2d_assert_caller_address with this entry's line, hands the call site back in EAX |
 | 004fc5ee..f4 | `PUSH EAX` / `PUSH 0x6cc837` / `CALL 0x408a60` | the internal-error report with the empty string |
 | 004fc5fc | `PUSH -1` / `CALL 0x681e09` | exit(-1) |
@@ -41,6 +41,8 @@ one, with the child taken from +0x90 rather than the decoy word at +0x8c. Fixed
 cases cover a plain forward with a nonzero range, the null control, kind 5 and a
 large wrong kind; six planted defects — the null path reporting the kind line, the
 kind test inverted or dropped, the child read from +0x8c, the value not forwarded
-and a zero exit code — diverge on them. ESP returns to where the call began and
-EBX, ESI and EDI are left as they were. 60 cases pass with the mutants caught at
-both the default count and `--count 1`.
+and a zero exit code — diverge on them. The scrollbar hook also checks that the
+return word at ESP is `emu.RET_MAGIC`, so a CALL/RET shape cannot stand in for
+the tail jump. ESP returns to where the call began and EBX, ESI and EDI are left
+as they were. At the default count 60 cases pass; `--count 1` runs the four fixed
+cases; the mutants are caught in both modes.
