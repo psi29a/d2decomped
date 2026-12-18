@@ -199,6 +199,7 @@ struct View {
                   d2d::rules::MotionRecord motion;              // its motion record as launched (Missile::motion)
                   int light = -1; };                            // its light radius now (Missile::light), -1 its row's
     std::vector<Shot> missiles;
+    std::uint32_t clock_ms = 0;            // the host's World clock the missiles' born / dies are on (a LAN joiner moves them onto its own)
     int attack = -1, attack_skill = 0;     // the monster the player's attacking (unit id), with what
     std::vector<Loot::GroundItem> ground;  // the level's floor
     struct Fire { float x, y; const Npc* npc; std::uint32_t born = 0; };   // born: its mode's start (0: from the clock)

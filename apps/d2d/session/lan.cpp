@@ -144,6 +144,7 @@ auto ClientSession::lan_publish() -> void {
             world.act_as(**found);
             auto out = world.view();
             world.act_as(world.lead());
+            out.clock_ms = world_ms;
             // The tick's sounds (publish takes them after) that this joiner could hear where it stands,
             // as delays from now: its clock isn't ours, it adds its own (lan_client_frame). This turn's,
             // and an earlier turn's on the joiner itself (split levels: a quest line given from another
@@ -230,6 +231,11 @@ auto ClientSession::lan_client_frame(const Mouse& mouse, Audio& audio, std::uint
                 }
                 lan_resyncing = false;
                 for (auto cue = cues.due.begin() + std::ptrdiff_t(queued); cue != cues.due.end(); ++cue) cue->when_ms += frame_ms;   // the host's delays, on our clock
+                const std::uint32_t to_ours = frame_ms - view.clock_ms;                     // the missiles' times too: their animation, motion and end
+                for (auto& shot : view.missiles) {
+                    shot.born += to_ours;
+                    if (shot.dies != 0) shot.dies += to_ours;
+                }
                 if (std::getenv("D2D_LAN_SOUNDS") && cues.due.size() > queued) d2d::log::info("lan: {} sounds from the host", cues.due.size() - queued);
                 for (const auto& said : view.events) {
                     if (const auto* traded = std::get_if<ev::TradeResult>(&said)) trade_result(*traded, mouse.x, mouse.y);

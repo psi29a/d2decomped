@@ -137,6 +137,7 @@ std::vector<std::uint8_t> encode_view(const GameData& game_data, const View& vie
     }
     {
         wire::Out chunk;
+        chunk.u32(view.clock_ms);
         chunk.u16(int(view.missiles.size()));
         for (const auto& missile : view.missiles) {
             chunk.str(missile.info->name).f32(missile.x).f32(missile.y).u8(missile.dir).u32(missile.born).i32(missile.sound).i32(missile.anim_rate).i32(missile.motion_z).u32(missile.dies);
@@ -425,6 +426,7 @@ bool apply_view(const GameData& game_data, std::span<const std::uint8_t> bytes, 
     });
     body([&] {
         view.missiles.clear();
+        view.clock_ms = u32();
         for (int count = u16(); count > 0 && input.ok; --count) {
             const auto name = input.str();
             const float x = f32(), y = f32();
