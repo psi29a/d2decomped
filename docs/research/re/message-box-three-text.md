@@ -28,7 +28,7 @@ has its own message boxes (not compared). The name follows the sibling
 
 ## `FUN_004332b0` (`message_box_three_text`)
 
-205 bytes, `0x4332b0..0x43337a`, `55 8b ec 51 53 56 57 8b fa 89 4d fc …`
+205 bytes, `0x4332b0..0x43337c`, `55 8b ec 51 53 56 57 8b fa 89 4d fc …`
 (read from the PE image at the file offset of `0x4332b0`, 2026-12-18):
 
 ```
