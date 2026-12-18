@@ -5,7 +5,7 @@ r"""unit_selected_skill_dispatch against game.exe (FUN_004d8520).
 
 # gaps-runs: 004d8520
 
-FUN_004d8520 (131 bytes, `0x4d8520..0x4d85a3`, fastcall ECX a unit and EDX a
+FUN_004d8520 (131 bytes, `0x4d8520..0x4d85a2`, fastcall ECX a unit and EDX a
 value both forwarded unchanged, plain RET) is `unit_selected_skill_dispatch`
 (unit-selected-skill-dispatch.md). It takes the unit's selected skill node from
 unit_skill_list (0x620250, ret 4), gates on the implicit-EAX type/mode test
@@ -84,7 +84,7 @@ def _u32(v):
 
 
 def _s32(u):
-    return struct.unpack("<i", struct.pack("<I", u))[0]
+    return u - 0x100000000 if u & 0x80000000 else u
 
 
 def _sext16(w):
