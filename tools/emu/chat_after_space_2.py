@@ -7,7 +7,7 @@ Run: cd tools/emu && .venv/bin/python chat_after_space_2.py --exe /path/to/game.
 
 # gaps-runs: FUN_0043f870
 
-`FUN_0043f870` (`0x43f870..0x43f898`, 40 bytes, Src/ChatDlg.cpp,
+`FUN_0043f870` (`0x43f870..0x43f897`, 40 bytes, Src/ChatDlg.cpp,
 `Disasm 0x43f870 0x43f898`, 2026-12-16):
 
     0043f870  PUSH EBP
