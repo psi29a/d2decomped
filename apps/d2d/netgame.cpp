@@ -619,6 +619,7 @@ auto NetGame::handle(const d2d::net::Bytes& packet) -> void {
                     unit.cast_target = target->first;
                 }
             }
+            command_life(unit, *command);
             if (unit.mode == 8 || unit.mode == 9) { unit.life = 0; unit.moving = false; }   // dying / dead: no hit says so
         }
         break;

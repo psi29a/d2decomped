@@ -246,8 +246,8 @@ Monsters (type always 1): +1 u32 id, +5 u8 cmd.
 |---|---|---|---|
 | 0x67 move to x, y | 16 | `0x45cde0` | +6 u16 x, +8 u16 y, +0xa u8 (path +0x93, + 1), +0xb u8 0, +0xc u8 path type (5 / 6 → 1 with the path's target; 8 → 0xb), +0xd i16 velocity (stat 0x43, clamped), +0xf u8 (path +0x91). Builder `0x53b710` in `FUN_00597e20` |
 | 0x68 move to unit | 21 | `0x45ce30` | +6 u16 x, +8 u16 y (where it is: correction), +0xa u8 target type, +0xb u32 target id, +0xf u8 **(?)**, +0x10 u8 **(?)**, +0x11 u8 path type (5 / 6 → 2; 8 → 0xb), +0x12 i16 velocity, +0x14 u8 (path +0x91). Builders `0x53b5f0` / `0x53b7f0` |
-| 0x69 | 12 | `0x45cea0` | +6 u16 x, +8 u16 y, +0xa u8, +0xb u8 (a mode at x, y: attack, cast) |
-| 0x6a | 12 | `0x45cef0` | +6 u8 target type, +7 u32 target id, +0xb u8 (the same on a unit) |
+| 0x69 | 12 | `0x45cea0` | +6 u16 x, +8 u16 y, +0xa u8 (s[2]), +0xb u8 (s[6]): a command at x, y. `FUN_004aff60` reads s[2] as the life for GH (6: & 0x7f, one more past 1, 0 none) and NU (7: as it is, 0 none), s[6] for GH as the hit class (unit +0xb0) |
+| 0x6a | 12 | `0x45cef0` | +6 u8 target type, +7 u32 target id, +0xb u8 (s[2], as 0x69's); s[6] is left unset (the stack's) |
 | 0x6b / 0x6c | 16 | `0x45cf40` / `0x45cfb0` | 0x69 / 0x6a plus +0xc u16 x, +0xe u16 y (correction) |
 | 0x6d stop | 10 | `0x45d010` | +5 u16 x, +7 u16 y, +9 u8 life / 128; cmd 7, correction, stat 0x148 + 1 (builder `0x53bb70`) |
 | 0x6e..0x72 | 1 | no-ops | |

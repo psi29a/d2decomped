@@ -50,7 +50,15 @@ int main() try {
         }
         ++checked;
     }
-    std::printf("OK: %d experience lookups as game.exe's\n", checked);
+    // A table that leaves rows out (Experience.txt with levels 1 and 2 only): the gaps below take the row before, so
+    // an award still levels.
+    std::vector<std::int64_t> sparse{ -1, 500, 1500, -1 };
+    d2d::rules::fill_exp_gaps(sparse);
+    const bool filled = sparse == std::vector<std::int64_t>{ 0, 500, 1500, -1 };
+    if (!filled) { std::fprintf(stderr, "fill_exp_gaps: %lld %lld %lld %lld\n", (long long)sparse[0], (long long)sparse[1], (long long)sparse[2], (long long)sparse[3]); return 1; }
+    const int reached = d2d::rules::level_of_exp(sparse, 99, 500);
+    if (reached != 2) { std::fprintf(stderr, "level_of_exp(500) on the filled table: %d, not 2\n", reached); return 1; }
+    std::printf("OK: %d experience lookups as game.exe's; a sparse table filled\n", checked);
     return 0;
 } catch (const std::exception& error) {
     std::fprintf(stderr, "test_exp_table: %s\n", error.what());

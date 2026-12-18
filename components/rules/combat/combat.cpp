@@ -1751,6 +1751,13 @@ int level_of_exp(const std::vector<std::int64_t>& exp_next, int max_level, std::
     return level;
 }
 
+void fill_exp_gaps(std::vector<std::int64_t>& exp_next) {
+    const auto last = std::ranges::find_if(exp_next.rbegin(), exp_next.rend(), [](std::int64_t value) { return value != -1; });
+    const auto present = std::size_t(exp_next.rend() - last);
+    for (std::size_t level = 0; level < present; ++level)
+        if (exp_next[level] == -1) exp_next[level] = level == 0 ? 0 : exp_next[level - 1];
+}
+
 // Adds an award and its lastexp stat, then applies FUN_0057e510's level-up effects.
 int gain_exp(d2d::d2s::Stats& stats, std::int64_t exp, const std::vector<std::int64_t>& exp_next, const ClassGains& gains, int max_level) {
     using namespace d2d::d2s;

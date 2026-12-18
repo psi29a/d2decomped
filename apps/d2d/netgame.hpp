@@ -174,6 +174,17 @@ struct NetGame {
     std::uint32_t waypoint_menu = 0;  // the waypoint whose menu the host opened for us (0x63); 0x49 only then
     std::uint32_t walked_ms = 0;      // the host's last word of our walk (0x96), steady ms: still walking
     std::unordered_map<std::uint64_t, Unit> units;
+    // A monster command's life and hit class on the unit (S->C 0x69..0x6c, as FUN_004aff60 reads its s[2] / s[6]):
+    // GH (6) takes the life & 0x7f, one more past 1 (0 none), and the hit class; NU (7) the life as it is (0 none).
+    static constexpr void command_life(Unit& unit, const d2d::net::d2gs::s2c::MonsterCommand& command) {
+        if (command.command == 6) {
+            const int life = command.life & 0x7f;
+            if (life != 0) unit.life = life > 1 ? life + 1 : life;
+            if (command.hit_class) unit.hit_class = *command.hit_class;
+        } else if (command.command == 7 && command.life != 0) {
+            unit.life = command.life;
+        }
+    }
     // Whether any object the host sent is of Objects.txt row `cls` in `mode` (the client's object hash walk, FUN_004649d0).
     [[nodiscard]] static bool object_in_mode(const std::unordered_map<std::uint64_t, Unit>& known, int cls, int mode) {
         return std::ranges::any_of(known, [&](const auto& entry) { return entry.second.type == 2 && entry.second.cls == cls && entry.second.object_mode == mode; });

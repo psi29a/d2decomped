@@ -10,6 +10,7 @@
 #include "log.hpp"
 
 #include <bin_table.hpp>
+#include <combat.hpp>
 #include <compcode.hpp>
 #include <cube.hpp>
 #include <d2s_items.hpp>
@@ -1107,6 +1108,7 @@ void load_tables(GameData& game_data, const d2d::mpq::Stack& mpqs) {
                 else d2d::log::warn("Experience.txt MaxLvl: Amazon isn't a positive level; using {}", game_data.max_level);
             }
         }
+        d2d::rules::fill_exp_gaps(game_data.exp_next);
     }
     if (const auto pet_table = txt("PetType"); pet_table.size() > 0)
         for (std::size_t row = 0; row < pet_table.size(); ++row) {
