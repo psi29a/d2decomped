@@ -36,9 +36,10 @@ jump table right after the `RET` at `0x6b2014`: `67 1f 6b 00 8d 1f 6b 00 b3
 
 ```
 006b1f40  MOV EAX,[0x970e58]              ; the blend cache
-006b1f45  TEST EAX,EAX / JZ 0x6b1f54      ; a 0 cache: run on
+006b1f45  TEST EAX,EAX
 006b1f47  PUSH ESI
 006b1f48  MOV ESI,ECX                     ; the kind
+006b1f4a  JZ 0x6b1f54                     ; a 0 cache: run on after saving ESI
 006b1f4c  CMP ESI,EAX / JZ 0x6b2012       ; the cache holds the kind: the no-op
 006b1f54  LEA EAX,[ESI-1] / CMP EAX,3
 006b1f5a  JA 0x6b200c                     ; kinds outside 1..4: only the store
