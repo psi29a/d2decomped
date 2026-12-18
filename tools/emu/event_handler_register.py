@@ -34,7 +34,7 @@ kind; random ones re-roll those choices. Twelve planted defects
 (`null_block_after_switch`, `null_line_is_114`, `cmd_line_is_110`,
 `marker_zeroed`, `marker_line_swapped`, `helper_table_rotated`,
 `kind0_check_dropped`, `handle_not_passed`, `code_handler_swapped`,
-`eax_from_incoming`, `fatal_falls_through` and `tag_g_one_for_kind_zero`)
+`eax_from_incoming`, `exit_code_zero` and `tag_g_one_for_kind_zero`)
 diverge on a fixed case, so each is caught at the default count and at
 `--count 1`. The harness also checks EBX/ESI/EDI return as sentinels and ESP
 ends balanced on the returning paths.
@@ -118,7 +118,12 @@ class Rig:
         kind = case["kind"]
         self.answer = rng.randrange(0x1000, 0x7FFFFFFF)   # never 0 or 1, so EAX leaks are visible
         handle = 0 if not case["handle"] else rng.randrange(0x20000000, 0x7F000000) | 1
-        code = CMD_CODE if case.get("code_is_cmd") else rng.randrange(0x100, 0x6000)
+        if case.get("code_is_cmd"):
+            code = CMD_CODE
+        else:
+            code = rng.randrange(0x100, 0x5FFF)
+            if code >= CMD_CODE:
+                code += 1
         handler = handle ^ rng.randrange(0x100000)       # distinct from the handle by construction
         case.update({"_kind": kind, "_handle": handle, "_code": code, "_handler": handler,
                      "_answer": self.answer})
@@ -146,12 +151,8 @@ def model(case, mutation=None):
         marker = 0 if mutation == "marker_zeroed" else MARKER
         if mutation == "marker_line_swapped":
             marker, line = line, marker
-        out = {"events": [("reg", STR_EMPTY, marker, line), ("fatal", _u32(-1))], "exit": True}
-        if mutation == "fatal_falls_through":
-            out["events"] = out["events"] + [dispatch()["events"][0]]
-            out["eax"] = case["_answer"]
-            del out["exit"]
-        return out
+        code = 0 if mutation == "exit_code_zero" else _u32(-1)
+        return {"events": [("reg", STR_EMPTY, marker, line), ("fatal", code)], "exit": True}
 
     # the entry assert block runs on a null handle unless the mutant lets it through
     if not handle_real and mutation != "null_block_after_switch":
@@ -202,7 +203,7 @@ MUTATIONS = [
     "handle_not_passed",           # the helper sees a null handle instead of the window
     "code_handler_swapped",        # the pushed code and handler exchange places
     "eax_from_incoming",           # the dispatch paths keep the incoming EAX instead of the helper's
-    "fatal_falls_through",         # after the assert block the switch still runs
+    "exit_code_zero",              # the assert block exits with 0 instead of -1
     "tag_g_one_for_kind_zero",     # kind 0 registers through the command tag's helper
 ]
 
