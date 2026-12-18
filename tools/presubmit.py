@@ -464,7 +464,9 @@ def check_tidy(tree, build, units, numbers, changed):
         report("WARN", "clang-tidy", "not installed (brew install llvm)")
         return
     def tidy(unit):
-        return subprocess.run([clang_tidy, "-p", str(build), "--quiet", "--extra-arg=-Wno-unknown-warning-option", unit],
+        # a clean result for the same input is skipped (tools/tidy-cache.py, ~/.cache/d2d-tidy)
+        return subprocess.run([sys.executable, str(tree / "tools" / "tidy-cache.py"), "--clang-tidy", clang_tidy, "-p", str(build),
+                               "--quiet", "--extra-arg=-Wno-unknown-warning-option", unit],
                               capture_output=True, text=True, check=False).stdout
     mine, elsewhere = [], 0
     with concurrent.futures.ThreadPoolExecutor(build_jobs()) as pool:   # CI: xargs -P 4; capped by memory
