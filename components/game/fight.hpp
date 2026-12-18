@@ -758,6 +758,7 @@ struct Fight {
     // with what each added: such a hit makes no record at all. Run before anything reads the frame's blows.
     void drop_dry_infernos(Foe& foe, std::uint32_t now_ms);
     bool dry_absorb = false;             // absorb on a copy (drop_dry_infernos): no sound
+    const Crowd* frame_crowd = nullptr;  // the units world() runs with, while it runs: an item cast's spot test
     void buff_events(Foe& foe, std::uint32_t now_ms);
     void frozen_armor_events(const Foe& foe, std::uint32_t now_ms);   // Frozen Armor's freeze, after the absorbs (hurt_side)
     // Chilling Armor's answer, after the frame's missiles have struck.

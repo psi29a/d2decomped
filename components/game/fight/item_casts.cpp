@@ -48,9 +48,10 @@ using d2d::rules::ServerDoFunction;
 // one; 151 (FUN_005ca260, Chain Lightning) is do 26's bolt at the target (dx, dy = target - caster where do 26
 // passes 0, 0). With flag 0 (a cast when struck, or by the struck unit) the do is srvdofunc's, so a Nova is the
 // caster's own.
-// ponytail: ItemTarget 2's point test is FUN_0064d870 with the caster's pattern (FUN_00649180) and its path's
-// mask (FUN_00648c10), not traced for a player: d2d asks Level::unit_blocked. A start function (+8 & 2) as the do's
-// own checks. The merc casts its missiles and curses (Caster's
+// ItemTarget 2's point test is FUN_0064d870 with the caster's pattern (FUN_00649180) and its path's mask
+// (FUN_00648c10): the grid by Level::unit_blocked (a player's plus and 0x1c09), the units' footprints by the
+// frame's Crowd, the caster's own not lifted (it isn't moving).
+// ponytail: a start function (+8 & 2) as the do's own checks. The merc casts its missiles and curses (Caster's
 // spot kinds) only; the helpers' packets (0x99 / 0x9a: ItemCltEffect on a joined client) aren't sent.
 auto Fight::item_cast(const ItemCast& cast, std::uint32_t now_ms) -> bool {
         const auto* skill = cast.skill > 0 ? game_data->skills.get(cast.skill) : nullptr;
@@ -84,7 +85,10 @@ auto Fight::item_cast(const ItemCast& cast, std::uint32_t now_ms) -> bool {
                 for (int tries = 0; tries < 10 && !open; ++tries) {
                     const int spot_x = int(seed.next() % 40u) - 20 + at_x;
                     const int spot_y = int(seed.next() % 40u) - 20 + at_y;
-                    if (!level->unit_blocked((float(spot_x) + 0.5f) / 5, (float(spot_y) + 0.5f) / 5)) open = std::pair{ spot_x, spot_y };
+                    const float try_x = (float(spot_x) + 0.5f) / 5, try_y = (float(spot_y) + 0.5f) / 5;
+                    const auto& shape = cast.merc ? actor->merc->unit.shape : actor->player.shape;
+                    if (!level->unit_blocked(try_x, try_y, shape) && !(frame_crowd && frame_crowd->at(try_x, try_y, shape, nullptr)))
+                        open = std::pair{ spot_x, spot_y };
                 }
                 if (!open) return false;
                 target = -1;
