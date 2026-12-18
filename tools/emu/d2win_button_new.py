@@ -5,7 +5,7 @@ r"""Verify FUN_00501290 (d2win_button_new) in stock game.exe 1.14d.
 
 # gaps-runs: FUN_00501290
 
-FUN_00501290 (`0x501290..0x50139b`, 270 bytes, ECX x and EDX bottom y plus
+FUN_00501290 (`0x501290..0x50139d`, 270 bytes, ECX x and EDX bottom y plus
 nine stack words, RET 0x24) builds the kind-6 button control that the
 FUN_004f93c0 dispatcher sends kind-6 records to; the debug allocator is
 tagged with `.\Src\D2WinButton.cpp` (0x6dc8b8). The nine stack words are
