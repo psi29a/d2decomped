@@ -94,7 +94,10 @@ the only value that takes the 0xb path. Inside the loop the `+0x110` field
 of the realm connection is the record the peer query runs on, the size word
 is written over the saved stack slot at `[EBP+0x8]` (the oracle watches the
 clobber in its window above the frame), and the wait polls the event with a
-zero timeout, so each pass costs one `Sleep(10)`.
+zero timeout, so each pass costs one `Sleep(10)`. The deadline wraps at 32
+bits: with an initial tick of `0xfffffff0` it becomes `0xea50`, so the next
+tick (`0xfffffff1` or later) fails the unsigned deadline check and exits with
+status 2 before any poll.
 
 ## Helpers
 
