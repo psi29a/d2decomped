@@ -970,6 +970,31 @@ V (`tools/emu/swing_start.py`, game.exe's functions run natively, 11,270 cells o
   animation (rate >= 256 (frames - start)), which no player record reaches; d2d's closed form gives the same for the real records.
 - U: which frames the client draws for a swing that starts in; d2d keeps drawing the whole animation over the shorter swing.
 
+## A shapeshifted player's swing (FUN_00623f50 under a disguise, FUN_00646170)
+
+- **The record.** `FUN_00624390` (a mode's start) and `FUN_00623f50` (its rate) both run the unit's type, class and mode through
+  `FUN_00645270` (the disguise look, `GameData::disguise_of`) first. A player in Werewolf's or Werebear's state is then type 1 and the
+  wolf's or bear's MonStats class: `FUN_00620f00` keeps that monster's AnimData record at +0x50, the frames come from it
+  (`+0x48 = record +8 << 8`, 0x6244ed..0x6244f4) and the speed too (+0xc), the switch at 0x624408 takes the type-1 arm, and
+  `FUN_00623b10` gives no start frame (it reads its table for a type-0 look only). d2d: `Fight::player_anim` takes
+  `npc_timing` of the look; the client's get-hit draw takes `Scene::disguise_anim`'s GH.
+- **The rate.** In the attack branch (`FUN_00621580`), a unit with a state of the `meleeonly` set (`FUN_0063a7b0(unit, 0x26)`:
+  data tables +0xcc + 4 x 0x26; `FUN_00618100`'s descriptor gives States.txt `meleeonly` bit 0x26 at 0x61842d; the wolf's and the
+  bear's rows) takes `FUN_00646170(unit)` for the AnimData speed when that isn't 0. FUN_00646170: 0 unless a player
+  (`+0`) with `+0xc8` bit 3 (`FUN_0063a400`, a disguise held); the weapon from `FUN_00623990(unit, 0)` (19 with none); its time
+  through `FUN_0062a710`, the class's own A1 with the weapon's class, IAS (stat 93) and WSM (`FUN_0064f5b0` has no disguise
+  call, so the human's record); a time below 1 gives 0; else `(+0x48 & ~0xff) / time`, `cdq; idiv` (0x6461b8..0x6461c1). The
+  rest of the branch is the player's: `x (effective IAS + stat 68)%`, clamped 15..175.
+- **+0x48 is the mode before.** The type-1 arm calls `FUN_00623f50` (0x6244de) before it stores the new record's frames
+  (0x6244f4), so FUN_00646170 divides the frames of the mode the swing starts from: the stand's after a stand, the run's
+  after a run. d2d: `Fight::set_pmode` takes the mode it leaves (`owner_mode` for a stand or walk) into `Fight::shifted_rate`;
+  `rules::shifted_attack_speed` is FUN_00646170's division, `tools/emu/shifted_speed.py` (4000 cases, 1708 frozen for
+  `test_shifted_speed`).
+- Not ported (`ponytail:` in `gamedata.cpp`): under a look `FUN_006213d0` takes the monster's MonStats Velocity / Run
+  (+0x36 / +0x38) for a walk's or run's base, and `FUN_00623f50` sets the path's velocity from `FUN_00621360` on the same look.
+  A Barbarian's or Assassin's weapon here is the skill's weapsel pick (`FUN_00623990`'s switch on Skills +0x168), d2d's the first
+  usable one in hand (`ponytail:` in `setup.cpp`).
+
 ## Cold, freeze and poison lengths (SUnitDmg.cpp)
 
 The damage record (ints): [9] cold, [10] / [0xb] poison per tick (256ths

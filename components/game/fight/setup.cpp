@@ -9,6 +9,7 @@
 #include "character.hpp"
 #include "cues.hpp"
 #include "gamedata.hpp"
+#include "item_text.hpp"
 #include "level.hpp"
 #include "log.hpp"
 #include "spawning.hpp"
@@ -17,6 +18,7 @@
 #include <d2s.hpp>
 #include <d2s_items.hpp>
 #include <drink.hpp>
+#include <hand_pick.hpp>
 #include <hire.hpp>
 #include <item_events.hpp>
 #include <item_price.hpp>
@@ -727,8 +729,42 @@ auto Fight::gfx() const -> const GameData::Appearance& {
         return actor->character.appearance ? *actor->character.appearance : game_data->starting_gear[std::size_t(std::max(actor->character.character_class, 0))];
     }
 
+// A disguised player's mode is its monster's AnimData record (FUN_00623f50 -> FUN_00645270 -> FUN_00620f00 keeps it at
+// unit +0x50): FUN_00624390 takes its frames from it (+0x48 = record +8 << 8) and FUN_00623f50 its speed (+0xc), so a
+// wolf's swing lasts the wolf's frames, its action frame the wolf's too. The disguise comes from the hero's own
+// states (Werewolf's wolf, Werebear's bear: a self cast's aurastate).
 auto Fight::player_anim(int mode) const -> const GameData::AnimTiming& {
+        if (const auto shown = player_disguise(mode)) return game_data->npc_timing(game_data->mon_npc[shown->row], shown->mode);
         return game_data->composite_timing(std::max(actor->character.character_class, 0), mode, gfx());
+    }
+
+auto Fight::player_disguise(int mode) const -> std::optional<GameData::Disguise> {
+        std::vector<std::string_view> held;
+        held.reserve(actor->self_states.size());
+        for (const auto& state : actor->self_states)
+            if (const auto* skill = game_data->skills.get(state.skill)) held.emplace_back(skill->aurastate);
+        return game_data->disguise_of(held, mode);
+    }
+
+// FUN_00623f50's attack branch (FUN_00621580) on a unit with a meleeonly state (FUN_0063a7b0(unit, 0x26): the
+// wolf's, the bear's) takes FUN_00646170's rate for AnimData's when it isn't 0: the frames of the mode the swing
+// starts from (`from`: unit +0x48, which FUN_00624390 sets only after rating the new mode, 0x6244de / 0x6244f4) over
+// the weapon's time through the class's own A1 (FUN_0062a710: weapon_attack_frames), 19 with no weapon (FUN_00623990:
+// FUN_0063c9b0's usable one in hand). FUN_00646170 answers 0 for a unit with no disguise (+0xc8 bit 3, FUN_0063a400).
+// ponytail: a Barbarian's or Assassin's (FUN_006235a0) weapon is the skill's weapsel pick (Skills +0x168), here the
+// first usable one in hand as any other class's.
+auto Fight::shifted_rate(int from) const -> int {
+        if (!player_disguise(from)) return 0;
+        bool melee_only = false;
+        for (const auto& state : actor->self_states)
+            if (const auto* skill = game_data->skills.get(state.skill))
+                if (const auto info = game_data->states.find(skill->aurastate); info != game_data->states.end()) melee_only = melee_only || info->second.melee_only;
+        if (!melee_only) return 0;
+        const auto worn = d2d::rules::worn_items(game_data->rules, actor->character.items);
+        const auto* row = d2d::rules::weapsel2_pick(worn, false, false);
+        const int weapon_frames = row ? weapon_attack_frames(*game_data, actor->character.items[std::size_t(row->index)], actor->character.character_class) : 19;
+        const auto& before = player_anim(from);
+        return d2d::rules::shifted_attack_speed(std::int32_t(before.frames ? before.frames : before.cof_frames) << 8, weapon_frames);
     }
 
 // Impact and the class cry (FUN_004cc410). A hit too small for mode 4 still
@@ -756,6 +792,8 @@ auto Fight::action_at() const -> std::uint32_t {
 
 // Sets the actor's player mode and runs the start-of-mode cues, incl. the inferno list of cltstfunc 15 (LAB_004e3060).
 auto Fight::set_pmode(int mode, std::uint32_t now_ms) -> void {
+        // The mode it leaves, a stand or a walk when none is set (owner_mode: 1 NU, 2 WL, 3 RN, 6 TW).
+        const int from = actor->pmode >= 0 ? actor->pmode : actor->owner_mode;
         actor->pmode = mode;
         actor->seq = {};                                           // a new mode's frames: start_sequence's, or a cast sequence's below
         if (mode != kModeSC && mode != kModeA1 && mode != kModeSQ) actor->owed = {};   // a cast cut off before its action frame pays nothing
@@ -772,7 +810,9 @@ auto Fight::set_pmode(int mode, std::uint32_t now_ms) -> void {
             // An Amazon's or Sorceress's plain swing starts frames in (FUN_00623b10); a skill that swings another record (a throw plays A1 here) does not.
             const auto* swing_row = game_data->skills.get(actor->swing_skill);
             const bool plain = actor->swing_skill == 0 || (swing_row && swing_row->anim == "A1");
-            const int start = mode == kModeA1 && plain ? actor->player_combat.attack_start : 0;
+            // FUN_00623b10 gives the start for a unit whose look is a player's only: a disguised one starts at 0.
+            const bool disguised = player_disguise(mode).has_value();
+            const int start = mode == kModeA1 && plain && !disguised ? actor->player_combat.attack_start : 0;
             // The start's attackrate list (FUN_0056e520: Dragon Tail's -40) holds for this mode: rules::start_attack_rate.
             // The client's own list (cltstfunc 9, FUN_004f26d0: the row's Param4, Dragon Tail's only) is the same
             // value, but nothing the client plays from it depends on the rate here: Dragon Tail's KK has no
@@ -780,7 +820,8 @@ auto Fight::set_pmode(int mode, std::uint32_t now_ms) -> void {
             // flags-4 list is not queued for sending). tools/emu/client_attackrate.py.
             const int start_rate = swing_row && actor->swing_skill != 0
                 ? d2d::rules::start_attack_rate(game_data->skills, *swing_row, calc_env(), skill_level ? skill_level(actor->swing_skill) : 1) : 0;
-            const int rate = int(anim.speed ? anim.speed : 256), sias = actor->player_combat.sias + chill_rate(now_ms) + slow_rate(now_ms) + start_rate;
+            const int shifted = disguised ? shifted_rate(from) : 0;
+            const int rate = shifted ? shifted : int(anim.speed ? anim.speed : 256), sias = actor->player_combat.sias + chill_rate(now_ms) + slow_rate(now_ms) + start_rate;
             const auto ticks = d2d::rules::attack_ticks(int(anim.frames), rate, actor->player_combat.ias, actor->player_combat.wsm, sias, start);
             len = std::uint32_t(ticks) * 40;
             if (anim.action >= 0) strike = std::uint32_t(d2d::rules::attack_action_tick(anim.action, rate, actor->player_combat.ias, actor->player_combat.wsm, sias, start)) * 40;
@@ -789,7 +830,7 @@ auto Fight::set_pmode(int mode, std::uint32_t now_ms) -> void {
             const int cls = actor->character.character_class;
             if (skill_sequence().empty() && (mode == kModeA1 || mode == kModeA2 || (mode == kModeS3 && cls == d2d::d2s::kBarbarian) || (mode == kModeS4 && cls == d2d::d2s::kAssassin))) {
                 const auto swing = d2d::rules::sound_ids::kSwing[std::size_t(actor->player_combat.hit_class & 0xf)];
-                const int speed = d2d::rules::attack_speed(int(anim.speed ? anim.speed : 256), actor->player_combat.ias, actor->player_combat.wsm, actor->player_combat.sias + chill_rate(now_ms) + slow_rate(now_ms));
+                const int speed = d2d::rules::attack_speed(rate, actor->player_combat.ias, actor->player_combat.wsm, actor->player_combat.sias + chill_rate(now_ms) + slow_rate(now_ms));
                 cues.cue_on(unit_key(kSoundOnPlayer, actor->id), swing.sound, now_ms + std::uint32_t((swing.frames * 256 + 128) / speed) * 40, actor->player.x, actor->player.y);
             }
         } else if (mode == kModeSC && anim.frames) {

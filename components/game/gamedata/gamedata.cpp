@@ -78,10 +78,11 @@ GameData::~GameData() = default;
 // state. Its +0xc8 bit 3 is "any held": FUN_00625a70 sets it as one goes
 // on and clears it when none is left (FUN_0063a7b0(unit, 0x10)). A player
 // of gfxtype 1 shows as that MonStats class in the mode FUN_00645190 gives.
-// ponytail: the look only. game.exe's disguised player also takes the
-// monster's AnimData for its modes' lengths and rates (FUN_00621190's
-// lookups go through the same look): d2d's hero still runs the class's
-// own, so a wolf's swing lasts a Druid's.
+// Fight::player_anim times the hero's modes by the same look.
+// ponytail: a walk's and a run's rate under a look take the class's base
+// (rules::moving_anim_rate); FUN_006213d0 for the look's type 1 takes its
+// MonStats Velocity / Run (+0x36 / +0x38), and FUN_00623f50 sets the
+// path's velocity from FUN_00621360 on the same look.
 auto GameData::disguise_of(std::span<const std::string_view> held, int mode) const -> std::optional<Disguise> {
     std::vector<d2d::rules::DisguiseState> list;
     list.reserve(disguise_rows.size());
