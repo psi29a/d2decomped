@@ -2191,9 +2191,9 @@ body). Both are fastcall **ECX** the unit, **EDX** a value (confirmed in
 disassembly: `MOV EDI,ECX` / `MOV EBX,EDX` at entry), plain `RET`, no stack
 args:
 
-- **`FUN_004d8520`** (0x83 bytes, `004d8520`..`004d85a3`) and its thunk
+- **`FUN_004d8520`** (0x83 bytes, `004d8520`..`004d85a2`) and its thunk
   **`FUN_004d85b0`** (5 bytes, `004d85b0`..`004d85b5`).
-- **`FUN_004d85c0`** (0x83 bytes, `004d85c0`..`004d8643`) and its thunk
+- **`FUN_004d85c0`** (0x83 bytes, `004d85c0`..`004d8642`) and its thunk
   **`FUN_004d8650`** (5 bytes, `004d8650`..`004d8655`).
 
 Both call `d2d_unit_skill_list` (`00620250`, `names.tsv:995`) for the
@@ -2226,7 +2226,7 @@ identity beyond "a type byte with values 'C'/'L' seen here". d2d: not
 ported as a function; nothing here has a d2d counterpart to disagree with.
 
 Re-check: `python3 tools/ghidra/fn.py 004d8520 004d85b0 004d85c0 004d8650
-004d84c0`; disassemble `004d8520`..`004d85a3`, `004d85c0`..`004d8643` and
+004d84c0`; disassemble `004d8520`..`004d85a2`, `004d85c0`..`004d8642` and
 `004d84c0`..`004d8512` to confirm the ECX=unit/EDX=value fastcall, the
 5-byte `JMP` thunks, and the implicit-EAX=unit convention on
 `FUN_004d84c0`.
@@ -2351,7 +2351,7 @@ ECX/EDX register arguments here.
 
 ### A lighter event-list dispatch, no removal bookkeeping: `FUN_004dc210` (batch 11)
 
-`FUN_004dc210` (0x52 bytes, `004dc210`..`004dc262`, `RET 0x8`): fastcall
+`FUN_004dc210` (0x52 bytes, `004dc210`..`004dc261`, `RET 0x8`): fastcall
 **ECX** a match value, **EDX** the unit, two stack words forwarded
 unchanged into whatever handler matches (confirmed in disassembly: `MOV
 EDI,EDX` / `MOV EBX,ECX` at entry). With a null unit it returns 0. It
@@ -2389,7 +2389,7 @@ Named `unit_event_dispatch` (names.tsv); XrefsTo measured 1 call site, at
 `tools/emu/unit_event_dispatch.py --mutation-check`.
 
 Re-check: `python3 tools/ghidra/fn.py 004dc210 005c0c30 004d2d70`;
-disassemble `004dc210`..`004dc262` to confirm the ECX=match/EDX=unit
+disassemble `004dc210`..`004dc261` to confirm the ECX=match/EDX=unit
 fastcall and that the indirect call passes the callback its own ECX/EDX.
 
 ### The client's own pierce check: `FUN_004cd310` (batch 10)
@@ -2581,7 +2581,7 @@ four arguments) this binary uses throughout, confirmed against raw
 disassembly, not just the decompiler's guess (which shows it as an
 unnamed `in_EAX`):
 
-- **`FUN_004cab30`** (0x27 bytes, `004cab30`..`004cab57`, plain `RET`, no
+- **`FUN_004cab30`** (0x27 bytes, `004cab30`..`004cab56`, plain `RET`, no
   stack args): a null unit (EAX) is fatal (`FUN_00408090(0xcbb)` message,
   `FUN_00408a60`, `FUN_00681e09(-1)`, no return); otherwise returns the
   dword at unit `+0x7c` — `structs.tsv`'s `sound_time` row. Measured
@@ -2590,11 +2590,11 @@ unnamed `in_EAX`):
 - **`FUN_004cab60`** (0x30 bytes, `004cab60`..`004cab90`, `RET 0x4`): same
   null-unit fatal check (message id `0xcc6`); otherwise writes its one
   stack argument to unit `+0x7c` (`sound_time`'s setter).
-- **`FUN_004cab90`** (0x2a bytes, `004cab90`..`004cabba`, plain `RET`):
+- **`FUN_004cab90`** (0x2a bytes, `004cab90`..`004cabb9`, plain `RET`):
   same fatal check (id `0xcd1`); returns the dword at unit `+0x80`
   (`neutral_time`). Measured 2026-12-16 and verified by
   `tools/emu/neutral_time_get.py` (neutral_time_get.md).
-- **`FUN_004cac30`** (0x33 bytes, `004cac30`..`004cac63`, `RET 0x4`): same
+- **`FUN_004cac30`** (0x33 bytes, `004cac30`..`004cac62`, `RET 0x4`): same
   fatal check (id `0xcf2`); writes its stack argument to unit `+0x84`
   (`step_time`'s setter). `structs.tsv` has no row yet for `step_time`'s
   getter. Measured 2026-12-16 and verified by `tools/emu/step_time_set.py`
@@ -2609,7 +2609,7 @@ compared against a d2d equivalent — the already-verified caller
 `gamedata.hpp:729`) is the one with a d2d port.
 
 Re-check: `python3 tools/ghidra/fn.py 004cab30 004cab60 004cab90
-004cac30`; disassemble `004cab30`..`004cac63` to confirm the
+004cac30`; disassemble `004cab30`..`004cac62` to confirm the
 EAX-implicit, no-ECX calling convention above.
 
 ### The unit's own list of playing sounds: `FUN_004ca900` / `FUN_004caa10` (batch 8)
@@ -3669,7 +3669,7 @@ Re-check: disassemble `00464d20`..`00464d89` and `00464d90`..`00464e0f`.
 
 d2d: no match in `components/` or `apps/`. `FUN_004b9a00` queues a Sounds.txt row (sound ECX, unit EDX, delay on; unit-sounds.md:21), so 0x18c / 0x18d are Sounds.txt rows; the overlay table rows 0x97 and 0x98 stay untraced. **Verified**: `tools/emu/unit_overlay_play.py --mutation-check` (2026-12-17, 13 planted defects caught); XrefsTo measured five call sites, the five in `FUN_004aff60`.
 
-Re-check: disassemble `00464e50`..`00464eb3`.
+Re-check: disassemble `00464e50`..`00464eb5`.
 
 ### Preset-unit spawners and object creation: `FUN_004667f0`, `FUN_00466820`, `FUN_00466300` (batch 23)
 
@@ -4222,7 +4222,7 @@ line (an item-flag test, `items.md` / `act1-end.md` use it with 0x10 and
   `recalc` is non-zero, it calls `FUN_006277f0(owner, item)` (detach the
   item's stat list from the owner). If `update` is non-zero it then calls
   `FUN_006275b0(owner)`. Callers: `00462f60`, `00466cb0`.
-- **`FUN_004c1290`** (0x51 bytes, `004c1290`..`004c12e1`): **ESI** the owner,
+- **`FUN_004c1290`** (0x51 bytes, `004c1290`..`004c12e0`): **ESI** the owner,
   **EDI** the item, one stack argument, `RET 4`. If either is null or the
   owner's `+0x60` inventory is null, nothing. Else it calls
   `FUN_0063d2b0(inventory, item)` (wield bookkeeping removal), for a player
@@ -4235,7 +4235,7 @@ line (an item-flag test, `items.md` / `act1-end.md` use it with 0x10 and
   the null owner and null item guards return with EAX at the caller's value
   while the null head guard returns the 0 it loaded into EAX first.
   **Verified**: `tools/emu/detach_item_from_owner.py --mutation-check`.
-- **`FUN_004c18b0`** (0x56 bytes, `004c18b0`..`004c1906`, plain `RET`):
+- **`FUN_004c18b0`** (0x56 bytes, `004c18b0`..`004c1905`, plain `RET`):
   **EAX** an item unit. A local volume dword starts at 0xc and its address
   goes to **EDI** for `FUN_004c16d0` (called with the unit in **ESI**, body
   not read here), whose return is the sound id. It queues
@@ -4266,7 +4266,7 @@ push of a line constant, `FUN_00408090`, `FUN_00408a60("", ...)` and the exit
 - **`FUN_004ca990`** (0x30 bytes, `004ca990`..`004ca9c0`): **ECX** unit, plain
   `RET`, line `0xc63`. Returns the dword at `[[unit+0x78]]` (the first sound
   node's first field), or 0 when the list is empty. Caller: `004d39c0`.
-- **`FUN_004ca9c0`** (0x48 bytes, `004ca9c0`..`004caa08`): **ECX** unit,
+- **`FUN_004ca9c0`** (0x48 bytes, `004ca9c0`..`004caa07`): **ECX** unit,
   **EDX** a flag, line `0xc2c` (the same constant the next function,
   `FUN_004caa10`, uses). Walks the list at unit `+0x78`; for each node it
   reads the key at `+0` and the next pointer at `+4` before the call, then
