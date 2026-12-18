@@ -22,7 +22,7 @@ cd tools/emu
 
 | Address | Name | Reading | d2d |
 |---|---|---|---|
-| `FUN_0040ab00` | `async_data_release` | Fastcall on the record ECX, no stack argument, plain RET after POP ESI. Null record: diagnostic trio (line 0x290) then keeps going; a failed magic gate at +0x48 (& 0xfffffff0 ≠ 0x41737960) runs it with line 0x291 and re-enters through the gate after exit(-1). Bit 3 of +0x48 unlinks the record from the list headed by DAT_0075af90 via each node's +0x50. async_data_done nonzero skips the close block; zero closes the sfile at +0x3c, waits (timeout -1) on [[+0x38]] and finishes the record. Bit 1 releases [+0x4] with line 0x2c6 — or runs the trio with line 0x2c3 when that word is zero — then clears +0x48 down to 0xf and zeroes +0x3c; finally the same helper releases [+0x4] with line 0x2cd. Callers above | not compared: d2d reads asynchronously without this record type |
+| `FUN_0040ab00` | `async_data_release` | Fastcall on the record ECX, no stack argument, plain RET after POP ESI. Null record: diagnostic trio (line 0x290) then keeps going; a failed magic gate at +0x48 (& 0xfffffff0 ≠ 0x41737960) runs it with line 0x291 and re-enters through the gate after exit(-1). Bit 3 of +0x48 unlinks the record from the list headed by DAT_0075af90 via each node's +0x50. async_data_done nonzero skips the close block; zero closes the sfile at +0x3c, waits (timeout -1) on [[+0x38]] and finishes the record. Bit 1 releases the pending block: with [+0x3c] zero it runs the trio with line 0x2c3; otherwise FUN_0040b480 takes the pool from [+0x4] in ECX and the node from [+0x3c] in EDX at line 0x2c6; then +0x48 keeps its low four flag bits (`& 0xf`) and +0x3c is zeroed; finally the same helper takes [+0x4] in ECX and the record in EDX at line 0x2cd. Callers above | not compared: d2d reads asynchronously without this record type |
 
 ## The disassembly
 
@@ -38,9 +38,10 @@ cd tools/emu
 0040ab65 PUSH [+0x3c] / CALL 0x41a930           ; sfile_close_checked
 0040ab6e EDX=[[+0x38]]; PUSH -1; PUSH EDX; CALL [0x6cc230]; CALL 0x40a4c0
 0040ab83 TEST byte[+0x48],2 / JZ                ; the pending block
-0040ab89 [+0x3c] zero -> PUSH 0x2c3, JMP 40ab0c ; re-enters through the gate, not past it
-0040ab9a CALL 0x40b480 (ECX=[+4], line 0x2c6)   ; AND [+0x48],0xf; MOV [+0x3c],0
-0040abb9 CALL 0x40b480 (ECX=[+4], EDX=record, line 0x2cd)
+0040ab89 EDX=[+0x3c]; TEST EDX,EDX / JNZ 40ab9a ; zero handle -> PUSH 0x2c3, JMP 40ab0c
+0040ab9a ECX=[+0x4]; PUSH 0, line 0x2c6; CALL 0x40b480 (node EDX=[+0x3c])
+0040abae AND [+0x48],0xf; MOV [+0x3c],0        ; the low four flag bits are kept
+0040abb9 ECX=[+0x4]; EDX=ESI; CALL 0x40b480 (line 0x2cd) ; final record release
 0040abd0 POP ESI; RET
 ```
 
@@ -51,9 +52,11 @@ diagnostic-and-continue that nulls and bad tags share — drops the record from
 the global list of records still in flight when its bit 3 asks, waits for the
 request through async_data_done and, when that reports the read still pending,
 closes the sfile, releases the event handle and finishes the record. A record holding a
-pending buffer frees it (or reports the missing buffer with line 0x2c3), clears
-the in-flight flags down to the done bit, and hands the block back through the
-same debug release helper that freed the pending buffer.
+pending buffer releases it through the debug helper with the pool from +0x4 in
+ECX and the node from +0x3c in EDX (or reports the missing buffer with line
+0x2c3), masks +0x48 with 0xf so its low four flag bits survive, and hands the
+record back through the same debug release helper (pool +0x4 in ECX, record in
+EDX, line 0x2cd).
 
 ## Oracle
 
