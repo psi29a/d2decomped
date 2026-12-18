@@ -43,8 +43,12 @@ entry in ECX and the event in EDX (its one caller `FUN_005449e0` at
     0059b78b  PUSH 0x0 / PUSH 0x0 / PUSH 0x1 / PUSH EDI
     0059b78f  CALL 0x00620bb0                   ; unit_roomtype again
     0059b794  MOV ECX,[EBX+0x4] ; PUSH ECX
-    0059b797  MOV EDX,[ESI+0x24] ; PUSH EDX     ; the raw y
-    0059b79b  MOV EAX,[ESI+0x20] ; PUSH EAX     ; x - 2
+    0059b797  MOV EDX,[ESI+0x24]                ; the raw y
+    0059b79a  PUSH EAX                          ; the roomtype answer
+    0059b79b  MOV EAX,[ESI+0x20]                ; x - 2
+    0059b79e  PUSH ECX
+    0059b79f  PUSH EDX
+    0059b7a0  PUSH EAX
     0059b7a1  MOV EDX,0x13e ; MOV ECX,0x2
     0059b7ab  CALL 0x00555230                   ; the maker at the raw spot
     0059b7b0  TEST EAX,EAX
@@ -133,8 +137,9 @@ MAKE2_RET = FUNC + 0xA0                      # the word the second maker CALL le
 WINDOW = 0x30                                # the frame below the entry ESP
 ABOVE = 8                                    # the caller side of the entry ESP
 REGISTERS = ("eax", "ebx", "ecx", "edx", "esi", "edi", "ebp")
-BLOCKS = ((CTX, CTX_SIZE), (REC, REC_SIZE), (EVENT, EVENT_SIZE),
-          (SP1, SP_SIZE), (SP2, SP_SIZE))
+BLOCKS = ((CTX, CTX_SIZE + EDGE), (REC, REC_SIZE + EDGE),
+          (EVENT, EVENT_SIZE + EDGE), (SP1, SP_SIZE + EDGE),
+          (SP2, SP_SIZE + EDGE))
 NAMES = ("ctxb", "recb", "eventb", "sp1b", "sp2b")
 OBSERVABLES = NAMES + ("below", "above", "calls", "esp") + REGISTERS
 
