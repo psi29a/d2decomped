@@ -72,7 +72,7 @@ import random
 import struct
 from pathlib import Path
 
-from unicorn.x86_const import UC_X86_REG_ESP
+from unicorn.x86_const import UC_X86_REG_EIP, UC_X86_REG_ESP
 
 import emu
 
@@ -327,6 +327,11 @@ def verify(machine, rig, cfg, claim=None):
                            regs={"edi": UNIT, "esi": _u32(cfg["room"])})
     except Fatal as err:
         ended, code = "exit", err.code
+    if ended == "return":
+        if machine.mu.reg_read(UC_X86_REG_EIP) != emu.RET_MAGIC:
+            raise CaseFailure(f"the run stopped at {machine.mu.reg_read(UC_X86_REG_EIP):#x}")
+        if machine.mu.reg_read(UC_X86_REG_ESP) != emu.STACK + emu.STACK_SIZE - 0x1000:
+            raise CaseFailure(f"ESP came back {machine.mu.reg_read(UC_X86_REG_ESP):#x}")
     want_log, want_eax, want_code = expected(cfg, claim, before)
     if rig.log != want_log:
         raise CaseFailure(f"call log: got {rig.log} want {want_log}")
