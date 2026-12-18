@@ -141,6 +141,8 @@ inline int effective_speed(int speed, int cap = 120) { return speed != 0 && spee
 
 // A player's walk / run / town-walk animation rate, 1/256 frames a tick.
 int moving_anim_rate(bool run, int walk_percent);
+// The same on an explicit base (FUN_006213d0's): a look's MonStats walk / run base.
+int moving_anim_rate_base(int base, int walk_percent);
 
 // Ticks an attack animation of `frames` frames at AnimData `rate` takes with `ias` and weapon speed `wsm`
 // (1.10).

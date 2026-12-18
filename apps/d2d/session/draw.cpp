@@ -393,7 +393,8 @@ auto ClientSession::draw_view(std::vector<std::uint8_t>& framebuffer, std::vecto
         if (pmode < 0 && !view.ghost && (mode == kModeWL || mode == kModeRN || mode == kModeTW)) {
             const auto* shown = scene->disguise_anim(look_states, mode);
             if (const auto& walk_anim = shown ? *shown : scene->composite(cls, mode, view.gfx); walk_anim.speed || walk_anim.cof_speed)
-                rate = float(d2d::rules::moving_anim_rate(mode == kModeRN, view.walk_percent)) / float(walk_anim.speed ? walk_anim.speed : walk_anim.cof_speed);
+                rate = float(d2d::rules::moving_anim_rate_base(scene->move_anim_base(scene->disguise_of(look_states, mode), mode == kModeRN), view.walk_percent))
+                     / float(walk_anim.speed ? walk_anim.speed : walk_anim.cof_speed);
         }
         // A stand plays at stat 69's % (FUN_00623f50's last branch): Fanaticism's quicker, a chill's slower.
         if (pmode < 0 && !view.ghost && (mode == kModeNU || mode == kModeTN)) rate = float(view.stance_rate) / 100.f;

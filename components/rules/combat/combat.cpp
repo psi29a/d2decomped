@@ -282,8 +282,10 @@ Fighter simple_fighter(int min, int max, int attack_rating, int defense) {
 
 // The client's player tick (FUN_00463390) steps WL / RN / TW by it
 // (FUN_00623e00).
-int moving_anim_rate(bool run, int walk_percent) {
-    return std::clamp((run ? 0x65 : 0xd5) * std::max(walk_percent, 25) / 100, 0, 0x7fff);
+int moving_anim_rate(bool run, int walk_percent) { return moving_anim_rate_base(run ? 0x65 : 0xd5, walk_percent); }
+
+int moving_anim_rate_base(int base, int walk_percent) {
+    return std::clamp(base * std::max(walk_percent, 25) / 100, 0, 0x7fff);
 }
 
 // Ticks an attack animation of `frames` frames at AnimData `rate` takes with

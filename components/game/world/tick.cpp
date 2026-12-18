@@ -225,7 +225,8 @@ auto World::footstep_frame(std::uint32_t tick_ms) -> void {
         const bool run_on = actor->running && actor->character.stats.values[d2d::d2s::kStamina] > 0;   // RN as drawn, in town too
         const bool run = run_on && !in_town(level);
         const auto& anim = fight.player_anim(run_on ? kModeRN : in_town(level) ? kModeTW : kModeWL);
-        const int rate = std::max(d2d::rules::moving_anim_rate(run_on, walk_percent(*actor, tick_ms)), 1);
+        const auto look = fight.player_disguise(run_on ? kModeRN : kModeWL);
+        const int rate = std::max(d2d::rules::moving_anim_rate_base(game_data->move_anim_base(look, run_on), walk_percent(*actor, tick_ms)), 1);
         const int length = int(anim.frames ? anim.frames : anim.cof_frames) * 256, count = 2;
         const int pos = int((tick_ms - actor->walk_from_ms) / 40) * rate % std::max(length, 1);
         if (!footfall(pos, rate, length, count, 0)) return;
@@ -924,9 +925,9 @@ auto World::tick_level(std::span<const Order> orders, std::uint32_t now_ms, std:
                     actor->player.goal_x = actor->target_x; actor->player.goal_y = actor->target_y;
                 }
                 const auto save_class = std::size_t(std::max(actor->character.character_class, 0));
-                // FUN_00623f50: the walk velocity x a % (at least 25) of 100 (run: run x 100 / walk),
-                // faster run/walk's effective % (150 x v / (150 + v)) and chill's -50.
-                const int walk = std::max(game_data->walk_velocity[save_class], 1);
+                // FUN_00623f50: the walk velocity (a look's own, FUN_00621360) x a % (at least 25) of 100 (run: run x
+                // 100 / walk), faster run/walk's effective % (150 x v / (150 + v)) and chill's -50.
+                const int walk = std::max(game_data->move_velocity(fight.player_disguise(kModeWL), int(save_class)), 1);
                 const float before_x = actor->player.x, before_y = actor->player.y;
                 bool blocked = false;
                 actor->player.turns_on = true;
