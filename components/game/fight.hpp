@@ -129,6 +129,7 @@ struct Fight {
         struct BossAura { int skill = -1, level = 0, monster_level = 0; std::uint32_t until = 0; };
         BossAura boss_aura;
         BossAura conviction;               // a boss's Conviction list on the player (state conviction), put the same way: its foe's cuts
+        BossAura merc_conviction;          // the same on its merc
         // The player's one-shot overlays: its casts' and a monster's skill's
         // (Cry Help's srvoverlay, FUN_00621e40); the merc's and pets' are
         // their Monster::one_shots.
@@ -229,6 +230,7 @@ struct Fight {
             std::array<int, 4> res{};                  // fire, lightning, cold, poison
             int thorns = 0, fire_lo = 0, fire_hi = 0, speed_pct = 0;
             int slow = 0;                              // item_slow (Clay Golem's aurastat): its damagedinmelee event (FUN_005c6760) slows the striker
+            BossAura conviction;                       // a boss's Conviction list on it (Hero::conviction)
             // Its A1 before damagepercent and to-hit before item_tohit_percent,
             // those percents, and its summoning skill's damage and to-hit in its
             // swings (a SkillDamage row's: pet_skill_damage) as they stand now.
