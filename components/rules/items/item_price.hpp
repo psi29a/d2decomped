@@ -106,8 +106,8 @@ int item_price(const Tables& tables, const d2d::d2s::Item& item, const std::stri
 int max_durability(const d2d::d2s::Item& item);
 
 // What a filled socket adds to `parent`: a jewel's own properties, or the
-// gem/rune's gems.txt bonus for the parent's kind (weapon, shield, else
-// helm/armour). game.exe hangs the socketed item's stat list on the
+// gem/rune's gems.txt bonus its parent's gemapplytype names (weaponMod,
+// helmMod, shieldMod; none past those or with no Items row). game.exe hangs the socketed item's stat list on the
 // parent's (FUN_00626e10), so these count as the parent's own.
 std::vector<d2d::d2s::ItemProp> socket_props(const Tables& tables, const d2d::d2s::Item& parent, const d2d::d2s::Item& filled);
 

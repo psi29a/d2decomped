@@ -363,13 +363,20 @@ int max_durability(const d2d::d2s::Item& item) {
     return (item.max_durability + flat) * (100 + pct) / 100;
 }
 
+// A gem or rune going into a socket, FUN_0055c2c0 (ItemTypes 0x14 / 0x4a),
+// takes the Gems.txt mods its parent's gemapplytype names: FUN_00629a40 ->
+// FUN_00629a00, Items +0x13e of the parent's class, which FUN_0065fec0
+// (kinds 2 / 5) hands FUN_0065c6d0 to pick the row's weaponMod (+0x30),
+// helmMod (+0x60) or shieldMod (+0x90) block. A type of 3 or more is fatal
+// there (line 0x8f); here it adds none.
 std::vector<d2d::d2s::ItemProp> socket_props(const Tables& tables, const d2d::d2s::Item& parent, const d2d::d2s::Item& filled) {
     auto out = filled.props;
     const auto found = tables.gem_props.find(filled.code);
-    const auto info = tables.item_info.find(parent.code);
-    if (found == tables.gem_props.end() || info == tables.item_info.end()) return out;
-    const int slot_kind = info->second.kind == 2 ? 0 : type_is(tables, info->second.type, "shld") ? 2 : 1;
-    const auto& add = found->second[std::size_t(slot_kind)];
+    const auto base = tables.item_base.find(parent.code);
+    if (found == tables.gem_props.end() || base == tables.item_base.end()) return out;
+    const int apply_type = base->second.gem_apply_type;
+    if (apply_type < 0 || std::size_t(apply_type) >= found->second.size()) return out;
+    const auto& add = found->second[std::size_t(apply_type)];
     out.insert(out.end(), add.begin(), add.end());
     return out;
 }
@@ -847,6 +854,16 @@ bool meets_requirements(const Tables& tables, const d2d::d2s::Item& item, const 
 // Can `it` be worn in body slot `slot` by `w` at all (slot, class, stat and
 // level requirements, identified: FUN_0062eaf0), ignoring what's already
 // equipped?
+// The slot test is FUN_0062ed50's: the item's own type's BodyLoc1 / BodyLoc2
+// (ItemTypes +0xa / +0xb, FUN_0062ea80; both 0 with no type row).
+// FUN_0063de60 asks FUN_0062eaf0 with its third argument 1, which takes the
+// strength and dexterity the item's socketed children give (FUN_0062b450:
+// stats 0 / 2, a parent with Items hasinv +0x137) off the wearer's, but
+// FUN_0062b450 counts them only for a parent in mode 1 (worn). The server's
+// callers hand FUN_0063de60 an item they first check is on the cursor, mode
+// 4 (FUN_005606b0, FUN_00560f00, FUN_00561220, FUN_00563d20), or on the
+// ground, mode 3 (FUN_00563560); FUN_00560cd0 hands it none. So nothing
+// comes off, as here.
 bool can_wear(const Tables& tables, const d2d::d2s::Item& item, int slot, const Wearer& wearer, int required_level) {
     const auto* info = info_of(tables, item);
     if (!info || !item.identified) return false;
@@ -1831,7 +1848,7 @@ d2d::d2s::Item roll_item(const Tables& tables, const std::string& code, int ilvl
     d2d::d2s::Item item;
     item.code = code;
     item.fresh = true;                                     // its stats are the make's till a save and load (weapon_base_damage)
-    item.version = classic ? 0 : 101;                      // item data +0x30 (FUN_0055a550: game +0x78)
+    item.version = classic ? 0 : 101;                      // item data +0x30 (FUN_0055a550: game +0x78; read back by FUN_0062a670)
     item.identified = true;
     item.ilvl = std::max(ilvl, 1);                         // FUN_00628220: at least 1, no cap (Uber Diablo's are 110)
     const auto* info = info_of(tables, item);
@@ -1850,6 +1867,8 @@ d2d::d2s::Item roll_item(const Tables& tables, const std::string& code, int ilvl
         if (type == "bowq" || type == "xboq") stack(base.max_stack);
         else if (info && info->kind == 1) { durability(); item.defense = base.minac + seed(base.maxac - base.minac + 1); }   // FUN_00556360: draws when minac == maxac too
         else if (info && info->kind == 2) { if (base.stackable) stack(base.max_stack); durability(); }
+        // A misc stack's bound (0x557d85): spawnstack (Items +0xec, FUN_00629660 -> FUN_00629620) when it's
+        // nonzero and not under minstack (signed), else the larger of minstack and maxstack.
         else if (base.stackable) stack(base.spawn_stack < base.min_stack || base.spawn_stack == 0 ? std::max(base.min_stack, base.max_stack) : base.spawn_stack);
     } else if (found != tables.item_base.end()) {
         if (info && info->kind == 1) item.defense = rng.range(found->second.minac, found->second.maxac);
@@ -1874,6 +1893,10 @@ d2d::d2s::Item roll_item(const Tables& tables, const std::string& code, int ilvl
     // tiers by ilvl, at level 1-3 (low: 1). A drop's percent add is 0; a record with
     // kStaffPercent (Charsi's imbue) adds its item level to the count roll (a zero count
     // becomes one: 0x5c0ffa) and half of it to each level roll (0x5c11bd..0x5c11d6).
+    // FUN_005c1260 picks the class: the item's own type's StaffMods (ItemTypes
+    // +0x1f, FUN_0062bbd0; 7 with no type row), nothing at 7 or more; then item
+    // data +0x30 (FUN_0062a670) 0 takes the classic FUN_005c0d70, which is
+    // `classic` here, as the version above is set from it.
     auto staff_mods = [&] {
         if (!item_type || item_type->staff_mods >= 7) return;
         auto percent = [&] { return int(rng.next() % 100); };
