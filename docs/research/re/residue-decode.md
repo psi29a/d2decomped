@@ -23,7 +23,7 @@ cd tools/emu
 
 | Address | Name | Reading | d2d |
 |---|---|---|---|
-| `FUN_00522ae0` | `residue_decode` | ECX a source pointer (null takes the early-out path), EDX an output word, stack (a packed-word output pointer, an 8-byte struct; `ret 0x8`). Canaried frame; the chain helper writes a 52-byte window, 52 walk calls consume it top-down into an accumulator at EBP-0x48 with the constant scales ECX=4/EDX=5, then nibble_round_mix runs once over the four dwords and FUN_005226d0 takes the accumulator in EDX. Stores: *EDX gets v>>10 (v the first dword), a packed word ((v & 0x3ff) << 16) \| (second dword >> 16) into the first stack pointer, and the struct takes acc1's low word at +0, acc3 at +2, acc4 at +6; EAX answers acc3 | not compared: d2d decodes these strings inside its save-game loader |
+| `FUN_00522ae0` | `residue_decode` | ECX a source pointer (null takes the early-out path), EDX an output word, stack (a packed-word output pointer, a 10-byte struct; `ret 0x8`). Canaried frame; the chain helper writes a 52-byte window, 52 walk calls consume it top-down into an accumulator at EBP-0x48 with the constant scales ECX=4/EDX=5, then nibble_round_mix runs once over the four dwords and FUN_005226d0 takes the accumulator in EDX. Stores: *EDX gets v>>10 (v the first dword), a packed word ((v & 0x3ff) << 16) \| (second dword >> 16) into the first stack pointer, and the struct takes acc2's low word at +0, acc3 at +2, acc4 at +6; EAX answers acc3 | not compared: d2d decodes these strings inside its save-game loader |
 
 ## The disassembly
 
@@ -46,10 +46,14 @@ cd tools/emu
 
 The function turns a source region into one decoded value and three side
 outputs, in the shape the length-0x1a string entries need. The chain helper
-first converts the source into a 52-byte window inside the frame; the walk loop
-then feeds those bytes through scaled_word_sum_walk from the top down, each
-pass adding the byte times the constant scale it sees in ECX into the first of
-four accumulator dwords. nibble_round_mix runs one pass over the four, and the
+first converts the source into a 52-byte window inside the frame. The loop then
+calls scaled_word_sum_walk 52 times from the top down with ECX=4 (dword count),
+EDX=5 (scale), the accumulator pointer twice on the stack and the current byte
+as the initial carry. The helper multiplies each of the four accumulator dwords
+by 5 in turn, adds the incoming carry, stores the low dword into the second
+pointer's array and passes the high dword as the next carry, returning the
+final high word in EAX; the oracle replaces this helper with a stand-in, so
+its arithmetic is not validated by the comparison. nibble_round_mix runs one pass over the four, and the
 unnamed helper takes the accumulator block. The outputs are pure arithmetic on
 those dwords: a shifted value into EDX's target, a packed 32-bit word into the
 first stack pointer, and three struct stores; the answer is the third dword.
