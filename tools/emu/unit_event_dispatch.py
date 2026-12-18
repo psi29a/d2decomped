@@ -16,7 +16,7 @@ cleans them, `RET 0x10`); the node's `+0x1c` link is the next. The answer
 is the last callback's return, 0 when nothing matched. The list is only
 read: no unlink or flag upkeep (contrast `unit_event_remove`). Re-check with
 
-    tools/ghidra/project D2Decomp -process game.exe -noanalysis -readOnly \
+    "$GHIDRA_INSTALL_DIR/support/analyzeHeadless" tools/ghidra/project D2Decomp -process game.exe -noanalysis -readOnly \
         -scriptPath tools/ghidra/scripts -postScript Disasm 0x4dc210 0x4dc270 /tmp/d.txt
 
 # gaps-runs: 004dc210
@@ -91,9 +91,9 @@ class Case:
         self.nodes = tuple(nodes)
         self.unit_ptr = machine.alloc(UNIT_SIZE) if unit else 0
 
-    def arm(self, machine):
+    def arm(self, machine, slots):
         """Seed the unit head; write the node rows chained through +0x1c, each
-        callback its own stub slot answering its own row's answer."""
+        callback its own slot from the bounded pool answering its own row's answer."""
         if self.unit:
             machine.mu.mem_write(self.unit_ptr, pattern(UNIT_SIZE))
         if self.unit and self.head:
@@ -105,9 +105,9 @@ class Case:
                 machine.w32(node + NODE_FIELD0, field0)
                 machine.w32(node + NODE_FIELD1, field1)
                 nodes.append(node)
-            for node, (_ident, _field0, _field1, answer) in zip(nodes, self.nodes, strict=True):
-                # the slot Emu.hook would take next, so CALL EAX reaches the callback below
-                slot = emu.STUB + 16 * (len(machine.slots) + 1)
+            for index, (node, (_ident, _field0, _field1, answer)) in enumerate(
+                    zip(nodes, self.nodes, strict=True)):
+                slot = slots[index]
                 machine.slots[slot] = ("hook_event_cb", lambda e, a=answer: (WORLD.on_cb(e, a), CB_ARITY))
                 machine.w32(node + NODE_CALLBACK, slot)
             for node, following in zip(nodes, nodes[1:], strict=False):
@@ -180,12 +180,15 @@ class World:
         self.machine = machine
         self.events = []
         self.case = None
+        self.cb_slots = [emu.STUB + 16 * (len(machine.slots) + index) for index in range(16)]
         WORLD = self
 
     def reset(self, case):
         self.events = []
         self.case = case
-        case.arm(self.machine)
+        for slot in self.cb_slots:
+            self.machine.slots.pop(slot, None)
+        case.arm(self.machine, self.cb_slots)
 
     def on_cb(self, machine, answer):
         """Record the callback's registers and stack words, answer the node's own."""
