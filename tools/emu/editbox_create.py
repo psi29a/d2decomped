@@ -7,7 +7,7 @@ Run: cd tools/emu && .venv/bin/python editbox_create.py --exe /path/to/game.exe 
 
 # gaps-runs: FUN_005001d0
 
-FUN_005001d0 (RET 0x24, 298 bytes 0x5001d0..0x5002f7): ECX = X (the record's
+FUN_005001d0 (RET 0x24, 298 bytes 0x5001d0..0x5002f9): ECX = X (the record's
 +4), EDX = Y (the record's +8); then nine stack words.  The single caller
 FUN_004f93c0 (the record processor, char-create-table.md) pushes, from the
 0x30-byte kind-1 record: s9 = record+0xc (W), s8 = record+0x10 (H),
