@@ -3195,7 +3195,7 @@ Re-check: `python3 tools/ghidra/fn.py 004adce0 004add80 004ae3c0`; disassemble
   `--mutation-check` catches five defects (`act_gate_inverted`,
   `inv_word_kept`, `sound_free_unconditional`, `err_line_off_by_one`,
   `path_args_swapped`; run 2026-12-14: `cd tools/emu && .venv/bin/python
-  client_unit_free.py --exe <game.exe> --mutation-check`).
+  client_unit_free.py --exe /path/to/game.exe --mutation-check`).
 
 d2d: not ported; d2d has no client unit pool.
 
@@ -3302,16 +3302,16 @@ checked. Not traced: which flag bits `0xe` at `+0xc4` are (the decompile
 names them valid-target / can-be-attacked / targetable), the particle
 setters' fields.
 
-Verified by `tools/emu/monster_burrow_swap.py` against stock 1.14d (2026-12-18):
-the oracle runs `004afce0` for real with the thirteen callees hooked and a fake
-unit, path, room and particle owned by the rig, and it pins down three points
-the prose above leaves open. The cell is read once per grid pair, so twice per
-branch, with the y read before the x read both times. The static-path read of
-types 2, 4 and 5 has no null check (`004afd1b`, `004afd45`, `004afe60`,
-`004afec9`, `004afef3`), where the `FUN_00648900` / `FUN_006488c0` route does.
-The surfacing branch reaches `FUN_004da690` straight away: the `FUN_004da000`
-allocation belongs to the dive only (`004afde8` versus `004aff2c`). The
-observable log carries the ordered calls and the unit's flags word.
+Checked against stock 1.14d (2026-12-18) in two layers. The oracle
+`tools/emu/monster_burrow_swap.py` runs `004afce0` for real with the thirteen
+callees hooked and a fake unit, path, room and particle owned by the rig; it
+observes the ordered calls and the unit's flags word, but not cell reads. The
+disassembly shows the cell is read once per grid pair, so twice per branch,
+with the y read before the x read both times; the static-path read of types 2,
+4 and 5 has no null check (`004afd1b`, `004afd45`, `004afe60`, `004afec9`,
+`004afef3`), where the `FUN_00648900` / `FUN_006488c0` route does; and the
+surfacing branch reaches `FUN_004da690` straight away, with the `FUN_004da000`
+allocation belonging to the dive only (`004afde8` versus `004aff2c`).
 
 Re-check: `python3 tools/ghidra/fn.py 004afce0 004aff60`; disassemble
 `004afce0`..`004aff58` and the two call sites.
@@ -5419,7 +5419,7 @@ unnamed-frontier.md.
 
 Re-check: `python3 tools/ghidra/fn.py 0064cb90`; disassemble
 `0064cb90`..`0064cbd7`; oracle with
-`cd tools/emu && .venv/bin/python room_collision_grid_word_or.py --exe <game.exe> --mutation-check`.
+`cd tools/emu && .venv/bin/python room_collision_grid_word_or.py --exe /path/to/game.exe --mutation-check`.
 
 ### The one-subtile stamp `FUN_0064caf0` (batch 31)
 
@@ -5438,4 +5438,4 @@ Its caller `FUN_0064de30` (`grid_set_footprint_bits`) takes this branch for a 1 
 `FUN_0064d060` for any other size (see "An object's footprint" above).
 
 Re-check: disassemble `0064caf0`..`0064cb2e`; oracle with
-`cd tools/emu && .venv/bin/python collision_cell_word_or.py --exe <game.exe> --mutation-check`.
+`cd tools/emu && .venv/bin/python collision_cell_word_or.py --exe /path/to/game.exe --mutation-check`.
