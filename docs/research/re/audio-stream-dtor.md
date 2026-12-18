@@ -65,7 +65,7 @@ The **d2d** column is as in [game-frontier.md](game-frontier.md).
 00419a02  JZ 0x00419a0c
 00419a04  MOV ECX,dword ptr [EAX]        ; the vtable
 00419a06  MOV EDX,dword ptr [ECX + 0x8]  ; slot +8, the release
-00419a09  PUSH EAX                       ; the buffer, thiscall word one
+00419a09  PUSH EAX                       ; the buffer, the release's stack word
 00419a0a  CALL EDX
 00419a0c  MOV EDX,dword ptr [ESI]        ; P = the next of the stream's link
 00419a0e  TEST EDX,EDX
@@ -114,8 +114,8 @@ stream's link words are the ones the constructor zeroes and links
   it as the tagged free): four stack words here — the file, the tag
   `0x6cc824` ("delete" in the rows of this cluster), -1 and 0.
 - The buffer release: a virtual call, not a game.exe address — the vtable is
-  read from the buffer at +0x3c and slot +8 carries the target, thiscall with
-  the buffer pushed as the stack word. storm-file.md:245 is the only reading
+  read from the buffer at +0x3c into ECX and slot +8 carries the target, called
+  with the vtable in ECX and the buffer as a stack argument. storm-file.md:245 is the only reading
   on record ("Releases (slot +8) the buffer object at +0x3c when +0x44 is
   set"); no names.tsv row names the buffer class.
 
@@ -193,7 +193,7 @@ unlink, the four-step shape with the stages taken in order, the flag-zero buffer
 the count wrapping from 0, the release with the unlink, the flag set with no
 buffer, and the flag-zero buffer into the negative unlink. The oracle hooks
 the teardown and the free as recorders, registers a stub slot for the
-release (the fake vtable's slot +8 points at it, thiscall with one word),
+release (the fake vtable's slot +8 points at it; ECX holds the vtable and the buffer is the one stack word),
 and runs game.exe's own code for the body over the stream, file, buffer,
 vtable, link and slot blocks in scratch heap. It claims the frame words
 (including the state word zeroed at `0x4199cf` and the stream rewritten into
