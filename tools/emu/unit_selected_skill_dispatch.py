@@ -158,7 +158,7 @@ class Rig:
         if not case.get("base_zero") and 0 <= id_ < count:
             m.mu.mem_write(row_base + id_ * STRIDE + KIND_OFF, struct.pack("<H", case["type_word"] & 0xFFFF))
         flags = rng.randrange(1 << 20)
-        flags &= ~1 if case["flags_bit"] == 0 else 1
+        flags = (flags & ~1) | case["flags_bit"]
         answer_tl, answer_tc = rng.sample(range(0x1000, M32), 2)
         self.answers = {"node": node, "gate": gate, "id": _u32(id_),
                         "flags": flags, "tl": answer_tl, "tc": answer_tc}
