@@ -835,6 +835,8 @@ struct Fight {
     [[nodiscard]] Monster* pet_monster(int id);
     // Hit 31's leech: the live shooter (a monster's or a pet's Monster::id) gains `rolled` 256ths of life, up to its max.
     void leech_shooter(int owner, int rolled);
+    // Hit 43's heal on the unit behind a foe (a player, a merc, a pet, a monster), the draw on `seed`.
+    void vortex_heals(const Foe& foe, const Missile& missile, d2d::rules::Rng& seed, std::uint32_t now_ms);
     // The player whose pet has that Monster::id, or null (FUN_0058f0d0's owner, a player).
     [[nodiscard]] Hero* pet_owner(int id) const;
     // Every revived pet's unit id and its owner (Hero::id), this game: a kill by its shot is that hero's after the

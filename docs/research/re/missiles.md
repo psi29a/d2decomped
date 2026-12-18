@@ -1650,14 +1650,30 @@ the function runs too.
   the struck unit gets no blow of its own. ResultFlags 0 lands nothing (bugs.md 157).
 - **Hit 31** (`FUN_005abd70`, firehead): above; the roll comes before the damage's on
   the same seed.
+- **Hit 43** (`FUN_005ac350`, healing vortex: Missiles.txt row 425, fired only by the
+  overseers' Skill2 Healing Vortex, Skills.txt row 291). The row has CollideFriend,
+  so it strikes whatever unit it meets, a minion or a player. Low and high are
+  `FUN_00647bc0` / `FUN_00647d00` of the missile's skill and level with its owner
+  (0x5ac3ee, 0x5ac407): MinDam 10 and MaxDam 20 plus 5 a level each, << HitShift 8,
+  with no SrcDam, DmgSymPerCalc or kick flag to bring the owner in. The draw
+  rand(high − low) on the missile's seed (+0x20, 0x5ac413) comes before the life is
+  read (0x5ac424), so a unit at full life still steps the seed. The row's
+  ProgOverlay (healing) goes on as a one-shot (`FUN_00621e40`, 0x5ac44d) when life
+  and max differ (0x5ac433). Life + low + draw, capped at the max (0x5ac454), is
+  written (`FUN_00627260`, 0x5ac463). It returns CollideKill (0x5ac46d): row 425's 1
+  ends it with no damage. With no unit, or a skill out of the table, it heals nothing
+  and returns 1 (0x5ac39c, 0x5ac3d2). `tools/emu/missmode.py` 5ac350 runs game.exe's.
 - **Hit 55** (`FUN_005acb60`, baal inferno): a player (type 0) only. sHitPar1 1..100
   (clamped) of stat 8 through `FUN_00483360`, at least 1, all of it when that's as much
   or more, written with `FUN_00627260` (no floor); returns 2. Not a player: 2 with no
   drain. A player with no mana, or sHitPar1 under 1: 1 (bugs.md 158).
 
 d2d: hits 1, 31 and 55 (missile_flight.hpp `area_hit`, `leech`, hit 55's drain into
-`Foe::mana_drop`); hit 59's ring and 58's bolt were already there (`hit_spawn`). Not
-yet: the other slots monster rows use (todo.md).
+`Foe::mana_drop`); hit 59's ring and 58's bolt were already there (`hit_spawn`). Hit
+43's heal (`rules::vortex_heal`, the range set from `rules::skill_phys` as the missile
+is made, written by `Fight::vortex_heals` on the player, merc, pet or monster it
+struck; `test_healing_vortex`). Before it the vortex struck as a plain blow and hurt
+the minions it was sent to heal. Not yet: the other slots monster rows use (todo.md).
 
 ## Other `UNIT/Missile.cpp` routines: creation and callback helpers (static trace)
 

@@ -30,6 +30,15 @@ bool area_hit_lands(int result_flags, bool defended);
 int leech_life(int life, int max_life, int rolled);
 inline int leech_return(bool collide_kill) { return collide_kill ? 3 : 2; }
 
+// Hit 43 (healing vortex): the struck unit's life (256ths) after the heal, `low` + a draw
+// under `high` - `low` on the missile's seed, at most `max_life`; `overlay` when the life
+// wasn't at its max (the row's ProgOverlay goes on it).
+struct VortexHeal {
+    int life = 0;
+    bool overlay = false;
+};
+VortexHeal vortex_heal(int life, int max_life, int low, int high, Rng& seed);
+
 // Hit 55 (baal inferno): a player's mana (stat 8, 256ths) after the drain, sHitPar1 percent
 // (1..100) of it, at least 1, at most what's left; none when nothing is drained.
 std::optional<int> inferno_mana(bool player, int mana, int hit_par1);

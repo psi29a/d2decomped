@@ -132,12 +132,15 @@ bool missile_fly(const Level& level, Missile& missile, Reach&& reach) {
 // 1), its hit with no unit); a monster's hit spawn goes off there too.
 // `owner_seed`: a monster owner's unit seed by its id when it isn't among the foes (nullptr none).
 // `leech`: hit 31 (firehead) hands its owner, by id, the roll (256ths) its life takes (rules::leech_life).
+// `heal`: hit 43 (healing vortex) on the foe it struck, with the missile and its seed: the unit's
+// life goes up by rules::vortex_heal of Missile::heal, and the draw is on that seed.
 struct NoOwnerSeed { d2d::rules::Rng* operator()(int /*owner*/) const { return nullptr; } };
 struct NoLeech { void operator()(int /*owner*/, int /*rolled*/) const {} };
-template <class Reach, class HitsMonster, class OwnerAlive, class FlightOver, class OwnerSeed = NoOwnerSeed, class Leech = NoLeech>
+struct NoHeal { void operator()(const Foe& /*foe*/, const Missile& /*missile*/, d2d::rules::Rng& /*seed*/) const {} };
+template <class Reach, class HitsMonster, class OwnerAlive, class FlightOver, class OwnerSeed = NoOwnerSeed, class Leech = NoLeech, class Heal = NoHeal>
 void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Foe> foes, d2d::rules::Rng& game_seed,
                      std::uint32_t now_ms, Reach&& reach, HitsMonster&& hits_monster, OwnerAlive&& owner_alive, FlightOver&& flight_over,
-                     OwnerSeed&& owner_seed = {}, Leech&& leech = {}) {
+                     OwnerSeed&& owner_seed = {}, Leech&& leech = {}, Heal&& heal = {}) {
     std::vector<Missile> laid;
     const int frame = int(now_ms / 40);
     // FUN_005a8730, its unit filter: with an owner (EDI), only a unit hostile to it (FUN_00554200)
@@ -550,6 +553,14 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
             if (hit_func == 1) {                              // returns 1: the area takes the unit in, no blow of its own
                 area_hit(missile);
                 return true;
+            }
+            // Hit 43 (FUN_005ac350: the overseers' healing vortex, CollideFriend: a minion or a player alike) heals
+            // the unit and deals nothing: it returns CollideKill (0x5ac46d), 1 ends, 0 passes the unit by; with no
+            // skill it heals nothing and returns 1 (0x5ac3d2).
+            if (hit_func == 43) {
+                if (!missile.heal) return true;
+                heal(foe, missile, missile_seed(missile, game_seed));
+                return missile.info->collide_kill;
             }
             if (hit_func == 31 && missile.owner >= 0) leech(missile.owner, element_roll(missile));
             if (hit_func == 25) eight_ring(missile, int(std::floor(foe.x * 5)), int(std::floor(foe.y * 5)));
