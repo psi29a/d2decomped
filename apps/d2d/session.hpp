@@ -472,6 +472,7 @@ struct ClientSession {
     const CharacterStore* lan_store = nullptr;    // where the host's Saves of our character go
     bool lan_resyncing = false;                   // asked the host for a whole View, none applied since
     int lan_views = 0;                            // Views from the host so far
+    d2d::rules::HostClock lan_host_clock;         // the host's clock onto ours (its missiles' times)
     // Goodbye to the host: its last Save of our character written, then out (ClientSession::save on leaving).
     void lan_leave();
     void lan_client_frame(const Mouse& mouse, Audio& audio, std::uint32_t frame_ms);

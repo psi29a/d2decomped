@@ -28,4 +28,20 @@ struct GameClock {
     }
 };
 
+// A LAN joiner's map from the host's World clock (View::clock_ms, the tick's time) onto its own frame clock.
+// One offset, kept while the two run together: a View's arrival jitter doesn't move a missile's times (its
+// age, its ground fire's seed key); a jump past kResyncMs (a stall, a new host) takes the new one.
+struct HostClock {
+    static constexpr std::int32_t kResyncMs = 200;
+    std::uint32_t to_ours = 0;
+    bool set = false;
+
+    constexpr std::uint32_t follow(std::uint32_t host_ms, std::uint32_t our_ms) noexcept {
+        const std::uint32_t seen = our_ms - host_ms;
+        const auto drift = std::int32_t(seen - to_ours);
+        if (!set || drift > kResyncMs || drift < -kResyncMs) { to_ours = seen; set = true; }
+        return to_ours;
+    }
+};
+
 }  // namespace d2d::rules

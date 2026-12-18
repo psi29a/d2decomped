@@ -1931,6 +1931,7 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                     session.lan_lost.clear();
                     session.lan_resyncing = false;
                     session.lan_views = 0;
+                    session.lan_host_clock = {};
                     if (session.lan_store) session.world.characters = g_no_save ? nullptr : &characters;
                     session.lan_store = nullptr;
                     session.lan_host.reset();                         // the joiners get Lost (their saves went at ClientSession::save)
