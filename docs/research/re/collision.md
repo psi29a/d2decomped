@@ -3302,6 +3302,17 @@ checked. Not traced: which flag bits `0xe` at `+0xc4` are (the decompile
 names them valid-target / can-be-attacked / targetable), the particle
 setters' fields.
 
+Verified by `tools/emu/monster_burrow_swap.py` against stock 1.14d (2026-12-18):
+the oracle runs `004afce0` for real with the thirteen callees hooked and a fake
+unit, path, room and particle owned by the rig, and it pins down three points
+the prose above leaves open. The cell is read once per grid pair, so twice per
+branch, with the y read before the x read both times. The static-path read of
+types 2, 4 and 5 has no null check (`004afd1b`, `004afd45`, `004afe60`,
+`004afec9`, `004afef3`), where the `FUN_00648900` / `FUN_006488c0` route does.
+The surfacing branch reaches `FUN_004da690` straight away: the `FUN_004da000`
+allocation belongs to the dive only (`004afde8` versus `004aff2c`). The
+observable log carries the ordered calls and the unit's flags word.
+
 Re-check: `python3 tools/ghidra/fn.py 004afce0 004aff60`; disassemble
 `004afce0`..`004aff58` and the two call sites.
 
