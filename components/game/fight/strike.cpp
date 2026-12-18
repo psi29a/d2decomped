@@ -2087,11 +2087,6 @@ auto Fight::spot(const d2d::rules::Skill& skill, std::uint32_t now_ms, const Cas
                 }
                 if (skill.srvdofunc == ServerDoFunction::kLeap) {
                     if (in_town(level)) break;
-                    // FUN_005d9ce0 on the point as sent, before it's pulled back: in the caster's room or its near
-                    // list, not a town room (leap_point_open).
-                    if (!leap_point_open(*game_data, *level, actor->player.x, actor->player.y, int(std::floor(target_x * 5)), int(std::floor(target_y * 5)),
-                                         skill.in_town, &spawning))
-                        break;
                     Crowd crowd_now;
                     crowd(crowd_now);
                     const auto landing = d2d::rules::leap_landing(from_x, from_y, int(std::floor(target_x * 5)), int(std::floor(target_y * 5)), calc(skill, skill.aurarange, lvl),

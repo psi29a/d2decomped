@@ -12,6 +12,7 @@
 #include "level.hpp"
 #include "npc.hpp"
 #include "skill_text.hpp"
+#include "spawning.hpp"
 
 #include <ammo.hpp>
 #include <aura_filter.hpp>
@@ -509,6 +510,13 @@ auto Fight::cast_missile(int skill, float target_x, float target_y, std::uint32_
         // Corpse / Poison Explosion's start (srvstfunc 17, LAB_005c31c0) refuses a cast with no corpse its test passes,
         // before any cost.
         if (skill_row->srvstfunc == d2d::rules::ServerStartFunction::kCorpseBlast && corpse_near(target_x, target_y, skill_row->srvstfunc) < 0) return false;
+        // Leap's start (srvstfunc 40, FUN_005d9d50) asks FUN_005d9ce0 of the point as sent, before it's pulled back:
+        // in the caster's room or its near list, not a town room (leap_point_open). A refusal fails the start, and
+        // FUN_0056f640 returns before the cost (FUN_0056bfe0): nothing paid, no cast mode.
+        if (skill_row->srvstfunc == d2d::rules::ServerStartFunction::kLeap && level
+            && !leap_point_open(*game_data, *level, actor->player.x, actor->player.y, int(std::floor(target_x * 5)), int(std::floor(target_y * 5)),
+                                skill_row->in_town, &spawning))
+            return false;
         owe(*skill_row, lvl);
         // Inferno's start (srvstfunc 11 -> FUN_005c8e30) with state 0xc off: the state's list for 20 frames
         // and the skill entry's +0x18 at 0, so its first do makes no flame (breath_do).

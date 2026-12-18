@@ -5,10 +5,15 @@
 // room or its near list (FUN_00463740), and that room's level not a town
 // (FUN_0061ab00 -> FUN_006426a0) unless the skill is InTown (+5 bit 0).
 
+#include <d2s_items.hpp>
+#include <ds1.hpp>
+#include <fight.hpp>
 #include <gamedata.hpp>
 #include <level.hpp>
 #include <level_ids.hpp>
+#include <skills.hpp>
 #include <spawning.hpp>
+#include <world.hpp>
 
 #include <cassert>
 #include <cstdio>
@@ -17,6 +22,35 @@
 using namespace d2d::game;
 
 namespace {
+
+constexpr int kLeapSkill = 1;
+
+// A refused start (FUN_005d9ce0 -> FUN_005d9d50 returning 0) makes FUN_0056f640 return before the cost
+// (FUN_0056bfe0): Fight::cast_missile turns it down with no mana spent and no cast mode.
+void check_cast() {
+    GameData data;
+    data.skills.rows = {
+        { .id = 0, .name = "Attack", .srvdofunc = d2d::rules::ServerDoFunction::kAttack, .anim = "A1", .range = "h2h" },
+        { .id = kLeapSkill, .name = "Leap", .srvstfunc = d2d::rules::ServerStartFunction::kLeap,
+          .srvdofunc = d2d::rules::ServerDoFunction::kLeap, .anim = "SC", .mana = 3 },
+    };
+    World world{ &data, 5, 5 };
+    Level field;
+    field.id = d2d::rules::level_ids::kBloodMoor;
+    field.ds1 = d2d::ds1::Map(16, 16, 1, 1);
+    field.walk.assign(80 * 80, 0);
+    world.level = &field;
+    world.fight.enter(&field);
+    world.fight.skill_level = [](int) { return 1; };
+    auto& actor = *world.actor;
+    actor.character.stats.values[d2d::d2s::kMana] = 20 * 256;
+    actor.player.x = 4.5f;
+    actor.player.y = 4.5f;
+    assert(!world.fight.cast_missile(kLeapSkill, 60.f, 4.5f, 1000));       // past the level's rooms
+    assert(actor.character.stats.get(d2d::d2s::kMana) == 20 * 256 && actor.pmode < 0);
+    assert(world.fight.cast_missile(kLeapSkill, 6.5f, 4.5f, 1000));        // in the caster's room: it starts and pays
+    assert(actor.character.stats.get(d2d::d2s::kMana) == 17 * 256 && actor.pmode >= 0);
+}
 
 Level level_of(int id, int world_x) {
     Level level{};
@@ -49,6 +83,7 @@ int main() try {
     Level field = level_of(kBloodMoor, 100);
     field.nearby.push_back({ &cave, -8, 0 });
     assert(leap_point_open(data, field, 4.f, 4.f, -3, 20, false));
+    check_cast();
     std::puts("OK: Leap's point in the caster's near rooms, out of town (FUN_005d9ce0)");
     return 0;
 } catch (const std::exception& error) {
