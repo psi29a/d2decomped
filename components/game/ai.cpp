@@ -861,6 +861,15 @@ Foe* chased_foe(const Monster& monster, std::span<Foe> foes) {
     return gone;
 }
 
+// FUN_0056d2c0, a skill's target point (cells): the unit its path chases (FUN_00553540: none when that's itself),
+// else its path's point (+0x10 / +0x12, `goal`); none when either act subtile of that is 0 (unset: no route planned).
+std::optional<std::pair<float, float>> skill_target_point(const Level& level, const Monster& monster, std::span<Foe> foes) {
+    if (const Foe* chased = chased_foe(monster, foes); chased && chased->monster != &monster) return std::pair{ chased->x, chased->y };
+    const int act_x = level.world_x * 5 + int(std::floor(monster.unit.goal_x * 5)), act_y = level.world_y * 5 + int(std::floor(monster.unit.goal_y * 5));
+    if (act_x == 0 || act_y == 0) return std::nullopt;
+    return std::pair{ monster.unit.goal_x, monster.unit.goal_y };
+}
+
 // A move's frame (FUN_00650840): a chase checks its foe first
 // (rules::chase_check: stop at it, re-path when it's moved), then the unit
 // steps `step` cells toward its point's centre, taking the next when it
@@ -2295,16 +2304,17 @@ void countess_firewall(const GameData& game_data, const Monster& monster, int at
 // calc1, under 1 its row's Param2 + lvl - 1, 1..255, its animation rate AnimLen << 8 / range (FUN_005cc2e0 ->
 // FUN_00621780); then rules::breath_step: again calc3 frames on while it's before the end its start set (srvst 53)
 // with state 0xc on, its mode held (rules::breath_mode_end), else the breath ends and its mode InfernoLen frames on
-// (FUN_005cc3b0), or at its own end if that's sooner. No flame made, it ends.
-// ponytail: FUN_0056d2c0's point not found (no target, none on its path) ends it too; d2d's breath always has a foe.
+// (FUN_005cc3b0), or at its own end if that's sooner. No flame made, it ends: so too when FUN_0056d2c0 finds no
+// point (no target, its path's point unset), the flame aimed there (skill_target_point).
 // ponytail: it doesn't think while the breath goes on (monster_update holds it), as before; game.exe's think during a
 // held breath (Diablo's turns state 0xc off, FUN_00639db0) isn't traced.
-void breathe(const GameData& game_data, Monster& monster, const Foe& foe, std::uint32_t now_ms, std::vector<Missile>& missiles) {
+void breathe(const GameData& game_data, const Level& level, Monster& monster, std::span<Foe> foes, std::uint32_t now_ms, std::vector<Missile>& missiles) {
     const auto* cast = game_data.skills.get(monster.breath);
     if (!cast) { monster.breath = -1; return; }
     const int lvl = skill_level(game_data, monster, monster.breath);
     const std::size_t sent = missiles.size();
-    andariel_missile(game_data, monster, cast->srvmissilea, foe.x - monster.unit.x, foe.y - monster.unit.y, now_ms, missiles, lvl, cast);
+    if (const auto point = skill_target_point(level, monster, foes))
+        andariel_missile(game_data, monster, cast->srvmissilea, point->first - monster.unit.x, point->second - monster.unit.y, now_ms, missiles, lvl, cast);
     const bool made = missiles.size() > sent;
     if (made) {
         auto& flame = missiles.back();
@@ -2431,7 +2441,7 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
         const bool inferno = cast && cast->srvdofunc == d2d::rules::ServerDoFunction::kImpInferno;
         if (!cast || (inferno && now_ms >= monster.breath_until) || (frozen && now_ms >= monster.breath_next)) monster.breath = -1;
         else if (now_ms >= monster.breath_next) {
-            if (!inferno) breathe(game_data, monster, foe, now_ms, missiles);
+            if (!inferno) breathe(game_data, level, monster, foes, now_ms, missiles);
             else {
                 const int lvl = skill_level(game_data, monster, monster.breath);
                 const std::size_t sent = missiles.size();
@@ -3230,7 +3240,7 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
                     monster.breath = monster.skill;
                     monster.breath_state = true;
                     monster.breath_next = now_ms;
-                    if (cast->srvdofunc != ServerDoFunction::kImpInferno) breathe(game_data, monster, foe, now_ms, missiles);
+                    if (cast->srvdofunc != ServerDoFunction::kImpInferno) breathe(game_data, level, monster, foes, now_ms, missiles);
                     else monster.next_act = std::max(monster.next_act, monster.breath_until);
                 } else if (cast->srvdofunc == ServerDoFunction::kMissileAtTarget) {
                     // FUN_005ca3e0: its srvmissilea at the target (MonBlizzard's centre),

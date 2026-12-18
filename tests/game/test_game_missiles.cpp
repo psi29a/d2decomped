@@ -78,13 +78,21 @@ int main() try {
         std::vector<Monster> pack{ make_monster(*data, int(shaman_row->second), 10.f, 10.f, breath_rng, 0) };
         pack[0].breath = breath->second; pack[0].breath_until = 4000; pack[0].breath_next = 0;
         std::array<Foe, 1> foes{};
-        foes[0].x = 12.f; foes[0].y = 10.f;
+        foes[0].x = 12.f; foes[0].y = 10.f; foes[0].id = 1;
+        pack[0].chase = foes[0].id;                    // its target (FUN_0056d2c0's point): the breath aims there
         const Crowd crowd;
         std::vector<Missile> missiles;
         monster_update(*data, here, pack[0], foes, breath_rng, 40, 0.04f, crowd, missiles, pack);
         assert(missiles.size() == 1 && missiles[0].info->param2 == 7 && missiles[0].info->range == 30);
         assert(missiles[0].dies - 40 == std::uint32_t(7 - 1 + lvl) * 40);
         std::printf("OK: a breath's flame lasts Param2 + lvl - 1 frames\n");
+        // No target and no route planned: FUN_0056d2c0 finds no point, no flame, the breath ends.
+        std::vector<Monster> lost{ make_monster(*data, int(shaman_row->second), 10.f, 10.f, breath_rng, 0) };
+        lost[0].breath = breath->second; lost[0].breath_until = 4000; lost[0].breath_next = 0;
+        std::vector<Missile> none;
+        monster_update(*data, here, lost[0], foes, breath_rng, 40, 0.04f, crowd, none, lost);
+        assert(none.empty() && lost[0].breath < 0);
+        std::printf("OK: a breath with no point ends\n");
     }
 
     {
