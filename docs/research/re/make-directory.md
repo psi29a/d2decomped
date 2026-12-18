@@ -28,7 +28,7 @@ prefix, and the text after the last separator is not made.
 
 ## `FUN_00406a10` (`make_directory`)
 
-255 bytes per the gaps row, the disassembly running `0x406a10..0x406b14`.
+255 bytes per the gaps row, the disassembly running `0x406a10..0x406b0e`.
 Head bytes `55 8b ec 81 ec 0c 01 00 00 a1 e0 9d 74 00 33 c5 89 45 fc 53 8b
 d9 85 db c7 85 f4 fe ff ff 01 00 00 00` (read from the PE image at the file
 offset of `0x406a10`, 2026-12-18):
