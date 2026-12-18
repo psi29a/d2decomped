@@ -5,7 +5,7 @@ r"""classic_percent_split against game.exe (FUN_005c6870).
 
 # gaps-runs: 005c6870
 
-FUN_005c6870 (`0x5c6870..0x5c6909`, one stack word the function pops with
+FUN_005c6870 (`0x5c6870..0x5c6908`, one stack word the function pops with
 `RET 4`) scales a value through a unit it looks up itself: the value is the
 stack word and EDX carries a unit, or is null to skip the whole thing. Three
 call sites apply it to potion/stat amounts — d2d_rules_potion_rate (the pSpell 3
@@ -149,7 +149,8 @@ class Rig:
         return case_value(self, "field") & MASK32
 
     def h_heal(self, e):
-        r = lambda reg: wrap32(e.mu.reg_read(reg))
+        def r(reg):
+            return wrap32(e.mu.reg_read(reg))
         self.log.append(("heal", r(UC_X86_REG_EAX), r(UC_X86_REG_ECX), wrap32(e.mu.reg_read(UC_X86_REG_EBX))))
         return case_value(self, "fit") & MASK32
 
