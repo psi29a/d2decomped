@@ -33,7 +33,7 @@ net-join.md:1034 gives.
 
 ## `FUN_00426810` (`handler_node_erase`)
 
-233 bytes per the gaps row, `0x426810..0x4268fd`. Head bytes
+233 bytes per the gaps row, `0x426810..0x4268f8`. Head bytes
 `55 8b ec 57 68 0c 93 77 00 33 ff ff 15 18 c2 6c 00 a1 00 93 77 00 85 c0
 0f 84 c0 00 00 00 56 8b` (read from the PE image at the file offset of
 `0x426810`, 2026-12-18):
