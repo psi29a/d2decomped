@@ -25,7 +25,7 @@ is the frame callback that calls it, and the footprint is the rect
 
 ## `FUN_004d2520` (`missile_footprint_spawn`)
 
-228 bytes per the gaps row, `0x4d2520..0x4d2604`. Head bytes
+228 bytes per the gaps row, `0x4d2520..0x4d2603`. Head bytes
 `55 8b ec 83 ec 5c 56 6a 01 6a 03 8b f0 8b 45 08 57 50 56 e8 78 e6 14 00
 50 e8 72 b4 17 00 66 85` (read from the PE image at the file offset of
 `0x4d2520`, 2026-12-18):
