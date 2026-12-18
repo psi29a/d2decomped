@@ -203,7 +203,10 @@ inline std::string_view weapon_class(int d2s_class, const std::vector<Entry>& ta
 // What each wearable draws as: armor / weapons / misc.txt `component` (the
 // layer: 0 HD, 1 TR, 5 RH, 6 LH, 7 SH, 10 S3, 16 none), its graphic code
 // (alternategfx, else code), and body armour's lit / med / hvy tiers
-// (Torso, Legs, rArm, lArm, rSPad, lSPad: 0..2).
+// (Torso, Legs, rArm, lArm, rSPad, lSPad: 0..2). game.exe copies the six
+// from the armour's record (FUN_0063d690, +0x116..+0x11b in rArm, lArm,
+// torso, legs, rspad, lspad order); look()'s kTier picks them back out as
+// FUN_0064f500 does (tools/emu/composit_layers.py).
 // Transform / InvTrans: the colormap sets its tint uses on the character /
 // in the inventory (compcode.md "Tints").
 struct Piece { std::string gfx, type, type2; int component = 16, transform = 0, inv_transform = 0; std::array<int, 6> tiers{ -1, -1, -1, -1, -1, -1 }; };
