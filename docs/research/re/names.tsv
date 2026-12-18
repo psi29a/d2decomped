@@ -2044,6 +2044,7 @@ address	name	evidence
 00529f50	sha1_init_b	The SHA-1 initial state and a zero count (the copy beside the SRP code). 7 callers (unnamed-frontier.md)
 0052a040	sha1_final_b	(From its calls:) the SHA-1 padding and digest through FUN_00529f80. 7 callers (unnamed-frontier.md)
 0052a7e0	net_close_sequence	Closes the client net link: the debug free under the lock at 0x882ce8, DAT_00882d00 = 1, WaitForSingleObject 6 s, the two queue frees, DeleteCriticalSection, then closesocket on DAT_00730ae0 and the WSAGetLastError tail call (net-join.md). Callers FUN_00434790 (0x4348a8, 0x434904) and the call at 0x44bda5
+0052aeb0	packet_split_enqueue	Splits a local-mode send buffer into 0x210-byte framed nodes (size at +0x204, tick at +0x208, next at +0x20c) and links them onto the game queue DAT_00882ce4 or the system queue DAT_00882cdc by the first id byte; parser FUN_0052b920, allocator line 0x1FD (packet-split-enqueue.md). Callers FUN_0052b330 (0x52b383) and FUN_0052b0e0 (0x52b0e8)
 0052b570	qserver_socket_close	One stack word x (client id), ret 4: pushes the server handle from DAT_00882d08, x, ".\SRC\Server.cpp" at 0x6e0474 and 0x1d4, calls qs_disconnect (006c06b0) and ignores its answer; no memory write of this call (qserver-socket-close.md)
 0052b780	c2s_send_af	Fastcall: the two-byte C->S [AF xx] (FUN_0052b330). Only caller FUN_0052a750 (src-frontier.md)
 0052b810	net_store_882d10	Stores ECX at 0x882d10. Only caller FUN_0052a750 (src-frontier.md)
