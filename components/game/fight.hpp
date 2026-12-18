@@ -430,6 +430,10 @@ struct Fight {
         double merc_poison_rate = 0, merc_poison_acc = 0;  // the merc's poison (FUN_0057ac50, as the player's): life per ms, its fraction
         std::uint32_t merc_poison_until = 0;
         std::vector<PotionState> merc_potion_states;   // the merc's, one per state (merc_drinks)
+        // The merc's own states from its gear's casts (merc_add_state: Venom, Fade, Blaze, Enchant), and the subtile it
+        // stood in at the last Blaze check (blaze_subtile's).
+        std::vector<SelfState> merc_self_states;
+        std::pair<int, int> merc_blaze_subtile{ -1, -1 };
         double regen_acc_life = 0, regen_acc_mana = 0;
         d2d::rules::LifeSent life_sent;                // the server's life update: what the client last heard (the globes' preview)
         bool portal_due = false;                       // Town Portal's action frame came
@@ -745,6 +749,9 @@ struct Fight {
     // lightning, Poison Dagger's poison). Stun is elsewhere.
     void skill_element(d2d::rules::Fighter& fighter, const d2d::rules::Skill& skill);
     void add_state(const d2d::rules::Skill& skill, int lvl, std::uint32_t until);
+    // A state an item's cast puts on the merc, the player's own add_state's rules; false for a kind d2d's merc can't hold.
+    bool merc_add_state(const d2d::rules::Skill& skill, int lvl, std::uint32_t now_ms);
+    void merc_blaze(std::uint32_t now_ms);
     void self_state(const d2d::rules::Skill& skill, std::uint32_t now_ms);
     // Werewolf / Werebear's shift back.
     bool shift_back(const d2d::rules::Skill& skill);

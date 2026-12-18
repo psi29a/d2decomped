@@ -285,6 +285,39 @@ int main() try {
     }
     std::printf("OK: the merc's gear Redemption redeems a corpse for the merc's life and mana\n");
 
+    // An item's self state cast by the merc (FUN_005c9480, do 18; Blaze's do 23): its aurastats on the merc (Venom's
+    // poison on its blows) for auralen frames; Blaze's fire where it walks into a new subtile (FUN_005c9d90); a row
+    // with an aura event (Chilling Armor's bolt) isn't taken.
+    {
+        const auto* venom = data->skills.get(data->skills.by_name.at("Venom"));
+        const auto poison_min = std::size_t(venom->aurastat[0]);
+        actor.merc->hit_points = 100;
+        actor.merc->mode = "NU";
+        d2d::rules::StatSum before{};
+        fight.merc_state_stats(before);
+        assert(fight.item_cast({ .skill = venom->id, .level = 5, .merc = true }, 500 * 40));
+        d2d::rules::StatSum after{};
+        fight.merc_state_stats(after);
+        assert(after[poison_min] > before[poison_min] && actor.merc_self_states.size() == 1);
+        assert(actor.merc_self_states[0].until > 500 * 40);
+        const int chilling = data->skills.by_name.at("Chilling Armor");
+        assert(!fight.item_cast({ .skill = chilling, .level = 5, .merc = true }, 500 * 40) && actor.merc_self_states.size() == 1);
+
+        const auto* blaze = data->skills.get(data->skills.by_name.at("Blaze"));
+        assert(fight.item_cast({ .skill = blaze->id, .level = 5, .merc = true }, 500 * 40) && actor.merc_self_states.size() == 2);
+        fight.pending.clear();
+        fight.merc_blaze(501 * 40);                                  // standing: no fire
+        actor.merc->unit.walking = true;
+        fight.merc_blaze(502 * 40);                                  // walking, the same subtile: none
+        assert(fight.pending.empty());
+        actor.merc->unit.x = actor.merc->unit.x + 0.4f;
+        fight.merc_blaze(503 * 40);
+        assert(fight.pending.size() == 1 && fight.pending[0].by_merc && fight.pending[0].skill == blaze->id);
+        actor.merc->unit.walking = false;
+        fight.pending.clear();
+    }
+    std::printf("OK: an item's Venom and Blaze on the merc: its poison, its fire trail; Chilling Armor refused\n");
+
     return 0;
 } catch (const std::exception& error) {
     std::fprintf(stderr, "test_gear_auras: %s\n", error.what());

@@ -429,6 +429,7 @@ auto Fight::player_foe(std::uint32_t now_ms) -> Foe {
 auto Fight::merc_foe(std::uint32_t now_ms) -> Foe {
         if (now_ms >= actor->curses[1].until) actor->curses[1] = {};   // merc_fighter reads one still on
         std::erase_if(actor->merc_potion_states, [now_ms](const PotionState& state) { return now_ms >= state.until; });
+        std::erase_if(actor->merc_self_states, [now_ms](const SelfState& state) { return now_ms >= state.until; });
         Foe foe{ actor->merc ? float(actor->merc->unit.x) : 0.f, actor->merc ? float(actor->merc->unit.y) : 0.f, actor->merc_st.level, actor->merc && actor->merc->mode != "DT",
                  actor->merc && actor->merc->unit.walking, merc_fighter() };
         foe.fighter.prime_evil_pct = 200;                // a hireling under a prime evil's blow (FUN_0057c060)

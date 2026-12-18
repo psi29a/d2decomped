@@ -98,7 +98,8 @@ auto merc_casts(const Fight::Hero& hero, int skill, int lvl) -> bool {
 
 // A monster's curse on it (Amplify Damage, Weaken): its stats (curse_stats)
 // join its stats (Fight::world drops a spent one each frame, in town too);
-// then its potions' states (Fight::world drops a spent one), and the friendly
+// then its potions' states (Fight::world drops a spent one), its own states
+// (merc_add_state: their aurastats, merc_foe drops a spent one), and the friendly
 // auras on it (FUN_005cf010): its own, the player's, a totem's; their
 // aurastats join its stats (Prayer's life heals on a pulse), its own one's
 // passivestats over them; last, its enemy auras' passivestats (merc_aura_passives).
@@ -111,6 +112,11 @@ auto Fight::merc_state_stats(d2d::rules::StatSum& sum) const -> void {
         }
         for (const auto& state : actor->merc_potion_states)
             for (const auto& [id, value] : state.stats) if (id >= 0 && std::size_t(id) < sum.size()) sum[std::size_t(id)] += value;
+        for (const auto& state : actor->merc_self_states)
+            if (const auto* skill = game_data->skills.get(state.skill))
+                for (std::size_t i = 0; i < skill->aurastat.size(); ++i)
+                    if (const int id = skill->aurastat[i]; id >= 0 && id != kLife && std::size_t(id) < sum.size())
+                        sum[std::size_t(id)] += d2d::rules::eval_calc(game_data->skills, skill->aura_calc[i], merc_env(*actor), skill->id, state.level);
         if (actor->merc)
             for (const auto& aura : friendly_auras(actor->merc->unit.x, actor->merc->unit.y)) {
                 std::vector<std::pair<int, int>> entries;
