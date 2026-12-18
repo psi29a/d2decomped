@@ -298,7 +298,8 @@ def check(exe, seed, count, mutation=None):
         got = rig.run(case)
         want = vertices(case, got["base"], mutation)
         for key, got_v, want_v in zip(OBSERVABLES, (got["verts"], got["calls"],
-                                                    got["env"], got["arg1"]), want):
+                                                    got["env"], got["arg1"]), want,
+                                       strict=True):
             if got_v != want_v:
                 return (f"case {number} FUN_{FUNC:08x} inputs={case!r} {key}: "
                         f"{describe(key, got_v, want_v)}")
