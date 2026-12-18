@@ -102,8 +102,11 @@ blocks and their three zeros, the account and password box setup (the store,
 the kind value, the callback and the filter), the registry read's key, value
 and size, its answer gate, the narrow set, the focused box, the two links and
 their order, the tail records, the 0x26 store, the extra-record gate and the
-playlist gate and argument.
+playlist gate and argument. The method hook requires `DAT_00779954` to read 1
+at the `0x435350` call, matching the store at `0x435342`; the tear-down hook
+requires the four cleared boxes to read 0 at the `0x435374` path.
 
 Checked with `cd tools/emu && .venv/bin/python bnet_login_screen.py --exe
-/path/to/game.exe --mutation-check` on 2026-12-18: 200 cases ok and 65 mutants
-caught, and the same at `--count 1`.
+/path/to/game.exe --mutation-check` on 2026-12-18: the default 200-case run and
+the fixed set alone at `--count 1` both catch the 65 mutants; `--count 1` runs
+the 14 fixed cases, not 200.
