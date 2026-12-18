@@ -39,7 +39,9 @@ for arg in "$@"; do
         *) echo "validate-linux.sh: unknown option $arg (--asan, --all)" >&2; exit 2 ;;
     esac
 done
-cache=(-v d2d-ccache:/ccache -e CCACHE_DIR=/ccache)
+# 15 GB: the Release, ASan and worktree builds share it; at ccache's 5 GB default they evicted each other.
+# clang-tidy's clean results (tools/tidy-cache.py) keep a volume of their own: ccache's cleanup isn't theirs.
+cache=(-v d2d-ccache:/ccache -e CCACHE_DIR=/ccache -e CCACHE_MAXSIZE=15G -v d2d-tidy-cache:/tidy-cache -e D2D_TIDY_CACHE=/tidy-cache)
 if [[ "$asan" == 1 ]]; then
     mounts=() envs=()
     for var in D2_MPQ_DIR D2_PATCH_INSTALLER D2_SAVES_DIR D2_GAME_EXE; do
@@ -90,7 +92,7 @@ else
 fi
 echo "clang-tidy: $(grep -c . build-linux/tidy_files.txt || true) files"
 if [ -s build-linux/tidy_files.txt ]; then
-    xargs -P "$JOBS" -n 1 clang-tidy -p build-linux --quiet --extra-arg=-Wno-unknown-warning-option < build-linux/tidy_files.txt
+    xargs -P "$JOBS" -n 1 python3 tools/tidy-cache.py -p build-linux --quiet --extra-arg=-Wno-unknown-warning-option < build-linux/tidy_files.txt
 fi
 ctest --test-dir build-linux --output-on-failure -C Release
 '
