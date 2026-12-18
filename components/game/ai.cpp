@@ -3786,9 +3786,8 @@ void finish_unit_seed(const GameData& game_data, Monster& monster) {
 // whole subtiles: the unit finder's FUN_0065aa40 takes dx^2 + dy^2 <= r^2 off
 // each path's +2 / +6 (0x65aadd), as rules::area_reach; tools/emu/cursed_hit.py.
 // A monster foe the boss is hostile to (FUN_00554200: a converted one) is
-// cursed too (Fight::land_on_monster puts it).
-// ponytail: with no target game.exe takes its path's point (+0x10 / +0x12),
-// here the unit struck.
+// cursed too (Fight::land_on_monster puts it). With no target the area is
+// round its path's point (+0x10 / +0x12: where its route was planned to).
 
 // Poison hit (FUN_005a1e00): poisonmindam / maxdam (stats 57 / 58) =
 // MonLvl damage x MonUMod constants rows 0x10 / 0x13 + difficulty, or
@@ -3802,10 +3801,11 @@ void cursed_hit(const GameData& game_data, Monster& monster, std::span<Foe> foes
     const int radius = std::clamp(amplify ? d2d::rules::eval_calc(game_data.skills, amplify->aurarange, {}, 66, curse_level) : 1, 1, 40);
     const auto subtile = [](float cells) { return int(std::floor(cells * 5)); };
     const Foe* chased = chased_foe(monster, foes);
-    const Foe& centre = chased && chased->monster != &monster ? *chased : struck;
+    const Foe& target = chased && chased->monster != &monster ? *chased : struck;
+    const int centre_x = chased ? subtile(target.x) : subtile(monster.unit.goal_x), centre_y = chased ? subtile(target.y) : subtile(monster.unit.goal_y);
     for (auto& near_foe : foes)
         if (near_foe.alive && !near_foe.friend_of(monster.align)
-            && d2d::rules::area_reach(subtile(near_foe.x) - subtile(centre.x), subtile(near_foe.y) - subtile(centre.y), radius))
+            && d2d::rules::area_reach(subtile(near_foe.x) - centre_x, subtile(near_foe.y) - centre_y, radius))
             near_foe.cursed = { 66, curse_level };
 }
 
