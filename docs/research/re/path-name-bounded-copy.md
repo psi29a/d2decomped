@@ -1,7 +1,8 @@
 # FUN_00404010 — `path_name_bounded_copy`
 
-Traced 2026-12-18 with tools/emu/path_name_bounded_copy.py. 150 bytes,
-`0x404010`, ending at the `RET 0x4` at `0x4040a6`. XrefsTo found one call
+Traced 2026-12-18 with tools/emu/path_name_bounded_copy.py. 150 bytes of
+body, `0x404010..0x4040a5`, plus the `RET 0x4` at `0x4040a6` (function range
+`0x404010..0x4040a8`; the gaps-row size excludes the alignment gap). XrefsTo found one call
 site: the crash report's attachment builder FUN_00401220 at 0x4012cb, which
 passes the path in EAX/EDI, a capacity bound computed from its frame arithmetic
 in EBX and a pointer into the name buffer on the stack; AL=0 branches to the
@@ -10,7 +11,7 @@ crash-report.md:99 describes this function as "the part after the last `/`,
 `\` or `:`, copied with a bound; returns whether it fitted", and records that
 the sister FUN_00403fa0 answers empty when the path has no separator (:182).
 
-## Disassembly (0x404010..0x4040a5)
+## Disassembly (0x404010..0x4040a8)
 
 | Address | Instruction | Meaning |
 | --- | --- | --- |
