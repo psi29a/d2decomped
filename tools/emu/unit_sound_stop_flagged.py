@@ -74,7 +74,7 @@ def build(machine, spec):
     """Script one case: a unit with a node chain at +0x78, each node a distinct key."""
     unit = machine.alloc(0x200)
     nodes = []
-    for i in range(spec["nodes"]):
+    for _i in range(spec["nodes"]):
         nodes.append(machine.alloc(8))
     pairs = []
     for i, node in enumerate(nodes):
