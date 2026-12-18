@@ -31,7 +31,7 @@ describes.
 
 ## `FUN_00649ff0` (`monster_path_repattern`)
 
-230 bytes per the gaps row, `0x649ff0..0x64a0d6`. Head bytes
+230 bytes per the gaps row, `0x649ff0..0x64a0d5`. Head bytes
 `55 8b ec 83 7d 0c 00 0f 85 d5 00 00 00 56 8b 75 08 85 f6 74 07 8b 06
 83 f8 01 74 1f 68 42 05 00` (read from the PE image at the file offset of
 `0x649ff0`, 2026-12-18):
