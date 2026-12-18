@@ -63,7 +63,7 @@ import struct
 from pathlib import Path
 
 import emu
-from unicorn.x86_const import UC_X86_REG_EAX, UC_X86_REG_ECX, UC_X86_REG_EDX, UC_X86_REG_EIP, UC_X86_REG_ESP
+from unicorn.x86_const import UC_X86_REG_ECX, UC_X86_REG_EDX, UC_X86_REG_EIP, UC_X86_REG_ESP
 
 FUNC = 0x4CE850
 NAME = "quake_debris_spawn"
