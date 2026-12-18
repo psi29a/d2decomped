@@ -75,7 +75,7 @@ first word of `FUN_0057e510 "the stack the game"`, and the word this function
 forwards there is its own ECX — EDX the unit and the stack word the level
 target, and it returns nothing. Three exits share the tail: 0x57ebfd (null
 unit, type outside 0 and 1) runs before PUSH EBX and PUSH EDI, 0x57ebfc
-(target at or above the level) runs after PUSH EBX but before PUSH EDI, and
+(target at or below the level) runs after PUSH EBX but before PUSH EDI, and
 0x57ebfb is the shared tail after PUSH EDI; the pops fall through in ladder
 order, one matching the pushes made on the way.
 
