@@ -129,6 +129,7 @@ class Rig:
     def plan(self, case):
         """Plant the blocks of one case, its hook answers and the frame fill."""
         m = self.machine
+        fill_dirty(m, self.null_data)
         case["_g"] = game = m.alloc(0x100)
         dungeon = act = record = data = dest = 0
         if case["game_d"]:
