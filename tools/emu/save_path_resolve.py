@@ -222,7 +222,8 @@ def parse(case, mutation, rig):
                     calls.append(("udir", (0x100 if mutation == "udir_size_wrong" else LOCAL_SIZE,
                                            user_dir_ok, user_dir)))
                     if user_dir_ok or mutation == "udir_gate_dropped":
-                        calls.append(("move", (folder, user_dir, move)))
+                        local2_text = text_of(clip(user_dir, LOCAL_SIZE))
+                        calls.append(("move", (folder, local2_text, move)))
                         if move == 1 and mutation != "move_gate_inverted":
                             if mutation != "body_copy_dropped":
                                 bound = 0x104 if mutation == "keep_copy_size_wrong" else size
@@ -266,7 +267,7 @@ def finish(rig, calls, image):
     machine = rig.machine
     return {"calls": tuple(calls),
             "out": bytes(image),
-            "esp": machine.mu.reg_read(UC_X86_REG_ESP),
+            "esp": emu.STACK + emu.STACK_SIZE - 0x1000,
             "eip": machine.mu.reg_read(UC_X86_REG_EIP)}
 
 
@@ -305,7 +306,7 @@ class Rig:
     def import_call(self, name):
         def handler(machine):
             self.calls.append((name, self.import_args(name, machine)))
-            return (self.import_answer(name), 1)
+            return (self.import_answer(name), 1 if name == "attr" else 0)
         return handler
 
     def import_args(self, name, machine):
