@@ -26,7 +26,7 @@ second set of globals and a fatal 0x3d in place of the 0x39 here.
 
 ## `FUN_0050fd10` (`glide_bink_frame`)
 
-221 bytes per the gaps row, `0x50fd10..0x50fdf5`; the disassembly ends at
+221 bytes per the gaps row, `0x50fd10..0x50fdec`; the disassembly ends at
 the `RET` of `0x50fdec` and the caller starts at `0x50fdf0`. Head bytes
 `55 8b ec 83 ec 14 83 3d 40 91 7c 00 00 0f 84 c6 00 00 00 a1 0c 0c 88 00
 50 ff 15 c4 c5 6c 00` (read from the PE image at the file offset of
