@@ -54,8 +54,8 @@ control_type9_pair_store writes (names.tsv); arg0 at +0x14 and arg1 at
 and 0x506b10 (control_type9_run_callback, names.tsv) at +0x1c/+0x24; arg2 at
 +0x34, the callback slot control_type9_run_callback reads; the zeros at
 +0x28..+0x3c and +0x140/+0x144; and the two centering words +0x148 =
-ECX + ceil((arg0 - 0x1D4)/2) and +0x14c = EDX + ceil((arg1 - 0x3C)/2), the
-CDQ/SUB/SAR halving rounding a negative delta up. Then the block goes on the
+ECX + trunc((arg0 - 0x1D4)/2) and +0x14c = EDX + trunc((arg1 - 0x3C)/2), the
+CDQ/SUB/SAR halving signed division truncated toward zero after dword wrapping. Then the block goes on the
 control list through `FUN_004f9210` (char-create-table.md:214) and comes back
 in EAX. The kind-10 constructor `FUN_00507e50` (d2win_progressbar_new.py)
 has the same shape with its own tag, line and handler.
