@@ -19,7 +19,7 @@ one data reference, the pointer at `0x731d14` inside that table, and no call sit
 | 0x551ce0..0x551d3d | `CMP EAX,0x2e` / `MOV EAX,[0x731d90]` / `TEST EAX,EAX` / `JG` / the inline LCG step / `DIV dword ptr [0x731d90]` or `AND EDX,EAX` / `MOV EDX,[EDX*4 + 0x731d64]` | `JE 0x551d40` at 0x551ce6 skips the lookup for a row index of 46 (0x2e), leaving the literal id 46; any other id draws an index into the table at `0x731d64` from the count dword at `0x731d90` (a mask when the count is a power of two, index 0 when it is at or below 0) and the entry replaces the id |
 | 0x551d40..0x551dde | the same inline step twice, once over `[EBP-0x5c]` (width) and once over `[EBP-0x58]` (height), each added to `[EBP-0x64]` and `[EBP-0x60]` | the spot is the rect plus a draw under the width and a draw under the height; a width or height at or below 0 contributes 0 |
 | 0x551de1..0x551e0e | `MOV EAX,[EBX+0xd0]` / `MOV EDX,[EBX+0xd4]` / the pushes / `LEA ESI,[EBP-0x34]` / `LEA EAX,[EBP-0x64]` / `CALL FUN_005502f0` / `CMP EAX,1` / `JNZ 0x551fc8` | the fits check on the room with the rect and the spot, the record's words at +0xd0 and +0xd4 as its two sizes; an answer other than 1 lowers only the round count |
-| 0x551e14..0x551e2e | `CMP dword ptr [EBP+0x8],0x2e` / `MOV EDX,[0x731d90]` / `CALL FUN_0045c3e0` / `MOV EDX,[EAX*4 + 0x731d64]` | for any id other than 46 `seed_rand_below(count)` draws a second index into the same table and replaces the id |
+| 0x551e14..0x551e2e | `CMP dword ptr [EBP+0x8],0x2e` / `MOV EDX,[0x731d90]` / `CALL FUN_0045c3e0` / `MOV EDX,[EAX*4 + 0x731d64]` | after the fits check, when the current id is not 46, `seed_rand_below(count)` draws a second index into the same table and replaces the id |
 | 0x551e31..0x551e5b | `MOV EAX,[EBP-0x4]` / `TEST EAX,EAX` / `JZ 0x551fe2` / the seven pushes / `MOV ECX,2` / `CALL FUN_00555230` / `MOV dword ptr [EBP-0x18],0` | a null room takes line 0xa06; else the maker runs at the spot with type 2, x, y, the incoming ECX, the room, 1, 0 and 0, and its answer is dropped |
 | 0x551e65..0x551ebe | `MOV EAX,[EBP-0x8]` / `SAR EAX,1` / `TEST EAX,EAX` / `JLE 0x551ec4` / the inline step / `DIV dword ptr [EBP+0x10]` / `TEST EDX,EDX` / `JNZ 0x551fc0` | the chain roll `rand(chain >> 1)`: a bound at or below 0 skips it, a non-zero answer takes the round tail |
 | 0x551ec4..0x551ee7 | `TEST ESI,ESI` / `JZ 0x551fc0` / `MOV EAX,[EBP-0xc]` / `CMP EAX,4` / `MOV dword ptr [EBP-0x1c],4` / `JL` / `MOV [EBP-0x1c],EAX` | a walk only happens while a spot is still unfound, with a step limit of the budget or 4, whichever is larger |
@@ -41,7 +41,7 @@ cd tools/emu
 
 | Address | Name | Reading | d2d |
 |---|---|---|---|
-| `FUN_00551c00` | `objgroup_scatter_populate` | ECX and EDX in registers plus three stack words (`ret 0xc`): a param byte (above 0x80 takes error 0x9d7), the objects.txt row index and a probability word. `objects_row` gives the record, one object-seed step modulo 100 has to sit at or under the probability, `FUN_00619730` fills the room's rect and `(((height * width) >> 7) * param) >> 8` sets the tries. Each round takes a spot inside the rect, asks the fits check with the record's +0xd0/+0xd4 sizes, draws the id (row index 46 keeps the literal 46 and skips the draw; any other row draws from the table at 0x731d64 inline and again through `seed_rand_below`), makes an object at the spot and then walks up to `max(budget, 4)` steps of the record's +0x162/+0x163 bytes against the direction tables at 0x731b7c/0x731b9c until a check takes a spot; eight makes end the call. Reached only through the PopulateFn slot at 0x731d14 (objects.md:609 lists it as slot 5) | `components/game/objgroups.cpp` ports the fits check, the density count and the probability gate this function is called through; the scatter walk itself has no counterpart found in the tree |
+| `FUN_00551c00` | `objgroup_scatter_populate` | ECX and EDX in registers plus three stack words (`ret 0xc`): a param byte (above 0x80 takes error 0x9d7), the objects.txt row index and a probability word. `objects_row` gives the record, one object-seed step modulo 100 has to sit at or under the probability, `FUN_00619730` fills the room's rect and `(((height * width) >> 7) * param) >> 8` sets the tries. Each round first draws the id from the table at 0x731d64 when the row index is not 46 (row index 46 keeps the literal 46), then takes a spot inside the rect and asks the fits check with the record's +0xd0/+0xd4 sizes; after a successful fit, a current id other than 46 draws again through `seed_rand_below`. It makes an object at the spot and then walks up to `max(budget, 4)` steps of the record's +0x162/+0x163 bytes against the direction tables at 0x731b7c/0x731b9c until a check takes a spot; eight makes end the call. Reached only through the PopulateFn slot at 0x731d14 (objects.md:609 lists it as slot 5) | `components/game/objgroups.cpp` ports the fits check, the density count and the probability gate this function is called through; the scatter walk itself has no counterpart found in the tree |
 
 ## What belongs to it
 
@@ -56,8 +56,9 @@ for an object). `FUN_00546fa0` is the objrgn.cpp seed accessor objects.md:41 rec
 The two static blocks are the ones this populate family shares: the id table at
 `0x731d64` with its count dword at `0x731d90`, and the eight-entry direction pairs at
 `0x731b7c` (x: -1, 0, 1, -1, 1, -1, 0, 1) and `0x731b9c` (y: -1, -1, -1, 0, 0, 1, 1, 1).
-Row index 46 is the object id the table stands in for; any other id draws through
-`seed_rand_below` after the fits check, which is the ordering the oracle compares.
+Row index 46 is the object id the table stands in for; any other row index draws
+inline before the spot, and after a successful fit a current id other than 46
+draws again through `seed_rand_below`, which is the ordering the oracle compares.
 
 ## Oracle
 

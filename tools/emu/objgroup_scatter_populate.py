@@ -27,9 +27,11 @@ What the function does, read from its disassembly on 2026-12-14:
   FUN_005502f0 (the fits check objgroups.cpp:282 ports) about it with the record's
   words at +0xd0 and +0xd4 as its two sizes. A round whose check is not 1 lowers
   the round count only.
-- A row index other than 46 draws an entry of the table at 0x731d64 (count dword
-  at 0x731d90) twice: once inline before the spot, once through seed_rand_below
-  (0x45c3e0) after the check. Row 46 keeps the literal id 46 and skips both draws.
+- A row index other than 46 first draws an entry of the table at 0x731d64
+  (count dword at 0x731d90) inline before the spot and the fit check. After a
+  successful fit, the current id is compared with 46: any id other than 46 draws
+  a second table entry through seed_rand_below (0x45c3e0). Row index 46 keeps
+  the literal id 46 and skips both draws.
 - FUN_00555230 (the maker, type 2 for an object) is called at the spot with
   x, y, the incoming ECX, the room, 1, 0, 0; its first answer is dropped.
 - Then a chain: while `rand(chain >> 1)` is 0 the spot walks up to
