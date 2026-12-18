@@ -821,8 +821,10 @@ auto World::tick_level(std::span<const Order> orders, std::uint32_t now_ms, std:
                         // NPC (FUN_00554d00), the NPC is dying (mode 0 / 0xc) or the player is busy
                         // (FUN_00535060: an item in the hand, FUN_0063c1e0 of the inventory), nor
                         // with Tristram Cain once a talk with him closed (a1q4 +0x93, FUN_00594610).
-                        // ponytail: FUN_00535060's other two (an interaction, FUN_00554100; player
-                        // data +0x4c) aren't kept by d2d's World.
+                        // ponytail: FUN_00535060's other two aren't kept by d2d's World: an interaction
+                        // (FUN_00554100: 0 a trade, 1 an NPC, 2, 4 the stash or the Cube) and the cutscene
+                        // flag (player data +0x4c: on as a movie starts, FUN_005467e0 / FUN_00546ac0 /
+                        // FUN_0058e740 / FUN_005b4a80 / FUN_005b5880; off on C->S 0x48, FUN_005350b0).
                         const d2d::rules::TalkGate gate{ .interacting = actor->talking[0] >= 0 && actor->talking[0] != actor->interact_npc,
                                                          .dying = state.mode == "DT" || state.mode == "DD",
                                                          .busy = actor->held.has_value(),
