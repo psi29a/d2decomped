@@ -12,7 +12,7 @@ collision.md's "per-type step" section) fires the queued-skill missile
 trigger: skill 0xad (SpiderLay per skill-functions.md:201, which also names
 state 22 spiderlay), missile row 0x8f and sound row 0x726.
 
-    path = unit +0x2c
+    path = [unit +0x2c]
     if !path: return 0
     if !path_flag_8(path): return 0            # FUN_006505c0, nstack 1, zero test
     entry = skill_by_id(unit, 0xad)            # FUN_006439f0, nstack 0 (thiscall,
@@ -29,9 +29,10 @@ state 22 spiderlay), missile row 0x8f and sound row 0x726.
     x += dx; y += dy                      # the first output dword lands on x, the 2nd on y
     cell = FUN_00463740(room, x, y)            # nstack 1, RET 4 (room ECX, x EDX, y stack)
     if FUN_0061ab00(cell): return 0            # the IsTown-style gate, nstack 1, RET 4
-    struct = { 0x25, unit, 0, 0, 0x8f, x, y, x + 2 * dx, y + 2 * dy,
-               0, 3, 0, level, then zeros to 0x5c bytes }
+    struct = zeros to 0x5c bytes
     FUN_00681ef0(struct, 0, 0x5c)              # the fill, nstack 0 (caller ADD ESP, 0xc)
+    store { 0x25, unit, 0, 0, 0x8f, x, y, x + 2 * dx, y + 2 * dy,
+            0, 3, 0, level } into struct
     res = make_missile(struct)                 # FUN_004cd540, nstack 0, thiscall ECX
     queue_sound(0x726, unit, 0, 0, 0)          # FUN_004b9a00, nstack 3, RET 0xc
     return res                                 # the sound's answer is dropped
