@@ -1,9 +1,42 @@
 address	replacement	doc
+004059d0	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
+00405a70	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
+00405c30	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
+00406040	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
+004064c0	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
+004065e0	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
+004066e0	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
+00406a10	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
+00406b20	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
+00406b60	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
 00406ba0	d2d takes the install from its launcher settings	unnamed-frontier.md `install_path_get`
+00406c40	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
+00406d30	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
+00407050	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
+004076b0	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
+00407f80	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
+00407f90	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
+00407ff0	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
+00408000	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
+004082e0	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
+00408660	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
+004088c0	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
+00408900	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
+00408a60	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
+00408ce0	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
+00409020	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
 004091b0	the C++ allocator	frontier-ring.md `pool_size_class`
+00409220	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
+00409240	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
+00409370	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
+00409490	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
+004098b0	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
 00409ab0	d2d owns its memory	src-frontier.md `pool_free_block`
+00409dd0	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
+0040a1f0	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
 0040a4c0	d2d reads synchronously	src-frontier.md `async_data_finish`
 0040a7f0	d2d reads synchronously	src-frontier.md `async_data_done`
+0040abe0	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
 0040b660	d2d's crash reports are Sentry's (off unless turned on)	exceptions.md
 0040b690	d2d's crash reports are Sentry's (off unless turned on)	exceptions.md
 0040b920	d2d's crash reports are Sentry's (off unless turned on)	exceptions.md
@@ -67,6 +100,17 @@ address	replacement	doc
 004e4130	the standard library	unnamed-frontier.md `sqrt_float`
 004e5a20	d2d assembles panel text in C++	source-detail-query-dispatch.md `detail_query_dispatch`
 004f59f0	d2d draws the hand itself and hides or shows the OS cursor through SDL (`Window::show_cursor` / `hide_cursor`, window.hpp), by its own rules	client-frontier.md `os_cursor_hide`
+004f9b60	d2d's front end reads SDL events itself (apps/d2d/frontend)	d2win-messages.md
+004f9bf0	d2d's front end reads SDL events itself (apps/d2d/frontend)	d2win-messages.md
+004f9c80	d2d's front end reads SDL events itself (apps/d2d/frontend)	d2win-messages.md
+004f9ca0	d2d's front end reads SDL events itself (apps/d2d/frontend)	d2win-messages.md
+004f9cc0	d2d's front end reads SDL events itself (apps/d2d/frontend)	d2win-messages.md
+004f9f20	d2d's front end reads SDL events itself (apps/d2d/frontend)	d2win-messages.md
+004fa340	d2d's front end reads SDL events itself (apps/d2d/frontend)	d2win-messages.md
+004fa4c0	d2d's front end reads SDL events itself (apps/d2d/frontend)	d2win-messages.md
+004fa4f0	d2d's front end reads SDL events itself (apps/d2d/frontend)	d2win-messages.md
+004fa6b0	d2d's front end reads SDL events itself (apps/d2d/frontend)	d2win-messages.md
+004fa760	d2d's front end reads SDL events itself (apps/d2d/frontend)	d2win-messages.md
 004fdd90	d2d has no edit box object; its name check takes the typed name as an argument (components/d2s/character_name.hpp)	src-frontier.md `editbox_text`
 005011f0	d2d's front end reads SDL events itself and has no D2Win control callbacks	d2win-key-trigger.md `control6_key_trigger`
 005028a0	d2d's strings own their memory	src-frontier.md `text_list_free`
@@ -381,4 +425,13 @@ address	replacement	doc
 006bbb90	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
 006bbbf0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
 006bbce0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
+006bd040	d2d reads the .txt tables itself (components/txt)	excel.md
+006bd070	d2d reads the .txt tables itself (components/txt)	excel.md
+006bd0b0	d2d reads the .txt tables itself (components/txt)	excel.md
+006bd130	d2d reads the .txt tables itself (components/txt)	excel.md
+006bd180	d2d reads the .txt tables itself (components/txt)	excel.md
+006bd230	d2d reads the .txt tables itself (components/txt)	excel.md
+006bd490	d2d reads the .txt tables itself (components/txt)	excel.md
+006bd500	d2d reads the .txt tables itself (components/txt)	excel.md
+006bd640	d2d reads the .txt tables itself (components/txt)	excel.md
 006c9a38	the standard library	unnamed-frontier.md `str_len`
