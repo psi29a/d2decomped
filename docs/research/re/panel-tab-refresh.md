@@ -35,7 +35,8 @@
 Takes no arguments: the ECX pushed at entry is padding, and its frame slot `[EBP-4]` is reused as the
 store test's output slot, so the entry value goes unread. The RET is plain and the gate exits reach it
 through `MOV ESP,EBP` without touching saved registers, while the hover-tail exits pop the EDI, ESI and
-EBX the body pushed. EAX at return is the last callee's answer along the path taken. The tab-index gate
+EBX the body pushed. EAX at return is the last callee's answer along the path taken, except that a
+zero panel mode exits through the early gate before any callee, leaving EAX = the mode (0). The tab-index gate
 compares signed (`JL`/`JGE`), and the rectangle holds on both bounds (`jl`/`jg`), so a point on any of
 the four edges is in.
 
