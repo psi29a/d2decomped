@@ -38,7 +38,7 @@ the chunk size byte (0xff in the loop, `rem` in the tail), the whole length as a
 followed by the payload, and the queue sender's first argument is the payload plus 7 (0x106 for a 0xff-byte
 chunk). loading-screen.md reads the header as "0x6c, len, offset, up to 0xff bytes"; the
 middle dword is the whole file length at each site, so the receiver tracks the offset itself. The
-bar closes at 256 when at least one full 0xff-byte chunk was sent, but a short tail-only save
+bar closes at 256 when at least one complete 0xff-byte chunk was sent, but a short tail-only save
 sends a tail packet while the progress total stays 0 and the bar ends at 0; the division at
 0x478337 computes `(total * 256) / total`, which is 256 for any nonzero total.
 
@@ -49,7 +49,7 @@ cd tools/emu
 
 | Address | Name | Reading | d2d |
 |---|---|---|---|
-| `FUN_004781d0` | `character_save_upload` | Fastcall (ECX the progress flag), plain RET. Reads the save through `character_save_read` (FUN_00478040; a null answer raises the internal error at line 0x232), then queues it in 0xff-byte packets: a six-byte header (0x6c, the chunk-size byte, the length dword) plus the payload through the queue sender FUN_0052ae50 with size payload+7, the byte counter DAT_0x7a6af8 and the packet counter DAT_0x7a6b00 gaining with each, `bar_wait_frames` (FUN_00478160) between packets while the flag is set (first with (0,0), then with the chunk index and the total), the buffer freed through FUN_0040b3c0 with ".\GAME\Msg.cpp" line 0x262, and DAT_0x7bb3b4 set to 256 when at least one full chunk went, or 0 for the empty buffer and for a short tail-only save. XrefsTo: one call site, `FUN_0044e200` (`game_boot_init`) at 0x44e2aa with ECX 1 for game types 6..9 (measured 2026-12-18) | no counterpart found in the tree (measured 2026-12-18) |
+| `FUN_004781d0` | `character_save_upload` | Fastcall (ECX the progress flag), plain RET. Reads the save through `character_save_read` (FUN_00478040; a null answer raises the internal error at line 0x232), then queues it in 0xff-byte packets: a six-byte header (0x6c, the chunk-size byte, the length dword) plus the payload through the queue sender FUN_0052ae50 with size payload+7, the byte counter DAT_0x7a6af8 and the packet counter DAT_0x7a6b00 gaining with each, `bar_wait_frames` (FUN_00478160) between packets while the flag is set (first with (0,0), then with the chunk index and the total), the buffer freed through FUN_0040b3c0 with ".\GAME\Msg.cpp" line 0x262, and DAT_0x7bb3b4 set to 256 when at least one complete chunk went, or 0 for the empty buffer and for a short tail-only save. XrefsTo: one call site, `FUN_0044e200` (`game_boot_init`) at 0x44e2aa with ECX 1 for game types 6..9 (measured 2026-12-18) | no counterpart found in the tree (measured 2026-12-18) |
 
 ## What belongs to it
 
