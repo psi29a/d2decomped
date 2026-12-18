@@ -317,10 +317,10 @@ int main(int argc, char** argv) try {
         assert(snd::group_member(100, 3, last, scripted) == 100 && next == 7);       // rand(4) 0: keep 1, only 101 redrawn
     }
     // The hit class (unit sounds, FUN_004ca560 / the swing table 0x727ed8):
-    // the weapon's, else hand to hand; the blow carries it with the skill's.
+    // the weapon's, even a blank 0 (FUN_00623c20), else hand to hand's 1; the blow carries it with the skill's.
     {
         namespace snd = d2d::rules::sound_ids;
-        assert(fighter.hit_class == 1 && make_fighter(tables, nullptr, nullptr, sum, wsum, stats, {}, 0, {}).hit_class == 1);
+        assert(fighter.hit_class == 0 && make_fighter(tables, nullptr, nullptr, sum, wsum, stats, {}, 0, {}).hit_class == 1);
         tables.item_base["hax"].hit_class = snd::hit_class("1hsl");
         auto axe = make_fighter(tables, &hax, nullptr, sum, wsum, stats, {}, 0, {});
         assert(axe.hit_class == 3 && snd::kSwing[3].sound == 268 && snd::kSwing[10].sound == 0);

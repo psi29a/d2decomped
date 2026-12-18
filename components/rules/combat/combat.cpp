@@ -154,9 +154,8 @@ Fighter make_fighter(const Tables& tables, const d2d::d2s::Item* weapon, const d
     const std::int64_t clvl = std::max<std::int64_t>(stats.get(kLevel), 1), str = stats.get(kStr) + stat(kStr), dex = stats.get(kDex) + stat(kDex);
     const ItemBase* weapon_base = nullptr;
     if (weapon && item_usable(*weapon)) if (const auto found = tables.item_base.find(weapon->code); found != tables.item_base.end()) weapon_base = &found->second;   // a broken or 0x4000 one's stats are off (FUN_0055f850, FUN_0055dbc0)
-    // ponytail: FUN_00623c20 gives the weapon's Items +0x13c even when it's 0 (a blank "hit class"); here a 0 keeps
-    // hand to hand's 1. No 1.14d weapons.txt row is blank.
-    if (weapon) if (const auto found = tables.item_base.find(weapon->code); found != tables.item_base.end() && found->second.hit_class) fighter.hit_class = found->second.hit_class;
+    // FUN_00623c20: a weapon's Items +0x13c even when it's 0 (a blank "hit class"); hand to hand's 1 only without one.
+    if (weapon) if (const auto found = tables.item_base.find(weapon->code); found != tables.item_base.end()) fighter.hit_class = found->second.hit_class;
     if (weapon) if (const auto* info = info_of(tables, *weapon)) fighter.two_handed = info->two_handed;   // FUN_006289c0 on the owner's weapon (FUN_00623990, 0x64bab3)
     // In 256ths, as game.exe keeps them.
     // `thrown`: the weapon's throw damage (FUN_0064b860: stats 0x9f / 0xa0, minmisdam / maxmisdam).

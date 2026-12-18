@@ -172,14 +172,35 @@ int checks() {
         others[0].align = 2;                                        // converted
         std::vector<Foe> foes(3);
         for (std::size_t k = 0; k < foes.size(); ++k) {
+            foes[k].id = int(k) + 1;
             foes[k].x = 40.f + float(k) * 0.2f;
             foes[k].y = 40.f;
             foes[k].alive = true;
             if (k > 0) foes[k].monster = &others[k - 1];
         }
+        boss.chase = foes[0].id;                                    // the struck one is its target
         cursed_hit(test.data, boss, foes, foes[0]);
         assert(foes[0].cursed.skill == kAmplify && foes[1].cursed.skill == kAmplify && foes[2].cursed.skill < 0);
         std::puts("OK: a converted monster in reach is cursed, one of the boss's side isn't");
+    }
+    // With no target (no chase), the area is round its path's point (+0x10 / +0x12), not the unit struck.
+    {
+        d2d::test::TestData test;
+        test.skill(kAmplify, "Amplify Damage").aurarange.code = { { d2d::rules::Calc::Const, 3 } };
+        Monster boss;
+        boss.boss = d2d::rules::Boss::unique;
+        boss.mods = { d2d::rules::umod::curse };
+        boss.stats.level = 24;
+        boss.seed = d2d::rules::Rng(3);
+        boss.unit.goal_x = 10.f;
+        boss.unit.goal_y = 10.f;
+        std::vector<Foe> foes(2);
+        foes[0].x = 40.f; foes[0].y = 40.f;                         // struck, far from the path's point
+        foes[1].x = 10.2f; foes[1].y = 10.f;                        // a subtile off the point
+        for (auto& foe : foes) foe.alive = true;
+        cursed_hit(test.data, boss, foes, foes[0]);
+        assert(foes[0].cursed.skill < 0 && foes[1].cursed.skill == kAmplify);
+        std::puts("OK: with no target the curse goes round the boss's path point");
     }
     return 0;
 }

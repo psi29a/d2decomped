@@ -563,22 +563,14 @@ auto Fight::reanimate_roll(Monster& monster) -> void {
 // value is its stat over the killer's gear (rules::event_value), the new pool rules::pool_after_kill, its
 // overlay 0x98 (stealmana) / 0x97 (steallife) on the killer (FUN_00621e40).
 // Skill on kill (stat 196, FUN_005c0470) rolls with the record the kill carries: none (rolls), a weapon's (hit flag
-// 0x20: rolls), another's (none rolled), the victim the other: item_event_skills.
-// ponytail: a killer's event-9 hooks run the newest key first (rules::item_hooks): skill on kill's layers keep that
-// order (item_event_skills), but these four stats run in this fixed order, not their hooks'.
+// 0x20: rolls), another's (none rolled), the victim the other. All four run as the killer's event-9 hooks do, the
+// newest key first (worn_hooks; skills.md "Item stats").
 auto Fight::kill_events(const Monster& monster, KillRecord record, std::uint32_t now_ms) -> void {
         constexpr int kStealLife = 0x97, kStealMana = 0x98;
         if (merc_blow && (!actor->merc || !actor->merc->alive())) return;
         const auto props = gear_props(*game_data, merc_blow ? actor->character.merc_items : actor->character.items);
         auto& values = actor->character.stats.values;
         const auto pool = [](std::int64_t fine) { return int(std::clamp<std::int64_t>(fine, std::numeric_limits<int>::min(), std::numeric_limits<int>::max())); };
-        if (!merc_blow)
-            if (const auto mana = d2d::rules::pool_after_kill(pool(values[d2d::d2s::kMana]), pool(values[d2d::d2s::kMaxMana]),
-                                                             d2d::rules::event_value(props, d2d::rules::kStatManaAfterKill))) {
-                values[d2d::d2s::kMana] = *mana;
-                d2d::rules::add_one_shot(actor->one_shots, kStealMana, now_ms);
-            }
-        item_event_skills(d2d::rules::kStatSkillOnKill, merc_blow, int(&monster - monsters.data()), record != KillRecord::no_record, record == KillRecord::weapon, now_ms);
         const auto top_up_life = [&](int heal) {
             if (merc_blow) {
                 if (const auto life = d2d::rules::pool_after_kill(actor->merc->life_fine(), merc_max_life() << 8, heal)) {
@@ -590,9 +582,20 @@ auto Fight::kill_events(const Monster& monster, KillRecord record, std::uint32_t
                 d2d::rules::add_one_shot(actor->one_shots, kStealLife, now_ms);
             }
         };
-        top_up_life(d2d::rules::event_value(props, d2d::rules::kStatHealAfterKill));
-        if (monster.type < 0 || !game_data->monsters.types[std::size_t(monster.type)].demon) return;
-        top_up_life(d2d::rules::event_value(props, d2d::rules::kStatHealAfterDemonKill));
+        const bool demon = monster.type >= 0 && game_data->monsters.types[std::size_t(monster.type)].demon;
+        const std::array stats{ d2d::rules::kStatManaAfterKill, d2d::rules::kStatSkillOnKill, d2d::rules::kStatHealAfterKill, d2d::rules::kStatHealAfterDemonKill };
+        for (const auto& hook : worn_hooks(merc_blow, stats)) {
+            if (hook.stat == d2d::rules::kStatSkillOnKill)
+                item_event_skill(d2d::rules::event_skill(hook), merc_blow, int(&monster - monsters.data()), record != KillRecord::no_record, record == KillRecord::weapon, now_ms);
+            else if (hook.stat == d2d::rules::kStatManaAfterKill && !merc_blow) {
+                if (const auto mana = d2d::rules::pool_after_kill(pool(values[d2d::d2s::kMana]), pool(values[d2d::d2s::kMaxMana]),
+                                                                 d2d::rules::event_value(props, d2d::rules::kStatManaAfterKill))) {
+                    values[d2d::d2s::kMana] = *mana;
+                    d2d::rules::add_one_shot(actor->one_shots, kStealMana, now_ms);
+                }
+            } else if (hook.stat == d2d::rules::kStatHealAfterKill) top_up_life(d2d::rules::event_value(props, d2d::rules::kStatHealAfterKill));
+            else if (hook.stat == d2d::rules::kStatHealAfterDemonKill && demon) top_up_life(d2d::rules::event_value(props, d2d::rules::kStatHealAfterDemonKill));
+        }
     }
 
 // Event 0xd as the death ends (mode 0's end, 0x5a72b0: into DD) runs
