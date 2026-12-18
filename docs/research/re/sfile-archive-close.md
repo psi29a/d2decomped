@@ -58,6 +58,7 @@ The name follows the siblings `sfile_handle_teardown` (`FUN_00419070`) and
 00418af5  MOV ECX,[ESI+0x4]                ; the node before
 00418af8  TEST ECX,ECX / JGE 0x418b00
 00418afc  NOT ECX                          ; negative: the NOT of the stored word
+00418afe  JMP 0x418b07                    ; and skip the bias arithmetic
 00418b00  MOV EAX,ESI
 00418b02  SUB EAX,[EDX+0x4]
 00418b05  ADD ECX,EAX                      ; bias + archive - successor.bias
