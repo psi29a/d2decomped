@@ -5,7 +5,7 @@ r"""path_name_bounded_copy against game.exe (FUN_00404010).
 
 # gaps-runs: 00404010
 
-FUN_00404010 (`0x404010..0x4040a6`, one stack word the function pops with
+FUN_00404010 (`0x404010..0x4040a5`, one stack word the function pops with
 `RET 4`) copies the name part of a path and answers whether it fit: crash-
 report.md:99 documents it as "the part after the last `/`, `\` or `:`, copied
 with a bound; returns whether it fitted", used by the crash report's attachment
