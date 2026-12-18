@@ -879,7 +879,7 @@ auto Fight::world(bool in_moor, std::uint32_t now_ms, float elapsed, const Crowd
                 for (const int owner : foe.shot_by)
                     if (const int shooter = monster_index(owner); shooter >= 0) {
                         monprop_hit(monsters[std::size_t(shooter)], foe, true);
-                        cursed_hit(*game_data, monsters[std::size_t(shooter)], foes, foe);
+                        cursed_hit(*game_data, *level, monsters[std::size_t(shooter)], foes, foe);
                     }
             monster_blows();                                     // the monsters' missiles' blows on monsters
             foes.resize(allies);

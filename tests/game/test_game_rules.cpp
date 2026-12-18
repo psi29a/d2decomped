@@ -38,6 +38,8 @@
 
 using namespace d2d::game;
 
+const Level kActOrigin;                                  // a level at its act's (0, 0)
+
 // One block per rule: a failed assert aborts, an exception returns 1.
 int main() try {
     {
@@ -308,14 +310,14 @@ int main() try {
             for (auto& foe : foes) foe.cursed = {};
             auto expect = boss.seed;
             const bool rolled = (expect.next() & 3) != 0;
-            cursed_hit(no_skills, boss, foes, foes[0]);
+            cursed_hit(no_skills, kActOrigin, boss, foes, foes[0]);
             assert(boss.seed.next() == expect.next());          // one draw a hit
             assert((foes[0].cursed.skill == 66) == rolled && (foes[1].cursed.skill == 66) == rolled && foes[2].cursed.skill != 66);
             assert(!rolled || foes[0].cursed.level == 24 / 5 + 1);
         }
         boss.boss = d2d::rules::Boss::champion;
         foes[0].cursed = {};
-        for (int k = 0; k < 8; ++k) cursed_hit(no_skills, boss, foes, foes[0]);
+        for (int k = 0; k < 8; ++k) cursed_hit(no_skills, kActOrigin, boss, foes, foes[0]);
         assert(foes[0].cursed.skill != 66);                   // a champion's never
         std::printf("OK: the Cursed umod's hit hook\n");
     }

@@ -3476,7 +3476,7 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
                 if (taken.hit) monprop_hit(monster, foe, false);
                 if (taken.hit && smite && (struck_with->result_flags & 8)) foe.knocked_from = std::pair{ unit.x, unit.y };
                 if (taken.hit && smite) foe.stun_ticks = std::max(foe.stun_ticks, d2d::rules::eval_calc(game_data.skills, struck_with->calc[1], {}, monster.skill, skill_level(game_data, monster, monster.skill)));
-                if (taken.hit) cursed_hit(game_data, monster, foes, foe);
+                if (taken.hit) cursed_hit(game_data, level, monster, foes, foe);
                 foe.melee_by.push_back(monster.id);
                 if (taken.hit) foe.landed_by.push_back(monster.id);
                 if (taken.hit && taken.physical_fine > 0) foe.damaged_by.push_back(monster.id);
@@ -3796,7 +3796,7 @@ void finish_unit_seed(const GameData& game_data, Monster& monster) {
 // MonLvl damage x MonUMod constants rows 0x10 / 0x13 + difficulty, or
 // 0x1c / 0x1f with the hook's unique flag; poisonlength (59) = (mlvl x 5 +
 // 150) x 2.
-void cursed_hit(const GameData& game_data, Monster& monster, std::span<Foe> foes, const Foe& struck) {
+void cursed_hit(const GameData& game_data, const Level& level, Monster& monster, std::span<Foe> foes, const Foe& struck) {
     if ((monster.boss != d2d::rules::Boss::unique && monster.boss != d2d::rules::Boss::superunique)
         || !std::ranges::contains(monster.mods, d2d::rules::umod::curse) || (monster.seed.next() & 3) == 0) return;
     const int curse_level = std::max(monster.stats.level / 5 + 1, 1);
@@ -3807,8 +3807,9 @@ void cursed_hit(const GameData& game_data, Monster& monster, std::span<Foe> foes
     const Foe& target = chased && chased->monster != &monster ? *chased : struck;
     const int centre_x = chased ? subtile(target.x) : subtile(monster.unit.goal_x), centre_y = chased ? subtile(target.y) : subtile(monster.unit.goal_y);
     // FUN_0056d2c0 answers 0 unless both words are non-zero, and FUN_0056dbc0 then does nothing: an unset
-    // path point (0, 0 until a route is planned) curses no one. A chased unit's act subtiles are never 0.
-    if (!chased && (centre_x == 0 || centre_y == 0)) return;
+    // path point (0, 0 until a route is planned) curses no one. Its words are act subtiles (the level's
+    // place in the act added); a chased unit's are never 0.
+    if (!chased && (level.world_x * 5 + centre_x == 0 || level.world_y * 5 + centre_y == 0)) return;
     for (auto& near_foe : foes)
         if (near_foe.alive && !near_foe.friend_of(monster.align)
             && d2d::rules::area_reach(subtile(near_foe.x) - centre_x, subtile(near_foe.y) - centre_y, radius))
