@@ -18,8 +18,8 @@ handlers it stores, and `editbox_pair_link` (`FUN_004fddd0`) wires the
 Re-check the disassembly with:
 
 ```sh
-cd d2decomped && source ../env.sh
-"$GHIDRA_INSTALL_DIR/support/analyzeHeadless" tools/ghidra/project D2Decomp \
+H=$(command -v ghidra-analyzeHeadless || echo "$(brew --prefix ghidra)/libexec/support/analyzeHeadless")
+$H tools/ghidra/project D2Decomp \
   -process game.exe -noanalysis -readOnly -scriptPath tools/ghidra/scripts \
   -postScript Disasm 0x5001d0 0x500300 /tmp/bk758-d.txt
 ```
