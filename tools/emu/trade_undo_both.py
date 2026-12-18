@@ -6,7 +6,7 @@ Run: cd tools/emu && .venv/bin/python trade_undo_both.py --exe /path/to/game.exe
 
 # gaps-runs: FUN_00567b00
 
-`FUN_00567b00` (0x567b00..0x567c62, RET 8) undoes a trade offer for two
+`FUN_00567b00` (0x567b00..0x567c64, RET 8) undoes a trade offer for two
 players. ESI carries the game, EDI unit A, EBX unit B, and the stack holds
 the two player data records: pd1 (A's) at [EBP+8], pd2 (B's) at [EBP+0xc].
 
@@ -50,10 +50,9 @@ import struct
 from pathlib import Path
 
 import emu
-from unicorn.x86_const import (UC_X86_REG_EAX, UC_X86_REG_EBX,
-                               UC_X86_REG_ECX, UC_X86_REG_EDX,
-                               UC_X86_REG_EDI, UC_X86_REG_EIP,
-                               UC_X86_REG_ESI, UC_X86_REG_ESP)
+from unicorn.x86_const import (UC_X86_REG_EAX, UC_X86_REG_ECX,
+                               UC_X86_REG_EDX, UC_X86_REG_EIP,
+                               UC_X86_REG_ESP)
 
 FUNC = 0x567B00
 NAME = "trade_undo_both"
@@ -92,8 +91,6 @@ def parse(case, mutation, base):
      pd150, pd250, clienta, clientb, shared) = case
     A = 0 if anull else base + O_A
     B = 0 if bnull else base + O_B
-    R1 = base + O_R1
-    R2 = R1 if shared else base + O_R2
 
     # ab_swapped models the two units' roles exchanged; the rig logs A first.
     ra, rb = (B, A) if mutation == "ab_swapped" else (A, B)
