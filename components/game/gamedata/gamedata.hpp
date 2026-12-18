@@ -515,8 +515,8 @@ struct GameData {
                          // The client's: CltSubMissile1 (+0x1e) and InitSteps (+0x135), the row client do 8 lays
                          // and from what age (FUN_004d38d0; game.exe's column table FUN_00661b20).
                          std::string clt_sub; const MissileInfo* clt_sub_info = nullptr; int init_steps = 0;
-                         std::array<std::string, 2> clt_hit_sub_names;
-                         std::array<const MissileInfo*, 2> clt_hit_subs{};
+                         std::array<std::string, 4> clt_hit_sub_names;   // CltHitSubMissile1..4 (+0x2c..+0x32): the client hit's rows
+                         std::array<const MissileInfo*, 4> clt_hit_subs{};
                          std::string clt_sub2; const MissileInfo* clt_sub2_info = nullptr;   // CltSubMissile2 (+0x20): client do 26's second
                          // The rows by Id from CltSubMissile1 to CltSubMissile2, client do 13's pick: the first
                          // alone when the second isn't past it; nullptr for an Id no row has.

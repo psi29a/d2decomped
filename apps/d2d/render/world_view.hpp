@@ -11,6 +11,7 @@
 #include <dcc.hpp>
 #include <dt1.hpp>
 #include <light.hpp>
+#include <motion.hpp>
 #include <palette.hpp>
 #include <weather.hpp>
 
@@ -78,7 +79,9 @@ struct Unit {
     std::optional<std::uint32_t> composite_elapsed = std::nullopt;   // elapsed equivalent of a simulated frame
     int missile_rate = 0;                // a missile's own, in 256ths of a frame a tick (unit +0x4c); 0: its AnimSpeed
     int missile_z = 0;                   // ... and its motion z, pixels down the screen (View::Shot::motion_z)
+    d2d::rules::MotionRecord missile_motion;   // ... and its motion record as launched (View::Shot::motion)
     std::uint32_t missile_dies = 0;      // ... and when its Range runs out (View::Shot::dies), 0 unknown
+    std::uint32_t missile_born_key = 0;  // ... and its birth as the host stamped it (View::Shot::host_born): its fire's seed key
     std::optional<d2d::rules::Rng> missile_seed;   // ... and its client unit's seed as made (View::Shot::client_seed)
     bool hold = false;                   // plays once and stays on its last frame (an opened chest)
     std::uint8_t frames = 0, loop_from = 0;   // an object's FrameCnt / Start in its mode (Npc::frames), 0: the COF's length

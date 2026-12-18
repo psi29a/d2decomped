@@ -179,6 +179,8 @@ which returns 1:
 
 | Address | What |
 |---|---|
+| `FUN_00471620` | Places a unit's draw: without perspective (`0x47172a`..`0x471767`) the path's screen x and y (`FUN_00620650` / `FUN_006206b0`) plus half the drawn z (truncated) on both, then the drawn x and y; a height draws up and to the left. d2d: `rules::motion_screen` |
+| `FUN_00480810` | The client's unit tick: runs `FUN_004da350` on the unit before its type's do (a missile's `FUN_004d2c70`), unless the unit, not the local player, has `+0xc4` bit 23; so a client missile's launch (`FUN_004ce420`'s Blizzard shard) moves each frame it's ticked. d2d: `rules::motion_draw`, `tools/emu/motion_draw.py` |
 | `FUN_004da0b0` / `FUN_004da0d0` / `FUN_004da0f0` | Draw offset x, y, z (0 without a record) |
 | `FUN_004da110` / `FUN_004da130` / `FUN_004da150` | Position x, y, z in whole units (>> 11) |
 | `FUN_004da170` / `FUN_004da190` / `FUN_004da1b0` | Position x, y, z raw. x and y have no caller |

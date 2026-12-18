@@ -981,7 +981,10 @@ void andariel_missile(const GameData& game_data, const Monster& monster, const s
                          now_ms + std::uint32_t(std::max(missile_info.range, 1)) * 40, stats });
     missiles.back().level = lvl; missiles.back().aim_at = { monster.unit.x + dx, monster.unit.y + dy }; missiles.back().owner = monster.id;
     missiles.back().owner_align = monster.align;
-    if (carried) missiles.back().skill = carried->id;
+    if (carried) {
+        missiles.back().skill = carried->id;
+        meteor_centre(missiles.back(), *carried, d2d::rules::eval_calc(game_data.skills, carried->calc[0], {}, carried->id, lvl), lvl);
+    }
     // A MissileSkill row (firearrow, coldarrow: MonFireArrow's, MonColdArrow's) takes its weapon share from the skill
     // that fired it, unless its own SrcDamage is -1: over 0 its hits carry hit flag 0x20 (MissileInfo::weapon_share).
     if (carried && missile_info.missile_skill && (missile_info.src_damage & 0xff) != 0xff) missiles.back().skill_share = carried->srcdam_raw & 0xff;
@@ -3473,7 +3476,7 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
                 if (taken.hit) monprop_hit(monster, foe, false);
                 if (taken.hit && smite && (struck_with->result_flags & 8)) foe.knocked_from = std::pair{ unit.x, unit.y };
                 if (taken.hit && smite) foe.stun_ticks = std::max(foe.stun_ticks, d2d::rules::eval_calc(game_data.skills, struck_with->calc[1], {}, monster.skill, skill_level(game_data, monster, monster.skill)));
-                if (taken.hit) cursed_hit(game_data, monster, foes, foe);
+                if (taken.hit) cursed_hit(game_data, level, monster, foes, foe);
                 foe.melee_by.push_back(monster.id);
                 if (taken.hit) foe.landed_by.push_back(monster.id);
                 if (taken.hit && taken.physical_fine > 0) foe.damaged_by.push_back(monster.id);
@@ -3793,7 +3796,7 @@ void finish_unit_seed(const GameData& game_data, Monster& monster) {
 // MonLvl damage x MonUMod constants rows 0x10 / 0x13 + difficulty, or
 // 0x1c / 0x1f with the hook's unique flag; poisonlength (59) = (mlvl x 5 +
 // 150) x 2.
-void cursed_hit(const GameData& game_data, Monster& monster, std::span<Foe> foes, const Foe& struck) {
+void cursed_hit(const GameData& game_data, const Level& level, Monster& monster, std::span<Foe> foes, const Foe& struck) {
     if ((monster.boss != d2d::rules::Boss::unique && monster.boss != d2d::rules::Boss::superunique)
         || !std::ranges::contains(monster.mods, d2d::rules::umod::curse) || (monster.seed.next() & 3) == 0) return;
     const int curse_level = std::max(monster.stats.level / 5 + 1, 1);
@@ -3803,6 +3806,10 @@ void cursed_hit(const GameData& game_data, Monster& monster, std::span<Foe> foes
     const Foe* chased = chased_foe(monster, foes);
     const Foe& target = chased && chased->monster != &monster ? *chased : struck;
     const int centre_x = chased ? subtile(target.x) : subtile(monster.unit.goal_x), centre_y = chased ? subtile(target.y) : subtile(monster.unit.goal_y);
+    // FUN_0056d2c0 answers 0 unless both words are non-zero, and FUN_0056dbc0 then does nothing: an unset
+    // path point (0, 0 until a route is planned) curses no one. Its words are act subtiles (the level's
+    // place in the act added); a chased unit's are never 0.
+    if (!chased && (level.world_x * 5 + centre_x == 0 || level.world_y * 5 + centre_y == 0)) return;
     for (auto& near_foe : foes)
         if (near_foe.alive && !near_foe.friend_of(monster.align)
             && d2d::rules::area_reach(subtile(near_foe.x) - centre_x, subtile(near_foe.y) - centre_y, radius))
@@ -4381,6 +4388,16 @@ Missile missile_from(const Missile& from, const GameData::MissileInfo& info, flo
                  now_ms + std::uint32_t(std::max(info.range + info.lev_range * from.level, 1)) * 40, missile_blow(info, element, from.src.level) };
     out.level = from.level; out.owner = from.owner; out.owner_align = from.owner_align;
     return out;
+}
+
+// Client do 9 (FUN_004d39c0) and hit 18 (FUN_004cf9b0) read the centre's skill and level (FUN_0064a280 /
+// FUN_0064a210): do 9 the skill's calc1 (+0x138, FUN_00646ca0) held to 1..60, the light it grows to; hit 18
+// Param3 + (level - 1) x Param4 (+0x150 / +0x154; 0 below level 1), the Range (FUN_004cd540 flag 0x8000) of
+// its CltHitSubMissile2..4.
+void meteor_centre(Missile& centre, const d2d::rules::Skill& skill, int calc1, int lvl) {
+    if (!centre.info) return;
+    if (centre.info->clt_do == 9) centre.clt_light_to = std::clamp(calc1, 1, 60);
+    if (centre.info->clt_hit == 18) centre.clt_hit_range = lvl < 1 ? 0 : skill.par[2] + (lvl - 1) * skill.par[3];
 }
 
 // Fire Hit's and Jab's hit (FUN_005cae40, FUN_005db2d0): the swing's S1 damage

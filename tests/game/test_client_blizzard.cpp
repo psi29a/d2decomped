@@ -5,8 +5,9 @@
 // axis, on its client seed (rules::client_shard_drop), against stock 1.14d's own run by
 // tools/emu/client_blizzard.py (client_blizzard_cases.inc). With a file argument (its `gen` cases) it
 // prints each line as the oracle's `game` does, to diff. Then, with the game data, Blizzard through the
-// real Fight: the four shard rows (blizzard1..4) loaded and dropped, each standing 24 frames, -5..6 off
-// the centre; the server's own shards (blizzard1, not ClientSend) in no view.
+// real Fight: the four shard rows (blizzard1..4) loaded and dropped, each falling 24 frames to the ground
+// (FUN_004ce420, stepped by FUN_00480810), -5..6 off the centre; the server's own shards (blizzard1, not
+// ClientSend) in no view.
 
 #include <ai/units.hpp>
 #include <case_input.hpp>
@@ -18,6 +19,7 @@
 #include <level.hpp>
 #include <level_ids.hpp>
 #include <missiles.hpp>
+#include <motion.hpp>
 #include <rules.hpp>
 #include <spawning.hpp>
 #include <world.hpp>
@@ -144,6 +146,11 @@ int real_fight() {
                 ++client_shards;
                 rows_seen.insert(missile.info->name);
                 assert(missile.dies - missile.born == 24 * kTickMs && missile.motion_z == 0 && missile.dir >= 0 && missile.dir < 64);
+                // FUN_004ce420's fall, CltParam1 up and CltParam2 a frame down: on the ground as its 24 frames end.
+                const int step = std::max(missile.info->clt_params[1], 1);
+                assert(missile.motion.position == (std::array<std::int32_t, 3>{ 0, 0, std::max(missile.info->clt_params[0], step) }));
+                assert(missile.motion.velocity == (std::array<std::int32_t, 3>{ 0, 0, -step }));
+                assert(d2d::rules::motion_draw(missile.motion, 24).z == 0 && d2d::rules::motion_draw(missile.motion, 23).z == -step);
                 if (centre == world.fight.missiles.end()) continue;   // its last frame's drop: the centre's gone since
                 offsets.insert(int(std::floor(missile.x * 5)) - int(std::floor(centre->x * 5)));
                 offsets.insert(int(std::floor(missile.y * 5)) - int(std::floor(centre->y * 5)));

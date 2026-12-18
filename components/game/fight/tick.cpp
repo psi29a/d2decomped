@@ -767,7 +767,17 @@ auto Fight::world(bool in_moor, std::uint32_t now_ms, float elapsed, const Crowd
                 if (!missile.info) continue;
                 const int phase = int((std::uint64_t(now_ms - missile.born) * std::uint32_t(missile.info->anim_speed)) / (40u * 16u));
                 const int length = std::max(missile.info->anim_len, 1);
-                if (missile.info->prog_sound > 0 && phase % length == length - 2 && phase != missile.prog_sound_phase) {
+                // Client do 9 (FUN_004d39c0, Meteor's centre with its skill) plays its ProgSound once, at age CltParam1 - 2;
+                // FUN_004ba790 first stops one playing on it, and no do-9 row has a TravelSound.
+                // ponytail: the phase rule below for the other ProgSound rows (andycolumnfirebase's do 5, moltenboulder's
+                // do 47) is not traced; FUN_004d5950 plays moltenboulder's as its motion target moves.
+                if (missile.info->clt_do == 9) {
+                    const int age = int(now_ms - missile.born) / 40;
+                    if (missile.info->prog_sound > 0 && missile.clt_light_to > 0 && age == std::max(missile.info->clt_params[0], 1) - 2 && age != missile.prog_sound_phase) {
+                        cues.cue_on(missile.sound ? unit_key(kSoundOnMissile, missile.sound) : 0, missile.info->prog_sound, now_ms, missile.x, missile.y);
+                        missile.prog_sound_phase = age;
+                    }
+                } else if (missile.info->prog_sound > 0 && phase % length == length - 2 && phase != missile.prog_sound_phase) {
                     cues.cue_on(missile.sound ? unit_key(kSoundOnMissile, missile.sound) : 0, missile.info->prog_sound, now_ms, missile.x, missile.y);
                     missile.prog_sound_phase = phase;
                 }
@@ -869,7 +879,7 @@ auto Fight::world(bool in_moor, std::uint32_t now_ms, float elapsed, const Crowd
                 for (const int owner : foe.shot_by)
                     if (const int shooter = monster_index(owner); shooter >= 0) {
                         monprop_hit(monsters[std::size_t(shooter)], foe, true);
-                        cursed_hit(*game_data, monsters[std::size_t(shooter)], foes, foe);
+                        cursed_hit(*game_data, *level, monsters[std::size_t(shooter)], foes, foe);
                     }
             monster_blows();                                     // the monsters' missiles' blows on monsters
             foes.resize(allies);
