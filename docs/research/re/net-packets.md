@@ -323,7 +323,11 @@ Several of the opcodes above are not sent straight away: each unit
 small `D2SUnitMsgStrc` records, allocated from the unit's own memory
 pool (`pUnit->pMemory`, `Fog::Memory::AllocServerMemory`,
 `.\UNIT\SUnitMsg.cpp`) and freed all at once by
-`SERVER_UnitQueuePacketFree` (`FUN_00571f40`). Queuing a message also
+`SERVER_UnitQueuePacketFree` (`unit_msg_queue_free`, `FUN_00571f40`): it walks the list freeing
+each node from the unit's +8 pool (bare-ret getter `FUN_004dc0b0`, then the `RET 0xc` pool free
+`FUN_0040b480` with the SUnitMsg.cpp tag and line 0x3ce), then clears `pMsgFirst` / `pMsgLast`
+(+0xec / +0xf0); a null head leaves both words and EAX untouched. **Verified**:
+`tools/emu/unit_msg_queue_free.py --mutation-check`. Queuing a message also
 calls `ROOM_LinkUnitToUpdateList` to mark the unit dirty for the next
 network flush.
 
