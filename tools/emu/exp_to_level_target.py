@@ -7,7 +7,7 @@ Run: cd tools/emu && .venv/bin/python exp_to_level_target.py --exe /path/to/game
 
 # gaps-runs: FUN_0057eb10
 
-FUN_0057eb10 (0x57eb10..0x57ec01, 244 bytes; ECX the game, EDX the unit, the
+FUN_0057eb10 (0x57eb10..0x57ec03, 244 bytes; ECX the game, EDX the unit, the
 stack word [EBP+8] a level target, `RET 4`, no return value) raises a unit's
 experience up to a level target. A player (type 0) below the target gets the
 shortfall between the experience at the target (FUN_00611800) and its stat
@@ -23,7 +23,7 @@ level-up server FUN_00570880.
 
     param ECX = game; EDX = unit; [EBP+8] = level target
 
-The body, seen in the disassembly of 0x57eb10..0x57ec01 (Ghidra headless
+The body, seen in the disassembly of 0x57eb10..0x57ec03 (Ghidra headless
 Disasm on 2026-12-18):
 
     unit null -> done
