@@ -18,8 +18,9 @@ names.tsv rows of `lighting_vertex_grid` (`FUN_004ddfd0`) and
 Re-check the disassembly with:
 
 ```sh
-H=$(command -v ghidra-analyzeHeadless || echo "$(brew --prefix ghidra)/libexec/support/analyzeHeadless")
-$H tools/ghidra/project D2Decomp \
+H="${GHIDRA_INSTALL_DIR:+$GHIDRA_INSTALL_DIR/support/analyzeHeadless}"
+if [ ! -x "$H" ]; then H=$(command -v ghidra-analyzeHeadless || command -v analyzeHeadless || echo "$(brew --prefix ghidra)/libexec/support/analyzeHeadless"); fi
+"$H" tools/ghidra/project D2Decomp \
   -process game.exe -noanalysis -readOnly -scriptPath tools/ghidra/scripts \
   -postScript Disasm 0x4de070 0x4de190 /tmp/bk756-d.txt
 ```
