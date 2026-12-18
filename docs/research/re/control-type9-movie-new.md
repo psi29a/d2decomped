@@ -27,7 +27,7 @@ tail through `FUN_004f9210`).
 
 ## `FUN_00506b70` (`control_type9_movie_new`)
 
-193 bytes, `0x506b70..0x506c2e`, `55 8b ec 53 56 57 6a 00 8b fa 8b d9 6a 23 …`
+193 bytes, `0x506b70..0x506c30`, `55 8b ec 53 56 57 6a 00 8b fa 8b d9 6a 23 …`
 (read from the PE image at the file offset of `0x506b70`, 2026-12-17):
 
 ```
