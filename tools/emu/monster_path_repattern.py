@@ -350,7 +350,6 @@ def verify(machine, rig, cfg, claim=None):
     want_path[0x44:0x48] = struct.pack("<I", _u32(b44 if stores[0] is None else stores[0]))
     want_path[0x48:0x4C] = struct.pack("<I", _u32(b48 if stores[1] is None else stores[1]))
     if machine.read(PATH_MEM, 0x60) != bytes(want_path):
-        got = machine.read(PATH_MEM, 0x60)
         raise CaseFailure("the path record does not match the model: "
                           f"+0x44 got {machine.r32(PATH_MEM + 0x44):#x} "
                           f"want {_u32(b44 if stores[0] is None else stores[0]):#x}, "
