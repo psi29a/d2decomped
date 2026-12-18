@@ -6,7 +6,11 @@
 // (`seq frame n level1 level2 level3 level4`, a pulse a line) and prints each
 // with `| velocity attackrate other velocity' attackrate' other'`, the
 // player's velocity_pct, sias and other_rate less their values with no boss,
-// at the pulse's frame and the next. Without arguments it runs made-up rows
+// at the pulse's frame and the next. `--conviction-list` is the d2d side of
+// tools/emu/conviction_list.py, the same cases with Conviction (do 66) and the
+// player's armor and armor % (`... armor pct`): the foe's fire, lightning and
+// cold resist cut and its defense, `| f l c d f' l' c' d'`.
+// Without arguments it runs made-up rows
 // (test_data.hpp): a pulse puts the list, a lower level is refused while it
 // lasts, it ends the frame after the next pulse, the -50 floor.
 
@@ -85,6 +89,58 @@ int slow_cases(const GameData& data, World& world) {
         const auto now = look(std::uint32_t(frame) * 40);
         const auto after = look(std::uint32_t(frame + 1) * 40);
         std::printf("%s | %d %d %d %d %d %d\n", line.c_str(), now[0], now[1], now[2], after[0], after[1], after[2]);
+        ++count;
+    }
+    if (count == 0) throw std::runtime_error("no case on stdin");
+    return 0;
+}
+
+// The bosses of a case with Conviction instead: the player's foe after Fight::monster_auras at the pulse's frame and
+// the next, its fire, lightning and cold res_total less the foe's own, and its defense. The foe comes in with the
+// defense update_fighters gives `armor` and `pct`% from the states (strike.cpp: armor + armor x pct / 100).
+std::array<int, 8> conviction_case(const GameData& data, World& world, int frame, const std::array<int, 4>& levels, int bosses,
+                                   int armor, int pct, d2d::rules::Rng& make_rng) {
+    auto& fight = world.fight;
+    auto& hero = *world.actor;
+    const int conviction = data.skills.by_name.at("Conviction");
+    const auto zombie = int(data.monsters.by_id.at("zombie1"));
+    fight.monsters.clear();
+    for (int k = 0; k < bosses; ++k) {
+        auto& boss = fight.monsters.emplace_back(make_monster(data, zombie, hero.player.x + 1, hero.player.y, make_rng, 0));
+        boss.hit_points = boss.stats.hit_points = 1000000;
+        boss.aura = conviction;
+        boss.aura_lvl = levels[std::size_t(k)];
+        boss.aura_next = 0;
+    }
+    std::array<int, 8> got{};
+    for (std::size_t k = 0; k < 2; ++k) {
+        const auto now_ms = std::uint32_t(frame + int(k)) * 40;
+        std::vector<Foe> foes{ fight.player_foe(now_ms) };
+        const auto own = foes[0].fighter.res_total;
+        foes[0].fighter.defense = armor + armor * pct / 100;
+        fight.monster_auras(foes, now_ms);
+        for (std::size_t element = 0; element < 3; ++element) got[k * 4 + element] = foes[0].fighter.res_total[element] - own[element];
+        got[k * 4 + 3] = foes[0].fighter.defense;
+    }
+    return got;
+}
+
+int conviction_cases(const GameData& data, World& world) {
+    int seq = 0, frame = 0, bosses = 0, armor = 0, pct = 0, count = 0, last = 0;
+    std::array<int, 4> levels{};
+    d2d::rules::Rng make_rng{ 3 };
+    while (d2d::test::read_case(std::cin, seq, frame, bosses, levels[0], levels[1], levels[2], levels[3], armor, pct)) {
+        const std::string line = std::to_string(seq) + ' ' + std::to_string(frame) + ' ' + std::to_string(bosses) + ' ' + std::to_string(levels[0]) + ' '
+                                 + std::to_string(levels[1]) + ' ' + std::to_string(levels[2]) + ' ' + std::to_string(levels[3]) + ' '
+                                 + std::to_string(armor) + ' ' + std::to_string(pct);
+        if (bosses < 0 || bosses > 4 || frame <= last || (frame - 1) % 50 != 0 || std::uint64_t(frame) * 40 + 40 >= (std::uint64_t{ 1 } << 32)
+            || armor < 100 || armor > 20000 || pct < 0 || pct > 400)   // the producer's bounds
+            throw std::invalid_argument("a case out of range: " + line);
+        for (int k = 0; k < bosses; ++k)
+            if (levels[std::size_t(k)] < 1 || levels[std::size_t(k)] > 99) throw std::invalid_argument("a level out of range: " + line);
+        last = frame;
+        const auto got = conviction_case(data, world, frame, levels, bosses, armor, pct, make_rng);
+        std::printf("%s | %d %d %d %d %d %d %d %d\n", line.c_str(), got[0], got[1], got[2], got[3], got[4], got[5], got[6], got[7]);
         ++count;
     }
     if (count == 0) throw std::runtime_error("no case on stdin");
@@ -177,12 +233,16 @@ int main(int argc, char** argv) try {
         made_up_checks();
         return 0;
     }
-    if (std::string_view(argv[1]) != "--holy-freeze-slow") { std::fputs("usage: test_holy_freeze_slow [--holy-freeze-slow < CASES]\n", stderr); return 1; }
+    const std::string_view mode = argv[1];
+    if (mode != "--holy-freeze-slow" && mode != "--conviction-list") {
+        std::fputs("usage: test_holy_freeze_slow [--holy-freeze-slow | --conviction-list < CASES]\n", stderr);
+        return 1;
+    }
     const char* mpq_dir = std::getenv("D2_MPQ_DIR");
-    if (!mpq_dir || !fs::exists(fs::path(mpq_dir) / "d2data.mpq")) { std::fputs("--holy-freeze-slow needs D2_MPQ_DIR\n", stderr); return 1; }
+    if (!mpq_dir || !fs::exists(fs::path(mpq_dir) / "d2data.mpq")) { std::fprintf(stderr, "%s needs D2_MPQ_DIR\n", argv[1]); return 1; }
     const char* patch = std::getenv("D2_PATCH_INSTALLER");
     auto data = load_game_data(fs::path(mpq_dir), patch ? fs::path(patch) : fs::path{}, 0x1234);
-    if (!data || !data->patched) { std::fputs("--holy-freeze-slow: the oracle is 1.14d's game.exe: set D2_PATCH_INSTALLER\n", stderr); return 1; }
+    if (!data || !data->patched) { std::fprintf(stderr, "%s: the oracle is 1.14d's game.exe: set D2_PATCH_INSTALLER\n", argv[1]); return 1; }
     d2d::rules::Rng rng(7);
     constexpr int kPaladin = 3;
     auto made = new_character(*data, kPaladin, "Headless", false, true, rng);
@@ -200,7 +260,7 @@ int main(int argc, char** argv) try {
     world.level = blood_moor;
     world.actor->aura = -1;
     world.actor->player.x = world.actor->player.y = 10.5f;
-    return slow_cases(*data, world);
+    return mode == "--conviction-list" ? conviction_cases(*data, world) : slow_cases(*data, world);
 } catch (const std::exception& error) {
     std::fprintf(stderr, "test_holy_freeze_slow: %s\n", error.what());
     return 1;
