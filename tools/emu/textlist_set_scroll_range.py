@@ -96,6 +96,7 @@ class World:
     def __init__(self, machine):
         self.machine = machine
         self.events = []
+        self.bad_tail = False
         self.scripted_answer = 1
         machine.hook(ASSERT_HELPER, self._assert, 1)
         machine.hook(REPORT, self._report, 2)
@@ -116,6 +117,8 @@ class World:
         return 0
 
     def _set_range(self, e):
+        if e.r32(e.mu.reg_read(UC_X86_REG_ESP)) != emu.RET_MAGIC:
+            self.bad_tail = True
         self.events.append(("set_range", e.mu.reg_read(UC_X86_REG_ECX),
                             e.mu.reg_read(UC_X86_REG_EDX)))
         return self.scripted_answer       # the stub pops nothing; plain RET shape
@@ -139,12 +142,15 @@ def build_blocks(machine, case, seed):
 
 def run_one(machine, world, case):
     world.events.clear()
+    world.bad_tail = False
     world.scripted_answer = case["scripted"]
     ctrl = build_blocks(machine, case, case["_seed"])
     machine.call(FUNC, ecx=ctrl if ctrl is not None else 0, edx=case["value"],
                  limit=200, regs={"ebx": EBX_IN, "esi": ESI_IN, "edi": EDI_IN})
     want_events, want_answer = predict(case, case.get("mutation"))
     diffs = []
+    if world.bad_tail:
+        diffs.append("scrollbar_set_range was entered by CALL, not the tail jump")
     if world.events != want_events:
         diffs.append(f"events {world.events} != model {want_events}")
     if world.events and world.events[-1][0] == "exit":
