@@ -8,8 +8,8 @@ r"""skill_damage_apply against game.exe (FUN_005c7c20).
 FUN_005c7c20 builds one 0x70-byte hit record and applies it to a target (the
 family around it in names.tsv: damage_len_by_etype FUN_0056c840, skill_calc_at
 FUN_00646ca0). Inputs: EAX a skill id, ECX the skill row block, ESI a unit that
-travels as the last EDX of several calls, and four stack words (target, a second
-pointer, a length, a fourth word) with `RET 0x10`.
+travels as the last EDX of several calls, and four stack words (a first pointer,
+the target, a length, a fourth word) with `RET 0x10`.
 
 - The CRT zero-fill FUN_00681ef0 clears the record; a length below 10 (signed)
   becomes 10 on the stack before anything reads it.
@@ -19,8 +19,10 @@ pointer, a length, a fourth word) with `RET 0x10`.
   non-zero, skill_calc_at runs on row[+0x138] and its answer lands at record
   +0xc, then FUN_0056e0c0 runs.
 - Then damage_len_by_etype on the (clamped) length, the target take-blast
-  FUN_0057dbf0(target, &record, 0x80), and FUN_0057d4f0(target, second pointer,
-  0). Nothing writes anywhere else; EAX leaves with the last call's answer.
+  FUN_0057dbf0(target, &record, 0x80) with the first pointer in ECX and the unit
+  in EDX, and FUN_0057d4f0(target, 0) with that first pointer in ECX and the
+  unit in EDX. Nothing writes anywhere else; EAX leaves with the last call's
+  answer.
 
 The only caller measured (XrefsTo, 2026-12-18) is FUN_005c8ad0 at 0x5c8ba1,
 which first resolves a skill row through [[0x744304]+0xb98] + id * 0x23c and
@@ -94,7 +96,7 @@ CLAIMS = ("clamp_never_applied", "hit_test_bit_wrong", "or_skipped_on_hit",
 ROW_MARKS = (0x5D4C0001, 0x5D4C0002, 0x5D4C0003)   # the three row-field markers
 CALC_MARK = 0x5A1CACE0                              # skill_calc_at's scripted answer
 
-# (target a, second b, length n, fourth d, row field values, flags word at +4).
+# (first pointer a, target b, length n, fourth d, row field values, flags word at +4).
 FIXED = [
     ("plain_tail_no_hit",
      dict(a=0xA1A10001, b=0xB2B20002, n=32, d=0xD4D40004, skill=0x5C7C0001,
