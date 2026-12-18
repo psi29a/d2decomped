@@ -38,7 +38,8 @@ using d2d::rules::ServerDoFunction;
 //   3 a corpse (FUN_0056e390: the units within 10 subtiles of the caster's own spot in the walk's order, filter
 //     FUN_0056e370, the first), none, no cast (Poison Explosion);
 //   4 with no target, the unit at caster +0xa0 when caster +0xc8 has 0x20000 (FUN_00553010; Bone Spirit, Fist
-//     of the Heavens).
+//     of the Heavens): the last unit whose record landed on it (FUN_0057c6c0 -> FUN_00621d50 sets both), none before
+//     one: the player's Hero::struck_by, the merc's Monster::struck_by.
 // A row with +8 & 2 runs its start (FUN_0056f640) first; then FUN_0056f7f0(skill, level, 0: no cost, 1: an item,
 // flag): no test that the caster has the skill; a skill not InTown stops in town; the do is srvdofunc, or
 // ItemEffect over 1 with the flag; a srvmissile goes too, aimed through the target with the flag. Nothing is paid
@@ -48,8 +49,8 @@ using d2d::rules::ServerDoFunction;
 // passes 0, 0). With flag 0 (a cast when struck, or by the struck unit) the do is srvdofunc's, so a Nova is the
 // caster's own.
 // ponytail: ItemTarget 2's point test is FUN_0064d870 with the caster's pattern (FUN_00649180) and its path's
-// mask (FUN_00648c10), not traced for a player: d2d asks Level::unit_blocked. ItemTarget 4's stored target (+0xa0) as none,
-// and a start function (+8 & 2) as the do's own checks. The merc casts its missiles and curses (Caster's
+// mask (FUN_00648c10), not traced for a player: d2d asks Level::unit_blocked. A start function (+8 & 2) as the do's
+// own checks. The merc casts its missiles and curses (Caster's
 // spot kinds) only; the helpers' packets (0x99 / 0x9a: ItemCltEffect on a joined client) aren't sent.
 auto Fight::item_cast(const ItemCast& cast, std::uint32_t now_ms) -> bool {
         const auto* skill = cast.skill > 0 ? game_data->skills.get(cast.skill) : nullptr;
@@ -61,8 +62,19 @@ auto Fight::item_cast(const ItemCast& cast, std::uint32_t now_ms) -> bool {
         float to_x = target >= 0 ? float(monsters[std::size_t(target)].unit.x) : from_x;
         float to_y = target >= 0 ? float(monsters[std::size_t(target)].unit.y) : from_y;
         const Hero* other_player = cast.target_player >= 0 ? hero_of(cast.target_player) : nullptr;
+        std::optional<std::pair<float, float>> aim_spot = cast.spot;
+        if (skill->item_target == 4 && target < 0 && !other_player && !aim_spot) {
+            if (cast.merc) {
+                const int last = actor->merc->struck_by;                        // a Foe::id
+                if (last >= 0) target = monster_index(last);
+                else if (last <= -2 && last % 2 == 0) other_player = hero_of((-2 - last) / 2);
+            } else if (actor->struck_by.kind == 1) target = monster_index(actor->struck_by.id);
+            else if (actor->struck_by.kind == 0) other_player = hero_of(actor->struck_by.id);
+            else if (actor->struck_by.kind == 2) aim_spot = std::pair{ actor->struck_by.x, actor->struck_by.y };
+            if (target >= 0) { to_x = monsters[std::size_t(target)].unit.x; to_y = monsters[std::size_t(target)].unit.y; }
+        }
         if (other_player) { to_x = other_player->player.x; to_y = other_player->player.y; }
-        else if (cast.spot) std::tie(to_x, to_y) = *cast.spot;
+        else if (aim_spot) std::tie(to_x, to_y) = *aim_spot;
         auto& seed = cast.merc ? actor->merc->seed : actor->seed;
         switch (skill->item_target) {
             case 1: target = -1; to_x = from_x; to_y = from_y; break;
