@@ -75,8 +75,9 @@ line and answers a word, `FUN_00408a60` takes the word 0x6cc837, that answer
 and the line (`ADD ESP,0xc` clears the three), and `FUN_00681e09(-1)` ends
 the run (runtime-support.md "The internal-error path").
 
-Before either search, `FUN_00463740` runs first, then `FUN_0061a1b0` and
-`FUN_006427f0`; the act is read off the *argument* room: the room goes
+`FUN_00463740` runs first, then `FUN_0061a1b0` and `FUN_006427f0`, before
+the conditional act-wide search; the act is read off the *argument* room: the
+room goes
 on the stack to `FUN_0061a1b0` (room_level_id, names.tsv) and its level id
 to `FUN_006427f0` (level_act_index, names.tsv), the act in AL zero-extended
 into EDI — collision.md:3333: "The act comes from the *argument* room's
