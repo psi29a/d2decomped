@@ -7,7 +7,7 @@ Run: cd tools/emu && .venv/bin/python sbig_add_core.py --exe /path/to/game.exe -
 
 # gaps-runs: FUN_00422300
 
-`sbig_add_core` (0x422300..0x422432, stdcall RET 8, stack arguments a and
+`sbig_add_core` (0x422300..0x422434, stdcall RET 8, stack arguments a and
 b, destination block passed implicitly in ESI by sbig_add FUN_00423790)
 adds a to b digit-wise into the destination SBig block, writing words at
 destination index +0x10 onward. The blocks share the SBig layout
