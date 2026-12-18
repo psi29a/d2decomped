@@ -165,10 +165,11 @@ index cell, which starts at a sentinel.
   `1ss ` otherwise. Class 6 requires the same two `FUN_00629bb0(item, 0x2d)`
   passes and answers `ht2 `. If either check fails (or the class is other than
   4 or 6), the fallback at 0x64f312 calls `FUN_0063d340([EBP+8], [EBP+0x18])` —
-  the first mapping when the class-4 path stored one, otherwise the inventory
-  pointer — and answers the token from `FUN_00628530` when it returns 2, else
-  from `FUN_00628500`, each through `FUN_0064f020`. A class that put the row at
-  0 still reads its `+0x4c`, so it faults in game.exe.
+  the inventory pointer, because the class-4 path reaches the fallback only
+  before it stores a mapping, while a successful pair stores the mapping and
+  returns its token — and answers the token from `FUN_00628530` when it
+  returns 2, else from `FUN_00628500`, each through `FUN_0064f020`. A class
+  that put the row at 0 still reads its `+0x4c`, so it faults in game.exe.
 - **Type 1, the monster.** `FUN_00451fe0(class)` is a MonStats2 row (plain
   `RET`, ECX the class); a null row answers `hth `. Modes 0 and 0xc test
   row `+0x6` against the byte at `0x6ce268` (shipped as 1) and take `hth ` when
