@@ -28,7 +28,7 @@ The name follows the siblings `sfile_handle_teardown` (`FUN_00419070`) and
 
 ## `FUN_00418a50` (`sfile_archive_close`)
 
-208 bytes, `0x418a50..0x418b1e`, leading bytes `56 8b f1 85 f6 74 0d 83 be
+208 bytes, `0x418a50..0x418b1f`, leading bytes `56 8b f1 85 f6 74 0d 83 be
 50 01 00 00 00 …` (read from the PE image at the file offset of `0x418a50`,
 2026-12-18):
 
