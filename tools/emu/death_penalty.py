@@ -3,13 +3,15 @@
 
     uv run python death_penalty.py gen N SEED > cases.tsv
     uv run python death_penalty.py game cases.tsv [killer] > game.tsv
-    ../../build/tests/test_death_penalty --death-penalty cases.tsv | grep -E "^c[0-9]+( -?[0-9]+){6}$" > d2d.tsv
+    ../../build/tests/test_death_penalty --death-penalty cases.tsv [killer] | grep -E "^c[0-9]+( -?[0-9]+){6}$" > d2d.tsv
     diff game.tsv d2d.tsv
 
 A case is `id class diff level exp gold bank`; `game` prints `id gold bank exp xploss goldlost pile`
 (stats 0xe, 0xf, 0xd after; the experience the corpse is told it lost (FUN_005391e0's argument);
 stat 0xaf goldlost; the pile FUN_00535510 is asked to drop). The game record is a single-player one
-(+0x6a = 3, difficulty byte +0x6d). killer: 0 none (default), 1 a monster without owner.
+(+0x6a = 3, difficulty byte +0x6d). killer, the same number on both sides: 0 none (a null killer, default), 1 a monster
+without owner, 2 a player (another unit of type 0), 3 a monster owned by a player (FUN_0058f0d0 gives a unit of type 0),
+4 the dying player's own unit.
 FUN_005357d0 / FUN_005359f0 / FUN_00535ab0 and the stat setter and getter run for real; hooked are
 FUN_00535510 (the drop, records its amount), FUN_0058f0d0 (a monster's owner: none), FUN_005531c0 and
 FUN_005391e0 (the corpse record that takes the lost experience).
@@ -32,10 +34,13 @@ class Death:
         e.w32(self.unit + 0x5C, self.stat_list)
         e.w32(self.unit + 0xc, 0x1234)
         e.w32(self.killer, 1)                    # a monster
+        self.player_killer = e.alloc(0x200)      # another player's unit (type 0)
+        self.owner = e.alloc(0x200)              # a pet's owner: a player (type 0)
+        self.owner_of_killer = 0
         self.pile = 0
         self.xploss = 0
         e.hook(0x535510, self.on_pile, 2)
-        e.hook(0x58f0d0, lambda e: 0, 0)
+        e.hook(0x58f0d0, lambda e: self.owner_of_killer, 0)
         e.hook(0x5531c0, lambda e: self.rec, 1)
         e.hook(0x5391e0, self.on_xp, 0)
 
@@ -63,7 +68,9 @@ class Death:
         e.mu.mem_write(self.game + 0x6d, bytes([diff]))
         for stat, v in ((12, level), (13, exp), (14, gold), (15, bank)): self.put(stat, v)
         self.pile = 0; self.xploss = 0
-        e.call(0x535ab0, self.killer if killer else 0, ecx=self.game, edx=self.unit)
+        self.owner_of_killer = self.owner if killer == 3 else 0
+        ptr = {0: 0, 1: self.killer, 2: self.player_killer, 3: self.killer, 4: self.unit}[killer]
+        e.call(0x535ab0, ptr, ecx=self.game, edx=self.unit)
         return (self.get(14), self.get(15), self.get(13), self.xploss, self.get(0xaf), self.pile)
 
 
@@ -100,6 +107,7 @@ def main():
     elif a[0] == "game":
         d = Death()
         killer = int(a[2]) if len(a) > 2 else 0
+        if killer not in range(5): sys.exit(f"killer {killer}: 0..4")
         for line in open(a[1]):
             f = line.split()
             if f: print(f[0], *d.die(*map(int, f[1:7]), killer=killer))
