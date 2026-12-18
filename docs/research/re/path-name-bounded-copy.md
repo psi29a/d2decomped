@@ -10,7 +10,7 @@ crash-report.md:99 describes this function as "the part after the last `/`,
 `\` or `:`, copied with a bound; returns whether it fitted", and records that
 the sister FUN_00403fa0 answers empty when the path has no separator (:182).
 
-## Disassembly (0x404010..0x4040a6)
+## Disassembly (0x404010..0x4040a5)
 
 | Address | Instruction | Meaning |
 | --- | --- | --- |
