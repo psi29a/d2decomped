@@ -387,7 +387,9 @@ auto World::death_penalty(std::uint32_t now_ms) -> void {
             const auto low = game_data->exp_next[std::size_t(lvl - 1)], high = game_data->exp_next[std::size_t(lvl)];
             if (const auto loss = kDeathExp[std::clamp(difficulty, 0, 2)] * (high - low) / 100; loss > 0) {
                 const auto experience = std::max(stat_values[kExp] - loss, low + 1);
-                actor->exp_lost = std::max<std::int64_t>(stat_values[kExp] - experience, 0);
+                // The corpse is told the share (FUN_005359f0 0x535a63..0x535a6f), or when the share
+                // reaches the level's start experience - start: the start + 1 it is left with is not taken off.
+                actor->exp_lost = stat_values[kExp] - loss > low ? loss : std::max<std::int64_t>(stat_values[kExp] - low, 0);
                 stat_values[kExp] = experience;
             }
         }
