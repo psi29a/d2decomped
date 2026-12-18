@@ -34,10 +34,11 @@ Flow, from the disassembly of 0x40ab00..0x40abd2 (read 2026-12-18):
   async_data_finish (FUN_0040a4c0).
 - Bit 1 of +0x48 releases the pending block: with [rec+0x3c] zero it runs the
   trio with line 0x2c3 — which re-enters through the magic gate, not past it —
-  otherwise FUN_0040b480 (three stack words, returns 1) releases [rec+0x4], then
-  +0x48 is ANDed down to 0xf and +0x3c zeroed.
-- Finally the same FUN_0040b480 release runs on [rec+0x4] with line 0x2cd and
-  EDX carrying the record, then `POP ESI; RET`.
+  otherwise FUN_0040b480 (three stack words, returns 1) runs with the pool from
+  [rec+0x4] in ECX and the node from [rec+0x3c] in EDX, line 0x2c6; then +0x48
+  is masked with 0xf, preserving its low four flag bits, and +0x3c is zeroed.
+- Finally the same FUN_0040b480 release runs with [rec+0x4] in ECX, the record
+  itself in EDX and line 0x2cd, then `POP ESI; RET`.
 
 The exit hook (nstack 1, as align_64_plus_8.py measured) hands back control, so
 the oracle patches +0x48 inside it to keep a tripped gate from looping forever;
