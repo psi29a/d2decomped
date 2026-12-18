@@ -7,7 +7,7 @@ Run: cd tools/emu && .venv/bin/python make_directory.py --exe /path/to/game.exe 
 
 # gaps-runs: FUN_00406a10
 
-FUN_00406a10 (0x406a10..0x406b14, the gaps row records 255 bytes; ECX a
+FUN_00406a10 (0x406a10..0x406b0e, the gaps row records 255 bytes; ECX a
 path, `RET 0`, the answer in EAX) makes the directory prefixes of a path.
 For each backslash that FUN_00413490 (str_find_char) finds from index 1 on,
 the text before it is copied with FUN_006829c0 (memmove) into the 0x104-byte
@@ -25,7 +25,7 @@ empty path answers 0; a path that runs out of separators answers 1.
 
     param ECX = path
 
-The body, seen in the disassembly of 0x406a10..0x406b14 (Ghidra headless
+The body, seen in the disassembly of 0x406a10..0x406b0e (Ghidra headless
 Disasm on 2026-12-18):
 
     path null or *path == 0 -> 0
