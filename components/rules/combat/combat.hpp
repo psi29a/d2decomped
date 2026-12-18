@@ -714,6 +714,11 @@ std::vector<std::int64_t> party_shares(int exp, std::span<const int> levels);
 // The experience after an award: a 32-bit add, at most `cap` (Experience.txt's row MaxLvl - 1) compared unsigned.
 std::uint32_t exp_after_award(std::uint32_t exp, std::int32_t award, std::uint32_t cap);
 
+// Experience.txt's threshold for `level` (exp_next[level]), -1 past the table.
+std::int64_t exp_of_level(const std::vector<std::int64_t>& exp_next, int level);
+// The level `exp` makes: the thresholds from level 0 it reaches, compared unsigned, at most `max_level`.
+int level_of_exp(const std::vector<std::int64_t>& exp_next, int max_level, std::uint32_t exp);
+
 // Adds experience (exp_after_award, capped at exp_next[max_level - 1]) and
 // stores the signed 32-bit gain in stat 29; every level reached
 // (exp_next[level] = experience for level + 1) gives

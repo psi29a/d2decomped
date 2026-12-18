@@ -274,8 +274,8 @@ def wall_path(x, y, tx, ty, steps, to_unit, blocked):
         def last(tr): return tr["pts"][-1] if tr["pts"] else (tr["done"], 0)
         def d2(p): return (p[0] - tx) ** 2 + (p[1] - ty) ** 2
         da, db, ds = d2(last(a)), d2(last(b)), d2((x, y))
-        best = a if da < db else b
-        if ds < min(da, db) if da < db else ds < db: return 0, i, n
+        best = b if db < da else a                       # the right tracer only when strictly nearer (FUN_0067bdf0)
+        if ds < (db if db < da else da): return 0, i, n
         count = len(best["pts"])
         line[i:] = best["pts"][:count]
         return len(cur["pts"]), i + count, i + count

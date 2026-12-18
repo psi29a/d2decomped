@@ -17,6 +17,9 @@
 
 namespace d2d::client {
 
+// A point 32 to a subtile (a 16.16 spot >> 11) to screen pixels (FUN_00643290): (x - y) >> 1, (x + y) >> 2.
+constexpr std::array<int, 2> pair_project(int x, int y) { return { (x - y) >> 1, (y + x) >> 2 }; }
+
 [[nodiscard]] inline int overhead_frames(std::size_t length) {
     const auto shown = std::min(length, std::size_t{254});
     return int(shown * 8 + 125);

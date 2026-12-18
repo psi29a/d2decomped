@@ -135,17 +135,25 @@ template <typename Out> constexpr void list_thumb_cels(const ListBox& box, ListT
     out(ListCel{ 0xf, top_y + 12 * last + 12 });
 }
 
-// The scroll bar's parts under the mouse (edges out): the up arrow
-// (FUN_004be720: scroll x .. + 0x10, scroll y - 0xc .. scroll y), the down
-// arrow (FUN_004be770: the same 12 above scroll y + 12 x cells), the track
-// between (FUN_004be7c0: scroll y .. scroll y - 12 + 12 x cells).
+// The scroll bar's parts under the mouse, edges out, from its left, its top (the up arrow's bottom) and its track
+// cells: the up arrow (FUN_004be720: left .. + 0x10, top - 0xc .. top), the down arrow (FUN_004be770: the same 12
+// above top + 12 x cells), the track between (FUN_004be7c0: top .. top - 12 + 12 x cells).
+constexpr bool list_up_at(int left, int top, int mouse_x, int mouse_y) {
+    return mouse_x > left && mouse_x < left + 0x10 && mouse_y > top - 0xc && mouse_y < top;
+}
+constexpr bool list_down_at(int left, int top, int cells, int mouse_x, int mouse_y) {
+    return mouse_x > left && mouse_x < left + 0x10 && mouse_y > top + cells * 0xc - 0xc && mouse_y < top + cells * 0xc;
+}
+constexpr bool list_track_at(int left, int top, int cells, int mouse_x, int mouse_y) {
+    return mouse_x > left && mouse_x < left + 0x10 && mouse_y < top - 0xc + cells * 0xc && mouse_y > top;
+}
+// In FUN_004bf530's order: up, down, then the track.
 enum class ListPart { kNone, kUp, kDown, kTrack };
 constexpr ListPart list_part_at(const ListBox& box, int mouse_x, int mouse_y) {
-    const int left = list_scroll_x(box), top = list_scroll_y(box), down = top + list_track_cells(box) * 0xc;
-    if (mouse_x <= left || mouse_x >= left + 0x10) return ListPart::kNone;
-    if (mouse_y > top - 0xc && mouse_y < top) return ListPart::kUp;
-    if (mouse_y > down - 0xc && mouse_y < down) return ListPart::kDown;
-    if (mouse_y > top && mouse_y < down - 0xc) return ListPart::kTrack;
+    const int left = list_scroll_x(box), top = list_scroll_y(box), cells = list_track_cells(box);
+    if (list_up_at(left, top, mouse_x, mouse_y)) return ListPart::kUp;
+    if (list_down_at(left, top, cells, mouse_x, mouse_y)) return ListPart::kDown;
+    if (list_track_at(left, top, cells, mouse_x, mouse_y)) return ListPart::kTrack;
     return ListPart::kNone;
 }
 

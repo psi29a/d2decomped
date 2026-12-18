@@ -112,6 +112,16 @@ constexpr int border_room_light(int level_id, int level_light, int day_light, in
     return day_light;
 }
 
+// The client's frame rate (FUN_0044cce0, each game loop): once over 3000 ms have passed since the last window,
+// the frames drawn in it over 3 (0x7a04a8, read by FUN_0044dae0) and the debug overlay's count over 3 (0x7a04b0,
+// FUN_0044daf0), both counts cleared. A game starts at 25.
+struct FrameRate {
+    int fps = 25, frames = 0;              // 0x7a04a8, 0x7a04ac
+    int debug_rate = 0, debug_frames = 0;  // 0x7a04b0, 0x7a04b4
+    std::uint32_t since_ms = 0;            // 0x7a04b8
+    void tick(std::uint32_t now_ms);
+};
+
 // Light Quality (FUN_00475780, each frame from FUN_00475800). `option`: the
 // Video Options row, 0 Low (0x72da50 set, 0x72a348 clear: always 0), 1 Medium
 // and 2 High (0x72da50 clear: both start at 2; LAB_0047cfcf / cfc1 / cfb1).
@@ -124,8 +134,7 @@ struct LightQuality {
     int level = 0;                         // 0x7b567c
     std::uint32_t changed_ms = 0;          // 0x7b5678
     bool changed = false;
-    int fps = 25, frames = 0;              // 0x7a04a8, 0x7a04ac
-    std::uint32_t since_ms = 0;            // 0x7a04b8
+    FrameRate rate;
     bool counting = false;
     // A frame drawn at `now_ms`: the quality to light it with.
     int frame(int option, std::uint32_t now_ms);
@@ -137,6 +146,13 @@ struct LightQuality {
 
 // One near room, in act tiles, and the light its subtiles take.
 struct BorderRoom { int x = 0, y = 0, width = 0, height = 0, light = 0; };
+
+// A light's reach to a point dx, dy off it, in eighths (FUN_004740d0): 0.96 · the longer side + 0.4 · the
+// shorter, in 1/1024ths.
+constexpr int light_distance(int dx, int dy) {
+    const int along = dx < 0 ? -dx : dx, across = dy < 0 ? -dy : dy;
+    return int(unsigned(std::max(along, across) * 0x3d7 + std::min(along, across) * 0x197) >> 10);
+}
 
 // The client's light grid (0x7b0e68): subtiles around the player
 // (FUN_00475800), an intensity each. Positions are in eighths of a
@@ -155,13 +171,16 @@ struct LightGrid {
         const int grid_x = subtile_x - origin_x, grid_y = subtile_y - origin_y;
         return grid_x < 0 || grid_y < 0 || grid_x >= grid_size || grid_y >= grid_size || blocked[std::size_t(grid_y * grid_size + grid_x)];
     }
-    // Centred on the player's subtile, all at the ambient (FUN_004744b0).
+    // Centred on the player's subtile, all at the ambient.
     void reset(int player_x, int player_y, int ambient, int size = kGame) {
         grid_size = size;
         origin_x = player_x - grid_size / 2; origin_y = player_y - grid_size / 2;
-        values.assign(std::size_t(grid_size * grid_size), std::uint8_t(std::clamp(ambient, 0, 255)));
-        blocked.assign(std::size_t(grid_size * grid_size), 0);
+        values.resize(std::size_t(grid_size * grid_size));
+        blocked.resize(std::size_t(grid_size * grid_size));
+        fill(0, grid_size - 1, 0, grid_size - 1, std::clamp(ambient, 0, 255));
     }
+    // Entries rows first_row..last_row by columns first_col..last_col, both ends in, at `value`, none blocked.
+    void fill(int first_row, int last_row, int first_col, int last_col, int value);
     // Cells under each room take that room's light.
     void paint_border_rooms(int world_x, int world_y, std::span<const BorderRoom> rooms);
     [[nodiscard]] int at(int subtile_x, int subtile_y) const;
@@ -243,8 +262,7 @@ struct LightGrid {
                 const int shading = square[std::size_t(row * (side + 1) + col)];
                 if (shading >= 16) continue;
                 const int cell_x = sx0 + col * 8, cell_y = sy0 + row * 8;
-                const int dx = std::abs(x - cell_x), dy = std::abs(y - cell_y);
-                const int distance = (std::max(dx, dy) * 0x3d7 + std::min(dx, dy) * 0x197) >> 10;
+                const int distance = light_distance(x - cell_x, y - cell_y);
                 if (const int strength = ((radius - distance) * step >> 16) * (8 - (shading >> 1)) >> 3; strength > 0) add(cell_x, cell_y, strength);
             }
     }

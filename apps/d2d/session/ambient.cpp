@@ -78,7 +78,6 @@ auto ClientSession::den_tick(std::uint32_t frame_ms) -> void {
 // FUN_00466820: the room's own units with flags bit 0, which only the client's DRLG gives a room. Of those d2d
 // makes act 1's river rows (FUN_006663c0), each by the room of its preset that holds it; one in no room of its
 // preset is never made, as game.exe's room takes only its own preset's units (FUN_00666710).
-// ponytail: the river sounds (object 0x41, "invisible river sound1") aren't made: d2d plays no object's sound.
 auto ClientSession::river_up(const d2d::drlg::Outdoor::RoomSeed& room, std::uint32_t frame_ms) -> void {
     namespace object_ids = d2d::rules::object_ids;
     if (room.kind != 2 || !d2d::drlg::river_preset(room.def) || !level->assets || room.file < 0 || room.file >= 6) return;
@@ -94,9 +93,10 @@ auto ClientSession::river_up(const d2d::drlg::Outdoor::RoomSeed& room, std::uint
                                      d2d::drlg::river_rows(room.def, *map, room.preset_x, room.preset_y, width, height)).first;
     }
     for (const auto& unit : made->second) {
-        if (unit.id < object_ids::kRiver1 || unit.id > object_ids::kRiver3) continue;
         if (unit.x < room.x * 5 || unit.y < room.y * 5 || unit.x >= (room.x + room.width) * 5 || unit.y >= (room.y + room.height) * 5) continue;
-        river_objects.push_back({ unit.id - object_ids::kRiver1, (float(unit.x) + 0.5f) / 5, (float(unit.y) + 0.5f) / 5, frame_ms });
+        const float x = (float(unit.x) + 0.5f) / 5, y = (float(unit.y) + 0.5f) / 5;
+        if (unit.id == object_ids::kRiverSound) river_sounds.push_back({ x, y });
+        else if (unit.id >= object_ids::kRiver1 && unit.id <= object_ids::kRiver3) river_objects.push_back({ unit.id - object_ids::kRiver1, x, y, frame_ms });
     }
 }
 
@@ -128,6 +128,7 @@ auto ClientSession::critter_tick(std::uint32_t frame_ms) -> void {
         if (level->id != critters_level) {
             critters.clear();                              // the last level's go at once
             river_objects.clear();
+            river_sounds.clear();
             river_presets.clear();
             critters_level = level->id;
             critter_rooms.clear();

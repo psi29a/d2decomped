@@ -2,6 +2,8 @@
 // Definitions for panels/controls.hpp.
 #include "panels/controls.hpp"
 
+#include "panels/controls_layout.hpp"
+
 #include "common.hpp"
 #include "input/gamepad_map.hpp"
 #include "input/keyconfig.hpp"
@@ -27,10 +29,12 @@ namespace d2d::client {
 
 namespace {
 
-constexpr int kWidth = int(kScreenWidth), kHeight = int(kScreenHeight);
-constexpr int kLeft = (kWidth - 0x26c) / 2, kTop = (kHeight - 0x1a4) / 2;   // the panel's corner (90, 90)
-constexpr int kColumn = (kWidth - 2 * kLeft - 0x31) / 3;                       // 190
-constexpr int kShown = 15;                                                     // rows on screen
+using controls::kColumn;
+using controls::kHeight;
+using controls::kLeft;
+using controls::kShown;
+using controls::kTop;
+using controls::kWidth;
 constexpr int kBarX = kWidth - kLeft - 0x1f;                                   // the scroll bar's left (679)
 constexpr std::array<std::array<std::uint8_t, 3>, 6> kRgb{ { { 255, 255, 255 }, { 255, 77, 77 }, { 0, 255, 0 }, { 105, 105, 255 }, { 199, 179, 119 }, { 105, 105, 105 } } };
 
@@ -158,15 +162,15 @@ int ControlsUI::row_action(int row) const {
     return keys::rows(expansion)[std::size_t(row - click_lead())].action;
 }
 
-// The list's last first row (FUN_004a44c0).
-static int max_scroll(int rows) { return std::max(rows - kShown, 1); }
+// The thumb's divisor: the last first row, at least 1 (no list here is 15 rows or fewer; the pad page is 34).
+static int thumb_span(int rows) { return std::max(controls::last_first_row(rows), 1); }
 
 int ControlsUI::thumb_y() const {
     const int thumb = expansion && !pad_page ? 5 : 6;
-    return (0xf6 - thumb * 12) * scroll / max_scroll(count()) + 0x2f + kTop;
+    return (0xf6 - thumb * 12) * scroll / thumb_span(count()) + 0x2f + kTop;
 }
 
-void ControlsUI::scroll_by(int step) { scroll = std::clamp(scroll + step, 0, max_scroll(count())); }
+void ControlsUI::scroll_by(int step) { scroll = std::clamp(scroll + step, 0, controls::last_first_row(count())); }
 
 // FUN_004a45c0: the selection one row on, the list scrolled to keep it shown.
 void ControlsUI::move(int step) {
@@ -341,13 +345,9 @@ void ControlsUI::mouse_frame(const Scene& scene, const Mouse& mouse, std::uint32
         if (mouse_x >= boxes[i][0] && mouse_x <= boxes[i][2] && mouse_y >= boxes[i][1] && mouse_y <= boxes[i][3]) hover_button = int(i);
     const bool on_bar = mouse_x >= kBarX && mouse_x <= kWidth - kLeft - 0x12;
     const int thumb = expansion && !pad_page ? 5 : 6, top_of_thumb = thumb_y();
-    const bool in_list = mouse_x >= kLeft + 0x12 && mouse_x <= kLeft + (kColumn + 6) * 3 && mouse_y >= kTop + 0x28 && mouse_y <= kTop + 0x136;
-    const auto row_at = [&] {                                   // FUN_004a4720
-        for (int i = 0; i < kShown && scroll + i < count(); ++i)
-            if (mouse_y <= kTop + 0x3a + 18 * i) return scroll + i;
-        return std::min(scroll + kShown, count() - 1);
-    };
-    const int column_at = mouse_x < kLeft + 0x12 + 2 * kColumn ? 1 : 0;   // FUN_004a4780
+    const bool in_list = controls::in_list(mouse_x, mouse_y);
+    const auto row_at = [&] { return controls::row_at(scroll, count(), mouse_y); };
+    const int column_at = controls::column_at(mouse_x);
     const bool repeat = now_ms > repeat_ms + 50;
     if (mouse.press_this_frame) {
         if (editing && !pad_page) { editing = false; }        // 0x4a6000: a click ends the edit
@@ -376,7 +376,7 @@ void ControlsUI::mouse_frame(const Scene& scene, const Mouse& mouse, std::uint32
         else if (press == kAbove && repeat) { scroll_by(-14); repeat_ms = now_ms; }
         else if (press == kBelow && repeat) { scroll_by(14); repeat_ms = now_ms; }
         else if (press == kThumb) {
-            const int target = (drag_thumb - kTop + mouse_y - drag_from - 0x2f) * (max_scroll(count()) + 1) / (0xf6 - thumb * 12);
+            const int target = (drag_thumb - kTop + mouse_y - drag_from - 0x2f) * (thumb_span(count()) + 1) / (0xf6 - thumb * 12);
             scroll_by(target - scroll);
         }
         if (press == kButtonPress && hover_button != press_button) hover_button = kNoButton;

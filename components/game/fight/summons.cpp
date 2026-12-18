@@ -593,7 +593,10 @@ auto Fight::summon_one(const d2d::rules::Skill& skill, int type, int lvl, const 
         // passed over once), +0x18 -1, the shots their first think takes
         // from Skill1's calc (FUN_005ea2b0), here at once; +0x1c stays 0.
         // Vines' and CycleOfLife's (FUN_005ec6a0): +0x14 0.
-        else if (ai_name == "AssassinSentry" || ai_name == "DeathSentry") pet.ctrl = { int(now_ms / 40), pet.shots, 0 };
+        else if (ai_name == "AssassinSentry" || ai_name == "DeathSentry") {
+            d2d::rules::sentry_init(pet.ctrl, int(now_ms / 40));
+            pet.ctrl[1] = pet.shots;                         // its first think's shots (FUN_005ea2b0), at once
+        } else if (ai_name == "Vines" || ai_name == "CycleOfLife") d2d::rules::vine_init(pet.ctrl);
         // The Blade Sentinel's init (FUN_005ea510, MonAI 102): -1, 1, 0.
         else if (ai_name == "BladeCreeper") pet.ctrl = d2d::rules::blade_sentinel_init();
         // The Shadows' skills: their MonStats Skill1..8 at Sk*lvl +

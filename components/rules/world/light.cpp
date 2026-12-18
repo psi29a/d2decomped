@@ -3,7 +3,6 @@
 #include "light.hpp"
 
 #include <algorithm>
-#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
@@ -34,16 +33,24 @@ auto Day::set(int new_phase, int new_time, bool dark) -> void {
     if (eclipse) dim();
 }
 
+auto FrameRate::tick(std::uint32_t now_ms) -> void {
+    if (now_ms - since_ms <= 3000) return;
+    fps = frames / 3;
+    debug_rate = debug_frames / 3;
+    since_ms = now_ms;
+    frames = debug_frames = 0;
+}
+
 // A frame drawn at `now_ms`: the quality to light it with.
 auto LightQuality::frame(int option, std::uint32_t now_ms) -> int {
-    if (!counting) { counting = true; since_ms = now_ms; }
-    if (now_ms - since_ms > 3000) { fps = frames / 3; since_ms = now_ms; frames = 0; }
-    ++frames;
+    if (!counting) { counting = true; rate.since_ms = now_ms; }
+    rate.tick(now_ms);
+    ++rate.frames;
     int wanted = option > 0 ? 2 : 0;
     if (option > 0) {                    // fps: FUN_0044dae0's DAT_007a04a8 (0x47579d)
-        if (fps <= 9) wanted = 0;
-        else if (fps <= 12) wanted = 1;
-        else if (fps <= 15) { if (level >= 1) return level; wanted = 1; }
+        if (rate.fps <= 9) wanted = 0;
+        else if (rate.fps <= 12) wanted = 1;
+        else if (rate.fps <= 15) { if (level >= 1) return level; wanted = 1; }
     }
     if (wanted != level) {
         if (changed && now_ms - changed_ms <= 2000) return level;
@@ -75,6 +82,16 @@ auto LightGrid::paint_border_rooms(int world_x, int world_y, std::span<const Bor
     }
 }
 
+// FUN_004744b0: its low byte into each entry's intensity, the blocked byte cleared (the whole first dword); a
+// row range or column range that's empty fills nothing.
+auto LightGrid::fill(int first_row, int last_row, int first_col, int last_col, int value) -> void {
+    for (int row = first_row; row <= last_row; ++row)
+        for (int col = first_col; col <= last_col; ++col) {
+            values[std::size_t(row * grid_size + col)] = std::uint8_t(value & 0xff);
+            blocked[std::size_t(row * grid_size + col)] = 0;
+        }
+}
+
 // FUN_00475aa0: the entry for subtile (sx, sy), clamped to the edge.
 auto LightGrid::at(int subtile_x, int subtile_y) const -> int {
     return values[std::size_t(std::clamp(subtile_y - origin_y, 0, grid_size - 1) * grid_size + std::clamp(subtile_x - origin_x, 0, grid_size - 1))];
@@ -90,8 +107,7 @@ auto LightGrid::stamp(int x, int y, int radius, int intensity) -> void {
     for (int row = 0; row <= side; ++row)
         for (int col = 0; col <= side; ++col) {
             const int cell_x = start_x + col * 8, cell_y = start_y + row * 8;
-            const int dx = std::abs(x - cell_x), dy = std::abs(y - cell_y);
-            const int distance = (std::max(dx, dy) * 0x3d7 + std::min(dx, dy) * 0x197) >> 10;
+            const int distance = light_distance(x - cell_x, y - cell_y);
             if (const int strength = (radius - distance) * step >> 16; strength > 0) add(cell_x, cell_y, strength);
         }
 }
