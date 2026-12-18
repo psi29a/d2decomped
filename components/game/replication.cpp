@@ -15,6 +15,7 @@
 #include <d2s_write.hpp>
 #include <hire.hpp>
 #include <log.hpp>
+#include <motion.hpp>
 #include <overlays.hpp>
 #include <rules.hpp>
 #include <shake.hpp>
@@ -25,6 +26,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <exception>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -136,7 +138,11 @@ std::vector<std::uint8_t> encode_view(const GameData& game_data, const View& vie
     {
         wire::Out chunk;
         chunk.u16(int(view.missiles.size()));
-        for (const auto& missile : view.missiles) chunk.str(missile.info->name).f32(missile.x).f32(missile.y).u8(missile.dir).u32(missile.born).i32(missile.sound).i32(missile.anim_rate).i32(missile.motion_z).u32(missile.dies);
+        for (const auto& missile : view.missiles) {
+            chunk.str(missile.info->name).f32(missile.x).f32(missile.y).u8(missile.dir).u32(missile.born).i32(missile.sound).i32(missile.anim_rate).i32(missile.motion_z).u32(missile.dies);
+            for (const auto value : missile.motion.position) chunk.i32(value);
+            for (const auto value : missile.motion.velocity) chunk.i32(value);
+        }
         wire::section(out, enc.section[2], std::move(chunk.bytes));
     }
     // 3: the ground, 4: fires.
@@ -425,7 +431,11 @@ bool apply_view(const GameData& game_data, std::span<const std::uint8_t> bytes, 
             const auto born = u32();
             const int sound = i32(), anim_rate = i32(), motion_z = i32();
             const auto dies = u32();
-            if (const auto found = game_data.missiles.find(name); found != game_data.missiles.end()) view.missiles.push_back({ &found->second, x, y, dir, born, sound, anim_rate, motion_z, dies });
+            d2d::rules::MotionRecord motion;
+            for (auto& value : motion.position) value = i32();
+            for (auto& value : motion.velocity) value = i32();
+            if (const auto found = game_data.missiles.find(name); found != game_data.missiles.end())
+                view.missiles.push_back({ &found->second, x, y, dir, born, sound, anim_rate, motion_z, dies, std::nullopt, motion });
         }
     });
     body([&] {

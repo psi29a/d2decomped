@@ -11,6 +11,7 @@
 #include <missiles.hpp>
 #include <mon_equip.hpp>
 #include <monsters.hpp>
+#include <motion.hpp>
 #include <overlays.hpp>
 #include <rules.hpp>
 #include <town_npcs.hpp>
@@ -717,6 +718,7 @@ struct Missile {
     int anim_rate = 0;                        // its animation in 256ths of a frame a tick (unit +0x4c, FUN_00621780), 0 its row's AnimSpeed
     float target_x = 0, target_y = 0;                     // where it was sent (Molten Boulder), a spiral's centre, the circle Hurricane's debris goes round
     int motion_z = 0;                         // its drawn height, pixels, negative up (View::Shot::motion_z): Hurricane's debris
+    d2d::rules::MotionRecord motion;                // its motion record as launched (a falling Blizzard shard, Meteor's meteor), stepped each frame it lives
     int trail_loops = 0;                      // a monster's do 2: the frames its trail's SubLoop adds (FUN_0059fa30's [0xd] x the sub's loop)
     int rider = -1;                           // the unit it rides (do 20, FUN_005a99e0: Blade Sentinel's blade on its bladecreeper), a Monster::id
     int infected = -1;                        // a Rabies plague's (do 30) unit: a Monster::id, or -2 - 2 x Hero::id for a player

@@ -200,6 +200,7 @@ Good: `level 2: 20/20 seeds match game.exe`.
 | GfxUtil layer token and tint FUN_004dad80, FUN_004db570 (equipment and item lookups hooked; `--mutation-check` 3 ways) | `uv run python engine_layer_token.py` | `ok: 3000 ENGINE layer token cases` |
 | GfxUtil base mode token FUN_004daa00 (player/object lookups hooked; `--mutation-check` 3 ways) | `uv run python engine_mode_token.py` | `ok: 120 ENGINE mode token cases` |
 | Unit motion record (ENGINE\\Particle.cpp, FUN_004da000 ... FUN_004da6e0 incl. the per-tick step FUN_004da350, FUN_0046f060, FUN_0046f070; the pool, owner and screen-conversion callees hooked; `--mutation-check` 7 ways) | `uv run python engine_motion.py` | `ok: 1048 unit motion record cases` |
+| A client missile's launch stepped to its draw offsets (FUN_004da1d0, FUN_004da200, FUN_004da350 with the real FUN_00643290, FUN_004da0b0 / 0d0 / 0f0): Meteor's fall, Blizzard's shards, random launches | `uv run python motion_draw.py --write ../../tests/motion_draw_cases.inc` | `ok: 397 motion draw cases` |
 | GfxUtil death-mode direction update FUN_004db1e0 (transform and path hooks; `--mutation-check` 3 ways) | `uv run python engine_death_direction.py` | `ok: 96 ENGINE death direction cases` |
 | Gfx.cpp overlay clearing FUN_0046f170 (removal hooked; `--mutation-check` 3 ways) | `uv run python engine_overlay_clear.py` | `ok: 24 ENGINE overlay clear cases` |
 | Overlay row draw FUN_0046e1b0 (request and draw hooked; `--mutation-check` 4 ways) | `uv run python engine_overlay_draw.py` | `ok: 1500 ENGINE overlay draw cases` |
