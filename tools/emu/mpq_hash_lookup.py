@@ -143,7 +143,7 @@ def plan(spec, claim=None):
 
     best = -1 & 0xFFFFFFFF
     idx = start
-    for step in range(3 * count + 1):           # the wrap or an empty slot always ends sooner
+    for _ in range(3 * count + 1):           # the wrap or an empty slot always ends sooner
         ent = entries[idx]
         pair_ok = ent["a"] == H_B and ent["b"] == H_C
         if claim == "pair_check_and_or":
