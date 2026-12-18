@@ -8,12 +8,18 @@
 #include <ai.hpp>
 #include <ai/units.hpp>
 #include <combat.hpp>
+#include <d2s_items.hpp>
 #include <ds1.hpp>
+#include <fight.hpp>
 #include <gamedata.hpp>
+#include <level.hpp>
+#include <level_ids.hpp>
 #include <missile_flight.hpp>
 #include <missile_hits.hpp>
 #include <rules.hpp>
 #include <skills.hpp>
+#include <test_data.hpp>
+#include <world.hpp>
 
 #include <algorithm>
 #include <array>
@@ -135,12 +141,66 @@ void made() {
     assert(missiles.size() == 2 && !missiles[1].heal);
 }
 
+// Fight::vortex_heals on the unit behind each foe, made-up data (test_data.hpp): a merc's cap is its own max life
+// (merc_max_life, not its stats' 1), a live monster's its max; a unit an earlier missile killed this frame (the
+// foes are as the frame began) takes the draw and no life, a dead player too.
+void fight_heals() {
+    using namespace d2d::d2s;
+    d2d::test::TestData test;
+    World world(&test.data, -1, -1);
+    Level area;
+    area.id = d2d::rules::level_ids::kBloodMoor;
+    area.ds1 = d2d::ds1::Map(16, 16, 1, 1);
+    area.walk.assign(80 * 80, 0);
+    world.level = &area;
+    auto& fight = world.fight;
+    fight.enter(&area);
+    auto& hero = *world.actor;
+    GameData::MissileInfo info;
+    info.hit_func = 43;
+    Missile vortex;
+    vortex.info = &info;
+    const auto heal_with = [&](int id, int low, int high) {
+        vortex.heal = std::pair{ low, high };
+        Foe foe;
+        foe.id = id;
+        d2d::rules::Rng seed(0x77);
+        fight.vortex_heals(foe, vortex, seed, 80000);
+        return seed;
+    };
+    auto& merc = hero.merc.emplace();
+    merc.id = 900; merc.mode = "NU"; merc.hit_points = 10; merc.stats.hit_points = 1;
+    hero.merc_st.life = 100;
+    static_cast<void>(heal_with(-3 - 2 * hero.id, 50 << 8, 50 << 8));
+    assert(hero.merc->life_fine() == 60 << 8);                          // capped at 100, not at its stats' 1
+    static_cast<void>(heal_with(-3 - 2 * hero.id, 70 << 8, 70 << 8));
+    assert(hero.merc->life_fine() == 100 << 8);
+    hero.merc.reset();
+
+    auto& live = fight.monsters.emplace_back();
+    live.id = 500; live.hit_points = 10; live.stats.hit_points = 100; live.mode = "NU";
+    static_cast<void>(heal_with(500, 5 << 8, 5 << 8));
+    assert(fight.monsters[0].life_fine() == 15 << 8);
+    fight.monsters[0].hit_points = 0; fight.monsters[0].mode = "DT";   // killed earlier this frame
+    const auto stepped = heal_with(500, 10 << 8, 20 << 8);
+    assert(fight.monsters[0].life_fine() == 0 && !fight.monsters[0].alive() && stepped.low != 0x77);
+
+    auto& values = hero.character.stats.values;
+    values[kMaxLife] = 100 << 8; values[kLife] = 40 << 8;
+    static_cast<void>(heal_with(-2 - 2 * hero.id, 30 << 8, 30 << 8));
+    assert(values[kLife] == 70 << 8);
+    values[kLife] = 0;
+    static_cast<void>(heal_with(-2 - 2 * hero.id, 30 << 8, 30 << 8));
+    assert(values[kLife] == 0);
+}
+
 }  // namespace
 
 int main() try {
     heal_rules();
     flight();
     made();
+    fight_heals();
     std::puts("OK: hit 43 heals what game.exe's does and deals nothing");
     return 0;
 } catch (const std::exception& error) {
