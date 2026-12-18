@@ -161,6 +161,7 @@ MUTATIONS = [
     ("anchor_value_zero", "the anchor word gets 0 instead of -1"),
     ("pair_swapped", "the two words take each other's values"),
     ("partner_untouched", "+0x58 keeps its old value"),
+    ("exit_code_zero", "the assert path exits with 0 instead of -1"),
 ]
 
 
