@@ -29,7 +29,7 @@ and collision.md:3333, whose bullet gives the same reading
 
 ## `FUN_005429b0` (`check_dead_monster_at_coords`)
 
-263 bytes per the gaps row, the disassembly running `0x5429b0..0x542ab4`.
+263 bytes per the gaps row, the disassembly running `0x5429b0..0x542ab6`.
 Head bytes `55 8b ec 51 85 c9 53 56 57 8b fa 89 4d fc 75 1f 68 da 06 00 00
 e8 c6 56` (read from the PE image at the file offset of `0x5429b0`,
 2026-12-18):
