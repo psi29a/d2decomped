@@ -266,12 +266,13 @@ int player_exp_pct(int players);
 // - crush / knock (domeleedamage / domissiledamage events 16 / 7) and
 //   thorns (damagedinmelee 6): the item events FUN_0055b800 hooks up, as
 //   FUN_00573cb0 sets it as the monster's stat callback before the row;
-// - stupidity (event 9, FUN_005bfaa0) blinds only a monster it hits, and
-//   the one row with it, druidhawk, is the Druid's Raven; fade (stat 181)
-//   is how the client draws it; fire mastery reaches only fire missiles
-//   the monster owns itself (FUN_0064b860 -> FUN_00644c90), and the
-//   Council and baalhighpriest fire only through their Hydra's heads
-//   (FUN_005ca910, the heads owning the missiles): kept, none of them acts.
+// - stupidity (item event 9, FUN_005bfaa0) blinds only a monster it hits
+//   (rules::stupidity_level), and the one row with it, druidhawk, is the
+//   Druid's Raven (Fight::pet_strike);
+// - fade (stat 181) is how the client draws it; fire mastery reaches only
+//   fire missiles the monster owns itself (FUN_0064b860 -> FUN_00644c90),
+//   and the Council and baalhighpriest fire only through their Hydra's
+//   heads (FUN_005ca910, the heads owning the missiles): kept, neither acts.
 struct MonProps { int ias = 0, fcr = 0, fhr = 0, crush = 0, knock = 0, thorns = 0, stupidity = 0, fire_mastery = 0, fade = 0; };
 MonProps monster_props(const Tables& tables, const MonType& type, int difficulty, Rng& unit_seed);
 

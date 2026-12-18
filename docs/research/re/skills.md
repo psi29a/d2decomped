@@ -2278,7 +2278,7 @@ at row 10, two rows on (`Fight::press_open`, `inferno_client_start`).
     pushes its keys. Each item handler below reads its value with
     FUN_00625500(unit, key >> 16, key) and gives 0 for a value under 1
     unless noted. "Wearer" is the first stack argument, "other" the second.
-    d2d: what handlers 8, 13, 14, 17, 18, 20, 21, 28 and 30 do with their values is
+    d2d: what handlers 8, 9, 13, 14, 17, 18, 20, 21, 28 and 30 do with their values is
     `rules/items/item_events.hpp` (V: `tools/emu/item_events.py`, its
     `CASES` a handler, 500 on 2026-12-12, in `tests/item_events_cases.inc`,
     `test_item_events`); 31
@@ -2293,6 +2293,21 @@ at row 10, two rows on (`Fight::press_open`, `inferno_client_start`).
     128. FUN_005ddd00's length is its fourth argument (0x5dddbf), 0x14
     here: 20 frames of Terror. d2d: `Fight::item_hit_events` /
     `Fight::howl_run` (`test_item_hit_events`).
+  - **9** item_stupidity (stat 113, FUN_005bfaa0, domeleedamage /
+    domissiledamage): a wearer, and other a monster (type 1); chance =
+    5 x (wearer's level + 4 x value - other's level + 6), / 3 for event 6
+    when above 0, held to 1..99 (0x5bfb04..0x5bfb33); a roll FUN_0045c390
+    (the wearer's seed, 100) under it calls FUN_005c39c0 (ECX game, EDX
+    wearer; other, level) with level (chance - roll) / 5 + 1, held to 1..20
+    (0x5bfb5b..0x5bfb79). FUN_005c39c0 puts Skills.txt row 0x47 (Dim
+    Vision) at that level: its +0x60 calc (auralen) over the difficulty's
+    AiCurseDivisor (+0x1c, 0 none), up to six of its +0x54 stats with their
+    +0x68 calcs, its +0x82 state, through FUN_005c35c0 with the record's +8
+    set (not neutral, FUN_0056e2f0, FUN_005c3420, then special AI by state).
+    The one 1.14d holder is MonProp druidhawk (the Raven, -1 in every
+    difficulty), which its summon rolls as it's made (FUN_00573cb0).
+    d2d: `rules::stupidity_level`, `Fight::pet_strike` (`test_item_events`,
+    `test_summon_stats`).
   - **10** item_attackertakeslightdamage (stat 128, FUN_005bf720,
     damagedinmelee) / **11** (FUN_005bf7d0; no 1.14d ItemStatCost or
     Skills.txt row names 11, and the 11 calls to FUN_0056e740,

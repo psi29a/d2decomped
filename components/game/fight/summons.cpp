@@ -365,6 +365,10 @@ auto Fight::summon_one(const d2d::rules::Skill& skill, int type, int lvl, const 
             for (std::size_t layer = 0; layer < look.size(); ++layer)
                 if (look[layer] < type_info.parts[layer].size()) monster.npc.comp[layer] = type_info.parts[layer][look[layer]];
             monster.stats = d2d::rules::monster_stats(game_data->monsters, type, monster.difficulty, monster.seed);
+            // FUN_00573cb0 after the life: the MonProp row (FUN_00573470) on the unit seed, as a spawn's
+            // (finish_unit_seed): druidhawk's stupidity -1, irongolem's fade 16. Its oninit MonEquip pass
+            // (FUN_005d6b60 at 0x574235) draws nothing here: MonEquip's oninit is blank for every summon's rows.
+            monster.props = d2d::rules::monster_props(game_data->rules, type_info, monster.difficulty, monster.seed);
         }
         // Its life and damage straight from MonStats' columns (a Raise
         // Skeleton skeleton: 21 life, 1-2 damage in Normal; 30 / 42 in

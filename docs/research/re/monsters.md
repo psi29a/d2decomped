@@ -91,10 +91,12 @@ monster-ai.md.
     takes its crushes and knockback (`Fight::knock_back`) after the hits, so
     its crush still reads the life the hits left (a player's crush,
     `rules::player_blow`, reads the life before).
-    Stupidity (`FUN_005bfaa0`) acts on monster targets only; fade is
+    Stupidity (`FUN_005bfaa0`) acts on monster targets only: the one
+    holder, druidhawk (the Raven), puts Dim Vision on a monster its claws
+    land on (skills.md, item event 9; `Fight::pet_strike`). Fade is
     drawn by the client; fire mastery reaches only missiles the monster
     owns, and the Council's and baalhighpriest's fire comes from their
-    Hydra's heads, so none of those three acts.
+    Hydra's heads, so neither of those two acts.
 
 ## Monster region — FUN_005479c0 / FUN_005475e0
 

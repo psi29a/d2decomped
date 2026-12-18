@@ -5,8 +5,9 @@
 // FUN_005c0130 (mana after kill), FUN_005c0260 (heal after demon kill),
 // FUN_005bfbb0 (damage to mana), FUN_005bfc60 (freeze), FUN_005bfa10
 // (howl), FUN_005c0470 (skill on attack / kill / hit), FUN_005c05a0
-// (skill when struck), FUN_005c01d0 (heal after kill) and FUN_005c0670
-// (skill on death / level-up), the seeds after each. Then the gear's sums, item_aura's too.
+// (skill when struck), FUN_005c01d0 (heal after kill), FUN_005c0670
+// (skill on death / level-up) and FUN_005bfaa0 (stupidity), the seeds after
+// each. Then the gear's sums, item_aura's too.
 #include <item_events.hpp>
 #include <rules.hpp>
 
@@ -121,6 +122,12 @@ std::size_t check_row(std::size_t index) {
             assert(false);
         }
         return 2;
+    }
+    case 10: {   // event, wearer, other type, value, wearer level, other level, seed
+        auto seed = seed_of(inputs[6]);
+        const int level = inputs[1] != 0 && inputs[2] == 1 ? d2d::rules::stupidity_level(inputs[3], inputs[4], inputs[5], inputs[0] == 6, seed) : 0;
+        if (!same(row, { level > 0 ? 1 : 0, level > 0 ? level : -1, level > 0 ? 1 : 0, static_cast<int>(seed.low) })) fail();
+        return 1;
     }
     default: fail(); return 1;
     }
