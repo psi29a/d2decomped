@@ -102,7 +102,8 @@ def build_case(machine, unit_null, seed):
     for block in (unit, game, scratch):
         machine.mu.mem_write(block, pattern(UNIT_SIZE, seed))
     return {"unit": unit, "game": game, "scratch": scratch, "null": unit_null,
-            "first": {block: machine.r32(block) for block in (unit, game)}}
+            "first": {unit: bytes(machine.mu.mem_read(unit, UNIT_SIZE)),
+                      game: bytes(machine.mu.mem_read(game, UNIT_SIZE))}}
 
 
 def entry_stack():
@@ -127,8 +128,8 @@ def observe(world, ctx, answer):
         "eax": eax if returned else None,
         "line": world.fatals[0][2] if world.fatals else None,
         "code": world.exit_code,
-        "u4": world.machine.r32(ctx["unit"]),
-        "g4": world.machine.r32(ctx["game"]),
+        "ublock": bytes(world.machine.mu.mem_read(ctx["unit"], UNIT_SIZE)),
+        "gblock": bytes(world.machine.mu.mem_read(ctx["game"], UNIT_SIZE)),
         "esi": world.machine.mu.reg_read(UC_X86_REG_ESI) if returned else ESI_IN,
         "esp": world.machine.mu.reg_read(UC_X86_REG_ESP) if returned else None,
     }
@@ -137,7 +138,7 @@ def observe(world, ctx, answer):
 def predict(ctx, answer, mutation):
     """What a model of this entry says the observations are; `mutation` bends
     one part of it and must diverge on some fixed case."""
-    untouched = {"u4": ctx["first"][ctx["unit"]], "g4": ctx["first"][ctx["game"]]}
+    untouched = {"ublock": ctx["first"][ctx["unit"]], "gblock": ctx["first"][ctx["game"]]}
     if ctx["null"]:
         line = PET_LINE if mutation == "line_is_pet_getter" else LINE
         code = 0 if mutation == "exit_code_zeroed" else 0xFFFFFFFF
@@ -167,7 +168,8 @@ def check_case(world, ctx, answer, mutation=None):
     diffs = []
     for key, want_value in want.items():
         got_value = got[key]
-        same = (got_value == want_value if want_value is None or key == "calls"
+        same = (got_value == want_value
+                if want_value is None or key in ("calls", "ublock", "gblock")
                 else got_value == (want_value & 0xFFFFFFFF))
         if not same:
             diffs.append(f"{key}: got {got_value}, model says {want_value}")
