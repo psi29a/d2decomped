@@ -63,7 +63,8 @@ struct MonType {
     // codes with their chance (0: always), what FUN_00573cb0 ends on.
     struct Prop { std::string code, param; int min = 0, max = 0, chance = 0; };
     std::array<std::vector<Prop>, 3> props;
-    bool can_block = false;                     // MonStats2 mBL
+    bool can_block = false;                     // MonStats2 mBL: the block animation mode exists; not the chance (see no_shield_block)
+    bool no_shield_block = false;               // MonStats NoShldBlock (record +0xc bit 26): blocks without a shield (FUN_00622720's gate A)
     bool can_walk = false, can_swing = false;   // MonStats2 mWL / mA1 (+0xf0 bits 2 / 4): fPick 3 / 1 (FUN_005a03e0)
     bool can_get_hit = false;                   // MonStats2 mGH (bit 3): its get-hit roll (FUN_0057cb00)
     bool can_knock_back = false;                // MonStats2 mKB (bit 13): with mGH, a knockback (LAB_005a77d0)

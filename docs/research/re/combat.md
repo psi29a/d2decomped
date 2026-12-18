@@ -339,7 +339,12 @@ the state-list owner needed to credit a later poison kill.
   running).
 - Block chance (FUN_00622720): players need a shield; `(stat 20 +
   CharStats BlockFactor) × (dex − 15) / (clvl × 2)`, clvl at least 1;
-  monsters stat 20 when MonStats allows it (or with a shield); at most 75.
+  monsters stat 20 (MonStats ToBlock of the difficulty) through one of two gates, at most 75 (V run, `tools/emu/monster_block.py`):
+  MonStats NoShldBlock (the record's bit 26, mask at 0x6ce270; Mephisto, Diablo, the Baal crab, the Doom Knight, Andariel with a
+  ToBlock of 0 ...), or a shield on its look: FUN_006225f0 takes the code FUN_00664860 returns for layer 7 (the MonStats2 SHv entry
+  that monster data +0xb picks; an Act 2 table stands in for a BaseId 0 row, with the same shields) and FUN_00633640's item record
+  must have type word 2 (ItemTypes `shie`; a torch, `nil`, `lit`, `med`, `hvy` do not). MonStats2 mBL is the animation, not the
+  chance. d2d: `Monster::block_chance`.
 - **A monster's missile with no physical record is not blockable.** The missile's hit
   (`FUN_005ad730`) calls `FUN_0057dfb0(defender, 1, record +8 != 0)`; with 0 the block roll
   (and its draw on the defender's seed) is skipped, the dodge / avoid / evade rolls still come
