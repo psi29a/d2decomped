@@ -6,7 +6,7 @@ Run: cd tools/emu && .venv/bin/python character_save_upload.py --exe /path/to/ga
 
 # gaps-runs: FUN_004781d0
 
-`FUN_004781d0` (0x4781d0..0x47834a, fastcall with ECX the progress flag,
+`FUN_004781d0` (0x4781d0..0x478342, fastcall with ECX the progress flag,
 plain RET) uploads the character save read by `character_save_read`
 (FUN_00478040) to the network in 0xff-byte packets, loading-screen.md's
 "bar upload" for game types 6..9 (the caller game_boot_init, FUN_0044e200,
