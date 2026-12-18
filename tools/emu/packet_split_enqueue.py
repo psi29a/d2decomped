@@ -19,7 +19,8 @@ bytes (FUN_006829c0, hooked), stamps the length at +0x204 and GetTickCount
 cleared, then links the record behind the tail of DAT_00882ce4 when the record's
 first byte is below 0xaf or of DAT_00882cdc when it is 0xaf..0xb4; 0xb5 and
 above reports line 0x217 and dies.  The count drops by the length and the buffer
-advances by it; a parser answer of zero ends the walk quietly.  The allocator
+advances by it; a false parser answer ends the walk quietly, while a true
+answer with a zero length out-word reports line 0x204 and dies.  The allocator
 hands out zeroed heap blocks and the copy writes the record bytes, both hooks
 recording their arguments.  No MPQs are read.
 
