@@ -115,6 +115,14 @@ int main(int argc, char** argv) try {
     const auto share = 5 * (data->exp_next[20] - start) / 100;       // Nightmare takes 5 percent of the level's span
     const auto edge = died(1, 1, 20, start + share + 1, 0, 0);
     assert(edge.exp == start + 1 && edge.exp_lost == share);
+    // The killer decides whether the experience penalty runs at all (FUN_00535ab0 0x535ac4..0x535adb): a monster with no
+    // owner and no killer take it, a player, a player's monster and the player itself do not (experience kept, nothing told).
+    for (int killer = 0; killer <= 4; ++killer) {
+        const auto kept = died(1, 1, 20, start + 100000, 0, 0, killer);
+        const bool takes = killer <= 1;
+        assert((kept.exp == start + 100000 - share) == takes && (kept.exp == start + 100000) == !takes);
+        assert((kept.exp_lost == share) == takes && (kept.exp_lost == 0) == !takes);
+    }
     std::printf("OK: a death takes the purse's toll and the experience share\n");
     return 0;
 } catch (const std::exception& e) {
