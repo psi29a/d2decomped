@@ -19,6 +19,7 @@
 #include <cues.hpp>
 #include <d2s_items.hpp>
 #include <hover_box.hpp>
+#include <language.hpp>
 #include <level_ids.hpp>
 #include <light.hpp>
 #include <log.hpp>
@@ -103,16 +104,24 @@ void draw_monster_bar(std::vector<std::uint8_t>& framebuffer, const Scene& scene
             label = next;
         }
     else label.clear();
-    // The label and the immunities are in Font6 (font_tiny), centred: FUN_00454a70 draws each
-    // (0x7a2d30, then 0x7a2a78) with FUN_004549f0, whose first argument (6, 0x454a91 / 0x454ac0)
-    // goes to SetFont (0x454a1e). The 480 px cut above is FUN_004adea0's, in FUN_00454ad0's
-    // font 1 (0x454ae2).
+    // The label and the immunities are in Font6 (font_tiny): FUN_00454a70 draws each (0x7a2d30, then
+    // 0x7a2a78) with FUN_004549f0, whose first argument (6, 0x454a91 / 0x454ac0) goes to SetFont
+    // (0x454a1e). The 480 px cut above is FUN_004adea0's, in FUN_00454ad0's font 1 (0x454ae2).
+    // Where (FUN_00454a70): the label's baseline the frame's font's height (FUN_00501a40, .tbl byte 10)
+    // + 0x27, the immunities' one such height lower when there's a label (0x7a2d30 or 0x7a2f38 set),
+    // else on the label's. The frame's font there is taken as Font16, as the level buttons read it
+    // (char-panel.md), not traced past them. Each line centred on the span's middle, 4 px right
+    // (FUN_00502320's last argument 1: centred in its width + 8); a line break between immunities
+    // drops Font6's height x the language's pitch / 10 (FUN_00501a80, DAT_0072e000).
     const auto& lines_font = scene.font_tiny;
-    int line_top = top + height + 2;
+    const int frame_height = scene.font.tbl_height();
+    int baseline = frame_height + 0x27;
     if (!label.empty()) {
-        lines_font.draw(framebuffer, kScreenWidth, kScreenHeight, pal, middle - lines_font.measure(label) / 2, line_top, label);
-        line_top += lines_font.line_height();
+        const int label_x = middle - lines_font.measure(label) / 2 + 4;
+        lines_font.draw(framebuffer, kScreenWidth, kScreenHeight, pal, label_x, glyph_top(lines_font, baseline), label);
+        baseline += frame_height;
     }
+    const int line_drop = lines_font.tbl_height() * d2d::game::language_font_scales(scene.language).pitch / 10;
     // Then a line per immunity (FUN_004526c0, rules::immunity_lines), each in
     // its font colour: the resists with its states' stats (GetUnitStat), so a
     // curse or Conviction that breaks one drops its line (Monster::res_cut).
@@ -123,8 +132,8 @@ void draw_monster_bar(std::vector<std::uint8_t>& framebuffer, const Scene& scene
     for (const auto& immunity : d2d::rules::immunity_lines(type_info.id, resists)) {
         const auto text = string_id(scene, immunity.string);
         const auto& rgb = kFontRgb[std::size_t(immunity.colour)];
-        lines_font.draw_tinted(framebuffer, kScreenWidth, kScreenHeight, pal, middle - lines_font.measure(text) / 2, line_top, text, rgb[0], rgb[1], rgb[2]);
-        line_top += lines_font.line_height();
+        lines_font.draw_tinted(framebuffer, kScreenWidth, kScreenHeight, pal, middle - lines_font.measure(text) / 2 + 4, glyph_top(lines_font, baseline), text, rgb[0], rgb[1], rgb[2]);
+        baseline += line_drop;
     }
 }
 

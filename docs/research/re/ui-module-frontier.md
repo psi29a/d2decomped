@@ -47,6 +47,17 @@ at 0x454a1e), draws the line centred and puts the old font back. So both
 are in Font6, smaller than the name in the hover box (`FUN_00503000`, the
 current font). d2d: `draw_monster_bar` draws them in `scene.font_tiny`.
 
+Where: `FUN_00454a70` takes the label's baseline as the current font's
+height (`FUN_00501a40`, .tbl byte 10) + 0x27, and the immunities' one more
+such height lower when the label (or `0x7a2f38`) holds text, else the
+same. `FUN_004549f0` centres each on the text span's middle less half its
+width in Font6, and `FUN_00502320`'s last argument 1 centres it again in
+its width + 8, so 4 px right; `FUN_00501a80` draws each glyph by its
+bottom, and a line break (between two immunities) drops Font6's height x
+`DAT_0072e000` / 10. The current font there is the frame's, after
+`FUN_00503000` puts back the one it found; d2d takes it as Font16, as the
+level buttons read it (char-panel.md), not traced further.
+
 ## The UI start (`FUN_00456970`)
 
 The client's UI reset at a game's start (`FUN_00456970`; menu.md "The
