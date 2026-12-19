@@ -14,6 +14,7 @@ address	replacement	doc
 00406d30	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
 00407050	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
 004076b0	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
+00407960	d2d logs through d2d::log to its own d2d.log	log-manager.md "The log files"
 00407f80	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
 00407f90	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
 00407ff0	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
@@ -48,7 +49,30 @@ address	replacement	doc
 0040c520	d2d's crash reports are Sentry's (off unless turned on)	exceptions.md
 0040cc10	d2d's crash reports are Sentry's (off unless turned on)	exceptions.md
 0040d290	d2d's crash reports are Sentry's (off unless turned on)	exceptions.md
+0040e300	d2d logs through d2d::log to its own d2d.log	log-manager.md "The CPU lines"
+0040e850	d2d logs through d2d::log to its own d2d.log	log-manager.md "The CPU lines"
+0040e870	d2d logs through d2d::log to its own d2d.log	log-manager.md "The CPU lines"
+0040e960	d2d logs through d2d::log to its own d2d.log	log-manager.md "The CPU lines"
+0040e980	d2d logs through d2d::log to its own d2d.log	log-manager.md "The CPU lines"
+0040ea00	d2d logs through d2d::log to its own d2d.log	log-manager.md "The CPU lines"
+0040ebd0	d2d logs through d2d::log to its own d2d.log	log-manager.md "The log files"
+0040ecc0	d2d logs through d2d::log to its own d2d.log	log-manager.md "The log files"
+0040ed40	d2d logs through d2d::log to its own d2d.log	log-manager.md "The log files"
+0040ede0	d2d logs through d2d::log to its own d2d.log	log-manager.md "The log files"
+0040f070	d2d logs through d2d::log to its own d2d.log	log-manager.md "The log files"
+0040f350	d2d logs through d2d::log to its own d2d.log	log-manager.md "The log files"
+0040f3d0	d2d logs through d2d::log to its own d2d.log	log-manager.md "Old logs"
+0040f5a0	d2d logs through d2d::log to its own d2d.log	log-manager.md "The log files"
+0040f720	d2d logs through d2d::log to its own d2d.log	log-manager.md "The log files"
+0040f820	d2d logs through d2d::log to its own d2d.log	log-manager.md "The message list"
+0040f8a0	d2d logs through d2d::log to its own d2d.log	log-manager.md "Fog's log files (`Src/LogManager.cpp`) and the CPU lines"
 0040f960	d2d logs through `d2d::log`	unnamed-frontier.md `log_shutdown`
+0040f970	d2d logs through d2d::log to its own d2d.log	log-manager.md "Old logs"
+0040fbb0	d2d logs through d2d::log to its own d2d.log	log-manager.md "The message list"
+0040fd00	d2d logs through d2d::log to its own d2d.log	log-manager.md "The message list"
+0040fd90	d2d logs through d2d::log to its own d2d.log	log-manager.md "The message list"
+0040ff40	d2d logs through d2d::log to its own d2d.log	log-manager.md "The message list"
+0040ffd0	d2d logs through d2d::log to its own d2d.log	log-manager.md "The message list"
 00410610	d2d logs through `d2d::log`	unnamed-frontier.md `log_printf`
 00410660	d2d logs through `d2d::log`	unnamed-frontier.md `log_printf_to`
 00411210	d2d reads its clock through `std::chrono`	unnamed-frontier.md `timer_scale_init`
