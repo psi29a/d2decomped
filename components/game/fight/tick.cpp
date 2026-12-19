@@ -428,6 +428,7 @@ auto Fight::player_foe(std::uint32_t now_ms) -> Foe {
 
 auto Fight::merc_foe(std::uint32_t now_ms) -> Foe {
         if (now_ms >= actor->curses[1].until) actor->curses[1] = {};   // merc_fighter reads one still on
+        if (now_ms >= actor->merc_holy_freeze.until) actor->merc_holy_freeze = {};   // a boss's Holy Freeze too (event 12, FUN_00627460)
         std::erase_if(actor->merc_potion_states, [now_ms](const PotionState& state) { return now_ms >= state.until; });
         std::erase_if(actor->merc_self_states, [now_ms](const SelfState& state) { return now_ms >= state.until; });
         Foe foe{ actor->merc ? float(actor->merc->unit.x) : 0.f, actor->merc ? float(actor->merc->unit.y) : 0.f, actor->merc_st.level, actor->merc && actor->merc->mode != "DT",
@@ -571,6 +572,7 @@ auto Fight::world(bool in_moor, std::uint32_t now_ms, float elapsed, const Crowd
         // town, doesn't run there.
         const auto merc_states_end = [now_ms](Hero& hero) {
             if (now_ms >= hero.curses[1].until) hero.curses[1] = {};
+            if (now_ms >= hero.merc_holy_freeze.until) hero.merc_holy_freeze = {};
             std::erase_if(hero.merc_potion_states, [now_ms](const PotionState& state) { return now_ms >= state.until; });
             std::erase_if(hero.merc_self_states, [now_ms](const SelfState& state) { return now_ms >= state.until; });
         };
@@ -1577,6 +1579,7 @@ auto Fight::hurt_side(std::span<Foe> side, std::uint32_t now_ms) -> void {
 // resistances and defense from the frame's start, and again from the pulse
 // that puts a new one, so a pulse sees the lists put before it. A merc's and a pet's Conviction list is put the same
 // way (Hero::merc_conviction, Pet::conviction): the pulse walks every unit its aurafilter takes, whoever owns it.
+// A merc's Holy Freeze list too (Hero::merc_holy_freeze): its walk, attack and other modes' rates read it (merc.cpp).
 auto Fight::monster_auras(std::vector<Foe>& foes, std::uint32_t now_ms) -> void {
         for (auto& monster : monsters) monster.aura_dmg = monster.aura_th = monster.aura_rate = 0;
         // Each aura's reach (its aurarange in subtiles, FUN_0056b7e0), worked out once; <= 0 walks nothing.
@@ -1609,7 +1612,7 @@ auto Fight::monster_auras(std::vector<Foe>& foes, std::uint32_t now_ms) -> void 
             if (skill.srvdofunc == ServerDoFunction::kEnemyAura && !skill.auratarget.empty()) return &hero.conviction;
             return nullptr;
         };
-        // A merc foe's or a pet foe's Conviction list (Holy Freeze's slow isn't kept on them).
+        // A merc foe's or a pet foe's Conviction list.
         const auto ally_conviction = [&](const Foe& foe) -> Hero::BossAura* {
             if (!foe.pet) return nullptr;
             for (Hero* hero : heroes) {
@@ -1622,8 +1625,17 @@ auto Fight::monster_auras(std::vector<Foe>& foes, std::uint32_t now_ms) -> void 
             }
             return nullptr;
         };
+        // A merc foe's Holy Freeze list: FUN_005d07c0 passes a monster unit whose MonStats coldeffect is below 0
+        // (0x5d0811..0x5d081d; the hireling rows' is -50). A pet's isn't kept.
+        const auto merc_holy_freeze = [&](const Foe& foe) -> Hero::BossAura* {
+            if (!foe.hireling) return nullptr;
+            for (Hero* hero : heroes)
+                if (foe.id == -3 - 2 * hero->id) return hero->merc && chill_pct(*game_data, *hero->merc) < 0 ? &hero->merc_holy_freeze : nullptr;
+            return nullptr;
+        };
         const auto foe_list = [&](std::size_t foe_at, const d2d::rules::Skill& skill) -> Hero::BossAura* {
             if (Hero* hero = hero_at(foes[foe_at])) return list_of(*hero, skill);
+            if (skill.srvdofunc == ServerDoFunction::kHolyFreeze) return merc_holy_freeze(foes[foe_at]);
             return skill.srvdofunc == ServerDoFunction::kEnemyAura && !skill.auratarget.empty() ? ally_conviction(foes[foe_at]) : nullptr;
         };
         // A unit holds one stat list per aura state (FUN_005cedc0 -> FUN_0056e970): a higher level replaces it, an equal

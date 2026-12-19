@@ -130,6 +130,7 @@ struct Fight {
         BossAura boss_aura;
         BossAura conviction;               // a boss's Conviction list on the player (state conviction), put the same way: its foe's cuts
         BossAura merc_conviction;          // the same on its merc
+        BossAura merc_holy_freeze;         // a boss's Holy Freeze list on its merc (state holywindcold), put the same way
         // The player's one-shot overlays: its casts' and a monster's skill's
         // (Cry Help's srvoverlay, FUN_00621e40); the merc's and pets' are
         // their Monster::one_shots.
@@ -935,8 +936,11 @@ struct Fight {
     enum class Hands { both, one, none };
     [[nodiscard]] MercGear worn_gear(const std::vector<d2d::d2s::Item>& items, int unit_level, Hands hands = Hands::both, const d2d::d2s::Item* swinging = nullptr) const;
     [[nodiscard]] MercGear merc_gear() const { return merc_gear(*actor); }
-    // The merc's curse's, potions' and friendly auras' stats into `sum`.
+    // The merc's curse's, potions', friendly auras' and a boss's Holy Freeze list's stats into `sum`.
     void merc_state_stats(d2d::rules::StatSum& sum) const;
+    // A boss's Holy Freeze list on the merc (Hero::merc_holy_freeze, dropped at its end by merc_foe and the frame's
+    // state ends): its stats as FUN_005cedc0 sets them (rules::aura_list, floored at its MonStats coldeffect).
+    [[nodiscard]] std::vector<std::pair<int, int>> merc_holy_freeze_stats() const;
     // Its maximum life with its gear.
     [[nodiscard]] int merc_max_life() const;
     // Its maximum mana with its gear (256ths), and its mana leech's points onto its mana, up to that.

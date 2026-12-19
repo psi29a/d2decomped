@@ -24,6 +24,8 @@
 
 #include <algorithm>
 #include <cassert>
+#include <cmath>
+#include <cstddef>
 #include <cstdio>
 #include <exception>
 #include <initializer_list>
@@ -184,6 +186,36 @@ int main() try {
     assert(walked(0) < bare);
     actor.curses[1].until = 500;                              // spent, not yet dropped
     assert(walked(0) == bare);
+    // A boss's Holy Freeze list on it (Hero::merc_holy_freeze): its walk % takes the list's velocitypercent,
+    // floored at its coldeffect, and is 25 at least (FUN_00623f50 0x624140). Made up: -37 - lvl, coldeffect -50.
+    auto& freeze = test.data.skills.rows[std::size_t(kHolyFreeze)];
+    for (std::size_t k = 0; k < 3; ++k) {
+        freeze.aurastat[k] = d2d::d2s::kVelocityPercent + int(k);   // 67, 68, 69
+        freeze.aura_calc[k].code = { { d2d::rules::Calc::Const, -37 }, { d2d::rules::Calc::Operand, 16 }, { d2d::rules::Calc::Sub } };
+    }
+    test.data.monsters.types[1].diff[0].cold_effect = -50;
+    const auto walk_step = [&](int list_level) {
+        actor.merc_holy_freeze = list_level ? Fight::Hero::BossAura{ kHolyFreeze, list_level, 1, 2000 } : Fight::Hero::BossAura{};
+        return std::lround(double(walked(0)) * 5 * 4096);
+    };
+    assert(walk_step(0) == path_velocity(6, 75));
+    assert(walk_step(5) == path_velocity(6, 33));             // 75 - 42
+    assert(walk_step(20) == path_velocity(6, 25));            // -57 floored at -50
+    // Its stand (NU) after a get-hit plays at other_animrate, as game.exe sets a monster's NU rate
+    // (FUN_00624390 -> FUN_00623f50 0x624336: stat 69, 15..175; tools/emu/mode_rates.py on the hireling rows).
+    const auto stand_rate = [&](int list_level) {
+        actor.merc_holy_freeze = list_level ? Fight::Hero::BossAura{ kHolyFreeze, list_level, 1, 2000 } : Fight::Hero::BossAura{};
+        auto& stander = *actor.merc;
+        stander.mode = "GH"; stander.mode_until = 0; stander.unit.walking = false; stander.unit.path.clear();
+        actor.merc_chase = false; actor.merc_target = -1;
+        fight.merc_turn(1000, 0.04f, Crowd{}, false);
+        assert(stander.mode == "NU");
+        return stander.unit.rate_pct;
+    };
+    assert(stand_rate(0) == 0);
+    assert(stand_rate(5) == -42);
+    assert(stand_rate(20) == -57);                            // other_animrate's own value: not floored (FUN_005cedc0)
+    actor.merc_holy_freeze = {};
     // In town a frame of the fight drops the spent curse, so the merc's stats (its sheet) lose it: here
     // its attack rating, which the live curse took 100 off.
     slow.aurastat[1] = d2d::d2s::kToHit;
@@ -205,7 +237,7 @@ int main() try {
     assert(partner.curses[1].skill < 0 && partner.merc_potion_states.size() == 1 && partner.merc_potion_states[0].state == "thawing");
     assert(partner.merc_self_states.size() == 1 && partner.merc_self_states[0].skill == 2);
     assert(actor.curses[1].skill == kSlowCurse);               // the acting player's merc's, still on
-    std::puts("OK: the merc shows its own aura and the player's Might; the player its own and the totem's target state; over the wire too; Vigor speeds its walk, a live curse slows it");
+    std::puts("OK: the merc shows its own aura and the player's Might; the player its own and the totem's target state; over the wire too; Vigor speeds its walk, a live curse and a boss's Holy Freeze list slow it, the list its stand too");
     return 0;
 } catch (const std::exception& error) {
     std::fprintf(stderr, "test_aura_states: %s\n", error.what());

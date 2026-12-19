@@ -87,14 +87,17 @@ int main() try {
             }
         return false;
     };
-    // Its shot (A1) at its own rate: the mode's end and the arrow's frame.
-    const auto shot = [&](int ias, int wanted_rate) {
+    // Its shot (A1) at its own rate: the mode's end and the arrow's frame. `list_level`: a boss's Holy Freeze
+    // list on it at that level (Hero::merc_holy_freeze), whose attackrate its stat 68 takes (FUN_00623f50 0x624202).
+    const int holy_freeze = data->skills.by_name.at("Holy Freeze");
+    const auto shot = [&](int ias, int wanted_rate, int list_level = 0) {
         actor.character.merc_items.clear();
         auto bow = worn("lbb", slots::kRightArm);                             // the long battle bow: speed 10
         if (ias) bow.props.push_back({ .stat = d2d::d2s::kFasterAttackRate, .value = ias });
         actor.character.merc_items.push_back(std::move(bow));
         const bool hired = hire("roguehire");
         assert(hired);
+        if (list_level) actor.merc_holy_freeze = { holy_freeze, list_level, 1, 0xffffff00u };
         auto& merc = *actor.merc;
         actor.player.x = merc.unit.x = merc.unit.y = 10.5f;
         actor.player.y = 9.5f;
@@ -117,7 +120,11 @@ int main() try {
     assert(fast < plain);
     const auto capped = shot(2000, 175);                                          // 113 effective: 175 at most
     assert(capped < fast);
-    std::puts("OK: a rogue's shot goes at 100 - its bow's speed + its effective IAS %, 175 at most");
+    // Holy Freeze at level 5 puts -42 on stats 67..69: the shot goes 100 - 10 - 42 = 48 % (rate_pct -52), and its
+    // other modes' rate (other_animrate, FUN_00623f50 0x624336) is -42.
+    const auto frozen = shot(0, 100 - wsm - 42, 5);
+    assert(frozen > plain && actor.merc->anim_pct == -42);
+    std::puts("OK: a rogue's shot goes at 100 - its bow's speed + its effective IAS %, 175 at most; a Holy Freeze list slows it");
 
     // A cast (SC) goes by faster cast rate alone: rules::monster_mode_rate's, a monster unit's.
     actor.character.merc_items.clear();

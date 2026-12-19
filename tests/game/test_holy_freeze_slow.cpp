@@ -11,18 +11,20 @@
 // player's armor and armor % (`... armor pct`): the foe's fire, lightning and
 // cold resist cut and its defense, `| f l c d f' l' c' d'`. `--merc-conviction` is the d2d side of
 // tools/emu/merc_conviction.py: Conviction on the player's merc (`... hire res`), its foe's fire, lightning and cold
-// resist cut, `| f l c f' l' c'`.
+// resist cut, `| f l c f' l' c'`. `--merc-holy-freeze` is the d2d side of tools/emu/merc_holy_freeze.py: Holy Freeze on
+// the player's merc (`... hire`), its velocitypercent, attackrate and other_animrate, `| v a o v' a' o'`.
 // Without arguments it runs made-up rows
 // (test_data.hpp): a pulse puts the list, a lower level is refused while it
 // lasts, it ends the frame after the next pulse, the -50 floor, Conviction's
 // defense cut joining the player's own armor %; with the game data, the frozen
-// Conviction cases and a new sequence's player holding no list, and the frozen merc Conviction cases.
+// Conviction cases and a new sequence's player holding no list, and the frozen merc Conviction and Holy Freeze cases.
 
 #include <ai.hpp>
 #include <ai/units.hpp>
 #include <case_input.hpp>
 #include <character.hpp>
 #include <character_store.hpp>
+#include <combat.hpp>
 #include <d2s_items.hpp>
 #include <ds1.hpp>
 #include <fight.hpp>
@@ -237,6 +239,77 @@ int merc_conviction_cases(const GameData& data, World& world, std::istream& inpu
     return 0;
 }
 
+
+// A new merc of hireling row `hire` (merc_holy_freeze.py's HIRES) beside the player for a sequence: no list held.
+void new_hf_merc(const GameData& data, World& world, int hire) {
+    static constexpr std::array<const char*, 5> kHires{ "roguehire", "act2hire", "act3hire", "act5hire1", "act5hire2" };
+    new_merc(world, 0);
+    world.actor->merc_holy_freeze = {};   // a new unit holds no list
+    world.actor->merc->type = int(data.monsters.by_id.at(kHires[std::size_t(hire)]));
+}
+
+// The bosses of a case with Holy Freeze on the merc (standing on it): the merc's velocitypercent, attackrate and
+// other_animrate (Fight::merc_state_stats) after Fight::monster_auras at the pulse's frame and the next.
+std::array<int, 6> merc_holy_freeze_case(const GameData& data, World& world, int frame, const std::array<int, 4>& levels, int bosses,
+                                         d2d::rules::Rng& make_rng) {
+    using namespace d2d::d2s;
+    auto& fight = world.fight;
+    auto& merc = *world.actor->merc;
+    const int holy_freeze = data.skills.by_name.at("Holy Freeze");
+    const auto zombie = int(data.monsters.by_id.at("zombie1"));
+    fight.monsters.clear();
+    for (int k = 0; k < bosses; ++k) {
+        auto& boss = fight.monsters.emplace_back(make_monster(data, zombie, merc.unit.x, merc.unit.y, make_rng, 0));
+        boss.hit_points = boss.stats.hit_points = 1000000;
+        boss.aura = holy_freeze;
+        boss.aura_lvl = levels[std::size_t(k)];
+        boss.aura_next = 0;
+    }
+    std::array<int, 6> got{};
+    for (std::size_t k = 0; k < 2; ++k) {
+        const auto now_ms = std::uint32_t(frame + int(k)) * 40;
+        std::vector<Foe> foes{ fight.player_foe(now_ms), fight.merc_foe(now_ms) };
+        fight.monster_auras(foes, now_ms);
+        d2d::rules::StatSum stats{};
+        fight.merc_state_stats(stats);
+        got[k * 3] = int(stats[kVelocityPercent]);
+        got[k * 3 + 1] = int(stats[kAttackRate]);
+        got[k * 3 + 2] = int(stats[kOtherAnimRate]);
+    }
+    return got;
+}
+
+// tools/emu/merc_holy_freeze.py's cases (`... hire`): a new merc each sequence. `rows`: what the cases gave, else printed.
+int merc_holy_freeze_cases(const GameData& data, World& world, std::istream& input, std::vector<std::array<int, 6>>* rows = nullptr) {
+    int seq = 0, frame = 0, bosses = 0, hire = 0, count = 0, last = 0, seq_now = 0, seq_hire = 0;
+    std::array<int, 4> levels{};
+    d2d::rules::Rng make_rng{ 3 };
+    while (d2d::test::read_case(input, seq, frame, bosses, levels[0], levels[1], levels[2], levels[3], hire)) {
+        const std::string line = std::to_string(seq) + ' ' + std::to_string(frame) + ' ' + std::to_string(bosses) + ' ' + std::to_string(levels[0]) + ' '
+                                 + std::to_string(levels[1]) + ' ' + std::to_string(levels[2]) + ' ' + std::to_string(levels[3]) + ' '
+                                 + std::to_string(hire);
+        if (bosses < 0 || bosses > 4 || frame <= last || (frame - 1) % 50 != 0 || (std::uint64_t(frame) + 51) * 40 >= (std::uint64_t{ 1 } << 32)   // the list's end too
+            || hire < 0 || hire > 4)   // the producer's bounds
+            throw std::invalid_argument("a case out of range: " + line);
+        for (int k = 0; k < 4; ++k)   // an unused slot 0, as the producer writes it
+            if (k < bosses ? levels[std::size_t(k)] < 1 || levels[std::size_t(k)] > 99 : levels[std::size_t(k)] != 0)
+                throw std::invalid_argument("a level out of range: " + line);
+        last = frame;
+        if (count == 0 || seq != seq_now) {
+            new_hf_merc(data, world, hire);
+            seq_hire = hire;
+        } else if (hire != seq_hire) {   // one merc a sequence, as the producer
+            throw std::invalid_argument("the merc changed within a sequence: " + line);
+        }
+        seq_now = seq;
+        const auto got = merc_holy_freeze_case(data, world, frame, levels, bosses, make_rng);
+        if (rows) rows->push_back(got);
+        else std::printf("%s | %d %d %d %d %d %d\n", line.c_str(), got[0], got[1], got[2], got[3], got[4], got[5]);
+        ++count;
+    }
+    if (count == 0) throw std::runtime_error("no case on stdin");
+    return 0;
+}
 
 // Made-up rows: a Holy Freeze (do 81) of velocitypercent, attackrate and other_animrate -5 x level, perdelay 50;
 // bosses two subtiles from the player on an open level out of town.
@@ -456,6 +529,43 @@ int frozen_merc_conviction(const GameData& data, World& world) {
     return 0;
 }
 
+#include "../merc_holy_freeze_cases.inc"
+
+// tests/merc_holy_freeze_cases.inc (game.exe's own code, tools/emu/merc_holy_freeze.py inc 2000 1) through
+// --merc-holy-freeze's d2d side.
+int frozen_merc_holy_freeze(const GameData& data, World& world) {
+    // Made-up rows the reader refuses, as merc_holy_freeze.py does: a frame before the last one's (in a new sequence
+    // too), an unused level slot not 0, the merc changing within a sequence, a list that ends past the 32-bit clock.
+    for (const char* text : { "1 101 0 0 0 0 0 0\n2 51 0 0 0 0 0 0\n", "1 101 1 1 42 0 0 0\n", "1 101 1 1 0 0 0 0\n1 151 1 1 0 0 0 1\n", "1 107374151 1 1 0 0 0 0\n" }) {
+        std::istringstream input(text);
+        std::vector<std::array<int, 6>> rows;
+        bool refused = false;
+        try { merc_holy_freeze_cases(data, world, input, &rows); } catch (const std::invalid_argument&) { refused = true; }
+        if (!refused) throw std::runtime_error(std::string("--merc-holy-freeze took a bad case: ") + text);
+    }
+    // Made-up rows: seq 2's merc is a new one, so seq 1's list (to frame 52) isn't on it at frame 51.
+    std::istringstream two_mercs("1 1 1 5 0 0 0 0\n2 51 0 0 0 0 0 0\n");
+    std::vector<std::array<int, 6>> fresh;
+    merc_holy_freeze_cases(data, world, two_mercs, &fresh);
+    if (fresh.size() != 2 || fresh[0][0] >= 0 || fresh[1] != std::array<int, 6>{})
+        throw std::runtime_error("a new sequence's merc took the last one's Holy Freeze list");
+    std::printf("OK: --merc-holy-freeze refuses bad cases; a new sequence's merc holds no list\n");
+    d2d::rules::Rng make_rng{ 3 };
+    int differ = 0, seq_now = 0;
+    for (const auto& row : kMercHolyFreezeCases) {
+        if (&row == std::begin(kMercHolyFreezeCases) || row.seq != seq_now) new_hf_merc(data, world, row.hire);
+        seq_now = row.seq;
+        const std::array<int, 4> levels{ row.levels[0], row.levels[1], row.levels[2], row.levels[3] };
+        const auto got = merc_holy_freeze_case(data, world, row.frame, levels, row.n, make_rng);
+        if (!std::equal(got.begin(), got.end(), std::begin(row.got))) {
+            if (++differ <= 5) std::fprintf(stderr, "differs: seq %d frame %d\n", row.seq, row.frame);
+        }
+    }
+    if (differ) throw std::runtime_error(std::to_string(differ) + " of the frozen merc Holy Freeze cases differ from game.exe");
+    std::printf("OK: %zu frozen merc Holy Freeze cases match game.exe\n", std::size(kMercHolyFreezeCases));
+    return 0;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) try {
@@ -471,8 +581,9 @@ int main(int argc, char** argv) try {
         }
     }
     const std::string_view mode = argc < 2 ? "--frozen" : argv[1];
-    if (mode != "--frozen" && mode != "--holy-freeze-slow" && mode != "--conviction-list" && mode != "--merc-conviction") {
-        std::fputs("usage: test_holy_freeze_slow [--frozen | --holy-freeze-slow < CASES | --conviction-list < CASES | --merc-conviction < CASES]\n",
+    if (mode != "--frozen" && mode != "--holy-freeze-slow" && mode != "--conviction-list" && mode != "--merc-conviction" && mode != "--merc-holy-freeze") {
+        std::fputs("usage: test_holy_freeze_slow [--frozen | --holy-freeze-slow < CASES | --conviction-list < CASES | --merc-conviction < CASES"
+                   " | --merc-holy-freeze < CASES]\n",
                    stderr);
         return 1;
     }
@@ -512,9 +623,11 @@ int main(int argc, char** argv) try {
     world.actor->player.x = world.actor->player.y = 10.5f;
     if (mode == "--frozen") {   // each throws on a difference
         frozen_conviction(*data, world);
-        return frozen_merc_conviction(*data, world);
+        frozen_merc_conviction(*data, world);
+        return frozen_merc_holy_freeze(*data, world);
     }
     if (mode == "--merc-conviction") return merc_conviction_cases(*data, world, std::cin);
+    if (mode == "--merc-holy-freeze") return merc_holy_freeze_cases(*data, world, std::cin);
     return mode == "--conviction-list" ? conviction_cases(*data, world, std::cin) : slow_cases(*data, world);
 } catch (const std::exception& error) {
     std::fprintf(stderr, "test_holy_freeze_slow: %s\n", error.what());
