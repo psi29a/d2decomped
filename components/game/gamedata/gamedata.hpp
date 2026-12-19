@@ -91,9 +91,10 @@ struct GameData {
     // An NPC's / monster's mode, a character's mode in its gear: read from
     // the COF alone (load.hpp), kept.
     mutable std::map<std::string, AnimTiming> npc_timings;
-    mutable std::map<std::array<std::uint8_t, 18>, AnimTiming> composite_timings;
+    mutable std::map<std::array<std::uint8_t, 19>, AnimTiming> composite_timings;
     const AnimTiming& npc_timing(const Npc& npc, std::string_view mode) const;
-    const AnimTiming& composite_timing(int d2s_class, int mode, const std::array<std::uint8_t, 32>& gfx) const;   // tints ignored
+    // tints ignored; `weapon_class` the unit's (rules::unit_weapon_class), empty for the look bytes'
+    const AnimTiming& composite_timing(int d2s_class, int mode, const std::array<std::uint8_t, 32>& gfx, std::string_view weapon_class = {}) const;
     // data\global\animdata.d2 by COF name: the game's rate source (COFs of
     // walk/run modes store 0), frames per direction and the event frame.
     struct AnimInfo { std::uint32_t speed = 0, frames = 0; int action = -1; };

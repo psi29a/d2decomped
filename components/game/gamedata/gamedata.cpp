@@ -155,9 +155,9 @@ CofAnim open_cof(const d2d::mpq::Stack& mpqs, const std::string& path) {
 // A player class's mode: COF <CC><mode><wclass>, the weapon class from the
 // hand/shield bytes (compcode::weapon_class), hth when that one's missing.
 CofAnim player_cof(const d2d::mpq::Stack& mpqs, const std::vector<d2d::compcode::Entry>& comp, int cls, int mode,
-                   const std::array<std::uint8_t, 32>& gfx) {
+                   const std::array<std::uint8_t, 32>& gfx, std::string_view unit_class) {
     const char* class_code = kCharCode[cls];
-    const std::string weapon_class(comp.empty() ? std::string_view{} : d2d::compcode::weapon_class(cls, comp, gfx[5], gfx[6], gfx[7]));
+    const std::string weapon_class(!unit_class.empty() ? unit_class : comp.empty() ? std::string_view{} : d2d::compcode::weapon_class(cls, comp, gfx[5], gfx[6], gfx[7]));
     auto path = [&](std::string_view weapon) { return std::format(R"(data\global\CHARS\{}\COF\{}{}{}.cof)", class_code, class_code, kModeCode[mode], weapon); };
     if (auto cof = open_cof(mpqs, path(weapon_class.empty() ? "hth" : weapon_class)); cof.ok) return cof;
     return open_cof(mpqs, path("hth"));
@@ -200,10 +200,15 @@ const GameData::AnimTiming& GameData::npc_timing(const Npc& npc, std::string_vie
     for (const auto& component : npc.comp) key += "/" + component;
     return timing_of(*this, npc_timings, key, [&] { return npc_cof(mpqs, npc, mode).timing; });
 }
-const GameData::AnimTiming& GameData::composite_timing(int d2s_class, int mode, const std::array<std::uint8_t, 32>& gfx) const {
-    std::array<std::uint8_t, 18> key{ std::uint8_t(d2s_class), std::uint8_t(mode) };
+const GameData::AnimTiming& GameData::composite_timing(int d2s_class, int mode, const std::array<std::uint8_t, 32>& gfx,
+                                                       std::string_view weapon_class) const {
+    std::array<std::uint8_t, 19> key{ std::uint8_t(d2s_class), std::uint8_t(mode) };
     std::copy(gfx.begin(), gfx.begin() + 16, key.begin() + 2);
-    return timing_of(*this, composite_timings, key, [&] { return player_cof(mpqs, comp, d2s_class, mode, gfx).timing; });
+    // The token as its id names it (an unknown one hth, as the token map at 0x72ef30 has it), so the key and the COF agree.
+    const int class_id = weapon_class.empty() ? -1 : d2d::compcode::wclass_id(weapon_class);
+    const std::string_view canonical = class_id < 0 ? std::string_view{} : d2d::compcode::kWClass[std::size_t(class_id)];
+    key[18] = class_id < 0 ? std::uint8_t(0xff) : std::uint8_t(class_id);
+    return timing_of(*this, composite_timings, key, [&] { return player_cof(mpqs, comp, d2s_class, mode, gfx, canonical).timing; });
 }
 
 // FUN_00657010 (MonStats2 HDv..S8v): one leading '"' is skipped and any later

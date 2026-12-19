@@ -1236,6 +1236,7 @@ void load_tables(GameData& game_data, const d2d::mpq::Stack& mpqs) {
                 // Items +0x13c (FUN_0062a180, a hitclass.txt row); armor.txt and misc.txt have no such column: 0.
                 base.hit_class = table == &weapons ? d2d::rules::sound_ids::hit_class(table->get(row, "hit class")) : 0;
                 if (table == &weapons) base.wclass = std::string(table->get(row, "wclass"));
+                if (table == &weapons) base.wclass2 = std::string(table->get(row, "2handedwclass"));
                 base.component = number("component");
                 base.auto_prefix = table == &misc ? 0 : number("auto prefix");
                 base.nightmare_upgrade = std::string(table->get(row, "NightmareUpgrade"));

@@ -92,4 +92,58 @@ const WornItem* weapsel2_pick(std::span<const WornItem> worn, bool two_handed_cl
     return pick && pick->weapon && pick->usable ? pick : fallback;
 }
 
+// FUN_0064f060 for a player (type 0; compcode.md "The COF name"), as FUN_0064f380 asks it for the unit's
+// composite. The hand it reads is slot 4's item when usable (FUN_0062a4e0) and component 5 or 6, else slot 5's
+// when usable; with none, or in mode 0 (DT) or 0x11 (DD), CharStats baseWClass (row +0x4c), "hth" for every
+// 1.14d class. Two weapons (ItemTypes 0x2d, both usable): a Barbarian's by the wielded one's class key
+// (FUN_0063bef0, else slot 4's) and the other's, 1js / 1jt / 1st / 1ss; an Assassin's ht2. Else the hand's
+// 2handedwclass when FUN_0063d340 answers 2, its wclass otherwise (FUN_00628530 / FUN_00628500).
+// The appearance composite (compcode::weapon_class, FUN_00504af0) differs: it reads the look bytes, broken
+// and flagged items included, and gives two claws ht1.
+std::string_view unit_weapon_class(const Tables& tables, const std::vector<d2d::d2s::Item>& items, int player_class, int mode) {
+    constexpr std::string_view kBaseClass = "hth";
+    constexpr int kModeDeath = 0, kModeDead = 0x11;
+    constexpr int kBarbarian = 4, kAssassin = 6;
+    const auto in_hand = [&](int slot) -> const d2d::d2s::Item* {
+        const auto found = std::ranges::find_if(items, [&](const d2d::d2s::Item& item) { return item.location == d2d::d2s::item_location::kEquipped && item.slot == slot; });
+        return found == items.end() ? nullptr : &*found;
+    };
+    const auto usable = [](const d2d::d2s::Item* item) { return item && item_usable(*item) ? item : nullptr; };
+    const auto base_of = [&](const d2d::d2s::Item* item) -> const ItemBase* {
+        const auto found = item ? tables.item_base.find(item->code) : tables.item_base.end();
+        return found == tables.item_base.end() ? nullptr : &found->second;
+    };
+    const auto component = [&](const d2d::d2s::Item* item) { const auto* base = base_of(item); return base ? base->component : 16; };
+    const auto weapon = [&](const d2d::d2s::Item* item) {
+        const auto* info = item ? info_of(tables, *item) : nullptr;
+        const auto* base = base_of(item);
+        return (info && type_is(tables, info->type, "weap")) || (base && type_is(tables, base->type2, "weap"));
+    };
+    const auto key_of = [&](const d2d::d2s::Item* item) {
+        const auto* base = base_of(item);
+        return base ? wclass_key(base->wclass) : 0;
+    };
+    const auto* right_held = in_hand(d2d::d2s::body_location::kRightArm);
+    const auto* left_held = in_hand(d2d::d2s::body_location::kLeftArm);
+    const auto* right = usable(right_held);
+    const auto* left = usable(left_held);
+    const auto* hand = right && (component(right) == 5 || component(right) == 6) ? right : left;
+    if (mode == kModeDeath || mode == kModeDead || !hand || (component(hand) != 5 && component(hand) != 6)) return kBaseClass;
+    if (player_class == kBarbarian && weapon(right) && weapon(left)) {
+        const auto* wielded = wielded_weapon(tables, items);
+        const auto* first = wielded ? wielded : right;
+        const auto* second = first == right ? left : right;
+        constexpr int kSwing = 2, kThrust = 3;
+        const int first_key = key_of(first), second_key = key_of(second);
+        if (first_key == kSwing && second_key == kThrust) return "1js";
+        if (first_key == kThrust && second_key == kThrust) return "1jt";
+        if (first_key == kThrust && second_key == kSwing) return "1st";
+        return "1ss";
+    }
+    if (player_class == kAssassin && weapon(right) && weapon(left)) return "ht2";
+    const auto* base = base_of(hand);
+    if (!base) return kBaseClass;
+    return hands_wield(tables, right_held, left_held, player_class == kBarbarian) == 2 ? std::string_view(base->wclass2) : std::string_view(base->wclass);
+}
+
 }  // namespace d2d::rules

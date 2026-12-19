@@ -189,10 +189,11 @@ int main(int argc, char** argv) try {
         ++checked;
     }
     // A broken weapon (item flag 0x100) or one short of its requirements (flag 0x4000, set by settle_requirements) is not the weapon in hand
-    // (FUN_0063c9b0 -> FUN_0062a4e0): the swing starts as with nothing in hand (row 0: frame 1), on the record the worn weapon picks.
-    // game.exe's answers with the class key forced to none (swing_start.py, SOA11HS and SOA12HS, rate 256).
+    // (FUN_0063c9b0 -> FUN_0062a4e0): the swing starts as with nothing in hand (row 0: frame 1), and its record is the hand-to-hand one
+    // (FUN_0064f060 skips an unusable item too: rules::unit_weapon_class). game.exe's answers with the class key none on SOA1HTH,
+    // rate 256 (swing_start.py's Game().one).
     struct Unusable { int cls; const char* weapon; bool strong; int ticks, strike; };
-    for (const Unusable& unusable : { Unusable{ d2d::d2s::kSorceress, "ssd", true, 19, 11 }, Unusable{ d2d::d2s::kSorceress, "gsd", false, 23, 13 } }) {
+    for (const Unusable& unusable : { Unusable{ d2d::d2s::kSorceress, "ssd", true, 15, 8 }, Unusable{ d2d::d2s::kSorceress, "gsd", false, 15, 8 } }) {
         Hero hero(*data, unusable.cls, unusable.weapon, unusable.strong);
         for (auto& item : hero.character.items)
             if (unusable.strong && item.location == d2d::d2s::item_location::kEquipped && item.slot == d2d::d2s::body_location::kRightArm) item.flags |= 0x100;   // broken
