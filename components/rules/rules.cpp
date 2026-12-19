@@ -218,6 +218,7 @@ int staff_mod_costs(const Tables& tables, const d2d::d2s::Item& item, int buy, i
     return total;
 }
 
+// Items maxstack (+0xe8, FUN_00629570) plus stat 0xfe, as FUN_006295b0.
 int stack_most(const Tables& tables, const d2d::d2s::Item& item) {
     const auto found = tables.item_base.find(item.code);
     int most = found != tables.item_base.end() ? found->second.max_stack : 0;
@@ -1731,7 +1732,7 @@ void apply_mod(const Tables& tables, const Mod& mod, std::vector<d2d::d2s::ItemP
     }
 }
 
-// Affix level for an item of level ilvl with base qlvl (FUN_005c1560; ilvl
+// Affix level for an item of level ilvl with base qlvl (FUN_005c1560, qlvl Items +0xfd through FUN_00628740; ilvl
 // read through FUN_006281e0, at least 1 as FUN_00628220 stored it):
 // max(ilvl, qlvl) plus the base's "magic lvl" (wands, staves, circlets),
 // or without one less qlvl/2 below 99 - qlvl/2, else 2*level - 99; 1..99.
@@ -2158,7 +2159,7 @@ d2d::d2s::Item roll_item(const Tables& tables, const std::string& code, int ilvl
         // Remade (FUN_005573f0 rare after a unique, FUN_00557380 magic after
         // a set or a rare that won't take): the affixes cleared, the own seed
         // back to {start, 666} (FUN_00627e20, FUN_00650e40). FUN_005c21a0
-        // refuses a type that can't be rare (a charm), so that one goes magic.
+        // refuses a type that can't be rare (a charm; ItemTypes Rare, +0x15, FUN_0062e990), so that one goes magic.
         rng = Rng(start);
         item.qsub = -1;                                    // FUN_00557250: +0x28 to -1
         quality = quality == 7 && item_type && item_type->can_rare ? 6 : 4;
@@ -2571,7 +2572,7 @@ d2d::d2s::Item socket_item(const Tables& tables, const d2d::d2s::Item& item) {
 
 // Whether Anya's personalizing takes `item` (FUN_0062c6a0): not gold, a
 // quiver or an ear (types 5..7), not broken or personalized already, not a
-// compact-save item (Items +0x143) and nameable (+0x145); no flag 0x1000,
+// compact-save item (Items +0x143, FUN_0062a2b0; d2d asks the save's simple flag, which it sets) and nameable (+0x145); no flag 0x1000,
 // not broken (0x100).
 bool nameable(const Tables& tables, const d2d::d2s::Item& item) {
     const auto found = tables.item_base.find(item.code);

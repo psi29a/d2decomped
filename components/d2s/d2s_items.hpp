@@ -391,7 +391,7 @@ inline Item item(Bits& bits, const ItemTables& item_tables, NetPlace* net = null
     const bool ear  = flags >> 16 & 1; parsed.simple   = flags >> 21 & 1;
     parsed.ethereal     = flags >> 22 & 1; parsed.personalized = flags >> 24 & 1;
     parsed.runeword     = flags >> 26 & 1;
-    parsed.version = int(bits.read(10));
+    parsed.version = int(bits.read(10));          // item data +0x30 (FUN_0062a970 -> FUN_0062a6c0)
     parsed.location = int(bits.read(3));
     // FUN_0062cbe0 puts either pair on the item's static path: FUN_00620470 x, FUN_006204c0 y
     // (0x62cc7b / 0x62cc8a for the 16-bit pair, 0x62cc3e / 0x62cc4d for column and row).

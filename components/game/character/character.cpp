@@ -57,7 +57,7 @@ std::vector<d2d::d2s::ItemProp> socket_props(const GameData& game_data, const d2
 // shows Item::set_on.
 int set_lists_worn(const GameData& game_data, const std::vector<d2d::d2s::Item>& items, const d2d::d2s::Item& item) {
     const auto& sets = game_data.rules.sets;
-    auto set_of = [&](const d2d::d2s::Item& piece) {
+    auto set_of = [&](const d2d::d2s::Item& piece) {   // its SetItems row: FUN_0062a490 (quality 5, the id in range)
         return piece.quality == 5 && piece.set_id >= 0 && std::size_t(piece.set_id) < sets.size() ? sets[std::size_t(piece.set_id)].set : -1;
     };
     const auto body = [](const d2d::d2s::Item& piece) {   // in a body grid (FUN_0063e020 3)
