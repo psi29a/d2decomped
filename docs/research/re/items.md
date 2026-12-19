@@ -34,8 +34,8 @@ calls return zero.
 | `FUN_00628320` | Write the low byte of a value at item data `+0x47`; do nothing for a rejected call. `FUN_006282f0` is the corresponding getter. |
 | `FUN_00628340` | Return `item_data + 0x4a`, the ear-name string pointer; return 0 for a rejected call. |
 | `FUN_00628370` | Copy a NUL-terminated source string to item data `+0x4a`, including the terminator; do nothing for a rejected call. `FUN_00567070` copies ear names through this setter. |
-| `FUN_006283a0` | Read the ear-class byte at item data `+0x48`, writing only `AL`; rejected calls set `AL=1`. Successful calls retain the item-data pointer's upper 24 bits, wrong-type calls retain the unit pointer's upper 24 bits, and null-unit or null-data calls return 1. |
-| `FUN_006283d0` | Write the low byte of a value to the ear-class byte at item data `+0x48`; do nothing for a rejected call. `FUN_00567070` sets the ear class through this function. |
+| `FUN_006283a0` | Read the ear's level byte at item data `+0x48` (the class is at `+0x28`), writing only `AL`; rejected calls set `AL=1`. Successful calls retain the item-data pointer's upper 24 bits, wrong-type calls retain the unit pointer's upper 24 bits, and null-unit or null-data calls return 1. |
+| `FUN_006283d0` | Write the low byte of a value to the ear's level byte at item data `+0x48`; do nothing for a rejected call. The maker `FUN_00558d90` stores the victim's stat 0xc (level) through it (call at `0x5590b7`); `FUN_00567070` copies one ear's to another. `FUN_0062efb0` prices an ear by it (call at `0x62f0dd`): the byte times the item record's `+0xe0`. |
 | `FUN_00628420` | Write the low byte of a value to the picture ID at item data `+0x49`; do nothing for a rejected call. `FUN_00557a70` sets it from the item graphics code. |
 
 ## Item-record accessors and helpers

@@ -143,18 +143,18 @@ def main():
                 raise AssertionError("ear name rejected write changed item data")
         machine.call(0x628370, 0, source)
 
-    def ear_class_get():
+    def ear_level_get():
         select()
         for value in (0, 1, 0x7F, 0x80, 0xFF):
             machine.mu.mem_write(data + 0x48, bytes([value]))
             actual = machine.call(0x6283A0, unit, regs={"eax": HIGH})
-            expect(actual, (data & 0xFFFFFF00) | value, "ear class read")
+            expect(actual, (data & 0xFFFFFF00) | value, "ear level read")
         for kind, with_data in ((3, True), (4, False)):
             select(kind, with_data)
             actual = machine.call(0x6283A0, unit, regs={"eax": HIGH})
             expected = (unit & 0xFFFFFF00) | 1 if kind != 4 else 1
-            expect(actual, expected, "ear class rejected read")
-        expect(machine.call(0x6283A0, 0, regs={"eax": HIGH}), 1, "ear class null read")
+            expect(actual, expected, "ear level rejected read")
+        expect(machine.call(0x6283A0, 0, regs={"eax": HIGH}), 1, "ear level null read")
 
     def record_c0_get():
         for value in (0, 1, 0x7FFFFFFF, 0x80000000, 0xFFFFFFFF, 0x89ABCDEF):
@@ -311,7 +311,7 @@ def main():
     ear_name_get()
     ear_name_set()
     write8(0x6283D0, 0x48)
-    ear_class_get()
+    ear_level_get()
     write8(0x628420, 0x49)
     record_c0_get()
     item_code_get()
