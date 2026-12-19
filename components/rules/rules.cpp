@@ -1318,6 +1318,7 @@ bool equip(const Tables& tables, std::vector<d2d::d2s::Item>& items, std::option
     auto put = std::move(*held);
     held.reset();
     if (off >= 0) { held = std::move(items[std::size_t(off)]); items.erase(items.begin() + off); }
+    // FUN_005606b0 stores the slot as its body location (FUN_00627d70) and page 0xff, none (FUN_00628280; d2d's panel 0).
     put.location = d2d::d2s::item_location::kEquipped; put.slot = slot; put.panel = 0; put.column = 0; put.row = 0;
     items.push_back(std::move(put));
     wield_enters(tables, items, items.back());         // FUN_0063d1d0, once it's in
