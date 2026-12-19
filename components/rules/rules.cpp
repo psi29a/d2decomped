@@ -790,6 +790,8 @@ std::int64_t store_sell(const Tables& tables, Store& store, std::size_t index, s
     return over;
 }
 
+// The Equiv1/Equiv2 walk (FUN_00504a20); FUN_00629b50 answers the same from a matrix built
+// at load (items.md "Is-a between two ItemTypes indices").
 bool type_is(const Tables& tables, const std::string& type, std::string_view want, int depth) {
     if (type.empty() || depth > 8) return false;
     if (type == want) return true;
