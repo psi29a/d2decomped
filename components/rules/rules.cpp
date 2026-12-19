@@ -268,6 +268,10 @@ int item_price(const Tables& tables, const d2d::d2s::Item& item, const std::stri
                const d2d::d2s::Header& header, int reduced) {
     const auto found = tables.item_base.find(item.code);
     int base = found != tables.item_base.end() ? found->second.cost : 0;
+    // An ear (flag 0x10000, FUN_0062efb0's first test) is its cost times its
+    // level, the item data's +0x48 byte (FUN_006283a0, called at 0x62f0dd).
+    constexpr std::uint32_t kEarFlag = 0x10000;
+    if (item.flags & kEarFlag) base *= item.ear_level;
     // FUN_0062efb0 prices two kinds of item by their quantity (stat 70, at least
     // 1) before the NPC multipliers: a tome (ItemTypes book) is its cost plus
     // books.txt CostPerCharge per scroll inside; an arrow or bolt quiver

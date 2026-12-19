@@ -14,9 +14,9 @@ item_unit_type answers 0 when the record's word at +0 is not 4, and otherwise th
 ItemTypes index from item_class_type (FUN_00628700, hooked here: it reads the
 loaded Items table and asserts id 0x68d for an unknown class) applied to [ESI+4].
 
-When the index is 7 the source name and class are copied to the destination and
+When the index is 7 the source name and level are copied to the destination and
 the 0x8000 flag goes on or off with the stack argument (FUN_00628340, FUN_00628370,
-FUN_006283a0, FUN_006283d0, FUN_006280d0; the name at item data +0x4a, the class
+FUN_006283a0, FUN_006283d0, FUN_006280d0; the name at item data +0x4a, the level
 byte at +0x48, the flags at +0x18). With any other index the name is copied only
 when the destination carries the ear flag 0x1000000 (FUN_006280a0). A destination
 whose +0x14 is 0 skips the writes; a null ESI would end the run in the assert id
