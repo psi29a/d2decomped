@@ -6,9 +6,12 @@
 
 #include "gamedata.hpp"
 
+#include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace d2d::game {
@@ -28,6 +31,24 @@ struct Cues {
     enum : std::uint8_t { kHush = 1, kClassLine = 2 };
     struct Cue { std::uint32_t when_ms = 0; int sound = 0; float x = 0, y = 0; int owner = 0; std::uint64_t unit = 0; std::uint8_t hush = 0; };
     std::vector<Cue> due;
+    // A unit letting go of its sounds of these groups (Sounds.txt group_base rows): a dying
+    // monster's own MonSounds rows (FUN_004cb2c0). Those still due on it drop now; play_cues
+    // releases the playing ones (rules::release_unit), stopping each no other unit holds.
+    struct Release { std::uint64_t unit = 0; std::vector<int> groups; };
+    std::vector<Release> releases;
+    void release_on(std::uint64_t unit, std::vector<int> groups) {
+        if (unit == 0 || groups.empty()) return;
+        std::erase_if(due, [&](const Cue& cue) {
+            return cue.unit == unit && cue.sound > 0 && std::size_t(cue.sound) < game_data->sounds.size()
+                && std::ranges::contains(groups, game_data->sounds[std::size_t(cue.sound)].group_base);
+        });
+        releases.push_back({ unit, std::move(groups) });
+    }
+    // The World's releases on the client's cues: what is still due here drops too.
+    void take_releases(Cues& from) {
+        for (auto& release : from.releases) release_on(release.unit, std::move(release.groups));
+        from.releases.clear();
+    }
     // The last class line played and when (FUN_004cb9c0: DAT_007c88c8, DAT_007c88c4 in client
     // frames, FUN_0044db00). A line the hush drops returns before it's kept (0x4cbc6d), so only
     // one that plays counts: true for kClassLine's same line under 75 frames on, else kept.

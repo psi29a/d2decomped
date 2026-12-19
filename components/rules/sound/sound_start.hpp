@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <optional>
 #include <span>
+#include <vector>
 
 #include <sound_mix.hpp>
 
@@ -51,6 +52,10 @@ struct SoundClash {
     bool stop_other = false;
 };
 SoundClash start_clash(std::span<const SoundInstance> playing, const SoundRule& rule, std::uint64_t unit, bool positioned);
+
+// `leaving` lets go of a playing sound it plays on (`unit`, then `merged`):
+// true when no unit holds it any more, so it stops (FUN_004ba790's flag 1).
+bool release_unit(std::uint64_t& unit, std::vector<std::uint64_t>& merged, std::uint64_t leaving);
 
 // The ducks, percent of a sound's volume, stepped once a tick.
 // Solo (DAT_00727568): 2 down to 70 while a Solo row plays and isn't fading

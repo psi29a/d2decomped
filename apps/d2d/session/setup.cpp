@@ -62,6 +62,7 @@ auto ClientSession::publish() -> void {
         auto out = world.view();
         world.act_as(world.lead());
         out.clock_ms = world_ms;
+        cues.take_releases(world.cues);                 // before the View's sounds join cues (a death cry after its release)
         out.sounds = std::move(world.cues.due);
         world.cues.due.clear();
         out.events = std::move(owner.events);

@@ -356,6 +356,19 @@ struct Audio {
             return state == AL_PLAYING || state == AL_PAUSED;
         });
     }
+    // `unit` lets go of its playing sounds of `groups` (Cues::Release, FUN_004ba790 flag 1): one
+    // no unit holds any more stops as FUN_004ba760 has it, fading out over its row's Fade Out
+    // (+0x40) when it has one, else at once.
+    void release(const GameData& game_data, std::uint64_t unit, std::span<const int> groups) {
+        for (auto& channel : sfx) {
+            if (!channel.src || !std::ranges::contains(groups, channel.group_base)) continue;
+            if (!d2d::rules::release_unit(channel.unit, channel.merged, unit)) continue;
+            const auto out = channel.sound > 0 && std::size_t(channel.sound) < game_data.sounds.size()
+                           ? std::uint64_t(game_data.sounds[std::size_t(channel.sound)].fade_out) * kTickMs : 0;
+            if (out > 0) fade(channel, 0.f, out);
+            else stop(channel);
+        }
+    }
     void started(Channel& channel, const GameData& game_data, int index, std::uint64_t unit) {
         channel.group_base = game_data.sounds[std::size_t(index)].group_base;
         channel.unit = unit;
@@ -835,6 +848,8 @@ struct Audio {
 // Plays the World's cues (cues.hpp) that are due, by their distance from
 // the listener (Audio::play_world).
 inline void play_cues(Cues& cues, Audio& audio, float listener_x, float listener_y, d2d::rules::Rng& rng, std::uint32_t now_ms) {
+    for (const auto& release : cues.releases) audio.release(*cues.game_data, release.unit, release.groups);
+    cues.releases.clear();
     std::erase_if(cues.due, [&](const Cues::Cue& cue) {
         if (now_ms < cue.when_ms) return false;
         if (cue.hush && audio.speaking(cue.unit)) return true;
