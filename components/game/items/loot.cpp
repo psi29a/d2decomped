@@ -168,6 +168,7 @@ auto Loot::take(std::size_t index, std::uint32_t now_ms) -> void {
         if (const auto& sharers = gold_sharers && ground_item.owner == 0 ? gold_sharers() : std::vector<Character*>{}; !sharers.empty()) {
             const std::int64_t share = pile / std::int64_t(sharers.size() + 1);
             for (Character* other : sharers) {
+                // FUN_00540650: what of the share fits under the purse's cap; the rest stays in the pile.
                 const auto given = std::min(share, room(*other));
                 other->stats.values[kGold] += given;
                 pile -= given;

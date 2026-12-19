@@ -16,8 +16,8 @@ unit_stat_value (FUN_00625480) — arguments asserted, layer 0 only — and
 compares both outputs against a masked Python model, including the wraps the
 32-bit compares admit (amount + gold above 2^32, or current gold already
 above the cap). `--mutation-check` plants defects in the model and requires
-each to be caught. Checked on game.exe only; not compared with d2d yet
-(party.md "Gold split").
+each to be caught. d2d's split is Loot::take's min(share, room) (party.md
+"FUN_00540650 — the capped split"); it agrees at or under the cap.
 """
 import argparse
 import hashlib
