@@ -37,6 +37,13 @@ recorded in `names.tsv`; `FUN_0041e360` carries the row `storm_quantize_forward_
 with its oracle and reading in storm-quantize-forward-1.md. The three further
 entries carry no row on main.
 
+| Address | Name | Reading | d2d |
+|---|---|---|---|
+| `FUN_0041e3c0` | `scomp_method_0x80` | The `{0x80, FUN_0041e3c0}` entry, read from the local Ghidra disassembly (0x41e3c0..0x41e3f7, 56 bytes) on 2026-12-19 and pinned by `tools/emu/scomp_method_0x80.py`: loads the size cell's address into EAX, keeps EDX as the size cell and ECX as the source pointer, calls `storm_bits_widths` (`FUN_0041da30`) with the a5 word in EDX, `&[EBP+0x10]` in ECX and that address in EAX, then calls `quantize_word_stream` with the slot's word, the staged capacity, the source pointer, the constant shift byte 0x2 and the size cell's word; `RET 0x10`, and the quantizer's return lands in the size cell. The sibling entry `FUN_0041e360` is the same shape with the shift byte 0x1 | no counterpart: d2d stores MPQ sectors with StormLib's own compressors |
+
+The oracle hooks both callees, so the five words the entry stages are observed
+rather than run, and `--mutation-check` plants one defect at a time in the model.
+
 ## Staging, and the zero work pointer
 
 Each entry stages a buffer before the call: the work buffer when the counter is
