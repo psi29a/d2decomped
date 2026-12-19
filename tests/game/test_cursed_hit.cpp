@@ -2,8 +2,10 @@
 // test-links: game
 // Whom a Cursed boss's hit hook (FUN_005a2530) curses. `--cursed-hit` is the
 // d2d side of tools/emu/cursed_hit.py: it reads its cases (`low high mlvl
-// radius struck target n (type x y alive) x n`, x and y in 16.16 subtiles,
-// the target the boss's Monster::chase) and prints
+// radius struck target n (kind owned x y alive) x n`, x and y in 16.16
+// subtiles, the target the boss's Monster::chase; kind 0 a player, 1 a pet,
+// 2 / 3 / 4 a monster of alignment 0 / 1 / 2, owned the boss's minion
+// (Monster::party_owner), 5 the boss itself) and prints
 // each with `| low lvl i j ..`: the boss's seed low after ai.cpp's
 // cursed_hit, the level of the Amplify Damage put (`-` none) and the foes it
 // was put on, ascending. Typed-in rows (test_data.hpp); no game data.
@@ -38,7 +40,10 @@ namespace {
 
 constexpr int kAmplify = 66;
 
-struct Unit { std::uint32_t x = 0, y = 0; bool alive = true; };   // 16.16 subtiles
+enum Kind : std::uint8_t { kPlayer, kPet, kKin, kNeutral, kConverted, kBoss };
+constexpr int kBossId = 0x100;
+
+struct Unit { int kind = kPlayer; bool owned = false; std::uint32_t x = 0, y = 0; bool alive = true; };   // 16.16 subtiles
 
 struct Result {
     std::uint32_t low = 0;
@@ -56,9 +61,22 @@ Result hit(d2d::rules::Rng seed, int mlvl, int radius, int struck, int target, c
     boss.mods = { d2d::rules::umod::curse };
     boss.stats.level = mlvl;
     boss.seed = seed;
+    boss.id = kBossId;
     std::vector<Foe> foes(units.size());
+    std::vector<Monster> others(units.size());                      // the monster foes' own
     for (std::size_t k = 0; k < units.size(); ++k) {
         foes[k].id = int(k) + 1;                                    // a unit id: the chase names its foe by it
+        if (units[k].kind == kPet) foes[k].pet = true;
+        if (units[k].kind >= kKin && units[k].kind <= kConverted) {
+            others[k].id = foes[k].id;
+            others[k].align = units[k].kind - kKin;
+            others[k].party_owner = units[k].owned ? kBossId : -1;
+            foes[k].monster = &others[k];
+        }
+        if (units[k].kind == kBoss) {
+            foes[k].id = kBossId;
+            foes[k].monster = &boss;
+        }
         Fine x, y;
         x.raw = units[k].x;
         y.raw = units[k].y;
@@ -81,25 +99,38 @@ Result hit(d2d::rules::Rng seed, int mlvl, int radius, int struck, int target, c
 int hit_cases() {
     std::string line;
     while (std::getline(std::cin, line)) {
-        if (line.empty()) continue;
+        if (line.find_first_not_of(" \t\r") == std::string::npos) continue;   // a blank line, as cursed_hit.py skips it
         std::istringstream fields(line);
         d2d::rules::Rng seed;
         int mlvl = 0, radius = 0, struck = 0, target = 0, count = 0;
         constexpr int kMaxUnits = 8;
-        constexpr std::uint32_t kLast = 500u * 65536 - 1;           // the test level's 500 subtiles, 16.16
-        const bool head = d2d::test::read_in(fields, seed.low, 0u, 0xFFFFFFFFu) && d2d::test::read_in(fields, seed.high, 0u, 0xFFFFFFFFu)
+        constexpr std::int64_t kLast = 500LL * 65536 - 1;           // the test level's 500 subtiles, 16.16
+        // An unsigned field read wide, so a minus sign or a value past 32 bits is refused, not wrapped.
+        const auto u32 = [&](std::uint32_t& value, std::int64_t high) {
+            std::int64_t wide = 0;
+            if (!d2d::test::read_in(fields, wide, std::int64_t{ 0 }, high)) return false;
+            value = std::uint32_t(wide);
+            return true;
+        };
+        const bool head = u32(seed.low, 0xFFFFFFFFLL) && u32(seed.high, 0xFFFFFFFFLL)
             && d2d::test::read_in(fields, mlvl, 0, 1000) && d2d::test::read_in(fields, radius, -1000, 1000)
             && d2d::test::read_in(fields, struck, 0, kMaxUnits - 1) && d2d::test::read_in(fields, target, 0, kMaxUnits - 1)
             && d2d::test::read_in(fields, count, 1, kMaxUnits) && struck < count && target < count;
         std::vector<Unit> units(head ? std::size_t(count) : 0);
         bool read = head;
-        for (auto& unit : units) {
-            int type = 0, alive = 0;
-            read = read && d2d::test::read_in(fields, type, 0, 1) && d2d::test::read_in(fields, unit.x, 0u, kLast)
-                && d2d::test::read_in(fields, unit.y, 0u, kLast) && d2d::test::read_in(fields, alive, 0, 1);
+        int bosses = 0;
+        for (std::size_t k = 0; k < units.size(); ++k) {
+            auto& unit = units[k];
+            int owned = 0, alive = 0;
+            read = read && d2d::test::read_in(fields, unit.kind, int(kPlayer), int(kBoss)) && d2d::test::read_in(fields, owned, 0, 1)
+                && u32(unit.x, kLast) && u32(unit.y, kLast) && d2d::test::read_in(fields, alive, 0, 1);
+            unit.owned = owned != 0;
             unit.alive = alive != 0;
+            // Only a monster of kind 2..4 has the boss for its owner; the boss is one at most, alive, neither struck nor the target.
+            read = read && (!unit.owned || (unit.kind >= kKin && unit.kind <= kConverted))
+                && (unit.kind != kBoss || (++bosses == 1 && unit.alive && int(k) != struck && int(k) != target));
         }
-        if (!read || !units[std::size_t(struck)].alive) {
+        if (!read || !(fields >> std::ws).eof() || !units[std::size_t(struck)].alive) {   // a field too many refused too
             std::fprintf(stderr, "malformed case: %s\n", line.c_str());
             return 1;
         }
@@ -113,10 +144,11 @@ int hit_cases() {
 
 // game.exe's answers (tools/emu/cursed_hit.py inc): the boss's seed and level, the radius, the unit struck, its target and the units, then
 // the seed's low after the hook, the level put (-1 none) and the units put on as a bit mask.
+struct Placed { std::uint32_t x, y; bool alive; };              // a player foe's
 struct FrozenCase {
     std::uint32_t low, high;
     int mlvl, radius, struck, target;
-    std::vector<Unit> units;
+    std::vector<Placed> units;
     std::uint32_t low_after;
     int level;
     unsigned cursed_mask;
@@ -128,7 +160,7 @@ const std::vector<FrozenCase> kFrozen = {
 
 // A unit at subtile `x`, `y` plus `fraction` 65536ths of one on each.
 Unit at(int x, int y, std::uint32_t fraction = 0, bool alive = true) {
-    return { (std::uint32_t(x) << 16) + fraction, (std::uint32_t(y) << 16) + fraction, alive };
+    return { kPlayer, false, (std::uint32_t(x) << 16) + fraction, (std::uint32_t(y) << 16) + fraction, alive };
 }
 
 // The fixed cases: radius 3 round the first unit, a seed whose draw curses (Rng(3): low & 3 is 1).
@@ -139,7 +171,7 @@ int checks() {
     assert((far_end == Indices{ 0, 1 }));                       // 3.99 x 0.99 off (4.1): whole 3 x 0, in
     const Indices diagonal = cursed({ at(200, 200), at(202, 202, 0xE000) });
     assert((diagonal == Indices{ 0, 1 }));                      // 2.9 x 2.9 (4.1 off): 4 + 4 <= 9, in
-    const Indices whole_out = cursed({ at(200, 200, 0xFFFF), { (203u << 16), (202u << 16) } });
+    const Indices whole_out = cursed({ at(200, 200, 0xFFFF), { kPlayer, false, (203u << 16), (202u << 16) } });
     assert((whole_out == Indices{ 0 }));                        // 2.0 x 1.0 off (2.24): 9 + 4 > 9, out
     const Indices past = cursed({ at(200, 200, 0xFFFF), at(204, 200) });
     assert((past == Indices{ 0 }));                             // whole 4 > 3: out, however near
@@ -155,7 +187,9 @@ int checks() {
         d2d::rules::Rng seed;
         seed.low = frozen.low;
         seed.high = frozen.high;
-        const auto result = hit(seed, frozen.mlvl, frozen.radius, frozen.struck, frozen.target, frozen.units);
+        std::vector<Unit> units;
+        for (const auto& placed : frozen.units) units.push_back({ kPlayer, false, placed.x, placed.y, placed.alive });
+        const auto result = hit(seed, frozen.mlvl, frozen.radius, frozen.struck, frozen.target, units);
         unsigned mask = 0;
         for (const int index : result.cursed) mask |= 1u << index;
         assert(result.low == frozen.low_after && result.level == frozen.level && mask == frozen.cursed_mask);   // game.exe's answer
