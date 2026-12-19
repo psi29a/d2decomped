@@ -51,6 +51,8 @@ long long price_reduced(long long price, int reduced) {
     return std::max<long long>(price - price * std::clamp(reduced, 0, 99) / 100, 1);
 }
 
+// Items.txt invwidth x invheight, the record's bytes +0x10f / +0x110 as the grid fit FUN_0063b850 reads
+// them (FUN_006286c0).
 std::pair<int, int> item_size(const Tables& tables, const std::string& code) {
     const auto info = tables.item_info.find(code);
     return info != tables.item_info.end() ? std::pair{ info->second.width, info->second.height } : std::pair{ 1, 1 };
