@@ -135,6 +135,18 @@ auto Fight::merc_state_stats(d2d::rules::StatSum& sum) const -> void {
                 for (const auto& [id, value] : entries) sum[std::size_t(id)] += value;
             }
         merc_aura_passives(*game_data, *actor, sum);
+        for (const auto& [id, value] : merc_holy_freeze_stats())
+            if (std::size_t(id) < sum.size()) sum[std::size_t(id)] += value;
+    }
+
+auto Fight::merc_holy_freeze_stats() const -> std::vector<std::pair<int, int>> {
+        const auto* skill = actor->merc ? game_data->skills.get(actor->merc_holy_freeze.skill) : nullptr;
+        if (!skill) return {};
+        const d2d::rules::CalcEnv env{ [](int) { return 0; }, [](int) { return 0; }, [](int) { return 0; }, actor->merc_holy_freeze.monster_level, nullptr };
+        std::array<int, 6> values{};
+        for (std::size_t i = 0; i < skill->aurastat.size() && i < values.size(); ++i)
+            values[i] = d2d::rules::eval_calc(game_data->skills, skill->aura_calc[i], env, skill->id, actor->merc_holy_freeze.level);
+        return d2d::rules::aura_list(skill->aurastat, values, chill_pct(*game_data, *actor->merc));   // FUN_0057af30: its coldeffect
     }
 
 auto Fight::merc_fighter() const -> d2d::rules::Fighter {
@@ -400,12 +412,19 @@ auto Fight::merc_turn(std::uint32_t now_ms, float /* elapsed: a turn is a frame 
         // 15..175, of a 100 base; SC stat 105, 175 at most) on its own stats. Its weapon's stat 68 is minus the weapon's speed (FUN_00557ab0
         // 0x557d58, tools/emu/item_speed.py). An SQ skill (Jab) attacks by its UseAttackRate, on game.exe's
         // default AnimData record (FUN_00620f00 for mode 14: speed 256; tools/emu/sq_record.py).
+        // other_animrate (stat 69, FUN_00623f50 0x624336): a boss's Holy Freeze list's. NU is such a mode too
+        // (its row at 0x6e8b90 / 0x6e8cd0 flags nothing), its rate set as the mode is (FUN_00624390 0x6244de).
+        const auto other_rated = [&] {
+            actor->merc->anim_pct = 0;
+            for (const auto& [id, value] : merc_holy_freeze_stats()) if (id == d2d::d2s::kOtherAnimRate) actor->merc->anim_pct += value;
+        };
         const auto rated = [&] {
             const auto fighter = merc_fighter();
             actor->merc->skill = actor->merc_skill;
             actor->merc->props.ias = fighter.ias;
             actor->merc->props.fcr = fighter.fcr;
             actor->merc->attack_pct = fighter.sias - fighter.wsm;
+            other_rated();
         };
         // FUN_005539b0 files the mode's end on the tick its last frame is past.
         const auto attack_length_ms = [&](std::string_view mode) {
@@ -418,7 +437,10 @@ auto Fight::merc_turn(std::uint32_t now_ms, float /* elapsed: a turn is a frame 
             actor->merc->mode = mode; unit.mode_ms = now_ms; unit.walking = mode == "WL" || mode == "RN";
             unit.rate_pct = 0;
             actor->merc->scheduled_action_ms.reset();
-            if (mode != "NU" && !unit.walking && mode != "GH") {
+            if (mode == "NU") {
+                other_rated();
+                unit.rate_pct = anim_rate_pct(*game_data, *actor->merc, mode);
+            } else if (!unit.walking && mode != "GH") {
                 rated();
                 unit.rate_pct = anim_rate_pct(*game_data, *actor->merc, mode);
                 actor->merc->scheduled_action_ms = now_ms + action_due_ms(*game_data, *actor->merc, mode);
@@ -531,8 +553,9 @@ auto Fight::merc_turn(std::uint32_t now_ms, float /* elapsed: a turn is a frame 
             // FUN_00574250 -> FUN_00573cb0's SetStat(0x43, 0x4b) at 0x573f16), + its think's pace, + its gear's
             // faster run/walk (stat 96, FUN_00621740's 150 v / (150 + v)), + the velocitypercent its states put on
             // stat 0x43: a friendly aura's it stands in (Vigor, do 65's aurastats through FUN_005cedc0) and a
-            // monster's curse on it (Decrepify), as on the player (update_fighters).
+            // monster's curse on it (Decrepify), as on the player (update_fighters), and a boss's Holy Freeze list on it.
             int states_pct = 0;
+            for (const auto& [id, value] : merc_holy_freeze_stats()) if (id == d2d::d2s::kVelocityPercent) states_pct += value;
             for (const auto& aura : friendly_auras(unit.x, unit.y))
                 for (std::size_t k = 0; k < aura.skill->aurastat.size(); ++k)
                     if (aura.skill->aurastat[k] == d2d::d2s::kVelocityPercent)
