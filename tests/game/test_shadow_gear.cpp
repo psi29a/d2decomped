@@ -6,12 +6,14 @@
 // (rules::shadow_gear_level), its rows from the skill level down. The
 // Warrior's claws (ces, btl: quality 4), and a "    " slot (torso, head) made
 // new from the code of the owner's item there, none where the owner wears
-// nothing. Its weapon's speed then rates its attacks (made_attack_rate), and
+// nothing. Its weapons' speeds then rate its attacks (made_attack_rate: slot
+// 4's, with slot 5's averaged in, rules::dual_wield_rate), and
 // its blow is its own unit's (FUN_0057b7d0, Fight::shadow_gear_fighter): the
 // right hand's claw with the other's list off (FUN_00623c80), not its owner's.
 #include <ai/units.hpp>
 #include <character.hpp>
 #include <character_store.hpp>
+#include <combat.hpp>
 #include <d2s.hpp>
 #include <d2s_items.hpp>
 #include <fight.hpp>
@@ -97,6 +99,11 @@ int main() try {
     assert(d2d::rules::shadow_gear_level(15, 40, 4, 99) == 99);
     assert(d2d::rules::shadow_gear_level(15, 40, 0, 99) == 1);
     assert(d2d::rules::shadow_gear_level(-5, 0, 1, 99) == 1);
+    // FUN_00623f50 0x624285..0x62428c: (a + b) / 2 toward 0 (cdq; sub; sar), less a.
+    assert(d2d::rules::dual_wield_rate(-10, -15) == -2);        // -25 / 2 = -12, + 10
+    assert(d2d::rules::dual_wield_rate(0, -15) == -7);
+    assert(d2d::rules::dual_wield_rate(-20, 10) == 15);         // -10 / 2 = -5, + 20
+    assert(d2d::rules::dual_wield_rate(-15, -15) == 0);
 
     namespace fs = std::filesystem;
     const char* mpq_dir = std::getenv("D2_MPQ_DIR");
@@ -116,7 +123,8 @@ int main() try {
     assert(torso && torso->code == "qui" && torso->quality == 4 && torso->id != 9000);   // made new, not the owner's
     assert(!in_slot(warrior, d2d::d2s::body_location::kHead));                          // the owner wears no helm
     assert(warrior.gear.size() == 3);
-    assert(warrior.made_attack_rate == -data->rules.item_base.at("ces").speed);         // the first hand's weapon
+    const int cestus_speed = data->rules.item_base.at("ces").speed, talons_speed = data->rules.item_base.at("btl").speed;
+    assert(warrior.made_attack_rate == -cestus_speed + d2d::rules::dual_wield_rate(-cestus_speed, -talons_speed));
 
     // Its swing: the Cestus's damage (its own enhanced damage on it), not the owner's katar; its to-hit its own
     // (MonStats A1TH, its skill's aurastat, the swinging claw's) and no dexterity.

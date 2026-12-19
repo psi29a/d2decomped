@@ -148,6 +148,10 @@ int moving_anim_rate_base(int base, int walk_percent);
 // (1.10).
 // `ias` and weapon speed `wsm` (1.10): EIAS = effective IAS - WSM, clamped
 int attack_speed(int rate, int ias, int wsm, int sias = 0);
+// What FUN_00623f50's attack branch adds to stat 68 for a two-handed class (FUN_006235a0: a Barbarian or Assassin
+// player, MonStats 0x1a1 / 0x1a2: the Shadows) with a usable weapon (FUN_0062a4e0, type 0x2d) in each of slots 4
+// and 5: the two weapons' own stat 68 (minus their speed) summed, halved toward 0, less slot 4's (0x624251..0x62428e).
+int dual_wield_rate(int right_rate, int left_rate);
 // A shapeshifted player's attack rate (FUN_00646170), in place of AnimData's: `frames_256`, the frames of the
 // mode it swings from << 8 (unit +0x48), over its weapon's attack frames (`weapon_frames`, 19 with no weapon);
 // 0 (keep AnimData's) when those are below 1.

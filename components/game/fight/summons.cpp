@@ -486,6 +486,20 @@ auto Fight::summon_one(const d2d::rules::Skill& skill, int type, int lvl, const 
             monster.stats.armor_class += int(worn_gear.defense);
             if (worn_gear.weapon) weapon_speed = worn_gear.speed;
             pet.gear = std::move(items);
+            // A Shadow (MonStats 0x1a1 / 0x1a2, FUN_006235a0) swings slot 4's claw with slot 5's averaged in
+            // (rules::dual_wield_rate): its stat 68 is slot 4's, the swinging one's (FUN_00623c80).
+            if (type == 0x1a1 || type == 0x1a2) {
+                const auto speed_in = [&](int slot) -> std::optional<int> {
+                    for (const auto& item : pet.gear)
+                        if (const auto base = game_data->rules.item_base.find(item.code); item.slot == slot && base != game_data->rules.item_base.end()
+                            && game_data->rules.item_info.contains(item.code) && game_data->rules.item_info.at(item.code).kind == 2)
+                            return base->second.speed;
+                    return std::nullopt;
+                };
+                const auto right = speed_in(d2d::d2s::body_location::kRightArm), left = speed_in(d2d::d2s::body_location::kLeftArm);
+                if (right) weapon_speed = *right;
+                if (right && left) weapon_speed -= d2d::rules::dual_wield_rate(-*right, -*left);
+            }
         }
         // Iron Golem's item (FUN_005606b0, before FUN_005c50c0 makes its stats):
         // worn in its type's first body location, its stats the golem's, so
