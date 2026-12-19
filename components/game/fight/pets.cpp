@@ -781,13 +781,11 @@ auto Fight::pets_turn(std::uint32_t now_ms, float elapsed, const Crowd& crowd, b
         // takes that walk % as its own (FUN_004aff60, 0x4b0d42..0x4b0d7a); its frame step adds the rate each frame
         // (FUN_004bcbb0, 0x4bcda1). Only a player look sets a pet apart (below). A walk's % is pet_walking's (a
         // revived monster's, monster_update's or its walk back's above); the client keeps the last one through the
-        // other modes.
+        // other modes. A player look (FUN_00645270) changes only a walk's or run's base: its NU, A1, A2 and SC rate
+        // as the plain monster's (tools/emu/pet_anim_rates.py player-modes).
         for (auto& pet : actor->pets) {
             auto& monster = pet.monster;
-            if (const auto cls = player_look(*game_data, pet)) {
-                // ponytail: non-moving player disguises still use AnimData speed.
-                monster.unit.rate_pct = 0;
-                if (monster.mode != "WL" && monster.mode != "RN") continue;
+            if (const auto cls = player_look(*game_data, pet); cls && (monster.mode == "WL" || monster.mode == "RN")) {
                 // FUN_00645270 in FUN_00623f50 selects the player bases (FUN_006213d0).
                 const bool run = monster.mode == "RN";
                 const int bonus = run ? d2d::rules::run_percent(game_data->walk_velocity[*cls], game_data->run_velocity[*cls]) : 0;

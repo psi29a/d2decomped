@@ -2,8 +2,8 @@
 """The rate game.exe's client draws a pet's animation at, frame by frame, as the oracle.
 
     uv run python pet_anim_rates.py player-looks  # class state mode velocity rate68/69 plain-advance disguised-advance
-    uv run python pet_anim_rates.py player-moves > expected.txt
-    cut -d '|' -f1 expected.txt | ../../build/tests/test_pet_anim_rate --player-moves | grep ' | ' > actual.txt
+    uv run python pet_anim_rates.py player-modes > expected.txt
+    cut -d '|' -f1 expected.txt | ../../build/tests/test_pet_anim_rate --player-modes | grep ' | ' > actual.txt
     uv run python pet_anim_rates.py compare expected.txt actual.txt
     uv run python pet_anim_rates.py gen 100000 1 > cases.txt     # `class mode skill speed move speed_pct buff ias rate68 rate69`
     uv run python pet_anim_rates.py game < cases.txt > game.txt   # each case and `| advance`
@@ -45,7 +45,7 @@ import emu
 from mode_rates import Rig as RateRig
 from mode_rates import classes_and_skills
 
-USAGE = "usage: pet_anim_rates.py gen N SEED | game < CASES | compare GAME D2D | player-looks | player-moves"
+USAGE = "usage: pet_anim_rates.py gen N SEED | game < CASES | compare GAME D2D | player-looks | player-modes"
 
 # The player summons' MonStats rows (Skills.txt summon) and revived monsters' (Revive takes any row's corpse). Not the
 # Valkyrie or the Decoy: their state (gfxtype 2) has FUN_00645270 rate them as an Amazon, which this hooks out.
@@ -194,11 +194,12 @@ def compare(game_path, d2d_path):
     sys.exit(1 if differ else 0)
 
 
-def player_looks(moving_only):
-    """Compare the same monster with and without its player disguise in FUN_00645270."""
+def player_looks(as_cases):
+    """Compare the same monster with and without its player disguise in FUN_00645270; as_cases prints the disguised
+    advance as a case for test_pet_anim_rate --player-modes."""
     rig = Rig(native_look=True)
     for cls, state in ((356, 63), (357, 93), (417, 119), (418, 119)):
-        for mode in (MOVING if moving_only else (1, 2, 4, 5, 7, 15)):
+        for mode in (1, 2, 4, 5, 7, 15):
             for velocity in ((25, 75, 125, 175) if mode in MOVING else (75,)):
                 for rate in (50, 100, 150):
                     case = (cls, mode, 0, 256, velocity - 75, 0, 0, 0, rate, rate)
@@ -208,7 +209,7 @@ def player_looks(moving_only):
                     disguised = rig.run_pet(*case)
                     if not rig.queried:
                         sys.exit(f"state {state} was not checked for {cls} mode {mode}")
-                    if moving_only:
+                    if as_cases:
                         # The command already includes the run bonus. pets_turn adds it to the pace.
                         pace = velocity - 75 - (50 if mode == 15 else 0)
                         print(cls, mode, 0, 256, pace, 0, 0, 0, rate, rate, "|", disguised)
@@ -218,8 +219,8 @@ def player_looks(moving_only):
 
 def main():
     a = sys.argv[1:]
-    if a in (["player-looks"], ["player-moves"]):
-        player_looks(a == ["player-moves"])
+    if a in (["player-looks"], ["player-modes"]):
+        player_looks(a == ["player-modes"])
         return
     if not a or (a[0], len(a)) not in {("gen", 3), ("game", 1), ("compare", 3)}:
         sys.exit(USAGE)

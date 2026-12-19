@@ -913,7 +913,11 @@ the command's 75% advances WL by 159 and RN by 75 at a record speed of 256.
 At 125% (the 75% base plus the 9/6 run bonus) RN advances 126.
 The Valkyrie's do sets state 0x5d (FUN_005dc1e0 at 0x5dc32f).
 The view rounds the movement rate up to whole percentages of AnimData.
-Non-moving player disguises still use the unadjusted record speed.
+NU, A1 / A2 and SC rate as the plain monster's: at stats 69 and 68 and its
+FCR, on the mode record's speed (`player-looks`: the disguised
+advance equals the plain one). d2d: `pets_turn` takes the player bases only
+in WL and RN; V: `pet_anim_rates.py player-modes`
+(`test_pet_anim_rate --player-modes`).
 
 ## PetType lookup and client RosterPets helpers
 

@@ -7,7 +7,8 @@
 // with `| rate_pct`, the rate World::view hands the drawing after one
 // Fight::pets_turn. Without arguments, made-up rows (no game data): a
 // NecroPet's walk drawn at its walk % (75 from FUN_00573cb0 + the pace), its
-// other modes at their mode rate, and a Shadow, Valkyrie and Decoy moving at the player's rate.
+// other modes at their mode rate, and a Shadow, Valkyrie and Decoy moving at the player's rate, standing and
+// swinging at their own (`--player-modes`: pet_anim_rates.py player-modes).
 
 #include <ai.hpp>
 #include <ai/units.hpp>
@@ -50,7 +51,7 @@ constexpr std::array<std::string_view, 16> kModes{ "DT", "NU", "WL", "GH", "A1",
 // Each case: a pet of MonStats row `cls` (run as a NecroPet, so its think holds the mode: a walk along a far path,
 // any other mode with its end and its next think far off) in mode `mode` with the case's stats and its mode
 // record's AnimData speed; one pets_turn, then the rate the view carries (view.cpp's play_rate draws it).
-int pet_cases(const GameData& data, World& world, Level& open, bool player_moves) {
+int pet_cases(const GameData& data, World& world, Level& open, bool player_looks) {
     int cls = 0, mode = 0, skill = 0, speed = 0, move = 0, speed_pct = 0, buff = 0, ias = 0, rate68 = 0, rate69 = 0, count = 0;
     const std::uint32_t now = 1000 * 40;
     const Crowd crowd;
@@ -71,7 +72,7 @@ int pet_cases(const GameData& data, World& world, Level& open, bool player_moves
         d2d::rules::Rng case_rng{ std::uint32_t(count + 1) };
         pet.monster = make_monster(data, cls, 10.5f, 10.5f, case_rng, 0);
         pet.where = &open;
-        if (player_moves) {
+        if (player_looks) {
             // Skills.txt summons, with the player disguise supplied by the actual skill.
             switch (cls) {
             case 356: pet.skill = 28; break;
@@ -184,7 +185,8 @@ void fixture_check() {
     assert(shadow == -37 && valkyrie == -37 && decoy == -37);
     const int run = fixture_rate({ .mode = "RN", .mirror = true });
     const int idle = fixture_rate({ .mode = "NU", .mirror = true });
-    assert(run == -50 && idle == 0);
+    const int shadow_attack = fixture_rate({ .mode = "A1", .attack_pct = 50, .mirror = true });   // its attackrate, as a plain pet's
+    assert(run == -50 && idle == 0 && shadow_attack == 50);
     std::puts("OK: a pet drawn at its walk %, its mode rate otherwise");
 }
 
@@ -192,9 +194,9 @@ void fixture_check() {
 
 int main(int argc, char** argv) try {
     if (argc < 2) { fixture_check(); return 0; }
-    const bool player_moves = std::string_view(argv[1]) == "--player-moves";
-    if (!player_moves && std::string_view(argv[1]) != "--pet-anim-rate")
-        throw std::invalid_argument("usage: test_pet_anim_rate [--pet-anim-rate|--player-moves < CASES]");
+    const bool player_looks = std::string_view(argv[1]) == "--player-modes";
+    if (!player_looks && std::string_view(argv[1]) != "--pet-anim-rate")
+        throw std::invalid_argument("usage: test_pet_anim_rate [--pet-anim-rate|--player-modes < CASES]");
     const char* mpq_dir = std::getenv("D2_MPQ_DIR");
     if (!mpq_dir || !fs::exists(fs::path(mpq_dir) / "d2data.mpq")) { std::puts("SKIP: --pet-anim-rate needs D2_MPQ_DIR with d2data.mpq"); return D2D_TEST_SKIPPED; }
     const char* patch = std::getenv("D2_PATCH_INSTALLER");
@@ -219,7 +221,7 @@ int main(int argc, char** argv) try {
     world.level = &open;
     world.fight.mon_level = &open;
     world.actor->player.x = world.actor->player.y = 10.f;
-    return pet_cases(*data, world, open, player_moves);
+    return pet_cases(*data, world, open, player_looks);
 } catch (const std::exception& error) {
     std::fprintf(stderr, "test_pet_anim_rate: %s\n", error.what());
     return 1;
