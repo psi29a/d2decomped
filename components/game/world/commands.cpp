@@ -323,7 +323,12 @@ auto World::deal(const Command& command, std::uint32_t now_ms) -> bool {
             const bool any = d2d::rules::unidentified(actor->character.items) > 0;
             const int fee = d2d::rules::quest::bit(quests(), 4, 0) || d2d::rules::quest::bit(quests(), 4, 1) ? 0 : d2d::rules::unidentified(actor->character.items) * 100;
             if (!d2d::rules::pay(actor->character.stats, fee)) return true;
-            d2d::rules::identify_all(actor->character.items);
+            // One at a time in the list's order (FUN_00578460 -> FUN_00562590 each): a charm's pass sees the ones after it unidentified.
+            for (auto& item : actor->character.items)
+                if (d2d::rules::cain_identifies(item)) {
+                    item.identified = true;
+                    charm_identified(*game_data, actor->character, item);
+                }
             if (any) cues.cue(d2d::rules::sound_ids::kCursorIdentifyItem, now_ms, actor->player.x, actor->player.y);
             return true;
         }
@@ -352,6 +357,7 @@ auto World::deal(const Command& command, std::uint32_t now_ms) -> bool {
             if (scroll->code == "ibk" && scroll->quantity > 0) --scroll->quantity;
             else if (scroll->code != "isc") return true;
             item->identified = true;
+            charm_identified(*game_data, actor->character, *item);   // FUN_00562590 -> FUN_0055fe00
             // The read (FUN_005bf240 answered): the tome's charge (0x56214b) or the scroll
             // (0x562211, 0x5621d6 from the belt) takes its skill's count one down (FUN_0055e0d0).
             tome_apply(d2d::rules::tome_used(actor->tomes, d2d::rules::tome_skill(item_rules, *scroll)));
