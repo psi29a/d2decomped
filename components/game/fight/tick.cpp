@@ -566,12 +566,13 @@ auto Fight::world(bool in_moor, std::uint32_t now_ms, float elapsed, const Crowd
         };
         ring_deaths(spawning);                             // last frame's, before a raised unit can die again
         if (now_ms >= acting.curses[0].until) acting.curses[0] = {};   // its state's end, in town too (blood_mana asks for it gone)
-        // The mercs' curses and potion states end in town too, each hero's (merc_turn runs for all of them
+        // The mercs' curses, potion states and self states end in town too, each hero's (merc_turn runs for all of them
         // below): merc_fighter (a sheet, a walk) reads one still held, and merc_foe, which drops them out of
         // town, doesn't run there.
         const auto merc_states_end = [now_ms](Hero& hero) {
             if (now_ms >= hero.curses[1].until) hero.curses[1] = {};
             std::erase_if(hero.merc_potion_states, [now_ms](const PotionState& state) { return now_ms >= state.until; });
+            std::erase_if(hero.merc_self_states, [now_ms](const SelfState& state) { return now_ms >= state.until; });
         };
         merc_states_end(acting);
         for (Hero* hero : heroes) merc_states_end(*hero);
