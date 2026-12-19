@@ -144,11 +144,10 @@ int hit_cases() {
 
 // game.exe's answers (tools/emu/cursed_hit.py inc): the boss's seed and level, the radius, the unit struck, its target and the units, then
 // the seed's low after the hook, the level put (-1 none) and the units put on as a bit mask.
-struct Placed { std::uint32_t x, y; bool alive; };              // a player foe's
 struct FrozenCase {
     std::uint32_t low, high;
     int mlvl, radius, struck, target;
-    std::vector<Placed> units;
+    std::vector<Unit> units;
     std::uint32_t low_after;
     int level;
     unsigned cursed_mask;
@@ -183,13 +182,18 @@ int checks() {
     assert((shot.cursed == Indices{ 0 }));                      // a shot struck unit 1: round the target, unit 0
     const auto dead_target = hit(d2d::rules::Rng(3), 24, 3, 1, 0, { at(200, 200, 0, false), at(202, 200), at(230, 200) });
     assert((dead_target.cursed == Indices{ 1 }));               // its dead target is still the centre
+    // FUN_00554200 judges a monster by its owner: the boss's own minion, confused (1) or any owned shape (2: in play a
+    // converted one has no owner), is no enemy (0x55426c); one of no owner is.
+    auto minion = at(201, 200), stray = at(199, 200);
+    minion.kind = stray.kind = kNeutral;
+    minion.owned = true;
+    const auto confused = hit(d2d::rules::Rng(3), 24, 3, 0, 0, { at(200, 200), minion, stray });
+    assert((confused.cursed == Indices{ 0, 2 }));
     for (const auto& frozen : kFrozen) {
         d2d::rules::Rng seed;
         seed.low = frozen.low;
         seed.high = frozen.high;
-        std::vector<Unit> units;
-        for (const auto& placed : frozen.units) units.push_back({ kPlayer, false, placed.x, placed.y, placed.alive });
-        const auto result = hit(seed, frozen.mlvl, frozen.radius, frozen.struck, frozen.target, units);
+        const auto result = hit(seed, frozen.mlvl, frozen.radius, frozen.struck, frozen.target, frozen.units);
         unsigned mask = 0;
         for (const int index : result.cursed) mask |= 1u << index;
         assert(result.low == frozen.low_after && result.level == frozen.level && mask == frozen.cursed_mask);   // game.exe's answer
