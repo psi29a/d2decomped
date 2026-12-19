@@ -1862,8 +1862,12 @@ auto Fight::shadow_cast(Pet& pet, std::uint32_t now_ms, const Crowd& crowd, int 
             actor->pet_summons.push_back({ skill->id, lvl, foe.x, foe.y, monster.unit.x, monster.unit.y, monster.stats.level });
             return;
         }
-        // Attack with the owner's bow or crossbow shoots its missile (skill_missile: weapon_missile); fire spends no ammo.
-        if (missile_skill(*skill)) { fire(*skill, now_ms, caster); return; }
+        // Its missile skills fire (fire spends no ammo); Attack's arrow is skill_missile's (weapon_missile).
+        // Attack shoots only with a bow or crossbow in its own hands (FUN_00645460 -> FUN_0064f460 on its inventory).
+        if (missile_skill(*skill) && (skill->srvdofunc != ServerDoFunction::kAttack || missile_weapon(*game_data, game_data->look_of(pet.gear)))) {
+            fire(*skill, now_ms, caster);
+            return;
+        }
         if (skill->srvdofunc == ServerDoFunction::kPsychicHammer || skill->srvdofunc == ServerDoFunction::kMindBlast) { spot(*skill, now_ms, caster); return; }
         std::erase_if(pet.charges, [&](const Charge& charge) { return now_ms >= charge.until; });
         if (at_player) {

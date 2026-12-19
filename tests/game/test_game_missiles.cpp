@@ -871,6 +871,14 @@ int main() try {
         const auto shots = world.fight.pending.size() + world.fight.missiles.size();
         world.fight.shadow_cast(archer, 6000, Crowd{});
         assert(world.fight.pending.size() + world.fight.missiles.size() > shots);
+        // Its owner's bow alone: its Attack doesn't shoot (FUN_00645460 reads the Shadow's own hands).
+        world.fight.pending.clear(); world.fight.missiles.clear();
+        auto clawed = std::move(archer);
+        clawed.gear.clear();
+        clawed.skill_list.clear();
+        world.fight.shadow_give(clawed, 0, 1);
+        world.fight.shadow_cast(clawed, 7000, Crowd{});
+        assert(world.fight.pending.empty() && world.fight.missiles.empty());
         world.fight.monsters.pop_back();
         world.fight.pending.clear(); world.fight.missiles.clear();
         world.actor->character.items = std::move(worn);
