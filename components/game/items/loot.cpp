@@ -231,7 +231,7 @@ static bool carries_like(const GameData& game_data, const d2d::d2s::Item& item, 
     static constexpr std::pair<std::string_view, std::string_view> kPairs[] = {
         { "j34", "g34" }, { "bks", "bkd" }, { "d33", "g33" }, { "hst", "msf" }, { "hst", "vip" }, { "qf2", "qf1" }, { "qf2", "qhr" }, { "qf2", "qey" }, { "qf2", "qbr" },
     };
-    const auto paired = [](std::string_view one, std::string_view other) {
+    const auto paired = [](std::string_view one, std::string_view other) {   // FUN_0055ca00: a pair in either order
         return one == other || std::ranges::any_of(kPairs, [&](const auto& pair) {
             return (pair.first == one && pair.second == other) || (pair.first == other && pair.second == one); });
     };
