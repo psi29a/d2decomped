@@ -64,6 +64,15 @@ doesn't put the old one back. The draws after it that were read
 `FUN_00503000`) either set no font or put the old one back. The panels
 and menus with an unpaired SetFont of their own weren't checked.
 
+The bar's text (`FUN_00454ad0`, 0x454b78..0x454ca9) is two spaces
+(string 0xf9b), the name, then two more (a player, type 0xc, also gets
+string 0x90b, bracketed when `FUN_00525150` is set, and a space). It's measured in font 1 (0x454ae2)
+to keep it centred, and `FUN_00503000` sizes the box from that whole
+string: its width + 8, its text centred in it (4 px in) on the
+baseline the .tbl height x `DAT_0072e008` / 10 over the box's bottom.
+d2d: `draw_monster_bar` measures and draws the padded string on that
+baseline (`hover_text_baseline`).
+
 ## The UI start (`FUN_00456970`)
 
 The client's UI reset at a game's start (`FUN_00456970`; menu.md "The

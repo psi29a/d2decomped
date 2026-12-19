@@ -3,6 +3,9 @@
 
 #include <algorithm>
 #include <array>
+#include <initializer_list>
+#include <string>
+#include <string_view>
 
 namespace d2d::rules {
 
@@ -48,6 +51,14 @@ namespace d2d::rules {
 [[nodiscard]] constexpr std::array<int, 4> monster_bar_box(const std::array<int, 2>& span, int text_w, int text_h, int screen_w, int screen_h) {
     constexpr int kBarY = 0x20;
     return hover_box(((span[0] + span[1]) >> 1) - (text_w >> 1), kBarY, false, text_w, text_h, screen_w, screen_h);
+}
+
+// The monster bar's text (FUN_00454ad0, 0x454b78..0x454ca9): two of `space` (string 0xf9b), the name, two more;
+// the box is this text's width + 8.
+[[nodiscard]] constexpr std::string monster_bar_text(std::string_view name, std::string_view space) {
+    std::string text;
+    for (const auto part : { space, space, name, space, space }) text += part;
+    return text;
 }
 
 }  // namespace d2d::rules
