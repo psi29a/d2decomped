@@ -633,7 +633,13 @@ auto Fight::missile_owner_fighter(const Missile& missile) const -> d2d::rules::F
         if (missile.by_merc) return merc_fighter();
         if (const Pet* pet = missile_pet(missile))
             return pet->mirror ? shadow_fighter(*pet, shadow_gear_fighter(*pet, false)) : d2d::rules::simple_fighter(0, 0, pet->monster.stats.to_hit);
-        return actor->player_combat;
+        return pet_made(missile) ? d2d::rules::Fighter{} : actor->player_combat;
+    }
+
+// A friendly missile a pet made (Missile::pet, or a Shadow's or trap's striker id). The attacker FUN_005ad730 hands on
+// is whatever FUN_00552fd0 finds as it strikes: with the pet gone, none (its stat reads 0), never the player.
+auto Fight::pet_made(const Missile& missile) -> bool {
+        return missile.friendly && !missile.by_merc && (missile.pet >= 0 || missile.striker >= 0);
     }
 
 auto Fight::missile_pet(const Missile& missile) const -> const Pet* {
@@ -1277,7 +1283,7 @@ auto Fight::missile_pierce(const Missile& missile) const -> std::array<int, 4> {
         };
         if (missile.by_merc) return pierce_of(merc_gear().sum);
         const Pet* pet = missile_pet(missile);
-        if (!pet) return pierce();
+        if (!pet) return pet_made(missile) ? std::array<int, 4>{} : pierce();
         return pet->mirror ? pierce_of(worn_gear(pet->gear, pet->monster.stats.level).sum) : std::array<int, 4>{};
     }
 
